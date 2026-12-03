@@ -111,6 +111,6 @@ python3 scripts/report-workflow-usage.py usage.json
 
 外部数据缺少平台需求关联，因此不计需求数、MR 交付数、需求来源及需求分类。选择需求来源筛选会排除外部记录。人工干预、自动完成率、一次通过率只使用平台执行事件；外部汇总不推断这些质量指标。外部追溯行链接原系统，不跳到不存在的平台 Run。
 
-新增领域写入归 `InsightsRepo` / `insightsHandlers`，分析读取归 `AnalyticsRepo`。SQL 基线为 `migrations/003_external_workflow_usage.sql`，由运维手动执行；生产增量 DDL 可补建缺失表/索引，不自动迁移数据或 seed。
+新增领域写入归 `InsightsRepo` / `insightsHandlers`，分析读取归 `AnalyticsRepo`。生产增量 DDL 可补建缺失表/索引，不自动迁移数据或 seed。
 
 统计展示使用人民币：Hy 保留上报金额，其他模型按公开标准价和输入/输出/缓存分项重新测算；原始上报事实不改写。详细口径见 [Token 成本统计](token-pricing.md)。

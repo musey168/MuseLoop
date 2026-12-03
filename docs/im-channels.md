@@ -1,6 +1,6 @@
 # 企业 IM 渠道配置与联调手册
 
-本手册对应 `docs/proposals/enterprise-im.md`，记录各渠道的配置步骤、所需权限、上线顺序和真实环境验证方法。当前可配置的渠道：**企业微信、飞书（单聊、群聊 @ Bot）、钉钉（单聊、群聊 @ Bot）**；三个渠道都支持 LOOP 主动通知，写操作通过“网页确认”在平台确认后执行（企业微信另可选自动执行）。数据保留见第 9 节，升级与回退见第 2 节和第 10 节，最终测试记录见 [testing/im-final-test-record.md](testing/im-final-test-record.md)。
+本手册记录各渠道的配置步骤、所需权限、上线顺序和真实环境验证方法。当前可配置的渠道：**企业微信、飞书（单聊、群聊 @ Bot）、钉钉（单聊、群聊 @ Bot）**；三个渠道都支持 LOOP 主动通知，写操作通过“网页确认”在平台确认后执行（企业微信另可选自动执行）。数据保留见第 9 节，升级与回退见第 2 节和第 10 节。
 
 ## 1. 平台侧前置条件
 
@@ -50,7 +50,7 @@ museloop -credential-action reencrypt   # 可重复执行
 
 **数据库版本**：036/037 已在 MySQL 8.4.13（默认 `sql_mode` 含 `ONLY_FULL_GROUP_BY`）和 MariaDB 10.11 上各连续执行两次，结果一致。标识比较统一用 `BINARY`，避免 `information_schema` 与业务表排序规则不同时报 1267。
 
-**回退**：完整的回退矩阵见第 10 节。执行第 6 步（`reencrypt`）之后，库里的 Secret 是 `lf1:` 密文，旧版本会把密文当作 Secret 使用，企微连接无法鉴权。旧版本仍能启动并读出配置，但它不认识租约 epoch，会与新版本按两套协议争抢连接。因此回退必须：停止全部新版本副本 → 恢复第 1 步的备份 → 启动旧版本。维护窗口结束后新产生的对话和配置需要按停机时间段人工核对。预发演练结果见 [R1 验收记录](testing/im-r1-acceptance.md#3-预发升级与回退演练)。
+**回退**：完整的回退矩阵见第 10 节。执行第 6 步（`reencrypt`）之后，库里的 Secret 是 `lf1:` 密文，旧版本会把密文当作 Secret 使用，企微连接无法鉴权。旧版本仍能启动并读出配置，但它不认识租约 epoch，会与新版本按两套协议争抢连接。因此回退必须：停止全部新版本副本 → 恢复第 1 步的备份 → 启动旧版本。维护窗口结束后新产生的对话和配置需要按停机时间段人工核对。
 
 ## 3. 企业微信
 
@@ -157,8 +157,6 @@ MUSELOOP_BOT_FAULT_TEST_MYSQL_DSN='user:pass@tcp(127.0.0.1:3306)/bot_fault_dt?pa
 
 ### 4A.4 R2 真实环境验收清单（钉钉私聊闭环）
 
-逐项结果见 [R2 验收记录](testing/im-r2-acceptance.md)。
-
 ## 5. 记录页人工处理
 
 | 状态 | 可用操作 |
@@ -172,7 +170,7 @@ MUSELOOP_BOT_FAULT_TEST_MYSQL_DSN='user:pass@tcp(127.0.0.1:3306)/bot_fault_dt?pa
 
 ## 6. R1 真实环境验收清单（飞书私聊闭环）
 
-逐项实际结果、证据层级和固定验收提交见 [R1 验收记录](testing/im-r1-acceptance.md)。下表是步骤和通过标准；状态列以验收记录为准。
+下表是步骤和通过标准。
 
 每项记录：测试企业（脱敏）、配置 ID、configVersion、消息 ID、交互 ID、平台回执、实际结果、北京时间。状态填“通过 / 失败 / 未运行 / 阻塞”。
 
@@ -213,7 +211,7 @@ MUSELOOP_BOT_FAULT_TEST_MYSQL_DSN='user:pass@tcp(127.0.0.1:3306)/bot_fault_dt?pa
 
 **剩余风险**：模型输出了含义空泛的文字（例如“结果已准备好”），这段文字会原样发给用户，不再重试。这和网页助手的行为一致。
 
-**测试**：`internal/httpapi/bot_natural_reply_test.go` 覆盖 9 种情况（只读和自动执行各自的首轮采用、只有进度、空输出、带草稿的协议 JSON、不带草稿的协议 JSON、CLI 失败、三次都无结果、凭据脱敏），另有基线对照，结果见 [R1 验收记录](testing/im-r1-acceptance.md#4-行为变更测试自然语言回答)。
+**测试**：`internal/httpapi/bot_natural_reply_test.go` 覆盖 9 种情况（只读和自动执行各自的首轮采用、只有进度、空输出、带草稿的协议 JSON、不带草稿的协议 JSON、CLI 失败、三次都无结果、凭据脱敏），另有基线对照。
 
 ## 8. 阶段 G：主动通知、过期回复补发与网页确认
 
@@ -271,8 +269,6 @@ LOOP 的完成（`succeeded`）、失败（`failed`）和待处理（`waiting`�
 ### 8.4 升级
 
 阶段 G 没有需要手动执行的迁移脚本。第 8.6、8.7 节（2026-11-20 追加）同样由启动时的增量 DDL 补齐：新表 `bot_chat_origins`、`bot_clarify_sessions`（utf8mb4），新列 `notification_deliveries.origin`、`bot_interactions.reply_to`。新版本启动时的增量 DDL 会补齐 `notification_deliveries` 的发送 key、代数、开始时间、平台消息 ID 和人工确认列，`bot_user_bindings.target_verified_at`、`bot_interactions.send_route`，并新建 `bot_pending_drafts`（utf8mb4）。回退到阶段 F 的版本时，这些列和表保留不用；回退前请先处理“执行中”的网页确认草稿。第 8.8 节不新增表和列。
-
-逐项真实环境验收见 [阶段 G 验收记录](testing/im-stage-g-acceptance.md)。
 
 ### 8.5 通知卡片：在飞书、钉钉里直接审批
 
@@ -432,5 +428,3 @@ SELECT id, user_id, requested_session_id, native_session_id, cleanup_detail FROM
 | 最终版本 → 阶段 B 到 G 的预发版本 | 停止全部新版本副本，启动目标版本。新增列和表保留不用 | 停止数据保留清理。以下按各阶段代码推断：回到阶段 F 及更早：排队中的飞书、钉钉主动通知会被取消（“该渠道的主动通知尚未开放”），网页确认链接失效（`/bot-approve.html` 不存在），等待确认的草稿不再执行。回到阶段 E 及更早：钉钉配置不再建立连接 |
 | 最终版本 → 未接入 IM 的版本，未执行凭据重新加密 | 停止全部新版本副本，启动旧版本 | 旧版本能读出配置并使用明文 Secret；但它不认识租约 epoch，必须先停全部新副本。新增列和表保留不用。旧版本不认识渠道字段，飞书、钉钉配置会被当作企微配置读取（按代码推断，未演练），回退前先停用这些配置 |
 | 最终版本 → 未接入 IM 的版本，已执行凭据重新加密 | **只能**停止全部新版本副本 → 恢复升级前的备份 → 启动旧版本 | 维护窗口之后新产生的对话、配置和通知需要按停机时间段人工核对；已被数据保留清理删除的记录随备份恢复 |
-
-演练结果：[R1 验收记录第 3 节](testing/im-r1-acceptance.md#3-预发升级与回退演练)（阶段 B，MySQL 8.4.13）和 [最终测试记录第 3 节](testing/im-final-test-record.md#3-最终版本升级与回退演练)（最终版本，含数据保留首轮清理）。

@@ -1,4 +1,4 @@
-# LoopForge 知识库连接器与 MCP 架构说明
+# MuseLoop 知识库连接器与 MCP 架构说明
 
 > 本文档严格以当前仓库真实源码（Go 后端、SQL Migrations、原生控制台与 Chatbot 前端）为唯一事实来源编写。
 
@@ -6,7 +6,7 @@
 
 ## 1. 架构概览
 
-LoopForge 采用**用户级知识库连接器（Knowledge Connector）**架构，统一支持 6 类内置连接器类型：
+MuseLoop 采用**用户级知识库连接器（Knowledge Connector）**架构，统一支持 6 类内置连接器类型：
 - **四大原生只读 REST 连接器**（`domain.IsNativeRESTConnectorType`，统一暴露 4 个只读工具：`list_knowledge_bases`、`search_knowledge`、`list_documents`、`read_document`）：
   - `obsidian`：对接 Obsidian Local REST API
   - `notion`：对接 Notion API（`2026-03-11`，Block 转 Markdown）
@@ -27,7 +27,7 @@ LoopForge 采用**用户级知识库连接器（Knowledge Connector）**架构�
 | **执行器与证据回填** | `internal/knowledge/executor.go`、`tool_adapter.go`、`evidence.go` | `ExecuteReferenceToolWithHistory`、`BuildCatalogXML`（`<bound_knowledge_bases>` L0 目录）、四级证据回填链 `enrichReadEvidences`。 |
 | **Engine & Runtime** | `internal/engine/assets.go`、`node_execute.go`、`internal/runtime/platform_mcp.go` | 角色级 `KnowledgeBase` 开关与 SOP 节点级 `KnowledgeRefs` 解析，签发 `afkb1.` 短期只读代理令牌，节点完成后执行 `MarkKnowledgeReadCited` 与 `UsageCounter.MarkCited` 落库。 |
 | **HTTP API** | `internal/httpapi/knowledge.go`、`knowledge_oauth.go`、`knowledge_proxy.go`、`agent_tool_mcp.go` | `/api/knowledge/*` 连接器与用量接口、OAuth 授权与回调（含 `knowledge_oauth_state` Cookie 防 CSRF）、`/runners/knowledge/mcp` 严格只读 MCP 代理、对话助手写工具人工审批门控。 |
-| **Repo & Migrations** | `internal/repo/knowledge.go`、`knowledge_usage.go`、`migrations/047~049_*.sql` | `knowledge_connectors`、`knowledge_connector_usage_counts`、`knowledge_document_usage_counts`、`knowledge_usage_events` 持久化。 |
+| **Repo & Migrations** | `internal/repo/knowledge.go`、`knowledge_usage.go` | `knowledge_connectors`、`knowledge_connector_usage_counts`、`knowledge_document_usage_counts`、`knowledge_usage_events` 持久化。 |
 | **Web & Chatbot** | `web/app/knowledge.js`、`web/app/knowledge-refs.js`、`chatbot/src/KnowledgeSources.jsx` | 原生控制台「我的知识库」管理页、知识范围选择器弹窗、对话引用角标 `[N]` 与折叠来源面板。 |
 
 ---
@@ -52,7 +52,7 @@ LoopForge 采用**用户级知识库连接器（Knowledge Connector）**架构�
   - `GET/POST /api/knowledge/submissions`、`GET/PUT/DELETE /api/knowledge/submissions/:id`、`POST /api/knowledge/submissions/:id/{publish,reject}`
 - **隔离的源码与数据表**：
   - 源码：`internal/domain/knowledge_legacy.go`、`internal/repo/knowledge_legacy.go`、`internal/repo/run_knowledge.go`、`internal/knowledge/legacy_compat.go`、`internal/httpapi/knowledge_legacy.go`（均带 `TODO(knowledge-legacy-compat)` 标记），以及 `internal/httpapi/server.go` / `project_write_access.go` 中的兼容注册与写权限守卫。
-  - 数据表：`migrations/002_knowledge_base.sql` 中的 `knowledge_settings` 与 `knowledge_submissions`（`migrations/047_knowledge_connectors.sql` 已明确保留未删表）。
+  - 数据表：`knowledge_settings` 与 `knowledge_submissions`。
 - **下线清理 TODO 清单**：
   - [ ] 将 `e2e/lib/api.mjs` 的 `tokenOwner()` 与 `e2e/api/64-auth-permissions.test.mjs` 的 token 探针迁移到专门的认证/连接器接口，不再借用 `POST /api/knowledge/submissions`。
   - [ ] 确认无线上调用方与历史沉淀审核队列依赖，并将 `internal/httpapi/assistant_personal_workspace_test.go` 与 `e2e/api/{00-smoke,50-platform,90-route-sweep}.test.mjs` 中的旧路由断言迁移/退场。
