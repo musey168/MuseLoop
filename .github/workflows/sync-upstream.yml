@@ -1,0 +1,31 @@
+name: sync-upstream
+
+on:
+  schedule:
+    # Once a day, off the hour: the upstream repo publishes at odd hours.
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Fetch upstream main
+        run: |
+          git remote remove upstream 2>/dev/null || true
+          git remote add upstream https://github.com/musey168/MuseLoop.git
+          git fetch --no-tags upstream +refs/heads/main:refs/remotes/upstream/main
+      - name: Mirror upstream main into the upstream branch
+        # The upstream branch is a mirror nobody commits to, so it is replaced wholesale.
+        run: git push --force origin refs/remotes/upstream/main:refs/heads/upstream
