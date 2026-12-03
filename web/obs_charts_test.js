@@ -393,14 +393,12 @@ function fireVisible(ctx) {
   assert.equal(ctx.obsChartEntry('empty'), null);
   emptyEl.remove();
 })().then(async () => {
-  // ---------- 加载失败 → SVG 兜底 ----------
+  // ---------- 没有图表库 → SVG 兜底 ----------
   const ctx = makeContext();
   const doc = ctx.document;
-  const script = { set onerror(fn) { this._err = fn; } };
   const origCreate = doc.createElement;
   let inserted = null;
   doc.createElement = tag => { const n = origCreate(tag); if (tag === 'script') inserted = n; return n; };
-  doc.head.appendChild = n => { if (n.tagName === 'SCRIPT') setImmediate(() => n.onerror && n.onerror()); return n; };
   const card = doc.body.appendChild(el(doc, 'section', { data: { obsCard: 'trend' } }));
   const head = card.appendChild(el(doc, 'header', { cls: ['obs-card-head'] }));
   head.appendChild(el(doc, 'div', { cls: ['obs-card-tools'] }));
@@ -410,17 +408,11 @@ function fireVisible(ctx) {
   const slot = card.appendChild(el(doc, 'div', { data: { obsChart: 'trend' } }));
   ctx.obsMountCharts(card); fireVisible(ctx);
   await new Promise(r => setImmediate(r)); await flush();
-  assert.ok(inserted && inserted.src.startsWith('/vendor/echarts/echarts.min.js?v=6.1.0'), 'loads same-origin echarts');
+  assert.equal(inserted, null, 'no chart library script is requested');
   assert.ok(slot.innerHTML.includes('obs-chart-line'), 'falls back to SVG trend');
   assert.ok(slot.classList.contains('is-fallback'));
   assert.ok(head.querySelector('.obs-card-tools').innerHTML.includes('简版图表'));
   assert.equal(ctx.obsChartCount(), 0);
-  const firstScript = inserted;
-  ctx.obsMountCharts(card);
-  const retry = ctx.obsEnsureECharts();
-  assert.notEqual(inserted, firstScript, 'next mount retries loading after a failure');
-  await new Promise(r => setImmediate(r));
-  assert.equal(await retry, null);
 }).then(() => {
   // ---------- 数字滚动 ----------
   const ctx = makeContext();

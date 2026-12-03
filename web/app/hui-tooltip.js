@@ -12,7 +12,7 @@
   if (typeof doc.addEventListener !== 'function' || typeof window.addEventListener !== 'function') return;
   const SHOW_DELAY = 400;
   const TIP_ID = 'huiTooltip';
-  const SKIP = '[data-native], [data-hui-tooltip="off"], .monaco-editor';
+  const SKIP = '[data-native], [data-hui-tooltip="off"]';
   let tip = null;
   let current = null;
   let pending = null;

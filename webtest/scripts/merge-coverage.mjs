@@ -30,7 +30,7 @@ for (let i = 2; i < process.argv.length; i++) {
 const html = fs.readFileSync(path.join(web, 'index.html'), 'utf8');
 const scope = [...html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)]
   .map(m => m[1].split('?')[0])
-  .filter(src => src.startsWith('/') && !/^\/(vendor|monaco|vscode-web|extensions|native-chat|chatbot)\//.test(src))
+  .filter(src => src.startsWith('/') && !/^\/(native-chat|chatbot)\//.test(src))
   .map(src => path.join(web, src));
 const inScope = new Set(scope);
 

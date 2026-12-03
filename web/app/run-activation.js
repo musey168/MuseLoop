@@ -6,11 +6,8 @@ function paintRunActivationProgress(id){
   const host=$('#runDetail');
   if(!host||host.dataset.runId!==id)return;
   const activation=runActivationRequests.get(id);
-  const workspace=state.runWorkspace;
-  const restoring=workspace?.runId===id&&workspace.restoring;
-  const pending=activation||restoring;
   let notice=host.querySelector('[data-run-activation-status]');
-  if(activation||(restoring&&state.runDetailTab!=='workspace')){
+  if(activation){
     if(!notice){
       notice=document.createElement('div');
       notice.dataset.runActivationStatus='';
@@ -19,13 +16,11 @@ function paintRunActivationProgress(id){
       notice.setAttribute('aria-live','polite');
       host.querySelector('.run-detail-header')?.after(notice);
     }
-    notice.textContent=activation
-      ? (activation.restoring?'正在恢复工作区，完成后继续执行，请稍候…':'正在提交执行请求，请稍候…')
-      : '正在后台恢复工作区，完成后可继续操作，请稍候…';
+    notice.textContent=activation.restoring?'正在恢复工作区，完成后继续执行，请稍候…':'正在提交执行请求，请稍候…';
   }else notice?.remove();
   host.querySelectorAll('[data-rerun-from-here],[data-resume-run],[data-retry-node],[data-resume-paused]').forEach(button=>{
-    if(pending&&!button.disabled){button.dataset.activationDisabled='true';button.disabled=true}
-    else if(!pending&&button.dataset.activationDisabled){delete button.dataset.activationDisabled;button.disabled=false}
+    if(activation&&!button.disabled){button.dataset.activationDisabled='true';button.disabled=true}
+    else if(!activation&&button.dataset.activationDisabled){delete button.dataset.activationDisabled;button.disabled=false}
   });
 }
 

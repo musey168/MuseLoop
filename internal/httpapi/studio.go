@@ -167,14 +167,10 @@ func studioFileServer(static fs.FS) http.Handler {
 			_, _ = w.Write([]byte(injectBuildCommit(string(raw))))
 			return
 		}
-		if r.URL.Path == "/" || r.URL.Path == "/index.html" || r.URL.Path == "/vscode.html" {
+		if r.URL.Path == "/" || r.URL.Path == "/index.html" {
 			// 每次请求实时读取并重新计算版本哈希，
 			// 保证前端文件修改后无需重启服务即可生效。
-			name := "index.html"
-			if r.URL.Path == "/vscode.html" {
-				name = "vscode.html"
-			}
-			raw, err := fs.ReadFile(static, name)
+			raw, err := fs.ReadFile(static, "index.html")
 			if err != nil {
 				files.ServeHTTP(w, r)
 				return
@@ -185,10 +181,6 @@ func studioFileServer(static fs.FS) http.Handler {
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write(stampStudioIndex(static, raw))
 			return
-		}
-		if strings.HasPrefix(r.URL.Path, "/extensions/agentflow-workspace/") ||
-			r.URL.Path == "/vscode.js" || r.URL.Path == "/vscode.css" {
-			w.Header().Set("Cache-Control", "no-store")
 		}
 		files.ServeHTTP(w, r)
 	})

@@ -17,9 +17,6 @@ bin
 web/native-chat
 *.log
 
-!web/vscode-web/**/node_modules/
-!web/vscode-web/**
-
 # Local acceptance credentials and generated reports never enter build layers.
 e2e/.auth
 e2e/playwright-report

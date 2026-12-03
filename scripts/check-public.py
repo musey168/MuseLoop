@@ -56,9 +56,6 @@ for name in sorted(set(paths)):
     p = ROOT / name
     if not name or not p.is_file() or p.is_symlink() or p.resolve() == Path(__file__).resolve():
         continue
-    # Vendored editors and libraries carry their upstream source/third-party notices.
-    if name.startswith(("web/monaco/", "web/vscode-web/", "web/vendor/")):
-        continue
     try:
         content = p.read_text()
     except (UnicodeError, OSError):

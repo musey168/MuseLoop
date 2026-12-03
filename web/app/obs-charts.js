@@ -1,8 +1,5 @@
-// ================= 统计图表层（ECharts） =================
+// ================= 统计图表层 =================
 // option 构造函数均为纯函数：只读入参，不访问 DOM 或 echarts 全局，便于 node 测试。
-const OBS_ECHARTS_VERSION='6.1.0';
-const OBS_ECHARTS_SRC='/vendor/echarts/echarts.min.js?v='+OBS_ECHARTS_VERSION;
-const OBS_ECHARTS_TIMEOUT_MS=8000;
 const OBS_THEME_PRESETS={
   dark:{c1:'#5b8cff',c2:'#3d5fae',c3:'#2a3d66',c4:'#4b5568',text:'#e8edf6',muted:'#94a3bd',muted2:'#5b6b85',line:'rgba(148,163,184,.13)',lineStrong:'rgba(148,163,184,.25)',panel:'#131a29',panel2:'#19223a',panel3:'#222d48',red:'#f87171',green:'#34d399',amber:'#fbbf24'},
   light:{c1:'#4f7cf0',c2:'#8fb0f7',c3:'#c8d7fb',c4:'#c4cad6',text:'#0f172a',muted:'#475569',muted2:'#94a3b8',line:'rgba(30,41,59,.10)',lineStrong:'rgba(30,41,59,.18)',panel:'#ffffff',panel2:'#f3f5fa',panel3:'#e8ecf4',red:'#c63c4b',green:'#059669',amber:'#b45309'},
@@ -14,9 +11,6 @@ function obsWeekdayLabels(){
 }
 // 画布上的文字 i18n.js 改写不到，按语言直接取；单独加载本文件（node 测试）时没有 lfT，按中文。
 function obsL(zh,en){return typeof lfT==='function'?lfT(zh,en):zh}
-let obsEChartsPromise=null;
-// 加载失败只在下一次整页挂载（重渲染/再次进入统计页）时重试，同一次渲染内的多张图共用失败结果。
-let obsEChartsFailed=false;
 const obsCharts=new Map();
 let obsChartSpecs={};
 let obsChartIO=null,obsChartRO=null,obsThemeMO=null;
@@ -26,22 +20,9 @@ const obsChartWaiting=new Set();
 function obsEsc(v){return String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
 function obsReducedMotion(){return typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches}
 function obsEnsureECharts(){
+  // 本项目不再携带图表库：页面已注入 echarts 时才出图，否则走 SVG 兜底。
   if(typeof window!=='undefined'&&window.echarts&&typeof window.echarts.init==='function')return Promise.resolve(window.echarts);
-  if(obsEChartsPromise)return obsEChartsPromise;
-  obsEChartsPromise=new Promise(resolve=>{
-    if(typeof document==='undefined'){resolve(null);return}
-    let done=false,timer=0;
-    const finish=value=>{if(done)return;done=true;clearTimeout(timer);resolve(value)};
-    const script=document.createElement('script');
-    script.src=OBS_ECHARTS_SRC;
-    script.async=true;
-    script.dataset.obsEcharts=OBS_ECHARTS_VERSION;
-    script.onload=()=>{const ec=window.echarts&&typeof window.echarts.init==='function'?window.echarts:null;if(!ec)obsEChartsFailed=true;finish(ec)};
-    script.onerror=()=>{obsEChartsFailed=true;script.remove();finish(null)};
-    timer=setTimeout(()=>{obsEChartsFailed=true;finish(null)},OBS_ECHARTS_TIMEOUT_MS);
-    document.head.appendChild(script);
-  });
-  return obsEChartsPromise;
+  return Promise.resolve(null);
 }
 function obsEChartsTheme(mode){
   const doc=typeof document!=='undefined'?document.documentElement:null;
@@ -386,7 +367,6 @@ function obsWatchTheme(){
 }
 function obsMountCharts(root){
   if(!root||typeof root.querySelectorAll!=='function')return;
-  if(obsEChartsFailed){obsEChartsFailed=false;obsEChartsPromise=null}
   obsWatchTheme();
   for(const [key,entry] of obsCharts)if(!entry.el.isConnected)obsDisposeChart(key);
   root.querySelectorAll('[data-obs-chart]').forEach(el=>{

@@ -160,7 +160,7 @@
 | 确认对话框 | `afConfirm` / `afPrompt` / `afAlert`（`web/app.js`）是唯一入口，返回 `Promise<boolean>` / `Promise<string \| null>` / `Promise<void>`，不再回落到浏览器对话框；页面缺少 `#confirmModal` 时按模板创建。卡片 14px 圆角，图标为 Harness 图标（警告 / 删除 / 信息 / 编辑 / 成功），危险操作用红色实心按钮。同时只开一个，后来的请求排队；Escape 或点遮罩取消，Enter 确认（多行输入需 Ctrl/⌘+Enter），Tab 留在对话框内，关闭后焦点回到打开前的元素；约 180ms 淡入上浮 |
 | 日期 | `input[type="date"]` 后插入带日历图标的触发器，浮层为周一起始的 6×7 月历，带上 / 下月、「清除」「今天」；遵守 `min` / `max`，`required` 时不能清除。键盘：方向键按天 / 周移动，PageUp / PageDown 换月（加 Shift 换年），Home / End 到周首尾，Escape 关闭。值始终写成 `YYYY-MM-DD` |
 | 上传 | 只增强可见的 `input[type="file"]`：虚线拖拽区、「选择文件」（或「选择文件夹」）按钮和文件列表（最多列 5 个）。拖放按 `accept` 和 `multiple` 校验，错误以 `role="alert"` 显示；文件夹只能点按钮选择。由自定义按钮打开的隐藏文件输入不改动，按钮使用 Harness 按钮规格 |
-| 提示（Tooltip） | 接管所有 `title`：悬停约 400ms、键盘聚焦立即显示，显示期间 `title` 暂存到 `data-hui-title` 并设 `aria-describedby`，离开、失焦、按下、滚动、Escape 或元素被移除时隐藏并恢复。单个 `role="tooltip"` 气泡，上方优先、空间不足时翻到下方，最大宽 280px。触屏不显示；`data-hui-tooltip="off"` 和 Monaco 编辑器内部跳过 |
+| 提示（Tooltip） | 接管所有 `title`：悬停约 400ms、键盘聚焦立即显示，显示期间 `title` 暂存到 `data-hui-title` 并设 `aria-describedby`，离开、失焦、按下、滚动、Escape 或元素被移除时隐藏并恢复。单个 `role="tooltip"` 气泡，上方优先、空间不足时翻到下方，最大宽 280px。触屏不显示；`data-hui-tooltip="off"` 的元素跳过 |
 
 下拉有两种模式。默认的原地模式：`select` 本身就是触发器（样式由 `hui-controls.css` 统一为 Harness 外观），文档级的 mousedown / 触摸 / 键盘监听把浏览器弹出层换成 Harness 面板。面板只在打开期间存在，退出动画结束后从 `<body>` 移除，所以重绘视图不会留下实例，现有布局样式也不需要改。显式调用 `enhanceSelect(select)` 进入触发器模式：隐藏 `select`，在后面插入 `.hui-select-trigger` 按钮，同步 `disabled`、`hidden`、内联宽度和 `label` 名称；需求列表筛选、MCP 安装范围和资产页仍使用此模式。
 

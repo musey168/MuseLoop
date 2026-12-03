@@ -31,7 +31,7 @@ test('failed script cards show bounded, escaped output next to the exit code', a
   assert.equal(retry.outputTail, undefined);
 });
 
-test('run helpers merge streams and format timing, output, logs, telemetry, preview, and workspace states', async (t) => {
+test('run helpers merge streams and format timing, output, logs, telemetry, and preview states', async (t) => {
   const app = await loadApp();
   t.after(app.close);
   const evaluation = {
@@ -109,8 +109,6 @@ test('run helpers merge streams and format timing, output, logs, telemetry, prev
     ];
     const stages=workflowStages({nodes:[{id:'a'},{id:'b'},{id:'c'}],
       edges:[{source:'a',target:'b'},{source:'a',target:'c'}]}).map(s=>s.map(n=>n.id));
-    state.runWorkspace={runId:'run-x',cleaned:false,loading:false,error:'',info:{available:true}};
-    const workspace=workspacePaneHTML(run);
     state.runPreview={runId:'run-x',loading:false,error:'',info:{status:'ready',entryFile:'index.html',fileCount:4},
       session:{url:'http://preview.example/x',backendUrl:'https://api.example'}};
     const preview=previewPaneHTML(run);
@@ -132,12 +130,10 @@ test('run helpers merge streams and format timing, output, logs, telemetry, prev
       trigger:[taskTriggerInfo(null),taskTriggerInfo({dispatchMode:'rerun'}),
         taskTriggerInfo({dispatchMode:'scheduled',scheduleJobId:'night',triggerOrigin:'timer'})],
       tokens:[formatTokens(12),formatTokens(12500),formatTokens(2500000)],
-      outputs,logs,workspace,preview,statuses,gate,compact,
+      outputs,logs,preview,statuses,gate,compact,
       adapters:[matchTelemetryAdapter({source:{adapter:'agent-hooks-v1'}},'hooks'),
         matchTelemetryAdapter({source:{adapter:'codebuddy-otel-v1'}},'live')],
-      urls:[vscodeWorkbenchURL('run x',{embed:true}),vscodeWindowName('run x!'),
-        previewCandidateHttpsURL('http://example.com:80/path')],
-      clean:[runWorkspaceWasCleaned({workspaceCleanedAt:'1970-01-01'}),runWorkspaceWasCleaned({workspaceCleanedAt:'2026-01-01'})],
+      urls:[previewCandidateHttpsURL('http://example.com:80/path')],
       page:[runPageTarget(run,'a'),runDisplayStatus({...run,status:'paused'}),runAwaitsConfirmation({...run,status:'waiting'})]
     };
   })()`));
@@ -155,7 +151,6 @@ test('run helpers merge streams and format timing, output, logs, telemetry, prev
   assert.deepEqual(result.outputs.slice(0,3), ['Final answer','Done','partial\ntext']);
   assert.match(result.outputs[3], /"x": 1/);
   assert.deepEqual(result.logs, ['Bash npm test','Read\\npackage main.go','fatal failure','']);
-  assert.match(result.workspace, /vscode\.html/);
   assert.match(result.preview, /index\.html/);
   assert.match(result.statuses[0], /正在生成/);
   assert.match(result.statuses[1], /生成失败/);
@@ -165,8 +160,7 @@ test('run helpers merge streams and format timing, output, logs, telemetry, prev
   assert.match(result.gate, /command failed/);
   assert.equal(result.compact[0].message, 'AB');
   assert.deepEqual(result.adapters, [true,false]);
-  assert.deepEqual(result.urls, ['/vscode.html?run=run+x&embed=1','agentflow-vscode-runx','https://example.com/path']);
-  assert.deepEqual(result.clean, [false,true]);
+  assert.deepEqual(result.urls, ['https://example.com/path']);
   assert.equal(result.page[0].runId, 'run-x');
   assert.equal(result.page[1], '已暂停');
   assert.equal(result.page[2], true);
@@ -312,11 +306,8 @@ test('run helpers merge streams and format timing, output, logs, telemetry, prev
   assert.deepEqual(structuredClone(app.evaluate(`state.runLogs.items.map(x=>x.sequence)`)), [3]);
   assert.deepEqual(structuredClone(app.evaluate(`state.runTelemetry.items.map(x=>x.sequence)`)), [3]);
   app.evaluate(`
-    state.runWorkspace={runId:'run-live',cleaned:false,info:{available:true},maximized:false};
-    onWorkspaceVscodeMessage({origin:location.origin,data:{type:'agentflow-vscode',runId:'run-live',action:'maximize',maximized:true}});
     HTMLAnchorElement.prototype.click=function(){};
   `);
-  assert.equal(app.evaluate(`state.runWorkspace.maximized`), true);
   await app.evaluate(`downloadRunLogs('run-live')`);
   assert.equal(app.router.calls.find(c => c.path.endsWith('/logs.txt')).method, 'GET');
   app.evaluate(`
