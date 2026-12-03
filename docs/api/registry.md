@@ -177,15 +177,15 @@ curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X POST \
 
 ## Sandbox Profile
 
-沙箱只有 `native` 一种类型：它只有环境变量，使用实际执行它的机器（用户的执行机器、云端 Runner 或平台本机）上已安装的工具，仓库从那台机器的仓库缓存共享克隆。容器沙箱、Dockerfile、环境安装脚本和 `local` 类型已移除；旧部署里仍按容器沙箱保存的行读出时归一为 `native`。
+沙箱有 `local`（本机无隔离）与 `native`（系统轻量隔离）两种驱动：都只有环境变量，使用实际执行它的机器（用户的执行机器、云端 Runner 或平台本机）上已安装的工具，仓库从那台机器的仓库缓存共享克隆。`local` 不做任何隔离；`native` 运行时在 macOS 解析为 seatbelt、在 Linux 解析为 bwrap。容器沙箱、Dockerfile 和环境安装脚本已移除；旧部署里仍按容器沙箱保存的行读出时归一为 `native`。
 
 ### `GET /api/sandboxes`
 
-返回 `SandboxProfile[]`，`200`。字段为 `id`、`name`、`driver`（`native`；保存 `seatbelt` 或 `bwrap` 会归一成 `native`，运行时在 macOS 解析为 seatbelt、在 Linux 解析为 bwrap；尚未迁移的 `local` 行读出时也是 `native`）、`environment` 和可选的 `toolchain`。`toolchain` 记录沙箱内的工具和版本，供 Agent 选择沙箱。
+返回 `SandboxProfile[]`，`200`。字段为 `id`、`name`、`driver`（`local` 或 `native`；保存 `seatbelt` 或 `bwrap` 会归一成 `native`，旧部署里按容器沙箱保存的行读出时也是 `native`）、`environment` 和可选的 `toolchain`。`toolchain` 记录沙箱内的工具和版本，供 Agent 选择沙箱。
 
 ### `PUT /api/sandboxes`
 
-`id` 必填，成功 `200 {"ok":true}`；校验/存储失败 `400`。`driver` 只接受 `native`（以及归一为 `native` 的 `seatbelt`、`bwrap`），`docker` 与 `local` 都返回 `400`。变量名不得含 `=`/NUL。
+`id` 必填，成功 `200 {"ok":true}`；校验/存储失败 `400`。`driver` 接受 `local`、`native`、`seatbelt`、`bwrap`（后两者归一为 `native`），其它值（含 `docker`）返回 `400`。变量名不得含 `=`/NUL。
 
 ### `DELETE /api/sandboxes?id={id}`
 

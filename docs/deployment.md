@@ -144,7 +144,7 @@ Use a project-specific name for any credential that would otherwise share a vari
 
 ### Sandboxes
 
-The platform exposes a built-in default sandbox (`generic-docker`) even when the catalog SQL has not been installed. It runs on the execution machine's own toolchain with the `native` driver. It is an in-memory fallback and does not insert database rows. An existing saved `generic-docker` profile takes priority, including its configured driver and environment. The default cannot be deleted; edit its configuration or create another profile to change how tasks run. LOOPs that do not choose a sandbox run in it. The full installer still imports starter LOOPs and the welcome project.
+The platform exposes a built-in default sandbox (`generic-docker`) even when the catalog SQL has not been installed. It runs on the execution machine's own toolchain with the `local` driver (no isolation). It is an in-memory fallback and does not insert database rows. An existing saved `generic-docker` profile takes priority, including its configured driver and environment. The default cannot be deleted; edit its configuration or create another profile to change how tasks run. LOOPs that do not choose a sandbox run in it. The full installer still imports starter LOOPs and the welcome project.
 
 `native` sandboxes use the execution machine's toolchains and the configured environment variables. For native LOOP checkouts, the host refreshes a private per-repository cache using the checkout's Git credentials and copies objects into each working tree. The Compose platform image has no bwrap, so run native work on Runners or a natively installed platform. See [conversation workspaces](conversation-workspaces.md#仓库缓存).
 
