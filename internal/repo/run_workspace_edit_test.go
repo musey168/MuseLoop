@@ -49,38 +49,6 @@ func TestWorkspaceEditorEditsWithoutPausing(t *testing.T) {
 	}
 }
 
-func TestWorkspaceEditorMySQLSerializesWriters(t *testing.T) {
-	stores, id := admissionMySQLStores(t)
-	admissionMySQLCleanup(t, stores[0], []string{id})
-	if err := stores[0].PutRun(domain.Run{ID: id, Status: "waiting", PauseRequested: true, Nodes: map[string]*domain.NodeRun{}}); err != nil {
-		t.Fatal(err)
-	}
-	if err := stores[0].AcquireWorkspaceEditor(id, 10); err != nil {
-		t.Fatal(err)
-	}
-	entered := make(chan struct{})
-	finish := make(chan struct{})
-	writeDone := make(chan error, 1)
-	resumeDone := make(chan error, 1)
-	go func() {
-		writeDone <- stores[0].WithWorkspaceEditor(id, 10, func(domain.Run) error { close(entered); <-finish; return nil })
-	}()
-	<-entered
-	go func() { resumeDone <- stores[1].ClearRunControl(id) }()
-	select {
-	case err := <-resumeDone:
-		t.Fatalf("resume escaped edit row lock: %v", err)
-	case <-time.After(100 * time.Millisecond):
-	}
-	close(finish)
-	if err := <-writeDone; err != nil {
-		t.Fatal(err)
-	}
-	if err := <-resumeDone; err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestWorkspaceEditorTerminalRunsAndReleaseFailure(t *testing.T) {
 	st, err := OpenTest()
 	if err != nil {

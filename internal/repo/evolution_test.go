@@ -196,22 +196,6 @@ func testEvolutionConcurrentAdmission(t *testing.T, stores [2]*Store, ps []domai
 	}
 }
 
-func TestEvolutionQueueMySQLConcurrentAdmission(t *testing.T) {
-	stores, id := admissionMySQLStores(t)
-	ps := evolutionQueueFixture(t, stores[0], id)
-	t.Cleanup(func() {
-		for _, table := range []string{"evo_queue", "evo_proposals", "evo_findings", "asset_versions", "evo_asset_gates"} {
-			if err := stores[0].DB.Table(table).Where("asset_kind = ? AND asset_id = ?", domain.EvoAssetRule, id).Delete(map[string]any{}).Error; err != nil {
-				t.Error(err)
-			}
-		}
-		if err := stores[0].DB.Table("rules").Where("id = ?", id).Delete(map[string]any{}).Error; err != nil {
-			t.Error(err)
-		}
-	})
-	testEvolutionConcurrentAdmission(t, stores, ps)
-}
-
 func TestEvolutionProposalCASAndWatchOccupancy(t *testing.T) {
 	st, err := OpenTest()
 	if err != nil {

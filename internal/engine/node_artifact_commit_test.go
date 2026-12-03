@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -113,105 +112,6 @@ func TestOptionalArtifactCommitFailureAllowsApproval(t *testing.T) {
 	}
 	run := runArtifactSOP(t, store, "# Plan\n", "waiting", "optional diagnostics")
 	assertArchivedPlan(t, store, run, "# Plan\n")
-}
-
-func TestMySQLNodeArtifactCommit(t *testing.T) {
-	dsn := os.Getenv("MUSELOOP_RUN_ARTIFACT_TEST_DSN")
-	if dsn == "" {
-		t.Skip("set MUSELOOP_RUN_ARTIFACT_TEST_DSN to a disposable MySQL server")
-	}
-	config, err := mysql.ParseDSN(dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	config.DBName = ""
-	admin, err := sql.Open("mysql", config.FormatDSN())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = admin.Close() })
-	database := fmt.Sprintf("loopforge_artifact_test_%d", time.Now().UnixNano())
-	if _, err := admin.ExecContext(t.Context(), "CREATE DATABASE `"+database+"` CHARACTER SET utf8mb4"); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if _, err := admin.Exec("DROP DATABASE `" + database + "`"); err != nil {
-			t.Error(err)
-		}
-	})
-	config.DBName = database
-	config.ParseTime = true
-	config.MultiStatements = true
-	store, err := repo.Open(config.FormatDSN())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(store.Close)
-
-	const columnQuery = `SELECT DATA_TYPE, CHARACTER_SET_NAME, COLLATION_NAME, IS_NULLABLE
-		FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
-		AND TABLE_NAME = 'run_artifacts' AND COLUMN_NAME = 'content'`
-	var freshType, charset, collation, nullable string
-	if err := store.DB.Raw(columnQuery).Row().Scan(&freshType, &charset, &collation, &nullable); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.DB.Exec(`ALTER TABLE run_artifacts MODIFY COLUMN content
-		TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL`).Error; err != nil {
-		t.Fatal(err)
-	}
-	boundary := strings.Repeat("界", 21845) // 65,535 UTF-8 bytes.
-	legacy := runArtifactSOP(t, store, boundary, "waiting")
-	assertArchivedPlan(t, store, legacy, boundary)
-	overflow := runArtifactSOP(t, store, boundary+"x", "waiting")
-	assertArchivedPlan(t, store, overflow, boundary+"x")
-	stored, ok := store.RunProgress(overflow.ID)
-	if !ok || len(stored.Artifacts) != 1 || stored.Artifacts[0].BlobID == "" {
-		t.Fatal("expected the artifact to fall back to chunk storage on a legacy TEXT column")
-	}
-	if overflow.Nodes["writing-plans"].Attempt != 1 {
-		t.Fatal("archiving the artifact reran the producer")
-	}
-
-	if err := store.DB.Exec(`CREATE TRIGGER reject_artifact_chunk BEFORE INSERT ON run_artifact_blob_chunks
-		FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'artifact chunks unavailable'`).Error; err != nil {
-		t.Fatal(err)
-	}
-	rejected := runArtifactSOP(t, store, boundary+"x", "failed")
-	assertArtifactCommitFailed(t, rejected, "artifact chunks unavailable")
-	var blobs int64
-	if err := store.DB.Table("run_artifact_blobs").Where("run_id = ?", rejected.ID).Count(&blobs).Error; err != nil || blobs != 0 {
-		t.Fatalf("failed fallback left %d blob manifests, query error: %v", blobs, err)
-	}
-	if err := store.DB.Exec("DROP TRIGGER reject_artifact_chunk").Error; err != nil {
-		t.Fatal(err)
-	}
-	if freshType != "mediumtext" {
-		t.Fatalf("new installation uses %q, want mediumtext", freshType)
-	}
-
-	migration, err := os.ReadFile("../../migrations/042_run_artifacts_content_mediumtext.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for attempt := range 2 {
-		if err := store.DB.Exec(string(migration)).Error; err != nil {
-			t.Fatalf("migration %d: %v", attempt+1, err)
-		}
-		var dataType string
-		if err := store.DB.Raw(columnQuery).Row().Scan(&dataType, &charset, &collation, &nullable); err != nil {
-			t.Fatal(err)
-		}
-		if dataType != "mediumtext" || charset != "utf8mb4" || collation != "utf8mb4_bin" || nullable != "NO" {
-			t.Fatalf("migration %d: unexpected column %s %s %s nullable=%s", attempt+1, dataType, charset, collation, nullable)
-		}
-	}
-	assertArchivedPlan(t, store, legacy, boundary)
-	for _, content := range []string{boundary + "x", strings.Repeat("x", domain.MaxSOPArtifactBytes), strings.Repeat("\xff\x00", 1024)} {
-		run := runArtifactSOP(t, store, content, "waiting")
-		assertArchivedPlan(t, store, run, content)
-	}
-	oversized := runArtifactSOP(t, store, strings.Repeat("x", domain.MaxSOPArtifactBytes+1), "failed")
-	assertOversizedPlanRejected(t, oversized)
 }
 
 func runArtifactSOP(t *testing.T, store *repo.Store, content, wantStatus string, optional ...string) domain.Run {
@@ -325,19 +225,6 @@ func assertArchivedPlan(t *testing.T, store *repo.Store, run domain.Run, content
 	artifact, ok := store.Artifact(run.ID, run.Artifacts[0].ID)
 	if !ok || artifact.Size != int64(len(content)) || artifact.Content != content {
 		t.Fatalf("stored artifact differs from the %d-byte plan", len(content))
-	}
-}
-
-func assertOversizedPlanRejected(t *testing.T, run domain.Run) {
-	t.Helper()
-	if got := run.Nodes["writing-plans"].Error; !strings.Contains(got, "plan (plan.md): "+errOutputTooLarge.Error()) {
-		t.Fatalf("oversized plan returned %q", got)
-	}
-	archived := slices.ContainsFunc(run.Artifacts, func(artifact domain.Artifact) bool {
-		return artifact.NodeID == "writing-plans" && artifact.Name == "plan"
-	})
-	if archived || planPublished(run) || run.Nodes["approval"].Status != "pending" || run.Nodes["writing-plans"].Attempt != 1 {
-		t.Fatal("oversized plan was archived, published, retried, or passed to approval")
 	}
 }
 

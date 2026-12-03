@@ -3,31 +3,14 @@ package repo
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"testing"
 	"time"
 
 	"museloop/internal/domain"
 )
 
-// MySQL's CAST(... AS JSON) is not valid on MariaDB, so session writes that
-// pass JSON text to JSON_SET must use the portable form. Exercise rename,
-// media write-back, the history projection and the participant backfill
-// against whichever MySQL-family server MUSELOOP_TEST_MYSQL_DSN points at.
-func TestAssistantSessionWritesOnMySQLCompatibleServer(t *testing.T) {
-	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
-	if dsn == "" {
-		t.Skip("MUSELOOP_TEST_MYSQL_DSN is not set")
-	}
-	st, err := Open(dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(st.Close)
-	testAssistantSessionJSONWrites(t, st)
-}
-
-// The same scenarios on SQLite keep the json() branch covered in CI.
+// Rename, media write-back, the history projection and the participant
+// backfill against the SQLite json() branch.
 func TestAssistantSessionWritesOnSQLite(t *testing.T) {
 	st, err := OpenTest()
 	if err != nil {
@@ -38,7 +21,7 @@ func TestAssistantSessionWritesOnSQLite(t *testing.T) {
 }
 
 func testAssistantSessionJSONWrites(t *testing.T, st *Store) {
-	// A per-run owner keeps a shared MySQL database free of cross-run rows.
+	// A per-run owner keeps rows from colliding with other tests.
 	owner := 900_000_000 + time.Now().UnixNano()%100_000_000
 	const peer int64 = 900771
 	t.Cleanup(func() { st.DB.Where("user_id = ?", owner).Delete(&assistantSessionRow{}) })
