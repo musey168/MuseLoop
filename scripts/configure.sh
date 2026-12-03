@@ -51,6 +51,9 @@ if p.exists():
   if 'MUSELOOP_DATA_DIR=' not in text:
    text += f'\nMUSELOOP_DATA_DIR={shlex.quote(data_dir)}\n'
    added.append('MUSELOOP_DATA_DIR')
+  if 'MUSELOOP_SESSION_SECRET=' not in text:
+   text += f'\nMUSELOOP_SESSION_SECRET={secrets.token_hex(32)}\n'
+   added.append('MUSELOOP_SESSION_SECRET')
   if 'MUSELOOP_CREDENTIAL_KEYS=' not in text:
    text += f'\nMUSELOOP_CREDENTIAL_KEYS={shlex.quote(credential_keys())}\n'
    added.append('MUSELOOP_CREDENTIAL_KEYS')
