@@ -10,7 +10,6 @@ upstream.json
 upstream-overrides.json
 scripts/check-upstream.py
 .data
-local
 node_modules
 **/node_modules
 e2e/test-results

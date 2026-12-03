@@ -4,7 +4,7 @@ The results below describe historical review candidates from 2026-10-16. Source 
 
 ## Hosted CI follow-up — 2026-10-16
 
-The first hosted runs exposed three differences from the local review environment: the no-checkout E2E gate inherited a nonexistent `local/` working directory, Node 22 resolved the API directory as a module rather than discovering its test files, and Git 2.55 rejected tracked-file staging with no eligible index entries. The gate now runs in the runner's temporary directory while preserving its failure checks; API launchers name `*.test.mjs` explicitly; staging skips the update only when no eligible tracked entries exist, retaining exclusions and normal error handling. A regression covers empty/excluded-only checkouts and source additions, updates and deletions.
+The first hosted runs exposed three differences from the local review environment: the no-checkout E2E gate inherited a nonexistent working directory, Node 22 resolved the API directory as a module rather than discovering its test files, and Git 2.55 rejected tracked-file staging with no eligible index entries. The gate now runs in the runner's temporary directory while preserving its failure checks; API launchers name `*.test.mjs` explicitly; staging skips the update only when no eligible tracked entries exist, retaining exclusions and normal error handling. A regression covers empty/excluded-only checkouts and source additions, updates and deletions.
 
 Node 22 API acceptance passed **100 tests, 13 skipped, 0 failed**. With Git 2.55 built locally, the original implementation reproduced the hosted pathspec failure; the corrected Git tests and five repetitions of `TestGateExecutionScopeIsExplicit` passed. The hosted fresh-install job had already passed independently. Local evidence is in ignored `.local/ci-node22-api.log`, `.local/ci-git-before.log` and `.local/ci-git255-full-go.log`. These results supplement the earlier submission checks; the current hosted commit must still pass its own jobs.
 
@@ -22,8 +22,7 @@ The owner requested a final source review and public PR submission. The candidat
 - Real HTTP/API suite on the independent acceptance installation: **100 passed, 13 skipped, 0 failed**. Real models, Docker/preview and external knowledge cases were not enabled for this final run; the earlier live evidence below has its own scope. Log: `.local/publication-api.log`.
 - Public Chromium regression on the independent acceptance installation: **20 passed, 6 skipped, 0 failed**. The skips require an empty installation or explicit live-model credentials. Verified the served assistant, application, LOOP, stylesheet and English-dictionary assets byte-for-byte against this checkout. Log: `.local/publication-browser-current.log`.
 - The initial browser run targeted the older native preview on port 8091: **17 passed, 3 failed, 6 skipped**. All three executor-related failures came from the executable lacking the current executor UI; the same three cases passed on the current acceptance installation. That preview was not restarted by this review. Log: `.local/publication-browser.log`.
-- Local workflow validation, observability, source installation, npm/npx installation and curl installation: **passed**. Deterministic Local E2E: **26 tests, 1 skipped**, exit code 0; the Python Playwright module is unavailable in this invocation, so this rerun does not claim fresh Local browser coverage. Earlier browser results remain below.
-- Gitleaks: **passed** for the complete publication candidate and Local package. Exact comparisons found no occurrence of the three configured local `.env` secrets in candidate files. Indexed paths contain no local state, acceptance credentials or reports. Logs: `.local/publication-final-secrets.log`, `.local/publication-local-secrets.log`.
+- Gitleaks: **passed** for the complete publication candidate. Exact comparisons found no occurrence of the three configured local `.env` secrets in candidate files. Indexed paths contain no local state, acceptance credentials or reports. Logs: `.local/publication-final-secrets.log`.
 - Go dependency license bundle: **86 modules verified**. `govulncheck` reported **0 affected vulnerabilities** (one module-level advisory had no affected package/symbol reachability); E2E `npm audit --audit-level=high` reported **0 vulnerabilities**.
 
 These ignored logs and credentials are local evidence and are excluded from the PR. GitHub-hosted CI is a separate gate on the submitted commit. The review submits source for trusted-team self-hosting; it does not merge the PR or publish a release, package or image. See [release-readiness.md](release-readiness.md#existing-pull-requests) for the disposition of PRs #46 and #47.
@@ -44,7 +43,7 @@ Two independent installations were created with `scripts/install.sh`: port 8095 
 - The latest upstream synchronization initially exposed a recovery-test scheduler race. The fixture was given an explicit workflow and its recovered state is inspected under the execution lock. The focused case passed **30 repetitions**, then the resumed full Go suite passed with exit code 0. `go vet -p=2 ./...` also passed.
 - Resumed Docker/static-preview acceptance: **2 passed, 0 failed, 0 skipped**, with real Docker execution, a real CodeBuddy build, archived HTML/assets, session access, Chromium SPA navigation, reload, full-page navigation, Back and preview revocation. Node `fetch` overwrites `Sec-Fetch-Mode: navigate` with `cors`; the navigation fixture now uses native HTTP rather than weakening the gateway's navigation check.
 - Installed Codex and Claude CLI gateway/MCP and actor-credential cases passed against local protocol services. These are **not paid-provider model runs**.
-- Real CodeBuddy delivery and model cases use the supplied IOA credentials with `deepseek-v4.1-flash`. Portable Local passed its live fixture; Classic initially failed in a one-shot command, then passed in a persistent terminal session. Deterministic Local browser/dashboard coverage passed **29 tests**. The live GitHub import/PR/merge fixture passed in the authorized disposable repository.
+- Real CodeBuddy delivery and model cases use the supplied IOA credentials with `deepseek-v4.1-flash`. The live GitHub import/PR/merge fixture passed in the authorized disposable repository.
 - The final upstream sync introduced private hostnames in a preview test and design proposal. Both were replaced with reserved public example domains; the preview unit suite and public-content checker passed afterwards. Ignored local credentials and raw reports remain outside the publication scope.
 
 Reproduction uses the existing API/browser instructions and acceptance matrix. Full Go and preview rerun logs are local, ignored artifacts: `.local/resumed-full-go.log`, `.local/resumed-vet.log` and `.local/fresh-latest-preview-resumed.log`. A passing source suite does not assert that concurrently edited model-catalog or style files have already been rebuilt into every running preview.
@@ -101,13 +100,6 @@ Removed the viewport-sized blank space above expanded onboarding and tightened t
 | English interface | A browser sweep in English mode across every view, the approval/model/reference/session menus, the requirement, issue, repository and project modals, the issue drawer tabs and the run detail found no untranslated interface text; remaining Chinese is user data or a literal bot command |
 | Assistant process persistence | A real reply with thinking and tool calls was reloaded; the process is stored with the message and shown as a folded "Process · N reasoning steps · M tool calls" block in both languages |
 | Onboarding | A new browser account joined the demo project, saw the welcome explanation, started the one-click demo LOOP and stepped through the three-bubble tour (step graph, artifacts, approval) in Chinese and English; LOOP cards listed API key, repository and Docker requirements |
-| Local workflow structural/generator checks | Passed |
-| Local installation and packaging | Python/source, npm/npx, release archive and curl installation smoke checks passed |
-| Local deterministic workflow E2E, including Chromium dashboard | **29 passed, no skips** |
-| Real local CodeBuddy host runs | **Classic and Portable both passed** a small Python fix, real acceptance tests, persisted workflow completion and artifacts |
-| Local observability | Passed for the maintained and generated host bundles |
-| Optional tcmcp tool | **56 Python tests passed** after building the web client; frontend TypeScript and production build passed |
-| License packaging | npm/release installation checks passed; Python wheel inspected for the complete upstream copyright and permission notice |
 | Public source/provenance checks | Passed |
 | Secret checks | Gitleaks passed; the supplied model key was absent from inspected test reports/logs and decompressed trace contents |
 
@@ -121,7 +113,7 @@ Removed the viewport-sized blank space above expanded onboarding and tightened t
 - The updated preview is supervised on port 8091. Its `assistant.js`, `collaboration.js` and `app/issues.js` contents matched the current embedded source. Preview freshness is not inferred solely from the JSON baseline label.
 - Go vulnerability checks reported **zero reachable vulnerabilities** and zero vulnerabilities in imported packages. The dependency graph still includes an unused OpenPGP package with a database advisory and no fixed version; that package is not imported by this application. npm audit and the Go dependency notice check passed.
 
-Earlier Local/host/GitHub journey results below are retained from the same day's adaptation review; no additional paid Codex/Claude run is implied.
+Earlier host/GitHub journey results below are retained from the same day's adaptation review; no additional paid Codex/Claude run is implied.
 
 ## Real model coverage
 
@@ -133,7 +125,6 @@ The requested `deepseek-v4.1-flash` model was exercised with the acceptance acco
 - The assistant answered a read-only project question and streamed a reply over SSE.
 - The browser submitted a real home-workbench message, observed a completed reply, reloaded and checked the server-side conversation.
 - Requirement analysis completed through the real browser UI.
-- Classic and Portable local workflows each ran inside a real CodeBuddy process in a disposable project, fixed the fixture, passed its tests and saved completion state and delivery artifacts.
 
 These tests cover the supplied CodeBuddy model. Codex and Claude executors have command/protocol and credential-boundary tests; their paid services were not exercised with separate provider credentials.
 
@@ -145,7 +136,7 @@ Avatar fallbacks and Bot refresh use external JavaScript handlers compatible wit
 
 Fresh MySQL installs explicitly apply the upstream observability generated-column baseline before catalog installation. Both initial and repeat installation were verified; application startup still does not run data migrations.
 
-Third-party notices are maintained at the repository root. Package creation generates the local distribution notice rather than maintaining a second source copy. The local component's entry documentation and shared project policies remain consolidated.
+Third-party notices are maintained at the repository root.
 
 A first visit to an installation without accounts creates the administrator in the browser; afterwards the login page offers self sign-up unless `AGENTFLOW_ALLOW_SIGNUP=false`. The home page shows a dismissible getting-started checklist that tracks the model key, project, first conversation, first run and repository connection, and the composer shows a prominent notice while no key is configured. The welcome project seed no longer requires an `admin` account, and the installer waits for the API before applying seeds (a fresh install previously failed with a missing `run_telemetry` table). Without a photo service, avatars are rendered locally instead of returning 502.
 
@@ -155,7 +146,6 @@ The repository modal opened by the checklist had no submit handler, so saving re
 
 - [Platform API/UI instructions](../e2e/README.md)
 - [Public browser regression instructions](../e2e/public/README.md)
-- [Local deterministic and real-host tests](../local/tests/e2e/README.md)
 - `bash scripts/test-container.sh` for an isolated clean container installation
 - [Contribution checks](../CONTRIBUTING.md)
 

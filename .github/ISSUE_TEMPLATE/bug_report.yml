@@ -15,11 +15,6 @@ body:
         - Platform — web / API
         - Platform — runner / sandbox
         - Platform — deployment
-        - Local — CodeBuddy
-        - Local — Codex
-        - Local — Cursor
-        - Local — Claude Code
-        - Local — installer / CLI
     validations:
       required: true
   - type: dropdown
@@ -28,8 +23,6 @@ body:
       label: Edition
       options:
         - Platform
-        - Local Classic
-        - Local Portable
         - Not sure
     validations:
       required: true
@@ -37,7 +30,7 @@ body:
     id: version
     attributes:
       label: LoopForge version
-      placeholder: "Platform commit SHA or Local package version"
+      placeholder: "Platform commit SHA"
     validations:
       required: true
   - type: textarea
@@ -62,7 +55,7 @@ body:
     id: diagnostics
     attributes:
       label: Sanitized diagnostics
-      description: Include browser errors, deployment steps, or Local `loopforge doctor` output, with secrets removed.
+      description: Include browser errors or deployment steps, with secrets removed.
       render: shell
   - type: checkboxes
     id: checks

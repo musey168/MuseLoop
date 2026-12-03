@@ -5,7 +5,6 @@ LoopForge is maintained as a public core with deployment-specific adapters. Comm
 ## Public contribution checks
 
 - Platform: Go tests and vet, API and runner contracts, fresh installation, browser acceptance, public-content checks and secret scanning.
-- Local: generated host consistency, installation and packaging tests, Classic / Portable behavior contracts and secret scanning.
 - Compatibility: document schema migrations and breaking API / runner changes. Keep existing installation commands and package names compatible.
 - Preserve third-party licenses and notices, contributor attribution and regression tests.
 
@@ -17,4 +16,4 @@ Detailed source revisions, file hashes, adaptation reasons and excluded-file inv
 
 Port shared fixes with their full dependency chain, resolve conflicts using adapter and compatibility tests, and never copy a deployment repository over the public checkout. Do not export credentials, production data or private infrastructure. Audit labels must reflect the code actually synchronized; changing a recorded revision alone is not synchronization.
 
-Platform source changes and Local package releases are separate. Merging a platform PR does not publish a new npm package or create a release tag.
+Platform source changes and releases are separate. Merging a platform PR does not create a release tag.

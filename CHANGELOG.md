@@ -1,6 +1,6 @@
 # Changelog
 
-Platform releases use `vX.Y.Z` tags and publish `ghcr.io/tencent/loopforge`. LoopForge Local packages use `local-vX.Y.Z` tags and are published by manually running the `release-local` workflow.
+Platform releases use `vX.Y.Z` tags and publish `ghcr.io/tencent/loopforge`.
 
 ## 0.4.3 — LOOP orchestration, execution machines and asset evolution
 
@@ -132,7 +132,6 @@ No migrations are required.
 - Platform releases also push `ccr.ccs.tencentyun.com/loopforge/loopforge` with the same tags as `ghcr.io/tencent/loopforge`. `compose.yaml` still pins GHCR. Install from Tencent Cloud with `LOOPFORGE_IMAGE=ccr.ccs.tencentyun.com/loopforge/loopforge:0.3.7 ./start.sh`.
 - A running LOOP node animates its activity on the graph.
 - Approving a run reloads the queue from the server, so the waiting card disappears once execution continues.
-- LoopForge Local's Classic CodeBuddy hook keeps manual gates when PyYAML is not installed.
 - The TKE node-pool tool keeps the SDK error and CAM hint when its fallback query fails.
 
 No migrations are required.
@@ -159,7 +158,6 @@ No migrations are required.
 - Saving an unchanged workflow no longer creates a revision, and publishing the same content keeps the current version.
 - Malformed sign-ups no longer spend the per-IP login budget, and each server keeps its own password-attempt limits.
 - The image builds with Go 1.26.11 (GO-2026-6859). `scripts/install.sh` offers to install missing curl, Python and the Docker Compose plugin with apt, dnf, yum or Homebrew.
-- LoopForge Local supports DeepSeek Harness (DSH) and Hermes Agent.
 
 Existing installations may apply `migrations/026_assistant_session_reads.sql` and `migrations/027_cli_model_catalog.sql`; the platform also adds these tables and columns on startup.
 
@@ -202,56 +200,5 @@ Existing source-built installations switch to the published image on the next `.
 - Choose the branch mode, base branch and per-repository branches when opening a conversation workspace; role dispatches report their collected deliverables.
 - Install as an ordinary Linux user through sudo, install from a published platform image, and reuse that image for default sandboxes.
 - Validate repository remote URLs and restrict SSO return URLs to the same site.
-- Integrate the original workflows as LoopForge Local under `local/`, with unified documentation, project policies and release history.
-
 Existing installations apply `migrations/022_auth_integrations.sql` and `migrations/023_role_prompt.sql`. Creating a named workspace branch on a connected runner requires runner 0.9.1 or later.
 
-## 0.2.3 — Local packaging
-
-- Document Node.js / Python requirements and the npm package's Local-only scope.
-- Record the `local/` package directory and exclude host tests, caches, credentials and runtime logs from npm artifacts.
-- Include the CLI entry point, README and notices preparation script in release archives.
-- Quote hook paths for projects containing spaces; validate npm/npx installation in a space-containing project path.
-- Harden release tag verification and npm registry error handling.
-
-## Local workflow release history
-
-The following releases predate the platform edition.
-
-### 0.2.2
-
-- Keep executable bits when installing Classic host files so `run_hook.sh` can run after `npx loopforge-cli install`, restoring Agent Observability collection.
-
-### 0.2.1
-
-- Added `tools/tcmcp`, a Tencent Cloud read-only MCP Initializr that is documented and run separately from `loopforge install`. LoopForge version tags also publish `ghcr.io/tencent/loopforge-tcmcp`.
-
-### 0.2.0
-
-- Added an opt-in local observability dashboard for Classic DevFlow runs on CodeBuddy, Cursor, and Claude Code.
-- Added local metrics for tool latency, transcript token usage, session cost, agent attribution, and DevFlow stage progress.
-- Added per-model pricing overrides for models that are not covered by the built-in price table.
-- Improved dashboard accuracy for turn and duration aggregation, dispatch attribution, session counting, and medium/large workflow classification.
-- Fixed generated Classic bundle validation so Python cache files are not reported as unmanaged content.
-- Made release workflows retryable from an existing version tag.
-
-### 0.1.0
-
-- Rewrote English and Chinese READMEs to highlight project value, quick start, workflow, and edition selection.
-- Promoted the first public release to a stable version and unified npm, Python, CLI, and release validation versions.
-- Classic small flow now only creates solo-developer, which directly completes the final summary.
-- Test stage now selects unit, integration/API, or E2E tests based on the target project's existing test layers.
-- Released CodeBuddy, Codex, and cross-host DevFlow Skills.
-- Removed internal operational, deployment, and MCP configurations while keeping the original workflow permission semantics and documenting risks.
-- Added security policy, contribution guide, third-party notices, and automated validation.
-- Retained Superpowers native document paths and provided independent artefact override rules for DevFlow mode.
-- Added Cursor and Claude Code repository-level projections, a shared executor source of truth, and CI drift detection.
-- Supported traceable Skill copy installation and safe refresh, with Cursor/Claude installation smoke tests.
-- Clarified the distinction between Classic and Portable editions and added complete Classic Cursor/Claude host packages.
-- Added a unified `loopforge` CLI installable via pipx, supporting install, status, update, uninstall, and diagnostics for four hosts.
-- Added an npm/npx entry that shares the installation core with the original Python CLI, supporting one-off execution and npm global install.
-- Added a unified edition registry and read-only `loopforge editions` / `loopforge plan` to make the two sources of truth, entry points, and installation contents discoverable and verifiable.
-- `loopforge install <host>` defaults to Classic; Portable uses the distinct `loopforge skills install <host>` command group.
-- Added explicit `--force` to overwrite installation; by default it still stops on user file or symlink conflicts.
-- `install --force` supports switching between Classic and Portable editions on the same host.
-- CodeBuddy Portable stage executors and research assistants uniformly enable auto-run and `bypassPermissions`.
