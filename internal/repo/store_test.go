@@ -117,7 +117,7 @@ func TestSeedPopulatesDefaultsForAnEmptyStore(t *testing.T) {
 		t.Fatal("legacy container sandbox must not be seeded")
 	}
 	box, ok := s.Sandbox(GenericSandboxID)
-	if !ok || box.Driver != domain.SandboxDriverNative || !box.Shared {
+	if !ok || box.Driver != domain.SandboxDriverLocal || !box.Shared {
 		t.Fatalf("expected the shared platform default sandbox, got %+v ok=%v", box, ok)
 	}
 	if len(s.Projects()) != 1 {

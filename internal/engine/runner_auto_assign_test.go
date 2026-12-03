@@ -297,11 +297,14 @@ func TestAutoAssignFreezesAutomaticSandboxAndSkipsIncompatibleMachine(t *testing
 	}
 	f.release("pool-holder")
 	f.e.promoteQueuedRuns()
-	// The pool machine cannot run the native sandbox, so it takes neither run.
-	for _, id := range []string{head.ID, tail.ID} {
-		if got := f.state(id, "queued"); got.ExecutionContext.ExecutionRunnerID == pool.ID {
-			t.Fatalf("incompatible machine took %s", id)
-		}
+	// The pool machine cannot run the frozen native sandbox, so head waits; the
+	// platform default needs no isolation, so the pool machine takes tail.
+	if got := f.state(head.ID, "queued"); got.ExecutionContext.ExecutionRunnerID == pool.ID {
+		t.Fatalf("incompatible machine took %s", head.ID)
+	}
+	if got := f.state(tail.ID, "running"); got.ExecutionContext.ExecutionRunnerID != pool.ID ||
+		got.WorkflowSnapshot.SandboxSnapshot.Profile.Driver != domain.SandboxDriverLocal {
+		t.Fatalf("pool machine did not take the local run: %+v", got)
 	}
 	f.release("native-holder")
 	f.e.promoteQueuedRuns()
@@ -309,7 +312,6 @@ func TestAutoAssignFreezesAutomaticSandboxAndSkipsIncompatibleMachine(t *testing
 		got.WorkflowSnapshot.SandboxSnapshot.Profile.Driver != domain.SandboxDriverNative || calls != 1 {
 		t.Fatalf("promotion recalculated auto sandbox: %+v, calls=%d", got, calls)
 	}
-	f.state(tail.ID, "queued")
 }
 
 func TestAutoAssignFreezesGeneratedWorkBranchAndSkipsOlderRunners(t *testing.T) {

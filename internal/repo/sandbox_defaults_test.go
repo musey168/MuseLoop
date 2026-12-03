@@ -42,7 +42,7 @@ func TestDefaultSandboxWithoutSeedDoesNotWriteRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	profile, ok := s.Sandbox(DefaultSandboxProfileID)
-	if !ok || profile.ID != GenericSandboxID || profile.Driver != domain.SandboxDriverNative || !profile.Shared {
+	if !ok || profile.ID != GenericSandboxID || profile.Driver != domain.SandboxDriverLocal || !profile.Shared {
 		t.Fatalf("missing shared default: %+v, found=%v", profile, ok)
 	}
 	profiles := s.Sandboxes()
@@ -132,14 +132,14 @@ func TestProjectSandboxCannotReplacePlatformDefault(t *testing.T) {
 	if err := upsert(s.DB, "sandboxes", map[string]any{"id": configured.ID, "name": configured.Name, "payload": mustJSON(configured)}); err != nil {
 		t.Fatal(err)
 	}
-	if got, ok := s.Sandbox(DefaultSandboxProfileID); !ok || got.Driver != domain.SandboxDriverNative {
+	if got, ok := s.Sandbox(DefaultSandboxProfileID); !ok || got.Driver != domain.SandboxDriverLocal {
 		t.Fatalf("project-owned row replaced the built-in default: %+v", got)
 	}
 	count := 0
 	for _, profile := range s.Sandboxes() {
 		if profile.ID == DefaultSandboxProfileID {
 			count++
-			if profile.Driver != domain.SandboxDriverNative {
+			if profile.Driver != domain.SandboxDriverLocal {
 				t.Fatalf("catalog exposed the legacy project row as the default: %+v", profile)
 			}
 		}

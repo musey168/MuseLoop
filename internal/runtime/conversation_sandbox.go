@@ -23,11 +23,15 @@ func ConfigureConversationSandbox(ctx context.Context, sandbox Sandbox, root str
 	if err = os.MkdirAll(filepath.Join(root, "ws"), 0700); err != nil {
 		return err
 	}
-	p, ok := unwrapSandbox(sandbox).(*processSandbox)
-	if !ok {
-		return fmt.Errorf("对话工作区只支持 native 沙箱")
+	switch sb := unwrapSandbox(sandbox).(type) {
+	case *processSandbox:
+		return configureProcessConversationSandbox(sb, root)
+	case *localSandbox:
+		// Nothing to mount: the CLI keeps HOME under root and cwd in root/ws.
+		return os.MkdirAll(filepath.Join(root, "home"), 0700)
+	default:
+		return fmt.Errorf("对话工作区只支持本机无隔离与 native 沙箱")
 	}
-	return configureProcessConversationSandbox(p, root)
 }
 
 // configureProcessConversationSandbox enables a native process workspace
@@ -122,8 +126,10 @@ func resolveNativeConversationBinary(provider string) (string, error) {
 }
 
 func ensureConversationCLI(ctx context.Context, sandbox Sandbox, provider, home string) (string, error) {
-	if _, native := unwrapSandbox(sandbox).(*processSandbox); !native {
-		return "", fmt.Errorf("对话工作区只支持 native 沙箱")
+	switch unwrapSandbox(sandbox).(type) {
+	case *processSandbox, *localSandbox:
+	default:
+		return "", fmt.Errorf("对话工作区只支持本机无隔离与 native 沙箱")
 	}
 	// A native workspace runs the execution machine's own CLI, matching
 	// how the platform mode resolves host binaries.
