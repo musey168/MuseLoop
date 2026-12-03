@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { loadApp } from '../lib/load-app.mjs';
 
 // Opt-in: connects the actual designer and run-detail code to an isolated
-// LoopForge server, rather than mocking its workflow/run endpoints.
+// MuseLoop server, rather than mocking its workflow/run endpoints.
 // Run from the repository root: go run ./webtest/fixtures/conditional-routing-server.go
 // Then: MUSELOOP_ROUTING_TEST_URL=http://127.0.0.1:39154 node --test webtest/tests/conditional-routing-integration.test.mjs
 test('conditional routing designer and real engine', { skip: !process.env.MUSELOOP_ROUTING_TEST_URL }, async (t) => {

@@ -76,7 +76,7 @@ test('switching the language keeps the sign-up form and the typed user name', as
   document.getElementById('loginForm').elements.password.value = 'secret-pass';
   // jsdom cannot reload; capture what the page stashes right before it would.
   try { window.lfSetLang('en'); } catch { /* location.reload is not implemented in jsdom. */ }
-  const stored = JSON.parse(window.sessionStorage.getItem('loopforge.login.draft'));
+  const stored = JSON.parse(window.sessionStorage.getItem('museloop.login.draft'));
   assert.deepEqual(stored, { mode: 'register', login: 'testuser_lang' });
   assert.ok(!JSON.stringify(stored).includes('secret-pass'), 'passwords are never stored');
 
@@ -85,7 +85,7 @@ test('switching the language keeps the sign-up form and the typed user name', as
   window = next.window;
   window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
   window.fetch = async () => ({ ok: true, status: 200, json: async () => ({ signupEnabled: true }) });
-  window.sessionStorage.setItem('loopforge.login.draft', JSON.stringify(stored));
+  window.sessionStorage.setItem('museloop.login.draft', JSON.stringify(stored));
   for (const file of ['i18n-en.js', 'i18n.js', 'login.js']) {
     new vm.Script(await readFile(path.join(WEB_ROOT, file), 'utf8'), { filename: file }).runInContext(next.getInternalVMContext());
   }
@@ -95,7 +95,7 @@ test('switching the language keeps the sign-up form and the typed user name', as
   assert.ok(!doc.getElementById('confirmField').hidden, 'still on the sign-up form');
   assert.equal(doc.getElementById('loginSubmit').textContent, 'Sign up');
   assert.equal(window.location.hash, '#register');
-  assert.equal(window.sessionStorage.getItem('loopforge.login.draft'), null, 'the stash is used once');
+  assert.equal(window.sessionStorage.getItem('museloop.login.draft'), null, 'the stash is used once');
   window.close();
   dom.window.close();
 });

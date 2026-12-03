@@ -12,7 +12,7 @@
         if (pref === 'system') return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       }
       if (!embedded) {
-        const saved = localStorage.getItem('loopforge.preview.theme');
+        const saved = localStorage.getItem('museloop.preview.theme');
         if (saved === 'light' || saved === 'dark') return saved;
       }
     } catch {}
@@ -26,7 +26,7 @@
 
   let lang = 'zh';
   try {
-    if (localStorage.getItem('loopforge.lang') === 'en') lang = 'en';
+    if (localStorage.getItem('museloop.lang') === 'en') lang = 'en';
   } catch {}
   const applyLang = nextLang => {
     if (nextLang !== 'en' && nextLang !== 'zh') return;
@@ -92,13 +92,13 @@
 
   if (embedded) {
     window.addEventListener('message', event => {
-      if (event.source !== window.parent || event.data?.type !== 'loopforge:preview-theme') return;
+      if (event.source !== window.parent || event.data?.type !== 'museloop:preview-theme') return;
       if (event.origin && event.origin !== 'null') parentOrigin = event.origin;
       const { theme, lang: nextLang } = event.data;
       applyTheme(theme);
       if (nextLang) applyLang(nextLang);
       if (document.readyState !== 'loading') {
-        postToParent({ type: 'loopforge:preview-sites', sites: collectSites() });
+        postToParent({ type: 'museloop:preview-sites', sites: collectSites() });
       }
     });
   }
@@ -107,13 +107,13 @@
     applyLang(lang);
     const sites = collectSites();
     if (embedded) {
-      postToParent({ type: 'loopforge:preview-sites', sites });
+      postToParent({ type: 'museloop:preview-sites', sites });
     }
     document.querySelector('main')?.addEventListener('click', event => {
       const link = event.target.closest?.('a[href]');
       if (!link || !embedded) return;
       const item = sites.find(s => s.href === link.href) || { name: link.dataset.siteName || link.textContent.trim(), dir: link.dataset.siteDir || '', href: link.href };
-      postToParent({ type: 'loopforge:preview-site-selected', ...item });
+      postToParent({ type: 'museloop:preview-site-selected', ...item });
     });
     const search = document.querySelector('[data-site-search]');
     const empty = document.querySelector('[data-site-empty]');
@@ -137,7 +137,7 @@
         const current = root.dataset.previewTheme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
         const next = current === 'dark' ? 'light' : 'dark';
         applyTheme(next);
-        try { localStorage.setItem('loopforge.preview.theme', next); } catch {}
+        try { localStorage.setItem('museloop.preview.theme', next); } catch {}
       });
     }
   });

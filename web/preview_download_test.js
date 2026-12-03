@@ -87,10 +87,10 @@ async function testDownload({status = 200, type = 'application/zip', message = '
   })[selector]});
   assert.equal(siteFrame.src, 'https://preview.test/');
   siteFrame.onload();
-  assert.deepEqual(sent, [['loopforge:preview-theme', 'dark', 'https://preview.test']]);
+  assert.deepEqual(sent, [['museloop:preview-theme', 'dark', 'https://preview.test']]);
   context.document.documentElement.dataset.theme = 'light';
   siteFrame.onload();
-  assert.deepEqual(sent[1], ['loopforge:preview-theme', 'light', 'https://preview.test']);
+  assert.deepEqual(sent[1], ['museloop:preview-theme', 'light', 'https://preview.test']);
   for (const status of ['pending', 'archiving', 'failed', 'expired', 'deleted']) {
     context.state.runPreview.info.status = status;
     assert.doesNotMatch(context.previewPaneHTML(run), /data-preview-download/, status);
@@ -246,14 +246,14 @@ async function testDownload({status = 200, type = 'application/zip', message = '
   onMessage({
     origin: 'https://evil.test',
     source: multiFrame.contentWindow,
-    data: {type: 'loopforge:preview-sites', sites: [{name: 'Evil', href: 'https://preview.test/p/run-1/a'}]}
+    data: {type: 'museloop:preview-sites', sites: [{name: 'Evil', href: 'https://preview.test/p/run-1/a'}]}
   });
   assert.equal(msgCtx.state.runPreview.sites.length, 0);
   onMessage({
     origin: 'https://preview.test',
     source: multiFrame.contentWindow,
     data: {
-      type: 'loopforge:preview-sites',
+      type: 'museloop:preview-sites',
       sites: [
         {name: 'Storefront', href: previewURL+'_loopforge-sites/1/', dir: 'apps/storefront'},
         {name: 'Admin', href: previewURL+'_loopforge-sites/2/', dir: 'apps/admin'},
@@ -277,7 +277,7 @@ async function testDownload({status = 200, type = 'application/zip', message = '
   onMessage({
     origin: 'https://preview.test',
     source: multiFrame.contentWindow,
-    data: {type: 'loopforge:preview-site-selected', href: previewURL+'_loopforge-sites/2/'}
+    data: {type: 'museloop:preview-site-selected', href: previewURL+'_loopforge-sites/2/'}
   });
   assert.equal(msgCtx.state.runPreview.activeSiteHref, previewURL+'_loopforge-sites/2/');
   assert.equal(labelNode.textContent, 'Admin');

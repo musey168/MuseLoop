@@ -119,5 +119,5 @@ export function mountPromptEditor(host, { value, onChange, onError }) {
     },
   };
 }
-window.LoopForgePromptEditor = { mount: mountPromptEditor };
-window.dispatchEvent(new Event("loopforge-prompt-editor-ready"));
+window.MuseLoopPromptEditor = { mount: mountPromptEditor };
+window.dispatchEvent(new Event("museloop-prompt-editor-ready"));

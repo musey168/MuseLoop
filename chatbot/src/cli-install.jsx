@@ -30,7 +30,7 @@ export function isCLIInstallNotice(text) {
 }
 
 function installMemory(engine) {
-  return `loopforge.cli-install.${engine}`;
+  return `museloop.cli-install.${engine}`;
 }
 
 function rememberedInstall(engine) {

@@ -12,7 +12,7 @@ test('the version notice waits for the background check only for administrators'
   let checks = 0;
   app.router.get('/api/platform/release', () => ++checks === 1
     ? { checking: true }
-    : { version: 'v0.4.5', url: 'https://github.com/Tencent/LoopForge/releases/tag/v0.4.5' });
+    : { version: 'v0.4.5', url: 'https://github.com/musey168/MuseLoop/releases/tag/v0.4.5' });
   app.evaluate(`state.currentUser={id:1,loginName:'member'};renderUserProfilePopover()`);
   assert.equal(checks, 0);
   const notice = () => app.document.querySelector('[data-platform-release]');

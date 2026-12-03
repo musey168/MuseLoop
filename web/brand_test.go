@@ -9,12 +9,12 @@ import (
 	"testing"
 )
 
-// The product is LoopForge. "MuseLoop" survives only in internal identifiers
-// (MuseLoopHarnessIcons, museloop-* message types, cookies), never as a word
-// a user can read in the console or chat UI.
-var visibleOldBrand = regexp.MustCompile(`MuseLoop([^A-Za-z0-9_]|$)`)
+// The product is MuseLoop. "LoopForge" survives only in internal identifiers
+// (LoopForgeGitSSH, loopforge-* ids, cookies), never as a word a user can read
+// in the console or chat UI.
+var visibleOldBrand = regexp.MustCompile(`LoopForge([^A-Za-z0-9_]|$)`)
 
-func TestUserFacingFrontendSaysLoopForge(t *testing.T) {
+func TestUserFacingFrontendSaysMuseLoop(t *testing.T) {
 	roots := []string{"app", "../chatbot/src", "../chatbot/public"}
 	files := []string{"../chatbot/index.html", "mcp-setup.txt"}
 	for _, pattern := range []string{"*.js", "*.html"} {

@@ -46,8 +46,8 @@ $('switchMode').onclick = () => setMode(mode === 'login' ? 'register' : 'login')
 
 // Switching the language reloads the page; carry the form mode and the user
 // name across that one reload. Passwords are never written to storage.
-const DRAFT_KEY = 'loopforge.login.draft';
-window.addEventListener('loopforge:lang-leave', () => {
+const DRAFT_KEY = 'museloop.login.draft';
+window.addEventListener('museloop:lang-leave', () => {
   try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({mode, login: $('loginForm').elements.login.value})); } catch { /* Storage blocked: the form starts empty. */ }
 });
 let draft = null;
