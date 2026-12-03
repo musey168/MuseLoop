@@ -3,6 +3,7 @@
   "agents": {
     "agent": { "name": "Agent", "worker": "mac-mini", "use": "codex", "access": "edit" }
   },
+  "channels": { "discord": { "name": "Discord", "answerers": ["DISCORD_USER_ID_REPLACE_ME"] } },
   "rules": [
     {
       "name": "早报",

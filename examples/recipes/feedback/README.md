@@ -27,8 +27,16 @@ curl --fail-with-body http://127.0.0.1:3350/v1/events \
 
 默认每条反馈一个事项，最多并行 3 条；接单容量仍由原配置控制。外发回复先确认收件人和全文；已有明确授权可直接执行。回复失败只补回复，不重做已完成的发布。
 
-## 飞书通知
+## Discord 通知
 
-规则默认登记 `feishu` 通道。把 `ou_REPLACE_ME` 换成本人的 open_id；在已有 `config.json` 的 `channels.feishu` 配上这个人的 `user` 和已有通道密钥。复用已运行的飞书通道，不另开监听。尚未接入时按[通道配置](../../../skills/museloop/SKILL.md#接一个通道)完成；配置涉及新密钥或权限时先取得本人授权。
+规则默认登记 `discord` 通道。把 `DISCORD_USER_ID_REPLACE_ME` 换成本人的 Discord 用户编号（Discord 里打开开发者模式，右键自己，复制 ID）；在已有 `config.json` 的 `channels.discord` 配上服务器和这个通道的密钥：
 
-读取业务资料使用本人身份，通知使用机器人身份。默认只发给本人；一个中台默认把卡片交给它配置的所有通道；含私人资料的规则写上 `channels`，只发到本人私聊的通道，不要混入共享群通道。不要把密钥、实际 open_id、表格 token 或业务数据提交到仓库。
+```json
+"channels": { "discord": { "use": "discord", "key": "通道密钥", "guild": "服务器名或编号" } }
+```
+
+密钥用 `museloop key new channel discord` 生成；bot 的 token 放在 `~/.museloop/secrets.env` 的 `DISCORD_TOKEN=…`，改完 `museloop service install` 重启。卡片在 Discord 里是一条带按钮的消息，点一下按钮就回答案。复用已运行的 Discord 通道，不另开监听。尚未接入时按[通道配置](../../../skills/museloop/SKILL.md#接一个通道)完成；配置涉及新密钥或权限时先取得本人授权。
+
+卡片按项目落到频道，映射写在 `~/.museloop/discord-projects.json`：`{"default": {"channel": "通知"}}` 是没有项目时的去处，规则里写了 `"tags": ["项目名"]` 就按项目名找频道。缺的频道按名字建在同名分类下；Discord 会把频道名转成小写，清单里照小写写。
+
+读取业务资料使用本人身份，通知使用机器人身份。默认只发给本人；含私人资料的规则写上 `channels`，只发到本人指定的频道，不要混进共享频道。不要把密钥、实际用户编号或业务数据提交到仓库。

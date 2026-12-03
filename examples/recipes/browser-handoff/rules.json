@@ -5,7 +5,7 @@
   "agents": {
     "browser-owner": { "name": "Claude 主任务", "worker": "my-computer", "use": "claude", "access": "edit" }
   },
-  "channels": { "feishu": { "name": "飞书", "answerers": ["ou_REPLACE_ME"] } },
+  "channels": { "discord": { "name": "Discord", "answerers": ["DISCORD_USER_ID_REPLACE_ME"] } },
   "rules": [
     {
       "name": "委托 Codex 核实网页",

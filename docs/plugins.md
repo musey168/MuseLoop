@@ -94,6 +94,8 @@ Claude 委托 Codex 的完整规则、Skill 和参数调用脚本见[浏览器�
 
 通道和中台共用一个 Node 进程，外部调用应异步等待。内置飞书通道的用户查询、发送和更新均异步调用 CLI，发送期间中台仍能接收事件和心跳。
 
+内置 Discord 通道（`plugins/discord/channel.ts`）不装任何依赖：卡片用 REST 发成一条带按钮的消息，点击从一条 Gateway 连接收回。卡片按规则的项目标签选频道，映射写在 `~/.museloop/discord-projects.json`，缺的频道按名字建出来。配置见[接一个通道](../skills/museloop/SKILL.md#接一个通道)。
+
 ## 事件插件
 
 从 [hello-source/source.ts](../examples/plugins/hello-source/source.ts) 开始。它检查 `x-shop-signature` 中的 HMAC-SHA256，再把订单变成事件。

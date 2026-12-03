@@ -49,9 +49,9 @@
     }
   ],
   "channels": {
-    "feishu": {
-      "name": "飞书",
-      "answerers": ["ou_REPLACE_ME"]
+    "discord": {
+      "name": "Discord",
+      "answerers": ["DISCORD_USER_ID_REPLACE_ME"]
     }
   }
 }

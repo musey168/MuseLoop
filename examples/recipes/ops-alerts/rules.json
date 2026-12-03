@@ -8,6 +8,7 @@
     "agent": { "name": "Agent", "worker": "mac-mini", "use": "codex", "access": "read" },
     "restart": { "name": "重启脚本", "worker": "mac-mini", "use": "command", "command": ["node", "{cwd}/restart.ts"] }
   },
+  "channels": { "discord": { "name": "Discord", "answerers": ["DISCORD_USER_ID_REPLACE_ME"] } },
   "rules": [
     {
       "name": "查线上报错",
