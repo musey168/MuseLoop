@@ -191,3 +191,5 @@ DeepSeek 同理：官方 base `https://api.deepseek.com`，模型 `deepseek-flas
 - pr-agent 里 MiniMax 的 `OPENAI.KEY` vs `OPENAI__KEY` 两种写法哪一种被正确下发给 LiteLLM，需实跑一次确认。
 - MiniMax 的 Token Plan Key 在服务端是否限制并发/地域，需实跑确认。
 - MuseLoop 私有仓库的实际 Actions 计划与 included compute 余额，需查账号设置。
+
+测试：这个 PR 只用来验证 pr-agent 能不能在云端自动审查。
