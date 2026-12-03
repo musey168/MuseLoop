@@ -23,7 +23,7 @@ export type Card = {
   lane?: string;
 };
 export type ChannelContext = {
-  hub: Pick<Hub, "nextCard" | "delivered" | "failed" | "answer">;
+  hub: Pick<Hub, "nextCard" | "delivered" | "failed" | "answer" | "event">;
   options: Record<string, unknown>;
   log: (line: string) => void;
   signal: AbortSignal;

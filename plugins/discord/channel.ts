@@ -10,7 +10,7 @@ import { join } from "node:path";
 import type { Card, ChannelContext } from "../../host/channels.ts";
 import { renderCard } from "./card.ts";
 import { DiscordGateway } from "./gateway.ts";
-import { Directory, parseProjects, targetOf, targetsOf, type Projects } from "./routing.ts";
+import { Directory, parseProjects, projectOf, targetOf, targetsOf, type Projects } from "./routing.ts";
 import { DiscordRest } from "./rest.ts";
 
 /** What the plugin needs from the outside, so a test can hand it its own. */
@@ -27,6 +27,12 @@ export type DiscordDeps = {
   };
   /** The channel a card goes to, by the project it belongs to. */
   channelOf(card: Card): Promise<string>;
+  /** Hands a task typed in Discord to the hub as an event; the rules take it from there. */
+  emit(body: unknown): Promise<any>;
+  /** The projects a task may name, so its card lands in that project's channel. */
+  projects?: Projects;
+  /** Who may hand over a task; empty means anyone in the server may. */
+  answerers?: string[];
 };
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -94,6 +100,7 @@ export async function serve({ hub, options, log, signal }: ChannelContext, deps:
   /** A click, or a slash command. */
   async function interact(data: any) {
     if (data?.type === 2 && data.data?.name === "pending") return pending(data);
+    if (data?.type === 2 && data.data?.name === "task") return task(data);
     if (data?.type !== 3) return;
     const found = BUTTON.exec(String(data.data?.custom_id ?? ""));
     if (!found) return;
@@ -139,6 +146,42 @@ export async function serve({ hub, options, log, signal }: ChannelContext, deps:
       : "现在没有等你拍板的卡片。";
     await deps.rest.respond(data.id, data.token, toThem(said));
   }
+
+  /** A task typed in Discord: it goes into the hub as an event, and the rules decide who does it. */
+  async function task(data: any) {
+    const given = data.data?.options ?? [];
+    const text = String(given.find((one: any) => one.name === "text")?.value ?? "").trim();
+    if (!text) {
+      await deps.rest.respond(data.id, data.token, toThem("要写清楚要做什么。"));
+      return;
+    }
+    const asked = String(given.find((one: any) => one.name === "project")?.value ?? "").trim();
+    const who = String(data.member?.user?.id ?? data.user?.id ?? "");
+    if (deps.answerers?.length && !deps.answerers.includes(who)) {
+      await deps.rest.respond(data.id, data.token, toThem("这条命令只有你能用。"));
+      return;
+    }
+    const project = projectOf(deps.projects ?? {}, asked);
+    const body = {
+      id: `discord:${data.id}`,
+      type: project ? `task.${project.type}` : "task",
+      subject: `discord-${data.id}`,
+      summary: text.slice(0, 200),
+      detail: text.slice(0, 4000),
+    };
+    try {
+      await deps.emit(body);
+    } catch (error) {
+      log(`task not sent: ${error}`);
+      await deps.rest.respond(data.id, data.token, toThem(`这件事没能派出去：${(error as Error).message}`));
+      return;
+    }
+    await deps.rest.respond(
+      data.id,
+      data.token,
+      toThem(project ? `收到，交给 Codex 干 ${project.name} 的活。` : "收到，交给 Codex 干活。"),
+    );
+  }
 }
 
 /** The channel a card goes to: the one its project keeps, or the default one when that one can't be made. */
@@ -170,7 +213,11 @@ export default async function discord(context: ChannelContext) {
   const guild = String(options.guild ?? "");
   if (!guild) throw new Error("Discord 通道要写明服务器：config.json 里 channels.discord.guild 写服务器名或编号");
   const projects = readProjects(options);
-  const directory = new Directory(rest, await guildOf(rest, guild));
+  const answerers = readAnswerers(options);
+  const sourceKey = typeof options.sourceKey === "string" ? options.sourceKey : "";
+  if (!sourceKey) log("这个通道没有来源密钥（config.json 里 channels.discord.sourceKey），在 Discord 里派不了活。");
+  const guildId = await guildOf(rest, guild);
+  const directory = new Directory(rest, guildId);
   // The list of projects is made once, at startup: a card that finds its channel already there is sent straight away.
   for (const target of targetsOf(projects)) {
     try {
@@ -184,10 +231,23 @@ export default async function discord(context: ChannelContext) {
     token,
     log,
   });
-  // The slash command that lists the open cards; without it the cards still go out, this one only says they exist.
+  // The slash commands: one lists the open cards, the other hands a task to the Agent.
+  // They are registered in the server as well, where they are there at once.
+  const commands = [
+    { name: "pending", description: "列出还没拍板的卡片" },
+    {
+      name: "task",
+      description: "给 Codex 派一件事",
+      options: [
+        { name: "text", description: "要 Codex 做的事", type: 3, required: true },
+        { name: "project", description: "项目：Musey、MuseLoop 或 杂项；不写就是杂项", type: 3, required: false },
+      ],
+    },
+  ];
   try {
     const application = await rest.application();
-    await rest.registerCommands(application.id, [{ name: "pending", description: "列出还没拍板的卡片" }]);
+    await rest.registerCommands(application.id, commands);
+    await rest.registerGuildCommands(application.id, guildId, commands);
   } catch (error) {
     log(`斜杠命令没注册上：${error}`);
   }
@@ -195,6 +255,9 @@ export default async function discord(context: ChannelContext) {
     rest,
     gateway,
     channelOf: (card) => channelOf(directory, projects, card, log),
+    emit: (body) => context.hub.event(body, sourceKey || undefined),
+    projects,
+    answerers,
   });
 }
 
@@ -215,5 +278,18 @@ function readProjects(options: Record<string, unknown>): Projects {
     return parseProjects(readFileSync(file, "utf8"));
   } catch (error) {
     throw new Error(`读不到项目清单 ${file}：${(error as Error).message}`);
+  }
+}
+
+/** Who may answer cards, and so who may hand over a task: the same list, in rules.json. */
+function readAnswerers(options: Record<string, unknown>): string[] {
+  const home = process.env.MUSELOOP_HOME ?? join(homedir(), ".museloop");
+  const file = typeof options.rules === "string" ? options.rules : join(home, "rules.json");
+  try {
+    const rules = JSON.parse(readFileSync(file, "utf8"));
+    const answerers = rules?.channels?.discord?.answerers;
+    return Array.isArray(answerers) ? answerers.filter((one: any) => typeof one === "string") : [];
+  } catch {
+    return [];
   }
 }

@@ -47,7 +47,8 @@ export function hubClient(url: string, key: string) {
     answer: (card: number, body: { choice?: number; text?: string; by?: string; ref?: string }) =>
       call("POST", `/v1/cards/${card}/answer`, { body }),
     // Sources, the owner and tasks elsewhere.
-    event: (body: unknown) => call("POST", "/v1/events", { body }),
+    // A source posts its own events with its own key: a channel key is not a source's.
+    event: (body: unknown, token?: string) => call("POST", "/v1/events", { body, ...(token ? { token } : {}) }),
     tell: (body: unknown) => call("POST", "/v1/tell", { body }),
     why: (id: number) => call("GET", `/v1/runs/${id}/why`),
     removeKey: (kind: string, name: string) =>

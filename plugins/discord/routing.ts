@@ -3,7 +3,11 @@
 // missing is made.
 import type { DiscordRest } from "./rest.ts";
 
-export type Target = { category?: string; channel: string };
+export type Target = {
+  category?: string;
+  channel: string; /** The event type this project answers to, when its name is not ASCII. */
+  type?: string;
+};
 export type Projects = { default?: Target; projects?: Record<string, Target> };
 
 /** The project's channel for a card: the first tag that names a project, or the default one. */
@@ -28,7 +32,10 @@ const target = (value: any, where: string): Target => {
   const category = value.category;
   if (category !== undefined && (typeof category !== "string" || !category.trim()))
     throw new Error(`${where} 的 category 要么不写，要么写文字`);
-  return { channel: channel.trim(), ...(category ? { category: category.trim() } : {}) };
+  const type = value.type;
+  if (type !== undefined && (typeof type !== "string" || !/^[a-z][a-z0-9-]*$/.test(type)))
+    throw new Error(`${where} 的 type 要么不写，要么写小写字母、数字和 -`);
+  return { channel: channel.trim(), ...(category ? { category: category.trim() } : {}), ...(type ? { type } : {}) };
 };
 
 /** The project list, as written: which project keeps its cards where, and where a card with no project goes. */
@@ -49,6 +56,20 @@ export function parseProjects(text: string): Projects {
   if (!projects.default && !Object.keys(projects.projects ?? {}).length)
     throw new Error("项目清单里没有 default，也没有项目");
   return projects;
+}
+
+/** The project a task names, and the event type it answers to: the name in ASCII, or the one the list gives. */
+export function projectOf(projects: Projects, asked: string): { name: string; type: string } | undefined {
+  const name = Object.keys(projects.projects ?? {}).find((key) => key.toLowerCase() === asked.toLowerCase());
+  if (!name) return undefined;
+  const target = projects.projects![name];
+  const type =
+    target.type ??
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+  return type ? { name, type } : undefined;
 }
 
 /** The channels of one server, and the making of the ones that are missing. */

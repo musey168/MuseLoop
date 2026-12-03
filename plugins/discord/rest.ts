@@ -153,4 +153,8 @@ export class DiscordRest {
   registerCommands(application: string, commands: unknown[]) {
     return this.call("PUT", `/applications/${application}/commands`, commands, NEEDS.commands);
   }
+  /** The same commands in one server: they are there at once, where the global ones take a while to arrive. */
+  registerGuildCommands(application: string, guild: string, commands: unknown[]) {
+    return this.call("PUT", `/applications/${application}/guilds/${guild}/commands`, commands, NEEDS.commands);
+  }
 }
