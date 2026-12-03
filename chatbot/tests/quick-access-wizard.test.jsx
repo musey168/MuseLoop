@@ -370,7 +370,7 @@ describe("QuickAccessWizard", () => {
     expect(await screen.findByText("快速接入已完成")).toBeInTheDocument();
     expect(writeMock).toHaveBeenCalledWith(
       "/api/sandboxes",
-      expect.objectContaining({ driver: "native" }),
+      expect.objectContaining({ driver: "local" }),
       "PUT",
     );
     expect(writeMock).toHaveBeenCalledWith(

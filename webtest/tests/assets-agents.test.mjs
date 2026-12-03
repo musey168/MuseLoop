@@ -48,13 +48,15 @@ test('sandbox form saves the native driver, toolchain and environment only', asy
     renderAssets();
   `);
   let form = app.document.querySelector('#assetForm');
-  assert.deepEqual([...form.elements.driver.options].map((o) => [o.value, o.textContent]), [['native', '系统轻量隔离']]);
-  assert.match(form.textContent, /系统轻量隔离直接使用执行机器上已安装的语言和工具/);
+  assert.deepEqual([...form.elements.driver.options].map((o) => [o.value, o.textContent]), [['local', '本机无隔离'], ['native', '系统轻量隔离']]);
+  assert.equal(form.elements.driver.value, 'local');
+  assert.match(form.textContent, /两者都直接使用执行机器上已安装的语言和工具/);
   for (const name of ['installScript', 'dockerfileContent', 'readOnlyRootFS', 'dependencyCache', 'privileged', 'cpuCores', 'memoryMiB', 'storageMiB']) {
     assert.equal(form.elements[name], undefined, `${name} is gone from the sandbox form`);
   }
   assert.equal(app.router.calls.some((c) => c.path === '/api/sandboxes' && c.method === 'PUT'), false);
 
+  form.elements.driver.value = 'native';
   form.elements.id.value = 'native-new';
   form.elements.name.value = 'Node tools';
   form.elements.toolchain.value = ' Node 22 ';
