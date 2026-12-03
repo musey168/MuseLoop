@@ -22,7 +22,7 @@ func TestLiveSOPSandboxes(t *testing.T) {
 	cfg := loadLiveConfig(t)
 	root := os.Getenv("CLI_LIVE_WORKSPACE")
 	if root == "" {
-		t.Fatal("CLI_LIVE_WORKSPACE is required so a docker sandbox can mount a host path")
+		t.Fatal("CLI_LIVE_WORKSPACE is required so a sandbox can use a host path")
 	}
 	for _, kind := range liveCLIOrder {
 		item, ok := cfg[kind]
@@ -30,7 +30,7 @@ func TestLiveSOPSandboxes(t *testing.T) {
 			t.Run(kind, func(t *testing.T) { t.Skip("no key") })
 			continue
 		}
-		for _, driver := range []string{"local", "native", "docker"} {
+		for _, driver := range []string{"local", "native"} {
 			t.Run(kind+"/"+driver, func(t *testing.T) {
 				runLiveSOP(t, root, kind, driver, item)
 			})
@@ -54,12 +54,8 @@ func runLiveSOP(t *testing.T, root, kind, driver string, item liveCLIConfig) {
 	mgr := NewManager(filepath.Join(root, "sop"))
 	_ = mgr.DestroyRun(id)
 	profile := domain.SandboxProfile{Driver: driver}
-	var resources SandboxResources
-	if driver == "docker" {
-		resources.Dockerfile = domain.DockerfileDefinition{ID: "isolated", Content: IsolatedDockerfile}
-	}
 	creds := liveRunCredentials(kind, item)
-	sb, err := mgr.AcquireRun(ctx, id, profile, SandboxRequirements{}, creds, resources)
+	sb, err := mgr.AcquireRun(ctx, id, profile, SandboxRequirements{}, creds)
 	if err != nil {
 		t.Fatalf("打开沙箱: %v", err)
 	}

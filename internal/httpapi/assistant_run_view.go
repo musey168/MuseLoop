@@ -374,14 +374,13 @@ func assistantRunProblems(run domain.Run, owner string, limit int) []assistantRu
 // they run.
 var workspacePreparationStages = []struct{ key, name string }{
 	{"clone", "克隆仓库"},
-	{"image", "构建沙箱镜像"},
 	{"preparation", "工作区准备脚本"},
 }
 
 // workspacePreparationProblems reports each preparation stage whose latest
 // attempt failed. A conversation workspace has no nodes, so without this a
-// failed clone or image build left problems empty. A later start or success
-// of the same stage clears the failure.
+// failed clone left problems empty. A later start or success of the same
+// stage clears the failure.
 func workspacePreparationProblems(run domain.Run, owner string, limit int) []assistantRunProblem {
 	failed := map[string]string{}
 	for _, event := range run.Events {

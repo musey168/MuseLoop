@@ -178,7 +178,7 @@ func TestNativeSandboxResolvesPerOS(t *testing.T) {
 func TestOpenRemoteSandboxResolvesNative(t *testing.T) {
 	// On the test host native must become the host's lightweight sandbox,
 	// never reach the driver switch as "native".
-	_, err := OpenRemoteSandbox(t.Context(), "native", t.TempDir(), domain.SandboxProfile{ID: "n", Driver: "native"}, SandboxRequirements{}, SandboxResources{})
+	_, err := OpenRemoteSandbox(t.Context(), "native", t.TempDir(), domain.SandboxProfile{ID: "n", Driver: "native"}, SandboxRequirements{})
 	if err != nil && strings.Contains(err.Error(), "unsupported runner sandbox driver") {
 		t.Fatalf("native leaked to the driver switch: %v", err)
 	}

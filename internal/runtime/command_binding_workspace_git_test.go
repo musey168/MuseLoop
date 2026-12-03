@@ -251,12 +251,11 @@ func TestWorkspaceGitPreservesSubmoduleScripts(t *testing.T) {
 
 // gh and glab logins written in one turn are gone in the next.
 func TestBindGitWorkspaceResetsCLIConfig(t *testing.T) {
-	provideDockerHelperFixture(t)
 	workspace := filepath.Join(t.TempDir(), "workspace")
 	if err := os.Mkdir(workspace, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	sb := &dockerSandbox{workspace: workspace}
+	sb := &localSandbox{workspace: workspace}
 	env := map[string]string{SessionGatewayEnv: "http://relay.invalid/mcp"}
 	if err := bindWorkspaceGitEnvironment(t.Context(), sb, workspace, env, RunCredentials{GitHTTPHosts: map[string]string{"github.com": "github"}}); err != nil {
 		t.Fatal(err)
@@ -272,11 +271,12 @@ func TestBindGitWorkspaceResetsCLIConfig(t *testing.T) {
 	if _, err := os.Stat(stale); !os.IsNotExist(err) {
 		t.Fatalf("stale gh login survived: %v", err)
 	}
-	if env["GH_CONFIG_DIR"] != "/workspace/.agentflow/runtime/gh-config" || env["GLAB_CONFIG_DIR"] != "/workspace/.agentflow/runtime/glab-config" {
+	runtimeDir := filepath.Join(workspace, ".agentflow", "runtime")
+	if env["GH_CONFIG_DIR"] != filepath.Join(runtimeDir, "gh-config") || env["GLAB_CONFIG_DIR"] != filepath.Join(runtimeDir, "glab-config") {
 		t.Fatalf("config dirs = %q %q", env["GH_CONFIG_DIR"], env["GLAB_CONFIG_DIR"])
 	}
-	if env["GIT_CONFIG_VALUE_1"] != "!'"+dockerGitToolsMount+"/bin/agentflow-helper' git-credential" || env["PATH"] != "" {
-		t.Fatalf("docker helper = %q, PATH = %q", env["GIT_CONFIG_VALUE_1"], env["PATH"])
+	if !strings.Contains(env["GIT_CONFIG_VALUE_1"], "agentflow-helper") || env["PATH"] == "" {
+		t.Fatalf("workspace helper = %q, PATH = %q", env["GIT_CONFIG_VALUE_1"], env["PATH"])
 	}
 }
 

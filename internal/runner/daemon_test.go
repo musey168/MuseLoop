@@ -59,30 +59,18 @@ func TestBindInvocationCredentials(t *testing.T) {
 	})
 }
 
-func TestBindSandboxPrivateHomeUsesContainerPaths(t *testing.T) {
+func TestBindSandboxPrivateHomeUsesWorkspacePaths(t *testing.T) {
 	workspace := t.TempDir()
-	env, err := bindSandboxPrivateHome(workspace, "docker", "codex", map[string]string{"CODEX_API_KEY": "secret"})
+	env, err := bindSandboxPrivateHome(workspace, "native", "codex", map[string]string{"CODEX_API_KEY": "secret"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if env["HOME"] != "/workspace/.agentflow/private-home/codex" || env["CODEX_HOME"] != "/workspace/.agentflow/private-home/codex/.codex" {
-		t.Fatalf("container private home = %+v", env)
+	home := filepath.Join(workspace, ".agentflow", "private-home", "codex")
+	if env["HOME"] != home || env["CODEX_HOME"] != filepath.ToSlash(filepath.Join(home, ".codex")) {
+		t.Fatalf("sandbox private home = %+v", env)
 	}
 	if env["CODEX_API_KEY"] != "secret" {
 		t.Fatal("credential environment was lost")
-	}
-}
-
-func TestWorkspaceContainsPath(t *testing.T) {
-	root := filepath.Join(t.TempDir(), "runs", "run-1")
-	if !workspaceContainsPath(root, filepath.Join(root, "node-a")) {
-		t.Fatal("node workspace should belong to run workspace")
-	}
-	if !workspaceContainsPath(root, root) {
-		t.Fatal("run workspace should contain itself")
-	}
-	if workspaceContainsPath(root, filepath.Join(filepath.Dir(root), "run-10", "node-a")) {
-		t.Fatal("sibling run workspace must not match by string prefix")
 	}
 }
 
@@ -205,19 +193,10 @@ func TestDeleteFailedRunCleansRunnerWorkspace(t *testing.T) {
 }
 
 func TestSOPReusesRunnerConversationCheckout(t *testing.T) {
-	testSOPReusesRunnerConversationCheckout(t, false)
+	testSOPReusesRunnerConversationCheckout(t)
 }
 
-func TestSOPReusesRunnerConversationCheckoutInDocker(t *testing.T) {
-	if os.Getenv("AGENTFLOW_TEST_DOCKER") != "1" {
-		t.Skip("set AGENTFLOW_TEST_DOCKER=1 for local Docker sandbox tests")
-	}
-	useTempDirOutsideTmp(t, os.Getenv("AGENTFLOW_DOCKER_TEST_ROOT"))
-	t.Setenv("AGENTFLOW_DOCKER_NETWORK", "none")
-	testSOPReusesRunnerConversationCheckout(t, true)
-}
-
-func testSOPReusesRunnerConversationCheckout(t *testing.T, docker bool) {
+func testSOPReusesRunnerConversationCheckout(t *testing.T) {
 	t.Helper()
 	server, st, en := newDaemonTestServer(t)
 	machineRoot := t.TempDir()
@@ -250,20 +229,6 @@ func testSOPReusesRunnerConversationCheckout(t *testing.T, docker bool) {
 		t.Fatal(err)
 	}
 	sopSandbox := repo.TestNativeSandboxID
-	if docker {
-		sopSandbox = "runner-conversation-sop-docker"
-		if err := st.PutSandbox(domain.SandboxProfile{ID: sopSandbox, Name: "LOOP Docker", ProjectID: projectID,
-			Driver: domain.SandboxDriverDocker, Dockerfile: &domain.SandboxDockerfile{
-				Content: "FROM golang:1.26.11-bookworm\nCOPY --chmod=0755 git /usr/local/bin/git\n",
-				Files: map[string]string{"git": `#!/bin/sh
-mkdir -p /workspace/.agentflow
-printf '%s\t%s\n' "$PWD" "$*" >> /workspace/.agentflow/sop-git.log
-exec /usr/bin/git "$@"
-`},
-			}}); err != nil {
-			t.Fatal(err)
-		}
-	}
 	owner, err := en.StartConversationWorkspace("Conversation", domain.TelemetryContext{
 		ProjectID: projectID, ExecutionPinned: true, ExecutionRunnerID: runner.ID,
 	}, repo.TestNativeSandboxID)
@@ -315,11 +280,7 @@ printf done > sop-result.txt`,
 		t.Fatal(err)
 	}
 	var finished domain.Run
-	timeout := 15 * time.Second
-	if docker {
-		timeout = time.Minute
-	}
-	waitFor(t, timeout, "LOOP in the conversation checkout", func() bool {
+	waitFor(t, 15*time.Second, "LOOP in the conversation checkout", func() bool {
 		finished, _ = st.RunState(run.ID)
 		return domain.TerminalRunStatus(finished.Status)
 	})
@@ -331,13 +292,6 @@ printf done > sop-result.txt`,
 	}
 	if data, err := os.ReadFile(filepath.Join(dir, "sop-result.txt")); err != nil || string(data) != "done" {
 		t.Fatalf("output in the conversation checkout = %q, %v", data, err)
-	}
-	if docker {
-		log, err := os.ReadFile(filepath.Join(root, ".agentflow", "sop-git.log"))
-		if err != nil || !strings.Contains(string(log), "config --local --no-includes --get-regexp") ||
-			!strings.Contains(string(log), "checkout --quiet -b "+finished.Repository.WorkBranch) {
-			t.Fatalf("LOOP sandbox did not discover and switch the shared checkout: %s (%v)", log, err)
-		}
 	}
 }
 
@@ -1228,65 +1182,4 @@ func TestCloneOutputRedactsToken(t *testing.T) {
 	if len(got) > 300 {
 		t.Fatalf("clone error length = %d, want <= 300", len(got))
 	}
-}
-
-func TestCleanupDockerWorkspaceSkipsVanishedContainer(t *testing.T) {
-	workspace := t.TempDir()
-	logPath := filepath.Join(t.TempDir(), "rm.log")
-	installFakeDocker(t, `#!/bin/sh
-last=""
-for a in "$@"; do last="$a"; done
-case "$1" in
-ps) printf '%s\n' gone keep ;;
-inspect)
-  case "$last" in
-  gone) echo "Error: No such object: gone" >&2; exit 1 ;;
-  keep)
-    case "$3" in
-    *Config.Image*) echo ubuntu ;;
-    *) printf '%s\n' "$AF_TEST_WORKSPACE/node" ;;
-    esac
-    ;;
-  *) echo "unexpected $last" >&2; exit 1 ;;
-  esac
-  ;;
-rm) printf '%s\n' "$last" >> "$AF_TEST_RM_LOG" ;;
-*) echo "unexpected $1" >&2; exit 1 ;;
-esac
-`)
-	t.Setenv("AF_TEST_WORKSPACE", workspace)
-	t.Setenv("AF_TEST_RM_LOG", logPath)
-	if err := cleanupDockerWorkspace(context.Background(), workspace); err != nil {
-		t.Fatal(err)
-	}
-	removed, err := os.ReadFile(logPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.TrimSpace(string(removed)) != "keep" {
-		t.Fatalf("removed = %q, want keep", removed)
-	}
-}
-
-func TestCleanupDockerWorkspaceReturnsRealInspectFailure(t *testing.T) {
-	installFakeDocker(t, `#!/bin/sh
-case "$1" in
-ps) echo bad ;;
-*) echo "permission denied" >&2; exit 1 ;;
-esac
-`)
-	err := cleanupDockerWorkspace(context.Background(), t.TempDir())
-	if err == nil || !strings.Contains(err.Error(), "permission denied") {
-		t.Fatalf("err = %v, want permission denied", err)
-	}
-}
-
-func installFakeDocker(t *testing.T, script string) {
-	t.Helper()
-	bin := t.TempDir()
-	path := filepath.Join(bin, "docker")
-	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 }

@@ -6,9 +6,9 @@ import SandboxPicker, { conversationSandboxOptions } from "../src/SandboxPicker"
 
 const project = { id: "p" };
 const sandboxes = [
-  { id: "business", name: "PHP 业务环境", projectId: "p", driver: "docker" },
-  { id: "shared", name: "共享环境", shared: true, driver: "docker" },
-  { id: "private", name: "其他业务私有环境", projectId: "other", driver: "docker" },
+  { id: "business", name: "PHP 业务环境", projectId: "p", driver: "native" },
+  { id: "shared", name: "共享环境", shared: true, driver: "native" },
+  { id: "private", name: "其他业务私有环境", projectId: "other", driver: "native" },
 ];
 
 describe("conversation environment selection", () => {
@@ -35,10 +35,10 @@ describe("conversation environment selection", () => {
     expect(missing).toMatchObject({ value: "deleted", disabled: true });
   });
 
-  test("lists native sandboxes after the Docker ones", () => {
+  test("keeps the catalog order of native sandboxes", () => {
     const rows = [{ id: "light", name: "轻量沙箱", projectId: "p", driver: "native" }, ...sandboxes];
     const options = conversationSandboxOptions(rows, project, "");
-    expect(options.map((o) => o.value)).toEqual(["", "business", "shared", "light"]);
+    expect(options.map((o) => o.value)).toEqual(["", "light", "business", "shared"]);
     expect(options.find((o) => o.value === "light")).toMatchObject({ kind: "native" });
   });
 

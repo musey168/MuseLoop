@@ -313,8 +313,7 @@ func (h *runnersHandlers) runnerDefault(c *gin.Context) {
 		"platformRunner": platform,
 		// minRunnerVersion lets the runners page disable「设为默认」with the
 		// same rule PUT /api/runners/default enforces.
-		"minRunnerVersion":                  domain.RunnerVersionDefaultSelection,
-		"minPrivilegedSandboxRunnerVersion": domain.RunnerVersionPrivilegedSandbox,
+		"minRunnerVersion": domain.RunnerVersionDefaultSelection,
 	}
 	if projectID != "" {
 		result["personalRunnerId"] = defaults.PersonalRunnerID
@@ -329,15 +328,10 @@ func (h *runnersHandlers) platformRunnerStatus(ctx context.Context, projectID st
 	if err != nil {
 		return domain.PlatformRunnerStatus{}, err
 	}
-	allowed, err := h.repo.PlatformRunnerPrivilegedSandbox(ctx)
-	if err != nil {
-		return domain.PlatformRunnerStatus{}, err
-	}
 	load := loads[repo.PlatformAdmissionBucketKey]
 	status := domain.PlatformRunnerStatus{
 		Name: domain.PlatformRunnerName, Status: domain.RunnerStatusOffline,
 		RunLimit: h.repo.PlatformRunnerRunLimit(), CanEditLimit: canEdit, Load: &load,
-		AllowPrivilegedSandbox: allowed,
 	}
 	if h.engine != nil {
 		status.CloudPool, status.CloudPoolOnline = h.engine.CloudPoolStatus()
@@ -1035,12 +1029,11 @@ func (h *runnersHandlers) runnerTaskClaim(c *gin.Context) {
 		return
 	}
 	var input struct {
-		AvailableRuntimes           []string `json:"availableRuntimes"`
-		Capacity                    int      `json:"capacity"`
-		Preflight                   bool     `json:"preflight"`
-		NoWait                      bool     `json:"noWait"`
-		SupportsGitSSHKnownHosts    bool     `json:"supportsGitSshKnownHosts"`
-		SupportsDockerSandboxLimits bool     `json:"supportsDockerSandboxLimits"`
+		AvailableRuntimes        []string `json:"availableRuntimes"`
+		Capacity                 int      `json:"capacity"`
+		Preflight                bool     `json:"preflight"`
+		NoWait                   bool     `json:"noWait"`
+		SupportsGitSSHKnownHosts bool     `json:"supportsGitSshKnownHosts"`
 	}
 	if !decode(c, &input) {
 		return
@@ -1062,15 +1055,8 @@ func (h *runnersHandlers) runnerTaskClaim(c *gin.Context) {
 			if err != nil || !claimed || task.Sandbox == nil {
 				return task, claimed, err
 			}
-			profile := task.Sandbox.Profile
-			switch {
-			case profile.Privileged && c.GetHeader(domain.RunnerPrivilegedSandboxHeader) != "1":
-				err = errors.New(domain.RunnerPrivilegedSandboxUpgradeMessage)
-			case profile.HasCPUMemoryLimits() && !input.SupportsDockerSandboxLimits:
-				err = errors.New(domain.RunnerDockerSandboxLimitsUpgradeMessage)
-			case task.RunID != "" && task.Action == "":
-				err = domain.ValidateFrozenSandbox(profile)
-				if err == nil {
+			if task.RunID != "" && task.Action == "" {
+				if err = domain.ValidateFrozenSandbox(task.Sandbox.Profile); err == nil {
 					task.ProjectCredentialEnv, err = h.runnerTaskProjectCredentialEnv(c.Request.Context(), task, runner)
 				}
 			}

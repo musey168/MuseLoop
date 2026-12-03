@@ -39,7 +39,7 @@ const PROJECT = '全量走查项目';
 const RULE = { id: 'py-rule', projectId: 'project-1', name: 'Python 规则', description: '适用于 Python 项目：提交前运行 pytest', content: '# r', priority: 5 };
 const SKILL = { id: 'pr-skill', projectId: 'project-1', name: 'PR 澄清', description: '根据 需求 生成验收标准', files: { 'SKILL.md': 'x' } };
 const SANDBOX = { id: 'sweep-native', projectId: 'project-1', name: '走查 native 沙箱', description: '用于全量走查的本地沙箱', driver: 'native' };
-const SHARED = { id: 'shared-docker', projectId: 'project-2', shared: true, name: '通用后端 容器 沙箱', description: '其他项目 共享', driver: 'docker', dockerfile: { content: 'FROM a\nRUN b\n' } };
+const SHARED = { id: 'shared-box', projectId: 'project-2', shared: true, name: '通用后端 沙箱', description: '其他项目 共享', driver: 'native' };
 const FLOW = '走查 LOOP-CodeBuddy';
 const MCP = { id: 'mcp-kb', scope: 'project', projectId: 'project-1', name: 'GitHub 知识库', description: '检索 GitHub 项目 文档', transport: 'stdio', command: 'echo' };
 
@@ -92,7 +92,7 @@ for (const [type, asset, scopeKey] of [['rules', RULE, 'ruleScope'], ['skills', 
       assert.equal(foreign.querySelector('h3').textContent, SHARED.name);
       assert.equal(foreign.getAttribute('aria-label'), `View sandbox "${SHARED.name}"`);
       assert.match(foreign.textContent, /From 后端 项目/, 'the owning project name stays as typed');
-      assert.match(foreign.textContent, /Dockerfile · 2 lines/);
+      assert.match(foreign.textContent, /Lightweight system isolation/);
     }
 
     app.evaluate(`state.${scopeKey}='project';openAssetDetail('${asset.id}')`);

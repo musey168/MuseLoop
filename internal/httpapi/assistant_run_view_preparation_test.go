@@ -6,8 +6,8 @@ import (
 	"agentflow/internal/domain"
 )
 
-// A conversation workspace has no nodes. Before issue #124 a failed clone or
-// image build therefore left problems empty and the run looked merely idle.
+// A conversation workspace has no nodes. Before issue #124 a failed clone
+// therefore left problems empty and the run looked merely idle.
 func TestAssistantRunProblemsReportWorkspacePreparationFailures(t *testing.T) {
 	workspace := func(events ...domain.RunEvent) domain.Run {
 		return domain.Run{ID: "chat", Kind: domain.RunKindWorkspace, Status: "waiting", Nodes: map[string]*domain.NodeRun{}, Events: events}
@@ -37,12 +37,12 @@ func TestAssistantRunProblemsReportWorkspacePreparationFailures(t *testing.T) {
 
 	// Each stage is judged on its own; output follows the order they run in.
 	both := workspace(
-		ev("workspace.image.failed", "构建沙箱镜像 backend 失败：docker build: signal: killed"),
+		ev("workspace.preparation.failed", "工作区准备脚本 失败"),
 		ev("workspace.clone.failed", "克隆仓库 web 失败"),
 		ev("workspace.preparation.record_failed", "不是失败阶段"),
 	)
 	got = assistantRunProblems(both, "", 300)
-	if len(got) != 2 || got[0].NodeName != "克隆仓库" || got[1].NodeName != "构建沙箱镜像" {
+	if len(got) != 2 || got[0].NodeName != "克隆仓库" || got[1].NodeName != "工作区准备脚本" {
 		t.Fatalf("stage failures = %+v", got)
 	}
 

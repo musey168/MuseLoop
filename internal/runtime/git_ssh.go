@@ -2,10 +2,8 @@ package runtime
 
 import (
 	"context"
-	"crypto/rand"
 	"os"
 	"path/filepath"
-	goruntime "runtime"
 	"slices"
 	"strings"
 
@@ -36,16 +34,6 @@ func bindSandboxGitSSH(ctx context.Context, sandbox Sandbox, workspace string, c
 		return nil, err
 	}
 	opts := gitwork.SSHSessionOptions{Root: root}
-	var relay *dockerGitSSHRelay
-	if sandboxDriver(sandbox) == "docker" {
-		opts.ClientRoot = mcpCallGuestPath("")
-		if goruntime.GOOS == "darwin" {
-			// A macOS socket on the workspace bind mount cannot be used
-			// from a Linux VM. The Docker exec owns an in-container socket.
-			relay = &dockerGitSSHRelay{dir: "/tmp/lf-git-ssh-" + rand.Text(), optional: byHost}
-			opts.AgentSocket = relay.dir + "/agent"
-		}
-	}
 	env := mergeEnvironmentMaps(command.environment, map[string]string{"GIT_ALLOW_PROTOCOL": gitwork.AllowedProtocols})
 	start := gitwork.StartSSH
 	if byHost {
@@ -61,10 +49,6 @@ func bindSandboxGitSSH(ctx context.Context, sandbox Sandbox, workspace string, c
 		workspaceGitSSHUnavailable(env, err)
 	}
 	command.environment = env
-	if session.ServeRelay != nil {
-		relay.serve = session.ServeRelay
-		command.gitSSHRelay = relay
-	}
 	return session.Close, nil
 }
 
@@ -91,7 +75,7 @@ const terminalGitSSHUnavailable = `sh -c 'echo "当前工作区环境无法把�
 //     process binds the directory back in.
 //   - local: no filesystem isolation exists; the session at least stays
 //     outside the workspace in a 0700 directory.
-//   - docker, seatbelt and anything else share one filesystem view among all
+//   - seatbelt and anything else share one filesystem view among all
 //     processes of the workspace, so the requester's key is not offered and
 //     SSH remotes fail with a hint to use the platform's submit/push.
 func BindTerminalGitSSH(ctx context.Context, sandbox Sandbox, command *CommandSpec, keys map[string]string) (func(), error) {

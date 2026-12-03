@@ -134,7 +134,6 @@ function Step({ step, live, interrupted, waitingItems = [] }) {
                 className={`execution-step-target ${["read", "edit"].includes(face.kind) ? "is-file" : ""}`}
                 data-i18n-skip=""
                 title={step.detail || target}
-                aria-live={pending && step.tool === "workspace_docker_build" ? "polite" : undefined}
               >
                 {target}
               </span>

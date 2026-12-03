@@ -88,19 +88,6 @@ func (r *runEnvironment) Driver() string {
 func (r *runEnvironment) Exec(ctx context.Context, command runtime.CommandSpec, sink runtime.EventSink) (string, error) {
 	return r.sandbox.Exec(ctx, command, sink)
 }
-func (r *runEnvironment) Recreate(ctx context.Context) error {
-	if rec, ok := r.sandbox.(interface{ Recreate(context.Context) error }); ok {
-		return rec.Recreate(ctx)
-	}
-	return nil
-}
-
-func (r *runEnvironment) BindWorkspace(ctx context.Context) error {
-	if bind, ok := r.sandbox.(interface{ BindWorkspace(context.Context) error }); ok {
-		return bind.BindWorkspace(ctx)
-	}
-	return r.Recreate(ctx)
-}
 func (r *runEnvironment) Close(ctx context.Context) error { return r.sandbox.Close(ctx) }
 
 func (r *runEnvironment) Detach() error {
@@ -110,33 +97,13 @@ func (r *runEnvironment) Detach() error {
 	return nil
 }
 
-// resolveSandbox is the runner spec a stored profile runs as. A docker
-// sandbox cannot run without its Dockerfile.
+// resolveSandbox is the runner spec a stored profile runs as.
 func resolveSandbox(profile domain.SandboxProfile) (*domain.RunnerSandboxSpec, error) {
-	if strings.TrimSpace(profile.Driver) == domain.SandboxDriverDocker && (profile.Dockerfile == nil || strings.TrimSpace(profile.Dockerfile.Content) == "") {
-		return nil, fmt.Errorf("docker sandbox %q has no Dockerfile", profile.ID)
-	}
 	return domain.RunnerSandbox(profile), nil
 }
 
-func resolvedSandboxSnapshot(profile domain.SandboxProfile, resources runtime.SandboxResources) *domain.RunnerSandboxSpec {
-	snapshot := &domain.RunnerSandboxSpec{Profile: profile}
-	if strings.TrimSpace(resources.Dockerfile.ID) != "" {
-		dockerfile := resources.Dockerfile
-		snapshot.Dockerfile = &dockerfile
-	}
-	return snapshot
-}
-
-func sandboxResourcesFromSnapshot(snapshot *domain.RunnerSandboxSpec) runtime.SandboxResources {
-	var resources runtime.SandboxResources
-	if snapshot == nil {
-		return resources
-	}
-	if snapshot.Dockerfile != nil {
-		resources.Dockerfile = *snapshot.Dockerfile
-	}
-	return resources
+func resolvedSandboxSnapshot(profile domain.SandboxProfile) *domain.RunnerSandboxSpec {
+	return &domain.RunnerSandboxSpec{Profile: profile}
 }
 
 func (e *Engine) acquireRunEnvironment(ctx context.Context, run domain.Run, profile domain.SandboxProfile, requirements runtime.SandboxRequirements, onWorkspaceBusy ...func()) (*runEnvironment, bool, error) {
@@ -174,16 +141,14 @@ func (e *Engine) acquireRunEnvironment(ctx context.Context, run domain.Run, prof
 		existing.setCredentials(credentials)
 		return existing, false, nil
 	}
-	resources := sandboxResourcesFromSnapshot(run.WorkflowSnapshot.SandboxSnapshot)
 	if run.WorkflowSnapshot.SandboxSnapshot == nil {
 		spec, err := resolveSandbox(profile)
 		if err != nil {
 			return nil, false, err
 		}
-		profile, resources = spec.Profile, sandboxResourcesFromSnapshot(spec)
+		profile = spec.Profile
 	}
-	ctx = runtime.WithPrivilegedSandboxSetting(ctx, e.repo.PlatformRunnerPrivilegedSandbox)
-	sandbox, err := e.sandboxes.AcquireRunIn(ctx, run.ID, workspaceRunID(current), profile, requirements, credentials, resources)
+	sandbox, err := e.sandboxes.AcquireRunIn(ctx, run.ID, workspaceRunID(current), profile, requirements, credentials)
 	if err != nil {
 		return nil, false, err
 	}

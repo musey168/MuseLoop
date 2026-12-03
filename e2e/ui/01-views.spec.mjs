@@ -19,7 +19,7 @@ const projects = [process.env.AGENTFLOW_E2E_VIEW_PROJECT || 'welcome', null];
 
 test('legacy routes land on their replacements', async ({ page }) => {
   const errors = watchErrors(page);
-  for (const [legacy, view] of [['dashboard', 'collaboration'], ['access', 'guide'], ['assets', 'sandboxes'], ['dockerfiles', 'sandboxes'], ['environments', 'sandboxes'], ['management', 'settings'], ['playbooks', 'sops']]) {
+  for (const [legacy, view] of [['dashboard', 'collaboration'], ['access', 'guide'], ['assets', 'sandboxes'], ['management', 'settings'], ['playbooks', 'sops']]) {
     await page.goto(`/#/${legacy}`);
     await expect(page.locator('#pageTitle')).toHaveText(TITLES[view]);
   }

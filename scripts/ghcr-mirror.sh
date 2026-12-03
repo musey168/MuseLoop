@@ -406,15 +406,3 @@ PY
     exit 1
   fi
 }
-
-pull_release_browser_image() {
-  local policy="$1" image
-  image="$(release_browser_image)" || return 1
-  [[ -n "$image" ]] || return 0
-  if [[ "$policy" != always ]] && docker_access image inspect "$image" >/dev/null 2>&1; then
-    return 0
-  fi
-  if ! mirror_published_ghcr "$policy" "$image" && ! docker_access image pull "$image"; then
-    printf '\n▸ Browser image %s is unavailable. Browser setup will retry when needed.\n' "$image" >&2
-  fi
-}

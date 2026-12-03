@@ -348,7 +348,7 @@ func runCodexSeatbeltApprovalFixture(t *testing.T, binary string, fixture codexS
 		}
 		inv.Executor.Args = append(inv.Executor.Args, "--ephemeral")
 		sb, err := flowruntime.OpenRemoteSandbox(ctx, "codex-approval", workspace,
-			profile, flowruntime.ProviderRequirements("codex"), flowruntime.SandboxResources{})
+			profile, flowruntime.ProviderRequirements("codex"))
 		if err != nil {
 			t.Fatal(err)
 		}

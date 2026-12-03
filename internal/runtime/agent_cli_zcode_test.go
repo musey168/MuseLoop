@@ -318,25 +318,6 @@ func TestZCodeBindCommandComposition(t *testing.T) {
 		})
 	}
 
-	// Docker leaves the shell string alone; the process still sees the key
-	// file at its in-container path.
-	workspace := t.TempDir()
-	sb := &localSandbox{workspace: workspace, driver: "docker", environment: map[string]string{}}
-	command := AgentCLICommand(AgentCLIZCode, AgentCLICommandOptions{Model: "m", Prompt: "p"})
-	command.PrivateHome, command.PrivateHomeKey = true, "zcode-a"
-	argv, env, err := BindAgentCLICommand(sb, workspace, command, ProviderCredential{APIKey: "k"}, cli)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := BindMCPCallArgv(sb, argv); !slices.Equal(got, argv) || got[2] != zcodeCleanupScript {
-		t.Fatalf("docker argv: %q", got)
-	}
-	if !strings.HasPrefix(env[zcodePersonalFileEnv], "/workspace/.agentflow/private-home/zcode-a/.zcode/v2/provider_config.") {
-		t.Fatalf("docker env: %v", env)
-	}
-	if files := zcodeKeyFiles(t, filepath.Join(workspace, ".agentflow", "private-home", "zcode-a")); len(files) != 1 {
-		t.Fatalf("host key files: %v", files)
-	}
 }
 
 func replayZCode(t *testing.T, name string) []map[string]any {

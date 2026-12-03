@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"os/exec"
 	"os/user"
@@ -37,38 +36,6 @@ func TestWorkspaceTerminalInteractivePromptAndTabCompletion(t *testing.T) {
 // This image has dash as /bin/sh and Bash available separately. Checking the
 // actual PTY catches regressions that argv assertions cannot: launching sh -i
 // succeeds, but omits both Bash prompt expansion and readline completion.
-func TestWorkspaceTerminalDockerBashPromptAndTabCompletion(t *testing.T) {
-	if os.Getenv("AGENTFLOW_TEST_TERMINAL_DOCKER") != "1" {
-		t.Skip("set AGENTFLOW_TEST_TERMINAL_DOCKER=1 for disposable local Docker PTY validation")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	// Colima shares the checkout, whereas t.TempDir may be outside its mounts.
-	workspace, err := os.MkdirTemp(".", ".terminal-bash-test-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	workspace, err = filepath.Abs(workspace)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(workspace)
-	prepareTerminalCompletionFiles(t, workspace)
-	name := fmt.Sprintf("run-terminal-bash-%d", time.Now().UnixNano())
-	create := exec.CommandContext(ctx, "docker", "run", "--pull=never", "--rm", "-d", "--name", name, "-v", workspace+":/workspace", "node:22-bookworm-slim", "sh", "-c", "sleep 60")
-	if output, err := create.CombinedOutput(); err != nil {
-		t.Fatalf("create disposable Bash container: %s %v", output, err)
-	}
-	defer exec.Command("docker", "rm", "-f", name).Run()
-	if output, err := exec.CommandContext(ctx, "docker", "exec", name, "readlink", "/bin/sh").Output(); err != nil || strings.TrimSpace(string(output)) != "dash" {
-		t.Fatalf("test requires Debian dash as /bin/sh: %q %v", output, err)
-	}
-	sb := &dockerSandbox{id: name, name: name, workspace: workspace, started: true, profile: domain.SandboxProfile{
-		Environment: map[string]string{"PATH": "/workspace/.terminal-bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"},
-	}}
-	exerciseTerminalPromptAndCompletion(t, sb, "root", "/workspace", workspace, "# ")
-}
-
 func prepareTerminalCompletionFiles(t *testing.T, workspace string) string {
 	t.Helper()
 	child := filepath.Join(workspace, "prompt-child")
@@ -123,18 +90,6 @@ func exerciseTerminalPromptAndCompletion(t *testing.T, sb Sandbox, username, ter
 	terminal.input("cd \"$HOME\"\n")
 	terminal.waitFor(prefix + "~ " + suffix)
 	pool.CloseScope(scope)
-	if docker, ok := sb.(*dockerSandbox); ok {
-		pid, err := os.ReadFile(filepath.Join(hostWorkspace, "terminal-test-pid"))
-		if err != nil || len(pid) == 0 {
-			t.Fatalf("read Bash PID: %q %v", pid, err)
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		defer cancel()
-		output, err := exec.CommandContext(ctx, "docker", "exec", docker.name, "sh", "-c", `if kill -0 "$1" 2>/dev/null; then printf alive; else printf stopped; fi`, "terminal-status", string(pid)).CombinedOutput()
-		if err != nil || string(output) != "stopped" {
-			t.Fatalf("closing Docker PTY left Bash PID %s running: %q %v", pid, output, err)
-		}
-	}
 }
 
 type terminalPTYTest struct {

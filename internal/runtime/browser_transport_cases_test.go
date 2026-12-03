@@ -12,8 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-
 	"github.com/gorilla/websocket"
 )
 
@@ -80,13 +78,6 @@ func TestWebSocketCDPTransportAndHostEndpoint(t *testing.T) {
 		t.Fatalf("reopen=%v err=%v", again, err)
 	}
 	view.client.close()
-	if _, err := browserImageName(); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("AGENTFLOW_BROWSER_IMAGE", "custom-browser")
-	if image, err := browserImageName(); err != nil || image != "custom-browser" {
-		t.Fatalf("image=%q err=%v", image, err)
-	}
 }
 
 func TestWaitDevToolsActivePortBranches(t *testing.T) {
@@ -146,66 +137,4 @@ exec sleep 30
 		t.Fatal("local sandbox browser unavailable")
 	}
 	stopHostBrowsers(workspace)
-}
-
-func TestDockerBrowserImageAndSidecarWithFakeCLI(t *testing.T) {
-	workspace := t.TempDir()
-	cvRInstallFakeDocker(t, workspace)
-	t.Setenv("AGENTFLOW_BROWSER_IMAGE", "cvR-browser-image")
-	image, err := EnsureBrowserImage(context.Background())
-	if err != nil || image != "cvR-browser-image" {
-		t.Fatalf("image=%q err=%v", image, err)
-	}
-	sb := &dockerSandbox{name: "box", workspace: workspace, started: true}
-	var events []string
-	server, err := sb.ensureBrowser(context.Background(), "run", func(event domain.TelemetryEvent) { events = append(events, event.Name) })
-	if err != nil || server.Transport != "http" || server.URL == "" {
-		t.Fatalf("server=%+v events=%v err=%v", server, events, err)
-	}
-	if err := waitDockerBrowserReady(context.Background(), "box-browser"); err != nil {
-		t.Fatal(err)
-	}
-	long := []byte(strings.Repeat("x", 2100))
-	if got := tailOutput(long); len(got) != 2003 || !strings.HasPrefix(got, "…") {
-		t.Fatalf("tail len=%d", len(got))
-	}
-}
-
-func TestDockerCDPPipeTransport(t *testing.T) {
-	bin := t.TempDir()
-	docker := filepath.Join(bin, "docker")
-	script := `#!/bin/sh
-printf '%s\n' '{"relay":"ready"}'
-while IFS= read -r line; do
-  printf '%s\n' "$line"
-done
-`
-	if err := os.WriteFile(docker, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	transport, err := dialDockerCDP(context.Background(), "box")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := transport.write([]byte(`{"id":7}`)); err != nil {
-		t.Fatal(err)
-	}
-	if body, err := transport.read(); err != nil || string(body) != `{"id":7}` {
-		t.Fatalf("body=%q err=%v", body, err)
-	}
-	if err := transport.close(); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestEnsureEmbeddedBrowserImageBuild(t *testing.T) {
-	workspace := t.TempDir()
-	cvRInstallFakeDocker(t, workspace)
-	t.Setenv("AGENTFLOW_BROWSER_IMAGE", "")
-	t.Setenv("AGENTFLOW_BROWSER_NPM_REGISTRY", "https://registry.example")
-	image, err := EnsureBrowserImage(context.Background())
-	if err != nil || !strings.HasPrefix(image, "agentflow-browser-") {
-		t.Fatalf("image=%q err=%v", image, err)
-	}
 }

@@ -9,7 +9,7 @@ import (
 
 // Each LOOP checks only its own assets at admission. A parent node binding
 // authorizes traversal, not access to another project's private dependencies.
-// The sandbox carries its own Dockerfile or environment variables, so checking
+// The sandbox carries its own environment variables, so checking
 // the sandbox covers its configuration.
 func (e *Engine) validateSharedScheduleWorkflow(wf domain.WorkflowDefinition, projectID string, profile domain.SandboxProfile) error {
 	if err := sharedScheduleAssetVisible(projectID, "LOOP", wf.ProjectID, wf.Shared || wf.Generic); err != nil {

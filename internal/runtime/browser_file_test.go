@@ -2,9 +2,7 @@ package runtime
 
 import (
 	"context"
-	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -37,6 +35,9 @@ func workspaceFileTree(t *testing.T) string {
 	if err := os.Symlink(filepath.Join(base, "secret.txt"), filepath.Join(root, "leak.txt")); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Truncate(filepath.Join(root, "big.txt"), DevServerBodyLimit+1); err != nil {
+		t.Fatal(err)
+	}
 	return root
 }
 
@@ -66,39 +67,13 @@ func TestServeWorkspaceFileStaysInTheWorkspace(t *testing.T) {
 	}
 }
 
-// The sidecar script must agree with the host reader on every case.
-func TestWorkspaceFileScriptMatchesHostReader(t *testing.T) {
-	if _, err := exec.LookPath("node"); err != nil {
-		t.Skip("node not installed")
-	}
-	root := workspaceFileTree(t)
-	for _, tc := range workspaceFileCases {
-		out, err := exec.Command("node", "-e", workspaceFileScript, root, root+tc.path, "32").Output()
-		code := 0
-		var exit *exec.ExitError
-		if errors.As(err, &exit) {
-			code = exit.ExitCode()
-		} else if err != nil {
-			t.Fatal(err)
-		}
-		if code != tc.code || (code == 0 && string(out) != tc.body) {
-			t.Fatalf("%s: code %d body %q", tc.path, code, out)
-		}
-	}
-}
-
 func TestHandleWorkspaceFileResponses(t *testing.T) {
 	root := workspaceFileTree(t)
-	lookup, execFile := devServerLookup, workspaceFileExec
-	t.Cleanup(func() { devServerLookup, workspaceFileExec = lookup, execFile })
+	lookup := devServerLookup
+	t.Cleanup(func() { devServerLookup = lookup })
+	// A host browser reads its own workspace directly.
 	devServerLookup = func(context.Context, string) (browserEndpoint, bool) {
-		return browserEndpoint{Kind: "docker", Container: "sidecar"}, true
-	}
-	var seen []string
-	workspaceFileExec = func(_ context.Context, container, file string) ([]byte, int, error) {
-		seen = append(seen, container+" "+file)
-		body, code := serveWorkspaceFile(root, root+strings.TrimPrefix(file, dockerWorkspaceRoot), 32)
-		return body, code, nil
+		return browserEndpoint{Kind: "local", Workspace: root}, true
 	}
 	get := func(file string) domain.BrowserState {
 		t.Helper()
@@ -112,12 +87,12 @@ func TestHandleWorkspaceFileResponses(t *testing.T) {
 		file, contentType string
 		status            int
 	}{
-		{"/workspace/demo.html", "text/html; charset=utf-8", 200},
-		{"/workspace/site/", "text/html; charset=utf-8", 200},
-		{"/workspace/site/app.js", "text/javascript; charset=utf-8", 200},
-		{"/workspace/site", "", 301},
-		{"/workspace/missing.html", "text/plain; charset=utf-8", 404},
-		{"/workspace/leak.txt", "text/plain; charset=utf-8", 403},
+		{root + "/demo.html", "text/html; charset=utf-8", 200},
+		{root + "/site/", "text/html; charset=utf-8", 200},
+		{root + "/site/app.js", "text/javascript; charset=utf-8", 200},
+		{root + "/site", "", 301},
+		{root + "/missing.html", "text/plain; charset=utf-8", 404},
+		{root + "/leak.txt", "text/plain; charset=utf-8", 403},
 	} {
 		state := get(tc.file)
 		if state.HTTP == nil || state.HTTP.Status != tc.status {
@@ -127,25 +102,14 @@ func TestHandleWorkspaceFileResponses(t *testing.T) {
 			t.Fatalf("%s: content type %q", tc.file, got)
 		}
 	}
-	if state := get("/workspace/big.txt"); state.HTTP != nil || !strings.Contains(state.Reason, strconv.Itoa(DevServerBodyLimit>>20)+" MB") {
+	if state := get(root + "/big.txt"); state.HTTP != nil || !strings.Contains(state.Reason, strconv.Itoa(DevServerBodyLimit>>20)+" MB") {
 		t.Fatalf("too large: %+v", state)
-	}
-	if seen[0] != "sidecar /workspace/demo.html" {
-		t.Fatalf("exec: %v", seen)
 	}
 	if _, err := HandleBrowser(context.Background(), "file-run", domain.BrowserRequest{Operation: "file", File: "relative.html"}); err == nil {
 		t.Fatal("relative path accepted")
 	}
-
-	// A host browser reads its own workspace directly.
-	devServerLookup = func(context.Context, string) (browserEndpoint, bool) {
-		return browserEndpoint{Kind: "local", Workspace: root}, true
-	}
-	if state := get(root + "/site/"); state.HTTP == nil || string(state.HTTP.Body) != "<p>site</p>" {
-		t.Fatalf("host: %+v", state)
-	}
 	devServerLookup = func(context.Context, string) (browserEndpoint, bool) { return browserEndpoint{}, false }
-	if state := get("/workspace/demo.html"); state.Available || state.HTTP != nil {
+	if state := get(root + "/demo.html"); state.Available || state.HTTP != nil {
 		t.Fatalf("no browser: %+v", state)
 	}
 }

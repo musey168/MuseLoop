@@ -119,7 +119,7 @@ func (e *Engine) bindConversationCheckouts(ctx context.Context, run, owner domai
 		}
 		checkouts = inventory.Checkouts
 	} else {
-		profile, _, err := e.workspaceSandboxProfile(run)
+		profile, err := e.workspaceSandboxProfile(run)
 		if err != nil {
 			return err
 		}

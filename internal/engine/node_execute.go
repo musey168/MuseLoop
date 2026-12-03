@@ -395,25 +395,6 @@ func workflowSandboxRequirements(st *repo.Store, wf domain.WorkflowDefinition) (
 	return runtime.MergeSandboxRequirements(requirements...), nil
 }
 
-func dockerImageBuildLabel(snap *domain.RunnerSandboxSpec) string {
-	if snap != nil && snap.Dockerfile != nil {
-		if name := strings.TrimSpace(snap.Dockerfile.Name); name != "" {
-			return name
-		}
-		if id := strings.TrimSpace(snap.Dockerfile.ID); id != "" {
-			return id
-		}
-	}
-	return "沙箱镜像"
-}
-
-func dockerImageNeedsBuild(ctx context.Context, snap *domain.RunnerSandboxSpec) bool {
-	if snap == nil || snap.Dockerfile == nil || strings.TrimSpace(snap.Dockerfile.Content) == "" {
-		return true
-	}
-	return !runtime.DockerImageCached(ctx, *snap.Dockerfile)
-}
-
 func formatElapsedCN(d time.Duration) string {
 	if d < 0 {
 		d = 0
@@ -428,47 +409,6 @@ func formatElapsedCN(d time.Duration) string {
 		return fmt.Sprintf("%d 分钟", min)
 	}
 	return fmt.Sprintf("%d 分 %d 秒", min, rem)
-}
-
-func (e *Engine) bindDockerWorkspace(ctx context.Context, runID, nodeID string, snap *domain.RunnerSandboxSpec, sb *runEnvironment) error {
-	building := dockerImageNeedsBuild(ctx, snap)
-	if building {
-		e.observe(runID, nodeID, domain.TelemetryEvent{
-			Category:   "sandbox",
-			Name:       "sandbox.image.building",
-			Phase:      "start",
-			Message:    fmt.Sprintf("首次运行：正在构建沙箱镜像（%s），通常需要数分钟，完成后才会开始执行", dockerImageBuildLabel(snap)),
-			Attributes: map[string]any{"dockerfileId": dockerfileID(snap)},
-		})
-		e.flushAllObservations()
-	}
-	started := time.Now()
-	if sb.activeExecutions.Load() == 0 {
-		if err := runtime.RefreshWorkspaceGitTools(ctx, sb); err != nil {
-			return err
-		}
-	}
-	if err := sb.BindWorkspace(ctx); err != nil {
-		return err
-	}
-	if building {
-		e.observe(runID, nodeID, domain.TelemetryEvent{
-			Category:   "sandbox",
-			Name:       "sandbox.image.ready",
-			Phase:      "finish",
-			Message:    fmt.Sprintf("沙箱镜像已就绪，耗时 %s", formatElapsedCN(time.Since(started))),
-			Attributes: map[string]any{"durationMs": time.Since(started).Milliseconds(), "dockerfileId": dockerfileID(snap)},
-		})
-		e.flushAllObservations()
-	}
-	return nil
-}
-
-func dockerfileID(snap *domain.RunnerSandboxSpec) string {
-	if snap == nil || snap.Dockerfile == nil {
-		return ""
-	}
-	return snap.Dockerfile.ID
 }
 
 func (e *Engine) executeNode(ctx context.Context, runID string, wf domain.WorkflowDefinition, node domain.WorkflowNode, prepareWorkspace ...func() error) {
@@ -491,11 +431,6 @@ func (e *Engine) executeNode(ctx context.Context, runID string, wf domain.Workfl
 		}
 		// Selection may have changed while this worker waited for the node lock.
 		if ready, _, _ := nodeReadiness(wf, *r, node); !ready {
-			return
-		}
-		if nr.Error != "" && runtime.IsCwdMountFailure(errors.New(nr.Error)) {
-			nr.Status = "failed"
-			e.event(r, node.ID, "node.failed", nr.Error)
 			return
 		}
 		// The scheduler has selected this node with the new routing decision.
@@ -667,7 +602,7 @@ func (e *Engine) executeNode(ctx context.Context, runID string, wf domain.Workfl
 	acquireProfile := profile
 	// A selected execution machine owns the real process sandbox. The control
 	// plane keeps only a local staging workspace for prompt/materialization and
-	// artifact handoff; creating Docker here would put isolation on the wrong
+	// artifact handoff; creating a sandbox here would put isolation on the wrong
 	// host and leave the runner CLI outside it.
 	if executionRunner != "" {
 		acquireProfile = domain.SandboxProfile{ID: profile.ID + "-runner-staging", Name: profile.Name + " staging", Driver: "local"}
@@ -717,7 +652,6 @@ func (e *Engine) executeNode(ctx context.Context, runID string, wf domain.Workfl
 			Provider:           "verification",
 			OwnProcessGroup:    true,
 			CredentialBindings: bindings,
-			NetworkIsolated:    isReplay,
 		}, node.CredentialEnv, sb.credentialSnapshot())
 		if err != nil {
 			return "", err
@@ -833,12 +767,6 @@ func (e *Engine) executeNode(ctx context.Context, runID string, wf domain.Workfl
 	if reported != nil {
 		outputs = reported
 		retroWorkspace = ""
-	}
-	if strings.EqualFold(sb.Driver(), "docker") {
-		if err := e.bindDockerWorkspace(ctx, runID, node.ID, current.WorkflowSnapshot.SandboxSnapshot, sb); err != nil {
-			failNode(fmt.Errorf("bind docker workspace after checkout: %w", err), nodeRejects(node))
-			return
-		}
 	}
 	var repositoryPreview *domain.RepositoryPreviewBuild
 	var localPreviewBuild *preview.RepositoryBuild
@@ -1168,7 +1096,7 @@ func (e *Engine) executeNode(ctx context.Context, runID string, wf domain.Workfl
 				if dispatchErr == nil {
 					gateExec = func(command string, target executionTarget, gateSink runtime.EventSink) (string, error) {
 						if current.ExecutionContext.IsEvolutionReplay() {
-							return "", fmt.Errorf("进化回放不支持在远程执行机器上运行命令验收门禁（仅支持云端非特权 Docker 沙箱 --network none 隔离执行）")
+							return "", fmt.Errorf("进化回放不支持在远程执行机器上运行命令验收门禁")
 						}
 						return e.dispatchRunnerCommand(ctx, execMachine, runID, node.ID, workspace, bindExecutionTarget(command, target), gateSink)
 					}

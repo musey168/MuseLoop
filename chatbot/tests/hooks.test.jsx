@@ -63,7 +63,7 @@ describe("conversation hooks", () => {
     await waitFor(() => expect(result.current.ready).toBe(true));
     const original = apiMock.getMockImplementation();
     apiMock.mockImplementation((path, options) => path === "/api/sandboxes"
-      ? Promise.resolve([{id:"created-from-chat",driver:"docker",projectId:"p1"}])
+      ? Promise.resolve([{id:"created-from-chat",driver:"native",projectId:"p1"}])
       : original(path, options));
     try {
       act(() => window.dispatchEvent(new MessageEvent("message", {
@@ -1545,10 +1545,10 @@ describe("conversation hooks", () => {
     history.replaceState({}, "", "/?projectId=p1");
     const { result } = renderHook(() => useChat());
     await waitFor(() => expect(result.current.ready).toBe(true));
-    await act(() => result.current.selectSandbox("business-docker"));
-    expect(result.current.sandboxProfileId).toBe("business-docker");
+    await act(() => result.current.selectSandbox("business-native"));
+    expect(result.current.sandboxProfileId).toBe("business-native");
     await act(() => result.current.send({ text: "改代码" }));
-    expect(writeMock).toHaveBeenCalledWith("/api/assistant/sessions/new-session", expect.objectContaining({ sandboxProfileId: "business-docker" }), "PUT");
+    expect(writeMock).toHaveBeenCalledWith("/api/assistant/sessions/new-session", expect.objectContaining({ sandboxProfileId: "business-native" }), "PUT");
   });
 
   test("keeps machine choices local and binds the final choice on the first send", async () => {

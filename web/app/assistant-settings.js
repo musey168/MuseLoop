@@ -1,6 +1,6 @@
 // AI 助手设置：生成中消息的发送方式、主动派发、对话工作区倾向、帮我批准审查模型（跟随当前对话 / 自定义 CLI / 自定义 API），以及每轮自定义规则。只对当前用户生效。
 const ASSISTANT_RULES_MAX=4000;
-const ASSISTANT_WORKSPACE_DRIVERS=[['','由 Agent 选择'],['docker','Docker'],['native','系统轻量隔离']];
+const ASSISTANT_WORKSPACE_DRIVERS=[['','由 Agent 选择'],['native','系统轻量隔离']];
 const ASSISTANT_REVIEW_MODEL_MAX=160;
 const ASSISTANT_REVIEW_CUSTOM='__custom__';
 const ASSISTANT_REVIEW_MODES=[

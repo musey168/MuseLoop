@@ -7,10 +7,8 @@ import (
 	"mime"
 	"net/http"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"agentflow/internal/domain"
@@ -18,13 +16,8 @@ import (
 
 // Workspace file access: pages the Agent opens as file:// are served to the
 // user's own browser so they render natively, like dev servers. Paths are
-// the ones the run browser sees (/workspace/... in a docker sidecar, the host
-// workspace for a host browser) and must resolve inside that workspace.
-
-// dockerWorkspaceRoot is where the browser sidecar mounts the workspace.
-const dockerWorkspaceRoot = "/workspace"
-
-// Outcomes shared by the sidecar script (exit codes) and the host reader.
+// the ones the run browser sees (the host workspace) and must resolve inside
+// that workspace.
 const (
 	workspaceFileOK          = 0
 	workspaceFileMissing     = 44
@@ -34,31 +27,6 @@ const (
 	workspaceFileNoIndexHTML = 48
 )
 
-// workspaceFileScript prints a workspace file inside the sidecar:
-// node -e script ROOT PATH LIMIT. Symlinks are resolved before the
-// containment check, and a directory serves its index.html.
-const workspaceFileScript = `const fs=require("fs"),path=require("path");const[root0,p,limit]=process.argv.slice(1);` +
-	`const real=f=>{try{return fs.realpathSync(f)}catch(e){process.exit(44)}};const root=real(root0);` +
-	`const inside=r=>r===root||r.startsWith(root.endsWith("/")?root:root+"/");` +
-	`let r=real(p);if(!inside(r))process.exit(45);let st=fs.statSync(r);` +
-	`if(st.isDirectory()){if(!p.endsWith("/"))process.exit(46);const i=path.join(r,"index.html");if(!fs.existsSync(i))process.exit(48);` +
-	`r=real(i);if(!inside(r))process.exit(45);st=fs.statSync(r);}` +
-	`if(!st.isFile())process.exit(44);if(st.size>+limit)process.exit(47);process.stdout.write(fs.readFileSync(r),()=>process.exit(0));`
-
-// workspaceFileExec runs the script in a sidecar; swapped in tests.
-var workspaceFileExec = func(ctx context.Context, container, file string) ([]byte, int, error) {
-	out, err := exec.CommandContext(ctx, "docker", "exec", container, "node", "-e", workspaceFileScript,
-		dockerWorkspaceRoot, file, strconv.Itoa(DevServerBodyLimit)).Output()
-	var exit *exec.ExitError
-	if errors.As(err, &exit) && exit.ExitCode() >= workspaceFileMissing && exit.ExitCode() <= workspaceFileNoIndexHTML {
-		return nil, exit.ExitCode(), nil
-	}
-	if err != nil {
-		return nil, 0, err
-	}
-	return out, workspaceFileOK, nil
-}
-
 func handleWorkspaceFile(ctx context.Context, runID, file string) (domain.BrowserState, error) {
 	if !strings.HasPrefix(file, "/") || strings.ContainsRune(file, 0) {
 		return domain.BrowserState{}, errors.New("无效的工作区文件路径")
@@ -67,21 +35,10 @@ func handleWorkspaceFile(ctx context.Context, runID, file string) (domain.Browse
 	if !ok {
 		return domain.BrowserState{Available: false, Reason: "Agent 浏览器尚未启动：工作区文件预览需要它所在的执行环境"}, nil
 	}
-	var (
-		body []byte
-		code int
-		err  error
-	)
-	if endpoint.Kind == "docker" {
-		body, code, err = workspaceFileExec(ctx, endpoint.Container, file)
-	} else if endpoint.Workspace == "" {
+	if endpoint.Workspace == "" {
 		return domain.BrowserState{Available: true, Kind: endpoint.Kind, Reason: "无法确定 Agent 浏览器的工作区目录"}, nil
-	} else {
-		body, code = serveWorkspaceFile(endpoint.Workspace, file, DevServerBodyLimit)
 	}
-	if err != nil {
-		return domain.BrowserState{Available: true, Kind: endpoint.Kind, Reason: "读取工作区文件失败：" + err.Error()}, nil
-	}
+	body, code := serveWorkspaceFile(endpoint.Workspace, file, DevServerBodyLimit)
 	text := func(status int, message string) (domain.BrowserState, error) {
 		return domain.BrowserState{Available: true, Kind: endpoint.Kind, HTTP: &domain.BrowserHTTPResponse{
 			Status: status, Header: map[string][]string{"Content-Type": {"text/plain; charset=utf-8"}}, Body: []byte(message),
@@ -114,7 +71,8 @@ func handleWorkspaceFile(ctx context.Context, runID, file string) (domain.Browse
 	}}, nil
 }
 
-// serveWorkspaceFile is the host browser's counterpart of workspaceFileScript.
+// serveWorkspaceFile resolves symlinks before the containment check, and a
+// directory serves its index.html.
 func serveWorkspaceFile(root, file string, limit int64) ([]byte, int) {
 	realRoot, err := filepath.EvalSymlinks(root)
 	if err != nil {

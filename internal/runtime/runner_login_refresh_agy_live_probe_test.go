@@ -31,19 +31,8 @@ func TestWritebackProbeAntigravityLiveRefresh(t *testing.T) {
 	if !filepath.IsAbs(binary) {
 		t.Fatal("set LOOPFORGE_PROBE_AGY_BIN to the official absolute binary path")
 	}
-	image := os.Getenv("LOOPFORGE_PROBE_AGY_DOCKER_IMAGE")
-	if image == "" {
-		t.Fatal("set LOOPFORGE_PROBE_AGY_DOCKER_IMAGE to an existing credential-free official CLI image")
-	}
-	docker, err := exec.LookPath("docker")
-	if err != nil {
-		t.Fatal("Docker unavailable")
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
-	if err := exec.CommandContext(ctx, docker, "image", "inspect", image).Run(); err != nil {
-		t.Fatal("prebuilt Antigravity image unavailable")
-	}
 	cacheDir, err := os.UserCacheDir()
 	if err != nil {
 		t.Fatal(err)
@@ -136,7 +125,7 @@ func TestWritebackProbeAntigravityLiveRefresh(t *testing.T) {
 		Models int
 		Err    error
 	}
-	run := func(name, driver string, seed []byte, expire, accessOnly bool) result {
+	run := func(name string, seed []byte, expire, accessOnly bool) result {
 		r := result{Name: name}
 		home := filepath.Join(root, name)
 		dir := filepath.Join(home, ".gemini", "antigravity-cli")
@@ -169,16 +158,9 @@ func TestWritebackProbeAntigravityLiveRefresh(t *testing.T) {
 		}
 		childCtx, stop := context.WithTimeout(ctx, 75*time.Second)
 		defer stop()
-		var cmd *exec.Cmd
-		if driver == "docker" {
-			cmd = exec.CommandContext(childCtx, docker, "run", "--rm", "--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
-				"--mount", "type=bind,src="+home+",dst=/home/probe", "-e", "HOME=/home/probe", "-e", "SSH_CONNECTION=127.0.0.1 1 127.0.0.1 2",
-				"-e", "NO_COLOR=1", "--entrypoint", "/usr/local/bin/agy", image, "models")
-		} else {
-			cmd = exec.CommandContext(childCtx, binary, "models")
-			cmd.Dir = home
-			cmd.Env = append(terminalBaseEnvironment(home), "SSH_CONNECTION=127.0.0.1 1 127.0.0.1 2", "NO_COLOR=1")
-		}
+		cmd := exec.CommandContext(childCtx, binary, "models")
+		cmd.Dir = home
+		cmd.Env = append(terminalBaseEnvironment(home), "SSH_CONNECTION=127.0.0.1 1 127.0.0.1 2", "NO_COLOR=1")
 		output, runErr := cmd.Output() // Never echo CLI diagnostics: they may contain account details.
 		r.Raw, err = os.ReadFile(path)
 		if err == nil {
@@ -204,7 +186,7 @@ func TestWritebackProbeAntigravityLiveRefresh(t *testing.T) {
 		}
 		return r
 	}
-	first := run("sequential-preflight", "native", []byte(original), true, false)
+	first := run("sequential-preflight", []byte(original), true, false)
 	if len(first.Raw) > 0 && first.Record.Token.Access != "" && first.Record.Token.Access != "probe-expired-access" {
 		if !preserve(first.Raw) { // Preserve a rotated pair even if the later model-list request failed.
 			t.Fatal("could not preserve preflight response")
@@ -220,18 +202,18 @@ func TestWritebackProbeAntigravityLiveRefresh(t *testing.T) {
 		return
 	}
 	seed := append([]byte(nil), first.Raw...)
-	outcomes := make(chan result, 3)
+	outcomes := make(chan result, 2)
 	start := make(chan struct{})
-	for _, entry := range []struct{ name, driver string }{{"host-copy", "native"}, {"sop-native", "native"}, {"sop-docker", "docker"}} {
-		go func(name, driver string) {
+	for _, name := range []string{"host-copy", "sop-native"} {
+		go func(name string) {
 			<-start
-			outcomes <- run(name, driver, seed, true, false)
-		}(entry.name, entry.driver)
+			outcomes <- run(name, seed, true, false)
+		}(name)
 	}
 	close(start)
 	var last []byte
 	var failures int
-	for range 3 {
+	for range 2 {
 		r := <-outcomes
 		if r.Record.Token.Access != "" && r.Record.Token.Access != "probe-expired-access" {
 			if !preserve(r.Raw) {
@@ -254,7 +236,7 @@ func TestWritebackProbeAntigravityLiveRefresh(t *testing.T) {
 		t.Fatal("concurrent refresh was not uniformly reusable; inspect the sanitized results and retained private responses")
 	}
 	// Explicitly reuse the same refresh token after all three requests complete.
-	reuse := run("reuse-after-concurrent", "native", last, true, false)
+	reuse := run("reuse-after-concurrent", last, true, false)
 	if reuse.Record.Token.Access != "" && reuse.Record.Token.Access != "probe-expired-access" {
 		if !preserve(reuse.Raw) {
 			t.Fatal("could not preserve post-concurrency response")
@@ -264,12 +246,10 @@ func TestWritebackProbeAntigravityLiveRefresh(t *testing.T) {
 		t.Fatal("same refresh token was not reusable after the concurrent requests")
 	}
 	t.Logf("live Antigravity post-concurrency reuse: passed=true, refresh token rotated=%v", reuse.Record.Token.Refresh != first.Record.Token.Refresh)
-	for _, driver := range []string{"native", "docker"} {
-		r := run("access-only-"+driver, driver, reuse.Raw, false, true)
-		t.Logf("live Antigravity access-only %s: passed=%v, models=%d, refresh token absent=%v", driver, r.Err == nil, r.Models, r.Record.Token.Refresh == "")
-		if r.Err != nil {
-			t.Error("access-only model-list invocation failed")
-		}
+	r := run("access-only-native", reuse.Raw, false, true)
+	t.Logf("live Antigravity access-only native: passed=%v, models=%d, refresh token absent=%v", r.Err == nil, r.Models, r.Record.Token.Refresh == "")
+	if r.Err != nil {
+		t.Error("access-only model-list invocation failed")
 	}
 	client := &http.Client{Timeout: 15 * time.Second}
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://openidconnect.googleapis.com/v1/userinfo", nil)

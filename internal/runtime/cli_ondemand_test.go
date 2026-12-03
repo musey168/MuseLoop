@@ -130,6 +130,15 @@ ln -s "$package/cursor-agent" "$HOME/.local/bin/cursor-agent"
 	}
 }
 
+func writeScript(t *testing.T, content string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "script")
+	if err := os.WriteFile(path, []byte(content), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
 type cliInstallerTestTransport func(*http.Request) (*http.Response, error)
 
 func (f cliInstallerTestTransport) RoundTrip(req *http.Request) (*http.Response, error) {

@@ -197,11 +197,6 @@ printf diagnostic >&2
 	}
 }
 
-func TestDockerProjectCredentialEnvironment(t *testing.T) {
-	ctx, sandbox := dockerScriptTestSandbox(t)
-	assertProjectCredentialProcess(t, ctx, sandbox)
-}
-
 func TestConversationProcessUsesProjectCredentials(t *testing.T) {
 	if !NativeSandboxAvailable(domain.SandboxDriverNative) {
 		t.Skip("native sandbox unavailable")

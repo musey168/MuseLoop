@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"agentflow/internal/domain"
 	"agentflow/internal/runtime"
@@ -47,12 +46,6 @@ func TestRunEnvironmentMethodsOutputsAndResources(t *testing.T) {
 	if out, err := env.Exec(context.Background(), runtime.CommandSpec{Argv: []string{"echo"}}, func(domain.TelemetryEvent) { observed = true }); err != nil || out != "echo" || !observed {
 		t.Fatalf("exec = %q %v %v", out, err, observed)
 	}
-	if err := env.Recreate(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if err := env.BindWorkspace(context.Background()); err != nil {
-		t.Fatal(err)
-	}
 	if err := env.Detach(); err != nil || !sb.detached {
 		t.Fatal("detach")
 	}
@@ -79,17 +72,16 @@ func TestRunEnvironmentMethodsOutputsAndResources(t *testing.T) {
 	}
 
 	e, st := cvEEngine(t)
-	if _, _, err := e.workspaceSandboxProfile(domain.Run{WorkflowSnapshot: domain.WorkflowDefinition{SandboxProfileID: "missing"}}); err == nil {
+	if _, err := e.workspaceSandboxProfile(domain.Run{WorkflowSnapshot: domain.WorkflowDefinition{SandboxProfileID: "missing"}}); err == nil {
 		t.Fatal("missing profile accepted")
 	}
-	profile, resources, err := e.workspaceSandboxProfile(domain.Run{WorkflowSnapshot: domain.WorkflowDefinition{SandboxProfileID: "test-native"}})
+	profile, err := e.workspaceSandboxProfile(domain.Run{WorkflowSnapshot: domain.WorkflowDefinition{SandboxProfileID: "test-native"}})
 	if err != nil || profile.ID != "test-native" {
-		t.Fatalf("profile = %+v %+v %v", profile, resources, err)
+		t.Fatalf("profile = %+v %v", profile, err)
 	}
-	snapshot := &domain.RunnerSandboxSpec{Profile: profile, Dockerfile: &domain.DockerfileDefinition{ID: "d"}}
-	_, resources, err = e.workspaceSandboxProfile(domain.Run{WorkflowSnapshot: domain.WorkflowDefinition{SandboxSnapshot: snapshot}})
-	if err != nil || resources.Dockerfile.ID != "d" {
-		t.Fatalf("snapshot resources = %+v %v", resources, err)
+	snapshot := &domain.RunnerSandboxSpec{Profile: profile}
+	if frozen, err := e.workspaceSandboxProfile(domain.Run{WorkflowSnapshot: domain.WorkflowDefinition{SandboxSnapshot: snapshot}}); err != nil || frozen.ID != "test-native" {
+		t.Fatalf("snapshot profile = %+v %v", frozen, err)
 	}
 	if st == nil {
 		t.Fatal("store")
@@ -189,9 +181,6 @@ func TestWorkspaceCleanupDeleteAndFacts(t *testing.T) {
 	}
 	e.destroySandbox("absent")
 	e.discardLocalSandbox("absent")
-	if count := e.discardIdleRunContainers(context.Background(), time.Now()); count != 0 {
-		t.Fatalf("idle discard = %d", count)
-	}
 }
 
 func TestPreviewSkipAndArchiveNilPaths(t *testing.T) {

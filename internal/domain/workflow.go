@@ -201,7 +201,7 @@ type WorkflowDefinition struct {
 	SourceTemplateVersion int                   `json:"sourceTemplateVersion,omitempty"`
 	Requirements          []WorkflowRequirement `json:"requirements,omitempty"`
 	// SandboxSnapshot is populated only on Run.WorkflowSnapshot. It freezes
-	// the resolved profile plus Dockerfile/environment payload so retries can
+	// the resolved profile plus environment payload so retries can
 	// reconstruct the original environment after catalog definitions change.
 	SandboxSnapshot *RunnerSandboxSpec `json:"sandboxSnapshot,omitempty"`
 	// Preview is the optional frontend delivery contract. It is frozen into

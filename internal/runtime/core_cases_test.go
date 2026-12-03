@@ -407,7 +407,7 @@ func TestManagerLocalLifecycleAndHelpers(t *testing.T) {
 	if m.Root() != root || m.RunWorkspace("run / one") == "" {
 		t.Fatal("manager paths")
 	}
-	sb, err := m.AcquireRun(context.Background(), "run-one", domain.SandboxProfile{Driver: "local", Environment: map[string]string{"CVR": "1"}}, SandboxRequirements{}, RunCredentials{}, SandboxResources{})
+	sb, err := m.AcquireRun(context.Background(), "run-one", domain.SandboxProfile{Driver: "local", Environment: map[string]string{"CVR": "1"}}, SandboxRequirements{}, RunCredentials{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -427,10 +427,6 @@ func TestManagerLocalLifecycleAndHelpers(t *testing.T) {
 	removed, err := m.ReclaimExcept([]string{"live"})
 	if err != nil || removed != 2 {
 		t.Fatalf("removed=%d err=%v", removed, err)
-	}
-	stale := staleSandboxContainers(map[string]string{"a": "live", "b": "persist-live", "c": "dead"}, []string{"live"})
-	if len(stale) != 1 || stale["c"] != "dead" {
-		t.Fatalf("stale=%v", stale)
 	}
 	var nilManager *Manager
 	if nilManager.Root() != "" || nilManager.RunWorkspace("x") != "" {

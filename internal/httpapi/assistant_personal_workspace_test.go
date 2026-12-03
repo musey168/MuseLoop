@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -29,14 +28,14 @@ func TestPersonalWorkspaceBindingAndReuse(t *testing.T) {
 	if err := h.repo.PutAssistantSession(owner.ID, chat); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.repo.PutSandbox(domain.SandboxProfile{ID: "private-sandbox", Name: "Private", Driver: domain.SandboxDriverDocker, Dockerfile: repo.GenericDockerSandbox().Dockerfile}); err != nil {
+	if err := h.repo.PutSandbox(domain.SandboxProfile{ID: "private-sandbox", Name: "Private", Driver: domain.SandboxDriverNative}); err != nil {
 		t.Fatal(err)
 	}
 	gateway := &agentToolGateway{deps: h.deps}
 	session := &AgentToolSession{Mode: AgentToolAssistant, ChatSessionID: chat.ID, ChatOwnerID: owner.ID, UserID: owner.ID, User: owner}
 	catalog := gateway.buildCatalog(context.Background(), session)
 	tool, ok := lookupAgentTool(catalog, "workbench_workspace_open")
-	if !ok || !strings.Contains(tool.Description, repo.GenericDockerSandboxID) || strings.Contains(tool.Description, "private-sandbox") {
+	if !ok || !strings.Contains(tool.Description, repo.GenericSandboxID) || strings.Contains(tool.Description, "private-sandbox") {
 		t.Fatalf("personal workspace catalog: %+v", tool)
 	}
 	if _, err := gateway.bindConversationWorkspace(context.Background(), session, workspaceOpenChoice{SandboxID: "private-sandbox"}); err == nil {
@@ -253,14 +252,12 @@ func TestPersonalWorkspaceAccess(t *testing.T) {
 	}
 }
 
-func TestPersonalWorkspaceDockerWritesAndPublishes(t *testing.T) {
-	hostConversationWorkspace(t)
+func TestPersonalWorkspaceWritesAndPublishes(t *testing.T) {
 	h, owner := workbenchFixture(t)
-	configureConversationSandbox(t, h)
 	en := engine.New(h.repo, runtime.NewManager(t.TempDir()))
 	h.engine = en
 	handler := New(h.repo, en, tracker.NewService(), "", "")
-	const chatID = "personal-docker-chat"
+	const chatID = "personal-workspace-chat"
 	if err := h.repo.PutAssistantSession(owner.ID, domain.AssistantSession{ID: chatID}); err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +280,7 @@ func TestPersonalWorkspaceDockerWritesAndPublishes(t *testing.T) {
 	defer session.Close()
 	opened, err := gateway.callMainBotWorkspace(ctx, session, "workbench_workspace_open", nil)
 	if err != nil || session.requestedMode() != domain.AssistantModeWorkspace || !strings.Contains(opened, `"handoff":true`) {
-		t.Fatalf("opening a personal Docker workspace: %s, %v", opened, err)
+		t.Fatalf("opening a personal workspace: %s, %v", opened, err)
 	}
 	root := t.TempDir()
 	files, err := h.switchConversationProcessMode(session, root, session.requestedMode())
@@ -296,7 +293,9 @@ func TestPersonalWorkspaceDockerWritesAndPublishes(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, err := sandbox.Exec(ctx, runtime.CommandSpec{
-		WorkingDir: filepath.Join(root, "ws"),
+		// Only bwrap maps <root>/ws onto the run workspace; seatbelt keeps the
+		// host paths, so write in the sandbox's own workspace.
+		WorkingDir: sandbox.Workspace(),
 		Argv:       []string{"sh", "-ec", "test ! -e .git; printf '<h1>Personal workspace</h1>' > report.html"},
 	}, nil)
 	release()

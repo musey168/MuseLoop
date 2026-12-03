@@ -125,13 +125,12 @@ func (e *Engine) planAutoAssignCandidate(candidate *autoAssignCandidate, wf doma
 
 func (e *Engine) candidateSupportsSandbox(c autoAssignCandidate, driver string) bool {
 	if c.runner.ID == "" {
-		if driver == domain.SandboxDriverDocker {
-			return !e.executes() || runtime.DockerReady()
-		}
-		return e.executes() && runtime.NativeSandboxAvailable(driver)
+		// The platform candidate exists only while this process executes or a
+		// live worker does, so the host's own isolation is what matters.
+		return runtime.NativeSandboxAvailable(driver)
 	}
 	// Repository and credential support were checked before native isolation.
-	return driver == domain.SandboxDriverDocker || c.runner.SupportsNativeSandbox(driver)
+	return c.runner.SupportsNativeSandbox(driver)
 }
 
 func (e *Engine) prepareAutoAssign(ctx context.Context, wf domain.WorkflowDefinition, ec domain.TelemetryContext, repositories []domain.RepositoryContext, input string, preflight bool) ([]autoAssignCandidate, domain.SandboxProfile, string, error) {

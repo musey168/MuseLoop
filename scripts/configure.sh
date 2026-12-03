@@ -85,7 +85,6 @@ else:
   'LOOPFORGE_IMAGE': '',
   'AGENTFLOW_GITHUB_CLIENT_ID': '',
   'AGENTFLOW_BROWSER': '',
-  'AGENTFLOW_BROWSER_IMAGE': '',
  }
  for name, default in defaults.items():
   value=os.environ.get(name)

@@ -13,7 +13,7 @@ import (
 // OpenRemoteSandbox creates a sandbox at an existing runner task workspace.
 // Unlike Manager.AcquireRun it does not choose a control-plane workspace:
 // the caller owns the exact path and lifecycle on the execution machine.
-func OpenRemoteSandbox(ctx context.Context, id, workspace string, profile domain.SandboxProfile, requirements SandboxRequirements, resources SandboxResources) (Sandbox, error) {
+func OpenRemoteSandbox(ctx context.Context, id, workspace string, profile domain.SandboxProfile, requirements SandboxRequirements) (Sandbox, error) {
 	if strings.TrimSpace(workspace) == "" {
 		return nil, fmt.Errorf("runner sandbox workspace is required")
 	}
@@ -24,7 +24,7 @@ func OpenRemoteSandbox(ctx context.Context, id, workspace string, profile domain
 	if err := os.MkdirAll(workspace, 0o700); err != nil {
 		return nil, err
 	}
-	return createDriverSandbox(ctx, "runner sandbox", id, workspace, profile, requirements, resources.Dockerfile)
+	return createDriverSandbox(ctx, "runner sandbox", id, workspace, profile, requirements)
 }
 
 // WithCommandEnvironment adds task-scoped environment values to a prepared

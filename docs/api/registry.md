@@ -177,21 +177,15 @@ curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X POST \
 
 ## Sandbox Profile
 
-docker 沙箱的 Dockerfile 存在沙箱里，随沙箱一起共享，没有单独的 Dockerfile 资产。native 沙箱只有环境变量，使用实际执行它的机器（用户的执行机器、云端 Runner 或平台本机）上已安装的工具，仓库从那台机器的仓库缓存共享克隆。旧的 `/api/dockerfiles`、`/api/environments`、环境安装脚本和 `local` 类型已移除；现有部署在启动新版前需要完成 [沙箱迁移 041](../deployment.md#migrating-existing-sandboxes-to-inline-assets)。
+沙箱只有 `native` 一种类型：它只有环境变量，使用实际执行它的机器（用户的执行机器、云端 Runner 或平台本机）上已安装的工具，仓库从那台机器的仓库缓存共享克隆。容器沙箱、Dockerfile、环境安装脚本和 `local` 类型已移除；旧部署里仍按容器沙箱保存的行读出时归一为 `native`，现有部署在启动新版前需要完成 [沙箱迁移 041](../deployment.md#migrating-existing-sandboxes-to-inline-assets)。
 
 ### `GET /api/sandboxes`
 
-返回 `SandboxProfile[]`，`200`。字段为 `id`、`name`、`driver`（`native|docker`；保存 `seatbelt` 或 `bwrap` 会归一成 `native`，运行时在 macOS 解析为 seatbelt、在 Linux 解析为 bwrap；尚未迁移的 `local` 行读出时也是 `native`）、`dockerfile`、`readOnlyRootFS`、`environment` 和可选的 `toolchain`、`cpuMillicores`、`memoryMiB`、`storageMiB`。`toolchain` 记录沙箱内的工具和版本，供 Agent 选择沙箱。`dockerfile` 为 `{content, files}`，`files` 是构建上下文文件（相对路径 → 内容）。
+返回 `SandboxProfile[]`，`200`。字段为 `id`、`name`、`driver`（`native`；保存 `seatbelt` 或 `bwrap` 会归一成 `native`，运行时在 macOS 解析为 seatbelt、在 Linux 解析为 bwrap；尚未迁移的 `local` 行读出时也是 `native`）、`environment` 和可选的 `toolchain`。`toolchain` 记录沙箱内的工具和版本，供 Agent 选择沙箱。
 
 ### `PUT /api/sandboxes`
 
-`id` 必填，成功 `200 {"ok":true}`；校验/存储失败 `400`。`docker` 必须带非空的 `dockerfile.content`；`dockerfile` 和 `readOnlyRootFS` 只对 `docker` 生效，改成 `native` 后在保存时丢弃。`files` 的 key 必须是安全的相对路径，变量名不得含 `=`/NUL。`driver` 为 `local` 时返回 `400`。
-
-Docker 沙箱可设置整数 `cpuMillicores`、`memoryMiB` 和 `storageMiB`。`1000` 毫核等于 1 核。
-启用时 CPU 至少 `10` 毫核，内存至少 `6` MiB，存储至少 `1` MiB。
-省略或传 `0` 使用执行机器的配置。两处均设置时采用较小值。
-`storageMiB` 限制容器可写层，执行机器的 Docker 存储后端不支持配额时自动跳过。
-Native 沙箱的这三个字段可省略或传 `0`。
+`id` 必填，成功 `200 {"ok":true}`；校验/存储失败 `400`。`driver` 只接受 `native`（以及归一为 `native` 的 `seatbelt`、`bwrap`），`docker` 与 `local` 都返回 `400`。变量名不得含 `=`/NUL。
 
 ### `DELETE /api/sandboxes?id={id}`
 
@@ -200,7 +194,7 @@ Native 沙箱的这三个字段可省略或传 `0`。
 ```bash
 curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X PUT \
   -H 'Content-Type: application/json' \
-  -d '{"id":"sandbox-go","name":"Go 隔离环境","projectId":"my-project","driver":"docker","cpuMillicores":1500,"memoryMiB":2048,"storageMiB":8192,"dockerfile":{"content":"FROM golang:1.23\nWORKDIR /workspace\n"},"readOnlyRootFS":false}' \
+  -d '{"id":"sandbox-go","name":"Go 隔离环境","projectId":"my-project","driver":"native","toolchain":"Go 1.23","environment":{"GOPROXY":"https://proxy.example.test"}}' \
   "$AGENTFLOW_URL/api/sandboxes"
 ```
 

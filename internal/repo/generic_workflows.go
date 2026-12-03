@@ -6,10 +6,11 @@ import "agentflow/internal/domain"
 // backend delivery LOOP stored in generic_templates.
 const GenericBackendDeliveryWorkflowID = "generic-backend-delivery"
 
-// GenericDockerSandboxID is the platform docker sandbox the generic backend
-// LOOP binds to. It is a catalog row (not part of the template blob), seeded
-// by migrations/seed/001_public_catalog.sql.
-const GenericDockerSandboxID = "generic-docker"
+// GenericSandboxID is the platform sandbox the generic backend LOOP binds to.
+// It is a catalog row (not part of the template blob), seeded by
+// migrations/seed/001_public_catalog.sql. The identifier predates the removal
+// of container sandboxes and stays for stored data compatibility.
+const GenericSandboxID = "generic-docker"
 
 // Role identifiers used by the stored LoopForge backend template. Cloning a
 // generic template copies these roles into the target project.

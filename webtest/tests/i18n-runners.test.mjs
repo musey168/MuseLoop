@@ -8,7 +8,7 @@ const ATTRS = ['placeholder', 'title', 'aria-label', 'data-tip', 'data-tooltip']
 const runner = {
   id: 'runner-mac', name: 'mac-mini', ownerUserId: 1, status: 'online', os: 'darwin', arch: 'arm64',
   runnerVersion: '0.9.0', runLimit: 10, lastSeenAt: new Date().toISOString(), canUseInProject: true,
-  allowPrivilegedSandbox: false, sharedProjectIds: ['p1'],
+  sharedProjectIds: ['p1'],
   load: { runningRuns: 1, occupiedRuns: 2, queuedRuns: 1 },
   runtimes: [
     { provider: 'codex', status: 'online', authMode: 'local', version: '1.0' },
@@ -17,7 +17,7 @@ const runner = {
 };
 const offline = { ...runner, id: 'runner-old', name: 'old-box', status: 'offline', runnerVersion: '0.1.0', runtimes: [], sharedProjectIds: [] };
 const shared = { ...runner, id: 'runner-team', name: 'team-box', ownerUserId: 2, runtimes: [runner.runtimes[0]] };
-const platformRunner = { name: '平台执行机器（云端）', status: 'online', runLimit: 10, canEditLimit: true, allowPrivilegedSandbox: true, load: { runningRuns: 0, occupiedRuns: 1 } };
+const platformRunner = { name: '平台执行机器（云端）', status: 'online', runLimit: 10, canEditLimit: true, load: { runningRuns: 0, occupiedRuns: 1 } };
 
 async function runnersPage(lang, defaults) {
   const app = await loadApp({ lang });

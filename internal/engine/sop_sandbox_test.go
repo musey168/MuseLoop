@@ -43,22 +43,15 @@ func TestAutomaticSOPSandboxUsesCompatibleCloudRunner(t *testing.T) {
 	e, store := retryEngine(t)
 	const label = "pool=sop"
 	e.ConfigureCloudRunnerPool(CloudRunnerPool{Label: label, Projects: []string{"platform"}, Required: true})
-	docker := domain.Runner{ID: "docker", OS: "linux", Status: domain.RunnerStatusOnline, RunnerVersion: domain.RunnerVersionGitSSH, Labels: []string{label}}
-	native := docker
+	plain := domain.Runner{ID: "plain", OS: "linux", Status: domain.RunnerStatusOnline, RunnerVersion: domain.RunnerVersionGitSSH, Labels: []string{label}}
+	native := plain
 	native.ID, native.NativeSandboxAvailable = "native", true
 	old := native
 	old.ID, old.RunnerVersion = "old-native", domain.RunnerVersionIntegrate
-	for _, runner := range []domain.Runner{docker, native, old} {
+	for _, runner := range []domain.Runner{plain, native, old} {
 		if err := store.PutRunner(runner); err != nil {
 			t.Fatal(err)
 		}
-	}
-	const privilegedID = "privileged-docker"
-	if err := store.PutSandbox(domain.SandboxProfile{
-		ID: privilegedID, Name: "Privileged Docker", ProjectID: "platform", Driver: domain.SandboxDriverDocker,
-		Privileged: true, Dockerfile: &domain.SandboxDockerfile{Content: "FROM alpine"},
-	}); err != nil {
-		t.Fatal(err)
 	}
 	wf := domain.WorkflowDefinition{ProjectID: "platform", AutoSelectSandbox: true}
 	repositories := []domain.RepositoryContext{{Provider: domain.RepositoryProviderSSH}}
@@ -67,18 +60,13 @@ func TestAutomaticSOPSandboxUsesCompatibleCloudRunner(t *testing.T) {
 		pinned, nativeGoesOffline                    bool
 	}{
 		{name: "unbound", wantSandbox: repo.TestNativeSandboxID, wantRunner: native.ID},
-		{name: "assigned docker runner", initialRunner: docker.ID, wantSandbox: repo.TestNativeSandboxID, wantRunner: native.ID},
-		{name: "pinned", initialRunner: docker.ID, pinned: true, wantSandbox: repo.DefaultSandboxProfileID, wantRunner: docker.ID},
-		{name: "native runner disappears during selection", initialRunner: docker.ID, nativeGoesOffline: true, wantSandbox: repo.DefaultSandboxProfileID, wantRunner: docker.ID},
+		{name: "assigned runner without native sandbox", initialRunner: plain.ID, wantSandbox: repo.TestNativeSandboxID, wantRunner: native.ID},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ec := domain.TelemetryContext{ProjectID: "platform", ExecutionPool: domain.ExecutionModeCloud, ExecutionRunnerID: tc.initialRunner, ExecutionPinned: tc.pinned}
 			called := false
 			e.SelectSOPSandbox = func(_ context.Context, selection SOPSandboxSelection) string {
 				called = true
-				if slices.ContainsFunc(selection.Candidates, func(c SOPSandboxCandidate) bool { return c.ID == privilegedID }) {
-					t.Fatalf("privileged sandbox offered for automatic selection: %+v", selection.Candidates)
-				}
 				offersNative := slices.ContainsFunc(selection.Candidates, func(c SOPSandboxCandidate) bool { return c.ID == repo.TestNativeSandboxID })
 				if offersNative == tc.pinned {
 					t.Fatalf("unexpected candidates: %+v", selection.Candidates)
@@ -108,8 +96,7 @@ func TestAutomaticSOPSandboxFallbackAndFrozenRefresh(t *testing.T) {
 	e.ConfigureExecution("api-only", "test", 30*time.Second, false)
 	const projectID = "platform"
 	profile := domain.SandboxProfile{
-		ID: "conversation-python", Name: "Existing Python", ProjectID: projectID, Driver: domain.SandboxDriverDocker,
-		Dockerfile: &domain.SandboxDockerfile{Content: "FROM python:3.12"},
+		ID: "conversation-python", Name: "Existing Python", ProjectID: projectID, Driver: domain.SandboxDriverNative,
 	}
 	if err := store.PutSandbox(profile); err != nil {
 		t.Fatal(err)
@@ -131,9 +118,10 @@ func TestAutomaticSOPSandboxFallbackAndFrozenRefresh(t *testing.T) {
 	calls := 0
 	e.SelectSOPSandbox = func(_ context.Context, selection SOPSandboxSelection) string {
 		calls++
-		// The execution process is API-only, so it cannot probe native
-		// isolation on the worker that will execute the LOOP.
-		if len(selection.Candidates) != 2 || selection.DefaultSandboxID != profile.ID ||
+		// The execution process is API-only, so the platform offers the
+		// sandboxes its own host can run.
+		if selection.DefaultSandboxID != profile.ID ||
+			!slices.ContainsFunc(selection.Candidates, func(c SOPSandboxCandidate) bool { return c.ID == profile.ID }) ||
 			slices.ContainsFunc(selection.Candidates, func(c SOPSandboxCandidate) bool { return c.ID == foreign.ID }) {
 			t.Fatalf("unexpected candidates: %+v", selection)
 		}
@@ -167,7 +155,7 @@ func TestAutomaticSOPSandboxFallbackAndFrozenRefresh(t *testing.T) {
 	frozen, _ := store.RunState(run.ID)
 	snapshot := frozen.WorkflowSnapshot.SandboxSnapshot
 	if !frozen.WorkflowSnapshot.AutoSelectSandbox || frozen.WorkflowSnapshot.SandboxProfileID != profile.ID ||
-		snapshot == nil || snapshot.Dockerfile == nil || snapshot.Dockerfile.Content != profile.Dockerfile.Content || calls != 1 {
+		snapshot == nil || snapshot.Profile.ID != profile.ID || calls != 1 {
 		t.Fatalf("refresh/retry changed the selected profile: snapshot=%+v selector calls=%d", frozen.WorkflowSnapshot, calls)
 	}
 }

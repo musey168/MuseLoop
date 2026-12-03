@@ -171,7 +171,7 @@ func refreshCleanRepository(ctx context.Context, workspace string, repository *d
 	return replaceCheckoutContents(workspace, replacement)
 }
 
-// Keep the workspace directory inode: it may already be a Docker bind mount.
+// Keep the workspace directory inode: it may already be a bind mount.
 // Retain a recoverable old checkout until every replacement entry is in place.
 func replaceCheckoutContents(workspace, replacement string) error {
 	backup, err := os.MkdirTemp(filepath.Dir(workspace), ".agentflow-checkout-backup-")

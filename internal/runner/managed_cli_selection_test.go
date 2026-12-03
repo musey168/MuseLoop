@@ -5,7 +5,6 @@ package runner
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"log"
 	"os"
 	"path/filepath"
@@ -17,7 +16,7 @@ import (
 	"agentflow/internal/managedcli"
 )
 
-func TestManagedDockerAndExplicitBinaryStayUnmanaged(t *testing.T) {
+func TestManagedExplicitBinaryStaysUnmanaged(t *testing.T) {
 	root := t.TempDir()
 	binary := managedTestBinary(t, root, "claude-code", "1.0.0")
 	d, _, _ := managedTestDaemon(t, root, nil, nil, nil)
@@ -35,16 +34,6 @@ func TestManagedDockerAndExplicitBinaryStayUnmanaged(t *testing.T) {
 	d.cfg.ExtraBinaries = map[string]string{"claude-code": "/explicit/claude"}
 	if _, managed := d.managedBinary(task); managed {
 		t.Fatal("overrode explicit runner binary")
-	}
-	d.cfg.ExtraBinaries = nil
-	if err := json.Unmarshal([]byte(`{"sandbox":{"profile":{"driver":"docker"}}}`), &task); err != nil {
-		t.Fatal(err)
-	}
-	if got := d.invocationExecutor(task).Binary; got != "claude" || len(d.taskManagedEnvironment(task)) != 0 {
-		t.Fatalf("Docker received host binary/env: %s", got)
-	}
-	if got, ok := d.taskProviderBinary(task); !ok || got != "claude" {
-		t.Fatalf("simple Docker command got host path: %s", got)
 	}
 }
 

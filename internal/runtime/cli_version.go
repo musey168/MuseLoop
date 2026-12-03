@@ -3,14 +3,12 @@ package runtime
 import (
 	"bytes"
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -50,11 +48,9 @@ func ObserveCLIVersion(ctx context.Context, sandbox Sandbox, provider, binary st
 		return func() {}
 	}
 	sandbox = unwrapSandbox(sandbox)
-	if _, docker := sandbox.(*dockerSandbox); !docker {
-		if version, source := cliInstallationVersion(provider, binary); version != "" {
-			report(version, source)
-			return func() {}
-		}
+	if version, source := cliInstallationVersion(provider, binary); version != "" {
+		report(version, source)
+		return func() {}
 	}
 	// Native workspace requirements can be reassigned after its lease ends.
 	if native, ok := sandbox.(*processSandbox); ok {
@@ -63,15 +59,8 @@ func ObserveCLIVersion(ctx context.Context, sandbox Sandbox, provider, binary st
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	go func() {
-		var version string
-		switch sandbox := sandbox.(type) {
-		case *dockerSandbox:
-			version = sandbox.probeCLIVersion(ctx, provider, binary)
-		case *processSandbox, nil:
-			native, _ := sandbox.(*processSandbox)
-			version = probeHostCLIVersion(ctx, native, provider, binary)
-		}
-		if version != "" && ctx.Err() == nil {
+		native, _ := sandbox.(*processSandbox)
+		if version := probeHostCLIVersion(ctx, native, provider, binary); version != "" && ctx.Err() == nil {
 			report(version, "version_probe")
 		}
 	}()
@@ -182,61 +171,3 @@ func runCLIVersionProbe(cmd *exec.Cmd) string {
 	}
 	return output.buffer.String()
 }
-
-func (s *dockerSandbox) probeCLIVersion(ctx context.Context, provider, binary string) string {
-	ctx, cancel := context.WithTimeout(ctx, cliVersionTimeout+2*time.Second)
-	defer cancel()
-	// Bind the probe to this container even if a later turn recreates the
-	// sandbox under the same name. The probe never holds its execution gate.
-	rawID, err := exec.CommandContext(ctx, "docker", "inspect", "--type", "container", "--format", "{{.Id}}", s.name).Output()
-	if err != nil {
-		return ""
-	}
-	id := strings.TrimSpace(string(rawID))
-	if _, err := hex.DecodeString(id); len(id) != 64 || err != nil {
-		return ""
-	}
-	args := []string{"exec", "--workdir", "/tmp"}
-	if path, ok := s.profile.Environment["PATH"]; ok {
-		args = append(args, "-e", "PATH="+path)
-	}
-	args = append(args, s.toolchainExecEnv()...)
-	args = append(args, id, "sh", "-c", dockerCLIVersionLaunch, "loopforge-cli-version",
-		dockerConversationProcessSupervisor, dockerCLIVersionProbe, binary,
-		strconv.Itoa(int(cliVersionTimeout/time.Second)), dockerCLIVersionCommand)
-	return cliVersionFromOutput(provider, runCLIVersionProbe(exec.CommandContext(ctx, "docker", args...)))
-}
-
-// The parent owns the scratch directory. A timeout is enforced inside the
-// container even if the Go client cancels its Docker connection. The existing
-// supervisor reaps detached descendants before the parent removes the directory.
-const dockerCLIVersionLaunch = toolchainPathSetup + dockerCLISharedPathSetup + `set -eu
-dir=$(mktemp -d /tmp/loopforge-cli-version.XXXXXXXX)
-trap 'rm -rf -- "$dir"' EXIT
-cd "$dir"
-python3 -I -c "$1" "$dir/probe.pid" python3 -I -c "$2" "$3" "$4" "$5"
-`
-
-// Login profiles can set the interpreter's PATH. Redirect only the executable's
-// output into the capture file, so a profile banner cannot become a version.
-const dockerCLIVersionCommand = toolchainPathSetup + dockerCLISharedPathSetup + `exec env -i "PATH=$PATH" "HOME=$2" "TMPDIR=$2" "$1" --version > "$3" 2>&1
-`
-
-const dockerCLIVersionProbe = `import os,resource,subprocess,sys,tempfile
-home=os.getcwd()
-env={"PATH": os.environ["PATH"], "HOME": home, "TMPDIR": home}
-if "AGENTFLOW_TOOLCHAIN" in os.environ:
-    env["AGENTFLOW_TOOLCHAIN"]=os.environ["AGENTFLOW_TOOLCHAIN"]
-with tempfile.TemporaryFile(dir=home) as output:
-    resource.setrlimit(resource.RLIMIT_FSIZE, (8192, 8192))
-    try:
-        output_path="/proc/self/fd/"+str(output.fileno())
-        result=subprocess.run(["sh", "-lc", sys.argv[3], "loopforge-cli-version", sys.argv[1], home, output_path],
-                              env=env, pass_fds=(output.fileno(),), timeout=int(sys.argv[2]),
-                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except subprocess.TimeoutExpired:
-        sys.exit(1)
-    if result.returncode == 0:
-        output.seek(0)
-        sys.stdout.buffer.write(output.read())
-`

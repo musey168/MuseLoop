@@ -45,7 +45,7 @@ func (h *assistantHandlers) preferences(c *gin.Context) {
 	if request.WorkspaceDriver != nil {
 		body.WorkspaceDriver = strings.TrimSpace(*request.WorkspaceDriver)
 		if !domain.ValidAssistantWorkspaceDriver(body.WorkspaceDriver) {
-			c.JSON(400, gin.H{"error": "对话工作区倾向只能是 docker、native 或留空"})
+			c.JSON(400, gin.H{"error": "对话工作区倾向只能是 native 或留空"})
 			return
 		}
 	}

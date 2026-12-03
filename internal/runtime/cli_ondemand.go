@@ -10,8 +10,7 @@ import (
 	"strings"
 )
 
-// CLIs the published platform image does not guarantee. Codex, CodeBuddy and
-// DeepSeek Harness are baked into that image; the rest are installed only after
+// CLIs the platform does not guarantee. The rest are installed only after
 // a person asks from a failed conversation. Package names and installer URLs are fixed:
 // the request may choose an engine, never a URL or a package.
 const (
@@ -19,10 +18,10 @@ const (
 	agyInstallerURL    = "https://antigravity.google/cli/install.sh"
 )
 
-// DeepSeekHarnessVersion is the dsh release the Dockerfile bundles and an
-// installation without it downloads. It must be named explicitly: every dsh
-// release is a prerelease requiring a newer Node than the image ships, so a
-// bare package name resolves to no version at all.
+// DeepSeekHarnessVersion is the dsh release an installation downloads. It must
+// be named explicitly: every dsh release is a prerelease requiring a newer
+// Node than the image ships, so a bare package name resolves to no version at
+// all.
 const DeepSeekHarnessVersion = "0.2.2-rc.1"
 
 type onDemandCLI struct {
@@ -31,24 +30,21 @@ type onDemandCLI struct {
 	Package      string
 	InstallerURL string
 	RelaxEngines bool
-	// Bundled CLIs ship in the published image, so its sandboxes never
-	// install them.
-	Bundled bool
 }
 
 var onDemandInstallSlot = make(chan struct{}, 1)
 
 func onDemandCLICatalog() map[string]onDemandCLI {
 	return map[string]onDemandCLI{
-		"codex":       {Engine: "codex", Binary: "codex", Package: "@openai/codex", Bundled: true},
-		"codebuddy":   {Engine: "codebuddy", Binary: "codebuddy", Package: "@tencent-ai/codebuddy-code", Bundled: true},
+		"codex":       {Engine: "codex", Binary: "codex", Package: "@openai/codex"},
+		"codebuddy":   {Engine: "codebuddy", Binary: "codebuddy", Package: "@tencent-ai/codebuddy-code"},
 		"claude-code": {Engine: "claude-code", Binary: "claude", Package: "@anthropic-ai/claude-code"},
 		"opencode":    {Engine: "opencode", Binary: "opencode", Package: "opencode-ai"},
 		"cursor":      {Engine: "cursor", Binary: cursorCLIBinary, InstallerURL: cursorInstallerURL},
 		"agy":         {Engine: "agy", Binary: "agy", InstallerURL: agyInstallerURL},
 		"kimi":        {Engine: "kimi", Binary: "kimi", Package: "@moonshot-ai/kimi-code"},
 		"pi":          {Engine: "pi", Binary: "pi", Package: "@earendil-works/pi-coding-agent"},
-		"dsh":         {Engine: "dsh", Binary: "dsh", Package: "@deepseek-ai/dsh@" + DeepSeekHarnessVersion, RelaxEngines: true, Bundled: true},
+		"dsh":         {Engine: "dsh", Binary: "dsh", Package: "@deepseek-ai/dsh@" + DeepSeekHarnessVersion, RelaxEngines: true},
 	}
 }
 
@@ -209,21 +205,6 @@ func activateNPMStage(parent, stage, binary string) (string, error) {
 		return "", fmt.Errorf("启用安装结果失败：%w", err)
 	}
 	return filepath.Join(target, "node_modules", ".bin", binary), nil
-}
-
-// The sandbox downloads the complete HTTPS installer inside the container
-// before executing it, with one retry on transfer failure.
-func scriptCLIInstaller(url string) string {
-	return "installer_url=" + shellSingleQuote(url) + "\n" + `installer_file=$(mktemp)
-trap 'rm -f "$installer_file"' EXIT
-download_installer() {
-  curl -fsSL --proto '=https' --tlsv1.2 --connect-timeout 10 --max-time 45 -o "$installer_file" "$installer_url"
-}
-if ! download_installer; then
-  sleep 1
-  download_installer
-fi
-bash -o pipefail "$installer_file" >&2`
 }
 
 func installCommandError(ctx context.Context, err error, out []byte) string {

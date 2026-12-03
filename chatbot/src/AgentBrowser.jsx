@@ -678,7 +678,7 @@ function ScreencastBrowser({
         tabs: next.tabs || [],
       });
       setStatus(
-        `${next.kind === "docker" ? "沙箱浏览器" : "本机 Chromium"}${Date.now() - lastInput < 4000 ? " · 你正在操作" : " · 实时"}`,
+        `本机 Chromium${Date.now() - lastInput < 4000 ? " · 你正在操作" : " · 实时"}`,
       );
       if (pendingNavigate) {
         const url = pendingNavigate;

@@ -53,7 +53,7 @@ func TestLegacyWorkflowReadsDefaultEmptySandboxProfileToGenericDocker(t *testing
 	if !ok {
 		t.Fatal("legacy workflow not found")
 	}
-	if workflow.SandboxProfileID != GenericDockerSandboxID {
+	if workflow.SandboxProfileID != GenericSandboxID {
 		t.Fatalf("sandboxProfileId = %q, want generic-docker", workflow.SandboxProfileID)
 	}
 	workflows := s.Workflows()
@@ -61,7 +61,7 @@ func TestLegacyWorkflowReadsDefaultEmptySandboxProfileToGenericDocker(t *testing
 	for _, candidate := range workflows {
 		if candidate.ID == legacy.ID {
 			found = true
-			if candidate.SandboxProfileID != GenericDockerSandboxID {
+			if candidate.SandboxProfileID != GenericSandboxID {
 				t.Fatalf("list sandboxProfileId = %q, want generic-docker", candidate.SandboxProfileID)
 			}
 		}
@@ -105,13 +105,13 @@ func TestFirstIssueInProjectStartsAtOne(t *testing.T) {
 }
 
 func TestNormalizeSandboxProfileKeepsOnlyDriverRelevantFields(t *testing.T) {
-	base := domain.SandboxProfile{ReadOnlyRootFS: true, Privileged: true, Environment: map[string]string{"TOOL_MODE": "test"}}
+	base := domain.SandboxProfile{ReadOnlyRootFS: true, Environment: map[string]string{"TOOL_MODE": "test"}}
 	legacy := normalizeSandboxProfile(func() domain.SandboxProfile { p := base; p.Driver = "local"; return p }())
-	if legacy.Driver != domain.SandboxDriverNative || legacy.ReadOnlyRootFS || legacy.Privileged || legacy.Environment["TOOL_MODE"] != "test" {
+	if legacy.Driver != domain.SandboxDriverNative || legacy.ReadOnlyRootFS || legacy.Environment["TOOL_MODE"] != "test" {
 		t.Fatalf("a legacy local sandbox becomes native with its environment: %+v", legacy)
 	}
 	light := normalizeSandboxProfile(func() domain.SandboxProfile { p := base; p.Driver = "seatbelt"; return p }())
-	if light.ReadOnlyRootFS || light.Privileged || light.Driver != domain.SandboxDriverNative {
+	if light.ReadOnlyRootFS || light.Driver != domain.SandboxDriverNative {
 		t.Fatalf("seatbelt normalization mismatch: %+v", light)
 	}
 	for _, driver := range []string{"bwrap", " native "} {
@@ -119,39 +119,19 @@ func TestNormalizeSandboxProfileKeepsOnlyDriverRelevantFields(t *testing.T) {
 			t.Fatalf("%q stored as %q, want native", driver, got)
 		}
 	}
-	recipe := &domain.SandboxDockerfile{Content: "FROM debian"}
-	docker := normalizeSandboxProfile(func() domain.SandboxProfile {
-		p := base
-		p.Driver = "docker"
-		p.Dockerfile = recipe
-		return p
-	}())
-	if docker.Dockerfile != recipe || !docker.ReadOnlyRootFS || !docker.Privileged {
-		t.Fatalf("docker keeps its Dockerfile and options: %+v", docker)
-	}
-	if native := normalizeSandboxProfile(domain.SandboxProfile{Driver: "seatbelt", Dockerfile: recipe, DockerfileID: "runtime"}); native.Dockerfile != nil || native.DockerfileID != "" {
-		t.Fatalf("native drops a Dockerfile: %+v", native)
-	}
-	if light.Environment["TOOL_MODE"] != "test" || docker.Environment["TOOL_MODE"] != "test" {
-		t.Fatalf("managed sandbox lost environment: light=%+v docker=%+v", light, docker)
+	if light.Environment["TOOL_MODE"] != "test" {
+		t.Fatalf("managed sandbox lost environment: light=%+v", light)
 	}
 }
 
-func TestPutSandboxStoresItsDockerfile(t *testing.T) {
+func TestPutSandboxStoresItsEnvironment(t *testing.T) {
 	s, err := OpenTest()
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
-	if err := s.PutSandbox(domain.SandboxProfile{ID: "docker-missing", Name: "Missing", Driver: "docker"}); err == nil {
-		t.Fatal("docker sandbox without dockerfile should be rejected")
-	}
-	if err := s.PutSandbox(domain.SandboxProfile{ID: "docker-ok", Name: "OK", Driver: "docker", Dockerfile: &domain.SandboxDockerfile{Content: "FROM debian:bookworm-slim", Files: map[string]string{"etc/a": "x"}}}); err != nil {
-		t.Fatal(err)
-	}
-	got, ok := s.Sandbox("docker-ok")
-	if !ok || got.Dockerfile == nil || got.Dockerfile.Content != "FROM debian:bookworm-slim" || got.Dockerfile.Files["etc/a"] != "x" {
-		t.Fatalf("docker sandbox lost its Dockerfile: %+v", got)
+	if err := s.PutSandbox(domain.SandboxProfile{ID: "docker-removed", Name: "Removed", Driver: "docker"}); err == nil {
+		t.Fatal("the removed container sandbox should be rejected")
 	}
 	if err := s.PutSandbox(domain.SandboxProfile{ID: "seatbelt-php", Name: "Seatbelt PHP", Driver: "seatbelt", Environment: map[string]string{"PHP_VERSION": "8.4.0"}}); err != nil {
 		t.Fatal(err)

@@ -118,9 +118,8 @@ func (h *catalogHandlers) repositories(c *gin.Context) {
 		v.PreferredSandboxID = existing.PreferredSandboxID
 	}
 	if id := v.PreferredSandboxID; id != "" && (body.PreferredSandboxID != nil || v.ProjectID != existing.ProjectID) {
-		profile, err := h.repo.ConversationSandbox(v.ProjectID, id)
-		if err != nil || profile.Privileged {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "请选择本项目或共享的非特权沙箱"})
+		if _, err := h.repo.ConversationSandbox(v.ProjectID, id); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "请选择本项目或共享的沙箱"})
 			return
 		}
 	}
@@ -909,7 +908,7 @@ func (h *catalogHandlers) deleteCatalogAsset(c *gin.Context, kind, notFound stri
 		c.JSON(http.StatusNotFound, map[string]string{"error": notFound})
 		return
 	}
-	if kind == "沙箱" && (id == "local" || id == repo.GenericDockerSandboxID) {
+	if kind == "沙箱" && (id == "local" || id == repo.GenericSandboxID) {
 		c.JSON(http.StatusConflict, map[string]string{"error": fmt.Sprintf("内置沙箱 %s 不能删除", id)})
 		return
 	}

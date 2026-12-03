@@ -39,7 +39,7 @@ func TestWorkspaceOpenRefusesSOPWorkspaceForViewer(t *testing.T) {
 	if err := h.repo.PutProject(project); err != nil {
 		t.Fatal(err)
 	}
-	snap := &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{ID: "business", Name: "Business", Driver: domain.SandboxDriverDocker}}
+	snap := &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{ID: "business", Name: "Business", Driver: domain.SandboxDriverNative}}
 	sop := domain.Run{
 		ID:               "viewer-sop",
 		Status:           "failed",
@@ -173,7 +173,7 @@ func TestWorkspaceOpenLegacySOPUsesEffectiveRunner(t *testing.T) {
 	if got := h.repo.DefaultRunner(owner.ID); got != "legacy-runner" {
 		t.Fatalf("precondition: default runner %q", got)
 	}
-	snap := &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{ID: "business", Driver: domain.SandboxDriverDocker}}
+	snap := &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{ID: "business", Driver: domain.SandboxDriverNative}}
 	legacy := domain.Run{
 		ID:               "legacy-sop",
 		Status:           "succeeded",

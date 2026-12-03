@@ -651,9 +651,9 @@ func assistantSessionRoot(userID int64) string {
 	return filepath.Join(assistantSessionBase(), strconv.FormatInt(userID, 10))
 }
 
-// assistantConversationBase holds the native conversation roots. They are
-// bind-mounted into Docker workspaces, so a platform that reaches the daemon
-// through docker.sock must keep them at a path the daemon's host has too.
+// assistantConversationBase holds the native conversation roots. A deployment
+// sets AGENTFLOW_CONVERSATION_DIR to keep them outside the assistant session
+// directory, which stays in the platform's own data volume.
 func assistantConversationBase() string {
 	if override := strings.TrimSpace(os.Getenv("AGENTFLOW_CONVERSATION_DIR")); override != "" {
 		return override

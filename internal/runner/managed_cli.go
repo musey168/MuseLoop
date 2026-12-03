@@ -70,7 +70,7 @@ func defaultProviderBinary(provider string) string {
 }
 
 func (d *Daemon) managedBinary(task domain.RunnerTask) (string, bool) {
-	if d.cfg.ManagedCLIRoot == "" || strings.EqualFold(runnerTaskSandboxDriver(task), "docker") {
+	if d.cfg.ManagedCLIRoot == "" {
 		return "", false
 	}
 	if strings.TrimSpace(d.cfg.ExtraBinaries[task.Provider]) != "" {
@@ -97,9 +97,6 @@ func (d *Daemon) taskProviderBinary(task domain.RunnerTask) (string, bool) {
 	}
 	if d.cfg.ManagedCLIRoot != "" {
 		binary := defaultProviderBinary(task.Provider)
-		if strings.EqualFold(runnerTaskSandboxDriver(task), "docker") {
-			return binary, binary != ""
-		}
 		if explicit := strings.TrimSpace(d.cfg.ExtraBinaries[task.Provider]); explicit != "" {
 			binary = explicit
 		}

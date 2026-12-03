@@ -23,7 +23,7 @@ import (
 // files are uploaded back so verification and handoff keep working on the
 // control plane. Verification gates execute on the same machine and
 // workspace (terminal tasks), which is also the path for future sandbox-side
-// operations (docker/seatbelt/bwrap on the runner).
+// operations (seatbelt/bwrap on the runner).
 
 // SetRunnerDispatchNotify wires the long-poll wakeup so a freshly queued task
 // reaches an idle runner immediately instead of on the next claim retry.
@@ -150,17 +150,6 @@ func runnerRepositoryCapabilityError(runner domain.Runner, repositories []domain
 	return nil
 }
 
-func (e *Engine) requireRunnerSandboxVersion(runnerID string, profile domain.SandboxProfile) error {
-	if runnerID == "" || !profile.Privileged && !profile.HasCPUMemoryLimits() {
-		return nil
-	}
-	runner, _ := e.repo.Runner(runnerID)
-	if profile.HasCPUMemoryLimits() && !runner.SupportsDockerSandboxLimits() {
-		return errors.New(domain.RunnerDockerSandboxLimitsUpgradeMessage)
-	}
-	return runner.ValidatePrivilegedSandboxVersion(profile)
-}
-
 func (e *Engine) runnerSandboxSpec(run domain.Run) (*domain.RunnerSandboxSpec, error) {
 	runnerID := e.defaultExecutionRunner(run)
 	if runnerID != "" && run.UsesConversationWorkspace() && len(run.RepositoryContexts()) > 0 {
@@ -172,27 +161,18 @@ func (e *Engine) runnerSandboxSpec(run domain.Run) (*domain.RunnerSandboxSpec, e
 	if err := e.requireRunnerRepositoryCapabilities(runnerID, run.RepositoryContexts()); err != nil {
 		return nil, err
 	}
-	profile, resources, err := e.workspaceSandboxProfile(run)
+	profile, err := e.workspaceSandboxProfile(run)
 	if err != nil {
 		return nil, err
 	}
-	if err := e.requireRunnerSandboxVersion(runnerID, profile); err != nil {
-		return nil, err
-	}
-	spec := resolvedSandboxSnapshot(profile, resources)
-	var codexLoginRelay bool
-	if profile.Driver == domain.SandboxDriverDocker && runnerID != "" {
-		runner, ok := e.repo.Runner(runnerID)
-		codexLoginRelay = ok && sopRunnerAuthMode(run.ExecutionContext, runner, "codex") == domain.RuntimeAuthLocal
-	}
-	requirements, err := workspaceConversationRequirements(e.repo, run.WorkflowSnapshot, codexLoginRelay)
+	spec := resolvedSandboxSnapshot(profile)
+	requirements, err := workspaceConversationRequirements(e.repo, run.WorkflowSnapshot)
 	if err != nil {
 		return nil, err
 	}
 	spec.Requirements = &domain.RunnerSandboxRequirements{
-		PrivateHome:      requirements.PrivateHome,
-		BunFS:            requirements.BunFS,
-		RunnerLoginRelay: requirements.RunnerLoginRelay,
+		PrivateHome: requirements.PrivateHome,
+		BunFS:       requirements.BunFS,
 	}
 	for _, state := range requirements.CLIStates {
 		spec.Requirements.CLIStates = append(spec.Requirements.CLIStates, domain.RunnerCLIStateRequirement{Directory: state.Directory, Files: append([]string(nil), state.Files...)})

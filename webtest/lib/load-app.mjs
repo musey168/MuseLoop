@@ -175,7 +175,7 @@ export function sampleBootstrap() {
     runs: [run], workflows: [workflow], agents: [agent], workflowMetrics: [
       { workflowId: workflow.id, total: 4, succeeded: 3, failed: 1 },
     ], rules: [asset('rule-1', 'Code style')], skills: [asset('skill-1', 'Testing')],
-    sandboxes: [{ ...asset('sandbox-1', 'Restricted'), driver: 'docker', dockerfile: { content: 'FROM node:22' } }], mcpServers: [
+    sandboxes: [{ ...asset('sandbox-1', 'Restricted'), driver: 'native' }], mcpServers: [
       { id: 'mcp-1', projectId: project.id, name: 'Filesystem', command: 'npx', args: ['server'], enabled: true },
     ], executors: [{ id: 'runner-1', name: 'Linux Runner', status: 'online', maxConcurrent: 2 }],
     runners: [{ id: 'runner-1', name: 'Linux Runner', status: 'online', maxConcurrent: 2 }],

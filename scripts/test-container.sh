@@ -22,7 +22,7 @@ if [[ -n "${LOOPFORGE_CONTAINER_TEST_IMAGE:-}" ]]; then
 import json,os,pathlib
 p=pathlib.Path(os.environ['TASK_DIR'])/'image.json'
 image=os.environ['LOOPFORGE_CONTAINER_TEST_IMAGE']
-p.write_text(json.dumps({'services':{'platform':{'image':image,'environment':{'AGENTFLOW_ISOLATED_IMAGE':image}}}}))
+p.write_text(json.dumps({'services':{'platform':{'image':image}}}))
 PY_IMAGE
 fi
 COMPOSE=(docker compose -f "$ROOT_DIR/compose.yaml")
@@ -80,7 +80,6 @@ AGENTFLOW_E2E_MODEL=0 npx --prefix e2e playwright test --config e2e/public/playw
 export AGENTFLOW_E2E_BASE="$LOOPFORGE_TEST_URL"
 export AGENTFLOW_E2E_TOKEN_FILE="$TASK_DIR/api-token"
 export AGENTFLOW_E2E_MODEL=0
-export AGENTFLOW_E2E_DOCKER=0
 node e2e/setup-auth.mjs
 node --test --test-concurrency=1 --test-reporter=spec e2e/api/*.test.mjs
 npx --prefix e2e playwright test --config e2e/playwright.config.mjs

@@ -559,43 +559,6 @@ func (r *RunsRepo) LiveSandboxRunIDs() []string {
 	return ids
 }
 
-// LiveSandboxDockerfiles returns the Dockerfiles frozen into runs that still
-// own a workspace. Their images must outlive catalog edits: once an idle
-// container is discarded, the retry recreates it from the same image.
-func (r *RunsRepo) LiveSandboxDockerfiles() []domain.DockerfileDefinition {
-	expr := "json_extract(snapshot, '$.sandboxSnapshot.dockerfile')"
-	if r.isMySQL() {
-		expr = "JSON_EXTRACT(snapshot, '$.sandboxSnapshot.dockerfile')"
-	}
-	var raws []string
-	if err := r.DB.Model(&runRow{}).Where("workspace_cleaned_at IS NULL").
-		Where(expr+" IS NOT NULL").Pluck(expr, &raws).Error; err != nil {
-		return nil
-	}
-	out := make([]domain.DockerfileDefinition, 0, len(raws))
-	for _, raw := range raws {
-		var dockerfile domain.DockerfileDefinition
-		if json.Unmarshal([]byte(raw), &dockerfile) == nil && strings.TrimSpace(dockerfile.Content) != "" {
-			out = append(out, dockerfile)
-		}
-	}
-	return out
-}
-
-// IdleSandboxRunIDs returns runs that may still have an idle sandbox even
-// though their workspace has not been reclaimed.
-func (r *RunsRepo) IdleSandboxRunIDs(terminalBefore, waitingBefore time.Time) []string {
-	var ids []string
-	if err := r.DB.Model(&runRow{}).
-		Where("workspace_cleaned_at IS NULL").
-		Where("(status IN ? AND updated_at <= ?) OR (status = ? AND updated_at <= ?)",
-			[]string{"failed", "succeeded", "cancelled"}, terminalBefore, "waiting", waitingBefore).
-		Pluck("id", &ids).Error; err != nil {
-		return nil
-	}
-	return ids
-}
-
 // TerminalWorkspaceCleanupRuns returns every successful and cancelled run for
 // immediate cleanup or cleanup reconciliation.
 func (r *RunsRepo) TerminalWorkspaceCleanupRuns() []domain.Run {

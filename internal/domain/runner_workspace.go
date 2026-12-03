@@ -31,7 +31,6 @@ const (
 	RunnerWorkspaceOperationLog               = "log"
 	RunnerWorkspaceOperationCommit            = "commit"
 	RunnerWorkspaceOperationBrowser           = "browser"
-	RunnerWorkspaceOperationPreviewService    = "preview_service"
 	RunnerWorkspaceOperationCheckouts         = "checkouts"
 	RunnerWorkspaceOperationMaintenance       = "maintenance"
 	RunnerWorkspaceOperationRootSettings      = "workspace_root_settings"
@@ -99,7 +98,6 @@ type RunnerWorkspaceRequest struct {
 	GitSSHKnownHosts      *GitSSHKnownHosts         `json:"gitSshKnownHosts,omitempty"`
 	// TerminalGitHTTPCredentials belongs to TerminalOwner and is sent only on open.
 	TerminalGitHTTPCredentials map[string]GitHTTPExecutionCredential `json:"terminalGitHttpCredentials,omitempty"`
-	PreviewService             *WorkspacePreviewServiceRequest       `json:"previewService,omitempty"`
 	// WorkspaceRunID selects the shared checkout owner; RunID continues to
 	// identify this run's independent sandbox, terminal scope and locks.
 	Browser         *BrowserRequest     `json:"browser,omitempty"`
@@ -147,15 +145,6 @@ type RunnerToolResponse struct {
 	Error string          `json:"error,omitempty"`
 }
 
-// WorkspaceImageBuildProgress reports a build step without including Docker
-// output, Dockerfile arguments, or environment variables.
-type WorkspaceImageBuildProgress struct {
-	ID     string `json:"id"`
-	Step   string `json:"step,omitempty"`
-	Done   bool   `json:"done,omitempty"`
-	Failed bool   `json:"failed,omitempty"`
-}
-
 type WorkspaceCheckpointTransfer struct {
 	ID     string `json:"id,omitempty"`
 	Size   int64  `json:"size,omitempty"`
@@ -168,8 +157,7 @@ type WorkspaceCheckpointTransfer struct {
 // when their caller leaves. Conversation processes have their own stop protocol.
 func IsCancelableRunnerWorkspaceOperation(op string) bool {
 	return IsWorkspaceCheckpointTransferOperation(op) || op == RunnerWorkspaceOperationCheckpoint ||
-		op == RunnerWorkspaceOperationPrepare || op == RunnerWorkspaceOperationPreviewService ||
-		op == RunnerWorkspaceOperationRootSettings
+		op == RunnerWorkspaceOperationPrepare || op == RunnerWorkspaceOperationRootSettings
 }
 
 func IsWorkspaceCheckpointTransferOperation(op string) bool {

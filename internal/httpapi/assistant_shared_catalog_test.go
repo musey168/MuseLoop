@@ -31,17 +31,13 @@ func TestAssistantProjectCatalogUsesSharedLOOPAssets(t *testing.T) {
 	check(st.PutUser(domain.User{LoginName: "catalog-target-owner"}))
 	owner, _ := st.UserByLoginName("catalog-target-owner")
 	check(st.PutProject(domain.Project{ID: target, Name: "Target", OwnerID: owner.ID}))
-	recipe := &domain.SandboxDockerfile{
-		Content: "FROM alpine\nCOPY build-marker /build-marker\n",
-		Files:   map[string]string{"build-marker": "shared recipe"},
-	}
 	check(st.PutSandbox(domain.SandboxProfile{
-		ID: "catalog-shared-box", Name: "Shared Docker", ProjectID: source,
-		Shared: true, Driver: domain.SandboxDriverDocker, Dockerfile: recipe,
+		ID: "catalog-shared-box", Name: "Shared sandbox", ProjectID: source,
+		Shared: true, Driver: domain.SandboxDriverNative,
 	}))
 	check(st.PutSandbox(domain.SandboxProfile{
-		ID: "catalog-private-box", Name: "Private Docker", ProjectID: source,
-		Driver: domain.SandboxDriverDocker, Dockerfile: recipe,
+		ID: "catalog-private-box", Name: "Private sandbox", ProjectID: source,
+		Driver: domain.SandboxDriverNative,
 	}))
 	for _, skill := range []domain.SkillDefinition{
 		{ID: "catalog-shared-skill", Name: "Shared skill", ProjectID: source, Shared: true, Content: "# Shared instructions"},
@@ -82,9 +78,8 @@ func TestAssistantProjectCatalogUsesSharedLOOPAssets(t *testing.T) {
 				t.Fatal(err)
 			}
 			var items []struct {
-				ID         string                    `json:"id"`
-				Content    string                    `json:"content"`
-				Dockerfile *domain.SandboxDockerfile `json:"dockerfile"`
+				ID      string `json:"id"`
+				Content string `json:"content"`
 			}
 			if err := json.Unmarshal([]byte(result), &items); err != nil {
 				t.Fatal(err)
@@ -98,8 +93,8 @@ func TestAssistantProjectCatalogUsesSharedLOOPAssets(t *testing.T) {
 				if tc.prefix == "skill" && item.Content != "# Shared instructions" {
 					t.Fatalf("shared skill definition lost its content: %+v", item)
 				}
-				if tc.prefix == "box" && (item.Dockerfile == nil || item.Dockerfile.Content != recipe.Content || item.Dockerfile.Files["build-marker"] != "shared recipe") {
-					t.Fatalf("shared sandbox lost its Docker build context: %+v", item)
+				if tc.prefix == "box" && item.Content != "" {
+					t.Fatalf("shared sandbox definition leaked content: %+v", item)
 				}
 			}
 			slices.Sort(ids)
@@ -152,8 +147,7 @@ func TestAssistantProjectCatalogUsesSharedLOOPAssets(t *testing.T) {
 		}, http.StatusCreated)
 		stored, _ := st.RunState(run.ID)
 		box := stored.WorkflowSnapshot.SandboxSnapshot
-		if stored.ExecutionContext.ProjectID != target || box == nil || box.Profile.ID != wf.SandboxProfileID ||
-			box.Dockerfile == nil || box.Dockerfile.Content != recipe.Content || box.Dockerfile.Files["build-marker"] != "shared recipe" {
+		if stored.ExecutionContext.ProjectID != target || box == nil || box.Profile.ID != wf.SandboxProfileID || box.Profile.Driver != domain.SandboxDriverNative {
 			t.Fatalf("wrong sandbox for target run: %+v", box)
 		}
 		assets := h.engine.RoleAssets(role, target, owner.ID)

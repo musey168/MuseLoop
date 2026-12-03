@@ -72,34 +72,25 @@ if [ "${0##*/}" = codex ] && [ "${1:-}" = app-server ]; then
 fi
 `
 
-func runnerSandboxAuthFixtures(t *testing.T, driver string) (string, domain.DockerfileDefinition) {
+func runnerSandboxAuthFixtures(t *testing.T) string {
 	t.Helper()
-	if driver == domain.SandboxDriverDocker {
-		if os.Getenv("AGENTFLOW_TEST_DOCKER") != "1" {
-			t.Skip("set AGENTFLOW_TEST_DOCKER=1 for local Docker sandbox tests")
+	switch goruntime.GOOS {
+	case "darwin":
+		if _, err := exec.LookPath("sandbox-exec"); err != nil {
+			t.Skip(err)
 		}
-		// Local Docker VMs such as Colima share the checkout but may not share
-		// the OS temporary directory. Create bind sources in the shared root.
-		useTempDirOutsideTmp(t, os.Getenv("AGENTFLOW_DOCKER_TEST_ROOT"))
-	} else {
-		switch goruntime.GOOS {
-		case "darwin":
-			if _, err := exec.LookPath("sandbox-exec"); err != nil {
-				t.Skip(err)
-			}
-		case "linux":
-			if out, err := exec.Command("bwrap", "--ro-bind", "/", "/", "--", "/bin/true").CombinedOutput(); err != nil {
-				t.Skipf("bwrap is unavailable: %v %s", err, out)
-			}
-			// bwrap mounts a private tmpfs over /tmp after binding the
-			// workspace, so fixture CLIs and run workspaces under the default
-			// t.TempDir() would vanish inside the sandbox. A runner keeps its
-			// workspaces under ~/.agentflow-runner; keep the fixtures out of
-			// /tmp the same way.
-			useTempDirOutsideTmp(t, "")
-		default:
-			t.Skip("the native sandbox requires macOS or Linux")
+	case "linux":
+		if out, err := exec.Command("bwrap", "--ro-bind", "/", "/", "--", "/bin/true").CombinedOutput(); err != nil {
+			t.Skipf("bwrap is unavailable: %v %s", err, out)
 		}
+		// bwrap mounts a private tmpfs over /tmp after binding the
+		// workspace, so fixture CLIs and run workspaces under the default
+		// t.TempDir() would vanish inside the sandbox. A runner keeps its
+		// workspaces under ~/.agentflow-runner; keep the fixtures out of
+		// /tmp the same way.
+		useTempDirOutsideTmp(t, "")
+	default:
+		t.Skip("the native sandbox requires macOS or Linux")
 	}
 	root := t.TempDir()
 	for _, login := range []struct{ config, file, data string }{
@@ -116,31 +107,22 @@ func runnerSandboxAuthFixtures(t *testing.T, driver string) (string, domain.Dock
 		t.Setenv(login.config, dir)
 	}
 	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "")
-	t.Setenv("AGENTFLOW_CONVERSATION_RELAY_HOST", "host.docker.internal")
-	t.Setenv("AGENTFLOW_CONVERSATION_DOCKER_NETWORK", "none")
-	t.Setenv("AGENTFLOW_DOCKER_NETWORK", "none")
 	for _, name := range []string{"codex", "claude", "cursor-agent", "agy"} {
 		if err := os.WriteFile(filepath.Join(root, name), []byte(runnerAuthFixture), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
 	t.Setenv("PATH", root+string(os.PathListSeparator)+os.Getenv("PATH"))
-	image := domain.DockerfileDefinition{
-		ID: "runner-cli-auth-fixture", Name: "Runner CLI auth fixture",
-		Content: "FROM python:3.13-alpine\nCOPY --chmod=755 cli-fixture /usr/local/bin/codex\nCOPY --chmod=755 cli-fixture /usr/local/bin/claude\nCOPY --chmod=755 cli-fixture /usr/local/bin/cursor-agent\nCOPY --chmod=755 cli-fixture /usr/local/bin/agy\n",
-		Files:   map[string]string{"cli-fixture": runnerAuthFixture},
-	}
-	return root, image
+	return root
 }
 
 func TestRunnerConversationWorkspaceCLIAuthentication(t *testing.T) {
-	for _, driver := range []string{domain.SandboxDriverNative, domain.SandboxDriverDocker} {
+	for _, driver := range []string{domain.SandboxDriverNative} {
 		t.Run(driver, func(t *testing.T) {
-			bin, image := runnerSandboxAuthFixtures(t, driver)
+			bin := runnerSandboxAuthFixtures(t)
 			d, target, workspace := runnerPreparationFixture(t)
 			defer d.closeAllRunSandboxes(context.Background())
 			target.Sandbox.Profile.Driver = driver
-			target.Sandbox.Dockerfile = &image
 			target.Workflow = &domain.WorkflowDefinition{}
 			d.conversationForward = func(context.Context, string, json.RawMessage) (json.RawMessage, error) {
 				return nil, nil
@@ -161,9 +143,6 @@ func TestRunnerConversationWorkspaceCLIAuthentication(t *testing.T) {
 			} {
 				t.Run(cli.provider, func(t *testing.T) {
 					path := filepath.Join(bin, cli.binary)
-					if driver == domain.SandboxDriverDocker {
-						path = "/usr/local/bin/" + cli.binary
-					}
 					key := strings.Repeat(fmt.Sprint(i+1), 64)
 					invoke := func(req runtime.ConversationProcessRequest) runtime.ConversationProcessResult {
 						t.Helper()
@@ -203,9 +182,9 @@ func TestRunnerConversationWorkspaceCLIAuthentication(t *testing.T) {
 }
 
 func TestRunnerSOPCLIAuthentication(t *testing.T) {
-	for _, driver := range []string{domain.SandboxDriverNative, domain.SandboxDriverDocker} {
+	for _, driver := range []string{domain.SandboxDriverNative} {
 		t.Run(driver, func(t *testing.T) {
-			bin, image := runnerSandboxAuthFixtures(t, driver)
+			bin := runnerSandboxAuthFixtures(t)
 			server, st, en := newDaemonTestServer(t)
 			workspaceRoot := t.TempDir()
 			row, _ := startPoolRunnerWithConfig(t, st, Config{
@@ -234,9 +213,6 @@ func TestRunnerSOPCLIAuthentication(t *testing.T) {
 				t.Fatal(err)
 			}
 			profile := domain.SandboxProfile{ID: "runner-cli-auth-sandbox", Name: "CLI auth sandbox", Driver: driver}
-			if driver == domain.SandboxDriverDocker {
-				profile.Dockerfile = &domain.SandboxDockerfile{Content: image.Content, Files: image.Files}
-			}
 			if err := st.PutSandbox(profile); err != nil {
 				t.Fatal(err)
 			}
@@ -245,9 +221,6 @@ func TestRunnerSOPCLIAuthentication(t *testing.T) {
 			} {
 				t.Run(cli.kind, func(t *testing.T) {
 					binary := filepath.Join(bin, cli.binary)
-					if driver == domain.SandboxDriverDocker {
-						binary = "/usr/local/bin/" + cli.binary
-					}
 					id := "runner-cli-auth-" + cli.kind
 					if err := st.PutExecutor(domain.ExecutorDefinition{ID: id, Name: id, Kind: cli.kind, Binary: binary, Model: "fixture-model"}); err != nil {
 						t.Fatal(err)

@@ -263,10 +263,7 @@ func TestCatalogValidationDeletionAndBuiltins(t *testing.T) {
 		t.Fatal("unsupported sandbox accepted")
 	}
 	if err := s.PutSandbox(domain.SandboxProfile{ID: "cve-sandbox", Name: "Sandbox", Driver: "docker"}); err == nil {
-		t.Fatal("docker sandbox without Dockerfile accepted")
-	}
-	if err := s.PutSandbox(domain.SandboxProfile{ID: "cve-sandbox", Name: "Sandbox", Driver: "docker", Dockerfile: &domain.SandboxDockerfile{Content: " "}}); err == nil {
-		t.Fatal("blank Dockerfile accepted")
+		t.Fatal("removed container sandbox accepted")
 	}
 	if err := s.PutSandbox(domain.SandboxProfile{ID: "cve-native-sandbox", Name: "Native", Driver: "native", Environment: map[string]string{"A=B": "x"}}); err == nil {
 		t.Fatal("invalid environment variable name accepted")

@@ -12,7 +12,6 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
-	goruntime "runtime"
 	"strings"
 	"time"
 
@@ -50,10 +49,6 @@ func mcpCallHostDir(workspace string) string {
 	return filepath.Join(workspace, ".agentflow", "runtime")
 }
 
-func mcpCallGuestPath(rel string) string {
-	return filepath.ToSlash(path.Join("/workspace", ".agentflow", "runtime", rel))
-}
-
 // PrepareMCPCall writes the script-node helper (`agentflow mcp call`) and bound
 // MCP server list into the workspace. Tokens stay in a 0600 file; they are not
 // exported as environment variables.
@@ -80,26 +75,16 @@ func PrepareMCPCall(ctx context.Context, sandbox Sandbox, workspace string, serv
 		return nil, fmt.Errorf("write mcp call config: %w", err)
 	}
 	helperHost := filepath.Join(hostBin, "agentflow-helper")
-	if err := installMCPCallHelperForSandbox(ctx, sandbox, workspace, helperHost); err != nil {
+	if err := installMCPCallHelper(workspace, helperHost); err != nil {
 		return nil, err
 	}
 	wrapperHost := filepath.Join(hostBin, "agentflow")
 	self, _ := os.Executable()
-	helperExec := helperHost
-	configEnv := configHost
-	wrapperEnv := wrapperHost
-	fallback := strings.TrimSpace(self)
-	if sandboxDriver(sandbox) == "docker" {
-		// The container only bind-mounts the workspace. The host platform
-		// binary (AGENTFLOW_BIN on the CVM) is not on that filesystem.
-		helperExec = mcpCallGuestPath("bin/agentflow-helper")
-		configEnv = mcpCallGuestPath("mcp-servers.json")
-		wrapperEnv = mcpCallGuestPath("bin/agentflow")
-		fallback = ""
-	}
-	if err := writeManagedFile(workspace, wrapperHost, []byte(mcpCallWrapperScript(helperExec, fallback)), 0o700); err != nil {
+	if err := writeManagedFile(workspace, wrapperHost, []byte(mcpCallWrapperScript(helperHost, strings.TrimSpace(self))), 0o700); err != nil {
 		return nil, fmt.Errorf("write mcp call wrapper: %w", err)
 	}
+	configEnv := configHost
+	wrapperEnv := wrapperHost
 	return map[string]string{
 		mcpCallConfigEnv: configEnv,
 		mcpCallBinEnv:    wrapperEnv,
@@ -166,53 +151,6 @@ func installMCPCallHelper(workspace, dest string) error {
 		return err
 	}
 	return installMCPCallHelperFrom(workspace, src, dest)
-}
-
-type dockerRunnerHelperWaitKey struct{}
-
-// WithDockerRunnerHelperWait lets a personal Runner wait for its background
-// download when a command actually needs the Linux Git/MCP executable.
-func WithDockerRunnerHelperWait(ctx context.Context, wait func(context.Context, string) error) context.Context {
-	return context.WithValue(ctx, dockerRunnerHelperWaitKey{}, wait)
-}
-
-func installMCPCallHelperForSandbox(ctx context.Context, sandbox Sandbox, workspace, dest string) error {
-	if sandboxDriver(sandbox) != "docker" || goruntime.GOOS == "linux" {
-		return installMCPCallHelper(workspace, dest)
-	}
-	src, err := DockerRunnerHelperPath()
-	if err != nil {
-		return err
-	}
-	if wait, ok := ctx.Value(dockerRunnerHelperWaitKey{}).(func(context.Context, string) error); ok {
-		if err := wait(ctx, src); err != nil {
-			return err
-		}
-	}
-	if _, err := os.Stat(src); err != nil {
-		return fmt.Errorf("Docker Git/MCP helper requires a Linux runner binary: set AGENTFLOW_RUNNER_BINARY with {os} and {arch}: %w", err)
-	}
-	return installMCPCallHelperFrom(workspace, src, dest)
-}
-
-// DockerRunnerHelperPath is the Linux runner artifact used for Git and MCP
-// inside Docker on a non-Linux runner. Keep installation and lookup in sync.
-func DockerRunnerHelperPath() (string, error) {
-	self, err := os.Executable()
-	if err != nil {
-		return "", err
-	}
-	pattern := strings.TrimSpace(os.Getenv("AGENTFLOW_RUNNER_BINARY"))
-	if !strings.Contains(pattern, "{os}") {
-		pattern = filepath.Join(filepath.Dir(self), "agentflow-runner-{os}-{arch}")
-	}
-	path := strings.NewReplacer("{os}", "linux", "{arch}", goruntime.GOARCH).Replace(pattern)
-	if helper, err := os.Stat(path); err == nil {
-		if host, err := os.Stat(self); err == nil && os.SameFile(helper, host) {
-			return "", fmt.Errorf("Docker Git/MCP helper path aliases the host Runner: %s", path)
-		}
-	}
-	return path, nil
 }
 
 func installMCPCallHelperFrom(workspace, src, dest string) error {
@@ -289,7 +227,7 @@ func bindMCPCallEnvironment(ctx context.Context, sandbox Sandbox, workspace stri
 
 func sandboxIsolatesProcess(sb Sandbox) bool {
 	switch sandboxDriver(sb) {
-	case "docker", "bwrap", "seatbelt":
+	case "bwrap", "seatbelt":
 		return true
 	default:
 		return false
@@ -316,9 +254,6 @@ fi
 // Local unisolated processes never rewrite PATH (the user's execution machine
 // would inherit it); they get a shell function instead.
 func BindMCPCallArgv(sandbox Sandbox, argv []string) []string {
-	if sandboxDriver(sandbox) == "docker" {
-		return argv
-	}
 	if sandboxIsolatesProcess(sandbox) {
 		if out, ok := injectShellPreamble(argv, isolatedMCPCallPreamble); ok {
 			return out

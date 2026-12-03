@@ -31,29 +31,6 @@ describe("Codex-style activity trace", () => {
     expect(loadActivity).toHaveBeenLastCalledWith("s1", 42, "saved");
   });
 
-  test("Docker build progress updates one visible row and settles on completion", () => {
-    const build = { kind: "tool", tool: "workspace_docker_build", id: "build", at: start };
-    let detail = "读取基础镜像信息";
-    let steps = mergeActivity([], [{ data: { ...build, detail } }]);
-    const view = render(<ReplyTimeline steps={steps} startedAt={start} live />);
-    expect(screen.getByText("正在构建 Docker 镜像")).toBeVisible();
-    expect(screen.getByText(detail)).toBeVisible();
-
-    for (const stage of ["mcp__server", "agentflow__runtime"]) {
-      const nextDetail = `执行 Dockerfile 阶段 ${stage} 的第 2/2 步`;
-      steps = mergeActivity(steps, [{ data: { ...build, detail: nextDetail } }]);
-      view.rerender(<ReplyTimeline steps={steps} startedAt={start} live />);
-      expect(screen.getAllByText("正在构建 Docker 镜像")).toHaveLength(1);
-      expect(screen.getByText(nextDetail)).toBeVisible();
-      expect(screen.queryByText(detail)).toBeNull();
-      detail = nextDetail;
-    }
-
-    const done = mergeActivity(steps, [{ data: { kind: "toolDone", id: "build", at: finish } }]);
-    view.rerender(<ReplyTimeline steps={done} startedAt={start} live />);
-    expect(screen.getByText("已构建 Docker 镜像")).toBeVisible();
-  });
-
   test("the running round lists every step and folds once it finishes", async () => {
     const steps = [
       { id: "t1", kind: "text", text: "先查澄清面板的前端代码。" },

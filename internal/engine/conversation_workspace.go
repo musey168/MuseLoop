@@ -341,13 +341,11 @@ func (e *Engine) ensureConversationWorkspace(ctx context.Context, id, token stri
 			return e.repo.RestoreCheckpointWorkspaceBinding(id, token, e.workspaceHost, e.sandboxes.Root(), time.Now().UTC())
 		}
 		// An empty or .agentflow-only directory created before restoration
-		// holds no user files; tear down any container bound to its old inode
-		// so restoreConversationCheckpoint can atomically replace it and the
-		// next container bind sees the restored files.
+		// holds no user files; release the sandbox bound to its old inode so
+		// restoreConversationCheckpoint can atomically replace it.
 		if err = e.releaseRunEnvironment(id, false); err != nil {
 			return err
 		}
-		e.sandboxes.DiscardRunContainer(ctx, id)
 	}
 	if err = e.restoreConversationCheckpoint(ctx, run, root); err != nil {
 		return err
@@ -386,7 +384,6 @@ func (e *Engine) rebindOfflineConversationWorkspace(ctx context.Context, id, tok
 		if err := e.releaseRunEnvironment(id, !sameRoot); err != nil {
 			return err
 		}
-		e.sandboxes.DiscardRunContainer(ctx, id)
 		meta, _ := e.repo.WorkspaceCheckpoint(id)
 		if meta.SavedAt != nil && meta.SHA256 != "" {
 			if err := e.restoreConversationCheckpoint(ctx, run, local); err != nil {

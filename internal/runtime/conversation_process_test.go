@@ -30,7 +30,7 @@ func TestConversationRelayKeepsPendingToolCallOpen(t *testing.T) {
 			return json.RawMessage(reply), nil
 		}
 	}
-	url, stop, err := startConversationRelay(ctx, "test-token", forward, false)
+	url, stop, err := startConversationRelay(ctx, "test-token", forward)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -498,20 +498,6 @@ func TestConversationRewriteOnlyGeneratedInputs(t *testing.T) {
 		t.Fatal("gateway not rebound")
 	}
 }
-func TestConversationGuardPathsRemainPlatformOwned(t *testing.T) {
-	root := t.TempDir()
-	args, err := conversationGuardMounts(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, rel := range conversationGuardFiles {
-		path := filepath.Join(root, rel)
-		if !strings.Contains(strings.Join(args, "\n"), path+":"+path+":ro") {
-			t.Fatal("guard not readonly", rel)
-		}
-	}
-}
-
 func TestConversationKimiFailsClosedWithoutHookInterpreter(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	pool := &ConversationProcessPool{}

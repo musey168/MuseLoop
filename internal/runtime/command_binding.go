@@ -87,13 +87,8 @@ func bindCommand(ctx context.Context, sandbox Sandbox, workspace string, command
 		if err != nil {
 			return CommandSpec{}, fmt.Errorf("create private temp: %w", err)
 		}
-		if sandboxDriver(sandbox) == "docker" {
-			bound.environment["HOME"] = filepath.ToSlash(filepath.Join("/workspace", ".agentflow", "private-home", provider))
-			bound.environment["TMPDIR"] = filepath.ToSlash(filepath.Join("/workspace", ".agentflow", "tmp", provider))
-		} else {
-			bound.environment["HOME"] = hostHome
-			bound.environment["TMPDIR"] = hostTmp
-		}
+		bound.environment["HOME"] = hostHome
+		bound.environment["TMPDIR"] = hostTmp
 		if command.Provider == "codex" || command.Provider == "claude-code" {
 			dir, key := ".codex", "CODEX_HOME"
 			if command.Provider == "claude-code" {
@@ -121,7 +116,7 @@ func bindCommand(ctx context.Context, sandbox Sandbox, workspace string, command
 			}
 			// A direct native command can resolve its executable before the
 			// bound PATH takes effect. Launch the same Git shim as a shell would.
-			if len(bound.Argv) > 0 && bound.Argv[0] == "git" && sandboxDriver(sandbox) != "docker" {
+			if len(bound.Argv) > 0 && bound.Argv[0] == "git" {
 				httpBin, _, _ := strings.Cut(bound.environment[workspaceGitBinsEnv], string(os.PathListSeparator))
 				if filepath.Base(httpBin) == workspaceGitHTTPBin {
 					bound.Argv = append([]string{filepath.Join(httpBin, "git")}, bound.Argv[1:]...)
@@ -295,9 +290,6 @@ func BindAgentCLICommand(sandbox Sandbox, workspace string, command CommandSpec,
 	}
 	env["HOME"] = homeEnv
 	env["TMPDIR"] = tmp
-	if sandboxDriver(sandbox) == "docker" {
-		env["TMPDIR"] = filepath.ToSlash(filepath.Join("/workspace", ".agentflow", "tmp", name))
-	}
 	return argv, env, nil
 }
 
@@ -306,9 +298,6 @@ func BindAgentCLICommand(sandbox Sandbox, workspace string, command CommandSpec,
 func privateHomePaths(sandbox Sandbox, workspace string, command CommandSpec) (host, env string) {
 	name := PrivateHomeName(command)
 	host = filepath.Join(workspace, ".agentflow", "private-home", name)
-	if sandboxDriver(sandbox) == "docker" {
-		return host, filepath.ToSlash(filepath.Join("/workspace", ".agentflow", "private-home", name))
-	}
 	return host, host
 }
 
@@ -325,9 +314,6 @@ func bindWorkspaceGitEnvironment(ctx context.Context, sandbox Sandbox, workspace
 		return fmt.Errorf("resolve git runtime dir: %w", err)
 	}
 	runtimePath := func(rel string) string {
-		if sandboxDriver(sandbox) == "docker" {
-			return mcpCallGuestPath(rel)
-		}
 		return filepath.Join(runtimeHost, filepath.FromSlash(rel))
 	}
 	// The requester's identity is the lowest-precedence (system) default, so
@@ -382,17 +368,15 @@ func bindWorkspaceGitEnvironment(ctx context.Context, sandbox Sandbox, workspace
 		bins = httpBin + string(os.PathListSeparator) + bins
 	}
 	environment[workspaceGitBinsEnv] = bins
-	if sandboxDriver(sandbox) != "docker" {
-		// Login shells can reset PATH before the agent calls Git.
-		if httpBin != "" {
-			environment["GIT_EXEC_PATH"] = filepath.Join(tools, workspaceGitDistribution, "exec")
-		}
-		base := environment["PATH"]
-		if base == "" {
-			base = sandboxBasePath(sandbox)
-		}
-		environment["PATH"] = bins + string(os.PathListSeparator) + base
+	// Login shells can reset PATH before the agent calls Git.
+	if httpBin != "" {
+		environment["GIT_EXEC_PATH"] = filepath.Join(tools, workspaceGitDistribution, "exec")
 	}
+	base := environment["PATH"]
+	if base == "" {
+		base = sandboxBasePath(sandbox)
+	}
+	environment["PATH"] = bins + string(os.PathListSeparator) + base
 	return nil
 }
 

@@ -152,7 +152,7 @@ func (h *assistantHandlers) conversationExecutor(s *AgentToolSession, root strin
 				return "", err
 			}
 			if request.Sandbox == nil || !domain.ConversationSandboxDriver(request.Sandbox.Profile.Driver) {
-				return "", fmt.Errorf("对话工作区只支持 Docker 或 native 沙箱")
+				return "", fmt.Errorf("对话工作区只支持 native 沙箱")
 			}
 			if len(s.projectCredentialIDs) > 0 {
 				project, ok := h.repo.Project(s.ProjectID)
@@ -211,7 +211,7 @@ func (h *assistantHandlers) conversationExecutor(s *AgentToolSession, root strin
 					}
 				}
 				callCtx = gitwork.WithSSHKnownHostsLookup(callCtx, h.repo.PlatformSSHKnownHosts)
-				callCtx = runtime.WithPrivilegedSandboxSetting(callCtx, h.repo.PlatformRunnerPrivilegedSandbox)
+
 				result, err := h.conversationProcesses.Handle(callCtx, root, workspace, request.Sandbox, req, forward, factory)
 				if err != nil && req.Operation == "start" {
 					err = conversationNotStarted(err, false)

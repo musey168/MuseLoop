@@ -43,7 +43,7 @@ func runnerLoginNonce() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(data[:]), nil
 }
 
-func newRunnerLoginLease(ctx context.Context, manager *runnerLoginManager, source runnerLoginSource, docker bool) (*runnerLoginLease, error) {
+func newRunnerLoginLease(ctx context.Context, manager *runnerLoginManager, source runnerLoginSource) (*runnerLoginLease, error) {
 	snapshot, err := manager.current(ctx, source)
 	if err != nil {
 		return nil, err
@@ -69,19 +69,11 @@ func newRunnerLoginLease(ctx context.Context, manager *runnerLoginManager, sourc
 		lease.protected = append(lease.protected, source.origin)
 	}
 	if source.provider == "codex" {
-		address, host := "127.0.0.1:0", "127.0.0.1"
-		if docker {
-			address = "0.0.0.0:0"
-			host, _, err = conversationDockerAccess(ctx)
-			if err != nil {
-				return nil, err
-			}
-		}
-		listener, err := net.Listen("tcp4", address)
+		listener, err := net.Listen("tcp4", "127.0.0.1:0")
 		if err != nil {
 			return nil, err
 		}
-		lease.endpoint = "http://" + net.JoinHostPort(host, fmt.Sprint(listener.Addr().(*net.TCPAddr).Port)) + "/runner-login/" + id + "/refresh"
+		lease.endpoint = "http://" + net.JoinHostPort("127.0.0.1", fmt.Sprint(listener.Addr().(*net.TCPAddr).Port)) + "/runner-login/" + id + "/refresh"
 		lease.server = &http.Server{ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 40 * time.Second,
 			Handler: http.HandlerFunc(lease.serveRefresh)}
 		go lease.server.Serve(listener)

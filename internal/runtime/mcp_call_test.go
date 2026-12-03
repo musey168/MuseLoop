@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	goruntime "runtime"
 	"strings"
 	"testing"
 
@@ -145,98 +144,6 @@ func TestBindMCPWritesWorkspaceBinWithoutPATH(t *testing.T) {
 	}
 	if strings.Contains(string(raw), "Authorization") && strings.Contains(string(raw), "Bearer") {
 		t.Fatal("unbound custom MCP should not carry a personal bearer")
-	}
-}
-
-func TestDockerMCPCallPointsAtWorkspaceBin(t *testing.T) {
-	provideDockerHelperFixture(t)
-	workspace := t.TempDir()
-	sb := &localSandbox{workspace: workspace, driver: "docker"}
-	env, err := ScriptMCPEnvironment(t.Context(), sb, workspace, []domain.MCPServerDefinition{{
-		ID: "tapd", Name: "TAPD", Transport: "http", URL: "https://example.com/tapd",
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := env["PATH"]; ok {
-		t.Fatalf("docker MCP env must not set PATH (login shell would replace it with the host PATH), got %q", env["PATH"])
-	}
-	want := "/workspace/.agentflow/runtime/bin/agentflow"
-	if env[mcpCallBinEnv] != want {
-		t.Fatalf("AGENTFLOW_BIN = %q want %q", env[mcpCallBinEnv], want)
-	}
-	if env[mcpCallConfigEnv] != "/workspace/.agentflow/runtime/mcp-servers.json" {
-		t.Fatalf("config = %q", env[mcpCallConfigEnv])
-	}
-	wrapper, err := os.ReadFile(filepath.Join(workspace, ".agentflow", "runtime", "bin", "agentflow"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := string(wrapper)
-	if !strings.Contains(text, "/workspace/.agentflow/runtime/bin/agentflow-helper") {
-		t.Fatalf("docker wrapper should exec the workspace helper, got %s", text)
-	}
-	if strings.Contains(text, "/data/app/skillhub-agent") {
-		t.Fatal("docker wrapper must not exec the host platform binary")
-	}
-	argv := BindMCPCallArgv(sb, []string{"sh", "-lc", "agentflow mcp list"})
-	if argv[1] != "-lc" || strings.Contains(argv[2], "agentflow()") {
-		t.Fatalf("docker argv is rewritten by dockerWorkspaceExecArgv, BindMCPCallArgv should leave it, got %v", argv)
-	}
-}
-
-func provideDockerHelperFixture(t *testing.T) {
-	t.Helper()
-	if goruntime.GOOS == "linux" {
-		return
-	}
-	pattern := filepath.Join(t.TempDir(), "helper-{os}-{arch}")
-	path := strings.NewReplacer("{os}", "linux", "{arch}", goruntime.GOARCH).Replace(pattern)
-	if err := os.WriteFile(path, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("AGENTFLOW_RUNNER_BINARY", pattern)
-}
-
-func TestDockerHelperBindingWaitsForTheRunnerArtifact(t *testing.T) {
-	if goruntime.GOOS == "linux" {
-		t.Skip("a Linux Runner uses its own executable")
-	}
-	for _, use := range []string{"git", "mcp"} {
-		t.Run(use, func(t *testing.T) {
-			root := t.TempDir()
-			t.Setenv("AGENTFLOW_RUNNER_BINARY", filepath.Join(root, "runner-{os}-{arch}"))
-			helper := filepath.Join(root, "runner-linux-"+goruntime.GOARCH)
-			workspace := filepath.Join(t.TempDir(), "workspace")
-			if err := os.Mkdir(workspace, 0o700); err != nil {
-				t.Fatal(err)
-			}
-			sb := &dockerSandbox{workspace: workspace}
-			const payload = "#!/bin/sh\nexit 0\n"
-			ctx := WithDockerRunnerHelperWait(t.Context(), func(ctx context.Context, path string) error {
-				if path != helper {
-					t.Fatalf("waited for %q, want %q", path, helper)
-				}
-				return os.WriteFile(path, []byte(payload), 0o755)
-			})
-			var err error
-			helperDir := mcpCallHostDir(workspace)
-			if use == "git" {
-				env := map[string]string{SessionGatewayEnv: "http://fixture.invalid"}
-				err = bindWorkspaceGitEnvironment(ctx, sb, workspace, env, RunCredentials{GitHTTPHosts: map[string]string{"git.fixture.invalid": "other"}})
-				if err == nil {
-					helperDir, err = dockerGitToolsDirectory(workspace, sb.name)
-				}
-			} else {
-				_, err = PrepareMCPCall(ctx, sb, workspace, nil)
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got, err := os.ReadFile(filepath.Join(helperDir, "bin", "agentflow-helper")); err != nil || string(got) != payload {
-				t.Fatalf("installed helper = %q, %v", got, err)
-			}
-		})
 	}
 }
 

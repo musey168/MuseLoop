@@ -362,25 +362,14 @@ func TestWorkspaceTransportAndBrowserRunnerPaths(t *testing.T) {
 
 func TestSandboxSnapshotsPathsAndMisc(t *testing.T) {
 	e, _ := cvEEngine(t)
-	profile := domain.SandboxProfile{ID: "bad", Driver: "docker"}
-	if _, err := resolveSandbox(profile); err == nil {
-		t.Fatal("docker without file accepted")
-	}
-	profile.Dockerfile = &domain.SandboxDockerfile{Content: " "}
-	if _, err := resolveSandbox(profile); err == nil {
-		t.Fatal("blank dockerfile accepted")
-	}
-	profile = domain.SandboxProfile{ID: "local", Driver: "local"}
+	profile := domain.SandboxProfile{ID: "local", Driver: "local"}
 	spec, err := resolveSandbox(profile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	snapshot := resolvedSandboxSnapshot(spec.Profile, sandboxResourcesFromSnapshot(spec))
+	snapshot := resolvedSandboxSnapshot(spec.Profile)
 	if snapshot.Profile.ID != "local" {
 		t.Fatalf("snapshot = %+v", snapshot)
-	}
-	if got := sandboxResourcesFromSnapshot(nil); got.Dockerfile.ID != "" {
-		t.Fatalf("nil resources = %+v", got)
 	}
 	if safeRunnerPath(" a/b c ") != "a-b-c" || safeRunnerPath(" ") != "node" {
 		t.Fatal("runner path")

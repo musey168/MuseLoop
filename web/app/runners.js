@@ -71,7 +71,6 @@ const runnerRuntimeTests=new Set();
 const runnerAuthChanges=new Map();
 const runnerMaintenancePending=new Set();
 const runnerWorkspaceRootPending=new Set();
-const runnerPrivilegedSandboxPending=new Map();
 let runnerRuntimeMenu=null,runnerRuntimeTrigger=null;
 async function refreshRunners(silent){
   const request=++runnerRefreshRequest;
@@ -94,7 +93,6 @@ async function refreshRunners(silent){
     state.platformRunner=def?.platformRunner||null;
     state.cloudPool=def?.cloudPool||null;
     state.minRunnerVersion=def?.minRunnerVersion||'';
-    state.minPrivilegedSandboxRunnerVersion=def?.minPrivilegedSandboxRunnerVersion||'';
     renderRunnersView();
   }catch(e){if(!silent)toast(e.message)}
 }
@@ -141,41 +139,6 @@ async function saveRunnerRunLimit(runnerId,raw,platform=false){
     void refreshRunners(true);
   }catch(err){toast(err.message);refreshRunners(true)}
 }
-function runnerPrivilegedSandboxHTML(runner,canEdit,platform=false){
-  const allowed=runner.allowPrivilegedSandbox;
-  if(typeof allowed!=='boolean')return '';
-  const target=platform?'platform':runner.id;
-  const minVersion=state.minPrivilegedSandboxRunnerVersion;
-  const supported=platform||minVersion&&runnerVersionAtLeast(runner.runnerVersion,minVersion);
-  const pending=runnerPrivilegedSandboxPending.get(target);
-  const editable=canEdit&&supported;
-  const status=supported?(allowed?lfT('已允许','Allowed'):lfT('已关闭','Off')):lfT('需升级 Runner','Runner upgrade required');
-  const help=lfT('只影响后续启动的特权容器。特权容器可以访问宿主机设备。','Applies to future starts. Privileged containers can access host devices.');
-  const toggle=editable?`<input type="checkbox" role="switch" data-runner-privileged-sandbox="${escapeHTML(target)}" ${(pending??allowed)?'checked':''} ${pending!==undefined?'disabled':''}>`:'';
-  const label=toggle?`<label>${toggle}<span>${lfT('允许特权 Docker 沙箱','Allow privileged Docker sandboxes')}</span></label>`:`<span>${lfT('特权 Docker 沙箱','Privileged Docker sandboxes')}</span>`;
-  return `<div class="runner-privileged-sandbox">
-    ${label}
-    ${editable?'':`<span class="runner-privileged-state">${status}</span>`}
-    <span class="runner-tip" tabindex="0" role="note" aria-label="${help}" data-tip="${help}">?</span>
-  </div>`;
-}
-async function saveRunnerPrivilegedSandbox(target,allowed){
-  if(runnerPrivilegedSandboxPending.has(target))return;
-  runnerPrivilegedSandboxPending.set(target,allowed);
-  renderRunnersView();
-  try{
-    await api(`/api/runners/${encodeURIComponent(target)}/privileged-sandbox`,{method:'PUT',body:JSON.stringify({allowed}),silent:true});
-    const runner=target==='platform'?state.platformRunner:(state.runners||[]).find(r=>r.id===target);
-    if(runner)runner.allowPrivilegedSandbox=allowed;
-    toast(lfT('特权 Docker 沙箱设置已保存','Privileged Docker sandbox setting saved'),'ok');
-    await refreshRunners(true);
-  }catch(err){
-    toast(err.message,'err');
-  }finally{
-    runnerPrivilegedSandboxPending.delete(target);
-    renderRunnersView();
-  }
-}
 function runnerLoadHTML(runner){
   const parts=[];
   const limit=Number(runner.runLimit)||0;
@@ -197,7 +160,7 @@ const runnerCLILabels={'claude-code':'Claude Code','codex':'Codex','codebuddy':'
 // Getters: the page language is read when the copy is shown, not when this file loads.
 const runnerAuthLabel={get local(){return lfT('账号登录','Account login')},personal:'API Key'};
 const runnerAuthDescription={
-  get local(){return lfT('Claude Code、Codex 和 Antigravity 可以使用运行 Runner 的系统账号在这台机器上的已有登录，对话与 LOOP 的 native、Docker 沙箱均可复用。共享对话中，只有机器所有者发言时会使用此登录。','Claude Code, Codex and Antigravity can reuse the login of the system user running the Runner, in both native and Docker sandboxes for chats and LOOPs. In a shared chat, that login applies to messages from the machine owner.')},
+  get local(){return lfT('Claude Code、Codex 和 Antigravity 可以使用运行 Runner 的系统账号在这台机器上的已有登录，对话与 LOOP 的 native 沙箱均可复用。共享对话中，只有机器所有者发言时会使用此登录。','Claude Code, Codex and Antigravity can reuse the login of the system user running the Runner, in native sandboxes for chats and LOOPs. In a shared chat, that login applies to messages from the machine owner.')},
   get personal(){return lfT('读取「个人配置」中保存的 API Key。对话使用当前发言人的 Key，LOOP 使用运行责任人的 Key。Antigravity 的 Gemini API Key 按 API 单独计费。','Uses the API Key saved in Personal settings. Chats use the current speaker\'s key; LOOPs use the run owner\'s key. Antigravity\'s Gemini API Key is billed separately per API call.')},
 };
 const runnerOSLabels={darwin:'macOS',linux:'Linux',windows:'Windows'};
@@ -293,7 +256,6 @@ function platformRunnerCardHTML(runner,isDefault,canSetDefault){
       ${runnerStatusLabel(runner.status)}
       <span class="runner-platform-sep" aria-hidden="true"></span>
       ${limit}
-      ${runnerPrivilegedSandboxHTML(runner,runner.canEditLimit,true)}
       ${canSetDefault?`<button type="button" class="button small ${isDefault?'ghost':'hui-btn-soft'}" data-runner-platform-default>${isDefault?'清除项目默认':'设为项目默认'}</button>`:''}
     </div>
   </article>`;
@@ -398,7 +360,6 @@ function renderRunnersView(){
   const focusedUpdate=document.activeElement?.dataset.runnerCheckUpdate;
   const focusedShare=document.activeElement?.dataset.runnerShare;
   const focusedWorkspaceRoot=document.activeElement?.dataset.runnerWorkspaceRoot;
-  const focusedPrivilege=document.activeElement?.dataset.runnerPrivilegedSandbox;
   const focusedPlatform=document.activeElement?.hasAttribute('data-runner-platform-default');
   closeRunnerRuntimeMenu();
   const platformSection=$('#platformRunnerSection');
@@ -419,10 +380,7 @@ function renderRunnersView(){
     const osLabel=runnerOSLabels[r.os]||r.os||'?';
     const defaultBlocker=runnerDefaultBlocker(r);
     const checking=runnerMaintenancePending.has(r.id);
-    const settingsItems=[
-      shared?`<span class="runner-limit-label">${runnerConcurrencyLabel(r)}</span>`:runnerRunLimitHTML(r),
-      runnerPrivilegedSandboxHTML(r,!shared)
-    ].filter(Boolean).join('');
+    const settingsItems=[shared?`<span class="runner-limit-label">${runnerConcurrencyLabel(r)}</span>`:runnerRunLimitHTML(r)].filter(Boolean).join('');
     const toolButtons=[
       shared?'':`<button class="button ghost small" type="button" data-runner-workspace-root="${escapeHTML(r.id)}" aria-haspopup="dialog" ${r.status==='online'?'':'disabled'}>${huiIcon('folder')}<span>${lfT('工作区目录','Workspace root')}</span></button>`,
       shared?'':`<button class="button ghost small" type="button" data-runner-share="${escapeHTML(r.id)}" aria-haspopup="dialog">${huiIcon('users')}<span>${lfT('共享项目','Shared projects')}${r.sharedProjectIds?.length?lfT(`（${r.sharedProjectIds.length}）`,` (${r.sharedProjectIds.length})`):''}</span></button>`,
@@ -485,10 +443,6 @@ function renderRunnersView(){
     scope?.querySelectorAll('[data-runner-run-limit],[data-platform-run-limit]').forEach(input=>{
       input.onchange=()=>saveRunnerRunLimit(input.dataset.runnerRunLimit,input.value,input.hasAttribute('data-platform-run-limit'));
       input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();input.blur()}};
-    });
-    scope?.querySelectorAll('[data-runner-privileged-sandbox]').forEach(input=>{
-      input.onchange=()=>saveRunnerPrivilegedSandbox(input.dataset.runnerPrivilegedSandbox,input.checked);
-      if(input.dataset.runnerPrivilegedSandbox===focusedPrivilege&&!input.disabled)input.focus({preventScroll:true});
     });
   }
   list.querySelectorAll('[data-runner-auth]').forEach(select=>select.onchange=()=>{

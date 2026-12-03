@@ -1431,7 +1431,7 @@ function credentialWizardStepTwoHTML(kind){
   const connection=kind.key==='codeBuddyApiKey'?`<div class="credential-replace-acts"><button type="button" class="credential-btn secondary" data-wizard-test${!validity.ok?' disabled':''}>${lfT('测试连接','Test connection')}</button><button type="button" class="credential-btn ghost" data-wizard-source hidden>${lfT('检查配置','Check configuration')}</button></div><p role="status" data-wizard-test-result class="credential-vline" hidden></p>`:'';
   const fields=(kind.extra?.options?extraField+secretField:secretField+extraField+protocolField)+baseField+connection;
   const runtimeNotice=kind.agentCli==='zcode'?`<div class="credential-note credential-runtime-note" data-credential-runtime role="status">
-    ${credentialGlyph('info',14)}<span><b>需要预装 ZCode CLI</b><span>请确认所选执行机器或 Docker 工作区镜像已安装官方 CLI。</span></span>
+    ${credentialGlyph('info',14)}<span><b>需要预装 ZCode CLI</b><span>请确认所选执行机器已安装官方 CLI。</span></span>
   </div>`:'';
   if(isDirectExecutorForm(wizard)){
     const error=wizard.error?`<p class="credential-vline is-err" role="alert">${escapeHTML(wizard.error)}</p>`:'';
@@ -1492,7 +1492,7 @@ function paintCredentialWizard(direction){
     const heading=runtimeNotice.querySelector('b'),detail=heading.nextElementSibling;
     if(status==='installed'){
       heading.textContent='平台服务器已检测到 ZCode CLI';
-      detail.textContent='使用独立执行机器或 Docker 工作区时，请确认该环境也已预装。';
+      detail.textContent='使用独立执行机器时，请确认该环境也已预装。';
     }
     if(status==='missing'){
       runtimeNotice.classList.add('is-warn');

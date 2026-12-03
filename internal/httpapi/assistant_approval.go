@@ -313,7 +313,7 @@ func (h *assistantHandlers) assistantDraftWarnings(d assistantDraft) []string {
 		}
 		return sharedAssetWarnings("技能", skill.Shared, h.agentNamesReferencing("skill", id), "角色")
 	case "sandboxes_delete":
-		if id == repo.GenericDockerSandboxID {
+		if id == repo.GenericSandboxID {
 			return []string{fmt.Sprintf("内置沙箱 %s 不能删除", id)}
 		}
 		item, ok := h.repo.Sandbox(id)

@@ -12,7 +12,7 @@ import (
 
 func TestOpenRemoteSandboxUsesExactRunnerWorkspace(t *testing.T) {
 	workspace := t.TempDir()
-	sandbox, err := OpenRemoteSandbox(context.Background(), "runner-task", workspace, domain.SandboxProfile{Driver: "local"}, SandboxRequirements{}, SandboxResources{})
+	sandbox, err := OpenRemoteSandbox(context.Background(), "runner-task", workspace, domain.SandboxProfile{Driver: "local"}, SandboxRequirements{})
 	if err != nil {
 		t.Fatal(err)
 	}

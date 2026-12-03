@@ -16,8 +16,8 @@ import (
 // ClaudeLoginMaxInputLine is the runner login bridge's NDJSON frame limit.
 const ClaudeLoginMaxInputLine = 8 << 20
 
-// Claude's host-refresh control channel stays on process stdin/stdout, including
-// docker exec -i. Refresh tokens never cross this channel or enter a sandbox.
+// Claude's host-refresh control channel stays on process stdin/stdout. Refresh
+// tokens never cross this channel or enter a sandbox.
 type claudeLoginBridge struct {
 	cmd            *exec.Cmd
 	command        CommandSpec

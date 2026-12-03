@@ -41,7 +41,7 @@ test('runner card offers the short authentication labels with a separate explana
   const select = app.document.querySelector('[data-runner-auth="runner-cb|codex"]');
   assert.deepEqual([...select.options].map(option=>option.textContent), ['账号登录', 'API Key']);
   app.document.querySelector('[data-runner-auth-help]').click();
-  assert.match(app.document.querySelector('#confirmMessage').textContent, /Claude Code、Codex 和 Antigravity.*已有登录.*native、Docker 沙箱/);
+  assert.match(app.document.querySelector('#confirmMessage').textContent, /Claude Code、Codex 和 Antigravity.*已有登录.*native 沙箱/);
   assert.match(app.document.querySelector('#confirmMessage').textContent, /当前发言人的 Key/);
   assert.match(app.document.querySelector('#confirmMessage').textContent, /Gemini API Key 按 API 单独计费/);
 });

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -16,32 +15,10 @@ import (
 
 func TestSOPReusesConversationCheckoutAfterTurn(t *testing.T) {
 	t.Parallel()
-	testSOPReusesConversationCheckout(t, false)
+	testSOPReusesConversationCheckout(t)
 }
 
-func TestSOPReusesConversationCheckoutInDocker(t *testing.T) {
-	if os.Getenv("AGENTFLOW_TEST_DOCKER") != "1" {
-		t.Skip("set AGENTFLOW_TEST_DOCKER=1 for local Docker sandbox tests")
-	}
-	dockerRoot := os.Getenv("AGENTFLOW_DOCKER_TEST_ROOT")
-	if dockerRoot == "" {
-		dockerRoot = "."
-	}
-	dockerRoot, err := filepath.Abs(dockerRoot)
-	if err != nil {
-		t.Fatal(err)
-	}
-	temp, err := os.MkdirTemp(dockerRoot, ".sop-checkout-docker-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(temp) })
-	t.Setenv("TMPDIR", temp)
-	t.Setenv("AGENTFLOW_DOCKER_NETWORK", "none")
-	testSOPReusesConversationCheckout(t, true)
-}
-
-func testSOPReusesConversationCheckout(t *testing.T, docker bool) {
+func testSOPReusesConversationCheckout(t *testing.T) {
 	t.Helper()
 	st, err := repo.OpenTest()
 	if err != nil {
@@ -53,31 +30,8 @@ func testSOPReusesConversationCheckout(t *testing.T, docker bool) {
 		t.Fatal(err)
 	}
 	sopSandbox := repo.TestNativeSandboxID
-	if docker {
-		sopSandbox = "conversation-sop-docker"
-		if err := st.PutSandbox(domain.SandboxProfile{ID: sopSandbox, Name: "LOOP Docker", ProjectID: projectID,
-			Driver: domain.SandboxDriverDocker, Dockerfile: &domain.SandboxDockerfile{
-				Content: "FROM golang:1.26.11-bookworm\nCOPY --chmod=0755 git /usr/local/bin/git\n",
-				Files: map[string]string{"git": `#!/bin/sh
-mkdir -p /workspace/.agentflow
-printf '%s\t%s\n' "$PWD" "$*" >> /workspace/.agentflow/sop-git.log
-exec /usr/bin/git "$@"
-`},
-			}}); err != nil {
-			t.Fatal(err)
-		}
-	}
 	manager := runtime.NewManager(t.TempDir())
 	en := New(st, manager)
-	if docker {
-		defer func() {
-			for _, run := range st.Runs() {
-				if run.ExecutionContext.ProjectID == projectID && !run.IsWorkspace() {
-					manager.DiscardRunContainer(context.Background(), run.ID)
-				}
-			}
-		}()
-	}
 	owner, err := en.StartConversationWorkspace("Prepare a fix", domain.TelemetryContext{
 		ProjectID: projectID, ExecutionPinned: true,
 	}, repo.TestNativeSandboxID)
@@ -156,11 +110,7 @@ printf sop > result.txt`, MaxAttempts: 1}},
 	if err := st.FinishWorkspaceUse(owner.ID, token, time.Now().UTC(), nil, ""); err != nil {
 		t.Fatal(err)
 	}
-	timeout := 10 * time.Second
-	if docker {
-		timeout = time.Minute
-	}
-	done := waitRun(t, st, started.ID, timeout, func(run domain.Run) bool {
+	done := waitRun(t, st, started.ID, 10*time.Second, func(run domain.Run) bool {
 		return domain.TerminalRunStatus(run.Status)
 	})
 	childRun, _ := st.RunState(done.Nodes["child"].ChildRunID)
@@ -183,13 +133,6 @@ printf sop > result.txt`, MaxAttempts: 1}},
 	if data, err := os.ReadFile(filepath.Join(root, "result.txt")); err != nil || string(data) != "sop" {
 		t.Fatalf("LOOP output in original workspace = %q, %v", data, err)
 	}
-	if docker {
-		log, err := os.ReadFile(filepath.Join(root, ".agentflow", "sop-git.log"))
-		if err != nil || !strings.Contains(string(log), "config --local --no-includes --get-regexp") ||
-			!strings.Contains(string(log), "checkout --quiet -b "+done.Repository.WorkBranch) {
-			t.Fatalf("LOOP sandbox did not discover and switch the shared checkout: %s (%v)", log, err)
-		}
-	}
 	if err := en.ReleaseConversationWorkspace(owner.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +144,7 @@ printf sop > result.txt`, MaxAttempts: 1}},
 	if err != nil {
 		t.Fatal(err)
 	}
-	restored := waitRun(t, st, next.ID, timeout, func(run domain.Run) bool {
+	restored := waitRun(t, st, next.ID, 10*time.Second, func(run domain.Run) bool {
 		return domain.TerminalRunStatus(run.Status)
 	})
 	if restored.Status != "succeeded" || en.RunWorkspace(restored.ID) != root {

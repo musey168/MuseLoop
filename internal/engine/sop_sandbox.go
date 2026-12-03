@@ -41,7 +41,6 @@ type SOPSandboxCandidate struct {
 func (e *Engine) selectSOPSandbox(ctx context.Context, wf domain.WorkflowDefinition, ec *domain.TelemetryContext, repositories []domain.RepositoryContext, input, workspaceSandboxID string, preflight bool) (domain.SandboxProfile, string, error) {
 	runner, _ := e.repo.Runner(ec.ExecutionRunnerID)
 	nativeAvailable := runner.SupportsNativeSandbox
-	dockerAvailable := true
 	var poolLabel string
 	if ec.ExecutionPool == domain.ExecutionModeCloud && !ec.ExecutionPinned && ec.ParentRunID == "" {
 		poolLabel = e.cloudPoolLabel()
@@ -55,18 +54,14 @@ func (e *Engine) selectSOPSandbox(ctx context.Context, wf domain.WorkflowDefinit
 				return sopNativeRunnerSupports(runner, driver, wf, repositories)
 			})
 		}
-	} else if ec.ExecutionRunnerID == "" && ec.ExecutionPool != domain.ExecutionModeCloud && e.executes() {
+	} else if ec.ExecutionRunnerID == "" && ec.ExecutionPool != domain.ExecutionModeCloud {
 		nativeAvailable = runtime.NativeSandboxAvailable
-		dockerAvailable = runtime.DockerReady()
 	}
 	supported := func(profile domain.SandboxProfile) bool {
-		if profile.Driver == domain.SandboxDriverDocker {
-			return dockerAvailable && !profile.Privileged
-		}
 		return nativeAvailable(profile.Driver)
 	}
 	bind := func(profile domain.SandboxProfile) bool {
-		if poolLabel == "" || profile.Driver == domain.SandboxDriverDocker {
+		if poolLabel == "" {
 			return true
 		}
 		// The set of online machines may have changed during the model call.
@@ -93,7 +88,7 @@ func (e *Engine) selectSOPSandboxForTargets(ctx context.Context, wf domain.Workf
 	}
 	if preferred != "" {
 		profile, err := e.repo.ConversationSandbox(ec.ProjectID, preferred)
-		if err != nil || profile.Privileged || !supported(profile) || (bind != nil && !bind(profile)) {
+		if err != nil || !supported(profile) || (bind != nil && !bind(profile)) {
 			return domain.SandboxProfile{}, "", fmt.Errorf("当前执行机器或项目无法使用仓库首选沙箱 %q，请更新仓库配置或在 LOOP 中明确指定沙箱", preferred)
 		}
 		return profile, "使用仓库首选沙箱 " + profile.ID, nil

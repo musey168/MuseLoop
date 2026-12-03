@@ -131,19 +131,6 @@ export LOOPFORGE_BIND="${LOOPFORGE_BIND:-0.0.0.0}"
 if [[ -n "$requested_public_url" ]]; then export LOOPFORGE_PUBLIC_URL="$requested_public_url"; fi
 python3 scripts/install-address.py --prepare "${AGENTFLOW_HTTP_PORT:-8090}"
 set -a; source .env; set +a
-if [[ -z "${LOOPFORGE_DOCKER_SOCKET:-}" ]]; then
-  docker_host="${DOCKER_HOST:-$(docker_access context inspect --format '{{(index .Endpoints "docker").Host}}' 2>/dev/null || true)}"
-  case "$docker_host" in
-    unix://*) export LOOPFORGE_DOCKER_SOCKET="${docker_host#unix://}" ;;
-    '') export LOOPFORGE_DOCKER_SOCKET=/var/run/docker.sock ;;
-    *) fail 'This installer requires a local Docker socket for sandbox bind mounts. Select a local/rootless Docker context or configure remote workers manually.' ;;
-  esac
-  python3 - <<'PY'
-import os,pathlib,shlex
-with pathlib.Path('.env').open('a') as config:
-    config.write('\nLOOPFORGE_DOCKER_SOCKET='+shlex.quote(os.environ['LOOPFORGE_DOCKER_SOCKET'])+'\n')
-PY
-fi
 python3 - <<'PY'
 import runpy
 runpy.run_path('scripts/install-address.py')['access_addresses']('8090')
@@ -189,7 +176,6 @@ elif [[ "${COMPOSE_FILE:-}" != "$dev_compose" ]]; then
     step "Pulling the published LoopForge image ${LOOPFORGE_IMAGE:-pinned in compose.yaml}"
     docker_access compose --profile platform pull --policy "$pull_policy" platform
   fi
-  pull_release_browser_image "$pull_policy"
   docker_access compose --profile platform up -d --no-build --wait --wait-timeout 180
 else
   step 'Building LoopForge from source (first install takes several minutes; frontend, Go and runtime stages build in parallel)'

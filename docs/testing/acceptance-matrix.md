@@ -22,7 +22,7 @@ Which automated cases protect each user-facing capability, and what they need. "
 | Run engine: approval gates, rework, retry, manual pass, pause/resume, cancel, child LOOPs, event stream | `e2e/api/30-runs.test.mjs`, `e2e/public/platform.spec.mjs` | — |
 | Artifacts across nodes, contract errors | `e2e/api/30-runs.test.mjs`, `e2e/api/35-runner-mode.test.mjs` | — |
 | Connected execution machines (runner bind, heartbeat, tasks) | `e2e/api/35-runner-mode.test.mjs` | Runner binaries |
-| Shared sandbox across nodes, Docker sandbox, static preview and session navigation | `e2e/api/36-cloud-pool.test.mjs`, `e2e/api/56-sandbox-preview.test.mjs`, `internal/preview/gateway_test.go` | Docker; actual remote pool needs configured workers; Chromium preview opt-in |
+| Shared sandbox across nodes, static preview and session navigation | `e2e/api/36-cloud-pool.test.mjs`, `e2e/api/56-sandbox-preview.test.mjs`, `internal/preview/gateway_test.go` | Actual remote pool needs configured workers; Chromium preview opt-in |
 | Agent node with a real executor, AI run evaluation | `e2e/api/40-model.test.mjs` | Model |
 | End-to-end delivery LOOP: plan, fix, review, test, approve, summarize | `e2e/api/45-delivery-model.test.mjs` | Model |
 | Workspace: git history, protected files, conflicts, shell, IDE | `e2e/api/55-workspace.test.mjs`, `e2e/ui/03-workspace.spec.mjs` | — |
@@ -34,7 +34,7 @@ Which automated cases protect each user-facing capability, and what they need. "
 | Requirement spaces: CRUD, timeline, threads, artifacts, and members | `e2e/api/60-spaces.test.mjs` | — |
 | Task groups and multi-role collaboration | `internal/httpapi/rooms_test.go`, `internal/repo/group_run_view_test.go`, `internal/runtime/workspace_preparation_test.go`, `webtest/tests/collaboration-groups.test.mjs` | No model |
 | Group LOOP handoff artifact inheritance | `internal/engine/state_helpers_cases_test.go`, `internal/engine/ops_validation_cases_test.go` | Engine `GroupSOPHandoff` only. `migrations/015_sop_handoff_jobs.sql` creates `sop_handoff_jobs` and `migrations/017_bot_sop_controls.sql` alters it, but no Go service reads or writes that table, so the job table is outside automatic coverage |
-| Scripts and agents share the sandbox with repository instructions visible | `internal/runtime/sandbox_script_test.go` | Run Docker cases with `AGENTFLOW_DOCKER_SCRIPT_SMOKE=1` and local `alpine:3.20` |
+| Scripts and agents share the sandbox with repository instructions visible | `internal/runtime/sandbox_script_test.go` | — |
 | Data persists across container recreation | `e2e/container-persistence.mjs` via `scripts/test-container.sh` | Docker |
 | Rooms, scheduled dispatch, platform MCP tools, credential flags never leaking | `e2e/api/50-platform.test.mjs` | — |
 | Project integrations: notification bots, insight sources, business domains, and WeCom identity bindings | `e2e/api/62-integrations.test.mjs` | No outbound WeCom or insight call |

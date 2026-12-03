@@ -207,31 +207,28 @@ func TestEnsureRunnerBrowserDisabled(t *testing.T) {
 }
 
 func TestRunSandboxKeysAndRequirements(t *testing.T) {
-	dockerfile := domain.DockerfileDefinition{ID: "d", Content: "FROM scratch"}
 	task := domain.RunnerTask{
 		ID: "task", RunID: "run/id", Provider: "codex", Workspace: "runs/run-id/workspace",
 		Sandbox: &domain.RunnerSandboxSpec{
-			Profile:      domain.SandboxProfile{Driver: "docker"},
-			Dockerfile:   &dockerfile,
-			Requirements: &domain.RunnerSandboxRequirements{PrivateHome: true, BunFS: true, RunnerLoginRelay: true, CLIStates: []domain.RunnerCLIStateRequirement{{Directory: ".x", Files: []string{"a"}}}},
+			Profile:      domain.SandboxProfile{Driver: domain.SandboxDriverNative},
+			Requirements: &domain.RunnerSandboxRequirements{PrivateHome: true, BunFS: true, CLIStates: []domain.RunnerCLIStateRequirement{{Directory: ".x", Files: []string{"a"}}}},
 		},
 	}
-	requirements, resources := taskSandboxSpec(task)
-	if !requirements.PrivateHome || !requirements.BunFS || !requirements.RunnerLoginRelay || len(requirements.CLIStates) != 1 || resources.Dockerfile.ID != "d" {
-		t.Fatalf("requirements=%+v resources=%+v", requirements, resources)
+	requirements := taskSandboxSpec(task)
+	if !requirements.PrivateHome || !requirements.BunFS || len(requirements.CLIStates) != 1 {
+		t.Fatalf("requirements=%+v", requirements)
 	}
-	key, id, shared := runSandboxKey(task, requirements, resources)
+	key, id, shared := runSandboxKey(task, requirements)
 	if !shared || key == "" || !strings.HasPrefix(id, "rt-run-run-id-") {
 		t.Fatalf("key=%q id=%q shared=%v", key, id, shared)
 	}
 	terminal := task
 	terminal.Provider = "terminal"
-	terminalRequirements, terminalResources := taskSandboxSpec(terminal)
-	if terminalKey, _, _ := runSandboxKey(terminal, terminalRequirements, terminalResources); terminalKey != key {
-		t.Fatal("terminal and Codex did not share the frozen relay network requirement")
+	if terminalKey, _, _ := runSandboxKey(terminal, taskSandboxSpec(terminal)); terminalKey != key {
+		t.Fatal("terminal and Codex did not share the frozen sandbox requirement")
 	}
 	task.Workspace = "other"
-	if _, _, shared := runSandboxKey(task, requirements, resources); shared {
+	if _, _, shared := runSandboxKey(task, requirements); shared {
 		t.Fatal("non-shared workspace shared")
 	}
 	task.Sandbox.Requirements = nil
@@ -239,12 +236,9 @@ func TestRunSandboxKeysAndRequirements(t *testing.T) {
 	task.Invocation = &domain.RunnerInvocation{CredentialSource: domain.RuntimeAuthLocal}
 	for _, provider := range []string{"codex", "claude-code", "codebuddy", "mock"} {
 		task.Provider = provider
-		req, _ := taskSandboxSpec(task)
+		req := taskSandboxSpec(task)
 		if provider != "mock" && len(req.CLIStates) != 1 {
 			t.Fatalf("%s req=%+v", provider, req)
-		}
-		if req.RunnerLoginRelay != (provider == "codex") {
-			t.Fatalf("%s login relay=%v", provider, req.RunnerLoginRelay)
 		}
 	}
 	if !sharedRunWorkspace("runs/r/workspace") || sharedRunWorkspace("runs/../workspace") || containerSafe("a/b") != "a-b" {

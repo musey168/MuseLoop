@@ -42,7 +42,7 @@ func TestDefaultSandboxWithoutSeedDoesNotWriteRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	profile, ok := s.Sandbox(DefaultSandboxProfileID)
-	if !ok || profile.ID != GenericDockerSandboxID || profile.Driver != domain.SandboxDriverDocker || !profile.Shared {
+	if !ok || profile.ID != GenericSandboxID || profile.Driver != domain.SandboxDriverNative || !profile.Shared {
 		t.Fatalf("missing shared default: %+v, found=%v", profile, ok)
 	}
 	profiles := s.Sandboxes()
@@ -132,14 +132,14 @@ func TestProjectSandboxCannotReplacePlatformDefault(t *testing.T) {
 	if err := upsert(s.DB, "sandboxes", map[string]any{"id": configured.ID, "name": configured.Name, "payload": mustJSON(configured)}); err != nil {
 		t.Fatal(err)
 	}
-	if got, ok := s.Sandbox(DefaultSandboxProfileID); !ok || got.Driver != domain.SandboxDriverDocker {
+	if got, ok := s.Sandbox(DefaultSandboxProfileID); !ok || got.Driver != domain.SandboxDriverNative {
 		t.Fatalf("project-owned row replaced the built-in default: %+v", got)
 	}
 	count := 0
 	for _, profile := range s.Sandboxes() {
 		if profile.ID == DefaultSandboxProfileID {
 			count++
-			if profile.Driver != domain.SandboxDriverDocker {
+			if profile.Driver != domain.SandboxDriverNative {
 				t.Fatalf("catalog exposed the legacy project row as the default: %+v", profile)
 			}
 		}
@@ -151,36 +151,36 @@ func TestProjectSandboxCannotReplacePlatformDefault(t *testing.T) {
 
 // The public catalog seed stored generic-docker without the shared flag; it is
 // still the platform fallback for conversation workspaces in every project.
-func TestSeededGenericDockerSandboxIsSharedForConversations(t *testing.T) {
+func TestSeededGenericSandboxIsSharedForConversations(t *testing.T) {
 	s, err := OpenTest()
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
 	seeded := `{"id":"generic-docker","name":"Docker 隔离沙箱","driver":"docker","dockerfile":{"content":"FROM debian"},"readOnlyRootFS":false}`
-	if err := s.DB.Table("sandboxes").Where("id = ?", GenericDockerSandboxID).Update("payload", seeded).Error; err != nil {
+	if err := s.DB.Table("sandboxes").Where("id = ?", GenericSandboxID).Update("payload", seeded).Error; err != nil {
 		t.Fatal(err)
 	}
-	profile, ok := s.Sandbox(GenericDockerSandboxID)
-	if !ok || !profile.Shared {
+	profile, ok := s.Sandbox(GenericSandboxID)
+	if !ok || !profile.Shared || profile.Driver != domain.SandboxDriverNative {
 		t.Fatalf("seeded generic-docker is not shared: %+v", profile)
 	}
-	if got, err := s.ResolveConversationSandbox("any-project", ""); err != nil || got.ID != GenericDockerSandboxID {
+	if got, err := s.ResolveConversationSandbox("any-project", ""); err != nil || got.ID != GenericSandboxID {
 		t.Fatalf("default conversation sandbox = %+v, %v", got, err)
 	}
 	found := false
 	for _, candidate := range s.ConversationSandboxes("any-project") {
-		found = found || candidate.ID == GenericDockerSandboxID
+		found = found || candidate.ID == GenericSandboxID
 	}
 	if !found {
 		t.Fatal("generic-docker missing from the project's conversation sandboxes")
 	}
 }
 
-// Conversation workspaces run in Docker, in the execution machine's native
-// lightweight sandbox, or on the machine a local sandbox is bound to. A stored
-// local row that lost its binding is refused instead of running unbound.
-func TestConversationSandboxAcceptsDockerNativeAndBoundLocal(t *testing.T) {
+// Conversation workspaces run in the execution machine's native lightweight
+// sandbox, or on the machine a local sandbox is bound to. A stored local row
+// that lost its binding is refused instead of running unbound.
+func TestConversationSandboxAcceptsNativeAndBoundLocal(t *testing.T) {
 	s, err := OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -198,7 +198,7 @@ func TestConversationSandboxAcceptsDockerNativeAndBoundLocal(t *testing.T) {
 	if err := s.DB.Table("sandboxes").Create(map[string]any{"id": "cs-legacy", "name": "Legacy", "payload": `{"id":"cs-legacy","name":"Legacy","projectId":"p","driver":"local","runnerId":"runner-1"}`}).Error; err != nil {
 		t.Fatal(err)
 	}
-	for id, ok := range map[string]bool{"cs-native": true, "cs-bwrap": true, GenericDockerSandboxID: true, "cs-legacy": true, "cs-other": false} {
+	for id, ok := range map[string]bool{"cs-native": true, "cs-bwrap": true, GenericSandboxID: true, "cs-legacy": true, "cs-other": false} {
 		if _, err := s.ConversationSandbox("p", id); (err == nil) != ok {
 			t.Fatalf("ConversationSandbox(%s) err=%v, want ok=%v", id, err, ok)
 		}

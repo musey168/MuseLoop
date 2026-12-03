@@ -24,11 +24,10 @@ func chatSandboxFixture(t *testing.T) (*assistantHandlers, domain.User, *AgentTo
 	t.Helper()
 	h, user := workbenchFixture(t)
 	h.engine = engine.New(h.repo, runtime.NewManager(t.TempDir()))
-	recipe := &domain.SandboxDockerfile{Content: "FROM alpine:3.20\n"}
 	for _, profile := range []domain.SandboxProfile{
-		{ID: "business", Name: "Business", ProjectID: "workbench", Driver: "docker", Dockerfile: recipe},
-		{ID: "shared", Name: "Shared", ProjectID: "other", Shared: true, Driver: "docker", Dockerfile: recipe},
-		{ID: "private", Name: "Private", ProjectID: "other", Driver: "docker", Dockerfile: recipe},
+		{ID: "business", Name: "Business", ProjectID: "workbench", Driver: domain.SandboxDriverNative},
+		{ID: "shared", Name: "Shared", ProjectID: "other", Shared: true, Driver: domain.SandboxDriverNative},
+		{ID: "private", Name: "Private", ProjectID: "other", Driver: domain.SandboxDriverNative},
 	} {
 		if err := h.repo.PutSandbox(profile); err != nil {
 			t.Fatal(err)
@@ -65,15 +64,15 @@ func TestConversationSandboxSelectionFreezesIndependentWorkspace(t *testing.T) {
 	if !run.IsWorkspace() || run.WorkflowID != domain.ConversationWorkspaceWorkflowID || run.WorkflowSnapshot.CollaborationMode != "" || run.Status != "waiting" || len(run.Nodes) != 0 {
 		t.Fatalf("not an independent idle workspace: %+v", run)
 	}
-	if run.WorkflowSnapshot.SandboxProfileID != "business" || run.WorkflowSnapshot.SandboxSnapshot.Profile.Driver != "docker" {
+	if run.WorkflowSnapshot.SandboxProfileID != "business" || run.WorkflowSnapshot.SandboxSnapshot.Profile.Driver != domain.SandboxDriverNative {
 		t.Fatalf("wrong environment: %+v", run.WorkflowSnapshot.SandboxSnapshot)
 	}
-	frozen := run.WorkflowSnapshot.SandboxSnapshot.Dockerfile.Content
+	frozen := run.WorkflowSnapshot.SandboxSnapshot.Profile.Name
 	business, _ := h.repo.Sandbox("business")
-	business.Dockerfile = &domain.SandboxDockerfile{Content: "FROM busybox:1.36\n"}
+	business.Name = "Business renamed"
 	_ = h.repo.PutSandbox(business)
 	again, reused, err := open("")
-	if err != nil || !reused || again.ID != run.ID || again.WorkflowSnapshot.SandboxProfileID != "business" || again.WorkflowSnapshot.SandboxSnapshot.Dockerfile.Content != frozen {
+	if err != nil || !reused || again.ID != run.ID || again.WorkflowSnapshot.SandboxProfileID != "business" || again.WorkflowSnapshot.SandboxSnapshot.Profile.Name != frozen {
 		t.Fatalf("frozen environment changed: %+v %v", again, err)
 	}
 	// The preference only applies to workspaces opened later.
@@ -125,13 +124,14 @@ func TestConversationSandboxPreferenceGuidesTheAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	description = gateway.workspaceOpenDescriptorFor(s).Description
-	native := repo.TestNativeSandboxID
-	if !strings.Contains(description, "倾向 native 沙箱") || !strings.Contains(description, "没有特殊要求时用 "+native) ||
-		strings.Index(description, "- "+native+"：") > strings.Index(description, "- business：") {
+	// Every profile is native now, so the shared default profile leads.
+	preferred := repo.DefaultSandboxProfileID
+	if !strings.Contains(description, "倾向 native 沙箱") || !strings.Contains(description, "没有特殊要求时用 "+preferred) ||
+		strings.Index(description, "- "+preferred+"：") > strings.Index(description, "- business：") {
 		t.Fatalf("preferred sandbox not offered first: %s", description)
 	}
 	bound, err := gateway.bindConversationWorkspace(context.Background(), s, workspaceOpenChoice{})
-	if err != nil || bound.Run.WorkflowSnapshot.SandboxProfileID != native {
+	if err != nil || bound.Run.WorkflowSnapshot.SandboxProfileID != preferred {
 		t.Fatalf("default environment ignores the preference: %+v %v", bound.Run.WorkflowSnapshot, err)
 	}
 	s.ChatSessionID, s.workspaceRunID = "explicit-chat", ""
@@ -153,7 +153,7 @@ func TestConversationSandboxPreferenceGuidesTheAgent(t *testing.T) {
 	}
 	t.Setenv("PATH", t.TempDir()) // A Compose installation lacks a native sandbox binary.
 	s.ExecutionRunnerID = ""
-	s.ChatSessionID, s.workspaceRunID = "docker-fallback-chat", ""
+	s.ChatSessionID, s.workspaceRunID = "fallback-chat", ""
 	if err := h.repo.PutAssistantSession(user.ID, domain.AssistantSession{ID: s.ChatSessionID, ProjectID: s.ProjectID}); err != nil {
 		t.Fatal(err)
 	}

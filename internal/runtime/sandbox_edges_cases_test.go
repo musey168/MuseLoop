@@ -12,8 +12,6 @@ import (
 
 type cvRManagedInner struct {
 	workspace string
-	recreated int
-	bound     int
 }
 
 func (s *cvRManagedInner) ID() string                  { return "inner" }
@@ -22,9 +20,7 @@ func (s *cvRManagedInner) Close(context.Context) error { return nil }
 func (s *cvRManagedInner) Exec(context.Context, CommandSpec, EventSink) (string, error) {
 	return "ok", nil
 }
-func (s *cvRManagedInner) Recreate(context.Context) error      { s.recreated++; return nil }
-func (s *cvRManagedInner) BindWorkspace(context.Context) error { s.bound++; return nil }
-func (s *cvRManagedInner) IsolationEnv() map[string]string     { return map[string]string{"INNER": "1"} }
+func (s *cvRManagedInner) IsolationEnv() map[string]string { return map[string]string{"INNER": "1"} }
 
 func TestProcessSandboxExecAndClose(t *testing.T) {
 	workspace := t.TempDir()
@@ -53,12 +49,6 @@ func TestManagedSandboxForwardersAndDetach(t *testing.T) {
 	if sb.Driver() != "" || sb.IsolationEnv()["INNER"] != "1" {
 		t.Fatal("forwarded metadata")
 	}
-	if err := sb.Recreate(context.Background()); err != nil || inner.recreated != 1 {
-		t.Fatal("recreate")
-	}
-	if err := sb.BindWorkspace(context.Background()); err != nil || inner.bound != 1 {
-		t.Fatal("bind")
-	}
 	if err := sb.Detach(); err != nil {
 		t.Fatal(err)
 	}
@@ -66,54 +56,9 @@ func TestManagedSandboxForwardersAndDetach(t *testing.T) {
 		t.Fatal(err)
 	}
 	plain := &managedSandbox{Sandbox: &localSandbox{id: "l", workspace: t.TempDir()}, slots: make(chan struct{}, 1)}
-	if err := plain.Recreate(context.Background()); err != nil {
+	if err := plain.Detach(); err != nil {
 		t.Fatal(err)
 	}
-	if err := plain.BindWorkspace(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestAgentStateMountsAndDockerManagerReclaim(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	state := filepath.Join(home, ".cvR")
-	if err := os.MkdirAll(state, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(home, "auth.json"), []byte("{}"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	args, err := dockerAgentStateMountRequirements(SandboxRequirements{CLIStates: []CLIStateRequirement{{Directory: ".cvR", Files: []string{"auth.json", "missing"}}}})
-	if err != nil || len(args) != 4 {
-		t.Fatalf("args=%v err=%v", args, err)
-	}
-	if err := os.WriteFile(filepath.Join(home, "not-dir"), []byte("x"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := dockerAgentStateMountRequirements(SandboxRequirements{CLIStates: []CLIStateRequirement{{Directory: "not-dir"}}}); err == nil {
-		t.Fatal("state file accepted as directory")
-	}
-
-	workspace := filepath.Join(t.TempDir(), "run-one")
-	if err := os.MkdirAll(workspace, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	cvRInstallFakeDocker(t, workspace)
-	dockerIdentity, err := ReadSandboxEnvironmentIdentity(context.Background(), &dockerSandbox{name: "box", workspace: workspace})
-	if err != nil || !strings.HasPrefix(dockerIdentity, "docker:") {
-		t.Fatalf("docker identity=%q err=%v", dockerIdentity, err)
-	}
-	m := NewManager(filepath.Dir(workspace))
-	idle, err := m.RunsWithIdleDockerSandbox(context.Background(), []string{filepath.Base(workspace), "absent"})
-	if err != nil || len(idle) != 1 {
-		t.Fatalf("idle=%v err=%v", idle, err)
-	}
-	removed, err := m.ReclaimDockerSandboxes(context.Background(), nil)
-	if err != nil || removed != 1 {
-		t.Fatalf("removed=%d err=%v", removed, err)
-	}
-	m.DiscardRunContainer(context.Background(), filepath.Base(workspace))
 }
 
 func TestSandboxTerminalCommandsAcrossDrivers(t *testing.T) {
@@ -138,13 +83,6 @@ func TestSandboxTerminalCommandsAcrossDrivers(t *testing.T) {
 	if cmd, home, err = sandboxTerminalCommand(context.Background(), process); err != nil || cmd == nil || home == "" {
 		t.Fatalf("process cmd=%+v home=%q err=%v", cmd, home, err)
 	}
-	_ = removeTerminalHome(home)
-	cvRInstallFakeDocker(t, workspace)
-	docker := &dockerSandbox{id: "docker", name: "box", workspace: workspace, started: true}
-	if cmd, home, err = sandboxTerminalCommand(context.Background(), docker); err != nil || cmd == nil || home == "" {
-		t.Fatalf("docker cmd=%+v home=%q err=%v", cmd, home, err)
-	}
-	sandboxTerminalCleanup(docker, home)
 	_ = removeTerminalHome(home)
 	managed := &managedSandbox{Sandbox: local, workspace: workspace, credentials: RunCredentials{GitHTTPCredentials: testHTTPSCredentials("token")}, slots: make(chan struct{}, 1)}
 	if cmd, home, err = sandboxTerminalCommand(context.Background(), managed); err != nil || cmd == nil || home == "" {

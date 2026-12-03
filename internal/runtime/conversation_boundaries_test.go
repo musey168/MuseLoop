@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"context"
 	"strings"
 	"testing"
 )
@@ -50,38 +49,6 @@ func TestConversationAssetFilesAndRewrites(t *testing.T) {
 		if allowed != c.allowed || rewrite != c.rewrite {
 			t.Errorf("ConversationAsset(%q) = %v/%v, want %v/%v", c.rel, allowed, rewrite, c.allowed, c.rewrite)
 		}
-	}
-}
-
-func TestConversationDockerAccessRejectsUnsafeOverrides(t *testing.T) {
-	for _, c := range []struct{ host, network string }{
-		{"evil/host", "net"},
-		{`evil\host`, "net"},
-		{"host\nx", "net"},
-		{"host", "ne\rt"},
-	} {
-		t.Setenv("AGENTFLOW_CONVERSATION_RELAY_HOST", c.host)
-		t.Setenv("AGENTFLOW_CONVERSATION_DOCKER_NETWORK", c.network)
-		if _, _, err := conversationDockerAccess(context.Background()); err == nil {
-			t.Errorf("host %q network %q accepted", c.host, c.network)
-		}
-	}
-	t.Setenv("AGENTFLOW_CONVERSATION_RELAY_HOST", " relay.internal ")
-	t.Setenv("AGENTFLOW_CONVERSATION_DOCKER_NETWORK", " loopforge ")
-	host, network, err := conversationDockerAccess(context.Background())
-	if err != nil || host != "relay.internal" || network != "loopforge" {
-		t.Fatalf("explicit overrides = %q %q %v", host, network, err)
-	}
-}
-
-func TestConversationSetupOutputKeepsTail(t *testing.T) {
-	if got := conversationSetupOutput([]byte("  short failure \n")); got != "short failure" {
-		t.Fatalf("short output = %q", got)
-	}
-	long := strings.Repeat("a", 5000) + strings.Repeat("b", 2990) + " tail-error"
-	got := conversationSetupOutput([]byte(long))
-	if len(got) != 3000 || !strings.HasSuffix(got, "tail-error") || !strings.HasPrefix(got, "bbb") {
-		t.Fatalf("long output kept %d bytes: %q…", len(got), got[:20])
 	}
 }
 

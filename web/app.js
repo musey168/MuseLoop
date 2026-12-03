@@ -2084,7 +2084,7 @@ function restoredView(){
   const titles=viewTitles();
   const hash=(location.hash||'').replace(/^#\/?/,'').split(/[/?]/)[0];
   if(hash==='access')return 'guide';
-  if(['assets','dockerfiles','environments'].includes(hash))return 'sandboxes';
+  if(hash==='assets')return 'sandboxes';
   if(hash==='playbooks')return 'sops';
   if(hash==='management')return 'settings';
   if(titles[hash])return hash;
@@ -2315,7 +2315,7 @@ function switchView(name){
   const titles=viewTitles();
   if(name==='dashboard')name='collaboration';
   if(name==='access')name='guide';
-  if(['assets','dockerfiles','environments'].includes(name))name='sandboxes';
+  if(name==='assets')name='sandboxes';
   if(name==='playbooks')name='sops';
   if(name==='management')name='settings';
   const assetViews=['rules','skills','sandboxes'];

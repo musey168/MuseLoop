@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -20,13 +19,12 @@ import (
 // in its HOME; only the manager's issuer response may reach the host.
 func TestManagedLoginRuntimePaths(t *testing.T) {
 	if os.Getenv("LOOPFORGE_PROBE_AUTH_SANDBOXES") != "1" {
-		t.Skip("opt in to real native/Docker sandboxes with fake credentials")
+		t.Skip("opt in to real native sandboxes with fake credentials")
 	}
-	t.Setenv("AGENTFLOW_ISOLATED_IMAGE", "python:3.13-alpine")
 	t.Setenv("AGENTFLOW_RUNTIME_CLI_DIR", "")
 	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "")
 	for _, provider := range []string{"codex", "claude-code"} {
-		for _, driver := range []string{"native", "docker"} {
+		for _, driver := range []string{"native"} {
 			for _, mode := range []string{"conversation", "sop"} {
 				t.Run(provider+"/"+driver+"/"+mode, func(t *testing.T) {
 					ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
@@ -62,35 +60,17 @@ func TestManagedLoginRuntimePaths(t *testing.T) {
 					nativeRunnerLogins = &runnerLoginManager{stateDir: t.TempDir(), refresh: func(context.Context, string, []byte) ([]byte, error) { exchanges.Add(1); return renewed, nil }}
 					defer func() { nativeRunnerLogins = previous }()
 					profile := domain.SandboxProfile{Driver: driver}
-					dockerfile := domain.DockerfileDefinition{Content: IsolatedDockerfile}
-					binary := fixturePath
-					if driver == "docker" {
-						binary = "/workspace/fake-cli"
-					}
-					command := CommandSpec{Provider: provider, Argv: []string{binary, "task prompt"}, environment: commandEnv}
+					command := CommandSpec{Provider: provider, Argv: []string{fixturePath, "task prompt"}, environment: commandEnv}
 					var out string
 					if mode == "conversation" {
 						pool := &ConversationProcessPool{}
-						spec := &domain.RunnerSandboxSpec{Profile: profile, Dockerfile: &dockerfile}
+						spec := &domain.RunnerSandboxSpec{Profile: profile}
 						factory := func(ctx context.Context, _ string) (Sandbox, func(), error) {
-							sb, err := OpenRemoteSandbox(ctx, fmt.Sprintf("auth-conversation-%d", time.Now().UnixNano()), workspace, profile, SandboxRequirements{ConversationRoot: root}, SandboxResources{Dockerfile: dockerfile})
+							sb, err := OpenRemoteSandbox(ctx, fmt.Sprintf("auth-conversation-%d", time.Now().UnixNano()), workspace, profile, SandboxRequirements{ConversationRoot: root})
 							if err != nil {
 								return nil, nil, err
 							}
-							release := func() { _ = sb.Close(context.Background()) }
-							if docker, ok := sb.(*dockerSandbox); ok {
-								if err := docker.BindWorkspace(ctx); err != nil {
-									release()
-									return nil, nil, err
-								}
-								// Install only this harmless fixture in the disposable container.
-								out, err := exec.CommandContext(ctx, "docker", "exec", "--user", "0:0", docker.name, "cp", "/workspace/fake-cli", "/usr/local/bin/"+conversationBinary(provider)).CombinedOutput()
-								if err != nil {
-									release()
-									return nil, nil, fmt.Errorf("fixture install: %w: %s", err, out)
-								}
-							}
-							return sb, release, nil
+							return sb, func() { _ = sb.Close(context.Background()) }, nil
 						}
 						started, err := pool.Handle(ctx, root, workspace, spec, ConversationProcessRequest{Operation: "start", Command: &ConversationCommand{
 							Argv: command.Argv, Provider: provider, Environment: commandEnv, Bindings: []CredentialBinding{login.binding}, RunnerLogin: true}}, nil, factory)
@@ -116,19 +96,11 @@ func TestManagedLoginRuntimePaths(t *testing.T) {
 							}
 						}
 					} else {
-						requirements := ProviderRequirements(provider)
-						requirements.RunnerLoginRelay = driver == "docker" && provider == "codex"
-						sb, err := OpenRemoteSandbox(ctx, fmt.Sprintf("auth-%d", time.Now().UnixNano()), workspace, profile, requirements, SandboxResources{Dockerfile: dockerfile})
+						sb, err := OpenRemoteSandbox(ctx, fmt.Sprintf("auth-%d", time.Now().UnixNano()), workspace, profile, ProviderRequirements(provider))
 						if err != nil {
 							t.Fatal(err)
 						}
 						defer sb.Close(context.Background())
-						if docker, ok := sb.(*dockerSandbox); ok {
-							// LOOP workspace preparation may start the container before the CLI has a login lease.
-							if err := docker.BindWorkspace(ctx); err != nil {
-								t.Fatal(err)
-							}
-						}
 						env, cleanup, err := PrepareRunnerSandboxLogin(sb, provider, "run", "node")
 						if err != nil {
 							t.Fatal(err)

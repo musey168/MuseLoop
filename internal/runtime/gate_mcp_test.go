@@ -5,7 +5,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	goruntime "runtime"
 	"strings"
 	"testing"
 	"time"
@@ -20,7 +19,7 @@ func TestGateMCPSubmitWritesStructuredResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	resultPath := ".agentflow/gate-results/review/attempt-1.json"
-	server, err := materializeGateMCP(workspace, configRoot, ".agentflow/config/reviewer/gate-mcp", resultPath, "local")
+	server, err := materializeGateMCP(workspace, configRoot, ".agentflow/config/reviewer/gate-mcp", resultPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,34 +117,6 @@ func TestMockGateResultSupportsRealisticDetails(t *testing.T) {
 	}
 	if result.Findings[0].Severity != "warning" || !strings.Contains(result.Findings[0].Evidence, "30 天") {
 		t.Fatalf("finding=%+v", result.Findings[0])
-	}
-}
-
-func TestMaterializeGateMCPSelectsLinuxForDocker(t *testing.T) {
-	dir := t.TempDir()
-	pattern := filepath.Join(dir, "agentflow-gate-mcp-{os}-{arch}")
-	host := expandPlatformPath(pattern, goruntime.GOOS, goruntime.GOARCH)
-	linux := expandPlatformPath(pattern, "linux", goruntime.GOARCH)
-	if err := os.WriteFile(host, []byte("host"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(linux, []byte("linux"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("AGENTFLOW_GATE_MCP_BINARY", pattern)
-	configRoot := filepath.Join(dir, "config")
-	if err := os.MkdirAll(configRoot, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := materializeGateMCP(dir, configRoot, ".agentflow/config/reviewer/gate-mcp", "result.json", "docker"); err != nil {
-		t.Fatal(err)
-	}
-	raw, err := os.ReadFile(filepath.Join(configRoot, "gate-mcp"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(raw) != "linux" {
-		t.Fatalf("docker gate helper = %q, want linux artifact", raw)
 	}
 }
 

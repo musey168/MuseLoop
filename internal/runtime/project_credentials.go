@@ -28,10 +28,7 @@ func WithProjectCredentialEnv(ctx context.Context, env map[string]string) contex
 func projectCommandEnvironment(ctx context.Context, command CommandSpec, profile map[string]string) (CommandSpec, error) {
 	env, _ := ctx.Value(projectCredentialEnvKey{}).(map[string]string)
 	if command.Provider == AgentCLIDeepSeek {
-		var keys []string
-		if !command.NetworkIsolated {
-			keys = slices.Sorted(maps.Keys(env))
-		}
+		keys := slices.Sorted(maps.Keys(env))
 		// Replace an inherited marker even when the invocation has no bindings.
 		command.environment = mergeEnvironmentMaps(command.environment, map[string]string{
 			dshProjectCredentialKeysEnv: strings.Join(keys, ","),
@@ -57,7 +54,7 @@ func projectCommandEnvironment(ctx context.Context, command CommandSpec, profile
 		}
 	}
 	command.projectCredentialEnv = env
-	if command.Provider == "codex" && !command.NetworkIsolated {
+	if command.Provider == "codex" {
 		command.Argv = withCodexProjectCredentialEnv(command.Argv, env)
 	}
 	if command.environment["OTEL_LOG_TOOL_DETAILS"] != "" {

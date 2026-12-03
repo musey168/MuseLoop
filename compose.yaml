@@ -2,13 +2,11 @@ name: loopforge
 services:
   platform:
     profiles: [platform]
-    # Published release stack: never builds. Bump the pinned tag (here and in
-    # AGENTFLOW_ISOLATED_IMAGE) with each release; source builds use compose.dev.yaml.
+    # Published release stack: never builds. Bump the pinned tag here with
+    # each release; source builds use compose.dev.yaml.
     image: ${LOOPFORGE_IMAGE:-ghcr.io/tencent/loopforge:0.4.3}
     ports:
       - "${LOOPFORGE_BIND:-0.0.0.0}:${AGENTFLOW_HTTP_PORT:-8090}:8080"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     environment:
       AGENTFLOW_HTTP_PORT: 8080
       AGENTFLOW_DATA_DIR: ${LOOPFORGE_DATA_DIR}
@@ -41,16 +39,9 @@ services:
       AGENTFLOW_EVOLUTION_AUTO_ENABLED: ${AGENTFLOW_EVOLUTION_AUTO_ENABLED:-false}
       AGENTFLOW_PREVIEW_PUBLIC_URL: ${AGENTFLOW_PREVIEW_PUBLIC_URL:-}
       AGENTFLOW_PLATFORM_MCP_URL: ${AGENTFLOW_PLATFORM_MCP_URL:-http://platform:8080}
-      AGENTFLOW_DOCKER_NETWORK: ${COMPOSE_PROJECT_NAME:-loopforge}_default
-      AGENTFLOW_DOCKER_SANDBOX_CPU_MILLICORES: ${AGENTFLOW_DOCKER_SANDBOX_CPU_MILLICORES:-}
-      AGENTFLOW_DOCKER_SANDBOX_MEMORY_MIB: ${AGENTFLOW_DOCKER_SANDBOX_MEMORY_MIB:-}
-      AGENTFLOW_DOCKER_SANDBOX_STORAGE_MIB: ${AGENTFLOW_DOCKER_SANDBOX_STORAGE_MIB:-}
-      AGENTFLOW_DOCKER_SANDBOX_PIDS: ${AGENTFLOW_DOCKER_SANDBOX_PIDS:-}
-      AGENTFLOW_ISOLATED_IMAGE: ${LOOPFORGE_IMAGE:-ghcr.io/tencent/loopforge:0.4.3}
       LOOPFORGE_OFFLINE: ${LOOPFORGE_OFFLINE:-0}
       LOOPFORGE_RELEASE_CHECK: ${LOOPFORGE_RELEASE_CHECK:-1}
       AGENTFLOW_BROWSER: ${AGENTFLOW_BROWSER:-}
-      AGENTFLOW_BROWSER_IMAGE: ${AGENTFLOW_BROWSER_IMAGE:-}
       AGENTFLOW_WORKSPACE_IDLE_TIMEOUT: ${AGENTFLOW_WORKSPACE_IDLE_TIMEOUT:-1h}
       HOME: ${LOOPFORGE_DATA_DIR:?Run scripts/configure.sh first}/home
       AGENTFLOW_RUNNER_BINARY: /app/bin/agentflow-runner-{os}-{arch}
@@ -60,10 +51,8 @@ services:
     command: ["-workspaces", "${LOOPFORGE_DATA_DIR}/workspaces"]
     volumes:
       - platform-data:/data
-      # Docker sandboxes bind workspace paths on the host, so the data
-      # directory keeps the same absolute path inside the container.
+      # Workspaces, CLI state and conversation roots persist on the host.
       - ${LOOPFORGE_DATA_DIR}:${LOOPFORGE_DATA_DIR}
-      - ${LOOPFORGE_DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=2).close()"]
       interval: 3s

@@ -214,20 +214,14 @@ func prepareRepository(ctx context.Context, workspace string, repository domain.
 			watch.Stall = 0
 		}
 		// Clone into the existing directory (`.`) so git cannot unlink and
-		// recreate `workspace`. That inode is the Docker bind-mount source.
+		// recreate `workspace`, which another process may still hold.
 		args = append(args, "--", cloneRemoteForGit(ctx, remote), ".")
 		if _, err := gitwork.Watch(ctx, workspace, watch, args...); err != nil {
 			return fmt.Errorf("git clone: %w", err)
 		}
 		return nil
 	}
-	// Docker bind-mounts this directory. Replacing it (RemoveAll + MkdirAll)
-	// changes the inode; runc then rejects `docker exec -w /workspace`.
-	reset := resetCloneDestination
-	if liveDockerSandbox(workspace) {
-		reset = func(string) error { return nil }
-	}
-	if err := reset(workspace); err != nil {
+	if err := resetCloneDestination(workspace); err != nil {
 		return err
 	}
 	if err := clone(baseBranch, true); err != nil {
@@ -240,21 +234,21 @@ func prepareRepository(ctx context.Context, workspace string, repository domain.
 		if gitwork.UsesSSH(ctx) && !localIsGit {
 			return err
 		}
-		if clearErr := reset(workspace); clearErr != nil {
+		if clearErr := resetCloneDestination(workspace); clearErr != nil {
 			return clearErr
 		}
 		if retryErr := clone(baseBranch, false); retryErr != nil {
 			if gitwork.UsesSSH(ctx) {
 				return retryErr // An SSH checkout never initializes a remote branch.
 			}
-			if seeded, seedErr := seedEmptyRepository(ctx, workspace, cloneRemoteForGit(ctx, remote), repository.DefaultBranch, baseBranch, reset); seeded {
+			if seeded, seedErr := seedEmptyRepository(ctx, workspace, cloneRemoteForGit(ctx, remote), repository.DefaultBranch, baseBranch, resetCloneDestination); seeded {
 				if seedErr != nil {
 					return seedErr
 				}
 			} else if !shouldSeedIntegrateBranch(repository, baseBranch) {
 				return err
 			} else {
-				if mk := reset(workspace); mk != nil {
+				if mk := resetCloneDestination(workspace); mk != nil {
 					return mk
 				}
 				seed := strings.TrimSpace(repository.DefaultBranch)
@@ -265,7 +259,7 @@ func prepareRepository(ctx context.Context, workspace string, repository domain.
 					return err
 				}
 				if pub := publishIntegrateBranch(ctx, workspace, baseBranch); pub != nil {
-					if clearErr := reset(workspace); clearErr != nil {
+					if clearErr := resetCloneDestination(workspace); clearErr != nil {
 						return clearErr
 					}
 					if retry := clone(baseBranch, false); retry != nil {
@@ -393,22 +387,11 @@ func seedEmptyRepository(ctx context.Context, workspace, remote, defaultBranch, 
 	return true, nil
 }
 
-func liveDockerSandbox(workspace string) bool {
-	workspace = filepath.Clean(workspace)
-	if workspace == "" || workspace == "." {
-		return false
-	}
-	name := "agentflow-" + filepath.Base(workspace)
-	return exec.Command("docker", "inspect", name).Run() == nil
-}
-
 // resetCloneDestination makes workspace an empty directory without replacing
-// it, so a Docker bind-mount of the same path stays valid.
+// it, so a path another process already holds stays valid.
 func resetCloneDestination(workspace string) error {
 	info, err := os.Stat(workspace)
 	if os.IsNotExist(err) {
-		// Docker create is delayed until the first Exec, after clone. A missing
-		// workspace here is the first checkout, not a live bind-mount.
 		if err := os.MkdirAll(workspace, 0o700); err != nil {
 			return fmt.Errorf("create workspace: %w", err)
 		}

@@ -24,17 +24,17 @@ func TestAutomaticSOPSandboxUsesEachProjectsToolchain(t *testing.T) {
 	if _, err := store.UpdateUserCredentials(1, repo.UserCredentialUpdate{CodeBuddyAPIKey: key}); err != nil {
 		t.Fatal(err)
 	}
-	projects := []struct{ id, name, toolchain, image string }{
-		{"python-app", "Python Project", "Python 3.12 and uv", "python:3.12"},
-		{"java-app", "Java Project", "JDK 21 and Maven", "eclipse-temurin:21"},
+	projects := []struct{ id, name, toolchain string }{
+		{"python-app", "Python Project", "Python 3.12 and uv"},
+		{"java-app", "Java Project", "JDK 21 and Maven"},
 	}
 	for _, project := range projects {
 		if err := store.PutProject(domain.Project{ID: project.id, Key: project.id, Name: project.name, OwnerID: 1, Description: project.toolchain}); err != nil {
 			t.Fatal(err)
 		}
 		if err := store.PutSandbox(domain.SandboxProfile{
-			ID: project.id + "-box", Name: project.name, ProjectID: project.id, Driver: domain.SandboxDriverDocker,
-			Toolchain: project.toolchain, Dockerfile: &domain.SandboxDockerfile{Content: "FROM " + project.image},
+			ID: project.id + "-box", Name: project.name, ProjectID: project.id, Driver: domain.SandboxDriverNative,
+			Toolchain:   project.toolchain,
 			Environment: map[string]string{"TEST_TOKEN": "environment-value-must-stay-private"},
 		}); err != nil {
 			t.Fatal(err)
@@ -46,7 +46,7 @@ func TestAutomaticSOPSandboxUsesEachProjectsToolchain(t *testing.T) {
 for arg in "$@"; do input=$arg; done
 if [ "$input" = -- ]; then input=$(cat); fi
 case "$input" in
-  *environment-value-must-stay-private*|*selector-test-model-key*|*'FROM '*) exit 2 ;;
+  *environment-value-must-stay-private*|*selector-test-model-key*) exit 2 ;;
   *python-app-box*java-app-box*|*java-app-box*python-app-box*) exit 3 ;;
   *python-app-box*'Python 3.12 and uv'*) id=python-app-box ;;
   *java-app-box*'JDK 21 and Maven'*) id=java-app-box ;;
@@ -84,8 +84,8 @@ printf '{"type":"result","result":"{\\"sandboxProfileId\\":\\"%s\\"}"}\n' "$id"
 			run.ID = task.RunID
 		}
 		run = requestJSON[domain.Run](t, api, http.MethodGet, "/api/runs/"+run.ID, nil, http.StatusOK)
-		if run.WorkflowSnapshot.SandboxProfileID != want || run.WorkflowSnapshot.SandboxSnapshot == nil || run.WorkflowSnapshot.SandboxSnapshot.Dockerfile == nil ||
-			run.WorkflowSnapshot.SandboxSnapshot.Dockerfile.Content != "FROM "+project.image {
+		if run.WorkflowSnapshot.SandboxProfileID != want || run.WorkflowSnapshot.SandboxSnapshot == nil ||
+			run.WorkflowSnapshot.SandboxSnapshot.Profile.Toolchain != project.toolchain {
 			t.Fatalf("project %s selected %q, want %q", project.id, run.WorkflowSnapshot.SandboxProfileID, want)
 		}
 		if len(run.Events) != 1 || run.Events[0].Type != domain.RunEventSandboxSelected || run.Events[0].Message != "Agent 选择沙箱 "+want {

@@ -14,7 +14,7 @@ func TestAcquireRunInSharesWorkspaceWithOwnLock(t *testing.T) {
 	root := t.TempDir()
 	m := NewManager(root)
 	profile := domain.SandboxProfile{ID: "local", Driver: "local"}
-	parent, err := m.AcquireRun(context.Background(), "run-parent", profile, SandboxRequirements{}, RunCredentials{}, SandboxResources{})
+	parent, err := m.AcquireRun(context.Background(), "run-parent", profile, SandboxRequirements{}, RunCredentials{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,7 +22,7 @@ func TestAcquireRunInSharesWorkspaceWithOwnLock(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(parent.Workspace(), "pre.txt"), []byte("pre"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	child, err := m.AcquireRunIn(context.Background(), "run-child", "run-parent", profile, SandboxRequirements{}, RunCredentials{}, SandboxResources{})
+	child, err := m.AcquireRunIn(context.Background(), "run-child", "run-parent", profile, SandboxRequirements{}, RunCredentials{})
 	if err != nil {
 		t.Fatal(err)
 	}
