@@ -105,7 +105,7 @@ cmd="${1:--d}"
 shift || true
 case "$cmd" in
   up|-d|detach) bash scripts/install.sh ;;
-  dev) LOOPFORGE_BUILD_FROM_SOURCE=1 bash scripts/install.sh ;;
+  dev) MUSELOOP_BUILD_FROM_SOURCE=1 bash scripts/install.sh ;;
   release)
     [[ -f .env ]] && python3 - <<'PY'
 import pathlib,re
@@ -122,7 +122,7 @@ PY
     lock_compose_upgrade
     bash scripts/configure.sh --project-credential-key
     # An exported empty value would override the configured key in Compose.
-    [[ -n "${AGENTFLOW_PROJECT_CREDENTIAL_KEY:-}" ]] || unset AGENTFLOW_PROJECT_CREDENTIAL_KEY
+    [[ -n "${MUSELOOP_PROJECT_CREDENTIAL_KEY:-}" ]] || unset MUSELOOP_PROJECT_CREDENTIAL_KEY
     if offline_install_enabled; then
       require_offline_images
     else

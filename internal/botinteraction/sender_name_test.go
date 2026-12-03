@@ -1,8 +1,8 @@
 package botinteraction
 
 import (
-	"agentflow/internal/domain"
 	"encoding/json"
+	"museloop/internal/domain"
 	"strings"
 	"testing"
 )

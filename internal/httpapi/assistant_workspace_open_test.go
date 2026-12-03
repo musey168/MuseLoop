@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/notification"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/notification"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 
 	"github.com/gin-gonic/gin"
 )

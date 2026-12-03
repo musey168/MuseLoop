@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 // A platform-mode conversation pinned to a runner that does not have the

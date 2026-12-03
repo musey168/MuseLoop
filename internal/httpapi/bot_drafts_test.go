@@ -1,12 +1,12 @@
 package httpapi
 
 import (
-	"agentflow/internal/botinteraction"
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/tracker"
 	"context"
 	"encoding/json"
+	"museloop/internal/botinteraction"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/tracker"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -29,7 +29,7 @@ func confirmModeFixture(t *testing.T) (*repo.Store, *assistantHandlers, domain.N
 // confirmModeFixtureFor also returns the last full reply text.
 func confirmModeFixtureFor(t *testing.T, channel string) (*repo.Store, *assistantHandlers, domain.NotificationBot, func() string, *string) {
 	t.Helper()
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "bot-draft-test-session-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "bot-draft-test-session-secret")
 	s, h, bot := botFixture(t)
 	bot.WriteApproval = domain.BotWriteConfirm
 	if channel != domain.BotChannelWeCom {

@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/managedcli"
+	"museloop/internal/domain"
+	"museloop/internal/managedcli"
 )
 
 const runnerMaintenanceKey = "runner"

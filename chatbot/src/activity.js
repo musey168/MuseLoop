@@ -460,8 +460,8 @@ export function activityFace(step) {
   if (step.kind === "status")
     return { kind: "status", busy: step.text, done: step.text };
   const tool = (step.tool || "")
-    .replace(/^mcp__agentflow_session__/, "")
-    .replace(/^agentflow__/, "");
+    .replace(/^mcp__museloop_session__/, "")
+    .replace(/^museloop__/, "");
   const name = tool.toLowerCase();
   if (name === "verification")
     return { kind: "verify", busy: "正在验证", done: "已验证" };
@@ -588,7 +588,7 @@ export function activityTarget(step) {
   }
   if (typeof detail !== "string") return "";
   detail = detail.split("\n")[0].trim();
-  if (/mcp__|agentflow__/.test(detail))
+  if (/mcp__|museloop__/.test(detail))
     return "";
   const kind = activityFace(step).kind;
   if (["read", "edit"].includes(kind) && !/\s/.test(detail))

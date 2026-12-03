@@ -35,10 +35,10 @@
 按 `id` 保存。固定环境填写 `sandboxProfileId`。由 Agent 选择时填写 `autoSelectSandbox: true`，沙箱在每次运行启动时决定，实际 ID 保存在 `workflowSnapshot.sandboxProfileId`。`version=0` 时改为 `1`。成功 `200` 返回保存后的 LOOP；revision 冲突返回 `409`，其他校验/存储错误 `400`。`id` 命中通用模板时返回 `409`（通用模板只读）。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X PUT \
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X PUT \
   -H 'Content-Type: application/json' \
   -d '{"id":"wf-dev","name":"研发 LOOP","version":1,"status":"draft","sandboxProfileId":"sandbox-go","nodes":[],"edges":[]}' \
-  "$AGENTFLOW_URL/api/workflows"
+  "$MUSELOOP_URL/api/workflows"
 ```
 
 ### `GET /api/workflows/{id}`
@@ -100,10 +100,10 @@ run 状态通常为 `running|waiting|succeeded|failed|cancelled`。响应中的 
 `projectId` 可选，但给出时必须存在。成功 `201` 返回新 run；执行被禁用 `403`；工作流/参数/引擎错误通常 `400`。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X POST \
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X POST \
   -H 'Content-Type: application/json' \
   -d '{"workflowId":"wf-dev","input":"实现审计日志","projectId":"platform"}' \
-  "$AGENTFLOW_URL/api/runs"
+  "$MUSELOOP_URL/api/runs"
 ```
 
 该接口只启动长任务，不等待完成。保存为 Issue 的工作优先使用 Issue dispatch，以建立 task/issue 关联。
@@ -147,8 +147,8 @@ data: {"run":{...},"telemetryDelta":[...],"logDelta":[...]}
 - 客户端断开即取消订阅；服务端关闭更新通道时流结束。当前不解析 `Last-Event-ID`，重连必须显式传 sequence。
 
 ```bash
-curl -N -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" \
-  "$AGENTFLOW_URL/api/runs/run-1/stream?after=0&logsAfter=0"
+curl -N -u "$MUSELOOP_USER:$MUSELOOP_PASS" \
+  "$MUSELOOP_URL/api/runs/run-1/stream?after=0&logsAfter=0"
 ```
 
 ## 日志、遥测与下载
@@ -185,8 +185,8 @@ curl -N -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" \
 公共响应会裁剪 message，移除 attributes、metrics、tool/modelOperation 详情，并精简 source/context。不存在 `404`，查询错误通常 `400`。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" \
-  "$AGENTFLOW_URL/api/runs/run-1/logs?nodeId=implement&before=500&limit=100"
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" \
+  "$MUSELOOP_URL/api/runs/run-1/logs?nodeId=implement&before=500&limit=100"
 ```
 
 ### `GET /api/runs/{runId}/logs.txt?nodeId={nodeId}`
@@ -200,8 +200,8 @@ Content-Disposition: attachment; filename="run-1-worker-logs.txt"
 省略 `nodeId` 下载所有节点。最多导出 20,000 条，格式为头部注释以及时间、节点、stream、正文。run 不存在 `404`；导出失败通常 `400`。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -OJ \
-  "$AGENTFLOW_URL/api/runs/run-1/logs.txt"
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -OJ \
+  "$MUSELOOP_URL/api/runs/run-1/logs.txt"
 ```
 
 ### `GET /api/runs/{runId}/artifacts/{artifactId}`
@@ -209,8 +209,8 @@ curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -OJ \
 返回制品原始文本内容，`200`。`Content-Type` 为记录的 media type 加 `charset=utf-8`，`Content-Disposition: inline`，并以 SHA-256 设置 `ETag`。`text/markdown`、`application/json` 分别使用 `.md`、`.json` 文件名，其他类型使用 `.txt`。制品不存在返回 `404`。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -OJ \
-  "$AGENTFLOW_URL/api/runs/run-1/artifacts/artifact-1"
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -OJ \
+  "$MUSELOOP_URL/api/runs/run-1/artifacts/artifact-1"
 ```
 
 ## 人工动作
@@ -268,9 +268,9 @@ curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -OJ \
 无需请求字段；可使用空 JSON `{}`。取消 run。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X POST \
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X POST \
   -H 'Content-Type: application/json' -d '{"nodeId":"approval"}' \
-  "$AGENTFLOW_URL/api/runs/run-1/approve"
+  "$MUSELOOP_URL/api/runs/run-1/approve"
 ```
 
 ## Run 评测
@@ -298,9 +298,9 @@ SSE 的 `thought` 事件报告平台阶段，`stage` 依次为 `queued`、`colle
 请求 `{ "evalId":"eval-1", "recommendationIds":["rec-1"] }`。把用户确认的建议合并进**当前** LOOP 或角色，不改这次 run 的冻结 snapshot。通用只读模板会先克隆到项目再改。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X POST \
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X POST \
   -H 'Content-Type: application/json' -d '{"model":"default"}' \
-  "$AGENTFLOW_URL/api/runs/run-1/eval"
+  "$MUSELOOP_URL/api/runs/run-1/eval"
 ```
 
 ## 指标与分析
@@ -322,8 +322,8 @@ curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X POST \
 成功 `200` 返回 `AnalyticsSnapshot`：`filter`、`summary`、`trend`、按 workflow/agent/executor/model/node 的 breakdown、`failures`、`coverage`、`deliveries` 和 `delivery`。`demo` 提供平均 Token、工具成功率、平均人工干预和自动完成率；`runTraces` 提供 `TAPD/Issue → workflow_task_id → run_id → trace_id` 的下钻索引，原始事件继续通过 Run telemetry 分页接口读取。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" \
-  "$AGENTFLOW_URL/api/analytics?projectId=platform&from=2026-09-01T00%3A00%3A00Z"
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" \
+  "$MUSELOOP_URL/api/analytics?projectId=platform&from=2026-09-01T00%3A00%3A00Z"
 ```
 
 ### `GET /api/observability/spec`
@@ -361,10 +361,10 @@ AI 定时任务的 `sessionMode` 为空时每次执行新开一个会话，`fixe
 `id` 为空时生成；`projectId` 默认 `platform`；`intervalSec<30` 时重置为 `300`。更新若不提供 `lastRunAt` 会保留已有最近运行字段。成功 `200` 返回 job；校验/存储错误 `400`。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X POST \
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X POST \
   -H 'Content-Type: application/json' \
   -d '{"name":"自动修线上单","enabled":true,"projectId":"platform","workflowId":"wf-dev","useIssueWorkflow":true,"intervalSec":3600}' \
-  "$AGENTFLOW_URL/api/schedule-jobs"
+  "$MUSELOOP_URL/api/schedule-jobs"
 ```
 
 ### `DELETE /api/schedule-jobs/{id}`
@@ -375,14 +375,14 @@ curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X POST \
 
 在服务端启动一次 job，`202` 返回 `lastStatus=running` 的 `ScheduleJob`。这次 HTTP 调用不等待扫描、AI 提示词或派发完成；关闭浏览器或断开 MCP 客户端都不会取消。用 `GET /api/schedule-jobs` 轮询，直到 `lastStatus` 变为 `success` / `failed` / `waiting`。被派发的 LOOP 仍作为独立长任务运行。
 
-- 当前实例 `AGENTFLOW_SCHEDULER_ENABLED=false` 时返回 `409`。
+- 当前实例 `MUSELOOP_SCHEDULER_ENABLED=false` 时返回 `409`。
 - 已有定时任务正在本实例运行时返回 `409`。
 - job 不存在时通常 `400`。
 - 启动后的失败写在 job 的 `lastStatus` / `lastError`，不通过这次 POST 的 HTTP 状态码返回。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X POST \
-  "$AGENTFLOW_URL/api/schedule-jobs/job-1/run"
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X POST \
+  "$MUSELOOP_URL/api/schedule-jobs/job-1/run"
 ```
 
 ### `POST /api/schedule-jobs/{id}/enabled`
@@ -390,8 +390,8 @@ curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X POST \
 启用或停用 job 的定时调度，请求体 `{"enabled": true|false}`，`200` 返回更新后的 `ScheduleJob`。只改 `enabled`：提示词、执行身份（`runAsUserId`）和会话模式保持不变；正在运行的那次执行不会被中断。需要该项目的写权限（只读成员 `403`），job 不存在 `404`，缺少 `enabled` 时 `400`。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X POST -H 'Content-Type: application/json' \
-  -d '{"enabled":false}' "$AGENTFLOW_URL/api/schedule-jobs/job-1/enabled"
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X POST -H 'Content-Type: application/json' \
+  -d '{"enabled":false}' "$MUSELOOP_URL/api/schedule-jobs/job-1/enabled"
 ```
 
 ### `GET /api/schedule-job-executions`
@@ -403,8 +403,8 @@ curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X POST -H 'Content-Type: application/
 查询参数：`projectId`、`jobId`、`status`、`traceId`、`limit`（默认 100，最大 500）。只返回调用方可读的 job 的记录；`jobId` 指向无权读取的 job 时返回 `403`。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" \
-  "$AGENTFLOW_URL/api/schedule-job-executions?projectId=platform&status=failed"
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" \
+  "$MUSELOOP_URL/api/schedule-job-executions?projectId=platform&status=failed"
 ```
 
 ### `GET /api/schedule-job-executions/dashboard`
@@ -421,8 +421,8 @@ curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" \
 AI 执行记录的可选 `model`、`usage`、`costCny` 保存本次 generation 的消耗与费用估计，包含重试及失败前已上报的调用，不含同一固定会话的前次执行或下游 LOOP。`usage` 缺失表示未上报。`overview.current` / `overview.previous` 另外返回 `metered`、`tokens`（`total`、`input`、`output`、`cacheRead`、`cacheWrite`）、`avgTokens`、`priced`、`costCny`。`tokens.total` 优先使用模型上报总量，否则为输入加输出；缓存明细不再相加。`avgTokens` 仅对已上报执行取平均，`priced` 仅计入可估价执行。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" \
-  "$AGENTFLOW_URL/api/schedule-job-executions/dashboard?projectId=platform&status=failed&offset=0&limit=20"
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" \
+  "$MUSELOOP_URL/api/schedule-job-executions/dashboard?projectId=platform&status=failed&offset=0&limit=20"
 ```
 
 定时派发会冻结集成分支上下文，并避免同一需求重复执行。需求是否澄清过不影响派发。Worker signals、实例 lease 和沙箱回收属于内部机制，不是调度公共 API。

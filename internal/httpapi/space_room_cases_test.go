@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestSpaceAIPromptAndPureHelpers(t *testing.T) {

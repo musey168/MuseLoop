@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/evolution"
+	"museloop/internal/domain"
+	"museloop/internal/evolution"
 
 	"github.com/gin-gonic/gin"
 )
@@ -23,7 +23,7 @@ const evoSOPBatchSweepGap = 30 * time.Second
 // may fall back to the platform shared CodeBuddy Key. Defaults to false so
 // unattended jobs never silently consume shared platform quota.
 func evoAutoAllowSharedKey() bool {
-	return strings.EqualFold(strings.TrimSpace(os.Getenv("AGENTFLOW_EVOLUTION_AUTO_ALLOW_SHARED_KEY")), "true")
+	return strings.EqualFold(strings.TrimSpace(os.Getenv("MUSELOOP_EVOLUTION_AUTO_ALLOW_SHARED_KEY")), "true")
 }
 
 // requireProjectManager allows platform admins, the project owner, and project

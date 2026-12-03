@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestMaterializeSkillBinaryFiles(t *testing.T) {
@@ -28,7 +28,7 @@ func TestMaterializeSkillBinaryFiles(t *testing.T) {
 	if _, err := materialize(workspace, "invoke-bin", domain.ExecutorDefinition{Kind: "codex"}, agent, assets); err != nil {
 		t.Fatal(err)
 	}
-	base := filepath.Join(workspace, ".agentflow", "skills", "bin")
+	base := filepath.Join(workspace, ".museloop", "skills", "bin")
 
 	content, err := os.ReadFile(filepath.Join(base, "assets", "logo.png"))
 	if err != nil || string(content) != string(png) {
@@ -43,7 +43,7 @@ func TestMaterializeSkillBinaryFiles(t *testing.T) {
 	}
 
 	// run-context.json must not embed binary payloads.
-	raw, err := os.ReadFile(filepath.Join(workspace, ".agentflow", "runtime", "invoke-bin", "run-context.json"))
+	raw, err := os.ReadFile(filepath.Join(workspace, ".museloop", "runtime", "invoke-bin", "run-context.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestMaterializeUploadedSkillMdOverridesPayloadContent(t *testing.T) {
 	if _, err := materialize(workspace, "invoke-md", domain.ExecutorDefinition{Kind: "codex"}, agent, assets); err != nil {
 		t.Fatal(err)
 	}
-	content, err := os.ReadFile(filepath.Join(workspace, ".agentflow", "skills", "mixed", "SKILL.md"))
+	content, err := os.ReadFile(filepath.Join(workspace, ".museloop", "skills", "mixed", "SKILL.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestMaterializeUploadedSkillMdGetsFrontmatterWhenMissing(t *testing.T) {
 	if _, err := materialize(workspace, "invoke-sop", domain.ExecutorDefinition{Kind: "codex"}, agent, assets); err != nil {
 		t.Fatal(err)
 	}
-	content, err := os.ReadFile(filepath.Join(workspace, ".agentflow", "skills", "sop", "SKILL.md"))
+	content, err := os.ReadFile(filepath.Join(workspace, ".museloop", "skills", "sop", "SKILL.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestMaterializeSelectedSkillsListsInvocationNameAndRoot(t *testing.T) {
 	if _, err := materialize(workspace, "invoke-skills", domain.ExecutorDefinition{Kind: "codebuddy"}, agent, assets); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(filepath.Join(workspace, ".agentflow", "demodns-unit-test-engineer", "agent-system.md"))
+	raw, err := os.ReadFile(filepath.Join(workspace, ".museloop", "demodns-unit-test-engineer", "agent-system.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,9 +126,9 @@ func TestMaterializeSelectedSkillsListsInvocationNameAndRoot(t *testing.T) {
 		"Otherwise read SKILL.md, then follow it using the skill root",
 		"name: `unit-test-gen` (id: unit-test-gen)",
 		"description: 单测治理总线（迁移增强版）",
-		"root: `.agentflow/demodns-unit-test-engineer/skills/unit-test-gen`",
+		"root: `.museloop/demodns-unit-test-engineer/skills/unit-test-gen`",
 		"name: `demodns-issue-fix` (id: demodns-issue-fix)",
-		"root: `.agentflow/demodns-unit-test-engineer/skills/demodns-issue-fix`",
+		"root: `.museloop/demodns-unit-test-engineer/skills/demodns-issue-fix`",
 	} {
 		if !strings.Contains(text, needle) {
 			t.Fatalf("agent-system.md missing %q:\n%s", needle, text)
@@ -140,7 +140,7 @@ func TestMaterializeSelectedSkillsListsInvocationNameAndRoot(t *testing.T) {
 	if strings.Contains(text, "Read the referenced SKILL.md before applying one") {
 		t.Fatalf("legacy Read-only skill hint is still present:\n%s", text)
 	}
-	skillMD, err := os.ReadFile(filepath.Join(workspace, ".agentflow", "skills", "unit-test-gen", "SKILL.md"))
+	skillMD, err := os.ReadFile(filepath.Join(workspace, ".museloop", "skills", "unit-test-gen", "SKILL.md"))
 	if err != nil {
 		t.Fatal(err)
 	}

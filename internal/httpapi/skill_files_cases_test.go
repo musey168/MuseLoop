@@ -8,7 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestSkillFileUploadValidation(t *testing.T) {

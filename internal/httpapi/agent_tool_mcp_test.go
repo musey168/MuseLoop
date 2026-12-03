@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/mcpclient"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/mcpclient"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func TestAgentToolMCPProtocolAndSecurity(t *testing.T) {
@@ -122,7 +122,7 @@ func TestAgentToolMCPProtocolAndSecurity(t *testing.T) {
 		t.Fatalf("write tapd call should fail: %d %s", status, body)
 	}
 
-	status, body = call(session.Token, `{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"mcp__agentflow_session__tapd__stories_get","arguments":{"id":"1"}}}`)
+	status, body = call(session.Token, `{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"mcp__museloop_session__tapd__stories_get","arguments":{"id":"1"}}}`)
 	if status != http.StatusOK || strings.Contains(body, "leaked-token") {
 		t.Fatalf("read call/redact: %d %s", status, body)
 	}
@@ -171,12 +171,12 @@ func TestAssistantCatalogExposesReadonlyPlatformTools(t *testing.T) {
 	var names []string
 	for _, item := range catalog {
 		names = append(names, item.Name)
-		if item.Kind == "agentflow" && strings.Contains(item.UpstreamName, "save") {
+		if item.Kind == "museloop" && strings.Contains(item.UpstreamName, "save") {
 			t.Fatalf("write platform tool in assistant catalog: %s", item.Name)
 		}
 	}
 	joined := strings.Join(names, ",")
-	if !strings.Contains(joined, "agentflow__issues_list") || !strings.Contains(joined, "submit_assistant_reply") || strings.Contains(joined, "submit_clarification") {
+	if !strings.Contains(joined, "museloop__issues_list") || !strings.Contains(joined, "submit_assistant_reply") || strings.Contains(joined, "submit_clarification") {
 		t.Fatalf("assistant catalog=%s", joined)
 	}
 }
@@ -187,7 +187,7 @@ func TestScheduledCatalogExposesWritePlatformToolsWithoutSubmit(t *testing.T) {
 	deferred := &AgentToolSession{Mode: AgentToolScheduled, ExecMode: assistantExecMode{AutoWrite: true, DeferSOP: true}, ExpiresAt: time.Now().Add(time.Minute), Final: make(chan AgentTerminalResult, 1)}
 	catalog := gw.buildCatalog(nil, deferred)
 	joined := catalogToolNames(catalog)
-	if !strings.Contains(joined, "agentflow__issues_save") || !strings.Contains(joined, "agentflow__issues_list") {
+	if !strings.Contains(joined, "museloop__issues_save") || !strings.Contains(joined, "museloop__issues_list") {
 		t.Fatalf("scheduled catalog should expose platform writes: %s", joined)
 	}
 	if strings.Contains(joined, "issues_dispatch") || strings.Contains(joined, "runs_start") || strings.Contains(joined, "workflows_publish") {
@@ -198,7 +198,7 @@ func TestScheduledCatalogExposesWritePlatformToolsWithoutSubmit(t *testing.T) {
 	}
 	open := &AgentToolSession{Mode: AgentToolScheduled, ExecMode: assistantExecMode{AutoWrite: true}, ExpiresAt: time.Now().Add(time.Minute), Final: make(chan AgentTerminalResult, 1)}
 	openNames := catalogToolNames(gw.buildCatalog(nil, open))
-	if !strings.Contains(openNames, "agentflow__issues_dispatch") {
+	if !strings.Contains(openNames, "museloop__issues_dispatch") {
 		t.Fatalf("non-defer scheduled catalog should allow dispatch: %s", openNames)
 	}
 }
@@ -252,7 +252,7 @@ func TestScheduledAgentToolWritesPlatformAndDefersSOP(t *testing.T) {
 		}
 		return rec.Body.String()
 	}
-	body := call(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"agentflow__issues_save","arguments":{"path":{"id":"iss-sched"},"body":{"id":"iss-sched","automationState":"ignored"}}}}`)
+	body := call(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"museloop__issues_save","arguments":{"path":{"id":"iss-sched"},"body":{"id":"iss-sched","automationState":"ignored"}}}}`)
 	if strings.Contains(body, `"isError":true`) {
 		t.Fatalf("scheduled issues_save should succeed: %s", body)
 	}
@@ -260,7 +260,7 @@ func TestScheduledAgentToolWritesPlatformAndDefersSOP(t *testing.T) {
 	if !ok || got.Title != "keep" || got.AutomationState != "ignored" {
 		t.Fatalf("native scheduled write did not persist: %+v", got)
 	}
-	denied := call(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"agentflow__issues_dispatch","arguments":{"path":{"id":"iss-sched"}}}}`)
+	denied := call(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"museloop__issues_dispatch","arguments":{"path":{"id":"iss-sched"}}}}`)
 	if !strings.Contains(denied, "提示词执行结束后") && !strings.Contains(denied, "不在当前场景") && !strings.Contains(denied, "unknown") {
 		t.Fatalf("scheduled dispatch should be blocked: %s", denied)
 	}

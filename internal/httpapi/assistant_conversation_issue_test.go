@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/gitegress"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/gitegress"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func conversationIssueFixture(t *testing.T) (*agentToolGateway, *AgentToolSession, *repo.Store) {

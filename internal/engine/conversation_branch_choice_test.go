@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func TestAssignWorkBranchesKeepsExplicitBranchesToTheirRepository(t *testing.T) {
@@ -60,7 +60,7 @@ func TestPrepareRepositoryReadOnlyChecksOutSharedBranch(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(workspace, "preview.txt")); err != nil {
 		t.Fatalf("read-only checkout is not on preview: %v", err)
 	}
-	if branch, _ := gitC(ctx, workspace, "branch", "--show-current"); strings.TrimSpace(branch) != "agentflow-base" {
+	if branch, _ := gitC(ctx, workspace, "branch", "--show-current"); strings.TrimSpace(branch) != "museloop-base" {
 		t.Fatalf("read-only checkout created a work branch: %q", branch)
 	}
 }

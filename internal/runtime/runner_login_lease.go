@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-const runnerLoginLeaseEnv = "AGENTFLOW_RUNNER_LOGIN_TOKEN"
+const runnerLoginLeaseEnv = "MUSELOOP_RUNNER_LOGIN_TOKEN"
 
 var runnerLoginLeases sync.Map
 

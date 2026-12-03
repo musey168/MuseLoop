@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // seedIntegrationBranch adds a commit touching path on a new integration

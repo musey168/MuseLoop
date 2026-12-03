@@ -12,10 +12,10 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/repo"
+	"museloop/internal/repo"
 )
 
-const controlTokenHeader = "X-Agentflow-Control-Token"
+const controlTokenHeader = "X-MuseLoop-Control-Token"
 const queuedRunPromotionPath = "/internal/runs/promote"
 
 // ControlConfig is how an api/worker process advertises and authenticates

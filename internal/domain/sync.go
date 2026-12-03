@@ -23,7 +23,7 @@ type SyncConfig struct {
 	LastSyncError       string    `json:"lastSyncError,omitempty"`
 }
 
-const DefaultIntegrateBranch = "agentflow/integration"
+const DefaultIntegrateBranch = "museloop/integration"
 
 // NormalizeIntegrateBranch trims the configured integrate branch. Empty means
 // the repository does not use an integration baseline: scheduled LOOPs skip

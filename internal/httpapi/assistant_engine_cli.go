@@ -17,9 +17,9 @@ import (
 	"strings"
 	"sync"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/managedcli"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/managedcli"
+	"museloop/internal/runtime"
 )
 
 // assistantCLIInvocation is one prepared chat CLI process. translate turns a
@@ -72,16 +72,16 @@ func resolveAssistantEngineBin(engine string) (string, error) {
 		}
 		return bin, err
 	}
-	binary, override, managed := "codex", "AGENTFLOW_CODEX_BIN", "codex"
+	binary, override, managed := "codex", "MUSELOOP_CODEX_BIN", "codex"
 	if engine == assistantEngineClaude {
-		binary, override, managed = "claude", "AGENTFLOW_CLAUDE_BIN", "claude-code"
+		binary, override, managed = "claude", "MUSELOOP_CLAUDE_BIN", "claude-code"
 	} else if runtime.IsAgentCLI(engine) {
-		binary, override, managed = runtime.AgentCLIBinary(engine), "AGENTFLOW_"+strings.ToUpper(strings.ReplaceAll(engine, "-", "_"))+"_BIN", engine
+		binary, override, managed = runtime.AgentCLIBinary(engine), "MUSELOOP_"+strings.ToUpper(strings.ReplaceAll(engine, "-", "_"))+"_BIN", engine
 	}
 	if path := strings.TrimSpace(os.Getenv(override)); path != "" && fileExecutable(path) {
 		return path, nil
 	}
-	if root := strings.TrimSpace(os.Getenv("AGENTFLOW_MANAGED_CLI_ROOT")); root != "" && managedcli.Supports(managed) {
+	if root := strings.TrimSpace(os.Getenv("MUSELOOP_MANAGED_CLI_ROOT")); root != "" && managedcli.Supports(managed) {
 		if inventory, err := managedcli.ReadInventory(root); err == nil {
 			if path, ok := inventory.BinaryFor(managed); ok {
 				return path, nil
@@ -204,7 +204,7 @@ const claudeAssistantDisallowedTools = "Bash,PowerShell,Monitor,Write,Edit,Multi
 // assistantClaudeSessionID maps a chat CLI session ID onto the UUID Claude
 // Code requires. The mapping is stable, so --resume finds the transcript.
 func assistantClaudeSessionID(id string) string {
-	sum := sha256.Sum256([]byte("agentflow-assistant/" + id))
+	sum := sha256.Sum256([]byte("museloop-assistant/" + id))
 	sum[6] = sum[6]&0x0f | 0x40
 	sum[8] = sum[8]&0x3f | 0x80
 	h := hex.EncodeToString(sum[:16])

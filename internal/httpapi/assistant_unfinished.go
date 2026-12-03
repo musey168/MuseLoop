@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 // commitTurnTranscript keeps a turn that is stopped, fails or times out. A turn

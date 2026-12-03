@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestEvolutionTrafficEndpointPreservesArmsAndBlocksCompletedTrial(t *testing.T) {
@@ -42,7 +42,7 @@ func TestEvolutionTrafficEndpointPreservesArmsAndBlocksCompletedTrial(t *testing
 
 func TestEvolutionTrafficEndpointRejectsViewerAndForeignProject(t *testing.T) {
 	env := newEvoTestEnv(t)
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	for _, user := range []domain.User{{StaffID: 3122, LoginName: "traffic-viewer"}, {StaffID: 3123, LoginName: "traffic-outsider"}} {
 		if err := env.store.PutUser(user); err != nil {
 			t.Fatal(err)

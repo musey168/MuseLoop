@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestParseTAPDBugURLDetailPage(t *testing.T) {

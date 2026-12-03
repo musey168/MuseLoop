@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"agentflow/internal/domain"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	"museloop/internal/domain"
 )
 
 // SetAssistantSessionSandbox uses the same session → generation lock order as

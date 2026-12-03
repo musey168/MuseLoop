@@ -3,12 +3,12 @@
 package runner
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/managedcli"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"museloop/internal/domain"
+	"museloop/internal/managedcli"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -68,7 +68,7 @@ func TestManagedClaimOptInAndMaintenanceGate(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
 		t.Run(fmt.Sprint(enabled), func(t *testing.T) {
 			root := t.TempDir()
-			t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", root)
+			t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", root)
 			configuredRoot := ""
 			if enabled {
 				configuredRoot = root

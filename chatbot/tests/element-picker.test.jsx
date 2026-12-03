@@ -210,7 +210,7 @@ describe("element picking on the Agent browser screencast", () => {
   test("the runtime inspect script describes the element at a point", () => {
     const go = readFileSync(resolve(__dirname, "../../internal/runtime/browser_inspect.go"), "utf8");
     const script = go.match(/const inspectScript = `([\s\S]*?)`/)[1];
-    document.body.innerHTML = `<main id="app"><button class="primary" data-testid="save" data-agentflow-ref="e14">保存<i data-agentflow-ref="e15"></i></button></main>`;
+    document.body.innerHTML = `<main id="app"><button class="primary" data-testid="save" data-museloop-ref="e14">保存<i data-museloop-ref="e15"></i></button></main>`;
     const button = document.querySelector("button");
     button.getBoundingClientRect = rect(10, 20, 80, 30);
     button["__reactFiber$x"] = { type: "button", _debugSource: { fileName: "src/Save.tsx", lineNumber: 4 }, return: { type: function SaveButton() {} } };

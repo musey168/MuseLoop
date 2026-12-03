@@ -67,7 +67,7 @@ function renderSync(){
   renderScheduleJobs();
 }
 function scheduleJobRunning(job){return job?.lastStatus==='running'}
-const SCHEDULE_OPEN_AFTER_RUN_KEY='agentflow.scheduleOpenAfterRun';
+const SCHEDULE_OPEN_AFTER_RUN_KEY='museloop.scheduleOpenAfterRun';
 function readScheduleOpenAfterRun(){
   try{return localStorage.getItem(SCHEDULE_OPEN_AFTER_RUN_KEY)==='1'}catch{return false}
 }
@@ -131,7 +131,7 @@ function renderScheduleLatestExecBar(job){
     :'';
   const runBtn=`<button type="button" class="button ghost small" data-modal-run-schedule="${escapeHTML(job.id)}" ${running||!canRun?'disabled':''}>${running?'运行中…':'立即执行一次'}</button>`;
   host.innerHTML=`<div class="schedule-latest-exec-head"><div class="schedule-latest-exec-meta"><b>最近一次执行</b>${badge}${when?`<span>${escapeHTML(when)}</span>`:''}${scheduleNextRunHTML(job)}</div><div class="schedule-latest-exec-actions">${runBtn}${jumpBtn}</div></div>${summary?`<p class="schedule-latest-exec-summary${job.lastStatus==='failed'?' is-error':''}"${running?'':(job.lastError?' data-i18n-data':' data-i18n-skip')}>${escapeHTML(String(summary).slice(0,220))}</p>`:''}`;
-  window.AgentFlowHarnessIcons?.hydrate(host);
+  window.MuseLoopHarnessIcons?.hydrate(host);
   const runEl=host.querySelector('[data-modal-run-schedule]');
   if(runEl)runEl.onclick=()=>{
     const openNow=!!f?.elements?.openAfterRun?.checked;
@@ -230,7 +230,7 @@ function scheduleIssueStatusValues(job){
   if(job?.id&&!job.skipDispatch)return ['backlog','todo','in_progress','in_review','blocked'];
   return ['backlog','todo'];
 }
-function scheduleModelAPI(){return window.AgentFlowAssistantModels}
+function scheduleModelAPI(){return window.MuseLoopAssistantModels}
 function scheduleReferenceIdentity(ref){
   const type=String(ref?.type||'').trim(),id=String(ref?.id||'').trim();
   return {type,id};
@@ -278,7 +278,7 @@ function bindClarifyModelPicker(host, issue){
   const models=scheduleModelAPI();
   return models?.bindFeaturePicker(host,{
     model:clarifyModelChoice?.issueId===issue.id?clarifyModelChoice.model:'',
-    legacyModel:localStorage.getItem('agentflow.clarifyModel'),
+    legacyModel:localStorage.getItem('museloop.clarifyModel'),
     readOnly:host.hasAttribute('data-picker-readonly'),
     onChange:model=>{clarifyModelChoice={issueId:issue.id,model}},
     loadCatalog:()=>models.fetchCatalog(`/api/issues/${encodeURIComponent(issue.id)}/clarify-models`)
@@ -768,7 +768,7 @@ function openScheduleRowMenu(trigger,{focus=true}={}){
   const menu=trigger?.nextElementSibling;if(!menu)return;
   closeScheduleRowMenus();
   menu.hidden=false;trigger.setAttribute('aria-expanded','true');
-  window.AgentFlowHarnessIcons?.hydrate(menu);
+  window.MuseLoopHarnessIcons?.hydrate(menu);
   const r=trigger.getBoundingClientRect(),h=menu.offsetHeight,w=menu.offsetWidth;
   let top=r.bottom+6;if(top+h>window.innerHeight-8)top=r.top-h-6;
   menu.style.top=`${Math.max(8,top)}px`;
@@ -851,7 +851,7 @@ function renderScheduleJobList(list,jobs,kind,canRun){
     if(scheduleGroupExpanded.has(key))scheduleGroupExpanded.delete(key);else scheduleGroupExpanded.add(key);
     renderScheduleJobs();
   });
-  window.AgentFlowHarnessIcons?.hydrate(list);
+  window.MuseLoopHarnessIcons?.hydrate(list);
   }
   list.querySelectorAll('[data-edit-schedule]').forEach(b=>b.onclick=()=>{
     const job=(state.data.scheduleJobs||[]).find(j=>j.id===b.dataset.editSchedule);

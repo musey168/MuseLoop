@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // 对话工作区的趋势点与需求集合必须按 grain 分桶，而不是固定按天。

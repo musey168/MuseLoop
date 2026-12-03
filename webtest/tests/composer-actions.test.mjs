@@ -7,23 +7,23 @@ test('draft restore brings back the description, repositories, branch and target
   t.after(app.close);
   const $ = (s) => app.document.querySelector(s);
   const draft = { open: true, projectId: 'project-1', input: 'Restored text', target: 'local', repoIds: ['repo-1'], baseBranch: 'feature/keep', workflowId: 'flow-1' };
-  app.evaluate(`sessionStorage.setItem('agentflow.requirementComposer',${JSON.stringify(JSON.stringify(draft))})`);
+  app.evaluate(`sessionStorage.setItem('museloop.requirementComposer',${JSON.stringify(JSON.stringify(draft))})`);
   assert.equal(app.evaluate(`restoreRequirementComposer()`), true);
   assert.ok($('#requirementModal').classList.contains('open'));
   assert.equal($('#chatInput').value, 'Restored text');
   assert.equal($('#reqBaseBranch').value, 'feature/keep');
   assert.equal($('#reqWorkflow').value, 'flow-1', 'a LOOP picked before is kept');
   app.evaluate(`setReqDelivery('none')`);
-  assert.equal(app.evaluate(`JSON.parse(sessionStorage.getItem('agentflow.requirementComposer')).delivery`), 'none');
-  app.evaluate(`state.reqDelivery='sop';applyRequirementComposerDraft(JSON.parse(sessionStorage.getItem('agentflow.requirementComposer')))`);
+  assert.equal(app.evaluate(`JSON.parse(sessionStorage.getItem('museloop.requirementComposer')).delivery`), 'none');
+  app.evaluate(`state.reqDelivery='sop';applyRequirementComposerDraft(JSON.parse(sessionStorage.getItem('museloop.requirementComposer')))`);
   assert.equal($('[data-req-delivery="none"]').getAttribute('aria-checked'), 'true', 'the no-LOOP choice is restored');
   assert.equal($('#reqCreate').disabled, false);
-  const saved = app.evaluate(`JSON.parse(sessionStorage.getItem('agentflow.requirementComposer'))`);
+  const saved = app.evaluate(`JSON.parse(sessionStorage.getItem('museloop.requirementComposer'))`);
   assert.equal(saved.input, 'Restored text');
   assert.equal(saved.repoIds[0], 'repo-1');
   for (const gone of ['step', 'history', 'answers', 'clarifyResult', 'jobId', 'interrupted']) assert.ok(!(gone in saved), gone);
 
-  app.evaluate(`$('#requirementModal').classList.remove('open');sessionStorage.setItem('agentflow.requirementComposer',JSON.stringify({open:false,input:'x'}))`);
+  app.evaluate(`$('#requirementModal').classList.remove('open');sessionStorage.setItem('museloop.requirementComposer',JSON.stringify({open:false,input:'x'}))`);
   assert.equal(app.evaluate(`restoreRequirementComposer()`), false, 'a closed draft is not reopened');
 });
 

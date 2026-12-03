@@ -3,10 +3,10 @@ package tracker
 // Opt-in real GitHub acceptance. Uses two throwaway branches; never merges
 // into the default branch. The caller must explicitly authorize the repository.
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"encoding/base64"
 	"fmt"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 	"net/url"
 	"os"
 	"strings"
@@ -15,15 +15,15 @@ import (
 )
 
 func TestGitHubLiveImportAndDelivery(t *testing.T) {
-	if os.Getenv("AGENTFLOW_GITHUB_LIVE_WRITE") != "1" {
-		t.Skip("opt in with AGENTFLOW_GITHUB_LIVE_WRITE=1 and a disposable repository/token file")
+	if os.Getenv("MUSELOOP_GITHUB_LIVE_WRITE") != "1" {
+		t.Skip("opt in with MUSELOOP_GITHUB_LIVE_WRITE=1 and a disposable repository/token file")
 	}
-	path := os.Getenv("AGENTFLOW_GITHUB_LIVE_REPO")
+	path := os.Getenv("MUSELOOP_GITHUB_LIVE_REPO")
 	info, ok := domain.ParseRepositoryURL("https://github.com/" + path)
 	if !ok || path == "Tencent/LoopForge" || info.Project != "github:"+path {
 		t.Fatal("an explicitly authorized test repository is required")
 	}
-	raw, err := os.ReadFile(os.Getenv("AGENTFLOW_GITHUB_LIVE_TOKEN_FILE"))
+	raw, err := os.ReadFile(os.Getenv("MUSELOOP_GITHUB_LIVE_TOKEN_FILE"))
 	if err != nil || strings.TrimSpace(string(raw)) == "" {
 		t.Fatal("a protected GitHub token file is required")
 	}

@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 const runnerAuthFixture = `#!/bin/sh
@@ -61,8 +61,8 @@ case "${0##*/}" in
     ;;
   *) exit 125 ;;
 esac
-if [ -d .agentflow/config ]; then
-  gate="$(grep -oE '\.agentflow/gate-results/[^"]+\.json' .agentflow/config/*/mcp.json | head -1)"
+if [ -d .museloop/config ]; then
+  gate="$(grep -oE '\.museloop/gate-results/[^"]+\.json' .museloop/config/*/mcp.json | head -1)"
   test -n "$gate"
   mkdir -p "$(dirname "$gate")"
   printf '%s\n' '{"decision":"pass","reason":"fixture-authenticated"}' > "$gate"
@@ -86,7 +86,7 @@ func runnerSandboxAuthFixtures(t *testing.T) string {
 		// bwrap mounts a private tmpfs over /tmp after binding the
 		// workspace, so fixture CLIs and run workspaces under the default
 		// t.TempDir() would vanish inside the sandbox. A runner keeps its
-		// workspaces under ~/.agentflow-runner; keep the fixtures out of
+		// workspaces under ~/.museloop-runner; keep the fixtures out of
 		// /tmp the same way.
 		useTempDirOutsideTmp(t, "")
 	default:
@@ -256,7 +256,7 @@ func TestRunnerSOPCLIAuthentication(t *testing.T) {
 						}
 						t.Fatalf("LOOP %s, node %s, error = %q, output = %q", result.Status, node.Status, node.Error, node.Output)
 					}
-					home := filepath.Join(workspaceRoot, "runs", run.ID, "workspace", ".agentflow", "private-home")
+					home := filepath.Join(workspaceRoot, "runs", run.ID, "workspace", ".museloop", "private-home")
 					for _, pattern := range []string{"codex-login-*/.codex/auth.json", "claude-code-login-*/.claude/.credentials.json"} {
 						files, err := filepath.Glob(filepath.Join(home, filepath.FromSlash(pattern)))
 						if err != nil || len(files) != 0 {

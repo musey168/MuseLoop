@@ -24,7 +24,7 @@ test('a scoped cleanup removes its run and preserves another waiting workflow', 
     await waitRun(run.id,r=>r.nodes?.gate?.status==='waiting_approval');
   }
   await promisify(execFile)(process.execPath,[fileURLToPath(new URL('../cleanup.mjs',import.meta.url))],{
-    env:{...process.env,AGENTFLOW_E2E_BASE:cfg.base,AGENTFLOW_E2E_RUN_TAG:workflows[0]},timeout:60_000,
+    env:{...process.env,MUSELOOP_E2E_BASE:cfg.base,MUSELOOP_E2E_RUN_TAG:workflows[0]},timeout:60_000,
   });
   await api('GET',`/api/runs/${runs[0]}`,undefined,{expect:404});
   await api('GET',`/api/workflows/${workflows[0]}`,undefined,{expect:404});

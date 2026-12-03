@@ -3,7 +3,7 @@ package runeval
 import (
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestBumpToolRepeatPicksToolName(t *testing.T) {

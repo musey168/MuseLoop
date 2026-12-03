@@ -1,4 +1,4 @@
-/* AgentFlow Product UI v4 — operational, calm and intervention-first.
+/* MuseLoop Product UI v4 — operational, calm and intervention-first.
    v4 令牌映射到主设计系统（styles.css），亮/暗双主题自动跟随。 */
 :root,html[data-theme="light"]{
   --v4-canvas:var(--bg-soft);--v4-navy:var(--panel);--v4-cyan:var(--cyan);--v4-blue:var(--blue);

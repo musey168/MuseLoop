@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // ToolHotspot summarizes how frequently and expensively one tool was invoked.

@@ -16,7 +16,7 @@ if ! docker ps --format '{{.Names}}' | grep -qx lf-workbench-mysql; then
   until docker exec lf-workbench-mysql mysql -uroot -proot -e 'SELECT 1' >/dev/null 2>&1; do sleep 1; done
 fi
 
-(cd "$ROOT" && GOCACHE=/tmp/agentflow-gocache go build -o bin/agentflow ./cmd/agentflow)
+(cd "$ROOT" && GOCACHE=/tmp/museloop-gocache go build -o bin/museloop ./cmd/museloop)
 
 if [ -f "$STATE/server.pid" ]; then
   kill "$(cat "$STATE/server.pid")" 2>/dev/null || true
@@ -24,16 +24,16 @@ if [ -f "$STATE/server.pid" ]; then
 fi
 
 cd "$ROOT"
-AGENTFLOW_MYSQL_DSN="root:root@tcp(127.0.0.1:$MYSQL_PORT)/loopforge?parseTime=true&charset=utf8mb4" \
-AGENTFLOW_HTTP_PORT="$PORT" AGENTFLOW_AUTH_REQUIRED=false AGENTFLOW_SCHEDULER_ENABLED=false \
-AGENTFLOW_LOCAL_LOGIN_USER="${AGENTFLOW_LOCAL_LOGIN_USER:-local}" AGENTFLOW_PREVIEW_LOCAL_LOGIN=1 \
-AGENTFLOW_MANAGED_CLI_ROOT="$STATE/cli" AGENTFLOW_SESSION_SECRET="${LF_SESSION_SECRET:-lf-workbench-preview}" \
+MUSELOOP_MYSQL_DSN="root:root@tcp(127.0.0.1:$MYSQL_PORT)/loopforge?parseTime=true&charset=utf8mb4" \
+MUSELOOP_HTTP_PORT="$PORT" MUSELOOP_AUTH_REQUIRED=false MUSELOOP_SCHEDULER_ENABLED=false \
+MUSELOOP_LOCAL_LOGIN_USER="${MUSELOOP_LOCAL_LOGIN_USER:-local}" MUSELOOP_PREVIEW_LOCAL_LOGIN=1 \
+MUSELOOP_MANAGED_CLI_ROOT="$STATE/cli" MUSELOOP_SESSION_SECRET="${LF_SESSION_SECRET:-lf-workbench-preview}" \
   # Linux detaches the server with setsid; macOS has no setsid, where nohup
   # plus a background job is enough to survive the parent shell.
   if command -v setsid >/dev/null 2>&1; then
-    setsid "$ROOT/bin/agentflow" -workspaces "$STATE/workspaces" >"$STATE/server.log" 2>&1 </dev/null &
+    setsid "$ROOT/bin/museloop" -workspaces "$STATE/workspaces" >"$STATE/server.log" 2>&1 </dev/null &
   else
-    nohup "$ROOT/bin/agentflow" -workspaces "$STATE/workspaces" >"$STATE/server.log" 2>&1 </dev/null &
+    nohup "$ROOT/bin/museloop" -workspaces "$STATE/workspaces" >"$STATE/server.log" 2>&1 </dev/null &
   fi
 echo $! >"$STATE/server.pid"
 for _ in $(seq 1 30); do

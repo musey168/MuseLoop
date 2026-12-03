@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 const CodeBuddyBackgroundAgentInstructions = `CodeBuddy can run an Agent in the background with run_in_background=true. Continue independent work after dispatch and wait when you need the result.

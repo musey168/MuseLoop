@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestEvolutionSingleFeedbackIsVisibleWithoutSeparateDiagnosis(t *testing.T) {
@@ -101,7 +101,7 @@ func TestEvolutionViewerFeedbackDoesNotGrantProposalPermission(t *testing.T) {
 	if err := env.store.PutProject(project); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	result := requestJSONAuthed[evoFeedbackResponse](t, env.router, env.user, http.MethodPost, "/api/runs/"+run.ID+"/feedback", map[string]any{"detail": "产物缺少验收步骤"}, http.StatusCreated)
 	if result.FindingID == "" {
 		t.Fatalf("viewer feedback should be visible: %+v", result)

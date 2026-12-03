@@ -4,7 +4,7 @@ import (
 	"errors"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // A bare concrete ID is the legacy CodeBuddy format. Only an omitted model

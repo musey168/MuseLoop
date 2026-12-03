@@ -21,8 +21,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/mcpserver"
+	"museloop/internal/domain"
+	"museloop/internal/mcpserver"
 )
 
 // Only a confirmed preparation failure carries this marker. A lost start RPC
@@ -876,7 +876,7 @@ func scrubConversationGitSecrets(root string, sb Sandbox) []string {
 		workspace = sb.Workspace()
 	}
 	homes := []string{filepath.Join(root, "home")}
-	privateHomes := filepath.Join(workspace, ".agentflow", "private-home")
+	privateHomes := filepath.Join(workspace, ".museloop", "private-home")
 	if entries, err := os.ReadDir(privateHomes); err == nil {
 		for _, entry := range entries {
 			if entry.IsDir() {

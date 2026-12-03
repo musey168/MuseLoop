@@ -14,16 +14,16 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/config"
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/runtime"
+	"museloop/internal/config"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/runtime"
 )
 
 // Opt-in acceptance uses an explicitly supplied key and a disposable Docker
 // MySQL. The counter is a local read-only MCP; no production tools are installed.
 func TestAssistantUnlimitedTurnsLive(t *testing.T) {
-	path := os.Getenv("AGENTFLOW_ASSISTANT_LIVE_KEY_FILE")
+	path := os.Getenv("MUSELOOP_ASSISTANT_LIVE_KEY_FILE")
 	if path == "" {
 		t.Skip("explicit private CodeBuddy credential file required")
 	}

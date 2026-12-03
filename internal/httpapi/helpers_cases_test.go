@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 
 	"github.com/gin-gonic/gin"
 )
@@ -64,7 +64,7 @@ func TestWorkspaceFilesystemAndGitBranches(t *testing.T) {
 	if err != nil || truncated || len(entries) != 3 {
 		t.Fatalf("tree: %+v %v %v", entries, truncated, err)
 	}
-	for _, sensitive := range []string{".git/config", ".agentflow/runtime/x", ".ssh/x", ".env.local", "x/id_rsa"} {
+	for _, sensitive := range []string{".git/config", ".museloop/runtime/x", ".ssh/x", ".env.local", "x/id_rsa"} {
 		if !workspacePathSensitive(sensitive) {
 			t.Errorf("%q not sensitive", sensitive)
 		}
@@ -141,22 +141,22 @@ func TestServerAuthBinaryAndSSEHelpers(t *testing.T) {
 	if got := clipBuildOutput([]byte(strings.Repeat("x", 500))); len(got) != 400 {
 		t.Fatalf("clip len = %d", len(got))
 	}
-	t.Setenv("AGENTFLOW_SOURCE_ROOT", t.TempDir())
+	t.Setenv("MUSELOOP_SOURCE_ROOT", t.TempDir())
 	if runnerSourceRoot() != "" {
 		t.Fatal("invalid source root accepted")
 	}
 	src := t.TempDir()
-	for _, path := range []string{"cmd/agentflow-runner", "cmd/agentflow-gate-mcp", "internal/x"} {
+	for _, path := range []string{"cmd/museloop-runner", "cmd/museloop-gate-mcp", "internal/x"} {
 		if err := os.MkdirAll(filepath.Join(src, path), 0755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for name, body := range map[string]string{"go.mod": "module x", "go.sum": "", "cmd/agentflow-runner/main.go": "package main", "internal/x/x.go": "package x", "internal/x/x_test.go": "ignored"} {
+	for name, body := range map[string]string{"go.mod": "module x", "go.sum": "", "cmd/museloop-runner/main.go": "package main", "internal/x/x.go": "package x", "internal/x/x_test.go": "ignored"} {
 		if err := os.WriteFile(filepath.Join(src, name), []byte(body), 0644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	t.Setenv("AGENTFLOW_SOURCE_ROOT", src)
+	t.Setenv("MUSELOOP_SOURCE_ROOT", src)
 	if runnerSourceRoot() != src {
 		t.Fatal("source root not found")
 	}
@@ -169,7 +169,7 @@ func TestServerAuthBinaryAndSSEHelpers(t *testing.T) {
 			t.Errorf("loopback(%q)=%v", remote, got)
 		}
 	}
-	t.Setenv("AGENTFLOW_TRUST_IDENTITY_HEADERS", "true")
+	t.Setenv("MUSELOOP_TRUST_IDENTITY_HEADERS", "true")
 	req := httptest.NewRequest(http.MethodGet, "http://example.test/", nil)
 	req.RemoteAddr = "127.0.0.1:123"
 	req.Header["sTaFfNaMe"] = []string{"alice"}
@@ -180,11 +180,11 @@ func TestServerAuthBinaryAndSSEHelpers(t *testing.T) {
 	if !secureRequest(req) {
 		t.Fatal("forwarded https not secure")
 	}
-	t.Setenv("AGENTFLOW_SCHEDULER_ENABLED", "false")
+	t.Setenv("MUSELOOP_SCHEDULER_ENABLED", "false")
 	if schedulerEnabled() {
 		t.Fatal("scheduler false ignored")
 	}
-	t.Setenv("AGENTFLOW_SCHEDULER_ENABLED", "invalid")
+	t.Setenv("MUSELOOP_SCHEDULER_ENABLED", "invalid")
 	if !schedulerEnabled() {
 		t.Fatal("invalid scheduler value should enable")
 	}
@@ -411,22 +411,22 @@ func TestRunnerOutputAndServerEndpointBranches(t *testing.T) {
 	if err := os.WriteFile(binary, []byte("binary"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_RUNNER_BINARY", binary)
+	t.Setenv("MUSELOOP_RUNNER_BINARY", binary)
 	for _, tc := range []struct {
 		path string
 		want int
 	}{
-		{"/runners/agentflow-runner?os=linux&arch=amd64", 200},
-		{"/runners/agentflow-runner?os=windows&arch=amd64", 400},
-		{"/runners/agentflow-runner?os=linux&arch=mips", 400},
+		{"/runners/museloop-runner?os=linux&arch=amd64", 200},
+		{"/runners/museloop-runner?os=windows&arch=amd64", 400},
+		{"/runners/museloop-runner?os=linux&arch=mips", 400},
 	} {
 		rec := cvBRequest(t, f, http.MethodGet, tc.path, nil, false)
 		if rec.Code != tc.want {
 			t.Errorf("%s = %d want %d", tc.path, rec.Code, tc.want)
 		}
 	}
-	t.Setenv("AGENTFLOW_RUNNER_BINARY", filepath.Join(t.TempDir(), "missing-{os}-{arch}"))
-	if rec := cvBRequest(t, f, http.MethodGet, "/runners/agentflow-runner?os=linux&arch=arm64", nil, false); rec.Code != 404 {
+	t.Setenv("MUSELOOP_RUNNER_BINARY", filepath.Join(t.TempDir(), "missing-{os}-{arch}"))
+	if rec := cvBRequest(t, f, http.MethodGet, "/runners/museloop-runner?os=linux&arch=arm64", nil, false); rec.Code != 404 {
 		t.Errorf("missing binary = %d", rec.Code)
 	}
 

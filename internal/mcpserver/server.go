@@ -15,11 +15,11 @@ import (
 	"sort"
 	"strings"
 
-	"agentflow/internal/application"
+	"museloop/internal/application"
 )
 
 const (
-	serverName    = "agentflow-platform"
+	serverName    = "museloop-platform"
 	serverVersion = "1.0.0"
 )
 
@@ -124,7 +124,7 @@ type RemoteInvoker struct {
 func (i RemoteInvoker) Invoke(ctx context.Context, op application.Operation, input ToolInput) (InvokeResult, error) {
 	base := strings.TrimRight(strings.TrimSpace(i.BaseURL), "/")
 	if base == "" {
-		return InvokeResult{}, errors.New("AGENTFLOW_API_URL is required")
+		return InvokeResult{}, errors.New("MUSELOOP_API_URL is required")
 	}
 	path, err := buildPath(op.Path, input)
 	if err != nil {
@@ -240,10 +240,10 @@ func (s *Server) ServeStdio(ctx context.Context, in io.Reader, out io.Writer) er
 
 func ServeRemoteStdio(ctx context.Context) error {
 	return New(RemoteInvoker{
-		BaseURL:  os.Getenv("AGENTFLOW_API_URL"),
-		Username: os.Getenv("AGENTFLOW_API_USER"),
-		Password: os.Getenv("AGENTFLOW_API_PASS"),
-		Token:    os.Getenv("AGENTFLOW_API_TOKEN"),
+		BaseURL:  os.Getenv("MUSELOOP_API_URL"),
+		Username: os.Getenv("MUSELOOP_API_USER"),
+		Password: os.Getenv("MUSELOOP_API_PASS"),
+		Token:    os.Getenv("MUSELOOP_API_TOKEN"),
 	}).ServeStdio(ctx, os.Stdin, os.Stdout)
 }
 
@@ -410,8 +410,8 @@ func toolError(message string, status int) map[string]any {
 
 func resourceTemplates() []map[string]any {
 	return []map[string]any{
-		{"uriTemplate": "agentflow://runs/{runId}/artifacts/{artifactId}", "name": "Run artifact", "description": "Immutable artifact captured from a Run", "mimeType": "text/markdown"},
-		{"uriTemplate": "agentflow://runs/{runId}/logs", "name": "Run worker logs", "description": "Complete worker log export for a Run", "mimeType": "text/plain"},
+		{"uriTemplate": "museloop://runs/{runId}/artifacts/{artifactId}", "name": "Run artifact", "description": "Immutable artifact captured from a Run", "mimeType": "text/markdown"},
+		{"uriTemplate": "museloop://runs/{runId}/logs", "name": "Run worker logs", "description": "Complete worker log export for a Run", "mimeType": "text/plain"},
 	}
 }
 
@@ -423,7 +423,7 @@ func (s *Server) readResource(ctx context.Context, raw json.RawMessage) (map[str
 		return nil, err
 	}
 	parsed, err := url.Parse(params.URI)
-	if err != nil || parsed.Scheme != "agentflow" || parsed.Host != "runs" {
+	if err != nil || parsed.Scheme != "museloop" || parsed.Host != "runs" {
 		return nil, errors.New("unsupported resource URI")
 	}
 	parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")

@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func TestPutAgentValidatesEffortLevel(t *testing.T) {
@@ -42,8 +42,8 @@ func TestPutAgentValidatesEffortLevel(t *testing.T) {
 }
 
 func TestExecutorModelsCatalogListsPerCLI(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_MODEL", "")
-	t.Setenv("AGENTFLOW_ASSISTANT_MODELS", "fast-model,test-model")
+	t.Setenv("MUSELOOP_ASSISTANT_MODEL", "")
+	t.Setenv("MUSELOOP_ASSISTANT_MODELS", "fast-model,test-model")
 	s, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -337,7 +337,7 @@ func TestSharedWorkflowSharesDirectRolesAndBlocksRoleUnshare(t *testing.T) {
 }
 
 func TestWorkflowTracksTheActualShareAuthorAndTime(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	f := cvBNewHTTPFixture(t)
 	const workflows = "/api/workflows"
 	input := domain.WorkflowDefinition{ID: "share-provenance", Name: "Release", ProjectID: "platform", AutoSelectSandbox: true}

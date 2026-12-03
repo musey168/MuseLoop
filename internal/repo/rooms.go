@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // RoomsRepo stores project group chats and their messages.

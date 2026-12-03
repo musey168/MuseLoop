@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
 )
 
 // executeWorkBranchSync pulls or pushes the work branch of every repository
@@ -56,7 +56,7 @@ func syncTaskWorkBranches(ctx context.Context, workspace string, inv *domain.Run
 	ctx = gitwork.WithSSHKeys(ctx, inv.GitSSHKeys)
 	ctx = invocationGitHTTPContext(ctx, inv)
 	if strings.TrimSpace(message) == "" {
-		message = "agentflow: " + inv.NodeID + " (" + inv.RunID + ")"
+		message = "museloop: " + inv.NodeID + " (" + inv.RunID + ")"
 	}
 	for _, repo := range inv.Repositories {
 		if !repo.SyncWorkBranch || strings.TrimSpace(repo.WorkBranch) == "" {

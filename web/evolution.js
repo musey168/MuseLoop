@@ -255,7 +255,7 @@ function evoRenderOverviewHeader(){
   const sopHome=typeof evoSOPIsEnabledView==='function'&&evoSOPIsEnabledView();
   host.hidden=!show||sopHome;
   host.innerHTML=show&&!sopHome&&evo.overview&&!['assets','samples'].includes(evo.tab)?evoHomeSummaryHTML():'';
-  window.AgentFlowHarnessIcons?.hydrate(host);
+  window.MuseLoopHarnessIcons?.hydrate(host);
 }
 function evoRecentChangeHTML(){
   const p=evoAllProposals().filter(p=>p.status==='released').sort((a,b)=>(Date.parse(b.decidedAt)||0)-(Date.parse(a.decidedAt)||0))[0];
@@ -292,7 +292,7 @@ function evoRender(){
     root.innerHTML=evoUnifiedListHTML();
   }
   evoHomeSyncChecking();
-  window.AgentFlowHarnessIcons?.hydrate(root);
+  window.MuseLoopHarnessIcons?.hydrate(root);
   if(focused)root.querySelector(`[data-evo-key="${CSS.escape(focused)}"]`)?.focus({preventScroll:true});
 }
 function evoUnifiedRows(){return evoAssetGroups()}
@@ -660,7 +660,7 @@ function evoDetailLayout(m,p=null){
   evoSetDetailTab(m.detailTab||(p||m.proposalId?'change':'records'),false);
   if(p)evoRenderComparisonList(m);
   if($('#evoEvidenceDialog').open&&m.evidence)evoSelectEvidence(m.evidence,false);
-  window.AgentFlowHarnessIcons?.hydrate($('#evoDetailPage'));
+  window.MuseLoopHarnessIcons?.hydrate($('#evoDetailPage'));
 }
 function evoSetDetailTab(key,remember=true){
   const m=evo.modal;if(!m||!['validation','change','records'].includes(key))return;
@@ -832,7 +832,7 @@ async function evoLoadDetailProposal(m){
     m.viewOpen.forEach(id=>{const d=document.getElementById(id);if(d)d.open=true});
     $('#evoDetailActions').innerHTML=evoProposalActions(p);
     $$('#evoDetailActions [data-evo-approve], #evoDetailActions [data-evo-canary], #evoDetailCanary [data-evo-canary]').forEach(b=>b.disabled=true);
-    window.AgentFlowHarnessIcons?.hydrate($('#evoDetailPage'));
+    window.MuseLoopHarnessIcons?.hydrate($('#evoDetailPage'));
     if(m.row){if(m.data)evoRenderFindingRuns();else evoLoadFindingRuns(m)}
     evoLoadLiveVersion(m,p,request);
   }catch(err){
@@ -882,7 +882,7 @@ function evoRefreshReleaseAdvice(m,p){
   const html=evoStoryReleaseAdviceHTML(m,p);
   if(host.innerHTML===html)return;
   host.innerHTML=html;
-  window.AgentFlowHarnessIcons?.hydrate(host);
+  window.MuseLoopHarnessIcons?.hydrate(host);
 }
 async function evoLoadFindingRuns(m){
   const host=$('#evoFindingRecords');if(!host||evo.modal!==m)return;
@@ -920,14 +920,14 @@ function evoRenderComparisonList(m){
     const replay=host.contains(focused)?focused.dataset.evoStoryReplay:'';
     host.innerHTML=evoStoryReplayTable(m);evoStoryUpdateSelection(m);
     $$('#evoValidationResults [data-evo-sample-filter]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.evoSampleFilter===m.compareFilter)));
-    window.AgentFlowHarnessIcons?.hydrate($('#evoReviewWorkbench'));
+    window.MuseLoopHarnessIcons?.hydrate($('#evoReviewWorkbench'));
     if(replay)host.querySelector(`[data-evo-story-replay="${CSS.escape(replay)}"]`)?.focus({preventScroll:true});
     return;
   }
   if($('#evoReviewWorkbench')){
     host.innerHTML=evoReviewReplayTable(m);
     const full=$('#evoValidationList');if(full)full.innerHTML=evoReviewReplayTable(m,true);
-    window.AgentFlowHarnessIcons?.hydrate($('#evoReviewWorkbench'));
+    window.MuseLoopHarnessIcons?.hydrate($('#evoReviewWorkbench'));
     return;
   }
   const records=m.proposal.replays||[],tabs=[['all','全部'],['regressed','退化'],['fixed','已修复'],['changed','结论改变'],['blocked','阻塞'],['unchanged','无变化']];
@@ -999,7 +999,7 @@ function evoRenderEvidence(m,data){
   if($('#evoReviewWorkbench')){
     host.innerHTML=evoReviewEvidenceHTML(m,data);
     if($('#evoStoryBehavior')){evoStoryRenderBehavior(m,data);evoStoryLoadArtifacts(m,data)}
-    window.AgentFlowHarnessIcons?.hydrate(host);return;
+    window.MuseLoopHarnessIcons?.hydrate(host);return;
   }
   if(data.record){
     const {record,run}=data,nodes=run.nodes&&!Array.isArray(run.nodes)?run.nodes:{},ids=Object.keys(nodes);
@@ -1225,7 +1225,7 @@ function evoSelectStage(k){
   evo.stage=k;
   $$('#kbDrawer .evo-steps [data-evo-stage]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.evoStage===k)));
   const host=$('#evoStagePanel');
-  if(host){host.innerHTML=evoStagePanelHTML(p,k);evoSyncTraffic();window.AgentFlowHarnessIcons?.hydrate(host);host.classList.remove('is-in');void host.offsetWidth;host.classList.add('is-in')}
+  if(host){host.innerHTML=evoStagePanelHTML(p,k);evoSyncTraffic();window.MuseLoopHarnessIcons?.hydrate(host);host.classList.remove('is-in');void host.offsetWidth;host.classList.add('is-in')}
 }
 
 async function evoOpenProposalProcess(id,stage){

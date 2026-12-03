@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // CursorModel is one model family of cursor-agent. The CLI has no effort

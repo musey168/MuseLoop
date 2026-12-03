@@ -28,7 +28,7 @@ func TestSQLPayloadJSONTextSQLite(t *testing.T) {
 
 func TestSQLPayloadJSONTextMySQL(t *testing.T) {
 	db, err := gorm.Open(mysql.New(mysql.Config{
-		DSN:                       "user:pass@tcp(127.0.0.1:1)/agentflow",
+		DSN:                       "user:pass@tcp(127.0.0.1:1)/museloop",
 		SkipInitializeWithVersion: true,
 	}), &gorm.Config{DisableAutomaticPing: true})
 	if err != nil {
@@ -58,7 +58,7 @@ func TestSQLExecutionContextJSONText(t *testing.T) {
 	t.Cleanup(s.Close)
 	sqlite := &deps{DB: s.DB}
 	mysqlDB, err := gorm.Open(mysql.New(mysql.Config{
-		DSN:                       "user:pass@tcp(127.0.0.1:1)/agentflow",
+		DSN:                       "user:pass@tcp(127.0.0.1:1)/museloop",
 		SkipInitializeWithVersion: true,
 	}), &gorm.Config{DisableAutomaticPing: true})
 	if err != nil {

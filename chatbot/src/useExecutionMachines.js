@@ -63,7 +63,7 @@ export function useExecutionMachines(userId, busy, readOnly, onError, bindMachin
       if (
         event.source === window.parent &&
         event.origin === location.origin &&
-        event.data?.type === "agentflow-environments-changed"
+        event.data?.type === "museloop-environments-changed"
       )
         void refreshMachines();
     };

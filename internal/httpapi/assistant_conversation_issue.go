@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // conversationRequirement is the requirement Main Bot identified in an

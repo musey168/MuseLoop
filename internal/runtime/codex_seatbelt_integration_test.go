@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Opt-in: runs the installed Codex CLI as a LOOP node inside the macOS
@@ -23,19 +23,19 @@ import (
 // TestCodexSeatbeltNodePreservesMCPApprovals exercises the approval behavior
 // against a local gateway without model credentials.
 //
-//	AGENTFLOW_TEST_CODEX_SEATBELT=1 AGENTFLOW_TEST_CODEX_KEY=... \
-//	AGENTFLOW_TEST_CODEX_BASE_URL=... AGENTFLOW_TEST_CODEX_MODEL=... \
+//	MUSELOOP_TEST_CODEX_SEATBELT=1 MUSELOOP_TEST_CODEX_KEY=... \
+//	MUSELOOP_TEST_CODEX_BASE_URL=... MUSELOOP_TEST_CODEX_MODEL=... \
 //	go test ./internal/runtime -run TestCodexSeatbeltNodeWritesWorkspaceAndSubmitsGate -v
 func TestCodexSeatbeltNodeWritesWorkspaceAndSubmitsGate(t *testing.T) {
-	if os.Getenv("AGENTFLOW_TEST_CODEX_SEATBELT") != "1" {
-		t.Skip("set AGENTFLOW_TEST_CODEX_SEATBELT=1 with AGENTFLOW_TEST_CODEX_KEY to run Codex inside seatbelt")
+	if os.Getenv("MUSELOOP_TEST_CODEX_SEATBELT") != "1" {
+		t.Skip("set MUSELOOP_TEST_CODEX_SEATBELT=1 with MUSELOOP_TEST_CODEX_KEY to run Codex inside seatbelt")
 	}
 	if goruntime.GOOS != "darwin" {
 		t.Skip("seatbelt is only available on macOS")
 	}
-	key := os.Getenv("AGENTFLOW_TEST_CODEX_KEY")
+	key := os.Getenv("MUSELOOP_TEST_CODEX_KEY")
 	if key == "" {
-		t.Skip("no AGENTFLOW_TEST_CODEX_KEY")
+		t.Skip("no MUSELOOP_TEST_CODEX_KEY")
 	}
 	workspace := t.TempDir()
 	provider := providerForKind("codex")
@@ -43,15 +43,15 @@ func TestCodexSeatbeltNodeWritesWorkspaceAndSubmitsGate(t *testing.T) {
 	if err != nil {
 		t.Skipf("seatbelt unavailable: %v", err)
 	}
-	sb = WithSandboxCredentials(sb, RunCredentials{Codex: ProviderCredential{APIKey: key, BaseURL: os.Getenv("AGENTFLOW_TEST_CODEX_BASE_URL")}})
+	sb = WithSandboxCredentials(sb, RunCredentials{Codex: ProviderCredential{APIKey: key, BaseURL: os.Getenv("MUSELOOP_TEST_CODEX_BASE_URL")}})
 
 	ex := domain.ExecutorDefinition{
 		ID: "codex", Kind: "codex", Binary: "codex", Protocol: "jsonl",
 		Args:  []string{"exec", "--json", "--sandbox", "workspace-write", "--skip-git-repo-check"},
-		Model: os.Getenv("AGENTFLOW_TEST_CODEX_MODEL"),
+		Model: os.Getenv("MUSELOOP_TEST_CODEX_MODEL"),
 	}
 	agent := domain.AgentDefinition{ID: "seatbelt-probe", Name: "Seatbelt Probe", Prompt: "You are a terse test agent. Follow the task exactly."}
-	gatePath := ".agentflow/gate-results/seatbelt-probe/attempt-1.json"
+	gatePath := ".museloop/gate-results/seatbelt-probe/attempt-1.json"
 	prompt := "Run the shell command `echo seatbelt-ok > seatbelt.txt` in the current directory. " +
 		"Then call submit_gate_result with decision \"pass\" and reason \"seatbelt write ok\"."
 

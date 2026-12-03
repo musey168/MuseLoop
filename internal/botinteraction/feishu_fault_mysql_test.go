@@ -7,20 +7,20 @@ package botinteraction
 // process running the production Service and Feishu adapter, killed with
 // SIGKILL to simulate crashes. Run with a dedicated, empty database:
 //
-//	AGENTFLOW_BOT_FAULT_TEST_MYSQL_DSN='root:root@tcp(127.0.0.1:33384)/bot_fault' \
+//	MUSELOOP_BOT_FAULT_TEST_MYSQL_DSN='root:root@tcp(127.0.0.1:33384)/bot_fault' \
 //	  go test -run TestFeishuFaultMySQL -v ./internal/botinteraction
 //
 // Takeover waits for the 45 s connection lease, so the test runs ~3 minutes.
 
 import (
-	"agentflow/internal/credcrypt"
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
+	"museloop/internal/credcrypt"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -36,13 +36,13 @@ import (
 )
 
 const (
-	faultDSNEnv   = "AGENTFLOW_BOT_FAULT_TEST_MYSQL_DSN"
-	faultChildEnv = "AGENTFLOW_BOT_FAULT_CHILD"
-	faultURLEnv   = "AGENTFLOW_BOT_FAULT_PLATFORM"
+	faultDSNEnv   = "MUSELOOP_BOT_FAULT_TEST_MYSQL_DSN"
+	faultChildEnv = "MUSELOOP_BOT_FAULT_CHILD"
+	faultURLEnv   = "MUSELOOP_BOT_FAULT_PLATFORM"
 )
 
 func faultKeyring(t testing.TB) *credcrypt.Keyring {
-	k, err := credcrypt.Parse("fault:" + base64.StdEncoding.EncodeToString([]byte("agentflow-fault-test-key-32bytes")))
+	k, err := credcrypt.Parse("fault:" + base64.StdEncoding.EncodeToString([]byte("museloop-fault-test-key-032bytes")))
 	if err != nil {
 		t.Fatal(err)
 	}

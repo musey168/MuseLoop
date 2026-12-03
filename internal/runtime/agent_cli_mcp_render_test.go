@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func readAgentCLIMCPDoc(t *testing.T, home, rel string) any {
@@ -64,7 +64,7 @@ func TestWriteAgentCLIMCPConfigOpenCodeServers(t *testing.T) {
 
 func TestWriteAgentCLIMCPConfigDeepSeekInserts(t *testing.T) {
 	home := t.TempDir()
-	longID := "agentflow.platform/" + strings.Repeat("x", 40)
+	longID := "museloop.platform/" + strings.Repeat("x", 40)
 	entries := map[string]any{
 		"a-http":  map[string]any{"url": "http://127.0.0.1:1/mcp", "headers": map[string]any{"H": "1"}},
 		"b.stdio": map[string]any{"command": "node", "args": []string{"s.js"}, "env": map[string]any{"K": "V"}, "cwd": "/w"},
@@ -74,16 +74,16 @@ func TestWriteAgentCLIMCPConfigDeepSeekInserts(t *testing.T) {
 	if err := WriteAgentCLIMCPConfig(AgentCLIDeepSeek, HostAgentCLIHome(home), entries, AgentCLIMCPOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	longName := ("agentflow_platform_" + strings.Repeat("x", 40))[:32]
+	longName := ("museloop_platform_" + strings.Repeat("x", 40))[:32]
 	want := normalizeJSON(t, []any{map[string]any{"insert": []any{
-		map[string]any{"id": "agentflow-mcp-a-http", "name": "@deepseek-ai/dsh-mcp-client", "config": map[string]any{
+		map[string]any{"id": "museloop-mcp-a-http", "name": "@deepseek-ai/dsh-mcp-client", "config": map[string]any{
 			"serverName": "a-http", "toolCallTimeoutMs": 600000, "transport": "streamable-http", "url": "http://127.0.0.1:1/mcp", "headers": map[string]any{"H": "1"},
 		}},
-		map[string]any{"id": "agentflow-mcp-" + longName, "name": "@deepseek-ai/dsh-mcp-client", "config": map[string]any{
-			"serverName": longName, "toolCallTimeoutMs": 600000, "transport": "stdio", "command": "bin",
-		}},
-		map[string]any{"id": "agentflow-mcp-b_stdio", "name": "@deepseek-ai/dsh-mcp-client", "config": map[string]any{
+		map[string]any{"id": "museloop-mcp-b_stdio", "name": "@deepseek-ai/dsh-mcp-client", "config": map[string]any{
 			"serverName": "b_stdio", "toolCallTimeoutMs": 600000, "transport": "stdio", "command": "node", "args": []any{"s.js"}, "env": map[string]any{"K": "V"}, "cwd": "/w",
+		}},
+		map[string]any{"id": "museloop-mcp-" + longName, "name": "@deepseek-ai/dsh-mcp-client", "config": map[string]any{
+			"serverName": longName, "toolCallTimeoutMs": 600000, "transport": "stdio", "command": "bin",
 		}},
 	}}})
 	rel := agentCLIMCPPaths[AgentCLIDeepSeek]

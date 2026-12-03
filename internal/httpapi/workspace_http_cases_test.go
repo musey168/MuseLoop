@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	afruntime "agentflow/internal/runtime"
+	"museloop/internal/domain"
+	afruntime "museloop/internal/runtime"
 )
 
 func TestWorkspaceBrowseErrorAndSuccessBranches(t *testing.T) {

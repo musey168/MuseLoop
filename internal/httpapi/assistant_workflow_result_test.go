@@ -8,11 +8,11 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func TestToolResultRedactionKeepsTheBody(t *testing.T) {
@@ -64,14 +64,14 @@ func TestWorkflowGetReturnsFullDefinition(t *testing.T) {
 	api := New(st, engine.New(st, runtime.NewManager(filepath.Join(t.TempDir(), "workspaces"))), tracker.NewService(), "", "")
 	h := &assistantHandlers{deps: &deps{repo: st}, api: api}
 	got, err := h.callAssistantPlatform(context.Background(), user, "platform", assistantMCPCall{
-		Server: "agentflow", Tool: "workflows_get", Arguments: map[string]any{"path": map[string]any{"id": wf.ID}},
+		Server: "museloop", Tool: "workflows_get", Arguments: map[string]any{"path": map[string]any{"id": wf.ID}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	assertFullWorkflow(t, got, secret, marker)
 
-	listed, err := h.callAssistantPlatform(context.Background(), user, "platform", assistantMCPCall{Server: "agentflow", Tool: "workflows_list"})
+	listed, err := h.callAssistantPlatform(context.Background(), user, "platform", assistantMCPCall{Server: "museloop", Tool: "workflows_list"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestWorkflowGetReturnsFullDefinition(t *testing.T) {
 		t.Fatal("expected a workflow revision")
 	}
 	revText, err := h.callAssistantPlatform(context.Background(), user, "platform", assistantMCPCall{
-		Server: "agentflow", Tool: "workflows_revision_get",
+		Server: "museloop", Tool: "workflows_revision_get",
 		Arguments: map[string]any{"path": map[string]any{"id": wf.ID, "revisionId": revs[0].ID}},
 	})
 	if err != nil {
@@ -111,7 +111,7 @@ func TestWorkflowGetReturnsFullDefinition(t *testing.T) {
 	}
 	assertFullWorkflow(t, string(rev.Payload), secret, marker)
 	revList, err := h.callAssistantPlatform(context.Background(), user, "platform", assistantMCPCall{
-		Server: "agentflow", Tool: "workflows_revisions_list",
+		Server: "museloop", Tool: "workflows_revisions_list",
 		Arguments: map[string]any{"path": map[string]any{"id": wf.ID}},
 	})
 	if err != nil {
@@ -131,7 +131,7 @@ func TestWorkflowGetReturnsFullDefinition(t *testing.T) {
 	gw := &agentToolGateway{deps: &deps{repo: st, api: api}}
 	session := &AgentToolSession{Mode: AgentToolAssistant, ProjectID: "platform", User: user}
 	viaGateway, err := gw.dispatch(context.Background(), session, agentToolDescriptor{
-		Name: "agentflow__workflows_get", Kind: "agentflow", UpstreamName: "workflows_get",
+		Name: "museloop__workflows_get", Kind: "museloop", UpstreamName: "workflows_get",
 	}, map[string]any{"path": map[string]any{"id": wf.ID}})
 	if err != nil {
 		t.Fatal(err)

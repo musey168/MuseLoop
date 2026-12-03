@@ -10,7 +10,7 @@ import (
 	"syscall"
 )
 
-const baselineName = "agentflow-baseline"
+const baselineName = "museloop-baseline"
 
 type checkoutMetadata struct {
 	dir    string

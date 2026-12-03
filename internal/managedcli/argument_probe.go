@@ -25,7 +25,7 @@ func (m *Manager) validateClaudeHiddenFileArgument(ctx context.Context, installe
 	if _, err := os.Lstat(missing); !os.IsNotExist(err) {
 		return errors.New("hidden-argument probe path unexpectedly exists")
 	}
-	const unknown = "--agentflow-invalid-option-probe"
+	const unknown = "--museloop-invalid-option-probe"
 	negative, negativeErr := m.command(ctx, installed.Binary, []string{unknown, missing, "--print"}, m.Root)
 	if ctx.Err() != nil {
 		return ctx.Err()

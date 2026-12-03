@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 
 	"gorm.io/gorm"
 )

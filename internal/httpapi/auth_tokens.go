@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 )
@@ -35,7 +35,7 @@ func (d deps) loginDisabled(login string) bool {
 }
 
 func authRequired() bool {
-	value := strings.TrimSpace(os.Getenv("AGENTFLOW_AUTH_REQUIRED"))
+	value := strings.TrimSpace(os.Getenv("MUSELOOP_AUTH_REQUIRED"))
 	if value == "" {
 		return false
 	}
@@ -63,7 +63,7 @@ func (h *tokenHandlers) userAccessAuth() gin.HandlerFunc {
 		// request was authenticated via cookie.
 		user, ok := h.requestUser(c.Request, true)
 		if authRequired() && protectedAccessPath(c.Request.URL.Path) && !ok {
-			c.Header("WWW-Authenticate", `Bearer realm="AgentFlow"`)
+			c.Header("WWW-Authenticate", `Bearer realm="MuseLoop"`)
 			c.JSON(http.StatusUnauthorized, map[string]string{"error": "authentication required"})
 			c.Abort()
 			return
@@ -178,13 +178,13 @@ func bearerToken(r *http.Request) (string, bool) {
 
 // previewLocalAuthUser signs the configured local acceptance user into this
 // process only. It stays off unless the preview start script sets
-// AGENTFLOW_PREVIEW_LOCAL_LOGIN=1, authentication is not required, and
-// AGENTFLOW_LOCAL_LOGIN_USER names an existing user.
+// MUSELOOP_PREVIEW_LOCAL_LOGIN=1, authentication is not required, and
+// MUSELOOP_LOCAL_LOGIN_USER names an existing user.
 func (d deps) previewLocalAuthUser() (*auth.User, bool) {
-	if strings.TrimSpace(os.Getenv("AGENTFLOW_PREVIEW_LOCAL_LOGIN")) != "1" || authRequired() || d.repo == nil {
+	if strings.TrimSpace(os.Getenv("MUSELOOP_PREVIEW_LOCAL_LOGIN")) != "1" || authRequired() || d.repo == nil {
 		return nil, false
 	}
-	login := strings.TrimSpace(os.Getenv("AGENTFLOW_LOCAL_LOGIN_USER"))
+	login := strings.TrimSpace(os.Getenv("MUSELOOP_LOCAL_LOGIN_USER"))
 	if login == "" {
 		return nil, false
 	}

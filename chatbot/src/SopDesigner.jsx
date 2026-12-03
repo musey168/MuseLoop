@@ -19,7 +19,7 @@ const empty = { answer: "", thinking: "", tools: [], activity: [] };
 
 function readModel() {
   try {
-    return localStorage.getItem(MODEL_KEY) || localStorage.getItem("agentflow.assistantModel") || "";
+    return localStorage.getItem(MODEL_KEY) || localStorage.getItem("museloop.assistantModel") || "";
   } catch {
     return "";
   }
@@ -152,7 +152,7 @@ export default function SopDesigner({ search = location.search, canvas = window.
     };
     const onCredentialsChanged = (event) => {
       if (event.source !== canvas || event.origin !== location.origin ||
-          event.data?.type !== "agentflow-credentials-changed") return;
+          event.data?.type !== "museloop-credentials-changed") return;
       setCatalog({});
       setMenu(null);
       load();

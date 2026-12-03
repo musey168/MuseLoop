@@ -125,7 +125,7 @@
       pick.disabled = disabled;
       zone.classList.toggle('is-disabled', disabled);
       zone.hidden = !!input.hidden || input.style?.display === 'none';
-      window.AgentFlowHarnessIcons?.hydrate?.(zone);
+      window.MuseLoopHarnessIcons?.hydrate?.(zone);
     }
     function take(files) {
       if (input.disabled) return false;

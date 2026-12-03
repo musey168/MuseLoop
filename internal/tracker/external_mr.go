@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitegress"
+	"museloop/internal/domain"
+	"museloop/internal/gitegress"
 )
 
 // GitHTTPCredentialStore is implemented by a ProjectAuthStore that keeps

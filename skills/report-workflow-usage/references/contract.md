@@ -1,6 +1,6 @@
 # 执行汇总契约
 
-`POST {AGENTFLOW_URL}/api/insights/v1/ingest`，以环境变量中的数据源 Token 设置 Bearer Authorization。使用随包脚本发送，不手工展开 Token。
+`POST {MUSELOOP_URL}/api/insights/v1/ingest`，以环境变量中的数据源 Token 设置 Bearer Authorization。使用随包脚本发送，不手工展开 Token。
 
 ## 文件结构
 

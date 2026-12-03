@@ -37,10 +37,10 @@ TAPD 需求和任务以处理人 `owner` 作为平台责任人，缺陷以 `curr
 成功 `200` 返回保存后的 `SyncConfig`；JSON/存储错误 `400`。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X PUT \
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X PUT \
   -H 'Content-Type: application/json' \
   -d '{"gongfengProjectId":"10001","tapdWorkspaceId":"123","tapdIterationId":"456","autoSyncEnabled":true,"autoSyncIntervalSec":300}' \
-  "$AGENTFLOW_URL/api/sync/config"
+  "$MUSELOOP_URL/api/sync/config"
 ```
 
 ## 手动拉取
@@ -56,11 +56,11 @@ curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X PUT \
 正常状态码 `200`。它是异步长任务启动接口：`200` 只表示 goroutine 已启动，不表示同步成功，也不返回任务 ID。用 `/api/sync/status` 轮询 `syncing` 和配置中的最近结果；也可查看 `/api/sync/logs`。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X POST \
-  "$AGENTFLOW_URL/api/sync/now"
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X POST \
+  "$MUSELOOP_URL/api/sync/now"
 
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" \
-  "$AGENTFLOW_URL/api/sync/status"
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" \
+  "$MUSELOOP_URL/api/sync/status"
 ```
 
 当前实现不会因另一次同步已在运行而改变 HTTP 响应；同步服务内部负责并发互斥。
@@ -121,10 +121,10 @@ curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" \
 成功 `200` 返回带 `source` 和 `externalRef` 的已保存 Issue；字段错误/外部创建失败通常 `400`；Issue 不存在 `404`。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X POST \
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X POST \
   -H 'Content-Type: application/json' \
   -d '{"issueId":"issue-1","target":"tapd"}' \
-  "$AGENTFLOW_URL/api/sync/create"
+  "$MUSELOOP_URL/api/sync/create"
 ```
 
 新建本地 Issue 时也可以在 `POST /api/issues` 中直接传 `syncTarget`，详见 [协作与需求 API](collaboration.md)。

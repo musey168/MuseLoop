@@ -6,7 +6,7 @@ import (
 )
 
 func TestTAPDConfiguredWebHost(t *testing.T) {
-	t.Setenv("AGENTFLOW_TAPD_HOST", "tapd.review.test:8443")
+	t.Setenv("MUSELOOP_TAPD_HOST", "tapd.review.test:8443")
 	const detail = "tapd.review.test:8443/tapd_fe/10000000/story/detail/1010000000100001554"
 	ref, err := ParseTAPDStoryURL("测试工作项\n" + detail)
 	if err != nil || ref.WorkspaceID != "10000000" || ref.StoryID != "1010000000100001554" || ref.Kind != "story" {

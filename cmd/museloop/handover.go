@@ -16,8 +16,8 @@ import (
 // MainPID; the predecessor stops accepting and drains in-process work
 // (assistant generations hold CLI subprocesses that cannot move).
 const (
-	envListenFD = "AGENTFLOW_LISTEN_FD"
-	envReadyFD  = "AGENTFLOW_READY_FD"
+	envListenFD = "MUSELOOP_LISTEN_FD"
+	envReadyFD  = "MUSELOOP_READY_FD"
 
 	// handoverStatus is published as the unit's StatusText; deploy scripts
 	// look for "handover" to know the running binary can be reloaded.
@@ -38,7 +38,7 @@ func inheritedListener() (net.Listener, error) {
 	if err != nil || fd < 3 {
 		return nil, fmt.Errorf("invalid %s %q", envListenFD, raw)
 	}
-	f := os.NewFile(uintptr(fd), "agentflow-listener")
+	f := os.NewFile(uintptr(fd), "museloop-listener")
 	defer f.Close()
 	ln, err := net.FileListener(f)
 	if err != nil {
@@ -76,7 +76,7 @@ func signalReady(status string) {
 	if err != nil || fd < 3 {
 		return
 	}
-	f := os.NewFile(uintptr(fd), "agentflow-ready")
+	f := os.NewFile(uintptr(fd), "museloop-ready")
 	_, _ = f.Write([]byte("ready\n"))
 	_ = f.Close()
 }

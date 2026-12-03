@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/botinteraction"
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
+	"museloop/internal/botinteraction"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
 )
 
 // Node questions in chats (Feishu, DingTalk, WeCom). A node that needs

@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func TestSOPNodeRunsChildAndHandsOffArtifacts(t *testing.T) {
@@ -91,7 +91,7 @@ func startSOPArtifactHandoff(t *testing.T, s *repo.Store) domain.Run {
 			},
 			{
 				ID: "use", Name: "Use", Type: "script", ScriptLanguage: "shell",
-				Script: "test -f .agentflow/inputs/prd-sop/test-branch-merge.md", MaxAttempts: 1,
+				Script: "test -f .museloop/inputs/prd-sop/test-branch-merge.md", MaxAttempts: 1,
 			},
 		},
 		Edges: []domain.WorkflowEdge{{ID: "e1", Source: "prd-sop", Target: "use", When: "success"}},

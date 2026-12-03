@@ -3,7 +3,7 @@ package httpapi
 import (
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // A conversation workspace has no nodes. Before issue #124 a failed clone

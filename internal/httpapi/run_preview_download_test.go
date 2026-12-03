@@ -14,13 +14,13 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/preview"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/preview"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func previewDownloadFixture(t *testing.T, store *repo.Store) (http.Handler, domain.RunPreview, map[string]string) {
@@ -123,7 +123,7 @@ func assertPreviewDownload(t *testing.T, h http.Handler, p domain.RunPreview, fi
 }
 
 func TestPreviewDownloadAPI(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "preview-download-test-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "preview-download-test-secret")
 	store, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -170,7 +170,7 @@ func TestPreviewDownloadAPI(t *testing.T) {
 			t.Fatalf("missing preview: %d %s", rec.Code, rec.Body.String())
 		}
 	}
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/runs/"+p.RunID+"/preview/download", nil))
 	if rec.Code != http.StatusUnauthorized {
@@ -193,9 +193,9 @@ func TestPreviewDownloadAPI(t *testing.T) {
 }
 
 func TestMySQLPreviewDownloadAPI(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	if dsn == "" {
-		t.Skip("AGENTFLOW_TEST_MYSQL_DSN is not set")
+		t.Skip("MUSELOOP_TEST_MYSQL_DSN is not set")
 	}
 	store, err := repo.Open(dsn)
 	if err != nil {

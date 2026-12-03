@@ -16,11 +16,11 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
 	"github.com/gin-gonic/gin"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func TestQueuedActivationLeavesWorkspaceArchivedUntilAdmission(t *testing.T) {
@@ -240,7 +240,7 @@ func TestAsyncWorkspaceRestoreDoesNotAcknowledgeMissingSnapshot(t *testing.T) {
 }
 
 func TestWorkspaceRestoreEligibilityUsesWorkspaceEditAccess(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	a, owner, member, viewer, _ := sharedWorkbenchFixture(t)
 	project, _ := a.repo.Project("workbench")
 	project.Members = append(project.Members, domain.ProjectMember{UserID: viewer.ID, Role: "viewer"})
@@ -320,7 +320,7 @@ func TestWorkspaceRestoreEligibilityUsesWorkspaceEditAccess(t *testing.T) {
 func TestSOPWorkspaceRestoresConversationCheckpoint(t *testing.T) {
 	for _, mode := range []string{"sync", "async"} {
 		t.Run(mode, func(t *testing.T) {
-			t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+			t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 			a, owner, _, viewer, _ := sharedWorkbenchFixture(t)
 			project, _ := a.repo.Project("workbench")
 			project.Members = append(project.Members, domain.ProjectMember{UserID: viewer.ID, Role: "viewer"})
@@ -459,7 +459,7 @@ func TestSOPWorkspaceRestoresConversationCheckpoint(t *testing.T) {
 }
 
 func TestSOPWorkspaceActivityTouchesConversationOwner(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	a, owner, member, outsider, _ := sharedWorkbenchFixture(t)
 	en := engine.New(a.repo, runtime.NewManager(t.TempDir()))
 	en.ConfigureExecution("activity-api", "activity-api", time.Minute, false)
@@ -517,7 +517,7 @@ func TestSOPWorkspaceActivityTouchesConversationOwner(t *testing.T) {
 }
 
 func TestSharedRunnerWorkspaceRestoreRequiresConnectedRunner(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	a, user := workbenchFixture(t)
 	en := engine.New(a.repo, runtime.NewManager(t.TempDir()))
 	a.deps.engine = en

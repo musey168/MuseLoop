@@ -90,7 +90,7 @@ export function track(label, fn) {
 }
 export async function cleanup() {
   if (cfg.keep) {
-    console.log(`AGENTFLOW_E2E_KEEP=1: leaving ${cleanups.length} resources in place`);
+    console.log(`MUSELOOP_E2E_KEEP=1: leaving ${cleanups.length} resources in place`);
     cleanups.length = 0;
     return;
   }
@@ -128,7 +128,7 @@ export async function ensureProject() {
 // ensureSandbox provisions the default LOOP sandbox in the e2e project: a
 // native sandbox, so scripts run on the deployment host without an image
 // build (bubblewrap on Linux, sandbox-exec on macOS). A sandbox chosen with
-// AGENTFLOW_E2E_SANDBOX must already exist.
+// MUSELOOP_E2E_SANDBOX must already exist.
 async function ensureSandbox() {
   if (cfg.sandbox !== defaultSandbox) return;
   if (list(await get('/api/sandboxes')).some(s => s.id === defaultSandbox)) return;
@@ -152,7 +152,7 @@ export async function tokenOwner(token = cfg.token) {
   return user;
 }
 
-export const tokenBSkip = cfg.tokenB ? false : 'AGENTFLOW_E2E_TOKEN_B not set (a second, non-admin user)';
+export const tokenBSkip = cfg.tokenB ? false : 'MUSELOOP_E2E_TOKEN_B not set (a second, non-admin user)';
 export const asB = (opts = {}) => ({ ...opts, token: cfg.tokenB });
 
 // browserSession signs in through the loopback-only acceptance login and

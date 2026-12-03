@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"agentflow/internal/domain"
 	"gorm.io/gorm"
+	"museloop/internal/domain"
 )
 
 func (r *CatalogRepo) MCPFileRefs(mcpID string) []domain.MCPFileRef {

@@ -145,5 +145,5 @@
     return { finished, cancel, reverse };
   }
 
-  window.AgentFlowSidebarMotion = { capture, play };
+  window.MuseLoopSidebarMotion = { capture, play };
 })();

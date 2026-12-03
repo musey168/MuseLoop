@@ -108,7 +108,7 @@ describe("personal execution machine selection", () => {
         new MessageEvent("message", {
           source: window.parent,
           origin: location.origin,
-          data: { type: "agentflow-environments-changed" },
+          data: { type: "museloop-environments-changed" },
         }),
       ),
     );

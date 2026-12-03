@@ -27,7 +27,7 @@ test('a workflow card opens only its waiting runs and keeps delivered artifacts 
   const html = app.evaluate(`nodeArtifactsHTML([
     {id:'final',name:'Report',path:'report.md',attempt:2},
     {id:'old',name:'Report',path:'report.md',attempt:1,stale:true},
-    {id:'retro',name:'loop-retro',path:'.agentflow/loop-retro-build.md',attempt:2},
+    {id:'retro',name:'loop-retro',path:'.museloop/loop-retro-build.md',attempt:2},
   ],{attempt:2,status:'succeeded'})`);
   const artifacts=app.document.createElement('div');
   artifacts.innerHTML=html;
@@ -510,7 +510,7 @@ test('run detail and artifact preview display strict two-layer knowledge citatio
   const knowledgeReads = [
     {
       id: 'kr-cat',
-      serverId: 'agentflow-knowledge',
+      serverId: 'museloop-knowledge',
       tool: 'list_documents',
       status: '命中',
       attempt: 1,
@@ -518,7 +518,7 @@ test('run detail and artifact preview display strict two-layer knowledge citatio
     },
     {
       id: 'kr-search',
-      serverId: 'agentflow-knowledge',
+      serverId: 'museloop-knowledge',
       tool: 'search_knowledge',
       query: '网关端口',
       status: '命中',
@@ -547,7 +547,7 @@ test('run detail and artifact preview display strict two-layer knowledge citatio
     },
     {
       id: 'kr-read',
-      serverId: 'agentflow-knowledge',
+      serverId: 'museloop-knowledge',
       tool: 'read_document',
       query: 'wk::doc3',
       status: '命中',
@@ -661,7 +661,7 @@ test('run detail knowledge citations handle stripped artifacts, attempt isolatio
           {
             id: 'kr-1',
             attempt: 1,
-            serverId: 'agentflow-knowledge',
+            serverId: 'museloop-knowledge',
             tool: 'search_knowledge',
             status: '命中',
             cited: true,
@@ -685,7 +685,7 @@ test('run detail knowledge citations handle stripped artifacts, attempt isolatio
         attempt: 2,
         output: '重试无检索',
         knowledgeReads: [
-          { id: 'kr-stale', attempt: 1, serverId: 'agentflow-knowledge', tool: 'search_knowledge', status: '命中', evidences: [{ id: 'ev_stale', title: '旧重试.md' }] },
+          { id: 'kr-stale', attempt: 1, serverId: 'museloop-knowledge', tool: 'search_knowledge', status: '命中', evidences: [{ id: 'ev_stale', title: '旧重试.md' }] },
         ],
       },
     },

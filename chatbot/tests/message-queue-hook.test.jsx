@@ -356,7 +356,7 @@ describe("sending while a reply runs", () => {
     await act(async () => {
       window.dispatchEvent(new MessageEvent("message", {
         source: window.parent, origin: location.origin,
-        data: { type: "agentflow-assistant-preferences-changed" },
+        data: { type: "museloop-assistant-preferences-changed" },
       }));
     });
     await act(async () => { await result.current.send({ text: "使用新设置" }); });
@@ -377,7 +377,7 @@ describe("sending while a reply runs", () => {
     await act(async () => {
       window.dispatchEvent(new MessageEvent("message", {
         source: window.parent, origin: location.origin,
-        data: { type: "agentflow-assistant-preferences-changed" },
+        data: { type: "museloop-assistant-preferences-changed" },
       }));
     });
     await act(async () => { release({ steerOnSend: false }); });

@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"agentflow/internal/gitwork"
+	"museloop/internal/gitwork"
 )
 
 // BindGitSSH attaches a command-scoped agent for the repositories it can access.

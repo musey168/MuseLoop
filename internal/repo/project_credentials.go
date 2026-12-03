@@ -14,13 +14,13 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
 	"gorm.io/gorm"
+	"museloop/internal/domain"
 )
 
 var (
 	ErrProjectCredentialUnavailable = errors.New("项目凭据不存在、已停用或不属于当前项目")
-	ErrProjectCredentialKey         = errors.New("请为平台配置 AGENTFLOW_PROJECT_CREDENTIAL_KEY（Base64 编码的 32 字节密钥）")
+	ErrProjectCredentialKey         = errors.New("请为平台配置 MUSELOOP_PROJECT_CREDENTIAL_KEY（Base64 编码的 32 字节密钥）")
 	ErrProjectCredentialName        = errors.New("该项目已有同名凭据")
 )
 
@@ -71,7 +71,7 @@ func (r *ProjectCredentialsRepo) ProjectCredentials(ctx context.Context, project
 }
 
 func projectCredentialCipher() (cipher.AEAD, error) {
-	key, err := base64.StdEncoding.DecodeString(strings.TrimSpace(os.Getenv("AGENTFLOW_PROJECT_CREDENTIAL_KEY")))
+	key, err := base64.StdEncoding.DecodeString(strings.TrimSpace(os.Getenv("MUSELOOP_PROJECT_CREDENTIAL_KEY")))
 	if err != nil || len(key) != 32 {
 		return nil, ErrProjectCredentialKey
 	}

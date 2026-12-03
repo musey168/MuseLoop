@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // assistantGenerationHeartbeatInterval bounds how long an idle running turn

@@ -1,17 +1,17 @@
 // Live end-to-end suite configuration. Everything that talks to a real
 // deployment reads from here so a single place decides the target and the
 // credentials. Secrets are never stored in the repository: the token comes from
-// AGENTFLOW_E2E_TOKEN. No other application configuration is read.
+// MUSELOOP_E2E_TOKEN. No other application configuration is read.
 
 import fs from 'node:fs';
 const DEFAULT_BASE = 'http://127.0.0.1:8090';
 const PROD_HOSTS = [];
 
 function resolveBase() {
-  const base = (process.env.AGENTFLOW_E2E_BASE || DEFAULT_BASE).replace(/\/+$/, '');
+  const base = (process.env.MUSELOOP_E2E_BASE || DEFAULT_BASE).replace(/\/+$/, '');
   const host = new URL(base).hostname;
-  if (PROD_HOSTS.some(re => re.test(host)) && process.env.AGENTFLOW_E2E_ALLOW_PROD !== '1') {
-    throw new Error(`refusing to run the live e2e suite against production (${host}); set AGENTFLOW_E2E_ALLOW_PROD=1 to override`);
+  if (PROD_HOSTS.some(re => re.test(host)) && process.env.MUSELOOP_E2E_ALLOW_PROD !== '1') {
+    throw new Error(`refusing to run the live e2e suite against production (${host}); set MUSELOOP_E2E_ALLOW_PROD=1 to override`);
   }
   return base;
 }
@@ -29,34 +29,34 @@ export const defaultSandbox = 'e2e-native';
 
 export const cfg = {
   base: resolveBase(),
-  token: (process.env.AGENTFLOW_E2E_TOKEN || (process.env.AGENTFLOW_E2E_TOKEN_FILE ? fs.readFileSync(process.env.AGENTFLOW_E2E_TOKEN_FILE,'utf8') : '')).trim(),
+  token: (process.env.MUSELOOP_E2E_TOKEN || (process.env.MUSELOOP_E2E_TOKEN_FILE ? fs.readFileSync(process.env.MUSELOOP_E2E_TOKEN_FILE,'utf8') : '')).trim(),
   // A second, non-admin user's API token. Authorization scenarios (non-member,
   // viewer, member) need a caller other than the token owner; local.sh seeds
   // one. Unset skips those scenarios.
-  tokenB: (process.env.AGENTFLOW_E2E_TOKEN_B || '').trim(),
+  tokenB: (process.env.MUSELOOP_E2E_TOKEN_B || '').trim(),
   // Every resource the suite creates carries this prefix so leftovers from a
   // crashed run are easy to spot and `npm run cleanup` can sweep them.
   prefix: 'e2e-auto',
-  runTag: process.env.AGENTFLOW_E2E_RUN_TAG || stamp,
-  projectId: process.env.AGENTFLOW_E2E_PROJECT || 'e2e-auto',
+  runTag: process.env.MUSELOOP_E2E_RUN_TAG || stamp,
+  projectId: process.env.MUSELOOP_E2E_PROJECT || 'e2e-auto',
   // Real-model scenarios are opt-in because they consume model credits.
-  model: flag('AGENTFLOW_E2E_MODEL', false),
-  executor: process.env.AGENTFLOW_E2E_EXECUTOR || 'codebuddy',
-  modelID: process.env.AGENTFLOW_E2E_MODEL_ID || '',
-  sandbox: process.env.AGENTFLOW_E2E_SANDBOX || defaultSandbox,
-  keep: flag('AGENTFLOW_E2E_KEEP', false),
+  model: flag('MUSELOOP_E2E_MODEL', false),
+  executor: process.env.MUSELOOP_E2E_EXECUTOR || 'codebuddy',
+  modelID: process.env.MUSELOOP_E2E_MODEL_ID || '',
+  sandbox: process.env.MUSELOOP_E2E_SANDBOX || defaultSandbox,
+  keep: flag('MUSELOOP_E2E_KEEP', false),
   // Repository-bound scenarios clone this repository read-only; they never
   // push. Unset skips them. A local path works when the deployment runs on
   // this machine (see local.sh); remote URLs use the token owner's Git token.
-  repoCloneURL: (process.env.AGENTFLOW_E2E_REPO_CLONE_URL || '').trim(),
-  repoBranch: (process.env.AGENTFLOW_E2E_REPO_BRANCH || 'main').trim(),
+  repoCloneURL: (process.env.MUSELOOP_E2E_REPO_CLONE_URL || '').trim(),
+  repoBranch: (process.env.MUSELOOP_E2E_REPO_BRANCH || 'main').trim(),
 };
 // Real-model scenarios need a sandbox whose image carries the executor CLI.
-cfg.modelSandbox = process.env.AGENTFLOW_E2E_MODEL_SANDBOX || cfg.sandbox;
+cfg.modelSandbox = process.env.MUSELOOP_E2E_MODEL_SANDBOX || cfg.sandbox;
 
 export function requireToken() {
   if (!cfg.token) {
-    throw new Error('no API token: export AGENTFLOW_E2E_TOKEN=afp_... (create one under 个人配置 → API Token)');
+    throw new Error('no API token: export MUSELOOP_E2E_TOKEN=afp_... (create one under 个人配置 → API Token)');
   }
   return cfg.token;
 }

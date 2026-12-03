@@ -4,7 +4,7 @@ import (
 	"log"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // scheduledAssistantTitlePrefix is how scheduled conversations were named

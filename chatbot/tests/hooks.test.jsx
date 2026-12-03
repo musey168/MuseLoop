@@ -68,7 +68,7 @@ describe("conversation hooks", () => {
     try {
       act(() => window.dispatchEvent(new MessageEvent("message", {
         origin: location.origin, source: window.parent,
-        data: {type:"agentflow-environments-changed"},
+        data: {type:"museloop-environments-changed"},
       })));
       await waitFor(() => expect(result.current.sandboxes).toEqual([expect.objectContaining({id:"created-from-chat"})]));
     } finally { apiMock.mockImplementation(original); }
@@ -88,8 +88,8 @@ describe("conversation hooks", () => {
     history.replaceState({}, "", url);
     const { result, unmount } = renderHook(useChat);
     try {
-      const visible = { type: "agentflow-chat-visible" };
-      const ready = { type: "agentflow-chat-ready" };
+      const visible = { type: "museloop-chat-visible" };
+      const ready = { type: "museloop-chat-ready" };
       expect(postMessage).not.toHaveBeenCalledWith(visible, location.origin);
       await act(async () => auth.resolve());
       await waitFor(() => expect(postMessage).toHaveBeenCalledWith(visible, location.origin));
@@ -131,7 +131,7 @@ describe("conversation hooks", () => {
       const writes = writeMock.mock.calls.length;
       act(() => window.dispatchEvent(new MessageEvent("message", {
         origin: location.origin, source: window.parent,
-        data: { type: "agentflow-project-context", initial: true, projectId: "stale" },
+        data: { type: "museloop-project-context", initial: true, projectId: "stale" },
       })));
       expect(writeMock.mock.calls.slice(writes)).toHaveLength(0);
       expect(result.current.projectId).toBe("");
@@ -464,7 +464,7 @@ describe("conversation hooks", () => {
       return original(path, options);
     });
     const notifyChange = () => act(() => window.dispatchEvent(new MessageEvent("message", {
-      origin: location.origin, source: window.parent, data: { type: "agentflow-credentials-changed" },
+      origin: location.origin, source: window.parent, data: { type: "museloop-credentials-changed" },
     })));
     try {
       const { result } = renderHook(useChat);
@@ -1200,7 +1200,7 @@ describe("conversation hooks", () => {
         act(() => window.dispatchEvent(new MessageEvent("message", {
           origin: location.origin,
           source: window.parent,
-          data: { type: "agentflow-credentials-changed" },
+          data: { type: "museloop-credentials-changed" },
         })));
       }
       await waitFor(() => expect(pendingReads).toBeGreaterThan(0));
@@ -1723,7 +1723,7 @@ describe("conversation hooks", () => {
     });
     await act(() => result.current.applyDraft(0, 0, { approved: true }));
     const mcp = apiMock.mock.calls.find(([path]) => path === "/mcp");
-    expect(mcp[1].headers).toEqual({ "x-agentflow-chat-session": "s1" });
+    expect(mcp[1].headers).toEqual({ "x-museloop-chat-session": "s1" });
     expect(JSON.parse(mcp[1].body).params).toMatchObject({ name: "issues_save", arguments: { body: { title: "需求" } } });
     act(() => result.current.newChat());
     expect(result.current.activeId).toBeNull();
@@ -1750,7 +1750,7 @@ describe("conversation hooks", () => {
       const before = projectLoads();
       await act(() => result.current.applyDraft(0, 0, { approved: true }));
       await waitFor(() => expect(projectLoads()).toBe(before + 1));
-      expect(parent.postMessage).toHaveBeenCalledWith({ type: "agentflow-projects-changed" }, location.origin);
+      expect(parent.postMessage).toHaveBeenCalledWith({ type: "museloop-projects-changed" }, location.origin);
       const generation = writeMock.mock.calls.filter(([path]) => path === "/api/assistant/generations").at(-1);
       expect(generation[1].messages.at(-1)).toMatchObject({ role: "user", createdAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/) });
     } finally {

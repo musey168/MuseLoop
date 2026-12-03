@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"

@@ -1,12 +1,12 @@
 package httpapi
 
 import (
-	"agentflow/internal/domain"
 	"bytes"
 	"context"
 	"encoding/json"
 	"image"
 	"image/png"
+	"museloop/internal/domain"
 	"net/http/httptest"
 	"strings"
 	"testing"

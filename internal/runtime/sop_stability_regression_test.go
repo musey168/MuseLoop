@@ -5,19 +5,19 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestIsSubmitGateToolNameAcceptsCommonMCPPrefixes(t *testing.T) {
 	accepted := []string{
 		"submit_gate_result",
 		" submit_gate_result ",
-		"mcp__agentflow-gate__submit_gate_result",
-		"agentflow-gate__submit_gate_result",
-		"agentflow-gate_submit_gate_result",
-		"agentflow-gate:submit_gate_result",
-		"agentflow-gate/submit_gate_result",
-		"agentflow-gate.submit_gate_result",
+		"mcp__museloop-gate__submit_gate_result",
+		"museloop-gate__submit_gate_result",
+		"museloop-gate_submit_gate_result",
+		"museloop-gate:submit_gate_result",
+		"museloop-gate/submit_gate_result",
+		"museloop-gate.submit_gate_result",
 	}
 	for _, name := range accepted {
 		if !isSubmitGateToolName(name) {
@@ -40,11 +40,11 @@ func TestCodexMCPToolCallReadsToolField(t *testing.T) {
 	adapter.Handle(domain.TelemetryEvent{
 		Category: "process",
 		Name:     "process.stdout",
-		Message:  `{"type":"item.completed","item":{"id":"call-1","type":"mcp_tool_call","tool":"agentflow-gate_submit_gate_result","status":"completed"}}`,
+		Message:  `{"type":"item.completed","item":{"id":"call-1","type":"mcp_tool_call","tool":"museloop-gate_submit_gate_result","status":"completed"}}`,
 	})
 	found := false
 	for _, ev := range seen {
-		if ev.Category == "tool" && ev.Tool != nil && ev.Tool.Name == "agentflow-gate_submit_gate_result" {
+		if ev.Category == "tool" && ev.Tool != nil && ev.Tool.Name == "museloop-gate_submit_gate_result" {
 			found = true
 		}
 	}

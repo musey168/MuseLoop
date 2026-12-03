@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/evolution"
+	"museloop/internal/domain"
+	"museloop/internal/evolution"
 )
 
 // Feedback remains a reader action. It may materialize its own problem, but

@@ -3,7 +3,7 @@ package repo
 import (
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestBuiltinPlatformAdminAllowlist(t *testing.T) {
@@ -16,7 +16,7 @@ func TestBuiltinPlatformAdminAllowlist(t *testing.T) {
 }
 
 func TestStoreIsPlatformAdminUsesAllowlistAndRole(t *testing.T) {
-	t.Setenv("AGENTFLOW_PLATFORM_ADMINS", "example-admin")
+	t.Setenv("MUSELOOP_PLATFORM_ADMINS", "example-admin")
 	s, err := OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -63,7 +63,7 @@ func TestEnsurePlatformAdminsDoesNotInsertInTests(t *testing.T) {
 }
 
 func TestEnvPlatformAdminsAreConfigurable(t *testing.T) {
-	t.Setenv("AGENTFLOW_PLATFORM_ADMINS", "alicewang, boblee, example-admin")
+	t.Setenv("MUSELOOP_PLATFORM_ADMINS", "alicewang, boblee, example-admin")
 	if !IsAllowlistedPlatformAdmin("alicewang") || !IsAllowlistedPlatformAdmin("BobLee") {
 		t.Fatal("env allowlist must authorize extra logins")
 	}

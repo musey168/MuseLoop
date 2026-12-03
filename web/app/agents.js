@@ -166,7 +166,7 @@ function executorModelCatalogKey(){
   return user==null?user:`${user}\n${state.projectFilter||''}`;
 }
 function executorModelCatalogs(){
-  return executorModelCatalogUser===executorModelCatalogKey()?(window.AgentFlowExecutorModels||{}):{};
+  return executorModelCatalogUser===executorModelCatalogKey()?(window.MuseLoopExecutorModels||{}):{};
 }
 function executorConfigured(id){
   return !executorModelCatalogRequest&&executorModelCatalogs()[id]?.configured===true;
@@ -174,12 +174,12 @@ function executorConfigured(id){
 function loadExecutorModelCatalogs(){
   const user=executorModelCatalogKey(),project=state.projectFilter||'';
   if(executorModelCatalogRequest&&executorModelCatalogRequest.user===user)return executorModelCatalogRequest.pending;
-  if(executorModelCatalogUser!==user)window.AgentFlowExecutorModels=null;
+  if(executorModelCatalogUser!==user)window.MuseLoopExecutorModels=null;
   executorModelCatalogUser=user;
   const request={user};
   request.pending=api(`/api/executor-models${project?`?projectId=${encodeURIComponent(project)}`:''}`,{silent:true}).catch(()=>null).then(data=>{
     if(executorModelCatalogRequest===request&&executorModelCatalogKey()===user){
-      window.AgentFlowExecutorModels=data;
+      window.MuseLoopExecutorModels=data;
     }
   }).finally(()=>{
     if(executorModelCatalogRequest===request)executorModelCatalogRequest=null;
@@ -187,7 +187,7 @@ function loadExecutorModelCatalogs(){
   executorModelCatalogRequest=request;
   return request.pending;
 }
-function agentModelAPI(){return window.AgentFlowAssistantModels}
+function agentModelAPI(){return window.MuseLoopAssistantModels}
 function currentAgentExecutorId(){return $('#agentForm')?.elements?.executorId?.value||''}
 function agentModelItems(executorId,current){
   const cat=executorModelCatalogs()[executorId]||{},items=(cat.models||[]).filter(item=>item.id!=='default');

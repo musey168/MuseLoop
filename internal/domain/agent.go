@@ -56,10 +56,10 @@ func ValidateAgentEffort(effort, executorKind string) error {
 // not be reused for this job.
 const BaselineAlignAgentID = "baseline-align-resolver"
 
-// PlatformMCPServerID is the reserved id of AgentFlow's own platform MCP
+// PlatformMCPServerID is the reserved id of MuseLoop's own platform MCP
 // server (Streamable HTTP at /mcp). It is a synthetic binding resolved by the
 // engine at run time, never a row in the mcp_servers table.
-const PlatformMCPServerID = "agentflow-platform"
+const PlatformMCPServerID = "museloop-platform"
 
 type AgentDefinition struct {
 	ID          string `json:"id"`
@@ -76,12 +76,12 @@ type AgentDefinition struct {
 	Rules      []string `json:"rules"`
 	Skills     []string `json:"skills"`
 	MCPServers []string `json:"mcpServers"`
-	// PlatformMCP binds the reserved agentflow-platform MCP to this role as an
+	// PlatformMCP binds the reserved museloop-platform MCP to this role as an
 	// independent toggle (not an mcpServers entry). When enabled, every run
 	// invocation of this role receives the platform's public operations
 	// (issues, tasks, runs, projects, ...) as MCP tools.
 	PlatformMCP bool `json:"platformMcp,omitempty"`
-	// KnowledgeBase binds the reserved read-only agentflow-knowledge MCP and
+	// KnowledgeBase binds the reserved read-only museloop-knowledge MCP and
 	// the built-in knowledge usage rule. Upstream credentials stay on the
 	// platform; the role only receives a short-lived project-scoped token.
 	KnowledgeBase   bool                     `json:"knowledgeBase,omitempty"`

@@ -11,13 +11,13 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestWorkspaceTerminalSandboxUsesOverlayAndPrivateCredentials(t *testing.T) {
 	workspace := t.TempDir()
-	t.Setenv("AGENTFLOW_DATABASE_URL", "server-secret")
-	t.Setenv("AGENTFLOW_TEST_SECRET", "another-secret")
+	t.Setenv("MUSELOOP_DATABASE_URL", "server-secret")
+	t.Setenv("MUSELOOP_TEST_SECRET", "another-secret")
 	t.Setenv("OPENAI_API_KEY", "host-model-secret")
 	bin := filepath.Join(workspace, "tools")
 	if err := os.Mkdir(bin, 0o700); err != nil {
@@ -38,7 +38,7 @@ func TestWorkspaceTerminalSandboxUsesOverlayAndPrivateCredentials(t *testing.T) 
 	}
 	defer pool.CloseScope("run:1")
 	cancel() // HTTP lifetime must not kill a terminal returned to the browser.
-	input := `env-tool > tool-result; printf '%s|%s|%s|%s' "$AGENTFLOW_DATABASE_URL" "$AGENTFLOW_TEST_SECRET" "$OPENAI_API_KEY" "$CODEBUDDY_API_KEY" > leaked; printf 'protocol=https\nhost=github.com\n\n' | git credential fill | python3 -c 'import sys,hashlib; c=dict(l.strip().split("=",1)for l in sys.stdin if "="in l);print(hashlib.sha256(c["password"].encode()).hexdigest())' > git-token` + "\n"
+	input := `env-tool > tool-result; printf '%s|%s|%s|%s' "$MUSELOOP_DATABASE_URL" "$MUSELOOP_TEST_SECRET" "$OPENAI_API_KEY" "$CODEBUDDY_API_KEY" > leaked; printf 'protocol=https\nhost=github.com\n\n' | git credential fill | python3 -c 'import sys,hashlib; c=dict(l.strip().split("=",1)for l in sys.stdin if "="in l);print(hashlib.sha256(c["password"].encode()).hexdigest())' > git-token` + "\n"
 	if _, err := pool.HandleSandbox(context.Background(), nil, "run:1", domain.WorkspaceTerminalRequest{Operation: "input", ID: opened.ID, Data: input}, nil); err != nil {
 		t.Fatal(err)
 	}

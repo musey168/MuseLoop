@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestGongfengOAuthSurvivesLoginAndRefreshes(t *testing.T) {
-	t.Setenv("AGENTFLOW_GONGFENG_HOST", "git.review.test")
+	t.Setenv("MUSELOOP_GONGFENG_HOST", "git.review.test")
 	st, err := OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -43,10 +43,10 @@ func TestGongfengOAuthSurvivesLoginAndRefreshes(t *testing.T) {
 		_, _ = w.Write([]byte(`{"access_token":"access-new","refresh_token":"refresh-new","expires_in":7200}`))
 	}))
 	t.Cleanup(srv.Close)
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_CLIENT_ID", "app")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_CLIENT_SECRET", "sec")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_REDIRECT_URI", "http://127.0.0.1/cb")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_TOKEN_URL", srv.URL)
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_CLIENT_ID", "app")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_CLIENT_SECRET", "sec")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_REDIRECT_URI", "http://127.0.0.1/cb")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_TOKEN_URL", srv.URL)
 	if got := st.managedGitCredential(context.Background(), user.ID); got != "oauth2:access-new" {
 		t.Fatalf("refreshed token = %q", got)
 	}
@@ -97,10 +97,10 @@ func TestGongfengRefreshGivesUpOnHangingEndpoint(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	t.Cleanup(func() { close(release) })
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_CLIENT_ID", "app")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_CLIENT_SECRET", "sec")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_REDIRECT_URI", "http://127.0.0.1/cb")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_TOKEN_URL", srv.URL)
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_CLIENT_ID", "app")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_CLIENT_SECRET", "sec")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_REDIRECT_URI", "http://127.0.0.1/cb")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_TOKEN_URL", srv.URL)
 	prev := gongfengRefreshTimeout
 	gongfengRefreshTimeout = 200 * time.Millisecond
 	t.Cleanup(func() { gongfengRefreshTimeout = prev })

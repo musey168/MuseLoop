@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"strconv"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 // assistantCLIUsage collects snapshots inside one invocation. A terminal usage

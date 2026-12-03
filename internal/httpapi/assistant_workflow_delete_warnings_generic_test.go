@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 // A generic template must be flagged as undeletable, and runs / issues bound

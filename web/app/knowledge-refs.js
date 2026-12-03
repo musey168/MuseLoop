@@ -271,7 +271,7 @@ window.editKnowledgeRefs = async function editKnowledgeRefs(project, refs, save)
         if (typeof window.switchView === 'function') {
           window.switchView('knowledge');
         } else if (window.parent && window.parent !== window) {
-          window.parent.postMessage({ type: 'agentflow-chat-open-view', view: 'knowledge' }, window.location.origin);
+          window.parent.postMessage({ type: 'museloop-chat-open-view', view: 'knowledge' }, window.location.origin);
         } else {
           window.location.assign('/#knowledge');
         }

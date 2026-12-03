@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func TestAutomaticSOPSandboxUsesEachProjectsToolchain(t *testing.T) {
@@ -57,7 +57,7 @@ printf '{"type":"result","result":"{\\"sandboxProfileId\\":\\"%s\\"}"}\n' "$id"
 	if err := os.WriteFile(bin, []byte(selector), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
 	e := engine.New(store, runtime.NewManager(filepath.Join(dir, "workspace")))
 	e.ConfigureExecution("api-only", "test", 30*time.Second, false)
 	api := New(store, e, tracker.NewService(), "", "")

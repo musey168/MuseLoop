@@ -56,13 +56,13 @@ func TestBinaryDownloadPlatform(t *testing.T) {
 // before touching any prebuilt artifact or source build.
 func TestBinaryDownloadHandlersRejectUnsupportedPlatform(t *testing.T) {
 	dir := t.TempDir()
-	for _, name := range []string{"agentflow-runner-windows-amd64", "agentflow-gate-mcp-linux-386"} {
+	for _, name := range []string{"museloop-runner-windows-amd64", "museloop-gate-mcp-linux-386"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("bin"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	t.Setenv("AGENTFLOW_RUNNER_BINARY", filepath.Join(dir, "agentflow-runner-{os}-{arch}"))
-	t.Setenv("AGENTFLOW_GATE_MCP_BINARY", filepath.Join(dir, "agentflow-gate-mcp-{os}-{arch}"))
+	t.Setenv("MUSELOOP_RUNNER_BINARY", filepath.Join(dir, "museloop-runner-{os}-{arch}"))
+	t.Setenv("MUSELOOP_GATE_MCP_BINARY", filepath.Join(dir, "museloop-gate-mcp-{os}-{arch}"))
 	g := gin.New()
 	g.GET("/runner", serveRunnerBinary)
 	g.GET("/gate", serveGateMCPBinary)

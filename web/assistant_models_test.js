@@ -82,10 +82,10 @@ vm.createContext(ctx);
 vm.runInContext(moduleSource, ctx);
 
 (async () => {
-  const api = ctx.window.AgentFlowAssistantModels;
-  assert.ok(api, 'window.AgentFlowAssistantModels must be defined for classic-SPA pickers');
+  const api = ctx.window.MuseLoopAssistantModels;
+  assert.ok(api, 'window.MuseLoopAssistantModels must be defined for classic-SPA pickers');
   for (const name of ['catalog', 'load', 'paint', 'paintItem', 'renderList', 'renderOptions']) {
-    assert.equal(typeof api[name], 'function', `AgentFlowAssistantModels.${name}`);
+    assert.equal(typeof api[name], 'function', `MuseLoopAssistantModels.${name}`);
   }
   assert.equal(api.DEFAULT, 'default');
   assert.equal(api.cliIcon('agy'), '/images/credentials/antigravity.svg');

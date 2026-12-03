@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
 )
 
 func commitOnBranch(t *testing.T, remote, branch, path, content string) {

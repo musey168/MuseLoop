@@ -1,7 +1,7 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 	"os"
 	"strings"
 	"testing"
@@ -20,12 +20,12 @@ func TestRunStartedFromChatReportsBackToThatConversation(t *testing.T) {
 	testRunOrigins(t, s)
 }
 
-// The same statements on a real MySQL/MariaDB (AGENTFLOW_TEST_MYSQL_DSN,
+// The same statements on a real MySQL/MariaDB (MUSELOOP_TEST_MYSQL_DSN,
 // fresh database).
 func TestMySQLChatOriginsAndClarifySessions(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_BOT_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_BOT_TEST_MYSQL_DSN")
 	if dsn == "" {
-		dsn = os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+		dsn = os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	}
 	if dsn == "" {
 		t.Skip("MySQL required")

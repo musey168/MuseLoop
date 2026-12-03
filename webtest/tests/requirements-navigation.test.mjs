@@ -129,11 +129,11 @@ test('global conversation search opens in the workbench after the chat frame is 
   search.dispatchEvent(new app.window.Event('input', { bubbles: true }));
   app.document.querySelector('#commandResults button[data-command-index="0"]').click();
   assert.equal(app.evaluate('activeViewName()'), 'collaboration');
-  assert.equal(app.evaluate("window.searchTestMessages.includes('agentflow-chat-open-search')"), false);
+  assert.equal(app.evaluate("window.searchTestMessages.includes('museloop-chat-open-search')"), false);
   app.evaluate(`window.dispatchEvent(new MessageEvent('message',{
-    source:$('#chatNextFrame').contentWindow,origin:location.origin,data:{type:'agentflow-chat-ready'}
+    source:$('#chatNextFrame').contentWindow,origin:location.origin,data:{type:'museloop-chat-ready'}
   }))`);
-  assert.equal(app.evaluate("window.searchTestMessages.filter(msg=>msg==='agentflow-chat-open-search').length"), 1);
+  assert.equal(app.evaluate("window.searchTestMessages.filter(msg=>msg==='museloop-chat-open-search').length"), 1);
 });
 
 test('the selected workflow previews declared artifacts and asks the server about the task', async t => {
@@ -172,7 +172,7 @@ test('an independent requirement title survives the draft and is sent with its o
   title.dispatchEvent(new app.window.Event('input', { bubbles: true }));
   desc.value = '### 详情的第一行\n明确验收条件';
   desc.dispatchEvent(new app.window.Event('input', { bubbles: true }));
-  const raw = JSON.parse(app.window.sessionStorage.getItem('agentflow.requirementComposer'));
+  const raw = JSON.parse(app.window.sessionStorage.getItem('museloop.requirementComposer'));
   assert.equal(raw.title, '发布复盘');
   assert.equal(raw.projectId, 'project-2');
   title.value = '';

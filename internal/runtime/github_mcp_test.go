@@ -1,7 +1,7 @@
 package runtime
 
 import (
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 	"testing"
 )
 

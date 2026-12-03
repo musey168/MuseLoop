@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestEvolutionSharedAssetCannotStartOrPublish(t *testing.T) {
@@ -31,7 +31,7 @@ func TestEvolutionSharedAssetCannotStartOrPublish(t *testing.T) {
 }
 
 func TestEvolutionL3RequiresDeploymentOptIn(t *testing.T) {
-	t.Setenv("AGENTFLOW_EVOLUTION_AUTO_ENABLED", "false")
+	t.Setenv("MUSELOOP_EVOLUTION_AUTO_ENABLED", "false")
 	env := newEvoTestEnv(t)
 	requestJSON[map[string]any](t, env.router, http.MethodPut, "/api/evolution/policies/agent/"+env.agent.ID, map[string]any{"level": 3}, http.StatusConflict)
 	// A previously stored L3 policy cannot bypass the deployment switch.
@@ -62,7 +62,7 @@ func TestEvolutionL3RequiresDeploymentOptIn(t *testing.T) {
 	if overview.AutoEnabled {
 		t.Fatal("UI advertised automatic evolution")
 	}
-	t.Setenv("AGENTFLOW_EVOLUTION_AUTO_ENABLED", "true")
+	t.Setenv("MUSELOOP_EVOLUTION_AUTO_ENABLED", "true")
 	env.h.sweepTrials(time.Now().UTC())
 	got, _ = env.store.EvoProposal(p.ID)
 	if got.Status != domain.EvoProposalReleased {

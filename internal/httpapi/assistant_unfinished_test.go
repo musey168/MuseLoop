@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
 	"github.com/gin-gonic/gin"
+	"museloop/internal/domain"
 )
 
 func waitGeneration(t *testing.T, h *assistantHandlers, userID int64, sessionID string, done func(domain.AssistantGeneration) bool, timeout ...time.Duration) domain.AssistantGeneration {

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func newMCPCloneTestServer(t *testing.T) (*repo.Store, *catalogHandlers) {
@@ -127,7 +127,7 @@ func TestMCPInstallIDsIgnorePredictableSquatters(t *testing.T) {
 // user's personal MCP is rejected as a whole, and a role that its project did
 // not share cannot be cloned by someone outside that project.
 func TestMCPImportRollbackAndUnsharedRoleCloneHTTP(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	f := cvBNewHTTPFixture(t)
 	if err := f.s.PutUser(domain.User{LoginName: "outsider"}); err != nil {
 		t.Fatal(err)

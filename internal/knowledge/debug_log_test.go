@@ -10,12 +10,12 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestDebugLogsCaptureMCPFilterAndRedactedPayloads(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "debug-log-test-secret")
-	t.Setenv("LOOPFORGE_KNOWLEDGE_DEBUG", "true")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "debug-log-test-secret")
+	t.Setenv("MUSELOOP_KNOWLEDGE_DEBUG", "true")
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {

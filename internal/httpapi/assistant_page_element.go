@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Page elements the user picks in the native preview ride along as

@@ -2,11 +2,11 @@ package engine
 
 // Read-only compatibility for LOOPs that already archived a group handoff.
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,7 +27,7 @@ type sopHandoffTranscriptManifest struct {
 	Parts  []sopHandoffTranscriptPart `json:"parts"`
 }
 
-const sopHandoffTranscriptFormat = "agentflow.sop-handoff.transcript/v1"
+const sopHandoffTranscriptFormat = "museloop.sop-handoff.transcript/v1"
 
 func archivedSOPHandoffArtifacts(run domain.Run) ([]domain.Artifact, error) {
 	ref := run.WorkflowSnapshot.GroupSOPHandoff
@@ -135,7 +135,7 @@ func sopHandoffInputPath(ref *domain.GroupSOPHandoff, name string) string {
 	} else if strings.HasPrefix(name, "sop-handoff-conversation-part-") {
 		ext = ".txt"
 	}
-	return ".agentflow/inputs/group-handoff/" + safePathSegment(ref.ID) + "-" + safePathSegment(name) + ext
+	return ".museloop/inputs/group-handoff/" + safePathSegment(ref.ID) + "-" + safePathSegment(name) + ext
 }
 func validateSOPHandoffArtifacts(run domain.Run) error {
 	ref := run.WorkflowSnapshot.GroupSOPHandoff

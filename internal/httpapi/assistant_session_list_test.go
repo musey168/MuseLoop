@@ -12,19 +12,19 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func sessionListFixture(t testing.TB) (*assistantHandlers, domain.User, domain.User, string) {
 	t.Helper()
 	var store *repo.Store
 	var err error
-	if dsn := os.Getenv("AGENTFLOW_SESSION_LIST_TEST_MYSQL_DSN"); dsn != "" {
-		if !strings.Contains(dsn, "@tcp(127.0.0.1:") || !strings.Contains(dsn, "/agentflow_session_test") {
+	if dsn := os.Getenv("MUSELOOP_SESSION_LIST_TEST_MYSQL_DSN"); dsn != "" {
+		if !strings.Contains(dsn, "@tcp(127.0.0.1:") || !strings.Contains(dsn, "/museloop_session_test") {
 			t.Fatal("session list integration tests require a disposable local Docker database")
 		}
 		store, err = repo.Open(dsn)
@@ -105,7 +105,7 @@ func TestAssistantSessionMessageSearchKeepsConversationVisibility(t *testing.T) 
 }
 
 func TestAssistantSessionListPreservesVisibilityAndMetadata(t *testing.T) {
-	t.Setenv("AGENTFLOW_PLATFORM_ADMINS", "example-maintainer")
+	t.Setenv("MUSELOOP_PLATFORM_ADMINS", "example-maintainer")
 	h, owner, viewer, prefix := sessionListFixture(t)
 	projects := []domain.Project{
 		{ID: prefix + "owned", OwnerID: viewer.ID},

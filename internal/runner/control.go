@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 
 	"github.com/gorilla/websocket"
 )

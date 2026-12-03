@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
 	"gorm.io/gorm/logger"
+	"museloop/internal/domain"
 )
 
 type queryRecorder struct {
@@ -31,7 +31,7 @@ func queryTestStore(t testing.TB) *Store {
 	t.Helper()
 	var s *Store
 	var err error
-	if dsn := os.Getenv("AGENTFLOW_QUERY_TEST_MYSQL_DSN"); dsn != "" {
+	if dsn := os.Getenv("MUSELOOP_QUERY_TEST_MYSQL_DSN"); dsn != "" {
 		s, err = Open(dsn)
 	} else {
 		s, err = OpenTest()

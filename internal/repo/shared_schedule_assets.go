@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 var ErrSharedScheduleReferences = errors.New("共享任务引用资产不可用")

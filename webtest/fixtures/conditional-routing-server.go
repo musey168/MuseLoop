@@ -8,16 +8,16 @@ import (
 	"os"
 	"path/filepath"
 
-	"agentflow/internal/engine"
-	"agentflow/internal/httpapi"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/engine"
+	"museloop/internal/httpapi"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func main() {
-	os.Setenv("AGENTFLOW_AUTH_REQUIRED", "false")
-	os.Setenv("AGENTFLOW_SCHEDULER_ENABLED", "false")
+	os.Setenv("MUSELOOP_AUTH_REQUIRED", "false")
+	os.Setenv("MUSELOOP_SCHEDULER_ENABLED", "false")
 	s, err := repo.OpenTest()
 	if err != nil {
 		log.Fatal(err)

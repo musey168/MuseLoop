@@ -6,8 +6,8 @@ import (
 	"errors"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 // HandleBrowserRequest serves the run's agent browser on the instance hosting

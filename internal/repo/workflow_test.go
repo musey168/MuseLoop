@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestWorkflowOptimisticRevisionPreventsLostUpdate(t *testing.T) {

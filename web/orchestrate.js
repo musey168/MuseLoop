@@ -7,17 +7,17 @@ let aiBuild = null;
 
 const AI_FRAME_PATH = '/chatbot/';
 const AI_MESSAGES = {
-  context: 'agentflow-sop-designer-context',
-  begun: 'agentflow-sop-designer-begun',
-  newConversation: 'agentflow-sop-designer-new',
-  ready: 'agentflow-sop-designer-ready',
-  begin: 'agentflow-sop-designer-begin',
-  draft: 'agentflow-sop-designer-draft',
-  reply: 'agentflow-sop-designer-reply',
-  end: 'agentflow-sop-designer-end',
-  place: 'agentflow-sop-designer-place',
-  role: 'agentflow-sop-designer-role',
-  reset: 'agentflow-sop-designer-reset'
+  context: 'museloop-sop-designer-context',
+  begun: 'museloop-sop-designer-begun',
+  newConversation: 'museloop-sop-designer-new',
+  ready: 'museloop-sop-designer-ready',
+  begin: 'museloop-sop-designer-begin',
+  draft: 'museloop-sop-designer-draft',
+  reply: 'museloop-sop-designer-reply',
+  end: 'museloop-sop-designer-end',
+  place: 'museloop-sop-designer-place',
+  role: 'museloop-sop-designer-role',
+  reset: 'museloop-sop-designer-reset'
 };
 
 function layoutAIGraph(nodes, edges) {

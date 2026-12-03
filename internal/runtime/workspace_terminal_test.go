@@ -1,7 +1,7 @@
 package runtime
 
 import (
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,7 +11,7 @@ import (
 
 func TestWorkspaceTerminalRealPTYAndScope(t *testing.T) {
 	root := t.TempDir()
-	t.Setenv("AGENTFLOW_TEST_SECRET", "do-not-inherit")
+	t.Setenv("MUSELOOP_TEST_SECRET", "do-not-inherit")
 	var pool TerminalPool
 	opened, err := pool.Handle(root, "run:1", domain.WorkspaceTerminalRequest{Operation: "open", ExpiresAt: time.Now().Add(time.Minute)}, nil)
 	if err != nil {
@@ -24,7 +24,7 @@ func TestWorkspaceTerminalRealPTYAndScope(t *testing.T) {
 	if _, err = pool.Handle(root, "run:1", domain.WorkspaceTerminalRequest{Operation: "resize", ID: opened.ID, Cols: 120, Rows: 40}, nil); err != nil {
 		t.Fatal(err)
 	}
-	input := "mkdir child; cd child; printf 'persistent-terminal' > note.txt; printf '%s' \"$AGENTFLOW_TEST_SECRET\" > secret.txt\n"
+	input := "mkdir child; cd child; printf 'persistent-terminal' > note.txt; printf '%s' \"$MUSELOOP_TEST_SECRET\" > secret.txt\n"
 	if _, err = pool.Handle(root, "run:1", domain.WorkspaceTerminalRequest{Operation: "input", ID: opened.ID, Data: input}, nil); err != nil {
 		t.Fatal(err)
 	}

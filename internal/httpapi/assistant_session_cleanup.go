@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 const (
@@ -35,7 +35,7 @@ func (h *assistantHandlers) startSessionJanitor(ctx context.Context) {
 	if h == nil || h.repo == nil || ctx == nil {
 		return
 	}
-	if flag.Lookup("test.v") != nil || os.Getenv("AGENTFLOW_ASSISTANT_SESSION_JANITOR") == "0" {
+	if flag.Lookup("test.v") != nil || os.Getenv("MUSELOOP_ASSISTANT_SESSION_JANITOR") == "0" {
 		return
 	}
 	go func() {

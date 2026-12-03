@@ -5,8 +5,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func TestGitHubTrackerUsesRegisteringUsersHostCredential(t *testing.T) {

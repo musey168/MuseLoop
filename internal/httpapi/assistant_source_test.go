@@ -1,11 +1,11 @@
 package httpapi
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"context"
 	"encoding/json"
 	"github.com/gin-gonic/gin"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -43,7 +43,7 @@ func TestAssistantSourceConfinement(t *testing.T) {
 func TestAssistantSearchThenAnswer(t *testing.T) {
 	root := t.TempDir()
 	os.WriteFile(filepath.Join(root, "save.go"), []byte("package sample\n// revision conflict rejects stale writes\n"), 0600)
-	t.Setenv("AGENTFLOW_ASSISTANT_SOURCE_DIR", root)
+	t.Setenv("MUSELOOP_ASSISTANT_SOURCE_DIR", root)
 	st, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -54,7 +54,7 @@ func TestAssistantSearchThenAnswer(t *testing.T) {
 	calls := 0
 	h := &assistantHandlers{deps: &deps{repo: st}, generate: func(ctx context.Context, prompt string, user domain.User) (string, error) {
 		calls++
-		if strings.Contains(prompt, "你是 AgentFlow") {
+		if strings.Contains(prompt, "你是 MuseLoop") {
 			t.Fatal("system prompt must stay on --system-prompt, not -p")
 		}
 		return "旧版本写入会被拒绝，见 save.go:2。", nil

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 type EventSink func(event domain.TelemetryEvent)

@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 func cvERunner(t *testing.T, e *Engine, id string, status string, providers ...string) domain.Runner {

@@ -1,11 +1,11 @@
 package httpapi
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
 	"github.com/gin-gonic/gin"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 	"net/http/httptest"
 	"strings"
 	"testing"

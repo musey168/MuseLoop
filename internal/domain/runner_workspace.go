@@ -49,7 +49,7 @@ const RunnerTaskAssetWireLimit = (SkillTotalMaxBytes + MCPTotalMaxBytes + 2) / 3
 
 // RunnerSSHHostKeyProbeHeader advertises host key discovery on the authenticated
 // control connection. Older runners can still receive and use known_hosts pins.
-const RunnerSSHHostKeyProbeHeader = "X-AgentFlow-SSH-Host-Key-Probe"
+const RunnerSSHHostKeyProbeHeader = "X-MuseLoop-SSH-Host-Key-Probe"
 
 // GitSSHKnownHosts carries the platform's scoped SSH host keys over an
 // authenticated runner transport. Configuration errors are also sent so the

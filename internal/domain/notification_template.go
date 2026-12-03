@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 )
 
-const NotificationURLMarker = "__AGENTFLOW_NOTIFICATION_URL__"
+const NotificationURLMarker = "__MUSELOOP_NOTIFICATION_URL__"
 
 var notificationVariable = regexp.MustCompile(`\{\{\s*([a-zA-Z_][a-zA-Z0-9_.]*)\s*\}\}`)
 var notificationJSONBlock = regexp.MustCompile("(?s)```notification[ \\t]*\\r?\\n(.*?)\\r?\\n```")

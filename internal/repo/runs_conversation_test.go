@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestConversationWorkspaceRunsInAnalytics(t *testing.T) {
@@ -15,7 +15,7 @@ func TestConversationWorkspaceRunsInAnalytics(t *testing.T) {
 			var s *Store
 			var err error
 			if driver == "mysql" {
-				dsn := os.Getenv("AGENTFLOW_BUSINESS_DELIVERY_TEST_MYSQL_DSN")
+				dsn := os.Getenv("MUSELOOP_BUSINESS_DELIVERY_TEST_MYSQL_DSN")
 				if dsn == "" {
 					t.Skip("local isolated MySQL required")
 				}

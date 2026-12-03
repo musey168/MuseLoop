@@ -9,10 +9,10 @@ import (
 	"testing"
 )
 
-// The product is LoopForge. "AgentFlow" survives only in internal identifiers
-// (AgentFlowHarnessIcons, agentflow-* message types, cookies), never as a word
+// The product is LoopForge. "MuseLoop" survives only in internal identifiers
+// (MuseLoopHarnessIcons, museloop-* message types, cookies), never as a word
 // a user can read in the console or chat UI.
-var visibleOldBrand = regexp.MustCompile(`AgentFlow([^A-Za-z0-9_]|$)`)
+var visibleOldBrand = regexp.MustCompile(`MuseLoop([^A-Za-z0-9_]|$)`)
 
 func TestUserFacingFrontendSaysLoopForge(t *testing.T) {
 	roots := []string{"app", "../chatbot/src", "../chatbot/public"}

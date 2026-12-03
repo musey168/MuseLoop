@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // TODO(knowledge-legacy-compat): 覆盖历史平台级知识库与沉淀审核队列兼容路由；

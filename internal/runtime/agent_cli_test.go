@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestAgentCLICommandChatRestrictions(t *testing.T) {
@@ -30,7 +30,7 @@ func TestAgentCLICommandChatRestrictions(t *testing.T) {
 		{AgentCLIPi, AgentCLICommandOptions{SystemPromptFile: "/s.md"}, []string{"--exclude-tools", "bash,edit,write", "--tools", "read,codemode", "--append-system-prompt", "/s.md"}},
 		{AgentCLIDeepSeek, AgentCLICommandOptions{}, []string{"--permission-mode", "read-only"}},
 		{AgentCLIKimi, AgentCLICommandOptions{AgentFile: "/a.md"}, []string{"--agent-file", "/a.md"}},
-		{AgentCLIOpenCode, AgentCLICommandOptions{Resume: "ses_1"}, []string{"-s", "ses_1", "-m", "agentflow/m1"}},
+		{AgentCLIOpenCode, AgentCLICommandOptions{Resume: "ses_1"}, []string{"-s", "ses_1", "-m", "museloop/m1"}},
 	}
 	for _, c := range cases {
 		command := chat(c.kind, c.o)
@@ -191,7 +191,7 @@ func TestApplyAgentCLICredential(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(argv[:5], []string{"dsh", "--profile", "headless", "--patch", "/h/.dsh/agentflow-model.json"}) {
+	if !slices.Equal(argv[:5], []string{"dsh", "--profile", "headless", "--patch", "/h/.dsh/museloop-model.json"}) {
 		t.Fatalf("dsh argv: %q", argv)
 	}
 }
@@ -236,7 +236,7 @@ func TestOpenCodeZhipuFlashOutputLimit(t *testing.T) {
 			if err := json.Unmarshal([]byte(env["OPENCODE_CONFIG_CONTENT"]), &config); err != nil {
 				t.Fatal(err)
 			}
-			limit := config.Provider["agentflow"].Models[tc.model].Limit
+			limit := config.Provider["museloop"].Models[tc.model].Limit
 			if limit.Output != tc.output {
 				t.Errorf("output limit = %d, want %d", limit.Output, tc.output)
 			}
@@ -304,7 +304,7 @@ func TestWriteKimiChatAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(path)
-	if text := string(data); !strings.HasPrefix(text, "---\nname: agentflow-chat\n") || !strings.Contains(text, "disallowedTools: [Bash, Edit, Write") || !strings.HasSuffix(text, "---\nBe terse.\n") {
+	if text := string(data); !strings.HasPrefix(text, "---\nname: museloop-chat\n") || !strings.Contains(text, "disallowedTools: [Bash, Edit, Write") || !strings.HasSuffix(text, "---\nBe terse.\n") {
 		t.Fatalf("kimi agent:\n%s", text)
 	}
 }
@@ -432,17 +432,17 @@ func TestWriteAgentCLIFileRejectsSymlinkedHome(t *testing.T) {
 
 func TestBindCommandRejectsSymlinkedParentsBeforeWritingCredentials(t *testing.T) {
 	for _, kind := range []string{AgentCLIKimi, AgentCLIZCode} {
-		for _, component := range []string{".agentflow", "private-home", "tmp", "home"} {
+		for _, component := range []string{".museloop", "private-home", "tmp", "home"} {
 			t.Run(kind+"/"+component, func(t *testing.T) {
 				workspace, outside := t.TempDir(), t.TempDir()
 				command := AgentCLICommand(kind, AgentCLICommandOptions{Model: "m", Prompt: "p"})
 				command.PrivateHome, command.PrivateHomeKey = true, kind+"-agent-1"
 				command.CredentialBindings = []CredentialBinding{BindAgentCLI}
-				link := filepath.Join(workspace, ".agentflow")
-				if component != ".agentflow" {
+				link := filepath.Join(workspace, ".museloop")
+				if component != ".museloop" {
 					link = filepath.Join(link, component)
 					if component == "home" {
-						link = filepath.Join(workspace, ".agentflow", "private-home", command.PrivateHomeKey)
+						link = filepath.Join(workspace, ".museloop", "private-home", command.PrivateHomeKey)
 					}
 				}
 				if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
@@ -476,7 +476,7 @@ func TestBindAgentCLICommandRejectsSymlinkedPrivateHome(t *testing.T) {
 			workspace, outside := t.TempDir(), t.TempDir()
 			command := AgentCLICommand(kind, AgentCLICommandOptions{Model: "m", Prompt: "p"})
 			command.PrivateHome, command.PrivateHomeKey = true, kind+"-agent-1"
-			parent := filepath.Join(workspace, ".agentflow", "private-home")
+			parent := filepath.Join(workspace, ".museloop", "private-home")
 			if err := os.MkdirAll(parent, 0o700); err != nil {
 				t.Fatal(err)
 			}
@@ -502,14 +502,14 @@ func TestBindAgentCLICommandRejectsSymlinkedPrivateHome(t *testing.T) {
 func TestWriteAgentCLIMCPConfigRejectsSymlinkedAncestors(t *testing.T) {
 	entries := map[string]any{"gw": map[string]any{"type": "http", "url": "http://127.0.0.1:1/mcp"}}
 	for _, kind := range []string{AgentCLIKimi, AgentCLIZCode, AgentCLICursor} {
-		for _, component := range []string{".agentflow", "private-home", "home"} {
+		for _, component := range []string{".museloop", "private-home", "home"} {
 			t.Run(kind+"/"+component, func(t *testing.T) {
 				workspace, outside := t.TempDir(), t.TempDir()
 				name := AgentCLIPrivateHomeKey(kind, "agent-1")
 				link := map[string]string{
-					".agentflow":   filepath.Join(workspace, ".agentflow"),
-					"private-home": filepath.Join(workspace, ".agentflow", "private-home"),
-					"home":         filepath.Join(workspace, ".agentflow", "private-home", name),
+					".museloop":    filepath.Join(workspace, ".museloop"),
+					"private-home": filepath.Join(workspace, ".museloop", "private-home"),
+					"home":         filepath.Join(workspace, ".museloop", "private-home", name),
 				}[component]
 				if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
 					t.Fatal(err)
@@ -538,10 +538,10 @@ func TestBindAgentCLICommandRejectsSymlinkedPrivateHomeParent(t *testing.T) {
 			workspace, outside := t.TempDir(), t.TempDir()
 			command := AgentCLICommand(kind, AgentCLICommandOptions{Model: "m", Prompt: "p"})
 			command.PrivateHome, command.PrivateHomeKey = true, kind+"-agent-1"
-			if err := os.MkdirAll(filepath.Join(workspace, ".agentflow"), 0o700); err != nil {
+			if err := os.MkdirAll(filepath.Join(workspace, ".museloop"), 0o700); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.Symlink(outside, filepath.Join(workspace, ".agentflow", "private-home")); err != nil {
+			if err := os.Symlink(outside, filepath.Join(workspace, ".museloop", "private-home")); err != nil {
 				t.Fatal(err)
 			}
 			sb := &localSandbox{workspace: workspace, environment: map[string]string{}}

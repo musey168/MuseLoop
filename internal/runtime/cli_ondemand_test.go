@@ -28,7 +28,7 @@ chmod 755 "$prefix/node_modules/.bin/$NPM_TEST_BIN"
 func TestInstallOnDemandCLIInstallsNPMPackageOnce(t *testing.T) {
 	root := t.TempDir()
 	log := filepath.Join(t.TempDir(), "npm.log")
-	t.Setenv("AGENTFLOW_RUNTIME_CLI_DIR", root)
+	t.Setenv("MUSELOOP_RUNTIME_CLI_DIR", root)
 	t.Setenv("NPM_TEST_LOG", log)
 	t.Setenv("NPM_TEST_BIN", "opencode")
 	useFakeCommands(t, map[string]string{"npm": genericFakeNPM})
@@ -60,7 +60,7 @@ func TestInstallOnDemandCLIInstallsNPMPackageOnce(t *testing.T) {
 func TestInstallOnDemandCLIKeepsDeepSeekEngineRelaxation(t *testing.T) {
 	root := t.TempDir()
 	log := filepath.Join(t.TempDir(), "npm.log")
-	t.Setenv("AGENTFLOW_RUNTIME_CLI_DIR", root)
+	t.Setenv("MUSELOOP_RUNTIME_CLI_DIR", root)
 	t.Setenv("NPM_TEST_LOG", log)
 	t.Setenv("NPM_TEST_BIN", "dsh")
 	useFakeCommands(t, map[string]string{"npm": genericFakeNPM})
@@ -75,7 +75,7 @@ func TestInstallOnDemandCLIKeepsDeepSeekEngineRelaxation(t *testing.T) {
 
 func TestInstallOnDemandCLIReportsNPMFailureWithoutActivating(t *testing.T) {
 	root := t.TempDir()
-	t.Setenv("AGENTFLOW_RUNTIME_CLI_DIR", root)
+	t.Setenv("MUSELOOP_RUNTIME_CLI_DIR", root)
 	t.Setenv("NPM_TEST_LOG", filepath.Join(t.TempDir(), "npm.log"))
 	t.Setenv("NPM_TEST_FAIL", "1")
 	t.Setenv("NPM_TEST_BIN", "kimi")
@@ -91,7 +91,7 @@ func TestInstallOnDemandCLIReportsNPMFailureWithoutActivating(t *testing.T) {
 func TestInstallOnDemandCLIInstallsCursorWithOfficialInstaller(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("AGENTFLOW_RUNTIME_CLI_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_RUNTIME_CLI_DIR", t.TempDir())
 	const installer = `set -eu
 package="$HOME/.local/share/cursor-agent/versions/2026.11.22-e9042b2"
 mkdir -p "$package"
@@ -148,7 +148,7 @@ func (f cliInstallerTestTransport) RoundTrip(req *http.Request) (*http.Response,
 func TestCursorSharesOnlyTheExistingPackage(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("AGENTFLOW_RUNTIME_CLI_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_RUNTIME_CLI_DIR", t.TempDir())
 	legacy := filepath.Join(home, ".local", "bin", cursorCLIBinary)
 	if err := os.MkdirAll(filepath.Dir(legacy), 0o755); err != nil {
 		t.Fatal(err)
@@ -186,7 +186,7 @@ func TestInstallOnDemandCLIRejectsUnknownEngineAndEmptyDirectory(t *testing.T) {
 	if _, err := InstallOnDemandCLI(context.Background(), "not-a-cli"); err == nil || !strings.Contains(err.Error(), "不能从对话安装") {
 		t.Fatalf("error %v", err)
 	}
-	t.Setenv("AGENTFLOW_RUNTIME_CLI_DIR", "")
+	t.Setenv("MUSELOOP_RUNTIME_CLI_DIR", "")
 	useFakeCommands(t, map[string]string{"npm": genericFakeNPM})
 	if _, err := InstallOnDemandCLI(context.Background(), "pi"); err == nil || !strings.Contains(err.Error(), "没有配置 CLI 安装目录") {
 		t.Fatalf("error %v", err)
@@ -196,7 +196,7 @@ func TestInstallOnDemandCLIRejectsUnknownEngineAndEmptyDirectory(t *testing.T) {
 func TestInstallOnDemandClaudeCodeUsesPinnedRelease(t *testing.T) {
 	root := t.TempDir()
 	log := filepath.Join(t.TempDir(), "npm.log")
-	t.Setenv("AGENTFLOW_RUNTIME_CLI_DIR", root)
+	t.Setenv("MUSELOOP_RUNTIME_CLI_DIR", root)
 	t.Setenv("NPM_TEST_LOG", log)
 	useFakeCommands(t, map[string]string{"npm": fakeNPM})
 	path, err := InstallOnDemandCLI(context.Background(), "claude-code")

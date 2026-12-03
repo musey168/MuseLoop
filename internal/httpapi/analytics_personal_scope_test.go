@@ -9,15 +9,15 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func TestAnalyticsPersonalScopeIncludesOwnProjectlessChatsWithoutLeakingOthers(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_SCHEDULER_ENABLED", "false")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SCHEDULER_ENABLED", "false")
 	s, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)

@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/httpapi"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/httpapi"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func TestBindInvocationCredentials(t *testing.T) {
@@ -65,7 +65,7 @@ func TestBindSandboxPrivateHomeUsesWorkspacePaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	home := filepath.Join(workspace, ".agentflow", "private-home", "codex")
+	home := filepath.Join(workspace, ".museloop", "private-home", "codex")
 	if env["HOME"] != home || env["CODEX_HOME"] != filepath.ToSlash(filepath.Join(home, ".codex")) {
 		t.Fatalf("sandbox private home = %+v", env)
 	}
@@ -106,7 +106,7 @@ func newDaemonTestServer(t *testing.T) (*httptest.Server, *repo.Store, *engine.E
 	h := httpapi.New(s, e, tracker.NewService(), "", "")
 	server := httptest.NewServer(h)
 	t.Cleanup(server.Close)
-	t.Setenv("AGENTFLOW_RUNNER_BOOTSTRAP_TOKEN", "boot-secret")
+	t.Setenv("MUSELOOP_RUNNER_BOOTSTRAP_TOKEN", "boot-secret")
 	return server, s, e
 }
 
@@ -263,7 +263,7 @@ func testSOPReusesRunnerConversationCheckout(t *testing.T) {
 		ID: "edit-runner-workspace", Name: "Continue on the runner", SandboxProfileID: sopSandbox,
 		Nodes: []domain.WorkflowNode{{
 			ID: "verify", Name: "Verify", Type: "script", ScriptLanguage: "shell", ExecutionScope: domain.ExecutionScopeRepositories, MaxAttempts: 1,
-			Script: `test "$(git branch --show-current)" = "$AGENTFLOW_WORK_BRANCH" &&
+			Script: `test "$(git branch --show-current)" = "$MUSELOOP_WORK_BRANCH" &&
 test "$(git diff --cached --name-only)" = README.md &&
 test "$(git diff --name-only)" = local-commit.txt &&
 test "$(cat local-commit.txt)" = 'unstaged edit' &&
@@ -929,7 +929,7 @@ func TestWorkflowConditionalScriptRoutesOnRunner(t *testing.T) {
 		t.Fatal(err)
 	}
 	wf := domain.WorkflowDefinition{ID: "runner-route", Name: "route", SandboxProfileID: repo.TestNativeSandboxID, Nodes: []domain.WorkflowNode{
-		{ID: "route", Type: "script", Script: `printf '{"route":"small"}' > "$LOOPFORGE_ROUTE_FILE"`, MaxAttempts: 1},
+		{ID: "route", Type: "script", Script: `printf '{"route":"small"}' > "$MUSELOOP_ROUTE_FILE"`, MaxAttempts: 1},
 		{ID: "small", Type: "script", Script: "echo small", MaxAttempts: 1},
 		{ID: "large", Type: "script", Script: "echo large", MaxAttempts: 1},
 		{ID: "join", Type: "script", Script: "echo done", MaxAttempts: 1, JoinRule: "none_failed_min_one_success"},

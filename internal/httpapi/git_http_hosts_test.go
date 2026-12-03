@@ -10,12 +10,12 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func TestGitHTTPHostAuthorizationUsesTheInstanceAddress(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	t.Setenv("NO_PROXY", "localhost")
 	t.Setenv("no_proxy", "localhost")
 	admin := cvBNewHTTPFixture(t)

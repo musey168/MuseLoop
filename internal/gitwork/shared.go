@@ -46,7 +46,7 @@ func MergeWorkIntoSharedBranch(ctx context.Context, workspace, workBranch, targe
 	if !ok || expected == "" {
 		return "", nil, fmt.Errorf("共享分支 %s 在远端不存在，直推不会新建共享分支", targetBranch)
 	}
-	tmp, err := os.MkdirTemp("", "agentflow-shared-")
+	tmp, err := os.MkdirTemp("", "museloop-shared-")
 	if err != nil {
 		return "", nil, err
 	}

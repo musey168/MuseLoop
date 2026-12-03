@@ -137,7 +137,7 @@ test("unrelated errors do not suggest personal credentials", () => {
     "",
     null,
     "连接暂时中断，正在重连…",
-    "群协作暂不可用：服务端未配置 AGENTFLOW_PLATFORM_MCP_URL",
+    "群协作暂不可用：服务端未配置 MUSELOOP_PLATFORM_MCP_URL",
     "云端执行池未配置，无法为该运行分配执行机器",
     "git clone: fatal: unable to access 'https://git.example.com/': Could not resolve host",
     "TAPD 同步未配置",

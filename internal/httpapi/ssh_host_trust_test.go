@@ -12,17 +12,17 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitegress"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/gitegress"
+	"museloop/internal/gitwork"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/ssh"
 )
 
 func TestPlatformGitSSHHostTrustAPI(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	admin := cvBNewHTTPFixture(t)
 	if _, err := admin.s.GrantPlatformAdmin(admin.user.LoginName); err != nil {
 		t.Fatal(err)
@@ -163,7 +163,7 @@ func TestPlatformGitSSHHostTrustAPI(t *testing.T) {
 }
 
 func TestPlatformGitSSHHostProbe(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	t.Setenv(gitegress.AllowCIDRsEnv, "")
 	admin := cvBNewHTTPFixture(t)
 	if _, err := admin.s.GrantPlatformAdmin(admin.user.LoginName); err != nil {
@@ -204,7 +204,7 @@ func TestPlatformGitSSHHostProbe(t *testing.T) {
 }
 
 func TestPlatformGitSSHHostProbeWithRunner(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	admin := cvBNewHTTPFixture(t)
 	if _, err := admin.s.GrantPlatformAdmin(admin.user.LoginName); err != nil {
 		t.Fatal(err)

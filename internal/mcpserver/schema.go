@@ -1,12 +1,12 @@
 package mcpserver
 
 import (
-	apidocs "agentflow/docs/api"
-	"agentflow/internal/application"
 	"encoding/json"
 	"fmt"
 	"github.com/goccy/go-yaml"
 	"math"
+	apidocs "museloop/docs/api"
+	"museloop/internal/application"
 	"strings"
 	"sync"
 )

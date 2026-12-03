@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/schedule"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/schedule"
 )
 
 type scheduledUsageReportKey struct{}
@@ -56,7 +56,7 @@ func validateScheduledRunDrafts(ctx context.Context, drafts []assistantDraft) er
 	for _, draft := range drafts {
 		switch draft.Tool {
 		case "issues_dispatch", "runs_start", "runs_retry":
-			return fmt.Errorf("本次草稿未执行。请直接调用 agentflow__%s 获取运行 ID；按任务要求等待结果时，继续用 agentflow__runs_wait 查询同一 ID", draft.Tool)
+			return fmt.Errorf("本次草稿未执行。请直接调用 museloop__%s 获取运行 ID；按任务要求等待结果时，继续用 museloop__runs_wait 查询同一 ID", draft.Tool)
 		}
 	}
 	return nil

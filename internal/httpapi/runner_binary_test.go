@@ -19,7 +19,7 @@ func init() { gin.SetMode(gin.TestMode) }
 func serveRunnerBinaryViaGin(t *testing.T, path string) *httptest.ResponseRecorder {
 	t.Helper()
 	g := gin.New()
-	g.GET("/deploy/agentflow-runner", serveRunnerBinary)
+	g.GET("/deploy/museloop-runner", serveRunnerBinary)
 	rec := httptest.NewRecorder()
 	g.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
 	return rec
@@ -27,17 +27,17 @@ func serveRunnerBinaryViaGin(t *testing.T, path string) *httptest.ResponseRecord
 
 func TestServeRunnerBinarySelectsPlatformArtifact(t *testing.T) {
 	dir := t.TempDir()
-	linux := filepath.Join(dir, "agentflow-runner-linux-amd64")
+	linux := filepath.Join(dir, "museloop-runner-linux-amd64")
 	if err := os.WriteFile(linux, []byte("linux-amd64-runner"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_RUNNER_BINARY", filepath.Join(dir, "agentflow-runner-{os}-{arch}"))
+	t.Setenv("MUSELOOP_RUNNER_BINARY", filepath.Join(dir, "museloop-runner-{os}-{arch}"))
 
-	rec := serveRunnerBinaryViaGin(t, "/deploy/agentflow-runner?os=linux&arch=amd64")
+	rec := serveRunnerBinaryViaGin(t, "/deploy/museloop-runner?os=linux&arch=amd64")
 	if rec.Code != http.StatusOK || rec.Body.String() != "linux-amd64-runner" {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
-	if got := rec.Header().Get("Content-Disposition"); got != `attachment; filename="agentflow-runner"` {
+	if got := rec.Header().Get("Content-Disposition"); got != `attachment; filename="museloop-runner"` {
 		t.Fatalf("content disposition = %q", got)
 	}
 }
@@ -45,11 +45,11 @@ func TestServeRunnerBinarySelectsPlatformArtifact(t *testing.T) {
 func TestServeRunnerBinaryMetadataMatchesDownload(t *testing.T) {
 	dir := t.TempDir()
 	payload := []byte("new runner binary")
-	if err := os.WriteFile(filepath.Join(dir, "agentflow-runner-linux-amd64"), payload, 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "museloop-runner-linux-amd64"), payload, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_RUNNER_BINARY", filepath.Join(dir, "agentflow-runner-{os}-{arch}"))
-	rec := serveRunnerBinaryViaGin(t, "/deploy/agentflow-runner?os=linux&arch=amd64&metadata=1")
+	t.Setenv("MUSELOOP_RUNNER_BINARY", filepath.Join(dir, "museloop-runner-{os}-{arch}"))
+	rec := serveRunnerBinaryViaGin(t, "/deploy/museloop-runner?os=linux&arch=amd64&metadata=1")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
@@ -66,8 +66,8 @@ func TestServeRunnerBinaryMetadataMatchesDownload(t *testing.T) {
 }
 
 func TestServeRunnerBinaryReportsMissingPlatformArtifact(t *testing.T) {
-	t.Setenv("AGENTFLOW_RUNNER_BINARY", filepath.Join(t.TempDir(), "agentflow-runner-{os}-{arch}"))
-	rec := serveRunnerBinaryViaGin(t, "/deploy/agentflow-runner?os=darwin&arch=arm64")
+	t.Setenv("MUSELOOP_RUNNER_BINARY", filepath.Join(t.TempDir(), "museloop-runner-{os}-{arch}"))
+	rec := serveRunnerBinaryViaGin(t, "/deploy/museloop-runner?os=darwin&arch=arm64")
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
@@ -75,7 +75,7 @@ func TestServeRunnerBinaryReportsMissingPlatformArtifact(t *testing.T) {
 
 func TestRunnerSourceDigestDetectsContentChangeWithPreservedMtime(t *testing.T) {
 	root := t.TempDir()
-	for _, dir := range []string{"cmd/agentflow-runner", "cmd/agentflow-gate-mcp", "internal/runner"} {
+	for _, dir := range []string{"cmd/museloop-runner", "cmd/museloop-gate-mcp", "internal/runner"} {
 		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
 			t.Fatal(err)
 		}

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // AssistantPreferences returns the user's Main Bot settings; the zero value

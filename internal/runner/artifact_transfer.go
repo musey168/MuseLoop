@@ -9,7 +9,7 @@ import (
 	"net/url"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func (c *Client) uploadTaskOutput(ctx context.Context, taskID, path string, body io.Reader, size int64) (domain.ArtifactBlob, error) {

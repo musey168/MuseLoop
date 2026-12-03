@@ -7,10 +7,10 @@ import (
 	"sort"
 	"testing"
 
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 type exportedRoute struct {
@@ -19,7 +19,7 @@ type exportedRoute struct {
 }
 
 // TestRouteInventoryExport writes every registered gin route to
-// $AGENTFLOW_ROUTES_OUT; e2e/coverage/route-coverage.mjs uses it as the
+// $MUSELOOP_ROUTES_OUT; e2e/coverage/route-coverage.mjs uses it as the
 // denominator of the e2e route coverage.
 func TestRouteInventoryExport(t *testing.T) {
 	st, err := repo.OpenTest()
@@ -47,7 +47,7 @@ func TestRouteInventoryExport(t *testing.T) {
 	if len(routes) < 100 {
 		t.Fatalf("only %d routes registered", len(routes))
 	}
-	out := os.Getenv("AGENTFLOW_ROUTES_OUT")
+	out := os.Getenv("MUSELOOP_ROUTES_OUT")
 	if out == "" {
 		return
 	}

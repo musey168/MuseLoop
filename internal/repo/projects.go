@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/apperr"
-	"agentflow/internal/domain"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	"museloop/internal/apperr"
+	"museloop/internal/domain"
 )
 
 // ---------- Projects ----------

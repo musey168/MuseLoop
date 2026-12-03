@@ -3,10 +3,10 @@
 # its own data directories, database, and credentials.
 
 offline_install_enabled() (
-  if [[ -z "${LOOPFORGE_OFFLINE:-}" && -r .env ]]; then
+  if [[ -z "${MUSELOOP_OFFLINE:-}" && -r .env ]]; then
     source .env
   fi
-  [[ "${LOOPFORGE_OFFLINE:-}" == 1 ]]
+  [[ "${MUSELOOP_OFFLINE:-}" == 1 ]]
 )
 
 offline_compose_images() {

@@ -34,8 +34,8 @@ func TestSplitVerificationGatesSeparatesGitFromDeliverables(t *testing.T) {
 			`test "$(wc -l < fix-report.md)" -ge 10`,
 			`grep -Eqi 'build|构建' fix-report.md`,
 			`git diff --quiet -- . ':!fix-report.md'`,
-			`test "$(git rev-parse HEAD)" != "$(cat .git/agentflow-baseline)"`,
-			`if test -f .agentflow/inputs/mr/mr-body.md || test -f .agentflow/inputs/checkers/checkers-report.md; then git push -u origin HEAD && grep -Eqi "PUSHED_SHA=$(git rev-parse HEAD)" fix-report.md; fi`,
+			`test "$(git rev-parse HEAD)" != "$(cat .git/museloop-baseline)"`,
+			`if test -f .museloop/inputs/mr/mr-body.md || test -f .museloop/inputs/checkers/checkers-report.md; then git push -u origin HEAD && grep -Eqi "PUSHED_SHA=$(git rev-parse HEAD)" fix-report.md; fi`,
 		},
 	}})
 	if len(gates) != 2 {
@@ -48,14 +48,14 @@ func TestSplitVerificationGatesSeparatesGitFromDeliverables(t *testing.T) {
 		t.Fatalf("git gate = %#v", gates[1])
 	}
 	joined := strings.Join(gates[1].Commands, "\n")
-	if !strings.Contains(joined, "git diff --quiet") || !strings.Contains(joined, ".git/agentflow-baseline") {
+	if !strings.Contains(joined, "git diff --quiet") || !strings.Contains(joined, ".git/museloop-baseline") {
 		t.Fatalf("git commands = %s", joined)
 	}
-	if !strings.Contains(joined, `$AGENTFLOW_WORKSPACE/.agentflow/inputs/mr/mr-body.md`) {
-		t.Fatalf("run-root inputs must keep using AGENTFLOW_WORKSPACE: %s", joined)
+	if !strings.Contains(joined, `$MUSELOOP_WORKSPACE/.museloop/inputs/mr/mr-body.md`) {
+		t.Fatalf("run-root inputs must keep using MUSELOOP_WORKSPACE: %s", joined)
 	}
-	if !strings.Contains(joined, `$AGENTFLOW_WORKSPACE/fix-report.md`) {
-		t.Fatalf("run-root report must keep using AGENTFLOW_WORKSPACE: %s", joined)
+	if !strings.Contains(joined, `$MUSELOOP_WORKSPACE/fix-report.md`) {
+		t.Fatalf("run-root report must keep using MUSELOOP_WORKSPACE: %s", joined)
 	}
 }
 
@@ -77,7 +77,7 @@ func TestCommandNeedsRepository(t *testing.T) {
 	if !CommandNeedsRepository(`git diff --quiet -- . ':!fix-plan.md'`) {
 		t.Fatal("git prefix must be repository-scoped")
 	}
-	if !CommandNeedsRepository(`test "$(git rev-parse HEAD)" != "$(cat .git/agentflow-baseline)"`) {
+	if !CommandNeedsRepository(`test "$(git rev-parse HEAD)" != "$(cat .git/museloop-baseline)"`) {
 		t.Fatal("git metadata check must be repository-scoped")
 	}
 	if !CommandNeedsRepository(`! git ls-files --others --exclude-standard | grep -Eq '_e2e_test\.go$'`) {
@@ -90,7 +90,7 @@ func TestPartitionGateCommandsSkipsBlankAndRewritesRepoCommands(t *testing.T) {
 	if len(runCmds) != 1 || runCmds[0] != "test -f report.md" {
 		t.Fatalf("run commands = %#v", runCmds)
 	}
-	if len(repoCmds) != 1 || repoCmds[0] != "git log -1 && test -s $AGENTFLOW_WORKSPACE/fix-report.md" {
+	if len(repoCmds) != 1 || repoCmds[0] != "git log -1 && test -s $MUSELOOP_WORKSPACE/fix-report.md" {
 		t.Fatalf("repo commands = %#v", repoCmds)
 	}
 	if runCmds, repoCmds := partitionGateCommands(nil); runCmds != nil || repoCmds != nil {

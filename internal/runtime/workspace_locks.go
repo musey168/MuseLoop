@@ -34,11 +34,11 @@ func lockWorkspace(workspace string) func() {
 // CLI never sees an unchanged skill disappear underneath it.
 func refreshSharedControlDirectory(workspace string, build func(dir string) error, elements ...string) (string, error) {
 	if len(elements) == 0 {
-		return "", fmt.Errorf("missing AgentFlow control directory")
+		return "", fmt.Errorf("missing MuseLoop control directory")
 	}
 	name := elements[len(elements)-1]
 	if name == "" || name == "." || name == ".." || filepath.Base(name) != name {
-		return "", fmt.Errorf("invalid AgentFlow control path segment %q", name)
+		return "", fmt.Errorf("invalid MuseLoop control path segment %q", name)
 	}
 	parent, err := EnsureControlDirectory(workspace, elements[:len(elements)-1]...)
 	if err != nil {

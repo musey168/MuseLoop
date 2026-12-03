@@ -11,17 +11,17 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Exercise the same preparation, process-pool and Sandbox.Exec boundaries as
 // real tasks. The CLI fixture forces renewal and then plants an untrusted token
 // in its HOME; only the manager's issuer response may reach the host.
 func TestManagedLoginRuntimePaths(t *testing.T) {
-	if os.Getenv("LOOPFORGE_PROBE_AUTH_SANDBOXES") != "1" {
+	if os.Getenv("MUSELOOP_PROBE_AUTH_SANDBOXES") != "1" {
 		t.Skip("opt in to real native sandboxes with fake credentials")
 	}
-	t.Setenv("AGENTFLOW_RUNTIME_CLI_DIR", "")
+	t.Setenv("MUSELOOP_RUNTIME_CLI_DIR", "")
 	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "")
 	for _, provider := range []string{"codex", "claude-code"} {
 		for _, driver := range []string{"native"} {
@@ -46,15 +46,15 @@ func TestManagedLoginRuntimePaths(t *testing.T) {
 					if err := os.WriteFile(fixturePath, []byte("#!/usr/bin/env python3\n"+managedAuthCLIFixture), 0755); err != nil {
 						t.Fatal(err)
 					}
-					override := "AGENTFLOW_CODEX_BIN"
+					override := "MUSELOOP_CODEX_BIN"
 					if provider == "claude-code" {
-						override = "AGENTFLOW_CLAUDE_BIN"
+						override = "MUSELOOP_CLAUDE_BIN"
 					}
 					t.Setenv(override, fixturePath)
 					source, _, renewed := managedLoginFixture(t, provider)
 					login, _ := runnerLoginSpec(provider)
 					t.Setenv(login.configEnv, filepath.Dir(source.path))
-					commandEnv := map[string]string{"LOOPFORGE_FAKE_SOURCE": source.path}
+					commandEnv := map[string]string{"MUSELOOP_FAKE_SOURCE": source.path}
 					var exchanges atomic.Int32
 					previous := nativeRunnerLogins
 					nativeRunnerLogins = &runnerLoginManager{stateDir: t.TempDir(), refresh: func(context.Context, string, []byte) ([]byte, error) { exchanges.Add(1); return renewed, nil }}
@@ -127,7 +127,7 @@ func TestManagedLoginRuntimePaths(t *testing.T) {
 
 const managedAuthCLIFixture = `import json,os,sys,urllib.request
 try:
- open(os.environ['LOOPFORGE_FAKE_SOURCE']).read()
+ open(os.environ['MUSELOOP_FAKE_SOURCE']).read()
 except OSError:
  pass
 else:

@@ -61,7 +61,7 @@ func uninstallBindCLI(t *testing.T, env []string) {
 // stop it and remove the PID file.
 func TestBindCLIUninstallStopsTheRunnerNamedInServicePID(t *testing.T) {
 	_, home, env := installBindCLIWithoutSystemd(t, runnerPIDNoCrontab)
-	pidFile := filepath.Join(home, ".agentflow-runner", "service.pid")
+	pidFile := filepath.Join(home, ".museloop-runner", "service.pid")
 	wrapper := readRunnerPID(t, pidFile)
 	if !runnerProcessAlive(wrapper) {
 		t.Fatalf("service.pid %d is not running before uninstall", wrapper)
@@ -82,7 +82,7 @@ func TestBindCLIUninstallStopsTheRunnerNamedInServicePID(t *testing.T) {
 // so it does not notice this on its own.)
 func TestBindCLIReinstallStopsTheRunnerNamedInServicePID(t *testing.T) {
 	_, home, env := installBindCLIWithoutSystemd(t, runnerPIDNoCrontab)
-	pidFile := filepath.Join(home, ".agentflow-runner", "service.pid")
+	pidFile := filepath.Join(home, ".museloop-runner", "service.pid")
 	previous := readRunnerPID(t, pidFile)
 
 	cmd := exec.Command("/bin/bash", "bind-cli.sh",
@@ -108,8 +108,8 @@ func TestBindCLIReinstallStopsTheRunnerNamedInServicePID(t *testing.T) {
 // otherwise service.pid keeps the value from before the reboot.
 func TestBindCLIRunnerScriptStartedDirectlyRecordsItsOwnPID(t *testing.T) {
 	_, home, env := installBindCLIWithoutSystemd(t, runnerPIDNoCrontab)
-	script := filepath.Join(home, ".agentflow-runner", "run-service.sh")
-	pidFile := filepath.Join(home, ".agentflow-runner", "service.pid")
+	script := filepath.Join(home, ".museloop-runner", "run-service.sh")
+	pidFile := filepath.Join(home, ".museloop-runner", "service.pid")
 
 	// Simulate the reboot: the installer's wrapper is gone and service.pid
 	// holds a PID that no longer belongs to it.
@@ -148,7 +148,7 @@ func TestBindCLIRunnerScriptStartedDirectlyRecordsItsOwnPID(t *testing.T) {
 // not name it.
 func TestBindCLIUninstallStopsARunnerWhoseArgv0IsTheScript(t *testing.T) {
 	_, home, env := installBindCLIWithoutSystemd(t, runnerPIDNoCrontab)
-	script := filepath.Join(home, ".agentflow-runner", "run-service.sh")
+	script := filepath.Join(home, ".museloop-runner", "run-service.sh")
 
 	named := exec.Command("/bin/bash", "-c", `exec -a "$0" sleep 300`, script)
 	if err := named.Start(); err != nil {

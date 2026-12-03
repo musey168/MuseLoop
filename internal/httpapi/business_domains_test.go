@@ -1,11 +1,11 @@
 package httpapi
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -126,12 +126,12 @@ func TestBusinessReportCacheKeyAndCalls(t *testing.T) {
 }
 
 func TestBusinessDomainsPermissionsAndCurrentAttribution(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "business-domain-test-secret")
-	t.Setenv("AGENTFLOW_SCHEDULER_ENABLED", "false")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "business-domain-test-secret")
+	t.Setenv("MUSELOOP_SCHEDULER_ENABLED", "false")
 	var s *repo.Store
 	var err error
-	if dsn := os.Getenv("AGENTFLOW_BUSINESS_TEST_MYSQL_DSN"); dsn != "" {
+	if dsn := os.Getenv("MUSELOOP_BUSINESS_TEST_MYSQL_DSN"); dsn != "" {
 		s, err = repo.Open(dsn)
 	} else {
 		s, err = repo.OpenTest()

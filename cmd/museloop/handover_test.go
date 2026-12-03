@@ -62,15 +62,15 @@ func TestListenMainBindsWithoutInheritedFD(t *testing.T) {
 }
 
 func TestResolveDrainTimeoutDefaultsToTwoHours(t *testing.T) {
-	t.Setenv("AGENTFLOW_DRAIN_TIMEOUT", "")
+	t.Setenv("MUSELOOP_DRAIN_TIMEOUT", "")
 	if got := resolveDrainTimeout(); got != 120*time.Minute {
 		t.Fatal(got)
 	}
-	t.Setenv("AGENTFLOW_DRAIN_TIMEOUT", "90s")
+	t.Setenv("MUSELOOP_DRAIN_TIMEOUT", "90s")
 	if got := resolveDrainTimeout(); got != 90*time.Second {
 		t.Fatal(got)
 	}
-	t.Setenv("AGENTFLOW_DRAIN_TIMEOUT", "bogus")
+	t.Setenv("MUSELOOP_DRAIN_TIMEOUT", "bogus")
 	if got := resolveDrainTimeout(); got != 120*time.Minute {
 		t.Fatal(got)
 	}
@@ -78,7 +78,7 @@ func TestResolveDrainTimeoutDefaultsToTwoHours(t *testing.T) {
 
 // The helper is a miniature API process that uses the production handover
 // primitives: it serves /api/health with its pid and runs one long task.
-const helperEnv = "AGENTFLOW_HANDOVER_TEST_HELPER"
+const helperEnv = "MUSELOOP_HANDOVER_TEST_HELPER"
 
 func TestHandoverHelperProcess(t *testing.T) {
 	if os.Getenv(helperEnv) != "1" {

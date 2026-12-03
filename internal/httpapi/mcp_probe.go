@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/mcpclient"
+	"museloop/internal/mcpclient"
 
 	"github.com/gin-gonic/gin"
 )

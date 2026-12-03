@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 
 	"github.com/go-sql-driver/mysql"
 )
@@ -188,12 +188,12 @@ func turnSandbox(runID string) string {
 
 func workspaceTurnFixture(t *testing.T) (*assistantHandlers, domain.User, *AgentToolSession, *agentToolGateway, []string) {
 	t.Helper()
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", t.TempDir())
 	var st *repo.Store
 	var err error
-	if dsn := os.Getenv("AGENTFLOW_WORKSPACE_TURN_TEST_MYSQL_DSN"); dsn != "" {
+	if dsn := os.Getenv("MUSELOOP_WORKSPACE_TURN_TEST_MYSQL_DSN"); dsn != "" {
 		cfg, parseErr := mysql.ParseDSN(dsn)
-		if parseErr != nil || cfg.Net != "tcp" || !strings.HasPrefix(cfg.Addr, "127.0.0.1:") || !strings.HasPrefix(cfg.DBName, "agentflow_workspace_turn_test") {
+		if parseErr != nil || cfg.Net != "tcp" || !strings.HasPrefix(cfg.Addr, "127.0.0.1:") || !strings.HasPrefix(cfg.DBName, "museloop_workspace_turn_test") {
 			t.Fatal("workspace turn tests require a disposable loopback MySQL database")
 		}
 		st, err = repo.Open(dsn)

@@ -13,7 +13,7 @@ let workflowId;
 
 before(async () => {
   await ensureProject();
-  workflowId = await createWorkflow('issue-sop', [script('hello', 'echo "issue-run-ok $AGENTFLOW_RUN_ID"')]);
+  workflowId = await createWorkflow('issue-sop', [script('hello', 'echo "issue-run-ok $MUSELOOP_RUN_ID"')]);
 });
 after(cleanup);
 

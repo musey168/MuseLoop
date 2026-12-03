@@ -1,10 +1,10 @@
 .PHONY: run test test-mysql clean-mysql build build-chatbot build-gate-mcp coverage coverage-go coverage-chatbot coverage-web coverage-e2e
 
-GOCACHE ?= /tmp/agentflow-gocache
+GOCACHE ?= /tmp/museloop-gocache
 # Use the local toolchain; go.mod requires go >= 1.26.11.
 
 run:
-	GOCACHE=$(GOCACHE) go run ./cmd/agentflow
+	GOCACHE=$(GOCACHE) go run ./cmd/museloop
 
 test:
 	GOCACHE=$(GOCACHE) go test -p=16 ./... -count=1 -timeout=4m
@@ -34,9 +34,9 @@ coverage-e2e:
 # test-mysql runs the gorm integration tests against a throwaway local MySQL
 # container. It never touches any externally configured database: the DSN is
 # bound to 127.0.0.1 and the container is removed afterwards.
-MYSQL_CONTAINER ?= agentflow-test-mysql
+MYSQL_CONTAINER ?= museloop-test-mysql
 MYSQL_PORT ?= 33306
-MYSQL_TEST_DB ?= agentflow_it
+MYSQL_TEST_DB ?= museloop_it
 MYSQL_IMAGE ?= mysql:8.0
 
 test-mysql:
@@ -47,7 +47,7 @@ test-mysql:
 	@until docker exec $(MYSQL_CONTAINER) mysqladmin ping -uroot -proot --silent >/dev/null 2>&1; do sleep 1; done
 	@until docker exec $(MYSQL_CONTAINER) mysql -uroot -proot -e "SELECT 1" >/dev/null 2>&1; do sleep 1; done
 	@sleep 3
-	AGENTFLOW_TEST_MYSQL_DSN="root:root@tcp(127.0.0.1:$(MYSQL_PORT))/$(MYSQL_TEST_DB)" \
+	MUSELOOP_TEST_MYSQL_DSN="root:root@tcp(127.0.0.1:$(MYSQL_PORT))/$(MYSQL_TEST_DB)" \
 		GOCACHE=$(GOCACHE) go test -p=1 ./internal/repo/ -count=1 -timeout=180s
 	$(MAKE) clean-mysql
 
@@ -56,9 +56,9 @@ clean-mysql:
 
 build: build-chatbot
 	mkdir -p bin
-	GOCACHE=$(GOCACHE) go build -o bin/agentflow ./cmd/agentflow
-	GOCACHE=$(GOCACHE) go build -o bin/agentflow-mcp ./cmd/agentflow-mcp
-	GOCACHE=$(GOCACHE) go build -o bin/agentflow-runner ./cmd/agentflow-runner
+	GOCACHE=$(GOCACHE) go build -o bin/museloop ./cmd/museloop
+	GOCACHE=$(GOCACHE) go build -o bin/museloop-mcp ./cmd/museloop-mcp
+	GOCACHE=$(GOCACHE) go build -o bin/museloop-runner ./cmd/museloop-runner
 	$(MAKE) build-gate-mcp
 
 build-chatbot:
@@ -66,7 +66,7 @@ build-chatbot:
 
 build-gate-mcp:
 	mkdir -p bin
-	CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 GOCACHE=$(GOCACHE) go build -o bin/agentflow-gate-mcp-darwin-amd64 ./cmd/agentflow-gate-mcp
-	CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 GOCACHE=$(GOCACHE) go build -o bin/agentflow-gate-mcp-darwin-arm64 ./cmd/agentflow-gate-mcp
-	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOCACHE=$(GOCACHE) go build -o bin/agentflow-gate-mcp-linux-amd64 ./cmd/agentflow-gate-mcp
-	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 GOCACHE=$(GOCACHE) go build -o bin/agentflow-gate-mcp-linux-arm64 ./cmd/agentflow-gate-mcp
+	CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 GOCACHE=$(GOCACHE) go build -o bin/museloop-gate-mcp-darwin-amd64 ./cmd/museloop-gate-mcp
+	CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 GOCACHE=$(GOCACHE) go build -o bin/museloop-gate-mcp-darwin-arm64 ./cmd/museloop-gate-mcp
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOCACHE=$(GOCACHE) go build -o bin/museloop-gate-mcp-linux-amd64 ./cmd/museloop-gate-mcp
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 GOCACHE=$(GOCACHE) go build -o bin/museloop-gate-mcp-linux-arm64 ./cmd/museloop-gate-mcp

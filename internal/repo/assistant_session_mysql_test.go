@@ -7,17 +7,17 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // MySQL's CAST(... AS JSON) is not valid on MariaDB, so session writes that
 // pass JSON text to JSON_SET must use the portable form. Exercise rename,
 // media write-back, the history projection and the participant backfill
-// against whichever MySQL-family server AGENTFLOW_TEST_MYSQL_DSN points at.
+// against whichever MySQL-family server MUSELOOP_TEST_MYSQL_DSN points at.
 func TestAssistantSessionWritesOnMySQLCompatibleServer(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	if dsn == "" {
-		t.Skip("AGENTFLOW_TEST_MYSQL_DSN is not set")
+		t.Skip("MUSELOOP_TEST_MYSQL_DSN is not set")
 	}
 	st, err := Open(dsn)
 	if err != nil {

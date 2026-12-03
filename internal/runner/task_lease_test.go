@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestClaimedTaskRenewsWhileWaitingForWorkspace(t *testing.T) {

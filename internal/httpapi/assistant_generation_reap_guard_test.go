@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
 	"github.com/gin-gonic/gin"
+	"museloop/internal/domain"
 )
 
 // Opening a conversation whose turn this process still executes, after one

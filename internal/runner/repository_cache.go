@@ -5,9 +5,9 @@ import (
 	"log"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/procwatch"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/procwatch"
 )
 
 // cloneFromRepositoryCache checks out repo using the host cache. False with no

@@ -13,10 +13,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/gitwork"
+	"museloop/internal/runtime"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
@@ -438,7 +438,7 @@ func relayRunnerWorkspaceToSuccessor(e *engine.Engine) runnerWorkspaceForwarder 
 	return func(ctx context.Context, runnerID string, request domain.RunnerWorkspaceRequest) (domain.RunnerWorkspaceResponse, error) {
 		base, token := e.InternalAPI()
 		if base == "" || token == "" {
-			return domain.RunnerWorkspaceResponse{}, fmt.Errorf("%w: handed-over process needs AGENTFLOW_CONTROL_TOKEN and an internal API URL to reach runners", errRunnerWorkspaceUnavailable)
+			return domain.RunnerWorkspaceResponse{}, fmt.Errorf("%w: handed-over process needs MUSELOOP_CONTROL_TOKEN and an internal API URL to reach runners", errRunnerWorkspaceUnavailable)
 		}
 		body, err := json.Marshal(runnerWorkspaceRelayRequest{RunnerID: runnerID, Request: request})
 		if err != nil {

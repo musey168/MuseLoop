@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 // requestWithHeaders issues a JSON request with extra headers (runner session
@@ -61,7 +61,7 @@ func newRunnerTestServer(t *testing.T) http.Handler {
 
 func registerTestRunner(t *testing.T, h http.Handler) (runnerID, session string) {
 	t.Helper()
-	t.Setenv("AGENTFLOW_RUNNER_BOOTSTRAP_TOKEN", "boot-secret")
+	t.Setenv("MUSELOOP_RUNNER_BOOTSTRAP_TOKEN", "boot-secret")
 	body := map[string]any{
 		"name":           "test-mac",
 		"os":             "darwin",
@@ -91,11 +91,11 @@ func registerTestRunner(t *testing.T, h http.Handler) (runnerID, session string)
 
 func TestRunnerBindCodeRegistersUnderIssuingUser(t *testing.T) {
 	h := newRunnerTestServer(t)
-	t.Setenv("AGENTFLOW_RUNNER_BOOTSTRAP_TOKEN", "")
+	t.Setenv("MUSELOOP_RUNNER_BOOTSTRAP_TOKEN", "")
 
 	// The bind code requires an interactive login; use the local acceptance
 	// login with a freshly created user. Local login is loopback-only.
-	t.Setenv("AGENTFLOW_LOCAL_LOGIN_USER", "alice")
+	t.Setenv("MUSELOOP_LOCAL_LOGIN_USER", "alice")
 	loginReq := httptest.NewRequest(http.MethodPost, "/api/auth/local", bytes.NewReader([]byte("{}")))
 	loginReq.Header.Set("Content-Type", "application/json")
 	loginReq.Header.Set("Origin", "http://example.com")
@@ -158,7 +158,7 @@ func TestRunnerDeregisterRemovesMachineAndSelections(t *testing.T) {
 	h := newRunnerTestServer(t)
 
 	// Log in as alice, issue a bind code, and register her machine with it.
-	t.Setenv("AGENTFLOW_LOCAL_LOGIN_USER", "alice")
+	t.Setenv("MUSELOOP_LOCAL_LOGIN_USER", "alice")
 	loginReq := httptest.NewRequest(http.MethodPost, "/api/auth/local", bytes.NewReader([]byte("{}")))
 	loginReq.Header.Set("Content-Type", "application/json")
 	loginReq.Header.Set("Origin", "http://example.com")
@@ -229,7 +229,7 @@ func TestRunnerDeregisterRemovesMachineAndSelections(t *testing.T) {
 
 func TestRunnerDisconnectKeepsRegistrationAndSession(t *testing.T) {
 	h := newRunnerTestServer(t)
-	t.Setenv("AGENTFLOW_RUNNER_BOOTSTRAP_TOKEN", "boot-secret")
+	t.Setenv("MUSELOOP_RUNNER_BOOTSTRAP_TOKEN", "boot-secret")
 	runnerID, session := registerTestRunner(t, h)
 	auth := map[string]string{"Authorization": "Bearer " + session}
 
@@ -264,7 +264,7 @@ func TestRunnerDisconnectKeepsRegistrationAndSession(t *testing.T) {
 
 func TestRunnerRegisterRejectsBadBootstrapToken(t *testing.T) {
 	h := newRunnerTestServer(t)
-	t.Setenv("AGENTFLOW_RUNNER_BOOTSTRAP_TOKEN", "boot-secret")
+	t.Setenv("MUSELOOP_RUNNER_BOOTSTRAP_TOKEN", "boot-secret")
 	rec := requestWithHeaders(t, h, http.MethodPost, "/api/runners/register", map[string]any{"name": "x"}, nil)
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("no-token register status = %d, want 401", rec.Code)
@@ -277,7 +277,7 @@ func TestRunnerRegisterRejectsBadBootstrapToken(t *testing.T) {
 
 func TestRunnerRegisterDisabledWithoutBootstrapToken(t *testing.T) {
 	h := newRunnerTestServer(t)
-	t.Setenv("AGENTFLOW_RUNNER_BOOTSTRAP_TOKEN", "")
+	t.Setenv("MUSELOOP_RUNNER_BOOTSTRAP_TOKEN", "")
 	// No credential at all and registration not configured: 503.
 	rec := requestWithHeaders(t, h, http.MethodPost, "/api/runners/register", map[string]any{"name": "x"}, nil)
 	if rec.Code != http.StatusServiceUnavailable {
@@ -293,7 +293,7 @@ func TestRunnerRegisterDisabledWithoutBootstrapToken(t *testing.T) {
 func TestRunnerTaskEndToEnd(t *testing.T) {
 	h := newRunnerTestServer(t)
 	// Keep the long poll short so the empty-claim check does not stall.
-	t.Setenv("AGENTFLOW_RUNNER_LONG_POLL_TIMEOUT", "200ms")
+	t.Setenv("MUSELOOP_RUNNER_LONG_POLL_TIMEOUT", "200ms")
 	runnerID, session := registerTestRunner(t, h)
 	auth := map[string]string{"Authorization": "Bearer " + session}
 
@@ -652,8 +652,8 @@ func TestRunnerTaskPreflightLeavesTaskQueued(t *testing.T) {
 }
 
 func TestRunnerTaskClaimFindsTaskInsertedByAnotherProcess(t *testing.T) {
-	t.Setenv("AGENTFLOW_RUNNER_LONG_POLL_TIMEOUT", "2s")
-	t.Setenv("AGENTFLOW_RUNNER_DB_POLL_INTERVAL", "25ms")
+	t.Setenv("MUSELOOP_RUNNER_LONG_POLL_TIMEOUT", "2s")
+	t.Setenv("MUSELOOP_RUNNER_DB_POLL_INTERVAL", "25ms")
 	s, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -700,8 +700,8 @@ func TestRunnerTaskClaimFindsTaskInsertedByAnotherProcess(t *testing.T) {
 func TestIsRunnerAgentPath(t *testing.T) {
 	agentPaths := []string{
 		"/runners/install.sh",
-		"/runners/agentflow-runner",
-		"/runners/agentflow-gate-mcp",
+		"/runners/museloop-runner",
+		"/runners/museloop-gate-mcp",
 		"/runners/health",
 		"/runners/register",
 		"/runners/heartbeat",
@@ -739,20 +739,20 @@ func TestIsRunnerAgentPath(t *testing.T) {
 }
 
 func TestRunnerMachinePlaneNeedsNoUserIdentityButKeepsRunnerAuth(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_RUNNER_BOOTSTRAP_TOKEN", "boot-secret")
-	t.Setenv("AGENTFLOW_RUNNER_LONG_POLL_TIMEOUT", "10ms")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_RUNNER_BOOTSTRAP_TOKEN", "boot-secret")
+	t.Setenv("MUSELOOP_RUNNER_LONG_POLL_TIMEOUT", "10ms")
 	dir := t.TempDir()
-	binary := filepath.Join(dir, "agentflow-runner-linux-amd64")
+	binary := filepath.Join(dir, "museloop-runner-linux-amd64")
 	if err := os.WriteFile(binary, []byte("runner-binary"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	gateBinary := filepath.Join(dir, "agentflow-gate-mcp-linux-amd64")
+	gateBinary := filepath.Join(dir, "museloop-gate-mcp-linux-amd64")
 	if err := os.WriteFile(gateBinary, []byte("gate-binary"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_RUNNER_BINARY", filepath.Join(dir, "agentflow-runner-{os}-{arch}"))
-	t.Setenv("AGENTFLOW_GATE_MCP_BINARY", filepath.Join(dir, "agentflow-gate-mcp-{os}-{arch}"))
+	t.Setenv("MUSELOOP_RUNNER_BINARY", filepath.Join(dir, "museloop-runner-{os}-{arch}"))
+	t.Setenv("MUSELOOP_GATE_MCP_BINARY", filepath.Join(dir, "museloop-gate-mcp-{os}-{arch}"))
 
 	root := t.TempDir()
 	s, err := repo.OpenTest()
@@ -763,7 +763,7 @@ func TestRunnerMachinePlaneNeedsNoUserIdentityButKeepsRunnerAuth(t *testing.T) {
 	e := engine.New(s, runtime.NewManager(filepath.Join(root, "workspaces")))
 	h := New(s, e, tracker.NewService(), "preview", "secret")
 
-	for _, path := range []string{"/runners/install.sh", "/runners/health", "/runners/agentflow-runner?os=linux&arch=amd64", "/runners/agentflow-gate-mcp?os=linux&arch=amd64"} {
+	for _, path := range []string{"/runners/install.sh", "/runners/health", "/runners/museloop-runner?os=linux&arch=amd64", "/runners/museloop-gate-mcp?os=linux&arch=amd64"} {
 		rec := requestWithHeaders(t, h, http.MethodGet, path, nil, nil)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("public machine asset %s: status=%d body=%s", path, rec.Code, rec.Body.String())
@@ -811,7 +811,7 @@ func TestRunnerMachinePlaneNeedsNoUserIdentityButKeepsRunnerAuth(t *testing.T) {
 // 直接派发执行机器任务等于在别人的机器上跑任意提示词，只有平台管理员可以用；
 // 执行机器也只能读派给自己的任务，且拿不到任务里的凭证。
 func TestRunnerTaskManagementRequiresAdminAndOwnership(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	s, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -864,8 +864,8 @@ func TestRunnerTaskManagementRequiresAdminAndOwnership(t *testing.T) {
 // 用户可以移除自己已经离线、不再使用的机器；在线机器和别人的机器不能移除。
 func TestRunnerRemoveOnlyOwnOfflineMachine(t *testing.T) {
 	h := newRunnerTestServer(t)
-	t.Setenv("AGENTFLOW_RUNNER_BOOTSTRAP_TOKEN", "boot-secret")
-	t.Setenv("AGENTFLOW_LOCAL_LOGIN_USER", "alice")
+	t.Setenv("MUSELOOP_RUNNER_BOOTSTRAP_TOKEN", "boot-secret")
+	t.Setenv("MUSELOOP_LOCAL_LOGIN_USER", "alice")
 	loginReq := httptest.NewRequest(http.MethodPost, "/api/auth/local", bytes.NewReader([]byte("{}")))
 	loginReq.Header.Set("Content-Type", "application/json")
 	loginReq.Header.Set("Origin", "http://example.com")
@@ -923,8 +923,8 @@ func TestRunnerRemoveOnlyOwnOfflineMachine(t *testing.T) {
 
 func TestRunnerRunLimitOnlyOwnerCanSet(t *testing.T) {
 	h := newRunnerTestServer(t)
-	t.Setenv("AGENTFLOW_RUNNER_BOOTSTRAP_TOKEN", "boot-secret")
-	t.Setenv("AGENTFLOW_LOCAL_LOGIN_USER", "alice")
+	t.Setenv("MUSELOOP_RUNNER_BOOTSTRAP_TOKEN", "boot-secret")
+	t.Setenv("MUSELOOP_LOCAL_LOGIN_USER", "alice")
 	loginReq := httptest.NewRequest(http.MethodPost, "/api/auth/local", bytes.NewReader([]byte("{}")))
 	loginReq.Header.Set("Content-Type", "application/json")
 	loginReq.Header.Set("Origin", "http://example.com")

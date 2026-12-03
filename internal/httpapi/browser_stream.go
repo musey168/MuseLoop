@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"

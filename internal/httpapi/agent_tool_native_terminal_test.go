@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 func TestAssistantProgressSubmissionCannotEndToolExecution(t *testing.T) {
@@ -108,8 +108,8 @@ func TestCodeBuddyWaitsForSessionGatewayBeforeFirstRequest(t *testing.T) {
 	if err := os.WriteFile(bin, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", filepath.Join(root, "sessions"))
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", filepath.Join(root, "sessions"))
 	files, err := writeAgentToolFiles(t.TempDir(), strings.Repeat("ab", 32))
 	if err != nil {
 		t.Fatal(err)
@@ -132,7 +132,7 @@ func TestCodeBuddyWaitsForSessionGatewayBeforeFirstRequest(t *testing.T) {
 }
 
 func TestAssistantPromptsNameCallableMCPSubmissionTool(t *testing.T) {
-	name := "mcp__agentflow_session__" + submitAssistantReplyTool
+	name := "mcp__museloop_session__" + submitAssistantReplyTool
 	for _, mode := range []string{AssistantApprovalConfirm, AssistantApprovalAssisted, AssistantApprovalAuto} {
 		prompt := assistantSystemPromptForMode(mode)
 		if !strings.Contains(prompt, name) || !strings.Contains(prompt, "不要把 submit_assistant_reply 裸名当成内置工具") {

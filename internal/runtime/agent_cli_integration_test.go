@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // credentialSandbox binds credentials the way managedSandbox does.
@@ -89,13 +89,13 @@ func probeMCPServer(t *testing.T) (*httptest.Server, func() int) {
 }
 
 // Opt-in: runs the installed agent CLIs through the LOOP node path with real
-// keys. Per kind: AGENTFLOW_TEST_<KIND>_KEY, _BASE_URL, _PROTOCOL, _MODEL.
+// keys. Per kind: MUSELOOP_TEST_<KIND>_KEY, _BASE_URL, _PROTOCOL, _MODEL.
 func TestAgentCLINodeInvocation(t *testing.T) {
-	if os.Getenv("AGENTFLOW_TEST_AGENT_CLIS") != "1" {
-		t.Skip("set AGENTFLOW_TEST_AGENT_CLIS=1 to exercise installed agent CLIs")
+	if os.Getenv("MUSELOOP_TEST_AGENT_CLIS") != "1" {
+		t.Skip("set MUSELOOP_TEST_AGENT_CLIS=1 to exercise installed agent CLIs")
 	}
 	for _, kind := range AgentCLIKinds {
-		prefix := "AGENTFLOW_TEST_" + strings.ToUpper(kind) + "_"
+		prefix := "MUSELOOP_TEST_" + strings.ToUpper(kind) + "_"
 		key := os.Getenv(prefix + "KEY")
 		t.Run(kind, func(t *testing.T) {
 			if key == "" {

@@ -594,7 +594,7 @@ func (s *RunnerSandboxSpec) UnmarshalJSON(raw []byte) error {
 	}
 	for key, value := range payload.Environment.Variables {
 		if key == "PATH" || strings.Contains(value, "$PREFIX") || strings.Contains(value, "${PREFIX}") ||
-			strings.Contains(value, "$AGENTFLOW_ENVIRONMENT_ROOT") || strings.Contains(value, "${AGENTFLOW_ENVIRONMENT_ROOT}") {
+			strings.Contains(value, "$MUSELOOP_ENVIRONMENT_ROOT") || strings.Contains(value, "${MUSELOOP_ENVIRONMENT_ROOT}") {
 			continue
 		}
 		if _, exists := s.Profile.Environment[key]; exists {
@@ -681,7 +681,7 @@ type RunnerInvocation struct {
 	ArtifactDirectory string                  `json:"artifactDirectory,omitempty"`
 	RepositoryPreview *RepositoryPreviewBuild `json:"repositoryPreview,omitempty"`
 	// Inputs are upstream artifacts the runner writes read-only into the
-	// task workspace before the invocation (paths under .agentflow/inputs).
+	// task workspace before the invocation (paths under .museloop/inputs).
 	Inputs []RunnerInputFile `json:"inputs,omitempty"`
 	// StaleInputs are previously mounted handoffs with no current output.
 	StaleInputs []string `json:"staleInputs,omitempty"`
@@ -716,7 +716,7 @@ type RunnerInvocation struct {
 	// RetainedOutputSHA256 identifies exact bodies verified in an earlier
 	// invocation of the same node attempt.
 	RetainedOutputSHA256 map[string]string `json:"retainedOutputSha256,omitempty"`
-	// MCPCallServers is the project/personal HTTP MCP set for `agentflow mcp call`
+	// MCPCallServers is the project/personal HTTP MCP set for `museloop mcp call`
 	// in scripts, verification gates, and Agent hooks. It is unbound; personal
 	// credentials are applied in memory on the runner. Agent Assets stay
 	// allowlist-scoped.

@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 
 	"github.com/pelletier/go-toml/v2"
 )
@@ -314,7 +314,7 @@ func codexMCPServerArgs(m domain.MCPServerDefinition, headerEnv map[string]strin
 				blank = append(blank, fmt.Sprintf("%s = %s", strconv.Quote(name), strconv.Quote(value)))
 				continue
 			}
-			variable := fmt.Sprintf("AGENTFLOW_CODEX_MCP_HEADER_%d", len(headerEnv)+1)
+			variable := fmt.Sprintf("MUSELOOP_CODEX_MCP_HEADER_%d", len(headerEnv)+1)
 			headerEnv[variable] = value
 			pairs = append(pairs, fmt.Sprintf("%s = %s", strconv.Quote(name), strconv.Quote(variable)))
 		}

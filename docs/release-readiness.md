@@ -6,7 +6,7 @@ This document records the historical 2026-10-16 review. See the [verification re
 
 Suitable for submission as an initial public, self-hosted source release for trusted teams. The repository owner requested the final review and authorized opening a public PR on 2026-10-16. This is a source-release readiness conclusion, not certification of every provider, operating system or production topology; merging and publishing release artifacts remain separate steps.
 
-The supported access model is explicit: signed-in users can read project data across the instance. Project writes require an administrator, owner or permitted member; viewer membership does not grant agent execution rights. The default installer binds to localhost. Disable self-registration (`AGENTFLOW_ALLOW_SIGNUP=false`) before allowing access from outside the trusted team. See [deployment boundaries](deployment.md#accounts).
+The supported access model is explicit: signed-in users can read project data across the instance. Project writes require an administrator, owner or permitted member; viewer membership does not grant agent execution rights. The default installer binds to localhost. Disable self-registration (`MUSELOOP_ALLOW_SIGNUP=false`) before allowing access from outside the trusted team. See [deployment boundaries](deployment.md#accounts).
 
 ## Final source and deployment review
 

@@ -61,7 +61,7 @@
           buttons[nextIndex].click();
         });
       }
-      window.AgentFlowSlidingTabs?.mount(group, { activeSelector: '.active', auto: true, compact: true, cacheKey: group.id || 'lang-switch' });
+      window.MuseLoopSlidingTabs?.mount(group, { activeSelector: '.active', auto: true, compact: true, cacheKey: group.id || 'lang-switch' });
     });
   }
   function finishLangEnter() {

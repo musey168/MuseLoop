@@ -10,9 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/procwatch"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/procwatch"
 )
 
 func SandboxCheckouts(ctx context.Context, sandbox Sandbox) ([]gitwork.Checkout, error) {

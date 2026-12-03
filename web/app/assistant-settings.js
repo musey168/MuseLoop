@@ -55,8 +55,8 @@ function assistantReviewProtocolMeta(id){
  return ASSISTANT_REVIEW_PROTOCOLS.find(p=>p.id===id)||ASSISTANT_REVIEW_PROTOCOLS[0];
 }
 function assistantReviewFamilyOf(id){
- if(typeof AgentFlowAssistantModels!=='undefined'&&AgentFlowAssistantModels?.familyOf){
-  return AgentFlowAssistantModels.familyOf(id);
+ if(typeof MuseLoopAssistantModels!=='undefined'&&MuseLoopAssistantModels?.familyOf){
+  return MuseLoopAssistantModels.familyOf(id);
  }
  const v=String(id||'').toLowerCase();
  if(v.startsWith('claude'))return 'claude';
@@ -71,7 +71,7 @@ function assistantReviewFamilyOf(id){
  return 'other';
 }
 function assistantReviewEngineIconHTML(engineId,name){
- const src=(typeof AgentFlowAssistantModels!=='undefined'&&AgentFlowAssistantModels?.cliIcon?.(engineId))||ASSISTANT_ENGINE_ICONS[engineId];
+ const src=(typeof MuseLoopAssistantModels!=='undefined'&&MuseLoopAssistantModels?.cliIcon?.(engineId))||ASSISTANT_ENGINE_ICONS[engineId];
  if(src)return `<span class="asst-cli-icon"><img src="${src}" alt=""></span>`;
  const mark=String(name||engineId||'C').slice(0,1).toUpperCase();
  return `<span class="asst-cli-icon is-letter">${escapeHTML(mark)}</span>`;
@@ -84,8 +84,8 @@ function assistantReviewModelIconHTML(family,rawId){
  return `<span class="ai-model-icon" data-family="${escapeHTML(fam)}">${escapeHTML(mark)}</span>`;
 }
 function assistantReviewCatalogData(){
- if(typeof AgentFlowAssistantModels==='undefined'||!AgentFlowAssistantModels?.catalog)return {engines:[],allEngines:new Map(),modelsByEngine:new Map()};
- const cat=AgentFlowAssistantModels.catalog()||{};
+ if(typeof MuseLoopAssistantModels==='undefined'||!MuseLoopAssistantModels?.catalog)return {engines:[],allEngines:new Map(),modelsByEngine:new Map()};
+ const cat=MuseLoopAssistantModels.catalog()||{};
  const allEngines=new Map();
  const engines=[];
  const hasEngineList=Array.isArray(cat.engines)&&cat.engines.length>0;
@@ -616,8 +616,8 @@ function renderAssistantSettings(draftOverride){
    refreshCliBtn.textContent='刷新中…';
    const snapshot=captureAssistantPrefsRenderModel(form);
    try{
-    if(typeof AgentFlowAssistantModels!=='undefined'&&AgentFlowAssistantModels?.load){
-     await AgentFlowAssistantModels.load({refresh:true});
+    if(typeof MuseLoopAssistantModels!=='undefined'&&MuseLoopAssistantModels?.load){
+     await MuseLoopAssistantModels.load({refresh:true});
     }
     toast('已刷新 CLI 与模型列表');
    }catch{}
@@ -795,7 +795,7 @@ function renderAssistantSettings(draftOverride){
   assistantPrefsUI.saving=true;save.disabled=true;save.textContent='保存中…';
   try{
    assistantPrefsUI.saved=await api('/api/assistant/preferences',{method:'PUT',body:JSON.stringify(draft)});
-   document.querySelector('#chatNextFrame')?.contentWindow?.postMessage({type:'agentflow-assistant-preferences-changed'},location.origin);
+   document.querySelector('#chatNextFrame')?.contentWindow?.postMessage({type:'museloop-assistant-preferences-changed'},location.origin);
    toast('AI 助手设置已保存');
    assistantPrefsUI.saving=false;
    renderAssistantSettings();
@@ -816,7 +816,7 @@ async function loadAssistantSettings(){
  assistantPrefsUI.loading=true;assistantPrefsUI.error='';
  if(!assistantPrefsUI.saved)renderAssistantSettings();
  try{
-  const loadModels=typeof AgentFlowAssistantModels!=='undefined'&&AgentFlowAssistantModels?.load?AgentFlowAssistantModels.load().catch(()=>null):Promise.resolve(null);
+  const loadModels=typeof MuseLoopAssistantModels!=='undefined'&&MuseLoopAssistantModels?.load?MuseLoopAssistantModels.load().catch(()=>null):Promise.resolve(null);
   const [saved]=await Promise.all([api('/api/assistant/preferences',{silent:true}),loadModels]);
   assistantPrefsUI.saved=saved;
  }

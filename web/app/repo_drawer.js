@@ -45,7 +45,7 @@ function repoBranchOption(id,name,icon){
 function fillRepoBranchExecutors(form,selected=''){
   const executors=(state.data.executors||[]).filter(executor=>executor.kind);
   const usable=executors.filter(executor=>executorConfigured(executor.id));
-  const icon=executor=>window.AgentFlowAssistantModels.cliIcon(executor.kind);
+  const icon=executor=>window.MuseLoopAssistantModels.cliIcon(executor.kind);
   const options=[new Option(usable.length||selected?lfT('选择 CLI','Choose a CLI'):executorModelCatalogRequest?lfT('检查配置中…','Checking configuration…'):lfT('无可用 CLI，请先在个人配置中配置','No configured CLI. Configure one in Settings.'),'')];
   if(selected&&!usable.some(executor=>executor.id===selected)){
     const saved=executors.find(executor=>executor.id===selected);
@@ -60,7 +60,7 @@ function fillRepoBranchExecutors(form,selected=''){
 }
 function fillRepoBranchModels(form,model='',custom=false){
   const fields=form.elements,executor=fields.workBranchExecutorId.value,choice=fields.workBranchModelChoice;
-  const catalog=window.AgentFlowAssistantModels;
+  const catalog=window.MuseLoopAssistantModels;
   const items=(executorModelCatalogs()[executor]?.models||[]).filter(item=>catalog.concreteModelId(item.id));
   const listed=items.some(item=>item.id===model);
   choice.replaceChildren(

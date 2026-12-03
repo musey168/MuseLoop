@@ -22,12 +22,12 @@ func TestShellAndChatShareThemePreference(t *testing.T) {
 	chat := readThemeSource(t, "../chatbot/src/App.jsx")
 
 	for name, src := range map[string]string{"app.js": app, "chatbot/src/theme.js": theme} {
-		if !strings.Contains(src, `"agentflow.theme.v3"`) && !strings.Contains(src, `'agentflow.theme.v3'`) {
-			t.Errorf("%s should define the shared agentflow.theme.v3 key", name)
+		if !strings.Contains(src, `"museloop.theme.v3"`) && !strings.Contains(src, `'museloop.theme.v3'`) {
+			t.Errorf("%s should define the shared museloop.theme.v3 key", name)
 		}
 	}
-	if strings.Contains(chat, "agentflow.native-chat.theme") {
-		t.Error("App.jsx must not read or write the legacy agentflow.native-chat.theme key")
+	if strings.Contains(chat, "museloop.native-chat.theme") {
+		t.Error("App.jsx must not read or write the legacy museloop.native-chat.theme key")
 	}
 	for _, want := range []string{"readThemePreference(localStorage)", "writeThemePreference(localStorage, theme)", "event.key === THEME_KEY"} {
 		if !strings.Contains(chat, want) {
@@ -88,7 +88,7 @@ func TestProfilePopoverOwnsThemeSwitcher(t *testing.T) {
 		}
 	}
 	segment := sourceLine(t, flows, "function renderThemeSegment(")
-	for _, want := range []string{"[data-theme-pref]", "aria-checked", "AgentFlowSlidingTabs", ".refresh()"} {
+	for _, want := range []string{"[data-theme-pref]", "aria-checked", "MuseLoopSlidingTabs", ".refresh()"} {
 		if !strings.Contains(segment, want) {
 			t.Errorf("renderThemeSegment should contain %q", want)
 		}
@@ -115,7 +115,7 @@ func TestProfilePopoverOwnsThemeSwitcher(t *testing.T) {
 		`role="radiogroup"`, `role="radio"`, `data-theme-pref="${value}"`,
 		`['light', 'sun', '浅色']`, `['dark', 'moon', '深色']`, `['system', 'monitor', '跟随系统']`,
 		`<svg class="agent-icon harness-icon" data-icon="${icon}" width="14"`,
-		"AgentFlowHarnessIcons?.hydrate(popover)", "setThemePreference(button.dataset.themePref)", "ArrowRight", "ArrowLeft",
+		"MuseLoopHarnessIcons?.hydrate(popover)", "setThemePreference(button.dataset.themePref)", "ArrowRight", "ArrowLeft",
 		"renderThemeSegment()",
 	} {
 		if !strings.Contains(popover, want) {

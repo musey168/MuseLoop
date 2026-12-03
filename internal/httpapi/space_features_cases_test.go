@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 )
 
 func TestSpaceFeaturesLifecycleAndAuthorization(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	f := cvBNewHTTPFixture(t)
 	owner := domain.User{ID: 8401, LoginName: "cvb-space-owner", ChineseName: "Owner"}
 	member := domain.User{ID: 8402, LoginName: "cvb-space-member", ChineseName: "Member"}

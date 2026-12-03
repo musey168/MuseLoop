@@ -49,7 +49,7 @@ test('starting a turn includes canvas edits made while refreshing roles', async 
   app.evaluate(`switchView('flow');renderAll();refreshWorkflowAgents=()=>new Promise(resolve=>{window.finishRoleRefresh=resolve})`);
   app.document.querySelector('#openAIOrchestrator')?.click();
   const { posted, send } = bridge(app);
-  const begun = send({ type: 'agentflow-sop-designer-begin', requestId: 'refreshing' });
+  const begun = send({ type: 'museloop-sop-designer-begin', requestId: 'refreshing' });
   app.evaluate(`state.workflow.nodes.push({id:'manual-node',name:'My change',type:'approval',position:{x:100,y:100}});window.finishRoleRefresh()`);
   await begun;
   assert.equal(posted.at(-1).ok, true);
@@ -69,23 +69,23 @@ test('the panel embeds the designer chat and builds the streamed draft on an emp
   }
 
   // A message from another window is ignored.
-  await app.evaluate(`handleAIOrchestratorMessage({data:{type:'agentflow-sop-designer-begin',requestId:'x'},source:window,origin:location.origin})`);
+  await app.evaluate(`handleAIOrchestratorMessage({data:{type:'museloop-sop-designer-begin',requestId:'x'},source:window,origin:location.origin})`);
   assert.equal(posted.length, 0);
 
-  await send({ type: 'agentflow-sop-designer-begin', requestId: 'r1' });
-  const begun = posted.find((m) => m.type === 'agentflow-sop-designer-begun');
+  await send({ type: 'museloop-sop-designer-begin', requestId: 'r1' });
+  const begun = posted.find((m) => m.type === 'museloop-sop-designer-begun');
   assert.equal(begun.requestId, 'r1');
   assert.equal(begun.ok, true);
   assert.equal(begun.workflowId, workflowId);
   assert.deepEqual(begun.canvas.nodes, []);
   assert.equal(app.evaluate('aiBuild.mode'), 'create');
 
-  await send({ type: 'agentflow-sop-designer-begin', requestId: 'r2' });
+  await send({ type: 'museloop-sop-designer-begin', requestId: 'r2' });
   assert.equal(posted.at(-1).ok, false, 'a second turn waits for the running build');
 
   const body = { id: workflowId, name: 'Streamed', nodes: [{ id: 'one', name: 'Only step', type: 'approval' }, { id: 'two', name: 'Ship', type: 'approval' }], edges: [{ source: 'one', target: 'two', when: 'success' }] };
-  await send({ type: 'agentflow-sop-designer-draft', buffer: JSON.stringify({ message: '好', drafts: [{ tool: 'workflows_save', body: { name: 'Streamed', nodes: [body.nodes[0]] } }] }) });
-  await send({ type: 'agentflow-sop-designer-reply', draft: { body } });
+  await send({ type: 'museloop-sop-designer-draft', buffer: JSON.stringify({ message: '好', drafts: [{ tool: 'workflows_save', body: { name: 'Streamed', nodes: [body.nodes[0]] } }] }) });
+  await send({ type: 'museloop-sop-designer-reply', draft: { body } });
   assert.equal(app.evaluate('state.workflow.name'), 'Streamed');
   assert.deepEqual(plain(app.evaluate('state.workflow.nodes.map(n=>n.id)')), ['one', 'two']);
   assert.equal(app.evaluate('state.workflow.edges.length'), 1);
@@ -101,29 +101,29 @@ test('an edit keeps the canvas, applies the expanded draft, and a failed turn re
   const original = app.evaluate('structuredClone(state.workflow)');
   assert.ok(original.nodes.length > 0);
 
-  await send({ type: 'agentflow-sop-designer-begin', requestId: 'e1' });
+  await send({ type: 'museloop-sop-designer-begin', requestId: 'e1' });
   assert.equal(posted.at(-1).ok, true);
   assert.equal(posted.at(-1).canvas.nodes.length, original.nodes.length, 'the full canvas goes to the server');
   assert.equal(app.evaluate('aiBuild.mode'), 'edit');
   const last = original.nodes.at(-1).id;
-  await send({ type: 'agentflow-sop-designer-draft', buffer: `{"drafts":[{"tool":"workflows_save","body":{"operations":[{"op":"add_node","node":{"id":"final","name":"Final approval","type":"approval"}}` });
+  await send({ type: 'museloop-sop-designer-draft', buffer: `{"drafts":[{"tool":"workflows_save","body":{"operations":[{"op":"add_node","node":{"id":"final","name":"Final approval","type":"approval"}}` });
   assert.ok(app.evaluate(`state.workflow.nodes.some(n=>n.id==='final')`), 'an added node appears while the edit streams');
   const body = { ...original, nodes: [...original.nodes, { id: 'final', name: 'Final approval', type: 'approval' }], edges: [...original.edges, { id: 'edge-final', source: last, target: 'final', when: 'success' }] };
-  await send({ type: 'agentflow-sop-designer-reply', draft: { body } });
+  await send({ type: 'museloop-sop-designer-reply', draft: { body } });
   assert.equal(app.evaluate('state.workflow.nodes.length'), original.nodes.length + 1);
   assert.equal(app.evaluate(`state.workflow.nodes.find(n=>n.id===${JSON.stringify(original.nodes[0].id)}).position.x`), original.nodes[0].position.x);
   assert.ok(app.evaluate(`Number.isFinite(state.workflow.nodes.find(n=>n.id==='final').position.x)`));
 
   const edited = app.evaluate('structuredClone(state.workflow)');
-  await send({ type: 'agentflow-sop-designer-begin', requestId: 'e2' });
-  await send({ type: 'agentflow-sop-designer-draft', buffer: `{"drafts":[{"tool":"workflows_save","body":{"operations":[{"op":"add_node","node":{"id":"tmp","name":"Temp"}}` });
-  await send({ type: 'agentflow-sop-designer-end', error: '模型超时' });
+  await send({ type: 'museloop-sop-designer-begin', requestId: 'e2' });
+  await send({ type: 'museloop-sop-designer-draft', buffer: `{"drafts":[{"tool":"workflows_save","body":{"operations":[{"op":"add_node","node":{"id":"tmp","name":"Temp"}}` });
+  await send({ type: 'museloop-sop-designer-end', error: '模型超时' });
   assert.deepEqual(plain(app.evaluate('state.workflow.nodes.map(n=>n.id)')), plain(edited.nodes.map((n) => n.id)));
   assert.equal(app.document.querySelector('#aiBuildStatus').textContent, '模型超时');
 
   // 新对话 in the panel header tells the chat to start over.
   app.document.querySelector('#aiOrchestratorReset').click();
-  assert.equal(posted.at(-1).type, 'agentflow-sop-designer-new');
+  assert.equal(posted.at(-1).type, 'museloop-sop-designer-new');
 });
 
 test('the chat learns when the canvas switches to another LOOP', async (t) => {
@@ -133,7 +133,7 @@ test('the chat learns when the canvas switches to another LOOP', async (t) => {
   app.document.querySelector('#openAIOrchestrator')?.click();
   const { posted } = bridge(app);
   app.evaluate(`state.workflow={...state.workflow,id:'other-sop'};renderCanvas()`);
-  const context = posted.filter((m) => m.type === 'agentflow-sop-designer-context').at(-1);
+  const context = posted.filter((m) => m.type === 'museloop-sop-designer-context').at(-1);
   assert.equal(context.workflowId, 'other-sop');
   const count = posted.length;
   app.evaluate('renderCanvas()');
@@ -154,11 +154,11 @@ test('orchestration refreshes project roles and restores the canvas for an unava
   app.router.get('/api/agents?projectId=project-1', [{id:'new-role', name:'New role', projectId:'project-1'}]);
   app.document.querySelector('#openAIOrchestrator')?.click();
   const { posted, send } = bridge(app);
-  await send({ type: 'agentflow-sop-designer-begin', requestId: 'roles' });
+  await send({ type: 'museloop-sop-designer-begin', requestId: 'roles' });
   assert.equal(posted.at(-1).ok, true);
   assert.equal(app.evaluate("!!workflowAgent('new-role')"), true);
   assert.equal(app.evaluate("!!workflowAgent('private')"), false);
-  await send({ type: 'agentflow-sop-designer-reply', draft: { tool: 'workflows_save', body: {
+  await send({ type: 'museloop-sop-designer-reply', draft: { tool: 'workflows_save', body: {
     name: 'Unavailable draft', nodes: [{id:'bad', name:'Review', type:'agent', agentId:'private'}], edges: [],
   } } });
   assert.equal(app.evaluate('state.workflow.name'), workflowName);

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestCreateProcessSandboxRejectsOtherOS(t *testing.T) {
@@ -17,7 +17,7 @@ func TestCreateProcessSandboxRejectsOtherOS(t *testing.T) {
 }
 
 func TestCreateProcessSandboxMissingBinary(t *testing.T) {
-	_, err := createProcessSandbox("demo", goruntime.GOOS, "DemoOS", "agentflow-no-such-binary", "x", t.TempDir(), domain.SandboxProfile{}, SandboxRequirements{})
+	_, err := createProcessSandbox("demo", goruntime.GOOS, "DemoOS", "museloop-no-such-binary", "x", t.TempDir(), domain.SandboxProfile{}, SandboxRequirements{})
 	if err == nil || !strings.HasPrefix(err.Error(), "demo sandbox unavailable: ") {
 		t.Fatalf("err = %v", err)
 	}

@@ -40,7 +40,7 @@ Antigravity 的账号登录读取运行 Runner 的系统账号已有的凭据库
 
 ZCode 可通过 GLM Coding Plan 的 API Key 和套餐专用端点使用订阅额度。Start Plan 的额度需要登录 ZCode 账号，无法通过 API Key 使用。详见 [ZCode 模型配置](https://zcode.z.ai/cn/docs/configuration)。
 
-原生会话的工具回调在执行机器上中继，监听本机回环地址 `127.0.0.1` 的随机端口，工作区在同一台机器上直接访问该地址。平台把会话目录放在 `AGENTFLOW_CONVERSATION_DIR` 下，`compose.yaml` 将其设为 `${LOOPFORGE_DATA_DIR}/conversations`；未设置时位于 `AGENTFLOW_ASSISTANT_SESSION_DIR` 下。Runner 不读该变量，原生会话目录固定在其工作区根目录的 `.conversations` 下。附件等按用户保存的助手数据仍在 `AGENTFLOW_ASSISTANT_SESSION_DIR`，不放进工作区。native 工作区直接在本机运行 LOOP 脚本和 CLI。
+原生会话的工具回调在执行机器上中继，监听本机回环地址 `127.0.0.1` 的随机端口，工作区在同一台机器上直接访问该地址。平台把会话目录放在 `MUSELOOP_CONVERSATION_DIR` 下，`compose.yaml` 将其设为 `${MUSELOOP_DATA_DIR}/conversations`；未设置时位于 `MUSELOOP_ASSISTANT_SESSION_DIR` 下。Runner 不读该变量，原生会话目录固定在其工作区根目录的 `.conversations` 下。附件等按用户保存的助手数据仍在 `MUSELOOP_ASSISTANT_SESSION_DIR`，不放进工作区。native 工作区直接在本机运行 LOOP 脚本和 CLI。
 
 模式交接时，交接工具要求模型只回复一句「好的。」再结束旧阶段，交接之后的展示由平台隐藏；不要求“不输出任何内容”，否则模型可能只产出推理、没有正文的回合，该回合写入原生日志后，续接时会被模型服务拒绝（如 `the conversation must end with a user message`）。交接工具成功后，旧阶段即使未输出 `type=result` 或异常退出，也继续完成交接。续接原生会话时，如果原生日志缺失，或模型服务在本阶段产生任何输出或工具调用之前就拒绝了续接（400/422、会话结构无效、无结果退出），平台用完整对话上下文新建一次原生会话重试；已有输出或工具调用的中断，以及鉴权、限流、额度、网络、执行机器不可用等原因，仍续接原会话或直接报错，不重复执行副作用。
 

@@ -6,13 +6,13 @@
 
 | 输入 | 来源 |
 |---|---|
-| `AGENTFLOW_URL` | 目标平台地址 |
-| `AGENTFLOW_INSIGHT_TOKEN` | CI / 执行器的密钥配置，不放到节点提示词 |
-| `AGENTFLOW_USAGE_FILE` | 该执行的终态汇总文件绝对路径 |
+| `MUSELOOP_URL` | 目标平台地址 |
+| `MUSELOOP_INSIGHT_TOKEN` | CI / 执行器的密钥配置，不放到节点提示词 |
+| `MUSELOOP_USAGE_FILE` | 该执行的终态汇总文件绝对路径 |
 
 可直接使用的收尾节点指令：
 
-> 使用 $report-workflow-usage，将 AGENTFLOW_USAGE_FILE 指定的外部执行汇总上报至已配置的数据源。先校验，只使用宿主真实用量；保留原始状态和幂等 ID。返回接收回执；如果失败，保留文件并标记待补报，不修改主任务结果。
+> 使用 $report-workflow-usage，将 MUSELOOP_USAGE_FILE 指定的外部执行汇总上报至已配置的数据源。先校验，只使用宿主真实用量；保留原始状态和幂等 ID。返回接收回执；如果失败，保留文件并标记待补报，不修改主任务结果。
 
 安排在业务执行已结束且最终用量已落盘后。成功、失败、取消都应进入宿主的 finalizer / finally / always-run 步骤。单纯连一条“成功时进入下一节点”的边无法保证失败执行上报；宿主被强制终止时只能依赖后续补报。
 
@@ -38,7 +38,7 @@ python3 "$USAGE_SKILL_ROOT/scripts/report_usage.py"
 
 Skill 上下文本身不会自动传递进程环境变量：须确认执行 Skill 的脚本进程能获得上述环境变量。凭据只能在可信执行环境由宿主注入，避免日志中输出。
 
-## 在 AgentFlow 中挂载
+## 在 MuseLoop 中挂载
 
 平台现有继承链路是：**工作流节点 → 角色定义 → Skills → 执行环境内的 Skill 文件**。
 
@@ -49,4 +49,4 @@ Skill 上下文本身不会自动传递进程环境变量：须确认执行 Skil
 
 没有引入新的工作流级 `skills` 字段或自动安装逻辑；无需迁移工作流 schema，也无需在启动时 seed 数据。
 
-AgentFlow 自己执行的 Run 已原生计入分析。只在节点负责收集、转发另一外部系统的执行事实时使用本 Skill，不能再次上报该平台 Run。不要把该 Skill 挂到每个业务节点重复上报同一份总量。
+MuseLoop 自己执行的 Run 已原生计入分析。只在节点负责收集、转发另一外部系统的执行事实时使用本 Skill，不能再次上报该平台 Run。不要把该 Skill 挂到每个业务节点重复上报同一份总量。

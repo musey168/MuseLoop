@@ -109,8 +109,8 @@ func TestMCPServerResourceVariants(t *testing.T) {
 		_, _ = w.Write([]byte("content"))
 	})})
 	for _, uri := range []string{
-		"agentflow://runs/run-1/logs",
-		"agentflow://runs/run-1/artifacts/art-1",
+		"museloop://runs/run-1/logs",
+		"museloop://runs/run-1/artifacts/art-1",
 	} {
 		raw := []byte(`{"uri":"` + uri + `"}`)
 		result, err := s.readResource(context.Background(), raw)
@@ -120,8 +120,8 @@ func TestMCPServerResourceVariants(t *testing.T) {
 	}
 	for _, raw := range [][]byte{
 		[]byte(`{`),
-		[]byte(`{"uri":"agentflow://runs/run-1/unknown"}`),
-		[]byte(`{"uri":"agentflow://runs/bad/logs"}`),
+		[]byte(`{"uri":"museloop://runs/run-1/unknown"}`),
+		[]byte(`{"uri":"museloop://runs/bad/logs"}`),
 	} {
 		if _, err := s.readResource(context.Background(), raw); err == nil {
 			t.Fatalf("resource accepted: %s", raw)

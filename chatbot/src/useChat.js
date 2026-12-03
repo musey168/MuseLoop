@@ -258,7 +258,7 @@ export function useChat() {
     history.replaceState({}, "", url);
     window.parent !== window &&
       window.parent.postMessage(
-        { type: "agentflow-chat-session", sessionId: id || "" },
+        { type: "museloop-chat-session", sessionId: id || "" },
         location.origin,
       );
   }, []);
@@ -266,7 +266,7 @@ export function useChat() {
     globalProject.current = id;
     window.parent !== window &&
       window.parent.postMessage(
-        { type: "agentflow-chat-project", projectId: id },
+        { type: "museloop-chat-project", projectId: id },
         location.origin,
       );
   }, []);
@@ -358,7 +358,7 @@ export function useChat() {
     };
     const onMessage = (event) => {
       if (event.source === window.parent && event.origin === location.origin &&
-          event.data?.type === "agentflow-assistant-preferences-changed")
+          event.data?.type === "museloop-assistant-preferences-changed")
         void refresh();
     };
     const onVisibilityChange = () => {
@@ -746,7 +746,7 @@ export function useChat() {
         e.source !== window.parent ||
         e.origin !== location.origin
       ) return;
-      if (e.data?.type === "agentflow-environments-changed" && ready) {
+      if (e.data?.type === "museloop-environments-changed" && ready) {
         void Promise.all([api("/api/sandboxes"), api("/api/projects")])
           .then(([sandboxRows, projectRows]) => {
             if (Array.isArray(sandboxRows)) setSandboxes(sandboxRows);
@@ -754,7 +754,7 @@ export function useChat() {
           }).catch(() => {});
         return;
       }
-      if (e.data?.type === "agentflow-chat-open-session") {
+      if (e.data?.type === "museloop-chat-open-session") {
         const sid = typeof e.data.sessionId === "string" ? e.data.sessionId.trim() : "";
         if (!sid) return;
         const pid = typeof e.data.projectId === "string" ? e.data.projectId.trim() : "";
@@ -769,7 +769,7 @@ export function useChat() {
           .catch(() => {});
         return;
       }
-      if (e.data?.type !== "agentflow-project-context") return;
+      if (e.data?.type !== "museloop-project-context") return;
       // A restored shell default is only a default for a new conversation.
       if (e.data.initial && currentId.current) return;
       const id = e.data.projectId || "";
@@ -781,7 +781,7 @@ export function useChat() {
     if (ready)
       window.parent !== window &&
         window.parent.postMessage(
-          { type: "agentflow-chat-ready" },
+          { type: "museloop-chat-ready" },
           location.origin,
         );
     return () => window.removeEventListener("message", listener);
@@ -790,7 +790,7 @@ export function useChat() {
   // The chat already renders its own loading state for a pending transcript.
   useEffect(() => {
     if (identityKnown && window.parent !== window)
-      window.parent.postMessage({ type: "agentflow-chat-visible" }, location.origin);
+      window.parent.postMessage({ type: "museloop-chat-visible" }, location.origin);
   }, [identityKnown]);
   const missingKey = !!user && !user.codeBuddyApiKeyConfigured;
   // Without their own key users chat on the platform's shared key, limited to
@@ -1063,7 +1063,7 @@ export function useChat() {
       if (
         e.source === window.parent &&
         e.origin === location.origin &&
-        e.data?.type === "agentflow-credentials-changed"
+        e.data?.type === "museloop-credentials-changed"
       ) {
         refreshCredentials();
       }
@@ -1569,7 +1569,7 @@ export function useChat() {
       // conversation's workspace.
       const result = await api("/mcp", {
         method: "POST",
-        headers: { "x-agentflow-chat-session": id },
+        headers: { "x-museloop-chat-session": id },
         body: JSON.stringify({
           jsonrpc: "2.0",
           id: Date.now(),
@@ -1603,7 +1603,7 @@ export function useChat() {
           .catch(() => {});
         window.parent !== window &&
           window.parent.postMessage(
-            { type: "agentflow-projects-changed" },
+            { type: "museloop-projects-changed" },
             location.origin,
           );
       }

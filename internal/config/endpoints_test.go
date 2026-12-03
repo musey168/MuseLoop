@@ -3,7 +3,7 @@ package config
 import "testing"
 
 func clearEndpointEnv(t *testing.T) {
-	for _, key := range []string{"AGENTFLOW_HTTP_PORT", "AGENTFLOW_API_URL", "AGENTFLOW_PLATFORM_MCP_URL", "AGENTFLOW_PLATFORM_MCP_TOKEN", "AGENTFLOW_CONTROL_URL", "AGENTFLOW_CONTROL_TOKEN", "AGENTFLOW_WORKER_URL", "AGENTFLOW_AGENT_TOOL_GATEWAY_URL"} {
+	for _, key := range []string{"MUSELOOP_HTTP_PORT", "MUSELOOP_API_URL", "MUSELOOP_PLATFORM_MCP_URL", "MUSELOOP_PLATFORM_MCP_TOKEN", "MUSELOOP_CONTROL_URL", "MUSELOOP_CONTROL_TOKEN", "MUSELOOP_WORKER_URL", "MUSELOOP_AGENT_TOOL_GATEWAY_URL"} {
 		t.Setenv(key, "")
 	}
 }
@@ -28,13 +28,13 @@ func TestLoadEndpointsAPIFollowsListenAddr(t *testing.T) {
 	if ep.ListenAddr != "0.0.0.0:18090" || ep.APIBase != want || ep.PlatformBase != want || ep.AgentToolGateway != want || ep.CollectorBase != want {
 		t.Fatalf("endpoints = %#v", ep)
 	}
-	t.Setenv("AGENTFLOW_HTTP_PORT", "9090")
+	t.Setenv("MUSELOOP_HTTP_PORT", "9090")
 	if ep, _ = LoadEndpoints("all", ""); ep.ListenAddr != ":9090" || ep.APIBase != "http://127.0.0.1:9090" {
 		t.Fatalf("port from env: %#v", ep)
 	}
-	t.Setenv("AGENTFLOW_HTTP_PORT", "nope")
+	t.Setenv("MUSELOOP_HTTP_PORT", "nope")
 	if _, err := LoadEndpoints("all", ""); err == nil {
-		t.Fatal("expected invalid AGENTFLOW_HTTP_PORT error")
+		t.Fatal("expected invalid MUSELOOP_HTTP_PORT error")
 	}
 }
 
@@ -47,9 +47,9 @@ func TestLoadEndpointsWorker(t *testing.T) {
 	if ep.ListenAddr != ":8081" || ep.ControlURL != "http://127.0.0.1:8081" || ep.PlatformBase != "" || ep.CollectorBase != "http://127.0.0.1:8080" {
 		t.Fatalf("worker defaults = %#v", ep)
 	}
-	t.Setenv("AGENTFLOW_CONTROL_URL", "http://10.0.0.2:8081/")
-	t.Setenv("AGENTFLOW_PLATFORM_MCP_URL", "http://10.0.0.2:8080/")
-	t.Setenv("AGENTFLOW_PLATFORM_MCP_TOKEN", " tok ")
+	t.Setenv("MUSELOOP_CONTROL_URL", "http://10.0.0.2:8081/")
+	t.Setenv("MUSELOOP_PLATFORM_MCP_URL", "http://10.0.0.2:8080/")
+	t.Setenv("MUSELOOP_PLATFORM_MCP_TOKEN", " tok ")
 	ep, _ = LoadEndpoints("worker", ":8099")
 	if ep.ListenAddr != ":8099" || ep.ControlURL != "http://10.0.0.2:8081" || ep.PlatformBase != "http://10.0.0.2:8080" || ep.PlatformMCPToken != "tok" || ep.CollectorBase != "http://10.0.0.2:8080" {
 		t.Fatalf("worker configured = %#v", ep)
@@ -58,7 +58,7 @@ func TestLoadEndpointsWorker(t *testing.T) {
 
 func TestLoadEndpointsAPIURLFallback(t *testing.T) {
 	clearEndpointEnv(t)
-	t.Setenv("AGENTFLOW_API_URL", "http://api.internal:8080/")
+	t.Setenv("MUSELOOP_API_URL", "http://api.internal:8080/")
 	ep, _ := LoadEndpoints("worker", "")
 	if ep.PlatformBase != "http://api.internal:8080" || ep.APIBase != "http://api.internal:8080" {
 		t.Fatalf("API URL fallback = %#v", ep)
@@ -93,7 +93,7 @@ func TestPrivateAgentToolGatewayUnlessOverridden(t *testing.T) {
 	if private.AgentToolGateway != "http://127.0.0.1:41234" || private.APIBase != "http://127.0.0.1:18090" {
 		t.Fatalf("private gateway = %#v", private)
 	}
-	t.Setenv("AGENTFLOW_AGENT_TOOL_GATEWAY_URL", "http://gateway.internal:9000")
+	t.Setenv("MUSELOOP_AGENT_TOOL_GATEWAY_URL", "http://gateway.internal:9000")
 	ep, _ = LoadEndpoints("api", "0.0.0.0:18090")
 	if got := ep.WithPrivateAgentToolGateway("http://127.0.0.1:41234").AgentToolGateway; got != "http://gateway.internal:9000" {
 		t.Fatalf("explicit override lost: %s", got)

@@ -1,4 +1,4 @@
-// Package repo is the gorm-backed persistence layer of AgentFlow. SQLite is the
+// Package repo is the gorm-backed persistence layer of MuseLoop. SQLite is the
 // only datasource: production and tests open a sqlite database through the
 // same gorm code paths. There is no second in-memory implementation.
 package repo
@@ -14,8 +14,8 @@ import (
 	"strings"
 	"sync"
 
-	"agentflow/internal/credcrypt"
-	"agentflow/internal/domain"
+	"museloop/internal/credcrypt"
+	"museloop/internal/domain"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
@@ -35,7 +35,7 @@ const (
 	// the data directory, so backing up that directory backs up everything.
 	DataFileName = "museloop.db"
 	// DataDirEnv names the data directory when Open receives an empty path.
-	DataDirEnv = "AGENTFLOW_DATA_DIR"
+	DataDirEnv = "MUSELOOP_DATA_DIR"
 	// DefaultDataDir is the data directory when neither the caller nor the
 	// environment names one.
 	DefaultDataDir = ".data"
@@ -253,7 +253,7 @@ func newStore(db *gorm.DB) *Store {
 }
 
 // Open connects the store to the SQLite file inside dataDir, which is where
-// all state lives. An empty dataDir falls back to AGENTFLOW_DATA_DIR and then
+// all state lives. An empty dataDir falls back to MUSELOOP_DATA_DIR and then
 // to ./.data. The directory, the file and every missing table are created on
 // first start, so an empty data directory is a valid installation.
 func Open(dataDir string) (*Store, error) {

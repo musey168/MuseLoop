@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func TestAssistantApprovalModelsUseNumericCatalogCosts(t *testing.T) {
@@ -70,7 +70,7 @@ func TestResolveApprovalReviewCandidatesCustomThenSessionModel(t *testing.T) {
 	// server-level env overrides even if the user also has CodeBuddy credentials.
 	userWithCB := user
 	userWithCB.CodeBuddyAPIKey = "cb-key"
-	t.Setenv("AGENTFLOW_APPROVAL_REVIEW_MODEL", "glm-5.3-flash")
+	t.Setenv("MUSELOOP_APPROVAL_REVIEW_MODEL", "glm-5.3-flash")
 	got = resolveApprovalReviewCandidates(assistantRequest{Model: "opencode:deepseek-v3"}, userWithCB, "", true)
 	if len(got) != 1 || got[0].Model != "opencode:deepseek-v3" || got[0].Custom {
 		t.Fatalf("follow mode must strictly follow current session model, got %+v", got)
@@ -78,7 +78,7 @@ func TestResolveApprovalReviewCandidatesCustomThenSessionModel(t *testing.T) {
 }
 
 func TestAssistantChatCatalogPreselectsSponsoredModelOnlyWithSponsor(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_MODEL", "team-model")
+	t.Setenv("MUSELOOP_ASSISTANT_MODEL", "team-model")
 	catalog := loadAssistantModels("", "")
 	if catalog.Default != "team-model" {
 		t.Fatal("chat default without sponsor", catalog)

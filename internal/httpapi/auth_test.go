@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 )
@@ -158,13 +158,13 @@ func TestAuthFlow_Success(t *testing.T) {
 	cookies := rec.Result().Cookies()
 	var authCookie *http.Cookie
 	for _, c := range cookies {
-		if c.Name == "agentflow_user" {
+		if c.Name == "museloop_user" {
 			authCookie = c
 			break
 		}
 	}
 	if authCookie == nil {
-		t.Fatalf("expected agentflow_user cookie to be set")
+		t.Fatalf("expected museloop_user cookie to be set")
 	}
 	if authCookie.Domain != "loopforge.example.com" {
 		t.Errorf("expected cookie domain loopforge.example.com, got %s", authCookie.Domain)
@@ -201,7 +201,7 @@ func TestAuthFlow_Success(t *testing.T) {
 	logoutCookies := logoutRec.Result().Cookies()
 	var clearedCookie *http.Cookie
 	for _, c := range logoutCookies {
-		if c.Name == "agentflow_user" {
+		if c.Name == "museloop_user" {
 			clearedCookie = c
 			break
 		}
@@ -219,7 +219,7 @@ func TestAuthCurrent_TamperedCookie(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/api/auth/current", nil)
 	req.AddCookie(&http.Cookie{
-		Name:  "agentflow_user",
+		Name:  "museloop_user",
 		Value: "tampered.jwt.or.payload",
 	})
 	rec := httptest.NewRecorder()
@@ -242,7 +242,7 @@ func TestAuthCurrent_TamperedCookie(t *testing.T) {
 }
 
 func TestAuthCurrent_GatewayHeader(t *testing.T) {
-	t.Setenv("AGENTFLOW_TRUST_IDENTITY_HEADERS", "true")
+	t.Setenv("MUSELOOP_TRUST_IDENTITY_HEADERS", "true")
 	authClient := auth.NewClient(auth.Config{
 		AppDomain:     "loopforge.example.com",
 		SessionSecret: "test-secret-123",
@@ -287,13 +287,13 @@ func TestAuthCurrent_GatewayHeader(t *testing.T) {
 	cookies := rec.Result().Cookies()
 	var authCookie *http.Cookie
 	for _, c := range cookies {
-		if c.Name == "agentflow_user" {
+		if c.Name == "museloop_user" {
 			authCookie = c
 			break
 		}
 	}
 	if authCookie == nil {
-		t.Fatalf("expected agentflow_user cookie to be set for gateway request")
+		t.Fatalf("expected museloop_user cookie to be set for gateway request")
 	}
 
 	// 2. 验证小写 Header (staffname) 兼容性
@@ -319,7 +319,7 @@ func TestAuthCurrent_GatewayHeader(t *testing.T) {
 }
 
 func TestAuthCurrent_IgnoresUntrustedGatewayHeader(t *testing.T) {
-	t.Setenv("AGENTFLOW_TRUST_IDENTITY_HEADERS", "false")
+	t.Setenv("MUSELOOP_TRUST_IDENTITY_HEADERS", "false")
 	authClient := auth.NewClient(auth.Config{SessionSecret: "test-secret-123"})
 	handler, st := newTestAuthServer(t, authClient)
 
@@ -422,7 +422,7 @@ func TestAuthCurrent_CookieUserMissingInStore_AutoPersist(t *testing.T) {
 	// 发起 /api/auth/current 请求
 	req := httptest.NewRequest(http.MethodGet, "/api/auth/current", nil)
 	req.AddCookie(&http.Cookie{
-		Name:  "agentflow_user",
+		Name:  "museloop_user",
 		Value: token,
 	})
 	rec := httptest.NewRecorder()
@@ -558,7 +558,7 @@ func TestAuthCurrent_IncludesAvatarURL(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/api/auth/current", nil)
 	req.AddCookie(&http.Cookie{
-		Name:  "agentflow_user",
+		Name:  "museloop_user",
 		Value: token,
 	})
 	rec := httptest.NewRecorder()

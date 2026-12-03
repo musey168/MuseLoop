@@ -11,7 +11,7 @@ import (
 // Uninstalling drops only the runner's @reboot hook and writes every other
 // crontab entry back unchanged.
 func TestBindCLIUninstallRemovesOnlyRunnerCrontabEntry(t *testing.T) {
-	text, cronFile := runBindCLIUninstall(t, "#!/bin/sh\nif [ \"${1:-}\" = -l ]; then printf '0 3 * * * /usr/local/bin/backup\\n@reboot /home/u/.agentflow-runner/run-service.sh # agentflow-runner\\n*/5 * * * * /usr/local/bin/sync\\n'; exit 0; fi\ncat > \"$TEST_CRON_FILE\"\nexit 0\n")
+	text, cronFile := runBindCLIUninstall(t, "#!/bin/sh\nif [ \"${1:-}\" = -l ]; then printf '0 3 * * * /usr/local/bin/backup\\n@reboot /home/u/.museloop-runner/run-service.sh # museloop-runner\\n*/5 * * * * /usr/local/bin/sync\\n'; exit 0; fi\ncat > \"$TEST_CRON_FILE\"\nexit 0\n")
 	if strings.Contains(text, "crontab") {
 		t.Fatalf("unexpected crontab warning:\n%s", text)
 	}
@@ -20,7 +20,7 @@ func TestBindCLIUninstallRemovesOnlyRunnerCrontabEntry(t *testing.T) {
 		t.Fatalf("crontab not rewritten on uninstall: %v\n%s", err, text)
 	}
 	body := string(cron)
-	if strings.Contains(body, "agentflow-runner") {
+	if strings.Contains(body, "museloop-runner") {
 		t.Fatalf("runner hook survived uninstall: %q", body)
 	}
 	for _, entry := range []string{"0 3 * * * /usr/local/bin/backup", "*/5 * * * * /usr/local/bin/sync"} {
@@ -54,7 +54,7 @@ func TestBindCLIUninstallLeavesCrontabAloneWhenReadFails(t *testing.T) {
 
 // A failed `crontab -` write on uninstall is reported instead of swallowed.
 func TestBindCLIUninstallWarnsWhenCrontabWriteFails(t *testing.T) {
-	text, _ := runBindCLIUninstall(t, "#!/bin/sh\nif [ \"${1:-}\" = -l ]; then printf '@reboot /x/run-service.sh # agentflow-runner\\n'; exit 0; fi\ncat >/dev/null\nexit 1\n")
+	text, _ := runBindCLIUninstall(t, "#!/bin/sh\nif [ \"${1:-}\" = -l ]; then printf '@reboot /x/run-service.sh # museloop-runner\\n'; exit 0; fi\ncat >/dev/null\nexit 1\n")
 	if !strings.Contains(text, "写回 crontab 失败") {
 		t.Fatalf("write failure not reported on uninstall:\n%s", text)
 	}
@@ -81,7 +81,7 @@ func runBindCLIUninstall(t *testing.T, crontabScript string) (string, string) {
 	t.Helper()
 	home := t.TempDir()
 	binDir := filepath.Join(home, "bin")
-	runnerHome := filepath.Join(home, ".agentflow-runner")
+	runnerHome := filepath.Join(home, ".museloop-runner")
 	if err := os.MkdirAll(runnerHome, 0o755); err != nil {
 		t.Fatal(err)
 	}

@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Host is the engine-facing callback surface. The preview package never

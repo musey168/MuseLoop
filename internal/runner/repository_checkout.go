@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/runtime"
 )
 
 func checkoutRepositoryForPreparation(ctx context.Context, workspace string, repository *domain.RunnerRepository, refresh bool) error {
@@ -88,7 +88,7 @@ func removeIncompleteClone(ctx context.Context, workspace string) error {
 			return fmt.Errorf("repository checkout is incomplete but contains files; preserving workspace %s", workspace)
 		}
 	}
-	for _, name := range []string{"index", "agentflow-baseline"} {
+	for _, name := range []string{"index", "museloop-baseline"} {
 		if _, err := os.Lstat(filepath.Join(workspace, ".git", name)); !os.IsNotExist(err) {
 			return fmt.Errorf("repository checkout is incomplete but has %s; preserving workspace %s", name, workspace)
 		}
@@ -126,7 +126,7 @@ func repositoryCanRefresh(ctx context.Context, workspace string, repository *dom
 	}
 	defer root.Close()
 	baseline := ""
-	const path = ".git/agentflow-baseline"
+	const path = ".git/museloop-baseline"
 	if info, err := root.Lstat(path); err == nil {
 		if !info.Mode().IsRegular() {
 			return false, fmt.Errorf("repository baseline is not a regular file")
@@ -157,7 +157,7 @@ func refreshCleanRepository(ctx context.Context, workspace string, repository *d
 	if err != nil || !clean {
 		return err
 	}
-	replacement, err := os.MkdirTemp(filepath.Dir(workspace), ".agentflow-checkout-")
+	replacement, err := os.MkdirTemp(filepath.Dir(workspace), ".museloop-checkout-")
 	if err != nil {
 		return err
 	}
@@ -174,7 +174,7 @@ func refreshCleanRepository(ctx context.Context, workspace string, repository *d
 // Keep the workspace directory inode: it may already be a bind mount.
 // Retain a recoverable old checkout until every replacement entry is in place.
 func replaceCheckoutContents(workspace, replacement string) error {
-	backup, err := os.MkdirTemp(filepath.Dir(workspace), ".agentflow-checkout-backup-")
+	backup, err := os.MkdirTemp(filepath.Dir(workspace), ".museloop-checkout-backup-")
 	if err != nil {
 		return err
 	}

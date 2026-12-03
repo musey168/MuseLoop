@@ -12,7 +12,7 @@ export default function SlidingTabs({
   const root = useRef(null);
   const controller = useRef(null);
   useLayoutEffect(() => {
-    const mounted = window.AgentFlowSlidingTabs.mount(root.current, {
+    const mounted = window.MuseLoopSlidingTabs.mount(root.current, {
       activeSelector,
     });
     controller.current = mounted;

@@ -3,7 +3,7 @@ package repo
 import (
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 type analyticsCodingState struct {

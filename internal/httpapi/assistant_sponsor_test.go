@@ -11,11 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 
 	"github.com/gin-gonic/gin"
 )
@@ -414,8 +414,8 @@ func TestTurnCatalogRefreshesBeforeFallingBackToTheDefault(t *testing.T) {
 // The chat picker starts a person with nothing remembered on the first listed
 // model, so every chat catalog must list its default first.
 func TestChatCatalogsListTheDefaultFirst(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_MODEL", "glm-5.3-flash-ioa")
-	t.Setenv("AGENTFLOW_ASSISTANT_MODELS", "claude-opus-5.5,glm-5.3-flash-ioa")
+	t.Setenv("MUSELOOP_ASSISTANT_MODEL", "glm-5.3-flash-ioa")
+	t.Setenv("MUSELOOP_ASSISTANT_MODELS", "claude-opus-5.5,glm-5.3-flash-ioa")
 	shared := []string{"deepseek-v4.1-flash", "glm-5.3-flash-ioa"}
 	for name, catalog := range map[string]assistantModelCatalog{
 		"own key":    loadAssistantModels("", "user-key"),

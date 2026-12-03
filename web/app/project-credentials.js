@@ -44,7 +44,7 @@ function pcIcon(name, size = 14) {
 }
 
 function pcHydrate(root) {
-  if (root) window.AgentFlowHarnessIcons?.hydrate?.(root);
+  if (root) window.MuseLoopHarnessIcons?.hydrate?.(root);
 }
 
 function pcBadge(disabled) {
@@ -310,7 +310,7 @@ function editProjectCredential(host, projectID, item, onClose) {
           </li>
           <li>
             <b>变量名规范</b>
-            <span>仅支持字母、数字和下划线且不能以数字开头；不可使用 <code>PATH</code> / <code>HOME</code> / <code>GITHUB_TOKEN</code> / <code>AGENTFLOW_*</code> 等沙箱保留名</span>
+            <span>仅支持字母、数字和下划线且不能以数字开头；不可使用 <code>PATH</code> / <code>HOME</code> / <code>GITHUB_TOKEN</code> / <code>MUSELOOP_*</code> 等沙箱保留名</span>
           </li>
         </ul>
       </div>

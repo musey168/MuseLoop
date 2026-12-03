@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"agentflow/internal/runtime"
+	"museloop/internal/runtime"
 )
 
 // prepareAssistantCodexInvocation runs one chat turn on `codex app-server`.
@@ -52,7 +52,7 @@ func prepareAssistantCodexInvocation(o assistantEngineInvocationOpts) (assistant
 		return assistantCLIInvocation{}, err
 	}
 	server := &codexAppServer{input: input, opts: o, resume: thread, pending: map[string]string{}, started: map[string]bool{}}
-	server.request("initialize", map[string]any{"clientInfo": map[string]string{"name": "agentflow", "title": "AgentFlow", "version": "1"}})
+	server.request("initialize", map[string]any{"clientInfo": map[string]string{"name": "museloop", "title": "MuseLoop", "version": "1"}})
 	return assistantCLIInvocation{
 		command:     runtime.CommandSpec{Argv: argv, Provider: "codex", CredentialBindings: []runtime.CredentialBinding{runtime.BindCodex}, Stdin: stdin},
 		credentials: runtime.RunCredentials{Codex: o.User},
@@ -166,7 +166,7 @@ func (s *codexAppServer) translate(line string) []string {
 	case message.Method != "" && len(message.ID) > 0:
 		// Approvals and elicitations cannot be answered in a chat turn; the
 		// platform gateway applies the user's approval mode itself.
-		s.write(map[string]any{"id": message.ID, "error": map[string]any{"code": -32601, "message": "AgentFlow 对话不支持该请求"}})
+		s.write(map[string]any{"id": message.ID, "error": map[string]any{"code": -32601, "message": "MuseLoop 对话不支持该请求"}})
 		return nil
 	case message.Method == "":
 		return s.response(message)

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // The checkbox changes reconstruction, not normal LOOP scheduling: each marked

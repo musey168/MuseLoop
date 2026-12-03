@@ -15,8 +15,8 @@ import (
 	"syscall"
 	"time"
 
-	"agentflow/internal/domain"
-	flowruntime "agentflow/internal/runtime"
+	"museloop/internal/domain"
+	flowruntime "museloop/internal/runtime"
 )
 
 const (

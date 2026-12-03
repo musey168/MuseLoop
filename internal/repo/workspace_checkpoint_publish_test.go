@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 
 	"gorm.io/gorm"
 )
@@ -26,7 +26,7 @@ func TestWorkspaceCheckpointPublishCommitError(t *testing.T) {
 }
 
 func TestMySQLWorkspaceCheckpointPublishCommitError(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	if dsn == "" {
 		t.Skip("isolated Docker MySQL required")
 	}

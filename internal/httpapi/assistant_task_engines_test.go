@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func TestAssistantScheduledModelKeepsCLIModels(t *testing.T) {
@@ -35,8 +35,8 @@ func TestAssistantScheduledModelKeepsCLIModels(t *testing.T) {
 // The CodeBuddy model list is empty after a restart: a scheduled run refreshes
 // it with the owner's key and never swaps an unavailable model for the default.
 func TestScheduledRunModelRefreshesAndNeverFallsBack(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_MODEL", "")
-	t.Setenv("AGENTFLOW_ASSISTANT_MODELS", "")
+	t.Setenv("MUSELOOP_ASSISTANT_MODEL", "")
+	t.Setenv("MUSELOOP_ASSISTANT_MODELS", "")
 	old := discoverCLIModels
 	discoverCLIModels = func(_ context.Context, environment, apiKey string) []string {
 		if environment == "internal" && apiKey == "owner-key" {
@@ -145,7 +145,7 @@ printf '{"type":"result","result":"skills: %s"}\n' "$skills"
 	if err := os.WriteFile(bin, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
 	task := assistantTask{ID: "skill-job", Name: "skill", ProjectID: "workbench", Prompt: "加载 skill"}
 	if err := h.executeAssistantTask(context.Background(), user, &task); err != nil {
 		t.Fatalf("run = %v %+v", err, task)

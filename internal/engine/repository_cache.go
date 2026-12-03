@@ -5,9 +5,9 @@ import (
 	"log"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/procwatch"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/procwatch"
 )
 
 // cloneFromRepositoryCache makes a self-contained checkout using the host

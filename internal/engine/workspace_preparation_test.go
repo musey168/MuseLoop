@@ -1,10 +1,10 @@
 package engine
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
 	"context"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 
 	"maps"
 	"os"
@@ -16,8 +16,8 @@ import (
 
 func preparationWorkflow() domain.WorkflowDefinition {
 	return domain.WorkflowDefinition{ID: "workspace-preparation", Name: "Workspace preparation", SandboxProfileID: "test-native", Nodes: []domain.WorkflowNode{
-		{ID: "env", Name: "准备环境", Type: "script", ScriptLanguage: "shell", Script: "mkdir -p .agentflow; echo run >> .agentflow/env-count; printf environment-ready", RunOnWorkspaceRebuild: true, MaxAttempts: 1},
-		{ID: "index", Name: "建立索引", Type: "script", ScriptLanguage: "shell", Script: "echo run >> .agentflow/index-count; printf index-ready", RunOnWorkspaceRebuild: true, MaxAttempts: 1},
+		{ID: "env", Name: "准备环境", Type: "script", ScriptLanguage: "shell", Script: "mkdir -p .museloop; echo run >> .museloop/env-count; printf environment-ready", RunOnWorkspaceRebuild: true, MaxAttempts: 1},
+		{ID: "index", Name: "建立索引", Type: "script", ScriptLanguage: "shell", Script: "echo run >> .museloop/index-count; printf index-ready", RunOnWorkspaceRebuild: true, MaxAttempts: 1},
 		{ID: "work", Name: "正常业务", Type: "script", ScriptLanguage: "shell", Script: "printf business-ok", MaxAttempts: 1},
 	}, Edges: []domain.WorkflowEdge{{Source: "env", Target: "index", When: "success"}, {Source: "index", Target: "work", When: "success"}}}
 }
@@ -133,7 +133,7 @@ func TestWorkspacePreparationNormalOrderAndFlaggedRetryAlwaysExecutes(t *testing
 	root := e.RunWorkspace(run.ID)
 	count := func(name string) int {
 		t.Helper()
-		raw, err := os.ReadFile(filepath.Join(root, ".agentflow", name+"-count"))
+		raw, err := os.ReadFile(filepath.Join(root, ".museloop", name+"-count"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -163,9 +163,9 @@ func TestWorkspacePreparationDoesNotAdvanceFutureScriptPastBusinessNode(t *testi
 	}
 	defer st.Close()
 	wf := preparationWorkflow()
-	wf.Nodes[0].Script = "mkdir -p .agentflow; printf env > .agentflow/order"
-	wf.Nodes[1].Script = "test \"$(cat .agentflow/order)\" = env-business; printf -- -index >> .agentflow/order"
-	wf.Nodes[2].Script = "test \"$(cat .agentflow/order)\" = env; printf -- -business >> .agentflow/order"
+	wf.Nodes[0].Script = "mkdir -p .museloop; printf env > .museloop/order"
+	wf.Nodes[1].Script = "test \"$(cat .museloop/order)\" = env-business; printf -- -index >> .museloop/order"
+	wf.Nodes[2].Script = "test \"$(cat .museloop/order)\" = env; printf -- -business >> .museloop/order"
 	wf.Nodes = []domain.WorkflowNode{wf.Nodes[1], wf.Nodes[2], wf.Nodes[0], {ID: "pause", Type: "approval", MaxAttempts: 1}}
 	wf.Edges = []domain.WorkflowEdge{{Source: "env", Target: "work", When: "success"}, {Source: "work", Target: "index", When: "success"}, {Source: "index", Target: "pause", When: "success"}}
 	if err = st.PutWorkflow(wf); err != nil {
@@ -177,7 +177,7 @@ func TestWorkspacePreparationDoesNotAdvanceFutureScriptPastBusinessNode(t *testi
 		t.Fatal(err)
 	}
 	waitFor(t, st, run.ID, "waiting")
-	raw, err := os.ReadFile(filepath.Join(e.RunWorkspace(run.ID), ".agentflow", "order"))
+	raw, err := os.ReadFile(filepath.Join(e.RunWorkspace(run.ID), ".museloop", "order"))
 	if err != nil || string(raw) != "env-business-index" {
 		t.Fatal(string(raw), err)
 	}
@@ -199,7 +199,7 @@ func TestWorkspacePreparationRebuildPreservesHistoryAndWarmEditsDoNotReplay(t *t
 		t.Fatal(err)
 	}
 	for _, name := range []string{"env", "index"} {
-		raw, _ := os.ReadFile(filepath.Join(e.RunWorkspace(id), ".agentflow", name+"-count"))
+		raw, _ := os.ReadFile(filepath.Join(e.RunWorkspace(id), ".museloop", name+"-count"))
 		if string(raw) != "run\n" {
 			t.Fatal("warm edit replayed script", name, string(raw))
 		}
@@ -229,7 +229,7 @@ func TestWorkspacePreparationPlanExcludesPendingCurrentAndUncheckedScripts(t *te
 	if _, err := e.EnsureWorkspaceReady(context.Background(), id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(e.RunWorkspace(id), ".agentflow", "env-count")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(e.RunWorkspace(id), ".museloop", "env-count")); !os.IsNotExist(err) {
 		t.Fatal("unselected script replayed")
 	}
 }
@@ -278,7 +278,7 @@ func TestWorkspacePreparationActiveGroupReusesWithoutMutatingSource(t *testing.T
 	if err != nil || state.Status != "ready" {
 		t.Fatal(state, err)
 	}
-	raw, _ := os.ReadFile(filepath.Join(env.Workspace(), ".agentflow", "index-count"))
+	raw, _ := os.ReadFile(filepath.Join(env.Workspace(), ".museloop", "index-count"))
 	if string(raw) != "run\n" {
 		t.Fatal("active scripts replayed")
 	}
@@ -312,7 +312,7 @@ func TestWorkspacePreparationRecordFailureDoesNotRetrySuccessfulBusinessScript(t
 		t.Fatal(err)
 	}
 	defer st.Close()
-	wf := domain.WorkflowDefinition{ID: "record-warning", Name: "Record warning", SandboxProfileID: "test-native", Nodes: []domain.WorkflowNode{{ID: "script", Name: "成功脚本", Type: "script", ScriptLanguage: "shell", RunOnWorkspaceRebuild: true, MaxAttempts: 3, Script: "printf 'run\\n' >> count.txt; mv .agentflow/workspace-preparation .agentflow/saved-preparation; ln -s saved-preparation .agentflow/workspace-preparation; printf actually-succeeded"}, {ID: "pause", Type: "approval", MaxAttempts: 1}}, Edges: []domain.WorkflowEdge{{Source: "script", Target: "pause", When: "success"}}}
+	wf := domain.WorkflowDefinition{ID: "record-warning", Name: "Record warning", SandboxProfileID: "test-native", Nodes: []domain.WorkflowNode{{ID: "script", Name: "成功脚本", Type: "script", ScriptLanguage: "shell", RunOnWorkspaceRebuild: true, MaxAttempts: 3, Script: "printf 'run\\n' >> count.txt; mv .museloop/workspace-preparation .museloop/saved-preparation; ln -s saved-preparation .museloop/workspace-preparation; printf actually-succeeded"}, {ID: "pause", Type: "approval", MaxAttempts: 1}}, Edges: []domain.WorkflowEdge{{Source: "script", Target: "pause", When: "success"}}}
 	if err = st.PutWorkflow(wf); err != nil {
 		t.Fatal(err)
 	}
@@ -372,7 +372,7 @@ func TestEnsureWorkspaceReadyWhileWorkspaceBusy(t *testing.T) {
 		if err != nil || state.Status != "ready" {
 			t.Fatalf("busy prepared workspace = %+v, %v", state, err)
 		}
-		raw, _ := os.ReadFile(filepath.Join(e.RunWorkspace(id), ".agentflow", "env-count"))
+		raw, _ := os.ReadFile(filepath.Join(e.RunWorkspace(id), ".museloop", "env-count"))
 		if string(raw) != "run\n" {
 			t.Fatalf("busy workspace replayed preparation: %q", raw)
 		}
@@ -391,7 +391,7 @@ func TestEnsureWorkspaceReadyWhileWorkspaceBusy(t *testing.T) {
 		if err != nil || state.Status != "ready" || len(state.Steps) != 0 {
 			t.Fatalf("busy trivial workspace = %+v, %v", state, err)
 		}
-		if _, err := os.Stat(filepath.Join(e.RunWorkspace(id), ".agentflow", "env-count")); !os.IsNotExist(err) {
+		if _, err := os.Stat(filepath.Join(e.RunWorkspace(id), ".museloop", "env-count")); !os.IsNotExist(err) {
 			t.Fatal("trivial plan ran a script")
 		}
 	})

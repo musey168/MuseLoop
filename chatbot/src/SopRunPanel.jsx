@@ -62,7 +62,7 @@ function NodeDeliverables({ run, node, artifacts, onPreview }) {
   const history = [];
   const retrospectives = [];
   for (const artifact of artifacts) {
-    if (artifact.name === "loop-retro" || /^\.agentflow\/loop-retro-[^/]+\.md$/.test(String(artifact.path || "").replaceAll("\\", "/"))) {
+    if (artifact.name === "loop-retro" || /^\.museloop\/loop-retro-[^/]+\.md$/.test(String(artifact.path || "").replaceAll("\\", "/"))) {
       retrospectives.push(artifact);
       continue;
     }

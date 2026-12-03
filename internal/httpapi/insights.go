@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 type insightsHandlers struct{ *deps }

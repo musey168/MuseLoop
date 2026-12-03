@@ -1,9 +1,9 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
-const SIDEBAR_WIDTH_KEY='agentflow.sidebarWidth',SIDEBAR_LAYOUT_KEY='agentflow.sidebarLayoutVersion',SIDEBAR_LAYOUT_VERSION='grasp-reference-v3';
+const SIDEBAR_WIDTH_KEY='museloop.sidebarWidth',SIDEBAR_LAYOUT_KEY='museloop.sidebarLayoutVersion',SIDEBAR_LAYOUT_VERSION='grasp-reference-v3';
 // Apply the Grasp reference width once before a workbench iframe can read old widths.
 if(localStorage.getItem(SIDEBAR_LAYOUT_KEY)!==SIDEBAR_LAYOUT_VERSION){localStorage.removeItem(SIDEBAR_WIDTH_KEY);localStorage.setItem(SIDEBAR_LAYOUT_KEY,SIDEBAR_LAYOUT_VERSION)}
-window.__AGENTFLOW_APP_DOMAIN__ = document.querySelector('meta[name="agentflow-app-domain"]')?.content || window.__AGENTFLOW_APP_DOMAIN__ || '';
+window.__MUSELOOP_APP_DOMAIN__ = document.querySelector('meta[name="museloop-app-domain"]')?.content || window.__MUSELOOP_APP_DOMAIN__ || '';
 // Go serialises an unset time as 0001-01-01; treat that like no time at all.
 const knownTime = v => { const d = v ? new Date(v) : null; return d && d.getFullYear() > 1970 ? d : null; };
 const clone = v => v==null ? v : JSON.parse(JSON.stringify(v));
@@ -13,10 +13,10 @@ const state = {
   selectedIssue:null, projectFilter:'', projectDraft:null, requirementIssueId:null, sourceFilter:'',
   projectAdminDetailId:null, projectAdminTab:'basic', projectAdminQuery:'', projectAdminFilter:'', projectDraftFor:'', projectDraftBase:null, projectIdentCustom:false, projectIdentSeed:'', projectAdminErrors:{},
   sopScope:'project', agentScope:'project', ruleScope:'project', skillScope:'project', sandboxScope:'project',
-  issueRunFilter:'', issueStatusFilter:'', issueAssigneeFilter:'', issueQuery:'', issueView:localStorage.getItem('agentflow.issueView')||'table',
+  issueRunFilter:'', issueStatusFilter:'', issueAssigneeFilter:'', issueQuery:'', issueView:localStorage.getItem('museloop.issueView')||'table',
   issueSnapshotReady:false, issueSnapshotError:'',
   assetType:'sandboxes', selectedAsset:null, assetQuery:'', assetDirty:false, mcpTab:'installed', mcpScope:'project', mcpMarket:[], mcpQuery:'', editingMCPId:'', poll:null, runStream:null,
-  obsTab:'overview', obsDeliveryFilter:'all', obsTraceRunId:null, obsTraceAdapter:'live', obsScope:localStorage.getItem('agentflow.obsScope')==='project'?'project':'user', obsUserFilter:'', obsSourceFilter:'', obsUserFilterReady:false, obsTrendGrain:['day','week','month','all'].includes(localStorage.getItem('agentflow.obsTrendGrain'))?localStorage.getItem('agentflow.obsTrendGrain'):'all', obsPeriodKey:'', obsTrendMetric:['runs','issues','cost'].includes(localStorage.getItem('agentflow.obsTrendMetric'))?localStorage.getItem('agentflow.obsTrendMetric'):'tokens', obsCrossProject:null, drawerOpen:false, issueDetailTab:'overview', issueDetailData:null, propTab:'basic',
+  obsTab:'overview', obsDeliveryFilter:'all', obsTraceRunId:null, obsTraceAdapter:'live', obsScope:localStorage.getItem('museloop.obsScope')==='project'?'project':'user', obsUserFilter:'', obsSourceFilter:'', obsUserFilterReady:false, obsTrendGrain:['day','week','month','all'].includes(localStorage.getItem('museloop.obsTrendGrain'))?localStorage.getItem('museloop.obsTrendGrain'):'all', obsPeriodKey:'', obsTrendMetric:['runs','issues','cost'].includes(localStorage.getItem('museloop.obsTrendMetric'))?localStorage.getItem('museloop.obsTrendMetric'):'tokens', obsCrossProject:null, drawerOpen:false, issueDetailTab:'overview', issueDetailData:null, propTab:'basic',
   uiScroll:{runId:'', nodeId:'', graphLeft:0, feedTop:0, telTop:0, feedStick:true, telStick:true},
   runLogs:null, runTelemetry:null, runTelemetryAdapter:'live',
   accessTokens:[], accessTokensStatus:'idle', accessTokensError:'', revealedToken:'', revealedTokenId:'', selectedMcpTokenId:'',
@@ -134,7 +134,7 @@ function toast(message, type='info', duration=2600, opts={}){
     button.onclick=()=>{remove();action.run()};item.insertBefore(button,item.querySelector('.toast-item-close'));duration=Math.max(duration,8000);
   }
   container.appendChild(item);
-  window.AgentFlowHarnessIcons?.hydrate?.(item);
+  window.MuseLoopHarnessIcons?.hydrate?.(item);
   let timer=null;
   const remove=()=>{
     clearTimeout(timer);
@@ -190,7 +190,7 @@ function setConfirmIcon(tone,name){
   if(wrap)wrap.className=`confirm-icon-wrap ${tone}`;
   if(icon){
     icon.innerHTML=`<svg class="agent-icon harness-icon" data-icon="${name}" width="17" height="17" aria-hidden="true" focusable="false"></svg>`;
-    window.AgentFlowHarnessIcons?.hydrate?.(icon);
+    window.MuseLoopHarnessIcons?.hydrate?.(icon);
   }
 }
 // setup(modal) fills the dialog and returns {focus, value(isOk)}; the promise
@@ -910,7 +910,7 @@ function isLoopbackHost(hostname){
 function isOAHost(hostname){
   if(isLoopbackHost(hostname))return false;
   if(typeof state!=='undefined' && state?.appDomain && hostname===state.appDomain)return true;
-  if(typeof window!=='undefined' && window.__AGENTFLOW_APP_DOMAIN__ && hostname===window.__AGENTFLOW_APP_DOMAIN__)return true;
+  if(typeof window!=='undefined' && window.__MUSELOOP_APP_DOMAIN__ && hostname===window.__MUSELOOP_APP_DOMAIN__)return true;
   return false;
 }
 // A 停用 account would only come back from SSO disabled again; it goes to the
@@ -931,16 +931,16 @@ async function boot(){
       const authRes = await api('/api/auth/exchange?code=' + encodeURIComponent(authCode), {silent: true});
       state.currentUser = authRes.user || null;
       state.authRequired = !!authRes.authRequired;
-      state.appDomain = authRes.appDomain || (typeof window !== 'undefined' ? window.__AGENTFLOW_APP_DOMAIN__ : '') || '';
+      state.appDomain = authRes.appDomain || (typeof window !== 'undefined' ? window.__MUSELOOP_APP_DOMAIN__ : '') || '';
       state.accountDisabled = !!authRes.accountDisabled;
       if (state.currentUser && !state.currentUser.isGuest) {
-        sessionStorage.removeItem('agentflow_auth_err');
+        sessionStorage.removeItem('museloop_auth_err');
       } else if (!state.accountDisabled) {
-        sessionStorage.setItem('agentflow_auth_err', 'exchange_failed');
+        sessionStorage.setItem('museloop_auth_err', 'exchange_failed');
       }
     } catch (err) {
       console.warn('[auth] exchange code failed:', err);
-      sessionStorage.setItem('agentflow_auth_err', 'network_err');
+      sessionStorage.setItem('museloop_auth_err', 'network_err');
     } finally {
       urlParams.delete('code');
       const cleanSearch = urlParams.toString();
@@ -958,7 +958,7 @@ async function boot(){
       state.accountDisabled = !!curRes.accountDisabled;
       state.loginUrl = curRes.loginUrl || '';
       state.authRequired = !!curRes.authRequired;
-      state.appDomain = curRes.appDomain || (typeof window !== 'undefined' ? window.__AGENTFLOW_APP_DOMAIN__ : '') || '';
+      state.appDomain = curRes.appDomain || (typeof window !== 'undefined' ? window.__MUSELOOP_APP_DOMAIN__ : '') || '';
     } catch (err) {
       console.warn('[auth] get current user failed:', err);
     }
@@ -967,7 +967,7 @@ async function boot(){
   // 3. 自动拉起认证：只在配置的应用域名下把访客送到 SSO 登录页。localhost / 127.0.0.1 即使开启 AUTH_REQUIRED 也不跳转，改走本地验收登录。
   const isGuest = !state.currentUser || state.currentUser.isGuest;
   const bypassAutoAuth = new URLSearchParams(window.location.search).has('guest');
-  const authErr = sessionStorage.getItem('agentflow_auth_err');
+  const authErr = sessionStorage.getItem('museloop_auth_err');
 
   if (shouldAutoSSORedirect({isGuest, hostname: window.location.hostname, bypassAutoAuth, authErr, loginUrl: state.loginUrl, accountDisabled: state.accountDisabled})) {
     window.location.href = state.loginUrl;
@@ -990,7 +990,7 @@ async function boot(){
 
   // Home opens the chatbot while the rest of the shell catalog is still loading.
   if(restoredView()==='collaboration'){
-    const earlyProject=urlParams.get('projectId')||localStorage.getItem('agentflow.activeProject')||'';
+    const earlyProject=urlParams.get('projectId')||localStorage.getItem('museloop.activeProject')||'';
     if(earlyProject)state.projectFilter=earlyProject;
     document.body.classList.add('chat-next-active');
     $$('.view').forEach(view=>view.classList.remove('active'));
@@ -1002,7 +1002,7 @@ async function boot(){
   const shell = await api('/api/bootstrap', {silent: restoredView()==='runs'});
   state.data = Object.assign(state.data, shell);
   if(Array.isArray(shell.issues))state.issueSnapshotReady=true;
-  const savedProject=urlParams.get('projectId')||localStorage.getItem('agentflow.activeProject');
+  const savedProject=urlParams.get('projectId')||localStorage.getItem('museloop.activeProject');
   state.projectFilter=(state.data.projects||[]).some(p=>p.id===savedProject)?savedProject:defaultProjectId(state.data.projects,state.currentUser?.id);
   const linkedWorkflow=flowRouteId();
   if(linkedWorkflow&&!openableWorkflow(linkedWorkflow)&&!catalogGeneric((state.data?.workflows||[]).find(w=>w.id===linkedWorkflow))){
@@ -1014,7 +1014,7 @@ async function boot(){
   state.workflow = clone(restoreOpenWorkflow());
   state.workflowSaved = clone(state.workflow);
   state.workflowDirty = false;
-  if(state.workflow?.id)localStorage.setItem('agentflow.activeWorkflow',state.workflow.id);
+  if(state.workflow?.id)localStorage.setItem('museloop.activeWorkflow',state.workflow.id);
   renderProjectSwitcher(); updateApprovalBadge();
   ensureMCPMarketCatalog().then(()=>{if(activeViewName()==='sops')renderSOPCatalog()});
   listenForGongfengOAuth();
@@ -1106,7 +1106,7 @@ function settleBootLoader(){
 }
 window.addEventListener('pageshow',event=>{if(event.persisted)finishBootLoader()});
 // Shared with the /chatbot/ iframe (chatbot/src/theme.js): light|dark|system, while data-theme stays light|dark.
-const THEME_KEY='agentflow.theme.v3',LEGACY_THEME_KEY='agentflow.native-chat.theme',EARLIER_THEME_KEY='loopforge.theme.v3',themeMedia=matchMedia('(prefers-color-scheme: dark)');
+const THEME_KEY='museloop.theme.v3',LEGACY_THEME_KEY='museloop.native-chat.theme',EARLIER_THEME_KEY='loopforge.theme.v3',themeMedia=matchMedia('(prefers-color-scheme: dark)');
 function readThemePreference(){try{const current=localStorage.getItem(THEME_KEY),legacy=localStorage.getItem(LEGACY_THEME_KEY),earlier=localStorage.getItem(EARLIER_THEME_KEY),valid=value=>['light','dark','system'].includes(value);let preference='light';if(valid(current))preference=current;else if(valid(legacy)||valid(earlier)){preference=valid(legacy)?legacy:earlier;localStorage.setItem(THEME_KEY,preference)}if(legacy!==null)localStorage.removeItem(LEGACY_THEME_KEY);if(earlier!==null)localStorage.removeItem(EARLIER_THEME_KEY);return preference}catch{return'light'}}
 function resolvedTheme(preference){return preference==='system'?(themeMedia.matches?'dark':'light'):preference==='dark'?'dark':'light'}
 // Kept in memory so the switcher still reflects the choice when localStorage is unavailable.
@@ -1621,14 +1621,14 @@ function bindGlobalModals(){
 // the project picker instead of silently landing in the default project. The
 // default project still scopes the workbench pages.
 function nativeChatProjectId(){
-  const chosen=new URL(location.href).searchParams.has('projectId')||!!localStorage.getItem('agentflow.activeProject');
+  const chosen=new URL(location.href).searchParams.has('projectId')||!!localStorage.getItem('museloop.activeProject');
   return chosen?($('#projectSwitcher')?.value||state.projectFilter||''):'';
 }
 let workbenchReturnProjectId;
 let issueListSettingsReturn;
 function openChatInProject(projectId){
   rememberActiveProject(projectId);
-  $('#chatNextFrame')?.contentWindow?.postMessage({type:'agentflow-project-context',projectId},location.origin);
+  $('#chatNextFrame')?.contentWindow?.postMessage({type:'museloop-project-context',projectId},location.origin);
 }
 async function returnToWorkbench({openChat=false}={}){
   if(!await confirmAssetLeave()||!await confirmDiscardProjectDraft())return;
@@ -1647,8 +1647,8 @@ async function returnToWorkbench({openChat=false}={}){
   switchView(issueList&&!openChat?'issues':'collaboration');
 }
 function postNativeChatProject(frame){
-  frame.contentWindow?.postMessage({type:'agentflow-project-context',projectId:nativeChatProjectId(),initial:true},location.origin);
-  frame.contentWindow?.postMessage({type:'agentflow-environments-changed'},location.origin);
+  frame.contentWindow?.postMessage({type:'museloop-project-context',projectId:nativeChatProjectId(),initial:true},location.origin);
+  frame.contentWindow?.postMessage({type:'museloop-environments-changed'},location.origin);
 }
 // A requirement handed to the chat opens a new conversation with the
 // requirement already @-mentioned. It waits here until the chat frame can
@@ -1661,12 +1661,12 @@ let quickAccessExecutorSettingsActive=false;
 function postQuickAccessReturn(frame){
   if(!pendingQuickAccessReturn||!nativeChatReady||!frame?.contentWindow)return;
   pendingQuickAccessReturn=false;
-  frame.contentWindow.postMessage({type:'agentflow-chat-resume-quick-access'},location.origin);
+  frame.contentWindow.postMessage({type:'museloop-chat-resume-quick-access'},location.origin);
 }
 function postNativeChatSearch(frame){
   if(!pendingNativeChatSearch||!nativeChatReady||activeViewName()!=='collaboration'||!frame?.contentWindow)return;
   pendingNativeChatSearch=false;
-  frame.contentWindow.postMessage({type:'agentflow-chat-open-search'},location.origin);
+  frame.contentWindow.postMessage({type:'museloop-chat-open-search'},location.origin);
 }
 function openNativeChatSearch(){
   pendingNativeChatSearch=true;
@@ -1685,14 +1685,14 @@ function returnToQuickAccess(){
 }
 function postPendingChatIssueMention(frame){
   if(!pendingChatIssueMention||!nativeChatReady||frame?.dataset.src!=='native')return;
-  frame.contentWindow?.postMessage({type:'agentflow-chat-mention-issue',...pendingChatIssueMention},location.origin);
+  frame.contentWindow?.postMessage({type:'museloop-chat-mention-issue',...pendingChatIssueMention},location.origin);
   pendingChatIssueMention=null;
 }
 function openChatSessionInWorkbench(sessionId,projectId){
   if(!sessionId)return;
   if(projectId){
     state.projectFilter=projectId;
-    localStorage.setItem('agentflow.activeProject',projectId);
+    localStorage.setItem('museloop.activeProject',projectId);
     const select=$('#projectSwitcher');
     if(select&&[...select.options].some(o=>o.value===projectId))select.value=projectId;
   }
@@ -1703,7 +1703,7 @@ function openChatSessionInWorkbench(sessionId,projectId){
   history.replaceState({},'',url.pathname+url.search+'#/collaboration/'+encodeURIComponent(sessionId));
   const frame=$('#chatNextFrame');
   if(nativeChatReady&&frame?.dataset.src==='native'&&frame.contentWindow){
-    frame.contentWindow.postMessage({type:'agentflow-chat-open-session',sessionId,projectId:projectId||''},location.origin);
+    frame.contentWindow.postMessage({type:'museloop-chat-open-session',sessionId,projectId:projectId||''},location.origin);
     switchView('collaboration');
     return;
   }
@@ -1714,7 +1714,7 @@ function openIssueInChat(issue,opts){
   if(!issue?.id||!issue.projectId)return;
   const intent=String(opts?.intent||'').trim();
   pendingChatIssueMention={issueId:issue.id,projectId:issue.projectId,...(intent?{intent}:{})};
-  localStorage.setItem('agentflow.activeProject',issue.projectId);
+  localStorage.setItem('museloop.activeProject',issue.projectId);
   const url=new URL(location.href);
   ['chatSession','chatIssue'].forEach(key=>url.searchParams.delete(key));
   history.replaceState({},'',url.pathname+url.search+'#/collaboration');
@@ -1771,8 +1771,8 @@ function mountNativeChat(){
     window.addEventListener('message',event=>{
       if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
       const message=event.data||{};
-      if(message.type==='agentflow-chat-visible'&&document.body.classList.contains('chat-next-active'))finishBootLoader();
-      if(message.type==='agentflow-chat-ready'){
+      if(message.type==='museloop-chat-visible'&&document.body.classList.contains('chat-next-active'))finishBootLoader();
+      if(message.type==='museloop-chat-ready'){
         nativeChatReady=true;
         postPendingChatIssueMention(frame);
         postNativeChatProject(frame);
@@ -1780,11 +1780,11 @@ function mountNativeChat(){
         postNativeChatSearch(frame);
         finishBootLoader();
       }
-      if(message.type==='agentflow-chat-layout'){
+      if(message.type==='museloop-chat-layout'){
         const view=$('#collaborationView');
         if(view)view.dataset.chatLayout=message.layout==='home'?'home':'conversation';
       }
-      if(message.type==='agentflow-chat-session'){
+      if(message.type==='museloop-chat-session'){
         const id=message.sessionId||'';
         if(id&&!/^[a-zA-Z0-9_-]{1,64}$/.test(id))return;
         const url=new URL(location.href);
@@ -1793,19 +1793,19 @@ function mountNativeChat(){
         if(activeViewName()==='collaboration'&&restoredView()==='collaboration')url.hash=id?'#/collaboration/'+encodeURIComponent(id):'#/collaboration';
         history.replaceState({},'',url);
       }
-      if(message.type==='agentflow-chat-project'){
+      if(message.type==='museloop-chat-project'){
         const projectId=typeof message.projectId==='string'?message.projectId:'';
         const known=()=>!projectId||(state.data.projects||[]).some(project=>project.id===projectId);
         const follow=async()=>{
           if(!known())return;
           if(!projectId||state.projectFilter===projectId){rememberActiveProject(projectId);return}
-          if(!await selectProject(projectId))frame.contentWindow?.postMessage({type:'agentflow-project-context',projectId:state.projectFilter},location.origin);
+          if(!await selectProject(projectId))frame.contentWindow?.postMessage({type:'museloop-project-context',projectId:state.projectFilter},location.origin);
         };
         if(known())follow();
         else reloadShellProjects().then(follow).catch(()=>{});
       }
-      if(message.type==='agentflow-projects-changed')reloadShellProjects().catch(()=>{});
-      if(message.type==='agentflow-credentials-changed'){
+      if(message.type==='museloop-projects-changed')reloadShellProjects().catch(()=>{});
+      if(message.type==='museloop-credentials-changed'){
         const userId=state.currentUser?.id;
         api('/api/users',{silent:true}).then(users=>{
           if(state.currentUser?.id!==userId)return;
@@ -1813,7 +1813,7 @@ function mountNativeChat(){
           if(saved)storeCredentialUser(saved);
         }).catch(()=>{});
       }
-      if(message.type==='agentflow-quick-access-completed'){
+      if(message.type==='museloop-quick-access-completed'){
         api('/api/bootstrap',{silent:true}).then(shell=>{
           Object.assign(state.data,shell);
           const pid=typeof message.projectId==='string'?message.projectId:'';
@@ -1824,7 +1824,7 @@ function mountNativeChat(){
           renderAll();
         }).catch(()=>{});
       }
-      if(message.type==='agentflow-chat-open-view'&&['settings','runners','sops','projects','runs','agents','sandboxes','flow','mcp','knowledge','aiSchedules'].includes(message.view)){
+      if(message.type==='museloop-chat-open-view'&&['settings','runners','sops','projects','runs','agents','sandboxes','flow','mcp','knowledge','aiSchedules'].includes(message.view)){
         if(message.view==='settings'&&message.credential){
           if(message.credential==='executors'&&message.returnToQuickAccess===true&&activeViewName()==='collaboration'&&location.hash!==QUICK_ACCESS_EXECUTOR_SETTINGS){
             history.pushState({quickAccessExecutorReturn:true},'',QUICK_ACCESS_EXECUTOR_SETTINGS);
@@ -1970,7 +1970,7 @@ function startSettingsRouteTransition(name){
     nav.inert=true;
   };
   try{
-    const helper=window.AgentFlowSidebarMotion;
+    const helper=window.MuseLoopSidebarMotion;
     const oldPane=preserveGeometry&&helper?.capture(from.nav,from.geometry);
     if(oldPane)hold(from.nav);
     apply();
@@ -2088,7 +2088,7 @@ function restoredView(){
   if(hash==='playbooks')return 'sops';
   if(hash==='management')return 'settings';
   if(titles[hash])return hash;
-  const saved=localStorage.getItem('agentflow.activeView');
+  const saved=localStorage.getItem('museloop.activeView');
   if(saved==='playbooks')return 'sops';
   if(saved==='management')return 'settings';
   if(titles[saved]&&saved!=='dashboard')return saved;
@@ -2169,7 +2169,7 @@ function pinnedProjectId(){return new URLSearchParams(window.location.search).ge
 // a reload, a copied URL or a later #/flow link would go back to that project.
 function rememberActiveProject(projectId){
   projectId=projectId||'';
-  localStorage.setItem('agentflow.activeProject',projectId);
+  localStorage.setItem('museloop.activeProject',projectId);
   const url=new URL(location.href);
   if(!url.searchParams.has('projectId')||url.searchParams.get('projectId')===projectId)return;
   if(projectId)url.searchParams.set('projectId',projectId);else url.searchParams.delete('projectId');
@@ -2197,11 +2197,11 @@ function restoreOpenWorkflow(){
   // An explicit ?projectId pins the project, so only a LOOP visible there is
   // restored; otherwise the link may follow a template or another project.
   const route=linkedWorkflowRoute(id);
-  return route?.workflow||openableWorkflow(localStorage.getItem('agentflow.activeWorkflow')||'')||preferredWorkflow();
+  return route?.workflow||openableWorkflow(localStorage.getItem('museloop.activeWorkflow')||'')||preferredWorkflow();
 }
 function rememberOpenWorkflow(){
   const id=savedWorkflowId();
-  if(id)localStorage.setItem('agentflow.activeWorkflow',id);
+  if(id)localStorage.setItem('museloop.activeWorkflow',id);
   if((state.currentView||activeViewName())!=='flow')return;
   const next=flowViewHash();
   if(location.hash!==next)history.replaceState(null,'',next);
@@ -2223,7 +2223,7 @@ async function selectProject(projectId){
   }
   if(select)select.value=projectId;
   const frame=$('#chatNextFrame');
-  if(frame?.contentWindow)frame.contentWindow.postMessage({type:'agentflow-project-context',projectId},location.origin);
+  if(frame?.contentWindow)frame.contentWindow.postMessage({type:'museloop-project-context',projectId},location.origin);
   closeScheduleJobModal();
   if(state.projectFilter!==projectId&&state.drawerOpen)closeIssueDrawer();
   state.projectFilter=projectId;state.selectedIssue=null;
@@ -2277,7 +2277,7 @@ async function applyFlowRoute(){
   state.workflowSaved=clone(wf);
   state.workflowDirty=false;
   state.selectedNode=null;
-  localStorage.setItem('agentflow.activeWorkflow',id);
+  localStorage.setItem('museloop.activeWorkflow',id);
   renderWorkflowMeta();renderCanvas();renderProperties();
   refreshGenericWorkflowRoles();
 }
@@ -2288,7 +2288,7 @@ function syncRunHash(id){
   if(location.hash!==next)history.replaceState(null,'',next);
 }
 function persistView(name,push=false){
-  localStorage.setItem('agentflow.activeView',name);
+  localStorage.setItem('museloop.activeView',name);
   let next=`#/${name}`;
   if(name==='settings'&&location.hash===QUICK_ACCESS_EXECUTOR_SETTINGS)next=QUICK_ACCESS_EXECUTOR_SETTINGS;
   if(name==='runs'){

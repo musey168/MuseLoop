@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/procwatch"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/procwatch"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func (e *Engine) workspaceSandboxProfile(run domain.Run) (domain.SandboxProfile, error) {

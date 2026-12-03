@@ -18,11 +18,11 @@ const ClaudeCodeVersion = "2.1.326"
 
 var claudeInstallMu sync.Mutex
 
-// RuntimeCLIDir is the shared directory (AGENTFLOW_RUNTIME_CLI_DIR) holding
+// RuntimeCLIDir is the shared directory (MUSELOOP_RUNTIME_CLI_DIR) holding
 // on-demand CLI installations. It must resolve to the same absolute path for
 // the platform and the sandbox that bind-mounts it.
 func RuntimeCLIDir() string {
-	return strings.TrimSpace(os.Getenv("AGENTFLOW_RUNTIME_CLI_DIR"))
+	return strings.TrimSpace(os.Getenv("MUSELOOP_RUNTIME_CLI_DIR"))
 }
 
 var claudeCodePackageBinary = filepath.Join("node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe")

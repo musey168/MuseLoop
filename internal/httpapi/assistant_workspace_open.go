@@ -11,10 +11,10 @@ import (
 	"slices"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 // A conversation workspace is an environment, not a checkout: Main Bot picks

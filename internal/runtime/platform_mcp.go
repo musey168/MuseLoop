@@ -4,7 +4,7 @@ import (
 	"net/url"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // MCPTarget describes where an invocation's MCP servers will be called from.
@@ -65,13 +65,13 @@ func PrepareMCPServers(assets domain.AgentAssetBundle, target MCPTarget) (domain
 		var dropped []string
 		assets.MCPServers, dropped = dropUnreachablePlatformMCP(assets.MCPServers)
 		for _, id := range dropped {
-			warnings = append(warnings, "未注入 "+id+"：当前执行实例未配置平台地址（AGENTFLOW_PLATFORM_MCP_URL 或 AGENTFLOW_API_URL，需为沙箱可访问的地址）")
+			warnings = append(warnings, "未注入 "+id+"：当前执行实例未配置平台地址（MUSELOOP_PLATFORM_MCP_URL 或 MUSELOOP_API_URL，需为沙箱可访问的地址）")
 		}
 	}
 	return assets, warnings, nil
 }
 
-// IsPlatformMCP reports whether the server is served by the AgentFlow
+// IsPlatformMCP reports whether the server is served by the MuseLoop
 // deployment itself rather than a third party. Its URL is only meaningful
 // relative to the address the execution side uses to reach the platform.
 func IsPlatformMCP(id string) bool {

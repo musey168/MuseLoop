@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	flowruntime "agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	flowruntime "museloop/internal/runtime"
 )
 
 func TestMessageUsageSurvivesInterruptedSOP(t *testing.T) {

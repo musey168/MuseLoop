@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestWorkflowRevisionDiffAndRestore(t *testing.T) {

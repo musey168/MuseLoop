@@ -33,7 +33,7 @@ func useFakeCommands(t *testing.T, scripts map[string]string) {
 func TestEnsureClaudeCodeInstallsPinnedReleaseOnce(t *testing.T) {
 	root := t.TempDir()
 	log := filepath.Join(t.TempDir(), "npm.log")
-	t.Setenv("AGENTFLOW_RUNTIME_CLI_DIR", root)
+	t.Setenv("MUSELOOP_RUNTIME_CLI_DIR", root)
 	t.Setenv("NPM_TEST_LOG", log)
 	useFakeCommands(t, map[string]string{"npm": fakeNPM})
 	for range 2 {
@@ -62,7 +62,7 @@ func TestEnsureClaudeCodeInstallsPinnedReleaseOnce(t *testing.T) {
 
 func TestEnsureClaudeCodeReportsInstallFailureWithoutActivating(t *testing.T) {
 	root := t.TempDir()
-	t.Setenv("AGENTFLOW_RUNTIME_CLI_DIR", root)
+	t.Setenv("MUSELOOP_RUNTIME_CLI_DIR", root)
 	t.Setenv("NPM_TEST_LOG", filepath.Join(t.TempDir(), "npm.log"))
 	t.Setenv("NPM_TEST_FAIL", "1")
 	useFakeCommands(t, map[string]string{"npm": fakeNPM})
@@ -75,7 +75,7 @@ func TestEnsureClaudeCodeReportsInstallFailureWithoutActivating(t *testing.T) {
 }
 
 func TestResolveClaudeCodePrefersPathAndRequiresInstallDir(t *testing.T) {
-	t.Setenv("AGENTFLOW_RUNTIME_CLI_DIR", "")
+	t.Setenv("MUSELOOP_RUNTIME_CLI_DIR", "")
 	useFakeCommands(t, nil)
 	if _, err := ResolveClaudeCode(context.Background()); err == nil {
 		t.Fatal("missing CLI without an install directory must fail")

@@ -16,22 +16,22 @@ import (
 	stdsync "sync"
 	"time"
 
-	deployassets "agentflow/deploy"
-	apidocs "agentflow/docs/api"
-	"agentflow/internal/application"
-	"agentflow/internal/auth"
-	"agentflow/internal/config"
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/knowledge"
-	"agentflow/internal/mcpserver"
-	"agentflow/internal/notification"
-	"agentflow/internal/observability"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/schedule"
-	"agentflow/internal/tracker"
-	webassets "agentflow/web"
+	deployassets "museloop/deploy"
+	apidocs "museloop/docs/api"
+	"museloop/internal/application"
+	"museloop/internal/auth"
+	"museloop/internal/config"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/knowledge"
+	"museloop/internal/mcpserver"
+	"museloop/internal/notification"
+	"museloop/internal/observability"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/schedule"
+	"museloop/internal/tracker"
+	webassets "museloop/web"
 
 	"github.com/gin-gonic/gin"
 )
@@ -134,8 +134,8 @@ func newWithNotifications(s *repo.Store, e *engine.Engine, syncSvc *tracker.Serv
 	knowledgeSvc := knowledge.NewService(s, randomID)
 	knowledgeExec := knowledge.NewExecutor(knowledgeSvc)
 	d := &deps{repo: s, engine: e, sync: syncSvc, authClient: auth.NewClientFromEnv(), knowledgeSvc: knowledgeSvc, knowledgeExec: knowledgeExec, passwordAttempts: newPasswordLimiter()}
-	if trustGatewayIdentityHeaders() && strings.TrimSpace(os.Getenv("AGENTFLOW_IDENTITY_HEADER_SECRET")) == "" {
-		log.Printf("warning: AGENTFLOW_TRUST_IDENTITY_HEADERS is on without AGENTFLOW_IDENTITY_HEADER_SECRET; any loopback caller without forwarding headers, including a proxy that passes client headers through, can sign in as any user")
+	if trustGatewayIdentityHeaders() && strings.TrimSpace(os.Getenv("MUSELOOP_IDENTITY_HEADER_SECRET")) == "" {
+		log.Printf("warning: MUSELOOP_TRUST_IDENTITY_HEADERS is on without MUSELOOP_IDENTITY_HEADER_SECRET; any loopback caller without forwarding headers, including a proxy that passes client headers through, can sign in as any user")
 	}
 	if err := ensureDefaultMCPsForAllProjects(s); err != nil {
 		log.Printf("ensure default project MCPs: %v", err)
@@ -728,8 +728,8 @@ func newWithNotifications(s *repo.Store, e *engine.Engine, syncSvc *tracker.Serv
 	// login. Public install assets are read-only; daemon APIs authenticate with
 	// one-time bind codes or runner session tokens instead of a user identity.
 	g.GET("/runners/install.sh", serveBindCLIScript)
-	g.GET("/runners/agentflow-runner", serveRunnerBinary)
-	g.GET("/runners/agentflow-gate-mcp", serveGateMCPBinary)
+	g.GET("/runners/museloop-runner", serveRunnerBinary)
+	g.GET("/runners/museloop-gate-mcp", serveGateMCPBinary)
 	g.GET("/runners/health", api.health)
 	g.GET("/runners/connect", api.runners.runnerControlConnect)
 	g.POST("/runners/register", api.runners.runnerRegister)
@@ -748,8 +748,8 @@ func newWithNotifications(s *repo.Store, e *engine.Engine, syncSvc *tracker.Serv
 	g.PUT("/runners/previews/:previewId/content", api.runners.runnerPreviewContent)
 	g.POST("/runners/previews/:previewId/complete", api.runners.runnerPreviewComplete)
 	g.GET("/deploy/bind-cli.sh", serveBindCLIScript)
-	g.GET("/deploy/agentflow-runner", serveRunnerBinary)
-	g.GET("/deploy/agentflow-gate-mcp", serveGateMCPBinary)
+	g.GET("/deploy/museloop-runner", serveRunnerBinary)
+	g.GET("/deploy/museloop-gate-mcp", serveGateMCPBinary)
 	mcpHandler := mcpserver.New(mcpserver.LocalInvoker{Handler: g}).HTTPHandler()
 	g.Any("/mcp", func(c *gin.Context) {
 		ctx := withConversationSession(c.Request.Context(), c.GetHeader(chatSessionHeader))
@@ -788,7 +788,7 @@ func newWithNotifications(s *repo.Store, e *engine.Engine, syncSvc *tracker.Serv
 }
 
 func schedulerEnabled() bool {
-	raw := strings.TrimSpace(os.Getenv("AGENTFLOW_SCHEDULER_ENABLED"))
+	raw := strings.TrimSpace(os.Getenv("MUSELOOP_SCHEDULER_ENABLED"))
 	if raw == "" {
 		return true
 	}
@@ -818,7 +818,7 @@ func (s *Server) capabilities(c *gin.Context) {
 		"operations": application.PublicOperations(),
 		"mcp": map[string]any{
 			"streamableHttp": "/mcp",
-			"stdioCommand":   "agentflow-mcp",
+			"stdioCommand":   "museloop-mcp",
 		},
 	})
 }
@@ -1011,7 +1011,7 @@ func basicAuth(user, pass string) gin.HandlerFunc {
 				c.Next()
 				return
 			}
-			c.Header("WWW-Authenticate", `Basic realm="AgentFlow"`)
+			c.Header("WWW-Authenticate", `Basic realm="MuseLoop"`)
 			c.JSON(http.StatusUnauthorized, map[string]string{"error": "authentication required"})
 			c.Abort()
 			return

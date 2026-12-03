@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"github.com/gin-gonic/gin"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 type projectCredentialsHandlers struct {

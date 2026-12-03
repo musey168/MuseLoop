@@ -1,9 +1,9 @@
 package httpapi
 
 import (
-	"agentflow/internal/botinteraction"
-	"agentflow/internal/repo"
 	"context"
+	"museloop/internal/botinteraction"
+	"museloop/internal/repo"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,7 +16,7 @@ import (
 // symlinked trees and unmapped files stay.
 func TestBotNativeLogCleanupRemovesOnlyMappedDueLogs(t *testing.T) {
 	base := t.TempDir()
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", base)
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", base)
 	write := func(path string) string {
 		t.Helper()
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -150,8 +150,8 @@ func TestBotRetentionPolicyFromEnv(t *testing.T) {
 		{"30", "0", 30 * day, 0},
 	}
 	for _, c := range cases {
-		t.Setenv("AGENTFLOW_BOT_BODY_RETENTION_DAYS", c.body)
-		t.Setenv("AGENTFLOW_BOT_RECORD_RETENTION_DAYS", c.record)
+		t.Setenv("MUSELOOP_BOT_BODY_RETENTION_DAYS", c.body)
+		t.Setenv("MUSELOOP_BOT_RECORD_RETENTION_DAYS", c.record)
 		p := botinteraction.RetentionPolicyFromEnv()
 		if p.Body != c.wantBody || p.Record != c.wantRecord || p.Batch != 1000 {
 			t.Errorf("%q/%q = %+v", c.body, c.record, p)

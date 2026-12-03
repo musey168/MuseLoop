@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/preview"
+	"museloop/internal/domain"
+	"museloop/internal/preview"
 )
 
 func (d *Daemon) executePreviewArchive(ctx context.Context, task domain.RunnerTask) execResult {

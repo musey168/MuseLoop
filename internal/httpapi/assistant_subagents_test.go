@@ -1,21 +1,21 @@
 package httpapi
 
 import (
-	"agentflow/internal/engine"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
 	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"museloop/internal/engine"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func TestPersonalConversationRunsInItsOwnRootWithProjectSkills(t *testing.T) {
@@ -41,7 +41,7 @@ printf '%s\n' '{"type":"result","result":"好"}'
 	if err := os.WriteFile(bin, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
 	send := func(project, session string) string {
 		body, _ := json.Marshal(assistantRequest{ProjectID: project, SessionID: session, Messages: []assistantMessage{{Role: "user", Content: "你好"}}})
 		c, w := workbenchContext(u, "POST", "/api/assistant/chat", bytes.NewBuffer(body))
@@ -76,20 +76,20 @@ printf '%s\n' '{"type":"result","result":"好"}'
 
 func TestConversationRootsFollowConversationDir(t *testing.T) {
 	sessions, conversations := t.TempDir(), t.TempDir()
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", sessions)
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", sessions)
 	under := func(root, base, kind string) bool {
 		return filepath.Base(filepath.Dir(root)) == kind && filepath.Dir(filepath.Dir(root)) == base
 	}
 	for _, unset := range []string{"", "  "} {
-		t.Setenv("AGENTFLOW_CONVERSATION_DIR", unset)
+		t.Setenv("MUSELOOP_CONVERSATION_DIR", unset)
 		if root := assistantConversationRoot(7, "s"); !under(root, sessions, "conversations") {
-			t.Fatalf("personal root with AGENTFLOW_CONVERSATION_DIR=%q = %s", unset, root)
+			t.Fatalf("personal root with MUSELOOP_CONVERSATION_DIR=%q = %s", unset, root)
 		}
 		if root := assistantSharedSessionRoot("s"); !under(root, sessions, "shared") {
-			t.Fatalf("shared root with AGENTFLOW_CONVERSATION_DIR=%q = %s", unset, root)
+			t.Fatalf("shared root with MUSELOOP_CONVERSATION_DIR=%q = %s", unset, root)
 		}
 	}
-	t.Setenv("AGENTFLOW_CONVERSATION_DIR", conversations)
+	t.Setenv("MUSELOOP_CONVERSATION_DIR", conversations)
 	if root := assistantConversationRoot(7, "s"); !under(root, conversations, "conversations") {
 		t.Fatalf("personal root = %s, want under %s", root, conversations)
 	}
@@ -98,7 +98,7 @@ func TestConversationRootsFollowConversationDir(t *testing.T) {
 	}
 	for _, path := range []string{assistantSessionRoot(7), assistantCLIHome(7), workbenchAttachmentDir(7)} {
 		if !strings.HasPrefix(path, sessions+string(filepath.Separator)) {
-			t.Fatalf("per-user state %s left AGENTFLOW_ASSISTANT_SESSION_DIR", path)
+			t.Fatalf("per-user state %s left MUSELOOP_ASSISTANT_SESSION_DIR", path)
 		}
 	}
 
@@ -484,7 +484,7 @@ func TestRoleAgentFileExplainsChatWork(t *testing.T) {
 		t.Fatal("chat notes must come before the role prompt")
 	}
 	workspace := conversationRoleAgentFile(roleSubagent{Role: domain.AgentDefinition{ID: "fe", Name: "前端", Prompt: "检查文件"}}, true)
-	if !strings.Contains(workspace, "同一工作区，沙箱内的文件和命令直接执行") || strings.Contains(workspace, "当前是平台模式") || !strings.Contains(workspace, "  - mcp__agentflow_session__workbench_platform_mode\n") {
+	if !strings.Contains(workspace, "同一工作区，沙箱内的文件和命令直接执行") || strings.Contains(workspace, "当前是平台模式") || !strings.Contains(workspace, "  - mcp__museloop_session__workbench_platform_mode\n") {
 		t.Fatalf("workspace subagent lacks current native tool rules:\n%s", workspace)
 	}
 }
@@ -526,7 +526,7 @@ func TestResumedDispatchNamesItsAgentUpFront(t *testing.T) {
 func TestRoleSubagentCannotSubmitTheReply(t *testing.T) {
 	file := roleAgentFile(roleSubagent{Role: domain.AgentDefinition{ID: "x", Name: "X", Prompt: "p"}})
 	front := file[:strings.Index(file[4:], "---")+4]
-	if !strings.Contains(front, "disallowedTools:\n  - mcp__agentflow_session__submit_assistant_reply\n") {
+	if !strings.Contains(front, "disallowedTools:\n  - mcp__museloop_session__submit_assistant_reply\n") {
 		t.Fatalf("frontmatter lacks the block:\n%s", front)
 	}
 	if !strings.Contains(file, "不要自己提交回复或草稿") {
@@ -563,7 +563,7 @@ func TestWorkspaceStaysWhileADispatchRuns(t *testing.T) {
 	if err := open(); err != nil && strings.Contains(err.Error(), "子 Agent 运行期间") {
 		t.Fatalf("open after the dispatch must go through: %v", err)
 	}
-	if file := roleAgentFile(roleSubagent{Role: domain.AgentDefinition{ID: "x", Name: "X", Prompt: "p"}}); !strings.Contains(file, "  - mcp__agentflow_session__workbench_workspace_open\n") {
+	if file := roleAgentFile(roleSubagent{Role: domain.AgentDefinition{ID: "x", Name: "X", Prompt: "p"}}); !strings.Contains(file, "  - mcp__museloop_session__workbench_workspace_open\n") {
 		t.Fatalf("role file must block workspace_open:\n%s", file)
 	}
 }

@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 
 	"github.com/gin-gonic/gin"
 )

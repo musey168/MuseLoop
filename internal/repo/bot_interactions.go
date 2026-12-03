@@ -1,12 +1,12 @@
 package repo
 
 import (
-	"agentflow/internal/credcrypt"
-	"agentflow/internal/domain"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"museloop/internal/credcrypt"
+	"museloop/internal/domain"
 	"time"
 
 	"gorm.io/gorm"

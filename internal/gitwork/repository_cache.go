@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"agentflow/internal/procwatch"
+	"museloop/internal/procwatch"
 )
 
 type repositoryCacheKey struct{}

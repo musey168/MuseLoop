@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/mcpclient"
+	"museloop/internal/domain"
+	"museloop/internal/mcpclient"
 )
 
 func TestMCPToolsCacheAndRetryAndErrorClassification(t *testing.T) {

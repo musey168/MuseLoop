@@ -1,11 +1,11 @@
 package botinteraction
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"context"
 	"encoding/json"
 	"errors"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 	"net/url"
 	"strings"
 	"time"

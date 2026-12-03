@@ -236,7 +236,7 @@ function approvalOverdue(run,nodeId=waitingNodeId(run)){
 
 function approvalReminderPreferenceKey(){
   const user=state.currentUser;
-  return user?.id&&!user.isGuest?`agentflow.approvalReminders.v1.${user.id}`:'';
+  return user?.id&&!user.isGuest?`museloop.approvalReminders.v1.${user.id}`:'';
 }
 function approvalRemindersEnabled(key=approvalReminderPreferenceKey()){
   try{return Boolean(key&&localStorage.getItem(key)==='on'&&window.Notification?.permission==='granted')}

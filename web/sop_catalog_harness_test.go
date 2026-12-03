@@ -100,7 +100,7 @@ func TestSOPCatalogWiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := string(sops)
-	for _, want := range []string{"menu.className='issue-action-popover sop-action-popover'", "trigger.focus({preventScroll:true})", "setAttribute('aria-expanded','true')", "hideIssueActionMenu()", "AgentFlowHarnessIcons?.hydrate?.(sopCatalog)"} {
+	for _, want := range []string{"menu.className='issue-action-popover sop-action-popover'", "trigger.focus({preventScroll:true})", "setAttribute('aria-expanded','true')", "hideIssueActionMenu()", "MuseLoopHarnessIcons?.hydrate?.(sopCatalog)"} {
 		if !strings.Contains(src, want) {
 			t.Fatalf("app/sops.js is missing %q", want)
 		}

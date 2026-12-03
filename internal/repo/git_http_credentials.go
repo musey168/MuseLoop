@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/config"
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/gongfeng"
+	"museloop/internal/config"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/gongfeng"
 
 	"gorm.io/gorm"
 )

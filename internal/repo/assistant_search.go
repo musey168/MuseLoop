@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // MatchAssistantMessages searches transcripts only for sessions authorized by

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // normalizeIssueBaseBranch accepts branch names, never revision expressions or

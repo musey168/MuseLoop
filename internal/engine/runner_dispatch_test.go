@@ -3,9 +3,9 @@ package engine
 import (
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func TestResolveRunnerResumeSessionIDPrefersEngineOption(t *testing.T) {
@@ -56,7 +56,7 @@ func TestGateCommandInvocationCarriesResponsibleCredentialReference(t *testing.T
 			RepositoryID: "skillhub",
 			Name:         "skillhub",
 			CloneURL:     "https://git.example.com/example/team-project.git",
-			BaseBranch:   "agentflow/integration",
+			BaseBranch:   "museloop/integration",
 			WorkBranch:   "feature/fix-issue-67",
 			WorkspaceDir: "skillhub",
 		}},

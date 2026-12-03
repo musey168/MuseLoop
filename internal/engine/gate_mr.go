@@ -6,16 +6,16 @@ import (
 	"strconv"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // mrPendingCommand prints the work branch tip on origin and how many commits
 // it carries beyond the run's target branch; "- 0" when it was never pushed.
-const mrPendingCommand = `refs="$(git ls-remote origin "refs/heads/$AGENTFLOW_WORK_BRANCH")" || exit 2
+const mrPendingCommand = `refs="$(git ls-remote origin "refs/heads/$MUSELOOP_WORK_BRANCH")" || exit 2
 tip="$(printf '%s\n' "$refs" | cut -f1)"
 if [ -z "$tip" ]; then echo "- 0"; exit 0; fi
-git cat-file -e "$tip^{commit}" 2>/dev/null || git fetch -q origin "refs/heads/$AGENTFLOW_WORK_BRANCH" || exit 2
-printf '%s %s\n' "$tip" "$(git rev-list --count "$tip" --not "refs/remotes/origin/$AGENTFLOW_BASE_BRANCH")"`
+git cat-file -e "$tip^{commit}" 2>/dev/null || git fetch -q origin "refs/heads/$MUSELOOP_WORK_BRANCH" || exit 2
+printf '%s %s\n' "$tip" "$(git rev-list --count "$tip" --not "refs/remotes/origin/$MUSELOOP_BASE_BRANCH")"`
 
 // errMRUnverifiable marks MR problems another agent iteration cannot fix: the
 // host cannot be queried, so a person has to confirm the MR.

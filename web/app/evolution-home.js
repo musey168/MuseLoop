@@ -148,14 +148,14 @@ function evoUpdateHomeResults(){
   const results=$('#evoHomeResults');
   if(!results)return;
   results.innerHTML=evoHomeListHTML(evoUnifiedRows());
-  window.AgentFlowHarnessIcons?.hydrate(results);
+  window.MuseLoopHarnessIcons?.hydrate(results);
 }
 function evoUpdateWorkspaceTasks(){
   const tasks=$('#evoWorkspaceTasks');
   if(!tasks)return;
   const key=tasks.contains(document.activeElement)?document.activeElement.dataset.evoKey:'';
   tasks.innerHTML=evoHomeTasksHTML(evoUnifiedRows());
-  window.AgentFlowHarnessIcons?.hydrate(tasks);
+  window.MuseLoopHarnessIcons?.hydrate(tasks);
   if(key)tasks.querySelector(`[data-evo-key="${CSS.escape(key)}"]`)?.focus({preventScroll:true});
 }
 document.addEventListener('click',event=>{
@@ -174,7 +174,7 @@ function evoSOPDetectionHTML(){
     </label>
     <div class="evo-sop-setting">
       <span><b>检测模型</b><small>使用保存设置的账号配置。</small></span>
-      <fieldset class="evo-sop-model"${setting?.enabled?'':' disabled'}>${window.AgentFlowAssistantModels?.featurePickerHTML('model')||''}</fieldset>
+      <fieldset class="evo-sop-model"${setting?.enabled?'':' disabled'}>${window.MuseLoopAssistantModels?.featurePickerHTML('model')||''}</fieldset>
     </div>
     <footer><span data-evo-detection-status role="status"></span><button type="submit" class="kb-btn small" disabled>保存</button></footer>
   </form>`;
@@ -192,7 +192,7 @@ function evoBindSOPDetection(form){
     submit.disabled=pending||!changed||(enabled.checked&&!model?.value);
   };
   enabled.onchange=()=>{changed=true;status.textContent='';refresh()};
-  window.AgentFlowAssistantModels?.bindFeaturePicker(picker,{
+  window.MuseLoopAssistantModels?.bindFeaturePicker(picker,{
     model:setting.model||'',keepSaved:true,onChange:()=>{changed=true;status.textContent='';refresh()}
   })?.then(refresh);
   form.onsubmit=async event=>{

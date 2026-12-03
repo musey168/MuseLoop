@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/tracker"
 )
 
 func TestRunJobDispatchLimit(t *testing.T) {
@@ -217,7 +217,7 @@ func TestRunJobWaitsWhenBaselineGuardBlocksRepo(t *testing.T) {
 		return nil
 	})
 	svc.SetBaselineGuard(func(domain.ScheduleJob, []domain.Issue) (map[string]domain.ScheduleJobBlocker, error) {
-		return map[string]domain.ScheduleJobBlocker{"repo": {Reason: "集成分支 agentflow/integration 与默认分支 master 存在冲突（same.txt）"}}, nil
+		return map[string]domain.ScheduleJobBlocker{"repo": {Reason: "集成分支 museloop/integration 与默认分支 master 存在冲突（same.txt）"}}, nil
 	})
 	result, err := svc.RunJob(job.ID)
 	if err != nil {

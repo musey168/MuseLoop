@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/runtime"
+	"museloop/internal/runtime"
 )
 
 func TestAssistantACPConversationInput(t *testing.T) {

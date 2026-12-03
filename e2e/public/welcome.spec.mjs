@@ -3,7 +3,7 @@ import {signInUnconfigured, appReady, switchProject, chat, openHome, openExecuto
 
 // Default journeys use an account with no model key, joined to the welcome
 // project. New self-registered accounts join it automatically. The real-model
-// question requires explicit AGENTFLOW_E2E_MODEL=1.
+// question requires explicit MUSELOOP_E2E_MODEL=1.
 // Do not record the authentication request or settings form in trace artifacts.
 test.use({trace:'off',screenshot:'off'});
 
@@ -22,7 +22,7 @@ for(const variant of [
     await page.setViewportSize({width:variant.width,height:variant.height});
     await page.addInitScript(({lang,theme})=>{
       localStorage.setItem('loopforge.lang',lang);
-      localStorage.setItem('agentflow.theme.v3',theme);
+      localStorage.setItem('museloop.theme.v3',theme);
     },variant);
     await signInUnconfigured(page);
     const input=await openHome(page);
@@ -114,11 +114,11 @@ test('sending without a model key is refused before any request, with a way to c
 });
 
 test('the home composer asks a real model with one click',async({page})=>{
-  test.skip(process.env.AGENTFLOW_E2E_MODEL!=='1','Requires a configured model key and AGENTFLOW_E2E_MODEL=1');
+  test.skip(process.env.MUSELOOP_E2E_MODEL!=='1','Requires a configured model key and MUSELOOP_E2E_MODEL=1');
   test.setTimeout(300_000);
   const {password}=await import('./helpers.mjs');
   await page.goto('/login.html');
-  await page.locator('[name="login"]').fill(process.env.LOOPFORGE_TEST_USER||'admin');
+  await page.locator('[name="login"]').fill(process.env.MUSELOOP_TEST_USER||'admin');
   await page.locator('[name="password"]').fill(password());
   await page.locator('#loginSubmit').click();
   await appReady(page);
@@ -146,7 +146,7 @@ for(const variant of [
   test(`repository setup explains the missing token and aligns its checkbox: ${variant.name}`,async({page},info)=>{
     await page.setViewportSize({width:variant.width,height:variant.height});
     await page.addInitScript(({lang,theme})=>{
-      localStorage.setItem('loopforge.lang',lang);localStorage.setItem('agentflow.theme.v3',theme);
+      localStorage.setItem('loopforge.lang',lang);localStorage.setItem('museloop.theme.v3',theme);
     },variant);
     await signInUnconfigured(page);
     const identity=(await page.request.get('/api/auth/current').then(r=>r.json())).user;

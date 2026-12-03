@@ -369,7 +369,7 @@ test('new bot form picks an executor and model and submits the concrete model', 
   app.router.post('/api/notification-bots', (call) => ({ id: 'bot-fs2', projectId: 'project-1', ownerId: 'user-1', name: call.body.name, channel: 'feishu', botId: call.body.botId, model: call.body.model, enabled: true, interactionEnabled: true, writeApproval: 'readonly', secretConfigured: true, configVersion: 1, tenantState: 'awaiting_confirmation' }));
   app.router.get('/api/notification-bots/bot-fs2/tenant', { tenantState: 'awaiting_confirmation', configVersion: 1, queried: {} });
   app.router.get('/api/notification-deliveries', []);
-  await app.evaluate(`window.AgentFlowAssistantModels.load()`);
+  await app.evaluate(`window.MuseLoopAssistantModels.load()`);
   app.evaluate(`botUI.projectId=state.projectFilter;botUI.items=[];botUI.loading=false;renderBots();botOpenEditor(null)`);
   await settle(4);
   const host = () => app.document.querySelector('#botsContent');

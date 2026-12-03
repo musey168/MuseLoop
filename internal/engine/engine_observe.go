@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/observability"
+	"museloop/internal/domain"
+	"museloop/internal/observability"
 )
 
 type pendingObservation struct {
@@ -148,7 +148,7 @@ func (e *Engine) applyObservation(r *domain.Run, nodeID string, observation doma
 		if observation.Category == "verification" {
 			layer = "verification"
 		}
-		observation.Source = domain.TelemetrySource{Layer: layer, Adapter: "agentflow-control-plane", Provider: observation.Provider}
+		observation.Source = domain.TelemetrySource{Layer: layer, Adapter: "museloop-control-plane", Provider: observation.Provider}
 	}
 	if shouldRecordLog(observation) {
 		r.LogSequence++

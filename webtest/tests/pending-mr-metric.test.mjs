@@ -6,7 +6,7 @@ test('project header counts pending MRs instead of artifacts and filters by them
   const app = await loadApp();
   t.after(app.close);
   const result = await app.evaluate(`(() => {
-    state.data.projects=[{id:'project-1',key:'AF',name:'AgentFlow'}];
+    state.data.projects=[{id:'project-1',key:'AF',name:'MuseLoop'}];
     state.data.repositories=[];
     state.data.issues=[
       {id:'a',projectId:'project-1',number:1,title:'one',status:'in_progress',

@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/apperr"
-	"agentflow/internal/domain"
+	"museloop/internal/apperr"
+	"museloop/internal/domain"
 )
 
 // pendingOAuth is one in-flight authorization request. It is stored server-side

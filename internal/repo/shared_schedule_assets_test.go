@@ -8,7 +8,7 @@ import (
 	"gorm.io/gorm"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestSharedSchedulePinsOnlyDirectReferences(t *testing.T) {

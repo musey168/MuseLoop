@@ -3,8 +3,8 @@ package httpapi
 import (
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 // settleIssueTasks must not finish a Task while its terminal Run still has a

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestWorkspaceTerminalInteractivePromptAndTabCompletion(t *testing.T) {
@@ -45,10 +45,10 @@ func prepareTerminalCompletionFiles(t *testing.T, workspace string) string {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(child, "agentflow-tab-file.txt"), []byte("file-completion-ok"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(child, "museloop-tab-file.txt"), []byte("file-completion-ok"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(bin, "agentflow-terminal-completion-unique"), []byte("#!/bin/sh\nprintf command-completion-ok\n"), 0o700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "museloop-terminal-completion-unique"), []byte("#!/bin/sh\nprintf command-completion-ok\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	return bin
@@ -77,12 +77,12 @@ func exerciseTerminalPromptAndCompletion(t *testing.T, sb Sandbox, username, ter
 	terminal.waitFor(childPrompt)
 	// These are actual Tab bytes submitted through the PTY, followed by Enter.
 	// The commands can create the expected files only if readline completes them.
-	terminal.input("cat agentflow-tab-fi\t > file-tab-result\n")
+	terminal.input("cat museloop-tab-fi\t > file-tab-result\n")
 	terminal.waitFor(childPrompt)
 	if data, err := os.ReadFile(filepath.Join(hostWorkspace, "prompt-child", "file-tab-result")); err != nil || string(data) != "file-completion-ok" {
 		t.Fatalf("filename Tab completion failed: %q %v; PTY=%q", data, err, terminal.transcript)
 	}
-	terminal.input("agentflow-terminal-completion-u\t > command-tab-result\n")
+	terminal.input("museloop-terminal-completion-u\t > command-tab-result\n")
 	terminal.waitFor(childPrompt)
 	if data, err := os.ReadFile(filepath.Join(hostWorkspace, "prompt-child", "command-tab-result")); err != nil || string(data) != "command-completion-ok" {
 		t.Fatalf("command Tab completion failed: %q %v; PTY=%q", data, err, terminal.transcript)

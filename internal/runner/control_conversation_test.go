@@ -6,7 +6,7 @@ import (
 	"errors"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func newConversationDaemon() *Daemon {

@@ -1,9 +1,9 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"fmt"
 	"gorm.io/gorm"
+	"museloop/internal/domain"
 	"os"
 	"sync"
 	"testing"
@@ -171,7 +171,7 @@ func TestWorkflowNotificationValidation(t *testing.T) {
 	}
 }
 func TestMySQLNotificationConcurrentClaims(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	if dsn == "" {
 		t.Skip("local MySQL DSN not set")
 	}

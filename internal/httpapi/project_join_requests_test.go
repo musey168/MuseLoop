@@ -1,21 +1,21 @@
 package httpapi
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 )
 
 func TestProjectJoinRequests(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_SCHEDULER_ENABLED", "false")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SCHEDULER_ENABLED", "false")
 	s, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)

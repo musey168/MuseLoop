@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestAgentToolCatalogAndProtocolHelpers(t *testing.T) {
@@ -27,7 +27,7 @@ func TestAgentToolCatalogAndProtocolHelpers(t *testing.T) {
 	if namespaceAgentTool("", "x") != "x" || namespaceAgentTool("tapd", "get") != "tapd__get" {
 		t.Fatal("namespace helper")
 	}
-	for _, name := range []string{"tapd__stories_get", "mcp__agentflow_session__tapd__stories_get", "agentflow_session__tapd__stories_get"} {
+	for _, name := range []string{"tapd__stories_get", "mcp__museloop_session__tapd__stories_get", "museloop_session__tapd__stories_get"} {
 		kind, tool, ok := parseNamespacedAgentTool(name)
 		if !ok || kind != "tapd" || tool != "stories_get" {
 			t.Fatalf("parse %q = %q %q %v", name, kind, tool, ok)
@@ -307,7 +307,7 @@ func TestWorkbenchDeckAndClarifySessionHelpers(t *testing.T) {
 	}
 
 	t.Log("clarify")
-	t.Setenv("AGENTFLOW_CLARIFY_SESSION_DIR", filepath.Join(root, "sessions"))
+	t.Setenv("MUSELOOP_CLARIFY_SESSION_DIR", filepath.Join(root, "sessions"))
 	if !strings.Contains(clarifySessionBase(), "sessions") || !strings.HasSuffix(clarifyCLIHome(9), filepath.Join("9", "home")) {
 		t.Fatal("clarify paths")
 	}

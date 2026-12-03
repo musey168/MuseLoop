@@ -10,20 +10,20 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func preparationFixture(t *testing.T) (Sandbox, domain.WorkflowDefinition) {
 	t.Helper()
 	root := t.TempDir()
 	sb := &localSandbox{id: "preparation-test", workspace: root}
-	env := domain.WorkflowNode{ID: "env", Name: "准备环境", Type: "script", RunOnWorkspaceRebuild: true, Script: "mkdir -p .agentflow/prep; printf 'run\\n' >> .agentflow/prep/environment-count; if [ ! -f source.txt ]; then printf initial > source.txt; fi; printf environment-ready"}
-	index := domain.WorkflowNode{ID: "index", Name: "建立索引", Type: "script", RunOnWorkspaceRebuild: true, Script: "mkdir -p .agentflow/prep; printf 'run\\n' >> .agentflow/prep/index-count; cat source.txt > .agentflow/prep/index; printf index-ready"}
+	env := domain.WorkflowNode{ID: "env", Name: "准备环境", Type: "script", RunOnWorkspaceRebuild: true, Script: "mkdir -p .museloop/prep; printf 'run\\n' >> .museloop/prep/environment-count; if [ ! -f source.txt ]; then printf initial > source.txt; fi; printf environment-ready"}
+	index := domain.WorkflowNode{ID: "index", Name: "建立索引", Type: "script", RunOnWorkspaceRebuild: true, Script: "mkdir -p .museloop/prep; printf 'run\\n' >> .museloop/prep/index-count; cat source.txt > .museloop/prep/index; printf index-ready"}
 	return sb, domain.WorkflowDefinition{Nodes: []domain.WorkflowNode{index, env}, Edges: []domain.WorkflowEdge{{Source: "env", Target: "index"}}}
 }
 func preparationCount(t *testing.T, sb Sandbox, name string) int {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(sb.Workspace(), ".agentflow", "prep", name+"-count"))
+	raw, err := os.ReadFile(filepath.Join(sb.Workspace(), ".museloop", "prep", name+"-count"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestPreparationFailureOutputRedactsCredentialsBeforeTruncation(t *testing.T
 	}}
 	raw := "\x1b[31mfailed\x1b[0m: owned-secret deployment-probe-value header-owned-secret mcp-owned-secret db-secret-value\n" +
 		`{"password":"json-password", "API_KEY":"json-api-key"}` + "\n" +
-		"AGENTFLOW_CONTROL_TOKEN=control-value Authorization: Bearer auth-value\n" +
+		"MUSELOOP_CONTROL_TOKEN=control-value Authorization: Bearer auth-value\n" +
 		"https://private:url-password@example.test/repo\nexit status 1\n"
 	redacted := redactPreparationOutput(sb, raw)
 	for _, secret := range []string{"owned-secret", "deployment-probe-value", "header-owned-secret", "mcp-owned-secret", "header-[redacted]", "mcp-[redacted]", "db-secret-value", "json-password", "json-api-key", "control-value", "auth-value", "url-password", "\x1b"} {
@@ -355,7 +355,7 @@ func TestPreparationScopedReadNeverFallsBackToLegacyOrUnsafeScopePath(t *testing
 	if state := ReadWorkspacePreparationStatus(root); state.Status != "ready" {
 		t.Fatal("scoped write changed legacy owner receipt", state)
 	}
-	entries, err := os.ReadDir(filepath.Join(root, ".agentflow", "workspace-preparation"))
+	entries, err := os.ReadDir(filepath.Join(root, ".museloop", "workspace-preparation"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -386,11 +386,11 @@ func TestPreparationReplayBindsDeclaredCredentialEnv(t *testing.T) {
 		workspace:  firstRoot,
 		credentials: RunCredentials{Extra: map[string]string{"gateway": "user-first"}},
 	}
-	wf := credentialWorkflow("mkdir -p .agentflow/prep; printf '%s' \"$MY_TOOL_TOKEN\" > .agentflow/prep/token")
+	wf := credentialWorkflow("mkdir -p .museloop/prep; printf '%s' \"$MY_TOOL_TOKEN\" > .museloop/prep/token")
 	if _, err := EnsureWorkspacePreparation(ctx, sb, wf, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	first, err := os.ReadFile(filepath.Join(sb.Workspace(), ".agentflow", "prep", "token"))
+	first, err := os.ReadFile(filepath.Join(sb.Workspace(), ".museloop", "prep", "token"))
 	if err != nil || string(first) != "user-first" {
 		t.Fatalf("first run token = %q (err %v), want user-first", first, err)
 	}
@@ -415,7 +415,7 @@ func TestPreparationReplayBindsDeclaredCredentialEnv(t *testing.T) {
 	if _, err = EnsureWorkspacePreparation(ctx, restored, wf, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	second, err := os.ReadFile(filepath.Join(root, ".agentflow", "prep", "token"))
+	second, err := os.ReadFile(filepath.Join(root, ".museloop", "prep", "token"))
 	if err != nil || string(second) != "user-second" {
 		t.Fatalf("replay token = %q (err %v), want user-second", second, err)
 	}

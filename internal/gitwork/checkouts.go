@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Checkout is a git checkout found in a workspace: its remote URLs and the

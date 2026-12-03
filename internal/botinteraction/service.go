@@ -1,14 +1,14 @@
 package botinteraction
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"log"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 	"os"
 	"strings"
 	"sync"
@@ -52,7 +52,7 @@ func randomID() string {
 	return hex.EncodeToString(b[:])
 }
 func New(store *repo.Store) *Service {
-	endpoint := strings.TrimSpace(os.Getenv("AGENTFLOW_WECOM_WS_URL"))
+	endpoint := strings.TrimSpace(os.Getenv("MUSELOOP_WECOM_WS_URL"))
 	if endpoint == "" {
 		endpoint = "wss://openws.work.weixin.qq.com"
 	}

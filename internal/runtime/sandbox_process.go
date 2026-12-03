@@ -17,7 +17,7 @@ import (
 	"syscall"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func appendEnvironment(base []string, overlays ...map[string]string) []string {
@@ -61,12 +61,12 @@ func controlledBaseEnvironment(base []string) []string {
 		"CLAUDE_CODE_OAUTH_TOKEN=", "CODEX_HOME=", "CLAUDE_CONFIG_DIR=",
 		"CLAUDE_CODE_USE_BEDROCK=", "CLAUDE_CODE_USE_VERTEX=", "CLAUDE_CODE_USE_FOUNDRY=",
 		"CODEBUDDY_INTERNET_ENVIRONMENT=",
-		"AGENTFLOW_GIT_TOKEN=",
-		"AGENTFLOW_PROJECT_CREDENTIAL_KEY=",
+		"MUSELOOP_GIT_TOKEN=",
+		"MUSELOOP_PROJECT_CREDENTIAL_KEY=",
 		"GH_TOKEN=",
 		"GITHUB_TOKEN=",
-		"AGENTFLOW_MCP_CONFIG=",
-		"AGENTFLOW_BIN=",
+		"MUSELOOP_MCP_CONFIG=",
+		"MUSELOOP_BIN=",
 		"GIT_CONFIG_COUNT=",
 		"GIT_CONFIG_KEY_",
 		"GIT_CONFIG_VALUE_",

@@ -10,14 +10,14 @@ const NOW = Date.parse("2026-11-02T12:00:00+08:00");
 const minutes = (n) => new Date(NOW - n * 60000).toISOString();
 
 const projects = [
-  { id: "agentflow", name: "AgentFlow" },
+  { id: "museloop", name: "MuseLoop" },
   { id: "dp", name: "Payments" },
 ];
 
 const session = (id, extra = {}) => ({
   id,
   title: id,
-  projectId: "agentflow",
+  projectId: "museloop",
   updatedAt: minutes(3),
   ...extra,
 });
@@ -50,7 +50,7 @@ describe("splitSidebarSections", () => {
     const done = session("done", { generationStatus: "completed", updatedAt: minutes(1) });
 
     expect(split([done]).groups.map((group) => group.projectId)).toEqual([
-      "agentflow",
+      "museloop",
     ]);
   });
 
@@ -76,7 +76,7 @@ describe("splitSidebarSections", () => {
     const quiet = session("quiet", { updatedAt: minutes(90) });
 
     expect(split([busy, quiet]).groups.map((group) => group.projectId)).toEqual([
-      "agentflow",
+      "museloop",
       "dp",
     ]);
   });
@@ -89,7 +89,7 @@ describe("splitSidebarSections", () => {
       split([dp, own], { query: "payments" }).groups.map((g) => g.projectId),
     ).toEqual(["dp"]);
     expect(split([dp, own]).groups.map((g) => g.projectId)).toEqual([
-      "agentflow",
+      "museloop",
       "dp",
     ]);
   });
@@ -234,8 +234,8 @@ describe("sidebar 2-way split (personal / scheduled)", () => {
       projects,
       {
         jobs: [
-          { id: "job-1", name: "工作日 PR 巡检", projectId: "agentflow", sessionMode: "" },
-          { id: "job-2", name: "构建日报", projectId: "agentflow", sessionMode: "fixed" },
+          { id: "job-1", name: "工作日 PR 巡检", projectId: "museloop", sessionMode: "" },
+          { id: "job-2", name: "构建日报", projectId: "museloop", sessionMode: "fixed" },
         ],
       },
     );

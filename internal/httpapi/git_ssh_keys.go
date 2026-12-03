@@ -7,8 +7,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"agentflow/internal/gitwork"
-	"agentflow/internal/repo"
+	"museloop/internal/gitwork"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"

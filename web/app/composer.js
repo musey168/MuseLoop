@@ -2,7 +2,7 @@ function reqIcon(name,size=13){
   return `<svg class="agent-icon harness-icon" data-icon="${name}" width="${size}" height="${size}" aria-hidden="true"></svg>`;
 }
 function hydrateReqIcons(root){
-  if(root)window.AgentFlowHarnessIcons?.hydrate?.(root);
+  if(root)window.MuseLoopHarnessIcons?.hydrate?.(root);
 }
 function reqDescription(){
   return ($('#chatInput')?.value||'').trim();
@@ -348,7 +348,7 @@ function persistRequirementComposer(){
   const modal=$('#requirementModal');
   if(!modal)return;
   if(!requirementComposerOpen()&&!requirementComposerDirty()){
-    try{sessionStorage.removeItem('agentflow.requirementComposer')}catch{}
+    try{sessionStorage.removeItem('museloop.requirementComposer')}catch{}
     return;
   }
   const draft={
@@ -363,10 +363,10 @@ function persistRequirementComposer(){
     workflowId:selectedReqWorkflowId(),
     playbookId:selectedReqPlaybookId(),
   };
-  try{sessionStorage.setItem('agentflow.requirementComposer',JSON.stringify(draft))}catch{}
+  try{sessionStorage.setItem('museloop.requirementComposer',JSON.stringify(draft))}catch{}
 }
 function clearRequirementComposer(){
-  try{sessionStorage.removeItem('agentflow.requirementComposer')}catch{}
+  try{sessionStorage.removeItem('museloop.requirementComposer')}catch{}
 }
 function resetRequirementComposer(){
   Object.assign(state,{reqCreating:'',reqTarget:'local',reqDelivery:'sop'});
@@ -382,7 +382,7 @@ function resetRequirementComposer(){
 }
 function readRequirementComposerDraft(){
   try{
-    const raw=JSON.parse(sessionStorage.getItem('agentflow.requirementComposer')||'');
+    const raw=JSON.parse(sessionStorage.getItem('museloop.requirementComposer')||'');
     return raw&&typeof raw==='object'?raw:null;
   }catch{return null}
 }
@@ -446,7 +446,7 @@ function normalizeClarifyParsed(parsed){
   return {...src, questions};
 }
 function clarifyToolLabel(tool){
-  const name=String(tool||'').replace(/^mcp__agentflow_session__/,'');
+  const name=String(tool||'').replace(/^mcp__museloop_session__/,'');
   return ({Read:'读取',Grep:'搜索',Glob:'查找',MCP:'MCP',submit_clarification:'提交结论',submit_assistant_reply:'提交回复'})[name]||name||'操作';
 }
 function collectRequirementDraft(){

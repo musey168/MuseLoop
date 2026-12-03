@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestConfigureProcessConversationSandboxAllowsSeatbeltAndBwrap(t *testing.T) {
@@ -82,7 +82,7 @@ func TestEnsureConversationCLIResolvesNativeBinaryOverride(t *testing.T) {
 	if err := os.WriteFile(fakeCodeBuddy, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", fakeCodeBuddy)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", fakeCodeBuddy)
 	t.Setenv("PATH", t.TempDir())
 	sb := &processSandbox{driver: "seatbelt", workspace: t.TempDir()}
 	got, err := ensureConversationCLI(context.Background(), sb, "codebuddy", t.TempDir())
@@ -127,7 +127,7 @@ if rm -f "$HOME/.cursor/hooks.json" 2>/dev/null; then
   echo "ERR:guard_file_removable"
   exit 6
 fi
-if (printf 'tamper\n' > /etc/agentflow-seatbelt-probe) 2>/dev/null; then
+if (printf 'tamper\n' > /etc/museloop-seatbelt-probe) 2>/dev/null; then
   echo "ERR:host_writable"
   exit 7
 fi
@@ -136,7 +136,7 @@ echo '{"type":"result","result":"seatbelt-ok"}'
 	if err := os.WriteFile(cliScript, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", cliScript)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", cliScript)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
@@ -203,7 +203,7 @@ func TestConversationProcessSeatbeltMapsWsInStdinToRunWorkspace(t *testing.T) {
 	if err := os.WriteFile(cli, []byte("#!/bin/sh\nread line\necho \"LINE=$line\"\necho '{\"type\":\"result\",\"result\":\"ok\"}'\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", cli)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", cli)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	factory := func(_ context.Context, nativeRoot string) (Sandbox, func(), error) {
@@ -258,7 +258,7 @@ echo "SEATBELT_DOCKER_DAEMON_OK"
 	if err := os.WriteFile(cliScript, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", cliScript)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", cliScript)
 	t.Setenv("DOCKER_HOST", "")
 	t.Setenv("DOCKER_CONFIG", "")
 

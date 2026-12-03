@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/auth"
+	"museloop/internal/auth"
 )
 
 func TestAuthTokenLifecycleAndValidation(t *testing.T) {
@@ -81,19 +81,19 @@ func TestAuthPathPreviewAndLocalLogin(t *testing.T) {
 	}
 
 	f := cvBNewHTTPFixture(t)
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "false")
-	t.Setenv("AGENTFLOW_PREVIEW_LOCAL_LOGIN", "1")
-	t.Setenv("AGENTFLOW_LOCAL_LOGIN_USER", f.user.LoginName)
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "false")
+	t.Setenv("MUSELOOP_PREVIEW_LOCAL_LOGIN", "1")
+	t.Setenv("MUSELOOP_LOCAL_LOGIN_USER", f.user.LoginName)
 	user, ok := (deps{repo: f.s}).previewLocalAuthUser()
 	if !ok || user.LoginName != f.user.LoginName {
 		t.Fatalf("preview user = %+v %v", user, ok)
 	}
-	t.Setenv("AGENTFLOW_LOCAL_LOGIN_USER", "missing")
+	t.Setenv("MUSELOOP_LOCAL_LOGIN_USER", "missing")
 	if _, ok := (deps{repo: f.s}).previewLocalAuthUser(); ok {
 		t.Fatal("missing preview user accepted")
 	}
 
-	t.Setenv("AGENTFLOW_LOCAL_LOGIN_USER", f.user.LoginName)
+	t.Setenv("MUSELOOP_LOCAL_LOGIN_USER", f.user.LoginName)
 	localReq := httptest.NewRequest(http.MethodPost, "http://example.test/api/auth/local", bytes.NewReader([]byte("{}")))
 	localReq.RemoteAddr = "127.0.0.1:1234"
 	localReq.Host = "example.test"
@@ -108,7 +108,7 @@ func TestAuthPathPreviewAndLocalLogin(t *testing.T) {
 
 func TestAuthHelperAndCurrentGatewayBranches(t *testing.T) {
 	f := cvBNewHTTPFixture(t)
-	t.Setenv("AGENTFLOW_TRUST_IDENTITY_HEADERS", "true")
+	t.Setenv("MUSELOOP_TRUST_IDENTITY_HEADERS", "true")
 	req := httptest.NewRequest(http.MethodGet, "http://example.test/api/auth/current", nil)
 	req.RemoteAddr = "127.0.0.1:1234"
 	req.Header["x-StAfF-NaMe"] = []string{f.user.LoginName}

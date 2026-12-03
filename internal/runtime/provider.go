@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // SandboxRequirements describes the host state and runtime features a provider
@@ -33,7 +33,7 @@ type providerMaterializeContext struct {
 	SkillPaths []string
 	MCPServers []domain.MCPServerDefinition
 	// GateMCP reports that the platform injected the invocation-scoped gate
-	// MCP (agentflow-gate) as the last MCP server of this invocation.
+	// MCP (museloop-gate) as the last MCP server of this invocation.
 	GateMCP  bool
 	Assets   domain.AgentAssetBundle
 	Compiled *compiledConfig

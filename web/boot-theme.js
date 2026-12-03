@@ -4,8 +4,8 @@
   var theme='light';
   try{
     var valid=function(value){return value==='light'||value==='dark'||value==='system'};
-    var preference=localStorage.getItem('agentflow.theme.v3');
-    if(!valid(preference))preference=localStorage.getItem('agentflow.native-chat.theme');
+    var preference=localStorage.getItem('museloop.theme.v3');
+    if(!valid(preference))preference=localStorage.getItem('museloop.native-chat.theme');
     if(!valid(preference))preference=localStorage.getItem('loopforge.theme.v3');
     if(!valid(preference))preference='light';
     theme=preference==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):preference;

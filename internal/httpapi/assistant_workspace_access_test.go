@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func workspaceAccessGateway(t *testing.T, h *assistantHandlers) *agentToolGateway {
@@ -26,7 +26,7 @@ func workspaceAccessGateway(t *testing.T, h *assistantHandlers) *agentToolGatewa
 // A viewer must not reach a LOOP workspace through workspaceRunId: the run's
 // own workspace edits, terminal, resume and retry already require write access.
 func TestWorkspaceOpenRefusesSOPWorkspaceForViewer(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	h, owner, _ := chatSandboxFixture(t)
 	gateway := workspaceAccessGateway(t, h)
 

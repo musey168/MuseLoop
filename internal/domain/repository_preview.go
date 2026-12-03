@@ -11,7 +11,7 @@ import (
 
 const (
 	RepositoryPreviewSitesDir = "_loopforge-sites"
-	repositoryPreviewBuildDir = ".agentflow/previews"
+	repositoryPreviewBuildDir = ".museloop/previews"
 )
 
 type PreviewRepository struct {

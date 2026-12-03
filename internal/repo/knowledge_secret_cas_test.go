@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestKnowledgeConnectorSecretCAS(t *testing.T) {

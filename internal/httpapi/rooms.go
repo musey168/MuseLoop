@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 
 	"github.com/gin-gonic/gin"
 )

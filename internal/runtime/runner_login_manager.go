@@ -209,7 +209,7 @@ func (m *runnerLoginManager) entry(source runnerLoginSource) (*runnerLoginEntry,
 	defer m.mu.Unlock()
 	root := m.stateDir
 	if root == "" {
-		root = strings.TrimSpace(os.Getenv("AGENTFLOW_RUNNER_AUTH_DIR"))
+		root = strings.TrimSpace(os.Getenv("MUSELOOP_RUNNER_AUTH_DIR"))
 		if root == "" {
 			cache, err := os.UserCacheDir()
 			if err != nil {

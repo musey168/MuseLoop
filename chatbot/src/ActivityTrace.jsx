@@ -52,8 +52,8 @@ export function approvalToolKey(name) {
     .toLowerCase()
     .trim()
     .replace(/^mcp__/, "")
-    .replace(/^agentflow_session__/, "")
-    .replace(/^agentflow__/, "")
+    .replace(/^museloop_session__/, "")
+    .replace(/^museloop__/, "")
     .replace(/^.*__/, "");
 }
 // Attach each pending external write to the newest unfinished row that ran the

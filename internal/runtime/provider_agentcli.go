@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // agentCLIProvider runs one of the agent CLIs (AgentCLIKinds) in its native
@@ -204,7 +204,7 @@ func agentCLICommand(kind string, o AgentCLICommandOptions, input *AgentCLIConve
 	case AgentCLIOpenCode:
 		argv = []string{binary, "run", "--format", "json", "--thinking"}
 		if model != "" {
-			argv = append(argv, "-m", "agentflow/"+model)
+			argv = append(argv, "-m", "museloop/"+model)
 		}
 		if resume != "" {
 			argv = append(argv, "-s", resume)
@@ -275,7 +275,7 @@ func agentCLICommand(kind string, o AgentCLICommandOptions, input *AgentCLIConve
 		}
 		argv = []string{binary, "--mode", "json", "--session-id", session}
 		if model != "" {
-			argv = append(argv, "--model", "agentflow/"+model)
+			argv = append(argv, "--model", "museloop/"+model)
 		}
 		if effort != "" {
 			argv = append(argv, "--thinking", effort)
@@ -422,13 +422,13 @@ func WriteKimiChatAgent(path, systemPrompt string) error {
 func WriteKimiConversationAgent(path, systemPrompt string, readOnly bool) error {
 	body := strings.TrimSpace(systemPrompt)
 	if body == "" {
-		body = "You are the AgentFlow assistant."
+		body = "You are the MuseLoop assistant."
 	}
 	denied := ""
 	if readOnly {
 		denied = strings.Join(kimiChatDisallowedTools, ", ")
 	}
-	content := "---\nname: agentflow-chat\ndescription: LoopForge AI 对话\ndisallowedTools: [" + denied + "]\n---\n" + body + "\n"
+	content := "---\nname: museloop-chat\ndescription: LoopForge AI 对话\ndisallowedTools: [" + denied + "]\n---\n" + body + "\n"
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}

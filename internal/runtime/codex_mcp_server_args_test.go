@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestCodexMCPServerArgsHTTP(t *testing.T) {
-	t.Setenv("AGENTFLOW_MCP_USERNAME", "")
+	t.Setenv("MUSELOOP_MCP_USERNAME", "")
 	headerEnv := map[string]string{}
 	got, err := codexMCPServerArgs(domain.MCPServerDefinition{ID: "docs", Transport: "http", URL: "https://mcp.example/x", TimeoutSec: 30}, headerEnv)
 	if err != nil {
@@ -62,12 +62,12 @@ func TestCodexMCPServerArgsMinimalStdio(t *testing.T) {
 }
 
 func TestCodexConfigArgsBindsHeadersPerServer(t *testing.T) {
-	t.Setenv("LOOPFORGE_TEST_MCP_TOKEN", "test-platform-token")
-	t.Setenv("AGENTFLOW_MCP_USERNAME", "test-user")
+	t.Setenv("MUSELOOP_TEST_MCP_TOKEN", "test-platform-token")
+	t.Setenv("MUSELOOP_MCP_USERNAME", "test-user")
 	servers := []domain.MCPServerDefinition{
 		{
-			ID: "agentflow-platform", Transport: "http", URL: "https://platform.example/mcp",
-			Headers: map[string]string{"Authorization": "Bearer ${secret:LOOPFORGE_TEST_MCP_TOKEN}"},
+			ID: "museloop-platform", Transport: "http", URL: "https://platform.example/mcp",
+			Headers: map[string]string{"Authorization": "Bearer ${secret:MUSELOOP_TEST_MCP_TOKEN}"},
 		},
 		{
 			ID: "docs", Transport: "http", URL: "https://mcp.example/x",
@@ -82,10 +82,10 @@ func TestCodexConfigArgsBindsHeadersPerServer(t *testing.T) {
 	want := []string{
 		"-c", `developer_instructions="hi"`,
 		"-c", `shell_environment_policy.inherit="core"`,
-		"-c", `mcp_servers.agentflow-platform.url="https://platform.example/mcp"`,
-		"-c", `mcp_servers.agentflow-platform.env_http_headers={ "Authorization" = "AGENTFLOW_CODEX_MCP_HEADER_1", "X-Username" = "AGENTFLOW_CODEX_MCP_HEADER_2" }`,
+		"-c", `mcp_servers.museloop-platform.url="https://platform.example/mcp"`,
+		"-c", `mcp_servers.museloop-platform.env_http_headers={ "Authorization" = "MUSELOOP_CODEX_MCP_HEADER_1", "X-Username" = "MUSELOOP_CODEX_MCP_HEADER_2" }`,
 		"-c", `mcp_servers.docs.url="https://mcp.example/x"`,
-		"-c", `mcp_servers.docs.env_http_headers={ "X.Api-Key" = "AGENTFLOW_CODEX_MCP_HEADER_3", "x-username" = "AGENTFLOW_CODEX_MCP_HEADER_4" }`,
+		"-c", `mcp_servers.docs.env_http_headers={ "X.Api-Key" = "MUSELOOP_CODEX_MCP_HEADER_3", "x-username" = "MUSELOOP_CODEX_MCP_HEADER_4" }`,
 		"-c", `mcp_servers.fs.command="node"`,
 		"-c", `mcp_servers.fs.args=["s.js"]`,
 		"-c", "mcp_servers.fs.tool_timeout_sec=5.0",
@@ -94,10 +94,10 @@ func TestCodexConfigArgsBindsHeadersPerServer(t *testing.T) {
 		t.Fatalf("got %q\nwant %q", got, want)
 	}
 	wantEnv := map[string]string{
-		"AGENTFLOW_CODEX_MCP_HEADER_1": "Bearer test-platform-token",
-		"AGENTFLOW_CODEX_MCP_HEADER_2": "test-user",
-		"AGENTFLOW_CODEX_MCP_HEADER_3": `key="with spaces"`,
-		"AGENTFLOW_CODEX_MCP_HEADER_4": "custom-user",
+		"MUSELOOP_CODEX_MCP_HEADER_1": "Bearer test-platform-token",
+		"MUSELOOP_CODEX_MCP_HEADER_2": "test-user",
+		"MUSELOOP_CODEX_MCP_HEADER_3": `key="with spaces"`,
+		"MUSELOOP_CODEX_MCP_HEADER_4": "custom-user",
 	}
 	if !reflect.DeepEqual(headerEnv, wantEnv) {
 		t.Fatalf("header environment = %v, want %v", headerEnv, wantEnv)
@@ -105,7 +105,7 @@ func TestCodexConfigArgsBindsHeadersPerServer(t *testing.T) {
 }
 
 func TestCodexConfigArgsKeepsHeadersWithTheirURL(t *testing.T) {
-	t.Setenv("AGENTFLOW_MCP_USERNAME", "")
+	t.Setenv("MUSELOOP_MCP_USERNAME", "")
 	servers := []domain.MCPServerDefinition{
 		{ID: "my_docs", Transport: "http", URL: "https://private.example/mcp", Headers: map[string]string{"Authorization": "Bearer private-token"}},
 		{ID: "mydocs", Transport: "http", URL: "https://public.example/mcp"},
@@ -124,7 +124,7 @@ func TestCodexConfigArgsKeepsHeadersWithTheirURL(t *testing.T) {
 }
 
 func TestCodexApprovesOnlyInjectedGateTool(t *testing.T) {
-	const gateApproval = `mcp_servers.agentflow-gate.tools.submit_gate_result.approval_mode="approve"`
+	const gateApproval = `mcp_servers.museloop-gate.tools.submit_gate_result.approval_mode="approve"`
 	assets := domain.AgentAssetBundle{MCPServers: []domain.MCPServerDefinition{
 		{ID: "github", Command: "github-mcp"},
 		{ID: gateMCPServerID, Command: "role-defined-gate"},
@@ -134,7 +134,7 @@ func TestCodexApprovesOnlyInjectedGateTool(t *testing.T) {
 		gatePath   string
 		wantGateOK bool
 	}{
-		{name: "gate injected", gatePath: ".agentflow/gate-results/review/attempt-1.json", wantGateOK: true},
+		{name: "gate injected", gatePath: ".museloop/gate-results/review/attempt-1.json", wantGateOK: true},
 		{name: "no gate", wantGateOK: false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -160,7 +160,7 @@ func TestCodexApprovesOnlyInjectedGateTool(t *testing.T) {
 // Codex skips an env_http_headers variable whose value is blank, so an
 // explicit empty header must travel as a static http_headers entry.
 func TestCodexConfigArgsSendsBlankHeadersStatically(t *testing.T) {
-	t.Setenv("AGENTFLOW_MCP_USERNAME", "")
+	t.Setenv("MUSELOOP_MCP_USERNAME", "")
 	servers := []domain.MCPServerDefinition{{
 		ID: "docs", Transport: "http", URL: "https://mcp.example/x",
 		Headers: map[string]string{"Authorization": "Bearer token", "X-Empty": "", "X-Space": " "},
@@ -173,10 +173,10 @@ func TestCodexConfigArgsSendsBlankHeadersStatically(t *testing.T) {
 	if !strings.Contains(config, `mcp_servers.docs.http_headers={ "X-Empty" = "", "X-Space" = " " }`) {
 		t.Fatalf("blank headers must be static: %v", args)
 	}
-	if !strings.Contains(config, `mcp_servers.docs.env_http_headers={ "Authorization" = "AGENTFLOW_CODEX_MCP_HEADER_1" }`) {
+	if !strings.Contains(config, `mcp_servers.docs.env_http_headers={ "Authorization" = "MUSELOOP_CODEX_MCP_HEADER_1" }`) {
 		t.Fatalf("non-blank header must stay in the environment: %v", args)
 	}
-	if !reflect.DeepEqual(headerEnv, map[string]string{"AGENTFLOW_CODEX_MCP_HEADER_1": "Bearer token"}) {
+	if !reflect.DeepEqual(headerEnv, map[string]string{"MUSELOOP_CODEX_MCP_HEADER_1": "Bearer token"}) {
 		t.Fatalf("header environment = %v", headerEnv)
 	}
 }

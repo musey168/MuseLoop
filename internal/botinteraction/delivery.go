@@ -1,12 +1,12 @@
 package botinteraction
 
 import (
-	"agentflow/internal/credcrypt"
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"context"
 	"errors"
 	"log"
+	"museloop/internal/credcrypt"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 	"time"
 )
 

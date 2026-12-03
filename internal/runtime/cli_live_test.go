@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Opt-in live check. It runs inside a Linux container that already has the
@@ -64,7 +64,7 @@ func runLiveSOP(t *testing.T, root, kind, driver string, item liveCLIConfig) {
 		_ = mgr.DestroyRun(id)
 	}()
 	workspace := sb.Workspace()
-	agentRoot := ".agentflow/test"
+	agentRoot := ".museloop/test"
 	if err := os.MkdirAll(filepath.Join(workspace, agentRoot), 0o700); err != nil {
 		t.Fatal(err)
 	}

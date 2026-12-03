@@ -21,20 +21,20 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
-	"agentflow/internal/domain"
-	flowruntime "agentflow/internal/runtime"
+	"museloop/internal/domain"
+	flowruntime "museloop/internal/runtime"
 )
 
 // Opt-in: runs the installed Codex CLI inside Seatbelt against local fixtures.
 func TestCodexSeatbeltNodePreservesMCPApprovals(t *testing.T) {
-	if goruntime.GOOS != "darwin" || os.Getenv("AGENTFLOW_TEST_NATIVE_PROVIDERS") != "1" {
-		t.Skip("set AGENTFLOW_TEST_NATIVE_PROVIDERS=1 on macOS to test the installed Codex CLI")
+	if goruntime.GOOS != "darwin" || os.Getenv("MUSELOOP_TEST_NATIVE_PROVIDERS") != "1" {
+		t.Skip("set MUSELOOP_TEST_NATIVE_PROVIDERS=1 on macOS to test the installed Codex CLI")
 	}
 	binary, err := exec.LookPath("codex")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_MCP_USERNAME", "")
+	t.Setenv("MUSELOOP_MCP_USERNAME", "")
 	t.Run("local gate with hooks disabled", func(t *testing.T) {
 		runCodexSeatbeltApprovalFixture(t, binary, codexSeatbeltFixture{disableHooks: true})
 	})
@@ -92,8 +92,8 @@ func runCodexSeatbeltApprovalFixture(t *testing.T, binary string, fixture codexS
 	const model = "seatbelt-approval-test"
 	const header = "loopforge-approval-fixture"
 	const workspaceFile = "seatbelt-approval.txt"
-	const gatePath = ".agentflow/gate-results/approval-probe/attempt-1.json"
-	const gitProbe = ".agentflow/worktree-git-check.log"
+	const gatePath = ".museloop/gate-results/approval-probe/attempt-1.json"
+	const gitProbe = ".museloop/worktree-git-check.log"
 	tools := []string{"explicit_prompt", "default_prompt", "read_only", "explicit_approve"}
 	mcpTools := make([]map[string]any, 0, len(tools))
 	for _, name := range tools {
@@ -110,17 +110,17 @@ func runCodexSeatbeltApprovalFixture(t *testing.T, binary string, fixture codexS
 	type action struct{ namespace, name, args string }
 	write := "printf seatbelt-ok > " + workspaceFile
 	if useDaemon {
-		write = `test "$LOOPFORGE_PROFILE_FIXTURE" = inherited && ` + write
+		write = `test "$MUSELOOP_PROFILE_FIXTURE" = inherited && ` + write
 	}
 	if fixture.worktreeAsWorkspace {
-		write = "git check-ignore -v -- .agentflow/.gitignore > " + gitProbe + " 2>&1 && " + write
+		write = "git check-ignore -v -- .museloop/.gitignore > " + gitProbe + " 2>&1 && " + write
 	}
 	steps := []action{{name: "shell", args: write}}
 	for _, name := range tools {
 		steps = append(steps, action{namespace: "mcp__fixture", name: name, args: "{}"})
 	}
 	if gateEnabled {
-		steps = append(steps, action{"mcp__agentflow_gate", "submit_gate_result", "{\"decision\":\"pass\",\"reason\":\"fixture approved\"}"})
+		steps = append(steps, action{"mcp__museloop_gate", "submit_gate_result", "{\"decision\":\"pass\",\"reason\":\"fixture approved\"}"})
 	}
 
 	var seen sync.Map
@@ -290,7 +290,7 @@ func runCodexSeatbeltApprovalFixture(t *testing.T, binary string, fixture codexS
 	if !gateEnabled {
 		inv.GateResultPath = ""
 	}
-	home := filepath.Join(workspace, ".agentflow", "private-home", "codex", ".codex")
+	home := filepath.Join(workspace, ".museloop", "private-home", "codex", ".codex")
 	if err := os.MkdirAll(home, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -309,9 +309,9 @@ func runCodexSeatbeltApprovalFixture(t *testing.T, binary string, fixture codexS
 	if useDaemon {
 		// Use a named profile with base and profile headers, plus a tool policy
 		// that the explicit CLI override above must take precedence over.
-		base := "model = \"base\"\n" + saved + "[shell_environment_policy]\nexclude = ['LOOPFORGE_PROFILE_FIXTURE']\n" +
-			"set = {LOOPFORGE_PROFILE_FIXTURE = 'inherited'}\n[mcp_servers.fixture.http_headers]\nX-Base = \"base\"\n"
-		profileConfig := "model = " + strconv.Quote(model) + "\n[shell_environment_policy.filters]\nLOOPFORGE_PROFILE_FIXTURE = 'include'\n"
+		base := "model = \"base\"\n" + saved + "[shell_environment_policy]\nexclude = ['MUSELOOP_PROFILE_FIXTURE']\n" +
+			"set = {MUSELOOP_PROFILE_FIXTURE = 'inherited'}\n[mcp_servers.fixture.http_headers]\nX-Base = \"base\"\n"
+		profileConfig := "model = " + strconv.Quote(model) + "\n[shell_environment_policy.filters]\nMUSELOOP_PROFILE_FIXTURE = 'include'\n"
 		if fixture.worktreeAsWorkspace {
 			profileConfig += "PATH = 'include'\n"
 		}

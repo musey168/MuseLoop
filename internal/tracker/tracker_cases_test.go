@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func cvSTrackerGateway(t *testing.T) *httptest.Server {
@@ -299,7 +299,7 @@ func TestTrackerDoesNotUseHostCodeBuddyCredentials(t *testing.T) {
 	}
 	svc.SetAuthToken("explicit-fixture-token")
 	svc.Configure(cfg)
-	if svc.gfSource != "env:AGENTFLOW_MCP_TOKEN" || svc.tapdSource != "env:AGENTFLOW_MCP_TOKEN" {
+	if svc.gfSource != "env:MUSELOOP_MCP_TOKEN" || svc.tapdSource != "env:MUSELOOP_MCP_TOKEN" {
 		t.Fatalf("explicit token source = %q / %q", svc.gfSource, svc.tapdSource)
 	}
 }

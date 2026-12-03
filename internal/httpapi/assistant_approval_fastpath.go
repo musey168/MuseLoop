@@ -10,7 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 const (

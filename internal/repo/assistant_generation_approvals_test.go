@@ -1,9 +1,9 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"encoding/json"
 	"fmt"
+	"museloop/internal/domain"
 	"os"
 	"strings"
 	"testing"
@@ -110,7 +110,7 @@ func TestNativeApprovalTrafficCannotKeepDeadGenerationAlive(t *testing.T) {
 }
 
 func TestMySQLNativeApprovalsShareGenerationControlState(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	if dsn == "" {
 		t.Skip("local isolated MySQL required")
 	}

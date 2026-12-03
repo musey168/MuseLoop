@@ -1,9 +1,9 @@
 package runtime
 
 import (
-	"agentflow/internal/managedcli"
 	"context"
 	"fmt"
+	"museloop/internal/managedcli"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -93,7 +93,7 @@ func resolveNativeConversationBinary(provider string) (string, error) {
 	if path := explicitNativeCLIPath(provider); path != "" {
 		return path, nil
 	}
-	if root := strings.TrimSpace(os.Getenv("AGENTFLOW_MANAGED_CLI_ROOT")); root != "" {
+	if root := strings.TrimSpace(os.Getenv("MUSELOOP_MANAGED_CLI_ROOT")); root != "" {
 		if inventory, err := managedcli.ReadInventory(root); err == nil {
 			if path, ok := inventory.BinaryFor(provider); ok {
 				return path, nil

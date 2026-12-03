@@ -3,7 +3,7 @@ package repo
 import (
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Bulk source backfill is a manual SQL migration (migrations/021), not a boot

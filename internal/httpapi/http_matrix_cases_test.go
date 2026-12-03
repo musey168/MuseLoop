@@ -8,11 +8,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 type cvBHTTPFixture struct {
@@ -24,8 +24,8 @@ type cvBHTTPFixture struct {
 
 func cvBNewHTTPFixture(t *testing.T) cvBHTTPFixture {
 	t.Helper()
-	t.Setenv("AGENTFLOW_SCHEDULER_ENABLED", "false")
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "cvb-coverage-session-secret")
+	t.Setenv("MUSELOOP_SCHEDULER_ENABLED", "false")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "cvb-coverage-session-secret")
 	s, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)

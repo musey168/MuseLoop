@@ -1,12 +1,12 @@
 package httpapi
 
 import (
-	"agentflow/internal/botinteraction"
-	"agentflow/internal/domain"
-	"agentflow/internal/notification"
 	"context"
 	"encoding/json"
 	"errors"
+	"museloop/internal/botinteraction"
+	"museloop/internal/domain"
+	"museloop/internal/notification"
 	"net/http"
 	"strings"
 	"testing"

@@ -1,6 +1,6 @@
 # Acceptance matrix
 
-Which automated cases protect each user-facing capability, and what they need. "Fresh" means the case also runs against a clean `scripts/install.sh` installation; "Model" means it calls a real model and only runs with `AGENTFLOW_E2E_MODEL=1`. Results for the current release are in the [verification record](../validation.md).
+Which automated cases protect each user-facing capability, and what they need. "Fresh" means the case also runs against a clean `scripts/install.sh` installation; "Model" means it calls a real model and only runs with `MUSELOOP_E2E_MODEL=1`. Results for the current release are in the [verification record](../validation.md).
 
 | Capability | Automated coverage | Needs |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ Which automated cases protect each user-facing capability, and what they need. "
 | Rooms, scheduled dispatch, platform MCP tools, credential flags never leaking | `e2e/api/50-platform.test.mjs` | — |
 | Project integrations: notification bots, insight sources, business domains, and WeCom identity bindings | `e2e/api/62-integrations.test.mjs` | No outbound WeCom or insight call |
 | Knowledge search and review queue | `e2e/api/50-platform.test.mjs`, `e2e/ui/02-interactions.spec.mjs` | Knowledge service |
-| GitHub issue import, PR discovery and merge | `internal/tracker/github_test.go`, `internal/tracker/merge_mr_test.go`, `internal/runtime/github_mcp_test.go`, live: `internal/tracker/github_live_test.go` | Live: `AGENTFLOW_GITHUB_LIVE_WRITE=1`, a disposable repository and token file |
+| GitHub issue import, PR discovery and merge | `internal/tracker/github_test.go`, `internal/tracker/merge_mr_test.go`, `internal/runtime/github_mcp_test.go`, live: `internal/tracker/github_live_test.go` | Live: `MUSELOOP_GITHUB_LIVE_WRITE=1`, a disposable repository and token file |
 | GitHub credential row and the separate manual path | `e2e/public/github-setup.spec.mjs` | No live GitHub write |
 | Repository write permissions | `internal/httpapi/repository_authz_test.go` | — |
 | Invocation cleanup preserves unrelated active runs | `e2e/api/05-cleanup-scope.test.mjs` | — |

@@ -38,7 +38,7 @@ func TestClarifyModelPickerAndMCPPrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"agentflow.clarifyModel",
+		"museloop.clarifyModel",
 		"data-clarify-model",
 		"/clarify-models",
 		"picker.querySelector('[data-feature-model]')?.value",
@@ -310,8 +310,8 @@ func TestMCPSetupInstructionsAreEmbedded(t *testing.T) {
 			t.Fatalf("MCP setup instructions are missing %q", want)
 		}
 	}
-	if strings.Contains(text, "AgentFlow") {
-		t.Fatal("MCP setup instructions should name the product LoopForge, not AgentFlow")
+	if strings.Contains(text, "MuseLoop") {
+		t.Fatal("MCP setup instructions should name the product LoopForge, not MuseLoop")
 	}
 	embedSource, err := os.ReadFile("embed.go")
 	if err != nil {
@@ -404,7 +404,7 @@ eval(appCode.slice(fnStart, fnEnd));
 
 // Guest mode
 renderUserBadge();
-sessionStorage.setItem("agentflow_auth_err", "exchange_failed");
+sessionStorage.setItem("museloop_auth_err", "exchange_failed");
 renderUserBadge();
 
 // Authenticated mode
@@ -430,7 +430,7 @@ const start = appCode.indexOf("function isLoopbackHost(");
 const end = appCode.indexOf("async function boot()");
 if (start < 0 || end < 0) process.exit(2);
 eval(appCode.slice(start, end));
-global.window = { __AGENTFLOW_APP_DOMAIN__: "oa.example.com" };
+global.window = { __MUSELOOP_APP_DOMAIN__: "oa.example.com" };
 const loginUrl = "https://sso.example.com/signin";
 const cases = [
   [{isGuest:true, hostname:"localhost", loginUrl}, false],
@@ -854,7 +854,7 @@ global.state = {data: {executors: [
   {id: 'zcode', name: 'ZCode'},
   {id: 'mock', name: '演示执行器'}
 ]}};
-global.window = {AgentFlowExecutorModels: Object.fromEntries(
+global.window = {MuseLoopExecutorModels: Object.fromEntries(
   state.data.executors.slice(1, -1).map(({id}) => [id, {configured: true}])
 )};
 eval(code.slice(code.indexOf('function executorOptions('), code.indexOf('function selectAgent(')));
@@ -989,7 +989,7 @@ func TestRepositoryFormUsesSingleURL(t *testing.T) {
 	}
 	for _, not := range []string{
 		`工蜂 Web URL`,
-		`name="integrateBranch" value="agentflow/integration" required`,
+		`name="integrateBranch" value="museloop/integration" required`,
 	} {
 		if strings.Contains(string(html), not) {
 			t.Fatalf("repository form still has %q", not)
@@ -1029,8 +1029,8 @@ assert.equal(ssh.name, 'agent-flow');
 const html = require('node:fs').readFileSync('index.html', 'utf8');
 assert.ok(html.includes('集成分支用于检查多个 LOOP 执行后工作分支之间是否存在合并冲突'));
 assert.ok(/<input[^>]*name="integrateBranch"[^>]*>/.test(html));
-assert.ok(!/<input[^>]*name="integrateBranch"[^>]*value="agentflow\/integration"/.test(html));
-assert.ok(!code.includes("integrateBranch:'agentflow/integration'"));
+assert.ok(!/<input[^>]*name="integrateBranch"[^>]*value="museloop\/integration"/.test(html));
+assert.ok(!code.includes("integrateBranch:'museloop/integration'"));
 assert.ok(code.includes('项目名称'));
 assert.ok(code.includes('data-repo-edit'));
 assert.ok(code.includes('data-repo-delete'));
@@ -1115,9 +1115,9 @@ func TestRequirementDirectCreateUI(t *testing.T) {
 		t.Fatal("script retry must skip the context prompt")
 	}
 	for _, want := range []string{
-		`function renderReqFooter(`, `function renderReqRepoChip(`, `persistRequirementComposer`, `agentflow.requirementComposer`, `未配置`, `if(modal.id==='requirementModal')return`,
+		`function renderReqFooter(`, `function renderReqRepoChip(`, `persistRequirementComposer`, `museloop.requirementComposer`, `未配置`, `if(modal.id==='requirementModal')return`,
 		`assigneeUserId:Number(state.currentUser?.id)||0`, `fillReqWorkflow`, `selectedReqWorkflowId`, `可在详情里触发 LOOP`,
-		`createIssueFromChat(undefined,'chat')`, `if(toChat)openIssueInChat(issue,{intent:'clarify'})`, `function openIssueInChat(`, `type:'agentflow-chat-mention-issue'`, `&mentionIssue=`, `&mentionIntent=`,
+		`createIssueFromChat(undefined,'chat')`, `if(toChat)openIssueInChat(issue,{intent:'clarify'})`, `function openIssueInChat(`, `type:'museloop-chat-mention-issue'`, `&mentionIssue=`, `&mentionIntent=`,
 	} {
 		if !strings.Contains(code, want) {
 			t.Fatalf("requirement composer behavior is missing %q", want)

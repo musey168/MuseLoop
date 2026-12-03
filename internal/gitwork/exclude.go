@@ -22,7 +22,7 @@ var PatchExcludeBasenames = map[string]bool{
 var ExcludePathspecs = []string{
 	":(exclude)config/mcporter.json",
 	":(exclude)**/mcporter.json",
-	":(exclude).agentflow/**",
+	":(exclude).museloop/**",
 	// Go & PHP & Rust & Ruby
 	":(exclude)vendor/**",
 	":(exclude)**/vendor/**",
@@ -410,7 +410,7 @@ func IsDependencyPath(rel string) bool {
 
 func IsSOPDeliverableOrControlFile(rel string) bool {
 	rel = filepath.ToSlash(UnquoteLsFilesPath(rel))
-	if rel == ".agentflow" || strings.HasPrefix(rel, ".agentflow/") {
+	if rel == ".museloop" || strings.HasPrefix(rel, ".museloop/") {
 		return true
 	}
 	if rel == ".codebuddy" || strings.HasPrefix(rel, ".codebuddy/") {
@@ -539,7 +539,7 @@ func IsCredentialFile(rel string) bool {
 }
 
 // UnquoteLsFilesPath undoes C-style quoting from `git ls-files` without -z,
-// e.g. `" .agentflow/.../API\344\275\277.md"` → real UTF-8 path.
+// e.g. `" .museloop/.../API\344\275\277.md"` → real UTF-8 path.
 func UnquoteLsFilesPath(rel string) string {
 	rel = strings.TrimSpace(rel)
 	if len(rel) >= 2 && rel[0] == '"' && rel[len(rel)-1] == '"' {

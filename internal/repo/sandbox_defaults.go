@@ -1,6 +1,6 @@
 package repo
 
-import "agentflow/internal/domain"
+import "museloop/internal/domain"
 
 // DefaultSandboxProfileID is the sandbox a workflow without an explicit choice
 // runs in. The built-in profile is a read-only fallback, not a seed row;

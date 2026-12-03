@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"

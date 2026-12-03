@@ -1,12 +1,12 @@
 # Architecture
 
-The platform keeps the upstream Go module name `agentflow`, package boundaries and `AGENTFLOW_` environment variables to reduce ongoing merge conflicts.
+The platform keeps the upstream Go module name `museloop`, package boundaries and `MUSELOOP_` environment variables to reduce ongoing merge conflicts.
 
 | Directory | Responsibility |
 | --- | --- |
-| `cmd/agentflow` | API, worker or combined process |
-| `cmd/agentflow-runner` | Personal and pool execution machines |
-| `cmd/agentflow-mcp`, `cmd/agentflow-gate-mcp` | Public MCP and structured gate results |
+| `cmd/museloop` | API, worker or combined process |
+| `cmd/museloop-runner` | Personal and pool execution machines |
+| `cmd/museloop-mcp`, `cmd/museloop-gate-mcp` | Public MCP and structured gate results |
 | `internal/engine` | LOOP graph, leases, scheduling, sandbox lifecycle and delivery. Ready branches execute together in the run workspace; rerunning one branch after a cancel restores cancelled siblings |
 | `internal/repo` | SQLite persistence, one repository per business domain |
 | `internal/httpapi` | HTTP/MCP handlers, one handler per business domain |

@@ -3,8 +3,8 @@ package engine
 import (
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func TestObservationContextCarriesTapdAndFrozenMetricStage(t *testing.T) {

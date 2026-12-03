@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
+	"museloop/internal/domain"
 )
 
 func TestKnowledgeHTTPBranches(t *testing.T) {
@@ -61,7 +61,7 @@ func TestGateMCPBinaryConfiguredArtifactAndErrors(t *testing.T) {
 	if code, _ := run("os=linux&arch=mips"); code != http.StatusBadRequest {
 		t.Fatalf("unsupported arch=%d", code)
 	}
-	t.Setenv("AGENTFLOW_GATE_MCP_BINARY", filepath.Join(t.TempDir(), "{os}-{arch}"))
+	t.Setenv("MUSELOOP_GATE_MCP_BINARY", filepath.Join(t.TempDir(), "{os}-{arch}"))
 	if code, _ := run("os=linux&arch=amd64"); code != http.StatusNotFound {
 		t.Fatalf("missing artifact=%d", code)
 	}
@@ -69,7 +69,7 @@ func TestGateMCPBinaryConfiguredArtifactAndErrors(t *testing.T) {
 	if err := os.WriteFile(path, []byte("binary"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_GATE_MCP_BINARY", strings.ReplaceAll(path, "linux-amd64", "{os}-{arch}"))
+	t.Setenv("MUSELOOP_GATE_MCP_BINARY", strings.ReplaceAll(path, "linux-amd64", "{os}-{arch}"))
 	code, body := run("os=linux&arch=amd64")
 	if code != http.StatusOK || body != "binary" {
 		t.Fatalf("artifact=%d %q", code, body)

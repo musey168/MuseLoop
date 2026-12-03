@@ -214,7 +214,7 @@ export function openCredentialSettings(field, sshRemote, { returnToQuickAccess =
   if (window.parent !== window) {
     window.parent.postMessage(
       {
-        type: "agentflow-chat-open-view", view: "settings", credential,
+        type: "museloop-chat-open-view", view: "settings", credential,
         ...(credential === "gitSshKey" && sshRemote ? { sshRemote } : {}),
         ...(resume ? { returnToQuickAccess: true } : {}),
       },

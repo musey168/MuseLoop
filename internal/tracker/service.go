@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Service orchestrates bidirectional sync between the local store and external
@@ -91,7 +91,7 @@ func NewService() *Service {
 }
 
 // Configure updates the sync config and recreates MCP clients.
-// Prefer the catalog MCP headers, then the deployment's AGENTFLOW_MCP_TOKEN.
+// Prefer the catalog MCP headers, then the deployment's MUSELOOP_MCP_TOKEN.
 func (s *Service) Configure(cfg domain.SyncConfig) {
 	s.ConfigureWithCatalog(cfg, nil)
 }
@@ -962,7 +962,7 @@ func (s *Service) pullTAPDBugs(client *MCPClient, store IssueStoreAdapter, pool 
 }
 
 // ImportTAPDStory fetches one TAPD story, bug or task by pasted web URL and upserts it into
-// the given AgentFlow project. The story does not need to belong to the
+// the given MuseLoop project. The story does not need to belong to the
 // project's configured iteration pool. fallbackUserID is used as the issue
 // responsible user when the TAPD handler cannot be matched to a platform user.
 func (s *Service) ImportTAPDStory(store IssueStoreAdapter, projectID, rawURL string, fallbackUserID int64) (domain.Issue, error) {

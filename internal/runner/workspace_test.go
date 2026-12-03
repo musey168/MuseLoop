@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 func TestReadRunnerWorkspaceProvidesBoundedReadOnlyViews(t *testing.T) {
@@ -39,10 +39,10 @@ func TestReadRunnerWorkspaceProvidesBoundedReadOnlyViews(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(workspace, ".env"), []byte("SECRET=hidden\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(workspace, ".agentflow"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(workspace, ".museloop"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(workspace, ".agentflow", "session.json"), []byte("generated metadata\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(workspace, ".museloop", "session.json"), []byte("generated metadata\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -89,7 +89,7 @@ func TestReadRunnerWorkspaceProvidesBoundedReadOnlyViews(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, entry := range treePayload.Entries {
-		if entry.Path == ".env" || entry.Path == ".git" || entry.Path == ".agentflow" || strings.HasPrefix(entry.Path, ".agentflow/") {
+		if entry.Path == ".env" || entry.Path == ".git" || entry.Path == ".museloop" || strings.HasPrefix(entry.Path, ".museloop/") {
 			t.Fatalf("sensitive path leaked in tree: %+v", entry)
 		}
 	}
@@ -194,7 +194,7 @@ func TestRunnerRefillsArchivedFilesWithoutOverwritingEdits(t *testing.T) {
 	if err := os.Remove(filepath.Join(workspace, "design.md")); err != nil {
 		t.Fatal(err)
 	}
-	inv := &domain.RunnerInvocation{ArchivedFiles: files, Inputs: []domain.RunnerInputFile{{Path: ".agentflow/inputs/design/design.md", Content: "readonly input"}}}
+	inv := &domain.RunnerInvocation{ArchivedFiles: files, Inputs: []domain.RunnerInputFile{{Path: ".museloop/inputs/design/design.md", Content: "readonly input"}}}
 	if err := prepareInvocationWorkspace(workspace, inv); err != nil {
 		t.Fatal(err)
 	}

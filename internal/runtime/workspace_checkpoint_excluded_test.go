@@ -8,8 +8,8 @@ func TestCheckpointExclusionNames(t *testing.T) {
 		capture, restore bool
 	}{
 		{"src/main.go", false, false},
-		{".agentflow", true, true},
-		{"repo/.agentflow/token", true, true},
+		{".museloop", true, true},
+		{"repo/.museloop/token", true, true},
 		{"a/node_modules/x.js", true, false},
 		{"pkg/.cache/blob", true, false},
 		{"py/__pycache__/m.pyc", true, false},
@@ -18,7 +18,7 @@ func TestCheckpointExclusionNames(t *testing.T) {
 		{"app/.next/server/chunk.js", true, false},
 		{".cache2/file", false, false},
 		{"my_node_modules/a", false, false},
-		{"docs/.agentflow.md", false, false},
+		{"docs/.museloop.md", false, false},
 	}
 	for _, tc := range cases {
 		if got := checkpointExcluded(tc.path); got != tc.capture {

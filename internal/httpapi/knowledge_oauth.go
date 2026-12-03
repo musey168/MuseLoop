@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/apperr"
-	"agentflow/internal/domain"
-	"agentflow/internal/knowledge"
+	"museloop/internal/apperr"
+	"museloop/internal/domain"
+	"museloop/internal/knowledge"
 
 	"github.com/gin-gonic/gin"
 )
@@ -133,10 +133,10 @@ func knowledgeOAuthErrorCode(err error) string {
 const knowledgeCallbackTimeout = 30 * time.Second
 
 // knowledgePublicBaseURL resolves the browser-facing origin for redirect URIs.
-// When LOOPFORGE_PUBLIC_BASE_URL is not configured, it uses the direct request
+// When MUSELOOP_PUBLIC_BASE_URL is not configured, it uses the direct request
 // scheme and Host header without trusting unverified X-Forwarded-* headers.
 func knowledgePublicBaseURL(c *gin.Context) string {
-	if v := strings.TrimRight(strings.TrimSpace(os.Getenv("LOOPFORGE_PUBLIC_BASE_URL")), "/"); v != "" {
+	if v := strings.TrimRight(strings.TrimSpace(os.Getenv("MUSELOOP_PUBLIC_BASE_URL")), "/"); v != "" {
 		return v
 	}
 	scheme := "http"

@@ -302,7 +302,7 @@ function kbRenderUsage(body){
     }).join(''):'<div class="kb-line-note">当前项目还没有可开启的角色</div>'}
     ${kbRow(kbText('运行时注入的工具与规则'),kbValue(`${KB_TOOLS.length} 个只读工具`),{go:true,icon:'settings',attrs:'data-kb-key="inject" data-kb-inject'})}`;
   body.innerHTML=kbPanel(kbPanelTitle('角色',s.ready?'开启后，该角色运行时可只读检索知识库':'知识库未启用，开关可先打开，启用后生效'),list,{label:'角色'});
-  window.AgentFlowHarnessIcons?.hydrate(body);
+  window.MuseLoopHarnessIcons?.hydrate(body);
   body.querySelectorAll('[data-kb-agent]').forEach(sw=>sw.onclick=()=>kbToggleAgent(sw.dataset.kbAgent,sw.getAttribute('aria-checked')!=='true',sw));
   body.querySelector('[data-kb-inject]').onclick=kbOpenInject;
 }
@@ -333,7 +333,7 @@ function kbOpenInject(){
   const rule=kb.settings?.usageRule||'';
   const body=`
     ${kbCaption('MCP')}
-    ${kbRow(kbText('团队知识库','<span class="mono">agentflow-knowledge</span> · 经平台代理访问，限定本项目授权来源'))}
+    ${kbRow(kbText('团队知识库','<span class="mono">museloop-knowledge</span> · 经平台代理访问，限定本项目授权来源'))}
     ${kbCaption('工具')}
     ${KB_TOOLS.map(([n,d])=>kbRow(kbText(`<span class="mono">${n}</span>`,escapeHTML(d)))).join('')}
     ${kbRow(kbText('<span class="mono kb-off">kb_write_document</span>','不对 Agent 开放，写回只能经「审核」'))}

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestRepositorySaveRejectsUnsafeCloneURL(t *testing.T) {
@@ -20,7 +20,7 @@ func TestRepositorySaveRejectsUnsafeCloneURL(t *testing.T) {
 		}
 	}
 
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	rec := cvBRequest(t, f, http.MethodPost, "/api/repositories", map[string]any{
 		"projectId": "platform", "name": "local", "gongfengProjectId": "example/local", "cloneUrl": "/srv/other-project",
 	}, true)

@@ -7,7 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"agentflow/internal/schedule"
+	"museloop/internal/schedule"
 )
 
 // inflightTracker counts long-lived work that runs inside the API process

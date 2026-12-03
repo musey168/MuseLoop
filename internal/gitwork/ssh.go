@@ -18,7 +18,7 @@ import (
 	"golang.org/x/crypto/ssh/knownhosts"
 )
 
-const SSHKnownHostsEnv = "AGENTFLOW_GIT_SSH_KNOWN_HOSTS"
+const SSHKnownHostsEnv = "MUSELOOP_GIT_SSH_KNOWN_HOSTS"
 
 const SSHKeyHint = "请到「个人配置 → Git SSH 密钥」为该 SSH 主机添加私钥，并在代码托管平台为对应公钥授予仓库权限"
 
@@ -56,7 +56,7 @@ func parseSSHIdentity(value string) (any, ssh.Signer, error) {
 // fingerprints SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU ed25519,
 // p2QAMXNIC1TJYWeIOttrVc98/R1BUFWu3/LiyKgUfQM ecdsa, uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s rsa),
 // for github.com:22 and the ssh.github.com:443 fallback. Other hosts still
-// need AGENTFLOW_GIT_SSH_KNOWN_HOSTS; entries there (including @revoked) are
+// need MUSELOOP_GIT_SSH_KNOWN_HOSTS; entries there (including @revoked) are
 // read alongside these.
 const builtinKnownHosts = `github.com,[ssh.github.com]:443 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
 github.com,[ssh.github.com]:443 ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=

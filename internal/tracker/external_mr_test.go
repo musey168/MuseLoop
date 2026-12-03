@@ -5,8 +5,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 // GitHub Enterprise PRs and GitLab MRs are refreshed with the registering

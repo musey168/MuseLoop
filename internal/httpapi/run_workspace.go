@@ -18,10 +18,10 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/gitwork"
+	"museloop/internal/runtime"
 
 	"github.com/gin-gonic/gin"
 )
@@ -576,10 +576,10 @@ func workspacePathSensitive(rel string) bool {
 	parts := strings.Split(strings.ToLower(filepath.ToSlash(rel)), "/")
 	for i, part := range parts {
 		switch part {
-		case ".git", ".agentflow", ".ssh", ".gnupg", ".netrc", ".npmrc", "id_rsa", "id_ed25519":
+		case ".git", ".museloop", ".ssh", ".gnupg", ".netrc", ".npmrc", "id_rsa", "id_ed25519":
 			return true
 		case "private-home", "runtime":
-			if i > 0 && parts[i-1] == ".agentflow" {
+			if i > 0 && parts[i-1] == ".museloop" {
 				return true
 			}
 		}
@@ -598,7 +598,7 @@ func workspaceTreeSkipped(rel string, d fs.DirEntry) bool {
 		return false
 	}
 	switch strings.ToLower(d.Name()) {
-	case ".agentflow", "node_modules", ".cache", "vendor":
+	case ".museloop", "node_modules", ".cache", "vendor":
 		return true
 	}
 	return false

@@ -1,9 +1,9 @@
 package httpapi
 
 import (
-	"agentflow/internal/domain"
 	"bytes"
 	"encoding/json"
+	"museloop/internal/domain"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -321,21 +321,21 @@ func TestRunnerInternalHelperBranches(t *testing.T) {
 			t.Errorf("isRunnerAgentPath(%q)=%v want %v", path, got, want)
 		}
 	}
-	t.Setenv("AGENTFLOW_RUNNER_LONG_POLL_TIMEOUT", "25ms")
-	t.Setenv("AGENTFLOW_RUNNER_DB_POLL_INTERVAL", "5ms")
+	t.Setenv("MUSELOOP_RUNNER_LONG_POLL_TIMEOUT", "25ms")
+	t.Setenv("MUSELOOP_RUNNER_DB_POLL_INTERVAL", "5ms")
 	if runnerLongPollTimeout() != 25*time.Millisecond || runnerDBPollInterval() != 5*time.Millisecond {
 		t.Fatal("runner duration environment")
 	}
-	t.Setenv("AGENTFLOW_RUNNER_LONG_POLL_TIMEOUT", "bad")
-	t.Setenv("AGENTFLOW_RUNNER_DB_POLL_INTERVAL", "0")
+	t.Setenv("MUSELOOP_RUNNER_LONG_POLL_TIMEOUT", "bad")
+	t.Setenv("MUSELOOP_RUNNER_DB_POLL_INTERVAL", "0")
 	if runnerLongPollTimeout() != runnerLongPollDefault || runnerDBPollInterval() != runnerDBPollDefault {
 		t.Fatal("runner duration defaults")
 	}
 }
 
 func TestRunnerLongPollAndPreflightBranches(t *testing.T) {
-	t.Setenv("AGENTFLOW_RUNNER_LONG_POLL_TIMEOUT", "20ms")
-	t.Setenv("AGENTFLOW_RUNNER_DB_POLL_INTERVAL", "5ms")
+	t.Setenv("MUSELOOP_RUNNER_LONG_POLL_TIMEOUT", "20ms")
+	t.Setenv("MUSELOOP_RUNNER_DB_POLL_INTERVAL", "5ms")
 	f := cvBNewHTTPFixture(t)
 	_, session := registerTestRunner(t, f.h)
 	auth := map[string]string{"Authorization": "Bearer " + session}

@@ -11,10 +11,10 @@ import (
 	"time"
 	"unicode"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/tracker"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/tracker"
 
 	"github.com/gin-gonic/gin"
 )
@@ -745,7 +745,7 @@ func promoteClarifiedIssueTodo(issue *domain.Issue) {
 
 const (
 	clarificationHeading       = "## LoopForge 澄清结论"
-	legacyClarificationHeading = "## AgentFlow 澄清结论"
+	legacyClarificationHeading = "## MuseLoop 澄清结论"
 )
 
 func appendClarificationDescription(description, summary string) string {

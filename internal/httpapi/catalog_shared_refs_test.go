@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func TestSharedAgentReferences(t *testing.T) {

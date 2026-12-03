@@ -1,13 +1,13 @@
 package httpapi
 
 import (
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 	"os"
 	"strconv"
 )
 
 func evolutionAutoEnabled() bool {
-	enabled, _ := strconv.ParseBool(os.Getenv("AGENTFLOW_EVOLUTION_AUTO_ENABLED"))
+	enabled, _ := strconv.ParseBool(os.Getenv("MUSELOOP_EVOLUTION_AUTO_ENABLED"))
 	return enabled
 }
 

@@ -4,7 +4,7 @@
   // This document has its own CSP and an opaque sandbox origin. Generated code
   // can run here without granting inline scripts access to the platform page.
   window.addEventListener('message', function receive(event) {
-    if (event.source !== parent || event.data?.type !== 'agentflow-html-preview' || typeof event.data.source !== 'string') return;
+    if (event.source !== parent || event.data?.type !== 'museloop-html-preview' || typeof event.data.source !== 'string') return;
     window.removeEventListener('message', receive);
     document.open();
     document.write(event.data.source);

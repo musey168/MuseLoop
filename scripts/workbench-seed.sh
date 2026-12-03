@@ -5,7 +5,7 @@
 # public API only offers real CLIs; everything else goes through the API.
 set -euo pipefail
 
-API="${LOOPFORGE_API:-http://127.0.0.1:18765}"
+API="${MUSELOOP_API:-http://127.0.0.1:18765}"
 MYSQL_CONTAINER="${LF_MYSQL_CONTAINER:-lf-workbench-mysql}"
 PROJECT="${LF_PROJECT:-proj-mall}"
 export LF_SESSION_SECRET="${LF_SESSION_SECRET:-lf-workbench-preview}"
@@ -54,7 +54,7 @@ def cookie(uid):
                           "authTime": datetime.datetime.now(datetime.timezone.utc).isoformat()}, ensure_ascii=False, separators=(",", ":")).encode()
     b64 = base64.urlsafe_b64encode(payload).rstrip(b"=").decode()
     sig = hmac.new(os.environ["LF_SESSION_SECRET"].encode(), b64.encode(), hashlib.sha256).hexdigest()
-    return f"agentflow_user={b64}.{sig}"
+    return f"museloop_user={b64}.{sig}"
 
 def call(method, path, body=None, ok=(200, 201), who=None):
     data = None if body is None else json.dumps(body, ensure_ascii=False).encode()

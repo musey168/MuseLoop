@@ -17,7 +17,7 @@ func TestRecordBaselineReportsGitDiagnostic(t *testing.T) {
 }
 
 func TestRecordBaselineRejectsSymlinks(t *testing.T) {
-	for _, rel := range []string{".git", ".git/agentflow-baseline"} {
+	for _, rel := range []string{".git", ".git/museloop-baseline"} {
 		t.Run(rel, func(t *testing.T) {
 			workspace, outside := t.TempDir(), t.TempDir()
 			target := filepath.Join(workspace, filepath.FromSlash(rel))

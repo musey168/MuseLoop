@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // MySQL stamps heartbeats with UTC_TIMESTAMP(3), so their age must be measured
@@ -16,7 +16,7 @@ import (
 // never reaps a dead turn. SET timestamp skews the database clock of the one
 // connection the store is pinned to.
 func TestMySQLHeartbeatAgeIsMeasuredOnTheDatabaseClock(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	if dsn == "" {
 		t.Skip("local isolated MySQL required")
 	}

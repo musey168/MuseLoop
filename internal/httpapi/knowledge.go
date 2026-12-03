@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"agentflow/internal/apperr"
-	"agentflow/internal/domain"
-	"agentflow/internal/knowledge"
+	"museloop/internal/apperr"
+	"museloop/internal/domain"
+	"museloop/internal/knowledge"
 
 	"github.com/gin-gonic/gin"
 )

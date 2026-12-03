@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // ActiveSOPAssertions returns only enabled assertions.

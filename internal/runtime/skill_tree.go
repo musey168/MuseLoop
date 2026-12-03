@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // SkillName is the name a skill is invoked by once written to disk: its

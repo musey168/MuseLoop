@@ -16,8 +16,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 )
@@ -637,14 +637,14 @@ func (h *assistantHandlers) session(c *gin.Context) {
 }
 
 func assistantSessionBase() string {
-	if override := strings.TrimSpace(os.Getenv("AGENTFLOW_ASSISTANT_SESSION_DIR")); override != "" {
+	if override := strings.TrimSpace(os.Getenv("MUSELOOP_ASSISTANT_SESSION_DIR")); override != "" {
 		return override
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || strings.TrimSpace(home) == "" {
 		home = os.TempDir()
 	}
-	return filepath.Join(home, ".agentflow", "assistant")
+	return filepath.Join(home, ".museloop", "assistant")
 }
 
 func assistantSessionRoot(userID int64) string {
@@ -652,10 +652,10 @@ func assistantSessionRoot(userID int64) string {
 }
 
 // assistantConversationBase holds the native conversation roots. A deployment
-// sets AGENTFLOW_CONVERSATION_DIR to keep them outside the assistant session
+// sets MUSELOOP_CONVERSATION_DIR to keep them outside the assistant session
 // directory, which stays in the platform's own data volume.
 func assistantConversationBase() string {
-	if override := strings.TrimSpace(os.Getenv("AGENTFLOW_CONVERSATION_DIR")); override != "" {
+	if override := strings.TrimSpace(os.Getenv("MUSELOOP_CONVERSATION_DIR")); override != "" {
 		return override
 	}
 	return assistantSessionBase()

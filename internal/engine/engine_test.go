@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/knowledge"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/knowledge"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func TestMain(m *testing.M) {
@@ -213,7 +213,7 @@ func TestResolveAssetsBindsPlatformMCP(t *testing.T) {
 	if len(assets.MCPServers) != 1 || assets.MCPServers[0].URL != "/mcp" {
 		t.Fatalf("platform MCP without a base should be path-only: %#v", assets.MCPServers)
 	}
-	if cloud, warnings, _ := runtime.PrepareMCPServers(assets, runtime.MCPTarget{}); len(cloud.MCPServers) != 0 || len(warnings) != 1 || !strings.Contains(warnings[0], "AGENTFLOW_PLATFORM_MCP_URL") {
+	if cloud, warnings, _ := runtime.PrepareMCPServers(assets, runtime.MCPTarget{}); len(cloud.MCPServers) != 0 || len(warnings) != 1 || !strings.Contains(warnings[0], "MUSELOOP_PLATFORM_MCP_URL") {
 		t.Fatalf("cloud run kept an unreachable platform MCP: %#v %v", cloud.MCPServers, warnings)
 	}
 	e.ConfigurePlatformMCP("http://127.0.0.1:8080/", "secret-token")
@@ -243,7 +243,7 @@ func TestResolveAssetsBindsKnowledgeMCP(t *testing.T) {
 	}
 	t.Cleanup(func() { st.Close() })
 	e := &Engine{repo: st}
-	e.ConfigurePlatformMCP("http://agentflow.local/", "")
+	e.ConfigurePlatformMCP("http://museloop.local/", "")
 	agent := domain.AgentDefinition{ID: "dev", KnowledgeBase: true}
 	// 未接入个人连接器时开关退化为无操作，不影响运行。
 	if assets := e.resolveAssets(agent, "p1", "", 3); len(assets.MCPServers) != 0 || len(assets.Rules) != 0 {
@@ -273,7 +273,7 @@ func TestResolveAssetsBindsKnowledgeMCP(t *testing.T) {
 		t.Fatalf("knowledge MCP/rule not bound: %#v", assets)
 	}
 	server := assets.MCPServers[0]
-	if server.ID != domain.KnowledgeMCPServerID+"-"+conn.ID || server.Transport != "http" || server.URL != "http://agentflow.local"+knowledge.ProxyPath {
+	if server.ID != domain.KnowledgeMCPServerID+"-"+conn.ID || server.Transport != "http" || server.URL != "http://museloop.local"+knowledge.ProxyPath {
 		t.Fatalf("unexpected knowledge MCP definition: %#v", server)
 	}
 	auth := server.Headers["Authorization"]
@@ -550,7 +550,7 @@ func TestScriptNodeCanCallProjectMCP(t *testing.T) {
 		ID: "mcp-script", Name: "MCP script", SandboxProfileID: "test-native", ProjectID: "dns",
 		Nodes: []domain.WorkflowNode{{
 			ID: "list", Name: "List", Type: "script", ScriptLanguage: "shell",
-			Script: "agentflow mcp list > mcp.json", MaxAttempts: 1,
+			Script: "museloop mcp list > mcp.json", MaxAttempts: 1,
 			ArtifactOutputs: []domain.ArtifactContract{{Name: "mcp", Path: "mcp.json", Required: true}},
 		}},
 	}
@@ -598,7 +598,7 @@ func TestVerificationGateCanCallProjectMCP(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	putGateTestAgent(t, s, "mcp-validator", []domain.VerificationGate{{ID: "mcp", Name: "mcp", Mode: "command", Required: true, ExecutionScope: domain.ExecutionScopeRun, Commands: []string{"agentflow mcp list > gate-mcp.json"}}})
+	putGateTestAgent(t, s, "mcp-validator", []domain.VerificationGate{{ID: "mcp", Name: "mcp", Mode: "command", Required: true, ExecutionScope: domain.ExecutionScopeRun, Commands: []string{"museloop mcp list > gate-mcp.json"}}})
 	wf := domain.WorkflowDefinition{
 		ID: "mcp-gate", Name: "MCP gate", SandboxProfileID: "test-native", ProjectID: "dns",
 		Nodes: []domain.WorkflowNode{
@@ -702,7 +702,7 @@ func TestMaterializeInputsMountsAncestorE2ECases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := os.ReadFile(filepath.Join(dir, ".agentflow", "inputs", "test", "e2e-cases.md"))
+	got, err := os.ReadFile(filepath.Join(dir, ".museloop", "inputs", "test", "e2e-cases.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -721,16 +721,16 @@ func TestMaterializeInputsRejectsSymlinkedControlDirectory(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	outside := t.TempDir()
-	if err := os.Mkdir(filepath.Join(dir, ".agentflow"), 0o700); err != nil {
+	if err := os.Mkdir(filepath.Join(dir, ".museloop"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(outside, filepath.Join(dir, ".agentflow", "inputs")); err != nil {
+	if err := os.Symlink(outside, filepath.Join(dir, ".museloop", "inputs")); err != nil {
 		t.Fatal(err)
 	}
 	wf := domain.WorkflowDefinition{Edges: []domain.WorkflowEdge{{Source: "build", Target: "review"}}}
 	run := domain.Run{Artifacts: []domain.Artifact{{NodeID: "build", Attempt: 1, Name: "report", MediaType: "text/markdown", Content: "do not escape"}}}
 	if _, err := materializeInputs(dir, wf, domain.WorkflowNode{ID: "review"}, run); err == nil {
-		t.Fatal("materializeInputs accepted a symlinked .agentflow/inputs directory")
+		t.Fatal("materializeInputs accepted a symlinked .museloop/inputs directory")
 	}
 	if _, err := os.Stat(filepath.Join(outside, "build", "report.md")); !os.IsNotExist(err) {
 		t.Fatalf("artifact escaped the workspace through a symlink: %v", err)
@@ -758,9 +758,9 @@ func TestMaterializeInputsMountsCloseDeliveryArtifacts(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, rel := range []string{
-		filepath.Join(".agentflow", "inputs", "test", "test-report.md"),
-		filepath.Join(".agentflow", "inputs", "verify", "e2e-report.md"),
-		filepath.Join(".agentflow", "inputs", "mr", "mr-body.md"),
+		filepath.Join(".museloop", "inputs", "test", "test-report.md"),
+		filepath.Join(".museloop", "inputs", "verify", "e2e-report.md"),
+		filepath.Join(".museloop", "inputs", "mr", "mr-body.md"),
 	} {
 		if _, err := os.Stat(filepath.Join(dir, rel)); err != nil {
 			t.Fatalf("missing mounted %s: %v", rel, err)
@@ -809,7 +809,7 @@ func TestPrepareRepositoryRefreshesBaseThenCreatesWorkBranch(t *testing.T) {
 	if output, err := exec.Command("git", "clone", "--bare", source, remote).CombinedOutput(); err != nil {
 		t.Fatalf("create remote: %v: %s", err, output)
 	}
-	ctx := domain.RepositoryContext{RepositoryID: "skillhub", CloneURL: remote, BaseBranch: "master", WorkBranch: "agentflow/issue-22-run"}
+	ctx := domain.RepositoryContext{RepositoryID: "skillhub", CloneURL: remote, BaseBranch: "master", WorkBranch: "museloop/issue-22-run"}
 	if err := prepareRepository(context.Background(), workspace, ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -986,14 +986,14 @@ func TestPrepareRepositoryResumeResetsNamesakeWorkBranch(t *testing.T) {
 	source, remote, workspace := filepath.Join(root, "source"), filepath.Join(root, "remote.git"), filepath.Join(root, "workspace")
 	writeGitRepoWithWorkBranch(t, source, remote, "feature/fix-issue-18")
 	mustGit(t, "", "clone", "--single-branch", "--branch", "master", remote, workspace)
-	mustGit(t, workspace, "checkout", "--force", "-B", "agentflow-base", "origin/master")
+	mustGit(t, workspace, "checkout", "--force", "-B", "museloop-base", "origin/master")
 	if output, err := exec.Command("git", "-C", workspace, "fetch", "origin", "feature/fix-issue-18").CombinedOutput(); err != nil {
 		t.Fatalf("legacy fetch: %v: %s", err, output)
 	}
 	if _, err := exec.Command("git", "-C", workspace, "rev-parse", "--verify", "origin/feature/fix-issue-18^{commit}").CombinedOutput(); err == nil {
 		t.Fatal("setup expected origin/feature/fix-issue-18 to be missing after single-branch clone")
 	}
-	mustGit(t, workspace, "checkout", "-B", "feature/fix-issue-18", "agentflow-base")
+	mustGit(t, workspace, "checkout", "-B", "feature/fix-issue-18", "museloop-base")
 	got, err := os.ReadFile(filepath.Join(workspace, "version.txt"))
 	if err != nil || string(got) != "base\n" {
 		t.Fatalf("setup namesake content = %q err=%v", got, err)
@@ -1217,10 +1217,10 @@ func TestPrepareRepositoryKeepsExistingWorkspaceDirectory(t *testing.T) {
 			t.Fatalf("git %v: %v: %s", args, err, output)
 		}
 	}
-	if err := os.MkdirAll(filepath.Join(workspace, ".agentflow", "docker"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(workspace, ".museloop", "docker"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(workspace, ".agentflow", "docker", "Dockerfile"), []byte("FROM scratch\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(workspace, ".museloop", "docker", "Dockerfile"), []byte("FROM scratch\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	before, err := os.Stat(workspace)
@@ -1287,7 +1287,7 @@ func TestPrepareRepositoryRetryKeepsExistingWorkspaceDirectory(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(badRef, ".git", "objects")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(workspace, ".agentflow", "docker"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(workspace, ".museloop", "docker"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	before, err := os.Stat(workspace)
@@ -1844,7 +1844,7 @@ func TestRetryCancelledRunFromNodeAfterImmediateCleanup(t *testing.T) {
 	t.Cleanup(func() { s.Close() })
 	wf := domain.WorkflowDefinition{ID: "resume-cancelled", Name: "resume cancelled", SandboxProfileID: "test-native", Nodes: []domain.WorkflowNode{
 		{ID: "analyze", Name: "analyze", Type: "command", Command: "printf 'plan\\n' > fix-plan.md", ArtifactOutputs: []domain.ArtifactContract{{Name: "plan", Path: "fix-plan.md", Required: true}}, MaxAttempts: 1},
-		{ID: "fix", Name: "fix", Type: "command", Command: "sleep 2; test -f .agentflow/inputs/analyze/plan.md", MaxAttempts: 1},
+		{ID: "fix", Name: "fix", Type: "command", Command: "sleep 2; test -f .museloop/inputs/analyze/plan.md", MaxAttempts: 1},
 	}, Edges: []domain.WorkflowEdge{{ID: "analyze-fix", Source: "analyze", Target: "fix", When: "success"}}}
 	if err := s.PutWorkflow(wf); err != nil {
 		t.Fatal(err)
@@ -1935,7 +1935,7 @@ func TestRetryLegacySucceededRunAfterMainBotMissingSnapshot(t *testing.T) {
 	t.Cleanup(func() { s.Close() })
 	wf := domain.WorkflowDefinition{ID: "replay-succeeded", Name: "replay succeeded", SandboxProfileID: "test-native", Nodes: []domain.WorkflowNode{
 		{ID: "first", Name: "first", Type: "command", Command: "printf one > first.txt", ArtifactOutputs: []domain.ArtifactContract{{Name: "first", Path: "first.txt", MediaType: "text/plain", Required: true}}, MaxAttempts: 1},
-		{ID: "second", Name: "second", Type: "command", Command: "test -s .agentflow/inputs/first/first.txt && printf two > second.txt", ArtifactOutputs: []domain.ArtifactContract{{Name: "second", Path: "second.txt", Required: true}}, MaxAttempts: 1},
+		{ID: "second", Name: "second", Type: "command", Command: "test -s .museloop/inputs/first/first.txt && printf two > second.txt", ArtifactOutputs: []domain.ArtifactContract{{Name: "second", Path: "second.txt", Required: true}}, MaxAttempts: 1},
 	}, Edges: []domain.WorkflowEdge{{ID: "first-second", Source: "first", Target: "second", When: "success"}}}
 	if err := s.PutWorkflow(wf); err != nil {
 		t.Fatal(err)
@@ -2380,7 +2380,7 @@ func TestArtifactsAreVersionedAndMaterializedForDownstreamNode(t *testing.T) {
 	wf := domain.WorkflowDefinition{ID: "artifacts", Name: "artifact handoff", Version: 1, SandboxProfileID: "test-native",
 		Nodes: []domain.WorkflowNode{
 			{ID: "produce", Name: "produce", Type: "command", Command: "mkdir -p docs && printf '# Plan\\n\\naccepted\\n' > docs/plan.md", ArtifactOutputs: []domain.ArtifactContract{{Name: "plan", Path: "docs/plan.md", MediaType: "text/markdown", Required: true}}, MaxAttempts: 1},
-			{ID: "consume", Name: "consume", Type: "command", Command: "cat .agentflow/inputs/produce/plan.md", MaxAttempts: 1},
+			{ID: "consume", Name: "consume", Type: "command", Command: "cat .museloop/inputs/produce/plan.md", MaxAttempts: 1},
 		},
 		Edges: []domain.WorkflowEdge{{ID: "handoff", Source: "produce", Target: "consume", When: "success"}},
 	}
@@ -2693,8 +2693,8 @@ func TestRunUsesFrozenWorkflowSnapshotDuringConcurrentEdits(t *testing.T) {
 }
 
 func TestLoopBrowserVerificationControlsProvisioning(t *testing.T) {
-	t.Setenv("AGENTFLOW_BROWSER", "always")
-	t.Setenv("AGENTFLOW_CHROMIUM", filepath.Join(t.TempDir(), "missing-chromium"))
+	t.Setenv("MUSELOOP_BROWSER", "always")
+	t.Setenv("MUSELOOP_CHROMIUM", filepath.Join(t.TempDir(), "missing-chromium"))
 	s, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -3118,7 +3118,7 @@ func TestCollectArtifactsBestEffortKeepsWrittenReport(t *testing.T) {
 	}
 }
 
-func TestCollectRepositoryPatchSkipsQuotedAgentflowModuleCache(t *testing.T) {
+func TestCollectRepositoryPatchSkipsQuotedMuseLoopModuleCache(t *testing.T) {
 	t.Parallel()
 	workspace := t.TempDir()
 	for _, args := range [][]string{{"init", "-b", "master"}, {"config", "user.email", "test@example.com"}, {"config", "user.name", "Test"}} {
@@ -3138,10 +3138,10 @@ func TestCollectRepositoryPatchSkipsQuotedAgentflowModuleCache(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(workspace, ".git", "agentflow-baseline"), bytes.TrimSpace(head), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(workspace, ".git", "museloop-baseline"), bytes.TrimSpace(head), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	modDoc := filepath.Join(workspace, ".agentflow", "private-home", "codebuddy", "go", "pkg", "mod", "github.com", "tjfoc", "gmsm@v1.4.1", "API使用说明.md")
+	modDoc := filepath.Join(workspace, ".museloop", "private-home", "codebuddy", "go", "pkg", "mod", "github.com", "tjfoc", "gmsm@v1.4.1", "API使用说明.md")
 	if err := os.MkdirAll(filepath.Dir(modDoc), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -3160,7 +3160,7 @@ func TestCollectRepositoryPatchSkipsQuotedAgentflowModuleCache(t *testing.T) {
 	if !strings.Contains(text, "handler_skill_frontmatter_e2e_test.go") {
 		t.Fatalf("patch missing untracked test file:\n%s", text)
 	}
-	if strings.Contains(text, "使用说明") || strings.Contains(text, "gmsm") || strings.Contains(text, ".agentflow") {
+	if strings.Contains(text, "使用说明") || strings.Contains(text, "gmsm") || strings.Contains(text, ".museloop") {
 		t.Fatalf("module cache leaked into repository patch:\n%s", text)
 	}
 }
@@ -3185,7 +3185,7 @@ func TestCollectRepositoryPatchUsesNearerUpstreamAfterMerge(t *testing.T) {
 			t.Fatalf("git %v: %v: %s", args, err, output)
 		}
 	}
-	if output, err := exec.Command("git", "-C", source, "branch", "agentflow/integration").CombinedOutput(); err != nil {
+	if output, err := exec.Command("git", "-C", source, "branch", "museloop/integration").CombinedOutput(); err != nil {
 		t.Fatalf("branch integrate: %v: %s", err, output)
 	}
 	if output, err := exec.Command("git", "clone", "--bare", source, remote).CombinedOutput(); err != nil {
@@ -3203,14 +3203,14 @@ func TestCollectRepositoryPatchUsesNearerUpstreamAfterMerge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(work, ".git", "agentflow-baseline"), bytes.TrimSpace(oldBase), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(work, ".git", "museloop-baseline"), bytes.TrimSpace(oldBase), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
 	if err := os.WriteFile(filepath.Join(source, "upstream.go"), []byte("package app\nfunc Upstream() {}\n"+strings.Repeat("// padding\n", 2000)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if output, err := exec.Command("git", "-C", source, "checkout", "agentflow/integration").CombinedOutput(); err != nil {
+	if output, err := exec.Command("git", "-C", source, "checkout", "museloop/integration").CombinedOutput(); err != nil {
 		t.Fatalf("checkout integrate: %v: %s", err, output)
 	}
 	for _, args := range [][]string{{"add", "upstream.go"}, {"commit", "-m", "large integrate update"}} {
@@ -3218,7 +3218,7 @@ func TestCollectRepositoryPatchUsesNearerUpstreamAfterMerge(t *testing.T) {
 			t.Fatalf("git %v: %v: %s", args, err, output)
 		}
 	}
-	if output, err := exec.Command("git", "-C", source, "push", remote, "agentflow/integration").CombinedOutput(); err != nil {
+	if output, err := exec.Command("git", "-C", source, "push", remote, "museloop/integration").CombinedOutput(); err != nil {
 		t.Fatalf("push integrate: %v: %s", err, output)
 	}
 
@@ -3233,10 +3233,10 @@ func TestCollectRepositoryPatchUsesNearerUpstreamAfterMerge(t *testing.T) {
 			t.Fatalf("git %v: %v: %s", args, err, output)
 		}
 	}
-	if output, err := exec.Command("git", "-C", work, "fetch", "origin", "+refs/heads/agentflow/integration:refs/remotes/origin/agentflow/integration").CombinedOutput(); err != nil {
+	if output, err := exec.Command("git", "-C", work, "fetch", "origin", "+refs/heads/museloop/integration:refs/remotes/origin/museloop/integration").CombinedOutput(); err != nil {
 		t.Fatalf("fetch integrate: %v: %s", err, output)
 	}
-	if output, err := exec.Command("git", "-C", work, "merge", "--no-edit", "-m", "merge integrate", "origin/agentflow/integration").CombinedOutput(); err != nil {
+	if output, err := exec.Command("git", "-C", work, "merge", "--no-edit", "-m", "merge integrate", "origin/museloop/integration").CombinedOutput(); err != nil {
 		t.Fatalf("merge integrate: %v: %s", err, output)
 	}
 
@@ -3255,7 +3255,7 @@ func TestCollectRepositoryPatchUsesNearerUpstreamAfterMerge(t *testing.T) {
 
 func TestUnquoteGitLsFilesPathDecodesOctalChineseName(t *testing.T) {
 	t.Parallel()
-	want := ".agentflow/private-home/codebuddy/go/pkg/mod/github.com/tjfoc/gmsm@v1.4.1/API使用说明.md"
+	want := ".museloop/private-home/codebuddy/go/pkg/mod/github.com/tjfoc/gmsm@v1.4.1/API使用说明.md"
 	raw := quoteGitCStyle(want)
 	got := gitwork.UnquoteLsFilesPath(raw)
 	if got != want {
@@ -3367,7 +3367,7 @@ func TestExcludeFromRepositoryPatchDependencies(t *testing.T) {
 		".terraform/providers/registry.terraform.io/hashicorp/aws/5.0.0/terraform-provider-aws",
 		".terragrunt-cache/hash/main.tf",
 		// Internal & LOOP reports
-		".agentflow/temp.txt",
+		".museloop/temp.txt",
 		".codebuddy/rules.json",
 		"fix-plan.md",
 		"test-report.md",
@@ -3458,7 +3458,7 @@ func TestCollectRepositoryPatchExcludesMultiLanguageDependencies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(workspace, ".git", "agentflow-baseline"), bytes.TrimSpace(head), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(workspace, ".git", "museloop-baseline"), bytes.TrimSpace(head), 0o600); err != nil {
 		t.Fatal(err)
 	}
 

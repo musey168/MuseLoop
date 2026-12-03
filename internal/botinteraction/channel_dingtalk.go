@@ -1,7 +1,6 @@
 package botinteraction
 
 import (
-	"agentflow/internal/domain"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -9,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"museloop/internal/domain"
 	"net"
 	"net/http"
 	"net/url"

@@ -1,12 +1,12 @@
 package notification
 
 import (
-	"agentflow/internal/botinteraction"
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"context"
 	"encoding/json"
 	"errors"
+	"museloop/internal/botinteraction"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 	"net/http"
 	"net/http/httptest"
 	"testing"

@@ -339,7 +339,7 @@ test('MCP setup button copies HTTPS endpoint and new key without distinguishing 
   app.router.post('/api/auth/tokens', { token: 'af_live_secret', metadata: { id: 'tok-live' } });
   app.router.get('/api/auth/tokens', []);
   app.evaluate(`
-    window.__AGENTFLOW_APP_DOMAIN__='studio.example';
+    window.__MUSELOOP_APP_DOMAIN__='studio.example';
     state.currentUser={id:1,loginName:'alice',isGuest:false};
     state.accessTokensStatus='ready';state.accessTokens=[];state.revealedToken='';
     switchView('guide');

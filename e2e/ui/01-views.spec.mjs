@@ -15,7 +15,7 @@ const TITLES = {
 const CONDITIONAL = ['platform'];
 const ASSET_VIEWS = ['rules', 'skills', 'sandboxes'];
 const RETIRED = ['metrics', 'businessDomains', 'businessDomainManagement'];
-const projects = [process.env.AGENTFLOW_E2E_VIEW_PROJECT || 'welcome', null];
+const projects = [process.env.MUSELOOP_E2E_VIEW_PROJECT || 'welcome', null];
 
 test('legacy routes land on their replacements', async ({ page }) => {
   const errors = watchErrors(page);
@@ -28,7 +28,7 @@ test('legacy routes land on their replacements', async ({ page }) => {
   await page.goto('about:blank');
   await page.goto('/#/no-such-view');
   await expect(page.locator('#pageTitle')).toHaveText(TITLES.sops);
-  await page.evaluate(() => localStorage.removeItem('agentflow.activeView'));
+  await page.evaluate(() => localStorage.removeItem('museloop.activeView'));
   await page.goto('about:blank');
   await page.goto('/#/no-such-view');
   await expect(page.locator('#pageTitle')).toHaveText(TITLES.collaboration);
@@ -82,7 +82,7 @@ test('capability pages show their type tabs and 沙箱管理 shows none', async 
 for (const project of projects) {
   test(`every view renders cleanly (${project || 'e2e project'})`, async ({ page, identity }) => {
     const projectId = project || identity.projectId;
-    await page.addInitScript(id => localStorage.setItem('agentflow.activeProject', id), projectId);
+    await page.addInitScript(id => localStorage.setItem('museloop.activeProject', id), projectId);
     const errors = watchErrors(page);
     await page.goto('/#/collaboration');
     await expect(page.locator('#pageTitle')).toHaveText(TITLES.collaboration);

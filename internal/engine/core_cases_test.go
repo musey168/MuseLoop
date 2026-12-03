@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func cvEEngine(t *testing.T) (*Engine, *repo.Store) {
@@ -169,7 +169,7 @@ func TestExecutionTargetsAndTelemetryHelpers(t *testing.T) {
 		t.Fatal("repository-less run accepted")
 	}
 	command := bindExecutionTarget("pwd", targets[0])
-	if !strings.Contains(command, "AGENTFLOW_REPOSITORY_ID='one'") || !strings.Contains(command, "cd -- 'repos/one'") {
+	if !strings.Contains(command, "MUSELOOP_REPOSITORY_ID='one'") || !strings.Contains(command, "cd -- 'repos/one'") {
 		t.Fatal(command)
 	}
 	branched := domain.Run{Repositories: []domain.RepositoryContext{
@@ -182,17 +182,17 @@ func TestExecutionTargetsAndTelemetryHelpers(t *testing.T) {
 	if err != nil || len(runTargets) != 1 {
 		t.Fatalf("run targets = %+v %v", runTargets, err)
 	}
-	if command := bindExecutionTarget("true", runTargets[0]); !strings.Contains(command, "export AGENTFLOW_WORK_BRANCHES='one\tfeat\trelease/1.2\n.\tfeat\ttrunk'\n") {
+	if command := bindExecutionTarget("true", runTargets[0]); !strings.Contains(command, "export MUSELOOP_WORK_BRANCHES='one\tfeat\trelease/1.2\n.\tfeat\ttrunk'\n") {
 		t.Fatal(command)
 	}
 	repoTargets, err := executionTargets(branched, domain.ExecutionScopeRepositories)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if command := bindExecutionTarget("true", repoTargets[0]); !strings.Contains(command, "AGENTFLOW_WORK_BRANCH='feat'") || !strings.Contains(command, "AGENTFLOW_BASE_BRANCH='release/1.2'") {
+	if command := bindExecutionTarget("true", repoTargets[0]); !strings.Contains(command, "MUSELOOP_WORK_BRANCH='feat'") || !strings.Contains(command, "MUSELOOP_BASE_BRANCH='release/1.2'") {
 		t.Fatal(command)
 	}
-	if command := bindExecutionTarget("true", repoTargets[1]); !strings.Contains(command, "AGENTFLOW_WORK_BRANCH=''") {
+	if command := bindExecutionTarget("true", repoTargets[1]); !strings.Contains(command, "MUSELOOP_WORK_BRANCH=''") {
 		t.Fatal(command)
 	}
 	got, err := executeForTargets(run, domain.ExecutionScopeRepositories, func(target executionTarget) (string, error) {

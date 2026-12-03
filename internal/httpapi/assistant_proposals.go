@@ -11,8 +11,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
 )
 
 const (

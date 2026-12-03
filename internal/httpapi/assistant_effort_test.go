@@ -7,14 +7,14 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 )
 
 func TestAssistantEffortReachesNativeCLIAndPersists(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_MODELS", assistantChatDefaultModel)
+	t.Setenv("MUSELOOP_ASSISTANT_MODELS", assistantChatDefaultModel)
 	h, user := workbenchFixture(t)
 	_, calls := nativeCLIRecorder(t)
 	// calls counts conversation turns; keep model discovery off the fake CLI.
@@ -71,7 +71,7 @@ func TestAssistantEffortSessionPutPreservesAbsentValue(t *testing.T) {
 func TestAssistantEffortSessionRenameAfterCatalogChange(t *testing.T) {
 	const sessionID = "effort-historical"
 	const model = "deepseek-v4.1-flash"
-	t.Setenv("AGENTFLOW_ASSISTANT_MODELS", model)
+	t.Setenv("MUSELOOP_ASSISTANT_MODELS", model)
 	h, user := workbenchFixture(t)
 	nativeCLIRecorder(t)
 	stubCLIModelDiscovery(t)

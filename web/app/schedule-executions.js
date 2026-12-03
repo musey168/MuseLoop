@@ -276,7 +276,7 @@ function renderScheduleExecutions(){
   bindScheduleExecList(list);
   bindScheduleExecPager(pager);
   $('#scheduleExecFootnote').textContent=empty?'':lfT('列表保留每个任务最近 200 次执行；概览按全部执行统计，不受保留条数限制。Token 只计本次 AI 调用（含重试），不含下游 LOOP；缓存明细不重复计入总量。','The list keeps the latest 200 runs of each task; the overview counts every run regardless of that limit. Tokens cover only this run’s AI calls (retries included), not downstream LOOPs; cache details are not counted twice in the total.');
-  window.AgentFlowHarnessIcons?.hydrate(panel);
+  window.MuseLoopHarnessIcons?.hydrate(panel);
   if(focusKey){
     const host=focusKey==='execPage'?pager:list;
     [...host.querySelectorAll(`[data-${focusKey.replace(/[A-Z]/g,c=>`-${c.toLowerCase()}`)}]`)].find(el=>el.dataset[focusKey]===focusValue&&!el.disabled&&!el.closest('.schedule-row-menu'))?.focus();
@@ -379,7 +379,7 @@ function scheduleJobTraceActionsHTML(job){
 function bindScheduleJobTraceActions(list){
   bindScheduleTraceButtons(list);
   list?.querySelectorAll('[data-schedule-history]').forEach(b=>b.onclick=()=>openScheduleExecutions(b.dataset.scheduleHistory));
-  window.AgentFlowHarnessIcons?.hydrate(list);
+  window.MuseLoopHarnessIcons?.hydrate(list);
 }
 function openScheduleExecutions(jobId=''){
   scheduleExecJobFilter=jobId||'';

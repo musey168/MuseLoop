@@ -8,7 +8,7 @@
 # 2. runs ./local.sh all with Chromium JS coverage enabled;
 # 3. route coverage = routes hit in the platform access log / all routes;
 # 4. web/ coverage = webtest/ unit coverage merged with the e2e browser coverage.
-# Thresholds: AGENTFLOW_E2E_ROUTE_MIN and AGENTFLOW_E2E_WEB_MIN (default 85).
+# Thresholds: MUSELOOP_E2E_ROUTE_MIN and MUSELOOP_E2E_WEB_MIN (default 85).
 # The pull-request route gate runs in the platform browser job against that
 # job's access log. This script still reruns the full local suite.
 set -uo pipefail
@@ -16,16 +16,16 @@ cd "$(dirname "$0")/.."
 E2E_DIR=$(pwd)
 ROOT=$(cd .. && pwd)
 OUT="$E2E_DIR/test-results"
-ROUTE_MIN=${AGENTFLOW_E2E_ROUTE_MIN:-85}
-WEB_MIN=${AGENTFLOW_E2E_WEB_MIN:-85}
+ROUTE_MIN=${MUSELOOP_E2E_ROUTE_MIN:-85}
+WEB_MIN=${MUSELOOP_E2E_WEB_MIN:-85}
 mkdir -p "$OUT"
 
 status=0
 if [ "${1:-}" != --no-run ]; then
-  (cd "$ROOT" && AGENTFLOW_ROUTES_OUT="$OUT/routes.json" go test ./internal/httpapi/ -run '^TestRouteInventoryExport$' -count=1) || exit 1
+  (cd "$ROOT" && MUSELOOP_ROUTES_OUT="$OUT/routes.json" go test ./internal/httpapi/ -run '^TestRouteInventoryExport$' -count=1) || exit 1
   [ -d node_modules/@playwright/test ] || npm ci --no-audit --no-fund || exit 1
   rm -rf "$OUT/web-coverage" "$OUT/platform.log"
-  AGENTFLOW_E2E_JS_COVERAGE=1 AGENTFLOW_E2E_PLATFORM_LOG="$OUT/platform.log" ./local.sh all || status=1
+  MUSELOOP_E2E_JS_COVERAGE=1 MUSELOOP_E2E_PLATFORM_LOG="$OUT/platform.log" ./local.sh all || status=1
 fi
 
 echo "== e2e route coverage"

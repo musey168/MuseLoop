@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func TestGenericSOPCopyUsesPersonalDefaultForUnpinnedRoles(t *testing.T) {
@@ -341,12 +341,12 @@ func TestSOPExecutorDefaultForBaselinePreviewAndProjectRole(t *testing.T) {
 	baselineFlow := domain.WorkflowDefinition{ID: BaselineAlignWorkflowID, Nodes: []domain.WorkflowNode{
 		{ID: "resolve", Type: "agent", AgentID: baseline.ID},
 	}}
-	t.Setenv("AGENTFLOW_BASELINE_ALIGN_EXECUTOR", "")
+	t.Setenv("MUSELOOP_BASELINE_ALIGN_EXECUTOR", "")
 	requirements, err := e.SOPExecutorRequirements(baselineFlow, 1, "demo")
 	if err != nil || len(requirements) != 1 || requirements[0].Kind != "codex" || !requirements[0].Configured {
 		t.Fatalf("baseline preflight = %+v, %v", requirements, err)
 	}
-	t.Setenv("AGENTFLOW_BASELINE_ALIGN_EXECUTOR", "claude")
+	t.Setenv("MUSELOOP_BASELINE_ALIGN_EXECUTOR", "claude")
 	requirements, err = e.SOPExecutorRequirements(baselineFlow, 1, "demo")
 	if err != nil || len(requirements) != 1 || requirements[0].Kind != "claude-code" {
 		t.Fatalf("baseline override = %+v, %v", requirements, err)

@@ -1,23 +1,23 @@
 package httpapi
 
 import (
-	"agentflow/internal/knowledge"
 	"context"
 	"encoding/json"
 	"errors"
+	"museloop/internal/knowledge"
 	"strings"
 	"sync"
 	"time"
 
-	"agentflow/internal/application"
-	"agentflow/internal/domain"
-	"agentflow/internal/mcpclient"
-	"agentflow/internal/mcpserver"
+	"museloop/internal/application"
+	"museloop/internal/domain"
+	"museloop/internal/mcpclient"
+	"museloop/internal/mcpserver"
 )
 
 const (
 	agentToolCatalogTTL     = 60 * time.Second
-	agentToolSessionMCPName = "agentflow_session"
+	agentToolSessionMCPName = "museloop_session"
 )
 
 var (
@@ -82,7 +82,7 @@ func sanitizeAgentToolNamespace(id, name string) string {
 		out = strings.ReplaceAll(out, "__", "_")
 	}
 	switch out {
-	case "", "tapd", "gongfeng", "agentflow":
+	case "", "tapd", "gongfeng", "museloop":
 		return "mcp"
 	default:
 		return out
@@ -121,7 +121,7 @@ func agentToolKindAllowlist(mode AgentToolMode, kind string) map[string]bool {
 }
 
 func agentToolKindAllowlistNames(mode AgentToolMode, kind string) []string {
-	if mode == AgentToolScheduled && kind != "agentflow" {
+	if mode == AgentToolScheduled && kind != "museloop" {
 		return nil
 	}
 	switch kind {
@@ -144,15 +144,15 @@ func agentToolKindAllowlistNames(mode AgentToolMode, kind string) []string {
 			)
 		}
 		return names
-	case "agentflow":
+	case "museloop":
 		if mode == AgentToolClarify {
 			return []string{"issues_get", "issues_list", "repositories_get", "projects_get"}
 		}
 		if mode == AgentToolAssistant {
-			return agentflowAssistantReadToolNames()
+			return museloopAssistantReadToolNames()
 		}
 		if mode == AgentToolScheduled {
-			return agentflowScheduledToolNames()
+			return museloopScheduledToolNames()
 		}
 		return nil
 	default:
@@ -160,7 +160,7 @@ func agentToolKindAllowlistNames(mode AgentToolMode, kind string) []string {
 	}
 }
 
-func agentflowNoisyTool(name string) bool {
+func museloopNoisyTool(name string) bool {
 	switch name {
 	case "health_get", "capabilities_get", "openapi_get", "bootstrap_get", "observability_spec_get", "analytics_get", "workflow_metrics_get":
 		return true
@@ -173,10 +173,10 @@ func agentflowNoisyTool(name string) bool {
 	}
 }
 
-func agentflowAssistantReadToolNames() []string {
+func museloopAssistantReadToolNames() []string {
 	var names []string
 	for _, op := range application.PublicOperations() {
-		if !op.ReadOnly || agentflowNoisyTool(op.Name) {
+		if !op.ReadOnly || museloopNoisyTool(op.Name) {
 			continue
 		}
 		names = append(names, op.Name)
@@ -184,15 +184,15 @@ func agentflowAssistantReadToolNames() []string {
 	return names
 }
 
-// agentflowAssistantWriteToolNames 返回审批模式放行直连的平台写入工具：
+// museloopAssistantWriteToolNames 返回审批模式放行直连的平台写入工具：
 // assisted 提供写入工具并在执行前审查；auto 直接执行。
-func agentflowAssistantWriteToolNames(exec assistantExecMode) []string {
+func museloopAssistantWriteToolNames(exec assistantExecMode) []string {
 	if !exec.AutoWrite {
 		return nil
 	}
 	var names []string
 	for _, op := range application.PublicOperations() {
-		if op.ReadOnly || agentflowNoisyTool(op.Name) {
+		if op.ReadOnly || museloopNoisyTool(op.Name) {
 			continue
 		}
 		if exec.ConfirmDangerous && assistantRiskyToolName(op.Name) {
@@ -207,7 +207,7 @@ func agentflowAssistantWriteToolNames(exec assistantExecMode) []string {
 // 只读工具始终可用，写入工具按审批模式放行（与目录生成一致）。
 func assistantPlatformToolAllowed(exec assistantExecMode, name string) bool {
 	op, ok := assistantPublicOperations[name]
-	if !ok || agentflowNoisyTool(name) {
+	if !ok || museloopNoisyTool(name) {
 		return false
 	}
 	if op.ReadOnly {
@@ -219,10 +219,10 @@ func assistantPlatformToolAllowed(exec assistantExecMode, name string) bool {
 	return !exec.ConfirmDangerous || !assistantRiskyToolName(name)
 }
 
-func agentflowScheduledToolNames() []string {
+func museloopScheduledToolNames() []string {
 	var names []string
 	for _, op := range application.PublicOperations() {
-		if agentflowNoisyTool(op.Name) {
+		if museloopNoisyTool(op.Name) {
 			continue
 		}
 		names = append(names, op.Name)
@@ -244,7 +244,7 @@ func agentToolNameAllowed(mode AgentToolMode, kind, tool string) bool {
 	}
 	// Conversations and scheduled tasks see every tool of the project's MCPs;
 	// a write follows the conversation's approval mode at call time.
-	if (mode == AgentToolScheduled || mode == AgentToolAssistant) && kind != "agentflow" {
+	if (mode == AgentToolScheduled || mode == AgentToolAssistant) && kind != "museloop" {
 		return true
 	}
 	if allowed := agentToolKindAllowlist(mode, kind); len(allowed) > 0 {
@@ -283,7 +283,7 @@ func (h *agentToolGateway) buildCatalog(ctx context.Context, session *AgentToolS
 				continue
 			}
 			kind := classifyClarifyMCP(server)
-			if kind == "agentflow" {
+			if kind == "museloop" {
 				continue
 			}
 			prefix := kind
@@ -362,11 +362,11 @@ func (h *agentToolGateway) buildCatalog(ctx context.Context, session *AgentToolS
 		}
 	}
 	if session.Mode == AgentToolAssistant || session.Mode == AgentToolClarify || session.Mode == AgentToolScheduled {
-		for _, name := range agentToolKindAllowlistNames(session.Mode, "agentflow") {
+		for _, name := range agentToolKindAllowlistNames(session.Mode, "museloop") {
 			if session.Mode == AgentToolScheduled && session.ExecMode.DeferSOP && assistantDeferredSOPTool(name) {
 				continue
 			}
-			ns := namespaceAgentTool("agentflow", name)
+			ns := namespaceAgentTool("museloop", name)
 			if seen[ns] {
 				continue
 			}
@@ -380,7 +380,7 @@ func (h *agentToolGateway) buildCatalog(ctx context.Context, session *AgentToolS
 				Name:         ns,
 				Description:  op.Description + " (" + op.Method + " " + op.Path + ")",
 				InputSchema:  schema,
-				Kind:         "agentflow",
+				Kind:         "museloop",
 				UpstreamName: name,
 			})
 		}
@@ -388,8 +388,8 @@ func (h *agentToolGateway) buildCatalog(ctx context.Context, session *AgentToolS
 	// assisted 的每项写入在执行入口审查；auto 直接执行。
 	// confirm 模式目录里没有写工具，模型只能提交草稿。
 	if session.Mode == AgentToolAssistant {
-		for _, name := range agentflowAssistantWriteToolNames(session.ExecMode) {
-			ns := namespaceAgentTool("agentflow", name)
+		for _, name := range museloopAssistantWriteToolNames(session.ExecMode) {
+			ns := namespaceAgentTool("museloop", name)
 			if seen[ns] {
 				continue
 			}
@@ -407,7 +407,7 @@ func (h *agentToolGateway) buildCatalog(ctx context.Context, session *AgentToolS
 				Name:         ns,
 				Description:  writePolicy + op.Description + " (" + op.Method + " " + op.Path + ")",
 				InputSchema:  schema,
-				Kind:         "agentflow",
+				Kind:         "museloop",
 				UpstreamName: name,
 			})
 		}
@@ -611,10 +611,10 @@ func sopDesignerCatalog(session *AgentToolSession) []agentToolDescriptor {
 		}
 		schema, _ := json.Marshal(platformToolInputSchema(op))
 		out = append(out, agentToolDescriptor{
-			Name:         namespaceAgentTool("agentflow", name),
+			Name:         namespaceAgentTool("museloop", name),
 			Description:  op.Description + " (" + op.Method + " " + op.Path + ")",
 			InputSchema:  schema,
-			Kind:         "agentflow",
+			Kind:         "museloop",
 			UpstreamName: name,
 		})
 	}

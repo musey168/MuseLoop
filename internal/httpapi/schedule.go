@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/cronexpr"
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/schedule"
+	"museloop/internal/cronexpr"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/schedule"
 
 	"github.com/gin-gonic/gin"
 )
@@ -620,7 +620,7 @@ func (h *scheduleHandlers) startBaselineAlignRun(job domain.ScheduleJob, repo do
 %s`, repo.Name, integ, def, files, def, def, def, blocksMD)
 	ctx := scheduledRepositoryContext(repo)
 	ctx.AlignOnly = true
-	ctx.WorkBranch = "agentflow/align-default"
+	ctx.WorkBranch = "museloop/align-default"
 	run, err := h.engine.StartWithExecutionContext(engine.BaselineAlignWorkflowID, input, ctx, domain.TelemetryContext{
 		ProjectID:         repo.ProjectID,
 		ResponsibleUserID: responsibleUserID,

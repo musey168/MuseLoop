@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // DiscoverRunnerLoginModels uses the same login source as a conversation,

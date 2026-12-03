@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestMain(m *testing.M) {
@@ -115,7 +115,7 @@ func TestMCPCallRequiresPersonalCredentialAtCallTime(t *testing.T) {
 func TestBindMCPWritesWorkspaceBinWithoutPATH(t *testing.T) {
 	workspace := t.TempDir()
 	sb := &localSandbox{workspace: workspace, environment: map[string]string{"PATH": "/usr/bin"}}
-	command := CommandSpec{Argv: []string{"sh", "-lc", "agentflow mcp list"}, CredentialBindings: []CredentialBinding{BindMCP}}
+	command := CommandSpec{Argv: []string{"sh", "-lc", "museloop mcp list"}, CredentialBindings: []CredentialBinding{BindMCP}}
 	bound, err := bindCommand(t.Context(), sb, workspace, command, RunCredentials{MCPServers: []domain.MCPServerDefinition{{
 		ID: "tapd", Name: "TAPD", Transport: "http", URL: "https://example.com/tapd",
 	}}})
@@ -125,18 +125,18 @@ func TestBindMCPWritesWorkspaceBinWithoutPATH(t *testing.T) {
 	if _, ok := bound.environment["PATH"]; ok {
 		t.Fatalf("local unisolated MCP bind must not rewrite PATH, got %q", bound.environment["PATH"])
 	}
-	helper := filepath.Join(workspace, ".agentflow", "runtime", "bin", "agentflow")
+	helper := filepath.Join(workspace, ".museloop", "runtime", "bin", "museloop")
 	if _, err := os.Stat(helper); err != nil {
 		t.Fatal(err)
 	}
 	if bound.environment[mcpCallBinEnv] != helper {
-		t.Fatalf("AGENTFLOW_BIN = %q want %q", bound.environment[mcpCallBinEnv], helper)
+		t.Fatalf("MUSELOOP_BIN = %q want %q", bound.environment[mcpCallBinEnv], helper)
 	}
 	if bound.environment[mcpCallConfigEnv] == "" {
 		t.Fatal("missing MCP config env")
 	}
-	if len(bound.Argv) < 3 || !strings.Contains(bound.Argv[2], "agentflow()") {
-		t.Fatalf("local shell should define agentflow function, argv=%v", bound.Argv)
+	if len(bound.Argv) < 3 || !strings.Contains(bound.Argv[2], "museloop()") {
+		t.Fatalf("local shell should define museloop function, argv=%v", bound.Argv)
 	}
 	raw, err := os.ReadFile(bound.environment[mcpCallConfigEnv])
 	if err != nil {
@@ -164,7 +164,7 @@ func TestProcessSandboxMCPCallUsesAbsoluteManagedLauncher(t *testing.T) {
 	if err := json.Unmarshal(raw, &cfg); err != nil {
 		t.Fatal(err)
 	}
-	want := filepath.Join(workspace, ".agentflow", "mcp-runtime", "replace-batch", "launch")
+	want := filepath.Join(workspace, ".museloop", "mcp-runtime", "replace-batch", "launch")
 	if len(cfg.Servers) != 1 || cfg.Servers[0].Command != want || cfg.Servers[0].CWD != "" || len(cfg.Servers[0].Args) != 0 {
 		t.Fatalf("managed stdio config = %#v, want command %q", cfg.Servers, want)
 	}
@@ -201,12 +201,12 @@ func captureMCPCall(t *testing.T, args []string) (string, string, int) {
 
 func TestHookScriptCanCallMCP(t *testing.T) {
 	workspace := t.TempDir()
-	configRoot := filepath.Join(workspace, ".agentflow", "config", "reviewer")
+	configRoot := filepath.Join(workspace, ".museloop", "config", "reviewer")
 	if err := os.MkdirAll(configRoot, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	hook := domain.AgentHook{ID: "audit", Event: "Stop", Language: "shell", Script: "agentflow mcp list > hook-mcp.json\n"}
-	compiled, err := materializeAgentHooks(workspace, configRoot, ".agentflow/reviewer", "codebuddy", []domain.AgentHook{hook})
+	hook := domain.AgentHook{ID: "audit", Event: "Stop", Language: "shell", Script: "museloop mcp list > hook-mcp.json\n"}
+	compiled, err := materializeAgentHooks(workspace, configRoot, ".museloop/reviewer", "codebuddy", []domain.AgentHook{hook})
 	if err != nil || len(compiled) != 1 {
 		t.Fatalf("compile hook: %v %#v", err, compiled)
 	}
@@ -240,8 +240,8 @@ func TestMCPCallPreambleDoesNotRewriteProviderOrPythonConfig(t *testing.T) {
 			t.Fatalf("non-shell arguments modified: %v", got)
 		}
 	}
-	got, injected := injectShellPreamble([]string{"/bin/bash", "-lc", "agentflow mcp list"}, localMCPCallPreamble)
-	if !injected || !strings.Contains(got[2], "agentflow()") {
+	got, injected := injectShellPreamble([]string{"/bin/bash", "-lc", "museloop mcp list"}, localMCPCallPreamble)
+	if !injected || !strings.Contains(got[2], "museloop()") {
 		t.Fatal("shell helper was not installed")
 	}
 }

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func TestMaterializeClarifyRepoCreatesRealTree(t *testing.T) {
@@ -191,7 +191,7 @@ func TestExecuteClarifyRebuildsSessionFromHistory(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
-			t.Setenv("AGENTFLOW_CLARIFY_SESSION_DIR", filepath.Join(root, "sessions"))
+			t.Setenv("MUSELOOP_CLARIFY_SESSION_DIR", filepath.Join(root, "sessions"))
 			s, err := repo.OpenTest()
 			if err != nil {
 				t.Fatal(err)
@@ -209,7 +209,7 @@ func TestExecuteClarifyRebuildsSessionFromHistory(t *testing.T) {
 				mustWriteClarifyFile(t, filepath.Join(clarifyCLIHome(13), ".codebuddy", "projects", "old-workspace", "old-session.jsonl"), "old conversation")
 			}
 			bin := filepath.Join(root, "codebuddy")
-			t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
+			t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
 			script := `#!/bin/sh
 for arg in "$@"; do printf '%s\n' "$arg"; done >> '` + filepath.Join(root, "args") + `'
 printf '%s\n' 'END_CALL' >> '` + filepath.Join(root, "args") + `'

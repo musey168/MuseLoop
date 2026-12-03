@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
 	"github.com/gin-gonic/gin"
+	"museloop/internal/domain"
 )
 
 // A synchronous shared turn has no live stream, but it is just as alive while

@@ -9,16 +9,16 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func openPassTestStore(t *testing.T) *repo.Store {
 	t.Helper()
-	if dsn := strings.TrimSpace(os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")); dsn != "" {
+	if dsn := strings.TrimSpace(os.Getenv("MUSELOOP_TEST_MYSQL_DSN")); dsn != "" {
 		s, err := repo.Open(dsn)
 		if err != nil {
 			t.Fatalf("open mysql: %v", err)

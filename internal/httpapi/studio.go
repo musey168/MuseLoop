@@ -37,14 +37,14 @@ func stampStudioIndex(static fs.FS, raw []byte) []byte {
 		sum := sha256.Sum256(body)
 		return sub[1] + sub[2] + "?v=" + hex.EncodeToString(sum[:8]) + sub[4]
 	})
-	domain := strings.TrimSpace(os.Getenv("AGENTFLOW_APP_DOMAIN"))
+	domain := strings.TrimSpace(os.Getenv("MUSELOOP_APP_DOMAIN"))
 	if domain == "" {
 		domain = strings.TrimSpace(os.Getenv("APP_DOMAIN"))
 	}
 	// A meta tag, not an inline script: the CSP is script-src 'self', so an
 	// inline assignment would be blocked. app.js copies it onto window.
 	if domain != "" && strings.Contains(html, "</head>") {
-		tag := fmt.Sprintf(`<meta name="agentflow-app-domain" content="%s"></head>`, htmlpkg.EscapeString(domain))
+		tag := fmt.Sprintf(`<meta name="museloop-app-domain" content="%s"></head>`, htmlpkg.EscapeString(domain))
 		html = strings.Replace(html, "</head>", tag, 1)
 	}
 	if version := studioVersion(); version != "" {
@@ -60,14 +60,14 @@ func stampStudioIndex(static fs.FS, raw []byte) []byte {
 }
 
 func studioVersion() string {
-	if version := strings.TrimSpace(os.Getenv("LOOPFORGE_RELEASE_VERSION")); studioReleaseVersion.MatchString(version) {
+	if version := strings.TrimSpace(os.Getenv("MUSELOOP_RELEASE_VERSION")); studioReleaseVersion.MatchString(version) {
 		return version
 	}
 	return ""
 }
 
 func studioBuildDate() string {
-	if date, err := time.Parse(time.DateOnly, strings.TrimSpace(os.Getenv("LOOPFORGE_BUILD_DATE"))); err == nil {
+	if date, err := time.Parse(time.DateOnly, strings.TrimSpace(os.Getenv("MUSELOOP_BUILD_DATE"))); err == nil {
 		return date.Format(time.DateOnly)
 	}
 	if info, ok := debug.ReadBuildInfo(); ok {
@@ -83,7 +83,7 @@ func studioBuildDate() string {
 	return ""
 }
 
-// defaultBuildCommitFile is written by docker build from the LOOPFORGE_COMMIT
+// defaultBuildCommitFile is written by docker build from the MUSELOOP_COMMIT
 // build-arg, or from git HEAD when none was passed.
 const defaultBuildCommitFile = "/app/loopforge-commit"
 
@@ -104,10 +104,10 @@ func buildCommit() (short, full string) {
 }
 
 func commitSource() string {
-	if raw := strings.TrimSpace(os.Getenv("LOOPFORGE_COMMIT")); raw != "" {
+	if raw := strings.TrimSpace(os.Getenv("MUSELOOP_COMMIT")); raw != "" {
 		return raw
 	}
-	path := strings.TrimSpace(os.Getenv("LOOPFORGE_COMMIT_FILE"))
+	path := strings.TrimSpace(os.Getenv("MUSELOOP_COMMIT_FILE"))
 	if path == "" {
 		path = defaultBuildCommitFile
 	}

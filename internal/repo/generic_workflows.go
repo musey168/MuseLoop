@@ -1,6 +1,6 @@
 package repo
 
-import "agentflow/internal/domain"
+import "museloop/internal/domain"
 
 // GenericBackendDeliveryWorkflowID is the stable identifier of the platform
 // backend delivery LOOP stored in generic_templates.

@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitegress"
+	"museloop/internal/domain"
+	"museloop/internal/gitegress"
 )
 
 func TestGitHTTPCredentialsSettings(t *testing.T) {
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_API_BASE", "https://git.internal.example/api/v3")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_API_BASE", "https://git.internal.example/api/v3")
 	f := cvBNewHTTPFixture(t)
 	endpoint := fmt.Sprintf("/api/users/%d/git-http-credentials", f.user.ID)
 	const secret = "ghp_settings_secret_value"

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { setupModelKeys } from '../setup-model-keys.mjs';
 
 const base = 'http://127.0.0.1:8090';
-const passwordEnv = 'LOOPFORGE_TEST_MODEL_KEYS_FIXTURE_PASSWORD';
+const passwordEnv = 'MUSELOOP_TEST_MODEL_KEYS_FIXTURE_PASSWORD';
 const password = 'fixture-password';
 
 function configFile(t, contents) {
@@ -64,7 +64,7 @@ test('updates each test account with its own model keys, CodeBuddy edition, and 
     if (options.method === 'PUT') return Response.json({});
     const id = users[body.login];
     return Response.json({ user: { id, loginName: body.login } }, {
-      headers: { 'Set-Cookie': `agentflow_user=session-${id}; Path=/; HttpOnly` },
+      headers: { 'Set-Cookie': `museloop_user=session-${id}; Path=/; HttpOnly` },
     });
   });
 
@@ -72,18 +72,18 @@ test('updates each test account with its own model keys, CodeBuddy edition, and 
   assert.deepEqual(requests, [
     ['POST', base + '/api/auth/password', undefined, { login: 'e2e-models', password }],
     ['POST', base + '/api/auth/password', undefined, { login: 'e2e-codebuddy-cn', password }],
-    ['PUT', base + '/api/users/41/credentials', 'agentflow_user=session-41', {
+    ['PUT', base + '/api/users/41/credentials', 'museloop_user=session-41', {
       codeBuddyApiKey: 'fake-ioa', codeBuddyInternetEnvironment: 'ioa', claudeCodeApiKey: 'fake-claude',
       agentCliCredentials: {
         dsh: { apiKey: 'fake-dsh' }, cursor: { apiKey: 'fake-cursor' },
         kimi: { apiKey: 'fake-kimi' }, zcode: { apiKey: 'fake-zcode' },
       },
     }],
-    ['GET', base + '/api/users/41/git-http-credentials', 'agentflow_user=session-41', undefined],
-    ['PUT', base + '/api/users/41/git-http-credentials', 'agentflow_user=session-41', {
+    ['GET', base + '/api/users/41/git-http-credentials', 'museloop_user=session-41', undefined],
+    ['PUT', base + '/api/users/41/git-http-credentials', 'museloop_user=session-41', {
       host: 'github.com', name: 'GitHub E2E', platform: 'github', token: 'fake-github-token',
     }],
-    ['PUT', base + '/api/users/42/credentials', 'agentflow_user=session-42', {
+    ['PUT', base + '/api/users/42/credentials', 'museloop_user=session-42', {
       codeBuddyApiKey: 'fake-cn', codeBuddyInternetEnvironment: 'internal', codexApiKey: 'fake-codex',
     }],
   ]);
@@ -103,11 +103,11 @@ test('imports a GitHub-only token and replaces an existing credential by ID', as
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     if (url === base + '/api/auth/password') {
       return Response.json({ user: { id: 43, loginName: login } }, {
-        headers: { 'Set-Cookie': 'agentflow_user=session-43; Path=/' },
+        headers: { 'Set-Cookie': 'museloop_user=session-43; Path=/' },
       });
     }
     assert.equal(url, path);
-    assert.equal(options.headers.Cookie, 'agentflow_user=session-43');
+    assert.equal(options.headers.Cookie, 'museloop_user=session-43');
     requests.push([options.method, options.body === undefined ? undefined : JSON.parse(options.body)]);
     return Response.json(credentials);
   });
@@ -154,7 +154,7 @@ test('a failed login blocks every save and reports only the HTTP status', async 
     const { login } = JSON.parse(body);
     if (login !== 'e2e-models') return new Response('fake-secret-in-error', { status: 401 });
     return Response.json({ user: { id: 41, loginName: login } }, {
-      headers: { 'Set-Cookie': 'agentflow_user=session-41; Path=/' },
+      headers: { 'Set-Cookie': 'museloop_user=session-41; Path=/' },
     });
   });
   await assert.rejects(setupModelKeys(file, base), {

@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Workspace file access: pages the Agent opens as file:// are served to the

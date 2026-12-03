@@ -8,18 +8,18 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
-	"agentflow/internal/gongfeng"
-	"agentflow/internal/repo"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
+	"museloop/internal/gongfeng"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 )
 
 func TestGongfengOAuthCallbackStoresGrant(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	t.Setenv("AGENTFLOW_PREVIEW_LOCAL_LOGIN", "")
-	t.Setenv("AGENTFLOW_LOCAL_LOGIN_USER", "")
+	t.Setenv("MUSELOOP_PREVIEW_LOCAL_LOGIN", "")
+	t.Setenv("MUSELOOP_LOCAL_LOGIN_USER", "")
 	st, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -48,12 +48,12 @@ func TestGongfengOAuthCallbackStoresGrant(t *testing.T) {
 		}
 	}))
 	t.Cleanup(srv.Close)
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_CLIENT_ID", "app-id")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_CLIENT_SECRET", "app-secret")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_REDIRECT_URI", "http://127.0.0.1:18767/api/auth/gongfeng/callback")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_TOKEN_URL", srv.URL+"/token")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_API_BASE", srv.URL+"/api/v3")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_AUTHORIZE_URL", srv.URL+"/authorize")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_CLIENT_ID", "app-id")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_CLIENT_SECRET", "app-secret")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_REDIRECT_URI", "http://127.0.0.1:18767/api/auth/gongfeng/callback")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_TOKEN_URL", srv.URL+"/token")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_API_BASE", srv.URL+"/api/v3")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_AUTHORIZE_URL", srv.URL+"/authorize")
 
 	state, err := signGongfengOAuthState(gongfengOAuthState{UserID: user.ID, Exp: time.Now().Add(time.Minute).Unix(), Nonce: "n"}, "oauth-test-secret")
 	if err != nil {
@@ -107,9 +107,9 @@ func TestGongfengOAuthCallbackStoresGrant(t *testing.T) {
 }
 
 func TestGongfengOAuthStartRedirects(t *testing.T) {
-	t.Setenv("AGENTFLOW_GONGFENG_HOST", "git.example.com")
+	t.Setenv("MUSELOOP_GONGFENG_HOST", "git.example.com")
 	gin.SetMode(gin.TestMode)
-	t.Setenv("AGENTFLOW_PREVIEW_LOCAL_LOGIN", "")
+	t.Setenv("MUSELOOP_PREVIEW_LOCAL_LOGIN", "")
 	st, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -121,10 +121,10 @@ func TestGongfengOAuthStartRedirects(t *testing.T) {
 	user, _ := st.UserByLoginName("example-owner")
 	client := auth.NewClient(auth.Config{SessionSecret: "oauth-test-secret"})
 	h := authHandlers{deps: &deps{repo: st, authClient: client}}
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_CLIENT_ID", "app-id")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_CLIENT_SECRET", "app-secret")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_REDIRECT_URI", "http://127.0.0.1:18767/api/auth/gongfeng/callback")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_AUTHORIZE_URL", "https://git.example.com/oauth/authorize")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_CLIENT_ID", "app-id")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_CLIENT_SECRET", "app-secret")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_REDIRECT_URI", "http://127.0.0.1:18767/api/auth/gongfeng/callback")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_AUTHORIZE_URL", "https://git.example.com/oauth/authorize")
 
 	signed, err := client.SignUser(&auth.User{ID: user.ID, LoginName: user.LoginName, AuthTime: time.Now().UTC()})
 	if err != nil {
@@ -148,11 +148,11 @@ func TestGongfengOAuthStartRedirects(t *testing.T) {
 // land on a page telling it to sign in, and the settings page must be able to
 // tell whether the server has a Gongfeng application at all.
 func TestGongfengOAuthEntryPointsThroughAuthMiddleware(t *testing.T) {
-	t.Setenv("AGENTFLOW_GONGFENG_HOST", "git.example.com")
+	t.Setenv("MUSELOOP_GONGFENG_HOST", "git.example.com")
 	gin.SetMode(gin.TestMode)
-	t.Setenv("AGENTFLOW_PREVIEW_LOCAL_LOGIN", "")
-	t.Setenv("AGENTFLOW_LOCAL_LOGIN_USER", "")
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_PREVIEW_LOCAL_LOGIN", "")
+	t.Setenv("MUSELOOP_LOCAL_LOGIN_USER", "")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	st, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -182,15 +182,15 @@ func TestGongfengOAuthEntryPointsThroughAuthMiddleware(t *testing.T) {
 		router.ServeHTTP(rec, req)
 		return rec
 	}
-	for _, key := range []string{"AGENTFLOW_GONGFENG_OAUTH_CLIENT_ID", "AGENTFLOW_GONGFENG_OAUTH_CLIENT_SECRET", "AGENTFLOW_GONGFENG_OAUTH_REDIRECT_URI"} {
+	for _, key := range []string{"MUSELOOP_GONGFENG_OAUTH_CLIENT_ID", "MUSELOOP_GONGFENG_OAUTH_CLIENT_SECRET", "MUSELOOP_GONGFENG_OAUTH_REDIRECT_URI"} {
 		t.Setenv(key, "")
 	}
 	if rec := get("/api/auth/gongfeng", true); rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"enabled":false,"host":"git.example.com"}` {
 		t.Fatalf("unconfigured status = %d %s", rec.Code, rec.Body.String())
 	}
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_CLIENT_ID", "app-id")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_CLIENT_SECRET", "app-secret")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_REDIRECT_URI", "http://127.0.0.1:18767/api/auth/gongfeng/callback")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_CLIENT_ID", "app-id")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_CLIENT_SECRET", "app-secret")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_REDIRECT_URI", "http://127.0.0.1:18767/api/auth/gongfeng/callback")
 	if rec := get("/api/auth/gongfeng", true); rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"enabled":true,"host":"git.example.com"}` {
 		t.Fatalf("configured status = %d %s", rec.Code, rec.Body.String())
 	}
@@ -208,10 +208,10 @@ func TestGongfengOAuthEntryPointsThroughAuthMiddleware(t *testing.T) {
 
 func TestGongfengOAuthReturnURLKeepsRedirectOrigin(t *testing.T) {
 	for redirect, want := range map[string]string{
-		"https://agentflow.example.com/api/auth/gongfeng/callback?x=1": "https://agentflow.example.com/gongfeng-oauth-done.html",
-		"http://127.0.0.1:8080/api/auth/gongfeng/callback":             "http://127.0.0.1:8080/gongfeng-oauth-done.html",
-		"/api/auth/gongfeng/callback":                                  "/gongfeng-oauth-done.html",
-		"::bad":                                                        "/gongfeng-oauth-done.html",
+		"https://museloop.example.com/api/auth/gongfeng/callback?x=1": "https://museloop.example.com/gongfeng-oauth-done.html",
+		"http://127.0.0.1:8080/api/auth/gongfeng/callback":            "http://127.0.0.1:8080/gongfeng-oauth-done.html",
+		"/api/auth/gongfeng/callback":                                 "/gongfeng-oauth-done.html",
+		"::bad":                                                       "/gongfeng-oauth-done.html",
 	} {
 		if got := gongfengOAuthReturnURL(gongfeng.Config{RedirectURI: redirect}); got != want {
 			t.Errorf("redirect %q: got %q want %q", redirect, got, want)
@@ -225,7 +225,7 @@ func TestGongfengOAuthStateNeedsSessionSecret(t *testing.T) {
 	if _, err := signGongfengOAuthState(state, " "); err == nil {
 		t.Fatal("signed a state without a secret")
 	}
-	forged, err := signGongfengOAuthState(state, "agentflow-gongfeng-oauth")
+	forged, err := signGongfengOAuthState(state, "museloop-gongfeng-oauth")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +235,7 @@ func TestGongfengOAuthStateNeedsSessionSecret(t *testing.T) {
 	if _, err := parseGongfengOAuthState(forged, "real-secret"); err == nil {
 		t.Fatal("accepted a state signed with another key")
 	}
-	if got, err := parseGongfengOAuthState(forged, "agentflow-gongfeng-oauth"); err != nil || got.UserID != 1 {
+	if got, err := parseGongfengOAuthState(forged, "museloop-gongfeng-oauth"); err != nil || got.UserID != 1 {
 		t.Fatalf("round trip: %+v %v", got, err)
 	}
 }

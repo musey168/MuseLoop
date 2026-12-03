@@ -11,24 +11,24 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func TestRunWorkspaceBrowseIsReadOnlyAndHidesSensitiveFiles(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "workspaces")
 	workspace := filepath.Join(root, "run-workspace")
-	if err := os.MkdirAll(filepath.Join(workspace, ".agentflow", "private-home"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(workspace, ".museloop", "private-home"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	mustWriteWorkspaceFile(t, filepath.Join(workspace, "main.go"), "package main\n")
 	mustWriteWorkspaceFile(t, filepath.Join(workspace, ".env"), "TOKEN=secret\n")
-	mustWriteWorkspaceFile(t, filepath.Join(workspace, ".agentflow", "private-home", "credentials.json"), "secret\n")
-	mustWriteWorkspaceFile(t, filepath.Join(workspace, ".agentflow", "runtime", "mcp-servers.json"), "secret\n")
-	mustWriteWorkspaceFile(t, filepath.Join(workspace, ".agentflow", "session.json"), "generated metadata\n")
+	mustWriteWorkspaceFile(t, filepath.Join(workspace, ".museloop", "private-home", "credentials.json"), "secret\n")
+	mustWriteWorkspaceFile(t, filepath.Join(workspace, ".museloop", "runtime", "mcp-servers.json"), "secret\n")
+	mustWriteWorkspaceFile(t, filepath.Join(workspace, ".museloop", "session.json"), "generated metadata\n")
 	mustRunWorkspaceGit(t, workspace, "init")
 	mustRunWorkspaceGit(t, workspace, "config", "user.email", "test@example.com")
 	mustRunWorkspaceGit(t, workspace, "config", "user.name", "Test")
@@ -86,7 +86,7 @@ func TestRunWorkspaceBrowseIsReadOnlyAndHidesSensitiveFiles(t *testing.T) {
 	if !paths["main.go"] || !paths["notes.txt"] {
 		t.Fatalf("workspace tree = %+v", tree.Entries)
 	}
-	for _, hidden := range []string{".git", ".env", ".agentflow", ".agentflow/session.json", ".agentflow/private-home", ".agentflow/private-home/credentials.json", ".agentflow/runtime", ".agentflow/runtime/mcp-servers.json"} {
+	for _, hidden := range []string{".git", ".env", ".museloop", ".museloop/session.json", ".museloop/private-home", ".museloop/private-home/credentials.json", ".museloop/runtime", ".museloop/runtime/mcp-servers.json"} {
 		if paths[hidden] {
 			t.Fatalf("sensitive path %q leaked through tree", hidden)
 		}
@@ -155,7 +155,7 @@ func TestRunWorkspaceBrowseIsReadOnlyAndHidesSensitiveFiles(t *testing.T) {
 		t.Fatalf("commit blob = %q", blob.Content)
 	}
 
-	for _, path := range []string{"../outside", ".env", ".agentflow/private-home/credentials.json", "outside-link"} {
+	for _, path := range []string{"../outside", ".env", ".museloop/private-home/credentials.json", "outside-link"} {
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/runs/run-workspace/workspace/file?path="+path, nil))
 		if rec.Code != http.StatusBadRequest {

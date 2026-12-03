@@ -10,11 +10,11 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/knowledge"
-	"agentflow/internal/preview"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/knowledge"
+	"museloop/internal/preview"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 type Engine struct {
@@ -85,7 +85,7 @@ type Engine struct {
 	controlClient        *http.Client
 
 	// 平台 MCP 绑定：角色通过 AgentDefinition.PlatformMCP 显式接入
-	// agentflow-platform（/mcp）。base 为平台 API 基地址，token 为可选
+	// museloop-platform（/mcp）。base 为平台 API 基地址，token 为可选
 	// Bearer 令牌（仅来自环境变量，绝不落库）。空 base 表示未启用。
 	platformMCPBase  string
 	platformMCPToken string
@@ -176,8 +176,8 @@ func (e *Engine) ConfigureExecution(instanceID, workspaceHost string, ttl time.D
 }
 
 // ConfigurePlatformMCP sets the base URL and optional bearer token of this
-// AgentFlow deployment's own MCP endpoint (/mcp), used to materialize the
-// reserved agentflow-platform server for roles that opt in via
+// MuseLoop deployment's own MCP endpoint (/mcp), used to materialize the
+// reserved museloop-platform server for roles that opt in via
 // AgentDefinition.PlatformMCP. An empty base disables the binding.
 func (e *Engine) ConfigurePlatformMCP(baseURL, token string) {
 	e.mu.Lock()

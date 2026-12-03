@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/managedcli"
+	"museloop/internal/domain"
+	"museloop/internal/managedcli"
 )
 
 func TestManagedExplicitBinaryStaysUnmanaged(t *testing.T) {
@@ -93,7 +93,7 @@ func TestManagedDetectionReportsRealVersionAndRespectsExplicitBinary(t *testing.
 }
 
 func TestManagedDetectionHonorsProviderAllowlist(t *testing.T) {
-	t.Setenv("AGENTFLOW_MANAGED_CLIS", "pi,")
+	t.Setenv("MUSELOOP_MANAGED_CLIS", "pi,")
 	root := t.TempDir()
 	inventory := managedcli.Inventory{
 		"pi":     {Version: "1.0.0", Binary: managedTestBinary(t, root, "pi", "1.0.0")},
@@ -117,7 +117,7 @@ func TestManagedDetectionHonorsProviderAllowlist(t *testing.T) {
 }
 
 func TestManagedDetectionLogsInvalidProviderAllowlist(t *testing.T) {
-	t.Setenv("AGENTFLOW_MANAGED_CLIS", "pi,zcode")
+	t.Setenv("MUSELOOP_MANAGED_CLIS", "pi,zcode")
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("PATH", t.TempDir())
 	root := t.TempDir()
@@ -132,7 +132,7 @@ func TestManagedDetectionLogsInvalidProviderAllowlist(t *testing.T) {
 	DetectRuntimes(context.Background(), nil)
 	d.refreshRuntimes(context.Background())
 	logger.SetOutput(previous)
-	if got := strings.Count(logs.String(), `managed CLI updates disabled: AGENTFLOW_MANAGED_CLIS contains unsupported CLI "zcode"`); got != 1 {
+	if got := strings.Count(logs.String(), `managed CLI updates disabled: MUSELOOP_MANAGED_CLIS contains unsupported CLI "zcode"`); got != 1 {
 		t.Fatalf("wanted one managed configuration warning, got %q", logs.String())
 	}
 	for _, rt := range d.currentRuntimes() {

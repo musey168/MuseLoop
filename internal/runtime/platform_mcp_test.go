@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestPrepareMCPServersRebasesForExecutionMachines(t *testing.T) {
@@ -37,7 +37,7 @@ func TestPrepareMCPServersDropsUnaddressableForCloud(t *testing.T) {
 	if err != nil || len(got.MCPServers) != 2 || got.MCPServers[0].ID != domain.PlatformMCPServerID {
 		t.Fatalf("servers = %#v, err = %v", got.MCPServers, err)
 	}
-	if len(warnings) != 1 || !strings.Contains(warnings[0], domain.KnowledgeMCPServerID) || !strings.Contains(warnings[0], "AGENTFLOW_PLATFORM_MCP_URL") {
+	if len(warnings) != 1 || !strings.Contains(warnings[0], domain.KnowledgeMCPServerID) || !strings.Contains(warnings[0], "MUSELOOP_PLATFORM_MCP_URL") {
 		t.Fatalf("warnings = %v", warnings)
 	}
 }

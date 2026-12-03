@@ -1,10 +1,10 @@
 package main
 
 import (
-	"agentflow/internal/repo"
 	"errors"
 	"fmt"
 	"io"
+	"museloop/internal/repo"
 )
 
 // runCredentialAction implements -credential-action. status counts plaintext
@@ -30,7 +30,7 @@ func runCredentialAction(s *repo.Store, action string, out io.Writer) error {
 		fmt.Fprintf(out, "failed %s\n", failure)
 	}
 	if err != nil {
-		return fmt.Errorf("AGENTFLOW_CREDENTIAL_KEYS is required for reencrypt: %w", err)
+		return fmt.Errorf("MUSELOOP_CREDENTIAL_KEYS is required for reencrypt: %w", err)
 	}
 	if len(report.Failed) > 0 {
 		return fmt.Errorf("%d credential(s) failed", len(report.Failed))

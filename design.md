@@ -57,7 +57,7 @@
 - 平台服务器缺少会话所选 CLI 时，在原提示内显示安装入口。检查和提交阶段各有状态提示，服务器受理后显示「准备 / 下载与安装 / 验证」和已用时。直接下载的安装脚本有可用的总大小时按实测字节显示进度，其余阶段用活动条。关闭页面后安装仍在服务器上继续，回来时恢复任务状态。失败时标明所在阶段并提供重试，安装成功后刷新执行器状态并提示可以重新发送。安装入口只提供平台允许的 CLI。
 - 个人配置里，Codex、Claude Code，以及带协议的 Agent CLI，可以获取、勾选、排序模型并修改显示名。目录为空时，官方端点使用该 CLI 自带的模型，填写 Base URL 后跟随该服务公布的模型。保存过的目录在官方服务和自定义地址上都生效。Cursor CLI 只使用官方模型。
 - 模型目录每行可展开「思考强度」，选择自动或自定义可选档位；自定义全部取消表示仅使用模型默认强度。获取模型时保留服务提供的档位，缺失时沿用已有 CLI 目录能力；用户自定义优先，Cursor 的档位与模型 ID 映射独立保留。相同 ID 补充的能力信息也需要保存。
-- 主题入口在左下角头像卡片（`#userProfilePopover`）的「外观」行：「浅色 / 深色 / 跟随系统」三段开关（`.upp-theme-seg`，`role="radiogroup"`），访客与登录卡片都显示，选项文案与 chatbot 设置一致，偏好写入共享键 `agentflow.theme.v3`。三段前分别是 Harness `sun`、`moon`、`monitor` 图标，悬停、聚焦或点击时播放一次动效；选中滑块由 SlidingTabs 驱动，卡片展开时立即对准当前选项。切换时页面颜色约 280ms 渐变，减少动态效果时直接切换。
+- 主题入口在左下角头像卡片（`#userProfilePopover`）的「外观」行：「浅色 / 深色 / 跟随系统」三段开关（`.upp-theme-seg`，`role="radiogroup"`），访客与登录卡片都显示，选项文案与 chatbot 设置一致，偏好写入共享键 `museloop.theme.v3`。三段前分别是 Harness `sun`、`moon`、`monitor` 图标，悬停、聚焦或点击时播放一次动效；选中滑块由 SlidingTabs 驱动，卡片展开时立即对准当前选项。切换时页面颜色约 280ms 渐变，减少动态效果时直接切换。
 - 顶栏 `#themeToggle` 只在宽度 ≤1000px（图标栏隐藏）时显示，作为浅色、深色一键切换的兜底；宽屏下仅隐藏，DOM 节点保留给 AI 助手按钮定位。
 
 ### 顶栏标题
@@ -78,7 +78,7 @@
 
 `HarnessIcon.jsx` 与原生页面的 `harness-motion.js` 使用同一来源的 SVG 定义。上游版本为 `da2e476895331ef4afee30878af0fb3fb1c73131`，MIT 许可随源码保留。
 
-原生页面的模板可以直接写空的 `<svg class="agent-icon harness-icon" data-icon="…">` 占位，由 `AgentFlowHarnessIcons.hydrate()` 填入图形；`#issuesView`、`#assetsView`、`#approvalsView` 内新插入的节点会自动填充，挂到 `<body>` 的浮层需在渲染后调用一次。
+原生页面的模板可以直接写空的 `<svg class="agent-icon harness-icon" data-icon="…">` 占位，由 `MuseLoopHarnessIcons.hydrate()` 填入图形；`#issuesView`、`#assetsView`、`#approvalsView` 内新插入的节点会自动填充，挂到 `<body>` 的浮层需在渲染后调用一次。
 
 图标动效在路径、描边或内部图形上播放；不得通过整体上移、弹跳或缩放来模拟悬停反馈。载入、处理中等持续状态可使用对应循环图标，普通图标使用有限播放。
 
@@ -99,7 +99,7 @@
 - 浮层根据可用空间向上或向下展开，限制在可视视口内；手机键盘改变 `visualViewport` 时重新定位。
 - Escape 关闭并返回触发器，Tab 接回输入区的正常顺序；点击外部关闭时不抢焦点。
 - 权限选择保留原有确认模式和选值，视觉调整不改变执行权限或审批语义。
-- LOOP「AI 编排助手」的面板只保留固定标题栏（新对话、收起）和画布构建状态，对话本身是嵌入的 chatbot `sop-designer` 入口（`/chatbot/?surface=sop-designer`，`chatbot/src/SopDesigner.jsx`），消息、执行过程、CLI 与模型选择、发送和停止按钮都复用工作台组件。CLI 与模型选择复用 `/api/assistant/models`，在当前项目中读取个人模型目录及本人可用执行机器的账号模型，选择独立记忆（`agentflow.orchestratorModel`）；同 CLI 切模型保留会话，跨 CLI 开启新对话，画布保留。生成期间禁用选择器，审批固定为每次确认，只生成草稿。对话与画布只通过 `agentflow-sop-designer-*` 窗口消息交互：每轮开始前画布交出当前流程，生成中把草稿流交给画布逐个放节点，结束后画布按 LOOP id 决定原地修改还是另起一条（另起需用户确认）。窄屏下面板限制在画布宽度内。
+- LOOP「AI 编排助手」的面板只保留固定标题栏（新对话、收起）和画布构建状态，对话本身是嵌入的 chatbot `sop-designer` 入口（`/chatbot/?surface=sop-designer`，`chatbot/src/SopDesigner.jsx`），消息、执行过程、CLI 与模型选择、发送和停止按钮都复用工作台组件。CLI 与模型选择复用 `/api/assistant/models`，在当前项目中读取个人模型目录及本人可用执行机器的账号模型，选择独立记忆（`museloop.orchestratorModel`）；同 CLI 切模型保留会话，跨 CLI 开启新对话，画布保留。生成期间禁用选择器，审批固定为每次确认，只生成草稿。对话与画布只通过 `museloop-sop-designer-*` 窗口消息交互：每轮开始前画布交出当前流程，生成中把草稿流交给画布逐个放节点，结束后画布按 LOOP id 决定原地修改还是另起一条（另起需用户确认）。窄屏下面板限制在画布宽度内。
 
 模型品牌 SVG 来自 Grasp 的品牌资源集合。具体来源及许可见 `chatbot/src/assets/provider-logos/README.md`、`SOURCE.md` 和相邻许可文件。
 
@@ -545,9 +545,9 @@ AI 助手页（`#assistantView`，路由 `#/assistant`）在设置导航「管�
 ```bash
 npm --prefix chatbot test
 npm --prefix chatbot run build
-GOCACHE=/tmp/agentflow-gocache go test ./web -run 'TestAppBundleFilesAreEmbeddedAndListed|TestAppJSParses' -count=1
+GOCACHE=/tmp/museloop-gocache go test ./web -run 'TestAppBundleFilesAreEmbeddedAndListed|TestAppJSParses' -count=1
 # 表单控件、对话框、Tooltip（node 假 DOM：web/hui_*_test.js + web/hui_fake_dom.js）
-GOCACHE=/tmp/agentflow-gocache go test ./web -run 'Hui|NoNativeDialogs' -count=1
+GOCACHE=/tmp/museloop-gocache go test ./web -run 'Hui|NoNativeDialogs' -count=1
 ```
 
 服务端嵌入前端资源，发布时先构建 `chatbot/`，再编译服务端；完整构建入口为 `make build`。只更新源码而未重新构建嵌入资源，不会更新已运行页面。

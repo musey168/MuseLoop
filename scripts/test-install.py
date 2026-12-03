@@ -109,12 +109,12 @@ fi
 export MOCK_PRIVILEGED=1
 exec "$@"
 ''')
-        self.environ = dict(os.environ, PATH=str(self.root / 'mock') + ':' + os.environ['PATH'], MOCK_LOG=str(self.root / 'docker.log'), MOCK_SQL_LOG=str(self.root / 'mysql.log'), AGENTFLOW_HTTP_PORT='18765', LOOPFORGE_PUBLIC_URL='https://team.example.test', LOOPFORGE_BIND='0.0.0.0')
-        for name in ('LOOPFORGE_DOCKER_USE_SUDO', 'LOOPFORGE_DATA_DIR', 'LOOPFORGE_IMAGE', 'COMPOSE_FILE', 'LOOPFORGE_BUILD_FROM_SOURCE', 'LOOPFORGE_PULL_POLICY', 'MIRROR', 'MOCK_USER', 'MOCK_DIRECT', 'MOCK_SUDO_DENIED', 'MOCK_IMAGE_PRESENT', 'MOCK_PULL_FAIL', 'MOCK_TAG_FAIL', 'MOCK_MIRROR_GHCR', 'MOCK_MIRROR_NJU', 'MOCK_CURL_LOG'):
+        self.environ = dict(os.environ, PATH=str(self.root / 'mock') + ':' + os.environ['PATH'], MOCK_LOG=str(self.root / 'docker.log'), MOCK_SQL_LOG=str(self.root / 'mysql.log'), MUSELOOP_HTTP_PORT='18765', MUSELOOP_PUBLIC_URL='https://team.example.test', MUSELOOP_BIND='0.0.0.0')
+        for name in ('MUSELOOP_DOCKER_USE_SUDO', 'MUSELOOP_DATA_DIR', 'MUSELOOP_IMAGE', 'COMPOSE_FILE', 'MUSELOOP_BUILD_FROM_SOURCE', 'MUSELOOP_PULL_POLICY', 'MIRROR', 'MOCK_USER', 'MOCK_DIRECT', 'MOCK_SUDO_DENIED', 'MOCK_IMAGE_PRESENT', 'MOCK_PULL_FAIL', 'MOCK_TAG_FAIL', 'MOCK_MIRROR_GHCR', 'MOCK_MIRROR_NJU', 'MOCK_CURL_LOG'):
             self.environ.pop(name, None)
         self.environ.pop('MOCK_COLUMN_COUNT', None)
         self.environ.pop('MOCK_MIGRATION_PLATFORM', None)
-        self.environ.pop('AGENTFLOW_PROJECT_CREDENTIAL_KEY', None)
+        self.environ.pop('MUSELOOP_PROJECT_CREDENTIAL_KEY', None)
         for name in ('MOCK_SANDBOX_CATALOG', 'MOCK_LEGACY_SANDBOX_TABLES', 'MOCK_BACKUP_FAILURE', 'MOCK_SANDBOX_MIGRATION_FAILURE'):
             self.environ.pop(name, None)
 
@@ -124,11 +124,11 @@ exec "$@"
         target.chmod(0o755)
 
     def shell(self):
-        return os.environ.get('LOOPFORGE_TEST_BASH', 'bash')
+        return os.environ.get('MUSELOOP_TEST_BASH', 'bash')
 
     def bash32(self):
         candidates = []
-        for name in ('LOOPFORGE_TEST_BASH32', 'LOOPFORGE_TEST_BASH'):
+        for name in ('MUSELOOP_TEST_BASH32', 'MUSELOOP_TEST_BASH'):
             value = os.environ.get(name)
             if value:
                 candidates.append(value)
@@ -171,18 +171,18 @@ exec "$@"
         import base64, re
         self.assert_success(self.install())
         env = self.root / '.env'
-        match = re.search(r"^AGENTFLOW_CREDENTIAL_KEYS=k\d{6}:(\S+)$", env.read_text(), re.M)
+        match = re.search(r"^MUSELOOP_CREDENTIAL_KEYS=k\d{6}:(\S+)$", env.read_text(), re.M)
         self.assertIsNotNone(match, env.read_text())
         self.assertEqual(len(base64.b64decode(match.group(1))), 32)
         # An installation from before chat Bots gains a key; an existing key is kept.
-        env.write_text(''.join(l + '\n' for l in env.read_text().splitlines() if not l.startswith('AGENTFLOW_CREDENTIAL_KEYS=')))
+        env.write_text(''.join(l + '\n' for l in env.read_text().splitlines() if not l.startswith('MUSELOOP_CREDENTIAL_KEYS=')))
         self.assert_success(self.install())
         first = env.read_text()
-        self.assertEqual(first.count('AGENTFLOW_CREDENTIAL_KEYS='), 1)
+        self.assertEqual(first.count('MUSELOOP_CREDENTIAL_KEYS='), 1)
         self.assert_success(self.install())
         self.assertEqual(env.read_text(), first)
         compose = (ROOT / 'compose.yaml').read_text()
-        for name in ('AGENTFLOW_CREDENTIAL_KEYS', 'AGENTFLOW_PUBLIC_URL', 'AGENTFLOW_BOT_WORKERS_ENABLED', 'AGENTFLOW_BOT_BODY_RETENTION_DAYS', 'AGENTFLOW_BOT_RECORD_RETENTION_DAYS'):
+        for name in ('MUSELOOP_CREDENTIAL_KEYS', 'MUSELOOP_PUBLIC_URL', 'MUSELOOP_BOT_WORKERS_ENABLED', 'MUSELOOP_BOT_BODY_RETENTION_DAYS', 'MUSELOOP_BOT_RECORD_RETENTION_DAYS'):
             self.assertIn(f'      {name}: ${{{name}:-', compose)
 
     def test_project_credential_key_is_generated_and_preserved(self):
@@ -190,7 +190,7 @@ exec "$@"
         result = self.install()
         self.assert_success(result)
         env = self.root / '.env'
-        prefix = 'AGENTFLOW_PROJECT_CREDENTIAL_KEY='
+        prefix = 'MUSELOOP_PROJECT_CREDENTIAL_KEY='
         first = env.read_text()
         key, = [line[len(prefix):] for line in first.splitlines() if line.startswith(prefix)]
         self.assertEqual(len(base64.b64decode(key, validate=True)), 32)
@@ -201,7 +201,7 @@ exec "$@"
         old_env = '\n'.join(line for line in first.splitlines() if not line.startswith(prefix))
         env.write_text(old_env + '\n# ' + prefix + 'example\n')
         provided = base64.b64encode(bytes(32)).decode()
-        self.assert_success(self.install(AGENTFLOW_PROJECT_CREDENTIAL_KEY=provided))
+        self.assert_success(self.install(MUSELOOP_PROJECT_CREDENTIAL_KEY=provided))
         self.assertIn(prefix + provided, env.read_text().splitlines())
         self.assert_success(self.install())
         self.assertIn(prefix + provided, env.read_text().splitlines())
@@ -225,7 +225,7 @@ exec "$@"
         self.assertFalse((self.root / '.env').exists())
 
     def test_expired_sudo_after_build_has_actionable_error(self):
-        result = self.install(MOCK_USER='1000', LOOPFORGE_BUILD_FROM_SOURCE='1', MOCK_EXPIRE_AFTER_BUILD='1', MOCK_SUDO_EXPIRED_FILE=str(self.root / 'sudo-expired'))
+        result = self.install(MOCK_USER='1000', MUSELOOP_BUILD_FROM_SOURCE='1', MOCK_EXPIRE_AFTER_BUILD='1', MOCK_SUDO_EXPIRED_FILE=str(self.root / 'sudo-expired'))
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('sudo -v', result.stderr)
         self.assertNotIn('up -d --no-build', (self.root / 'docker.log').read_text())
@@ -233,7 +233,7 @@ exec "$@"
     def pinned_image(self):
         text = (ROOT / 'compose.yaml').read_text()
         import re
-        return re.search(r'image:\s*\$\{LOOPFORGE_IMAGE:-([^}]+)\}', text).group(1).strip()
+        return re.search(r'image:\s*\$\{MUSELOOP_IMAGE:-([^}]+)\}', text).group(1).strip()
 
     def use_compose_file(self):
         shutil.copyfile(ROOT / 'compose.yaml', self.root / 'compose.yaml')
@@ -244,27 +244,27 @@ exec "$@"
         self.assertIn('pull --policy missing platform mysql', log)
         self.assertNotIn('build platform', log)
         self.assertNotIn('ghcr.nju.edu.cn', log)
-        self.assertNotIn('LOOPFORGE_IMAGE=', (self.root / '.env').read_text())
+        self.assertNotIn('MUSELOOP_IMAGE=', (self.root / '.env').read_text())
 
     def test_offline_install_keeps_local_images_and_persists_setting(self):
         self.use_compose_file()
-        self.assert_success(self.install(LOOPFORGE_OFFLINE='1', MOCK_IMAGE_PRESENT='1'))
+        self.assert_success(self.install(MUSELOOP_OFFLINE='1', MOCK_IMAGE_PRESENT='1'))
         log = (self.root / 'docker.log').read_text()
         self.assertIn('compose --profile platform up -d --no-build --wait --wait-timeout 180 --pull never', log)
         self.assertNotIn('compose --profile platform pull', log)
         self.assertNotIn('image pull ', log)
-        self.assertIn('LOOPFORGE_OFFLINE=1', (self.root / '.env').read_text().splitlines())
+        self.assertIn('MUSELOOP_OFFLINE=1', (self.root / '.env').read_text().splitlines())
 
     def test_offline_install_reports_missing_images_before_starting(self):
         self.use_compose_file()
-        result = self.install(LOOPFORGE_OFFLINE='1')
+        result = self.install(MUSELOOP_OFFLINE='1')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('Offline image ghcr.io/example/target:next is missing', result.stderr)
         self.assertNotIn('up -d', (self.root / 'docker.log').read_text())
 
     def test_offline_source_request_preserves_release_configuration(self):
         self.use_compose_file()
-        result = self.install(LOOPFORGE_OFFLINE='1', LOOPFORGE_BUILD_FROM_SOURCE='1', MOCK_IMAGE_PRESENT='1')
+        result = self.install(MUSELOOP_OFFLINE='1', MUSELOOP_BUILD_FROM_SOURCE='1', MOCK_IMAGE_PRESENT='1')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('Offline installation uses the packaged release images', result.stderr)
         self.assertNotIn('COMPOSE_FILE=', (self.root / '.env').read_text())
@@ -272,8 +272,8 @@ exec "$@"
 
     def test_offline_install_reads_quoted_setting_before_installing_prerequisites(self):
         self.use_compose_file()
-        (self.root / '.env').write_text('LOOPFORGE_OFFLINE="1" # air-gapped host\n')
-        result = self.install(MOCK_COMPOSE_MISSING='1', LOOPFORGE_YES='0')
+        (self.root / '.env').write_text('MUSELOOP_OFFLINE="1" # air-gapped host\n')
+        result = self.install(MOCK_COMPOSE_MISSING='1', MUSELOOP_YES='0')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('Install the Docker Compose plugin before starting the offline install', result.stderr)
 
@@ -315,7 +315,7 @@ exec "$@"
 
     def test_mirror_always_refreshes_from_the_configured_host(self):
         self.use_compose_file()
-        self.assert_success(self.install(MIRROR='mirror.example.test', LOOPFORGE_PULL_POLICY='always', MOCK_IMAGE_PRESENT='1'))
+        self.assert_success(self.install(MIRROR='mirror.example.test', MUSELOOP_PULL_POLICY='always', MOCK_IMAGE_PRESENT='1'))
         log = (self.root / 'docker.log').read_text()
         image = self.pinned_image()
         mirror = 'mirror.example.test/' + image[len('ghcr.io/'):]
@@ -591,8 +591,8 @@ esac
         import base64
 
         env = self.root / '.env'
-        key_name = 'AGENTFLOW_PROJECT_CREDENTIAL_KEY'
-        legacy = "COMPOSE_PROJECT_NAME=existing\nAGENTFLOW_SESSION_SECRET=existing-session\n"
+        key_name = 'MUSELOOP_PROJECT_CREDENTIAL_KEY'
+        legacy = "COMPOSE_PROJECT_NAME=existing\nMUSELOOP_SESSION_SECRET=existing-session\n"
         provided = base64.b64encode(bytes(32)).decode()
         scenarios = (
             ('missing', '', '', None),
@@ -605,7 +605,7 @@ esac
             with self.subTest(name=name):
                 env.write_text(legacy + setting)
                 env.chmod(0o600)
-                result = self.pull(MIRROR='ghcr.io', AGENTFLOW_PROJECT_CREDENTIAL_KEY=override)
+                result = self.pull(MIRROR='ghcr.io', MUSELOOP_PROJECT_CREDENTIAL_KEY=override)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 configured = env.read_text()
                 self.assertTrue(configured.startswith(legacy))
@@ -616,8 +616,8 @@ esac
                 if expected is not None:
                     self.assertEqual(key, expected)
                 self.assertNotIn(key, result.stdout + result.stderr)
-                self.assertNotIn('LOOPFORGE_DATA_DIR=', configured)
-                self.assertNotIn('AGENTFLOW_CREDENTIAL_KEYS=', configured)
+                self.assertNotIn('MUSELOOP_DATA_DIR=', configured)
+                self.assertNotIn('MUSELOOP_CREDENTIAL_KEYS=', configured)
                 self.assertEqual(env.stat().st_mode & 0o777, 0o600)
                 result = self.pull(MIRROR='ghcr.io')
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -780,7 +780,7 @@ esac
         self.assert_success(self.install())
         self.use_compose_file()
         env = self.root / '.env'
-        env.write_text(env.read_text() + 'LOOPFORGE_IMAGE=ghcr.io/example/ignored:1\nLOOPFORGE_IMAGE=ghcr.io/example/chosen:9\n')
+        env.write_text(env.read_text() + 'MUSELOOP_IMAGE=ghcr.io/example/ignored:1\nMUSELOOP_IMAGE=ghcr.io/example/chosen:9\n')
         (self.root / 'docker.log').unlink()
         result = subprocess.run([self.shell(), 'start.sh', 'pull'], cwd=self.root, env=dict(self.environ, MIRROR='ghcr.nju.edu.cn'), text=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=15)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -827,13 +827,13 @@ esac
 
     def test_source_build_ignores_nju_mirror(self):
         self.use_compose_file()
-        self.assert_success(self.install(LOOPFORGE_BUILD_FROM_SOURCE='1', MIRROR='ghcr.nju.edu.cn'))
+        self.assert_success(self.install(MUSELOOP_BUILD_FROM_SOURCE='1', MIRROR='ghcr.nju.edu.cn'))
         log = (self.root / 'docker.log').read_text()
         self.assertIn('build platform', log)
         self.assertNotIn('ghcr.nju.edu.cn', log)
 
     def test_source_build_persists_dev_compose_file(self):
-        self.assert_success(self.install(LOOPFORGE_BUILD_FROM_SOURCE='1'))
+        self.assert_success(self.install(MUSELOOP_BUILD_FROM_SOURCE='1'))
         self.assertIn('build platform', (self.root / 'docker.log').read_text())
         config = (self.root / '.env').read_text()
         self.assertEqual(config.count('COMPOSE_FILE='), 1)
@@ -843,7 +843,7 @@ esac
         self.assertIn('build platform', (self.root / 'docker.log').read_text())
 
     def test_start_switches_source_build_back_to_release(self):
-        self.assert_success(self.install(LOOPFORGE_BUILD_FROM_SOURCE='1'))
+        self.assert_success(self.install(MUSELOOP_BUILD_FROM_SOURCE='1'))
         (self.root / 'docker.log').unlink()
         result = subprocess.run([self.shell(), 'start.sh', 'release'], cwd=self.root, env=self.environ, text=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=15)
         self.assert_success(result)
@@ -858,7 +858,7 @@ esac
         self.assertIn('./start.sh dev', result.stderr)
 
     def test_prebuilt_image_skips_build(self):
-        self.assert_success(self.install(LOOPFORGE_IMAGE='registry.example.test/loopforge:tested'))
+        self.assert_success(self.install(MUSELOOP_IMAGE='registry.example.test/loopforge:tested'))
         log = (self.root / 'docker.log').read_text()
         self.assertIn('pull --policy missing platform mysql', log)
         self.assertNotIn('build platform', log)
@@ -888,7 +888,7 @@ if [[ "$*" == *'install'* ]]; then touch "$MOCK_PACKAGE_STATE/python3" "$MOCK_PA
             with self.subTest(manager=manager):
                 for item in state.iterdir():
                     item.unlink()
-                self.assert_success(self.install(BASH_ENV=str(shell_env), MOCK_PACKAGE_STATE=str(state), MOCK_PACKAGE_MANAGER=manager, LOOPFORGE_YES='1'))
+                self.assert_success(self.install(BASH_ENV=str(shell_env), MOCK_PACKAGE_STATE=str(state), MOCK_PACKAGE_MANAGER=manager, MUSELOOP_YES='1'))
                 self.assertTrue((state / 'python3').exists())
                 self.assertTrue((state / 'curl').exists())
                 log = (self.root / 'docker.log').read_text()
@@ -908,7 +908,7 @@ if [[ "$*" == *'install'* ]]; then touch "$MOCK_PACKAGE_STATE/python3" "$MOCK_PA
   builtin command "$@"
 }
 ''')
-        self.assert_success(self.install(BASH_ENV=str(shell_env), MOCK_PYTHON_READY=str(ready), LOOPFORGE_YES='1'))
+        self.assert_success(self.install(BASH_ENV=str(shell_env), MOCK_PYTHON_READY=str(ready), MUSELOOP_YES='1'))
         self.assertIn('brew install python3', (self.root / 'docker.log').read_text())
 
     def mock_compose_install(self, fail_download=False):
@@ -923,7 +923,7 @@ if [[ "${!#}" == */docker-compose ]]; then touch "$MOCK_COMPOSE_INSTALLED"; fi
 ''')
         home = self.root / 'home'
         home.mkdir()
-        return dict(HOME=str(home), MOCK_COMPOSE_MISSING='1', MOCK_COMPOSE_INSTALLED=str(self.root / 'compose-installed'), LOOPFORGE_YES='1')
+        return dict(HOME=str(home), MOCK_COMPOSE_MISSING='1', MOCK_COMPOSE_INSTALLED=str(self.root / 'compose-installed'), MUSELOOP_YES='1')
 
     def test_missing_compose_is_installed_where_root_and_sudo_docker_find_it(self):
         values = self.mock_compose_install()
@@ -963,41 +963,41 @@ if [[ "${!#}" == */docker-compose ]]; then touch "$MOCK_COMPOSE_INSTALLED"; fi
 
     def test_declining_compose_install_does_not_start_deployment(self):
         values = self.mock_compose_install()
-        values['LOOPFORGE_YES'] = '0'
+        values['MUSELOOP_YES'] = '0'
         result = self.install(**values)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('Docker Compose is required', result.stderr)
         self.assertFalse((self.root / '.env').exists())
 
     def test_invalid_public_url_fails_before_build(self):
-        result = self.install(LOOPFORGE_PUBLIC_URL='javascript:alert(1)')
+        result = self.install(MUSELOOP_PUBLIC_URL='javascript:alert(1)')
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn('up -d', (self.root / 'docker.log').read_text())
 
     def test_invalid_public_port_fails_before_build(self):
-        result = self.install(LOOPFORGE_PUBLIC_URL='https://team.example.test:invalid')
+        result = self.install(MUSELOOP_PUBLIC_URL='https://team.example.test:invalid')
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn('up -d', (self.root / 'docker.log').read_text())
 
     def test_public_url_with_unsupported_subpath_fails_before_build(self):
-        result = self.install(LOOPFORGE_PUBLIC_URL='https://team.example.test/loopforge')
+        result = self.install(MUSELOOP_PUBLIC_URL='https://team.example.test/loopforge')
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn('up -d', (self.root / 'docker.log').read_text())
 
     def test_configuration_quotes_paths_without_shell_execution(self):
         data = str(self.root / 'spaces $(touch should-not-exist)')
-        self.assert_success(self.install(LOOPFORGE_DATA_DIR=data))
+        self.assert_success(self.install(MUSELOOP_DATA_DIR=data))
         self.assertTrue(Path(data, 'home').is_dir())
         self.assertFalse((self.root / 'should-not-exist').exists())
 
     def test_install_without_public_url_binds_all_interfaces_without_prompting(self):
-        self.environ.pop('LOOPFORGE_BIND')
-        result = self.install(LOOPFORGE_PUBLIC_URL='')
+        self.environ.pop('MUSELOOP_BIND')
+        result = self.install(MUSELOOP_PUBLIC_URL='')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertNotIn('Team URL', result.stdout)
         config = (self.root / '.env').read_text()
-        self.assertNotIn('LOOPFORGE_BIND=', config)
-        self.assertNotIn('LOOPFORGE_PUBLIC_URL=', config)
+        self.assertNotIn('MUSELOOP_BIND=', config)
+        self.assertNotIn('MUSELOOP_PUBLIC_URL=', config)
 
     def test_existing_empty_url_can_be_set_without_rotating_secrets(self):
         self.assert_success(self.install())
@@ -1010,20 +1010,20 @@ if [[ "${!#}" == */docker-compose ]]; then touch "$MOCK_COMPOSE_INSTALLED"; fi
     def test_team_url_rejects_loopback_and_listening_addresses(self):
         for url in ('http://127.0.0.1:8090', 'http://localhost:8090', 'http://0.0.0.0:8090', 'http://[::]:8090', 'http://169.254.1.2:8090'):
             with self.subTest(url=url):
-                result = self.install(LOOPFORGE_PUBLIC_URL=url)
+                result = self.install(MUSELOOP_PUBLIC_URL=url)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertNotIn('up -d', (self.root / 'docker.log').read_text())
 
 class AddressTests(unittest.TestCase):
     def test_public_url_and_loopback_proxy(self):
-        urls, note = address.access_addresses('8090', {'LOOPFORGE_BIND': '127.0.0.1', 'LOOPFORGE_PUBLIC_URL': 'https://team.example.test/'})
+        urls, note = address.access_addresses('8090', {'MUSELOOP_BIND': '127.0.0.1', 'MUSELOOP_PUBLIC_URL': 'https://team.example.test/'})
         self.assertEqual(urls, [('Access', 'https://team.example.test')])
         self.assertIn('reverse proxy', note)
 
     def test_ipv6_and_local_mode(self):
         with patch.object(address, 'container_host', return_value=False):
-            self.assertEqual(address.access_addresses('8090', {'LOOPFORGE_BIND': '2001:db8::1'})[0], [('LAN', 'http://[2001:db8::1]:8090')])
-            urls, note = address.access_addresses('8090', {'LOOPFORGE_BIND': '127.0.0.1'})
+            self.assertEqual(address.access_addresses('8090', {'MUSELOOP_BIND': '2001:db8::1'})[0], [('LAN', 'http://[2001:db8::1]:8090')])
+            urls, note = address.access_addresses('8090', {'MUSELOOP_BIND': '127.0.0.1'})
         self.assertEqual(urls, [('This machine', 'http://127.0.0.1:8090')])
         self.assertIn('Local access only', note)
 

@@ -1,12 +1,6 @@
 package engine
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/knowledge"
-	"agentflow/internal/preview"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -14,6 +8,12 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/knowledge"
+	"museloop/internal/preview"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,7 +23,7 @@ import (
 
 func scriptRouteFile(run domain.Run, nodeID string, attempt int) string {
 	sum := sha256.Sum256([]byte(nodeControlKey(run, nodeID)))
-	return fmt.Sprintf(".agentflow/routes/%x/attempt-%d.json", sum, attempt)
+	return fmt.Sprintf(".museloop/routes/%x/attempt-%d.json", sum, attempt)
 }
 
 var nodeDrainGraceTimeout = 15 * time.Second
@@ -732,7 +732,7 @@ func (e *Engine) executeNode(ctx context.Context, runID string, wf domain.Workfl
 		defer sb.endReportedOutputs(node.ID)
 	} else {
 		if err := runtime.EnsureControlRoot(sb.Workspace()); err != nil {
-			failNode(fmt.Errorf("prepare AgentFlow control root: %w", err), nodeRejects(node))
+			failNode(fmt.Errorf("prepare MuseLoop control root: %w", err), nodeRejects(node))
 			return
 		}
 		artifactContext, err = materializeInputs(sb.Workspace(), wf, node, current, func(id string) (io.ReadCloser, error) {
@@ -875,7 +875,7 @@ func (e *Engine) executeNode(ctx context.Context, runID string, wf domain.Workfl
 			outputContracts := effectiveNode.ArtifactOutputs
 			if len(routeLabels(wf, node.ID)) > 0 {
 				routeFile = scriptRouteFile(current, node.ID, executionAttempt)
-				command = "mkdir -p " + shellSingleQuote(filepath.Dir(routeFile)) + " && rm -f " + shellSingleQuote(routeFile) + " && export LOOPFORGE_ROUTE_FILE=\"$PWD/" + routeFile + "\"\n" + command
+				command = "mkdir -p " + shellSingleQuote(filepath.Dir(routeFile)) + " && rm -f " + shellSingleQuote(routeFile) + " && export MUSELOOP_ROUTE_FILE=\"$PWD/" + routeFile + "\"\n" + command
 				outputContracts = append(append([]domain.ArtifactContract{}, outputContracts...), domain.ArtifactContract{Name: "__loopforge_route", Path: routeFile})
 			}
 			rawOutput, runErr := executeForTargets(current, node.ExecutionScope, func(target executionTarget) (string, error) {

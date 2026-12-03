@@ -15,8 +15,8 @@ ARG TARGETOS
 ARG TARGETARCH
 WORKDIR /src
 # Empty lets build-binaries.sh size parallelism from the builder's CPUs and memory.
-ARG LOOPFORGE_BUILD_JOBS=
-ENV LOOPFORGE_BUILD_JOBS=${LOOPFORGE_BUILD_JOBS}
+ARG MUSELOOP_BUILD_JOBS=
+ENV MUSELOOP_BUILD_JOBS=${MUSELOOP_BUILD_JOBS}
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 # Ref updates must not invalidate the Go build cache.
@@ -39,16 +39,16 @@ COPY --from=build /out/ /app/bin/
 COPY LICENSE THIRD_PARTY_NOTICES.md /app/
 COPY third_party/go/ /app/third_party/go/
 ENV PATH="/app/bin:${PATH}"
-# An explicit LOOPFORGE_COMMIT wins. Otherwise read HEAD from the build context
+# An explicit MUSELOOP_COMMIT wins. Otherwise read HEAD from the build context
 # so `docker build` stamps the same corner label as the release workflow.
-ARG LOOPFORGE_COMMIT=
-ARG LOOPFORGE_RELEASE_VERSION=
-ARG LOOPFORGE_BUILD_DATE=
-ENV LOOPFORGE_RELEASE_VERSION=${LOOPFORGE_RELEASE_VERSION} \
-    LOOPFORGE_BUILD_DATE=${LOOPFORGE_BUILD_DATE}
+ARG MUSELOOP_COMMIT=
+ARG MUSELOOP_RELEASE_VERSION=
+ARG MUSELOOP_BUILD_DATE=
+ENV MUSELOOP_RELEASE_VERSION=${MUSELOOP_RELEASE_VERSION} \
+    MUSELOOP_BUILD_DATE=${MUSELOOP_BUILD_DATE}
 RUN --mount=type=bind,source=.,target=/ctx,ro \
     sh /ctx/scripts/image-commit.sh /ctx /app/loopforge-commit
 # The Compose upgrade checks the target image for support for migration 041.
 LABEL io.loopforge.sandbox-catalog="inline"
 EXPOSE 8080
-ENTRYPOINT ["/app/bin/agentflow"]
+ENTRYPOINT ["/app/bin/museloop"]

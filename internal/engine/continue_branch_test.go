@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func TestContinueExistingBranchKeepsNameAndUnpublishedWork(t *testing.T) {
@@ -28,8 +28,8 @@ func TestContinueExistingBranchKeepsNameAndUnpublishedWork(t *testing.T) {
 	if err != nil || string(content) != "existing feature work\n" {
 		t.Fatalf("existing branch work was lost: %q, %v", content, err)
 	}
-	mustGit(t, workspace, "config", "--local", "user.name", "AgentFlow Test")
-	mustGit(t, workspace, "config", "--local", "user.email", "agentflow-test@example.com")
+	mustGit(t, workspace, "config", "--local", "user.name", "MuseLoop Test")
+	mustGit(t, workspace, "config", "--local", "user.email", "museloop-test@example.com")
 	gitCommitFile(t, workspace, "continued.txt", "new work on the existing branch\n")
 	head, err := gitC(context.Background(), workspace, "rev-parse", "HEAD")
 	if err != nil {

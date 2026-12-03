@@ -1,10 +1,10 @@
 package httpapi
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/notification"
-	"agentflow/internal/repo"
 	"encoding/json"
+	"museloop/internal/domain"
+	"museloop/internal/notification"
+	"museloop/internal/repo"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -22,10 +22,10 @@ func staticPublicURL(address string) func() string {
 
 // publicURLFixture: a store with a platform administrator and the handler that
 // serves 平台管理 → 外部访问地址, with env standing in for the deployment's own
-// AGENTFLOW_PUBLIC_URL.
+// MUSELOOP_PUBLIC_URL.
 func publicURLFixture(t *testing.T, env string) (*repo.Store, *platformSettingsHandlers, domain.User, domain.User) {
 	t.Helper()
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "platform-public-url-test-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "platform-public-url-test-secret")
 	s, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)

@@ -6,15 +6,15 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func TestRoomDispatchesGenericTemplate(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "room-test-session-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "room-test-session-secret")
 	root := t.TempDir()
 	s, err := repo.OpenTest()
 	if err != nil {
@@ -48,7 +48,7 @@ func TestRoomDispatchesGenericTemplate(t *testing.T) {
 }
 
 func TestRoomCreatesIssueAndDispatchesSOP(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "room-test-session-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "room-test-session-secret")
 	root := t.TempDir()
 	s, err := repo.OpenTest()
 	if err != nil {

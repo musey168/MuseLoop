@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 const gitTokenEnv = gitwork.TokenEnv
@@ -210,11 +210,11 @@ func explainGitAuthFailure(err error, tokenConfigured bool) error {
 	return fmt.Errorf("运行责任人的 Git Token 无效、已过期或权限不足，无法拉取仓库。%s；并确认责任人对该仓库有权限。原始错误：%w", gitTokenFixHint, err)
 }
 
-const gitAuthIncludeFile = "agentflow.auth"
-const gitAskPassFile = "agentflow-askpass"
-const gitAskPassSecretFile = "agentflow-askpass-secret"
+const gitAuthIncludeFile = "museloop.auth"
+const gitAskPassFile = "museloop-askpass"
+const gitAskPassSecretFile = "museloop-askpass-secret"
 
-// applyWorkspaceGitAuth removes credentials persisted by older AgentFlow
+// applyWorkspaceGitAuth removes credentials persisted by older MuseLoop
 // versions. Git authentication is now supplied only to the relevant child
 // process, so user tokens never become part of the run workspace.
 func applyWorkspaceGitAuth(ctx context.Context, workspace string) error {

@@ -19,7 +19,7 @@ func TestRunnerLoginRejectsSandboxTokenEdits(t *testing.T) {
 		login, _ := runnerLoginSpec("codex")
 		host := t.TempDir()
 		t.Setenv(login.configEnv, host)
-		t.Setenv("AGENTFLOW_RUNNER_AUTH_DIR", t.TempDir())
+		t.Setenv("MUSELOOP_RUNNER_AUTH_DIR", t.TempDir())
 		if err := os.WriteFile(filepath.Join(host, login.file), []byte(original), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -126,7 +126,7 @@ func TestConversationRunnerLoginRejectsEditsThroughProcessPool(t *testing.T) {
 	login, _ := runnerLoginSpec("codex")
 	host := t.TempDir()
 	t.Setenv(login.configEnv, host)
-	t.Setenv("AGENTFLOW_RUNNER_AUTH_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_RUNNER_AUTH_DIR", t.TempDir())
 	t.Setenv("OPENAI_API_KEY", "")
 	const original = `{"auth_mode":"chatgpt","tokens":{"account_id":"acct-1","access_token":"fake-access","refresh_token":"r1"}}`
 	const refreshed = `{"auth_mode":"chatgpt","tokens":{"account_id":"acct-1","access_token":"fake-access","refresh_token":"r2"}}`

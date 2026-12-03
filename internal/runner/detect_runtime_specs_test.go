@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestRuntimeProviderSpecsDefaultsOnly(t *testing.T) {

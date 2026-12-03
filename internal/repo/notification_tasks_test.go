@@ -1,8 +1,8 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"fmt"
+	"museloop/internal/domain"
 	"os"
 	"testing"
 	"time"
@@ -67,7 +67,7 @@ func TestScheduledAINotificationsFreezeContentAndConfig(t *testing.T) {
 	testScheduleNotifications(t, s, "sqlite")
 }
 func TestMySQLScheduledAINotificationTransaction(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	if dsn == "" {
 		t.Skip("local mysql DSN not set")
 	}

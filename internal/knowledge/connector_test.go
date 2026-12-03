@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/mcpclient"
+	"museloop/internal/domain"
+	"museloop/internal/mcpclient"
 )
 
 type memoryConnectorStore struct {
@@ -129,8 +129,8 @@ func (c *customPlugConnector) CallTool(_ context.Context, tool string, args map[
 }
 
 func TestCryptoSealOpenAndCrossUserIsolation(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "unit-test-master-secret")
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "unit-test-master-secret")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 
 	secret := domain.KnowledgeConnectorSecret{
 		AuthType: domain.ConnectorAuthAPIKey,
@@ -158,11 +158,11 @@ func TestCryptoSealOpenAndCrossUserIsolation(t *testing.T) {
 		t.Fatalf("secrets leaked after redact: %q", redacted)
 	}
 
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "")
-	t.Setenv("LOOPFORGE_KNOWLEDGE_SECRET_KEY", "")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "")
+	t.Setenv("MUSELOOP_KNOWLEDGE_SECRET_KEY", "")
 	t.Setenv("SESSION_SECRET", "")
 	if _, err := SealSecret(11, "conn-1", secret); err == nil {
-		t.Fatal("expected missing secret error when AGENTFLOW_AUTH_REQUIRED=true")
+		t.Fatal("expected missing secret error when MUSELOOP_AUTH_REQUIRED=true")
 	}
 }
 
@@ -358,7 +358,7 @@ func TestMCPConnectorReadOnlyFilterAndCustomRegistryExtension(t *testing.T) {
 }
 
 func TestProxyTokenSignVerify(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "token-test-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "token-test-secret")
 	now := time.Unix(1700000000, 0)
 	tok, err := SignProxyToken(ProxyClaims{
 		RunID:     "run-1",

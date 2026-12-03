@@ -39,14 +39,14 @@ func (d *Daemon) checkUpdatesBeforeClaim(ctx context.Context) {
 
 // The gate helper is a separate executable in the installed runner bundle.
 func (d *Daemon) checkGateMCPUpdates(ctx context.Context) error {
-	pattern := strings.TrimSpace(os.Getenv("AGENTFLOW_GATE_MCP_BINARY"))
+	pattern := strings.TrimSpace(os.Getenv("MUSELOOP_GATE_MCP_BINARY"))
 	if pattern == "" || atomic.LoadInt32(&d.running) != 0 {
 		return nil
 	}
 	targetOSes := []string{runtime.GOOS}
 	for _, targetOS := range targetOSes {
 		path := strings.ReplaceAll(strings.ReplaceAll(pattern, "{os}", targetOS), "{arch}", runtime.GOARCH)
-		endpoint := fmt.Sprintf("%s/runners/agentflow-gate-mcp?os=%s&arch=%s", d.client.base, targetOS, runtime.GOARCH)
+		endpoint := fmt.Sprintf("%s/runners/museloop-gate-mcp?os=%s&arch=%s", d.client.base, targetOS, runtime.GOARCH)
 		if err := d.checkCompanionBinaryUpdate(ctx, "gate MCP", endpoint, path, nil, true); err != nil {
 			return fmt.Errorf("%s/%s: %w", targetOS, runtime.GOARCH, err)
 		}
@@ -116,7 +116,7 @@ func currentRunnerExecutable() (string, error) {
 var errRunnerUpdateBusy = errors.New("runner is busy")
 
 func (d *Daemon) runnerUpdateEndpoint(targetOS string) string {
-	return fmt.Sprintf("%s/runners/agentflow-runner?os=%s&arch=%s", d.client.base, targetOS, runtime.GOARCH)
+	return fmt.Sprintf("%s/runners/museloop-runner?os=%s&arch=%s", d.client.base, targetOS, runtime.GOARCH)
 }
 
 func (d *Daemon) runnerUpdateHashes(ctx context.Context, binary string) (local, expected string, err error) {
@@ -239,7 +239,7 @@ func downloadRunnerBinary(ctx context.Context, endpoint, binary, expectedHash st
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("download runner: HTTP %d", resp.StatusCode)
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(binary), ".agentflow-runner-update-*")
+	tmp, err := os.CreateTemp(filepath.Dir(binary), ".museloop-runner-update-*")
 	if err != nil {
 		return "", err
 	}

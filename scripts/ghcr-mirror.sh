@@ -58,7 +58,7 @@ def skip():
 if not sys.argv[2] and stored('COMPOSE_FILE') == 'compose.yaml:compose.dev.yaml':
     skip()
 
-image = sys.argv[2] or stored('LOOPFORGE_IMAGE')
+image = sys.argv[2] or stored('MUSELOOP_IMAGE')
 if not image:
     compose = pathlib.Path('compose.yaml')
     if not compose.is_file():
@@ -66,7 +66,7 @@ if not image:
             skip()
         sys.stderr.write('MIRROR needs compose.yaml to find the pinned image.\n')
         raise SystemExit(1)
-    match = re.search(r'(?m)^[ \t]*image:[ \t]*\$\{LOOPFORGE_IMAGE:-([^}]+)\}[ \t]*$', compose.read_text())
+    match = re.search(r'(?m)^[ \t]*image:[ \t]*\$\{MUSELOOP_IMAGE:-([^}]+)\}[ \t]*$', compose.read_text())
     if not match:
         if auto:
             skip()

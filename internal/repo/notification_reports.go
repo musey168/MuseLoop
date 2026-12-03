@@ -1,6 +1,6 @@
 package repo
 
-import "agentflow/internal/domain"
+import "museloop/internal/domain"
 
 // FreezeNotificationReport fences stale workers and persists content before any send.
 func (r *NotificationsRepo) FreezeNotificationReport(item domain.NotificationDelivery) (bool, error) {

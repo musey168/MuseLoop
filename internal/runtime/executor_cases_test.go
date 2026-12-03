@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 type cvRProtocolSandbox struct {
@@ -52,7 +52,7 @@ func TestPrepareRemoteProvidersAndBuiltinGate(t *testing.T) {
 		}
 	}
 	workspace := t.TempDir()
-	gate := ".agentflow/gate.json"
+	gate := ".museloop/gate.json"
 	prepared, err := runner.PrepareRemote(workspace, RemoteInvocation{
 		InvocationID: "mock", Executor: domain.ExecutorDefinition{Kind: "mock"},
 		Agent:  domain.AgentDefinition{ID: "gate-agent", Name: "Gate"},
@@ -129,7 +129,7 @@ func TestExecutorRunProtocolOutcomes(t *testing.T) {
 		var events []domain.TelemetryEvent
 		got, err := runner.Run(context.Background(), sb, "inv", domain.ExecutorDefinition{Kind: "mock"},
 			domain.AgentDefinition{ID: "a"}, domain.AgentAssetBundle{}, "prompt",
-			InvocationOptions{GateResultPath: ".agentflow/gate.json"}, func(e domain.TelemetryEvent) { events = append(events, e) })
+			InvocationOptions{GateResultPath: ".museloop/gate.json"}, func(e domain.TelemetryEvent) { events = append(events, e) })
 		if err != nil || got == "" || len(events) == 0 {
 			t.Fatalf("got=%q events=%v err=%v", got, events, err)
 		}
@@ -178,7 +178,7 @@ func TestCheckpointValidationStatusAndBounds(t *testing.T) {
 	if response := WorkspaceCheckpointStatus(root); response.Status != 200 || !strings.Contains(string(response.Payload), `"empty":true`) {
 		t.Fatalf("empty status=%+v payload=%s", response, response.Payload)
 	}
-	_ = os.MkdirAll(filepath.Join(root, ".agentflow", "hooks"), 0o700)
+	_ = os.MkdirAll(filepath.Join(root, ".museloop", "hooks"), 0o700)
 	if response := WorkspaceCheckpointStatus(root); response.Status != 200 || !strings.Contains(string(response.Payload), `"empty":true`) {
 		t.Fatalf("runtime-only status=%+v payload=%s", response, response.Payload)
 	}
@@ -230,7 +230,7 @@ func TestEnvironmentIdentityGitAndMCPHeaders(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer closeGit()
-	if env["AGENTFLOW_GIT_TOKEN"] != "" || env[SessionGatewayEnv] == "" {
+	if env["MUSELOOP_GIT_TOKEN"] != "" || env[SessionGatewayEnv] == "" {
 		t.Fatal("tokens must be fetched through the relay")
 	}
 	env, closeEmpty, err := RunGitEnvironment(context.Background(), nil, workspace, RunCredentials{})

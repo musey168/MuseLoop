@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 const (
@@ -22,7 +22,7 @@ const (
 )
 
 func authRequiredEnv() bool {
-	v := strings.TrimSpace(os.Getenv("AGENTFLOW_AUTH_REQUIRED"))
+	v := strings.TrimSpace(os.Getenv("MUSELOOP_AUTH_REQUIRED"))
 	if v == "" {
 		return false
 	}
@@ -32,8 +32,8 @@ func authRequiredEnv() bool {
 
 func platformSecretMaterial() (string, error) {
 	for _, key := range []string{
-		strings.TrimSpace(os.Getenv("LOOPFORGE_KNOWLEDGE_SECRET_KEY")),
-		strings.TrimSpace(os.Getenv("AGENTFLOW_SESSION_SECRET")),
+		strings.TrimSpace(os.Getenv("MUSELOOP_KNOWLEDGE_SECRET_KEY")),
+		strings.TrimSpace(os.Getenv("MUSELOOP_SESSION_SECRET")),
 		strings.TrimSpace(os.Getenv("SESSION_SECRET")),
 	} {
 		if key != "" {
@@ -41,7 +41,7 @@ func platformSecretMaterial() (string, error) {
 		}
 	}
 	if authRequiredEnv() {
-		return "", errors.New("未配置知识库凭据加密密钥（LOOPFORGE_KNOWLEDGE_SECRET_KEY 或 AGENTFLOW_SESSION_SECRET）")
+		return "", errors.New("未配置知识库凭据加密密钥（MUSELOOP_KNOWLEDGE_SECRET_KEY 或 MUSELOOP_SESSION_SECRET）")
 	}
 	return localDevSecret, nil
 }

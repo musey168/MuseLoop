@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/schedule"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/schedule"
+	"museloop/internal/tracker"
 )
 
 func TestScheduledNativeUsageReproduction(t *testing.T) {
@@ -19,7 +19,7 @@ func TestScheduledNativeUsageReproduction(t *testing.T) {
 		t.Fatal(err)
 	}
 	bin := filepath.Join(t.TempDir(), "codex")
-	t.Setenv("AGENTFLOW_CODEX_BIN", bin)
+	t.Setenv("MUSELOOP_CODEX_BIN", bin)
 	job := domain.ScheduleJob{ID: "native-usage-job", ProjectID: "workbench", OwnerUserID: user.ID, RunAsUserID: user.ID, Name: "inspect", SkipDispatch: true, AssistantPrompt: "检查文件", AssistantModel: "codex:gpt-5.5", Enabled: true, SessionMode: domain.ScheduleSessionFixed}
 	if err := h.repo.PutScheduleJob(job); err != nil {
 		t.Fatal(err)
@@ -85,7 +85,7 @@ done
 		t.Fatal(err)
 	}
 	codebuddy := filepath.Join(t.TempDir(), "codebuddy")
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", codebuddy)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", codebuddy)
 	if err := os.WriteFile(codebuddy, []byte("#!/bin/sh\necho '{\"type\":\"result\",\"is_error\":true,\"result\":\"request failed\",\"usage\":{\"cache_read_input_tokens\":40000}}'\nexit 1\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}

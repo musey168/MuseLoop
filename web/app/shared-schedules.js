@@ -70,7 +70,7 @@ function renderSharedScheduleMarket(){
     const v=items.find(v=>v.id===b.dataset.subscribeShared);if(!v)return;
     openScheduleJobModal('assistant',{name:v.name,skipDispatch:true,sharedTaskId:v.id,sharedTaskVersion:v.version,parameterValues:{},assistantModel:v.model,cron:v.cron,intervalSec:v.intervalSec,timeoutMinutes:v.timeoutMinutes});
   });
-  window.AgentFlowHarnessIcons?.hydrate(host);
+  window.MuseLoopHarnessIcons?.hydrate(host);
   if(focusId)[...host.querySelectorAll('[data-read-shared],[data-subscribe-shared]')].find(el=>el.dataset[action]===focusId)?.focus();
 }
 function sharedScheduleRowInfo(job){

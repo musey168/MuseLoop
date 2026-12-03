@@ -15,7 +15,7 @@ import (
 	"syscall"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 var terminalGitRelays sync.Map
@@ -30,12 +30,12 @@ func terminalBaseEnvironment(home string) []string {
 // history; hosts without Bash retain their own /bin/sh.
 const terminalShellLaunch = `if command -v bash >/dev/null 2>&1; then
   SHELL=$(command -v bash)
-  PS1='\u@${AGENTFLOW_TERMINAL_HOST:-\h} \w \$ '
+  PS1='\u@${MUSELOOP_TERMINAL_HOST:-\h} \w \$ '
   export SHELL PS1
   exec "$SHELL" --noprofile --norc -i
 fi
 terminal_user=$(id -un 2>/dev/null || printf user)
-terminal_host=${AGENTFLOW_TERMINAL_HOST:-$(hostname 2>/dev/null || printf workspace)}
+terminal_host=${MUSELOOP_TERMINAL_HOST:-$(hostname 2>/dev/null || printf workspace)}
 terminal_symbol='$'
 [ "$(id -u)" = 0 ] && terminal_symbol='#'
 SHELL=/bin/sh
@@ -71,8 +71,8 @@ func sandboxTerminalCommandWithBinding(ctx context.Context, sandbox Sandbox, htt
 	}
 	command := CommandSpec{Argv: []string{"/bin/sh", "-c", terminalShellLaunch}, environment: map[string]string{
 		"HOME": home, "TERM": "xterm-256color", "LANG": "C.UTF-8",
-		"AGENTFLOW_TERMINAL_ID":   filepath.Base(home),
-		"AGENTFLOW_TERMINAL_HOST": sandbox.ID(),
+		"MUSELOOP_TERMINAL_ID":   filepath.Base(home),
+		"MUSELOOP_TERMINAL_HOST": sandbox.ID(),
 	}}
 	cmd, err := sandboxTerminalCommandBound(ctx, sandbox, command, terminalBaseEnvironment(home), https, bind)
 	if err != nil {
@@ -110,7 +110,7 @@ func sandboxTerminalCommandBound(ctx context.Context, sandbox Sandbox, command C
 			closeGit()
 			return nil, err
 		}
-		terminalGitRelays.Store(command.environment["AGENTFLOW_TERMINAL_ID"], closeGit)
+		terminalGitRelays.Store(command.environment["MUSELOOP_TERMINAL_ID"], closeGit)
 	}
 	if bind != nil {
 		if err := bind(&command); err != nil {
@@ -175,7 +175,7 @@ func filesystemEnvironmentIdentity(workspace, driver string, environment map[str
 	return driver + ":" + hex.EncodeToString(sum[:]), nil
 }
 
-// Root-scoped deletion prevents a workspace shell from replacing .agentflow or
+// Root-scoped deletion prevents a workspace shell from replacing .museloop or
 // private-home with a symlink and turning terminal cleanup into a host deletion.
 func removeTerminalHome(home string) error {
 	if closeGit, ok := terminalGitRelays.LoadAndDelete(filepath.Base(home)); ok {
@@ -185,14 +185,14 @@ func removeTerminalHome(home string) error {
 		return nil
 	}
 	parent := filepath.Dir(home)
-	if strings.HasPrefix(filepath.Base(home), "terminal-") && filepath.Base(parent) == "private-home" && filepath.Base(filepath.Dir(parent)) == ".agentflow" {
+	if strings.HasPrefix(filepath.Base(home), "terminal-") && filepath.Base(parent) == "private-home" && filepath.Base(filepath.Dir(parent)) == ".museloop" {
 		workspace := filepath.Dir(filepath.Dir(parent))
 		root, err := os.OpenRoot(workspace)
 		if err != nil {
 			return err
 		}
 		defer root.Close()
-		return root.RemoveAll(filepath.Join(".agentflow", "private-home", filepath.Base(home)))
+		return root.RemoveAll(filepath.Join(".museloop", "private-home", filepath.Base(home)))
 	}
 	// The legacy local terminal creates homes only with this prefix in TempDir.
 	tempRoot, err := filepath.Abs(os.TempDir())
@@ -203,7 +203,7 @@ func removeTerminalHome(home string) error {
 	if err != nil {
 		return err
 	}
-	if filepath.Dir(absolute) != tempRoot || !strings.HasPrefix(filepath.Base(absolute), "agentflow-terminal-home-") {
+	if filepath.Dir(absolute) != tempRoot || !strings.HasPrefix(filepath.Base(absolute), "museloop-terminal-home-") {
 		return fmt.Errorf("invalid terminal home %q", home)
 	}
 	root, err := os.OpenRoot(tempRoot)

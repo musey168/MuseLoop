@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 
 	"github.com/gin-gonic/gin"
 )
@@ -15,7 +15,7 @@ import (
 // sends elsewhere: the account binding link and the write confirmation link of
 // chat Bots, and the run detail link of notifications. Keeping it here lets an
 // administrator correct it without a redeploy, which the environment variable
-// AGENTFLOW_PUBLIC_URL cannot.
+// MUSELOOP_PUBLIC_URL cannot.
 type platformSettingsHandlers struct {
 	*deps
 	// envPublicURL reads the deployment's own configuration, shown next to
@@ -50,7 +50,7 @@ type publicURLView struct {
 
 func (h *platformSettingsHandlers) env() string {
 	if h == nil || h.envPublicURL == nil {
-		return strings.TrimRight(strings.TrimSpace(os.Getenv("AGENTFLOW_PUBLIC_URL")), "/")
+		return strings.TrimRight(strings.TrimSpace(os.Getenv("MUSELOOP_PUBLIC_URL")), "/")
 	}
 	return strings.TrimRight(strings.TrimSpace(h.envPublicURL()), "/")
 }

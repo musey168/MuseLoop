@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func cliListsUpdate(ctx context.Context, binary, subcommand string) bool {

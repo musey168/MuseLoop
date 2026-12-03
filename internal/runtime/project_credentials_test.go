@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
 )
 
 func TestProjectCredentialsReserveRuntimeSettings(t *testing.T) {
@@ -125,7 +125,7 @@ func TestCodexProjectCredentialShellWithCustomEndpoint(t *testing.T) {
 			if !containsArgPair(bound.Argv, "-c", want) {
 				t.Fatalf("Codex shell policy lost effective set variables: %q", bound.Argv)
 			}
-			if !containsArgPair(bound.Argv, "-c", `model_providers.agentflow_user.base_url="`+baseURL+`"`) {
+			if !containsArgPair(bound.Argv, "-c", `model_providers.museloop_user.base_url="`+baseURL+`"`) {
 				t.Fatalf("custom Codex endpoint was changed: %q", bound.Argv)
 			}
 		})
@@ -173,7 +173,7 @@ func TestDeepSeekProjectCredentialShellModule(t *testing.T) {
 }
 
 func TestLocalProjectCredentialEnvironment(t *testing.T) {
-	t.Setenv("AGENTFLOW_PROJECT_CREDENTIAL_KEY", "platform-test-key")
+	t.Setenv("MUSELOOP_PROJECT_CREDENTIAL_KEY", "platform-test-key")
 	sandbox := &localSandbox{id: "project-credentials", workspace: t.TempDir()}
 	assertProjectCredentialProcess(t, t.Context(), sandbox)
 }
@@ -212,7 +212,7 @@ printf '{"type":"result","subtype":"success","is_error":false,"result":"%s"}\n' 
 	if err := os.WriteFile(binary, []byte(content), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", binary)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", binary)
 	spec := &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{Driver: domain.SandboxDriverNative}}
 	pool := &ConversationProcessPool{}
 	const secret = "fixture-chat-value"
@@ -260,7 +260,7 @@ func assertProjectCredentialProcess(t *testing.T, ctx context.Context, sandbox S
 	t.Helper()
 	const secret = "fixture-private-value"
 	scoped := WithProjectCredentialEnv(ctx, map[string]string{"PROJECT_TEST_TOKEN": secret})
-	command := CommandSpec{Provider: "script", Argv: []string{"sh", "-c", `test -n "$PROJECT_TEST_TOKEN" && test -z "$AGENTFLOW_PROJECT_CREDENTIAL_KEY" && printf '%s\n' "$PROJECT_TEST_TOKEN"`}}
+	command := CommandSpec{Provider: "script", Argv: []string{"sh", "-c", `test -n "$PROJECT_TEST_TOKEN" && test -z "$MUSELOOP_PROJECT_CREDENTIAL_KEY" && printf '%s\n' "$PROJECT_TEST_TOKEN"`}}
 	var logs []string
 	got, err := sandbox.Exec(scoped, command, func(event domain.TelemetryEvent) { logs = append(logs, event.Message) })
 	if err != nil || strings.TrimSpace(got) != "[redacted]" || strings.Contains(strings.Join(logs, "\n"), secret) {

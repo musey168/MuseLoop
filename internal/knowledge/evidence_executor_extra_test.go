@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/apperr"
-	"agentflow/internal/domain"
-	"agentflow/internal/mcpclient"
+	"museloop/internal/apperr"
+	"museloop/internal/domain"
+	"museloop/internal/mcpclient"
 )
 
 func TestExtractEvidencesAndCatalogParsing(t *testing.T) {
@@ -234,7 +234,7 @@ func TestExecutorEdgeCasesAndCatalogBranches(t *testing.T) {
 }
 
 func TestServiceCRUDNilUsageAndCheckOverrides(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "svc-crud-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "svc-crud-secret")
 	store := newMemoryConnectorStore()
 	svc := NewService(store, nil)
 	ctx := context.Background()

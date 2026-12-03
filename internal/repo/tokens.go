@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/credcrypt"
-	"agentflow/internal/domain"
 	"gorm.io/gorm"
+	"museloop/internal/credcrypt"
+	"museloop/internal/domain"
 )
 
 const apiTokenSessionSealPrefix = "s1:"
@@ -31,7 +31,7 @@ func apiTokenAAD(userID int64, id string) string {
 
 func apiTokenFallbackAEAD() (cipher.AEAD, bool) {
 	var secret string
-	for _, name := range []string{"AGENTFLOW_SESSION_SECRET", "SESSION_SECRET"} {
+	for _, name := range []string{"MUSELOOP_SESSION_SECRET", "SESSION_SECRET"} {
 		if v := strings.TrimSpace(os.Getenv(name)); v != "" {
 			secret = v
 			break

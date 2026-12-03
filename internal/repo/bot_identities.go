@@ -1,7 +1,6 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -9,6 +8,7 @@ import (
 	"errors"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	"museloop/internal/domain"
 	"strconv"
 	"strings"
 	"time"

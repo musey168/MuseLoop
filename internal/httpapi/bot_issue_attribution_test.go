@@ -1,11 +1,11 @@
 package httpapi
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/tracker"
 	"context"
 	"encoding/json"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/tracker"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -53,7 +53,7 @@ func TestIssueOperationNamesWeComSenderOnConfirmedDraft(t *testing.T) {
 // The same attribution applies when the Bot writes within the turn instead
 // of going through a confirmation card.
 func TestIssueOperationNamesWeComSenderOnAutoWrite(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "bot-attribution-test-session-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "bot-attribution-test-session-secret")
 	s, h, bot := botFixture(t)
 	h.api = New(s, h.engine, tracker.NewService(), "", "")
 	h.generate = func(ctx context.Context, prompt string, user domain.User) (string, error) {
@@ -77,7 +77,7 @@ func TestIssueOperationNamesWeComSenderOnAutoWrite(t *testing.T) {
 // DingTalk reports the sender's name, so the audit entry names a person and
 // not only a staff ID.
 func TestIssueOperationNamesDingTalkSender(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "bot-attribution-dingtalk-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "bot-attribution-dingtalk-secret")
 	s, h, bot := botFixture(t)
 	bot.ID, bot.BotID, bot.Channel, bot.TenantKey, bot.TenantState = "b-dingtalk", "app-dingtalk", domain.BotChannelDingTalk, "tenant", domain.BotTenantLocked
 	bot.WriteApproval = domain.BotWriteAuto
@@ -105,7 +105,7 @@ func TestIssueOperationNamesDingTalkSender(t *testing.T) {
 
 // The issue audit trail is managed by the server, including on creation.
 func TestIssueAuditTrailIsServerOwnedOnPlatformCreate(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "platform-issue-audit-test-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "platform-issue-audit-test-secret")
 	s, h, _ := botFixture(t)
 	member, _ := s.User(43)
 	api := New(s, h.engine, tracker.NewService(), "", "")

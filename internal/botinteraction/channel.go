@@ -1,9 +1,9 @@
 package botinteraction
 
 import (
-	"agentflow/internal/domain"
 	"context"
 	"errors"
+	"museloop/internal/domain"
 	"time"
 )
 

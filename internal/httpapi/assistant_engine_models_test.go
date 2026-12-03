@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 func TestAssistantEngineModelsKeepPersonalCatalogOnOfficialKey(t *testing.T) {

@@ -21,7 +21,7 @@
 
 ### 认证
 
-生产环境设置 `AGENTFLOW_AUTH_REQUIRED=true` 后：
+生产环境设置 `MUSELOOP_AUTH_REQUIRED=true` 后：
 
 - Studio 使用 `/login.html` 密码登录后签发的 HttpOnly Cookie；`POST /api/auth/password` 需要同源 Origin 和 JSON `{login,password}`。
 - 登录用户在「接入方式 → 我的 Token」申请个人 Token；REST API 与 MCP 使用
@@ -30,14 +30,14 @@
 - `GET/POST /api/auth/tokens`、`DELETE /api/auth/tokens/{id}` 只接受登录 Cookie，
   不允许 Bearer Token 自行创建更多 Token。
 - 缺失、过期或已撤销的凭据返回 `401`，并带
-  `WWW-Authenticate: Bearer realm="AgentFlow"`。
+  `WWW-Authenticate: Bearer realm="MuseLoop"`。
 - `-basic-user` / `-basic-pass` 是兼容旧部署的外围 Basic Auth。
 - 文档示例统一使用环境变量，避免把凭据写入历史：
 
 ```bash
-export AGENTFLOW_URL=http://127.0.0.1:8090
-export AGENTFLOW_TOKEN='afp_xxx'
-curl -H "Authorization: Bearer $AGENTFLOW_TOKEN" "$AGENTFLOW_URL/api/health"
+export MUSELOOP_URL=http://127.0.0.1:8090
+export MUSELOOP_TOKEN='afp_xxx'
+curl -H "Authorization: Bearer $MUSELOOP_TOKEN" "$MUSELOOP_URL/api/health"
 ```
 
 ### 通用响应和状态码
@@ -166,15 +166,15 @@ curl -H "Authorization: Bearer $AGENTFLOW_TOKEN" "$AGENTFLOW_URL/api/health"
   "operations":[
     {"name":"projects_list","description":"List projects with secrets redacted","method":"GET","path":"/api/projects","readOnly":true}
   ],
-  "mcp":{"streamableHttp":"/mcp","stdioCommand":"agentflow-mcp"}
+  "mcp":{"streamableHttp":"/mcp","stdioCommand":"museloop-mcp"}
 }
 ```
 
 `operations` 是同时供 HTTP 和 MCP 使用的能力清单。它明确排除了 signals、OTLP、lease 和沙箱维护。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" \
-  "$AGENTFLOW_URL/api/capabilities"
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" \
+  "$MUSELOOP_URL/api/capabilities"
 ```
 
 ### `POST /mcp`
@@ -192,13 +192,13 @@ curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" \
 {"name":"issues_dispatch","arguments":{"path":{"id":"issue-1"},"query":{},"body":{"rerun":true}}}
 ```
 
-底层 HTTP 2xx/非 2xx 分别映射为 tool result 的 `isError:false/true`；JSON 响应还放在 `structuredContent.data`，原 HTTP 状态在 `structuredContent.status`。制品和日志还可通过 `agentflow://runs/{runId}/artifacts/{artifactId}`、`agentflow://runs/{runId}/logs` 资源模板读取。
+底层 HTTP 2xx/非 2xx 分别映射为 tool result 的 `isError:false/true`；JSON 响应还放在 `structuredContent.data`，原 HTTP 状态在 `structuredContent.status`。制品和日志还可通过 `museloop://runs/{runId}/artifacts/{artifactId}`、`museloop://runs/{runId}/logs` 资源模板读取。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X POST \
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X POST \
   -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' \
-  "$AGENTFLOW_URL/mcp"
+  "$MUSELOOP_URL/mcp"
 ```
 
 JSON-RPC 有响应时 HTTP 为 `200`，JSON 解析失败为 `400`；`GET /mcp` 和其他不支持的方法为 `405`。`DELETE /mcp` 返回 `204`，由于服务无状态，仅用于协议兼容，不会销毁会话。MCP 与公共 API 使用相同的部署级 Basic Auth。

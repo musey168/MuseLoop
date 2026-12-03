@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestRepositoryPreviewServesAndDownloadsBothSites(t *testing.T) {

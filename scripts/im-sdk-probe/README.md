@@ -1,6 +1,6 @@
 # IM SDK 诊断模块
 
-本目录是独立 Go 模块（`agentflow/scripts/im-sdk-probe`），用来固定和验证企业 IM 方案评估过的第三方 SDK 版本，见 `docs/proposals/enterprise-im.md` 第 8 节。它不进入主模块的 `go.mod`；主模块只在适配器真正使用某个 SDK 时才增加依赖。
+本目录是独立 Go 模块（`museloop/scripts/im-sdk-probe`），用来固定和验证企业 IM 方案评估过的第三方 SDK 版本，见 `docs/proposals/enterprise-im.md` 第 8 节。它不进入主模块的 `go.mod`；主模块只在适配器真正使用某个 SDK 时才增加依赖。
 
 ```bash
 cd scripts/im-sdk-probe

@@ -1,8 +1,8 @@
 {
-  "name": "agentflow-live-e2e",
+  "name": "museloop-live-e2e",
   "private": true,
   "type": "module",
-  "description": "Live end-to-end suite that exercises a real AgentFlow deployment (default: the test environment). See README.md.",
+  "description": "Live end-to-end suite that exercises a real MuseLoop deployment (default: the test environment). See README.md.",
   "scripts": {
     "test": "bash ./run.sh",
     "test:unit": "node --test --test-reporter=spec 'unit/*.test.mjs'",

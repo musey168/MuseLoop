@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func scheduleSessionFixture(t *testing.T) (*assistantHandlers, domain.User, domain.ScheduleJob) {
@@ -126,8 +126,8 @@ func TestScheduledSessionJanitorKeepsPinnedConversation(t *testing.T) {
 // The pinned conversation is server-managed: a save cannot point it at
 // another conversation, and leaving fixed mode unpins it.
 func TestScheduleJobSaveKeepsSessionModeServerManaged(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "schedule-session-test-secret")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "schedule-session-test-secret")
 	h, _ := workbenchFixture(t)
 	st := h.repo
 	if err := st.PutUser(domain.User{LoginName: "mode-owner", CodeBuddyAPIKey: "k"}); err != nil {
@@ -218,8 +218,8 @@ func TestScheduleJobKeepsItsNewestConversations(t *testing.T) {
 
 // A save accepts only the offered limits and fills in the default.
 func TestScheduleJobSaveValidatesSessionKeep(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "schedule-keep-test-secret")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "schedule-keep-test-secret")
 	h, _ := workbenchFixture(t)
 	st := h.repo
 	if err := st.PutUser(domain.User{LoginName: "keep-owner", CodeBuddyAPIKey: "k"}); err != nil {

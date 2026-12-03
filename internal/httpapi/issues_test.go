@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func TestIssueDispatchCreatesTaskAndRun(t *testing.T) {
@@ -120,7 +120,7 @@ func TestDispatchTAPDIssuePutsStoryIdentityInInput(t *testing.T) {
 }
 
 func TestCreateIssueDefaultsAssigneeToCurrentUser(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "create-assignee-session-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "create-assignee-session-secret")
 	s, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -209,7 +209,7 @@ func TestIssueClarificationStartPersistsAcrossEdit(t *testing.T) {
 }
 
 func TestIssueDispatchUsesTriggerUserCredentials(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "dispatch-trigger-session-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "dispatch-trigger-session-secret")
 	root := t.TempDir()
 	s, err := repo.OpenTest()
 	if err != nil {
@@ -347,7 +347,7 @@ func TestIssueDispatchSecondLaneKeepsDefaultSOP(t *testing.T) {
 }
 
 func TestIssueSOPBindingsRoundTripAndDispatchOwner(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "sop-bind-session-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "sop-bind-session-secret")
 	root := t.TempDir()
 	s, err := repo.OpenTest()
 	if err != nil {
@@ -665,7 +665,7 @@ func TestRepositoryBindingIsValidatedAndFrozenAtDispatch(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(source, "README.md"), []byte("source"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	repo := requestJSON[domain.Repository](t, h, http.MethodPost, "/api/repositories", map[string]any{"projectId": "platform", "name": "AgentFlow", "gongfengProjectId": "team/agentflow", "webUrl": "https://git.example.com/team/agentflow", "localPath": source, "defaultBranch": "main"}, http.StatusOK)
+	repo := requestJSON[domain.Repository](t, h, http.MethodPost, "/api/repositories", map[string]any{"projectId": "platform", "name": "MuseLoop", "gongfengProjectId": "team/museloop", "webUrl": "https://git.example.com/team/museloop", "localPath": source, "defaultBranch": "main"}, http.StatusOK)
 	mustRunWorkspaceGit(t, source, "init", "-b", "main")
 	mustRunWorkspaceGit(t, source, "config", "user.name", "Test")
 	mustRunWorkspaceGit(t, source, "config", "user.email", "test@example.com")
@@ -676,9 +676,9 @@ func TestRepositoryBindingIsValidatedAndFrozenAtDispatch(t *testing.T) {
 	if err := s.PutRepository(repo); err != nil {
 		t.Fatal(err)
 	}
-	releaseRepo := requestJSON[domain.Repository](t, h, http.MethodPost, "/api/repositories", map[string]any{"projectId": "platform", "name": "AgentFlow Release", "gongfengProjectId": "team/agentflow-release", "defaultBranch": "release/2026", "integrateBranch": "agentflow/release-integration"}, http.StatusOK)
+	releaseRepo := requestJSON[domain.Repository](t, h, http.MethodPost, "/api/repositories", map[string]any{"projectId": "platform", "name": "MuseLoop Release", "gongfengProjectId": "team/museloop-release", "defaultBranch": "release/2026", "integrateBranch": "museloop/release-integration"}, http.StatusOK)
 	repositories := requestJSON[[]domain.Repository](t, h, http.MethodGet, "/api/repositories", nil, http.StatusOK)
-	if len(repositories) < 2 || repo.DefaultBranch != "main" || repo.IntegrateBranch != "" || releaseRepo.DefaultBranch != "release/2026" || releaseRepo.IntegrateBranch != "agentflow/release-integration" {
+	if len(repositories) < 2 || repo.DefaultBranch != "main" || repo.IntegrateBranch != "" || releaseRepo.DefaultBranch != "release/2026" || releaseRepo.IntegrateBranch != "museloop/release-integration" {
 		t.Fatalf("project repositories did not keep independent branches: %+v", repositories)
 	}
 	project, _ := s.Project("platform")
@@ -692,7 +692,7 @@ func TestRepositoryBindingIsValidatedAndFrozenAtDispatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	task := requestJSON[domain.Task](t, h, http.MethodPost, "/api/issues/"+issue.ID+"/dispatch", map[string]any{}, http.StatusCreated)
-	if task.Repository.RepositoryID != repo.ID || task.Repository.BaseBranch != "main" || task.Repository.WorkBranch != "release/1.0" || !task.Repository.RequireExistingWorkBranch || task.Repository.GongfengProjectID != "team/agentflow" {
+	if task.Repository.RepositoryID != repo.ID || task.Repository.BaseBranch != "main" || task.Repository.WorkBranch != "release/1.0" || !task.Repository.RequireExistingWorkBranch || task.Repository.GongfengProjectID != "team/museloop" {
 		t.Fatalf("task repository was not frozen: %+v", task.Repository)
 	}
 	run, _ := s.Run(task.RunID)
@@ -745,7 +745,7 @@ func TestSecurityHeadersAndSameOriginCORS(t *testing.T) {
 	t.Cleanup(func() { s.Close() })
 	h := New(s, engine.New(s, runtime.NewManager(filepath.Join(root, "workspaces"))), tracker.NewService(), "", "")
 
-	req := httptest.NewRequest(http.MethodGet, "http://agentflow.example/api/health", nil)
+	req := httptest.NewRequest(http.MethodGet, "http://museloop.example/api/health", nil)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || rec.Header().Get("X-Frame-Options") != "DENY" || rec.Header().Get("Content-Security-Policy") == "" {
@@ -755,14 +755,14 @@ func TestSecurityHeadersAndSameOriginCORS(t *testing.T) {
 		t.Fatalf("workspace editor workers are not allowed by CSP: %q", rec.Header().Get("Content-Security-Policy"))
 	}
 	next := httptest.NewRecorder()
-	h.ServeHTTP(next, httptest.NewRequest(http.MethodGet, "http://agentflow.example/next/", nil))
+	h.ServeHTTP(next, httptest.NewRequest(http.MethodGet, "http://museloop.example/next/", nil))
 	if next.Header().Get("X-Frame-Options") != "DENY" || !strings.Contains(next.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'") {
 		t.Fatalf("/next/ is not a framed workbench: %v", next.Header())
 	}
 
 	for _, path := range []string{"/chatbot/", "/chatbot/preview.html"} {
 		preview := httptest.NewRecorder()
-		h.ServeHTTP(preview, httptest.NewRequest(http.MethodGet, "http://agentflow.example"+path, nil))
+		h.ServeHTTP(preview, httptest.NewRequest(http.MethodGet, "http://museloop.example"+path, nil))
 		policy := preview.Header().Get("Content-Security-Policy")
 		if path == "/chatbot/preview.html" {
 			if !strings.Contains(policy, "sandbox allow-scripts;") || strings.Contains(policy, "allow-same-origin") || !strings.Contains(policy, "connect-src 'none'") || !strings.Contains(policy, "script-src 'unsafe-inline'") {
@@ -773,7 +773,7 @@ func TestSecurityHeadersAndSameOriginCORS(t *testing.T) {
 		}
 	}
 
-	foreign := httptest.NewRequest(http.MethodOptions, "http://agentflow.example/api/issues", nil)
+	foreign := httptest.NewRequest(http.MethodOptions, "http://museloop.example/api/issues", nil)
 	foreign.Header.Set("Origin", "https://evil.example")
 	foreignRec := httptest.NewRecorder()
 	h.ServeHTTP(foreignRec, foreign)
@@ -781,11 +781,11 @@ func TestSecurityHeadersAndSameOriginCORS(t *testing.T) {
 		t.Fatalf("foreign origin should be denied, got %d", foreignRec.Code)
 	}
 
-	sameOrigin := httptest.NewRequest(http.MethodOptions, "http://agentflow.example/api/issues", nil)
-	sameOrigin.Header.Set("Origin", "http://agentflow.example")
+	sameOrigin := httptest.NewRequest(http.MethodOptions, "http://museloop.example/api/issues", nil)
+	sameOrigin.Header.Set("Origin", "http://museloop.example")
 	sameOriginRec := httptest.NewRecorder()
 	h.ServeHTTP(sameOriginRec, sameOrigin)
-	if sameOriginRec.Code != http.StatusNoContent || sameOriginRec.Header().Get("Access-Control-Allow-Origin") != "http://agentflow.example" {
+	if sameOriginRec.Code != http.StatusNoContent || sameOriginRec.Header().Get("Access-Control-Allow-Origin") != "http://museloop.example" {
 		t.Fatalf("same origin preflight failed: status=%d headers=%v", sameOriginRec.Code, sameOriginRec.Header())
 	}
 }
@@ -1978,7 +1978,7 @@ func TestImportTAPDIssueBindsSelectedWorkflow(t *testing.T) {
 }
 
 func TestImportTAPDIssueUsesHandlerThenImporter(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "tapd-import-test-session-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "tapd-import-test-session-secret")
 	root := t.TempDir()
 	s, err := repo.OpenTest()
 	if err != nil {
@@ -2093,7 +2093,7 @@ func requestJSONAuthed[T any](t *testing.T, h http.Handler, user domain.User, me
 }
 
 func TestUserCredentialsAreStoredAndRedacted(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "credential-test-session-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "credential-test-session-secret")
 	root := t.TempDir()
 	s, err := repo.OpenTest()
 	if err != nil {
@@ -2147,7 +2147,7 @@ func TestUserCredentialsAreStoredAndRedacted(t *testing.T) {
 }
 
 func TestCodeBuddyInternetEnvironmentIsNormalizedOrRejected(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "credential-test-session-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "credential-test-session-secret")
 	root := t.TempDir()
 	s, err := repo.OpenTest()
 	if err != nil {

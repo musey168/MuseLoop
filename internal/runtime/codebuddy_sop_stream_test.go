@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestCodeBuddySOPInputRemainsOpenForBackgroundAgents(t *testing.T) {
@@ -90,7 +90,7 @@ func TestCodeBuddySOPInputRemainsOpenForBackgroundAgents(t *testing.T) {
 }
 
 func TestCodeBuddySOPFinishesWhenChildNeverReportsCompletion(t *testing.T) {
-	t.Setenv("AGENTFLOW_BROWSER", "off")
+	t.Setenv("MUSELOOP_BROWSER", "off")
 	workspace := t.TempDir()
 	cli := filepath.Join(t.TempDir(), "codebuddy")
 	script := `#!/bin/sh
@@ -104,7 +104,7 @@ exec sleep 60
 	if err := os.WriteFile(cli, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", cli)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", cli)
 	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
 	defer cancel()
 	ex := domain.ExecutorDefinition{Kind: "codebuddy", Binary: cli, Protocol: "stream-json"}

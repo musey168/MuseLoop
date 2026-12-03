@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Adapted to platform/workspace operations from openai/codex's Guardian:
@@ -498,7 +498,7 @@ func runAssistantApprovalReviewWithEffort(ctx context.Context, input assistantAp
 			}
 		}
 	}
-	root, err := os.MkdirTemp("", "agentflow-approval-review-")
+	root, err := os.MkdirTemp("", "museloop-approval-review-")
 	if err != nil {
 		return assistantApprovalReview{}, err
 	}

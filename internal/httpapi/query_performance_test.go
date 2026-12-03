@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 // Log pages must never hydrate nodes, artifacts or snapshots. These handlers

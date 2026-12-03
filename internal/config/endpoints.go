@@ -22,7 +22,7 @@ type Endpoints struct {
 	// APIBase reaches the API plane from the same host (loopback by default).
 	APIBase string
 	// PlatformBase reaches the API plane from agent sandboxes. Empty when the
-	// deployment did not configure one for a worker; see AGENTFLOW_PLATFORM_MCP_URL.
+	// deployment did not configure one for a worker; see MUSELOOP_PLATFORM_MCP_URL.
 	PlatformBase     string
 	PlatformMCPToken string
 	// ControlURL is where the API plane reaches this worker to interrupt runs.
@@ -45,36 +45,36 @@ const (
 func LoadEndpoints(role, addrFlag string) (Endpoints, error) {
 	ep := Endpoints{
 		Role:              role,
-		PlatformMCPToken:  env("AGENTFLOW_PLATFORM_MCP_TOKEN"),
-		ControlToken:      env("AGENTFLOW_CONTROL_TOKEN"),
-		WorkerFallbackURL: envURL("AGENTFLOW_WORKER_URL"),
+		PlatformMCPToken:  env("MUSELOOP_PLATFORM_MCP_TOKEN"),
+		ControlToken:      env("MUSELOOP_CONTROL_TOKEN"),
+		WorkerFallbackURL: envURL("MUSELOOP_WORKER_URL"),
 	}
 	httpPort, err := httpPortFromEnv()
 	if err != nil {
 		return Endpoints{}, err
 	}
-	configuredAPI := envURL("AGENTFLOW_API_URL")
+	configuredAPI := envURL("MUSELOOP_API_URL")
 	if role == "worker" {
 		ep.ListenAddr = firstNonEmpty(addrFlag, defaultWorkerAddr)
-		ep.ControlURL = firstNonEmpty(envURL("AGENTFLOW_CONTROL_URL"), LoopbackURL(ep.ListenAddr))
+		ep.ControlURL = firstNonEmpty(envURL("MUSELOOP_CONTROL_URL"), LoopbackURL(ep.ListenAddr))
 		ep.APIBase = firstNonEmpty(configuredAPI, "http://127.0.0.1:"+httpPort)
-		ep.PlatformBase = firstNonEmpty(envURL("AGENTFLOW_PLATFORM_MCP_URL"), configuredAPI)
+		ep.PlatformBase = firstNonEmpty(envURL("MUSELOOP_PLATFORM_MCP_URL"), configuredAPI)
 	} else {
 		ep.ListenAddr = firstNonEmpty(addrFlag, ":"+httpPort)
 		ep.APIBase = firstNonEmpty(configuredAPI, LoopbackURL(ep.ListenAddr))
-		ep.PlatformBase = firstNonEmpty(envURL("AGENTFLOW_PLATFORM_MCP_URL"), ep.APIBase)
+		ep.PlatformBase = firstNonEmpty(envURL("MUSELOOP_PLATFORM_MCP_URL"), ep.APIBase)
 	}
-	ep.AgentToolGateway = firstNonEmpty(envURL("AGENTFLOW_AGENT_TOOL_GATEWAY_URL"), ep.APIBase)
+	ep.AgentToolGateway = firstNonEmpty(envURL("MUSELOOP_AGENT_TOOL_GATEWAY_URL"), ep.APIBase)
 	ep.CollectorBase = firstNonEmpty(ep.PlatformBase, ep.APIBase)
 	return ep, nil
 }
 
-// httpPortFromEnv returns AGENTFLOW_HTTP_PORT, defaulting to defaultAPIPort,
+// httpPortFromEnv returns MUSELOOP_HTTP_PORT, defaulting to defaultAPIPort,
 // and rejects values that are not a TCP port number.
 func httpPortFromEnv() (string, error) {
-	port := firstNonEmpty(env("AGENTFLOW_HTTP_PORT"), defaultAPIPort)
+	port := firstNonEmpty(env("MUSELOOP_HTTP_PORT"), defaultAPIPort)
 	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
-		return "", fmt.Errorf("invalid AGENTFLOW_HTTP_PORT %q", port)
+		return "", fmt.Errorf("invalid MUSELOOP_HTTP_PORT %q", port)
 	}
 	return port, nil
 }
@@ -82,9 +82,9 @@ func httpPortFromEnv() (string, error) {
 // WithPrivateAgentToolGateway points native agent-tool callbacks at base, the
 // process's own loopback listener: tool sessions live in process memory, so
 // after a handover a CLI must keep calling the process that started it.
-// AGENTFLOW_AGENT_TOOL_GATEWAY_URL still takes precedence.
+// MUSELOOP_AGENT_TOOL_GATEWAY_URL still takes precedence.
 func (ep Endpoints) WithPrivateAgentToolGateway(base string) Endpoints {
-	if env("AGENTFLOW_AGENT_TOOL_GATEWAY_URL") == "" && trimURL(base) != "" {
+	if env("MUSELOOP_AGENT_TOOL_GATEWAY_URL") == "" && trimURL(base) != "" {
 		ep.AgentToolGateway = trimURL(base)
 	}
 	return ep

@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/application"
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/application"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 
 	"github.com/gin-gonic/gin"
 )

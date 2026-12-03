@@ -13,11 +13,11 @@ import (
 	"regexp"
 	"strings"
 
-	"agentflow/internal/config"
+	"museloop/internal/config"
 )
 
 // TokenEnv is the host-level fallback token, only used for output redaction.
-const TokenEnv = "AGENTFLOW_GIT_TOKEN"
+const TokenEnv = "MUSELOOP_GIT_TOKEN"
 
 // HTTPUser is the default Basic-auth user for personal access tokens.
 const HTTPUser = "private"
@@ -189,8 +189,8 @@ func WithEnvValue(env []string, key, value string) []string {
 // process. credentialHelper reads them so a token cannot break out of the
 // shell snippet git executes for a `!` helper.
 const (
-	gitHTTPUserEnv = "AGENTFLOW_GIT_HTTP_USER"
-	gitHTTPPassEnv = "AGENTFLOW_GIT_HTTP_PASSWORD"
+	gitHTTPUserEnv = "MUSELOOP_GIT_HTTP_USER"
+	gitHTTPPassEnv = "MUSELOOP_GIT_HTTP_PASSWORD"
 )
 
 func credentialHelper() string {

@@ -356,7 +356,7 @@ test('platform admins share a CodeBuddy key limited to the models they pick', as
   const card = app.document.querySelector('#platformSharedKeyCard');
   const form = card.querySelector('#platformSharedKeyForm');
   assert.match(card.querySelector('[data-shared-key-badge]').textContent, /使用旧配置/);
-  assert.match(card.querySelector('[data-shared-key-meta]').textContent, /AGENTFLOW_ASSISTANT_SPONSOR_LOGIN.*sponsor/);
+  assert.match(card.querySelector('[data-shared-key-meta]').textContent, /MUSELOOP_ASSISTANT_SPONSOR_LOGIN.*sponsor/);
   assert.ok(!card.querySelector('[data-shared-models] input[value="default"]'), 'the CLI default is not offered');
   assert.ok(card.querySelector('[data-shared-models] input[value="deepseek-v4.1-flash"]').checked, 'the legacy sponsor model starts selected');
   assert.ok(card.querySelector('[data-shared-key-clear]').hidden);

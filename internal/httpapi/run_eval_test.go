@@ -10,15 +10,15 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func TestRunEvalRequiresTerminalRunAndUserKey(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "run-eval-session-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "run-eval-session-secret")
 	h, store, user := newRunEvalHarness(t)
 	if err := store.PutRun(domain.Run{ID: "run-live", Status: "running", Nodes: map[string]*domain.NodeRun{}}); err != nil {
 		t.Fatal(err)
@@ -40,7 +40,7 @@ func TestRunEvalRequiresTerminalRunAndUserKey(t *testing.T) {
 }
 
 func TestRunEvalScoresAndAppliesNodePatch(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "run-eval-session-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "run-eval-session-secret")
 	h, store, user := newRunEvalHarness(t)
 	if err := store.PutWorkflow(domain.WorkflowDefinition{ID: "wf-eval", Name: "评测LOOP", Version: 1, SandboxProfileID: "test-native", Nodes: []domain.WorkflowNode{{ID: "fix", Name: "修复", Type: "agent", AgentID: "fixer", MaxAttempts: 1}}}); err != nil {
 		t.Fatal(err)

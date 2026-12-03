@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func TestBrowserAndWorkspaceTransportErrorPaths(t *testing.T) {
@@ -268,7 +268,7 @@ func TestRepositoryWorkspaceLocalAndGitBranches(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(gitDir, "file.txt"), []byte("base"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{{"add", "."}, {"commit", "-qm", "base"}, {"branch", "agentflow-base"}} {
+	for _, args := range [][]string{{"add", "."}, {"commit", "-qm", "base"}, {"branch", "museloop-base"}} {
 		if out, err := exec.Command("git", append([]string{"-C", gitDir}, args...)...).CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v: %s", args, err, out)
 		}

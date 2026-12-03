@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/evolution"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/evolution"
+	"museloop/internal/repo"
 )
 
 func TestEvolutionSOPDetectionPublishesAndDeduplicates(t *testing.T) {

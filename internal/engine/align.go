@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 // BaselineAlignWorkflowID is the built-in LOOP that resolves default→integrate
@@ -24,12 +24,12 @@ func configureBaselineAlignCLI(wf domain.WorkflowDefinition) (domain.WorkflowDef
 	if wf.ID != BaselineAlignWorkflowID {
 		return wf, nil
 	}
-	executorID := strings.TrimSpace(os.Getenv("AGENTFLOW_BASELINE_ALIGN_EXECUTOR"))
+	executorID := strings.TrimSpace(os.Getenv("MUSELOOP_BASELINE_ALIGN_EXECUTOR"))
 	if executorID == "" {
 		return wf, nil
 	}
 	if _, ok := repo.BuiltInExecutor(executorID); !ok {
-		return wf, fmt.Errorf("AGENTFLOW_BASELINE_ALIGN_EXECUTOR: unsupported executor %q", executorID)
+		return wf, fmt.Errorf("MUSELOOP_BASELINE_ALIGN_EXECUTOR: unsupported executor %q", executorID)
 	}
 	wf.Nodes = slices.Clone(wf.Nodes)
 	for i, node := range wf.Nodes {
@@ -146,7 +146,7 @@ func alignIntegrateBaseline(ctx context.Context, repository domain.RepositoryCon
 	if strings.TrimSpace(repository.CloneURL) == "" && strings.TrimSpace(repository.LocalPath) == "" {
 		return nil
 	}
-	dir, err := os.MkdirTemp("", "agentflow-align-")
+	dir, err := os.MkdirTemp("", "museloop-align-")
 	if err != nil {
 		return err
 	}

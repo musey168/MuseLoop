@@ -13,12 +13,12 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 
 	"github.com/gorilla/websocket"
 )
 
-// Client talks to the AgentFlow control plane over outbound HTTPS. It never
+// Client talks to the MuseLoop control plane over outbound HTTPS. It never
 // opens a listener; the runner is unreachable from the network by design.
 
 var ErrUnauthorized = errors.New("runner session rejected by server")

@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func TestAcquireRunEnvironmentRefreshesGitTokenWithoutReplacingWorkspace(t *testing.T) {
@@ -70,7 +70,7 @@ func TestAcquireRunEnvironmentRefreshesGitTokenWithoutReplacingWorkspace(t *test
 		t.Fatalf("refreshed git token = %q, want tok_user", again.credentials.GitHTTPCredentials["github.com"].Token)
 	}
 	out, err := again.Exec(ctx, runtime.CommandSpec{
-		Argv:               []string{"sh", "-c", `test -z "$AGENTFLOW_GIT_TOKEN" && printf 'protocol=https\nhost=github.com\n\n' | git credential fill | python3 -c 'import sys,hashlib; c=dict(l.rstrip().split("=",1) for l in sys.stdin if "=" in l); print(hashlib.sha256(c["password"].encode()).hexdigest())'`},
+		Argv:               []string{"sh", "-c", `test -z "$MUSELOOP_GIT_TOKEN" && printf 'protocol=https\nhost=github.com\n\n' | git credential fill | python3 -c 'import sys,hashlib; c=dict(l.rstrip().split("=",1) for l in sys.stdin if "=" in l); print(hashlib.sha256(c["password"].encode()).hexdigest())'`},
 		CredentialBindings: []runtime.CredentialBinding{runtime.BindGit},
 	}, func(domain.TelemetryEvent) {})
 	if err != nil {
@@ -134,8 +134,8 @@ func TestReconstructedRunEnvironmentCleansStaleAgentGitIndexLock(t *testing.T) {
 		return strings.TrimSpace(string(output))
 	}
 	runGit("init", "-b", "main")
-	runGit("config", "user.email", "agentflow@test.local")
-	runGit("config", "user.name", "AgentFlow Test")
+	runGit("config", "user.email", "museloop@test.local")
+	runGit("config", "user.name", "MuseLoop Test")
 	if err := os.WriteFile(filepath.Join(workspace, "AGENTS.md"), []byte("repository instructions\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestReconstructedRunEnvironmentCleansStaleAgentGitIndexLock(t *testing.T) {
 
 	ctx := context.Background()
 	runGit("update-index", "--skip-worktree", "AGENTS.md")
-	const legacyExcludes = `# AgentFlow managed sandbox: repository Agent configuration
+	const legacyExcludes = `# MuseLoop managed sandbox: repository Agent configuration
 AGENTS.md
 AGENTS.override.md
 CLAUDE.md
@@ -201,7 +201,7 @@ exec sleep 30
 	if err := os.WriteFile(filepath.Join(bin, "playwright-mcp"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CHROMIUM", chromium)
+	t.Setenv("MUSELOOP_CHROMIUM", chromium)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 	workspace := t.TempDir()

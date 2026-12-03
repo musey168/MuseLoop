@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 type mcpBinding struct {
@@ -65,7 +65,7 @@ func bindTrackerMCP(kind string, cfg domain.SyncConfig, servers []domain.MCPServ
 		}
 		if out.Source == "" {
 			if token != "" {
-				out.Source = "env:AGENTFLOW_MCP_TOKEN"
+				out.Source = "env:MUSELOOP_MCP_TOKEN"
 			} else {
 				out.Source = "none"
 			}

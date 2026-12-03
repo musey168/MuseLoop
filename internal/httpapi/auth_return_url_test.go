@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/auth"
+	"museloop/internal/auth"
 )
 
 func TestGetReturnURLRejectsForeignHosts(t *testing.T) {

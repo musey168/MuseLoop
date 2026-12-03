@@ -1,8 +1,8 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"gorm.io/gorm"
+	"museloop/internal/domain"
 )
 
 func (r *ProjectsRepo) projectInTx(tx *gorm.DB, id string) (domain.Project, bool) {

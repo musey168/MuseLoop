@@ -1,12 +1,12 @@
 package engine
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
 	"context"
 	"encoding/json"
 	"errors"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -561,9 +561,9 @@ func TestConversationWorkspaceRetriesFailedSaveBeforeIdleReclamation(t *testing.
 	}
 }
 
-func TestConversationWorkspaceRestoresOverPrecreatedEmptyAndAgentFlowDirectory(t *testing.T) {
+func TestConversationWorkspaceRestoresOverPrecreatedEmptyAndMuseLoopDirectory(t *testing.T) {
 	t.Parallel()
-	for _, mode := range []string{"empty", "agentflow-only"} {
+	for _, mode := range []string{"empty", "museloop-only"} {
 		t.Run(mode, func(t *testing.T) {
 			e, id := checkpointFixture(t)
 			e.reconcileTerminalWorkspaceCleanup()
@@ -575,11 +575,11 @@ func TestConversationWorkspaceRestoresOverPrecreatedEmptyAndAgentFlowDirectory(t
 			if err := os.MkdirAll(root, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			if mode == "agentflow-only" {
-				if err := os.MkdirAll(filepath.Join(root, ".agentflow", "hooks"), 0o700); err != nil {
+			if mode == "museloop-only" {
+				if err := os.MkdirAll(filepath.Join(root, ".museloop", "hooks"), 0o700); err != nil {
 					t.Fatal(err)
 				}
-				if err := os.WriteFile(filepath.Join(root, ".agentflow", "hooks", "pre.json"), []byte("{}"), 0o600); err != nil {
+				if err := os.WriteFile(filepath.Join(root, ".museloop", "hooks", "pre.json"), []byte("{}"), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -638,7 +638,7 @@ exec sleep 30
 	if err := os.WriteFile(filepath.Join(bin, "playwright-mcp"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CHROMIUM", chromium)
+	t.Setenv("MUSELOOP_CHROMIUM", chromium)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 	e, id := checkpointFixture(t)
@@ -741,7 +741,7 @@ func TestConversationWorkspaceRestoresSnapshotWhenBoundHostIsGone(t *testing.T) 
 			boundRoot := "/gone"
 			if sameRoot {
 				boundRoot = e.sandboxes.Root()
-				if err := os.MkdirAll(filepath.Join(e.RunWorkspace(id), ".agentflow"), 0o700); err != nil {
+				if err := os.MkdirAll(filepath.Join(e.RunWorkspace(id), ".museloop"), 0o700); err != nil {
 					t.Fatal(err)
 				}
 			}

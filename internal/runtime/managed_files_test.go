@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func putSecurityFixture(t *testing.T, path, content string) {
@@ -79,18 +79,18 @@ func TestManagedFileReplacesHardlinkAndRestrictsPermissions(t *testing.T) {
 }
 
 func TestGitExcludesRejectSymlinks(t *testing.T) {
-	for _, rel := range []string{".git", ".git/info", ".git/info/exclude", ".agentflow", ".agentflow/.gitignore"} {
+	for _, rel := range []string{".git", ".git/info", ".git/info/exclude", ".museloop", ".museloop/.gitignore"} {
 		t.Run(rel, func(t *testing.T) {
 			workspace, outside := t.TempDir(), t.TempDir()
 			target := filepath.Join(workspace, filepath.FromSlash(rel))
-			if rel == ".agentflow" || rel == ".agentflow/.gitignore" {
+			if rel == ".museloop" || rel == ".museloop/.gitignore" {
 				putSecurityFixture(t, filepath.Join(workspace, ".git"), "gitdir: unused\n")
 			}
 			if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
 				t.Fatal(err)
 			}
 			victim := outside
-			file := rel == ".git/info/exclude" || rel == ".agentflow/.gitignore"
+			file := rel == ".git/info/exclude" || rel == ".museloop/.gitignore"
 			if file {
 				victim = filepath.Join(outside, "keep")
 				putSecurityFixture(t, victim, "keep")
@@ -98,7 +98,7 @@ func TestGitExcludesRejectSymlinks(t *testing.T) {
 			if err := os.Symlink(victim, target); err != nil {
 				t.Fatal(err)
 			}
-			if err := EnsureAgentFlowGitExcludes(workspace); err == nil {
+			if err := EnsureMuseLoopGitExcludes(workspace); err == nil {
 				t.Fatal("symlink accepted")
 			}
 			if file {
@@ -118,7 +118,7 @@ func TestMCPFilesRejectUnsafePathsBeforeDeleting(t *testing.T) {
 	for _, name := range []string{"../escape", "/escape", "sub/../../escape"} {
 		t.Run(name, func(t *testing.T) {
 			workspace := t.TempDir()
-			old := filepath.Join(workspace, ".agentflow", "mcp", "server", "old")
+			old := filepath.Join(workspace, ".museloop", "mcp", "server", "old")
 			putSecurityFixture(t, old, "old")
 			server := domain.MCPServerDefinition{ID: "server", FileRefs: []domain.MCPFileRef{{Path: name}}}
 			if err := materializeMCPFiles(workspace, server, "server", map[string][]byte{name: []byte("bad")}, "hash"); err == nil {
@@ -130,7 +130,7 @@ func TestMCPFilesRejectUnsafePathsBeforeDeleting(t *testing.T) {
 }
 
 func TestMCPFilesRejectSymlinkedTreesAndMarkers(t *testing.T) {
-	for _, rel := range []string{".agentflow", ".agentflow/mcp", ".agentflow/mcp/server", ".agentflow/runtime/mcp-sources", ".agentflow/runtime/mcp-sources/server.sha256"} {
+	for _, rel := range []string{".museloop", ".museloop/mcp", ".museloop/mcp/server", ".museloop/runtime/mcp-sources", ".museloop/runtime/mcp-sources/server.sha256"} {
 		t.Run(rel, func(t *testing.T) {
 			workspace, outside := t.TempDir(), t.TempDir()
 			target := filepath.Join(workspace, filepath.FromSlash(rel))
@@ -160,7 +160,7 @@ func TestMCPFilesRejectSymlinkedTreesAndMarkers(t *testing.T) {
 }
 
 func TestPrepareMCPCallRejectsSymlinks(t *testing.T) {
-	for _, rel := range []string{".agentflow", ".agentflow/runtime", ".agentflow/runtime/mcp-servers.json", ".agentflow/runtime/bin/agentflow-helper", ".agentflow/runtime/bin/agentflow"} {
+	for _, rel := range []string{".museloop", ".museloop/runtime", ".museloop/runtime/mcp-servers.json", ".museloop/runtime/bin/museloop-helper", ".museloop/runtime/bin/museloop"} {
 		t.Run(rel, func(t *testing.T) {
 			workspace, outside := t.TempDir(), t.TempDir()
 			target := filepath.Join(workspace, filepath.FromSlash(rel))
@@ -168,7 +168,7 @@ func TestPrepareMCPCallRejectsSymlinks(t *testing.T) {
 				t.Fatal(err)
 			}
 			victim := outside
-			if rel != ".agentflow" && rel != ".agentflow/runtime" {
+			if rel != ".museloop" && rel != ".museloop/runtime" {
 				victim = filepath.Join(outside, "keep")
 				putSecurityFixture(t, victim, "keep")
 			}
@@ -187,7 +187,7 @@ func TestPrepareMCPCallRejectsSymlinks(t *testing.T) {
 
 func TestGitAskPassRejectsSymlink(t *testing.T) {
 	workspace := t.TempDir()
-	target := filepath.Join(workspace, ".agentflow", "runtime", "git-askpass")
+	target := filepath.Join(workspace, ".museloop", "runtime", "git-askpass")
 	if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +205,7 @@ func TestGitAskPassRejectsSymlink(t *testing.T) {
 func TestWorkspacePreparationDoesNotReadOutsideState(t *testing.T) {
 	workspace, outside := t.TempDir(), t.TempDir()
 	putSecurityFixture(t, filepath.Join(outside, "workspace-preparation", "state.json"), `{"status":"ready"}`)
-	if err := os.Symlink(outside, filepath.Join(workspace, ".agentflow")); err != nil {
+	if err := os.Symlink(outside, filepath.Join(workspace, ".museloop")); err != nil {
 		t.Fatal(err)
 	}
 	if state := ReadWorkspacePreparationStatus(workspace); state.Status != "unprepared" {
@@ -220,7 +220,7 @@ func TestTerminalHomeCleanupRestrictsLegacyPaths(t *testing.T) {
 		t.Fatal("arbitrary cleanup accepted")
 	}
 	checkSecurityFixture(t, victim, "keep")
-	home, err := os.MkdirTemp("", "agentflow-terminal-home-")
+	home, err := os.MkdirTemp("", "museloop-terminal-home-")
 	if err != nil {
 		t.Fatal(err)
 	}

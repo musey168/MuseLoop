@@ -97,13 +97,13 @@ def validate_report(value):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("file", nargs="?", default=os.environ.get("AGENTFLOW_USAGE_FILE"), help="Completed execution JSON file, or AGENTFLOW_USAGE_FILE (never deleted)")
+    parser.add_argument("file", nargs="?", default=os.environ.get("MUSELOOP_USAGE_FILE"), help="Completed execution JSON file, or MUSELOOP_USAGE_FILE (never deleted)")
     parser.add_argument("--check", action="store_true", help="Validate the file without credentials or network access")
-    parser.add_argument("--url", default=os.environ.get("AGENTFLOW_URL"), help="AgentFlow base URL, or AGENTFLOW_URL")
+    parser.add_argument("--url", default=os.environ.get("MUSELOOP_URL"), help="MuseLoop base URL, or MUSELOOP_URL")
     parser.add_argument("--attempts", type=int, default=5)
     args = parser.parse_args()
     if not args.file:
-        parser.error("Provide a JSON file or set AGENTFLOW_USAGE_FILE")
+        parser.error("Provide a JSON file or set MUSELOOP_USAGE_FILE")
     if not 1 <= args.attempts <= 10:
         parser.error("--attempts must be between 1 and 10")
     with open(args.file, "rb") as source:
@@ -114,9 +114,9 @@ def main():
     if args.check:
         print(json.dumps({"status": "valid", "id": report["id"], "externalExecutionId": report["externalExecutionId"]}, ensure_ascii=False))
         return 0
-    token = os.environ.get("AGENTFLOW_INSIGHT_TOKEN", "")
+    token = os.environ.get("MUSELOOP_INSIGHT_TOKEN", "")
     if not token or not args.url:
-        parser.error("Set AGENTFLOW_INSIGHT_TOKEN and AGENTFLOW_URL (or --url)")
+        parser.error("Set MUSELOOP_INSIGHT_TOKEN and MUSELOOP_URL (or --url)")
     parsed = urllib.parse.urlsplit(args.url)
     if parsed.scheme not in ("http", "https") or not parsed.netloc or parsed.username is not None or parsed.password is not None or parsed.query or parsed.fragment:
         parser.error("--url must be an HTTP(S) base URL without credentials, query or fragment")

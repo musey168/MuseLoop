@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	flowruntime "agentflow/internal/runtime"
+	"museloop/internal/domain"
+	flowruntime "museloop/internal/runtime"
 )
 
 type cvRRunnerSandbox struct {
@@ -191,13 +191,13 @@ func TestReplaceCheckoutContentsAndRunSandboxTouch(t *testing.T) {
 }
 
 func TestEnsureRunnerBrowserDisabled(t *testing.T) {
-	t.Setenv("AGENTFLOW_BROWSER", "off")
+	t.Setenv("MUSELOOP_BROWSER", "off")
 	d := &Daemon{cfg: Config{DefaultWorkspaceRoot: t.TempDir()}}
 	reason := d.ensureRunnerBrowser(context.Background(), domain.RunnerWorkspaceRequest{RunID: "run"})
 	if reason != "平台已关闭 Agent 浏览器" {
 		t.Fatalf("reason=%q", reason)
 	}
-	t.Setenv("AGENTFLOW_BROWSER", "on")
+	t.Setenv("MUSELOOP_BROWSER", "on")
 	if reason := d.ensureRunnerBrowser(context.Background(), domain.RunnerWorkspaceRequest{RunID: "../bad"}); !strings.Contains(reason, "无法定位") {
 		t.Fatalf("invalid reason=%q", reason)
 	}
@@ -259,10 +259,10 @@ func TestPrepareInvocationWorkspaceAndResolveCommandEdges(t *testing.T) {
 	if err := prepareInvocationWorkspace(workspace, inv); err == nil {
 		t.Fatal("unsafe input accepted")
 	}
-	target := filepath.Join(workspace, ".agentflow", "inputs", "x")
+	target := filepath.Join(workspace, ".museloop", "inputs", "x")
 	_ = os.MkdirAll(filepath.Dir(target), 0o755)
 	_ = os.MkdirAll(target, 0o755)
-	if err := writeInputFile(workspace, domain.RunnerInputFile{Path: ".agentflow/inputs/x"}); err == nil {
+	if err := writeInputFile(workspace, domain.RunnerInputFile{Path: ".museloop/inputs/x"}); err == nil {
 		t.Fatal("directory input accepted")
 	}
 	if got := resolveCommandPath(nil); got != nil {

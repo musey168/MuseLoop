@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gongfeng"
+	"museloop/internal/domain"
+	"museloop/internal/gongfeng"
 )
 
 const gongfengRefreshLead = 10 * time.Minute

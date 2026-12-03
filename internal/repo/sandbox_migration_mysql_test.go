@@ -10,7 +10,7 @@ import (
 )
 
 func TestMySQLSandboxMigrationAllocatesUnusedIDs(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_SANDBOX_MIGRATION_TEST_DSN")
+	dsn := os.Getenv("MUSELOOP_SANDBOX_MIGRATION_TEST_DSN")
 	if dsn == "" {
 		t.Skip("requires an empty, disposable MySQL database")
 	}

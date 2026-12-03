@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestMaterializeInvocationInjectsBrowserMCP(t *testing.T) {
@@ -44,22 +44,22 @@ func TestMaterializeInvocationInjectsBrowserMCP(t *testing.T) {
 }
 
 func TestBrowserWantedForExecutor(t *testing.T) {
-	t.Setenv("AGENTFLOW_BROWSER", "")
+	t.Setenv("MUSELOOP_BROWSER", "")
 	if BrowserWantedForExecutor("mock") || BrowserWantedForExecutor("codebuddy") {
 		t.Fatal("default under go test: no executor launches a browser")
 	}
-	t.Setenv("AGENTFLOW_BROWSER", "always")
+	t.Setenv("MUSELOOP_BROWSER", "always")
 	if !BrowserWantedForExecutor("mock") || !BrowserWantedForExecutor("codebuddy") {
 		t.Fatal("always forces every executor")
 	}
-	t.Setenv("AGENTFLOW_BROWSER", "off")
+	t.Setenv("MUSELOOP_BROWSER", "off")
 	if BrowserWantedForExecutor("codebuddy") {
 		t.Fatal("off disables browsers")
 	}
 }
 
 func TestRestrictedInvocationDoesNotMaterializeBrowser(t *testing.T) {
-	t.Setenv("AGENTFLOW_BROWSER", "always")
+	t.Setenv("MUSELOOP_BROWSER", "always")
 	for _, remote := range []bool{false, true} {
 		workspace := t.TempDir()
 		browser := domain.MCPServerDefinition{ID: BrowserMCPServerID, Name: "Browser", Transport: "http", URL: "http://browser.example.test/mcp"}
@@ -278,7 +278,7 @@ func TestBrowserViewReportsScrollAndContentSize(t *testing.T) {
 
 func TestBrowserDeviceScale(t *testing.T) {
 	for raw, want := range map[string]string{"": "2", "1.5": "1.5", "3": "3", "0.5": "2", "x": "2", "4": "2"} {
-		t.Setenv("AGENTFLOW_BROWSER_SCALE", raw)
+		t.Setenv("MUSELOOP_BROWSER_SCALE", raw)
 		if got := BrowserDeviceScale(); got != want {
 			t.Fatalf("%q: %s", raw, got)
 		}

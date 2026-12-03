@@ -85,7 +85,7 @@ describe("App", () => {
       const menu = await screen.findByRole("menu", { name: "模型" });
       expect(within(menu).getByText(/尚未提供具体模型/)).toBeInTheDocument();
       fireEvent.click(within(menu).getByRole("menuitem", { name: "去添加模型" }));
-      expect(parent.postMessage).toHaveBeenCalledWith({ type: "agentflow-chat-open-view", view: "settings", credential: "agentCli.pi" }, location.origin);
+      expect(parent.postMessage).toHaveBeenCalledWith({ type: "museloop-chat-open-view", view: "settings", credential: "agentCli.pi" }, location.origin);
     } finally {
       Object.assign(chat, original);
       if (descriptor) Object.defineProperty(window, "parent", descriptor);
@@ -113,7 +113,7 @@ describe("App", () => {
     const descriptor = Object.getOwnPropertyDescriptor(window, "parent");
     const original = { activeId: chat.activeId, session: chat.session };
     Object.defineProperty(window, "parent", { configurable: true, get: () => parent });
-    const layouts = () => parent.postMessage.mock.calls.filter(([m]) => m?.type === "agentflow-chat-layout").map(([m, origin]) => [m.layout, origin]);
+    const layouts = () => parent.postMessage.mock.calls.filter(([m]) => m?.type === "museloop-chat-layout").map(([m, origin]) => [m.layout, origin]);
     try {
       Object.assign(chat, { activeId: null, session: null });
       const view = render(<App />);
@@ -315,7 +315,7 @@ describe("App", () => {
       if (beforeSave) await act(async () => create());
       await act(async () => accept());
       expect(input()).toHaveValue("另一份新草稿");
-      expect(JSON.parse(localStorage.getItem("agentflow.native-chat.draft.u1.new:p1")).text).toBe("另一份新草稿");
+      expect(JSON.parse(localStorage.getItem("museloop.native-chat.draft.u1.new:p1")).text).toBe("另一份新草稿");
       expect(screen.getByRole("button", { name: "操作确认方式" })).toHaveTextContent("完全权限");
       Object.assign(chat, { activeId: saved.id, session: saved });
       view.rerender(<App />);
@@ -394,7 +394,7 @@ describe("App", () => {
       attachments: [{ id: "upload-1", name: "说明.txt", mimeType: "text/plain" }],
       references: [{ type: "issue", id: "i1", name: "订单导出", projectId: "p1" }],
     };
-    const originKey = "agentflow.native-chat.draft.u1.new:p1";
+    const originKey = "museloop.native-chat.draft.u1.new:p1";
     localStorage.setItem(originKey, JSON.stringify(failedDraft));
     let create, rejectGeneration;
     chat.send.mockImplementationOnce(({ onSessionCreated }) => new Promise((resolve) => {
@@ -602,7 +602,7 @@ describe("App", () => {
       expect(new URLSearchParams(location.search).has("mentionIssue")).toBe(false);
 
       window.dispatchEvent(new MessageEvent("message", {
-        data: { type: "agentflow-chat-mention-issue", issueId: "i2", projectId: "p1" },
+        data: { type: "museloop-chat-mention-issue", issueId: "i2", projectId: "p1" },
         origin: location.origin,
         source: window.parent,
       }));
@@ -642,7 +642,7 @@ describe("App", () => {
       expect(new URLSearchParams(location.search).has("mentionIntent")).toBe(false);
 
       window.dispatchEvent(new MessageEvent("message", {
-        data: { type: "agentflow-chat-mention-issue", issueId: "i2", projectId: "p1", intent: "clarify" },
+        data: { type: "museloop-chat-mention-issue", issueId: "i2", projectId: "p1", intent: "clarify" },
         origin: location.origin,
         source: window.parent,
       }));
@@ -666,7 +666,7 @@ describe("App", () => {
     }));
     Object.assign(chat, { projectId: "p1", startProjectDraft: vi.fn() });
     const owner = chat.user?.id || "guest";
-    const projectDraftKey = `agentflow.native-chat.draft.${owner}.new:p1`;
+    const projectDraftKey = `museloop.native-chat.draft.${owner}.new:p1`;
     const projectDraft = JSON.stringify({
       text: "写了一半的问题",
       attachments: [{ id: "att-1", name: "spec.pdf", type: "application/pdf", size: 12 }],
@@ -684,13 +684,13 @@ describe("App", () => {
       // The draft is saved by an effect that runs after the mention renders;
       // on a slow runner the box can already show it while storage does not.
       await waitFor(() => {
-        const issueDraft = JSON.parse(localStorage.getItem(`agentflow.native-chat.draft.${owner}.issue:i3`));
+        const issueDraft = JSON.parse(localStorage.getItem(`museloop.native-chat.draft.${owner}.issue:i3`));
         expect(issueDraft.references).toEqual([{ type: "issue", id: "i3", name: "订单导出", projectId: "p1" }]);
       });
 
       fireEvent.change(box, { target: { value: "@订单导出 先聊范围" } });
       window.dispatchEvent(new MessageEvent("message", {
-        data: { type: "agentflow-chat-mention-issue", issueId: "i3", projectId: "p1" },
+        data: { type: "museloop-chat-mention-issue", issueId: "i3", projectId: "p1" },
         origin: location.origin,
         source: window.parent,
       }));
@@ -755,7 +755,7 @@ describe("App", () => {
     }));
     Object.assign(chat, { projectId: "p1", startProjectDraft: vi.fn() });
     const owner = chat.user?.id || "guest";
-    const projectDraftKey = `agentflow.native-chat.draft.${owner}.new:p1`;
+    const projectDraftKey = `museloop.native-chat.draft.${owner}.new:p1`;
     const projectDraft = JSON.stringify({ text: "原来的草稿", attachments: [], references: [] });
     localStorage.setItem(projectDraftKey, projectDraft);
     history.replaceState({}, "", "/?projectId=p1&mentionIssue=i4");
@@ -894,7 +894,7 @@ describe("App", () => {
       expect(JSON.parse(localStorage.getItem(preference)).mode).toBe("auto");
     } finally {
       localStorage.removeItem(preference);
-      localStorage.removeItem(`agentflow.native-chat.draft.u1.${session.id}`);
+      localStorage.removeItem(`museloop.native-chat.draft.u1.${session.id}`);
       Object.assign(chat, previous);
     }
   });
@@ -926,7 +926,7 @@ describe("App", () => {
   test("the shell can open the existing conversation search from another view", () => {
     render(<App />);
     const openSearch = (origin) => fireEvent(window, new MessageEvent("message", {
-      source: window.parent, origin, data: { type: "agentflow-chat-open-search" },
+      source: window.parent, origin, data: { type: "museloop-chat-open-search" },
     }));
     openSearch("https://unrelated.test");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

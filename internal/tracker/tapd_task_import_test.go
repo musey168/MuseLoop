@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 const testTAPDTaskURL = "https://www.tapd.cn/tapd_fe/10000000/task/detail/1010000000100000444"
@@ -191,10 +191,10 @@ func TestTAPDTaskStatusAndPriority(t *testing.T) {
 // resulting issue and local execution settings exist in an ephemeral database.
 // Dedicated variable names keep ordinary test runs away from real credentials.
 func TestLiveTAPDTaskImportReadOnly(t *testing.T) {
-	token := strings.TrimSpace(os.Getenv("AGENTFLOW_LIVE_TAPD_MCP_TOKEN"))
-	endpoint := strings.TrimSpace(os.Getenv("AGENTFLOW_LIVE_TAPD_MCP_URL"))
+	token := strings.TrimSpace(os.Getenv("MUSELOOP_LIVE_TAPD_MCP_TOKEN"))
+	endpoint := strings.TrimSpace(os.Getenv("MUSELOOP_LIVE_TAPD_MCP_URL"))
 	if token == "" || endpoint == "" {
-		t.Skip("set AGENTFLOW_LIVE_TAPD_MCP_TOKEN and AGENTFLOW_LIVE_TAPD_MCP_URL for read-only TAPD verification")
+		t.Skip("set MUSELOOP_LIVE_TAPD_MCP_TOKEN and MUSELOOP_LIVE_TAPD_MCP_URL for read-only TAPD verification")
 	}
 	store, err := repo.OpenTest()
 	if err != nil {

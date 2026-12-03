@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func TestEvolutionSOPWorkbenchEndpoints(t *testing.T) {
@@ -433,7 +433,7 @@ func TestEvolutionSOPAutoBatchOptInSharedKeyAndViewerIsolation(t *testing.T) {
 		t.Fatal("resolveSOPActorUser must reject platform shared key by default for automated jobs")
 	}
 	// Explicit opt-in via env allows shared key resolution for automated SOP jobs.
-	t.Setenv("AGENTFLOW_EVOLUTION_AUTO_ALLOW_SHARED_KEY", "true")
+	t.Setenv("MUSELOOP_EVOLUTION_AUTO_ALLOW_SHARED_KEY", "true")
 	actor, model, ok := env.h.resolveSOPActorUser(ownerPolicy, env.wf)
 	if !ok || actor.CodeBuddyAPIKey != "ck_shared_test_key" || model != "claude-sonnet-5" {
 		t.Fatalf("expected shared key resolution when explicitly opted in, got ok=%v key=%q model=%q", ok, actor.CodeBuddyAPIKey, model)
@@ -566,7 +566,7 @@ func TestEvolutionRefineSharedCredentialScope(t *testing.T) {
 		{env.wf.ID, "codebuddy:unlisted", "true", false},
 		{"", "codebuddy:allowed-flash", "true", false},
 	} {
-		t.Setenv("AGENTFLOW_EVOLUTION_AUTO_ALLOW_SHARED_KEY", tc.optIn)
+		t.Setenv("MUSELOOP_EVOLUTION_AUTO_ALLOW_SHARED_KEY", tc.optIn)
 		p := domain.EvoProposal{ProjectID: "evo-p", WorkflowID: tc.workflow, Model: tc.model, CreatedBy: user.ID}
 		actor, model, ok := env.h.resolveRefineActor(p)
 		if ok != tc.wantShared || ok && (actor.CodeBuddyAPIKey != "shared-fixture" || model != "allowed-flash") {
@@ -953,14 +953,14 @@ func TestEvolutionSOPInheritedRoleModelFallsBack(t *testing.T) {
 	if msg, _ := resp["error"].(string); strings.Contains(msg, "共享 CodeBuddy") {
 		t.Fatalf("manual optimize refused the inherited model: %q", msg)
 	}
-	t.Setenv("AGENTFLOW_EVOLUTION_AUTO_ALLOW_SHARED_KEY", "false")
+	t.Setenv("MUSELOOP_EVOLUTION_AUTO_ALLOW_SHARED_KEY", "false")
 	if _, _, ok := env.h.resolveSOPActorUser(policy, env.wf); ok {
 		t.Fatal("automated jobs must not borrow the shared key without opt-in")
 	}
 	if reason := env.h.diagnoseSOPAutoBlockReason("evo-p", env.wf, policy, domain.EvoBudgetStatus{}, nil, nil, time.Now().UTC()); !strings.Contains(reason, "平台共享 Key") {
 		t.Fatalf("no-personal-key block reason = %q", reason)
 	}
-	t.Setenv("AGENTFLOW_EVOLUTION_AUTO_ALLOW_SHARED_KEY", "true")
+	t.Setenv("MUSELOOP_EVOLUTION_AUTO_ALLOW_SHARED_KEY", "true")
 	if _, model, ok := env.h.resolveSOPActorUser(policy, env.wf); !ok || model != "allowed-flash" {
 		t.Fatalf("opted-in automated actor = %q, %t", model, ok)
 	}

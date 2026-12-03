@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/runtime"
 
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
@@ -130,7 +130,7 @@ func TestSSHRepositoryCheckoutAndDelivery(t *testing.T) {
 	}, runtime.RunCredentials{GitSSHKeys: map[string]string{remote: privateKey}}, nil); err != nil {
 		t.Fatalf("sandbox Git fetch: %v (%s)", err, got)
 	}
-	if entries, err := filepath.Glob(filepath.Join(root, ".agentflow", "runtime", "lf-ssh-*")); err != nil || len(entries) != 0 {
+	if entries, err := filepath.Glob(filepath.Join(root, ".museloop", "runtime", "lf-ssh-*")); err != nil || len(entries) != 0 {
 		t.Fatalf("SSH command left a signing agent behind: %v %v", entries, err)
 	}
 	if err := os.WriteFile(filepath.Join(checkout, "app.txt"), []byte("ssh delivery\n"), 0o600); err != nil {

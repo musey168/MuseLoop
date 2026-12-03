@@ -1,5 +1,5 @@
-export const THEME_KEY = "agentflow.theme.v3";
-export const LEGACY_THEME_KEY = "agentflow.native-chat.theme";
+export const THEME_KEY = "museloop.theme.v3";
+export const LEGACY_THEME_KEY = "museloop.native-chat.theme";
 export const THEME_PREFERENCES = ["light", "dark", "system"];
 
 export function isThemePreference(value) {

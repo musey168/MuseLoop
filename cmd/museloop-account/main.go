@@ -1,4 +1,4 @@
-// loopforge-account explicitly provisions a local account. It never runs on
+// museloop-account explicitly provisions a local account. It never runs on
 // service startup. Read the password from stdin so it does not enter argv.
 //
 // -disable and -enable 停用 / 启用 an existing account instead, with the same
@@ -8,12 +8,12 @@
 package main
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"flag"
 	"fmt"
 	"io"
 	"log"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 	"os"
 	"strings"
 )
@@ -80,7 +80,7 @@ func setDisabled(s *repo.Store, login string, disabled bool) (string, error) {
 	if !ok {
 		return "", fmt.Errorf("account %s does not exist", login)
 	}
-	u, err := s.SetUserDisabled(u.ID, disabled, "loopforge-account")
+	u, err := s.SetUserDisabled(u.ID, disabled, "museloop-account")
 	if err != nil {
 		return "", err
 	}

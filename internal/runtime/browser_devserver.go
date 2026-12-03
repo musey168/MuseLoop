@@ -15,7 +15,7 @@ import (
 	"syscall"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Dev server access: the user's own browser renders a dev server that runs

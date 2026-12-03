@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"agentflow/internal/gitwork"
+	"museloop/internal/gitwork"
 
 	"golang.org/x/crypto/ssh/knownhosts"
 )

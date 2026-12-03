@@ -1,8 +1,8 @@
 package engine
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
 	"path/filepath"
 	"sort"
 	"strings"

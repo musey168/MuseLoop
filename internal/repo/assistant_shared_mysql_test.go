@@ -1,15 +1,15 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"fmt"
+	"museloop/internal/domain"
 	"os"
 	"sync"
 	"testing"
 )
 
 func TestMySQLSharedConversationSerialClaimAndReceiptCAS(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	if dsn == "" {
 		t.Skip("local isolated MySQL required")
 	}

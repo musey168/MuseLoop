@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	"agentflow/internal/repo"
+	"museloop/internal/repo"
 )
 
 // Native CLI logs of Bot turns (stage H). Bot turns run in the user's shared

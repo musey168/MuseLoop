@@ -1,10 +1,10 @@
 package httpapi
 
 import (
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/runtime"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/runtime"
 
 	"bytes"
 	"context"

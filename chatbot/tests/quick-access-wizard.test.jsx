@@ -179,7 +179,7 @@ describe("QuickAccessWizard", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("尚未配置 gitlab.example.org:2222 的 SSH 密钥");
       expect(screen.getByRole("alert").querySelector("button")).toBeNull();
       mockState.sshKeys = [...mockState.sshKeys, { id: "port", name: "Other SSH port", host: "gitlab.example.org:2222" }];
-      window.dispatchEvent(new MessageEvent("message", { origin: location.origin, source: window.parent, data: { type: "agentflow-credentials-changed" } }));
+      window.dispatchEvent(new MessageEvent("message", { origin: location.origin, source: window.parent, data: { type: "museloop-credentials-changed" } }));
       await waitFor(() => expect(screen.queryByText(/尚未配置 .* 的 SSH 密钥/)).toBeNull());
       expect(address).toHaveValue("ssh://git@gitlab.example.org:2222/team/repo.git");
       await userAction.clear(address);
@@ -220,7 +220,7 @@ describe("QuickAccessWizard", () => {
         window.dispatchEvent(new MessageEvent("message", {
           origin: location.origin,
           source: window.parent,
-          data: { type: "agentflow-credentials-changed" },
+          data: { type: "museloop-credentials-changed" },
         }));
       });
       expect(await screen.findByText(/Git HTTP 未配置/)).toBeVisible();
@@ -259,12 +259,12 @@ describe("QuickAccessWizard", () => {
 
       await userAction.click(screen.getByRole("button", { name: "执行器配置", exact: true }));
       expect(post).toHaveBeenCalledWith(
-        { type: "agentflow-chat-open-view", view: "settings", credential: "executors", returnToQuickAccess: true },
+        { type: "museloop-chat-open-view", view: "settings", credential: "executors", returnToQuickAccess: true },
         location.origin,
       );
       expect(onClose).not.toHaveBeenCalled();
       mockState.savedCredentials = { codeBuddyApiKeyConfigured: true };
-      const data = { type: "agentflow-credentials-changed" };
+      const data = { type: "museloop-credentials-changed" };
       await act(async () => {
         window.dispatchEvent(new MessageEvent("message", { data, origin: location.origin, source: window }));
         window.dispatchEvent(new MessageEvent("message", { data, origin: "https://other.example.org", source: parent }));
@@ -273,7 +273,7 @@ describe("QuickAccessWizard", () => {
 
       await act(async () => {
         window.dispatchEvent(new MessageEvent("message", { data, origin: location.origin, source: parent }));
-        window.dispatchEvent(new MessageEvent("message", { data: { type: "agentflow-chat-resume-quick-access" }, origin: location.origin, source: parent }));
+        window.dispatchEvent(new MessageEvent("message", { data: { type: "museloop-chat-resume-quick-access" }, origin: location.origin, source: parent }));
       });
       expect(screen.getByRole("heading", { name: "凭据与授权", level: 3 })).toHaveFocus();
       expect(screen.getByText(/可以继续选择项目和仓库/)).toBeVisible();

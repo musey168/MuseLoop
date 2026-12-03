@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/notification"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/notification"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 )
@@ -222,7 +222,7 @@ func TestWorkspacePathEdgeCases(t *testing.T) {
 			t.Errorf("path %q unexpectedly accepted", tc.path)
 		}
 	}
-	for _, path := range []string{".agentflow/private-home/x", ".agentflow/runtime/x", ".env.local", ".ssh/key", "id_rsa"} {
+	for _, path := range []string{".museloop/private-home/x", ".museloop/runtime/x", ".env.local", ".ssh/key", "id_rsa"} {
 		if !workspacePathSensitive(path) {
 			t.Errorf("sensitive path accepted: %s", path)
 		}
@@ -615,7 +615,7 @@ func TestRoomDecisionApproveSuccess(t *testing.T) {
 }
 
 func TestCatalogRemainingReachableBranches(t *testing.T) {
-	t.Setenv("AGENTFLOW_PLATFORM_ADMINS", "example-admin")
+	t.Setenv("MUSELOOP_PLATFORM_ADMINS", "example-admin")
 	f := cvBNewHTTPFixture(t)
 	if err := repo.SeedTestGenericTemplates(f.s); err != nil {
 		t.Fatal(err)

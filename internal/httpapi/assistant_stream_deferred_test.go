@@ -8,9 +8,9 @@ import (
 
 func TestAssistantDeferredToolShowsActualTargetAndParams(t *testing.T) {
 	for _, tc := range []struct{ name, input, tool, detail string }{
-		{"real CodeBuddy arguments", `{"toolName":"mcp__agentflow_session__workbench_workspace_read","params":{"file_path":"/workspace/reports/summary.md"}}`, "workbench_workspace_read", "summary.md"},
-		{"string params", `{"toolName":"mcp__agentflow_session__agentflow__runs_list","params":"{\"query\":\"latest failed runs\"}"}`, "agentflow__runs_list", "latest failed runs"},
-		{"legacy wrapper", `{"tool":"mcp__agentflow_session__tasks_list","query":"pending"}`, "tasks_list", "pending"},
+		{"real CodeBuddy arguments", `{"toolName":"mcp__museloop_session__workbench_workspace_read","params":{"file_path":"/workspace/reports/summary.md"}}`, "workbench_workspace_read", "summary.md"},
+		{"string params", `{"toolName":"mcp__museloop_session__museloop__runs_list","params":"{\"query\":\"latest failed runs\"}"}`, "museloop__runs_list", "latest failed runs"},
+		{"legacy wrapper", `{"tool":"mcp__museloop_session__tasks_list","query":"pending"}`, "tasks_list", "pending"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ev, ok := assistantToolStreamEvent("call-1", "DeferExecuteTool", json.RawMessage(tc.input))
@@ -29,9 +29,9 @@ func TestAssistantDeferredEmptyStartDoesNotHideCompletedTarget(t *testing.T) {
 			t.Fatalf("unresolved wrapper consumed tool ID: %+v", ev)
 		}
 	}
-	snapshot := `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"call-2","name":"DeferExecuteTool","input":{"toolName":"mcp__agentflow_session__agentflow__runs_retry","params":{"path":{"id":"run-1"},"body":{"nodeId":"summary"}}}}]}}`
+	snapshot := `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"call-2","name":"DeferExecuteTool","input":{"toolName":"mcp__museloop_session__museloop__runs_retry","params":{"path":{"id":"run-1"},"body":{"nodeId":"summary"}}}}]}}`
 	events := assistantStreamEvents(snapshot)
-	if len(events) != 1 || events[0].Tool != "agentflow__runs_retry" || !filter.accept(events[0]) {
+	if len(events) != 1 || events[0].Tool != "museloop__runs_retry" || !filter.accept(events[0]) {
 		t.Fatalf("resolved target missing: %+v", events)
 	}
 	if filter.accept(events[0]) {
@@ -40,7 +40,7 @@ func TestAssistantDeferredEmptyStartDoesNotHideCompletedTarget(t *testing.T) {
 }
 
 func TestAssistantDeferredTerminalToolsStayHidden(t *testing.T) {
-	for _, name := range []string{"submit_assistant_reply", "mcp__agentflow_session__submit_assistant_reply", "mcp__agentflow_session__submit_clarification"} {
+	for _, name := range []string{"submit_assistant_reply", "mcp__museloop_session__submit_assistant_reply", "mcp__museloop_session__submit_clarification"} {
 		raw, _ := json.Marshal(map[string]any{"toolName": name, "params": map[string]any{"message": "done", "drafts": []any{}}})
 		if ev, ok := assistantToolStreamEvent("terminal", "DeferExecuteTool", raw); ok {
 			t.Fatalf("protocol tool leaked: %+v", ev)
@@ -51,7 +51,7 @@ func TestAssistantDeferredTerminalToolsStayHidden(t *testing.T) {
 func TestAssistantToolSearchShowsRealCodeBuddyQueries(t *testing.T) {
 	for _, tc := range []struct{ input, detail string }{
 		{`{"queries":["retry run","workspace lease"]}`, "retry run, workspace lease"},
-		{`{"tool_names":["mcp__agentflow_session__submit_assistant_reply"]}`, "mcp__agentflow_session__submit_assistant_reply"},
+		{`{"tool_names":["mcp__museloop_session__submit_assistant_reply"]}`, "mcp__museloop_session__submit_assistant_reply"},
 	} {
 		tool, detail := assistantToolDisplay("ToolSearch", json.RawMessage(tc.input))
 		if tool != "ToolSearch" || detail != tc.detail {

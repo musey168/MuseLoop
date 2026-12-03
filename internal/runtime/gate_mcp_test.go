@@ -9,17 +9,17 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestGateMCPSubmitWritesStructuredResult(t *testing.T) {
 	workspace := t.TempDir()
-	configRoot := filepath.Join(workspace, ".agentflow", "config", "reviewer")
+	configRoot := filepath.Join(workspace, ".museloop", "config", "reviewer")
 	if err := os.MkdirAll(configRoot, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	resultPath := ".agentflow/gate-results/review/attempt-1.json"
-	server, err := materializeGateMCP(workspace, configRoot, ".agentflow/config/reviewer/gate-mcp", resultPath)
+	resultPath := ".museloop/gate-results/review/attempt-1.json"
+	server, err := materializeGateMCP(workspace, configRoot, ".museloop/config/reviewer/gate-mcp", resultPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +31,7 @@ func TestGateMCPSubmitWritesStructuredResult(t *testing.T) {
 	}, "\n") + "\n"
 	cmd := exec.Command(server.Command, server.Args...)
 	cmd.Dir = workspace
-	cmd.Env = append(os.Environ(), "AGENTFLOW_GATE_RESULT_PATH="+resultPath)
+	cmd.Env = append(os.Environ(), "MUSELOOP_GATE_RESULT_PATH="+resultPath)
 	cmd.Stdin = strings.NewReader(input)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -61,7 +61,7 @@ func TestMaterializeInvocationInjectsGateMCP(t *testing.T) {
 		domain.ExecutorDefinition{Kind: "codebuddy"},
 		domain.AgentDefinition{ID: "reviewer", Name: "Reviewer"},
 		domain.AgentAssetBundle{},
-		InvocationOptions{GateResultPath: ".agentflow/gate-results/review/attempt-1.json"},
+		InvocationOptions{GateResultPath: ".museloop/gate-results/review/attempt-1.json"},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -71,7 +71,7 @@ func TestMaterializeInvocationInjectsGateMCP(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(raw)
-	for _, want := range []string{"agentflow-gate", "gate-mcp", "AGENTFLOW_GATE_RESULT_PATH", "attempt-1.json"} {
+	for _, want := range []string{"museloop-gate", "gate-mcp", "MUSELOOP_GATE_RESULT_PATH", "attempt-1.json"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("mcp config missing %q:\n%s", want, text)
 		}
@@ -85,20 +85,20 @@ func TestMaterializeInvocationInjectsGateMCP(t *testing.T) {
 	if args, ok := config.MCPServers[gateMCPServerID]["args"]; ok {
 		t.Fatalf("gate MCP has no command-line arguments, got args %s", args)
 	}
-	if info, err := os.Stat(filepath.Join(workspace, ".agentflow", "config", "reviewer", "gate-mcp")); err != nil || info.Mode().Perm()&0o111 == 0 {
+	if info, err := os.Stat(filepath.Join(workspace, ".museloop", "config", "reviewer", "gate-mcp")); err != nil || info.Mode().Perm()&0o111 == 0 {
 		t.Fatal(err)
 	}
 }
 
 func TestMockGateDecisionSupportsAttemptSequence(t *testing.T) {
 	agent := domain.AgentDefinition{Prompt: "demo [[mock:gate=rework,pass]]"}
-	if got := mockGateDecision(agent, ".agentflow/gate-results/review/attempt-1.json"); got != "rework" {
+	if got := mockGateDecision(agent, ".museloop/gate-results/review/attempt-1.json"); got != "rework" {
 		t.Fatalf("attempt 1 decision=%q", got)
 	}
-	if got := mockGateDecision(agent, ".agentflow/gate-results/review/attempt-2.json"); got != "pass" {
+	if got := mockGateDecision(agent, ".museloop/gate-results/review/attempt-2.json"); got != "pass" {
 		t.Fatalf("attempt 2 decision=%q", got)
 	}
-	if got := mockGateDecision(agent, ".agentflow/gate-results/review/attempt-3.json"); got != "pass" {
+	if got := mockGateDecision(agent, ".museloop/gate-results/review/attempt-3.json"); got != "pass" {
 		t.Fatalf("later attempt should retain final decision, got %q", got)
 	}
 }
@@ -111,7 +111,7 @@ func TestMockGateResultSupportsRealisticDetails(t *testing.T) {
 		"[[mock:summary=核心路径通过，例外策略待确认]]",
 		"[[mock:finding=warning|退款策略存在歧义|需求文档未定义超过 30 天退款的处理方式]]",
 	}, "\n")}
-	result := mockGateResult(agent, ".agentflow/gate-results/review/attempt-1.json")
+	result := mockGateResult(agent, ".museloop/gate-results/review/attempt-1.json")
 	if result.Decision != "human" || result.ActionRequired != "请产品负责人确认是否接受该例外" || len(result.Findings) != 1 {
 		t.Fatalf("result=%+v", result)
 	}
@@ -139,7 +139,7 @@ func TestGateMCPFreshnessIgnoresDependencyAndHiddenTrees(t *testing.T) {
 		}
 	}
 	write("go.mod", old)
-	write("cmd/agentflow-gate-mcp/main.go", old)
+	write("cmd/museloop-gate-mcp/main.go", old)
 	if err := os.WriteFile(cache, []byte("binary"), 0o755); err != nil {
 		t.Fatal(err)
 	}

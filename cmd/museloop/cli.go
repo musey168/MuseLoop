@@ -9,15 +9,15 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/managedcli"
+	"museloop/internal/managedcli"
 )
 
 // runCLI runs before opening storage or starting any platform services.
 // Updater subprocess environment isolation is owned by managedcli.
 func runCLI(ctx context.Context, action, provider string, timeout time.Duration, stdout io.Writer) error {
-	root := strings.TrimSpace(os.Getenv("AGENTFLOW_MANAGED_CLI_ROOT"))
+	root := strings.TrimSpace(os.Getenv("MUSELOOP_MANAGED_CLI_ROOT"))
 	if root == "" || timeout <= 0 {
-		return fmt.Errorf("AGENTFLOW_MANAGED_CLI_ROOT and a positive -cli-timeout are required")
+		return fmt.Errorf("MUSELOOP_MANAGED_CLI_ROOT and a positive -cli-timeout are required")
 	}
 	if action != "status" && action != "update" && action != "rollback" {
 		return fmt.Errorf("invalid -cli-action: choose status, update, or rollback")

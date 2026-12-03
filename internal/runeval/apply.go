@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func ApplyRecommendation(rec domain.RunEvalRecommendation, workflow *domain.WorkflowDefinition, agent *domain.AgentDefinition) error {

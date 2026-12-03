@@ -3,7 +3,7 @@ package httpapi
 import (
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // 面板靠这四个字段判断「工作区不可用」并展示只读提示；它们之前由 5 处

@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 
 	"github.com/gin-gonic/gin"
 )
@@ -15,7 +15,7 @@ import (
 // chatSessionHeader names the conversation a browser-confirmed tool call was
 // drafted in. The project operation checks write access before resolving the
 // conversation and its current workspace.
-const chatSessionHeader = "X-AgentFlow-Chat-Session"
+const chatSessionHeader = "X-MuseLoop-Chat-Session"
 
 type conversationSessionKey struct{}
 

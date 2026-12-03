@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // lease_until is written on the holder's clock. Whether a holder on another
@@ -16,7 +16,7 @@ import (
 // clock is released. SET timestamp moves the database clock of the one
 // connection the store is pinned to.
 func TestMySQLAbandonedLeaseAgeIsMeasuredOnTheDatabaseClock(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	if dsn == "" {
 		t.Skip("local isolated MySQL required")
 	}

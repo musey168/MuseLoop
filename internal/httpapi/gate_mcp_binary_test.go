@@ -15,23 +15,23 @@ import (
 
 func TestServeGateMCPBinarySelectsPlatformArtifact(t *testing.T) {
 	dir := t.TempDir()
-	linux := filepath.Join(dir, "agentflow-gate-mcp-linux-arm64")
+	linux := filepath.Join(dir, "museloop-gate-mcp-linux-arm64")
 	if err := os.WriteFile(linux, []byte("linux-arm64-gate"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_GATE_MCP_BINARY", filepath.Join(dir, "agentflow-gate-mcp-{os}-{arch}"))
+	t.Setenv("MUSELOOP_GATE_MCP_BINARY", filepath.Join(dir, "museloop-gate-mcp-{os}-{arch}"))
 	g := gin.New()
-	g.GET("/runners/agentflow-gate-mcp", serveGateMCPBinary)
+	g.GET("/runners/museloop-gate-mcp", serveGateMCPBinary)
 	rec := httptest.NewRecorder()
-	g.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/runners/agentflow-gate-mcp?os=linux&arch=arm64", nil))
+	g.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/runners/museloop-gate-mcp?os=linux&arch=arm64", nil))
 	if rec.Code != http.StatusOK || rec.Body.String() != "linux-arm64-gate" {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
-	if got := rec.Header().Get("Content-Disposition"); got != `attachment; filename="agentflow-gate-mcp"` {
+	if got := rec.Header().Get("Content-Disposition"); got != `attachment; filename="museloop-gate-mcp"` {
 		t.Fatalf("content disposition=%q", got)
 	}
 	rec = httptest.NewRecorder()
-	g.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/runners/agentflow-gate-mcp?os=linux&arch=arm64&metadata=1", nil))
+	g.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/runners/museloop-gate-mcp?os=linux&arch=arm64&metadata=1", nil))
 	var metadata struct {
 		SHA256 string `json:"sha256"`
 	}

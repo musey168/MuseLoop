@@ -92,7 +92,7 @@ func prepareWorkspaceGitTools(ctx context.Context, sandbox Sandbox, workspace st
 	if err := installWorkspaceGitHelper(root); err != nil {
 		return "", "", err
 	}
-	helper := filepath.Join(root, "bin", "agentflow-helper")
+	helper := filepath.Join(root, "bin", "museloop-helper")
 	for _, name := range []string{"gh", "glab"} {
 		if err := writeWorkspaceGitShim(host, filepath.Join("bin", name), helper, "cli-shim "+name); err != nil {
 			return "", "", err
@@ -115,7 +115,7 @@ func installWorkspaceGitHelper(root string) error {
 	if err := ensureRunnerGitDir(bin); err != nil {
 		return err
 	}
-	return installMCPCallHelper(root, filepath.Join(bin, "agentflow-helper"))
+	return installMCPCallHelper(root, filepath.Join(bin, "museloop-helper"))
 }
 
 func writeWorkspaceGitShim(root, rel, helper, command string) error {
@@ -154,7 +154,7 @@ func prepareNativeGitDistribution(ctx context.Context, root, git string) (string
 		if out, err := exec.CommandContext(ctx, "sh", "-ec", copyGitDistribution, "loopforge-git-install", stage, git, installed).CombinedOutput(); err != nil {
 			return fmt.Errorf("copy installed Git helpers: %w: %s", err, strings.TrimSpace(string(out)))
 		}
-		return writeWorkspaceGitShim(stage, "exec/git-remote-http", filepath.Join(dir, "bin", "agentflow-helper"), "git-remote-http")
+		return writeWorkspaceGitShim(stage, "exec/git-remote-http", filepath.Join(dir, "bin", "museloop-helper"), "git-remote-http")
 	}); err != nil {
 		return "", err
 	}

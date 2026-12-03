@@ -24,8 +24,8 @@ before(async () => {
   await ensureProject();
   previousDefault = (await get('/api/runners/default')).runnerId || '';
 
-  const binary = join(dir, 'agentflow-runner');
-  const res = await fetch(`${cfg.base}/runners/agentflow-runner?os=linux&arch=amd64`, { signal: AbortSignal.timeout(120_000) });
+  const binary = join(dir, 'museloop-runner');
+  const res = await fetch(`${cfg.base}/runners/museloop-runner?os=linux&arch=amd64`, { signal: AbortSignal.timeout(120_000) });
   assert.equal(res.status, 200, 'runner binary download');
   writeFileSync(binary, Buffer.from(await res.arrayBuffer()));
   chmodSync(binary, 0o755);
@@ -75,7 +75,7 @@ test('runner mode: upstream artifact reaches the downstream node on the runner',
     script('plan', 'printf "plan from runner\\n" > plan.md && echo PLAN_DONE', {
       artifactOutputs: [{ name: 'plan', path: 'plan.md', mediaType: 'text/markdown', required: true }],
     }),
-    script('review', 'cat .agentflow/inputs/plan/plan.md > review.md && echo REVIEW_DONE', {
+    script('review', 'cat .museloop/inputs/plan/plan.md > review.md && echo REVIEW_DONE', {
       artifactOutputs: [{ name: 'review', path: 'review.md', mediaType: 'text/markdown', required: true }],
     }),
   ], { sandboxProfileId });

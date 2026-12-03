@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/knowledge"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/knowledge"
+	"museloop/internal/repo"
 )
 
 func TestResolveNodeAssetsInjectsUserConnectorCatalogAndEnforcesOwnerIsolation(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "test-secret-key")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "test-secret-key")
 	store, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -164,7 +164,7 @@ func TestMarkKnowledgeReadsCitedEvidenceGranularity(t *testing.T) {
 }
 
 func TestResolveNodeAssetsRoleKnowledgeBasePropagatesRunClaims(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "test-secret-key")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "test-secret-key")
 	store, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -320,7 +320,7 @@ func TestMarkNodeKnowledgeReadsOnFailurePreservesFrozenArtifactCitations(t *test
 }
 
 func TestResolveNodeAssetsUnionOfNodeAndRoleKnowledgeRefs(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "test-secret-key")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "test-secret-key")
 	store, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)

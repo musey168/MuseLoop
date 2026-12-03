@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestProtocolAdaptersCoverNativeFrames(t *testing.T) {

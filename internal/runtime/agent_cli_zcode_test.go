@@ -104,14 +104,14 @@ func TestApplyZCodeCredential(t *testing.T) {
 	provider := rules["providerConfigRules"].(map[string]any)["providerRules"].([]any)[0].(map[string]any)
 	config := provider["config"].(map[string]any)
 	api := config["api"].(map[string]any)
-	if provider["providerId"] != "agentflow" || config["group"] != "standard-personal" ||
+	if provider["providerId"] != "museloop" || config["group"] != "standard-personal" ||
 		config["access"].(map[string]any)["apiKey"] != "secret-key" || config["access"].(map[string]any)["type"] != "api-key" ||
 		api["type"] != "anthropic-messages" || api["baseUrl"] != zcodeDefaultBaseURL ||
 		config["personalModelIds"].([]any)[0] != "glm-5.3" {
 		t.Fatalf("provider config: %v", provider)
 	}
 	selection := rules["defaultModelSelection"].(map[string]any)
-	if selection["providerId"] != "agentflow" || selection["modelId"] != "glm-5.3" || selection["options"] != nil {
+	if selection["providerId"] != "museloop" || selection["modelId"] != "glm-5.3" || selection["options"] != nil {
 		t.Fatalf("selection: %v", selection)
 	}
 	modelRule := rules["modelConfigRules"].(map[string]any)["providerModelRules"].([]any)[0].(map[string]any)
@@ -297,7 +297,7 @@ func TestZCodeBindCommandComposition(t *testing.T) {
 			if len(bound.Argv) < 4 || bound.Argv[0] != "sh" || !strings.HasPrefix(bound.Argv[2], tc.preamble) || !strings.HasSuffix(bound.Argv[2], zcodeCleanupScript) || bound.Argv[4] != "zcode" {
 				t.Fatalf("control plane argv: %q", bound.Argv)
 			}
-			home := filepath.Join(workspace, ".agentflow", "private-home", "zcode-a")
+			home := filepath.Join(workspace, ".museloop", "private-home", "zcode-a")
 			if want := home + "/.zcode/v2/"; !strings.HasPrefix(bound.environment[zcodePersonalFileEnv], want) || bound.environment["HOME"] != home || bound.environment["ZCODE_DATA_BASE_DIR"] != home {
 				t.Fatalf("control plane env: %v", bound.environment)
 			}

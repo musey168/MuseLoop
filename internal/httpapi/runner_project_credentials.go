@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func (h *runnersHandlers) runnerTaskProjectCredentialEnv(ctx context.Context, task domain.RunnerTask, runner domain.Runner) (map[string]string, error) {

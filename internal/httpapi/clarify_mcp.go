@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/tracker"
 )
 
 const (
@@ -317,7 +317,7 @@ func (h *streamHandlers) clarifyMCPInstructionsFor(issue domain.Issue, user doma
 		}
 	}
 	var b strings.Builder
-	b.WriteString("\n\n## 可用工具（只读）\n使用当前项目和个人已安装的 HTTP MCP 以及 agentflow__* 查询原单、评论和文档。stdio MCP 不可用。不要调用写入类工具。资料足够后调用 submit_clarification。\n")
+	b.WriteString("\n\n## 可用工具（只读）\n使用当前项目和个人已安装的 HTTP MCP 以及 museloop__* 查询原单、评论和文档。stdio MCP 不可用。不要调用写入类工具。资料足够后调用 submit_clarification。\n")
 	if len(tapd) > 0 {
 		b.WriteString("TAPD 的 id/workspace_id/entry_id 必须是字符串，读取用 tapd__proxy_execute_tool。\n")
 	}

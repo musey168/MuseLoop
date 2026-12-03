@@ -1,8 +1,8 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"fmt"
+	"museloop/internal/domain"
 	"os"
 	"testing"
 	"time"
@@ -11,7 +11,7 @@ import (
 func TestBusinessDomainDeliveryBatchesAndGormColumns(t *testing.T) {
 	var s *Store
 	var err error
-	if dsn := os.Getenv("AGENTFLOW_BUSINESS_REVIEW_MYSQL_DSN"); dsn != "" {
+	if dsn := os.Getenv("MUSELOOP_BUSINESS_REVIEW_MYSQL_DSN"); dsn != "" {
 		s, err = Open(dsn)
 	} else {
 		s, err = OpenTest()

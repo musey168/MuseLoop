@@ -1,9 +1,9 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"context"
 	"fmt"
+	"museloop/internal/domain"
 	"os"
 	"strings"
 	"sync"
@@ -142,7 +142,7 @@ func TestBotBindingExpiryAttemptLimitAndLatestLink(t *testing.T) {
 }
 
 func TestBotBindingMySQLConcurrentConfirmation(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_BOT_BINDING_TEST_DSN")
+	dsn := os.Getenv("MUSELOOP_BOT_BINDING_TEST_DSN")
 	if dsn == "" {
 		t.Skip("local Docker MySQL integration only")
 	}

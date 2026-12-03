@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func scheduleAuthzStatus(t *testing.T, h http.Handler, user domain.User, method, path string, body any) int {
@@ -38,8 +38,8 @@ func scheduleAuthzStatus(t *testing.T, h http.Handler, user domain.User, method,
 // AI jobs run as the project Owner with full access, so a non-member or a
 // viewer must not be able to plant, rewrite, trigger, read or delete one.
 func TestScheduleJobsRequireProjectAccess(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "schedule-authz-test-secret")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "schedule-authz-test-secret")
 	h, _ := workbenchFixture(t)
 	st := h.repo
 	for _, login := range []string{"sched-owner", "sched-member", "sched-viewer", "sched-outsider"} {

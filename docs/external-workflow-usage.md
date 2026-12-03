@@ -72,9 +72,9 @@
 
 ## 3. 通过 Skill 集成工作流
 
-可移植 Skill 位于 `skills/report-workflow-usage/`，包含 `SKILL.md`、独立 Python 上报脚本、协议和工作流挂载说明。外部 Agent 工作流可以直接引用该 Skill；AgentFlow 中可在「技能管理」上传文件夹/ZIP，再绑定收尾节点使用的角色。
+可移植 Skill 位于 `skills/report-workflow-usage/`，包含 `SKILL.md`、独立 Python 上报脚本、协议和工作流挂载说明。外部 Agent 工作流可以直接引用该 Skill；MuseLoop 中可在「技能管理」上传文件夹/ZIP，再绑定收尾节点使用的角色。
 
-宿主将最终汇总文件路径注入 `AGENTFLOW_USAGE_FILE`，地址与密钥分别注入 `AGENTFLOW_URL`、`AGENTFLOW_INSIGHT_TOKEN`，收尾节点使用 `$report-workflow-usage`。Skill 支持不联网的 `--check`，缺少真实输入/输出 Token 时会拒绝上报。
+宿主将最终汇总文件路径注入 `MUSELOOP_USAGE_FILE`，地址与密钥分别注入 `MUSELOOP_URL`、`MUSELOOP_INSIGHT_TOKEN`，收尾节点使用 `$report-workflow-usage`。Skill 支持不联网的 `--check`，缺少真实输入/输出 Token 时会拒绝上报。
 
 Skill 不会自动获得执行器统计或继承进程环境；宿主必须提供最终文件及环境变量。若需计入最后一个 Agent 自身的完整消耗，应由宿主在该 Agent 退出后调用 Skill 内脚本。平台原生 Run 不重复上报。
 
@@ -86,14 +86,14 @@ python3 -m zipfile -c /tmp/report-workflow-usage.zip skills/report-workflow-usag
 
 ## 4. 直接使用脚本上报
 
-在 CI 密钥配置中设置 `AGENTFLOW_INSIGHT_TOKEN`，再运行：
+在 CI 密钥配置中设置 `MUSELOOP_INSIGHT_TOKEN`，再运行：
 
 ```sh
-export AGENTFLOW_URL='https://your-agentflow.example.com'
+export MUSELOOP_URL='https://your-museloop.example.com'
 python3 scripts/report-workflow-usage.py usage.json
 ```
 
-仓库入口委托给 Skill 内的同一份脚本，避免两份实现漂移。脚本读取 `AGENTFLOW_INSIGHT_TOKEN`，对网络错误、429、5xx 有界重试，拒绝重定向；不会删除 JSON 文件。凭据只放在 Authorization 头。生产使用 HTTPS，网关须允许该路径通过到服务本身，最终由数据源凭据鉴权。
+仓库入口委托给 Skill 内的同一份脚本，避免两份实现漂移。脚本读取 `MUSELOOP_INSIGHT_TOKEN`，对网络错误、429、5xx 有界重试，拒绝重定向；不会删除 JSON 文件。凭据只放在 Authorization 头。生产使用 HTTPS，网关须允许该路径通过到服务本身，最终由数据源凭据鉴权。
 
 也可直接调用 `POST /api/insights/v1/ingest`，携带 `Authorization: Bearer <数据源Token>`：
 

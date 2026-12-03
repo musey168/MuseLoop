@@ -1,9 +1,6 @@
 package httpapi
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/runtime"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -13,6 +10,9 @@ import (
 	"image/png"
 	"io"
 	"mime/multipart"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/runtime"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -39,7 +39,7 @@ func cvAPNG(t *testing.T) []byte {
 func TestWorkbenchImagesDecksAttachments(t *testing.T) {
 	idle := func() bool { return true }
 	root := t.TempDir()
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", root)
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", root)
 	const owner = int64(81001)
 	workspace := filepath.Join(root, "image-workspace")
 	imageDir := filepath.Join(workspace, "generated-images")
@@ -142,7 +142,7 @@ func cvAJSON(v any) []byte {
 
 func TestWorkbenchReferencesAndUploads(t *testing.T) {
 	root := t.TempDir()
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", root)
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", root)
 	st := cvAStore(t)
 	_ = st.PutUser(domain.User{LoginName: "cva-wb-owner"})
 	owner, _ := st.UserByLoginName("cva-wb-owner")
@@ -315,7 +315,7 @@ func TestAgentToolRPCAndTerminalBranches(t *testing.T) {
 	if _, ok := gateway.lookupServer(session, "TAPD"); !ok {
 		t.Fatal("server name lookup")
 	}
-	if _, err := gateway.dispatch(context.Background(), session, agentToolDescriptor{Kind: "agentflow", UpstreamName: "issues_save"}, nil); err == nil {
+	if _, err := gateway.dispatch(context.Background(), session, agentToolDescriptor{Kind: "museloop", UpstreamName: "issues_save"}, nil); err == nil {
 		t.Fatal("clarify platform write allowed")
 	}
 	if _, err := gateway.dispatch(context.Background(), session, agentToolDescriptor{Kind: "tapd", UpstreamName: "proxy_execute_tool", ServerID: "tapd-id"}, map[string]any{"tool_name": "stories_update"}); err == nil {
@@ -715,7 +715,7 @@ func TestAssistantRecoveryBrowserAndBotAccess(t *testing.T) {
 		{`{"message":"hello","drafts":[]}`, true, "hello"},
 		{"prefix {\"message\":\"embedded\",\"drafts\":[]} suffix", true, "embedded"},
 		{`{"drafts":[]}`, false, ""},
-		{`{"message":"mcp__agentflow_session__submit_assistant_reply 参数如下","drafts":[]}`, false, ""},
+		{`{"message":"mcp__museloop_session__submit_assistant_reply 参数如下","drafts":[]}`, false, ""},
 		{"plain answer", true, "plain answer"},
 		{"", false, ""},
 	} {
@@ -751,7 +751,7 @@ func TestAssistantRecoveryBrowserAndBotAccess(t *testing.T) {
 }
 
 func TestGenerationLifecycleAndValidation(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", t.TempDir())
 	st := cvAStore(t)
 	project := domain.Project{ID: "cva-r3-gen-p", Name: "P"}
 	_ = st.PutProject(project)
@@ -1277,7 +1277,7 @@ func TestRunnerAdditionalInternalBranches(t *testing.T) {
 	if _, ok := h.resolveRunnerRegistrant(req); ok {
 		t.Fatal("credential-free registration accepted")
 	}
-	t.Setenv("AGENTFLOW_RUNNER_BOOTSTRAP_TOKEN", "bootstrap")
+	t.Setenv("MUSELOOP_RUNNER_BOOTSTRAP_TOKEN", "bootstrap")
 	req.Header.Set("X-Bootstrap-Token", "bootstrap")
 	if owner, ok := h.resolveRunnerRegistrant(req); !ok || owner != 0 {
 		t.Fatal("bootstrap registration rejected")
@@ -1355,8 +1355,8 @@ func TestWorkspaceRemoteUnavailableAndRestoreErrors(t *testing.T) {
 }
 
 func TestRunnerLongPollClientCancellation(t *testing.T) {
-	t.Setenv("AGENTFLOW_RUNNER_LONG_POLL_TIMEOUT", "5s")
-	t.Setenv("AGENTFLOW_RUNNER_DB_POLL_INTERVAL", "1s")
+	t.Setenv("MUSELOOP_RUNNER_LONG_POLL_TIMEOUT", "5s")
+	t.Setenv("MUSELOOP_RUNNER_DB_POLL_INTERVAL", "1s")
 	f := cvBNewHTTPFixture(t)
 	_, session := registerTestRunner(t, f.h)
 	raw, _ := json.Marshal(map[string]any{"availableRuntimes": []string{"never-available"}})

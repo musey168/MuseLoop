@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/procwatch"
+	"museloop/internal/procwatch"
 )
 
 var ErrWorkBranchExists = errors.New("远端已存在分支")
@@ -352,7 +352,7 @@ func RequireOnWorkBranch(ctx context.Context, workspace, branch string) error {
 }
 
 // StageChanges stages tracked changes and untracked sources, minus Excluded
-// paths: secrets, AgentFlow control files, LOOP deliverables and
+// paths: secrets, MuseLoop control files, LOOP deliverables and
 // dependency/cache trees.
 func StageChanges(workspace string) error {
 	if err := StageUntracked(workspace); err != nil {

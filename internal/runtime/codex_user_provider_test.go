@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestCodexModelContextWindowBeforeResume(t *testing.T) {
@@ -29,12 +29,12 @@ func TestCodexModelContextWindowBeforeResume(t *testing.T) {
 func TestCodexUserProviderArgvInsertsProviderBeforePrompt(t *testing.T) {
 	providerArgs := func(baseURL string) []string {
 		return []string{
-			"-c", `model_provider="agentflow_user"`,
-			"-c", `model_providers.agentflow_user.name="User API"`,
-			"-c", `model_providers.agentflow_user.base_url="` + baseURL + `"`,
-			"-c", `model_providers.agentflow_user.env_key="CODEX_API_KEY"`,
-			"-c", `model_providers.agentflow_user.wire_api="responses"`,
-			"-c", "model_providers.agentflow_user.requires_openai_auth=false",
+			"-c", `model_provider="museloop_user"`,
+			"-c", `model_providers.museloop_user.name="User API"`,
+			"-c", `model_providers.museloop_user.base_url="` + baseURL + `"`,
+			"-c", `model_providers.museloop_user.env_key="CODEX_API_KEY"`,
+			"-c", `model_providers.museloop_user.wire_api="responses"`,
+			"-c", "model_providers.museloop_user.requires_openai_auth=false",
 		}
 	}
 	cases := []struct {

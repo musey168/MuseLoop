@@ -13,12 +13,12 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/auth"
+	"museloop/internal/auth"
 
 	"github.com/gin-gonic/gin"
 )
 
-const authCookieName = "agentflow_user"
+const authCookieName = "museloop_user"
 
 // authSessionTTL 是浏览器会话的最长有效期。Cookie 的 MaxAge 与 requestUser 对
 // AuthTime 的校验必须共用同一个时长：一旦两者脱节，就会出现 Cookie 一直被续期、
@@ -37,13 +37,13 @@ type authHandlers struct {
 }
 
 func trustGatewayIdentityHeaders() bool {
-	enabled, err := strconv.ParseBool(strings.TrimSpace(os.Getenv("AGENTFLOW_TRUST_IDENTITY_HEADERS")))
+	enabled, err := strconv.ParseBool(strings.TrimSpace(os.Getenv("MUSELOOP_TRUST_IDENTITY_HEADERS")))
 	return err == nil && enabled
 }
 
-// gatewayIdentitySecretHeader carries AGENTFLOW_IDENTITY_HEADER_SECRET from
+// gatewayIdentitySecretHeader carries MUSELOOP_IDENTITY_HEADER_SECRET from
 // the authenticating gateway.
-const gatewayIdentitySecretHeader = "X-AgentFlow-Gateway-Secret"
+const gatewayIdentitySecretHeader = "X-MuseLoop-Gateway-Secret"
 
 // gatewayLoginName trusts identity headers only from the authenticating
 // gateway. Loopback alone does not prove that: a reverse proxy on the same
@@ -54,7 +54,7 @@ func gatewayLoginName(r *http.Request) string {
 	if !trustGatewayIdentityHeaders() || !isLoopbackAddr(r.RemoteAddr) {
 		return ""
 	}
-	if secret := strings.TrimSpace(os.Getenv("AGENTFLOW_IDENTITY_HEADER_SECRET")); secret != "" {
+	if secret := strings.TrimSpace(os.Getenv("MUSELOOP_IDENTITY_HEADER_SECRET")); secret != "" {
 		if subtle.ConstantTimeCompare([]byte(strings.TrimSpace(r.Header.Get(gatewayIdentitySecretHeader))), []byte(secret)) != 1 {
 			return ""
 		}
@@ -72,13 +72,13 @@ func secureRequest(r *http.Request) bool {
 	if r.TLS != nil || strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https") {
 		return true
 	}
-	enabled, err := strconv.ParseBool(strings.TrimSpace(os.Getenv("AGENTFLOW_SECURE_COOKIES")))
+	enabled, err := strconv.ParseBool(strings.TrimSpace(os.Getenv("MUSELOOP_SECURE_COOKIES")))
 	return err == nil && enabled
 }
 
 // Local acceptance login is opt-in and restricted to direct loopback requests.
 func (h *authHandlers) authLocal(c *gin.Context) {
-	login := strings.TrimSpace(os.Getenv("AGENTFLOW_LOCAL_LOGIN_USER"))
+	login := strings.TrimSpace(os.Getenv("MUSELOOP_LOCAL_LOGIN_USER"))
 	enabled := login != "" && isLoopbackAddr(c.Request.RemoteAddr) && c.GetHeader("X-Forwarded-For") == "" && c.GetHeader("Forwarded") == ""
 	if c.Request.Method == http.MethodGet {
 		c.JSON(http.StatusOK, map[string]bool{"enabled": enabled})
@@ -244,7 +244,7 @@ func (h *authHandlers) authCurrent(c *gin.Context) {
 		return
 	}
 
-	// 2. 检查业务 Cookie (agentflow_user)
+	// 2. 检查业务 Cookie (museloop_user)
 	cookie, err := r.Cookie(authCookieName)
 	if err == nil && cookie != nil && cookie.Value != "" {
 		user, parseErr := h.getAuthClient().ParseSignedUser(cookie.Value)

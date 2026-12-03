@@ -3,7 +3,7 @@ package engine
 import (
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // The workspace of a run lives only on the host (or execution machine) that

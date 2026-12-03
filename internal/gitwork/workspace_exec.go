@@ -6,7 +6,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"agentflow/internal/procwatch"
+	"museloop/internal/procwatch"
 )
 
 // WorkspaceCommand describes a Git process against a checkout. The sandbox

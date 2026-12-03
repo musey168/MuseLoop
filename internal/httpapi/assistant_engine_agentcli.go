@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"agentflow/internal/runtime"
+	"museloop/internal/runtime"
 )
 
 // prepareAssistantAgentCLIInvocation runs one chat turn on an agent CLI in

@@ -10,14 +10,14 @@ import (
 	"sort"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // MCPRuntimeWorkingDirectory returns a workspace-relative cwd. Empty means
 // the workspace root; uploaded programs default to their managed MCP folder.
 func MCPRuntimeWorkingDirectory(server domain.MCPServerDefinition) string {
 	if len(server.FileRefs) > 0 {
-		root := filepath.Join(".agentflow", "mcp", safeID(server.ID))
+		root := filepath.Join(".museloop", "mcp", safeID(server.ID))
 		if cwd := strings.TrimSpace(server.WorkingDirectory); cwd != "" {
 			root = filepath.Join(root, filepath.Clean(cwd))
 		}
@@ -38,31 +38,31 @@ func managedMCPProcessRuntime(server domain.MCPServerDefinition, driver string) 
 }
 
 func mcpRuntimeRootRel(server domain.MCPServerDefinition) string {
-	return filepath.ToSlash(filepath.Join(".agentflow", "mcp-runtime", safeID(server.ID)))
+	return filepath.ToSlash(filepath.Join(".museloop", "mcp-runtime", safeID(server.ID)))
 }
 
 func mcpRuntimeEnvironment(prefix string) map[string]string {
 	return map[string]string{
-		"PREFIX":               prefix,
-		"HOME":                 filepath.Join(prefix, "home"),
-		"TMPDIR":               filepath.Join(prefix, "tmp"),
-		"XDG_CACHE_HOME":       filepath.Join(prefix, "cache"),
-		"XDG_CONFIG_HOME":      filepath.Join(prefix, "config"),
-		"XDG_DATA_HOME":        filepath.Join(prefix, "data"),
-		"NPM_CONFIG_PREFIX":    prefix,
-		"NPM_CONFIG_CACHE":     filepath.Join(prefix, "cache", "npm"),
-		"COMPOSER_HOME":        filepath.Join(prefix, "composer"),
-		"COMPOSER_CACHE_DIR":   filepath.Join(prefix, "cache", "composer"),
-		"COMPOSER_BIN_DIR":     filepath.Join(prefix, "bin"),
-		"PYTHONUSERBASE":       prefix,
-		"PIP_USER":             "1",
-		"PIP_CACHE_DIR":        filepath.Join(prefix, "cache", "pip"),
-		"GOBIN":                filepath.Join(prefix, "bin"),
-		"GOPATH":               filepath.Join(prefix, "go"),
-		"CARGO_HOME":           filepath.Join(prefix, "cargo"),
-		"GEM_HOME":             filepath.Join(prefix, "gems"),
-		"BUNDLE_PATH":          filepath.Join(prefix, "bundle"),
-		"AGENTFLOW_MCP_PREFIX": prefix,
+		"PREFIX":              prefix,
+		"HOME":                filepath.Join(prefix, "home"),
+		"TMPDIR":              filepath.Join(prefix, "tmp"),
+		"XDG_CACHE_HOME":      filepath.Join(prefix, "cache"),
+		"XDG_CONFIG_HOME":     filepath.Join(prefix, "config"),
+		"XDG_DATA_HOME":       filepath.Join(prefix, "data"),
+		"NPM_CONFIG_PREFIX":   prefix,
+		"NPM_CONFIG_CACHE":    filepath.Join(prefix, "cache", "npm"),
+		"COMPOSER_HOME":       filepath.Join(prefix, "composer"),
+		"COMPOSER_CACHE_DIR":  filepath.Join(prefix, "cache", "composer"),
+		"COMPOSER_BIN_DIR":    filepath.Join(prefix, "bin"),
+		"PYTHONUSERBASE":      prefix,
+		"PIP_USER":            "1",
+		"PIP_CACHE_DIR":       filepath.Join(prefix, "cache", "pip"),
+		"GOBIN":               filepath.Join(prefix, "bin"),
+		"GOPATH":              filepath.Join(prefix, "go"),
+		"CARGO_HOME":          filepath.Join(prefix, "cargo"),
+		"GEM_HOME":            filepath.Join(prefix, "gems"),
+		"BUNDLE_PATH":         filepath.Join(prefix, "bundle"),
+		"MUSELOOP_MCP_PREFIX": prefix,
 	}
 }
 
@@ -184,7 +184,7 @@ func ProvisionMCPAssets(ctx context.Context, sandbox Sandbox, workspace string, 
 		if cwd == "" {
 			cwd = "."
 		}
-		marker := filepath.ToSlash(filepath.Join(".agentflow", "runtime", "mcp-provision", serverID+"-"+hash+"-"+safeID(sandbox.ID())+".done"))
+		marker := filepath.ToSlash(filepath.Join(".museloop", "runtime", "mcp-provision", serverID+"-"+hash+"-"+safeID(sandbox.ID())+".done"))
 		command := "if [ -f " + shellSingleQuote(marker) + " ]; then exit 0; fi\n"
 		environment := resolveMap(server.Environment)
 		if managedMCPProcessRuntime(server, sandboxDriver(sandbox)) {
@@ -225,7 +225,7 @@ func prepareMCPProcessRuntime(workspace string, server domain.MCPServerDefinitio
 	b.WriteString("#!/bin/sh\nset -e\n")
 	b.WriteString("PREFIX=$(CDPATH= cd -- \"$(dirname -- \"$0\")\" && pwd)\n")
 	b.WriteString("WORKSPACE=$(CDPATH= cd -- \"$PREFIX/../../..\" && pwd)\n")
-	b.WriteString("export PREFIX AGENTFLOW_MCP_PREFIX=\"$PREFIX\"\n")
+	b.WriteString("export PREFIX MUSELOOP_MCP_PREFIX=\"$PREFIX\"\n")
 	b.WriteString("export HOME=\"$PREFIX/home\" TMPDIR=\"$PREFIX/tmp\"\n")
 	b.WriteString("export XDG_CACHE_HOME=\"$PREFIX/cache\" XDG_CONFIG_HOME=\"$PREFIX/config\" XDG_DATA_HOME=\"$PREFIX/data\"\n")
 	b.WriteString("export NPM_CONFIG_PREFIX=\"$PREFIX\" NPM_CONFIG_CACHE=\"$PREFIX/cache/npm\"\n")
@@ -257,13 +257,13 @@ func materializeMCPFiles(workspace string, server domain.MCPServerDefinition, se
 			return fmt.Errorf("MCP %s missing uploaded file %s", server.ID, ref.Path)
 		}
 	}
-	target := filepath.Join(workspace, ".agentflow", "mcp", serverID)
+	target := filepath.Join(workspace, ".museloop", "mcp", serverID)
 	base, root, err := openWorkspacePath(workspace, target)
 	if err != nil {
 		return err
 	}
 	defer base.Close()
-	state := filepath.Join(".agentflow", "runtime", "mcp-sources", serverID+".sha256")
+	state := filepath.Join(".museloop", "runtime", "mcp-sources", serverID+".sha256")
 	if err := rejectWorkspaceSymlinks(base, state); err != nil {
 		return err
 	}

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func cvSProtoVarint(field int, value uint64) []byte {
@@ -30,7 +30,7 @@ func cvSProtoFixed64(field int, value uint64) []byte {
 
 func TestOTLPProtobufAndMalformedFields(t *testing.T) {
 	any := cvSProtoBytes(1, []byte("run-pb"))
-	kv := append(cvSProtoBytes(1, []byte("agentflow.run_id")), cvSProtoBytes(2, any)...)
+	kv := append(cvSProtoBytes(1, []byte("museloop.run_id")), cvSProtoBytes(2, any)...)
 	resource := cvSProtoBytes(1, kv)
 	status := append(cvSProtoBytes(2, []byte("bad")), cvSProtoVarint(3, 2)...)
 	span := cvSProtoBytes(1, []byte{1, 2})
@@ -122,8 +122,8 @@ func TestHookBranches(t *testing.T) {
 	for _, raw := range []string{
 		`{"hook_event_name":"PreToolUse","tool_name":"","tool_input":{"command":"  go   test "}}`,
 		`{"hookEventName":"PostToolUse","toolName":"Read","toolInput":{"path":" x "}}`,
-		`{"event":"Unknown","_agentflow_hook_name":"named"}`,
-		`{"event":"Stop","_agentflow_hook_id":"h","_agentflow_hook_name":"hook","_agentflow_execution_phase":"finish","_agentflow_exit_code":1,"_agentflow_duration_ms":12}`,
+		`{"event":"Unknown","_museloop_hook_name":"named"}`,
+		`{"event":"Stop","_museloop_hook_id":"h","_museloop_hook_name":"hook","_museloop_execution_phase":"finish","_museloop_exit_code":1,"_museloop_duration_ms":12}`,
 	} {
 		if event, ok := HookEvent([]byte(raw)); !ok || event.Message == "" {
 			t.Fatalf("HookEvent(%s) = %#v, %v", raw, event, ok)

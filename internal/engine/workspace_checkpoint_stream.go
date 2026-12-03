@@ -1,9 +1,6 @@
 package engine
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -11,6 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,7 +18,7 @@ import (
 )
 
 func (e *Engine) saveConversationWorkspace(ctx context.Context, run domain.Run, token string) error {
-	file, err := os.CreateTemp("", "agentflow-checkpoint-save-")
+	file, err := os.CreateTemp("", "museloop-checkpoint-save-")
 	if err != nil {
 		return err
 	}

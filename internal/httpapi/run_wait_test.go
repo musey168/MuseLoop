@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func TestWaitRunReadsOutcomeAndChecksAccess(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	h, owner := workbenchFixture(t)
 	en := engine.New(h.repo, runtime.NewManager(filepath.Join(t.TempDir(), "workspaces")))
 	api := New(h.repo, en, nil, "", "")
@@ -80,7 +80,7 @@ func TestWaitRunReadsOutcomeAndChecksAccess(t *testing.T) {
 }
 
 func TestWaitRunUsesFrozenWorkflowProjectWhenStartOmitsProject(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	h, owner := workbenchFixture(t)
 	en := engine.New(h.repo, runtime.NewManager(t.TempDir()))
 	api := New(h.repo, en, nil, "", "")

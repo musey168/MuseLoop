@@ -15,8 +15,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 // roleSubagent is a mentioned role with the rules and skills it is bound to,
@@ -129,8 +129,8 @@ func renderRoleAgentFile(item roleSubagent, workspace bool) string {
 // subagentBlockedTools are Main Bot's alone: submitting the reply ends the
 // whole turn, and opening a workspace switches the one Main Bot is bound to.
 var subagentBlockedTools = []string{
-	"mcp__agentflow_session__" + submitAssistantReplyTool,
-	"mcp__agentflow_session__workbench_workspace_open",
+	"mcp__museloop_session__" + submitAssistantReplyTool,
+	"mcp__museloop_session__workbench_workspace_open",
 }
 
 const subagentChatNotes = `## 在对话里工作
@@ -363,6 +363,6 @@ func conversationRoleAgentFile(role roleSubagent, workspace bool) string {
 		return body
 	}
 	body = strings.Replace(body, subagentChatNotes, "你和 Main Bot 在同一工作区，沙箱内的文件和命令直接执行；平台写入以及 git push、gh pr create 等写入外部系统的命令遵守当前审批模式。不能打开或切换工作区，不能切回平台模式；需要切换时向 Main Bot 汇报。\n", 1)
-	body = strings.Replace(body, "  - mcp__agentflow_session__workbench_workspace_open\n", "  - mcp__agentflow_session__workbench_workspace_open\n  - mcp__agentflow_session__workbench_platform_mode\n", 1)
+	body = strings.Replace(body, "  - mcp__museloop_session__workbench_workspace_open\n", "  - mcp__museloop_session__workbench_workspace_open\n  - mcp__museloop_session__workbench_platform_mode\n", 1)
 	return body
 }

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 func cvEFinishQueuedTask(t *testing.T, e *Engine, status, result, errText string, exitCode *int) {

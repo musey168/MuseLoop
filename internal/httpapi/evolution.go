@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/evolution"
+	"museloop/internal/domain"
+	"museloop/internal/evolution"
 
 	"github.com/gin-gonic/gin"
 )

@@ -3,12 +3,12 @@ package preview
 import (
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Repository is the persistence the preview service needs; *repo.Store
 // satisfies it. Depending on an interface keeps the database layer (gorm and
-// the SQLite driver) out of agentflow-runner, which only uses ArchiveDir and
+// the SQLite driver) out of museloop-runner, which only uses ArchiveDir and
 // is cross-compiled for every execution-machine platform.
 type Repository interface {
 	BlobRepository

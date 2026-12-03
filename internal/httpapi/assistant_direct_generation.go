@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Synchronous shared chat must occupy the same durable slot as /generations.

@@ -3,9 +3,9 @@ package engine
 import (
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/evolution"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/evolution"
+	"museloop/internal/repo"
 )
 
 // Evolution trials (canary): while a proposal is in a trial, a fixed share

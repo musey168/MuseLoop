@@ -1,12 +1,12 @@
 package httpapi
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -276,7 +276,7 @@ func TestAssistantPromptDoesNotInjectProjectCatalog(t *testing.T) {
 	}
 	h := &assistantHandlers{deps: &deps{repo: st}}
 	prompt := h.turnPrompt(assistantRequest{ProjectID: "p", Messages: []assistantMessage{{Role: "user", Content: "测试"}}}, "", false)
-	for _, leaked := range []string{"LONG_TASK_BOOK", "HUGE_SOP", `"id":"dev"`, "你是 AgentFlow"} {
+	for _, leaked := range []string{"LONG_TASK_BOOK", "HUGE_SOP", `"id":"dev"`, "你是 MuseLoop"} {
 		if strings.Contains(prompt, leaked) {
 			t.Fatalf("catalog or system prompt must not be in -p: %s", leaked)
 		}
@@ -301,7 +301,7 @@ func TestAssistantResumeTurnOmitsHistoryAndSystemPrompt(t *testing.T) {
 			{Role: "user", Content: "继续刚才的需求"},
 		},
 	}, "", true)
-	if strings.Contains(prompt, "你是 AgentFlow") || strings.Contains(prompt, "第一轮问题") {
+	if strings.Contains(prompt, "你是 MuseLoop") || strings.Contains(prompt, "第一轮问题") {
 		t.Fatalf("resume -p must be the new user turn only: %s", prompt)
 	}
 	if !strings.Contains(prompt, "继续刚才的需求") || !strings.Contains(prompt, `"projectId":"p"`) {
@@ -347,8 +347,8 @@ func TestAssistantStripsCredentialFields(t *testing.T) {
 }
 
 func TestAssistantFixedCatalog(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_MODEL", "public-model")
-	t.Setenv("AGENTFLOW_ASSISTANT_MODELS", "public-model,other-model,other-model")
+	t.Setenv("MUSELOOP_ASSISTANT_MODEL", "public-model")
+	t.Setenv("MUSELOOP_ASSISTANT_MODELS", "public-model,other-model,other-model")
 	got := assistantFixedCatalog()
 	if got.Default != "public-model" || len(got.Models) != 2 {
 		t.Fatalf("catalog: %+v", got)
@@ -356,8 +356,8 @@ func TestAssistantFixedCatalog(t *testing.T) {
 	if assistantAllowedModel("unknown", got) != "public-model" || assistantAllowedModel("other-model", got) != "other-model" {
 		t.Fatal("model selection")
 	}
-	t.Setenv("AGENTFLOW_ASSISTANT_MODEL", "")
-	t.Setenv("AGENTFLOW_ASSISTANT_MODELS", "")
+	t.Setenv("MUSELOOP_ASSISTANT_MODEL", "")
+	t.Setenv("MUSELOOP_ASSISTANT_MODELS", "")
 	if got := assistantFixedCatalog(); got.Default != "default" || len(got.Models) != 1 {
 		t.Fatalf("default catalog: %+v", got)
 	}
@@ -492,7 +492,7 @@ func TestAssistantStreamEventsDedupRepeatedToolUse(t *testing.T) {
 	if len(snap) != 1 || snap[0].ID != "t1" {
 		t.Fatalf("snap %+v", snap)
 	}
-	inner := assistantStreamEvents(`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t2","name":"DeferExecuteTool","input":{"tool":"mcp__agentflow_session__tasks_list"}}]}}`)
+	inner := assistantStreamEvents(`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t2","name":"DeferExecuteTool","input":{"tool":"mcp__museloop_session__tasks_list"}}]}}`)
 	if len(inner) != 1 || inner[0].Tool != "tasks_list" {
 		t.Fatalf("inner %+v", inner)
 	}
@@ -548,7 +548,7 @@ func TestAssistantConversationRoundTrip(t *testing.T) {
 }
 
 func TestAssistantDeleteRemovesCLISession(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", t.TempDir())
 	st, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)

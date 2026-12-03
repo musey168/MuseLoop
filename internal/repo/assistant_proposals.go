@@ -9,7 +9,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // PutAssistantSessionIfUnchanged saves next only while the stored session is

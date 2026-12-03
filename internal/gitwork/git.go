@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"agentflow/internal/procwatch"
+	"museloop/internal/procwatch"
 )
 
 // Run executes git with the context's host-scoped credential helper or SSH
@@ -47,8 +47,8 @@ func Run(ctx context.Context, workspace string, args ...string) (string, error) 
 // Settings that bound a clone, read on whichever host runs it (the platform or
 // an execution machine). See docs/deployment.md.
 const (
-	CloneStallEnv   = "AGENTFLOW_GIT_CLONE_STALL_TIMEOUT"
-	CloneTimeoutEnv = "AGENTFLOW_GIT_CLONE_TIMEOUT"
+	CloneStallEnv   = "MUSELOOP_GIT_CLONE_STALL_TIMEOUT"
+	CloneTimeoutEnv = "MUSELOOP_GIT_CLONE_TIMEOUT"
 )
 
 // Watch runs a long git command (clone) like Run, but through procwatch:

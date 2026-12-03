@@ -1,6 +1,6 @@
 package repo
 
-import "agentflow/internal/domain"
+import "museloop/internal/domain"
 
 // SeedTestGenericTemplates inserts compact generic_templates rows so tests can
 // exercise listing, clone, and catalog lookups without shipping playbook text

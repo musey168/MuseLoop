@@ -1,16 +1,16 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"context"
 	"errors"
+	"museloop/internal/domain"
 	"os"
 	"testing"
 	"time"
 )
 
 // retentionCase seeds rows at known ages and checks one purge run against
-// them. It runs on SQLite and, with AGENTFLOW_TEST_MYSQL_DSN, on MySQL.
+// them. It runs on SQLite and, with MUSELOOP_TEST_MYSQL_DSN, on MySQL.
 func retentionCase(t *testing.T, s *Store, suffix string) {
 	t.Helper()
 	now := time.Now().UTC().Truncate(time.Second)
@@ -195,9 +195,9 @@ func TestBotRetentionPurge(t *testing.T) {
 }
 
 func TestMySQLBotRetentionPurge(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_BOT_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_BOT_TEST_MYSQL_DSN")
 	if dsn == "" {
-		dsn = os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+		dsn = os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	}
 	if dsn == "" {
 		t.Skip("MySQL required")

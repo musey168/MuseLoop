@@ -541,7 +541,7 @@ function credentialLogo(kind,cls=''){
   const file=kind.logo?.endsWith('.png')?kind.logo:kind.logo+'.svg';
   return `<span class="credential-logo${kind.monochrome?' monochrome':''}${cls?' '+cls:''}">${kind.icon?credentialGlyph(kind.icon,18):`<img src="/images/credentials/${file}" alt="">`}</span>`;
 }
-function hydrateCredentialIcons(root){if(root)window.AgentFlowHarnessIcons?.hydrate?.(root)}
+function hydrateCredentialIcons(root){if(root)window.MuseLoopHarnessIcons?.hydrate?.(root)}
 function credentialSecretError(kind,value){
   return '';
 }
@@ -852,7 +852,7 @@ function credentialMenuReady(panel){
 }
 function credentialDefaultsExecutor(catalog){
   if(!catalog)return null;
-  const engines=window.AgentFlowAssistantModels?.featureExecutors(catalog)||[];
+  const engines=window.MuseLoopAssistantModels?.featureExecutors(catalog)||[];
   return engines.find(engine=>engine.id===catalog.preferences?.executor)||engines.find(engine=>engine.models.length)||engines[0]||null;
 }
 const ASSISTANT_APPROVAL_CHOICES=[['confirm','请求批准'],['assisted','帮我批准'],['auto','完全权限']];
@@ -888,7 +888,7 @@ function paintCredentialDefaultEffort(form,engine,value){
   form.elements.effort.disabled=!options.length;
 }
 function paintCredentialDefaults(host,catalog){
-  const models=window.AgentFlowAssistantModels;
+  const models=window.MuseLoopAssistantModels;
   const engines=models.featureExecutors(catalog),engine=credentialDefaultsExecutor(catalog);
   if(!engine)return;
   const prefs=catalog.preferences||{};
@@ -955,7 +955,7 @@ function paintCredentialDefaults(host,catalog){
 }
 async function loadCredentialDefaults(panel){
   const host=panel.querySelector('[data-credential-defaults]');
-  const models=window.AgentFlowAssistantModels;
+  const models=window.MuseLoopAssistantModels;
   if(!models||!state.currentUser?.id||state.currentUser.isGuest)return;
   const ui=credentialUI();
   try{
@@ -1119,10 +1119,10 @@ function storeCredentialUser(saved){
   if(count)count.textContent=credentialConfiguredCount(credentialUser());
 }
 function notifyCredentialsChanged(){
-  $('#chatNextFrame')?.contentWindow?.postMessage({type:'agentflow-credentials-changed'},location.origin);
-  $('#aiOrchestratorFrame')?.contentWindow?.postMessage({type:'agentflow-credentials-changed'},location.origin);
+  $('#chatNextFrame')?.contentWindow?.postMessage({type:'museloop-credentials-changed'},location.origin);
+  $('#aiOrchestratorFrame')?.contentWindow?.postMessage({type:'museloop-credentials-changed'},location.origin);
   if(typeof window!=='undefined'){
-    window.AgentFlowAssistantModels?.load?.({refresh:true})?.then(()=>{
+    window.MuseLoopAssistantModels?.load?.({refresh:true})?.then(()=>{
       if(typeof renderAssistantSettings==='function'&&typeof document!=='undefined'&&document.querySelector('#assistantView.active'))renderAssistantSettings();
     }).catch(()=>{});
   }
@@ -1668,7 +1668,7 @@ async function advanceCredentialWizard(){
 // Called once at startup; other views ignore the signal and pick up the grant on their next render.
 function listenForGongfengOAuth(){
   if(typeof BroadcastChannel!=='function')return null;
-  const channel=new BroadcastChannel('agentflow-gongfeng-oauth');
+  const channel=new BroadcastChannel('museloop-gongfeng-oauth');
   channel.onmessage=event=>{
     if(event.data?.type!=='gongfeng-oauth-completed'||activeViewName()!=='settings')return;
     refreshGongfengGrant().catch(()=>{});
@@ -1705,7 +1705,7 @@ async function renderPersonalSettings(){
   if(!user||user.isGuest){
     host.innerHTML='<section class="personal-settings-card"><h2>登录账号</h2><p>登录后即可管理自己的 Git Token 和 API Key。</p><button class="button primary" id="settingsLogin">账号登录</button><button class="button ghost" id="localAcceptanceLogin" hidden>本地验收登录</button></section>';
     host.querySelector('#settingsLogin').onclick=()=>{window.location.href=state.loginUrl||'/login.html'};
-    try{const capability=await api('/api/auth/local',{silent:true}),button=host.querySelector('#localAcceptanceLogin');if(button&&capability.enabled){button.hidden=false;button.onclick=async()=>{try{const result=await api('/api/auth/local',{method:'POST',body:'{}'});state.currentUser=result.user;state.data.users=await api('/api/users');window.AgentFlowExecutorModels=null;window.AgentFlowAssistantModels?.load?.();renderUserBadge();renderPersonalSettings();toast('已登录本地验收账号')}catch(err){toast(err.message)}}}}catch{}
+    try{const capability=await api('/api/auth/local',{silent:true}),button=host.querySelector('#localAcceptanceLogin');if(button&&capability.enabled){button.hidden=false;button.onclick=async()=>{try{const result=await api('/api/auth/local',{method:'POST',body:'{}'});state.currentUser=result.user;state.data.users=await api('/api/users');window.MuseLoopExecutorModels=null;window.MuseLoopAssistantModels?.load?.();renderUserBadge();renderPersonalSettings();toast('已登录本地验收账号')}catch(err){toast(err.message)}}}}catch{}
     return;
   }
   const storedUser=userById(user.id)||{};
@@ -2158,8 +2158,8 @@ async function loadPlatformSharedKey(host){
     else parts.push(lfT('尚未配置共享 CodeBuddy Key。成员可以使用个人执行器进行对话和运行 LOOP。','Members can use their personal executors for chats and LOOPs. No shared CodeBuddy key is configured.'));
     const sponsor=status?.legacySponsor;
     if(sponsor)parts.push(on
-      ?lfT(`配置后不再使用环境变量 AGENTFLOW_ASSISTANT_SPONSOR_LOGIN 指定的账号 ${sponsor} 的 Key。`,`The key of ${sponsor} (AGENTFLOW_ASSISTANT_SPONSOR_LOGIN) is no longer used.`)
-      :lfT(`现在沿用环境变量 AGENTFLOW_ASSISTANT_SPONSOR_LOGIN 指定的账号 ${sponsor} 的 Key，只能用 ${sharedModelLabel(status.legacySponsorModel)}。`,`For now the key of ${sponsor} (AGENTFLOW_ASSISTANT_SPONSOR_LOGIN) is shared, limited to ${sharedModelLabel(status.legacySponsorModel)}.`));
+      ?lfT(`配置后不再使用环境变量 MUSELOOP_ASSISTANT_SPONSOR_LOGIN 指定的账号 ${sponsor} 的 Key。`,`The key of ${sponsor} (MUSELOOP_ASSISTANT_SPONSOR_LOGIN) is no longer used.`)
+      :lfT(`现在沿用环境变量 MUSELOOP_ASSISTANT_SPONSOR_LOGIN 指定的账号 ${sponsor} 的 Key，只能用 ${sharedModelLabel(status.legacySponsorModel)}。`,`For now the key of ${sponsor} (MUSELOOP_ASSISTANT_SPONSOR_LOGIN) is shared, limited to ${sharedModelLabel(status.legacySponsorModel)}.`));
     meta.textContent=parts.join(lfT('',' '));
   };
   const syncBootstrap=()=>{
@@ -2408,7 +2408,7 @@ function renderUserProfilePopover() {
     <span>${version?'版本':'构建'}</span><code>${escapeHTML(buildLabel)}</code>
   </div><div class="upp-release" data-platform-release hidden></div>` : '';
   let authErr = null;
-  try { authErr = sessionStorage.getItem('agentflow_auth_err'); } catch (_) {}
+  try { authErr = sessionStorage.getItem('museloop_auth_err'); } catch (_) {}
 
   if (isGuest) {
     popover.innerHTML = `
@@ -2442,7 +2442,7 @@ function renderUserProfilePopover() {
     const loginBtn = popover.querySelector('#uppLoginBtn');
     if (loginBtn) {
       loginBtn.onclick = () => {
-        try { sessionStorage.removeItem('agentflow_auth_err'); } catch (_) {}
+        try { sessionStorage.removeItem('museloop_auth_err'); } catch (_) {}
         const target = state.loginUrl || '/login.html';
         window.location.href = target;
       };
@@ -2547,7 +2547,7 @@ function themeSegmentHTML() {
       </div>`;
 }
 function bindThemeSegment(popover) {
-  window.AgentFlowHarnessIcons?.hydrate(popover);
+  window.MuseLoopHarnessIcons?.hydrate(popover);
   const buttons = [...popover.querySelectorAll('[data-theme-pref]')];
   buttons.forEach((button, index) => {
     button.onclick = () => { if (typeof setThemePreference === 'function') setThemePreference(button.dataset.themePref); };
@@ -2603,7 +2603,7 @@ function renderUserBadge(){
   if(nameEl) nameEl.textContent=displayName;
   if(avatarEl) avatarEl.innerHTML=userAvatarHTML(user, 100);
   let authErr = null;
-  try { authErr = sessionStorage.getItem('agentflow_auth_err'); } catch (_) {}
+  try { authErr = sessionStorage.getItem('museloop_auth_err'); } catch (_) {}
   if(isGuest){
     badge.classList.add('is-guest');
   }else{

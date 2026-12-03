@@ -1,11 +1,11 @@
 package botinteraction
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"errors"
 	"fmt"
 	"log"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 
 	"github.com/go-sql-driver/mysql"
 )

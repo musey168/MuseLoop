@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import "./artifact-layout.css";
 
-const storageKey = "agentflow.artifactPanelWidth";
+const storageKey = "museloop.artifactPanelWidth";
 const defaultWidth = 440;
 const sashWidth = 4;
 const snapDistance = 16;

@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 const cliBashNotice = `Tool "Bash" does not exist in the current tool set.`
@@ -27,7 +27,7 @@ func TestAssistantStreamKeepsSubAgentProseOutOfReply(t *testing.T) {
 	for _, line := range []string{
 		`{"type":"stream_event","parent_tool_use_id":"agent-call","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"NO_EXEC_TOOL"}}}`,
 		`{"type":"stream_event","parent_tool_use_id":"agent-call","event":{"type":"content_block_delta","delta":{"type":"input_json_delta","partial_json":"{\"message\":"}}}`,
-		`{"type":"stream_event","parent_tool_use_id":"agent-call","event":{"type":"content_block_start","content_block":{"type":"tool_use","id":"sub-reply","name":"mcp__agentflow_session__submit_assistant_reply","input":{}}}}`,
+		`{"type":"stream_event","parent_tool_use_id":"agent-call","event":{"type":"content_block_start","content_block":{"type":"tool_use","id":"sub-reply","name":"mcp__museloop_session__submit_assistant_reply","input":{}}}}`,
 	} {
 		if got := assistantStreamEvents(line); len(got) != 0 {
 			t.Fatalf("sub-agent line leaked %+v from %s", got, line)
@@ -46,7 +46,7 @@ func TestAssistantStreamKeepsSubAgentProseOutOfReply(t *testing.T) {
 			t.Fatalf("main answer=%+v from %s", got, line)
 		}
 	}
-	if got := assistantStreamEvents(`{"type":"stream_event","event":{"type":"content_block_start","content_block":{"type":"tool_use","id":"reply","name":"mcp__agentflow_session__submit_assistant_reply","input":{}}}}`); len(got) != 1 || got[0].Kind != "draftStart" {
+	if got := assistantStreamEvents(`{"type":"stream_event","event":{"type":"content_block_start","content_block":{"type":"tool_use","id":"reply","name":"mcp__museloop_session__submit_assistant_reply","input":{}}}}`); len(got) != 1 || got[0].Kind != "draftStart" {
 		t.Fatalf("main draft start=%+v", got)
 	}
 }
@@ -65,7 +65,7 @@ func TestAssistantStreamDropsCLIToolNotFoundNotice(t *testing.T) {
 func TestAssistantVisibleReplyStripsCLINotice(t *testing.T) {
 	events := []domain.AssistantActivityEvent{
 		{Kind: "text", Text: "我先读取角色列表。"},
-		{Kind: "tool", Tool: "agentflow__agents_list"},
+		{Kind: "tool", Tool: "museloop__agents_list"},
 		{Kind: "text", Text: cliBashNotice},
 		{Kind: "text", Text: "核对完成。"},
 	}
@@ -256,7 +256,7 @@ func TestAssistantPlatformFieldsAndModelCatalog(t *testing.T) {
 	}
 	api := New(st, engine.New(st, runtime.NewManager(filepath.Join(t.TempDir(), "workspaces"))), tracker.NewService(), "", "")
 	h := &assistantHandlers{deps: &deps{repo: st}, api: api}
-	got, err := h.callAssistantPlatform(context.Background(), user, "proj-fields", assistantMCPCall{Server: "agentflow", Tool: "agents_list", Arguments: map[string]any{"query": map[string]any{"fields": "id,model"}}})
+	got, err := h.callAssistantPlatform(context.Background(), user, "proj-fields", assistantMCPCall{Server: "museloop", Tool: "agents_list", Arguments: map[string]any{"query": map[string]any{"fields": "id,model"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +283,7 @@ func TestAssistantPlatformFieldsAndModelCatalog(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, err = h.callAssistantPlatform(context.Background(), user, "proj-fields", assistantMCPCall{Server: "agentflow", Tool: "skills_list", Arguments: map[string]any{"query": map[string]any{"ids": "proj-fields-skill-b"}}})
+	got, err = h.callAssistantPlatform(context.Background(), user, "proj-fields", assistantMCPCall{Server: "museloop", Tool: "skills_list", Arguments: map[string]any{"query": map[string]any{"ids": "proj-fields-skill-b"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -291,7 +291,7 @@ func TestAssistantPlatformFieldsAndModelCatalog(t *testing.T) {
 	if err := json.Unmarshal([]byte(got), &skills); err != nil || len(skills) != 1 || skills[0]["id"] != "proj-fields-skill-b" || skills[0]["content"] != "content of proj-fields-skill-b" {
 		t.Fatalf("skills_list ids: %s %v", got, err)
 	}
-	models, err := h.callAssistantPlatform(context.Background(), user, "proj-fields", assistantMCPCall{Server: "agentflow", Tool: "executor_models_list"})
+	models, err := h.callAssistantPlatform(context.Background(), user, "proj-fields", assistantMCPCall{Server: "museloop", Tool: "executor_models_list"})
 	if err != nil || !strings.Contains(models, `"claude-opus-5-5"`) || !strings.Contains(models, `"codebuddy"`) {
 		t.Fatalf("executor_models_list: %.300s %v", models, err)
 	}

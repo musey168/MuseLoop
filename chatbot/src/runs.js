@@ -20,7 +20,7 @@ export function loopRunStatusLabel(item, { step = false } = {}) {
 export function openLoopRun(runId) {
   if (window.parent !== window) {
     window.parent.postMessage(
-      { type: "agentflow-chat-open-view", view: "runs", runId },
+      { type: "museloop-chat-open-view", view: "runs", runId },
       location.origin,
     );
   } else location.href = `/#/runs/${encodeURIComponent(runId)}`;

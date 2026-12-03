@@ -1,6 +1,6 @@
 package tracker
 
-import "agentflow/internal/mcpclient"
+import "museloop/internal/mcpclient"
 
 // MCPClient is a Streamable HTTP MCP client used by issue/MR sync.
 type MCPClient = mcpclient.Client

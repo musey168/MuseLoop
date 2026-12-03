@@ -199,7 +199,7 @@ function runnerRuntimeHTML(runner,runtime,shared){
   const testing=runnerRuntimeTests.has(key),updating=runnerMaintenancePending.has(key);
   const busy=testing||updating||runnerAuthChanges.has(key);
   const disabled=runtime.status==='disabled';
-  const icon=window.AgentFlowAssistantModels?.cliIcon(provider);
+  const icon=window.MuseLoopAssistantModels?.cliIcon(provider);
   return `<div class="runner-runtime-row ${disabled?'off':''}">
     <label class="runner-runtime-label">
       <input type="checkbox" data-runner-cli="${safeKey}" ${disabled?'':'checked'} ${shared?'disabled':''} aria-label="${lfT('启用','Enable')} ${label}">
@@ -469,7 +469,7 @@ function renderRunnersView(){
     btn.onclick=()=>checkRunnerUpdate(btn.dataset.runnerCheckUpdate);
     if(!btn.disabled&&btn.dataset.runnerCheckUpdate===focusedUpdate)btn.focus({preventScroll:true});
   });
-  [platformHost,list].forEach(el=>el&&window.AgentFlowHarnessIcons?.hydrate?.(el));
+  [platformHost,list].forEach(el=>el&&window.MuseLoopHarnessIcons?.hydrate?.(el));
   if(!runnerRefreshTimer)runnerRefreshTimer=setInterval(()=>{
     if(!document.hidden&&activeViewName()==='runners'&&!runnerRuntimeTrigger&&!$('#confirmModal.open')&&!document.activeElement?.matches?.('[data-runner-run-limit],[data-platform-run-limit],[data-runner-auth],[data-runner-key-help]'))refreshRunners(true);
   },15000);
@@ -666,7 +666,7 @@ function showRunnerRuntimeMenu(trigger,last=false){
   };
   window.HuiPopover?.claim(closeRunnerRuntimeMenu,target=>menu.contains(target)||trigger.contains(target));
   window.HuiPopover?.place(trigger,menu,{width:166,align:'end'});
-  window.AgentFlowHarnessIcons?.hydrate?.(menu);
+  window.MuseLoopHarnessIcons?.hydrate?.(menu);
   (last?enabled.at(-1):enabled[0])?.focus({preventScroll:true});
 }
 function showRunnerModels(runner,runtime){
@@ -744,7 +744,7 @@ function showRunnerModels(runner,runtime){
             method:'PUT',body:JSON.stringify({provider,models})
           });
           state.runners=(state.runners||[]).map(item=>item.id===runner.id?{...updated,canUseInProject:item.canUseInProject}:item);
-          $('#chatNextFrame')?.contentWindow?.postMessage({type:'agentflow-environments-changed'},location.origin);
+          $('#chatNextFrame')?.contentWindow?.postMessage({type:'museloop-environments-changed'},location.origin);
         }else{
           await saveCredential(kind.key,{models});
         }

@@ -9,13 +9,13 @@ import (
 )
 
 func TestLoadConfigAndPublicURL(t *testing.T) {
-	t.Setenv("AGENTFLOW_PREVIEW_PUBLIC_URL", "http://preview.example/path?q=1")
-	t.Setenv("AGENTFLOW_PREVIEW_MAX_FILES", "50001")
-	t.Setenv("AGENTFLOW_PREVIEW_MAX_COMPRESSED", "bad")
-	t.Setenv("AGENTFLOW_PREVIEW_MAX_EXPANDED", "1")
-	t.Setenv("AGENTFLOW_PREVIEW_TTL", "15m")
-	t.Setenv("AGENTFLOW_PREVIEW_FINALIZE_TIMEOUT", "12")
-	t.Setenv("AGENTFLOW_PREVIEW_SESSION_TTL", "-1")
+	t.Setenv("MUSELOOP_PREVIEW_PUBLIC_URL", "http://preview.example/path?q=1")
+	t.Setenv("MUSELOOP_PREVIEW_MAX_FILES", "50001")
+	t.Setenv("MUSELOOP_PREVIEW_MAX_COMPRESSED", "bad")
+	t.Setenv("MUSELOOP_PREVIEW_MAX_EXPANDED", "1")
+	t.Setenv("MUSELOOP_PREVIEW_TTL", "15m")
+	t.Setenv("MUSELOOP_PREVIEW_FINALIZE_TIMEOUT", "12")
+	t.Setenv("MUSELOOP_PREVIEW_SESSION_TTL", "-1")
 	cfg := LoadConfig()
 	if cfg.PublicScheme != "http" || cfg.PublicHost != "preview.example" {
 		t.Fatalf("public origin = %s://%s", cfg.PublicScheme, cfg.PublicHost)

@@ -10,8 +10,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"agentflow/internal/domain"
 	"github.com/klauspost/compress/zstd"
+	"museloop/internal/domain"
 )
 
 var (
@@ -47,7 +47,7 @@ func (s *Service) OpenDownload(ctx context.Context, p domain.RunPreview) (io.Rea
 	if err != nil {
 		return nil, err
 	}
-	file, err := os.CreateTemp("", "agentflow-preview-download-*.zip")
+	file, err := os.CreateTemp("", "museloop-preview-download-*.zip")
 	if err != nil {
 		_ = tmp.Close()
 		return nil, err

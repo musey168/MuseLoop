@@ -13,9 +13,9 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/apperr"
-	"agentflow/internal/domain"
-	"agentflow/internal/mcpclient"
+	"museloop/internal/apperr"
+	"museloop/internal/domain"
+	"museloop/internal/mcpclient"
 )
 
 // TODO(knowledge-legacy-compat): 历史平台级单知识库（lightcloud kb）与沉淀审核队列的

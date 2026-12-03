@@ -31,7 +31,7 @@ func coverEnv() []string {
 }
 
 func TestCommandCaptureHelperProcess(t *testing.T) {
-	mode := os.Getenv("AGENTFLOW_TEST_CAPTURE_HELPER")
+	mode := os.Getenv("MUSELOOP_TEST_CAPTURE_HELPER")
 	if mode == "" {
 		return
 	}
@@ -51,7 +51,7 @@ func TestCommandCaptureHelperProcess(t *testing.T) {
 	}
 	if mode == "group" {
 		child := exec.Command(os.Args[0], "-test.run=^TestCommandCaptureHelperProcess$")
-		child.Env = append([]string{"AGENTFLOW_TEST_CAPTURE_HELPER=group-child"}, coverEnv()...)
+		child.Env = append([]string{"MUSELOOP_TEST_CAPTURE_HELPER=group-child"}, coverEnv()...)
 		child.Stdout, child.Stderr = os.Stdout, os.Stderr
 		must(t, child.Run())
 		os.Exit(0)
@@ -73,7 +73,7 @@ func TestRegularFileCaptureAndOversizeCancellation(t *testing.T) {
 		dir := t.TempDir()
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		started := time.Now()
-		data, err := executeCommand(ctx, os.Args[0], []string{"-test.run=^TestCommandCaptureHelperProcess$"}, dir, helperEnv(t, "AGENTFLOW_TEST_CAPTURE_HELPER="+mode))
+		data, err := executeCommand(ctx, os.Args[0], []string{"-test.run=^TestCommandCaptureHelperProcess$"}, dir, helperEnv(t, "MUSELOOP_TEST_CAPTURE_HELPER="+mode))
 		cancel()
 		if mode == "normal" {
 			must(t, err)
@@ -97,7 +97,7 @@ func TestCancellationKillsRealDescendant(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, err := executeCommand(ctx, os.Args[0], []string{"-test.run=^TestCommandCaptureHelperProcess$"}, dir, helperEnv(t, "AGENTFLOW_TEST_CAPTURE_HELPER=group"))
+		_, err := executeCommand(ctx, os.Args[0], []string{"-test.run=^TestCommandCaptureHelperProcess$"}, dir, helperEnv(t, "MUSELOOP_TEST_CAPTURE_HELPER=group"))
 		done <- err
 	}()
 	waitUntil(t, func() bool { _, err := os.Stat(filepath.Join(dir, "child-ready")); return err == nil })
@@ -127,11 +127,11 @@ func TestClaudeHiddenFileArgumentRequiresPositiveAndNegativeControls(t *testing.
 					switch args[0] {
 					case "--help":
 						return []byte(strings.ReplaceAll(strings.Join(providerSpecs["claude-code"].Flags, " "), "--system-prompt-file", "")), nil
-					case "--agentflow-invalid-option-probe":
+					case "--museloop-invalid-option-probe":
 						if mode == "ignores-unknown" {
 							return []byte("help"), nil
 						}
-						return []byte("error: unknown option '--agentflow-invalid-option-probe'\n"), errors.New("exit status 1")
+						return []byte("error: unknown option '--museloop-invalid-option-probe'\n"), errors.New("exit status 1")
 					case "--system-prompt-file":
 						positiveCalls++
 						if len(args) != 3 || args[2] != "--print" {

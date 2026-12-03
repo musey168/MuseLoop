@@ -13,10 +13,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"agentflow/internal/domain"
 	mysqldriver "github.com/go-sql-driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	"museloop/internal/domain"
 )
 
 var ErrAssistantPersonalWorkspaceProject = errors.New("此会话已有个人工作区，请在项目中新建对话")

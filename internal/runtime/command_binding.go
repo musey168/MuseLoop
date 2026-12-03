@@ -1,10 +1,10 @@
 package runtime
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/observability"
 	"context"
 	"fmt"
+	"museloop/internal/domain"
+	"museloop/internal/observability"
 	"os"
 	"path/filepath"
 	"sort"
@@ -46,7 +46,7 @@ func bindCommand(ctx context.Context, sandbox Sandbox, workspace string, command
 	bound.environment["CODEBUDDY_API_KEY"] = ""
 	bound.environment["CODEBUDDY_BASE_URL"] = ""
 	bound.environment["CODEBUDDY_INTERNET_ENVIRONMENT"] = ""
-	bound.environment["AGENTFLOW_GIT_TOKEN"] = ""
+	bound.environment["MUSELOOP_GIT_TOKEN"] = ""
 	bound.environment["GH_TOKEN"] = ""
 	bound.environment["GITHUB_TOKEN"] = ""
 	bound.environment[workspaceGitBinsEnv] = ""
@@ -124,7 +124,7 @@ func bindCommand(ctx context.Context, sandbox Sandbox, workspace string, command
 			}
 		case BindExtra:
 			// Missing credentials export as empty strings on purpose: a child
-			// must not inherit the AgentFlow host process's own value for a
+			// must not inherit the MuseLoop host process's own value for a
 			// variable the deployment routes through Extra credentials.
 			for envName, credName := range command.ExtraCredentialEnv {
 				bound.environment[envName] = credentials.Extra[credName]
@@ -179,22 +179,22 @@ func bindCommand(ctx context.Context, sandbox Sandbox, workspace string, command
 		}
 	}
 	if command.HookOutput != "" {
-		bound.environment["AGENTFLOW_HOOK_OUTPUT"] = command.HookOutput
+		bound.environment["MUSELOOP_HOOK_OUTPUT"] = command.HookOutput
 	}
 	bindTelemetryEnvironment(bound.environment, command.Telemetry, command.Provider)
 	return bound, nil
 }
 
 // bindTelemetryEnvironment points the child CLI's OpenTelemetry exporter at
-// the AgentFlow collector and tags its spans with the run and node. A nil
+// the MuseLoop collector and tags its spans with the run and node. A nil
 // telemetry leaves env untouched.
 func bindTelemetryEnvironment(env map[string]string, telemetry *InvocationOptions, provider string) {
 	if telemetry == nil {
 		return
 	}
 	runID, nodeID := telemetry.RunID, telemetry.NodeID
-	env["AGENTFLOW_RUN_ID"] = runID
-	env["AGENTFLOW_NODE_ID"] = nodeID
+	env["MUSELOOP_RUN_ID"] = runID
+	env["MUSELOOP_NODE_ID"] = nodeID
 	switch provider {
 	case "codebuddy":
 		env["CODEBUDDY_CODE_ENABLE_TELEMETRY"] = "1"
@@ -205,16 +205,16 @@ func bindTelemetryEnvironment(env map[string]string, telemetry *InvocationOption
 	env["OTEL_EXPORTER_OTLP_PROTOCOL"] = "http/protobuf"
 	env["OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"] = observability.CollectorTracesURL()
 	env["OTEL_LOG_TOOL_DETAILS"] = "1"
-	attributes := fmt.Sprintf("agentflow.run_id=%s,agentflow.node_id=%s", runID, nodeID)
+	attributes := fmt.Sprintf("museloop.run_id=%s,museloop.node_id=%s", runID, nodeID)
 	if provider == "" {
-		attributes += ",service.name=agentflow"
+		attributes += ",service.name=museloop"
 	} else {
-		attributes += fmt.Sprintf(",agentflow.executor_kind=%s,service.name=agentflow-%s", provider, provider)
+		attributes += fmt.Sprintf(",museloop.executor_kind=%s,service.name=museloop-%s", provider, provider)
 	}
 	env["OTEL_RESOURCE_ATTRIBUTES"] = attributes
 }
 
-// CodexUserProviderArgv inserts a dedicated "agentflow_user" model provider
+// CodexUserProviderArgv inserts a dedicated "museloop_user" model provider
 // before the final argv element (the prompt). An empty baseURL falls back to
 // the OpenAI API. The key stays in the process environment as CODEX_API_KEY;
 // only its variable name is written to argv, and the dedicated provider
@@ -228,12 +228,12 @@ func CodexUserProviderArgv(argv []string, baseURL string) ([]string, error) {
 		baseURL = "https://api.openai.com/v1"
 	}
 	config := []string{
-		"-c", `model_provider="agentflow_user"`,
-		"-c", `model_providers.agentflow_user.name="User API"`,
-		"-c", "model_providers.agentflow_user.base_url=" + strconv.Quote(baseURL),
-		"-c", `model_providers.agentflow_user.env_key="CODEX_API_KEY"`,
-		"-c", `model_providers.agentflow_user.wire_api="responses"`,
-		"-c", "model_providers.agentflow_user.requires_openai_auth=false",
+		"-c", `model_provider="museloop_user"`,
+		"-c", `model_providers.museloop_user.name="User API"`,
+		"-c", "model_providers.museloop_user.base_url=" + strconv.Quote(baseURL),
+		"-c", `model_providers.museloop_user.env_key="CODEX_API_KEY"`,
+		"-c", `model_providers.museloop_user.wire_api="responses"`,
+		"-c", "model_providers.museloop_user.requires_openai_auth=false",
 	}
 	out := make([]string, 0, len(argv)+len(config))
 	out = append(out, argv[:len(argv)-1]...)
@@ -241,7 +241,7 @@ func CodexUserProviderArgv(argv []string, baseURL string) ([]string, error) {
 	return append(out, argv[len(argv)-1]), nil
 }
 
-// PrivateHomeName is the directory under .agentflow/private-home that a
+// PrivateHomeName is the directory under .museloop/private-home that a
 // PrivateHome command runs with as HOME.
 func PrivateHomeName(command CommandSpec) string {
 	name := safeID(command.PrivateHomeKey)
@@ -269,7 +269,7 @@ func BindAgentCLICommand(sandbox Sandbox, workspace string, command CommandSpec,
 	name := PrivateHomeName(command)
 	_, homeEnv := privateHomePaths(sandbox, workspace, command)
 	// Every level is Lstat-checked: the workspace is writable from the sandbox,
-	// so .agentflow, private-home or the home itself may have become a symlink.
+	// so .museloop, private-home or the home itself may have become a symlink.
 	if _, err := EnsureControlDirectory(workspace, "private-home", name); err != nil {
 		return nil, nil, fmt.Errorf("create private home: %w", err)
 	}
@@ -297,7 +297,7 @@ func BindAgentCLICommand(sandbox Sandbox, workspace string, command CommandSpec,
 // the process sees it.
 func privateHomePaths(sandbox Sandbox, workspace string, command CommandSpec) (host, env string) {
 	name := PrivateHomeName(command)
-	host = filepath.Join(workspace, ".agentflow", "private-home", name)
+	host = filepath.Join(workspace, ".museloop", "private-home", name)
 	return host, host
 }
 
@@ -351,7 +351,7 @@ func bindWorkspaceGitEnvironment(ctx context.Context, sandbox Sandbox, workspace
 		return fmt.Errorf("prepare Runner Git helpers: %w", err)
 	}
 	bin := filepath.Join(tools, "bin")
-	helper := filepath.Join(bin, "agentflow-helper")
+	helper := filepath.Join(bin, "museloop-helper")
 	// The empty helper entry drops every helper configured before it (system,
 	// global, repository), so a stored credential never answers instead.
 	environment["GIT_CONFIG_KEY_0"] = "credential.helper"
@@ -434,8 +434,8 @@ func workspaceGitIdentity(name, email string) string {
 
 const gitAskPassScript = `#!/bin/sh
 case "$1" in
-  *[Uu]sername*) printf '%s\n' "${AGENTFLOW_GIT_USER:-private}" ;;
-  *) printf '%s\n' "${AGENTFLOW_GIT_TOKEN-}" ;;
+  *[Uu]sername*) printf '%s\n' "${MUSELOOP_GIT_USER:-private}" ;;
+  *) printf '%s\n' "${MUSELOOP_GIT_TOKEN-}" ;;
 esac
 `
 

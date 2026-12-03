@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // GitHTTPRepositoryURL validates a transport URL without identifying the host's

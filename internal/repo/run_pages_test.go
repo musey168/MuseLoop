@@ -3,7 +3,7 @@ package repo
 import (
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestQueryRunLogsPagesNewestThenOlder(t *testing.T) {

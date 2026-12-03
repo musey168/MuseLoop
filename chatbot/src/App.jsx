@@ -114,7 +114,7 @@ const THEME_OPTIONS = [
   { value: "dark", label: "深色" },
   { value: "system", label: "跟随系统" },
 ];
-const environmentVisibilityKey = "agentflow.native-chat.environmentVisibility.v1";
+const environmentVisibilityKey = "museloop.native-chat.environmentVisibility.v1";
 const sessionApprovalScope = ({ id, projectId }) => `approval.session:${JSON.stringify([id, projectId || ""])}`;
 const draftApprovalScope = (slot, projectId) =>
   slot.startsWith("issue:") ? `approval.${JSON.stringify([slot, projectId])}` : `approval.${slot}`;
@@ -122,8 +122,8 @@ const maxMessageAttachments = 8;
 const incompleteDownload = /\.(?:crdownload|part|partial|download)$/i;
 const workflowDraftRequest = "请把已确认的流程存为当前项目的 LOOP 草稿，交给我确认。";
 const draftSnapshot = ({ text, attachments, references }) => JSON.stringify({ text, attachments, references });
-const sidebarWidthKey = "agentflow.sidebarWidth";
-const sidebarLayoutKey = "agentflow.sidebarLayoutVersion";
+const sidebarWidthKey = "museloop.sidebarWidth";
+const sidebarLayoutKey = "museloop.sidebarLayoutVersion";
 const sidebarLayoutVersion = "grasp-reference-v3";
 function sidebarViewport() {
   try {
@@ -545,7 +545,7 @@ export default function App() {
   // A requirement handed over by the workbench drafts in its own slot so the
   // project's unsent new-conversation draft and attachments stay untouched.
   const newDraftSlot = issueDraft && issueDraft.projectId === chat.projectId ? "issue:" + issueDraft.issueId : "new:" + chat.projectId;
-  const draftKeyPrefix = `agentflow.native-chat.draft.${chat.user?.id || "guest"}.`;
+  const draftKeyPrefix = `museloop.native-chat.draft.${chat.user?.id || "guest"}.`;
   const draftKey = draftKeyPrefix + (chat.activeId || newDraftSlot);
   const visibleDraft = useRef(null);
   visibleDraft.current = { key: draftKey, text, attachments, references };
@@ -668,7 +668,7 @@ export default function App() {
   };
   const pinned =
     pins[chat.user?.id] ||
-    readJSON(`agentflow.native-chat.pins.${chat.user?.id}`, []);
+    readJSON(`museloop.native-chat.pins.${chat.user?.id}`, []);
   const currentProject = chat.projects.find((p) => p.id === chat.projectId);
   const projectName =
     currentProject?.name ||
@@ -809,7 +809,7 @@ export default function App() {
   const layout = chat.activeId ? "conversation" : "home";
   useEffect(() => {
     if (window.parent !== window)
-      window.parent.postMessage({ type: "agentflow-chat-layout", layout }, location.origin);
+      window.parent.postMessage({ type: "museloop-chat-layout", layout }, location.origin);
   }, [layout]);
   useEffect(() => {
     const wide = sidebarViewport().matchMedia("(min-width:1001px)");
@@ -876,16 +876,16 @@ export default function App() {
         event.source !== window.parent ||
         event.origin !== location.origin
       ) return;
-      if (event.data?.type === "agentflow-chat-resume-quick-access") {
+      if (event.data?.type === "museloop-chat-resume-quick-access") {
         setQuickAccessOpen(true);
         return;
       }
-      if (event.data?.type === "agentflow-chat-open-search") {
+      if (event.data?.type === "museloop-chat-open-search") {
         setMenu(null);
         setDialog({ type: "search" });
         return;
       }
-      if (event.data?.type !== "agentflow-chat-mention-issue") return;
+      if (event.data?.type !== "museloop-chat-mention-issue") return;
       const issueId = String(event.data.issueId || "");
       const projectId = String(event.data.projectId || "");
       const intent = String(event.data.intent || "");
@@ -1057,7 +1057,7 @@ export default function App() {
       ? pinned.filter((x) => x !== id)
       : [...pinned, id];
     localStorage.setItem(
-      `agentflow.native-chat.pins.${chat.user.id}`,
+      `museloop.native-chat.pins.${chat.user.id}`,
       JSON.stringify(updated),
     );
     setPins({ ...pins, [chat.user.id]: updated });
@@ -1072,7 +1072,7 @@ export default function App() {
   function navigate(view, options = {}) {
     if (window.parent !== window)
       window.parent.postMessage(
-        { type: "agentflow-chat-open-view", view, ...options },
+        { type: "museloop-chat-open-view", view, ...options },
         location.origin,
       );
     else location.href = `/${options.projectId ? "?projectId=" + encodeURIComponent(options.projectId) : ""}#/${view}${options.action === "create" ? "/__new__" : ""}`;

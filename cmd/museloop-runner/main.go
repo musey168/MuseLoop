@@ -12,12 +12,12 @@ import (
 	"syscall"
 	"time"
 
-	"agentflow/internal/runner"
-	"agentflow/internal/runtime"
+	"museloop/internal/runner"
+	"museloop/internal/runtime"
 )
 
-// agentflow-runner is the CLI Runner daemon (cli-connect.md). It runs on a
-// user machine or CVM, connects to the AgentFlow control plane over outbound
+// museloop-runner is the CLI Runner daemon (cli-connect.md). It runs on a
+// user machine or CVM, connects to the MuseLoop control plane over outbound
 // HTTPS only, and executes Agent CLI tasks on that machine. Agent CLI
 // credentials stay on this machine.
 func main() {
@@ -27,11 +27,11 @@ func main() {
 	if runtime.RunGitHelperCLI(os.Args[1:]) {
 		return
 	}
-	server := flag.String("server", "", "LoopForge server URL, e.g. https://workflow.example.com (or AGENTFLOW_SERVER_URL)")
-	token := flag.String("token", "", "runner bootstrap token (or AGENTFLOW_RUNNER_BOOTSTRAP_TOKEN)")
+	server := flag.String("server", "", "LoopForge server URL, e.g. https://workflow.example.com (or MUSELOOP_SERVER_URL)")
+	token := flag.String("token", "", "runner bootstrap token (or MUSELOOP_RUNNER_BOOTSTRAP_TOKEN)")
 	name := flag.String("name", "", "runner display name (default: hostname)")
-	statePath := flag.String("state", "", "state file path (default: ~/.agentflow-runner/state.json)")
-	workspace := flag.String("workspace", "", "workspace root (defaults to AGENTFLOW_RUNNER_WORKSPACE or ~/.agentflow-runner/workspace)")
+	statePath := flag.String("state", "", "state file path (default: ~/.museloop-runner/state.json)")
+	workspace := flag.String("workspace", "", "workspace root (defaults to MUSELOOP_RUNNER_WORKSPACE or ~/.museloop-runner/workspace)")
 	concurrency := flag.Int("concurrency", 1, "maximum concurrent tasks")
 	heartbeat := flag.Duration("heartbeat", 30*time.Second, "heartbeat interval")
 	longPoll := flag.Duration("long-poll", 35*time.Second, "client-side long-poll timeout; must exceed the server's")
@@ -41,21 +41,21 @@ func main() {
 	flag.Parse()
 	loadDotEnv()
 
-	workspaceRoot := strings.TrimSpace(os.Getenv("AGENTFLOW_RUNNER_WORKSPACE"))
+	workspaceRoot := strings.TrimSpace(os.Getenv("MUSELOOP_RUNNER_WORKSPACE"))
 	if strings.TrimSpace(*workspace) != "" {
 		workspaceRoot = *workspace
 	}
 	cfg := runner.Config{
-		ServerURL:              firstNonEmpty(*server, os.Getenv("AGENTFLOW_SERVER_URL")),
-		BootstrapToken:         firstNonEmpty(*token, os.Getenv("AGENTFLOW_RUNNER_BOOTSTRAP_TOKEN")),
-		StatePath:              firstNonEmpty(*statePath, os.Getenv("AGENTFLOW_RUNNER_STATE_PATH")),
-		Name:                   firstNonEmpty(*name, os.Getenv("AGENTFLOW_RUNNER_NAME")),
+		ServerURL:              firstNonEmpty(*server, os.Getenv("MUSELOOP_SERVER_URL")),
+		BootstrapToken:         firstNonEmpty(*token, os.Getenv("MUSELOOP_RUNNER_BOOTSTRAP_TOKEN")),
+		StatePath:              firstNonEmpty(*statePath, os.Getenv("MUSELOOP_RUNNER_STATE_PATH")),
+		Name:                   firstNonEmpty(*name, os.Getenv("MUSELOOP_RUNNER_NAME")),
 		DefaultWorkspaceRoot:   workspaceRoot,
 		MaxConcurrency:         *concurrency,
 		HeartbeatInterval:      *heartbeat,
 		LongPollTimeout:        *longPoll,
 		DisableAutoUpdate:      !*autoUpdate,
-		ManagedCLIRoot:         strings.TrimSpace(os.Getenv("AGENTFLOW_MANAGED_CLI_ROOT")),
+		ManagedCLIRoot:         strings.TrimSpace(os.Getenv("MUSELOOP_MANAGED_CLI_ROOT")),
 		DisableRunSandboxReuse: !*reuseSandbox,
 	}
 	cfg.MaxConcurrency = concurrencyFromEnv(cfg.MaxConcurrency)
@@ -65,7 +65,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	log.Printf("agentflow-runner %s connecting to %s (concurrency=%d)", runner.Version(), cfg.ServerURL, cfg.MaxConcurrency)
+	log.Printf("museloop-runner %s connecting to %s (concurrency=%d)", runner.Version(), cfg.ServerURL, cfg.MaxConcurrency)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -84,10 +84,10 @@ func main() {
 	log.Printf("runner stopped")
 }
 
-// concurrencyFromEnv lets AGENTFLOW_RUNNER_CONCURRENCY override the flag value
+// concurrencyFromEnv lets MUSELOOP_RUNNER_CONCURRENCY override the flag value
 // when it holds a positive integer; anything else keeps fallback.
 func concurrencyFromEnv(fallback int) int {
-	if raw := strings.TrimSpace(os.Getenv("AGENTFLOW_RUNNER_CONCURRENCY")); raw != "" {
+	if raw := strings.TrimSpace(os.Getenv("MUSELOOP_RUNNER_CONCURRENCY")); raw != "" {
 		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
 			return parsed
 		}
@@ -116,7 +116,7 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-// loadDotEnv mirrors cmd/agentflow so a runner machine can keep its bootstrap
+// loadDotEnv mirrors cmd/museloop so a runner machine can keep its bootstrap
 // token in .env next to the working directory.
 func loadDotEnv() {
 	raw, err := os.ReadFile(".env")

@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 // syncTasks runs every two seconds, so syncIssuesToLatestTask must only write

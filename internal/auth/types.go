@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // User 表示当前登录或降级后的员工身份。

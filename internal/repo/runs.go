@@ -15,8 +15,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/observability"
+	"museloop/internal/domain"
+	"museloop/internal/observability"
 
 	"github.com/go-sql-driver/mysql"
 	"gorm.io/gorm"

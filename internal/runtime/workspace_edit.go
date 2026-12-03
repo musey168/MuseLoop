@@ -63,7 +63,7 @@ func WriteWorkspaceFile(root, path, content, expected string) (string, error) {
 // written and synced to a temporary file beside rel with the given permissions,
 // then renamed over rel inside base. The temporary file is always cleaned up.
 func replaceWorkspaceFile(base *os.Root, root, rel, content string, perm os.FileMode) error {
-	f, err := os.CreateTemp(filepath.Join(root, filepath.Dir(rel)), ".agentflow-edit-*")
+	f, err := os.CreateTemp(filepath.Join(root, filepath.Dir(rel)), ".museloop-edit-*")
 	if err != nil {
 		return err
 	}

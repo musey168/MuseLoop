@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
+	"museloop/internal/domain"
 )
 
 func TestAssistantSessionListsDoNotTransferTranscripts(t *testing.T) {

@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/evolution"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/evolution"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func TestEvolutionCanarySplitsNewRuns(t *testing.T) {

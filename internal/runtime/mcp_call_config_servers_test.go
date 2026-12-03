@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestMCPCallConfigServersNormalizesTransportAndSkipsIncomplete(t *testing.T) {
@@ -47,7 +47,7 @@ func TestMCPCallConfigServersEmptyMarshalsAsArray(t *testing.T) {
 }
 
 func TestMCPCallConfigServersCarriesIdentityEnvironmentAndWorkingDirectory(t *testing.T) {
-	t.Setenv("LOOPFORGE_TEST_MCP_CALL_TOKEN", "tok-123")
+	t.Setenv("MUSELOOP_TEST_MCP_CALL_TOKEN", "tok-123")
 	servers := []domain.MCPServerDefinition{
 		{
 			ID:               "mcp-github-1",
@@ -57,8 +57,8 @@ func TestMCPCallConfigServersCarriesIdentityEnvironmentAndWorkingDirectory(t *te
 			WorkingDirectory: "tools/../srv",
 			Environment: map[string]string{
 				"PLAIN":   "value",
-				"TOKEN":   "Bearer ${secret:LOOPFORGE_TEST_MCP_CALL_TOKEN}",
-				"MISSING": "${secret:LOOPFORGE_TEST_MCP_CALL_UNSET}",
+				"TOKEN":   "Bearer ${secret:MUSELOOP_TEST_MCP_CALL_TOKEN}",
+				"MISSING": "${secret:MUSELOOP_TEST_MCP_CALL_UNSET}",
 			},
 		},
 		{
@@ -94,8 +94,8 @@ func TestMCPCallConfigServersCarriesIdentityEnvironmentAndWorkingDirectory(t *te
 			t.Fatalf("aliases = %v, want prefix %v", gh.Aliases, wantAliases)
 		}
 	}
-	if files.CWD != ".agentflow/mcp/filesserver/data" {
-		t.Fatalf("file-backed cwd = %q, want .agentflow/mcp/filesserver/data", files.CWD)
+	if files.CWD != ".museloop/mcp/filesserver/data" {
+		t.Fatalf("file-backed cwd = %q, want .museloop/mcp/filesserver/data", files.CWD)
 	}
 	if len(files.Environment) != 0 {
 		t.Fatalf("environment without definitions = %v, want none", files.Environment)

@@ -9,7 +9,7 @@
 返回 `Project[]`，`200`。项目含 `id`、`key`、`name`、`description`、`color`、`workflowId`、`defaultRepositoryId`、`members`、`clarification`、TAPD 配置及时间戳。Git 凭据按用户和主机保存在个人配置中，不属于项目。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" "$AGENTFLOW_URL/api/projects"
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" "$MUSELOOP_URL/api/projects"
 ```
 
 ### `GET /api/projects/{id}`
@@ -37,10 +37,10 @@ curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" "$AGENTFLOW_URL/api/projects"
 `id`、`name` 必填；`key` 为空时取大写 `id`。更新时敏感值留空会保留旧值，只有对应 `*Clear=true` 才清空。`defaultRepositoryId` 必须属于本项目。成功 `200` 返回脱敏后的项目；参数错误 `400`。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X PUT \
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X PUT \
   -H 'Content-Type: application/json' \
   -d '{"id":"platform","name":"平台研发"}' \
-  "$AGENTFLOW_URL/api/projects"
+  "$MUSELOOP_URL/api/projects"
 ```
 
 ## 仓库
@@ -60,10 +60,10 @@ curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X PUT \
 新建或按 `id` 更新。`projectId` 必填，可用 `repoUrl` 粘贴仓库地址。平台识别 GitHub 和部署适配器；其他 HTTPS 地址使用 `https`，显式 SSH 地址使用 `ssh`，不转换传输协议。`name` 可从地址推断，`defaultBranch` 默认 `main`，`id` 为空时服务生成。凭据通过 `/api/users/{id}/git-http-credentials` 或 `/api/users/{id}/git-ssh-keys` 管理。HTTPS 使用标准 Git credential helper；SSH 密钥可克隆和推送，创建 PR/MR 仍需要托管平台的访问令牌，由 Agent 节点完成。成功 `200` 返回仓库；校验失败 `400`。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X POST \
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X POST \
   -H 'Content-Type: application/json' \
-  -d '{"projectId":"platform","name":"agentflow","gongfengProjectId":"10001","cloneUrl":"https://example/repo.git","defaultBranch":"main"}' \
-  "$AGENTFLOW_URL/api/repositories"
+  -d '{"projectId":"platform","name":"museloop","gongfengProjectId":"10001","cloneUrl":"https://example/repo.git","defaultBranch":"main"}' \
+  "$MUSELOOP_URL/api/repositories"
 ```
 
 可用 `workBranchNaming` 设置 SOP 自动新建工作分支的命名方式。更新时省略该字段会保留已保存的配置，新仓库缺省使用 `feature/`。
@@ -136,10 +136,10 @@ Issue 不存在返回 `404`。
 请求 `IssueComment`；服务覆盖 `id` 和 `issueId`，`authorType` 默认 `member`。`body` 必须非空。成功 `200 {"ok":true}`；Issue 不存在 `404`；存储错误 `400`。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X POST \
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X POST \
   -H 'Content-Type: application/json' \
   -d '{"authorId":"u-1","body":"验收范围已确认"}' \
-  "$AGENTFLOW_URL/api/issues/issue-1/comments"
+  "$MUSELOOP_URL/api/issues/issue-1/comments"
 ```
 
 ### `GET /api/issues/{issueId}/runs`
@@ -188,10 +188,10 @@ curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X POST \
 普通模式下字段/项目错误 `400`，执行失败 `500`，超时 `504`。仓库拉取失败会降级，并在 `repository.reason` 中说明，不一定使请求失败。
 
 ```bash
-curl -N -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" \
+curl -N -u "$MUSELOOP_USER:$MUSELOOP_PASS" \
   -H 'Accept: text/event-stream' -H 'Content-Type: application/json' \
   -d '{"projectId":"platform","title":"增加审计日志","description":"记录配置变更"}' \
-  "$AGENTFLOW_URL/api/chat-clarify"
+  "$MUSELOOP_URL/api/chat-clarify"
 ```
 
 ### `POST /api/chat-clarify/cancel`
@@ -217,9 +217,9 @@ curl -N -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" \
 - Issue 不存在 `404`；执行被实例禁用可返回 `403`；其他引擎错误通常 `400`。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X POST \
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X POST \
   -H 'Content-Type: application/json' -d '{"rerun":true}' \
-  "$AGENTFLOW_URL/api/issues/issue-1/dispatch"
+  "$MUSELOOP_URL/api/issues/issue-1/dispatch"
 ```
 
 这是长任务的“启动”接口，只等待 run 创建，不等待 LOOP 完成。后续使用 `/api/runs/{runId}/stream` 或轮询 run。

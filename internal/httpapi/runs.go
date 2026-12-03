@@ -10,12 +10,12 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/observability"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/gitwork"
+	"museloop/internal/observability"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 
 	"github.com/gin-gonic/gin"
 )

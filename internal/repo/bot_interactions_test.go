@@ -1,8 +1,8 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"fmt"
+	"museloop/internal/domain"
 	"os"
 	"sync"
 	"sync/atomic"
@@ -97,9 +97,9 @@ func TestBotCardDecisionCannotOverwriteConcurrentRunWrite(t *testing.T) {
 }
 
 func TestBotInteractionMySQLLeaseCompetition(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_BOT_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_BOT_TEST_MYSQL_DSN")
 	if dsn == "" {
-		dsn = os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+		dsn = os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	}
 	if dsn == "" {
 		t.Skip("local Docker MySQL not configured")

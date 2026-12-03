@@ -1,6 +1,6 @@
 package application
 
-// Operation is a user-facing AgentFlow capability exposed through both HTTP
+// Operation is a user-facing MuseLoop capability exposed through both HTTP
 // and MCP. Path parameters use the {name} form and are supplied separately
 // from query parameters and JSON bodies.
 type Operation struct {

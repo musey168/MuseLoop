@@ -16,11 +16,11 @@ import (
 	stdsync "sync"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/managedcli"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/gitwork"
+	"museloop/internal/managedcli"
+	"museloop/internal/runtime"
 
 	"github.com/gin-gonic/gin"
 )
@@ -194,16 +194,16 @@ func statDir(path string) bool {
 }
 
 // resolveCodeBuddyBin locates the codebuddy executable. It first honors an
-// explicit override (AGENTFLOW_CODEBUDDY_BIN), then the managed inventory.
+// explicit override (MUSELOOP_CODEBUDDY_BIN), then the managed inventory.
 // When CodeBuddy is not managed, it checks PATH and well-known install
 // locations because the service PATH may omit the user's ~/.local/bin.
 func resolveCodeBuddyBin() (string, error) {
-	if override := strings.TrimSpace(os.Getenv("AGENTFLOW_CODEBUDDY_BIN")); override != "" {
+	if override := strings.TrimSpace(os.Getenv("MUSELOOP_CODEBUDDY_BIN")); override != "" {
 		if fileExecutable(override) {
 			return override, nil
 		}
 	}
-	if root := strings.TrimSpace(os.Getenv("AGENTFLOW_MANAGED_CLI_ROOT")); root != "" {
+	if root := strings.TrimSpace(os.Getenv("MUSELOOP_MANAGED_CLI_ROOT")); root != "" {
 		inventory, err := managedcli.ReadInventory(root)
 		if err != nil {
 			return "", fmt.Errorf("读取托管 CodeBuddy 清单失败: %w", err)
@@ -257,7 +257,7 @@ func clarifyRepoCacheRoot() string {
 	if err != nil || strings.TrimSpace(home) == "" {
 		home = "/root"
 	}
-	return filepath.Join(home, ".agentflow", "clarify-cache")
+	return filepath.Join(home, ".museloop", "clarify-cache")
 }
 
 // sanitizeDirName turns an arbitrary repository name into a safe single-path
@@ -446,7 +446,7 @@ func (h *streamHandlers) executeClarify(ctx context.Context, issue domain.Issue,
 	if useCodeBuddy {
 		bin, err = resolveCodeBuddyBin()
 	} else {
-		invocationRoot, err = os.MkdirTemp("", "agentflow-clarify-")
+		invocationRoot, err = os.MkdirTemp("", "museloop-clarify-")
 	}
 	if err != nil {
 		return nil, "", nil, err

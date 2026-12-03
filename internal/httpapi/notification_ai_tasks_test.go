@@ -1,12 +1,12 @@
 package httpapi
 
 import (
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
-	"agentflow/internal/notification"
-	"agentflow/internal/repo"
 	"context"
 	"github.com/gin-gonic/gin"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
+	"museloop/internal/notification"
+	"museloop/internal/repo"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -60,7 +60,7 @@ func TestNotificationPreviewDoesNotSendOrMutate(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "false")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "false")
 	if err = s.PutProject(domain.Project{ID: "preview-project", Name: "预览项目"}); err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestScheduleNotificationConfigCannotForgeResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	if err = s.PutUser(domain.User{LoginName: "schedule-owner", CodeBuddyAPIKey: "owner-key"}); err != nil {
 		t.Fatal(err)
 	}

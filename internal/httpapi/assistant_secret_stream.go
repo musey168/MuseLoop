@@ -5,7 +5,7 @@ import (
 	"strings"
 	"sync"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 type assistantSecretFragment struct {

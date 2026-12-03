@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 
 	"github.com/gin-gonic/gin"
 )
@@ -32,7 +32,7 @@ type evoTestEnv struct {
 
 func newEvoTestEnv(t *testing.T) *evoTestEnv {
 	t.Helper()
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "evolution-test-session-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "evolution-test-session-secret")
 	s, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -401,7 +401,7 @@ func TestEvolutionQueueAPIStartsFreshAndReauthorizes(t *testing.T) {
 
 func TestEvolutionQueuePermissionsAndCrossProjectIsolation(t *testing.T) {
 	env := newEvoTestEnv(t)
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	if err := env.store.PutUser(domain.User{StaffID: 3102, LoginName: "queue-viewer"}); err != nil {
 		t.Fatal(err)
 	}

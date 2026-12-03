@@ -60,8 +60,8 @@ test("ordered thoughts, tool updates and completion survive incremental batches 
 test("activity summaries replace internal tool names with readable subjects while retaining raw detail", () => {
   const tool = {
     kind: "tool",
-    tool: "mcp__agentflow_session__agentflow__workflows_list",
-    detail: "mcp__agentflow_session__agentflow__workflows_list",
+    tool: "mcp__museloop_session__museloop__workflows_list",
+    detail: "mcp__museloop_session__museloop__workflows_list",
   };
   assert.equal(activityFace(tool).kind, "workflow");
   assert.match(activityFace(tool).done, /LOOP/);
@@ -75,7 +75,7 @@ test("activity summaries replace internal tool names with readable subjects whil
   assert.equal(activityTarget(schema), "");
   const open = {
     kind: "tool",
-    tool: "mcp__agentflow_session__workbench_workspace_open",
+    tool: "mcp__museloop_session__workbench_workspace_open",
     detail: '{"sandboxProfileId":"generic-docker"}',
   };
   assert.equal(activityFace(open).done, "已打开工作区");
@@ -89,7 +89,7 @@ test("activity summaries replace internal tool names with readable subjects whil
   assert.equal(activityTarget(delivery), "修复登录按钮文案");
   const publish = {
     kind: "tool",
-    tool: "mcp__agentflow_session__workbench_publish_artifact",
+    tool: "mcp__museloop_session__workbench_publish_artifact",
     detail: '{"path":"reports/demo.html"}',
   };
   assert.equal(activityFace(publish).done, "已发布产物");

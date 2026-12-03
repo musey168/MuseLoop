@@ -10,7 +10,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func writeTestAttachment(t *testing.T, owner int64, id string) {
@@ -35,7 +35,7 @@ func testAttachmentExists(owner int64, id string) bool {
 // Deleting a conversation removes the files its messages listed from their
 // posters' attachment directories, except those something else still lists.
 func TestDeletingConversationRemovesItsAttachments(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", t.TempDir())
 	h, owner, _ := scheduleSessionFixture(t)
 	if err := h.repo.PutUser(domain.User{LoginName: "sess-peer", CodeBuddyAPIKey: "peer"}); err != nil {
 		t.Fatal(err)
@@ -116,7 +116,7 @@ func TestDeletingConversationRemovesItsAttachments(t *testing.T) {
 // Deleting many conversations costs one reference scan per batch, not one
 // per conversation, and a failed scan keeps the batch queued.
 func TestAttachmentSweepBatchesDeletionsAndRetriesOnError(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", t.TempDir())
 	h, owner, _ := scheduleSessionFixture(t)
 	now := time.Now().UTC()
 	var ids []string

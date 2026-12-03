@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Parallel LOOP branches run as independent executeNode goroutines. Nothing
@@ -15,7 +15,7 @@ import (
 //     lease takeover may start a node again while its previous execution is
 //     still winding down; the new one waits instead of interleaving;
 //   - one CLI invocation per (workspace owner, agent): an Agent's control
-//     directories (.agentflow/<agent>, config/<agent>, private home, gate MCP
+//     directories (.museloop/<agent>, config/<agent>, private home, gate MCP
 //     config) are keyed by its ID, so two nodes of the same role in one
 //     checkout (including a child LOOP in its parent's checkout) take turns;
 //   - one pool binding per run, so concurrent first nodes pick one machine.

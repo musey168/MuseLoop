@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 func TestReportedOutputsValidateRepositoryScopedContracts(t *testing.T) {
@@ -79,7 +79,7 @@ func TestRunnerArtifactInputsMatchWorkspaceMount(t *testing.T) {
 		{NodeID: "impl", Attempt: 1, Name: "repository-patch", RepositoryDir: "svc-a", Content: "repository-patch summary\nM\tmain.go"},
 	}}
 	manifest, files, _ := runnerArtifactInputs(wf, domain.WorkflowNode{ID: "review"}, run)
-	if len(files) != 1 || files[0].Path != ".agentflow/inputs/impl/svc-a/notes.md" || files[0].Content != "A" {
+	if len(files) != 1 || files[0].Path != ".museloop/inputs/impl/svc-a/notes.md" || files[0].Content != "A" {
 		t.Fatalf("files = %+v", files)
 	}
 	if !strings.Contains(manifest, files[0].Path) || !strings.Contains(manifest, "source of truth") {

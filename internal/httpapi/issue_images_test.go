@@ -10,12 +10,12 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func TestIssueCommentUsesAuthenticatedAuthor(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	f := cvBNewHTTPFixture(t)
 	if err := f.s.PutIssue(domain.Issue{ID: "discussion-issue", ProjectID: "platform", Title: "Discuss delivery"}); err != nil {
 		t.Fatal(err)
@@ -33,7 +33,7 @@ func TestIssueCommentUsesAuthenticatedAuthor(t *testing.T) {
 }
 
 func TestIssueImagesCreateReadAndDelete(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	f := cvBNewHTTPFixture(t)
 	var pngData bytes.Buffer
 	if err := png.Encode(&pngData, image.NewNRGBA(image.Rect(0, 0, 2, 2))); err != nil {

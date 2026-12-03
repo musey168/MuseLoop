@@ -24,7 +24,7 @@ test('cloud path: nodes of one run share the sandbox and the run succeeds', asyn
     script('first', `printf shared > ${marker} && printf 'first\\n' > first.md`, {
       artifactOutputs: [{ name: 'first', path: 'first.md', mediaType: 'text/markdown', required: true }],
     }),
-    script('second', `test "$(cat ${marker})" = shared && rm -f ${marker} && cat .agentflow/inputs/first/first.md > second.md`, {
+    script('second', `test "$(cat ${marker})" = shared && rm -f ${marker} && cat .museloop/inputs/first/first.md > second.md`, {
       artifactOutputs: [{ name: 'second', path: 'second.md', mediaType: 'text/markdown', required: true }],
     }),
   ]);

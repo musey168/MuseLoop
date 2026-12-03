@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 // A Trace ID pasted into a Studio chat resolves through the read-only
@@ -45,14 +45,14 @@ func TestAssistantLooksUpScheduleExecutionByTrace(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if !slices.Contains(agentflowAssistantReadToolNames(), "schedule_job_executions_list") {
+	if !slices.Contains(museloopAssistantReadToolNames(), "schedule_job_executions_list") {
 		t.Fatal("execution lookup is not offered to the assistant")
 	}
 	api := New(st, engine.New(st, runtime.NewManager(filepath.Join(t.TempDir(), "workspaces"))), tracker.NewService(), "", "")
 	h := &assistantHandlers{deps: &deps{repo: st}, api: api}
 	lookup := func(projectID string) []domain.ScheduleJobExecution {
 		t.Helper()
-		text, err := h.callAssistantPlatform(context.Background(), user, projectID, assistantMCPCall{Server: "agentflow", Tool: "schedule_job_executions_list", Arguments: map[string]any{"query": map[string]any{"traceId": trace}}})
+		text, err := h.callAssistantPlatform(context.Background(), user, projectID, assistantMCPCall{Server: "museloop", Tool: "schedule_job_executions_list", Arguments: map[string]any{"query": map[string]any{"traceId": trace}}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -73,8 +73,8 @@ func TestAssistantLooksUpScheduleExecutionByTrace(t *testing.T) {
 // Execution history exposes prompts' outcomes and errors; it follows the
 // same read access as the schedule job itself.
 func TestScheduleJobExecutionsFollowJobAccess(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "schedule-exec-test-secret")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "schedule-exec-test-secret")
 	h, _ := workbenchFixture(t)
 	st := h.repo
 	for _, login := range []string{"exec-owner", "exec-viewer", "exec-outsider"} {
@@ -154,8 +154,8 @@ func TestScheduleJobExecutionsFollowJobAccess(t *testing.T) {
 // Executions outlive the conversations a job keeps; the list marks an
 // execution whose conversation is gone so the page shows no dead link.
 func TestScheduleJobExecutionsMarkCleanedUpConversations(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "schedule-exec-test-secret")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "schedule-exec-test-secret")
 	h, _ := workbenchFixture(t)
 	st := h.repo
 	if err := st.PutUser(domain.User{LoginName: "gone-owner", CodeBuddyAPIKey: "key"}); err != nil {

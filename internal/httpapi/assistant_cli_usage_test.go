@@ -8,8 +8,8 @@ import (
 	"os"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 func TestCodexCLIUsageAccumulatesAndSurvivesFailure(t *testing.T) {
@@ -113,7 +113,7 @@ func TestCodeBuddyUsageSnapshotsSurviveErrors(t *testing.T) {
 			if err := os.WriteFile(bin, []byte(script), 0o700); err != nil {
 				t.Fatal(err)
 			}
-			t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
+			t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
 			var got []domain.TokenUsage
 			_, _, err := runAssistantCLI(context.Background(), assistantCLIRequest{Prompt: "检查", SessionRoot: dir, OnUsage: func(u domain.TokenUsage) { got = append(got, u) }}, domain.User{ID: 1, CodeBuddyAPIKey: "test"}, nil)
 			if (err != nil) != tc.failed {

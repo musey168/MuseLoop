@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"unicode/utf8"
 
-	"agentflow/internal/runtime"
+	"museloop/internal/runtime"
 )
 
 const (

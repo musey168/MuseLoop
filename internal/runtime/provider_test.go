@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestProvidersBuildFinalArgvWithoutDuplicateManagedFlags(t *testing.T) {
@@ -21,7 +21,7 @@ func TestProvidersBuildFinalArgvWithoutDuplicateManagedFlags(t *testing.T) {
 		t.Run(test.kind, func(t *testing.T) {
 			compiled := compiledConfig{
 				Args:      []string{test.key, "stale", test.key, "managed"},
-				AgentRoot: ".agentflow/probe",
+				AgentRoot: ".museloop/probe",
 			}
 			if test.kind == "codex" {
 				compiled.Args = nil
@@ -59,7 +59,7 @@ func TestCodeBuddyPluginDirectoryCannotConsumePrompt(t *testing.T) {
 	command, err := providerForKind("codebuddy").Prepare(providerInvocation{
 		Executor: domain.ExecutorDefinition{Kind: "codebuddy", Binary: "codebuddy"},
 		Compiled: compiledConfig{
-			AgentRoot: ".agentflow/probe",
+			AgentRoot: ".museloop/probe",
 			HasSkills: true,
 		},
 		Prompt: "create fix-plan.md",
@@ -69,7 +69,7 @@ func TestCodeBuddyPluginDirectoryCannotConsumePrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	argv := command.Argv
-	if len(argv) < 5 || argv[len(argv)-4] != "--plugin-dir" || argv[len(argv)-3] != ".agentflow/probe" || argv[len(argv)-2] != "--" || argv[len(argv)-1] != "create fix-plan.md" {
+	if len(argv) < 5 || argv[len(argv)-4] != "--plugin-dir" || argv[len(argv)-3] != ".museloop/probe" || argv[len(argv)-2] != "--" || argv[len(argv)-1] != "create fix-plan.md" {
 		t.Fatalf("CodeBuddy plugin and prompt boundary is unsafe: %v", argv)
 	}
 }
@@ -77,7 +77,7 @@ func TestCodeBuddyPluginDirectoryCannotConsumePrompt(t *testing.T) {
 func TestClaudePrintModeAddsVerboseForStreamJSONCompatibility(t *testing.T) {
 	command, err := providerForKind("claude-code").Prepare(providerInvocation{
 		Executor: domain.ExecutorDefinition{Kind: "claude-code", Binary: "claude", Args: []string{"-p", "--output-format", "stream-json"}},
-		Compiled: compiledConfig{AgentRoot: ".agentflow/probe"},
+		Compiled: compiledConfig{AgentRoot: ".museloop/probe"},
 		Prompt:   "probe",
 		Driver:   "local",
 	})
@@ -104,7 +104,7 @@ func TestProvidersResumeExistingCLISession(t *testing.T) {
 		t.Run(test.kind, func(t *testing.T) {
 			command, err := providerForKind(test.kind).Prepare(providerInvocation{
 				Executor: domain.ExecutorDefinition{Kind: test.kind, Binary: test.binary, Args: test.args},
-				Compiled: compiledConfig{AgentRoot: ".agentflow/probe"},
+				Compiled: compiledConfig{AgentRoot: ".museloop/probe"},
 				Prompt:   "continue",
 				Options:  InvocationOptions{ResumeSessionID: "session-123"},
 			})
@@ -140,9 +140,9 @@ func hasContiguousArgs(argv, wanted []string) bool {
 func TestPositionalPromptKeepsShortTaskOnArgv(t *testing.T) {
 	command, err := providerForKind("codebuddy").Prepare(providerInvocation{
 		Executor:   domain.ExecutorDefinition{Kind: "codebuddy", Binary: "codebuddy"},
-		Compiled:   compiledConfig{AgentRoot: ".agentflow/probe"},
+		Compiled:   compiledConfig{AgentRoot: ".museloop/probe"},
 		Prompt:     "create fix-plan.md",
-		PromptFile: ".agentflow/runtime/x/task-prompt.md",
+		PromptFile: ".museloop/runtime/x/task-prompt.md",
 		Driver:     "local",
 	})
 	if err != nil {
@@ -157,9 +157,9 @@ func TestPositionalPromptPrefersTaskFileOverInlineBody(t *testing.T) {
 	long := strings.Repeat("上游产物", 20_000)
 	command, err := providerForKind("codebuddy").Prepare(providerInvocation{
 		Executor:   domain.ExecutorDefinition{Kind: "codebuddy", Binary: "codebuddy"},
-		Compiled:   compiledConfig{AgentRoot: ".agentflow/closer"},
+		Compiled:   compiledConfig{AgentRoot: ".museloop/closer"},
 		Prompt:     long,
-		PromptFile: ".agentflow/runtime/close-3-1/task-prompt.md",
+		PromptFile: ".museloop/runtime/close-3-1/task-prompt.md",
 		Driver:     "local",
 	})
 	if err != nil {
@@ -170,7 +170,7 @@ func TestPositionalPromptPrefersTaskFileOverInlineBody(t *testing.T) {
 	if strings.Contains(last, long[:20]) {
 		t.Fatalf("task body leaked into argv: %d bytes", len(last))
 	}
-	if !strings.Contains(last, ".agentflow/runtime/close-3-1/task-prompt.md") {
+	if !strings.Contains(last, ".museloop/runtime/close-3-1/task-prompt.md") {
 		t.Fatalf("argv should point at the task file: %v", argv)
 	}
 	if len(last) > 400 {
@@ -213,7 +213,7 @@ func TestEffortFlagInjectedPerProvider(t *testing.T) {
 		t.Run(test.kind, func(t *testing.T) {
 			command, err := providerForKind(test.kind).Prepare(providerInvocation{
 				Executor: domain.ExecutorDefinition{Kind: test.kind, Binary: test.kind, Effort: "high"},
-				Compiled: compiledConfig{AgentRoot: ".agentflow/probe"},
+				Compiled: compiledConfig{AgentRoot: ".museloop/probe"},
 				Prompt:   "probe",
 				Driver:   "local",
 			})
@@ -233,7 +233,7 @@ func TestEffortFlagInjectedPerProvider(t *testing.T) {
 func TestEffortFlagPlacementBeforeCodexResume(t *testing.T) {
 	command, err := providerForKind("codex").Prepare(providerInvocation{
 		Executor: domain.ExecutorDefinition{Kind: "codex", Binary: "codex", Args: []string{"exec"}, Effort: "xhigh"},
-		Compiled: compiledConfig{AgentRoot: ".agentflow/probe"},
+		Compiled: compiledConfig{AgentRoot: ".museloop/probe"},
 		Prompt:   "continue",
 		Options:  InvocationOptions{ResumeSessionID: "session-123"},
 	})
@@ -258,7 +258,7 @@ func TestEffortFlagPlacementBeforeCodexResume(t *testing.T) {
 func TestEffortFlagOmittedWithoutEffortAndNotDuplicated(t *testing.T) {
 	command, err := providerForKind("codebuddy").Prepare(providerInvocation{
 		Executor: domain.ExecutorDefinition{Kind: "codebuddy", Binary: "codebuddy", Args: []string{"--effort", "medium"}},
-		Compiled: compiledConfig{AgentRoot: ".agentflow/probe"},
+		Compiled: compiledConfig{AgentRoot: ".museloop/probe"},
 		Prompt:   "probe",
 		Driver:   "local",
 	})

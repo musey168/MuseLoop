@@ -7,8 +7,8 @@ import (
 	"log"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 // WorkspaceRestoreStatus is durable, so a refresh or another API instance sees

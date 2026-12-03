@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // A static page still ends on a sharp frame after a scroll, whether or not

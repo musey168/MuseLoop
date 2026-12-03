@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // SplitAgyModelEffort separates an Antigravity model ID's recognized effort suffix.

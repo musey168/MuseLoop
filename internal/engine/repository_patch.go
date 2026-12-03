@@ -1,9 +1,9 @@
 package engine
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
 	"fmt"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
 	"os"
 	"os/exec"
 	"strings"
@@ -109,7 +109,7 @@ func applyRepositoryPatch(workspace, patch string) error {
 	if strings.TrimSpace(patch) == "" || !looksLikeGitDiff(patch) {
 		return nil
 	}
-	tmp, err := os.CreateTemp(workspace, "agentflow-patch-*.diff")
+	tmp, err := os.CreateTemp(workspace, "museloop-patch-*.diff")
 	if err != nil {
 		return err
 	}

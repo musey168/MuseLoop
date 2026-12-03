@@ -27,9 +27,9 @@ const IGNORED = [
   /^HTTP 404 GET \/api\/assistant\/sessions\/[^/]+\/generation\?after=\d+$/,
 ];
 
-// AGENTFLOW_E2E_KNOWN_ERRORS: a regex for errors already fixed but not yet
+// MUSELOOP_E2E_KNOWN_ERRORS: a regex for errors already fixed but not yet
 // deployed to the target environment, so the rest of the suite stays useful.
-const KNOWN = process.env.AGENTFLOW_E2E_KNOWN_ERRORS ? [new RegExp(process.env.AGENTFLOW_E2E_KNOWN_ERRORS)] : [];
+const KNOWN = process.env.MUSELOOP_E2E_KNOWN_ERRORS ? [new RegExp(process.env.MUSELOOP_E2E_KNOWN_ERRORS)] : [];
 
 export function watchErrors(page, { allow = [] } = {}) {
   const errors = [];
@@ -51,19 +51,19 @@ async function signIn(page, { projectId }) {
     if (location.protocol === 'about:') return;
     if (!sessionStorage.getItem('e2e-init')) {
       sessionStorage.setItem('e2e-init', '1');
-      localStorage.setItem('agentflow.activeProject', projectId);
+      localStorage.setItem('museloop.activeProject', projectId);
     }
   }, { projectId });
 }
 
-// AGENTFLOW_E2E_JS_COVERAGE=1 records Chromium's V8 coverage of the platform's
+// MUSELOOP_E2E_JS_COVERAGE=1 records Chromium's V8 coverage of the platform's
 // own web/ scripts; e2e/coverage/web-merge.mjs merges it with the webtest/ unit
 // coverage. Third-party bundles are left out.
 const COVERAGE_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'test-results', 'web-coverage');
 const THIRD_PARTY = /^\/(native-chat|chatbot)\//;
 
 async function startCoverage(page) {
-  if (process.env.AGENTFLOW_E2E_JS_COVERAGE !== '1') return async () => {};
+  if (process.env.MUSELOOP_E2E_JS_COVERAGE !== '1') return async () => {};
   await page.coverage.startJSCoverage({ resetOnNavigation: false });
   return async () => {
     const entries = await page.coverage.stopJSCoverage().catch(() => []);

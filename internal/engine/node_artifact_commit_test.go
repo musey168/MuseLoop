@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 
 	"github.com/go-sql-driver/mysql"
 	"gorm.io/gorm"
@@ -116,9 +116,9 @@ func TestOptionalArtifactCommitFailureAllowsApproval(t *testing.T) {
 }
 
 func TestMySQLNodeArtifactCommit(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_RUN_ARTIFACT_TEST_DSN")
+	dsn := os.Getenv("MUSELOOP_RUN_ARTIFACT_TEST_DSN")
 	if dsn == "" {
-		t.Skip("set AGENTFLOW_RUN_ARTIFACT_TEST_DSN to a disposable MySQL server")
+		t.Skip("set MUSELOOP_RUN_ARTIFACT_TEST_DSN to a disposable MySQL server")
 	}
 	config, err := mysql.ParseDSN(dsn)
 	if err != nil {
