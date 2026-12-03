@@ -94,7 +94,7 @@ Claude 委托 Codex 的完整规则、Skill 和参数调用脚本见[浏览器�
 
 通道和中台共用一个 Node 进程，外部调用应异步等待。内置飞书通道的用户查询、发送和更新均异步调用 CLI，发送期间中台仍能接收事件和心跳。
 
-内置 Discord 通道（`plugins/discord/channel.ts`）不装任何依赖：卡片用 REST 发成一条带按钮的消息，点击从一条 Gateway 连接收回。卡片按规则的项目标签选频道，映射写在 `~/.museloop/discord-projects.json`，缺的频道按名字建出来。斜杠命令只注册在当前服务器：`/task` 把一句话交给中台当事件，规则照类型接走；它要一个来源密钥（`config.json` 通道项的 `sourceKey`）。清单里写 `"chat": true` 的频道是对话频道，在里面发消息或 @bot 就是派活（`config.json` 通道项加 `"readMessages": true`，开发者门户打开 Message Content Intent）。配置见[接一个通道](../skills/museloop/SKILL.md#接一个通道)。
+内置 Discord 通道（`plugins/discord/channel.ts`）不装任何依赖：卡片用 REST 发成一条带按钮的消息，点击从一条 Gateway 连接收回。卡片按规则的项目标签选频道，映射写在 `~/.museloop/discord-projects.json`，缺的频道按名字建出来。斜杠命令只注册在当前服务器：`/task` 把一句话交给中台当事件，规则照类型接走；它要一个来源密钥（`config.json` 通道项的 `sourceKey`）。清单里写 `"chat": true` 的频道是对话频道，在里面发消息或 @bot 就是派活（`config.json` 通道项加 `"readMessages": true`，开发者门户打开 Message Content Intent）。消息里的图片下到本机 `~/.museloop/work/images/<消息号>/`，路径写进事件，Agent 用看图工具打开就能看到；只有图没有字也算派活。配置见[接一个通道](../skills/museloop/SKILL.md#接一个通道)。
 
 ## 事件插件
 

@@ -8,12 +8,14 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Card, ChannelContext } from "../../host/channels.ts";
+import { HOME } from "../../host/home.ts";
 import { explainRules } from "../../cli/explain.ts";
 import { readRuns, runsText } from "../../cli/runs.ts";
 import { spendLines } from "../../cli/spend.ts";
 import { formatWhy } from "../../cli/why.ts";
 import { renderCard } from "./card.ts";
 import { DiscordGateway } from "./gateway.ts";
+import { savePictures, type Fetch } from "./images.ts";
 import {
   Directory,
   parseProjects,
@@ -54,6 +56,10 @@ export type DiscordDeps = {
   answerers?: string[];
   /** The bot's own user id: a message that names it is addressed to it. */
   botId?: string;
+  /** Pulls a picture Discord holds; the built-in fetch, replaced in tests. */
+  fetch?: Fetch;
+  /** Where pictures are put; this install's work folder, replaced in tests. */
+  imageDir?: string;
 };
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -309,20 +315,27 @@ export async function serve({ hub, owner, options, log, signal }: ChannelContext
   async function said(data: any) {
     if (data?.author?.bot) return; // bots do not talk to bots
     const text = String(data.content ?? "").trim();
-    if (!text) return;
     const who = String(data.author?.id ?? "");
     if (deps.answerers?.length && !deps.answerers.includes(who)) return;
     const channel = await channelName(data.channel_id);
     const project = channel ? projectByChannel(deps.projects ?? {}, channel) : undefined;
     const named = (data.mentions ?? []).some((one: any) => String(one?.id ?? "") === String(deps.botId ?? ""));
     if (!named && !project?.target.chat) return;
+    // The pictures are put on this machine, so the Agent can look at them; a message with only a picture is work too.
+    const pictures = await savePictures(data.attachments ?? [], {
+      dir: join(deps.imageDir ?? join(HOME, "work", "images"), String(data.id ?? "")),
+      fetch: deps.fetch,
+      log,
+    });
+    if (!text && !pictures.length) return;
+    const detail = [text, ...pictures.map((file) => `图片：${file}`)].join("\n");
     const type = project?.target.type ? `chat.${project.target.type}` : "chat";
     const body = {
       id: `discord:msg:${data.id}`,
       type,
       subject: `discord-${data.id}`,
-      summary: text.slice(0, 200),
-      detail: text.slice(0, 4000),
+      summary: text.slice(0, 200) || "（一张图）",
+      detail: detail.slice(0, 4000),
     };
     try {
       await deps.emit(body);

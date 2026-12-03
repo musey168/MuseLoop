@@ -126,6 +126,8 @@ Claude 主任务要委托 Codex 操作网页时，从 `examples/recipes/browser-
 
 把某个频道标成对话频道，在里面说话就等于派活，Agent 的回答落回同一个频道。`discord-projects.json` 里写 `{"category": "Musey", "channel": "musey·对话", "type": "musey", "chat": true}`，`config.json` 的通道项加 `"readMessages": true`；插件这时才申请读消息的权限，开发者门户里也要打开 Message Content Intent 这个特权 Intent。规则照旧按事件类型接：`"when": { "types": ["chat.musey"] }`。只有 `rules.json` 的 `channels.discord.answerers` 里的人能派活。
 
+消息里带的图片会下到本机 `~/.museloop/work/images/<消息号>/`，路径写进事件，Agent 用看图工具打开就能看到；只有图没有字的消息也算派活。
+
 这台机器要连 Discord 就得走代理，而 Node 的 WebSocket 只认 `--use-env-proxy`（或 `NODE_USE_ENV_PROXY=1`），光有代理环境变量不够。`museloop service install` 装的服务已经带上这个参数；自己手动起中台要加上，否则收回点击的那条连接连不上。
 
 **只会发文字的（钉钉、企微的群机器人，Slack、Discord 的 Webhook）**：用 `plugins/webhook/channel.ts`，`config.json` 的通道项写 `"use": "webhook"`、`"platform": "dingtalk"` 和 `"url": "已有的 Webhook 地址"`；平台也可选 `wecom`、`slack`、`discord`。别的平台只要收 JSON POST 也能接：不写 `platform`，写 `url` 和带 `{text}` 的 `body`，比如 Telegram 写 `"url": "https://api.telegram.org/bot<机器人令牌>/sendMessage"`、`"body": { "chat_id": "…", "text": "{text}" }`。`rules.json` 里写 `"links": true`，卡片链接本身就能回答；`config.json` 的 `hub.publicUrl` 要配成手机或电脑能打开的地址。

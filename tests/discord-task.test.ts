@@ -1,7 +1,13 @@
 // A task typed in Discord goes into the hub as an event, and the rules take it from there: the text is what the Agent
-// reads, the project decides which rule takes it and which channel its card lands in.
-// Failure cases: a task with no text is refused instead of dispatched; a task the hub does not take is said so.
+// reads, the project decides which rule takes it and which channel its card lands in. A picture in a message is put
+// on this machine, so the Agent can look at it.
+// Failure cases: a task with no text is refused instead of dispatched; a task the hub does not take is said so; a
+// message with a picture is dropped because it has no words; the picture is never on this machine; a picture that
+// cannot be fetched takes the message with it.
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { serve, type DiscordDeps } from "../plugins/discord/channel.ts";
 import type { ChannelContext } from "../host/channels.ts";
@@ -354,4 +360,85 @@ test("a message that was taken in gets a mark, so nobody waits in the dark", asy
   controller.abort();
   await running;
   assert.deepEqual(marks, ["m10:👌"]);
+});
+
+test("a picture in a message reaches the Agent, and the picture is on this machine", async () => {
+  const { events, handlers, deps, context, controller } = harness();
+  deps.imageDir = mkdtempSync(join(tmpdir(), "museloop-images-"));
+  deps.fetch = async () => new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+  deps.rest.getChannel = async () => ({ name: "museloop·对话" });
+  deps.projects = {
+    default: { channel: "早报" },
+    projects: { "MuseLoop 对话": { channel: "museloop·对话", type: "museloop", chat: true } },
+  };
+  const running = serve(context, deps);
+  handlers["MESSAGE_CREATE"]?.({
+    id: "m11",
+    channel_id: "c1",
+    author: { id: "1209790755359686667" },
+    content: "这张图有问题吗",
+    attachments: [
+      { id: "a1", filename: "shot.png", content_type: "image/png", url: "https://cdn.discordapp.com/a1/shot.png" },
+    ],
+  });
+  const came = await until(() => events.length > 0);
+  controller.abort();
+  await running;
+  assert.ok(came, "the message had its effect");
+  assert.match(events[0].detail, /shot\.png/, "the detail says which picture it is");
+  const file = events[0].detail.match(/图片：(\S+)/)?.[1];
+  assert.ok(file, "the detail says where the picture is");
+  assert.equal(readFileSync(file).length, 3, "the picture is on this machine");
+});
+
+test("a message with only a picture is still work", async () => {
+  const { events, handlers, deps, context, controller } = harness();
+  deps.imageDir = mkdtempSync(join(tmpdir(), "museloop-images-"));
+  deps.fetch = async () => new Response(new Uint8Array([1]), { status: 200 });
+  deps.rest.getChannel = async () => ({ name: "museloop·对话" });
+  deps.projects = {
+    default: { channel: "早报" },
+    projects: { "MuseLoop 对话": { channel: "museloop·对话", type: "museloop", chat: true } },
+  };
+  const running = serve(context, deps);
+  handlers["MESSAGE_CREATE"]?.({
+    id: "m12",
+    channel_id: "c1",
+    author: { id: "1209790755359686667" },
+    content: "",
+    attachments: [
+      { id: "a2", filename: "only.png", content_type: "image/png", url: "https://cdn.discordapp.com/a2/only.png" },
+    ],
+  });
+  const came = await until(() => events.length > 0);
+  controller.abort();
+  await running;
+  assert.ok(came, "a picture with no words is still work");
+  assert.match(events[0].detail, /only\.png/);
+});
+
+test("a picture that cannot be fetched does not take the message with it", async () => {
+  const { events, handlers, deps, context, controller } = harness();
+  deps.imageDir = mkdtempSync(join(tmpdir(), "museloop-images-"));
+  deps.fetch = async () => new Response("", { status: 404 });
+  deps.rest.getChannel = async () => ({ name: "museloop·对话" });
+  deps.projects = {
+    default: { channel: "早报" },
+    projects: { "MuseLoop 对话": { channel: "museloop·对话", type: "museloop", chat: true } },
+  };
+  const running = serve(context, deps);
+  handlers["MESSAGE_CREATE"]?.({
+    id: "m13",
+    channel_id: "c1",
+    author: { id: "1209790755359686667" },
+    content: "这张图有问题吗",
+    attachments: [
+      { id: "a3", filename: "gone.png", content_type: "image/png", url: "https://cdn.discordapp.com/a3/gone.png" },
+    ],
+  });
+  const came = await until(() => events.length > 0);
+  controller.abort();
+  await running;
+  assert.ok(came, "the message still had its effect");
+  assert.equal(events[0].detail, "这张图有问题吗", "the words are still there");
 });
