@@ -37,6 +37,7 @@ export type DiscordDeps = {
     editMessage(channel: string, message: string, body: unknown): Promise<any>;
     respond(interaction: string, token: string, body: unknown): Promise<any>;
     getChannel?(channel: string): Promise<any>;
+    addReaction?(channel: string, message: string, emoji: string): Promise<any>;
   };
   gateway: {
     start(signal: AbortSignal): Promise<void>;
@@ -97,7 +98,7 @@ export async function serve({ hub, owner, options, log, signal }: ChannelContext
       if (!card) continue;
       try {
         const known = sent.get(card.id);
-        const body = renderCard(card);
+        const body = renderCard(card, deps.answerers ?? []);
         if (known) {
           // The card is already in the channel: change it where it is.
           await deps.rest.editMessage(known.channel, known.message, body);
@@ -169,7 +170,7 @@ export async function serve({ hub, owner, options, log, signal }: ChannelContext
       return;
     }
     const state = (answer.state as Card["state"]) ?? "decided";
-    const settled = renderCard({ ...known.card, state, choice });
+    const settled = renderCard({ ...known.card, state, choice }, deps.answerers ?? []);
     sent.set(cardId, { ...known, card: { ...known.card, state, choice } });
     // The buttons go with it: Discord keeps what an update leaves out.
     await deps.rest.respond(data.id, data.token, {
@@ -325,6 +326,8 @@ export async function serve({ hub, owner, options, log, signal }: ChannelContext
     };
     try {
       await deps.emit(body);
+      // The answer takes a while; a mark on the message says it was taken in, so nobody waits in the dark.
+      await deps.rest.addReaction?.(String(data.channel_id), String(data.id), "👌");
       log(`message ${data.id}: ${type}`);
     } catch (error) {
       log(`message ${data.id} not sent: ${error}`);

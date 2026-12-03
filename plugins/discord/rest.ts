@@ -10,6 +10,7 @@ const NEEDS = {
   read: "VIEW_CHANNEL、READ_MESSAGE_HISTORY",
   manage: "MANAGE_CHANNELS",
   commands: "USE_APPLICATION_COMMANDS",
+  react: "ADD_REACTIONS",
 } as const;
 
 export type DiscordRestOptions = {
@@ -124,6 +125,16 @@ export class DiscordRest {
   /** One channel: its name is what says which project a message in it belongs to. */
   getChannel(channel: string) {
     return this.call<any>("GET", `/channels/${channel}`, undefined, NEEDS.read);
+  }
+
+  /** A mark on the message: the one who wrote it sees that it was taken in, without another word in the channel. */
+  addReaction(channel: string, message: string, emoji: string) {
+    return this.call(
+      "PUT",
+      `/channels/${channel}/messages/${message}/reactions/${encodeURIComponent(emoji)}/@me`,
+      undefined,
+      NEEDS.react,
+    );
   }
 
   guilds() {

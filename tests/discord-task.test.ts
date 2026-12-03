@@ -9,6 +9,7 @@ import type { ChannelContext } from "../host/channels.ts";
 function harness() {
   const events: any[] = [];
   const answers: any[] = [];
+  const cards: any[] = [];
   const handlers: Record<string, (data: any) => void> = {};
   const deps: DiscordDeps = {
     rest: {
@@ -39,7 +40,7 @@ function harness() {
       // A card every so often: the wait is what lets the loop give the clock a turn.
       nextCard: async () => {
         await new Promise((resolve) => setTimeout(resolve, 1));
-        return { card: null };
+        return { card: cards.shift() ?? null };
       },
       delivered: async () => {},
       failed: async () => {},
@@ -65,7 +66,7 @@ function harness() {
     log: () => {},
     signal: controller.signal,
   };
-  return { events, answers, handlers, deps, context, controller, say: (body: any) => body?.data?.content ?? "" };
+  return { events, answers, cards, handlers, deps, context, controller, say: (body: any) => body?.data?.content ?? "" };
 }
 
 /** Waits for what the interaction should cause: the machine is busy at times, so a fixed wait is not enough. */
@@ -281,4 +282,76 @@ test("/run starts a rule right away", async () => {
   await running;
   assert.ok(came, "the interaction had its effect");
   assert.match(say(answers[0]), /「早报」排上了：第 9 轮/);
+});
+
+test("a card names the people who may answer, so a phone that only hears mentions hears it", async () => {
+  const { events, cards, handlers, deps, context, controller } = harness();
+  deps.answerers = ["1209790755359686667"];
+  deps.rest.getChannel = async () => ({ name: "museloop·对话" });
+  deps.projects = {
+    default: { channel: "早报" },
+    projects: { "MuseLoop 对话": { channel: "museloop·对话", type: "museloop", chat: true } },
+  };
+  cards.push({
+    id: 12,
+    kind: "fyi",
+    title: "CI 跑完了",
+    text: "两个 job 挂了",
+    options: [],
+    recommend: 0,
+    state: "open",
+    choice: null,
+    answer: null,
+    result: null,
+    rule: "Discord 对话：MuseLoop",
+    tags: ["MuseLoop 对话"],
+    link: "",
+    version: 1,
+  });
+  const sent: any[] = [];
+  deps.rest.sendMessage = async (_channel: string, body: unknown) => {
+    sent.push(body);
+    return { id: "m9" };
+  };
+  const running = serve(context, deps);
+  handlers["MESSAGE_CREATE"]?.({
+    id: "m9",
+    channel_id: "c1",
+    author: { id: "1209790755359686667" },
+    content: "看看 CI",
+  });
+  await until(() => events.length > 0);
+  await until(() => sent.length > 0);
+  controller.abort();
+  await running;
+  const card = sent[0];
+  assert.ok(card, "the card was sent");
+  assert.equal(card.content, "<@1209790755359686667>", "the card names who may answer");
+  assert.deepEqual(card.allowed_mentions, { parse: ["users"] }, "only people are named, never @everyone");
+});
+
+test("a message that was taken in gets a mark, so nobody waits in the dark", async () => {
+  const { events, handlers, deps, context, controller } = harness();
+  deps.rest.getChannel = async () => ({ name: "museloop·对话" });
+  deps.projects = {
+    default: { channel: "早报" },
+    projects: { "MuseLoop 对话": { channel: "museloop·对话", type: "museloop", chat: true } },
+  };
+  const marks: string[] = [];
+  deps.rest.addReaction = async (_channel: string, message: string, emoji: string) => {
+    marks.push(`${message}:${emoji}`);
+    return {};
+  };
+  const running = serve(context, deps);
+  handlers["MESSAGE_CREATE"]?.({
+    id: "m10",
+    channel_id: "c1",
+    author: { id: "1209790755359686667" },
+    content: "看看 CI",
+  });
+  await until(() => events.length > 0);
+  await until(() => marks.length > 0);
+  controller.abort();
+  await running;
+  assert.deepEqual(marks, ["m10:👌"]);
 });
