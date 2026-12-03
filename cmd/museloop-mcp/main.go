@@ -21,6 +21,6 @@ func main() {
 
 func init() {
 	if os.Getenv("MUSELOOP_API_URL") == "" {
-		fmt.Fprintln(os.Stderr, "museloop-mcp: set MUSELOOP_API_URL to the running LoopForge server")
+		fmt.Fprintln(os.Stderr, "museloop-mcp: set MUSELOOP_API_URL to the running MuseLoop server")
 	}
 }

@@ -97,7 +97,7 @@ func destinationMCPInstallID(st *repo.Store, key []byte, base, scope, owner stri
 	if len(key) > 0 {
 		for i := range mcpInstallIDAlternates {
 			mac := hmac.New(sha256.New, key)
-			mac.Write([]byte("loopforge-mcp-install-id\x00" + id))
+			mac.Write([]byte("museloop-mcp-install-id\x00" + id))
 			if i > 0 {
 				mac.Write([]byte("\x00" + strconv.Itoa(i)))
 			}

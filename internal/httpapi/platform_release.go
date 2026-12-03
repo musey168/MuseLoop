@@ -13,8 +13,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const platformGitHubReleaseAPI = "https://api.github.com/repos/Tencent/LoopForge/releases/latest"
-const platformGitHubReleasePage = "https://github.com/Tencent/LoopForge/releases/tag/"
+const platformGitHubReleaseAPI = "https://api.github.com/repos/musey168/MuseLoop/releases/latest"
+const platformGitHubReleasePage = "https://github.com/musey168/MuseLoop/releases/tag/"
 
 type platformRelease struct {
 	Version string `json:"version"`
@@ -90,7 +90,7 @@ func fetchPlatformRelease(client *http.Client, endpoint string) platformRelease 
 		return platformRelease{}
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "LoopForge release check")
+	req.Header.Set("User-Agent", "MuseLoop release check")
 	resp, err := client.Do(req)
 	if err != nil {
 		return platformRelease{}

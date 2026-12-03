@@ -3,9 +3,9 @@
 -- project is ownerless and managed by platform administrators.
 BEGIN;
 INSERT OR IGNORE INTO projects (id,project_key,name,owner_user_id,payload,created_at,updated_at)
-SELECT 'welcome','LOOP','LoopForge 体验项目',
+SELECT 'welcome','LOOP','MuseLoop 体验项目',
        (SELECT id FROM users WHERE login_name='admin' LIMIT 1),
-       json_set('{"id": "welcome", "key": "LOOP", "name": "LoopForge 体验项目", "description": "从创建需求、选择 LOOP 到查看运行与审批，体验完整交付流程。", "color": "#3867f4", "workflowId": "welcome-workflow", "clarification": {"enabled": false}, "createdAt": "2026-10-15T00:00:00Z", "updatedAt": "2026-10-15T00:00:00Z"}',
+       json_set('{"id": "welcome", "key": "LOOP", "name": "MuseLoop 体验项目", "description": "从创建需求、选择 LOOP 到查看运行与审批，体验完整交付流程。", "color": "#3867f4", "workflowId": "welcome-workflow", "clarification": {"enabled": false}, "createdAt": "2026-10-15T00:00:00Z", "updatedAt": "2026-10-15T00:00:00Z"}',
                  '$.ownerId', COALESCE((SELECT id FROM users WHERE login_name='admin' LIMIT 1), 0),
                  '$.members', CASE WHEN (SELECT id FROM users WHERE login_name='admin' LIMIT 1) IS NULL
                                    THEN json('[]')

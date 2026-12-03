@@ -93,7 +93,7 @@ func proxySigningKey() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	sum := sha256.Sum256([]byte("loopforge/knowledge/proxy-token/v1\x00" + material))
+	sum := sha256.Sum256([]byte("museloop/knowledge/proxy-token/v1\x00" + material))
 	return sum[:], nil
 }
 

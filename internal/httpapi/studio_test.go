@@ -139,7 +139,7 @@ func TestStudioChatbotCacheControl(t *testing.T) {
 }
 
 func TestStudioIndexInjectsAppDomain(t *testing.T) {
-	t.Setenv("MUSELOOP_APP_DOMAIN", "loopforge-test.example.com")
+	t.Setenv("MUSELOOP_APP_DOMAIN", "museloop-test.example.com")
 	root := t.TempDir()
 	s, err := repo.OpenTest()
 	if err != nil {
@@ -155,7 +155,7 @@ func TestStudioIndexInjectsAppDomain(t *testing.T) {
 	}
 	body, _ := io.ReadAll(rec.Body)
 	html := string(body)
-	want := `<meta name="museloop-app-domain" content="loopforge-test.example.com"></head>`
+	want := `<meta name="museloop-app-domain" content="museloop-test.example.com"></head>`
 	if !strings.Contains(html, want) {
 		t.Fatalf("expected injected domain meta %q, got snippet: %s", want, snippet(html, "museloop-app-domain"))
 	}
@@ -172,7 +172,7 @@ func TestStudioPagesShowShortBuildCommit(t *testing.T) {
 		"login.html": {Data: []byte(`<html><body class="login-page"></body></html>`)},
 	}
 	h := studioFileServer(static)
-	want := `class="loopforge-build" title="镜像版本 60fc455aabbccddeeff001122334455667788990">60fc455</span>`
+	want := `class="museloop-build" title="镜像版本 60fc455aabbccddeeff001122334455667788990">60fc455</span>`
 	for _, path := range []string{"/", "/login.html"} {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
@@ -191,7 +191,7 @@ func TestStudioPagesShowShortBuildCommit(t *testing.T) {
 
 func TestStudioPagesShowCommitBakedByDockerBuild(t *testing.T) {
 	t.Setenv("MUSELOOP_COMMIT", "")
-	path := filepath.Join(t.TempDir(), "loopforge-commit")
+	path := filepath.Join(t.TempDir(), "museloop-commit")
 	if err := os.WriteFile(path, []byte("60fc455aabbccddeeff001122334455667788990\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +229,7 @@ func TestStudioPagesOmitUnsafeOrMissingBuildCommit(t *testing.T) {
 			t.Setenv("MUSELOOP_COMMIT", commit)
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
-			if strings.Contains(rec.Body.String(), "loopforge-build") || strings.Contains(rec.Body.String(), "onerror") {
+			if strings.Contains(rec.Body.String(), "museloop-build") || strings.Contains(rec.Body.String(), "onerror") {
 				t.Fatalf("commit %q must not be rendered: %s", commit, rec.Body.String())
 			}
 		})
@@ -349,7 +349,7 @@ func TestStudioReleaseVersionIsStampedOnlyForReleaseTags(t *testing.T) {
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 			want := version == "v0.4.1-rc.1"
-			if got := strings.Contains(rec.Body.String(), `<meta name="loopforge-release-version" content="v0.4.1-rc.1">`); got != want ||
+			if got := strings.Contains(rec.Body.String(), `<meta name="museloop-release-version" content="v0.4.1-rc.1">`); got != want ||
 				strings.Contains(rec.Body.String(), "onerror") {
 				t.Fatalf("unexpected release metadata: %s", rec.Body.String())
 			}
@@ -360,7 +360,7 @@ func TestStudioReleaseVersionIsStampedOnlyForReleaseTags(t *testing.T) {
 func TestStudioStampsBuildDate(t *testing.T) {
 	t.Setenv("MUSELOOP_BUILD_DATE", "2026-12-02")
 	got := string(stampStudioIndex(fstest.MapFS{}, []byte(`<html><head></head><body></body></html>`)))
-	if !strings.Contains(got, `<meta name="loopforge-build-date" content="2026-12-02">`) {
+	if !strings.Contains(got, `<meta name="museloop-build-date" content="2026-12-02">`) {
 		t.Fatalf("missing build date: %s", got)
 	}
 }

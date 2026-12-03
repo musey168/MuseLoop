@@ -40,7 +40,7 @@ func apiTokenFallbackAEAD() (cipher.AEAD, bool) {
 	if secret == "" {
 		return nil, false
 	}
-	sum := sha256.Sum256([]byte("loopforge/api-token/session-fallback/v1\x00" + secret))
+	sum := sha256.Sum256([]byte("museloop/api-token/session-fallback/v1\x00" + secret))
 	block, err := aes.NewCipher(sum[:])
 	clear(sum[:])
 	if err != nil {

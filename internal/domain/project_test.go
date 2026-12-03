@@ -4,19 +4,19 @@ import "testing"
 
 func TestRepositoryURLRequiresAHostAndSupportsManagedGit(t *testing.T) {
 	t.Setenv("MUSELOOP_GONGFENG_HOST", "git.review.test:8443")
-	if _, ok := ParseRepositoryURL("Tencent/LoopForge"); ok {
+	if _, ok := ParseRepositoryURL("acme/widgets"); ok {
 		t.Fatal("an unqualified repository was silently routed to a hosting provider")
 	}
-	github, ok := ParseRepositoryURL("github:Tencent/LoopForge")
-	if !ok || github.WebURL != "https://github.com/Tencent/LoopForge" {
+	github, ok := ParseRepositoryURL("github:acme/widgets")
+	if !ok || github.WebURL != "https://github.com/acme/widgets" {
 		t.Fatalf("GitHub reference = %+v, %v", github, ok)
 	}
 	managed, ok := ParseRepositoryURL("https://git.review.test:8443/group/repo/-/tree/main")
 	if !ok || managed.Project != "group/repo" || managed.CloneURL != "https://git.review.test:8443/group/repo.git" {
 		t.Fatalf("managed reference = %+v, %v", managed, ok)
 	}
-	refs := ParseGongfengMRs("https://git.review.test:8443/group/repo/-/merge_requests/7 https://github.com/Tencent/LoopForge/pull/8")
-	if len(refs) != 2 || refs[0].URL != "https://git.review.test:8443/group/repo/-/merge_requests/7" || refs[1].Project != "github:Tencent/LoopForge" {
+	refs := ParseGongfengMRs("https://git.review.test:8443/group/repo/-/merge_requests/7 https://github.com/acme/widgets/pull/8")
+	if len(refs) != 2 || refs[0].URL != "https://git.review.test:8443/group/repo/-/merge_requests/7" || refs[1].Project != "github:acme/widgets" {
 		t.Fatalf("review links = %+v", refs)
 	}
 }
@@ -48,14 +48,14 @@ func TestParseGongfengRepoURL(t *testing.T) {
 		{name: "web url git suffix", input: "https://git.example.com/infra/gateway.git", project: "infra/gateway", name2: "gateway", ok: true},
 		{name: "web url subpage", input: "https://git.example.com/infra/gateway/-/tree/master", project: "infra/gateway", name2: "gateway", ok: true},
 		{name: "web url mr list", input: "https://git.example.com/infra/gateway/merge_requests/12", project: "infra/gateway", name2: "gateway", ok: true},
-		{name: "nested group", input: "https://git.example.com/tencent/infra/gateway", project: "tencent/infra/gateway", name2: "gateway", ok: true},
+		{name: "nested group", input: "https://git.example.com/acme/infra/gateway", project: "acme/infra/gateway", name2: "gateway", ok: true},
 		{name: "ssh scp form", input: "git@git.example.com:infra/gateway.git", project: "infra/gateway", name2: "gateway", clone: "git@git.example.com:infra/gateway.git", ok: true},
 		{name: "ssh url with port", input: "ssh://git@git.example.com:22/infra/gateway.git", project: "infra/gateway", name2: "gateway", clone: "git@git.example.com:infra/gateway.git", ok: true},
 		{name: "git clone https", input: "git clone https://git.example.com/infra/gateway.git", project: "infra/gateway", name2: "gateway", ok: true},
 		{name: "git clone ssh", input: "git clone git@git.example.com:infra/gateway.git", project: "infra/gateway", name2: "gateway", clone: "git@git.example.com:infra/gateway.git", ok: true},
 		{name: "host without scheme", input: "git.example.com/infra/gateway", project: "infra/gateway", name2: "gateway", ok: true},
 		{name: "bare project path", input: "infra/gateway", project: "infra/gateway", name2: "gateway", ok: true},
-		{name: "bare nested path", input: "tencent/infra/gateway", project: "tencent/infra/gateway", name2: "gateway", ok: true},
+		{name: "bare nested path", input: "acme/infra/gateway", project: "acme/infra/gateway", name2: "gateway", ok: true},
 		{name: "http url", input: "http://git.example.com/infra/gateway", project: "infra/gateway", name2: "gateway", ok: true},
 		{name: "wrong host", input: "https://github.com/infra/gateway", ok: false},
 		{name: "local absolute path", input: "/srv/project", ok: false},

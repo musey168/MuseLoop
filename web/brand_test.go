@@ -9,9 +9,8 @@ import (
 	"testing"
 )
 
-// The product is MuseLoop. "LoopForge" survives only in internal identifiers
-// (LoopForgeGitSSH, loopforge-* ids, cookies), never as a word a user can read
-// in the console or chat UI.
+// The product is MuseLoop. The retired name survives only in internal
+// identifiers, never as a word a user can read in the console or chat UI.
 var visibleOldBrand = regexp.MustCompile(`LoopForge([^A-Za-z0-9_]|$)`)
 
 func TestUserFacingFrontendSaysMuseLoop(t *testing.T) {

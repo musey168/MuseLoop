@@ -59,7 +59,7 @@ func TestHuiControlsStylesheet(t *testing.T) {
 }
 
 // Browser confirm/prompt/alert block the page and ignore the Harness theme;
-// use afConfirm / afPrompt / afAlert (web) or an in-app dialog (chatbot).
+// use mlConfirm / mlPrompt / mlAlert (web) or an in-app dialog (chatbot).
 func TestNoNativeDialogs(t *testing.T) {
 	call := regexp.MustCompile(`(^|[^.\w$])(window\.)?(confirm|prompt|alert)\(`)
 	var files []string

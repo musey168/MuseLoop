@@ -44,8 +44,8 @@ var siteIndex = template.Must(template.New("preview sites").Funcs(template.FuncM
       <div class="site-picker-topbar">
         <div class="site-picker-brand">
           <svg class="site-picker-logo" viewBox="0 0 64 64" width="20" height="20" aria-hidden="true">
-            <defs><linearGradient id="lfPreviewBrandGrad" x1="0" y1="8" x2="0" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3b8eea"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs>
-            <g fill="none" stroke="url(#lfPreviewBrandGrad)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 27 A11.5 11.5 0 0 1 33.5 27 V45"/><circle cx="43.5" cy="45" r="10"/></g>
+            <defs><linearGradient id="mlPreviewBrandGrad" x1="0" y1="8" x2="0" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3b8eea"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs>
+            <g fill="none" stroke="url(#mlPreviewBrandGrad)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 27 A11.5 11.5 0 0 1 33.5 27 V45"/><circle cx="43.5" cy="45" r="10"/></g>
           </svg>
           <span>MuseLoop</span>
           <em>多仓库前端预览</em>

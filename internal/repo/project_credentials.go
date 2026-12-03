@@ -84,7 +84,7 @@ func projectCredentialCipher() (cipher.AEAD, error) {
 }
 
 func (row projectCredentialRow) associatedData() []byte {
-	return []byte("loopforge/project-credential/v1\x00" + row.ProjectID + "\x00" + row.ID)
+	return []byte("museloop/project-credential/v1\x00" + row.ProjectID + "\x00" + row.ID)
 }
 
 func (row projectCredentialRow) open(box cipher.AEAD) (map[string]string, error) {

@@ -90,7 +90,7 @@ func runCodexSeatbeltApprovalFixture(t *testing.T, binary string, fixture codexS
 	useDaemon, disableHooks, trust := fixture.useDaemon, fixture.disableHooks, fixture.trust
 	gateEnabled := !fixture.linkedWorktree || fixture.worktreeAsWorkspace
 	const model = "seatbelt-approval-test"
-	const header = "loopforge-approval-fixture"
+	const header = "museloop-approval-fixture"
 	const workspaceFile = "seatbelt-approval.txt"
 	const gatePath = ".museloop/gate-results/approval-probe/attempt-1.json"
 	const gitProbe = ".museloop/worktree-git-check.log"
@@ -225,7 +225,7 @@ func runCodexSeatbeltApprovalFixture(t *testing.T, binary string, fixture codexS
 	checkout := workspace
 	if fixture.linkedWorktree {
 		checkout = filepath.Join(workspace, "linked")
-		runGit("-c", "user.name=LoopForge Fixture", "-c", "user.email=fixture@example.invalid",
+		runGit("-c", "user.name=MuseLoop Fixture", "-c", "user.email=fixture@example.invalid",
 			"commit", "--allow-empty", "-qm", "Init")
 		runGit("worktree", "add", "--detach", "-q", checkout, "HEAD")
 		if fixture.worktreeAsWorkspace {

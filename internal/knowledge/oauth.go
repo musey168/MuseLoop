@@ -185,7 +185,7 @@ func oauthStateSecret() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	sum := sha256.Sum256([]byte("loopforge/knowledge/oauth-state/v1\x00" + material))
+	sum := sha256.Sum256([]byte("museloop/knowledge/oauth-state/v1\x00" + material))
 	return hex.EncodeToString(sum[:]), nil
 }
 
@@ -350,7 +350,7 @@ func oauthFetch(ctx context.Context, method, rawURL, contentType string, payload
 		req.Header.Set("Content-Type", contentType)
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "loopforge-knowledge-oauth/1.0")
+	req.Header.Set("User-Agent", "museloop-knowledge-oauth/1.0")
 	if basicUser != "" || basicPass != "" {
 		req.SetBasicAuth(basicUser, basicPass)
 	}

@@ -37,7 +37,7 @@ func materializeGateMCP(workspace, configRoot, binaryRel, resultPath string) (do
 	}
 	return domain.MCPServerDefinition{
 		ID:        gateMCPServerID,
-		Name:      "LoopForge Gate",
+		Name:      "MuseLoop Gate",
 		Transport: "stdio",
 		Command:   filepath.ToSlash(binaryRel),
 		Environment: map[string]string{

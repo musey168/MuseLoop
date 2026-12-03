@@ -56,8 +56,8 @@ func configureProcessConversationSandbox(s *processSandbox, root string) error {
 var conversationGuardFiles = []string{
 	"home/.cursor/hooks.json", "home/.gemini/config/hooks.json",
 	"home/.kimi-code/config.toml", "home/.config/opencode/opencode.json",
-	"home/.config/opencode/plugins/loopforge-approval.js",
-	"home/.pi/agent/extensions/loopforge-approval.ts",
+	"home/.config/opencode/plugins/museloop-approval.js",
+	"home/.pi/agent/extensions/museloop-approval.ts",
 	"home/.zcode/cli/config.json",
 }
 
