@@ -23,7 +23,7 @@
 供 `/wayfinder` 使用。
 
 - **地图**：`.scratch/<effort>/map.md`（本地）
-- **子票**：GitHub issue，正文写问题；类型用 `wayfinder:*` 标签（`map`/`research`/`prototype`/`grilling`/`task`）
+- **子票**：GitHub issue，正文写问题；类型写在正文靠上的 `**Type:**` 行（`map`/`research`/`prototype`/`grilling`/`task`）
 - **阻塞**：正文靠上的 `**Blocked by:** #N, #N` 行；列出的 issue 都关闭才算未阻塞
 - **前沿**：`gh issue list --repo musey168/MuseLoop --state open --label ready-for-agent`，编号小的优先
 - **认领**：先在 issue 上留一条「认领」的评论再动手
