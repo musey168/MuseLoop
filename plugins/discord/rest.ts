@@ -54,11 +54,18 @@ export class DiscordRest {
     };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     for (let attempt = 0; ; attempt++) {
-      const response = await this.send(`${this.base}${path}`, {
-        method,
-        headers,
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      });
+      let response: Response;
+      try {
+        response = await this.send(`${this.base}${path}`, {
+          method,
+          headers,
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        });
+      } catch (error) {
+        // The network's own words: no route, refused, or a proxy that isn't there.
+        const why = (error as any)?.cause?.message ?? (error as Error).message;
+        throw new DiscordError(0, 0, `连不上 Discord（${path}）：${why}。这台机器可能需要代理。`);
+      }
       const said = await response.text();
       let parsed: any = null;
       try {

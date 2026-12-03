@@ -9,7 +9,12 @@ mkdirSync(path.join(home, "logs"), { recursive: true });
 const log = openSync(path.join(home, "logs", "up.log"), "a");
 const child = spawn(
   process.execPath,
-  ["--disable-warning=ExperimentalWarning", path.join(import.meta.dirname, "../bin/museloop.ts"), "up"],
+  [
+    "--disable-warning=ExperimentalWarning",
+    "--use-env-proxy",
+    path.join(import.meta.dirname, "../bin/museloop.ts"),
+    "up",
+  ],
   {
     env: { ...process.env, MUSELOOP_HOME: home },
     stdio: ["ignore", log, log],

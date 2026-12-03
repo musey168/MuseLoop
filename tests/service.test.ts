@@ -16,7 +16,7 @@ test("a systemd service keeps its existing structure and zero-argument use", () 
   assert.ok(service.includes('Environment="MUSELOOP_HOME=/home/me/.museloop"'));
   assert.ok(
     service.includes(
-      'ExecStart="/usr/bin/node" "--disable-warning=ExperimentalWarning" "/opt/museloop/bin/museloop.ts" "up"',
+      'ExecStart="/usr/bin/node" "--disable-warning=ExperimentalWarning" "--use-env-proxy" "/opt/museloop/bin/museloop.ts" "up"',
     ),
   );
   assert.ok(service.includes("Restart=always\nRestartSec=10"));
@@ -35,7 +35,7 @@ test("systemd receives spaces and special path characters literally", () => {
   );
   assert.ok(
     service.includes(
-      String.raw`ExecStart="/opt/Node $$cache%%/say\"hi\"/node" "--disable-warning=ExperimentalWarning" "/opt/Agent Work/$$repo%%/back\\slash/agent.ts" "up"`,
+      String.raw`ExecStart="/opt/Node $$cache%%/say\"hi\"/node" "--disable-warning=ExperimentalWarning" "--use-env-proxy" "/opt/Agent Work/$$repo%%/back\\slash/agent.ts" "up"`,
     ),
   );
 });

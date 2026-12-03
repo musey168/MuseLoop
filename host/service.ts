@@ -117,6 +117,19 @@ public static class Token {
 }
 const xml = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
+/** The proxy the machine uses, as it is written in secrets.env: a plugin that talks to the internet needs it at start. */
+function proxyEnvironment() {
+  const file = path.join(HOME, "secrets.env");
+  if (!existsSync(file)) return "";
+  const said = readFileSync(file, "utf8");
+  const entries: string[] = [];
+  for (const line of said.split("\n")) {
+    const found = /^(ALL_PROXY|HTTPS_PROXY|HTTP_PROXY|NO_PROXY)=(.*)$/.exec(line.trim());
+    if (found) entries.push(`<key>${found[1]}</key><string>${xml(found[2])}</string>`);
+  }
+  return entries.join("");
+}
+
 export type UnitOptions = {
   home: string;
   executable: string;
@@ -135,7 +148,8 @@ export function plist() {
   const systemPaths = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"];
   const executable = stablePath(process.execPath);
   const searchPath = [path.dirname(executable), ...systemPaths].join(":");
-  const program = [executable, "--disable-warning=ExperimentalWarning", PROGRAM, "up"];
+  // The service honors the machine's proxy settings, so a plugin that talks to the internet can reach it.
+  const program = [executable, "--disable-warning=ExperimentalWarning", "--use-env-proxy", PROGRAM, "up"];
   const programArguments = program.map((part) => `<string>${xml(part)}</string>`).join("");
   const homeEntry = `<key>MUSELOOP_HOME</key><string>${xml(HOME)}</string>`;
   const pathEntry = `<key>PATH</key><string>${xml(searchPath)}</string>`;
@@ -144,7 +158,7 @@ export function plist() {
 <plist version="1.0"><dict>
   <key>Label</key><string>${label()}</string>
   <key>ProgramArguments</key><array>${programArguments}</array>
-  <key>EnvironmentVariables</key><dict>${homeEntry}${pathEntry}</dict>
+  <key>EnvironmentVariables</key><dict>${homeEntry}${pathEntry}${proxyEnvironment()}</dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>10</integer>
@@ -156,7 +170,16 @@ export function plist() {
 
 export function unit(options: UnitOptions = { home: HOME, executable: process.execPath, program: PROGRAM }) {
   const environment = systemdItem(`MUSELOOP_HOME=${options.home}`);
-  const command = [options.executable, "--disable-warning=ExperimentalWarning", options.program, "up"]
+  const proxy = proxyEnvironment()
+    .replaceAll(/<key>([A-Z_]+)<\/key><string>(.*)<\/string>/g, (_, name, value) => `\nEnvironment=${name}=${value}`)
+    .trim();
+  const command = [
+    options.executable,
+    "--disable-warning=ExperimentalWarning",
+    "--use-env-proxy",
+    options.program,
+    "up",
+  ]
     .map((part) => systemdItem(part, true))
     .join(" ");
   return `[Unit]
@@ -164,6 +187,7 @@ Description=MuseLoop
 
 [Service]
 Environment=${environment}
+${proxy}
 ExecStart=${command}
 Restart=always
 RestartSec=10
