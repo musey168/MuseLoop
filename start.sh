@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start LoopForge from the published GHCR image pinned in compose.yaml
+# Start MuseLoop from the published GHCR image pinned in compose.yaml
 # (default), or build this checkout for development.
 #
 # Usage:
@@ -46,7 +46,7 @@ lock_compose_upgrade() {
 }
 
 sandbox_mysql() {
-  compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql --batch --skip-column-names -u loopforge loopforge'
+  compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql --batch --skip-column-names -u museloop museloop'
 }
 
 apply_sandbox_migration() {
@@ -64,7 +64,7 @@ apply_sandbox_migration() {
 upgrade_sandbox_catalog() {
   local image sandbox_catalog legacy_tables backup_dir backup
   image="$(compose config --format json platform | python3 -c 'import json, sys; print(json.load(sys.stdin)["services"]["platform"]["image"])')"
-  sandbox_catalog="$(docker_access image inspect --format '{{index .Config.Labels "io.loopforge.sandbox-catalog"}}' "$image")"
+  sandbox_catalog="$(docker_access image inspect --format '{{index .Config.Labels "io.museloop.sandbox-catalog"}}' "$image")"
   [[ "$sandbox_catalog" == inline ]] || return 0
 
   # Start MySQL by itself if the installation is stopped. Keep a running
@@ -83,13 +83,13 @@ SQL
   esac
 
   compose stop platform
-  backup_dir="$(mktemp -d .local/loopforge-before-041.XXXXXX)"
-  backup="$backup_dir/loopforge.sql"
+  backup_dir="$(mktemp -d .local/museloop-before-041.XXXXXX)"
+  backup="$backup_dir/museloop.sql"
   if ! (
     umask 077
     compose exec -T mysql sh -c '
       MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump --single-transaction --quick \
-        --no-tablespaces --set-gtid-purged=OFF --hex-blob -u loopforge loopforge
+        --no-tablespaces --set-gtid-purged=OFF --hex-blob -u museloop museloop
     ' > "$backup.partial"
   ); then
     rm -f -- "$backup.partial"

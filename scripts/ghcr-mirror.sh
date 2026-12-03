@@ -177,7 +177,7 @@ def trusted_digest(value):
 def probe(host):
     result = Result()
     started = time.monotonic()
-    work = Path(tempfile.mkdtemp(prefix='loopforge-mirror-'))
+    work = Path(tempfile.mkdtemp(prefix='museloop-mirror-'))
     token = ''
     try:
         return probe_host(host, result, started, work, token)

@@ -160,7 +160,7 @@ fi
 
 if [[ "${MUSELOOP_OFFLINE:-}" == 1 ]]; then
   require_offline_images
-  step 'Starting LoopForge with the loaded images'
+  step 'Starting MuseLoop with the loaded images'
   docker_access compose --profile platform up -d --no-build --wait --wait-timeout 180 --pull never
 elif [[ "${COMPOSE_FILE:-}" != "$dev_compose" ]]; then
   pull_policy="${MUSELOOP_PULL_POLICY:-missing}"
@@ -173,18 +173,18 @@ elif [[ "${COMPOSE_FILE:-}" != "$dev_compose" ]]; then
       docker_access compose --profile platform pull --policy "$pull_policy" platform
     fi
   else
-    step "Pulling the published LoopForge image ${MUSELOOP_IMAGE:-pinned in compose.yaml}"
+    step "Pulling the published MuseLoop image ${MUSELOOP_IMAGE:-pinned in compose.yaml}"
     docker_access compose --profile platform pull --policy "$pull_policy" platform
   fi
   docker_access compose --profile platform up -d --no-build --wait --wait-timeout 180
 else
-  step 'Building LoopForge from source (first install takes several minutes; frontend, Go and runtime stages build in parallel)'
+  step 'Building MuseLoop from source (first install takes several minutes; frontend, Go and runtime stages build in parallel)'
   if [[ -z "${MUSELOOP_COMMIT:-}" ]]; then
     MUSELOOP_COMMIT="$(git rev-parse HEAD 2>/dev/null || true)"
     export MUSELOOP_COMMIT
   fi
   docker_access compose --profile platform build platform
-  step 'Starting LoopForge'
+  step 'Starting MuseLoop'
   docker_access compose --profile platform up -d --no-build --wait --wait-timeout 180
 fi
 step 'Installing the schema extensions and the starter catalog'

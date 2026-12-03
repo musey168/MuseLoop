@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 ROOT_DIR="$PWD"
 mkdir -p .local
 TASK_DIR="$(mktemp -d "$ROOT_DIR/.local/container-e2e.XXXXXX")"
-TASK_PROJECT="loopforge-e2e-$(date +%s)-$$"
+TASK_PROJECT="museloop-e2e-$(date +%s)-$$"
 TASK_PORT="${MUSELOOP_CONTAINER_TEST_PORT:-8093}"
 TASK_MYSQL_PORT="${MUSELOOP_CONTAINER_MYSQL_PORT:-33317}"
 export TASK_DIR TASK_PORT TASK_MYSQL_PORT TASK_PROJECT
@@ -47,7 +47,7 @@ done
 if [[ "$TASK_READY" != '1' ]]; then echo 'Container did not become ready' >&2; exit 1; fi
 # Fresh schema only; keep migrations explicit and outside application startup.
 for sql in migrations/001_run_obs_generated_columns.sql migrations/seed/001_public_catalog.sql migrations/seed/002_welcome_project.sql; do
-  "${COMPOSE[@]}" exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u loopforge loopforge' < "$sql"
+  "${COMPOSE[@]}" exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u museloop museloop' < "$sql"
 done
 export MUSELOOP_TEST_URL="http://127.0.0.1:$TASK_PORT"
 export MUSELOOP_TEST_PASSWORD
