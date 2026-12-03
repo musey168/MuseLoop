@@ -9,9 +9,9 @@
     const value = next === 'en' ? 'en' : 'zh';
     const current = root.dataset.lang === 'en' ? 'en' : 'zh';
     if (value === current || root.classList.contains('lang-leaving')) return;
-    try { localStorage.setItem('loopforge.lang', value); } catch { /* A blocked store keeps the previous language after reload. */ }
+    try { localStorage.setItem('museloop.lang', value); } catch { /* A blocked store keeps the previous language after reload. */ }
     // Pages that hold unsaved input (the login form) stash it before the reload.
-    try { window.dispatchEvent(new Event('loopforge:lang-leave')); } catch { /* Listeners must not block the switch. */ }
+    try { window.dispatchEvent(new Event('museloop:lang-leave')); } catch { /* Listeners must not block the switch. */ }
     const groups = [...document.querySelectorAll('.lang-switch')];
     for (const group of groups) {
       group.querySelectorAll('[data-lang-value]').forEach(btn => {
@@ -22,7 +22,7 @@
     }
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduce) { location.reload(); return; }
-    try { sessionStorage.setItem('loopforge.lang.motion', 'in'); } catch { /* Fade-in is skipped when the flag cannot be stored. */ }
+    try { sessionStorage.setItem('museloop.lang.motion', 'in'); } catch { /* Fade-in is skipped when the flag cannot be stored. */ }
     root.classList.add('lang-leaving');
     let done = false;
     const finish = () => { if (!done) { done = true; location.reload(); } };
@@ -66,7 +66,7 @@
   }
   function finishLangEnter() {
     if (!root.classList.contains('lang-enter')) return;
-    try { sessionStorage.removeItem('loopforge.lang.motion'); } catch { /* The flag only skips the splash on the next load. */ }
+    try { sessionStorage.removeItem('museloop.lang.motion'); } catch { /* The flag only skips the splash on the next load. */ }
     const shell = document.querySelector('.app-shell, .login-card');
     const clear = () => root.classList.remove('lang-enter', 'lang-shown');
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -165,7 +165,7 @@
   // A slot in the chat sentences below holds either a placeholder the chat
   // writes itself or a name someone typed. Only the placeholders are product
   // copy; a name stays as typed even when it equals a dictionary key.
-  const PLACEHOLDERS = new Set(['LoopForge 云端', '加载执行机器…', '执行机器加载失败', '由 Agent 选择', '任务运行环境']);
+  const PLACEHOLDERS = new Set(['MuseLoop 云端', '加载执行机器…', '执行机器加载失败', '由 Agent 选择', '任务运行环境']);
   const placeholder = name => PLACEHOLDERS.has(name) && Object.prototype.hasOwnProperty.call(dict, name) ? dict[name] : name;
   const nword = (n, one, many) => `${n} ${n === '1' ? one : many}`;
   const spoke = (n, partial) => `${nword(n, 'person', 'people')} spoke${partial ? ', some earlier speakers were not recorded' : ''}`;

@@ -36,7 +36,7 @@ test('the preview toolbar switches gateway sites and restores the saved site bac
     app.window.dispatchEvent(new app.window.MessageEvent('message', {
       source:frame().contentWindow,
       origin,
-      data:{type:'loopforge:preview-sites', sites:sites.map((id, i)=>({name:names[i],href:siteURL(id)}))}
+      data:{type:'museloop:preview-sites', sites:sites.map((id, i)=>({name:names[i],href:siteURL(id)}))}
     }));
     assert.equal(frame().getAttribute('src'), siteURL('1'));
     assert.equal(menu().textContent.trim(), 'Storefront');

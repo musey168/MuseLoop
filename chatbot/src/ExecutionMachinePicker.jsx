@@ -36,7 +36,7 @@ export default function ExecutionMachinePicker({ chat, onManage }) {
       : "加载执行机器…"
     : runnerId
       ? machine?.name || runnerId
-      : "LoopForge 云端";
+      : "MuseLoop 云端";
   const named = known && !!runnerId;
   const online =
     known &&
@@ -77,7 +77,7 @@ export default function ExecutionMachinePicker({ chat, onManage }) {
     ? [
         {
           id: "",
-          label: "LoopForge 云端",
+          label: "MuseLoop 云端",
           system: true,
           icon: "server",
           description:

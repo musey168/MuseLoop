@@ -569,17 +569,17 @@ function parseGitHubRepo(raw) {
 // An ordinary managed link keeps its provider identity. Clone commands can
 // explicitly choose plaintext transport.
 export function parseGongfengRepo(raw, host = "") {
-  if (globalThis.LoopForgeExplicitHTTPClone(raw)) {
-    return globalThis.LoopForgeGitHTTPRepository(raw);
+  if (globalThis.MuseLoopExplicitHTTPClone(raw)) {
+    return globalThis.MuseLoopGitHTTPRepository(raw);
   }
-  return globalThis.LoopForgeGitSSH(raw) ||
-    globalThis.LoopForgeGongfengRepository(raw, host) ||
+  return globalThis.MuseLoopGitSSH(raw) ||
+    globalThis.MuseLoopGongfengRepository(raw, host) ||
     parseGitHubRepo(raw) ||
-    globalThis.LoopForgeGitHTTPRepository(raw);
+    globalThis.MuseLoopGitHTTPRepository(raw);
 }
 
 function parseSavedRepo(repo, host) {
-  return parseGongfengRepo(repo?.provider === "http" ? globalThis.LoopForgeGitRepositoryReference(repo) : repo?.cloneUrl, host);
+  return parseGongfengRepo(repo?.provider === "http" ? globalThis.MuseLoopGitRepositoryReference(repo) : repo?.cloneUrl, host);
 }
 
 function slugifyProjectId(value) {
@@ -1100,7 +1100,7 @@ export default function QuickAccessWizard({
   const hasGit = gitHubReady || gongfengReady || Boolean(storedUser?.gitSshKeyConfigured) || gitHttpHosts.length > 0;
   const sshKeysLoaded = sshCredentials.userId === user?.id && sshCredentials.keys !== null;
   const hasSSHKey = (remote) => sshKeysLoaded && !sshCredentials.error && sshCredentials.keys.some(
-    (key) => globalThis.LoopForgeGitSSHHost(key.host) === remote?.host,
+    (key) => globalThis.MuseLoopGitSSHHost(key.host) === remote?.host,
   );
   const gitAccess = (repo) => {
     if (repo?.provider === "ssh") return { label: "Git SSH", ready: hasSSHKey(repo) };

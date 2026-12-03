@@ -1,5 +1,5 @@
 {
-  "name": "loopforge-webtest",
+  "name": "museloop-webtest",
   "private": true,
   "type": "module",
   "scripts": {
