@@ -366,6 +366,13 @@ test("an answer is bounded by the protocol's limits, and a refused one changes n
   assert.ok(getView().seq > beforeDelivery);
 });
 
+test("a channel's card says which rule's project it belongs to", () => {
+  clean();
+  const { id } = asked(1);
+  const given = nextCard("chat", at(1))!;
+  assert.deepEqual((given as any).tags, ["shop", "反馈"], "the rule's tags, so a channel can route the card");
+});
+
 test("a channel's answer must come from someone on its list, on the message it sent", () => {
   clean();
   const { id } = asked(1);

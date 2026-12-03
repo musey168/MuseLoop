@@ -639,9 +639,12 @@ function nextCard(draft: Draft, channel: string) {
     const attempt = { tries: delivery.tries + 1, first_try_at: firstTry ?? draft.at, not_before: iso(now + MINUTE) };
     put(draft, "deliveries", key, { card_id: card.id, channel, ...attempt });
     // The lane lets a channel send the card back to where its matter came from; the card page doesn't get it.
+    // The tags say which rule, and so which project, the card belongs to: a channel routes by them.
+    const tags = card.rule ? ruleNamed(draft, card.rule)?.tags : undefined;
     return {
       ...cardView(card, draft.env, delivery.ref, draft.rules.channels[channel]?.links === true),
       lane: card.lane,
+      ...(tags ? { tags } : {}),
     };
   }
   return null;

@@ -18,6 +18,8 @@ export type Card = {
   result: string | null;
   link: string | null;
   rule?: string;
+  /** The rule's tags, as written: which project or team the card belongs to. */
+  tags?: string[];
   lane?: string;
 };
 export type ChannelContext = {
