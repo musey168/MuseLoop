@@ -1,13 +1,10 @@
 package runtime
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"os/exec"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -136,73 +133,6 @@ func (c *cdpClient) call(ctx context.Context, session, method string, params any
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-}
-
-// pipeTransport speaks newline-delimited JSON with cdp-relay.mjs.
-type pipeTransport struct {
-	cmd    *exec.Cmd
-	stdin  io.WriteCloser
-	reader *bufio.Reader
-}
-
-func dialDockerCDP(ctx context.Context, container string) (cdpTransport, error) {
-	cmd := exec.Command("docker", "exec", "-i", container, "node", "/opt/agentflow/cdp-relay.mjs")
-	stdin, err := cmd.StdinPipe()
-	if err != nil {
-		return nil, err
-	}
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return nil, err
-	}
-	if err := cmd.Start(); err != nil {
-		return nil, err
-	}
-	t := &pipeTransport{cmd: cmd, stdin: stdin, reader: bufio.NewReaderSize(stdout, 1<<20)}
-	ready := make(chan error, 1)
-	go func() {
-		line, err := t.read()
-		if err == nil && string(line) != `{"relay":"ready"}` {
-			err = fmt.Errorf("unexpected relay handshake")
-		}
-		ready <- err
-	}()
-	select {
-	case err := <-ready:
-		if err != nil {
-			_ = t.close()
-			return nil, fmt.Errorf("连接浏览器失败: %w", err)
-		}
-		return t, nil
-	case <-ctx.Done():
-		_ = t.close()
-		return nil, ctx.Err()
-	case <-time.After(20 * time.Second):
-		_ = t.close()
-		return nil, errors.New("连接浏览器超时")
-	}
-}
-
-func (t *pipeTransport) read() ([]byte, error) {
-	line, err := t.reader.ReadBytes('\n')
-	if err != nil {
-		return nil, err
-	}
-	return line[:len(line)-1], nil
-}
-
-func (t *pipeTransport) write(body []byte) error {
-	_, err := t.stdin.Write(append(body, '\n'))
-	return err
-}
-
-func (t *pipeTransport) close() error {
-	_ = t.stdin.Close()
-	if t.cmd.Process != nil {
-		_ = t.cmd.Process.Kill()
-	}
-	_ = t.cmd.Wait()
-	return nil
 }
 
 type wsTransport struct{ conn *websocket.Conn }

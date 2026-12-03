@@ -2,7 +2,6 @@ package domain
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -47,8 +46,6 @@ type PlatformRunnerStatus struct {
 	CloudPool       bool        `json:"cloudPool"`
 	CloudPoolOnline int         `json:"cloudPoolOnline"`
 	Load            *RunnerLoad `json:"load"`
-
-	AllowPrivilegedSandbox bool `json:"allowPrivilegedSandbox"`
 }
 
 // RunnerTask states. LEASED sits between QUEUED and RUNNING so a claim that
@@ -203,38 +200,10 @@ func (r Runner) SupportsGitPlainHTTP() bool {
 
 const RunnerGitPlainHTTPUpgradeMessage = "Git HTTP 仓库需要 Runner " + RunnerVersionGitPlainHTTP + " 或更新版本，请先升级执行机器"
 
-// RunnerVersionPrivilegedSandbox is the minimum version that enforces the
-// execution machine's saved permission for privileged Docker sandboxes.
-const RunnerVersionPrivilegedSandbox = "0.13.2"
-
-const RunnerPrivilegedSandboxHeader = "X-AgentFlow-Privileged-Sandbox-Settings"
-const RunnerPrivilegedSandboxUpgradeMessage = "特权 Docker 沙箱需要 Runner " + RunnerVersionPrivilegedSandbox + " 或更新版本，请先升级执行机器"
-
-func (r Runner) ValidatePrivilegedSandboxVersion(profile SandboxProfile) error {
-	if profile.Privileged && !r.SupportsPrivilegedSandboxSettings() {
-		return errors.New(RunnerPrivilegedSandboxUpgradeMessage)
-	}
-	return nil
-}
-
-func (r Runner) SupportsPrivilegedSandboxSettings() bool {
-	return versionAtLeast(r.RunnerVersion, RunnerVersionPrivilegedSandbox)
-}
-
 const RunnerVersionWorkspaceRootSettings = "0.13.3"
 
 func (r Runner) SupportsWorkspaceRootSettings() bool {
 	return versionAtLeast(r.RunnerVersion, RunnerVersionWorkspaceRootSettings)
-}
-
-const RunnerVersionDockerSandboxLimits = "0.12.6"
-
-const RunnerDockerSandboxLimitsUpgradeMessage = "配置了 CPU 或内存上限的 Docker 沙箱需要 Runner " + RunnerVersionDockerSandboxLimits + " 或更新版本，请先升级执行机器"
-
-const RunnerDockerSandboxLimitsHeader = "X-AgentFlow-Docker-Sandbox-Limits"
-
-func (r Runner) SupportsDockerSandboxLimits() bool {
-	return versionAtLeast(r.RunnerVersion, RunnerVersionDockerSandboxLimits)
 }
 
 // RunnerVersionReworkArtifacts adds cleanup of retired inputs and verification
@@ -329,8 +298,6 @@ type Runner struct {
 	SessionExpiresAt *time.Time            `json:"-"`
 	CreatedAt        time.Time             `json:"createdAt"`
 	UpdatedAt        time.Time             `json:"updatedAt"`
-
-	AllowPrivilegedSandbox bool `json:"allowPrivilegedSandbox"`
 }
 
 // PublicRunner strips credential material before returning runner data to
@@ -553,8 +520,8 @@ type RunnerTask struct {
 	// part of the persisted runner task payload.
 	ProjectCredentialEnv map[string]string `json:"projectCredentialEnv,omitempty"`
 	// Sandbox is the workflow sandbox definition resolved by the control
-	// plane. The runner creates it locally so Docker/seatbelt/bwrap isolation
-	// lives on the same machine that executes the Agent CLI.
+	// plane. The runner creates it locally so seatbelt/bwrap isolation lives
+	// on the same machine that executes the Agent CLI.
 	Sandbox *RunnerSandboxSpec `json:"sandbox,omitempty"`
 	// Command is a terminal task: the runner executes it with
 	// `sh -lc <command>` in the task workspace. Used for workflow scripts and
@@ -591,10 +558,9 @@ type RunnerTask struct {
 // RunnerSandboxRequirements freezes the union needed by every run node, so
 // interactive terminals and script/agent tasks use the same sandbox identity.
 type RunnerSandboxRequirements struct {
-	CLIStates        []RunnerCLIStateRequirement `json:"cliStates,omitempty"`
-	PrivateHome      bool                        `json:"privateHome,omitempty"`
-	BunFS            bool                        `json:"bunFS,omitempty"`
-	RunnerLoginRelay bool                        `json:"runnerLoginRelay,omitempty"`
+	CLIStates   []RunnerCLIStateRequirement `json:"cliStates,omitempty"`
+	PrivateHome bool                        `json:"privateHome,omitempty"`
+	BunFS       bool                        `json:"bunFS,omitempty"`
 }
 type RunnerCLIStateRequirement struct {
 	Directory string   `json:"directory"`
@@ -604,7 +570,6 @@ type RunnerCLIStateRequirement struct {
 type RunnerSandboxSpec struct {
 	Requirements *RunnerSandboxRequirements `json:"requirements,omitempty"`
 	Profile      SandboxProfile             `json:"profile"`
-	Dockerfile   *DockerfileDefinition      `json:"dockerfile,omitempty"`
 }
 
 // UnmarshalJSON carries ordinary variables forward from frozen environment
@@ -624,7 +589,7 @@ func (s *RunnerSandboxSpec) UnmarshalJSON(raw []byte) error {
 	}
 	*s = RunnerSandboxSpec(payload.frozenSpec)
 	driver := strings.TrimSpace(s.Profile.Driver)
-	if !ConversationSandboxDriver(driver) || driver == SandboxDriverDocker || strings.TrimSpace(payload.Environment.ID) == "" {
+	if !ConversationSandboxDriver(driver) || strings.TrimSpace(payload.Environment.ID) == "" {
 		return nil
 	}
 	for key, value := range payload.Environment.Variables {

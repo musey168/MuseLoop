@@ -193,27 +193,14 @@ func TestLocalSandboxAppliesProfileEnvironmentAndRuntimeWins(t *testing.T) {
 	}
 }
 
-func TestDockerSandboxEnvironmentUsesRuntimePrecedence(t *testing.T) {
+func TestSandboxEnvironmentUsesRuntimePrecedence(t *testing.T) {
 	got := appendEnvironment(nil,
 		map[string]string{"PROFILE_ONLY": "profile", "OVERRIDE": "profile"},
 		map[string]string{"RUNTIME_ONLY": "runtime", "OVERRIDE": "runtime"},
 	)
 	want := []string{"OVERRIDE=runtime", "PROFILE_ONLY=profile", "RUNTIME_ONLY=runtime"}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Fatalf("Docker environment = %v, want %v", got, want)
-	}
-}
-
-func TestDockerBindMatchesWorkspace(t *testing.T) {
-	dir := t.TempDir()
-	if !dockerBindMatchesWorkspace(dir, dir) {
-		t.Fatal("same path should match")
-	}
-	if dockerBindMatchesWorkspace(dir, filepath.Join(dir, "other")) {
-		t.Fatal("different path must not match")
-	}
-	if dockerBindMatchesWorkspace("", dir) {
-		t.Fatal("empty bind source must not match")
+		t.Fatalf("sandbox environment = %v, want %v", got, want)
 	}
 }
 
@@ -224,9 +211,6 @@ func TestIsSandboxInterrupt(t *testing.T) {
 	if !IsSandboxInterrupt(context.Canceled) {
 		t.Fatal("context canceled")
 	}
-	if !IsSandboxInterrupt(fmt.Errorf("Error response from daemon: No such exec instance: abc")) {
-		t.Fatal("missing exec instance")
-	}
 	if !IsSandboxInterrupt(fmt.Errorf("signal: killed")) {
 		t.Fatal("signal killed")
 	}
@@ -235,124 +219,6 @@ func TestIsSandboxInterrupt(t *testing.T) {
 	}
 	if IsSandboxInterrupt(fmt.Errorf("exit status 1")) {
 		t.Fatal("bare exit status 1 is a business failure")
-	}
-	wrapped := annotateDockerExecError(
-		"Error response from daemon: No such exec instance: abc\n",
-		fmt.Errorf("exit status 1"),
-	)
-	if !IsSandboxInterrupt(wrapped) {
-		t.Fatalf("annotated exec-gone should interrupt, got %v", wrapped)
-	}
-}
-
-func TestAnnotateDockerExecErrorKeepsDaemonLine(t *testing.T) {
-	plain := fmt.Errorf("exit status 1")
-	if got := annotateDockerExecError("lint failed\n", plain); got != plain {
-		t.Fatalf("business output must not be annotated: %v", got)
-	}
-	got := annotateDockerExecError("Error response from daemon: No such exec instance: deadbeef\n", plain)
-	if got == nil || !strings.Contains(strings.ToLower(got.Error()), "no such exec instance") {
-		t.Fatalf("want daemon line on error, got %v", got)
-	}
-	already := fmt.Errorf("Error response from daemon: No such exec instance: abc")
-	if got := annotateDockerExecError("", already); got != already {
-		t.Fatalf("already classified error must stay unchanged")
-	}
-}
-
-func TestAnnotateDockerExecErrorIgnoresAgentOutput(t *testing.T) {
-	plain := fmt.Errorf("exit status 1")
-	logged := "FAIL TestDeploy: expected \"No such container: web\" but got nil\n"
-	if got := annotateDockerExecError(logged, plain); got != plain {
-		t.Fatalf("agent log mentioning docker errors must not park the node: %v", got)
-	}
-	stale := "Error response from daemon: No such container: old\n" + strings.Repeat("build step\n", 20)
-	if got := annotateDockerExecError(stale, plain); got != plain {
-		t.Fatalf("daemon line far above the failure must not park the node: %v", got)
-	}
-}
-
-func TestPrepareDockerfileBuildContextWritesRecipeAndFiles(t *testing.T) {
-	workspace := t.TempDir()
-	dir, err := prepareDockerfileBuildContext(workspace, domain.DockerfileDefinition{
-		ID:      "agent-runtime",
-		Content: "FROM debian:bookworm-slim\n",
-		Files:   map[string]string{"packages.txt": "git\n"},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := os.ReadFile(filepath.Join(dir, "Dockerfile"))
-	if err != nil || !strings.Contains(string(raw), "FROM debian:bookworm-slim") {
-		t.Fatalf("dockerfile not written: %s %v", raw, err)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "packages.txt")); err != nil {
-		t.Fatal(err)
-	}
-	if got := dockerBuildArgs("agentflow-tmp-run1", dir); len(got) != 4 || got[0] != "build" || got[2] != "agentflow-tmp-run1" {
-		t.Fatalf("docker build args = %v", got)
-	}
-	if tempDockerImageName("run 1") != "agentflow-tmp-run-1" && !strings.HasPrefix(tempDockerImageName("run1"), "agentflow-tmp-") {
-		t.Fatalf("temp image name = %q", tempDockerImageName("run1"))
-	}
-}
-
-func TestCachedDockerImageNameIgnoresCatalogMetadata(t *testing.T) {
-	a := domain.DockerfileDefinition{
-		ID:      "demodns-php-backend",
-		Name:    "PHP",
-		Content: "FROM node:22-bookworm-slim\n",
-		Files:   map[string]string{"conf/php.ini": "memory_limit=1G\n", "conf/www.conf": "user=nobody\n"},
-	}
-	b := domain.DockerfileDefinition{
-		ID:      "other-id",
-		Name:    "Other",
-		Content: a.Content,
-		Files:   map[string]string{"conf/www.conf": "user=nobody\n", "conf/php.ini": "memory_limit=1G\n"},
-	}
-	got := cachedDockerImageName(a)
-	if !strings.HasPrefix(got, dockerCachedImagePrefix) || len(got) != len(dockerCachedImagePrefix)+16 {
-		t.Fatalf("cached image name = %q", got)
-	}
-	if cachedDockerImageName(b) != got {
-		t.Fatalf("same recipe must share cache tag: %q vs %q", got, cachedDockerImageName(b))
-	}
-	if DockerImageCached(context.Background(), domain.DockerfileDefinition{}) {
-		t.Fatal("empty dockerfile must not look cached")
-	}
-	if DockerImageCached(context.Background(), a) {
-		t.Fatal("missing cache tag must not look cached")
-	}
-	b.Files["conf/php.ini"] = "memory_limit=2G\n"
-	if cachedDockerImageName(b) == got {
-		t.Fatal("file change must bust the cache tag")
-	}
-	if ephemeralDockerImage(got) {
-		t.Fatalf("cached image %q must survive run teardown", got)
-	}
-	if !ephemeralDockerImage(tempDockerImageName("run-1")) {
-		t.Fatal("legacy per-run tags must still be removed")
-	}
-}
-
-func TestStaleCachedDockerImagesKeepsCatalogAndInUseTags(t *testing.T) {
-	keep := map[string]struct{}{"agentflow-img-livehash": {}}
-	inUse := map[string]struct{}{"agentflow-img-building": {}}
-	listed := []string{"agentflow-img-livehash", "agentflow-img-building", "agentflow-img-oldhash", "debian"}
-	got := staleCachedDockerImages(listed, keep, inUse)
-	if len(got) != 1 || got[0] != "agentflow-img-oldhash" {
-		t.Fatalf("stale = %v, want only oldhash", got)
-	}
-	parsed := parseCachedDockerImageNames("agentflow-img-abc\nagentflow-img-abc:latest\nnode:22-bookworm-slim\n")
-	if len(parsed) != 1 || parsed[0] != "agentflow-img-abc" {
-		t.Fatalf("parsed = %v", parsed)
-	}
-}
-
-func TestCreateDockerRequiresDockerfile(t *testing.T) {
-	_, err := createDocker(context.Background(), "id", t.TempDir(), domain.SandboxProfile{Driver: "docker"}, SandboxRequirements{}, domain.DockerfileDefinition{})
-	if err == nil || !strings.Contains(err.Error(), "dockerfile") {
-		t.Fatalf("empty docker recipe should fail, got %v", err)
 	}
 }
 
@@ -468,67 +334,6 @@ func TestBwrapProvidesWritableRuntimeInfrastructure(t *testing.T) {
 	}
 	if strings.Contains(text, stateDir) {
 		t.Fatalf("CodeBuddy host state leaked into bwrap: %v", args)
-	}
-}
-
-func TestDockerMountsOnlySelectedCLIStateDirectory(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	for _, name := range []string{".claude", ".codex", ".codebuddy"} {
-		if err := os.MkdirAll(filepath.Join(home, name), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.WriteFile(filepath.Join(home, ".claude.json"), []byte("{}\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	tests := []struct {
-		binary string
-		state  string
-	}{
-		{binary: "claude"},
-		{binary: "codex"},
-		{binary: "codebuddy"},
-	}
-	for _, test := range tests {
-		t.Run(test.binary, func(t *testing.T) {
-			kind := map[string]string{"claude": "claude-code", "codex": "codex", "codebuddy": "codebuddy"}[test.binary]
-			args, err := dockerAgentStateMountRequirements(ProviderRequirements(kind))
-			if err != nil {
-				t.Fatal(err)
-			}
-			text := strings.Join(args, " ")
-			if test.state != "" {
-				selected := filepath.Join(home, test.state)
-				if !strings.Contains(text, "src="+selected) || !strings.Contains(text, "dst=/root/"+test.state) {
-					t.Fatalf("selected state directory missing from Docker mount: %v", args)
-				}
-			} else if len(args) != 0 {
-				t.Fatalf("CodeBuddy must not mount host state: %v", args)
-			}
-			claudeState := filepath.Join(home, ".claude.json")
-			if test.state == ".claude" {
-				if !strings.Contains(text, "src="+claudeState) || !strings.Contains(text, "dst=/root/.claude.json") {
-					t.Fatalf("Claude sibling state file missing from Docker mount: %v", args)
-				}
-			} else if strings.Contains(text, claudeState) {
-				t.Fatalf("Claude sibling state file leaked into %s mount: %v", test.binary, args)
-			}
-			for _, other := range []string{".claude", ".codex", ".codebuddy"} {
-				if other != test.state && strings.Contains(text, filepath.Join(home, other)) {
-					t.Fatalf("unselected state directory %s leaked into Docker mount: %v", other, args)
-				}
-			}
-		})
-	}
-
-	args, err := dockerAgentStateMountRequirements(SandboxRequirements{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(args) != 0 {
-		t.Fatalf("command node received Agent CLI state mount: %v", args)
 	}
 }
 
@@ -934,14 +739,14 @@ func TestAcquirePersistentKeepsGitCheckout(t *testing.T) {
 func TestRunHandlesDoNotHoldExecutionSlotsWhileIdle(t *testing.T) {
 	manager := NewManagerWithLimit(t.TempDir(), 1)
 	profile := domain.SandboxProfile{ID: "local", Driver: "local"}
-	first, err := manager.AcquireRun(context.Background(), "run-first", profile, SandboxRequirements{}, RunCredentials{}, SandboxResources{})
+	first, err := manager.AcquireRun(context.Background(), "run-first", profile, SandboxRequirements{}, RunCredentials{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer first.Close(context.Background())
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	second, err := manager.AcquireRun(ctx, "run-second", profile, SandboxRequirements{}, RunCredentials{}, SandboxResources{})
+	second, err := manager.AcquireRun(ctx, "run-second", profile, SandboxRequirements{}, RunCredentials{})
 	if err != nil {
 		t.Fatalf("idle run consumed execution slot: %v", err)
 	}
@@ -1101,7 +906,7 @@ func TestRunSandboxBindsCodeBuddyCredentialOnlyToTargetProcess(t *testing.T) {
 	manager := NewManager(root)
 	sandbox, err := manager.AcquireRun(context.Background(), "run-credential", domain.SandboxProfile{ID: "local", Driver: "local"}, ProviderRequirements("codebuddy"), RunCredentials{
 		CodeBuddy: CodeBuddyCredential{APIKey: "project-key", InternetEnvironment: "project-network"},
-	}, SandboxResources{})
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1151,7 +956,7 @@ func TestRunSandboxBindsCodeBuddyCredentialOnlyToTargetProcess(t *testing.T) {
 
 func TestRunSandboxBindsHostCredentialHelperForVerification(t *testing.T) {
 	manager := NewManager(t.TempDir())
-	sb, err := manager.AcquireRun(context.Background(), "helper-verification", domain.SandboxProfile{ID: "local", Driver: "local"}, SandboxRequirements{}, RunCredentials{GitHTTPCredentials: testHTTPSCredentials("proj_git_token")}, SandboxResources{})
+	sb, err := manager.AcquireRun(context.Background(), "helper-verification", domain.SandboxProfile{ID: "local", Driver: "local"}, SandboxRequirements{}, RunCredentials{GitHTTPCredentials: testHTTPSCredentials("proj_git_token")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1204,7 +1009,7 @@ func TestVerificationGitCredentialIsNotSentToHTTPRemote(t *testing.T) {
 	manager := NewManager(root)
 	sandbox, err := manager.AcquireRun(context.Background(), "run-git-401", domain.SandboxProfile{ID: "local", Driver: "local"}, SandboxRequirements{}, RunCredentials{
 		GitHTTPCredentials: testHTTPSCredentials("proj_git_token"),
-	}, SandboxResources{})
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1704,8 +1509,8 @@ func TestIsolateClaudeFlagsUsesHostUserSettings(t *testing.T) {
 	}
 }
 
-func TestCodexInDockerUsesTheContainerAsItsSandbox(t *testing.T) {
-	for driver, want := range map[string]string{"docker": "danger-full-access", "bwrap": "danger-full-access", "seatbelt": "danger-full-access", "local": "workspace-write"} {
+func TestCodexSandboxFlagFollowsTheDriver(t *testing.T) {
+	for driver, want := range map[string]string{"bwrap": "danger-full-access", "seatbelt": "danger-full-access", "local": "workspace-write"} {
 		ex := domain.ExecutorDefinition{Kind: "codex", Binary: "codex", Args: []string{"exec", "--json", "--sandbox", "workspace-write", "--skip-git-repo-check"}}
 		command, err := PrepareProviderCommand(ex, "probe", driver, InvocationOptions{ResumeSessionID: "thread-1"})
 		if err != nil {
@@ -1977,33 +1782,6 @@ func TestProviderIsolationKeepsOnlyInvocationPluginDirectory(t *testing.T) {
 		if plugins != 1 {
 			t.Fatalf("%s plugin directory count = %d, args: %v", kind, plugins, argv)
 		}
-	}
-}
-
-func TestDockerWorkspaceExecAvoidsRuncWorkdirFlag(t *testing.T) {
-	got := dockerWorkspaceExecArgv([]string{"codebuddy", "--print"})
-	text := strings.Join(got, " ")
-	if strings.Contains(text, "-w") {
-		t.Fatalf("docker exec wrapper still sets -w: %v", got)
-	}
-	if got[0] != "sh" || !strings.Contains(got[2], "cd /workspace") {
-		t.Fatalf("wrapper = %v", got)
-	}
-	if !strings.Contains(got[2], "/workspace/.agentflow/runtime/bin") {
-		t.Fatalf("docker launch should prepend workspace agentflow bin after login, got %v", got)
-	}
-	if got[len(got)-2] != "codebuddy" || got[len(got)-1] != "--print" {
-		t.Fatalf("argv not preserved: %v", got)
-	}
-}
-
-func TestDockerWorkspaceExecDropsInnerLoginShell(t *testing.T) {
-	got := dockerWorkspaceExecArgv([]string{"sh", "-lc", "agentflow mcp list"})
-	if len(got) < 6 {
-		t.Fatalf("argv = %v", got)
-	}
-	if got[3] != "sh" || got[4] != "-c" || got[5] != "agentflow mcp list" {
-		t.Fatalf("inner login shell should become sh -c, got %v", got)
 	}
 }
 

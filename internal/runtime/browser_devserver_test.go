@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -9,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"os/exec"
 	"strconv"
 	"strings"
 	"syscall"
@@ -17,43 +15,6 @@ import (
 
 	"agentflow/internal/domain"
 )
-
-func TestDevServerPipeScriptRelaysHTTP(t *testing.T) {
-	if _, err := exec.LookPath("node"); err != nil {
-		t.Skip("node not installed")
-	}
-	dev := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, "hello "+r.URL.Path)
-	}))
-	defer dev.Close()
-	_, rawPort, _ := net.SplitHostPort(strings.TrimPrefix(dev.URL, "http://"))
-	conn, err := dialExecPort(context.Background(), "node", "-e", devServerPipeScript, rawPort)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	for i := 0; i < 2; i++ { // keep-alive: two requests on one relay
-		req, _ := http.NewRequest("GET", "http://localhost:"+rawPort+"/p"+strconv.Itoa(i), nil)
-		if err := req.Write(conn); err != nil {
-			t.Fatal(err)
-		}
-		res, err := http.ReadResponse(bufio.NewReader(conn), req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		body, _ := io.ReadAll(res.Body)
-		if string(body) != "hello /p"+strconv.Itoa(i) {
-			t.Fatalf("body %q", body)
-		}
-	}
-
-	closed, _ := net.Listen("tcp", "127.0.0.1:0")
-	_, idle, _ := net.SplitHostPort(closed.Addr().String())
-	closed.Close()
-	if _, err := dialExecPort(context.Background(), "node", "-e", devServerPipeScript, idle); err == nil || !strings.Contains(err.Error(), "ECONNREFUSED") {
-		t.Fatalf("refused port: %v", err)
-	}
-}
 
 func TestHandleDevServerHTTPThroughEndpoint(t *testing.T) {
 	dev := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -119,7 +80,7 @@ func TestDevServerDialFailuresAreNotReportedAsIdlePorts(t *testing.T) {
 	lookup, dial := devServerLookup, devServerDial
 	t.Cleanup(func() { devServerLookup, devServerDial = lookup, dial })
 	devServerLookup = func(context.Context, string) (browserEndpoint, bool) {
-		return browserEndpoint{Kind: "docker", Container: "dial-sidecar"}, true
+		return browserEndpoint{Kind: "local"}, true
 	}
 	devServerDial = func(context.Context, browserEndpoint, int) (net.Conn, error) {
 		return nil, errors.New(`OCI runtime exec failed: exec: "node": executable file not found`)

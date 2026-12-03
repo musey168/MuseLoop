@@ -4,16 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
-
-	"agentflow/internal/domain"
 )
-
-// SandboxResources are catalog assets resolved before a sandbox is opened.
-// Docker builds from Dockerfile; native sandboxes need nothing beyond their
-// profile's environment variables.
-type SandboxResources struct {
-	Dockerfile domain.DockerfileDefinition
-}
 
 func catalogDirName(id string) (string, error) {
 	id = strings.TrimSpace(id)

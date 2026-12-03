@@ -6,8 +6,6 @@ import (
 	"os"
 	"testing"
 
-	"agentflow/internal/domain"
-
 	"github.com/go-sql-driver/mysql"
 )
 
@@ -67,11 +65,19 @@ INSERT INTO dockerfiles (id, name, payload) VALUES
 		if err := db.QueryRowContext(ctx, "SELECT id, payload FROM sandboxes WHERE name = 'Legacy'").Scan(&id, &payload); err != nil {
 			t.Fatal(err)
 		}
-		var migrated domain.SandboxProfile
+		var migrated struct {
+			ID         string `json:"id"`
+			Driver     string `json:"driver"`
+			ProjectID  string `json:"projectId"`
+			Shared     bool   `json:"shared"`
+			Dockerfile *struct {
+				Content string `json:"content"`
+			} `json:"dockerfile"`
+		}
 		if err := json.Unmarshal(payload, &migrated); err != nil {
 			t.Fatal(err)
 		}
-		if id == "" || id != migrated.ID || migrated.Driver != domain.SandboxDriverDocker || migrated.ProjectID != "project" ||
+		if id == "" || id != migrated.ID || migrated.Driver != "docker" || migrated.ProjectID != "project" ||
 			!migrated.Shared || migrated.Dockerfile == nil || migrated.Dockerfile.Content != "FROM alpine:3.20" {
 			t.Fatalf("migration %d: unexpected sandbox %q %s", attempt, id, payload)
 		}

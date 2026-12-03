@@ -270,8 +270,7 @@ func TestCatalogEnvironmentConflictMatrix(t *testing.T) {
 	if err := f.s.PutProject(other); err != nil {
 		t.Fatal(err)
 	}
-	box := domain.SandboxProfile{ID: "cvb-r2-assets-box", Name: "Box", ProjectID: "platform", Shared: true, Driver: "docker",
-		Dockerfile: &domain.SandboxDockerfile{Content: "FROM alpine\n"}}
+	box := domain.SandboxProfile{ID: "cvb-r2-assets-box", Name: "Box", ProjectID: "platform", Shared: true, Driver: domain.SandboxDriverNative}
 	if err := f.s.PutSandbox(box); err != nil {
 		t.Fatal(err)
 	}

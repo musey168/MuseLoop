@@ -3,7 +3,6 @@ package engine
 import (
 	"context"
 	"testing"
-	"time"
 
 	"agentflow/internal/domain"
 	"agentflow/internal/repo"
@@ -127,88 +126,6 @@ func TestSupersedeIssueRunsKeepsOtherSOPRuns(t *testing.T) {
 	}
 }
 
-// 失败和等待中的 run 为了重试/人工决策一直保留工作区，容器也跟着常驻。
-// 闲置超过阈值后只回收容器，工作区留着，下次重试或审批时重建容器。
-func TestDiscardIdleRunContainersReleasesStaleFailedAndWaitingRuns(t *testing.T) {
-	t.Parallel()
-	engine, store := retryEngine(t)
-	runs := []domain.Run{
-		{ID: "run-failed", Status: "failed", Nodes: map[string]*domain.NodeRun{"a": {NodeID: "a", Status: "failed"}}},
-		{ID: "run-approval", Status: "waiting", Nodes: map[string]*domain.NodeRun{"a": {NodeID: "a", Status: "waiting_approval"}}},
-		{ID: "run-executing", Status: "waiting", Nodes: map[string]*domain.NodeRun{"a": {NodeID: "a", Status: "running"}}},
-		{ID: "run-input", Status: "waiting", Nodes: map[string]*domain.NodeRun{"a": {NodeID: "a", Status: "pending_input"}}},
-		{ID: "run-active", Status: "running", Nodes: map[string]*domain.NodeRun{"a": {NodeID: "a", Status: "running"}}},
-	}
-	sandboxes := map[string]*recordingSandbox{}
-	for _, run := range runs {
-		if err := store.PutRun(run); err != nil {
-			t.Fatal(err)
-		}
-		sandboxes[run.ID] = &recordingSandbox{workspace: engine.sandboxes.RunWorkspace(run.ID)}
-		engine.runEnvs[run.ID] = &runEnvironment{sandbox: sandboxes[run.ID]}
-	}
-
-	if n := engine.discardIdleRunContainers(context.Background(), time.Now().UTC().Add(3*time.Hour)); n != 2 {
-		t.Fatalf("discarded %d containers, want 2", n)
-	}
-	for id, want := range map[string]bool{"run-failed": true, "run-approval": true, "run-executing": false, "run-input": false, "run-active": false} {
-		if sandboxes[id].closed != want {
-			t.Fatalf("%s closed=%v, want %v", id, sandboxes[id].closed, want)
-		}
-		if _, held := engine.runEnvs[id]; held == want {
-			t.Fatalf("%s handle held=%v after discard", id, held)
-		}
-	}
-	kept, _ := store.Run("run-failed")
-	if !kept.WorkspaceCleanedAt.IsZero() {
-		t.Fatal("discarding an idle container must keep the workspace for retry")
-	}
-}
-
-func TestDiscardIdleRunContainersWaitsForIdleThreshold(t *testing.T) {
-	t.Parallel()
-	engine, store := retryEngine(t)
-	for _, run := range []domain.Run{
-		{ID: "run-failed", Status: "failed", Nodes: map[string]*domain.NodeRun{}},
-		{ID: "run-waiting", Status: "waiting", Nodes: map[string]*domain.NodeRun{}},
-	} {
-		if err := store.PutRun(run); err != nil {
-			t.Fatal(err)
-		}
-	}
-	failed := &recordingSandbox{workspace: engine.sandboxes.RunWorkspace("run-failed")}
-	waiting := &recordingSandbox{workspace: engine.sandboxes.RunWorkspace("run-waiting")}
-	engine.runEnvs["run-failed"] = &runEnvironment{sandbox: failed}
-	engine.runEnvs["run-waiting"] = &runEnvironment{sandbox: waiting}
-
-	if n := engine.discardIdleRunContainers(context.Background(), time.Now().UTC().Add(10*time.Minute)); n != 0 || failed.closed || waiting.closed {
-		t.Fatalf("a run that just failed must keep its container for a quick retry (n=%d)", n)
-	}
-	if n := engine.discardIdleRunContainers(context.Background(), time.Now().UTC().Add(time.Hour)); n != 1 || !failed.closed || waiting.closed {
-		t.Fatalf("after an hour only the failed run is idle (n=%d failed=%v waiting=%v)", n, failed.closed, waiting.closed)
-	}
-}
-
-func TestDiscardIdleRunContainersReleasesRunnerBoundLocalSandbox(t *testing.T) {
-	t.Parallel()
-	engine, store := retryEngine(t)
-	run := domain.Run{
-		ID: "run-moved", Status: "waiting",
-		ExecutionContext: domain.TelemetryContext{ExecutionMode: domain.ExecutionModeRunner, ExecutionRunnerID: "builtin"},
-		Nodes:            map[string]*domain.NodeRun{"a": {NodeID: "a", Status: "waiting_approval"}},
-	}
-	if err := store.PutRun(run); err != nil {
-		t.Fatal(err)
-	}
-	sandbox := &recordingSandbox{workspace: engine.sandboxes.RunWorkspace(run.ID)}
-	engine.runEnvs[run.ID] = &runEnvironment{sandbox: sandbox}
-
-	if n := engine.discardIdleRunContainers(context.Background(), time.Now().UTC().Add(3*time.Hour)); n != 1 || !sandbox.closed {
-		t.Fatalf("a run that moved to a runner must still release its local container (n=%d closed=%v)", n, sandbox.closed)
-	}
-}
-
-// 从中断处继续要复用同一个容器，否则每次重试都要重建镜像。
 func TestRetryFromInterruptedNodeKeepsSandbox(t *testing.T) {
 	t.Parallel()
 	engine, store := retryEngine(t)

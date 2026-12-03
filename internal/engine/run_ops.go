@@ -600,7 +600,6 @@ func (e *Engine) retryContext(ctx context.Context, runID, nodeID, reason, humanC
 			if err := e.releaseRunEnvironment(runID, false); err != nil {
 				log.Printf("discard run sandbox %s: %v", runID, err)
 			}
-			e.sandboxes.DiscardRunContainer(context.Background(), runID)
 		}
 	}
 	for i := range r.WorkflowSnapshot.Nodes {
@@ -622,15 +621,12 @@ func (e *Engine) retryContext(ctx context.Context, runID, nodeID, reason, humanC
 		}
 	}
 	if e.executes() && !deferRestore && wholeWorkflow {
-		// Replaying the whole LOOP against the previous attempt's container
-		// inherits whatever that attempt broke or filled up, and the container
-		// would otherwise survive until the run finally succeeds. Dropping the
-		// handle first releases the workspace flock so the removal is safe;
-		// ensureStarted rebuilds a clean container on the next exec.
+		// Replaying the whole LOOP against the previous attempt's sandbox
+		// inherits whatever that attempt broke. Dropping the handle first
+		// releases the workspace flock so the removal is safe.
 		if err := e.releaseRunEnvironment(runID, false); err != nil {
 			log.Printf("discard run sandbox %s: %v", runID, err)
 		}
-		e.sandboxes.DiscardRunContainer(context.Background(), runID)
 	}
 	markLegacyRoutingReplays(&r, reset)
 	overlayLatestNodeBindings(e.repo, &r, reset)

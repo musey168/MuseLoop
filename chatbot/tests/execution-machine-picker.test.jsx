@@ -146,11 +146,11 @@ describe("execution machine picker", () => {
     await user.click(native);
     expect(screen.queryByRole("dialog", { name: "工作区沙箱" })).not.toBeInTheDocument();
 
-    rerender(<ExecutionMachinePicker chat={{ ...chat, workspaceSandbox: { id: "generic-docker", driver: "docker" } }} />);
-    const docker = container.querySelector(".machine-sandbox");
-    expect(docker).toHaveTextContent("generic-docker");
-    expect(docker.querySelector("svg")).toHaveAttribute("data-icon", "sandbox-container");
-    expect(docker).toHaveAttribute("title", "Docker-generic-docker");
+    rerender(<ExecutionMachinePicker chat={{ ...chat, workspaceSandbox: { id: "generic-box", driver: "native" } }} />);
+    const other = container.querySelector(".machine-sandbox");
+    expect(other).toHaveTextContent("generic-box");
+    expect(other.querySelector("svg")).toHaveAttribute("data-icon", "sandbox-shield");
+    expect(other).toHaveAttribute("title", "系统轻量隔离-generic-box");
     expect(container.textContent).not.toContain("mac-tools");
 
     rerender(<ExecutionMachinePicker chat={{ ...chat, workspaceSandbox: null }} />);

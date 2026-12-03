@@ -12,7 +12,7 @@ import (
 	"agentflow/internal/runtime"
 )
 
-func (e *Engine) workspaceSandboxProfile(run domain.Run) (domain.SandboxProfile, runtime.SandboxResources, error) {
+func (e *Engine) workspaceSandboxProfile(run domain.Run) (domain.SandboxProfile, error) {
 	spec := run.WorkflowSnapshot.SandboxSnapshot
 	if spec == nil {
 		id := strings.TrimSpace(run.WorkflowSnapshot.SandboxProfileID)
@@ -21,22 +21,22 @@ func (e *Engine) workspaceSandboxProfile(run domain.Run) (domain.SandboxProfile,
 		}
 		profile, ok := e.repo.Sandbox(id)
 		if !ok {
-			return profile, runtime.SandboxResources{}, fmt.Errorf("sandbox profile %q not found", id)
+			return profile, fmt.Errorf("sandbox profile %q not found", id)
 		}
 		var err error
 		if spec, err = resolveSandbox(profile); err != nil {
-			return profile, runtime.SandboxResources{}, err
+			return profile, err
 		}
 	}
 	if err := domain.ValidateFrozenSandbox(spec.Profile); err != nil {
-		return domain.SandboxProfile{}, runtime.SandboxResources{}, err
+		return domain.SandboxProfile{}, err
 	}
-	return spec.Profile, sandboxResourcesFromSnapshot(spec), nil
+	return spec.Profile, nil
 }
 
 // RunUsesNativeSandbox uses the same frozen sandbox as workspace execution.
 func (e *Engine) RunUsesNativeSandbox(run domain.Run) bool {
-	profile, _, err := e.workspaceSandboxProfile(run)
+	profile, err := e.workspaceSandboxProfile(run)
 	return err == nil && runtime.NativeSandboxDriver(profile.Driver)
 }
 
@@ -61,17 +61,16 @@ func (e *Engine) acquireConversationEnvironment(ctx context.Context, run domain.
 		env.setCredentials(e.resolveRunCredentials(run))
 		return env, nil
 	}
-	profile, resources, err := e.workspaceSandboxProfile(run)
+	profile, err := e.workspaceSandboxProfile(run)
 	if err != nil {
 		return nil, err
 	}
-	requirements, err := workspaceConversationRequirements(e.repo, run.WorkflowSnapshot, false)
+	requirements, err := workspaceConversationRequirements(e.repo, run.WorkflowSnapshot)
 	if err != nil {
 		return nil, err
 	}
 	credentials := e.resolveRunCredentials(run)
-	ctx = runtime.WithPrivilegedSandboxSetting(ctx, e.repo.PlatformRunnerPrivilegedSandbox)
-	sb, err := e.sandboxes.AcquireRunIn(ctx, run.ID, workspaceRunID(run), profile, requirements, credentials, resources)
+	sb, err := e.sandboxes.AcquireRunIn(ctx, run.ID, workspaceRunID(run), profile, requirements, credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +98,6 @@ func (e *Engine) withPreparationProgress(ctx context.Context, runID string) cont
 }
 
 func (e *Engine) prepareLocalEnvironment(ctx context.Context, run domain.Run, env *runEnvironment) (runtime.WorkspacePreparationStatus, error) {
-	// The first sandbox call below builds the Docker image when it is missing.
 	ctx = e.withPreparationProgress(ctx, run.ID)
 	if run.UsesConversationWorkspace() {
 		ctx = runtime.WithSandboxGit(ctx, env.sandbox, env.credentialSnapshot())
@@ -108,11 +106,6 @@ func (e *Engine) prepareLocalEnvironment(ctx context.Context, run domain.Run, en
 	defer env.preparing.Store(false)
 	// Caller owns env.nodeMu so reconstruction is serialized without turning
 	// environment preparation into business-node attempts.
-	if env.activeExecutions.Load() == 0 {
-		if err := runtime.RefreshWorkspaceGitTools(ctx, env.sandbox); err != nil {
-			return runtime.WorkspacePreparationStatus{Status: "failed", Error: err.Error(), Steps: []runtime.WorkspacePreparationStep{}}, err
-		}
-	}
 	assets := e.resolveRunScriptMCPAssets(run)
 	if len(runtime.PreparationNodes(workspacePreparationPlan(run))) > 0 {
 		if err := runtime.ProvisionMCPAssets(ctx, env, env.Workspace(), assets, nil); err != nil {
@@ -412,15 +405,6 @@ func (e *Engine) HandlePreparedWorkspaceTerminal(ctx context.Context, run domain
 	if env == nil {
 		return runtime.TerminalResult{}, fmt.Errorf("工作区环境尚未准备，请重新打开终端")
 	}
-	if env.Driver() == domain.SandboxDriverDocker {
-		// Keep the readiness check and PTY launch on the same container. This
-		// caller may hold the run row, so it cannot wait for node preparation.
-		if !env.nodeMu.TryLock() {
-			return runtime.TerminalResult{}, repo.ErrWorkspaceInUse
-		}
-		defer env.nodeMu.Unlock()
-	}
-
 	state := runtime.ReadWorkspacePreparationStatus(env.Workspace(), env.ID())
 	epoch, err := runtime.ReadSandboxEnvironmentIdentity(ctx, env.sandbox)
 	trivial := len(run.WorkflowSnapshot.Nodes) > 0 && runtime.WorkspacePreparationTrivial(workspacePreparationPlan(run))
@@ -452,7 +436,7 @@ func (e *Engine) ForwardWorkspaceRequest(ctx context.Context, run domain.Run, re
 // A settled historical workflow may refer to a role removed from the catalog.
 // Opening its files/terminal must not require resurrecting that model role.
 // Execution still uses the strict workflow validation and executor resolution.
-func workspaceConversationRequirements(st *repo.Store, wf domain.WorkflowDefinition, codexLoginRelay bool) (runtime.SandboxRequirements, error) {
+func workspaceConversationRequirements(st *repo.Store, wf domain.WorkflowDefinition) (runtime.SandboxRequirements, error) {
 	var items []runtime.SandboxRequirements
 	for _, node := range wf.Nodes {
 		if node.Type != "agent" {
@@ -466,11 +450,7 @@ func workspaceConversationRequirements(st *repo.Store, wf domain.WorkflowDefinit
 		if err != nil {
 			continue
 		}
-		requirements := runtime.ProviderRequirements(executor.Kind)
-		// Freeze the relay need for the whole workflow so preparation, scripts,
-		// terminals and agents can reuse the same Docker container.
-		requirements.RunnerLoginRelay = codexLoginRelay && executor.Kind == "codex"
-		items = append(items, requirements)
+		items = append(items, runtime.ProviderRequirements(executor.Kind))
 	}
 	return runtime.MergeSandboxRequirements(items...), nil
 }

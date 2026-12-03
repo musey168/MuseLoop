@@ -37,7 +37,7 @@ class FakeSocket {
 
 const live = {
   available: true,
-  kind: "docker",
+  kind: "local",
   url: "file:///workspace/demo.html",
   canGoBack: true,
   tabs: [
@@ -129,7 +129,7 @@ describe("AgentBrowser", () => {
     expect(img).toHaveAttribute("src", "blob:test");
     act(() => fireEvent.load(img));
     expect(screen.queryByText("正在等待第一帧画面…")).not.toBeInTheDocument();
-    expect(screen.getByText("沙箱浏览器 · 实时")).toBeInTheDocument();
+    expect(screen.getByText("本机 Chromium · 实时")).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText("刷新"));
     expect(socket.sent).toContainEqual({ operation: "reload" });

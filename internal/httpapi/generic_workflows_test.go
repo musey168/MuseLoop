@@ -193,8 +193,8 @@ func TestGenericTemplateCloneCreatesProjectRolesAndRemapsNodes(t *testing.T) {
 	if copied.Status != "draft" || copied.Version != 1 {
 		t.Fatalf("adopted workflow must start as a fresh draft: %+v", copied)
 	}
-	if copied.SandboxProfileID != repo.GenericDockerSandboxID {
-		t.Fatalf("adopted sandbox = %q, want %s", copied.SandboxProfileID, repo.GenericDockerSandboxID)
+	if copied.SandboxProfileID != repo.GenericSandboxID {
+		t.Fatalf("adopted sandbox = %q, want %s", copied.SandboxProfileID, repo.GenericSandboxID)
 	}
 	if len(copied.Requirements) == 0 {
 		t.Fatal("adopted workflow must keep the dependency declaration")
@@ -501,8 +501,8 @@ func TestGenericTemplateRunsDirectlyByReference(t *testing.T) {
 	if run.WorkflowSnapshot.ID != repo.GenericBackendDeliveryWorkflowID || !run.WorkflowSnapshot.Generic {
 		t.Fatalf("run should snapshot the catalog template, not the legacy row: %+v", run.WorkflowSnapshot)
 	}
-	if run.WorkflowSnapshot.SandboxProfileID != repo.GenericDockerSandboxID {
-		t.Fatalf("direct generic run sandbox = %q, want %s", run.WorkflowSnapshot.SandboxProfileID, repo.GenericDockerSandboxID)
+	if run.WorkflowSnapshot.SandboxProfileID != repo.GenericSandboxID {
+		t.Fatalf("direct generic run sandbox = %q, want %s", run.WorkflowSnapshot.SandboxProfileID, repo.GenericSandboxID)
 	}
 	for _, node := range run.WorkflowSnapshot.Nodes {
 		if node.Type == "agent" && run.WorkflowSnapshot.ExecutorDefaults[node.ID] != defaults {

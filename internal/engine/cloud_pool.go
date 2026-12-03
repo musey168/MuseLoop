@@ -250,7 +250,7 @@ func (e *Engine) bindPoolRunner(ctx context.Context, run domain.Run, nodeID stri
 	}
 	deadline := time.Now().Add(poolBindWait)
 	var compatible func(domain.Runner) bool
-	if snapshot := run.WorkflowSnapshot.SandboxSnapshot; run.WorkflowSnapshot.AutoSelectSandbox && snapshot != nil && snapshot.Profile.Driver != domain.SandboxDriverDocker {
+	if snapshot := run.WorkflowSnapshot.SandboxSnapshot; run.WorkflowSnapshot.AutoSelectSandbox && snapshot != nil {
 		repositories := run.RepositoryContexts()
 		compatible = func(runner domain.Runner) bool {
 			return sopNativeRunnerSupports(runner, snapshot.Profile.Driver, run.WorkflowSnapshot, repositories)
@@ -297,9 +297,7 @@ func (e *Engine) bindPoolRunner(ctx context.Context, run domain.Run, nodeID stri
 	if !ok {
 		return run, errors.New("run not found")
 	}
-	// This host's sandbox is no longer the execution environment. Drain only
-	// detaches it, and the idle sweep skips a run once it has a runner, so
-	// the old container would stay up on sleep infinity.
+	// This host's sandbox is no longer the execution environment.
 	e.discardLocalSandbox(run.ID)
 	return bound, nil
 }

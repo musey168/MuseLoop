@@ -23,8 +23,8 @@ func explicitNativeCLIPath(provider string) string {
 	return ""
 }
 
-// Pin host executables for platform-owned workflow runs. Docker sandboxes and
-// connected runners resolve the CLI on their own execution machines.
+// Pin host executables for platform-owned workflow runs. Connected runners
+// resolve the CLI on their own execution machines.
 func pinNativeExecutorCLI(ctx context.Context, driver, runID string, executor domain.ExecutorDefinition) (string, *managedcli.ClaimLease, error) {
 	switch driver {
 	case "local", "seatbelt", "bwrap":

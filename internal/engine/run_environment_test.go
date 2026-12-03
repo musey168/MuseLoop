@@ -205,7 +205,7 @@ exec sleep 30
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 	workspace := t.TempDir()
-	sb, err := runtime.OpenRemoteSandbox(context.Background(), "env-browser", workspace, domain.SandboxProfile{Driver: domain.SandboxDriverLocal}, runtime.SandboxRequirements{}, runtime.SandboxResources{})
+	sb, err := runtime.OpenRemoteSandbox(context.Background(), "env-browser", workspace, domain.SandboxProfile{Driver: domain.SandboxDriverLocal}, runtime.SandboxRequirements{})
 	if err != nil {
 		t.Fatal(err)
 	}

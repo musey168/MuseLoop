@@ -3,13 +3,9 @@ package runtime
 import (
 	"bufio"
 	"context"
-	"crypto/sha256"
-	"embed"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/http"
 	"os"
 	"os/exec"
@@ -26,15 +22,9 @@ import (
 	"agentflow/internal/domain"
 )
 
-//go:embed browser_assets/Dockerfile browser_assets/entrypoint.sh browser_assets/cdp-relay.mjs
-var browserAssets embed.FS
-
 const (
 	BrowserMCPServerID   = "agentflow-browser"
 	playwrightMCPPackage = "@playwright/mcp@0.0.83"
-	browserMCPPort       = 8931
-	browserRunLabel      = "agentflow.browser.run"
-	browserOwnerLabel    = "agentflow.browser.owner"
 )
 
 // BrowserEnabled lets operators switch the per-run agent browser off with
@@ -61,16 +51,12 @@ func BrowserWantedForExecutor(kind string) bool {
 
 type browserEndpoint struct {
 	Kind      string
-	Container string
 	WebSocket string
 	// Workspace is the host directory a local browser serves file:// from.
 	Workspace string
 }
 
 func (e browserEndpoint) dial(ctx context.Context) (cdpTransport, error) {
-	if e.Kind == "docker" {
-		return dialDockerCDP(ctx, e.Container)
-	}
 	return dialWebSocketCDP(ctx, e.WebSocket)
 }
 
@@ -81,9 +67,8 @@ func BrowserRunning(ctx context.Context, runID string) bool {
 }
 
 // EnsureSandboxBrowser gives the invocation its run browser and returns the
-// MCP server the agent drives it through. A docker sandbox gets a sidecar
-// sharing its network namespace whatever image the user picked; host drivers
-// get a host Chromium. Failures only warn: the node still runs without it.
+// MCP server the agent drives it through: a host Chromium. Failures only warn:
+// the node still runs without it.
 func EnsureSandboxBrowser(ctx context.Context, sb Sandbox, workspace, runID string, sink EventSink) *domain.MCPServerDefinition {
 	if !BrowserEnabled() || strings.TrimSpace(runID) == "" {
 		return nil
@@ -93,8 +78,6 @@ func EnsureSandboxBrowser(ctx context.Context, sb Sandbox, workspace, runID stri
 		err    error
 	)
 	switch inner := unwrapSandbox(sb).(type) {
-	case *dockerSandbox:
-		server, err = inner.ensureBrowser(ctx, runID, sink)
 	case nil:
 		server, err = ensureHostBrowser(ctx, workspace, runID)
 	case *localSandbox:
@@ -149,156 +132,12 @@ func BrowserDeviceScale() string {
 	return "2"
 }
 
-func dockerBrowserContainerName(base string) string { return base + "-browser" }
-
-func configuredBrowserImage() string {
-	if image := strings.TrimSpace(os.Getenv("AGENTFLOW_BROWSER_IMAGE")); image != "" {
-		return image
-	}
-	return strings.TrimSpace(os.Getenv("LOOPFORGE_BROWSER_RELEASE_IMAGE"))
-}
-
-func browserImageName() (string, error) {
-	if image := configuredBrowserImage(); image != "" {
-		return image, nil
-	}
-	h := sha256.New()
-	err := fs.WalkDir(browserAssets, "browser_assets", func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		raw, err := browserAssets.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		fmt.Fprintf(h, "%s\x00%d\x00", path, len(raw))
-		h.Write(raw)
-		return nil
-	})
-	if err != nil {
-		return "", err
-	}
-	return "agentflow-browser-" + hex.EncodeToString(h.Sum(nil))[:16], nil
-}
-
-// EnsureBrowserImage pulls the release sidecar or builds a source checkout's
-// bundled sidecar once per content hash.
-func EnsureBrowserImage(ctx context.Context) (string, error) {
-	image, err := browserImageName()
-	if err != nil {
-		return "", err
-	}
-	if dockerImageExists(ctx, image) {
-		return image, nil
-	}
-	unlock, err := lockDockerImage(ctx, image)
-	if err != nil {
-		return "", err
-	}
-	defer unlock()
-	if dockerImageExists(ctx, image) {
-		return image, nil
-	}
-	if os.Getenv("LOOPFORGE_OFFLINE") == "1" {
-		return "", fmt.Errorf("browser image %q is missing from the offline Docker daemon", image)
-	}
-	if configuredBrowserImage() != "" {
-		if out, err := exec.CommandContext(ctx, "docker", "pull", image).CombinedOutput(); err != nil {
-			return "", fmt.Errorf("docker pull %s: %w: %s", image, err, tailOutput(out))
-		}
-		return image, nil
-	}
-	dir, err := os.MkdirTemp("", "agentflow-browser-build-")
-	if err != nil {
-		return "", err
-	}
-	defer os.RemoveAll(dir)
-	for _, name := range []string{"Dockerfile", "entrypoint.sh", "cdp-relay.mjs"} {
-		raw, err := browserAssets.ReadFile("browser_assets/" + name)
-		if err != nil {
-			return "", err
-		}
-		if err := os.WriteFile(filepath.Join(dir, name), raw, 0o644); err != nil {
-			return "", err
-		}
-	}
-	args := []string{"build", "-t", image}
-	if registry := strings.TrimSpace(os.Getenv("AGENTFLOW_BROWSER_NPM_REGISTRY")); registry != "" {
-		args = append(args, "--build-arg", "NPM_REGISTRY="+registry)
-	}
-	if out, err := exec.CommandContext(ctx, "docker", append(args, dir)...).CombinedOutput(); err != nil {
-		return "", fmt.Errorf("docker build browser image: %w: %s", err, tailOutput(out))
-	}
-	return image, nil
-}
-
 func tailOutput(out []byte) string {
 	text := strings.TrimSpace(string(out))
 	if len(text) > 2000 {
 		text = "…" + text[len(text)-2000:]
 	}
 	return text
-}
-
-func (s *dockerSandbox) ensureBrowser(ctx context.Context, runID string, sink EventSink) (domain.MCPServerDefinition, error) {
-	if err := s.ensureStarted(ctx); err != nil {
-		return domain.MCPServerDefinition{}, err
-	}
-	s.browserMu.Lock()
-	defer s.browserMu.Unlock()
-	image, err := browserImageName()
-	if err != nil {
-		return domain.MCPServerDefinition{}, err
-	}
-	if !dockerImageExists(ctx, image) && sink != nil {
-		sink(domain.TelemetryEvent{Category: "sandbox", Name: "browser.prepare", Phase: "start", Message: "首次准备 Agent 浏览器镜像（Chromium + Playwright MCP），可能需要几分钟"})
-	}
-	buildCtx, cancel := context.WithTimeout(ctx, 15*time.Minute)
-	image, err = EnsureBrowserImage(buildCtx)
-	cancel()
-	if err != nil {
-		return domain.MCPServerDefinition{}, err
-	}
-	name := dockerBrowserContainerName(s.name)
-	out, inspectErr := exec.CommandContext(ctx, "docker", "inspect", "-f", "{{.State.Running}}|{{.Config.Image}}|{{index .Config.Labels \""+browserRunLabel+"\"}}", name).Output()
-	if inspectErr != nil || strings.TrimSpace(string(out)) != "true|"+image+"|"+runID {
-		_ = exec.CommandContext(ctx, "docker", "rm", "-f", name).Run()
-		args := []string{"run", "-d", "--name", name, "--init",
-			"--label", browserRunLabel + "=" + runID, "--label", browserOwnerLabel + "=" + s.name,
-			"--network", "container:" + s.name, "--cap-drop=ALL", "--security-opt", "no-new-privileges",
-			"--shm-size", "512m", "-v", s.workspace + ":/workspace", "-w", "/workspace",
-			"-e", "AGENTFLOW_BROWSER_OUTPUT=/workspace/.agentflow/browser", "-e", "AGENTFLOW_BROWSER_SCALE=" + BrowserDeviceScale(), image}
-		if out, err := exec.CommandContext(ctx, "docker", args...).CombinedOutput(); err != nil {
-			return domain.MCPServerDefinition{}, fmt.Errorf("启动浏览器容器失败: %w: %s", err, tailOutput(out))
-		}
-	}
-	if err := waitDockerBrowserReady(ctx, name); err != nil {
-		logs, _ := exec.Command("docker", "logs", "--tail", "20", name).CombinedOutput()
-		return domain.MCPServerDefinition{}, fmt.Errorf("%w: %s", err, tailOutput(logs))
-	}
-	return domain.MCPServerDefinition{ID: BrowserMCPServerID, Name: "Agent 浏览器", Transport: "http", URL: fmt.Sprintf("http://127.0.0.1:%d/mcp", browserMCPPort)}, nil
-}
-
-func waitDockerBrowserReady(ctx context.Context, name string) error {
-	probe := fmt.Sprintf("fetch('http://127.0.0.1:%d/mcp').then(()=>process.exit(0),()=>process.exit(1))", browserMCPPort)
-	deadline := time.Now().Add(60 * time.Second)
-	for {
-		if exec.CommandContext(ctx, "docker", "exec", name, "node", "-e", probe).Run() == nil {
-			return nil
-		}
-		if time.Now().After(deadline) {
-			return fmt.Errorf("浏览器 MCP 未在 60s 内就绪")
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(500 * time.Millisecond):
-		}
-	}
-}
-
-func removeDockerBrowser(ctx context.Context, base string) {
-	_ = exec.CommandContext(ctx, "docker", "rm", "-f", dockerBrowserContainerName(base)).Run()
 }
 
 // hostBrowser is a Chromium child of this process for drivers that run the
@@ -535,24 +374,13 @@ func FindChromium() (string, error) {
 }
 
 // lookupBrowserEndpoint finds the run browser on this host regardless of
-// which local process started it: host browsers leave an endpoint record,
-// docker sidecars carry the run label.
+// which local process started it: host browsers leave an endpoint record.
 func lookupBrowserEndpoint(ctx context.Context, runID string) (browserEndpoint, bool) {
 	if raw, err := os.ReadFile(filepath.Join(hostBrowserDir(runID), "endpoint.json")); err == nil {
 		var record hostBrowserRecord
 		if json.Unmarshal(raw, &record) == nil && record.PID > 0 && syscall.Kill(record.PID, 0) == nil && hostDevToolsAlive(ctx, record.Port) {
 			return browserEndpoint{Kind: "local", WebSocket: record.WebSocket, Workspace: record.Workspace}, true
 		}
-	}
-	if !dockerAvailable() {
-		return browserEndpoint{}, false
-	}
-	out, err := exec.CommandContext(ctx, "docker", "ps", "--filter", "label="+browserRunLabel+"="+runID, "--format", "{{.Names}}").Output()
-	if err != nil {
-		return browserEndpoint{}, false
-	}
-	for _, name := range strings.Fields(string(out)) {
-		return browserEndpoint{Kind: "docker", Container: name}, true
 	}
 	return browserEndpoint{}, false
 }

@@ -20,7 +20,7 @@ var claudeInstallMu sync.Mutex
 
 // RuntimeCLIDir is the shared directory (AGENTFLOW_RUNTIME_CLI_DIR) holding
 // on-demand CLI installations. It must resolve to the same absolute path for
-// the platform and the host Docker daemon, because sandboxes bind-mount it.
+// the platform and the sandbox that bind-mounts it.
 func RuntimeCLIDir() string {
 	return strings.TrimSpace(os.Getenv("AGENTFLOW_RUNTIME_CLI_DIR"))
 }

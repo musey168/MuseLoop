@@ -71,7 +71,7 @@ func (h *browserHandlers) dispatch(ctx context.Context, run domain.Run, req doma
 		timeout = devServerTimeout
 	}
 	if req.Ensure {
-		// The first browser of a host may still need its sidecar image built.
+		// The first browser of a host may still need its Chromium installed.
 		timeout = 4 * time.Minute
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)

@@ -17,7 +17,7 @@ func TestRunnerWorkspaceRootSettingsOnlyForOwner(t *testing.T) {
 	const onlineID = "owns-workspace-root"
 	for _, runner := range []domain.Runner{
 		{ID: onlineID, OwnerUserID: f.user.ID, RunnerVersion: domain.RunnerVersionWorkspaceRootSettings, Status: domain.RunnerStatusOnline},
-		{ID: "old-runner", OwnerUserID: f.user.ID, RunnerVersion: domain.RunnerVersionPrivilegedSandbox, Status: domain.RunnerStatusOnline},
+		{ID: "old-runner", OwnerUserID: f.user.ID, RunnerVersion: domain.RunnerVersionIntegrate, Status: domain.RunnerStatusOnline},
 		{ID: "offline-runner", OwnerUserID: f.user.ID, RunnerVersion: domain.RunnerVersionWorkspaceRootSettings, Status: domain.RunnerStatusOffline},
 	} {
 		if err := f.s.PutRunner(runner); err != nil {

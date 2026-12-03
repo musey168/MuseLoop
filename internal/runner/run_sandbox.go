@@ -22,8 +22,8 @@ import (
 const runSandboxIdleTTL = 30 * time.Minute
 
 // runSandbox is a sandbox shared by every task of one run with the same
-// sandbox definition, like the persistent per-run container of the cloud
-// path. cleanup_run, the idle reaper or daemon shutdown closes it.
+// sandbox definition. cleanup_run, the idle reaper or daemon shutdown closes
+// it.
 type runSandbox struct {
 	runID    string
 	mu       sync.Mutex
@@ -64,11 +64,10 @@ func (d *Daemon) acquireTaskSandbox(ctx context.Context, task domain.RunnerTask)
 	if task.Sandbox == nil {
 		return nil, nil, fmt.Errorf("frozen run sandbox definition is required")
 	}
-	ctx = runtime.WithPrivilegedSandboxSetting(ctx, d.client.privilegedSandboxSetting)
-	requirements, resources := taskSandboxSpec(task)
-	key, id, shared := runSandboxKey(task, requirements, resources)
+	requirements := taskSandboxSpec(task)
+	key, id, shared := runSandboxKey(task, requirements)
 	if !shared || d.cfg.DisableRunSandboxReuse {
-		sandbox, err := runtime.OpenRemoteSandbox(ctx, task.ID, d.taskWorkspace(task), task.Sandbox.Profile, requirements, resources)
+		sandbox, err := runtime.OpenRemoteSandbox(ctx, task.ID, d.taskWorkspace(task), task.Sandbox.Profile, requirements)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -97,7 +96,7 @@ func (d *Daemon) acquireTaskSandbox(ctx context.Context, task domain.RunnerTask)
 	entry.mu.Lock()
 	defer entry.mu.Unlock()
 	if entry.sandbox == nil {
-		sandbox, err := runtime.OpenRemoteSandbox(ctx, id, d.taskWorkspace(task), task.Sandbox.Profile, requirements, resources)
+		sandbox, err := runtime.OpenRemoteSandbox(ctx, id, d.taskWorkspace(task), task.Sandbox.Profile, requirements)
 		if err != nil {
 			release()
 			return nil, nil, err
@@ -133,7 +132,7 @@ func (d *Daemon) reapIdleRunSandboxes(ctx context.Context, idle time.Duration) {
 }
 
 // closeAllRunSandboxes runs on shutdown: a restarted daemon no longer knows
-// the containers it started.
+// the sandboxes it started.
 func (d *Daemon) closeAllRunSandboxes(ctx context.Context) {
 	d.closeSharedSandboxes(ctx, func(*runSandbox) bool { return true })
 }
@@ -162,10 +161,9 @@ func (d *Daemon) closeSharedSandboxes(ctx context.Context, match func(*runSandbo
 
 // runSandboxKey identifies the shared sandbox of a task that runs in a
 // shared checkout (runs/<run>/workspace). A child LOOP works in its parent's
-// checkout but keeps a sandbox of its own. The id doubles as the container
-// name suffix, so it keeps the runner-owned "rt-" prefix that cleanup_run
-// enumerates.
-func runSandboxKey(task domain.RunnerTask, requirements runtime.SandboxRequirements, resources runtime.SandboxResources) (string, string, bool) {
+// checkout but keeps a sandbox of its own. The id keeps the runner-owned
+// "rt-" prefix that cleanup_run enumerates.
+func runSandboxKey(task domain.RunnerTask, requirements runtime.SandboxRequirements) (string, string, bool) {
 	runID := strings.TrimSpace(task.RunID)
 	if runID == "" || task.Sandbox == nil || !sharedRunWorkspace(task.Workspace) {
 		return "", "", false
@@ -173,8 +171,7 @@ func runSandboxKey(task domain.RunnerTask, requirements runtime.SandboxRequireme
 	spec, err := json.Marshal(struct {
 		Profile      domain.SandboxProfile
 		Requirements runtime.SandboxRequirements
-		Resources    runtime.SandboxResources
-	}{task.Sandbox.Profile, requirements, resources})
+	}{task.Sandbox.Profile, requirements})
 	if err != nil {
 		return "", "", false
 	}
@@ -200,29 +197,19 @@ func containerSafe(v string) string {
 	}, v)
 }
 
-// taskSandboxSpec is the sandbox a task asks for: the provider's CLI needs
-// plus the Dockerfile it carries.
-func taskSandboxSpec(task domain.RunnerTask) (runtime.SandboxRequirements, runtime.SandboxResources) {
-	resources := runtime.SandboxResources{}
-	if task.Sandbox.Dockerfile != nil {
-		resources.Dockerfile = *task.Sandbox.Dockerfile
-	}
-	// Tasks queued before RunnerLoginRelay was added still carry their auth mode.
-	codexLoginRelay := task.Invocation != nil && task.Invocation.CredentialSource == domain.RuntimeAuthLocal &&
-		task.Provider == "codex" && strings.TrimSpace(task.Sandbox.Profile.Driver) == domain.SandboxDriverDocker
+// taskSandboxSpec is the sandbox a task asks for: the provider's CLI needs.
+func taskSandboxSpec(task domain.RunnerTask) runtime.SandboxRequirements {
 	if frozen := task.Sandbox.Requirements; frozen != nil {
 		requirements := runtime.SandboxRequirements{
-			PrivateHome:      frozen.PrivateHome,
-			BunFS:            frozen.BunFS,
-			RunnerLoginRelay: frozen.RunnerLoginRelay || codexLoginRelay,
+			PrivateHome: frozen.PrivateHome,
+			BunFS:       frozen.BunFS,
 		}
 		for _, state := range frozen.CLIStates {
 			requirements.CLIStates = append(requirements.CLIStates, runtime.CLIStateRequirement{Directory: state.Directory, Files: append([]string(nil), state.Files...)})
 		}
-		return requirements, resources
+		return requirements
 	}
 	requirements := runtime.ProviderRequirements(task.Provider)
-	requirements.RunnerLoginRelay = codexLoginRelay
 	if task.Invocation != nil && task.Invocation.CredentialSource != domain.RuntimeAuthPersonal {
 		switch task.Provider {
 		case "codex":
@@ -233,18 +220,18 @@ func taskSandboxSpec(task domain.RunnerTask) (runtime.SandboxRequirements, runti
 			requirements.CLIStates = []runtime.CLIStateRequirement{{Directory: ".codebuddy", Files: []string{".codebuddy.json"}}}
 		}
 	}
-	return requirements, resources
+	return requirements
 }
 
 // acquireExistingTaskSandbox takes a reference only to an existing matching
-// shared environment. Status readers must never create a replacement container
+// shared environment. Status readers must never create a replacement sandbox
 // while an agent still owns the previous workspace generation.
 func (d *Daemon) acquireExistingTaskSandbox(task domain.RunnerTask) (runtime.Sandbox, func()) {
 	if task.Sandbox == nil || d.cfg.DisableRunSandboxReuse {
 		return nil, nil
 	}
-	requirements, resources := taskSandboxSpec(task)
-	key, _, shared := runSandboxKey(task, requirements, resources)
+	requirements := taskSandboxSpec(task)
+	key, _, shared := runSandboxKey(task, requirements)
 	if !shared {
 		return nil, nil
 	}

@@ -18,16 +18,12 @@ const gateMCPServerID = "agentflow-gate"
 
 var gateMCPBuildMu sync.Mutex
 
-func materializeGateMCP(workspace, configRoot, binaryRel, resultPath, driver string) (domain.MCPServerDefinition, error) {
+func materializeGateMCP(workspace, configRoot, binaryRel, resultPath string) (domain.MCPServerDefinition, error) {
 	resultPath = filepath.ToSlash(filepath.Clean(strings.TrimSpace(resultPath)))
 	if resultPath == "." || filepath.IsAbs(resultPath) || resultPath == ".." || strings.HasPrefix(resultPath, "../") {
 		return domain.MCPServerDefinition{}, fmt.Errorf("invalid gate result path %q", resultPath)
 	}
-	targetOS := goruntime.GOOS
-	if strings.EqualFold(strings.TrimSpace(driver), "docker") {
-		targetOS = "linux"
-	}
-	source, err := resolveGateMCPBinary(targetOS, goruntime.GOARCH)
+	source, err := resolveGateMCPBinary(goruntime.GOOS, goruntime.GOARCH)
 	if err != nil {
 		return domain.MCPServerDefinition{}, err
 	}

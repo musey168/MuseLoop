@@ -570,7 +570,7 @@ func TestAgentAPIOnlyAcceptsBuiltInCLIs(t *testing.T) {
 	}
 }
 
-func TestSandboxAPIStoresItsDockerfileAndInstall(t *testing.T) {
+func TestSandboxAPIRejectsRemovedDrivers(t *testing.T) {
 	root := t.TempDir()
 	s, err := repo.OpenTest()
 	if err != nil {
@@ -580,15 +580,7 @@ func TestSandboxAPIStoresItsDockerfileAndInstall(t *testing.T) {
 	h := New(s, engine.New(s, runtime.NewManager(filepath.Join(root, "workspaces"))), tracker.NewService(), "", "")
 
 	requestJSON[map[string]string](t, h, http.MethodPut, "/api/sandboxes", map[string]any{"id": "container-new", "name": "Container", "projectId": "platform", "driver": "docker"}, http.StatusBadRequest)
-	requestJSON[map[string]string](t, h, http.MethodPut, "/api/sandboxes", map[string]any{"id": "container-new", "name": "Container", "projectId": "platform", "driver": "docker", "dockerfile": map[string]any{"content": " "}}, http.StatusBadRequest)
-	saved := requestJSON[map[string]bool](t, h, http.MethodPut, "/api/sandboxes", map[string]any{"id": "container-new", "name": "Container", "projectId": "platform", "driver": "docker", "dockerfile": map[string]any{"content": "FROM debian:bookworm-slim", "files": map[string]string{"etc/a": "x"}}}, http.StatusOK)
-	if !saved["ok"] {
-		t.Fatalf("sandbox save = %+v", saved)
-	}
-	profile, ok := s.Sandbox("container-new")
-	if !ok || profile.Dockerfile == nil || profile.Dockerfile.Content != "FROM debian:bookworm-slim" || profile.Dockerfile.Files["etc/a"] != "x" {
-		t.Fatalf("docker sandbox should store its Dockerfile: %+v", profile)
-	}
+	requestJSON[map[string]string](t, h, http.MethodPut, "/api/sandboxes", map[string]any{"id": "container-new", "name": "Container", "projectId": "platform", "driver": "docker", "dockerfile": map[string]any{"content": "FROM debian:bookworm-slim", "files": map[string]string{"etc/a": "x"}}}, http.StatusBadRequest)
 	requestJSON[map[string]bool](t, h, http.MethodPut, "/api/sandboxes", map[string]any{"id": "php8-test", "name": "PHP 8 test", "projectId": "platform", "driver": "native", "environment": map[string]string{"PHP_VERSION": "8.3.0"}}, http.StatusOK)
 	if profile, ok := s.Sandbox("php8-test"); !ok || profile.Environment["PHP_VERSION"] != "8.3.0" {
 		t.Fatalf("native sandbox should store its variables: %+v", profile)

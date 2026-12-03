@@ -183,9 +183,6 @@ func (e *Engine) PreflightSOPDefinition(ctx context.Context, wf domain.WorkflowD
 	}
 	out.AutoSandbox = wf.AutoSelectSandbox
 	out.Sandbox = cmp.Or(profile.Name, profile.ID)
-	if _, err := resolveSandbox(profile); err != nil {
-		return out, err
-	}
 	if autoAssign {
 		out.Machine = cmp.Or(candidates[0].runner.Name, candidates[0].runner.ID, "平台服务端")
 		ec = candidates[0].bind(ec)
@@ -204,20 +201,14 @@ func (e *Engine) PreflightSOPDefinition(ctx context.Context, wf domain.WorkflowD
 		if !found || runner.Status != domain.RunnerStatusOnline {
 			return out, fmt.Errorf("所选执行机器当前离线，请上线后重试或切换执行机器")
 		}
-		if profile.Driver != domain.SandboxDriverDocker && !runner.SupportsNativeSandbox(profile.Driver) {
+		if !runner.SupportsNativeSandbox(profile.Driver) {
 			return out, fmt.Errorf("所选执行机器不支持沙箱「%s」", out.Sandbox)
 		}
 	} else {
 		out.Target = "cloud"
-		if e.executes() && profile.Driver == domain.SandboxDriverDocker && !runtime.DockerReady() {
-			return out, fmt.Errorf("平台当前无法连接 Docker，请修复执行环境或选择其他沙箱")
-		}
-		if e.executes() && profile.Driver != domain.SandboxDriverDocker && !runtime.NativeSandboxAvailable(profile.Driver) {
+		if e.executes() && !runtime.NativeSandboxAvailable(profile.Driver) {
 			return out, fmt.Errorf("平台当前不支持沙箱「%s」", out.Sandbox)
 		}
-	}
-	if err := e.requireRunnerSandboxVersion(ec.ExecutionRunnerID, profile); err != nil {
-		return out, err
 	}
 	if err := e.requireProjectCredentialRunner(wf, ec.ExecutionRunnerID); err != nil {
 		return out, err

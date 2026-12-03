@@ -54,7 +54,7 @@ func TestCatalogRepositoryAgentAndAssetBranches(t *testing.T) {
 		{http.MethodGet, "/api/skills?projectId=cvb-cat", nil, 200},
 
 		{http.MethodPut, "/api/sandboxes", map[string]any{"id": "cvb-box-bad", "name": "Box", "projectId": "cvb-cat", "driver": "docker"}, 400},
-		{http.MethodPut, "/api/sandboxes", map[string]any{"id": "cvb-box", "name": "Box", "projectId": "cvb-cat", "driver": "docker", "dockerfile": map[string]any{"content": "FROM scratch"}, "install": map[string]any{"script": "true"}}, 200},
+		{http.MethodPut, "/api/sandboxes", map[string]any{"id": "cvb-box", "name": "Box", "projectId": "cvb-cat", "driver": "docker", "dockerfile": map[string]any{"content": "FROM scratch"}, "install": map[string]any{"script": "true"}}, 400},
 		{http.MethodPut, "/api/sandboxes", map[string]any{"id": "cvb-native", "name": "Native", "projectId": "cvb-cat", "driver": "native", "install": map[string]any{"script": "true"}}, 200},
 		{http.MethodGet, "/api/sandboxes?projectId=cvb-cat", nil, 200},
 		{http.MethodDelete, "/api/sandboxes?id=cvb-native", nil, 204},
@@ -289,7 +289,7 @@ func TestCatalogDirectEnvironmentBranches(t *testing.T) {
 
 	box := domain.SandboxProfile{
 		ID: "cvb-shared-box", Name: "Shared box", ProjectID: "cvb-env-a", Shared: true,
-		Driver: "docker", Dockerfile: &domain.SandboxDockerfile{Content: "FROM scratch"},
+		Driver: domain.SandboxDriverNative,
 	}
 	if err := f.s.PutSandbox(box); err != nil {
 		t.Fatal(err)
@@ -374,7 +374,7 @@ func TestCatalogMoreHTTPBranches(t *testing.T) {
 		{http.MethodPut, "/api/rules", map[string]any{"id": "cvb-http-rule", "name": "Moved", "projectId": "cvb-http-b"}, http.StatusConflict},
 		{http.MethodPut, "/api/skills", map[string]any{"id": "cvb-http-skill", "name": "Moved", "projectId": "cvb-http-b"}, http.StatusConflict},
 		{http.MethodPut, "/api/sandboxes", map[string]any{"id": "bad", "name": "Bad", "projectId": "missing"}, http.StatusBadRequest},
-		{http.MethodDelete, "/api/sandboxes?id=" + repo.GenericDockerSandboxID, nil, http.StatusConflict},
+		{http.MethodDelete, "/api/sandboxes?id=" + repo.GenericSandboxID, nil, http.StatusConflict},
 		{http.MethodGet, "/api/executors", nil, http.StatusOK},
 	}
 	for _, tc := range cases {

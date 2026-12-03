@@ -23,25 +23,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Command-level workspace tests run against a disposable Docker sandbox.
-func hostConversationWorkspace(t *testing.T) {
-	t.Helper()
-	if os.Getenv("AGENTFLOW_TEST_DOCKER") != "1" {
-		t.Skip("set AGENTFLOW_TEST_DOCKER=1 for real Docker workspace tests")
-	}
-}
-func configureConversationSandbox(t *testing.T, h *assistantHandlers) {
-	t.Helper()
-	if os.Getenv("AGENTFLOW_TEST_DOCKER") == "1" {
-		sandbox := repo.GenericDockerSandbox()
-		sandbox.Dockerfile = &domain.SandboxDockerfile{Content: "FROM alpine:3.20\nRUN apk add --no-cache bash git coreutils && adduser -D -u 1000 user_00\nWORKDIR /workspace\n"}
-		err := h.repo.PutSandbox(sandbox)
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-}
-
 func TestConversationWorkspaceToolsForAllProjectParticipants(t *testing.T) {
 	names := func(s *AgentToolSession) string {
 		var out []string
@@ -98,9 +79,7 @@ func gitRepo(t *testing.T) string {
 }
 
 func TestConversationWorkspaceOpensBindsAndIsReused(t *testing.T) {
-	hostConversationWorkspace(t)
 	h, owner := workbenchFixture(t)
-	configureConversationSandbox(t, h)
 	if err := h.repo.PutUser(domain.User{LoginName: "viewer"}); err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +126,7 @@ func TestConversationWorkspaceOpensBindsAndIsReused(t *testing.T) {
 		t.Fatalf("open result = %s (%v)", raw, err)
 	}
 	run, _ := h.repo.RunState(opened.RunID)
-	if !run.IsWorkspace() || run.ExecutionContext.ResponsibleUserID != owner.ID || len(run.RepositoryContexts()) != 0 || run.WorkflowSnapshot.SandboxProfileID != repo.GenericDockerSandboxID {
+	if !run.IsWorkspace() || run.ExecutionContext.ResponsibleUserID != owner.ID || len(run.RepositoryContexts()) != 0 || run.WorkflowSnapshot.SandboxProfileID != repo.GenericSandboxID {
 		t.Fatalf("workspace run = %+v", run)
 	}
 	if saved, _ := h.repo.AssistantSession(owner.ID, "chat-1"); saved.WorkspaceRunID != opened.RunID || saved.RunID != "" {
@@ -211,9 +190,7 @@ func fakeRunnerConnection(t *testing.T, hub *runnerControlHub, runnerID string, 
 // On a cloud runner the checkout only exists after a prepare request. Opening
 // a workspace in a fresh chat used to list a directory that did not exist yet.
 func TestConversationWorkspaceOpenPreparesRunnerCheckout(t *testing.T) {
-	hostConversationWorkspace(t)
 	h, owner := workbenchFixture(t)
-	configureConversationSandbox(t, h)
 	if err := h.repo.PutRepository(domain.Repository{ID: "repo-web", ProjectID: "workbench", Name: "web", CloneURL: "https://git.example.com/team/web.git", DefaultBranch: "main"}); err != nil {
 		t.Fatal(err)
 	}
@@ -273,9 +250,7 @@ func TestConversationWorkspaceOpenPreparesRunnerCheckout(t *testing.T) {
 // else can reach that run, so it would otherwise stay in the run list as an
 // idle free collaboration task for every deleted chat.
 func TestDeletingConversationRemovesItsWorkspace(t *testing.T) {
-	hostConversationWorkspace(t)
 	h, owner := workbenchFixture(t)
-	configureConversationSandbox(t, h)
 	if err := h.repo.PutRepository(domain.Repository{ID: "repo-web", ProjectID: "workbench", Name: "web", LocalPath: gitRepo(t), DefaultBranch: "main"}); err != nil {
 		t.Fatal(err)
 	}
@@ -361,17 +336,17 @@ func TestConversationWorkspaceFallsBackToGenericDocker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := run.WorkflowSnapshot.SandboxProfileID; got != repo.GenericDockerSandboxID {
+	if got := run.WorkflowSnapshot.SandboxProfileID; got != repo.GenericSandboxID {
 		t.Fatalf("workspace run sandbox = %q", got)
 	}
 }
 
-// altConversationSandbox adds a second Docker environment, so a conversation
-// can switch to a new workspace.
+// altConversationSandbox adds a second environment, so a conversation can
+// switch to a new workspace.
 func altConversationSandbox(t *testing.T, h *assistantHandlers) string {
 	t.Helper()
-	if err := h.repo.PutSandbox(domain.SandboxProfile{ID: "alt-docker", Name: "Alt", Shared: true, Driver: domain.SandboxDriverDocker, Dockerfile: repo.GenericDockerSandbox().Dockerfile}); err != nil {
+	if err := h.repo.PutSandbox(domain.SandboxProfile{ID: "alt-box", Name: "Alt", Shared: true, Driver: domain.SandboxDriverNative}); err != nil {
 		t.Fatal(err)
 	}
-	return "alt-docker"
+	return "alt-box"
 }

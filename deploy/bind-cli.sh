@@ -25,7 +25,7 @@
 #   --uninstall            卸载：通知平台注销机器、停止服务、删除 Runner 安装目录
 #
 # 默认直接从平台下载对应 OS/架构的二进制（由服务端 /runners/agentflow-runner 分发）。
-# 脚本安装 agentflow-runner 和跨沙箱 Git/MCP、Gate MCP helper、写配置并启动
+# 脚本安装 agentflow-runner 和 Gate MCP helper、写配置并启动
 # daemon。Runner 仅主动连接平台，不开放任何入站端口。
 
 set -euo pipefail
@@ -373,7 +373,7 @@ macos_runner_arches() {
     *) printf '%s\n' "$ARCH"; return ;;
   esac
   # A fat header is eight bytes. Bound the read to the architecture table
-  # and accept only the CPU types for which we distribute Linux companions.
+  # and accept only the CPU types we distribute.
   arches=$(LC_ALL=C od -An -v -t u1 -N 4104 "$1" |
     awk -v stride="$entry_size" -v little="$little" '
       { for (i = 1; i <= NF; i++) bytes[count++] = $i }
@@ -473,25 +473,6 @@ if [[ "$UNINSTALL" == "1" ]]; then
       info "已移除 systemd 服务"
     fi
   fi
-  # 回收异常退出时可能遗留的 runner 专属容器和临时镜像。名称严格
-  # 限定为 agentflow-rt-*，不会碰同机控制面或用户自己的容器。
-  if command -v docker >/dev/null 2>&1; then
-    while IFS= read -r container; do
-      [[ -n "$container" ]] || continue
-      docker rm -f "$container" >/dev/null 2>&1 || true
-    done < <(docker ps -aq --filter 'name=^/agentflow-rt-' 2>/dev/null || true)
-    while IFS= read -r image; do
-      [[ -n "$image" ]] || continue
-      docker rmi -f "$image" >/dev/null 2>&1 || true
-    done < <(docker images --format '{{.Repository}}' 2>/dev/null | awk '/^agentflow-tmp-rt-/' || true)
-    info "已清理 runner Docker 沙箱和临时镜像"
-  fi
-  if [[ "$OS" == "darwin" ]]; then
-    read -r -a runner_arches <<< "$(macos_runner_arches "$BINARY")"
-    for runner_arch in "${runner_arches[@]}"; do
-      rm -f "${BIN_DIR}/agentflow-runner-linux-${runner_arch}"
-    done
-  fi
   rm -f "$BINARY"
   rm -f "${BIN_DIR}"/agentflow-gate-mcp-darwin-amd64 \
     "${BIN_DIR}"/agentflow-gate-mcp-darwin-arm64 \
@@ -543,7 +524,7 @@ for cli in claude codex codebuddy; do
 done
 
 # ---------- 0.5 Agent 浏览器 ----------
-# docker 沙箱自带浏览器 sidecar；本机执行（runner/local/seatbelt）需要宿主 Chromium。
+# 浏览器工具在本机执行，需要宿主 Chromium。
 find_chromium() {
   local name path
   for name in chromium chromium-browser google-chrome-stable google-chrome; do
@@ -573,7 +554,7 @@ case "$(printf '%s' "${AGENTFLOW_BROWSER:-}" | tr '[:upper:]' '[:lower:]')" in
       if CHROMIUM_PATH="$(find_chromium)"; then
         info "  已安装 Chromium: ${CHROMIUM_PATH}"
       else
-        echo "[bind-cli] 提示: Chromium 安装失败，本机执行的任务将没有浏览器工具（docker 沙箱不受影响）" >&2
+        echo "[bind-cli] 提示: Chromium 安装失败，本机执行的任务将没有浏览器工具" >&2
       fi
     else
       echo "[bind-cli] 提示: 未找到 Chromium 且无 npx，本机执行的任务将没有浏览器工具；安装 Chrome 后重新执行本脚本即可" >&2
@@ -638,101 +619,6 @@ stage_runner_binary() {
   [[ -s "$TEMP_BINARY" ]] || fail "下载或构建的 runner 二进制为空"
 }
 
-is_linux_runner_binary() {
-  local binary="$1" machine size layout offset table_size
-  case "${2:-$ARCH}" in
-    amd64) machine=62 ;;
-    arm64) machine=183 ;;
-    *) return 1 ;;
-  esac
-  size=$(wc -c < "$binary") || return 1
-  local decode_bytes='
-    { for (i = 1; i <= NF; i++) bytes[count++] = $i }
-    function little_endian(offset, width,   i, value) {
-      for (i = width - 1; i >= 0; i--) value = 256 * value + bytes[offset + i]
-      return value
-    }'
-  # ELF64 starts with 64 bytes, followed by a table of 56-byte program headers.
-  layout=$(LC_ALL=C od -An -v -t u1 -N 64 "$binary" |
-    awk -v machine="$machine" -v size="$size" "$decode_bytes"'
-      END {
-        if (count != 64 || bytes[0] != 127 || bytes[1] != 69 ||
-            bytes[2] != 76 || bytes[3] != 70 || bytes[4] != 2 ||
-            bytes[5] != 1 || bytes[6] != 1 || (bytes[7] != 0 && bytes[7] != 3)) exit 1
-        type = little_endian(16, 2)
-        offset = little_endian(32, 8)
-        num = little_endian(56, 2)
-        if ((type != 2 && type != 3) || little_endian(18, 2) != machine ||
-            little_endian(54, 2) != 56 || num == 0 || num * 56 > 65536 ||
-            offset < 64 || num * 56 > size - offset) exit 1
-        printf "%.0f %d\n", offset, num * 56
-      }') || return 1
-  read -r offset table_size <<< "$layout"
-  # The header can be valid even when the server only has part of the file.
-  LC_ALL=C od -An -v -t u1 -j "$offset" -N "$table_size" "$binary" |
-    awk -v size="$size" -v table_size="$table_size" "$decode_bytes"'
-      END {
-        if (count != table_size) exit 1
-        for (header = 0; header < count; header += 56) {
-          type = little_endian(header, 4)
-          flags = little_endian(header + 4, 4)
-          offset = little_endian(header + 8, 8)
-          file_size = little_endian(header + 32, 8)
-          if (type != 0 && file_size > 0 && (offset > size || file_size > size - offset)) exit 1
-          if (type != 1) continue
-          if (file_size > little_endian(header + 40, 8)) exit 1
-          if (file_size > 0 && flags % 2 == 1) executable = 1
-        }
-        if (!executable) exit 1
-      }'
-}
-
-is_usable_docker_runner_helper() {
-  # The runtime copies the source into the sandbox with executable mode.
-  [[ -r "$1" && -f "$1" ]] || return 1
-  # A custom installer may also provide an executable script wrapper.
-  [[ "$(LC_ALL=C od -An -v -t x1 -N 2 "$1" | tr -d '[:space:]')" == 2321 ]] ||
-    is_linux_runner_binary "$1" "${2:-$ARCH}"
-}
-
-stage_docker_runner_binary() {
-  local source="${SOURCE_DIR:-$PWD}"
-  if [[ -n "$RUNNER_BUILD_SOURCE" ]]; then
-    build_runner_binary linux "$RUNNER_BUILD_SOURCE" && is_linux_runner_binary "$TEMP_BINARY"
-    return
-  fi
-  if download_runner_binary linux && is_linux_runner_binary "$TEMP_BINARY"; then
-    return 0
-  fi
-  [[ -d "$source/cmd/agentflow-runner" ]] && command -v go >/dev/null 2>&1 &&
-    build_runner_binary linux "$source" && is_linux_runner_binary "$TEMP_BINARY"
-}
-
-install_docker_runner_binary() {
-  # A custom host runner may have a matching helper managed by its installer.
-  # A per-OS download URL can replace the helper when it is the selected source.
-  if [[ -n "$LOCAL_BINARY" || -n "$RUNNER_BUILD_SOURCE" ||
-        ( "$DOWNLOAD_URL" != *"{os}"* && ( -n "$DOWNLOAD_URL" || -n "$SOURCE_DIR" ) ) ]] &&
-      is_usable_docker_runner_helper "$DOCKER_RUNNER_BINARY"; then
-    info "保留自定义 Runner 的 Linux Git/MCP helper：${DOCKER_RUNNER_BINARY}"
-    return
-  fi
-  local helper_dir
-  helper_dir=$(dirname "$DOCKER_RUNNER_BINARY")
-  if [[ -d "$DOCKER_RUNNER_BINARY" || "$DOCKER_RUNNER_BINARY" -ef "$BINARY" ]] ||
-     ! mkdir -p "$helper_dir" || ! TEMP_BINARY=$(mktemp "${helper_dir}/.agentflow-runner.XXXXXX"); then
-    warn "无法准备 Linux Git/MCP helper 的安装位置：${DOCKER_RUNNER_BINARY}"
-    return
-  fi
-  if stage_docker_runner_binary; then
-    publish_runner_binary "$DOCKER_RUNNER_BINARY"
-    return
-  fi
-  rm -f "$TEMP_BINARY"
-  TEMP_BINARY=""
-  warn "无法获取有效的 Linux/${ARCH} Git/MCP helper，Docker 工作区需要该文件：${DOCKER_RUNNER_BINARY}"
-}
-
 TEMP_BINARY=""
 STAGED_RUNNER=""
 trap '[[ -z "$TEMP_BINARY" ]] || rm -f "$TEMP_BINARY"; [[ -z "$STAGED_RUNNER" ]] || rm -f "$STAGED_RUNNER"' EXIT
@@ -740,110 +626,9 @@ stage_runner_binary
 STAGED_RUNNER="$TEMP_BINARY"
 TEMP_BINARY=""
 
-saved_runner_binary_pattern() {
-  awk 'sub(/^AGENTFLOW_RUNNER_BINARY=/, "") { print; exit }' "$ENV_FILE"
-}
-
-normalize_runner_binary_pattern() {
-  local pattern="$1" working_dir="$2"
-  # Keep the template expansion in sync with runtime.DockerRunnerHelperPath.
-  pattern="${pattern#"${pattern%%[![:space:]]*}"}"
-  pattern="${pattern%"${pattern##*[![:space:]]}"}"
-  if [[ "$pattern" == *"{os}"* && "$pattern" != /* ]]; then
-    pattern="${working_dir%/}/$pattern"
-  fi
-  printf '%s\n' "$pattern"
-}
-
-installed_macos_runner_binary_pattern() {
-  local pattern working_dir
-  if [[ -f "$PLIST" ]] &&
-     pattern=$(/usr/bin/plutil -extract EnvironmentVariables.AGENTFLOW_RUNNER_BINARY raw "$PLIST" 2>/dev/null); then
-    working_dir=$(/usr/bin/plutil -extract WorkingDirectory raw "$PLIST" 2>/dev/null) || working_dir="/"
-    normalize_runner_binary_pattern "$pattern" "${working_dir:-/}"
-  else
-    pattern=$(saved_runner_binary_pattern)
-    normalize_runner_binary_pattern "$pattern" "$PWD"
-  fi
-}
-
-configure_macos_docker_runner_helper() {
-  local pattern
-  pattern=$(normalize_runner_binary_pattern "${AGENTFLOW_RUNNER_BINARY-$1}" "$PWD")
-  if [[ "${#runner_arches[@]}" -gt 1 && "$pattern" == *"{os}"* && "$pattern" != *"{arch}"* ]]; then
-    fail "通用 macOS Runner 需要为每种架构安装 Linux Git/MCP helper，请在 AGENTFLOW_RUNNER_BINARY 中添加 {arch}"
-  fi
-  export AGENTFLOW_RUNNER_BINARY="$pattern"
-}
-
-macos_docker_runner_helper_path() {
-  local target_arch="$1" pattern="$2" target="${BIN_DIR}/agentflow-runner-linux-${1}"
-  if [[ "$pattern" == *"{os}"* ]]; then
-    target="${pattern//\{os\}/linux}"
-    target="${target//\{arch\}/$target_arch}"
-  fi
-  printf '%s\n' "$target"
-}
-
-canonical_helper_target() {
-  local target="$1" dir
-  dir=$(dirname "$target")
-  (mkdir -p "$dir" && cd -P "$dir" && printf '%s/%s\n' "$PWD" "${target##*/}")
-}
-
-check_macos_helper_paths() {
-  local host_target target resolved runner_arch previous_target="" previous_resolved=""
-  host_target=$(canonical_helper_target "$BINARY")
-  for runner_arch in "${runner_arches[@]}"; do
-    target=$(macos_docker_runner_helper_path "$runner_arch" "$AGENTFLOW_RUNNER_BINARY")
-    # Compare physical parents even on fresh installs, where -ef cannot
-    # compare inodes yet. Unavailable helper destinations are warned about
-    # by the installer when it tries to stage the companion.
-    resolved=$(canonical_helper_target "$target" 2>/dev/null) || resolved=""
-    if [[ "$target" -ef "$BINARY" ]] || [[ -n "$resolved" && "$resolved" == "$host_target" ]]; then
-      fail "Linux Git/MCP helper 路径与 macOS Runner 相同：${target}"
-    fi
-    if [[ -n "$previous_target" && "$target" -ef "$previous_target" ]] ||
-       [[ -n "$resolved" && "$resolved" == "$previous_resolved" ]]; then
-      fail "两种架构的 Linux Git/MCP helper 路径相同，请使用独立的架构目录"
-    fi
-    previous_target="$target"
-    previous_resolved="$resolved"
-  done
-}
-
-save_runner_binary_pattern() {
-  [[ "$(saved_runner_binary_pattern)" != "$AGENTFLOW_RUNNER_BINARY" ]] || return 0
-  local tmp
-  tmp=$(mktemp "${RUNNER_HOME}/.env.XXXXXX")
-  if ! { sed '/^AGENTFLOW_RUNNER_BINARY=/d' "$ENV_FILE" &&
-         printf 'AGENTFLOW_RUNNER_BINARY=%s\n' "$AGENTFLOW_RUNNER_BINARY"; } > "$tmp" ||
-     ! mv -f "$tmp" "$ENV_FILE"; then
-    rm -f "$tmp"
-    fail "无法保存 Git/MCP helper 路径配置"
-  fi
-}
-
 if [[ "$OS" == "darwin" ]]; then
   read -r -a runner_arches <<< "$(macos_runner_arches "$STAGED_RUNNER")"
   required_arch="${runner_arches[0]}"
-  previous_pattern=""
-  require_replacement_helper=0
-  if [[ "$UPGRADE" == "1" ]]; then
-    previous_pattern=$(installed_macos_runner_binary_pattern)
-    read -r -a previous_arches <<< "$(macos_runner_arches "$BINARY")"
-    # The old universal binary may be running its Intel slice under Rosetta.
-    for previous_arch in "${previous_arches[@]}"; do
-      previous_helper=$(macos_docker_runner_helper_path "$previous_arch" "$previous_pattern")
-      if [[ ! "$previous_helper" -ef "$BINARY" ]] &&
-         is_usable_docker_runner_helper "$previous_helper" "$previous_arch"; then
-        require_replacement_helper=1
-        break
-      fi
-    done
-  fi
-  configure_macos_docker_runner_helper "$previous_pattern"
-  check_macos_helper_paths
 fi
 
 install_gate_binary() {
@@ -877,19 +662,12 @@ install_gate_binary() {
   fi
 }
 
-# Install the primary slice's companions before touching the optional slice.
+# Install the primary slice's companion before touching the optional slice.
 if [[ "$OS" == "darwin" ]]; then
   for ARCH in "${runner_arches[@]}"; do
-    DOCKER_RUNNER_BINARY=$(macos_docker_runner_helper_path "$ARCH" "$AGENTFLOW_RUNNER_BINARY")
     optional_gate=0
     [[ "$ARCH" == "$required_arch" ]] || optional_gate=1
     install_gate_binary darwin "$optional_gate"
-    install_gate_binary linux "$optional_gate"
-    install_docker_runner_binary
-    if [[ "$ARCH" == "$required_arch" && "$require_replacement_helper" == "1" ]] &&
-       ! is_usable_docker_runner_helper "$DOCKER_RUNNER_BINARY"; then
-      fail "缺少升级所需的 Linux/${ARCH} Git/MCP helper（${DOCKER_RUNNER_BINARY}），已保留当前 Runner 和服务"
-    fi
   done
 else
   install_gate_binary "$OS"
@@ -900,9 +678,6 @@ STAGED_RUNNER=""
 publish_runner_binary "$BINARY"
 
 if [[ "$UPGRADE" == "1" ]]; then
-  if [[ "$OS" == "darwin" ]]; then
-    save_runner_binary_pattern
-  fi
   if [[ "$OS" == "darwin" && -f "$PLIST" ]]; then
     if [[ "$AUTO_UPDATE" == "0" ]]; then
       arg_count=$(/usr/bin/plutil -extract ProgramArguments raw -expect array "$PLIST")
@@ -911,12 +686,8 @@ if [[ "$UPGRADE" == "1" ]]; then
         /usr/bin/plutil -insert ProgramArguments -string -auto-update=false -append "$PLIST"
       fi
     fi
-    if [[ "$AGENTFLOW_RUNNER_BINARY" == *"{os}"* ]]; then
-      if ! /usr/bin/plutil -type EnvironmentVariables "$PLIST" >/dev/null 2>&1; then
-        /usr/bin/plutil -insert EnvironmentVariables -dictionary "$PLIST"
-      fi
-      /usr/bin/plutil -replace EnvironmentVariables.AGENTFLOW_RUNNER_BINARY -string "$AGENTFLOW_RUNNER_BINARY" "$PLIST"
-    elif /usr/bin/plutil -type EnvironmentVariables.AGENTFLOW_RUNNER_BINARY "$PLIST" >/dev/null 2>&1; then
+    # 旧版本写入的容器 helper 路径不再使用。
+    if /usr/bin/plutil -type EnvironmentVariables.AGENTFLOW_RUNNER_BINARY "$PLIST" >/dev/null 2>&1; then
       /usr/bin/plutil -remove EnvironmentVariables.AGENTFLOW_RUNNER_BINARY "$PLIST"
     fi
     launchctl unload "$PLIST"
@@ -943,7 +714,6 @@ AGENTFLOW_RUNNER_BOOTSTRAP_TOKEN=${TOKEN}
 AGENTFLOW_RUNNER_NAME=${NAME:-$(hostname)}
 AGENTFLOW_RUNNER_CONCURRENCY=${CONCURRENCY}
 AGENTFLOW_GATE_MCP_BINARY=${GATE_BINARY_PATTERN}
-AGENTFLOW_RUNNER_BINARY=${AGENTFLOW_RUNNER_BINARY:-}
 EOF
 if [[ -n "$WORKSPACE_ROOT" ]]; then
   printf 'AGENTFLOW_RUNNER_WORKSPACE=%s\n' "$WORKSPACE_ROOT" >> "$ENV_FILE"
@@ -974,9 +744,6 @@ USER_PATH="${PATH}"
 if [[ "$NO_START" == "1" ]]; then
   info "已完成安装与配置（--no-start，未启动）。手动启动："
   runner_command=""
-  if [[ "${AGENTFLOW_RUNNER_BINARY:-}" == *"{os}"* ]]; then
-    runner_command="AGENTFLOW_RUNNER_BINARY=$(shell_quote "$AGENTFLOW_RUNNER_BINARY") "
-  fi
   for arg in "${RUNNER_LAUNCH[@]}" "${RUN_ARGS[@]}"; do
     runner_command+="$(shell_quote "$arg") "
   done
@@ -998,7 +765,6 @@ EOF
   <key>EnvironmentVariables</key><dict>
     <key>PATH</key><string>$(xml_escape "$USER_PATH")</string>
     <key>AGENTFLOW_GATE_MCP_BINARY</key><string>$(xml_escape "$GATE_BINARY_PATTERN")</string>
-    <key>AGENTFLOW_RUNNER_BINARY</key><string>$(xml_escape "$AGENTFLOW_RUNNER_BINARY")</string>
   </dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>

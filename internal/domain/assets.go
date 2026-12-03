@@ -3,7 +3,6 @@ package domain
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 	"path/filepath"
 	"strings"
 	"time"
@@ -118,22 +117,6 @@ type AgentAssetBundle struct {
 	MCPFiles   map[string]map[string][]byte `json:"mcpFiles,omitempty"`
 }
 
-// DockerfileDefinition is the build recipe a runner spec carries for a docker
-// sandbox, derived from the profile's Dockerfile (ID and Name are the
-// sandbox's). The runtime materializes a temporary build context from it at
-// sandbox initialization. Run snapshots frozen before the recipe moved into
-// the sandbox carry the former catalog fields.
-type DockerfileDefinition struct {
-	ID          string            `json:"id"`
-	Name        string            `json:"name"`
-	ProjectID   string            `json:"projectId,omitempty"`
-	Shared      bool              `json:"shared,omitempty"`
-	Description string            `json:"description"`
-	Content     string            `json:"content"`
-	Files       map[string]string `json:"files,omitempty"`
-	UpdatedAt   time.Time         `json:"updatedAt"`
-}
-
 type SandboxProfile struct {
 	ID              string            `json:"id"`
 	Name            string            `json:"name"`
@@ -141,139 +124,52 @@ type SandboxProfile struct {
 	Toolchain       string            `json:"toolchain,omitempty"`
 	ProjectID       string            `json:"projectId,omitempty"`
 	Shared          bool              `json:"shared,omitempty"`
-	Driver          string            `json:"driver"` // native, docker (seatbelt / bwrap are resolved native values)
+	Driver          string            `json:"driver"` // native (seatbelt / bwrap are resolved native values)
 	ReadOnlyRootFS  bool              `json:"readOnlyRootFS"`
-	DependencyCache bool              `json:"dependencyCache,omitempty"`
-	Privileged      bool              `json:"privileged,omitempty"`
 	NetworkDisabled bool              `json:"networkDisabled,omitempty"`
-	CPUMillicores   int64             `json:"cpuMillicores,omitempty"`
-	MemoryMiB       int64             `json:"memoryMiB,omitempty"`
-	StorageMiB      int64             `json:"storageMiB,omitempty"`
 	Environment     map[string]string `json:"environment,omitempty"`
-	// Dockerfile is the image recipe of a docker sandbox.
-	Dockerfile *SandboxDockerfile `json:"dockerfile,omitempty"`
-	// DockerfileID names the recipe in runner specs (see RunnerSandbox);
-	// stored profiles leave it empty.
-	DockerfileID string `json:"dockerfileId,omitempty"`
 }
 
-// SandboxDockerfile is a Dockerfile and the files of its build context.
-type SandboxDockerfile struct {
-	Content string            `json:"content"`
-	Files   map[string]string `json:"files,omitempty"`
-}
-
-const (
-	DockerSandboxMinCPUMillicores = 10
-	DockerSandboxMaxCPUMillicores = math.MaxInt64 / 1_000_000
-	DockerSandboxMinMemoryMiB     = 6
-	DockerSandboxMaxMemoryMiB     = math.MaxInt64 >> 20
-	DockerSandboxMaxStorageMiB    = math.MaxInt64 >> 20
-)
-
-// HasCPUMemoryLimits reports limits that require a Runner capability check.
-func (p SandboxProfile) HasCPUMemoryLimits() bool {
-	return p.CPUMillicores != 0 || p.MemoryMiB != 0
-}
-
-// SupportsIsolatedCommandGate reports whether this sandbox can execute
-// evolution-replay command verification gates inside an ephemeral
-// `--network none` Docker container while keeping the Agent container's own
-// model API connectivity intact.
-func (p SandboxProfile) SupportsIsolatedCommandGate() bool {
-	return strings.EqualFold(strings.TrimSpace(p.Driver), SandboxDriverDocker) && !p.Privileged
-}
-
-func (p SandboxProfile) SupportsDependencyCache() bool {
-	return strings.TrimSpace(p.Driver) == SandboxDriverDocker && !p.Privileged && !p.ReadOnlyRootFS && !p.NetworkDisabled
-}
-
-func (p SandboxProfile) ValidateResourceLimits() error {
-	if !p.HasCPUMemoryLimits() && p.StorageMiB == 0 {
-		return nil
-	}
-	if strings.TrimSpace(p.Driver) != SandboxDriverDocker {
-		return fmt.Errorf("只有 Docker 沙箱可以配置 CPU、内存和存储上限")
-	}
-	if p.CPUMillicores != 0 && (p.CPUMillicores < DockerSandboxMinCPUMillicores || p.CPUMillicores > DockerSandboxMaxCPUMillicores) {
-		return fmt.Errorf("cpuMillicores 必须为 0 或 %d 至 %d 之间的整数", DockerSandboxMinCPUMillicores, DockerSandboxMaxCPUMillicores)
-	}
-	if p.MemoryMiB != 0 && (p.MemoryMiB < DockerSandboxMinMemoryMiB || p.MemoryMiB > DockerSandboxMaxMemoryMiB) {
-		return fmt.Errorf("memoryMiB 必须为 0 或 %d 至 %d 之间的整数", DockerSandboxMinMemoryMiB, DockerSandboxMaxMemoryMiB)
-	}
-	if p.StorageMiB < 0 || p.StorageMiB > DockerSandboxMaxStorageMiB {
-		return fmt.Errorf("storageMiB 必须为 0 至 %d 之间的整数", DockerSandboxMaxStorageMiB)
-	}
-	return nil
-}
-
-// ValidateSandboxAssets checks the sandbox driver and the recipe it needs:
-// docker requires a Dockerfile, native carries only environment variables.
+// ValidateSandboxAssets checks the sandbox driver and its environment
+// variables.
 func ValidateSandboxAssets(v SandboxProfile) error {
 	switch strings.TrimSpace(v.Driver) {
-	case SandboxDriverDocker, SandboxDriverNative, SandboxDriverSeatbelt, SandboxDriverBwrap:
+	case SandboxDriverNative, SandboxDriverSeatbelt, SandboxDriverBwrap:
 	case SandboxDriverLocal:
 		return fmt.Errorf("local 沙箱已移除，请改用 native 沙箱")
 	default:
 		return fmt.Errorf("不支持的沙箱类型 %q", v.Driver)
 	}
-	if err := v.ValidateResourceLimits(); err != nil {
-		return err
-	}
-	docker := strings.TrimSpace(v.Driver) == SandboxDriverDocker
-	if v.DependencyCache && !v.SupportsDependencyCache() {
-		return fmt.Errorf("依赖下载缓存需要联网、非特权且根文件系统可写的 Docker 沙箱")
-	}
-	switch {
-	case docker && (v.Dockerfile == nil || strings.TrimSpace(v.Dockerfile.Content) == ""):
-		return fmt.Errorf("Docker 沙箱需要 Dockerfile 内容")
-	case !docker && v.Dockerfile != nil:
-		return fmt.Errorf("只有 Docker 沙箱可以配置 Dockerfile")
-	}
-	if v.Dockerfile != nil {
-		if err := ValidateManagedFiles(v.Dockerfile.Files); err != nil {
-			return fmt.Errorf("构建上下文：%w", err)
-		}
-	}
 	return ValidateEnvironmentVariables(v.Environment)
 }
 
-// RunnerSandbox is the runner spec of a stored profile: its Dockerfile
-// becomes the recipe a runner builds, named after the sandbox. The spec's
-// profile drops the embedded copy.
+// RunnerSandbox is the runner spec of a stored profile.
 func RunnerSandbox(profile SandboxProfile) *RunnerSandboxSpec {
 	spec := &RunnerSandboxSpec{Profile: profile}
 	// The description is catalog copy only; keeping it out of the runner spec
 	// keeps the run snapshot and preparation fingerprints execution-only.
 	spec.Profile.Description = ""
-	spec.Profile.Dockerfile = nil
-	if d := profile.Dockerfile; d != nil && strings.TrimSpace(d.Content) != "" {
-		spec.Profile.DockerfileID = profile.ID
-		spec.Dockerfile = &DockerfileDefinition{ID: profile.ID, Name: profile.Name, ProjectID: profile.ProjectID, Shared: profile.Shared, Content: d.Content, Files: d.Files}
-	}
 	return spec
 }
 
-// Sandbox drivers. Profiles store native or docker; native is the OS
-// lightweight process sandbox and resolves on the executing machine to
-// seatbelt (macOS) or bwrap (Linux). seatbelt / bwrap remain valid resolved
-// values (runner task payloads, rows written before the native option).
-// local is the runtime's unisolated driver for internal callers; no profile
-// may store it.
+// Sandbox drivers. Profiles store native, the OS lightweight process sandbox
+// that resolves on the executing machine to seatbelt (macOS) or bwrap (Linux).
+// seatbelt / bwrap remain valid resolved values (runner task payloads, rows
+// written before the native option). local is the runtime's unisolated driver
+// for internal callers; no profile may store it.
 const (
 	SandboxDriverLocal    = "local"
 	SandboxDriverNative   = "native"
-	SandboxDriverDocker   = "docker"
 	SandboxDriverSeatbelt = "seatbelt"
 	SandboxDriverBwrap    = "bwrap"
 )
 
 // ConversationSandboxDriver reports whether a conversation workspace can run
-// in a sandbox of driver: Docker, or the native lightweight sandbox (stored as
-// native, or already resolved to seatbelt / bwrap).
+// in a sandbox of driver: the native lightweight sandbox (stored as native, or
+// already resolved to seatbelt / bwrap).
 func ConversationSandboxDriver(driver string) bool {
 	switch strings.TrimSpace(driver) {
-	case SandboxDriverDocker, SandboxDriverNative, SandboxDriverSeatbelt, SandboxDriverBwrap:
+	case SandboxDriverNative, SandboxDriverSeatbelt, SandboxDriverBwrap:
 		return true
 	default:
 		return false
@@ -286,7 +182,7 @@ func ValidateFrozenSandbox(profile SandboxProfile) error {
 	if strings.TrimSpace(profile.Driver) == SandboxDriverLocal {
 		return fmt.Errorf("沙箱 %s 使用已移除的 local 类型，请改用 native 沙箱后重新发起", profile.ID)
 	}
-	return profile.ValidateResourceLimits()
+	return nil
 }
 
 // ResolveSandboxDriver maps native onto the lightweight sandbox of goos and

@@ -48,8 +48,8 @@ func (codexProvider) Prepare(in providerInvocation) (CommandSpec, error) {
 	}
 	// A private CODEX_HOME keeps the host login and config out of the run.
 	// Current Codex rejects --ignore-user-config and --ignore-rules.
-	if in.Driver == "docker" || in.Driver == "bwrap" || in.Driver == "seatbelt" {
-		// Docker, bwrap and seatbelt are the isolation boundary. Codex's own
+	if in.Driver == "bwrap" || in.Driver == "seatbelt" {
+		// bwrap and seatbelt are the isolation boundary. Codex's own
 		// sandbox cannot nest inside them: bubblewrap cannot create another user
 		// namespace, and macOS rejects a second seatbelt profile with
 		// "sandbox_apply: Operation not permitted".

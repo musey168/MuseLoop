@@ -21,7 +21,7 @@ func testNamedGenericTemplate(id, name, agentID string) GenericTemplate {
 	return GenericTemplate{
 		Workflow: domain.WorkflowDefinition{
 			ID: id, Name: name, Version: 1, Revision: 1, Status: "published",
-			Owner: "平台", Description: name, SandboxProfileID: GenericDockerSandboxID,
+			Owner: "平台", Description: name, SandboxProfileID: GenericSandboxID,
 			Generic: true,
 			Nodes: []domain.WorkflowNode{
 				{ID: "work", Name: "执行", Type: "agent", AgentID: agentID, MaxAttempts: 1, ArtifactOutputs: []domain.ArtifactContract{{Name: "report", Path: "report.md", Required: true}}},
@@ -86,7 +86,7 @@ func testBackendGenericTemplate() GenericTemplate {
 			ID: GenericBackendDeliveryWorkflowID, Name: "通用后端交付 LOOP（LoopForge）",
 			Version: 1, Revision: 1, Status: "published", Owner: "平台",
 			Description:      "测试用通用后端 LOOP",
-			SandboxProfileID: GenericDockerSandboxID, Generic: true,
+			SandboxProfileID: GenericSandboxID, Generic: true,
 			Requirements: []domain.WorkflowRequirement{
 				{Key: RequirementGongfengGitToken, NodeID: "mr", Label: "工蜂 Git Token", Hint: "push 需要 Git Token", Setup: "settings"},
 				{Key: RequirementGongfengMCP, NodeID: "mr", Label: "工蜂 MCP", Hint: "创建 MR 需要工蜂 MCP", Setup: "mcp"},

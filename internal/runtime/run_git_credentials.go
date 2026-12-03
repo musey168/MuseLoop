@@ -67,7 +67,7 @@ func prepareRunGitBinding(ctx context.Context, sandbox Sandbox, command CommandS
 		}
 		encoded, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "result": result})
 		return encoded, err
-	}, sandboxDriver(sandbox) == "docker")
+	})
 	if err != nil {
 		return CommandSpec{}, noop, err
 	}
@@ -98,9 +98,6 @@ var workspaceGitSecretEnvironment = []string{"AGENTFLOW_GIT_TOKEN", "AGENTFLOW_G
 
 func scrubRunGitCredentials(ctx context.Context, sandbox Sandbox, workspace string, command CommandSpec, credentials RunCredentials) {
 	home := command.environment["HOME"]
-	if sandboxDriver(sandbox) == "docker" && strings.HasPrefix(home, "/workspace/") {
-		home = filepath.Join(workspace, filepath.FromSlash(strings.TrimPrefix(home, "/workspace/")))
-	}
 	var homes []string
 	if rel, err := filepath.Rel(workspace, home); home != "" && err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		homes = append(homes, home)

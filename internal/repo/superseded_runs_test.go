@@ -73,38 +73,6 @@ func TestSupersededIssueRunIDsSkipsAlreadyCleaned(t *testing.T) {
 	}
 }
 
-func TestIdleSandboxRunIDsUsesPerStatusCutoff(t *testing.T) {
-	s, err := OpenTest()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { s.Close() })
-	for _, status := range []string{"failed", "waiting", "running", "succeeded", "cancelled"} {
-		issueRun(t, s, "run-"+status, "", status)
-	}
-	issueRun(t, s, "run-failed-cleaned", "", "failed")
-	if err := s.DB.Model(&runRow{}).Where("id = ?", "run-failed-cleaned").Update("workspace_cleaned_at", time.Now().UTC()).Error; err != nil {
-		t.Fatal(err)
-	}
-	now := time.Now().UTC()
-	ids := func(terminalBefore, waitingBefore time.Time) map[string]bool {
-		got := map[string]bool{}
-		for _, id := range s.IdleSandboxRunIDs(terminalBefore, waitingBefore) {
-			got[id] = true
-		}
-		return got
-	}
-	if got := ids(now.Add(-time.Hour), now.Add(-time.Hour)); len(got) != 0 {
-		t.Fatalf("runs updated just now are not idle: %v", got)
-	}
-	if got := ids(now.Add(time.Hour), now.Add(-time.Hour)); len(got) != 3 || !got["run-failed"] || !got["run-succeeded"] || !got["run-cancelled"] {
-		t.Fatalf("only uncleaned terminal runs pass the terminal cutoff: %v", got)
-	}
-	if got := ids(now.Add(time.Hour), now.Add(time.Hour)); len(got) != 4 || !got["run-failed"] || !got["run-succeeded"] || !got["run-cancelled"] || !got["run-waiting"] {
-		t.Fatalf("running and cleaned runs are never idle candidates: %v", got)
-	}
-}
-
 func TestSupersededIssueRunIDsIgnoresEmptyIssue(t *testing.T) {
 	s, err := OpenTest()
 	if err != nil {
@@ -116,34 +84,5 @@ func TestSupersededIssueRunIDsIgnoresEmptyIssue(t *testing.T) {
 
 	if ids := s.SupersededIssueRunIDs("", ""); len(ids) != 0 {
 		t.Fatalf("an empty issue must not match every run: %v", ids)
-	}
-}
-
-// 闲置容器被回收后，重试要用同一个镜像重建容器；目录里的 Dockerfile
-// 改过之后，只有 run 快照还引用旧镜像。
-func TestLiveSandboxDockerfilesReadsFrozenSnapshots(t *testing.T) {
-	s, err := OpenTest()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { s.Close() })
-	put := func(id, content string) {
-		run := domain.Run{ID: id, Status: "failed", Nodes: map[string]*domain.NodeRun{}}
-		if content != "" {
-			run.WorkflowSnapshot.SandboxSnapshot = &domain.RunnerSandboxSpec{Dockerfile: &domain.DockerfileDefinition{ID: "df", Content: content}}
-		}
-		if err := s.PutRun(run); err != nil {
-			t.Fatal(err)
-		}
-	}
-	put("run-live", "FROM old")
-	put("run-no-snapshot", "")
-	put("run-cleaned", "FROM cleaned")
-	if err := s.DB.Model(&runRow{}).Where("id = ?", "run-cleaned").Update("workspace_cleaned_at", time.Now().UTC()).Error; err != nil {
-		t.Fatal(err)
-	}
-	got := s.LiveSandboxDockerfiles()
-	if len(got) != 1 || got[0].Content != "FROM old" {
-		t.Fatalf("live snapshot dockerfiles = %+v", got)
 	}
 }

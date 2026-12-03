@@ -95,8 +95,8 @@ func TestWorkspaceOpenBindsSOPChildAndPreservesAcrossConversationDelete(t *testi
 	gateway := &agentToolGateway{deps: h.deps}
 	gateway.api = New(h.repo, en, tracker.NewService(), "", "")
 
-	dockerSnapshot := &domain.RunnerSandboxSpec{
-		Profile: domain.SandboxProfile{ID: "business", Name: "Business", Driver: domain.SandboxDriverDocker},
+	nativeSnapshot := &domain.RunnerSandboxSpec{
+		Profile: domain.SandboxProfile{ID: "business", Name: "Business", Driver: domain.SandboxDriverNative},
 	}
 	now := time.Now().UTC()
 	cleanedAt := now.Add(-10 * time.Minute)
@@ -106,35 +106,35 @@ func TestWorkspaceOpenBindsSOPChildAndPreservesAcrossConversationDelete(t *testi
 		Status:             "succeeded",
 		WorkspaceCleanedAt: cleanedAt,
 		ExecutionContext:   domain.TelemetryContext{ProjectID: "workbench", IssueID: "iss-1", ExecutionMode: "cloud"},
-		WorkflowSnapshot:   domain.WorkflowDefinition{ID: "wf-1", SandboxProfileID: "business", SandboxSnapshot: dockerSnapshot},
+		WorkflowSnapshot:   domain.WorkflowDefinition{ID: "wf-1", SandboxProfileID: "business", SandboxSnapshot: nativeSnapshot},
 		Nodes:              map[string]*domain.NodeRun{},
 	}
 	sopChild := domain.Run{
 		ID:               "sop-child",
 		Status:           "succeeded",
 		ExecutionContext: domain.TelemetryContext{ProjectID: "workbench", ParentRunID: "sop-parent-done", WorkspaceRunID: "sop-parent-done", ExecutionMode: "cloud"},
-		WorkflowSnapshot: domain.WorkflowDefinition{ID: "wf-child", SandboxProfileID: "business", SandboxSnapshot: dockerSnapshot},
+		WorkflowSnapshot: domain.WorkflowDefinition{ID: "wf-child", SandboxProfileID: "business", SandboxSnapshot: nativeSnapshot},
 		Nodes:            map[string]*domain.NodeRun{},
 	}
 	sopRunning := domain.Run{
 		ID:               "sop-running",
 		Status:           "running",
 		ExecutionContext: domain.TelemetryContext{ProjectID: "workbench", IssueID: "iss-2", ExecutionMode: "cloud"},
-		WorkflowSnapshot: domain.WorkflowDefinition{ID: "wf-1", SandboxProfileID: "business", SandboxSnapshot: dockerSnapshot},
+		WorkflowSnapshot: domain.WorkflowDefinition{ID: "wf-1", SandboxProfileID: "business", SandboxSnapshot: nativeSnapshot},
 		Nodes:            map[string]*domain.NodeRun{"dev": {NodeID: "dev", Status: "running"}},
 	}
 	foreignSOP := domain.Run{
 		ID:               "sop-foreign",
 		Status:           "succeeded",
 		ExecutionContext: domain.TelemetryContext{ProjectID: "other", ExecutionMode: "cloud"},
-		WorkflowSnapshot: domain.WorkflowDefinition{SandboxProfileID: "business", SandboxSnapshot: dockerSnapshot},
+		WorkflowSnapshot: domain.WorkflowDefinition{SandboxProfileID: "business", SandboxSnapshot: nativeSnapshot},
 		Nodes:            map[string]*domain.NodeRun{},
 	}
 	historicalGroup := domain.Run{
 		ID:               "group-legacy",
 		Status:           "cancelled",
 		ExecutionContext: domain.TelemetryContext{ProjectID: "workbench", ExecutionMode: "cloud"},
-		WorkflowSnapshot: domain.WorkflowDefinition{CollaborationMode: "group", SandboxProfileID: "business", SandboxSnapshot: dockerSnapshot},
+		WorkflowSnapshot: domain.WorkflowDefinition{CollaborationMode: "group", SandboxProfileID: "business", SandboxSnapshot: nativeSnapshot},
 		Nodes:            map[string]*domain.NodeRun{},
 	}
 	otherChatWS := domain.Run{
@@ -142,7 +142,7 @@ func TestWorkspaceOpenBindsSOPChildAndPreservesAcrossConversationDelete(t *testi
 		Kind:             domain.RunKindWorkspace,
 		Status:           "waiting",
 		ExecutionContext: domain.TelemetryContext{ProjectID: "workbench", ExecutionMode: "cloud"},
-		WorkflowSnapshot: domain.WorkflowDefinition{SandboxProfileID: "business", SandboxSnapshot: dockerSnapshot},
+		WorkflowSnapshot: domain.WorkflowDefinition{SandboxProfileID: "business", SandboxSnapshot: nativeSnapshot},
 		Nodes:            map[string]*domain.NodeRun{},
 	}
 	for _, r := range []domain.Run{sopDone, sopChild, sopRunning, foreignSOP, historicalGroup, otherChatWS} {
@@ -314,14 +314,14 @@ func TestWorkspaceOpenBorrowedSOPMachineMismatchAndFailureRollback(t *testing.T)
 			t.Fatal(err)
 		}
 	}
-	dockerSnap := &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{ID: "business", Driver: domain.SandboxDriverDocker}}
+	nativeSnap := &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{ID: "business", Driver: domain.SandboxDriverNative}}
 	localSnap := &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{ID: "local-sb", Driver: domain.SandboxDriverLocal}}
 
 	sopOnA := domain.Run{
 		ID:               "sop-on-a",
 		Status:           "succeeded",
 		ExecutionContext: domain.TelemetryContext{ProjectID: "workbench", ExecutionMode: "runner", ExecutionRunnerID: "runner-a"},
-		WorkflowSnapshot: domain.WorkflowDefinition{SandboxProfileID: "business", SandboxSnapshot: dockerSnap},
+		WorkflowSnapshot: domain.WorkflowDefinition{SandboxProfileID: "business", SandboxSnapshot: nativeSnap},
 		Nodes:            map[string]*domain.NodeRun{},
 	}
 	sopLocal := domain.Run{
@@ -336,7 +336,7 @@ func TestWorkspaceOpenBorrowedSOPMachineMismatchAndFailureRollback(t *testing.T)
 		Status:             "succeeded",
 		WorkspaceCleanedAt: time.Now().UTC().Add(-time.Hour),
 		ExecutionContext:   domain.TelemetryContext{ProjectID: "workbench", ExecutionMode: "cloud"},
-		WorkflowSnapshot:   domain.WorkflowDefinition{SandboxProfileID: "business", SandboxSnapshot: dockerSnap},
+		WorkflowSnapshot:   domain.WorkflowDefinition{SandboxProfileID: "business", SandboxSnapshot: nativeSnap},
 		Nodes:              map[string]*domain.NodeRun{},
 	}
 	for _, r := range []domain.Run{sopOnA, sopLocal, sopCleanedNoArchive} {
@@ -369,7 +369,7 @@ func TestWorkspaceOpenBorrowedSOPMachineMismatchAndFailureRollback(t *testing.T)
 
 	// Local driver refused cleanly.
 	_, err = gateway.openConversationWorkspace(context.Background(), sCloud, map[string]any{"workspaceRunId": sopLocal.ID})
-	if err == nil || !strings.Contains(err.Error(), "Docker 或 native") {
+	if err == nil || !strings.Contains(err.Error(), "只支持 native") {
 		t.Fatalf("expected sandbox driver refusal, got: %v", err)
 	}
 
@@ -410,7 +410,7 @@ func TestBorrowedSOPWorkspaceEditsSurviveReclaimAndNodeRetry(t *testing.T) {
 	})
 	gateway.api = New(h.repo, en, tracker.NewService(), "", "")
 
-	dockerSnap := &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{ID: "business", Driver: domain.SandboxDriverDocker}}
+	nativeSnap := &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{ID: "business", Driver: domain.SandboxDriverNative}}
 	sop := domain.Run{
 		ID:                 "sop-retry-e2e",
 		Status:             "succeeded",
@@ -420,7 +420,7 @@ func TestBorrowedSOPWorkspaceEditsSurviveReclaimAndNodeRetry(t *testing.T) {
 		WorkflowSnapshot: domain.WorkflowDefinition{
 			ID:               "wf-retry",
 			SandboxProfileID: "business",
-			SandboxSnapshot:  dockerSnap,
+			SandboxSnapshot:  nativeSnap,
 			Nodes: []domain.WorkflowNode{
 				{ID: "impl", Name: "开发", Type: "script", Script: "true", MaxAttempts: 1},
 				{ID: "test", Name: "测试", Type: "approval", MaxAttempts: 1},
@@ -516,7 +516,7 @@ func TestWorkspaceOpenSameRunnerBorrowedSOPRestores(t *testing.T) {
 	if err := h.repo.PutRunner(domain.Runner{ID: "runner-same", Name: "同机执行器", Status: domain.RunnerStatusOnline, RunnerVersion: domain.RunnerVersionConversationWorkspace}); err != nil {
 		t.Fatal(err)
 	}
-	dockerSnap := &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{ID: "business", Driver: domain.SandboxDriverDocker}}
+	nativeSnap := &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{ID: "business", Driver: domain.SandboxDriverNative}}
 	sop := domain.Run{
 		ID:                 "sop-same-runner",
 		Status:             "succeeded",
@@ -528,7 +528,7 @@ func TestWorkspaceOpenSameRunnerBorrowedSOPRestores(t *testing.T) {
 			ExecutionRunnerID:     "runner-same",
 			RunnerWorkspaceLayout: domain.RunnerWorkspaceLayoutShared,
 		},
-		WorkflowSnapshot: domain.WorkflowDefinition{ID: "wf-runner", SandboxProfileID: "business", SandboxSnapshot: dockerSnap},
+		WorkflowSnapshot: domain.WorkflowDefinition{ID: "wf-runner", SandboxProfileID: "business", SandboxSnapshot: nativeSnap},
 		Nodes:            map[string]*domain.NodeRun{},
 	}
 	if err := h.repo.PutRun(sop); err != nil {

@@ -213,7 +213,7 @@ func TestSOPIdleReclaimTouchAndDescendantActivity(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertHeld()
-	holder, err := e.sandboxes.AcquireRunIn(context.Background(), run.ID, run.ID, domain.SandboxProfile{}, runtime.SandboxRequirements{}, runtime.RunCredentials{}, runtime.SandboxResources{})
+	holder, err := e.sandboxes.AcquireRunIn(context.Background(), run.ID, run.ID, domain.SandboxProfile{}, runtime.SandboxRequirements{}, runtime.RunCredentials{})
 	if err != nil {
 		t.Fatal(err)
 	}

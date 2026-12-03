@@ -12,24 +12,24 @@ import (
 )
 
 func TestOpenRemoteSandboxErrorBranches(t *testing.T) {
-	if _, err := OpenRemoteSandbox(context.Background(), "id", "", domain.SandboxProfile{}, SandboxRequirements{}, SandboxResources{}); err == nil {
+	if _, err := OpenRemoteSandbox(context.Background(), "id", "", domain.SandboxProfile{}, SandboxRequirements{}); err == nil {
 		t.Fatal("empty workspace accepted")
 	}
 	blocked := filepath.Join(t.TempDir(), "file")
 	if err := os.WriteFile(blocked, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := OpenRemoteSandbox(context.Background(), "id", blocked, domain.SandboxProfile{}, SandboxRequirements{}, SandboxResources{}); err == nil {
+	if _, err := OpenRemoteSandbox(context.Background(), "id", blocked, domain.SandboxProfile{}, SandboxRequirements{}); err == nil {
 		t.Fatal("file workspace accepted")
 	}
-	if _, err := OpenRemoteSandbox(context.Background(), "id", t.TempDir(), domain.SandboxProfile{Driver: "unknown"}, SandboxRequirements{}, SandboxResources{}); err == nil {
+	if _, err := OpenRemoteSandbox(context.Background(), "id", t.TempDir(), domain.SandboxProfile{Driver: "unknown"}, SandboxRequirements{}); err == nil {
 		t.Fatal("unknown driver accepted")
 	}
 	t.Setenv("PATH", t.TempDir())
-	if _, err := OpenRemoteSandbox(context.Background(), "id", t.TempDir(), domain.SandboxProfile{Driver: "bwrap"}, SandboxRequirements{}, SandboxResources{}); err == nil {
+	if _, err := OpenRemoteSandbox(context.Background(), "id", t.TempDir(), domain.SandboxProfile{Driver: "bwrap"}, SandboxRequirements{}); err == nil {
 		t.Fatal("missing bwrap accepted")
 	}
-	if _, err := OpenRemoteSandbox(context.Background(), "id", t.TempDir(), domain.SandboxProfile{Driver: "seatbelt"}, SandboxRequirements{}, SandboxResources{}); err == nil {
+	if _, err := OpenRemoteSandbox(context.Background(), "id", t.TempDir(), domain.SandboxProfile{Driver: "seatbelt"}, SandboxRequirements{}); err == nil {
 		t.Fatal("missing seatbelt accepted")
 	}
 }
@@ -70,8 +70,7 @@ func TestWorkspacePreparationReusableReceipts(t *testing.T) {
 func TestSandboxIsolationEnvironmentConcreteTypes(t *testing.T) {
 	process := &processSandbox{profile: domain.SandboxProfile{Environment: map[string]string{"P": "1"}}}
 	local := &localSandbox{environment: map[string]string{"L": "1"}}
-	docker := &dockerSandbox{profile: domain.SandboxProfile{Environment: map[string]string{"D": "1"}}}
-	if process.IsolationEnv()["P"] != "1" || local.IsolationEnv()["L"] != "1" || docker.IsolationEnv()["D"] != "1" {
+	if process.IsolationEnv()["P"] != "1" || local.IsolationEnv()["L"] != "1" {
 		t.Fatal("concrete isolation environment missing")
 	}
 	if WithSandboxCredentials(nil, RunCredentials{}) != nil {

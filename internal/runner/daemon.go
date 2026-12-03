@@ -50,7 +50,6 @@ type Daemon struct {
 	updateMu             sync.RWMutex
 	updateReady          atomic.Bool
 	updateDownloadMu     sync.Mutex
-	dockerHelperSyncDone chan struct{} // closed after the initial macOS helper sync
 	cancelClaimLoop      context.CancelFunc
 	heartbeatWake        chan struct{}
 	maintenance          runnerMaintenanceState
@@ -170,9 +169,6 @@ func (d *Daemon) Run(ctx context.Context) error {
 	claimCtx, cancelClaim := context.WithCancel(ctx)
 	defer cancelClaim()
 	d.cancelClaimLoop = cancelClaim
-	if goruntime.GOOS == "darwin" && !d.cfg.DisableAutoUpdate {
-		d.dockerHelperSyncDone = make(chan struct{})
-	}
 	go d.rescanLoop(ctx, 5*time.Minute)
 	heartbeatDone := make(chan struct{})
 	go func() { defer close(heartbeatDone); d.heartbeatLoop(ctx) }()
@@ -188,9 +184,6 @@ func (d *Daemon) Run(ctx context.Context) error {
 	<-controlDone
 	d.maintenance.jobs.Wait()
 	<-heartbeatDone
-	if d.dockerHelperSyncDone != nil {
-		<-d.dockerHelperSyncDone
-	}
 	closeCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	d.closeAllRunSandboxes(closeCtx)
 	cancel()
@@ -396,11 +389,6 @@ func (d *Daemon) availableProviders() []string {
 }
 
 func (d *Daemon) rescanLoop(ctx context.Context, interval time.Duration) {
-	helperSynced := false
-	if d.dockerHelperSyncDone != nil {
-		helperSynced = d.refreshDockerRunnerHelper(ctx, false)
-		close(d.dockerHelperSyncDone)
-	}
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
@@ -409,9 +397,6 @@ func (d *Daemon) rescanLoop(ctx context.Context, interval time.Duration) {
 			return
 		case <-ticker.C:
 			d.refreshRuntimes(ctx)
-			if d.dockerHelperSyncDone != nil {
-				helperSynced = d.refreshDockerRunnerHelper(ctx, helperSynced)
-			}
 			d.reapIdleRunSandboxes(ctx, runSandboxIdleTTL)
 		}
 	}
@@ -565,7 +550,6 @@ func (d *Daemon) executeTask(ctx context.Context, task domain.RunnerTask) {
 	ctx, stopLease := d.keepTaskLease(ctx, task, leaseRenewInterval)
 	defer stopLease()
 	ctx = runtime.WithProjectCredentialEnv(ctx, task.ProjectCredentialEnv)
-	ctx = d.withDockerRunnerHelperWait(ctx)
 	ctx = gitwork.WithSSHKnownHosts(ctx, task.GitSSHKnownHosts)
 	// The read fence ends before the completion report: once the control plane
 	// sees this task terminal (and lets a paused run continue), a follow-up
@@ -705,88 +689,11 @@ func (d *Daemon) executeRunCleanup(ctx context.Context, task domain.RunnerTask) 
 		return execResult{status: domain.RunnerTaskFailed, errMsg: fmt.Sprintf("bind workspace for cleanup: %v", err)}
 	}
 	d.closeRunSandboxes(ctx, task.RunID)
-	if task.Sandbox != nil && strings.EqualFold(task.Sandbox.Profile.Driver, "docker") {
-		if err := cleanupDockerWorkspace(ctx, target); err != nil {
-			return execResult{status: domain.RunnerTaskFailed, errMsg: fmt.Sprintf("cleanup docker sandbox: %v", err)}
-		}
-	}
 	if err := runtime.RemoveWorkspaceTree(target); err != nil {
 		return execResult{status: domain.RunnerTaskFailed, errMsg: fmt.Sprintf("remove runner workspace: %v", err)}
 	}
 	_ = d.client.SendEvents(ctx, task.ID, []domain.RunnerTaskEvent{{Seq: 1, Type: "system", Data: "run sandbox and workspace removed", Ts: time.Now().UTC()}})
 	return execResult{status: domain.RunnerTaskSuccess, exitCode: 0, result: "run sandbox and workspace removed"}
-}
-
-func cleanupDockerWorkspace(ctx context.Context, workspace string) error {
-	if _, err := exec.LookPath("docker"); err != nil {
-		return nil
-	}
-	// A task container mounts runs/<run>/<node>, while this cleanup targets
-	// runs/<run>. Enumerate only runner-owned containers, then match their bind
-	// mount sources against the run directory so crash-orphaned node containers
-	// are removed as well.
-	out, err := exec.CommandContext(ctx, "docker", "ps", "-aq", "--filter", "name=^/agentflow-rt-").CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("list containers: %w: %s", err, strings.TrimSpace(string(out)))
-	}
-	for _, id := range strings.Fields(string(out)) {
-		mountOut, mountErr := exec.CommandContext(ctx, "docker", "inspect", "-f", "{{range .Mounts}}{{println .Source}}{{end}}", id).CombinedOutput()
-		if mountErr != nil {
-			// The container can exit between ps and inspect: closeRunSandboxes
-			// removes it, or the daemon already reaped it. A missing container
-			// has nothing left to clean.
-			if dockerObjectGone(string(mountOut), mountErr) {
-				continue
-			}
-			return fmt.Errorf("inspect container %s mounts: %w: %s", id, mountErr, strings.TrimSpace(string(mountOut)))
-		}
-		belongsToRun := false
-		for _, source := range strings.Fields(string(mountOut)) {
-			if workspaceContainsPath(workspace, source) {
-				belongsToRun = true
-				break
-			}
-		}
-		if !belongsToRun {
-			continue
-		}
-		imageOut, _ := exec.CommandContext(ctx, "docker", "inspect", "-f", "{{.Config.Image}}", id).Output()
-		image := strings.TrimSpace(string(imageOut))
-		if removeOut, removeErr := exec.CommandContext(ctx, "docker", "rm", "-f", id).CombinedOutput(); removeErr != nil {
-			if dockerObjectGone(string(removeOut), removeErr) {
-				continue
-			}
-			return fmt.Errorf("remove container %s: %w: %s", id, removeErr, strings.TrimSpace(string(removeOut)))
-		}
-		if strings.HasPrefix(image, "agentflow-tmp-rt-") {
-			_ = exec.CommandContext(ctx, "docker", "rmi", "-f", image).Run()
-		}
-	}
-	return nil
-}
-
-// dockerObjectGone reports that id disappeared after docker ps listed it.
-func dockerObjectGone(output string, err error) bool {
-	if err == nil {
-		return false
-	}
-	msg := strings.ToLower(output + "\n" + err.Error())
-	return strings.Contains(msg, "no such object") ||
-		strings.Contains(msg, "no such container") ||
-		strings.Contains(msg, "container not found")
-}
-
-func workspaceContainsPath(workspace, candidate string) bool {
-	root, err := filepath.Abs(workspace)
-	if err != nil {
-		return false
-	}
-	path, err := filepath.Abs(candidate)
-	if err != nil {
-		return false
-	}
-	rel, err := filepath.Rel(root, path)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // taskWorkspace resolves the task's workspace. Workflow tasks carry a
@@ -1019,10 +926,7 @@ func (d *Daemon) executeInvocation(ctx context.Context, task domain.RunnerTask) 
 		_ = d.client.SendEvents(ctx, task.ID, []domain.RunnerTaskEvent{{Seq: 1, Type: "system", Data: "builtin executor completed in-process", Ts: time.Now().UTC()}})
 		return finish(execResult{status: domain.RunnerTaskSuccess, exitCode: 0, result: prepared.BuiltinResult})
 	}
-	argv := prepared.Command.Argv
-	if sandbox == nil || !strings.EqualFold(task.Sandbox.Profile.Driver, "docker") {
-		argv = resolveCommandPath(argv)
-	}
+	argv := resolveCommandPath(prepared.Command.Argv)
 	argv, credentialEnv, err := bindInvocationCredentials(inv, prepared.Command.CredentialBindings, argv)
 	if err != nil {
 		return execResult{status: domain.RunnerTaskFailed, errMsg: err.Error()}, nil
@@ -1214,13 +1118,8 @@ func bindSandboxPrivateHome(workspace, driver, provider string, env map[string]s
 	if env == nil {
 		env = map[string]string{}
 	}
-	if strings.EqualFold(driver, "docker") {
-		env["HOME"] = filepath.ToSlash(filepath.Join("/workspace", ".agentflow", "private-home", provider))
-		env["TMPDIR"] = filepath.ToSlash(filepath.Join("/workspace", ".agentflow", "tmp", provider))
-	} else {
-		env["HOME"] = home
-		env["TMPDIR"] = tmp
-	}
+	env["HOME"] = home
+	env["TMPDIR"] = tmp
 	switch provider {
 	case "codex":
 		if err := os.MkdirAll(filepath.Join(home, ".codex"), 0o700); err != nil {

@@ -130,7 +130,7 @@ func prepareMCPServersForDriver(servers []domain.MCPServerDefinition, driver str
 }
 
 // WithoutUnprovisionableMCP drops stdio MCP servers whose install script the
-// sandbox may not run (install scripts need docker, bwrap or seatbelt). Callers
+// sandbox may not run (install scripts need bwrap or seatbelt). Callers
 // that only offer optional tools, such as a workspace terminal, use it to keep
 // the workspace usable; workflow nodes keep failing loudly instead.
 func WithoutUnprovisionableMCP(sandbox Sandbox, assets domain.AgentAssetBundle) (domain.AgentAssetBundle, []string) {
@@ -153,7 +153,7 @@ func WithoutUnprovisionableMCP(sandbox Sandbox, assets domain.AgentAssetBundle) 
 
 // ProvisionMCPAssets materializes uploaded programs and executes install
 // scripts inside the selected sandbox. The completion marker is sandbox-bound:
-// a reused Run container installs once, while a fresh runner task container
+// a reused Run sandbox installs once, while a fresh runner task sandbox
 // cannot accidentally reuse a host-workspace marker for global installs.
 func ProvisionMCPAssets(ctx context.Context, sandbox Sandbox, workspace string, assets domain.AgentAssetBundle, sink EventSink) error {
 	for _, server := range assets.MCPServers {
@@ -178,16 +178,13 @@ func ProvisionMCPAssets(ctx context.Context, sandbox Sandbox, workspace string, 
 			continue
 		}
 		if sandbox == nil || sandboxDriver(sandbox) == "local" {
-			return fmt.Errorf("MCP %s 安装脚本要求使用 docker、bwrap 或 seatbelt 隔离沙箱", server.Name)
+			return fmt.Errorf("MCP %s 安装脚本要求使用 bwrap 或 seatbelt 隔离沙箱", server.Name)
 		}
 		cwd := MCPRuntimeWorkingDirectory(server)
 		if cwd == "" {
 			cwd = "."
 		}
 		marker := filepath.ToSlash(filepath.Join(".agentflow", "runtime", "mcp-provision", serverID+"-"+hash+"-"+safeID(sandbox.ID())+".done"))
-		if sandboxDriver(sandbox) == "docker" {
-			marker = "/tmp/agentflow-mcp-provision/" + serverID + "-" + hash + ".done"
-		}
 		command := "if [ -f " + shellSingleQuote(marker) + " ]; then exit 0; fi\n"
 		environment := resolveMap(server.Environment)
 		if managedMCPProcessRuntime(server, sandboxDriver(sandbox)) {

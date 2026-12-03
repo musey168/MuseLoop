@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
@@ -44,8 +43,6 @@ func workspaceOperationLabel(operation string) string {
 		return "恢复归档产物"
 	case domain.RunnerWorkspaceOperationBrowser:
 		return "连接 Agent 浏览器"
-	case domain.RunnerWorkspaceOperationPreviewService:
-		return "操作预览服务"
 	case domain.RunnerWorkspaceOperationTerminal:
 		return "访问工作区终端"
 	default:
@@ -137,22 +134,6 @@ func (e *Engine) HandleWorkspaceCheckpoint(w http.ResponseWriter, r *http.Reques
 	if request.Operation == domain.RunnerWorkspaceOperationBrowser {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(e.HandleBrowserRequest(r.Context(), run, request.Browser))
-		return
-	}
-	if request.Operation == domain.RunnerWorkspaceOperationPreviewService {
-		if request.PreviewService == nil {
-			http.Error(w, "invalid preview service request", 400)
-			return
-		}
-		var result domain.RunnerWorkspaceResponse
-		state, err := e.localWorkspacePreviewService(r.Context(), run, *request.PreviewService)
-		if err != nil {
-			result.Status, result.Error = http.StatusConflict, err.Error()
-		} else {
-			result.Payload, _ = json.Marshal(state)
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(result)
 		return
 	}
 	transfer := domain.IsWorkspaceCheckpointTransferOperation(request.Operation)
@@ -269,11 +250,6 @@ func (e *Engine) HandleWorkspaceCheckpoint(w http.ResponseWriter, r *http.Reques
 				result = runtime.WorkspaceCheckpointStatus(root)
 			}
 		} else if transfer {
-			if request.Operation == domain.RunnerWorkspaceOperationCheckpointCommit {
-				if err := e.discardEmptyWorkspaceContainer(r.Context(), run.ID, root); err != nil {
-					result.Error = err.Error()
-				}
-			}
 			if result.Error == "" {
 				result = e.checkpointTransfers.Handle(r.Context(), root, request)
 			}
@@ -283,7 +259,7 @@ func (e *Engine) HandleWorkspaceCheckpoint(w http.ResponseWriter, r *http.Reques
 				http.Error(w, "workspace cleanup not reserved", 409)
 				return
 			}
-			if err := e.reclaimLocalRunWorkspace(run.ID, run.Status != "succeeded" && run.Status != "cancelled"); err != nil {
+			if err := e.reclaimLocalRunWorkspace(run.ID); err != nil {
 				result.Error = err.Error()
 			} else {
 				result.Payload = json.RawMessage(`{"reclaimed":true}`)
@@ -302,8 +278,6 @@ func (e *Engine) HandleWorkspaceCheckpoint(w http.ResponseWriter, r *http.Reques
 			} else {
 				result.Payload, _ = json.Marshal(map[string]any{"checkpoint": archive})
 			}
-		} else if err := e.discardEmptyWorkspaceContainer(r.Context(), run.ID, root); err != nil {
-			result.Error = err.Error()
 		} else if err := runtime.RestoreWorkspaceCheckpoint(root, request.Checkpoint); err != nil {
 			result.Error = err.Error()
 		} else {
@@ -340,20 +314,4 @@ func (e *Engine) ownsExecutionRestoreLease(run domain.Run, request domain.Runner
 	default:
 		return false
 	}
-}
-
-func (e *Engine) discardEmptyWorkspaceContainer(ctx context.Context, runID, root string) error {
-	info, err := os.Lstat(root)
-	if err != nil || !info.IsDir() {
-		return nil
-	}
-	hasContent, err := runtime.WorkspaceDirHasContent(root)
-	if err != nil || hasContent {
-		return nil
-	}
-	if err := e.releaseRunEnvironment(runID, false); err != nil {
-		return err
-	}
-	e.sandboxes.DiscardRunContainer(ctx, runID)
-	return nil
 }

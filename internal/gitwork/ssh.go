@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -110,16 +109,11 @@ func bindSSHRemotes(environment map[string]string, keys map[string]string) ([]ss
 }
 
 type SSHSessionOptions struct {
-	Root       string
-	ClientRoot string
-	// AgentSocket is the client's local socket when a relay serves the agent
-	// over a stream. An empty path uses a socket in the shared session directory.
-	AgentSocket string
+	Root string
 }
 
 type SSHSession struct {
-	cleanup    func()
-	ServeRelay func(io.ReadWriter) error
+	cleanup func()
 }
 
 func (s SSHSession) Close() {
@@ -184,10 +178,7 @@ func startSSHSession(ctx context.Context, environment map[string]string, binding
 	}
 	keyring := agent.NewKeyring()
 	publicKeys := make(map[string][]byte)
-	agentSocket := opts.AgentSocket
-	if agentSocket == "" {
-		agentSocket = "./agent"
-	}
+	agentSocket := "./agent"
 	var config strings.Builder
 	for _, item := range bindings {
 		r := item.remote
@@ -238,29 +229,16 @@ func startSSHSession(ctx context.Context, environment map[string]string, binding
 			return SSHSession{}, fmt.Errorf("write Git SSH session configuration: %w", err)
 		}
 	}
+	listener, err := listenSSHAgent(dir)
+	if err != nil {
+		_ = os.RemoveAll(dir)
+		return SSHSession{}, fmt.Errorf("start Git SSH agent: %w", err)
+	}
+	stopLocal := serveSSHAgent(listener, keyring)
+	environment["GIT_SSH_COMMAND"] = "cd " + shellQuote(dir) + " && exec ssh -F ./config"
 	var session SSHSession
-	var stopLocal func()
-	if opts.AgentSocket == "" {
-		listener, err := listenSSHAgent(dir)
-		if err != nil {
-			_ = os.RemoveAll(dir)
-			return SSHSession{}, fmt.Errorf("start Git SSH agent: %w", err)
-		}
-		stopLocal = serveSSHAgent(listener, keyring)
-	} else {
-		session.ServeRelay = func(stream io.ReadWriter) error {
-			return agent.ServeAgent(keyring, stream)
-		}
-	}
-	clientDir := dir
-	if opts.ClientRoot != "" {
-		clientDir = filepath.Join(opts.ClientRoot, filepath.Base(dir))
-	}
-	environment["GIT_SSH_COMMAND"] = "cd " + shellQuote(clientDir) + " && exec ssh -F ./config"
 	session.cleanup = sync.OnceFunc(func() {
-		if stopLocal != nil {
-			stopLocal()
-		}
+		stopLocal()
 		_ = keyring.RemoveAll()
 		_ = os.RemoveAll(dir)
 	})

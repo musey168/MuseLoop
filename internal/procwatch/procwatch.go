@@ -1,5 +1,5 @@
 // Package procwatch runs the long external commands that prepare a workspace
-// (git clone, docker build) so a slow step is visible and bounded instead of
+// (git clone) so a slow step is visible and bounded instead of
 // silent: output is read as it arrives, progress reaches an observer carried on
 // the context, a command that stops printing is killed, and the error keeps
 // only the last lines of output.

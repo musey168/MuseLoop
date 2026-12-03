@@ -124,7 +124,6 @@ func (d *Daemon) readRunnerWorkspace(ctx context.Context, request domain.RunnerW
 	if request.Operation == domain.RunnerWorkspaceOperationRootSettings {
 		return d.workspaceRootSettings(ctx, request.WorkspaceRootSettings)
 	}
-	ctx = d.withDockerRunnerHelperWait(ctx)
 	ctx = gitwork.WithSSHKnownHosts(ctx, request.GitSSHKnownHosts)
 	if request.Operation == domain.RunnerWorkspaceOperationConversationCLI {
 		return d.conversationProcess(ctx, request)
@@ -205,9 +204,6 @@ func (d *Daemon) readRunnerWorkspace(ctx context.Context, request domain.RunnerW
 	}
 	if request.Operation == domain.RunnerWorkspaceOperationPreparationStatus {
 		return runnerWorkspacePayload(d.runnerWorkspacePreparationStatus(ctx, root, request))
-	}
-	if request.Operation == domain.RunnerWorkspaceOperationPreviewService {
-		return d.workspacePreviewService(ctx, root, request)
 	}
 
 	liveWorkspace := request.RunKind == domain.RunKindWorkspace && (request.RunStatus == "running" || request.RunStatus == "waiting")

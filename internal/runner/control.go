@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
 
 	"github.com/gorilla/websocket"
 )
@@ -30,17 +29,15 @@ var controlReadTimeout = 75 * time.Second
 var controlWriteTimeout = 10 * time.Second
 
 type controlMessage struct {
-	ToolRequest        *domain.RunnerToolRequest           `json:"toolRequest,omitempty"`
-	ToolResponse       *domain.RunnerToolResponse          `json:"toolResponse,omitempty"`
-	Type               string                              `json:"type"`
-	TaskID             string                              `json:"taskId,omitempty"`
-	DesiredState       string                              `json:"desiredState,omitempty"`
-	ActiveTaskIDs      []string                            `json:"activeTaskIds,omitempty"`
-	RequestID          string                              `json:"requestId,omitempty"`
-	WorkspaceRequest   *domain.RunnerWorkspaceRequest      `json:"workspaceRequest,omitempty"`
-	WorkspaceResponse  *domain.RunnerWorkspaceResponse     `json:"workspaceResponse,omitempty"`
-	ObserveImageBuild  bool                                `json:"observeImageBuild,omitempty"`
-	ImageBuildProgress *domain.WorkspaceImageBuildProgress `json:"imageBuildProgress,omitempty"`
+	ToolRequest       *domain.RunnerToolRequest       `json:"toolRequest,omitempty"`
+	ToolResponse      *domain.RunnerToolResponse      `json:"toolResponse,omitempty"`
+	Type              string                          `json:"type"`
+	TaskID            string                          `json:"taskId,omitempty"`
+	DesiredState      string                          `json:"desiredState,omitempty"`
+	ActiveTaskIDs     []string                        `json:"activeTaskIds,omitempty"`
+	RequestID         string                          `json:"requestId,omitempty"`
+	WorkspaceRequest  *domain.RunnerWorkspaceRequest  `json:"workspaceRequest,omitempty"`
+	WorkspaceResponse *domain.RunnerWorkspaceResponse `json:"workspaceResponse,omitempty"`
 }
 
 // controlLoop maintains one outbound WebSocket for immediate server-to-runner
@@ -188,13 +185,6 @@ func (d *Daemon) readControls(daemonCtx context.Context, conn *websocket.Conn) e
 				if message.WorkspaceRequest.Operation == domain.RunnerWorkspaceOperationMaintenance {
 					response, startUpdate = d.maintenanceResponse(requestCtx, daemonCtx, message.WorkspaceRequest.Maintenance)
 				} else {
-					if message.ObserveImageBuild {
-						requestCtx = runtime.WithDockerBuildProgress(requestCtx, func(progress domain.WorkspaceImageBuildProgress) {
-							if requestCtx.Err() == nil {
-								_ = writeMessage(controlMessage{Type: "workspace.image_progress", RequestID: message.RequestID, ImageBuildProgress: &progress})
-							}
-						})
-					}
 					response = d.readRunnerWorkspace(requestCtx, *message.WorkspaceRequest)
 				}
 				err := writeMessage(controlMessage{Type: "workspace.response", RequestID: message.RequestID, WorkspaceResponse: &response})

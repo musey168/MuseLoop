@@ -18,8 +18,8 @@ func TestResolveRunnerTaskSandboxByRunnerOS(t *testing.T) {
 	if stored.Profile.Driver != "native" {
 		t.Fatal("resolution must not mutate the stored task sandbox")
 	}
-	docker := domain.RunnerTask{Sandbox: &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{Driver: "docker"}}}
-	if resolveRunnerTaskSandbox(docker, "darwin").Sandbox.Profile.Driver != "docker" {
+	local := domain.RunnerTask{Sandbox: &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{Driver: domain.SandboxDriverLocal}}}
+	if resolveRunnerTaskSandbox(local, "darwin").Sandbox.Profile.Driver != domain.SandboxDriverLocal {
 		t.Fatal("non-native drivers must pass through")
 	}
 	if resolveRunnerTaskSandbox(domain.RunnerTask{}, "linux").Sandbox != nil {

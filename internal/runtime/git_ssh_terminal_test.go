@@ -122,11 +122,11 @@ func TestBwrapPrivateBindsReachOnlyTheirProcess(t *testing.T) {
 	}
 }
 
-// Docker and seatbelt share one filesystem view among every process of the
-// workspace, so the requester's key is not offered at all.
+// Seatbelt shares one filesystem view among every process of the workspace,
+// so the requester's key is not offered at all.
 func TestTerminalGitSSHWithoutPrivateFilesystemOffersNoKey(t *testing.T) {
 	keys := terminalSSHTestKeys(t)
-	for _, sb := range []Sandbox{&dockerSandbox{workspace: t.TempDir()}, &processSandbox{workspace: t.TempDir(), driver: "seatbelt"}} {
+	for _, sb := range []Sandbox{&processSandbox{workspace: t.TempDir(), driver: "seatbelt"}} {
 		before, _ := filepath.Glob("/tmp/lf-term-ssh-*")
 		command := CommandSpec{environment: map[string]string{}}
 		stop, err := BindTerminalGitSSH(t.Context(), sb, &command, keys)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	goruntime "runtime"
 	"strings"
@@ -23,8 +24,8 @@ func sharedCursorCLIPath() string {
 }
 
 // prepareSharedCursorCLI publishes just the distribution, not an installer's
-// HOME or the platform user's Cursor settings. Docker mounts the CLI directory
-// read-only. An existing platform install can be shared without another download.
+// HOME or the platform user's Cursor settings. An existing platform install
+// can be shared without another download.
 func prepareSharedCursorCLI(ctx context.Context, download bool, report CLIInstallReporter) (string, error) {
 	binary := sharedCursorCLIPath()
 	if binary == "" || fileIsExecutable(binary) {
@@ -101,4 +102,13 @@ func installedCursorPackage(home string) string {
 		return ""
 	}
 	return filepath.Dir(binary)
+}
+
+func copyPreserving(dst string, sources ...string) error {
+	args := append([]string{"-a"}, sources...)
+	out, err := exec.Command("cp", append(args, dst+"/")...).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
 }

@@ -131,7 +131,6 @@ PY
       else
         compose pull --ignore-buildable --policy always
       fi
-      pull_release_browser_image always
     fi
     upgrade_sandbox_catalog
     # Use the images just pulled and inspected, including for mutable tags.

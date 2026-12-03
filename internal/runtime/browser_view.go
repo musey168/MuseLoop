@@ -69,7 +69,7 @@ var browserViews = struct {
 var browserViewReads = map[string]bool{"": true, "status": true, "frame": true}
 
 // HandleBrowser serves one task panel browser request for a run whose browser
-// lives on this host (docker sidecar or host Chromium).
+// lives on this host (a host Chromium).
 func HandleBrowser(ctx context.Context, runID string, req domain.BrowserRequest) (domain.BrowserState, error) {
 	if req.Operation == "http" {
 		// Dev server preview needs the sandbox network, not the CDP view.

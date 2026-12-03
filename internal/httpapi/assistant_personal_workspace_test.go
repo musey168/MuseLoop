@@ -29,14 +29,14 @@ func TestPersonalWorkspaceBindingAndReuse(t *testing.T) {
 	if err := h.repo.PutAssistantSession(owner.ID, chat); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.repo.PutSandbox(domain.SandboxProfile{ID: "private-sandbox", Name: "Private", Driver: domain.SandboxDriverDocker, Dockerfile: repo.GenericDockerSandbox().Dockerfile}); err != nil {
+	if err := h.repo.PutSandbox(domain.SandboxProfile{ID: "private-sandbox", Name: "Private", Driver: domain.SandboxDriverNative}); err != nil {
 		t.Fatal(err)
 	}
 	gateway := &agentToolGateway{deps: h.deps}
 	session := &AgentToolSession{Mode: AgentToolAssistant, ChatSessionID: chat.ID, ChatOwnerID: owner.ID, UserID: owner.ID, User: owner}
 	catalog := gateway.buildCatalog(context.Background(), session)
 	tool, ok := lookupAgentTool(catalog, "workbench_workspace_open")
-	if !ok || !strings.Contains(tool.Description, repo.GenericDockerSandboxID) || strings.Contains(tool.Description, "private-sandbox") {
+	if !ok || !strings.Contains(tool.Description, repo.GenericSandboxID) || strings.Contains(tool.Description, "private-sandbox") {
 		t.Fatalf("personal workspace catalog: %+v", tool)
 	}
 	if _, err := gateway.bindConversationWorkspace(context.Background(), session, workspaceOpenChoice{SandboxID: "private-sandbox"}); err == nil {
@@ -254,9 +254,7 @@ func TestPersonalWorkspaceAccess(t *testing.T) {
 }
 
 func TestPersonalWorkspaceDockerWritesAndPublishes(t *testing.T) {
-	hostConversationWorkspace(t)
 	h, owner := workbenchFixture(t)
-	configureConversationSandbox(t, h)
 	en := engine.New(h.repo, runtime.NewManager(t.TempDir()))
 	h.engine = en
 	handler := New(h.repo, en, tracker.NewService(), "", "")

@@ -107,11 +107,10 @@ func TestEnvironmentAssetsAreFilteredByProjectAndSharedScope(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	recipe := &domain.SandboxDockerfile{Content: "FROM alpine"}
 	for _, item := range []domain.SandboxProfile{
-		{ID: "alpha-box", Name: "Alpha", ProjectID: "alpha", Driver: "docker", Dockerfile: recipe},
-		{ID: "beta-shared-box", Name: "Beta shared", ProjectID: "beta", Shared: true, Driver: "docker", Dockerfile: recipe},
-		{ID: "beta-private-box", Name: "Beta private", ProjectID: "beta", Driver: "docker", Dockerfile: recipe},
+		{ID: "alpha-box", Name: "Alpha", ProjectID: "alpha", Driver: domain.SandboxDriverNative},
+		{ID: "beta-shared-box", Name: "Beta shared", ProjectID: "beta", Shared: true, Driver: domain.SandboxDriverNative},
+		{ID: "beta-private-box", Name: "Beta private", ProjectID: "beta", Driver: domain.SandboxDriverNative},
 	} {
 		if err := s.PutSandbox(item); err != nil {
 			t.Fatal(err)
@@ -122,8 +121,8 @@ func TestEnvironmentAssetsAreFilteredByProjectAndSharedScope(t *testing.T) {
 	visible := map[string]bool{}
 	for _, item := range items {
 		visible[item.ID] = true
-		if item.ID == "beta-shared-box" && (item.Dockerfile == nil || item.Dockerfile.Content != "FROM alpine") {
-			t.Fatalf("a shared sandbox carries its Dockerfile: %+v", item)
+		if item.ID == "beta-shared-box" && item.Driver != domain.SandboxDriverNative {
+			t.Fatalf("a shared sandbox keeps its driver: %+v", item)
 		}
 	}
 	if !visible["alpha-box"] || !visible["beta-shared-box"] || visible["beta-private-box"] {
@@ -513,7 +512,7 @@ func TestCatalogAssetDeleteRequiresUnusedAndUnshared(t *testing.T) {
 	must(s.PutSkill(domain.SkillDefinition{ID: "used-skill", Name: "Used skill", ProjectID: "alpha"}))
 	must(s.PutSkill(domain.SkillDefinition{ID: "shared-skill", Name: "Shared skill", ProjectID: "alpha", Shared: true}))
 	must(s.PutSkillFiles("free-skill", []repo.SkillFileInput{{Path: "SKILL.md", Content: []byte("# free\n")}}))
-	must(s.PutSandbox(domain.SandboxProfile{ID: "free-box", Name: "Free box", ProjectID: "alpha", Driver: "docker", Dockerfile: &domain.SandboxDockerfile{Content: "FROM scratch"}}))
+	must(s.PutSandbox(domain.SandboxProfile{ID: "free-box", Name: "Free box", ProjectID: "alpha", Driver: domain.SandboxDriverNative}))
 	must(s.PutSandbox(domain.SandboxProfile{ID: "used-box", Name: "Used box", ProjectID: "alpha", Driver: "native"}))
 	must(s.PutSandbox(domain.SandboxProfile{ID: "shared-box", Name: "Shared box", ProjectID: "alpha", Shared: true, Driver: "native"}))
 	must(s.PutAgent(domain.AgentDefinition{
@@ -571,7 +570,7 @@ func TestCatalogAssetDeleteRequiresUnusedAndUnshared(t *testing.T) {
 
 	assertConflict("/api/sandboxes?id=used-box")
 	assertConflict("/api/sandboxes?id=shared-box")
-	assertConflict("/api/sandboxes?id=" + repo.GenericDockerSandboxID)
+	assertConflict("/api/sandboxes?id=" + repo.GenericSandboxID)
 	assertGone("/api/sandboxes?id=free-box", func() bool { _, ok := s.Sandbox("free-box"); return ok }, "free sandbox")
 }
 

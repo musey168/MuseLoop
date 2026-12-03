@@ -1,7 +1,6 @@
 package repo
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -126,9 +125,9 @@ func TestSeedPopulatesDefaultsForAnEmptyStore(t *testing.T) {
 	if _, ok := s.Sandbox("container"); ok {
 		t.Fatal("legacy container sandbox must not be seeded")
 	}
-	box, ok := s.Sandbox(GenericDockerSandboxID)
-	if !ok || box.Driver != "docker" || box.Dockerfile == nil || strings.TrimSpace(box.Dockerfile.Content) == "" || !box.Shared {
-		t.Fatalf("expected platform generic-docker sandbox with its Dockerfile, got %+v ok=%v", box, ok)
+	box, ok := s.Sandbox(GenericSandboxID)
+	if !ok || box.Driver != domain.SandboxDriverNative || !box.Shared {
+		t.Fatalf("expected the shared platform default sandbox, got %+v ok=%v", box, ok)
 	}
 	if len(s.Projects()) != 1 {
 		t.Fatalf("expected exactly the default project, got %d", len(s.Projects()))

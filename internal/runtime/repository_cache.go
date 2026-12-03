@@ -65,7 +65,7 @@ func NativeSandboxDriver(driver string) bool {
 // cache. A checkout explicitly executed inside a workspace keeps that
 // workspace's Git transport and network policy.
 func WithRepositoryCacheFor(ctx context.Context, driver string) context.Context {
-	if gitwork.HasWorkspaceExecutor(ctx) || (!NativeSandboxDriver(driver) && strings.TrimSpace(driver) != domain.SandboxDriverDocker) {
+	if gitwork.HasWorkspaceExecutor(ctx) || !NativeSandboxDriver(driver) {
 		return ctx
 	}
 	return gitwork.WithRepositoryCache(ctx, RepositoryCacheRoot())

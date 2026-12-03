@@ -125,12 +125,11 @@ assert.ok(head.includes('共享状态的规则不能删除，请先取消共享'
 head = ctx.assetDetailHeadHTML(ctx.state.data.rules[0], {});
 assert.ok(head.includes('data-asset-delete disabled') && head.includes('仍被 1 个角色引用（需求澄清）'), head);
 
-reset('sandboxes', { sandboxes: [{ id: 'generic-docker', name: '通用 Docker', projectId: 'p1', driver: 'docker' }] });
+reset('sandboxes', { sandboxes: [{ id: 'generic-docker', name: '通用沙箱', projectId: 'p1', driver: 'native' }] });
 head = ctx.assetDetailHeadHTML(ctx.state.data.sandboxes[0], {});
 assert.ok(head.includes('内置沙箱 generic-docker 不能删除'), 'builtin reason');
 assert.ok(ctx.assetOverviewCardHTML(ctx.state.data.sandboxes[0]).includes('<dt>类型</dt><dd>内置</dd>'));
-assert.ok(ctx.assetCardHTML({ id: 'd', projectId: 'p1', driver: 'docker', dockerfile: { content: 'FROM x\nRUN y\n' } }).includes('Dockerfile 2 行'));
-assert.ok(ctx.assetCardHTML({ id: 'd', projectId: 'p1', driver: 'docker' }).includes('Docker'));
+assert.ok(ctx.assetCardHTML({ id: 'd', projectId: 'p1', driver: 'native' }).includes('系统轻量隔离'));
 assert.ok(ctx.assetCardHTML({ id: 'n', projectId: 'p1', driver: 'seatbelt' }).includes('系统轻量隔离'));
 assert.ok(ctx.assetCardHTML({ id: 'l', projectId: 'p1', driver: 'local' }).includes('系统轻量隔离'), 'an unmigrated local row reads as native');
 
@@ -165,7 +164,7 @@ function fakeForm(values) {
   return { elements, querySelectorAll: name => name === '[data-context-file]' ? rows : [], querySelector: () => null };
 }
 function renderedFieldNames(type, asset) {
-  const form = { innerHTML: '', elements: { driver: { value: asset.driver || 'docker', form: null } }, querySelectorAll: () => [], querySelector: () => null };
+  const form = { innerHTML: '', elements: { driver: { value: asset.driver || 'native', form: null } }, querySelectorAll: () => [], querySelector: () => null };
   const saved$ = ctx.$;
   ctx.$ = sel => (sel === '#assetForm' ? form : null);
   ctx.state.selectedAsset = asset.id;
@@ -186,10 +185,7 @@ async function save(type, existing, values) {
 
 (async () => {
   const base = { name: 'N', description: 'D' };
-  const sandboxFields = [
-    'cpuCores', 'dependencyCache', 'description', 'dockerfileContent', 'driver',
-    'environment', 'id', 'memoryMiB', 'name', 'privileged', 'readOnlyRootFS', 'storageMiB', 'toolchain',
-  ];
+  const sandboxFields = ['description', 'driver', 'environment', 'id', 'name', 'toolchain'];
   const cases = [
     ['rules', { id: 'r', projectId: 'p1', shared: true, priority: 100, content: 'x' },
       { id: 'r', ...base, priority: '120', content: '# hi', global: false },
@@ -199,24 +195,8 @@ async function save(type, existing, values) {
       { id: 's', ...base },
       { id: 's', name: 'N', description: 'D', projectId: 'p1', shared: false },
       ['description', 'id', 'name']],
-    ['sandboxes', { id: 'x', projectId: 'p1', driver: 'docker', dockerfile: { content: 'FROM old' } },
-      {
-        id: 'x', ...base, driver: 'docker', toolchain: ' Python 3.12 ', environment: '{}',
-        dockerfileContent: 'FROM x', contextFiles: { a: 'b' }, readOnlyRootFS: true,
-        privileged: true, cpuCores: '1.25', memoryMiB: '1536', storageMiB: '8192',
-      },
-      {
-        id: 'x', ...base, projectId: 'p1', shared: false, driver: 'docker', toolchain: 'Python 3.12',
-        environment: {}, dockerfile: { content: 'FROM x', files: { a: 'b' } }, readOnlyRootFS: true,
-        privileged: true, cpuMillicores: 1250, memoryMiB: 1536, storageMiB: 8192,
-      },
-      sandboxFields],
     ['sandboxes', { id: 'n', projectId: 'p1', driver: 'native', toolchain: 'JDK 21' },
-      {
-        id: 'n', ...base, driver: 'native', toolchain: '', environment: '{"JAVA_HOME":"/opt/jdk"}',
-        dockerfileContent: 'FROM x', readOnlyRootFS: true,
-        privileged: true, cpuCores: '1.25', memoryMiB: '1536', storageMiB: '8192',
-      },
+      { id: 'n', ...base, driver: 'native', toolchain: '', environment: '{"JAVA_HOME":"/opt/jdk"}' },
       { id: 'n', name: 'N', description: 'D', projectId: 'p1', shared: false, driver: 'native', toolchain: '', environment: { JAVA_HOME: '/opt/jdk' } },
       sandboxFields],
   ];

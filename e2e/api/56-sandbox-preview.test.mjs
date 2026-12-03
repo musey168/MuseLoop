@@ -7,22 +7,6 @@ import {createWorkflow,script,startRun} from '../lib/fixtures.mjs';
 before(ensureProject);
 after(cleanup);
 
-test('Docker sandbox: real container, shared state, environment and artifact handoff', {skip:process.env.AGENTFLOW_E2E_DOCKER!=='1',timeout:600_000},async()=>{
-  const sandbox=uid('docker-sandbox');
-  track('Docker sandbox',()=>del(`/api/sandboxes?id=${sandbox}`));
-  await put('/api/sandboxes',{id:sandbox,projectId:cfg.projectId,name:'E2E container',driver:'docker',dockerfile:{content:'FROM node:22-bookworm-slim\nWORKDIR /workspace\n'},environment:{E2E_SANDBOX_VALUE:'actual-container'}});
-  const wf=await createWorkflow('docker-run',[
-    script('build',`test -f /.dockerenv && test "$E2E_SANDBOX_VALUE" = actual-container
-node -e "require('fs').writeFileSync('report.txt','docker-runtime-ok\\n')"
-printf 'shared-container' > /tmp/loopforge-e2e-marker`,{artifactOutputs:[{name:'report',path:'report.txt',mediaType:'text/plain',required:true}]}),
-    script('verify',`test "$(cat /tmp/loopforge-e2e-marker)" = shared-container && grep -q docker-runtime-ok .agentflow/inputs/build/report.txt && echo DOCKER_VERIFIED`),
-  ],{sandboxProfileId:sandbox});
-  const {id}=await startRun(wf);
-  const run=await waitRun(id,r=>r.status==='succeeded',{timeoutMs:540_000});
-  assert.equal(run.workflowSnapshot.sandboxSnapshot.profile.driver,'docker');
-  assert.match((await api('GET',`/api/runs/${id}/logs.txt`,undefined,{raw:true})).text,/DOCKER_VERIFIED/);
-});
-
 test('static preview: real builder, archived HTML/assets, session gateway and revocation',{skip:!cfg.model,timeout:600_000},async()=>{
   const wf=await createWorkflow('static-preview',[
     script('seed',`mkdir -p src/assets

@@ -75,8 +75,8 @@ func TestBindCLIServiceWarnsWhenCrontabWriteFails(t *testing.T) {
 // runBindCLIUninstall runs `bind-cli.sh --uninstall` against a Linux
 // background install (run-service.sh present, no systemd) with crontabScript
 // as the fake crontab. It returns the output and the file a `crontab -` write
-// lands in. docker and pkill are stubbed so the test cannot touch real
-// runner containers or processes on the machine running it.
+// lands in. pkill is stubbed so the test cannot touch real processes on the
+// machine running it.
 func runBindCLIUninstall(t *testing.T, crontabScript string) (string, string) {
 	t.Helper()
 	home := t.TempDir()
@@ -98,7 +98,6 @@ func runBindCLIUninstall(t *testing.T, crontabScript string) (string, string) {
 		"uname":     "#!/bin/sh\ncase \"$1\" in -s) echo Linux ;; -m) echo x86_64 ;; *) echo Linux ;; esac\n",
 		"curl":      "#!/bin/sh\nexit 22\n",
 		"systemctl": "#!/bin/sh\necho 'Failed to connect to bus: Host is down' >&2\nexit 1\n",
-		"docker":    "#!/bin/sh\nexit 0\n",
 		"pkill":     "#!/bin/sh\nexit 1\n",
 		"crontab":   crontabScript,
 	} {

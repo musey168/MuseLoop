@@ -27,7 +27,7 @@ func TestConversationWorkspaceStartupRecovery(t *testing.T) {
 		runnerVersion string
 		wantFailure   string
 	}{
-		{name: "Docker mount failure during handoff on an older runner", startError: "docker start: invalid mount configuration", fromHandoff: true},
+		{name: "mount failure during handoff on an older runner", startError: "invalid mount configuration", fromHandoff: true},
 		{name: "CLI install timeout in saved workspace", startError: "准备 codebuddy 原生CLI失败：context deadline exceeded", errorCode: domain.WorkspaceErrorConversationSetup},
 		{name: "runner upgrade required", runnerVersion: domain.RunnerVersionConversationWorkspace, wantFailure: "EXECUTION_MACHINE_UPDATE_REQUIRED"},
 		{name: "shared runner process setup failure", startError: "原生工具审批需要 Python3", errorCode: domain.WorkspaceErrorConversationProcess, wantFailure: "GENERATION_FAILED"},
@@ -201,8 +201,8 @@ func workspaceStartupFixture(t *testing.T, runnerVersion string) (*assistantHand
 			ProjectID: "workbench", ExecutionMode: target.Pool, ExecutionRunnerID: runnerID, ResponsibleUserID: user.ID,
 		},
 		WorkflowSnapshot: domain.WorkflowDefinition{
-			ID: domain.ConversationWorkspaceWorkflowID, SandboxProfileID: "docker",
-			SandboxSnapshot: &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{ID: "docker", Driver: domain.SandboxDriverDocker}},
+			ID: domain.ConversationWorkspaceWorkflowID, SandboxProfileID: "workspace-box",
+			SandboxSnapshot: &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{ID: "workspace-box", Driver: domain.SandboxDriverNative}},
 		},
 	}
 	if err := h.repo.PutRun(run); err != nil {

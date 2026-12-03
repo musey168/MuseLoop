@@ -15,10 +15,6 @@ type SandboxRequirements struct {
 	CLIStates        []CLIStateRequirement
 	PrivateHome      bool
 	BunFS            bool
-	// RunnerLoginRelay allows Docker Codex account login to reach the host refresh listener.
-	RunnerLoginRelay bool `json:",omitempty"`
-	// Kept outside the replaceable checkout and set by the workspace owner.
-	dependencyCacheRoot string
 }
 
 type CLIStateRequirement struct {
@@ -126,7 +122,7 @@ func positionalPrompt(in providerInvocation) string {
 // Chat prompts embed the whole conversation on a fresh native session and
 // have no prompt file to point at. CodeBuddy and Claude Code in print mode
 // read the prompt from stdin when no positional prompt is given; stdin is
-// forwarded by local, Docker and remote conversation execution.
+// forwarded by local and remote conversation execution.
 //
 // Only a command ending in "--", prompt is rewritten. The "--" terminator
 // stays so flags appended later by callers remain before it. Short prompts
@@ -182,7 +178,6 @@ func MergeSandboxRequirements(values ...SandboxRequirements) SandboxRequirements
 	seen := map[string]bool{}
 	for _, value := range values {
 		merged.BunFS = merged.BunFS || value.BunFS
-		merged.RunnerLoginRelay = merged.RunnerLoginRelay || value.RunnerLoginRelay
 		states := append([]CLIStateRequirement(nil), value.CLIStates...)
 		for _, state := range states {
 			if state.Directory == "" || seen[state.Directory] {

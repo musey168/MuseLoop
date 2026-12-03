@@ -572,9 +572,7 @@ func TestWorkspaceStaysWhileADispatchRuns(t *testing.T) {
 // artifactOutputs name are attached to the reply, past the per-turn cap, and
 // a required one that is missing becomes a failed step under the dispatch.
 func TestRoleDeliverablesAreCollectedWhenTheDispatchEnds(t *testing.T) {
-	hostConversationWorkspace(t)
 	h, owner := workbenchFixture(t)
-	configureConversationSandbox(t, h)
 	if err := h.repo.PutRepository(domain.Repository{ID: "repo-web", ProjectID: "workbench", Name: "web", LocalPath: gitRepo(t), DefaultBranch: "main"}); err != nil {
 		t.Fatal(err)
 	}

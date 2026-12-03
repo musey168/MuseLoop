@@ -54,8 +54,6 @@ RUN case "${TARGETARCH:-amd64}" in \
  && rm -f /tmp/python.tar.gz \
  && rm -rf /app/python/share/terminfo \
  && /app/python/bin/python3 -c 'import json,urllib.request,ctypes'
-COPY --from=docker:27-cli /usr/local/bin/docker /usr/local/bin/docker
-COPY --from=docker:27-cli /usr/local/libexec/docker/cli-plugins/docker-buildx /usr/local/libexec/docker/cli-plugins/docker-buildx
 WORKDIR /app
 COPY --from=build /out/ /app/bin/
 COPY LICENSE THIRD_PARTY_NOTICES.md /app/
@@ -66,14 +64,11 @@ ENV PATH="/app/bin:${PATH}"
 ARG LOOPFORGE_COMMIT=
 ARG LOOPFORGE_RELEASE_VERSION=
 ARG LOOPFORGE_BUILD_DATE=
-ARG LOOPFORGE_BROWSER_RELEASE_IMAGE=
 ENV LOOPFORGE_RELEASE_VERSION=${LOOPFORGE_RELEASE_VERSION} \
-    LOOPFORGE_BUILD_DATE=${LOOPFORGE_BUILD_DATE} \
-    LOOPFORGE_BROWSER_RELEASE_IMAGE=${LOOPFORGE_BROWSER_RELEASE_IMAGE}
+    LOOPFORGE_BUILD_DATE=${LOOPFORGE_BUILD_DATE}
 RUN --mount=type=bind,source=.,target=/ctx,ro \
     sh /ctx/scripts/image-commit.sh /ctx /app/loopforge-commit
 # The Compose upgrade checks the target image for support for migration 041.
 LABEL io.loopforge.sandbox-catalog="inline"
-LABEL io.loopforge.browser-image=${LOOPFORGE_BROWSER_RELEASE_IMAGE}
 EXPOSE 8080
 ENTRYPOINT ["/app/bin/agentflow"]

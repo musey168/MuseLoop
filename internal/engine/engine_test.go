@@ -2755,10 +2755,10 @@ func TestEmptySandboxProfileDefaultsToGenericDocker(t *testing.T) {
 		t.Fatal(err)
 	}
 	legacy := domain.Run{ID: "run-legacy-sandbox", WorkflowID: wf.ID, WorkflowSnapshot: domain.WorkflowDefinition{ID: wf.ID, Name: wf.Name, Nodes: wf.Nodes}}
-	if got := workflowForRun(s, legacy).SandboxProfileID; got != repo.GenericDockerSandboxID {
+	if got := workflowForRun(s, legacy).SandboxProfileID; got != repo.GenericSandboxID {
 		t.Fatalf("legacy run sandbox profile = %q", got)
 	}
-	if got := workflowForRun(s, domain.Run{WorkflowID: wf.ID}).SandboxProfileID; got != repo.GenericDockerSandboxID {
+	if got := workflowForRun(s, domain.Run{WorkflowID: wf.ID}).SandboxProfileID; got != repo.GenericSandboxID {
 		t.Fatalf("new run sandbox profile = %q", got)
 	}
 }
@@ -2898,24 +2898,13 @@ func TestResolveNodeExecutorPrefersAgentModel(t *testing.T) {
 	}
 }
 
-func TestResolveSandboxRequiresDockerfileForDocker(t *testing.T) {
+func TestResolveSandboxKeepsOnlyTheStoredProfile(t *testing.T) {
 	t.Parallel()
-	if _, err := resolveSandbox(domain.SandboxProfile{ID: "container", Driver: "docker"}); err == nil {
-		t.Fatal("docker profile without dockerfile should fail")
-	}
-	spec, err := resolveSandbox(domain.SandboxProfile{ID: "container", Driver: "docker", Dockerfile: &domain.SandboxDockerfile{Content: "FROM debian:bookworm-slim"}})
+	spec, err := resolveSandbox(domain.SandboxProfile{ID: "mac", Driver: "seatbelt", Environment: map[string]string{"JAVA_HOME": "/opt/jdk"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	resources := sandboxResourcesFromSnapshot(spec)
-	if strings.TrimSpace(resources.Dockerfile.Content) == "" || resources.Dockerfile.ID != "container" || spec.Profile.DockerfileID != "container" {
-		t.Fatalf("expected the sandbox's dockerfile, got %+v", spec)
-	}
-	spec, err = resolveSandbox(domain.SandboxProfile{ID: "mac", Driver: "seatbelt", Environment: map[string]string{"JAVA_HOME": "/opt/jdk"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if spec.Dockerfile != nil || spec.Profile.Environment["JAVA_HOME"] != "/opt/jdk" {
+	if spec.Profile.Environment["JAVA_HOME"] != "/opt/jdk" {
 		t.Fatalf("expected a native sandbox with only its variables, got %+v", spec)
 	}
 }
@@ -3076,26 +3065,10 @@ func TestShouldRecordLogSkipsModelGeneration(t *testing.T) {
 	}
 }
 
-func TestDockerImageBuildNotice(t *testing.T) {
+func TestFormatElapsedCN(t *testing.T) {
 	t.Parallel()
-	if dockerImageBuildLabel(nil) != "沙箱镜像" {
-		t.Fatalf("empty snap label = %q", dockerImageBuildLabel(nil))
-	}
-	snap := &domain.RunnerSandboxSpec{Dockerfile: &domain.DockerfileDefinition{ID: "skillhub-backend", Name: "Skillhub Backend", Content: "FROM debian"}}
-	if got := dockerImageBuildLabel(snap); got != "Skillhub Backend" {
-		t.Fatalf("named label = %q", got)
-	}
-	if !dockerImageNeedsBuild(context.Background(), nil) {
-		t.Fatal("missing snapshot must look like a first build")
-	}
-	if !dockerImageNeedsBuild(context.Background(), snap) {
-		t.Fatal("unknown image tag must look like a first build")
-	}
 	if formatElapsedCN(12*time.Second) != "12 秒" || formatElapsedCN(2*time.Minute) != "2 分钟" || formatElapsedCN(2*time.Minute+15*time.Second) != "2 分 15 秒" {
 		t.Fatalf("elapsed = %q / %q / %q", formatElapsedCN(12*time.Second), formatElapsedCN(2*time.Minute), formatElapsedCN(2*time.Minute+15*time.Second))
-	}
-	if !shouldRecordLog(domain.TelemetryEvent{Category: "sandbox", Name: "sandbox.image.building", Message: "首次运行：正在构建沙箱镜像（Skillhub Backend），通常需要数分钟，完成后才会开始执行"}) {
-		t.Fatal("image-build notice must appear in realtime logs")
 	}
 }
 

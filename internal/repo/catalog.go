@@ -462,7 +462,7 @@ func (r *CatalogRepo) Sandbox(id string) (domain.SandboxProfile, bool) {
 	// stored configuration must not silently switch a run's execution policy.
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		if reserved, err := r.IsReservedSandboxID(id); err == nil && reserved {
-			return GenericDockerSandbox(), true
+			return GenericSandbox(), true
 		}
 		return domain.SandboxProfile{}, false
 	}
@@ -473,7 +473,7 @@ func (r *CatalogRepo) Sandbox(id string) (domain.SandboxProfile, bool) {
 		if !platformSandboxOwner(profile.ProjectID) {
 			// A project profile on an installation awaiting migration cannot
 			// replace the platform-wide default.
-			return GenericDockerSandbox(), true
+			return GenericSandbox(), true
 		}
 		profile.ID = DefaultSandboxProfileID
 	}
@@ -503,18 +503,23 @@ func platformSandboxOwner(projectID string) bool {
 	return projectID == ""
 }
 
-// platformSandboxProfile keeps the built-in generic Docker sandbox shared:
+// platformSandboxProfile keeps the built-in generic sandbox shared:
 // conversation workspaces fall back to it, and rows seeded before it carried
 // the shared flag would otherwise hide it from every project. A row still
-// marked local reads as native, never as the runtime's unisolated driver.
+// marked local or written for the removed container driver reads as native,
+// never as the runtime's unisolated driver.
 func platformSandboxProfile(profile domain.SandboxProfile) domain.SandboxProfile {
 	if isDefaultSandboxID(profile.ID) && platformSandboxOwner(profile.ProjectID) {
 		profile.ID = DefaultSandboxProfileID
 		profile.ProjectID = "platform"
 		profile.Shared = true
 	}
-	if strings.TrimSpace(profile.Driver) == domain.SandboxDriverLocal {
+	switch strings.TrimSpace(profile.Driver) {
+	case domain.SandboxDriverLocal:
 		profile = normalizeSandboxProfile(profile)
+	case removedContainerSandboxDriver:
+		profile.Driver = domain.SandboxDriverNative
+		profile.ReadOnlyRootFS = false
 	}
 	return profile
 }
@@ -1174,18 +1179,14 @@ func ProjectIssueWorkflowID(projectID string) string {
 	return projectID + "-issue-fix"
 }
 
+// removedContainerSandboxDriver is the driver rows carried before the
+// container sandbox was deleted. Stored rows read as native.
+const removedContainerSandboxDriver = "docker"
+
 // normalizeSandboxProfile keeps only what a driver uses; the removed local
 // driver becomes native.
 func normalizeSandboxProfile(profile domain.SandboxProfile) domain.SandboxProfile {
 	profile.Driver = strings.TrimSpace(profile.Driver)
-	profile.DockerfileID = ""
-	// Each driver keeps only its own recipe, so switching drivers drops the
-	// other one instead of failing the save.
-	if profile.Driver != domain.SandboxDriverDocker {
-		profile.Dockerfile = nil
-		profile.Privileged = false
-		profile.DependencyCache = false
-	}
 	switch profile.Driver {
 	case domain.SandboxDriverLocal, domain.SandboxDriverNative, domain.SandboxDriverSeatbelt, domain.SandboxDriverBwrap:
 		profile.Driver = domain.SandboxDriverNative

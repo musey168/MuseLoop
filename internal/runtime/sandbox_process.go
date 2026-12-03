@@ -196,9 +196,6 @@ func processSandboxBinary(driver, requiredOS, osName, binaryName string) (string
 }
 
 func (s *processSandbox) Exec(ctx context.Context, command CommandSpec, sink EventSink) (string, error) {
-	if command.NetworkIsolated {
-		return "", fmt.Errorf("%w: 网络隔离命令执行需要非特权 Docker 沙箱", errProcessNotStarted)
-	}
 	command, err := projectCommandEnvironment(ctx, command, s.profile.Environment)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", errProcessNotStarted, err)
@@ -643,13 +640,13 @@ func bwrapArgsCommand(workspace string, requirements SandboxRequirements) ([]str
 		"--dev-bind", "/dev", "/dev",
 	}
 	if conversation := requirements.ConversationRoot; conversation != "" {
-		// Same layout as the Docker workspace: the native CLI keeps its HOME
-		// and cwd (<root>/ws, here the run workspace) across both modes.
+		// The native CLI keeps its HOME and cwd (<root>/ws, here the run
+		// workspace).
 		args = append(args, "--bind", filepath.Join(conversation, "home"), filepath.Join(conversation, "home"), "--bind", root, filepath.Join(conversation, "ws"))
 		// The private /tmp can hide generated attachments under a conversation root.
 		attachments := filepath.Join(conversation, "attachments")
 		args = append(args, "--ro-bind-try", attachments, attachments)
-		// The approval hooks stay read-only, as in the Docker workspace.
+		// The approval hooks stay read-only.
 		parents, files, err := conversationGuardPaths(conversation)
 		if err != nil {
 			return nil, err
@@ -676,44 +673,4 @@ func bwrapArgsCommand(workspace string, requirements SandboxRequirements) ([]str
 		}
 	}
 	return append(args, "--"), nil
-}
-
-// dockerAgentStateMount exposes only the state directory belonging to the CLI
-// selected for this invocation. Authentication and session state stay in the
-// operator's normal CLI home; they are never copied into the workspace, stored
-// in AgentFlow definitions, or passed through docker exec environment flags.
-// Command nodes and unknown executables receive no Agent CLI state mount.
-func dockerAgentStateMountRequirements(requirements SandboxRequirements) ([]string, error) {
-	stateDirs, err := agentStateDirectories(requirements)
-	if err != nil || len(stateDirs) == 0 {
-		return nil, err
-	}
-	var args []string
-	for _, state := range stateDirs {
-		info, statErr := os.Stat(state.path)
-		if os.IsNotExist(statErr) {
-			continue
-		}
-		if statErr != nil {
-			return nil, statErr
-		}
-		if !info.IsDir() {
-			return nil, fmt.Errorf("Agent CLI state path is not a directory: %s", state.path)
-		}
-		target := filepath.ToSlash(filepath.Join("/root", filepath.Base(state.path)))
-		args = append(args, "--mount", "type=bind,src="+state.path+",dst="+target)
-		for _, name := range state.files {
-			stateFile := filepath.Join(filepath.Dir(state.path), name)
-			fileInfo, fileErr := os.Stat(stateFile)
-			if fileErr == nil {
-				if !fileInfo.Mode().IsRegular() {
-					return nil, fmt.Errorf("Agent CLI state path is not a regular file: %s", stateFile)
-				}
-				args = append(args, "--mount", "type=bind,src="+stateFile+",dst=/root/"+name)
-			} else if !os.IsNotExist(fileErr) {
-				return nil, fileErr
-			}
-		}
-	}
-	return args, nil
 }

@@ -271,12 +271,12 @@ func TestAssistantPromptDoesNotInjectProjectCatalog(t *testing.T) {
 		ID: "p-dev-review-test", Name: "开发-评审-测试流程", ProjectID: "p", Status: "draft", Revision: 1,
 		Nodes: []domain.WorkflowNode{{ID: "dev", Name: "开发实现", Type: "agent", Script: strings.Repeat("HUGE_SOP", 2000)}},
 	})
-	if err := st.PutSandbox(domain.SandboxProfile{ID: "p-box", Name: "构建镜像", ProjectID: "p", Driver: "docker", Dockerfile: &domain.SandboxDockerfile{Content: "FROM debian:12"}}); err != nil {
+	if err := st.PutSandbox(domain.SandboxProfile{ID: "p-box", Name: "构建沙箱", ProjectID: "p", Driver: domain.SandboxDriverNative}); err != nil {
 		t.Fatal(err)
 	}
 	h := &assistantHandlers{deps: &deps{repo: st}}
 	prompt := h.turnPrompt(assistantRequest{ProjectID: "p", Messages: []assistantMessage{{Role: "user", Content: "测试"}}}, "", false)
-	for _, leaked := range []string{"LONG_TASK_BOOK", "HUGE_SOP", "FROM debian:12", `"id":"dev"`, "你是 AgentFlow"} {
+	for _, leaked := range []string{"LONG_TASK_BOOK", "HUGE_SOP", `"id":"dev"`, "你是 AgentFlow"} {
 		if strings.Contains(prompt, leaked) {
 			t.Fatalf("catalog or system prompt must not be in -p: %s", leaked)
 		}

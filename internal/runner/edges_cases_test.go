@@ -10,37 +10,6 @@ import (
 	"agentflow/internal/domain"
 )
 
-func cvRInstallRunnerDocker(t *testing.T) {
-	t.Helper()
-	bin := t.TempDir()
-	script := `#!/bin/sh
-case "$1" in
-  ps)
-    [ "$CVR_DOCKER_MODE" = ps-error ] && { echo "ps failed" >&2; exit 1; }
-    printf 'owned gone foreign\n'
-    ;;
-  inspect)
-    if [ "$4" = gone ]; then echo "No such container" >&2; exit 1; fi
-    if [ "$CVR_DOCKER_MODE" = inspect-error ] && [ "$4" = owned ]; then echo "inspect failed" >&2; exit 1; fi
-    case "$3" in
-      *Mounts*) [ "$4" = owned ] && printf '%s/node\n' "$CVR_WORKSPACE" || printf '/tmp/foreign\n' ;;
-      *) printf 'agentflow-tmp-rt-cvr\n' ;;
-    esac
-    ;;
-  rm)
-    [ "$CVR_DOCKER_MODE" = rm-gone ] && { echo "container not found" >&2; exit 1; }
-    [ "$CVR_DOCKER_MODE" = rm-error ] && { echo "remove failed" >&2; exit 1; }
-    :
-    ;;
-  rmi) : ;;
-esac
-`
-	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin)
-}
-
 func TestSearchWorkspaceResultsLimitsAndCancellation(t *testing.T) {
 	root := t.TempDir()
 	long := strings.Repeat("界", 260)
@@ -138,24 +107,6 @@ func TestReadWorkspaceSearchAndUnsupported(t *testing.T) {
 	request.Operation = "cvR-unsupported"
 	if response := d.readRunnerWorkspace(context.Background(), request); response.Status != 400 {
 		t.Fatalf("unsupported response=%+v", response)
-	}
-}
-
-func TestCleanupDockerWorkspaceBranches(t *testing.T) {
-	cvRInstallRunnerDocker(t)
-	workspace := t.TempDir()
-	t.Setenv("CVR_WORKSPACE", workspace)
-	for _, mode := range []string{"", "rm-gone"} {
-		t.Setenv("CVR_DOCKER_MODE", mode)
-		if err := cleanupDockerWorkspace(context.Background(), workspace); err != nil {
-			t.Fatalf("mode %q: %v", mode, err)
-		}
-	}
-	for _, mode := range []string{"ps-error", "inspect-error", "rm-error"} {
-		t.Setenv("CVR_DOCKER_MODE", mode)
-		if err := cleanupDockerWorkspace(context.Background(), workspace); err == nil {
-			t.Fatalf("mode %q unexpectedly succeeded", mode)
-		}
 	}
 }
 

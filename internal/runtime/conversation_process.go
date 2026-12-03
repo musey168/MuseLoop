@@ -609,8 +609,8 @@ func (p *ConversationProcessPool) start(ctx context.Context, root, workspace str
 				return ConversationProcessResult{}, &ConversationWorkspaceSetupError{Cause: err}
 			}
 		}
-		if profile.Driver != domain.SandboxDriverDocker && profile.Driver != domain.SandboxDriverBwrap && profile.Driver != domain.SandboxDriverSeatbelt {
-			return ConversationProcessResult{}, &ConversationWorkspaceSetupError{Cause: errors.New("对话工作区只支持 Docker 或 native 沙箱")}
+		if profile.Driver != domain.SandboxDriverBwrap && profile.Driver != domain.SandboxDriverSeatbelt {
+			return ConversationProcessResult{}, &ConversationWorkspaceSetupError{Cause: errors.New("对话工作区只支持 native 沙箱")}
 		}
 		resolved := *spec
 		resolved.Profile = profile
@@ -618,11 +618,7 @@ func (p *ConversationProcessPool) start(ctx context.Context, root, workspace str
 		if len(factories) > 0 && factories[0] != nil {
 			sb, release, err = factories[0](procCtx, root)
 		} else {
-			resources := SandboxResources{}
-			if spec.Dockerfile != nil {
-				resources.Dockerfile = *spec.Dockerfile
-			}
-			sb, err = OpenRemoteSandbox(procCtx, "conversation-"+id, workspace, spec.Profile, SandboxRequirements{ConversationRoot: root}, resources)
+			sb, err = OpenRemoteSandbox(procCtx, "conversation-"+id, workspace, spec.Profile, SandboxRequirements{ConversationRoot: root})
 			if sb != nil {
 				release = func() { _ = sb.Close(context.Background()) }
 			}
@@ -675,7 +671,7 @@ func (p *ConversationProcessPool) start(ctx context.Context, root, workspace str
 		command.Argv[0] = conversationBinary(command.Provider)
 	}
 	if forward != nil && req.Token != "" {
-		url, closeRelay, err := startConversationRelay(procCtx, req.Token, forward, spec != nil && spec.Profile.Driver == domain.SandboxDriverDocker)
+		url, closeRelay, err := startConversationRelay(procCtx, req.Token, forward)
 		if err != nil {
 			return ConversationProcessResult{}, err
 		}
@@ -692,7 +688,7 @@ func (p *ConversationProcessPool) start(ctx context.Context, root, workspace str
 	}
 	// Some CLIs continue after a hook interpreter cannot be spawned. Both
 	// the platform guard and the native approval hook must fail closed.
-	if (spec == nil || spec.Profile.Driver != domain.SandboxDriverDocker) && (command.Provider == AgentCLIKimi || command.Provider == "codex" || command.Provider == AgentCLICursor || command.Provider == AgentCLIAntigravity || command.Provider == AgentCLIZCode) {
+	if command.Provider == AgentCLIKimi || command.Provider == "codex" || command.Provider == AgentCLICursor || command.Provider == AgentCLIAntigravity || command.Provider == AgentCLIZCode {
 		check := exec.CommandContext(procCtx, "python3", "-c", "import json,urllib.request")
 		if err = check.Run(); err != nil {
 			return ConversationProcessResult{}, fmt.Errorf("原生工具审批需要 Python3：%w", err)
@@ -735,7 +731,7 @@ func (p *ConversationProcessPool) start(ctx context.Context, root, workspace str
 		return ConversationProcessResult{}, fmt.Errorf("该 CLI 不支持使用执行机器的本机登录")
 	}
 	if supported {
-		cleanupLogin, localEnv, err = prepareConversationRunnerLogin(root, login, req.Command.RunnerLogin, spec != nil && spec.Profile.Driver == domain.SandboxDriverDocker)
+		cleanupLogin, localEnv, err = prepareConversationRunnerLogin(root, login, req.Command.RunnerLogin)
 		if err != nil {
 			return ConversationProcessResult{}, err
 		}
@@ -872,7 +868,7 @@ func (p *ConversationProcessPool) start(ctx context.Context, root, workspace str
 }
 
 // scrubConversationGitSecrets cleans the HOMEs a workspace CLI used (the
-// conversation's, and the private ones bindCommand gives docker commands) and
+// conversation's, and the private ones bindCommand gives sandbox commands) and
 // the checkouts in the workspace it worked in.
 func scrubConversationGitSecrets(root string, sb Sandbox) []string {
 	workspace := filepath.Join(root, "ws")
@@ -937,12 +933,8 @@ func conversationBinary(provider string) string {
 	}
 }
 
-func startConversationRelay(ctx context.Context, token string, forward ConversationToolForward, docker bool) (string, func(), error) {
-	address := "127.0.0.1:0"
-	if docker {
-		address = "0.0.0.0:0"
-	}
-	listener, err := net.Listen("tcp", address)
+func startConversationRelay(ctx context.Context, token string, forward ConversationToolForward) (string, func(), error) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return "", nil, err
 	}
@@ -984,16 +976,7 @@ func startConversationRelay(ctx context.Context, token string, forward Conversat
 	go server.Serve(listener)
 	stop := func() { _ = server.Close() }
 	stopContext := context.AfterFunc(ctx, stop)
-	host := "127.0.0.1"
-	if docker {
-		host, _, err = conversationDockerAccess(ctx)
-		if err != nil {
-			stopContext()
-			stop()
-			return "", nil, &ConversationWorkspaceSetupError{Cause: err}
-		}
-	}
-	return "http://" + net.JoinHostPort(host, fmt.Sprint(listener.Addr().(*net.TCPAddr).Port)), func() { stopContext(); stop() }, nil
+	return "http://" + net.JoinHostPort("127.0.0.1", fmt.Sprint(listener.Addr().(*net.TCPAddr).Port)), func() { stopContext(); stop() }, nil
 }
 
 func replaceConversationGateway(root, source, target string) error {

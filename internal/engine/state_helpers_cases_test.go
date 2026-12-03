@@ -258,33 +258,6 @@ func TestSOPHandoffArchiveInputsInheritanceAndDiffs(t *testing.T) {
 }
 
 func TestWorkspaceCleanupDecisionHelpers(t *testing.T) {
-	now := time.Now().UTC()
-	run := domain.Run{Status: "failed", UpdatedAt: now.Add(-idleTerminalRunContainerTTL - time.Minute), Nodes: map[string]*domain.NodeRun{"n": {Status: "failed"}}}
-	if !runContainerIdle(run, now) {
-		t.Fatal("old failed run not idle")
-	}
-	run.UpdatedAt = now
-	if runContainerIdle(run, now) {
-		t.Fatal("fresh failed run idle")
-	}
-	run.Status, run.UpdatedAt = "waiting", now.Add(-idleWaitingRunContainerTTL-time.Minute)
-	if !runContainerIdle(run, now) {
-		t.Fatal("old waiting run not idle")
-	}
-	run.Nodes["n"].Status = "running"
-	if runContainerIdle(run, now) {
-		t.Fatal("running node idle")
-	}
-	run.Nodes["n"].Status = "failed"
-	run.Status = "succeeded"
-	if !runContainerIdle(run, now) {
-		t.Fatal("old succeeded run not idle")
-	}
-	run.Status = "failed"
-	run.WorkspaceCleanedAt = now
-	if runContainerIdle(run, now) {
-		t.Fatal("cleaned run idle")
-	}
 	if !isLiveStatus("running") || !isLiveStatus("waiting") || isLiveStatus("failed") {
 		t.Fatal("live status")
 	}
@@ -336,17 +309,6 @@ func TestSafeGitRefAndNodeFormattingHelpers(t *testing.T) {
 		if got := domain.SafeGitRefSegment(in); got != want {
 			t.Fatalf("domain.SafeGitRefSegment(%q)=%q want %q", in, got, want)
 		}
-	}
-	if dockerImageBuildLabel(nil) != "沙箱镜像" {
-		t.Fatal("nil docker label")
-	}
-	snap := &domain.RunnerSandboxSpec{Dockerfile: &domain.DockerfileDefinition{ID: "id", Name: " Name "}}
-	if dockerImageBuildLabel(snap) != "Name" || dockerfileID(snap) != "id" {
-		t.Fatal("docker helpers")
-	}
-	snap.Dockerfile.Name = ""
-	if dockerImageBuildLabel(snap) != "id" || dockerfileID(nil) != "" {
-		t.Fatal("docker ID label")
 	}
 	for d, want := range map[time.Duration]string{-time.Second: "0 秒", 5 * time.Second: "5 秒", time.Minute: "1 分钟", 61 * time.Second: "1 分 1 秒"} {
 		if got := formatElapsedCN(d); got != want {

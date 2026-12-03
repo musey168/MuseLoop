@@ -54,7 +54,7 @@ func TestNativeSandboxAvailabilityRequiresSuccessfulLaunch(t *testing.T) {
 func TestCreateDriverSandboxLocal(t *testing.T) {
 	workspace := t.TempDir()
 	for _, driver := range []string{"", "local", " local "} {
-		sb, err := createDriverSandbox(context.Background(), "sandbox", "id", workspace, domain.SandboxProfile{Driver: driver, Environment: map[string]string{"K": "V"}}, SandboxRequirements{}, domain.DockerfileDefinition{})
+		sb, err := createDriverSandbox(context.Background(), "sandbox", "id", workspace, domain.SandboxProfile{Driver: driver, Environment: map[string]string{"K": "V"}}, SandboxRequirements{})
 		if err != nil {
 			t.Fatalf("driver %q: %v", driver, err)
 		}
@@ -70,7 +70,7 @@ func TestCreateDriverSandboxUnknownDriverNamesCaller(t *testing.T) {
 		"sandbox":        `unsupported sandbox driver "typo"`,
 		"runner sandbox": `unsupported runner sandbox driver "typo"`,
 	} {
-		sb, err := createDriverSandbox(context.Background(), kind, "id", t.TempDir(), domain.SandboxProfile{Driver: "typo"}, SandboxRequirements{}, domain.DockerfileDefinition{})
+		sb, err := createDriverSandbox(context.Background(), kind, "id", t.TempDir(), domain.SandboxProfile{Driver: "typo"}, SandboxRequirements{})
 		if sb != nil || err == nil || err.Error() != want {
 			t.Fatalf("kind %q: got %v, %v; want error %q", kind, sb, err, want)
 		}
@@ -78,7 +78,7 @@ func TestCreateDriverSandboxUnknownDriverNamesCaller(t *testing.T) {
 }
 
 func TestOpenRemoteSandboxRejectsUnknownDriver(t *testing.T) {
-	_, err := OpenRemoteSandbox(t.Context(), "typo", t.TempDir(), domain.SandboxProfile{ID: "t", Driver: "typo-driver"}, SandboxRequirements{}, SandboxResources{})
+	_, err := OpenRemoteSandbox(t.Context(), "typo", t.TempDir(), domain.SandboxProfile{ID: "t", Driver: "typo-driver"}, SandboxRequirements{})
 	if err == nil || !strings.Contains(err.Error(), `unsupported runner sandbox driver "typo-driver"`) {
 		t.Fatalf("unknown driver should fail closed, got %v", err)
 	}

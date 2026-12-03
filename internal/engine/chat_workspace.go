@@ -9,7 +9,7 @@ import (
 )
 
 // StartConversationWorkspace allocates an idle workspace, never a LOOP scheduler
-// or a group of role tasks. Docker definitions are frozen by the normal run builder.
+// or a group of role tasks. Sandbox definitions are frozen by the normal run builder.
 func (e *Engine) StartConversationWorkspace(input string, actor domain.TelemetryContext, sandboxID string) (domain.Run, error) {
 	if strings.TrimSpace(input) == "" {
 		return domain.Run{}, fmt.Errorf("请填写工作区目标")

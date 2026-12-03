@@ -24,7 +24,7 @@ func TestWithRepositoryCacheForHostSideCheckout(t *testing.T) {
 	}
 	for driver, want := range map[string]string{
 		domain.SandboxDriverNative: root, domain.SandboxDriverSeatbelt: root, domain.SandboxDriverBwrap: root,
-		domain.SandboxDriverDocker: root, domain.SandboxDriverLocal: "", "": "",
+		domain.SandboxDriverLocal: "", "": "",
 	} {
 		if got := gitwork.RepositoryCacheFrom(WithRepositoryCacheFor(context.Background(), driver)); got != want {
 			t.Fatalf("%q workspace cache = %q, want %q", driver, got, want)
@@ -34,7 +34,7 @@ func TestWithRepositoryCacheForHostSideCheckout(t *testing.T) {
 		t.Fatal("cache selection should not execute commands")
 		return "", nil
 	})
-	if got := gitwork.RepositoryCacheFrom(WithRepositoryCacheFor(inside, domain.SandboxDriverDocker)); got != "" {
+	if got := gitwork.RepositoryCacheFrom(WithRepositoryCacheFor(inside, domain.SandboxDriverLocal)); got != "" {
 		t.Fatalf("sandbox-managed checkout was given the host cache %q", got)
 	}
 }

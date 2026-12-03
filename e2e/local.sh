@@ -46,10 +46,6 @@ teardown() {
     return
   fi
   [ -n "$PID" ] && kill "$PID" 2>/dev/null
-  # Sandbox containers bind workspaces under $WORK.
-  for c in $(docker ps -aq --filter name=agentflow-sbx 2>/dev/null); do
-    docker inspect -f '{{range .Mounts}}{{.Source}} {{end}}' "$c" 2>/dev/null | grep -q "$WORK" && docker rm -f "$c" >/dev/null
-  done
   docker rm -f "$MYSQL_CONTAINER" >/dev/null 2>&1
   rm -rf "$WORK"
 }

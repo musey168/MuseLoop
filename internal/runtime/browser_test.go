@@ -110,12 +110,12 @@ type testSandboxWrapper struct {
 func (w testSandboxWrapper) Unwrap() Sandbox { return w.Sandbox }
 
 func TestEnsureSandboxBrowserUnwrapsAndSkipsUnknownSandboxes(t *testing.T) {
-	if _, ok := unwrapSandbox(WithSandboxCredentials(&dockerSandbox{id: "x"}, RunCredentials{})).(*dockerSandbox); !ok {
-		t.Fatal("managed sandbox must unwrap to its docker sandbox")
+	if _, ok := unwrapSandbox(WithSandboxCredentials(&localSandbox{id: "x"}, RunCredentials{})).(*localSandbox); !ok {
+		t.Fatal("managed sandbox must unwrap to its local sandbox")
 	}
-	nested := testSandboxWrapper{Sandbox: WithSandboxCredentials(&dockerSandbox{id: "nested"}, RunCredentials{})}
-	if _, ok := unwrapSandbox(nested).(*dockerSandbox); !ok {
-		t.Fatal("nested Unwrap wrapper must unwrap to its docker sandbox")
+	nested := testSandboxWrapper{Sandbox: WithSandboxCredentials(&localSandbox{id: "nested"}, RunCredentials{})}
+	if _, ok := unwrapSandbox(nested).(*localSandbox); !ok {
+		t.Fatal("nested Unwrap wrapper must unwrap to its local sandbox")
 	}
 	var typedNil *managedSandbox
 	if got := unwrapSandbox(typedNil); got != nil {

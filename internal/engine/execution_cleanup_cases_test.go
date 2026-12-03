@@ -101,24 +101,6 @@ func TestWorkspaceCleanupHelpersAndDeleteValidation(t *testing.T) {
 		t.Fatal("live statuses")
 	}
 
-	now := time.Now().UTC()
-	for _, tc := range []struct {
-		run  domain.Run
-		idle bool
-	}{
-		{run: domain.Run{Status: "failed", UpdatedAt: now.Add(-idleTerminalRunContainerTTL - time.Minute), Nodes: map[string]*domain.NodeRun{}}, idle: true},
-		{run: domain.Run{Status: "failed", UpdatedAt: now, Nodes: map[string]*domain.NodeRun{}}, idle: false},
-		{run: domain.Run{Status: "waiting", UpdatedAt: now.Add(-idleWaitingRunContainerTTL - time.Minute), Nodes: map[string]*domain.NodeRun{}}, idle: true},
-		{run: domain.Run{Status: "waiting", UpdatedAt: now.Add(-idleWaitingRunContainerTTL - time.Minute), Nodes: map[string]*domain.NodeRun{"node": {Status: "running"}}}, idle: false},
-		{run: domain.Run{Status: "succeeded", UpdatedAt: now.Add(-24 * time.Hour), Nodes: map[string]*domain.NodeRun{}}, idle: true},
-		{run: domain.Run{Status: "succeeded", UpdatedAt: now.Add(-24 * time.Hour), WorkspaceCleanupNotBefore: now.Add(time.Minute)}, idle: false},
-		{run: domain.Run{Status: "cancelled", UpdatedAt: now.Add(-24 * time.Hour)}, idle: true},
-		{run: domain.Run{Status: "failed", WorkspaceCleanedAt: now, UpdatedAt: now.Add(-24 * time.Hour), Nodes: map[string]*domain.NodeRun{}}, idle: false},
-	} {
-		if got := runContainerIdle(tc.run, now); got != tc.idle {
-			t.Fatalf("idle=%v want=%v run=%+v", got, tc.idle, tc.run)
-		}
-	}
 	if err := e.DeleteRun("missing"); err == nil {
 		t.Fatal("missing run deleted")
 	}
@@ -216,11 +198,11 @@ func TestWorkspaceCleanupHelpersAndDeleteValidation(t *testing.T) {
 
 func TestWorkspacePreparationDirectValidationAndRemoteStates(t *testing.T) {
 	e, st := cvEEngine(t)
-	if _, _, err := e.workspaceSandboxProfile(domain.Run{WorkflowSnapshot: domain.WorkflowDefinition{SandboxProfileID: "missing"}}); err == nil {
+	if _, err := e.workspaceSandboxProfile(domain.Run{WorkflowSnapshot: domain.WorkflowDefinition{SandboxProfileID: "missing"}}); err == nil {
 		t.Fatal("missing sandbox profile accepted")
 	}
 	snapshot := &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{ID: "snapshot", Name: "Snapshot", Driver: domain.SandboxDriverNative}}
-	if profile, _, err := e.workspaceSandboxProfile(domain.Run{WorkflowSnapshot: domain.WorkflowDefinition{SandboxSnapshot: snapshot}}); err != nil || profile.ID != "snapshot" {
+	if profile, err := e.workspaceSandboxProfile(domain.Run{WorkflowSnapshot: domain.WorkflowDefinition{SandboxSnapshot: snapshot}}); err != nil || profile.ID != "snapshot" {
 		t.Fatalf("snapshot profile=%+v err=%v", profile, err)
 	}
 	foreign := domain.Run{ID: "foreign", WorkspaceHost: "other", WorkspaceRoot: "/workspace"}
@@ -247,7 +229,7 @@ func TestWorkspacePreparationDirectValidationAndRemoteStates(t *testing.T) {
 	if plan.CollaborationMode != "" || plan.Nodes[0].RunOnWorkspaceRebuild {
 		t.Fatalf("preparation plan=%+v", plan)
 	}
-	if requirements, err := workspaceConversationRequirements(st, domain.WorkflowDefinition{Nodes: []domain.WorkflowNode{{Type: "agent", AgentID: "missing"}}}, false); err != nil || len(requirements.CLIStates) != 0 {
+	if requirements, err := workspaceConversationRequirements(st, domain.WorkflowDefinition{Nodes: []domain.WorkflowNode{{Type: "agent", AgentID: "missing"}}}); err != nil || len(requirements.CLIStates) != 0 {
 		t.Fatalf("conversation requirements=%+v err=%v", requirements, err)
 	}
 	if _, err := e.WorkspacePreparationStatus(context.Background(), "missing"); err == nil {

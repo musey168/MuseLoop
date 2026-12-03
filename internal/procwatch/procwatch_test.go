@@ -64,7 +64,7 @@ func TestRunKeepsOnlyTheTailOfFailingOutput(t *testing.T) {
 	rec := &recorder{}
 	ctx := WithObserver(context.Background(), rec.observe)
 	tail, err := Run(ctx, shell(`i=0; while [ $i -lt 500 ]; do i=$((i+1)); echo "line $i secret-token"; done; exit 3`), Options{
-		Stage: "image", Label: "构建沙箱镜像",
+		Stage: "clone", Label: "克隆仓库",
 		Redact: func(s string) string { return strings.ReplaceAll(s, "secret-token", "***") },
 	})
 	if err == nil || !strings.Contains(err.Error(), "exit status 3") || Stopped(err) {
@@ -78,7 +78,7 @@ func TestRunKeepsOnlyTheTailOfFailingOutput(t *testing.T) {
 		t.Fatal("tail not redacted")
 	}
 	last := rec.last()
-	if last.Kind != Failed || !strings.Contains(last.Message, "构建沙箱镜像 失败") || !strings.HasSuffix(last.Message, "line 500 ***") {
+	if last.Kind != Failed || !strings.Contains(last.Message, "克隆仓库 失败") || !strings.HasSuffix(last.Message, "line 500 ***") {
 		t.Fatalf("failed event = %+v", last)
 	}
 }
@@ -111,8 +111,8 @@ func TestRunKeepsASlowCommandThatKeepsPrinting(t *testing.T) {
 }
 
 func TestRunStopsAtTheTotalTimeout(t *testing.T) {
-	_, err := Run(context.Background(), shell(`while :; do echo tick; sleep 0.05; done`), Options{Label: "构建沙箱镜像", Stall: time.Minute, Timeout: 300 * time.Millisecond, TimeoutEnv: "AGENTFLOW_DOCKER_BUILD_TIMEOUT"})
-	if err == nil || !strings.Contains(err.Error(), "超过 300ms 仍未完成") || !strings.Contains(err.Error(), "AGENTFLOW_DOCKER_BUILD_TIMEOUT") {
+	_, err := Run(context.Background(), shell(`while :; do echo tick; sleep 0.05; done`), Options{Label: "克隆仓库", Stall: time.Minute, Timeout: 300 * time.Millisecond, TimeoutEnv: "AGENTFLOW_GIT_CLONE_TIMEOUT"})
+	if err == nil || !strings.Contains(err.Error(), "超过 300ms 仍未完成") || !strings.Contains(err.Error(), "AGENTFLOW_GIT_CLONE_TIMEOUT") {
 		t.Fatalf("err = %v", err)
 	}
 	if !Stopped(err) {
