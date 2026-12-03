@@ -22,7 +22,7 @@
   "syncConfig":{},
   "scheduleJobs":[],
   "schedulerEnabled":true,
-  "storage":{"driver":"mysql","database":true,"note":"..."}
+  "storage":{"driver":"sqlite","database":true,"note":"..."}
 }
 ```
 
@@ -139,7 +139,7 @@ curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X PUT \
 
 ### `POST /api/mcp-servers/:id/files`
 
-上传 stdio MCP 文件夹或 ZIP，multipart 文件字段为 `files`，文件夹相对路径通过同序 `paths` 字段传递。上传批次替换该 MCP 的完整文件树，内容存入 MySQL；单文件 1MB、总量 64MB、最多 500 个文件。ZIP 路径穿越、绝对路径和符号链接会被拒绝。
+上传 stdio MCP 文件夹或 ZIP，multipart 文件字段为 `files`，文件夹相对路径通过同序 `paths` 字段传递。上传批次替换该 MCP 的完整文件树，内容存入数据库；单文件 1MB、总量 64MB、最多 500 个文件。ZIP 路径穿越、绝对路径和符号链接会被拒绝。
 
 ### `GET|DELETE /api/mcp-servers/:id/files/:path`
 

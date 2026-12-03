@@ -2,7 +2,7 @@
 
 ## Native development
 
-`bash scripts/dev.sh` explicitly configures local secrets, starts only this checkout's MySQL service, builds the platform, provisions the `admin` account, installs the missing observability generated columns through an explicit script, applies `migrations/seed/*.sql`, and starts the server on port 8090. Existing catalog definitions are preserved by `INSERT IGNORE`. Keep `.env`, `.local/` and database volumes outside version control.
+`bash scripts/dev.sh` explicitly configures local secrets, builds the platform, provisions the `admin` account, applies `migrations/seed/*.sql` to the local SQLite file, and starts the server on port 8090. Existing catalog definitions are preserved by `INSERT OR IGNORE`. Keep `.env`, `.local/` and the data directory outside version control.
 
 For a native installation, use Node.js 22+ on the API host and install the CLI you plan to use. Example with Codex:
 
@@ -29,9 +29,9 @@ The updater keeps observations of Cursor and Antigravity releases across daily c
 
 A conversation workspace on a custom Dockerfile without Node.js, npm or Python 3 uses the platform's own copies. On first use the platform copies its Node.js, npm and a relocatable Python into `$LOOPFORGE_DATA_DIR/cli/toolchain/<build>/`, plus each bundled CLI (CodeBuddy, Codex, DeepSeek Harness) the first time a sandbox needs it, and mounts the directory read-only at the end of the sandbox `PATH`. Tools the image ships take precedence. Only glibc images of the platform's architecture use it; Alpine (musl) images need their own Node.js, npm and Python 3. A new platform build creates a new directory and leaves the previous ones in place: after an upgrade, delete the other `cli/toolchain/<build>/` directories (about 200 MB each plus the CLIs copied into them).
 
-Stop the foreground service with Ctrl-C. Start it again with the same command. MySQL data stays in its Compose volume. `docker compose stop mysql` stops the database without deleting it.
+Stop the foreground service with Ctrl-C. Start it again with the same command. All state stays in the SQLite file inside the data directory.
 
-Use `AGENTFLOW_MYSQL_DSN` for your own MySQL deployment. A fresh account command or server connection creates missing schema objects. Apply existing-installation data migrations individually after reviewing their prerequisites; do not blindly replay all historical migrations against a new database.
+Use `AGENTFLOW_DATA_DIR` (or `-data-dir`) to keep the SQLite file somewhere else; it defaults to `./.data`. A fresh account command or server connection creates the data directory, the file and every missing table. The historical SQL under `migrations/` targets older MySQL deployments and is not replayed against a SQLite database.
 
 ## Choosing an executor
 
@@ -63,7 +63,7 @@ MIRROR=ghcr.nju.edu.cn ./start.sh # force that host instead of the speed test
 ./start.sh release                # switch a source build back to the published image
 ```
 
-The installer checks Docker, Compose, Python 3 and curl. It offers to install missing Python/curl packages using apt, dnf or yum on Linux (Homebrew on macOS), Docker using its official installer, and the missing Linux x86_64/arm64 Compose plugin using the pinned official release with SHA-256 verification. A plugin is installed for the active Docker user, or system-wide when Docker requires sudo. macOS Compose comes from Docker Desktop. Set `LOOPFORGE_YES=1` to accept installation prompts; internet access and package-manager/administrator permissions are still required. The installer generates `.env` with unique secrets, pulls and starts the containers, installs the observability columns and applies `migrations/seed/*.sql`. It is safe to re-run. Set `AGENTFLOW_HTTP_PORT` or `LOOPFORGE_MYSQL_PORT` in the environment before the first run (or edit `.env` later) when the default ports are taken.
+The installer checks Docker, Compose, Python 3 and curl. It offers to install missing Python/curl packages using apt, dnf or yum on Linux (Homebrew on macOS), Docker using its official installer, and the missing Linux x86_64/arm64 Compose plugin using the pinned official release with SHA-256 verification. A plugin is installed for the active Docker user, or system-wide when Docker requires sudo. macOS Compose comes from Docker Desktop. Set `LOOPFORGE_YES=1` to accept installation prompts; internet access and package-manager/administrator permissions are still required. The installer generates `.env` with unique secrets, pulls and starts the containers, and applies `migrations/seed/*.sql` to the SQLite file. It is safe to re-run. Set `AGENTFLOW_HTTP_PORT` in the environment before the first run (or edit `.env` later) when the default port is taken.
 
 New installations save generated secrets, data paths and explicit overrides in `.env`. Compose supplies default ports, the bind address and the pinned image. Manage the external address and privileged execution settings in **Platform administration**.
 
@@ -96,7 +96,7 @@ MIRROR=ghcr.nju.edu.cn ./start.sh pull
 
 ### Offline installation and private registries
 
-Check out the same platform release on a connected machine and the target. Use Docker daemons of the same CPU architecture. On the connected machine, create a portable archive with the platform image, MySQL image and the release browser sidecar where available.
+Check out the same platform release on a connected machine and the target. Use Docker daemons of the same CPU architecture. On the connected machine, create a portable archive with the platform image and the release browser sidecar where available.
 
 ```bash
 ./start.sh export-images loopforge-images.tar
@@ -111,7 +111,7 @@ LOOPFORGE_OFFLINE=1 ./start.sh
 
 The target creates its own credentials and database. To upgrade, repeat the export and load for the desired release, update the target checkout and any image overrides, apply the release's required manual SQL migrations, and run `./start.sh pull`. Setting `LOOPFORGE_OFFLINE=1` is saved in `.env`. Both installation and upgrade verify the required images before starting the stack and skip registry pulls in this mode. Set it to `0` to resume online operation.
 
-For a private registry, mirror the matching platform, MySQL and browser images and set their tagged references in `.env` using `LOOPFORGE_IMAGE`, `LOOPFORGE_MYSQL_IMAGE`, and `AGENTFLOW_BROWSER_IMAGE`. Older platform releases without a published browser image need a separately built sidecar, or `AGENTFLOW_BROWSER=off`. Prepare images and packages for optional CLIs, custom Dockerfiles and stdio MCPs in advance. In private deployments, use models, repositories and MCP services that the selected execution machine can reach.
+For a private registry, mirror the matching platform and browser images and set their tagged references in `.env` using `LOOPFORGE_IMAGE` and `AGENTFLOW_BROWSER_IMAGE`. Older platform releases without a published browser image need a separately built sidecar, or `AGENTFLOW_BROWSER=off`. Prepare images and packages for optional CLIs, custom Dockerfiles and stdio MCPs in advance. In private deployments, use models, repositories and MCP services that the selected execution machine can reach.
 
 ### Reusing checkout and image preparation
 
@@ -276,7 +276,7 @@ On a password-only installation, the first browser account becomes the platform 
 
 Platform administrators create accounts under **Platform administration → Member accounts** (平台管理 → 成员账号): enter a login name and an initial password, optionally grant administration, and hand the password to the teammate. The same page lists every account and resets the password of a password account; accounts that sign in through GitHub or a gateway cannot be given a password there. New accounts join the welcome project, like self sign-ups.
 
-When someone leaves, **Disable** (停用) their account on the same page. A disabled account cannot sign in by any method, and its existing browser sessions and API tokens stop working immediately. Nothing is deleted: **Enable** (启用) restores access, with the same password for a password account. Administrators cannot disable their own account or the last administrator who can still sign in. Without a browser, run `loopforge-account -user alice -disable` (or `-enable`); it reads no password. Apply `migrations/050_user_disabled.sql` on external MySQL, or let startup add the two columns.
+When someone leaves, **Disable** (停用) their account on the same page. A disabled account cannot sign in by any method, and its existing browser sessions and API tokens stop working immediately. Nothing is deleted: **Enable** (启用) restores access, with the same password for a password account. Administrators cannot disable their own account or the last administrator who can still sign in. Without a browser, run `loopforge-account -user alice -disable` (or `-enable`); it reads no password. Startup adds the two columns; `migrations/050_user_disabled.sql` only targets older MySQL deployments.
 
 LoopForge assumes a trusted team. Every signed-in account can list all projects, requirements and runs. Project settings and repositories can be changed only by the project owner or a platform administrator, and personal credentials only by their owner. Do not use one installation to separate untrusted tenants.
 
@@ -293,7 +293,7 @@ Use `-admin` only when granting platform administration. Running the command aga
 
 ## Workers and runners
 
-The upstream process roles remain `-role api`, `-role worker` and `-role all`. API and worker instances must share the MySQL database and configuration appropriate to their deployment. Set `AGENTFLOW_CONTROL_TOKEN`, `AGENTFLOW_CONTROL_URL` and `AGENTFLOW_WORKER_URL` when separating control and execution. Set `AGENTFLOW_PLATFORM_MCP_URL` to the actual platform URL reachable from execution containers.
+The upstream process roles remain `-role api`, `-role worker` and `-role all`. API and worker instances must share the same SQLite file and configuration appropriate to their deployment. Set `AGENTFLOW_CONTROL_TOKEN`, `AGENTFLOW_CONTROL_URL` and `AGENTFLOW_WORKER_URL` when separating control and execution. Set `AGENTFLOW_PLATFORM_MCP_URL` to the actual platform URL reachable from execution containers.
 
 Personal runners are connected from the execution-machine page with a short-lived binding code. The installer is served at `/runners/install.sh`. `AGENTFLOW_RUNNER_BINARY` can point to binaries with `{os}` and `{arch}` substitutions. Container images bundle Linux/macOS amd64/arm64 runner and gate binaries. Native source installations can build on demand with Go.
 
@@ -323,11 +323,9 @@ Configure provider credentials in the platform UI, not the host's global CLI con
 
 After upgrading, the machine owner can resume a conversation already bound to their machine in a project where they have write access. To let other writable members continue that conversation on the same machine, the owner can grant access to the project under **Shared projects** (共享项目). Those members run with their own credentials or an applicable platform credential.
 
-## Observability schema
+## Starter catalog
 
-After the base tables have been created, run `bash scripts/install-schema-extensions.sh` for the Compose database. It installs absent `run_telemetry.adapter` and `run_logs.level` columns and their indexes from upstream migration `001_run_obs_generated_columns.sql`, then replays the `INSERT IGNORE` starter catalog and the built-in catalog updates in `033_generic_sop_mr_node.sql`, `038_generic_sop_host_credentials.sql` and `043_loop_terminology.sql`, in that order. The rewrites are repeatable and apply only to matching defaults. The installer runs it before printing the address, and `./start.sh pull` runs it again after recreating containers, so an older data volume upgraded to a newer image picks up the columns the new code reads and the built-in LOOP graphs the new code ships. Application startup does not run data migrations.
-
-For an external MySQL deployment, review that migration and check column existence before applying its corresponding statements. Stored generated columns can rebuild large existing tables; schedule the operation accordingly.
+After the platform has created its tables, run `bash scripts/install-schema-extensions.sh` to apply `migrations/seed/*.sql` to the SQLite file. `INSERT OR IGNORE` keeps operator-edited definitions, so the step is repeatable. The installer runs it before printing the address, and `./start.sh pull` runs it again after recreating containers. Application startup does not seed data, and the generated columns an older MySQL deployment needed are not part of this step: SQLite reads those values from the JSON payloads.
 
 ### Which migrations an upgrade needs
 

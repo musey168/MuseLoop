@@ -95,15 +95,6 @@ func TestCommandNodeNormalizesToShellScript(t *testing.T) {
 	}
 }
 
-func TestOpenRequiresMySQLDSN(t *testing.T) {
-	t.Setenv("AGENTFLOW_MYSQL_DSN", "")
-	s, err := Open("")
-	if err == nil {
-		s.Close()
-		t.Fatal("Open without a DSN must fail: MySQL is where all state lives")
-	}
-}
-
 func TestSeedPopulatesDefaultsForAnEmptyStore(t *testing.T) {
 	s, err := OpenTest()
 	if err != nil {

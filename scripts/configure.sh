@@ -71,25 +71,18 @@ if p.exists():
 elif project_key_only:
  sys.exit('Not installed yet. Run ./start.sh first.')
 else:
- password=secrets.token_hex(24)
- mysql_port=os.environ.get('LOOPFORGE_MYSQL_PORT') or '33315'
  data={
-  'LOOPFORGE_DB_PASSWORD': password,
-  'LOOPFORGE_DB_ROOT_PASSWORD': secrets.token_hex(24),
-  'AGENTFLOW_MYSQL_DSN': f'loopforge:{password}@tcp(127.0.0.1:{mysql_port})/loopforge',
   'AGENTFLOW_SESSION_SECRET': secrets.token_hex(32),
   'AGENTFLOW_CREDENTIAL_KEYS': credential_keys(),
   'LOOPFORGE_DATA_DIR': data_dir,
   project_key_name: project_credential_key(),
  }
  defaults={
-  'LOOPFORGE_MYSQL_PORT': '33315',
   'COMPOSE_PROJECT_NAME': 'loopforge',
   'AGENTFLOW_HTTP_PORT': '8090',
   'LOOPFORGE_BIND': '0.0.0.0',
   'LOOPFORGE_PUBLIC_URL': '',
   'LOOPFORGE_IMAGE': '',
-  'LOOPFORGE_MYSQL_IMAGE': '',
   'AGENTFLOW_GITHUB_CLIENT_ID': '',
   'AGENTFLOW_BROWSER': '',
   'AGENTFLOW_BROWSER_IMAGE': '',

@@ -17,7 +17,7 @@ func publicCatalogTemplates(t *testing.T) map[string]GenericTemplate {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pattern := regexp.MustCompile(`^INSERT IGNORE INTO generic_templates .*VALUES \('([^']*)','[^']*','(.*)',UTC_TIMESTAMP\(\)\);$`)
+	pattern := regexp.MustCompile(`^INSERT OR IGNORE INTO generic_templates .*VALUES \('([^']*)','[^']*','(.*)',CURRENT_TIMESTAMP\);$`)
 	templates := map[string]GenericTemplate{}
 	for _, line := range strings.Split(string(raw), "\n") {
 		match := pattern.FindStringSubmatch(line)
@@ -25,7 +25,7 @@ func publicCatalogTemplates(t *testing.T) map[string]GenericTemplate {
 			continue
 		}
 		var template GenericTemplate
-		payload := strings.NewReplacer(`\\`, `\`, `''`, `'`).Replace(match[2])
+		payload := strings.NewReplacer(`''`, `'`).Replace(match[2])
 		if err := json.Unmarshal([]byte(payload), &template); err != nil {
 			t.Fatal(err)
 		}

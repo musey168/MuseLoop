@@ -1,22 +1,23 @@
-// Package repo is the gorm-backed persistence layer of AgentFlow. MySQL is the
-// only production datasource; tests open an in-process sqlite database through
-// the same gorm code paths. There is no second in-memory implementation.
+// Package repo is the gorm-backed persistence layer of AgentFlow. SQLite is the
+// only datasource: production and tests open a sqlite database through the
+// same gorm code paths. There is no second in-memory implementation.
 package repo
 
 import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
-	"time"
 
 	"agentflow/internal/credcrypt"
 	"agentflow/internal/domain"
 
-	"gorm.io/driver/mysql"
+	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
@@ -27,6 +28,17 @@ var (
 	ErrRunLeaseHeld      = errors.New("run lease is held by another instance")
 	ErrRunLeaseLost      = errors.New("run lease ownership or generation changed")
 	ErrRunWorkspaceBound = errors.New("run workspace is already bound to another host path")
+)
+
+const (
+	// DataFileName is the single SQLite file that holds all state. It lives in
+	// the data directory, so backing up that directory backs up everything.
+	DataFileName = "museloop.db"
+	// DataDirEnv names the data directory when Open receives an empty path.
+	DataDirEnv = "AGENTFLOW_DATA_DIR"
+	// DefaultDataDir is the data directory when neither the caller nor the
+	// environment names one.
+	DefaultDataDir = ".data"
 )
 
 // deps 是所有领域 Repo 共享的依赖（repo 层的共享依赖只有 gorm 句柄）。
@@ -240,48 +252,64 @@ func newStore(db *gorm.DB) *Store {
 	return s
 }
 
-// Open connects the store to MySQL, which is where all state lives. An empty
-// DSN is a configuration error, not a reason to invent state somewhere else.
-func Open(dsn string) (*Store, error) {
-	dsn = strings.TrimSpace(dsn)
-	if dsn == "" {
-		dsn = strings.TrimSpace(os.Getenv("AGENTFLOW_MYSQL_DSN"))
-	}
-	if dsn == "" {
-		return nil, errors.New("AGENTFLOW_MYSQL_DSN 未配置：MySQL 是唯一数据源，缺少 DSN 时拒绝启动")
-	}
-	if !strings.Contains(dsn, "charset=") {
-		if strings.Contains(dsn, "?") {
-			dsn += "&charset=utf8mb4&collation=utf8mb4_unicode_ci"
-		} else {
-			dsn += "?charset=utf8mb4&collation=utf8mb4_unicode_ci"
-		}
-	}
-	if !strings.Contains(dsn, "parseTime=") {
-		dsn += "&parseTime=true&loc=UTC"
-	}
-	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{TranslateError: true, Logger: logger.Default.LogMode(logger.Silent)})
+// Open connects the store to the SQLite file inside dataDir, which is where
+// all state lives. An empty dataDir falls back to AGENTFLOW_DATA_DIR and then
+// to ./.data. The directory, the file and every missing table are created on
+// first start, so an empty data directory is a valid installation.
+func Open(dataDir string) (*Store, error) {
+	dir, err := resolveDataDir(dataDir)
 	if err != nil {
-		return nil, fmt.Errorf("mysql open: %w", err)
+		return nil, err
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, fmt.Errorf("create data directory %s: %w", dir, err)
+	}
+	path := filepath.Join(dir, DataFileName)
+	// WAL keeps readers (a backup, a second shell) from blocking the writer.
+	dsn := (&url.URL{Scheme: "file", Path: path, RawQuery: "_pragma=journal_mode(WAL)"}).String()
+	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{TranslateError: true, Logger: logger.Default.LogMode(logger.Silent)})
+	if err != nil {
+		return nil, fmt.Errorf("sqlite open %s: %w", path, err)
 	}
 	if sqlDB, err := db.DB(); err == nil {
-		sqlDB.SetMaxOpenConns(32)
-		sqlDB.SetMaxIdleConns(8)
-		sqlDB.SetConnMaxLifetime(30 * time.Minute)
+		// One connection: SQLite serializes writers anyway, and the whole test
+		// suite already runs on a single connection.
+		sqlDB.SetMaxOpenConns(1)
+		sqlDB.SetMaxIdleConns(1)
 		if err := sqlDB.Ping(); err != nil {
-			return nil, fmt.Errorf("mysql ping: %w", err)
+			return nil, fmt.Errorf("sqlite ping: %w", err)
 		}
 	}
 	s := newStore(db)
 	// Incremental DDL only (missing columns/tables/indexes) via gorm's
-	// migrator. Schema baselines, data migrations and seed data are NOT run
-	// from code: they are plain SQL scripts under migrations/, applied
-	// manually by the operator.
+	// migrator, so an empty database gets its full schema here. The historical
+	// upgrade scripts under migrations/ are not replayed, and seed data is not
+	// written from code: scripts/install-schema-extensions.sh applies it.
 	if err := autoMigrateIncremental(s.DB); err != nil {
 		s.Close()
 		return nil, fmt.Errorf("auto migrate: %w", err)
 	}
 	return s, nil
+}
+
+// resolveDataDir turns the caller's value, the environment and the default
+// into an absolute directory path.
+func resolveDataDir(dataDir string) (string, error) {
+	dir := strings.TrimSpace(dataDir)
+	if dir == "" {
+		dir = strings.TrimSpace(os.Getenv(DataDirEnv))
+	}
+	if dir == "" {
+		dir = DefaultDataDir
+	}
+	if strings.Contains(dir, "@tcp(") {
+		return "", fmt.Errorf("%q 是 MySQL 连接串：现在只接受数据目录，SQLite 文件 %s 会在该目录下创建", dir, DataFileName)
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", fmt.Errorf("resolve data directory %s: %w", dir, err)
+	}
+	return abs, nil
 }
 
 // Close releases the underlying connection pool. The gorm handle is kept so
@@ -300,7 +328,7 @@ func (s *Store) StorageInfo() map[string]any {
 	return map[string]any{
 		"driver":   s.DB.Dialector.Name(),
 		"database": true,
-		"note":     "所有状态都在 MySQL：项目、Issue、LOOP、运行记录、助手对话和定时任务都直接读写数据库。",
+		"note":     "所有状态都在一个 SQLite 文件里：项目、Issue、LOOP、运行记录、助手对话和定时任务都直接读写它。",
 	}
 }
 

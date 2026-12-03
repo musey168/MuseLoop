@@ -113,7 +113,6 @@ func TestCLIAdminExitsBeforeServices(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "absent")
 	t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", root)
 	t.Setenv("AGENTFLOW_MANAGED_CLI_CONFIG", filepath.Join(root, "invalid.json"))
-	t.Setenv("AGENTFLOW_MYSQL_DSN", "invalid")
 	t.Setenv("AGENTFLOW_ROLE", "invalid")
 	for _, tc := range []struct{ args, wantError string }{
 		{"-cli-action=status", ""},
