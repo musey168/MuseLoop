@@ -125,7 +125,7 @@ func cliVersionFromOutput(provider, output string) string {
 func probeHostCLIVersion(ctx context.Context, sandbox *processSandbox, provider, binary string) string {
 	ctx, cancel := context.WithTimeout(ctx, cliVersionTimeout)
 	defer cancel()
-	home, err := os.MkdirTemp("", "loopforge-cli-version-")
+	home, err := os.MkdirTemp("", "museloop-cli-version-")
 	if err != nil {
 		return ""
 	}

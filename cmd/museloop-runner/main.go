@@ -27,7 +27,7 @@ func main() {
 	if runtime.RunGitHelperCLI(os.Args[1:]) {
 		return
 	}
-	server := flag.String("server", "", "LoopForge server URL, e.g. https://workflow.example.com (or MUSELOOP_SERVER_URL)")
+	server := flag.String("server", "", "MuseLoop server URL, e.g. https://workflow.example.com (or MUSELOOP_SERVER_URL)")
 	token := flag.String("token", "", "runner bootstrap token (or MUSELOOP_RUNNER_BOOTSTRAP_TOKEN)")
 	name := flag.String("name", "", "runner display name (default: hostname)")
 	statePath := flag.String("state", "", "state file path (default: ~/.museloop-runner/state.json)")

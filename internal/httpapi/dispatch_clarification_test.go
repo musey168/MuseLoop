@@ -18,7 +18,7 @@ func TestIssueRunInputClarificationStatus(t *testing.T) {
 		name, status, structured, embedded, want, summary string
 	}{
 		{name: "ready", status: domain.ClarificationReady, structured: "final", embedded: "stale", want: "included", summary: "final"},
-		{name: "legacy description", embedded: "legacy", want: "included", summary: "legacy"},
+		{name: "embedded description", embedded: "legacy", want: "included", summary: "legacy"},
 		{name: "legacy record", structured: "previously finalized", want: "included", summary: "previously finalized"},
 		{name: "draft", status: domain.ClarificationInProgress, structured: "incomplete", embedded: "stale", want: "not_ready"},
 		{name: "missing", want: "missing"},
@@ -27,7 +27,7 @@ func TestIssueRunInputClarificationStatus(t *testing.T) {
 			issue := domain.Issue{Title: "Issue title", Description: "Issue description",
 				Clarification: domain.ClarificationAssessment{Status: tt.status, Summary: tt.structured}}
 			if tt.embedded != "" {
-				issue.Description += "\n\n" + legacyClarificationHeading + "\r\n\r\n" + tt.embedded
+				issue.Description += "\n\n" + clarificationHeading + "\r\n\r\n" + tt.embedded
 			}
 			input, record := issueRunInput(issue)
 			if record.Status != tt.want || (record.Revision != "") != (tt.summary != "") {

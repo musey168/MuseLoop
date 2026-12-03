@@ -177,7 +177,7 @@ func TestWeKnoraConnectorReadOnlyScopeAndEvidence(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/knowledge-bases":
-			_, _ = w.Write([]byte(`{"success":true,"data":[{"id":"kb-1","name":"loopforge-knowledge","knowledge_count":2},{"id":"kb-2","name":"team-docs","knowledge_count":1}]}`))
+			_, _ = w.Write([]byte(`{"success":true,"data":[{"id":"kb-1","name":"museloop-knowledge","knowledge_count":2},{"id":"kb-2","name":"team-docs","knowledge_count":1}]}`))
 		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/knowledge-bases/kb-2/hybrid-search":
 			_, _ = w.Write([]byte(`{"success":true,"data":[{"id":"c-1","content":"demo-user","knowledge_id":"doc-2","chunk_index":0,"knowledge_title":"我是谁","knowledge_filename":"我是谁.md","score":0.92}]}`))
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/knowledge/doc-1":

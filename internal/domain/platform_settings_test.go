@@ -7,17 +7,17 @@ import (
 
 func TestNormalizePublicURL(t *testing.T) {
 	for name, tc := range map[string]struct{ in, want string }{
-		"plain":           {"https://loopforge.example.com", "https://loopforge.example.com"},
-		"trailing_slash":  {"https://loopforge.example.com/", "https://loopforge.example.com"},
+		"plain":           {"https://museloop.example.com", "https://museloop.example.com"},
+		"trailing_slash":  {"https://museloop.example.com/", "https://museloop.example.com"},
 		"port":            {"http://203.0.113.10:8090", "http://203.0.113.10:8090"},
-		"port_min":        {"https://loopforge.example.com:1", "https://loopforge.example.com:1"},
-		"port_max":        {"https://loopforge.example.com:65535", "https://loopforge.example.com:65535"},
-		"padded":          {"  https://loopforge.example.com  ", "https://loopforge.example.com"},
+		"port_min":        {"https://museloop.example.com:1", "https://museloop.example.com:1"},
+		"port_max":        {"https://museloop.example.com:65535", "https://museloop.example.com:65535"},
+		"padded":          {"  https://museloop.example.com  ", "https://museloop.example.com"},
 		"empty":           {"", ""},
 		"blank":           {"   ", ""},
 		"ipv6_with_port":  {"http://[fd00::2]:8443", "http://[fd00::2]:8443"},
 		"public_ipv6":     {"http://[2001:db8::1]", "http://[2001:db8::1]"},
-		"uppercase_proto": {"HTTPS://loopforge.example.com", "https://loopforge.example.com"},
+		"uppercase_proto": {"HTTPS://museloop.example.com", "https://museloop.example.com"},
 	} {
 		got, err := NormalizePublicURL(tc.in)
 		if err != nil || got != tc.want {
@@ -26,18 +26,18 @@ func TestNormalizePublicURL(t *testing.T) {
 	}
 
 	for name, in := range map[string]string{
-		"no_scheme":     "loopforge.example.com",
-		"wrong_proto":   "ftp://loopforge.example.com",
-		"credentials":   "https://user:pass@loopforge.example.com",
-		"password_only": "https://:pass@loopforge.example.com",
-		"query":         "https://loopforge.example.com?a=1",
-		"fragment":      "https://loopforge.example.com#x",
-		"path":          "https://loopforge.example.com/platform",
+		"no_scheme":     "museloop.example.com",
+		"wrong_proto":   "ftp://museloop.example.com",
+		"credentials":   "https://user:pass@museloop.example.com",
+		"password_only": "https://:pass@museloop.example.com",
+		"query":         "https://museloop.example.com?a=1",
+		"fragment":      "https://museloop.example.com#x",
+		"path":          "https://museloop.example.com/platform",
 		"no_host":       "https://",
-		"port_empty":    "https://loopforge.example.com:",
-		"port_zero":     "https://loopforge.example.com:0",
-		"port_too_high": "https://loopforge.example.com:65536",
-		"port_overflow": "https://loopforge.example.com:99999999999999999999",
+		"port_empty":    "https://museloop.example.com:",
+		"port_zero":     "https://museloop.example.com:0",
+		"port_too_high": "https://museloop.example.com:65536",
+		"port_overflow": "https://museloop.example.com:99999999999999999999",
 		"ipv6_empty":    "https://[fd00::2]:",
 		"ipv6_port":     "https://[fd00::2]:65536",
 		"listen_v4":     "http://0.0.0.0:8090",
@@ -69,12 +69,12 @@ func TestNormalizePublicURLWarnsAboutLoopback(t *testing.T) {
 // UsablePublicURL is what the link builders share: anything it rejects is
 // treated as no address at all.
 func TestUsablePublicURL(t *testing.T) {
-	for _, in := range []string{"https://loopforge.example.com", "http://203.0.113.10:8090", "http://localhost:8090"} {
+	for _, in := range []string{"https://museloop.example.com", "http://203.0.113.10:8090", "http://localhost:8090"} {
 		if !UsablePublicURL(in) {
 			t.Errorf("UsablePublicURL(%q) = false", in)
 		}
 	}
-	for _, in := range []string{"", "   ", "bad", "loopforge.example.com", "ftp://loopforge.example.com", "https://"} {
+	for _, in := range []string{"", "   ", "bad", "museloop.example.com", "ftp://museloop.example.com", "https://"} {
 		if UsablePublicURL(in) {
 			t.Errorf("UsablePublicURL(%q) = true", in)
 		}

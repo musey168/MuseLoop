@@ -743,10 +743,7 @@ func promoteClarifiedIssueTodo(issue *domain.Issue) {
 	}
 }
 
-const (
-	clarificationHeading       = "## LoopForge 澄清结论"
-	legacyClarificationHeading = "## MuseLoop 澄清结论"
-)
+const clarificationHeading = "## MuseLoop 澄清结论"
 
 func appendClarificationDescription(description, summary string) string {
 	summary = strings.TrimSpace(summary)
@@ -762,13 +759,13 @@ func appendClarificationDescription(description, summary string) string {
 	return desc + "\n\n" + block
 }
 
-// splitClarificationDescription finds the generated conclusion, including the
-// heading used before the rename. The conclusion is stored at the end.
+// splitClarificationDescription finds the generated conclusion. The conclusion
+// is stored at the end.
 func splitClarificationDescription(description string) (body, summary string) {
 	offset := 0
 	for line := range strings.SplitAfterSeq(description, "\n") {
 		heading := strings.TrimRight(line, " \t\r\n")
-		if heading == clarificationHeading || heading == legacyClarificationHeading {
+		if heading == clarificationHeading {
 			return strings.TrimRight(description[:offset], " \t\r\n"), strings.TrimSpace(description[offset+len(line):])
 		}
 		offset += len(line)
@@ -783,7 +780,7 @@ func clarificationComment(issue domain.Issue, summary string) string {
 	} else if issue.Source == "tapd" {
 		source = "TAPD 需求"
 	}
-	return fmt.Sprintf("%s\n\n%s\n\n---\n来源：%s `%s`，由 LoopForge 基于当前描述和用户回答生成。", clarificationHeading, strings.TrimSpace(summary), source, issue.ID)
+	return fmt.Sprintf("%s\n\n%s\n\n---\n来源：%s `%s`，由 MuseLoop 基于当前描述和用户回答生成。", clarificationHeading, strings.TrimSpace(summary), source, issue.ID)
 }
 
 func (h issuesHandlers) bindIssueRepositories(v *domain.Issue) error {

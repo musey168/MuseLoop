@@ -428,7 +428,7 @@ func WriteKimiConversationAgent(path, systemPrompt string, readOnly bool) error 
 	if readOnly {
 		denied = strings.Join(kimiChatDisallowedTools, ", ")
 	}
-	content := "---\nname: museloop-chat\ndescription: LoopForge AI 对话\ndisallowedTools: [" + denied + "]\n---\n" + body + "\n"
+	content := "---\nname: museloop-chat\ndescription: MuseLoop AI 对话\ndisallowedTools: [" + denied + "]\n---\n" + body + "\n"
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}

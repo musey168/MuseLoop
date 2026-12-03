@@ -329,7 +329,7 @@ func prepareLocalSnapshotRepository(ctx context.Context, workspace, localPath st
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("copy local source: %w: %s", err, strings.TrimSpace(string(output)))
 	}
-	for _, args := range [][]string{{"init", "-b", "museloop-base"}, {"config", "user.email", "loopforge@local"}, {"config", "user.name", "LoopForge"}, {"add", "-A"}, {"commit", "-m", "LoopForge baseline", "--quiet"}} {
+	for _, args := range [][]string{{"init", "-b", "museloop-base"}, {"config", "user.email", "museloop@local"}, {"config", "user.name", "MuseLoop"}, {"add", "-A"}, {"commit", "-m", "MuseLoop baseline", "--quiet"}} {
 		if _, err := gitC(ctx, workspace, args...); err != nil {
 			return fmt.Errorf("snapshot local source: %w", err)
 		}

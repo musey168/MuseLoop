@@ -30,7 +30,7 @@ func nativeGitToolsRoot() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("locate native Git helper cache: %w", err)
 	}
-	return filepath.Join(cache, "LoopForge", "git-helpers"), nil
+	return filepath.Join(cache, "MuseLoop", "git-helpers"), nil
 }
 
 func ensureNativeGitToolsRoot(root string) error {
@@ -151,7 +151,7 @@ func prepareNativeGitDistribution(ctx context.Context, root, git string) (string
 	}
 	distribution := filepath.Join(dir, workspaceGitDistribution)
 	if err := publishGitDistribution(distribution, func(stage string) error {
-		if out, err := exec.CommandContext(ctx, "sh", "-ec", copyGitDistribution, "loopforge-git-install", stage, git, installed).CombinedOutput(); err != nil {
+		if out, err := exec.CommandContext(ctx, "sh", "-ec", copyGitDistribution, "museloop-git-install", stage, git, installed).CombinedOutput(); err != nil {
 			return fmt.Errorf("copy installed Git helpers: %w: %s", err, strings.TrimSpace(string(out)))
 		}
 		return writeWorkspaceGitShim(stage, "exec/git-remote-http", filepath.Join(dir, "bin", "museloop-helper"), "git-remote-http")

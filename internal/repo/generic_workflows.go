@@ -12,16 +12,16 @@ const GenericBackendDeliveryWorkflowID = "generic-backend-delivery"
 // of container sandboxes and stays for stored data compatibility.
 const GenericSandboxID = "generic-docker"
 
-// Role identifiers used by the stored LoopForge backend template. Cloning a
+// Role identifiers used by the stored MuseLoop backend template. Cloning a
 // generic template copies these roles into the target project.
 const (
-	GenericAgentRequirement = "loopforge-requirement"
-	GenericAgentDesign      = "loopforge-design"
-	GenericAgentImplement   = "loopforge-implement"
-	GenericAgentReview      = "loopforge-review"
-	GenericAgentTest        = "loopforge-test"
-	GenericAgentMR          = "loopforge-mr"
-	GenericAgentSummary     = "loopforge-summary"
+	GenericAgentRequirement = "museloop-requirement"
+	GenericAgentDesign      = "museloop-design"
+	GenericAgentImplement   = "museloop-implement"
+	GenericAgentReview      = "museloop-review"
+	GenericAgentTest        = "museloop-test"
+	GenericAgentMR          = "museloop-mr"
+	GenericAgentSummary     = "museloop-summary"
 )
 
 // Requirement keys a generic template may declare. Studio maps them onto live
@@ -34,7 +34,7 @@ const (
 )
 
 // Product and frontend harness templates share the same generic_templates
-// table as the LoopForge backend LOOP.
+// table as the MuseLoop backend LOOP.
 const (
 	GenericProductDeliveryWorkflowID  = "generic-product-delivery"
 	GenericFrontendDeliveryWorkflowID = "generic-frontend-delivery"
@@ -60,17 +60,17 @@ const (
 // Template-owned rule ids. These are cloned into the adopting project and
 // referenced by the template roles.
 const (
-	GenericRuleCore           = "loopforge-core"
-	GenericRuleBackendProfile = "loopforge-backend-profile"
+	GenericRuleCore           = "museloop-core"
+	GenericRuleBackendProfile = "museloop-backend-profile"
 )
 
-// Template-owned skill ids, one per LoopForge stage capability.
+// Template-owned skill ids, one per MuseLoop stage capability.
 const (
-	GenericSkillClarifyRequirements = "loopforge-clarify-requirements"
-	GenericSkillBrainstorming       = "loopforge-brainstorming"
-	GenericSkillTechDesign          = "loopforge-tech-design"
-	GenericSkillWritingPlans        = "loopforge-writing-plans"
-	GenericSkillKnowledgeDistill    = "loopforge-knowledge-distillation"
+	GenericSkillClarifyRequirements = "museloop-clarify-requirements"
+	GenericSkillBrainstorming       = "museloop-brainstorming"
+	GenericSkillTechDesign          = "museloop-tech-design"
+	GenericSkillWritingPlans        = "museloop-writing-plans"
+	GenericSkillKnowledgeDistill    = "museloop-knowledge-distillation"
 )
 
 // GenericTemplate bundles a project-independent LOOP with the roles it needs.

@@ -34,7 +34,7 @@ func (h *knowledgeHandlers) oauthPresets(c *gin.Context) {
 	})
 }
 
-const knowledgeOAuthBrowserCookie = "loopforge_kb_oauth_nonce"
+const knowledgeOAuthBrowserCookie = "museloop_kb_oauth_nonce"
 
 func knowledgeOAuthBrowserCookieName(nonce string) string {
 	return knowledgeOAuthBrowserCookie + "_" + nonce

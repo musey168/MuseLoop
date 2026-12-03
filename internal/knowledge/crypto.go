@@ -18,7 +18,7 @@ import (
 
 const (
 	connectorSecretPrefix = "v1:"
-	localDevSecret        = "loopforge-local-dev-knowledge-secret"
+	localDevSecret        = "museloop-local-dev-knowledge-secret"
 )
 
 func authRequiredEnv() bool {
@@ -51,7 +51,7 @@ func connectorSecretAEAD() (cipher.AEAD, error) {
 	if err != nil {
 		return nil, err
 	}
-	sum := sha256.Sum256([]byte("loopforge/knowledge/connector-secret/v1\x00" + material))
+	sum := sha256.Sum256([]byte("museloop/knowledge/connector-secret/v1\x00" + material))
 	block, err := aes.NewCipher(sum[:])
 	if err != nil {
 		return nil, err

@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	RepositoryPreviewSitesDir = "_loopforge-sites"
+	RepositoryPreviewSitesDir = "_museloop-sites"
 	repositoryPreviewBuildDir = ".museloop/previews"
 )
 

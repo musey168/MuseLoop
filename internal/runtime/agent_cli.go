@@ -612,8 +612,8 @@ func zhipuFlashOutputLimit(baseURL, protocol, model string) (int, bool) {
 func applyDeepSeekCredential(home AgentCLIHome, homeEnv, key, baseURL, protocol, model, effort string, imageInput bool, argv []string) ([]string, map[string]string, error) {
 	env := map[string]string{dshProjectCredentialKeysEnv: ""}
 	patch := []any{map[string]any{"insert": []map[string]string{
-		{"id": "loopforge-reasoning-stream", "name": dshReasoningModuleURL},
-		{"id": "loopforge-project-credentials", "name": dshProjectCredentialModuleURL},
+		{"id": "museloop-reasoning-stream", "name": dshReasoningModuleURL},
+		{"id": "museloop-project-credentials", "name": dshProjectCredentialModuleURL},
 	}}}
 	selection := map[string]any{}
 	deepSeekModel := model == "deepseek-flash" || model == "deepseek-v4-pro"

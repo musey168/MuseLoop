@@ -86,7 +86,7 @@ const clarificationNeedsConfirm = () => false;
 const conversationWorkspaceIssue = () => false;
 const isScriptWorkflowNode = node => node?.type==='script'||node?.type==='command';
 const cachedRun = () => null;
-eval(code.slice(code.indexOf('function canRerunFromNode('), code.indexOf('function afRerunFromNode(')));
+eval(code.slice(code.indexOf('function canRerunFromNode('), code.indexOf('function mlRerunFromNode(')));
 eval(code.slice(code.indexOf('function issueActionButtons('), code.indexOf('function setIssueRunFilter(')));
 eval(code.slice(code.indexOf('function refreshRunSOPButtonHTML('), code.indexOf('function pausedRunPanelHTML(')));
 const run = {status:'failed', workflowId:'wf', workflowSnapshot:{id:'wf',nodes:[{id:'a'}]}, nodes:{a:{status:'failed'}}};
@@ -496,7 +496,7 @@ func TestCredentialListAndWizard(t *testing.T) {
 const assert = require('node:assert/strict');
 const code = require('node:fs').readFileSync('` + appBundlePath(t) + `', 'utf8');
 const user = {id: 1, gitHubCredentialConfigured: true, codexApiKeyConfigured: true, codexBaseUrl: 'https://proxy.example.com/v1'};
-const lfT = zh => zh;
+const mlT = zh => zh;
 const state = {currentUser: {id: 1}, data: {users: [user]}};
 const userById = id => state.data.users.find(u => u.id === id);
 const escapeHTML = v => String(v), toast = () => {};
@@ -792,7 +792,7 @@ func TestGenericTemplateRequirementPreflight(t *testing.T) {
 const assert = require('node:assert/strict');
 const code = require('node:fs').readFileSync('` + appBundlePath(t) + `', 'utf8');
 global.escapeHTML = value => String(value);
-global.lfT = chinese => chinese;
+global.mlT = chinese => chinese;
 global.state = {
   currentUser: {id: 7}, projectFilter: 'alpha',
   mcpMarket: [{id: '61', aliases: ['gongfeng'], url: 'https://mcp-gateway.example.com/gongfeng'}],
@@ -1151,8 +1151,8 @@ func TestRequirementDirectCreateUI(t *testing.T) {
 	if createEnd < 0 {
 		t.Fatal("createIssueFromChat must be followed by another function")
 	}
-	if strings.Contains(code[createStart:createStart+1+createEnd], "afConfirm") {
-		t.Fatal("creating a requirement must be one click, without afConfirm")
+	if strings.Contains(code[createStart:createStart+1+createEnd], "mlConfirm") {
+		t.Fatal("creating a requirement must be one click, without mlConfirm")
 	}
 }
 
@@ -1372,7 +1372,7 @@ assert.ok(!code.includes('function obsQuality('));
 eval(code.slice(code.indexOf('function obsTrendGrain(){'), code.indexOf('function ensureObsUserFilter')));
 function formatTokens(n){return String(n)}
 function escapeHTML(s){return String(s)}
-function lfT(zh){return zh}
+function mlT(zh){return zh}
 assert.equal(obsWeekLabel('2026-W37'), '9/7–9/13');
 assert.equal(obsTrendLabel({date:'2026-09-16'}), '09/16');
 assert.equal(obsTrendValue({tokens:10,runs:2,issues:3,costUsd:1.5},'issues'), 3);
@@ -1579,7 +1579,7 @@ const mockEl = () => ({
 global.window = global;
 global.addEventListener = () => {};
 global.removeEventListener = () => {};
-global.lfT = zh => zh;
+global.mlT = zh => zh;
 global.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
 global.location = { origin: 'http://localhost', hash: '', href: 'http://localhost/', search: '' };
 global.document = {
@@ -2276,7 +2276,7 @@ const assert = require('node:assert/strict');
 const code = require('node:fs').readFileSync('` + appBundlePath(t) + `', 'utf8');
 const escapeHTML = value => String(value??'').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
 const isScriptWorkflowNode = node => node?.type==='script'||node?.type==='command';
-const lfT = zh => zh;
+const mlT = zh => zh;
 const cachedRun = () => null;
 const state = {authRequired:false, currentUser:null, data:{projects:[], issues:[]}};
 eval(code.slice(code.indexOf('function turnsExhausted('), code.indexOf('function failedNodeId(')));
@@ -2369,7 +2369,7 @@ const code = require('node:fs').readFileSync('` + appBundlePath(t) + `', 'utf8')
 const escapeHTML = value => String(value??'').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
 const isScriptWorkflowNode = node => node?.type==='script'||node?.type==='command';
 const relativeTime = () => '8 小时';
-const lfT = zh => zh;
+const mlT = zh => zh;
 const runs = {};
 const cachedRun = id => runs[id]||null;
 const state = {data:{tasks:[{runId:'run-1',issueId:'iss-1'}], issues:[{id:'iss-1',title:'移除多余分组标题',projectId:'p1',number:31}], projects:[{id:'p1',key:'AF'}], workflows:[]}};
@@ -2472,7 +2472,7 @@ func TestNotificationEditorsSeparateNodeRemindersAndSOPReports(t *testing.T) {
  const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
  vm.runInThisContext(fs.readFileSync('app/notification-editor.js','utf8'));
  global.escapeHTML=x=>String(x);
- global.lfT=(zh)=>zh;
+ global.mlT=(zh)=>zh;
  nodeBotCache.set('p',{bots:[{id:'b',name:'研发群',enabled:true,target:{name:'研发群',type:'group'}}]});
  const binding={botId:'b',scope:'node',events:['waiting','failed']};
  const wf={nodes:[{notifications:[{...binding,scope:'run',events:['succeeded'],contentMode:'ai'}]}]};
