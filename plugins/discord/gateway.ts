@@ -165,6 +165,7 @@ export class DiscordGateway {
         if (frame.t === "READY") {
           this.sessionId = frame.d?.session_id;
           this.resumeUrl = frame.d?.resume_gateway_url;
+          this.log("连上 Discord 了，点击和斜杠命令都能收到。");
         }
         for (const handler of this.handlers.get(frame.t) ?? []) handler(frame.d);
         return;
