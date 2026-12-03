@@ -5,11 +5,11 @@ function isProjectSharedAsset(type){return ['rules','skills','sandboxes'].includ
 function assetPageCopy(type=state.assetType){
   return ({
     rules:{group:'Agent 能力',page:'能力资产',tab:'规则',desc:'维护当前项目的行为约束和执行规则。',create:'新建规则'},
-    skills:{group:'Agent 能力',page:'能力资产',tab:'技能',desc:lfT('可从本地导入 SKILL.md、文件夹或 ZIP，再把技能绑定到本项目的角色。','Import a local SKILL.md file, folder or ZIP, then attach the skill to project roles.'),create:'新建技能'},
+    skills:{group:'Agent 能力',page:'能力资产',tab:'技能',desc:mlT('可从本地导入 SKILL.md、文件夹或 ZIP，再把技能绑定到本项目的角色。','Import a local SKILL.md file, folder or ZIP, then attach the skill to project roles.'),create:'新建技能'},
     sandboxes:{group:'运行环境',page:'沙箱管理',crumb:'沙箱管理',tab:'沙箱',desc:'维护当前项目的运行沙箱：隔离方式、工具链和环境变量。',create:'新建沙箱'}
   })[type]||{group:'运行环境',page:'沙箱管理',crumb:'沙箱管理',tab:'沙箱',desc:'维护当前项目的运行沙箱：隔离方式、工具链和环境变量。',create:'新建沙箱'};
 }
-function assetSharedDescription(type=state.assetType){return type==='rules'?'查看其他项目共享的规则；共享规则只读，可直接绑定到本项目角色。':type==='skills'?lfT('共享技能的 SKILL.md 会加载到平台上的个人对话、各项目对话和定时任务。引用或绑定时才加载其他文件。','Shared SKILL.md files load in personal chats, project chats and scheduled tasks across this platform. Referencing or attaching the skill loads the other files.'):'查看其他项目共享的沙箱；共享沙箱只读，可直接用于本项目。'}
+function assetSharedDescription(type=state.assetType){return type==='rules'?'查看其他项目共享的规则；共享规则只读，可直接绑定到本项目角色。':type==='skills'?mlT('共享技能的 SKILL.md 会加载到平台上的个人对话、各项目对话和定时任务。引用或绑定时才加载其他文件。','Shared SKILL.md files load in personal chats, project chats and scheduled tasks across this platform. Referencing or attaching the skill loads the other files.'):'查看其他项目共享的沙箱；共享沙箱只读，可直接用于本项目。'}
 function assetIconName(type=state.assetType){return ({rules:'gate',skills:'skills',sandboxes:'server'})[type]||'layers'}
 function assetRefIconName(type=state.assetType){return ({rules:'robot',skills:'robot',sandboxes:'workflow'})[type]||'layers'}
 function assetScopeItems(scope){return (state.data[state.assetType]||[]).filter(item=>scope==='shared'?catalogShared(item.projectId,item.shared):catalogOwned(item.projectId))}
@@ -43,17 +43,17 @@ function assetMetaHTML(a){
     meta.push(item('server',sandboxDriverLabel(a.driver)));
   }
   const refs=assetReferenceNames(a).length;
-  meta.push(item(assetRefIconName(),refs?lfT(`${refs} 个${assetRefKindLabel()}引用`,`Used by ${refs} ${assetRefKindLabelEn(refs)}`):'未被引用'));
+  meta.push(item(assetRefIconName(),refs?mlT(`${refs} 个${assetRefKindLabel()}引用`,`Used by ${refs} ${assetRefKindLabelEn(refs)}`):'未被引用'));
   return meta.join('');
 }
 function assetCardHTML(a){
   const readonly=!catalogOwned(a.projectId);const go=readonly?'查看':'编辑';
-  const name=a.name||a.id,label=lfT(`${go}${assetKindLabel()}「${name}」`,`${readonly?'View':'Edit'} ${assetKindLabelEn()} "${name}"`);
+  const name=a.name||a.id,label=mlT(`${go}${assetKindLabel()}「${name}」`,`${readonly?'View':'Edit'} ${assetKindLabelEn()} "${name}"`);
   return `<article class="asset-card" role="link" tabindex="0" data-asset-id="${escapeHTML(a.id)}" aria-label="${escapeHTML(label)}" data-i18n-data-attrs="aria-label"><div class="asset-card-top"><span class="asset-tile">${huiIcon(assetIconName())}</span><div class="asset-card-name"><h3 data-i18n-skip>${escapeHTML(name)}</h3><code class="asset-mono">${escapeHTML(a.id)}</code></div></div><p class="asset-card-desc"${assetUserDataAttr(a.description)}>${escapeHTML(a.description||'暂无说明')}</p><div class="asset-meta">${assetMetaHTML(a)}</div><div class="asset-card-foot">${assetStatusHTML(a)}<span class="asset-card-go">${go}${huiIcon('chevron-right')}</span></div></article>`;
 }
 function assetGridEmptyHTML(){
   const kind=assetKindLabel(),copy=assetPageCopy();
-  if(String(state.assetQuery||'').trim())return `<div class="asset-empty"><b data-i18n-data>${escapeHTML(lfT(`没有匹配「${state.assetQuery.trim()}」的${kind}`,`No ${assetKindLabelEn()} matches "${state.assetQuery.trim()}"`))}</b><p>换个关键词试试。</p></div>`;
+  if(String(state.assetQuery||'').trim())return `<div class="asset-empty"><b data-i18n-data>${escapeHTML(mlT(`没有匹配「${state.assetQuery.trim()}」的${kind}`,`No ${assetKindLabelEn()} matches "${state.assetQuery.trim()}"`))}</b><p>换个关键词试试。</p></div>`;
   if(state[assetScopeKey(state.assetType)]==='shared'){const hint=['rules','skills'].includes(state.assetType)?'请在资产所属项目中共享，或共享一个引用它的角色。':'请在沙箱所属项目中共享。';return `<div class="asset-empty"><b>其他项目还没有共享${escapeHTML(kind)}</b><p>${hint}</p></div>`}
   return `<div class="asset-empty"><b>当前项目还没有${/^[A-Za-z]/.test(kind)?' ':''}${escapeHTML(kind)}</b><p>${assetEmptyHint()}</p><button type="button" class="button primary" data-empty-new>${huiIcon('plus')}${escapeHTML(copy.create)}</button></div>`;
 }
@@ -61,7 +61,7 @@ function renderAssetGrid(){
   const list=$('#assetList');if(!list)return;
   const scope=state[assetScopeKey(state.assetType)];
   const items=assetFilteredItems();
-  const count=$('#assetCount');if(count)count.innerHTML=`${escapeHTML(lfT(`${scope==='shared'?'共享':'本项目'}${assetKindLabel()}`,scope==='shared'?`Shared ${assetKindLabelEn(true)}`:`${assetKindLabelEn(true).replace(/^./,c=>c.toUpperCase())} in this project`))}<b>${items.length}</b>`;
+  const count=$('#assetCount');if(count)count.innerHTML=`${escapeHTML(mlT(`${scope==='shared'?'共享':'本项目'}${assetKindLabel()}`,scope==='shared'?`Shared ${assetKindLabelEn(true)}`:`${assetKindLabelEn(true).replace(/^./,c=>c.toUpperCase())} in this project`))}<b>${items.length}</b>`;
   list.innerHTML=items.map(assetCardHTML).join('')||assetGridEmptyHTML();
   const emptyAction=list.querySelector('[data-empty-new]');
   if($('#newAsset'))$('#newAsset').hidden=scope!=='project'||!!emptyAction;
@@ -111,7 +111,7 @@ function assetDetailHeadHTML(a,{creating=false,dirty=false}={}){
   const badge=creating?'':readonly?`<span class="asset-badge is-from">来自 ${assetProjectNameHTML(a)}</span>`:`<span class="asset-badge ${a.shared?'is-on':''}">${a.shared?'已共享':'未共享'}</span>`;
   const title=creating?`新建${kind}`:(a.name||a.id);
   const desc=creating?(state.assetType==='skills'
-    ?lfT('填写标识和名称并创建后，在「文件」里上传本地技能。','Enter an ID and name, then open Files to upload the local skill.')
+    ?mlT('填写标识和名称并创建后，在「文件」里上传本地技能。','Enter an ID and name, then open Files to upload the local skill.')
     :'填写标识和名称后创建。'):(a.description||'暂无说明');
   let actions;
   if(creating)actions=`<button type="button" class="button" data-asset-cancel>取消</button><button type="submit" form="assetForm" class="button primary" data-asset-save>${huiIcon('plus')}创建${escapeHTML(kind)}</button>`;
@@ -215,7 +215,7 @@ function scrollAssetTop(){
 }
 async function confirmAssetLeave(){
   if(!state.selectedAsset||!state.assetDirty||!isProjectSharedAsset(activeViewName()))return true;
-  const ok=await afConfirm({title:lfT('未保存的修改','Unsaved changes'),message:lfT(`当前${assetKindLabel()}有未保存修改，离开将放弃这些修改。继续？`,`This ${assetKindLabelEn()} has unsaved changes. Leaving discards them. Continue?`),confirmText:'放弃并离开',danger:true});
+  const ok=await mlConfirm({title:mlT('未保存的修改','Unsaved changes'),message:mlT(`当前${assetKindLabel()}有未保存修改，离开将放弃这些修改。继续？`,`This ${assetKindLabelEn()} has unsaved changes. Leaving discards them. Continue?`),confirmText:'放弃并离开',danger:true});
   if(ok)state.assetDirty=false;
   return ok;
 }
@@ -257,15 +257,15 @@ async function closeAssetDetail({force=false}={}){
 // the platform, not only offered for binding, so sharing one asks first.
 const SHARED_SKILL_NOTICE='共享后，这个技能会自动装入平台上所有用户的对话和定时任务（包括其他项目和无项目的对话），模型可以直接调用。继续？';
 function sharedSkillUnshareNotice(){
-  return lfT(
+  return mlT(
     '取消共享后，后续对话和定时任务不再自动加载此技能。技能仍留在原项目；如有共享角色或共享定时任务引用，请先解除引用。',
     'After unsharing, future chats and scheduled tasks will stop loading this skill automatically. The skill stays in its project. Remove references from shared roles and scheduled tasks before unsharing.');
 }
 async function toggleAssetShare(id){
   const item=(state.data[state.assetType]||[]).find(x=>x.id===id);
   if(!item||!catalogOwned(item.projectId))return toast('只能共享本项目的资产');
-  if(state.assetType==='skills'&&!(await afConfirm(item.shared
-    ?{title:lfT('取消共享技能','Unshare skill'),message:sharedSkillUnshareNotice(),confirmText:lfT('取消共享','Unshare')}
+  if(state.assetType==='skills'&&!(await mlConfirm(item.shared
+    ?{title:mlT('取消共享技能','Unshare skill'),message:sharedSkillUnshareNotice(),confirmText:mlT('取消共享','Unshare')}
     :{title:'共享技能',message:SHARED_SKILL_NOTICE,confirmText:'共享'})))return;
   try{
     const saved={...item,shared:!item.shared};
@@ -292,9 +292,9 @@ function assetReferenceNames(a){
 function assetDeleteBlocked(a){
   if(!a?.id)return '无法删除';
   if(state.assetType==='sandboxes'&&a.id==='generic-docker')return `内置沙箱 ${a.id} 不能删除`;
-  if(a.shared)return lfT(`共享状态的${assetKindLabel()}不能删除，请先取消共享`,`A shared ${assetKindLabelEn()} can't be deleted. Stop sharing it first`);
+  if(a.shared)return mlT(`共享状态的${assetKindLabel()}不能删除，请先取消共享`,`A shared ${assetKindLabelEn()} can't be deleted. Stop sharing it first`);
   const refs=assetReferenceNames(a);
-  if(refs.length)return lfT(`${assetKindLabel()}仍被 ${refs.length} 个${assetRefKindLabel()}引用（${refs.join('、')}），请先解除引用`,`This ${assetKindLabelEn()} is still used by ${refs.length} ${assetRefKindLabelEn(refs.length)} (${refs.join(', ')}). Remove those references first`);
+  if(refs.length)return mlT(`${assetKindLabel()}仍被 ${refs.length} 个${assetRefKindLabel()}引用（${refs.join('、')}），请先解除引用`,`This ${assetKindLabelEn()} is still used by ${refs.length} ${assetRefKindLabelEn(refs.length)} (${refs.join(', ')}). Remove those references first`);
   return '';
 }
 async function deleteAsset(id){
@@ -304,13 +304,13 @@ async function deleteAsset(id){
   const blocked=assetDeleteBlocked(item);
   if(blocked)return toast(blocked);
   const label=assetKindLabel();
-  if(!await afConfirm({title:lfT(`删除${label}确认`,`Delete ${assetKindLabelEn()}`),message:lfT(`确认删除${label}「${item.name}」？此操作不可恢复。`,`Delete ${assetKindLabelEn()} "${item.name}"? This can't be undone.`),messageData:true,confirmText:'确认删除',danger:true}))return;
+  if(!await mlConfirm({title:mlT(`删除${label}确认`,`Delete ${assetKindLabelEn()}`),message:mlT(`确认删除${label}「${item.name}」？此操作不可恢复。`,`Delete ${assetKindLabelEn()} "${item.name}"? This can't be undone.`),messageData:true,confirmText:'确认删除',danger:true}))return;
   try{
     await api(`/api/${state.assetType}?id=${encodeURIComponent(id)}`,{method:'DELETE'});
     state.data[state.assetType]=(state.data[state.assetType]||[]).filter(x=>x.id!==id);
     if(state.selectedAsset===id)await closeAssetDetail({force:true});
     else renderAssets();
-    toast(lfT(`${label}已删除`,`${assetKindLabelEn().replace(/^./,c=>c.toUpperCase())} deleted`));
+    toast(mlT(`${label}已删除`,`${assetKindLabelEn().replace(/^./,c=>c.toUpperCase())} deleted`));
   }catch(e){toast(e.message||'删除失败')}
 }
 function assetKind(){return assetKindLabel()}
@@ -325,7 +325,7 @@ function sandboxDriverLabel(driver){return driver==='local'?'本机无隔离':'�
 function sandboxDriverChoice(driver){return ['seatbelt','bwrap'].includes(driver)?'native':(driver||'local')}
 function resolveAssetSaveIdentity(items,selectedID,requestedID){if(selectedID!=='__new__'){const existing=(items||[]).find(item=>item.id===selectedID);return existing?{id:existing.id,existing,created:false}:{error:'选中的资产已不存在，请刷新后重试'}}if((items||[]).some(item=>item.id===requestedID))return {error:'该标识已存在，请换一个标识，或回到列表打开已有资产修改'};return {id:requestedID,existing:null,created:true}}
 function assetPaneTabs(type=state.assetType){return ({rules:[['edit','编辑'],['preview','预览']],skills:[['files','文件']],sandboxes:[['setup','配置']]})[type]||[['edit','编辑']]}
-function assetPaneHint(type=state.assetType){return ({rules:lfT('支持 Markdown','Markdown supported'),skills:'每次上传都会完整替换现有文件',sandboxes:'隔离方式决定沙箱在哪里、怎样执行'})[type]||''}
+function assetPaneHint(type=state.assetType){return ({rules:mlT('支持 Markdown','Markdown supported'),skills:'每次上传都会完整替换现有文件',sandboxes:'隔离方式决定沙箱在哪里、怎样执行'})[type]||''}
 function assetFieldLabel(text,help,forId=''){return `<div class="asset-field-label">${forId?`<label for="${forId}">${escapeHTML(text)}</label>`:`<span>${escapeHTML(text)}</span>`}${help?`<button type="button" class="field-help" aria-label="${escapeHTML(/说明$/.test(text)?text:`${text}说明`)}" title="${escapeHTML(help)}">?</button>`:''}</div>`}
 function sandboxSetupHTML(a){
   return `<div class="sandbox-setup">
@@ -386,7 +386,7 @@ function assetMainPanesHTML(a,{creating,readonly}){
 }
 function assetBasicFieldsHTML(a,{creating}){
   const kind=assetKindLabel();
-  let html=`<label class="asset-field-label" for="assetFieldName">名称</label><input id="assetFieldName" name="name" class="asset-input" value="${escapeHTML(a.name||'')}" required placeholder="给${escapeHTML(kind)}起个名字"><label class="asset-field-label" for="assetFieldId">标识</label><input id="assetFieldId" name="id" class="asset-input is-mono" value="${escapeHTML(a.id||'')}" required ${creating?'placeholder="如 loopforge-core"':'readonly aria-readonly="true"'}><div class="asset-field-hint">${creating?'创建后不可修改，用于资产引用。':'标识用于资产引用，创建后不可修改。'}</div><label class="asset-field-label" for="assetFieldDesc">描述</label><input id="assetFieldDesc" name="description" class="asset-input" value="${escapeHTML(a.description||'')}" placeholder="一句话说明用途">`;
+  let html=`<label class="asset-field-label" for="assetFieldName">名称</label><input id="assetFieldName" name="name" class="asset-input" value="${escapeHTML(a.name||'')}" required placeholder="给${escapeHTML(kind)}起个名字"><label class="asset-field-label" for="assetFieldId">标识</label><input id="assetFieldId" name="id" class="asset-input is-mono" value="${escapeHTML(a.id||'')}" required ${creating?'placeholder="如 museloop-core"':'readonly aria-readonly="true"'}><div class="asset-field-hint">${creating?'创建后不可修改，用于资产引用。':'标识用于资产引用，创建后不可修改。'}</div><label class="asset-field-label" for="assetFieldDesc">描述</label><input id="assetFieldDesc" name="description" class="asset-input" value="${escapeHTML(a.description||'')}" placeholder="一句话说明用途">`;
   if(state.assetType==='rules')html+=`<label class="asset-field-label" for="assetFieldPriority">优先级</label><input id="assetFieldPriority" name="priority" class="asset-input" type="number" value="${a.priority||100}"><div class="asset-field-hint">数值越大越先注入。</div>${ruleGlobalFields(a)}`;
   return html;
 }
@@ -645,7 +645,7 @@ async function uploadSkillMd(input){
   if(skillWriteBlocked())return toast('共享资产只读');
   const skill=(state.data.skills||[]).find(x=>x.id===id)||{};
   const extra=(skill.fileRefs||[]).length;
-  const ok=await afConfirm({
+  const ok=await mlConfirm({
     title:'覆盖性更改',
     message:extra
       ?`这是覆盖性更改：上传后该技能将只保留 SKILL.md，现有的 ${extra} 个文件（含 scripts、文档和其他资源）全部删除。此操作不可撤销。`
@@ -678,7 +678,7 @@ async function uploadSkillMd(input){
 }
 async function deleteSkillFile(path){
   if(!path)return;
-  if(!await afConfirm({title:'删除文件',message:`确定删除 ${path} 吗？此操作不可恢复。`,confirmText:'确认删除',danger:true}))return;
+  if(!await mlConfirm({title:'删除文件',message:`确定删除 ${path} 吗？此操作不可恢复。`,confirmText:'确认删除',danger:true}))return;
   const id=state.selectedAsset;
   try{
     const res=await fetch(`/api/skills/${encodeURIComponent(id)}/files/${path.split('/').map(encodeURIComponent).join('/')}`,{method:'DELETE'});

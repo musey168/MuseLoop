@@ -19,7 +19,7 @@ async function createBot(name, extra = {}) {
 }
 
 test('AI workbench: a saved conversation is listed, opened, searched, renamed, archived and deleted', async ({ page }) => {
-  const id = `af-e2e-ui-${stamp()}`;
+  const id = `ml-e2e-ui-${stamp()}`;
   const title = `E2E UI 会话 ${stamp()}`;
   const question = `UI 第一问 ${id}`;
   const renamed = `${title} 改`;

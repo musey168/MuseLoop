@@ -64,8 +64,8 @@ async function englishCopy(t, app, selectors) {
 async function scheduleApp(t, executions) {
   const app = await loadApp({ routes: routes(executions) });
   t.after(app.close);
-  // The app page runs i18n.js in Chinese; lfT answers in English like a page loaded with data-lang="en".
-  app.evaluate("window.lfT = (zh, en) => en; toast = () => {};");
+  // The app page runs i18n.js in Chinese; mlT answers in English like a page loaded with data-lang="en".
+  app.evaluate("window.mlT = (zh, en) => en; toast = () => {};");
   app.router.get('/api/schedule-jobs', () => app.evaluate('state.data.scheduleJobs'));
   app.evaluate(`state.projectFilter='project-1';state.data.schedulerEnabled=true;state.data.scheduleJobs=${JSON.stringify(JOBS)};switchView('aiSchedules');renderScheduleJobs()`);
   await settle(6);
@@ -260,10 +260,10 @@ test('English sentences that embed the new AI schedule terms are translated whol
     ['订阅需要明确的共享任务和版本，且必须是 AI 定时任务', 'A subscription needs a specific shared task and version, and it must be an AI scheduled task'],
     ['这是本地模拟执行结果，用于验证消息结构、人工确认和 Bot 通知联动。实际任务状态以平台显示为准。', 'This is a simulated local result for checking the message layout, human review and Bot notifications. The platform shows the actual task status.'],
   ];
-  for (const [zh, english] of cases) assert.equal(en.lfTranslate(zh), english, zh);
+  for (const [zh, english] of cases) assert.equal(en.mlTranslate(zh), english, zh);
   // The terms on their own still translate.
-  assert.equal(en.lfTranslate('AI 定时任务'), 'AI scheduled task');
-  assert.equal(en.lfTranslate('共享任务市场'), 'Shared task market');
+  assert.equal(en.mlTranslate('AI 定时任务'), 'AI scheduled task');
+  assert.equal(en.mlTranslate('共享任务市场'), 'Shared task market');
 
   // Rendered as a toast, the same path a server error takes.
   const node = en.document.createElement('div');
@@ -299,15 +299,15 @@ test('English shared-task reference errors are translated whole, never half Engl
     ['共享任务引用资产不可用：共享 sop/wf-nested 失败：角色 "ghost-role" 不存在', 'failed to share sop/wf-nested: role "ghost-role" doesn\'t exist'],
     ['共享任务引用资产不可用：共享 sop/cr1506-flow3 失败：角色 "代码审查" 不属于当前项目且尚未共享', 'failed to share sop/cr1506-flow3: role "代码审查" isn\'t in this project and isn\'t shared yet'],
   ];
-  for (const [zh, english] of cases) assert.equal(en.lfTranslate(zh), prefix + english, zh);
+  for (const [zh, english] of cases) assert.equal(en.mlTranslate(zh), prefix + english, zh);
   // Wrapped once more by a caller, the reference error is still one English sentence.
-  assert.equal(en.lfTranslate('执行失败：共享任务引用资产不可用：agent/ghost 不存在'), `Failed: ${prefix}agent/ghost doesn't exist`);
-  assert.equal(en.lfTranslate('执行失败：共享任务引用资产不可用：共享 sop/x 失败：角色 "代码审查" 不存在'), `Failed: ${prefix}failed to share sop/x: role "代码审查" doesn't exist`);
+  assert.equal(en.mlTranslate('执行失败：共享任务引用资产不可用：agent/ghost 不存在'), `Failed: ${prefix}agent/ghost doesn't exist`);
+  assert.equal(en.mlTranslate('执行失败：共享任务引用资产不可用：共享 sop/x 失败：角色 "代码审查" 不存在'), `Failed: ${prefix}failed to share sop/x: role "代码审查" doesn't exist`);
   // Surrounding whitespace of a text node is kept.
-  assert.equal(en.lfTranslate('  共享任务引用资产不可用：agent/ghost 不存在\n'), `  ${prefix}agent/ghost doesn't exist\n`);
+  assert.equal(en.mlTranslate('  共享任务引用资产不可用：agent/ghost 不存在\n'), `  ${prefix}agent/ghost doesn't exist\n`);
   // Sentences that only share the wording keep translating as before.
-  assert.equal(en.lfTranslate('沙箱不属于当前项目且尚未共享'), '沙箱不属于当前项目且尚未共享');
-  assert.equal(en.lfTranslate('共享任务使用的角色不属于当前项目且尚未共享'), '共享任务使用的角色不属于当前项目且尚未共享');
+  assert.equal(en.mlTranslate('沙箱不属于当前项目且尚未共享'), '沙箱不属于当前项目且尚未共享');
+  assert.equal(en.mlTranslate('共享任务使用的角色不属于当前项目且尚未共享'), '共享任务使用的角色不属于当前项目且尚未共享');
 
   // The publish dialog shows the API error as text, the path the reviewer reproduced.
   const node = en.document.createElement('div');
@@ -327,7 +327,7 @@ test('English shared-task reference errors are translated whole, never half Engl
 test('English publish toast names the Shared task market without mixing languages or rewriting the task name', async (t) => {
   const app = await loadApp();
   t.after(app.close);
-  app.evaluate("window.lfT = (zh, en) => en; window.__toasts = []; toast = (m) => window.__toasts.push(m);");
+  app.evaluate("window.mlT = (zh, en) => en; window.__toasts = []; toast = (m) => window.__toasts.push(m);");
   const source = { id: 'source-job', projectId: 'project-1', name: '巡检-README摘要', skipDispatch: true, assistantPrompt: '检查需求' };
   app.evaluate(`state.data.scheduleJobs=${JSON.stringify([source])};renderScheduleJobs()`);
   app.router.get('/api/shared-schedule-tasks', []);
@@ -347,7 +347,7 @@ test('English Shared task market, version dialog and subscription keep shared ta
   t.after(app.close);
   // Every value here is also a dictionary key ("代码审查" → Code review, "测试" → Testing,
   // "修复" → Fix, "执行记录" → Run history), so data-i18n-data would still rewrite it.
-  app.evaluate('window.lfT = (zh, en) => en;');
+  app.evaluate('window.mlT = (zh, en) => en;');
   const shared = { id: 'shared-1', version: 2, sourceProjectId: 'p2', sourceProjectName: '执行记录', sourceJobId: 's', name: '代码审查', description: '测试', changeNote: '修复', prompt: '检查需求', intervalSec: 86400, parameters: [] };
   app.router.get('/api/shared-schedule-tasks', [shared]);
   app.router.get('/api/shared-schedule-tasks/shared-1/versions', [shared]);
@@ -435,7 +435,7 @@ test('English copied run diagnostics use English field names', async (t) => {
 test('English Shared task market, details, subscription and publish dialogs leave no Chinese product copy', async (t) => {
   const app = await loadApp();
   t.after(app.close);
-  app.evaluate("window.lfT = (zh, en) => en; toast = () => {};");
+  app.evaluate("window.mlT = (zh, en) => en; toast = () => {};");
   const shared = { id: 'shared-1', version: 2, sourceProjectId: 'p2', sourceProjectName: '来源项目', sourceJobId: 's', name: '周报巡检', description: '', changeNote: '', prompt: '检查需求', intervalSec: 86400, parameters: [{ name: 'days', label: '天数', type: 'integer', required: true, default: '7' }], references: [] };
   const v1 = { ...shared, version: 1, parameters: [] };
   const source = { id: 'source-job', projectId: 'project-1', name: '巡检-README摘要', skipDispatch: true, assistantPrompt: '检查需求' };

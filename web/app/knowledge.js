@@ -541,7 +541,7 @@
     const toolsHTML = tools.length
       ? `<div class="kb-chip-row"><span class="kb-muted">只读工具：</span>${tools.map(t => `<code class="kb-chip">${kbEsc(t)}</code>`).join('')}</div>`
       : '';
-    const srcNote = sources.length ? lfT(` · 发现 ${sources.length} 个子知识库`, ` · ${kbPlural(sources.length, 'sub-source', 'sub-sources')} found`) : '';
+    const srcNote = sources.length ? mlT(` · 发现 ${sources.length} 个子知识库`, ` · ${kbPlural(sources.length, 'sub-source', 'sub-sources')} found`) : '';
     return `
       <div class="kb-check-banner ok">
         <div><strong>探测通过 · 连接正常</strong> · ${latency} ms${srcNote}</div>
@@ -557,12 +557,12 @@
     }
     return `
       <div class="kb-sources-box">
-        <div class="kb-sources-head"><strong>可用子知识库</strong><span>${lfT(`共 ${sources.length} 项`, `${sources.length} total`)}</span></div>
+        <div class="kb-sources-head"><strong>可用子知识库</strong><span>${mlT(`共 ${sources.length} 项`, `${sources.length} total`)}</span></div>
         <div class="kb-sources-grid">
           ${sources.map(src => `
             <div class="kb-source-pill">
               <div class="kb-source-title" data-i18n-data>${kbEsc(src.name || src.id)}</div>
-              <div class="kb-source-sub"><code>${kbEsc(src.id)}</code>${src.docCount != null ? ` · ${lfT(`${Number(src.docCount)} 篇文档`, kbPlural(Number(src.docCount), 'doc', 'docs'))}` : ''}</div>
+              <div class="kb-source-sub"><code>${kbEsc(src.id)}</code>${src.docCount != null ? ` · ${mlT(`${Number(src.docCount)} 篇文档`, kbPlural(Number(src.docCount), 'doc', 'docs'))}` : ''}</div>
             </div>
           `).join('')}
         </div>
@@ -723,7 +723,7 @@
     const typeOptions = types.map(t => `<option value="${kbEsc(t.type)}" ${t.type === initialType ? 'selected' : ''}>${kbEsc(t.name)} (${kbEsc(t.type)})</option>`).join('');
 
     const guideHTML = vendorMeta?.guide
-      ? `<div class="kb-vendor-guide"><strong>${lfT(`${kbEsc(vendorMeta.name)}接入指引（${kbEsc(vendorMeta.badge)}）`, `Setup guide: ${kbEsc(vendorMeta.name)} (${kbEsc(vendorMeta.badge)})`)}</strong><span>${kbEsc(vendorMeta.guide)}</span></div>`
+      ? `<div class="kb-vendor-guide"><strong>${mlT(`${kbEsc(vendorMeta.name)}接入指引（${kbEsc(vendorMeta.badge)}）`, `Setup guide: ${kbEsc(vendorMeta.name)} (${kbEsc(vendorMeta.badge)})`)}</strong><span>${kbEsc(vendorMeta.guide)}</span></div>`
       : '';
 
     const bodyHTML = `
@@ -915,7 +915,7 @@
                 <span class="hui-badge" data-size="sm" data-tone="neutral">${kbEsc(meta?.name || conn.type)}</span>
                 <span class="hui-badge" data-size="sm" data-tone="${conn.enabled ? 'success' : 'neutral'}">${conn.enabled ? '已启用' : '已停用'}</span>
                 ${renderConnectorAuthBadgeHTML(conn)}
-                ${kbState.usage ? `<button type="button" class="hui-badge kb-usage-badge-btn" data-size="sm" data-tone="neutral" data-kb-conn-calls="${kbEsc(conn.id)}" title="查看该连接器的调用明细">${lfT(`调用 ${callCount} 次`, kbPlural(callCount, 'call', 'calls'))}</button>` : ''}
+                ${kbState.usage ? `<button type="button" class="hui-badge kb-usage-badge-btn" data-size="sm" data-tone="neutral" data-kb-conn-calls="${kbEsc(conn.id)}" title="查看该连接器的调用明细">${mlT(`调用 ${callCount} 次`, kbPlural(callCount, 'call', 'calls'))}</button>` : ''}
               </div>
             </div>
           </div>
@@ -932,7 +932,7 @@
         <div class="kb-card-meta">
           <div class="kb-endpoint-line"><span>服务地址：</span><code>${kbEsc(conn.endpoint)}</code></div>
           <span class="kb-muted">ID: <code>${kbEsc(conn.id)}</code></span>
-          ${conn.config?.timeoutSec ? `<span class="kb-muted">${lfT('超时', 'Timeout')}: ${Number(conn.config.timeoutSec)}s</span>` : ''}
+          ${conn.config?.timeoutSec ? `<span class="kb-muted">${mlT('超时', 'Timeout')}: ${Number(conn.config.timeoutSec)}s</span>` : ''}
         </div>
         ${renderConnectorExtraHTML(conn, meta)}
         ${checkRes ? renderCheckBannerHTML(checkRes) : ''}
@@ -972,7 +972,7 @@
           </div>
           <p class="kb-vendor-desc">${kbEsc(v.desc)}</p>
           <div class="kb-vendor-foot">
-            <div class="kb-vendor-meta">${isConfigured ? `${lfT('已绑定连接器：', 'Connector: ')}<span data-i18n-data>${kbEsc(conn.name)}</span>` : `<span class="kb-vendor-hint">原生直连</span>`}</div>
+            <div class="kb-vendor-meta">${isConfigured ? `${mlT('已绑定连接器：', 'Connector: ')}<span data-i18n-data>${kbEsc(conn.name)}</span>` : `<span class="kb-vendor-hint">原生直连</span>`}</div>
             <div class="kb-vendor-actions">
               ${actionsHTML}
             </div>
@@ -1008,7 +1008,7 @@
               <p class="kb-muted">可从上方常用知识库模板快速配置，或选择一个连接器类型接入你的自有知识库；配置仅对你本人可见，可在 AI 对话、SOP 节点与手动运行中引用。</p>
             </div>
           </div>
-          <span class="kb-panel-meta">${lfT(`支持 ${types.length} 种类型`, `${types.length} connector types`)}</span>
+          <span class="kb-panel-meta">${mlT(`支持 ${types.length} 种类型`, `${types.length} connector types`)}</span>
         </div>
         <div class="kb-type-grid">
           ${types.map(t => `
@@ -1034,11 +1034,11 @@
   function formatUsageCallerKindLabel(kind) {
     switch (String(kind || '').toLowerCase()) {
       case 'sop': return 'SOP';
-      case 'space': return lfT('协作空间', 'Workspace');
-      case 'clarify': return lfT('需求澄清', 'Requirement clarification');
-      case 'scheduled': return lfT('定时任务', 'Scheduled task');
-      case 'report': return lfT('分析报告', 'Analysis report');
-      default: return lfT('个人对话', 'Personal chat');
+      case 'space': return mlT('协作空间', 'Workspace');
+      case 'clarify': return mlT('需求澄清', 'Requirement clarification');
+      case 'scheduled': return mlT('定时任务', 'Scheduled task');
+      case 'report': return mlT('分析报告', 'Analysis report');
+      default: return mlT('个人对话', 'Personal chat');
     }
   }
 
@@ -1055,7 +1055,7 @@
     const kind = String(c.kind || 'chat').toLowerCase();
     const kindLabel = formatUsageCallerKindLabel(kind);
     if (kind === 'sop') {
-      const label = c.workflowName || c.workflowId || lfT('SOP 运行', 'SOP run');
+      const label = c.workflowName || c.workflowId || mlT('SOP 运行', 'SOP run');
       const subParts = [];
       if (c.agentName || c.agentId) subParts.push(c.agentName || c.agentId);
       if (c.nodeName || c.nodeId) subParts.push(c.nodeName || c.nodeId);
@@ -1095,7 +1095,7 @@
   function callerPillLabel(label, kind) {
     const text = String(label || '').trim();
     if (!text || (kind !== 'sop' && text === (CALLER_KIND_ZH[kind] || CALLER_KIND_ZH.chat))) return formatUsageCallerKindLabel(kind);
-    if (kind === 'sop' && text === 'SOP 运行') return lfT('SOP 运行', 'SOP run');
+    if (kind === 'sop' && text === 'SOP 运行') return mlT('SOP 运行', 'SOP run');
     return text;
   }
 
@@ -1261,7 +1261,7 @@
           <option value="chat"${f.callerKind === 'chat' ? ' selected' : ''}>对话 / 助手</option>
         </select>
         <input type="search" class="kb-input kb-usage-search" data-kb-usage-filter="query" value="${kbEsc(f.query)}" placeholder="搜索文档、调用方或检索词…" aria-label="搜索调用明细">
-        ${f.documentId ? `<span class="kb-usage-doc-chip"><span>${lfT('文档：', 'Document: ')}<span data-i18n-data>${kbEsc(f.documentLabel || f.documentId)}</span></span><button type="button" class="kb-usage-chip-close" data-kb-clear-doc-filter aria-label="清除文档筛选">×</button></span>` : ''}
+        ${f.documentId ? `<span class="kb-usage-doc-chip"><span>${mlT('文档：', 'Document: ')}<span data-i18n-data>${kbEsc(f.documentLabel || f.documentId)}</span></span><button type="button" class="kb-usage-chip-close" data-kb-clear-doc-filter aria-label="清除文档筛选">×</button></span>` : ''}
         ${hasFilter ? '<button type="button" class="kb-btn xs" data-kb-clear-usage-filters>重置筛选</button>' : ''}
       </div>
     `;
@@ -1322,7 +1322,7 @@
           </table>
         </div>
         <div class="kb-usage-events-foot">
-          <span class="kb-muted">${lfT(`已显示 ${items.length} / 共 ${Number(events.total || items.length)} 条（单用户保留最近 30 天内最多 2000 条）`, `Showing ${items.length} of ${Number(events.total || items.length)} (up to 2,000 records from the last 30 days are kept per user)`)}</span>
+          <span class="kb-muted">${mlT(`已显示 ${items.length} / 共 ${Number(events.total || items.length)} 条（单用户保留最近 30 天内最多 2000 条）`, `Showing ${items.length} of ${Number(events.total || items.length)} (up to 2,000 records from the last 30 days are kept per user)`)}</span>
           ${events.hasMore ? `<button type="button" class="kb-btn xs" data-kb-usage-load-more${kbState.usageEventsLoading ? ' disabled' : ''}>${kbState.usageEventsLoading ? '加载中…' : '加载更多'}</button>` : ''}
         </div>
       `;
@@ -1349,7 +1349,7 @@
         <div class="kb-panel-head kb-usage-head">
           <div>
             <h2>知识库与文档调用统计</h2>
-            <p class="kb-muted">${lfT(`累计调用 ${totalCalls} 次 · 文档命中/读取 ${totalDocCalls} 次 · 已引用 ${totalCited} 次`, `${kbPlural(totalCalls, 'call', 'calls')} in total · ${kbPlural(totalDocCalls, 'document hit/read', 'document hits/reads')} · cited ${kbPlural(totalCited, 'time', 'times')}`)}</p>
+            <p class="kb-muted">${mlT(`累计调用 ${totalCalls} 次 · 文档命中/读取 ${totalDocCalls} 次 · 已引用 ${totalCited} 次`, `${kbPlural(totalCalls, 'call', 'calls')} in total · ${kbPlural(totalDocCalls, 'document hit/read', 'document hits/reads')} · cited ${kbPlural(totalCited, 'time', 'times')}`)}</p>
           </div>
           <div class="kb-usage-head-actions">
             <div class="kb-usage-tabs" role="tablist" aria-label="统计视图">
@@ -1410,11 +1410,11 @@
       <div class="kb-notice">
         <div class="kb-notice-item">
           <span class="kb-notice-icon" aria-hidden="true"><svg class="agent-icon harness-icon" data-icon="lock" width="15" height="15" aria-hidden="true" focusable="false"></svg></span>
-          <span>${lfT('<strong>个人隔离</strong>：连接器与凭据仅归属当前账号，其他成员无法查看或调用。', '<strong>Private to you</strong>: connectors and credentials belong to your account only; other members cannot view or use them.')}</span>
+          <span>${mlT('<strong>个人隔离</strong>：连接器与凭据仅归属当前账号，其他成员无法查看或调用。', '<strong>Private to you</strong>: connectors and credentials belong to your account only; other members cannot view or use them.')}</span>
         </div>
         <div class="kb-notice-item">
           <span class="kb-notice-icon" aria-hidden="true"><svg class="agent-icon harness-icon" data-icon="gate" width="15" height="15" aria-hidden="true" focusable="false"></svg></span>
-          <span>${lfT('<strong>只读安全代理</strong>：密钥 AES-GCM 加密托管，沙箱通过无状态代理检索并标注出处，支持按工具白名单精准放行只读工具。', '<strong>Read-only secure proxy</strong>: keys are stored with AES-GCM encryption; the sandbox searches through a stateless proxy that labels every source, and a tool allowlist can admit only the read-only tools you choose.')}</span>
+          <span>${mlT('<strong>只读安全代理</strong>：密钥 AES-GCM 加密托管，沙箱通过无状态代理检索并标注出处，支持按工具白名单精准放行只读工具。', '<strong>Read-only secure proxy</strong>: keys are stored with AES-GCM encryption; the sandbox searches through a stateless proxy that labels every source, and a tool allowlist can admit only the read-only tools you choose.')}</span>
         </div>
       </div>
     `;
@@ -1517,7 +1517,7 @@
           });
           kbState.checksByConn[id] = res;
           if (Array.isArray(res?.sources)) kbState.sourcesByConn[id] = res.sources;
-          kbToast(res.ok ? lfT(`连接正常（${res.latencyMs || 0} ms）`, `Connection OK (${res.latencyMs || 0} ms)`) : (res.error || '连接失败'), !res.ok);
+          kbToast(res.ok ? mlT(`连接正常（${res.latencyMs || 0} ms）`, `Connection OK (${res.latencyMs || 0} ms)`) : (res.error || '连接失败'), !res.ok);
           renderKnowledgeView();
         } catch (err) {
           kbState.checksByConn[id] = { ok: false, error: err.message };

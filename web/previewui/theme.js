@@ -5,7 +5,7 @@
 
   const resolveInitialTheme = () => {
     try {
-      const keys = ['museloop.theme.v3', 'museloop.native-chat.theme', 'loopforge.theme.v3'];
+      const keys = ['museloop.theme.v3', 'museloop.native-chat.theme'];
       for (const k of keys) {
         const pref = localStorage.getItem(k);
         if (pref === 'light' || pref === 'dark') return pref;

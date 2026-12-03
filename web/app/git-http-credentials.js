@@ -35,7 +35,7 @@ function openGitHTTPCredentials(options = {}) {
     <form class="git-ssh-key-form" hidden>
       <h3></h3>
       <label class="credential-field" data-git-https-instance hidden>
-        <span>${lfT('Git 实例', 'Git instance')}</span>
+        <span>${mlT('Git 实例', 'Git instance')}</span>
         <div class="credential-input is-plain">
           <select name="instance" class="git-http-select"></select>
         </div>
@@ -59,11 +59,11 @@ function openGitHTTPCredentials(options = {}) {
       </footer>
     </form>
     <form class="git-ssh-key-form" data-http-repo-check hidden>
-      <h3>${lfT('检查仓库访问', 'Check repository access')}</h3>
-      ${credentialFieldHTML({label:lfT('HTTP 仓库克隆地址', 'HTTP clone URL'), name:'repoUrl', type:'url'})}
+      <h3>${mlT('检查仓库访问', 'Check repository access')}</h3>
+      ${credentialFieldHTML({label:mlT('HTTP 仓库克隆地址', 'HTTP clone URL'), name:'repoUrl', type:'url'})}
       <footer class="git-ssh-form-actions">
-        <button type="button" class="credential-btn secondary" data-http-repo-check-cancel>${lfT('取消', 'Cancel')}</button>
-        <button type="submit" class="credential-btn primary">${lfT('检查', 'Check')}</button>
+        <button type="button" class="credential-btn secondary" data-http-repo-check-cancel>${mlT('取消', 'Cancel')}</button>
+        <button type="submit" class="credential-btn primary">${mlT('检查', 'Check')}</button>
       </footer>
     </form>`;
 
@@ -101,7 +101,7 @@ function openGitHTTPCredentials(options = {}) {
     list.innerHTML = creds.map(cred => {
       const id = escapeHTML(cred.id);
       const verify = cred.host.startsWith('http://')
-        ? `<button type="button" class="credential-btn ghost" data-http-cred-verify="${id}">${lfT('检查仓库访问', 'Check repository access')}</button>`
+        ? `<button type="button" class="credential-btn ghost" data-http-cred-verify="${id}">${mlT('检查仓库访问', 'Check repository access')}</button>`
         : cred.platform !== 'other' || cred.managed ? `<button type="button" class="credential-btn ghost" data-http-cred-verify="${id}">校验令牌</button>` : '';
       const actions = cred.managed
         ? verify
@@ -125,9 +125,9 @@ function openGitHTTPCredentials(options = {}) {
       (!options.platform || item.platform === options.platform) && !creds.some(saved => saved.host === item.host));
     instanceField.hidden = !choices.length;
     instance.innerHTML = choices.length ? `
-      <option value="" disabled selected>${lfT('选择实例', 'Select an instance')}</option>
+      <option value="" disabled selected>${mlT('选择实例', 'Select an instance')}</option>
       ${choices.map(item => `<option value="${escapeHTML(item.host)}">${escapeHTML(item.host)}</option>`).join('')}
-      <option value="@manual">${lfT('手动输入 HTTPS 主机', 'Enter an HTTPS host')}</option>` : '';
+      <option value="@manual">${mlT('手动输入 HTTPS 主机', 'Enter an HTTPS host')}</option>` : '';
     updateInstanceFields();
     host.value = cred?.host || '';
     host.readOnly = !!cred;
@@ -217,7 +217,7 @@ function openGitHTTPCredentials(options = {}) {
     setStatus('正在校验…');
     try {
       const result = await api(`${endpoint}/${encodeURIComponent(cred.id)}/verify`, {method:'POST', silent:true, ...(body ? {body} : {})});
-      if (result?.repositoryReadable) setStatus(lfT('仓库可读', 'Repository is readable'));
+      if (result?.repositoryReadable) setStatus(mlT('仓库可读', 'Repository is readable'));
       else if (result?.valid) setStatus(result.login ? `令牌有效，账号 ${result.login}` : '令牌有效');
       else setStatus(result?.error || '令牌校验未通过', true);
     } catch (error) {

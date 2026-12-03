@@ -12,14 +12,14 @@ test('static preview: real builder, archived HTML/assets, session gateway and re
     script('seed',`mkdir -p src/assets
 printf '<!doctype html><html><head><title>E2E Preview</title></head><body>MUSELOOP_PREVIEW_OK<button id="spa">SPA route</button><button id="navigate">Page route</button><script src="/assets/app.js"></script></body></html>' > src/index.html
 cat > src/assets/app.js <<'JS'
-window.loopforgePreview="real-asset";
+window.museloopPreview="real-asset";
 history.replaceState(null,"",location.pathname+location.search);
 window.addEventListener("popstate",function(){});
 document.getElementById("spa").addEventListener("click",function(){history.pushState(null,"","/about?mode=spa");});
 document.getElementById("navigate").addEventListener("click",function(){location.assign("/contact?mode=page");});
 JS
 cat > package.json <<'JSON'
-{"name":"loopforge-preview-fixture","private":true,"scripts":{"build":"node build.cjs"}}
+{"name":"museloop-preview-fixture","private":true,"scripts":{"build":"node build.cjs"}}
 JSON
 cat > build.cjs <<'JS'
 const fs=require('node:fs');fs.rmSync('dist',{recursive:true,force:true});fs.cpSync('src','dist',{recursive:true});

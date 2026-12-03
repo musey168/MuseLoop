@@ -821,7 +821,7 @@ test('a confirm dialog or the command palette above the AI job editor keeps its 
   assert.equal(menu.hidden, false);
   // The confirm dialog binds its own capture-phase Esc handler on first use,
   // after the model picker has bound its handler.
-  app.evaluate("window.__confirm=afConfirm({title:'确认',message:'继续？'})");
+  app.evaluate("window.__confirm=mlConfirm({title:'确认',message:'继续？'})");
   await settle(2);
   assert.ok($('#confirmModal').classList.contains('open'));
   esc();

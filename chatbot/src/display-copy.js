@@ -3,6 +3,6 @@
 // Text that joins a typed name with product copy is built the same way, so the
 // name can be excluded from the DOM pass.
 export function displayCopy(text) {
-  if (typeof window.lfTranslate !== "function" || !text) return text;
-  return String(text).split("\n").map((line) => window.lfTranslate(line)).join("\n");
+  if (typeof window.mlTranslate !== "function" || !text) return text;
+  return String(text).split("\n").map((line) => window.mlTranslate(line)).join("\n");
 }

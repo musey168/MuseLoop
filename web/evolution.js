@@ -738,8 +738,8 @@ function evoEffectSummaryHTML(p){
 function evoDetailSection(n,title,body){return `<section class="evo-detail-section"><h3><span>${n}</span>${title}</h3>${body}</section>`}
 function evoDismissButtonHTML(f){
   const queued=(evo.overview?.queue||[]).some(item=>item.findingId===f.id&&item.status==='queued');
-  const reason=queued?lfT('该问题已排入后续改进，请先在改进任务里取消排队','Cancel the queued improvement before dismissing this finding.')
-    :f.status!=='open'?lfT('已进入改进流程或已关闭的问题不能忽略','Findings under improvement or already closed cannot be dismissed.'):'';
+  const reason=queued?mlT('该问题已排入后续改进，请先在改进任务里取消排队','Cancel the queued improvement before dismissing this finding.')
+    :f.status!=='open'?mlT('已进入改进流程或已关闭的问题不能忽略','Findings under improvement or already closed cannot be dismissed.'):'';
   return `<button type="button" class="kb-btn quiet small" data-evo-dismiss="${escapeHTML(f.id)}"${reason?` disabled title="${escapeHTML(reason)}"`:''}>忽略</button>`;
 }
 function evoProblemHTML(r,p=null){
@@ -1311,7 +1311,7 @@ async function evoSnoozeSelected(btn){
   const pid=evo.projectId,selected=evoFilteredIssues().filter(r=>evo.selected.has(evoIssueKey(r))),findings=[...new Map(selected.map(r=>[r.f.id,r.f])).values()];
   if(!findings.length)return;
   if(findings.some(f=>f.status!=='open'))return toast('仅待处理资产可以暂缓，请取消选择已提案或已关闭的问题','warn');
-  if(!await afConfirm({title:'暂缓所选资产',message:`将暂缓 ${findings.length} 个资产 7 天，包含这些资产的所有报错，不限于选中的类别。`,confirmText:'暂缓 7 天'}))return;
+  if(!await mlConfirm({title:'暂缓所选资产',message:`将暂缓 ${findings.length} 个资产 7 天，包含这些资产的所有报错，不限于选中的类别。`,confirmText:'暂缓 7 天'}))return;
   if(pid!==evoProjectId())return;
   evo.busy.add('batch');btn.disabled=true;
   try{
@@ -1339,7 +1339,7 @@ async function evoPropose(payload,btn){
 
 async function evoDismiss(id){
   const modal=evo.modal,pid=evo.projectId,drawerSeq=kb.drawer.seq;
-  const reason=await afPrompt({title:'忽略资产问题',message:'这会忽略该资产本次诊断的所有报错，而不只是当前一类。再次诊断仍可能重新出现。\n\n原因（可选）：',defaultValue:''});
+  const reason=await mlPrompt({title:'忽略资产问题',message:'这会忽略该资产本次诊断的所有报错，而不只是当前一类。再次诊断仍可能重新出现。\n\n原因（可选）：',defaultValue:''});
   if(reason===null||reason===undefined)return;
   try{
     await api(`/api/evolution/findings/${encodeURIComponent(id)}/dismiss`,{method:'POST',body:JSON.stringify({reason:String(reason).trim()})});
@@ -1369,7 +1369,7 @@ async function evoApprove(id,force,btn,trial=''){
     title='全量发布';
     message=trial==='passed'?'试用通过：修改稿在真实运行上不差于线上正文。全量发布会把修改稿写入资产并记为新版本，之后的运行都会使用它，并进入发布后观察。':'试用还没有得出结论（运行数不足）。仍然全量发布会把修改稿写入资产并结束试用，确定继续？';
   }
-  const note=await afPrompt({title,message:`${message}\n\n备注（可选）：`,defaultValue:''});
+  const note=await mlPrompt({title,message:`${message}\n\n备注（可选）：`,defaultValue:''});
   if(note===null||note===undefined)return;
   if(context.pid!==evoProjectId()||context.detail!==evo.modal||!evoActive())return;
   if(btn)btn.disabled=true;
@@ -1387,7 +1387,7 @@ async function evoStartCanary(id,btn){
   if(!$('#evoCanaryPercent')){evoSelectStage('canary');$('#evoCanaryPercent')?.focus();return}
   const percent=Number($('#evoCanaryPercent')?.value)||50,minRuns=Number($('#evoCanaryMinRuns')?.value)||5;
   form?.close();
-  const note=await afPrompt({title:'开始试用',message:`${percent}% 的新业务运行会使用修改稿正文，其余保持线上正文；两组各满 ${minRuns} 次后对比。资产正文在全量发布前不会改动。\n\n备注（可选）：`,defaultValue:''});
+  const note=await mlPrompt({title:'开始试用',message:`${percent}% 的新业务运行会使用修改稿正文，其余保持线上正文；两组各满 ${minRuns} 次后对比。资产正文在全量发布前不会改动。\n\n备注（可选）：`,defaultValue:''});
   if(note===null||note===undefined)return;
   if(context.pid!==evoProjectId()||context.detail!==evo.modal||!evoActive())return;
   if(btn)btn.disabled=true;
@@ -1400,7 +1400,7 @@ async function evoStartCanary(id,btn){
 
 async function evoReject(id,btn,trial=false){
   const context={pid:evo.projectId,detail:evo.modal};
-  const note=await afPrompt(trial?{title:'终止试用',message:'终止后新运行不再使用修改稿正文（已开始的运行不受影响），提案记为驳回，问题重新回到队列。原因（可选）：',defaultValue:''}:{title:'驳回提案',message:'驳回后正在进行的回放会被取消，问题重新回到队列。原因（可选）：',defaultValue:''});
+  const note=await mlPrompt(trial?{title:'终止试用',message:'终止后新运行不再使用修改稿正文（已开始的运行不受影响），提案记为驳回，问题重新回到队列。原因（可选）：',defaultValue:''}:{title:'驳回提案',message:'驳回后正在进行的回放会被取消，问题重新回到队列。原因（可选）：',defaultValue:''});
   if(note===null||note===undefined)return;
   if(btn)btn.disabled=true;
   try{await api(`/api/evolution/proposals/${encodeURIComponent(id)}/reject`,{method:'POST',body:JSON.stringify({note})});toast(trial?'已终止试用':'已驳回','ok');await evoAfterChange(id,context)}
@@ -1408,7 +1408,7 @@ async function evoReject(id,btn,trial=false){
 }
 
 async function evoRollback(kind,id,version,btn){
-  const note=await afPrompt({title:`回滚到 v${version}`,message:'回滚会把该版本的正文写回资产，并追加一个「回滚」版本；已经跑完的运行不受影响。备注（可选）：',defaultValue:''});
+  const note=await mlPrompt({title:`回滚到 v${version}`,message:'回滚会把该版本的正文写回资产，并追加一个「回滚」版本；已经跑完的运行不受影响。备注（可选）：',defaultValue:''});
   if(note===null||note===undefined)return;
   if(btn)btn.disabled=true;
   try{
@@ -1451,7 +1451,7 @@ function evoDecorateRunDetail(host,r){
   actions.insertAdjacentHTML('afterbegin',`<button class="button ghost small" data-evo-feedback="${escapeHTML(r.id)}" title="把问题反馈给RSI工作台，参与角色与规则的诊断">反馈问题</button><button class="button ghost small" data-evo-pin="${escapeHTML(r.id)}" title="每次进化提案都会回放这次运行">钉为回归样本</button>`);
   actions.querySelector('[data-evo-feedback]')?.addEventListener('click',async ev=>{
     const btn=ev.currentTarget,nodeId=state.selectedRunNode||'';
-    const detail=await afPrompt({title:'反馈问题',message:'请写清预期结果、实际结果和需要改进的地方。提交后会整理为关联角色的问题。',defaultValue:'',multiline:true});
+    const detail=await mlPrompt({title:'反馈问题',message:'请写清预期结果、实际结果和需要改进的地方。提交后会整理为关联角色的问题。',defaultValue:'',multiline:true});
     if(!detail||!String(detail).trim())return;
     btn.disabled=true;
     try{
@@ -1469,7 +1469,7 @@ function evoDecorateRunDetail(host,r){
   });
   actions.querySelector('[data-evo-pin]')?.addEventListener('click',async ev=>{
     const btn=ev.currentTarget;
-    const note=await afPrompt({title:'钉为回归样本',message:'备注（可选），说明这次运行为什么值得守住：',defaultValue:''});
+    const note=await mlPrompt({title:'钉为回归样本',message:'备注（可选），说明这次运行为什么值得守住：',defaultValue:''});
     if(note===null||note===undefined)return;
     btn.disabled=true;
     try{await api(`/api/runs/${encodeURIComponent(r.id)}/pin-sample`,{method:'POST',body:JSON.stringify({note})});toast('已钉为回归样本','ok')}

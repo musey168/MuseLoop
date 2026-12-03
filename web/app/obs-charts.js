@@ -9,8 +9,8 @@ const OBS_WEEKDAYS=['周一','周二','周三','周四','周五','周六','周�
 function obsWeekdayLabels(){
   return obsL(OBS_WEEKDAYS,['Mon','Tue','Wed','Thu','Fri','Sat','Sun']);
 }
-// 画布上的文字 i18n.js 改写不到，按语言直接取；单独加载本文件（node 测试）时没有 lfT，按中文。
-function obsL(zh,en){return typeof lfT==='function'?lfT(zh,en):zh}
+// 画布上的文字 i18n.js 改写不到，按语言直接取；单独加载本文件（node 测试）时没有 mlT，按中文。
+function obsL(zh,en){return typeof mlT==='function'?mlT(zh,en):zh}
 const obsCharts=new Map();
 let obsChartSpecs={};
 let obsChartIO=null,obsChartRO=null,obsThemeMO=null;

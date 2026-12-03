@@ -9,17 +9,17 @@ function renderAgents(){
   const used=new Map();(state.data.workflows||[]).forEach(w=>(w.nodes||[]).forEach(n=>{if(n.agentId)used.set(n.agentId,(used.get(n.agentId)||0)+1)}));
   $('#agentCatalogStats').innerHTML=`<span><b>${agents.length}</b> 个${state.agentScope==='shared'?'共享':'项目'}角色</span><span><b>${agents.reduce((n,a)=>n+(a.skills?.length||0),0)}</b> 项技能绑定</span><span><b>${agents.reduce((n,a)=>n+(a.mcpServers?.length||0),0)}</b> 个 MCP 连接</span>`;
   const sharing=state.agentScope==='shared';
-  const empty=sharing?lfT('还没有共享给当前项目的角色。','No roles have been shared with this project.'):lfT('当前项目还没有角色。','This project has no roles yet.');
-  const firstRole=sharing?lfT('共享后的角色会显示在这里，可以复制到当前项目。','Shared roles appear here and can be copied into this project.'):lfT('先为角色写一项职责，例如审查代码，再选择执行器和模型。保存后，在 LOOP 设计器的 Agent 节点选用它，或在项目对话中用 @ 引用。','Give the role a responsibility such as reviewing code, then select its executor and model. Once saved, assign it to an Agent node in the LOOP designer or mention it with @ in a project chat.');
+  const empty=sharing?mlT('还没有共享给当前项目的角色。','No roles have been shared with this project.'):mlT('当前项目还没有角色。','This project has no roles yet.');
+  const firstRole=sharing?mlT('共享后的角色会显示在这里，可以复制到当前项目。','Shared roles appear here and can be copied into this project.'):mlT('先为角色写一项职责，例如审查代码，再选择执行器和模型。保存后，在 LOOP 设计器的 Agent 节点选用它，或在项目对话中用 @ 引用。','Give the role a responsibility such as reviewing code, then select its executor and model. Once saved, assign it to an Agent node in the LOOP designer or mention it with @ in a project chat.');
   closeAgentRowMenu();
   state.agentUsage=used;
   const rows=agents.map(a=>{const exec=(state.data.executors||[]).find(x=>x.id===a.executorId);const model=a.model||exec?.model||exec?.name||'';const uses=used.get(a.id)||0;return`<div class="agent-row" role="button" tabindex="0" data-agent-id="${escapeHTML(a.id)}" title="${escapeHTML(`${a.id} · v${a.version||1}`)}"><div class="agent-row-who"><div><b>${escapeHTML(a.name)}</b>${agentRowTag(a)}<small>${escapeHTML(a.description||'未填写职责')}</small></div></div><div class="agent-row-model${model?'':' none'}">${escapeHTML(model||'未选模型')}</div><div class="agent-row-config agent-col-config">${agentConfigSummary(a)}</div><div class="agent-row-uses agent-col-uses${uses?'':' zero'}">${uses?`${uses} 个节点`:'未使用'}</div><div class="agent-row-more"><button type="button" class="agent-more-btn" data-agent-more="${escapeHTML(a.id)}" aria-label="更多操作" aria-haspopup="menu" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div></div>`}).join('');
   const head='<div class="agent-row agent-row-head" aria-hidden="true"><div>角色</div><div>模型</div><div class="agent-col-config">配置</div><div class="agent-col-uses">引用</div><div></div></div>';
   const noMatch=query&&scopedAgents().length;
   const emptyAction=noMatch
-    ? ['clear',lfT('清除搜索','Clear search')]
-    : sharing?['project',lfT('查看本项目角色','View project roles')]:['shared',lfT('浏览共享角色','Browse shared roles')];
-  list.innerHTML=rows?head+rows:`<div class="catalog-empty"><b data-i18n-data>${noMatch?lfT('没有匹配的角色','No matching roles'):empty}</b>${noMatch?'':`<p data-i18n-data>${firstRole}</p>`}<button type="button" class="button ghost small catalog-empty-action" data-agent-empty-action="${emptyAction[0]}" data-i18n-data>${emptyAction[1]}</button></div>`;
+    ? ['clear',mlT('清除搜索','Clear search')]
+    : sharing?['project',mlT('查看本项目角色','View project roles')]:['shared',mlT('浏览共享角色','Browse shared roles')];
+  list.innerHTML=rows?head+rows:`<div class="catalog-empty"><b data-i18n-data>${noMatch?mlT('没有匹配的角色','No matching roles'):empty}</b>${noMatch?'':`<p data-i18n-data>${firstRole}</p>`}<button type="button" class="button ghost small catalog-empty-action" data-agent-empty-action="${emptyAction[0]}" data-i18n-data>${emptyAction[1]}</button></div>`;
   const emptyButton=list.querySelector('[data-agent-empty-action]');
   if(emptyButton)emptyButton.onclick=()=>{
     const search=$('#agentSearch');
@@ -328,21 +328,21 @@ function selectAgent(a,rerender=true){
 }
 function roleSharingImpact(role){
   const skills=(state.data?.skills||[]).filter(skill=>skill.projectId===role.projectId&&(role.skills||[]).includes(skill.id));
-  const sharing=skills.filter(skill=>!skill.shared).map(skill=>skill.name||skill.id).join(lfT('、',', '));
-  const shared=skills.filter(skill=>skill.shared).map(skill=>skill.name||skill.id).join(lfT('、',', '));
-  const scope=lfT('其他项目可在共享角色中选用此角色。随角色共享的技能将装入平台上所有用户的对话和定时任务，包括其他项目和未选项目的对话。', 'Other projects can select this role. Sharing its skills loads them for conversations and scheduled tasks across the platform, including other projects and conversations without a project.');
-  const skillsToShare=sharing?lfT(`将同时共享的技能：${sharing}。`,`Skills this will share: ${sharing}.`):lfT('没有新增的随角色共享技能。','There are no additional skills to share.');
-  const existing=shared?lfT(`已共享的绑定技能：${shared}。`,`Already shared skills: ${shared}.`):'';
-  const unshare=lfT('撤回角色后，其他项目将不能再选用它。请检查已引用它的流程。已共享的技能仍由能力资产中的共享状态控制，技能更新影响后续载入。','Unsharing removes the role from other projects’ choices. Review workflows already using it. Shared skills follow the sharing setting in Capability assets, and updates apply the next time they load.');
+  const sharing=skills.filter(skill=>!skill.shared).map(skill=>skill.name||skill.id).join(mlT('、',', '));
+  const shared=skills.filter(skill=>skill.shared).map(skill=>skill.name||skill.id).join(mlT('、',', '));
+  const scope=mlT('其他项目可在共享角色中选用此角色。随角色共享的技能将装入平台上所有用户的对话和定时任务，包括其他项目和未选项目的对话。', 'Other projects can select this role. Sharing its skills loads them for conversations and scheduled tasks across the platform, including other projects and conversations without a project.');
+  const skillsToShare=sharing?mlT(`将同时共享的技能：${sharing}。`,`Skills this will share: ${sharing}.`):mlT('没有新增的随角色共享技能。','There are no additional skills to share.');
+  const existing=shared?mlT(`已共享的绑定技能：${shared}。`,`Already shared skills: ${shared}.`):'';
+  const unshare=mlT('撤回角色后，其他项目将不能再选用它。请检查已引用它的流程。已共享的技能仍由能力资产中的共享状态控制，技能更新影响后续载入。','Unsharing removes the role from other projects’ choices. Review workflows already using it. Shared skills follow the sharing setting in Capability assets, and updates apply the next time they load.');
   return {sharing,description:[scope,skillsToShare,existing,unshare].filter(Boolean).join(' '),unshare};
 }
 function confirmRoleSharing(next,previous){
   const impact=roleSharingImpact(next),wasShared=!!previous?.shared;
   if(wasShared===next.shared&&(!next.shared||!impact.sharing))return true;
-  return afConfirm({
-    title:next.shared?lfT('共享角色','Share role'):lfT('撤回共享角色','Unshare role'),
+  return mlConfirm({
+    title:next.shared?mlT('共享角色','Share role'):mlT('撤回共享角色','Unshare role'),
     message:next.shared?impact.description:impact.unshare,
-    confirmText:next.shared?lfT('共享','Share'):lfT('取消共享','Unshare')
+    confirmText:next.shared?mlT('共享','Share'):mlT('取消共享','Unshare')
   });
 }
 function syncAgentOwnershipUI(a){
@@ -548,7 +548,7 @@ async function persistAgentRequest(f,creating){const existing=state.data.agents.
 async function deleteAgent(id){
   const a=(state.data.agents||[]).find(x=>x.id===id);
   if(!a)return toast('角色不存在或已删除');
-  if(!await afConfirm({title:'删除角色确认',message:`确认删除角色「${a.name}」？此操作不可恢复。`,confirmText:'确认删除',isDanger:true}))return;
+  if(!await mlConfirm({title:'删除角色确认',message:`确认删除角色「${a.name}」？此操作不可恢复。`,confirmText:'确认删除',isDanger:true}))return;
   try{
     await api(`/api/agents/${encodeURIComponent(id)}`,{method:'DELETE'});
     state.data.agents=state.data.agents.filter(x=>x.id!==id);
@@ -561,7 +561,7 @@ async function deleteAgent(id){
 async function cloneAgent(id){
   const src=id?(state.data.agents||[]).find(a=>a.id===id):state.data.agents.find(a=>a.id===state.selectedAgent);
   if(!src?.id)return toast('先选择一个角色');
-  const name=await afPrompt({title:'复制角色',message:'请输入复制后的角色名称：',defaultValue:`${src.name} - 副本`});
+  const name=await mlPrompt({title:'复制角色',message:'请输入复制后的角色名称：',defaultValue:`${src.name} - 副本`});
   if(!name)return;
   try{
     const copied=await api(`/api/agents/${encodeURIComponent(src.id)}/clone`,{method:'POST',body:JSON.stringify({id:uid('agent'),name,projectId:state.projectFilter||''})});

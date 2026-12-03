@@ -131,7 +131,7 @@ test('issue row actions close and delete eligible issues through named controls'
   app.router.post('/api/issues/issue-1/close', { ...issue, status: 'closed', closeSource: 'manual' });
   app.router.delete('/api/issues/issue-1', { ok: true });
   app.evaluate(`state.data.issues=[${JSON.stringify(issue)}];state.projectFilter='project-1';
-    window.afConfirm=async()=>true;renderIssues()`);
+    window.mlConfirm=async()=>true;renderIssues()`);
   app.evaluate(`showIssueActionMenu({preventDefault(){},stopPropagation(){},currentTarget:document.querySelector('[data-issue-menu]')},'issue-1')`);
   app.document.querySelector('#issueActionPopover [data-action="close"]').click();
   await settle(4);
@@ -162,7 +162,7 @@ test('rerun-from-node dialog returns the selected node and human context', async
   app.router.post('/api/runs/rerun-1/retry', { id: 'rerun-1', status: 'running', nodes: run.nodes });
   app.router.get('/api/runs/rerun-1', { ...run, status: 'running' });
   app.evaluate(`state.data.runs=[${JSON.stringify(run)}]`);
-  const promise = app.evaluate(`afRerunFromNode(state.data.runs[0],'fix')`);
+  const promise = app.evaluate(`mlRerunFromNode(state.data.runs[0],'fix')`);
   assert.equal(app.document.querySelector('#confirmTitle').textContent, '从这里重跑');
   assert.match(app.document.querySelector('#confirmMessage').textContent, /Fix/);
   app.document.querySelector('#rerunFromNodeContext').value = 'retry failing unit test';
@@ -183,7 +183,7 @@ test('rerun-from-node dialog returns the selected node and human context', async
   await app.evaluate(`setIssueSOPOwner('issue-1','flow-1',7)`);
   await app.evaluate(`setIssueSOPHandoff('issue-1','flow-1','frontend，backend')`);
   await app.evaluate(`removeIssueSOP('issue-1','second-flow')`);
-  app.evaluate(`window.afPrompt=async()=> 'focus failed test'`);
+  app.evaluate(`window.mlPrompt=async()=> 'focus failed test'`);
   await app.evaluate(`resumeRun('rerun-1',null)`);
   const retry = app.router.calls.find(c => c.path === '/api/runs/rerun-1/retry');
   assert.equal(retry.body.context, 'focus failed test');

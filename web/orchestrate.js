@@ -404,7 +404,7 @@ function isCurrentAIBuild(build) {
 async function startAIBuild(raw, opts = {}) {
   const occupied = !!state.workflow && ((state.workflow.nodes || []).length > 0 || state.workflowDirty);
   if (occupied && !opts.confirmed) {
-    const ok = await afConfirm({
+    const ok = await mlConfirm({
       title: '换成一条新流程',
       message: '当前画布会被整条替换。只想改其中几步时，直接说改哪里，不用清空。',
       confirmText: '替换当前画布',

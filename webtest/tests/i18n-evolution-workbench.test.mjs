@@ -73,7 +73,7 @@ function sopDetail(overrides = {}) {
   };
 }
 
-// The app page runs in Chinese; lfT answers in English like a page loaded with data-lang="en",
+// The app page runs in Chinese; mlT answers in English like a page loaded with data-lang="en",
 // and the rendered markup is moved into the English document so the runtime translator applies.
 async function workbench(t, detail = sopDetail()) {
   const overview = {
@@ -96,7 +96,7 @@ async function workbench(t, detail = sopDetail()) {
     ],
   });
   t.after(app.close);
-  app.evaluate('window.lfT=(zh,en)=>en;toast=()=>{}');
+  app.evaluate('window.mlT=(zh,en)=>en;toast=()=>{}');
   // The trend chart draws on a canvas that jsdom has no context for.
   app.evaluate('window.HTMLCanvasElement.prototype.getContext=()=>new Proxy({}, {get:(o,k)=>k==="measureText"?()=>({width:5}):()=>{}})');
   const en = await englishPage();
@@ -259,9 +259,9 @@ test('English LOOP detail, canary table and change tab leave no Chinese product 
 
 test('the repository default label translates whole instead of leaving 仓库 behind', async () => {
   const window = await englishPage();
-  assert.equal(window.lfTranslate('设为项目默认仓库'), 'Set as project default repository');
-  assert.equal(window.lfTranslate('已绑定仓库，未设默认'), 'Repositories bound, no default set');
+  assert.equal(window.mlTranslate('设为项目默认仓库'), 'Set as project default repository');
+  assert.equal(window.mlTranslate('已绑定仓库，未设默认'), 'Repositories bound, no default set');
   // The shorter key that used to rewrite only its own prefix still works on its own.
-  assert.equal(window.lfTranslate('设为项目默认'), 'Set as project default');
+  assert.equal(window.mlTranslate('设为项目默认'), 'Set as project default');
   window.close();
 });

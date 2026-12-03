@@ -68,7 +68,7 @@ test('single SKILL.md upload accepts 10 MiB and rejects larger files', async (t)
   app.evaluate(`
     state.data.skills=[${JSON.stringify(skill)}];
     state.assetType='skills';state.selectedAsset='markdown-skill';renderAssets();
-    afConfirm=async()=>true;
+    mlConfirm=async()=>true;
   `);
   const path = '/api/skills/markdown-skill/files';
   const maxBytes = 10 * 1024 * 1024;

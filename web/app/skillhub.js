@@ -84,7 +84,7 @@ function skillhubCardHTML(item,index){
   const action=st.state==='update'?`<button type="button" class="button ghost small" data-skillhub-update="${index}">${huiIcon('refresh')}更新</button>`
     :st.state==='installed'?''
     :`<button type="button" class="button ghost small" data-skillhub-install="${index}"${noProject?' disabled title="请先选择项目"':''}>${huiIcon('plus')}安装</button>`;
-  const details=`<button type="button" class="button small hui-btn-soft" data-skillhub-details="${index}">${lfT('查看详情','View details')}${huiIcon('chevron-right')}</button>`;
+  const details=`<button type="button" class="button small hui-btn-soft" data-skillhub-details="${index}">${mlT('查看详情','View details')}${huiIcon('chevron-right')}</button>`;
   return `<article class="asset-card skillhub-card" data-skillhub-open="${index}"><div class="asset-card-top"><span class="asset-tile skillhub-tile">${skillhubTile(item.name||item.slug)}</span><div class="asset-card-name"><h3 data-i18n-skip>${escapeHTML(item.name||item.slug)}</h3><code class="asset-mono">${escapeHTML(item.slug)}${item.version?` · v${escapeHTML(item.version)}`:''}</code></div></div><p class="asset-card-desc"${item.description?' data-i18n-skip':''}>${escapeHTML(item.description||'暂无说明')}</p><div class="asset-meta"><span>${huiIcon('download')}${escapeHTML(skillhubCount(item.downloads))}</span><span>${huiIcon('star')}${escapeHTML(skillhubCount(item.stars))}</span>${item.category?`<span>${huiIcon('layers')}${escapeHTML(skillhubCategoryName(item.category))}</span>`:''}${labels}</div><div class="asset-card-foot">${status}<div class="skillhub-card-actions">${action}${details}</div></div></article>`;
 }
 function skillhubSecurityRows(reports){

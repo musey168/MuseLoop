@@ -73,8 +73,8 @@ const ROUTES = [
 async function renderEnglishKnowledge(t, prepare) {
   const app = await loadApp({ routes: ROUTES });
   t.after(app.close);
-  // The app page runs i18n.js in Chinese; switch its lfT to English like a page loaded with data-lang="en".
-  app.evaluate("window.lfT = (zh, en) => en; toast = () => {};");
+  // The app page runs i18n.js in Chinese; switch its mlT to English like a page loaded with data-lang="en".
+  app.evaluate("window.mlT = (zh, en) => en; toast = () => {};");
   app.evaluate("switchView('knowledge')");
   await settle(12);
   if (prepare) await prepare(app);
@@ -144,7 +144,7 @@ test('English counts use singular forms for one item', async (t) => {
     ? { ...r, body: { ...r.body, totalCalls: 1, totalDocumentCalls: 1, totalCitedCount: 1, connectors: [{ connectorId: 'kb_obs', connectorName: '团队 Obsidian 笔记', callCount: 1 }] } }
     : r) });
   t.after(app.close);
-  app.evaluate("window.lfT = (zh, en) => en; toast = () => {};");
+  app.evaluate("window.mlT = (zh, en) => en; toast = () => {};");
   app.evaluate("switchView('knowledge')");
   await settle(12);
   const text = app.document.querySelector('#knowledgeRoot').textContent.replace(/\s+/g, ' ');
@@ -156,7 +156,7 @@ test('English counts use singular forms for one item', async (t) => {
 test('English 关联知识库 dialog keeps the unavailable-connector suffix in English', async (t) => {
   const app = await loadApp({ routes: [{ method: 'GET', path: '/api/knowledge/reference-options', body: [] }] });
   t.after(app.close);
-  app.evaluate("window.lfT = (zh, en) => en; toast = () => {};");
+  app.evaluate("window.mlT = (zh, en) => en; toast = () => {};");
   app.evaluate("window.editKnowledgeRefs('', [{ connectorId: 'kb_gone' }], async () => {})");
   await settle(12);
   const en = await englishPage();

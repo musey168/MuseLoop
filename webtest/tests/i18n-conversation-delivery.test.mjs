@@ -102,7 +102,7 @@ test('English designer and run graph edge tooltips are fully English', async () 
       .runInContext(dom.getInternalVMContext());
   }
   const title = 'Generate acceptance report → Please confirm the acceptance report · 点击配置条件';
-  const out = dom.window.lfTranslate ? dom.window.lfTranslate(title) : title;
+  const out = dom.window.mlTranslate ? dom.window.mlTranslate(title) : title;
   assert.equal(out, 'Generate acceptance report → Please confirm the acceptance report · click to set the condition');
   dom.window.close();
 });

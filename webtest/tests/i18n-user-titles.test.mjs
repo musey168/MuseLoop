@@ -36,7 +36,7 @@ async function fixture(t) {
   t.after(() => window.close());
   // The dictionary does rewrite these fragments in UI copy, so the assertions
   // below are only meaningful while that stays true.
-  assert.notEqual(window.lfTranslate(TITLE), TITLE);
+  assert.notEqual(window.mlTranslate(TITLE), TITLE);
   app.evaluate(`
     state.data.issues=[{id:'iss-1',projectId:'project-1',number:7,title:${JSON.stringify(TITLE)},description:${JSON.stringify(DESCRIPTION)},status:'in_progress'}];
     state.data.tasks=[{id:'task-1',issueId:'iss-1',runId:'run-9'}];

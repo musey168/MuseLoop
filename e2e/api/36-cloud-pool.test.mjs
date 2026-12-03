@@ -19,7 +19,7 @@ after(cleanup);
 
 test('cloud path: nodes of one run share the sandbox and the run succeeds', async () => {
   const sandbox = list(await get('/api/sandboxes')).find(s => s.id === cfg.sandbox);
-  const marker = `${sandbox?.driver === 'native' ? '.' : '/tmp/'}af-e2e-${Date.now()}`;
+  const marker = `${sandbox?.driver === 'native' ? '.' : '/tmp/'}ml-e2e-${Date.now()}`;
   const wf = await createWorkflow('cloud-shared-sandbox', [
     script('first', `printf shared > ${marker} && printf 'first\\n' > first.md`, {
       artifactOutputs: [{ name: 'first', path: 'first.md', mediaType: 'text/markdown', required: true }],

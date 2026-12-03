@@ -5,7 +5,7 @@ import { chooseOption, loadApp, settle } from '../lib/load-app.mjs';
 test('asset catalog filters, opens, marks dirty, shares, saves, and deletes assets', async (t) => {
   const app = await loadApp();
   t.after(app.close);
-  app.evaluate(`afConfirm=async()=>true`);
+  app.evaluate(`mlConfirm=async()=>true`);
   app.evaluate(`state.assetType='rules';state.ruleScope='project';state.assetQuery='style';switchView('rules');renderAssets()`);
   assert.match(app.document.querySelector('#assetList').textContent, /Code style/);
   app.evaluate(`state.assetQuery='missing';renderAssets()`);
@@ -92,7 +92,7 @@ test('agent catalog search, presets, validation, persistence, clone, and delete 
     codebuddy: { configured: true, models: [{ id: 'cb-model', name: 'CB model' }] },
     codex: { models: [] }, claude: { models: [] },
   });
-  app.evaluate(`afConfirm=async()=>true;afPrompt=async({defaultValue}={})=>defaultValue||'Developer copy'`);
+  app.evaluate(`mlConfirm=async()=>true;mlPrompt=async({defaultValue}={})=>defaultValue||'Developer copy'`);
   app.evaluate(`switchView('agents');renderAgents();state.data.executors=[{id:'codebuddy',name:'CodeBuddy'}];openAgentWizard()`);
   await settle();
   app.evaluate(`applyAgentPreset('developer')`);

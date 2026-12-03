@@ -23,7 +23,7 @@ async function openRevisionHistory(kind,id,name){
     const workflow=kind==='workflow'&&revisionPayload(r);
     const unpublished=(workflow?.status==='draft'||workflow?.status==='archived')&&!workflowVersionLabel(workflow);
     const summary=unpublished?r.name:r.summary||r.name;
-    const version=unpublished?(workflow.status==='archived'?lfT('已归档','Archived'):lfT('草稿','Draft')):`v${r.version}`;
+    const version=unpublished?(workflow.status==='archived'?mlT('已归档','Archived'):mlT('草稿','Draft')):`v${r.version}`;
     return `<button type="button" class="revision-item" data-rev="${escapeHTML(r.id)}"><b>${escapeHTML(summary)}</b><small>${version}${r.revision?` · #${r.revision}`:''} · ${new Date(r.createdAt).toLocaleString()}</small></button>`;
   }).join(''):'<p class="prop-hint">还没有历史。保存一次修改后才会留下上一版。</p>';
   $('#revisionDiff').textContent='选择一个历史版本，查看和当前的差异。';
@@ -50,7 +50,7 @@ function lineDiff(oldText,newText){
 }
 async function restoreSelectedRevision(){
   const id=state.revisionSelected;if(!id)return;
-  if(!await afConfirm({title:'版本回退确认',message:'回退会把当前定义换成这一版，并再记一条新历史。已经跑完的 LOOP 不受影响。继续？',confirmText:'确认回退',isDanger:true}))return;
+  if(!await mlConfirm({title:'版本回退确认',message:'回退会把当前定义换成这一版，并再记一条新历史。已经跑完的 LOOP 不受影响。继续？',confirmText:'确认回退',isDanger:true}))return;
   try{
     const kind=state.revisionKind,entity=state.revisionEntity;
     const saved=await api(kind==='workflow'?`/api/workflows/${encodeURIComponent(entity)}/revisions/${encodeURIComponent(id)}/restore`:`/api/agents/${encodeURIComponent(entity)}/revisions/${encodeURIComponent(id)}/restore`,{method:'POST',body:'{}'});

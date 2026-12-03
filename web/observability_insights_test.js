@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const ctx = {
   URL, window: {location: {origin: 'https://example.com'}},
-  lfT: zh => zh,
+  mlT: zh => zh,
   formatTokens: x => String(x),
   state: {obsScope:'project',obsTrendGrain:'all',obsOriginFilter:'external',data:{users:[]}},
   projectQuery:()=>'?projectId=p',currentProject:()=>({id:'p',ownerId:7,members:[{userId:8,role:'maintainer'}]}),
@@ -75,7 +75,7 @@ assert.equal(ctx.obsActivityUsageCard({sessionUsage:{missingReplies:1}},false).v
 assert.equal(ctx.obsActivityUsageCard({sessionUsage:{}},false).value,'0');
 assert.equal(ctx.obsActivityUsageCard(null,false).value,'—');
 
-ctx.lfT = (_zh, en) => en;
+ctx.mlT = (_zh, en) => en;
 assert.match(ctx.obsActivityKpis(), /Counts by creation time, tokens by reply time/);
 assert.equal(ctx.obsActivityUsageCard(usage,false).foot,'2 replies missing usage · reported usage only');
 ctx.state.obsTrendGrain='month';
@@ -93,7 +93,7 @@ assert.match(monthlyUsage,/Oct 2026 requirements/);
 assert.match(monthlyUsage,/Oct 2026 cost/);
 assert.match(monthlyUsage,/Oct 2026 workspaces/);
 assert.match(monthlyUsage,/0 this month/);
-ctx.lfT = zh => zh;
+ctx.mlT = zh => zh;
 assert.equal(ctx.obsPeriodRange('2026-10').label,'2026年10月');
 assert.match(ctx.obsActivityKpis(),/输入 0 \/ 输出 0/);
 assert.match(ctx.obsUsageKpis({period:true}),/10月运行/);
@@ -112,7 +112,7 @@ assert.equal(ctx.obsScopedView().conversationCostKnown,false);
 // English UI: CSV / report must not mix Chinese status, cost or headers into English copy.
 ctx.state.data={workflows:[]};
 ctx.state.analytics={summary:{},delivery:{}};
-ctx.lfT=(_zh,en)=>en;
+ctx.mlT=(_zh,en)=>en;
 ctx.runStatus=s=>({succeeded:'已完成',failed:'失败'}[s]||s);
 assert.equal(ctx.obsDeliveryStatusText({runStatus:'succeeded'}),'Succeeded');
 assert.equal(ctx.obsDeliveryStatusText({runStatus:'failed'}),'Failed');
@@ -124,7 +124,7 @@ assert.match(enReport,/<html lang="en">/);
 assert.match(enReport,/Usage report/);
 assert.doesNotMatch(enReport,/成功率|返工率|各模型用量|交付明细|已交付|暂无数据|未识别/);
 assert.doesNotMatch(enReport,/[一-龥]/);
-ctx.lfT=zh=>zh;
+ctx.mlT=zh=>zh;
 assert.equal(ctx.obsDeliveryStatusText({runStatus:'succeeded'}),'已完成');
 assert.match(ctx.costLabel(0,false),/未识别/);
 const zhReport=ctx.buildObsReportHTML();

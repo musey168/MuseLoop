@@ -119,10 +119,10 @@ async function testDownload({status = 200, type = 'application/zip', message = '
     info: {id: 'pv-1', status: 'ready', fileCount: 12, expandedSize: 131072, repositorySites: true},
     session: {url: 'https://preview.test/p/run-1/index.html', backendUrl: 'https://api.example.com'},
     sites: [
-      {id: '1', name: 'Storefront', dir: 'apps/storefront', href: 'https://preview.test/p/run-1/_loopforge-sites/1/index.html'},
-      {id: '2', name: 'Admin', dir: 'apps/admin', href: 'https://preview.test/p/run-1/_loopforge-sites/2/index.html'}
+      {id: '1', name: 'Storefront', dir: 'apps/storefront', href: 'https://preview.test/p/run-1/_museloop-sites/1/index.html'},
+      {id: '2', name: 'Admin', dir: 'apps/admin', href: 'https://preview.test/p/run-1/_museloop-sites/2/index.html'}
     ],
-    activeSiteHref: 'https://preview.test/p/run-1/_loopforge-sites/2/index.html',
+    activeSiteHref: 'https://preview.test/p/run-1/_museloop-sites/2/index.html',
     activeSiteName: 'Admin'
   };
   const twoSiteHtml = context.previewPaneHTML(toolbarRun);
@@ -146,24 +146,24 @@ async function testDownload({status = 200, type = 'application/zip', message = '
   assert.match(loadingSitesHtml, /data-preview-backend-edit[^>]* disabled/);
 
   const backendPreview = context.state.runPreview;
-  backendPreview.sites = [...sites, {id: '3', name: 'Other', href: 'https://preview.test/p/run-1/_loopforge-sites/3/'}];
+  backendPreview.sites = [...sites, {id: '3', name: 'Other', href: 'https://preview.test/p/run-1/_museloop-sites/3/'}];
   backendPreview.info.siteBackends = {
-    '_loopforge-sites/1': 'https://shop-api.example.com',
-    '_loopforge-sites/2': ''
+    '_museloop-sites/1': 'https://shop-api.example.com',
+    '_museloop-sites/2': ''
   };
   backendPreview.activeSiteHref = sites[0].href;
   assert.equal(context.previewBackendState(backendPreview).url, 'https://shop-api.example.com');
   backendPreview.activeSiteHref = sites[1].href;
   assert.equal(context.previewBackendState(backendPreview).url, '');
-  backendPreview.activeSiteHref = 'https://preview.test/p/run-1/_loopforge-sites/3/';
+  backendPreview.activeSiteHref = 'https://preview.test/p/run-1/_museloop-sites/3/';
   assert.equal(context.previewBackendState(backendPreview).url, 'https://api.example.com');
-  backendPreview.activeSiteHref = 'https://preview.test/p/another/_loopforge-sites/1/';
+  backendPreview.activeSiteHref = 'https://preview.test/p/another/_museloop-sites/1/';
   assert.equal(context.previewBackendState(backendPreview).disabled, true);
 
   backendPreview.activeSiteHref = sites[1].href;
   backendPreview.activeSiteName = 'Admin';
-  context.lfT = zh => zh;
-  context.afPrompt = async options => {
+  context.mlT = zh => zh;
+  context.mlPrompt = async options => {
     assert.equal(options.title, '站点后端 · Admin');
     assert.equal(options.defaultValue, '');
     return 'https://admin-api.example.com';
@@ -171,14 +171,14 @@ async function testDownload({status = 200, type = 'application/zip', message = '
   let backendRequest;
   context.api = async (route, options) => {
     backendRequest = [route, options.method, JSON.parse(options.body)];
-    return {preview:{siteBackends:{'_loopforge-sites/2':'https://admin-api.example.com'}}};
+    return {preview:{siteBackends:{'_museloop-sites/2':'https://admin-api.example.com'}}};
   };
   context.renderPreviewPane = () => {};
   context.toast = () => {};
   vm.runInContext(extract('editPreviewBackend'), context);
   await context.editPreviewBackend(toolbarRun);
   assert.deepEqual(backendRequest, ['/api/runs/run-1/preview/sites/2/backend','PUT',{backendUrl:'https://admin-api.example.com'}]);
-  assert.equal(backendPreview.info.siteBackends['_loopforge-sites/1'], 'https://shop-api.example.com');
+  assert.equal(backendPreview.info.siteBackends['_museloop-sites/1'], 'https://shop-api.example.com');
   assert.equal(context.previewBackendState(backendPreview).url, 'https://admin-api.example.com');
   assert.equal(backendPreview.activeSiteName, 'Admin');
 
@@ -255,32 +255,32 @@ async function testDownload({status = 200, type = 'application/zip', message = '
     data: {
       type: 'museloop:preview-sites',
       sites: [
-        {name: 'Storefront', href: previewURL+'_loopforge-sites/1/', dir: 'apps/storefront'},
-        {name: 'Admin', href: previewURL+'_loopforge-sites/2/', dir: 'apps/admin'},
-        {name: 'Duplicate', href: previewURL+'_loopforge-sites/2/index.html', dir: 'apps/admin'},
-        {name: 'Invalid prefix', href: 'preview/_loopforge-sites/3/', dir: 'bad'},
+        {name: 'Storefront', href: previewURL+'_museloop-sites/1/', dir: 'apps/storefront'},
+        {name: 'Admin', href: previewURL+'_museloop-sites/2/', dir: 'apps/admin'},
+        {name: 'Duplicate', href: previewURL+'_museloop-sites/2/index.html', dir: 'apps/admin'},
+        {name: 'Invalid prefix', href: 'preview/_museloop-sites/3/', dir: 'bad'},
         {name: 'Escape', href: 'https://preview.test/other/index.html', dir: 'bad'},
         {name: 'XSS', href: 'javascript:alert(1)', dir: 'bad'}
       ]
     }
   });
   assert.deepEqual(JSON.parse(JSON.stringify(msgCtx.state.runPreview.sites)), [
-    {id: '1', name: 'Storefront', dir: 'apps/storefront', href: previewURL+'_loopforge-sites/1/'},
-    {id: '2', name: 'Admin', dir: 'apps/admin', href: previewURL+'_loopforge-sites/2/'}
+    {id: '1', name: 'Storefront', dir: 'apps/storefront', href: previewURL+'_museloop-sites/1/'},
+    {id: '2', name: 'Admin', dir: 'apps/admin', href: previewURL+'_museloop-sites/2/'}
   ]);
-  assert.equal(msgCtx.state.runPreview.activeSiteHref, previewURL+'_loopforge-sites/1/');
+  assert.equal(msgCtx.state.runPreview.activeSiteHref, previewURL+'_museloop-sites/1/');
   assert.equal(msgCtx.state.runPreview.activeSiteName, 'Storefront');
-  assert.equal(multiFrame.src, previewURL+'_loopforge-sites/1/');
+  assert.equal(multiFrame.src, previewURL+'_museloop-sites/1/');
   assert.equal(labelNode.textContent, 'Storefront');
   assert.equal(leadIconNode.getAttribute('data-icon'), 'globe');
 
   onMessage({
     origin: 'https://preview.test',
     source: multiFrame.contentWindow,
-    data: {type: 'museloop:preview-site-selected', href: previewURL+'_loopforge-sites/2/'}
+    data: {type: 'museloop:preview-site-selected', href: previewURL+'_museloop-sites/2/'}
   });
-  assert.equal(msgCtx.state.runPreview.activeSiteHref, previewURL+'_loopforge-sites/2/');
+  assert.equal(msgCtx.state.runPreview.activeSiteHref, previewURL+'_museloop-sites/2/');
   assert.equal(labelNode.textContent, 'Admin');
   subBtnHandlers['open']();
-  assert.deepEqual(opened, [[previewURL+'_loopforge-sites/2/', '_blank', 'noopener']]);
+  assert.deepEqual(opened, [[previewURL+'_museloop-sites/2/', '_blank', 'noopener']]);
 })().catch(error => { console.error(error); process.exit(1); });

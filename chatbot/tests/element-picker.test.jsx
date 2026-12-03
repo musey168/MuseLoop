@@ -82,7 +82,7 @@ describe("element picking in the native preview", () => {
     expect(screen.getByRole("button", { name: "标记元素" }).closest(".agent-browser-address")).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "标记元素" }));
     expect(screen.getByRole("button", { name: "标记元素" })).toHaveAttribute("aria-pressed", "true");
-    expect(doc.querySelector("style[data-af-pick]")).not.toBeNull();
+    expect(doc.querySelector("style[data-ml-pick]")).not.toBeNull();
     const button = doc.querySelector("button");
     const pageClick = vi.fn();
     button.addEventListener("click", pageClick);
@@ -95,7 +95,7 @@ describe("element picking in the native preview", () => {
     });
     // The page never sees clicks made while picking.
     expect(pageClick).not.toHaveBeenCalled();
-    expect(doc.querySelector("style[data-af-pick]")).toBeNull();
+    expect(doc.querySelector("style[data-ml-pick]")).toBeNull();
     expect(screen.getByRole("dialog", { name: "选中的元素" })).toHaveTextContent("button.primary 「提交」");
     fireEvent.click(screen.getByText("加入对话框"));
     expect(add).toHaveBeenCalledTimes(1);

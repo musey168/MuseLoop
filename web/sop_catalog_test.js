@@ -23,7 +23,7 @@ const ctx = {
   workflowPreviewExecutor: wf => wf?.preview?.executorId || 'codebuddy',
   catalogOwned: projectId => !!ctx.state.projectFilter && projectId === ctx.state.projectFilter,
   isPlatformAdmin: () => ctx.admin,
-  lfT: zh => zh,
+  mlT: zh => zh,
   userById: () => ({}),
   runMatchesFilter: (run, filter) => filter === 'active' ? run.status === 'running' : run.status === filter,
   requestAnimationFrame: fn => frames.push(fn),

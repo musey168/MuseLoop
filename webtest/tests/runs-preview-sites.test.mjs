@@ -12,14 +12,14 @@ test('the preview toolbar switches gateway sites and restores the saved site bac
   let sessionCount = 0;
   const origin = 'https://preview.example';
   const sessionRoot = () => origin + '/preview/' + String(sessionCount).padStart(32, '0') + '/';
-  const siteURL = id => sessionRoot() + '_loopforge-sites/' + id + '/';
+  const siteURL = id => sessionRoot() + '_museloop-sites/' + id + '/';
   app.router.get(api, () => preview());
   app.router.post(api + '/session', () => {
     sessionCount++;
     return {id:'ps-test', previewId:'pv-test', url:sessionRoot()};
   });
   app.router.put(api + '/sites/3/backend', ({body}) => {
-    siteBackends['_loopforge-sites/3'] = body.backendUrl;
+    siteBackends['_museloop-sites/3'] = body.backendUrl;
     return {preview:preview()};
   });
   const query = s => app.document.querySelector(s);
@@ -55,7 +55,7 @@ test('the preview toolbar switches gateway sites and restores the saved site bac
 
   await reopen();
   chooseAdmin();
-  app.evaluate("window.afPrompt=async options=>{window.lastPreviewPrompt=options;return 'https://admin-api.example';}");
+  app.evaluate("window.mlPrompt=async options=>{window.lastPreviewPrompt=options;return 'https://admin-api.example';}");
   backend().click();
   await settle();
   assert.equal(app.evaluate('window.lastPreviewPrompt.title'), '站点后端 · Admin');

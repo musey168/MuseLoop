@@ -62,19 +62,19 @@ test('English mode translates the LOOP designer, Runs and Requirements copy', as
   t.after(() => window.close());
   for (const [area, strings] of Object.entries(COPY)) {
     for (const text of strings) {
-      assert.doesNotMatch(window.lfTranslate(text), HAN, `${area}: ${text} -> ${window.lfTranslate(text)}`);
+      assert.doesNotMatch(window.mlTranslate(text), HAN, `${area}: ${text} -> ${window.mlTranslate(text)}`);
     }
   }
   // Whole sentences win over the fragments they contain, so nothing comes out half-translated.
-  assert.equal(window.lfTranslate('停下等待人工确认'), 'Pause for human approval');
-  assert.equal(window.lfTranslate('实时更新中'), 'Live updates');
-  assert.equal(window.lfTranslate('平台新建'), 'Platform');
-  assert.equal(window.lfTranslate('关联知识库 · 3'), 'Linked knowledge · 3');
-  assert.equal(window.lfTranslate('1 项'), '1 item');
-  assert.equal(window.lfTranslate('3 轮'), '3 rounds');
+  assert.equal(window.mlTranslate('停下等待人工确认'), 'Pause for human approval');
+  assert.equal(window.mlTranslate('实时更新中'), 'Live updates');
+  assert.equal(window.mlTranslate('平台新建'), 'Platform');
+  assert.equal(window.mlTranslate('关联知识库 · 3'), 'Linked knowledge · 3');
+  assert.equal(window.mlTranslate('1 项'), '1 item');
+  assert.equal(window.mlTranslate('3 轮'), '3 rounds');
   // Edge tooltips keep the step names and translate the action.
-  assert.equal(window.lfTranslate('Implementation → Independent review · 点击删除'), 'Implementation → Independent review · click to delete');
-  assert.equal(window.lfTranslate('Human approval 失败打回到 Implementation · 点击取消'), 'Human approval Send back on failure to Implementation · click to remove');
+  assert.equal(window.mlTranslate('Implementation → Independent review · 点击删除'), 'Implementation → Independent review · click to delete');
+  assert.equal(window.mlTranslate('Human approval 失败打回到 Implementation · 点击取消'), 'Human approval Send back on failure to Implementation · click to remove');
 });
 
 test('the palette search empty state keeps the query as typed', async (t) => {

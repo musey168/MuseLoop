@@ -181,11 +181,11 @@ function filteredIssues(){
 }
 function issueListEmptyState({noProjects,filtered}){
   if(noProjects)return ['暂无已加入的项目','请先在「项目配置」中新建项目，或切换到「全部」申请加入已有项目。'];
-  if(state.issueQuery)return [lfT('没有找到匹配的需求','No requirements match your search'),lfT('检查编号或关键词，或清除筛选后再试。','Check the requirement ID or keyword, or clear filters and try again.')];
+  if(state.issueQuery)return [mlT('没有找到匹配的需求','No requirements match your search'),mlT('检查编号或关键词，或清除筛选后再试。','Check the requirement ID or keyword, or clear filters and try again.')];
   if(state.issueRunFilter==='attention')return ['没有需要介入的工作项','待你审批的门禁、待确认的澄清结论，以及运行失败或已中断的工作项会显示在这里。'];
   if(state.issueRunFilter==='mr')return ['没有待处理 MR 的需求','已提 MR 但还没合入的需求会显示在这里。'];
-  if(filtered)return [lfT('没有符合筛选条件的需求','No requirements match these filters'),lfT('调整筛选条件后再试。','Change or clear the filters and try again.')];
-  return [lfT('当前项目还没有需求','This project has no requirements yet'),lfT('新建需求，或同步已连接的 GitHub 仓库。','Create a requirement or sync a connected GitHub repository.')];
+  if(filtered)return [mlT('没有符合筛选条件的需求','No requirements match these filters'),mlT('调整筛选条件后再试。','Change or clear the filters and try again.')];
+  return [mlT('当前项目还没有需求','This project has no requirements yet'),mlT('新建需求，或同步已连接的 GitHub 仓库。','Create a requirement or sync a connected GitHub repository.')];
 }
 
 function renderIssues(){
@@ -203,8 +203,8 @@ function renderIssues(){
     const error=Boolean(state.issueSnapshotError);
     loadStatus.hidden=state.issueSnapshotReady&&!error&&!refreshIssuesPending;
     loadStatus.querySelector('[data-issue-load-message]').textContent=error
-      ? state.issueSnapshotReady?lfT('刷新失败，显示上次加载的需求。','Refresh failed. Showing the last loaded requirements.'):lfT('无法加载需求。','Could not load requirements.')
-      : state.issueSnapshotReady?lfT('正在刷新需求…','Refreshing requirements…'):lfT('正在加载需求…','Loading requirements…');
+      ? state.issueSnapshotReady?mlT('刷新失败，显示上次加载的需求。','Refresh failed. Showing the last loaded requirements.'):mlT('无法加载需求。','Could not load requirements.')
+      : state.issueSnapshotReady?mlT('正在刷新需求…','Refreshing requirements…'):mlT('正在加载需求…','Loading requirements…');
     const retry=loadStatus.querySelector('[data-issue-retry]');
     retry.hidden=!error;
     retry.onclick=()=>refreshIssues();
@@ -501,14 +501,14 @@ function refreshIssues(){
   refreshIssuesPending=Promise.all([api('/api/issues',opt),api('/api/tasks',opt),api('/api/runs',opt)])
     .then(results=>{
       const [issues,tasks,runs]=results.map(result=>result===null?[]:result);
-      if(![issues,tasks,runs].every(Array.isArray))throw new Error(lfT('需求数据格式无效','Invalid requirement data'));
+      if(![issues,tasks,runs].every(Array.isArray))throw new Error(mlT('需求数据格式无效','Invalid requirement data'));
       Object.assign(state.data,{issues,tasks,runs});
       state.issueSnapshotReady=true;
       updateApprovalBadge();
       refreshOpenIssue(issues,runs,opt);
     })
     .catch(error=>{
-      state.issueSnapshotError=error.message||lfT('无法加载需求','Could not load requirements');
+      state.issueSnapshotError=error.message||mlT('无法加载需求','Could not load requirements');
       if(activeViewName()!=='issues')toast(state.issueSnapshotError,'err');
     })
     .finally(()=>{refreshIssuesPending=null;renderIssues()});
@@ -614,7 +614,7 @@ function returnFromIssueEdit(id,saved=false){
 // The close button, Escape and the backdrop all cancel the editor the same way.
 function cancelIssueEdit(){$('#issueModal').classList.remove('open');returnFromIssueEdit()}
 function openIssue(issue=null){
-  if(issue&&issueManuallyClosed(issue))return toast(lfT('请先重新打开需求再编辑','Reopen the requirement before editing'),'warn');
+  if(issue&&issueManuallyClosed(issue))return toast(mlT('请先重新打开需求再编辑','Reopen the requirement before editing'),'warn');
   state.issueEditReturn=null;
   state.selectedIssue=issue?.id||null;
   const f=$('#issueForm'),projects=state.data.projects||[];
@@ -855,19 +855,19 @@ async function dispatchIssue(){
   try{
     const draft=issueFromForm(),blocked=issueExecutionBlocked(draft);
     if(blocked)return toast(blocked);
-    button.textContent=lfT('正在保存…','Saving…');
+    button.textContent=mlT('正在保存…','Saving…');
     const issue=await persistIssue(draft);
     form.elements.id.value=issue.id;
     const workflowId=issue.workflowId||defaultSOPForIssue(issue);
     const rerun=(state.data.tasks||[]).some(task=>task.issueId===issue.id&&task.workflowId===workflowId);
-    const message=rerun?lfT('需求已保存，确认后将从头开始一条新运行。','The requirement is saved. Confirm to start a new run from the first step.'):
-      lfT('需求已保存，确认后启动运行。','The requirement is saved. Confirm to start the run.');
+    const message=rerun?mlT('需求已保存，确认后将从头开始一条新运行。','The requirement is saved. Confirm to start a new run from the first step.'):
+      mlT('需求已保存，确认后启动运行。','The requirement is saved. Confirm to start the run.');
     if(!await confirmIssueDispatch(issue,{workflowId,rerun,message}))return;
     if(await dispatchIssueById(issue.id,rerun,workflowId))$('#issueModal').classList.remove('open');
   }catch(error){toast(error.message)}
   finally{
     button.disabled=false;
-    button.textContent=lfT('启动 LOOP','Start LOOP');
+    button.textContent=mlT('启动 LOOP','Start LOOP');
   }
 }
 const issueDispatchInFlight=new Set();
@@ -957,7 +957,7 @@ async function resumeRun(runId,fromEl){
   if(run?.status==='cancelled')return toast('已取消的运行不能重试');
   let context=readHumanContext(fromEl);
   if(!context && !fromEl?.closest?.('[data-human-context-root]') && runRetryNeedsContext(run)){
-    const typed=await afPrompt({title:'补充执行上下文',message:'可补充上下文后再从失败节点继续（例如单测失败用例名）。留空则直接重试，取消则中止。',placeholder:'例如：修复某用例或调整依赖',defaultValue:''});
+    const typed=await mlPrompt({title:'补充执行上下文',message:'可补充上下文后再从失败节点继续（例如单测失败用例名）。留空则直接重试，取消则中止。',placeholder:'例如：修复某用例或调整依赖',defaultValue:''});
     if(typed===null)return;
     context=typed.trim();
   }
@@ -979,8 +979,8 @@ async function triggerIssue(issueId,workflowId){
   const targetWorkflow=String(workflowId||'').trim()||issue.workflowId||defaultSOPForIssue(issue);
   const laneTask=(state.data.tasks||[]).find(t=>t.issueId===issue.id&&t.workflowId===targetWorkflow);
   const active=laneTask&&['queued','dispatched','running'].includes(laneTask.status);
-  const message=active?lfT('这条 LOOP 已有进行中的任务。确认后会另外启动一条运行。','This LOOP already has an active task. Confirm to start another run.'):
-    laneTask?lfT('从头开始一条新运行。要从失败节点继续，请使用「重试」。','Start a new run from the first step. To continue from a failed step, use Retry.'):'';
+  const message=active?mlT('这条 LOOP 已有进行中的任务。确认后会另外启动一条运行。','This LOOP already has an active task. Confirm to start another run.'):
+    laneTask?mlT('从头开始一条新运行。要从失败节点继续，请使用「重试」。','Start a new run from the first step. To continue from a failed step, use Retry.'):'';
   if(!await confirmIssueDispatch(issue,{workflowId:targetWorkflow,rerun:!!laneTask,message}))return;
   try{
     await dispatchIssueById(issue.id,!!laneTask,targetWorkflow);
@@ -991,17 +991,17 @@ async function confirmIssueDispatch(issue,{workflowId,rerun=false,reopen=false,m
   if(issueDispatchPreflights.has(issue.id)||issueDispatchInFlight.has(issue.id))return false;
   issueDispatchPreflights.add(issue.id);
   try{
-    return await afOpenDialog(modal=>{
+    return await mlOpenDialog(modal=>{
       const workflow=(state.data?.workflows||[]).find(w=>w.id===workflowId);
       const start=$('#confirmOkBtn'),cancel=$('#confirmCancelBtn');
-      $('#confirmTitle').textContent=rerun?lfT('重新运行 LOOP','Run LOOP again'):lfT('启动 LOOP','Start LOOP');
+      $('#confirmTitle').textContent=rerun?mlT('重新运行 LOOP','Run LOOP again'):mlT('启动 LOOP','Start LOOP');
       $('#confirmMessage').setAttribute('data-i18n-data','');
       $('#confirmMessage').textContent=[workflow?.name,message].filter(Boolean).join(' · ')||issue.title;
       setConfirmIcon('info','workflow');
       start.className='button primary';
-      start.textContent=lfT('确认启动','Start run');
+      start.textContent=mlT('确认启动','Start run');
       start.disabled=true;
-      cancel.textContent=lfT('取消','Cancel');
+      cancel.textContent=mlT('取消','Cancel');
       const host=document.createElement('section');
       host.setAttribute('data-workflow-readiness','');
       host.setAttribute('aria-live','polite');
@@ -1081,8 +1081,8 @@ async function retriggerIssue(issueId,workflowId){
   const wf=String(workflowId||'').trim()||issue.workflowId||defaultSOPForIssue(issue);
   const ran=!!(state.data.tasks||[]).some(t=>t.issueId===issue.id&&t.workflowId===wf);
   const reopen=deliveryLocked(issue);
-  const message=reopen?lfT('将重新打开需求，并从头启动一条新的 LOOP 运行。','Reopen the requirement and start a new LOOP run from the first step.'):
-    lfT('已完成的步骤会重新执行，原运行记录会保留。','Completed steps run again. Existing run history is retained.');
+  const message=reopen?mlT('将重新打开需求，并从头启动一条新的 LOOP 运行。','Reopen the requirement and start a new LOOP run from the first step.'):
+    mlT('已完成的步骤会重新执行，原运行记录会保留。','Completed steps run again. Existing run history is retained.');
   if(!await confirmIssueDispatch(issue,{workflowId:wf,rerun:ran,reopen,message}))return;
   try{
     let target=issue;
@@ -1098,7 +1098,7 @@ async function reopenDeliveredIssueSilent(issueId){
   return issue;
 }
 async function reopenDeliveredIssue(issueId){
-  if(!await afConfirm({title:'重新打开确认',message:'重新打开后，该工作项可以再次触发 LOOP。确定继续？',confirmText:'确认重新打开'}))return;
+  if(!await mlConfirm({title:'重新打开确认',message:'重新打开后，该工作项可以再次触发 LOOP。确定继续？',confirmText:'确认重新打开'}))return;
   try{
     const issue=await reopenDeliveredIssueSilent(issueId);
     renderIssues();
@@ -1165,7 +1165,7 @@ function runNodeChoices(r){
   return out;
 }
 function runNodeAllowsContext(node){return !!node?.type&&!isScriptWorkflowNode(node)}
-function afRerunFromNode(run,nodeId){
+function mlRerunFromNode(run,nodeId){
   const fields=$('#rerunFromNodeFields');
   const context=$('#rerunFromNodeContext');
   const contextFields=$('#rerunFromNodeContextFields');
@@ -1173,7 +1173,7 @@ function afRerunFromNode(run,nodeId){
   if(!$('#confirmModal')||!fields||!context||!contextFields||!hint)return Promise.resolve(null);
   const node=runNodeChoices(run).find(n=>n.id===nodeId);
   if(!node){toast('这个节点现在不能从这里重跑');return Promise.resolve(null)}
-  return afOpenDialog(()=>{
+  return mlOpenDialog(()=>{
     $('#confirmTitle').textContent='从这里重跑';
     $('#confirmMessage').textContent=`从「${node.name}」及其下游重跑，上游已完成的步骤会保留。${run.workspaceCleanedAt&&!String(run.workspaceCleanedAt).startsWith('0001-')?'工作区已回收：优先恢复已有快照；没有快照时重新准备仓库和已归档的上游产物，未保存的历史文件无法恢复。':''}`;
     fields.hidden=false;
@@ -1198,7 +1198,7 @@ function afRerunFromNode(run,nodeId){
 async function openRerunFromNode(run,nodeId){
   if(!run?.id)return;
   if(!canRerunFromHere(run,nodeId))return toast('这个节点现在不能从这里重跑');
-  const choice=await afRerunFromNode(run,nodeId);
+  const choice=await mlRerunFromNode(run,nodeId);
   if(!choice?.nodeId)return;
   const issueId=run.executionContext?.issueId||issueIdForRun(run.id);
   const issue=(state.data.issues||[]).find(i=>i.id===issueId);

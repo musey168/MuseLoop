@@ -95,7 +95,7 @@ async function api(path, options={}) {
     const body = await res.json().catch(()=>({}));
     if (!res.ok) {
       const err=new Error(body.error || `HTTP ${res.status}`);err.code=body.code||'';
-      if(body.code==='repository_required'&&body.error)toastActions.set(body.error,{label:lfT('绑定仓库','Add repository'),run:()=>typeof openRepositoryModal==='function'&&openRepositoryModal()});
+      if(body.code==='repository_required'&&body.error)toastActions.set(body.error,{label:mlT('绑定仓库','Add repository'),run:()=>typeof openRepositoryModal==='function'&&openRepositoryModal()});
       throw err;
     }
     return body;
@@ -155,8 +155,8 @@ function toast(message, type='info', duration=2600, opts={}){
 // queue while one is open; Escape / backdrop cancel, Enter confirms (Ctrl/⌘+Enter
 // in a textarea), Tab stays inside, and focus returns to the opener.
 let confirmPromiseResolve = null;
-const afDialogQueue=[];
-let afDialogOpener=null;
+const mlDialogQueue=[];
+let mlDialogOpener=null;
 const AF_CONFIRM_MODAL_HTML=`<div id="confirmModal" class="modal">
   <div class="modal-card confirm-modal-card" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
     <div class="confirm-modal-header">
@@ -174,7 +174,7 @@ const AF_CONFIRM_MODAL_HTML=`<div id="confirmModal" class="modal">
     </div>
   </div>
 </div>`;
-function afConfirmModal(){
+function mlConfirmModal(){
   let modal=$('#confirmModal');
   if(!modal){
     const host=document.createElement('div');
@@ -195,32 +195,32 @@ function setConfirmIcon(tone,name){
 }
 // setup(modal) fills the dialog and returns {focus, value(isOk)}; the promise
 // resolves with value(isOk), or isOk when no value() is given.
-function afOpenDialog(setup){
+function mlOpenDialog(setup){
   return new Promise(resolve=>{
-    afDialogQueue.push({setup,resolve});
-    afNextDialog();
+    mlDialogQueue.push({setup,resolve});
+    mlNextDialog();
   });
 }
-function afNextDialog(){
+function mlNextDialog(){
   if(confirmPromiseResolve){
     if($('#confirmModal')?.classList.contains('open'))return;
     return confirmPromiseResolve(false);
   }
-  const job=afDialogQueue.shift();
+  const job=mlDialogQueue.shift();
   if(!job)return;
-  const modal=afConfirmModal();
-  if(!afDialogOpener){const active=document.activeElement;afDialogOpener=active&&active!==document.body&&!modal.contains(active)?active:null}
+  const modal=mlConfirmModal();
+  if(!mlDialogOpener){const active=document.activeElement;mlDialogOpener=active&&active!==document.body&&!modal.contains(active)?active:null}
   $('#confirmPromptWrap').hidden=true;
   const rerunFields=$('#rerunFromNodeFields');
   if(rerunFields)rerunFields.hidden=true;
   const okBtn=$('#confirmOkBtn'),cancelBtn=$('#confirmCancelBtn');
   cancelBtn.hidden=false;
-  // afConfirm/afPrompt({messageData,titleData}) mark the shared title, message and prompt
-  // label nodes for one dialog; clear them first so afAlert and other setups that write them directly
+  // mlConfirm/mlPrompt({messageData,titleData}) mark the shared title, message and prompt
+  // label nodes for one dialog; clear them first so mlAlert and other setups that write them directly
   // translate normally.
   for(const sel of ['#confirmMessage','#confirmTitle','#confirmPromptLabel'])$(sel)?.removeAttribute('data-i18n-data');
   let opened;
-  try{opened=job.setup(modal)||{}}catch(err){job.resolve(null);console.error(err);return afNextDialog()}
+  try{opened=job.setup(modal)||{}}catch(err){job.resolve(null);console.error(err);return mlNextDialog()}
   window.HuiPopover?.closeAll?.();
   window.HuiTooltip?.hide?.();
   modal.classList.add('open');
@@ -232,13 +232,13 @@ function afNextDialog(){
     modal.classList.remove('open');
     confirmPromiseResolve=null;
     job.resolve(result);
-    if(afDialogQueue.length)return afNextDialog();
-    const back=afDialogOpener;
-    afDialogOpener=null;
+    if(mlDialogQueue.length)return mlNextDialog();
+    const back=mlDialogOpener;
+    mlDialogOpener=null;
     if(back?.isConnected)back.focus?.({preventScroll:true});
   };
 }
-function afDialogFocusables(modal){
+function mlDialogFocusables(modal){
   return [...modal.querySelectorAll('a[href],button,input,textarea,select,[tabindex]:not([tabindex="-1"])')].filter(el=>!el.disabled&&!el.closest('[hidden]')&&el.tabIndex!==-1&&el.getClientRects().length);
 }
 function bindConfirmModal(modal){
@@ -259,14 +259,14 @@ function bindConfirmModal(modal){
     if(!confirmPromiseResolve||!modal.classList.contains('open')||e.isComposing||e.defaultPrevented)return;
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();confirmPromiseResolve(false);return}
     if(e.key==='Tab'&&!modal.contains(document.activeElement)){
-      const items=afDialogFocusables(modal);
+      const items=mlDialogFocusables(modal);
       if(items.length){e.preventDefault();items[e.shiftKey?items.length-1:0].focus()}
     }
   },true);
   modal.addEventListener('keydown',e=>{
     if(!confirmPromiseResolve||e.isComposing||e.keyCode===229)return;
     if(e.key==='Tab'){
-      const items=afDialogFocusables(modal);
+      const items=mlDialogFocusables(modal);
       if(!items.length)return;
       const at=items.indexOf(document.activeElement);
       if(e.shiftKey&&at<=0){e.preventDefault();items[items.length-1].focus()}
@@ -281,9 +281,9 @@ function bindConfirmModal(modal){
     if(!$('#confirmOkBtn').disabled)confirmPromiseResolve(true);
   });
 }
-function afConfirm(options){
+function mlConfirm(options){
   const opt=typeof options==='string'?{message:options}:(options||{});
-  return afOpenDialog(()=>{
+  return mlOpenDialog(()=>{
     const danger=!!opt.danger;
     $('#confirmTitle').textContent=opt.title||(danger?'危险操作确认':'操作确认');
     // messageData: the message quotes user data (a name), so English mode only takes whole-message dictionary hits.
@@ -302,14 +302,14 @@ function afConfirm(options){
   });
 }
 
-function afPrompt(options, defaultVal=''){
+function mlPrompt(options, defaultVal=''){
   const opt=typeof options==='string'?{message:options, defaultValue:defaultVal}:(options||{});
-  return afOpenDialog(()=>{
+  return mlOpenDialog(()=>{
     const title=opt.title||'请输入内容';
     // titleData: the title quotes user data (a step name), so English mode takes whole-title hits only.
     if(opt.titleData)$('#confirmTitle').setAttribute('data-i18n-data','');
     $('#confirmTitle').textContent=title;
-    // messageData: same as afConfirm — the message quotes user data, so English
+    // messageData: same as mlConfirm — the message quotes user data, so English
     // mode takes whole-message dictionary hits only.
     const promptMessage=$('#confirmMessage');
     if(opt.messageData)promptMessage.setAttribute('data-i18n-data','');
@@ -335,9 +335,9 @@ function afPrompt(options, defaultVal=''){
   });
 }
 
-function afAlert(options){
+function mlAlert(options){
   const opt=typeof options==='string'?{message:options}:(options||{});
-  return afOpenDialog(()=>{
+  return mlOpenDialog(()=>{
     $('#confirmTitle').textContent=opt.title||'提示';
     $('#confirmMessage').textContent=opt.message||'';
     const okBtn=$('#confirmOkBtn');
@@ -789,7 +789,7 @@ function assetVisible(item){return !item?.projectId||item.projectId===state.proj
 function catalogWorkflows(){return (state.data?.workflows||[]).filter(w=>!catalogGeneric(w)&&catalogVisible(w.projectId,w.shared))}
 // Runnable options = stored LOOPs + platform generic templates (run by reference).
 function runnableWorkflowOptions(){
-  return catalogWorkflows().filter(w=>w.status!=='archived').concat((state.data?.workflows||[]).filter(w=>catalogGeneric(w)&&w.status!=='archived').map(w=>({...w,name:`${lfT('通用','Built-in')} · ${w.name}`})));
+  return catalogWorkflows().filter(w=>w.status!=='archived').concat((state.data?.workflows||[]).filter(w=>catalogGeneric(w)&&w.status!=='archived').map(w=>({...w,name:`${mlT('通用','Built-in')} · ${w.name}`})));
 }
 function scopedWorkflows(){
   const all=state.data?.workflows||[];
@@ -1106,8 +1106,8 @@ function settleBootLoader(){
 }
 window.addEventListener('pageshow',event=>{if(event.persisted)finishBootLoader()});
 // Shared with the /chatbot/ iframe (chatbot/src/theme.js): light|dark|system, while data-theme stays light|dark.
-const THEME_KEY='museloop.theme.v3',LEGACY_THEME_KEY='museloop.native-chat.theme',EARLIER_THEME_KEY='loopforge.theme.v3',themeMedia=matchMedia('(prefers-color-scheme: dark)');
-function readThemePreference(){try{const current=localStorage.getItem(THEME_KEY),legacy=localStorage.getItem(LEGACY_THEME_KEY),earlier=localStorage.getItem(EARLIER_THEME_KEY),valid=value=>['light','dark','system'].includes(value);let preference='light';if(valid(current))preference=current;else if(valid(legacy)||valid(earlier)){preference=valid(legacy)?legacy:earlier;localStorage.setItem(THEME_KEY,preference)}if(legacy!==null)localStorage.removeItem(LEGACY_THEME_KEY);if(earlier!==null)localStorage.removeItem(EARLIER_THEME_KEY);return preference}catch{return'light'}}
+const THEME_KEY='museloop.theme.v3',LEGACY_THEME_KEY='museloop.native-chat.theme',themeMedia=matchMedia('(prefers-color-scheme: dark)');
+function readThemePreference(){try{const current=localStorage.getItem(THEME_KEY),legacy=localStorage.getItem(LEGACY_THEME_KEY),valid=value=>['light','dark','system'].includes(value);let preference='light';if(valid(current))preference=current;else if(valid(legacy)){preference=legacy;localStorage.setItem(THEME_KEY,preference)}if(legacy!==null)localStorage.removeItem(LEGACY_THEME_KEY);return preference}catch{return'light'}}
 function resolvedTheme(preference){return preference==='system'?(themeMedia.matches?'dark':'light'):preference==='dark'?'dark':'light'}
 // Kept in memory so the switcher still reflects the choice when localStorage is unavailable.
 let activeThemePreference='light',themeFadeTimer=0;
@@ -2019,12 +2019,12 @@ function setSettingsSidebarExpanded(expanded,focusToggle=false){
   document.body.classList.toggle('settings-sidebar-entering',animateEntry);
   document.body.classList.toggle('settings-sidebar-hidden',managing&&!open);
   document.body.classList.toggle('sidebar-open',open&&matchMedia('(max-width:1000px)').matches);
-  const returnLabel=issueListSettingsReturn?lfT('返回需求列表','Back to requirements'):lfT('返回工作台','Back to workbench');
+  const returnLabel=issueListSettingsReturn?mlT('返回需求列表','Back to requirements'):mlT('返回工作台','Back to workbench');
   const settingsBack=$('.management-back .nav-label');
   if(settingsBack&&managing)settingsBack.textContent=returnLabel;
   const settingsEntry=$('#railSettingsEntry');
   if(settingsEntry){
-    const label=managing?returnLabel:lfT('设置','Settings');
+    const label=managing?returnLabel:mlT('设置','Settings');
     settingsEntry.setAttribute('aria-expanded',String(open));
     settingsEntry.setAttribute('aria-pressed',String(managing));
     settingsEntry.setAttribute('aria-label',label);
@@ -2182,10 +2182,10 @@ function missingWorkflowLinkToast(){
   const pinned=pinnedProjectId();
   if(wf&&pinned&&wf.projectId&&wf.projectId!==pinned&&!catalogGeneric(wf)){
     const name=(state.data?.projects||[]).find(p=>p.id===wf.projectId)?.name||wf.projectId;
-    toast(lfT(`链接中的 LOOP 属于另一个项目（${name}），地址里指定了项目，已保留当前项目的 LOOP；去掉地址里的 projectId 可打开它`,`The linked LOOP belongs to another project (${name}); the URL pins a project, so the current LOOP is kept`),'warn');
+    toast(mlT(`链接中的 LOOP 属于另一个项目（${name}），地址里指定了项目，已保留当前项目的 LOOP；去掉地址里的 projectId 可打开它`,`The linked LOOP belongs to another project (${name}); the URL pins a project, so the current LOOP is kept`),'warn');
     return;
   }
-  toast(lfT('链接中的 LOOP 不存在，或不在你可访问的项目中','The linked LOOP does not exist or is not in a project you can access'),'warn');
+  toast(mlT('链接中的 LOOP 不存在，或不在你可访问的项目中','The linked LOOP does not exist or is not in a project you can access'),'warn');
 }
 function savedWorkflowId(){
   const id=state.workflow?.id||'';
@@ -2217,7 +2217,7 @@ async function selectProject(projectId){
   const workflow=state.workflow;
   const losesDraft=projectId!==state.projectFilter&&state.workflowDirty&&workflow&&
     (catalogGeneric(workflow)||workflow.projectId&&workflow.projectId!==projectId&&!workflow.shared);
-  if(losesDraft&&!await afConfirm({title:'放弃修改并切换项目？',message:'当前流程有未保存修改。切换项目后将丢弃这些修改。',danger:true,confirmText:'放弃修改并切换',cancelText:'继续编辑'})){
+  if(losesDraft&&!await mlConfirm({title:'放弃修改并切换项目？',message:'当前流程有未保存修改。切换项目后将丢弃这些修改。',danger:true,confirmText:'放弃修改并切换',cancelText:'继续编辑'})){
     if(select)select.value=state.projectFilter||'';
     return false;
   }
@@ -2261,7 +2261,7 @@ async function applyFlowRoute(){
   const project=route?.project||'';
   const wf=route?.workflow||null;
   if(!wf){missingWorkflowLinkToast();rememberOpenWorkflow();return}
-  if(state.workflowDirty&&!(await afConfirm({title:'未保存更改',message:'当前流程有未保存修改，切换将放弃这些修改。继续？',danger:true}))){rememberOpenWorkflow();return}
+  if(state.workflowDirty&&!(await mlConfirm({title:'未保存更改',message:'当前流程有未保存修改，切换将放弃这些修改。继续？',danger:true}))){rememberOpenWorkflow();return}
   if(flowRouteId()!==id)return;
   if(project){
     // Open the linked LOOP first so the project switch keeps it instead of

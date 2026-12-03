@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const cloneAttribute = 'data-af-sidebar-motion-clone';
+  const cloneAttribute = 'data-ml-sidebar-motion-clone';
 
   function globalRect(element) {
     const bounds = element.getBoundingClientRect();

@@ -42,7 +42,7 @@ function evoOpenQueue(kind,id){
 }
 async function evoQueueAction(id,start,btn){
   const context={pid:evo.projectId,detail:evo.modal},seq=kb.drawer.seq;
-  if(!await afConfirm({title:start?'开始排队改进':'取消排队',message:start?'将读取当前最新正文，重新生成修改稿并执行历史验证，不直接使用旧修改稿。':'这项尚未生成修改稿的改进将退出队列。'}))return;
+  if(!await mlConfirm({title:start?'开始排队改进':'取消排队',message:start?'将读取当前最新正文，重新生成修改稿并执行历史验证，不直接使用旧修改稿。':'这项尚未生成修改稿的改进将退出队列。'}))return;
   if(context.pid!==evoProjectId()||!evoActive()||kb.drawer.seq!==seq)return;
   btn.disabled=true;
   try{const result=await api(`/api/evolution/queue/${encodeURIComponent(id)}/${start?'start':'reject'}`,{method:'POST',body:'{}'});toast(start?'已开始生成新的修改稿':'已取消排队','ok');if(kb.drawer.seq===seq)evoDrawerClose();await evoAfterChange(start?result.id:'',context)}catch(err){toast(err.message,'err');btn.disabled=false}
@@ -51,7 +51,7 @@ async function evoAdjustTraffic(id,btn){
   const context={pid:evo.projectId,detail:evo.modal},p=context.detail?.proposal,percent=Number($('#evoTrafficPercent')?.value);
   if(!p||p.id!==id||p.status!=='canary'||p.canary?.status!=='running'||!EVO_CANARY_PERCENTS.includes(percent))return;
   if(percent===p.canary.percent){toast('当前已使用该比例','ok');return}
-  if(!await afConfirm({title:'调整灰度流量',message:`将试用流量从 ${p.canary.percent}% 调整为 ${percent}%。已发生的运行和统计保留；只影响之后启动的新运行。`}))return;
+  if(!await mlConfirm({title:'调整灰度流量',message:`将试用流量从 ${p.canary.percent}% 调整为 ${percent}%。已发生的运行和统计保留；只影响之后启动的新运行。`}))return;
   if(evo.modal!==context.detail||context.pid!==evoProjectId())return;
   btn.disabled=true;
   try{await api(`/api/evolution/proposals/${encodeURIComponent(id)}/canary/traffic`,{method:'POST',body:JSON.stringify({percent})});toast('已调整灰度流量','ok');await evoAfterChange(id,context)}catch(err){toast(err.message,'err');if(btn.isConnected)evoSyncTraffic()}

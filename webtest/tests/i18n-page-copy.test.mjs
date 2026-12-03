@@ -50,11 +50,11 @@ async function englishWindow() {
 test('English mode translates the page copy and empty states of every tested page', async () => {
   const dom = await englishWindow();
   const window = dom.window;
-  const untranslated = COPY.filter(zh => HAN.test(window.lfTranslate(zh)));
+  const untranslated = COPY.filter(zh => HAN.test(window.mlTranslate(zh)));
   assert.deepEqual(untranslated, []);
-  assert.equal(window.lfTranslate('暂无进行中的运行'), 'No runs in progress');
-  assert.equal(window.lfTranslate('批量操作'), 'Bulk actions');
-  assert.equal(window.lfTranslate('我参与的'), "I'm in");
+  assert.equal(window.mlTranslate('暂无进行中的运行'), 'No runs in progress');
+  assert.equal(window.mlTranslate('批量操作'), 'Bulk actions');
+  assert.equal(window.mlTranslate('我参与的'), "I'm in");
   window.close();
 });
 
@@ -63,8 +63,8 @@ test('the new page copy leaves user-authored names alone', async () => {
   const window = dom.window;
   // A person's Chinese display name is data, not UI copy; the dictionary must
   // not claim it, so a whole-string lookup leaves it unchanged.
-  assert.equal(window.lfTranslate('走查账号'), '走查账号');
-  assert.equal(window.LF_I18N_EN['走查账号'], undefined);
+  assert.equal(window.mlTranslate('走查账号'), '走查账号');
+  assert.equal(window.ML_I18N_EN['走查账号'], undefined);
   window.close();
 });
 

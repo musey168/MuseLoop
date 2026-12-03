@@ -75,7 +75,7 @@ test('switching the language keeps the sign-up form and the typed user name', as
   document.getElementById('loginForm').elements.login.value = 'testuser_lang';
   document.getElementById('loginForm').elements.password.value = 'secret-pass';
   // jsdom cannot reload; capture what the page stashes right before it would.
-  try { window.lfSetLang('en'); } catch { /* location.reload is not implemented in jsdom. */ }
+  try { window.mlSetLang('en'); } catch { /* location.reload is not implemented in jsdom. */ }
   const stored = JSON.parse(window.sessionStorage.getItem('museloop.login.draft'));
   assert.deepEqual(stored, { mode: 'register', login: 'testuser_lang' });
   assert.ok(!JSON.stringify(stored).includes('secret-pass'), 'passwords are never stored');

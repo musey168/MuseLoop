@@ -38,7 +38,7 @@ async function renderList(app, filter, query = '') {
 function englishText(window, root) {
   const out = [];
   for (const el of [root, ...root.querySelectorAll('*')]) {
-    for (const node of el.childNodes) if (node.nodeType === 3) out.push(window.lfTranslate(node.nodeValue));
+    for (const node of el.childNodes) if (node.nodeType === 3) out.push(window.mlTranslate(node.nodeValue));
   }
   return out.join(' ').replace(/\s+/g, ' ');
 }
@@ -73,7 +73,7 @@ test('English mode translates the empty project list states', async t => {
 
 test('English mode translates the project read-permission error', async t => {
   const app = await directoryApp(t);
-  assert.equal(app.window.lfTranslate('只有项目成员、项目 Owner 或平台管理员可以查看该项目的内容'),
+  assert.equal(app.window.mlTranslate('只有项目成员、项目 Owner 或平台管理员可以查看该项目的内容'),
     "Only project members, the project owner or a platform administrator can view this project's content");
 });
 
@@ -84,7 +84,7 @@ test('English mode translates the project list search box and filter labels', as
   for (const value of [search.getAttribute('placeholder'), search.getAttribute('aria-label'),
     app.document.querySelector('#projectAdminFilters').getAttribute('aria-label')]) {
     assert.ok(value, 'label present');
-    assert.doesNotMatch(app.window.lfTranslate(value), HAN, value);
+    assert.doesNotMatch(app.window.mlTranslate(value), HAN, value);
   }
 });
 

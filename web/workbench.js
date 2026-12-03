@@ -19,8 +19,8 @@
   const closed = s => s === 'done' || s === 'closed' || s === 'cancelled';
   const tone = s => s === 'in_progress' ? 'live' : (s === 'in_review' || s === 'blocked' ? 'wait' : (s === 'done' ? 'done' : (s === 'closed' || s === 'cancelled' ? 'stop' : 'idle')));
   const timeLabel = at => { const d = new Date(at); if (Number.isNaN(d.getTime())) return ''; const diff = Date.now() - d.getTime(); if (diff < 60000) return '刚刚'; if (diff < 3600000) return Math.floor(diff / 60000) + ' 分钟前'; if (diff < 86400000) return Math.floor(diff / 3600000) + ' 小时前'; return (d.getMonth() + 1) + '/' + d.getDate(); };
-  const sessionKey = id => 'lf.space.ai.' + id;
-  const draftKey = id => 'lf.draft.' + id;
+  const sessionKey = id => 'museloop.space.ai.' + id;
+  const draftKey = id => 'museloop.draft.' + id;
 
   async function req(path, init) {
     const res = await fetch(path, { credentials: 'include', headers: { 'Content-Type': 'application/json' }, ...init });
@@ -38,7 +38,7 @@
     spaces: [], people: {}, me: 'u:0', meName: '我', projects: [], activeId: '',
     sidebar: true, panel: false, panelView: { type: 'overview' }, slide: 0,
     booting: true, error: '', toast: '', dialog: null, catalog: null,
-    model: localStorage.getItem('lf.workbench.model') || '',
+    model: localStorage.getItem('museloop.workbench.model') || '',
     approvalMode: MODES.some(m => m.id === localStorage.getItem(MODE_KEY)) ? localStorage.getItem(MODE_KEY) : 'confirm',
     query: '', text: '', toAi: true, files: [], uploading: false,
     activity: [], answer: '', generationId: '', knownArts: {},
@@ -475,7 +475,7 @@
       const open = menu.hidden;
       closeMenus();
       if (open && window.MuseLoopAssistantModels?.renderList) {
-        window.MuseLoopAssistantModels.renderList(menu, S.model, id => { S.model = id; localStorage.setItem('lf.workbench.model', id); closeMenus(); paintComposerChrome(); });
+        window.MuseLoopAssistantModels.renderList(menu, S.model, id => { S.model = id; localStorage.setItem('museloop.workbench.model', id); closeMenus(); paintComposerChrome(); });
         menu.hidden = false;
       }
     };
@@ -584,7 +584,7 @@
     const m = s?.messages.find(x => x.id === messageId);
     const d = m && aiBody(m).drafts[index];
     if (!d) return;
-    if (!(await afConfirm({ title: '执行平台操作', message: '将通过平台接口执行 ' + d.tool + '。', confirmText: '执行' }))) return;
+    if (!(await mlConfirm({ title: '执行平台操作', message: '将通过平台接口执行 ' + d.tool + '。', confirmText: '执行' }))) return;
     try {
       const args = {};
       if (d.path && Object.keys(d.path).length) args.path = d.path;
@@ -670,7 +670,7 @@
       S.toAi = true; submit(text); return;
     }
     if (t.dataset.mode) { S.approvalMode = t.dataset.mode; localStorage.setItem(MODE_KEY, S.approvalMode); closeMenus(); paintComposerChrome(); return; }
-    if (t.dataset.decide) { const decide = async () => { const reason = t.dataset.decide === 'reject' ? await afPrompt({ title: '打回', label: '打回原因', multiline: true, confirmText: '打回' }) : ''; if (t.dataset.decide === 'reject' && reason === null) return; await send('POST', '/api/spaces/' + space().id + '/decisions', { runId: t.dataset.run, nodeId: t.dataset.node, action: t.dataset.decide, reason: reason || '' }); await openSpace(space().id); }; decide().catch(err => toast(err.message)); return; }
+    if (t.dataset.decide) { const decide = async () => { const reason = t.dataset.decide === 'reject' ? await mlPrompt({ title: '打回', label: '打回原因', multiline: true, confirmText: '打回' }) : ''; if (t.dataset.decide === 'reject' && reason === null) return; await send('POST', '/api/spaces/' + space().id + '/decisions', { runId: t.dataset.run, nodeId: t.dataset.node, action: t.dataset.decide, reason: reason || '' }); await openSpace(space().id); }; decide().catch(err => toast(err.message)); return; }
     if (t.dataset.draft !== undefined) { confirmDraft(t.dataset.mid, Number(t.dataset.draft)); return; }
     if (t.dataset.lane) { S.panel = true; S.panelView = { type: 'lane', id: t.dataset.lane }; paint(); return; }
     if (t.dataset.artifact) { showArtifact(t.dataset.artifact).catch(err => toast(err.message)); return; }

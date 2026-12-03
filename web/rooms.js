@@ -611,7 +611,7 @@ async function decideRoomStep(action, runId, nodeId, name) {
   if (!id) return;
   let reason = '';
   if (action === 'reject') {
-    reason = await afPrompt({title: '打回「' + name + '」', message: '说明要改什么，会带给被打回的步骤。', label: '打回原因', placeholder: '例如：边界情况没覆盖', confirmText: '打回'});
+    reason = await mlPrompt({title: '打回「' + name + '」', message: '说明要改什么，会带给被打回的步骤。', label: '打回原因', placeholder: '例如：边界情况没覆盖', confirmText: '打回'});
     if (reason == null) return;
   }
   try {
@@ -626,7 +626,7 @@ async function decideRoomStep(action, runId, nodeId, name) {
 async function renameRoom() {
   const room = activeRoom();
   if (!room) return toast('先选择一个群');
-  const name = await afPrompt({title: '重命名协作群', message: '新名称会显示在左侧群列表和顶栏。', label: '群名称', placeholder: '例如：需求值班群', defaultValue: room.name, confirmText: '保存'});
+  const name = await mlPrompt({title: '重命名协作群', message: '新名称会显示在左侧群列表和顶栏。', label: '群名称', placeholder: '例如：需求值班群', defaultValue: room.name, confirmText: '保存'});
   if (name == null) return;
   const next = String(name).trim();
   if (!next || next === room.name) return;
@@ -645,7 +645,7 @@ async function renameRoom() {
 async function createRoom() {
   const projectId = roomProjectId();
   if (!projectId) return toast('先在顶栏选择项目');
-  const name = await afPrompt({title: '新建协作群', message: '群名称会显示在当前项目的群列表里。', label: '群名称', placeholder: '例如：需求值班群', confirmText: '创建'});
+  const name = await mlPrompt({title: '新建协作群', message: '群名称会显示在当前项目的群列表里。', label: '群名称', placeholder: '例如：需求值班群', confirmText: '创建'});
   if (!name || !String(name).trim()) return;
   try {
     const room = await api('/api/rooms', {method: 'POST', body: JSON.stringify({projectId, name: String(name).trim()})});

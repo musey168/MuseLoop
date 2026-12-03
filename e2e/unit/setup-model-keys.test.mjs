@@ -10,7 +10,7 @@ const passwordEnv = 'MUSELOOP_TEST_MODEL_KEYS_FIXTURE_PASSWORD';
 const password = 'fixture-password';
 
 function configFile(t, contents) {
-  const dir = mkdtempSync(join(tmpdir(), 'loopforge-model-keys-'));
+  const dir = mkdtempSync(join(tmpdir(), 'museloop-model-keys-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, 'keys.json');
   writeFileSync(file, typeof contents === 'string' ? contents : JSON.stringify(contents), { mode: 0o600 });

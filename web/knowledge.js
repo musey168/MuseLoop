@@ -425,12 +425,12 @@ async function kbEditorAction(act,d,values){
   const states=buttons.map(b=>b.disabled);
   const busy=on=>buttons.forEach((b,i)=>b.disabled=on||states[i]);
   const done=async()=>{await kbRefresh();kbRender();kbDrawerClose()};
-  if(act==='delete'&&!(await afConfirm({title:'删除沉淀条目',message:'删除这条沉淀条目？',confirmText:'删除',danger:true})))return;
+  if(act==='delete'&&!(await mlConfirm({title:'删除沉淀条目',message:'删除这条沉淀条目？',confirmText:'删除',danger:true})))return;
   if(act==='publish'){
     const v=values();
     if(!v.source)return toast('请选择写入的知识库来源');
     if(!/\.md$/i.test(v.path))return toast('路径必须以 .md 结尾');
-    if(!(await afConfirm({title:'确认写回知识库？',message:`来源：${v.source}\n路径：${v.path}\n\n将提交到知识库 Git 仓库并触发重建索引。`,confirmText:'写回',info:true})))return;
+    if(!(await mlConfirm({title:'确认写回知识库？',message:`来源：${v.source}\n路径：${v.path}\n\n将提交到知识库 Git 仓库并触发重建索引。`,confirmText:'写回',info:true})))return;
   }
   busy(true);
   try{

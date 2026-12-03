@@ -43,11 +43,11 @@ function leftoverChinese(window, root) {
   for (const el of [root, ...root.querySelectorAll('*')]) {
     if (el.closest('[data-i18n-skip]')) continue;
     for (const node of el.childNodes) {
-      if (node.nodeType === 3 && HAN.test(window.lfTranslate(node.nodeValue))) left.push(node.nodeValue.trim());
+      if (node.nodeType === 3 && HAN.test(window.mlTranslate(node.nodeValue))) left.push(node.nodeValue.trim());
     }
     for (const name of ATTRS) {
       const value = el.getAttribute(name);
-      if (value && HAN.test(window.lfTranslate(value))) left.push(`${name}="${value}"`);
+      if (value && HAN.test(window.mlTranslate(value))) left.push(`${name}="${value}"`);
     }
   }
   return left;
@@ -130,7 +130,7 @@ test('English 执行机器 page keeps runner and project names as typed', async 
   await settle(6);
   const { document, window } = app;
   // Run i18n.js over the rendered page the way its MutationObserver would.
-  const english = el => el.closest('[data-i18n-data]') ? el.textContent : window.lfTranslate(el.textContent);
+  const english = el => el.closest('[data-i18n-data]') ? el.textContent : window.mlTranslate(el.textContent);
   const name = document.querySelector('#runnersList .runner-card-name b');
   assert.equal(english(name), '测试 机器');
   assert.equal(english(document.querySelector('#runnerPoolStatus')), 'Personal default · 测试 机器');
@@ -150,7 +150,7 @@ test('English mode translates the runner default toasts the server sends', async
   for (const message of ['已设为默认执行机器，你的任务和沙箱将在这台机器上执行', '已切回云端执行', '已设为你在此项目的默认执行机器',
     '已开启此项目 LOOP 自动分配', '已设为此项目使用平台执行机器', '已清除此项目的默认执行机器',
     '自动分配 · 等待可用机器', '自动分配 · 平台云端', '自动分配失败']) {
-    assert.doesNotMatch(app.window.lfTranslate(message), HAN, message);
+    assert.doesNotMatch(app.window.mlTranslate(message), HAN, message);
   }
 });
 

@@ -1,6 +1,6 @@
 // Apply the language before paint; boot-theme.js owns the theme.
 // i18n.js replaces this. Boot must still render if that script fails to load.
-window.lfT = window.lfT || ((zh) => zh);
+window.mlT = window.mlT || ((zh) => zh);
 (() => {
   const root = document.documentElement;
   let lang = 'zh';
