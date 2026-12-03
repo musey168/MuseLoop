@@ -47,8 +47,8 @@ ARG MUSELOOP_BUILD_DATE=
 ENV MUSELOOP_RELEASE_VERSION=${MUSELOOP_RELEASE_VERSION} \
     MUSELOOP_BUILD_DATE=${MUSELOOP_BUILD_DATE}
 RUN --mount=type=bind,source=.,target=/ctx,ro \
-    sh /ctx/scripts/image-commit.sh /ctx /app/loopforge-commit
+    sh /ctx/scripts/image-commit.sh /ctx /app/museloop-commit
 # The Compose upgrade checks the target image for support for migration 041.
-LABEL io.loopforge.sandbox-catalog="inline"
+LABEL io.museloop.sandbox-catalog="inline"
 EXPOSE 8080
 ENTRYPOINT ["/app/bin/museloop"]

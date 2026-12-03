@@ -1,4 +1,4 @@
-ARG MUSELOOP_TEST_BASE=loopforge-platform:local
+ARG MUSELOOP_TEST_BASE=museloop-platform:local
 FROM ${MUSELOOP_TEST_BASE}
 RUN apt-get update && apt-get install -y --no-install-recommends sudo \
  && rm -rf /var/lib/apt/lists/* \

@@ -81,7 +81,7 @@ else:
   project_key_name: project_credential_key(),
  }
  defaults={
-  'COMPOSE_PROJECT_NAME': 'loopforge',
+  'COMPOSE_PROJECT_NAME': 'museloop',
   'MUSELOOP_HTTP_PORT': '8090',
   'MUSELOOP_BIND': '0.0.0.0',
   'MUSELOOP_PUBLIC_URL': '',

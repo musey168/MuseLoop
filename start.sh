@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start LoopForge from the published GHCR image pinned in compose.yaml
+# Start MuseLoop from the published GHCR image pinned in compose.yaml
 # (default), or build this checkout for development.
 #
 # Usage:

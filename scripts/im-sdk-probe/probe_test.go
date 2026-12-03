@@ -1,5 +1,5 @@
 // Package imsdkprobe pins and exercises the Feishu and DingTalk SDK versions
-// evaluated for enterprise IM channels (docs/proposals/enterprise-im.md §8).
+// evaluated for enterprise IM channels.
 // It is a separate module so the main go.mod only gains a dependency when an
 // adapter actually uses it. Run: go test -count=1 -v ./...
 package imsdkprobe
@@ -127,7 +127,7 @@ func TestDingTalkPongTimeoutThenFrame(t *testing.T) {
 	cmd.Env = append(os.Environ(), "DT_CHILD=1")
 	out, err := cmd.CombinedOutput()
 	if err == nil || !strings.Contains(string(out), "send on closed channel") {
-		t.Fatalf("known StreamClient defect no longer reproduces (exit=%v); re-evaluate docs/proposals/enterprise-im.md §8.3\n%s", err, out)
+		t.Fatalf("known StreamClient defect no longer reproduces (exit=%v); re-evaluate the pinned DingTalk SDK version\n%s", err, out)
 	}
 	t.Logf("dingtalk v0.9.1 StreamClient crashed the process as documented (exit=%v)", err)
 }

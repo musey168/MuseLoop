@@ -1,10 +1,10 @@
-name: loopforge
+name: museloop
 services:
   platform:
     profiles: [platform]
     # Published release stack: never builds. Bump the pinned tag here with
     # each release; source builds use compose.dev.yaml.
-    image: ${MUSELOOP_IMAGE:-ghcr.io/tencent/loopforge:0.4.3}
+    image: ${MUSELOOP_IMAGE:-ghcr.io/musey168/museloop:0.4.3}
     ports:
       - "${MUSELOOP_BIND:-0.0.0.0}:${MUSELOOP_HTTP_PORT:-8090}:8080"
     environment:
