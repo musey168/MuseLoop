@@ -122,6 +122,10 @@ Claude 主任务要委托 Codex 操作网页时，从 `examples/recipes/browser-
 
 在 Discord 里派活：`/task` 斜杠命令把一句话交给中台，由规则决定谁来做。命令要 bot 有 `USE_APPLICATION_COMMANDS` 权限，插件启动时自己注册。来源密钥先建一个：`museloop key new source discord`，再写进 `config.json` 的通道项 `"sourceKey": "…"`；`rules.json` 里登记 `"sources": { "discord": { "name": "Discord" } }`，规则按类型接：`"when": { "source": "discord", "types": ["task"] }`。命令的 `project` 选项写项目名（清单里的项目名），事件类型就是 `task.<项目名的小写>`，规则据此分流，卡片回到那个项目的频道；项目名不是 ASCII 时在清单里写 `"type": "misc"` 这样的事件类型。
 
+斜杠命令只注册在当前服务器，所以只在这里出现一次，也不会混进别的服务器：`/pending` 列出还没拍板的卡片，`/task` 派一句话，`/status` 看现在跑到哪，`/runs` 看最近几轮，`/why <轮次>` 看这一轮为什么跑，`/rules` 看现有哪些规则，`/pause` 和 `/resume` 暂停、恢复，`/run` 手动触发一轮。
+
+把某个频道标成对话频道，在里面说话就等于派活，Agent 的回答落回同一个频道。`discord-projects.json` 里写 `{"category": "Musey", "channel": "musey·对话", "type": "musey", "chat": true}`，`config.json` 的通道项加 `"readMessages": true`；插件这时才申请读消息的权限，开发者门户里也要打开 Message Content Intent 这个特权 Intent。规则照旧按事件类型接：`"when": { "types": ["chat.musey"] }`。只有 `rules.json` 的 `channels.discord.answerers` 里的人能派活。
+
 这台机器要连 Discord 就得走代理，而 Node 的 WebSocket 只认 `--use-env-proxy`（或 `NODE_USE_ENV_PROXY=1`），光有代理环境变量不够。`museloop service install` 装的服务已经带上这个参数；自己手动起中台要加上，否则收回点击的那条连接连不上。
 
 **只会发文字的（钉钉、企微的群机器人，Slack、Discord 的 Webhook）**：用 `plugins/webhook/channel.ts`，`config.json` 的通道项写 `"use": "webhook"`、`"platform": "dingtalk"` 和 `"url": "已有的 Webhook 地址"`；平台也可选 `wecom`、`slack`、`discord`。别的平台只要收 JSON POST 也能接：不写 `platform`，写 `url` 和带 `{text}` 的 `body`，比如 Telegram 写 `"url": "https://api.telegram.org/bot<机器人令牌>/sendMessage"`、`"body": { "chat_id": "…", "text": "{text}" }`。`rules.json` 里写 `"links": true`，卡片链接本身就能回答；`config.json` 的 `hub.publicUrl` 要配成手机或电脑能打开的地址。

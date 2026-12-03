@@ -156,7 +156,7 @@ Built-in plugins ship with the program and are enabled through configuration. Us
 |---|---|---|
 | **Events**: how work is found | [GitHub Webhook](plugins/github/source.ts), [GitLab Webhook](plugins/gitlab/source.ts), [HTTP API](docs/protocol.md#来源把世界变成事件), [cron rules](skills/museloop/SKILL.md#改规则), [issue polling script](examples/recipes/github-issues/watch.ts) | [Guide](skills/museloop/SKILL.md#接一个事件插件) |
 | **Agents**: who does the work | [Claude Code](plugins/claude/agent.ts), [Codex](plugins/codex/agent.ts), [ACP](plugins/acp/agent.ts), [DeepSeek Harness](plugins/dsh/agent.ts), [ZCode](plugins/zcode/agent.ts), [generic command](plugins/command/agent.ts) | [Guide](skills/museloop/SKILL.md#接一个-agent) |
-| **Channels**: how cards reach you | [Desktop notifications](plugins/desktop/channel.ts) (on by default), [Feishu](plugins/feishu/channel.ts), [Discord](plugins/discord/channel.ts) (with buttons; `/task` hands over a job), [DingTalk / WeCom / Slack / Discord text webhooks](plugins/webhook/templates.ts) | [Guide](skills/museloop/SKILL.md#接一个通道) |
+| **Channels**: how cards reach you | [Desktop notifications](plugins/desktop/channel.ts) (on by default), [Feishu](plugins/feishu/channel.ts), [Discord](plugins/discord/channel.ts) (with buttons; slash commands hand over a job, chat channels take plain messages), [DingTalk / WeCom / Slack / Discord text webhooks](plugins/webhook/templates.ts) | [Guide](skills/museloop/SKILL.md#接一个通道) |
 | **Delivery**: CI/CD as a plugin | [`delivery`](plugins/delivery/delivery.ts) | [Guide](skills/museloop/SKILL.md#交付流水线) |
 
 **What has been tested:** Claude Code, Codex, and ACP (with the official Codex ACP adapter) have run multi-turn Q&A and session resumption across processes. ZCode has run a question, an answer, and the resumed session. [Agentica](https://github.com/shibing624/agentica) 1.6.1 has run multi-turn Q&A and cross-process session resumption over `use: "acp"`. Feishu has run real delivery, button callbacks, and card updates. Discord has run real delivery and slash command registration; its button answer has not been checked with a real click yet. The four webhook templates have only been checked against local mock servers, and the GitLab webhook against the payloads in its docs, not a real GitLab. These text channels answer through a link, so `hub.publicUrl` must be reachable from your phone or computer.
@@ -181,6 +181,15 @@ Agents that speak ACP connect with `use: "acp"` and can go on in the same sessio
 **Delivery pipeline.** Once delivery rules are configured, the `deliver` label takes a GitHub PR through review, CI, merge, deployment, and live-version verification. Projects can choose reviewers per authoring agent or share a policy. Delivery reads trusted settings from dev and reviews a read-only snapshot on the worker.
 
 **Write your own.** Start from the runnable [agent](examples/plugins/hello-agent/agent.ts), [channel](examples/plugins/hello-channel/channel.ts), and [event](examples/plugins/hello-source/source.ts) templates and the [plugin guide](docs/plugins.md). For web tasks, read [browser access](docs/plugins.md#浏览器接入) first. The CLI and [MCP](skills/museloop/SKILL.md#mcp-与密钥撤销) can also inspect and answer cards.
+
+## Working from Discord
+
+With the Discord channel installed, you need no terminal on your phone:
+
+- `/task <a sentence>` hands a job to the Agent; `/pending` lists the cards still waiting for you; `/status`, `/runs`, `/why`, `/rules` show state and history; `/pause`, `/resume`, `/run` drive the hub.
+- Mark a channel as a chat channel (`"chat": true` in `~/.museloop/discord-projects.json`). A message there, or an @mention of the bot, is a job, and the Agent's answer lands in the same channel.
+
+Commands are registered per server only, so they show up once and nowhere else. Reading messages needs Message Content Intent enabled in the developer portal and `"readMessages": true` in the channel entry of `config.json`. Who may hand over work comes from `channels.discord.answerers` in `rules.json`. Details in the [guide](skills/museloop/SKILL.md#接一个通道).
 
 ## Four kernel mechanisms
 

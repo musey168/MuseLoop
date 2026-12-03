@@ -154,7 +154,7 @@ Agent 结束了这一轮，问了你一个问题。它现在不占进程、不�
 |---|---|---|
 | **事件**：怎么发现新活 | [GitHub Webhook](plugins/github/source.ts)、[GitLab Webhook](plugins/gitlab/source.ts)、[HTTP 接口](docs/protocol.md#来源把世界变成事件)、[定时规则](skills/museloop/SKILL.md#改规则)、[Issue 轮询脚本](examples/recipes/github-issues/watch.ts) | [说明](skills/museloop/SKILL.md#接一个事件插件) |
 | **Agent**：谁来干活 | [Claude Code](plugins/claude/agent.ts)、[Codex](plugins/codex/agent.ts)、[ACP](plugins/acp/agent.ts)、[DeepSeek Harness](plugins/dsh/agent.ts)、[ZCode](plugins/zcode/agent.ts)、[通用命令](plugins/command/agent.ts) | [说明](skills/museloop/SKILL.md#接一个-agent) |
-| **通道**：去哪找你拍板 | [桌面通知](plugins/desktop/channel.ts)（默认开启）、[飞书](plugins/feishu/channel.ts)、[Discord](plugins/discord/channel.ts)（带按钮，点一下就回答案；`/task` 派活）、[钉钉 / 企微 / Slack / Discord 的文字 Webhook](plugins/webhook/templates.ts) | [说明](skills/museloop/SKILL.md#接一个通道) |
+| **通道**：去哪找你拍板 | [桌面通知](plugins/desktop/channel.ts)（默认开启）、[飞书](plugins/feishu/channel.ts)、[Discord](plugins/discord/channel.ts)（带按钮，点一下就回答案；斜杠命令派活，对话频道直接说话）、[钉钉 / 企微 / Slack / Discord 的文字 Webhook](plugins/webhook/templates.ts) | [说明](skills/museloop/SKILL.md#接一个通道) |
 | **交付**：把 CI/CD 也做成插件 | [`delivery`](plugins/delivery/delivery.ts) | [说明](skills/museloop/SKILL.md#交付流水线) |
 
 **实测情况：** Claude Code、Codex 和 ACP（官方 Codex ACP 适配器）跑通了多轮问答和跨进程会话续接；ZCode 跑通了提问、回答后接回原会话；[Agentica](https://github.com/shibing624/agentica) 1.6.1 用 `use: "acp"` 跑通了多轮问答和跨进程会话续接；飞书跑通了发送、按钮回调和卡片更新；Discord 跑通了发送和斜杠命令注册，按钮回填还没在真人点击下验过；四种 Webhook 模板只在本地模拟服务上验证过，GitLab Webhook 按官方文档的格式测试，没连过真实 GitLab。这些文字通道靠回答链接拍板，要把 `hub.publicUrl` 配成手机或电脑能打开的地址。
@@ -179,6 +179,15 @@ OpenClaw 的 `agent exec` 每次默认最多跑 600 秒，到点就算失败；�
 **交付流水线。** 配好交付规则后，给 GitHub PR 打上 `deliver` 标签后，它会自己跟进到上线：**审代码 → 等 CI → 合并 PR → 等部署 → 核对线上版本**。审查可以按写代码的 Agent 指定，也可以让多个项目共用一份策略。审查和交付配置只从 `dev` 读取，绝不在接单电脑上检出或运行 PR 里的代码；排队、并发和重试直接复用内核。
 
 **写自己的插件。** 从 [Agent](examples/plugins/hello-agent/agent.ts)、[通道](examples/plugins/hello-channel/channel.ts)、[事件](examples/plugins/hello-source/source.ts) 三个可运行的最小模板开始，见[插件开发说明](docs/plugins.md)。要让 Agent 操作网页，先看[浏览器接入](docs/plugins.md#浏览器接入)。命令行和 [MCP](skills/museloop/SKILL.md#mcp-与密钥撤销) 也能查看和回答卡片。
+
+## 在 Discord 里干活
+
+Discord 通道装好之后，手机上不用开终端：
+
+- `/task <一句话>` 把活派给 Agent；`/pending` 看还有哪些卡片等你拍板；`/status`、`/runs`、`/why`、`/rules` 看状态和历史；`/pause`、`/resume`、`/run` 控制中台。
+- 把频道标成对话频道（`~/.museloop/discord-projects.json` 里写 `"chat": true`），在里面发消息或 @bot 就是派活，Agent 的回答落回同一个频道。
+
+命令只注册在当前服务器，所以只出现一次；读消息要在开发者门户打开 Message Content Intent，并在 `config.json` 的通道项里写 `"readMessages": true`。谁能派活由 `rules.json` 的 `channels.discord.answerers` 决定。细节见[说明](skills/museloop/SKILL.md#接一个通道)。
 
 ## 内核的四个机制
 
