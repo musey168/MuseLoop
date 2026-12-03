@@ -216,25 +216,25 @@ test('bulk approve and bulk reject report counts in English', async (t) => {
 test('the next dialog after a reject prompt translates its own title again', async (t) => {
   const app = await loadApp({ lang: 'en' });
   t.after(app.close);
-  const prompt = app.evaluate(`afPrompt({title:'退回上游「开发实现」重做',titleData:true,message:'x',messageData:true})`);
+  const prompt = app.evaluate(`mlPrompt({title:'退回上游「开发实现」重做',titleData:true,message:'x',messageData:true})`);
   await new Promise(r => setTimeout(r, 20));
   assert.ok(app.document.querySelector('#confirmTitle').hasAttribute('data-i18n-data'));
   assert.ok(app.document.querySelector('#confirmPromptLabel').hasAttribute('data-i18n-data'));
   app.document.querySelector('#confirmCancelBtn').click();
   await prompt;
-  const confirm = app.evaluate(`afConfirm({title:'操作确认',message:'确定要继续吗？'})`);
+  const confirm = app.evaluate(`mlConfirm({title:'操作确认',message:'确定要继续吗？'})`);
   await new Promise(r => setTimeout(r, 20));
   assert.ok(!app.document.querySelector('#confirmTitle').hasAttribute('data-i18n-data'), 'title marker leaked into the next dialog');
   assert.ok(!app.document.querySelector('#confirmMessage').hasAttribute('data-i18n-data'), 'message marker leaked into the next dialog');
   app.document.querySelector('#confirmCancelBtn').click();
   await confirm;
   // A later prompt with its own label (or no titleData) translates that label normally.
-  const next = app.evaluate(`afPrompt({title:'重命名',label:'新名称'})`);
+  const next = app.evaluate(`mlPrompt({title:'重命名',label:'新名称'})`);
   await new Promise(r => setTimeout(r, 20));
   assert.ok(!app.document.querySelector('#confirmPromptLabel').hasAttribute('data-i18n-data'), 'label marker leaked into the next prompt');
   app.document.querySelector('#confirmCancelBtn').click();
   await next;
-  const own = app.evaluate(`afPrompt({title:'退回上游「开发实现」重做',titleData:true,label:'返工原因'})`);
+  const own = app.evaluate(`mlPrompt({title:'退回上游「开发实现」重做',titleData:true,label:'返工原因'})`);
   await new Promise(r => setTimeout(r, 20));
   assert.ok(app.document.querySelector('#confirmTitle').hasAttribute('data-i18n-data'));
   assert.ok(!app.document.querySelector('#confirmPromptLabel').hasAttribute('data-i18n-data'), 'an explicit label is not user data');

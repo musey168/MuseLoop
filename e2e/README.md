@@ -60,7 +60,7 @@ export MUSELOOP_E2E_MODEL_KEYS_FILE="$PWD/.local/e2e-model-keys.json"
 node e2e/setup-model-keys.mjs
 ```
 
-如果流水线已调用 `node e2e/setup-auth.mjs`，给该步骤传入相同的环境变量即可，它会先导入凭证再创建 LoopForge 测试 API Token。设置 `MUSELOOP_TEST_USER` 以选择 Token 对应的测试账号。远程测试平台使用 HTTPS。
+如果流水线已调用 `node e2e/setup-auth.mjs`，给该步骤传入相同的环境变量即可，它会先导入凭证再创建 MuseLoop 测试 API Token。设置 `MUSELOOP_TEST_USER` 以选择 Token 对应的测试账号。远程测试平台使用 HTTPS。
 
 - 未指定文件路径、文件为空或所有凭证值为空时跳过导入。空白字符串和 `null` 都按空值处理，对应的已有凭证会保留。显式指定的文件无法读取、配置错误、登录或保存失败时退出非零。
 - `gitToken` 保存到该测试账号的 `github.com` HTTPS Git 凭证。再次导入会更新同一条凭证。单独导入 Git Token 时可省略 `apiKeys`。测试部署需支持按主机保存 Git 凭证。

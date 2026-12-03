@@ -147,12 +147,12 @@ test('recommendations preview the actual change and show the server writeback ou
   assert.equal(row('partial').querySelector('[data-apply-eval]'), null);
 
   row('append').querySelector('details').open = true;
-  app.evaluate(`window.afConfirm = async () => false`);
+  app.evaluate(`window.mlConfirm = async () => false`);
   await row('append').querySelector('[data-apply-eval]').onclick();
   const calls = () => app.router.calls.filter(call => call.path.endsWith('/eval/apply'));
   assert.equal(calls().length, 0);
 
-  app.evaluate(`window.afConfirm = async (options) => { window.lastEvalConfirmation = options; return true; }`);
+  app.evaluate(`window.mlConfirm = async (options) => { window.lastEvalConfirmation = options; return true; }`);
   await row('append').querySelector('[data-apply-eval]').onclick();
   assert.match(app.window.lastEvalConfirmation.message, /角色 · 审查角色[\s\S]*项目的评测副本/);
   assert.deepEqual(calls()[0].body, { evalId: 'eval-1', recommendationIds: ['append'] });
@@ -189,7 +189,7 @@ test('recommendations whose targetId names a node show the LOOP or role the serv
   assert.match(row('retry').querySelector('.run-eval-target').textContent, /LOOP\s*交付流程/);
   assert.match(row('prompt').querySelector('.run-eval-target').textContent, /角色\s*审查角色/);
 
-  app.evaluate(`window.afConfirm = async (options) => { window.lastEvalConfirmation = options; return true; }`);
+  app.evaluate(`window.mlConfirm = async (options) => { window.lastEvalConfirmation = options; return true; }`);
   await row('retry').querySelector('[data-apply-eval]').onclick();
   assert.match(app.window.lastEvalConfirmation.message, /LOOP · 交付流程/);
 });
@@ -222,9 +222,9 @@ test('the gate preview translates its yes and no values without a dictionary ent
   }, 'agent.upsert_gate')`);
   const required = () => preview().fields.find(([label]) => label === '是否必需')[1];
   assert.equal(required(), '否');
-  app.evaluate('window.lfT = (_zh, en) => en');
+  app.evaluate('window.mlT = (_zh, en) => en');
   assert.equal(required(), 'No');
-  assert.equal(app.window.LF_I18N_EN['否'], undefined); // A typed 「否」 must not be rewritten.
+  assert.equal(app.window.ML_I18N_EN['否'], undefined); // A typed 「否」 must not be rewritten.
 });
 
 test('a LOOP trace detection record is titled with the LOOP wording', async (t) => {

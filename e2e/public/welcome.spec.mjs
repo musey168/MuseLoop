@@ -21,7 +21,7 @@ for(const variant of [
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.setViewportSize({width:variant.width,height:variant.height});
     await page.addInitScript(({lang,theme})=>{
-      localStorage.setItem('loopforge.lang',lang);
+      localStorage.setItem('museloop.lang',lang);
       localStorage.setItem('museloop.theme.v3',theme);
     },variant);
     await signInUnconfigured(page);
@@ -71,7 +71,7 @@ test('home starters prepare a question or open quick access without calling a mo
     await starter.click();
     await expect(project).toHaveAttribute('aria-expanded','true');
     await expect(input).toHaveValue('');
-    await frame.getByRole('listbox',{name:'项目'}).getByRole('option',{name:/LoopForge 体验项目/}).click();
+    await frame.getByRole('listbox',{name:'项目'}).getByRole('option',{name:/MuseLoop 体验项目/}).click();
     await expect(project).not.toHaveClass(/is-unset/);
   }
   await starter.click();
@@ -146,7 +146,7 @@ for(const variant of [
   test(`repository setup explains the missing token and aligns its checkbox: ${variant.name}`,async({page},info)=>{
     await page.setViewportSize({width:variant.width,height:variant.height});
     await page.addInitScript(({lang,theme})=>{
-      localStorage.setItem('loopforge.lang',lang);localStorage.setItem('museloop.theme.v3',theme);
+      localStorage.setItem('museloop.lang',lang);localStorage.setItem('museloop.theme.v3',theme);
     },variant);
     await signInUnconfigured(page);
     const identity=(await page.request.get('/api/auth/current').then(r=>r.json())).user;
@@ -178,7 +178,7 @@ for(const variant of [
       await expect(modal.locator('#repositoryCredentialHint')).toHaveAttribute('data-configured','false');
       if(variant.lang==='en')await expect(modal.locator('#repositoryCredentialHint')).not.toContainText(/[\u3400-\u9fff]/);
       await page.screenshot({path:info.outputPath(`repository-${variant.name}.png`)});
-      await modal.locator('[name="repoUrl"]').fill('https://github.com/example/loopforge-e2e-fixture');
+      await modal.locator('[name="repoUrl"]').fill('https://github.com/example/museloop-e2e-fixture');
       const saved=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/api/repositories');
       await modal.locator('button[type="submit"]').click();
       const response=await saved;expect(response.ok()).toBe(true);repositoryId=(await response.json()).id;

@@ -94,7 +94,7 @@ test('real script artifacts survive UI approval and execution continues',async({
   expect(telemetry.ok(),await telemetry.text()).toBe(true);
   const artifact=detail.artifacts.find(a=>a.name==='welcome');expect(artifact).toBeTruthy();
   const content=await page.request.get(`/api/runs/${run.id}/artifacts/${encodeURIComponent(artifact.id)}`);
-  expect(await content.text()).toContain('LoopForge');
+  expect(await content.text()).toContain('MuseLoop');
   await page.goto(`/#/runs/${encodeURIComponent(run.id)}`);
   await page.locator('[data-run-node="approve"]').click();
   const decision=page.locator('#runDetail .approval-callout.human');

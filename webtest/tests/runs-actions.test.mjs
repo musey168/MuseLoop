@@ -177,7 +177,7 @@ test('run helpers merge streams and format timing, output, logs, telemetry, and 
   `);
   await app.evaluate(`loadRunEval('run-x',false)`);
   assert.match(app.document.querySelector('[data-run-pane="eval"]').textContent, /Solid run/);
-  app.evaluate(`window.afConfirm=async()=>true`);
+  app.evaluate(`window.mlConfirm=async()=>true`);
   await app.evaluate(`applyRunEvalRec(state.activeRun,'rec-1')`);
   const applyCall = app.router.calls.find(c => c.path.endsWith('/eval/apply'));
   assert.deepEqual(applyCall.body.recommendationIds, ['rec-1']);
@@ -257,7 +257,7 @@ test('run helpers merge streams and format timing, output, logs, telemetry, and 
   app.document.querySelector('[data-preview-download]').click();
   await new Promise(resolve => setTimeout(resolve, 10));
   assert.equal(app.document.querySelector('[data-preview-download]').disabled, false);
-  app.evaluate(`window.afPrompt=async()=> 'https://new-api.example'`);
+  app.evaluate(`window.mlPrompt=async()=> 'https://new-api.example'`);
   await app.evaluate(`editPreviewBackend(state.activeRun)`);
   assert.equal(app.evaluate(`state.runPreview.backendUrl`), 'https://new-api.example');
   assert.equal(await app.evaluate(`resolvePreviewSessionURL('https://preview.example/probe')`), 'https://preview.example/probe');

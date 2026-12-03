@@ -35,14 +35,14 @@ function load({ workflows = [], projectId = 'p1', elements = {}, groups = [], ag
     state: { workflow: null, data: { workflows, agents: [], executors: [], projects: [], sandboxes: [] }, projectFilter: projectId },
     $: () => null, $$: () => [],
     toast: m => toasts.push(m),
-    // flow-palette.js renders its empty state through the page's lfT i18n
-    // helper (window.lfT in the browser); stub it with the default Chinese
+    // flow-palette.js renders its empty state through the page's mlT i18n
+    // helper (window.mlT in the browser); stub it with the default Chinese
     // text the assertions below expect.
-    window: { lfT: zh => zh },
+    window: { mlT: zh => zh },
     uid: p => `${p}-${Math.random().toString(36).slice(2, 8)}`,
     clone: v => JSON.parse(JSON.stringify(v)),
     escapeHTML: v => String(v ?? ''),
-    afConfirm: async () => true,
+    mlConfirm: async () => true,
     catalogForeign: pid => !!pid && pid !== projectId,
     catalogGeneric: wf => !!wf?.generic,
     catalogVisible: () => true,

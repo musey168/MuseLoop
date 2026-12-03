@@ -243,7 +243,7 @@ function useElementPicker(frameRef, loads) {
     }
     setError("");
     const cursor = doc.createElement("style");
-    cursor.setAttribute("data-af-pick", "");
+    cursor.setAttribute("data-ml-pick", "");
     cursor.textContent = "*{cursor:crosshair!important}";
     (doc.head || doc.documentElement).appendChild(cursor);
     const target = (event) => {

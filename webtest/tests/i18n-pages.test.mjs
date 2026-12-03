@@ -64,32 +64,32 @@ test('English mode translates the copy on knowledge, bots, schedules, evolution,
   t.after(() => window.close());
   for (const [page, strings] of Object.entries(COPY)) {
     for (const text of strings) {
-      assert.doesNotMatch(window.lfTranslate(text), HAN, `${page}: ${text}`);
+      assert.doesNotMatch(window.mlTranslate(text), HAN, `${page}: ${text}`);
     }
   }
-  assert.equal(window.lfTranslate('总览'), 'Overview');
-  assert.equal(window.lfTranslate('还没有接入个人知识库连接器'), 'No personal knowledge connectors yet');
-  assert.equal(window.lfTranslate('已配置 · 留空则不改'), 'Configured · leave blank to keep');
-  assert.equal(window.lfTranslate('最近 1 次 · 一次成功，未发现异常'), 'Last run · all succeeded, no anomalies');
-  assert.equal(window.lfTranslate('最近 1 次 · 节点打回返工、评测得分偏低'), 'Last run · Node rework, Low evaluation score');
-  assert.equal(window.lfTranslate('可选强度'), 'Effort (optional)');
-  assert.equal(window.lfTranslate('一次成功'), 'First-pass success');
-  assert.equal(window.lfTranslate('使用 该 CLI 自带的模型'), "Use this CLI's built-in models");
+  assert.equal(window.mlTranslate('总览'), 'Overview');
+  assert.equal(window.mlTranslate('还没有接入个人知识库连接器'), 'No personal knowledge connectors yet');
+  assert.equal(window.mlTranslate('已配置 · 留空则不改'), 'Configured · leave blank to keep');
+  assert.equal(window.mlTranslate('最近 1 次 · 一次成功，未发现异常'), 'Last run · all succeeded, no anomalies');
+  assert.equal(window.mlTranslate('最近 1 次 · 节点打回返工、评测得分偏低'), 'Last run · Node rework, Low evaluation score');
+  assert.equal(window.mlTranslate('可选强度'), 'Effort (optional)');
+  assert.equal(window.mlTranslate('一次成功'), 'First-pass success');
+  assert.equal(window.mlTranslate('使用 该 CLI 自带的模型'), "Use this CLI's built-in models");
 });
 
 test('English mode pluralises the counts these pages render', async (t) => {
   const window = await englishPage();
   t.after(() => window.close());
-  assert.equal(window.lfTranslate('0 个任务'), '0 tasks');
-  assert.equal(window.lfTranslate('1 个任务'), '1 task');
-  assert.equal(window.lfTranslate('1 个模型'), '1 model');
-  assert.equal(window.lfTranslate('3 个自定义模型'), '3 custom models');
-  assert.equal(window.lfTranslate('每 10 次'), 'Every 10 runs');
-  assert.equal(window.lfTranslate('每 1 次'), 'Every 1 run');
+  assert.equal(window.mlTranslate('0 个任务'), '0 tasks');
+  assert.equal(window.mlTranslate('1 个任务'), '1 task');
+  assert.equal(window.mlTranslate('1 个模型'), '1 model');
+  assert.equal(window.mlTranslate('3 个自定义模型'), '3 custom models');
+  assert.equal(window.mlTranslate('每 10 次'), 'Every 10 runs');
+  assert.equal(window.mlTranslate('每 1 次'), 'Every 1 run');
   // The "共 N 个" rule must not eat the counter: the noun keeps its own plural.
-  assert.equal(window.lfTranslate('共 3 个任务'), '3 tasks');
-  assert.equal(window.lfTranslate('共 1 个任务'), '1 task');
-  assert.equal(window.lfTranslate('共 2 个模型'), '2 models');
+  assert.equal(window.mlTranslate('共 3 个任务'), '3 tasks');
+  assert.equal(window.mlTranslate('共 1 个任务'), '1 task');
+  assert.equal(window.mlTranslate('共 2 个模型'), '2 models');
 });
 
 // Names people type (projects, LOOPs, bots) can hold the same counted phrases.
@@ -101,7 +101,7 @@ test('English mode keeps counted phrases inside user-typed names', async (t) => 
     '每 3 次发版 2 个模型', '每 2 次重试的修复 LOOP（3 个模型）', '值班 3 个任务提醒',
     '拆分 5 个任务并重试', '回归 3 个模型', '我的 2 个自定义模型',
   ]) {
-    assert.equal(window.lfTranslate(name), name, name);
+    assert.equal(window.mlTranslate(name), name, name);
   }
   // The DOM pass covers text nodes and labels such as a bot row's "编辑 <name>" button.
   const host = window.document.createElement('div');
@@ -112,14 +112,14 @@ test('English mode keeps counted phrases inside user-typed names', async (t) => 
   assert.equal(host.querySelector('span').getAttribute('title'), '每 2 次重试的修复 LOOP（3 个模型）');
   assert.equal(host.querySelector('b').textContent, '值班 3 个任务提醒');
   // Counts set apart by non-Chinese separators are still UI copy.
-  assert.equal(window.lfTranslate('https://open.bigmodel.cn/api/paas/v4 · Chat Completions · 2 个自定义模型'), 'https://open.bigmodel.cn/api/paas/v4 · Chat Completions · 2 custom models');
-  assert.equal(window.lfTranslate('LOOP 评测 · 每 5 次').endsWith('Every 5 runs'), true);
+  assert.equal(window.mlTranslate('https://open.bigmodel.cn/api/paas/v4 · Chat Completions · 2 个自定义模型'), 'https://open.bigmodel.cn/api/paas/v4 · Chat Completions · 2 custom models');
+  assert.equal(window.mlTranslate('LOOP 评测 · 每 5 次').endsWith('Every 5 runs'), true);
 });
 
 test('English mode translates a run cancelled before it starts', async (t) => {
   const window = await englishPage();
   t.after(() => window.close());
-  assert.equal(window.lfTranslate('已取消排队'), 'Removed from queue');
+  assert.equal(window.mlTranslate('已取消排队'), 'Removed from queue');
 });
 
 test('English mode translates the queued run detail and its cancel confirmation', async (t) => {
@@ -135,7 +135,7 @@ test('English mode translates the queued run detail and its cancel confirmation'
   const confirm = runs.match(/r\.status==='queued'\?'([^']+)'/)?.[1] || '';
   assert.ok(confirm.startsWith('确定取消排队'), 'queued cancel confirmation moved; update this test');
   for (const text of ['取消排队', confirm, heading, ...notes.map(note => note + tail)]) {
-    const english = window.lfTranslate(text);
+    const english = window.mlTranslate(text);
     assert.doesNotMatch(english, HAN, `${text} -> ${english}`);
   }
 });

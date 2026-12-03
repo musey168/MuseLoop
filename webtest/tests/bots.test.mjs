@@ -271,7 +271,7 @@ test('dingtalk notification recipient is saved after a trial and pending deliver
     return { ...bot, configVersion: 5, target: { ...member, verifiedAt: '2026-11-19T03:00:00Z' } };
   });
   app.router.post('/api/notification-deliveries/d-unknown/confirm', {});
-  app.evaluate(`afConfirm=()=>Promise.resolve(true);botUI.projectId=state.projectFilter;botUI.items=[${JSON.stringify(bot)}];botUI.loading=false;renderBots();botOpenEditor(botUI.items[0])`);
+  app.evaluate(`mlConfirm=()=>Promise.resolve(true);botUI.projectId=state.projectFilter;botUI.items=[${JSON.stringify(bot)}];botUI.loading=false;renderBots();botOpenEditor(botUI.items[0])`);
   await settle(4);
   app.evaluate(`botGoStep(3)`);
   await settle(4);
@@ -317,7 +317,7 @@ test('expired dingtalk replies offer a proactive resend only for verified sender
   });
   app.router.post('/api/bot-interactions/i-ready/push-resend', { id: 'i-ready', status: 'ready', sendRoute: 'push' });
   app.router.post('/api/notification-bots/bot-dt/targets/verify', { id: 'staff-2', verifiedAt: '2026-11-19T04:00:00Z' });
-  app.evaluate(`afConfirm=()=>Promise.resolve(true);botUI.projectId=state.projectFilter;botUI.items=[${JSON.stringify(bot)}];botUI.loading=false;botUI.tab='records';botUI.recordsTab='interactions';botUI.interactionBotId='bot-dt';renderBots()`);
+  app.evaluate(`mlConfirm=()=>Promise.resolve(true);botUI.projectId=state.projectFilter;botUI.items=[${JSON.stringify(bot)}];botUI.loading=false;botUI.tab='records';botUI.recordsTab='interactions';botUI.interactionBotId='bot-dt';renderBots()`);
   await app.evaluate(`loadBotInteractions()`);
   await settle(4);
   const host = app.document.querySelector('#botsContent');

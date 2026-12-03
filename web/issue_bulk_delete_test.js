@@ -24,7 +24,7 @@ function setup(items, options = {}) {
     issueDeletionContextHTML:() => '', bindIssueDeletionContext:() => {},
     filteredIssues:() => state.data.issues.filter(i => !state.projectFilter || i.projectId === state.projectFilter),
     toast:(...args) => notices.push(args),
-    afConfirm:async opts => {calls.push(['confirm',opts]);return options.confirm !== false;},
+    mlConfirm:async opts => {calls.push(['confirm',opts]);return options.confirm !== false;},
     api:async (path,opts) => {calls.push([path,opts.method]);if(options.fail?.(path)) throw new Error('<conflict>');},
     refreshRuns:async () => calls.push(['refresh']), closeIssueDrawer:() => calls.push(['close'])};
   vm.createContext(c);
@@ -147,7 +147,7 @@ const deletes = f => f.calls.filter(call => call[1] === 'DELETE');
   // Lock submission during confirmation; a changed scope requires a fresh selection.
   f = setup([issue('a')]);select(f,'a');
   let resolveConfirm;
-  f.c.afConfirm = () => new Promise(resolve => {resolveConfirm=resolve;});
+  f.c.mlConfirm = () => new Promise(resolve => {resolveConfirm=resolve;});
   const pending = f.c.deleteSelectedIssues();
   assert.equal(f.state.issueBulkDeleting,true);
   f.c.setIssueSelectionMode(false);

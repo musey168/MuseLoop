@@ -108,7 +108,7 @@ async function deleteSelectedIssues(){
   renderIssues();
   try{
     const action=forceIDs.size?'确认强制删除':'确认删除';
-    if(!await afConfirm({title:'批量删除需求',message:`确定删除选中的 ${issues.length} 条需求（${names}）？${forceNotice}${issueDeletionWarning(forceIDs.size>0,external)}`,danger:true,confirmText:`${action} ${issues.length} 条需求`}))return;
+    if(!await mlConfirm({title:'批量删除需求',message:`确定删除选中的 ${issues.length} 条需求（${names}）？${forceNotice}${issueDeletionWarning(forceIDs.size>0,external)}`,danger:true,confirmText:`${action} ${issues.length} 条需求`}))return;
     if(scope!==issueSelectionFilterKey())return toast('筛选条件已变化，请重新选择需求','info');
     const result={deleted:0,failures:[]};
     state.issueBulkDeleteResult=result;

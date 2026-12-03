@@ -17,7 +17,7 @@ function source(name) {
 }
 function load(context, names) {
   // The page copy is Chinese unless i18n.js switched the page to English.
-  if (!('lfT' in context)) context.lfT = zh => zh;
+  if (!('mlT' in context)) context.mlT = zh => zh;
   vm.createContext(context);
   for (const name of names) vm.runInContext(source(name), context);
   return context;
@@ -61,7 +61,7 @@ async function main() {
   assert.equal(control.state.activeRun.status,'queued');assert.equal(control.state.activeRun.pauseRequested,false);
   assert.equal(control.state.issueDetailData.run.status,'queued');assert.equal(control.state.data.runs[0].admissionState,'queued');assert.match(messages[0],/排队/);
   const count=calls.length;
-  control.afConfirm=()=>{throw new Error('queued must not confirm')};
+  control.mlConfirm=()=>{throw new Error('queued must not confirm')};
   load(control,['pauseRun','retryWaitingNode','approveRun','rejectRun','passFailedNode','deleteRun']);
   for (const name of ['pauseRun','resumePausedRun','retryWaitingNode','approveRun','rejectRun','passFailedNode','deleteRun']) await control[name](run.id,'n');
   assert.equal(calls.length,count);

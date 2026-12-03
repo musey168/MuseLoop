@@ -114,8 +114,8 @@ test("a conversation still called 新对话 is product copy, a title someone gav
 });
 
 test("the missing CLI notice keeps the CLI name and spaces both sentences", () => {
-  expect(window.lfTranslate("保存 未安装在平台服务器上。请联系管理员安装。")).toBe(
+  expect(window.mlTranslate("保存 未安装在平台服务器上。请联系管理员安装。")).toBe(
     "保存 is not installed on the platform server. Ask an administrator to install it.",
   );
-  expect(window.lfTranslate("保存 未安装在平台服务器上。")).toBe("保存 is not installed on the platform server.");
+  expect(window.mlTranslate("保存 未安装在平台服务器上。")).toBe("保存 is not installed on the platform server.");
 });

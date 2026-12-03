@@ -24,7 +24,7 @@ async function renderGitSSHMissingHint(element, remote) {
     const keys = await loadGitSSHKeys();
     if (element.sshHintVersion !== version || state.currentUser?.id !== userId) return;
     if (keys.some(key => globalThis.MuseLoopGitSSHHost(key.host) === remote.host)) return;
-    element.textContent = window.lfT?.(
+    element.textContent = window.mlT?.(
       `尚未配置 ${remote.host} 的 SSH 密钥，可稍后在「个人配置 → Git SSH 密钥」添加。`,
       `No SSH key configured for ${remote.host}. You can add one later in Personal settings → Git SSH keys.`,
     ) || `尚未配置 ${remote.host} 的 SSH 密钥，可稍后在「个人配置 → Git SSH 密钥」添加。`;

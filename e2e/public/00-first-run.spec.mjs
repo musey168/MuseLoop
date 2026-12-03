@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import fs from 'node:fs';
 import {password, appReady, chat, composer, openHome, openExecutorSetup} from './helpers.mjs';
 
-// A brand-new installation, seen by someone who has never used LoopForge:
+// A brand-new installation, seen by someone who has never used MuseLoop:
 // first visit creates the administrator, the home page explains what to do
 // next, and a teammate can sign up on their own. Runs only against an empty
 // database because it consumes the one-time administrator setup.

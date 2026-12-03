@@ -277,7 +277,7 @@ test('a failed script override requires opening advanced recovery and confirming
   app.router.post('/api/runs/run-script-recovery/pass',{ok:true});
   app.evaluate(`switchView('runs');showRunDetail('run-script-recovery');
     var overrideConfirmed=false,overrideDialog=null;
-    afConfirm=async options=>{overrideDialog=options;return overrideConfirmed}`);
+    mlConfirm=async options=>{overrideDialog=options;return overrideConfirmed}`);
   await settle(8);
   const host=app.document.querySelector('#runDetail');
   assert.equal(host.querySelector('.run-detail-header [data-pass-node], [data-approve]'),null);

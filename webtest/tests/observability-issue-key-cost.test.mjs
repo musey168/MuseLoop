@@ -62,7 +62,7 @@ test('overview cost card keeps the recognised amount when only some runs are unp
   assert.equal(cost(), '未识别', 'nothing recognised is still shown as unknown');
   app.evaluate(`state.analytics.summary.totalCostCny=1.5;state.analytics.summary.costUnknownRuns=0;renderObservability()`); await settle(3);
   assert.equal(cost(), '¥1.50');
-  assert.equal(app.evaluate(`window.lfT=(zh,en)=>en;obsDashboardCostText({cost:2.13,costKnown:false})`), '¥2.13 (partially unrecognized)');
+  assert.equal(app.evaluate(`window.mlT=(zh,en)=>en;obsDashboardCostText({cost:2.13,costKnown:false})`), '¥2.13 (partially unrecognized)');
   assert.equal(app.evaluate(`obsDashboardCostText({cost:0,costKnown:false})`), 'Unknown');
   app.evaluate(`state.analytics.summary={};renderObservability()`); await settle(3);
   assert.equal(cost(), '—');

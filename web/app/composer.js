@@ -130,14 +130,14 @@ function renderReqWorkflowPreview(){
   const repositories=reqProjectRepositories(),selected=selectedReqRepositoryIds();
   const checks=selected.length?selected:[''];
   const artifacts=sopDeclaredArtifacts(workflow);
-  host.innerHTML=`<h3>${lfT('流程步骤','Workflow steps')}</h3>${workflowStepsHTML(workflow)}
-    <h3>${lfT('已声明产物','Declared artifacts')}</h3>
-    ${artifacts.length?`<ul>${artifacts.map(({name})=>`<li>${escapeHTML(name)}</li>`).join('')}</ul>`:`<p>${lfT('所选流程没有显式声明产物。','This workflow has no declared artifacts.')}</p>`}
+  host.innerHTML=`<h3>${mlT('流程步骤','Workflow steps')}</h3>${workflowStepsHTML(workflow)}
+    <h3>${mlT('已声明产物','Declared artifacts')}</h3>
+    ${artifacts.length?`<ul>${artifacts.map(({name})=>`<li>${escapeHTML(name)}</li>`).join('')}</ul>`:`<p>${mlT('所选流程没有显式声明产物。','This workflow has no declared artifacts.')}</p>`}
     ${checks.map(()=>'<div class="sop-readiness req-workflow-check" data-req-workflow-check></div>').join('')}`;
   host.querySelectorAll('[data-req-workflow-check]').forEach((check,index)=>{
     const repositoryId=checks[index];
     const repo=repositories.find(item=>item.id===repositoryId);
-    const heading=checks.length>1?lfT(`运行条件 · ${repo?.name||repositoryId}`,`Run requirements · ${repo?.name||repositoryId}`):undefined;
+    const heading=checks.length>1?mlT(`运行条件 · ${repo?.name||repositoryId}`,`Run requirements · ${repo?.name||repositoryId}`):undefined;
     void renderWorkflowStartPreflight(check,workflow,{projectId:state.projectFilter,repositoryId,hideSteps:true,heading});
   });
 }

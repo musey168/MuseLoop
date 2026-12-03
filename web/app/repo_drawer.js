@@ -46,10 +46,10 @@ function fillRepoBranchExecutors(form,selected=''){
   const executors=(state.data.executors||[]).filter(executor=>executor.kind);
   const usable=executors.filter(executor=>executorConfigured(executor.id));
   const icon=executor=>window.MuseLoopAssistantModels.cliIcon(executor.kind);
-  const options=[new Option(usable.length||selected?lfT('选择 CLI','Choose a CLI'):executorModelCatalogRequest?lfT('检查配置中…','Checking configuration…'):lfT('无可用 CLI，请先在个人配置中配置','No configured CLI. Configure one in Settings.'),'')];
+  const options=[new Option(usable.length||selected?mlT('选择 CLI','Choose a CLI'):executorModelCatalogRequest?mlT('检查配置中…','Checking configuration…'):mlT('无可用 CLI，请先在个人配置中配置','No configured CLI. Configure one in Settings.'),'')];
   if(selected&&!usable.some(executor=>executor.id===selected)){
     const saved=executors.find(executor=>executor.id===selected);
-    const status=executorModelCatalogRequest?lfT('检查配置中','checking'):lfT('未配置','not configured');
+    const status=executorModelCatalogRequest?mlT('检查配置中','checking'):mlT('未配置','not configured');
     const option=repoBranchOption(selected,`${saved?.name||selected}（${status}）`,saved?icon(saved):'');
     option.disabled=true;
     options.push(option);
@@ -64,10 +64,10 @@ function fillRepoBranchModels(form,model='',custom=false){
   const items=(executorModelCatalogs()[executor]?.models||[]).filter(item=>catalog.concreteModelId(item.id));
   const listed=items.some(item=>item.id===model);
   choice.replaceChildren(
-    new Option(lfT('选择模型','Choose a model'),''),
+    new Option(mlT('选择模型','Choose a model'),''),
     ...items.map(item=>repoBranchOption(item.id,item.name||item.id,catalog.modelIcon(item))),
   );
-  if(executor)choice.add(new Option(lfT('手动输入模型 ID…','Enter a model ID…'),AGENT_CUSTOM_MODEL));
+  if(executor)choice.add(new Option(mlT('手动输入模型 ID…','Enter a model ID…'),AGENT_CUSTOM_MODEL));
   const manual=!!executor&&(custom||!!model&&!listed);
   choice.disabled=!executor;
   choice.value=manual?AGENT_CUSTOM_MODEL:listed?model:'';
@@ -127,8 +127,8 @@ function openRepoDrawer(repoId=''){
   const sandbox=f.elements.preferredSandboxId;
   const available=(state.data.sandboxes||[]).filter(profile=>(profile.shared||profile.projectId===projectId)&&['local','native','seatbelt','bwrap'].includes(profile.driver));
   const preferred=repo?.preferredSandboxId||'';
-  sandbox.innerHTML=`<option value="">${lfT('跟随 LOOP 的设置','Use the LOOP setting')}</option>`+available.map(profile=>`<option value="${escapeHTML(profile.id)}" data-i18n-skip>${escapeHTML(profile.name||profile.id)}</option>`).join('');
-  if(preferred&&!available.some(profile=>profile.id===preferred))sandbox.insertAdjacentHTML('beforeend',`<option value="${escapeHTML(preferred)}">${escapeHTML(lfT(`已不可用 · ${preferred}`,`Unavailable · ${preferred}`))}</option>`);
+  sandbox.innerHTML=`<option value="">${mlT('跟随 LOOP 的设置','Use the LOOP setting')}</option>`+available.map(profile=>`<option value="${escapeHTML(profile.id)}" data-i18n-skip>${escapeHTML(profile.name||profile.id)}</option>`).join('');
+  if(preferred&&!available.some(profile=>profile.id===preferred))sandbox.insertAdjacentHTML('beforeend',`<option value="${escapeHTML(preferred)}">${escapeHTML(mlT(`已不可用 · ${preferred}`,`Unavailable · ${preferred}`))}</option>`);
   sandbox.value=preferred;
   fillRepoBranchNaming(f,repo?.workBranchNaming);
   f.elements.localPath.value=repo?.localPath||'';
@@ -189,12 +189,12 @@ async function saveRepoDrawer(e){
     return toast('请输入自定义前缀，或选择无前缀','warn');
   }
   if(payload.workBranchNaming.mode==='ai'&&(!payload.workBranchNaming.executorId||!payload.workBranchNaming.model)){
-    return toast(lfT('请选择 AI 分支命名的 CLI 和模型','Choose the CLI and model for AI branch naming'),'warn');
+    return toast(mlT('请选择 AI 分支命名的 CLI 和模型','Choose the CLI and model for AI branch naming'),'warn');
   }
   const branchExecutor=payload.workBranchNaming.executorId;
   if(payload.workBranchNaming.mode==='ai'&&branchExecutor!==repoDrawerState.branchExecutorId&&!executorConfigured(branchExecutor)){
     f.elements.workBranchExecutorId.focus();
-    return toast(executorModelCatalogRequest?lfT('正在检查执行器配置，请稍后再试','Checking executor configuration, try again shortly'):lfT('请选用已配置的 CLI','Choose a configured CLI'),'warn');
+    return toast(executorModelCatalogRequest?mlT('正在检查执行器配置，请稍后再试','Checking executor configuration, try again shortly'):mlT('请选用已配置的 CLI','Choose a configured CLI'),'warn');
   }
   repoDrawerState.saving=true;$('#repoDrawerSave').disabled=true;
   try{

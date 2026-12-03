@@ -43,7 +43,7 @@ function projectWizardDirty(){
 }
 function projectWizardConfirmDiscard(message){
   if(!projectWizardDirty())return Promise.resolve(true);
-  return afConfirm({title:'放弃未保存的修改？',message,danger:true,confirmText:'放弃修改',cancelText:'继续编辑'});
+  return mlConfirm({title:'放弃未保存的修改？',message,danger:true,confirmText:'放弃修改',cancelText:'继续编辑'});
 }
 function projectWizardMark(step,done){
   const w=projectWizard;
@@ -124,7 +124,7 @@ async function projectWizardRemoveRepo(repoId){
   const w=projectWizard,project=projectWizardProject(),repo=projectWizardRepos().find(r=>r.id===repoId);
   if(!w||w.saving||!project||!repo)return false;
   const name=repo.name||repo.gongfengProjectId||repo.id,isDefault=project.defaultRepositoryId===repo.id;
-  const confirmed=await afConfirm({title:'移除仓库',message:`确定移除仓库「${name}」吗？${isDefault?'\n\n这是当前的默认仓库，移除后会把剩余的第一个仓库设为默认。':''}`,danger:true,confirmText:'移除',cancelText:'取消'});
+  const confirmed=await mlConfirm({title:'移除仓库',message:`确定移除仓库「${name}」吗？${isDefault?'\n\n这是当前的默认仓库，移除后会把剩余的第一个仓库设为默认。':''}`,danger:true,confirmText:'移除',cancelText:'取消'});
   if(!confirmed||projectWizard!==w)return false;
   let notice=`已移除仓库「${name}」`,tone='ok';
   const ok=await projectWizardRequest(async()=>{
@@ -433,7 +433,7 @@ function projectWizardFocusables(host){
   return [...host.querySelectorAll('button:not([disabled]),input:not([type="hidden"]):not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]')].filter(el=>el.offsetParent!==null&&!el.closest('[hidden]'));
 }
 // Capture phase: an open user picker keeps Escape, and the global handler in app.js (which drops
-// .open from the topmost modal without settling afConfirm) must not see the keys handled here.
+// .open from the topmost modal without settling mlConfirm) must not see the keys handled here.
 document.addEventListener('keydown',e=>{
   const w=projectWizard,host=$('#projectWizard');if(!w||!host)return;
   if($('#confirmModal')?.classList.contains('open')){

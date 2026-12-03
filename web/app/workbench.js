@@ -185,7 +185,7 @@ function credentialCatalogError(models){
     if(seen.has(id))return {index,field:'id',error:`模型 ID「${id}」重复`};
     if([...name].length>64)return {index,field:'name',error:'显示名称不能超过 64 个字符'};
     if(model.contextWindow!=null&&(!Number.isInteger(model.contextWindow)||model.contextWindow<1||model.contextWindow>100000000)){
-      return {index,field:'contextWindow',error:lfT('上下文大小须为 1 到 100,000,000 之间的整数。','Context size must be a whole number between 1 and 100,000,000.')};
+      return {index,field:'contextWindow',error:mlT('上下文大小须为 1 到 100,000,000 之间的整数。','Context size must be a whole number between 1 and 100,000,000.')};
     }
     seen.add(id);
   }
@@ -230,7 +230,7 @@ function refreshCredentialCatalogEfforts(catalog){
 }
 function credentialCatalogRowHTML(model={},engine='',contextWindow=engine==='codex'){
   const metadata=` data-catalog-metadata="${escapeHTML(JSON.stringify(credentialCatalogModels([model])[0]||{}))}"`;
-  const context=contextWindow?`<label class="credential-catalog-context">${lfT('上下文大小（Token）','Context size (tokens)')}<input type="number" class="credential-mono" min="1" max="100000000" step="1" data-catalog-field="contextWindow" value="${escapeHTML(model.contextWindow??'')}" placeholder="${lfT('Codex 默认','Codex default')}"></label>`:'';
+  const context=contextWindow?`<label class="credential-catalog-context">${mlT('上下文大小（Token）','Context size (tokens)')}<input type="number" class="credential-mono" min="1" max="100000000" step="1" data-catalog-field="contextWindow" value="${escapeHTML(model.contextWindow??'')}" placeholder="${mlT('Codex 默认','Codex default')}"></label>`:'';
   return `<li class="credential-catalog-row" data-catalog-row${metadata}><button type="button" class="credential-catalog-grip" data-catalog-grip aria-label="拖动排序，也可以按 ↑ ↓ 移动">${credentialGlyph('grip',14)}</button><span class="credential-input is-plain"><input class="credential-mono" data-catalog-field="id" value="${escapeHTML(model.id||'')}" placeholder="模型 ID，如 gpt-5.5" aria-label="模型 ID" autocomplete="off" spellcheck="false"></span><span class="credential-input is-plain"><input data-catalog-field="name" value="${escapeHTML(model.name||'')}" placeholder="显示名称（可选）" aria-label="显示名称" autocomplete="off"></span><button type="button" class="credential-btn ghost icon danger credential-ink" data-catalog-act="remove" aria-label="移除模型">${credentialGlyph('trash',14)}</button>${credentialCatalogEffortHTML(model,engine)}${context}</li>`;
 }
 function credentialCatalogCopy(mode,kind){
@@ -419,11 +419,11 @@ async function probeCredentialCatalog(row,catalog,button,connectOnly=false){
   if(connectOnly){
     const tone=result?.connected?'ok':result?.error?'err':'warn';
     const detail=result?.connected
-      ?`${lfT('连接成功','Connected')} · ${Math.round(performance.now()-started)} ms${result.error?` · ${result.error}`:''}`
+      ?`${mlT('连接成功','Connected')} · ${Math.round(performance.now()-started)} ms${result.error?` · ${result.error}`:''}`
       :result?.error||'此执行器可读取模型目录，请发起一次对话验证模型服务。';
-    const checkSource=result?.code==='credential_rejected'?`<button type="button" class="credential-btn ghost credential-ink" data-catalog-act="credential-source">${extra?.value.trim()?lfT('检查网关','Check gateway'):lfT('检查签发站点','Check issuing site')}</button>`:'';
+    const checkSource=result?.code==='credential_rejected'?`<button type="button" class="credential-btn ghost credential-ink" data-catalog-act="credential-source">${extra?.value.trim()?mlT('检查网关','Check gateway'):mlT('检查签发站点','Check issuing site')}</button>`:'';
     const actions=result?.error&&kind.key==='codeBuddyApiKey'
-      ?`${checkSource}<button type="button" class="credential-btn secondary credential-ink" data-catalog-act="connection">${lfT('重试连接','Retry connection')}</button>`:'';
+      ?`${checkSource}<button type="button" class="credential-btn secondary credential-ink" data-catalog-act="connection">${mlT('重试连接','Retry connection')}</button>`:'';
     panel.innerHTML=`<div class="credential-catalog-probe-fail"><p class="credential-vline is-${tone}" role="status">${escapeHTML(detail)}</p><div>${actions}<button type="button" class="credential-btn ghost credential-ink" data-catalog-act="probe-close">关闭</button></div></div>`;
     return;
   }
@@ -565,13 +565,13 @@ function credentialExtraLabel(kind,value){
   return String(value||'').trim()||(kind.extra.url?'官方地址':kind.extra.fallback||'');
 }
 function codeBuddyEnvironmentHintHTML(selected,stored=''){
-  if(selected===CODEBUDDY_SITE_UNSELECTED)return escapeHTML(lfT('选择签发 Key 的站点。使用自定义网关时可直接填写 Base URL。','Choose the site that issued the key. For a custom gateway, enter its Base URL.'));
+  if(selected===CODEBUDDY_SITE_UNSELECTED)return escapeHTML(mlT('选择签发 Key 的站点。使用自定义网关时可直接填写 Base URL。','Choose the site that issued the key. For a custom gateway, enter its Base URL.'));
   const raw=String(stored||'').trim(),legacy=codeBuddyEnvironmentLegacy(raw)?`原来填写的「${raw}」无法识别，CodeBuddy 实际按国际站连接，点保存改为上面选择的环境。`:'';
   return `${escapeHTML(legacy)}Key 只能在创建它的站点使用 · <a href="${escapeHTML(codeBuddyKeyURL(selected))}" target="_blank" rel="noopener noreferrer" data-credential-key-link>${escapeHTML(codeBuddyKeyLinkLabel(selected))} ↗</a>`;
 }
 function credentialSelectFieldHTML(kind,stored,note=''){
   const selected=credentialExtraValue(kind,stored);
-  const placeholder=selected===CODEBUDDY_SITE_UNSELECTED?`<option value="${CODEBUDDY_SITE_UNSELECTED}" disabled selected>${lfT('请选择签发站点','Choose issuing site')}</option>`:'';
+  const placeholder=selected===CODEBUDDY_SITE_UNSELECTED?`<option value="${CODEBUDDY_SITE_UNSELECTED}" disabled selected>${mlT('请选择签发站点','Choose issuing site')}</option>`:'';
   const options=placeholder+kind.extra.options.map(option=>`<option value="${escapeHTML(option.value)}"${option.value===selected?' selected':''}>${escapeHTML(option.label)} · ${escapeHTML(option.site)}</option>`).join('');
   return `<label class="credential-field"><span>${escapeHTML(kind.extra.label)}${note?`<em>${escapeHTML(note)}</em>`:''}</span><div class="credential-input is-plain is-select"><select name="extra">${options}</select></div><small class="credential-env-hint" data-credential-env-hint>${codeBuddyEnvironmentHintHTML(selected,stored)}</small></label>`;
 }
@@ -787,7 +787,7 @@ function credentialGroupHTML(group,user){
   return `<section class="credential-group" data-credential-group="${group.id}" aria-labelledby="credential-group-${group.id}">
     <header class="credential-group-title">
       <h2 id="credential-group-${group.id}" class="credential-group-heading">${group.name}</h2>
-      <p class="credential-group-note">${git?(scope?lfT('按仓库地址的协议、主机和端口匹配','Matches the protocol, host, and port of your repository URL'):lfT('访问私有仓库或推送代码时，配置该仓库对应的授权。','Set up authorization for a repository when you need private access or to push code.')):lfT('先选一个可用的执行器。可填写 API Key、在执行机器上登录，或使用管理员开放的共享 CodeBuddy 模型。','Start with one executor. Use an API key, sign in on a runner, or select a shared CodeBuddy model if an administrator has enabled one.')}</p>
+      <p class="credential-group-note">${git?(scope?mlT('按仓库地址的协议、主机和端口匹配','Matches the protocol, host, and port of your repository URL'):mlT('访问私有仓库或推送代码时，配置该仓库对应的授权。','Set up authorization for a repository when you need private access or to push code.')):mlT('先选一个可用的执行器。可填写 API Key、在执行机器上登录，或使用管理员开放的共享 CodeBuddy 模型。','Start with one executor. Use an API key, sign in on a runner, or select a shared CodeBuddy model if an administrator has enabled one.')}</p>
     </header>
     <div class="credential-group-body">
       <div class="credential-rows">${kinds.map(kind=>credentialRowHTML(kind,user)).join('')}${git?'<div data-credential-git-rows></div>':''}</div>
@@ -808,8 +808,8 @@ function credentialPanelHTML(user){
   return `<div class="credential-list">
     <div class="credential-task-preparation" data-i18n-skip>
       <div><b data-credential-configured-count>${credentialConfiguredCount(user)}</b>
-      <p>${lfT('按任务和执行方式选择所需凭据。访问私有仓库或推送代码时，检查对应仓库的授权。','Add credentials as needed for the task and execution method. Check repository access when using a private repository or pushing code.')}</p></div>
-      <button type="button" class="button ghost small" data-credential-check-workflow>${lfT('到流程模板检查运行条件','Check run requirements in templates')}</button>
+      <p>${mlT('按任务和执行方式选择所需凭据。访问私有仓库或推送代码时，检查对应仓库的授权。','Add credentials as needed for the task and execution method. Check repository access when using a private repository or pushing code.')}</p></div>
+      <button type="button" class="button ghost small" data-credential-check-workflow>${mlT('到流程模板检查运行条件','Check run requirements in templates')}</button>
     </div>
     ${CREDENTIAL_GROUPS.map(group=>credentialGroupHTML(group,user)).join('')}
     ${hasCLI?`<section class="credential-group credential-defaults" aria-labelledby="credentialDefaultsTitle" data-credential-defaults>${credentialDefaultsHeader()}<p class="credential-default-status" role="status">正在读取执行器…</p></section>`:''}
@@ -817,7 +817,7 @@ function credentialPanelHTML(user){
 }
 function credentialConfiguredCount(user){
   const count=CREDENTIAL_KINDS.filter(kind=>credentialConfigured(kind,user)).length;
-  return lfT(`已添加 ${count} 类个人凭据`,`${count} personal credential ${count===1?'type':'types'} configured`);
+  return mlT(`已添加 ${count} 类个人凭据`,`${count} personal credential ${count===1?'type':'types'} configured`);
 }
 function credentialGitRowsHTML(http,ssh,showGitHub){
   return [...http.filter(item=>item.host!=='github.com'||!showGitHub).map(item=>({...item,kind:'http'})),...ssh.map(item=>({...item,kind:'ssh'}))].map(item=>{
@@ -1392,7 +1392,7 @@ function credentialWizardValid(wizard=credentialWizard){
   const secret=String(wizard.secret||'').trim(),error=credentialSecretError(kind,secret)||(kind.extra?credentialExtraError(kind,wizard.extra,wizard.protocol):'');
   const baseError=kind.baseURL?credentialBaseURLError(wizard.baseUrl):'';
   const siteError=kind.key==='codeBuddyApiKey'&&!String(wizard.baseUrl||'').trim()&&wizard.extra===CODEBUDDY_SITE_UNSELECTED
-    ?lfT('请选择签发 Key 的站点','Choose the site that issued the key') : '';
+    ?mlT('请选择签发 Key 的站点','Choose the site that issued the key') : '';
   return {ok:!!secret&&!error&&!baseError&&!siteError,error,baseError,siteError};
 }
 function credentialWizardSecretHint(kind,wizard,validity=credentialWizardValid(wizard)){
@@ -1428,14 +1428,14 @@ function credentialWizardStepTwoHTML(kind){
   const protocolField=kind.protocol?credentialProtocolHTML(kind,wizard.protocol||credentialProtocol(kind,{})):'';
   // The network environment decides where the key comes from, so it is chosen first.
   const baseField=kind.baseURL?credentialBaseURLFieldHTML(wizard.baseUrl):'';
-  const connection=kind.key==='codeBuddyApiKey'?`<div class="credential-replace-acts"><button type="button" class="credential-btn secondary" data-wizard-test${!validity.ok?' disabled':''}>${lfT('测试连接','Test connection')}</button><button type="button" class="credential-btn ghost" data-wizard-source hidden>${lfT('检查配置','Check configuration')}</button></div><p role="status" data-wizard-test-result class="credential-vline" hidden></p>`:'';
+  const connection=kind.key==='codeBuddyApiKey'?`<div class="credential-replace-acts"><button type="button" class="credential-btn secondary" data-wizard-test${!validity.ok?' disabled':''}>${mlT('测试连接','Test connection')}</button><button type="button" class="credential-btn ghost" data-wizard-source hidden>${mlT('检查配置','Check configuration')}</button></div><p role="status" data-wizard-test-result class="credential-vline" hidden></p>`:'';
   const fields=(kind.extra?.options?extraField+secretField:secretField+extraField+protocolField)+baseField+connection;
   const runtimeNotice=kind.agentCli==='zcode'?`<div class="credential-note credential-runtime-note" data-credential-runtime role="status">
     ${credentialGlyph('info',14)}<span><b>需要预装 ZCode CLI</b><span>请确认所选执行机器已安装官方 CLI。</span></span>
   </div>`:'';
   if(isDirectExecutorForm(wizard)){
     const error=wizard.error?`<p class="credential-vline is-err" role="alert">${escapeHTML(wizard.error)}</p>`:'';
-    return `<div class="credential-direct-heading">${credentialLogo(kind)}<h3>新增 ${escapeHTML(kind.name)}</h3><button type="button" class="credential-btn ghost" data-wizard-choose-executor${wizard.saving?' disabled':''}>${lfT('更换执行器','Change executor')}</button></div>
+    return `<div class="credential-direct-heading">${credentialLogo(kind)}<h3>新增 ${escapeHTML(kind.name)}</h3><button type="button" class="credential-btn ghost" data-wizard-choose-executor${wizard.saving?' disabled':''}>${mlT('更换执行器','Change executor')}</button></div>
       ${runtimeNotice || credentialRuntimeStatus(kind)}
       <fieldset class="credential-fields"${wizard.saving?' disabled':''}>${fields}</fieldset>
       <details class="credential-direct-help"><summary>如何获取密钥</summary><ol class="credential-guide">${guide}</ol></details>${error}`;
@@ -1561,10 +1561,10 @@ function paintCredentialWizardProbe(pane,wizard){
   const result=pane.querySelector('[data-wizard-test-result]'),source=pane.querySelector('[data-wizard-source]');
   const probe=wizard.connection,answer=probe?.answer;
   button.disabled=wizard.saving||!credentialWizardValid(wizard).ok||(!!probe&&!answer);
-  button.textContent=probe&&!answer?lfT('测试中…','Testing…'):answer?.error?lfT('重试连接','Retry connection'):lfT('测试连接','Test connection');
+  button.textContent=probe&&!answer?mlT('测试中…','Testing…'):answer?.error?mlT('重试连接','Retry connection'):mlT('测试连接','Test connection');
   result.hidden=!probe;
   result.className='credential-vline '+(answer?.connected?'is-ok':answer?.error?'is-err':'is-info');
-  result.textContent=answer?.connected?lfT('连接成功','Connected'):answer?answer.error||lfT('尚未验证连接','Connection could not be verified'):lfT('正在测试连接…','Testing connection…');
+  result.textContent=answer?.connected?mlT('连接成功','Connected'):answer?answer.error||mlT('尚未验证连接','Connection could not be verified'):mlT('正在测试连接…','Testing connection…');
   source.hidden=answer?.code!=='credential_rejected';
 }
 async function testCredentialWizardConnection(wizard,pane){
@@ -1754,7 +1754,7 @@ function platformTabsHTML(active){
   return `<div class="pa-tabs-wrap platform-tabs-wrap"><div class="pa-tabs platform-tabs" id="platformTabs" role="tablist" aria-label="平台管理分区">${PLATFORM_TABS.map(t=>{
     const on=t.id===active;
     const extra=t.id==='sharedKey'?'<span class="platform-tab-state" data-platform-tab-state hidden></span>':'<span class="pa-tab-n" data-platform-tab-count hidden></span>';
-    return `<button type="button" role="tab" class="pa-tab${on?' on':''}" id="platformTab-${t.id}" data-platform-tab="${t.id}" aria-controls="platformPanel-${t.id}" aria-selected="${on}" tabindex="${on?0:-1}">${lfT(t.zh,t.en)}${extra}</button>`;
+    return `<button type="button" role="tab" class="pa-tab${on?' on':''}" id="platformTab-${t.id}" data-platform-tab="${t.id}" aria-controls="platformPanel-${t.id}" aria-selected="${on}" tabindex="${on?0:-1}">${mlT(t.zh,t.en)}${extra}</button>`;
   }).join('')}</div></div>`;
 }
 function platformTabPanel(id,active,body){
@@ -1954,7 +1954,7 @@ function platformAccountsHTML(){
           <h2>给同事开账号</h2>
           <p data-account-intro>填好用户名和初始密码，点创建，再把登录信息发给同事。同事忘记密码时可以在下面重置。</p>
         </div>
-        <span class="platform-admin-count-pill" id="platformAccountCountBadge">${lfT('-- 个账号','-- accounts')}</span>
+        <span class="platform-admin-count-pill" id="platformAccountCountBadge">${mlT('-- 个账号','-- accounts')}</span>
       </div>
       <div class="platform-account-create">
         <form id="platformAccountForm" class="platform-account-form" autocomplete="off">
@@ -1980,7 +1980,7 @@ function platformSharedKeyHTML(){
           <h2>给没配 Key 的成员用</h2>
           <p>成员选择 CodeBuddy 且没有个人 CodeBuddy Key 时，可以使用下方勾选的模型。</p>
         </div>
-        <span class="platform-admin-count-pill platform-status-pill" data-shared-key-badge>${lfT('加载中','Loading')}</span>
+        <span class="platform-admin-count-pill platform-status-pill" data-shared-key-badge>${mlT('加载中','Loading')}</span>
       </div>
       <form id="platformSharedKeyForm" class="platform-shared-key-form" autocomplete="off">
         <div class="platform-shared-key-grid">
@@ -2014,22 +2014,22 @@ function platformSharedKeyHTML(){
 function platformAccountCreatedHTML(action,login,password){
   const who=`<b data-i18n-skip>${escapeHTML(login)}</b>`,secret=`<code>${escapeHTML(password)}</code>`;
   const text=action==='reset'
-    ?lfT(`已重置账号 ${who}，新密码 ${secret}。密码只显示这一次，请现在发给对方。`,`Password of ${who} reset to ${secret}. It is shown only once; send it now.`)
-    :lfT(`已创建账号 ${who}，初始密码 ${secret}。密码只显示这一次，请现在发给对方。`,`Created ${who} with the initial password ${secret}. It is shown only once; send it now.`);
+    ?mlT(`已重置账号 ${who}，新密码 ${secret}。密码只显示这一次，请现在发给对方。`,`Password of ${who} reset to ${secret}. It is shown only once; send it now.`)
+    :mlT(`已创建账号 ${who}，初始密码 ${secret}。密码只显示这一次，请现在发给对方。`,`Created ${who} with the initial password ${secret}. It is shown only once; send it now.`);
   return `<div class="platform-note is-ok"><span>${text}</span><button type="button" class="button ghost small" data-copy-login>复制登录信息</button></div>`;
 }
-const platformPasswordTooShort=()=>lfT(`密码至少 ${PLATFORM_ACCOUNT_PASSWORD_MIN} 位`,`The password needs at least ${PLATFORM_ACCOUNT_PASSWORD_MIN} characters`);
+const platformPasswordTooShort=()=>mlT(`密码至少 ${PLATFORM_ACCOUNT_PASSWORD_MIN} 位`,`The password needs at least ${PLATFORM_ACCOUNT_PASSWORD_MIN} characters`);
 async function loadPlatformAccounts(host){
   const card=host.querySelector('#platformAccountsCard');if(!card)return;
   const list=card.querySelector('#platformAccountList'),form=card.querySelector('#platformAccountForm'),created=card.querySelector('[data-account-created]'),search=card.querySelector('[data-account-search]');
   let accounts=[],query='',resetting=null;
-  const platformAccountDisabledTitle=a=>{const at=a.disabledAt?new Date(a.disabledAt):null,when=at&&!isNaN(at)?at.toLocaleString():'';return lfT(`${when?when+' ':''}${a.disabledBy?'由 '+a.disabledBy+' ':''}停用，不能登录`,`Disabled${when?' on '+when:''}${a.disabledBy?' by '+a.disabledBy:''}; cannot sign in`)};
+  const platformAccountDisabledTitle=a=>{const at=a.disabledAt?new Date(a.disabledAt):null,when=at&&!isNaN(at)?at.toLocaleString():'';return mlT(`${when?when+' ':''}${a.disabledBy?'由 '+a.disabledBy+' ':''}停用，不能登录`,`Disabled${when?' on '+when:''}${a.disabledBy?' by '+a.disabledBy:''}; cannot sign in`)};
   const showCreated=(action,login,password)=>{
     created.innerHTML=platformAccountCreatedHTML(action,login,password);created.hidden=false;
-    created.querySelector('[data-copy-login]').onclick=()=>copyText(lfT(`登录地址：${location.origin}\n用户名：${login}\n密码：${password}`,`Sign in at: ${location.origin}\nLogin: ${login}\nPassword: ${password}`),'已复制登录信息');
+    created.querySelector('[data-copy-login]').onclick=()=>copyText(mlT(`登录地址：${location.origin}\n用户名：${login}\n密码：${password}`,`Sign in at: ${location.origin}\nLogin: ${login}\nPassword: ${password}`),'已复制登录信息');
   };
   const render=()=>{
-    const n=accounts.length,badge=card.querySelector('#platformAccountCountBadge');if(badge)badge.textContent=lfT(`共 ${n} 个账号`,`${n} account${n===1?'':'s'}`);
+    const n=accounts.length,badge=card.querySelector('#platformAccountCountBadge');if(badge)badge.textContent=mlT(`共 ${n} 个账号`,`${n} account${n===1?'':'s'}`);
     setPlatformTabCount(host,'accounts',n);
     const q=query.toLowerCase();
     const rows=accounts.filter(a=>!q||String(a.loginName||'').toLowerCase().includes(q)||String(a.chineseName||'').toLowerCase().includes(q));
@@ -2073,15 +2073,15 @@ async function loadPlatformAccounts(host){
   const setDisabled=async(id,disabled,btn)=>{
     const account=accounts.find(a=>a.userId===id);if(!account)return;
     const login=account.loginName||'';
-    if(disabled&&!await afConfirm({danger:true,title:lfT(`停用账号 ${login}`,`Disable ${login}`),
-      message:lfT(`停用后 ${login} 立即退出所有已登录的页面，API Token 同时失效，也不能再登录。账号下的项目、需求、对话和凭据都会保留，之后可以随时启用。`,`${login} is signed out of every page at once, their API tokens stop working, and they can no longer sign in. Their projects, requirements, conversations and credentials are kept, and you can enable the account again at any time.`),
-      confirmText:lfT('停用账号','Disable account'),cancelText:lfT('取消','Cancel')}))return;
+    if(disabled&&!await mlConfirm({danger:true,title:mlT(`停用账号 ${login}`,`Disable ${login}`),
+      message:mlT(`停用后 ${login} 立即退出所有已登录的页面，API Token 同时失效，也不能再登录。账号下的项目、需求、对话和凭据都会保留，之后可以随时启用。`,`${login} is signed out of every page at once, their API tokens stop working, and they can no longer sign in. Their projects, requirements, conversations and credentials are kept, and you can enable the account again at any time.`),
+      confirmText:mlT('停用账号','Disable account'),cancelText:mlT('取消','Cancel')}))return;
     if(btn)btn.disabled=true;
     try{
       const saved=await api(`/api/platform/accounts/${encodeURIComponent(id)}/disabled`,{method:'PUT',body:JSON.stringify({disabled})});
       accounts=accounts.map(a=>a.userId===id?{...a,...saved}:a);
       if(resetting===id)resetting=null;
-      render();toast(disabled?lfT(`已停用 ${login}`,`${login} disabled`):lfT(`已启用 ${login}`,`${login} enabled`),'ok');
+      render();toast(disabled?mlT(`已停用 ${login}`,`${login} disabled`):mlT(`已启用 ${login}`,`${login} enabled`),'ok');
     }catch(err){toast(err.message,'err');if(btn)btn.disabled=false}
   };
   const load=async()=>{
@@ -2126,7 +2126,7 @@ async function loadPlatformSharedKey(host){
   const modelCount=card.querySelector('[data-shared-models-count]'),tabState=host.querySelector('[data-platform-tab-state]');
   const renderDefault=()=>{
     const models=chosen(),current=defaultSelect.value;
-    if(modelCount)modelCount.textContent=models.length?lfT(`已选 ${models.length} 个`,`${models.length} selected`):'';
+    if(modelCount)modelCount.textContent=models.length?mlT(`已选 ${models.length} 个`,`${models.length} selected`):'';
     defaultSelect.innerHTML=models.length?models.map(id=>`<option value="${escapeHTML(id)}">${escapeHTML(sharedModelLabel(id))}</option>`).join(''):'<option value="">请先勾选模型</option>';
     defaultSelect.value=models.includes(current)?current:(models[0]||'');
   };
@@ -2153,14 +2153,14 @@ async function loadPlatformSharedKey(host){
     const parts=[];
     if(on){
       const n=(status.models||[]).length,first=sharedModelLabel(status.models?.[0]),by=status.updatedBy||'';
-      parts.push(lfT(`当前：${envInfo.label}，${n} 个模型，默认 ${first}${by?`，${by} 最后修改`:''}。`,`Current: ${envInfo.label}, ${n} model${n===1?'':'s'}, default ${first}${by?`, last changed by ${by}`:''}.`));
+      parts.push(mlT(`当前：${envInfo.label}，${n} 个模型，默认 ${first}${by?`，${by} 最后修改`:''}。`,`Current: ${envInfo.label}, ${n} model${n===1?'':'s'}, default ${first}${by?`, last changed by ${by}`:''}.`));
     }
-    else parts.push(lfT('尚未配置共享 CodeBuddy Key。成员可以使用个人执行器进行对话和运行 LOOP。','Members can use their personal executors for chats and LOOPs. No shared CodeBuddy key is configured.'));
+    else parts.push(mlT('尚未配置共享 CodeBuddy Key。成员可以使用个人执行器进行对话和运行 LOOP。','Members can use their personal executors for chats and LOOPs. No shared CodeBuddy key is configured.'));
     const sponsor=status?.legacySponsor;
     if(sponsor)parts.push(on
-      ?lfT(`配置后不再使用环境变量 MUSELOOP_ASSISTANT_SPONSOR_LOGIN 指定的账号 ${sponsor} 的 Key。`,`The key of ${sponsor} (MUSELOOP_ASSISTANT_SPONSOR_LOGIN) is no longer used.`)
-      :lfT(`现在沿用环境变量 MUSELOOP_ASSISTANT_SPONSOR_LOGIN 指定的账号 ${sponsor} 的 Key，只能用 ${sharedModelLabel(status.legacySponsorModel)}。`,`For now the key of ${sponsor} (MUSELOOP_ASSISTANT_SPONSOR_LOGIN) is shared, limited to ${sharedModelLabel(status.legacySponsorModel)}.`));
-    meta.textContent=parts.join(lfT('',' '));
+      ?mlT(`配置后不再使用环境变量 MUSELOOP_ASSISTANT_SPONSOR_LOGIN 指定的账号 ${sponsor} 的 Key。`,`The key of ${sponsor} (MUSELOOP_ASSISTANT_SPONSOR_LOGIN) is no longer used.`)
+      :mlT(`现在沿用环境变量 MUSELOOP_ASSISTANT_SPONSOR_LOGIN 指定的账号 ${sponsor} 的 Key，只能用 ${sharedModelLabel(status.legacySponsorModel)}。`,`For now the key of ${sponsor} (MUSELOOP_ASSISTANT_SPONSOR_LOGIN) is shared, limited to ${sharedModelLabel(status.legacySponsorModel)}.`));
+    meta.textContent=parts.join(mlT('',' '));
   };
   const syncBootstrap=()=>{
     if(!state.data)return;
@@ -2206,7 +2206,7 @@ async function loadPlatformSharedKey(host){
     finally{if(submit)submit.disabled=false}
   };
   clear.onclick=async()=>{
-    if(!await afConfirm({title:'停用共享 Key',message:'停用后，没配自己 Key 的成员将不能再用共享 Key 对话和跑 LOOP。确定停用？',danger:true,confirmText:'停用'}))return;
+    if(!await mlConfirm({title:'停用共享 Key',message:'停用后，没配自己 Key 的成员将不能再用共享 Key 对话和跑 LOOP。确定停用？',danger:true,confirmText:'停用'}))return;
     try{status=await api('/api/platform/codebuddy-key',{method:'DELETE'});renderStatus();syncBootstrap();toast('共享 Key 已停用','ok')}
     catch(err){toast(err.message,'err')}
   };
@@ -2331,7 +2331,7 @@ async function loadPlatformAdmins(host){
 
     list.querySelectorAll('[data-revoke-admin]').forEach(btn=>btn.onclick=async()=>{
       const target=btn.dataset.revokeAdmin;
-      if(!await afConfirm({
+      if(!await mlConfirm({
         title:'撤销平台管理员',
         message:`确定撤销 ${target} 的平台管理员权限？撤销后该账号将不再具备通用模板与角色编辑能力。`,
         danger:true,
@@ -2400,9 +2400,9 @@ function renderUserProfilePopover() {
   const isGuest = !user || user.isGuest;
   const displayName = user?.chineseName || user?.loginName || '访客';
   const initial = (displayName[0] || '访').toUpperCase();
-  const version = document.querySelector('meta[name="loopforge-release-version"]')?.content;
-  const buildDate = document.querySelector('meta[name="loopforge-build-date"]')?.content;
-  const build = $('.loopforge-build');
+  const version = document.querySelector('meta[name="museloop-release-version"]')?.content;
+  const buildDate = document.querySelector('meta[name="museloop-build-date"]')?.content;
+  const build = $('.museloop-build');
   const buildLabel = [version, buildDate, build?.textContent].filter(Boolean).join(' · ');
   const versionRow = buildLabel ? `<div class="upp-build" title="${escapeHTML(build?.title||'')}">
     <span>${version?'版本':'构建'}</span><code>${escapeHTML(buildLabel)}</code>
@@ -2522,10 +2522,10 @@ function renderAvailablePlatformRelease(popover) {
   platformReleaseRequest ??= checkAvailablePlatformRelease().catch(() => null);
   platformReleaseRequest.then(release => {
     if (!notice.isConnected || !release?.version || !release?.url) return;
-    const label = lfT('新版本可用', 'Update available');
+    const label = mlT('新版本可用', 'Update available');
     notice.innerHTML = `<strong data-i18n-data>${escapeHTML(label)} · ${escapeHTML(release.version)}${release.date ? ` · ${escapeHTML(release.date)}` : ''}</strong><div>
-      <a href="${escapeHTML(release.url)}" target="_blank" rel="noopener noreferrer" data-i18n-data>${lfT('发布说明', 'Release notes')}</a>
-      <a href="https://github.com/musey168/MuseLoop/blob/${encodeURIComponent(release.version)}/docs/deployment.md#container-installation" target="_blank" rel="noopener noreferrer" data-i18n-data>${lfT('升级方式', 'Upgrade instructions')}</a>
+      <a href="${escapeHTML(release.url)}" target="_blank" rel="noopener noreferrer" data-i18n-data>${mlT('发布说明', 'Release notes')}</a>
+      <a href="https://github.com/musey168/MuseLoop/blob/dev/docs/deployment.md" target="_blank" rel="noopener noreferrer" data-i18n-data>${mlT('升级方式', 'Upgrade instructions')}</a>
     </div>`;
     notice.hidden = false;
     const badge = $('#userBadge');

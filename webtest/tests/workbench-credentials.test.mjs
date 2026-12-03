@@ -6,7 +6,7 @@ test('the version notice waits for the background check only for administrators'
   const app = await loadApp();
   t.after(app.close);
   const meta = app.document.createElement('meta');
-  meta.name = 'loopforge-release-version';
+  meta.name = 'museloop-release-version';
   meta.content = 'v0.4.3';
   app.document.head.append(meta);
   let checks = 0;

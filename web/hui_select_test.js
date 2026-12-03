@@ -136,10 +136,10 @@ document.documentElement.appendChild(document.body);
 document.activeElement = document.body;
 
 const windowListeners = {};
-// Mirrors web/i18n.js: the page defines lfT before any app/ script runs.
+// Mirrors web/i18n.js: the page defines mlT before any app/ script runs.
 let uiLang = 'zh';
 const ctx = {
-  lfT: (zh, en) => (uiLang === 'en' ? en : zh),
+  mlT: (zh, en) => (uiLang === 'en' ? en : zh),
   document,
   MutationObserver: FakeMutationObserver,
   Event: FakeEvent,

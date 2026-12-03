@@ -16,7 +16,7 @@ const ctx = {
   state: {},
   console,
   URL,
-  lfT: zh => zh,
+  mlT: zh => zh,
   escapeHTML: v => String(v ?? '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[c])),
   huiIcon: name => `<i data-icon="${name}"></i>`,
   catalogOwned: projectId => !!ctx.state.projectFilter && projectId === ctx.state.projectFilter,

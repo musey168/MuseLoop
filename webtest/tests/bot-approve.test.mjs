@@ -86,7 +86,7 @@ test('approval page lets the user pick the LOOP of a new requirement and start i
 });
 
 test('approval page lets the user pick the repository of a new requirement', async () => {
-  const draft = { ...pending, newIssues: [{ index: 0, title: '保存需求：登录优化', workflowId: '', defaultWorkflowName: '研发交付', repositoryId: '', defaultRepositoryName: 'lf-loop-sandbox' }], workflows: [{ id: 'wf-dev', name: '研发交付' }], repositories: [{ id: 'repo-main', name: 'lf-loop-sandbox' }, { id: 'repo-web', name: 'web-console' }] };
+  const draft = { ...pending, newIssues: [{ index: 0, title: '保存需求：登录优化', workflowId: '', defaultWorkflowName: '研发交付', repositoryId: '', defaultRepositoryName: 'ml-loop-sandbox' }], workflows: [{ id: 'wf-dev', name: '研发交付' }], repositories: [{ id: 'repo-main', name: 'ml-loop-sandbox' }, { id: 'repo-web', name: 'web-console' }] };
   const p = page({
     'GET /api/auth/current': [200, { user: { id: 43 } }],
     [`GET /api/bot-drafts/${id}`]: [200, draft],
@@ -96,7 +96,7 @@ test('approval page lets the user pick the repository of a new requirement', asy
   assert.match(p.text(), /新需求使用的仓库和 LOOP/);
   const repo = p.$('.sop select.repo');
   assert.equal(repo.value, '', 'project default repository selected');
-  assert.equal(repo.options[0].textContent, '项目默认仓库（lf-loop-sandbox）');
+  assert.equal(repo.options[0].textContent, '项目默认仓库（ml-loop-sandbox）');
   assert.equal(repo.options.length, 3);
   repo.value = 'repo-web';
   p.$('#confirm').click();

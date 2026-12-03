@@ -4,8 +4,8 @@
 (() => {
   const root = document.documentElement;
   const lang = root.dataset.lang === 'en' ? 'en' : 'zh';
-  window.lfLang = () => lang;
-  window.lfSetLang = next => {
+  window.mlLang = () => lang;
+  window.mlSetLang = next => {
     const value = next === 'en' ? 'en' : 'zh';
     const current = root.dataset.lang === 'en' ? 'en' : 'zh';
     if (value === current || root.classList.contains('lang-leaving')) return;
@@ -34,7 +34,7 @@
     }
     setTimeout(finish, 560);
   };
-  window.lfT = (zh, en) => (lang === 'en' ? en : zh);
+  window.mlT = (zh, en) => (lang === 'en' ? en : zh);
 
   function bindLangSwitch() {
     const current = root.dataset.lang === 'en' ? 'en' : 'zh';
@@ -46,7 +46,7 @@
         btn.tabIndex = on ? 0 : -1;
         if (btn.dataset.langBound) return;
         btn.dataset.langBound = '1';
-        btn.addEventListener('click', () => window.lfSetLang(btn.dataset.langValue));
+        btn.addEventListener('click', () => window.mlSetLang(btn.dataset.langValue));
       });
       if (!group.dataset.langKeys) {
         group.dataset.langKeys = '1';
@@ -87,7 +87,7 @@
 
   if (lang !== 'en') return;
 
-  const dict = window.LF_I18N_EN || {};
+  const dict = window.ML_I18N_EN || {};
   const HAN = /[\u3400-\u9fff\u300c\u300d\uff0c\u3002\uff1a\uff08\uff09\u3001\uff1b\uff01\uff1f]/;
   const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE', 'PRE', 'NOSCRIPT']);
   const SKIP_SEL = '[data-i18n-skip],.log-line,.run-log,.markdown-body,[contenteditable="true"]';
@@ -275,7 +275,7 @@
     cache.set(text, out);
     return out;
   }
-  window.lfTranslate = translate;
+  window.mlTranslate = translate;
 
   function skipped(el) {
     return !el || SKIP.has(el.tagName) || (el.closest && el.closest(SKIP_SEL));
@@ -284,7 +284,7 @@
     const parent = node.parentElement;
     if (skipped(parent)) return;
     const text = node.nodeValue;
-    const inline = window.LF_I18N_INLINE_EN;
+    const inline = window.ML_I18N_INLINE_EN;
     const next = parent.closest(DATA_SEL) ? translateExact(text)
       : inline && Object.hasOwn(inline, text) ? inline[text] : translate(text);
     if (next !== node.nodeValue) node.nodeValue = next;

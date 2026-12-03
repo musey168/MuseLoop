@@ -12,11 +12,11 @@ const sampleCategories = {
 const sampleItems = [
   {
     slug: 'code-review',
-    namespace: 'tencent',
+    namespace: 'acme',
     name: 'Code Review Pro',
     version: '1.2.0',
     description: 'Automated code review',
-    ownerName: 'Tencent',
+    ownerName: 'Acme',
     category: 'dev',
     downloads: 12500,
     stars: 340,
@@ -24,11 +24,11 @@ const sampleItems = [
   },
   {
     slug: 'git-helper',
-    namespace: 'tencent',
+    namespace: 'acme',
     name: 'Git Helper',
     version: '2.0.0',
     description: 'Git helper skill',
-    ownerName: 'Tencent',
+    ownerName: 'Acme',
     category: 'dev',
     downloads: 250000000,
     stars: 80,
@@ -36,11 +36,11 @@ const sampleItems = [
   },
   {
     slug: 'log-analyzer',
-    namespace: 'tencent',
+    namespace: 'acme',
     name: 'Log Analyzer',
     version: '1.0.0',
     description: 'Analyze logs',
-    ownerName: 'Tencent',
+    ownerName: 'Acme',
     category: 'ops',
     downloads: 90,
     stars: 5,
@@ -52,7 +52,7 @@ const sampleDetail = {
   skill: {
     name: 'Code Review Pro',
     slug: 'code-review',
-    namespace: 'tencent',
+    namespace: 'acme',
     summary: 'Detailed summary of Code Review Pro',
     category: 'dev',
     homepage: 'https://skillhub.example.test/code-review',
@@ -61,10 +61,10 @@ const sampleDetail = {
     labels: { requires_api_key: true },
     subCategories: [{ key: 'lint', name: '静态检查' }, '安全'],
   },
-  owner: { displayName: 'Tencent Dev' },
+  owner: { displayName: 'Acme Dev' },
   latestVersion: { version: '1.2.0', createdAt: 1730000000, changelog: 'Initial release' },
   securityReports: {
-    TencentSec: { status: 'passed', statusText: '安全通过', safe: true, reportUrl: 'https://sec.example.test/r1' },
+    AcmeSec: { status: 'passed', statusText: '安全通过', safe: true, reportUrl: 'https://sec.example.test/r1' },
     ScannerB: { status: 'high_risk', statusText: '高危告警', safe: false, reportUrl: 'javascript:alert(1)' },
   },
 };
@@ -82,7 +82,7 @@ const sampleVersions = {
       createdAt: 1720000000000,
       changelog: 'Initial version',
       securityReports: {
-        TencentSec: { status: 'passed', statusText: '安全通过', safe: true },
+        AcmeSec: { status: 'passed', statusText: '安全通过', safe: true },
       },
     },
   ],
@@ -190,8 +190,8 @@ test('SkillHub market helpers, list, drawer, and install/update modal workflows'
   // Configure installed skills in project-1: git-helper (older v1.0.0 -> update) and log-analyzer (v1.0.0 -> installed)
   app.evaluate(`
     state.data.skills.push(
-      { id: 'git-helper', name: 'Git Helper', projectId: 'project-1', source: { provider: 'skillhub', namespace: 'tencent', slug: 'git-helper', version: '1.0.0' } },
-      { id: 'log-analyzer', name: 'Log Analyzer', projectId: 'project-1', source: { provider: 'skillhub', namespace: 'tencent', slug: 'log-analyzer', version: '1.0.0' } },
+      { id: 'git-helper', name: 'Git Helper', projectId: 'project-1', source: { provider: 'skillhub', namespace: 'acme', slug: 'git-helper', version: '1.0.0' } },
+      { id: 'log-analyzer', name: 'Log Analyzer', projectId: 'project-1', source: { provider: 'skillhub', namespace: 'acme', slug: 'log-analyzer', version: '1.0.0' } },
     );
     state.assetType = 'skills';
     state.skillScope = 'skillhub';
@@ -290,7 +290,7 @@ test('SkillHub market helpers, list, drawer, and install/update modal workflows'
     id: call.body.skillId,
     name: 'Git Helper',
     projectId: 'project-1',
-    source: { provider: 'skillhub', namespace: 'tencent', slug: 'git-helper', version: call.body.version },
+    source: { provider: 'skillhub', namespace: 'acme', slug: 'git-helper', version: call.body.version },
   }));
   const updateBtn = grid.querySelector('[data-skillhub-update="1"]');
   updateBtn?.click();

@@ -5,7 +5,7 @@ document.getElementById('loginTheme').onclick = () => {
 };
 
 const $ = id => document.getElementById(id);
-const t = window.lfT || ((zh) => zh);
+const t = window.mlT || ((zh) => zh);
 let mode = 'login', signup = false;
 
 // The password endpoints answer a wrong password and the rate limit in English

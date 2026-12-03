@@ -73,11 +73,11 @@ function leftoverChinese(window, root) {
   for (const el of [root, ...root.querySelectorAll('*')]) {
     if (el.closest('[data-i18n-skip]')) continue;
     for (const node of el.childNodes) {
-      if (node.nodeType === 3 && HAN.test(window.lfTranslate(node.nodeValue))) left.push(node.nodeValue.trim());
+      if (node.nodeType === 3 && HAN.test(window.mlTranslate(node.nodeValue))) left.push(node.nodeValue.trim());
     }
     for (const name of ATTRS) {
       const value = el.getAttribute(name);
-      if (value && HAN.test(window.lfTranslate(value))) left.push(`${name}="${value}"`);
+      if (value && HAN.test(window.mlTranslate(value))) left.push(`${name}="${value}"`);
     }
   }
   return left;
@@ -94,8 +94,8 @@ for (const scope of ['project', 'user']) {
     for (const name of expected) assert.ok(skipped.includes(name), `${name} is shown as typed`);
     assert.ok(skipped.some(text => text.includes(OWNER)), 'owner name is shown as typed');
     // The dictionary would otherwise rewrite these names fragment by fragment.
-    assert.notEqual(window.lfTranslate(TITLE), TITLE);
-    assert.notEqual(window.lfTranslate(`alice(${OWNER})`), `alice(${OWNER})`);
+    assert.notEqual(window.mlTranslate(TITLE), TITLE);
+    assert.notEqual(window.mlTranslate(`alice(${OWNER})`), `alice(${OWNER})`);
     const row = document.querySelector('#obsBody tr[data-edit-issue="gh-shop-1"]');
     assert.equal(row.cells[3].textContent, 'LOOP succeeded');
     assert.equal(row.cells[7].textContent, '1 run');

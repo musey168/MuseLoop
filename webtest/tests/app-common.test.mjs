@@ -93,17 +93,17 @@ test('inline code and snake_case identifiers survive markdown emphasis rules', a
 test('global confirm, prompt, alert, toast, and code editor controls resolve through real handlers', async (t) => {
   const app = await loadApp();
   t.after(app.close);
-  const confirm = app.evaluate(`afConfirm({title:'Delete',message:'Continue?',danger:true,confirmText:'Delete'})`);
+  const confirm = app.evaluate(`mlConfirm({title:'Delete',message:'Continue?',danger:true,confirmText:'Delete'})`);
   app.document.querySelector('#confirmCancelBtn').click();
   assert.equal(await confirm, false);
 
-  const prompt = app.evaluate(`afPrompt({title:'Notes',message:'Explain',multiline:true,defaultValue:'initial'})`);
+  const prompt = app.evaluate(`mlPrompt({title:'Notes',message:'Explain',multiline:true,defaultValue:'initial'})`);
   const textarea = app.document.querySelector('#confirmPromptMultiline');
   textarea.value = 'updated';
   textarea.dispatchEvent(new app.window.KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
   assert.equal(await prompt, 'updated');
 
-  const alert = app.evaluate(`afAlert({title:'Done',message:'Saved',type:'ok'})`);
+  const alert = app.evaluate(`mlAlert({title:'Done',message:'Saved',type:'ok'})`);
   app.document.querySelector('#confirmOkBtn').click();
   await alert;
   app.evaluate(`toast('Success','ok',50);toast('Warning','warn',50);toast('Failure','err',50)`);

@@ -336,7 +336,7 @@ test('flow preview properties persist the CLI, model and SPA fallback', async (t
 test('LOOP wizard creates a workflow and publish/delete actions send expected requests', async (t) => {
   const app = await loadApp();
   t.after(app.close);
-  app.evaluate(`afConfirm=async()=>true;openSOPWizard()`);
+  app.evaluate(`mlConfirm=async()=>true;openSOPWizard()`);
   const form = app.document.querySelector('#sopCreateForm');
   form.elements.name.value = 'Release checks';
   form.elements.description.value = 'Verify release';
@@ -405,7 +405,7 @@ test('switching a routed script to repository scope clears its conditions after 
   ],edges:[{id:'small-edge',source:'route',target:'small',when:'success',condition:{type:'route',values:['small']}},{id:'large-edge',source:'route',target:'large',when:'success'}]};
   state.selectedNode='route';renderProperties()`);
   const switchScope = async (confirmed) => {
-    app.evaluate(`afConfirm=async()=>${confirmed}`);
+    app.evaluate(`mlConfirm=async()=>${confirmed}`);
     const scope = app.document.querySelector('#properties [data-p="executionScope"]');
     scope.value = 'repositories';
     scope.dispatchEvent(new app.window.Event('input'));

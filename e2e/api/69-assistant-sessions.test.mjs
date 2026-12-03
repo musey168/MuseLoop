@@ -18,7 +18,7 @@ before(async () => {
 });
 after(cleanup);
 
-const newId = tag => `af-e2e-${tag}-${cfg.runTag}-${Math.random().toString(36).slice(2, 7)}`;
+const newId = tag => `ml-e2e-${tag}-${cfg.runTag}-${Math.random().toString(36).slice(2, 7)}`;
 async function saveSession(id, body, opts) {
   const saved = await put(`${S}/${id}`, body, opts);
   track(`assistant session ${id}`, () => del(`${S}/${id}`, { expect: [200, 404] }));
@@ -61,7 +61,7 @@ test('save a project conversation; user turns are stamped with the caller', asyn
   const listed = list(await get(S)).find(s => s.id === id);
   assert.equal(listed?.title, 'E2E 会话');
   assert.equal(listed.generationStatus, 'idle');
-  await api('GET', `${S}/af-e2e-does-not-exist`, undefined, { expect: 404 });
+  await api('GET', `${S}/ml-e2e-does-not-exist`, undefined, { expect: 404 });
 });
 
 test('rename marks the title edited; rebinding to another project is refused', async () => {
@@ -121,7 +121,7 @@ test('archive flags the conversation and can be undone', async () => {
   assert.equal(list(await get(S)).find(s => s.id === session.id)?.archived, true);
   await post(`${S}/${session.id}/archive`, { archived: false });
   assert.ok(!list(await get(S)).find(s => s.id === session.id)?.archived);
-  await api('POST', `${S}/af-e2e-does-not-exist/archive`, { archived: true }, { expect: 404 });
+  await api('POST', `${S}/ml-e2e-does-not-exist/archive`, { archived: true }, { expect: 404 });
 });
 
 test('generation endpoints answer for an idle conversation', async () => {

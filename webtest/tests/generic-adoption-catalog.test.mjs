@@ -62,7 +62,7 @@ test('creating an SOP from a built-in template in the wizard reloads the roles a
 
 test('duplicating a built-in template from the designer reloads the roles and rules it brought', async t => {
   const app = await adoptionApp(t);
-  app.evaluate(`afPrompt=async({defaultValue}={})=>defaultValue||'交付 SOP - 副本'`);
+  app.evaluate(`mlPrompt=async({defaultValue}={})=>defaultValue||'交付 SOP - 副本'`);
   await app.evaluate(`cloneWorkflow('generic-delivery')`);
   assert.ok(app.router.calls.some(c => c.method === 'POST' && c.path === '/api/workflows/generic-delivery/clone'));
   assertAdoptedRolesResolve(app);
@@ -71,7 +71,7 @@ test('duplicating a built-in template from the designer reloads the roles and ru
 test('copying a project SOP keeps the catalog as it is and lists the copy once', async t => {
   const app = await loadApp();
   t.after(app.close);
-  app.evaluate(`state.projectFilter='project-1';afPrompt=async({defaultValue}={})=>defaultValue||'Delivery copy'`);
+  app.evaluate(`state.projectFilter='project-1';mlPrompt=async({defaultValue}={})=>defaultValue||'Delivery copy'`);
   app.router.post('/api/workflows/flow-1/clone', call => ({...call.body, nodes: [], edges: [], status: 'draft'}));
   await app.evaluate(`cloneWorkflow('flow-1')`);
   const id = app.evaluate('state.workflow.id');

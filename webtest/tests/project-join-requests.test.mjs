@@ -20,7 +20,7 @@ async function projectApp(t) {
     state.projectAdminDetailId='project-1';state.projectAdminTab='members';
     state.projectDraft=null;state.projectJoinRequests=[];state.projectJoinLoadedAt=Date.now();
     activeViewName=()=> 'projects';renderAll=()=>{};
-    afConfirm=async()=>true;afPrompt=async()=> 'join reason';
+    mlConfirm=async()=>true;mlPrompt=async()=> 'join reason';
     renderProjectDetail({force:true});
   `);
   return app;

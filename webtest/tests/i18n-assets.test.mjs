@@ -46,8 +46,8 @@ const MCP = { id: 'mcp-kb', scope: 'project', projectId: 'project-1', name: 'Git
 async function assetApp(t) {
   const app = await loadApp();
   t.after(app.close);
-  // The app page runs i18n.js in Chinese; lfT answers in English like a page loaded with data-lang="en".
-  app.evaluate("window.lfT = (zh, en) => en; toast = () => {};");
+  // The app page runs i18n.js in Chinese; mlT answers in English like a page loaded with data-lang="en".
+  app.evaluate("window.mlT = (zh, en) => en; toast = () => {};");
   app.evaluate(`
     state.projectFilter='project-1';
     state.data.projects=[{...state.data.projects[0],name:${JSON.stringify(PROJECT)}},{id:'project-2',name:'后端 项目'}];
@@ -173,23 +173,23 @@ test('data-i18n-data-attrs keeps only the listed attributes as typed', async (t)
   assert.doesNotMatch(card.querySelector('span').textContent, HAN, 'child text is still product copy');
 });
 
-test('afConfirm marks a message that quotes user data, and clears the mark for the next dialog', async (t) => {
+test('mlConfirm marks a message that quotes user data, and clears the mark for the next dialog', async (t) => {
   const app = await loadApp();
   t.after(app.close);
   const msg = () => app.document.querySelector('#confirmMessage');
-  const first = app.evaluate(`afConfirm({message:'确认删除沙箱「走查 native 沙箱」？',messageData:true})`);
+  const first = app.evaluate(`mlConfirm({message:'确认删除沙箱「走查 native 沙箱」？',messageData:true})`);
   await settle(2);
   assert.equal(msg().hasAttribute('data-i18n-data'), true);
   app.document.querySelector('#confirmCancelBtn').click();
   assert.equal(await first, false);
-  const second = app.evaluate(`afConfirm({message:'确定要继续吗？'})`);
+  const second = app.evaluate(`mlConfirm({message:'确定要继续吗？'})`);
   await settle(2);
   assert.equal(msg().hasAttribute('data-i18n-data'), false);
   app.document.querySelector('#confirmCancelBtn').click();
   await second;
-  // afPrompt / afAlert write the shared message node without going through afConfirm.
-  for (const open of [`afPrompt({message:'粘贴内容包含 2 个 server'},'')`, `afAlert({message:'粘贴内容包含 2 个 server'})`]) {
-    const marked = app.evaluate(`afConfirm({message:'确认删除规则「规则」？',messageData:true})`);
+  // mlPrompt / mlAlert write the shared message node without going through mlConfirm.
+  for (const open of [`mlPrompt({message:'粘贴内容包含 2 个 server'},'')`, `mlAlert({message:'粘贴内容包含 2 个 server'})`]) {
+    const marked = app.evaluate(`mlConfirm({message:'确认删除规则「规则」？',messageData:true})`);
     await settle(2);
     app.document.querySelector('#confirmCancelBtn').click();
     await marked;
@@ -207,7 +207,7 @@ test('asset copy adds no dictionary fragments that split other pages\' sentences
   const en = await englishPage();
   t.after(() => en.close());
   for (const zh of ['放弃未保存的修改？', '已放弃未保存的修改', '跳过会放弃本步骤未保存的修改。', '支持 Markdown 和粘贴图片']) {
-    const out = en.lfTranslate(zh);
+    const out = en.mlTranslate(zh);
     assert.ok(out === zh || !HAN.test(out), `${zh} -> ${out}`);
   }
 });

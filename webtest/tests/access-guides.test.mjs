@@ -158,11 +158,11 @@ function leftoverChinese(window, root) {
   for (const el of [root, ...root.querySelectorAll('*')]) {
     if (SKIP_TAGS.has(el.tagName) || el.closest('[data-i18n-skip]')) continue;
     for (const node of el.childNodes) {
-      if (node.nodeType === 3 && HAN.test(window.lfTranslate(node.nodeValue))) left.push(node.nodeValue.trim());
+      if (node.nodeType === 3 && HAN.test(window.mlTranslate(node.nodeValue))) left.push(node.nodeValue.trim());
     }
     for (const name of ATTRS) {
       const value = el.getAttribute(name);
-      if (value && HAN.test(window.lfTranslate(value))) left.push(`${name}="${value}"`);
+      if (value && HAN.test(window.mlTranslate(value))) left.push(`${name}="${value}"`);
     }
   }
   return left;
@@ -313,7 +313,7 @@ test('token-bearing access base never downgrades a secure deployment', async (t)
   assert.equal(base('studio.example', 'http:'), 'http://studio.example');
   // An explicit https base wins, and an https page upgrades an explicit http base.
   assert.equal(base('https://studio.example/', 'http:'), 'https://studio.example');
-  assert.equal(base('https://studio.example/lf/', 'http:'), 'https://studio.example/lf');
+  assert.equal(base('https://studio.example/ml/', 'http:'), 'https://studio.example/ml');
   assert.equal(base('http://studio.example', 'https:'), 'https://studio.example');
   assert.equal(base('http://studio.example', 'http:'), 'http://studio.example');
   assert.equal(base('http://studio.example:80', 'https:'), 'https://studio.example');
@@ -321,7 +321,7 @@ test('token-bearing access base never downgrades a secure deployment', async (t)
   // An explicit http base with its own port is an HTTP-only listener; https on
   // that port would point the token at a port without TLS.
   assert.equal(base('http://studio.example:8080', 'https:'), 'http://studio.example:8080');
-  assert.equal(base('http://studio.example:8080/lf/', 'https:'), 'http://studio.example:8080/lf');
+  assert.equal(base('http://studio.example:8080/ml/', 'https:'), 'http://studio.example:8080/ml');
   assert.equal(base('https://studio.example:8443', 'https:'), 'https://studio.example:8443');
   // Without a usable configured base, the page origin is used as is.
   assert.equal(base('', 'https:'), 'https://page.example');

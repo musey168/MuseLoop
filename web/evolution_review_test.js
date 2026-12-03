@@ -72,7 +72,7 @@ const { createDOM } = require('./hui_fake_dom');
   form.open=false; form.showModal=()=>{form.open=true;}; form.close=()=>{form.open=false;};
   w.$('#evoCanaryPercent').value='25'; w.$('#evoCanaryMinRuns').value='10';
   let prompts=0, writes=0;
-  w.afPrompt=async()=>{prompts++;return null;};
+  w.mlPrompt=async()=>{prompts++;return null;};
   await api.evoStartCanary('p',buttons[0]);
   assert.equal(form.open,false,'a drawer action cannot open unverified settings');
   w.api=async()=>({currentVersion:1,liveHash:'base'});

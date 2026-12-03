@@ -123,11 +123,11 @@ test('switching the active project retargets the open settings form and its acti
 
   form.elements.description.value = 'Unsaved description';
   form.elements.description.dispatchEvent(new app.window.Event('input', { bubbles: true }));
-  app.evaluate('afConfirm=async()=>false');
+  app.evaluate('mlConfirm=async()=>false');
   assert.equal(await app.evaluate("selectProject('project-1')"), false);
   assert.equal(app.evaluate('state.projectFilter'), 'second');
   assert.equal(form.elements.description.value, 'Unsaved description');
-  app.evaluate('afConfirm=async()=>true');
+  app.evaluate('mlConfirm=async()=>true');
   assert.equal(await app.evaluate("selectProject('')"), true);
   assert.equal(app.window.location.hash, '#/projects');
   assert.equal(app.document.querySelector('#projectDetailView').hidden, true);
@@ -422,7 +422,7 @@ test('project owner deletes a project from its danger zone and the list moves on
   t.after(app.close);
   app.router.delete('/api/projects/okr-system', (call) => ({ id: 'okr-system', archivedAt: '2026-11-01T00:00:00Z' }));
   app.evaluate(`
-    afConfirm=async()=>true;
+    mlConfirm=async()=>true;
     state.authRequired=true;
     state.currentUser={id:7,loginName:'owner'};
     state.data.users=[state.currentUser];
@@ -458,12 +458,12 @@ test('switching the top-bar project moves an open project detail page to that pr
   await settle(2);
   assert.equal(app.evaluate(`state.projectAdminDetailId`), 'project-1');
   const before = app.evaluate(`state.projectFilter`);
-  app.evaluate(`state.projectDraft.name='改了一半'; afConfirm=async()=>false`);
+  app.evaluate(`state.projectDraft.name='改了一半'; mlConfirm=async()=>false`);
   assert.equal(await app.evaluate(`selectProject('project-2')`), false, 'declining the unsaved-edit prompt stays put');
   assert.equal(app.evaluate(`state.projectAdminDetailId`), 'project-1');
   assert.equal(app.evaluate(`state.projectFilter`), before);
   assert.equal(app.evaluate(`state.projectDraft.name`), '改了一半', 'the unsaved name is kept');
-  app.evaluate(`afConfirm=async()=>true`);
+  app.evaluate(`mlConfirm=async()=>true`);
   assert.equal(await app.evaluate(`selectProject('project-2')`), true);
   await settle(2);
   assert.equal(app.evaluate(`state.projectAdminDetailId`), 'project-2', 'the detail page follows the switcher');

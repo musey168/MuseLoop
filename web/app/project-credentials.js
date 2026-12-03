@@ -422,15 +422,15 @@ function editProjectCredential(host, projectID, item, onClose) {
     const el = event.target;
     if (!el?.setCustomValidity) return;
     if (el.name === 'name' && el.validity.valueMissing) {
-      el.setCustomValidity(window.lfT('请填写名称', 'Enter a credential name'));
+      el.setCustomValidity(window.mlT('请填写名称', 'Enter a credential name'));
     } else if (el.name === 'env') {
       if (el.validity.valueMissing) {
-        el.setCustomValidity(window.lfT('请填写环境变量名', 'Enter an environment variable name'));
+        el.setCustomValidity(window.mlT('请填写环境变量名', 'Enter an environment variable name'));
       } else if (el.validity.patternMismatch) {
-        el.setCustomValidity(window.lfT('请输入有效的环境变量名（以字母或下划线开头，仅含字母、数字、下划线）', 'Enter a valid variable name (start with a letter or underscore; letters, digits, and underscores only)'));
+        el.setCustomValidity(window.mlT('请输入有效的环境变量名（以字母或下划线开头，仅含字母、数字、下划线）', 'Enter a valid variable name (start with a letter or underscore; letters, digits, and underscores only)'));
       }
     } else if (el.name === 'secretValue' && el.validity.valueMissing) {
-      el.setCustomValidity(window.lfT('请填写凭据值', 'Enter a secret value'));
+      el.setCustomValidity(window.mlT('请填写凭据值', 'Enter a secret value'));
     }
     el.setAttribute('aria-invalid', 'true');
   }, true);
@@ -459,11 +459,11 @@ function editProjectCredential(host, projectID, item, onClose) {
   form.querySelector('[data-cancel-credential]').onclick = onClose;
   form.querySelector('[data-back-credential]').onclick = onClose;
   if (item) form.querySelector('[data-delete-credential]').onclick = async () => {
-    const message = window.lfT(
+    const message = window.mlT(
       `已绑定「${item.name}」的执行在重新选择凭据后才能启动。`,
       `Runs that use “${item.name}” need a replacement credential before they can start.`,
     );
-    const confirmed = await afConfirm({ title: '删除凭据？', message, danger: true, confirmText: '删除' });
+    const confirmed = await mlConfirm({ title: '删除凭据？', message, danger: true, confirmText: '删除' });
     if (!confirmed || !form.isConnected) return;
     try {
       await api(endpoint, { method: 'DELETE', silent: true });
