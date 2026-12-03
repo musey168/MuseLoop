@@ -187,7 +187,7 @@ func TestConversationProcessReportsWorkspaceSetupFailure(t *testing.T) {
 	d.conversationForward = func(context.Context, string, json.RawMessage) (json.RawMessage, error) { return nil, nil }
 	got := d.conversationProcess(t.Context(), domain.RunnerWorkspaceRequest{
 		RunID:   "legacy-workspace",
-		Sandbox: &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{Driver: domain.SandboxDriverLocal}},
+		Sandbox: &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{Driver: domain.SandboxDriverNative}},
 		Conversation: conversationRequest(t, runtime.ConversationProcessRequest{
 			Operation: "start", SessionKey: strings.Repeat("a", 64),
 			Command: &runtime.ConversationCommand{Argv: []string{"codebuddy"}},

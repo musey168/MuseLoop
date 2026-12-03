@@ -54,7 +54,7 @@ func (e *Engine) selectSOPSandbox(ctx context.Context, wf domain.WorkflowDefinit
 				return sopNativeRunnerSupports(runner, driver, wf, repositories)
 			})
 		}
-	} else if ec.ExecutionRunnerID == "" && ec.ExecutionPool != domain.ExecutionModeCloud && e.executes() {
+	} else if ec.ExecutionRunnerID == "" && ec.ExecutionPool != domain.ExecutionModeCloud {
 		nativeAvailable = runtime.NativeSandboxAvailable
 	}
 	supported := func(profile domain.SandboxProfile) bool {

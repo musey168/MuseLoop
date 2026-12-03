@@ -1604,7 +1604,7 @@ func TestCodexSeatbeltApprovalPolicyIsScopedToWorkflowNodes(t *testing.T) {
 }
 
 func TestClaudeNodesCanUseToolsUnattended(t *testing.T) {
-	for _, driver := range []string{"docker", "bwrap", "local"} {
+	for _, driver := range []string{"bwrap", "local"} {
 		ex := domain.ExecutorDefinition{Kind: "claude-code", Binary: "claude", Args: []string{"-p", "--output-format", "stream-json", "--permission-mode", "dontAsk"}}
 		command, err := PrepareProviderCommand(ex, "probe", driver, InvocationOptions{})
 		if err != nil {

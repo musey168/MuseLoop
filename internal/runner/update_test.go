@@ -151,10 +151,7 @@ func TestGateMCPHelperUpdatesWhileRunnerIdle(t *testing.T) {
 	if err := d.checkGateMCPUpdates(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	for _, targetOS := range []string{runtime.GOOS, "linux"} {
-		if targetOS == "linux" && runtime.GOOS != "darwin" {
-			continue
-		}
+	for _, targetOS := range []string{runtime.GOOS} {
 		path := strings.ReplaceAll(strings.ReplaceAll(pattern, "{os}", targetOS), "{arch}", runtime.GOARCH)
 		got, err := os.ReadFile(path)
 		if err != nil || string(got) != string(payload) {

@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -253,12 +252,12 @@ func TestPersonalWorkspaceAccess(t *testing.T) {
 	}
 }
 
-func TestPersonalWorkspaceDockerWritesAndPublishes(t *testing.T) {
+func TestPersonalWorkspaceWritesAndPublishes(t *testing.T) {
 	h, owner := workbenchFixture(t)
 	en := engine.New(h.repo, runtime.NewManager(t.TempDir()))
 	h.engine = en
 	handler := New(h.repo, en, tracker.NewService(), "", "")
-	const chatID = "personal-docker-chat"
+	const chatID = "personal-workspace-chat"
 	if err := h.repo.PutAssistantSession(owner.ID, domain.AssistantSession{ID: chatID}); err != nil {
 		t.Fatal(err)
 	}
@@ -281,7 +280,7 @@ func TestPersonalWorkspaceDockerWritesAndPublishes(t *testing.T) {
 	defer session.Close()
 	opened, err := gateway.callMainBotWorkspace(ctx, session, "workbench_workspace_open", nil)
 	if err != nil || session.requestedMode() != domain.AssistantModeWorkspace || !strings.Contains(opened, `"handoff":true`) {
-		t.Fatalf("opening a personal Docker workspace: %s, %v", opened, err)
+		t.Fatalf("opening a personal workspace: %s, %v", opened, err)
 	}
 	root := t.TempDir()
 	files, err := h.switchConversationProcessMode(session, root, session.requestedMode())
@@ -294,7 +293,9 @@ func TestPersonalWorkspaceDockerWritesAndPublishes(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, err := sandbox.Exec(ctx, runtime.CommandSpec{
-		WorkingDir: filepath.Join(root, "ws"),
+		// Only bwrap maps <root>/ws onto the run workspace; seatbelt keeps the
+		// host paths, so write in the sandbox's own workspace.
+		WorkingDir: sandbox.Workspace(),
 		Argv:       []string{"sh", "-ec", "test ! -e .git; printf '<h1>Personal workspace</h1>' > report.html"},
 	}, nil)
 	release()

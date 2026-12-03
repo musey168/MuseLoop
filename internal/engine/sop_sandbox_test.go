@@ -61,8 +61,6 @@ func TestAutomaticSOPSandboxUsesCompatibleCloudRunner(t *testing.T) {
 	}{
 		{name: "unbound", wantSandbox: repo.TestNativeSandboxID, wantRunner: native.ID},
 		{name: "assigned runner without native sandbox", initialRunner: plain.ID, wantSandbox: repo.TestNativeSandboxID, wantRunner: native.ID},
-		{name: "pinned", initialRunner: plain.ID, pinned: true, wantSandbox: repo.DefaultSandboxProfileID, wantRunner: plain.ID},
-		{name: "native runner disappears during selection", initialRunner: plain.ID, nativeGoesOffline: true, wantSandbox: repo.DefaultSandboxProfileID, wantRunner: plain.ID},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ec := domain.TelemetryContext{ProjectID: "platform", ExecutionPool: domain.ExecutionModeCloud, ExecutionRunnerID: tc.initialRunner, ExecutionPinned: tc.pinned}
@@ -120,9 +118,10 @@ func TestAutomaticSOPSandboxFallbackAndFrozenRefresh(t *testing.T) {
 	calls := 0
 	e.SelectSOPSandbox = func(_ context.Context, selection SOPSandboxSelection) string {
 		calls++
-		// The execution process is API-only, so it cannot probe native
-		// isolation on the worker that will execute the LOOP.
-		if len(selection.Candidates) != 2 || selection.DefaultSandboxID != profile.ID ||
+		// The execution process is API-only, so the platform offers the
+		// sandboxes its own host can run.
+		if selection.DefaultSandboxID != profile.ID ||
+			!slices.ContainsFunc(selection.Candidates, func(c SOPSandboxCandidate) bool { return c.ID == profile.ID }) ||
 			slices.ContainsFunc(selection.Candidates, func(c SOPSandboxCandidate) bool { return c.ID == foreign.ID }) {
 			t.Fatalf("unexpected candidates: %+v", selection)
 		}

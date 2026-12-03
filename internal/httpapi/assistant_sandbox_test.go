@@ -124,13 +124,14 @@ func TestConversationSandboxPreferenceGuidesTheAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	description = gateway.workspaceOpenDescriptorFor(s).Description
-	native := repo.TestNativeSandboxID
-	if !strings.Contains(description, "倾向 native 沙箱") || !strings.Contains(description, "没有特殊要求时用 "+native) ||
-		strings.Index(description, "- "+native+"：") > strings.Index(description, "- business：") {
+	// Every profile is native now, so the shared default profile leads.
+	preferred := repo.DefaultSandboxProfileID
+	if !strings.Contains(description, "倾向 native 沙箱") || !strings.Contains(description, "没有特殊要求时用 "+preferred) ||
+		strings.Index(description, "- "+preferred+"：") > strings.Index(description, "- business：") {
 		t.Fatalf("preferred sandbox not offered first: %s", description)
 	}
 	bound, err := gateway.bindConversationWorkspace(context.Background(), s, workspaceOpenChoice{})
-	if err != nil || bound.Run.WorkflowSnapshot.SandboxProfileID != native {
+	if err != nil || bound.Run.WorkflowSnapshot.SandboxProfileID != preferred {
 		t.Fatalf("default environment ignores the preference: %+v %v", bound.Run.WorkflowSnapshot, err)
 	}
 	s.ChatSessionID, s.workspaceRunID = "explicit-chat", ""

@@ -4037,12 +4037,6 @@ func TestGateOnFailureIsConfiguredNotInferred(t *testing.T) {
 	if shouldRetryFailedAttempt(node, 1, runtime.ErrMaxTurns) {
 		t.Fatal("max turns must not auto-consume extra attempts")
 	}
-	if shouldRetryFailedAttempt(node, 1, fmt.Errorf("current working directory is outside of container mount namespace: exit status 126")) {
-		t.Fatal("cwd-mount 126 must not retry the node and re-clone the bind")
-	}
-	if shouldRetryFailedAttempt(node, 1, fmt.Errorf("exit status 126")) {
-		t.Fatal("bare exit status 126 must not retry the node")
-	}
 	if allowRejectOnFailure(domain.WorkflowNode{RejectTo: "fix", OnFailure: "reject"}, runtime.ErrMaxTurns, false) {
 		t.Fatal("max turns must not auto-reject to fix")
 	}

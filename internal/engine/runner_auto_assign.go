@@ -125,7 +125,9 @@ func (e *Engine) planAutoAssignCandidate(candidate *autoAssignCandidate, wf doma
 
 func (e *Engine) candidateSupportsSandbox(c autoAssignCandidate, driver string) bool {
 	if c.runner.ID == "" {
-		return e.executes() && runtime.NativeSandboxAvailable(driver)
+		// The platform candidate exists only while this process executes or a
+		// live worker does, so the host's own isolation is what matters.
+		return runtime.NativeSandboxAvailable(driver)
 	}
 	// Repository and credential support were checked before native isolation.
 	return c.runner.SupportsNativeSandbox(driver)

@@ -271,7 +271,8 @@ func TestBindGitWorkspaceResetsCLIConfig(t *testing.T) {
 	if _, err := os.Stat(stale); !os.IsNotExist(err) {
 		t.Fatalf("stale gh login survived: %v", err)
 	}
-	if env["GH_CONFIG_DIR"] != "/workspace/.agentflow/runtime/gh-config" || env["GLAB_CONFIG_DIR"] != "/workspace/.agentflow/runtime/glab-config" {
+	runtimeDir := filepath.Join(workspace, ".agentflow", "runtime")
+	if env["GH_CONFIG_DIR"] != filepath.Join(runtimeDir, "gh-config") || env["GLAB_CONFIG_DIR"] != filepath.Join(runtimeDir, "glab-config") {
 		t.Fatalf("config dirs = %q %q", env["GH_CONFIG_DIR"], env["GLAB_CONFIG_DIR"])
 	}
 	if !strings.Contains(env["GIT_CONFIG_VALUE_1"], "agentflow-helper") || env["PATH"] == "" {

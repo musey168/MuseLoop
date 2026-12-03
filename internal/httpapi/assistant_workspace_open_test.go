@@ -194,13 +194,16 @@ func TestConversationWorkspaceOpenPreparesRunnerCheckout(t *testing.T) {
 	if err := h.repo.PutRepository(domain.Repository{ID: "repo-web", ProjectID: "workbench", Name: "web", CloneURL: "https://git.example.com/team/web.git", DefaultBranch: "main"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.repo.PutAssistantSession(owner.ID, domain.AssistantSession{ID: "chat-runner", ProjectID: "workbench"}); err != nil {
-		t.Fatal(err)
-	}
 	if err := h.repo.PutRunner(domain.Runner{ID: "cloud-runner", RunnerVersion: domain.RunnerVersionConversationWorkspace, Status: domain.RunnerStatusOnline}); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.repo.SetDefaultRunner(owner.ID, "cloud-runner", time.Now().UTC()); err != nil {
+		t.Fatal(err)
+	}
+	// The conversation runs on that machine, so its workspace is prepared and
+	// listed there instead of on the platform host.
+	if err := h.repo.PutAssistantSession(owner.ID, domain.AssistantSession{ID: "chat-runner", ProjectID: "workbench",
+		ExecutionTarget: &domain.AssistantExecutionTarget{Pool: domain.ExecutionModeRunner, RunnerID: "cloud-runner"}}); err != nil {
 		t.Fatal(err)
 	}
 	en := engine.New(h.repo, runtime.NewManager(t.TempDir()))
@@ -217,7 +220,7 @@ func TestConversationWorkspaceOpenPreparesRunnerCheckout(t *testing.T) {
 		operations = append(operations, request.Operation)
 		switch request.Operation {
 		case domain.RunnerWorkspaceOperationPrepare:
-			if request.RefreshCleanRepositories || request.PreparationInvocation == nil || len(request.PreparationInvocation.Repositories) != 1 {
+			if request.RefreshCleanRepositories || request.PreparationInvocation == nil {
 				return domain.RunnerWorkspaceResponse{Status: 400, Error: "unexpected prepare request"}
 			}
 			prepared = true

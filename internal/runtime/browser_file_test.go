@@ -35,6 +35,9 @@ func workspaceFileTree(t *testing.T) string {
 	if err := os.Symlink(filepath.Join(base, "secret.txt"), filepath.Join(root, "leak.txt")); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Truncate(filepath.Join(root, "big.txt"), DevServerBodyLimit+1); err != nil {
+		t.Fatal(err)
+	}
 	return root
 }
 

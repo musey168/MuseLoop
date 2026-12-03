@@ -15,7 +15,7 @@ func TestProvidersBuildFinalArgvWithoutDuplicateManagedFlags(t *testing.T) {
 	}{
 		{kind: "claude-code", driver: "local", key: "--system-prompt-file"},
 		{kind: "codebuddy", driver: "local", key: "--permission-mode"},
-		{kind: "codex", driver: "docker", key: "--sandbox"},
+		{kind: "codex", driver: "bwrap", key: "--sandbox"},
 	}
 	for _, test := range tests {
 		t.Run(test.kind, func(t *testing.T) {

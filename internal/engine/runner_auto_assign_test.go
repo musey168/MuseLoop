@@ -184,7 +184,7 @@ func (f autoAssignFixture) sweepAt(at time.Time) {
 
 func TestAutoAssignUnlimitedPlatformAndScope(t *testing.T) {
 	f := newAutoAssignFixture(t)
-	pool := f.machine("cloud-pool", 0, false)
+	pool := f.machine("cloud-pool", 0, true)
 	f.limit("", 0)
 	if !f.e.PlatformRunnerOnline(f.ec.ProjectID) {
 		t.Fatal("platform cloud pool should be online")
@@ -231,10 +231,10 @@ func TestAutoAssignElasticPromotionMergesFixedFIFO(t *testing.T) {
 			f := newAutoAssignFixture(t)
 			var fixedRunner, wantRunner string
 			if target == "shared" {
-				runner := f.machine("shared-only", 2, false)
+				runner := f.machine("shared-only", 2, true)
 				fixedRunner, wantRunner = runner.ID, runner.ID
 			} else {
-				wantRunner = f.machine("pool-only", 0, false).ID
+				wantRunner = f.machine("pool-only", 0, true).ID
 			}
 			f.limit(fixedRunner, 1)
 			f.fixed("holder", fixedRunner)
@@ -265,7 +265,7 @@ func TestAutoAssignElasticPromotionMergesFixedFIFO(t *testing.T) {
 	}
 }
 
-func TestAutoAssignFreezesAutomaticSandboxAndSkipsIncompatibleHead(t *testing.T) {
+func TestAutoAssignFreezesAutomaticSandboxAndSkipsIncompatibleMachine(t *testing.T) {
 	f := newAutoAssignFixture(t)
 	pool := f.machine("docker-platform", 0, false)
 	shared := f.machine("native-shared", 2, true)
@@ -297,9 +297,11 @@ func TestAutoAssignFreezesAutomaticSandboxAndSkipsIncompatibleHead(t *testing.T)
 	}
 	f.release("pool-holder")
 	f.e.promoteQueuedRuns()
-	f.state(head.ID, "queued")
-	if got := f.state(tail.ID, "running"); got.ExecutionContext.ExecutionRunnerID != pool.ID {
-		t.Fatalf("tail bound to %s", got.ExecutionContext.ExecutionRunnerID)
+	// The pool machine cannot run the native sandbox, so it takes neither run.
+	for _, id := range []string{head.ID, tail.ID} {
+		if got := f.state(id, "queued"); got.ExecutionContext.ExecutionRunnerID == pool.ID {
+			t.Fatalf("incompatible machine took %s", id)
+		}
 	}
 	f.release("native-holder")
 	f.e.promoteQueuedRuns()
@@ -307,6 +309,7 @@ func TestAutoAssignFreezesAutomaticSandboxAndSkipsIncompatibleHead(t *testing.T)
 		got.WorkflowSnapshot.SandboxSnapshot.Profile.Driver != domain.SandboxDriverNative || calls != 1 {
 		t.Fatalf("promotion recalculated auto sandbox: %+v, calls=%d", got, calls)
 	}
+	f.state(tail.ID, "queued")
 }
 
 func TestAutoAssignFreezesGeneratedWorkBranchAndSkipsOlderRunners(t *testing.T) {
@@ -316,7 +319,7 @@ func TestAutoAssignFreezesGeneratedWorkBranchAndSkipsOlderRunners(t *testing.T) 
 	if err := f.s.PutRunner(older); err != nil {
 		t.Fatal(err)
 	}
-	compatible := f.machine("compatible-owner", f.ec.ResponsibleUserID, false)
+	compatible := f.machine("compatible-owner", f.ec.ResponsibleUserID, true)
 	f.limit(compatible.ID, 1)
 	f.fixed("holder", compatible.ID)
 
@@ -356,8 +359,8 @@ func TestAutoAssignFreezesGeneratedWorkBranchAndSkipsOlderRunners(t *testing.T) 
 
 func TestAutoAssignRequiresResponsibleUsersCredentials(t *testing.T) {
 	f := newAutoAssignFixture(t)
-	pool := f.machine("pool-local-login", 0, false)
-	other := f.machine("shared-local-login", 2, false)
+	pool := f.machine("pool-local-login", 0, true)
+	other := f.machine("shared-local-login", 2, true)
 	if err := f.s.PutAgent(domain.AgentDefinition{ID: "auto-agent", Name: "Auto role", ProjectID: f.ec.ProjectID}); err != nil {
 		t.Fatal(err)
 	}
@@ -388,7 +391,7 @@ func TestAutoAssignRequiresResponsibleUsersCredentials(t *testing.T) {
 
 func TestAutoAssignOfflineGraceAndRevocation(t *testing.T) {
 	f := newAutoAssignFixture(t)
-	runner := f.machine("only-shared", 2, false)
+	runner := f.machine("only-shared", 2, true)
 	f.limit(runner.ID, 1)
 	f.fixed("hold", runner.ID)
 	older := f.start(f.wf.ID, f.ec)
@@ -399,7 +402,7 @@ func TestAutoAssignOfflineGraceAndRevocation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	owned := f.machine("owner-shared", f.ec.ResponsibleUserID, false)
+	owned := f.machine("owner-shared", f.ec.ResponsibleUserID, true)
 	f.limit(owned.ID, 1)
 	f.fixed("owner-hold", owned.ID)
 	recent := f.start(f.wf.ID, f.ec)
@@ -433,7 +436,7 @@ func TestAutoAssignOfflineGraceStartsWhenBusyRunnerDisconnects(t *testing.T) {
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			f := newAutoAssignFixture(t)
-			runner := f.machine("busy-shared", 2, false)
+			runner := f.machine("busy-shared", 2, true)
 			f.limit(runner.ID, 1)
 			holder := f.start(f.wf.ID, f.ec)
 			waiting := f.start(f.wf.ID, f.ec)
@@ -443,7 +446,7 @@ func TestAutoAssignOfflineGraceStartsWhenBusyRunnerDisconnects(t *testing.T) {
 			disconnectedAt := time.Now().UTC().Truncate(time.Second).Add(-autoAssignOfflineGrace - time.Second)
 			queuedAt := disconnectedAt.Add(-3 * time.Minute)
 			f.setQueueEnteredAt(waiting.ID, queuedAt)
-			other := f.machine("long-offline", 2, false)
+			other := f.machine("long-offline", 2, true)
 			if err := f.s.MarkRunnerOffline(other.ID, queuedAt.Add(-time.Minute)); err != nil {
 				t.Fatal(err)
 			}
@@ -489,7 +492,7 @@ func TestAutoAssignPlatformPoolBindingAndCompatibility(t *testing.T) {
 	if _, err := f.e.StartWithRepositoriesContext(f.wf.ID, "", repositories, f.ec); err == nil || !strings.Contains(err.Error(), "Git SSH") {
 		t.Fatalf("platform accepted a runner without the required Git transport: %v", err)
 	}
-	compatible := f.machine("compatible-pool", 0, false)
+	compatible := f.machine("compatible-pool", 0, true)
 	run, err := f.e.StartWithRepositoriesContext(f.wf.ID, "", repositories, f.ec)
 	if err != nil || run.ExecutionContext.ExecutionRunnerID != compatible.ID {
 		t.Fatalf("run did not choose a compatible pool backend: %+v, %v", run.ExecutionContext, err)
@@ -550,7 +553,7 @@ func TestAutoAssignPromotionWakeAcrossProcesses(t *testing.T) {
 
 func TestAutoAssignSOPIdleReclaimPromotesAndRetryKeepsMachine(t *testing.T) {
 	f := newAutoAssignFixture(t)
-	runner := f.machine("first-machine", 1, false)
+	runner := f.machine("first-machine", 1, true)
 	f.limit(runner.ID, 1)
 	parent := f.start(f.wf.ID, f.ec)
 	if parent.ExecutionContext.ExecutionRunnerID != runner.ID || !parent.ConcurrencyExempt {
@@ -586,7 +589,7 @@ func TestAutoAssignSOPIdleReclaimPromotesAndRetryKeepsMachine(t *testing.T) {
 	f.e.promoteQueuedRuns()
 	f.state(waiting.ID, "running")
 
-	other := f.machine("new-default", 1, false)
+	other := f.machine("new-default", 1, true)
 	if err := f.s.SetProjectDefaultRunner(f.ec.ResponsibleUserID, f.ec.ProjectID, other.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -637,7 +640,7 @@ func TestAutoAssignSplitAPIWorkerSeesPlatformOnline(t *testing.T) {
 
 func TestAutoAssignOfflineCloudPoolGracePublishesFailureAndRetries(t *testing.T) {
 	f := newAutoAssignFixture(t)
-	pool := f.machine("pool-only", 0, false)
+	pool := f.machine("pool-only", 0, true)
 	f.limit("", 1)
 	holder := f.start(f.wf.ID, f.ec)
 	f.state(holder.ID, "running")
