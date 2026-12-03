@@ -142,14 +142,13 @@ func TestConversationSandboxPreferenceGuidesTheAgent(t *testing.T) {
 	if err != nil || bound.Run.WorkflowSnapshot.SandboxProfileID != "business" {
 		t.Fatalf("the agent's explicit choice was overridden: %+v %v", bound.Run.WorkflowSnapshot, err)
 	}
-	if code := prefer("local"); code != 400 {
-		t.Fatalf("the removed local kind accepted as a preference: %d", code)
-	}
 	if err := h.repo.PutRunner(domain.Runner{ID: s.ExecutionRunnerID, OS: "linux", RunnerVersion: domain.RunnerVersionConversationWorkspace}); err != nil {
 		t.Fatal(err)
 	}
-	if _, preferred := gateway.conversationSandboxChoices(s); preferred != "" {
-		t.Fatalf("native preference selected %q on a runner without bwrap", preferred)
+	// The native profiles are gone on a runner without bwrap; the platform
+	// default needs no isolation, so it still leads.
+	if _, preferred := gateway.conversationSandboxChoices(s); preferred != repo.DefaultSandboxProfileID {
+		t.Fatalf("preferred sandbox on a runner without bwrap = %q", preferred)
 	}
 	t.Setenv("PATH", t.TempDir()) // A Compose installation lacks a native sandbox binary.
 	s.ExecutionRunnerID = ""
@@ -160,6 +159,9 @@ func TestConversationSandboxPreferenceGuidesTheAgent(t *testing.T) {
 	bound, err = gateway.bindConversationWorkspace(context.Background(), s, workspaceOpenChoice{})
 	if err != nil || bound.Run.WorkflowSnapshot.SandboxProfileID != repo.DefaultSandboxProfileID {
 		t.Fatalf("native preference on an unsupported host = %+v, %v", bound.Run.WorkflowSnapshot, err)
+	}
+	if code := prefer("local"); code != 200 {
+		t.Fatalf("local workspace driver refused: %d", code)
 	}
 }
 

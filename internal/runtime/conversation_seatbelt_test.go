@@ -42,6 +42,19 @@ func TestConfigureProcessConversationSandboxAllowsSeatbeltAndBwrap(t *testing.T)
 	}
 }
 
+func TestConfigureConversationSandboxAllowsLocal(t *testing.T) {
+	root := t.TempDir()
+	sb := &localSandbox{id: "conv-local", workspace: t.TempDir()}
+	if err := ConfigureConversationSandbox(context.Background(), sb, root); err != nil {
+		t.Fatalf("ConfigureConversationSandbox err=%v", err)
+	}
+	for _, sub := range []string{"ws", "home"} {
+		if info, err := os.Stat(filepath.Join(root, sub)); err != nil || !info.IsDir() {
+			t.Fatalf("missing %s dir: %v", sub, err)
+		}
+	}
+}
+
 func TestSeatbeltProfileConversationHomeAndGuardOrder(t *testing.T) {
 	workspace := t.TempDir()
 	root := t.TempDir()

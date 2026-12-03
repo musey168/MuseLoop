@@ -16,6 +16,6 @@ func GenericSandbox() domain.SandboxProfile {
 		Toolchain: "执行机器本机工具链",
 		ProjectID: "platform",
 		Shared:    true,
-		Driver:    domain.SandboxDriverNative,
+		Driver:    domain.SandboxDriverLocal,
 	}
 }

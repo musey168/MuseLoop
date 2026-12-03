@@ -308,6 +308,29 @@ func startTestCodeBuddyWorkspace(t *testing.T, ctx context.Context, script strin
 	return pool, root, start.ID
 }
 
+func TestConversationProcessLocalDriver(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+	defer cancel()
+	root, workspace, install := t.TempDir(), t.TempDir(), t.TempDir()
+	binary := filepath.Join(install, "codebuddy")
+	if err := os.WriteFile(binary, []byte("#!/bin/sh\nprintf 'local-ok\\n'\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", binary)
+	spec := &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{Driver: domain.SandboxDriverLocal}}
+	pool := &ConversationProcessPool{}
+	start, err := pool.Handle(ctx, root, workspace, spec, ConversationProcessRequest{
+		Operation: "start",
+		Command:   &ConversationCommand{Provider: "codebuddy", Argv: []string{binary}},
+	}, nil, nil)
+	if err != nil {
+		t.Fatalf("start local conversation failed: %v", err)
+	}
+	if output := conversationPoll(t, pool, ctx, root, start.ID); !strings.Contains(output, "local-ok") {
+		t.Fatalf("output = %q", output)
+	}
+}
+
 func TestConversationProcessCompletesDuringSlowVersionProbe(t *testing.T) {
 	root := t.TempDir()
 	bin := filepath.Join(t.TempDir(), "codebuddy")
