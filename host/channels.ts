@@ -24,6 +24,8 @@ export type Card = {
 };
 export type ChannelContext = {
   hub: Pick<Hub, "nextCard" | "delivered" | "failed" | "answer" | "event">;
+  /** The owner's own door: what the owner does from the command line, for a channel that asks on their behalf. */
+  owner?: Pick<Hub, "state" | "why" | "ruleRuns" | "pause" | "resume" | "run">;
   options: Record<string, unknown>;
   log: (line: string) => void;
   signal: AbortSignal;

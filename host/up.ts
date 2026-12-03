@@ -53,7 +53,14 @@ function keepChannelRunning(id: string, { use, key, ...options }: ChannelConfig,
     say,
     async () => {
       const start = await loadChannel(use ?? id);
-      await start({ hub: hubClient(url, key), options, log: say, signal });
+      const owner = readConfig().owner;
+      await start({
+        hub: hubClient(url, key),
+        owner: hubClient(url, owner ?? key),
+        options,
+        log: say,
+        signal,
+      });
     },
     signal,
   );

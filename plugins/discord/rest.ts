@@ -121,6 +121,11 @@ export class DiscordRest {
     return this.call<any[]>("GET", `/guilds/${guild}/channels`, undefined, NEEDS.read);
   }
 
+  /** One channel: its name is what says which project a message in it belongs to. */
+  getChannel(channel: string) {
+    return this.call<any>("GET", `/channels/${channel}`, undefined, NEEDS.read);
+  }
+
   guilds() {
     return this.call<any[]>("GET", "/users/@me/guilds");
   }

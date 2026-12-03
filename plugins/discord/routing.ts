@@ -7,6 +7,8 @@ export type Target = {
   category?: string;
   channel: string; /** The event type this project answers to, when its name is not ASCII. */
   type?: string;
+  /** A channel the owner talks to the Agent in: what is written there is work for it. */
+  chat?: boolean;
 };
 export type Projects = { default?: Target; projects?: Record<string, Target> };
 
@@ -35,7 +37,15 @@ const target = (value: any, where: string): Target => {
   const type = value.type;
   if (type !== undefined && (typeof type !== "string" || !/^[a-z][a-z0-9-]*$/.test(type)))
     throw new Error(`${where} 的 type 要么不写，要么写小写字母、数字和 -`);
-  return { channel: channel.trim(), ...(category ? { category: category.trim() } : {}), ...(type ? { type } : {}) };
+  const chat = value.chat;
+  if (chat !== undefined && typeof chat !== "boolean")
+    throw new Error(`${where} 的 chat 要么不写，要么写 true 或 false`);
+  return {
+    channel: channel.trim(),
+    ...(category ? { category: category.trim() } : {}),
+    ...(type ? { type } : {}),
+    ...(chat ? { chat: true } : {}),
+  };
 };
 
 /** The project list, as written: which project keeps its cards where, and where a card with no project goes. */
@@ -70,6 +80,15 @@ export function projectOf(projects: Projects, asked: string): { name: string; ty
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "");
   return type ? { name, type } : undefined;
+}
+
+/** The project a channel belongs to, by the channel's name: Discord gives an id, the list gives the names. */
+export function projectByChannel(projects: Projects, channel: string): { name: string; target: Target } | undefined {
+  const wanted = channel.toLowerCase();
+  for (const [name, target] of Object.entries(projects.projects ?? {})) {
+    if (target.channel.toLowerCase() === wanted) return { name, target };
+  }
+  return undefined;
 }
 
 /** The channels of one server, and the making of the ones that are missing. */
