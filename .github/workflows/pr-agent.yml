@@ -1,0 +1,43 @@
+# PR 审查：按需触发，跑在 GitHub 托管的 runner 上，不占本机资源。
+# 触发方式二选一：
+#   1. 给 PR 打上 ai-review 标签；
+#   2. 在 PR 里评论 /review。
+name: PR 审查（按需）
+
+on:
+  pull_request:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  review:
+    # 只在明确要求时跑：打标签，或者评论里写了 /review。别的评论不打扰。
+    if: >-
+      github.event.sender.type != 'Bot' &&
+      (github.event_name == 'issue_comment' ||
+       (github.event_name == 'pull_request' && github.event.label.name == 'ai-review'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: PR Agent
+        uses: the-pr-agent/pr-agent@e34269a5faca6de7c5ef29b0a8eee417ee3019d0 # v0.51.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENAI_KEY: ${{ secrets.OPENAI_KEY }}
+          OPENAI__API_BASE: https://api.minimax.cn/v1
+          config.model: "openai/MiniMax-M3.1-Flash"
+          config.fallback_models: "[]"
+          config.custom_model_max_tokens: "204800"
+          config.skip_unchanged_diff: "true"
+          config.num_retries: "4"
+          pr_reviewer.publish_error_details: "true"
+          # 默认的自动审查、自动描述、自动改进都关掉：要审查就打标签。
+          github_action_config.auto_review: "true"
+          github_action_config.auto_describe: "false"
+          github_action_config.auto_improve: "false"
+          github_action_config.pr_actions: '["labeled"]'
