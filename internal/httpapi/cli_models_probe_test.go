@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 
 	"github.com/gin-gonic/gin"
 )
@@ -59,9 +59,9 @@ func TestProbeCodeBuddyIOAModelsReportsMissingCLI(t *testing.T) {
 	bin := t.TempDir()
 	t.Setenv("PATH", bin)
 	t.Setenv("HOME", t.TempDir())
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", "")
-	t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", "")
-	t.Setenv("AGENTFLOW_RUNTIME_CLI_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", "")
+	t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", "")
+	t.Setenv("MUSELOOP_RUNTIME_CLI_DIR", t.TempDir())
 	original := assistantCLIGlobalDirs
 	assistantCLIGlobalDirs = []string{bin}
 	t.Cleanup(func() { assistantCLIGlobalDirs = original })
@@ -89,7 +89,7 @@ esac
 	if err := os.WriteFile(bin, []byte(fixture), 0700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
 	for _, test := range []struct{ environment, message string }{
 		{"internal", "国内站鉴权失败（HTTP 401）"}, {"ioa", "iOA拒绝访问"}, {"", ""},
 	} {

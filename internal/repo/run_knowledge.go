@@ -3,7 +3,7 @@ package repo
 import (
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // TODO(knowledge-legacy-compat): 兼容旧版 GET /api/knowledge/candidates 扫描

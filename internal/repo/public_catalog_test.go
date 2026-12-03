@@ -1,8 +1,8 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"encoding/json"
+	"museloop/internal/domain"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -103,7 +103,7 @@ func TestPublicCodeSOPsOpenMRBeforeDeliver(t *testing.T) {
 			if !strings.Contains(agent.Prompt, "{{existingMR}}") {
 				t.Errorf("%s: mr role drops the existing MR context", id)
 			}
-			if !strings.Contains(agent.Prompt, "git credential fill") || strings.Contains(agent.Prompt, "$AGENTFLOW_GIT_TOKEN") {
+			if !strings.Contains(agent.Prompt, "git credential fill") || strings.Contains(agent.Prompt, "$MUSELOOP_GIT_TOKEN") {
 				t.Errorf("%s: mr role must use per-host Git credentials", id)
 			}
 		}
@@ -150,7 +150,7 @@ func TestPublicMRGateRequiresTheRunWorkBranchPushed(t *testing.T) {
 		t.Helper()
 		cmd := exec.Command("sh", "-lc", gate)
 		cmd.Dir = workspace
-		cmd.Env = append(os.Environ(), "AGENTFLOW_WORK_BRANCHES="+strings.Join(manifest, "\n"))
+		cmd.Env = append(os.Environ(), "MUSELOOP_WORK_BRANCHES="+strings.Join(manifest, "\n"))
 		return cmd.Run() == nil
 	}
 	root := t.TempDir()
@@ -175,10 +175,10 @@ func TestPublicMRGateRequiresTheRunWorkBranchPushed(t *testing.T) {
 	git(workspace, "clone", "-q", remote, repo)
 	git(repo, "checkout", "-qb", "work")
 	app := "app\twork\tmain"
-	write(filepath.Join(repo, ".agentflow", "state"), "x\n")
+	write(filepath.Join(repo, ".museloop", "state"), "x\n")
 	write(filepath.Join(repo, "node_modules", "dep.js"), "x\n")
 	if !passes(app) {
-		t.Fatal("a repository the run left unchanged must pass; .agentflow and node_modules are ignored")
+		t.Fatal("a repository the run left unchanged must pass; .museloop and node_modules are ignored")
 	}
 	write(filepath.Join(repo, "a.txt"), "changed\n")
 	write(filepath.Join(repo, "new.txt"), "new\n")

@@ -1,6 +1,6 @@
 package repo
 
-import "agentflow/internal/domain"
+import "museloop/internal/domain"
 
 // LatestIssueSOPRun returns the newest top-level LOOP run of an issue; role
 // group records and conversation workspaces are not LOOP runs.

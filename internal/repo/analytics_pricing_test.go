@@ -1,9 +1,9 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"fmt"
 	"math"
+	"museloop/internal/domain"
 	"os"
 	"testing"
 	"time"
@@ -19,7 +19,7 @@ func TestAnalyticsPublicPricesAcrossCurrencies(t *testing.T) {
 }
 
 func TestAnalyticsPublicPricesMySQL(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_BUSINESS_DELIVERY_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_BUSINESS_DELIVERY_TEST_MYSQL_DSN")
 	if dsn == "" {
 		t.Skip("local isolated MySQL required")
 	}

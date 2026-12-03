@@ -3,7 +3,7 @@ import { modelEffort } from "./effort.js";
 import { createLocalConversations } from "./local-conversation-fixtures.js";
 import { localId as newLocalId } from "./local-id.js";
 
-export const LOCAL_CONVERSATIONS_KEY = "agentflow.local-conversations.v1";
+export const LOCAL_CONVERSATIONS_KEY = "museloop.local-conversations.v1";
 export const isLocalConversation = (id) => typeof id === "string" && id.startsWith("local-preview-");
 const emptyLive = { answer: "", thinking: "", tools: [], activity: [] };
 const timestamp = () => new Date().toISOString();
@@ -108,7 +108,7 @@ export function useLocalConversations(real) {
   }, [available, selectLocal]);
   useEffect(() => {
     const onContext = (event) => {
-      if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== "agentflow-project-context") return;
+      if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== "museloop-project-context") return;
       const projectId = event.data.projectId || "";
       if (projectId === hostProjectRef.current) return;
       hostProjectRef.current = projectId;

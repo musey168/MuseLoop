@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestKnowledgeUsageRepoCountsAndIsolation(t *testing.T) {

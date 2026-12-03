@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func leaseEngine(t *testing.T, s *repo.Store, id string) *Engine {
@@ -422,7 +422,7 @@ func TestInterruptRejectsBadControlToken(t *testing.T) {
 			t.Fatal(err)
 		}
 		if token != "" {
-			req.Header.Set("X-Agentflow-Control-Token", token)
+			req.Header.Set("X-MuseLoop-Control-Token", token)
 		}
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {

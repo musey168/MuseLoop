@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Go statement coverage with agentflow/cmd/ and agentflow/deploy/ excluded.
+# Go statement coverage with museloop/cmd/ and museloop/deploy/ excluded.
 #
 #   scripts/coverage-go.sh [--min PCT] [--profile FILE]... [--out FILE] [-p N] [--timeout D] [--coverpkg PATTERN]
 #
@@ -18,7 +18,7 @@ profiles=()
 out="${COVERAGE_OUT:-coverage/go.out}"
 par="${GO_TEST_P:-4}"
 timeout="${GO_TEST_TIMEOUT:-4m}"
-coverpkg="${GO_COVERPKG-agentflow/internal/...}"
+coverpkg="${GO_COVERPKG-museloop/internal/...}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --min) min="$2"; shift 2 ;;
@@ -69,7 +69,7 @@ trap 'rm -f "$tmp_filtered"' EXIT
 {
   echo "mode: set"
   for profile in "${profiles[@]}"; do
-    grep -v '^mode:' "$profile" | grep -Ev '^agentflow/(cmd|deploy)/' || true
+    grep -v '^mode:' "$profile" | grep -Ev '^museloop/(cmd|deploy)/' || true
   done
 } >"$tmp_filtered"
 mv -f "$tmp_filtered" "$filtered"

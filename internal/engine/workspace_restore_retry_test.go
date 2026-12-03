@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func remoteWorkspaceRestoreFixture(t *testing.T, backend string) (*Engine, *Engine, string) {
@@ -25,7 +25,7 @@ func remoteWorkspaceRestoreFixture(t *testing.T, backend string) (*Engine, *Engi
 	var store *repo.Store
 	var err error
 	if backend == "mysql" {
-		dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+		dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 		if dsn == "" {
 			t.Skip("isolated local Docker MySQL required")
 		}
@@ -266,15 +266,15 @@ func TestConversationWorkspaceRunnerReusesSurvivingDirectory(t *testing.T) {
 
 func TestConversationWorkspaceRemoteAndRunnerRestoreOverEmptyDirectory(t *testing.T) {
 	t.Parallel()
-	for _, target := range []string{"runner-empty", "runner-agentflow-only", "foreign-worker-empty", "foreign-worker-agentflow-only"} {
+	for _, target := range []string{"runner-empty", "runner-museloop-only", "foreign-worker-empty", "foreign-worker-museloop-only"} {
 		t.Run(target, func(t *testing.T) {
 			worker, controller, id := remoteWorkspaceRestoreFixture(t, "sqlite")
 			root := worker.RunWorkspace(id)
 			if err := os.MkdirAll(root, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			if strings.HasSuffix(target, "agentflow-only") {
-				if err := os.MkdirAll(filepath.Join(root, ".agentflow", "hooks"), 0o700); err != nil {
+			if strings.HasSuffix(target, "museloop-only") {
+				if err := os.MkdirAll(filepath.Join(root, ".museloop", "hooks"), 0o700); err != nil {
 					t.Fatal(err)
 				}
 			}

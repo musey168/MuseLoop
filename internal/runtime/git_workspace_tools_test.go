@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestSharedWorkspaceGitHelpersReadOnly(t *testing.T) {
@@ -107,7 +107,7 @@ func testSharedWorkspaceGitHelpers(t *testing.T, driver, root, host, listen, too
 git_exec=$(git --exec-path)
 case "$git_exec" in "$1"/*) ;; *) exit 11 ;; esac
 if touch "$git_exec/workspace-write-probe" 2>/dev/null; then exit 12; fi
-if touch "${AGENTFLOW_WORKSPACE_GIT_BINS%%:*}/workspace-write-probe" 2>/dev/null; then exit 13; fi
+if touch "${MUSELOOP_WORKSPACE_GIT_BINS%%:*}/workspace-write-probe" 2>/dev/null; then exit 13; fi
 git submodule status
 exec git ls-remote -- "$2"`
 	for _, speaker := range []string{"alice", "bob", "viewer"} {

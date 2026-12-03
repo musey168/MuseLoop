@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
 )
 
 func startReportingRunner(t *testing.T, s *repo.Store, serverURL string) domain.Runner {
@@ -86,7 +86,7 @@ func TestRunnerReportedOutputsDriveArtifactsAndHandoff(t *testing.T) {
 				Script:          "printf 'plan body\\n' > plan.md && for f in README.md */README.md; do if [ -f \"$f\" ]; then printf 'changed\\n' >> \"$f\"; fi; done",
 				ArtifactOutputs: []domain.ArtifactContract{{Name: "plan", Path: "plan.md", MediaType: "text/markdown", Required: true}}},
 			{ID: "review", Name: "评审", Type: "script", ScriptLanguage: "shell", MaxAttempts: 1,
-				Script:          "cat .agentflow/inputs/plan/plan.md > review.md && test -f human-context.md || true",
+				Script:          "cat .museloop/inputs/plan/plan.md > review.md && test -f human-context.md || true",
 				ArtifactOutputs: []domain.ArtifactContract{{Name: "review", Path: "review.md", MediaType: "text/markdown", Required: true}}},
 		},
 		Edges: []domain.WorkflowEdge{{ID: "plan-review", Source: "plan", Target: "review", When: "success"}},
@@ -108,7 +108,7 @@ func TestRunnerReportedOutputsDriveArtifactsAndHandoff(t *testing.T) {
 		t.Fatalf("repository-patch must come from the runner checkout: %+v, %v", patch, ok)
 	}
 	if staging := e.RunWorkspace(final.ID); staging != "" {
-		for _, rel := range []string{"plan.md", "review.md", filepath.Join(".agentflow", "inputs")} {
+		for _, rel := range []string{"plan.md", "review.md", filepath.Join(".museloop", "inputs")} {
 			if _, err := os.Stat(filepath.Join(staging, rel)); err == nil {
 				t.Fatalf("control-plane workspace copy received %s", rel)
 			}
@@ -160,8 +160,8 @@ fi`,
 				}},
 			{ID: "check", Name: "测试", Type: "script", ScriptLanguage: "shell", MaxAttempts: 1,
 				Script: `set -eu
-input=.agentflow/inputs/review/review.md
-test "$(cat .agentflow/inputs/review/decision.md)" = report
+input=.museloop/inputs/review/review.md
+test "$(cat .museloop/inputs/review/decision.md)" = report
 if [ -f checked ]; then
   test ! -e "$input"
 else

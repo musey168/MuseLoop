@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitegress"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/gitegress"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func TestGatewayGitCredentialServesOnlyTheSpeakersConfiguredHost(t *testing.T) {

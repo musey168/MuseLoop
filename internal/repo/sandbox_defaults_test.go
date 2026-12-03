@@ -6,13 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestMySQLReservedSandboxIDUsesCatalogCollation(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	if dsn == "" {
-		t.Skip("AGENTFLOW_TEST_MYSQL_DSN is not set")
+		t.Skip("MUSELOOP_TEST_MYSQL_DSN is not set")
 	}
 	s, err := Open(dsn)
 	if err != nil {

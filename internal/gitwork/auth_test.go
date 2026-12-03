@@ -71,7 +71,7 @@ func TestRedactGitOutput(t *testing.T) {
 }
 
 func TestGitEnvAddsInsteadOfWhenTokenSet(t *testing.T) {
-	t.Setenv("AGENTFLOW_GONGFENG_HOST", "git.review.test")
+	t.Setenv("MUSELOOP_GONGFENG_HOST", "git.review.test")
 	t.Setenv(TokenEnv, "")
 	env := Env("tok_secret")
 	joined := strings.Join(env, "\n")
@@ -115,7 +115,7 @@ func TestGitTokenFromContextOverridesEnv(t *testing.T) {
 }
 
 func TestGitAuthConfigArgs(t *testing.T) {
-	t.Setenv("AGENTFLOW_GONGFENG_HOST", "git.review.test")
+	t.Setenv("MUSELOOP_GONGFENG_HOST", "git.review.test")
 	if AuthConfigArgs("") != nil {
 		t.Fatal("empty token should not add -c")
 	}
@@ -135,7 +135,7 @@ func TestGitAuthConfigArgs(t *testing.T) {
 }
 
 func TestCredentialHelperLeavesTokenOutOfShell(t *testing.T) {
-	t.Setenv("AGENTFLOW_GONGFENG_HOST", "git.review.test")
+	t.Setenv("MUSELOOP_GONGFENG_HOST", "git.review.test")
 	token := "tok\";touch /tmp/pwned;#"
 	for _, arg := range AuthConfigArgs(token) {
 		if strings.HasPrefix(arg, "credential.https://git.review.test.helper=!") && strings.Contains(arg, token) {

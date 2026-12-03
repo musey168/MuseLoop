@@ -11,10 +11,10 @@ import (
 	"strings"
 	"sync"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
-const gateMCPServerID = "agentflow-gate"
+const gateMCPServerID = "museloop-gate"
 
 var gateMCPBuildMu sync.Mutex
 
@@ -41,7 +41,7 @@ func materializeGateMCP(workspace, configRoot, binaryRel, resultPath string) (do
 		Transport: "stdio",
 		Command:   filepath.ToSlash(binaryRel),
 		Environment: map[string]string{
-			"AGENTFLOW_GATE_RESULT_PATH": resultPath,
+			"MUSELOOP_GATE_RESULT_PATH": resultPath,
 		},
 	}, nil
 }
@@ -57,7 +57,7 @@ func resolveGateMCPBinary(targetOS, targetArch string) (string, error) {
 	if targetArch != "amd64" && targetArch != "arm64" {
 		return "", fmt.Errorf("unsupported gate MCP architecture %q", targetArch)
 	}
-	if pattern := strings.TrimSpace(os.Getenv("AGENTFLOW_GATE_MCP_BINARY")); pattern != "" {
+	if pattern := strings.TrimSpace(os.Getenv("MUSELOOP_GATE_MCP_BINARY")); pattern != "" {
 		path := expandPlatformPath(pattern, targetOS, targetArch)
 		if validExecutableFile(path) {
 			return path, nil
@@ -67,24 +67,24 @@ func resolveGateMCPBinary(targetOS, targetArch string) (string, error) {
 	if executable, err := os.Executable(); err == nil {
 		dir := filepath.Dir(executable)
 		for _, name := range []string{
-			fmt.Sprintf("agentflow-gate-mcp-%s-%s", targetOS, targetArch),
-			"agentflow-gate-mcp",
+			fmt.Sprintf("museloop-gate-mcp-%s-%s", targetOS, targetArch),
+			"museloop-gate-mcp",
 		} {
 			path := filepath.Join(dir, name)
-			if validExecutableFile(path) && (name != "agentflow-gate-mcp" || targetOS == goruntime.GOOS && targetArch == goruntime.GOARCH) {
+			if validExecutableFile(path) && (name != "museloop-gate-mcp" || targetOS == goruntime.GOOS && targetArch == goruntime.GOARCH) {
 				return path, nil
 			}
 		}
 	}
 	root := gateMCPSourceRoot()
 	if root == "" {
-		return "", fmt.Errorf("gate MCP binary %s/%s is unavailable; deploy AGENTFLOW_GATE_MCP_BINARY or AGENTFLOW_SOURCE_ROOT", targetOS, targetArch)
+		return "", fmt.Errorf("gate MCP binary %s/%s is unavailable; deploy MUSELOOP_GATE_MCP_BINARY or MUSELOOP_SOURCE_ROOT", targetOS, targetArch)
 	}
 	gateMCPBuildMu.Lock()
 	defer gateMCPBuildMu.Unlock()
-	cache := filepath.Join(os.TempDir(), fmt.Sprintf("agentflow-gate-mcp-%s-%s", targetOS, targetArch))
+	cache := filepath.Join(os.TempDir(), fmt.Sprintf("museloop-gate-mcp-%s-%s", targetOS, targetArch))
 	if !buildArtifactFresh(cache, root) {
-		build := exec.Command("go", "build", "-o", cache, "./cmd/agentflow-gate-mcp")
+		build := exec.Command("go", "build", "-o", cache, "./cmd/museloop-gate-mcp")
 		build.Dir = root
 		build.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS="+targetOS, "GOARCH="+targetArch)
 		out, err := build.CombinedOutput()
@@ -105,7 +105,7 @@ func validExecutableFile(path string) bool {
 }
 
 func gateMCPSourceRoot() string {
-	if root := strings.TrimSpace(os.Getenv("AGENTFLOW_SOURCE_ROOT")); root != "" {
+	if root := strings.TrimSpace(os.Getenv("MUSELOOP_SOURCE_ROOT")); root != "" {
 		if validSourceRoot(root) {
 			return root
 		}
@@ -127,7 +127,7 @@ func gateMCPSourceRoot() string {
 }
 
 func validSourceRoot(root string) bool {
-	return validExecutableFile(filepath.Join(root, "go.mod")) && dirExistsRuntime(filepath.Join(root, "cmd", "agentflow-gate-mcp"))
+	return validExecutableFile(filepath.Join(root, "go.mod")) && dirExistsRuntime(filepath.Join(root, "cmd", "museloop-gate-mcp"))
 }
 
 func dirExistsRuntime(path string) bool {

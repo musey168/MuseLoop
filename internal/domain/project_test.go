@@ -3,7 +3,7 @@ package domain
 import "testing"
 
 func TestRepositoryURLRequiresAHostAndSupportsManagedGit(t *testing.T) {
-	t.Setenv("AGENTFLOW_GONGFENG_HOST", "git.review.test:8443")
+	t.Setenv("MUSELOOP_GONGFENG_HOST", "git.review.test:8443")
 	if _, ok := ParseRepositoryURL("Tencent/LoopForge"); ok {
 		t.Fatal("an unqualified repository was silently routed to a hosting provider")
 	}

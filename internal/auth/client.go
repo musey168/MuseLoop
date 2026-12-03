@@ -100,17 +100,17 @@ func NewClient(cfg Config) *Client {
 
 // NewClientFromEnv 从环境变量中读取配置并创建 Client。
 func NewClientFromEnv() *Client {
-	paasID := getEnvAny("AGENTFLOW_SSO_PAAS_ID")
+	paasID := getEnvAny("MUSELOOP_SSO_PAAS_ID")
 	if paasID == "" {
 		paasID = DefaultPaaSID
 	}
-	appToken := getEnvAny("AGENTFLOW_SSO_APP_TOKEN")
-	authHost := getEnvAny("AGENTFLOW_SSO_AUTH_HOST")
-	authURI := getEnvAny("AGENTFLOW_SSO_AUTH_URI")
-	photoURI := getEnvAny("AGENTFLOW_SSO_PHOTO_URI")
-	loginURL := getEnvAny("AGENTFLOW_SSO_LOGIN_URL")
-	appDomain := getEnvAny("AGENTFLOW_APP_DOMAIN", "APP_DOMAIN")
-	sessionSecret := getEnvAny("AGENTFLOW_SESSION_SECRET", "SESSION_SECRET")
+	appToken := getEnvAny("MUSELOOP_SSO_APP_TOKEN")
+	authHost := getEnvAny("MUSELOOP_SSO_AUTH_HOST")
+	authURI := getEnvAny("MUSELOOP_SSO_AUTH_URI")
+	photoURI := getEnvAny("MUSELOOP_SSO_PHOTO_URI")
+	loginURL := getEnvAny("MUSELOOP_SSO_LOGIN_URL")
+	appDomain := getEnvAny("MUSELOOP_APP_DOMAIN", "APP_DOMAIN")
+	sessionSecret := getEnvAny("MUSELOOP_SESSION_SECRET", "SESSION_SECRET")
 
 	return NewClient(Config{
 		PaaSID:        paasID,

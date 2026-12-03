@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func testGit(t *testing.T, dir string, args ...string) string {
@@ -39,7 +39,7 @@ func TestScheduledIntegrationSerializesAndReturnsConflictToWorkBranch(t *testing
 	}
 	testGit(t, source, "add", ".")
 	testGit(t, source, "commit", "-m", "base")
-	testGit(t, source, "branch", "agentflow/integration")
+	testGit(t, source, "branch", "museloop/integration")
 	cmd := exec.Command("git", "clone", "--bare", source, remote)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("create bare remote: %v: %s", err, out)
@@ -47,7 +47,7 @@ func TestScheduledIntegrationSerializesAndReturnsConflictToWorkBranch(t *testing
 
 	cloneWork := func(name string) string {
 		dir := filepath.Join(root, name)
-		cmd := exec.Command("git", "clone", "--branch", "agentflow/integration", remote, dir)
+		cmd := exec.Command("git", "clone", "--branch", "museloop/integration", remote, dir)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("clone %s: %v: %s", name, err, out)
 		}
@@ -64,12 +64,12 @@ func TestScheduledIntegrationSerializesAndReturnsConflictToWorkBranch(t *testing
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	firstRepo := domain.RepositoryContext{WorkBranch: "work-one", IntegrateBranch: "agentflow/integration"}
+	firstRepo := domain.RepositoryContext{WorkBranch: "work-one", IntegrateBranch: "museloop/integration"}
 	if conflicts, err := mergeLatestIntegration(ctx, first, firstRepo, "issue #1 first"); err != nil || len(conflicts) != 0 {
 		t.Fatalf("first integration conflicts=%v err=%v", conflicts, err)
 	}
-	testGit(t, first, "push", "origin", "HEAD:refs/heads/agentflow/integration")
-	secondRepo := domain.RepositoryContext{WorkBranch: "work-two", IntegrateBranch: "agentflow/integration"}
+	testGit(t, first, "push", "origin", "HEAD:refs/heads/museloop/integration")
+	secondRepo := domain.RepositoryContext{WorkBranch: "work-two", IntegrateBranch: "museloop/integration"}
 	conflicts, err := mergeLatestIntegration(ctx, second, secondRepo, "issue #2 second")
 	if err != nil || len(conflicts) != 1 || conflicts[0] != "app.txt" {
 		t.Fatalf("second integration conflicts=%v err=%v", conflicts, err)
@@ -84,7 +84,7 @@ func TestScheduledIntegrationSerializesAndReturnsConflictToWorkBranch(t *testing
 	if conflicts, err = mergeLatestIntegration(ctx, second, secondRepo, "issue #2 second"); err != nil || len(conflicts) != 0 {
 		t.Fatalf("resolved integration conflicts=%v err=%v", conflicts, err)
 	}
-	testGit(t, second, "push", "origin", "HEAD:refs/heads/agentflow/integration")
+	testGit(t, second, "push", "origin", "HEAD:refs/heads/museloop/integration")
 }
 
 func TestMergeLatestIntegrationAutoResolvesSOPDeliverableConflicts(t *testing.T) {
@@ -105,8 +105,8 @@ func TestMergeLatestIntegrationAutoResolvesSOPDeliverableConflicts(t *testing.T)
 	}
 	testGit(t, source, "add", ".")
 	testGit(t, source, "commit", "-m", "base with sop report")
-	testGit(t, source, "branch", "agentflow/integration")
-	testGit(t, source, "checkout", "agentflow/integration")
+	testGit(t, source, "branch", "museloop/integration")
+	testGit(t, source, "checkout", "museloop/integration")
 	testGit(t, source, "rm", "fix-plan.md")
 	testGit(t, source, "commit", "-m", "drop sop reports from baseline")
 	if out, err := exec.Command("git", "clone", "--bare", source, remote).CombinedOutput(); err != nil {
@@ -130,7 +130,7 @@ func TestMergeLatestIntegrationAutoResolvesSOPDeliverableConflicts(t *testing.T)
 	testGit(t, work, "commit", "-m", "issue work plus updated sop report")
 
 	ctx := context.Background()
-	repo := domain.RepositoryContext{WorkBranch: "feature/fix-issue-31", IntegrateBranch: "agentflow/integration"}
+	repo := domain.RepositoryContext{WorkBranch: "feature/fix-issue-31", IntegrateBranch: "museloop/integration"}
 	conflicts, err := mergeLatestIntegration(ctx, work, repo, "issue #31")
 	if err != nil || len(conflicts) != 0 {
 		t.Fatalf("LOOP report conflicts should auto-resolve: conflicts=%v err=%v", conflicts, err)
@@ -153,7 +153,7 @@ func TestIntegrationConflictRequeuesRepairNodeAndDescendants(t *testing.T) {
 	wf := domain.WorkflowDefinition{ID: "wf", Nodes: []domain.WorkflowNode{
 		{ID: "implement", Type: "agent"}, {ID: "review", Type: "agent", RejectTo: "implement"}, {ID: "mr", Type: "agent"},
 	}, Edges: []domain.WorkflowEdge{{Source: "implement", Target: "review"}, {Source: "review", Target: "mr"}}}
-	run := domain.Run{ID: "run", WorkflowID: wf.ID, WorkflowSnapshot: wf, Status: "running", Repository: domain.RepositoryContext{IntegrateBranch: "agentflow/integration"}, Nodes: map[string]*domain.NodeRun{
+	run := domain.Run{ID: "run", WorkflowID: wf.ID, WorkflowSnapshot: wf, Status: "running", Repository: domain.RepositoryContext{IntegrateBranch: "museloop/integration"}, Nodes: map[string]*domain.NodeRun{
 		"implement": {NodeID: "implement", Status: "succeeded"}, "review": {NodeID: "review", Status: "succeeded"}, "mr": {NodeID: "mr", Status: "succeeded"},
 	}}
 	if err := st.PutRun(run); err != nil {
@@ -189,13 +189,13 @@ func TestScheduledIntegrationPreparesConfiguredMainBranchWithoutDirectPush(t *te
 	}
 	testGit(t, source, "add", ".")
 	testGit(t, source, "commit", "-m", "base")
-	testGit(t, source, "branch", "agentflow/integration")
+	testGit(t, source, "branch", "museloop/integration")
 	if out, err := exec.Command("git", "clone", "--bare", source, remote).CombinedOutput(); err != nil {
 		t.Fatalf("create bare remote: %v: %s", err, out)
 	}
 
 	workspace := filepath.Join(root, "workspace")
-	if out, err := exec.Command("git", "clone", "--branch", "agentflow/integration", remote, workspace).CombinedOutput(); err != nil {
+	if out, err := exec.Command("git", "clone", "--branch", "museloop/integration", remote, workspace).CombinedOutput(); err != nil {
 		t.Fatalf("clone workspace: %v: %s", err, out)
 	}
 	testGit(t, workspace, "config", "user.email", "test@example.com")
@@ -208,7 +208,7 @@ func TestScheduledIntegrationPreparesConfiguredMainBranchWithoutDirectPush(t *te
 	ctx := context.Background()
 	repo := domain.RepositoryContext{
 		WorkBranch:      "scheduled-work",
-		IntegrateBranch: "agentflow/integration",
+		IntegrateBranch: "museloop/integration",
 		DefaultBranch:   "release",
 	}
 	if conflicts, err := mergeLatestIntegration(ctx, workspace, repo, "scheduled-work"); err != nil || len(conflicts) != 0 {
@@ -242,7 +242,7 @@ func TestPrepareRepositoryDoesNotRealignBaseline(t *testing.T) {
 	}
 	testGit(t, source, "add", ".")
 	testGit(t, source, "commit", "-m", "shared")
-	testGit(t, source, "branch", "agentflow/integration")
+	testGit(t, source, "branch", "museloop/integration")
 	if err := os.WriteFile(filepath.Join(source, "mainline.txt"), []byte("from-master\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -255,12 +255,12 @@ func TestPrepareRepositoryDoesNotRealignBaseline(t *testing.T) {
 	ctx := domain.RepositoryContext{
 		RepositoryID:    "skillhub",
 		CloneURL:        remote,
-		BaseBranch:      "agentflow/integration",
-		IntegrateBranch: "agentflow/integration",
+		BaseBranch:      "museloop/integration",
+		IntegrateBranch: "museloop/integration",
 		DefaultBranch:   "master",
 		WorkBranch:      "feature/fix-issue-31",
 	}
-	integrateBefore := strings.Fields(testGit(t, remote, "rev-parse", "agentflow/integration"))[0]
+	integrateBefore := strings.Fields(testGit(t, remote, "rev-parse", "museloop/integration"))[0]
 	masterBefore := strings.Fields(testGit(t, remote, "rev-parse", "master"))[0]
 	if err := prepareRepository(context.Background(), workspace, ctx); err != nil {
 		t.Fatal(err)
@@ -268,7 +268,7 @@ func TestPrepareRepositoryDoesNotRealignBaseline(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(workspace, "mainline.txt")); !os.IsNotExist(err) {
 		t.Fatal("workspace prepare must not merge default into the work branch")
 	}
-	if after := strings.Fields(testGit(t, remote, "rev-parse", "agentflow/integration"))[0]; after != integrateBefore {
+	if after := strings.Fields(testGit(t, remote, "rev-parse", "museloop/integration"))[0]; after != integrateBefore {
 		t.Fatalf("workspace prepare must not push the baseline, before=%s after=%s", integrateBefore, after)
 	}
 	if after := strings.Fields(testGit(t, remote, "rev-parse", "master"))[0]; after != masterBefore {
@@ -292,13 +292,13 @@ func TestPrepareRepositoryContinuesWhenDefaultConflictsWithIntegrate(t *testing.
 	}
 	testGit(t, source, "add", ".")
 	testGit(t, source, "commit", "-m", "shared")
-	testGit(t, source, "branch", "agentflow/integration")
+	testGit(t, source, "branch", "museloop/integration")
 	if err := os.WriteFile(filepath.Join(source, "same.txt"), []byte("master\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	testGit(t, source, "add", ".")
 	testGit(t, source, "commit", "-m", "master side")
-	testGit(t, source, "checkout", "agentflow/integration")
+	testGit(t, source, "checkout", "museloop/integration")
 	if err := os.WriteFile(filepath.Join(source, "same.txt"), []byte("integrate\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -311,8 +311,8 @@ func TestPrepareRepositoryContinuesWhenDefaultConflictsWithIntegrate(t *testing.
 	if err := prepareRepository(context.Background(), workspace, domain.RepositoryContext{
 		RepositoryID:    "skillhub",
 		CloneURL:        remote,
-		BaseBranch:      "agentflow/integration",
-		IntegrateBranch: "agentflow/integration",
+		BaseBranch:      "museloop/integration",
+		IntegrateBranch: "museloop/integration",
 		DefaultBranch:   "master",
 		WorkBranch:      "feature/fix-issue-31",
 	}); err != nil {
@@ -322,7 +322,7 @@ func TestPrepareRepositoryContinuesWhenDefaultConflictsWithIntegrate(t *testing.
 	if err != nil || string(got) != "integrate\n" {
 		t.Fatalf("conflict should abort and keep integrate content, got %q err=%v", got, err)
 	}
-	remoteIntegrate := strings.Fields(testGit(t, workspace, "ls-remote", "origin", "refs/heads/agentflow/integration"))[0]
+	remoteIntegrate := strings.Fields(testGit(t, workspace, "ls-remote", "origin", "refs/heads/museloop/integration"))[0]
 	head := testGit(t, workspace, "rev-parse", "HEAD")
 	if head != remoteIntegrate {
 		t.Fatalf("conflict abort must leave work branch on integrate, remote=%s head=%s", remoteIntegrate, head)
@@ -344,7 +344,7 @@ func TestAlignIntegrateBaselinePushesCleanMerge(t *testing.T) {
 	}
 	testGit(t, source, "add", ".")
 	testGit(t, source, "commit", "-m", "shared")
-	testGit(t, source, "branch", "agentflow/integration")
+	testGit(t, source, "branch", "museloop/integration")
 	if err := os.WriteFile(filepath.Join(source, "mainline.txt"), []byte("from-master\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -356,13 +356,13 @@ func TestAlignIntegrateBaselinePushesCleanMerge(t *testing.T) {
 	if err := AlignIntegrateBaseline(domain.RepositoryContext{
 		RepositoryID:    "skillhub",
 		CloneURL:        remote,
-		BaseBranch:      "agentflow/integration",
-		IntegrateBranch: "agentflow/integration",
+		BaseBranch:      "museloop/integration",
+		IntegrateBranch: "museloop/integration",
 		DefaultBranch:   "master",
 	}, testRunCredentials(""), nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := exec.Command("git", "--git-dir", remote, "cat-file", "-e", "agentflow/integration:mainline.txt").CombinedOutput(); err != nil {
+	if _, err := exec.Command("git", "--git-dir", remote, "cat-file", "-e", "museloop/integration:mainline.txt").CombinedOutput(); err != nil {
 		t.Fatalf("aligned integrate should contain default-branch file: %v", err)
 	}
 }
@@ -382,13 +382,13 @@ func TestAlignIntegrateBaselineReportsConflictWithoutPush(t *testing.T) {
 	}
 	testGit(t, source, "add", ".")
 	testGit(t, source, "commit", "-m", "shared")
-	testGit(t, source, "branch", "agentflow/integration")
+	testGit(t, source, "branch", "museloop/integration")
 	if err := os.WriteFile(filepath.Join(source, "same.txt"), []byte("master\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	testGit(t, source, "add", ".")
 	testGit(t, source, "commit", "-m", "master side")
-	testGit(t, source, "checkout", "agentflow/integration")
+	testGit(t, source, "checkout", "museloop/integration")
 	if err := os.WriteFile(filepath.Join(source, "same.txt"), []byte("integrate\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -397,19 +397,19 @@ func TestAlignIntegrateBaselineReportsConflictWithoutPush(t *testing.T) {
 	if out, err := exec.Command("git", "clone", "--bare", source, remote).CombinedOutput(); err != nil {
 		t.Fatalf("create bare remote: %v: %s", err, out)
 	}
-	before := strings.Fields(testGit(t, remote, "rev-parse", "agentflow/integration"))[0]
+	before := strings.Fields(testGit(t, remote, "rev-parse", "museloop/integration"))[0]
 	err := AlignIntegrateBaseline(domain.RepositoryContext{
 		RepositoryID:    "skillhub",
 		CloneURL:        remote,
-		BaseBranch:      "agentflow/integration",
-		IntegrateBranch: "agentflow/integration",
+		BaseBranch:      "museloop/integration",
+		IntegrateBranch: "museloop/integration",
 		DefaultBranch:   "master",
 	}, testRunCredentials(""), nil)
 	var conflict *AlignConflictError
 	if err == nil || !errors.As(err, &conflict) || len(conflict.Files) == 0 {
 		t.Fatalf("expected AlignConflictError, got %v", err)
 	}
-	after := strings.Fields(testGit(t, remote, "rev-parse", "agentflow/integration"))[0]
+	after := strings.Fields(testGit(t, remote, "rev-parse", "museloop/integration"))[0]
 	if before != after {
 		t.Fatalf("conflict must not push integrate: before=%s after=%s", before, after)
 	}
@@ -419,8 +419,8 @@ func TestAlignIntegrateBaselineNoopsWithoutRemote(t *testing.T) {
 	t.Parallel()
 	if err := AlignIntegrateBaseline(domain.RepositoryContext{
 		RepositoryID:    "skillhub",
-		BaseBranch:      "agentflow/integration",
-		IntegrateBranch: "agentflow/integration",
+		BaseBranch:      "museloop/integration",
+		IntegrateBranch: "museloop/integration",
 		DefaultBranch:   "master",
 	}, testRunCredentials(""), nil); err != nil {
 		t.Fatalf("empty clone URL must skip align: %v", err)
@@ -442,7 +442,7 @@ func TestIntegrateScheduledRunDoesNotTouchDefaultBranch(t *testing.T) {
 		Repository: domain.RepositoryContext{
 			GongfengProjectID: "team/skillhub",
 			WorkBranch:        "feature/fix-issue-30",
-			IntegrateBranch:   "agentflow/integration",
+			IntegrateBranch:   "museloop/integration",
 			DefaultBranch:     "master",
 		},
 		Nodes: map[string]*domain.NodeRun{},
@@ -466,7 +466,7 @@ func TestIntegrateScheduledRunDoesNotTouchDefaultBranch(t *testing.T) {
 	if err != nil || rework {
 		t.Fatalf("rework=%v err=%v", rework, err)
 	}
-	if len(targets) != 1 || targets[0] != "agentflow/integration" {
+	if len(targets) != 1 || targets[0] != "museloop/integration" {
 		t.Fatalf("auto-merge targets = %v", targets)
 	}
 	if got := testGit(t, remote, "rev-parse", "refs/heads/master"); got != masterBefore {
@@ -493,11 +493,11 @@ func TestPrepareRepositorySeedsMissingIntegrationBranch(t *testing.T) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("create bare remote: %v: %s", err, out)
 	}
-	repo := domain.RepositoryContext{RepositoryID: "repo", CloneURL: remote, DefaultBranch: "master", BaseBranch: "agentflow/integration", IntegrateBranch: "agentflow/integration", WorkBranch: "agentflow/issue-1"}
+	repo := domain.RepositoryContext{RepositoryID: "repo", CloneURL: remote, DefaultBranch: "master", BaseBranch: "museloop/integration", IntegrateBranch: "museloop/integration", WorkBranch: "museloop/issue-1"}
 	if err := prepareRepository(context.Background(), workspace, repo); err != nil {
 		t.Fatal(err)
 	}
-	if got := testGit(t, workspace, "ls-remote", "--heads", "origin", "agentflow/integration"); !strings.Contains(got, "refs/heads/agentflow/integration") {
+	if got := testGit(t, workspace, "ls-remote", "--heads", "origin", "museloop/integration"); !strings.Contains(got, "refs/heads/museloop/integration") {
 		t.Fatalf("integration branch was not published: %s", got)
 	}
 }
@@ -540,13 +540,13 @@ func setupIntegrateRepo(t *testing.T) (work, remote string) {
 	}
 	testGit(t, source, "add", ".")
 	testGit(t, source, "commit", "-m", "base")
-	testGit(t, source, "branch", "agentflow/integration")
+	testGit(t, source, "branch", "museloop/integration")
 	cmd := exec.Command("git", "clone", "--bare", source, remote)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("create bare remote: %v: %s", err, out)
 	}
 	work = filepath.Join(root, "work")
-	cmd = exec.Command("git", "clone", "--branch", "agentflow/integration", remote, work)
+	cmd = exec.Command("git", "clone", "--branch", "museloop/integration", remote, work)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("clone work: %v: %s", err, out)
 	}
@@ -568,7 +568,7 @@ func TestMergeLatestIntegrationDropsSOPReports(t *testing.T) {
 	t.Parallel()
 	work, _ := setupIntegrateRepo(t)
 	ctx := context.Background()
-	repo := domain.RepositoryContext{WorkBranch: "feature/fix-issue-30", IntegrateBranch: "agentflow/integration"}
+	repo := domain.RepositoryContext{WorkBranch: "feature/fix-issue-30", IntegrateBranch: "museloop/integration"}
 	if conflicts, err := mergeLatestIntegration(ctx, work, repo, "issue #30 title"); err != nil || len(conflicts) != 0 {
 		t.Fatalf("conflicts=%v err=%v", conflicts, err)
 	}
@@ -587,7 +587,7 @@ func TestMergeLatestIntegrationDropsSOPReports(t *testing.T) {
 func TestIntegrateScheduledRunUsesMRAndKeepsIntegrateUntouched(t *testing.T) {
 	t.Parallel()
 	work, remote := setupIntegrateRepo(t)
-	before := testGit(t, remote, "rev-parse", "refs/heads/agentflow/integration")
+	before := testGit(t, remote, "rev-parse", "refs/heads/museloop/integration")
 	st, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -599,7 +599,7 @@ func TestIntegrateScheduledRunUsesMRAndKeepsIntegrateUntouched(t *testing.T) {
 		Repository: domain.RepositoryContext{
 			GongfengProjectID: "team/skillhub",
 			WorkBranch:        "feature/fix-issue-30",
-			IntegrateBranch:   "agentflow/integration",
+			IntegrateBranch:   "museloop/integration",
 			DefaultBranch:     "master",
 		},
 		Nodes: map[string]*domain.NodeRun{},
@@ -620,13 +620,13 @@ func TestIntegrateScheduledRunUsesMRAndKeepsIntegrateUntouched(t *testing.T) {
 	if err != nil || rework {
 		t.Fatalf("rework=%v err=%v", rework, err)
 	}
-	if gotProject != "team/skillhub" || gotSrc != "feature/fix-issue-30" || gotTgt != "agentflow/integration" {
+	if gotProject != "team/skillhub" || gotSrc != "feature/fix-issue-30" || gotTgt != "museloop/integration" {
 		t.Fatalf("hook args project=%q src=%q tgt=%q", gotProject, gotSrc, gotTgt)
 	}
 	if !strings.Contains(gotTitle, "issue #30") {
 		t.Fatalf("title = %q", gotTitle)
 	}
-	after := testGit(t, remote, "rev-parse", "refs/heads/agentflow/integration")
+	after := testGit(t, remote, "rev-parse", "refs/heads/museloop/integration")
 	if before != after {
 		t.Fatal("integrate branch must not be direct-pushed when MR hook is set")
 	}
@@ -641,8 +641,8 @@ func TestIntegrateMRTitleIncludesIssue(t *testing.T) {
 		Input:            "timeout spike\nbody",
 		ExecutionContext: domain.TelemetryContext{IssueNumber: 30},
 		Repository:       domain.RepositoryContext{WorkBranch: "feature/fix-issue-30"},
-	}, domain.RepositoryContext{}, "feature/fix-issue-30", "agentflow/integration")
-	if got != "LoopForge: issue #30 timeout spike → agentflow/integration" {
+	}, domain.RepositoryContext{}, "feature/fix-issue-30", "museloop/integration")
+	if got != "LoopForge: issue #30 timeout spike → museloop/integration" {
 		t.Fatalf("title = %q", got)
 	}
 }
@@ -719,7 +719,7 @@ func setupMultiRepoRemote(t *testing.T, root, name string) string {
 	}
 	testGit(t, source, "add", ".")
 	testGit(t, source, "commit", "-m", "base")
-	testGit(t, source, "branch", "agentflow/integration")
+	testGit(t, source, "branch", "museloop/integration")
 	remote := filepath.Join(root, name+"-remote.git")
 	cmd := exec.Command("git", "clone", "--bare", source, remote)
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -738,7 +738,7 @@ func TestIntegrateScheduledRunMultiRepository(t *testing.T) {
 	remoteB := setupMultiRepoRemote(t, root, "backend")
 	workspace := filepath.Join(root, "workspace")
 	checkout := func(remote, dir string) {
-		cmd := exec.Command("git", "clone", "--branch", "agentflow/integration", remote, dir)
+		cmd := exec.Command("git", "clone", "--branch", "museloop/integration", remote, dir)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("clone %s: %v: %s", dir, err, out)
 		}
@@ -768,17 +768,17 @@ func TestIntegrateScheduledRunMultiRepository(t *testing.T) {
 		ExecutionContext: domain.TelemetryContext{ScheduleJobID: "job-9", IssueNumber: 9},
 		Repository: domain.RepositoryContext{
 			RepositoryID: "repo-a", GongfengProjectID: "team/frontend",
-			WorkBranch: "feature/multi-1", IntegrateBranch: "agentflow/integration",
+			WorkBranch: "feature/multi-1", IntegrateBranch: "museloop/integration",
 		},
 		Repositories: []domain.RepositoryContext{
 			{
 				RepositoryID: "repo-a", GongfengProjectID: "team/frontend",
-				WorkBranch: "feature/multi-1", IntegrateBranch: "agentflow/integration",
+				WorkBranch: "feature/multi-1", IntegrateBranch: "museloop/integration",
 				WorkspaceDir: "frontend",
 			},
 			{
 				RepositoryID: "repo-b", GongfengProjectID: "team/backend",
-				WorkBranch: "feature/multi-1", IntegrateBranch: "agentflow/integration",
+				WorkBranch: "feature/multi-1", IntegrateBranch: "museloop/integration",
 				WorkspaceDir: "backend",
 			},
 		},
@@ -808,7 +808,7 @@ func TestIntegrateScheduledRunMultiRepository(t *testing.T) {
 	seen := map[string]bool{}
 	for _, c := range calls {
 		seen[c.project] = true
-		if c.source != "feature/multi-1" || c.target != "agentflow/integration" {
+		if c.source != "feature/multi-1" || c.target != "museloop/integration" {
 			t.Fatalf("unexpected MR %v", c)
 		}
 		if testGit(t, remotes[c.project], "rev-parse", "refs/heads/feature/multi-1") == "" {

@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const ctx = {
   URL,
   state: { currentUser: { id: 1 } },
-  AgentFlowAssistantModels: {
+  MuseLoopAssistantModels: {
     catalog: () => ({
       engines: [
         { id: 'codebuddy', name: 'CodeBuddy', configured: true, personal: false },

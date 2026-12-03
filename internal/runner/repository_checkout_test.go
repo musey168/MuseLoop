@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
 )
 
 func advanceCheckoutRemote(t *testing.T, remote string) string {

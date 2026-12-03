@@ -14,7 +14,7 @@ import (
 	"sync"
 	"testing"
 
-	"agentflow/internal/gitwork"
+	"museloop/internal/gitwork"
 )
 
 // A conversation workspace CLI does its own git: Git's credential helper and
@@ -61,7 +61,7 @@ func TestBindGitWorkspaceFetchesTokenPerHost(t *testing.T) {
 		`printf 'gh=%s askpass=%s\n' "$GH_TOKEN" "$GIT_ASKPASS"`,
 		`printf 'protocol=https\nhost=git.example.org\n\n' | git credential fill`,
 		`printf 'protocol=https\nhost=evil.example.org\n\n' | git credential fill >/dev/null 2>&1; printf 'evil=%s\n' "$?"`,
-		`printf 'hosts=%s\n' "$AGENTFLOW_GIT_HOSTS"`,
+		`printf 'hosts=%s\n' "$MUSELOOP_GIT_HOSTS"`,
 		`printf 'prompt=%s\n' "$GIT_TERMINAL_PROMPT"`,
 		`GH_HOST=ghe.example.org gh api user`,
 		`gh pr list`,
@@ -101,8 +101,8 @@ func TestBindGitWorkspaceFetchesTokenPerHost(t *testing.T) {
 	if got != "git:git.example.org,git:evil.example.org,gh:ghe.example.org,gh:github.com" {
 		t.Fatalf("gateway requests = %s", got)
 	}
-	_ = filepath.WalkDir(filepath.Join(workspace, ".agentflow"), func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || d.Name() == "agentflow-helper" {
+	_ = filepath.WalkDir(filepath.Join(workspace, ".museloop"), func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || d.Name() == "museloop-helper" {
 			return err
 		}
 		if data, _ := os.ReadFile(path); strings.Contains(string(data), "-workspace") {
@@ -260,7 +260,7 @@ func TestBindGitWorkspaceResetsCLIConfig(t *testing.T) {
 	if err := bindWorkspaceGitEnvironment(t.Context(), sb, workspace, env, RunCredentials{GitHTTPHosts: map[string]string{"github.com": "github"}}); err != nil {
 		t.Fatal(err)
 	}
-	stale := filepath.Join(workspace, ".agentflow", "runtime", "gh-config", "hosts.yml")
+	stale := filepath.Join(workspace, ".museloop", "runtime", "gh-config", "hosts.yml")
 	if err := os.WriteFile(stale, []byte("oauth_token: stale"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -271,11 +271,11 @@ func TestBindGitWorkspaceResetsCLIConfig(t *testing.T) {
 	if _, err := os.Stat(stale); !os.IsNotExist(err) {
 		t.Fatalf("stale gh login survived: %v", err)
 	}
-	runtimeDir := filepath.Join(workspace, ".agentflow", "runtime")
+	runtimeDir := filepath.Join(workspace, ".museloop", "runtime")
 	if env["GH_CONFIG_DIR"] != filepath.Join(runtimeDir, "gh-config") || env["GLAB_CONFIG_DIR"] != filepath.Join(runtimeDir, "glab-config") {
 		t.Fatalf("config dirs = %q %q", env["GH_CONFIG_DIR"], env["GLAB_CONFIG_DIR"])
 	}
-	if !strings.Contains(env["GIT_CONFIG_VALUE_1"], "agentflow-helper") || env["PATH"] == "" {
+	if !strings.Contains(env["GIT_CONFIG_VALUE_1"], "museloop-helper") || env["PATH"] == "" {
 		t.Fatalf("workspace helper = %q, PATH = %q", env["GIT_CONFIG_VALUE_1"], env["PATH"])
 	}
 }

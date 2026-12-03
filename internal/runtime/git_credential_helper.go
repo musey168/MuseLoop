@@ -17,18 +17,18 @@ import (
 	"syscall"
 	"time"
 
-	"agentflow/internal/gitwork"
+	"museloop/internal/gitwork"
 )
 
 const (
 	// SessionGatewayEnv is the session relay URL inside a workspace turn. It
 	// carries the turn's session token and no Git token.
-	SessionGatewayEnv = "AGENTFLOW_SESSION_GATEWAY"
+	SessionGatewayEnv = "MUSELOOP_SESSION_GATEWAY"
 	// GitHostsEnv lists "host=platform" pairs the speaker exposes to the
 	// workspace, comma separated. It is informational and holds no tokens.
-	GitHostsEnv = "AGENTFLOW_GIT_HOSTS"
+	GitHostsEnv = "MUSELOOP_GIT_HOSTS"
 
-	gitCredentialMethod = "agentflow/gitCredential"
+	gitCredentialMethod = "museloop/gitCredential"
 )
 
 // gitCredentialReply is the gateway's answer; an empty password means the
@@ -70,7 +70,7 @@ func RunGitHelperCLI(args []string) bool {
 // gets no output and Git carries on with its default behaviour.
 func gitCredentialMain(args []string, in io.Reader, out, errOut io.Writer) int {
 	if len(args) != 1 {
-		fmt.Fprintln(errOut, "usage: agentflow git-credential <get|store|erase>")
+		fmt.Fprintln(errOut, "usage: museloop git-credential <get|store|erase>")
 		return 2
 	}
 	attrs := readGitCredentialAttrs(in)
@@ -88,7 +88,7 @@ func gitCredentialMain(args []string, in io.Reader, out, errOut io.Writer) int {
 	defer cancel()
 	reply, err := requestGitCredential(ctx, protocol, attrs["host"], "git")
 	if err != nil {
-		fmt.Fprintln(errOut, "agentflow: "+err.Error())
+		fmt.Fprintln(errOut, "museloop: "+err.Error())
 		return 0
 	}
 	if reply.Password == "" || strings.ContainsAny(reply.Username+reply.Password, "\r\n\x00") {
@@ -163,7 +163,7 @@ func requestGitCredential(ctx context.Context, protocol, host, caller string) (g
 // and background processes do not inherit it.
 func cliShimMain(args []string) int {
 	if len(args) == 0 || (args[0] != "gh" && args[0] != "glab") {
-		fmt.Fprintln(os.Stderr, "usage: agentflow cli-shim <gh|glab> [args...]")
+		fmt.Fprintln(os.Stderr, "usage: museloop cli-shim <gh|glab> [args...]")
 		return 2
 	}
 	name, rest := args[0], args[1:]
@@ -180,7 +180,7 @@ func cliShimMain(args []string) int {
 		cancel()
 		switch {
 		case err != nil:
-			fmt.Fprintf(os.Stderr, "agentflow: no platform token for %s: %v\n", host, err)
+			fmt.Fprintf(os.Stderr, "museloop: no platform token for %s: %v\n", host, err)
 		case reply.Password != "":
 			env = cliShimEnv(name, host, reply.Password, env)
 		}
@@ -198,7 +198,7 @@ func lookPathSkipping(name, skip, path string) (string, error) {
 	skip = filepath.Clean(skip)
 	for _, dir := range filepath.SplitList(path) {
 		clean := filepath.Clean(dir)
-		if dir == "" || clean == skip || strings.HasSuffix(filepath.ToSlash(clean), "/.agentflow/runtime/bin") {
+		if dir == "" || clean == skip || strings.HasSuffix(filepath.ToSlash(clean), "/.museloop/runtime/bin") {
 			continue
 		}
 		candidate := filepath.Join(dir, name)

@@ -3,7 +3,7 @@ package httpapi
 import (
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestArtifactFileNameKeepsTheDeliverableExtension(t *testing.T) {

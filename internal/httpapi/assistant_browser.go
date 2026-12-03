@@ -10,9 +10,9 @@ import (
 	"net/url"
 	"strings"
 
-	"agentflow/internal/application"
-	"agentflow/internal/domain"
-	"agentflow/internal/mcpserver"
+	"museloop/internal/application"
+	"museloop/internal/domain"
+	"museloop/internal/mcpserver"
 )
 
 const mainBotBrowserPrefix = "workbench_browser_"

@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 type selectedSkill struct {

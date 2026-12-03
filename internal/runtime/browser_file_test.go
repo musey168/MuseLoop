@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // workspaceFileTree lays out a workspace plus a file outside it.

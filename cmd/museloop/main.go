@@ -16,17 +16,17 @@ import (
 	"syscall"
 	"time"
 
-	"agentflow/internal/config"
-	"agentflow/internal/credcrypt"
-	"agentflow/internal/engine"
-	"agentflow/internal/httpapi"
-	"agentflow/internal/managedcli"
-	"agentflow/internal/notification"
-	"agentflow/internal/preview"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
 	"github.com/gin-gonic/gin"
+	"museloop/internal/config"
+	"museloop/internal/credcrypt"
+	"museloop/internal/engine"
+	"museloop/internal/httpapi"
+	"museloop/internal/managedcli"
+	"museloop/internal/notification"
+	"museloop/internal/preview"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 // loadDotEnv loads KEY=VALUE pairs from the first .env file found. Search
@@ -82,15 +82,15 @@ func main() {
 	if runtime.RunGitHelperCLI(os.Args[1:]) {
 		return
 	}
-	addr := flag.String("addr", "", "HTTP listen address; overrides AGENTFLOW_HTTP_PORT")
+	addr := flag.String("addr", "", "HTTP listen address; overrides MUSELOOP_HTTP_PORT")
 	workspaces := flag.String("workspaces", "", "sandbox workspace root")
 	workerConcurrency := flag.Int("worker-concurrency", 8, "maximum concurrent node sandboxes for this worker")
 	basicUser := flag.String("basic-user", "", "optional HTTP Basic Auth username")
 	basicPass := flag.String("basic-pass", "", "optional HTTP Basic Auth password")
-	mcpToken := flag.String("mcp-token", "", "MCP gateway bearer token (or set AGENTFLOW_MCP_TOKEN env)")
+	mcpToken := flag.String("mcp-token", "", "MCP gateway bearer token (or set MUSELOOP_MCP_TOKEN env)")
 	tlsCert := flag.String("tls-cert", "", "optional TLS certificate path")
 	tlsKey := flag.String("tls-key", "", "optional TLS private key path")
-	dataDir := flag.String("data-dir", "", "data directory holding the SQLite file; overrides AGENTFLOW_DATA_DIR")
+	dataDir := flag.String("data-dir", "", "data directory holding the SQLite file; overrides MUSELOOP_DATA_DIR")
 	roleFlag := flag.String("role", "", "process role: api, worker, or all (default all)")
 	cliAction := flag.String("cli-action", "", "local managed CLI administration: status, update, or rollback; exits without starting services")
 	cliProvider := flag.String("cli-provider", "", "managed CLI provider to roll back")
@@ -98,11 +98,11 @@ func main() {
 	credentialAction := flag.String("credential-action", "", "Bot credential administration: status or reencrypt; exits without starting services")
 	flag.Parse()
 	loadDotEnv()
-	if os.Getenv("AGENTFLOW_SESSION_SECRET") == "" && *cliAction == "" && *credentialAction == "" {
-		log.Fatal("AGENTFLOW_SESSION_SECRET is required; generate with openssl rand -hex 32")
+	if os.Getenv("MUSELOOP_SESSION_SECRET") == "" && *cliAction == "" && *credentialAction == "" {
+		log.Fatal("MUSELOOP_SESSION_SECRET is required; generate with openssl rand -hex 32")
 	}
-	if os.Getenv("AGENTFLOW_AUTH_REQUIRED") == "" {
-		os.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	if os.Getenv("MUSELOOP_AUTH_REQUIRED") == "" {
+		os.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	}
 	if *cliAction != "" || *cliProvider != "" {
 		if flag.NArg() != 0 {
@@ -150,35 +150,35 @@ func main() {
 	log.Printf("storage driver=%v database=%v role=%s", s.StorageInfo()["driver"], s.StorageInfo()["database"], role)
 	e := engine.New(s, runtime.NewManagerWithLimit(root, *workerConcurrency))
 	host, _ := os.Hostname()
-	instanceID := strings.TrimSpace(os.Getenv("AGENTFLOW_INSTANCE_ID"))
+	instanceID := strings.TrimSpace(os.Getenv("MUSELOOP_INSTANCE_ID"))
 	if instanceID == "" {
 		instanceID = fmt.Sprintf("%s-%s-%d", role, host, os.Getpid())
 	}
 	leaseTTL := 30 * time.Second
-	if raw := strings.TrimSpace(os.Getenv("AGENTFLOW_RUN_LEASE_TTL")); raw != "" {
+	if raw := strings.TrimSpace(os.Getenv("MUSELOOP_RUN_LEASE_TTL")); raw != "" {
 		parsed, parseErr := time.ParseDuration(raw)
 		if parseErr != nil || parsed <= 0 {
-			log.Fatalf("invalid AGENTFLOW_RUN_LEASE_TTL %q", raw)
+			log.Fatalf("invalid MUSELOOP_RUN_LEASE_TTL %q", raw)
 		}
 		leaseTTL = parsed
 	}
 	executeRuns := role != "api"
 	if role == "all" {
-		if raw := strings.TrimSpace(os.Getenv("AGENTFLOW_EXECUTE_RUNS")); raw != "" {
+		if raw := strings.TrimSpace(os.Getenv("MUSELOOP_EXECUTE_RUNS")); raw != "" {
 			parsed, parseErr := strconv.ParseBool(raw)
 			if parseErr != nil {
-				log.Fatalf("invalid AGENTFLOW_EXECUTE_RUNS %q", raw)
+				log.Fatalf("invalid MUSELOOP_EXECUTE_RUNS %q", raw)
 			}
 			executeRuns = parsed
 		}
 	}
 	e.ConfigureExecution(instanceID, host, leaseTTL, executeRuns)
 	e.ConfigureCloudRunnerPool(engine.CloudRunnerPool{
-		Label:    os.Getenv("AGENTFLOW_CLOUD_RUNNER_LABEL"),
-		Projects: engine.ParseCloudRunnerProjects(os.Getenv("AGENTFLOW_CLOUD_RUNNER_PROJECTS")),
-		// AGENTFLOW_LOCAL_EXECUTION=false keeps this host from running nodes
+		Label:    os.Getenv("MUSELOOP_CLOUD_RUNNER_LABEL"),
+		Projects: engine.ParseCloudRunnerProjects(os.Getenv("MUSELOOP_CLOUD_RUNNER_PROJECTS")),
+		// MUSELOOP_LOCAL_EXECUTION=false keeps this host from running nodes
 		// of pool projects: they wait for, or move to, a pool runner.
-		Required: strings.EqualFold(strings.TrimSpace(os.Getenv("AGENTFLOW_LOCAL_EXECUTION")), "false"),
+		Required: strings.EqualFold(strings.TrimSpace(os.Getenv("MUSELOOP_LOCAL_EXECUTION")), "false"),
 	})
 	attachPreviewStore(e, s)
 	log.Printf("engine instance=%s role=%s execute_runs=%t run_lease_ttl=%s", instanceID, role, executeRuns, leaseTTL)
@@ -191,7 +191,7 @@ func main() {
 	config.SetCurrent(endpoints)
 	e.ConfigurePlatformMCP(endpoints.PlatformBase, endpoints.PlatformMCPToken)
 	if endpoints.PlatformBase == "" {
-		log.Printf("platform MCP / knowledge proxy: no sandbox-reachable platform URL; cloud runs skip them (set AGENTFLOW_PLATFORM_MCP_URL)")
+		log.Printf("platform MCP / knowledge proxy: no sandbox-reachable platform URL; cloud runs skip them (set MUSELOOP_PLATFORM_MCP_URL)")
 	} else {
 		log.Printf("platform MCP / knowledge proxy base=%s", endpoints.PlatformBase)
 	}
@@ -225,7 +225,7 @@ func main() {
 		syncSvc = tracker.NewService()
 		token := *mcpToken
 		if token == "" {
-			token = os.Getenv("AGENTFLOW_MCP_TOKEN")
+			token = os.Getenv("MUSELOOP_MCP_TOKEN")
 		}
 		if token != "" {
 			syncSvc.SetAuthToken(token)
@@ -357,7 +357,7 @@ func main() {
 // for local runs and in-process tasks; long tasks may outlive several deploys.
 func resolveDrainTimeout() time.Duration {
 	drainTimeout := 120 * time.Minute
-	if raw := strings.TrimSpace(os.Getenv("AGENTFLOW_DRAIN_TIMEOUT")); raw != "" {
+	if raw := strings.TrimSpace(os.Getenv("MUSELOOP_DRAIN_TIMEOUT")); raw != "" {
 		if parsed, parseErr := time.ParseDuration(raw); parseErr == nil && parsed > 0 {
 			drainTimeout = parsed
 		}
@@ -366,7 +366,7 @@ func resolveDrainTimeout() time.Duration {
 }
 
 func startManagedCLIUpdates(ctx context.Context, role string, executeRuns bool) func() {
-	root := strings.TrimSpace(os.Getenv("AGENTFLOW_MANAGED_CLI_ROOT"))
+	root := strings.TrimSpace(os.Getenv("MUSELOOP_MANAGED_CLI_ROOT"))
 	// Never infer a root or opt personal runners/API-only processes into updates.
 	if !executeRuns || (role != "worker" && role != "all") || root == "" {
 		return func() {}
@@ -393,7 +393,7 @@ func workerHandler(e *engine.Engine) http.Handler {
 func resolveRole(override string) (string, error) {
 	role := strings.ToLower(strings.TrimSpace(override))
 	if role == "" {
-		role = strings.ToLower(strings.TrimSpace(os.Getenv("AGENTFLOW_ROLE")))
+		role = strings.ToLower(strings.TrimSpace(os.Getenv("MUSELOOP_ROLE")))
 	}
 	if role == "" {
 		role = "all"
@@ -417,7 +417,7 @@ func resolveWorkspaceRoot(override string) (string, error) {
 	if strings.TrimSpace(home) == "" {
 		return "", fmt.Errorf("resolve default sandbox workspace root: user home is empty")
 	}
-	return filepath.Join(home, ".agentflow", "workspace"), nil
+	return filepath.Join(home, ".museloop", "workspace"), nil
 }
 
 func attachPreviewStore(e *engine.Engine, s *repo.Store) {

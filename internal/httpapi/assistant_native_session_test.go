@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/config"
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/config"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 type nativeCLICall struct {
@@ -114,7 +114,7 @@ fi
 	if err := os.WriteFile(bin, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
 	return dir, func() []nativeCLICall {
 		data, err := os.ReadFile(capture)
 		if os.IsNotExist(err) {
@@ -481,14 +481,14 @@ func TestSharedDirectChatExcludesOtherHandlersAndBackgroundGenerations(t *testin
 
 func sharedNativeMySQLFixture(t *testing.T, keys []string) (*assistantHandlers, domain.User, domain.User, domain.AssistantSession) {
 	t.Helper()
-	dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	if dsn == "" {
 		t.Skip("isolated local Docker MySQL required")
 	}
 	if !loopbackMySQLDSN(dsn) {
 		t.Fatal("native session tests require an isolated loopback MySQL database")
 	}
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", t.TempDir())
 	st, err := repo.Open(dsn)
 	if err != nil {
 		t.Fatal(err)
@@ -530,7 +530,7 @@ func TestMySQLSharedNativeSessionResumesAcrossActors(t *testing.T) {
 // Opt-in live acceptance: keys are supplied in a private JSON file, never in
 // source or logs. Only the disposable loopback MySQL fixture receives them.
 func TestSharedNativeSessionLive(t *testing.T) {
-	path := os.Getenv("AGENTFLOW_NATIVE_SESSION_TEST_KEYS_FILE")
+	path := os.Getenv("MUSELOOP_NATIVE_SESSION_TEST_KEYS_FILE")
 	if path == "" {
 		t.Skip("two explicitly supplied CodeBuddy keys required")
 	}

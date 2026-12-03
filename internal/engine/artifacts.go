@@ -1,13 +1,13 @@
 package engine
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
 	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -99,7 +99,7 @@ func (e *Engine) loadHandoffText(run *domain.Run, wf domain.WorkflowDefinition, 
 // artifactInputRelPath is where an upstream artifact is mounted for the
 // consuming node, relative to the run workspace.
 func artifactInputRelPath(run domain.Run, artifact domain.Artifact) string {
-	segments := []string{".agentflow", "inputs", safePathSegment(nodeControlKey(run, artifact.NodeID))}
+	segments := []string{".museloop", "inputs", safePathSegment(nodeControlKey(run, artifact.NodeID))}
 	if artifact.RepositoryDir != "" {
 		segments = append(segments, safePathSegment(artifact.RepositoryDir))
 	}
@@ -172,7 +172,7 @@ func findNamedFile(root, name string, maxDepth int) string {
 		}
 		if d.IsDir() {
 			base := d.Name()
-			if base == ".git" || base == "node_modules" || base == ".agentflow" {
+			if base == ".git" || base == "node_modules" || base == ".museloop" {
 				if path != root {
 					return filepath.SkipDir
 				}

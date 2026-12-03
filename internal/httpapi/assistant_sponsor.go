@@ -5,8 +5,8 @@ import (
 	"log"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 // Users who have not configured their own CodeBuddy API Key can still chat

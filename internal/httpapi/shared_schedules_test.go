@@ -8,17 +8,17 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/schedule"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/schedule"
+	"museloop/internal/tracker"
 )
 
 func TestSharedScheduleSubscriptionUsesPinnedVersionAndTargetOwner(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "shared-schedules-test-secret")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "shared-schedules-test-secret")
 	oldDiscover := discoverCLIModels
 	discoverCLIModels = func(context.Context, string, string) []string { return []string{"glm-5.3-flash-ioa"} }
 	t.Cleanup(func() {

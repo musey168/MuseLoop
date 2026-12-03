@@ -9,8 +9,8 @@ func TestParseOTLPTracesJSON(t *testing.T) {
 	body := []byte(`{
 		"resourceSpans":[{
 			"resource":{"attributes":[
-				{"key":"agentflow.run_id","value":{"stringValue":"run-9"}},
-				{"key":"agentflow.node_id","value":{"stringValue":"fix"}}
+				{"key":"museloop.run_id","value":{"stringValue":"run-9"}},
+				{"key":"museloop.node_id","value":{"stringValue":"fix"}}
 			]},
 			"scopeSpans":[{
 				"spans":[{

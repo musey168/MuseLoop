@@ -14,9 +14,9 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/apperr"
-	"agentflow/internal/domain"
-	"agentflow/internal/mcpclient"
+	"museloop/internal/apperr"
+	"museloop/internal/domain"
+	"museloop/internal/mcpclient"
 )
 
 const (

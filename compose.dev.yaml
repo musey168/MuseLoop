@@ -7,6 +7,6 @@ services:
     build:
       context: .
       args:
-        LOOPFORGE_BUILD_JOBS: ${LOOPFORGE_BUILD_JOBS:-}
-        LOOPFORGE_COMMIT: ${LOOPFORGE_COMMIT:-}
+        MUSELOOP_BUILD_JOBS: ${MUSELOOP_BUILD_JOBS:-}
+        MUSELOOP_COMMIT: ${MUSELOOP_COMMIT:-}
         CODEBUDDY_PACKAGE: ${CODEBUDDY_PACKAGE-@tencent-ai/codebuddy-code@2.167.0}

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestConversationRequirementIssueDefaults(t *testing.T) {

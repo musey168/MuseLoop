@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 
 	"gorm.io/gorm/clause"
 )
@@ -20,11 +20,11 @@ import (
 // user's own key.
 //
 // Older deployments lent the key of the account named by
-// AGENTFLOW_ASSISTANT_SPONSOR_LOGIN instead, limited to
+// MUSELOOP_ASSISTANT_SPONSOR_LOGIN instead, limited to
 // SponsoredCodeBuddyModel. That still applies while no shared key is
 // configured.
 const (
-	CodeBuddySponsorLoginEnv = "AGENTFLOW_ASSISTANT_SPONSOR_LOGIN"
+	CodeBuddySponsorLoginEnv = "MUSELOOP_ASSISTANT_SPONSOR_LOGIN"
 	SponsoredCodeBuddyModel  = "deepseek-v4.1-flash"
 	// MaxSharedCodeBuddyModels bounds the allow list of the shared key.
 	MaxSharedCodeBuddyModels = 32
@@ -36,7 +36,7 @@ type SharedCodeBuddyKey struct {
 	InternetEnvironment string
 	// Models are the models it may run; the first is the default.
 	Models []string
-	// SponsorID is the lending account under AGENTFLOW_ASSISTANT_SPONSOR_LOGIN,
+	// SponsorID is the lending account under MUSELOOP_ASSISTANT_SPONSOR_LOGIN,
 	// 0 for the key configured under 平台管理.
 	SponsorID int64
 }
@@ -82,7 +82,7 @@ type PlatformCodeBuddyKeyStatus struct {
 	Models              []string   `json:"models"`
 	UpdatedAt           *time.Time `json:"updatedAt,omitempty"`
 	UpdatedBy           string     `json:"updatedBy,omitempty"`
-	// LegacySponsor is the account named by AGENTFLOW_ASSISTANT_SPONSOR_LOGIN
+	// LegacySponsor is the account named by MUSELOOP_ASSISTANT_SPONSOR_LOGIN
 	// whose key is lent while no shared key is configured here.
 	LegacySponsor      string `json:"legacySponsor,omitempty"`
 	LegacySponsorModel string `json:"legacySponsorModel,omitempty"`
@@ -119,7 +119,7 @@ func decodeSharedModels(raw string) []string {
 }
 
 // legacyCodeBuddySponsor returns the account named by
-// AGENTFLOW_ASSISTANT_SPONSOR_LOGIN, if it exists and has a key.
+// MUSELOOP_ASSISTANT_SPONSOR_LOGIN, if it exists and has a key.
 func (r *UsersRepo) legacyCodeBuddySponsor() (domain.User, bool) {
 	login := strings.TrimSpace(os.Getenv(CodeBuddySponsorLoginEnv))
 	if login == "" || r == nil {

@@ -6,11 +6,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agentflow/internal/botinteraction"
-	"agentflow/internal/domain"
-	"agentflow/internal/notification"
 	"context"
 	"encoding/json"
+	"museloop/internal/botinteraction"
+	"museloop/internal/domain"
+	"museloop/internal/notification"
 	"net/http"
 	"strings"
 	"sync"

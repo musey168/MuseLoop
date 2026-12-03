@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // analyticsActivity is read-only, including its legacy participant fallback.

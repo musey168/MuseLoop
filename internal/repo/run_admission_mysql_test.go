@@ -9,19 +9,19 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 
 	"gorm.io/gorm"
 )
 
-// AGENTFLOW_TEST_MYSQL_DSN must identify a disposable test database. These
-// tests never use AGENTFLOW_MYSQL_DSN or delete the shared admission gate.
+// MUSELOOP_TEST_MYSQL_DSN must identify a disposable test database. These
+// tests never use MUSELOOP_MYSQL_DSN or delete the shared admission gate.
 func admissionMySQLStores(t *testing.T) ([2]*Store, string) {
 	t.Helper()
 	var stores [2]*Store
-	dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	if dsn == "" {
-		t.Skip("AGENTFLOW_TEST_MYSQL_DSN is not set")
+		t.Skip("MUSELOOP_TEST_MYSQL_DSN is not set")
 	}
 	var suffix [12]byte
 	if _, err := rand.Read(suffix[:]); err != nil {

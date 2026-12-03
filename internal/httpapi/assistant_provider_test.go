@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestAssistantGenerationWithOnlySelectedProviderCredentials(t *testing.T) {
@@ -93,12 +93,12 @@ func TestAssistantProviderCredentialBoundary(t *testing.T) {
 }
 
 func TestAssistantCodexGuard(t *testing.T) {
-	for _, name := range []string{"mcp__agentflow_session__submit_assistant_reply", "shell_command", "apply_patch", "exec_command", "", "mcp__other__write"} {
+	for _, name := range []string{"mcp__museloop_session__submit_assistant_reply", "shell_command", "apply_patch", "exec_command", "", "mcp__other__write"} {
 		cmd := exec.Command("python3", "-c", assistantCodexGuard)
 		body, _ := json.Marshal(map[string]string{"tool_name": name})
 		cmd.Stdin = strings.NewReader(string(body))
 		out, err := cmd.CombinedOutput()
-		allowed := strings.HasPrefix(name, "mcp__agentflow_session__")
+		allowed := strings.HasPrefix(name, "mcp__museloop_session__")
 		if allowed && err != nil {
 			t.Fatal(err)
 		}
@@ -112,8 +112,8 @@ func TestAssistantCodexGuard(t *testing.T) {
 // Main Bot command, private HOME, credentials, HTTP MCP and streamed results.
 // This is NOT verification against paid OpenAI/Anthropic services.
 func TestAssistantNativeProviderGateway(t *testing.T) {
-	if os.Getenv("AGENTFLOW_TEST_NATIVE_PROVIDERS") != "1" {
-		t.Skip("set AGENTFLOW_TEST_NATIVE_PROVIDERS=1 with both pinned CLIs installed")
+	if os.Getenv("MUSELOOP_TEST_NATIVE_PROVIDERS") != "1" {
+		t.Skip("set MUSELOOP_TEST_NATIVE_PROVIDERS=1 with both pinned CLIs installed")
 	}
 	for _, provider := range []string{"codex", "claude"} {
 		t.Run(provider, func(t *testing.T) {
@@ -230,7 +230,7 @@ func TestAssistantNativeProviderGateway(t *testing.T) {
 				if provider == "codex" {
 					item := map[string]any{"id": "msg_fixture", "type": "message", "role": "assistant", "status": "completed", "content": []any{map[string]any{"type": "output_text", "text": answer, "annotations": []any{}}}}
 					if callMCP {
-						item = map[string]any{"id": "fc_fixture", "type": "function_call", "call_id": "call_fixture", "name": "read_demo", "namespace": "mcp__agentflow_session", "arguments": "{}", "status": "completed"}
+						item = map[string]any{"id": "fc_fixture", "type": "function_call", "call_id": "call_fixture", "name": "read_demo", "namespace": "mcp__museloop_session", "arguments": "{}", "status": "completed"}
 					}
 					if first {
 						item = map[string]any{"id": "fc_native", "type": "function_call", "call_id": "call_native", "name": "view_image", "arguments": `{"path":"/tmp/loopforge-no-native-read"}`, "status": "completed"}
@@ -245,7 +245,7 @@ func TestAssistantNativeProviderGateway(t *testing.T) {
 					delta := map[string]string{"type": "text_delta", "text": answer}
 					stop := "end_turn"
 					if first {
-						block = map[string]any{"type": "tool_use", "id": "call_fixture", "name": "mcp__agentflow_session__read_demo", "input": map[string]any{}}
+						block = map[string]any{"type": "tool_use", "id": "call_fixture", "name": "mcp__museloop_session__read_demo", "input": map[string]any{}}
 						delta = map[string]string{"type": "input_json_delta", "partial_json": "{}"}
 						stop = "tool_use"
 					}
@@ -263,7 +263,7 @@ func TestAssistantNativeProviderGateway(t *testing.T) {
 				t.Fatal(err)
 			}
 			config := filepath.Join(dir, "mcp.json")
-			raw, _ := json.Marshal(map[string]any{"mcpServers": map[string]any{"agentflow_session": map[string]string{"type": "http", "url": mcp.URL}}})
+			raw, _ := json.Marshal(map[string]any{"mcpServers": map[string]any{"museloop_session": map[string]string{"type": "http", "url": mcp.URL}}})
 			os.WriteFile(config, raw, 0600)
 			user := domain.User{CodexAPIKey: "fixture-provider-key", CodexBaseURL: gateway.URL + "/v1", ClaudeCodeAPIKey: "fixture-provider-key", ClaudeCodeBaseURL: gateway.URL}
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)

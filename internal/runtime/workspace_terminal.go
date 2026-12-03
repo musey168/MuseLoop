@@ -12,9 +12,9 @@ import (
 	"syscall"
 	"time"
 
-	"agentflow/internal/domain"
 	"github.com/creack/pty"
 	"golang.org/x/sys/unix"
+	"museloop/internal/domain"
 )
 
 // TerminalPool owns transient PTYs on the machine that owns the workspace.
@@ -50,7 +50,7 @@ func (p *TerminalPool) Handle(root, scope string, req domain.WorkspaceTerminalRe
 		if info, err := os.Stat(root); err != nil || !info.IsDir() {
 			return nil, "", fmt.Errorf("工作区不可用")
 		}
-		home, err := os.MkdirTemp("", "agentflow-terminal-home-")
+		home, err := os.MkdirTemp("", "museloop-terminal-home-")
 		if err != nil {
 			return nil, "", err
 		}

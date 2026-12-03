@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/mcpclient"
+	"museloop/internal/domain"
+	"museloop/internal/mcpclient"
 )
 
 // fakeOAuthProvider emulates an MCP gateway that requires OAuth 2.1 and the
@@ -239,7 +239,7 @@ func (f *fakeOAuthProvider) serveToken(w http.ResponseWriter, r *http.Request) {
 }
 
 func TestMCPOAuthAutoFlowUsesDiscoveryDCRAndSession(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "knowledge-oauth-test-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "knowledge-oauth-test-secret")
 	oauthAllowLoopbackForTest = true
 	t.Cleanup(func() { oauthAllowLoopbackForTest = false })
 
@@ -485,7 +485,7 @@ func (f *feishuFake) snapshot() (int, []string, []string, []string) {
 }
 
 func TestMCPOAuthFeishuRefreshRotatesOnceUnderConcurrency(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "knowledge-oauth-feishu-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "knowledge-oauth-feishu-secret")
 	oauthAllowLoopbackForTest = true
 	t.Cleanup(func() { oauthAllowLoopbackForTest = false })
 
@@ -713,7 +713,7 @@ func (f *refresh401Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func TestMCPOAuth401RefreshRetriesOnce(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "knowledge-oauth-401-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "knowledge-oauth-401-secret")
 	oauthAllowLoopbackForTest = true
 	t.Cleanup(func() { oauthAllowLoopbackForTest = false })
 
@@ -958,7 +958,7 @@ func authorizeState(t *testing.T, authorizeURL string) string {
 // token endpoint, completes a fresh authorization meanwhile, and asserts the
 // authorization wins without the refresh writing its old rotation back.
 func TestOAuthRefreshDoesNotClobberConcurrentAuthorization(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "p0-refresh-vs-auth")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "p0-refresh-vs-auth")
 	oauthAllowLoopbackForTest = true
 	t.Cleanup(func() { oauthAllowLoopbackForTest = false })
 
@@ -1021,7 +1021,7 @@ func TestOAuthRefreshDoesNotClobberConcurrentAuthorization(t *testing.T) {
 // changes its endpoint while a refresh is in flight; the refresh must update
 // only the sealed secret.
 func TestOAuthRefreshKeepsConcurrentConnectorEdits(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "p0-refresh-vs-edit")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "p0-refresh-vs-edit")
 	oauthAllowLoopbackForTest = true
 	t.Cleanup(func() { oauthAllowLoopbackForTest = false })
 
@@ -1099,7 +1099,7 @@ func (f *tokenCountFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // StartOAuth and the callback: the callback must fail, write nothing and
 // consume the pending authorization.
 func TestOAuthCallbackRejectsChangedConnectorEndpoint(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "p0-fingerprint")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "p0-fingerprint")
 	oauthAllowLoopbackForTest = true
 	t.Cleanup(func() { oauthAllowLoopbackForTest = false })
 
@@ -1158,7 +1158,7 @@ func TestOAuthCallbackRejectsChangedConnectorEndpoint(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestOAuthDCRRegistrationSurvivesAbandonedCallback(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "p1-dcr-resume")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "p1-dcr-resume")
 	oauthAllowLoopbackForTest = true
 	t.Cleanup(func() { oauthAllowLoopbackForTest = false })
 
@@ -1287,7 +1287,7 @@ func (f *basicAuthFake) baseURL() string {
 }
 
 func TestOAuthOmittedAuthMethodFallsBackToBasic(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "p1-basic-fallback")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "p1-basic-fallback")
 	oauthAllowLoopbackForTest = true
 	t.Cleanup(func() { oauthAllowLoopbackForTest = false })
 
@@ -1480,7 +1480,7 @@ func (f *late401Fake) snapshot() int {
 }
 
 func TestOAuthLate401ReusesRefreshedToken(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "p1-late-401")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "p1-late-401")
 	oauthAllowLoopbackForTest = true
 	t.Cleanup(func() { oauthAllowLoopbackForTest = false })
 
@@ -1555,7 +1555,7 @@ func TestOAuthLate401ReusesRefreshedToken(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestOAuthDiscoveryCacheFollowsEndpointChange(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "p1-discovery-cache")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "p1-discovery-cache")
 	oauthAllowLoopbackForTest = true
 	t.Cleanup(func() { oauthAllowLoopbackForTest = false })
 
@@ -1633,7 +1633,7 @@ func (failingEntropyReader) Read([]byte) (int, error) {
 }
 
 func TestOAuthStartFailsClosedWithoutEntropy(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "p1-entropy")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "p1-entropy")
 	store := newMemoryConnectorStore()
 	svc := NewService(store, func() string { return "p1e" })
 	ctx := context.Background()
@@ -1702,7 +1702,7 @@ func (f *echoingTokenFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func TestOAuthCallbackRedactsEchoedSecrets(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "p1-redact")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "p1-redact")
 	oauthAllowLoopbackForTest = true
 	t.Cleanup(func() { oauthAllowLoopbackForTest = false })
 
@@ -1774,7 +1774,7 @@ func (g *gatedConfigStore) UpdateKnowledgeConnectorConfig(ctx context.Context, o
 }
 
 func TestOAuthStartConfigWriteKeepsConcurrentRename(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "p1-config-cas")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "p1-config-cas")
 	store := &gatedConfigStore{
 		memoryConnectorStore: newMemoryConnectorStore(),
 		reached:              make(chan struct{}),
@@ -1868,7 +1868,7 @@ func (g *gatedRegisterProvider) ServeHTTP(w http.ResponseWriter, r *http.Request
 }
 
 func TestOAuthStartDoesNotRebaseRegistrationOntoChangedEndpoint(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "p0-rebase-endpoint")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "p0-rebase-endpoint")
 	oauthAllowLoopbackForTest = true
 	t.Cleanup(func() { oauthAllowLoopbackForTest = false })
 
@@ -1931,7 +1931,7 @@ func TestOAuthStartDoesNotRebaseRegistrationOntoChangedEndpoint(t *testing.T) {
 }
 
 func TestOAuthStartAllowsConcurrentRenameDuringDCR(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "p0-rebase-rename")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "p0-rebase-rename")
 	oauthAllowLoopbackForTest = true
 	t.Cleanup(func() { oauthAllowLoopbackForTest = false })
 
@@ -2041,7 +2041,7 @@ func (f *countingRefreshFake) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 }
 
 func TestOAuthEnsureValidSecretRefreshesExpiredTokenWrittenWhileWaiting(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "p1-expired-while-waiting")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "p1-expired-while-waiting")
 	oauthAllowLoopbackForTest = true
 	t.Cleanup(func() { oauthAllowLoopbackForTest = false })
 
@@ -2129,7 +2129,7 @@ func TestOAuthEnsureValidSecretRefreshesExpiredTokenWrittenWhileWaiting(t *testi
 }
 
 func TestOAuthEnsureValidSecretReusesAuthorizationWrittenWhileWaiting(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "p2-waiting-no-refresh")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "p2-waiting-no-refresh")
 	store := newSignalGetStore()
 	svc := NewService(store, func() string { return "p2w" })
 	ctx := context.Background()

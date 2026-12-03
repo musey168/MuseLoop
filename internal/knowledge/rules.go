@@ -3,7 +3,7 @@ package knowledge
 import (
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // ProxyPath lives under the /runners machine plane because gateways exempt

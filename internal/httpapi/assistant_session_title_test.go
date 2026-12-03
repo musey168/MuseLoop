@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"github.com/gin-gonic/gin"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func callRenameSession(h *assistantHandlers, user domain.User, id, title string) (int, string) {

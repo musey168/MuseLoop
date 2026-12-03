@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/evolution"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/evolution"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 )
@@ -801,8 +801,8 @@ func (h *evolutionHandlers) sweepProposal(p domain.EvoProposal, now time.Time) d
 	if p.Status != domain.EvoProposalValidating {
 		return p
 	}
-	timeout := evoDurationEnv("AGENTFLOW_EVOLUTION_REPLAY_TIMEOUT", evoDefaultReplayTimeout)
-	grace := evoDurationEnv("AGENTFLOW_EVOLUTION_WAIT_GRACE", evoDefaultWaitGrace)
+	timeout := evoDurationEnv("MUSELOOP_EVOLUTION_REPLAY_TIMEOUT", evoDefaultReplayTimeout)
+	grace := evoDurationEnv("MUSELOOP_EVOLUTION_WAIT_GRACE", evoDefaultWaitGrace)
 	asset, assetOK := h.loadAsset(p.AssetKind, p.AssetID)
 	sopAssertions := h.proposalSOPAssertions(p)
 	sopBaseline := h.proposalSOPBaseline(p)

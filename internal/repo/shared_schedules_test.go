@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestSharedScheduleImmutableVersions(t *testing.T) {
@@ -17,9 +17,9 @@ func TestSharedScheduleImmutableVersions(t *testing.T) {
 			var st, peer *Store
 			var err error
 			if backend == "mysql" {
-				dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+				dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 				if dsn == "" {
-					t.Skip("AGENTFLOW_TEST_MYSQL_DSN is not set")
+					t.Skip("MUSELOOP_TEST_MYSQL_DSN is not set")
 				}
 				st, err = Open(dsn)
 			} else {
@@ -46,7 +46,7 @@ func TestSharedScheduleImmutableVersions(t *testing.T) {
 			}
 			peer = st
 			if backend == "mysql" {
-				peer, err = Open(os.Getenv("AGENTFLOW_TEST_MYSQL_DSN"))
+				peer, err = Open(os.Getenv("MUSELOOP_TEST_MYSQL_DSN"))
 				if err != nil {
 					t.Fatal(err)
 				}

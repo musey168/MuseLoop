@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"github.com/klauspost/compress/zstd"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 type cvSPreviewHost struct {
@@ -56,13 +56,13 @@ func TestPreviewConfigParsing(t *testing.T) {
 			t.Fatalf("SplitPublicURL(%q) = %q %q %v", tc.raw, scheme, host, ok)
 		}
 	}
-	t.Setenv("AGENTFLOW_PREVIEW_PUBLIC_URL", "http://preview.example.test/base")
-	t.Setenv("AGENTFLOW_PREVIEW_MAX_FILES", "123")
-	t.Setenv("AGENTFLOW_PREVIEW_MAX_COMPRESSED", "456")
-	t.Setenv("AGENTFLOW_PREVIEW_MAX_EXPANDED", "789")
-	t.Setenv("AGENTFLOW_PREVIEW_TTL", "2h")
-	t.Setenv("AGENTFLOW_PREVIEW_FINALIZE_TIMEOUT", "90")
-	t.Setenv("AGENTFLOW_PREVIEW_SESSION_TTL", "bad")
+	t.Setenv("MUSELOOP_PREVIEW_PUBLIC_URL", "http://preview.example.test/base")
+	t.Setenv("MUSELOOP_PREVIEW_MAX_FILES", "123")
+	t.Setenv("MUSELOOP_PREVIEW_MAX_COMPRESSED", "456")
+	t.Setenv("MUSELOOP_PREVIEW_MAX_EXPANDED", "789")
+	t.Setenv("MUSELOOP_PREVIEW_TTL", "2h")
+	t.Setenv("MUSELOOP_PREVIEW_FINALIZE_TIMEOUT", "90")
+	t.Setenv("MUSELOOP_PREVIEW_SESSION_TTL", "bad")
 	cfg := LoadConfig()
 	if cfg.PublicScheme != "http" || cfg.PublicHost != "preview.example.test" ||
 		cfg.MaxFiles != 123 || cfg.MaxCompressed != 456 || cfg.MaxExpanded != 789 ||
@@ -70,7 +70,7 @@ func TestPreviewConfigParsing(t *testing.T) {
 		cfg.SessionTTL != DefaultSessionTTL {
 		t.Fatalf("config = %#v", cfg)
 	}
-	for _, key := range []string{"AGENTFLOW_PREVIEW_MAX_FILES", "AGENTFLOW_PREVIEW_MAX_COMPRESSED", "AGENTFLOW_PREVIEW_MAX_EXPANDED", "AGENTFLOW_PREVIEW_TTL"} {
+	for _, key := range []string{"MUSELOOP_PREVIEW_MAX_FILES", "MUSELOOP_PREVIEW_MAX_COMPRESSED", "MUSELOOP_PREVIEW_MAX_EXPANDED", "MUSELOOP_PREVIEW_TTL"} {
 		t.Setenv(key, "-1")
 	}
 	cfg = LoadConfig()
@@ -78,10 +78,10 @@ func TestPreviewConfigParsing(t *testing.T) {
 		cfg.MaxExpanded != DefaultMaxExpanded || cfg.DefaultRetention != DefaultRetention {
 		t.Fatalf("invalid values not defaulted: %#v", cfg)
 	}
-	t.Setenv("AGENTFLOW_PREVIEW_MAX_FILES", "999999")
-	t.Setenv("AGENTFLOW_PREVIEW_MAX_COMPRESSED", "9999999999")
-	t.Setenv("AGENTFLOW_PREVIEW_MAX_EXPANDED", "9999999999")
-	t.Setenv("AGENTFLOW_PREVIEW_TTL", "1000h")
+	t.Setenv("MUSELOOP_PREVIEW_MAX_FILES", "999999")
+	t.Setenv("MUSELOOP_PREVIEW_MAX_COMPRESSED", "9999999999")
+	t.Setenv("MUSELOOP_PREVIEW_MAX_EXPANDED", "9999999999")
+	t.Setenv("MUSELOOP_PREVIEW_TTL", "1000h")
 	cfg = LoadConfig()
 	if cfg.MaxFiles != DefaultMaxFiles || cfg.MaxCompressed != DefaultMaxCompressed ||
 		cfg.MaxExpanded != DefaultMaxExpanded || cfg.DefaultRetention != DefaultRetention {

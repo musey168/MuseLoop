@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 type progressKey struct{}

@@ -1,9 +1,9 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"errors"
 	"fmt"
+	"museloop/internal/domain"
 	"os"
 	"strings"
 	"testing"
@@ -13,11 +13,11 @@ import (
 // Stage G statements on a real MySQL/MariaDB: push targets and their
 // verification, two-phase notification pushes, target switching, the
 // expired-reply push resend and pending draft confirmation under
-// concurrency. Run with AGENTFLOW_TEST_MYSQL_DSN.
+// concurrency. Run with MUSELOOP_TEST_MYSQL_DSN.
 func TestMySQLStageGPushAndDrafts(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_BOT_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_BOT_TEST_MYSQL_DSN")
 	if dsn == "" {
-		dsn = os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+		dsn = os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	}
 	if dsn == "" {
 		t.Skip("MySQL required")

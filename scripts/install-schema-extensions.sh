@@ -12,7 +12,7 @@ set +a
 python3 - <<'PY'
 import os, pathlib, sqlite3, sys
 
-data_dir = os.environ.get('AGENTFLOW_DATA_DIR') or os.environ.get('LOOPFORGE_DATA_DIR') or '.data'
+data_dir = os.environ.get('MUSELOOP_DATA_DIR') or '.data'
 database = pathlib.Path(data_dir) / 'museloop.db'
 if not database.exists():
     sys.exit(f'{database} does not exist yet. Start the platform once so it creates the file, then retry.')

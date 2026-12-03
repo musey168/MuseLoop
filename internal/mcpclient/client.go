@@ -474,7 +474,7 @@ func (c *Client) ensureInit(ctx context.Context) error {
 				"protocolVersion": version,
 				"capabilities":    map[string]any{},
 				"clientInfo": map[string]any{
-					"name":    "agentflow",
+					"name":    "museloop",
 					"version": "1.0.0",
 				},
 			},

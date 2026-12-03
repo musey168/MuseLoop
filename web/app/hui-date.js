@@ -201,7 +201,7 @@
       grid.replaceChildren(...cells);
       clear.disabled = !read() || !!input.required;
       todayButton.disabled = !allowed(now);
-      window.AgentFlowHarnessIcons?.hydrate?.(panel);
+      window.MuseLoopHarnessIcons?.hydrate?.(panel);
     }
     function dayButton(date) {
       const key = format(date);
@@ -343,7 +343,7 @@
     instances.set(input, api);
     window.HuiAuto?.track(api);
     sync();
-    window.AgentFlowHarnessIcons?.hydrate?.(trigger);
+    window.MuseLoopHarnessIcons?.hydrate?.(trigger);
     return api;
   }
 

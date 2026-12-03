@@ -6,8 +6,8 @@ import (
 	"log"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/managedcli"
+	"museloop/internal/domain"
+	"museloop/internal/managedcli"
 )
 
 // managedTask retains pin failures so already-claimed tasks are completed as

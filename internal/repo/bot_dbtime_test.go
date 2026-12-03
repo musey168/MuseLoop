@@ -1,9 +1,9 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"errors"
 	"fmt"
+	"museloop/internal/domain"
 	"os"
 	"sync"
 	"testing"
@@ -70,9 +70,9 @@ func checkDBClock(t *testing.T, s *Store) {
 
 func openBotMySQL(t *testing.T) *Store {
 	t.Helper()
-	dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	if dsn == "" {
-		t.Skip("AGENTFLOW_TEST_MYSQL_DSN is not set")
+		t.Skip("MUSELOOP_TEST_MYSQL_DSN is not set")
 	}
 	s, err := Open(dsn)
 	if err != nil {

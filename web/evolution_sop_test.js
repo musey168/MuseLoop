@@ -28,7 +28,7 @@ const { createDOM } = require('./hui_fake_dom');
   w.location = { hash: '#/evolution' };
 
   let boundModel = null;
-  w.AgentFlowAssistantModels = {
+  w.MuseLoopAssistantModels = {
     featurePickerHTML: name => `<select data-feature-executor></select><select data-feature-model name="${name || ''}"><option value="claude-code:sonnet-4" selected>Sonnet 4</option></select>`,
     bindFeaturePicker: (host, opts) => { boundModel = opts; return Promise.resolve(); },
   };

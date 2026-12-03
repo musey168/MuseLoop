@@ -5,9 +5,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 )
@@ -23,7 +23,7 @@ func TestLocalAcceptanceLogin(t *testing.T) {
 	}
 	s := &Server{deps: &deps{repo: st, authClient: auth.NewClient(auth.Config{})}}
 	s.auth = &authHandlers{deps: s.deps}
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	g := gin.New()
 	g.Use((&tokenHandlers{deps: s.deps}).userAccessAuth())
 	g.GET("/api/auth/local", s.auth.authLocal)
@@ -40,7 +40,7 @@ func TestLocalAcceptanceLogin(t *testing.T) {
 		{"local", "alice", "127.0.0.1:1234", "http://localhost:8088", "", 200},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("AGENTFLOW_LOCAL_LOGIN_USER", tc.configured)
+			t.Setenv("MUSELOOP_LOCAL_LOGIN_USER", tc.configured)
 			req := httptest.NewRequest(http.MethodPost, "http://localhost:8088/api/auth/local", nil)
 			req.RemoteAddr = tc.remote
 			req.Header.Set("Origin", tc.origin)

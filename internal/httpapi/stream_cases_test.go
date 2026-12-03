@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 
 	"github.com/gin-gonic/gin"
 )
@@ -121,8 +121,8 @@ func TestStreamFilesystemResolutionBranches(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("PATH", t.TempDir())
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", filepath.Join(home, "missing-override"))
-	t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", "")
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", filepath.Join(home, "missing-override"))
+	t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", "")
 	bin := filepath.Join(home, ".local", "bin", "codebuddy")
 	if err := os.MkdirAll(filepath.Dir(bin), 0o755); err != nil {
 		t.Fatal(err)
@@ -150,7 +150,7 @@ func TestStreamFilesystemResolutionBranches(t *testing.T) {
 		t.Fatalf("noise stripping = %q", got)
 	}
 	t.Setenv("HOME", " ")
-	if got := clarifyRepoCacheRoot(); got != "/root/.agentflow/clarify-cache" {
+	if got := clarifyRepoCacheRoot(); got != "/root/.museloop/clarify-cache" {
 		t.Fatalf("blank-home cache root = %q", got)
 	}
 	got, err := resolveCodeBuddyBin()
@@ -376,9 +376,9 @@ func TestStreamExecuteWithMixedRepositoryAvailability(t *testing.T) {
 	}
 	root := t.TempDir()
 	t.Setenv("HOME", root)
-	t.Setenv("AGENTFLOW_CLARIFY_SESSION_DIR", filepath.Join(root, "sessions"))
+	t.Setenv("MUSELOOP_CLARIFY_SESSION_DIR", filepath.Join(root, "sessions"))
 	bin := filepath.Join(root, "codebuddy")
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
 	script := "#!/bin/sh\nprintf '%s\\n' '{\"type\":\"result\",\"result\":\"{\\\"summary\\\":\\\"ok\\\",\\\"ready\\\":true,\\\"questions\\\":[]}\"}'\n"
 	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
@@ -442,16 +442,16 @@ func TestStreamExecuteEarlyErrorsAndMultiRepositoryPrompt(t *testing.T) {
 
 	root := t.TempDir()
 	t.Setenv("HOME", root)
-	t.Setenv("AGENTFLOW_CLARIFY_SESSION_DIR", filepath.Join(root, "sessions"))
-	t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", filepath.Join(root, "missing-inventory"))
+	t.Setenv("MUSELOOP_CLARIFY_SESSION_DIR", filepath.Join(root, "sessions"))
+	t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", filepath.Join(root, "missing-inventory"))
 	if _, _, _, err := h.executeClarify(context.Background(), domain.Issue{
 		ProjectID: "platform", AssigneeUserID: user.ID, Kind: "issue", Title: "bug", Description: "broken",
 	}, chatClarifyRequest{}, nil); err == nil {
 		t.Fatal("missing managed inventory unexpectedly succeeded")
 	}
-	t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", "")
+	t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", "")
 	bin := filepath.Join(root, "codebuddy")
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
 	script := "#!/bin/sh\nprintf '%s\\n' '{\"type\":\"result\",\"result\":\"{\\\"summary\\\":\\\"ok\\\",\\\"ready\\\":true,\\\"questions\\\":[]}\"}'\n"
 	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
@@ -496,13 +496,13 @@ func TestStreamExecuteDirectorySessionAndTerminalErrors(t *testing.T) {
 	if err := os.WriteFile(blockedBase, []byte("file"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CLARIFY_SESSION_DIR", blockedBase)
+	t.Setenv("MUSELOOP_CLARIFY_SESSION_DIR", blockedBase)
 	if _, _, _, err := h.executeClarify(context.Background(), issue, chatClarifyRequest{}, nil); err == nil {
 		t.Fatal("blocked session base unexpectedly succeeded")
 	}
 
 	sessionBase := filepath.Join(t.TempDir(), "sessions")
-	t.Setenv("AGENTFLOW_CLARIFY_SESSION_DIR", sessionBase)
+	t.Setenv("MUSELOOP_CLARIFY_SESSION_DIR", sessionBase)
 	mcpSessions := filepath.Join(clarifyCLIHome(user.ID), "mcp-sessions")
 	if err := os.MkdirAll(filepath.Dir(mcpSessions), 0o755); err != nil {
 		t.Fatal(err)
@@ -521,7 +521,7 @@ func TestStreamExecuteDirectorySessionAndTerminalErrors(t *testing.T) {
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\nprintf '%s\\n' 'no terminal object'\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
 	if _, _, _, err := h.executeClarify(context.Background(), issue, chatClarifyRequest{}, nil); err == nil {
 		t.Fatal("missing terminal clarification unexpectedly succeeded")
 	}

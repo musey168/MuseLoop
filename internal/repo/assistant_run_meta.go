@@ -6,7 +6,7 @@ import (
 	"log"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // SidebarRunMeta is the cheap run header the conversation history needs to

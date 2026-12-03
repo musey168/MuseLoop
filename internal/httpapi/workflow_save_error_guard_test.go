@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 )
@@ -52,7 +52,7 @@ func TestRespondWorkflowSaveErrorOnlyMapsRevisionConflictTo409(t *testing.T) {
 }
 
 func TestGenericWorkflowUpdateRevisionConflictReturns409(t *testing.T) {
-	t.Setenv("AGENTFLOW_PLATFORM_ADMINS", "example-admin")
+	t.Setenv("MUSELOOP_PLATFORM_ADMINS", "example-admin")
 	f := cvBNewHTTPFixture(t)
 	if err := repo.SeedTestGenericTemplates(f.s); err != nil {
 		t.Fatal(err)

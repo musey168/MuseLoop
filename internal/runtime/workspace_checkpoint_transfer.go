@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"agentflow/internal/domain"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -9,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"museloop/internal/domain"
 	"os"
 	"path/filepath"
 	"strings"
@@ -126,7 +126,7 @@ func (p *CheckpointTransfers) handle(ctx context.Context, root string, req domai
 		p.pending++
 		p.mu.Unlock()
 		defer func() { p.mu.Lock(); p.pending--; p.mu.Unlock() }()
-		f, err := os.CreateTemp("", "agentflow-checkpoint-")
+		f, err := os.CreateTemp("", "museloop-checkpoint-")
 		if err != nil {
 			return nil, err
 		}
@@ -268,7 +268,7 @@ func removeCheckpointFile(file *os.File) {
 }
 
 func checkpointTempBase(base string) bool {
-	rest, ok := strings.CutPrefix(base, "agentflow-checkpoint-")
+	rest, ok := strings.CutPrefix(base, "museloop-checkpoint-")
 	if !ok || rest == "" || !filepath.IsLocal(base) || filepath.Base(base) != base {
 		return false
 	}

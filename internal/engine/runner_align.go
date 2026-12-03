@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/runtime"
 )
 
 const alignTaskTimeout = 15 * time.Minute

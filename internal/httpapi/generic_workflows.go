@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // adoptGenericWorkflow clones a built-in generic template into a project: the

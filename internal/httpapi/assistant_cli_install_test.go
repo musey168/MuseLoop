@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 
 	"github.com/gin-gonic/gin"
 )
@@ -25,10 +25,10 @@ func TestMissingCLIErrorOffersInstall(t *testing.T) {
 	bin := t.TempDir()
 	t.Setenv("PATH", bin)
 	t.Setenv("HOME", t.TempDir())
-	t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", "")
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", "")
-	t.Setenv("AGENTFLOW_OPENCODE_BIN", "")
-	t.Setenv("AGENTFLOW_RUNTIME_CLI_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", "")
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", "")
+	t.Setenv("MUSELOOP_OPENCODE_BIN", "")
+	t.Setenv("MUSELOOP_RUNTIME_CLI_DIR", t.TempDir())
 
 	_, err := resolveAssistantEngineBin("opencode")
 	if hostHas("opencode") {
@@ -86,8 +86,8 @@ func TestZCodeCLIStatusCanBeCheckedButNotInstalled(t *testing.T) {
 	withoutGlobalCLIs(t)
 	t.Setenv("PATH", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
-	t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", "")
-	t.Setenv("AGENTFLOW_ZCODE_BIN", "")
+	t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", "")
+	t.Setenv("MUSELOOP_ZCODE_BIN", "")
 	h := &assistantHandlers{deps: &deps{}}
 	user := domainUserToAuth(domain.User{ID: 1, LoginName: "lab"})
 
@@ -99,7 +99,7 @@ func TestZCodeCLIStatusCanBeCheckedButNotInstalled(t *testing.T) {
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_ZCODE_BIN", bin)
+	t.Setenv("MUSELOOP_ZCODE_BIN", bin)
 	rec = getCLIInstall(t, h, user, "zcode")
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"installed"`) {
 		t.Fatalf("installed ZCode: %d %s", rec.Code, rec.Body.String())
@@ -122,9 +122,9 @@ func TestInstallCLIPutsOpenCodeOnTheConversationPath(t *testing.T) {
 	}
 	t.Setenv("PATH", npm+string(os.PathListSeparator)+"/usr/bin:/bin")
 	t.Setenv("HOME", t.TempDir())
-	t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", "")
-	t.Setenv("AGENTFLOW_OPENCODE_BIN", "")
-	t.Setenv("AGENTFLOW_RUNTIME_CLI_DIR", root)
+	t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", "")
+	t.Setenv("MUSELOOP_OPENCODE_BIN", "")
+	t.Setenv("MUSELOOP_RUNTIME_CLI_DIR", root)
 	t.Setenv("NPM_TEST_LOG", log)
 	t.Setenv("NPM_TEST_BIN", "opencode")
 
@@ -169,9 +169,9 @@ chmod 755 "$prefix/node_modules/.bin/$NPM_TEST_BIN"
 	}
 	t.Setenv("PATH", npm+string(os.PathListSeparator)+"/usr/bin:/bin")
 	t.Setenv("HOME", t.TempDir())
-	t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", "")
-	t.Setenv("AGENTFLOW_PI_BIN", "")
-	t.Setenv("AGENTFLOW_RUNTIME_CLI_DIR", root)
+	t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", "")
+	t.Setenv("MUSELOOP_PI_BIN", "")
+	t.Setenv("MUSELOOP_RUNTIME_CLI_DIR", root)
 	t.Setenv("NPM_TEST_BIN", "pi")
 
 	h := &assistantHandlers{deps: &deps{}}
@@ -247,9 +247,9 @@ chmod 755 "$prefix/node_modules/.bin/$NPM_TEST_BIN"
 	}
 	t.Setenv("PATH", npm)
 	t.Setenv("HOME", t.TempDir())
-	t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", "")
-	t.Setenv("AGENTFLOW_DSH_BIN", "")
-	t.Setenv("AGENTFLOW_RUNTIME_CLI_DIR", root)
+	t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", "")
+	t.Setenv("MUSELOOP_DSH_BIN", "")
+	t.Setenv("MUSELOOP_RUNTIME_CLI_DIR", root)
 	t.Setenv("NPM_TEST_BIN", "dsh")
 	t.Setenv("NPM_TEST_LOG", logPath)
 	t.Setenv("NPM_TEST_RELEASE", release)
@@ -344,9 +344,9 @@ func TestInstallCLIClearsTheStoredGenerationFailure(t *testing.T) {
 	}
 	t.Setenv("PATH", npm+string(os.PathListSeparator)+"/usr/bin:/bin")
 	t.Setenv("HOME", t.TempDir())
-	t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", "")
-	t.Setenv("AGENTFLOW_KIMI_BIN", "")
-	t.Setenv("AGENTFLOW_RUNTIME_CLI_DIR", root)
+	t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", "")
+	t.Setenv("MUSELOOP_KIMI_BIN", "")
+	t.Setenv("MUSELOOP_RUNTIME_CLI_DIR", root)
 	t.Setenv("NPM_TEST_BIN", "kimi")
 
 	store, err := repo.OpenTest()
@@ -498,9 +498,9 @@ func TestInstallCodeBuddyListsItsModelsImmediately(t *testing.T) {
 	}
 	t.Setenv("PATH", npm+string(os.PathListSeparator)+"/usr/bin:/bin")
 	t.Setenv("HOME", t.TempDir())
-	t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", "")
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", "")
-	t.Setenv("AGENTFLOW_RUNTIME_CLI_DIR", root)
+	t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", "")
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", "")
+	t.Setenv("MUSELOOP_RUNTIME_CLI_DIR", root)
 	t.Setenv("NPM_TEST_LOG", filepath.Join(t.TempDir(), "npm.log"))
 	t.Setenv("NPM_TEST_BIN", "codebuddy")
 	stubCLIModelDiscovery(t)

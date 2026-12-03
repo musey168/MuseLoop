@@ -29,7 +29,7 @@ func TestDefaultProvidersIgnoreLegacyConfiguration(t *testing.T) {
 				t.Setenv(providerAllowlistEnv, "")
 				path := filepath.Join(f.manager.Root, "config.json")
 				envPath := filepath.Join(t.TempDir(), "legacy.json")
-				t.Setenv("AGENTFLOW_MANAGED_CLI_CONFIG", envPath)
+				t.Setenv("MUSELOOP_MANAGED_CLI_CONFIG", envPath)
 				if input != "" {
 					writeTestFile(t, path, input)
 					writeTestFile(t, envPath, input)

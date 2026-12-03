@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 type cvESandbox struct {

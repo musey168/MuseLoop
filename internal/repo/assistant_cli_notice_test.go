@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 
 	"gorm.io/gorm"
 )

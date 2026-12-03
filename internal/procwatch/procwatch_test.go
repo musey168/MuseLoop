@@ -87,11 +87,11 @@ func TestRunKillsACommandThatStopsPrinting(t *testing.T) {
 	rec := &recorder{}
 	ctx := WithObserver(context.Background(), rec.observe)
 	started := time.Now()
-	_, err := Run(ctx, shell(`echo connecting; exec sleep 60`), Options{Stage: "clone", Label: "克隆仓库 web", Stall: 300 * time.Millisecond, StallEnv: "AGENTFLOW_GIT_CLONE_STALL_TIMEOUT"})
+	_, err := Run(ctx, shell(`echo connecting; exec sleep 60`), Options{Stage: "clone", Label: "克隆仓库 web", Stall: 300 * time.Millisecond, StallEnv: "MUSELOOP_GIT_CLONE_STALL_TIMEOUT"})
 	if elapsed := time.Since(started); elapsed > 5*time.Second {
 		t.Fatalf("stalled command ran %s", elapsed)
 	}
-	if err == nil || !strings.Contains(err.Error(), "没有任何输出") || !strings.Contains(err.Error(), "AGENTFLOW_GIT_CLONE_STALL_TIMEOUT") {
+	if err == nil || !strings.Contains(err.Error(), "没有任何输出") || !strings.Contains(err.Error(), "MUSELOOP_GIT_CLONE_STALL_TIMEOUT") {
 		t.Fatalf("err = %v", err)
 	}
 	if !Stopped(err) {
@@ -111,8 +111,8 @@ func TestRunKeepsASlowCommandThatKeepsPrinting(t *testing.T) {
 }
 
 func TestRunStopsAtTheTotalTimeout(t *testing.T) {
-	_, err := Run(context.Background(), shell(`while :; do echo tick; sleep 0.05; done`), Options{Label: "克隆仓库", Stall: time.Minute, Timeout: 300 * time.Millisecond, TimeoutEnv: "AGENTFLOW_GIT_CLONE_TIMEOUT"})
-	if err == nil || !strings.Contains(err.Error(), "超过 300ms 仍未完成") || !strings.Contains(err.Error(), "AGENTFLOW_GIT_CLONE_TIMEOUT") {
+	_, err := Run(context.Background(), shell(`while :; do echo tick; sleep 0.05; done`), Options{Label: "克隆仓库", Stall: time.Minute, Timeout: 300 * time.Millisecond, TimeoutEnv: "MUSELOOP_GIT_CLONE_TIMEOUT"})
+	if err == nil || !strings.Contains(err.Error(), "超过 300ms 仍未完成") || !strings.Contains(err.Error(), "MUSELOOP_GIT_CLONE_TIMEOUT") {
 		t.Fatalf("err = %v", err)
 	}
 	if !Stopped(err) {

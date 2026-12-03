@@ -18,11 +18,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/preview"
-	"agentflow/internal/procwatch"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/preview"
+	"museloop/internal/procwatch"
+	"museloop/internal/runtime"
 )
 
 // Daemon is the long-running runner process on a user machine or CVM. It
@@ -98,7 +98,7 @@ func DefaultStatePath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ".agentflow-runner", "state.json"), nil
+	return filepath.Join(home, ".museloop-runner", "state.json"), nil
 }
 
 func New(cfg Config) (*Daemon, error) {
@@ -131,7 +131,7 @@ func New(cfg Config) (*Daemon, error) {
 	}
 	if cfg.DefaultWorkspaceRoot == "" {
 		home, _ := os.UserHomeDir()
-		cfg.DefaultWorkspaceRoot = filepath.Join(home, ".agentflow-runner", "workspace")
+		cfg.DefaultWorkspaceRoot = filepath.Join(home, ".museloop-runner", "workspace")
 	}
 	if cfg.Name == "" {
 		host, _ := os.Hostname()
@@ -979,7 +979,7 @@ func (d *Daemon) executeInvocation(ctx context.Context, task domain.RunnerTask) 
 		commandEnv[key] = value
 	}
 	if prepared.Command.HookOutput != "" {
-		commandEnv["AGENTFLOW_HOOK_OUTPUT"] = prepared.Command.HookOutput
+		commandEnv["MUSELOOP_HOOK_OUTPUT"] = prepared.Command.HookOutput
 	}
 	for key, value := range credentialEnv {
 		commandEnv[key] = value
@@ -1107,8 +1107,8 @@ func invocationRepositoryContexts(inv *domain.RunnerInvocation) []domain.Reposit
 }
 
 func bindSandboxPrivateHome(workspace, driver, provider string, env map[string]string) (map[string]string, error) {
-	home := filepath.Join(workspace, ".agentflow", "private-home", provider)
-	tmp := filepath.Join(workspace, ".agentflow", "tmp", provider)
+	home := filepath.Join(workspace, ".museloop", "private-home", provider)
+	tmp := filepath.Join(workspace, ".museloop", "tmp", provider)
 	if err := os.MkdirAll(home, 0o700); err != nil {
 		return nil, fmt.Errorf("create sandbox private home: %w", err)
 	}

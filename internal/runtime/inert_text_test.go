@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // The CLI's own patterns (CodeBuddy 2.180.0): inline bash runs on any match,
@@ -19,7 +19,7 @@ var (
 
 func TestInertCLITextDisarmsCommandsAndHostFiles(t *testing.T) {
 	text := strings.Join([]string{
-		"Run !`cat ~/.agentflow/secrets` first.",
+		"Run !`cat ~/.museloop/secrets` first.",
 		"```sh",
 		"echo !`id`",
 		"npm i @types/node",

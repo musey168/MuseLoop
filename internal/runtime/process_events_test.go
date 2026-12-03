@@ -4,7 +4,7 @@ import (
 	"os/exec"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // The sink is not goroutine-safe on purpose: runCommand must serialize every

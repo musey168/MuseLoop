@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 
 	"github.com/gin-gonic/gin"
 )
@@ -458,7 +458,7 @@ func assistantModelsForRequest(ctx context.Context, user domain.User, model stri
 // is pinned by live roles (and was the old built-in executor default), and
 // hy4-preview-ioa stays alongside hy4std for existing users.
 func assistantFixedCatalog() assistantModelCatalog {
-	defaultID := strings.TrimSpace(os.Getenv("AGENTFLOW_ASSISTANT_MODEL"))
+	defaultID := strings.TrimSpace(os.Getenv("MUSELOOP_ASSISTANT_MODEL"))
 	if defaultID == "" {
 		defaultID = assistantDefaultModel
 	}
@@ -468,7 +468,7 @@ func assistantFixedCatalog() assistantModelCatalog {
 	}
 	models := []assistantModel{assistantListedModel(defaultID, defaultName, "")}
 	seen := map[string]bool{defaultID: true}
-	for _, id := range strings.Split(os.Getenv("AGENTFLOW_ASSISTANT_MODELS"), ",") {
+	for _, id := range strings.Split(os.Getenv("MUSELOOP_ASSISTANT_MODELS"), ",") {
 		id = strings.TrimSpace(id)
 		if id != "" && !seen[id] {
 			models = append(models, assistantListedModel(id, id, ""))

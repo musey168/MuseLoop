@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func historyShimFrom(t *testing.T, html string) string {

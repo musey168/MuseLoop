@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/schedule"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/schedule"
+	"museloop/internal/tracker"
 )
 
 func TestScheduledCodexCacheWriteUsage(t *testing.T) {
@@ -25,7 +25,7 @@ func TestScheduledCodexCacheWriteUsage(t *testing.T) {
 				t.Fatal(err)
 			}
 			bin := filepath.Join(t.TempDir(), "codex")
-			t.Setenv("AGENTFLOW_CODEX_BIN", bin)
+			t.Setenv("MUSELOOP_CODEX_BIN", bin)
 			job := domain.ScheduleJob{ID: "cache-write-job", ProjectID: "workbench", OwnerUserID: user.ID, RunAsUserID: user.ID, Name: "inspect", SkipDispatch: true, AssistantPrompt: "检查文件", AssistantModel: "codex:gpt-5.6-sol", SessionMode: domain.ScheduleSessionFixed, Enabled: true}
 			if err := h.repo.PutScheduleJob(job); err != nil {
 				t.Fatal(err)

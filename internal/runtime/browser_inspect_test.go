@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestInspectReportsTheElementAtAPoint(t *testing.T) {

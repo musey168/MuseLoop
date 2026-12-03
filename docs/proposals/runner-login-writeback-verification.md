@@ -203,12 +203,12 @@ go test -race ./internal/runtime \
 ```
 
 默认不会启动任何本机 CLI。`TestManagedLoginOfficialCodex` 需要显式设置
-`LOOPFORGE_PROBE_CODEX_BIN`，并要求 macOS `sandbox-exec`。它给官方二进制提供全新的 HOME、
+`MUSELOOP_PROBE_CODEX_BIN`，并要求 macOS `sandbox-exec`。它给官方二进制提供全新的 HOME、
 虚构的 token 和本机模拟刷新服务，同时由操作系统禁止读取真实认证目录、写入真实 HOME
 和访问非本机网络。此项只验证 CLI 协议行为，不验证真实供应商策略。
 
 ```sh
-LOOPFORGE_PROBE_CODEX_BIN=/absolute/path/to/official/codex \
+MUSELOOP_PROBE_CODEX_BIN=/absolute/path/to/official/codex \
   go test -race ./internal/runtime -run '^TestManagedLoginOfficialCodex$' -count=1 -v
 ```
 
@@ -227,9 +227,9 @@ python3 scripts/probe-cli-auth-control.py claude --binary /absolute/path/to/offi
 Docker 镜像；只在已授权的机器运行，确保 PATH 中的 docker 连接本地引擎：
 
 ```sh
-LOOPFORGE_PROBE_AGY_LIVE=1 \
-LOOPFORGE_PROBE_AGY_BIN=/absolute/path/to/official/agy \
-LOOPFORGE_PROBE_AGY_DOCKER_IMAGE=credential-free-official-agy-image \
+MUSELOOP_PROBE_AGY_LIVE=1 \
+MUSELOOP_PROBE_AGY_BIN=/absolute/path/to/official/agy \
+MUSELOOP_PROBE_AGY_DOCKER_IMAGE=credential-free-official-agy-image \
   go test ./internal/runtime -run '^TestWritebackProbeAntigravityLiveRefresh$' -count=1 -v
 ```
 

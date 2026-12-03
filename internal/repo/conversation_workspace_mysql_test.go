@@ -1,9 +1,9 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"errors"
 	"fmt"
+	"museloop/internal/domain"
 	"os"
 	"strings"
 	"testing"
@@ -130,7 +130,7 @@ func TestMySQLConversationSandboxSelectionSerializesWithGeneration(t *testing.T)
 }
 
 func TestMySQLConversationWorkspaceMigrationIsScopedAndIdempotent(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	if dsn == "" {
 		t.Skip("requires disposable MySQL")
 	}

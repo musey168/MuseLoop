@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
 )
 
 // GitPreparationFallbackPrompt hands a failed platform checkout to the first

@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/web/previewui"
+	"museloop/internal/domain"
+	"museloop/web/previewui"
 )
 
 var ErrNoFrontendRepositories = errors.New("绑定的仓库中没有可构建的前端工程")

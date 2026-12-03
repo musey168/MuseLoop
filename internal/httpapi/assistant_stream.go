@@ -1,8 +1,8 @@
 package httpapi
 
 import (
-	"agentflow/internal/domain"
 	"encoding/json"
+	"museloop/internal/domain"
 	"regexp"
 	"strings"
 )
@@ -112,7 +112,7 @@ func (f *assistantStreamFilter) acceptTool(ev assistantStreamEvent) bool {
 }
 
 // assistantSessionToolPrefix namespaces the platform's own session MCP tools.
-const assistantSessionToolPrefix = "mcp__agentflow_session__"
+const assistantSessionToolPrefix = "mcp__museloop_session__"
 
 // assistantSessionToolName returns name without surrounding space and the
 // session MCP prefix, so session tools compare by their bare tool name.

@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func parallelTestEngine(t *testing.T, wf domain.WorkflowDefinition) (*Engine, *repo.Store) {
@@ -399,7 +399,7 @@ fi`
 				Nodes: []domain.WorkflowNode{
 					scriptNode("design", "true"), backend, review,
 					{ID: "frontend", Name: "frontend", Type: "approval", RejectTo: "design", MaxReworks: 1},
-					scriptNode("summary", "test -f .agentflow/inputs/review/review.md"),
+					scriptNode("summary", "test -f .museloop/inputs/review/review.md"),
 				},
 				Edges: []domain.WorkflowEdge{
 					edge("design", "backend"), edge("backend", "review"), edge("design", "frontend"),

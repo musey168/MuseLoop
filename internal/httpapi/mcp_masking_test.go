@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func TestMCPServerCredentialsAreMaskedAndSurviveEdits(t *testing.T) {
@@ -70,7 +70,7 @@ func TestMCPServerCredentialsAreMaskedAndSurviveEdits(t *testing.T) {
 }
 
 func TestPersonalMCPDefinitionAndImportUseSignedInOwner(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	f := cvBNewHTTPFixture(t)
 	server := domain.MCPServerDefinition{
 		ID: "personal-notes", Name: "Personal notes", Scope: "personal",

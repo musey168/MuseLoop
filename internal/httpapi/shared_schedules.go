@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 // scheduleProjectAllowed guards every schedule job: AI jobs run with full

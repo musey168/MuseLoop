@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 type ReviewDiff struct {
@@ -73,7 +73,7 @@ func readReviewDiff(ctx context.Context, workspace *os.Root, path string, limit 
 	args := []string{"diff", "--no-ext-diff", "--no-textconv", "--no-color", "--ignore-submodules=all", "--no-renames", sha, head, "--", "."}
 	args = append(args, ExcludePathspecs...)
 	for _, pattern := range []string{
-		"**/.agentflow/**", "**/.ssh/**", "**/.gnupg/**",
+		"**/.museloop/**", "**/.ssh/**", "**/.gnupg/**",
 		"**/.env", "**/.env.*", "**/.netrc", "**/.npmrc", "**/.git-credentials",
 		"**/.pypirc", "**/.dockercfg", "**/id_rsa", "**/id_ed25519", "**/mcporter.json",
 	} {

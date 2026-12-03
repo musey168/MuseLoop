@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"strings"
 
-	"agentflow/internal/apperr"
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/apperr"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 type SOPRunPreflight struct {

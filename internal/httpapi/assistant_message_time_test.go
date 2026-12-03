@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func waitForCompletedGeneration(t *testing.T, h *assistantHandlers, owner int64, sessionID string) domain.AssistantSession {

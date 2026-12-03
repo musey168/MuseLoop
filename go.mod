@@ -1,4 +1,4 @@
-module agentflow
+module museloop
 
 go 1.26.11
 

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 )
@@ -19,7 +19,7 @@ import (
 // login. None of them mint a session, and exchanging a code does not clear
 // the 停用 flag.
 func TestDisabledAccountSignInPaths(t *testing.T) {
-	t.Setenv("AGENTFLOW_TRUST_IDENTITY_HEADERS", "true")
+	t.Setenv("MUSELOOP_TRUST_IDENTITY_HEADERS", "true")
 	mockSSO := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(auth.IOAAuthResponse{
 			Ret:  0,
@@ -70,7 +70,7 @@ func TestDisabledAccountSignInPaths(t *testing.T) {
 		t.Fatalf("gateway minted a session for %s", login)
 	}
 
-	t.Setenv("AGENTFLOW_LOCAL_LOGIN_USER", "disabled-member")
+	t.Setenv("MUSELOOP_LOCAL_LOGIN_USER", "disabled-member")
 	localHandler := &authHandlers{deps: &deps{repo: st, authClient: client}}
 	localEngine := gin.New()
 	localEngine.POST("/api/auth/local", localHandler.authLocal)
@@ -96,9 +96,9 @@ func TestPreviewLocalLoginSkipsDisabledAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	user, _ := st.UserByLoginName("preview-user")
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "false")
-	t.Setenv("AGENTFLOW_PREVIEW_LOCAL_LOGIN", "1")
-	t.Setenv("AGENTFLOW_LOCAL_LOGIN_USER", user.LoginName)
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "false")
+	t.Setenv("MUSELOOP_PREVIEW_LOCAL_LOGIN", "1")
+	t.Setenv("MUSELOOP_LOCAL_LOGIN_USER", user.LoginName)
 	got, ok := (deps{repo: st}).previewLocalAuthUser()
 	if !ok || got.LoginName != user.LoginName {
 		t.Fatalf("preview before disable: %+v %v", got, ok)

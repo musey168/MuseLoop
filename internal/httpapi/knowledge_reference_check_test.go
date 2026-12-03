@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/knowledge"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/knowledge"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 )

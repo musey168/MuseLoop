@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func TestRepositorySandboxPreferenceForAutomaticSelection(t *testing.T) {

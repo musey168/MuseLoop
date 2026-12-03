@@ -6,19 +6,19 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 // An AI job runs with the keys of whoever saved it; the binding is
 // server-managed and a writer who edits the job takes it over, so nobody runs
 // a prompt with another member's keys.
 func TestScheduleJobRunsWithTheSaversKey(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "schedule-run-as-test-secret")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "schedule-run-as-test-secret")
 	h, _ := workbenchFixture(t)
 	st := h.repo
 	for _, u := range []domain.User{
@@ -185,8 +185,8 @@ func TestScheduleJobLegacyOwnerKeyBeforeSharedKey(t *testing.T) {
 // disables it keeps what it runs and who runs it. Changing what it runs, or
 // enabling it again, still needs the saver's key.
 func TestScheduleJobMemberWithoutKeyCanStopIt(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "schedule-stop-test-secret")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "schedule-stop-test-secret")
 	h, _ := workbenchFixture(t)
 	st := h.repo
 	for _, u := range []domain.User{{LoginName: "stop-owner", CodeBuddyAPIKey: "owner-key"}, {LoginName: "stop-nokey"}} {
@@ -267,8 +267,8 @@ func TestScheduleStopAllowedChecksTheStoredJob(t *testing.T) {
 // Starting or stopping a job from its row flips only enabled: another
 // writer's toggle keeps the member's key binding and the pinned session.
 func TestScheduleJobEnabledTogglesOnlyTheFlag(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "schedule-enabled-test-secret")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "schedule-enabled-test-secret")
 	h, _ := workbenchFixture(t)
 	st := h.repo
 	for _, login := range []string{"toggle-owner", "toggle-member", "toggle-viewer"} {

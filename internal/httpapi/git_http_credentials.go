@@ -17,11 +17,11 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitegress"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/gongfeng"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/gitegress"
+	"museloop/internal/gitwork"
+	"museloop/internal/gongfeng"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"

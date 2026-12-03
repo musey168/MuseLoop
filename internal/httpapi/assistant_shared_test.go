@@ -1,13 +1,13 @@
 package httpapi
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
 	"bytes"
 	"context"
 	"encoding/json"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 	"os"
 	"path/filepath"
 	"strings"
@@ -194,7 +194,7 @@ printf '%s\n' '{"type":"result","result":"已派发实现工程师"}'
 	if err := os.WriteFile(bin, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
 	messages := append(session.Messages, assistantMessage{Role: "user", Content: "你如何实现", References: []domain.AssistantReference{{Type: "agent", ID: role.ID}}})
 	body, _ := json.Marshal(assistantRequest{ProjectID: "workbench", RunID: "shared-run", SessionID: session.ID, Messages: messages})
 	c, w := workbenchContext(b, "POST", "/api/assistant/chat", bytes.NewBuffer(body))

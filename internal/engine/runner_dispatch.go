@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/preview"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/preview"
+	"museloop/internal/runtime"
 )
 
 // CLI Runner dispatch (cli-connect.md). A role (AgentDefinition) bound to a

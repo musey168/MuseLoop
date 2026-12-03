@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestHandleDevServerHTTPThroughEndpoint(t *testing.T) {

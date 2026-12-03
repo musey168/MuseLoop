@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/config"
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
 	"bytes"
+	"museloop/internal/config"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 	"net/http"
 	"net/http/httptest"
 )
@@ -484,7 +484,7 @@ func TestLiveCLIAssistedEndToEnd(t *testing.T) {
 	if !ok || strings.TrimSpace(cc.Key) == "" {
 		t.Skip("no claude-code key in CLI_LIVE_CONFIG")
 	}
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", t.TempDir())
 	st, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)

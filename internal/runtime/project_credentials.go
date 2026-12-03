@@ -9,12 +9,12 @@ import (
 	"slices"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 type projectCredentialEnvKey struct{}
 
-const dshProjectCredentialKeysEnv = "AGENTFLOW_PROJECT_CREDENTIAL_ENV_KEYS"
+const dshProjectCredentialKeysEnv = "MUSELOOP_PROJECT_CREDENTIAL_ENV_KEYS"
 
 // WithProjectCredentialEnv scopes sensitive variables to commands launched
 // for one execution. It does not change the sandbox profile or the host env.

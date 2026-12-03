@@ -14,9 +14,9 @@ import (
 	"strings"
 	"sync"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/runtime"
 )
 
 // prepareInvocationWorkspace writes the upstream inputs the control plane
@@ -350,7 +350,7 @@ func findNamedFile(root, name string, maxDepth int) string {
 				return nil
 			}
 			switch d.Name() {
-			case ".git", "node_modules", ".agentflow":
+			case ".git", "node_modules", ".museloop":
 				return filepath.SkipDir
 			}
 			rel, relErr := filepath.Rel(root, p)

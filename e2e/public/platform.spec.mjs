@@ -4,7 +4,7 @@ import {password, appReady, switchProject, openSettingsPage} from './helpers.mjs
 
 async function signIn(page){
   await page.goto('/login.html');
-  await page.locator('[name="login"]').fill(process.env.LOOPFORGE_TEST_USER || 'admin');
+  await page.locator('[name="login"]').fill(process.env.MUSELOOP_TEST_USER || 'admin');
   await page.locator('[name="password"]').fill(password());
   await page.locator('button[type="submit"]').click();
   await appReady(page);
@@ -19,7 +19,7 @@ test('password authentication loads the upstream workspace',async({page,request,
   await expect(page.locator('.nav[data-view="issues"]')).toBeVisible();
   await expect(page.locator('#railSettingsEntry')).toBeVisible();
   expect(errors).toEqual([]);
-  const cookie=(await page.context().cookies(baseURL)).find(c=>c.name==='agentflow_user');
+  const cookie=(await page.context().cookies(baseURL)).find(c=>c.name==='museloop_user');
   expect(cookie.httpOnly).toBe(true);expect(cookie.sameSite).toBe('Lax');
   await page.request.post('/api/auth/logout');
   await page.goto('/');
@@ -108,7 +108,7 @@ test('real script artifacts survive UI approval and execution continues',async({
   await openSettingsPage(page,'runs');
   await expect(page.locator('#runsView')).toBeVisible();
   } finally {
-    if(!process.env.AGENTFLOW_E2E_KEEP){
+    if(!process.env.MUSELOOP_E2E_KEEP){
       await page.request.post(`/api/runs/${run.id}/cancel`,{data:{}}).catch(()=>{});
       await page.request.delete(`/api/runs/${run.id}`).catch(()=>{});
     }

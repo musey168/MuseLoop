@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestAntigravityRunnerLoginRequiresMachineOwner(t *testing.T) {

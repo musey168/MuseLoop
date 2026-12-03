@@ -1,9 +1,9 @@
 package runtime
 
 import (
-	"agentflow/internal/domain"
 	"encoding/json"
 	"fmt"
+	"museloop/internal/domain"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -52,14 +52,14 @@ func materializeInvocationForDriver(workspace, invocationID string, ex domain.Ex
 		return compiledConfig{}, fmt.Errorf("agent id is required for runtime isolation")
 	}
 	if reservedAgentID(agentID) {
-		return compiledConfig{}, fmt.Errorf("agent id %q conflicts with an AgentFlow control directory", agentID)
+		return compiledConfig{}, fmt.Errorf("agent id %q conflicts with an MuseLoop control directory", agentID)
 	}
 	effectiveHookDefinitions, err := mergeAgentHookDefinitions(providerForKind(ex.Kind).SystemHooks(), a.Hooks)
 	if err != nil {
 		return compiledConfig{}, err
 	}
-	agentRel := filepath.Join(".agentflow", agentID)
-	runtimeRel := filepath.Join(".agentflow", "runtime", invocationID)
+	agentRel := filepath.Join(".museloop", agentID)
+	runtimeRel := filepath.Join(".museloop", "runtime", invocationID)
 	compiled := compiledConfig{AgentRoot: filepath.ToSlash(agentRel), RuntimeRoot: filepath.ToSlash(runtimeRel), HasSkills: len(assets.Skills) > 0, AgentID: agentID}
 	// run-context.json is a debugging artifact; keep binary skill payloads
 	// out of it (they travel with the bundle, not the workspace dump).
@@ -168,7 +168,7 @@ func materializeInvocationForDriver(workspace, invocationID string, ex domain.Ex
 	// Agent definition is the sole allowlist for tools in unattended runs.
 	mergedMCP := mergeMCPServers(assets.MCPServers, nil)
 	if strings.TrimSpace(options.GateResultPath) != "" {
-		gateServer, err := materializeGateMCP(workspace, configRoot, filepath.Join(".agentflow", "config", agentID, "gate-mcp"), options.GateResultPath)
+		gateServer, err := materializeGateMCP(workspace, configRoot, filepath.Join(".museloop", "config", agentID, "gate-mcp"), options.GateResultPath)
 		if err != nil {
 			return compiled, err
 		}
@@ -209,7 +209,7 @@ func materializeInvocationForDriver(workspace, invocationID string, ex domain.Ex
 	return compiled, err
 }
 
-// materializeAgentRules writes each rule into the shared .agentflow/rules
+// materializeAgentRules writes each rule into the shared .museloop/rules
 // catalog, links it from the Agent's bindings, and returns the rule sections
 // for agent-system.md. Rules are sorted in place by descending priority.
 func materializeAgentRules(workspace, bindingRoot string, rules []domain.RuleDefinition) ([]string, error) {
@@ -220,7 +220,7 @@ func materializeAgentRules(workspace, bindingRoot string, rules []domain.RuleDef
 		if ruleID == "" {
 			return nil, fmt.Errorf("rule id is required")
 		}
-		ruleFile := filepath.Join(workspace, ".agentflow", "rules", ruleID+".md")
+		ruleFile := filepath.Join(workspace, ".museloop", "rules", ruleID+".md")
 		if err := writeManagedFile(workspace, ruleFile, []byte(v.Content), 0o600); err != nil {
 			return nil, err
 		}
@@ -233,7 +233,7 @@ func materializeAgentRules(workspace, bindingRoot string, rules []domain.RuleDef
 }
 
 // materializeMCPDefinitions writes each MCP server definition into the shared
-// .agentflow/mcp catalog and links it from the Agent's bindings.
+// .museloop/mcp catalog and links it from the Agent's bindings.
 func materializeMCPDefinitions(workspace, bindingRoot string, servers []domain.MCPServerDefinition) error {
 	for _, server := range servers {
 		serverID := safeID(server.ID)
@@ -241,7 +241,7 @@ func materializeMCPDefinitions(workspace, bindingRoot string, servers []domain.M
 			return fmt.Errorf("MCP server id is required")
 		}
 		definition, _ := json.MarshalIndent(server, "", "  ")
-		if err := writeManagedFile(workspace, filepath.Join(workspace, ".agentflow", "mcp", serverID+".json"), definition, 0o600); err != nil {
+		if err := writeManagedFile(workspace, filepath.Join(workspace, ".museloop", "mcp", serverID+".json"), definition, 0o600); err != nil {
 			return err
 		}
 		if err := replaceRelativeSymlink(filepath.Join(bindingRoot, "mcp", serverID+".json"), filepath.Join("..", "..", "..", "mcp", serverID+".json")); err != nil {
@@ -276,7 +276,7 @@ func reservedAgentID(id string) bool {
 
 func resetControlDirectory(workspace string, elements ...string) (string, error) {
 	if len(elements) == 0 {
-		return "", fmt.Errorf("missing AgentFlow control directory")
+		return "", fmt.Errorf("missing MuseLoop control directory")
 	}
 	parent, err := EnsureControlDirectory(workspace, elements[:len(elements)-1]...)
 	if err != nil {
@@ -284,7 +284,7 @@ func resetControlDirectory(workspace string, elements ...string) (string, error)
 	}
 	name := elements[len(elements)-1]
 	if name == "" || name == "." || name == ".." || filepath.Base(name) != name {
-		return "", fmt.Errorf("invalid AgentFlow control path segment %q", name)
+		return "", fmt.Errorf("invalid MuseLoop control path segment %q", name)
 	}
 	target := filepath.Join(parent, name)
 	root, rel, err := openWorkspacePath(workspace, target)
@@ -310,7 +310,7 @@ func resetControlDirectory(workspace string, elements ...string) (string, error)
 
 func replaceRelativeSymlink(path, target string) error {
 	if filepath.IsAbs(target) {
-		return fmt.Errorf("AgentFlow link target must be relative: %s", target)
+		return fmt.Errorf("MuseLoop link target must be relative: %s", target)
 	}
 	if info, err := os.Lstat(path); err == nil {
 		if info.Mode()&os.ModeSymlink == 0 {
@@ -333,10 +333,10 @@ func EnsureControlRoot(workspace string) error {
 		return err
 	}
 	defer root.Close()
-	if err := ensureRootDirectory(root, ".agentflow"); err != nil {
+	if err := ensureRootDirectory(root, ".museloop"); err != nil {
 		return err
 	}
-	return EnsureAgentFlowGitExcludes(workspace)
+	return EnsureMuseLoopGitExcludes(workspace)
 }
 
 func ensureRootDirectory(root *os.Root, rel string) error {
@@ -362,13 +362,13 @@ func ensureRootDirectory(root *os.Root, rel string) error {
 	return nil
 }
 
-// EnsureControlDirectory creates a directory below .agentflow while rejecting
+// EnsureControlDirectory creates a directory below .museloop while rejecting
 // symlinks in every control-plane-owned path component. os.Root confines mkdir
 // even if a sandbox replaces a checked ancestor before it is used.
 func EnsureControlDirectory(workspace string, elements ...string) (string, error) {
 	for _, element := range elements {
 		if element == "" || element == "." || element == ".." || filepath.Base(element) != element {
-			return "", fmt.Errorf("invalid AgentFlow control path segment %q", element)
+			return "", fmt.Errorf("invalid MuseLoop control path segment %q", element)
 		}
 	}
 	if err := EnsureControlRoot(workspace); err != nil {
@@ -379,7 +379,7 @@ func EnsureControlDirectory(workspace string, elements ...string) (string, error
 		return "", err
 	}
 	defer root.Close()
-	current := ".agentflow"
+	current := ".museloop"
 	if err := ensureRootDirectory(root, current); err != nil {
 		return "", err
 	}
@@ -487,7 +487,7 @@ func httpMCPHeaders(m domain.MCPServerDefinition) (map[string]string, error) {
 	}
 	out := resolveMap(m.Headers)
 	if _, ok := headerLookup(out, "X-Username"); !ok {
-		if user := strings.TrimSpace(os.Getenv("AGENTFLOW_MCP_USERNAME")); user != "" {
+		if user := strings.TrimSpace(os.Getenv("MUSELOOP_MCP_USERNAME")); user != "" {
 			if out == nil {
 				out = map[string]string{}
 			}
@@ -529,7 +529,7 @@ func mcpUsageHint(servers []domain.MCPServerDefinition) string {
 	b.WriteString("本节点的平台 MCP 配置已按 Agent allowlist 严格注入：")
 	b.WriteString(strings.Join(ids, "、"))
 	b.WriteString("。别名：gongfeng-delivery=gongfeng。\n")
-	b.WriteString("这些 MCP 已写入 `--mcp-config .agentflow/config/<agent>/mcp.json`，会以原生工具出现（名称常为 mcp__<server>__*）。直接调原生工具。HTTP MCP 禁止用 curl 打网关，禁止 Bash mcporter：JSON body 容易丢，参数会被静默截断。\n")
+	b.WriteString("这些 MCP 已写入 `--mcp-config .museloop/config/<agent>/mcp.json`，会以原生工具出现（名称常为 mcp__<server>__*）。直接调原生工具。HTTP MCP 禁止用 curl 打网关，禁止 Bash mcporter：JSON body 容易丢，参数会被静默截断。\n")
 	if hasGongfeng {
 		b.WriteString("\n### 工蜂：看 MR / Checkers\n")
 		b.WriteString("真值是 commit status，不是审查报告是否 SUCCESS。\n")

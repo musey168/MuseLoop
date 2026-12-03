@@ -15,8 +15,8 @@ import (
 	"strconv"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/managedcli"
+	"museloop/internal/domain"
+	"museloop/internal/managedcli"
 )
 
 // Agent CLIs beyond CodeBuddy / Codex / Claude Code. Each one runs with the
@@ -100,7 +100,7 @@ type AgentCLIOptions struct {
 
 // agentCLIKeyEnv holds the user's key for CLIs whose configuration names
 // the variable instead of the secret.
-const agentCLIKeyEnv = "AGENTFLOW_CLI_API_KEY"
+const agentCLIKeyEnv = "MUSELOOP_CLI_API_KEY"
 const kimiThinkingEffortEnv = "KIMI_MODEL_THINKING_EFFORT"
 
 // agentCLIHostEnv is cleared for every child: these variables would select
@@ -123,7 +123,7 @@ var agentCLIMCPPaths = map[string]string{
 	AgentCLIAntigravity: ".gemini/config/mcp_config.json",
 	AgentCLIKimi:        ".kimi-code/mcp.json",
 	AgentCLIPi:          ".pi/agent/mcp.json",
-	AgentCLIDeepSeek:    ".dsh/agentflow-mcp.json",
+	AgentCLIDeepSeek:    ".dsh/museloop-mcp.json",
 	AgentCLIZCode:       zcodeConfigPath,
 }
 
@@ -279,7 +279,7 @@ func deepSeekMCPInsert(id string, entry map[string]any) map[string]any {
 			}
 		}
 	}
-	return map[string]any{"id": "agentflow-mcp-" + name, "name": "@deepseek-ai/dsh-mcp-client", "config": config}
+	return map[string]any{"id": "museloop-mcp-" + name, "name": "@deepseek-ai/dsh-mcp-client", "config": config}
 }
 
 // agyChatPermissions are the Antigravity deny rules of AI 对话.
@@ -325,9 +325,9 @@ func HostAgentCLIHome(home string) AgentCLIHome {
 }
 
 // WorkspaceAgentCLIHome is the private HOME name below
-// <workspace>/.agentflow/private-home.
+// <workspace>/.museloop/private-home.
 func WorkspaceAgentCLIHome(workspace, name string) AgentCLIHome {
-	return AgentCLIHome{Base: workspace, Rel: filepath.Join(".agentflow", "private-home", name)}
+	return AgentCLIHome{Base: workspace, Rel: filepath.Join(".museloop", "private-home", name)}
 }
 
 // Path is the HOME as a host path.
@@ -427,13 +427,13 @@ func ApplyAgentCLICredential(kind string, cred ProviderCredential, options Agent
 			modelConfig["limit"] = map[string]any{"context": zhipuFlashContext, "output": outputLimit}
 		}
 		config := map[string]any{
-			"provider": map[string]any{"agentflow": map[string]any{
+			"provider": map[string]any{"museloop": map[string]any{
 				"npm":     npm,
-				"name":    "AgentFlow",
+				"name":    "MuseLoop",
 				"options": map[string]any{"baseURL": endpoint, "apiKey": "{env:" + agentCLIKeyEnv + "}"},
 				"models":  map[string]any{model: modelConfig},
 			}},
-			"model":      "agentflow/" + model,
+			"model":      "museloop/" + model,
 			"autoupdate": false,
 			"share":      "disabled",
 		}
@@ -476,14 +476,14 @@ func ApplyAgentCLICredential(kind string, cred ProviderCredential, options Agent
 		}
 	case AgentCLIKimi:
 		providerType := map[string]string{AgentCLIProtocolChat: "openai", AgentCLIProtocolResponses: "openai_responses", AgentCLIProtocolMessages: "anthropic"}[protocol]
-		lines := []string{`default_model = "agentflow"`, "", "[providers.agentflow]"}
+		lines := []string{`default_model = "museloop"`, "", "[providers.museloop]"}
 		if baseURL == "" {
 			lines = append(lines, `type = "kimi"`)
 		} else {
 			lines = append(lines, "type = "+strconv.Quote(providerType), "base_url = "+strconv.Quote(baseURL))
 		}
 		lines = append(lines, "api_key_env = "+strconv.Quote(agentCLIKeyEnv), "",
-			"[models.agentflow]", `provider = "agentflow"`, "model = "+strconv.Quote(model),
+			"[models.museloop]", `provider = "museloop"`, "model = "+strconv.Quote(model),
 			"max_context_size = 262144")
 		effort := strings.TrimSpace(options.Effort)
 		if err := domain.ValidateAgentEffort(effort, kind); err != nil {
@@ -532,7 +532,7 @@ func ApplyAgentCLICredential(kind string, cred ProviderCredential, options Agent
 		if options.ImageInput {
 			modelConfig["input"] = []string{"text", "image"}
 		}
-		models, _ := json.MarshalIndent(map[string]any{"providers": map[string]any{"agentflow": map[string]any{
+		models, _ := json.MarshalIndent(map[string]any{"providers": map[string]any{"museloop": map[string]any{
 			"baseUrl": baseURL, "api": api, "apiKey": "$" + agentCLIKeyEnv,
 			"models": []map[string]any{modelConfig},
 		}}}, "", "  ")
@@ -648,7 +648,7 @@ func applyDeepSeekCredential(home AgentCLIHome, homeEnv, key, baseURL, protocol,
 	} else {
 		api := agentCLIPiAPI(protocol)
 		env[agentCLIKeyEnv] = key
-		provider := "agentflow"
+		provider := "museloop"
 		modelConfig := map[string]any{"id": model}
 		// The official Zhipu endpoint enforces a different output limit for each Flash model.
 		if outputLimit, ok := zhipuFlashOutputLimit(baseURL, protocol, model); ok {
@@ -660,7 +660,7 @@ func applyDeepSeekCredential(home AgentCLIHome, homeEnv, key, baseURL, protocol,
 		if effort != "" {
 			// Keep the gateway's unconfigured route distinct so reverting to
 			// it on resume does not inherit the explicitly selected effort.
-			provider = "agentflow-reasoning"
+			provider = "museloop-reasoning"
 			modelConfig["reasoningEfforts"] = map[string]any{"off": nil, "low": "low", "high": "high", "max": "max"}
 			if api == "openai-completions" && deepSeekModel {
 				modelConfig["compat"] = map[string]any{"thinkingFormat": "deepseek"}
@@ -679,7 +679,7 @@ func applyDeepSeekCredential(home AgentCLIHome, homeEnv, key, baseURL, protocol,
 			}
 		}
 		patch = append(patch, map[string]any{"id": "llm-pi-ai", "config": map[string]any{"providers": map[string]any{provider: map[string]any{
-			"displayName": "AgentFlow", "apiKeyEnv": agentCLIKeyEnv, "api": api, "baseURL": baseURL,
+			"displayName": "MuseLoop", "apiKeyEnv": agentCLIKeyEnv, "api": api, "baseURL": baseURL,
 			"models": []map[string]any{modelConfig},
 		}}}})
 		selection["provider"] = provider
@@ -689,7 +689,7 @@ func applyDeepSeekCredential(home AgentCLIHome, homeEnv, key, baseURL, protocol,
 		patch = append(patch, map[string]any{"id": "agent-default-model", "config": selection})
 	}
 	data, _ := json.MarshalIndent(patch, "", "  ")
-	if err := writeAgentCLIFile(home, ".dsh/agentflow-model.json", data); err != nil {
+	if err := writeAgentCLIFile(home, ".dsh/museloop-model.json", data); err != nil {
 		return nil, nil, err
 	}
 	env["DSH_HOME"] = homeEnv + "/.dsh"
@@ -697,15 +697,15 @@ func applyDeepSeekCredential(home AgentCLIHome, homeEnv, key, baseURL, protocol,
 	if len(argv) < 3 {
 		return nil, nil, errors.New("invalid DeepSeek Harness invocation")
 	}
-	patches := []string{"--patch", homeEnv + "/.dsh/agentflow-model.json"}
+	patches := []string{"--patch", homeEnv + "/.dsh/museloop-model.json"}
 	root, err := openAgentCLIHome(home)
 	if err != nil {
 		return nil, nil, err
 	}
-	_, err = root.Stat(filepath.Join(".dsh", "agentflow-mcp.json"))
+	_, err = root.Stat(filepath.Join(".dsh", "museloop-mcp.json"))
 	root.Close()
 	if err == nil {
-		patches = append(patches, "--patch", homeEnv+"/.dsh/agentflow-mcp.json")
+		patches = append(patches, "--patch", homeEnv+"/.dsh/museloop-mcp.json")
 	}
 	head := append([]string{}, argv[:3]...)
 	argv = append(append(head, patches...), argv[3:]...)

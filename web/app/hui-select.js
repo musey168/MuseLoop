@@ -79,7 +79,7 @@
     return svg;
   }
   function hydrate(root) {
-    window.AgentFlowHarnessIcons?.hydrate?.(root);
+    window.MuseLoopHarnessIcons?.hydrate?.(root);
   }
   function el(tag, className, text) {
     const node = doc.createElement(tag);

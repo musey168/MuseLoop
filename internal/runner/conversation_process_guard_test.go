@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 func conversationRequest(t *testing.T, req runtime.ConversationProcessRequest) json.RawMessage {

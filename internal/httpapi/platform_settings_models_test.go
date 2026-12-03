@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/repo"
+	"museloop/internal/repo"
 )
 
 func TestSharedCodeBuddyModelsTrimsAndDeduplicatesInOrder(t *testing.T) {

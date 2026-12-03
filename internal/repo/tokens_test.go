@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestAPITokenSealAndRevealLifecycle(t *testing.T) {
@@ -56,7 +56,7 @@ func TestAPITokenSealAndRevealLifecycle(t *testing.T) {
 }
 
 func TestAPITokenFallbackSecretWhenKeyringNil(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "session-fallback-test-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "session-fallback-test-secret")
 	s, err := OpenTest()
 	if err != nil {
 		t.Fatal(err)

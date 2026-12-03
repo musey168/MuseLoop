@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 func TestAssistantRetryKeepsTerminalHTTPStatus(t *testing.T) {

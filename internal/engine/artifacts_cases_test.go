@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestArtifactMaterializationAndRecoveryBranches(t *testing.T) {
@@ -19,10 +19,10 @@ func TestArtifactMaterializationAndRecoveryBranches(t *testing.T) {
 		NodeID: "source", Name: "notes", MediaType: "text/markdown", Content: "hello", SHA256: "sha",
 	}}}
 	manifest, err := materializeInputs(workspace, wf, node, run)
-	if err != nil || !strings.Contains(manifest, ".agentflow/inputs/source/notes.md") {
+	if err != nil || !strings.Contains(manifest, ".museloop/inputs/source/notes.md") {
 		t.Fatalf("manifest=%q err=%v", manifest, err)
 	}
-	input := filepath.Join(workspace, ".agentflow", "inputs", "source", "notes.md")
+	input := filepath.Join(workspace, ".museloop", "inputs", "source", "notes.md")
 	if data, err := os.ReadFile(input); err != nil || string(data) != "hello" {
 		t.Fatalf("input=%q err=%v", data, err)
 	}
@@ -34,7 +34,7 @@ func TestArtifactMaterializationAndRecoveryBranches(t *testing.T) {
 	}
 
 	badWorkspace := t.TempDir()
-	badDir := filepath.Join(badWorkspace, ".agentflow", "inputs", "source")
+	badDir := filepath.Join(badWorkspace, ".museloop", "inputs", "source")
 	if err := os.MkdirAll(badDir, 0o755); err != nil {
 		t.Fatal(err)
 	}

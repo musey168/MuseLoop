@@ -34,7 +34,7 @@ var checkpointGitIndexTimeout = 15 * time.Second
 
 // checkpointRestoreExcludedNames are path components a restored archive must
 // never contain (and never capture, even if committed inside a repository).
-var checkpointRestoreExcludedNames = []string{".agentflow"}
+var checkpointRestoreExcludedNames = []string{".museloop"}
 
 // checkpointExcludedNames are skipped when capturing unless preserved as
 // Git-tracked repository files (except checkpointRestoreExcludedNames).
@@ -42,7 +42,7 @@ var checkpointExcludedNames = append(slices.Clone(checkpointRestoreExcludedNames
 
 // WorkspaceDirHasContent reports whether root already holds user or repository
 // files on disk. An empty directory or one containing only the platform's
-// runtime .agentflow directory holds no user workspace data.
+// runtime .museloop directory holds no user workspace data.
 func WorkspaceDirHasContent(root string) (bool, error) {
 	info, err := os.Lstat(root)
 	if os.IsNotExist(err) {
@@ -59,7 +59,7 @@ func WorkspaceDirHasContent(root string) (bool, error) {
 		return false, err
 	}
 	for _, entry := range entries {
-		if entry.Name() == ".agentflow" && entry.IsDir() {
+		if entry.Name() == ".museloop" && entry.IsDir() {
 			continue
 		}
 		return true, nil

@@ -3,9 +3,9 @@ package httpapi
 import (
 	"testing"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func newSyncAuthUserHandlers(t *testing.T) (*authHandlers, *repo.Store) {

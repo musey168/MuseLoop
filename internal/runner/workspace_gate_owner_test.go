@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // A child LOOP runs in its parent's checkout. Its tasks and the parent's

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
 )
 
 func TestCloneRepositoryCreatesOnlyNewWorkBranch(t *testing.T) {

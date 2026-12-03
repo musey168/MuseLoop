@@ -1,7 +1,7 @@
 document.getElementById('loginTheme').onclick = () => {
   const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
   document.documentElement.dataset.theme = next;
-  localStorage.setItem('agentflow.theme.v3', next);
+  localStorage.setItem('museloop.theme.v3', next);
 };
 
 const $ = id => document.getElementById(id);

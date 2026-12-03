@@ -10,15 +10,15 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/engine"
+	"museloop/internal/auth"
+	"museloop/internal/engine"
 
 	"github.com/gin-gonic/gin"
 )
 
 func TestAuthTokenPureBranches(t *testing.T) {
 	f := cvBNewHTTPFixture(t)
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "not-a-bool")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "not-a-bool")
 	if authRequired() {
 		t.Fatal("invalid auth-required value enabled auth")
 	}
@@ -64,12 +64,12 @@ func TestAuthTokenPureBranches(t *testing.T) {
 		t.Fatalf("context user: %+v %v", resolved, ok)
 	}
 
-	t.Setenv("AGENTFLOW_PREVIEW_LOCAL_LOGIN", "1")
-	t.Setenv("AGENTFLOW_LOCAL_LOGIN_USER", "")
+	t.Setenv("MUSELOOP_PREVIEW_LOCAL_LOGIN", "1")
+	t.Setenv("MUSELOOP_LOCAL_LOGIN_USER", "")
 	if _, ok := d.previewLocalAuthUser(); ok {
 		t.Fatal("empty preview login accepted")
 	}
-	t.Setenv("AGENTFLOW_LOCAL_LOGIN_USER", f.user.LoginName)
+	t.Setenv("MUSELOOP_LOCAL_LOGIN_USER", f.user.LoginName)
 	if resolved, ok := d.previewLocalAuthUser(); !ok || resolved.ID != f.user.ID {
 		t.Fatalf("preview user: %+v %v", resolved, ok)
 	}
@@ -91,17 +91,17 @@ func TestRunnerBinaryHelperBranches(t *testing.T) {
 			t.Errorf("unsafe platform accepted: %q", value)
 		}
 	}
-	t.Setenv("AGENTFLOW_SOURCE_ROOT", root)
+	t.Setenv("MUSELOOP_SOURCE_ROOT", root)
 	if runnerSourceRoot() != "" {
 		t.Fatal("invalid source root accepted")
 	}
-	if err := os.MkdirAll(filepath.Join(root, "cmd", "agentflow-runner"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "cmd", "museloop-runner"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if runnerSourceRoot() != root {
 		t.Fatal("valid source root not selected")
 	}
-	t.Setenv("AGENTFLOW_SOURCE_ROOT", "")
+	t.Setenv("MUSELOOP_SOURCE_ROOT", "")
 	if !dirExists(filepath.Join(root, "cmd")) || dirExists(filepath.Join(root, "missing")) {
 		t.Fatal("directory helper")
 	}
@@ -110,14 +110,14 @@ func TestRunnerBinaryHelperBranches(t *testing.T) {
 	if _, err := runnerSourceDigest(digestRoot); err == nil {
 		t.Fatal("incomplete source digest succeeded")
 	}
-	for _, dir := range []string{"cmd/agentflow-runner", "cmd/agentflow-gate-mcp", "internal/pkg/testdata"} {
+	for _, dir := range []string{"cmd/museloop-runner", "cmd/museloop-gate-mcp", "internal/pkg/testdata"} {
 		if err := os.MkdirAll(filepath.Join(digestRoot, dir), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for name, body := range map[string]string{
-		"go.mod": "module test\n", "go.sum": "", "cmd/agentflow-runner/main.go": "package main\n",
-		"cmd/agentflow-runner/main_test.go": "ignored", "internal/pkg/x.go": "package pkg\n",
+		"go.mod": "module test\n", "go.sum": "", "cmd/museloop-runner/main.go": "package main\n",
+		"cmd/museloop-runner/main_test.go": "ignored", "internal/pkg/x.go": "package pkg\n",
 		"internal/pkg/testdata/ignored.go": "ignored",
 	} {
 		if err := os.WriteFile(filepath.Join(digestRoot, name), []byte(body), 0o644); err != nil {
@@ -197,11 +197,11 @@ func TestGinMiddlewareAndSmallViews(t *testing.T) {
 }
 
 func TestGongfengOAuthAuthenticatedStart(t *testing.T) {
-	t.Setenv("AGENTFLOW_GONGFENG_HOST", "git.review.test")
+	t.Setenv("MUSELOOP_GONGFENG_HOST", "git.review.test")
 	f := cvBNewHTTPFixture(t)
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_CLIENT_ID", "client")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_CLIENT_SECRET", "secret")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_REDIRECT_URI", "https://example.test/callback")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_CLIENT_ID", "client")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_CLIENT_SECRET", "secret")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_REDIRECT_URI", "https://example.test/callback")
 	call := func(client *auth.Client, want int) {
 		h := &authHandlers{deps: &deps{repo: f.s, authClient: client}}
 		rec := httptest.NewRecorder()
@@ -227,7 +227,7 @@ func TestAuthCurrentGatewayAndPreviewBranches(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := &authHandlers{deps: &deps{repo: f.s, authClient: auth.NewClient(auth.Config{SessionSecret: "secret"})}}
-	t.Setenv("AGENTFLOW_TRUST_IDENTITY_HEADERS", "1")
+	t.Setenv("MUSELOOP_TRUST_IDENTITY_HEADERS", "1")
 	rec := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(rec)
 	req := httptest.NewRequest(http.MethodGet, "/api/auth/current", nil)
@@ -239,8 +239,8 @@ func TestAuthCurrentGatewayAndPreviewBranches(t *testing.T) {
 		t.Fatalf("gateway current = %d: %s", rec.Code, rec.Body.String())
 	}
 
-	t.Setenv("AGENTFLOW_PREVIEW_LOCAL_LOGIN", "1")
-	t.Setenv("AGENTFLOW_LOCAL_LOGIN_USER", stored.LoginName)
+	t.Setenv("MUSELOOP_PREVIEW_LOCAL_LOGIN", "1")
+	t.Setenv("MUSELOOP_LOCAL_LOGIN_USER", stored.LoginName)
 	rec = httptest.NewRecorder()
 	c, _ = gin.CreateTestContext(rec)
 	c.Request = httptest.NewRequest(http.MethodGet, "/api/auth/current", nil)
@@ -266,7 +266,7 @@ func TestAuthCurrentGatewayAndPreviewBranches(t *testing.T) {
 }
 
 func TestUsersNilAndMalformedBranches(t *testing.T) {
-	t.Setenv("AGENTFLOW_PLATFORM_ADMINS", "example-admin")
+	t.Setenv("MUSELOOP_PLATFORM_ADMINS", "example-admin")
 	h := &usersHandlers{deps: &deps{}}
 	rec := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(rec)

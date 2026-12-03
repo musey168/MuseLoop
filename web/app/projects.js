@@ -716,7 +716,7 @@ async function deleteProjectAdmin(projectId){
     if(state.projectFilter===project.id){
       state.projectFilter=defaultProjectId(state.data.projects,state.currentUser?.id)||'';state.selectedIssue=null;
       rememberActiveProject(state.projectFilter);
-      $('#chatNextFrame')?.contentWindow?.postMessage({type:'agentflow-project-context',projectId:state.projectFilter},location.origin);
+      $('#chatNextFrame')?.contentWindow?.postMessage({type:'museloop-project-context',projectId:state.projectFilter},location.origin);
     }
     resetProjectAdminDetail();
     history.replaceState(null,'',projectAdminHash(''));

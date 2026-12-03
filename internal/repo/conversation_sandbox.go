@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // ConversationSandbox validates an explicit choice without silently substituting

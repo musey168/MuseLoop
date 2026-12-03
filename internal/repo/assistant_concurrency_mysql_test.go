@@ -9,15 +9,15 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
 	mysqldriver "github.com/go-sql-driver/mysql"
 	"gorm.io/gorm"
+	"museloop/internal/domain"
 )
 
 // Use only a disposable local MySQL database. SQLite cannot reproduce the
 // gap-lock deadlock caused by creating two previously missing session IDs.
 func TestMySQLConcurrentAssistantSessionCreation(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_ASSISTANT_CONCURRENCY_TEST_DSN")
+	dsn := os.Getenv("MUSELOOP_ASSISTANT_CONCURRENCY_TEST_DSN")
 	if dsn == "" {
 		t.Skip("disposable local Docker MySQL required")
 	}

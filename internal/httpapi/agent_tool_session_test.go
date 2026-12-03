@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestAgentToolSessionTokenIsRandomAndOpaque(t *testing.T) {
@@ -148,13 +148,13 @@ func TestAgentToolAllowlists(t *testing.T) {
 	if agentToolNameAllowed(AgentToolClarify, "gongfeng", "create_issue_note") || !agentToolNameAllowed(AgentToolClarify, "gongfeng", "get_issue_detail") {
 		t.Fatal("gongfeng clarify allowlist")
 	}
-	if agentToolNameAllowed(AgentToolClarify, "agentflow", "issues_save") || !agentToolNameAllowed(AgentToolAssistant, "agentflow", "issues_list") {
-		t.Fatal("agentflow write must stay hidden from native tools")
+	if agentToolNameAllowed(AgentToolClarify, "museloop", "issues_save") || !agentToolNameAllowed(AgentToolAssistant, "museloop", "issues_list") {
+		t.Fatal("museloop write must stay hidden from native tools")
 	}
-	if parseNamespacedAgentTool("mcp__agentflow_session__tapd__proxy_execute_tool"); false {
+	if parseNamespacedAgentTool("mcp__museloop_session__tapd__proxy_execute_tool"); false {
 		t.Fatal("unreachable")
 	}
-	kind, tool, ok := parseNamespacedAgentTool("mcp__agentflow_session__tapd__proxy_execute_tool")
+	kind, tool, ok := parseNamespacedAgentTool("mcp__museloop_session__tapd__proxy_execute_tool")
 	if !ok || kind != "tapd" || tool != "proxy_execute_tool" {
 		t.Fatalf("namespace parse: %s %s %v", kind, tool, ok)
 	}
@@ -206,7 +206,7 @@ func TestNativeClarifyCommandKeepsReadAndSessionMCP(t *testing.T) {
 		t.Fatalf("setting-sources=%q", src)
 	}
 	raw, _ := os.ReadFile(files.MCPConfig)
-	if !strings.Contains(string(raw), "agentflow_session") || strings.Contains(strings.ToLower(string(raw)), "authorization") {
+	if !strings.Contains(string(raw), "museloop_session") || strings.Contains(strings.ToLower(string(raw)), "authorization") {
 		t.Fatalf("mcp.json leaked credentials or missed gateway: %s", raw)
 	}
 	settings, _ := os.ReadFile(files.Settings)

@@ -1,6 +1,6 @@
 function setIssueView(view, rerender=true){
   state.issueView=view==='kanban'?'kanban':'table';
-  localStorage.setItem('agentflow.issueView',state.issueView);
+  localStorage.setItem('museloop.issueView',state.issueView);
   $$('[data-issue-view]').forEach(b=>b.classList.toggle('active',b.dataset.issueView===state.issueView));
   if(rerender&&state.data)renderIssues();
 }

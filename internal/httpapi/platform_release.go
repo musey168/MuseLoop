@@ -40,7 +40,7 @@ var platformReleases = &platformReleaseCache{client: &http.Client{
 func (s *Server) platformRelease(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	current := studioVersion()
-	if current == "" || os.Getenv("LOOPFORGE_RELEASE_CHECK") == "0" || os.Getenv("LOOPFORGE_OFFLINE") == "1" || !s.isPlatformAdmin(c.Request) {
+	if current == "" || os.Getenv("MUSELOOP_RELEASE_CHECK") == "0" || os.Getenv("MUSELOOP_OFFLINE") == "1" || !s.isPlatformAdmin(c.Request) {
 		c.JSON(http.StatusOK, gin.H{})
 		return
 	}

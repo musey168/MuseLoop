@@ -39,15 +39,15 @@ type Config struct {
 
 func LoadConfig() Config {
 	cfg := Config{
-		PublicScheme:        strings.TrimSpace(os.Getenv("AGENTFLOW_PREVIEW_PUBLIC_SCHEME")),
-		PublicURL:           strings.TrimSpace(os.Getenv("AGENTFLOW_PREVIEW_PUBLIC_URL")),
-		FrameAncestors:      strings.TrimSpace(os.Getenv("AGENTFLOW_PREVIEW_FRAME_ANCESTORS")),
-		MaxFiles:            intFromEnv("AGENTFLOW_PREVIEW_MAX_FILES", DefaultMaxFiles),
-		MaxCompressed:       int64FromEnv("AGENTFLOW_PREVIEW_MAX_COMPRESSED", DefaultMaxCompressed),
-		MaxExpanded:         int64FromEnv("AGENTFLOW_PREVIEW_MAX_EXPANDED", DefaultMaxExpanded),
-		DefaultRetention:    durationFromEnv("AGENTFLOW_PREVIEW_TTL", DefaultRetention),
-		FinalizationTimeout: durationFromEnv("AGENTFLOW_PREVIEW_FINALIZE_TIMEOUT", DefaultFinalizeAfter),
-		SessionTTL:          durationFromEnv("AGENTFLOW_PREVIEW_SESSION_TTL", DefaultSessionTTL),
+		PublicScheme:        strings.TrimSpace(os.Getenv("MUSELOOP_PREVIEW_PUBLIC_SCHEME")),
+		PublicURL:           strings.TrimSpace(os.Getenv("MUSELOOP_PREVIEW_PUBLIC_URL")),
+		FrameAncestors:      strings.TrimSpace(os.Getenv("MUSELOOP_PREVIEW_FRAME_ANCESTORS")),
+		MaxFiles:            intFromEnv("MUSELOOP_PREVIEW_MAX_FILES", DefaultMaxFiles),
+		MaxCompressed:       int64FromEnv("MUSELOOP_PREVIEW_MAX_COMPRESSED", DefaultMaxCompressed),
+		MaxExpanded:         int64FromEnv("MUSELOOP_PREVIEW_MAX_EXPANDED", DefaultMaxExpanded),
+		DefaultRetention:    durationFromEnv("MUSELOOP_PREVIEW_TTL", DefaultRetention),
+		FinalizationTimeout: durationFromEnv("MUSELOOP_PREVIEW_FINALIZE_TIMEOUT", DefaultFinalizeAfter),
+		SessionTTL:          durationFromEnv("MUSELOOP_PREVIEW_SESSION_TTL", DefaultSessionTTL),
 	}
 	if cfg.DefaultRetention <= 0 || cfg.DefaultRetention > MaxRetention {
 		cfg.DefaultRetention = DefaultRetention

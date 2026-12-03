@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/observability"
+	"museloop/internal/domain"
+	"museloop/internal/observability"
 )
 
 type compiledHook struct {
@@ -31,7 +31,7 @@ func hookExecutionEnvironment(repositories []domain.RepositoryContext) map[strin
 		targets = append(targets, target{ID: repository.RepositoryID, Name: repository.Name, Dir: repository.WorkspaceDir})
 	}
 	raw, _ := json.Marshal(targets)
-	return map[string]string{"AGENTFLOW_REPOSITORIES_JSON": string(raw)}
+	return map[string]string{"MUSELOOP_REPOSITORIES_JSON": string(raw)}
 }
 
 // mergeAgentHookDefinitions is the single merge boundary for every provider.
@@ -106,7 +106,7 @@ func materializeAgentHooks(workspace, configRoot, agentRel, provider string, hoo
 		if err := writeManagedFile(workspace, file, []byte(body), 0o700); err != nil {
 			return nil, err
 		}
-		wrapperName := name + "-agentflow.py"
+		wrapperName := name + "-museloop.py"
 		wrapper := hookWrapperPython(name+ext, interpreter, provider, hook)
 		if err := writeManagedFile(workspace, filepath.Join(root, wrapperName), []byte(wrapper), 0o700); err != nil {
 			return nil, err
@@ -132,30 +132,30 @@ except Exception:
     payload = {"raw": raw[:4000].decode("utf-8", errors="replace")}
 if not isinstance(payload, dict):
     payload = {"payload": payload}
-payload["_agentflow_hook_id"] = ` + strconv.Quote(hook.ID) + `
-payload["_agentflow_hook_name"] = ` + strconv.Quote(hook.Name) + `
-payload["_agentflow_provider"] = ` + strconv.Quote(provider) + `
-payload["_agentflow_matcher"] = ` + strconv.Quote(hook.Matcher) + `
-payload["_agentflow_language"] = ` + strconv.Quote(hook.Language) + `
-output = os.environ.get("AGENTFLOW_HOOK_OUTPUT", "")
+payload["_museloop_hook_id"] = ` + strconv.Quote(hook.ID) + `
+payload["_museloop_hook_name"] = ` + strconv.Quote(hook.Name) + `
+payload["_museloop_provider"] = ` + strconv.Quote(provider) + `
+payload["_museloop_matcher"] = ` + strconv.Quote(hook.Matcher) + `
+payload["_museloop_language"] = ` + strconv.Quote(hook.Language) + `
+output = os.environ.get("MUSELOOP_HOOK_OUTPUT", "")
 def emit(phase, duration_ms=None, exit_code=None, stdout="", stderr="", target=None):
     if not output:
         return
     record = dict(payload)
-    record["_agentflow_execution_phase"] = phase
+    record["_museloop_execution_phase"] = phase
     record["_ts"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     if duration_ms is not None:
-        record["_agentflow_duration_ms"] = duration_ms
+        record["_museloop_duration_ms"] = duration_ms
     if exit_code is not None:
-        record["_agentflow_exit_code"] = exit_code
+        record["_museloop_exit_code"] = exit_code
     if stdout:
-        record["_agentflow_stdout"] = stdout
+        record["_museloop_stdout"] = stdout
     if stderr:
-        record["_agentflow_stderr"] = stderr
+        record["_museloop_stderr"] = stderr
     if target:
-        record["_agentflow_repository_id"] = str(target.get("id", ""))
-        record["_agentflow_repository_name"] = str(target.get("name", ""))
-        record["_agentflow_repository_dir"] = str(target.get("dir", ""))
+        record["_museloop_repository_id"] = str(target.get("id", ""))
+        record["_museloop_repository_name"] = str(target.get("name", ""))
+        record["_museloop_repository_dir"] = str(target.get("dir", ""))
     parent = os.path.dirname(output)
     if parent:
         os.makedirs(parent, exist_ok=True)
@@ -171,7 +171,7 @@ workspace = os.getcwd()
 targets = [{}]
 if scope == "repositories":
     try:
-        targets = json.loads(os.environ.get("AGENTFLOW_REPOSITORIES_JSON", "[]"))
+        targets = json.loads(os.environ.get("MUSELOOP_REPOSITORIES_JSON", "[]"))
     except Exception:
         targets = []
     if not targets:
@@ -185,17 +185,17 @@ for target in targets:
     started = time.monotonic()
     with tempfile.TemporaryFile() as stdout_buffer, tempfile.TemporaryFile() as stderr_buffer:
         env = os.environ.copy()
-        env["AGENTFLOW_WORKSPACE"] = workspace
-        env["AGENTFLOW_EXECUTION_SCOPE"] = scope
-        af_bin = env.get("AGENTFLOW_BIN") or ""
+        env["MUSELOOP_WORKSPACE"] = workspace
+        env["MUSELOOP_EXECUTION_SCOPE"] = scope
+        af_bin = env.get("MUSELOOP_BIN") or ""
         if af_bin and os.path.isfile(af_bin) and os.access(af_bin, os.X_OK):
             env["PATH"] = os.path.dirname(os.path.abspath(af_bin)) + os.pathsep + env.get("PATH", "")
         cwd = workspace
         if scope == "repositories":
             directory = str(target.get("dir", ""))
-            env["AGENTFLOW_REPOSITORY_ID"] = str(target.get("id", ""))
-            env["AGENTFLOW_REPOSITORY_NAME"] = str(target.get("name", ""))
-            env["AGENTFLOW_REPOSITORY_DIR"] = directory
+            env["MUSELOOP_REPOSITORY_ID"] = str(target.get("id", ""))
+            env["MUSELOOP_REPOSITORY_NAME"] = str(target.get("name", ""))
+            env["MUSELOOP_REPOSITORY_DIR"] = directory
             if directory:
                 cwd = os.path.join(workspace, directory)
         try:

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestSaveMCPServersRejectsStaleCreateAndRollsBackBatch(t *testing.T) {

@@ -1,7 +1,7 @@
 // Pan/zoom viewport for the flow designer canvas. Node positions stay in
 // logical canvas coordinates; only #canvasStage is transformed.
 const flowViewport=(()=>{
-  const MIN=.05,MAX=2,MIN_READABLE=.7,GRID=18,NODE_W=244,NODE_H=132,PAL_W=256,PAL_MINI=48,MINIMAP_KEY='agentflow.flowMinimap';
+  const MIN=.05,MAX=2,MIN_READABLE=.7,GRID=18,NODE_W=244,NODE_H=132,PAL_W=256,PAL_MINI=48,MINIMAP_KEY='museloop.flowMinimap';
   const vp={x:40,y:40,zoom:1};
   let fittedId=null,autoCollapsed=false,animTimer=0,bound=false,onBlankClick=null,minimapRaf=0,drawerFitRaf=0,beforeAIDrawer=null;
   const byId=id=>document.getElementById(id);
@@ -142,7 +142,7 @@ const flowViewport=(()=>{
   function layoutTight(){
     const body=byId('flowBody'),pal=byId('flowPalette'),wrap=byId('flowStageWrap');if(!body||!pal||!wrap)return;
     const drawer=drawerWidth(),total=body.clientWidth;if(!total)return;
-    const manual=localStorage.getItem('agentflow.flowPaletteCollapsed')==='1';
+    const manual=localStorage.getItem('museloop.flowPaletteCollapsed')==='1';
     const need=drawer>0&&total-(manual?PAL_MINI:PAL_W)-drawer<480;
     if(need&&!pal.classList.contains('collapsed')){pal.classList.add('collapsed');autoCollapsed=true}
     else if(!need&&autoCollapsed){pal.classList.remove('collapsed');autoCollapsed=false}

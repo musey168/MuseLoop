@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/apperr"
-	"agentflow/internal/domain"
+	"museloop/internal/apperr"
+	"museloop/internal/domain"
 )
 
 func TestFeishuFactoryValidateAndNew(t *testing.T) {

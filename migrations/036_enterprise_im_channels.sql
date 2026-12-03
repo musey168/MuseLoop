@@ -1,7 +1,7 @@
 -- 036 Enterprise IM channels (docs/proposals/enterprise-im.md §5.4).
 -- Apply manually in the Bot maintenance window, after stopping every old
 -- replica and starting the new version once with
--- AGENTFLOW_BOT_WORKERS_ENABLED=false (its startup incremental DDL adds the
+-- MUSELOOP_BOT_WORKERS_ENABLED=false (its startup incremental DDL adds the
 -- columns, indexes and the bot_native_sessions table listed in section 1).
 -- Run the sections in order; stop at the first error. Identifier equality
 -- uses BINARY so tables with different collations compare exactly.

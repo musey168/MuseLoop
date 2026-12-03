@@ -208,7 +208,7 @@ async function mcp(method, params, id = 1) {
 }
 
 test('platform MCP: initialize, list tools and call read-only tools', async () => {
-  const init = await mcp('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'agentflow-e2e', version: '1' } });
+  const init = await mcp('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'museloop-e2e', version: '1' } });
   assert.ok(init.serverInfo || init.capabilities);
   const tools = (await mcp('tools/list', {}, 2)).tools || [];
   const names = tools.map(t => t.name);

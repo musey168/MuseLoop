@@ -16,7 +16,7 @@ type assistantSource struct {
 }
 
 func assistantSourceRoot() string {
-	root := strings.TrimSpace(os.Getenv("AGENTFLOW_ASSISTANT_SOURCE_DIR"))
+	root := strings.TrimSpace(os.Getenv("MUSELOOP_ASSISTANT_SOURCE_DIR"))
 	if resolved, err := filepath.EvalSymlinks(root); err == nil {
 		return resolved
 	}

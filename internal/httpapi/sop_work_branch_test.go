@@ -9,14 +9,14 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func TestSOPWorkBranchNamingAcrossRepositories(t *testing.T) {
-	t.Setenv("AGENTFLOW_SCHEDULER_ENABLED", "false")
+	t.Setenv("MUSELOOP_SCHEDULER_ENABLED", "false")
 	store, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +57,7 @@ printf '{"type":"result","result":"{\\"branch\\":\\"%s\\"}"}\n' "$name"
 	if err := os.WriteFile(bin, []byte(generator), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
 	e := engine.New(store, runtime.NewManager(filepath.Join(root, "workspaces")))
 	e.ConfigureExecution("api-only", "test", 30*time.Second, false)
 	api := New(store, e, nil, "", "")

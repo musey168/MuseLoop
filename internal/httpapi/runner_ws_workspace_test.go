@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/gitwork"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/ssh"

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestApplyGateResultDistinguishesTerminalDecisions(t *testing.T) {
@@ -61,7 +61,7 @@ func TestSubmitGateInstructionExplainsReworkAvailability(t *testing.T) {
 func TestReadGateResultRequiresHumanAction(t *testing.T) {
 	t.Parallel()
 	workspace := t.TempDir()
-	path := ".agentflow/gate-results/human/attempt-1.json"
+	path := ".museloop/gate-results/human/attempt-1.json"
 	target := filepath.Join(workspace, filepath.FromSlash(path))
 	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 		t.Fatal(err)

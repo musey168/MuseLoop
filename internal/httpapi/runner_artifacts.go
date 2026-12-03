@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"

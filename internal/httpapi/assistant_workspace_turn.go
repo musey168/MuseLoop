@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
 )
 
 var errAssistantTurnClosed = errors.New("本轮对话已结束")

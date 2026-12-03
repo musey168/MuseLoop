@@ -14,16 +14,16 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func TestConversationLifecycle(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "space-test-session-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "space-test-session-secret")
 	root := t.TempDir()
 	s, err := repo.OpenTest()
 	if err != nil {
@@ -218,7 +218,7 @@ func authedRequest(t *testing.T, req *http.Request, user domain.User) *http.Requ
 }
 
 func TestConversationRequirementIsExplicit(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "space-test-session-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "space-test-session-secret")
 	s, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -277,8 +277,8 @@ func TestConversationRequirementIsExplicit(t *testing.T) {
 }
 
 func TestConversationMessageAttachments(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "space-test-session-secret")
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_SESSION_SECRET", "space-test-session-secret")
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", t.TempDir())
 	root := t.TempDir()
 	s, err := repo.OpenTest()
 	if err != nil {

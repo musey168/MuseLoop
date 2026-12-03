@@ -136,7 +136,7 @@ test('theme, settings sidebar, merged asset tabs, and route helpers persist UI s
     switchView('settings');startSettingsRouteTransition('access');cancelSettingsRouteTransition();
     switchView('rules');
   `);
-  app.window.dispatchEvent(new app.window.StorageEvent('storage', { key: 'agentflow.theme' }));
+  app.window.dispatchEvent(new app.window.StorageEvent('storage', { key: 'museloop.theme' }));
   app.window.dispatchEvent(new app.window.Event('resize'));
   assert.equal(app.document.documentElement.dataset.theme, 'dark');
   assert.equal(app.document.querySelector('#configurationNav .nav[data-view="mcp"]')?.classList.contains('active'), true);

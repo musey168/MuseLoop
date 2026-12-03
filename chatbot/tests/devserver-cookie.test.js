@@ -12,7 +12,7 @@ const browserCookies = () => raw.get.call(document);
 
 function openPreview(run, port) {
   history.replaceState(null, "", `/devpreview/${run}/${port}/app/`);
-  delete window.__AGENTFLOW_DEV_SERVER__;
+  delete window.__MUSELOOP_DEV_SERVER__;
   delete document.cookie;
   const prefix = `/devpreview/${run}/${port}`;
   // As preview.DevServerCookiePrefix fills it in.

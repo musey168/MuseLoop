@@ -7,10 +7,10 @@ import (
 	pathpkg "path"
 	"strings"
 
-	"agentflow/internal/application"
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/mcpserver"
+	"museloop/internal/application"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/mcpserver"
 )
 
 type mainBotWorkspaceKey struct{}

@@ -1,13 +1,13 @@
 package httpapi
 
 import (
-	"agentflow/internal/botinteraction"
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
 	"context"
 	"errors"
 	"fmt"
+	"museloop/internal/botinteraction"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
 	"strings"
 )
 
@@ -164,7 +164,7 @@ func (h *assistantHandlers) generateBotReply(ctx context.Context, bot domain.Not
 				case "tool":
 					if strings.Contains(ev.Tool, "submit_assistant_reply") {
 						botinteraction.ReportProgress(callCtx, "正在整理回复")
-					} else if strings.Contains(ev.Tool, "agentflow") {
+					} else if strings.Contains(ev.Tool, "museloop") {
 						botinteraction.ReportProgress(callCtx, "正在查询或处理平台数据")
 					} else {
 						botinteraction.ReportProgress(callCtx, "正在调用工具处理请求")

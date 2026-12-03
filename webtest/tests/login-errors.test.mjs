@@ -127,5 +127,5 @@ test('an SSO sign-in of a disabled account keeps the reason from the exchange', 
   const paths = app.router.calls.map((call) => call.path);
   assert.ok(!paths.includes('/api/auth/current'), 'the exchange answer is used as is');
   assert.ok(!paths.includes('/api/bootstrap'), 'the workbench stops at the login redirect');
-  assert.equal(app.window.sessionStorage.getItem('agentflow_auth_err'), null, 'a disabled account is not an SSO failure');
+  assert.equal(app.window.sessionStorage.getItem('museloop_auth_err'), null, 'a disabled account is not an SSO failure');
 });

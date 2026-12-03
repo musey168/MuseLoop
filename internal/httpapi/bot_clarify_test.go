@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/botinteraction"
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/tracker"
+	"museloop/internal/botinteraction"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/tracker"
 )
 
 // clarifyChatFixture: a Feishu or DingTalk Bot of project LOOP with the

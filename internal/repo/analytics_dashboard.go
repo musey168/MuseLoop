@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func (r *AnalyticsRepo) analyticsDashboard(filter domain.AnalyticsFilter, runs []domain.Run, issues map[string]domain.Issue, workflows map[string]domain.WorkflowDefinition, signals map[string]analyticsRunSignals, out *domain.AnalyticsSnapshot) error {

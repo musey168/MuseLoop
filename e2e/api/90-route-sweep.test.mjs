@@ -144,7 +144,7 @@ test('unknown tasks and workflows answer 404; token verification needs a valid u
 });
 
 test('runner and gate MCP downloads are served or explain how to enable them', async () => {
-  for (const path of ['/deploy/agentflow-runner', '/deploy/agentflow-gate-mcp', '/runners/agentflow-gate-mcp']) {
+  for (const path of ['/deploy/museloop-runner', '/deploy/museloop-gate-mcp', '/runners/museloop-gate-mcp']) {
     const res = await binary(path);
     assert.ok([200, 404].includes(res.status), `${path} -> ${res.status}`);
   }

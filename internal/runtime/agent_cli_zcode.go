@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 const (
@@ -109,19 +109,19 @@ func applyZCodeCredential(home AgentCLIHome, homeEnv, key, baseURL, protocol, mo
 		}
 		mapping, _ := json.Marshal(wire)
 		modelRules = append(modelRules, map[string]any{
-			"providerId": "agentflow", "modelId": model,
+			"providerId": "museloop", "modelId": model,
 			"config": map[string]any{"optionSpecs": map[string]any{"reasoningLevel": map[string]string{"map": string(mapping)}}},
 		})
 	}
 	providerConfig, err := json.MarshalIndent(map[string]any{"schemaVersion": 1, "config": map[string]any{
-		"providerConfigRules": map[string]any{"providerRules": []any{map[string]any{"providerId": "agentflow", "config": map[string]any{
+		"providerConfigRules": map[string]any{"providerRules": []any{map[string]any{"providerId": "museloop", "config": map[string]any{
 			"group":            "standard-personal",
 			"access":           map[string]any{"type": "api-key", "apiKey": key},
 			"api":              map[string]any{"type": apiType, "baseUrl": baseURL},
 			"personalModelIds": []string{model},
 		}}}},
 		"modelConfigRules":      map[string]any{"providerModelRules": modelRules, "manualProviderModelRules": []any{}},
-		"defaultModelSelection": map[string]any{"providerId": "agentflow", "modelId": model},
+		"defaultModelSelection": map[string]any{"providerId": "museloop", "modelId": model},
 	}}, "", "  ")
 	if err != nil {
 		return nil, nil, err

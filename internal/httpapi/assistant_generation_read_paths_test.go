@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/runtime"
 	"github.com/gin-gonic/gin"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/runtime"
 )
 
 // readPathCase is one handler that refuses to act while a turn is running.

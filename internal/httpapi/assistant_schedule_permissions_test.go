@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/config"
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/config"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func TestScheduledAssistantCanDispatchSOP(t *testing.T) {
@@ -39,7 +39,7 @@ func TestScheduledAssistantCanDispatchSOP(t *testing.T) {
 		}
 	})
 	h.generate = func(ctx context.Context, prompt string, actor domain.User) (string, error) {
-		if !strings.Contains(prompt, "agentflow__runs_wait") {
+		if !strings.Contains(prompt, "museloop__runs_wait") {
 			t.Error("scheduled prompt must use the supported LOOP wait tool")
 		}
 		text, err := h.callAssistantPlatform(ctx, actor, "workbench", assistantMCPCall{Tool: "issues_dispatch", Path: map[string]any{"id": "scheduled-dispatch"}})
@@ -118,7 +118,7 @@ func TestScheduledAssistantNativeGatewayKeepsWorkspaceAndTerminalReply(t *testin
 import json, sys, urllib.request
 args = sys.argv[1:]
 config = json.load(open(args[args.index('--mcp-config') + 1]))
-url = config['mcpServers']['agentflow_session']['url']
+url = config['mcpServers']['museloop_session']['url']
 # Observe the prepared session explicitly; CLI tools themselves now pass
 # through the execution machine's local relay rather than this fixture.
 token = url.split('/internal/agent-tools/')[1].split('/')[0]
@@ -133,7 +133,7 @@ for tool, args in dispatches:
     call = {'jsonrpc':'2.0','id':2,'method':'tools/call','params':{'name':'submit_assistant_reply','arguments':{'message':'启动并等待','drafts':[draft]}}}
     req = urllib.request.Request(url, json.dumps(call).encode(), {'Content-Type':'application/json'})
     result = json.load(urllib.request.urlopen(req, timeout=5))['result']
-    assert result['isError'] and 'agentflow__' + tool in result['content'][0]['text'], result
+    assert result['isError'] and 'museloop__' + tool in result['content'][0]['text'], result
 payload = {'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':'submit_assistant_reply','arguments':{'message':'已完成定时巡检并生成报告。','drafts':[{'tool':'issues_save','body':{'id':'native-scheduled-issue','projectId':'workbench','title':'Scheduled update'}}]}}}
 req = urllib.request.Request(url, json.dumps(payload).encode(), {'Content-Type':'application/json'})
 try:
@@ -146,7 +146,7 @@ raise SystemExit(1)
 	if err := os.WriteFile(bin, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
 	task := assistantTask{ID: "native-scheduled", Name: "Native schedule", ProjectID: "workbench", Prompt: "巡检并生成报告"}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()

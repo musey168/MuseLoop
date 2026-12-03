@@ -14,7 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Preparation receipts describe environment reconstruction only. They are not
@@ -45,7 +45,7 @@ type WorkspacePreparationStatus struct {
 // unscoped receipt; a scoped read never falls back to that or another sandbox.
 func ReadWorkspacePreparationStatus(root string, scope ...string) WorkspacePreparationStatus {
 	state := WorkspacePreparationStatus{Status: "unprepared", Steps: []WorkspacePreparationStep{}}
-	elements := append([]string{root, ".agentflow"}, preparationScopeElements(scope...)...)
+	elements := append([]string{root, ".museloop"}, preparationScopeElements(scope...)...)
 	elements = append(elements, "state.json")
 	raw, err := readWorkspaceFile(root, filepath.Join(elements...))
 	if err == nil {
@@ -273,9 +273,9 @@ func preparationCommand(node domain.WorkflowNode, repo *domain.RepositoryContext
 	if scope == "" {
 		scope = domain.ExecutionScopeRun
 	}
-	prefix := "export AGENTFLOW_WORKSPACE=\"$PWD\"\nexport AGENTFLOW_EXECUTION_SCOPE=" + preparationQuote(scope) + "\n"
+	prefix := "export MUSELOOP_WORKSPACE=\"$PWD\"\nexport MUSELOOP_EXECUTION_SCOPE=" + preparationQuote(scope) + "\n"
 	if repo != nil {
-		prefix += "export AGENTFLOW_REPOSITORY_ID=" + preparationQuote(repo.RepositoryID) + "\nexport AGENTFLOW_REPOSITORY_NAME=" + preparationQuote(repo.Name) + "\nexport AGENTFLOW_REPOSITORY_DIR=" + preparationQuote(repo.WorkspaceDir) + "\ncd -- " + preparationQuote(repo.WorkspaceDir) + " || exit $?\n"
+		prefix += "export MUSELOOP_REPOSITORY_ID=" + preparationQuote(repo.RepositoryID) + "\nexport MUSELOOP_REPOSITORY_NAME=" + preparationQuote(repo.Name) + "\nexport MUSELOOP_REPOSITORY_DIR=" + preparationQuote(repo.WorkspaceDir) + "\ncd -- " + preparationQuote(repo.WorkspaceDir) + " || exit $?\n"
 	}
 	return prefix + script
 }

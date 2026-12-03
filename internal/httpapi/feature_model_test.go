@@ -13,14 +13,14 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 )
 
 func TestFeatureModelPreservesExplicitChoice(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_MODEL", "deployment-default")
+	t.Setenv("MUSELOOP_ASSISTANT_MODEL", "deployment-default")
 	codexUser := domain.User{CodexAPIKey: "test-only", CodexModels: []domain.CLIModel{{ID: "personal-model"}}}
 	codeBuddyUser := domain.User{CodeBuddyAPIKey: "test-only", CodeBuddyInternetEnvironment: "ioa"}
 	multiCLI := codeBuddyUser
@@ -108,8 +108,8 @@ func TestChatBareModelAndMissingCredentials(t *testing.T) {
 // model endpoint is a loopback Responses fixture and no CodeBuddy CLI or key
 // is present. MCP calls go through the actual session gateway.
 func TestFeatureModelsWithoutCodeBuddy(t *testing.T) {
-	if os.Getenv("AGENTFLOW_TEST_NATIVE_PROVIDERS") != "1" {
-		t.Skip("set AGENTFLOW_TEST_NATIVE_PROVIDERS=1 with Codex installed")
+	if os.Getenv("MUSELOOP_TEST_NATIVE_PROVIDERS") != "1" {
+		t.Skip("set MUSELOOP_TEST_NATIVE_PROVIDERS=1 with Codex installed")
 	}
 	if _, err := resolveCodeBuddyBin(); err == nil {
 		t.Fatal("this acceptance test requires a machine without CodeBuddy")
@@ -133,7 +133,7 @@ func TestFeatureModelsWithoutCodeBuddy(t *testing.T) {
 	router.Any("/internal/agent-tools/:token/mcp", gateway.ServeHTTP)
 	mcp := httptest.NewServer(router)
 	t.Cleanup(mcp.Close)
-	t.Setenv("AGENTFLOW_AGENT_TOOL_GATEWAY_URL", mcp.URL)
+	t.Setenv("MUSELOOP_AGENT_TOOL_GATEWAY_URL", mcp.URL)
 	t.Setenv(approvalEgressAllowCIDRsEnv, "127.0.0.1/32,::1/128")
 	assistant := &assistantHandlers{deps: d, identities: &botIdentityHandlers{deps: d}}
 	stream := &streamHandlers{deps: d}
@@ -273,7 +273,7 @@ func featureResponseTool(t *testing.T, step int32, tools json.RawMessage, name, 
 		t.Errorf("session MCP tool %s is missing", name)
 	}
 	return map[string]any{"id": fmt.Sprintf("fc_%d", step), "type": "function_call", "call_id": fmt.Sprintf("call_%d", step),
-		"name": name, "namespace": "mcp__agentflow_session", "arguments": arguments, "status": "completed"}
+		"name": name, "namespace": "mcp__museloop_session", "arguments": arguments, "status": "completed"}
 }
 
 func writeFeatureResponses(w http.ResponseWriter, step int32, item map[string]any) {

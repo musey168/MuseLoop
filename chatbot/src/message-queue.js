@@ -3,7 +3,7 @@
 // agent harnesses). Stopping a reply holds the queue instead of sending it.
 import { localId } from "./local-id.js";
 
-export const QUEUE_STORAGE_KEY = "agentflow.native-chat.queue.v1";
+export const QUEUE_STORAGE_KEY = "museloop.native-chat.queue.v1";
 
 const entryOf = (queues, sessionId) =>
   queues[sessionId] || { items: [], held: false };

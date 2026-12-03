@@ -38,7 +38,7 @@ func TestBotTabsListAndGuidedSteps(t *testing.T) {
 	}
 	script := `
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-const ctx={escapeHTML:x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]),isPlatformAdmin:()=>false,currentProject:()=>ctx.project,project:{name:'AgentFlow',ownerId:9,members:[]},state:{authRequired:false}};
+const ctx={escapeHTML:x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]),isPlatformAdmin:()=>false,currentProject:()=>ctx.project,project:{name:'MuseLoop',ownerId:9,members:[]},state:{authRequired:false}};
 vm.createContext(ctx);vm.runInContext(fs.readFileSync('app/bots.js','utf8'),ctx);
 
 assert.equal(ctx.botStepAllowed({name:''},1),true);
@@ -65,18 +65,18 @@ assert.doesNotMatch(list,/bot-btn-label|bot-bar|data-bot-new/,'list has no text 
 assert.ok(!list.includes('bot-guide'));
 assert.match(ctx.botRowHTML({id:'b3',name:'对话',model:'gpt-6.1-sol',interactionEnabled:true,enabled:true}),/gpt-6.1-sol · 已启用对话/);
 
-ctx.state={authRequired:true,currentUser:{id:1}};ctx.project={name:'AgentFlow',ownerId:9,members:[{userId:1,role:'developer'}]};
+ctx.state={authRequired:true,currentUser:{id:1}};ctx.project={name:'MuseLoop',ownerId:9,members:[{userId:1,role:'developer'}]};
 const limited=ctx.botListHTML(bots);
 assert.match(limited,/data-bot-delete="b1"/,'creator keeps delete');
 assert.doesNotMatch(limited,/data-bot-delete="b2"/,'non-manager loses delete');
-ctx.project={name:'AgentFlow',ownerId:9,members:[{userId:1,role:'viewer'}]};
+ctx.project={name:'MuseLoop',ownerId:9,members:[{userId:1,role:'viewer'}]};
 assert.match(ctx.botListHTML([]),/data-bot-new disabled/,'viewer cannot add');
 ctx.state={authRequired:false};
 
 const guide=ctx.botListHTML([]);
 assert.match(guide,/class="bot-guide"/);assert.ok(!guide.includes('<table'));
 assert.match(guide,/① 填写凭据/);assert.match(guide,/② 选择接收会话/);assert.match(guide,/③ 发送测试/);
-assert.match(guide,/data-bot-new >/);assert.match(guide,/开始添加/);assert.match(guide,/当前项目：AgentFlow/);
+assert.match(guide,/data-bot-new >/);assert.match(guide,/开始添加/);assert.match(guide,/当前项目：MuseLoop/);
 assert.equal((guide.match(/button primary/g)||[]).length,1,'the guide holds the only solid button');
 
 const tabs=ctx.botTabsHTML('records',3);

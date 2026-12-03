@@ -21,7 +21,7 @@ var previewDetectSkipDirs = map[string]bool{
 	".svn":         true,
 	".hg":          true,
 	"vendor":       true,
-	".agentflow":   true,
+	".museloop":    true,
 	".next":        true,
 	".nuxt":        true,
 	".output":      true,

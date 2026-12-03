@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
 	"github.com/gin-gonic/gin"
+	"museloop/internal/domain"
 )
 
 func sessionSupportsProjectCredentials(session domain.AssistantSession) bool {

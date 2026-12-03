@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestReapOrphanHostBrowsersKillsBrowsersOfDeadOwners(t *testing.T) {

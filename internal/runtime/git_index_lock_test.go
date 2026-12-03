@@ -23,8 +23,8 @@ func agentIndexRepo(t *testing.T) (workspace, lockPath string) {
 	t.Helper()
 	workspace = t.TempDir()
 	testRuntimeGit(t, workspace, "init", "-b", "main")
-	testRuntimeGit(t, workspace, "config", "user.email", "agentflow@test.local")
-	testRuntimeGit(t, workspace, "config", "user.name", "AgentFlow Test")
+	testRuntimeGit(t, workspace, "config", "user.email", "museloop@test.local")
+	testRuntimeGit(t, workspace, "config", "user.name", "MuseLoop Test")
 	if err := os.WriteFile(filepath.Join(workspace, "AGENTS.md"), []byte("instructions\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

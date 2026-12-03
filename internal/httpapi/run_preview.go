@@ -6,9 +6,9 @@ import (
 	"mime"
 	"net/http"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/preview"
-	"agentflow/web/previewui"
+	"museloop/internal/domain"
+	"museloop/internal/preview"
+	"museloop/web/previewui"
 
 	"github.com/gin-gonic/gin"
 )

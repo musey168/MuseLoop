@@ -6,7 +6,7 @@ import (
 )
 
 func TestNormalizeIntegrateBranch(t *testing.T) {
-	if got := NormalizeIntegrateBranch("  agentflow/integration  "); got != "agentflow/integration" {
+	if got := NormalizeIntegrateBranch("  museloop/integration  "); got != "museloop/integration" {
 		t.Fatalf("trim = %q", got)
 	}
 	if got := NormalizeIntegrateBranch(""); got != "" {

@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func TestRepositoryScopedRoleGateAndScriptArtifacts(t *testing.T) {
@@ -45,7 +45,7 @@ func TestRepositoryScopedRoleGateAndScriptArtifacts(t *testing.T) {
 	putGateTestAgent(t, s, "repository-validator", []domain.VerificationGate{{
 		ID: "scope-gate", Name: "Scope gate", Mode: "command", Required: true,
 		ExecutionScope: domain.ExecutionScopeRepositories,
-		Commands:       []string{`test -s scope.txt && test "$AGENTFLOW_EXECUTION_SCOPE" = repositories`},
+		Commands:       []string{`test -s scope.txt && test "$MUSELOOP_EXECUTION_SCOPE" = repositories`},
 	}})
 	wf := domain.WorkflowDefinition{
 		ID: "repository-scope", Name: "Repository scope", SandboxProfileID: "test-native",
@@ -53,7 +53,7 @@ func TestRepositoryScopedRoleGateAndScriptArtifacts(t *testing.T) {
 			{
 				ID: "prepare", Name: "Prepare", Type: "script", ScriptLanguage: "shell",
 				ExecutionScope:  domain.ExecutionScopeRepositories,
-				Script:          `printf '%s|%s|%s\n' "$AGENTFLOW_REPOSITORY_ID" "$AGENTFLOW_REPOSITORY_NAME" "$PWD" > scope.txt`,
+				Script:          `printf '%s|%s|%s\n' "$MUSELOOP_REPOSITORY_ID" "$MUSELOOP_REPOSITORY_NAME" "$PWD" > scope.txt`,
 				ArtifactOutputs: []domain.ArtifactContract{{Name: "scope", Path: "scope.txt", MediaType: "text/plain", Required: true}},
 				MaxAttempts:     1,
 			},
@@ -64,7 +64,7 @@ func TestRepositoryScopedRoleGateAndScriptArtifacts(t *testing.T) {
 			{
 				ID: "consume", Name: "Consume", Type: "script", ScriptLanguage: "shell",
 				ExecutionScope: domain.ExecutionScopeRun,
-				Script:         `test -s .agentflow/inputs/prepare/frontend/scope.txt && test -s .agentflow/inputs/prepare/backend/scope.txt`,
+				Script:         `test -s .museloop/inputs/prepare/frontend/scope.txt && test -s .museloop/inputs/prepare/backend/scope.txt`,
 				MaxAttempts:    1,
 			},
 		},

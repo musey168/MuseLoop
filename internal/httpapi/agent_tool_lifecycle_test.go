@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestAgentToolSessionFollowsTurnWithoutDeadline(t *testing.T) {

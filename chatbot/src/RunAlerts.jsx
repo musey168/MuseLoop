@@ -18,7 +18,7 @@ import { openLoopRun, runProblems } from "./runs.js";
 import { IconButton } from "./ui";
 import "./run-alerts.css";
 
-const DISMISSED_KEY = "agentflow.native-chat.run-alerts.dismissed";
+const DISMISSED_KEY = "museloop.native-chat.run-alerts.dismissed";
 // Fade-out (180ms) followed by the height collapse (260ms); see run-alerts.css.
 const LEAVE_MS = 440;
 function readDismissed() {

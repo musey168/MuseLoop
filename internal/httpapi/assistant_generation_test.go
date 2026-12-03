@@ -1,11 +1,11 @@
 package httpapi
 
 import (
-	"agentflow/internal/domain"
 	"bytes"
 	"context"
 	"encoding/json"
 	"github.com/gin-gonic/gin"
+	"museloop/internal/domain"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -205,8 +205,8 @@ func TestAssistantGenerationKeepsAcceptanceAfterNextTurn(t *testing.T) {
 }
 
 func TestAssistantComposerModelRefusesCatalogSubstitution(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_MODEL", "available-model")
-	t.Setenv("AGENTFLOW_ASSISTANT_MODELS", "available-model")
+	t.Setenv("MUSELOOP_ASSISTANT_MODEL", "available-model")
+	t.Setenv("MUSELOOP_ASSISTANT_MODELS", "available-model")
 	h, user := workbenchFixture(t)
 	stubCLIModelDiscovery(t)
 	h.generate = func(context.Context, string, domain.User) (string, error) {
@@ -283,7 +283,7 @@ func TestAssistantComposerModelRefusesCatalogSubstitution(t *testing.T) {
 }
 
 func TestAssistantGenerationContinuesLongSessions(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_MODELS", assistantChatDefaultModel)
+	t.Setenv("MUSELOOP_ASSISTANT_MODELS", assistantChatDefaultModel)
 	for _, tc := range []struct {
 		name    string
 		surface string

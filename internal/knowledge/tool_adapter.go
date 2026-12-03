@@ -6,7 +6,7 @@ import (
 	"path"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // KnowledgeToolRole classifies an upstream knowledge MCP tool for metadata

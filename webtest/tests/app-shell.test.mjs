@@ -88,7 +88,7 @@ test('refresh restores a hash-only chat and reveals its frame before the compose
   assert.equal(new URL(frame.src).searchParams.get('session'), 'session-42');
   assert.ok(app.document.body.classList.contains('booting'));
   app.window.dispatchEvent(new app.window.MessageEvent('message', {
-    data: { type: 'agentflow-chat-visible' }, origin: app.window.location.origin, source: frame.contentWindow,
+    data: { type: 'museloop-chat-visible' }, origin: app.window.location.origin, source: frame.contentWindow,
   }));
   assert.equal(app.document.body.classList.contains('booting'), false);
   assert.equal(app.evaluate('nativeChatReady'), false);
@@ -110,19 +110,19 @@ test('native chat bridge validates messages and updates session, project, and re
   const send = data => app.window.dispatchEvent(new app.window.MessageEvent('message', {
     data, origin: app.window.location.origin, source: frame.contentWindow,
   }));
-  send({ type: 'agentflow-chat-session', sessionId: 'session-42' });
+  send({ type: 'museloop-chat-session', sessionId: 'session-42' });
   assert.match(app.window.location.search, /chatSession=session-42/);
-  send({ type: 'agentflow-chat-session', sessionId: 'not valid!' });
+  send({ type: 'museloop-chat-session', sessionId: 'not valid!' });
   assert.match(app.window.location.search, /session-42/);
-  send({ type: 'agentflow-chat-project', projectId: 'project-1' });
+  send({ type: 'museloop-chat-project', projectId: 'project-1' });
   await settle(3);
   assert.equal(app.evaluate(`state.projectFilter`), 'project-1');
-  send({ type: 'agentflow-chat-open-view', view: 'settings' });
+  send({ type: 'museloop-chat-open-view', view: 'settings' });
   await new Promise(resolve => setTimeout(resolve, 400));
   await settle(3);
   assert.equal(app.evaluate(`state.currentView`), 'settings');
   assert.equal(app.document.querySelector('#pageTitle').textContent, '个人配置');
-  send({ type: 'agentflow-chat-open-view', view: 'runs', runId: 'run-1' });
+  send({ type: 'museloop-chat-open-view', view: 'runs', runId: 'run-1' });
   await settle(3);
   assert.match(app.window.location.hash, /runs\/run-1/);
   assert.equal(app.evaluate(`state.currentView`), 'runs');
@@ -131,10 +131,10 @@ test('native chat bridge validates messages and updates session, project, and re
 test('the chat opens personal until a project is picked and follows projects created in the chat', async (t) => {
   const app = await loadApp();
   t.after(app.close);
-  app.window.localStorage.removeItem('agentflow.activeProject');
+  app.window.localStorage.removeItem('museloop.activeProject');
   assert.equal(app.evaluate(`state.projectFilter`), 'project-1');
   assert.equal(app.evaluate(`nativeChatProjectId()`), '');
-  app.window.localStorage.setItem('agentflow.activeProject', 'project-1');
+  app.window.localStorage.setItem('museloop.activeProject', 'project-1');
   assert.equal(app.evaluate(`nativeChatProjectId()`), 'project-1');
 
   app.evaluate(`mountNativeChat()`);
@@ -149,17 +149,17 @@ test('the chat opens personal until a project is picked and follows projects cre
   };
   // The chat just created okr-system; the shell has not loaded it yet.
   app.router.get('/api/bootstrap', withProject({ id: 'okr-system', name: 'OKR系统', key: 'OKR' }));
-  send({ type: 'agentflow-chat-project', projectId: 'okr-system' });
+  send({ type: 'museloop-chat-project', projectId: 'okr-system' });
   await settle(8);
   assert.equal(app.evaluate(`state.projectFilter`), 'okr-system');
   assert.ok([...app.document.querySelectorAll('#projectSwitcher option')].some(o => o.value === 'okr-system'));
 
-  send({ type: 'agentflow-chat-project', projectId: 'missing-project' });
+  send({ type: 'museloop-chat-project', projectId: 'missing-project' });
   await settle(8);
   assert.equal(app.evaluate(`state.projectFilter`), 'okr-system');
 
   app.router.get('/api/bootstrap', withProject({ id: 'okr-system', name: 'OKR系统', key: 'OKR' }, { id: 'crm', name: 'CRM', key: 'CRM' }));
-  send({ type: 'agentflow-projects-changed' });
+  send({ type: 'museloop-projects-changed' });
   await settle(8);
   assert.ok(app.evaluate(`state.data.projects.some(p => p.id === 'crm')`));
   assert.ok([...app.document.querySelectorAll('#projectSwitcher option')].some(o => o.value === 'crm'));
@@ -188,12 +188,12 @@ test('generic workflow hydration, project switching, flow routes, and shell keyb
   await settle(6);
   assert.equal(app.evaluate(`state.projectFilter`), 'project-2');
   assert.equal(app.evaluate(`state.workflow.id`), 'flow-2');
-  assert.equal(app.window.localStorage.getItem('agentflow.activeProject'), 'project-2');
+  assert.equal(app.window.localStorage.getItem('museloop.activeProject'), 'project-2');
 
   app.evaluate(`state.currentView='flow';location.hash='#/flow/flow-2';state.workflow=null`);
   await app.evaluate(`applyFlowRoute()`);
   assert.equal(app.evaluate(`state.workflow.id`), 'flow-2');
-  assert.equal(app.window.localStorage.getItem('agentflow.activeWorkflow'), 'flow-2');
+  assert.equal(app.window.localStorage.getItem('museloop.activeWorkflow'), 'flow-2');
 
   app.document.dispatchEvent(new app.window.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
   assert.equal(app.document.querySelector('#commandPalette').hidden, false);
@@ -214,9 +214,9 @@ test('generic workflow hydration, project switching, flow routes, and shell keyb
 
   const resize = app.document.querySelector('.sidebar-resize');
   resize.dispatchEvent(new app.window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-  assert.ok(Number(app.window.localStorage.getItem('agentflow.sidebarWidth')) >= 220);
+  assert.ok(Number(app.window.localStorage.getItem('museloop.sidebarWidth')) >= 220);
   resize.dispatchEvent(new app.window.MouseEvent('dblclick', { bubbles: true }));
-  assert.equal(app.window.localStorage.getItem('agentflow.sidebarWidth'), null);
+  assert.equal(app.window.localStorage.getItem('museloop.sidebarWidth'), null);
 });
 
 test('a LOOP link from another project switches to that project instead of opening a different LOOP', async (t) => {
@@ -229,15 +229,15 @@ test('a LOOP link from another project switches to that project instead of openi
     state.workflow=clone(state.data.workflows.find(x=>x.id==='flow-1'));
     state.currentView='flow';
   `);
-  app.window.localStorage.setItem('agentflow.activeProject', 'project-1');
+  app.window.localStorage.setItem('museloop.activeProject', 'project-1');
 
   app.window.history.replaceState(null, '', '#/flow/flow-2');
   await app.evaluate(`applyFlowRoute()`);
   assert.equal(app.evaluate(`state.projectFilter`), 'project-2');
   assert.equal(app.evaluate(`state.workflow.id`), 'flow-2');
   assert.equal(app.window.location.hash, '#/flow/flow-2');
-  assert.equal(app.window.localStorage.getItem('agentflow.activeProject'), 'project-2');
-  assert.equal(app.window.localStorage.getItem('agentflow.activeWorkflow'), 'flow-2');
+  assert.equal(app.window.localStorage.getItem('museloop.activeProject'), 'project-2');
+  assert.equal(app.window.localStorage.getItem('museloop.activeWorkflow'), 'flow-2');
   assert.equal(app.document.querySelector('#projectSwitcher').value, 'project-2');
 
   // A LOOP nobody can open keeps the current one and says so.
@@ -256,11 +256,11 @@ test('boot follows a LOOP link to its project unless the URL names a project', a
 
   const linked = await loadApp({ routes, hash: '#/flow/flow-2', dispatchReady: false });
   t.after(linked.close);
-  linked.window.localStorage.setItem('agentflow.activeProject', 'project-1');
+  linked.window.localStorage.setItem('museloop.activeProject', 'project-1');
   await linked.evaluate(`boot()`);
   assert.equal(linked.evaluate(`state.projectFilter`), 'project-2');
   assert.equal(linked.evaluate(`state.workflow.id`), 'flow-2');
-  assert.equal(linked.window.localStorage.getItem('agentflow.activeProject'), 'project-2');
+  assert.equal(linked.window.localStorage.getItem('museloop.activeProject'), 'project-2');
 
   const pinned = await loadApp({ routes, hash: '#/flow/flow-2', dispatchReady: false });
   t.after(pinned.close);
@@ -299,12 +299,12 @@ test('switching projects moves the ?projectId pin, so a reload or copied URL sta
   assert.equal(url.searchParams.get('chatSession'), 's-1', 'other parameters are kept');
   assert.equal(url.hash, '#/issues');
   assert.deepEqual(app.window.history.state, { keep: 1 }, 'history state is kept');
-  assert.equal(app.window.localStorage.getItem('agentflow.activeProject'), 'project-2');
+  assert.equal(app.window.localStorage.getItem('museloop.activeProject'), 'project-2');
 
   // Reloading that address, now showing a project-2 LOOP, lands back in project-2 without a warning.
   const reloaded = await loadApp({ routes, dispatchReady: false });
   t.after(reloaded.close);
-  reloaded.window.localStorage.setItem('agentflow.activeProject', 'project-2');
+  reloaded.window.localStorage.setItem('museloop.activeProject', 'project-2');
   reloaded.window.history.replaceState({}, '', url.pathname + url.search + '#/flow/flow-2');
   await reloaded.evaluate(`boot()`);
   assert.equal(reloaded.evaluate(`state.projectFilter`), 'project-2');
@@ -318,7 +318,7 @@ test('switching projects moves the ?projectId pin, so a reload or copied URL sta
   await plain.evaluate(`boot()`);
   assert.equal(await plain.evaluate(`selectProject('project-2')`), true);
   assert.equal(plain.window.location.search, '');
-  assert.equal(plain.window.localStorage.getItem('agentflow.activeProject'), 'project-2');
+  assert.equal(plain.window.localStorage.getItem('museloop.activeProject'), 'project-2');
 });
 
 test('Back to a page from before a project switch routes the page and keeps the chosen project', async (t) => {
@@ -423,7 +423,7 @@ test('a LOOP link to a platform template opens the template without switching pr
   // missing nor switch the project out from under the user.
   const linked = await loadApp({ routes, hash: '#/flow/generic-1', dispatchReady: false });
   t.after(linked.close);
-  linked.window.localStorage.setItem('agentflow.activeProject', 'project-2');
+  linked.window.localStorage.setItem('museloop.activeProject', 'project-2');
   await linked.evaluate(`boot()`);
   assert.equal(linked.evaluate(`state.projectFilter`), 'project-2');
   assert.equal(linked.evaluate(`state.workflow.id`), 'generic-1');

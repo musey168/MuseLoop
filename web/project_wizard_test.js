@@ -14,7 +14,7 @@ function extract(source, name) {
 const requests = [], notices = [], confirms = [], views = [], switcherEvents = [];
 const users = [{id:1,loginName:"alice"},{id:2,loginName:"bob"},{id:3,loginName:"carol"}];
 const projects = [
-  {id:"agentflow",key:"AF",name:"AgentFlow",ownerId:1,members:[{userId:2}],workflowId:"wf",defaultRepositoryId:""},
+  {id:"museloop",key:"AF",name:"MuseLoop",ownerId:1,members:[{userId:2}],workflowId:"wf",defaultRepositoryId:""},
 ];
 const repositories = [];
 let confirmAnswer = true, failNext = "", pending = null;
@@ -48,7 +48,7 @@ let hashListener = null;
 const ctx = {
   URL,
   console, Event,
-  state:{projectFilter:"agentflow",currentUser:{id:1},projectAdminDetailId:null,projectAdminTab:"basic",projectDraft:null,projectDraftFor:"",projectDraftBase:null,
+  state:{projectFilter:"museloop",currentUser:{id:1},projectAdminDetailId:null,projectAdminTab:"basic",projectDraft:null,projectDraftFor:"",projectDraftBase:null,
     data:{projects,repositories,issues:[],users,workflows:[{id:"generic-backend-delivery",name:"后端交付",generic:true},{id:"wf",name:"Backend"}],businessDomains:[],mcpServers:[{id:"tapd",marketId:"70"}]}},
   escapeHTML:s=>String(s??"").replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c])),
   safeColor:v=>/^#[0-9a-f]{3,8}$/i.test(String(v||""))?v:"#74829a",
@@ -181,7 +181,7 @@ function assertFooterLayout(step){
   assert.equal(await ctx.projectWizardAddRepo(),false);
   assert.equal(requests.length,0);
   assert.match(html(),/请输入有效的 Git HTTP\(S\) 链接或 Git SSH 地址/);
-  Object.assign(W().repo,{url:"https://github.com/example/web-console",branch:"",integrate:"agentflow/integration"});
+  Object.assign(W().repo,{url:"https://github.com/example/web-console",branch:"",integrate:"museloop/integration"});
   assert.equal(await ctx.projectWizardAddRepo(),true);
   assert.equal(requests[0].url,"/api/repositories");assert.equal(requests[0].method,"POST");
   assert.equal(requests[0].body.projectId,"web-console");
@@ -189,7 +189,7 @@ function assertFooterLayout(step){
   assert.equal(requests[0].body.provider,"github");
   assert.equal(requests[0].body.name,"web-console");
   assert.equal(requests[0].body.defaultBranch,"main");
-  assert.equal(requests[0].body.integrateBranch,"agentflow/integration");
+  assert.equal(requests[0].body.integrateBranch,"museloop/integration");
   assert.equal(requests[1].url,"/api/projects");assert.equal(requests[1].method,"PUT");
   assert.equal(requests[1].body.defaultRepositoryId,"r9");
   assert.equal(W().repo.url,"","inputs reset after adding");
@@ -360,11 +360,11 @@ function assertFooterLayout(step){
   await ctx.closeProjectWizard();
 
   // Editing an existing project still uses the tabbed page.
-  ctx.openProjectAdminDetail("agentflow","members");
+  ctx.openProjectAdminDetail("museloop","members");
   assert.equal(W(),null);
-  assert.equal(ctx.state.projectAdminDetailId,"agentflow");
+  assert.equal(ctx.state.projectAdminDetailId,"museloop");
   assert.equal(ctx.state.projectAdminTab,"members");
-  assert.equal(ctx.location.hash,"#/projects/agentflow/members");
+  assert.equal(ctx.location.hash,"#/projects/museloop/members");
 
   // Leaving the hash the wizard was opened on (back button, another view) closes it.
   ctx.resetProjectAdminDetail();ctx.location.hash="#/projects";

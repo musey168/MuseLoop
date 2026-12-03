@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/runtime"
+	"museloop/internal/runtime"
 )
 
 // Linux rejects any single argv string above MAX_ARG_STRLEN (128KiB).

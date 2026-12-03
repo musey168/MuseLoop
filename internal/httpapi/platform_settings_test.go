@@ -11,10 +11,10 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 type platformSettingsClient struct {
@@ -56,9 +56,9 @@ func (p platformSettingsClient) signIn(login, password string) *http.Cookie {
 
 func platformSettingsFixture(t *testing.T) (*repo.Store, platformSettingsClient, *http.Cookie, *http.Cookie) {
 	t.Helper()
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_SCHEDULER_ENABLED", "false")
-	t.Setenv("AGENTFLOW_ALLOW_SIGNUP", "false")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SCHEDULER_ENABLED", "false")
+	t.Setenv("MUSELOOP_ALLOW_SIGNUP", "false")
 	t.Setenv(assistantSponsorLoginEnv, "")
 	s, err := repo.OpenTest()
 	if err != nil {

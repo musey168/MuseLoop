@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestNativeHookForwardsExactInputAndFailsClosed(t *testing.T) {
@@ -43,7 +43,7 @@ func TestNativeHookForwardsExactInputAndFailsClosed(t *testing.T) {
 		`{"toolCall":{"name":"Bash","args":{"command":"printf exact"}}}`,
 	} {
 		cmd := exec.Command("python3", script)
-		cmd.Env = append(os.Environ(), "AGENTFLOW_NATIVE_APPROVAL_URL="+server.URL)
+		cmd.Env = append(os.Environ(), "MUSELOOP_NATIVE_APPROVAL_URL="+server.URL)
 		cmd.Stdin = strings.NewReader(input)
 		output, err := cmd.CombinedOutput()
 		if err == nil || !strings.Contains(string(output), `"permissionDecision": "deny"`) {
@@ -54,7 +54,7 @@ func TestNativeHookForwardsExactInputAndFailsClosed(t *testing.T) {
 		}
 	}
 	cmd := exec.Command("python3", script)
-	cmd.Env = append(os.Environ(), "AGENTFLOW_NATIVE_APPROVAL_URL=invalid-url")
+	cmd.Env = append(os.Environ(), "MUSELOOP_NATIVE_APPROVAL_URL=invalid-url")
 	cmd.Stdin = strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"unsafe"}}`)
 	if err := cmd.Run(); err == nil {
 		t.Fatal("unavailable gateway failed open")
@@ -76,7 +76,7 @@ func TestConversationSupportsEveryRegisteredCLI(t *testing.T) {
 func TestZCodeConversationApprovalPreservesMCPAndCredentialCleanup(t *testing.T) {
 	root := t.TempDir()
 	home := AgentCLIHome{Base: root, Rel: "home"}
-	if err := WriteAgentCLIMCPConfig(AgentCLIZCode, home, map[string]any{"agentflow_session": map[string]any{"type": "http", "url": "http://127.0.0.1/mcp"}}, AgentCLIMCPOptions{}); err != nil {
+	if err := WriteAgentCLIMCPConfig(AgentCLIZCode, home, map[string]any{"museloop_session": map[string]any{"type": "http", "url": "http://127.0.0.1/mcp"}}, AgentCLIMCPOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := addZCodeKeyCleanupHook(home); err != nil {
@@ -150,7 +150,7 @@ func TestNativeHookRetriesTransportAndPollsOneInvocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.Command("python3", script)
-	cmd.Env = append(os.Environ(), "AGENTFLOW_NATIVE_APPROVAL_URL="+server.URL)
+	cmd.Env = append(os.Environ(), "MUSELOOP_NATIVE_APPROVAL_URL="+server.URL)
 	cmd.Stdin = strings.NewReader(`{"tool_name":"Write","tool_input":{"path":"waiting.txt"}}`)
 	if output, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(output), `"permissionDecision": "allow"`) {
 		t.Fatalf("polling hook: %s: %v", output, err)
@@ -196,7 +196,7 @@ func TestNativeHookDeniesWhenGatewayStaysUnavailable(t *testing.T) {
 				t.Fatal(err)
 			}
 			cmd := exec.Command("python3", script)
-			cmd.Env = append(os.Environ(), "AGENTFLOW_NATIVE_APPROVAL_URL="+server.URL)
+			cmd.Env = append(os.Environ(), "MUSELOOP_NATIVE_APPROVAL_URL="+server.URL)
 			cmd.Stdin = strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"unsafe"}}`)
 			began := time.Now()
 			output, err := cmd.CombinedOutput()
@@ -238,7 +238,7 @@ assert.equal(denied.block,true);assert.match(denied.reason,/长时间不可用/)
 		t.Fatal(err)
 	}
 	cmd := exec.Command("node", path)
-	cmd.Env = append(os.Environ(), "AGENTFLOW_NATIVE_APPROVAL_URL="+server.URL)
+	cmd.Env = append(os.Environ(), "MUSELOOP_NATIVE_APPROVAL_URL="+server.URL)
 	cmd.WaitDelay = 3 * time.Second
 	began := time.Now()
 	if output, err := cmd.CombinedOutput(); err != nil {
@@ -267,7 +267,7 @@ func TestKimiHookCommandBlocksOnEveryHookFailure(t *testing.T) {
 	// Kimi runs the hook through a shell and allows every exit except 2.
 	run := func(path string) int {
 		cmd := exec.Command("/bin/sh", "-c", command.AgentCLI.ApprovalCommand)
-		cmd.Env = []string{"PATH=" + path, "AGENTFLOW_NATIVE_APPROVAL_URL=" + server.URL}
+		cmd.Env = []string{"PATH=" + path, "MUSELOOP_NATIVE_APPROVAL_URL=" + server.URL}
 		cmd.Stdin = strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"true"}}`)
 		err := cmd.Run()
 		var exit *exec.ExitError
@@ -341,7 +341,7 @@ assert.equal(cancelled.block,true);assert.match(cancelled.reason,/本轮已停�
 		t.Fatal(err)
 	}
 	cmd := exec.Command("node", path)
-	cmd.Env = append(os.Environ(), "AGENTFLOW_NATIVE_APPROVAL_URL="+server.URL)
+	cmd.Env = append(os.Environ(), "MUSELOOP_NATIVE_APPROVAL_URL="+server.URL)
 	cmd.WaitDelay = 3 * time.Second
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("polling plugin: %s: %v", output, err)
@@ -377,7 +377,7 @@ func TestPiApprovalChecksConcreteToolsInsideCodemode(t *testing.T) {
 		tools = append(tools, rpc.Params.Name)
 		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"result": map[string]any{"allow": strings.HasPrefix(rpc.Params.Name, "mcp__agentflow_session__"), "reason": "native write denied"}})
+		_ = json.NewEncoder(w).Encode(map[string]any{"result": map[string]any{"allow": strings.HasPrefix(rpc.Params.Name, "mcp__museloop_session__"), "reason": "native write denied"}})
 	}))
 	defer server.Close()
 	dir := t.TempDir()
@@ -390,7 +390,7 @@ func TestPiApprovalChecksConcreteToolsInsideCodemode(t *testing.T) {
 import install from './approval.mjs';
 let hook; install({on:(event,handler)=>{assert.equal(event,'tool_call');hook=handler;}});
 assert.equal(await hook({toolName:'codemode',input:{code:'tools.write(...)'}},{}),undefined);
-assert.equal(await hook({toolName:'mcp__agentflow_session__workbench_tool_schema',input:{name:'projects_list'}},{}),undefined);
+assert.equal(await hook({toolName:'mcp__museloop_session__workbench_tool_schema',input:{name:'projects_list'}},{}),undefined);
 const denied=await hook({toolName:'write',input:{path:'effect.txt',content:'blocked'}},{});
 assert.equal(denied.block,true);assert.match(denied.reason,/native write denied/);
 `
@@ -399,13 +399,13 @@ assert.equal(denied.block,true);assert.match(denied.reason,/native write denied/
 		t.Fatal(err)
 	}
 	cmd := exec.Command("node", path)
-	cmd.Env = append(os.Environ(), "AGENTFLOW_NATIVE_APPROVAL_URL="+server.URL)
+	cmd.Env = append(os.Environ(), "MUSELOOP_NATIVE_APPROVAL_URL="+server.URL)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("Pi nested approval: %s: %v", output, err)
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if strings.Join(tools, ",") != "mcp__agentflow_session__workbench_tool_schema,write" {
+	if strings.Join(tools, ",") != "mcp__museloop_session__workbench_tool_schema,write" {
 		t.Fatalf("wrong concrete approvals: %v", tools)
 	}
 }

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/application"
+	"museloop/internal/application"
 )
 
 var pathParameterPattern = regexp.MustCompile(`\{[^}]+\}`)

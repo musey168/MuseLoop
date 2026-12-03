@@ -23,7 +23,7 @@ func TestRunnerUpdateReplacesBinaryOnlyAfterVerification(t *testing.T) {
 	hash := sha256.Sum256(newBinary)
 	expected := hex.EncodeToString(hash[:])
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/runners/agentflow-runner" {
+		if r.URL.Path != "/runners/museloop-runner" {
 			http.NotFound(w, r)
 			return
 		}
@@ -38,7 +38,7 @@ func TestRunnerUpdateReplacesBinaryOnlyAfterVerification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	binary := filepath.Join(t.TempDir(), "agentflow-runner")
+	binary := filepath.Join(t.TempDir(), "museloop-runner")
 	if err := os.WriteFile(binary, []byte("old runner"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestRunnerUpdateRejectsChecksumMismatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	binary := filepath.Join(t.TempDir(), "agentflow-runner")
+	binary := filepath.Join(t.TempDir(), "museloop-runner")
 	if err := os.WriteFile(binary, []byte("old runner"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestGateMCPHelperUpdatesWhileRunnerIdle(t *testing.T) {
 	payload := []byte("new gate helper")
 	hash := sha256.Sum256(payload)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasPrefix(r.URL.Path, "/runners/agentflow-gate-mcp") {
+		if !strings.HasPrefix(r.URL.Path, "/runners/museloop-gate-mcp") {
 			http.NotFound(w, r)
 			return
 		}
@@ -137,8 +137,8 @@ func TestGateMCPHelperUpdatesWhileRunnerIdle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pattern := filepath.Join(t.TempDir(), "agentflow-gate-mcp-{os}-{arch}")
-	t.Setenv("AGENTFLOW_GATE_MCP_BINARY", pattern)
+	pattern := filepath.Join(t.TempDir(), "museloop-gate-mcp-{os}-{arch}")
+	t.Setenv("MUSELOOP_GATE_MCP_BINARY", pattern)
 	atomic.StoreInt32(&d.running, 1)
 	if err := d.checkGateMCPUpdates(context.Background()); err != nil {
 		t.Fatal(err)
@@ -175,7 +175,7 @@ func TestRunnerUpdateDefersWhileWorkspaceRequestIsActive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	binary := filepath.Join(t.TempDir(), "agentflow-runner")
+	binary := filepath.Join(t.TempDir(), "museloop-runner")
 	if err := os.WriteFile(binary, []byte("old runner"), 0700); err != nil {
 		t.Fatal(err)
 	}

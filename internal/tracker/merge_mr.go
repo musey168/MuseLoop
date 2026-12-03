@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // ErrNoOpenMR reports that no open MR exists for the requested source branch.

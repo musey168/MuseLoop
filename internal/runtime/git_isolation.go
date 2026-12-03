@@ -15,11 +15,11 @@ import (
 	"syscall"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
 )
 
-const legacyProjectAgentGitExcludeBlock = `# AgentFlow managed sandbox: repository Agent configuration
+const legacyProjectAgentGitExcludeBlock = `# MuseLoop managed sandbox: repository Agent configuration
 AGENTS.md
 AGENTS.override.md
 CLAUDE.md
@@ -32,9 +32,9 @@ CODEBUDDY.md
 .codebuddy/
 `
 
-const agentFlowGitExcludeComment = "# AgentFlow managed runtime (hooks, bindings, invocation state)\n"
-const agentFlowGitExcludeBlock = agentFlowGitExcludeComment + ".agentflow/\n"
-const agentFlowGitfileExcludeBlock = agentFlowGitExcludeComment + "/*\n"
+const museloopGitExcludeComment = "# MuseLoop managed runtime (hooks, bindings, invocation state)\n"
+const museloopGitExcludeBlock = museloopGitExcludeComment + ".museloop/\n"
+const museloopGitfileExcludeBlock = museloopGitExcludeComment + "/*\n"
 
 // RestoreLegacyWorkspaceAgentConfig clears the Git settings installed by the
 // old instruction masks in private checkouts, including legacy root checkouts.
@@ -105,9 +105,9 @@ func RestoreLegacyProjectAgentConfig(ctx context.Context, workspace string) erro
 
 var gitExcludeMu sync.Mutex
 
-// EnsureAgentFlowGitExcludes marks runtime files ignored in the checkout so
+// EnsureMuseLoopGitExcludes marks runtime files ignored in the checkout so
 // agent git stash -u does not remove runtime hook files mid-session.
-func EnsureAgentFlowGitExcludes(workspace string) error {
+func EnsureMuseLoopGitExcludes(workspace string) error {
 	// Parallel branches prepare the same checkout; check-then-append must not
 	// interleave or the block is appended twice.
 	gitExcludeMu.Lock()
@@ -124,12 +124,12 @@ func EnsureAgentFlowGitExcludes(workspace string) error {
 	if err != nil {
 		return err
 	}
-	excludePath, block := filepath.Join(gitPath, "info", "exclude"), agentFlowGitExcludeBlock
+	excludePath, block := filepath.Join(gitPath, "info", "exclude"), museloopGitExcludeBlock
 	gitfile := git.Mode().IsRegular()
 	if gitfile {
 		// A gitfile can refer to metadata shared by multiple worktrees.
 		// Keep this checkout's ignore rules in its managed runtime directory.
-		excludePath, block = filepath.Join(".agentflow", ".gitignore"), agentFlowGitfileExcludeBlock
+		excludePath, block = filepath.Join(".museloop", ".gitignore"), museloopGitfileExcludeBlock
 	} else if !git.IsDir() {
 		return fmt.Errorf("workspace .git is neither a directory nor a regular file")
 	}
@@ -167,7 +167,7 @@ func EnsureAgentFlowGitExcludes(workspace string) error {
 	}
 	defer file.Close()
 	if _, err := file.WriteString(block); err != nil {
-		return fmt.Errorf("write AgentFlow runtime excludes: %w", err)
+		return fmt.Errorf("write MuseLoop runtime excludes: %w", err)
 	}
 	return nil
 }

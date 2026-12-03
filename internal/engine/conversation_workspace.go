@@ -8,17 +8,17 @@ import (
 	"path/filepath"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/procwatch"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/procwatch"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 const ConversationWorkspaceIdleTTL = time.Hour
 
 func ConversationWorkspaceIdleTimeout() time.Duration {
-	if ttl := procwatch.DurationEnv("AGENTFLOW_WORKSPACE_IDLE_TIMEOUT", ConversationWorkspaceIdleTTL); ttl > 0 {
+	if ttl := procwatch.DurationEnv("MUSELOOP_WORKSPACE_IDLE_TIMEOUT", ConversationWorkspaceIdleTTL); ttl > 0 {
 		return ttl
 	}
 	return ConversationWorkspaceIdleTTL
@@ -340,7 +340,7 @@ func (e *Engine) ensureConversationWorkspace(ctx context.Context, id, token stri
 			}
 			return e.repo.RestoreCheckpointWorkspaceBinding(id, token, e.workspaceHost, e.sandboxes.Root(), time.Now().UTC())
 		}
-		// An empty or .agentflow-only directory created before restoration
+		// An empty or .museloop-only directory created before restoration
 		// holds no user files; release the sandbox bound to its old inode so
 		// restoreConversationCheckpoint can atomically replace it.
 		if err = e.releaseRunEnvironment(id, false); err != nil {

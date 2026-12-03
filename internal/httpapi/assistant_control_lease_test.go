@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func mainBotControlFixture(t *testing.T, saved bool, operation string) (http.Handler, *AgentToolSession, *engine.Engine, domain.Run, string) {
@@ -80,7 +80,7 @@ func mainBotControlFixture(t *testing.T, saved bool, operation string) (http.Han
 
 func callMainBotControl(t *testing.T, handler http.Handler, session *AgentToolSession, runID, operation string, ctx context.Context) (bool, string) {
 	t.Helper()
-	raw, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": "agentflow__runs_" + operation, "arguments": map[string]any{"path": map[string]any{"id": runID}, "body": map[string]any{"nodeId": "step"}}}})
+	raw, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": "museloop__runs_" + operation, "arguments": map[string]any{"path": map[string]any{"id": runID}, "body": map[string]any{"nodeId": "step"}}}})
 	req := httptest.NewRequest("POST", "/internal/agent-tools/"+session.Token+"/mcp", bytes.NewReader(raw)).WithContext(ctx)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)

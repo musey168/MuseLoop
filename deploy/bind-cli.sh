@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AgentFlow 绑定本机 CLI（bind-cli）。
+# MuseLoop 绑定本机 CLI（bind-cli）。
 #
 # 在你的本地机器或 CVM 上执行，把这台机器的 Codex / Claude Code CLI
 # 接入平台：角色绑定这台「执行器」后，任务会路由到本机 CLI 执行，
@@ -12,11 +12,11 @@
 # 可选参数：
 #   --name <名称>          机器显示名（默认主机名）
 #   --concurrency <N>      最大并发任务数（默认 1）
-#   --workspace <目录>     工作区根目录（绝对路径，默认 ~/.agentflow-runner/workspace）
+#   --workspace <目录>     工作区根目录（绝对路径，默认 ~/.museloop-runner/workspace）
 #   --bin-dir <目录>       二进制安装目录（默认 ~/.local/bin）
-#   --from <文件>          使用本地已编译的 agentflow-runner 二进制
+#   --from <文件>          使用本地已编译的 museloop-runner 二进制
 #   --download-url <URL>   从指定 URL 下载二进制（含 {os} {arch} 占位符）
-#   --source <目录>        平台未分发二进制时，从本地 AgentFlow 源码构建（需要 Go）
+#   --source <目录>        平台未分发二进制时，从本地 MuseLoop 源码构建（需要 Go）
 #   --service              安装常驻服务。macOS 用 launchd；Linux 有 systemd 时用用户服务，
 #                          没有用户会话时会先拉起 systemd 用户实例。没有 systemd 时改为后台运行。
 #   --no-start             只安装配置，不立即启动
@@ -24,8 +24,8 @@
 #   --upgrade              原地升级已绑定的 runner，保留配置、机器绑定和工作区
 #   --uninstall            卸载：通知平台注销机器、停止服务、删除 Runner 安装目录
 #
-# 默认直接从平台下载对应 OS/架构的二进制（由服务端 /runners/agentflow-runner 分发）。
-# 脚本安装 agentflow-runner 和 Gate MCP helper、写配置并启动
+# 默认直接从平台下载对应 OS/架构的二进制（由服务端 /runners/museloop-runner 分发）。
+# 脚本安装 museloop-runner 和 Gate MCP helper、写配置并启动
 # daemon。Runner 仅主动连接平台，不开放任何入站端口。
 
 set -euo pipefail
@@ -270,13 +270,13 @@ remove_background_reboot_hook() {
   command -v crontab >/dev/null 2>&1 || return 0
   local filtered
   if ! read_user_crontab; then
-    warn "读取 crontab 失败（${CRONTAB_ERROR}），未改动 crontab；如有 # agentflow-runner 开机项请手动删除"
+    warn "读取 crontab 失败（${CRONTAB_ERROR}），未改动 crontab；如有 # museloop-runner 开机项请手动删除"
     return 0
   fi
-  [[ "$CRONTAB_CURRENT" == *"# agentflow-runner"* ]] || return 0
-  filtered="$(printf '%s\n' "$CRONTAB_CURRENT" | grep -v '# agentflow-runner' || true)"
+  [[ "$CRONTAB_CURRENT" == *"# museloop-runner"* ]] || return 0
+  filtered="$(printf '%s\n' "$CRONTAB_CURRENT" | grep -v '# museloop-runner' || true)"
   printf '%s\n' "$filtered" | crontab - >/dev/null 2>&1 ||
-    warn "写回 crontab 失败，请手动删除 # agentflow-runner 开机项"
+    warn "写回 crontab 失败，请手动删除 # museloop-runner 开机项"
 }
 
 install_background_reboot_hook() {
@@ -287,10 +287,10 @@ install_background_reboot_hook() {
     warn "读取 crontab 失败（${CRONTAB_ERROR}），为免覆盖已有定时任务，未安装开机自启；runner 本次仍在后台运行"
     return 0
   fi
-  entry="@reboot ${BACKGROUND_SCRIPT} >> ${RUNNER_HOME}/runner.log 2>&1 # agentflow-runner"
+  entry="@reboot ${BACKGROUND_SCRIPT} >> ${RUNNER_HOME}/runner.log 2>&1 # museloop-runner"
   {
     if [[ -n "$CRONTAB_CURRENT" ]]; then
-      printf '%s\n' "$CRONTAB_CURRENT" | grep -v '# agentflow-runner' || true
+      printf '%s\n' "$CRONTAB_CURRENT" | grep -v '# museloop-runner' || true
     fi
     printf '%s\n' "$entry"
   } | crontab - >/dev/null 2>&1 ||
@@ -321,7 +321,7 @@ start_background_runner() {
     echo 'child=0'
     echo 'trap '\''if [[ "$child" != 0 ]]; then kill "$child" 2>/dev/null || true; fi; exit 0'\'' TERM INT'
     echo "export PATH=$(shell_quote "$USER_PATH")"
-    echo "export AGENTFLOW_GATE_MCP_BINARY=$(shell_quote "$GATE_BINARY_PATTERN")"
+    echo "export MUSELOOP_GATE_MCP_BINARY=$(shell_quote "$GATE_BINARY_PATTERN")"
     echo 'while true; do'
     printf '  %s' "$(shell_quote "$BINARY")"
     for arg in "${RUN_ARGS[@]}"; do
@@ -401,13 +401,13 @@ macos_runner_arches() {
   printf '%s\n' "${arches:-$ARCH}"
 }
 
-RUNNER_HOME="${HOME}/.agentflow-runner"
+RUNNER_HOME="${HOME}/.museloop-runner"
 ENV_FILE="${RUNNER_HOME}/env"
 STATE_FILE="${RUNNER_HOME}/state.json"
-BINARY="${BIN_DIR}/agentflow-runner"
-GATE_BINARY_PATTERN="${BIN_DIR}/agentflow-gate-mcp-{os}-{arch}"
-PLIST="${HOME}/Library/LaunchAgents/com.agentflow.runner.plist"
-UNIT="${HOME}/.config/systemd/user/agentflow-runner.service"
+BINARY="${BIN_DIR}/museloop-runner"
+GATE_BINARY_PATTERN="${BIN_DIR}/museloop-gate-mcp-{os}-{arch}"
+PLIST="${HOME}/Library/LaunchAgents/com.museloop.runner.plist"
+UNIT="${HOME}/.config/systemd/user/museloop-runner.service"
 BACKGROUND_SCRIPT="${RUNNER_HOME}/run-service.sh"
 BACKGROUND_PID="${RUNNER_HOME}/service.pid"
 
@@ -417,7 +417,7 @@ fi
 
 # ---------- 卸载 ----------
 if [[ "$UNINSTALL" == "1" ]]; then
-  info "停止并移除 agentflow-runner..."
+  info "停止并移除 museloop-runner..."
 
   # 先停止 daemon，避免注销 API 返回后存活进程立即用 bootstrap token
   # 重新注册；state/env 暂时保留，供下面的注销请求使用。
@@ -426,9 +426,9 @@ if [[ "$UNINSTALL" == "1" ]]; then
   else
     stop_background_runner
     ensure_systemd_user_bus quiet || true
-    systemctl --user stop agentflow-runner.service >/dev/null 2>&1 || true
+    systemctl --user stop museloop-runner.service >/dev/null 2>&1 || true
   fi
-  pkill -f 'agentflow-runner -server' >/dev/null 2>&1 || true
+  pkill -f 'museloop-runner -server' >/dev/null 2>&1 || true
 
   # 先从 state.json 读取 server URL 和 session token，直接调 API 注销机器。
   # 这样不依赖 daemon 二进制版本：即使 daemon 是旧版（没有主动注销逻辑），
@@ -439,7 +439,7 @@ if [[ "$UNINSTALL" == "1" ]]; then
     if [[ -n "$SESSION_TOKEN" ]]; then
       # 从 env 文件读取 server URL（state.json 里可能没有 serverUrl）
       if [[ -z "$SERVER_FROM_STATE" ]] && [[ -f "$ENV_FILE" ]]; then
-        SERVER_FROM_STATE=$(sed -n 's/^AGENTFLOW_SERVER_URL=//p' "$ENV_FILE" 2>/dev/null | head -1 || true)
+        SERVER_FROM_STATE=$(sed -n 's/^MUSELOOP_SERVER_URL=//p' "$ENV_FILE" 2>/dev/null | head -1 || true)
       fi
       if [[ -n "$SERVER_FROM_STATE" ]]; then
         info "通知平台注销机器..."
@@ -467,17 +467,17 @@ if [[ "$UNINSTALL" == "1" ]]; then
     fi
     if [[ -f "$UNIT" ]]; then
       ensure_systemd_user_bus quiet || true
-      systemctl --user disable --now agentflow-runner.service >/dev/null 2>&1 || true
+      systemctl --user disable --now museloop-runner.service >/dev/null 2>&1 || true
       rm -f "$UNIT"
       systemctl --user daemon-reload >/dev/null 2>&1 || true
       info "已移除 systemd 服务"
     fi
   fi
   rm -f "$BINARY"
-  rm -f "${BIN_DIR}"/agentflow-gate-mcp-darwin-amd64 \
-    "${BIN_DIR}"/agentflow-gate-mcp-darwin-arm64 \
-    "${BIN_DIR}"/agentflow-gate-mcp-linux-amd64 \
-    "${BIN_DIR}"/agentflow-gate-mcp-linux-arm64
+  rm -f "${BIN_DIR}"/museloop-gate-mcp-darwin-amd64 \
+    "${BIN_DIR}"/museloop-gate-mcp-darwin-arm64 \
+    "${BIN_DIR}"/museloop-gate-mcp-linux-amd64 \
+    "${BIN_DIR}"/museloop-gate-mcp-linux-arm64
   rm -rf "$RUNNER_HOME"
   info "已删除二进制 ${BINARY}"
   info "已删除配置目录 ${RUNNER_HOME}"
@@ -488,7 +488,7 @@ fi
 if [[ "$UPGRADE" == "1" ]]; then
   [[ -f "$ENV_FILE" && -f "$STATE_FILE" && -f "$BINARY" ]] || fail "未发现完整的 runner 安装，无法原地升级"
   if [[ -z "$SERVER" ]]; then
-    SERVER=$(sed -n 's/^AGENTFLOW_SERVER_URL=//p' "$ENV_FILE" | head -1)
+    SERVER=$(sed -n 's/^MUSELOOP_SERVER_URL=//p' "$ENV_FILE" | head -1)
   fi
 else
   [[ -n "$TOKEN" ]] || fail "必须提供 --token（执行器绑定码，或管理员下发的接入令牌）"
@@ -537,9 +537,9 @@ find_chromium() {
   done
   return 1
 }
-case "$(printf '%s' "${AGENTFLOW_BROWSER:-}" | tr '[:upper:]' '[:lower:]')" in
+case "$(printf '%s' "${MUSELOOP_BROWSER:-}" | tr '[:upper:]' '[:lower:]')" in
   off|0|false|no)
-    info "AGENTFLOW_BROWSER=${AGENTFLOW_BROWSER}，跳过 Agent 浏览器检测"
+    info "MUSELOOP_BROWSER=${MUSELOOP_BROWSER}，跳过 Agent 浏览器检测"
     ;;
   *)
     info "检测 Agent 浏览器..."
@@ -569,14 +569,14 @@ download_runner_binary() {
     url="${DOWNLOAD_URL//\{os\}/$target_os}"
     url="${url//\{arch\}/$ARCH}"
   else
-    url="${SERVER}/runners/agentflow-runner?os=${target_os}&arch=${ARCH}"
+    url="${SERVER}/runners/museloop-runner?os=${target_os}&arch=${ARCH}"
   fi
-  info "从 ${url} 下载 agentflow-runner（${target_os}/${ARCH}）..."
+  info "从 ${url} 下载 museloop-runner（${target_os}/${ARCH}）..."
   curl -fsSL "$url" -o "$TEMP_BINARY" && [[ -s "$TEMP_BINARY" ]]
 }
 
 build_runner_binary() {
-  local target_os="$1" source="$2" command="${3:-agentflow-runner}" output="$TEMP_BINARY"
+  local target_os="$1" source="$2" command="${3:-museloop-runner}" output="$TEMP_BINARY"
   [[ "$output" == /* ]] || output="$PWD/$output"
   info "从源码 ${source} 构建 ${command}（${target_os}/${ARCH}）..."
   (cd "$source" && CGO_ENABLED=0 GOOS="$target_os" GOARCH="$ARCH" go build -o "$output" "./cmd/$command")
@@ -591,7 +591,7 @@ publish_runner_binary() {
 
 stage_runner_binary() {
   mkdir -p "$BIN_DIR"
-  TEMP_BINARY=$(mktemp "${BIN_DIR}/.agentflow-runner.XXXXXX")
+  TEMP_BINARY=$(mktemp "${BIN_DIR}/.museloop-runner.XXXXXX")
   if [[ -n "$LOCAL_BINARY" ]]; then
     [[ -f "$LOCAL_BINARY" ]] || fail "本地二进制不存在: $LOCAL_BINARY"
     cp "$LOCAL_BINARY" "$TEMP_BINARY"
@@ -605,11 +605,11 @@ stage_runner_binary() {
       # 平台未配置分发：回退到本地源码构建（--source 或当前目录为源码 checkout）。
       AUTO_UPDATE=0
       RUNNER_BUILD_SOURCE="${SOURCE_DIR:-$PWD}"
-      if [[ ! -d "$RUNNER_BUILD_SOURCE/cmd/agentflow-runner" ]]; then
+      if [[ ! -d "$RUNNER_BUILD_SOURCE/cmd/museloop-runner" ]]; then
         fail "平台未提供二进制且未找到源码。解决方式任选其一：
-  1) 平台管理员设置 AGENTFLOW_SOURCE_ROOT（源码目录）或 AGENTFLOW_RUNNER_BINARY（预编译产物）后重启服务
-  2) 本命令追加 --source <AgentFlow 源码目录>（需要本机安装 Go）
-  3) 本命令追加 --from <已编译的 agentflow-runner 二进制路径>"
+  1) 平台管理员设置 MUSELOOP_SOURCE_ROOT（源码目录）或 MUSELOOP_RUNNER_BINARY（预编译产物）后重启服务
+  2) 本命令追加 --source <MuseLoop 源码目录>（需要本机安装 Go）
+  3) 本命令追加 --from <已编译的 museloop-runner 二进制路径>"
       fi
       command -v go >/dev/null 2>&1 || fail "本机未安装 Go，无法从源码构建；请使用 --from 提供二进制"
       build_runner_binary "$OS" "$RUNNER_BUILD_SOURCE" \
@@ -637,17 +637,17 @@ install_gate_binary() {
   target="${GATE_BINARY_PATTERN//\{os\}/$target_os}"
   target="${target//\{arch\}/$target_arch}"
   info "从 ${SERVER} 下载 Gate MCP（${target_os}/${target_arch}）..."
-  TEMP_BINARY=$(mktemp "${BIN_DIR}/.agentflow-gate-mcp.XXXXXX")
-  if curl -fsSL "${SERVER}/runners/agentflow-gate-mcp?os=${target_os}&arch=${target_arch}" -o "$TEMP_BINARY" &&
+  TEMP_BINARY=$(mktemp "${BIN_DIR}/.museloop-gate-mcp.XXXXXX")
+  if curl -fsSL "${SERVER}/runners/museloop-gate-mcp?os=${target_os}&arch=${target_arch}" -o "$TEMP_BINARY" &&
      [[ -s "$TEMP_BINARY" ]]; then
     publish_runner_binary "$target"
     return
   fi
-  if [[ ! -d "$src/cmd/agentflow-gate-mcp" ]]; then
+  if [[ ! -d "$src/cmd/museloop-gate-mcp" ]]; then
     error="平台未提供 Gate MCP ${target_os}/${target_arch} 二进制，且未找到本地源码"
   elif ! command -v go >/dev/null 2>&1; then
-    error="本机未安装 Go，无法构建 Gate MCP；请让平台配置 AGENTFLOW_GATE_MCP_BINARY"
-  elif build_runner_binary "$target_os" "$src" agentflow-gate-mcp && [[ -s "$TEMP_BINARY" ]]; then
+    error="本机未安装 Go，无法构建 Gate MCP；请让平台配置 MUSELOOP_GATE_MCP_BINARY"
+  elif build_runner_binary "$target_os" "$src" museloop-gate-mcp && [[ -s "$TEMP_BINARY" ]]; then
     publish_runner_binary "$target"
     return
   else
@@ -687,15 +687,15 @@ if [[ "$UPGRADE" == "1" ]]; then
       fi
     fi
     # 旧版本写入的容器 helper 路径不再使用。
-    if /usr/bin/plutil -type EnvironmentVariables.AGENTFLOW_RUNNER_BINARY "$PLIST" >/dev/null 2>&1; then
-      /usr/bin/plutil -remove EnvironmentVariables.AGENTFLOW_RUNNER_BINARY "$PLIST"
+    if /usr/bin/plutil -type EnvironmentVariables.MUSELOOP_RUNNER_BINARY "$PLIST" >/dev/null 2>&1; then
+      /usr/bin/plutil -remove EnvironmentVariables.MUSELOOP_RUNNER_BINARY "$PLIST"
     fi
     launchctl unload "$PLIST"
     launchctl load "$PLIST"
     info "已原地升级并重启 launchd 服务；机器绑定和工作区保持不变"
   elif [[ "$OS" == "linux" && -f "$UNIT" ]] && linux_has_systemd; then
     require_systemd_user_bus
-    systemctl --user restart agentflow-runner.service
+    systemctl --user restart museloop-runner.service
     info "已原地升级并重启 systemd 服务；机器绑定和工作区保持不变"
   elif [[ "$OS" == "linux" && -x "$BACKGROUND_SCRIPT" ]]; then
     restart_background_runner
@@ -709,18 +709,18 @@ fi
 mkdir -p "$RUNNER_HOME" "${WORKSPACE_ROOT:-$RUNNER_HOME/workspace}"
 chmod 700 "$RUNNER_HOME"
 cat > "$ENV_FILE" <<EOF
-AGENTFLOW_SERVER_URL=${SERVER}
-AGENTFLOW_RUNNER_BOOTSTRAP_TOKEN=${TOKEN}
-AGENTFLOW_RUNNER_NAME=${NAME:-$(hostname)}
-AGENTFLOW_RUNNER_CONCURRENCY=${CONCURRENCY}
-AGENTFLOW_GATE_MCP_BINARY=${GATE_BINARY_PATTERN}
+MUSELOOP_SERVER_URL=${SERVER}
+MUSELOOP_RUNNER_BOOTSTRAP_TOKEN=${TOKEN}
+MUSELOOP_RUNNER_NAME=${NAME:-$(hostname)}
+MUSELOOP_RUNNER_CONCURRENCY=${CONCURRENCY}
+MUSELOOP_GATE_MCP_BINARY=${GATE_BINARY_PATTERN}
 EOF
 if [[ -n "$WORKSPACE_ROOT" ]]; then
-  printf 'AGENTFLOW_RUNNER_WORKSPACE=%s\n' "$WORKSPACE_ROOT" >> "$ENV_FILE"
+  printf 'MUSELOOP_RUNNER_WORKSPACE=%s\n' "$WORKSPACE_ROOT" >> "$ENV_FILE"
 fi
 chmod 600 "$ENV_FILE"
 info "配置已写入 ${ENV_FILE}（权限 600）"
-export AGENTFLOW_GATE_MCP_BINARY="$GATE_BINARY_PATTERN"
+export MUSELOOP_GATE_MCP_BINARY="$GATE_BINARY_PATTERN"
 
 # ---------- 3. 注册 / 启动 ----------
 RUN_ARGS=(-server "$SERVER" -token "$TOKEN" -name "${NAME:-$(hostname)}" -concurrency "$CONCURRENCY" -state "$STATE_FILE")
@@ -755,7 +755,7 @@ elif [[ "$INSTALL_SERVICE" == "1" ]]; then
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>Label</key><string>com.agentflow.runner</string>
+  <key>Label</key><string>com.museloop.runner</string>
   <key>ProgramArguments</key><array>
     <string>$(xml_escape "$BINARY")</string>
 EOF
@@ -764,7 +764,7 @@ EOF
   </array>
   <key>EnvironmentVariables</key><dict>
     <key>PATH</key><string>$(xml_escape "$USER_PATH")</string>
-    <key>AGENTFLOW_GATE_MCP_BINARY</key><string>$(xml_escape "$GATE_BINARY_PATTERN")</string>
+    <key>MUSELOOP_GATE_MCP_BINARY</key><string>$(xml_escape "$GATE_BINARY_PATTERN")</string>
   </dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
@@ -779,12 +779,12 @@ EOF
     mkdir -p "$(dirname "$UNIT")"
     {
       echo "[Unit]"
-      echo "Description=AgentFlow CLI Runner"
+      echo "Description=MuseLoop CLI Runner"
       echo "After=network-online.target"
       echo ""
       echo "[Service]"
       echo "Environment=PATH=${USER_PATH}"
-      echo "Environment=AGENTFLOW_GATE_MCP_BINARY=${GATE_BINARY_PATTERN}"
+      echo "Environment=MUSELOOP_GATE_MCP_BINARY=${GATE_BINARY_PATTERN}"
       printf 'ExecStart=%s' "$(systemd_exec_arg "$BINARY")"
       for arg in "${RUN_ARGS[@]}"; do printf ' %s' "$(systemd_exec_arg "$arg")"; done
       echo ""
@@ -796,14 +796,14 @@ EOF
     } > "$UNIT"
     require_systemd_user_bus
     systemctl --user daemon-reload
-    systemctl --user enable agentflow-runner.service
-    systemctl --user restart agentflow-runner.service
-    info "systemd 服务已安装并启动（journalctl --user -u agentflow-runner -f 查看日志）"
+    systemctl --user enable museloop-runner.service
+    systemctl --user restart museloop-runner.service
+    info "systemd 服务已安装并启动（journalctl --user -u museloop-runner -f 查看日志）"
   else
     start_background_runner
   fi
   info "卸载方式：curl -fsSL $(shell_quote "${SERVER}/runners/install.sh") | bash -s -- --uninstall"
 else
-  info "前台启动 agentflow-runner（Ctrl+C 停止；常驻请加 --service）..."
+  info "前台启动 museloop-runner（Ctrl+C 停止；常驻请加 --service）..."
   exec "${RUNNER_LAUNCH[@]}" "${RUN_ARGS[@]}"
 fi

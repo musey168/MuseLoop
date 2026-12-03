@@ -3,9 +3,9 @@ package repo
 import (
 	"time"
 
-	"agentflow/internal/apperr"
-	"agentflow/internal/domain"
 	"gorm.io/gorm"
+	"museloop/internal/apperr"
+	"museloop/internal/domain"
 )
 
 // SetRunnerLoginModels saves the owner's account catalog independently of the

@@ -1,17 +1,17 @@
 package engine
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/knowledge"
-	"agentflow/internal/repo"
 	"context"
 	"fmt"
+	"museloop/internal/domain"
+	"museloop/internal/knowledge"
+	"museloop/internal/repo"
 	"sort"
 	"strings"
 	"time"
 )
 
-// platformMCPServer materializes the reserved agentflow-platform MCP
+// platformMCPServer materializes the reserved museloop-platform MCP
 // definition. The token stays in memory (env-only) and travels with the run's
 // asset bundle the same way any other HTTP MCP header does. Without a
 // configured base the URL is path-only: execution machines rebase it onto
@@ -136,7 +136,7 @@ func (e *Engine) resolveAssets(agent domain.AgentDefinition, projectID, workflow
 		}
 	}
 	// 平台 MCP 是角色级独立开关（不进 mcpServers 列表）：开启即注入
-	// agentflow-platform，让本次调用拿到平台侧操作工具。
+	// museloop-platform，让本次调用拿到平台侧操作工具。
 	if agent.PlatformMCP {
 		bundle.MCPServers = append(bundle.MCPServers, e.platformMCPServer())
 	}

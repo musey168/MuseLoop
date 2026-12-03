@@ -25,7 +25,7 @@ func codexTestTurn(t *testing.T, resume bool) (assistantCLIInvocation, *bufio.Re
 	t.Helper()
 	root := t.TempDir()
 	config := filepath.Join(root, "mcp.json")
-	if err := os.WriteFile(config, []byte(`{"mcpServers":{"agentflow_session":{"url":"http://gateway/mcp"}}}`), 0o600); err != nil {
+	if err := os.WriteFile(config, []byte(`{"mcpServers":{"museloop_session":{"url":"http://gateway/mcp"}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if resume {
@@ -100,7 +100,7 @@ func TestCodexAppServerTurn(t *testing.T) {
 		t.Fatalf("argv: %v", argv)
 	}
 	joined := strings.Join(argv, " ")
-	for _, want := range []string{`model_reasoning_effort="high"`, "features.shell_tool=false", "features.view_image=false", "features.goals=false", "features.hooks=true", "hooks.PreToolUse=", `mcp_servers.agentflow_session.url="http://gateway/mcp"`} {
+	for _, want := range []string{`model_reasoning_effort="high"`, "features.shell_tool=false", "features.view_image=false", "features.goals=false", "features.hooks=true", "hooks.PreToolUse=", `mcp_servers.museloop_session.url="http://gateway/mcp"`} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("missing %s in %v", want, argv)
 		}
@@ -148,8 +148,8 @@ func TestCodexAppServerTurn(t *testing.T) {
 		`{"method":"item/reasoning/summaryTextDelta","params":{"itemId":"r1","summaryIndex":0,"delta":"想"}}`,
 		`{"method":"item/reasoning/summaryTextDelta","params":{"itemId":"r1","summaryIndex":0,"delta":"一想"}}`,
 		`{"method":"item/completed","params":{"item":{"type":"reasoning","id":"r1","summary":["想一想"]}}}`,
-		`{"method":"item/started","params":{"item":{"type":"mcpToolCall","id":"m1","server":"agentflow","tool":"read_secret","arguments":{"k":1},"status":"inProgress"}}}`,
-		`{"method":"item/completed","params":{"item":{"type":"mcpToolCall","id":"m1","server":"agentflow","tool":"read_secret","arguments":{"k":1},"status":"completed","error":null}}}`,
+		`{"method":"item/started","params":{"item":{"type":"mcpToolCall","id":"m1","server":"museloop","tool":"read_secret","arguments":{"k":1},"status":"inProgress"}}}`,
+		`{"method":"item/completed","params":{"item":{"type":"mcpToolCall","id":"m1","server":"museloop","tool":"read_secret","arguments":{"k":1},"status":"completed","error":null}}}`,
 		`{"method":"item/agentMessage/delta","params":{"itemId":"a1","delta":"暗号"}}`,
 		`{"method":"item/agentMessage/delta","params":{"itemId":"a1","delta":"是 42"}}`,
 		`{"method":"item/completed","params":{"item":{"type":"agentMessage","id":"a1","text":"暗号是 42"}}}`,

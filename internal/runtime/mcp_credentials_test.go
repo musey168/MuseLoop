@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func credentialServer(name, kind string, headers map[string]string) domain.MCPServerDefinition {

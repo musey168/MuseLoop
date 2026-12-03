@@ -1,11 +1,11 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"bytes"
 	"errors"
 	"fmt"
 	"io"
+	"museloop/internal/domain"
 	"os"
 	"testing"
 	"time"
@@ -147,7 +147,7 @@ func TestWorkspaceCheckpointSmallStreamReplacesInlineArchive(t *testing.T) {
 }
 
 func TestMySQLWorkspaceCheckpointChunks(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	if dsn == "" {
 		t.Skip("isolated Docker MySQL required")
 	}
@@ -226,7 +226,7 @@ func checkpointBackoffTest(t *testing.T, s *Store, other *RunsRepo) {
 	}
 }
 func TestMySQLWorkspaceCheckpointSharedBackoff(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	if dsn == "" {
 		t.Skip("isolated Docker MySQL required")
 	}

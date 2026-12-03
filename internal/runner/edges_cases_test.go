@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestSearchWorkspaceResultsLimitsAndCancellation(t *testing.T) {
@@ -206,11 +206,11 @@ func TestAlignIntegrateAndOutputErrors(t *testing.T) {
 		t.Fatal("invalid archived output accepted")
 	}
 	workspace := t.TempDir()
-	target := filepath.Join(workspace, ".agentflow", "inputs", "value")
+	target := filepath.Join(workspace, ".museloop", "inputs", "value")
 	if err := os.MkdirAll(target, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeInputFile(workspace, domain.RunnerInputFile{Path: ".agentflow/inputs/value", Content: "x"}); err == nil {
+	if err := writeInputFile(workspace, domain.RunnerInputFile{Path: ".museloop/inputs/value", Content: "x"}); err == nil {
 		t.Fatal("directory input target accepted")
 	}
 	if err := writeInputFile(workspace, domain.RunnerInputFile{Path: "../unsafe", Content: "x"}); err == nil {

@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"agentflow/internal/domain"
 	"archive/tar"
 	"bytes"
 	"context"
@@ -10,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"io"
+	"museloop/internal/domain"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -68,7 +68,7 @@ func TestWorkspaceCheckpointStreamPreservesGitAndLargeArtifacts(t *testing.T) {
 	write("repo/ignored-report.txt", "ignored but must survive\n")
 	write("repo/vendor/local-patch.php", "preserve dependency edits\n")
 	write("repo/.zvec-grep/index", "rebuildable cache\n")
-	write(".agentflow/auth/token", "excluded\n")
+	write(".museloop/auth/token", "excluded\n")
 	report, err := os.Create(filepath.Join(root, "large-report.bin"))
 	if err != nil {
 		t.Fatal(err)
@@ -116,7 +116,7 @@ func TestWorkspaceCheckpointStreamPreservesGitAndLargeArtifacts(t *testing.T) {
 	if stat, err := os.Stat(filepath.Join(destination, "large-report.bin")); err != nil || stat.Size() != 270<<20 {
 		t.Fatal("large expanded report lost", err)
 	}
-	for _, path := range []string{".agentflow", "repo/.zvec-grep"} {
+	for _, path := range []string{".museloop", "repo/.zvec-grep"} {
 		if _, err := os.Stat(filepath.Join(destination, path)); !os.IsNotExist(err) {
 			t.Fatal("cache or credentials restored", path)
 		}
@@ -224,21 +224,21 @@ func TestRemoveCheckpointFileStaysInTempDir(t *testing.T) {
 	for _, base := range []string{
 		"..",
 		"../etc/passwd",
-		"agentflow-checkpoint-../x",
-		"agentflow-checkpoint-",
-		"agentflow-checkpoint-foo/bar",
+		"museloop-checkpoint-../x",
+		"museloop-checkpoint-",
+		"museloop-checkpoint-foo/bar",
 		"passwd",
 	} {
 		if checkpointTempBase(base) {
 			t.Fatalf("accepted checkpoint name %q", base)
 		}
 	}
-	if !checkpointTempBase("agentflow-checkpoint-abc123") {
+	if !checkpointTempBase("museloop-checkpoint-abc123") {
 		t.Fatal("rejected generated checkpoint name")
 	}
 
 	outside := t.TempDir()
-	base := "agentflow-checkpoint-outside"
+	base := "museloop-checkpoint-outside"
 	outsidePath := filepath.Join(outside, base)
 	created, err := os.Create(outsidePath)
 	if err != nil {
@@ -259,7 +259,7 @@ func TestRemoveCheckpointFileStaysInTempDir(t *testing.T) {
 		t.Fatal("checkpoint cleanup removed a file outside the temp directory", err)
 	}
 
-	temp, err := os.CreateTemp("", "agentflow-checkpoint-")
+	temp, err := os.CreateTemp("", "museloop-checkpoint-")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestTailAtRuneBoundaryKeepsShortInputUnchanged(t *testing.T) {

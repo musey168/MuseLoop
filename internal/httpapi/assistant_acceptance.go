@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 
 	mysqldriver "github.com/go-sql-driver/mysql"
 )

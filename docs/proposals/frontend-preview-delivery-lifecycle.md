@@ -1,4 +1,4 @@
-# AgentFlow 前端预览与交付物生命周期方案
+# MuseLoop 前端预览与交付物生命周期方案
 
 > 状态：待评审  
 > 基线：`master@4ee2db5`（2026-09-19）  
@@ -7,7 +7,7 @@
 
 ## 1. 背景
 
-当前 AgentFlow 已支持在 Run 详情中通过内嵌 VS Code 浏览运行工作区，但成功交付后会立即清理工作区。这个行为对后端任务合理；对前端任务而言，如果预览依赖工作区和开发服务器继续存在，成功后预览也会一起消失。反过来，如果为了预览长期保留 workspace，又会把源码、`.git`、依赖、缓存、CLI Home 和 Docker writable layer 一起保留，磁盘成本不可控。
+当前 MuseLoop 已支持在 Run 详情中通过内嵌 VS Code 浏览运行工作区，但成功交付后会立即清理工作区。这个行为对后端任务合理；对前端任务而言，如果预览依赖工作区和开发服务器继续存在，成功后预览也会一起消失。反过来，如果为了预览长期保留 workspace，又会把源码、`.git`、依赖、缓存、CLI Home 和 Docker writable layer 一起保留，磁盘成本不可控。
 
 正确的抽象不是“前端 Run 不清理 workspace”，而是：
 
@@ -67,7 +67,7 @@
 
 1. 成功 Run 仍能及时删除 workspace 和开发 sandbox。
 2. 纯静态前端交付后可以长期或按 TTL 预览。
-3. 预览内容和 AgentFlow 主站隔离，不能读取平台 Cookie、LocalStorage 或调用平台 API。
+3. 预览内容和 MuseLoop 主站隔离，不能读取平台 Cookie、LocalStorage 或调用平台 API。
 4. 本地执行和 Runner 执行使用同一种 Preview 元数据与存储协议。
 5. 预览生成失败默认不改变业务交付结果，但必须可见；工作流可显式配置为必需。
 6. 预览有容量、文件数、TTL、闲置停止、按项目配额和审计。
@@ -79,7 +79,7 @@
 - MVP 不扫描监听端口并选择“最大的端口”。
 - MVP 不把完整 workspace 打包成预览。
 - MVP 不直接把容器 IP 暴露给浏览器。
-- MVP 不在 AgentFlow 主站同源路径下执行不可信 HTML。
+- MVP 不在 MuseLoop 主站同源路径下执行不可信 HTML。
 - MVP 不支持永久运行的预览容器。
 - MVP 不把 Docker 本地 image 当作跨机器的长期交付资产。
 
@@ -268,7 +268,7 @@ type PreviewStore interface {
 
 1. `DBPreviewStore`
    - tar.zst 存在 MySQL `preview_blobs`，按 SHA-256 去重。
-   - 任意 API 实例按请求从库中取出成员，不依赖本机目录或 `AGENTFLOW_PREVIEW_ROOT`。
+   - 任意 API 实例按请求从库中取出成员，不依赖本机目录或 `MUSELOOP_PREVIEW_ROOT`。
 2. COS/S3 PreviewStore
    - 后续生产可选。
    - 支持分段上传、服务端加密和生命周期规则。
@@ -383,7 +383,7 @@ Runner 离线时，preview 显示“等待执行机器上线”。超过 finaliz
 https://loopforge.example.com/preview/<session-token>/
 ```
 
-不要再引入 `AGENTFLOW_PREVIEW_ENABLED`、`AGENTFLOW_PREVIEW_ROOT`、`AGENTFLOW_PREVIEW_BASE_DOMAIN`。预览默认开启；静态包进 MySQL；`AGENTFLOW_PREVIEW_PUBLIC_URL` 只覆盖对外 origin（例如反代后的 `https://loopforge.example.com`）。
+不要再引入 `MUSELOOP_PREVIEW_ENABLED`、`MUSELOOP_PREVIEW_ROOT`、`MUSELOOP_PREVIEW_BASE_DOMAIN`。预览默认开启；静态包进 MySQL；`MUSELOOP_PREVIEW_PUBLIC_URL` 只覆盖对外 origin（例如反代后的 `https://loopforge.example.com`）。
 
 预览 HTML 仍是不可信内容。用短期 token、CSP `sandbox` + `connect-src`、以及运行时拦截 fetch/XHR 来约束它能访问的后端。主站 API 不在预览 token 路径下。
 
@@ -418,7 +418,7 @@ Studio 调用 `POST /api/runs/:id/preview/session`。服务端验证用户对 Ru
 
 - 禁止目录列表。
 - 精确 MIME 类型，并设置 `X-Content-Type-Options: nosniff`。
-- HTML 只允许配置的 AgentFlow 主站 `frame-ancestors`。
+- HTML 只允许配置的 MuseLoop 主站 `frame-ancestors`。
 - 静态 hash 资源可 immutable cache，HTML 使用 no-cache。
 - `SPAFallback=true` 时，未命中文件且 Accept 包含 HTML 才回退 index。
 - 在 `</head>` 前注入 history 垫片：SPA 路由按 `/` 写入的地址会被收回 `/preview/<token>/` 下。网关扫描预览包，只有用到 `pushState`/`replaceState` 的包才在启动时把地址临时换成去掉前缀的路径，直到路由第一次写 history 或注册 `popstate` 监听（兜底为 load 后 10 秒）；前进后退时只在事件分发期间去掉前缀。没有路由的包地址始终带前缀。
@@ -640,7 +640,7 @@ preview.deleted
 
 - 增加 `PreviewContract`、`run_previews`、`preview_blobs`、Repo CRUD。
 - 实现 MySQL `PreviewStore`，不要本机目录开关。
-- 预览默认开启，不增加 `AGENTFLOW_PREVIEW_ENABLED`。
+- 预览默认开启，不增加 `MUSELOOP_PREVIEW_ENABLED`。
 - 无契约时不改当前 cleanup 行为。
 
 ### Phase 1：静态预览 MVP
@@ -739,7 +739,7 @@ internal/runner/preview_archive.go
 ### 23.4 Gateway 安全
 
 - Preview 与主站 origin 不同。
-- 预览脚本无法调用 AgentFlow API。
+- 预览脚本无法调用 MuseLoop API。
 - session token 过期、撤销、猜测失败。
 - 无目录列表、无 symlink 逃逸。
 - MIME、nosniff、CSP、frame-ancestors、Referrer-Policy。

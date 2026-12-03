@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func borrowsConversationWorkspace(run domain.Run) bool {

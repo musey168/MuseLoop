@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestRunMRTextPrefersMRBodyOverPatch(t *testing.T) {
@@ -160,12 +160,12 @@ func TestClassifyMRDeliveryUsesRepoBranches(t *testing.T) {
 		ID: "repo-skillhub", ProjectID: "platform", Name: "skillhub",
 		GongfengProjectID: "example/team-project",
 		DefaultBranch:     "master",
-		IntegrateBranch:   "agentflow/integration",
+		IntegrateBranch:   "museloop/integration",
 	}); err != nil {
 		t.Fatal(err)
 	}
 	baseline := s.classifyMRDelivery(domain.MRDeliveryState{
-		MRProject: "example/team-project", State: "merged", TargetBranch: "agentflow/integration",
+		MRProject: "example/team-project", State: "merged", TargetBranch: "museloop/integration",
 	})
 	if baseline != "integrated" {
 		t.Fatalf("baseline merge classified as %q", baseline)

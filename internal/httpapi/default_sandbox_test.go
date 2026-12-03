@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func TestProjectEnvironmentAssetsIncludeSharedGlobalDefaults(t *testing.T) {
@@ -65,7 +65,7 @@ func TestDefaultSandboxWithoutCatalogRowsSupportsSOPCreation(t *testing.T) {
 }
 
 func TestOnlyPlatformAdminsMayWriteDefaultSandbox(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	f := cvBNewHTTPFixture(t)
 	if err := f.s.PutProject(domain.Project{ID: "platform", Name: "Named platform", OwnerID: f.user.ID}); err != nil {
 		t.Fatal(err)

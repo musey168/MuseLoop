@@ -106,9 +106,9 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           build-args: |
-            LOOPFORGE_COMMIT=${{ steps.release.outputs.commit }}
-            LOOPFORGE_RELEASE_VERSION=${{ steps.release.outputs.tag }}
-            LOOPFORGE_BUILD_DATE=${{ steps.release.outputs.build_date }}
+            MUSELOOP_COMMIT=${{ steps.release.outputs.commit }}
+            MUSELOOP_RELEASE_VERSION=${{ steps.release.outputs.tag }}
+            MUSELOOP_BUILD_DATE=${{ steps.release.outputs.build_date }}
           tags: ${{ steps.metadata.outputs.tags }}
           labels: ${{ steps.metadata.outputs.labels }}
           cache-from: type=gha
@@ -116,7 +116,7 @@ jobs:
 
       - name: Smoke-test the published image by digest
         env:
-          LOOPFORGE_IMAGE: ${{ steps.release.outputs.image }}@${{ steps.push.outputs.digest }}
+          MUSELOOP_IMAGE: ${{ steps.release.outputs.image }}@${{ steps.push.outputs.digest }}
         run: |
           ./start.sh -d
           curl -fsS http://127.0.0.1:8090/api/health

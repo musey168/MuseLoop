@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestPrepareLocalSnapshotRepositoryCommitsBaseline(t *testing.T) {
@@ -25,7 +25,7 @@ func TestPrepareLocalSnapshotRepositoryCommitsBaseline(t *testing.T) {
 		t.Fatalf("copied content = %q, %v", content, err)
 	}
 	branch, err := gitC(context.Background(), workspace, "branch", "--show-current")
-	if err != nil || strings.TrimSpace(branch) != "agentflow-base" {
+	if err != nil || strings.TrimSpace(branch) != "museloop-base" {
 		t.Fatalf("branch = %q, %v", branch, err)
 	}
 	subject, err := gitC(context.Background(), workspace, "log", "-1", "--format=%s")

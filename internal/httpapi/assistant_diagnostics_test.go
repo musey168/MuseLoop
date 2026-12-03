@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
 	"github.com/gin-gonic/gin"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 func TestAssistantDiagnosticsCaptureNativeFailureAndExit(t *testing.T) {
@@ -31,7 +31,7 @@ exit 7
 	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"name":"@tencent-ai/codebuddy-code","version":"2.185.0"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
 	g := domain.AssistantGeneration{ID: "diagnostic-turn", SessionID: "diagnostic-session", Status: "running", StartedAt: time.Now().UTC()}
 	d := newAssistantDiagnosticsCollector(g)
 	ctx := context.WithValue(context.Background(), assistantDiagnosticsKey{}, d)
@@ -80,7 +80,7 @@ func TestAssistantDiagnosticsReceiveVersionFromConversationProcess(t *testing.T)
 	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"name":"@tencent-ai/codebuddy-code","version":"2.185.0-beta.1+fixture"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
 	g := domain.AssistantGeneration{ID: "version-turn", Status: "running"}
 	d := newAssistantDiagnosticsCollector(g)
 	ctx := context.WithValue(context.Background(), assistantDiagnosticsKey{}, d)
@@ -164,7 +164,7 @@ git-secret refresh-secret agent-secret sk-abcdefghijklmnopqrstuvwxyz
 }
 
 func TestAssistantDiagnosticDownloadChecksSessionAndOwner(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	h, owner := workbenchFixture(t)
 	if err := h.repo.PutAssistantSession(owner.ID, domain.AssistantSession{ID: "diag-session", ProjectID: "workbench"}); err != nil {
 		t.Fatal(err)
@@ -278,7 +278,7 @@ func TestAssistantDiagnosticCapturesGatewayToolLifecycleAndRedactsSuccess(t *tes
 	if okResp.Error != nil {
 		t.Fatalf("unexpected gateway error: %+v", okResp.Error)
 	}
-	failParams, _ := json.Marshal(map[string]any{"name": "agentflow__issues_delete", "arguments": map[string]any{"path": map[string]any{"id": "1"}}})
+	failParams, _ := json.Marshal(map[string]any{"name": "museloop__issues_delete", "arguments": map[string]any{"path": map[string]any{"id": "1"}}})
 	_ = gw.handleRPC(ctx, sess, agentToolRPCRequest{JSONRPC: "2.0", ID: 4, Method: "tools/call", Params: failParams})
 	attempt.finish(nil)
 

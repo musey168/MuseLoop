@@ -30,12 +30,12 @@ if sys.argv[1:]==["app-server","--stdio"]:
         assert req["params"]["sessionId"]=="sess_original"
         if req["method"]=="session/resume":
             assert req["params"]["toolDenylist"]==["Bash","Write"]
-            result={"settings":{"model":{"current":{"providerId":"agentflow","modelId":"old-model"},"available":[{"ref":{"providerId":"agentflow","modelId":"new/model$literal"},"reasoning":{"defaultLevel":"none","levels":[{"value":"none"}]}}]}}}
+            result={"settings":{"model":{"current":{"providerId":"museloop","modelId":"old-model"},"available":[{"ref":{"providerId":"museloop","modelId":"new/model$literal"},"reasoning":{"defaultLevel":"none","levels":[{"value":"none"}]}}]}}}
         elif req["method"]=="session/setModel":
             if os.environ.get("TEST_REJECT"):
                 print(json.dumps({"id":req["id"],"error":{"message":"secret-from-protocol-error"}}),flush=True)
                 continue
-            assert req["params"]["model"]=={"providerId":"agentflow","modelId":"new/model$literal","options":{"reasoningLevel":"none"}}
+            assert req["params"]["model"]=={"providerId":"museloop","modelId":"new/model$literal","options":{"reasoningLevel":"none"}}
             assert req["params"]["persistAsWorkspaceLastUsed"] is False
             with open(home+"/selected.json","w") as f: json.dump(req["params"]["model"],f)
             result={"settings":{"model":{"current":req["params"]["model"]}}}

@@ -76,8 +76,8 @@ func TestMergeSourceBranchMRRequiresClient(t *testing.T) {
 }
 
 func TestParseGongfengOpenMRSkipsWrongTarget(t *testing.T) {
-	raw := `{"data":[{"id":1,"iid":10,"state":"opened","target_branch":"master"},{"id":2,"iid":11,"state":"opened","target_branch":"agentflow/integration"}]}`
-	id, iid, ok := parseGongfengOpenMR(raw, "agentflow/integration")
+	raw := `{"data":[{"id":1,"iid":10,"state":"opened","target_branch":"master"},{"id":2,"iid":11,"state":"opened","target_branch":"museloop/integration"}]}`
+	id, iid, ok := parseGongfengOpenMR(raw, "museloop/integration")
 	if !ok || id != 2 || iid != 11 {
 		t.Fatalf("got (%d, %d, %v), want integrate MR", id, iid, ok)
 	}
@@ -92,10 +92,10 @@ func TestEnsureAndMergeBranchMRValidatesPromotion(t *testing.T) {
 	if ref, err := s.EnsureAndMergeBranchMR("proj", "main", "main", "", ""); err != nil || ref != "" {
 		t.Fatalf("same-branch promotion should be a no-op, ref=%q err=%v", ref, err)
 	}
-	if _, err := s.EnsureAndMergeBranchMR("proj", "agentflow/integration", "main", "", ""); err == nil || errors.Is(err, ErrNoOpenMR) {
+	if _, err := s.EnsureAndMergeBranchMR("proj", "museloop/integration", "main", "", ""); err == nil || errors.Is(err, ErrNoOpenMR) {
 		t.Fatalf("want configuration error, got %v", err)
 	}
-	if _, err := s.EnsureAndMergeBranchMR("", "agentflow/integration", "main", "", ""); err == nil {
+	if _, err := s.EnsureAndMergeBranchMR("", "museloop/integration", "main", "", ""); err == nil {
 		t.Fatal("empty project must be rejected")
 	}
 }
@@ -133,7 +133,7 @@ func TestEnsureAndMergeBranchMRCreatesThenMerges(t *testing.T) {
 				if searches == 1 {
 					fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%d,"result":{"content":[{"type":"text","text":"{\"data\":[]}"}]}}`, req.ID)
 				} else {
-					fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%d,"result":{"content":[{"type":"text","text":"{\"data\":[{\"id\":99,\"iid\":7,\"state\":\"opened\",\"target_branch\":\"agentflow/integration\"}]}"}]}}`, req.ID)
+					fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%d,"result":{"content":[{"type":"text","text":"{\"data\":[{\"id\":99,\"iid\":7,\"state\":\"opened\",\"target_branch\":\"museloop/integration\"}]}"}]}}`, req.ID)
 				}
 			case "create_merge_request":
 				createdTitle, _ = req.Params.Arguments["title"].(string)
@@ -153,17 +153,17 @@ func TestEnsureAndMergeBranchMRCreatesThenMerges(t *testing.T) {
 	defer gateway.Close()
 
 	s := &Service{gongfeng: NewMCPClient(gateway.URL, nil)}
-	ref, err := s.EnsureAndMergeBranchMR("proj", "feature/fix-issue-30", "agentflow/integration", "AgentFlow: issue #30 → agentflow/integration", "body")
+	ref, err := s.EnsureAndMergeBranchMR("proj", "feature/fix-issue-30", "museloop/integration", "MuseLoop: issue #30 → museloop/integration", "body")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if ref != "!7" {
 		t.Fatalf("ref = %q", ref)
 	}
-	if createdTitle != "AgentFlow: issue #30 → agentflow/integration" || createdTarget != "agentflow/integration" {
+	if createdTitle != "MuseLoop: issue #30 → museloop/integration" || createdTarget != "museloop/integration" {
 		t.Fatalf("created title=%q target=%q", createdTitle, createdTarget)
 	}
-	if mergeType != "merge" || mergeMsg != "AgentFlow: issue #30 → agentflow/integration" {
+	if mergeType != "merge" || mergeMsg != "MuseLoop: issue #30 → museloop/integration" {
 		t.Fatalf("merge_type=%q message=%q", mergeType, mergeMsg)
 	}
 	if len(calls) != 4 || calls[0] != "search_merge_request" || calls[1] != "create_merge_request" || calls[2] != "search_merge_request" || calls[3] != "merge_merge_request" {
@@ -195,7 +195,7 @@ func TestEnsureAndMergeBranchMRReusesOpenTargetMR(t *testing.T) {
 		case "tools/call":
 			switch req.Params.Name {
 			case "search_merge_request":
-				fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%d,"result":{"content":[{"type":"text","text":"{\"data\":[{\"id\":88,\"iid\":4,\"state\":\"opened\",\"target_branch\":\"agentflow/integration\"}]}"}]}}`, req.ID)
+				fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%d,"result":{"content":[{"type":"text","text":"{\"data\":[{\"id\":88,\"iid\":4,\"state\":\"opened\",\"target_branch\":\"museloop/integration\"}]}"}]}}`, req.ID)
 			case "create_merge_request":
 				created.Store(true)
 				http.Error(w, "should reuse", http.StatusInternalServerError)
@@ -211,7 +211,7 @@ func TestEnsureAndMergeBranchMRReusesOpenTargetMR(t *testing.T) {
 	defer gateway.Close()
 
 	s := &Service{gongfeng: NewMCPClient(gateway.URL, nil)}
-	ref, err := s.EnsureAndMergeBranchMR("proj", "feature/x", "agentflow/integration", "title", "body")
+	ref, err := s.EnsureAndMergeBranchMR("proj", "feature/x", "museloop/integration", "title", "body")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +267,7 @@ func TestEnsureAndMergeBranchMRCreatesReusesAndMerges(t *testing.T) {
 
 	s := NewService()
 	s.gongfeng = NewMCPClient(server.URL, nil)
-	ref, err := s.EnsureAndMergeBranchMR("team/service", "agentflow/integration", "release/2026", "", "")
+	ref, err := s.EnsureAndMergeBranchMR("team/service", "museloop/integration", "release/2026", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -277,7 +277,7 @@ func TestEnsureAndMergeBranchMRCreatesReusesAndMerges(t *testing.T) {
 	if len(calls) != 4 || calls[0].Name != "search_merge_request" || calls[1].Name != "create_merge_request" || calls[2].Name != "search_merge_request" || calls[3].Name != "merge_merge_request" {
 		t.Fatalf("unexpected MCP calls: %+v", calls)
 	}
-	if calls[0].Args["source_branch"] != "agentflow/integration" || calls[0].Args["target_branch"] != "release/2026" {
+	if calls[0].Args["source_branch"] != "museloop/integration" || calls[0].Args["target_branch"] != "release/2026" {
 		t.Fatalf("search did not use configured branches: %+v", calls[0].Args)
 	}
 }

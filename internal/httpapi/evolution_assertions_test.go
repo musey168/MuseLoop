@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/evolution"
+	"museloop/internal/domain"
+	"museloop/internal/evolution"
 )
 
 func TestSOPAssertionsGenerateSaveAndAutoReleaseGuard(t *testing.T) {
@@ -185,7 +185,7 @@ func TestEvolutionReviewFixesBudgetPreservationAuthAndSharedRoleConflict(t *test
 	}
 
 	// P2-5: Plain member must get 403 on PUT /api/evolution/budget, while project owner succeeds.
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	member := domain.User{ID: 900101, LoginName: "plain-member", ChineseName: "Member"}
 	if err := env.store.PutUser(member); err != nil {
 		t.Fatal(err)
@@ -220,7 +220,7 @@ func TestEvolutionReviewFixesBudgetPreservationAuthAndSharedRoleConflict(t *test
 
 	// P2-A: Two SOPs sharing the same private role: optimizing sop-b while sop-a owns the open
 	// proposal on that role must return 409 Conflict instead of returning sop-a's proposal as 200.
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "false")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "false")
 	wfB := env.wf
 	wfB.ID = "wf-shared-role-b"
 	wfB.Name = "Shared Role SOP B"

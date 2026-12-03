@@ -4,8 +4,8 @@ import (
 	"log"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 // deleteConversation deletes a conversation together with what it left

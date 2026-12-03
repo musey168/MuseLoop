@@ -6,7 +6,7 @@ import (
 	"math"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Trial (canary) and post-release watch thresholds.

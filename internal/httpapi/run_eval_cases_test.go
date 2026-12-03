@@ -1,11 +1,11 @@
 package httpapi
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"context"
 	"errors"
 	"fmt"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -584,7 +584,7 @@ func TestRunEvalApplyFallsBackWhenModelTargetIDIsUnknown(t *testing.T) {
 
 // Requests that arrive together must not each start a billed evaluation.
 func TestRunEvalConcurrentStartsRunOnce(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "run-eval-session-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "run-eval-session-secret")
 	h, store, user := newRunEvalHarness(t)
 	release := make(chan struct{})
 	setRunEvalExecForTest(func(context.Context, domain.RunEvalRecord, domain.Run, domain.User, func(string, any)) (domain.RunEvalResult, error) {

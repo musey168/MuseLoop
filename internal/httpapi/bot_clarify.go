@@ -13,9 +13,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"agentflow/internal/botinteraction"
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/botinteraction"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 // Chat clarification (Feishu, DingTalk). "澄清 LOOP-7" in a private chat or
@@ -1029,7 +1029,7 @@ func runBotClarifyClassifier(ctx context.Context, user domain.User, model, paylo
 	if key, _ := assistantEngineCredential(user, engine); model == "" || key == "" {
 		return "", errors.New("classifier model or credential unavailable")
 	}
-	root, err := os.MkdirTemp("", "agentflow-bot-clarify-")
+	root, err := os.MkdirTemp("", "museloop-bot-clarify-")
 	if err != nil {
 		return "", err
 	}

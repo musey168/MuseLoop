@@ -1,7 +1,7 @@
 // Authentication and authorization boundaries.
 //  - Browser session (loopback acceptance login, local.sh only): personal API
 //    token lifecycle, which Bearer tokens can never manage themselves.
-//  - A second, non-admin user (AGENTFLOW_E2E_TOKEN_B) walks the e2e project as
+//  - A second, non-admin user (MUSELOOP_E2E_TOKEN_B) walks the e2e project as
 //    non-member, viewer, member and maintainer; each role must see exactly its
 //    own permissions. The project roster is restored afterwards.
 import { test, before, after } from 'node:test';
@@ -84,7 +84,7 @@ const B = (method, path, body, expect) => api(method, path, body, asB({ expect }
 
 test('user B as a non-member: project data and admin surfaces are refused', { skip: tokenBSkip }, async () => {
   userB = await tokenOwner(cfg.tokenB);
-  assert.ok(!userB.isPlatformAdmin, 'AGENTFLOW_E2E_TOKEN_B must belong to a non-admin user');
+  assert.ok(!userB.isPlatformAdmin, 'MUSELOOP_E2E_TOKEN_B must belong to a non-admin user');
   assert.notEqual(userB.id, me.id);
   await withProjectMember(userB.id, null);
   const project = await get(`/api/projects/${P}`);

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/application"
+	"museloop/internal/application"
 )
 
 func TestPublicOperationsAreUniqueAndExcludeInternalControlPlane(t *testing.T) {
@@ -125,8 +125,8 @@ func TestResourceReadsArtifactAndLogs(t *testing.T) {
 	})
 	server := New(LocalInvoker{Handler: api})
 	for uri, want := range map[string]string{
-		"agentflow://runs/run-1/artifacts/art-1": "# report",
-		"agentflow://runs/run-1/logs":            "worker log",
+		"museloop://runs/run-1/artifacts/art-1": "# report",
+		"museloop://runs/run-1/logs":            "worker log",
 	} {
 		raw, _ := json.Marshal(map[string]string{"uri": uri})
 		result, err := server.readResource(context.Background(), raw)
@@ -212,14 +212,14 @@ func TestLocalInvokerForwardsIncomingAuth(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(
 		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"projects_list","arguments":{}}}`))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Cookie", "agentflow_user=signed-session")
+	req.Header.Set("Cookie", "museloop_user=signed-session")
 	req.Header.Set("Authorization", "Bearer afp_forward_me")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
 	}
-	if gotCookie != "agentflow_user=signed-session" {
+	if gotCookie != "museloop_user=signed-session" {
 		t.Fatalf("Cookie = %q, want forwarded session cookie", gotCookie)
 	}
 	if gotAuth != "Bearer afp_forward_me" {

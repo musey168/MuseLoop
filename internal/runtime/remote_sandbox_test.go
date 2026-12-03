@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestOpenRemoteSandboxUsesExactRunnerWorkspace(t *testing.T) {
@@ -34,7 +34,7 @@ func TestWithSandboxCredentialsRefreshesExplicitBindings(t *testing.T) {
 	workspace := t.TempDir()
 	original := &localSandbox{workspace: workspace}
 	sandbox := WithSandboxCredentials(original, RunCredentials{GitHTTPCredentials: testHTTPSCredentials("first-owned-token")})
-	command := CommandSpec{Argv: []string{"sh", "-c", `test -z "$AGENTFLOW_GIT_TOKEN" && printf 'protocol=https\nhost=github.com\n\n' | git credential fill | python3 -c 'import sys,hashlib; c=dict(l.strip().split("=",1) for l in sys.stdin if "=" in l); print(hashlib.sha256(c["password"].encode()).hexdigest())'`}, CredentialBindings: []CredentialBinding{BindGit}}
+	command := CommandSpec{Argv: []string{"sh", "-c", `test -z "$MUSELOOP_GIT_TOKEN" && printf 'protocol=https\nhost=github.com\n\n' | git credential fill | python3 -c 'import sys,hashlib; c=dict(l.strip().split("=",1) for l in sys.stdin if "=" in l); print(hashlib.sha256(c["password"].encode()).hexdigest())'`}, CredentialBindings: []CredentialBinding{BindGit}}
 	if output, err := sandbox.Exec(context.Background(), command, nil); err != nil || strings.TrimSpace(output) != fmt.Sprintf("%x", sha256.Sum256([]byte("first-owned-token"))) {
 		t.Fatalf("explicit credential binding failed: %q %v", output, err)
 	}

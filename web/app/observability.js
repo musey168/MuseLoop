@@ -7,7 +7,7 @@ function showDirectRunButton(onFlow){
 }
 function isPreviewHost(){
   const host=String((typeof location!=='undefined'&&location.hostname)||'').toLowerCase();
-  const domain=String((typeof state!=='undefined'&&state.appDomain)||(typeof window!=='undefined'&&window.__AGENTFLOW_APP_DOMAIN__)||'').toLowerCase();
+  const domain=String((typeof state!=='undefined'&&state.appDomain)||(typeof window!=='undefined'&&window.__MUSELOOP_APP_DOMAIN__)||'').toLowerCase();
   return host==='loopforge-test.example.com'||domain==='loopforge-test.example.com'||host.includes('-test.')||isLoopbackHost(host);
 }
 function renderObsTabs(){state.obsTab=obsNormalizeTab(state.obsTab)}
@@ -205,14 +205,14 @@ function setObsTrendGrain(grain){
   if(obsTrendGrain()===grain)return;
   state.obsTrendGrain=grain;
   state.obsPeriodKey='';
-  localStorage.setItem('agentflow.obsTrendGrain',grain);
+  localStorage.setItem('museloop.obsTrendGrain',grain);
   applyObsFilter();
 }
 function setObsPeriod(key,grain){
   key=String(key||'').trim();
   if(grain&&['day','week','month'].includes(grain)&&grain!==obsTrendGrain()){
     state.obsTrendGrain=grain;
-    localStorage.setItem('agentflow.obsTrendGrain',grain);
+    localStorage.setItem('museloop.obsTrendGrain',grain);
     state.obsPeriodKey=key;
     applyObsFilter();
     return;
@@ -248,7 +248,7 @@ function setObsTrendMetric(metric){
   metric=['comp','runs','issues','cost','rate'].includes(metric)?metric:'tokens';
   if(obsTrendMetric()===metric)return;
   state.obsTrendMetric=metric;
-  localStorage.setItem('agentflow.obsTrendMetric',metric);
+  localStorage.setItem('museloop.obsTrendMetric',metric);
   if(obsCardBuilders.trend&&document.querySelector('[data-obs-card="trend"]'))obsRefreshCard('trend');
   else renderObservability();
 }
@@ -369,7 +369,7 @@ function setObsScope(scope){
   }
   state.obsTokenSelectedUser='';
   state.obsScope=scope;
-  localStorage.setItem('agentflow.obsScope',scope);
+  localStorage.setItem('museloop.obsScope',scope);
   resetListPages('obs-');
   return applyObsFilter();
 }
@@ -565,7 +565,7 @@ function obsIcon(name,size){
   size=size||14;
   return `<svg class="agent-icon harness-icon" data-icon="${name}" width="${size}" height="${size}" aria-hidden="true" focusable="false"></svg>`;
 }
-function obsHydrateIcons(root){window.AgentFlowHarnessIcons?.hydrate?.(root||document)}
+function obsHydrateIcons(root){window.MuseLoopHarnessIcons?.hydrate?.(root||document)}
 const OBS_EXPAND_ICON=obsIcon('expand');
 const OBS_COLLAPSE_ICON=obsIcon('close');
 // Harness Selector panels float on <body> (or inside the sources dialog) and

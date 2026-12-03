@@ -8,14 +8,14 @@ import (
 	"slices"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/managedcli"
+	"museloop/internal/domain"
+	"museloop/internal/managedcli"
 )
 
 func explicitNativeCLIPath(provider string) string {
-	override := "AGENTFLOW_" + strings.ToUpper(strings.ReplaceAll(provider, "-", "_")) + "_BIN"
+	override := "MUSELOOP_" + strings.ToUpper(strings.ReplaceAll(provider, "-", "_")) + "_BIN"
 	if provider == "claude-code" {
-		override = "AGENTFLOW_CLAUDE_BIN"
+		override = "MUSELOOP_CLAUDE_BIN"
 	}
 	if binary := strings.TrimSpace(os.Getenv(override)); binary != "" && fileIsExecutable(binary) {
 		return binary
@@ -31,7 +31,7 @@ func pinNativeExecutorCLI(ctx context.Context, driver, runID string, executor do
 	default:
 		return "", nil, nil
 	}
-	root := strings.TrimSpace(os.Getenv("AGENTFLOW_MANAGED_CLI_ROOT"))
+	root := strings.TrimSpace(os.Getenv("MUSELOOP_MANAGED_CLI_ROOT"))
 	kind := strings.TrimSpace(executor.Kind)
 	if root == "" || !managedcli.Supports(kind) {
 		return "", nil, nil
@@ -68,7 +68,7 @@ func withBwrapManagedCLI(command CommandSpec, driver string) CommandSpec {
 	if driver != "bwrap" || !managedcli.Supports(command.Provider) || len(command.Argv) == 0 || !filepath.IsAbs(command.Argv[0]) {
 		return command
 	}
-	root := strings.TrimSpace(os.Getenv("AGENTFLOW_MANAGED_CLI_ROOT"))
+	root := strings.TrimSpace(os.Getenv("MUSELOOP_MANAGED_CLI_ROOT"))
 	if !filepath.IsAbs(root) || filepath.Clean(root) != root || root == "/" {
 		return command
 	}

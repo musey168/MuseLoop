@@ -16,16 +16,16 @@ function extract(source, name) {
 const requests = [], notices = [], failures = [];
 const users = [{id:1,loginName:"alice",chineseName:"爱丽丝"},{id:2,loginName:"bob"},{id:3,loginName:"carol"},{id:4,loginName:"dave"},{id:5,loginName:"erin"}];
 const projects = [
-  {id:"agentflow",key:"AF",name:"AgentFlow",ownerId:1,members:[{userId:2},{userId:3},{userId:4},{userId:5}],workflowId:"wf",defaultRepositoryId:"r1",tapdWorkspaceId:"203",description:"平台本体"},
+  {id:"museloop",key:"AF",name:"MuseLoop",ownerId:1,members:[{userId:2},{userId:3},{userId:4},{userId:5}],workflowId:"wf",defaultRepositoryId:"r1",tapdWorkspaceId:"203",description:"平台本体"},
   {id:"web-console",key:"WC",name:"Web Console",ownerId:2,members:[],workflowId:"wf",defaultRepositoryId:""},
   {id:"lonely",key:"LO",name:"Lonely",ownerId:3,members:[{userId:1}],workflowId:"wf",defaultRepositoryId:""},
 ];
 const repositories = [
-  {id:"r1",projectId:"agentflow",name:"agent-flow",gongfengProjectId:"example/agent-flow",webUrl:"https://git.example.com/example/agent-flow",defaultBranch:"preview",integrateBranch:"agentflow/integration",updatedAt:new Date(Date.now()-3*86400e3).toISOString()},
-  {id:"r2",projectId:"agentflow",name:"agent-test",gongfengProjectId:"example-maintainer/agent-test",defaultBranch:"master",integrateBranch:"",updatedAt:"0001-01-01T00:00:00Z"},
+  {id:"r1",projectId:"museloop",name:"agent-flow",gongfengProjectId:"example/agent-flow",webUrl:"https://git.example.com/example/agent-flow",defaultBranch:"preview",integrateBranch:"museloop/integration",updatedAt:new Date(Date.now()-3*86400e3).toISOString()},
+  {id:"r2",projectId:"museloop",name:"agent-test",gongfengProjectId:"example-maintainer/agent-test",defaultBranch:"master",integrateBranch:"",updatedAt:"0001-01-01T00:00:00Z"},
   {id:"r3",projectId:"web-console",name:"web",gongfengProjectId:"web/web",defaultBranch:"main"},
 ];
-const issues = [{projectId:"agentflow",h:"active"},{projectId:"agentflow",h:"active"},{projectId:"agentflow",h:"done"}];
+const issues = [{projectId:"museloop",h:"active"},{projectId:"museloop",h:"active"},{projectId:"museloop",h:"done"}];
 
 // Minimal element stubs for the drawer save path.
 function el(props = {}) {
@@ -64,7 +64,7 @@ const dom = {};
 const ctx = {
   URL,
   console,
-  state:{projectFilter:"agentflow",currentUser:{id:1},projectAdminDetailId:null,projectAdminTab:"basic",projectDraft:null,projectDraftFor:"",projectDraftBase:null,projectIdentSeed:"ab12",
+  state:{projectFilter:"museloop",currentUser:{id:1},projectAdminDetailId:null,projectAdminTab:"basic",projectDraft:null,projectDraftFor:"",projectDraftBase:null,projectIdentSeed:"ab12",
     data:{projects,repositories,issues,users,workflows:[{id:"wf",name:"Backend",generic:true}],businessDomains:[]}},
   lfT:zh=>zh,
   escapeHTML:s=>String(s??"").replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c])),
@@ -107,13 +107,13 @@ vm.runInContext("projectAdminFail=(form,name,message)=>{globalThis.__fail={name,
 // Identity generation.
 const gen=(name,list=[],seed="")=>ctx.generateProjectIdentity(name,list,seed);
 same({...gen("Web Console")},{id:"web-console",key:"WC"});
-same({...gen("AgentFlow")},{id:"agent-flow",key:"AF"});
+same({...gen("MuseLoop")},{id:"muse-loop",key:"ML"});
 same({...gen("WebConsole")},{id:"web-console",key:"WC"});
 same({...gen("Portal")},{id:"portal",key:"PORTAL"});
 same({...gen("Console")},{id:"console",key:"CON"});
 same({...gen("Observability")},{id:"observability",key:"OBS"});
-const taken=[{id:"agent-flow",key:"AF"},{id:"agent-flow-2",key:"AFA"}];
-same({...gen("AgentFlow",taken)},{id:"agent-flow-3",key:"AFB"});
+const taken=[{id:"muse-loop",key:"ML"},{id:"muse-loop-2",key:"MLA"}];
+same({...gen("MuseLoop",taken)},{id:"muse-loop-3",key:"MLB"});
 same({...gen("Web Console",projects)},{id:"web-console-2",key:"WCA"},"dedupe against existing projects");
 same({...gen("域名控制台",[],"x7k2")},{id:"proj-x7k2",key:"PRJ"});
 same({...gen("纯中文",[{id:"proj-x7k2",key:"PRJ"}],"x7k2")},{id:"proj-x7k2-2",key:"PRJA"});
@@ -123,33 +123,33 @@ for(const name of ["Alpha Beta Gamma Delta Epsilon Zeta Eta","v2 API Gateway","E
 
 // List filtering.
 const ids=list=>list.map(p=>p.id);
-same(ids(ctx.filterAdminProjects(projects,repositories,"","all",1)),["agentflow","web-console","lonely"]);
+same(ids(ctx.filterAdminProjects(projects,repositories,"","all",1)),["museloop","web-console","lonely"]);
 same(ids(ctx.filterAdminProjects(projects,repositories,"","setup",1)),["lonely"]);
-same(ids(ctx.filterAdminProjects(projects,repositories,"","mine",1)),["agentflow","lonely"]);
-same(ids(ctx.filterAdminProjects(projects,repositories,"example-maintainer/agent","all",1)),["agentflow"]);
+same(ids(ctx.filterAdminProjects(projects,repositories,"","mine",1)),["museloop","lonely"]);
+same(ids(ctx.filterAdminProjects(projects,repositories,"example-maintainer/agent","all",1)),["museloop"]);
 same(ids(ctx.filterAdminProjects(projects,repositories,"wc","all",1)),["web-console"]);
 same(ids(ctx.filterAdminProjects(projects,repositories,"nothing","all",1)),[]);
 
 // Routes.
-same({...ctx.parseProjectAdminRoute("#/projects/agentflow/repos")},{id:"agentflow",tab:"repos"});
-same({...ctx.parseProjectAdminRoute("#/projects/agentflow/tapd")},{id:"agentflow",tab:"tapd"});
-same({...ctx.parseProjectAdminRoute("#/projects/agentflow/advanced")},{id:"agentflow",tab:"tapd"});
-same({...ctx.parseProjectAdminRoute("#/projects/agentflow/bogus")},{id:"agentflow",tab:"basic"});
+same({...ctx.parseProjectAdminRoute("#/projects/museloop/repos")},{id:"museloop",tab:"repos"});
+same({...ctx.parseProjectAdminRoute("#/projects/museloop/tapd")},{id:"museloop",tab:"tapd"});
+same({...ctx.parseProjectAdminRoute("#/projects/museloop/advanced")},{id:"museloop",tab:"tapd"});
+same({...ctx.parseProjectAdminRoute("#/projects/museloop/bogus")},{id:"museloop",tab:"basic"});
 same({...ctx.parseProjectAdminRoute("#/projects/new/repos")},{id:"new",tab:"basic"});
 same({...ctx.parseProjectAdminRoute("#/projects")},{id:"",tab:"basic"});
 assert.equal(ctx.parseProjectAdminRoute("#/issues/x"),null);
-assert.equal(ctx.projectAdminHash("agentflow","basic"),"#/projects/agentflow");
-assert.equal(ctx.projectAdminHash("agentflow","tapd"),"#/projects/agentflow/advanced");
+assert.equal(ctx.projectAdminHash("museloop","basic"),"#/projects/museloop");
+assert.equal(ctx.projectAdminHash("museloop","tapd"),"#/projects/museloop/advanced");
 assert.equal(ctx.projectAdminHash("",""),"#/projects");
 assert.equal(ctx.projectAdminHash("a b","members"),"#/projects/a%20b/members");
 
 // Project cards.
-const runs=[{kind:"sop",executionContext:{projectId:"agentflow"}},{kind:"workspace",executionContext:{projectId:"agentflow"}}];
-const card=ctx.projectCardHTML(projects[0],{repos:repositories,issues,runs,currentId:"agentflow",workflowName:ctx.projectWorkflowName});
-assert.match(card,/data-project-open="agentflow"/);
+const runs=[{kind:"sop",executionContext:{projectId:"museloop"}},{kind:"workspace",executionContext:{projectId:"museloop"}}];
+const card=ctx.projectCardHTML(projects[0],{repos:repositories,issues,runs,currentId:"museloop",workflowName:ctx.projectWorkflowName});
+assert.match(card,/data-project-open="museloop"/);
 assert.match(card,/tabindex="0"/);
-assert.match(card,/AgentFlow/);
-assert.match(card,/agentflow · AF/);
+assert.match(card,/MuseLoop/);
+assert.match(card,/museloop · AF/);
 assert.match(card,/平台本体/);
 assert.match(card,/agent-flow \+1/);
 assert.match(card,/通用 · Backend/);
@@ -160,7 +160,7 @@ assert.match(card,/pa-av more">\+2/);
 assert.match(card,/<b>3<\/b> 个需求/);
 assert.match(card,/<b>1<\/b> 次 LOOP 运行/);
 assert.match(card,/<b>2<\/b> 个需求推进中/);
-const bare=ctx.projectCardHTML(projects[2],{repos:repositories,issues,currentId:"agentflow"});
+const bare=ctx.projectCardHTML(projects[2],{repos:repositories,issues,currentId:"museloop"});
 assert.match(bare,/pa-fact warn[^]*未绑定代码仓库/);
 assert.match(bare,/暂无项目说明/);
 assert.ok(!bare.includes("推进中"));
@@ -169,7 +169,7 @@ assert.ok(!bare.includes("推进中"));
 const rc=ctx.repoCardHTML(repositories[0],true);
 assert.match(rc,/git\.example\.com\/example\/agent-flow/);
 assert.match(rc,/preview/);
-assert.match(rc,/agentflow\/integration/);
+assert.match(rc,/museloop\/integration/);
 assert.match(rc,/pa-tag def">默认/);
 assert.match(rc,/更新于 3 天前/);
 assert.match(rc,/href="https:\/\/git\.example\.com\/example\/agent-flow" target="_blank" rel="noopener noreferrer"/);
@@ -220,7 +220,7 @@ same(draft.members.map(m=>m.role),["member","member","member","member"],"missing
   assert.match(pendingCard,/申请中[^]*data-project-join-withdraw="7"/);
   assert.doesNotMatch(pendingCard,/data-project-join="/);
 
-  ctx.state.projectJoinRequests=[{id:8,projectId:"agentflow",userId:5,role:"member",reason:"做前端",status:"pending",createdAt:new Date().toISOString()},{id:9,projectId:"agentflow",userId:4,role:"member",status:"rejected"}];
+  ctx.state.projectJoinRequests=[{id:8,projectId:"museloop",userId:5,role:"member",reason:"做前端",status:"pending",createdAt:new Date().toISOString()},{id:9,projectId:"museloop",userId:4,role:"member",status:"rejected"}];
   assert.equal(ctx.canReviewProjectJoin(projects[0]),true,"owner reviews");
   assert.equal(ctx.canReviewProjectJoin(projects[2]),false,"plain members do not review");
   assert.equal(ctx.canReviewProjectJoin({ownerId:2,members:[{userId:1,role:"maintainer"}]}),true,"maintainers review");
@@ -229,14 +229,14 @@ same(draft.members.map(m=>m.role),["member","member","member","member"],"missing
   assert.equal((rows.match(/data-join-row=/g)||[]).length,1,"only pending requests are listed");
   assert.match(rows,/做前端[^]*data-join-approve="8"[^]*data-join-reject="8"/);
   assert.match(rows,/<option value="maintainer"/,"owners may grant maintainer");
-  assert.doesNotMatch(ctx.projectJoinRowsHTML({id:"agentflow",ownerId:2,members:[{userId:1,role:"maintainer"}]}),/value="maintainer"/,"maintainers cannot grant maintainer");
+  assert.doesNotMatch(ctx.projectJoinRowsHTML({id:"museloop",ownerId:2,members:[{userId:1,role:"maintainer"}]}),/value="maintainer"/,"maintainers cannot grant maintainer");
   assert.match(ctx.projectAdminFormHTML(ctx.projectDraftFrom(projects[0]),{creating:false,custom:false,repos:[],saved:projects[0]}),/加入申请[^]*data-pa-join-box/);
   assert.doesNotMatch(ctx.projectAdminFormHTML(ctx.projectDraftFrom(projects[2]),{creating:false,custom:false,repos:[],saved:projects[2]}),/data-pa-join-box/);
   ctx.platformAdmin=undefined;ctx.state.authRequired=false;
 }
 const edit=ctx.projectAdminFormHTML(draft,{creating:false,custom:false,repos:repositories.slice(0,2),saved:projects[0]});
 assert.equal((edit.match(/data-pa-panel="/g)||[]).length,4);
-assert.match(edit,/name="id" value="agentflow" required readonly/);
+assert.match(edit,/name="id" value="museloop" required readonly/);
 assert.match(edit,/修改 Key/);
 assert.match(edit,/标识用于接口与链接，创建后不可修改/);
 assert.match(edit,/<option value="r1" selected>agent-flow/);
@@ -276,7 +276,7 @@ assert.ok(!prj.some(p=>p.key===fallback),"key stays unique after single-letter s
 const base=ctx.clone(draft);
 assert.equal(ctx.projectDraftDirty(draft,base),false);
 assert.equal(ctx.projectDraftDirty({...draft,key:"af"},base),false,"key compare is case-insensitive");
-assert.equal(ctx.projectDraftDirty({...draft,name:"AgentFlow 2"},base),true);
+assert.equal(ctx.projectDraftDirty({...draft,name:"MuseLoop 2"},base),true);
 assert.equal(ctx.projectDraftDirty({...draft,members:[...draft.members,{userId:0}]},base),true);
 assert.equal(ctx.projectDraftDirty({...draft,ownerId:"1"},base),false);
 assert.equal(ctx.projectDraftDirty({...draft,tapdClear:true},base),true);
@@ -305,7 +305,7 @@ assert.equal(ctx.projectDraftDirty({...draft,tapdClear:true},base),true);
   assert.equal(ctx.state.projectAdminDetailId,"fresh-project");
   assert.equal(ctx.state.projectAdminTab,"repos");
   assert.equal(ctx.location.hash,"#/projects/fresh-project/repos");
-  assert.equal(ctx.state.projectFilter,"agentflow","creating a project does not switch the workbench project");
+  assert.equal(ctx.state.projectFilter,"museloop","creating a project does not switch the workbench project");
   assert.ok(!("repoRows" in requests[0].body));
 
   // Repository drawer: saving with "default" on writes the repo, then the project, and keeps the open draft intact.
@@ -321,7 +321,7 @@ assert.equal(ctx.projectDraftDirty({...draft,tapdClear:true},base),true);
   dom["#repoDrawerUrlError"]=el();
   const form={elements:{
     repoUrl:el({value:"git@git.example.com:group/new-repo.git"}),webUrl:el(),name:el(),
-    defaultBranch:el(),integrateBranch:el({value:"agentflow/integration"}),preferredSandboxId:el(),localPath:el(),
+    defaultBranch:el(),integrateBranch:el({value:"museloop/integration"}),preferredSandboxId:el(),localPath:el(),
     workBranchNamingMode:el({value:"prefix"}),workBranchPrefix:el({value:"feature/"}),
   }};
   await ctx.saveRepoDrawer({preventDefault(){},currentTarget:form});
@@ -353,11 +353,11 @@ assert.equal(ctx.projectDraftDirty({...draft,tapdClear:true},base),true);
   ctx.document.activeElement=el();ctx.document.body={dataset:{userComboboxBound:"true"}};
   vm.runInContext('Object.assign(repoDrawerState,{projectId:"web-console",repoId:"r3",nameTouched:true,saving:false})',ctx);
   dom["#repoDrawerDefault"].classList.add("on");
-  Object.assign(form.elements,{repoUrl:el({value:"https://git.example.com/web/web"}),name:el({value:"web"}),defaultBranch:el({value:"main"}),integrateBranch:el({value:"agentflow/int2"})});
+  Object.assign(form.elements,{repoUrl:el({value:"https://git.example.com/web/web"}),name:el({value:"web"}),defaultBranch:el({value:"main"}),integrateBranch:el({value:"museloop/int2"})});
   await ctx.saveRepoDrawer({preventDefault(){},currentTarget:form});
   assert.equal(requests[0].method,"PUT");
-  assert.equal(requests[0].body.integrateBranch,"agentflow/int2");
-  assert.match(detailForm.innerHTML,/data-repo-card="r3"[^]*agentflow\/int2/,"edited card re-rendered while focus was inside the form");
+  assert.equal(requests[0].body.integrateBranch,"museloop/int2");
+  assert.match(detailForm.innerHTML,/data-repo-card="r3"[^]*museloop\/int2/,"edited card re-rendered while focus was inside the form");
   assert.match(detailForm.innerHTML,/data-repo-card="r9"/);
   assert.match(detailForm.innerHTML,/<option value="r3" selected>/,"default repository select follows the drawer");
   assert.equal(ctx.state.projectDraft.description,"抽屉打开前输入","unsaved form edits are kept");
@@ -385,9 +385,9 @@ assert.equal(ctx.projectDraftDirty({...draft,tapdClear:true},base),true);
     const api=ctx.api,calls=[];
     const base={...projects[0],members:[{userId:2},{userId:3}],membersVersion:"before-approval"};
     const fresh={...base,members:[...base.members,{userId:5,role:"viewer"},{userId:4,role:"maintainer"}],membersVersion:"after-approval"};
-    ctx.api=async(url,init)=>{calls.push({url,body:init&&init.body?JSON.parse(init.body):null});if(url.endsWith("/approve"))return {id:8,projectId:"agentflow",userId:5,role:"viewer",status:"approved"};if(url==="/api/projects/agentflow")return fresh;return null};
-    ctx.state.projectDraft=ctx.projectDraftFrom(base);ctx.state.projectDraftBase=ctx.projectDraftFrom(base);ctx.state.projectDraftFor="agentflow";
-    ctx.state.projectJoinRequests=[{id:8,projectId:"agentflow",userId:5,role:"member",status:"pending"}];
+    ctx.api=async(url,init)=>{calls.push({url,body:init&&init.body?JSON.parse(init.body):null});if(url.endsWith("/approve"))return {id:8,projectId:"museloop",userId:5,role:"viewer",status:"approved"};if(url==="/api/projects/museloop")return fresh;return null};
+    ctx.state.projectDraft=ctx.projectDraftFrom(base);ctx.state.projectDraftBase=ctx.projectDraftFrom(base);ctx.state.projectDraftFor="museloop";
+    ctx.state.projectJoinRequests=[{id:8,projectId:"museloop",userId:5,role:"member",status:"pending"}];
     await ctx.reviewProjectJoin(8,true,"viewer");
     same(calls[0],{url:"/api/project-join-requests/8/approve",body:{role:"viewer"}});
     same(ctx.state.projectDraft.members.map(m=>[m.userId,m.role]),[[2,"member"],[3,"member"],[5,"viewer"],[4,"maintainer"]],"the whole current roster is adopted");
@@ -400,13 +400,13 @@ assert.equal(ctx.projectDraftDirty({...draft,tapdClear:true},base),true);
     // retain the old token and must be resolved by a fresh server read.
     ctx.state.projectDraft=ctx.projectDraftFrom(base);ctx.state.projectDraftBase=ctx.projectDraftFrom(base);
     ctx.state.projectDraft.description="unsaved settings";
-    await ctx.refreshProjectJoinMembers("agentflow");
+    await ctx.refreshProjectJoinMembers("museloop");
     assert.equal(ctx.state.projectDraft.description,"unsaved settings");
     assert.equal(ctx.state.projectDraft.membersVersion,"after-approval");
     assert.equal(ctx.projectDraftDirty(ctx.state.projectDraft,ctx.state.projectDraftBase),true);
     ctx.state.projectDraft=ctx.projectDraftFrom(base);ctx.state.projectDraftBase=ctx.projectDraftFrom(base);
     ctx.state.projectDraft.members[0].role="viewer";
-    await ctx.refreshProjectJoinMembers("agentflow");
+    await ctx.refreshProjectJoinMembers("museloop");
     assert.equal(ctx.state.projectDraft.members[0].role,"viewer");
     assert.equal(ctx.state.projectDraft.membersVersion,"before-approval","never pair a partial old roster with a new token");
     ctx.api=api;
@@ -492,8 +492,8 @@ assert.equal(ctx.projectDraftDirty({...draft,tapdClear:true},base),true);
   {
     const api=ctx.api;
     ctx.state.authRequired=true;ctx.state.currentUser={id:1};ctx.platformAdmin=true;
-    ctx.state.projectAdminDetailId="agentflow";ctx.state.projectJoinRoles={};
-    const pending=[{id:81,projectId:"agentflow",userId:5,role:"member",status:"pending"},{id:82,projectId:"agentflow",userId:4,role:"member",status:"pending"}];
+    ctx.state.projectAdminDetailId="museloop";ctx.state.projectJoinRoles={};
+    const pending=[{id:81,projectId:"museloop",userId:5,role:"member",status:"pending"},{id:82,projectId:"museloop",userId:4,role:"member",status:"pending"}];
     const box=el();dom["#projectAdminForm [data-pa-join-box]"]=box;
     dom["#projectAdminForm"]=el();
     let finish;
@@ -551,9 +551,9 @@ assert.equal(ctx.projectDraftDirty({...draft,tapdClear:true},base),true);
     assert.doesNotMatch(card,/Secret desc|需求|未绑定代码仓库/,"restricted cards hide description and internal project stats");
     assert.match(card,/data-project-join="secret"[^>]*>申请加入/,"restricted cards still offer join request");
     const sample=[projects[0],projects[1],projects[2],restricted,openProj];
-    same(ids(ctx.filterAdminProjects(sample,repositories,"","mine",1)),["agentflow","lonely"],"mine excludes restricted and ownerless open projects");
+    same(ids(ctx.filterAdminProjects(sample,repositories,"","mine",1)),["museloop","lonely"],"mine excludes restricted and ownerless open projects");
     same(ids(ctx.filterAdminProjects(sample,repositories,"","setup",1)),["lonely","open-shared"],"setup excludes restricted projects");
-    same(ids(ctx.filterAdminProjects(sample,repositories,"","all",1)),["agentflow","web-console","lonely","secret","open-shared"],"all includes restricted and open directory projects");
+    same(ids(ctx.filterAdminProjects(sample,repositories,"","all",1)),["museloop","web-console","lonely","secret","open-shared"],"all includes restricted and open directory projects");
     ctx.state.authRequired=false;ctx.platformAdmin=undefined;
   }
   console.log("project admin layout passed");

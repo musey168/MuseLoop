@@ -29,7 +29,7 @@ func TestBindCLIServiceStartsUserBusWhenSessionMissing(t *testing.T) {
 		"uname": "#!/bin/sh\ncase \"$1\" in -s) echo Linux ;; -m) echo x86_64 ;; *) echo Linux ;; esac\n",
 		"curl": `#!/bin/sh
 case "$*" in
-  *https://isolated.example/runners/agentflow-gate-mcp*)
+  *https://isolated.example/runners/museloop-gate-mcp*)
     previous=""
     for argument in "$@"; do
       if [ "$previous" = -o ]; then printf gate-helper > "$argument"; exit 0; fi
@@ -76,7 +76,7 @@ exit 0
 	env = append(env,
 		"HOME="+home,
 		"PATH="+fakeBin+":/usr/bin:/bin",
-		"AGENTFLOW_BROWSER=off",
+		"MUSELOOP_BROWSER=off",
 		"TEST_SERVICE_LOG="+serviceLog,
 		"TEST_BUS_READY="+busReady,
 	)
@@ -111,7 +111,7 @@ exit 0
 	if !strings.Contains(logText, "enable-linger") || !strings.Contains(logText, "start user@") || !strings.Contains(logText, "--user enable") {
 		t.Fatalf("user manager was not started before enable: %s", logText)
 	}
-	unit, err := os.ReadFile(filepath.Join(home, ".config/systemd/user/agentflow-runner.service"))
+	unit, err := os.ReadFile(filepath.Join(home, ".config/systemd/user/museloop-runner.service"))
 	if err != nil || !strings.Contains(string(unit), "Restart=always") {
 		t.Fatalf("user unit missing: %q %v", unit, err)
 	}
@@ -144,7 +144,7 @@ func runBindCLIService(t *testing.T, fakes map[string]string) (string, error, st
 		"curl": `#!/bin/sh
 case "$*" in
   *runners/health*) exit 0 ;;
-  *agentflow-gate-mcp*)
+  *museloop-gate-mcp*)
     previous=""
     for argument in "$@"; do
       if [ "$previous" = -o ]; then printf gate-helper > "$argument"; exit 0; fi
@@ -175,7 +175,7 @@ exit 22
 	env = append(env,
 		"HOME="+home,
 		"PATH="+fakeBin+":/usr/bin:/bin",
-		"AGENTFLOW_BROWSER=off",
+		"MUSELOOP_BROWSER=off",
 		"TEST_SERVICE_LOG="+serviceLog,
 		"TEST_BUS_READY="+filepath.Join(home, "bus-ready"),
 	)
@@ -244,7 +244,7 @@ func TestBindCLIServiceRunsInBackgroundWithoutSystemd(t *testing.T) {
 
 // Installing the reboot hook keeps every existing crontab entry.
 func TestBindCLIServiceKeepsExistingCrontabEntries(t *testing.T) {
-	text, cronFile := runBindCLIWithoutSystemd(t, "#!/bin/sh\nif [ \"${1:-}\" = -l ]; then printf '0 3 * * * /usr/local/bin/backup\\n@reboot /old/run-service.sh # agentflow-runner\\n'; exit 0; fi\ncat > \"$TEST_CRON_FILE\"\nexit 0\n")
+	text, cronFile := runBindCLIWithoutSystemd(t, "#!/bin/sh\nif [ \"${1:-}\" = -l ]; then printf '0 3 * * * /usr/local/bin/backup\\n@reboot /old/run-service.sh # museloop-runner\\n'; exit 0; fi\ncat > \"$TEST_CRON_FILE\"\nexit 0\n")
 	if strings.Contains(text, "crontab") {
 		t.Fatalf("unexpected crontab warning:\n%s", text)
 	}
@@ -256,7 +256,7 @@ func TestBindCLIServiceKeepsExistingCrontabEntries(t *testing.T) {
 	if !strings.Contains(body, "0 3 * * * /usr/local/bin/backup") {
 		t.Fatalf("existing entry dropped: %q", body)
 	}
-	if strings.Contains(body, "/old/run-service.sh") || strings.Count(body, "# agentflow-runner") != 1 {
+	if strings.Contains(body, "/old/run-service.sh") || strings.Count(body, "# museloop-runner") != 1 {
 		t.Fatalf("stale reboot hook not replaced exactly once: %q", body)
 	}
 }
@@ -296,7 +296,7 @@ func installBindCLIWithoutSystemd(t *testing.T, crontabScript string) (string, s
 	if err := os.WriteFile(runner, []byte("#!/bin/sh\necho started >> "+marker+"\nsleep 60\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	script := filepath.Join(home, ".agentflow-runner", "run-service.sh")
+	script := filepath.Join(home, ".museloop-runner", "run-service.sh")
 	t.Cleanup(func() {
 		_ = exec.Command("pkill", "-f", script).Run()
 	})
@@ -309,7 +309,7 @@ func installBindCLIWithoutSystemd(t *testing.T, crontabScript string) (string, s
 		"uname": "#!/bin/sh\ncase \"$1\" in -s) echo Linux ;; -m) echo x86_64 ;; *) echo Linux ;; esac\n",
 		"curl": `#!/bin/sh
 case "$*" in
-  *agentflow-gate-mcp*)
+  *museloop-gate-mcp*)
     previous=""
     for argument in "$@"; do
       if [ "$previous" = -o ]; then printf gate-helper > "$argument"; exit 0; fi
@@ -337,7 +337,7 @@ exit 22
 	env = append(env,
 		"HOME="+home,
 		"PATH="+fakeBin+":/usr/bin:/bin",
-		"AGENTFLOW_BROWSER=off",
+		"MUSELOOP_BROWSER=off",
 		"TEST_CRON_FILE="+cronFile,
 	)
 	cmd := exec.Command("/bin/bash", "bind-cli.sh",
@@ -369,7 +369,7 @@ exit 22
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	if _, err := os.Stat(filepath.Join(home, ".config/systemd/user/agentflow-runner.service")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(home, ".config/systemd/user/museloop-runner.service")); !os.IsNotExist(err) {
 		t.Fatal("wrote a systemd unit on a machine without systemd")
 	}
 	return text, home, env
@@ -382,8 +382,8 @@ exit 22
 // its own PID, so a start from the @reboot hook leaves a correct PID file.
 func TestBindCLIUninstallSignalsOnlyTheBackgroundRunner(t *testing.T) {
 	_, home, env := installBindCLIWithoutSystemd(t, "#!/bin/sh\nif [ \"${1:-}\" = -l ]; then echo \"no crontab for $(id -un)\" >&2; exit 1; fi\ncat > \"$TEST_CRON_FILE\"\nexit 0\n")
-	script := filepath.Join(home, ".agentflow-runner", "run-service.sh")
-	pidFile := filepath.Join(home, ".agentflow-runner", "service.pid")
+	script := filepath.Join(home, ".museloop-runner", "run-service.sh")
+	pidFile := filepath.Join(home, ".museloop-runner", "service.pid")
 	raw, err := os.ReadFile(pidFile)
 	if err != nil {
 		t.Fatal(err)
@@ -473,7 +473,7 @@ exit 0
 	if !strings.Contains(out, "退出登录后服务仍会保持运行") || !strings.Contains(out, "systemd 服务已安装并启动") {
 		t.Fatalf("linger was not reported:\n%s", out)
 	}
-	if !strings.Contains(log, "loginctl enable-linger tester") || !strings.Contains(log, "sudo -n systemctl start user@4242.service") || !strings.Contains(log, "systemctl --user enable agentflow-runner.service") {
+	if !strings.Contains(log, "loginctl enable-linger tester") || !strings.Contains(log, "sudo -n systemctl start user@4242.service") || !strings.Contains(log, "systemctl --user enable museloop-runner.service") {
 		t.Fatalf("unexpected service commands: %s", log)
 	}
 }

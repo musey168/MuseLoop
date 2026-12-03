@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // HTTPSHostScope returns the canonical host used by the Git credential helper.

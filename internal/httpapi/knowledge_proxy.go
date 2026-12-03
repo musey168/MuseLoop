@@ -10,8 +10,8 @@ import (
 	stdsync "sync"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/knowledge"
+	"museloop/internal/domain"
+	"museloop/internal/knowledge"
 
 	"github.com/gin-gonic/gin"
 )
@@ -62,7 +62,7 @@ func (h *knowledgeHandlers) proxyMCP(c *gin.Context) {
 	raw, _ := bearerToken(c.Request)
 	claims, err := knowledge.VerifyProxyToken(raw, time.Now())
 	if err != nil {
-		c.Header("WWW-Authenticate", `Bearer realm="AgentFlow Knowledge"`)
+		c.Header("WWW-Authenticate", `Bearer realm="MuseLoop Knowledge"`)
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid knowledge token"})
 		return
 	}

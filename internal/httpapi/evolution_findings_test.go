@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 type evoFindingRunsResponse struct {
@@ -60,7 +60,7 @@ func TestEvolutionFindingRuns(t *testing.T) {
 		}
 	}
 
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	requestJSON[map[string]any](t, env.router, http.MethodGet, url, nil, http.StatusUnauthorized)
 	p, _ := env.store.Project("evo-p")
 	p.OwnerID = env.user.ID + 10000

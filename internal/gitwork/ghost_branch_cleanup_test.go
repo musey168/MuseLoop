@@ -50,7 +50,7 @@ func TestDeleteRemoteWorkBranchAndCleanupLocalSOPBranch(t *testing.T) {
 	runGitTestCmd(t, work, "push", "-u", "origin", "main")
 
 	// Create SOP branch locally, push to remote, and also leave an uncommitted file.
-	const ghostBranch = "agentflow/issue-99-ghost"
+	const ghostBranch = "museloop/issue-99-ghost"
 	if err := ContinueSOPCheckout(ctx, work, ghostBranch); err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestDeleteRemoteWorkBranchAndCleanupLocalSOPBranch(t *testing.T) {
 		t.Fatalf("expected uncommitted user edit to survive cleanup, err=%v raw=%q", err, string(raw))
 	}
 
-	// Remote cleanup deletes refs/heads/agentflow/issue-99-ghost and is idempotent.
+	// Remote cleanup deletes refs/heads/museloop/issue-99-ghost and is idempotent.
 	deletedRemote, err := DeleteRemoteWorkBranch(ctx, remote, ghostBranch)
 	if err != nil {
 		t.Fatalf("DeleteRemoteWorkBranch failed: %v", err)

@@ -225,7 +225,7 @@ func DiscoverAuthServer(ctx context.Context, issuer string) (*authServerMeta, er
 // ProbeWWWAuthenticate makes an unauthenticated initialize call so the gateway
 // reveals its WWW-Authenticate challenge.
 func ProbeWWWAuthenticate(ctx context.Context, endpoint string) string {
-	payload := []byte(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"agentflow","version":"1.0.0"}}}`)
+	payload := []byte(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"museloop","version":"1.0.0"}}}`)
 	status, header, _, err := oauthFetch(ctx, http.MethodPost, endpoint, "application/json", payload, "", "")
 	if err != nil || header == nil {
 		return ""

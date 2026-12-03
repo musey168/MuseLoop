@@ -65,13 +65,13 @@ export function trackRun(id) {
   });
 }
 
-export const repoSkip = cfg.repoCloneURL ? false : 'AGENTFLOW_E2E_REPO_CLONE_URL not set';
+export const repoSkip = cfg.repoCloneURL ? false : 'MUSELOOP_E2E_REPO_CLONE_URL not set';
 
 // repoScript runs inside the bound repository's checkout instead of the
 // workspace root.
 export const repoScript = (id, body, extra = {}) => script(id, body, { executionScope: 'repositories', ...extra });
 
-// createRepository registers AGENTFLOW_E2E_REPO_CLONE_URL in the e2e project.
+// createRepository registers MUSELOOP_E2E_REPO_CLONE_URL in the e2e project.
 export async function createRepository(label = 'repo') {
   const id = uid(label);
   track(`repository ${id}`, () => del(`/api/repositories?id=${id}`));
@@ -118,7 +118,7 @@ export async function assertCodeStaysLocal(run, files) {
     assert.equal(String(got?.content ?? got).trim(), content, `${dir}${file}`);
   }
   const log = await get(`/api/runs/${run.id}/workspace/log?repository=${encodeURIComponent(repo.workspaceDir || repo.name || '')}`);
-  const nodeCommits = (log.commits || []).filter(c => /^agentflow:/.test(c.message || ''));
+  const nodeCommits = (log.commits || []).filter(c => /^museloop:/.test(c.message || ''));
   assert.deepEqual(nodeCommits.map(c => c.message), [], 'a node committed to the work branch');
 }
 

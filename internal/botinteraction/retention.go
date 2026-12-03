@@ -1,9 +1,9 @@
 package botinteraction
 
 import (
-	"agentflow/internal/repo"
 	"context"
 	"log"
+	"museloop/internal/repo"
 	"os"
 	"strconv"
 	"strings"
@@ -26,8 +26,8 @@ const (
 // provided by the HTTP layer, which knows where each engine keeps its logs.
 type NativeLogCleaner func(ctx context.Context, due []repo.BotNativeCleanup) []repo.BotNativeCleanupResult
 
-// RetentionPolicyFromEnv reads AGENTFLOW_BOT_BODY_RETENTION_DAYS and
-// AGENTFLOW_BOT_RECORD_RETENTION_DAYS. 0 disables that horizon; invalid
+// RetentionPolicyFromEnv reads MUSELOOP_BOT_BODY_RETENTION_DAYS and
+// MUSELOOP_BOT_RECORD_RETENTION_DAYS. 0 disables that horizon; invalid
 // values fall back to the default. A record horizon shorter than the body
 // horizon is raised to it.
 func RetentionPolicyFromEnv() repo.BotRetentionPolicy {
@@ -43,8 +43,8 @@ func RetentionPolicyFromEnv() repo.BotRetentionPolicy {
 		}
 		return n
 	}
-	body := days("AGENTFLOW_BOT_BODY_RETENTION_DAYS", defaultBodyRetentionDays)
-	record := days("AGENTFLOW_BOT_RECORD_RETENTION_DAYS", defaultRecordRetentionDays)
+	body := days("MUSELOOP_BOT_BODY_RETENTION_DAYS", defaultBodyRetentionDays)
+	record := days("MUSELOOP_BOT_RECORD_RETENTION_DAYS", defaultRecordRetentionDays)
 	if body > 0 && record > 0 && record < body {
 		log.Printf("bot retention: record retention %d days is shorter than body retention %d days, using %d", record, body, body)
 		record = body

@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func TestAssistantModelPickerOmitsCodeBuddyCLIDefault(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_MODEL", "")
-	t.Setenv("AGENTFLOW_ASSISTANT_MODELS", "default-model,model-a,model-b")
+	t.Setenv("MUSELOOP_ASSISTANT_MODEL", "")
+	t.Setenv("MUSELOOP_ASSISTANT_MODELS", "default-model,model-a,model-b")
 	h, user := workbenchFixture(t)
 	stubCLIModelDiscovery(t)
 
@@ -33,7 +33,7 @@ func TestAssistantModelPickerOmitsCodeBuddyCLIDefault(t *testing.T) {
 	if got := assistantAllowedModel("", h.chatCatalog(context.Background(), user)); got != assistantDefaultModel {
 		t.Fatalf("an omitted request model should still use the CLI fallback, got %q", got)
 	}
-	t.Setenv("AGENTFLOW_ASSISTANT_MODELS", "")
+	t.Setenv("MUSELOOP_ASSISTANT_MODELS", "")
 	c, rec = workbenchContext(user, http.MethodGet, "/api/assistant/models", bytes.NewBuffer(nil))
 	h.models(c)
 	var unconfigured assistantModelCatalog
@@ -116,8 +116,8 @@ func TestEmptyGatewayDoesNotAdvertiseOfficialCodexModels(t *testing.T) {
 }
 
 func TestCodeBuddyModelPickersUseOnlyTheCurrentAccount(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_MODEL", "")
-	t.Setenv("AGENTFLOW_ASSISTANT_MODELS", "")
+	t.Setenv("MUSELOOP_ASSISTANT_MODEL", "")
+	t.Setenv("MUSELOOP_ASSISTANT_MODELS", "")
 	t.Setenv(assistantSponsorLoginEnv, "")
 	h, first := workbenchFixture(t)
 	if err := h.repo.PutUser(domain.User{LoginName: "second-account", CodeBuddyAPIKey: "second-key"}); err != nil {
@@ -191,8 +191,8 @@ func TestCodeBuddyModelDiscoveryPerEnvironment(t *testing.T) {
 	if got := parseCodeBuddyModels(help); !slices.Equal(got, []string{"gpt-5.5", "glm-5.3", "kimi-k3"}) {
 		t.Fatalf("parsed %v", got)
 	}
-	t.Setenv("AGENTFLOW_ASSISTANT_MODEL", "")
-	t.Setenv("AGENTFLOW_ASSISTANT_MODELS", "")
+	t.Setenv("MUSELOOP_ASSISTANT_MODEL", "")
+	t.Setenv("MUSELOOP_ASSISTANT_MODELS", "")
 	calls := map[string]int{}
 	stubCLIModelDiscovery(t)
 	discoverCLIModels = func(_ context.Context, environment, apiKey string) []string {

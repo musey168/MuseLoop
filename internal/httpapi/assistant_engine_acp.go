@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/runtime"
+	"museloop/internal/runtime"
 )
 
 // assistantInteractiveInput keeps stdin open until the translated result.

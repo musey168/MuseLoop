@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestSortAssistantReferencesOrdersByNameTypeID(t *testing.T) {

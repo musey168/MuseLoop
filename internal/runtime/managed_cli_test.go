@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/managedcli"
+	"museloop/internal/domain"
+	"museloop/internal/managedcli"
 )
 
 func TestExecutorRunnerPinsManagedNativeCLI(t *testing.T) {
@@ -18,8 +18,8 @@ func TestExecutorRunnerPinsManagedNativeCLI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", root)
-	t.Setenv("AGENTFLOW_PI_BIN", "")
+	t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", root)
+	t.Setenv("MUSELOOP_PI_BIN", "")
 	publish := func(version string) string {
 		t.Helper()
 		binary := filepath.Join(root, "providers", "pi", version, "pi")
@@ -64,7 +64,7 @@ func TestExecutorRunnerPinsManagedNativeCLI(t *testing.T) {
 	if err := os.WriteFile(override, []byte("#!/bin/sh\nexit 0\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_PI_BIN", override)
+	t.Setenv("MUSELOOP_PI_BIN", override)
 	check("docker", "run4", "pi", "pi")
 	check("local", "run5", "/custom/bin/pi", "/custom/bin/pi")
 	check("local", "run6", "pi", override)
@@ -76,7 +76,7 @@ func TestBwrapMountsManagedInstallationUnderPrivateTmp(t *testing.T) {
 	}
 	t.Setenv("TMPDIR", "/tmp")
 	root := t.TempDir()
-	t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", root)
+	t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", root)
 	installation := filepath.Join(root, "providers", "pi", "1.5.2-test")
 	binary := filepath.Join(installation, "node_modules", ".bin", "pi")
 	if err := os.MkdirAll(filepath.Dir(binary), 0700); err != nil {
@@ -128,7 +128,7 @@ func TestBwrapUsesCanonicalManagedPathWhenTemporarySymlinkIsHidden(t *testing.T)
 		t.Fatal(err)
 	}
 	root := filepath.Join(alias, "managed")
-	t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", root)
+	t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", root)
 	relative := filepath.Join("providers", "pi", "1.5.2-test", "pi")
 	binary := filepath.Join(root, relative)
 	if err := os.MkdirAll(filepath.Dir(binary), 0700); err != nil {

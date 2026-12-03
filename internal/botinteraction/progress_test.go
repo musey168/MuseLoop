@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"github.com/gorilla/websocket"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func TestReceiptBeforeModelAndFinalReplacesSameStream(t *testing.T) {

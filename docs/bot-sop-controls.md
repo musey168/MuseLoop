@@ -15,4 +15,4 @@
 
 部署前可手动执行 `migrations/017_bot_sop_controls.sql`，为原交接任务表添加操作类型和消息来源字段。脚本不创建任务、不改历史数据；已由 AutoMigrate 补齐列的环境不必重复执行。
 
-回归测试默认使用内存测试库；设置 `AGENTFLOW_BOT_SOP_TEST_MYSQL_DSN` 可在专用本地 Docker MySQL 上验证完整工具调用、事务闭环、重复请求、取消后的显式重试和交接时序。该测试只接受 `127.0.0.1` 和 `agentflow_handoff_jobs_test_` 前缀的临时数据库，不需要生产凭据或模型调用。
+回归测试默认使用内存测试库；设置 `MUSELOOP_BOT_SOP_TEST_MYSQL_DSN` 可在专用本地 Docker MySQL 上验证完整工具调用、事务闭环、重复请求、取消后的显式重试和交接时序。该测试只接受 `127.0.0.1` 和 `museloop_handoff_jobs_test_` 前缀的临时数据库，不需要生产凭据或模型调用。

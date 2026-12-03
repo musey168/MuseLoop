@@ -3,7 +3,7 @@
 export const inject = ['shell'];
 
 export function apply(ctx) {
-  const keys = process.env.AGENTFLOW_PROJECT_CREDENTIAL_ENV_KEYS;
+  const keys = process.env.MUSELOOP_PROJECT_CREDENTIAL_ENV_KEYS;
   if (!keys) return;
 
   const env = Object.fromEntries(

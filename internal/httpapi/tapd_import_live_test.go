@@ -11,26 +11,26 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 const liveTAPDStoryURL = "https://tapd.example.com/tapd_fe/10000000/story/detail/1010000000100000555"
 
 func TestLiveImportTAPDStoryWithExplicitCredentials(t *testing.T) {
-	if os.Getenv("AGENTFLOW_LIVE_TESTS") != "1" {
-		t.Skip("set AGENTFLOW_LIVE_TESTS=1 for configured live integrations")
+	if os.Getenv("MUSELOOP_LIVE_TESTS") != "1" {
+		t.Skip("set MUSELOOP_LIVE_TESTS=1 for configured live integrations")
 	}
 	loadAcceptanceDotEnv()
-	prodDSN := strings.TrimSpace(os.Getenv("AGENTFLOW_MYSQL_DSN"))
+	prodDSN := strings.TrimSpace(os.Getenv("MUSELOOP_MYSQL_DSN"))
 	if prodDSN == "" {
-		t.Skip("AGENTFLOW_MYSQL_DSN is required to copy the acceptance user")
+		t.Skip("MUSELOOP_MYSQL_DSN is required to copy the acceptance user")
 	}
 	if loopbackMySQLDSN(prodDSN) {
-		t.Skip("AGENTFLOW_MYSQL_DSN points at loopback MySQL; live TAPD import copies from production")
+		t.Skip("MUSELOOP_MYSQL_DSN points at loopback MySQL; live TAPD import copies from production")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -47,9 +47,9 @@ func TestLiveImportTAPDStoryWithExplicitCredentials(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	token := strings.TrimSpace(os.Getenv("AGENTFLOW_MCP_TOKEN"))
+	token := strings.TrimSpace(os.Getenv("MUSELOOP_MCP_TOKEN"))
 	if token == "" {
-		t.Skip("AGENTFLOW_MCP_TOKEN is required for the TAPD MCP")
+		t.Skip("MUSELOOP_MCP_TOKEN is required for the TAPD MCP")
 	}
 	if err := st.PutMCPServer(domain.MCPServerDefinition{
 		ID: "mcp-70-project-assistant-test", Name: "TAPD MCP", MarketID: "70",
@@ -95,8 +95,8 @@ func TestLiveImportTAPDStoryWithExplicitCredentials(t *testing.T) {
 }
 
 func TestDisposableStudioForBrowserIT(t *testing.T) {
-	if os.Getenv("AGENTFLOW_DISPOSABLE_STUDIO") != "1" {
-		t.Skip("set AGENTFLOW_DISPOSABLE_STUDIO=1 to serve a sqlite Studio for browser checks")
+	if os.Getenv("MUSELOOP_DISPOSABLE_STUDIO") != "1" {
+		t.Skip("set MUSELOOP_DISPOSABLE_STUDIO=1 to serve a sqlite Studio for browser checks")
 	}
 	loadAcceptanceDotEnv()
 	st, err := repo.OpenTest()
@@ -104,7 +104,7 @@ func TestDisposableStudioForBrowserIT(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	if dsn := strings.TrimSpace(os.Getenv("AGENTFLOW_MYSQL_DSN")); dsn != "" {
+	if dsn := strings.TrimSpace(os.Getenv("MUSELOOP_MYSQL_DSN")); dsn != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		ident, lookupErr := LookupCodeBuddyCredentialReadOnly(ctx, dsn, assistantAcceptanceLogin)
 		cancel()
@@ -115,7 +115,7 @@ func TestDisposableStudioForBrowserIT(t *testing.T) {
 			t.Fatal(err)
 		}
 		var headers map[string]string
-		if token := strings.TrimSpace(os.Getenv("AGENTFLOW_MCP_TOKEN")); token != "" {
+		if token := strings.TrimSpace(os.Getenv("MUSELOOP_MCP_TOKEN")); token != "" {
 			headers = map[string]string{"Authorization": "Bearer " + token}
 		}
 		if err := st.PutMCPServer(domain.MCPServerDefinition{
@@ -139,10 +139,10 @@ func TestDisposableStudioForBrowserIT(t *testing.T) {
 }
 
 func TestMySQLImportTAPDAndSanitizeClarifyOptions(t *testing.T) {
-	dsn := strings.TrimSpace(os.Getenv("AGENTFLOW_TEST_MYSQL_DSN"))
-	token := strings.TrimSpace(os.Getenv("AGENTFLOW_MCP_TOKEN"))
+	dsn := strings.TrimSpace(os.Getenv("MUSELOOP_TEST_MYSQL_DSN"))
+	token := strings.TrimSpace(os.Getenv("MUSELOOP_MCP_TOKEN"))
 	if dsn == "" || token == "" {
-		t.Skip("AGENTFLOW_TEST_MYSQL_DSN and AGENTFLOW_MCP_TOKEN required")
+		t.Skip("MUSELOOP_TEST_MYSQL_DSN and MUSELOOP_MCP_TOKEN required")
 	}
 	st, err := repo.Open(dsn)
 	if err != nil {
@@ -247,17 +247,17 @@ func TestMySQLImportTAPDAndSanitizeClarifyOptions(t *testing.T) {
 }
 
 func TestSeedLocalClarifyPreview(t *testing.T) {
-	if os.Getenv("AGENTFLOW_SEED_LOCAL") != "1" {
-		t.Skip("set AGENTFLOW_SEED_LOCAL=1 to seed the local preview database")
+	if os.Getenv("MUSELOOP_SEED_LOCAL") != "1" {
+		t.Skip("set MUSELOOP_SEED_LOCAL=1 to seed the local preview database")
 	}
 	loadAcceptanceDotEnv()
-	dsn := strings.TrimSpace(os.Getenv("AGENTFLOW_TEST_MYSQL_DSN"))
+	dsn := strings.TrimSpace(os.Getenv("MUSELOOP_TEST_MYSQL_DSN"))
 	if dsn == "" {
-		dsn = strings.TrimSpace(os.Getenv("AGENTFLOW_MYSQL_DSN"))
+		dsn = strings.TrimSpace(os.Getenv("MUSELOOP_MYSQL_DSN"))
 	}
-	token := strings.TrimSpace(os.Getenv("AGENTFLOW_MCP_TOKEN"))
+	token := strings.TrimSpace(os.Getenv("MUSELOOP_MCP_TOKEN"))
 	if dsn == "" || token == "" {
-		t.Fatal("AGENTFLOW_MYSQL_DSN and AGENTFLOW_MCP_TOKEN required")
+		t.Fatal("MUSELOOP_MYSQL_DSN and MUSELOOP_MCP_TOKEN required")
 	}
 	st, err := repo.Open(dsn)
 	if err != nil {
@@ -312,7 +312,7 @@ func TestSeedLocalClarifyPreview(t *testing.T) {
 }
 
 func loadAcceptanceDotEnv() {
-	if os.Getenv("AGENTFLOW_LIVE_TESTS") != "1" {
+	if os.Getenv("MUSELOOP_LIVE_TESTS") != "1" {
 		return
 	}
 	var candidates []string

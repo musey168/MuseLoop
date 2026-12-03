@@ -35,10 +35,10 @@ func TestHashCallersKeepLegacyOutput(t *testing.T) {
 		t.Fatalf("botIdentityID = %s, want %s", got, want)
 	}
 	long := strings.Repeat("r", 80)
-	if got, want := integrationLockName(long), "agentflow:integrate:"+legacySHA256Hex(long)[:40]; got != want {
+	if got, want := integrationLockName(long), "museloop:integrate:"+legacySHA256Hex(long)[:40]; got != want {
 		t.Fatalf("integrationLockName(long) = %s, want %s", got, want)
 	}
-	if got := integrationLockName("repo-1"); got != "agentflow:integrate:repo-1" {
+	if got := integrationLockName("repo-1"); got != "museloop:integrate:repo-1" {
 		t.Fatalf("integrationLockName(short) = %s", got)
 	}
 }

@@ -154,5 +154,5 @@ document.addEventListener('click',event=>{
     if(!m.diffExpanded)m.diffSplit=m.diffContext=false;
   }else m[key]=!m[key];
   const selector=button.hasAttribute('data-evo-diff-split')?'[data-evo-diff-split]':button.hasAttribute('data-evo-diff-context')?'[data-evo-diff-context]':'[data-evo-diff-expand]';
-  $('#evoLinkedChange').innerHTML=evoReviewChangeHTML(m,m.proposal);window.AgentFlowHarnessIcons?.hydrate($('#evoLinkedChange'));$(selector)?.focus({preventScroll:true});
+  $('#evoLinkedChange').innerHTML=evoReviewChangeHTML(m,m.proposal);window.MuseLoopHarnessIcons?.hydrate($('#evoLinkedChange'));$(selector)?.focus({preventScroll:true});
 });

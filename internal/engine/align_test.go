@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func TestBaselineAlignRunKeepsConfiguredCLI(t *testing.T) {
@@ -30,12 +30,12 @@ func TestBaselineAlignRunKeepsConfiguredCLI(t *testing.T) {
 		{"", "codebuddy"},
 		{"codex", "codex"},
 	} {
-		t.Setenv("AGENTFLOW_BASELINE_ALIGN_EXECUTOR", choice.setting)
+		t.Setenv("MUSELOOP_BASELINE_ALIGN_EXECUTOR", choice.setting)
 		run, err := eng.Start(wf.ID, "")
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Setenv("AGENTFLOW_BASELINE_ALIGN_EXECUTOR", "claude")
+		t.Setenv("MUSELOOP_BASELINE_ALIGN_EXECUTOR", "claude")
 		snapshot := run.WorkflowSnapshot
 		node := snapshot.Nodes[0]
 		agent, ok := workflowAgent(store, snapshot, node.AgentID)
@@ -105,9 +105,9 @@ func TestParseConflictMarkersLongSideClipped(t *testing.T) {
 
 func TestAlignConflictErrorRenderBlocks(t *testing.T) {
 	t.Parallel()
-	e := &AlignConflictError{Integrate: "agentflow/integration", Default: "master", Blocks: []domain.ConflictBlock{{File: "a.txt", Ours: "ours content", Theirs: "theirs content"}}}
+	e := &AlignConflictError{Integrate: "museloop/integration", Default: "master", Blocks: []domain.ConflictBlock{{File: "a.txt", Ours: "ours content", Theirs: "theirs content"}}}
 	md := e.RenderBlocks()
-	for _, want := range []string{"### 冲突文件 a.txt", "ours（集成分支 agentflow/integration）", "theirs（默认分支 master）", "ours content", "theirs content"} {
+	for _, want := range []string{"### 冲突文件 a.txt", "ours（集成分支 museloop/integration）", "theirs（默认分支 master）", "ours content", "theirs content"} {
 		if !strings.Contains(md, want) {
 			t.Fatalf("rendered blocks missing %q in:\n%s", want, md)
 		}
@@ -152,7 +152,7 @@ func TestShouldAlignIntegrate(t *testing.T) {
 	if ShouldAlignIntegrate(domain.RepositoryContext{DefaultBranch: "master"}) {
 		t.Fatal("empty integrate branch must skip baseline align")
 	}
-	if !ShouldAlignIntegrate(domain.RepositoryContext{DefaultBranch: "master", IntegrateBranch: "agentflow/integration"}) {
+	if !ShouldAlignIntegrate(domain.RepositoryContext{DefaultBranch: "master", IntegrateBranch: "museloop/integration"}) {
 		t.Fatal("configured integrate branch should align")
 	}
 	if ShouldAlignIntegrate(domain.RepositoryContext{DefaultBranch: "master", IntegrateBranch: "master"}) {

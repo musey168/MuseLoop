@@ -49,7 +49,7 @@ func TestAssistantStreamFilterAcceptToolDedupes(t *testing.T) {
 		ev   assistantStreamEvent
 		want bool
 	}{
-		{"protocol tool hidden", assistantStreamEvent{Tool: "mcp__agentflow_session__submit_assistant_reply", ID: "p1"}, false},
+		{"protocol tool hidden", assistantStreamEvent{Tool: "mcp__museloop_session__submit_assistant_reply", ID: "p1"}, false},
 		{"first announce", assistantStreamEvent{Tool: "Bash", ID: "t1"}, true},
 		{"empty repeat", assistantStreamEvent{Tool: "Bash", ID: "t1"}, false},
 		{"repeat adds detail", assistantStreamEvent{Tool: "Bash", ID: "t1", Detail: "ls"}, true},

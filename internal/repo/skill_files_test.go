@@ -3,7 +3,7 @@ package repo
 import (
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func putTestSkill(t *testing.T, s *Store, id string) {

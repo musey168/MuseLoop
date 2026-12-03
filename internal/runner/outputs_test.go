@@ -6,13 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 func TestPrepareInvocationWorkspaceWritesInputsAndClearsGateResult(t *testing.T) {
 	workspace := t.TempDir()
-	gate := ".agentflow/gate-results/review/attempt-1.json"
+	gate := ".museloop/gate-results/review/attempt-1.json"
 	if err := os.MkdirAll(filepath.Join(workspace, filepath.Dir(gate)), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -21,7 +21,7 @@ func TestPrepareInvocationWorkspaceWritesInputsAndClearsGateResult(t *testing.T)
 	}
 	inv := &domain.RunnerInvocation{
 		GateResultPath: gate,
-		Inputs:         []domain.RunnerInputFile{{Path: ".agentflow/inputs/plan/plan.md", Content: "v1"}},
+		Inputs:         []domain.RunnerInputFile{{Path: ".museloop/inputs/plan/plan.md", Content: "v1"}},
 	}
 	if err := prepareInvocationWorkspace(workspace, inv); err != nil {
 		t.Fatal(err)
@@ -33,11 +33,11 @@ func TestPrepareInvocationWorkspaceWritesInputsAndClearsGateResult(t *testing.T)
 	if err := prepareInvocationWorkspace(workspace, inv); err != nil {
 		t.Fatalf("rewriting a read-only input: %v", err)
 	}
-	got, _ := os.ReadFile(filepath.Join(workspace, ".agentflow/inputs/plan/plan.md"))
+	got, _ := os.ReadFile(filepath.Join(workspace, ".museloop/inputs/plan/plan.md"))
 	if string(got) != "v2" {
 		t.Fatalf("input = %q", got)
 	}
-	for _, bad := range []string{"../escape.md", ".agentflow/other/x.md", "/etc/passwd"} {
+	for _, bad := range []string{"../escape.md", ".museloop/other/x.md", "/etc/passwd"} {
 		err := prepareInvocationWorkspace(workspace, &domain.RunnerInvocation{Inputs: []domain.RunnerInputFile{{Path: bad}}})
 		if err == nil {
 			t.Fatalf("input path %q accepted", bad)

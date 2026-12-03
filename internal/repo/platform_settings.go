@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 
 	"gorm.io/gorm/clause"
 )
@@ -39,7 +39,7 @@ func (r *PlatformSettingsRepo) PlatformSettings() domain.PlatformSettings {
 
 // PutPlatformSettings replaces the stored settings and stamps who changed
 // them. An empty PublicURL clears the setting, which makes the platform fall
-// back to AGENTFLOW_PUBLIC_URL.
+// back to MUSELOOP_PUBLIC_URL.
 func (r *PlatformSettingsRepo) PutPlatformSettings(settings domain.PlatformSettings) error {
 	now := time.Now().UTC()
 	settings.PublicURL = strings.TrimSpace(settings.PublicURL)

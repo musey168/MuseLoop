@@ -3,7 +3,7 @@ package httpapi
 import (
 	"fmt"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // sopStopped mirrors the repo's workspace write rule for LOOP runs.

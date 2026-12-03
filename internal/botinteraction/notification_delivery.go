@@ -1,9 +1,9 @@
 package botinteraction
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"errors"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 	"strconv"
 	"strings"
 

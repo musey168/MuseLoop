@@ -10,19 +10,19 @@ import (
 	"strconv"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 func clarifySessionBase() string {
-	if override := strings.TrimSpace(os.Getenv("AGENTFLOW_CLARIFY_SESSION_DIR")); override != "" {
+	if override := strings.TrimSpace(os.Getenv("MUSELOOP_CLARIFY_SESSION_DIR")); override != "" {
 		return override
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || strings.TrimSpace(home) == "" {
 		home = os.TempDir()
 	}
-	return filepath.Join(home, ".agentflow", "clarify-sessions")
+	return filepath.Join(home, ".museloop", "clarify-sessions")
 }
 
 func clarifyCLIHome(userID int64) string {

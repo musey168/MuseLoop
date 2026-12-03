@@ -9,7 +9,7 @@
 | 分支 | `feature/enterprise-im` |
 | 验收提交 | `57c54503c0f25658a043128b00b8cdce1fd82db5` |
 | 基线 | `origin/main@e89cda9` |
-| 构建 | `bash scripts/build-chatbot.sh && go build -o bin/agentflow ./cmd/agentflow`（Go 1.26.11，Node 22） |
+| 构建 | `bash scripts/build-chatbot.sh && go build -o bin/museloop ./cmd/museloop`（Go 1.26.11，Node 22） |
 
 该提交之后只追加文档提交，可以用 `git diff 57c5450 HEAD --stat -- . ':!docs'` 核对，输出应为空。若验收中需要修复代码，会产生新的验收提交，并在本表追加一行。
 
@@ -17,7 +17,7 @@
 
 | 范围 | 环境 | 结果 |
 | --- | --- | --- |
-| 全量 `go test ./...` | 本机 | 28 个包通过。`cmd/agentflow`（Unix 套接字路径过长）和 `internal/runtime`（没有 Docker）在未改动的基线上同样失败 |
+| 全量 `go test ./...` | 本机 | 28 个包通过。`cmd/museloop`（Unix 套接字路径过长）和 `internal/runtime`（没有 Docker）在未改动的基线上同样失败 |
 | `go vet`、`check-public.py`、Go 依赖许可证清单 | 本机 | 通过 |
 | `internal/repo` MySQL 集成用例 | MySQL 8.4.13 | 361 个通过。`TestMySQLReadsObserveExternalChangesWithoutReload` 失败，基线上同样失败（分析统计相关，与 IM 无关） |
 | 需要独立库的 MySQL 用例（6 组） | MySQL 8.4.13 | 41 个通过 |
@@ -46,7 +46,7 @@
 
 | 步骤（手册第 2 节） | 实际结果 |
 | --- | --- |
-| 3. 新版本以 `AGENTFLOW_BOT_WORKERS_ENABLED=false` 启动 | 日志提示 worker 已关闭；两条连接为 `offline`，未被占用；保存配置返回 `503 bot_maintenance`；读取配置正常 |
+| 3. 新版本以 `MUSELOOP_BOT_WORKERS_ENABLED=false` 启动 | 日志提示 worker 已关闭；两条连接为 `offline`，未被占用；保存配置返回 `503 bot_maintenance`；读取配置正常 |
 | 4. 036，执行两次 | 15 个新列都是 `present=1`。`wecom` 配置 4 个、接收占位 2 个、未回填 0 个；交互缺项目 0 条。两次输出完全相同 |
 | 5. 037，执行两次 | 共用 Bot ID 和孤立绑定各列出 1 条，留待人工处理；唯一归属的 2 条已回填 `config_id`；`legacy_unmapped` 列出 2 条。两次输出完全相同 |
 | 6. `-credential-action` | 先 `status` 显示 `plaintext=4`，`reencrypt` 改写 4 条；再次 `reencrypt` 跳过 4 条；最后 `status` 显示 `plaintext=0 kid_pre1=4`。库中前缀均为 `lf1:pre1:`，查不到明文 |
@@ -127,8 +127,8 @@
 2. **预发实例**：
    - 部署验收提交 `57c5450`；
    - 能访问 `open.feishu.cn`（长连接是出站连接，不需要入站端口）；
-   - `AGENTFLOW_PUBLIC_URL` 要能从试点成员的浏览器打开，绑定页依赖它；
-   - 配置 `AGENTFLOW_CREDENTIAL_KEYS`；
+   - `MUSELOOP_PUBLIC_URL` 要能从试点成员的浏览器打开，绑定页依赖它；
+   - 配置 `MUSELOOP_CREDENTIAL_KEYS`；
    - 使用 MySQL 8.4。
 3. **试点账号**：两名普通项目成员，各自配置个人模型凭据。
 4. **企微回归**：一个已在使用的企微 Bot。

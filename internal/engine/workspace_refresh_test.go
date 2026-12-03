@@ -3,7 +3,7 @@ package engine
 import (
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestWorkspaceRefreshStopsAfterDevelopmentStarts(t *testing.T) {

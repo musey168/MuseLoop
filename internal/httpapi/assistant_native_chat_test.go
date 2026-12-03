@@ -1,13 +1,13 @@
 package httpapi
 
 import (
-	"agentflow/internal/domain"
 	"bytes"
 	"context"
 	"encoding/json"
 	"github.com/gin-gonic/gin"
 	"image"
 	"image/png"
+	"museloop/internal/domain"
 	"net/http"
 	"net/http/httptest"
 	"os"

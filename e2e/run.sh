@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the live e2e suite against AGENTFLOW_E2E_BASE (default: the test env).
+# Runs the live e2e suite against MUSELOOP_E2E_BASE (default: the test env).
 #   ./run.sh           frontend unit checks, API scenarios, then the Playwright UI specs
 #   ./run.sh unit      frontend unit checks only (no deployment needed)
 #   ./run.sh layout    isolated browser layout checks (no deployment needed)
@@ -12,7 +12,7 @@ cd "$(dirname "$0")"
 what="${1:-all}"
 status=0
 # One identity for this invocation, shared by API/UI subprocesses and sweep.
-export AGENTFLOW_E2E_RUN_TAG="${AGENTFLOW_E2E_RUN_TAG:-$(date -u +%y%m%d%H%M%S)-$$}"
+export MUSELOOP_E2E_RUN_TAG="${MUSELOOP_E2E_RUN_TAG:-$(date -u +%y%m%d%H%M%S)-$$}"
 
 if [ "$what" = all ] || [ "$what" = unit ]; then
   node --test --test-reporter=spec 'unit/*.test.mjs' || status=1
@@ -30,7 +30,7 @@ fi
 if [ "$what" = all ] || [ "$what" = ui ]; then
   npx playwright test || status=1
 fi
-if [ "${AGENTFLOW_E2E_KEEP:-0}" != 1 ]; then
+if [ "${MUSELOOP_E2E_KEEP:-0}" != 1 ]; then
   node cleanup.mjs || true
 fi
 exit $status

@@ -1,12 +1,12 @@
 package httpapi
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
 	"bytes"
 	"encoding/json"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -17,17 +17,17 @@ func TestLocalSignupOptionsForExternalIdentity(t *testing.T) {
 		name string
 		env  map[string]string
 	}{
-		{name: "gateway", env: map[string]string{"AGENTFLOW_TRUST_IDENTITY_HEADERS": "true"}},
-		{name: "SSO", env: map[string]string{"AGENTFLOW_SSO_APP_TOKEN": "app-token", "AGENTFLOW_SSO_LOGIN_URL": "https://sso.example.test/login"}},
+		{name: "gateway", env: map[string]string{"MUSELOOP_TRUST_IDENTITY_HEADERS": "true"}},
+		{name: "SSO", env: map[string]string{"MUSELOOP_SSO_APP_TOKEN": "app-token", "MUSELOOP_SSO_LOGIN_URL": "https://sso.example.test/login"}},
 	} {
 		t.Run(mode.name, func(t *testing.T) {
-			t.Setenv("AGENTFLOW_TRUST_IDENTITY_HEADERS", "false")
-			t.Setenv("AGENTFLOW_SSO_APP_TOKEN", "")
-			t.Setenv("AGENTFLOW_SSO_LOGIN_URL", "")
+			t.Setenv("MUSELOOP_TRUST_IDENTITY_HEADERS", "false")
+			t.Setenv("MUSELOOP_SSO_APP_TOKEN", "")
+			t.Setenv("MUSELOOP_SSO_LOGIN_URL", "")
 			for key, value := range mode.env {
 				t.Setenv(key, value)
 			}
-			t.Setenv("AGENTFLOW_ALLOW_SIGNUP", "true")
+			t.Setenv("MUSELOOP_ALLOW_SIGNUP", "true")
 			h := &authHandlers{deps: &deps{}}
 			needsSetup, signup, err := h.localSignupOptions()
 			if err != nil || needsSetup || signup {
@@ -41,13 +41,13 @@ func TestLocalSignupOptionsForExternalIdentity(t *testing.T) {
 // SSO. Either one alone still serves password sign-in, so a fresh install
 // must keep its browser setup step.
 func TestLocalSignupOptionsPartialSSOKeepsPasswordSetup(t *testing.T) {
-	for _, key := range []string{"AGENTFLOW_SSO_APP_TOKEN", "AGENTFLOW_SSO_LOGIN_URL"} {
+	for _, key := range []string{"MUSELOOP_SSO_APP_TOKEN", "MUSELOOP_SSO_LOGIN_URL"} {
 		t.Run(key, func(t *testing.T) {
-			t.Setenv("AGENTFLOW_TRUST_IDENTITY_HEADERS", "false")
-			t.Setenv("AGENTFLOW_SSO_APP_TOKEN", "")
-			t.Setenv("AGENTFLOW_SSO_LOGIN_URL", "")
-			t.Setenv("AGENTFLOW_PLATFORM_ADMINS", "")
-			t.Setenv("AGENTFLOW_ALLOW_SIGNUP", "false")
+			t.Setenv("MUSELOOP_TRUST_IDENTITY_HEADERS", "false")
+			t.Setenv("MUSELOOP_SSO_APP_TOKEN", "")
+			t.Setenv("MUSELOOP_SSO_LOGIN_URL", "")
+			t.Setenv("MUSELOOP_PLATFORM_ADMINS", "")
+			t.Setenv("MUSELOOP_ALLOW_SIGNUP", "false")
 			t.Setenv(key, "configured")
 			s, err := repo.OpenTest()
 			if err != nil {
@@ -64,13 +64,13 @@ func TestLocalSignupOptionsPartialSSOKeepsPasswordSetup(t *testing.T) {
 }
 
 func TestRegisterRejectsConfiguredPlatformAdmin(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_SCHEDULER_ENABLED", "false")
-	t.Setenv("AGENTFLOW_TRUST_IDENTITY_HEADERS", "false")
-	t.Setenv("AGENTFLOW_SSO_APP_TOKEN", "")
-	t.Setenv("AGENTFLOW_SSO_LOGIN_URL", "")
-	t.Setenv("AGENTFLOW_PLATFORM_ADMINS", "alice")
-	t.Setenv("AGENTFLOW_ALLOW_SIGNUP", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SCHEDULER_ENABLED", "false")
+	t.Setenv("MUSELOOP_TRUST_IDENTITY_HEADERS", "false")
+	t.Setenv("MUSELOOP_SSO_APP_TOKEN", "")
+	t.Setenv("MUSELOOP_SSO_LOGIN_URL", "")
+	t.Setenv("MUSELOOP_PLATFORM_ADMINS", "alice")
+	t.Setenv("MUSELOOP_ALLOW_SIGNUP", "true")
 	s, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -101,13 +101,13 @@ func TestRegisterRejectsConfiguredPlatformAdmin(t *testing.T) {
 }
 
 func TestRegisterFirstAccountBecomesAdminAndSignupToggle(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_SCHEDULER_ENABLED", "false")
-	t.Setenv("AGENTFLOW_TRUST_IDENTITY_HEADERS", "false")
-	t.Setenv("AGENTFLOW_SSO_APP_TOKEN", "")
-	t.Setenv("AGENTFLOW_SSO_LOGIN_URL", "")
-	t.Setenv("AGENTFLOW_PLATFORM_ADMINS", "")
-	t.Setenv("AGENTFLOW_ALLOW_SIGNUP", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SCHEDULER_ENABLED", "false")
+	t.Setenv("MUSELOOP_TRUST_IDENTITY_HEADERS", "false")
+	t.Setenv("MUSELOOP_SSO_APP_TOKEN", "")
+	t.Setenv("MUSELOOP_SSO_LOGIN_URL", "")
+	t.Setenv("MUSELOOP_PLATFORM_ADMINS", "")
+	t.Setenv("MUSELOOP_ALLOW_SIGNUP", "true")
 	s, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -172,7 +172,7 @@ func TestRegisterFirstAccountBecomesAdminAndSignupToggle(t *testing.T) {
 		t.Fatalf("new account must join the welcome project: %+v user=%d", welcome.Members, registered.User.ID)
 	}
 
-	t.Setenv("AGENTFLOW_ALLOW_SIGNUP", "false")
+	t.Setenv("MUSELOOP_ALLOW_SIGNUP", "false")
 	if _, signup := setup(); signup {
 		t.Fatal("signup must report disabled")
 	}

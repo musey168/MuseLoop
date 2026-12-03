@@ -87,7 +87,7 @@ describe("agentBrowserTarget", () => {
     for (const value of [
       "https://example.com/a.html",
       "http://localhost.evil.com/",
-      "/workspace/agentflow/main.go",
+      "/workspace/museloop/main.go",
       "/workspace/...",
       "file:///etc/passwd",
       "file://host/workspace/a.html",
@@ -261,7 +261,7 @@ describe("workspace links in replies", () => {
   const reply = [
     "预览：`http://localhost:5173/sidebar-demo-2.html`，文件在 `/workspace/sidebar-demo-2.html`。",
     "也可以 [打开 demo](file:///workspace/demo.html) 或直接 file:///workspace/plain.html。",
-    "源码 `/workspace/agentflow/main.go`，文档 [官网](https://github.com/docs)。",
+    "源码 `/workspace/museloop/main.go`，文档 [官网](https://github.com/docs)。",
   ].join("\n\n");
 
   test("open in the Agent browser when the conversation has a workspace", async () => {
@@ -283,7 +283,7 @@ describe("workspace links in replies", () => {
     expect(open).toHaveBeenCalledWith("http://localhost:5173/sidebar-demo-2.html");
     await user.click(screen.getByText("打开 demo"));
     expect(open).toHaveBeenLastCalledWith("file:///workspace/demo.html");
-    expect(screen.getByText("/workspace/agentflow/main.go").closest("button")).toBeNull();
+    expect(screen.getByText("/workspace/museloop/main.go").closest("button")).toBeNull();
     expect(screen.getByRole("link", { name: "官网" })).toHaveAttribute("href", "https://github.com/docs");
   });
 

@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"github.com/klauspost/compress/zstd"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func TestDownloadZIPPreservesBuildFiles(t *testing.T) {

@@ -14,7 +14,7 @@ import (
 )
 
 func TestManagedCLIShutdown(t *testing.T) {
-	t.Setenv("AGENTFLOW_MANAGED_CLI_CONFIG", "invalid-policy.json")
+	t.Setenv("MUSELOOP_MANAGED_CLI_CONFIG", "invalid-policy.json")
 	// Never let a startup check reach the public registry in an entrypoint test.
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -28,7 +28,7 @@ func TestManagedCLIShutdown(t *testing.T) {
 		{"worker", false, t.TempDir()}, {"all", false, t.TempDir()},
 		{"worker", true, ""}, {"all", true, "  "},
 	} {
-		t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", tc.root)
+		t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", tc.root)
 		stop := startManagedCLIUpdates(ctx, tc.role, tc.execute)
 		done := make(chan struct{})
 		go func() { stop(); stop(); close(done) }()
@@ -42,7 +42,7 @@ func TestManagedCLIShutdown(t *testing.T) {
 
 func TestCLIAdmin(t *testing.T) {
 	root := t.TempDir()
-	t.Setenv("AGENTFLOW_MANAGED_CLI_CONFIG", filepath.Join(root, "invalid.json"))
+	t.Setenv("MUSELOOP_MANAGED_CLI_CONFIG", filepath.Join(root, "invalid.json"))
 	for _, tc := range []struct {
 		action, provider, root string
 		timeout                time.Duration
@@ -61,7 +61,7 @@ func TestCLIAdmin(t *testing.T) {
 		{"status", "", root, 0, "positive"},
 		{"status", "", root, -time.Second, "positive"},
 	} {
-		t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", tc.root)
+		t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", tc.root)
 		var out bytes.Buffer
 		err := runCLI(context.Background(), tc.action, tc.provider, tc.timeout, &out)
 		if tc.wantError == "" {
@@ -72,7 +72,7 @@ func TestCLIAdmin(t *testing.T) {
 			t.Fatalf("%+v: output=%s err=%v", tc, out.String(), err)
 		}
 	}
-	t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", root)
+	t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", root)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if err := runCLI(ctx, "update", "", time.Minute, &bytes.Buffer{}); !errors.Is(err, context.Canceled) {
@@ -87,8 +87,8 @@ func TestCLIAdminIgnoresLegacyConfig(t *testing.T) {
 		if err := os.WriteFile(config, []byte(content), 0600); err != nil {
 			t.Fatal(err)
 		}
-		t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", root)
-		t.Setenv("AGENTFLOW_MANAGED_CLI_CONFIG", config)
+		t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", root)
+		t.Setenv("MUSELOOP_MANAGED_CLI_CONFIG", config)
 		var out bytes.Buffer
 		if err := runCLI(context.Background(), "status", "", time.Minute, &out); err != nil || !json.Valid(out.Bytes()) {
 			t.Fatalf("status with legacy config %q: %s %v", content, out.String(), err)
@@ -111,9 +111,9 @@ func TestCLIAdminExitsBeforeServices(t *testing.T) {
 		os.Exit(0)
 	}
 	root := filepath.Join(t.TempDir(), "absent")
-	t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", root)
-	t.Setenv("AGENTFLOW_MANAGED_CLI_CONFIG", filepath.Join(root, "invalid.json"))
-	t.Setenv("AGENTFLOW_ROLE", "invalid")
+	t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", root)
+	t.Setenv("MUSELOOP_MANAGED_CLI_CONFIG", filepath.Join(root, "invalid.json"))
+	t.Setenv("MUSELOOP_ROLE", "invalid")
 	for _, tc := range []struct{ args, wantError string }{
 		{"-cli-action=status", ""},
 		{"-cli-action=update -cli-timeout=1ns", "context deadline exceeded"},
@@ -142,7 +142,7 @@ func TestCLIAdminExitsBeforeServices(t *testing.T) {
 }
 
 func TestResolveRole(t *testing.T) {
-	t.Setenv("AGENTFLOW_ROLE", "")
+	t.Setenv("MUSELOOP_ROLE", "")
 	for input, want := range map[string]string{"": "all", "API": "api", "scheduler": ""} {
 		got, err := resolveRole(input)
 		if got != want || (err != nil) != (want == "") {

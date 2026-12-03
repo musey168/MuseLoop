@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/config"
-	"agentflow/internal/domain"
+	"museloop/internal/config"
+	"museloop/internal/domain"
 )
 
 func TestHookEventParsesToolLifecycle(t *testing.T) {
-	event, ok := HookEvent([]byte(`{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git status"},"session_id":"s1","_agentflow_provider":"codex","_agentflow_hook_id":"audit","_agentflow_hook_name":"Audit"}`))
+	event, ok := HookEvent([]byte(`{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git status"},"session_id":"s1","_museloop_provider":"codex","_museloop_hook_id":"audit","_museloop_hook_name":"Audit"}`))
 	if !ok {
 		t.Fatal("expected hook event")
 	}
@@ -29,7 +29,7 @@ func TestHookEventParsesToolLifecycle(t *testing.T) {
 }
 
 func TestHookEventParsesExecutionResult(t *testing.T) {
-	event, ok := HookEvent([]byte(`{"hook_event_name":"Stop","_agentflow_provider":"claude-code","_agentflow_hook_id":"audit-stop","_agentflow_hook_name":"记录会话结束","_agentflow_matcher":"","_agentflow_language":"python","_agentflow_execution_phase":"finish","_agentflow_duration_ms":24,"_agentflow_exit_code":3,"_agentflow_stdout":"partial output","_agentflow_stderr":"hook failed"}`))
+	event, ok := HookEvent([]byte(`{"hook_event_name":"Stop","_museloop_provider":"claude-code","_museloop_hook_id":"audit-stop","_museloop_hook_name":"记录会话结束","_museloop_matcher":"","_museloop_language":"python","_museloop_execution_phase":"finish","_museloop_duration_ms":24,"_museloop_exit_code":3,"_museloop_stdout":"partial output","_museloop_stderr":"hook failed"}`))
 	if !ok {
 		t.Fatal("expected hook execution event")
 	}
@@ -46,7 +46,7 @@ func TestMatchAdapter(t *testing.T) {
 	hooks := domain.TelemetryEvent{Source: domain.TelemetrySource{Adapter: AdapterHooks}}
 	legacyHooks := domain.TelemetryEvent{Source: domain.TelemetrySource{Adapter: AdapterLegacyHooks}}
 	otel := domain.TelemetryEvent{Source: domain.TelemetrySource{Adapter: AdapterOTEL}}
-	platform := domain.TelemetryEvent{Source: domain.TelemetrySource{Adapter: "agentflow-control-plane"}}
+	platform := domain.TelemetryEvent{Source: domain.TelemetrySource{Adapter: "museloop-control-plane"}}
 	cases := []struct {
 		view  string
 		event domain.TelemetryEvent
@@ -75,12 +75,12 @@ func TestWriteCodeBuddyHookBridge(t *testing.T) {
 	if err := WriteCodeBuddyHookBridge(dir); err != nil {
 		t.Fatal(err)
 	}
-	for _, rel := range []string{filepath.Join(".agentflow", "observability", "hook.py"), filepath.Join(".agentflow", "codebuddy-settings.json")} {
+	for _, rel := range []string{filepath.Join(".museloop", "observability", "hook.py"), filepath.Join(".museloop", "codebuddy-settings.json")} {
 		if _, err := os.Stat(filepath.Join(dir, rel)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	raw, _ := os.ReadFile(filepath.Join(dir, ".agentflow", "codebuddy-settings.json"))
+	raw, _ := os.ReadFile(filepath.Join(dir, ".museloop", "codebuddy-settings.json"))
 	if !strings.Contains(string(raw), "PreToolUse") || !strings.Contains(string(raw), "base64 -d") {
 		t.Fatalf("settings missing self-healing hook command: %s", raw)
 	}
@@ -88,7 +88,7 @@ func TestWriteCodeBuddyHookBridge(t *testing.T) {
 
 func TestCodeBuddyHookCommandSelfHeals(t *testing.T) {
 	dir := t.TempDir()
-	relRoot := filepath.Join(".agentflow", "hooks", "codebuddy")
+	relRoot := filepath.Join(".museloop", "hooks", "codebuddy")
 	if err := WriteCodeBuddyHookBridgeAt(dir, relRoot); err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestCodeBuddyHookCommandSelfHeals(t *testing.T) {
 	if err := os.Remove(hookPath); err != nil {
 		t.Fatal(err)
 	}
-	settingsPath := filepath.Join(dir, ".agentflow", "hooks", "codebuddy-settings.json")
+	settingsPath := filepath.Join(dir, ".museloop", "hooks", "codebuddy-settings.json")
 	raw, err := os.ReadFile(settingsPath)
 	if err != nil {
 		t.Fatal(err)
@@ -137,7 +137,7 @@ func TestInjectCodeBuddyEnv(t *testing.T) {
 	if env["OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"] != "http://127.0.0.1:50333/api/otel/v1/traces" {
 		t.Fatalf("traces endpoint = %q", env["OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"])
 	}
-	if !strings.Contains(env["OTEL_RESOURCE_ATTRIBUTES"], "agentflow.run_id=run-1") {
+	if !strings.Contains(env["OTEL_RESOURCE_ATTRIBUTES"], "museloop.run_id=run-1") {
 		t.Fatalf("resource attrs = %q", env["OTEL_RESOURCE_ATTRIBUTES"])
 	}
 }

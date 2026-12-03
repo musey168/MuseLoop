@@ -5,15 +5,15 @@ import (
 	"fmt"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 type executionTarget struct {
 	Scope      string
 	Repository *domain.RepositoryContext
 	// Repositories lists every run repository for a Run-scoped target, whose
-	// command reaches them through AGENTFLOW_WORK_BRANCHES.
+	// command reaches them through MUSELOOP_WORK_BRANCHES.
 	Repositories []domain.RepositoryContext
 }
 
@@ -88,19 +88,19 @@ func (t executionTarget) label() string {
 // actually pushed instead of trusting whatever the checkout is on.
 func bindExecutionTarget(command string, target executionTarget) string {
 	var b strings.Builder
-	b.WriteString(`export AGENTFLOW_WORKSPACE="$PWD"`)
-	b.WriteString("\nexport AGENTFLOW_EXECUTION_SCOPE=" + shellSingleQuote(target.Scope))
+	b.WriteString(`export MUSELOOP_WORKSPACE="$PWD"`)
+	b.WriteString("\nexport MUSELOOP_EXECUTION_SCOPE=" + shellSingleQuote(target.Scope))
 	if target.Repository != nil {
-		b.WriteString("\nexport AGENTFLOW_REPOSITORY_ID=" + shellSingleQuote(target.Repository.RepositoryID))
-		b.WriteString("\nexport AGENTFLOW_REPOSITORY_NAME=" + shellSingleQuote(target.Repository.Name))
-		b.WriteString("\nexport AGENTFLOW_REPOSITORY_DIR=" + shellSingleQuote(target.directory()))
-		b.WriteString("\nexport AGENTFLOW_WORK_BRANCH=" + shellSingleQuote(writableWorkBranch(*target.Repository)))
-		b.WriteString("\nexport AGENTFLOW_BASE_BRANCH=" + shellSingleQuote(repositoryBaseBranch(*target.Repository)))
+		b.WriteString("\nexport MUSELOOP_REPOSITORY_ID=" + shellSingleQuote(target.Repository.RepositoryID))
+		b.WriteString("\nexport MUSELOOP_REPOSITORY_NAME=" + shellSingleQuote(target.Repository.Name))
+		b.WriteString("\nexport MUSELOOP_REPOSITORY_DIR=" + shellSingleQuote(target.directory()))
+		b.WriteString("\nexport MUSELOOP_WORK_BRANCH=" + shellSingleQuote(writableWorkBranch(*target.Repository)))
+		b.WriteString("\nexport MUSELOOP_BASE_BRANCH=" + shellSingleQuote(repositoryBaseBranch(*target.Repository)))
 		if dir := target.directory(); dir != "" {
 			b.WriteString("\ncd -- " + shellSingleQuote(dir))
 		}
 	} else {
-		b.WriteString("\nexport AGENTFLOW_WORK_BRANCHES=" + shellSingleQuote(workBranchManifest(target.Repositories)))
+		b.WriteString("\nexport MUSELOOP_WORK_BRANCHES=" + shellSingleQuote(workBranchManifest(target.Repositories)))
 	}
 	b.WriteString("\n" + command)
 	return b.String()

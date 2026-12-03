@@ -7,22 +7,20 @@ import (
 	"strconv"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 const debugPayloadMaxRunes = 2000
 
 // DebugEnabled reports whether verbose knowledge connector request/response
-// payload logging is enabled via LOOPFORGE_KNOWLEDGE_DEBUG or AGENTFLOW_KNOWLEDGE_DEBUG.
+// payload logging is enabled via MUSELOOP_KNOWLEDGE_DEBUG.
 func DebugEnabled() bool {
-	for _, key := range []string{"LOOPFORGE_KNOWLEDGE_DEBUG", "AGENTFLOW_KNOWLEDGE_DEBUG"} {
-		raw := strings.TrimSpace(os.Getenv(key))
-		if raw == "" {
-			continue
-		}
-		if ok, err := strconv.ParseBool(raw); err == nil {
-			return ok
-		}
+	raw := strings.TrimSpace(os.Getenv("MUSELOOP_KNOWLEDGE_DEBUG"))
+	if raw == "" {
+		return false
+	}
+	if ok, err := strconv.ParseBool(raw); err == nil {
+		return ok
 	}
 	return false
 }

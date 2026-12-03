@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 var assistantDiagnosticInstance = domain.AssistantDiagnosticEnvironment{
@@ -70,14 +70,14 @@ func (a *assistantDiagnosticAttempt) configure(bin string, req assistantCLIReque
 		endpoint = (&url.URL{Scheme: u.Scheme, Host: u.Host}).String()
 	}
 	binarySource := "discovered"
-	key := "AGENTFLOW_" + strings.ToUpper(strings.ReplaceAll(engine, "-", "_")) + "_BIN"
+	key := "MUSELOOP_" + strings.ToUpper(strings.ReplaceAll(engine, "-", "_")) + "_BIN"
 	if engine == "claude-code" {
-		key = "AGENTFLOW_CLAUDE_BIN"
+		key = "MUSELOOP_CLAUDE_BIN"
 	}
 	if !req.RemoteBinary {
 		if strings.TrimSpace(os.Getenv(key)) == bin {
 			binarySource = "explicit_override"
-		} else if root := strings.TrimSpace(os.Getenv("AGENTFLOW_MANAGED_CLI_ROOT")); root != "" && strings.HasPrefix(bin, filepath.Clean(root)+string(filepath.Separator)) {
+		} else if root := strings.TrimSpace(os.Getenv("MUSELOOP_MANAGED_CLI_ROOT")); root != "" && strings.HasPrefix(bin, filepath.Clean(root)+string(filepath.Separator)) {
 			binarySource = "managed_inventory"
 		}
 	}

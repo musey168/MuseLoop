@@ -282,7 +282,7 @@ function runMatchesFilter(r,key){
   return r.status===key;
 }
 function hydrateRunIcons(root){
-  const icons=window.AgentFlowHarnessIcons;if(!root||!icons)return;
+  const icons=window.MuseLoopHarnessIcons;if(!root||!icons)return;
   root.querySelectorAll('[data-run-icon]').forEach(host=>{if(!host.querySelector('svg.agent-icon'))icons.render(host,host.dataset.runIcon)});
 }
 function runIconSlot(name,size,cls=''){return `<span class="${cls}" data-run-icon="${name}" aria-hidden="true"><svg width="${size}" height="${size}"></svg></span>`}
@@ -1681,7 +1681,7 @@ function schedulePreviewPoll(runId,status){
   state.previewPollAttempt=attempt+1;
   state.previewPoll=setTimeout(()=>{state.previewPoll=null;loadRunPreview(runId,{silent:true})},delay);
 }
-function previewBackendStorageKey(runId){return 'agentflow.preview.backend.'+runId}
+function previewBackendStorageKey(runId){return 'museloop.preview.backend.'+runId}
 function readPreviewBackend(runId){
   try{return (localStorage.getItem(previewBackendStorageKey(runId))||'').trim()}catch(e){return ''}
 }
@@ -1751,7 +1751,7 @@ function renderPreviewPane(run){
 }
 function bindPreviewPane(run,pane){
   if(!pane)return;
-  window.AgentFlowHarnessIcons?.hydrate(pane);
+  window.MuseLoopHarnessIcons?.hydrate(pane);
   const frame=pane.querySelector('[data-preview-frame]');
   const syncSiteBarState=()=>{
     const sitesList=state.runPreview?.sites||[];
@@ -1765,7 +1765,7 @@ function bindPreviewPane(run,pane){
       const leadIcon=menuBtn.querySelector?.('.agent-icon[data-icon]');
       if(leadIcon&&leadIcon.getAttribute('data-icon')!==(activeName?'globe':'layers')){
         leadIcon.setAttribute('data-icon',activeName?'globe':'layers');
-        window.AgentFlowHarnessIcons?.hydrate(menuBtn);
+        window.MuseLoopHarnessIcons?.hydrate(menuBtn);
       }
       const labelEl=menuBtn.querySelector?.('.run-preview-site-label');
       if(labelEl){
@@ -1869,7 +1869,7 @@ function bindPreviewPane(run,pane){
         }
         panel.append(optionsHost,emptyEl);
         document.body.append(panel);
-        window.AgentFlowHarnessIcons?.hydrate(panel);
+        window.MuseLoopHarnessIcons?.hydrate(panel);
         const close=(restoreFocus=false)=>{
           if(!panel.isConnected)return;
           window.HuiPopover?.release(close);
@@ -1953,7 +1953,7 @@ function bindPreviewPane(run,pane){
     caret.append(mkIcon('chevron-down',13));
     dd.append(mkIcon(activeName?'globe':'layers',14),lbl,caret);
     wrap.replaceChildren(dd);
-    window.AgentFlowHarnessIcons?.hydrate(wrap);
+    window.MuseLoopHarnessIcons?.hydrate(wrap);
     bindSiteControls();
     syncSiteBarState();
   };
@@ -2524,7 +2524,7 @@ function artifactDeliveryName(artifact){
   return (path||name).split(/[\\/]/).filter(Boolean).at(-1)||lfT('交付文件','Deliverable');
 }
 function isRunRetrospectiveArtifact(artifact){
-  return artifact.name==='loop-retro'||/^\.agentflow\/loop-retro-[^/]+\.md$/.test(String(artifact.path||'').replaceAll('\\','/'));
+  return artifact.name==='loop-retro'||/^\.museloop\/loop-retro-[^/]+\.md$/.test(String(artifact.path||'').replaceAll('\\','/'));
 }
 function nodeArtifactGroups(artifacts,node){
   const current=new Map();
@@ -2782,7 +2782,7 @@ function runEvalBadge(tone,label,icon){
 
 function runEvalModelLabel(model){
   if(!model)return '';
-  const catalog=window.AgentFlowAssistantModels?.catalog();
+  const catalog=window.MuseLoopAssistantModels?.catalog();
   const item=catalog?.models.find(item=>item.id===model||`${item.engine}:${item.id}`===model);
   return item?.name||model;
 }
@@ -2798,7 +2798,7 @@ function runEvalPaneHTML(run){
   const toolbar=`<header class="run-eval-toolbar">
     <h3>LOOP 运行评测</h3>
     <div class="run-eval-controls">
-      ${running?'':`<div class="feature-model-picker run-eval-picker" id="runEvalModelPicker">${window.AgentFlowAssistantModels?.featurePickerHTML()||''}</div>`}
+      ${running?'':`<div class="feature-model-picker run-eval-picker" id="runEvalModelPicker">${window.MuseLoopAssistantModels?.featurePickerHTML()||''}</div>`}
       <button type="button" class="button primary" data-start-run-eval ${!terminal||running||runEvalApplying.has(run.id)?'disabled':''}>${running?'评测中…':label}</button>
     </div>
   </header>`;
@@ -3031,9 +3031,9 @@ function bindRunEvalPane(run,host){
 }
 
 function bindRunEvalModelPicker(host,runId){
-  window.AgentFlowAssistantModels?.bindFeaturePicker(host,{
+  window.MuseLoopAssistantModels?.bindFeaturePicker(host,{
     model:runEvalModelChoice?.runId===runId?runEvalModelChoice.model:'',
-    legacyModel:localStorage.getItem('agentflow.runEvalModel'),
+    legacyModel:localStorage.getItem('museloop.runEvalModel'),
     onChange:model=>{runEvalModelChoice={runId,model}}
   });
 }
@@ -3416,7 +3416,7 @@ async function previewArtifact(run,artifactId,opener){
       bindKnowledgeCiteInteractions(host);
       const frame=host.querySelector('[data-artifact-html]');
       if(frame){
-        frame.addEventListener('load',()=>frame.contentWindow?.postMessage({type:'agentflow-html-preview',source:content},'*'),{once:true});
+        frame.addEventListener('load',()=>frame.contentWindow?.postMessage({type:'museloop-html-preview',source:content},'*'),{once:true});
         bindDesignReference(frame,host.querySelector('.artifact-toolbar-right'));
       }
 

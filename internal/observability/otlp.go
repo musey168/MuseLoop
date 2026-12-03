@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 type otlpExport struct {
@@ -74,8 +74,8 @@ func eventsFromExport(export otlpExport) []domain.TelemetryEvent {
 	var out []domain.TelemetryEvent
 	for _, rs := range export.ResourceSpans {
 		res := kvMap(rs.Resource.Attributes)
-		runID := firstNonEmpty(res["agentflow.run_id"], res["agentflow.runId"])
-		nodeID := firstNonEmpty(res["agentflow.node_id"], res["agentflow.nodeId"])
+		runID := firstNonEmpty(res["museloop.run_id"], res["museloop.runId"])
+		nodeID := firstNonEmpty(res["museloop.node_id"], res["museloop.nodeId"])
 		for _, ss := range rs.ScopeSpans {
 			for _, span := range ss.Spans {
 				attrs := kvMap(span.Attributes)
@@ -165,11 +165,11 @@ func spanEvent(span otlpSpan, attrs map[string]string) domain.TelemetryEvent {
 }
 
 func otlpProvider(attrs map[string]string) string {
-	if provider := firstNonEmpty(attrs["agentflow.executor_kind"], attrs["gen_ai.provider.name"], attrs["gen_ai.system"]); provider != "" {
+	if provider := firstNonEmpty(attrs["museloop.executor_kind"], attrs["gen_ai.provider.name"], attrs["gen_ai.system"]); provider != "" {
 		return provider
 	}
-	if service := attrs["service.name"]; strings.HasPrefix(service, "agentflow-") {
-		return strings.TrimPrefix(service, "agentflow-")
+	if service := attrs["service.name"]; strings.HasPrefix(service, "museloop-") {
+		return strings.TrimPrefix(service, "museloop-")
 	}
 	if attrs["codebuddy.span_type"] != "" {
 		return "codebuddy"

@@ -94,7 +94,7 @@ func TestReplaceWorkspaceFile(t *testing.T) {
 	if err != nil || info.Mode().Perm() != 0640 {
 		t.Fatalf("mode %v, %v", info.Mode().Perm(), err)
 	}
-	if leftovers, _ := filepath.Glob(filepath.Join(root, "src", ".agentflow-edit-*")); len(leftovers) != 0 {
+	if leftovers, _ := filepath.Glob(filepath.Join(root, "src", ".museloop-edit-*")); len(leftovers) != 0 {
 		t.Fatalf("temporary files left behind: %v", leftovers)
 	}
 	if err = replaceWorkspaceFile(base, root, filepath.Join("missing", "x.go"), "x", 0644); err == nil {

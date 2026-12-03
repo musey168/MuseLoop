@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 type claudeProvider struct{ baseProvider }
@@ -27,7 +27,7 @@ func (claudeProvider) Materialize(ctx *providerMaterializeContext) error {
 		if err := writeHookSettings(ctx.Workspace, settingsPath, ctx.Compiled.Hooks); err != nil {
 			return err
 		}
-		ctx.Compiled.Args = append(ctx.Compiled.Args, "--settings", filepath.ToSlash(filepath.Join(".agentflow", "config", ctx.AgentID, "claude-settings.json")))
+		ctx.Compiled.Args = append(ctx.Compiled.Args, "--settings", filepath.ToSlash(filepath.Join(".museloop", "config", ctx.AgentID, "claude-settings.json")))
 	}
 	if len(ctx.Assets.Skills) > 0 {
 		ctx.Compiled.Args = append(ctx.Compiled.Args, "--plugin-dir", filepath.ToSlash(ctx.AgentRel))
@@ -44,10 +44,10 @@ func materializeClaudePlugin(ctx *providerMaterializeContext) error {
 		return err
 	}
 	manifest, _ := json.MarshalIndent(map[string]any{
-		"name":        "agentflow-" + ctx.AgentID,
+		"name":        "museloop-" + ctx.AgentID,
 		"version":     "1.0.0",
-		"description": "Agent-scoped AgentFlow skills",
-		"author":      map[string]string{"name": "AgentFlow"},
+		"description": "Agent-scoped MuseLoop skills",
+		"author":      map[string]string{"name": "MuseLoop"},
 	}, "", "  ")
 	if err := os.WriteFile(filepath.Join(manifestDir, "plugin.json"), manifest, 0o600); err != nil {
 		return err

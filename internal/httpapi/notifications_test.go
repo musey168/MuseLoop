@@ -1,13 +1,13 @@
 package httpapi
 
 import (
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
-	"agentflow/internal/notification"
-	"agentflow/internal/repo"
 	"context"
 	"encoding/json"
 	"github.com/gin-gonic/gin"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
+	"museloop/internal/notification"
+	"museloop/internal/repo"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -25,8 +25,8 @@ func (f *botAPIProvider) Send(context.Context, string, string, string, string) e
 	return nil
 }
 func TestNotificationBotAPIAuthBindingAndSecrets(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_MODELS", "public-model")
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_ASSISTANT_MODELS", "public-model")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	s, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)

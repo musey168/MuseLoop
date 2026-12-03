@@ -23,7 +23,7 @@ func serveGateMCPBinary(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if pattern := strings.TrimSpace(os.Getenv("AGENTFLOW_GATE_MCP_BINARY")); pattern != "" {
+	if pattern := strings.TrimSpace(os.Getenv("MUSELOOP_GATE_MCP_BINARY")); pattern != "" {
 		path := strings.ReplaceAll(strings.ReplaceAll(pattern, "{os}", targetOS), "{arch}", targetArch)
 		info, err := os.Stat(path)
 		if err != nil || info.IsDir() || info.Size() == 0 {
@@ -37,8 +37,8 @@ func serveGateMCPBinary(c *gin.Context) {
 	gateMCPBinaryMu.Lock()
 	defer gateMCPBinaryMu.Unlock()
 	root := runnerSourceRoot()
-	if root == "" || !dirExists(filepath.Join(root, "cmd", "agentflow-gate-mcp")) {
-		c.JSON(http.StatusNotFound, map[string]string{"error": "此平台未配置 Gate MCP 二进制分发：请设置 AGENTFLOW_GATE_MCP_BINARY（预编译产物）或 AGENTFLOW_SOURCE_ROOT（源码目录）后重启服务"})
+	if root == "" || !dirExists(filepath.Join(root, "cmd", "museloop-gate-mcp")) {
+		c.JSON(http.StatusNotFound, map[string]string{"error": "此平台未配置 Gate MCP 二进制分发：请设置 MUSELOOP_GATE_MCP_BINARY（预编译产物）或 MUSELOOP_SOURCE_ROOT（源码目录）后重启服务"})
 		return
 	}
 	// Keep the download cache separate from runtime materialization: both
@@ -48,16 +48,16 @@ func serveGateMCPBinary(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, map[string]string{"error": fmt.Sprintf("计算 Gate MCP 源码摘要失败：%v", err)})
 		return
 	}
-	cache := filepath.Join(os.TempDir(), fmt.Sprintf("agentflow-gate-mcp-download-%s-%s-%s", targetOS, targetArch, sourceHash[:16]))
+	cache := filepath.Join(os.TempDir(), fmt.Sprintf("museloop-gate-mcp-download-%s-%s-%s", targetOS, targetArch, sourceHash[:16]))
 	if info, err := os.Stat(cache); err != nil || info.IsDir() || info.Size() == 0 {
-		tmp, err := os.CreateTemp(os.TempDir(), ".agentflow-gate-mcp-build-*")
+		tmp, err := os.CreateTemp(os.TempDir(), ".museloop-gate-mcp-build-*")
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, map[string]string{"error": fmt.Sprintf("创建 Gate MCP 构建文件失败：%v", err)})
 			return
 		}
 		tmp.Close()
 		defer os.Remove(tmp.Name())
-		build := exec.Command("go", "build", "-o", tmp.Name(), "./cmd/agentflow-gate-mcp")
+		build := exec.Command("go", "build", "-o", tmp.Name(), "./cmd/museloop-gate-mcp")
 		build.Dir = root
 		build.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS="+targetOS, "GOARCH="+targetArch)
 		out, err := build.CombinedOutput()
@@ -75,5 +75,5 @@ func serveGateMCPBinary(c *gin.Context) {
 }
 
 func serveGateMCPFile(c *gin.Context, path string) {
-	serveBinaryArtifact(c, path, "agentflow-gate-mcp")
+	serveBinaryArtifact(c, path, "museloop-gate-mcp")
 }

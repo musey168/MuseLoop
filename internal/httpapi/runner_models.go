@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/apperr"
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/apperr"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 
 	"github.com/gin-gonic/gin"
 )

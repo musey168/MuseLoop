@@ -9,9 +9,9 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 // runEnvironment owns the single sandbox/workspace assigned to a workflow run.

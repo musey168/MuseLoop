@@ -13,7 +13,7 @@ func TestFrozenNativeSandboxCarriesLegacyEnvironmentVariables(t *testing.T) {
 				"profile":{"driver":"` + driver + `","environment":{"HTTPS_PROXY":"inline"}},
 				"environment":{"id":"tools","variables":{
 					"JAVA_HOME":"/opt/java","HTTPS_PROXY":"legacy","PATH":"old-path",
-					"BIN":"${PREFIX}/bin","LIB":"$AGENTFLOW_ENVIRONMENT_ROOT/lib"
+					"BIN":"${PREFIX}/bin","LIB":"$MUSELOOP_ENVIRONMENT_ROOT/lib"
 				},"installScript":"old script"}
 			}`
 			var spec RunnerSandboxSpec

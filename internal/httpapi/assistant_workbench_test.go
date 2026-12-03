@@ -15,16 +15,16 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/knowledge"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/knowledge"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 )
 
 func workbenchFixture(t *testing.T) (*assistantHandlers, domain.User) {
 	t.Helper()
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", t.TempDir())
 	st, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +53,7 @@ func workbenchContext(u domain.User, method, path string, body *bytes.Buffer) (*
 }
 
 func TestViewerCannotExecuteAgentsThroughRunConversation(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	h, owner := workbenchFixture(t)
 	if err := h.repo.PutUser(domain.User{LoginName: "read-only-viewer", CodeBuddyAPIKey: "test-only"}); err != nil {
 		t.Fatal(err)
@@ -324,7 +324,7 @@ func TestPPTXBecomesInChatSlides(t *testing.T) {
 }
 
 func TestStripLocalMediaPathsKeepsTheSentence(t *testing.T) {
-	in := "图片已经好了。\n**文件位置**：`/root/.agentflow/assistant/9101/ws/generated-images/A_modern_personal_website_home_2026-10-26T06-54-47.png`\n需要我改配色吗？"
+	in := "图片已经好了。\n**文件位置**：`/root/.museloop/assistant/9101/ws/generated-images/A_modern_personal_website_home_2026-10-26T06-54-47.png`\n需要我改配色吗？"
 	got := stripLocalMediaPaths(in)
 	if strings.Contains(got, "/root/") || strings.Contains(got, "文件位置") || !strings.Contains(got, "需要我改配色吗") {
 		t.Fatalf("path still visible: %q", got)
@@ -385,7 +385,7 @@ func TestWorkbenchMentionedSOPInjectsDispatchGuidanceOnlyOutsideRun(t *testing.T
 
 func TestAssistantCatalogIncludesKnowledgeConnectorsList(t *testing.T) {
 	found := false
-	for _, name := range agentflowAssistantReadToolNames() {
+	for _, name := range museloopAssistantReadToolNames() {
 		if name == "knowledge_connectors_list" {
 			found = true
 			break

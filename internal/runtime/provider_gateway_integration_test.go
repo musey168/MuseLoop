@@ -13,13 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Opt-in: exercises installed native CLIs against a local, zero-cost gateway.
 func TestNativeProviderCustomGateway(t *testing.T) {
-	if os.Getenv("AGENTFLOW_TEST_NATIVE_PROVIDERS") != "1" {
-		t.Skip("set AGENTFLOW_TEST_NATIVE_PROVIDERS=1 to exercise installed CLIs")
+	if os.Getenv("MUSELOOP_TEST_NATIVE_PROVIDERS") != "1" {
+		t.Skip("set MUSELOOP_TEST_NATIVE_PROVIDERS=1 to exercise installed CLIs")
 	}
 	for _, kind := range []string{"codex", "claude-code"} {
 		t.Run(kind, func(t *testing.T) {
@@ -43,7 +43,7 @@ func TestNativeProviderCustomGateway(t *testing.T) {
 							mu.Lock()
 							wrong = "missing or incorrect MCP header " + name
 							mu.Unlock()
-							w.Header().Set("WWW-Authenticate", `Bearer realm="AgentFlow"`)
+							w.Header().Set("WWW-Authenticate", `Bearer realm="MuseLoop"`)
 							w.WriteHeader(http.StatusUnauthorized)
 							return
 						}
@@ -155,11 +155,11 @@ func TestNativeProviderCustomGateway(t *testing.T) {
 				}
 				command = prepared.Command
 			} else {
-				compiled := compiledConfig{AgentRoot: ".agentflow/test"}
-				if err := os.MkdirAll(workspace+"/.agentflow/test", 0700); err != nil {
+				compiled := compiledConfig{AgentRoot: ".museloop/test"}
+				if err := os.MkdirAll(workspace+"/.museloop/test", 0700); err != nil {
 					t.Fatal(err)
 				}
-				if err := os.WriteFile(workspace+"/.agentflow/test/agent-system.md", []byte("Reply GATEWAY_OK. Do not call tools."), 0600); err != nil {
+				if err := os.WriteFile(workspace+"/.museloop/test/agent-system.md", []byte("Reply GATEWAY_OK. Do not call tools."), 0600); err != nil {
 					t.Fatal(err)
 				}
 				command, err = providerForKind(kind).Prepare(providerInvocation{Executor: ex, Compiled: compiled, Prompt: prompt, Driver: "local"})

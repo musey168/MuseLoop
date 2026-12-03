@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/managedcli"
+	"museloop/internal/domain"
+	"museloop/internal/managedcli"
 )
 
 func TestManagedEarlyControlFailureReapsProcessBeforeCompletion(t *testing.T) {

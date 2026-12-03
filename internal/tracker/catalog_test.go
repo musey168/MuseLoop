@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 type projectAuthFixture struct {
@@ -83,7 +83,7 @@ func TestBindTrackerMCPUsesDedicatedTAPDCatalog(t *testing.T) {
 func TestBindTrackerMCPFallsBackWhenCatalogMissing(t *testing.T) {
 	cfg := domain.SyncConfig{GongfengMCPURL: "https://mcp-gateway.example.com/gongfeng"}
 	got := bindTrackerMCP("gongfeng", cfg, nil, "env-token")
-	if got.Source != "env:AGENTFLOW_MCP_TOKEN" {
+	if got.Source != "env:MUSELOOP_MCP_TOKEN" {
 		t.Fatalf("source=%q", got.Source)
 	}
 	if got.Headers["Authorization"] != "Bearer env-token" {

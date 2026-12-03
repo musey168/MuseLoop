@@ -1,4 +1,4 @@
-module agentflow/scripts/im-sdk-probe
+module museloop/scripts/im-sdk-probe
 
 go 1.26.11
 

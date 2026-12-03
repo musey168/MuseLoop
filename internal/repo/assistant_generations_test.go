@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestAssistantGenerationCoordinatesSteering(t *testing.T) {
@@ -17,7 +17,7 @@ func TestAssistantGenerationCoordinatesSteering(t *testing.T) {
 			var st *Store
 			var err error
 			if backend == "mysql" {
-				dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+				dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 				if dsn == "" {
 					t.Skip("isolated local Docker MySQL required")
 				}

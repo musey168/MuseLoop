@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // integrationTaskNode attributes integrate actions in runner task lists; the

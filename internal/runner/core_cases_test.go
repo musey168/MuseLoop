@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	flowruntime "agentflow/internal/runtime"
+	"museloop/internal/domain"
+	flowruntime "museloop/internal/runtime"
 )
 
 func TestClientEndpointsAndErrors(t *testing.T) {
@@ -166,7 +166,7 @@ func TestWorkspaceHelpersAndSearch(t *testing.T) {
 	if _, _, err := runnerSearchWorkspace(ctx, root, "needle"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancel err=%v", err)
 	}
-	for _, sensitive := range []string{".git/config", ".env.local", ".ssh/key", ".agentflow/runtime/x", "id_rsa"} {
+	for _, sensitive := range []string{".git/config", ".env.local", ".ssh/key", ".museloop/runtime/x", "id_rsa"} {
 		if !runnerWorkspacePathSensitive(sensitive) {
 			t.Fatalf("not sensitive: %s", sensitive)
 		}

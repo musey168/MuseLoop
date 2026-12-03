@@ -28,11 +28,11 @@ func integrationHost(raw string) string {
 
 // GongfengHost returns the explicitly configured managed Git host.
 func GongfengHost() string {
-	return integrationHost(env("AGENTFLOW_GONGFENG_HOST"))
+	return integrationHost(env("MUSELOOP_GONGFENG_HOST"))
 }
 
 func TAPDWebHost() string {
-	if host := integrationHost(env("AGENTFLOW_TAPD_HOST")); host != "" {
+	if host := integrationHost(env("MUSELOOP_TAPD_HOST")); host != "" {
 		return host
 	}
 	return "www.tapd.cn"

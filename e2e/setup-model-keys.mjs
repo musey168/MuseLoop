@@ -97,7 +97,7 @@ function testBase(raw) {
   try {
     base = new URL(raw);
   } catch {
-    throw new Error('Test credentials: set AGENTFLOW_E2E_BASE to the test deployment URL.');
+    throw new Error('Test credentials: set MUSELOOP_E2E_BASE to the test deployment URL.');
   }
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname);
   if (base.username || base.password || base.search || base.hash ||
@@ -148,8 +148,8 @@ async function saveGitHubToken(base, path, cookie, login, token) {
 }
 
 export async function setupModelKeys(
-  file = process.env.AGENTFLOW_E2E_MODEL_KEYS_FILE,
-  rawBase = process.env.AGENTFLOW_E2E_BASE,
+  file = process.env.MUSELOOP_E2E_MODEL_KEYS_FILE,
+  rawBase = process.env.MUSELOOP_E2E_BASE,
 ) {
   if (!file?.trim()) return;
   const accounts = readAccounts(file.trim());
@@ -165,9 +165,9 @@ export async function setupModelKeys(
     const { login, password } = account;
     const response = await request(base, '/api/auth/password', 'POST', { login, password }, `login for ${login}`);
     const cookie = response.headers.getSetCookie()
-      .find(value => value.startsWith('agentflow_user='))?.split(';', 1)[0];
+      .find(value => value.startsWith('museloop_user='))?.split(';', 1)[0];
     const user = (await response.json().catch(() => null))?.user;
-    if (!cookie || cookie === 'agentflow_user=' || !Number.isSafeInteger(user?.id) || user.id <= 0 ||
+    if (!cookie || cookie === 'museloop_user=' || !Number.isSafeInteger(user?.id) || user.id <= 0 ||
         typeof user.loginName !== 'string' || user.loginName.toLowerCase() !== login.toLowerCase()) {
       throw new Error(`Test credentials: login for ${login} did not return a matching user session.`);
     }

@@ -1,14 +1,14 @@
 package notification
 
 import (
-	"agentflow/internal/botinteraction"
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"log"
+	"museloop/internal/botinteraction"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 	"net/url"
 	"os"
 	"strconv"
@@ -21,14 +21,14 @@ type Service struct {
 	Provider       Provider
 	GenerateReport ReportGenerator
 	Interactions   *botinteraction.Service
-	// PublicURL is the address AGENTFLOW_PUBLIC_URL configured at startup.
+	// PublicURL is the address MUSELOOP_PUBLIC_URL configured at startup.
 	// Read it through PublicAddress, which lets a platform administrator
 	// override it on the management page without a redeploy.
 	PublicURL string
 }
 
 // PublicAddress is the platform's external address: what a platform
-// administrator saved on the management page, else AGENTFLOW_PUBLIC_URL, else
+// administrator saved on the management page, else MUSELOOP_PUBLIC_URL, else
 // empty. It is read on every use (a single primary-key row) so a change on the
 // page applies to the next link the platform builds, and it is the only reader
 // of PublicURL that link builders should use.
@@ -45,7 +45,7 @@ func (s *Service) PublicAddress() string {
 }
 
 func New(s *repo.Store) *Service {
-	base := strings.TrimRight(os.Getenv("AGENTFLOW_PUBLIC_URL"), "/")
+	base := strings.TrimRight(os.Getenv("MUSELOOP_PUBLIC_URL"), "/")
 	provider := NewCLIProvider()
 	svc := &Service{Store: s, Provider: provider, PublicURL: base, Interactions: botinteraction.New(s)}
 	svc.Interactions.PublicURL = svc.PublicAddress
@@ -190,12 +190,12 @@ func (s *Service) sendWeComOrigin(ctx context.Context, bot domain.NotificationBo
 	return s.Interactions.SendChatPost(ctx, bot, item, content)
 }
 
-// BotWorkersEnabled reads AGENTFLOW_BOT_WORKERS_ENABLED (default true). The
+// BotWorkersEnabled reads MUSELOOP_BOT_WORKERS_ENABLED (default true). The
 // upgrade maintenance window starts the new version with false: neither the
 // conversation receivers nor the notification sender run, and Bot
 // configuration writes are refused, while DDL and backfills are applied.
 func BotWorkersEnabled() bool {
-	raw := strings.TrimSpace(os.Getenv("AGENTFLOW_BOT_WORKERS_ENABLED"))
+	raw := strings.TrimSpace(os.Getenv("MUSELOOP_BOT_WORKERS_ENABLED"))
 	if raw == "" {
 		return true
 	}
@@ -205,7 +205,7 @@ func BotWorkersEnabled() bool {
 
 func (s *Service) Start(ctx context.Context) {
 	if !BotWorkersEnabled() {
-		log.Printf("bot workers disabled by AGENTFLOW_BOT_WORKERS_ENABLED=false: conversation receivers and notification delivery are not started")
+		log.Printf("bot workers disabled by MUSELOOP_BOT_WORKERS_ENABLED=false: conversation receivers and notification delivery are not started")
 		return
 	}
 	if n, err := s.Store.UnmigratedNotificationBots(); err == nil && n > 0 {

@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 // Issue #11: a platform administrator can 停用 an account. Its sessions and
@@ -146,8 +146,8 @@ func TestDisabledAdminCannotAdminister(t *testing.T) {
 // an allowlisted administrator who has no account row of their own. That is
 // the only way the actor is not themselves the last active admin.
 func TestCannotDisableTheLastActiveAdmin(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "disable-last-admin")
-	t.Setenv("AGENTFLOW_PLATFORM_ADMINS", "ghost-admin")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "disable-last-admin")
+	t.Setenv("MUSELOOP_PLATFORM_ADMINS", "ghost-admin")
 	s, client, _, _ := platformSettingsFixture(t)
 	ownerUser, _ := s.UserByLoginName("owner")
 	token, err := auth.NewClientFromEnv().SignUser(&auth.User{LoginName: "ghost-admin", AuthTime: time.Now().UTC()})

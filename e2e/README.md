@@ -9,7 +9,7 @@ npx playwright install chromium
 ./run.sh unit     # 纯 Node 单元检查，无浏览器、平台或 webtest 依赖
 ./run.sh layout   # 隔离 Chromium 布局检查，无平台、登录或 webtest 依赖
 # 先在平台个人设置创建 API Token，通过当前终端环境安全传入。
-export AGENTFLOW_E2E_BASE=http://127.0.0.1:8090
+export MUSELOOP_E2E_BASE=http://127.0.0.1:8090
 ./run.sh api
 ./run.sh ui
 ```
@@ -21,31 +21,31 @@ export AGENTFLOW_E2E_BASE=http://127.0.0.1:8090
 ```bash
 ./local.sh                                         # 全部 API 用例
 ./local.sh api/30-runs.test.mjs api/35-runner-mode.test.mjs
-AGENTFLOW_E2E_CODEBUDDY_API_KEY=ck_... ./local.sh api/40-model.test.mjs   # 带真实模型
+MUSELOOP_E2E_CODEBUDDY_API_KEY=ck_... ./local.sh api/40-model.test.mjs   # 带真实模型
 ./local.sh all                                     # API + UI
 ```
 
-全新库里没有知识库、通用模板和内置角色，依赖这些的断言在本地会跳过。`local.sh` 还会：开启仅限本机的验收登录（`AGENTFLOW_LOCAL_LOGIN_USER`，给只认网页登录态的接口用）、创建第二个非管理员用户 B 及其 Token、在表就绪后执行 `migrations/001_run_obs_generated_columns.sql`（迁移不随启动执行，缺了它运行详情的遥测筛选会 400）。
+全新库里没有知识库、通用模板和内置角色，依赖这些的断言在本地会跳过。`local.sh` 还会：开启仅限本机的验收登录（`MUSELOOP_LOCAL_LOGIN_USER`，给只认网页登录态的接口用）、创建第二个非管理员用户 B 及其 Token、在表就绪后执行 `migrations/001_run_obs_generated_columns.sql`（迁移不随启动执行，缺了它运行详情的遥测筛选会 400）。
 
 | 变量 | 用途 |
 | --- | --- |
-| `AGENTFLOW_E2E_TOKEN` | 测试账号的 API Token，必须显式提供；不读取其他应用的本机配置 |
-| `AGENTFLOW_E2E_TOKEN_B` | 第二个**非管理员**用户的 Token，用来验证非成员、viewer、member、maintainer 的越权边界。不设置就跳过这些用例；`local.sh` 会自动设置 |
-| `AGENTFLOW_E2E_BASE` | 验收环境，默认 localhost:8090 |
-| `AGENTFLOW_E2E_MODEL` | 显式设为 `1` 启用付费模型测试，默认关闭 |
-| `AGENTFLOW_E2E_MODEL_ID` | 真实 Agent 节点使用的模型 ID，例如 `deepseek-v4.1-flash` |
-| `AGENTFLOW_E2E_CLI_KEY` | 本地实测时所选 CLI 的个人凭据 |
-| `AGENTFLOW_E2E_CLI_BASE_URL` | 本地实测可选的自定义模型网关 |
-| `AGENTFLOW_E2E_EXECUTOR` | 执行器，默认 `codebuddy` |
-| `AGENTFLOW_E2E_SANDBOX` | LOOP 用的沙箱，默认 `e2e-native`：测试项目里自动创建的 native 沙箱，脚本在部署机上隔离执行（Linux 需要 bubblewrap） |
-| `AGENTFLOW_E2E_MODEL_SANDBOX` | 真实模型用例使用的沙箱，镜像里要有执行器 CLI；默认同 `AGENTFLOW_E2E_SANDBOX` |
-| `AGENTFLOW_E2E_REPO_CLONE_URL` | 带代码仓库的用例克隆这个仓库（只读，不推送）。不设置就跳过这些用例；`local.sh` 会自动设成本机裸仓库 |
-| `AGENTFLOW_E2E_REPO_BRANCH` | 上面仓库的基线分支，默认 `main` |
-| `AGENTFLOW_E2E_PROJECT` | 测试项目，默认 `e2e-auto` |
-| `AGENTFLOW_E2E_VIEW_PROJECT` | 第二个页面巡检项目，默认 `welcome` |
-| `LOOPFORGE_TEST_USER` / `LOOPFORGE_TEST_PASSWORD` | UI 真实密码登录；用户名默认 admin，本地密码缺省读取 `.local/admin-password` |
-| `AGENTFLOW_E2E_KEEP` | 设为 `1` 保留资源用于诊断 |
-| `AGENTFLOW_E2E_KNOWN_ERRORS` | 正则。已修复但目标环境尚未部署的前端报错，临时忽略，例如 `'Content Security Policy'` |
+| `MUSELOOP_E2E_TOKEN` | 测试账号的 API Token，必须显式提供；不读取其他应用的本机配置 |
+| `MUSELOOP_E2E_TOKEN_B` | 第二个**非管理员**用户的 Token，用来验证非成员、viewer、member、maintainer 的越权边界。不设置就跳过这些用例；`local.sh` 会自动设置 |
+| `MUSELOOP_E2E_BASE` | 验收环境，默认 localhost:8090 |
+| `MUSELOOP_E2E_MODEL` | 显式设为 `1` 启用付费模型测试，默认关闭 |
+| `MUSELOOP_E2E_MODEL_ID` | 真实 Agent 节点使用的模型 ID，例如 `deepseek-v4.1-flash` |
+| `MUSELOOP_E2E_CLI_KEY` | 本地实测时所选 CLI 的个人凭据 |
+| `MUSELOOP_E2E_CLI_BASE_URL` | 本地实测可选的自定义模型网关 |
+| `MUSELOOP_E2E_EXECUTOR` | 执行器，默认 `codebuddy` |
+| `MUSELOOP_E2E_SANDBOX` | LOOP 用的沙箱，默认 `e2e-native`：测试项目里自动创建的 native 沙箱，脚本在部署机上隔离执行（Linux 需要 bubblewrap） |
+| `MUSELOOP_E2E_MODEL_SANDBOX` | 真实模型用例使用的沙箱，镜像里要有执行器 CLI；默认同 `MUSELOOP_E2E_SANDBOX` |
+| `MUSELOOP_E2E_REPO_CLONE_URL` | 带代码仓库的用例克隆这个仓库（只读，不推送）。不设置就跳过这些用例；`local.sh` 会自动设成本机裸仓库 |
+| `MUSELOOP_E2E_REPO_BRANCH` | 上面仓库的基线分支，默认 `main` |
+| `MUSELOOP_E2E_PROJECT` | 测试项目，默认 `e2e-auto` |
+| `MUSELOOP_E2E_VIEW_PROJECT` | 第二个页面巡检项目，默认 `welcome` |
+| `MUSELOOP_TEST_USER` / `MUSELOOP_TEST_PASSWORD` | UI 真实密码登录；用户名默认 admin，本地密码缺省读取 `.local/admin-password` |
+| `MUSELOOP_E2E_KEEP` | 设为 `1` 保留资源用于诊断 |
+| `MUSELOOP_E2E_KNOWN_ERRORS` | 正则。已修复但目标环境尚未部署的前端报错，临时忽略，例如 `'Content Security Policy'` |
 | `E2E_CHROMIUM` | 可选的 Chromium 路径 |
 
 API Token 和 UI 登录账号应属于同一用户。模型 Key 在平台个人设置中配置，网络环境必须匹配 Key 所属版本。测试不会将模型 Key 写进测试源码。不要公开 `.auth/`、原始失败 trace 或本地凭据文件。
@@ -55,17 +55,17 @@ API Token 和 UI 登录账号应属于同一用户。模型 Key 在平台个人�
 把配置模板复制到 Git 已忽略的 `.local/e2e-model-keys.json`，或在 CI 中将同格式的私密 JSON 挂载为文件。每个账号按需填写 `apiKeys` 和 GitHub 个人访问令牌 `gitToken`，密码从 `passwordEnv` 指定的 CI 密钥环境变量读取。测试账号需要提前创建并设置密码。平台健康检查通过后，在仓库根目录执行下面的命令（Node.js 20+）。[配置模板](model-keys.example.json)
 
 ```bash
-export AGENTFLOW_E2E_BASE=http://127.0.0.1:8090
-export AGENTFLOW_E2E_MODEL_KEYS_FILE="$PWD/.local/e2e-model-keys.json"
+export MUSELOOP_E2E_BASE=http://127.0.0.1:8090
+export MUSELOOP_E2E_MODEL_KEYS_FILE="$PWD/.local/e2e-model-keys.json"
 node e2e/setup-model-keys.mjs
 ```
 
-如果流水线已调用 `node e2e/setup-auth.mjs`，给该步骤传入相同的环境变量即可，它会先导入凭证再创建 LoopForge 测试 API Token。设置 `LOOPFORGE_TEST_USER` 以选择 Token 对应的测试账号。远程测试平台使用 HTTPS。
+如果流水线已调用 `node e2e/setup-auth.mjs`，给该步骤传入相同的环境变量即可，它会先导入凭证再创建 LoopForge 测试 API Token。设置 `MUSELOOP_TEST_USER` 以选择 Token 对应的测试账号。远程测试平台使用 HTTPS。
 
 - 未指定文件路径、文件为空或所有凭证值为空时跳过导入。空白字符串和 `null` 都按空值处理，对应的已有凭证会保留。显式指定的文件无法读取、配置错误、登录或保存失败时退出非零。
 - `gitToken` 保存到该测试账号的 `github.com` HTTPS Git 凭证。再次导入会更新同一条凭证。单独导入 Git Token 时可省略 `apiKeys`。测试部署需支持按主机保存 Git 凭证。
 - `dsh` 对应 DeepSeek Harness，`kimi` 对应 Kimi Code。CodeBuddy 每个账号只能保存一把 Key，iOA 和国内版分别使用 `ioa` 和 `internal`。国际版显式填 `""`，省略环境字段则沿用账号已有配置。
-- 导入只保存凭证。跑真实模型用例时仍需设置 `AGENTFLOW_E2E_MODEL=1`，并按用例选择执行器和模型 ID。测试部署需支持配置中使用的 CLI。
+- 导入只保存凭证。跑真实模型用例时仍需设置 `MUSELOOP_E2E_MODEL=1`，并按用例选择执行器和模型 ID。测试部署需支持配置中使用的 CLI。
 
 ## 覆盖范围
 
@@ -100,4 +100,4 @@ npm run cleanup -- --all --dry-run
 HTML 报告与截图位于 `test-results/`，也可以用 `--output=<目录>` 写到别处。每个文件登记自己创建的资源并逆序清理；`run.sh` 还会执行兜底清理。测试不创建外部 GitHub PR/Issue、不向外部知识库写回、不发送真实企业通知。涉及这些服务的行为需要独立配置和授权，不能用本地通过的结果代替外部实测。
 
 
-Each `run.sh` invocation exports a unique `AGENTFLOW_E2E_RUN_TAG`. Its final sweep only removes resources belonging to that invocation. To inspect or clean an interrupted run, pass the same tag. `node cleanup.mjs --all --dry-run` lists the whole dedicated test project's leftovers; remove `--dry-run` only when no other suite is running there. Permission tests temporarily change fixture membership, so use separate projects for simultaneous acceptance runs. `api/05-cleanup-scope.test.mjs` protects an unrelated waiting workflow while sweeping another run.
+Each `run.sh` invocation exports a unique `MUSELOOP_E2E_RUN_TAG`. Its final sweep only removes resources belonging to that invocation. To inspect or clean an interrupted run, pass the same tag. `node cleanup.mjs --all --dry-run` lists the whole dedicated test project's leftovers; remove `--dry-run` only when no other suite is running there. Permission tests temporarily change fixture membership, so use separate projects for simultaneous acceptance runs. `api/05-cleanup-scope.test.mjs` protects an unrelated waiting workflow while sweeping another run.

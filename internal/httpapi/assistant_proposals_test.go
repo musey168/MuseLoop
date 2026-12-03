@@ -12,7 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func proposalReply(t *testing.T, drafts ...assistantDraft) string {

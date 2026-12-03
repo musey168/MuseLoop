@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Taking a lease stamps lease_renewed_at on the database clock too, not only
@@ -15,7 +15,7 @@ import (
 // old to the reader, but the lease must be kept until the database clock says
 // it went unrenewed.
 func TestMySQLLeaseJustTakenByAHolderWithASlowClockIsKept(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	if dsn == "" {
 		t.Skip("local isolated MySQL required")
 	}

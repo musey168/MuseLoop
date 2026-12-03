@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 
 	"golang.org/x/crypto/ssh"
 )

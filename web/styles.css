@@ -1,4 +1,4 @@
-/* AgentFlow 设计系统 v2 —— 基础层
+/* MuseLoop 设计系统 v2 —— 基础层
    统一令牌 + 亮/暗双主题。platform/observability/sops/sync/artifacts 均引用本层变量。
    - 暗色（默认）：深邃靛蓝底 + 霓虹强调
    - 亮色：雾白底 + 品牌蓝强调，对比度满足 WCAG AA */

@@ -43,7 +43,7 @@ func TestBootLoaderIsFirstPaint(t *testing.T) {
 		t.Error("boot-theme.js must be embedded")
 	}
 	script := readThemeSource(t, "boot-theme.js")
-	for _, want := range []string{"'agentflow.theme.v3'", "'agentflow.native-chat.theme'", "prefers-color-scheme: dark", "document.documentElement.dataset.theme"} {
+	for _, want := range []string{"'museloop.theme.v3'", "'museloop.native-chat.theme'", "prefers-color-scheme: dark", "document.documentElement.dataset.theme"} {
 		if !strings.Contains(script, want) {
 			t.Errorf("boot-theme.js should contain %q", want)
 		}
@@ -66,8 +66,8 @@ func TestBootLoaderClosesAfterShellOrChatReady(t *testing.T) {
 	if !regexp.MustCompile(`switchView\(view\);\s*settleBootLoader\(\);`).MatchString(app) {
 		t.Error("boot() should settle the loader right after the first switchView")
 	}
-	if !regexp.MustCompile(`(?s)message\.type==='agentflow-chat-ready'\)\{\s*nativeChatReady=true;.*?finishBootLoader\(\);`).MatchString(app) {
-		t.Error("agentflow-chat-ready should record readiness and close the loader")
+	if !regexp.MustCompile(`(?s)message\.type==='museloop-chat-ready'\)\{\s*nativeChatReady=true;.*?finishBootLoader\(\);`).MatchString(app) {
+		t.Error("museloop-chat-ready should record readiness and close the loader")
 	}
 	if !regexp.MustCompile(`(?s)function finishBootLoader\(\)\{\s*clearTimeout\(bootLoaderTimer\).*classList\.remove\('booting'\)`).MatchString(app) {
 		t.Error("finishBootLoader should clear the fallback timer and drop body.booting")

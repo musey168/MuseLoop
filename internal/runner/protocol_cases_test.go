@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	flowruntime "agentflow/internal/runtime"
+	"museloop/internal/domain"
+	flowruntime "museloop/internal/runtime"
 
 	"github.com/gorilla/websocket"
 	"golang.org/x/crypto/ssh"

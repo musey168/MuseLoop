@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/managedcli"
+	"museloop/internal/managedcli"
 )
 
 const CLIVersionEvent = "cli.version"
@@ -68,7 +68,7 @@ func ObserveCLIVersion(ctx context.Context, sandbox Sandbox, provider, binary st
 }
 
 func cliInstallationVersion(provider, binary string) (version, source string) {
-	if root := strings.TrimSpace(os.Getenv("AGENTFLOW_MANAGED_CLI_ROOT")); root != "" {
+	if root := strings.TrimSpace(os.Getenv("MUSELOOP_MANAGED_CLI_ROOT")); root != "" {
 		if inventory, err := managedcli.ReadInventory(root); err == nil {
 			if install, ok := inventory[provider]; ok && install.Binary == binary {
 				if version := NormalizeCLIVersion(install.Version); version != "" {

@@ -2,7 +2,7 @@ package domain
 
 import "time"
 
-const ObservabilitySpecVersion = "agentflow.observability/v1"
+const ObservabilitySpecVersion = "museloop.observability/v1"
 
 const (
 	ExecutionModeCloud         = "cloud"

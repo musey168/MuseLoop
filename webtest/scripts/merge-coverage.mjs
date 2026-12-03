@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Merges the webtest/ unit coverage (istanbul JSON written by c8) with the
-// Chromium V8 coverage that the e2e UI specs record (AGENTFLOW_E2E_JS_COVERAGE=1)
+// Chromium V8 coverage that the e2e UI specs record (MUSELOOP_E2E_JS_COVERAGE=1)
 // and prints per-file and total line coverage of the web/ scripts loaded by
 // web/index.html.
 //

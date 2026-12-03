@@ -5,11 +5,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 // TestRoomDispatchTargetReachesIssueAndCards pins the two callers of
@@ -17,7 +17,7 @@ import (
 // carry the same multi-LOOP target, keyed by the first LOOP, and a single-LOOP
 // dispatch onto an existing issue must stay an "sop" target.
 func TestRoomDispatchTargetReachesIssueAndCards(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "room-test-session-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "room-test-session-secret")
 	root := t.TempDir()
 	s, err := repo.OpenTest()
 	if err != nil {

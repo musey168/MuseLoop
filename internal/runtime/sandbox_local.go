@@ -89,7 +89,7 @@ func ExecuteLocalCommand(ctx context.Context, workspace string, command CommandS
 	}
 	var cleanup func()
 	if command.PrivateHome {
-		root, err := os.MkdirTemp("", "agentflow-private-home-")
+		root, err := os.MkdirTemp("", "museloop-private-home-")
 		if err != nil {
 			return "", err
 		}

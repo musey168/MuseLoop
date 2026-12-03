@@ -1,19 +1,19 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"encoding/json"
 	"fmt"
 	mysqldriver "github.com/go-sql-driver/mysql"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
+	"museloop/internal/domain"
 	"os"
 	"testing"
 )
 
 // Exercise the production MySQL JSON projection without writing any rows.
 func TestMySQLAssistantParticipantProjectionReadOnly(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	if dsn == "" {
 		t.Skip("MySQL required")
 	}

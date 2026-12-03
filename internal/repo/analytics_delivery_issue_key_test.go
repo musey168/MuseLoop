@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // The delivery dashboard labels a platform requirement as <project key>-<number>

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 const assistantTitleSummaryPolicy = `你是会话标题生成器。只根据 JSON 里的 prompt 概括用户想做的事，生成一个不超过 16 个字的中文标题。
@@ -191,7 +191,7 @@ func runAssistantTitleSummary(ctx context.Context, user domain.User, model, effo
 	if err != nil {
 		return "", err
 	}
-	root, err := os.MkdirTemp("", "agentflow-title-summary-")
+	root, err := os.MkdirTemp("", "museloop-title-summary-")
 	if err != nil {
 		return "", err
 	}

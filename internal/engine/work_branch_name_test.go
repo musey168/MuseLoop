@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/repo"
 )
 
 // Chat workspaces and free collaboration runs have no issue to name their

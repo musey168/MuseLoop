@@ -1,5 +1,5 @@
 (function () {
-  var base = window.__AGENTFLOW_PREVIEW_BACKEND__;
+  var base = window.__MUSELOOP_PREVIEW_BACKEND__;
   if (!base) return;
   var dest;
   try {

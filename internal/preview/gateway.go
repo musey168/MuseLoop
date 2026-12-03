@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 //go:embed backend_intercept.js
@@ -387,7 +387,7 @@ func injectPreviewBackend(html, prefix, backend string) string {
 	// static files under prefix stay local; every other http(s) call is
 	// sent to the configured backend origin with path/query unchanged.
 	intercept := strings.Replace(previewBackendInterceptJS, "__AF_PREFIX__", string(prefixJSON), 1)
-	tag := `<script data-af-preview-backend>window.__AGENTFLOW_PREVIEW_BACKEND__=` + string(raw) + `;` + intercept + `</script>`
+	tag := `<script data-af-preview-backend>window.__MUSELOOP_PREVIEW_BACKEND__=` + string(raw) + `;` + intercept + `</script>`
 	if out, ok := insertAfterHeadOpen(html, tag); ok {
 		return out
 	}

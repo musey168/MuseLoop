@@ -125,7 +125,7 @@ cd ../LoopForge-im
 git rev-parse HEAD   # e89cda9804643d3631e77652d1bca47a079adb69
 ```
 
-`AGENTFLOW_*` 环境变量和 `cmd/agentflow` 名称沿用项目现有约定。
+`MUSELOOP_*` 环境变量和 `cmd/museloop` 名称沿用项目现有约定。
 
 | 阶段 | 主要提交主题 | 阶段完成后的可验证结果 |
 | --- | --- | --- |
@@ -332,7 +332,7 @@ JSON 中的 `botId` 继续作为外部应用标识。新增渠道字段 `channel
 
 `internal/credcrypt` 使用标准库的 AES-256-GCM，每次加密生成随机 nonce。
 
-**密钥配置。** 通过 `AGENTFLOW_CREDENTIAL_KEYS` 注入，格式为 `kid:base64(32字节)[,kid:base64(32字节)]`，第一把是当前写入密钥。
+**密钥配置。** 通过 `MUSELOOP_CREDENTIAL_KEYS` 注入，格式为 `kid:base64(32字节)[,kid:base64(32字节)]`，第一把是当前写入密钥。
 
 **密文格式。** 封装为 `lf1:<kid>:<base64(nonce || ciphertext)>`。凭据内容序列化为 `{"secret":"..."}`，AAD 编码配置 ID 与渠道。会话 Webhook 的 AAD 编码配置、交互 ID 和字段用途。
 
@@ -349,14 +349,14 @@ JSON 中的 `botId` 继续作为外部应用标识。新增渠道字段 `channel
 遵守 `AGENTS.md` 中“增量 DDL 与手工数据迁移”的约定。生产 MySQL 是验收数据库，SQLite `OpenTest` 用于服务测试。
 
 1. **备份与只读检查。** 备份数据库和原版本二进制。先跑只读检查，列出重复启用的企微配置、孤立绑定和无法判断归属的绑定。
-2. **停旧副本，以维护模式启动新版本。** 先停止**全部**旧版本副本。`AGENTFLOW_BOT_WORKERS_ENABLED` 是阶段 B 新增的开关，旧版本二进制不认识它，所以不能指望旧版本靠这个开关暂停 worker。然后以 `AGENTFLOW_BOT_WORKERS_ENABLED=false` 启动一个新版本实例。开关关闭时：
+2. **停旧副本，以维护模式启动新版本。** 先停止**全部**旧版本副本。`MUSELOOP_BOT_WORKERS_ENABLED` 是阶段 B 新增的开关，旧版本二进制不认识它，所以不能指望旧版本靠这个开关暂停 worker。然后以 `MUSELOOP_BOT_WORKERS_ENABLED=false` 启动一个新版本实例。开关关闭时：
    - 对话和通知两个后台入口都不启动；
    - Bot 配置的写接口返回 `503 bot_maintenance`；
    - 启动时的增量 DDL 补齐缺失的表、列和索引，`receive_slot` 初始为 `NULL`。
 3. **运行 `036` 回填段。** 填写渠道、外部应用 ID、接收占位、物理启停列和版本列。缺少渠道的旧值统一识别为企微。回填前先处理重复占位；脚本失败时事务回滚。
 4. **运行 `037` 归属查询。** 明确匹配的，回填绑定和挑战的 `config_id`。多个配置共用旧企微身份的记录，保留清单，按真实启用的配置确认归属。
 5. **重新加密凭据。** 所有副本配置相同的 Keyring，执行显式的 `reencrypt`，复核计数。
-6. **恢复服务。** 以 `AGENTFLOW_BOT_WORKERS_ENABLED=true` 重启全部新版本副本。先验证企微，再依次启用飞书和钉钉。
+6. **恢复服务。** 以 `MUSELOOP_BOT_WORKERS_ENABLED=true` 重启全部新版本副本。先验证企微，再依次启用飞书和钉钉。
 
 **脚本补充说明：**
 
@@ -800,14 +800,14 @@ bash scripts/scan-secrets.sh
 2. **新建企微 Bot 默认只读。** 新建的企微 Bot 默认 `writeApproval=readonly`，不再自动执行写操作；已有企微 Bot 保持原有策略。需要写操作的项目，由管理员在 Bot 配置中显式选择（阶段 G 起可选 `confirm`）。
 3. **停用 Bot 的处理。** 停用时取消正在执行的任务；已生成的回复暂存，重新启用后发送；发送中的记录进入待核对。
 
-**试点顺序。** 依次启用：企微兼容版本 → 一个项目的飞书 → 一个项目的钉钉 → 主动通知。迁移按第 5.4 节执行，所有副本同步配置密钥和新租约协议。公开地址沿用 `AGENTFLOW_PUBLIC_URL`，确保用户能从 IM 打开绑定页和运行页。
+**试点顺序。** 依次启用：企微兼容版本 → 一个项目的飞书 → 一个项目的钉钉 → 主动通知。迁移按第 5.4 节执行，所有副本同步配置密钥和新租约协议。公开地址沿用 `MUSELOOP_PUBLIC_URL`，确保用户能从 IM 打开绑定页和运行页。
 
 ```dotenv
-AGENTFLOW_PUBLIC_URL=https://loopforge.example.com
-AGENTFLOW_CREDENTIAL_KEYS=<current-kid>:<base64-encoded-32-byte-key>
-AGENTFLOW_BOT_WORKERS_ENABLED=true
-AGENTFLOW_BOT_MESSAGE_RETENTION_DAYS=90
-AGENTFLOW_BOT_METADATA_RETENTION_DAYS=180
+MUSELOOP_PUBLIC_URL=https://loopforge.example.com
+MUSELOOP_CREDENTIAL_KEYS=<current-kid>:<base64-encoded-32-byte-key>
+MUSELOOP_BOT_WORKERS_ENABLED=true
+MUSELOOP_BOT_MESSAGE_RETENTION_DAYS=90
+MUSELOOP_BOT_METADATA_RETENTION_DAYS=180
 ```
 
 **运维与可观测：**

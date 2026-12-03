@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 // The designer uses the same private, per-turn execution target as ordinary

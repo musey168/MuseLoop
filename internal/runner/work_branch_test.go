@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func runGitT(t *testing.T, dir string, args ...string) string {

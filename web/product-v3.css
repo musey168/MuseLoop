@@ -1,4 +1,4 @@
-/* AgentFlow Product UI v3 — light-first and task-focused. */
+/* MuseLoop Product UI v3 — light-first and task-focused. */
 :root,html[data-theme="light"]{
 --v3-bg:#f5f6f8;--v3-surface:#fff;--v3-soft:#f8f9fb;--v3-ink:#16181d;--v3-ink-2:#4e5563;--v3-ink-3:#8a92a3;--v3-line:#e7e9ee;--v3-line-2:#d9dde5;--v3-accent:#5b5ce2;--v3-accent-soft:#eeefff;--v3-accent-ink:#4546c8;--v3-positive:#158f67;--v3-positive-soft:#e8f7f1;--v3-warning:#b76e00;--v3-warning-soft:#fff5df;--v3-danger:#c63c4b;--v3-danger-soft:#fff0f1;--v3-info:#2475c7;--v3-info-soft:#eaf3ff;--v3-shadow:0 10px 30px rgba(16,24,40,.08);--v3-radius:14px;
 --bg:var(--v3-bg);--panel:var(--v3-surface);--panel-2:var(--v3-soft);--border:var(--v3-line);--border-strong:var(--v3-line-2);--text:var(--v3-ink);--text-strong:var(--v3-ink);--muted:var(--v3-ink-2);--muted-2:var(--v3-ink-3);--primary:var(--v3-accent);--success:var(--v3-positive);--warning:var(--v3-warning);--danger:var(--v3-danger)}

@@ -1,5 +1,5 @@
 // Package credcrypt seals Bot credentials and authorization-bearing reply
-// routes with AES-256-GCM. Keys come from AGENTFLOW_CREDENTIAL_KEYS:
+// routes with AES-256-GCM. Keys come from MUSELOOP_CREDENTIAL_KEYS:
 //
 //	kid:base64(32 bytes)[,kid:base64(32 bytes)...]
 //
@@ -23,7 +23,7 @@ import (
 
 const (
 	// EnvKeys is the environment variable holding the keyring.
-	EnvKeys = "AGENTFLOW_CREDENTIAL_KEYS"
+	EnvKeys = "MUSELOOP_CREDENTIAL_KEYS"
 	prefix  = "lf1:"
 )
 
@@ -79,7 +79,7 @@ func Parse(raw string) (*Keyring, error) {
 	return k, nil
 }
 
-// FromEnv parses AGENTFLOW_CREDENTIAL_KEYS.
+// FromEnv parses MUSELOOP_CREDENTIAL_KEYS.
 func FromEnv() (*Keyring, error) { return Parse(os.Getenv(EnvKeys)) }
 
 // CurrentKID returns the write key id, or "" for a nil keyring.

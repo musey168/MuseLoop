@@ -17,7 +17,7 @@ function accessMcpAgentPrompt(base,token){
 }
 // 对外展示的固定接入地址：优先使用部署下发的 APP_DOMAIN，避免硬编码固定域名。
 function getPublicBaseURL(){
-  const configured = (typeof window !== 'undefined' && (window.__AGENTFLOW_APP_DOMAIN__ || window.__AGENTFLOW_PUBLIC_BASE_URL__))
+  const configured = (typeof window !== 'undefined' && (window.__MUSELOOP_APP_DOMAIN__ || window.__MUSELOOP_PUBLIC_BASE_URL__))
     || (typeof state !== 'undefined' && state?.appDomain ? state.appDomain : '');
   return accessPublicBaseURL(configured, typeof window !== 'undefined' ? window.location : null);
 }
@@ -290,7 +290,7 @@ function bindAccessTokenSetup(panel,base,token,selectedId){
     copyNote.innerHTML = hasToken
       ? `${huiIcon('lock')}${escapeHTML(window.lfT('已包含接入地址和所选访问密钥', 'Includes endpoint and the selected access key'))}`
       : `${huiIcon('key')}${escapeHTML(window.lfT('已包含接入地址，发送前需填入访问密钥', 'Includes endpoint; provide your access key before sending'))}`;
-    window.AgentFlowHarnessIcons?.hydrate(copyNote);
+    window.MuseLoopHarnessIcons?.hydrate(copyNote);
     copyPrompt.onclick = () => copyMcpPromptForToken(base, activeId, copyPrompt);
   }
   syncPromptState();
@@ -416,7 +416,7 @@ function renderAccessTokens(openCreate=false){
     copyMcpPromptForToken(base,id,b);
   });
   body.querySelectorAll('[data-revoke-token]').forEach(b=>b.onclick=()=>revokePersonalToken(b.dataset.revokeToken));
-  window.AgentFlowHarnessIcons?.hydrate(body);
+  window.MuseLoopHarnessIcons?.hydrate(body);
   if(restoreFocusSelector){
     body.querySelector(restoreFocusSelector)?.focus?.({preventScroll:true});
   }

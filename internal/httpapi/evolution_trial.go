@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/evolution"
+	"museloop/internal/domain"
+	"museloop/internal/evolution"
 )
 
 // Trials and post-release watches.

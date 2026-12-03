@@ -12,13 +12,13 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
 	"github.com/gin-gonic/gin"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 func TestProjectCredentialsHTTPAndSessionBinding(t *testing.T) {
-	t.Setenv("AGENTFLOW_PROJECT_CREDENTIAL_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	t.Setenv("MUSELOOP_PROJECT_CREDENTIAL_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
 	h, owner, session := chatSandboxFixture(t)
 	handlers := &projectCredentialsHandlers{deps: h.deps}
 	if err := h.repo.PutUser(domain.User{LoginName: "unrelated-project-owner"}); err != nil {
@@ -97,7 +97,7 @@ func TestProjectCredentialsHTTPAndSessionBinding(t *testing.T) {
 }
 
 func TestSessionOwnerCanClearProjectCredentialsAfterLosingAccess(t *testing.T) {
-	t.Setenv("AGENTFLOW_PROJECT_CREDENTIAL_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	t.Setenv("MUSELOOP_PROJECT_CREDENTIAL_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
 	h, owner := workbenchFixture(t)
 	if err := h.repo.PutUser(domain.User{LoginName: "credential-session-member"}); err != nil {
 		t.Fatal(err)
@@ -159,7 +159,7 @@ func TestSessionOwnerCanClearProjectCredentialsAfterLosingAccess(t *testing.T) {
 }
 
 func TestConversationContinuesWhenProjectCredentialsChange(t *testing.T) {
-	t.Setenv("AGENTFLOW_PROJECT_CREDENTIAL_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	t.Setenv("MUSELOOP_PROJECT_CREDENTIAL_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
 	h, user, target, workspaceID := workspaceStartupFixture(t, domain.RunnerVersionProjectCredentials)
 	session := domain.AssistantSession{ID: "credential-change", ProjectID: "workbench", WorkspaceRunID: workspaceID, ExecutionTarget: &target}
 	if err := h.repo.PutUser(domain.User{LoginName: "credential-project-owner"}); err != nil {
@@ -360,7 +360,7 @@ func TestConversationContinuesWhenProjectCredentialsChange(t *testing.T) {
 }
 
 func TestProjectCredentialsRunnerClaimScope(t *testing.T) {
-	t.Setenv("AGENTFLOW_PROJECT_CREDENTIAL_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	t.Setenv("MUSELOOP_PROJECT_CREDENTIAL_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
 	h, user, session := chatSandboxFixture(t)
 	secret := "test-only-runner-credential"
 	credential, err := h.repo.SaveProjectCredential(t.Context(), session.ProjectID, "test-credential", true, domain.ProjectCredentialInput{

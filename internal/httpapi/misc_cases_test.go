@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
 
 	"github.com/gin-gonic/gin"
 )
@@ -109,7 +109,7 @@ func TestMiscScheduleRemainingHelpersAndHTTP(t *testing.T) {
 		t.Fatalf("runtime fields were not retained: %+v", updated)
 	}
 
-	t.Setenv("AGENTFLOW_SCHEDULER_ENABLED", "true")
+	t.Setenv("MUSELOOP_SCHEDULER_ENABLED", "true")
 	if rec := cvBRequest(t, f, http.MethodPost, "/api/schedule-jobs/not-there/run", nil, true); rec.Code == http.StatusAccepted {
 		t.Fatalf("missing schedule unexpectedly started: %s", rec.Body.String())
 	}
@@ -244,7 +244,7 @@ func TestMiscScheduleRemainingHelpersAndHTTP(t *testing.T) {
 }
 
 func TestMiscProjectPlaybooksPermissionsAndAssignments(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	f := cvBNewHTTPFixture(t)
 	member := domain.User{ID: 7102, LoginName: "cvb-member", ChineseName: "成员"}
 	outsider := domain.User{ID: 7103, LoginName: "cvb-outsider"}
@@ -381,7 +381,7 @@ func TestMiscProjectPlaybooksPermissionsAndAssignments(t *testing.T) {
 }
 
 func TestMiscRoomAuthorizationRosterAndSuccessHTTP(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	f := cvBNewHTTPFixture(t)
 	owner := domain.User{ID: 7201, LoginName: "owner", ChineseName: "所有者"}
 	viewer := domain.User{ID: 7202, LoginName: "viewer", ChineseName: "只读"}
@@ -462,7 +462,7 @@ func TestMiscRoomAuthorizationRosterAndSuccessHTTP(t *testing.T) {
 	if h.roomAccess(c, project.ID, false) || rec.Code != http.StatusUnauthorized {
 		t.Fatalf("anonymous access = %v, %d", h.roomAccess(c, project.ID, false), rec.Code)
 	}
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "false")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "false")
 	c, _ = cvBMiscContext(http.MethodGet, "/")
 	if !h.roomAccess(c, project.ID, true) {
 		t.Fatal("local anonymous access denied")
@@ -504,7 +504,7 @@ func TestMiscRoomAuthorizationRosterAndSuccessHTTP(t *testing.T) {
 		t.Fatalf("messages method = %d", rec.Code)
 	}
 
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	for _, tc := range []struct {
 		method string
 		invoke func(*gin.Context)

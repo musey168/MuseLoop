@@ -4,9 +4,9 @@ import (
 	"slices"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/tracker"
 )
 
 func TestEligibleIssuesFiltersUndispatchable(t *testing.T) {

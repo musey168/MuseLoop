@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 type SOPExecutorRequirement struct {

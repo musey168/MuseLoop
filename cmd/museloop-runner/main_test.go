@@ -19,7 +19,7 @@ func TestConcurrencyFromEnv(t *testing.T) {
 		{"abc", 3},
 	}
 	for _, tc := range cases {
-		t.Setenv("AGENTFLOW_RUNNER_CONCURRENCY", tc.env)
+		t.Setenv("MUSELOOP_RUNNER_CONCURRENCY", tc.env)
 		if got := concurrencyFromEnv(3); got != tc.want {
 			t.Errorf("concurrencyFromEnv(3) with env %q = %d, want %d", tc.env, got, tc.want)
 		}

@@ -8,7 +8,7 @@
 | --- | --- |
 | 分支 | `feature/enterprise-im` |
 | 验收提交 | `f9c94e07b87c4de8aaaa19e421cd8fd30f62b86e` |
-| 构建 | `bash scripts/build-chatbot.sh && go build -o bin/agentflow ./cmd/agentflow`（Go 1.26.11，Node 22）；Compose 部署按原方式 |
+| 构建 | `bash scripts/build-chatbot.sh && go build -o bin/museloop ./cmd/museloop`（Go 1.26.11，Node 22）；Compose 部署按原方式 |
 | 升级 | 从 R1 版本升级时没有新的数据库迁移：新增的 `tenantExpected` 保存在配置 payload 中，会话回复地址使用已有的 `reply_route` 列，直接替换版本即可 |
 
 该提交之后只追加文档提交。若验收中需要修复代码，会产生新的验收提交，并在本表追加一行。
@@ -25,7 +25,7 @@
 | 服务层闭环：企业自动确认、跨企业丢弃、路由加密与回复后清除、结果未知不自动重发、会话回复过期 | 本机 | 通过 |
 | Repo：预期企业锁定、冲突保持、更正 CorpId、锁定后不可改、路由密文绑定交互 | 本机 | 通过 |
 | HTTP：缺少 CorpId、凭据校验失败不保存、禁止自动执行、锁定后改 CorpId 被拒 | 本机 | 通过 |
-| 全量 `go test ./...` | 本机 | 只剩与基线相同的环境性失败（`cmd/agentflow` 的 Unix 套接字路径、`internal/runtime` 的 Docker） |
+| 全量 `go test ./...` | 本机 | 只剩与基线相同的环境性失败（`cmd/museloop` 的 Unix 套接字路径、`internal/runtime` 的 Docker） |
 | `internal/repo` MySQL 集成用例 | MySQL 8.4.13 | 362 个通过；`TestMySQLReadsObserveExternalChangesWithoutReload` 在基线上同样失败 |
 | 飞书故障测试 F1–F6 | MySQL 8.4.13 | 通过，路由清除改动没有影响飞书 |
 | 钉钉故障测试 D1–D5 | MySQL 8.4.13 | 连续 2 次通过，见第 3 节 |

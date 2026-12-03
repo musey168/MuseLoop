@@ -2,7 +2,7 @@
 // assistant turn uses the Codex controls: model, approval mode, one resumable
 // session, live progress and draft cards.
 (() => {
-  const MODE_KEY = 'agentflow.assistantApprovalMode';
+  const MODE_KEY = 'museloop.assistantApprovalMode';
   const MODES = [
     { id: 'confirm', name: '先问我', desc: '执行前先让你确认' },
     { id: 'assisted', name: '帮我批准', desc: 'AI 独立审查并直接放行或拒绝，无需人工确认' },
@@ -95,8 +95,8 @@
     } catch (err) {
       S.booting = false; S.error = err.message || String(err);
     }
-    window.AgentFlowAssistantModels?.load?.().then(cat => {
-      if (!S.model) S.model = cat?.default || window.AgentFlowAssistantModels?.DEFAULT || '';
+    window.MuseLoopAssistantModels?.load?.().then(cat => {
+      if (!S.model) S.model = cat?.default || window.MuseLoopAssistantModels?.DEFAULT || '';
       paintComposerChrome();
     }).catch(() => {});
     paint();
@@ -237,7 +237,7 @@
     let answer = '';
     events.forEach(ev => {
       const d = eventData(ev);
-      const tool = String(d.tool || '').replace(/^mcp__agentflow_session__/, '');
+      const tool = String(d.tool || '').replace(/^mcp__museloop_session__/, '');
       if (tool === 'submit_assistant_reply') return;
       if (d.kind === 'answer' && d.text) answer = d.full ? d.text : answer + d.text;
       else if (d.kind === 'tool') {
@@ -287,8 +287,8 @@
   }
 
   function draftCard(d, index, messageId) {
-    const kind = window.AgentFlowAssistant?.draftLabel?.(d.tool) || d.tool;
-    const title = window.AgentFlowAssistant?.draftTitle?.(d) || d.body?.name || d.body?.title || d.tool;
+    const kind = window.MuseLoopAssistant?.draftLabel?.(d.tool) || d.tool;
+    const title = window.MuseLoopAssistant?.draftTitle?.(d) || d.body?.name || d.body?.title || d.tool;
     if (d.saved || d.auto) return `<section class="ai-draft ai-draft-auto"><strong>${d.saved ? '已执行' : '待执行'} · ${esc(kind)} · ${esc(title)}</strong></section>`;
     return `<section class="ai-draft"><strong>${esc(kind)} · ${esc(title)}</strong><p>${esc(d.body?.description || d.body?.prompt || '')}</p><button class="button primary small" type="button" data-draft="${index}" data-mid="${esc(messageId)}">确认执行</button></section>`;
   }
@@ -412,7 +412,7 @@
     const bar = slots.composer.querySelector('.composer-bar');
     if (!bar) return;
     const mode = MODES.find(m => m.id === S.approvalMode) || MODES[0];
-    const models = window.AgentFlowAssistantModels;
+    const models = window.MuseLoopAssistantModels;
     const toggle = bar.querySelector('[data-model-toggle]');
     if (toggle && models?.paint) models.paint(toggle, S.model);
     const label = bar.querySelector('[data-mode-label]');
@@ -474,8 +474,8 @@
       const menu = slots.composer.querySelector('.ai-model-menu:not(.ai-mode-menu)');
       const open = menu.hidden;
       closeMenus();
-      if (open && window.AgentFlowAssistantModels?.renderList) {
-        window.AgentFlowAssistantModels.renderList(menu, S.model, id => { S.model = id; localStorage.setItem('lf.workbench.model', id); closeMenus(); paintComposerChrome(); });
+      if (open && window.MuseLoopAssistantModels?.renderList) {
+        window.MuseLoopAssistantModels.renderList(menu, S.model, id => { S.model = id; localStorage.setItem('lf.workbench.model', id); closeMenus(); paintComposerChrome(); });
         menu.hidden = false;
       }
     };
@@ -680,7 +680,7 @@
     const act = t.dataset.act;
     if (act === 'sidebar') { S.sidebar = !S.sidebar; paint(); }
     else if (act === 'new') newDraft();
-    else if (act === 'classic') { localStorage.setItem('agentflow.chat.classic', '1'); location.reload(); }
+    else if (act === 'classic') { localStorage.setItem('museloop.chat.classic', '1'); location.reload(); }
     else if (act === 'pin') { const s = space(); send('PATCH', '/api/spaces/' + s.id, { pinned: !s.pinned }).then(() => openSpace(s.id)).catch(err => toast(err.message)); }
     else if (act === 'rename') beginRename(t);
     else if (act === 'stop') stopTurn().then(ok => { if (ok) toast('已停止'); }).catch(err => toast(err.message));

@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 func TestConversationAttachmentPathKeepsOnlyTheBaseName(t *testing.T) {
@@ -35,7 +35,7 @@ func TestConversationAttachmentPathKeepsOnlyTheBaseName(t *testing.T) {
 }
 
 func TestConversationImageRoutingAcrossEngines(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", t.TempDir())
 	const owner = int64(41)
 	pngData := conversationTestPNG(t)
 	shot, err := saveWorkbenchImage(owner, "用户 截图.png", "image/png", pngData)
@@ -81,7 +81,7 @@ func TestConversationImageRoutingAcrossEngines(t *testing.T) {
 				}
 			}
 			config := filepath.Join(root, "mcp.json")
-			if err := os.WriteFile(config, []byte(`{"mcpServers":{"agentflow_session":{"url":"http://gateway.test/mcp"}}}`), 0o600); err != nil {
+			if err := os.WriteFile(config, []byte(`{"mcpServers":{"museloop_session":{"url":"http://gateway.test/mcp"}}}`), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			prompt := "describe image" + note
@@ -167,7 +167,7 @@ func TestConversationImageRoutingAcrossEngines(t *testing.T) {
 					if _, _, err := runtime.ApplyAgentCLICredential(engine, cred, model, runtime.HostAgentCLIHome(home), home, inv.command.Argv); err != nil {
 						t.Fatal(err)
 					}
-					config, err := os.ReadFile(filepath.Join(home, ".dsh", "agentflow-model.json"))
+					config, err := os.ReadFile(filepath.Join(home, ".dsh", "museloop-model.json"))
 					if err != nil || !bytes.Contains(config, []byte(`"image"`)) {
 						t.Fatalf("DeepSeek image support missing from generated model configuration: %v", err)
 					}
@@ -333,7 +333,7 @@ func TestConversationClaudeRunnerLoginImageInputFrameLimit(t *testing.T) {
 }
 
 func TestWriteConversationAttachmentsMaterializesSelectedFiles(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", t.TempDir())
 	const owner = int64(41)
 	id := strings.Repeat("c", 32)
 	dir := workbenchAttachmentDir(owner)

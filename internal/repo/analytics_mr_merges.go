@@ -3,7 +3,7 @@ package repo
 import (
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // mrMergeAnalytics uses the MR clock independently of the Run creation window.

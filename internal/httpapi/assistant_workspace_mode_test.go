@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 func TestRuntimeModeSwitchDoesNotNarrateInternalHandoff(t *testing.T) {
@@ -291,7 +291,7 @@ func TestWorkspaceCatalogAndCallRejectPlatformCapabilities(t *testing.T) {
 	if err := s.rotateMode(domain.AssistantModePlatform); err != nil {
 		t.Fatal(err)
 	}
-	for _, method := range []string{"tools/list", "tools/call", "agentflow/nativeApproval"} {
+	for _, method := range []string{"tools/list", "tools/call", "museloop/nativeApproval"} {
 		params := json.RawMessage(`{"name":"agents_save","arguments":{}}`)
 		out := g.handleRPC(withAgentToolToken(context.Background(), old), s, agentToolRPCRequest{ID: 3, Method: method, Params: params})
 		raw, _ := json.Marshal(out)
@@ -554,13 +554,13 @@ func TestNativeApprovalRecognizesCLIGatewayAliases(t *testing.T) {
 	}
 	defer s.Close()
 	for _, raw := range []string{
-		`{"name":"mcp__agentflow_session__workbench_workspace_open","input":{}}`,
-		`{"name":"agentflow_session_workbench_workspace_open","input":{}}`,
-		`{"name":"call_mcp_tool","input":{"ServerName":"agentflow_session","ToolName":"workbench_workspace_open","Arguments":"{}"}}`,
-		`{"name":"GetMcpTools","input":{"server":"agentflow_session"}}`,
-		`{"name":"GetDynamicTools","input":{"namespace":"agentflow_session","toolName":"workbench_workspace_open"}}`,
-		`{"name":"CallDynamicTool","input":{"namespace":"agentflow_session","toolName":"workbench_workspace_open","arguments":{}}}`,
-		`{"name":"CallMcpTool","input":{"server":"agentflow_session","toolName":"workbench_workspace_open","arguments":{}}}`,
+		`{"name":"mcp__museloop_session__workbench_workspace_open","input":{}}`,
+		`{"name":"museloop_session_workbench_workspace_open","input":{}}`,
+		`{"name":"call_mcp_tool","input":{"ServerName":"museloop_session","ToolName":"workbench_workspace_open","Arguments":"{}"}}`,
+		`{"name":"GetMcpTools","input":{"server":"museloop_session"}}`,
+		`{"name":"GetDynamicTools","input":{"namespace":"museloop_session","toolName":"workbench_workspace_open"}}`,
+		`{"name":"CallDynamicTool","input":{"namespace":"museloop_session","toolName":"workbench_workspace_open","arguments":{}}}`,
+		`{"name":"CallMcpTool","input":{"server":"museloop_session","toolName":"workbench_workspace_open","arguments":{}}}`,
 		`{"name":"MCP:workbench_workspace_open","input":{}}`,
 	} {
 		if result := g.approveNativeTool(context.Background(), s, json.RawMessage(raw)); !result.Allow {
@@ -569,10 +569,10 @@ func TestNativeApprovalRecognizesCLIGatewayAliases(t *testing.T) {
 	}
 	for _, raw := range []string{
 		`{"name":"call_mcp_tool","input":{"ServerName":"foreign","ToolName":"Bash"}}`,
-		`{"name":"call_mcp_tool","input":{"ServerName":"agentflow_session"}}`,
+		`{"name":"call_mcp_tool","input":{"ServerName":"museloop_session"}}`,
 		`{"name":"CallDynamicTool","input":{"namespace":"foreign","toolName":"Bash"}}`,
 		`{"name":"GetDynamicTools","input":{"namespace":"foreign"}}`,
-		`{"name":"CallDynamicTool","input":{"namespace":"foreign","server":"agentflow_session","toolName":"Bash"}}`,
+		`{"name":"CallDynamicTool","input":{"namespace":"foreign","server":"museloop_session","toolName":"Bash"}}`,
 		`{"name":"MCP:Bash","input":{}}`,
 		`{"name":"Bash","input":{"command":"touch effect.txt"}}`,
 		`{"name":"run_command","input":{"command":"touch effect.txt"}}`,
@@ -587,7 +587,7 @@ func TestNativeApprovalRecognizesCLIGatewayAliases(t *testing.T) {
 	}
 	// A persisted MCP alias can pass the native hook, but an old platform tool
 	// must still be rejected by the current gateway at the actual call entry.
-	if result := g.approveNativeTool(context.Background(), s, json.RawMessage(`{"name":"agentflow_session_agents_save","input":{}}`)); !result.Allow {
+	if result := g.approveNativeTool(context.Background(), s, json.RawMessage(`{"name":"museloop_session_agents_save","input":{}}`)); !result.Allow {
 		t.Fatal("gateway transport blocked")
 	}
 	if _, err := g.callTool(withAgentToolToken(context.Background(), s.Token), s, json.RawMessage(`{"name":"agents_save","arguments":{}}`)); err == nil {

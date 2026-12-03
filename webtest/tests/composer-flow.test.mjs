@@ -140,7 +140,7 @@ test('创建并去对话澄清 creates the issue and opens a new chat with the r
   assert.equal($('#requirementModal').classList.contains('open'), false);
   assert.match($('#toastContainer').textContent, /在对话里继续澄清/);
   assert.equal(app.evaluate(`activeViewName()`), 'collaboration');
-  assert.equal(app.evaluate(`localStorage.getItem('agentflow.activeProject')`), 'project-1');
+  assert.equal(app.evaluate(`localStorage.getItem('museloop.activeProject')`), 'project-1');
 
   // The chat frame is mounted but not ready yet: the mention waits for it.
   const frame = $('#chatNextFrame');
@@ -148,17 +148,17 @@ test('创建并去对话澄清 creates the issue and opens a new chat with the r
   frame.contentWindow.postMessage = (message) => posted.push(JSON.parse(JSON.stringify(message)));
   assert.deepEqual(JSON.parse(JSON.stringify(app.evaluate(`pendingChatIssueMention`))), { issueId: 'issue-chat', projectId: 'project-1', intent: 'clarify' });
   app.window.dispatchEvent(new app.window.MessageEvent('message', {
-    data: { type: 'agentflow-chat-ready' }, origin: app.window.location.origin, source: frame.contentWindow,
+    data: { type: 'museloop-chat-ready' }, origin: app.window.location.origin, source: frame.contentWindow,
   }));
-  assert.deepEqual(posted[0], { type: 'agentflow-chat-mention-issue', issueId: 'issue-chat', projectId: 'project-1', intent: 'clarify' });
-  assert.equal(posted[1]?.type, 'agentflow-project-context', 'the project context follows the mention');
+  assert.deepEqual(posted[0], { type: 'museloop-chat-mention-issue', issueId: 'issue-chat', projectId: 'project-1', intent: 'clarify' });
+  assert.equal(posted[1]?.type, 'museloop-project-context', 'the project context follows the mention');
   assert.equal(app.evaluate(`pendingChatIssueMention`), null);
 
   // A ready chat receives the next requirement at once, without reloading.
   posted.length = 0;
   const src = frame.src;
   app.evaluate(`switchView('issues');openIssueInChat({id:'issue-next',projectId:'project-1'})`);
-  assert.deepEqual(posted[0], { type: 'agentflow-chat-mention-issue', issueId: 'issue-next', projectId: 'project-1' });
+  assert.deepEqual(posted[0], { type: 'museloop-chat-mention-issue', issueId: 'issue-next', projectId: 'project-1' });
   assert.equal(frame.src, src);
   assert.equal(app.evaluate(`activeViewName()`), 'collaboration');
 

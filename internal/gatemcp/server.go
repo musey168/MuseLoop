@@ -73,7 +73,7 @@ var inputSchema = map[string]any{
 func Run(stdin io.Reader, stdout io.Writer, resultPath string) error {
 	resultPath = strings.TrimSpace(resultPath)
 	if resultPath == "" {
-		return fmt.Errorf("AGENTFLOW_GATE_RESULT_PATH is required")
+		return fmt.Errorf("MUSELOOP_GATE_RESULT_PATH is required")
 	}
 	scanner := bufio.NewScanner(stdin)
 	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
@@ -110,7 +110,7 @@ func handleRequest(encoder *json.Encoder, req request, resultPath string) error 
 		return writeResponse(encoder, req.ID, map[string]any{
 			"protocolVersion": params.ProtocolVersion,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
-			"serverInfo":      map[string]any{"name": "agentflow-gate", "version": Version},
+			"serverInfo":      map[string]any{"name": "museloop-gate", "version": Version},
 			"instructions":    "Call submit_gate_result exactly once to finish this node.",
 		}, "")
 	case "ping":

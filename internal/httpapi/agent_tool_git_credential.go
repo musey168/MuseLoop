@@ -13,14 +13,14 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
 )
 
 // agentGitCredentialMethod is the private JSON-RPC method the workspace's
 // credential helper and gh/glab wrappers call through the session relay. It
 // is not a tool and never appears in tools/list.
-const agentGitCredentialMethod = "agentflow/gitCredential"
+const agentGitCredentialMethod = "museloop/gitCredential"
 
 // gitCredentialResult follows Git's credential attributes. An empty result
 // means "no credential here": Git then tries its next helper or fails.

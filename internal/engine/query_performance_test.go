@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
 	"gorm.io/gorm"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func TestSubscriptionSkipsUnchangedRunPayloads(t *testing.T) {

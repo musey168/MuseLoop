@@ -8,16 +8,16 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 // Opt-in: model inference only, with no MCP or workspace tools and no writes to
 // any remote service. Never put a real credential into a fixture or SQL seed.
 func TestAssistantEffortAndReviewLive(t *testing.T) {
-	key := os.Getenv("AGENTFLOW_CHAT_REVIEW_LIVE_KEY")
+	key := os.Getenv("MUSELOOP_CHAT_REVIEW_LIVE_KEY")
 	if key == "" {
-		t.Skip("AGENTFLOW_CHAT_REVIEW_LIVE_KEY not set")
+		t.Skip("MUSELOOP_CHAT_REVIEW_LIVE_KEY not set")
 	}
 	user := domain.User{ID: 1, CodeBuddyAPIKey: key, CodeBuddyInternetEnvironment: "ioa"}
 	for _, effort := range []string{"high", "max"} {
@@ -75,11 +75,11 @@ func TestAssistantEffortAndReviewLive(t *testing.T) {
 }
 
 func TestAssistantEffortMySQLRoundTrip(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_CHAT_REVIEW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_CHAT_REVIEW_TEST_MYSQL_DSN")
 	if dsn == "" {
 		t.Skip("isolated Docker MySQL not configured")
 	}
-	if !loopbackMySQLDSN(dsn) || !strings.Contains(dsn, "/agentflow_chat_test") {
+	if !loopbackMySQLDSN(dsn) || !strings.Contains(dsn, "/museloop_chat_test") {
 		t.Fatal("test requires the isolated local chat database")
 	}
 	st, err := repo.Open(dsn)

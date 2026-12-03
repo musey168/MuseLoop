@@ -3,7 +3,7 @@ package preview
 import "testing"
 
 func TestPositiveIntFromEnvHelpers(t *testing.T) {
-	const key = "AGENTFLOW_PREVIEW_TEST_ENV_INT"
+	const key = "MUSELOOP_PREVIEW_TEST_ENV_INT"
 	cases := []struct {
 		name    string
 		raw     string
@@ -35,7 +35,7 @@ func TestPositiveIntFromEnvHelpers(t *testing.T) {
 }
 
 func TestPositiveIntFromEnvRespectsBitSize(t *testing.T) {
-	const key = "AGENTFLOW_PREVIEW_TEST_ENV_BITS"
+	const key = "MUSELOOP_PREVIEW_TEST_ENV_BITS"
 	t.Setenv(key, "70000")
 	if got := positiveIntFromEnv(key, 3, 16); got != 3 {
 		t.Fatalf("16-bit overflow should fall back, got %d", got)

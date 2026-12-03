@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func TestCapabilitiesAndMCPShareAuthenticatedHTTPServer(t *testing.T) {
@@ -69,7 +69,7 @@ func TestCapabilitiesDescribeBothMCPTransports(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&result); err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Operations) < 70 || result.MCP["streamableHttp"] != "/mcp" || result.MCP["stdioCommand"] != "agentflow-mcp" {
+	if len(result.Operations) < 70 || result.MCP["streamableHttp"] != "/mcp" || result.MCP["stdioCommand"] != "museloop-mcp" {
 		t.Fatalf("unexpected capabilities: %+v", result)
 	}
 }

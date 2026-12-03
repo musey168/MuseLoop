@@ -17,7 +17,7 @@ const code=require('node:fs').readFileSync('` + appBundlePath(t) + `','utf8');
 const start=code.indexOf("const DEFAULT_PROJECT_ID=");
 eval(code.slice(start,code.indexOf('\n',code.indexOf('function defaultProjectId(',start))));
 assert.equal(defaultProjectId([{id:'agent-chat'},{id:'welcome'},{id:'platform'}]),'welcome');
-assert.equal(defaultProjectId([{id:'agentflow'},{id:'platform'}]),'agentflow');
+assert.equal(defaultProjectId([{id:'museloop'},{id:'platform'}]),'museloop');
 assert.equal(defaultProjectId([{id:'welcome'},{id:'team',ownerId:7}],7),'team');
 assert.equal(defaultProjectId([{id:'welcome'},{id:'team',members:[{userId:9}]}],9),'team');
 assert.equal(defaultProjectId([{id:'welcome'},{id:'team',ownerId:7}],8),'welcome');

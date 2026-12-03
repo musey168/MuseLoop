@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/preview"
+	"museloop/internal/domain"
+	"museloop/internal/preview"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"

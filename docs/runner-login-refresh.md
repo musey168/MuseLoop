@@ -45,7 +45,7 @@ Codex 的用户身份与工作区共同作锚点；Claude 使用可信宿主 `.c
 缺少账号资料时，只接受管理器自己有 receipt 的更新，其他变化需要重启任务。
 
 默认私有状态目录为系统用户缓存目录下 `LoopForge/runner-auth`；可以用
-`AGENTFLOW_RUNNER_AUTH_DIR` 指定持久目录，必须放在任务工作区之外。目录权限 `0700`，文件 `0600`。
+`MUSELOOP_RUNNER_AUTH_DIR` 指定持久目录，必须放在任务工作区之外。目录权限 `0700`，文件 `0600`。
 native 托管任务遮蔽原凭证与刷新目录。
 任务结束会关闭刷新入口并移除临时凭证，不把刷新控制消息写入任务日志。
 
@@ -69,13 +69,13 @@ cleanup 要求 refresh token 与宿主原件一致，并通过 Google OIDC useri
 
 ```sh
 # 官方 Codex / Claude Code：仅本机虚构认证服务，macOS sandbox-exec 禁止外网与真实凭证访问
-LOOPFORGE_PROBE_CODEX_BIN=/absolute/path/to/codex \
-LOOPFORGE_PROBE_CLAUDE_BIN=/absolute/path/to/claude \
+MUSELOOP_PROBE_CODEX_BIN=/absolute/path/to/codex \
+MUSELOOP_PROBE_CLAUDE_BIN=/absolute/path/to/claude \
 go test ./internal/runtime -run 'TestManagedLoginOfficial' -race -count=1
 
 # 实际 native，对话和 LOOP；使用 Python CLI 夹具与虚构 token
 # 需要执行机器本机已安装 python3
-LOOPFORGE_PROBE_AUTH_SANDBOXES=1 \
+MUSELOOP_PROBE_AUTH_SANDBOXES=1 \
 go test ./internal/runtime -run TestManagedLoginRuntimePaths -race -count=1
 ```
 

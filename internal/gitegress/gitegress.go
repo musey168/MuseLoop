@@ -21,7 +21,7 @@ import (
 
 // AllowCIDRsEnv lists comma-separated networks the control plane may reach
 // even though they are not public, for example an internal GitLab.
-const AllowCIDRsEnv = "AGENTFLOW_GIT_EGRESS_ALLOW_CIDRS"
+const AllowCIDRsEnv = "MUSELOOP_GIT_EGRESS_ALLOW_CIDRS"
 
 const (
 	timeout        = 30 * time.Second

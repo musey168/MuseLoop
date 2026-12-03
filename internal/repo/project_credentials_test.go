@@ -10,19 +10,19 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestProjectCredentialStorageAndRotation(t *testing.T) {
-	t.Setenv("AGENTFLOW_PROJECT_CREDENTIAL_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	t.Setenv("MUSELOOP_PROJECT_CREDENTIAL_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
 	for _, backend := range []string{"sqlite", "mysql"} {
 		t.Run(backend, func(t *testing.T) {
 			var st *Store
 			var err error
 			if backend == "mysql" {
-				dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+				dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 				if dsn == "" {
-					t.Skip("set AGENTFLOW_TEST_MYSQL_DSN to test MySQL")
+					t.Skip("set MUSELOOP_TEST_MYSQL_DSN to test MySQL")
 				}
 				st, err = Open(dsn)
 			} else {
@@ -115,7 +115,7 @@ func TestProjectCredentialStorageAndRotation(t *testing.T) {
 				t.Fatalf("only disabled or missing credentials should yield an empty environment: %v", err)
 			}
 
-			t.Setenv("AGENTFLOW_PROJECT_CREDENTIAL_KEY", base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{1}, 32)))
+			t.Setenv("MUSELOOP_PROJECT_CREDENTIAL_KEY", base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{1}, 32)))
 			input.Disabled = false
 			if _, err := st.SaveProjectCredential(ctx, projectID, id, false, input); err == nil {
 				t.Fatal("an update with omitted values succeeded after the key changed")

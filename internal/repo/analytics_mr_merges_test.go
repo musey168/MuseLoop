@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestMRMergeAnalytics(t *testing.T) {
@@ -15,7 +15,7 @@ func TestMRMergeAnalytics(t *testing.T) {
 			var s *Store
 			var err error
 			if driver == "mysql" {
-				dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+				dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 				if dsn == "" {
 					t.Skip("local isolated MySQL required")
 				}
@@ -73,7 +73,7 @@ func checkMRMergeAnalytics(t *testing.T, s *Store) {
 		if err := s.EnsureMRDeliveryState(repository, iid, domain.GongfengMRURL(repository, iid), issueID); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.UpdateMRDeliveryState(repository, iid, state, "agentflow/integration", at, checkedAt); err != nil {
+		if err := s.UpdateMRDeliveryState(repository, iid, state, "museloop/integration", at, checkedAt); err != nil {
 			t.Fatal(err)
 		}
 	}

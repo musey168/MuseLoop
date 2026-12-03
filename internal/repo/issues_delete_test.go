@@ -1,8 +1,8 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"errors"
+	"museloop/internal/domain"
 	"os"
 	"testing"
 )
@@ -13,7 +13,7 @@ func TestDeleteIssue(t *testing.T) {
 			var s *Store
 			var err error
 			if driver == "mysql" {
-				dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+				dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 				if dsn == "" {
 					t.Skip("MySQL DSN not set")
 				}
@@ -193,7 +193,7 @@ func TestIssueDeletionStatesHistory(t *testing.T) {
 			var s *Store
 			var err error
 			if driver == "mysql" {
-				dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+				dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 				if dsn == "" {
 					t.Skip("MySQL DSN not set")
 				}

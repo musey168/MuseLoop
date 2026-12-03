@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestEnsureSkillFrontmatterPreservesMatchingName(t *testing.T) {
@@ -67,7 +67,7 @@ func TestParseSkillFrontmatterPrefersUploadedName(t *testing.T) {
 }
 
 func TestCompileSelectedSkillAlignsNameToCatalogID(t *testing.T) {
-	item, err := compileSelectedSkill(".agentflow/tester", domain.SkillDefinition{
+	item, err := compileSelectedSkill(".museloop/tester", domain.SkillDefinition{
 		ID: "unit-test-gen", Description: "单元测试生成", Content: "ignored",
 	}, map[string][]byte{"SKILL.md": []byte("---\nname: unit-test\ndescription: 单测治理总线\n---\n\n# Unit Test\n")})
 	if err != nil {
@@ -82,7 +82,7 @@ func TestCompileSelectedSkillAlignsNameToCatalogID(t *testing.T) {
 	if !strings.Contains(string(item.body), "name: unit-test-gen\n") || strings.Contains(string(item.body), "name: unit-test\n") {
 		t.Fatalf("workspace SKILL.md was not aligned: %q", item.body)
 	}
-	if item.root != ".agentflow/tester/skills/unit-test-gen" || item.path != ".agentflow/tester/skills/unit-test-gen/SKILL.md" {
+	if item.root != ".museloop/tester/skills/unit-test-gen" || item.path != ".museloop/tester/skills/unit-test-gen/SKILL.md" {
 		t.Fatalf("paths = %q %q", item.root, item.path)
 	}
 }

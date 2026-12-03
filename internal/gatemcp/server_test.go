@@ -23,7 +23,7 @@ func TestRunProtocolAndValidation(t *testing.T) {
 	if err := Run(strings.NewReader(input), &output, resultPath); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"agentflow-gate", "submit_gate_result", "actionRequired is required", "finding contains unknown fields", "Gate result submitted"} {
+	for _, want := range []string{"museloop-gate", "submit_gate_result", "actionRequired is required", "finding contains unknown fields", "Gate result submitted"} {
 		if !strings.Contains(output.String(), want) {
 			t.Fatalf("output missing %q:\n%s", want, output.String())
 		}
@@ -112,12 +112,12 @@ func TestToolsCallAcceptsPrefixedGateToolNames(t *testing.T) {
 	accepted := []string{
 		"submit_gate_result",
 		" submit_gate_result ",
-		"mcp__agentflow-gate__submit_gate_result",
-		"agentflow-gate__submit_gate_result",
-		"agentflow-gate_submit_gate_result",
-		"agentflow-gate:submit_gate_result",
-		"agentflow-gate/submit_gate_result",
-		"agentflow-gate.submit_gate_result",
+		"mcp__museloop-gate__submit_gate_result",
+		"museloop-gate__submit_gate_result",
+		"museloop-gate_submit_gate_result",
+		"museloop-gate:submit_gate_result",
+		"museloop-gate/submit_gate_result",
+		"museloop-gate.submit_gate_result",
 	}
 	for _, toolName := range accepted {
 		t.Run(toolName, func(t *testing.T) {

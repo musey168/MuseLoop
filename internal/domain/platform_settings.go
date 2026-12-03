@@ -17,7 +17,7 @@ type PlatformSettings struct {
 	// PublicURL is the address users reach this platform on. It is the one
 	// the platform puts into links it sends elsewhere: the account binding
 	// link and the write confirmation link of chat Bots, and the run detail
-	// link of notifications. Empty falls back to AGENTFLOW_PUBLIC_URL.
+	// link of notifications. Empty falls back to MUSELOOP_PUBLIC_URL.
 	PublicURL string    `json:"publicUrl,omitempty"`
 	UpdatedBy string    `json:"updatedBy,omitempty"`
 	UpdatedAt time.Time `json:"updatedAt,omitempty"`

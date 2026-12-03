@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // The dev-server proxy maps every allowed method (any case, padded) to its

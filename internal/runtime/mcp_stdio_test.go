@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestScriptMCPEnvironmentIncludesStdioAndCallsTool(t *testing.T) {
@@ -60,20 +60,20 @@ func TestProvisionMCPAssetsMaterializesFilesAndRunsInstallInSandbox(t *testing.T
 	if err := ProvisionMCPAssets(context.Background(), sb, workspace, assets, nil); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(filepath.Join(workspace, ".agentflow", "mcp", "node-mcp", "src", "server.js"))
+	raw, err := os.ReadFile(filepath.Join(workspace, ".museloop", "mcp", "node-mcp", "src", "server.js"))
 	if err != nil || string(raw) != "ok" {
 		t.Fatalf("materialized=%q err=%v", raw, err)
 	}
 	if sb.commands != 1 {
 		t.Fatalf("commands=%d", sb.commands)
 	}
-	runtimeRoot := filepath.Join(workspace, ".agentflow", "mcp-runtime", "node-mcp")
+	runtimeRoot := filepath.Join(workspace, ".museloop", "mcp-runtime", "node-mcp")
 	launcher, err := os.ReadFile(filepath.Join(runtimeRoot, "launch"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := string(launcher)
-	for _, want := range []string{`export HOME="$PREFIX/home"`, `NPM_CONFIG_PREFIX="$PREFIX"`, `PIP_USER=1`, filepath.Join(runtimeRoot, "tools", "bin"), filepath.Join(runtimeRoot, "cargo", "bin"), filepath.Join(runtimeRoot, "home", ".local", "bin"), filepath.Join(workspace, ".agentflow", "mcp", "node-mcp", "node_modules", ".bin"), `cd "$WORKSPACE"/'.agentflow/mcp/node-mcp'`, `exec 'node'`} {
+	for _, want := range []string{`export HOME="$PREFIX/home"`, `NPM_CONFIG_PREFIX="$PREFIX"`, `PIP_USER=1`, filepath.Join(runtimeRoot, "tools", "bin"), filepath.Join(runtimeRoot, "cargo", "bin"), filepath.Join(runtimeRoot, "home", ".local", "bin"), filepath.Join(workspace, ".museloop", "mcp", "node-mcp", "node_modules", ".bin"), `cd "$WORKSPACE"/'.museloop/mcp/node-mcp'`, `exec 'node'`} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("launcher missing %q:\n%s", want, text)
 		}
@@ -91,7 +91,7 @@ func TestProvisionMCPAssetsMaterializesFilesAndRunsInstallInSandbox(t *testing.T
 
 func TestMCPRuntimeWorkingDirectoryTreatsUploadedCWDAsSourceRelative(t *testing.T) {
 	server := domain.MCPServerDefinition{ID: "replace-batch", WorkingDirectory: "packages/mcp", FileRefs: []domain.MCPFileRef{{Path: "packages/mcp/server.py"}}}
-	if got, want := MCPRuntimeWorkingDirectory(server), ".agentflow/mcp/replace-batch/packages/mcp"; got != want {
+	if got, want := MCPRuntimeWorkingDirectory(server), ".museloop/mcp/replace-batch/packages/mcp"; got != want {
 		t.Fatalf("cwd=%q want %q", got, want)
 	}
 	server.FileRefs = nil
@@ -104,7 +104,7 @@ func TestManagedMCPRuntimeOnlyAppliesToProcessSandboxes(t *testing.T) {
 	server := domain.MCPServerDefinition{ID: "replace-batch", Transport: "stdio", Command: "python3", Args: []string{"server.py"}, FileRefs: []domain.MCPFileRef{{Path: "server.py"}}}
 	for _, driver := range []string{"seatbelt", "bwrap"} {
 		prepared := prepareMCPServersForDriver([]domain.MCPServerDefinition{server}, driver)[0]
-		if prepared.Command != ".agentflow/mcp-runtime/replace-batch/launch" || len(prepared.Args) != 0 || prepared.WorkingDirectory != "" || len(prepared.FileRefs) != 0 {
+		if prepared.Command != ".museloop/mcp-runtime/replace-batch/launch" || len(prepared.Args) != 0 || prepared.WorkingDirectory != "" || len(prepared.FileRefs) != 0 {
 			t.Fatalf("%s prepared server = %#v", driver, prepared)
 		}
 	}
@@ -117,8 +117,8 @@ func TestManagedMCPRuntimeOnlyAppliesToProcessSandboxes(t *testing.T) {
 }
 
 func TestManagedMCPRuntimeInstallsAndLaunchesInAvailableProcessSandbox(t *testing.T) {
-	if os.Getenv("AGENTFLOW_SANDBOX_SMOKE") != "1" {
-		t.Skip("set AGENTFLOW_SANDBOX_SMOKE=1 on a host that permits seatbelt/bwrap")
+	if os.Getenv("MUSELOOP_SANDBOX_SMOKE") != "1" {
+		t.Skip("set MUSELOOP_SANDBOX_SMOKE=1 on a host that permits seatbelt/bwrap")
 	}
 	workspace := t.TempDir()
 	var (
@@ -159,7 +159,7 @@ chmod +x "$CARGO_HOME/bin/zg"`,
 	if err != nil {
 		t.Fatal(err)
 	}
-	prefix := filepath.Join(resolvedWorkspace, ".agentflow", "mcp-runtime", "prefix-probe")
+	prefix := filepath.Join(resolvedWorkspace, ".museloop", "mcp-runtime", "prefix-probe")
 	want := strings.Join([]string{prefix, filepath.Join(prefix, "home"), resolvedWorkspace}, "|")
 	if strings.TrimSpace(out) != want {
 		t.Fatalf("launcher output=%q want %q", out, want)

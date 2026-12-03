@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // The analytics projections read payload JSON through sqlPayloadJSONText; every

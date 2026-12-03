@@ -14,12 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/preview"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/preview"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func TestPreviewAPIAndPathGateway(t *testing.T) {
@@ -117,7 +117,7 @@ func TestPreviewAPIAndPathGateway(t *testing.T) {
 	if !strings.Contains(pageRec.Body.String(), `/preview/`+token+`/assets/app.js`) {
 		t.Fatalf("path hosting should prefix root-relative assets: %s", pageRec.Body.String())
 	}
-	if strings.Contains(pageRec.Body.String(), `__AGENTFLOW_PREVIEW_BACKEND__`) {
+	if strings.Contains(pageRec.Body.String(), `__MUSELOOP_PREVIEW_BACKEND__`) {
 		t.Fatalf("empty backend must not inject a backend global: %s", pageRec.Body.String())
 	}
 	if !strings.Contains(pageRec.Body.String(), `var root = "/preview/`+token+`";`) {
@@ -214,7 +214,7 @@ func TestPreviewAPIAndPathGateway(t *testing.T) {
 	backedReq.Header.Set("Accept", "text/html")
 	backedRec := httptest.NewRecorder()
 	h.ServeHTTP(backedRec, backedReq)
-	if backedRec.Code != 200 || !strings.Contains(backedRec.Body.String(), `window.__AGENTFLOW_PREVIEW_BACKEND__="https://api.example.com/v1"`) {
+	if backedRec.Code != 200 || !strings.Contains(backedRec.Body.String(), `window.__MUSELOOP_PREVIEW_BACKEND__="https://api.example.com/v1"`) {
 		t.Fatalf("backend inject %d %s", backedRec.Code, backedRec.Body.String())
 	}
 	if !strings.Contains(backedRec.Body.String(), `window.fetch = function`) || !strings.Contains(backedRec.Body.String(), `XMLHttpRequest.prototype.open`) || !strings.Contains(backedRec.Body.String(), `navigator.sendBeacon`) {
@@ -296,7 +296,7 @@ func TestPreviewAPIAndPathGateway(t *testing.T) {
 	otherPageReq.Header.Set("Accept", "text/html")
 	otherPageRec := httptest.NewRecorder()
 	h.ServeHTTP(otherPageRec, otherPageReq)
-	if otherPageRec.Code != 200 || !strings.Contains(otherPageRec.Body.String(), `window.__AGENTFLOW_PREVIEW_BACKEND__="https://persisted-api.example.com"`) {
+	if otherPageRec.Code != 200 || !strings.Contains(otherPageRec.Body.String(), `window.__MUSELOOP_PREVIEW_BACKEND__="https://persisted-api.example.com"`) {
 		t.Fatalf("other visitor html must contain injected persisted backend: %s", otherPageRec.Body.String())
 	}
 
@@ -425,10 +425,10 @@ func TestRepositoryPreviewSiteBackendAPI(t *testing.T) {
 		rec := request(http.MethodGet, target, "", http.StatusOK)
 		csp := rec.Header().Get("Content-Security-Policy")
 		if backend == "" {
-			if strings.Contains(rec.Body.String(), "__AGENTFLOW_PREVIEW_BACKEND__") || !strings.Contains(csp, "connect-src 'none';") {
+			if strings.Contains(rec.Body.String(), "__MUSELOOP_PREVIEW_BACKEND__") || !strings.Contains(csp, "connect-src 'none';") {
 				t.Fatalf("cleared backend was still injected: %s", csp)
 			}
-		} else if !strings.Contains(rec.Body.String(), "window.__AGENTFLOW_PREVIEW_BACKEND__="+strconv.Quote(backend)) ||
+		} else if !strings.Contains(rec.Body.String(), "window.__MUSELOOP_PREVIEW_BACKEND__="+strconv.Quote(backend)) ||
 			!strings.Contains(csp, "connect-src 'self' "+backend+";") {
 			t.Fatalf("unexpected backend at %s: %s", target, csp)
 		}

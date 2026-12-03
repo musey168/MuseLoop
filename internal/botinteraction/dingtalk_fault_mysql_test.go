@@ -5,18 +5,18 @@ package botinteraction
 // parent plays the DingTalk gateway (connection open, Stream frames, session
 // webhook) and the model; receivers are child processes killed with SIGKILL.
 //
-//	AGENTFLOW_BOT_FAULT_TEST_MYSQL_DSN='root:root@tcp(127.0.0.1:33384)/bot_fault_dt?parseTime=true' \
+//	MUSELOOP_BOT_FAULT_TEST_MYSQL_DSN='root:root@tcp(127.0.0.1:33384)/bot_fault_dt?parseTime=true' \
 //	  go test -run TestDingTalkFaultMySQL -v ./internal/botinteraction
 //
 // Takeover waits for the 45 s connection lease; the test runs ~2 minutes.
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 	"net/http"
 	"net/http/httptest"
 	"net/url"

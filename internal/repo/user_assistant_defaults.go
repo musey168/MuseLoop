@@ -3,7 +3,7 @@ package repo
 import (
 	"errors"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 var ErrAssistantDefaultExecutorUnavailable = errors.New("请选择已配置的执行器")

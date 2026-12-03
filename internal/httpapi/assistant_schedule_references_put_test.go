@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func scheduledRefOwnerFixture(t *testing.T, login string) (*assistantHandlers, domain.User) {

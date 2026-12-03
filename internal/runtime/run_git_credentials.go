@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
 )
 
 // prepareRunGitBinding lends LOOP commands an authenticated, command-lifetime
@@ -94,7 +94,7 @@ func RunGitEnvironment(ctx context.Context, sandbox Sandbox, workspace string, c
 	return env, closeRelay, nil
 }
 
-var workspaceGitSecretEnvironment = []string{"AGENTFLOW_GIT_TOKEN", "AGENTFLOW_GIT_HTTP_USER", "AGENTFLOW_GIT_HTTP_PASSWORD", "AGENTFLOW_GIT_HTTP_HOST", "AGENTFLOW_GIT_HTTP_URL_HOST", "AGENTFLOW_GIT_HTTP_SCHEME", "GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN", "GITLAB_TOKEN", "GLAB_TOKEN", "TEA_TOKEN", "CNB_TOKEN", "GIT_ASKPASS", "SSH_ASKPASS", "GIT_CONFIG_PARAMETERS"}
+var workspaceGitSecretEnvironment = []string{"MUSELOOP_GIT_TOKEN", "MUSELOOP_GIT_HTTP_USER", "MUSELOOP_GIT_HTTP_PASSWORD", "MUSELOOP_GIT_HTTP_HOST", "MUSELOOP_GIT_HTTP_URL_HOST", "MUSELOOP_GIT_HTTP_SCHEME", "GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN", "GITLAB_TOKEN", "GLAB_TOKEN", "TEA_TOKEN", "CNB_TOKEN", "GIT_ASKPASS", "SSH_ASKPASS", "GIT_CONFIG_PARAMETERS"}
 
 func scrubRunGitCredentials(ctx context.Context, sandbox Sandbox, workspace string, command CommandSpec, credentials RunCredentials) {
 	home := command.environment["HOME"]

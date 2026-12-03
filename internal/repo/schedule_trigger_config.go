@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 
-	"agentflow/internal/domain"
 	"gorm.io/gorm"
+	"museloop/internal/domain"
 )
 
 var ErrProjectTriggerConfigExists = errors.New("当前项目已有触发配置，请刷新后编辑已有配置")

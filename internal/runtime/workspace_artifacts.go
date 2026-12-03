@@ -1,12 +1,12 @@
 package runtime
 
 import (
-	"agentflow/internal/domain"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"museloop/internal/domain"
 	"os"
 	"path/filepath"
 	"strings"
@@ -122,7 +122,7 @@ func RemoveArtifactInputs(workspace string, paths []string) error {
 	}
 	defer base.Close()
 	for _, rel := range paths {
-		if !domain.SafeWorkspaceRelPath(rel) || !strings.HasPrefix(rel, ".agentflow/inputs/") {
+		if !domain.SafeWorkspaceRelPath(rel) || !strings.HasPrefix(rel, ".museloop/inputs/") {
 			return fmt.Errorf("unsafe input path %q", rel)
 		}
 		info, err := base.Lstat(rel)
@@ -149,7 +149,7 @@ func RemoveArtifactInputs(workspace string, paths []string) error {
 // WriteArtifactInput atomically materializes a read-only handoff file under
 // the runtime control directory.
 func WriteArtifactInput(workspace, rel, digest string, source io.Reader) error {
-	if !domain.SafeWorkspaceRelPath(rel) || !strings.HasPrefix(rel, ".agentflow/inputs/") {
+	if !domain.SafeWorkspaceRelPath(rel) || !strings.HasPrefix(rel, ".museloop/inputs/") {
 		return fmt.Errorf("unsafe input path %q", rel)
 	}
 	target := filepath.FromSlash(rel)
@@ -253,7 +253,7 @@ func restoreMissingWorkspaceArtifact(base *os.Root, rel string, write func(io.Wr
 // collisions up to 10 times; any write failure removes the partial temp file.
 func stageArchivedArtifact(base *os.Root, parent string, write func(io.Writer) error) (string, error) {
 	for attempt := 0; attempt < 10; attempt++ {
-		candidate := filepath.Join(parent, fmt.Sprintf(".agentflow-artifact-%d-%d", os.Getpid(), artifactTempSequence.Add(1)))
+		candidate := filepath.Join(parent, fmt.Sprintf(".museloop-artifact-%d-%d", os.Getpid(), artifactTempSequence.Add(1)))
 		out, err := base.OpenFile(candidate, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 		if os.IsExist(err) {
 			continue

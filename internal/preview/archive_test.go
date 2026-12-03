@@ -11,7 +11,7 @@ import (
 	"testing"
 	"testing/iotest"
 
-	"agentflow/internal/repo"
+	"museloop/internal/repo"
 )
 
 func TestSanitizeRelPathRejectsTraversal(t *testing.T) {
@@ -236,7 +236,7 @@ func TestRewritePreviewHTMLFillsViewport(t *testing.T) {
 
 func TestRewritePreviewHTMLInjectsBackend(t *testing.T) {
 	got := string(rewritePreviewHTML([]byte(`<html><head></head><body>hi</body></html>`), "/preview/tok", "https://api.example.com/v1", true))
-	if !strings.Contains(got, `data-af-preview-backend`) || !strings.Contains(got, `window.__AGENTFLOW_PREVIEW_BACKEND__="https://api.example.com/v1"`) {
+	if !strings.Contains(got, `data-af-preview-backend`) || !strings.Contains(got, `window.__MUSELOOP_PREVIEW_BACKEND__="https://api.example.com/v1"`) {
 		t.Fatalf("backend inject missing: %s", got)
 	}
 	if !strings.Contains(got, `window.fetch = function`) || !strings.Contains(got, `XMLHttpRequest.prototype.open`) || !strings.Contains(got, `navigator.sendBeacon`) {
@@ -253,7 +253,7 @@ func TestRewritePreviewHTMLInjectsBackend(t *testing.T) {
 		t.Fatalf("backend inject should be idempotent: %s", again)
 	}
 	plain := string(rewritePreviewHTML([]byte(`<html><head></head><body>hi</body></html>`), "/preview/tok", "", true))
-	if strings.Contains(plain, `__AGENTFLOW_PREVIEW_BACKEND__`) {
+	if strings.Contains(plain, `__MUSELOOP_PREVIEW_BACKEND__`) {
 		t.Fatalf("empty backend must not inject: %s", plain)
 	}
 }

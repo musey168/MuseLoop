@@ -989,12 +989,12 @@ export default function QuickAccessWizard({
     };
     const credentialsChanged = (event) => {
       if (event.source !== window.parent || event.origin !== location.origin) return;
-      if (event.data?.type === "agentflow-chat-resume-quick-access") {
+      if (event.data?.type === "museloop-chat-resume-quick-access") {
         headingRef.current?.focus({ preventScroll: true });
         refresh();
         return;
       }
-      if (event.data?.type !== "agentflow-credentials-changed") return;
+      if (event.data?.type !== "museloop-credentials-changed") return;
       setCredentialsPending(true);
       setError(previous => previous === CREDENTIALS_REQUIRED ? "" : previous);
       refresh();
@@ -1146,7 +1146,7 @@ export default function QuickAccessWizard({
         setGitToken("");
         onCredentialsSaved?.();
         if (window.parent !== window) {
-          window.parent.postMessage({ type: "agentflow-credentials-changed" }, location.origin);
+          window.parent.postMessage({ type: "museloop-credentials-changed" }, location.origin);
         }
       }
       setGitVerify(result);
@@ -1381,7 +1381,7 @@ export default function QuickAccessWizard({
       window.parent !== window &&
         window.parent.postMessage(
           {
-            type: "agentflow-quick-access-completed",
+            type: "museloop-quick-access-completed",
             projectId: targetProject?.id || "",
           },
           location.origin,

@@ -9,12 +9,12 @@ import (
 	"strconv"
 	"strings"
 
-	"agentflow/internal/application"
-	"agentflow/internal/domain"
-	"agentflow/internal/mcpclient"
-	"agentflow/internal/mcpserver"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/application"
+	"museloop/internal/domain"
+	"museloop/internal/mcpclient"
+	"museloop/internal/mcpserver"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 type assistantAssetObserverKey struct{}
@@ -64,7 +64,7 @@ var assistantPublicOperations = func() map[string]application.Operation {
 
 func assistantPlatformServer(server string) bool {
 	switch strings.ToLower(strings.TrimSpace(server)) {
-	case "", "agentflow", "agentflow-platform", "platform":
+	case "", "museloop", "museloop-platform", "platform":
 		return true
 	default:
 		return false
@@ -116,7 +116,7 @@ func (h *assistantHandlers) callAssistantPlatform(ctx context.Context, user doma
 		sort.Strings(names)
 		sort.Strings(reads)
 		sort.Strings(writes)
-		raw, _ := json.Marshal(ginH{"server": "agentflow", "name": "LoopForge", "tools": names, "readOnly": reads, "write": writes})
+		raw, _ := json.Marshal(ginH{"server": "museloop", "name": "LoopForge", "tools": names, "readOnly": reads, "write": writes})
 		return string(raw), nil
 	}
 	op, ok := assistantPublicOperations[tool]

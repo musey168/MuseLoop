@@ -32,9 +32,9 @@ import (
 // and all non-loopback networking. This does not validate a real provider's
 // policy, model inference, or the proposed identity oracle.
 func TestManagedLoginOfficialCodex(t *testing.T) {
-	binary := os.Getenv("LOOPFORGE_PROBE_CODEX_BIN")
+	binary := os.Getenv("MUSELOOP_PROBE_CODEX_BIN")
 	if binary == "" {
-		t.Skip("set LOOPFORGE_PROBE_CODEX_BIN to explicitly test an official binary with fake auth")
+		t.Skip("set MUSELOOP_PROBE_CODEX_BIN to explicitly test an official binary with fake auth")
 	}
 	if goRuntime.GOOS != "darwin" || !filepath.IsAbs(binary) {
 		t.Fatal("this opt-in probe requires macOS sandbox-exec and an absolute binary path")

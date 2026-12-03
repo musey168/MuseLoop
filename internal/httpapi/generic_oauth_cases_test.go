@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
-	"agentflow/internal/gongfeng"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
+	"museloop/internal/gongfeng"
 
 	"github.com/gin-gonic/gin"
 )
@@ -80,16 +80,16 @@ func TestGongfengOAuthValidationBranches(t *testing.T) {
 	f := cvBNewHTTPFixture(t)
 	client := auth.NewClient(auth.Config{SessionSecret: "cvb-oauth-secret"})
 	h := &authHandlers{deps: &deps{repo: f.s, authClient: client}}
-	for _, key := range []string{"AGENTFLOW_GONGFENG_OAUTH_CLIENT_ID", "AGENTFLOW_GONGFENG_OAUTH_CLIENT_SECRET", "AGENTFLOW_GONGFENG_OAUTH_REDIRECT_URI"} {
+	for _, key := range []string{"MUSELOOP_GONGFENG_OAUTH_CLIENT_ID", "MUSELOOP_GONGFENG_OAUTH_CLIENT_SECRET", "MUSELOOP_GONGFENG_OAUTH_REDIRECT_URI"} {
 		t.Setenv(key, "")
 	}
 	cvBGongfengCallRound2(t, h.gongfengOAuthStart, "/api/auth/gongfeng/start", http.StatusServiceUnavailable)
 	cvBGongfengCallRound2(t, h.gongfengOAuthCallback, "/api/auth/gongfeng/callback", http.StatusServiceUnavailable)
 
-	t.Setenv("AGENTFLOW_GONGFENG_HOST", "git.review.test")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_CLIENT_ID", "id")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_CLIENT_SECRET", "secret")
-	t.Setenv("AGENTFLOW_GONGFENG_OAUTH_REDIRECT_URI", "http://example.test/callback")
+	t.Setenv("MUSELOOP_GONGFENG_HOST", "git.review.test")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_CLIENT_ID", "id")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_CLIENT_SECRET", "secret")
+	t.Setenv("MUSELOOP_GONGFENG_OAUTH_REDIRECT_URI", "http://example.test/callback")
 	cvBGongfengCallRound2(t, h.gongfengOAuthCallback, "/api/auth/gongfeng/callback?error=denied%3Cbad%3E", http.StatusBadRequest)
 	cvBGongfengCallRound2(t, h.gongfengOAuthCallback, "/api/auth/gongfeng/callback?state=bad&code=x", http.StatusBadRequest)
 	state, err := signGongfengOAuthState(gongfengOAuthState{UserID: f.user.ID, Exp: time.Now().Add(time.Minute).Unix(), Nonce: "n"}, "cvb-oauth-secret")
@@ -106,12 +106,12 @@ func TestGongfengOAuthValidationBranches(t *testing.T) {
 	if _, err := parseGongfengOAuthState("%%%.00", "secret"); err == nil {
 		t.Fatal("invalid state encoding accepted")
 	}
-	t.Setenv("AGENTFLOW_PREVIEW_LOCAL_LOGIN", "")
-	t.Setenv("AGENTFLOW_LOCAL_LOGIN_USER", "")
+	t.Setenv("MUSELOOP_PREVIEW_LOCAL_LOGIN", "")
+	t.Setenv("MUSELOOP_LOCAL_LOGIN_USER", "")
 	if !gongfengLoginMatches("User", " user ") {
 		t.Fatal("case-insensitive login mismatch")
 	}
-	t.Setenv("AGENTFLOW_PREVIEW_LOCAL_LOGIN", "1")
+	t.Setenv("MUSELOOP_PREVIEW_LOCAL_LOGIN", "1")
 	if !gongfengLoginMatches("one", "two") {
 		t.Fatal("preview login override ignored")
 	}

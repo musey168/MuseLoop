@@ -1,10 +1,10 @@
 package httpapi
 
 import (
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
 	"encoding/json"
 	"github.com/gin-gonic/gin"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
 	"net/http"
 	"net/http/httptest"
 	"regexp"

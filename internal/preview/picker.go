@@ -5,8 +5,8 @@ import (
 	"path"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/web/previewui"
+	"museloop/internal/domain"
+	"museloop/web/previewui"
 
 	htmltoken "golang.org/x/net/html"
 )

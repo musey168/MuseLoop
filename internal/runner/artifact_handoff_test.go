@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestSOPRunnerArtifactHandoffReachesApprovalAndCompletes(t *testing.T) {
@@ -60,7 +60,7 @@ func TestSOPRunnerArtifactHandoffReachesApprovalAndCompletes(t *testing.T) {
 			},
 			{
 				ID: "review", Name: "Review", Type: "script", ScriptLanguage: "shell", MaxAttempts: 1,
-				Script: "set -e\ninput=.agentflow/inputs/writing-plans\ntest \"$(wc -c < \"$input/plan.md\" | tr -d ' ')\" = 20971520\ncmp plan.md \"$input/plan.md\"\ncmp first.md \"$input/first.md\"\ncmp second.md \"$input/second.md\"\nprintf 'verified handoff'",
+				Script: "set -e\ninput=.museloop/inputs/writing-plans\ntest \"$(wc -c < \"$input/plan.md\" | tr -d ' ')\" = 20971520\ncmp plan.md \"$input/plan.md\"\ncmp first.md \"$input/first.md\"\ncmp second.md \"$input/second.md\"\nprintf 'verified handoff'",
 			},
 			{ID: "approval", Name: "Approval", Type: "approval", MaxAttempts: 1},
 			{ID: "finish", Name: "Finish", Type: "script", ScriptLanguage: "shell", Script: "printf 'completed'", MaxAttempts: 1},

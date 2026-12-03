@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func newTestRunner(t *testing.T) *Store {

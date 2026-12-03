@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/apperr"
-	"agentflow/internal/domain"
+	"museloop/internal/apperr"
+	"museloop/internal/domain"
 )
 
 // assignWorkBranches gives every repository without a branch the first

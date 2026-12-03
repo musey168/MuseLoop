@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 func TestWorkspaceControlWorkerForwardsThroughInternalAPI(t *testing.T) {
@@ -58,8 +58,8 @@ func TestWorkspaceControlConfigurationErrorsAreSpecific(t *testing.T) {
 	e, _ := newRecoveryEngine(t)
 	run := domain.Run{ExecutionContext: domain.TelemetryContext{ExecutionMode: domain.ExecutionModeRunner, ExecutionRunnerID: "runner"}}
 	for _, tc := range []struct{ name, base, token, operation, want string }{
-		{"missing token", "http://127.0.0.1:1", "", domain.RunnerWorkspaceOperationPrepare, "AGENTFLOW_CONTROL_TOKEN"},
-		{"missing internal address", "", "configured", domain.RunnerWorkspaceOperationPrepare, "AGENTFLOW_API_URL"},
+		{"missing token", "http://127.0.0.1:1", "", domain.RunnerWorkspaceOperationPrepare, "MUSELOOP_CONTROL_TOKEN"},
+		{"missing internal address", "", "configured", domain.RunnerWorkspaceOperationPrepare, "MUSELOOP_API_URL"},
 		{"save operation", "http://127.0.0.1:1", "", domain.RunnerWorkspaceOperationCheckpoint, "保存工作区快照"},
 		{"restore operation", "http://127.0.0.1:1", "", domain.RunnerWorkspaceOperationRestore, "恢复工作区快照"},
 	} {

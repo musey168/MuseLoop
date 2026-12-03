@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"testing"
 
-	"agentflow/internal/domain"
 	"github.com/gin-gonic/gin"
+	"museloop/internal/domain"
 )
 
 func TestChatImageThumbnailRevalidatesAfterAuthorization(t *testing.T) {

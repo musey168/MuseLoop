@@ -14,9 +14,9 @@ import (
 	"syscall"
 	"time"
 
-	"agentflow/internal/apperr"
-	"agentflow/internal/domain"
-	"agentflow/internal/mcpclient"
+	"museloop/internal/apperr"
+	"museloop/internal/domain"
+	"museloop/internal/mcpclient"
 )
 
 const (
@@ -149,7 +149,7 @@ func isAlwaysBlockedIP(ip net.IP) bool {
 
 // isBlockedConnectorIP enforces the SSRF IP boundary. When allowLocalOrPrivate
 // is false, RFC1918/ULA private ranges are blocked, and loopback is only
-// permitted when tests or LOOPFORGE_KNOWLEDGE_OAUTH_INSECURE opt in.
+// permitted when tests or MUSELOOP_KNOWLEDGE_OAUTH_INSECURE opt in.
 func isBlockedConnectorIP(ip net.IP, allowLocalOrPrivate bool) bool {
 	if isAlwaysBlockedIP(ip) {
 		return true

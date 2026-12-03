@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/botinteraction"
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
+	"museloop/internal/botinteraction"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
 )
 
 type nodeQuestionFixture struct {

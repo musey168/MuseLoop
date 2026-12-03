@@ -8,16 +8,16 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 // limiterServer is a full API server with one existing local account.
 func limiterServer(t *testing.T) func(path, body string) int {
 	t.Helper()
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_SCHEDULER_ENABLED", "false")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SCHEDULER_ENABLED", "false")
 	s, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -58,7 +58,7 @@ func TestLoginCountsEveryAttempt(t *testing.T) {
 }
 
 func TestRegistrationCountsOnlyValidRequests(t *testing.T) {
-	t.Setenv("AGENTFLOW_ALLOW_SIGNUP", "true")
+	t.Setenv("MUSELOOP_ALLOW_SIGNUP", "true")
 	call := limiterServer(t)
 	// Malformed or invalid sign-ups reveal and create nothing: they are free.
 	for i, body := range []string{`{`, `not json`, `{"login":"-bad","password":"a-long-enough-password"}`, `{"login":"ok-user","password":"short"}`} {

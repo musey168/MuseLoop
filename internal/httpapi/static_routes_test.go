@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 // TestStaticRoutes locks the Studio static-file routing behavior on the gin

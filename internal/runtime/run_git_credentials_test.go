@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
 )
 
 func TestSOPGitCredentialsUseAnEphemeralHostScopedRelay(t *testing.T) {
@@ -26,7 +26,7 @@ func TestSOPGitCredentialsUseAnEphemeralHostScopedRelay(t *testing.T) {
 def fill(protocol,host):
  p=subprocess.run(['git','credential','fill'],input='protocol='+protocol+'\nhost='+host+'\n\n',text=True,capture_output=True)
  return dict(line.split('=',1) for line in p.stdout.splitlines() if '=' in line)
-for key in ['GH_TOKEN','GITHUB_TOKEN','GH_ENTERPRISE_TOKEN','GITLAB_TOKEN','GLAB_TOKEN','CNB_TOKEN','AGENTFLOW_GIT_TOKEN']:
+for key in ['GH_TOKEN','GITHUB_TOKEN','GH_ENTERPRISE_TOKEN','GITLAB_TOKEN','GLAB_TOKEN','CNB_TOKEN','MUSELOOP_GIT_TOKEN']:
  assert not os.getenv(key),key
 c=fill('https','cnb.cool')
 assert c['username']=='cnb' and c['password']=='fake-cnb-sop-secret'
@@ -35,7 +35,7 @@ for protocol,host in [('http','cnb.cool'),('https','cnb.cool:444'),('https','oth
  assert not fill(protocol,host).get('password')
 print('BOUND_OK')
 print(c['password'])
-print('GATEWAY='+os.environ['AGENTFLOW_SESSION_GATEWAY'])
+print('GATEWAY='+os.environ['MUSELOOP_SESSION_GATEWAY'])
 `
 	command := CommandSpec{Argv: []string{"python3", "-c", script}, Provider: "script", CredentialBindings: []CredentialBinding{BindGit}}
 	out, err := ExecuteLocalCommand(context.Background(), workspace, command, credentials, nil)
@@ -54,7 +54,7 @@ print('GATEWAY='+os.environ['AGENTFLOW_SESSION_GATEWAY'])
 		t.Fatal("credential relay survived the command")
 	}
 	filepath.WalkDir(workspace, func(path string, d os.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && d.Name() != "agentflow-helper" {
+		if err == nil && !d.IsDir() && d.Name() != "museloop-helper" {
 			if data, err := os.ReadFile(path); err == nil && strings.Contains(string(data), "fake-cnb-sop-secret") {
 				t.Errorf("credential persisted in %s", path)
 			}

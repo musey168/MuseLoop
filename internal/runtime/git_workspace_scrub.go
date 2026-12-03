@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/gitwork"
+	"museloop/internal/gitwork"
 )
 
 // workspaceGitCredentialFiles hold credentials by nature. Git never writes

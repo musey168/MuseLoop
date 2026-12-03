@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/observability"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/observability"
+	"museloop/internal/runtime"
 )
 
 func TestIntegrationLabelsRepairAndPatchInventoryBranches(t *testing.T) {

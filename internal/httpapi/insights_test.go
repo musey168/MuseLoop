@@ -12,17 +12,17 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func TestInsightIngressPermissionsAndValidation(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "insights-test-secret")
-	t.Setenv("AGENTFLOW_SCHEDULER_ENABLED", "false")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "insights-test-secret")
+	t.Setenv("MUSELOOP_SCHEDULER_ENABLED", "false")
 	s, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -101,7 +101,7 @@ func TestInsightIngressPermissionsAndValidation(t *testing.T) {
 			t.Fatal(err)
 		}
 		cmd := exec.Command(python, "../../scripts/report-workflow-usage.py", file, "--url", server.URL, "--attempts", "1")
-		cmd.Env = append(os.Environ(), "AGENTFLOW_INSIGHT_TOKEN="+result.Token)
+		cmd.Env = append(os.Environ(), "MUSELOOP_INSIGHT_TOKEN="+result.Token)
 		output, err := cmd.CombinedOutput()
 		if err != nil || !bytes.Contains(output, []byte("duplicate")) {
 			t.Fatalf("reporter: %v %s", err, output)

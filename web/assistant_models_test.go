@@ -42,7 +42,7 @@ func TestAssistantModelsModuleShipped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"window.AgentFlowAssistantModels", "renderList", "renderOptions", "paintItem", "/api/assistant/models"} {
+	for _, want := range []string{"window.MuseLoopAssistantModels", "renderList", "renderOptions", "paintItem", "/api/assistant/models"} {
 		if !strings.Contains(string(source), want) {
 			t.Fatalf("app/assistant-models.js is missing %q", want)
 		}
@@ -52,7 +52,7 @@ func TestAssistantModelsModuleShipped(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(string(data), "AgentFlowAssistantModels=") {
+		if strings.Contains(string(data), "MuseLoopAssistantModels=") {
 			t.Fatalf("app/%s redefines the shared model catalog", name)
 		}
 	}

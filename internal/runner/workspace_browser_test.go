@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestHandleRunnerWorkspaceBrowserRejectsMissingBrowser(t *testing.T) {
@@ -35,7 +35,7 @@ func TestReadRunnerWorkspaceDispatchesBrowserBeforeWorkspaceRoot(t *testing.T) {
 
 // Ensure 时浏览器拉不起来：直接返回带原因的 200 状态，不再调用 HandleBrowser。
 func TestHandleRunnerWorkspaceBrowserReportsEnsureFailure(t *testing.T) {
-	t.Setenv("AGENTFLOW_BROWSER", "off")
+	t.Setenv("MUSELOOP_BROWSER", "off")
 	d := &Daemon{cfg: Config{DefaultWorkspaceRoot: t.TempDir()}}
 	request := domain.RunnerWorkspaceRequest{
 		RunID:     "run-browser-ensure-off",

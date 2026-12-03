@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 const (
 	browserSnapshotElements = 150
 	browserSnapshotText     = 12000
-	browserRefAttr          = "data-agentflow-ref"
+	browserRefAttr          = "data-museloop-ref"
 )
 
 // browserSnapshotScript tags visible interactive elements with refs so a

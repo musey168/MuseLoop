@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestAnalyticsSeparatesAwaitingApprovalFromFailures(t *testing.T) {
@@ -120,7 +120,7 @@ func TestAnalyticsDashboardCohorts(t *testing.T) {
 		at            time.Time
 	}{
 		{"sop", "main", at}, {"sop", "main", at.Add(time.Hour)}, {"vibe", "main", at}, {"mixed", "main", at},
-		{"repeat", "main", old}, {"repeat", "main", at}, {"baseline", "agentflow/integration", at}, {"unattributed", "main", at}, {"other", "main", at},
+		{"repeat", "main", old}, {"repeat", "main", at}, {"baseline", "museloop/integration", at}, {"unattributed", "main", at}, {"other", "main", at},
 	} {
 		if err := s.DB.Create(&mrDeliveryStateRow{MRProject: "dashboard/repo", MRIID: i + 1, IssueID: mr.issue, State: "merged", TargetBranch: mr.branch, MergedAt: timePtr(mr.at)}).Error; err != nil {
 			t.Fatal(err)

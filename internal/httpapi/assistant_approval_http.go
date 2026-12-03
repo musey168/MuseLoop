@@ -17,14 +17,14 @@ import (
 	"syscall"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 // approvalEgressAllowCIDRsEnv lists comma-separated CIDR networks that the
 // control plane's approval HTTP reviewer and custom-API model prober may dial
 // even when they are non-public (for example an internal model gateway).
-const approvalEgressAllowCIDRsEnv = "AGENTFLOW_APPROVAL_EGRESS_ALLOW_CIDRS"
+const approvalEgressAllowCIDRsEnv = "MUSELOOP_APPROVAL_EGRESS_ALLOW_CIDRS"
 
 var approvalNonPublicPrefixes = []netip.Prefix{
 	netip.MustParsePrefix("0.0.0.0/8"),

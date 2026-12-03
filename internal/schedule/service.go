@@ -9,10 +9,10 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/cronexpr"
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/tracker"
+	"museloop/internal/cronexpr"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/tracker"
 )
 
 // ErrAlreadyRunning is returned when a job is started while that same job is

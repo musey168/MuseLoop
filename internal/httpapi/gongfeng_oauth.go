@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/config"
-	"agentflow/internal/gongfeng"
+	"museloop/internal/config"
+	"museloop/internal/gongfeng"
 
 	"github.com/gin-gonic/gin"
 )
@@ -126,10 +126,10 @@ func (h *authHandlers) gongfengOAuthCallback(c *gin.Context) {
 }
 
 func gongfengLoginMatches(platformLogin, gongfengLogin string) bool {
-	if strings.TrimSpace(os.Getenv("AGENTFLOW_PREVIEW_LOCAL_LOGIN")) == "1" {
+	if strings.TrimSpace(os.Getenv("MUSELOOP_PREVIEW_LOCAL_LOGIN")) == "1" {
 		return true
 	}
-	local := strings.TrimSpace(os.Getenv("AGENTFLOW_LOCAL_LOGIN_USER"))
+	local := strings.TrimSpace(os.Getenv("MUSELOOP_LOCAL_LOGIN_USER"))
 	if local != "" && strings.EqualFold(strings.TrimSpace(platformLogin), local) {
 		return true
 	}

@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // The distributed skill must survive the same ZIP import used by the UI and
@@ -24,8 +24,8 @@ func TestUsageSkillZipPortable(t *testing.T) {
 	if err != nil {
 		t.Skip("python3 not installed")
 	}
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "false")
-	t.Setenv("AGENTFLOW_SCHEDULER_ENABLED", "false")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "false")
+	t.Setenv("MUSELOOP_SCHEDULER_ENABLED", "false")
 	s := newSkillFileServer(t)
 	h := skillFileHandler(t, s)
 	if err := s.PutSkill(domain.SkillDefinition{ID: "report-workflow-usage", Name: "外部工作流用量上报", ProjectID: "platform"}); err != nil {
@@ -105,7 +105,7 @@ func TestUsageSkillZipPortable(t *testing.T) {
 		}
 		cmd := exec.Command(python, filepath.Join(isolated, "scripts", "report_usage.py"), "--check")
 		cmd.Dir = workspace
-		cmd.Env = append(os.Environ(), "AGENTFLOW_USAGE_FILE="+file, "AGENTFLOW_INSIGHT_TOKEN=", "AGENTFLOW_URL=")
+		cmd.Env = append(os.Environ(), "MUSELOOP_USAGE_FILE="+file, "MUSELOOP_INSIGHT_TOKEN=", "MUSELOOP_URL=")
 		output, err := cmd.CombinedOutput()
 		if (err == nil) != wantOK {
 			t.Fatalf("check: %v %s", err, output)

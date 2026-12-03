@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestComposerClarifyCarriesAndValidatesBaseBranch(t *testing.T) {
@@ -162,10 +162,10 @@ func TestClarifyLocalGitUsesConfiguredMainBranchWithoutToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	cliRoot := t.TempDir()
-	t.Setenv("AGENTFLOW_CLARIFY_SESSION_DIR", filepath.Join(cliRoot, "sessions"))
+	t.Setenv("MUSELOOP_CLARIFY_SESSION_DIR", filepath.Join(cliRoot, "sessions"))
 	mustWriteClarifyFile(t, filepath.Join(clarifyCLIHome(23), ".codebuddy", "projects", "old-workspace", "old-session.jsonl"), "old conversation")
 	bin := filepath.Join(cliRoot, "codebuddy")
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
 	script := `#!/bin/sh
 for arg in "$@"; do printf '%s\n' "$arg"; done >> '` + filepath.Join(cliRoot, "args") + `'
 printf '%s\n' '{"type":"result","result":"{\"summary\":\"已确认需求\",\"ready\":true,\"questions\":[]}"}'
@@ -220,9 +220,9 @@ func TestClarifyMultiRepositoryBranchesCheckoutSelectedCode(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	t.Setenv("AGENTFLOW_CLARIFY_SESSION_DIR", filepath.Join(root, "sessions"))
+	t.Setenv("MUSELOOP_CLARIFY_SESSION_DIR", filepath.Join(root, "sessions"))
 	bin := filepath.Join(root, "codebuddy")
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
 	script := `#!/bin/sh
 set -e
 cat api/version.txt web/version.txt > '` + filepath.Join(root, "analyzed-code") + `'

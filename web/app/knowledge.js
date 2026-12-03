@@ -453,7 +453,7 @@
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(reveal);
     else reveal();
     drawer.querySelectorAll('[data-kb-drawer-close]').forEach(el => el.addEventListener('click', closeKBDrawer));
-    window.AgentFlowHarnessIcons?.hydrate?.(drawer);
+    window.MuseLoopHarnessIcons?.hydrate?.(drawer);
     const first = kbConnDrawerFocusables(drawer)[0];
     if (first && typeof first.focus === 'function') first.focus();
   }
@@ -1448,7 +1448,7 @@
 
     root.innerHTML = notice + body;
     bindKnowledgeRootEvents(root);
-    window.AgentFlowHarnessIcons?.hydrate?.(root);
+    window.MuseLoopHarnessIcons?.hydrate?.(root);
 
     if (restoreSearchFocus) {
       const nextInput = root.querySelector('[data-kb-usage-filter="query"]');
@@ -1663,7 +1663,7 @@
 
   function bindHeaderActions() {
     const actions = document.getElementById('kbHeadActions');
-    if (actions) window.AgentFlowHarnessIcons?.hydrate?.(actions);
+    if (actions) window.MuseLoopHarnessIcons?.hydrate?.(actions);
     const refreshBtn = document.getElementById('kbRefreshBtn');
     if (refreshBtn && !refreshBtn.dataset.kbBound) {
       refreshBtn.dataset.kbBound = '1';

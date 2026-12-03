@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/apperr"
-	"agentflow/internal/domain"
+	"museloop/internal/apperr"
+	"museloop/internal/domain"
 )
 
 func TestSameConnectorEndpoint(t *testing.T) {

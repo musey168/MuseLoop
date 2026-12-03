@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/botinteraction"
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/botinteraction"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -92,7 +92,7 @@ func (h *assistantHandlers) startBotDraftIssue(ctx context.Context, user domain.
 // dispatchBotIssue starts the LOOP of a requirement as user and returns the
 // run ID (empty when the answer names none).
 func (h *assistantHandlers) dispatchBotIssue(ctx context.Context, user domain.User, projectID, issueID string) (string, error) {
-	result, err := h.dispatchAssistantMCPCall(withAssistantExecMode(ctx, assistantExecMode{AutoWrite: true}), user, projectID, assistantMCPCall{Server: "agentflow", Tool: "issues_dispatch", Arguments: map[string]any{"path": map[string]any{"id": issueID}, "body": map[string]any{}}})
+	result, err := h.dispatchAssistantMCPCall(withAssistantExecMode(ctx, assistantExecMode{AutoWrite: true}), user, projectID, assistantMCPCall{Server: "museloop", Tool: "issues_dispatch", Arguments: map[string]any{"path": map[string]any{"id": issueID}, "body": map[string]any{}}})
 	if err != nil {
 		return "", err
 	}

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestMCPFileUploadDownloadDelete(t *testing.T) {

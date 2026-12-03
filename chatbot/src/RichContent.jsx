@@ -315,7 +315,7 @@ export function CodeBlock({
           src="/chatbot/preview.html"
           onLoad={(event) =>
             event.currentTarget.contentWindow?.postMessage(
-              { type: "agentflow-html-preview", source },
+              { type: "museloop-html-preview", source },
               "*",
             )
           }
@@ -1028,7 +1028,7 @@ export function ArtifactPreview({ artifact, knowledgeReads = [], attempt }) {
             src="/chatbot/preview.html"
             onLoad={(event) =>
               event.currentTarget.contentWindow?.postMessage(
-                { type: "agentflow-html-preview", source },
+                { type: "museloop-html-preview", source },
                 "*",
               )
             }

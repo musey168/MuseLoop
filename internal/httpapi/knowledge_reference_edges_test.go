@@ -16,9 +16,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/knowledge"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/knowledge"
+	"museloop/internal/repo"
 )
 
 func TestKnowledgeToolDescriptionAndCatalogPromptContext(t *testing.T) {
@@ -202,7 +202,7 @@ func TestRunTelemetryAndClipRunTextKnowledgeEdges(t *testing.T) {
 }
 
 func TestChatSessionKnowledgeForkPromptAndProxyGuardEdges(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "proxy-guard-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "proxy-guard-secret")
 	msgs := []assistantMessage{{
 		Role:           "assistant",
 		Content:        `{"message":"ok"}`,

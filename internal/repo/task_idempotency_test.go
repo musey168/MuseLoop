@@ -5,7 +5,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestCreateTaskUsesTaskIDAsAtomicIdempotencyKey(t *testing.T) {

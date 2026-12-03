@@ -7,18 +7,18 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
-const platformAdminsEnv = "AGENTFLOW_PLATFORM_ADMINS"
+const platformAdminsEnv = "MUSELOOP_PLATFORM_ADMINS"
 
 // BuiltinPlatformAdmins are the default login names that always hold the
 // platform-admin role. Extra names can be added without a code change via
-// AGENTFLOW_PLATFORM_ADMINS (comma/space/semicolon separated) or by granting
+// MUSELOOP_PLATFORM_ADMINS (comma/space/semicolon separated) or by granting
 // users.platform_role=admin through the API.
 var BuiltinPlatformAdmins = []string{}
 
-// EnvPlatformAdmins returns extra allowlisted logins from AGENTFLOW_PLATFORM_ADMINS.
+// EnvPlatformAdmins returns extra allowlisted logins from MUSELOOP_PLATFORM_ADMINS.
 func EnvPlatformAdmins() []string {
 	raw := strings.TrimSpace(os.Getenv(platformAdminsEnv))
 	if raw == "" {
@@ -161,7 +161,7 @@ func (r *UsersRepo) RevokePlatformAdmin(loginName string) error {
 		return errors.New("loginName is required")
 	}
 	if IsAllowlistedPlatformAdmin(loginName) {
-		return errors.New("内置或环境变量配置的平台管理员不能通过界面撤销，请改 AGENTFLOW_PLATFORM_ADMINS 或代码白名单")
+		return errors.New("内置或环境变量配置的平台管理员不能通过界面撤销，请改 MUSELOOP_PLATFORM_ADMINS 或代码白名单")
 	}
 	user, ok := r.UserByLoginName(loginName)
 	if !ok {

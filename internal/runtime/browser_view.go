@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 const browserViewIdle = 60 * time.Second

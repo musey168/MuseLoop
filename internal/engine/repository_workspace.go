@@ -1,15 +1,15 @@
 package engine
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/procwatch"
-	"agentflow/internal/runtime"
 	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/procwatch"
+	"museloop/internal/runtime"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -288,7 +288,7 @@ func prepareRepository(ctx context.Context, workspace string, repository domain.
 			return fmt.Errorf("refresh base branch %s: %w", baseBranch, err)
 		}
 	}
-	if _, err := gitC(ctx, workspace, "checkout", "--force", "-B", "agentflow-base", "origin/"+baseBranch); err != nil {
+	if _, err := gitC(ctx, workspace, "checkout", "--force", "-B", "museloop-base", "origin/"+baseBranch); err != nil {
 		return fmt.Errorf("checkout base branch %s: %w", baseBranch, err)
 	}
 	if repository.WorkBranch != "" {
@@ -312,7 +312,7 @@ func prepareRepository(ctx context.Context, workspace string, repository domain.
 }
 
 // prepareLocalSnapshotRepository copies a non-Git local source directory into
-// workspace and commits it as a single baseline on agentflow-base. Such a
+// workspace and commits it as a single baseline on museloop-base. Such a
 // source has no branches, so continuing a work branch or checking out a custom
 // base branch is refused.
 func prepareLocalSnapshotRepository(ctx context.Context, workspace, localPath string, repository domain.RepositoryContext) error {
@@ -329,7 +329,7 @@ func prepareLocalSnapshotRepository(ctx context.Context, workspace, localPath st
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("copy local source: %w: %s", err, strings.TrimSpace(string(output)))
 	}
-	for _, args := range [][]string{{"init", "-b", "agentflow-base"}, {"config", "user.email", "loopforge@local"}, {"config", "user.name", "LoopForge"}, {"add", "-A"}, {"commit", "-m", "LoopForge baseline", "--quiet"}} {
+	for _, args := range [][]string{{"init", "-b", "museloop-base"}, {"config", "user.email", "loopforge@local"}, {"config", "user.name", "LoopForge"}, {"add", "-A"}, {"commit", "-m", "LoopForge baseline", "--quiet"}} {
 		if _, err := gitC(ctx, workspace, args...); err != nil {
 			return fmt.Errorf("snapshot local source: %w", err)
 		}
@@ -553,7 +553,7 @@ func gitRevParse(ctx context.Context, workspace, ref string) (string, bool) {
 }
 
 func isWorkBranchNamesakeOfBase(ctx context.Context, workspace, localSHA, baseBranch string) bool {
-	refs := []string{"agentflow-base", "origin/" + baseBranch}
+	refs := []string{"museloop-base", "origin/" + baseBranch}
 	if baseBranch != "master" {
 		refs = append(refs, "origin/master")
 	}
@@ -569,7 +569,7 @@ func isWorkBranchNamesakeOfBase(ctx context.Context, workspace, localSHA, baseBr
 }
 
 func createWorkBranchFromBase(ctx context.Context, workspace, workBranch string) error {
-	base := "agentflow-base"
+	base := "museloop-base"
 	if _, err := gitC(ctx, workspace, "rev-parse", "--verify", base+"^{commit}"); err != nil {
 		base = "HEAD"
 	}

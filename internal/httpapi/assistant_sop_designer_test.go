@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func sopDesignerTurn(t *testing.T, h *assistantHandlers, user domain.User, req assistantRequest) (int, string) {
@@ -54,7 +54,7 @@ func containsString(items []string, want string) bool {
 // roles and referenced LOOPs injected by the server, a transcript of only what
 // the user typed, and a session that stays out of the workbench history.
 func TestSOPDesignerConversationIsPrivateAndServerOwned(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_MODELS", assistantChatDefaultModel)
+	t.Setenv("MUSELOOP_ASSISTANT_MODELS", assistantChatDefaultModel)
 	h, user := workbenchFixture(t)
 	_, calls := nativeCLIRecorder(t)
 	if err := h.repo.PutAgent(domain.AgentDefinition{ID: "workbench-dev", Name: "开发工程师", ProjectID: "workbench", Description: "实现代码"}); err != nil {
@@ -170,19 +170,19 @@ func TestSOPDesignerCatalogIsReadOnlyAndDraftOnly(t *testing.T) {
 	gw := &agentToolGateway{}
 	session := &AgentToolSession{Mode: AgentToolAssistant, Surface: assistantSurfaceSOPDesigner, ProjectID: "workbench", ChatSessionID: "designer-chat", ExpiresAt: time.Now().Add(time.Minute), Final: make(chan AgentTerminalResult, 1)}
 	names := catalogToolNames(gw.buildCatalog(context.Background(), session))
-	for _, want := range []string{"agentflow__workflows_get", "agentflow__agents_list", "workbench_tool_schema", "submit_assistant_reply"} {
+	for _, want := range []string{"museloop__workflows_get", "museloop__agents_list", "workbench_tool_schema", "submit_assistant_reply"} {
 		if !strings.Contains(names, want) {
 			t.Fatalf("designer catalog lacks %s: %s", want, names)
 		}
 	}
-	for _, unwanted := range []string{"workbench_workspace_open", "workbench_browser", "agentflow__issues_list", "agentflow__runs_get", "_save", "_dispatch"} {
+	for _, unwanted := range []string{"workbench_workspace_open", "workbench_browser", "museloop__issues_list", "museloop__runs_get", "_save", "_dispatch"} {
 		if strings.Contains(names, unwanted) {
 			t.Fatalf("designer catalog exposes %s: %s", unwanted, names)
 		}
 	}
 	for _, call := range []string{
 		`{"name":"workbench_workspace_open","arguments":{}}`,
-		`{"name":"agentflow__issues_list","arguments":{}}`,
+		`{"name":"museloop__issues_list","arguments":{}}`,
 		`{"name":"workbench_publish_artifact","arguments":{}}`,
 	} {
 		if _, err := gw.callTool(context.Background(), session, json.RawMessage(call)); err == nil {

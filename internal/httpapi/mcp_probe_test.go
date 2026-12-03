@@ -10,8 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
 
 	"github.com/gin-gonic/gin"
 )

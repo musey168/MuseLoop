@@ -1,7 +1,7 @@
 package mcpserver
 
 import (
-	"agentflow/internal/application"
+	"museloop/internal/application"
 	"reflect"
 	"testing"
 )

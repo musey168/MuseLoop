@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 // Every execution keeps its own conversation, each marked with the task.
@@ -181,7 +181,7 @@ func writeSharedRoot(t *testing.T, id string, modified time.Time) string {
 // A scheduled task deletes its previous run every time, so a shared root left
 // behind by each deletion grows the disk by a whole CLI home per run.
 func TestDeletingConversationRemovesItsSharedRoot(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", t.TempDir())
 	st, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -219,7 +219,7 @@ func TestDeletingConversationRemovesItsSharedRoot(t *testing.T) {
 }
 
 func TestPruneOrphanSharedRootsKeepsLiveAndRecentRoots(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", t.TempDir())
 	st, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)

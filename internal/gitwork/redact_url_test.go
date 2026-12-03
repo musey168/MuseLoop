@@ -6,7 +6,7 @@ import (
 )
 
 func TestRedactMasksURLUserinfo(t *testing.T) {
-	t.Setenv("AGENTFLOW_GIT_TOKEN", "")
+	t.Setenv("MUSELOOP_GIT_TOKEN", "")
 	out := Redact("fatal: unable to access 'https://user:s3cret-token@github.com/acme/app.git/': 403 and https://ghp_abc123@github.com/x.git", "unrelated-git-token")
 	if strings.Contains(out, "s3cret-token") || strings.Contains(out, "ghp_abc123") || strings.Contains(out, "user:") {
 		t.Fatalf("URL credentials survived redaction: %s", out)

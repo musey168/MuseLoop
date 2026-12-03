@@ -16,7 +16,7 @@ import (
 
 func TestWorkspaceCheckpointRoundTrip(t *testing.T) {
 	root := t.TempDir()
-	files := map[string][]byte{"README.md": []byte("uncommitted\n"), "src/tool.sh": []byte("#!/bin/sh\n"), "binary": {0, 255, 1}, ".git/HEAD": []byte("ref: refs/heads/main\n"), ".agentflow/auth/token": []byte("secret"), "node_modules/huge": []byte("cache")}
+	files := map[string][]byte{"README.md": []byte("uncommitted\n"), "src/tool.sh": []byte("#!/bin/sh\n"), "binary": {0, 255, 1}, ".git/HEAD": []byte("ref: refs/heads/main\n"), ".museloop/auth/token": []byte("secret"), "node_modules/huge": []byte("cache")}
 	for name, body := range files {
 		p := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(p), 0700); err != nil {
@@ -43,7 +43,7 @@ func TestWorkspaceCheckpointRoundTrip(t *testing.T) {
 			t.Fatalf("%s lost: %q %v", name, body, err)
 		}
 	}
-	for _, name := range []string{".agentflow", "node_modules"} {
+	for _, name := range []string{".museloop", "node_modules"} {
 		if _, err := os.Stat(filepath.Join(dest, name)); !os.IsNotExist(err) {
 			t.Fatalf("excluded path restored: %s", name)
 		}
@@ -117,7 +117,7 @@ func makeCheckpoint(t *testing.T, headers ...*tar.Header) []byte {
 	return b.Bytes()
 }
 func TestWorkspaceCheckpointRejectsUnsafeAndCorruptArchivesAtomically(t *testing.T) {
-	cases := map[string][]byte{"traversal": makeCheckpoint(t, &tar.Header{Name: "../escape", Mode: 0600, Typeflag: tar.TypeReg}), "absolute": makeCheckpoint(t, &tar.Header{Name: "/escape", Mode: 0600, Typeflag: tar.TypeReg}), "symlink-parent": makeCheckpoint(t, &tar.Header{Name: "link", Typeflag: tar.TypeSymlink, Linkname: "../escape"}, &tar.Header{Name: "link/pwned", Mode: 0600, Typeflag: tar.TypeReg}), "secret": makeCheckpoint(t, &tar.Header{Name: ".agentflow/token", Typeflag: tar.TypeReg}), "duplicate": makeCheckpoint(t, &tar.Header{Name: "file", Typeflag: tar.TypeReg}, &tar.Header{Name: "file", Typeflag: tar.TypeReg}), "hardlink": makeCheckpoint(t, &tar.Header{Name: "link", Typeflag: tar.TypeLink, Linkname: "escape"})}
+	cases := map[string][]byte{"traversal": makeCheckpoint(t, &tar.Header{Name: "../escape", Mode: 0600, Typeflag: tar.TypeReg}), "absolute": makeCheckpoint(t, &tar.Header{Name: "/escape", Mode: 0600, Typeflag: tar.TypeReg}), "symlink-parent": makeCheckpoint(t, &tar.Header{Name: "link", Typeflag: tar.TypeSymlink, Linkname: "../escape"}, &tar.Header{Name: "link/pwned", Mode: 0600, Typeflag: tar.TypeReg}), "secret": makeCheckpoint(t, &tar.Header{Name: ".museloop/token", Typeflag: tar.TypeReg}), "duplicate": makeCheckpoint(t, &tar.Header{Name: "file", Typeflag: tar.TypeReg}, &tar.Header{Name: "file", Typeflag: tar.TypeReg}), "hardlink": makeCheckpoint(t, &tar.Header{Name: "link", Typeflag: tar.TypeLink, Linkname: "escape"})}
 	good := EmptyWorkspaceCheckpoint()
 	cases["truncated"] = good[:len(good)-4]
 	bad := append([]byte{}, good...)
@@ -250,7 +250,7 @@ func TestWorkspaceCheckpointPreservesTrackedFilesUnderExcludedDirsWhileSkippingU
 	write("repo/assets/.cache/manifest.json", "{\"ok\":true}\n")
 	write("repo/py/__pycache__/keep.pyc", "pyc-tracked")
 	write("repo/app/.next/keep.txt", "tracked")
-	write("repo/.agentflow/committed-secret", "must-never-capture")
+	write("repo/.museloop/committed-secret", "must-never-capture")
 	if err := os.Symlink("../pkg/target.txt", filepath.Join(repoDir, "web/vscode-web/node_modules/@microsoft/link")); err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +261,7 @@ func TestWorkspaceCheckpointPreservesTrackedFilesUnderExcludedDirsWhileSkippingU
 		"assets/.cache/manifest.json",
 		"py/__pycache__/keep.pyc",
 		"app/.next/keep.txt",
-		".agentflow/committed-secret",
+		".museloop/committed-secret",
 	)
 	git(repoDir, "commit", "-qm", "track vendored assets")
 
@@ -277,7 +277,7 @@ func TestWorkspaceCheckpointPreservesTrackedFilesUnderExcludedDirsWhileSkippingU
 	write("repo/py/__pycache__/ephemeral.pyc", "tmp")
 	write("repo/.zvec-grep/index", "idx")
 	write("repo/app/.next/server/chunk-1.js", "generated")
-	write(".agentflow/auth/token", "host-secret")
+	write(".museloop/auth/token", "host-secret")
 
 	archive, err := CreateWorkspaceCheckpoint(root)
 	if err != nil {
@@ -312,8 +312,8 @@ func TestWorkspaceCheckpointPreservesTrackedFilesUnderExcludedDirsWhileSkippingU
 		"repo/py/__pycache__/ephemeral.pyc",
 		"repo/.zvec-grep",
 		"repo/app/.next/server",
-		"repo/.agentflow",
-		".agentflow",
+		"repo/.museloop",
+		".museloop",
 	} {
 		if _, err := os.Lstat(filepath.Join(dest, filepath.FromSlash(excluded))); !os.IsNotExist(err) {
 			t.Fatalf("untracked or secret path %s should not be restored", excluded)
@@ -321,7 +321,7 @@ func TestWorkspaceCheckpointPreservesTrackedFilesUnderExcludedDirsWhileSkippingU
 	}
 	status := git(filepath.Join(dest, "repo"), "status", "--short")
 	for _, line := range strings.Split(strings.TrimSpace(status), "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "D ") && !strings.Contains(line, ".agentflow/") {
+		if strings.HasPrefix(strings.TrimSpace(line), "D ") && !strings.Contains(line, ".museloop/") {
 			t.Fatalf("restored repo has missing tracked file %q\nfull status:\n%s", line, status)
 		}
 	}
@@ -351,12 +351,12 @@ func TestRestoreWorkspaceCheckpointReplacesEmptyAndRuntimeOnlyDirectoryAtomicall
 		}
 	})
 
-	t.Run("agentflow-only-dir", func(t *testing.T) {
+	t.Run("museloop-only-dir", func(t *testing.T) {
 		dest := filepath.Join(t.TempDir(), "ws")
-		if err := os.MkdirAll(filepath.Join(dest, ".agentflow", "hooks"), 0o700); err != nil {
+		if err := os.MkdirAll(filepath.Join(dest, ".museloop", "hooks"), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dest, ".agentflow", "hooks", "pre.json"), []byte("{}"), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(dest, ".museloop", "hooks", "pre.json"), []byte("{}"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if err := RestoreWorkspaceCheckpoint(dest, archive); err != nil {
@@ -366,14 +366,14 @@ func TestRestoreWorkspaceCheckpointReplacesEmptyAndRuntimeOnlyDirectoryAtomicall
 		if err != nil || string(got) != "restored" {
 			t.Fatalf("restored app.txt = %q (%v)", got, err)
 		}
-		if _, err := os.Lstat(filepath.Join(dest, ".agentflow")); !os.IsNotExist(err) {
-			t.Fatalf("stale .agentflow should have been replaced, stat err=%v", err)
+		if _, err := os.Lstat(filepath.Join(dest, ".museloop")); !os.IsNotExist(err) {
+			t.Fatalf("stale .museloop should have been replaced, stat err=%v", err)
 		}
 	})
 
 	t.Run("corrupt-archive-preserves-target", func(t *testing.T) {
 		dest := filepath.Join(t.TempDir(), "ws")
-		marker := filepath.Join(dest, ".agentflow", "hooks", "pre.json")
+		marker := filepath.Join(dest, ".museloop", "hooks", "pre.json")
 		if err := os.MkdirAll(filepath.Dir(marker), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -477,7 +477,7 @@ func TestReplaceRestoredWorkspaceRollsBackOnConcurrentWrite(t *testing.T) {
 	parent := t.TempDir()
 	root := filepath.Join(parent, "ws")
 	stage := filepath.Join(parent, "stage")
-	if err := os.MkdirAll(filepath.Join(root, ".agentflow"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, ".museloop"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(stage, 0o700); err != nil {

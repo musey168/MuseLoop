@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"github.com/gorilla/websocket"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func TestNotificationCardRendering(t *testing.T) {
@@ -274,7 +274,7 @@ func TestReconcileRemovesStoppedConnections(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	t.Setenv("AGENTFLOW_WECOM_WS_URL", "ws://local.invalid")
+	t.Setenv("MUSELOOP_WECOM_WS_URL", "ws://local.invalid")
 	service := New(store)
 	if service.URL != "ws://local.invalid" {
 		t.Fatalf("configured URL = %q", service.URL)

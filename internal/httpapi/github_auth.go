@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 
 	"github.com/gin-gonic/gin"
 )
@@ -68,7 +68,7 @@ func (h *githubHandlers) status(c *gin.Context) {
 		return
 	}
 	admin := h.isPlatformAdmin(c.Request)
-	result := gin.H{"enabled": clientID != "", "canConfigure": admin, "managed": strings.TrimSpace(os.Getenv("AGENTFLOW_GITHUB_CLIENT_ID")) != ""}
+	result := gin.H{"enabled": clientID != "", "canConfigure": admin, "managed": strings.TrimSpace(os.Getenv("MUSELOOP_GITHUB_CLIENT_ID")) != ""}
 	if admin {
 		result["clientId"] = clientID
 	}
@@ -76,7 +76,7 @@ func (h *githubHandlers) status(c *gin.Context) {
 }
 
 func (h *githubHandlers) clientID() (string, error) {
-	if clientID := strings.TrimSpace(os.Getenv("AGENTFLOW_GITHUB_CLIENT_ID")); clientID != "" {
+	if clientID := strings.TrimSpace(os.Getenv("MUSELOOP_GITHUB_CLIENT_ID")); clientID != "" {
 		return clientID, nil
 	}
 	return h.repo.UsersRepo.GitHubClientID(defaultGitHubClientID)
@@ -90,7 +90,7 @@ func (h *githubHandlers) configure(c *gin.Context) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "仅平台管理员可以配置 GitHub 授权应用"})
 		return
 	}
-	if strings.TrimSpace(os.Getenv("AGENTFLOW_GITHUB_CLIENT_ID")) != "" {
+	if strings.TrimSpace(os.Getenv("MUSELOOP_GITHUB_CLIENT_ID")) != "" {
 		c.JSON(http.StatusConflict, gin.H{"error": "此实例由环境变量管理，请在部署配置中修改 Client ID"})
 		return
 	}

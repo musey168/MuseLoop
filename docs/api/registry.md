@@ -29,7 +29,7 @@
 项目和仓库敏感 token 已脱敏。这里的 Agent 是目录摘要：省略 prompt、interventions、artifactOutputs、verification 等大字段，只保留标识、描述摘要、执行器/模型、规则/Skill/MCP 引用和简化 loop；获取完整定义请调用 Agent 详情。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" "$AGENTFLOW_URL/api/bootstrap"
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" "$MUSELOOP_URL/api/bootstrap"
 ```
 
 ## Agent
@@ -64,10 +64,10 @@ curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" "$AGENTFLOW_URL/api/bootstrap"
 `id`、`name`、`projectId` 必填（更新已有角色时可沿用其现有 `projectId`），`version` 为 `0` 时改为 `1`。成功 `200` 返回保存后的 Agent；存储/版本错误 `400`。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X PUT \
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X PUT \
   -H 'Content-Type: application/json' \
   -d '{"id":"agent-dev","name":"研发 Agent","projectId":"platform","version":1,"rules":[],"skills":[],"mcpServers":[],"loop":{"enabled":false},"verification":[]}' \
-  "$AGENTFLOW_URL/api/agents"
+  "$MUSELOOP_URL/api/agents"
 ```
 
 ### `GET /api/agents/{id}`
@@ -119,10 +119,10 @@ curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X PUT \
 删除技能及其 `skill_files` 二进制文件。前置条件：未共享且未被任何角色引用，否则 `409`；成功 `204`；缺少 id `400`；不存在 `404`。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X PUT \
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X PUT \
   -H 'Content-Type: application/json' \
   -d '{"id":"rule-secure","name":"安全规范","content":"不得提交密钥","priority":100}' \
-  "$AGENTFLOW_URL/api/rules"
+  "$MUSELOOP_URL/api/rules"
 ```
 
 ## MCP Server
@@ -163,10 +163,10 @@ curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X PUT \
 无效 JSON/空列表/条目校验失败返回 `400`。同一次导入中出现重复的 `id`（忽略首尾空白、不区分大小写）也返回 `400`，整批都不保存。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X POST \
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X POST \
   -H 'Content-Type: application/json' \
   -d '[{"id":"docs","name":"文档 MCP","transport":"http","url":"https://mcp.example.com","timeoutSec":30}]' \
-  "$AGENTFLOW_URL/api/mcp-servers/import"
+  "$MUSELOOP_URL/api/mcp-servers/import"
 ```
 
 ## 执行器
@@ -192,10 +192,10 @@ curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X POST \
 删除沙箱配置。前置条件：不是内置 `generic-docker`、未共享、且未被任何 LOOP 引用，否则 `409`；成功 `204`。
 
 ```bash
-curl -u "$AGENTFLOW_USER:$AGENTFLOW_PASS" -X PUT \
+curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X PUT \
   -H 'Content-Type: application/json' \
   -d '{"id":"sandbox-go","name":"Go 隔离环境","projectId":"my-project","driver":"native","toolchain":"Go 1.23","environment":{"GOPROXY":"https://proxy.example.test"}}' \
-  "$AGENTFLOW_URL/api/sandboxes"
+  "$MUSELOOP_URL/api/sandboxes"
 ```
 
 `/api/sandboxes` 仅管理供 LOOP 引用的配置，不创建、查询或回收运行时沙箱；沙箱回收不是公共 API。

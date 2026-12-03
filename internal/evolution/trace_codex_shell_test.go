@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/evolution"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/evolution"
+	"museloop/internal/runtime"
 )
 
 // Codex commands share the Shell tool name. The trace must still show each

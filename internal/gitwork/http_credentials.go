@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // HTTPCredential authenticates exactly one HTTP(S) endpoint. The map containing it
@@ -70,9 +70,9 @@ func httpCredentialForCommand(ctx context.Context, args []string) (credential HT
 }
 
 const (
-	gitHTTPHostEnv    = "AGENTFLOW_GIT_HTTP_HOST"
-	gitHTTPURLHostEnv = "AGENTFLOW_GIT_HTTP_URL_HOST"
-	gitHTTPSchemeEnv  = "AGENTFLOW_GIT_HTTP_SCHEME"
+	gitHTTPHostEnv    = "MUSELOOP_GIT_HTTP_HOST"
+	gitHTTPURLHostEnv = "MUSELOOP_GIT_HTTP_URL_HOST"
+	gitHTTPSchemeEnv  = "MUSELOOP_GIT_HTTP_SCHEME"
 )
 
 // scopedCredentialHelper accepts Git's protocol, rather than returning a

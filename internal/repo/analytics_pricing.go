@@ -1,7 +1,7 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 	"strings"
 )
 

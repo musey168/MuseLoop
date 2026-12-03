@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/knowledge"
-	"agentflow/internal/mcpserver"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/knowledge"
+	"museloop/internal/mcpserver"
 
 	"github.com/gin-gonic/gin"
 )
@@ -134,7 +134,7 @@ func (h *agentToolGateway) handleRPC(ctx context.Context, session *AgentToolSess
 		tools := h.toolList(ctx, session)
 		session.diagnostics().platform("mcp.tools_listed", fmt.Sprintf("平台网关返回 %d 个工具（耗时 %dms）", len(tools), time.Since(started).Milliseconds()), session.User)
 		return &agentToolRPCResponse{JSONRPC: "2.0", ID: request.ID, Result: map[string]any{"tools": tools}}
-	case "agentflow/nativeApproval":
+	case "museloop/nativeApproval":
 		result := h.approveNativeTool(ctx, session, request.Params)
 		return &agentToolRPCResponse{JSONRPC: "2.0", ID: request.ID, Result: result}
 	case agentGitCredentialMethod:
@@ -174,7 +174,7 @@ func agentToolInstructions(mode AgentToolMode) string {
 	case AgentToolAssistant:
 		return "查询平台和当前项目已安装的外部 MCP。平台写入可通过 submit_assistant_reply 提交草稿。外部 MCP 写入直接调用，由网关按本轮审批模式处理。普通问答和只读查询直接用自然语言回复，无需调用提交工具。"
 	case AgentToolScheduled:
-		return "使用当前项目和个人已安装的 MCP 以及 agentflow__* 直接读写，写入立即生效。完成后用自然语言汇报。"
+		return "使用当前项目和个人已安装的 MCP 以及 museloop__* 直接读写，写入立即生效。完成后用自然语言汇报。"
 	default:
 		return "LoopForge session MCP"
 	}
@@ -285,7 +285,7 @@ func (h *agentToolGateway) callTool(ctx context.Context, session *AgentToolSessi
 		if err := json.Unmarshal(params.Arguments, &input); err != nil {
 			return nil, err
 		}
-		op, ok := assistantPublicOperations[strings.TrimPrefix(input.Name, "agentflow__")]
+		op, ok := assistantPublicOperations[strings.TrimPrefix(input.Name, "museloop__")]
 		if !ok {
 			return nil, errAgentToolUnknown
 		}
@@ -439,8 +439,8 @@ func (h *agentToolGateway) dispatch(ctx context.Context, session *AgentToolSessi
 		}
 		return h.callMainBotWorkspace(ctx, session, tool.Name, args)
 	}
-	if tool.Kind == "agentflow" {
-		if session.Mode == AgentToolClarify && !agentToolNameAllowed(AgentToolClarify, "agentflow", tool.UpstreamName) {
+	if tool.Kind == "museloop" {
+		if session.Mode == AgentToolClarify && !agentToolNameAllowed(AgentToolClarify, "museloop", tool.UpstreamName) {
 			return "", errAgentToolForbidden
 		}
 		if session.Mode == AgentToolAssistant {
@@ -451,7 +451,7 @@ func (h *agentToolGateway) dispatch(ctx context.Context, session *AgentToolSessi
 				return "", fmt.Errorf("%s 不可在当前审批模式下直接调用：请把该操作连同完整参数放入 drafts（每轮 1 个，删除类需先自查引用并携带目标 id）供用户确认后执行", tool.UpstreamName)
 			}
 			ctx = withAssistantExecMode(ctx, session.ExecMode)
-		} else if !agentToolNameAllowed(session.Mode, "agentflow", tool.UpstreamName) {
+		} else if !agentToolNameAllowed(session.Mode, "museloop", tool.UpstreamName) {
 			return "", errAgentToolForbidden
 		}
 		if session.Mode == AgentToolScheduled {
@@ -468,7 +468,7 @@ func (h *agentToolGateway) dispatch(ctx context.Context, session *AgentToolSessi
 				ctx = withBotChatActor(ctx, actor.Channel, actor.SenderID, actor.SenderName)
 			}
 		}
-		call := assistantMCPCall{Server: "agentflow", Tool: tool.UpstreamName, Arguments: args}
+		call := assistantMCPCall{Server: "museloop", Tool: tool.UpstreamName, Arguments: args}
 		if session.canOpenConversationWorkspace() {
 			ctx = withConversationSession(ctx, session.ChatSessionID)
 		}

@@ -58,13 +58,13 @@ func TestToastHarnessTheme(t *testing.T) {
 		`<svg class="agent-icon harness-icon" data-icon="${icons[kind]}" width="16" height="16"`,
 		`<svg class="agent-icon harness-icon" data-icon="close" width="14" height="14"`,
 		`title="关闭"`,
-		"window.AgentFlowHarnessIcons?.hydrate?.(item)",
+		"window.MuseLoopHarnessIcons?.hydrate?.(item)",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("app.js toast() must contain %q", want)
 		}
 	}
-	if strings.Index(js, "window.AgentFlowHarnessIcons?.hydrate?.(item)") < strings.Index(js, "container.appendChild(item)") {
+	if strings.Index(js, "window.MuseLoopHarnessIcons?.hydrate?.(item)") < strings.Index(js, "container.appendChild(item)") {
 		t.Error("app.js toast() must hydrate icons after inserting the item")
 	}
 	for _, banned := range []string{"✓", "⚠️", "ℹ️", ">×<"} {
@@ -133,7 +133,7 @@ func TestToastStackStaysOffPageHeaderActions(t *testing.T) {
 	}
 	// The chat frame reports its layout and the shell records it where the
 	// lift's selector reads it.
-	if src := read("app.js"); !strings.Contains(src, "message.type==='agentflow-chat-layout'") || !strings.Contains(src, "dataset.chatLayout=message.layout==='home'?'home':'conversation'") {
+	if src := read("app.js"); !strings.Contains(src, "message.type==='museloop-chat-layout'") || !strings.Contains(src, "dataset.chatLayout=message.layout==='home'?'home':'conversation'") {
 		t.Error("app.js must record the chat frame's layout on #collaborationView for the toast lift")
 	}
 	// Each drawer in the lift must be opened with the class the selector names.

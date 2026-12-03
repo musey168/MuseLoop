@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitegress"
-	"agentflow/internal/gitwork"
+	"museloop/internal/domain"
+	"museloop/internal/gitegress"
+	"museloop/internal/gitwork"
 )
 
 // The agent delivers a conversation workspace with its own git: it pushes and

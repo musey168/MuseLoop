@@ -18,10 +18,10 @@ func TestHTTPPortFromEnv(t *testing.T) {
 		{value: "http", wantErr: true},
 	}
 	for _, tc := range cases {
-		t.Setenv("AGENTFLOW_HTTP_PORT", tc.value)
+		t.Setenv("MUSELOOP_HTTP_PORT", tc.value)
 		got, err := httpPortFromEnv()
 		if tc.wantErr {
-			if err == nil || err.Error() != `invalid AGENTFLOW_HTTP_PORT "`+tc.value+`"` {
+			if err == nil || err.Error() != `invalid MUSELOOP_HTTP_PORT "`+tc.value+`"` {
 				t.Fatalf("httpPortFromEnv(%q) err = %v, want invalid port error", tc.value, err)
 			}
 			continue
@@ -34,9 +34,9 @@ func TestHTTPPortFromEnv(t *testing.T) {
 
 func TestLoadEndpointsRejectsInvalidPort(t *testing.T) {
 	clearEndpointEnv(t)
-	t.Setenv("AGENTFLOW_HTTP_PORT", "70000")
+	t.Setenv("MUSELOOP_HTTP_PORT", "70000")
 	if _, err := LoadEndpoints("api", ""); err == nil {
-		t.Fatal("LoadEndpoints accepted an out-of-range AGENTFLOW_HTTP_PORT")
+		t.Fatal("LoadEndpoints accepted an out-of-range MUSELOOP_HTTP_PORT")
 	}
 }
 
@@ -50,8 +50,8 @@ func TestEnvURL(t *testing.T) {
 		"http://api.example/base":   "http://api.example/base",
 	}
 	for value, want := range cases {
-		t.Setenv("AGENTFLOW_API_URL", value)
-		if got := envURL("AGENTFLOW_API_URL"); got != want {
+		t.Setenv("MUSELOOP_API_URL", value)
+		if got := envURL("MUSELOOP_API_URL"); got != want {
 			t.Fatalf("envURL with %q = %q, want %q", value, got, want)
 		}
 	}

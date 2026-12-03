@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestAnalyticsDashboardDeliveryCompletion(t *testing.T) {
@@ -22,7 +22,7 @@ func TestAnalyticsDashboardDeliveryCompletion(t *testing.T) {
 		{name: "last necessary PR in selected month", first: "merged", second: "merged", firstAt: &old, lastAt: &at, want: 1},
 		{name: "both PRs in selected month count once", first: "merged", second: "merged", firstAt: &at, lastAt: &at, want: 1},
 		{name: "completed before selected month", first: "merged", second: "merged", firstAt: &old, lastAt: &old},
-		{name: "baseline is incomplete", first: "merged", second: "merged", firstAt: &old, lastAt: &at, branch: "agentflow/integration"},
+		{name: "baseline is incomplete", first: "merged", second: "merged", firstAt: &old, lastAt: &at, branch: "museloop/integration"},
 		{name: "reopened requirement", issueState: "reopened", first: "merged", second: "merged", firstAt: &old, lastAt: &at},
 		{name: "closed replacement is ignored", first: "closed", second: "merged", lastAt: &at, want: 1},
 		{name: "missing merge time is not guessed", first: "merged", second: "merged", lastAt: &at},

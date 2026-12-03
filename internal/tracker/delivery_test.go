@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestParseGongfengMRState(t *testing.T) {
@@ -20,8 +20,8 @@ func TestParseGongfengMRState(t *testing.T) {
 }
 
 func TestParseGongfengMRStatusTargetBranch(t *testing.T) {
-	state, target := parseGongfengMRStatus(`{"data":[{"iid":286,"state":"merged","target_branch":"agentflow/integration"}]}`, 286)
-	if state != "merged" || target != "agentflow/integration" {
+	state, target := parseGongfengMRStatus(`{"data":[{"iid":286,"state":"merged","target_branch":"museloop/integration"}]}`, 286)
+	if state != "merged" || target != "museloop/integration" {
 		t.Fatalf("got state=%q target=%q", state, target)
 	}
 	state, target = parseGongfengMRStatus(`{"data":{"iid":67,"state":"merged","target_branch":"master"}}`, 67)
@@ -31,7 +31,7 @@ func TestParseGongfengMRStatusTargetBranch(t *testing.T) {
 }
 
 func TestParseGongfengMRRecordsPromote(t *testing.T) {
-	items := parseGongfengMRRecords(`{"data":[{"iid":284,"state":"opened","source_branch":"agentflow/integration","target_branch":"master"},{"iid":200,"state":"merged","source_branch":"agentflow/integration","target_branch":"master","merged_at":"2026-08-01T10:00:00Z"}]}`)
+	items := parseGongfengMRRecords(`{"data":[{"iid":284,"state":"opened","source_branch":"museloop/integration","target_branch":"master"},{"iid":200,"state":"merged","source_branch":"museloop/integration","target_branch":"master","merged_at":"2026-08-01T10:00:00Z"}]}`)
 	if len(items) != 2 || items[0].IID != 284 || items[1].IID != 200 {
 		t.Fatalf("records=%+v", items)
 	}
@@ -74,11 +74,11 @@ func TestGongfengMRMergeTime(t *testing.T) {
 }
 
 func TestWorkCommitOnDefaultBranchUsesSourceCommitRefs(t *testing.T) {
-	sha := parseGongfengSourceCommit(`{"data":[{"iid":463,"source_commit":"cc798aff009ae069edf290d1a129333975991a54","target_branch":"agentflow/integration"}]}`, 463)
+	sha := parseGongfengSourceCommit(`{"data":[{"iid":463,"source_commit":"cc798aff009ae069edf290d1a129333975991a54","target_branch":"museloop/integration"}]}`, 463)
 	if sha != "cc798aff009ae069edf290d1a129333975991a54" {
 		t.Fatalf("sha=%q", sha)
 	}
-	names, ok := parseGongfengRefNames(`[{"type":"branch","name":"agentflow/integration"},{"type":"branch","name":"feature/fix-issue-77"},{"type":"tag","name":"v1"}]`)
+	names, ok := parseGongfengRefNames(`[{"type":"branch","name":"museloop/integration"},{"type":"branch","name":"feature/fix-issue-77"},{"type":"tag","name":"v1"}]`)
 	if !ok {
 		t.Fatal("refs should parse")
 	}

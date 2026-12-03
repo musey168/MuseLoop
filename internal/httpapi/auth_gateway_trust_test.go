@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/auth"
+	"museloop/internal/auth"
 )
 
 // gatewayCurrent asks /api/auth/current as a caller behind a loopback proxy.
@@ -33,8 +33,8 @@ func gatewayCurrent(t *testing.T, handler http.Handler, headers map[string]strin
 }
 
 func TestGatewayIdentityIgnoresForwardedClientHeaders(t *testing.T) {
-	t.Setenv("AGENTFLOW_TRUST_IDENTITY_HEADERS", "true")
-	t.Setenv("AGENTFLOW_IDENTITY_HEADER_SECRET", "")
+	t.Setenv("MUSELOOP_TRUST_IDENTITY_HEADERS", "true")
+	t.Setenv("MUSELOOP_IDENTITY_HEADER_SECRET", "")
 	handler, st := newTestAuthServer(t, auth.NewClient(auth.Config{SessionSecret: "test-secret-123"}))
 	for name, forwarded := range map[string]map[string]string{
 		"x-forwarded-for": {"X-Forwarded-For": "198.51.100.10"},
@@ -62,8 +62,8 @@ func TestGatewayIdentityIgnoresForwardedClientHeaders(t *testing.T) {
 }
 
 func TestGatewayIdentityRequiresConfiguredSecret(t *testing.T) {
-	t.Setenv("AGENTFLOW_TRUST_IDENTITY_HEADERS", "true")
-	t.Setenv("AGENTFLOW_IDENTITY_HEADER_SECRET", "gateway-shared-secret")
+	t.Setenv("MUSELOOP_TRUST_IDENTITY_HEADERS", "true")
+	t.Setenv("MUSELOOP_IDENTITY_HEADER_SECRET", "gateway-shared-secret")
 	handler, _ := newTestAuthServer(t, auth.NewClient(auth.Config{SessionSecret: "test-secret-123"}))
 	for name, secret := range map[string]string{"missing": "", "wrong": "gateway-shared-secreT", "prefix": "gateway-shared"} {
 		t.Run(name, func(t *testing.T) {

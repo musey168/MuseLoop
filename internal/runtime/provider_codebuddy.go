@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/observability"
+	"museloop/internal/domain"
+	"museloop/internal/observability"
 )
 
 type codeBuddyProvider struct{ baseProvider }
@@ -24,10 +24,10 @@ func (codeBuddyProvider) Materialize(ctx *providerMaterializeContext) error {
 	if _, err := EnsureControlDirectory(ctx.Workspace, "hooks", "codebuddy"); err != nil {
 		return err
 	}
-	if err := observability.WriteCodeBuddyHookBridgeAt(ctx.Workspace, filepath.Join(".agentflow", "hooks", "codebuddy")); err != nil {
+	if err := observability.WriteCodeBuddyHookBridgeAt(ctx.Workspace, filepath.Join(".museloop", "hooks", "codebuddy")); err != nil {
 		return err
 	}
-	base, err := readWorkspaceFile(ctx.Workspace, filepath.Join(ctx.Workspace, ".agentflow", "hooks", "codebuddy-settings.json"))
+	base, err := readWorkspaceFile(ctx.Workspace, filepath.Join(ctx.Workspace, ".museloop", "hooks", "codebuddy-settings.json"))
 	if err != nil {
 		return err
 	}
@@ -45,7 +45,7 @@ func (codeBuddyProvider) Materialize(ctx *providerMaterializeContext) error {
 		return err
 	}
 	ctx.Compiled.Args = append(ctx.Compiled.Args,
-		"--mcp-config", filepath.ToSlash(filepath.Join(".agentflow", "config", ctx.AgentID, "mcp.json")),
+		"--mcp-config", filepath.ToSlash(filepath.Join(".museloop", "config", ctx.AgentID, "mcp.json")),
 		"--system-prompt-file", filepath.ToSlash(filepath.Join(ctx.AgentRel, "agent-system.md")),
 		"--settings", filepath.ToSlash(filepath.Join(ctx.AgentRel, "codebuddy-settings.json")),
 	)

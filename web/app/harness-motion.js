@@ -1219,7 +1219,7 @@
   }
 
   // Dynamic controls use the same official artwork as the declarative navigation.
-  window.AgentFlowHarnessIcons = Object.freeze({
+  window.MuseLoopHarnessIcons = Object.freeze({
     render(host, name) {
       if (!host) return;
       const svg = glyph(name, host.querySelector("svg"));

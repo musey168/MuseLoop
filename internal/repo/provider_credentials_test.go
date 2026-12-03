@@ -1,10 +1,10 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"museloop/internal/domain"
 	"os"
 	"slices"
 	"strings"
@@ -113,9 +113,9 @@ func TestProviderUserCredentials(t *testing.T) {
 			var st *Store
 			var err error
 			if driver == "mysql" {
-				dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+				dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 				if dsn == "" {
-					t.Skip("set AGENTFLOW_TEST_MYSQL_DSN for MySQL integration")
+					t.Skip("set MUSELOOP_TEST_MYSQL_DSN for MySQL integration")
 				}
 				st, err = Open(dsn)
 			} else {

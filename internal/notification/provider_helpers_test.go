@@ -9,7 +9,7 @@ import (
 func TestWecomCLIEnvWhitelistsHostVariables(t *testing.T) {
 	t.Setenv("PATH", "/usr/bin")
 	t.Setenv("HTTPS_PROXY", "http://proxy:8080")
-	t.Setenv("AGENTFLOW_SECRET_SHOULD_NOT_LEAK", "secret")
+	t.Setenv("MUSELOOP_SECRET_SHOULD_NOT_LEAK", "secret")
 	env := wecomCLIEnv("tok", "/tmp/cfg")
 	for _, want := range []string{"PATH=/usr/bin", "HTTPS_PROXY=http://proxy:8080", "WECOM_CLI_ACCESS_TOKEN=tok", "WECOM_CLI_CONFIG_DIR=/tmp/cfg"} {
 		if !slices.Contains(env, want) {
@@ -17,7 +17,7 @@ func TestWecomCLIEnvWhitelistsHostVariables(t *testing.T) {
 		}
 	}
 	for _, item := range env {
-		if strings.HasPrefix(item, "AGENTFLOW_SECRET_SHOULD_NOT_LEAK=") {
+		if strings.HasPrefix(item, "MUSELOOP_SECRET_SHOULD_NOT_LEAK=") {
 			t.Fatalf("non-whitelisted variable leaked: %v", env)
 		}
 	}

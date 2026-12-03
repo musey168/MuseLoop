@@ -1480,7 +1480,7 @@ paths:
       description: >-
         Platform administrators only; browser requests must be same-origin. Users without their own key
         chat and run LOOPs on this key, limited to models (the first is the default). It replaces the
-        AGENTFLOW_ASSISTANT_SPONSOR_LOGIN account while configured.
+        MUSELOOP_ASSISTANT_SPONSOR_LOGIN account while configured.
       requestBody:
         required: true
         content:
@@ -4390,7 +4390,7 @@ paths:
         (the enterprise CorpId): the first private message from that
         enterprise locks it, another enterprise moves the Bot to
         `tenantState=conflict`. Secrets are sealed with
-        AGENTFLOW_CREDENTIAL_KEYS.
+        MUSELOOP_CREDENTIAL_KEYS.
       operationId: createNotificationBot
       requestBody:
         required: true
@@ -5057,7 +5057,7 @@ components:
     cookieAuth:
       type: apiKey
       in: cookie
-      name: agentflow_user
+      name: museloop_user
     basicAuth:
       type: http
       scheme: basic
@@ -5823,7 +5823,7 @@ components:
         models: {type: array, items: {type: string}, description: Allowed models, the default first}
         updatedAt: {type: string, format: date-time}
         updatedBy: {type: string}
-        legacySponsor: {type: string, description: Account named by AGENTFLOW_ASSISTANT_SPONSOR_LOGIN, used while no key is configured here}
+        legacySponsor: {type: string, description: Account named by MUSELOOP_ASSISTANT_SPONSOR_LOGIN, used while no key is configured here}
         legacySponsorModel: {type: string}
         catalog:
           type: array

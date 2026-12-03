@@ -5,21 +5,21 @@
 import { parseReply } from "./api.js";
 
 export const SURFACE = "sop-designer";
-export const MODEL_KEY = "agentflow.orchestratorModel";
+export const MODEL_KEY = "museloop.orchestratorModel";
 
 // Canvas → chat
-export const CONTEXT = "agentflow-sop-designer-context"; // {projectId, workflowId}
-export const BEGUN = "agentflow-sop-designer-begun"; // {requestId, ok, error, canvas, projectId, workflowId}
-export const NEW_CONVERSATION = "agentflow-sop-designer-new";
+export const CONTEXT = "museloop-sop-designer-context"; // {projectId, workflowId}
+export const BEGUN = "museloop-sop-designer-begun"; // {requestId, ok, error, canvas, projectId, workflowId}
+export const NEW_CONVERSATION = "museloop-sop-designer-new";
 // Chat → canvas
-export const READY = "agentflow-sop-designer-ready";
-export const BEGIN = "agentflow-sop-designer-begin"; // {requestId}
-export const DRAFT = "agentflow-sop-designer-draft"; // {buffer}
-export const REPLY = "agentflow-sop-designer-reply"; // {generationId, message, draft}
-export const END = "agentflow-sop-designer-end"; // {error}
-export const CONFIGURE_ROLE = "agentflow-sop-designer-role";
-export const PLACE = "agentflow-sop-designer-place"; // {draft}
-export const RESET = "agentflow-sop-designer-reset";
+export const READY = "museloop-sop-designer-ready";
+export const BEGIN = "museloop-sop-designer-begin"; // {requestId}
+export const DRAFT = "museloop-sop-designer-draft"; // {buffer}
+export const REPLY = "museloop-sop-designer-reply"; // {generationId, message, draft}
+export const END = "museloop-sop-designer-end"; // {error}
+export const CONFIGURE_ROLE = "museloop-sop-designer-role";
+export const PLACE = "museloop-sop-designer-place"; // {draft}
+export const RESET = "museloop-sop-designer-reset";
 
 export const SCENARIOS = [
   ["需求交付 · 澄清到放行", "搭一条需求交付流程：需求澄清、方案设计、编码实现、代码评审、人工放行，按顺序连起来"],

@@ -136,7 +136,7 @@ function sopRunRequirements(w){
       rows.push({key:'run-key-'+kind,field,fix:'settings',fixLabel:'配置个人凭证',label:label+' API Key',ok:!!user.agentCliCredentials?.[kind]?.apiKeyConfigured,hint:lfT('Agent 节点使用 '+label+'，请在个人配置里配置对应 API Key。','Agent nodes use '+label+'. Configure its API key in Settings.')});
       continue;
     }
-    rows.push({key:'run-key-'+kind,field,fix:'settings',fixLabel:'配置个人凭证',label:label+' API Key',ok:!!user[flag]||!!window.AgentFlowAssistantModels?.catalog().engines?.find(engine=>engine.id===kind&&engine.configured),hint:lfT('Agent 节点使用 '+label+'，请在个人配置里配置对应 API Key。','Agent nodes use '+label+'. Configure its API key in Settings.')});
+    rows.push({key:'run-key-'+kind,field,fix:'settings',fixLabel:'配置个人凭证',label:label+' API Key',ok:!!user[flag]||!!window.MuseLoopAssistantModels?.catalog().engines?.find(engine=>engine.id===kind&&engine.configured),hint:lfT('Agent 节点使用 '+label+'，请在个人配置里配置对应 API Key。','Agent nodes use '+label+'. Configure its API key in Settings.')});
   }
   return [...rows,...resources];
 }
@@ -489,7 +489,7 @@ function showSOPCardMenu(trigger){
   const html=w?sopCardMenuHTML(w):'';
   if(!html)return;
   menu.innerHTML=html;
-  window.AgentFlowHarnessIcons?.hydrate?.(menu);
+  window.MuseLoopHarnessIcons?.hydrate?.(menu);
   menu.hidden=false;
   sopMenuTrigger=trigger;
   trigger.setAttribute('aria-expanded','true');
@@ -735,7 +735,7 @@ function renderSOPCatalog(){
   bindSOPCatalogEvents(sopCatalog);
   const before=sopCatalogMotion.snapshot(sopCatalog),focus=sopCatalogFocus(sopCatalog);
   sopCatalog.innerHTML=workflows.map(w=>sopCatalogCard(w,metrics,live)).join('')||`<div class="empty-properties sop-empty">${huiIcon('workflow-empty')}<b>${emptyText}</b></div>`;
-  window.AgentFlowHarnessIcons?.hydrate?.(sopCatalog);
+  window.MuseLoopHarnessIcons?.hydrate?.(sopCatalog);
   sopCatalogMotion.play(sopCatalog,before,[state.projectFilter,state.sopScope,filter,sort].join('|'));
   restoreSOPCatalogFocus(sopCatalog,focus);
   syncSOPCardMenu(sopCatalog);

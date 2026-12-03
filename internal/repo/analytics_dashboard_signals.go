@@ -1,7 +1,7 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Personal/workflow/window header queries can omit another actor's child LOOP.

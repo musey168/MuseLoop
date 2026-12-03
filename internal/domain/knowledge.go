@@ -8,11 +8,11 @@ import (
 
 // KnowledgeMCPServerID is the reserved prefix/id used for proxied read-only
 // knowledge MCP definitions injected into agent asset bundles.
-const KnowledgeMCPServerID = "agentflow-knowledge"
+const KnowledgeMCPServerID = "museloop-knowledge"
 
 // KnowledgeUsageRuleID is the built-in rule id for read-only knowledge usage
 // and citation discipline.
-const KnowledgeUsageRuleID = "agentflow-knowledge-usage"
+const KnowledgeUsageRuleID = "museloop-knowledge-usage"
 
 // Built-in extensible connector types. Additional connectors can register new
 // type strings via knowledge.Registry without changing core schemas.

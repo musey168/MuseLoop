@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestNativeCLIUpdateRunsDiscoveredCommandAndRefreshesVersion(t *testing.T) {

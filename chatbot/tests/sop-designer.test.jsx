@@ -296,12 +296,12 @@ describe("SopDesigner", () => {
     send.mockImplementation(async (path, request) => ({ id: "g2", status: "running", events: [], sessionId: request.sessionId }));
     render(<SopDesigner search="?surface=sop-designer&projectId=p1&workflowId=sop-a" canvas={canvas} />);
     await screen.findByText("搭一条流程");
-    expect(localStorage.getItem("agentflow.orchestratorModel")).toBe(null);
+    expect(localStorage.getItem("museloop.orchestratorModel")).toBe(null);
     // Pick Codex from the CLI picker.
     fireEvent.click(await screen.findByRole("button", { name: "CLI" }));
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "Codex" }));
-    await waitFor(() => expect(localStorage.getItem("agentflow.orchestratorModel")).toBe("codex:gpt"));
-    expect(localStorage.getItem("agentflow.orchestratorModel.codex")).toBe("codex:gpt");
+    await waitFor(() => expect(localStorage.getItem("museloop.orchestratorModel")).toBe("codex:gpt"));
+    expect(localStorage.getItem("museloop.orchestratorModel.codex")).toBe("codex:gpt");
     fireEvent.change(screen.getByLabelText("描述要编排的流程"), { target: { value: "再加一步" } });
     fireEvent.click(screen.getByLabelText("发送编排要求"));
     await waitFor(() => expect(send).toHaveBeenCalled());
@@ -311,7 +311,7 @@ describe("SopDesigner", () => {
   });
 
   test("the composer disables a CLI after its credential is removed even if its models remain", async () => {
-    localStorage.setItem("agentflow.orchestratorModel", "codex:gpt");
+    localStorage.setItem("museloop.orchestratorModel", "codex:gpt");
     render(<SopDesigner search="?surface=sop-designer&projectId=p1&workflowId=sop-a" canvas={canvas} />);
     const cli = await screen.findByRole("button", { name: "CLI" });
     await waitFor(() => expect(cli.textContent).toContain("Codex"));
@@ -321,7 +321,7 @@ describe("SopDesigner", () => {
       if (!path.startsWith("/api/assistant/models?")) return data;
       return { ...data, engines: data.engines.map((item) => item.id === "codex" ? { ...item, configured: false } : item) };
     });
-    reply({ type: "agentflow-credentials-changed" });
+    reply({ type: "museloop-credentials-changed" });
     const refreshed = await screen.findByRole("button", { name: "CLI" });
     await waitFor(() => expect(refreshed.textContent).toContain("CodeBuddy"));
     fireEvent.click(refreshed);

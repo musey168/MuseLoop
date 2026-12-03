@@ -3,7 +3,7 @@
  */
 (function () {
   'use strict';
-  if (typeof window === 'undefined' || typeof MutationObserver !== 'function' || window.AgentFlowSlidingTabs) return;
+  if (typeof window === 'undefined' || typeof MutationObserver !== 'function' || window.MuseLoopSlidingTabs) return;
 
   const mounted = new WeakMap();
   const instances = new Set();
@@ -300,7 +300,7 @@
     return state.api;
   }
 
-  window.AgentFlowSlidingTabs = { mount };
+  window.MuseLoopSlidingTabs = { mount };
   // The React iframe opts in through its wrapper. Only the native host scans.
   function scanNative() {
     for (const state of instances) if (state.auto && !state.root.isConnected) state.api.dispose();

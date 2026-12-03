@@ -83,7 +83,7 @@ func writeManagedReader(workspace, target string, content io.Reader, mode os.Fil
 	}
 	// Never truncate an existing inode: a sandbox may have hard-linked it to
 	// another file. A fresh inode also applies the requested permissions on reuse.
-	temp := filepath.Join(filepath.Dir(rel), ".agentflow-write-"+rand.Text())
+	temp := filepath.Join(filepath.Dir(rel), ".museloop-write-"+rand.Text())
 	file, err := root.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
 		return err

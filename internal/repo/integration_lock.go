@@ -54,9 +54,9 @@ func integrationLockName(repositoryID string) string {
 	if id == "" {
 		id = "_"
 	}
-	name := "agentflow:integrate:" + id
+	name := "museloop:integrate:" + id
 	if len(name) <= 64 {
 		return name
 	}
-	return "agentflow:integrate:" + hexSHA256(id)[:40]
+	return "museloop:integrate:" + hexSHA256(id)[:40]
 }

@@ -19,9 +19,9 @@ func TestGongfengOAuthCompletionChannelIsShared(t *testing.T) {
 		return string(data)
 	}
 	for name, wants := range map[string][]string{
-		"gongfeng-oauth-done.js":               {"'agentflow-gongfeng-oauth'", "type:'gongfeng-oauth-completed'"},
-		"app/workbench.js":                     {"'agentflow-gongfeng-oauth'", "'gongfeng-oauth-completed'", "function listenForGongfengOAuth()"},
-		"../chatbot/src/QuickAccessWizard.jsx": {`window.addEventListener("focus", refresh)`, `"agentflow-credentials-changed"`},
+		"gongfeng-oauth-done.js":               {"'museloop-gongfeng-oauth'", "type:'gongfeng-oauth-completed'"},
+		"app/workbench.js":                     {"'museloop-gongfeng-oauth'", "'gongfeng-oauth-completed'", "function listenForGongfengOAuth()"},
+		"../chatbot/src/QuickAccessWizard.jsx": {`window.addEventListener("focus", refresh)`, `"museloop-credentials-changed"`},
 	} {
 		code := read(name)
 		for _, want := range wants {
@@ -65,7 +65,7 @@ const window={};
 eval(code.slice(code.indexOf('const CREDENTIAL_GROUPS='),code.indexOf('// 谁能改通用模板')));
 (async()=>{
  const channel=listenForGongfengOAuth();
- assert.equal(channels.length,1);assert.equal(channel.name,'agentflow-gongfeng-oauth');
+ assert.equal(channels.length,1);assert.equal(channel.name,'museloop-gongfeng-oauth');
  const flush=()=>new Promise(r=>setTimeout(r,10));
  channel.onmessage({data:{type:'gongfeng-oauth-completed'}});await flush();
  assert.deepEqual(calls,[],'other views must ignore the signal');

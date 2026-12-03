@@ -2,7 +2,7 @@
 // creates lives in the dedicated e2e project or carries the e2e-auto prefix;
 // resources of other projects are never touched.
 //
-//   AGENTFLOW_E2E_RUN_TAG=<tag> node cleanup.mjs  delete this invocation
+//   MUSELOOP_E2E_RUN_TAG=<tag> node cleanup.mjs  delete this invocation
 //   node cleanup.mjs --all       sweep the dedicated test project (no concurrent suites)
 //   node cleanup.mjs --dry-run  only list them
 import { api, get, del, post, list } from './lib/api.mjs';
@@ -11,8 +11,8 @@ import { cfg, requireToken } from './lib/env.mjs';
 requireToken();
 const dry = process.argv.includes('--dry-run');
 const all=process.argv.includes('--all');
-const tag=process.env.AGENTFLOW_E2E_RUN_TAG;
-if(!all&&!tag){console.log('No run tag supplied; nothing deleted. Use AGENTFLOW_E2E_RUN_TAG, or --all for an idle test project.');process.exit(0)}
+const tag=process.env.MUSELOOP_E2E_RUN_TAG;
+if(!all&&!tag){console.log('No run tag supplied; nothing deleted. Use MUSELOOP_E2E_RUN_TAG, or --all for an idle test project.');process.exit(0)}
 const ours=item=>!!item&&(all?item.projectId===cfg.projectId:[item.id,item.name,item.title,item.workflowId,item.workflowSnapshot?.id].some(value=>String(value||'').includes(tag)));
 const failures = [];
 let removed = 0;

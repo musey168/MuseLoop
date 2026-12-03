@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func newRecoveryEngine(t *testing.T) (*Engine, *repo.Store) {
@@ -133,7 +133,7 @@ func TestResumeInterruptedRunsLeavesScheduledIntegrateToTheOwner(t *testing.T) {
 		OwnerInstanceID: "worker", LeaseUntil: now.Add(time.Minute), Generation: 2,
 		ExecutionContext: domain.TelemetryContext{ScheduleJobID: "job-align"},
 		Repository: domain.RepositoryContext{
-			RepositoryID: "skillhub", WorkBranch: "agentflow/align-default", IntegrateBranch: "agentflow/integration",
+			RepositoryID: "skillhub", WorkBranch: "museloop/align-default", IntegrateBranch: "museloop/integration",
 		},
 		Nodes: map[string]*domain.NodeRun{
 			"resolve": {NodeID: "resolve", Status: "succeeded"},
@@ -171,7 +171,7 @@ func TestResumeInterruptedRunsResumesScheduledRunSoIntegrateCanFinish(t *testing
 		OwnerInstanceID: "dead-worker", LeaseUntil: now.Add(-time.Minute), Generation: 1,
 		ExecutionContext: domain.TelemetryContext{ScheduleJobID: "job-align"},
 		Repository: domain.RepositoryContext{
-			RepositoryID: "skillhub", WorkBranch: "agentflow/align-default", IntegrateBranch: "agentflow/integration",
+			RepositoryID: "skillhub", WorkBranch: "museloop/align-default", IntegrateBranch: "museloop/integration",
 		},
 		Nodes: map[string]*domain.NodeRun{
 			"resolve": {NodeID: "resolve", Status: "succeeded"},

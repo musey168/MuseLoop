@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func clarifyProcessLog(event *domain.TelemetryEvent) {
@@ -269,9 +269,9 @@ func (e *Engine) attachLoopRetro(runID, nodeID, workspace string, iterations int
 		attempt = nr.Attempt
 	}
 	body := []byte(buildLoopRetro(live, nodeID, iterations, lastErr, onFailure))
-	rel := filepath.ToSlash(filepath.Join(".agentflow", "loop-retro-"+nodeID+".md"))
+	rel := filepath.ToSlash(filepath.Join(".museloop", "loop-retro-"+nodeID+".md"))
 	if workspace != "" {
-		_ = os.MkdirAll(filepath.Join(workspace, ".agentflow"), 0o755)
+		_ = os.MkdirAll(filepath.Join(workspace, ".museloop"), 0o755)
 		_ = os.WriteFile(filepath.Join(workspace, rel), body, 0o644)
 	}
 	artifact := newArtifact(runID, nodeID, attempt, "loop-retro", rel, "text/markdown", body)

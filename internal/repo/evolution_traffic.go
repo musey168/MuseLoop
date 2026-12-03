@@ -1,7 +1,7 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func (r *EvolutionRepo) AdjustEvoCanaryTraffic(expected domain.EvoProposal, percent int) (domain.EvoProposal, error) {

@@ -19,18 +19,18 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 const (
-	BrowserMCPServerID   = "agentflow-browser"
+	BrowserMCPServerID   = "museloop-browser"
 	playwrightMCPPackage = "@playwright/mcp@0.0.83"
 )
 
 // BrowserEnabled lets operators switch the per-run agent browser off with
-// AGENTFLOW_BROWSER=off; it is on by default.
+// MUSELOOP_BROWSER=off; it is on by default.
 func BrowserEnabled() bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("AGENTFLOW_BROWSER"))) {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("MUSELOOP_BROWSER"))) {
 	case "off", "0", "false", "no":
 		return false
 	}
@@ -38,13 +38,13 @@ func BrowserEnabled() bool {
 }
 
 // BrowserWantedForExecutor skips the in-process mock, and every executor
-// under go test, unless operators force browsers on (AGENTFLOW_BROWSER=always).
+// under go test, unless operators force browsers on (MUSELOOP_BROWSER=always).
 func BrowserWantedForExecutor(kind string) bool {
 	if !BrowserEnabled() {
 		return false
 	}
 	if _, mock := providerForKind(kind).(mockProvider); mock || testing.Testing() {
-		return strings.EqualFold(strings.TrimSpace(os.Getenv("AGENTFLOW_BROWSER")), "always")
+		return strings.EqualFold(strings.TrimSpace(os.Getenv("MUSELOOP_BROWSER")), "always")
 	}
 	return true
 }
@@ -114,18 +114,18 @@ func unwrapSandbox(sb Sandbox) Sandbox {
 func browserUsageHint(servers []domain.MCPServerDefinition) string {
 	for _, m := range servers {
 		if m.ID == BrowserMCPServerID {
-			return "\n### Agent 浏览器\n本运行自带一个真实 Chromium（mcp__" + BrowserMCPServerID + "__*，Playwright MCP）。打开网页、点击、填表、截图都用它，不要自己安装或启动浏览器。用户能在任务面板实时看到并接管同一个浏览器；看到页面被用户改动时以当前快照为准。截图等输出写在 `.agentflow/browser/`。\n"
+			return "\n### Agent 浏览器\n本运行自带一个真实 Chromium（mcp__" + BrowserMCPServerID + "__*，Playwright MCP）。打开网页、点击、填表、截图都用它，不要自己安装或启动浏览器。用户能在任务面板实时看到并接管同一个浏览器；看到页面被用户改动时以当前快照为准。截图等输出写在 `.museloop/browser/`。\n"
 		}
 	}
 	return ""
 }
 
 // BrowserDeviceScale is the device scale factor run browsers render at
-// (AGENTFLOW_BROWSER_SCALE, 1 to 3, default 2). The task panel shows their
+// (MUSELOOP_BROWSER_SCALE, 1 to 3, default 2). The task panel shows their
 // screencast on high-DPI screens, where 1x frames are upscaled and blurred;
 // screencast frames follow the browser's real scale, not an emulated one.
 func BrowserDeviceScale() string {
-	raw := strings.TrimSpace(os.Getenv("AGENTFLOW_BROWSER_SCALE"))
+	raw := strings.TrimSpace(os.Getenv("MUSELOOP_BROWSER_SCALE"))
 	if value, err := strconv.ParseFloat(raw, 64); err == nil && value >= 1 && value <= 3 {
 		return strconv.FormatFloat(value, 'f', -1, 64)
 	}
@@ -167,7 +167,7 @@ var hostBrowsers = struct {
 var unsafeBrowserKey = regexp.MustCompile(`[^A-Za-z0-9_.-]`)
 
 func hostBrowserDir(runID string) string {
-	return filepath.Join(os.TempDir(), "agentflow-browser", unsafeBrowserKey.ReplaceAllString(runID, "_"))
+	return filepath.Join(os.TempDir(), "museloop-browser", unsafeBrowserKey.ReplaceAllString(runID, "_"))
 }
 
 func ensureHostBrowser(ctx context.Context, workspace, runID string) (domain.MCPServerDefinition, error) {
@@ -223,7 +223,7 @@ func ensureHostBrowser(ctx context.Context, workspace, runID string) (domain.MCP
 	if bin, err := exec.LookPath("playwright-mcp"); err == nil {
 		command, args = bin, nil
 	}
-	args = append(args, "--cdp-endpoint", fmt.Sprintf("http://127.0.0.1:%d", b.port), "--shared-browser-context", "--output-dir", filepath.Join(workspace, ".agentflow", "browser"))
+	args = append(args, "--cdp-endpoint", fmt.Sprintf("http://127.0.0.1:%d", b.port), "--shared-browser-context", "--output-dir", filepath.Join(workspace, ".museloop", "browser"))
 	return domain.MCPServerDefinition{ID: BrowserMCPServerID, Name: "Agent 浏览器", Transport: "stdio", Command: command, Args: args}, nil
 }
 
@@ -314,7 +314,7 @@ func reapHostBrowsers() {
 }
 
 func reapOrphanHostBrowsers() {
-	root := filepath.Join(os.TempDir(), "agentflow-browser")
+	root := filepath.Join(os.TempDir(), "museloop-browser")
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		return
@@ -343,9 +343,9 @@ func processAlive(pid int) bool {
 
 // FindChromium locates a Chromium-family binary for host drivers.
 func FindChromium() (string, error) {
-	if path := strings.TrimSpace(os.Getenv("AGENTFLOW_CHROMIUM")); path != "" {
+	if path := strings.TrimSpace(os.Getenv("MUSELOOP_CHROMIUM")); path != "" {
 		if _, err := os.Stat(path); err != nil {
-			return "", fmt.Errorf("AGENTFLOW_CHROMIUM=%s 不可用: %w", path, err)
+			return "", fmt.Errorf("MUSELOOP_CHROMIUM=%s 不可用: %w", path, err)
 		}
 		return path, nil
 	}
@@ -370,7 +370,7 @@ func FindChromium() (string, error) {
 			return path, nil
 		}
 	}
-	return "", fmt.Errorf("本机未找到 Chromium/Chrome；运行 .ci/ensure-chromium.sh 安装，或设置 AGENTFLOW_CHROMIUM")
+	return "", fmt.Errorf("本机未找到 Chromium/Chrome；运行 .ci/ensure-chromium.sh 安装，或设置 MUSELOOP_CHROMIUM")
 }
 
 // lookupBrowserEndpoint finds the run browser on this host regardless of

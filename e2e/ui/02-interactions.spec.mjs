@@ -377,7 +377,7 @@ test('LOOP designer: Auto layout stays clickable beside the step drawer', async 
 // it streams and after it finishes; it used to stream below the alert and then
 // jump above it, which read as "no answer".
 test('chat: asking AI about a failed run keeps the reply above the run alert', async ({ page }) => {
-  test.skip(!cfg.model, 'AGENTFLOW_E2E_MODEL=0');
+  test.skip(!cfg.model, 'MUSELOOP_E2E_MODEL=0');
   test.setTimeout(420_000);
   // A conversation that has never generated answers 404 to the generation
   // poll; the chat treats that as "nothing running".

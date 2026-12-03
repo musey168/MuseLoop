@@ -13,15 +13,15 @@ func TestClassifyMRDeliveryState(t *testing.T) {
 		{name: "mainline master", state: "merged", target: "master", def: "master", want: "merged"},
 		{name: "mainline origin prefix", state: "merged", target: "origin/master", def: "master", want: "merged"},
 		{name: "release default", state: "merged", target: "release/2.0", def: "release/2.0", want: "merged"},
-		{name: "integrate baseline", state: "merged", target: "agentflow/integration", def: "master", integrate: "agentflow/integration", want: "integrated"},
+		{name: "integrate baseline", state: "merged", target: "museloop/integration", def: "master", integrate: "museloop/integration", want: "integrated"},
 		{name: "other side branch", state: "merged", target: "feature/x", def: "master", want: "integrated"},
 		{name: "merged no target", state: "merged", target: "", def: "master", want: "unknown"},
 		{name: "opened to main", state: "opened", target: "master", def: "master", want: "opened"},
-		{name: "closed to integrate", state: "closed", target: "agentflow/integration", def: "master", want: "closed"},
+		{name: "closed to integrate", state: "closed", target: "museloop/integration", def: "master", want: "closed"},
 		{name: "empty state", state: "", target: "master", def: "master", want: "unknown"},
 		{name: "unknown default accepts main", state: "merged", target: "main", def: "", want: "merged"},
 		{name: "unknown default accepts master", state: "merged", target: "master", def: "", want: "merged"},
-		{name: "unknown default rejects integrate", state: "merged", target: "agentflow/integration", def: "", want: "integrated"},
+		{name: "unknown default rejects integrate", state: "merged", target: "museloop/integration", def: "", want: "integrated"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -79,7 +79,7 @@ func TestKeepMainlineDeliveryLabel(t *testing.T) {
 
 func TestBranchListed(t *testing.T) {
 	t.Parallel()
-	refs := []string{"agentflow/integration", "feature/fix-issue-77", "origin/master"}
+	refs := []string{"museloop/integration", "feature/fix-issue-77", "origin/master"}
 	if !BranchListed(refs, "master") {
 		t.Fatal("origin/master should count as master")
 	}

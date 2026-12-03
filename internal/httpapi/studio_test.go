@@ -13,11 +13,11 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
-	webassets "agentflow/web"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
+	webassets "museloop/web"
 )
 
 func TestStudioIndexStampsAssetsWithContentHash(t *testing.T) {
@@ -139,7 +139,7 @@ func TestStudioChatbotCacheControl(t *testing.T) {
 }
 
 func TestStudioIndexInjectsAppDomain(t *testing.T) {
-	t.Setenv("AGENTFLOW_APP_DOMAIN", "loopforge-test.example.com")
+	t.Setenv("MUSELOOP_APP_DOMAIN", "loopforge-test.example.com")
 	root := t.TempDir()
 	s, err := repo.OpenTest()
 	if err != nil {
@@ -155,9 +155,9 @@ func TestStudioIndexInjectsAppDomain(t *testing.T) {
 	}
 	body, _ := io.ReadAll(rec.Body)
 	html := string(body)
-	want := `<meta name="agentflow-app-domain" content="loopforge-test.example.com"></head>`
+	want := `<meta name="museloop-app-domain" content="loopforge-test.example.com"></head>`
 	if !strings.Contains(html, want) {
-		t.Fatalf("expected injected domain meta %q, got snippet: %s", want, snippet(html, "agentflow-app-domain"))
+		t.Fatalf("expected injected domain meta %q, got snippet: %s", want, snippet(html, "museloop-app-domain"))
 	}
 	// The CSP forbids inline scripts, so nothing may be injected as one.
 	if strings.Contains(html, "<script>") {
@@ -166,7 +166,7 @@ func TestStudioIndexInjectsAppDomain(t *testing.T) {
 }
 
 func TestStudioPagesShowShortBuildCommit(t *testing.T) {
-	t.Setenv("LOOPFORGE_COMMIT", "60FC455aabbccddeeff001122334455667788990")
+	t.Setenv("MUSELOOP_COMMIT", "60FC455aabbccddeeff001122334455667788990")
 	static := fstest.MapFS{
 		"index.html": {Data: []byte(`<html><head></head><body><div id="app"></div></body></html>`)},
 		"login.html": {Data: []byte(`<html><body class="login-page"></body></html>`)},
@@ -190,12 +190,12 @@ func TestStudioPagesShowShortBuildCommit(t *testing.T) {
 }
 
 func TestStudioPagesShowCommitBakedByDockerBuild(t *testing.T) {
-	t.Setenv("LOOPFORGE_COMMIT", "")
+	t.Setenv("MUSELOOP_COMMIT", "")
 	path := filepath.Join(t.TempDir(), "loopforge-commit")
 	if err := os.WriteFile(path, []byte("60fc455aabbccddeeff001122334455667788990\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("LOOPFORGE_COMMIT_FILE", path)
+	t.Setenv("MUSELOOP_COMMIT_FILE", path)
 	static := fstest.MapFS{
 		"index.html": {Data: []byte(`<html><body></body></html>`)},
 	}
@@ -207,7 +207,7 @@ func TestStudioPagesShowCommitBakedByDockerBuild(t *testing.T) {
 }
 
 func TestStudioPagesShowSHA256BuildCommit(t *testing.T) {
-	t.Setenv("LOOPFORGE_COMMIT", strings.Repeat("60fc455a", 8))
+	t.Setenv("MUSELOOP_COMMIT", strings.Repeat("60fc455a", 8))
 	static := fstest.MapFS{
 		"index.html": {Data: []byte(`<html><body></body></html>`)},
 	}
@@ -219,14 +219,14 @@ func TestStudioPagesShowSHA256BuildCommit(t *testing.T) {
 }
 
 func TestStudioPagesOmitUnsafeOrMissingBuildCommit(t *testing.T) {
-	t.Setenv("LOOPFORGE_COMMIT_FILE", filepath.Join(t.TempDir(), "missing"))
+	t.Setenv("MUSELOOP_COMMIT_FILE", filepath.Join(t.TempDir(), "missing"))
 	static := fstest.MapFS{
 		"index.html": {Data: []byte(`<html><body></body></html>`)},
 	}
 	h := studioFileServer(static)
 	for _, commit := range []string{"", "60fc45", "<img src=x onerror=alert(1)>", "60fc455;rm", "not-a-sha"} {
 		t.Run(commit, func(t *testing.T) {
-			t.Setenv("LOOPFORGE_COMMIT", commit)
+			t.Setenv("MUSELOOP_COMMIT", commit)
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 			if strings.Contains(rec.Body.String(), "loopforge-build") || strings.Contains(rec.Body.String(), "onerror") {
@@ -271,7 +271,7 @@ func TestStudioServesGongfengOAuthDonePage(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Type"), "javascript") {
 		t.Fatalf("GET done script: %d %q", rec.Code, rec.Header().Get("Content-Type"))
 	}
-	for _, want := range []string{"new BroadcastChannel('agentflow-gongfeng-oauth')", "postMessage({type:'gongfeng-oauth-completed'})", "window.close()", "setTimeout(showManual,500)"} {
+	for _, want := range []string{"new BroadcastChannel('museloop-gongfeng-oauth')", "postMessage({type:'gongfeng-oauth-completed'})", "window.close()", "setTimeout(showManual,500)"} {
 		if !strings.Contains(script, want) {
 			t.Fatalf("done script misses %q", want)
 		}
@@ -345,7 +345,7 @@ func TestStudioReleaseVersionIsStampedOnlyForReleaseTags(t *testing.T) {
 	h := studioFileServer(static)
 	for _, version := range []string{"v0.4.1-rc.1", "", "main", "<img src=x onerror=alert(1)>"} {
 		t.Run(version, func(t *testing.T) {
-			t.Setenv("LOOPFORGE_RELEASE_VERSION", version)
+			t.Setenv("MUSELOOP_RELEASE_VERSION", version)
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 			want := version == "v0.4.1-rc.1"
@@ -358,7 +358,7 @@ func TestStudioReleaseVersionIsStampedOnlyForReleaseTags(t *testing.T) {
 }
 
 func TestStudioStampsBuildDate(t *testing.T) {
-	t.Setenv("LOOPFORGE_BUILD_DATE", "2026-12-02")
+	t.Setenv("MUSELOOP_BUILD_DATE", "2026-12-02")
 	got := string(stampStudioIndex(fstest.MapFS{}, []byte(`<html><head></head><body></body></html>`)))
 	if !strings.Contains(got, `<meta name="loopforge-build-date" content="2026-12-02">`) {
 		t.Fatalf("missing build date: %s", got)

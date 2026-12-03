@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"agentflow/internal/repo"
+	"museloop/internal/repo"
 )
 
 func TestVisibleAssistantConversations(t *testing.T) {

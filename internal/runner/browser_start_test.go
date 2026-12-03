@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 // 用户在面板上主动启动浏览器：浏览器开在该运行的共享沙箱里，面板操作续期沙箱，沙箱回收时浏览器随之关闭。

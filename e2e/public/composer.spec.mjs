@@ -54,11 +54,11 @@ test('a user without model credentials can draft, configure credentials and retu
 });
 
 test('the configured home composer sends a real model reply and reloads its saved conversation',async({page})=>{
-  test.skip(process.env.AGENTFLOW_E2E_MODEL!=='1','Real model calls require AGENTFLOW_E2E_MODEL=1');
+  test.skip(process.env.MUSELOOP_E2E_MODEL!=='1','Real model calls require MUSELOOP_E2E_MODEL=1');
   test.setTimeout(300_000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('/login.html');
-  await page.locator('[name="login"]').fill(process.env.LOOPFORGE_TEST_USER||'admin');
+  await page.locator('[name="login"]').fill(process.env.MUSELOOP_TEST_USER||'admin');
   await page.locator('[name="password"]').fill(adminPassword());
   await page.locator('button[type="submit"]').click();
   await appReady(page);

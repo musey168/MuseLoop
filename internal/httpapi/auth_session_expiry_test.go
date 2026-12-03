@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
 )
 
 // 回归用例：浏览器会话的 AuthTime 超过 authSessionTTL 后，/api/auth/current 必须

@@ -12,17 +12,17 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/managedcli"
+	"museloop/internal/domain"
+	"museloop/internal/managedcli"
 )
 
 func TestResolveManagedPiBeforePATHAndPreserveOverrides(t *testing.T) {
 	root, host, home := t.TempDir(), t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("PATH", host)
-	t.Setenv("AGENTFLOW_MANAGED_CLI_ROOT", root)
-	t.Setenv("AGENTFLOW_PI_BIN", "")
-	t.Setenv("AGENTFLOW_CURSOR_BIN", "")
+	t.Setenv("MUSELOOP_MANAGED_CLI_ROOT", root)
+	t.Setenv("MUSELOOP_PI_BIN", "")
+	t.Setenv("MUSELOOP_CURSOR_BIN", "")
 	hostPi := filepath.Join(host, "pi")
 	if err := os.WriteFile(hostPi, []byte("#!/bin/sh\n"), 0700); err != nil {
 		t.Fatal(err)
@@ -41,7 +41,7 @@ func TestResolveManagedPiBeforePATHAndPreserveOverrides(t *testing.T) {
 	if got, err := resolveAssistantEngineBin("pi"); err != nil || got != managed {
 		t.Fatalf("managed Pi did not supersede the host binary: %q %v", got, err)
 	}
-	t.Setenv("AGENTFLOW_PI_BIN", hostPi)
+	t.Setenv("MUSELOOP_PI_BIN", hostPi)
 	if got, err := resolveAssistantEngineBin("pi"); err != nil || got != hostPi {
 		t.Fatalf("explicit Pi override was ignored: %q %v", got, err)
 	}

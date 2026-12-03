@@ -21,7 +21,7 @@ func TestAssistantStreamForwardsReplyDraftDeltasOnly(t *testing.T) {
 	if got := collect(delta(`{\"query\":`)); len(got) != 0 {
 		t.Fatalf("other tools' arguments must not leak as draft deltas: %+v", got)
 	}
-	start := collect(`{"type":"stream_event","event":{"type":"content_block_start","content_block":{"type":"tool_use","id":"r1","name":"mcp__agentflow_session__submit_assistant_reply","input":{}}}}`)
+	start := collect(`{"type":"stream_event","event":{"type":"content_block_start","content_block":{"type":"tool_use","id":"r1","name":"mcp__museloop_session__submit_assistant_reply","input":{}}}}`)
 	if len(start) != 1 || start[0].Kind != "draftStart" {
 		t.Fatalf("reply tool start: %+v", start)
 	}

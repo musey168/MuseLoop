@@ -3,7 +3,7 @@
  */
 (function () {
   'use strict';
-  if (typeof document === 'undefined' || typeof MutationObserver !== 'function' || window.AgentFlowHoverInk) return;
+  if (typeof document === 'undefined' || typeof MutationObserver !== 'function' || window.MuseLoopHoverInk) return;
 
   const selector = '.platform-sidebar button.nav, .chat-shell button.new-chat-button, .chat-shell button.session-link, .chat-shell button.session-project-heading, .chat-shell :is(button, a)[data-hover-ink-control], #sopsView :is(button, a)[data-hover-ink-control], .settings-navigation-toggle, .credential-ink';
   const duration = 350;
@@ -192,5 +192,5 @@
     attributeFilter: ['class', 'disabled', 'aria-disabled', 'aria-busy', 'data-loading', 'inert'],
   });
 
-  window.AgentFlowHoverInk = { reset: resetActive };
+  window.MuseLoopHoverInk = { reset: resetActive };
 }());

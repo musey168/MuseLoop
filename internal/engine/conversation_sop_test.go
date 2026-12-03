@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func TestSOPReusesConversationCheckoutAfterTurn(t *testing.T) {
@@ -115,7 +115,7 @@ printf sop > result.txt`, MaxAttempts: 1}},
 	})
 	childRun, _ := st.RunState(done.Nodes["child"].ChildRunID)
 	if done.Status != "succeeded" {
-		log, _ := os.ReadFile(filepath.Join(root, ".agentflow", "sop-git.log"))
+		log, _ := os.ReadFile(filepath.Join(root, ".museloop", "sop-git.log"))
 		t.Fatalf("LOOP %s in %q, child in %q: %s, verification: %+v\nsandbox Git:\n%s",
 			done.Status, done.Repository.WorkspaceDir, childRun.Repository.WorkspaceDir,
 			done.Nodes["child"].Error, childRun.Nodes["verify"], log)

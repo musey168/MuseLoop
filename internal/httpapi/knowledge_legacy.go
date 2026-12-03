@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/knowledge"
+	"museloop/internal/domain"
+	"museloop/internal/knowledge"
 
 	"github.com/gin-gonic/gin"
 )

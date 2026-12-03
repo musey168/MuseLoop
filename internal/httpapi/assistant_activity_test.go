@@ -1,16 +1,16 @@
 package httpapi
 
 import (
-	"agentflow/internal/domain"
 	"bytes"
 	"encoding/json"
+	"museloop/internal/domain"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"agentflow/internal/repo"
+	"museloop/internal/repo"
 )
 
 func TestAssistantActivityKeepsCommandsAndUpdatesPartialTools(t *testing.T) {
@@ -20,7 +20,7 @@ func TestAssistantActivityKeepsCommandsAndUpdatesPartialTools(t *testing.T) {
 	if !filter.accept(first) || !filter.accept(complete) || filter.accept(complete) || complete.Detail != "rg --files chatbot/src" {
 		t.Fatal("complete command snapshot was lost or duplicated")
 	}
-	wrapped, ok := assistantToolStreamEvent("command-2", "DeferExecuteTool", json.RawMessage(`{"toolName":"mcp__agentflow_session__workbench_workspace_command","params":{"body":{"command":"go test ./..."}}}`))
+	wrapped, ok := assistantToolStreamEvent("command-2", "DeferExecuteTool", json.RawMessage(`{"toolName":"mcp__museloop_session__workbench_workspace_command","params":{"body":{"command":"go test ./..."}}}`))
 	if !ok || wrapped.Detail != "go test ./..." {
 		t.Fatalf("wrapped command missing: %+v", wrapped)
 	}
@@ -87,7 +87,7 @@ func TestAssistantClaudeCodeReplyKeepsIndentationAcrossDeltas(t *testing.T) {
 			if err := os.WriteFile(bin, []byte(output.String()), 0o700); err != nil {
 				t.Fatal(err)
 			}
-			t.Setenv("AGENTFLOW_CLAUDE_BIN", bin)
+			t.Setenv("MUSELOOP_CLAUDE_BIN", bin)
 			body, err := json.Marshal(assistantRequest{
 				SessionID: "claude-" + tc.name, ProjectID: "workbench",
 				Executor: "claude-code", Model: "claude-opus-4-8",
@@ -144,7 +144,7 @@ JSON
 	if err := os.WriteFile(bin, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
 	sid := "activity-history"
 	messages := []assistantMessage{{Role: "user", Content: "检查文件"}}
 	for turn := 0; turn < 2; turn++ {

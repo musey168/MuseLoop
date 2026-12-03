@@ -1,6 +1,6 @@
 package engine
 
-import "agentflow/internal/domain"
+import "museloop/internal/domain"
 
 // Only an initial Agent can prepare code on behalf of the platform. Script
 // nodes need a checkout before starting and cannot act on a prompt. Approval

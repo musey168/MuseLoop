@@ -1,8 +1,8 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"fmt"
+	"museloop/internal/domain"
 )
 
 func (r *CatalogRepo) validateWorkflowNotifications(w domain.WorkflowDefinition) error {

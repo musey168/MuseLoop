@@ -144,8 +144,8 @@ try:
     event=json.load(sys.stdin)
     name=event.get("tool_name") or event.get("toolName") or event.get("tool",{}).get("name") or event.get("toolCall",{}).get("name") or event.get("hook_event_name","")
     arguments=event.get("tool_input",event.get("toolInput",event.get("input",event.get("arguments",event.get("toolCall",{}).get("args",{})))))
-    payload={"jsonrpc":"2.0","id":1,"method":"agentflow/nativeApproval","params":{"id":uuid.uuid4().hex,"name":name,"input":arguments}}
-    url=os.environ["AGENTFLOW_NATIVE_APPROVAL_URL"]
+    payload={"jsonrpc":"2.0","id":1,"method":"museloop/nativeApproval","params":{"id":uuid.uuid4().hex,"name":name,"input":arguments}}
+    url=os.environ["MUSELOOP_NATIVE_APPROVAL_URL"]
     while True:
         remaining=deadline-time.monotonic()
         if remaining<=0:
@@ -189,7 +189,7 @@ if not allowed:
 
 const conversationApprovalJS = `import {randomUUID} from "node:crypto";
 async function approve(name,input,signal) {
-  const payload=JSON.stringify({jsonrpc:"2.0",id:1,method:"agentflow/nativeApproval",params:{id:randomUUID(),name,input}});
+  const payload=JSON.stringify({jsonrpc:"2.0",id:1,method:"museloop/nativeApproval",params:{id:randomUUID(),name,input}});
   const limit=Date.now()+` + conversationApprovalLimitSeconds + `*1000;
   let deadline=Math.min(limit,Date.now()+` + conversationApprovalRetrySeconds + `*1000);
   for(;;) {
@@ -199,7 +199,7 @@ async function approve(name,input,signal) {
     let rpc;
     try {
       const timeout=AbortSignal.timeout(Math.min(20000,remaining));
-      const response=await fetch(process.env.AGENTFLOW_NATIVE_APPROVAL_URL,{method:"POST",headers:{"content-type":"application/json"},body:payload,signal:signal?AbortSignal.any([signal,timeout]):timeout});
+      const response=await fetch(process.env.MUSELOOP_NATIVE_APPROVAL_URL,{method:"POST",headers:{"content-type":"application/json"},body:payload,signal:signal?AbortSignal.any([signal,timeout]):timeout});
       if(!response.ok) {
         if(![408,429,502,503,504].includes(response.status)) throw Object.assign(new Error("本阶段已结束，审批已失效"),{terminal:true});
       } else { rpc=await response.json(); }

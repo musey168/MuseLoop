@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/procwatch"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/procwatch"
 )
 
 // installFakeRunnerClone puts a git first on PATH whose `clone` runs
@@ -70,8 +70,8 @@ func TestRunnerCloneKeepsItsTotalLimitConfigurable(t *testing.T) {
 func TestRunnerRepositoryCacheDoesNotRetryAStoppedTransfer(t *testing.T) {
 	t.Setenv(gitwork.CloneTimeoutEnv, "500ms")
 	calls := filepath.Join(t.TempDir(), "clone-calls")
-	t.Setenv("LOOPFORGE_TEST_CLONE_CALLS", calls)
-	installFakeRunnerClone(t, `    echo clone >>"$LOOPFORGE_TEST_CLONE_CALLS"
+	t.Setenv("MUSELOOP_TEST_CLONE_CALLS", calls)
+	installFakeRunnerClone(t, `    echo clone >>"$MUSELOOP_TEST_CLONE_CALLS"
     exec sleep 60`)
 	ctx := gitwork.WithRepositoryCache(context.Background(), t.TempDir())
 	repo := &domain.RunnerRepository{RepositoryID: "web", Ref: "main", CloneURL: "https://git.example.invalid/team/web.git"}

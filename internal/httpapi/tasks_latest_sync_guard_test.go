@@ -3,8 +3,8 @@ package httpapi
 import (
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 // syncIssuesToLatestTask must refresh an issue whose latest task is unchanged

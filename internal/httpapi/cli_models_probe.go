@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 
 	"github.com/gin-gonic/gin"
 )
@@ -293,7 +293,7 @@ func cursorAgentModels(ctx context.Context, apiKey string) ([]domain.CLIModel, e
 	if err != nil {
 		return nil, err
 	}
-	home, err := os.MkdirTemp("", "agentflow-cursor-models-")
+	home, err := os.MkdirTemp("", "museloop-cursor-models-")
 	if err != nil {
 		return nil, err
 	}

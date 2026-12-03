@@ -1,13 +1,13 @@
 // Scenarios that call the real model with the token owner's CodeBuddy key:
 // an agent node run, AI run evaluation and the AI assistant. Skipped with
-// AGENTFLOW_E2E_MODEL=0.
+// MUSELOOP_E2E_MODEL=0.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { api, get, post, put, del, list, cleanup, ensureProject, waitRun, waitFor, nodeOf, track } from '../lib/api.mjs';
 import { cfg } from '../lib/env.mjs';
 import { createWorkflow, createAgent, agentNode, script, startRun, repoSkip, childSOPHandoffScenario } from '../lib/fixtures.mjs';
 
-const skip = cfg.model ? false : 'AGENTFLOW_E2E_MODEL=0';
+const skip = cfg.model ? false : 'MUSELOOP_E2E_MODEL=0';
 let agentRunId;
 
 before(ensureProject);

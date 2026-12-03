@@ -567,7 +567,7 @@ function showIssueActionMenu(e,issueId){
     ${issueTrackerClosed(issue)||(!isClosed&&!issueCanClose(issue))?'':!isClosed?`<button type="button" class="issue-popover-item danger" data-action="close">${huiIcon('close','popover-icon')}关闭需求</button>`:`<button type="button" class="issue-popover-item" data-action="reopen">${huiIcon('undo','popover-icon')}重新打开</button>`}
     ${issueDeleteControlHTML(issue,{menu:true})}
   `;
-  window.AgentFlowHarnessIcons?.hydrate?.(menu);
+  window.MuseLoopHarnessIcons?.hydrate?.(menu);
   const edit=menu.querySelector('[data-action="edit"]');
   if(edit)edit.onclick=ev=>{
     ev.stopPropagation();

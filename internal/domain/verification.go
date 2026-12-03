@@ -37,15 +37,15 @@ func CommandNeedsRepository(command string) bool {
 
 func rewriteRepositoryWorkspaceRefs(command string) string {
 	out := command
-	if strings.Contains(out, ".agentflow/") && !strings.Contains(out, "$AGENTFLOW_WORKSPACE/.agentflow/") && !strings.Contains(out, "${AGENTFLOW_WORKSPACE}/.agentflow/") {
-		out = strings.ReplaceAll(out, ".agentflow/", `$AGENTFLOW_WORKSPACE/.agentflow/`)
+	if strings.Contains(out, ".museloop/") && !strings.Contains(out, "$MUSELOOP_WORKSPACE/.museloop/") && !strings.Contains(out, "${MUSELOOP_WORKSPACE}/.museloop/") {
+		out = strings.ReplaceAll(out, ".museloop/", `$MUSELOOP_WORKSPACE/.museloop/`)
 	}
 	if strings.Contains(out, "git ") || strings.Contains(out, "git\t") {
 		for _, name := range []string{"change-report.md", "fix-report.md", "e2e-cases.md"} {
 			if strings.Contains(out, ":!"+name) || strings.Contains(out, ":(exclude)"+name) {
 				continue
 			}
-			prefixed := `$AGENTFLOW_WORKSPACE/` + name
+			prefixed := `$MUSELOOP_WORKSPACE/` + name
 			if !strings.Contains(out, prefixed) {
 				out = strings.ReplaceAll(out, name, prefixed)
 			}

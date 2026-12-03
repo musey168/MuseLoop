@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestGenericHTTPRepositoryNeedsNoHostingAdapter(t *testing.T) {
@@ -28,7 +28,7 @@ func TestGenericHTTPRepositoryNeedsNoHostingAdapter(t *testing.T) {
 }
 
 func TestManagedRepositoryLinkAndExplicitHTTPClone(t *testing.T) {
-	t.Setenv("AGENTFLOW_GONGFENG_HOST", "git.managed.example:8080")
+	t.Setenv("MUSELOOP_GONGFENG_HOST", "git.managed.example:8080")
 	f := cvBNewHTTPFixture(t)
 	const remote = "http://git.managed.example:8080/team/code.git"
 	for _, test := range []struct{ reference, provider, wantProvider, clone, project string }{

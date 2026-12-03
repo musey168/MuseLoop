@@ -113,7 +113,7 @@ elements["#chatInput"].value = "继续开发已有分支";
 elements["#reqTitle"].value = "独立的标题";
 ctx.state.reqTarget = "tapd";
 ctx.persistRequirementComposer();
-const draft = JSON.parse(storage.get("agentflow.requirementComposer"));
+const draft = JSON.parse(storage.get("museloop.requirementComposer"));
 assert.equal(draft.baseBranch, "feature/continue");
 assert.equal(draft.input, "继续开发已有分支");
 assert.equal(draft.title, "独立的标题");

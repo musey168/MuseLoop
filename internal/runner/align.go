@@ -8,8 +8,8 @@ import (
 	"os"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
 )
 
 // executeAlignBaseline merges a repository's default branch into its

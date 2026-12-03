@@ -1,11 +1,6 @@
 package httpapi
 
 import (
-	"agentflow/internal/config"
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
 	"bufio"
 	"context"
 	"crypto/sha256"
@@ -15,6 +10,11 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"museloop/internal/config"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -327,7 +327,7 @@ func (h *assistantHandlers) conversationExecutor(s *AgentToolSession, root strin
 				files = files[n:]
 			}
 		}
-		command = runtime.WithCommandEnvironment(command, map[string]string{"AGENTFLOW_NATIVE_APPROVAL_URL": agentToolMCPURL(s.Token)})
+		command = runtime.WithCommandEnvironment(command, map[string]string{"MUSELOOP_NATIVE_APPROVAL_URL": agentToolMCPURL(s.Token)})
 		if s.RuntimeMode == domain.AssistantModeWorkspace {
 			command, credentials = h.bindWorkspaceGit(ctx, s, command, credentials)
 		}

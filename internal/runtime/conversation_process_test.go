@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestConversationRelayKeepsPendingToolCallOpen(t *testing.T) {
@@ -284,7 +284,7 @@ func startTestCodeBuddyWorkspace(t *testing.T, ctx context.Context, script strin
 	if err := os.WriteFile(binary, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", binary)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", binary)
 	// Exercise the workspace process path without relying on a host sandbox
 	// binary. The shim executes the test CLI after the seatbelt profile.
 	shim := filepath.Join(install, "seatbelt-shim")

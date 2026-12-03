@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestCursorModelTable(t *testing.T) {

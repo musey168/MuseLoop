@@ -10,9 +10,9 @@ import (
 	"regexp"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/runtime"
 )
 
 var errAssistantMissingResult = errors.New("CLI did not return a non-empty answer in type=result")

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 type fakeMRDeliveryStore struct {
@@ -133,7 +133,7 @@ func TestDiscoverPromoteMRsRegistersBaselineToDefault(t *testing.T) {
 			state, _ := req.Params.Arguments["state"].(string)
 			payload := `{"data":[]}`
 			if state == "opened" {
-				payload = `{"data":[{"iid":284,"state":"opened","source_branch":"agentflow/integration","target_branch":"master"}]}`
+				payload = `{"data":[{"iid":284,"state":"opened","source_branch":"museloop/integration","target_branch":"master"}]}`
 			}
 			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%d,"result":{"content":[{"type":"text","text":%q}]}}`, req.ID, payload)
 		default:
@@ -145,7 +145,7 @@ func TestDiscoverPromoteMRsRegistersBaselineToDefault(t *testing.T) {
 	store := &fakeMRDeliveryStore{repos: []domain.Repository{{
 		GongfengProjectID: "example/team-project",
 		DefaultBranch:     "master",
-		IntegrateBranch:   "agentflow/integration",
+		IntegrateBranch:   "museloop/integration",
 	}}}
 	svc := &Service{gongfeng: NewMCPClient(gateway.URL, nil)}
 	svc.discoverPromoteMRs(store)

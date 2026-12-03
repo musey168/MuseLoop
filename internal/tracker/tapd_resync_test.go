@@ -3,7 +3,7 @@ package tracker
 import (
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestResyncTAPDIssueRefreshesStoryContent(t *testing.T) {

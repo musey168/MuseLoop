@@ -1,14 +1,14 @@
 package httpapi
 
 import (
-	"agentflow/internal/botinteraction"
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/notification"
-	"agentflow/internal/repo"
-	"agentflow/internal/tracker"
 	"context"
 	"encoding/json"
+	"museloop/internal/botinteraction"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/notification"
+	"museloop/internal/repo"
+	"museloop/internal/tracker"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -23,7 +23,7 @@ func botFixture(t *testing.T) (*repo.Store, *assistantHandlers, domain.Notificat
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", t.TempDir())
 	s.PutUser(domain.User{ID: 42, LoginName: "bot-owner", CodeBuddyAPIKey: "owner-key", CodeBuddyInternetEnvironment: "ioa"})
 	s.PutUser(domain.User{ID: 43, LoginName: "other-user", CodeBuddyAPIKey: "other-key", CodeBuddyInternetEnvironment: "ioa"})
 	s.PutProject(domain.Project{ID: "p", OwnerID: 42, Members: []domain.ProjectMember{{UserID: 43, Role: "member"}}})
@@ -42,8 +42,8 @@ func botFixture(t *testing.T) (*repo.Store, *assistantHandlers, domain.Notificat
 	return s, h, bot
 }
 func TestBotUsesBoundSenderIdentityAutoModeAndSharedChatContext(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_MODEL", "")
-	t.Setenv("AGENTFLOW_ASSISTANT_MODELS", "")
+	t.Setenv("MUSELOOP_ASSISTANT_MODEL", "")
+	t.Setenv("MUSELOOP_ASSISTANT_MODELS", "")
 	stubCLIModelDiscovery(t)
 	discoveries := 0
 	discoverCLIModels = func(_ context.Context, environment, key string) []string {
@@ -99,7 +99,7 @@ func TestBotUsesBoundSenderIdentityAutoModeAndSharedChatContext(t *testing.T) {
 // In auto mode the Bot writes during the turn: a run it starts with a write
 // tool or a final draft reports back to the chat it was asked in.
 func TestAutoModeStartsRecordTheChat(t *testing.T) {
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "bot-attribution-mcp-session-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "bot-attribution-mcp-session-secret")
 	s, h, bot := botFixture(t)
 	if err := s.PutAgent(domain.AgentDefinition{ID: "dev-agent", Name: "开发"}); err != nil {
 		t.Fatal(err)
@@ -125,8 +125,8 @@ func TestAutoModeStartsRecordTheChat(t *testing.T) {
 	h.generate = func(ctx context.Context, prompt string, user domain.User) (string, error) {
 		session := botTestToolSession(t, user.ID)
 		for _, body := range []string{
-			`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"agentflow__issues_save","arguments":{"body":{"projectId":"p","title":"MCP 创建的需求"}}}}`,
-			`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"agentflow__issues_dispatch","arguments":{"path":{"id":"by-tool"}}}}`,
+			`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"museloop__issues_save","arguments":{"body":{"projectId":"p","title":"MCP 创建的需求"}}}}`,
+			`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"museloop__issues_dispatch","arguments":{"path":{"id":"by-tool"}}}}`,
 		} {
 			req := httptest.NewRequest(http.MethodPost, "/internal/agent-tools/"+session.Token+"/mcp", strings.NewReader(body))
 			req.Header.Set("Content-Type", "application/json")
@@ -225,7 +225,7 @@ func TestBotTerminalRetryCannotRepeatCachedWriteTool(t *testing.T) {
 	session := &AgentToolSession{Mode: AgentToolAssistant, ExecMode: assistantExecModeForApproval(AssistantApprovalAuto)}
 	session.SetTerminalOnly()
 	gateway := &agentToolGateway{}
-	_, err := gateway.callTool(context.Background(), session, []byte(`{"name":"agentflow__runs_retry","arguments":{"path":{"id":"r"},"body":{"nodeId":"n"}}}`))
+	_, err := gateway.callTool(context.Background(), session, []byte(`{"name":"museloop__runs_retry","arguments":{"path":{"id":"r"},"body":{"nodeId":"n"}}}`))
 	if err == nil {
 		t.Fatal("terminal-only retry permitted cached write")
 	}

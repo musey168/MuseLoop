@@ -9,8 +9,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 // CodeBuddy tokens and dollars use session cursors. Claude tokens are scoped

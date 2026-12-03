@@ -75,8 +75,8 @@ test("a run conversation only carries a chip while the LOOP needs a person", () 
 test("hover text names a run conversation's LOOP and run state, a chat's reply state", () => {
   const run = { id: "sop-1", runId: "run-1", shared: true, displayTitle: "#24 登录改版", title: "通用后端交付 LOOP", sopName: "通用后端交付", runStatusLabel: "已完成" };
   assert.equal(
-    sessionTooltip(run, { projectName: "AgentFlow", replyLabel: "当前没有生成中的回复" }),
-    "#24 登录改版 · AgentFlow · 通用后端交付 · 已完成",
+    sessionTooltip(run, { projectName: "MuseLoop", replyLabel: "当前没有生成中的回复" }),
+    "#24 登录改版 · MuseLoop · 通用后端交付 · 已完成",
   );
   assert.equal(sessionTooltip({ ...run, runStatusLabel: "" }, { replyLabel: "正在回复" }), "#24 登录改版 · 通用后端交付 · 正在回复");
   assert.equal(sessionTooltip({ id: "c", title: "普通会话", sopName: "x" }, { replyLabel: "回复完成" }), "普通会话 · 回复完成");

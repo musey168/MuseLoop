@@ -7,13 +7,13 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 
 	"github.com/go-sql-driver/mysql"
 )
 
 func TestMySQLSkillBodyMigrationPreflight(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_SKILL_MIGRATION_TEST_DSN")
+	dsn := os.Getenv("MUSELOOP_SKILL_MIGRATION_TEST_DSN")
 	if dsn == "" {
 		t.Skip("requires an empty, disposable MySQL database")
 	}

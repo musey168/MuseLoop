@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
 	"github.com/gorilla/websocket"
+	"museloop/internal/domain"
 )
 
 func TestWorkspacePreparationDoesNotBlockTaskControl(t *testing.T) {

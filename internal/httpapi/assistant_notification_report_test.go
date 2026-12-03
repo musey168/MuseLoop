@@ -1,13 +1,13 @@
 package httpapi
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/notification"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
 	"context"
 	"encoding/json"
 	"errors"
+	"museloop/internal/domain"
+	"museloop/internal/notification"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 	"net/http/httptest"
 	"slices"
 	"strings"
@@ -74,7 +74,7 @@ func TestSOPReportUsesResponsibleUserAndMCPSubmission(t *testing.T) {
 		if len(list) != 1 || list[0]["name"] != submitNotificationReportTool {
 			t.Fatalf("tool list: %+v", list)
 		}
-		if _, err := gateway.callTool(ctx, session, json.RawMessage(`{"name":"agentflow__issues_list","arguments":{}}`)); err == nil {
+		if _, err := gateway.callTool(ctx, session, json.RawMessage(`{"name":"museloop__issues_list","arguments":{}}`)); err == nil {
 			t.Fatal("report queried unrelated data")
 		}
 		g := gin.New()

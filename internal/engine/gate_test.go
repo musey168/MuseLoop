@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func TestAppendArtifactContractDescribesRunLayout(t *testing.T) {
@@ -65,7 +65,7 @@ func TestGateExecutionScopeIsExplicit(t *testing.T) {
 			{
 				ID: "mark", Name: "Mark", Type: "script", ScriptLanguage: "shell",
 				ExecutionScope: domain.ExecutionScopeRun,
-				Script:         `printf 'plan\n' > fix-plan.md && git -C "$AGENTFLOW_WORKSPACE/source" rev-parse --is-inside-work-tree > repo-ok.txt`,
+				Script:         `printf 'plan\n' > fix-plan.md && git -C "$MUSELOOP_WORKSPACE/source" rev-parse --is-inside-work-tree > repo-ok.txt`,
 				ArtifactOutputs: []domain.ArtifactContract{
 					{Name: "plan", Path: "fix-plan.md", Required: true},
 					{Name: "repo-ok", Path: "repo-ok.txt", Required: true},

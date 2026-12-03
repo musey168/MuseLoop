@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // RequirementSnapshot aggregates a requirement's issue, runs, tasks and bound

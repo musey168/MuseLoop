@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/schedule"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/schedule"
+	"museloop/internal/tracker"
 
 	"github.com/gin-gonic/gin"
 )
@@ -209,7 +209,7 @@ func TestScheduledDispatchUsesIntegrationBranchAndManualDispatchDoesNot(t *testi
 	if err := st.PutProject(project); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.PutRepository(domain.Repository{ID: "repo", ProjectID: project.ID, Name: "Repo", Provider: "gongfeng", DefaultBranch: "master", IntegrateBranch: "agentflow/integration"}); err != nil {
+	if err := st.PutRepository(domain.Repository{ID: "repo", ProjectID: project.ID, Name: "Repo", Provider: "gongfeng", DefaultBranch: "master", IntegrateBranch: "museloop/integration"}); err != nil {
 		t.Fatal(err)
 	}
 	wf := domain.WorkflowDefinition{ID: "scheduled-wf", Name: "Scheduled", SandboxProfileID: "test-native", Nodes: []domain.WorkflowNode{{ID: "approval", Name: "Approval", Type: "approval"}}}
@@ -234,7 +234,7 @@ func TestScheduledDispatchUsesIntegrationBranchAndManualDispatchDoesNot(t *testi
 	if scheduled.DispatchMode != "scheduled" || scheduled.TriggerOrigin != "timer" {
 		t.Fatalf("scheduled trigger: %+v", scheduled)
 	}
-	if run.ExecutionContext.ScheduleJobID != "job-1" || run.Repository.BaseBranch != "agentflow/integration" || run.Repository.IntegrateBranch != "agentflow/integration" {
+	if run.ExecutionContext.ScheduleJobID != "job-1" || run.Repository.BaseBranch != "museloop/integration" || run.Repository.IntegrateBranch != "museloop/integration" {
 		t.Fatalf("scheduled repository context: %+v", run.Repository)
 	}
 	if !strings.Contains(run.Input, "configured main branch: master") || !strings.Contains(run.Input, "merges the configured main branch into the integration baseline") || strings.Contains(run.Input, "promotes the integration branch") {
@@ -346,13 +346,13 @@ func TestScheduledJobWaitsWhenIntegrateConflictsWithDefault(t *testing.T) {
 	}
 	git("add", ".")
 	git("commit", "-m", "shared")
-	git("branch", "agentflow/integration")
+	git("branch", "museloop/integration")
 	if err := os.WriteFile(filepath.Join(source, "same.txt"), []byte("master\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	git("add", ".")
 	git("commit", "-m", "master side")
-	git("checkout", "agentflow/integration")
+	git("checkout", "museloop/integration")
 	if err := os.WriteFile(filepath.Join(source, "same.txt"), []byte("integrate\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -371,7 +371,7 @@ func TestScheduledJobWaitsWhenIntegrateConflictsWithDefault(t *testing.T) {
 	if err := st.PutProject(project); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.PutRepository(domain.Repository{ID: "repo", ProjectID: project.ID, Name: "Repo", Provider: "gongfeng", DefaultBranch: "master", IntegrateBranch: "agentflow/integration", CloneURL: remote}); err != nil {
+	if err := st.PutRepository(domain.Repository{ID: "repo", ProjectID: project.ID, Name: "Repo", Provider: "gongfeng", DefaultBranch: "master", IntegrateBranch: "museloop/integration", CloneURL: remote}); err != nil {
 		t.Fatal(err)
 	}
 	wf := domain.WorkflowDefinition{ID: "scheduled-wf", Name: "Scheduled", SandboxProfileID: "test-native", Nodes: []domain.WorkflowNode{{ID: "approval", Name: "Approval", Type: "approval"}}}
@@ -426,7 +426,7 @@ func TestScheduledJobWaitsWhenIntegrateConflictsWithDefault(t *testing.T) {
 	if b.RepositoryID != "repo" || b.RepositoryName != "Repo" || b.AlignRunID != alignRun.ID {
 		t.Fatalf("unexpected blocker: %+v (alignRun=%s)", b, alignRun.ID)
 	}
-	if b.IntegrateBranch != "agentflow/integration" || b.DefaultBranch != "master" {
+	if b.IntegrateBranch != "museloop/integration" || b.DefaultBranch != "master" {
 		t.Fatalf("unexpected blocker branches: %+v", b)
 	}
 	if len(b.ConflictFiles) == 0 {
@@ -611,11 +611,11 @@ func TestScheduleJobRunAcceptedBeforeFinish(t *testing.T) {
 }
 
 func TestScheduleUIDemoServer(t *testing.T) {
-	if os.Getenv("AGENTFLOW_SCHEDULE_UI_DEMO") != "1" {
-		t.Skip("set AGENTFLOW_SCHEDULE_UI_DEMO=1 to serve local Studio with fake DP backlog issues")
+	if os.Getenv("MUSELOOP_SCHEDULE_UI_DEMO") != "1" {
+		t.Skip("set MUSELOOP_SCHEDULE_UI_DEMO=1 to serve local Studio with fake DP backlog issues")
 	}
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "false")
-	t.Setenv("AGENTFLOW_SCHEDULER_ENABLED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "false")
+	t.Setenv("MUSELOOP_SCHEDULER_ENABLED", "true")
 	st, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)

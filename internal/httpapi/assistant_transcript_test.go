@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"github.com/gin-gonic/gin"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func TestAssistantVisibleReplyKeepsParagraphsBetweenTools(t *testing.T) {

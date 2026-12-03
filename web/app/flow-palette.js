@@ -1,6 +1,6 @@
 // Flow designer chrome: line icon set, node palette and the LOOP switcher.
 const flowPalette=(()=>{
-  const COLLAPSE_KEY='agentflow.flowPaletteCollapsed',MIME='application/x-agentflow-node';
+  const COLLAPSE_KEY='museloop.flowPaletteCollapsed',MIME='application/x-museloop-node';
   const ICONS={
     search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     chev:'<path d="m6 9 6 6 6-6"/>',chevr:'<path d="m9 6 6 6-6 6"/>',

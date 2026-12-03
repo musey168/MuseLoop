@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/repo"
+	"museloop/internal/repo"
 )
 
 // -disable / -enable change an existing account and never create one.
@@ -27,7 +27,7 @@ func TestSetDisabledRefusesMissingAccountsAndKeepsThePassword(t *testing.T) {
 		t.Fatalf("disable: %q %v", msg, err)
 	}
 	disabled, ok := st.UserByLoginName("cli-user")
-	if !ok || !disabled.Disabled() || disabled.DisabledBy != "loopforge-account" {
+	if !ok || !disabled.Disabled() || disabled.DisabledBy != "museloop-account" {
 		t.Fatalf("stored account: %+v %v", disabled, ok)
 	}
 	if !st.CheckLocalPassword(disabled.ID, "cli-password") {

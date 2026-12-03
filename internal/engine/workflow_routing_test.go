@@ -8,14 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
 )
 
 func routingWorkflow(route string) domain.WorkflowDefinition {
 	return domain.WorkflowDefinition{ID: "routing-" + route, Name: "routing", SandboxProfileID: repo.TestNativeSandboxID, Nodes: []domain.WorkflowNode{
-		{ID: "classify", Type: "script", Script: `printf '{"route":"` + route + `"}' > "$LOOPFORGE_ROUTE_FILE"`, MaxAttempts: 1},
+		{ID: "classify", Type: "script", Script: `printf '{"route":"` + route + `"}' > "$MUSELOOP_ROUTE_FILE"`, MaxAttempts: 1},
 		{ID: "small", Type: "script", Script: "echo small", MaxAttempts: 1},
 		{ID: "large", Type: "script", Script: "echo large", MaxAttempts: 1},
 		{ID: "implement", Type: "script", Script: "echo implement", MaxAttempts: 1},
@@ -840,7 +840,7 @@ func TestConditionalRoutingRefreshAllowsUserPausedRoutingScript(t *testing.T) {
 	latest.Version++
 	// Only the script body changes; the conditional edges stay put on both
 	// sides, which is the case the guard used to refuse.
-	latest.Nodes[0].Script = `printf '{"route":"large"}' > "$LOOPFORGE_ROUTE_FILE"`
+	latest.Nodes[0].Script = `printf '{"route":"large"}' > "$MUSELOOP_ROUTE_FILE"`
 	latest.Nodes = append(latest.Nodes, domain.WorkflowNode{ID: "extra", Type: "script", Script: "echo extra", MaxAttempts: 1})
 	latest.Edges = append(latest.Edges, domain.WorkflowEdge{ID: "extra-edge", Source: "delivery", Target: "extra"})
 	if err := s.PutWorkflow(latest); err != nil {

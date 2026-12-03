@@ -397,7 +397,7 @@ function evoSOPUpdateList() {
     const badge = btn.querySelector('span');
     if (badge && Object.prototype.hasOwnProperty.call(counts, key)) badge.textContent = String(counts[key]);
   });
-  window.AgentFlowHarnessIcons?.hydrate(host);
+  window.MuseLoopHarnessIcons?.hydrate(host);
 }
 
 // ---------- 偏好、周期与专属模型设置弹窗 ----------
@@ -554,10 +554,10 @@ function evoSOPSyncPrefModelUI(mode, savedModel = '') {
 
   if (!host.dataset.bound) {
     host.dataset.bound = '1';
-    if (window.AgentFlowAssistantModels?.featurePickerHTML && window.AgentFlowAssistantModels?.bindFeaturePicker) {
-      host.innerHTML = window.AgentFlowAssistantModels.featurePickerHTML('sopModel');
+    if (window.MuseLoopAssistantModels?.featurePickerHTML && window.MuseLoopAssistantModels?.bindFeaturePicker) {
+      host.innerHTML = window.MuseLoopAssistantModels.featurePickerHTML('sopModel');
       host.modelPickerReady = null;
-      window.AgentFlowAssistantModels.bindFeaturePicker(host, {
+      window.MuseLoopAssistantModels.bindFeaturePicker(host, {
         model: savedModel || '',
         keepSaved: true,
         onChange: id => {
@@ -724,7 +724,7 @@ function evoSOPRenderDetail() {
   const view = evoSOPState.view;
   if (!root || !view) return;
   root.innerHTML = evoSOPDetailHTML(view) + evoSOPPrefDialogHTML() + evoSOPAssertDialogHTML();
-  window.AgentFlowHarnessIcons?.hydrate(root);
+  window.MuseLoopHarnessIcons?.hydrate(root);
   if (view.detail && view.tab === 'trend') {
     evoSOPDrawTrendChart(view);
   }

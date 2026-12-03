@@ -16,7 +16,7 @@ const (
 	observationWindow    = 24 * time.Hour
 	maintenanceTimeout   = 30 * time.Minute
 	commandTimeout       = 10 * time.Minute
-	providerAllowlistEnv = "AGENTFLOW_MANAGED_CLIS"
+	providerAllowlistEnv = "MUSELOOP_MANAGED_CLIS"
 )
 
 type providerSpec struct {
@@ -85,7 +85,7 @@ func EnabledProviders() ([]string, error) {
 		selected[name] = struct{}{}
 	}
 	if len(selected) == 0 {
-		if os.Getenv("AGENTFLOW_SKIP_CODEBUDDY_INSTALL") == "1" {
+		if os.Getenv("MUSELOOP_SKIP_CODEBUDDY_INSTALL") == "1" {
 			return []string{"claude-code", "codex"}, nil
 		}
 		return []string{"claude-code", "codebuddy", "codex"}, nil

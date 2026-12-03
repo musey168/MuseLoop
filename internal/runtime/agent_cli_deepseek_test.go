@@ -73,7 +73,7 @@ func TestApplyDeepSeekCredentialCustomBaseURL(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(home, ".dsh"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(home, ".dsh", "agentflow-mcp.json"), []byte("[]"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(home, ".dsh", "museloop-mcp.json"), []byte("[]"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	argv, env, err := ApplyAgentCLICredential(AgentCLIDeepSeek,
@@ -83,7 +83,7 @@ func TestApplyDeepSeekCredentialCustomBaseURL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantArgv := []string{"dsh", "--profile", "headless", "--patch", "/h/.dsh/agentflow-model.json", "--patch", "/h/.dsh/agentflow-mcp.json", "--json", "x"}
+	wantArgv := []string{"dsh", "--profile", "headless", "--patch", "/h/.dsh/museloop-model.json", "--patch", "/h/.dsh/museloop-mcp.json", "--json", "x"}
 	if !slices.Equal(argv, wantArgv) {
 		t.Fatalf("argv = %q, want %q", argv, wantArgv)
 	}
@@ -93,7 +93,7 @@ func TestApplyDeepSeekCredentialCustomBaseURL(t *testing.T) {
 	if env[agentCLIKeyEnv] != "k" || env["DSH_HOME"] != "/h/.dsh" || env["DEEPSEEK_API_KEY"] != "" {
 		t.Fatalf("env = %v", env)
 	}
-	data, err := os.ReadFile(filepath.Join(home, ".dsh", "agentflow-model.json"))
+	data, err := os.ReadFile(filepath.Join(home, ".dsh", "museloop-model.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,11 +110,11 @@ func TestApplyDeepSeekCredentialCustomBaseURL(t *testing.T) {
 		inserts[1].ID != "loopforge-project-credentials" || inserts[1].Name != dshProjectCredentialModuleURL {
 		t.Fatal("missing LoopForge plugins in the headless profile")
 	}
-	provider := patch[1].Config["providers"].(map[string]any)["agentflow"].(map[string]any)
+	provider := patch[1].Config["providers"].(map[string]any)["museloop"].(map[string]any)
 	if patch[1].ID != "llm-pi-ai" || provider["api"] != "anthropic-messages" || provider["baseURL"] != "https://gw.example" {
 		t.Fatalf("provider patch: %s", data)
 	}
-	if patch[2].ID != "agent-default-model" || patch[2].Config["provider"] != "agentflow" || patch[2].Config["model"] != "m" {
+	if patch[2].ID != "agent-default-model" || patch[2].Config["provider"] != "museloop" || patch[2].Config["model"] != "m" {
 		t.Fatalf("default model patch: %s", data)
 	}
 }
@@ -136,15 +136,15 @@ func TestApplyDeepSeekCredentialSetsTurnEffort(t *testing.T) {
 		{"", "none", "deepseek-official", "off"},
 		{"", "max", "deepseek-official", "max"},
 		{"", "", "deepseek-official", "high"},
-		{"https://gw.example/v1", "max", "agentflow-reasoning", "max"},
-		{"https://gw.example/v1", "", "agentflow", nil},
+		{"https://gw.example/v1", "max", "museloop-reasoning", "max"},
+		{"https://gw.example/v1", "", "museloop", nil},
 	} {
 		command := AgentCLICommand(AgentCLIDeepSeek, AgentCLICommandOptions{Model: "deepseek-flash", Effort: tc.effort, Resume: "session", Prompt: "probe"})
 		if _, _, err := ApplyAgentCLICredential(AgentCLIDeepSeek, ProviderCredential{APIKey: "k", BaseURL: tc.baseURL},
 			command.AgentCLI, HostAgentCLIHome(home), home, command.Argv); err != nil {
 			t.Fatal(err)
 		}
-		data, err := os.ReadFile(filepath.Join(home, ".dsh", "agentflow-model.json"))
+		data, err := os.ReadFile(filepath.Join(home, ".dsh", "museloop-model.json"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -186,7 +186,7 @@ func TestDeepSeekHarnessZhipuFlashOutputLimit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			data, err := os.ReadFile(filepath.Join(home, ".dsh", "agentflow-model.json"))
+			data, err := os.ReadFile(filepath.Join(home, ".dsh", "museloop-model.json"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -200,7 +200,7 @@ func TestDeepSeekHarnessZhipuFlashOutputLimit(t *testing.T) {
 			}
 			var models []map[string]json.RawMessage
 			for _, module := range patch {
-				if provider, ok := module.Config.Providers["agentflow"]; ok {
+				if provider, ok := module.Config.Providers["museloop"]; ok {
 					models = provider.Models
 					break
 				}
@@ -237,7 +237,7 @@ func TestDeepSeekHarnessZhipuFlashWireEffort(t *testing.T) {
 		if err != nil {
 			continue
 		}
-		patch, err := os.ReadFile(filepath.Join(home, ".dsh", "agentflow-model.json"))
+		patch, err := os.ReadFile(filepath.Join(home, ".dsh", "museloop-model.json"))
 		if err != nil {
 			t.Fatal(err)
 		}

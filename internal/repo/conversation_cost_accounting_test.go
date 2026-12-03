@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestConversationReportedCostsFallbackAndCoverage(t *testing.T) {

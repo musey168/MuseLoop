@@ -1,8 +1,8 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"errors"
+	"museloop/internal/domain"
 )
 
 // BusinessDomainReport reuses the underlying samples for rates and percentiles.

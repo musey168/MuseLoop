@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/config"
+	"museloop/internal/config"
 )
 
 const (
@@ -64,12 +64,12 @@ func ConfigFromEnv() Config {
 		return "https://" + host + path
 	}
 	return Config{
-		ClientID:     strings.TrimSpace(os.Getenv("AGENTFLOW_GONGFENG_OAUTH_CLIENT_ID")),
-		ClientSecret: strings.TrimSpace(os.Getenv("AGENTFLOW_GONGFENG_OAUTH_CLIENT_SECRET")),
-		RedirectURI:  strings.TrimSpace(os.Getenv("AGENTFLOW_GONGFENG_OAUTH_REDIRECT_URI")),
-		AuthorizeURL: envOr("AGENTFLOW_GONGFENG_OAUTH_AUTHORIZE_URL", endpoint("/oauth/authorize")),
-		TokenURL:     envOr("AGENTFLOW_GONGFENG_OAUTH_TOKEN_URL", endpoint("/oauth/token")),
-		APIBase:      strings.TrimRight(envOr("AGENTFLOW_GONGFENG_OAUTH_API_BASE", endpoint("/api/v3")), "/"),
+		ClientID:     strings.TrimSpace(os.Getenv("MUSELOOP_GONGFENG_OAUTH_CLIENT_ID")),
+		ClientSecret: strings.TrimSpace(os.Getenv("MUSELOOP_GONGFENG_OAUTH_CLIENT_SECRET")),
+		RedirectURI:  strings.TrimSpace(os.Getenv("MUSELOOP_GONGFENG_OAUTH_REDIRECT_URI")),
+		AuthorizeURL: envOr("MUSELOOP_GONGFENG_OAUTH_AUTHORIZE_URL", endpoint("/oauth/authorize")),
+		TokenURL:     envOr("MUSELOOP_GONGFENG_OAUTH_TOKEN_URL", endpoint("/oauth/token")),
+		APIBase:      strings.TrimRight(envOr("MUSELOOP_GONGFENG_OAUTH_API_BASE", endpoint("/api/v3")), "/"),
 	}
 }
 

@@ -9,16 +9,16 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/schedule"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/schedule"
+	"museloop/internal/tracker"
 )
 
 func TestScheduledAssistantDeadline(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", t.TempDir())
 	st, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -93,7 +93,7 @@ func TestScheduledAssistantRecoveredDraftDoesNotDispatchRun(t *testing.T) {
 	}
 	task := assistantTask{ProjectID: "workbench", Name: "Wait for LOOP", Prompt: "启动 LOOP 并等待终态"}
 	err := h.executeAssistantTask(context.Background(), user, &task)
-	if err == nil || !strings.Contains(err.Error(), "agentflow__runs_start") || task.LastStatus != "error" {
+	if err == nil || !strings.Contains(err.Error(), "museloop__runs_start") || task.LastStatus != "error" {
 		t.Fatalf("scheduled draft fallback: status=%q err=%v", task.LastStatus, err)
 	}
 	if runs := h.repo.Runs(); len(runs) != 0 {
@@ -178,7 +178,7 @@ func TestScheduledUsageStaysPerExecution(t *testing.T) {
 	h, user := workbenchFixture(t)
 	bin := filepath.Join(t.TempDir(), "codebuddy")
 	counter := filepath.Join(t.TempDir(), "calls")
-	t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
+	t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
 	job := domain.ScheduleJob{ID: "usage-job", ProjectID: "workbench", OwnerUserID: user.ID, RunAsUserID: user.ID, Name: "巡检", SkipDispatch: true, AssistantPrompt: "检查文件", Enabled: true, SessionMode: domain.ScheduleSessionFixed}
 	if err := h.repo.PutScheduleJob(job); err != nil {
 		t.Fatal(err)

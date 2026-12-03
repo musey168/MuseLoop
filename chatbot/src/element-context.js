@@ -29,7 +29,7 @@ const boringStyle = /^(none|normal|auto|0px|0px none.*|rgba\(0, 0, 0, 0\))$/;
 const styleDefaults = { position: "static", opacity: "1", "font-weight": "400" };
 const layoutKeys = new Set(["gap", "flex-direction", "justify-content", "align-items"]);
 
-const agentRefAttr = / data-agentflow-ref="[^"]*"/g;
+const agentRefAttr = / data-museloop-ref="[^"]*"/g;
 const textLimit = 200;
 const htmlLimit = 3000;
 
@@ -177,7 +177,7 @@ export function describeElement(el, url) {
     if (!value || boringStyle.test(value) || styleDefaults[key] === value) continue;
     styles[key] = value;
   }
-  // The Agent's page snapshots tag elements with data-agentflow-ref; they mean
+  // The Agent's page snapshots tag elements with data-museloop-ref; they mean
   // nothing outside that snapshot.
   const html = (el.outerHTML || "").replace(agentRefAttr, "");
   const component = componentOf(el);

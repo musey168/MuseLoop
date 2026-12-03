@@ -16,8 +16,8 @@ func TestBinaryArtifactsRejectSymlinkEscapes(t *testing.T) {
 		env     string
 		handler gin.HandlerFunc
 	}{
-		{"runner", "AGENTFLOW_RUNNER_BINARY", serveRunnerBinary},
-		{"gate-mcp", "AGENTFLOW_GATE_MCP_BINARY", serveGateMCPBinary},
+		{"runner", "MUSELOOP_RUNNER_BINARY", serveRunnerBinary},
+		{"gate-mcp", "MUSELOOP_GATE_MCP_BINARY", serveGateMCPBinary},
 	} {
 		t.Run(endpoint.name, func(t *testing.T) {
 			outside := filepath.Join(t.TempDir(), "private.txt")
@@ -50,8 +50,8 @@ func TestBinaryArtifactAllowsSymlinkWithinDirectory(t *testing.T) {
 	if err := os.Symlink("release", filepath.Join(dir, "current")); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENTFLOW_RUNNER_BINARY", filepath.Join(dir, "current"))
-	rec := serveRunnerBinaryViaGin(t, "/deploy/agentflow-runner?os=linux&arch=amd64")
+	t.Setenv("MUSELOOP_RUNNER_BINARY", filepath.Join(dir, "current"))
+	rec := serveRunnerBinaryViaGin(t, "/deploy/museloop-runner?os=linux&arch=amd64")
 	if rec.Code != http.StatusOK || rec.Body.String() != "runner release" {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}

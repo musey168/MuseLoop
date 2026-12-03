@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestFilterOwnedByProject(t *testing.T) {

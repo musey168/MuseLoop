@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 )
@@ -27,9 +27,9 @@ func (transport githubTestTransport) RoundTrip(request *http.Request) (*http.Res
 func githubTestHandler(t *testing.T) (*githubHandlers, int64) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
-	t.Setenv("AGENTFLOW_GITHUB_CLIENT_ID", "test-client")
-	t.Setenv("AGENTFLOW_PREVIEW_LOCAL_LOGIN", "")
-	t.Setenv("AGENTFLOW_LOCAL_LOGIN_USER", "")
+	t.Setenv("MUSELOOP_GITHUB_CLIENT_ID", "test-client")
+	t.Setenv("MUSELOOP_PREVIEW_LOCAL_LOGIN", "")
+	t.Setenv("MUSELOOP_LOCAL_LOGIN_USER", "")
 	store, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -60,7 +60,7 @@ func githubTestResponse(body string) *http.Response {
 
 func TestGitHubDefaultApplicationAndExplicitOverrides(t *testing.T) {
 	handler, userID := githubTestHandler(t)
-	t.Setenv("AGENTFLOW_GITHUB_CLIENT_ID", "")
+	t.Setenv("MUSELOOP_GITHUB_CLIENT_ID", "")
 	clientID, err := handler.clientID()
 	if err != nil || clientID != defaultGitHubClientID {
 		t.Fatalf("fresh installation: %q %v", clientID, err)
@@ -79,7 +79,7 @@ func TestGitHubDefaultApplicationAndExplicitOverrides(t *testing.T) {
 			t.Fatalf("explicit configuration %q: %q %v", configured, clientID, err)
 		}
 	}
-	t.Setenv("AGENTFLOW_GITHUB_CLIENT_ID", "environment-client")
+	t.Setenv("MUSELOOP_GITHUB_CLIENT_ID", "environment-client")
 	if clientID, err := handler.clientID(); err != nil || clientID != "environment-client" {
 		t.Fatalf("environment override: %q %v", clientID, err)
 	}
@@ -87,7 +87,7 @@ func TestGitHubDefaultApplicationAndExplicitOverrides(t *testing.T) {
 
 func TestGitHubApplicationConfiguration(t *testing.T) {
 	handler, userID := githubTestHandler(t)
-	t.Setenv("AGENTFLOW_GITHUB_CLIENT_ID", "")
+	t.Setenv("MUSELOOP_GITHUB_CLIENT_ID", "")
 	current, recorder := githubTestContext(userID, http.MethodPut, "/api/auth/github/config", `{"clientId":"Iv1.testapplication"}`)
 	handler.configure(current)
 	if recorder.Code != http.StatusForbidden {
@@ -119,7 +119,7 @@ func TestGitHubApplicationConfiguration(t *testing.T) {
 			t.Fatalf("configuration accepted invalid request: %d", recorder.Code)
 		}
 	}
-	t.Setenv("AGENTFLOW_GITHUB_CLIENT_ID", "environment-client")
+	t.Setenv("MUSELOOP_GITHUB_CLIENT_ID", "environment-client")
 	current, recorder = githubTestContext(userID, http.MethodPut, "/api/auth/github/config", `{"clientId":"Iv1.otherapplication"}`)
 	handler.configure(current)
 	if recorder.Code != http.StatusConflict {
@@ -206,7 +206,7 @@ func TestGitHubReconfigurationCancelsInFlightGrants(t *testing.T) {
 	for _, stage := range []string{"start", "poll"} {
 		t.Run(stage, func(t *testing.T) {
 			handler, userID := githubTestHandler(t)
-			t.Setenv("AGENTFLOW_GITHUB_CLIENT_ID", "")
+			t.Setenv("MUSELOOP_GITHUB_CLIENT_ID", "")
 			if _, err := handler.repo.GrantPlatformAdmin("github-owner"); err != nil {
 				t.Fatal(err)
 			}
@@ -266,7 +266,7 @@ func TestGitHubReconfigurationCancelsInFlightGrants(t *testing.T) {
 
 func TestGitHubReplicaRejectsChangedApplication(t *testing.T) {
 	handler, userID := githubTestHandler(t)
-	t.Setenv("AGENTFLOW_GITHUB_CLIENT_ID", "")
+	t.Setenv("MUSELOOP_GITHUB_CLIENT_ID", "")
 	if err := handler.repo.UsersRepo.SetGitHubClientID("Iv1.replacement-application"); err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +308,7 @@ func TestGitHubDeviceFlowRejectsInvalidRequests(t *testing.T) {
 				handler.grants[userID].expires = time.Now().Add(-time.Second)
 			}
 			if scenario == "disabled" {
-				t.Setenv("AGENTFLOW_GITHUB_CLIENT_ID", "")
+				t.Setenv("MUSELOOP_GITHUB_CLIENT_ID", "")
 				handler.start(current)
 			} else {
 				handler.poll(current)

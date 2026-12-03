@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/knowledge"
+	"museloop/internal/domain"
+	"museloop/internal/knowledge"
 )
 
 func (d *deps) knowledgeService() *knowledge.Service {

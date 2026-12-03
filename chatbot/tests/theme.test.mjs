@@ -26,9 +26,9 @@ function memoryStorage(initial = {}) {
   };
 }
 
-test("the shell and the chat share the agentflow.theme.v3 key", () => {
-  assert.equal(THEME_KEY, "agentflow.theme.v3");
-  assert.equal(LEGACY_THEME_KEY, "agentflow.native-chat.theme");
+test("the shell and the chat share the museloop.theme.v3 key", () => {
+  assert.equal(THEME_KEY, "museloop.theme.v3");
+  assert.equal(LEGACY_THEME_KEY, "museloop.native-chat.theme");
 });
 
 test("a valid shared preference wins over the legacy chat key, which is removed", () => {

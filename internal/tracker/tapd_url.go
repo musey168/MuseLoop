@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"agentflow/internal/config"
+	"museloop/internal/config"
 )
 
 // TAPDStoryRef is a TAPD record identified from a pasted web URL.

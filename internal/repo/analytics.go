@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
 	"gorm.io/gorm"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
 )
 
 type analyticsAccumulator struct {

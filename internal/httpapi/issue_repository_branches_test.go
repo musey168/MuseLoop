@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func putIssueBranchRepositories(t *testing.T, st *repo.Store) []string {
@@ -26,7 +26,7 @@ func putIssueBranchRepositories(t *testing.T, st *repo.Store) []string {
 	ids := []string{"branch-api", "branch-web", "branch-extra"}
 	for i, id := range ids {
 		if err := st.PutRepository(domain.Repository{ID: id, ProjectID: "platform", Name: id,
-			DefaultBranch: fmt.Sprintf("release/main-%d", i), IntegrateBranch: fmt.Sprintf("agentflow/integration-%d", i)}); err != nil {
+			DefaultBranch: fmt.Sprintf("release/main-%d", i), IntegrateBranch: fmt.Sprintf("museloop/integration-%d", i)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -97,9 +97,9 @@ func TestImportTAPDRepositoryBranchesAndReimport(t *testing.T) {
 }
 
 func TestMySQLImportTAPDRepositoryBranches(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	if dsn == "" {
-		t.Skip("AGENTFLOW_TEST_MYSQL_DSN is not set")
+		t.Skip("MUSELOOP_TEST_MYSQL_DSN is not set")
 	}
 	st, err := repo.Open(dsn)
 	if err != nil {
@@ -124,7 +124,7 @@ func testImportTAPDRepositoryBranches(t *testing.T, st *repo.Store) {
 	payload := map[string]any{"projectId": "platform", "repositoryIds": ids,
 		"url": "https://tapd.example.com/tapd_fe/10000000/story/detail/" + storyID}
 	for _, invalid := range []map[string]string{
-		{ids[1]: "feature/web~1"}, {ids[1]: "release/main-1"}, {ids[1]: "agentflow/integration-1"},
+		{ids[1]: "feature/web~1"}, {ids[1]: "release/main-1"}, {ids[1]: "museloop/integration-1"},
 		{"unbound-repository": "feature/other"},
 	} {
 		payload["repositoryBranches"] = invalid

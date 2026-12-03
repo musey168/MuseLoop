@@ -1,7 +1,7 @@
 package engine
 
 import (
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 	"testing"
 	"time"
 )

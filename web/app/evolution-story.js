@@ -369,7 +369,7 @@ function evoStoryRenderBehavior(m,data){
   evoStoryUpdateSelection(m);
   const artifacts=$('#evoStoryArtifactEvidence');
   if(artifacts)artifacts.innerHTML=evoStoryArtifactEvidenceHTML(m,data);
-  window.AgentFlowHarnessIcons?.hydrate(host);
+  window.MuseLoopHarnessIcons?.hydrate(host);
 }
 function evoStoryArtifactEvidenceHTML(m,data){
   const slot=data.artifactEvidence?.[evoStoryChosenNode(m,data)?.id];

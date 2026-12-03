@@ -159,7 +159,7 @@ var conversationManagedFiles = []string{
 	"home/.config/opencode/opencode.json", "home/.cursor/mcp.json", "home/.cursor/cli-config.json",
 	"home/.gemini/config/mcp_config.json", "home/.gemini/antigravity-cli/settings.json",
 	"home/.kimi-code/mcp.json", "home/.pi/agent/mcp.json", "home/.pi/agent/models.json",
-	"home/.dsh/agentflow-mcp.json", "home/.dsh/agentflow-model.json",
+	"home/.dsh/museloop-mcp.json", "home/.dsh/museloop-model.json",
 	"home/.zcode/v2", "home/.codex/auth.json", "home/.claude/.credentials.json",
 }
 
@@ -179,7 +179,7 @@ var conversationAssetTrees = append([]string{
 
 var conversationAssetFiles = []string{
 	"current-mcp.json", "current-settings.json", "claude-mcp.json", "claude-settings.json", "mcp.json", "codex-native-guard.py", "kimi-agent.md",
-	"home/.config/opencode/opencode.json", "home/.cursor/mcp.json", "home/.cursor/cli-config.json", "home/.gemini/config/mcp_config.json", "home/.kimi-code/mcp.json", "home/.pi/agent/mcp.json", "home/.dsh/agentflow-mcp.json",
+	"home/.config/opencode/opencode.json", "home/.cursor/mcp.json", "home/.cursor/cli-config.json", "home/.gemini/config/mcp_config.json", "home/.kimi-code/mcp.json", "home/.pi/agent/mcp.json", "home/.dsh/museloop-mcp.json",
 	"home/.zcode/cli/config.json",
 }
 

@@ -11,13 +11,13 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/knowledge"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/knowledge"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 // fakeKB is a stateless mock MCP exposing both read-only and write tools.
@@ -88,7 +88,7 @@ func (f *fakeKB) lastCall(name string) map[string]any {
 
 func newKnowledgeTestServer(t *testing.T) (*repo.Store, http.Handler, *fakeKB, string) {
 	t.Helper()
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "knowledge-http-test-secret")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "knowledge-http-test-secret")
 	s, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -156,7 +156,7 @@ func rpcText(t *testing.T, rec *httptest.ResponseRecorder) (string, bool, string
 }
 
 func TestKnowledgeConnectorCRUDAndUserIsolation(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	s, h, _, mcpURL := newKnowledgeTestServer(t)
 
 	alice := domain.User{ID: 101, LoginName: "alice"}

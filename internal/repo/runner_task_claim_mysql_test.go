@@ -7,16 +7,16 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Legacy runners receive input files inline, so a queued task payload can
 // exceed MySQL's default 256 KiB sort buffer. Claims and the task list must
 // not sort whole rows, or one large task blocks every claim for its provider.
 func TestMySQLRunnerTaskClaimWithLargePayload(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_TEST_MYSQL_DSN")
+	dsn := os.Getenv("MUSELOOP_TEST_MYSQL_DSN")
 	if dsn == "" {
-		t.Skip("AGENTFLOW_TEST_MYSQL_DSN is not set")
+		t.Skip("MUSELOOP_TEST_MYSQL_DSN is not set")
 	}
 	store, err := Open(dsn)
 	if err != nil {

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestAnalyticsCodingOutcomeCohorts(t *testing.T) {
@@ -45,7 +45,7 @@ func TestAnalyticsCodingOutcomeCohorts(t *testing.T) {
 	}
 	for i, spec := range []struct{ issue, state, branch string }{
 		{"a", "merged", "main"}, {"a", "merged", "main"}, {"c", "opened", "main"},
-		{"baseline", "merged", "agentflow/integration"}, {"reopened", "merged", "main"},
+		{"baseline", "merged", "museloop/integration"}, {"reopened", "merged", "main"},
 		{"multi", "merged", "main"}, {"multi", "opened", "main"}, {"sop-only", "merged", "main"},
 	} {
 		if err := s.DB.Create(&mrDeliveryStateRow{MRProject: "coding/repo", MRIID: i + 1, IssueID: spec.issue, State: spec.state, TargetBranch: spec.branch, MergedAt: timePtr(at.Add(time.Hour))}).Error; err != nil {

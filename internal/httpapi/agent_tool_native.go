@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/config"
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/config"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 const (
@@ -22,7 +22,7 @@ const (
 	// Omitting --max-turns falls back to the CLI's finite headless default.
 	nativeAssistantUnlimitedTurns = "9007199254740991"
 	nativeTerminalMaxRetries      = 2
-	agentToolSessionMCPServerID   = "agentflow_session"
+	agentToolSessionMCPServerID   = "museloop_session"
 	// The session gateway lists upstream TAPD/工蜂 tools before it
 	// answers tools/list, which can exceed CodeBuddy's ~2s headless MCP wait.
 	// The tools pinned with defer_loading=false below would then be absent

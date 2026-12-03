@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
-	flowruntime "agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
+	flowruntime "museloop/internal/runtime"
 )
 
 // 子 LOOP 直接在父流程的工作区里干活：父流程前面节点的改动子流程看得到，子流程的改动父流程后面节点也看得到，不经过远端分支。

@@ -27,7 +27,7 @@ test('hover ink handles mouse, touch, keyboard, disabled, blur, and cancellation
   pointer(app.window, 'pointerdown', button);
   assert.equal(button.dataset.hoverInk, 'suppressed');
   button.disabled = false;
-  app.window.AgentFlowHoverInk.reset();
+  app.window.MuseLoopHoverInk.reset();
   app.window.dispatchEvent(new app.window.Event('blur'));
   await settle();
 });
@@ -43,13 +43,13 @@ test('sidebar snapshots animate in both directions and clean up', async (t) => {
   Object.defineProperty(nav, 'getBoundingClientRect', {
     configurable: true, value: () => ({ left: 10, top: 20, width: 240, height: 500, right: 250, bottom: 520 }),
   });
-  const from = app.window.AgentFlowSidebarMotion.capture(nav, { background: '#fff' });
-  const to = app.window.AgentFlowSidebarMotion.capture(nav, { left: 20, width: 260, background: '#eee' });
+  const from = app.window.MuseLoopSidebarMotion.capture(nav, { background: '#fff' });
+  const to = app.window.MuseLoopSidebarMotion.capture(nav, { left: 20, width: 260, background: '#eee' });
   assert.ok(from?.element);
-  const animation = app.window.AgentFlowSidebarMotion.play(from, to, { direction: 'settings', duration: 0 });
+  const animation = app.window.MuseLoopSidebarMotion.play(from, to, { direction: 'settings', duration: 0 });
   animation.reverse();
   await animation.finished;
-  const cancelled = app.window.AgentFlowSidebarMotion.play(from, to, { direction: 'collaboration', duration: 0 });
+  const cancelled = app.window.MuseLoopSidebarMotion.play(from, to, { direction: 'collaboration', duration: 0 });
   cancelled.cancel();
   assert.equal(app.document.querySelector('[data-sidebar-mode-motion]'), null);
 });
@@ -74,7 +74,7 @@ test('sliding tabs refresh keyboard selection, cache geometry, and dispose', asy
       button.classList.add('active');
     };
   }
-  const tabs = app.window.AgentFlowSlidingTabs.mount(root, { activeSelector: '.active', auto: true, cacheKey: 'unit' });
+  const tabs = app.window.MuseLoopSlidingTabs.mount(root, { activeSelector: '.active', auto: true, cacheKey: 'unit' });
   tabs.refresh();
   root.firstElementChild.dispatchEvent(new app.window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   await settle();

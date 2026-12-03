@@ -18,7 +18,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 type capturingSandbox struct {
@@ -68,9 +68,9 @@ func (s *capturingSandbox) Exec(_ context.Context, command CommandSpec, _ EventS
 }
 
 func TestResolveMapExpandsBearerSecret(t *testing.T) {
-	t.Setenv("AGENTFLOW_MCP_TOKEN", "tai_test_token")
+	t.Setenv("MUSELOOP_MCP_TOKEN", "tai_test_token")
 	got := resolveMap(map[string]string{
-		"Authorization": "Bearer ${secret:AGENTFLOW_MCP_TOKEN}",
+		"Authorization": "Bearer ${secret:MUSELOOP_MCP_TOKEN}",
 		"X-Keep":        "plain",
 	})
 	if got["Authorization"] != "Bearer tai_test_token" {
@@ -82,9 +82,9 @@ func TestResolveMapExpandsBearerSecret(t *testing.T) {
 }
 
 func TestResolveMapOmitsUnresolvedSecret(t *testing.T) {
-	t.Setenv("AGENTFLOW_MCP_TOKEN", "")
+	t.Setenv("MUSELOOP_MCP_TOKEN", "")
 	got := resolveMap(map[string]string{
-		"Authorization": "Bearer ${secret:AGENTFLOW_MCP_TOKEN}",
+		"Authorization": "Bearer ${secret:MUSELOOP_MCP_TOKEN}",
 		"X-Keep":        "plain",
 	})
 	if _, ok := got["Authorization"]; ok {
@@ -97,18 +97,18 @@ func TestResolveMapOmitsUnresolvedSecret(t *testing.T) {
 
 func TestMaterializeExpandsMCPBearerSecret(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("AGENTFLOW_MCP_TOKEN", "tai_live")
+	t.Setenv("MUSELOOP_MCP_TOKEN", "tai_live")
 	_, err := materialize(dir, "secret-ok", domain.ExecutorDefinition{Kind: "codebuddy"}, domain.AgentDefinition{ID: "checker", Name: "Checker"}, domain.AgentAssetBundle{
 		MCPServers: []domain.MCPServerDefinition{{
 			ID: "gongfeng-delivery", Name: "工蜂", Transport: "http",
 			URL:     "https://mcp-gateway.example.com/gongfeng",
-			Headers: map[string]string{"Authorization": "Bearer ${secret:AGENTFLOW_MCP_TOKEN}"},
+			Headers: map[string]string{"Authorization": "Bearer ${secret:MUSELOOP_MCP_TOKEN}"},
 		}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, ".agentflow", "checker", "mcp.json"))
+	raw, err := os.ReadFile(filepath.Join(dir, ".museloop", "checker", "mcp.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,25 +123,25 @@ func TestMaterializeExpandsMCPBearerSecret(t *testing.T) {
 
 func TestMaterializeFailsWhenMCPSecretMissing(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("AGENTFLOW_MCP_TOKEN", "")
+	t.Setenv("MUSELOOP_MCP_TOKEN", "")
 	_, err := materialize(dir, "secret-missing", domain.ExecutorDefinition{Kind: "codebuddy"}, domain.AgentDefinition{ID: "checker", Name: "Checker"}, domain.AgentAssetBundle{
 		MCPServers: []domain.MCPServerDefinition{{
 			ID: "gongfeng-delivery", Name: "工蜂", Transport: "http",
 			URL:     "https://mcp-gateway.example.com/gongfeng",
-			Headers: map[string]string{"Authorization": "Bearer ${secret:AGENTFLOW_MCP_TOKEN}"},
+			Headers: map[string]string{"Authorization": "Bearer ${secret:MUSELOOP_MCP_TOKEN}"},
 		}},
 	})
 	if err == nil {
 		t.Fatal("expected materialize to fail when MCP secret is empty")
 	}
-	if !strings.Contains(err.Error(), "AGENTFLOW_MCP_TOKEN") && !strings.Contains(err.Error(), "${secret:") && !strings.Contains(err.Error(), "Headers JSON") {
+	if !strings.Contains(err.Error(), "MUSELOOP_MCP_TOKEN") && !strings.Contains(err.Error(), "${secret:") && !strings.Contains(err.Error(), "Headers JSON") {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
 
 func TestMaterializeUsesPlainMCPHeaders(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("AGENTFLOW_MCP_TOKEN", "")
+	t.Setenv("MUSELOOP_MCP_TOKEN", "")
 	_, err := materialize(dir, "plain-headers", domain.ExecutorDefinition{Kind: "codebuddy"}, domain.AgentDefinition{ID: "checker", Name: "Checker"}, domain.AgentAssetBundle{
 		MCPServers: []domain.MCPServerDefinition{{
 			ID: "gongfeng-delivery", Name: "工蜂", Transport: "http",
@@ -152,7 +152,7 @@ func TestMaterializeUsesPlainMCPHeaders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, ".agentflow", "checker", "mcp.json"))
+	raw, err := os.ReadFile(filepath.Join(dir, ".museloop", "checker", "mcp.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,16 +174,16 @@ func TestUpsertEnvReplacesFirstAndDropsDuplicates(t *testing.T) {
 }
 
 func TestLocalSandboxAppliesProfileEnvironmentAndRuntimeWins(t *testing.T) {
-	t.Setenv("AGENTFLOW_ENV_INHERITED", "host")
+	t.Setenv("MUSELOOP_ENV_INHERITED", "host")
 	workspace := t.TempDir()
 	sandbox := &localSandbox{
 		id:          "environment-test",
 		workspace:   workspace,
-		environment: map[string]string{"AGENTFLOW_ENV_PROFILE": "profile", "AGENTFLOW_ENV_OVERRIDE": "profile"},
+		environment: map[string]string{"MUSELOOP_ENV_PROFILE": "profile", "MUSELOOP_ENV_OVERRIDE": "profile"},
 	}
 	output, err := sandbox.Exec(context.Background(), CommandSpec{
-		Argv:        []string{"sh", "-c", `printf '%s|%s|%s' "$AGENTFLOW_ENV_INHERITED" "$AGENTFLOW_ENV_PROFILE" "$AGENTFLOW_ENV_OVERRIDE"`},
-		environment: map[string]string{"AGENTFLOW_ENV_OVERRIDE": "runtime"},
+		Argv:        []string{"sh", "-c", `printf '%s|%s|%s' "$MUSELOOP_ENV_INHERITED" "$MUSELOOP_ENV_PROFILE" "$MUSELOOP_ENV_OVERRIDE"`},
+		environment: map[string]string{"MUSELOOP_ENV_OVERRIDE": "runtime"},
 	}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -227,7 +227,7 @@ func TestWithCodexIsolationEnvInsertsSetBeforePrompt(t *testing.T) {
 	got := withCodexIsolationEnv(argv, map[string]string{
 		"ZDOTDIR":                 "/tmp/zdot",
 		"PREFIX":                  "/tmp/prefix",
-		"AGENTFLOW_GIT_TOKEN":     "secret",
+		"MUSELOOP_GIT_TOKEN":      "secret",
 		"CODEBUDDY_API_KEY":       "ck",
 		"GIT_CEILING_DIRECTORIES": "/tmp/workspaces",
 	})
@@ -244,7 +244,7 @@ func TestWithCodexIsolationEnvInsertsSetBeforePrompt(t *testing.T) {
 	if !containsArgPair(got, "-c", `shell_environment_policy.set.GIT_CEILING_DIRECTORIES="/tmp/workspaces"`) {
 		t.Fatal("Codex tool shells lost the workspace git boundary")
 	}
-	if strings.Contains(joined, "AGENTFLOW_GIT_TOKEN") || strings.Contains(joined, "CODEBUDDY_API_KEY") {
+	if strings.Contains(joined, "MUSELOOP_GIT_TOKEN") || strings.Contains(joined, "CODEBUDDY_API_KEY") {
 		t.Fatalf("secrets must not be copied into Codex set: %v", got)
 	}
 	if got[len(got)-1] != "do work" {
@@ -366,8 +366,8 @@ func TestProcessSandboxKeepsHostHome(t *testing.T) {
 }
 
 func TestLightweightSandboxSmoke(t *testing.T) {
-	if os.Getenv("AGENTFLOW_SANDBOX_SMOKE") != "1" {
-		t.Skip("set AGENTFLOW_SANDBOX_SMOKE=1 on a host that permits seatbelt/bwrap")
+	if os.Getenv("MUSELOOP_SANDBOX_SMOKE") != "1" {
+		t.Skip("set MUSELOOP_SANDBOX_SMOKE=1 on a host that permits seatbelt/bwrap")
 	}
 	workspace := t.TempDir()
 	hostHome, err := os.UserHomeDir()
@@ -405,7 +405,7 @@ func TestLightweightSandboxSmoke(t *testing.T) {
 	if output, err := sb.Exec(context.Background(), command, nil); err != nil {
 		t.Fatalf("allowed runtime operations failed: %v: %s", err, output)
 	}
-	protected, err := os.CreateTemp(hostHome, ".agentflow-sandbox-protected-")
+	protected, err := os.CreateTemp(hostHome, ".museloop-sandbox-protected-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -424,8 +424,8 @@ func TestRestoreLegacyWorkspaceAgentConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	testRuntimeGit(t, repository, "init", "-b", "main")
-	testRuntimeGit(t, repository, "config", "user.email", "agentflow@test.local")
-	testRuntimeGit(t, repository, "config", "user.name", "AgentFlow Test")
+	testRuntimeGit(t, repository, "config", "user.email", "museloop@test.local")
+	testRuntimeGit(t, repository, "config", "user.name", "MuseLoop Test")
 
 	paths := []string{"AGENTS.md", "subdir/CLAUDE.md", ".codex/config.toml", "app.txt"}
 	for _, name := range paths {
@@ -441,8 +441,8 @@ func TestRestoreLegacyWorkspaceAgentConfig(t *testing.T) {
 	testRuntimeGit(t, repository, "commit", "-m", "baseline")
 	testRuntimeGit(t, repository, append([]string{"update-index", "--skip-worktree"}, paths...)...)
 	exclude := filepath.Join(repository, ".git", "info", "exclude")
-	kept := "*.generated\n" + agentFlowGitExcludeBlock + "/tmp/\n"
-	data := "*.generated\n" + legacyProjectAgentGitExcludeBlock + agentFlowGitExcludeBlock + "/tmp/\n"
+	kept := "*.generated\n" + museloopGitExcludeBlock + "/tmp/\n"
+	data := "*.generated\n" + legacyProjectAgentGitExcludeBlock + museloopGitExcludeBlock + "/tmp/\n"
 	if err := os.WriteFile(exclude, []byte(data), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -483,8 +483,8 @@ func markLegacyProjectAgentConfig(t *testing.T, workspace string) {
 func TestRestoreProjectAgentGitIndexRemovesStaleIndexLock(t *testing.T) {
 	workspace := t.TempDir()
 	testRuntimeGit(t, workspace, "init", "-b", "main")
-	testRuntimeGit(t, workspace, "config", "user.email", "agentflow@test.local")
-	testRuntimeGit(t, workspace, "config", "user.name", "AgentFlow Test")
+	testRuntimeGit(t, workspace, "config", "user.email", "museloop@test.local")
+	testRuntimeGit(t, workspace, "config", "user.name", "MuseLoop Test")
 	if err := os.WriteFile(filepath.Join(workspace, "AGENTS.md"), []byte("instructions\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -509,8 +509,8 @@ func TestRestoreProjectAgentGitIndexRemovesStaleIndexLock(t *testing.T) {
 func TestRestoreProjectAgentGitIndexKeepsLiveIndexLock(t *testing.T) {
 	workspace := t.TempDir()
 	testRuntimeGit(t, workspace, "init", "-b", "main")
-	testRuntimeGit(t, workspace, "config", "user.email", "agentflow@test.local")
-	testRuntimeGit(t, workspace, "config", "user.name", "AgentFlow Test")
+	testRuntimeGit(t, workspace, "config", "user.email", "museloop@test.local")
+	testRuntimeGit(t, workspace, "config", "user.name", "MuseLoop Test")
 	if err := os.WriteFile(filepath.Join(workspace, "AGENTS.md"), []byte("instructions\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -536,15 +536,15 @@ func TestRestoreProjectAgentGitIndexKeepsLiveIndexLock(t *testing.T) {
 	}
 }
 
-func TestAgentFlowGitExcludeSurvivesStashUntracked(t *testing.T) {
+func TestMuseLoopGitExcludeSurvivesStashUntracked(t *testing.T) {
 	workspace := t.TempDir()
 	testRuntimeGit(t, workspace, "init", "-b", "main")
-	testRuntimeGit(t, workspace, "config", "user.email", "agentflow@test.local")
-	testRuntimeGit(t, workspace, "config", "user.name", "AgentFlow Test")
+	testRuntimeGit(t, workspace, "config", "user.email", "museloop@test.local")
+	testRuntimeGit(t, workspace, "config", "user.name", "MuseLoop Test")
 	if err := EnsureControlRoot(workspace); err != nil {
 		t.Fatal(err)
 	}
-	hookPath := filepath.Join(workspace, ".agentflow", "hooks", "codebuddy", "hook.py")
+	hookPath := filepath.Join(workspace, ".museloop", "hooks", "codebuddy", "hook.py")
 	if err := os.MkdirAll(filepath.Dir(hookPath), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -559,19 +559,19 @@ func TestAgentFlowGitExcludeSurvivesStashUntracked(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(workspace, "tracked.txt"), []byte("dirty\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	testRuntimeGit(t, workspace, "stash", "push", "-u", "-m", "agentflow-test")
+	testRuntimeGit(t, workspace, "stash", "push", "-u", "-m", "museloop-test")
 	if _, err := os.Stat(hookPath); err != nil {
-		t.Fatalf("hook.py should survive git stash -u when .agentflow/ is excluded: %v", err)
+		t.Fatalf("hook.py should survive git stash -u when .museloop/ is excluded: %v", err)
 	}
 }
 
-func TestAgentFlowGitExcludeSurvivesStashInLinkedWorktree(t *testing.T) {
+func TestMuseLoopGitExcludeSurvivesStashInLinkedWorktree(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	main := t.TempDir()
 	testRuntimeGit(t, main, "init", "-b", "main", "--template=")
-	testRuntimeGit(t, main, "config", "user.email", "agentflow@test.local")
-	testRuntimeGit(t, main, "config", "user.name", "AgentFlow Test")
+	testRuntimeGit(t, main, "config", "user.email", "museloop@test.local")
+	testRuntimeGit(t, main, "config", "user.name", "MuseLoop Test")
 	testRuntimeGit(t, main, "commit", "--allow-empty", "-m", "baseline")
 	sharedExclude := filepath.Join(main, ".git", "info", "exclude")
 	putSecurityFixture(t, sharedExclude, "local-build/\n")
@@ -583,7 +583,7 @@ func TestAgentFlowGitExcludeSurvivesStashInLinkedWorktree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ignore := filepath.Join(workspace, ".agentflow", ".gitignore")
+	ignore := filepath.Join(workspace, ".museloop", ".gitignore")
 	putSecurityFixture(t, ignore, "# existing local rules\n*.tmp")
 	if err := EnsureControlRoot(workspace); err != nil {
 		t.Fatal(err)
@@ -599,16 +599,16 @@ func TestAgentFlowGitExcludeSurvivesStashInLinkedWorktree(t *testing.T) {
 	checkSecurityFixture(t, gitFilePath, string(gitFile))
 	checkSecurityFixture(t, sharedExclude, "local-build/\n")
 
-	hookRel := ".agentflow/hooks/fixture"
+	hookRel := ".museloop/hooks/fixture"
 	hookPath := filepath.Join(workspace, hookRel)
 	putSecurityFixture(t, hookPath, "runtime hook")
 	putSecurityFixture(t, filepath.Join(workspace, "source.txt"), "source")
-	testRuntimeGit(t, workspace, "check-ignore", "--", hookRel, ".agentflow/.gitignore")
+	testRuntimeGit(t, workspace, "check-ignore", "--", hookRel, ".museloop/.gitignore")
 	testRuntimeGit(t, workspace, "add", "--all")
 	if staged := testRuntimeGit(t, workspace, "diff", "--cached", "--name-only"); staged != "source.txt" {
 		t.Fatalf("unexpected staged paths: %s", staged)
 	}
-	testRuntimeGit(t, workspace, "stash", "push", "-u", "-m", "agentflow-linked-worktree")
+	testRuntimeGit(t, workspace, "stash", "push", "-u", "-m", "museloop-linked-worktree")
 	checkSecurityFixture(t, hookPath, "runtime hook")
 	if status := testRuntimeGit(t, workspace, "status", "--short"); status != "" {
 		t.Fatalf("worktree is dirty after stash: %s", status)
@@ -926,7 +926,7 @@ func TestRunSandboxBindsCodeBuddyCredentialOnlyToTargetProcess(t *testing.T) {
 	if len(parts) != 3 || parts[0] != "project-key" || parts[1] != "project-network" {
 		t.Fatalf("bound credential output = %q", output)
 	}
-	if !strings.HasPrefix(parts[2], filepath.Join(sandbox.Workspace(), ".agentflow", "private-home")) {
+	if !strings.HasPrefix(parts[2], filepath.Join(sandbox.Workspace(), ".museloop", "private-home")) {
 		t.Fatalf("CodeBuddy HOME is not run-private: %q", parts[2])
 	}
 	plain, err := sandbox.Exec(context.Background(), CommandSpec{Argv: []string{"sh", "-lc", `printf '%s|%s' "$CODEBUDDY_API_KEY" "$CODEBUDDY_INTERNET_ENVIRONMENT"`}, Provider: "command"}, nil)
@@ -962,7 +962,7 @@ func TestRunSandboxBindsHostCredentialHelperForVerification(t *testing.T) {
 	}
 	defer sb.Close(context.Background())
 	script := `import os,subprocess
-assert not os.getenv('GIT_ASKPASS') and not os.getenv('AGENTFLOW_GIT_TOKEN')
+assert not os.getenv('GIT_ASKPASS') and not os.getenv('MUSELOOP_GIT_TOKEN')
 p=subprocess.run(['git','credential','fill'],input='protocol=https\nhost=git.example.com\n\n',text=True,capture_output=True,check=True)
 c=dict(l.split('=',1)for l in p.stdout.splitlines()if '='in l)
 assert c['password']=='proj_git_token'
@@ -971,7 +971,7 @@ print('HELPER_VERIFIED')`
 	if err != nil || !strings.Contains(out, "HELPER_VERIFIED") {
 		t.Fatalf("helper: %v %s", err, out)
 	}
-	plain, err := sb.Exec(context.Background(), CommandSpec{Argv: []string{"sh", "-c", `printf '%s|%s' "$GIT_ASKPASS" "$AGENTFLOW_GIT_TOKEN"`}}, nil)
+	plain, err := sb.Exec(context.Background(), CommandSpec{Argv: []string{"sh", "-c", `printf '%s|%s' "$GIT_ASKPASS" "$MUSELOOP_GIT_TOKEN"`}}, nil)
 	if err != nil || strings.TrimSpace(plain) != "|" {
 		t.Fatalf("unbound command received credentials: %v %s", err, plain)
 	}
@@ -1111,8 +1111,8 @@ func TestHostInsteadOfUsernamePromptThenAskPass(t *testing.T) {
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_TERMINAL_PROMPT=0",
 		"GIT_ASKPASS="+askpass,
-		"AGENTFLOW_GIT_USER=private",
-		"AGENTFLOW_GIT_TOKEN=proj_git_token",
+		"MUSELOOP_GIT_USER=private",
+		"MUSELOOP_GIT_TOKEN=proj_git_token",
 	)
 	okOut, okErr := okCmd.CombinedOutput()
 	if !authorized.Load() {
@@ -1154,7 +1154,7 @@ func TestCompactCommandKeepsShortCommandsAndBoundsPrompts(t *testing.T) {
 	if strings.Contains(secret, "ck_secret") || strings.Contains(secret, "private:token") {
 		t.Fatalf("credential leaked into compact command: %s", secret)
 	}
-	agentCLI := compactCommand([]string{"docker", "exec", "-e", "DEEPSEEK_API_KEY=sk-deepseek", "-e", "AGENTFLOW_CLI_API_KEY=sk-gateway", "-e", "KIMI_API_KEY=sk-kimi", "-e", "CURSOR_AUTH_TOKEN=cursor-token", "-e", "DSH_HOME=/home/.dsh", "sandbox", "dsh"})
+	agentCLI := compactCommand([]string{"docker", "exec", "-e", "DEEPSEEK_API_KEY=sk-deepseek", "-e", "MUSELOOP_CLI_API_KEY=sk-gateway", "-e", "KIMI_API_KEY=sk-kimi", "-e", "CURSOR_AUTH_TOKEN=cursor-token", "-e", "DSH_HOME=/home/.dsh", "sandbox", "dsh"})
 	for _, leaked := range []string{"sk-deepseek", "sk-gateway", "sk-kimi", "cursor-token"} {
 		if strings.Contains(agentCLI, leaked) {
 			t.Fatalf("agent CLI credential leaked into compact command: %s", agentCLI)
@@ -1201,22 +1201,22 @@ func TestMaterializeProviderAssets(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		agentRoot := filepath.Join(dir, ".agentflow", "reviewer")
+		agentRoot := filepath.Join(dir, ".museloop", "reviewer")
 		instruction := filepath.Join(agentRoot, "agent-system.md")
 		skill := filepath.Join(agentRoot, "skills", "review", "SKILL.md")
 		switch kind {
 		case "claude-code":
-			if !containsArgPair(cfg.Args, "--system-prompt-file", ".agentflow/reviewer/agent-system.md") || !containsArgPair(cfg.Args, "--setting-sources", "user") {
+			if !containsArgPair(cfg.Args, "--system-prompt-file", ".museloop/reviewer/agent-system.md") || !containsArgPair(cfg.Args, "--setting-sources", "user") {
 				t.Fatalf("Claude project settings were not isolated: %v", cfg.Args)
 			}
 			if containsArg(cfg.Args, "--strict-mcp-config") {
 				t.Fatalf("Claude user MCP configuration must remain enabled: %v", cfg.Args)
 			}
-			if !containsArgPair(cfg.Args, "--plugin-dir", ".agentflow/reviewer") {
+			if !containsArgPair(cfg.Args, "--plugin-dir", ".museloop/reviewer") {
 				t.Fatalf("Claude selected skills were not injected: %v", cfg.Args)
 			}
 		case "codebuddy":
-			if !containsArgPair(cfg.Args, "--system-prompt-file", ".agentflow/reviewer/agent-system.md") {
+			if !containsArgPair(cfg.Args, "--system-prompt-file", ".museloop/reviewer/agent-system.md") {
 				t.Fatalf("CodeBuddy system prompt was not injected: %v", cfg.Args)
 			}
 			if containsArg(cfg.Args, "--strict-mcp-config") {
@@ -1225,16 +1225,16 @@ func TestMaterializeProviderAssets(t *testing.T) {
 			if containsArg(cfg.Args, "-y") || containsArg(cfg.Args, "--setting-sources") || containsArg(cfg.Args, "--permission-mode") {
 				t.Fatalf("process-only CodeBuddy flags must be added once by Prepare: %v", cfg.Args)
 			}
-			if !containsArgPair(cfg.Args, "--settings", ".agentflow/reviewer/codebuddy-settings.json") {
+			if !containsArgPair(cfg.Args, "--settings", ".museloop/reviewer/codebuddy-settings.json") {
 				t.Fatalf("CodeBuddy hook settings were not injected: %v", cfg.Args)
 			}
 			if containsArg(cfg.Args, "--plugin-dir") {
 				t.Fatalf("CodeBuddy plugin flag must be added once by Prepare: %v", cfg.Args)
 			}
-			if _, err := os.Stat(filepath.Join(dir, ".agentflow", "hooks", "codebuddy", "hook.py")); err != nil {
+			if _, err := os.Stat(filepath.Join(dir, ".museloop", "hooks", "codebuddy", "hook.py")); err != nil {
 				t.Fatal(err)
 			}
-			if cfg.HookOutput != ".agentflow/runtime/invoke-1/observability/hooks.ndjson" {
+			if cfg.HookOutput != ".museloop/runtime/invoke-1/observability/hooks.ndjson" {
 				t.Fatalf("CodeBuddy hook output is not invocation-scoped: %v", cfg.HookOutput)
 			}
 			for _, name := range []string{"hooks", "codebuddy-settings.json"} {
@@ -1249,7 +1249,7 @@ func TestMaterializeProviderAssets(t *testing.T) {
 			if containsArg(cfg.Args, "--ignore-rules") {
 				t.Fatalf("Codex user rules must remain enabled: %v", cfg.Args)
 			}
-			if !containsArgPair(cfg.Args, "-c", `skills.config=[{ path = ".agentflow/reviewer/skills/review", enabled = true }]`) {
+			if !containsArgPair(cfg.Args, "-c", `skills.config=[{ path = ".museloop/reviewer/skills/review", enabled = true }]`) {
 				t.Fatalf("Codex selected skills were not injected: %v", cfg.Args)
 			}
 			if !containsArgPair(cfg.Args, "-c", `shell_environment_policy.inherit="core"`) {
@@ -1266,7 +1266,7 @@ func TestMaterializeProviderAssets(t *testing.T) {
 				t.Fatalf("agent binding %s is not a symlink: %v, %v", name, info, err)
 			}
 		}
-		if info, err := os.Lstat(filepath.Join(dir, ".agentflow", "bindings", "reviewer", "skills", "review")); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		if info, err := os.Lstat(filepath.Join(dir, ".museloop", "bindings", "reviewer", "skills", "review")); err != nil || info.Mode()&os.ModeSymlink == 0 {
 			t.Fatalf("selected skill binding is not a symlink: %v, %v", info, err)
 		}
 		raw, _ := os.ReadFile(instruction)
@@ -1289,14 +1289,14 @@ func TestMaterializeKeepsAssetsAgentScopedAndRuntimeInvocationScoped(t *testing.
 		if _, err := materialize(dir, invocationID, domain.ExecutorDefinition{Kind: "codex"}, agent, assets); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := os.Stat(filepath.Join(dir, ".agentflow", "runtime", invocationID, "run-context.json")); err != nil {
+		if _, err := os.Stat(filepath.Join(dir, ".museloop", "runtime", invocationID, "run-context.json")); err != nil {
 			t.Fatalf("missing invocation state for %s: %v", invocationID, err)
 		}
-		if _, err := os.Stat(filepath.Join(dir, ".agentflow", "runtime", invocationID, "skills")); !os.IsNotExist(err) {
+		if _, err := os.Stat(filepath.Join(dir, ".museloop", "runtime", invocationID, "skills")); !os.IsNotExist(err) {
 			t.Fatalf("invocation %s unexpectedly owns skills: %v", invocationID, err)
 		}
 	}
-	link := filepath.Join(dir, ".agentflow", "reviewer", "skills")
+	link := filepath.Join(dir, ".museloop", "reviewer", "skills")
 	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
 		t.Fatalf("Agent skill view is not a symlink: %v, %v", info, err)
 	}
@@ -1305,15 +1305,15 @@ func TestMaterializeKeepsAssetsAgentScopedAndRuntimeInvocationScoped(t *testing.
 	}
 }
 
-func TestMaterializeRejectsRepositoryAgentflowSymlink(t *testing.T) {
+func TestMaterializeRejectsRepositoryMuseLoopSymlink(t *testing.T) {
 	dir := t.TempDir()
 	outside := t.TempDir()
-	if err := os.Symlink(outside, filepath.Join(dir, ".agentflow")); err != nil {
+	if err := os.Symlink(outside, filepath.Join(dir, ".museloop")); err != nil {
 		t.Fatal(err)
 	}
 	_, err := materialize(dir, "invoke-1", domain.ExecutorDefinition{Kind: "codex"}, domain.AgentDefinition{ID: "probe", Name: "Probe"}, domain.AgentAssetBundle{})
 	if err == nil || !strings.Contains(err.Error(), "not a real directory") {
-		t.Fatalf("repository-controlled .agentflow symlink should be rejected, got %v", err)
+		t.Fatalf("repository-controlled .museloop symlink should be rejected, got %v", err)
 	}
 	entries, readErr := os.ReadDir(outside)
 	if readErr != nil || len(entries) != 0 {
@@ -1322,8 +1322,8 @@ func TestMaterializeRejectsRepositoryAgentflowSymlink(t *testing.T) {
 }
 
 func TestMaterializedCodexArgumentsAreAcceptedByInstalledCLI(t *testing.T) {
-	if os.Getenv("AGENTFLOW_CLI_INTEGRATION") != "1" {
-		t.Skip("set AGENTFLOW_CLI_INTEGRATION=1 to validate against installed CLIs")
+	if os.Getenv("MUSELOOP_CLI_INTEGRATION") != "1" {
+		t.Skip("set MUSELOOP_CLI_INTEGRATION=1 to validate against installed CLIs")
 	}
 	binary, err := exec.LookPath("codex")
 	if err != nil {
@@ -1403,7 +1403,7 @@ func TestMaterializeIgnoresWorkspaceLocalMCP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, ".agentflow", "fixer", "mcp.json"))
+	raw, err := os.ReadFile(filepath.Join(dir, ".museloop", "fixer", "mcp.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1418,7 +1418,7 @@ func TestMaterializeIgnoresWorkspaceLocalMCP(t *testing.T) {
 
 func TestMaterializeInjectsHTTPMCPAliases(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("AGENTFLOW_MCP_USERNAME", "example-admin")
+	t.Setenv("MUSELOOP_MCP_USERNAME", "example-admin")
 	assets := domain.AgentAssetBundle{
 		MCPServers: []domain.MCPServerDefinition{
 			{ID: "ci-pipeline", Name: "CI", Transport: "http", URL: "https://mcp.example.com/ci", Headers: map[string]string{"Authorization": "Bearer test-token"}},
@@ -1429,7 +1429,7 @@ func TestMaterializeInjectsHTTPMCPAliases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, ".agentflow", "checker", "mcp.json"))
+	raw, err := os.ReadFile(filepath.Join(dir, ".museloop", "checker", "mcp.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1442,7 +1442,7 @@ func TestMaterializeInjectsHTTPMCPAliases(t *testing.T) {
 	if strings.Contains(text, `"coding-mcp"`) {
 		t.Fatalf("a generic HTTP MCP must not get a vendor alias:\n%s", text)
 	}
-	sys, err := os.ReadFile(filepath.Join(dir, ".agentflow", "checker", "agent-system.md"))
+	sys, err := os.ReadFile(filepath.Join(dir, ".museloop", "checker", "agent-system.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1484,23 +1484,23 @@ func TestIsolateCodeBuddyFlagsSkipsProjectSettings(t *testing.T) {
 }
 
 func TestIsolateClaudeFlagsUsesHostUserSettings(t *testing.T) {
-	got := isolateClaudeFlags([]string{"claude", "-p", "--setting-sources", "user,project,local", "--system-prompt-file", "/repo/untrusted.md"}, ".agentflow/tester/agent-system.md")
+	got := isolateClaudeFlags([]string{"claude", "-p", "--setting-sources", "user,project,local", "--system-prompt-file", "/repo/untrusted.md"}, ".museloop/tester/agent-system.md")
 	if !containsArgPair(got, "--setting-sources", "user") {
 		t.Fatalf("Claude should use the host user source: %v", got)
 	}
-	if !containsArgPair(got, "--system-prompt-file", ".agentflow/tester/agent-system.md") {
+	if !containsArgPair(got, "--system-prompt-file", ".museloop/tester/agent-system.md") {
 		t.Fatalf("Claude should use the managed system prompt: %v", got)
 	}
 	if containsArg(got, "user,project,local") || containsArg(got, "/repo/untrusted.md") || containsArg(got, "none") {
 		t.Fatalf("Claude retained unsupported or repository settings: %v", got)
 	}
-	again := isolateClaudeFlags(got, ".agentflow/tester/agent-system.md")
+	again := isolateClaudeFlags(got, ".museloop/tester/agent-system.md")
 	sources, prompts := 0, 0
 	for i, arg := range again {
 		if arg == "--setting-sources" && i+1 < len(again) && again[i+1] == "user" {
 			sources++
 		}
-		if arg == "--system-prompt-file" && i+1 < len(again) && again[i+1] == ".agentflow/tester/agent-system.md" {
+		if arg == "--system-prompt-file" && i+1 < len(again) && again[i+1] == ".museloop/tester/agent-system.md" {
 			prompts++
 		}
 	}
@@ -1643,7 +1643,7 @@ func TestExecutorRunnerAppliesDriverSpecificUserConfigPolicy(t *testing.T) {
 		}},
 		{name: "sandboxed codebuddy", driver: "bwrap", kind: "codebuddy", check: func(t *testing.T, argv []string) {
 			if !containsArgPair(argv, "--setting-sources", "none") || !containsArg(argv, "--strict-mcp-config") {
-				t.Fatalf("sandboxed CodeBuddy must use AgentFlow settings only: %v", argv)
+				t.Fatalf("sandboxed CodeBuddy must use MuseLoop settings only: %v", argv)
 			}
 		}},
 		{name: "local codex", driver: "local", kind: "codex", check: func(t *testing.T, argv []string) {
@@ -1688,7 +1688,7 @@ func TestCodeBuddyDropsToolsAllowlistWhenHTTPMCPPresent(t *testing.T) {
 	if containsArg(sb.argv, "--tools") || containsArg(sb.argv, "Read,Write,Edit,Bash,Glob,Grep") {
 		t.Fatalf("--tools allowlist must not hide MCP servers: %v", sb.argv)
 	}
-	if !containsArgPair(sb.argv, "--mcp-config", ".agentflow/config/closer/mcp.json") {
+	if !containsArgPair(sb.argv, "--mcp-config", ".museloop/config/closer/mcp.json") {
 		t.Fatalf("mcp-config must point at the real config file, got %v", sb.argv)
 	}
 	if !containsArgPair(sb.argv, "--input-format", "stream-json") || containsArg(sb.argv, "probe") {
@@ -1751,7 +1751,7 @@ func TestOversizedPromptMovesOffArgvIntoSystemFile(t *testing.T) {
 	if strings.Contains(last, "产物正文") {
 		t.Fatalf("oversized prompt leaked onto argv (%d bytes)", len(last))
 	}
-	sys, err := os.ReadFile(filepath.Join(sb.workspace, ".agentflow", "closer", "agent-system.md"))
+	sys, err := os.ReadFile(filepath.Join(sb.workspace, ".museloop", "closer", "agent-system.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1763,7 +1763,7 @@ func TestOversizedPromptMovesOffArgvIntoSystemFile(t *testing.T) {
 func TestProviderIsolationKeepsOnlyInvocationPluginDirectory(t *testing.T) {
 	for _, kind := range []string{"claude-code", "codebuddy"} {
 		argv := []string{kind, "--plugin-dir", "/repo/.claude/plugins/untrusted"}
-		runtimeRoot := ".agentflow/invoke-1"
+		runtimeRoot := ".museloop/invoke-1"
 		if kind == "claude-code" {
 			argv = isolateClaudeFlags(argv, runtimeRoot+"/agent-system.md")
 		} else {
@@ -1848,7 +1848,7 @@ func TestMaterializeNeverWritesProcessEnvironmentToRunContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, ".agentflow", "runtime", "context-probe", "run-context.json"))
+	raw, err := os.ReadFile(filepath.Join(dir, ".museloop", "runtime", "context-probe", "run-context.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1941,8 +1941,8 @@ func TestMCPStartupWaitReachesCodeBuddyProcess(t *testing.T) {
 func TestProjectAgentGitIndexWaitsForBriefLiveLock(t *testing.T) {
 	workspace := t.TempDir()
 	testRuntimeGit(t, workspace, "init", "-b", "main")
-	testRuntimeGit(t, workspace, "config", "user.email", "agentflow@test.local")
-	testRuntimeGit(t, workspace, "config", "user.name", "AgentFlow Test")
+	testRuntimeGit(t, workspace, "config", "user.email", "museloop@test.local")
+	testRuntimeGit(t, workspace, "config", "user.name", "MuseLoop Test")
 	if err := os.WriteFile(filepath.Join(workspace, "AGENTS.md"), []byte("instructions\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -1972,8 +1972,8 @@ func TestProjectAgentGitIndexWaitsForBriefLiveLock(t *testing.T) {
 func TestProjectAgentGitIndexLockWaitStopsOnCancel(t *testing.T) {
 	workspace := t.TempDir()
 	testRuntimeGit(t, workspace, "init", "-b", "main")
-	testRuntimeGit(t, workspace, "config", "user.email", "agentflow@test.local")
-	testRuntimeGit(t, workspace, "config", "user.name", "AgentFlow Test")
+	testRuntimeGit(t, workspace, "config", "user.email", "museloop@test.local")
+	testRuntimeGit(t, workspace, "config", "user.name", "MuseLoop Test")
 	if err := os.WriteFile(filepath.Join(workspace, "AGENTS.md"), []byte("instructions\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

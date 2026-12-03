@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 func runnerPreparationFixture(t *testing.T) (*Daemon, domain.RunnerWorkspaceRequest, string) {
@@ -63,7 +63,7 @@ func TestRunnerWorkspacePreparationAndTerminalShareFrozenEnvironment(t *testing.
 	req.PreparationInvocation = &domain.RunnerInvocation{GitHTTPCredentials: map[string]domain.GitHTTPExecutionCredential{
 		"prepare.example.invalid": {Token: "prepare-fixture"},
 	}}
-	req.Workflow.Nodes[0].Script += `; printf '%s' "$AGENTFLOW_GIT_HOSTS" > prepared-git-hosts`
+	req.Workflow.Nodes[0].Script += `; printf '%s' "$MUSELOOP_GIT_HOSTS" > prepared-git-hosts`
 	for i := 0; i < 2; i++ {
 		result := d.readRunnerWorkspace(context.Background(), req)
 		if result.Status != 200 {
@@ -108,7 +108,7 @@ func TestRunnerWorkspacePreparationAndTerminalShareFrozenEnvironment(t *testing.
 	}
 	req.Terminal = &domain.WorkspaceTerminalRequest{
 		Operation: "input", ID: terminal.ID,
-		Data: `printf '%s|%s' "$WORKSPACE_OVERLAY" "$AGENTFLOW_GIT_HOSTS" > terminal-environment` + "\n",
+		Data: `printf '%s|%s' "$WORKSPACE_OVERLAY" "$MUSELOOP_GIT_HOSTS" > terminal-environment` + "\n",
 	}
 	if result := d.readRunnerWorkspace(context.Background(), req); result.Status != 200 {
 		t.Fatalf("input: %+v", result)
@@ -705,7 +705,7 @@ func TestRunnerCheckpointStatusAndRestoreOverEmptyDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := os.MkdirAll(filepath.Join(root, ".agentflow", "hooks"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, ".museloop", "hooks"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	status := d.readRunnerWorkspace(context.Background(), domain.RunnerWorkspaceRequest{

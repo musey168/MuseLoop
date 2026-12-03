@@ -1,11 +1,11 @@
 package runtime
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/managedcli"
 	"context"
 	"errors"
 	"fmt"
+	"museloop/internal/domain"
+	"museloop/internal/managedcli"
 	"os"
 	"path/filepath"
 	goruntime "runtime"
@@ -20,9 +20,9 @@ var defaultSOPNodeStallTimeout = 30 * time.Minute
 
 // SOPNodeStallTimeout returns how long an SOP executor may stay completely
 // silent (no stdout, stderr, or telemetry events) before being terminated as
-// stalled. Set AGENTFLOW_SOP_NODE_STALL_TIMEOUT=0 to disable.
+// stalled. Set MUSELOOP_SOP_NODE_STALL_TIMEOUT=0 to disable.
 func SOPNodeStallTimeout() time.Duration {
-	raw := strings.TrimSpace(os.Getenv("AGENTFLOW_SOP_NODE_STALL_TIMEOUT"))
+	raw := strings.TrimSpace(os.Getenv("MUSELOOP_SOP_NODE_STALL_TIMEOUT"))
 	if raw == "" {
 		return defaultSOPNodeStallTimeout
 	}
@@ -306,7 +306,7 @@ func mockShouldSubmitGate(workspace string, agent domain.AgentDefinition, option
 		// The first call omits the gate file so the engine resumes. That
 		// resume reports the session missing. The following fresh start
 		// finds the marker and submits.
-		marker := filepath.Join(workspace, ".agentflow-mock-lost-session")
+		marker := filepath.Join(workspace, ".museloop-mock-lost-session")
 		if _, err := os.Stat(marker); err != nil {
 			_ = os.MkdirAll(filepath.Dir(marker), 0o700)
 			_ = os.WriteFile(marker, []byte("1"), 0o600)

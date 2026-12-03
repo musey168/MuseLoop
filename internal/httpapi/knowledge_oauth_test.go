@@ -12,7 +12,7 @@ import (
 	"sync"
 	"testing"
 
-	"agentflow/internal/knowledge"
+	"museloop/internal/knowledge"
 
 	"github.com/gin-gonic/gin"
 )
@@ -132,7 +132,7 @@ func TestKnowledgeOAuthDonePageStaysUnderGlobalCSP(t *testing.T) {
 		t.Fatalf("GET done script = %d %q", rec.Code, rec.Header().Get("Content-Type"))
 	}
 	for _, want := range []string{
-		"new BroadcastChannel('agentflow-knowledge-oauth')",
+		"new BroadcastChannel('museloop-knowledge-oauth')",
 		"postMessage({type:'knowledge-oauth-completed'})",
 		"window.close()",
 	} {
@@ -183,7 +183,7 @@ func (f *callbackEchoFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // TestKnowledgeOAuthCallbackLocationIsCodeOnly proves the completion redirect
 // carries only a fixed code, never upstream text or OAuth material.
 func TestKnowledgeOAuthCallbackLocationIsCodeOnly(t *testing.T) {
-	t.Setenv("LOOPFORGE_KNOWLEDGE_OAUTH_INSECURE", "1")
+	t.Setenv("MUSELOOP_KNOWLEDGE_OAUTH_INSECURE", "1")
 	_, handler, _, _ := newKnowledgeTestServer(t)
 
 	fake := &callbackEchoFake{}

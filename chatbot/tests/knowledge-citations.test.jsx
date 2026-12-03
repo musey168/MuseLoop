@@ -17,7 +17,7 @@ import { activityFace, activityTarget } from "../src/activity.js";
 const sampleReads = [
   {
     id: "kr_cat_1",
-    serverId: "agentflow-knowledge",
+    serverId: "museloop-knowledge",
     tool: "list_documents",
     status: "命中",
     evidences: [
@@ -30,7 +30,7 @@ const sampleReads = [
   },
   {
     id: "kr_search_1",
-    serverId: "agentflow-knowledge",
+    serverId: "museloop-knowledge",
     tool: "search_knowledge",
     query: "服务端口",
     status: "命中",
@@ -58,7 +58,7 @@ const sampleReads = [
   },
   {
     id: "kr_read_1",
-    serverId: "agentflow-knowledge",
+    serverId: "museloop-knowledge",
     tool: "read_document",
     query: "wk::doc3",
     status: "命中",
@@ -269,7 +269,7 @@ describe("knowledge citations & two-layer summary", () => {
     const manyReads = [
       {
         id: "kr_many",
-        serverId: "agentflow-knowledge",
+        serverId: "museloop-knowledge",
         tool: "search_knowledge",
         status: "命中",
         cited: false,
@@ -304,7 +304,7 @@ describe("knowledge citations & two-layer summary", () => {
         knowledgeReads={[
           {
             id: "kr_cat_only",
-            serverId: "agentflow-knowledge",
+            serverId: "museloop-knowledge",
             tool: "list_knowledge_bases",
             status: "命中",
           },
@@ -396,7 +396,7 @@ describe("knowledge citations & two-layer summary", () => {
     const fileNameSummary = buildKnowledgeSummary([
       {
         id: "r_fn_1",
-        serverId: "agentflow-knowledge",
+        serverId: "museloop-knowledge",
         tool: "read_document",
         status: "hit",
         evidences: [
@@ -412,7 +412,7 @@ describe("knowledge citations & two-layer summary", () => {
     const dedupReads = [
       {
         id: "r_s",
-        serverId: "agentflow-knowledge",
+        serverId: "museloop-knowledge",
         tool: "search_knowledge",
         status: "hit",
         evidences: [
@@ -422,7 +422,7 @@ describe("knowledge citations & two-layer summary", () => {
       },
       {
         id: "r_r",
-        serverId: "agentflow-knowledge",
+        serverId: "museloop-knowledge",
         tool: "read_document",
         status: "hit",
         evidences: [
@@ -491,7 +491,7 @@ describe("knowledge citations & two-layer summary", () => {
           {
             id: "kr_s",
             attempt: 1,
-            serverId: "agentflow-knowledge",
+            serverId: "museloop-knowledge",
             tool: "search_knowledge",
             status: "命中",
             cited: true,
@@ -562,7 +562,7 @@ describe("knowledge citations & two-layer summary", () => {
               {
                 id: "kr_live",
                 attempt: 1,
-                serverId: "agentflow-knowledge",
+                serverId: "museloop-knowledge",
                 tool: "search_knowledge",
                 status: "hit",
                 evidences: [

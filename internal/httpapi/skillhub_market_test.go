@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 // fakeSkillhub mimics the SkillHub Open API. Downloads and single files

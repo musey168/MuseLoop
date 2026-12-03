@@ -12,7 +12,7 @@ import (
 )
 
 func TestLoadWorkbenchAttachmentRejectsInvalidIDs(t *testing.T) {
-	t.Setenv("AGENTFLOW_ASSISTANT_SESSION_DIR", t.TempDir())
+	t.Setenv("MUSELOOP_ASSISTANT_SESSION_DIR", t.TempDir())
 	for _, id := range []string{
 		"", "../" + strings.Repeat("a", 29), "/" + strings.Repeat("a", 31),
 		`..\` + strings.Repeat("a", 29), strings.Repeat("g", 32),

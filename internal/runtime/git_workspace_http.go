@@ -9,15 +9,15 @@ import (
 	"strings"
 	"syscall"
 
-	"agentflow/internal/gitwork"
+	"museloop/internal/gitwork"
 )
 
 const (
 	workspaceGitHTTPBin          = "http-bin"
 	workspaceGitDistribution     = "distribution"
-	workspaceGitBinsEnv          = "AGENTFLOW_WORKSPACE_GIT_BINS"
-	workspaceGitHTTPOriginEnv    = "AGENTFLOW_GIT_HTTP_ORIGIN"
-	workspaceGitHTTPSystemGitEnv = "AGENTFLOW_GIT_HTTP_SYSTEM_GIT"
+	workspaceGitBinsEnv          = "MUSELOOP_WORKSPACE_GIT_BINS"
+	workspaceGitHTTPOriginEnv    = "MUSELOOP_GIT_HTTP_ORIGIN"
+	workspaceGitHTTPSystemGitEnv = "MUSELOOP_GIT_HTTP_SYSTEM_GIT"
 )
 
 // Git invokes git-remote-http with the effective URL, after resolving remotes

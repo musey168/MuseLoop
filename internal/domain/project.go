@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/config"
+	"museloop/internal/config"
 )
 
 type Project struct {

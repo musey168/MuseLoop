@@ -10,11 +10,11 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func TestNormalizeIssueBaseBranch(t *testing.T) {
@@ -190,7 +190,7 @@ func TestDispatchCustomBaseBranchSkipsScheduledIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(st.Close)
-	if err := st.PutRepository(domain.Repository{ID: "dispatch-branch-repo", ProjectID: "platform", Name: "Repo", DefaultBranch: "master", IntegrateBranch: "agentflow/integration"}); err != nil {
+	if err := st.PutRepository(domain.Repository{ID: "dispatch-branch-repo", ProjectID: "platform", Name: "Repo", DefaultBranch: "master", IntegrateBranch: "museloop/integration"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.PutWorkflow(domain.WorkflowDefinition{ID: "branch-flow", Name: "Branch flow", SandboxProfileID: "test-native", Nodes: []domain.WorkflowNode{{ID: "approval", Name: "Approval", Type: "approval"}}}); err != nil {
@@ -335,7 +335,7 @@ func TestIssueRejectsExplicitSharedWorkBranchesAndNormalizesLegacyEdits(t *testi
 		t.Fatal(err)
 	}
 	t.Cleanup(st.Close)
-	repository := domain.Repository{ID: "shared-branch-repo", ProjectID: "platform", Name: "Repo", DefaultBranch: "release/main", IntegrateBranch: "agentflow/integration"}
+	repository := domain.Repository{ID: "shared-branch-repo", ProjectID: "platform", Name: "Repo", DefaultBranch: "release/main", IntegrateBranch: "museloop/integration"}
 	if err := st.PutRepository(repository); err != nil {
 		t.Fatal(err)
 	}

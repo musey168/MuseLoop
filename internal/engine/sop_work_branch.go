@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/repo"
 )
 
 // SOPWorkBranchRequest contains the task and the repository's naming
@@ -134,7 +134,7 @@ func validateSOPWorkBranch(branch string, repository domain.RepositoryContext, d
 		return fmt.Errorf("请提供合法的 Git 分支名")
 	}
 	repository.WorkBranch = branch
-	if !existingDevelopmentBranch(repository) || branch == "agentflow-base" ||
+	if !existingDevelopmentBranch(repository) || branch == "museloop-base" ||
 		domain.SameGitBranch(branch, definition.DefaultBranch) || domain.SameGitBranch(branch, definition.IntegrateBranch) {
 		return fmt.Errorf("分支名与主分支、集成分支或工作区基线冲突")
 	}

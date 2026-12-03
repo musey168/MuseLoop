@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
 )
 
 // startPoolRunner registers a platform runner (bootstrap token, no owner)

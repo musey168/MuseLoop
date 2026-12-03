@@ -21,7 +21,7 @@ describe("code block reference parsing and syntax highlighting", () => {
       ),
     ).toBe("LoopForge/internal/domain/assistant.go");
     expect(
-      cleanCodeFilePath("/root/.agentflow/assistant/9101/ws/src/main.go"),
+      cleanCodeFilePath("/root/.museloop/assistant/9101/ws/src/main.go"),
     ).toBe("src/main.go");
     expect(
       cleanCodeFilePath("/data/runner/workspaces/run-123/web/app.js"),
@@ -121,12 +121,12 @@ describe("code block reference parsing and syntax highlighting", () => {
     expect(
       parseCodeBlockMeta(
         "python",
-        "/root/.agentflow/assistant/9101/ws/textkit/numbers.py:1-5",
+        "/root/.museloop/assistant/9101/ws/textkit/numbers.py:1-5",
       ),
     ).toMatchObject({
       language: "python",
       filePath: "textkit/numbers.py",
-      rawPath: "/root/.agentflow/assistant/9101/ws/textkit/numbers.py",
+      rawPath: "/root/.museloop/assistant/9101/ws/textkit/numbers.py",
       startLine: 1,
       endLine: 5,
     });

@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func TestScheduleJobUsesSaversDefaultRunnerLogin(t *testing.T) {
@@ -27,8 +27,8 @@ func TestScheduleJobUsesSaversDefaultRunnerLogin(t *testing.T) {
 
 func testScheduleJobUsesSaversDefaultRunnerLogin(t *testing.T, cliEngine string) {
 	t.Setenv("TMPDIR", t.TempDir())
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "schedule-runner-login-test")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "schedule-runner-login-test")
 	h, owner := workbenchFixture(t)
 	st := h.repo
 	if err := st.PutUser(domain.User{LoginName: "schedule-runner-saver"}); err != nil {

@@ -4,9 +4,9 @@ import (
 	"errors"
 	"time"
 
-	"agentflow/internal/apperr"
-	"agentflow/internal/domain"
 	"gorm.io/gorm"
+	"museloop/internal/apperr"
+	"museloop/internal/domain"
 )
 
 // ---------- Project join requests ----------

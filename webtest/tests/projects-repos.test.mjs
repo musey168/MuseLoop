@@ -442,7 +442,7 @@ test('project owner deletes a project from its danger zone and the list moves on
   assert.ok(app.router.calls.some(c => c.method === 'DELETE' && c.path === '/api/projects/okr-system'));
   assert.equal(app.evaluate(`state.data.projects.some(p=>p.id==='okr-system')`), false);
   assert.notEqual(app.evaluate(`state.projectFilter`), 'okr-system');
-  assert.equal(app.evaluate(`localStorage.getItem('agentflow.activeProject')`), app.evaluate(`state.projectFilter`));
+  assert.equal(app.evaluate(`localStorage.getItem('museloop.activeProject')`), app.evaluate(`state.projectFilter`));
   assert.equal(app.evaluate(`state.projectAdminDetailId||''`), '');
 });
 

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // Element inspection for the panel's pick mode on the Agent browser
@@ -129,8 +129,8 @@ const inspectScript = `(function (fx, fy, detail) {
     if (!v || /^(none|normal|auto|0px|0px none.*|rgba\(0, 0, 0, 0\))$/.test(v) || defaults[k] === v) return;
     styles[k] = v;
   });
-  // Snapshot refs (data-agentflow-ref) mean nothing outside their snapshot.
-  var html = (el.outerHTML || "").replace(/ data-agentflow-ref="[^"]*"/g, ""), found = component();
+  // Snapshot refs (data-museloop-ref) mean nothing outside their snapshot.
+  var html = (el.outerHTML || "").replace(/ data-museloop-ref="[^"]*"/g, ""), found = component();
   out.element = {
     url: location.href,
     title: clip(document.title, 120),

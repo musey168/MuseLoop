@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestRunnerAlignOutcomeCleanMerge(t *testing.T) {
@@ -55,13 +55,13 @@ func TestRunnerAlignOutcomeConflict(t *testing.T) {
 		Status: domain.RunnerTaskSuccess,
 		Result: `{"head":"abc","conflicts":["a.go","b.go"],"blocks":[{"file":"a.go","ours":"x","theirs":"y"}]}`,
 	}
-	err := runnerAlignOutcome(final, "agentflow/integrate", "main")
+	err := runnerAlignOutcome(final, "museloop/integrate", "main")
 	var conflict *AlignConflictError
 	if !errors.As(err, &conflict) {
 		t.Fatalf("err = %v, want *AlignConflictError", err)
 	}
 	want := &AlignConflictError{
-		Integrate: "agentflow/integrate",
+		Integrate: "museloop/integrate",
 		Default:   "main",
 		Files:     []string{"a.go", "b.go"},
 		Blocks:    []domain.ConflictBlock{{File: "a.go", Ours: "x", Theirs: "y"}},

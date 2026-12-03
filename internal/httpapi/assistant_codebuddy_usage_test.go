@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 func codeBuddyUsageInvocation(t *testing.T, root, session string, resume bool, frames string, processErr error) []domain.TokenUsage {

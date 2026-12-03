@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 // workflowRowExists reports whether the physical workflows table holds the
@@ -663,8 +663,8 @@ func TestGenericTemplateCloneThenEditIsAllowed(t *testing.T) {
 }
 
 func TestPlatformAdminCanEditGenericTemplate(t *testing.T) {
-	t.Setenv("AGENTFLOW_PLATFORM_ADMINS", "example-admin")
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "generic-admin-session-secret")
+	t.Setenv("MUSELOOP_PLATFORM_ADMINS", "example-admin")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "generic-admin-session-secret")
 	h, s := newGenericTemplateServer(t)
 	if err := s.PutUser(domain.User{LoginName: "example-admin", ChineseName: "Robert"}); err != nil {
 		t.Fatal(err)
@@ -702,8 +702,8 @@ func TestPlatformAdminCanEditGenericTemplate(t *testing.T) {
 }
 
 func TestGenericTemplateAgentsAreNotTheCurrentProjectCatalog(t *testing.T) {
-	t.Setenv("AGENTFLOW_PLATFORM_ADMINS", "example-admin")
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "generic-admin-session-secret")
+	t.Setenv("MUSELOOP_PLATFORM_ADMINS", "example-admin")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "generic-admin-session-secret")
 	h, s := newGenericTemplateServer(t)
 	if err := s.PutUser(domain.User{LoginName: "example-admin", ChineseName: "Robert"}); err != nil {
 		t.Fatal(err)
@@ -745,8 +745,8 @@ func TestGenericTemplateAgentsAreNotTheCurrentProjectCatalog(t *testing.T) {
 }
 
 func TestPlatformAdminsAPIIsConfigurable(t *testing.T) {
-	t.Setenv("AGENTFLOW_PLATFORM_ADMINS", "example-admin")
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "generic-admin-session-secret")
+	t.Setenv("MUSELOOP_PLATFORM_ADMINS", "example-admin")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "generic-admin-session-secret")
 	h, s := newGenericTemplateServer(t)
 	if err := s.PutUser(domain.User{LoginName: "example-admin", ChineseName: "Robert"}); err != nil {
 		t.Fatal(err)

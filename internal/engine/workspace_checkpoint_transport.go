@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 // A missing/mismatched service credential is not a model or node failure.
@@ -65,12 +65,12 @@ func (e *Engine) requestWorkspaceCheckpoint(ctx context.Context, run domain.Run,
 	}
 	operation := workspaceOperationLabel(request.Operation)
 	if token == "" {
-		return domain.RunnerWorkspaceResponse{}, fmt.Errorf("%w：无法%s；请为 API 和 Worker 配置相同的 AGENTFLOW_CONTROL_TOKEN", ErrWorkspaceControlConfiguration, operation)
+		return domain.RunnerWorkspaceResponse{}, fmt.Errorf("%w：无法%s；请为 API 和 Worker 配置相同的 MUSELOOP_CONTROL_TOKEN", ErrWorkspaceControlConfiguration, operation)
 	}
 	if base == "" {
-		hint := "工作区所属 Worker 未公布有效的 AGENTFLOW_CONTROL_URL"
+		hint := "工作区所属 Worker 未公布有效的 MUSELOOP_CONTROL_URL"
 		if e.defaultExecutionRunner(run) != "" {
-			hint = "Worker 未配置内部 API 地址 AGENTFLOW_API_URL"
+			hint = "Worker 未配置内部 API 地址 MUSELOOP_API_URL"
 		}
 		return domain.RunnerWorkspaceResponse{}, fmt.Errorf("%w：无法%s；%s", ErrWorkspaceControlConfiguration, operation, hint)
 	}
@@ -103,7 +103,7 @@ func postWorkspaceRequest(ctx context.Context, base, token string, request domai
 			return domain.RunnerWorkspaceResponse{Status: 400, Error: "unsupported workspace operation"}, nil
 		}
 		if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
-			return result, fmt.Errorf("%w：%s认证失败（HTTP %d）；请核对 API/Worker 的 AGENTFLOW_CONTROL_TOKEN 和内部 API 地址", ErrWorkspaceControlConfiguration, operation, response.StatusCode)
+			return result, fmt.Errorf("%w：%s认证失败（HTTP %d）；请核对 API/Worker 的 MUSELOOP_CONTROL_TOKEN 和内部 API 地址", ErrWorkspaceControlConfiguration, operation, response.StatusCode)
 		}
 		return result, fmt.Errorf("%s失败：工作区控制服务返回 HTTP %d", operation, response.StatusCode)
 	}

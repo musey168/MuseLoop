@@ -1,11 +1,11 @@
 package httpapi
 
 import (
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"errors"
 	"fmt"
 	"log"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 	"net/http"
 	"net/url"
 	"os"
@@ -24,7 +24,7 @@ var (
 // signupEnabled reports whether visitors may create accounts after the first
 // administrator exists. Defaults to on; public deployments should disable it.
 func signupEnabled() bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("AGENTFLOW_ALLOW_SIGNUP"))) {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("MUSELOOP_ALLOW_SIGNUP"))) {
 	case "0", "false", "no", "off":
 		return false
 	}

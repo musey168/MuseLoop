@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestHandleClaudeStreamMissingResultDoesNotMarkFailed(t *testing.T) {
@@ -96,7 +96,7 @@ func TestVisibleOutputPreservesPreGateCitedReportOverShortClosing(t *testing.T) 
 	adapter.handleClaudeStream(map[string]any{"type": "assistant", "message": map[string]any{
 		"role": "assistant",
 		"content": []any{
-			map[string]any{"type": "tool_use", "id": "gate-1", "name": "mcp__agentflow-gate__submit_gate_result", "input": map[string]any{"decision": "pass", "reason": "ok"}},
+			map[string]any{"type": "tool_use", "id": "gate-1", "name": "mcp__museloop-gate__submit_gate_result", "input": map[string]any{"decision": "pass", "reason": "ok"}},
 		},
 	}})
 	adapter.handleClaudeStream(map[string]any{"type": "assistant", "message": map[string]any{

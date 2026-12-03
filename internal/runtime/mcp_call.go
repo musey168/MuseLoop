@@ -15,13 +15,13 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/mcpclient"
+	"museloop/internal/domain"
+	"museloop/internal/mcpclient"
 )
 
 const (
-	mcpCallConfigEnv = "AGENTFLOW_MCP_CONFIG"
-	mcpCallBinEnv    = "AGENTFLOW_BIN"
+	mcpCallConfigEnv = "MUSELOOP_MCP_CONFIG"
+	mcpCallBinEnv    = "MUSELOOP_BIN"
 )
 
 type mcpCallConfigFile struct {
@@ -46,10 +46,10 @@ type mcpCallServer struct {
 }
 
 func mcpCallHostDir(workspace string) string {
-	return filepath.Join(workspace, ".agentflow", "runtime")
+	return filepath.Join(workspace, ".museloop", "runtime")
 }
 
-// PrepareMCPCall writes the script-node helper (`agentflow mcp call`) and bound
+// PrepareMCPCall writes the script-node helper (`museloop mcp call`) and bound
 // MCP server list into the workspace. Tokens stay in a 0600 file; they are not
 // exported as environment variables.
 func PrepareMCPCall(ctx context.Context, sandbox Sandbox, workspace string, servers []domain.MCPServerDefinition) (map[string]string, error) {
@@ -74,11 +74,11 @@ func PrepareMCPCall(ctx context.Context, sandbox Sandbox, workspace string, serv
 	if err := writeManagedFile(workspace, configHost, raw, 0o600); err != nil {
 		return nil, fmt.Errorf("write mcp call config: %w", err)
 	}
-	helperHost := filepath.Join(hostBin, "agentflow-helper")
+	helperHost := filepath.Join(hostBin, "museloop-helper")
 	if err := installMCPCallHelper(workspace, helperHost); err != nil {
 		return nil, err
 	}
-	wrapperHost := filepath.Join(hostBin, "agentflow")
+	wrapperHost := filepath.Join(hostBin, "museloop")
 	self, _ := os.Executable()
 	if err := writeManagedFile(workspace, wrapperHost, []byte(mcpCallWrapperScript(helperHost, strings.TrimSpace(self))), 0o700); err != nil {
 		return nil, fmt.Errorf("write mcp call wrapper: %w", err)
@@ -140,7 +140,7 @@ func mcpCallWrapperScript(helperPath, fallback string) string {
 		b.WriteString("  exec " + shellSingleQuote(fallback) + " \"$@\"\n")
 		b.WriteString("fi\n")
 	}
-	b.WriteString("echo \"agentflow: mcp helper is not available in this sandbox\" >&2\n")
+	b.WriteString("echo \"museloop: mcp helper is not available in this sandbox\" >&2\n")
 	b.WriteString("exit 127\n")
 	return b.String()
 }
@@ -234,22 +234,22 @@ func sandboxIsolatesProcess(sb Sandbox) bool {
 	}
 }
 
-const localMCPCallPreamble = `agentflow() {
-  if [ -z "${AGENTFLOW_BIN-}" ] || [ ! -x "$AGENTFLOW_BIN" ]; then
-    echo "agentflow: mcp helper is not available in this sandbox" >&2
+const localMCPCallPreamble = `museloop() {
+  if [ -z "${MUSELOOP_BIN-}" ] || [ ! -x "$MUSELOOP_BIN" ]; then
+    echo "museloop: mcp helper is not available in this sandbox" >&2
     return 127
   fi
-  command "$AGENTFLOW_BIN" "$@"
+  command "$MUSELOOP_BIN" "$@"
 }
 `
 
-const isolatedMCPCallPreamble = `if [ -n "${AGENTFLOW_BIN-}" ] && [ -x "$AGENTFLOW_BIN" ]; then
-  PATH="$(dirname "$AGENTFLOW_BIN"):$PATH"
+const isolatedMCPCallPreamble = `if [ -n "${MUSELOOP_BIN-}" ] && [ -x "$MUSELOOP_BIN" ]; then
+  PATH="$(dirname "$MUSELOOP_BIN"):$PATH"
   export PATH
 fi
 `
 
-// BindMCPCallArgv points script/gate shells at the workspace `agentflow` bin.
+// BindMCPCallArgv points script/gate shells at the workspace `museloop` bin.
 // Isolated sandboxes prepend that directory after login-shell PATH reset.
 // Local unisolated processes never rewrite PATH (the user's execution machine
 // would inherit it); they get a shell function instead.
@@ -296,7 +296,7 @@ func wrapIsolatedMCPCallExec(argv []string) []string {
 	return append([]string{"sh", "-c", isolatedMCPCallPreamble + `exec "$0" "$@"`}, argv...)
 }
 
-// ScriptMCPEnvironment materializes agentflow mcp call and returns AGENTFLOW_BIN
+// ScriptMCPEnvironment materializes museloop mcp call and returns MUSELOOP_BIN
 // plus the config path. It does not rewrite PATH for local/unisolated processes.
 func ScriptMCPEnvironment(ctx context.Context, sandbox Sandbox, workspace string, servers []domain.MCPServerDefinition) (map[string]string, error) {
 	env := map[string]string{}
@@ -309,7 +309,7 @@ func ScriptMCPEnvironment(ctx context.Context, sandbox Sandbox, workspace string
 func loadMCPCallConfig() (mcpCallConfigFile, error) {
 	path := strings.TrimSpace(os.Getenv(mcpCallConfigEnv))
 	if path == "" {
-		return mcpCallConfigFile{}, fmt.Errorf("未注入 MCP：agentflow mcp call 只在脚本、门禁或 Hook 里可用")
+		return mcpCallConfigFile{}, fmt.Errorf("未注入 MCP：museloop mcp call 只在脚本、门禁或 Hook 里可用")
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -368,7 +368,7 @@ func authorizationHeader(headers map[string]string) string {
 	return ""
 }
 
-// RunMCPCallCLI handles `agentflow mcp …` (and the same argv on agentflow-runner).
+// RunMCPCallCLI handles `museloop mcp …` (and the same argv on museloop-runner).
 // It returns false when the process should continue with its normal entrypoint.
 func RunMCPCallCLI(args []string) bool {
 	if len(args) == 0 || args[0] != "mcp" {
@@ -409,9 +409,9 @@ func mcpCallMain(args []string) int {
 }
 
 const mcpCallUsage = `用法:
-  agentflow mcp call <server> <tool> [json-args]
-  agentflow mcp tools <server>
-  agentflow mcp list`
+  museloop mcp call <server> <tool> [json-args]
+  museloop mcp tools <server>
+  museloop mcp list`
 
 func mcpCallInvoke(args []string) error {
 	if len(args) < 2 {
@@ -627,7 +627,7 @@ func runStdioMCP(server mcpCallServer, method string, params any) (json.RawMessa
 	}()
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 64<<10), 4<<20)
-	if err := writeStdioRPC(stdin, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": map[string]any{"protocolVersion": "2024-11-05", "capabilities": map[string]any{}, "clientInfo": map[string]any{"name": "agentflow-script", "version": "1"}}}); err != nil {
+	if err := writeStdioRPC(stdin, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": map[string]any{"protocolVersion": "2024-11-05", "capabilities": map[string]any{}, "clientInfo": map[string]any{"name": "museloop-script", "version": "1"}}}); err != nil {
 		return nil, err
 	}
 	if _, err := readStdioRPCResult(ctx, scanner, &stderr, 1); err != nil {

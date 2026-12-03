@@ -190,7 +190,7 @@ SET s.payload = JSON_SET(s.payload, '$.environment', JSON_MERGE_PATCH(
       COLUMNS (variable_name TEXT PATH '$')) vars
     WHERE BINARY vars.variable_name <> 'PATH'
       AND NOT REGEXP_LIKE(JSON_UNQUOTE(JSON_EXTRACT(e.payload, CONCAT('$.variables.', JSON_QUOTE(vars.variable_name)))),
-        '[$](PREFIX|AGENTFLOW_ENVIRONMENT_ROOT|[{](PREFIX|AGENTFLOW_ENVIRONMENT_ROOT)[}])', 'c')
+        '[$](PREFIX|MUSELOOP_ENVIRONMENT_ROOT|[{](PREFIX|MUSELOOP_ENVIRONMENT_ROOT)[}])', 'c')
   ), JSON_OBJECT()),
   IF(JSON_TYPE(JSON_EXTRACT(s.payload, '$.environment')) = 'OBJECT',
     JSON_EXTRACT(s.payload, '$.environment'), JSON_OBJECT())))

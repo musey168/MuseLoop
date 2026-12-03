@@ -1,7 +1,6 @@
 package notification
 
 import (
-	"agentflow/internal/domain"
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -11,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"museloop/internal/domain"
 	"net/http"
 	"os"
 	"os/exec"
@@ -118,7 +118,7 @@ func (p *CLIProvider) token(ctx context.Context, botID, secret string) (string, 
 func (p *CLIProvider) call(ctx context.Context, botID, secret string, args ...string) (json.RawMessage, error) {
 	ctx, cancel := context.WithTimeout(ctx, 50*time.Second)
 	defer cancel()
-	dir, err := os.MkdirTemp("", "agentflow-wecom-")
+	dir, err := os.MkdirTemp("", "museloop-wecom-")
 	if err != nil {
 		return nil, errors.New("通知临时目录不可用")
 	}

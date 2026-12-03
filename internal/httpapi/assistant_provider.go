@@ -13,8 +13,8 @@ import (
 	"strconv"
 	"strings"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/runtime"
 )
 
 func assistantExecutor(id string) string {
@@ -70,7 +70,7 @@ func assistantProviderCredentials(user domain.User) runtime.RunCredentials {
 const assistantCodexGuard = `import json,sys
 event=json.load(sys.stdin)
 name=event.get("tool_name", "")
-if not name.startswith("mcp__agentflow_session__"):
+if not name.startswith("mcp__museloop_session__"):
     print(json.dumps({"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Use the LoopForge session MCP tools; native tools are disabled in Main Bot."}}))
     sys.exit(2)
 `
@@ -116,7 +116,7 @@ func prepareAlternateAssistantCommand(ctx context.Context, req assistantCLIReque
 			return runtime.CommandSpec{}, err
 		}
 		// The bearer URL stays in a mode-0600 file, never in process arguments.
-		text := "[mcp_servers.agentflow_session]\nurl=" + strconv.Quote(server.URL) + "\nrequired=true\ndefault_tools_approval_mode=\"approve\"\n"
+		text := "[mcp_servers.museloop_session]\nurl=" + strconv.Quote(server.URL) + "\nrequired=true\ndefault_tools_approval_mode=\"approve\"\n"
 		if err = os.MkdirAll(filepath.Join(dir, ".codex"), 0700); err != nil {
 			return runtime.CommandSpec{}, err
 		}
@@ -129,7 +129,7 @@ func prepareAlternateAssistantCommand(ctx context.Context, req assistantCLIReque
 		}
 		args = append(args, "-c", "features.hooks=true", "--dangerously-bypass-hook-trust", "-c", "hooks.PreToolUse=[{hooks=[{type=\"command\",command="+strconv.Quote("python3 '"+strings.ReplaceAll(guard, "'", "'\\''")+"'")+",timeout=5}]}]")
 	} else {
-		args = []string{"-p", "--bare", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--max-turns", nativeAssistantUnlimitedTurns, "--system-prompt", sys, "--tools", "", "--mcp-config", req.MCPConfig, "--strict-mcp-config", "--setting-sources", "", "--permission-mode", "dontAsk", "--allowedTools", "mcp__agentflow_session__*", "--no-session-persistence"}
+		args = []string{"-p", "--bare", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--max-turns", nativeAssistantUnlimitedTurns, "--system-prompt", sys, "--tools", "", "--mcp-config", req.MCPConfig, "--strict-mcp-config", "--setting-sources", "", "--permission-mode", "dontAsk", "--allowedTools", "mcp__museloop_session__*", "--no-session-persistence"}
 	}
 	if req.Model != "" && req.Model != "default" {
 		args = append(args, "--model", req.Model)

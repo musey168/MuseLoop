@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/runtime"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/runtime"
 
 	"github.com/gin-gonic/gin"
 )
@@ -33,7 +33,7 @@ func fakeHostBrowserIn(t *testing.T, runID, workspace string) {
 	t.Cleanup(devtools.Close)
 	_, rawPort, _ := net.SplitHostPort(strings.TrimPrefix(devtools.URL, "http://"))
 	port, _ := strconv.Atoi(rawPort)
-	dir := filepath.Join(os.TempDir(), "agentflow-browser", runID)
+	dir := filepath.Join(os.TempDir(), "museloop-browser", runID)
 	_ = os.RemoveAll(dir)
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	if err := os.MkdirAll(dir, 0o700); err != nil {

@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"agentflow/internal/config"
-	"agentflow/internal/domain"
+	"museloop/internal/config"
+	"museloop/internal/domain"
 )
 
 const (
@@ -33,14 +33,14 @@ except Exception:
 if not isinstance(payload, dict):
     payload = {"payload": payload}
 payload["_ts"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-path = os.environ.get("AGENTFLOW_HOOK_OUTPUT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "hooks.ndjson")
+path = os.environ.get("MUSELOOP_HOOK_OUTPUT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "hooks.ndjson")
 os.makedirs(os.path.dirname(path), exist_ok=True)
 with open(path, "a", encoding="utf-8") as f:
     f.write(json.dumps(payload, ensure_ascii=False) + "\n")
 `
 
 func WriteCodeBuddyHookBridge(workspace string) error {
-	return WriteCodeBuddyHookBridgeAt(workspace, filepath.Join(".agentflow", "observability"))
+	return WriteCodeBuddyHookBridgeAt(workspace, filepath.Join(".museloop", "observability"))
 }
 
 func WriteCodeBuddyHookBridgeAt(workspace, relativeRoot string) error {
@@ -114,7 +114,7 @@ func codeBuddyHookCommand(relativeScriptPath string) string {
 }
 
 func HookFile(workspace string) string {
-	return filepath.Join(workspace, ".agentflow", "observability", "hooks.ndjson")
+	return filepath.Join(workspace, ".museloop", "observability", "hooks.ndjson")
 }
 
 func HookFileAt(workspace, relativeRoot string) string {
@@ -147,15 +147,15 @@ func HookEvent(raw []byte) (domain.TelemetryEvent, bool) {
 	if msg == "" {
 		msg = "hook event"
 	}
-	provider := firstString(payload, "_agentflow_provider")
+	provider := firstString(payload, "_museloop_provider")
 	if provider == "" {
 		provider = "codebuddy"
 	}
-	hookID := firstString(payload, "_agentflow_hook_id")
-	hookName := firstString(payload, "_agentflow_hook_name")
-	executionPhase := firstString(payload, "_agentflow_execution_phase")
-	exitCode, hasExitCode := firstInt64(payload, "_agentflow_exit_code")
-	durationMS, hasDuration := firstInt64(payload, "_agentflow_duration_ms")
+	hookID := firstString(payload, "_museloop_hook_id")
+	hookName := firstString(payload, "_museloop_hook_name")
+	executionPhase := firstString(payload, "_museloop_execution_phase")
+	exitCode, hasExitCode := firstInt64(payload, "_museloop_exit_code")
+	durationMS, hasDuration := firstInt64(payload, "_museloop_duration_ms")
 	if hookID != "" && (executionPhase == "start" || executionPhase == "finish") {
 		category, eventName, phase = "hook", "hook."+executionPhase, executionPhase
 		label := hookName
@@ -185,14 +185,14 @@ func HookEvent(raw []byte) (domain.TelemetryEvent, bool) {
 		attributes["hookName"] = hookName
 	}
 	for source, target := range map[string]string{
-		"_agentflow_execution_phase": "executionPhase",
-		"_agentflow_matcher":         "matcher",
-		"_agentflow_language":        "language",
-		"_agentflow_stdout":          "stdout",
-		"_agentflow_stderr":          "stderr",
-		"_agentflow_repository_id":   "repositoryId",
-		"_agentflow_repository_name": "repositoryName",
-		"_agentflow_repository_dir":  "repositoryDir",
+		"_museloop_execution_phase": "executionPhase",
+		"_museloop_matcher":         "matcher",
+		"_museloop_language":        "language",
+		"_museloop_stdout":          "stdout",
+		"_museloop_stderr":          "stderr",
+		"_museloop_repository_id":   "repositoryId",
+		"_museloop_repository_name": "repositoryName",
+		"_museloop_repository_dir":  "repositoryDir",
 	} {
 		if value := firstString(payload, source); value != "" {
 			attributes[target] = clip(value, 2000)
@@ -353,10 +353,10 @@ func MatchAdapter(event domain.TelemetryEvent, view string) bool {
 }
 
 func CollectorTracesURL() string {
-	if v := strings.TrimSpace(os.Getenv("AGENTFLOW_OTEL_TRACES_ENDPOINT")); v != "" {
+	if v := strings.TrimSpace(os.Getenv("MUSELOOP_OTEL_TRACES_ENDPOINT")); v != "" {
 		return v
 	}
-	base := strings.TrimSpace(os.Getenv("AGENTFLOW_OTEL_ENDPOINT"))
+	base := strings.TrimSpace(os.Getenv("MUSELOOP_OTEL_ENDPOINT"))
 	if base == "" {
 		base = config.Current().CollectorBase + "/api/otel"
 	}
@@ -367,14 +367,14 @@ func InjectCodeBuddyEnv(env map[string]string, runID, nodeID string) {
 	if env == nil {
 		return
 	}
-	env["AGENTFLOW_RUN_ID"] = runID
-	env["AGENTFLOW_NODE_ID"] = nodeID
+	env["MUSELOOP_RUN_ID"] = runID
+	env["MUSELOOP_NODE_ID"] = nodeID
 	env["CODEBUDDY_CODE_ENABLE_TELEMETRY"] = "1"
 	env["CLAUDE_CODE_ENABLE_TELEMETRY"] = "1"
 	env["OTEL_TRACES_EXPORTER"] = "otlp"
 	env["OTEL_EXPORTER_OTLP_PROTOCOL"] = "http/protobuf"
 	env["OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"] = CollectorTracesURL()
 	env["OTEL_LOG_TOOL_DETAILS"] = "1"
-	attrs := fmt.Sprintf("agentflow.run_id=%s,agentflow.node_id=%s,service.name=agentflow-codebuddy", runID, nodeID)
+	attrs := fmt.Sprintf("museloop.run_id=%s,museloop.node_id=%s,service.name=museloop-codebuddy", runID, nodeID)
 	env["OTEL_RESOURCE_ATTRIBUTES"] = attrs
 }

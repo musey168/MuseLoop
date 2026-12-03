@@ -1,9 +1,9 @@
 package repo
 
 import (
-	"agentflow/internal/domain"
 	"errors"
 	"github.com/go-sql-driver/mysql"
+	"museloop/internal/domain"
 	"os"
 	"strings"
 	"testing"
@@ -12,7 +12,7 @@ import (
 // This DSN must point to a disposable local MySQL database: the test changes
 // this table's charset to reproduce an existing utf8mb3 deployment.
 func TestBotCharsetMySQLMigration(t *testing.T) {
-	dsn := os.Getenv("AGENTFLOW_BOT_CHARSET_TEST_DSN")
+	dsn := os.Getenv("MUSELOOP_BOT_CHARSET_TEST_DSN")
 	if dsn == "" {
 		t.Skip("disposable local Docker MySQL only")
 	}

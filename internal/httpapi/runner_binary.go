@@ -21,23 +21,23 @@ import (
 // toolchain or module registry: the copied command simply downloads the
 // build for the target OS/arch. Source of the binary, in priority order:
 //
-//  1. AGENTFLOW_RUNNER_BINARY — a prebuilt binary path. The path may contain
+//  1. MUSELOOP_RUNNER_BINARY — a prebuilt binary path. The path may contain
 //     {os} and {arch} placeholders for production multi-platform bundles.
-//  2. AGENTFLOW_SOURCE_ROOT, or the server working directory — a source
-//     checkout; the handler builds ./cmd/agentflow-runner on demand with
+//  2. MUSELOOP_SOURCE_ROOT, or the server working directory — a source
+//     checkout; the handler builds ./cmd/museloop-runner on demand with
 //     GOOS/GOARCH from the request and caches the artifact.
 var runnerBinaryMu sync.Mutex
 
-// 路由: g.GET("/deploy/agentflow-runner", serveRunnerBinary)
+// 路由: g.GET("/deploy/museloop-runner", serveRunnerBinary)
 //
-//	g.GET("/runners/agentflow-runner", serveRunnerBinary)
+//	g.GET("/runners/museloop-runner", serveRunnerBinary)
 func serveRunnerBinary(c *gin.Context) {
 	targetOS, targetArch, ok := binaryDownloadPlatform(c)
 	if !ok {
 		return
 	}
 
-	if pattern := strings.TrimSpace(os.Getenv("AGENTFLOW_RUNNER_BINARY")); pattern != "" {
+	if pattern := strings.TrimSpace(os.Getenv("MUSELOOP_RUNNER_BINARY")); pattern != "" {
 		path := strings.ReplaceAll(strings.ReplaceAll(pattern, "{os}", targetOS), "{arch}", targetArch)
 		info, err := os.Stat(path)
 		if err != nil || info.IsDir() || info.Size() == 0 {
@@ -52,7 +52,7 @@ func serveRunnerBinary(c *gin.Context) {
 	defer runnerBinaryMu.Unlock()
 	root := runnerSourceRoot()
 	if root == "" {
-		c.JSON(http.StatusNotFound, map[string]string{"error": "此平台未配置 runner 二进制分发：请设置 AGENTFLOW_RUNNER_BINARY（预编译产物）或 AGENTFLOW_SOURCE_ROOT（源码目录）后重启服务，或在执行机上使用 bind-cli.sh --from <二进制> 安装"})
+		c.JSON(http.StatusNotFound, map[string]string{"error": "此平台未配置 runner 二进制分发：请设置 MUSELOOP_RUNNER_BINARY（预编译产物）或 MUSELOOP_SOURCE_ROOT（源码目录）后重启服务，或在执行机上使用 bind-cli.sh --from <二进制> 安装"})
 		return
 	}
 	sourceHash, err := runnerSourceDigest(root)
@@ -60,16 +60,16 @@ func serveRunnerBinary(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, map[string]string{"error": fmt.Sprintf("计算 runner 源码摘要失败：%v", err)})
 		return
 	}
-	cache := filepath.Join(os.TempDir(), fmt.Sprintf("agentflow-runner-%s-%s-%s", targetOS, targetArch, sourceHash[:16]))
+	cache := filepath.Join(os.TempDir(), fmt.Sprintf("museloop-runner-%s-%s-%s", targetOS, targetArch, sourceHash[:16]))
 	if info, err := os.Stat(cache); err != nil || info.IsDir() || info.Size() == 0 {
-		tmp, err := os.CreateTemp(os.TempDir(), ".agentflow-runner-build-*")
+		tmp, err := os.CreateTemp(os.TempDir(), ".museloop-runner-build-*")
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, map[string]string{"error": fmt.Sprintf("创建 runner 构建文件失败：%v", err)})
 			return
 		}
 		tmp.Close()
 		defer os.Remove(tmp.Name())
-		build := exec.Command("go", "build", "-o", tmp.Name(), "./cmd/agentflow-runner")
+		build := exec.Command("go", "build", "-o", tmp.Name(), "./cmd/museloop-runner")
 		build.Dir = root
 		build.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS="+targetOS, "GOARCH="+targetArch)
 		out, err := build.CombinedOutput()
@@ -87,7 +87,7 @@ func serveRunnerBinary(c *gin.Context) {
 }
 
 func serveRunnerArtifact(c *gin.Context, path string) {
-	serveBinaryArtifact(c, path, "agentflow-runner")
+	serveBinaryArtifact(c, path, "museloop-runner")
 }
 
 // binaryDownloadPlatform reads the os/arch query parameters shared by the
@@ -132,8 +132,8 @@ func sanitizePlatformParam(v string) string {
 }
 
 func runnerSourceRoot() string {
-	if root := strings.TrimSpace(os.Getenv("AGENTFLOW_SOURCE_ROOT")); root != "" {
-		if dir := filepath.Join(root, "cmd", "agentflow-runner"); dirExists(dir) {
+	if root := strings.TrimSpace(os.Getenv("MUSELOOP_SOURCE_ROOT")); root != "" {
+		if dir := filepath.Join(root, "cmd", "museloop-runner"); dirExists(dir) {
 			return root
 		}
 		return ""
@@ -142,7 +142,7 @@ func runnerSourceRoot() string {
 	if err != nil {
 		return ""
 	}
-	if dirExists(filepath.Join(cwd, "cmd", "agentflow-runner")) {
+	if dirExists(filepath.Join(cwd, "cmd", "museloop-runner")) {
 		return cwd
 	}
 	return ""
@@ -159,7 +159,7 @@ func runnerSourceDigest(root string) (string, error) {
 	hash := sha256.New()
 	io.WriteString(hash, runtime.Version())
 	paths := []string{"go.mod", "go.sum"}
-	for _, dir := range []string{"cmd/agentflow-runner", "cmd/agentflow-gate-mcp", "internal"} {
+	for _, dir := range []string{"cmd/museloop-runner", "cmd/museloop-gate-mcp", "internal"} {
 		err := filepath.Walk(filepath.Join(root, dir), func(path string, entry os.FileInfo, err error) error {
 			if err != nil {
 				return err

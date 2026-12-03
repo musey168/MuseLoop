@@ -11,14 +11,14 @@ import (
 	"strconv"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 )
 
 func TestPlatformGitHTTPSHostAuthorization(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	admin := cvBNewHTTPFixture(t)
 	if _, err := admin.s.GrantPlatformAdmin(admin.user.LoginName); err != nil {
 		t.Fatal(err)
@@ -141,7 +141,7 @@ func TestPlatformGitHTTPSHostAuthorization(t *testing.T) {
 }
 
 func TestPlatformGitHTTPSIPv6Authorization(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
 	admin := cvBNewHTTPFixture(t)
 	if _, err := admin.s.GrantPlatformAdmin(admin.user.LoginName); err != nil {
 		t.Fatal(err)

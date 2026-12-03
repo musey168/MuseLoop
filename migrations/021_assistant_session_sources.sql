@@ -6,7 +6,7 @@
 -- DDL below and run only the backfill.
 --
 -- Nothing here deletes rows: pruning old scheduled conversations stays in the
--- running service (AGENTFLOW_ASSISTANT_SESSION_JANITOR).
+-- running service (MUSELOOP_ASSISTANT_SESSION_JANITOR).
 --
 -- source is chat | sop | scheduled. Legacy rows keep an empty source until this
 -- script runs; the sidebar falls back to the historical "定时 · " title prefix.

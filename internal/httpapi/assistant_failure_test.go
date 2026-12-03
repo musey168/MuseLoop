@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/runtime"
 	"github.com/gin-gonic/gin"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/runtime"
 )
 
 func TestAssistantCLIReportsTerminalFailuresWithoutResult(t *testing.T) {
@@ -39,7 +39,7 @@ func TestAssistantCLIReportsTerminalFailuresWithoutResult(t *testing.T) {
 			if err := os.WriteFile(bin, []byte(script), 0o700); err != nil {
 				t.Fatal(err)
 			}
-			t.Setenv("AGENTFLOW_CODEBUDDY_BIN", bin)
+			t.Setenv("MUSELOOP_CODEBUDDY_BIN", bin)
 			raw, _, err := runAssistantCLI(context.Background(), assistantCLIRequest{Prompt: "检查实现", SessionRoot: dir}, domain.User{ID: 1, CodeBuddyAPIKey: "test-private-key"}, nil)
 			if err == nil || raw != "" {
 				t.Fatalf("failed CLI was accepted as a reply: raw=%q err=%v", raw, err)

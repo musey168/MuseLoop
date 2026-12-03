@@ -17,9 +17,9 @@ import (
 	stdsync "sync"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/gitwork"
-	"agentflow/internal/repo"
+	"museloop/internal/domain"
+	"museloop/internal/gitwork"
+	"museloop/internal/repo"
 
 	"github.com/gin-gonic/gin"
 )
@@ -64,7 +64,7 @@ import (
 // 机器面 /runners/*（豁免 userAccessAuth，runner 使用自有凭证）:
 //
 //	g.GET("/runners/install.sh", serveBindCLIScript)（定义在 server.go）
-//	g.GET("/runners/agentflow-runner", serveRunnerBinary)
+//	g.GET("/runners/museloop-runner", serveRunnerBinary)
 //	g.GET("/runners/health", h.health)（定义在 server.go）
 //	g.POST("/runners/register", h.runnerRegister)
 //	g.POST("/runners/deregister", h.runnerDeregister)
@@ -180,7 +180,7 @@ func (h *runnersHandlers) startRunnerSweeper() {
 // ---------- authentication ----------
 
 func runnerBootstrapToken() string {
-	return strings.TrimSpace(os.Getenv("AGENTFLOW_RUNNER_BOOTSTRAP_TOKEN"))
+	return strings.TrimSpace(os.Getenv("MUSELOOP_RUNNER_BOOTSTRAP_TOKEN"))
 }
 
 func constantTimeEqual(a, b string) bool {
@@ -202,7 +202,7 @@ func (h *runnersHandlers) runnerFromSession(r *http.Request) (domain.Runner, boo
 func (h *runnersHandlers) runnerSessionAuth(c *gin.Context) (domain.Runner, bool) {
 	runner, ok := h.runnerFromSession(c.Request)
 	if !ok {
-		c.Header("WWW-Authenticate", `Bearer realm="AgentFlow Runner"`)
+		c.Header("WWW-Authenticate", `Bearer realm="MuseLoop Runner"`)
 		c.JSON(http.StatusUnauthorized, map[string]string{"error": "invalid runner session"})
 	}
 	return runner, ok
@@ -795,10 +795,10 @@ func (h *runnersHandlers) runnerRegister(c *gin.Context) {
 		// example an expired or replayed bind code) is always 401 so the
 		// machine-side message tells the user what to do next.
 		if provided == "" && runnerBootstrapToken() == "" {
-			c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "runner registration is disabled: set AGENTFLOW_RUNNER_BOOTSTRAP_TOKEN on the server"})
+			c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "runner registration is disabled: set MUSELOOP_RUNNER_BOOTSTRAP_TOKEN on the server"})
 			return
 		}
-		c.Header("WWW-Authenticate", `Bearer realm="AgentFlow Runner"`)
+		c.Header("WWW-Authenticate", `Bearer realm="MuseLoop Runner"`)
 		if strings.HasPrefix(provided, runnerBindCodePrefix) {
 			c.JSON(http.StatusUnauthorized, map[string]string{"error": "绑定码无效、已使用或已过期：请在「个人 → 执行器」页面刷新后重新复制命令"})
 			return
@@ -1003,7 +1003,7 @@ func (h *runnersHandlers) runnerTasksCollection(c *gin.Context) {
 // ---------- long-poll claim ----------
 
 func runnerLongPollTimeout() time.Duration {
-	if raw := strings.TrimSpace(os.Getenv("AGENTFLOW_RUNNER_LONG_POLL_TIMEOUT")); raw != "" {
+	if raw := strings.TrimSpace(os.Getenv("MUSELOOP_RUNNER_LONG_POLL_TIMEOUT")); raw != "" {
 		if parsed, err := time.ParseDuration(raw); err == nil && parsed > 0 && parsed <= 5*time.Minute {
 			return parsed
 		}
@@ -1012,7 +1012,7 @@ func runnerLongPollTimeout() time.Duration {
 }
 
 func runnerDBPollInterval() time.Duration {
-	if raw := strings.TrimSpace(os.Getenv("AGENTFLOW_RUNNER_DB_POLL_INTERVAL")); raw != "" {
+	if raw := strings.TrimSpace(os.Getenv("MUSELOOP_RUNNER_DB_POLL_INTERVAL")); raw != "" {
 		if parsed, err := time.ParseDuration(raw); err == nil && parsed > 0 && parsed <= 30*time.Second {
 			return parsed
 		}

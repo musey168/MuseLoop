@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/observability"
+	"museloop/internal/domain"
+	"museloop/internal/observability"
 )
 
 func TestAgentHooksCompileForAllCLIsAndStayInvocationScoped(t *testing.T) {
@@ -22,12 +22,12 @@ func TestAgentHooksCompileForAllCLIsAndStayInvocationScoped(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			script := filepath.Join(workspace, ".agentflow", "config", "reviewer", "hooks", "audit.py")
+			script := filepath.Join(workspace, ".museloop", "config", "reviewer", "hooks", "audit.py")
 			if raw, err := os.ReadFile(script); err != nil || !strings.Contains(string(raw), "hook_event_name") {
 				t.Fatalf("materialized hook = %q err=%v", raw, err)
 			}
-			wrapper := filepath.Join(workspace, ".agentflow", "config", "reviewer", "hooks", "audit-agentflow.py")
-			if raw, err := os.ReadFile(wrapper); err != nil || !strings.Contains(string(raw), "_agentflow_hook_id") {
+			wrapper := filepath.Join(workspace, ".museloop", "config", "reviewer", "hooks", "audit-museloop.py")
+			if raw, err := os.ReadFile(wrapper); err != nil || !strings.Contains(string(raw), "_museloop_hook_id") {
 				t.Fatalf("materialized wrapper = %q err=%v", raw, err)
 			}
 			if compiled.HookFile == "" || compiled.HookOutput == "" {
@@ -35,7 +35,7 @@ func TestAgentHooksCompileForAllCLIsAndStayInvocationScoped(t *testing.T) {
 			}
 			command := exec.Command("sh", "-lc", compiled.Hooks[0].Command)
 			command.Dir = workspace
-			command.Env = append(os.Environ(), "AGENTFLOW_HOOK_OUTPUT="+compiled.HookOutput)
+			command.Env = append(os.Environ(), "MUSELOOP_HOOK_OUTPUT="+compiled.HookOutput)
 			command.Stdin = strings.NewReader(`{"hook_event_name":"PreToolUse","tool_name":"Bash"}`)
 			if output, err := command.CombinedOutput(); err != nil || !strings.Contains(string(output), "PreToolUse") {
 				t.Fatalf("wrapped hook output = %q err=%v", output, err)
@@ -58,17 +58,17 @@ func TestAgentHooksCompileForAllCLIsAndStayInvocationScoped(t *testing.T) {
 			}
 			switch kind {
 			case "claude-code":
-				settings := filepath.Join(workspace, ".agentflow", "config", "reviewer", "claude-settings.json")
-				assertHookSettings(t, settings, "PreToolUse", "python3 '.agentflow/config/reviewer/hooks/audit-agentflow.py'")
-				if !containsArgPair(compiled.Args, "--settings", ".agentflow/config/reviewer/claude-settings.json") {
+				settings := filepath.Join(workspace, ".museloop", "config", "reviewer", "claude-settings.json")
+				assertHookSettings(t, settings, "PreToolUse", "python3 '.museloop/config/reviewer/hooks/audit-museloop.py'")
+				if !containsArgPair(compiled.Args, "--settings", ".museloop/config/reviewer/claude-settings.json") {
 					t.Fatalf("Claude settings not attached: %v", compiled.Args)
 				}
 			case "codebuddy":
-				settings := filepath.Join(workspace, ".agentflow", "config", "reviewer", "codebuddy-settings.json")
-				assertHookSettings(t, settings, "PreToolUse", "python3 '.agentflow/config/reviewer/hooks/audit-agentflow.py'")
+				settings := filepath.Join(workspace, ".museloop", "config", "reviewer", "codebuddy-settings.json")
+				assertHookSettings(t, settings, "PreToolUse", "python3 '.museloop/config/reviewer/hooks/audit-museloop.py'")
 			case "codex":
 				joined := strings.Join(compiled.Args, " ")
-				if !strings.Contains(joined, "hooks.PreToolUse=") || !strings.Contains(joined, "audit-agentflow.py") {
+				if !strings.Contains(joined, "hooks.PreToolUse=") || !strings.Contains(joined, "audit-museloop.py") {
 					t.Fatalf("Codex inline hooks not attached: %v", compiled.Args)
 				}
 				prepared, err := (codexProvider{}).Prepare(providerInvocation{Executor: domain.ExecutorDefinition{Kind: kind, Binary: "codex"}, Compiled: compiled})
@@ -104,7 +104,7 @@ func TestRepositoryScopedHookRunsInEveryRepository(t *testing.T) {
 	hook := domain.AgentHook{
 		ID: "repo-audit", Name: "Repository audit", Event: "PreToolUse", Language: "shell",
 		ExecutionScope: domain.ExecutionScopeRepositories,
-		Script:         `printf '%s|%s' "$AGENTFLOW_REPOSITORY_NAME" "$PWD" > "$AGENTFLOW_WORKSPACE/hook-$AGENTFLOW_REPOSITORY_ID.txt"`,
+		Script:         `printf '%s|%s' "$MUSELOOP_REPOSITORY_NAME" "$PWD" > "$MUSELOOP_WORKSPACE/hook-$MUSELOOP_REPOSITORY_ID.txt"`,
 		TimeoutSec:     7,
 	}
 	agent := domain.AgentDefinition{ID: "reviewer", Name: "Reviewer", Hooks: []domain.AgentHook{hook}}
@@ -119,7 +119,7 @@ func TestRepositoryScopedHookRunsInEveryRepository(t *testing.T) {
 	environment := hookExecutionEnvironment(repositories)
 	command := exec.Command("sh", "-lc", compiled.Hooks[0].Command)
 	command.Dir = workspace
-	command.Env = append(os.Environ(), "AGENTFLOW_HOOK_OUTPUT="+compiled.HookOutput, "AGENTFLOW_REPOSITORIES_JSON="+environment["AGENTFLOW_REPOSITORIES_JSON"])
+	command.Env = append(os.Environ(), "MUSELOOP_HOOK_OUTPUT="+compiled.HookOutput, "MUSELOOP_REPOSITORIES_JSON="+environment["MUSELOOP_REPOSITORIES_JSON"])
 	command.Stdin = strings.NewReader(`{"hook_event_name":"PreToolUse","tool_name":"Bash"}`)
 	if output, err := command.CombinedOutput(); err != nil || len(output) != 0 {
 		t.Fatalf("repository hook output = %q err=%v", output, err)

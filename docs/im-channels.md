@@ -6,13 +6,13 @@
 
 | 配置 | 说明 |
 | --- | --- |
-| `AGENTFLOW_PUBLIC_URL` | 用户从 IM 打开绑定页时使用的公开地址，必须是 `http(s)://host` |
-| `AGENTFLOW_CREDENTIAL_KEYS` | `kid:base64(32字节)[,kid:base64(32字节)]`，第一把为当前写入密钥。所有副本配置相同的值。未配置时，已有的旧明文 Secret 仍可读取，保存新 Secret 返回 `503 credential_key_missing` |
-| `AGENTFLOW_BOT_WORKERS_ENABLED` | 默认 `true`。维护窗口设为 `false`：对话接收、通知发送和数据保留清理都不启动，Bot 配置写接口返回 `503 bot_maintenance` |
-| `AGENTFLOW_BOT_BODY_RETENTION_DAYS` | 默认 `90`。已结束的对话、通知、网页确认草稿的正文，以及 Bot 轮次的原生 CLI 日志，在结束这么多天后清除。`0` 表示不清除 |
-| `AGENTFLOW_BOT_RECORD_RETENTION_DAYS` | 默认 `180`。已结束的记录本身在这么多天后删除。`0` 表示不删除；小于正文保留期时按正文保留期处理 |
+| `MUSELOOP_PUBLIC_URL` | 用户从 IM 打开绑定页时使用的公开地址，必须是 `http(s)://host` |
+| `MUSELOOP_CREDENTIAL_KEYS` | `kid:base64(32字节)[,kid:base64(32字节)]`，第一把为当前写入密钥。所有副本配置相同的值。未配置时，已有的旧明文 Secret 仍可读取，保存新 Secret 返回 `503 credential_key_missing` |
+| `MUSELOOP_BOT_WORKERS_ENABLED` | 默认 `true`。维护窗口设为 `false`：对话接收、通知发送和数据保留清理都不启动，Bot 配置写接口返回 `503 bot_maintenance` |
+| `MUSELOOP_BOT_BODY_RETENTION_DAYS` | 默认 `90`。已结束的对话、通知、网页确认草稿的正文，以及 Bot 轮次的原生 CLI 日志，在结束这么多天后清除。`0` 表示不清除 |
+| `MUSELOOP_BOT_RECORD_RETENTION_DAYS` | 默认 `180`。已结束的记录本身在这么多天后删除。`0` 表示不删除；小于正文保留期时按正文保留期处理 |
 
-**Compose 部署**（`./start.sh`、`./start.sh dev`、`scripts/install.sh`）：`scripts/configure.sh` 会在 `.env` 中生成 `AGENTFLOW_CREDENTIAL_KEYS`，旧的 `.env` 缺少这一项时也会自动补上；`compose.yaml` 会把它、`AGENTFLOW_PUBLIC_URL`（未设置时使用 `LOOPFORGE_PUBLIC_URL`）和 `AGENTFLOW_BOT_WORKERS_ENABLED` 传给平台容器。**`.env` 里的密钥要和数据库备份一起保管**，密钥丢失后已保存的 Secret 无法解密，只能重新填写。确认生效：平台启动日志中有 `bot credential keyring current_kid=...`；如果日志显示 `AGENTFLOW_CREDENTIAL_KEYS is not set`，说明容器没有拿到这个变量。
+**Compose 部署**（`./start.sh`、`./start.sh dev`、`scripts/install.sh`）：`scripts/configure.sh` 会在 `.env` 中生成 `MUSELOOP_CREDENTIAL_KEYS`，旧的 `.env` 缺少这一项时也会自动补上；`compose.yaml` 会把它、`MUSELOOP_PUBLIC_URL` 和 `MUSELOOP_BOT_WORKERS_ENABLED` 传给平台容器。**`.env` 里的密钥要和数据库备份一起保管**，密钥丢失后已保存的 Secret 无法解密，只能重新填写。确认生效：平台启动日志中有 `bot credential keyring current_kid=...`；如果日志显示 `MUSELOOP_CREDENTIAL_KEYS is not set`，说明容器没有拿到这个变量。
 
 生成一把密钥：
 
@@ -23,8 +23,8 @@ echo "k$(date +%Y%m):$(openssl rand -base64 32)"
 凭据运维子命令（不启动服务，只输出计数和 kid，不输出 Secret）：
 
 ```bash
-agentflow -credential-action status
-agentflow -credential-action reencrypt   # 可重复执行
+museloop -credential-action status
+museloop -credential-action reencrypt   # 可重复执行
 ```
 
 轮换密钥：把新密钥放在列表第一位，保留旧密钥，重启所有副本后执行 `reencrypt`；`status` 显示旧 kid 计数为 0 后，再从列表中移除旧密钥。
@@ -32,17 +32,17 @@ agentflow -credential-action reencrypt   # 可重复执行
 ## 2. 升级维护窗口
 
 1. 备份数据库和当前二进制。
-2. **停止全部旧版本副本。** 旧版本不认识 `AGENTFLOW_BOT_WORKERS_ENABLED`，不能依赖它暂停。
-3. 以 `AGENTFLOW_BOT_WORKERS_ENABLED=false` 启动一个新版本实例。启动时的增量 DDL 会补齐新列、索引和 `bot_native_sessions` 表。
+2. **停止全部旧版本副本。** 旧版本不认识 `MUSELOOP_BOT_WORKERS_ENABLED`，不能依赖它暂停。
+3. 以 `MUSELOOP_BOT_WORKERS_ENABLED=false` 启动一个新版本实例。启动时的增量 DDL 会补齐新列、索引和 `bot_native_sessions` 表。
 4. 执行 `migrations/036_enterprise_im_channels.sql`：
    - 第 1 段检查所有新列 `present = 1`；
    - 第 2 段列出会共用接收占位的重复启用配置，先逐一处理（停用或删除重复项）；
    - 第 3、4 段回填物理列和交互的项目快照，可重复执行；
    - 第 5 段记录各渠道配置数和未回填数，`not_backfilled` 必须为 0。
 5. 执行 `migrations/037_bot_binding_ownership.sql`：第 1、2 段列出多配置共用和孤立的企微绑定，第 3 段回填唯一归属，第 4 段列出历史 Bot 原生会话（`legacy_unmapped`，只供核查，不删除）。
-6. 配置 `AGENTFLOW_CREDENTIAL_KEYS`，执行 `agentflow -credential-action reencrypt`，再用 `status` 确认 `plaintext=0`。
+6. 配置 `MUSELOOP_CREDENTIAL_KEYS`，执行 `museloop -credential-action reencrypt`，再用 `status` 确认 `plaintext=0`。
 7. **确认数据保留设置。** 开启 worker 后的第一轮清理会立刻处理升级前的历史数据：默认清除 90 天前已结束记录的正文，删除 180 天前已结束的记录，包括企业微信已有的对话记录和发送记录。需要保留更久，先在 `.env` 设置第 9 节的两个变量（或设为 `0` 暂不清理），再进行下一步。数据库备份是唯一的恢复途径。
-8. 以 `AGENTFLOW_BOT_WORKERS_ENABLED=true` 重启全部新版本副本。先验证企微，再依次启用飞书、钉钉和主动通知。启动日志出现 `bot retention: …` 一行，列出本轮清理的数量；没有可清理的数据时不输出。
+8. 以 `MUSELOOP_BOT_WORKERS_ENABLED=true` 重启全部新版本副本。先验证企微，再依次启用飞书、钉钉和主动通知。启动日志出现 `bot retention: …` 一行，列出本轮清理的数量；没有可清理的数据时不输出。
 
 未执行 036 的配置（`config_version = 0`）不会建立接收连接，启动日志会提示数量。
 
@@ -117,7 +117,7 @@ agentflow -credential-action reencrypt   # 可重复执行
 - 以上场景的多进程故障测试：`internal/botinteraction/feishu_fault_mysql_test.go`，需要一个专用空库：
 
 ```bash
-AGENTFLOW_BOT_FAULT_TEST_MYSQL_DSN='user:pass@tcp(127.0.0.1:3306)/bot_fault?parseTime=true' \
+MUSELOOP_BOT_FAULT_TEST_MYSQL_DSN='user:pass@tcp(127.0.0.1:3306)/bot_fault?parseTime=true' \
   go test -count=1 -run '^TestFeishuFaultMySQL$' -v -timeout 15m ./internal/botinteraction
 ```
 
@@ -151,7 +151,7 @@ AGENTFLOW_BOT_FAULT_TEST_MYSQL_DSN='user:pass@tcp(127.0.0.1:3306)/bot_fault?pars
 多进程故障测试 `internal/botinteraction/dingtalk_fault_mysql_test.go`（专用空库）：
 
 ```bash
-AGENTFLOW_BOT_FAULT_TEST_MYSQL_DSN='user:pass@tcp(127.0.0.1:3306)/bot_fault_dt?parseTime=true' \
+MUSELOOP_BOT_FAULT_TEST_MYSQL_DSN='user:pass@tcp(127.0.0.1:3306)/bot_fault_dt?parseTime=true' \
   go test -count=1 -run '^TestDingTalkFaultMySQL$' -v -timeout 15m ./internal/botinteraction
 ```
 
@@ -401,7 +401,7 @@ LOOP 的任意 Agent 节点缺信息时，会提交“需要人工确认”并�
 
 ### 9.2 原生 CLI 日志
 
-Bot 轮次在用户共用的 CLI HOME（`AGENTFLOW_ASSISTANT_SESSION_DIR/<用户 ID>/home`）中运行，同一目录里还有其他来源的日志。清理只处理同时满足以下条件的文件：
+Bot 轮次在用户共用的 CLI HOME（`MUSELOOP_ASSISTANT_SESSION_DIR/<用户 ID>/home`）中运行，同一目录里还有其他来源的日志。清理只处理同时满足以下条件的文件：
 
 - 对应的 `bot_native_sessions` 映射已结束（完成、失败、中断），且结束时间早于正文保留期；
 - 文件名等于映射记录的请求 session ID 或 CLI 报告的 session ID：CodeBuddy 在 `.codebuddy/projects`、`.codebuddy/sessions` 下，Claude Code 在 `.claude/projects` 下，Codex 按线程 ID 匹配 `.codex/sessions/**/rollout-*-<线程 ID>.jsonl`，并从 `codex-threads.json` 删除对应条目；
@@ -415,14 +415,14 @@ SELECT engine, cleanup_status, COUNT(*) FROM bot_native_sessions GROUP BY engine
 SELECT id, user_id, requested_session_id, native_session_id, cleanup_detail FROM bot_native_sessions WHERE cleanup_status IN ('error', 'unsupported');
 ```
 
-多个 API 副本部署时，`AGENTFLOW_ASSISTANT_SESSION_DIR` 需要是共享存储；否则没有执行该轮的副本找不到文件，会记为 `missing`，日志留在原副本上。状态为 `started` 的映射（进程在运行中退出）保留追踪状态，不自动清理。
+多个 API 副本部署时，`MUSELOOP_ASSISTANT_SESSION_DIR` 需要是共享存储；否则没有执行该轮的副本找不到文件，会记为 `missing`，日志留在原副本上。状态为 `started` 的映射（进程在运行中退出）保留追踪状态，不自动清理。
 
 **升级前的历史日志**没有映射，清理永远不会触碰它们。`migrations/037_bot_binding_ownership.sql` 第 4 段在升级时列出 `legacy_unmapped` 交互清单，请在开启 worker 之前导出保存：记录保留期到期后这些交互会被删除，清单就无法再生成。按清单人工核查后再决定是否删除对应日志。
 
 ### 9.3 调整与暂停
 
 - 改保留期：修改 `.env` 中的两个变量后重启。缩短保留期会在下一轮立即生效；延长保留期不能恢复已清理的数据。
-- 暂停清理：两个变量都设为 `0`，或者维护期间设置 `AGENTFLOW_BOT_WORKERS_ENABLED=false`（同时停止收发）。
+- 暂停清理：两个变量都设为 `0`，或者维护期间设置 `MUSELOOP_BOT_WORKERS_ENABLED=false`（同时停止收发）。
 - 清理结果：日志 `bot retention: interaction bodies=… interactions=… notification bodies=… notifications=… drafts expired=… draft bodies=… drafts=… native mappings=… native logs handled=…`；失败时输出 `bot retention: cleanup failed`，下一小时重试。
 
 ## 10. 回退

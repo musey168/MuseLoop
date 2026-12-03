@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/domain"
-	"agentflow/internal/repo"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"museloop/internal/domain"
+	"museloop/internal/repo"
 )
 
 func TestSteerRejectsSecondRequestForSameGeneration(t *testing.T) {

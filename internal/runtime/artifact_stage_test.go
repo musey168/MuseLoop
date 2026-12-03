@@ -47,7 +47,7 @@ func TestStageArchivedArtifactGivesUpAfterCollisions(t *testing.T) {
 	defer base.Close()
 	next := artifactTempSequence.Load()
 	for i := uint64(1); i <= 10; i++ {
-		name := fmt.Sprintf(".agentflow-artifact-%d-%d", os.Getpid(), next+i)
+		name := fmt.Sprintf(".museloop-artifact-%d-%d", os.Getpid(), next+i)
 		if err := os.WriteFile(filepath.Join(dir, name), nil, 0600); err != nil {
 			t.Fatal(err)
 		}

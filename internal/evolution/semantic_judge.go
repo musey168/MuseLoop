@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 // DefaultSemanticChecklist defines binary yes/no criteria for Layer 3 AI

@@ -9,17 +9,17 @@ import (
 	"testing"
 	"time"
 
-	"agentflow/internal/auth"
-	"agentflow/internal/domain"
-	"agentflow/internal/engine"
-	"agentflow/internal/repo"
-	"agentflow/internal/runtime"
-	"agentflow/internal/tracker"
+	"museloop/internal/auth"
+	"museloop/internal/domain"
+	"museloop/internal/engine"
+	"museloop/internal/repo"
+	"museloop/internal/runtime"
+	"museloop/internal/tracker"
 )
 
 func TestPersonalTokenAuthenticatesRESTAndMCPAndCanBeRevoked(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "personal-token-test-secret")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "personal-token-test-secret")
 
 	s, err := repo.OpenTest()
 	if err != nil {
@@ -210,8 +210,8 @@ func TestPersonalTokenAuthenticatesRESTAndMCPAndCanBeRevoked(t *testing.T) {
 // An owner with no tokens must get [] rather than null: the Studio token tab
 // treats a non-array payload as "still loading".
 func TestPersonalTokenListIsEmptyArrayWhenOwnerHasNoTokens(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "true")
-	t.Setenv("AGENTFLOW_SESSION_SECRET", "empty-token-list-secret")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "true")
+	t.Setenv("MUSELOOP_SESSION_SECRET", "empty-token-list-secret")
 
 	s, err := repo.OpenTest()
 	if err != nil {
@@ -250,7 +250,7 @@ func TestPersonalTokenListIsEmptyArrayWhenOwnerHasNoTokens(t *testing.T) {
 }
 
 func TestPersonalTokenManagementRequiresInteractiveLogin(t *testing.T) {
-	t.Setenv("AGENTFLOW_AUTH_REQUIRED", "false")
+	t.Setenv("MUSELOOP_AUTH_REQUIRED", "false")
 	s, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)

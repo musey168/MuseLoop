@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"agentflow/internal/domain"
+	"museloop/internal/domain"
 )
 
 func TestPromptRepositoryLine(t *testing.T) {
