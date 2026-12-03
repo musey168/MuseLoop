@@ -1,4 +1,4 @@
-.PHONY: run test test-mysql clean-mysql build build-chatbot build-gate-mcp coverage coverage-go coverage-chatbot coverage-web coverage-e2e
+.PHONY: run test build build-chatbot build-gate-mcp coverage coverage-go coverage-chatbot coverage-web coverage-e2e
 
 GOCACHE ?= /tmp/museloop-gocache
 # Use the local toolchain; go.mod requires go >= 1.26.11.
@@ -30,29 +30,6 @@ coverage-web:
 # route coverage plus web/ unit+browser coverage. Not part of CI.
 coverage-e2e:
 	bash e2e/coverage/report.sh
-
-# test-mysql runs the gorm integration tests against a throwaway local MySQL
-# container. It never touches any externally configured database: the DSN is
-# bound to 127.0.0.1 and the container is removed afterwards.
-MYSQL_CONTAINER ?= museloop-test-mysql
-MYSQL_PORT ?= 33306
-MYSQL_TEST_DB ?= museloop_it
-MYSQL_IMAGE ?= mysql:8.0
-
-test-mysql:
-	@docker rm -f $(MYSQL_CONTAINER) >/dev/null 2>&1 || true
-	docker run -d --name $(MYSQL_CONTAINER) -p 127.0.0.1:$(MYSQL_PORT):3306 \
-		-e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=$(MYSQL_TEST_DB) $(MYSQL_IMAGE)
-	@echo "waiting for MySQL to become ready..."
-	@until docker exec $(MYSQL_CONTAINER) mysqladmin ping -uroot -proot --silent >/dev/null 2>&1; do sleep 1; done
-	@until docker exec $(MYSQL_CONTAINER) mysql -uroot -proot -e "SELECT 1" >/dev/null 2>&1; do sleep 1; done
-	@sleep 3
-	MUSELOOP_TEST_MYSQL_DSN="root:root@tcp(127.0.0.1:$(MYSQL_PORT))/$(MYSQL_TEST_DB)" \
-		GOCACHE=$(GOCACHE) go test -p=1 ./internal/repo/ -count=1 -timeout=180s
-	$(MAKE) clean-mysql
-
-clean-mysql:
-	-@docker rm -f $(MYSQL_CONTAINER) >/dev/null 2>&1 || true
 
 build: build-chatbot
 	mkdir -p bin

@@ -1,20 +1,13 @@
 #!/usr/bin/env bash
 # Rebuild the Go server (the classic web UI is embedded) and restart the
-# local preview instance. Uses an isolated MySQL container and workspace root
-# so its sandbox reclaimer never touches other instances on the same host.
+# local preview instance. Uses an isolated workspace root so its sandbox
+# reclaimer never touches other instances on the same host.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STATE=/tmp/lf-workbench
 PORT="${PORT:-18765}"
-MYSQL_PORT="${MYSQL_PORT:-33421}"
 mkdir -p "$STATE/workspaces" "$STATE/cli"
-
-if ! docker ps --format '{{.Names}}' | grep -qx lf-workbench-mysql; then
-  docker start lf-workbench-mysql >/dev/null 2>&1 || docker run -d --name lf-workbench-mysql \
-    -p "127.0.0.1:$MYSQL_PORT:3306" -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=loopforge mysql:8.4 >/dev/null
-  until docker exec lf-workbench-mysql mysql -uroot -proot -e 'SELECT 1' >/dev/null 2>&1; do sleep 1; done
-fi
 
 (cd "$ROOT" && GOCACHE=/tmp/museloop-gocache go build -o bin/museloop ./cmd/museloop)
 
@@ -24,7 +17,6 @@ if [ -f "$STATE/server.pid" ]; then
 fi
 
 cd "$ROOT"
-MUSELOOP_MYSQL_DSN="root:root@tcp(127.0.0.1:$MYSQL_PORT)/loopforge?parseTime=true&charset=utf8mb4" \
 MUSELOOP_HTTP_PORT="$PORT" MUSELOOP_AUTH_REQUIRED=false MUSELOOP_SCHEDULER_ENABLED=false \
 MUSELOOP_LOCAL_LOGIN_USER="${MUSELOOP_LOCAL_LOGIN_USER:-local}" MUSELOOP_PREVIEW_LOCAL_LOGIN=1 \
 MUSELOOP_MANAGED_CLI_ROOT="$STATE/cli" MUSELOOP_SESSION_SECRET="${LF_SESSION_SECRET:-lf-workbench-preview}" \

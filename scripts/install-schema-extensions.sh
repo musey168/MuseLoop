@@ -2,8 +2,7 @@
 # Explicit operator step for the local SQLite file, after the platform created
 # its tables: apply the starter catalog and the welcome project. Application
 # startup never seeds data, and INSERT OR IGNORE keeps operator-edited
-# definitions. The generated columns an older MySQL deployment needed are not
-# part of this file: SQLite reads those values from the JSON payloads.
+# definitions.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a
