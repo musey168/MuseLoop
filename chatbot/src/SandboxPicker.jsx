@@ -3,18 +3,20 @@ import { SelectMenu } from "./ui";
 import HarnessIcon from "./HarnessIcon";
 import "./sandbox-picker.css";
 
-const SANDBOX_KINDS = ["native"];
+const SANDBOX_KINDS = ["local", "native"];
 const SANDBOX_KIND_LABELS = {
+  local: "本机无隔离",
   native: "系统轻量隔离",
 };
 
 export function sandboxDriverPresentation(driver) {
+  if (driver === "local") return { label: SANDBOX_KIND_LABELS.local, icon: "terminal" };
   if (["", "native", "seatbelt", "bwrap"].includes(driver)) return { label: SANDBOX_KIND_LABELS.native, icon: "sandbox-shield" };
   return { label: driver || "未知类型", icon: "terminal" };
 }
 
-function sandboxKind() {
-  return "native";
+function sandboxKind(sandbox) {
+  return sandbox?.driver === "local" ? "local" : "native";
 }
 
 export function conversationSandboxOptions(sandboxes, project, selected = "") {

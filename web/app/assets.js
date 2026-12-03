@@ -40,7 +40,7 @@ function assetMetaHTML(a){
     if(src){const latest=assetSkillLatest(src);meta.push(latest&&latest!==src.version?`<span class="hui-badge" data-tone="warn" data-size="sm"><span class="hui-lamp"><i></i></span><span class="hui-badge-label">SkillHub v${escapeHTML(src.version)} · 可更新</span></span>`:`<span class="hui-badge" data-tone="accent" data-size="sm">${huiIcon('sparkles')}<span class="hui-badge-label">SkillHub v${escapeHTML(src.version)}</span></span>`)}
   }
   if(state.assetType==='sandboxes'){
-    meta.push(item('server',sandboxDriverLabel()));
+    meta.push(item('server',sandboxDriverLabel(a.driver)));
   }
   const refs=assetReferenceNames(a).length;
   meta.push(item(assetRefIconName(),refs?lfT(`${refs} 个${assetRefKindLabel()}引用`,`Used by ${refs} ${assetRefKindLabelEn(refs)}`):'未被引用'));
@@ -229,7 +229,7 @@ async function createConversationSandbox(projectId){
     if(state.projectFilter!==projectId)return;
   }
   switchView('sandboxes');
-  openAssetDetail('__new__',{driver:'native'});
+  openAssetDetail('__new__',{driver:'local'});
 }
 function openAssetDetail(id,defaults={}){
   if(!id||state.selectedAsset===id)return;
@@ -277,7 +277,7 @@ async function toggleAssetShare(id){
     toast(saved.shared?(state.assetType==='skills'?'已共享，所有对话和定时任务会自动装入':'已共享，其他项目可绑定'):'已取消共享');
   }catch(e){toast(e.message)}
 }
-function assetEmptyHint(){return ({rules:'规则是写给 Agent 的行为约束，例如编码规范、禁止事项。建好后在「角色定义」里绑定到角色。',skills:'技能是 Agent 可按需加载的说明和附加文件，例如某个框架的操作手册。建好后在「角色定义」里绑定到角色。',sandboxes:'沙箱决定 LOOP 节点和对话工作区在什么隔离环境里执行：native 沙箱使用执行机器上已安装的工具。建好后在流程设置里选用；也可以直接用「共享」里的现成配置。'})[state.assetType]||''}
+function assetEmptyHint(){return ({rules:'规则是写给 Agent 的行为约束，例如编码规范、禁止事项。建好后在「角色定义」里绑定到角色。',skills:'技能是 Agent 可按需加载的说明和附加文件，例如某个框架的操作手册。建好后在「角色定义」里绑定到角色。',sandboxes:'沙箱决定 LOOP 节点和对话工作区在什么隔离环境里执行：本机无隔离与 native 沙箱都使用执行机器上已安装的工具。建好后在流程设置里选用；也可以直接用「共享」里的现成配置。'})[state.assetType]||''}
 function assetKindLabel(){return ({rules:'规则',skills:'技能',sandboxes:'沙箱'})[state.assetType]||'资产'}
 function assetKindLabelEn(plural=false){return (plural?{rules:'rules',skills:'skills',sandboxes:'sandboxes'}:{rules:'rule',skills:'skill',sandboxes:'sandbox'})[state.assetType]||(plural?'assets':'asset')}
 function assetRefKindLabel(){return ({rules:'角色',skills:'角色',sandboxes:'流程'})[state.assetType]||'引用'}
@@ -321,7 +321,8 @@ function setRuleWorkflowIds(ids){const host=$('#ruleSOPPicker');if(!host)return;
 function renderRuleSOPPicker(){const host=$('#ruleSOPPicker');if(!host)return;const sops=ruleSOPChoices();const selected=selectedRuleWorkflowIds();const chosen=new Set(selected);const leftover=sops.filter(w=>!chosen.has(w.id));const tags=selected.map(id=>{const sop=sops.find(w=>w.id===id);const name=sop?.name||id;const nodes=sop?.nodes?.length||0;const label=nodes?`${name} · ${nodes} 个节点`:name;return `<button type="button" class="repo-picker-tag" data-remove-rule-sop="${escapeHTML(id)}" title="点击移除">${escapeHTML(label)}<span aria-hidden="true">×</span></button>`}).join('');const options=leftover.map(w=>`<option value="${escapeHTML(w.id)}">${escapeHTML(w.name)}${w.nodes?.length?` · ${w.nodes.length} 个节点`:''}</option>`).join('');const placeholder=!sops.length?'暂无可选 LOOP':(!leftover.length?'已全部选择':'＋ 添加 LOOP…');host.innerHTML=`<div class="repo-picker-field">${tags}<select class="repo-picker-select"${leftover.length?'':' disabled'}><option value="">${placeholder}</option>${options}</select></div>`;host.querySelectorAll('[data-remove-rule-sop]').forEach(b=>b.onclick=()=>setRuleWorkflowIds(selected.filter(id=>id!==b.dataset.removeRuleSop)));const sel=host.querySelector('select');if(sel)sel.onchange=()=>{if(!sel.value)return;setRuleWorkflowIds([...selected,sel.value])}}
 function bindRuleGlobalPicker(a){const host=$('#ruleSOPPicker');if(!host)return;const known=new Set(ruleSOPChoices().map(w=>w.id));host.dataset.ids=JSON.stringify((Array.isArray(a.workflowIds)?a.workflowIds:[]).filter(id=>known.has(id)));const toggle=document.querySelector('#assetForm [name="global"]');const wrap=$('#ruleSOPPickerWrap');const sync=()=>{if(wrap)wrap.hidden=!(toggle&&toggle.checked)};if(toggle)toggle.onchange=sync;sync();renderRuleSOPPicker()}
 // seatbelt / bwrap are the per-OS forms of native; rows saved before the merge still carry them.
-function sandboxDriverLabel(){return '系统轻量隔离'}
+function sandboxDriverLabel(driver){return driver==='local'?'本机无隔离':'系统轻量隔离'}
+function sandboxDriverChoice(driver){return ['seatbelt','bwrap'].includes(driver)?'native':(driver||'local')}
 function resolveAssetSaveIdentity(items,selectedID,requestedID){if(selectedID!=='__new__'){const existing=(items||[]).find(item=>item.id===selectedID);return existing?{id:existing.id,existing,created:false}:{error:'选中的资产已不存在，请刷新后重试'}}if((items||[]).some(item=>item.id===requestedID))return {error:'该标识已存在，请换一个标识，或回到列表打开已有资产修改'};return {id:requestedID,existing:null,created:true}}
 function assetPaneTabs(type=state.assetType){return ({rules:[['edit','编辑'],['preview','预览']],skills:[['files','文件']],sandboxes:[['setup','配置']]})[type]||[['edit','编辑']]}
 function assetPaneHint(type=state.assetType){return ({rules:lfT('支持 Markdown','Markdown supported'),skills:'每次上传都会完整替换现有文件',sandboxes:'隔离方式决定沙箱在哪里、怎样执行'})[type]||''}
@@ -334,8 +335,8 @@ function sandboxSetupHTML(a){
     </div>
     <div class="sandbox-env-grid">
       <div class="sandbox-field">
-        ${assetFieldLabel('隔离方式','系统轻量隔离按执行机器的系统自动选择 seatbelt（macOS）或 bwrap（Linux），可以在用户的执行机器、云端 Runner 或平台本机上运行。')}
-        <select name="driver" class="asset-select" aria-label="隔离方式"><option value="native" selected>${sandboxDriverLabel()}</option></select>
+        ${assetFieldLabel('隔离方式','本机无隔离直接在执行机器上跑命令，不做任何隔离；系统轻量隔离按执行机器的系统自动选择 seatbelt（macOS）或 bwrap（Linux）。两者都可以在用户的执行机器、云端 Runner 或平台本机上运行。')}
+        <select name="driver" class="asset-select" aria-label="隔离方式">${['local','native'].map(driver=>`<option value="${driver}"${sandboxDriverChoice(a.driver)===driver?' selected':''}>${sandboxDriverLabel(driver)}</option>`).join('')}</select>
       </div>
       <div class="sandbox-field">
         ${assetFieldLabel('工具链说明','Agent 自动选择沙箱时参考这些工具和版本。','assetSandboxToolchain')}
@@ -347,8 +348,8 @@ function sandboxSetupHTML(a){
     <div class="sandbox-native-callout">
       <span class="sandbox-native-icon" aria-hidden="true">${huiIcon('server')}</span>
       <div>
-        <b>系统轻量隔离</b>
-        <p>系统轻量隔离直接使用执行机器上已安装的语言和工具，系统目录只读，只有工作区可写。需要的设置（如 JAVA_HOME、代理）写进下面的环境变量。仓库从执行机器的仓库缓存共享克隆，不重复下载。</p>
+        <b>本机无隔离 / 系统轻量隔离</b>
+        <p>两者都直接使用执行机器上已安装的语言和工具。本机无隔离不做任何隔离，命令能读写本机任意路径；系统轻量隔离下系统目录只读，只有工作区可写，仓库从执行机器的仓库缓存共享克隆。需要的设置（如 JAVA_HOME、代理）写进下面的环境变量。</p>
       </div>
     </div>
   </section>

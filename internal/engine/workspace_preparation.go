@@ -28,9 +28,6 @@ func (e *Engine) workspaceSandboxProfile(run domain.Run) (domain.SandboxProfile,
 			return profile, err
 		}
 	}
-	if err := domain.ValidateFrozenSandbox(spec.Profile); err != nil {
-		return domain.SandboxProfile{}, err
-	}
 	return spec.Profile, nil
 }
 

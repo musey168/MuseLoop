@@ -505,9 +505,8 @@ func platformSandboxOwner(projectID string) bool {
 
 // platformSandboxProfile keeps the built-in generic sandbox shared:
 // conversation workspaces fall back to it, and rows seeded before it carried
-// the shared flag would otherwise hide it from every project. A row still
-// marked local or written for the removed container driver reads as native,
-// never as the runtime's unisolated driver.
+// the shared flag would otherwise hide it from every project. A row written
+// for the removed container driver reads as native.
 func platformSandboxProfile(profile domain.SandboxProfile) domain.SandboxProfile {
 	if isDefaultSandboxID(profile.ID) && platformSandboxOwner(profile.ProjectID) {
 		profile.ID = DefaultSandboxProfileID
@@ -540,9 +539,6 @@ func (r *CatalogRepo) PutSandbox(v domain.SandboxProfile) error {
 	}
 	if err := domain.ValidateEnvironmentVariables(v.Environment); err != nil {
 		return fmt.Errorf("sandbox environment: %w", err)
-	}
-	if strings.TrimSpace(v.Driver) == domain.SandboxDriverLocal {
-		return errors.New("local 沙箱已移除，请改用 native 沙箱")
 	}
 	stored := normalizeSandboxProfile(v)
 	if err := domain.ValidateSandboxAssets(stored); err != nil {
@@ -1183,13 +1179,16 @@ func ProjectIssueWorkflowID(projectID string) string {
 // container sandbox was deleted. Stored rows read as native.
 const removedContainerSandboxDriver = "docker"
 
-// normalizeSandboxProfile keeps only what a driver uses; the removed local
-// driver becomes native.
+// normalizeSandboxProfile keeps only what a driver uses: the resolved per-OS
+// forms of native become native, and no driver without isolation keeps a
+// read-only root flag.
 func normalizeSandboxProfile(profile domain.SandboxProfile) domain.SandboxProfile {
 	profile.Driver = strings.TrimSpace(profile.Driver)
 	switch profile.Driver {
-	case domain.SandboxDriverLocal, domain.SandboxDriverNative, domain.SandboxDriverSeatbelt, domain.SandboxDriverBwrap:
+	case domain.SandboxDriverNative, domain.SandboxDriverSeatbelt, domain.SandboxDriverBwrap:
 		profile.Driver = domain.SandboxDriverNative
+		profile.ReadOnlyRootFS = false
+	case domain.SandboxDriverLocal:
 		profile.ReadOnlyRootFS = false
 	}
 	return profile

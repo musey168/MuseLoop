@@ -585,7 +585,10 @@ func TestSandboxAPIRejectsRemovedDrivers(t *testing.T) {
 	if profile, ok := s.Sandbox("php8-test"); !ok || profile.Environment["PHP_VERSION"] != "8.3.0" {
 		t.Fatalf("native sandbox should store its variables: %+v", profile)
 	}
-	requestJSON[map[string]string](t, h, http.MethodPut, "/api/sandboxes", map[string]any{"id": "local-test", "name": "Local", "projectId": "platform", "driver": "local"}, http.StatusBadRequest)
+	requestJSON[map[string]bool](t, h, http.MethodPut, "/api/sandboxes", map[string]any{"id": "local-test", "name": "Local", "projectId": "platform", "driver": "local"}, http.StatusOK)
+	if profile, ok := s.Sandbox("local-test"); !ok || profile.Driver != domain.SandboxDriverLocal {
+		t.Fatalf("local sandbox should be stored as local: %+v", profile)
+	}
 	boot := requestJSON[map[string]any](t, h, http.MethodGet, "/api/bootstrap", nil, http.StatusOK)
 	if boot["dockerfiles"] != nil || boot["environments"] != nil || boot["sandboxes"] == nil {
 		t.Fatalf("bootstrap lists sandboxes only: %+v", boot)

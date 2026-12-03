@@ -133,11 +133,15 @@ var nativeSandboxProbe struct {
 
 // NativeSandboxAvailable checks that the host can launch the requested
 // process sandbox. A binary alone is insufficient when user namespaces are
-// disabled. Cache the probe briefly for workspace choices and heartbeats.
+// disabled. Cache the probe briefly for workspace choices and heartbeats. The
+// unisolated local driver launches nothing, so it is always available.
 func NativeSandboxAvailable(driver string) bool {
 	driver, err := domain.ResolveSandboxDriver(driver, goruntime.GOOS)
 	if err != nil {
 		return false
+	}
+	if driver == domain.SandboxDriverLocal {
+		return true
 	}
 	var binary string
 	switch driver {

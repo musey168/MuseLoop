@@ -599,7 +599,8 @@ function deriveProjectKey(value) {
   return clean || "PROJ";
 }
 
-async function provisionFallbackProjectSOP(projectId, workflowId, owner) {
+// The sandbox a new project runs in: the host's own toolchain, no isolation.
+async function provisionProjectSandbox(projectId) {
   const sandboxId = `local-${projectId}`.slice(0, 60);
   await write(
     "/api/sandboxes",
@@ -607,11 +608,16 @@ async function provisionFallbackProjectSOP(projectId, workflowId, owner) {
       id: sandboxId,
       name: "本地开发沙箱",
       projectId,
-      driver: "native",
+      driver: "local",
       shared: false,
     },
     "PUT",
   );
+  return sandboxId;
+}
+
+async function provisionFallbackProjectSOP(projectId, workflowId, owner) {
+  const sandboxId = await provisionProjectSandbox(projectId);
 
   const agentIdMap = {};
   for (const role of FALLBACK_ROLES) {
@@ -1312,6 +1318,7 @@ export default function QuickAccessWizard({
           const cloneId = `${sopId}-${targetProject.id}`.slice(0, 60);
           const ownerName =
             user?.chineseName || user?.loginName || "平台";
+          const sandboxId = await provisionProjectSandbox(targetProject.id);
           if (hasStoredGeneric) {
             try {
               const cloned = await write(
@@ -1324,6 +1331,7 @@ export default function QuickAccessWizard({
                   ),
                   owner: ownerName,
                   projectId: targetProject.id,
+                  sandboxProfileId: sandboxId,
                 },
               );
               provisionedWorkflow = await write(

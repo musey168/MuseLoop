@@ -21,7 +21,7 @@ func TestFrozenNativeSandboxCarriesLegacyEnvironmentVariables(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := map[string]string{"HTTPS_PROXY": "inline"}
-			if driver == "native" || driver == "seatbelt" || driver == "bwrap" {
+			if driver == "native" || driver == "seatbelt" || driver == "bwrap" || driver == "local" {
 				want["JAVA_HOME"] = "/opt/java"
 			}
 			if !reflect.DeepEqual(spec.Profile.Environment, want) {

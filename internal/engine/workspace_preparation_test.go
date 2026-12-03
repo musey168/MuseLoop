@@ -32,15 +32,16 @@ func completedPreparationRun(t *testing.T, e *Engine, id string) domain.Run {
 	return run
 }
 
-func TestWorkspacePreparationRejectsFrozenLocalSandbox(t *testing.T) {
+func TestWorkspacePreparationKeepsFrozenLocalSandbox(t *testing.T) {
 	e, _ := cvEEngine(t)
 	run := domain.Run{WorkflowSnapshot: domain.WorkflowDefinition{
 		SandboxSnapshot: &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{
 			ID: "previous-sandbox", Driver: domain.SandboxDriverLocal,
 		}},
 	}}
-	if _, err := e.workspaceSandboxProfile(run); err == nil || !strings.Contains(err.Error(), "重新发起") {
-		t.Fatalf("frozen local sandbox accepted for workspace operations: %v", err)
+	profile, err := e.workspaceSandboxProfile(run)
+	if err != nil || profile.Driver != domain.SandboxDriverLocal {
+		t.Fatalf("frozen local sandbox refused for workspace operations: %+v, %v", profile, err)
 	}
 }
 

@@ -210,7 +210,7 @@ func TestConversationSandboxAcceptsNativeAndBoundLocal(t *testing.T) {
 	if !listed["cs-native"] || !listed["cs-legacy"] || listed["cs-other"] {
 		t.Fatalf("conversation sandboxes = %v", listed)
 	}
-	if legacy, ok := s.Sandbox("cs-legacy"); !ok || legacy.Driver != domain.SandboxDriverNative {
-		t.Fatalf("an unmigrated local sandbox reads as native: %+v", legacy)
+	if legacy, ok := s.Sandbox("cs-legacy"); !ok || legacy.Driver != domain.SandboxDriverLocal {
+		t.Fatalf("a stored local sandbox keeps its driver: %+v", legacy)
 	}
 }

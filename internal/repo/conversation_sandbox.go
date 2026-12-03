@@ -9,8 +9,7 @@ import (
 
 // ConversationSandbox validates an explicit choice without silently substituting
 // a different toolchain or exposing another project's environment. A
-// conversation workspace runs in the execution machine's native lightweight
-// sandbox.
+// conversation workspace runs in the execution machine's own sandbox.
 func (r *CatalogRepo) ConversationSandbox(projectID, id string) (domain.SandboxProfile, error) {
 	id = strings.TrimSpace(id)
 	profile, _ := r.Sandbox(id)
@@ -28,9 +27,9 @@ func validateConversationSandbox(projectID string, profile domain.SandboxProfile
 		return fmt.Errorf("请选择本项目或共享的沙箱配置")
 	}
 	switch profile.Driver {
-	case domain.SandboxDriverNative, domain.SandboxDriverSeatbelt, domain.SandboxDriverBwrap:
+	case domain.SandboxDriverLocal, domain.SandboxDriverNative, domain.SandboxDriverSeatbelt, domain.SandboxDriverBwrap:
 	default:
-		return fmt.Errorf("对话工作区只支持 native 沙箱")
+		return fmt.Errorf("对话工作区不支持沙箱类型 %s", profile.Driver)
 	}
 	return nil
 }

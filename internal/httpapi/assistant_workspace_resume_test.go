@@ -315,7 +315,7 @@ func TestWorkspaceOpenBorrowedSOPMachineMismatchAndFailureRollback(t *testing.T)
 		}
 	}
 	nativeSnap := &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{ID: "business", Driver: domain.SandboxDriverNative}}
-	localSnap := &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{ID: "local-sb", Driver: domain.SandboxDriverLocal}}
+	localSnap := &domain.RunnerSandboxSpec{Profile: domain.SandboxProfile{ID: "local-sb", Driver: "docker"}}
 
 	sopOnA := domain.Run{
 		ID:               "sop-on-a",
@@ -367,7 +367,7 @@ func TestWorkspaceOpenBorrowedSOPMachineMismatchAndFailureRollback(t *testing.T)
 		t.Fatalf("expected both runner IDs in mismatch error, got: %v", err)
 	}
 
-	// Local driver refused cleanly.
+	// A driver no conversation workspace supports is refused cleanly.
 	_, err = gateway.openConversationWorkspace(context.Background(), sCloud, map[string]any{"workspaceRunId": sopLocal.ID})
 	if err == nil || !strings.Contains(err.Error(), "只支持 native") {
 		t.Fatalf("expected sandbox driver refusal, got: %v", err)

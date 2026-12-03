@@ -106,9 +106,9 @@ func TestFirstIssueInProjectStartsAtOne(t *testing.T) {
 
 func TestNormalizeSandboxProfileKeepsOnlyDriverRelevantFields(t *testing.T) {
 	base := domain.SandboxProfile{ReadOnlyRootFS: true, Environment: map[string]string{"TOOL_MODE": "test"}}
-	legacy := normalizeSandboxProfile(func() domain.SandboxProfile { p := base; p.Driver = "local"; return p }())
-	if legacy.Driver != domain.SandboxDriverNative || legacy.ReadOnlyRootFS || legacy.Environment["TOOL_MODE"] != "test" {
-		t.Fatalf("a legacy local sandbox becomes native with its environment: %+v", legacy)
+	local := normalizeSandboxProfile(func() domain.SandboxProfile { p := base; p.Driver = "local"; return p }())
+	if local.Driver != domain.SandboxDriverLocal || local.ReadOnlyRootFS || local.Environment["TOOL_MODE"] != "test" {
+		t.Fatalf("a local sandbox keeps its driver and environment: %+v", local)
 	}
 	light := normalizeSandboxProfile(func() domain.SandboxProfile { p := base; p.Driver = "seatbelt"; return p }())
 	if light.ReadOnlyRootFS || light.Driver != domain.SandboxDriverNative {

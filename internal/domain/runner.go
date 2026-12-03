@@ -120,8 +120,12 @@ func (r Runner) SupportsConversationCLI() bool {
 }
 
 // SupportsNativeSandbox checks the isolation driver against the Runner's OS
-// and its reported ability to start a native sandbox.
+// and its reported ability to start a native sandbox. The unisolated local
+// driver needs neither.
 func (r Runner) SupportsNativeSandbox(driver string) bool {
+	if strings.TrimSpace(driver) == SandboxDriverLocal {
+		return true
+	}
 	if !r.NativeSandboxAvailable {
 		return false
 	}

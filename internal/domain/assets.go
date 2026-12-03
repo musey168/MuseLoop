@@ -134,9 +134,7 @@ type SandboxProfile struct {
 // variables.
 func ValidateSandboxAssets(v SandboxProfile) error {
 	switch strings.TrimSpace(v.Driver) {
-	case SandboxDriverNative, SandboxDriverSeatbelt, SandboxDriverBwrap:
-	case SandboxDriverLocal:
-		return fmt.Errorf("local 沙箱已移除，请改用 native 沙箱")
+	case SandboxDriverLocal, SandboxDriverNative, SandboxDriverSeatbelt, SandboxDriverBwrap:
 	default:
 		return fmt.Errorf("不支持的沙箱类型 %q", v.Driver)
 	}
@@ -155,8 +153,8 @@ func RunnerSandbox(profile SandboxProfile) *RunnerSandboxSpec {
 // Sandbox drivers. Profiles store native, the OS lightweight process sandbox
 // that resolves on the executing machine to seatbelt (macOS) or bwrap (Linux).
 // seatbelt / bwrap remain valid resolved values (runner task payloads, rows
-// written before the native option). local is the runtime's unisolated driver
-// for internal callers; no profile may store it.
+// written before the native option). local runs unisolated on the executing
+// machine and may be stored in a profile.
 const (
 	SandboxDriverLocal    = "local"
 	SandboxDriverNative   = "native"
@@ -165,24 +163,16 @@ const (
 )
 
 // ConversationSandboxDriver reports whether a conversation workspace can run
-// in a sandbox of driver: the native lightweight sandbox (stored as native, or
-// already resolved to seatbelt / bwrap).
+// in a sandbox of driver: the unisolated local driver, or the native
+// lightweight sandbox (stored as native, or already resolved to seatbelt /
+// bwrap).
 func ConversationSandboxDriver(driver string) bool {
 	switch strings.TrimSpace(driver) {
-	case SandboxDriverNative, SandboxDriverSeatbelt, SandboxDriverBwrap:
+	case SandboxDriverLocal, SandboxDriverNative, SandboxDriverSeatbelt, SandboxDriverBwrap:
 		return true
 	default:
 		return false
 	}
-}
-
-// ValidateFrozenSandbox validates settings carried by a frozen run or task.
-// The removed local driver would run unisolated.
-func ValidateFrozenSandbox(profile SandboxProfile) error {
-	if strings.TrimSpace(profile.Driver) == SandboxDriverLocal {
-		return fmt.Errorf("沙箱 %s 使用已移除的 local 类型，请改用 native 沙箱后重新发起", profile.ID)
-	}
-	return nil
 }
 
 // ResolveSandboxDriver maps native onto the lightweight sandbox of goos and

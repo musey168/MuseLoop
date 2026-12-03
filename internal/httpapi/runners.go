@@ -1056,9 +1056,7 @@ func (h *runnersHandlers) runnerTaskClaim(c *gin.Context) {
 				return task, claimed, err
 			}
 			if task.RunID != "" && task.Action == "" {
-				if err = domain.ValidateFrozenSandbox(task.Sandbox.Profile); err == nil {
-					task.ProjectCredentialEnv, err = h.runnerTaskProjectCredentialEnv(c.Request.Context(), task, runner)
-				}
+				task.ProjectCredentialEnv, err = h.runnerTaskProjectCredentialEnv(c.Request.Context(), task, runner)
 			}
 			if err != nil {
 				// Finish the task before sending an unusable sandbox to the runner.

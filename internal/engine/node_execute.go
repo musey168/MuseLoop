@@ -568,10 +568,6 @@ func (e *Engine) executeNode(ctx context.Context, runID string, wf domain.Workfl
 			return
 		}
 	}
-	if err := domain.ValidateFrozenSandbox(profile); err != nil {
-		failNode(err, false)
-		return
-	}
 	executionRunner := e.defaultExecutionRunner(current)
 	if err := e.requireProjectCredentialRunner(current.WorkflowSnapshot, executionRunner); err != nil {
 		failNode(err, false)

@@ -268,8 +268,11 @@ func TestCatalogValidationDeletionAndBuiltins(t *testing.T) {
 	if err := s.PutSandbox(domain.SandboxProfile{ID: "cve-native-sandbox", Name: "Native", Driver: "native", Environment: map[string]string{"A=B": "x"}}); err == nil {
 		t.Fatal("invalid environment variable name accepted")
 	}
-	if err := s.PutSandbox(domain.SandboxProfile{ID: "cve-local-sandbox", Name: "Local", Driver: "local"}); err == nil {
-		t.Fatal("local sandbox accepted")
+	if err := s.PutSandbox(domain.SandboxProfile{ID: "cve-local-sandbox", Name: "Local", Driver: "local"}); err != nil {
+		t.Fatal(err)
+	}
+	if stored, ok := s.Sandbox("cve-local-sandbox"); !ok || stored.Driver != domain.SandboxDriverLocal {
+		t.Fatalf("local sandbox not stored as local: %+v", stored)
 	}
 	if err := s.PutSandbox(domain.SandboxProfile{ID: "cve-native-sandbox", Name: "Native", Driver: "native"}); err != nil {
 		t.Fatal(err)

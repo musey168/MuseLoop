@@ -13,11 +13,19 @@ func TestValidateSandboxAssets(t *testing.T) {
 	}{
 		{"native", SandboxProfile{Driver: SandboxDriverNative, Environment: map[string]string{"PHP_VERSION": "8.3.0"}}, true},
 		{"native bad variable", SandboxProfile{Driver: SandboxDriverNative, Environment: map[string]string{"BAD=NAME": "1"}}, false},
-		{"local", SandboxProfile{Driver: SandboxDriverLocal}, false},
+		{"local", SandboxProfile{Driver: SandboxDriverLocal}, true},
 		{"unknown driver", SandboxProfile{Driver: "vm"}, false},
 	} {
 		if err := ValidateSandboxAssets(tc.profile); (err == nil) != tc.valid {
 			t.Errorf("%s: err = %v, want valid %v", tc.name, err, tc.valid)
+		}
+	}
+}
+
+func TestConversationSandboxDriver(t *testing.T) {
+	for driver, want := range map[string]bool{"local": true, "native": true, "seatbelt": true, "bwrap": true, "docker": false, "": false} {
+		if got := ConversationSandboxDriver(driver); got != want {
+			t.Errorf("ConversationSandboxDriver(%q) = %v, want %v", driver, got, want)
 		}
 	}
 }

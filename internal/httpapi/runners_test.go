@@ -532,7 +532,7 @@ func TestRunnerSessionRequiredForTaskAPI(t *testing.T) {
 	}
 }
 
-func TestRunnerClaimRejectsQueuedUnsupportedSandboxes(t *testing.T) {
+func TestRunnerClaimAcceptsQueuedLocalSandbox(t *testing.T) {
 	st, err := repo.OpenTest()
 	if err != nil {
 		t.Fatal(err)
@@ -564,11 +564,9 @@ func TestRunnerClaimRejectsQueuedUnsupportedSandboxes(t *testing.T) {
 	var response struct {
 		Task domain.RunnerTask `json:"task"`
 	}
-	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &response) != nil || response.Task.ID != domain.SandboxDriverNative {
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &response) != nil || response.Task.ID != "old-local" ||
+		response.Task.Sandbox == nil || response.Task.Sandbox.Profile.Driver != domain.SandboxDriverLocal {
 		t.Fatalf("claim returned %d: %s", rec.Code, rec.Body.String())
-	}
-	if old, _ := st.RunnerTask("old-local"); old.Status != domain.RunnerTaskFailed || !strings.Contains(old.Error, "已移除的 local") {
-		t.Fatalf("legacy task status = %q, error = %q", old.Status, old.Error)
 	}
 }
 

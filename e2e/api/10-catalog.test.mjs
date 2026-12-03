@@ -97,14 +97,17 @@ test('MCP market lists installable servers', async () => {
 test('sandbox CRUD stores only environment variables for native and rejects the removed drivers', async () => {
   const native = ids.sandbox = uid('sbx-native');
   track(`sandbox ${native}`, () => del(`/api/sandboxes?id=${native}`));
+  const local = uid('sbx-local');
+  track(`sandbox ${local}`, () => del(`/api/sandboxes?id=${local}`));
 
   await put('/api/sandboxes', { id: native, name: 'E2E 环境', projectId: P, driver: 'native', environment: { E2E_FLAG: '1' }, install: { script: 'echo ignored' } });
+  await put('/api/sandboxes', { id: local, name: 'E2E 本机沙箱', projectId: P, driver: 'local' });
   await api('PUT', '/api/sandboxes', { id: uid('sbx-bad'), name: 'bad', projectId: P, driver: 'native', environment: { 'A=B': '1' } }, { expect: 400 });
-  await api('PUT', '/api/sandboxes', { id: uid('sbx-bad'), name: 'bad', projectId: P, driver: 'local' }, { expect: 400 });
   await api('PUT', '/api/sandboxes', { id: uid('sbx-bad'), name: 'bad', projectId: P, driver: 'docker', dockerfile: { content: 'FROM alpine:3.20\n' } }, { expect: 400 });
 
   const saved = list(await get('/api/sandboxes'));
   assert.deepEqual(saved.find(s => s.id === native)?.environment, { E2E_FLAG: '1' });
+  assert.equal(saved.find(s => s.id === local)?.driver, 'local');
   assert.equal(saved.find(s => s.id === native)?.install, undefined);
   assert.equal(saved.find(s => s.id === native)?.dockerfile, undefined);
   await api('GET', '/api/dockerfiles', undefined, { expect: 404 });
