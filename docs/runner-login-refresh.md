@@ -44,7 +44,7 @@ Claude Code 的回调在 **2.1.326** 的官方客户端中实测可用，但属�
 Codex 的用户身份与工作区共同作锚点；Claude 使用可信宿主 `.claude.json` 的账号/组织资料。
 缺少账号资料时，只接受管理器自己有 receipt 的更新，其他变化需要重启任务。
 
-默认私有状态目录为系统用户缓存目录下 `LoopForge/runner-auth`；可以用
+默认私有状态目录为系统用户缓存目录下 `MuseLoop/runner-auth`；可以用
 `MUSELOOP_RUNNER_AUTH_DIR` 指定持久目录，必须放在任务工作区之外。目录权限 `0700`，文件 `0600`。
 native 托管任务遮蔽原凭证与刷新目录。
 任务结束会关闭刷新入口并移除临时凭证，不把刷新控制消息写入任务日志。
@@ -79,5 +79,5 @@ MUSELOOP_PROBE_AUTH_SANDBOXES=1 \
 go test ./internal/runtime -run TestManagedLoginRuntimePaths -race -count=1
 ```
 
-Antigravity 的真实 Google 刷新实验单独 opt-in，命令及边界见
-[验证记录](proposals/runner-login-writeback-verification.md)。不与虚构认证代理共用进程。
+Antigravity 的真实 Google 刷新实验单独 opt-in。
+不与虚构认证代理共用进程。

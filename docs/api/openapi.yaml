@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: LoopForge Platform REST API
+  title: MuseLoop Platform REST API
   version: 1.0.0
   description: |
-    Public control-plane API exposed by LoopForge. Signed login cookies and
+    Public control-plane API exposed by MuseLoop. Signed login cookies and
     user-owned Bearer tokens authenticate Studio, REST API, and MCP access. Legacy
     deployment-level Basic authentication remains available. Worker signals,
     OTLP ingestion, run leases, and sandbox-reclamation endpoints are intentionally
@@ -587,7 +587,7 @@ paths:
     get:
       tags: [System]
       operationId: getPlatformReleaseUpdate
-      summary: Check whether a newer stable LoopForge platform release is available
+      summary: Check whether a newer stable MuseLoop platform release is available
       description: Only platform administrators can start a background lookup or receive update information.
       responses:
         "200":
@@ -782,7 +782,7 @@ paths:
       tags: [Assistant]
       operationId: listAssistantSessions
       summary: List personal conversations and authorized shared LOOP discussions
-      description: Conversations persist in MySQL `assistant_sessions`. Personal conversations belong to the caller; shared LOOP conversations belong to a run and require project access. LOOP designer conversations are listed only with `surface=sop-designer`.
+      description: Conversations persist in SQLite `assistant_sessions`. Personal conversations belong to the caller; shared LOOP conversations belong to a run and require project access. LOOP designer conversations are listed only with `surface=sop-designer`.
       parameters:
         - name: surface
           in: query
@@ -830,7 +830,7 @@ paths:
       tags: [Assistant]
       operationId: markAssistantSessionRead
       summary: Record the reply the caller has seen in a conversation
-      description: Clears the conversation's unread mark for the caller on every device. Only the conversation's latest reply is recorded; an older generationId changes nothing and returns recorded=false. Stored in MySQL `assistant_session_reads`.
+      description: Clears the conversation's unread mark for the caller on every device. Only the conversation's latest reply is recorded; an older generationId changes nothing and returns recorded=false. Stored in SQLite `assistant_session_reads`.
       requestBody:
         required: true
         content:
@@ -907,7 +907,7 @@ paths:
       tags: [Assistant]
       operationId: putAssistantSession
       summary: Update one assistant conversation
-      description: Persists draft execution receipts. Shared sessions require the last updatedAt, preserve existing message bodies and attribution, and reject edits during generation. Stored in MySQL `assistant_sessions`.
+      description: Persists draft execution receipts. Shared sessions require the last updatedAt, preserve existing message bodies and attribution, and reject edits during generation. Stored in SQLite `assistant_sessions`.
       requestBody:
         required: true
         content:
@@ -1047,7 +1047,7 @@ paths:
       summary: List the current user's assistant scheduled prompts
       description: |
         Legacy endpoint for assistant scheduled prompts, scoped to one Studio
-        project. They persist in MySQL `assistant_tasks` and are not
+        project. They persist in SQLite `assistant_tasks` and are not
         TAPD/Gongfeng LOOP schedule jobs. Studio no longer starts a scheduler
         for this table: saved `cron` and `intervalSec` values do not fire on
         their own, and a task runs only through

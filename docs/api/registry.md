@@ -177,7 +177,7 @@ curl -u "$MUSELOOP_USER:$MUSELOOP_PASS" -X POST \
 
 ## Sandbox Profile
 
-沙箱只有 `native` 一种类型：它只有环境变量，使用实际执行它的机器（用户的执行机器、云端 Runner 或平台本机）上已安装的工具，仓库从那台机器的仓库缓存共享克隆。容器沙箱、Dockerfile、环境安装脚本和 `local` 类型已移除；旧部署里仍按容器沙箱保存的行读出时归一为 `native`，现有部署在启动新版前需要完成 [沙箱迁移 041](../deployment.md#migrating-existing-sandboxes-to-inline-assets)。
+沙箱只有 `native` 一种类型：它只有环境变量，使用实际执行它的机器（用户的执行机器、云端 Runner 或平台本机）上已安装的工具，仓库从那台机器的仓库缓存共享克隆。容器沙箱、Dockerfile、环境安装脚本和 `local` 类型已移除；旧部署里仍按容器沙箱保存的行读出时归一为 `native`。
 
 ### `GET /api/sandboxes`
 

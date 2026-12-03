@@ -25,7 +25,7 @@ The owner requested a final source review and public PR submission. The candidat
 - Gitleaks: **passed** for the complete publication candidate. Exact comparisons found no occurrence of the three configured local `.env` secrets in candidate files. Indexed paths contain no local state, acceptance credentials or reports. Logs: `.local/publication-final-secrets.log`.
 - Go dependency license bundle: **86 modules verified**. `govulncheck` reported **0 affected vulnerabilities** (one module-level advisory had no affected package/symbol reachability); E2E `npm audit --audit-level=high` reported **0 vulnerabilities**.
 
-These ignored logs and credentials are local evidence and are excluded from the PR. GitHub-hosted CI is a separate gate on the submitted commit. The review submits source for trusted-team self-hosting; it does not merge the PR or publish a release, package or image. See [release-readiness.md](release-readiness.md#existing-pull-requests) for the disposition of PRs #46 and #47.
+These ignored logs and credentials are local evidence and are excluded from the PR. GitHub-hosted CI is a separate gate on the submitted commit. The review submits source for trusted-team self-hosting; it does not merge the PR or publish a release, package or image.
 
 ### Before/after verification requested by the owner
 
@@ -147,7 +147,6 @@ The repository modal opened by the checklist had no submit handler, so saving re
 - [Platform API/UI instructions](../e2e/README.md)
 - [Public browser regression instructions](../e2e/public/README.md)
 - `bash scripts/test-container.sh` for an isolated clean container installation
-- [Contribution checks](../CONTRIBUTING.md)
 
 Model tests require explicit opt-in and consume model credits. The API suite uses a supplied API token; UI tests use a real password session with the same account. Local test credentials, authentication state, browser reports and raw logs are ignored by Git and must not be published.
 

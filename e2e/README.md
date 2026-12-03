@@ -1,6 +1,6 @@
 # 平台实测套件
 
-测试真实部署的 HTTP/API、Runner、MySQL、模型执行和浏览器页面。默认目标为 `http://127.0.0.1:8090`；请显式选择自己的验收环境，用例会创建、修改并清理测试资源。
+测试真实部署的 HTTP/API、Runner、模型执行和浏览器页面。默认目标为 `http://127.0.0.1:8090`；请显式选择自己的验收环境，用例会创建、修改并清理测试资源。
 
 ```bash
 cd e2e
@@ -16,7 +16,7 @@ export MUSELOOP_E2E_BASE=http://127.0.0.1:8090
 
 ### 用当前代码跑
 
-要验证本地还没合并的改动，用 `local.sh`。它用当前检出的代码编译并启动临时平台，准备 MySQL 容器、测试用户和 Token，以及一个本机裸仓库，跑完全部清理。平台提供内置的 `generic-docker`，用例按需创建 `e2e-native`。
+要验证本地还没合并的改动，用 `local.sh`。它用当前检出的代码编译并启动临时平台，准备测试用户和 Token，以及一个本机裸仓库，跑完全部清理。平台提供内置的 `generic-docker`，用例按需创建 `e2e-native`。
 
 ```bash
 ./local.sh                                         # 全部 API 用例
@@ -25,7 +25,7 @@ MUSELOOP_E2E_CODEBUDDY_API_KEY=ck_... ./local.sh api/40-model.test.mjs   # 带�
 ./local.sh all                                     # API + UI
 ```
 
-全新库里没有知识库、通用模板和内置角色，依赖这些的断言在本地会跳过。`local.sh` 还会：开启仅限本机的验收登录（`MUSELOOP_LOCAL_LOGIN_USER`，给只认网页登录态的接口用）、创建第二个非管理员用户 B 及其 Token、在表就绪后执行 `migrations/001_run_obs_generated_columns.sql`（迁移不随启动执行，缺了它运行详情的遥测筛选会 400）。
+全新库里没有知识库、通用模板和内置角色，依赖这些的断言在本地会跳过。`local.sh` 还会：开启仅限本机的验收登录（`MUSELOOP_LOCAL_LOGIN_USER`，给只认网页登录态的接口用）、创建第二个非管理员用户 B 及其 Token。
 
 | 变量 | 用途 |
 | --- | --- |
@@ -60,7 +60,7 @@ export MUSELOOP_E2E_MODEL_KEYS_FILE="$PWD/.local/e2e-model-keys.json"
 node e2e/setup-model-keys.mjs
 ```
 
-如果流水线已调用 `node e2e/setup-auth.mjs`，给该步骤传入相同的环境变量即可，它会先导入凭证再创建 LoopForge 测试 API Token。设置 `MUSELOOP_TEST_USER` 以选择 Token 对应的测试账号。远程测试平台使用 HTTPS。
+如果流水线已调用 `node e2e/setup-auth.mjs`，给该步骤传入相同的环境变量即可，它会先导入凭证再创建 MuseLoop 测试 API Token。设置 `MUSELOOP_TEST_USER` 以选择 Token 对应的测试账号。远程测试平台使用 HTTPS。
 
 - 未指定文件路径、文件为空或所有凭证值为空时跳过导入。空白字符串和 `null` 都按空值处理，对应的已有凭证会保留。显式指定的文件无法读取、配置错误、登录或保存失败时退出非零。
 - `gitToken` 保存到该测试账号的 `github.com` HTTPS Git 凭证。再次导入会更新同一条凭证。单独导入 Git Token 时可省略 `apiKeys`。测试部署需支持按主机保存 Git 凭证。

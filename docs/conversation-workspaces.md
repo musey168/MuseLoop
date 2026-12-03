@@ -21,7 +21,7 @@
 - HTTPS：个人配置的 Git Token。`GIT_ASKPASS` 指向工作区 `.museloop/runtime/git-askpass-hosts`，脚本本身不含令牌，从提示里解析出 URL 主机，只在它恰好是 `https://github.com` 时以 `x-access-token` 应答；`github.com.example`、`github.com@example`、`http://` 等其他地址都拿不到凭据。带 `oauth2:`/`private:` 前缀的令牌不是 GitHub 令牌，不会注入。`GIT_TERMINAL_PROMPT=0`，不会卡在交互输入上。
 - `GH_TOKEN`：同一个令牌，供 `gh` 或 `curl` 调 GitHub API。平台进程自身的 `GH_TOKEN`/`GITHUB_TOKEN` 不会透传进沙箱。
 - SSH 克隆使用按 `host:port` 绑定的个人密钥。同一主机和端口的仓库共用该密钥。执行进程在内存中持有私钥，并通过临时 ssh-agent 签名。沙箱只接收 agent socket、公钥与 SSH 配置。平台内置 `github.com:22` 与 `ssh.github.com:443` 的主机公钥，其他主机由平台管理员在「平台管理 → Git SSH 主机信任」核验并登记。部署文件 `MUSELOOP_GIT_SSH_KNOWN_HOSTS` 的条目与页面记录合并生效。Runner 0.11.1 及以上会在启动工作区会话时收到匹配的条目。同一主机和端口优先使用平台下发的受信公钥。平台仅下发吊销记录或没有匹配条目时，Runner 使用本地配置的受信公钥。两处的 `@revoked` 条目都生效。
-- 提交身份：`GIT_CONFIG_SYSTEM` 设为发言人的登录名，邮箱 `<login>@users.noreply.loopforge.invalid`；Agent 可以用 `git config --global/--local` 覆盖。
+- 提交身份：`GIT_CONFIG_SYSTEM` 设为发言人的登录名，邮箱 `<login>@users.noreply.museloop.invalid`；Agent 可以用 `git config --global/--local` 覆盖。
 
 工具结果和回复都会对发言人的令牌（含去掉前缀后的裸令牌）做脱敏；提示词要求 Agent 不打印、不回显、不写入令牌。
 
@@ -64,15 +64,13 @@ bwrap 下两种模式的 CLI 都在 `<会话根>/ws` 运行（工作区模式下
 
 普通对话工作区从空目录开始，Agent 使用当前发言人的 Git 凭据克隆所需仓库。自动选择沙箱时会考虑执行机器的可用类型。平台和 Runner 0.12.0 通过实际启动短命令确认系统轻量隔离是否可用。会话明确指定的沙箱仍按指定配置打开。
 
-local 沙箱类型已移除。`migrations/041_native_sandbox_inline_assets.sql` 把现有 local 沙箱改成 native，移除运行机器、基础目录和仓库路径的绑定，并复制引用环境中的普通变量。迁移删除环境安装脚本和 native 沙箱变量的 `PATH`，将依赖旧默认沙箱的 LOOP 改到 `generic-docker`。已有项目若使用了这个保留 ID，迁移会为该沙箱分配新 ID，同步更新显式选用它的 LOOP、会话选项和对应的工作区快照。现有部署在启动新版前需要完成此迁移，执行方式见 [部署与升级说明](deployment.md#migrating-existing-sandboxes-to-inline-assets)。尚未迁移的 local 行读出时按 native 处理；冻结了 local 沙箱的旧运行会提示改用 native 后重新发起。
-
 `PUT /api/assistant/sessions/{id}/sandbox` 接受 `{ "sandboxProfileId": "id 或空字符串" }`，具备项目访问权限的会话参与者均可调用；生成期间和任务会话拒绝变更。已有工作区不受影响，新选择只用于之后新开的工作区。普通会话创建时也可以提交 `sandboxProfileId`，后续普通会话保存不能覆盖已保存的选择或伪造工作区绑定。
 
 对话工作区使用独立的 `Run.kind=workspace` 和 `conversation-workspace` 标识，不参与 LOOP 调度或占用 LOOP 配额；继续复用 Runner、沙箱、Git、终端、快照、租约和空闲回收。API 与 Runner 需一起升级，旧 Runner 对新工作区请求会收到明确的版本要求。
 
 旧群协作的邀请、角色派发、群 MCP、清单、自动跟进及切回 LOOP 写入口退出，对话只有一种状态。手动 SQL 把会话 workspaceRunId 指向的历史临时工作区转为 workspace；其余未结束的群运行连同节点与 Runner 任务一并置为 cancelled，其群会话成为已结束任务的普通任务会话，历史消息与交接材料保留。已取消的群记录没有可续跑的 LOOP 图，run 控制接口拒绝对它重试或恢复。
 
-部署时先停旧 API/Worker，手动执行 `migrations/020_conversation_workspaces.sql`，然后启动新版 API/Worker/Runner。不删除历史数据，也无需为项目配置对话环境。生产启动不执行数据迁移或 seed。
+部署时先停旧 API/Worker，然后启动新版 API/Worker/Runner。不删除历史数据，也无需为项目配置对话环境。生产启动不执行数据迁移或 seed。
 
 ## 需求关联与统计
 
