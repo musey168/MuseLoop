@@ -35,7 +35,8 @@ export function renderCard(card: Card) {
       ...(outcome ? { footer: { text: cut(outcome, VALUE) } } : {}),
     },
   ];
-  if (card.state !== "open") return { embeds };
+  // Discord keeps what an edit leaves out, so a settled card says so with an empty list: the buttons go away.
+  if (card.state !== "open") return { embeds, components: [] };
   const buttons = card.options.map((option, index) => ({
     type: 2,
     style: index === card.recommend ? 1 : 2,

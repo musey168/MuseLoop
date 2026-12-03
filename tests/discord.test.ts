@@ -86,7 +86,7 @@ test("a card says which rule or task it came from", () => {
 
 test("a settled card shows what became of it and offers nothing to click", () => {
   const message = renderCard({ ...base, state: "decided", choice: 0 });
-  assert.equal(message.components, undefined, "a card that is answered has nothing left to click");
+  assert.deepEqual(message.components, [], "a card that is answered has nothing left to click");
   assert.match(JSON.stringify(message.embeds), /你选了「删」，已记录/);
 });
 
@@ -151,6 +151,8 @@ class FakeSocket implements SocketLike {
   static made: FakeSocket[] = [];
   sent: any[] = [];
   closed: number | undefined;
+  /** 1 is open, 0 is still connecting: a connecting socket refuses what is written to it. */
+  readyState = 1;
   readonly url: string;
   private handlers: Record<string, ((event: any) => void)[]> = {};
   constructor(url: string) {
@@ -282,12 +284,56 @@ test("a token Discord refuses is not retried forever", async () => {
   await running;
 });
 
+test("a heartbeat of the old connection doesn't write to the new one", async () => {
+  FakeSocket.made = [];
+  const gateway = new DiscordGateway({
+    url: "wss://gateway.test",
+    token: "tok",
+    create: (url) => new FakeSocket(url),
+    wait: async () => {},
+  });
+  const running = gateway.start(new AbortController().signal);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const first = FakeSocket.made[0];
+  first.opened();
+  first.says({ op: 10, d: { heartbeat_interval: 20 } });
+  // Discord says every beat was heard, so the heartbeat of this connection keeps going.
+  const heard = setInterval(() => first.says({ op: 11 }), 5);
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    first.close(1006);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    const second = FakeSocket.made[1];
+    assert.ok(second, "the client connects again");
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.equal(second.frames(1).length, 0, "the old heartbeat doesn't write to the new connection");
+  } finally {
+    clearInterval(heard);
+    gateway.stop();
+    await running;
+  }
+});
+
+test("nothing is written to a socket that is still connecting", async () => {
+  FakeSocket.made = [];
+  const gateway = new DiscordGateway({ url: "wss://gateway.test", token: "tok", create: (url) => new FakeSocket(url) });
+  const running = gateway.start(new AbortController().signal);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const socket = FakeSocket.made[0];
+  socket.opened();
+  socket.readyState = 0;
+  socket.says({ op: 10, d: { heartbeat_interval: 60_000 } });
+  assert.equal(socket.sent.length, 0, "the client waits for the connection to be open");
+  gateway.stop();
+  await running;
+});
+
 // The channel itself: a card goes out to its channel, a change to it is edited where it is, and a click answers the card
 // it belongs to.
 // Failure cases: a card is sent but not reported; a card that changed opens a second message; a card that can't go out is
 // not reported as failed; a click answers without saying who clicked or which message it was on; a click the hub refuses
 // is swallowed; the cards still waiting are not listed.
-import { serve } from "../plugins/discord/channel.ts";
+import { channelOf, serve } from "../plugins/discord/channel.ts";
 
 function fakeDeps(cards: (Card | null)[]) {
   const delivered: any[] = [];
@@ -443,8 +489,81 @@ test("the cards still waiting for an answer are listed", async () => {
   fake.handlers.INTERACTION_CREATE({ id: "i2", token: "t2", type: 2, data: { name: "pending" } });
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.match(fake.responses[0].body.data.content, /#56 要不要删/);
+  assert.match(fake.responses[0].body.data.content, /来源：巡检/, "the list says where each card came from");
   controller.abort();
   await served;
+});
+
+test("a card sent before the restart is edited where it is, not sent again", async () => {
+  const fake = fakeDeps([{ ...base, ref: "m999" }]);
+  const { served, controller } = await running(fake.deps, fake.hub);
+  assert.equal(fake.sent.length, 0, "the card is not sent a second time");
+  assert.equal(fake.edited.length, 1);
+  assert.equal(fake.edited[0].message, "m999");
+  assert.deepEqual(fake.delivered, [{ id: 56, version: 2, ref: "m999" }]);
+  controller.abort();
+  await served;
+});
+
+test("the buttons go away when the card is answered", async () => {
+  const fake = fakeDeps([base]);
+  const { served, controller } = await running(fake.deps, fake.hub);
+  fake.handlers.INTERACTION_CREATE({
+    id: "i1",
+    token: "t1",
+    type: 3,
+    data: { custom_id: "c56:0" },
+    member: { user: { id: "u1" } },
+    message: { id: "m1" },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(fake.responses[0].body.data.components, [], "the message keeps nothing to click");
+  controller.abort();
+  await served;
+});
+
+test("the hub's refusal goes into the log", async () => {
+  const fake = fakeDeps([base]);
+  fake.hub.answer = async () => {
+    throw new Error("回答的人不在这个通道的名单里");
+  };
+  const { served, controller, log } = await running(fake.deps, fake.hub);
+  fake.handlers.INTERACTION_CREATE({
+    id: "i1",
+    token: "t1",
+    type: 3,
+    data: { custom_id: "c56:0" },
+    member: { user: { id: "u1" } },
+    message: { id: "m1" },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.ok(
+    log.some((line) => line.includes("名单")),
+    "the reason is in the log, not only in the answer",
+  );
+  controller.abort();
+  await served;
+});
+
+test("a project channel that can't be made falls back to the default one", async () => {
+  const projects = parseProjects(
+    JSON.stringify({ default: { channel: "早报" }, projects: { Musey: { channel: "决策" } } }),
+  );
+  const asked: string[] = [];
+  const directory = {
+    channelOf: async (target: { channel: string }) => {
+      asked.push(target.channel);
+      if (target.channel === "决策") throw new Error("没有 MANAGE_CHANNELS 的权限");
+      return "chan-default";
+    },
+  } as any;
+  const said: string[] = [];
+  const channel = await channelOf(directory, projects, { ...base, tags: ["Musey"] }, (line) => said.push(line));
+  assert.equal(channel, "chan-default", "the card still goes out");
+  assert.ok(
+    said.some((line) => line.includes("决策")),
+    "the reason is said",
+  );
 });
 
 // Where a card goes: the project it belongs to, and the channel that project keeps its cards in.

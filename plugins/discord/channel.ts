@@ -2,13 +2,15 @@
 //   "channels": { "discord": { "use": "discord", "key": "…" } } in config.json
 //   "channels": { "discord": { "name": "Discord", "answerers": ["你的 Discord 用户编号"] } } in rules.json: who may answer.
 // The bot's token is not in either file: it is a secret, kept in secrets.env as DISCORD_TOKEN.
+// The gateway needs a proxy on a network that has one: Node's WebSocket only reads the proxy with --use-env-proxy
+// (the installed service passes it), so a hand-started hub needs it too.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Card, ChannelContext } from "../../host/channels.ts";
 import { renderCard } from "./card.ts";
 import { DiscordGateway } from "./gateway.ts";
-import { Directory, parseProjects, targetOf, type Projects } from "./routing.ts";
+import { Directory, parseProjects, targetOf, targetsOf, type Projects } from "./routing.ts";
 import { DiscordRest } from "./rest.ts";
 
 /** What the plugin needs from the outside, so a test can hand it its own. */
@@ -28,6 +30,9 @@ export type DiscordDeps = {
 };
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** A word for the one who asked, and for nobody else: a reply only they can see. */
+const toThem = (content: string) => ({ type: 4, data: { content, flags: 64 } });
 
 /** The button says which card it answers: the card's number and the option's. */
 const BUTTON = /^c(\d+):(\d+)$/;
@@ -59,6 +64,18 @@ export async function serve({ hub, options, log, signal }: ChannelContext, deps:
           sent.set(card.id, { ...known, card });
         } else {
           const channel = await deps.channelOf(card);
+          // A card sent before the plugin restarted still carries its message number: change that one.
+          const before = card.ref;
+          if (before) {
+            try {
+              await deps.rest.editMessage(channel, before, body);
+              await hub.delivered(card.id, card.version, before);
+              sent.set(card.id, { card, channel, message: before });
+              continue;
+            } catch (error) {
+              log(`card ${card.id}: 改不了原来那条（${error}），重发一条。`);
+            }
+          }
           const message = await deps.rest.sendMessage(channel, body);
           const id = String(message.id);
           sent.set(card.id, { card, channel, message: id });
@@ -85,10 +102,7 @@ export async function serve({ hub, options, log, signal }: ChannelContext, deps:
     const known = sent.get(cardId);
     const who = String(data.member?.user?.id ?? data.user?.id ?? "");
     if (!known) {
-      await deps.rest.respond(data.id, data.token, {
-        type: 4,
-        data: { content: "这张卡片不是这个 bot 发的。", flags: 64 },
-      });
+      await deps.rest.respond(data.id, data.token, toThem("这张卡片不是这个 bot 发的。"));
       return;
     }
     let answer: { changed: boolean; state?: string };
@@ -96,23 +110,22 @@ export async function serve({ hub, options, log, signal }: ChannelContext, deps:
       answer = await hub.answer(cardId, { choice, by: who, ref: known.message });
     } catch (error) {
       // The hub is the one that says who may answer and whether this card was already answered.
-      await deps.rest.respond(data.id, data.token, {
-        type: 4,
-        data: { content: `这张卡片没有记上：${(error as Error).message}`, flags: 64 },
-      });
+      log(`card ${cardId}: 中台没记上（${(error as Error).message}）`);
+      await deps.rest.respond(data.id, data.token, toThem(`这张卡片没有记上：${(error as Error).message}`));
       return;
     }
     if (!answer.changed) {
-      await deps.rest.respond(data.id, data.token, {
-        type: 4,
-        data: { content: "这张卡片已经拍过板了。", flags: 64 },
-      });
+      await deps.rest.respond(data.id, data.token, toThem("这张卡片已经拍过板了。"));
       return;
     }
     const state = (answer.state as Card["state"]) ?? "decided";
     const settled = renderCard({ ...known.card, state, choice });
     sent.set(cardId, { ...known, card: { ...known.card, state, choice } });
-    await deps.rest.respond(data.id, data.token, { type: 7, data: { embeds: settled.embeds } });
+    // The buttons go with it: Discord keeps what an update leaves out.
+    await deps.rest.respond(data.id, data.token, {
+      type: 7,
+      data: { embeds: settled.embeds, components: settled.components },
+    });
     log(`card ${cardId}: answered by ${who}`);
   }
 
@@ -120,9 +133,31 @@ export async function serve({ hub, options, log, signal }: ChannelContext, deps:
   async function pending(data: any) {
     const open = [...sent.values()].filter((one) => one.card.state === "open");
     const said = open.length
-      ? open.map((one) => `#${one.card.id} ${one.card.title}`).join("\n")
+      ? open
+          .map((one) => `#${one.card.id} ${one.card.title}${one.card.rule ? `（来源：${one.card.rule}）` : ""}`)
+          .join("\n")
       : "现在没有等你拍板的卡片。";
-    await deps.rest.respond(data.id, data.token, { type: 4, data: { content: said, flags: 64 } });
+    await deps.rest.respond(data.id, data.token, toThem(said));
+  }
+}
+
+/** The channel a card goes to: the one its project keeps, or the default one when that one can't be made. */
+export async function channelOf(
+  directory: Directory,
+  projects: Projects,
+  card: Card,
+  log: (line: string) => void,
+): Promise<string> {
+  const target = targetOf(projects, card.tags) ?? targetOf(projects, []);
+  if (!target) throw new Error("项目清单里没有这张卡片该去的频道");
+  try {
+    return await directory.channelOf(target);
+  } catch (error) {
+    // Without the permission to make a channel, the card still goes out: it lands in the default one.
+    const fallback = targetOf(projects, []);
+    if (!fallback || fallback === target) throw error;
+    log(`频道「${target.channel}」用不了（${error}），卡片改发到「${fallback.channel}」。`);
+    return directory.channelOf(fallback);
   }
 }
 
@@ -136,6 +171,14 @@ export default async function discord(context: ChannelContext) {
   if (!guild) throw new Error("Discord 通道要写明服务器：config.json 里 channels.discord.guild 写服务器名或编号");
   const projects = readProjects(options);
   const directory = new Directory(rest, await guildOf(rest, guild));
+  // The list of projects is made once, at startup: a card that finds its channel already there is sent straight away.
+  for (const target of targetsOf(projects)) {
+    try {
+      await directory.channelOf(target);
+    } catch (error) {
+      log(`建不了频道「${target.channel}」：${error}`);
+    }
+  }
   const gateway = new DiscordGateway({
     url: typeof options.gateway === "string" ? options.gateway : "wss://gateway.discord.gg",
     token,
@@ -151,11 +194,7 @@ export default async function discord(context: ChannelContext) {
   await serve(context, {
     rest,
     gateway,
-    channelOf: async (card) => {
-      const target = targetOf(projects, card.tags) ?? targetOf(projects, []);
-      if (!target) throw new Error("项目清单里没有这张卡片该去的频道");
-      return directory.channelOf(target);
-    },
+    channelOf: (card) => channelOf(directory, projects, card, log),
   });
 }
 

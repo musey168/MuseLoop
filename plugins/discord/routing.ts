@@ -15,6 +15,12 @@ export function targetOf(projects: Projects, tags?: string[]) {
   return projects.default;
 }
 
+/** Every channel in the list: the default one and each project's. */
+export function targetsOf(projects: Projects): Target[] {
+  const all = [projects.default, ...Object.values(projects.projects ?? {})];
+  return all.filter((one): one is Target => Boolean(one));
+}
+
 const target = (value: any, where: string): Target => {
   if (!value || typeof value !== "object") throw new Error(`${where} 要写成 { category, channel }`);
   const channel = value.channel;

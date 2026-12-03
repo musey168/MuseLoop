@@ -1,7 +1,8 @@
 // The plist an install writes must never stay world-writable: launchd refuses to load a plist others can write, and
 // says only "Bootstrap failed: 5: Input/output error". Failure modes: an install from a umask-0 shell (a GUI app's)
 // writes the plist born world-writable and the service never starts; a later reinstall rewrites the bytes but keeps
-// the mode, so the machine stays broken however many times it reinstalls.
+// the mode, so the machine stays broken however many times it reinstalls. The plist may hold the proxy the machine
+// uses, so nobody else reads it.
 import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -40,5 +41,5 @@ test("a plist born world-writable is repaired by the next install, not just rewr
   assert.match(name!, /^museloop.*\.plist$/);
   chmodSync(join(agents, name!), 0o666); // what the broken install left on the machine
   installService(); // a reinstall must fix the file, not only its contents
-  assert.equal(statSync(join(agents, name!)).mode & 0o777, 0o644);
+  assert.equal(statSync(join(agents, name!)).mode & 0o777, 0o600);
 });

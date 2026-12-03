@@ -95,7 +95,7 @@ export class DiscordGateway {
       this.socket = socket;
       socket.addEventListener("message", (event: any) => {
         try {
-          void this.receive(String(event.data));
+          void this.receive(String(event.data), socket);
         } catch (error) {
           this.log(`看不懂 Discord 的一条消息：${error}`);
         }
@@ -119,13 +119,13 @@ export class DiscordGateway {
   }
 
   /** One frame from Discord. */
-  private async receive(raw: string) {
+  private async receive(raw: string, socket: SocketLike) {
     const frame = JSON.parse(raw);
     switch (frame.op) {
       case 10: {
         // Hello: the heartbeat interval, and the first thing to say.
         const interval = Number(frame.d?.heartbeat_interval ?? 45_000);
-        void this.heartbeat(interval);
+        void this.heartbeat(interval, socket);
         this.send(
           this.sessionId
             ? { op: 6, d: { token: this.options.token, session_id: this.sessionId, seq: this.lastSeq } }
@@ -175,14 +175,15 @@ export class DiscordGateway {
   }
 
   /** One beat, then one beat after that; a connection that stops answering is a dead connection. */
-  private async heartbeat(interval: number) {
+  private async heartbeat(interval: number, socket: SocketLike) {
     await this.pause(interval * Math.random());
-    while (!this.halted) {
+    // A heartbeat belongs to the connection that asked for it: after a reconnect it must not write to the new one.
+    while (!this.halted && this.socket === socket) {
       this.acked = false;
       this.send({ op: 1, d: this.lastSeq });
       await this.pause(interval);
       if (this.halted) return;
-      if (!this.acked) {
+      if (!this.acked && this.socket === socket) {
         this.log("Discord 没有回应心跳，这条连接已经死了，重连一次。");
         this.socket?.close(4000, "no heartbeat ack");
         return;
@@ -191,7 +192,12 @@ export class DiscordGateway {
   }
 
   private send(frame: unknown) {
-    this.socket?.send(JSON.stringify(frame));
+    const socket = this.socket;
+    if (!socket) return;
+    // A socket that is still connecting refuses the write; the next connection says hello again.
+    const state = (socket as { readyState?: number }).readyState;
+    if (typeof state === "number" && state !== 1) return;
+    socket.send(JSON.stringify(frame));
   }
 
   /** A wait that ends when the plugin stops, so a stopping bot doesn't wait out a long heartbeat. */

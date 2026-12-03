@@ -6,7 +6,7 @@ export const DEFAULT_BASE = "https://discord.com/api/v10";
 
 /** What each call needs from the bot's role, so a refusal can name it. */
 const NEEDS = {
-  send: "SEND_MESSAGES、VIEW_CHANNEL",
+  send: "SEND_MESSAGES、EMBED_LINKS、VIEW_CHANNEL",
   read: "VIEW_CHANNEL、READ_MESSAGE_HISTORY",
   manage: "MANAGE_CHANNELS",
   commands: "USE_APPLICATION_COMMANDS",
@@ -92,7 +92,7 @@ export class DiscordRest {
       return new DiscordError(
         status,
         code,
-        `Discord 说这个机器人没有权限${needs ? `（要 ${needs}）` : ""}：在服务器里给这个角色开上再试。`,
+        `Discord 说这个机器人没有权限${needs ? `（要 ${needs}）` : ""}：在服务器设置的角色里给这个角色开上再试。`,
       );
     if (code === 10003) return new DiscordError(status, code, "Discord 说找不到这个频道，它多半已经被删了。");
     if (code === 10004) return new DiscordError(status, code, "Discord 说找不到这个服务器，机器人不在里面。");

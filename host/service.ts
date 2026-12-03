@@ -118,16 +118,16 @@ public static class Token {
 const xml = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
 /** The proxy the machine uses, as it is written in secrets.env: a plugin that talks to the internet needs it at start. */
-function proxyEnvironment() {
+function proxyEnvironment(): { name: string; value: string }[] {
   const file = path.join(HOME, "secrets.env");
-  if (!existsSync(file)) return "";
+  if (!existsSync(file)) return [];
   const said = readFileSync(file, "utf8");
-  const entries: string[] = [];
+  const entries: { name: string; value: string }[] = [];
   for (const line of said.split("\n")) {
     const found = /^(ALL_PROXY|HTTPS_PROXY|HTTP_PROXY|NO_PROXY)=(.*)$/.exec(line.trim());
-    if (found) entries.push(`<key>${found[1]}</key><string>${xml(found[2])}</string>`);
+    if (found) entries.push({ name: found[1], value: found[2] });
   }
-  return entries.join("");
+  return entries;
 }
 
 export type UnitOptions = {
@@ -153,12 +153,15 @@ export function plist() {
   const programArguments = program.map((part) => `<string>${xml(part)}</string>`).join("");
   const homeEntry = `<key>MUSELOOP_HOME</key><string>${xml(HOME)}</string>`;
   const pathEntry = `<key>PATH</key><string>${xml(searchPath)}</string>`;
+  const proxyEntries = proxyEnvironment()
+    .map((one) => `<key>${one.name}</key><string>${xml(one.value)}</string>`)
+    .join("");
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>${label()}</string>
   <key>ProgramArguments</key><array>${programArguments}</array>
-  <key>EnvironmentVariables</key><dict>${homeEntry}${pathEntry}${proxyEnvironment()}</dict>
+  <key>EnvironmentVariables</key><dict>${homeEntry}${pathEntry}${proxyEntries}</dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>10</integer>
@@ -171,8 +174,8 @@ export function plist() {
 export function unit(options: UnitOptions = { home: HOME, executable: process.execPath, program: PROGRAM }) {
   const environment = systemdItem(`MUSELOOP_HOME=${options.home}`);
   const proxy = proxyEnvironment()
-    .replaceAll(/<key>([A-Z_]+)<\/key><string>(.*)<\/string>/g, (_, name, value) => `\nEnvironment=${name}=${value}`)
-    .trim();
+    .map((one) => `Environment=${systemdItem(`${one.name}=${one.value}`, true)}`)
+    .join("\n");
   const command = [
     options.executable,
     "--disable-warning=ExperimentalWarning",
@@ -209,8 +212,9 @@ export function installService() {
     mkdirSync(path.dirname(plistFile()), { recursive: true });
     writeFileSync(plistFile(), plist());
     // launchd refuses to load a plist others can write, as an unhelpful "Bootstrap failed: 5"; and rewriting one a
-    // umask-0 install left world-writable keeps its mode, so the mode is set on every install.
-    chmodSync(plistFile(), 0o644);
+    // umask-0 install left world-writable keeps its mode, so the mode is set on every install. It may hold the proxy
+    // the machine uses, so only the owner reads it.
+    chmodSync(plistFile(), 0o600);
     spawnSync("launchctl", ["bootout", `${domain()}/${label()}`], { stdio: "ignore" });
     // bootout returns before the old one is gone; loading before that fails and leaves none.
     for (let tries = 0; tries < 100 && launchdHasIt(); tries++) pause(100);
