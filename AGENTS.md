@@ -6,7 +6,8 @@
 
 - 领域词汇：`GLOSSARY.md`
 - 决策记录：`docs/adr/`
-- 规格与票：`.scratch/`
+- 票：GitHub Issues（`musey168/MuseLoop`），以 issue 为准
+- 规格：`.scratch/`（本地工作笔记，不作为依据）
 - 流程配置：`docs/agents/`
 
 ## 命令
@@ -18,7 +19,7 @@
 
 ## 约束
 
-- 只做票里登记的改动，范围见 `.scratch/museloop-prune/`；票外不改代码。
+- 只做票里登记的改动，范围见 GitHub Issues；票外不改代码。
 - 不引入任何外部品牌词、版权行、第三方署名文件。品牌扫描清单不入库。
 - 沙箱只用 `local` 驱动：不隔离，直接在本机跑。
 - 数据源只有 SQLite。
@@ -28,7 +29,7 @@
 
 ### Issue tracker
 
-票是 markdown 文件，放在 `.scratch/<feature>/issues/`，规格在 `.scratch/<feature>/spec.md`。见 `docs/agents/issue-tracker.md`。
+票在 GitHub Issues（`musey168/MuseLoop`），规格在 `.scratch/<feature>/spec.md`。见 `docs/agents/issue-tracker.md`。
 
 ### Triage labels
 
