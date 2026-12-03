@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$PWD"
 image="${MUSELOOP_INSTALL_TEST_IMAGE:?Set MUSELOOP_INSTALL_TEST_IMAGE to the locally built platform image}"
-task_dir=$(mktemp -d /tmp/loopforge-install-live.XXXXXX)
+task_dir=$(mktemp -d /tmp/museloop-install-live.XXXXXX)
 chmod 755 "$task_dir"
 docker_socket="${MUSELOOP_DOCKER_SOCKET:-/var/run/docker.sock}"
 cleanup() {

@@ -371,7 +371,7 @@ esac
         result = self.install(MIRROR='ghcr.nju.edu.cn', MOCK_CURL_LOG=str(curl_log))
         self.assert_success(result)
         self.assertFalse(curl_log.exists())
-        self.assertIn('pull ghcr.nju.edu.cn/tencent/loopforge:', (self.root / 'docker.log').read_text())
+        self.assertIn('pull ghcr.nju.edu.cn/musey168/museloop:', (self.root / 'docker.log').read_text())
         self.assertNotIn('Fastest registry', result.stdout)
 
     def test_faster_nju_mirror_is_pulled_and_tagged(self):
@@ -380,10 +380,10 @@ esac
         result = self.install(**self.probe_env(self.timed(self.DIGEST, '0.40'), self.timed(self.DIGEST, '0.10')))
         self.assert_success(result)
         image = self.pinned_image()
-        mirror = 'ghcr.nju.edu.cn/tencent/loopforge@' + self.DIGEST
+        mirror = 'ghcr.nju.edu.cn/musey168/museloop@' + self.DIGEST
         log = (self.root / 'docker.log').read_text()
         self.assertLess(log.index(f'pull {mirror}'), log.index(f'tag {mirror} {image}'))
-        self.assertNotIn('pull ghcr.nju.edu.cn/tencent/loopforge:', log)
+        self.assertNotIn('pull ghcr.nju.edu.cn/musey168/museloop:', log)
         self.assertIn('Fastest registry is ghcr.nju.edu.cn', result.stdout)
         self.assertIn('ghcr.io was', result.stdout)
         self.assertNotIn('MIRROR=', (self.root / '.env').read_text())
@@ -433,7 +433,7 @@ esac
         self.mirror_probe_curl()
         result = self.install(**self.probe_env('blobtimeout:' + self.timed(self.DIGEST, '0.40'), self.timed(self.DIGEST, '0.10')))
         self.assert_success(result)
-        self.assertIn('pull ghcr.nju.edu.cn/tencent/loopforge@' + self.DIGEST, (self.root / 'docker.log').read_text())
+        self.assertIn('pull ghcr.nju.edu.cn/musey168/museloop@' + self.DIGEST, (self.root / 'docker.log').read_text())
         self.assertIn('ghcr.io timed out', result.stdout)
 
     def test_ghcr_blob_redirect_is_timed_without_sending_the_token(self):
@@ -457,7 +457,7 @@ esac
         result = self.install(**self.probe_env(self.timed(self.DIGEST, '0.40'), self.timed(self.DIGEST, '0.10')), MOCK_PULL_FAIL='1')
         self.assert_success(result)
         log = (self.root / 'docker.log').read_text()
-        self.assertIn('pull ghcr.nju.edu.cn/tencent/loopforge@' + self.DIGEST, log)
+        self.assertIn('pull ghcr.nju.edu.cn/musey168/museloop@' + self.DIGEST, log)
         self.assertNotIn(' tag ', log)
         self.assertIn('pull --policy missing platform', log)
         self.assertIn('Could not pull', result.stdout)
@@ -485,7 +485,7 @@ esac
             text=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=15)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         log = (self.root / 'docker.log').read_text()
-        self.assertIn('pull ghcr.nju.edu.cn/tencent/loopforge@' + self.DIGEST, log)
+        self.assertIn('pull ghcr.nju.edu.cn/musey168/museloop@' + self.DIGEST, log)
         self.assertNotIn(' tag ', log)
         self.assertIn('pull --ignore-buildable --policy always', log)
         self.assertIn('Could not pull', result.stdout)
@@ -513,7 +513,7 @@ esac
             text=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=15)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         image = self.pinned_image()
-        mirror = 'ghcr.nju.edu.cn/tencent/loopforge@' + self.DIGEST
+        mirror = 'ghcr.nju.edu.cn/musey168/museloop@' + self.DIGEST
         log = (self.root / 'docker.log').read_text()
         self.assertIn(f'pull {mirror}', log)
         self.assertIn(f'tag {mirror} {image}', log)
@@ -610,7 +610,7 @@ esac
         self.assertIn('pull ghcr.nju.edu.cn/example/chosen:9', log)
         self.assertIn('tag ghcr.nju.edu.cn/example/chosen:9 ghcr.io/example/chosen:9', log)
         self.assertNotIn('example/ignored', log)
-        self.assertNotIn('ghcr.nju.edu.cn/tencent/loopforge', log)
+        self.assertNotIn('ghcr.nju.edu.cn/musey168/museloop', log)
 
     def test_failed_mirror_pull_does_not_retag_or_start(self):
         self.use_compose_file()
@@ -618,7 +618,7 @@ esac
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('Could not pull', result.stderr)
         log = (self.root / 'docker.log').read_text()
-        self.assertIn('pull ghcr.nju.edu.cn/tencent/loopforge:', log)
+        self.assertIn('pull ghcr.nju.edu.cn/musey168/museloop:', log)
         self.assertNotIn(' tag ', log)
         self.assertNotIn('up -d --no-build', log)
 
@@ -633,7 +633,7 @@ esac
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('Could not pull', result.stderr)
         log = (self.root / 'docker.log').read_text()
-        self.assertIn('pull ghcr.nju.edu.cn/tencent/loopforge:', log)
+        self.assertIn('pull ghcr.nju.edu.cn/musey168/museloop:', log)
         self.assertNotIn(' tag ', log)
         self.assertNotIn('up -d --no-build', log)
 
@@ -643,7 +643,7 @@ esac
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('Could not tag', result.stderr)
         log = (self.root / 'docker.log').read_text()
-        self.assertIn('pull ghcr.nju.edu.cn/tencent/loopforge:', log)
+        self.assertIn('pull ghcr.nju.edu.cn/musey168/museloop:', log)
         self.assertIn(' tag ', log)
         self.assertNotIn('up -d --no-build', log)
 
@@ -680,7 +680,7 @@ esac
         self.assertIn('./start.sh dev', result.stderr)
 
     def test_prebuilt_image_skips_build(self):
-        self.assert_success(self.install(MUSELOOP_IMAGE='registry.example.test/loopforge:tested'))
+        self.assert_success(self.install(MUSELOOP_IMAGE='registry.example.test/museloop:tested'))
         log = (self.root / 'docker.log').read_text()
         self.assertIn('pull --policy missing platform', log)
         self.assertNotIn('build platform', log)
@@ -802,7 +802,7 @@ if [[ "${!#}" == */docker-compose ]]; then touch "$MOCK_COMPOSE_INSTALLED"; fi
         self.assertNotIn('up -d', (self.root / 'docker.log').read_text())
 
     def test_public_url_with_unsupported_subpath_fails_before_build(self):
-        result = self.install(MUSELOOP_PUBLIC_URL='https://team.example.test/loopforge')
+        result = self.install(MUSELOOP_PUBLIC_URL='https://team.example.test/museloop')
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn('up -d', (self.root / 'docker.log').read_text())
 
