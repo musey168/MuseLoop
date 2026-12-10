@@ -20,15 +20,17 @@
 |---|---|
 | `docs/功能规格-P0.md` | 功能定稿表（185 条，留 171 条、砍 14 条），唯一功能基准 |
 | `docs/规格-v1.md` | 技术栈、目录结构、验收体系、分期路线 |
-| `docs/规格-数据表.md` | SQLite 表清单（47 张） |
+| `docs/规格-数据表.md` | SQLite 表清单（46 张） |
 | `docs/规格-接口.md` | CLI 命令表、HTTP 接口表、MCP 工具表 |
-| `docs/规格-界面.md` | Web 页面清单（13 个页面，含流程运行页） |
+| `docs/规格-界面.md` | Web 页面清单（14 个页面，含流程运行页） |
 | `docs/功能清单-cao.md`、`docs/功能清单-loopx.md` | 上游全量功能清单（CAO 708 条、LoopX 476 条） |
 | `docs/映射-上游ID-*.md` | 上游条目 → 规格条目追溯表 |
 
 ## 流程方法内化
 
 本机那套「想法 → 规格 → 票 → 派工」工作法（技能文件）内化成 museloop 的功能：方法文件只读、只存绝对路径不存正文；museloop 管「谁来跑、跑到哪、证据在哪、要不要放行」。状态全落 SQLite。见 `docs/规格-v1.md` 第 5 节。
+
+技能文件在本机装在两处，扫描时都要扫：`~/.codex/skills/` 与 `~/.codex/plugins/cache/mattpocock/mattpocock-skills/*/skills/{engineering,productivity}/`。那批「手动型」技能模型不会自动触发，派工时必须把技能文件路径明确写进任务描述。见 `docs/规格-v1.md` 第 5.7 节。
 
 ## Agent skills
 
