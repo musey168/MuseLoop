@@ -1,0 +1,12 @@
+{
+  "$comment": "SINGLE SOURCE OF TRUTH for museloop agent/terminal status semantics. Unifies web StatusBadge.STATUS_CONFIG (UPPERCASE keys, Tailwind classes) and cao_mcp_apps AgentStatus (lowercase keys, host-CSS-variable classes). Each status maps to one label, one semanticRole (resolved to a color token in color.role), and a pulse flag. Order is significant: it is the canonical render/sort order. Run `node design-tokens/gen.mjs` to regenerate consumers.",
+  "statuses": {
+    "idle": { "label": "空闲", "semanticRole": "success", "pulse": false },
+    "processing": { "label": "处理中", "semanticRole": "info", "pulse": true },
+    "completed": { "label": "已完成", "semanticRole": "accent", "pulse": false },
+    "waiting_user_answer": { "label": "等待输入", "semanticRole": "warning", "pulse": false },
+    "error": { "label": "错误", "semanticRole": "danger", "pulse": false },
+    "stopped": { "label": "已停止", "semanticRole": "neutral", "pulse": false },
+    "unknown": { "label": "未知", "semanticRole": "neutral", "pulse": false }
+  }
+}

@@ -1,61 +1,370 @@
+[project]
+name = "museloop"
+version = "2.6.0"
+description = "museloop：本地优先的智能体控制面"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [
+    { name = "musey" },
+]
+keywords = ["ai", "agents", "orchestration", "multi-agent", "tmux", "mcp", "cli", "codex", "claude-code", "kiro", "kimi"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    # POSIX only, and stated rather than left to be discovered at runtime: the package
+    # imports `fcntl`/`termios` at module scope and orchestrates through tmux, neither of
+    # which exists on Windows.
+    #
+    # These are INFORMATIONAL. No installer enforces an `Operating System` classifier, and
+    # metadata has no way to express an OS constraint the way `requires-python` expresses an
+    # interpreter one. What a Windows operator actually hits is: no matching wheel -> pip
+    # falls back to the sdist -> the sdist installs (the Rust hook is inert without cargo)
+    # -> the first `museloop` command raises. `museloop/__init__.py` carries the
+    # guard that makes that last step say why.
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Topic :: Software Development :: Libraries",
+]
+dependencies = [
+    # CVE-2026-114605, CVE-2026-128089: dnspython comes in via fastmcp -> pydantic[email] ->
+    # email-validator, and 2.9.2 is the first release with both fixed. The lock pins it; this
+    # floor holds for pip installs too.
+    "dnspython>=2.9.2",
+    "fastapi>=0.104.0",
+    # Upper bound: ext_apps/sep2133.advertise_capability monkey-patches a FastMCP
+    # internal (create_initialization_options); cap the major to avoid silent
+    # breakage on a new major release. Tested against 3.x and 4.x.
+    "fastmcp>=3.2.0,<5.0.0",
+    "mcp>=1.23.0",
+    "pydantic>=2.11",
+    "apscheduler>=3.10.4",
+    "sqlalchemy>=2.0.0",
+    "uvicorn[standard]>=0.24.0",
+    "websockets>=12.0",
+    # Upper bound: libtmux 0.53.1 rewrote `neo.parse_output` to zip a fixed
+    # 125-name format list against each row's values with `strict=True`, so any
+    # row short of 125 values (a pane/session vanishing mid-listing, or a
+    # trailing field a given tmux build omits) raises
+    # ValueError('zip() argument 2 is shorter than argument 1') instead of
+    # degrading. 0.53.0 is the last release that zips non-strict; every release
+    # from 0.53.1 through 0.62.0 has it. Verified by inspecting `libtmux/neo.py`
+    # in every wheel in that range. clients/tmux.py wraps every listing call so
+    # a parse failure is a retryable TmuxLookupError rather than a fake
+    # "session not found" — this bound is the belt to that suspenders, keeping
+    # the broken releases from arriving silently on another machine. Raise it
+    # once upstream zips non-strict or pads short rows.
+    "libtmux>=0.51.0,<0.70.1",
+    "click>=8.2.0",
+    "python-dotenv>=1.2.2",
+    "python-frontmatter>=1.1.0",
+    "requests>=2.32.0",
+    "rank-bm25>=0.2.2",
+    "pyte>=0.8.2",
+    "wcwidth>=0.2.13",
+    # JWT/JWKS verification for the default-off OAuth 2.1 auth layer (RS256 via
+    # JWKS). The [crypto] extra pulls in `cryptography` for RSA signature
+    # verification and provides `jwt.PyJWKClient`. See spec task 9.1 research note.
+    "pyjwt[crypto]>=2.8.0",
+    # Floor on the TRANSITIVE `cryptography` that `pyjwt[crypto]` pulls in. Two HIGH
+    # advisories affect the 48.0.1 the lockfile had resolved: GHSA-g6cj-pr64-35w5
+    # (CVE-2026-69247, PKCS#7 Bleichenbacher oracle, fixed in 50.0.0) and
+    # GHSA-jwv3-5hgf-82ww (CVE-2026-69249, exponential cert path-building, fixed in
+    # 49.0.0). Neither reaches this codebase's own call path — only `jwt.PyJWKClient`
+    # RSA verification is used — but Trivy's CRITICAL/HIGH gate is repo-wide, and
+    # PR #547 makes that gate blocking (`exit-code: 1`), so an unpatched transitive
+    # dep now fails CI rather than merely appearing in the Security tab.
+    #
+    # Declared as a DIRECT floor because a transitive pin cannot be expressed any
+    # other way: `pyjwt[crypto]` itself only requires `cryptography>=3.4`, so a bare
+    # `uv lock --upgrade-package` would drift back down on the next unrelated relock.
+    "cryptography>=50.0.0",
+    # Floor on the TRANSITIVE `anyio` that `httpx`/`starlette` pull in, for exactly the
+    # reason recorded above `cryptography`. Two advisories affect the 4.11.0 the lockfile
+    # had resolved: CVE-2026-63374 (CRITICAL) and CVE-2026-64847 (MEDIUM), both fixed in
+    # 4.14.2. Trivy's gate is repo-wide and blocking, so an unpatched transitive dep fails
+    # CI on `main` and on every open PR rather than merely appearing in the Security tab.
+    #
+    # Declared as a DIRECT floor for the same reason `cryptography` is: no dependent
+    # expresses a floor this high (`httpx` requires `anyio>=3.0`), so a bare relock drifts
+    # back down. Note this is the ROOT lockfile — `examples/fleet/panel/uv.lock` was bumped
+    # separately in 9cecfc3b and does not constrain this one.
+    "anyio>=4.14.2",
+    "jsonschema>=4.25",
+    "jinja2>=3.1.0",
+    # Obsidian graph sink (Issue #348) imports yaml at module top; declare it
+    # directly instead of relying on a transitive dep so the import can't break.
+    "pyyaml>=6.0",
+    # Markdown parser used by the repository-local link validator.
+    "markdown-it-py>=4.0.0",
+    # `museloop update` reads uv's install receipt (TOML). tomllib is stdlib on 3.11+;
+    # on 3.10 the fallback `import tomli` runs. cli/main.py imports the update
+    # command unconditionally, so tomli must be a RUNTIME dependency on 3.10 —
+    # not just a dev dependency — or every `museloop` command would fail to import.
+    "tomli>=2.0.0; python_version < '3.11'",
+    "psutil>=7.0.0",
+    "tomlkit>=0.13.3,<1.0.0",
+]
+
+[project.optional-dependencies]
+# Opt-in AG-UI run plane with stock wire dialect. The ag-ui-protocol SDK
+# provides RunAgentInput, EventEncoder, and the typed event models. When
+# absent the /agui/v1/run route returns 501 with an install hint.
+agui = [
+    "ag-ui-protocol>=1.0.0,<1.1.0",
+]
+# Opt-in OpenTelemetry GenAI telemetry (telemetry/). The base install stays
+# lean: telemetry/otel.py no-ops when the SDK is absent, matching the
+# default-off posture of the feature itself.
+otel = [
+    "opentelemetry-api>=1.27.0",
+    "opentelemetry-sdk>=1.27.0",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.27.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.27.0",
+]
+
+[project.scripts]
+"museloop" = "museloop.cli.main:cli"
+"museloop-server" = "museloop.api.main:main"
+"museloop-mcp-server" = "museloop.mcp_server.server:main"
+"museloop-ops-mcp-server" = "museloop.ops_mcp_server.server:main"
+
+[project.entry-points."museloop.plugins"]
+claude_code_memory = "museloop.plugins.builtin.claude_code_memory:ClaudeCodeMemoryPlugin"
+kiro_cli_memory = "museloop.plugins.builtin.kiro_cli_memory:KiroCliMemoryPlugin"
+codex_memory = "museloop.plugins.builtin.codex_memory:CodexMemoryPlugin"
+event_log_publisher = "museloop.plugins.builtin.event_log_publisher:EventLogPublisher"
+mcp_apps = "museloop.plugins.builtin.mcp_apps:McpAppsPlugin"
+
+[project.entry-points."museloop.deciders"]
+fixed_table = "museloop.decisions.fixed_table:FixedTableDecider"
+
+[project.urls]
+Homepage = "https://github.com/musey168/museloop"
+Repository = "https://github.com/musey168/museloop"
+Issues = "https://github.com/musey168/museloop/issues"
+Documentation = "https://github.com/musey168/museloop#readme"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
-[project]
-name = "museloop"
-version = "0.1.0"
-description = "本地优先的智能体控制面：把活派给终端里的编程助手，收回结果，汇总成可验收的证据。"
-readme = "README.md"
-requires-python = ">=3.12,<3.13"
-license = { file = "LICENSE" }
-authors = [{ name = "musey" }]
-keywords = ["agent", "orchestration", "cli", "codex"]
-classifiers = [
-    "Programming Language :: Python :: 3.12",
-    "Environment :: Console",
-]
-dependencies = [
-    "fastapi>=0.115",
-    "uvicorn>=0.30",
-    "pydantic>=2.7",
-    "typer>=0.12",
-    "rich>=13.7",
-    "mcp>=1.2",
-    "pyyaml>=6.0",
-]
-
-[project.optional-dependencies]
-dev = [
-    "pytest>=8.0",
-    "pytest-asyncio>=0.24",
-    "pytest-cov>=5.0",
-    "httpx>=0.27",
-]
-
-[project.scripts]
-museloop = "museloop.cli.main:main"
-
 [tool.hatch.build.targets.wheel]
-packages = ["src/museloop"]
+packages = ["src/museloop", "src/museloop_workflow"]
+
+# Keep npm dependency trees out of the sdist. The release `build-sdist` job runs
+# `npm ci` in web/ before `uv build --sdist`, and the published 2.5.5
+# sdist carried web/node_modules (74 MB). With mcp-apps/node_modules as well the
+# sdist passed PyPI's 100 MB per-file limit, so the upload would fail (#1509 review).
+# Both trees are gitignored, which is not enough on its own: the release sdist included
+# web/node_modules anyway. `scripts/assert_mcp_app_views.py` fails the release on any
+# `node_modules/` member and on an artifact over the limit.
+[tool.hatch.build.targets.sdist]
+exclude = ["node_modules/"]
+
+[tool.hatch.build]
+artifacts = [
+    "src/museloop/web_ui/**",
+    # Single-file MCP App bundles emitted by the mcp-apps build (npm run build:all).
+    # Shipped so museloop-mcp-server can serve the ui://museloop/* resources from the wheel.
+    "src/museloop/ext_apps/apps_static/**",
+    # Vanilla topology widget bundle (committed; no build step) served at
+    # /widgets/topology/ and as the museloop://widget/topology MCP resource.
+    "src/museloop/ext_apps/static/**",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3",
+    "pytest-asyncio>=0.26.0",
+    "pytest-mock>=3.11.1",
+    "pytest-cov>=4.1.0",
+    "black>=23.0.0",
+    "isort>=5.12.0",
+    "mypy>=1.5.0",
+    "pytest-xdist>=3.8.0",
+    "hypothesis>=6.0",
+    "networkx>=3.0",
+    "tomli>=2.0.0; python_version < '3.11'",
+    # JWT/JWKS test fixtures (test/fixtures/jwt_factory.py) mint RS256 tokens
+    # with authlib; runtime verification needs only pyjwt[crypto].
+    "authlib>=1.7.1",
+    "types-psutil>=7.0.0",
+    # Tests import httpx directly; fastmcp 4 / mcp 2 use httpx2 and no longer
+    # pull httpx in transitively.
+    "httpx>=0.28.1",
+    "ruff>=0.17.1",
+]
+
+[tool.black]
+line-length = 100
+target-version = ['py311']
+
+[tool.isort]
+profile = "black"
+line_length = 100
+
+# ---------------------------------------------------------------------------------------
+# ruff — the dead-code gate black, isort and mypy all miss (#1005).
+#
+# WHY: issue #752's root cause was a computed status value that nothing ever read. black
+# and isort only reformat, and mypy does not report unread locals under any setting. So
+# an assignment whose result is dropped had NO gate in this repo at all.
+#
+# SELECTION IS DELIBERATELY NARROW. Measured on this tree at ruff 0.17.1 over
+# src/ test/ examples/:
+#
+#     F401 unused import        165      selected  (165 of them autofixable)
+#     F841 unused local          27      selected  (the #752 class exactly)
+#     F821 undefined name         0      selected  (same-file half of F401's inverse -- see below)
+#     F822 undefined in __all__   0      selected  (reaches 13 of the 26 src/ __all__ lists)
+#     F811 redefinition         104      NOT selected -- see below, and see #1005
+#     ARG  unused argument     3718      NOT selected
+#     B    flake8-bugbear        609      NOT selected (B904 346, B008 204, B905 23 ...)
+#
+# ARG and B are follow-ups, not noise to be waved through: 3718 and 609 findings cannot be
+# triaged honestly in the change that introduces the gate, and a gate that lands with
+# thousands of blanket noqa comments is worse than no gate. Enabling either is its own PR
+# with its own triage, and B904/B008 in particular are worth it.
+#
+# F811 IS NOT MERELY NOISY -- IT IS THE MOST VALUABLE RULE HERE AND IT IS STILL OFF.
+# 104 findings in 15 files. The large majority are a known ruff/pytest interaction: a
+# module does `from conftest import setup_engine` and then writes
+# `def test_x(setup_engine)`, and ruff reads the fixture PARAMETER as a redefinition of
+# the import. Those are false positives.
+#
+# But six are real, and each one is a test that silently never runs, because Python keeps
+# only the second definition and pytest collects only what Python kept:
+#
+#   test/utils/test_opencode_config.py:27 vs :56   class TestToOpencodeAgentId
+#       -- the shadowed copy is the GHSA-6m35-gcf5-xm75 path-traversal regression
+#          (5 parametrized hostile names). VERIFIED not collected before #1005.
+#   test/providers/test_kiro_cli_unit.py:758/772/792/808 shadowed by :830/844/864/880
+#   test/services/agui/test_edit_sanitization.py:47 shadowed by :67
+#
+# Turning F811 on means (a) suppressing the fixture-parameter pattern in those 15 files
+# via per-file-ignores and (b) un-shadowing six tests that have never executed and may
+# well fail. Both belong in a change that can take the failures seriously rather than
+# riding along with a tooling PR. Tracked on #1005.
+# ---------------------------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+# F821 (undefined name) and F822 (undefined name in __all__) are the inverse of F401.
+# F401's autofix REMOVES an import; these two report a use of the removed name IN THE SAME
+# FILE, including quoted and `from __future__ import annotations` annotations, and -- with
+# the one exception below -- in the file's own `__all__`.
+#
+# F822'S EXCEPTION: stable ruff does not apply it to `__init__.py` files. `ruff rule F822`
+# says "In preview, this rule will flag undefined names in `__init__.py` file", and preview
+# is off here (turning it on would change F401, F841 and the rest of the selection too,
+# which is not a ride-along). 13 of the 26 `__all__` lists under src/ are in an
+# `__init__.py` -- telemetry/, backends/, services/agui/ and 10 others -- so for those,
+# ruff says nothing and a stale entry surfaces only as AttributeError at the first
+# `from pkg import *`. test/test_package_imports.py closes that half: its import walk also
+# resolves every name in every module's own `__all__`, all 26 lists, one hasattr per name
+# on a module it has already imported (haofeif, #1006 review at a4db1db7, P3-1).
+#
+# Without F821/F822 the gate is one-sided: haofeif's review of #1006 found
+# that merging main re-introduced a use of `Optional` in utils/agent_profiles.py after this
+# PR had deleted the import, the module raised NameError at import, 132 test modules failed
+# collection, and `ruff check` was green. F821 reports that break at the exact line, in the
+# same step. Both rules have 0 findings on this tree.
+#
+# SCOPE, so a green step is not read as more than it is: ruff checks one file at a time.
+# A use of a removed name from ANOTHER module (`from a import X`, `a.X`, a `mock.patch`
+# target string) is invisible to F821/F822. test/test_package_imports.py covers the
+# module-level `from a import X` shape by importing every .py file under src/ in a fresh
+# interpreter, and the `__all__` shape that F822 cannot see in an `__init__.py`;
+# function-scope imports, attribute access and patch strings are caught only
+# by the unit tests that execute them. That test also pins F821 and F822 as selected.
+select = ["F401", "F821", "F822", "F841"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = ["src"]
-asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "function"
-addopts = "-q"
-markers = [
-    "unit: 单元层：纯逻辑，不连外部依赖",
-    "integration: 集成层：连真身（真 SQLite、真进程）",
-    "contract: 契约层：对着真身跑的契约测试，每个外部依赖一份",
-    "e2e: 端到端层：完整主链路",
+# CPython 3.13+ emits a ResourceWarning for an unclosed sqlite3.Connection, but Python ignores
+# ResourceWarning by default. pytest-cov (enabled by addopts, CI, and the nightly --cov job)
+# adds a global `default` filter for exactly this message in its `pytest_runtestloop` wrapper,
+# so the warning is recorded; pytest keeps every recorded WarningMessage, pinning the connection
+# and its file descriptor for the session. pytest applies ini `filterwarnings` after global
+# filters for each test, so this `ignore` entry wins over pytest-cov's `default` entry.
+# This is containment; explicit test closures and the guard test are the real fix.
+filterwarnings = [
+    "ignore:^unclosed database in <sqlite3\\.Connection:ResourceWarning",
 ]
+markers = [
+    "asyncio: marks tests that use asyncio",
+    "integration: marks integration tests",
+    "e2e: marks end-to-end tests",
+    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+    "live_provider: marks tests that need a real museloop-server + authenticated provider CLI (gated behind MUSELOOP_RUN_LIVE_PROVIDER_TESTS=1, skipped by default)"
+]
+asyncio_mode = "strict"
+testpaths = ["test"]
+python_files = "test_*.py"
+python_classes = "Test*"
+python_functions = "test_*"
+# Aligned with the marker expression CI actually runs (`-m "not e2e"` in
+# ci.yml's unit-test step), NOT a stricter local default. Before #1005 this read
+# `-m 'not e2e and not integration'`; because a command-line `-m` overrides the
+# one in addopts, integration-marked tests ran ONLY in CI and were deselected
+# everywhere an author or a reviewer looks. The new expression's marker matches
+# CI's; the old one additionally deselected every integration-marked test, all
+# of which used to run only in CI. (Collection counts aren't pinned here --
+# they drift with every test added.)
+#
+# The integration tests that need a real external CLI carry their own
+# `pytest.mark.skipif` on an env gate as well as the marker (the module-level
+# `pytestmark` block in test/providers/test_kiro_cli_integration.py), so
+# selecting them locally collects-and-skips rather than trying to drive an
+# unauthenticated binary.
+addopts = "--cov=src --cov-branch --cov-report=term-missing -m 'not e2e'"
 
-[tool.coverage.run]
-source = ["src/museloop"]
-branch = true
-
-[tool.coverage.report]
-show_missing = true
-skip_covered = true
+# `--cov-branch` is COLLECTION ONLY, never a gate here (issue #1005). It makes
+# partially-taken branches visible in `term-missing` as `123->exit` / `123->130`,
+# which is what a reachability bug looks like locally: the line runs, one side of
+# the condition never does. Measured cost on a 369-test subset: 49-57s without,
+# 54-57s with -- inside run-to-run noise, so no local-loop tax.
+#
+# NFR-3's 80% floor is enforced in CI, NOT here (issue #583 Bolt 3, build-and-test).
+# With `--cov-branch` on, that CI invocation enforces the BLENDED line+branch
+# figure against 80, not a line-only floor -- the line-only floor is the
+# ratchet's separate `python.floor_pct = 87.0` (see CAUTION below, #1005).
+#
+# `fail_under` deliberately does NOT live in this file. `--cov` is in `addopts`
+# above, so it applies to EVERY pytest invocation -- and a single test file
+# reports roughly 24% coverage of the whole package. A `fail_under = 80` here
+# would therefore fail ordinary focused test runs.
+#
+# The default marker expression above now matches CI's `-m "not e2e"`, but the
+# coverage figure is still measured over CI's `testpaths` -- `test/` AND
+# `examples/workflow/tests/` -- while a local default run only collects
+# `test/` (see `testpaths` above). The two invocations do not measure the
+# same test population, so a pyproject floor would enforce the CI threshold
+# against a different suite even on a full default local run.
+#
+# The blended floor is enforced instead by `--cov-fail-under=80` on that
+# explicit CI invocation in `.github/workflows/ci.yml`; the line-only floor is
+# the ratchet's `python.floor_pct` in `.coverage-baseline.json`, not this flag.
+#
+# NOTE for anyone reading ci.yml: the separate "Coverage ratchet" job reads
+# this suite's Unit Tests (3.12) report.
+#
+# CAUTION (#1005): with `--cov-branch` on, coverage.py's `totals.percent_covered`
+# becomes a BLENDED line+branch figure -- (covered_lines + covered_branches) /
+# (num_statements + num_branches) -- not line coverage. Anything reading that
+# field as "line coverage" must compute `covered_lines / num_statements` itself;
+# `.coverage-baseline.json`'s floors are enforced by a ratchet that now does.
