@@ -37,6 +37,9 @@ def _parse_spec() -> dict[str, dict]:
     return tables
 
 
+# ``schema_version`` 是升级器自己用的表，文档第 8 章有定义，但不计入 46 张业务表。
+迁移器自有表 = {"schema_version"}
+
 # 规格末尾「迁移顺序建议」点名要建、但没写进各表索引表的索引。
 # 最终结构里有它们，v2 迁移脚本建出来。
 MIGRATION_ADDED_INDEXES = {
@@ -53,7 +56,11 @@ def _with_migration_indexes(spec: dict[str, dict]) -> dict[str, dict]:
     return spec
 
 
-SPEC = _with_migration_indexes(_parse_spec())
+SPEC = {
+    name: table
+    for name, table in _with_migration_indexes(_parse_spec()).items()
+    if name not in 迁移器自有表
+}
 
 
 def test_规格里有四十六张表() -> None:
@@ -66,8 +73,7 @@ def test_建出来的表与规格一一对应(conn) -> None:
         for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
         if not row["name"].startswith("sqlite_")
     }
-    # schema_version 是升级器自己的表，不在规格的 46 张里
-    assert actual - {"schema_version"} == set(SPEC)
+    assert actual - 迁移器自有表 == set(SPEC)
     assert set(TABLE_NAMES) == set(SPEC)
 
 
