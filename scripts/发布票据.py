@@ -62,10 +62,28 @@ def gh(args, 重试=3):
         time.sleep(2)
 
 
+def 找已有票(标题):
+    """按标题找已发布的票号，找不到返回 None。
+
+    没有这层保护，脚本跑第二遍就会把 31 张票全部重发一遍。
+    """
+    out = gh(["issue", "list", "--state", "all", "--limit", "200",
+              "--json", "number,title", "--jq", f'.[] | select(.title == "{标题}") | .number'])
+    行 = [x for x in out.splitlines() if x.strip()]
+    return int(行[0]) if 行 else None
+
+
 def main():
     规格 = 读规格()
     号表 = {}
     for 编号, 标题, 阻塞, 规, 交付 in 起草.票:
+        if 编号 in 号表:
+            continue
+        已有 = 找已有票(f"{编号}：{标题}")
+        if 已有:
+            号表[编号] = 已有
+            print(f"{编号} → #{已有} {标题}（已存在，跳过新建）")
+            continue
         body = 建票面(规, 交付, 规格, 起草.文件域.get(编号))
         路径 = 票目录 / f"{编号}.md"
         路径.write_text(body, encoding="utf-8")
