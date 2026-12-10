@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from museloop.cli.main import 运行
+from museloop.cli.main import main
 
 if __name__ == "__main__":
-    运行()
+    main()

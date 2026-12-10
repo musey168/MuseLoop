@@ -9,165 +9,160 @@ import json
 import typer
 
 from museloop.adapters.config.env import (
-    删环境变量,
-    读环境变量,
-    设环境变量,
-    环境变量错误,
+    EnvError,
+    read_env,
+    set_env,
+    unset_env,
 )
-from museloop.adapters.config.profiles import 列配置档
+from museloop.adapters.config.profiles import list_profiles
 from museloop.adapters.config.store import (
-    配置存储,
-    迁移旧配置,
-    配置可用性,
-    配置错误,
+    ConfigError,
+    ConfigStore,
+    config_availability,
+    migrate_legacy_config,
 )
-from museloop.paths import 取状态路径, 解析投递账本目录
+from museloop.paths import resolve_journal_dir, state_paths
 
 
-def 执行列配置(选项) -> None:
+def run_list_config(options) -> None:
     """列出全部配置项及当前值。"""
-    路径 = 取状态路径(选项.运行时根)
-    条目 = 配置可用性(路径)
-    if 选项.输出格式 == "json":
+    paths = state_paths(options.runtime_root)
+    entries = config_availability(paths)
+    if options.output_format == "json":
         typer.echo(
             json.dumps(
-                [{"键": 键, "值": 值, "说明": 说明} for 键, 值, 说明 in 条目],
+                [{"键": key, "值": value, "说明": desc} for key, value, desc in entries],
                 ensure_ascii=False,
                 indent=2,
             )
         )
         return
-    宽 = max((len(键) for 键, _, _ in 条目), default=0)
-    for 键, 值, 说明 in 条目:
-        typer.echo(f"{键.ljust(宽)}  {值}  {说明}")
+    width = max((len(key) for key, _, _ in entries), default=0)
+    for key, value, desc in entries:
+        typer.echo(f"{key.ljust(width)}  {value}  {desc}")
 
 
-def 执行读配置(选项, 键: str) -> None:
+def run_get_config(options, key: str) -> None:
     """读一项配置。"""
-    路径 = 取状态路径(选项.运行时根)
-    存储 = 配置存储(路径)
+    paths = state_paths(options.runtime_root)
+    store = ConfigStore(paths)
     try:
-        值 = 存储.取值(键)
-    except 配置错误 as 错:
-        typer.echo(f"错误：{错}", err=True)
-        raise typer.Exit(code=1) from 错
-    if 选项.输出格式 == "json":
-        typer.echo(json.dumps({"键": 键, "值": 值}, ensure_ascii=False, indent=2))
+        value = store.get(key)
+    except ConfigError as exc:
+        typer.echo(f"错误：{exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    if options.output_format == "json":
+        typer.echo(json.dumps({"键": key, "值": value}, ensure_ascii=False, indent=2))
     else:
-        typer.echo(值)
+        typer.echo(value)
 
 
-def 执行改配置(选项, 键: str, 值: str) -> None:
+def run_set_config(options, key: str, value: str) -> None:
     """改一项配置。"""
-    路径 = 取状态路径(选项.运行时根)
-    存储 = 配置存储(路径)
+    paths = state_paths(options.runtime_root)
+    store = ConfigStore(paths)
     try:
-        存储.设值(键, 值)
-    except 配置错误 as 错:
-        typer.echo(f"错误：{错}", err=True)
-        raise typer.Exit(code=1) from 错
-    typer.echo(f"已改「{键}」为：{值}")
+        store.set(key, value)
+    except ConfigError as exc:
+        typer.echo(f"错误：{exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"已改「{key}」为：{value}")
 
 
-def 执行配置路径(选项) -> None:
+def run_config_path(options) -> None:
     """打印配置与状态根目录的实际位置。"""
-    路径 = 取状态路径(选项.运行时根)
+    paths = state_paths(options.runtime_root)
     try:
-        账本目录 = 解析投递账本目录(状态根=路径.根目录)
-    except Exception as 错:
-        账本目录 = f"不可用：{错}"
-    数据 = {
-        "状态根目录": str(路径.根目录),
-        "配置文件": str(路径.配置文件),
-        "状态库": str(路径.数据库),
-        "注册表文件": str(选项.注册表) if 选项.注册表 else str(路径.注册表文件),
-        "投递账本目录": str(账本目录),
-        "环境变量文件": str(路径.环境变量文件),
+        journal_dir = resolve_journal_dir(state_root=paths.root)
+    except Exception as exc:
+        journal_dir = f"不可用：{exc}"
+    data = {
+        "状态根目录": str(paths.root),
+        "配置文件": str(paths.settings_file),
+        "状态库": str(paths.database),
+        "注册表文件": str(options.registry) if options.registry else str(paths.registry_file),
+        "投递账本目录": str(journal_dir),
+        "环境变量文件": str(paths.env_file),
     }
-    if 选项.输出格式 == "json":
-        typer.echo(json.dumps(数据, ensure_ascii=False, indent=2))
+    if options.output_format == "json":
+        typer.echo(json.dumps(data, ensure_ascii=False, indent=2))
         return
-    for 键, 值 in 数据.items():
-        typer.echo(f"{键}：{值}")
+    for key, value in data.items():
+        typer.echo(f"{key}：{value}")
 
 
-def 执行迁移配置(选项) -> None:
+def run_migrate_config(options) -> None:
     """旧格式配置文件迁移到新格式。"""
-    路径 = 取状态路径(选项.运行时根)
-    已迁移, 说明 = 迁移旧配置(路径)
-    for 一条 in 说明:
-        typer.echo(一条)
-    if not 已迁移:
+    paths = state_paths(options.runtime_root)
+    migrated, notes = migrate_legacy_config(paths)
+    for note in notes:
+        typer.echo(note)
+    if not migrated:
         raise typer.Exit(code=1)
 
 
-def 执行列配置档(选项) -> None:
+def run_list_profiles(options) -> None:
     """列出已安装配置档。"""
-    路径 = 取状态路径(选项.运行时根)
-    配置档列表 = 列配置档(路径)
-    if 选项.输出格式 == "json":
+    paths = state_paths(options.runtime_root)
+    profiles = list_profiles(paths)
+    if options.output_format == "json":
         typer.echo(
             json.dumps(
                 [
                     {
-                        "名字": 档.名字,
-                        "分类": 档.分类,
-                        "版本": 档.版本,
-                        "来源": 档.来源,
-                        "路径": 档.路径,
-                        "可用": 档.可用,
-                        "非法字段": list(档.非法字段),
+                        "名字": p.name,
+                        "分类": p.category,
+                        "版本": p.version,
+                        "来源": p.source,
+                        "路径": p.path,
+                        "可用": p.available,
+                        "非法字段": list(p.invalid_fields),
                     }
-                    for 档 in 配置档列表
+                    for p in profiles
                 ],
                 ensure_ascii=False,
                 indent=2,
             )
         )
         return
-    if not 配置档列表:
+    if not profiles:
         typer.echo("还没装任何配置档。")
         return
-    for 档 in 配置档列表:
-        typer.echo(f"{档.名字}  {档.版本}  {档.分类}  {'可用' if 档.可用 else '不可用'}")
-        for 问题 in 档.非法字段:
-            typer.echo(f"  非法字段：{问题}")
+    for p in profiles:
+        typer.echo(f"{p.name}  {p.version}  {p.category}  {'可用' if p.available else '不可用'}")
+        for problem in p.invalid_fields:
+            typer.echo(f"  非法字段：{problem}")
 
 
-def 执行设环境变量(选项, 键: str, 值: str) -> None:
+def run_set_env(options, key: str, value: str) -> None:
     """写入一个交给编程助手的环境变量。"""
-    路径 = 取状态根与目录(选项)
+    paths = state_paths(options.runtime_root)
     try:
-        设环境变量(路径, 键, 值)
-    except 环境变量错误 as 错:
-        typer.echo(f"错误：{错}", err=True)
-        raise typer.Exit(code=1) from 错
-    typer.echo(f"已写入环境变量 {键}={值}")
+        set_env(paths, key, value)
+    except EnvError as exc:
+        typer.echo(f"错误：{exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"已写入环境变量 {key}={value}")
 
 
-def 执行列环境变量(选项) -> None:
+def run_list_env(options) -> None:
     """列出交给编程助手的环境变量。"""
-    路径 = 取状态根与目录(选项)
-    变量 = 读环境变量(路径)
-    if 选项.输出格式 == "json":
-        typer.echo(json.dumps(变量, ensure_ascii=False, indent=2))
+    paths = state_paths(options.runtime_root)
+    variables = read_env(paths)
+    if options.output_format == "json":
+        typer.echo(json.dumps(variables, ensure_ascii=False, indent=2))
         return
-    if not 变量:
+    if not variables:
         typer.echo("还没有托管任何环境变量。")
         return
-    for 键 in sorted(变量):
-        typer.echo(f"{键}={变量[键]}")
+    for key in sorted(variables):
+        typer.echo(f"{key}={variables[key]}")
 
 
-def 执行删环境变量(选项, 键: str) -> None:
-    """删除一个环境变量。"""
-    路径 = 取状态根与目录(选项)
-    if not 删环境变量(路径, 键):
-        typer.echo(f"错误：没有这个环境变量：{键}", err=True)
+def run_unset_env(options, key: str) -> None:
+    """删除一个交给编程助手的环境变量。"""
+    paths = state_paths(options.runtime_root)
+    if not unset_env(paths, key):
+        typer.echo(f"错误：没有这个环境变量：{key}", err=True)
         raise typer.Exit(code=1)
-    typer.echo(f"已删除环境变量 {键}")
-
-
-def 取状态根与目录(选项):
-    """取状态根目录下的路径对象。"""
-    return 取状态路径(选项.运行时根)
+    typer.echo(f"已删除环境变量 {key}")

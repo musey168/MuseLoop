@@ -9,133 +9,133 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Literal
 
-配置类型 = Literal["文本", "数值", "布尔", "JSON", "路径"]
+ConfigType = Literal["文本", "数值", "布尔", "JSON", "路径"]
 
 
 @dataclass(frozen=True)
-class 配置项:
+class ConfigItem:
     """一条配置项。"""
 
-    键: str
-    类型: 配置类型
-    默认值: str
-    说明: str
-    可用: bool = True
-    不可用原因: str = ""
+    key: str
+    type: ConfigType
+    default: str
+    description: str
+    available: bool = True
+    unavailable_reason: str = ""
 
 
 @dataclass(frozen=True)
-class 配置目录:
+class ConfigCatalog:
     """配置项目录。"""
 
-    配置项表: tuple[配置项, ...] = field(default_factory=tuple)
+    items: tuple[ConfigItem, ...] = field(default_factory=tuple)
 
-    def 查(self, 键: str) -> 配置项 | None:
+    def find(self, key: str) -> ConfigItem | None:
         """按名字查一项配置。"""
-        for 项 in self.配置项表:
-            if 项.键 == 键:
-                return 项
+        for item in self.items:
+            if item.key == key:
+                return item
         return None
 
-    def 全部(self) -> tuple[配置项, ...]:
-        return self.配置项表
+    def all(self) -> tuple[ConfigItem, ...]:
+        return self.items
 
 
-配置目录表 = 配置目录(
-    配置项表=(
-        配置项(
-            键="后端地址",
-            类型="文本",
-            默认值="http://127.0.0.1:8765",
-            说明="本地状态服务的监听地址",
+CATALOG = ConfigCatalog(
+    items=(
+        ConfigItem(
+            key="后端地址",
+            type="文本",
+            default="http://127.0.0.1:8765",
+            description="本地状态服务的监听地址",
         ),
-        配置项(
-            键="服务主机",
-            类型="文本",
-            默认值="127.0.0.1",
-            说明="本地状态服务绑定的地址",
+        ConfigItem(
+            key="服务主机",
+            type="文本",
+            default="127.0.0.1",
+            description="本地状态服务绑定的地址",
         ),
-        配置项(
-            键="服务端口",
-            类型="数值",
-            默认值="8765",
-            说明="本地状态服务监听的端口",
+        ConfigItem(
+            key="服务端口",
+            type="数值",
+            default="8765",
+            description="本地状态服务监听的端口",
         ),
-        配置项(
-            键="终端后端",
-            类型="文本",
-            默认值="herdr-core",
-            说明="终端后端，唯一合法值 herdr-core",
+        ConfigItem(
+            key="终端后端",
+            type="文本",
+            default="herdr-core",
+            description="终端后端，唯一合法值 herdr-core",
         ),
-        配置项(
-            键="编程助手",
-            类型="文本",
-            默认值="codex",
-            说明="被编排的编程助手，唯一合法值 codex",
+        ConfigItem(
+            key="编程助手",
+            type="文本",
+            default="codex",
+            description="被编排的编程助手，唯一合法值 codex",
         ),
-        配置项(
-            键="状态根目录",
-            类型="路径",
-            默认值="",
-            说明="状态根目录，可用 MUSELOOP_HOME 覆盖",
+        ConfigItem(
+            key="状态根目录",
+            type="路径",
+            default="",
+            description="状态根目录，可用 MUSELOOP_HOME 覆盖",
         ),
-        配置项(
-            键="注册表文件",
-            类型="路径",
-            默认值="",
-            说明="全局注册表文件位置",
+        ConfigItem(
+            key="注册表文件",
+            type="路径",
+            default="",
+            description="全局注册表文件位置",
         ),
-        配置项(
-            键="投递账本目录",
-            类型="路径",
-            默认值="",
-            说明="投递账本目录，必须在状态根目录之外",
+        ConfigItem(
+            key="投递账本目录",
+            type="路径",
+            default="",
+            description="投递账本目录，必须在状态根目录之外",
         ),
-        配置项(
-            键="输出格式",
-            类型="文本",
-            默认值="text",
-            说明="命令行输出格式，text 或 json",
+        ConfigItem(
+            key="输出格式",
+            type="文本",
+            default="text",
+            description="命令行输出格式，text 或 json",
         ),
-        配置项(
-            键="事件保留天数",
-            类型="数值",
-            默认值="30",
-            说明="事件流保留天数，超期归档后删除",
+        ConfigItem(
+            key="事件保留天数",
+            type="数值",
+            default="30",
+            description="事件流保留天数，超期归档后删除",
         ),
-        配置项(
-            键="断网开关",
-            类型="布尔",
-            默认值="false",
-            说明="禁止本机一切对外请求",
+        ConfigItem(
+            key="断网开关",
+            type="布尔",
+            default="false",
+            description="禁止本机一切对外请求",
         ),
-        配置项(
-            键="终端输出保留字节",
-            类型="数值",
-            默认值="1048576",
-            说明="每个终端输出滚动窗口保留的字节数",
+        ConfigItem(
+            key="终端输出保留字节",
+            type="数值",
+            default="1048576",
+            description="每个终端输出滚动窗口保留的字节数",
         ),
-        配置项(
-            键="智能体目录",
-            类型="JSON",
-            默认值="{}",
-            说明="按编程助手分列的智能体目录映射",
+        ConfigItem(
+            key="智能体目录",
+            type="JSON",
+            default="{}",
+            description="按编程助手分列的智能体目录映射",
         ),
-        配置项(
-            键="偏好",
-            类型="JSON",
-            默认值="{}",
-            说明="偏好设置，如界面与默认值",
+        ConfigItem(
+            key="偏好",
+            type="JSON",
+            default="{}",
+            description="偏好设置，如界面与默认值",
         ),
     )
 )
 
 
-def 全部配置项() -> tuple[配置项, ...]:
+def all_config_items() -> tuple[ConfigItem, ...]:
     """目录里的全部配置项。"""
-    return 配置目录表.全部()
+    return CATALOG.all()
 
 
-def 查配置项(键: str) -> 配置项 | None:
+def find_config_item(key: str) -> ConfigItem | None:
     """按名字查一项配置。"""
-    return 配置目录表.查(键)
+    return CATALOG.find(key)

@@ -8,124 +8,123 @@ from __future__ import annotations
 
 import json
 import sqlite3
-import time
-import uuid
 
-允许作用域 = ("全局", "项目", "会话")
+from museloop.domain.ids import new_id
+from museloop.domain.time import now_ms
+
+ALLOWED_SCOPES = ("全局", "项目", "会话")
 
 
-class 设置错误(Exception):
+class SettingsError(Exception):
     """设置不合法。"""
 
 
-def _新id() -> str:
-    return uuid.uuid4().hex
-
-
-def _现在() -> int:
-    return int(time.time() * 1000)
-
-
-def 写设置(
-    库: sqlite3.Connection,
-    键: str,
-    值: str,
+def write_setting(
+    conn: sqlite3.Connection,
+    key: str,
+    value: str,
     *,
-    作用域: str = "全局",
-    作用域id: str | None = None,
-    值类型: str = "文本",
+    scope: str = "全局",
+    scope_id: str | None = None,
+    value_type: str = "文本",
 ) -> None:
     """写一项设置。同作用域同键覆盖旧值。"""
-    if 作用域 not in 允许作用域:
-        raise 设置错误(f"作用域只能是：{'、'.join(允许作用域)}")
-    现在 = _现在()
-    库.execute(
+    if scope not in ALLOWED_SCOPES:
+        raise SettingsError(f"作用域只能是：{'、'.join(ALLOWED_SCOPES)}")
+    timestamp = now_ms()
+    # scope_id 为 NULL 时 SQLite 的唯一索引不判冲突，upsert 会变成重复插入，
+    # 所以先改后插。
+    changed = conn.execute(
         """
-        INSERT INTO settings (id, scope, scope_id, key, value, value_type, is_secret,
-                              source, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, 0, '文件', ?, ?)
-        ON CONFLICT(scope, scope_id, key) DO UPDATE SET
-            value = excluded.value,
-            value_type = excluded.value_type,
-            updated_at = excluded.updated_at
+        UPDATE settings SET value = ?, value_type = ?, source = '文件', updated_at = ?
+        WHERE scope = ? AND scope_id IS ? AND key = ?
         """,
-        (_新id(), 作用域, 作用域id, 键, 值, 值类型, 现在, 现在),
+        (value, value_type, timestamp, scope, scope_id, key),
     )
-    库.commit()
+    if changed.rowcount == 0:
+        conn.execute(
+            """
+            INSERT INTO settings (id, scope, scope_id, key, value, value_type, is_secret,
+                                  source, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, 0, '文件', ?, ?)
+            """,
+            (new_id(), scope, scope_id, key, value, value_type, timestamp, timestamp),
+        )
+    conn.commit()
 
 
-def 读设置(
-    库: sqlite3.Connection,
-    键: str,
+def read_setting(
+    conn: sqlite3.Connection,
+    key: str,
     *,
-    作用域: str = "全局",
-    作用域id: str | None = None,
-    缺省: str | None = None,
+    scope: str = "全局",
+    scope_id: str | None = None,
+    default: str | None = None,
 ) -> str | None:
     """读一项设置。"""
-    行 = 库.execute(
+    row = conn.execute(
         "SELECT value FROM settings WHERE scope = ? AND scope_id IS ? AND key = ?",
-        (作用域, 作用域id, 键),
+        (scope, scope_id, key),
     ).fetchone()
-    if 行 is None:
-        return 缺省
-    return 行[0]
+    if row is None:
+        return default
+    return row[0]
 
 
-def 列设置(
-    库: sqlite3.Connection,
+def list_settings(
+    conn: sqlite3.Connection,
     *,
-    作用域: str | None = None,
+    scope: str | None = None,
 ) -> list[dict]:
     """列出设置。"""
-    if 作用域 is None:
-        行列表 = 库.execute(
+    if scope is None:
+        rows = conn.execute(
             "SELECT scope, scope_id, key, value, value_type FROM settings ORDER BY scope, key"
         ).fetchall()
     else:
-        行列表 = 库.execute(
+        rows = conn.execute(
             "SELECT scope, scope_id, key, value, value_type FROM settings"
             " WHERE scope = ? ORDER BY key",
-            (作用域,),
+            (scope,),
         ).fetchall()
     return [
         {
-            "作用域": 行[0],
-            "作用域id": 行[1],
-            "键": 行[2],
-            "值": 行[3],
-            "值类型": 行[4],
+            "作用域": row[0],
+            "作用域id": row[1],
+            "键": row[2],
+            "值": row[3],
+            "值类型": row[4],
         }
-        for 行 in 行列表
+        for row in rows
     ]
 
 
-def 删设置(
-    库: sqlite3.Connection,
-    键: str,
+def delete_setting(
+    conn: sqlite3.Connection,
+    key: str,
     *,
-    作用域: str = "全局",
-    作用域id: str | None = None,
+    scope: str = "全局",
+    scope_id: str | None = None,
 ) -> bool:
     """删一项设置。返回是否真删掉了。"""
-    游标 = 库.execute(
+    cursor = conn.execute(
         "DELETE FROM settings WHERE scope = ? AND scope_id IS ? AND key = ?",
-        (作用域, 作用域id, 键),
+        (scope, scope_id, key),
     )
-    库.commit()
-    return 游标.rowcount > 0
+    conn.commit()
+    return cursor.rowcount > 0
 
 
-def 写偏好(库: sqlite3.Connection, 偏好: dict) -> None:
+def write_preferences(conn: sqlite3.Connection, preferences: dict) -> None:
     """整体写偏好设置。"""
-    写设置(库, "偏好", json.dumps(偏好, ensure_ascii=False), 值类型="JSON")
+    write_setting(conn, "偏好", json.dumps(preferences, ensure_ascii=False), value_type="JSON")
 
 
-def 读偏好(库: sqlite3.Connection) -> dict:
+def read_preferences(conn: sqlite3.Connection) -> dict:
     """整体读偏好设置。"""
-    原文 = 读设置(库, "偏好", 缺省="{}")
+    raw = read_setting(conn, "偏好", default="{}")
     try:
-        数据 = json.loads(原文 or "{}")
+        data = json.loads(raw or "{}")
     except json.JSONDecodeError:
         return {}
-    return 数据 if isinstance(数据, dict) else {}
+    return data if isinstance(data, dict) else {}

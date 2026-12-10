@@ -16,9 +16,113 @@ import click
 import typer
 
 from museloop import __version__
-from museloop.cli.帮助 import 中文档, 中文组, 接管错误输出
 
-输出格式选项 = Annotated[
+
+# ---------------------------------------------------------------------------
+# 中文帮助与中文错误信息（P0-066）
+
+# Typer 与 Click 默认的英文提示（`Usage:`、`Options`、`Error:`）在这里统一改成中文。
+# T04 的子命令组直接复用 `ChineseGroup`，用法一致。
+
+from typer import rich_utils
+from typer.core import TyperGroup
+
+# Typer 自带一份 Click 的副本（typer._click），异常类型与 click.exceptions 不是同一批，
+# 所以判断要认 Typer 那份。
+_no_subcommand_error = getattr(typer._click.exceptions, "NoArgsIsHelpError", None)
+
+rich_utils.ARGUMENTS_PANEL_TITLE = "参数"
+rich_utils.OPTIONS_PANEL_TITLE = "选项"
+rich_utils.COMMANDS_PANEL_TITLE = "命令"
+rich_utils.ERRORS_PANEL_TITLE = "错误"
+rich_utils.RICH_HELP = "试试 [blue]'{command_path} {help_option}'[/] 看帮助。"
+
+HELP_OPTION_HELP = "打印这个帮助信息并退出。"
+
+# Click 内置的英文提示，按「英文原文 → 中文」对照。
+_ENGLISH_HINTS = {
+    "No such option": "没有这个选项",
+    "No such command": "没有这个命令",
+    "Missing argument": "少了参数",
+    "Missing option": "少了选项",
+    "Option": "选项",
+    "Command": "命令",
+    "Argument": "参数",
+    "Invalid value": "取值不合法",
+    "is not a valid value for": "不是合法取值：",
+    "Error": "错误",
+    "(Possible options:": "（可能是这些：",
+    "Did you mean": "你是不是想用",
+}
+
+
+def _translate(message: str) -> str:
+    """把 Click 内置的英文提示翻成中文。"""
+    for english, chinese in _ENGLISH_HINTS.items():
+        message = message.replace(english, chinese)
+    message = message.replace("'", "「", 1)
+    message = message.replace("'", "」", 1)
+    return message
+
+
+def chinese_error_format(error: click.ClickException) -> None:
+    """把 Click 的错误信息改成中文。"""
+    if _no_subcommand_error is not None and isinstance(error, _no_subcommand_error):
+        # 没给子命令时 Click 用异常带帮助文本，这里当作正常用法：只打帮助，不报错。
+        click.echo(error.format_message())
+        error.exit_code = 0
+        return
+    if isinstance(error, click.UsageError) and error.ctx is not None:
+        click.echo(error.ctx.get_usage(), err=True)
+        if error.ctx.command.get_help_option(error.ctx) is not None:
+            option_name = max(error.ctx.command.get_help_option_names(error.ctx), key=len)
+            click.echo(f"试试 '{error.ctx.command_path} {option_name}' 看帮助。", err=True)
+    click.echo(f"错误：{_translate(error.format_message())}", err=True)
+
+
+def take_over_error_output() -> None:
+    """把 Typer 的富文本错误面板换成中文输出。
+
+    Typer 自己吞掉 Click 的 `show()`，直接调 `rich_utils.rich_format_error`，
+    所以只能在这里接管。
+    """
+    rich_utils.rich_format_error = chinese_error_format
+
+
+class ChineseGroup(TyperGroup):
+    """命令组：用法行与帮助选项都说中文。"""
+
+    def get_help_option(self, ctx: click.Context):
+        option = super().get_help_option(ctx)
+        if option is not None:
+            option.help = HELP_OPTION_HELP
+        return option
+
+    def format_usage(self, ctx: click.Context, formatter: click.HelpFormatter) -> None:
+        formatter.write_usage(
+            ctx.command_path, " ".join(self.collect_usage_pieces(ctx)), prefix="用法："
+        )
+
+
+class ChineseCommand(typer.core.TyperCommand):
+    """单个命令：用法行与帮助选项都说中文。"""
+
+    def get_help_option(self, ctx: click.Context):
+        option = super().get_help_option(ctx)
+        if option is not None:
+            option.help = HELP_OPTION_HELP
+        return option
+
+    def format_usage(self, ctx: click.Context, formatter: click.HelpFormatter) -> None:
+        formatter.write_usage(
+            ctx.command_path, " ".join(self.collect_usage_pieces(ctx)), prefix="用法："
+        )
+
+
+# ---------------------------------------------------------------------------
+# 根命令
+
+OutputOption = Annotated[
     str,
     typer.Option(
         "--输出",
@@ -29,18 +133,18 @@ from museloop.cli.帮助 import 中文档, 中文组, 接管错误输出
 
 
 @dataclass
-class 全局选项:
+class GlobalOptions:
     """全局选项的取值。"""
 
-    注册表: Path | None
-    运行时根: Path
-    输出格式: str
+    registry: Path | None
+    runtime_root: Path
+    output_format: str
 
 
-def 建应用() -> typer.Typer:
+def build_app() -> typer.Typer:
     """建 Typer 根命令。"""
-    应用 = typer.Typer(
-        cls=中文组,
+    app = typer.Typer(
+        cls=ChineseGroup,
         name="museloop",
         help="museloop：本地优先的智能体控制面。把活派给终端里的编程助手，收回结果，汇总成可验收的证据。",
         no_args_is_help=True,
@@ -48,172 +152,193 @@ def 建应用() -> typer.Typer:
         context_settings={"help_option_names": ["--帮助", "--help"]},
     )
 
-    @应用.callback(invoke_without_command=True)
-    def 根命令(
+    @app.callback(invoke_without_command=True)
+    def root(
         ctx: typer.Context,
-        注册表: Annotated[
+        registry: Annotated[
             Path | None,
             typer.Option("--注册表", metavar="路径", help="注册表文件位置，默认在状态根目录下"),
         ] = None,
-        运行时根: Annotated[
+        runtime_root: Annotated[
             Path | None,
             typer.Option("--运行时根", metavar="路径", help="状态根目录，可用环境变量 MUSELOOP_HOME 覆盖"),
         ] = None,
-        输出格式: 输出格式选项 = "text",
-        版本: Annotated[
+        output_format: OutputOption = "text",
+        version: Annotated[
             bool,
             typer.Option("--version", "--版本", is_eager=True, help="打印版本号"),
         ] = False,
     ) -> None:
         """根命令：只解析全局选项，具体活儿交给子命令。"""
-        if 版本:
+        if version:
             typer.echo(f"museloop {__version__}")
             raise typer.Exit()
-        if 输出格式 not in {"text", "json"}:
+        if output_format not in {"text", "json"}:
             raise typer.BadParameter("输出格式只能是 json 或 text", param_hint="--输出")
-        from museloop.paths import 解析注册表, 解析状态根
+        from museloop.paths import resolve_registry, resolve_state_root
 
-        根 = 解析状态根(运行时根)
-        ctx.obj = 全局选项(
-            注册表=解析注册表(注册表, 状态根=根),
-            运行时根=根,
-            输出格式=输出格式,
+        root_dir = resolve_state_root(runtime_root)
+        ctx.obj = GlobalOptions(
+            registry=resolve_registry(registry, state_root=root_dir),
+            runtime_root=root_dir,
+            output_format=output_format,
         )
         if ctx.invoked_subcommand is None:
             typer.echo(ctx.get_help())
 
-    @应用.command("版本", help="打印版本号")
-    def 版本命令() -> None:
+    @app.command("版本", help="打印版本号")
+    def version_command() -> None:
         typer.echo(f"museloop {__version__}")
 
-    @应用.command("init", help="初始化本地状态库与全部目录")
-    def 初始化(
+    @app.command("init", help="初始化本地状态库与全部目录")
+    def init(
         ctx: typer.Context,
-        目录: Annotated[
+        directory: Annotated[
             Path | None,
             typer.Option("--目录", metavar="路径", help="状态根目录，默认用全局选项或环境变量"),
         ] = None,
     ) -> None:
-        from museloop.cli.admin import 执行初始化
+        from museloop.cli.admin import run_init
 
-        执行初始化(ctx.obj, 目录)
+        run_init(ctx.obj, directory)
 
-    @应用.command("install", help="按名称或路径安装一个配置档")
-    def 安装(
+    @app.command("install", help="按名称或路径安装一个配置档")
+    def install(
         ctx: typer.Context,
-        名称或路径: Annotated[str, typer.Argument(help="配置档名称或路径")],
-        强制: Annotated[bool, typer.Option("--强制", help="已安装过就覆盖")] = False,
+        name_or_path: Annotated[
+            str, typer.Argument(metavar="<名称或路径>", help="配置档名称或路径")
+        ],
+        force: Annotated[bool, typer.Option("--强制", help="已安装过就覆盖")] = False,
     ) -> None:
-        from museloop.cli.admin import 执行安装
+        from museloop.cli.admin import run_install
 
-        执行安装(ctx.obj, 名称或路径, 强制=强制)
+        run_install(ctx.obj, name_or_path, force=force)
 
-    配置档应用 = typer.Typer(cls=中文组, help="配置档：安装、列表", no_args_is_help=True)
-    应用.add_typer(配置档应用, name="profile")
+    profile_app = typer.Typer(cls=ChineseGroup, help="配置档：安装、列表", no_args_is_help=True)
+    app.add_typer(profile_app, name="profile")
 
-    @配置档应用.command("list", help="列出已安装配置档")
-    def 列配置档(ctx: typer.Context) -> None:
-        from museloop.cli.config import 执行列配置档
+    @profile_app.command("list", help="列出已安装配置档")
+    def list_profiles(ctx: typer.Context) -> None:
+        from museloop.cli.config import run_list_profiles
 
-        执行列配置档(ctx.obj)
+        run_list_profiles(ctx.obj)
 
-    环境变量应用 = typer.Typer(cls=中文组, help="交给编程助手的环境变量", no_args_is_help=True)
-    应用.add_typer(环境变量应用, name="env")
+    env_app = typer.Typer(cls=ChineseGroup, help="交给编程助手的环境变量", no_args_is_help=True)
+    app.add_typer(env_app, name="env")
 
-    @环境变量应用.command("set", help="写入一个环境变量")
-    def 设环境变量(
+    @env_app.command("set", help="写入一个环境变量")
+    def set_env(
         ctx: typer.Context,
-        键: Annotated[str, typer.Argument(help="环境变量名")],
-        值: Annotated[str, typer.Argument(help="环境变量的值")],
+        key: Annotated[str, typer.Argument(metavar="<键>", help="环境变量名")],
+        value: Annotated[str, typer.Argument(metavar="<值>", help="环境变量的值")],
     ) -> None:
-        from museloop.cli.config import 执行设环境变量
+        from museloop.cli.config import run_set_env
 
-        执行设环境变量(ctx.obj, 键, 值)
+        run_set_env(ctx.obj, key, value)
 
-    @环境变量应用.command("list", help="列出环境变量")
-    def 列环境变量(ctx: typer.Context) -> None:
-        from museloop.cli.config import 执行列环境变量
+    @env_app.command("list", help="列出环境变量")
+    def list_env(ctx: typer.Context) -> None:
+        from museloop.cli.config import run_list_env
 
-        执行列环境变量(ctx.obj)
+        run_list_env(ctx.obj)
 
-    @环境变量应用.command("unset", help="删除一个环境变量")
-    def 删环境变量(
+    @env_app.command("unset", help="删除一个环境变量")
+    def unset_env(
         ctx: typer.Context,
-        键: Annotated[str, typer.Argument(help="环境变量名")],
+        key: Annotated[str, typer.Argument(metavar="<键>", help="环境变量名")],
     ) -> None:
-        from museloop.cli.config import 执行删环境变量
+        from museloop.cli.config import run_unset_env
 
-        执行删环境变量(ctx.obj, 键)
+        run_unset_env(ctx.obj, key)
 
-    配置应用 = typer.Typer(cls=中文组, help="读写本地配置", no_args_is_help=True)
-    应用.add_typer(配置应用, name="config")
+    config_app = typer.Typer(cls=ChineseGroup, help="读写本地配置", no_args_is_help=True)
+    app.add_typer(config_app, name="config")
 
-    @配置应用.command("list", help="列出全部配置项及当前值")
-    def 列配置(ctx: typer.Context) -> None:
-        from museloop.cli.config import 执行列配置
+    @config_app.command("list", help="列出全部配置项及当前值")
+    def list_config(ctx: typer.Context) -> None:
+        from museloop.cli.config import run_list_config
 
-        执行列配置(ctx.obj)
+        run_list_config(ctx.obj)
 
-    @配置应用.command("get", help="读一项配置")
-    def 读配置(
+    @config_app.command("get", help="读一项配置")
+    def get_config(
         ctx: typer.Context,
-        键: Annotated[str, typer.Argument(help="配置项名")],
+        key: Annotated[str, typer.Argument(metavar="<键>", help="配置项名")],
     ) -> None:
-        from museloop.cli.config import 执行读配置
+        from museloop.cli.config import run_get_config
 
-        执行读配置(ctx.obj, 键)
+        run_get_config(ctx.obj, key)
 
-    @配置应用.command("set", help="改一项配置，改完重启仍生效")
-    def 改配置(
+    @config_app.command("set", help="改一项配置，改完重启仍生效")
+    def set_config(
         ctx: typer.Context,
-        键: Annotated[str, typer.Argument(help="配置项名")],
-        值: Annotated[str, typer.Argument(help="配置项的新值")],
+        key: Annotated[str, typer.Argument(metavar="<键>", help="配置项名")],
+        value: Annotated[str, typer.Argument(metavar="<值>", help="配置项的新值")],
     ) -> None:
-        from museloop.cli.config import 执行改配置
+        from museloop.cli.config import run_set_config
 
-        执行改配置(ctx.obj, 键, 值)
+        run_set_config(ctx.obj, key, value)
 
-    @配置应用.command("path", help="打印配置与状态根目录的实际位置")
-    def 配置路径(ctx: typer.Context) -> None:
-        from museloop.cli.config import 执行配置路径
+    @config_app.command("path", help="打印配置与状态根目录的实际位置")
+    def config_path(ctx: typer.Context) -> None:
+        from museloop.cli.config import run_config_path
 
-        执行配置路径(ctx.obj)
+        run_config_path(ctx.obj)
 
-    @配置应用.command("migrate", help="旧格式配置文件迁移到新格式")
-    def 迁移配置(ctx: typer.Context) -> None:
-        from museloop.cli.config import 执行迁移配置
+    @config_app.command("migrate", help="旧格式配置文件迁移到新格式")
+    def migrate_config(ctx: typer.Context) -> None:
+        from museloop.cli.config import run_migrate_config
 
-        执行迁移配置(ctx.obj)
+        run_migrate_config(ctx.obj)
 
-    @应用.command("serve", help="启动常驻状态服务")
-    def 服务(
+    @app.command("serve", help="启动常驻状态服务")
+    def serve(
         ctx: typer.Context,
-        端口: Annotated[int | None, typer.Option("--端口", metavar="n", help="监听端口")] = None,
-        主机: Annotated[str | None, typer.Option("--主机", metavar="地址", help="监听地址")] = None,
+        port: Annotated[int | None, typer.Option("--端口", metavar="n", help="监听端口")] = None,
+        host: Annotated[str | None, typer.Option("--主机", metavar="地址", help="监听地址")] = None,
     ) -> None:
-        from museloop.cli.admin import 执行服务
+        from museloop.cli.admin import run_serve
 
-        执行服务(ctx.obj, 端口=端口, 主机=主机)
+        run_serve(ctx.obj, port=port, host=host)
 
-    return 应用
-
-
-应用 = 建应用()
+    _mount_extra_commands(app)
+    return app
 
 
-def 运行() -> None:
+def _mount_extra_commands(app: typer.Typer) -> None:
+    """挂载别的票交来的子命令。
+
+    别的票在自己的文件域里建 Typer 应用，在这里挂到根命令上。
+    没装或没挂上就跳过，不影响根命令本身。
+    """
+    for module_name, command_name in (
+        ("museloop.cli.feature", "feature"),
+        ("museloop.cli.verify", "verify"),
+    ):
+        try:
+            module = __import__(module_name, fromlist=["app"])
+        except ImportError:
+            continue
+        sub_app = getattr(module, "app", None)
+        if isinstance(sub_app, typer.Typer):
+            app.add_typer(sub_app, name=command_name)
+
+
+app = build_app()
+
+def main() -> None:
     """命令行入口。"""
-    接管错误输出()
+    take_over_error_output()
     try:
-        应用(standalone_mode=True)
+        app(standalone_mode=True)
     except KeyboardInterrupt:
         typer.echo("已中断。", err=True)
         sys.exit(130)
 
 
-def 输出(选项: 全局选项 | None, 数据: Any, 文本: str) -> None:
+def emit(options: GlobalOptions | None, data: Any, text: str) -> None:
     """按输出格式打印结果。"""
-    if 选项 is not None and 选项.输出格式 == "json":
-        typer.echo(json.dumps(数据, ensure_ascii=False, indent=2))
+    if options is not None and options.output_format == "json":
+        typer.echo(json.dumps(data, ensure_ascii=False, indent=2))
     else:
-        typer.echo(文本)
+        typer.echo(text)
