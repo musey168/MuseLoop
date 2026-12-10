@@ -1,0 +1,5 @@
+编号: P0-082
+需求: 分层测试框架与各层测试目录
+验收命令: '{python} -m pytest tests/integration/test_test_workflow.py -q'
+批次: 第一批
+依赖: []

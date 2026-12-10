@@ -1,0 +1,5 @@
+编号: P0-001
+需求: 把任务派给新终端或别的智能体，等它做完返回结果
+验收命令: '{python} -m pytest tests/integration/test_service_db.py::test_跑完验收状态写回库并能读回 -q'
+批次: 第一批
+依赖: [P0-095]

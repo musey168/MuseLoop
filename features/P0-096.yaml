@@ -1,0 +1,5 @@
+编号: P0-096
+需求: 验收命令约定：一条功能一句命令，退出码即结论
+验收命令: '{python} -m pytest tests/unit/test_runner.py tests/unit/test_service.py -q'
+批次: 第一批
+依赖: []

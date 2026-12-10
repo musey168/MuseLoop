@@ -1,0 +1,5 @@
+编号: P0-097
+需求: 一键全量验收：一条命令跑完所有已登记功能
+验收命令: '{python} -m pytest tests/unit/test_service.py tests/unit/test_cli.py -q'
+批次: 第一批
+依赖: []

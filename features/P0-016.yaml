@@ -1,0 +1,5 @@
+编号: P0-016
+需求: 终端后端：只用 herdr-core，不做原生 PTY
+验收命令: hc exec "echo herdr-core-alive" | grep -q herdr-core-alive
+批次: 第一批
+依赖: []
