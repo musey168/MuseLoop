@@ -113,6 +113,41 @@ def main():
     print("阻塞边自检通过")
     # 无阻塞的票（可立即开工）
     print("可立即开工:", [t[0] for t in 票 if not t[2]])
+    查文件域冲突()
+
+
+# 文件域 = 这张票独占的文件或目录。
+# 并行开工的前提是文件域不重叠（全局 AGENTS.md「工作方式」一节）。
+# 第一波四张票在票图上零阻塞，但都要碰 pyproject.toml、包结构、cli/main.py、paths.py、config.py；
+# 2026-12-10 决定：T03 独占共享骨架，其余票只在自己的文件域里写代码。
+文件域 = {
+    "T01": ["src/museloop/verify/", "tests/unit/", "tests/integration/", "features/"],
+    "T02": ["src/museloop/domain/", "src/museloop/adapters/db/", "src/museloop/events/"],
+    "T03": ["pyproject.toml", "src/museloop/__init__.py", "src/museloop/__main__.py",
+            "src/museloop/paths.py", "src/museloop/config.py",
+            "src/museloop/cli/main.py", "src/museloop/cli/admin.py", "src/museloop/cli/config.py",
+            "src/museloop/adapters/config/"],
+    "T04": ["src/museloop/cli/（main.py 除外）", "src/museloop/api/", "web/"],
+}
+
+
+def 查文件域冲突():
+    """两两比文件域前缀，重叠即冲突（一个路径是另一个的前缀也算）。"""
+    冲突 = []
+    编号表 = list(文件域)
+    for i, a in enumerate(编号表):
+        for b in 编号表[i + 1:]:
+            for pa in 文件域[a]:
+                for pb in 文件域[b]:
+                    if pa.startswith(pb) or pb.startswith(pa):
+                        冲突.append((a, b, pa, pb))
+    if 冲突:
+        print("文件域冲突:")
+        for a, b, pa, pb in 冲突:
+            print(f"  {a} ⟷ {b}：{pa} 与 {pb}")
+    else:
+        print("文件域自检通过")
+    return 冲突
 
 
 if __name__ == "__main__":
