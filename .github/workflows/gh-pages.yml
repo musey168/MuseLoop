@@ -9,7 +9,7 @@ name: Docs site
 # site, not upstream's), so `actions/deploy-pages` 404s there
 # (see run 31220638813 / job 93004402444 on a fork of this repo). Deploys run
 # when either:
-#   - this is the upstream repo (`awslabs/cli-agent-orchestrator`), or
+#   - this is the upstream repo (`musey168/museloop`), or
 #   - the repository variable `DEPLOY_DOCS_PAGES` is set to `true` — an
 #     explicit opt-in for a fork maintainer who has enabled GitHub Pages in
 #     their own fork's Settings > Pages. See docusaurus/README.md for the
@@ -23,9 +23,6 @@ on:
       - 'patches/**'
       - 'vendor/**'
       - 'scripts/test-braces-security.cjs'
-      # The physical AI blog posts embed these images.
-      - 'examples/robotics/cross-zone-transport/images/**'
-      - 'examples/robotics/hierarchical-factory/images/**'
       - '.github/workflows/gh-pages.yml'
   pull_request:
     branches-ignore: [main]
@@ -34,8 +31,6 @@ on:
       - 'patches/**'
       - 'vendor/**'
       - 'scripts/test-braces-security.cjs'
-      - 'examples/robotics/cross-zone-transport/images/**'
-      - 'examples/robotics/hierarchical-factory/images/**'
       - '.github/workflows/gh-pages.yml'
   workflow_dispatch:
 
@@ -75,7 +70,7 @@ jobs:
       - name: Upload artifact
         if: |
           github.event_name == 'push' &&
-          (github.repository == 'awslabs/cli-agent-orchestrator' || vars.DEPLOY_DOCS_PAGES == 'true')
+          (github.repository == 'musey168/museloop' || vars.DEPLOY_DOCS_PAGES == 'true')
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: docusaurus/build
@@ -84,7 +79,7 @@ jobs:
     needs: build
     if: |
       github.event_name == 'push' &&
-      (github.repository == 'awslabs/cli-agent-orchestrator' || vars.DEPLOY_DOCS_PAGES == 'true')
+      (github.repository == 'musey168/museloop' || vars.DEPLOY_DOCS_PAGES == 'true')
     runs-on: ubuntu-latest
     permissions:
       pages: write

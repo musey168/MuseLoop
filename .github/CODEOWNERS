@@ -1,59 +1,50 @@
-/.github/workflows/ @awslabs/multiq
-/.github/actions/ @awslabs/multiq
-/.github/CODEOWNERS @awslabs/multiq
+/.github/workflows/ @musey168
+/.github/actions/ @musey168
+/.github/CODEOWNERS @musey168
 
-/scripts/ci_changed_paths.py @awslabs/multiq
+/scripts/ci_changed_paths.py @musey168
 
-/scripts/dependency_security.py @awslabs/multiq
-/scripts/test-braces-security.cjs @awslabs/multiq
-/patches/ @awslabs/multiq
-/vendor/ @awslabs/multiq
-/docusaurus/braces-compat/ @awslabs/multiq
-/web/braces-compat/ @awslabs/multiq
-/cao_mcp_apps/braces-compat/ @awslabs/multiq
+/scripts/dependency_security.py @musey168
+/scripts/test-braces-security.cjs @musey168
+/patches/ @musey168
+/vendor/ @musey168
+/docusaurus/braces-compat/ @musey168
+/web/braces-compat/ @musey168
 
 # Gate policy, release scripts, and trust-boundary code (#1350)
-/.github/zizmor.yml @awslabs/multiq
-/.github/dependabot.yml @awslabs/multiq
-/.github/dependency-security/ @awslabs/multiq
-/.gitleaks.toml @awslabs/multiq
+/.github/zizmor.yml @musey168
+/.github/dependabot.yml @musey168
+/.github/dependency-security/ @musey168
+/.gitleaks.toml @musey168
 # Root gate configs are owned before they exist; CI ignores root ruff.toml and
 # .ruff.toml, but local ruff runs without --config pyproject.toml still read them.
-/.gitleaksignore @awslabs/multiq
-/.trivyignore @awslabs/multiq
-/trivy.yaml @awslabs/multiq
-/trivy-secret.yaml @awslabs/multiq
-/ruff.toml @awslabs/multiq
-/.ruff.toml @awslabs/multiq
+/.gitleaksignore @musey168
+/.trivyignore @musey168
+/trivy.yaml @musey168
+/trivy-secret.yaml @musey168
+/ruff.toml @musey168
+/.ruff.toml @musey168
 # Nested ruff configs are owned even though CI ignores them.
-**/ruff.toml @awslabs/multiq
-**/.ruff.toml @awslabs/multiq
-/tui/deny.toml @awslabs/multiq
-/.coverage-baseline.json @awslabs/multiq
-/mypy-baseline.json @awslabs/multiq
-/mypy.ini @awslabs/multiq
-/SECURITY.md @awslabs/multiq
+**/ruff.toml @musey168
+**/.ruff.toml @musey168
+/.coverage-baseline.json @musey168
+/mypy-baseline.json @musey168
+/mypy.ini @musey168
+/SECURITY.md @musey168
 # Gate implementations and their policy tests.
-/scripts/mypy_ratchet.py @awslabs/multiq
-/cao_mcp_apps/scripts/coverage-ratchet.mjs @awslabs/multiq
-/scripts/test-shipped-packages.mjs @awslabs/multiq
-/scripts/assert_no_ffi.py @awslabs/multiq
-/test/_must_run.py @awslabs/multiq
-/test/test_codeowners_risk.py @awslabs/multiq
+/scripts/mypy_ratchet.py @musey168
+/scripts/test-shipped-packages.mjs @musey168
+/test/_must_run.py @musey168
+/test/test_codeowners_risk.py @musey168
 # Release scripts.
-/scripts/release_preflight.py @awslabs/multiq
-/scripts/bump_version.py @awslabs/multiq
-/scripts/assert_release_version.py @awslabs/multiq
-/scripts/release_commit.py @awslabs/multiq
-/scripts/assert_wheel_matrix.py @awslabs/multiq
-/scripts/assert_mcp_app_views.py @awslabs/multiq
-/scripts/build_tui.py @awslabs/multiq
-/scripts/build_agent_plugin.py @awslabs/multiq
-/scripts/hatch_build_tui_tag.py @awslabs/multiq
-/src/cli_agent_orchestrator/security/ @awslabs/multiq
-/src/cli_agent_orchestrator/services/secret_gate.py @awslabs/multiq
-/src/cli_agent_orchestrator/services/vault/ @awslabs/multiq
-/src/cli_agent_orchestrator/decisions/ @awslabs/multiq
+/scripts/release_preflight.py @musey168
+/scripts/bump_version.py @musey168
+/scripts/assert_release_version.py @musey168
+/scripts/release_commit.py @musey168
+/src/museloop/security/ @musey168
+/src/museloop/services/secret_gate.py @musey168
+/src/museloop/services/vault/ @musey168
+/src/museloop/decisions/ @musey168
 # PR review: the policy, and the scripts that run with the review credentials.
-/REVIEW.md @awslabs/multiq
-/.github/pr-review/ @awslabs/multiq
+/REVIEW.md @musey168
+/.github/pr-review/ @musey168

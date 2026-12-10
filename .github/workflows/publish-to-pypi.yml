@@ -25,36 +25,31 @@ permissions:
   contents: read
 
 env:
-  # Every uv command in this workflow (including the ones the Makefile runs)
-  # must execute against the committed uv.lock and fail if pyproject.toml has
-  # drifted from it. The per-command --locked flags below say the same thing
-  # where a reader looks; this catches the `uv run` / `uv export` sites that
-  # have no flag. Measured on uv 0.12: the env var alone rejects a stale lock
-  # for sync, run and export; UV_FROZEN would install the OLD lock silently;
-  # and a flag beats the variable in either direction (uv prints "Ignoring
-  # UV_LOCKED because --frozen was provided" and proceeds), so the flags
-  # below are --locked, not --frozen, and must stay that way.
+  # Every uv command in this workflow must execute against the committed uv.lock and
+  # fail if pyproject.toml has drifted from it. The per-command --locked flags below say
+  # the same thing where a reader looks; this catches the `uv run` sites that have no
+  # flag. Measured on uv 0.12: the env var alone rejects a stale lock for sync, run and
+  # export; UV_FROZEN would install the OLD lock silently; and a flag beats the variable
+  # in either direction (uv prints "Ignoring UV_LOCKED because --frozen was provided" and
+  # proceeds), so the flags below are --locked, not --frozen, and must stay that way.
   UV_LOCKED: "1"
 
 jobs:
   # ---------------------------------------------------------------------------------------
-  # Runs FIRST, in seconds, before either build job spends ~80 minutes compiling wheels.
+  # Runs FIRST, in seconds, before either build job spends minutes assembling artifacts.
   #
   # WHY: three of the last four release-event runs (v2.5.1, v2.5.2, v2.5.4) failed at the
   # TestPyPI upload with `400 File already exists`. In every case the tag had been placed on
-  # a commit whose pyproject.toml still carried the PREVIOUS version, so the matrix built
+  # a commit whose pyproject.toml still carried the PREVIOUS version, so the build produced
   # artifacts that were already published and twine named the artifact, not the tag.
-  # `release.yml` never bumped uv.lock, so no tag it cut could pass this check, and releases
-  # were cut by hand as a `chore: release vX.Y.Z` PR plus a GitHub Release; this job is what
-  # catches the second step happening without the first. (release.yml now bumps uv.lock and
+  # `release.yml` never bumped uv.lock, so no tag it cut could pass this check; this job is
+  # what catches a release cut without the version bump. (release.yml now bumps uv.lock and
   # runs this same check before it tags, #652.)
   #
   # `GITHUB_REF_NAME` is read from the ENVIRONMENT, not interpolated with `${{ }}` into the
   # script, so the ref can never be executed as shell (zizmor template-injection). On a
   # `workflow_dispatch` from a branch there is no tag to compare, so only the
   # tree-consistency and already-on-the-target-index halves run.
-  # `test/scripts/test_assert_release_version.py` asserts the job exists, that both build
-  # jobs wait on it, which index each step asks, and that the guard FAILS on the v2.5.4 shape.
   # ---------------------------------------------------------------------------------------
   verify-release-version:
     name: Tag matches the packaged version
@@ -68,14 +63,12 @@ jobs:
           python-version: '3.12'
 
       # A release uploads to TestPyPI FIRST (publish-testpypi) and PyPI second, and the two
-      # indexes diverge in both directions (2.1.0 and 2.2.0 exist only on TestPyPI, 2.4.1 only
-      # on PyPI), so the question is asked of BOTH: a version on either one is a guaranteed
-      # `400 File already exists` ~80 minutes from now. (Review on PR #947.)
+      # indexes diverge in both directions, so the question is asked of BOTH: a version on
+      # either one is a guaranteed `400 File already exists` minutes from now.
       #
       # A `release` dispatch runs the release-event chain, so it gets the release-event check,
-      # and it must be dispatched from a TAG. The `pypi` environment's deployment policy admits
-      # the `main` branch and `v*` tags (read 2026-11-02), and a branch can be NAMED like a
-      # version, so this GITHUB_REF_TYPE check is the workflow's own guard, not the policy's.
+      # and it must be dispatched from a TAG. A branch can be NAMED like a version, so this
+      # GITHUB_REF_TYPE check is the workflow's own guard, not the environment policy's.
       - name: Refuse a release tag whose version the tree does not carry, or that an index already has
         if: github.event_name == 'release' || inputs.environment == 'release'
         run: |
@@ -86,23 +79,10 @@ jobs:
           python scripts/assert_release_version.py --tag "$GITHUB_REF_NAME" \
             --index https://test.pypi.org --index https://pypi.org
 
-      # The published CAO Dojo AG-UI trace must be current with its committed shape file
-      # (#1116). PRs only warn about this, because re-recording needs a logged-in Claude
-      # Code; a release is where it blocks. Reads two committed files: no server, no
-      # network, stdlib only. Fix: `make record-agui-trace`.
-      - name: Refuse a release whose CAO Dojo trace is missing or stale
-        if: github.event_name == 'release' || inputs.environment == 'release'
-        run: make check-agui-trace-release AGUI_PY=python
-
       # A manual dispatch uploads to exactly one index, chosen by `inputs.environment`, so
       # only THAT index is asked: a testpypi dispatch must not be refused on pypi.org state,
       # and a pypi dispatch must not be passed on test.pypi.org state. The index is selected
       # in `env:` and read from the environment; nothing from the event reaches `run:`.
-      #
-      # The `pypi` environment's deployment policy admits the `main` branch and `v*` tags
-      # (read 2026-11-02), so the PyPI escape hatch can run on either. From a tag, the tag
-      # gets the same comparison a release does; from `main`, only the tree and the target
-      # index are checked.
       - name: Manual dispatch; check the tree agrees with itself and the target index lacks the version
         if: github.event_name != 'release' && inputs.environment != 'release'
         env:
@@ -115,222 +95,59 @@ jobs:
           fi
 
   # ---------------------------------------------------------------------------------------
-  # Per-platform wheels (issue #321, unit `wheel-matrix`). THIS JOB ADDS THIS REPO'S FIRST
-  # NON-LINUX RUNNERS — measured before this change: 25 of 25 `runs-on:` were ubuntu-latest.
-  #
-  # WHY A MATRIX AT ALL: the wheel bundles a compiled `cao-tui` executable. The previous
-  # single-runner build produced a wheel tagged `py3-none-any` carrying a
-  # `Mach-O 64-bit arm64` binary (both read from a real artifact). `py3-none-any` means
-  # "pure Python, runs anywhere", so pip installs it on Linux and Windows where that binary
-  # cannot execute, and the operator only finds out when they run `cao tui`. One wheel per
-  # platform, correctly tagged, makes pip REFUSE an incompatible wheel instead.
+  # One wheel. The package is pure Python (no compiled extension, no bundled executable),
+  # so a single `py3-none-any` wheel is correct on every platform and pip installs it
+  # everywhere — there is no per-platform matrix left to build.
   # ---------------------------------------------------------------------------------------
   build-wheels:
-    name: Wheel (${{ matrix.label }})
+    name: Wheel
     needs: verify-release-version
-    runs-on: ${{ matrix.os }}
-    # No job in this repo carried a timeout before (measured: zero `timeout-minutes` across
-    # all 8 workflow files). These jobs compile Rust and, on Linux, run a container build —
-    # a hang must fail fast rather than burn the full 6-hour default.
-    timeout-minutes: 60
-    strategy:
-      # One platform's failure must not cancel the others: knowing WHICH platforms fail is
-      # the entire diagnostic value of a matrix that has never run before.
-      fail-fast: false
-      matrix:
-        include:
-          # `rust-target` is the triple rustup must INSTALL for this leg, and it is empty for
-          # every leg that builds for its own host. It exists because a cross-build needs the
-          # target's std installed BEFORE cargo runs, and the runner images ship
-          # host-target-only rustup — a missing one fails with "target may not be installed",
-          # which no PR check can see because this whole workflow runs only at release time.
-          # It must stay in lock-step with `scripts/build_tui.py`'s `_ARCHFLAGS_TO_RUST_TARGET`;
-          # `test_wheel_matrix.py` asserts that agreement rather than trusting it. (#321)
-          #
-          # `macos-target` is this leg's MACOSX_DEPLOYMENT_TARGET, and it is REQUIRED, not a
-          # tuning knob. `delocate-wheel` compares every bundled Mach-O member's
-          # LC_BUILD_VERSION minimum against the wheel's platform tag and REFUSES a wheel whose
-          # binary floor is higher:
-          #
-          #   DelocationError: Library dependencies do not satisfy target MacOS version 10.9:
-          #     .../cao-tui has a minimum target of 10.12
-          #
-          # That is verbatim what failed v2.5.0's x86_64 leg — at REPAIR time, before the smoke
-          # test that config expected to be the x86_64 gap. That leg is gone now (see below),
-          # but the key stays PER LEG rather than collapsing to one macOS-wide value: rustc's
-          # floor differs by target, so a blanket value correct for one arch puts another BELOW
-          # its own binary's floor. Empty on Linux, where the variable is meaningless. (#321)
-          #
-          # macOS arm64 — native on GitHub's `macos-latest` (arm64 since macOS 14). 11.0 is
-          # cibuildwheel's own arm64 default, pinned here so the pair stays visible and a
-          # future default change cannot silently reintroduce the mismatch above.
-          - os: macos-latest
-            label: macOS arm64
-            archs: arm64
-            rust-target: ''
-            macos-target: '11.0'
-          - os: ubuntu-latest
-            label: Linux x86_64
-            archs: x86_64
-            rust-target: ''
-            macos-target: ''
-          # NO macOS x86_64 (INTEL) LEG. Not because it cannot be BUILT — v2.5.0's cross-build
-          # produced a correctly tagged wheel once the deployment target above was fixed — but
-          # because the wheel cannot be INSTALLED on the platform it targets.
-          #
-          # Measured over every `cryptography` release on PyPI: 48.0.1 and earlier ship
-          # `macosx_10_9_universal2`; 49.0.0 onward ship `macosx_11_0_arm64` and nothing else
-          # for macOS. This project floors at `cryptography>=50.0.0` (49.0.0 fixes
-          # CVE-2026-69249, 50.0.0 fixes CVE-2026-69247, both HIGH, and Trivy's gate is
-          # blocking) — so EVERY version we are permitted to resolve is one with no Intel wheel,
-          # and an Intel Mac must build it from source, which needs OpenSSL headers and a Rust
-          # toolchain.
-          #
-          # That is where v2.5.0's leg actually died: inside cibuildwheel's own test venv, where
-          # pip tried to build cryptography for x86_64 from an arm64 host and `openssl-sys`
-          # reported `pkg-config has not been configured to support cross-compilation`
-          # ($HOST = aarch64-apple-darwin, $TARGET = x86_64-apple-darwin).
-          #
-          # `test-skip` was considered and REJECTED: silencing the test would have published a
-          # wheel whose install fails the same way on the operator's machine, only later and
-          # with no CI record. Dropping the leg means an Intel Mac gets a clean "no matching
-          # distribution" from pip instead. Restoring it needs cryptography to ship Intel wheels
-          # again (or a vendored OpenSSL) AND a native x86_64 runner to execute the result.
-          #
-          # NO WINDOWS LEG. `cli_agent_orchestrator` cannot be IMPORTED on Windows: four
-          # modules import `fcntl` at module scope (services/memory_reconciliation.py,
-          # services/memory_service.py, services/wiki_healer.py, api/main.py — which also
-          # imports `termios`), and `cli/main.py` reaches the first of them through
-          # `cli/commands/init.py`. So every `cao` entry point dies on
-          # `ModuleNotFoundError: No module named 'fcntl'`, not just `cao tui`. Underneath
-          # that, the terminal backend is tmux, which has no native Windows build.
-          #
-          # Windows was therefore never a supported platform; the v2.5.0 matrix asserted one
-          # into existence and the smoke test correctly refused it — the Rust side was clean
-          # (`cao-tui.exe` built, tagged `win_amd64`, 1,110,528 bytes), the Python side was
-          # not. Restoring this leg requires making the package import on Windows AND giving
-          # it a working backend; until then a leg here would only publish a wheel that
-          # installs and then fails, which is the exact outcome #321 exists to prevent.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-      # REQUIRED by the `Assert TUI binary is inside each wheel` step below, which invokes
-      # `python`. cibuildwheel brings its own interpreters for the BUILD, so this job carried
-      # no setup-python — but that step runs on the HOST, and the macOS runner images provide
-      # only `python3`. The v2.5.0 arm64 leg died on `python: command not found` (exit 127)
-      # AFTER cibuildwheel had already built, repaired, and smoke-tested a good wheel.
-      #
-      # setup-python rather than s/python/python3/: the same bare `python` is what the two
-      # publish jobs already use for scripts/assert_wheel_matrix.py, so making the interpreter
-      # explicit keeps one convention instead of two, and does not depend on which image
-      # happens to ship a `python` shim. It cannot affect the wheels — cibuildwheel ignores
-      # the host interpreter when selecting build Pythons. (#321)
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-        with:
-          python-version: '3.12'
-
-      # The Web UI is built here too so each platform wheel carries it. Without this the
-      # web_ui/** artifacts glob resolves empty and hatchling silently omits it (defect D1).
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
         with:
           node-version: '20'
           cache: 'npm'
-          cache-dependency-path: |
-            web/package-lock.json
-            cao_mcp_apps/package-lock.json
+          cache-dependency-path: web/package-lock.json
 
+      # The Web UI is what the wheel ships instead of a separate download. Without this the
+      # `web_ui/**` artifacts glob resolves empty and hatchling silently omits it (defect D1).
       - name: Build Web UI
         working-directory: web
         run: |
           npm ci
           npm run build
-          # vite.config.ts writes directly to ../src/cli_agent_orchestrator/web_ui/
 
-      # The MCP App views (ui://cao/*) are gitignored build output that hatchling only picks up
-      # through `artifacts`, and a glob matching nothing is a silent no-op, so a wheel built
-      # without this step ships with no views and every job stays green (#1487). Built in each
-      # leg, like the Web UI, because every wheel is built from this job's own checkout
-      # (cibuildwheel copies it into the manylinux container on Linux).
-      # vite writes to ../src/cli_agent_orchestrator/ext_apps/apps_static/
-      - name: Build MCP App views
-        working-directory: cao_mcp_apps
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+
+      - name: Build wheel
+        run: uv build --wheel
+
+      - name: Assert the Web UI is inside the wheel
         run: |
-          npm ci
-          npm run build:all
+          python3 - <<'PY'
+          import glob
+          import sys
+          import zipfile
 
-      # macOS and Windows have no build container, so cibuildwheel's `before-build` runs on
-      # the host and needs cargo on PATH. Linux builds inside the manylinux container, where
-      # `[tool.cibuildwheel.linux] before-all` installs rustup instead — installing it here
-      # would put it on the HOST, which the container cannot see.
-      #
-      # SHA-pinned, not `@stable`: `stable` is a mutable BRANCH on this action's repo, so
-      # `@stable` re-resolves on every run and is unreviewable supply chain. The toolchain
-      # channel is selected by the `toolchain` input, which is what `@stable` really did.
-      #
-      # `targets:` installs the target std a CROSS-BUILD needs before cargo runs; cargo cannot
-      # build for a target whose std is absent, and the failure is "target may not be
-      # installed". EVERY LEG IS CURRENTLY HOST-TARGET, so `matrix.rust-target` is empty
-      # throughout and the action expands the input to nothing.
-      #
-      # The plumbing stays rather than being deleted with the cross-compiled leg it was added
-      # for: `build_tui.py` still maps ARCHFLAGS to `--target <triple>`, so the day a
-      # cross-build returns, omitting this input fails the leg — and because
-      # `publish-testpypi` `needs: build-wheels`, it fails at release time, where no PR check
-      # can see it. `test_wheel_matrix.py` asserts the matrix and the arch map agree.
-      # (Reported by review on PR #547.)
-      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4  # stable @ 2026-07-16
-        if: runner.os != 'Linux'
-        with:
-          toolchain: stable
-          targets: ${{ matrix.rust-target }}
-
-      # Builds, repairs, and SMOKE-TESTS one wheel per platform. The smoke test
-      # (`[tool.cibuildwheel] test-command`) installs the wheel and RUNS `cao tui`, so a
-      # wheel whose binary is missing, non-executable, or built for the wrong architecture
-      # fails HERE rather than on an operator's machine (SR-1).
-      - uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e  # v4.3.5
-        env:
-          CIBW_ARCHS: ${{ matrix.archs }}
-          # See `macos-target` in the matrix: this is what keeps delocate from rejecting a
-          # macOS wheel whose Rust binary declares a higher minimum than the wheel's tag.
-          # cibuildwheel reads MACOSX_DEPLOYMENT_TARGET from the environment and only supplies
-          # its own default when unset, so an explicit value wins. Empty on Linux, where it is
-          # inert.
-          MACOSX_DEPLOYMENT_TARGET: ${{ matrix.macos-target }}
-
-      # Belt-and-braces on top of cibuildwheel's own test-command: assert the binary is
-      # inside each produced wheel and within NFR-2's ceiling. Cheap, and it attests the
-      # uploaded artifact rather than the one that happened to be tested.
-      - name: Assert TUI binary is inside each wheel, within the NFR-2 ceiling
-        shell: bash
-        run: |
-          shopt -s nullglob
-          wheels=(wheelhouse/*.whl)
-          if [ ${#wheels[@]} -eq 0 ]; then
-            echo "no wheels in wheelhouse/ — a missing artifact is a FAILED check, not a passed one"
-            exit 1
-          fi
-          for w in "${wheels[@]}"; do
-            python scripts/build_tui.py check --wheel "$w" --max-binary-bytes 10485760
-          done
-
-      # The views must be inside every produced wheel (#1487). Asserts the artifact, because the
-      # hatchling glob is a silent no-op when the build step above did not run.
-      - name: Assert the MCP App views are inside each wheel
-        shell: bash
-        run: python scripts/assert_mcp_app_views.py --dist wheelhouse/
+          wheels = glob.glob("dist/*.whl")
+          assert len(wheels) == 1, f"expected exactly one wheel, found {wheels}"
+          with zipfile.ZipFile(wheels[0]) as archive:
+              views = [n for n in archive.namelist() if "/web_ui/" in n]
+          assert views, "web_ui/ is empty in the wheel: the Build Web UI step did not run"
+          print(f"{wheels[0]}: {len(views)} web_ui members")
+          PY
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          # Per-platform artifact names, merged by the publish jobs via `pattern:` +
-          # `merge-multiple:`. A shared name would make the legs race each other.
-          name: dist-${{ matrix.os }}-${{ matrix.archs }}
-          path: wheelhouse/*.whl
+          name: dist-wheel
+          path: dist/*.whl
           if-no-files-found: error
 
-  # The sdist is platform-independent, so it is built ONCE rather than per platform.
-  # Deliberately built WITHOUT a Rust binary: an sdist ships source, and a native executable
-  # inside one would be both wrong and unusable on any other platform.
+  # The sdist is platform-independent, so it is built ONCE.
   build-sdist:
     name: Build sdist
     needs: verify-release-version
@@ -343,9 +160,7 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-          cache-dependency-path: |
-            web/package-lock.json
-            cao_mcp_apps/package-lock.json
+          cache-dependency-path: web/package-lock.json
 
       - name: Build Web UI
         working-directory: web
@@ -353,28 +168,10 @@ jobs:
           npm ci
           npm run build
 
-      # The MCP App views (ui://cao/*) are gitignored build output. The sdist carries
-      # apps_static through hatch `artifacts`, and a glob matching nothing is a silent no-op,
-      # so the views must be built before `uv build --sdist` or the sdist ships without them
-      # and the job stays green (#1487).
-      # vite writes to ../src/cli_agent_orchestrator/ext_apps/apps_static/
-      - name: Build MCP App views
-        working-directory: cao_mcp_apps
-        run: |
-          npm ci
-          npm run build:all
-
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
 
       - name: Build sdist
         run: uv build --sdist
-
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-        with:
-          python-version: '3.12'
-
-      - name: Assert the MCP App views are inside the sdist
-        run: python scripts/assert_mcp_app_views.py --dist dist/
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
@@ -393,70 +190,46 @@ jobs:
     timeout-minutes: 30
     environment:
       name: testpypi
-      url: https://test.pypi.org/p/cli-agent-orchestrator
+      url: https://test.pypi.org/p/museloop
     permissions:
       id-token: write
     steps:
-      # Merge the four platform wheels plus the sdist into ONE dist/ dir. `pattern:` +
-      # `merge-multiple:` is required now that the uploads are per-platform — a single
-      # `name: dist` would only fetch one of them, and the release would ship one platform.
-      # `scripts/assert_wheel_matrix.py` lives in the REPO, and a runner starts with an EMPTY
-      # workspace — `download-artifact` populates only `dist/`. Without this checkout the guard
-      # meant to block a partial or `any`-tagged publish instead fails on its own missing file
-      # (`can't open file '.../scripts/assert_wheel_matrix.py'`), so the release proceeds
-      # UNCHECKED. Worst on `publish-pypi`: a PyPI filename cannot be re-uploaded.
-      # Found by the §12a reviewer for `wheel-matrix`. (#321)
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           pattern: dist-*
           merge-multiple: true
           path: dist/
 
-      # Assert all four platform wheels are present BEFORE uploading. Without this, a
-      # matrix leg that silently produced nothing would publish a partial release — and
-      # `fail-fast: false` means the other legs would still have succeeded, so the failure
-      # is easy to miss in a green-looking summary. Also asserts no `*-any.whl` slipped
-      # through: that is issue #321's defect reaching PyPI. (#321)
-      - name: Assert the full platform set is present and none is tagged 'any'
-        run: python scripts/assert_wheel_matrix.py --dist dist/
+      # A missing artifact is a FAILED check, not a passed one: an empty dist/ would sail
+      # through the upload step as "nothing to publish".
+      - name: Assert the wheel and the sdist are both present
+        run: |
+          set -eu
+          shopt -s nullglob
+          wheels=(dist/*.whl)
+          sdist=(dist/*.tar.gz)
+          [ ${#wheels[@]} -eq 1 ] || { echo "::error::expected one wheel, found ${#wheels[@]}"; exit 1; }
+          [ ${#sdist[@]} -eq 1 ] || { echo "::error::expected one sdist, found ${#sdist[@]}"; exit 1; }
 
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
         with:
           repository-url: https://test.pypi.org/legacy/
 
   smoke-test:
-    name: Smoke test from TestPyPI (${{ matrix.label }})
+    name: Smoke test from TestPyPI
     # Runs on the release chain: a `release` event, or a `release` dispatch from a v* tag
     # (verify-release-version refuses any other ref). The testpypi and pypi dispatches skip
     # it because they are not guaranteed a tagged version to pin against.
     if: github.event_name == 'release' || github.event.inputs.environment == 'release'
     needs: publish-testpypi
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-latest
-            label: macOS arm64
-          - os: ubuntu-latest
-            label: Linux x86_64
-          # One leg per PUBLISHED wheel, and no more: there is no Windows or Intel-macOS wheel
-          # to smoke-test, for the reasons given on the `build-wheels` matrix. Keeping this
-          # matrix in step with that one is what makes "every wheel we ship is installed and
-          # executed by CI" true rather than aspirational.
     steps:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: '3.12'
 
       - name: Install from TestPyPI (retry while index propagates)
-        # `shell: bash` explicitly. It was added when this job also ran on windows-latest,
-        # where the default shell is PowerShell and none of the parameter expansion or `for`
-        # syntax below would parse. That leg is gone, but the pin stays: it makes the shell
-        # independent of the runner's default, so re-adding a platform cannot silently change
-        # how this script is interpreted.
         shell: bash
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
@@ -476,10 +249,10 @@ jobs:
             if pip install \
                   --index-url https://test.pypi.org/simple/ \
                   --no-deps \
-                  "cli-agent-orchestrator==${VERSION}" \
+                  "museloop==${VERSION}" \
                && pip install \
                   --index-url https://pypi.org/simple/ \
-                  "cli-agent-orchestrator==${VERSION}"; then
+                  "museloop==${VERSION}"; then
               exit 0
             fi
             echo "Attempt ${attempt} failed; sleeping 15s before retry..."
@@ -488,41 +261,21 @@ jobs:
           echo "TestPyPI install failed after 6 attempts (90s total)"
           exit 1
 
-      - name: Verify entry points
+      # `--help` alone passes with the Web UI absent, because hatchling drops an artifacts
+      # glob that matched nothing. So this also reads the installed package.
+      - name: Verify entry points and the bundled Web UI
         shell: bash
         run: |
-          cao --help
-          cao-server --help
-          cao-mcp-server --help
-          python -c "import cao_workflow; assert cao_workflow.run_step"
-
-      # The four ui://cao/* MCP App views, read from the INSTALLED package (#1487). `--help` and
-      # an import pass with the views absent, because hatchling drops an empty artifacts glob.
-      - name: Verify the MCP App views are installed
-        shell: bash
-        run: |
+          museloop --help
+          museloop-server --help
+          museloop-mcp-server --help
+          python -c "import museloop_workflow; assert museloop_workflow.run_step"
           python - <<'PY'
           from importlib.resources import files
-          root = files("cli_agent_orchestrator.ext_apps") / "apps_static"
-          names = ("dashboard.html", "agent.html", "event-stream.html", "graph.html")
-          missing = [n for n in names if not (root / n).is_file() or not (root / n).read_bytes()]
-          assert not missing, f"MCP App views missing from the installed package: {missing}"
-          print("MCP App views present:", ", ".join(names))
+          root = files("museloop") / "web_ui"
+          assert any(root.iterdir()), "web_ui/ is empty in the installed package"
+          print("Web UI present in the installed package")
           PY
-
-      # SR-1, on the artifact an operator would actually receive. The four checks above are
-      # exactly what passed while the wheel shipped a binary that could not run on the host
-      # — `--help` and an import both succeed with no TUI binary present at all, because
-      # hatchling silently drops an artifacts glob that matched nothing (defect D1).
-      #
-      # So this EXECS the bundled binary. It is the only step here that can fail for an
-      # architecture mismatch, and it runs on all three platforms rather than just Linux.
-      # (#321)
-      - name: Verify `cao tui` runs (execs the bundled Rust binary)
-        shell: bash
-        run: |
-          cao tui
-          echo "cao tui exited 0 on ${{ matrix.label }}"
 
   publish-pypi:
     name: Publish to PyPI (maintainer-approved)
@@ -540,17 +293,10 @@ jobs:
     timeout-minutes: 30
     environment:
       name: pypi
-      url: https://pypi.org/p/cli-agent-orchestrator
+      url: https://pypi.org/p/museloop
     permissions:
       id-token: write
     steps:
-      # `scripts/assert_wheel_matrix.py` lives in the REPO, and a runner starts with an EMPTY
-      # workspace — `download-artifact` populates only `dist/`. Without this checkout the guard
-      # meant to block a partial or `any`-tagged publish instead fails on its own missing file
-      # (`can't open file '.../scripts/assert_wheel_matrix.py'`), so the release proceeds
-      # UNCHECKED. Worst on `publish-pypi`: a PyPI filename cannot be re-uploaded.
-      # Found by the §12a reviewer for `wheel-matrix`. (#321)
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           pattern: dist-*
@@ -559,114 +305,17 @@ jobs:
 
       # Re-asserted on the PyPI path, not just TestPyPI: this is the last gate before the
       # artifact is public and irrevocable (PyPI does not allow re-uploading a filename).
-      - name: Assert the full platform set is present and none is tagged 'any'
-        run: python scripts/assert_wheel_matrix.py --dist dist/
+      - name: Assert the wheel and the sdist are both present
+        run: |
+          set -eu
+          shopt -s nullglob
+          wheels=(dist/*.whl)
+          sdist=(dist/*.tar.gz)
+          [ ${#wheels[@]} -eq 1 ] || { echo "::error::expected one wheel, found ${#wheels[@]}"; exit 1; }
+          [ ${#sdist[@]} -eq 1 ] || { echo "::error::expected one sdist, found ${#sdist[@]}"; exit 1; }
 
       # SHA-pinned (SR-2, interview Q10). `release/v1` is a mutable BRANCH, and this action
       # holds the OIDC credential path to PyPI — the highest-consequence supply-chain
       # exposure in this workflow. 7245906f is the commit that `release/v1` and the v1.14.3
       # tag both pointed at when this was pinned; verified by dereferencing the annotated tag.
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
-
-  # Closes review 5222539218 item 8 on #584. The committed `agent-plugin/cao/mcp.json`
-  # pins an exact published version, so the pin can only ever name a release that already
-  # exists — which means it always lags the release that contains the newest fix. The
-  # boundedness gate in `scripts/build_agent_plugin.py` refuses a pin whose ops server has
-  # no request timeout, and this job is what lets that gate ever pass: it regenerates the
-  # packages AFTER publishing, so the pin advances to the release just published.
-  #
-  # NO `github.event_name` GUARD, deliberately. It carried one (`== 'release'`) and that
-  # guard is why the job had never run: `release.yml` creates releases with
-  # `softprops/action-gh-release` under GITHUB_TOKEN, and a release created by the workflow
-  # token does not emit `on: release`. Measured on the run history — every successful
-  # publish in this repo's history is a `workflow_dispatch`, and all three `release`-event
-  # runs failed — so the guard excluded the only path that publishes.
-  #
-  # The gate is the `if:` below: a PyPI publish must have SUCCEEDED. A TestPyPI dispatch
-  # skips `publish-pypi` entirely, and the job stays skipped because of that explicit
-  # result check, not because of `needs:`, so the committed pin cannot be rewritten to a
-  # version PyPI does not have. The event guard added no protection the result check did
-  # not already provide.
-  # `test_agent_plugin_pin_boundedness.py` parses this file and asserts both halves.
-  regenerate-agent-plugin:
-    name: Regenerate the committed agent-plugin packages
-    needs: publish-pypi
-    # `!cancelled()` plus an explicit result check, not the implicit `success()`. The implicit
-    # form is false when any ancestor job was skipped, and a `pypi` dispatch skips
-    # `smoke-test`, so a successful publish still left this job skipped and the committed
-    # packages at the previous release (run 39339505140: 2.5.4 published, packages left at
-    # 2.5.3, #1384). The one dependency that matters is that a PyPI publish SUCCEEDED.
-    # Not `always()`: that also runs the job when someone cancels the run, and a cancel
-    # could then not stop the push to `main`.
-    if: ${{ !cancelled() && needs.publish-pypi.result == 'success' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      # `ssh-key` rather than the default GITHUB_TOKEN: a push made with the workflow
-      # token does not trigger downstream workflows, and this pushes to `main`. Same
-      # deploy key `release.yml` already uses, so no new secret is introduced.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          ref: main
-          fetch-depth: 0
-          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
-
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
-
-      - name: Install the project
-        run: uv sync --locked --all-extras --dev
-
-      # PyPI's index is eventually consistent: `publish-pypi` succeeding does not mean
-      # `/pypi/<dist>/<version>/json` answers yet, and `verify_published` would fail on a
-      # release that is genuinely there. Bounded retry rather than a fixed sleep, so a slow
-      # index costs time instead of a red release.
-      - name: Regenerate with both gates required
-        run: |
-          set -euo pipefail
-          for attempt in 1 2 3 4 5; do
-            if uv run python scripts/build_agent_plugin.py --require-bounded-client; then
-              echo "regenerated on attempt ${attempt}"
-              exit 0
-            fi
-            echo "attempt ${attempt} failed; PyPI may not have indexed the release yet"
-            sleep 30
-          done
-          echo "::error::Could not regenerate the agent-plugin packages after 5 attempts."
-          exit 1
-
-      # `--exit-code` so "nothing changed" is a normal, quiet outcome: a release whose pin
-      # already matched needs no commit, and committing nothing would fail.
-      #
-      # The version comes from `pyproject.toml`, not `GITHUB_REF_NAME`. This job no longer
-      # runs only on a tag-shaped `release` event, and on a `workflow_dispatch`
-      # GITHUB_REF_NAME is the branch (`main`) — it would produce
-      # "repin packages to main". `pyproject.toml` is what the build itself pins from, so
-      # it is the version the commit actually delivers.
-      #
-      # The build also rewrites the two marketplace catalogs (`.claude-plugin/` and
-      # `.agents/plugins/`), which carry the pinned version, so both are diffed and added
-      # here. Naming only `agent-plugin/` would leave a catalog stale on `main` (#1409).
-      - name: Commit the regenerated packages if they changed
-        run: |
-          set -euo pipefail
-          if git diff --quiet -- agent-plugin/ .claude-plugin/ .agents/plugins/; then
-            echo "agent-plugin/ and the marketplace catalogs already match the published release; nothing to commit"
-            exit 0
-          fi
-          version="$(uv run python -c 'import sys; sys.path.insert(0, "scripts"); import build_agent_plugin as b; print(b.package_version())')"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add agent-plugin/ .claude-plugin/ .agents/plugins/
-          git commit -m "chore(agent-plugin): repin packages to v${version}"
-          git push origin HEAD:main
-
-      # The ONLY caller of `--require-current-pin`. `make check-agent-plugin` in `ci.yml`
-      # deliberately tolerates `committed < pyproject`, because `release.yml` bumps the
-      # version on `main` before this job repins and strict equality in that window would
-      # redden `main` and every open PR (defect G1c). That tolerance needs somewhere it does
-      # NOT apply, or a forgotten repin is caught nowhere: this is it. After this job has
-      # regenerated and pushed, the committed packages MUST pin exactly the published
-      # version.
-      - name: Assert the committed packages now pin the current version exactly
-        run: uv run python scripts/build_agent_plugin.py --check --require-current-pin

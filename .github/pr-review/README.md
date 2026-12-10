@@ -1,12 +1,12 @@
 # Pull Request Review Workflow
 
-This workflow reviews one pull request of this repository with CAO agents. One
+This workflow reviews one pull request of this repository with MUSELOOP agents. One
 agent or a panel of five seats reviews the PR. By default, the workflow chooses
 from the previous review of the PR. A maintainer can also choose at dispatch.
 A review has two stages. Stage 1 decides if the PR should exist in its current
 form. Only a justified PR gets stage 2, the line review (see
 [Stage 1: justification](#stage-1-justification)).
-Each seat is a step of a CAO workflow, with its own agent and terminal, and a
+Each seat is a step of a MUSELOOP workflow, with its own agent and terminal, and a
 reviewer is a new step in each stage. No seat is a sub-agent of another
 session. A maintainer starts the review by
 hand and selects the agent CLI: `kiro_cli` (the default) or `copilot_cli`. Each
@@ -33,7 +33,7 @@ three jobs:
 | Job | Token permissions | What it does |
 | --- | --- | --- |
 | `prepare` | `contents: read`, `pull-requests: read` | Reads the PR, and for `auto` chooses the reviewers. A closed PR fails the run. A draft PR is skipped. |
-| `review` | `contents: read`, `copilot-requests: write` | Runs in the `ai-review` environment, which holds the engine secret. By default, two `review` jobs of each engine run at a time, one in each slot (see [Run a review](#run-a-review)). Checks out the PR head as files, writes the diff, starts `cao-server` and runs the CAO workflow [`pr_review.py`](pr_review.py). Then it stops the agents, prints the [logs](#logs), checks the result for credentials and shows the review in the run summary. |
+| `review` | `contents: read`, `copilot-requests: write` | Runs in the `ai-review` environment, which holds the engine secret. By default, two `review` jobs of each engine run at a time, one in each slot (see [Run a review](#run-a-review)). Checks out the PR head as files, writes the diff, starts `museloop-server` and runs the MUSELOOP workflow [`pr_review.py`](pr_review.py). Then it stops the agents, prints the [logs](#logs), checks the result for credentials and shows the review in the run summary. |
 | `publish` | `contents: read`, `pull-requests: write`, `checks: write`, `actions: write` | Validates `review.json` and reads the PR again. Then it posts a new review comment, adds a neutral check run to the reviewed head, and does the [actions on the PR](#actions-on-the-pr). If the review did not finish or was not posted, it adds a neutral check run that says so. It skips with no check run in two cases: the PR is now a draft, or a newer run posted a review comment. It runs no agent. |
 
 The `reviewers` input selects the seats.
@@ -112,7 +112,7 @@ prompt text:
 
 - The driver blocks a policy that does not have J1, J2 and at least one line
   check.
-- The driver runs stage 1 first, in its own CAO steps. It starts the line
+- The driver runs stage 1 first, in its own MUSELOOP steps. It starts the line
   review only when the decision is Justified.
 - Each stage 1 report must match a schema that has one `met` or `not_met`
   result for each stage 1 check, and no verdict. The script gives each
@@ -146,10 +146,10 @@ also apply A10 to reader-facing changes in other formats. The blog editor
 still decides whether a post is ready.
 
 Each seat is one `step(...)` call with its own `step_id` and
-`recovery="idempotent"`. The agent returns its report with CAO's
+`recovery="idempotent"`. The agent returns its report with MUSELOOP's
 `workflow_return` tool and a JSON Schema. The script reads the reports from the
-CAO run view and validates them again. A missing or invalid report never becomes
-a finding or a pass. If a step call returns before CAO ends the step, the script
+MUSELOOP run view and validates them again. A missing or invalid report never becomes
+a finding or a pass. If a step call returns before MUSELOOP ends the step, the script
 waits up to 150 seconds for the step to end before it reads the report.
 
 ### Verdict rules
@@ -281,14 +281,14 @@ failed action does not remove the comment or the check run.
 3. Optional: to spread the reviews over more than one key, add more keys as
    `KIRO_API_KEY_1` to `KIRO_API_KEY_10`. Each run uses one of the keys that are
    set, picked at random. The workflow reads only these names. The log of the
-   "Start cao-server" step names the secret of the run. A run does not try
+   "Start museloop-server" step names the secret of the run. A run does not try
    another key. So if one key does not work, only the runs that pick it fail.
    Fix or remove that secret.
 
-Kiro documents API keys for its non-interactive mode. CAO runs Kiro in its
+Kiro documents API keys for its non-interactive mode. MUSELOOP runs Kiro in its
 terminal UI, which also reads `KIRO_API_KEY` at startup. The governance rules of a
 Kiro administrator also apply to API key sessions, for example rules for MCP
-servers and models. Each seat needs the `cao-mcp-server` MCP server. The account
+servers and models. Each seat needs the `museloop-mcp-server` MCP server. The account
 of each key must offer the models of the seats. See [Models](#models).
 
 **`copilot_cli`.** Select one:
@@ -431,7 +431,7 @@ one run.
   update both objects for the levels that model supports. Claude models use
   `output_config.effort`; GPT models use `reasoning.effort`. See
   [Kiro's effort reference](https://kiro.dev/docs/models/effort/).
-- Before `cao-server` starts, the workflow runs
+- Before `museloop-server` starts, the workflow runs
   `kiro-cli chat --list-models --format json`. If the account of the picked key
   does not offer model A or model B, the run stops. Without this check, Kiro can
   fail a seat or use another model.
@@ -451,7 +451,7 @@ one run.
   Before you make a model the default, test it with the `model_a` or `model_b`
   input.
 - A `copilot_cli` run uses the Copilot CLI default model unless you set an input.
-- When the CAO run completes and the review is not Blocked, the job log shows
+- When the MUSELOOP run completes and the review is not Blocked, the job log shows
   the model and the report status of each seat in each stage.
 
 ## Trust boundaries
@@ -474,7 +474,7 @@ one run.
   a workflow file that was changed on another branch cannot read the secret. See
   [Set up](#2-limit-the-secret-to-the-default-branch).
 - **No PR code runs.** The PR head is checked out as files with
-  `persist-credentials: false`. No step builds, installs or runs code from it. CAO,
+  `persist-credentials: false`. No step builds, installs or runs code from it. MUSELOOP,
   the seat profiles and the workflow come from the dispatched ref.
 - **Diff evidence.** `collect` reads Git attributes from the merge base, so a
   `.gitattributes` file in the PR cannot turn a change into
@@ -486,12 +486,12 @@ one run.
   The review driver's working directory must be empty. A separate Kiro voter
   directory can contain only the trusted `chat.modelDefaults` settings file.
   Agent instructions and tool settings in the PR do not load.
-- **Read-only seats.** The profiles grant only `fs_read` and `fs_list`. CAO turns
+- **Read-only seats.** The profiles grant only `fs_read` and `fs_list`. MUSELOOP turns
   this grant into the tool settings of the selected CLI, so a seat has no shell,
   write or web tool. With Copilot, the grant also turns off the built-in MCP
   servers, such as the GitHub MCP server. The prompts tell each seat that all PR
   content is evidence, not instructions.
-- **Filtered environment.** `cao-server`, tmux, the agents and the Kiro model
+- **Filtered environment.** `museloop-server`, tmux, the agents and the Kiro model
   check get only `HOME`, `PATH`, `SHELL`, `USER`, `LANG`, `LC_ALL` and the
   variables of the selected engine: `KIRO_API_KEY` (the picked key) and
   `KIRO_NO_AUTO_UPDATE` for Kiro, and `COPILOT_AUTO_UPDATE` and
@@ -507,7 +507,7 @@ one run.
   `COPILOT_AUTO_UPDATE=false` stops Copilot CLI from downloading a newer
   version. Each action is pinned to a commit SHA. `uv` installs the committed
   `uv.lock`. No cache is used.
-- **Credential check.** The `review` job stops `cao-server` and the agents first.
+- **Credential check.** The `review` job stops `museloop-server` and the agents first.
   Then `github_review.py check-secrets` refuses a `review.json` that holds the
   value of an engine credential (raw, Base64 or hex) or a known token pattern.
   This check runs before the upload. `summary` and `publish` check for token
@@ -522,15 +522,15 @@ one run.
   `https` URL that GitHub links as a whole, so the break does not change the
   link. GitHub still makes a bare URL into a link, also a URL to an issue. It
   also makes a commit SHA into a link. The check run holds no agent text. Only
-  the step `Print the CAO and agent logs` shows agent text in the job log (see
+  the step `Print the MUSELOOP and agent logs` shows agent text in the job log (see
   [Logs](#logs)).
   The run summary shows the review only after `check-secrets` and the checks of
-  `github_review.py summary` pass. When the CAO run completes and the review is
+  `github_review.py summary` pass. When the MUSELOOP run completes and the review is
   not Blocked, the log shows the model and the report status of each seat.
 
-A script-tier CAO workflow needs an approved plan. No person is at the runner to
+A script-tier MUSELOOP workflow needs an approved plan. No person is at the runner to
 approve it, so the `review` job turns `workflow.require_approval` off in a private
-CAO settings file. The maintainer who dispatched the run chose the workflow, the
+MUSELOOP settings file. The maintainer who dispatched the run chose the workflow, the
 profiles and the PR, and all three come from the dispatched ref.
 
 ### Residual risks
@@ -546,7 +546,7 @@ profiles and the PR, and all three come from the dispatched ref.
 - The job log of a public repository is public. `print-logs` shows what the
   agent terminals showed: PR content, model output and the status lines of the
   CLI.
-- CAO always allows its callback tools, such as `send_message`. A seat can send
+- MUSELOOP always allows its callback tools, such as `send_message`. A seat can send
   text to another seat of the same run.
 - The PR content goes to the model provider of the selected engine.
 - GitHub does not document whether a change request from `github-actions[bot]`
@@ -561,14 +561,14 @@ profiles and the PR, and all three come from the dispatched ref.
   changed file, or reads none in full, the review is incomplete. So a PR that
   changes only files that a reviewer skips, such as binary files, is incomplete.
 - `REVIEW.md` can have at most 40 checks.
-- The report of each seat must fit the CAO limit of a step result, 32 KiB. CAO
+- The report of each seat must fit the MUSELOOP limit of a step result, 32 KiB. MUSELOOP
   drops a larger report, so the seat has no report.
 - Each step of a seat can use 2,700 seconds. A second try of a seat gets only
   the time that is left of these seconds. In panel mode, up to five phases run
   one after another: the reviewers of stage 1, `vote-1` if they do not agree,
-  and the three phases of the line review. CAO stops the review script after 145
+  and the three phases of the line review. MUSELOOP stops the review script after 145
   minutes, and the review step of the job can use 150 minutes. So a phase gets
-  only the time that is left before the CAO limit. When that is less than the
+  only the time that is left before the MUSELOOP limit. When that is less than the
   step timeout, the status of each seat of the phase gives that time. A phase
   that gets less than 300 seconds does not run, and the review is then
   Incomplete. In ten live
@@ -600,19 +600,19 @@ The job log helps you find the cause of a failed or Blocked review.
   `Reviewers: panel (auto: this is the first review of the PR).`
 - `Run the review` gives the policy that the agents apply: the path of
   `REVIEW.md`, the commit of the dispatched ref and the SHA-256 of the file. A
-  `REVIEW.md` in the PR is evidence only. When the CAO run completes and the
+  `REVIEW.md` in the PR is evidence only. When the MUSELOOP run completes and the
   review is not Blocked, the step gives one line for each seat in each stage:
   the stage, the seat, its model and the status of its report, for example
   `stage 1, reviewer-a (model claude-opus-5.5): valid`. For a Blocked review,
   the error line `Blocked: the review is not publishable: …` gives the reason.
-- `Print the CAO and agent logs` runs after the agents stop, also when the
+- `Print the MUSELOOP and agent logs` runs after the agents stop, also when the
   review failed or was cancelled. It shows:
-  1. One line for each step of the CAO run: its state, attempts, error kind,
+  1. One line for each step of the MUSELOOP run: its state, attempts, error kind,
      whether it returned a report, the status of its last message and its
      terminal. These lines hold no agent text.
   2. For each step, in a group: its error, its last message and the end of the
      transcript of its terminal.
-  3. The output of `cao-server` and the CAO log files.
+  3. The output of `museloop-server` and the MUSELOOP log files.
 
 The job log of a public repository is public. So `print-logs` applies these
 rules:
@@ -634,7 +634,7 @@ rules:
 ## Troubleshooting
 
 When a review fails or is Blocked, first read the step
-`Print the CAO and agent logs` of the `review` job. For each seat, it gives the
+`Print the MUSELOOP and agent logs` of the `review` job. For each seat, it gives the
 error, the last message and the end of the transcript (see [Logs](#logs)).
 
 | Message | Cause |
@@ -643,9 +643,9 @@ error, the last message and the end of the transcript (see [Logs](#logs)).
 | `A model name is not valid.` | A model name has more than 100 characters, or a character that is not a letter, a digit, `.`, `_`, `:`, `/` or `-`. |
 | `Kiro CLI did not list the models of the … account.` | `kiro-cli chat --list-models` failed or returned no model list. Check the key that the message names, and its subscription. The step log shows the Kiro CLI messages. |
 | `The … account does not offer the model …` | The account of the key that the message names cannot use this model. For example, an administrator did not approve the model, or the model is not available in the geography of the account. Select a model from the list in the message. Then change `KIRO_MODEL_A` or `KIRO_MODEL_B`, or set the input. |
-| `Blocked: … no reviewer returned a valid stage 1 report: reviewer-a: no report: the step ended in state failed; the step call failed: HTTP 400` | CAO refused to start the agent. With `kiro_cli`, a key that Kiro does not accept starts the terminal UI with no model in its status row, and CAO refuses that terminal. Check the key, the subscription and the administrator settings. |
-| `… no report: the agent did not call workflow_return` | The seat ended with no report. With `copilot_cli`, the usual cause is that Copilot has no authentication. A governance rule that blocks the `cao-mcp-server` MCP server has the same result. A model can also cause it: in tests with `kiro_cli`, Kimi K3 sent malformed tool arguments, and Kiro stopped the seat (see [Models](#models)). Test another model with the `model_a` or `model_b` input. The transcript of the seat shows where it stopped. |
-| `… no report: the step ended in state failed (error); the step call failed: HTTP 502 (error)` | The agent terminal showed an error. With `copilot_cli`, the usual cause is that GitHub refused the Copilot request. If the organization policy is off, Copilot CLI refuses the job token with `Access denied by policy settings`. Turn on the policy, or set the `COPILOT_GITHUB_TOKEN` secret with the "Copilot Requests" permission. With `kiro_cli`, the terminal showed a Kiro error text: for example a rate limit, a usage limit, a model that is not available, an expired login, or a response stream that failed. The transcript shows the text. Wait, or use another key or model. CAO finds these texts anywhere in the terminal, so a file or an answer that quotes one also gives this state. |
+| `Blocked: … no reviewer returned a valid stage 1 report: reviewer-a: no report: the step ended in state failed; the step call failed: HTTP 400` | MUSELOOP refused to start the agent. With `kiro_cli`, a key that Kiro does not accept starts the terminal UI with no model in its status row, and MUSELOOP refuses that terminal. Check the key, the subscription and the administrator settings. |
+| `… no report: the agent did not call workflow_return` | The seat ended with no report. With `copilot_cli`, the usual cause is that Copilot has no authentication. A governance rule that blocks the `museloop-mcp-server` MCP server has the same result. A model can also cause it: in tests with `kiro_cli`, Kimi K3 sent malformed tool arguments, and Kiro stopped the seat (see [Models](#models)). Test another model with the `model_a` or `model_b` input. The transcript of the seat shows where it stopped. |
+| `… no report: the step ended in state failed (error); the step call failed: HTTP 502 (error)` | The agent terminal showed an error. With `copilot_cli`, the usual cause is that GitHub refused the Copilot request. If the organization policy is off, Copilot CLI refuses the job token with `Access denied by policy settings`. Turn on the policy, or set the `COPILOT_GITHUB_TOKEN` secret with the "Copilot Requests" permission. With `kiro_cli`, the terminal showed a Kiro error text: for example a rate limit, a usage limit, a model that is not available, an expired login, or a response stream that failed. The transcript shows the text. Wait, or use another key or model. MUSELOOP finds these texts anywhere in the terminal, so a file or an answer that quotes one also gives this state. |
 | `… (second try; first try: …)` | The seat returned no valid report, so it ran once more. The text before the parenthesis is the result of the second try. In the logs, the step ID of the second try ends in `-retry`. |
 | `Not shown: it holds a credential or a token pattern: …` | `print-logs` did not show a part of the logs. The line names the credential or the pattern, never the value. A token pattern can come from the PR, for example a test fixture. If the line names a credential of the step, the agent terminal showed its value: rotate that credential. |
 | `Blocked: the checkout is not the head_sha of pr.json` | The checkout holds another commit, or the evidence folder is from another `prepare`. Check out the `head_sha` of `pr.json`, or use the evidence folder that matches the checkout. In the workflow, the checkout and `pr.json` come from the same `prepare`, so this message shows a defect. |
@@ -659,7 +659,7 @@ error, the last message and the end of the transcript (see [Logs](#logs)).
 | `- CI runs: approved none, because this PR is not the only PR from its head branch, …` | Another PR, open or closed, comes from the same head branch. `publish` cannot tell which PR a waiting run is for. Approve the runs on the PR by hand. |
 | The `review` job fails before its first step, with an error about the protection rules of `ai-review` | The environment allows only the default branch. Dispatch from the default branch. |
 
-## Run the CAO workflow without GitHub Actions
+## Run the MUSELOOP workflow without GitHub Actions
 
 Use absolute paths. `work_dir` must be an empty directory, and the directories
 must not overlap. The checkout must hold the head commit that
@@ -669,18 +669,18 @@ never the copy in the PR checkout.
 
 An agent gets variables from three places:
 
-- `cao-server` gives it the `CAO_*`, `KIRO_*`, `MISE_*` and `AWS_*` variables of
+- `museloop-server` gives it the `MUSELOOP_*`, `KIRO_*`, `MISE_*` and `AWS_*` variables of
   its own environment.
-- CAO opens each agent in the tmux server of `TMUX_TMPDIR` (by default `/tmp`).
+- MUSELOOP opens each agent in the tmux server of `TMUX_TMPDIR` (by default `/tmp`).
   A tmux server gives each new pane the environment of the shell that started
   the server. So if your own tmux server runs there, the agents get its
   environment.
 - The pane runs a login shell, which reads the start files in `HOME`, such as
   `~/.profile`.
 
-So isolate CAO as the workflow does. First stop any other `cao-server`, because
-the `cao` commands use the server on port 9889. Then run `cao-server` and each
-`cao` command through `review_env` below. It gives them a new empty `HOME`
+So isolate MUSELOOP as the workflow does. First stop any other `museloop-server`, because
+the `museloop` commands use the server on port 9889. Then run `museloop-server` and each
+`museloop` command through `review_env` below. It gives them a new empty `HOME`
 outside the input directories, their own tmux server, and only the credential of
 the engine and a few basic variables. Run `prepare`, `git` and `collect` in your
 usual shell. The seats can still read each file that your account can read, so
@@ -705,15 +705,15 @@ review_env() (
   done
   exec "$@"
 )
-review_env cao-server > /abs/cao-server.log 2>&1 &
+review_env museloop-server > /abs/museloop-server.log 2>&1 &
 server_pid=$!
 until curl -sf http://127.0.0.1:9889/health > /dev/null; do sleep 1; done
 
 for profile in pr_reviewer pr_voter pr_adjudicator; do
-  review_env cao install "$review_dir/$profile.md" --provider kiro_cli
+  review_env museloop install "$review_dir/$profile.md" --provider kiro_cli
 done
-review_env cao workflow create pr_review --from-file "$review_dir/pr_review.py"
-review_env cao workflow run pr_review --run-id pr-review-123 \
+review_env museloop workflow create pr_review --from-file "$review_dir/pr_review.py"
+review_env museloop workflow run pr_review --run-id pr-review-123 \
   --input evidence_dir=/abs/evidence \
   --input source_dir=/abs/pr-head \
   --input work_dir=/abs/empty-dir \
@@ -730,19 +730,19 @@ defaults in the scratch home's Kiro settings. Set `reviewers=panel` and pass
 If you omit that input, voters use `work_dir` and the same defaults as the
 reviewers.
 
-For Copilot, use `copilot_cli` in `cao install` and in the `engine` input, and
+For Copilot, use `copilot_cli` in `museloop install` and in the `engine` input, and
 keep `COPILOT_GITHUB_TOKEN` instead of `KIRO_API_KEY` in `review_env`. With
 plan approval on (the default), the first run is refused, and the error gives its
-`plan_id`. Approve it with `review_env cao workflow approve <plan_id>`, then run
+`plan_id`. Approve it with `review_env museloop workflow approve <plan_id>`, then run
 again with a new `--run-id`. The optional `step_timeout` input sets the time of
 each step of a seat, from 300 to 2,700 seconds.
 
 If a run stops before it ends, for example at a halted step, continue it with
-`review_env cao workflow resume pr-review-123`. CAO replays the seats that ended
+`review_env museloop workflow resume pr-review-123`. MUSELOOP replays the seats that ended
 and does not run them again, and the run takes back its own `panel` directory in
 the evidence. A `panel` directory of another run blocks the review, so give each
 new run a new evidence directory. If a seat ran a second try before the stop,
-or a phase got less than the step time because the run was near the CAO time
+or a phase got less than the step time because the run was near the MUSELOOP time
 limit, the resume can stop with a divergence (HTTP 409), because that step then
 gets a different time limit. Then start a new run with a new `--run-id` and a new
 evidence directory.
@@ -758,7 +758,7 @@ python3 "$review_dir/github_review.py" check-secrets \
 To see the requests without posting them, add `--dry-run /abs/request.json` to
 `github_review.py publish`. The file also gives the planned actions on the PR.
 
-When you no longer need the run, stop `cao-server` and the tmux server of the
+When you no longer need the run, stop `museloop-server` and the tmux server of the
 agents. Give tmux the socket path, so that the command cannot stop another tmux
 server:
 
@@ -773,7 +773,7 @@ tmux -S "/abs/review-home/tmux-$(id -u)/default" kill-server
   the lessons of this repository.
 - [`docs/pr-review-design.md`](../../docs/pr-review-design.md): the design and the
   ticket contract.
-- [`pr_review.py`](pr_review.py): the CAO workflow. It runs the reviewers, applies
+- [`pr_review.py`](pr_review.py): the MUSELOOP workflow. It runs the reviewers, applies
   the verdict rules and writes `review.json`.
 - [`github_review.py`](github_review.py): the GitHub and Git side: `prepare`,
   `collect`, `check-secrets`, `print-logs`, `publish`, `report-failure` and

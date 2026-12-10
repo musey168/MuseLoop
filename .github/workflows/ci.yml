@@ -40,8 +40,6 @@ jobs:
       claude: ${{ steps.paths.outputs.claude }}
       codex: ${{ steps.paths.outputs.codex }}
       kiro: ${{ steps.paths.outputs.kiro }}
-      transport: ${{ steps.paths.outputs.transport }}
-      factory: ${{ steps.paths.outputs.factory }}
       docs: ${{ steps.paths.outputs.docs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -84,23 +82,23 @@ jobs:
         uses: ./.github/actions/install-trivy
 
       - name: Run unit tests with coverage
-        # CAO_MUST_RUN names the assurance gates this leg owns; a `must_run`
+        # MUSELOOP_MUST_RUN names the assurance gates this leg owns; a `must_run`
         # test for a listed gate that skips or gets deselected fails the session
         # instead of passing silently (see test/_must_run.py). Only the 3.12 leg
         # installs Trivy, so only the 3.12 leg claims the "unit" gate.
         env:
-          CAO_MUST_RUN: ${{ matrix.python-version == '3.12' && 'unit' || '' }}
+          MUSELOOP_MUST_RUN: ${{ matrix.python-version == '3.12' && 'unit' || '' }}
         run: |
           if [ "${{ matrix.python-version }}" = "3.12" ]; then
             trivy --version
           fi
           # CI intentionally includes integration-marked tests except for the Kiro
           # provider test, which requires an authenticated external CLI.
-          uv run pytest test/ examples/workflow/tests/ examples/skills/tests/ examples/remote/ec2/tests/ \
+          uv run pytest test/ \
             --ignore=test/providers/test_kiro_cli_integration.py \
             --ignore=test/e2e \
             -m "not e2e" \
-            --cov=src/cli_agent_orchestrator \
+            --cov=src/museloop \
             --cov-branch \
             --cov-report=xml \
             --cov-report=json \
@@ -114,7 +112,7 @@ jobs:
         # `--dist loadgroup` is kept so a mark can be added for a test that shares
         # a process-global resource (with no marks it behaves as `load`).
         # pytest-cov combines the workers' data, so `--cov-fail-under`, the
-        # ratchet's coverage.json, CAO_MUST_RUN (test/_must_run.py) and the
+        # ratchet's coverage.json, MUSELOOP_MUST_RUN (test/_must_run.py) and the
         # decision-home guard (test/conftest.py) read the same as in a serial
         # run: both session gates merge the workers' reports on the controller.
         # --cov-branch (#1005) also makes --cov-fail-under read the BLENDED
@@ -129,23 +127,6 @@ jobs:
 
       - name: Validate Markdown links
         run: uv run python scripts/validate_markdown_links.py
-
-      # Agent Plugins 1.0.0 conformance guards. #573 requires the schemas
-      # validate on every PR; both steps are the same `make` targets a
-      # developer runs locally, so CI and pre-push execute identical code.
-      - name: Check Agent Plugins schema pin
-        run: make check-agent-plugins-schemas
-
-      # Also the on-every-PR validation of CAO's own manifests against the
-      # pinned schemas: the drift check runs the real validator over both
-      # committed packages.
-      - name: Check CAO agent plugin packages
-        run: make check-agent-plugin
-
-      # Per built package, not the source tree (#1384): a link that resolves in the
-      # repository but escapes the installed package fails here.
-      - name: Check links inside each built agent plugin package
-        run: make check-agent-plugin-links
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
@@ -208,7 +189,7 @@ jobs:
       # independent (does hatchling's `[tool.hatch.build] artifacts` glob cover the whole
       # web_ui/ build output), so running it on 3.11/3.12 would assert the same thing
       # twice and build the web UI twice to do it. It also keeps the repo's
-      # primary test gate free of an npm-registry dependency. Follows the `CAO MCP Apps`
+      # primary test gate free of an npm-registry dependency. Follows the `MUSELOOP MCP Apps`
       # job's existing in-file pattern: a Node build plus setup-uv/uv sync plus targeted
       # pytest files.
       #
@@ -256,7 +237,7 @@ jobs:
         # wheel build here is ~2s, so duplicating the suite would be pure waste.
         run: |
           uv run python -c 'import test.test_wheel_contents as t; raise SystemExit(0 if t.web_ui_build_is_complete() else 1)' || {
-            echo "The built web UI under src/cli_agent_orchestrator/web_ui/ is absent or incomplete" >&2
+            echo "The built web UI under src/museloop/web_ui/ is absent or incomplete" >&2
             echo "after 'npm run build' (index.html missing, or it references assets that were" >&2
             echo "not written). test/test_wheel_contents.py would SKIP rather than run, leaving" >&2
             echo "this job green with the packaging assertion unexecuted (issues #610, #705)." >&2
@@ -264,108 +245,9 @@ jobs:
           }
           uv run pytest test/test_wheel_contents.py test/test_hatch_artifacts_guard.py --no-cov -q
 
-  aidlc-portfolio-example:
-    name: AI-DLC Portfolio Example
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version: "1.3.10"
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-        working-directory: examples/aidlc-portfolio
-
-      - name: Type check and test
-        run: bun run check
-        working-directory: examples/aidlc-portfolio
-
-  cao-mcp-apps:
-    name: CAO MCP Apps
-    runs-on: ubuntu-latest
-    # Bounds a hung step (#1273 review). Since the coverage ratchet moved to its
-    # own job (#1387), this job no longer runs the Python suite: it took 55 s in
-    # this PR's run. It still runs `uv sync` for the HTTP-only guard, and one
-    # `uv sync` took 15.5 min on 2026-11-17, so 30 leaves room for that.
-    # Unbounded, a hang held the runner for GitHub's default of 360 min.
-    timeout-minutes: 30
-
-    # Per-tier test timing budgets (Requirement 20.3), surfaced as env so the
-    # vitest tiers (Phase II+) and CI can enforce them:
-    #   Unit < 5s, Component < 8s, Integration < 15s, E2E < 60s.
-    env:
-      CAO_TIER_TIMEOUT_UNIT_MS: "5000"
-      CAO_TIER_TIMEOUT_COMPONENT_MS: "8000"
-      CAO_TIER_TIMEOUT_INTEGRATION_MS: "15000"
-      CAO_TIER_TIMEOUT_E2E_MS: "60000"
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "20"
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-
-      - name: Set up Python
-        run: uv python install 3.12
-
-      - name: Install Python deps (for the HTTP-only guard)
-        run: uv sync --locked --all-extras --dev
-
-      - name: Install MCP-apps deps
-        run: npm ci
-        working-directory: cao_mcp_apps
-
-      # Was wrapped in `if ls src/**/*.ts src/**/*.tsx; then ... else echo "no
-      # TypeScript sources yet (Phase 0)"; fi`. Phase 0 is over: there are 29
-      # .ts/.tsx files under src/{agent,dashboard,event-stream,graph,shared,test},
-      # so the else branch is dead. It was also fragile in the direction this PR
-      # cares about -- bash does not expand `**` recursively without `globstar`,
-      # so `src/**/*.ts` only ever matched one level down, and moving the sources
-      # one directory deeper would have silently turned tsc into an echo.
-      - name: Type check
-        working-directory: cao_mcp_apps
-        run: npm run typecheck
-
-      - name: Unit tests
-        working-directory: cao_mcp_apps
-        # --coverage emits coverage/coverage-summary.json for the ratchet floor.
-        run: npx vitest run --coverage --passWithNoTests
-
-      - name: Build single-file bundles
-        working-directory: cao_mcp_apps
-        run: npm run build:all
-
-      - name: JIT-free deny-list scan
-        working-directory: cao_mcp_apps
-        run: npm run scan:jit
-
-      - name: Bundle-size budget
-        working-directory: cao_mcp_apps
-        run: npm run check:size
-
-      - name: HTTP-only MCP boundary guard
-        run: uv run pytest test/test_http_only_boundary.py -q
-
-      - name: Upload coverage ratchet summary
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage-ratchet-frontend
-          path: cao_mcp_apps/coverage/coverage-summary.json
-          retention-days: 1
-
   coverage-ratchet:
     name: Coverage ratchet
-    needs: [test, cao-mcp-apps]
+    needs: [test]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -373,65 +255,29 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "20"
-
       - name: Download Python coverage report
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-ratchet-python
 
-      - name: Download frontend coverage summary
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: coverage-ratchet-frontend
-          path: cao_mcp_apps/coverage
+      # Line coverage only: the floor is covered_lines/num_statements, NOT
+      # totals.percent_covered, which --cov-branch redefines as a blended figure.
+      - name: Enforce the Python line-coverage floor
+        run: |
+          python3 - <<'PY'
+          import json
+          import sys
 
-      - name: Coverage ratchet
-        working-directory: cao_mcp_apps
-        run: npm run coverage:ratchet
-
-  cao-mcp-apps-e2e:
-    name: CAO MCP Apps E2E (Playwright)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    # Playwright's pinned image (the @playwright/test version the job uses): the browsers
-    # and their system libraries are already in it, so no apt install runs here.
-    container: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
-
-    # E2E tier budget (Requirement 20.3): 60s per test (enforced in
-    # playwright.config.ts via `timeout: 60_000`).
-    env:
-      CAO_TIER_TIMEOUT_E2E_MS: "60000"
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Node.js
-        timeout-minutes: 10
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "20"
-
-      - name: Install MCP-apps deps
-        timeout-minutes: 10
-        run: npm ci
-        working-directory: cao_mcp_apps
-
-      - name: Install Playwright browser (chromium)
-        # The image has the browser; this only confirms it. No apt step.
-        timeout-minutes: 10
-        run: npm run test:e2e:install
-        working-directory: cao_mcp_apps
-
-      - name: Run Playwright E2E
-        # playwright.config.ts builds the single-file bundles and starts the
-        # harness server (e2e/server.mjs) on 127.0.0.1:9889 before the run.
-        run: npm run test:e2e
-        working-directory: cao_mcp_apps
+          baseline = json.load(open(".coverage-baseline.json"))["python"]
+          floor = baseline["floor_pct"]
+          if floor is None:
+              print("coverage ratchet: no floor recorded yet, skipping")
+              sys.exit(0)
+          totals = json.load(open(baseline["coverage_json"]))["totals"]
+          pct = 100.0 * totals["covered_lines"] / totals["num_statements"]
+          print(f"python line coverage: {pct:.2f}% (floor {floor}%)")
+          sys.exit(0 if pct >= floor else 1)
+          PY
 
   lint:
     name: Code Quality
@@ -454,10 +300,10 @@ jobs:
         run: uv sync --locked --all-extras --dev
 
       - name: Check code formatting with black
-        run: uv run black --check src/ test/ examples/robotics/cross-zone-transport/ examples/robotics/hierarchical-factory/ examples/skills/ examples/ag-ui/cao-dojo/tools/ .github/pr-review/
+        run: uv run black --check src/ test/ .github/pr-review/
 
       - name: Check import sorting with isort
-        run: uv run isort --check-only src/ test/ examples/robotics/cross-zone-transport/ examples/robotics/hierarchical-factory/ examples/skills/ examples/ag-ui/cao-dojo/tools/ .github/pr-review/
+        run: uv run isort --check-only src/ test/ .github/pr-review/
 
       # The dead-code gate (#1005). BLOCKING, like the mypy ratchet step below:
       # the selected rules (F401 unused import, F841 unused local, F821/F822
@@ -466,14 +312,13 @@ jobs:
       # job) are green on main as of this change, so any new finding is
       # introduced by the PR under test.
       #
-      # Scope is wider than black/isort above on purpose -- all of examples/, not
-      # just the robotics example -- because an unread binding in an example is
-      # still an unread binding, and ruff has nothing to say about formatting so
-      # the broader scope costs no churn. Rule selection and the deliberately
-      # deferred rules (F811, ARG, B) are documented in pyproject.toml.
+      # Scope is wider than black/isort above on purpose: ruff has nothing to say
+      # about formatting, so the broader scope costs no churn. Rule selection and
+      # the deliberately deferred rules (F811, ARG, B) are documented in
+      # pyproject.toml.
       # Pin the root config because ruff otherwise uses the closest config per file.
       - name: Lint for dead code with ruff
-        run: uv run ruff check --config pyproject.toml --no-respect-gitignore src/ test/ examples/ .github/pr-review/
+        run: uv run ruff check --config pyproject.toml --no-respect-gitignore src/ test/ .github/pr-review/
 
       - name: Run type checker with mypy (ratchet)
         # Issue #1005. This step used to be `uv run mypy src/` with
@@ -491,635 +336,6 @@ jobs:
         # test/scripts/test_mypy_ratchet.py asserts it stays absent.
         run: uv run python scripts/mypy_ratchet.py
 
-  ag-ui-demo:
-    name: AG-UI demo (shift-left recording)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    # Playwright's pinned image (the @playwright/test version the job uses): the browsers
-    # and their system libraries are already in it, so no apt install runs here.
-    container: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install uv
-        timeout-minutes: 10
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          enable-cache: true
-          cache-dependency-glob: "uv.lock"
-
-      - name: Set up Python
-        timeout-minutes: 10
-        run: uv python install 3.12
-
-      - name: Install dependencies (cao-server for the live AG-UI surface)
-        timeout-minutes: 10
-        run: uv sync --locked --all-extras --dev
-
-      - name: Set up Node.js
-        timeout-minutes: 10
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "20"
-
-      - name: Install recorder deps
-        timeout-minutes: 10
-        # ffmpeg (GIF export) is the ffmpeg-static npm binary, so no apt install.
-        run: npm ci
-        working-directory: examples/ag-ui/ag-ui-eventsource-viewer/tools
-
-      - name: Install Playwright browser (chromium)
-        timeout-minutes: 10
-        run: npm run playwright:install
-        working-directory: examples/ag-ui/ag-ui-eventsource-viewer/tools
-
-      - name: Remove the committed GIF (the upload must see only this run's GIF)
-        run: rm -f docs/media/ag-ui-eventsource-viewer-demo.gif
-
-      - name: Record demo (renders the six components + refusal; gates on drift)
-        # The recorder boots a CAO_AGUI_ENABLED cao-server + a static server,
-        # drives the live generative-UI flow, ASSERTS every component renders and
-        # the off-list component is refused (non-zero exit on drift — shift-left),
-        # and exports docs/media/ag-ui-eventsource-viewer-demo.gif.
-        run: npm run record
-        working-directory: examples/ag-ui/ag-ui-eventsource-viewer/tools
-
-      - name: Upload demo GIF artifact
-        # The recorder's exit code (CI=true) is the gate. The committed GIF is removed above,
-        # so the artifact is always this run's recording and a missing GIF fails here too.
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ag-ui-eventsource-viewer-demo
-          path: docs/media/ag-ui-eventsource-viewer-demo.gif
-          if-no-files-found: error
-
-  ag-ui-construct-demos:
-    name: AG-UI construct demos (shift-left recordings)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    # Playwright's pinned image (the @playwright/test version the job uses): the browsers
-    # and their system libraries are already in it, so no apt install runs here.
-    container: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install uv
-        timeout-minutes: 10
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          enable-cache: true
-          cache-dependency-glob: "uv.lock"
-
-      - name: Set up Python
-        timeout-minutes: 10
-        run: uv python install 3.12
-
-      - name: Install dependencies (constructs + examples run under uv)
-        timeout-minutes: 10
-        run: uv sync --locked --all-extras --dev
-
-      - name: Set up Node.js
-        timeout-minutes: 10
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "20"
-
-      - name: Install recorder deps
-        timeout-minutes: 10
-        # ffmpeg is provided by the ffmpeg-static npm package (gif-capable), so
-        # no apt install is needed here.
-        run: npm ci
-        working-directory: examples/ag-ui/ag-ui-construct-demos/tools
-
-      - name: Install Playwright browser (chromium)
-        timeout-minutes: 10
-        run: npm run playwright:install
-        working-directory: examples/ag-ui/ag-ui-construct-demos/tools
-
-      - name: Record per-feature demos (asserts each construct; gates on drift)
-        # For each of the four L2 constructs, runs its asserting example in
-        # offline/synthetic mode and exports docs/media/ag-ui-<slug>-demo.gif.
-        # A non-zero example exit (a construct regressed) fails this job —
-        # this is the shift-left gate.
-        run: npm run record
-        working-directory: examples/ag-ui/ag-ui-construct-demos/tools
-
-      - name: Upload construct demo GIFs artifact
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ag-ui-construct-demos
-          path: docs/media/ag-ui-*-demo.gif
-          if-no-files-found: warn
-        continue-on-error: true
-
-  agent-plugins-dogfood:
-    name: Agent Plugins dog-food (shift-left recording)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    # Playwright's pinned image (the @playwright/test version the job uses): the browsers
-    # and their system libraries are already in it, so no apt install runs here.
-    container: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
-    env:
-      # run.sh's JSON assertions use this interpreter; uv sync above creates it.
-      CAO_DOGFOOD_PYTHON: ${{ github.workspace }}/.venv/bin/python
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install uv
-        timeout-minutes: 10
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          enable-cache: true
-          cache-dependency-glob: "uv.lock"
-
-      - name: Set up Python
-        timeout-minutes: 10
-        run: uv python install 3.12
-
-      - name: Install dependencies (cao runs the dog-food pipeline under uv)
-        timeout-minutes: 10
-        run: uv sync --locked --all-extras --dev
-
-      - name: Set up Node.js
-        timeout-minutes: 10
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "20"
-
-      - name: Install recorder deps
-        timeout-minutes: 10
-        # ffmpeg is provided by the ffmpeg-static npm package (gif-capable), so
-        # no apt install is needed here.
-        run: npm ci
-        working-directory: examples/agent-plugins/agent-plugins-dogfood/tools
-
-      - name: Install Playwright browser (chromium)
-        timeout-minutes: 10
-        run: npm run playwright:install
-        working-directory: examples/agent-plugins/agent-plugins-dogfood/tools
-
-      - name: Record dog-food demo (asserts the plugin pipeline; gates on drift)
-        # Runs run.sh OFFLINE (no provider binary, network, or secrets) — CAO
-        # installing its own `cao` plugin through its own pipeline — and asserts
-        # validate/add/install(Kiro+OpenCode)/remove, then validate/add/remove for
-        # every other package in build_agent_plugin.py's PACKAGES, exporting
-        # docs/media/agent-plugins-dogfood-demo.gif. A non-zero exit or a missing
-        # PASS marker (the pipeline regressed) fails this job — the shift-left
-        # gate. The live OpenCode observational step (CAO_DOGFOOD_LIVE=1, needs
-        # the opencode binary) is deliberately NOT set here.
-        run: npm run record
-        working-directory: examples/agent-plugins/agent-plugins-dogfood/tools
-
-      - name: Upload dog-food demo GIF artifact
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: agent-plugins-dogfood
-          path: docs/media/agent-plugins-dogfood-demo.gif
-          if-no-files-found: warn
-        continue-on-error: true
-
-  ag-ui-stock-client-live:
-    name: AG-UI stock-client live (AC3)
-    runs-on: ubuntu-latest
-    # The CAO Dojo trace steps below start a cao-server and mock_cli terminals;
-    # every wait inside them is bounded, and this bounds the job as a whole.
-    timeout-minutes: 15
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          enable-cache: true
-          cache-dependency-glob: "uv.lock"
-
-      - name: Set up Python
-        run: uv python install 3.12
-
-      - name: Install dependencies (cao-server + agui run plane)
-        run: uv sync --locked --all-extras --dev
-
-      - name: Set up Node.js (for the @ag-ui/client stock SDK)
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "20"
-
-      - name: Install tmux (the CAO Dojo trace check launches mock_cli terminals)
-        # Not assumed on the runner image: ubuntu-latest is moving to a new release.
-        # apt retries with a short per-request timeout; the step bound fails a stalled mirror fast.
-        timeout-minutes: 5
-        run: |
-          command -v tmux || {
-            sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update
-            sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 install -y --no-install-recommends tmux
-          }
-
-      - name: Install the pinned @ag-ui/client from the lockfile
-        # Before run.sh, so run.sh finds node_modules and skips its unlocked
-        # `npm install`: the demo and the trace lane below run on the locked 1.0.3.
-        run: npm ci --no-audit --no-fund
-        working-directory: examples/ag-ui/ag-ui-stock-client-live
-
-      - name: Run stock-client live demo (asserts >=1 post-connect frame)
-        # Boots a CAO_AGUI_ENABLED cao-server with a keyless mock_cli fleet,
-        # POSTs a RunAgentInput to /agui/v1/run with the pinned @ag-ui/client
-        # HttpAgent, and asserts a live frame is received (AC3 / spec task 17.2).
-        # It then checks the ambient stream (GET/POST /agui/v1/stream) with the
-        # same SDK's verifyEvents (verify-ambient.mjs): the streams the
-        # conformance tests capture, plus one live HttpAgent run.
-        # Non-zero exit fails the job; the script cleans up the server on exit.
-        run: ./examples/ag-ui/ag-ui-stock-client-live/run.sh
-
-      - name: CAO Dojo approve/reject/none e2e, keyless, and tier-2 drift check (#1116)
-        # Records the three captures against an isolated cao-server with mock_cli
-        # answering a scripted approval prompt (no credentials), asserts each
-        # capture's outcome, side effect and the leak rule, then compares the
-        # recording's shape with the committed shape file. Exit 1 prints DRIFT and
-        # the keyless command that regenerates the shape.
-        run: >-
-          uv run python examples/ag-ui/cao-dojo/tools/record_trace.py --mock --check
-          --emit "$RUNNER_TEMP/cao-dojo-mock-trace.ndjson"
-
-      - name: CAO Dojo node lane's known-gap rule (a union across traces, like the Python lane)
-        # The end-to-end cases need the pinned @ag-ui/client installed above, so they
-        # run here; Unit Tests runs the same file and skips them without it.
-        # CAO_MUST_RUN names the assurance gate this step owns: any skip of a
-        # must_run("agui-node") test fails the step (test/_must_run.py).
-        run: uv run pytest test/examples/test_cao_dojo_verify_trace_node.py -q --no-cov -rs
-        env:
-          CAO_MUST_RUN: agui-node
-
-      - name: CAO Dojo trace through upstream enforceEvents and verifyEvents (tier 1, node)
-        run: |
-          published=examples/ag-ui/cao-dojo/trace/cao-dojo-trace.ndjson
-          [ -f "$published" ] || published=
-          node examples/ag-ui/ag-ui-stock-client-live/verify-trace.mjs \
-            "$RUNNER_TEMP/cao-dojo-mock-trace.ndjson" $published
-
-      - name: CAO Dojo published-trace debt (warns here; blocks on the release path)
-        run: uv run python examples/ag-ui/cao-dojo/tools/record_trace.py --check-debt --warn
-
-  ag-ui-operator-dashboard:
-    name: AG-UI operator dashboard
-    runs-on: ubuntu-latest
-    # Playwright's pinned image (the @playwright/test version the job uses): the browsers
-    # and their system libraries are already in it. The only apt use is the cold-cache
-    # tmux build below; with a warm cache no apt runs in this job.
-    container: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
-    # Bounds a hung e2e: the job normally takes a few minutes.
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: examples/ag-ui/ag-ui-operator-dashboard
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # The keyless e2e drives real mock_cli terminals, which need tmux. The Playwright
-      # image does not ship it, so a statically linked tmux is built once from the
-      # upstream release tarball (SHA-256 pinned in scripts/build_tmux.sh) and cached.
-      # The key carries the container image digest and the build script, so a new image
-      # or a new tmux version rebuilds (test_ci_tmux_cache.py fails if the digest here
-      # drifts from the job's container). A warm cache runs no apt.
-      - name: Restore cached tmux
-        id: tmux-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: /opt/tmux-cache
-          key: tmux-${{ runner.arch }}-sha256-1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579-${{ hashFiles('scripts/build_tmux.sh') }}
-
-      - name: Build tmux (cold cache only)
-        if: steps.tmux-cache.outputs.cache-hit != 'true'
-        # apt runs as root (the image has no sudo), bounded inside the script by
-        # retries and a short per-request timeout; this step has its own time bound.
-        timeout-minutes: 10
-        working-directory: .
-        run: scripts/build_tmux.sh /opt/tmux-cache
-
-      - name: Install tmux
-        timeout-minutes: 2
-        run: |
-          install -m 0755 /opt/tmux-cache/tmux /usr/local/bin/tmux
-          tmux -V
-
-      - name: Install uv
-        timeout-minutes: 10
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          enable-cache: true
-          cache-dependency-glob: "uv.lock"
-
-      - name: Set up Python
-        timeout-minutes: 10
-        run: uv python install 3.12
-
-      - name: Install dependencies (cao-server + agui run plane)
-        timeout-minutes: 10
-        working-directory: .
-        run: uv sync --locked --all-extras --dev
-
-      # Node 22: the e2e runs e2e/e2e.ts with --experimental-strip-types.
-      - name: Set up Node.js
-        timeout-minutes: 10
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: examples/ag-ui/ag-ui-operator-dashboard/package-lock.json
-
-      - name: Install app dependencies (exact pins, install scripts off)
-        timeout-minutes: 10
-        run: npm ci --ignore-scripts --no-audit --no-fund
-
-      - name: Dependency checks
-        run: npm run test:dependencies
-
-      - name: Type check
-        run: npm run typecheck
-
-      # Codecov ingests only the Python coverage.xml, so it never sees this
-      # TypeScript. vite.config.ts holds core/ to 100% lines, branches,
-      # functions and statements; a drop fails this step.
-      - name: Unit tests with coverage floor
-        run: npm run test:coverage
-
-      - name: Build
-        run: npm run build
-
-      # A private cao-server (temp HOME, own tmux server, port 9896) with mock_cli
-      # terminals. SIMULATED: an agent showing a prompt. The harness types the
-      # marker "APPROVAL_REQUIRED: <text>" into a pane without Enter, standing in
-      # for a CLI that prints a permission prompt and waits. COVERED FOR REAL: the
-      # approval bridge, classification, the run plane, resume and key delivery.
-      # See examples/ag-ui/ag-ui-operator-dashboard/e2e/README.md.
-      # Chromium for the timeline screenshot (e2e/timeline.spec.ts). npm ci runs with
-      # install scripts off, so the browser is an explicit step, as in the AG-UI
-      # eventsource viewer's recorder job.
-      - name: Install Playwright browser (chromium)
-        timeout-minutes: 10
-        run: npm run playwright:install
-
-      - name: Keyless e2e (cao-server + mock_cli terminals) and the timeline screenshot
-        run: ./e2e/run.sh
-
-      # Evidence from the browser step, kept even when the e2e fails. Non-blocking:
-      # the e2e step above is the gate, not this upload.
-      - name: Upload dashboard e2e evidence
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ag-ui-operator-dashboard-e2e-evidence
-          path: |
-            examples/ag-ui/ag-ui-operator-dashboard/e2e/artifacts/
-            examples/ag-ui/ag-ui-operator-dashboard/e2e/test-results/
-          if-no-files-found: warn
-        continue-on-error: true
-  # =======================================================================================
-  # RUST TUI (issue #321, unit `rust-ci`). THE FIRST JOB IN ci.yml THAT INSPECTS THE RUST
-  # CRATE AT ALL — measured before this change: `cargo` appeared in only
-  # publish-to-pypi.yml, never here.
-  #
-  # So until this job existed, the crate's 46 tests across 6 targets were green ONLY because
-  # they had been run by hand. Nothing in CI would have noticed a regression, a clippy
-  # warning, a cargo-deny advisory, or an FFI dependency appearing in the graph.
-  #
-  # ALSO THIS FILE'S FIRST NON-LINUX RUNNER. `wheel-matrix` added macOS/Windows runners to
-  # the publish workflow; every `runs-on:` in ci.yml was ubuntu-latest.
-  # =======================================================================================
-  rust:
-    name: Rust TUI (${{ matrix.label }})
-    runs-on: ${{ matrix.os }}
-    # TS-2 and team.md: every job running a pty test carries an explicit `timeout-minutes`.
-    # ci.yml had ZERO before this job (the 6 in the repo are all wheel-matrix's, in the
-    # publish workflow), so a deadlocked pty test would have burned the 6-hour default with
-    # no diagnosis.
-    #
-    # 20 minutes is chosen against measurement, not by feel. Locally, from a COLD target dir:
-    # 9.6s to build all six test targets, 8.0s to build-and-run the suite, and the pty target
-    # itself takes 2.12s. A cold CI runner with no cargo cache is slower — toolchain install,
-    # crate downloads, and a debug build of 39 crates — but that is a minutes-scale budget,
-    # not a tens-of-minutes one. 20 minutes leaves roughly an order of magnitude of headroom
-    # over the measured cost while still failing a genuine hang fast.
-    #
-    # Deliberately NOT `timeout(1)` around the test command: that coreutils binary is absent
-    # on some developer machines (hit three times while building this unit) and cannot be
-    # assumed on a runner image either. `timeout-minutes` is the harness-level bound, and the
-    # pty harness carries its own per-read deadline as the inner one. (#321)
-    timeout-minutes: 20
-    strategy:
-      # TS-1 / interview Q4: pty buffering, EOF semantics, and drain ordering differ between
-      # Darwin and Linux, and macOS arm64 is the development platform — so LINUX IS THE
-      # UNTESTED HALF and this job is what finally exercises it.
-      #
-      # `fail-fast: false` for the same reason wheel-matrix uses it: knowing WHICH platform
-      # fails is the diagnostic value of a matrix whose second leg has never run.
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-latest
-            label: macOS arm64
-          - os: ubuntu-latest
-            label: Linux x86_64
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # SHA-pinned, not `@stable` (SR-5, interview Q10): `stable` is a mutable BRANCH on this
-      # action's repo, so `@stable` re-resolves on every run and is unreviewable supply chain.
-      # The toolchain channel is selected by the `toolchain` input, which is what `@stable`
-      # actually did. Same pin wheel-matrix resolved, reused rather than re-resolved.
-      #
-      # `components: rustfmt, clippy` is REQUIRED, not decorative: this action installs with
-      # `--profile minimal`, which ships neither. Without them `cargo fmt`/`cargo clippy`
-      # would fail as unknown subcommands — a red job for the wrong reason.
-      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable @ 2026-07-16
-        with:
-          toolchain: stable
-          components: rustfmt, clippy
-
-      # The no-FFI check below is a Python script, so Python is provisioned EXPLICITLY rather
-      # than relying on whatever the runner image happens to preinstall. That is the same
-      # class of mistake as assuming `timeout(1)` exists — a tool that is present on one
-      # machine and absent on another, discovered only when the gate fails for the wrong
-      # reason. GitHub's images do ship Python, but the version differs across the macOS and
-      # Ubuntu images and is not contractual.
-      #
-      # Same SHA pin `wheel-matrix` resolved for the smoke-test job, reused rather than
-      # re-resolved (SR-5). (#321)
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-
-      # ---------------------------------------------------------------------------------
-      # BLOCKING GATE 1 — formatting. Mirrors black/isort's `--check` posture for Python.
-      # ---------------------------------------------------------------------------------
-      - name: cargo fmt --check
-        working-directory: tui
-        run: cargo fmt --check
-
-      # ---------------------------------------------------------------------------------
-      # BLOCKING GATE 2 — clippy.
-      #
-      # `--all-targets` IS LOAD-BEARING AND MUST NOT BE "SIMPLIFIED" AWAY.
-      #
-      # team.md affirms `cargo clippy -- -D warnings`. The bare form lints only the default
-      # target selection and SKIPS TEST TARGETS — so every one of this crate's integration
-      # tests (tests/pty.rs, tests/endpoint_contract.rs, tests/hermeticity_tripwire.rs,
-      # tests/no_backend_attach_call.rs, tests/binary_exits_zero.rs) would escape the gate
-      # entirely. That was discovered while linting a new integration test in
-      # `skeleton-crate`: the bare command passed on code the `--all-targets` form rejected.
-      #
-      # This is a deliberate CORRECTION to an affirmed practice, not an embellishment of it.
-      # Do not drop `--all-targets` to match the letter of team.md — the affirmed form is
-      # insufficient, and the test code is where a pty harness's unwrap-heavy mistakes live.
-      #
-      # `--locked` (TS-2, interview Q7) so a clippy run cannot quietly re-resolve the graph.
-      # The escape hatch for a genuine false positive stays per-site: `#[allow(lint_name)]`
-      # plus an issue-number comment (SR-3) — never a global relaxation here. (#321)
-      # ---------------------------------------------------------------------------------
-      - name: cargo clippy (--all-targets so TEST code is linted too)
-        working-directory: tui
-        run: cargo clippy --locked --all-targets -- -D warnings
-
-      # ---------------------------------------------------------------------------------
-      # THE TESTS — 46 across 6 targets, including the real-pty harness.
-      #
-      # `--locked` so the build FAILS if Cargo.lock would change (TS-2). Cargo.lock is
-      # committed, and without --locked a silent re-resolution would mean CI tested a
-      # different graph than the one under review.
-      #
-      # This is the step whose Linux half has never run. The pty tests assert real terminal
-      # behaviour — isatty, TIOCSWINSZ resize, non-UTF-8 byte passthrough, SIGTERM->SIGKILL
-      # escalation, and a concurrent drain that must not deadlock — and every one of those
-      # differs in detail between Darwin and Linux. (#321)
-      # ---------------------------------------------------------------------------------
-      - name: Assert no Python-FFI crate in the dependency graph (FR-5.2)
-        # Ordered BEFORE `cargo test` and marked `if: always()` deliberately. It used to run
-        # AFTER the tests with no condition, so a test failure -- which happened on EVERY PR,
-        # since no cao-server was started -- meant FR-5.2's no-FFI gate NEVER EXECUTED. A red
-        # job is loud; a gate that never ran is not. Found by the ss12a reviewer for
-        # skeleton-endpoint-verify. (#321)
-        if: always()
-        run: python scripts/assert_no_ffi.py --manifest-path tui/Cargo.toml
-
-      # The three live-contract tests in tui/tests/endpoint_contract.rs call a REAL cao-server;
-      # they are the deliberate hermeticity exemption. Without a server they fail on
-      # `Connection refused` on every PR (verified: with CAO_API_PORT=19999 they FAIL rather than
-      # skip, which is correct BR-7 behaviour and is why this gap was visible at all).
-      #
-      # `uv sync` is required because this job installs Python but NOT the project — it had
-      # `setup-python` and no `uv sync`, so `cao-server` did not exist here at all. (#321)
-      # This job runs `uv` but had NO `setup-uv` — it was the only uv-using job in the workflow
-      # without it, so `uv sync` would fail with `uv: command not found`. Caught by comparing every
-      # job's setup-uv presence against its uv usage rather than assuming the toolchain was there.
-      - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          enable-cache: true
-          cache-dependency-glob: "uv.lock"
-
-      - name: Install the Python project (provides cao-server for the live contract test)
-        run: uv sync --locked --all-extras --dev
-
-      - name: Start cao-server and wait for readiness
-        # Poll /health rather than `sleep N`: a fixed sleep is either flaky or slow, and /health is
-        # the same endpoint the TUI itself probes. 30 x 1s matches the readiness cap the TUI uses.
-        # `timeout(1)` is NOT used — it does not exist on macOS runners by default. (#321)
-        run: |
-          # The PID IS recorded and IS read — by the teardown step below. An earlier revision
-          # wrote /tmp/cao-server.pid that nothing read, and the revision after that dropped the
-          # file entirely on the reasoning that "the runner is ephemeral and torn down with the
-          # job, so a cleanup step would be ceremony."
-          #
-          # THAT REASONING WAS WRONG, and the first CI run is what proved it: `setup-uv`'s
-          # POST-JOB step runs before the runner is torn down, and on macOS it hung for exactly
-          # 300s in `uv cache prune --ci` and then failed the job with exit 2 — after all 8 pty
-          # tests had PASSED. The job's own teardown line names the culprit: "Terminate orphan
-          # process: pid (12288) (Python)". The server was still running while the post step tried
-          # to prune the cache underneath it.
-          #
-          # Linux passed this step only by luck: its uv cache RESTORED, and `setup-uv` skips the
-          # prune-and-save path entirely on a cache hit. macOS missed ("Failed to restore: Cache
-          # service responded with 400"), took the prune path, and hit the contention. So this is
-          # a cache-miss-only failure on BOTH platforms, not a Darwin quirk — which is why the fix
-          # is an explicit shutdown rather than a platform condition. (#321)
-          uv run cao-server &
-          echo "$!" > "${RUNNER_TEMP}/cao-server.pid"
-          for i in $(seq 1 30); do
-            if curl -sf "http://127.0.0.1:9889/health" >/dev/null 2>&1; then
-              echo "cao-server ready after ${i}s"
-              exit 0
-            fi
-            sleep 1
-          done
-          echo "cao-server did not become ready within 30s" >&2
-          exit 1
-
-      - name: cargo test --locked
-        working-directory: tui
-        run: cargo test --locked
-
-      # `if: always()` so the server is stopped even when the tests FAIL. Without it a red test
-      # run would leave the server up and turn one honest failure into two — the test failure plus
-      # a post-job cache error that has nothing to do with the change under review.
-      #
-      # Kills the process GROUP (`-PID`), not just the recorded pid: `uv run cao-server` is a
-      # parent `uv` process that execs the server as a child, and the Linux teardown listed BOTH
-      # ("pid (3510) (uv)", "pid (3517) (cao-server)"). Killing only the recorded pid would leave
-      # the other alive and holding the cache — the exact condition this step exists to remove.
-      #
-      # Never fails the job: `|| true` on every kill and `exit 0` at the end. A cleanup step that
-      # can fail is a second way for a green build to go red, and "the server had already exited"
-      # is not a defect. (#321)
-      - name: Stop cao-server before the post-job cache steps run
-        if: always()
-        run: |
-          pidfile="${RUNNER_TEMP}/cao-server.pid"
-          if [ ! -f "$pidfile" ]; then
-            echo "no pidfile at $pidfile; cao-server was never started"
-            exit 0
-          fi
-          pid="$(cat "$pidfile")"
-          # SIGTERM the group, give it a moment, then SIGKILL whatever ignored it. Mirrors the
-          # pty harness's own escalation rather than inventing a second shutdown policy.
-          kill -TERM "-${pid}" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
-          for _ in 1 2 3 4 5; do
-            kill -0 "$pid" 2>/dev/null || break
-            sleep 1
-          done
-          kill -KILL "-${pid}" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
-          rm -f "$pidfile"
-          echo "cao-server stopped"
-          exit 0
-
-      # ---------------------------------------------------------------------------------
-      # THE NO-FFI GATE (FR-5.2, SR-4, T-10) — hard gate, on BOTH platforms.
-      #
-      # T-10 forbids linking the TUI against the Python runtime: the boundary is subprocess
-      # for CLI invocation and HTTP for server reads. The affirmed rule requires this be a
-      # DETERMINISTIC dependency-graph check rather than a code-review convention, because an
-      # FFI crate does not arrive as a reviewable line in Cargo.toml — it arrives several
-      # levels down a transitive chain in a diff that shows only Cargo.lock churn.
-      #
-      # PROVEN ABLE TO FAIL, not assumed: `pyo3 = "0.22"` was planted in tui/Cargo.toml, the
-      # graph re-resolved (39 -> 53 crates), and the check rejected it — naming both `pyo3`
-      # and the transitively-pulled `pyo3-ffi` — before Cargo.toml/Cargo.lock were restored
-      # byte-identically. test/test_no_ffi_guard.py keeps that property asserted in the Python
-      # suite, since the live proof mutates the lockfile and cannot run in CI.
-      #
-      # Runs on both platforms deliberately: cargo-deny's own [bans] section carries an
-      # independent implementation of the same ban, but that job is a Docker action and
-      # therefore Linux-only. This step is the macOS coverage. (#321)
-      # ---------------------------------------------------------------------------------
-      # `python`, not `python3`: actions/setup-python puts `python` on PATH on every platform,
-      # and this matches how publish-to-pypi.yml already invokes scripts/assert_wheel_matrix.py.
-      # No `working-directory` — the script takes a repo-root-relative --manifest-path.
   security:
     name: Security Scan
     runs-on: ubuntu-latest
@@ -1207,7 +423,7 @@ jobs:
   dependency-review:
     name: Dependency Review
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request' && github.repository == 'awslabs/cli-agent-orchestrator'
+    if: github.event_name == 'pull_request' && github.repository == 'musey168/museloop'
 
     steps:
       - name: Checkout code
@@ -1272,7 +488,7 @@ jobs:
       - name: Run unit tests with coverage
         run: |
           uv run pytest test/providers/test_antigravity_cli_*.py \
-            --cov=src/cli_agent_orchestrator/providers/antigravity_cli.py \
+            --cov=src/museloop/providers/antigravity_cli.py \
             --cov-report=xml \
             --cov-report=term-missing \
             -v
@@ -1356,7 +572,7 @@ jobs:
           # it sits outside the test_claude_code_* glob.
           uv run pytest test/providers/test_claude_code_*.py \
             test/providers/test_busy_pattern_settled_output_guard.py \
-            --cov=src/cli_agent_orchestrator/providers/claude_code.py \
+            --cov=src/museloop/providers/claude_code.py \
             --cov-report=xml \
             --cov-report=term-missing \
             -v
@@ -1435,7 +651,7 @@ jobs:
       - name: Run unit tests with coverage
         run: |
           uv run pytest test/providers/test_codex_*.py \
-            --cov=src/cli_agent_orchestrator/providers/codex.py \
+            --cov=src/museloop/providers/codex.py \
             --cov-report=xml \
             --cov-report=term-missing \
             -v
@@ -1514,7 +730,7 @@ jobs:
       - name: Run unit tests with coverage
         run: |
           uv run pytest test/providers/test_kiro_cli_*.py \
-            --cov=src/cli_agent_orchestrator/providers/kiro_cli.py \
+            --cov=src/museloop/providers/kiro_cli.py \
             --cov-report=xml \
             --cov-report=term-missing \
             -v
@@ -1563,48 +779,6 @@ jobs:
         run: uv run mypy src/
         continue-on-error: true
 
-  robotics-transport:
-    needs: changed-paths
-    if: ${{ needs.changed-paths.outputs.transport == 'true' }}
-    permissions:
-      contents: read
-    name: Transport simulator
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      matrix:
-        python-version: ["3.11", "3.12"]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          enable-cache: true
-          cache-dependency-glob: "examples/robotics/cross-zone-transport/uv.lock"
-      - name: Run measured simulation and MCP boundary tests
-        working-directory: examples/robotics/cross-zone-transport
-        run: uv run --locked --python "${{ matrix.python-version }}" pytest
-
-  robotics-factory:
-    needs: changed-paths
-    if: ${{ needs.changed-paths.outputs.factory == 'true' }}
-    permissions:
-      contents: read
-    name: Factory simulator
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      matrix:
-        python-version: ["3.11", "3.12"]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          enable-cache: true
-          cache-dependency-glob: "examples/robotics/hierarchical-factory/uv.lock"
-      - name: Run the factory simulation, MCP boundary, and setup tests
-        working-directory: examples/robotics/hierarchical-factory
-        run: uv run --locked --python "${{ matrix.python-version }}" pytest
-
   docs-build:
     needs: changed-paths
     if: ${{ needs.changed-paths.outputs.docs == 'true' }}
@@ -1644,8 +818,6 @@ jobs:
       - provider-codex-lint
       - provider-kiro
       - provider-kiro-lint
-      - robotics-transport
-      - robotics-factory
       - docs-build
     permissions: {}
     env:
@@ -1669,8 +841,6 @@ jobs:
               "provider-codex-lint": "codex",
               "provider-kiro": "kiro",
               "provider-kiro-lint": "kiro",
-              "robotics-transport": "transport",
-              "robotics-factory": "factory",
               "docs-build": "docs",
           }
           failures = []
@@ -1698,17 +868,8 @@ jobs:
     needs:
       - test
       - web-build
-      - aidlc-portfolio-example
-      - cao-mcp-apps
       - coverage-ratchet
-      - cao-mcp-apps-e2e
       - lint
-      - ag-ui-demo
-      - ag-ui-construct-demos
-      - agent-plugins-dogfood
-      - ag-ui-stock-client-live
-      - ag-ui-operator-dashboard
-      - rust
       - security
       - dependency-security
       - dependency-review
@@ -1740,7 +901,7 @@ jobs:
                   and job_id == "dependency-review"
                   # Mirrors dependency-review's job-level `if:` condition.
                   and (event_name != "pull_request"
-                       or repository != "awslabs/cli-agent-orchestrator")
+                       or repository != "musey168/museloop")
               )
               if result != "success" and not skipped_is_allowed:
                   failures.append(f"{job_id}: {result}")

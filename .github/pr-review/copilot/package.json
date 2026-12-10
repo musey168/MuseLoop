@@ -1,5 +1,5 @@
 {
-  "name": "cao-pr-review-copilot",
+  "name": "museloop-pr-review-copilot",
   "private": true,
   "version": "0.0.0",
   "description": "The Copilot CLI that the pr-review workflow installs with npm ci. Not shipped.",

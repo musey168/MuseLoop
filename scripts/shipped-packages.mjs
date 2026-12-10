@@ -1,6 +1,6 @@
 // Records which npm packages a build actually bundled, for the dependency gate (#1398).
 //
-// `scripts/dependency_security.py` blocks a pull request only on findings in code CAO
+// `scripts/dependency_security.py` blocks a pull request only on findings in code MUSELOOP
 // ships. The shipped set is measured from the build output (the modules the bundler
 // pulled in), not from the `dependencies` / `devDependencies` labels in package.json,
 // which are wrong in both directions.
@@ -8,7 +8,7 @@
 // Output, one file per build config, never inside a shipped output directory:
 //   <project>/.shipped/bundled-packages.<config>.json
 //   {"schema": 1, "project": "web", "config": "web",
-//    "output_dir": "src/cli_agent_orchestrator/web_ui",   // repo-relative, or null
+//    "output_dir": "src/museloop/web_ui",   // repo-relative, or null
 //    "outputs": ["assets/index-abc.js", ...],             // names relative to output_dir
 //    "packages": [{"name": "react", "version": "19.3.1"}]}
 //
@@ -200,7 +200,7 @@ export function bundledPackagesPlugin({ project, config, projectRoot } = {}) {
   let external;
   let packages = [];
   return {
-    name: "cao-bundled-packages",
+    name: "museloop-bundled-packages",
     apply: "build",
     configResolved(resolved) {
       root = resolve(root ?? resolved.root);
@@ -237,14 +237,14 @@ export function bundledPackagesPlugin({ project, config, projectRoot } = {}) {
 export function docusaurusClientPackagesPlugin(context) {
   const projectRoot = resolve(context.siteDir);
   return {
-    name: "cao-client-bundle-packages",
+    name: "museloop-client-bundle-packages",
     configureWebpack(_config, isServer) {
       const config = isServer ? "server" : "client";
       return {
         plugins: [
           {
             apply(compiler) {
-              compiler.hooks.done.tap("cao-client-bundle-packages", (stats) => {
+              compiler.hooks.done.tap("museloop-client-bundle-packages", (stats) => {
                 const ids = [];
                 const visit = (module) => {
                   if (module.resource) ids.push(module.resource);

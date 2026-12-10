@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Mirror the canonical repo-root ``skills/`` tree into the package skills tree.
 
-Single source of truth for CAO skills is the repo-root ``skills/<name>/``
-directory (the editing surface that docs, ``cao skills add ./skills/X``, and
+Single source of truth for MUSELOOP skills is the repo-root ``skills/<name>/``
+directory (the editing surface that docs, ``museloop skills add ./skills/X``, and
 doc paths all point to). The package copies under
-``src/cli_agent_orchestrator/skills/<name>/`` are **generated mirrors** that must
+``src/museloop/skills/<name>/`` are **generated mirrors** that must
 ship inside the wheel/editable install so ``seed_default_skills()`` can resolve
 them via ``importlib.resources``. Because the two copies are committed, they
 drift silently — this script keeps them in lockstep.
@@ -37,32 +37,30 @@ from typing import List
 # skips a destination that already exists and never removes one, so an upgraded
 # installation would keep both the old and the new folder. Add the pair to
 # ``SKILL_RENAMES`` in ``cli/commands/init.py`` in the same change — that map is the
-# one-shot retirement step; it holds ``cao-plugin`` to ``cao-event-plugin`` (decision
-# **M4**). The contributor agent-plugin package's allowlist in
-# ``scripts/build_agent_plugin.py`` needs the same edit, since a packaged skill
-# folder name must equal its frontmatter ``name``.
+# one-shot retirement step; it holds ``museloop-plugin`` to ``museloop-event-plugin`` (decision
+# **M4**).
 SHIPPED_SKILLS: List[str] = [
     "agui-author",
-    "cao-agent-routing",
-    "cao-mcp-apps",
+    "museloop-agent-routing",
+    "museloop-mcp-apps",
     "mcp-apps-builder",
-    "cao-session-management",
-    "cao-session-liveness",
-    "cao-supervisor-protocols",
-    "cao-worker-protocols",
-    "cao-memory",
-    "cao-learning",
-    "cao-workflow",
-    "cao-event-plugin",
-    "cao-provider",
-    "cao-contributing",
-    "cao-agent-plugin-creator",
-    "cao-agent-plugin-audit",
+    "museloop-session-management",
+    "museloop-session-liveness",
+    "museloop-supervisor-protocols",
+    "museloop-worker-protocols",
+    "museloop-memory",
+    "museloop-learning",
+    "museloop-workflow",
+    "museloop-event-plugin",
+    "museloop-provider",
+    "museloop-contributing",
+    "museloop-agent-plugin-creator",
+    "museloop-agent-plugin-audit",
 ]
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CANONICAL_SKILLS_DIR = REPO_ROOT / "skills"
-PACKAGE_SKILLS_DIR = REPO_ROOT / "src" / "cli_agent_orchestrator" / "skills"
+PACKAGE_SKILLS_DIR = REPO_ROOT / "src" / "museloop" / "skills"
 
 
 def _relative_files(root: Path) -> List[Path]:
@@ -90,9 +88,9 @@ def _diff_skill(name: str) -> List[str]:
     dest_files = set(_relative_files(dest_dir))
 
     for rel in sorted(source_files - dest_files):
-        problems.append(f"  MISSING in package: src/cli_agent_orchestrator/skills/{name}/{rel}")
+        problems.append(f"  MISSING in package: src/museloop/skills/{name}/{rel}")
     for rel in sorted(dest_files - source_files):
-        problems.append(f"  STALE in package:   src/cli_agent_orchestrator/skills/{name}/{rel}")
+        problems.append(f"  STALE in package:   src/museloop/skills/{name}/{rel}")
     for rel in sorted(source_files & dest_files):
         if not filecmp.cmp(source_dir / rel, dest_dir / rel, shallow=False):
             problems.append(f"  CONTENT differs:    {name}/{rel}")

@@ -6,7 +6,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from cli_agent_orchestrator.utils.markdown_links import (
+from museloop.utils.markdown_links import (
     format_errors,
     validate_markdown_links,
 )

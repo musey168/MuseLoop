@@ -1,6 +1,6 @@
 name: PR Review
 
-# AI-assisted review of one pull request by CAO agents. A maintainer starts it
+# AI-assisted review of one pull request by MUSELOOP agents. A maintainer starts it
 # by hand and chooses the PR, the agent CLI and the reviewers: `single` runs one
 # agent, `panel` runs two reviewers, two voters and an adjudicator, and `auto`
 # (the default) lets `prepare` choose from the previous review of the PR (see
@@ -8,7 +8,7 @@ name: PR Review
 # runs at a time in each slot, across all PRs; the others wait in order. The
 # repository variable PR_REVIEW_SLOTS sets the number of slots, and the default
 # is two (see the review job). The job log shows the
-# CAO and agent logs of the run. The result is one issue comment on the PR,
+# MUSELOOP and agent logs of the run. The result is one issue comment on the PR,
 # which later runs do not change, and one neutral check run on the reviewed
 # head. Then the workflow acts on the PR. If the review accepts a P1 or P2
 # finding, it requests changes. If a later complete review of the current head
@@ -177,16 +177,16 @@ jobs:
     concurrency:
       group: pr-review-agents-${{ inputs.engine }}-${{ needs.prepare.outputs.slot }}
       queue: max
-    # CAO stops the review script after 145 minutes (WORKFLOW_SCRIPT_TIMEOUT), and
-    # `cao workflow run` waits at most 147 minutes. In panel mode, up to five phases
+    # MUSELOOP stops the review script after 145 minutes (WORKFLOW_SCRIPT_TIMEOUT), and
+    # `museloop workflow run` waits at most 147 minutes. In panel mode, up to five phases
     # run in sequence: stage 1 (the reviewers, then one voter if they do not agree),
     # then the reviewers, the voters and the adjudicator of the line review.
-    # pr_review.py gives each phase only the time that is left before the CAO limit
+    # pr_review.py gives each phase only the time that is left before the MUSELOOP limit
     # (RUN_BUDGET), and a phase with too little time does not run.
     # The review step has 150, and the other steps have the rest.
     timeout-minutes: 180
     permissions:
-      # Check out CAO and the PR head.
+      # Check out MUSELOOP and the PR head.
       contents: read
       # Only the copilot_cli engine uses this. The job token then pays for the
       # Copilot requests (when the organization policy allows it). The kiro_cli
@@ -228,7 +228,7 @@ jobs:
           { echo "a=$MODEL_A"; echo "b=$MODEL_B"; } >> "$GITHUB_OUTPUT"
 
       # A full checkout: the agents apply REVIEW.md at the root of this ref.
-      - name: Check out CAO and the review scripts from the dispatched ref
+      - name: Check out MUSELOOP and the review scripts from the dispatched ref
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: trusted
@@ -272,7 +272,7 @@ jobs:
           # change goes into a cache that other workflows restore.
           enable-cache: false
 
-      - name: Install CAO from the dispatched ref
+      - name: Install MUSELOOP from the dispatched ref
         working-directory: trusted
         run: |
           uv python install 3.12
@@ -314,13 +314,13 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           test -x node_modules/.bin/copilot
 
-      - name: Prepare the CAO home and agent working directories
+      - name: Prepare the MUSELOOP home and agent working directories
         env:
           ENGINE: ${{ inputs.engine }}
           REVIEWERS: ${{ needs.prepare.outputs.reviewers }}
         run: |
           base="$RUNNER_TEMP/pr-review"
-          mkdir -p "$base/home/.aws/cli-agent-orchestrator" "$base/work"
+          mkdir -p "$base/home/.museloop" "$base/work"
           chmod 700 "$base/home"
           # A script-tier workflow needs an approved plan, and no person is at
           # this runner to approve it. The maintainer who dispatched this run
@@ -328,7 +328,7 @@ jobs:
           # the dispatched ref. So this server turns the gate off. Only this
           # file can do that (docs/workflows.md, "Opting out").
           printf '%s\n' '{"workflow": {"require_approval": false}}' \
-            > "$base/home/.aws/cli-agent-orchestrator/settings.json"
+            > "$base/home/.museloop/settings.json"
           if [ "$ENGINE" = kiro_cli ]; then
             model_defaults() {
               jq -en --argjson defaults "$1" '$defaults | objects | {"chat.modelDefaults": .}'
@@ -345,7 +345,7 @@ jobs:
             fi
           fi
 
-      - name: Start cao-server
+      - name: Start museloop-server
         timeout-minutes: 5
         env:
           ENGINE: ${{ inputs.engine }}
@@ -446,16 +446,16 @@ jobs:
             done
             echo "The $picked account offers the chosen models."
           fi
-          (filter_env; exec setsid cao-server) > "$base/cao-server.log" 2>&1 &
-          echo "$!" > "$base/cao-server.pid"
+          (filter_env; exec setsid museloop-server) > "$base/museloop-server.log" 2>&1 &
+          echo "$!" > "$base/museloop-server.pid"
           for i in $(seq 1 30); do
             if curl -sf "http://127.0.0.1:9889/health" > /dev/null 2>&1; then
-              echo "cao-server ready after ${i}s"
+              echo "museloop-server ready after ${i}s"
               exit 0
             fi
             sleep 1
           done
-          echo "::error::cao-server did not become ready within 30s."
+          echo "::error::museloop-server did not become ready within 30s."
           exit 1
 
       - name: Install the seat profiles and create the workflow
@@ -467,9 +467,9 @@ jobs:
           export HOME="$base/home"
           export PATH="$GITHUB_WORKSPACE/trusted/.venv/bin:$PATH"
           for profile in pr_reviewer pr_voter pr_adjudicator; do
-            cao install "$review_dir/$profile.md" --provider "$ENGINE"
+            museloop install "$review_dir/$profile.md" --provider "$ENGINE"
           done
-          cao workflow create pr_review --from-file "$review_dir/pr_review.py" --json > /dev/null
+          museloop workflow create pr_review --from-file "$review_dir/pr_review.py" --json > /dev/null
 
       - name: Run the review
         timeout-minutes: 150
@@ -504,7 +504,7 @@ jobs:
           if [ -n "$MODEL_A" ]; then args+=(--input "model_a=$MODEL_A"); fi
           if [ -n "$MODEL_B" ]; then args+=(--input "model_b=$MODEL_B"); fi
           set +e
-          cao workflow run pr_review --run-id "$run_id" "${args[@]}" \
+          museloop workflow run pr_review --run-id "$run_id" "${args[@]}" \
             --working-directory "$base/work" --json > "$base/run.json"
           code=$?
           set -e
@@ -516,16 +516,16 @@ jobs:
             tries=$((tries + 1))
             sleep 10
             set +e
-            cao workflow wait "$run_id" --json > "$base/run.json"
+            museloop workflow wait "$run_id" --json > "$base/run.json"
             code=$?
             set -e
             state="$(jq -r '.state // empty' "$base/run.json" 2> /dev/null || true)"
           done
           if [ "$state" != "completed" ]; then
-            echo "::error::The CAO run did not complete (state: ${state:-unknown}). See the step \"Print the CAO and agent logs\"."
+            echo "::error::The MUSELOOP run did not complete (state: ${state:-unknown}). See the step \"Print the MUSELOOP and agent logs\"."
             exit 1
           fi
-          echo "The CAO run completed."
+          echo "The MUSELOOP run completed."
           # One line for each seat in each stage: its model and the status of its
           # report. pr_review.py writes the status from fixed text, schema paths and
           # checked error kinds only, never from agent text.
@@ -539,9 +539,9 @@ jobs:
           fi
 
       # always(): the run view (the state, error and last message of each
-      # step) for "Print the CAO and agent logs". Only cao-server has it, so
+      # step) for "Print the MUSELOOP and agent logs". Only museloop-server has it, so
       # read it before the server stops. Never fails the job.
-      - name: Save the CAO run view
+      - name: Save the MUSELOOP run view
         if: always()
         timeout-minutes: 2
         run: |
@@ -549,19 +549,19 @@ jobs:
           mkdir -p "$base/logs"
           export HOME="$base/home"
           export PATH="$GITHUB_WORKSPACE/trusted/.venv/bin:$PATH"
-          if ! timeout 30 cao workflow status "pr-review-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+          if ! timeout 30 museloop workflow status "pr-review-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
             --json > "$base/logs/run-view.json"; then
-            echo "Could not read the CAO run view (the run did not start, or the server stopped)."
+            echo "Could not read the MUSELOOP run view (the run did not start, or the server stopped)."
           fi
           exit 0
 
       # always(): stop the agents as soon as the review ends, also when it
       # failed or the run was cancelled. So no agent runs while a later step
       # holds a credential. Never fails the job (see ci.yml).
-      - name: Stop cao-server and the agents
+      - name: Stop museloop-server and the agents
         if: always()
         run: |
-          pidfile="$RUNNER_TEMP/pr-review/cao-server.pid"
+          pidfile="$RUNNER_TEMP/pr-review/museloop-server.pid"
           if [ -f "$pidfile" ]; then
             pid="$(cat "$pidfile")"
             kill -TERM "-${pid}" 2> /dev/null || kill -TERM "$pid" 2> /dev/null || true
@@ -573,7 +573,7 @@ jobs:
             rm -f "$pidfile"
           fi
           tmux kill-server 2> /dev/null || true
-          echo "cao-server and tmux stopped"
+          echo "museloop-server and tmux stopped"
           exit 0
 
       # always(): the logs explain a failed or blocked review. The job log of
@@ -582,7 +582,7 @@ jobs:
       # and turns workflow commands off around agent text. The agents stopped
       # in the step above. See "Logs" in .github/pr-review/README.md. Never
       # fails the job.
-      - name: Print the CAO and agent logs
+      - name: Print the MUSELOOP and agent logs
         if: always()
         timeout-minutes: 5
         env:
@@ -604,19 +604,19 @@ jobs:
           base="$RUNNER_TEMP/pr-review"
           if ! python3 trusted/.github/pr-review/github_review.py print-logs \
             --run-view "$base/logs/run-view.json" \
-            --cao-home "$base/home/.aws/cli-agent-orchestrator" \
-            --server-log "$base/cao-server.log" \
+            --museloop-home "$base/home/.museloop" \
+            --server-log "$base/museloop-server.log" \
             --env KIRO_API_KEY --env KIRO_API_KEY_1 --env KIRO_API_KEY_2 --env KIRO_API_KEY_3 \
             --env KIRO_API_KEY_4 --env KIRO_API_KEY_5 --env KIRO_API_KEY_6 --env KIRO_API_KEY_7 \
             --env KIRO_API_KEY_8 --env KIRO_API_KEY_9 --env KIRO_API_KEY_10 \
             --env COPILOT_GITHUB_TOKEN --env GITHUB_TOKEN; then
-            echo "::warning::print-logs failed, so this job log shows no CAO or agent log."
+            echo "::warning::print-logs failed, so this job log shows no MUSELOOP or agent log."
           fi
           exit 0
 
       - name: Check the review for credentials, then require a publishable result
         env:
-          # Each engine gets only its own credentials, as in "Start cao-server".
+          # Each engine gets only its own credentials, as in "Start museloop-server".
           KIRO_API_KEY: ${{ inputs.engine == 'kiro_cli' && secrets.KIRO_API_KEY || '' }}
           KIRO_API_KEY_1: ${{ inputs.engine == 'kiro_cli' && secrets.KIRO_API_KEY_1 || '' }}
           KIRO_API_KEY_2: ${{ inputs.engine == 'kiro_cli' && secrets.KIRO_API_KEY_2 || '' }}
@@ -640,7 +640,7 @@ jobs:
             --env COPILOT_GITHUB_TOKEN --env GITHUB_TOKEN
           if ! jq -e '.publishable == true' "$review" > /dev/null; then
             reason="$(jq -r '.blocked_reason // "unknown" | @json' "$review")"
-            echo "::error::Blocked: the review is not publishable: $reason. See the step \"Print the CAO and agent logs\"."
+            echo "::error::Blocked: the review is not publishable: $reason. See the step \"Print the MUSELOOP and agent logs\"."
             exit 1
           fi
           jq -r '"Result: \(.result_states | join(", ")); accepted findings by severity: \(.severity_counts | tojson)"' "$review"
@@ -668,10 +668,10 @@ jobs:
           --head "$HEAD_SHA" --engine "$ENGINE" --reviewers "$REVIEWERS"
 
       # A backstop: the same stop again at the end of the job.
-      - name: Stop cao-server and the agents (backstop)
+      - name: Stop museloop-server and the agents (backstop)
         if: always()
         run: |
-          pidfile="$RUNNER_TEMP/pr-review/cao-server.pid"
+          pidfile="$RUNNER_TEMP/pr-review/museloop-server.pid"
           if [ -f "$pidfile" ]; then
             pid="$(cat "$pidfile")"
             kill -TERM "-${pid}" 2> /dev/null || kill -TERM "$pid" 2> /dev/null || true
@@ -683,7 +683,7 @@ jobs:
             rm -f "$pidfile"
           fi
           tmux kill-server 2> /dev/null || true
-          echo "cao-server and tmux stopped"
+          echo "museloop-server and tmux stopped"
           exit 0
 
   publish:
