@@ -1,0 +1,6 @@
+# Lean 4 构建产物（源码进库，产物不进库）
+.lake/
+*.olean
+*.ilean
+*.hash
+*.c
