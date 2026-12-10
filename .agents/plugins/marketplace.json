@@ -1,56 +1,56 @@
 {
-  "name": "cli-agent-orchestrator",
+  "name": "museloop",
   "interface": {
-    "displayName": "CLI Agent Orchestrator"
+    "displayName": "museloop"
   },
   "plugins": [
     {
-      "name": "cao",
+      "name": "museloop",
       "source": {
         "source": "local",
-        "path": "./agent-plugin/cao"
+        "path": "./agent-plugin/museloop"
       },
       "policy": {
         "installation": "AVAILABLE",
         "authentication": "ON_INSTALL"
       },
-      "category": "Developer Tools"
+      "category": "开发者工具"
     },
     {
-      "name": "cao-contributor",
+      "name": "museloop-contributor",
       "source": {
         "source": "local",
-        "path": "./agent-plugin/cao-contributor"
+        "path": "./agent-plugin/museloop-contributor"
       },
       "policy": {
         "installation": "AVAILABLE",
         "authentication": "ON_INSTALL"
       },
-      "category": "Developer Tools"
+      "category": "开发者工具"
     },
     {
-      "name": "cao-agent-plugin-lifecycle",
+      "name": "museloop-agent-plugin-lifecycle",
       "source": {
         "source": "local",
-        "path": "./agent-plugin/cao-agent-plugin-lifecycle"
+        "path": "./agent-plugin/museloop-agent-plugin-lifecycle"
       },
       "policy": {
         "installation": "AVAILABLE",
         "authentication": "ON_INSTALL"
       },
-      "category": "Developer Tools"
+      "category": "开发者工具"
     },
     {
-      "name": "cao-ag-ui-builder",
+      "name": "museloop-ag-ui-builder",
       "source": {
         "source": "local",
-        "path": "./agent-plugin/cao-ag-ui-builder"
+        "path": "./agent-plugin/museloop-ag-ui-builder"
       },
       "policy": {
         "installation": "AVAILABLE",
         "authentication": "ON_INSTALL"
       },
-      "category": "Developer Tools"
+      "category": "开发者工具"
     }
   ]
 }

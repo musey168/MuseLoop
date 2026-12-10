@@ -1,521 +1,354 @@
-# Development Guide
+# 开发指南
 
-This guide covers setting up your development environment and running tests for the CLI Agent Orchestrator project.
+本文讲清楚怎么搭本地开发环境、怎么跑测试。
 
-## Prerequisites
+## 环境要求
 
-- Python 3.11 or higher
-- [uv](https://docs.astral.sh/uv/) - Fast Python package installer and resolver
+- Python 3.11 或更高版本
+- [uv](https://docs.astral.sh/uv/)：Python 包管理与虚拟环境
 - Git
-- tmux 3.2+ (for running the orchestrator and integration tests)
+- 终端后端：开发与集成测试依赖 herdr-core
 
-## Getting Started
+## 起步
 
-### 1. Clone the Repository
+### 1. 克隆仓库
 
 ```bash
-git clone https://github.com/awslabs/cli-agent-orchestrator.git
-cd cli-agent-orchestrator/
+git clone https://github.com/musey168/museloop.git
+cd museloop/
 ```
 
-### 2. Install Dependencies
-
-The project uses `uv` for package management. Install all dependencies including development packages:
+### 2. 安装依赖
 
 ```bash
 uv sync
 ```
 
-This command:
-- Creates a virtual environment (if one doesn't exist)
-- Installs all project dependencies
-- Installs development dependencies (pytest, coverage tools, linters, etc.)
+这一步会创建虚拟环境（没有的话）、装齐运行时依赖与开发依赖（pytest、覆盖率工具、各类 linter 等）。
 
-### 3. Verify Installation
+### 3. 验证安装
 
 ```bash
-# Check that the CLI is available
-uv run cao --help
+# 看命令行能不能起来
+uv run museloop --help
 
-# Run a quick test to ensure everything is working
+# 跑一个小测试确认环境正常
 uv run pytest test/providers/test_kiro_cli_unit.py -v -k "test_initialization"
 ```
 
-## Developing in GitHub Codespaces
+## Web 界面开发
 
-If you prefer a pre-configured cloud environment, the project runs end-to-end inside a GitHub Codespace. See [docs/codespaces.md](docs/codespaces.md) for the server start command, port forwarding, and troubleshooting tips.
-
-## Web UI Development
-
-The web UI is a React + Vite + Tailwind app in `web/`.
+Web 界面在 `web/`，技术栈是 React + Vite + Tailwind。
 
 ```bash
-# Install frontend dependencies
 cd web/
 npm install
 
-# Start dev server (hot-reloads on file changes)
-npm run dev        # http://localhost:5173
-
-# Build for production (outputs to src/cli_agent_orchestrator/web_ui/)
-npm run build
+npm run dev        # 开发服务器，热更新，http://localhost:5173
+npm run build      # 生产构建，产物进入 Python 包内的 web_ui/
 ```
 
-> **Important:** The build step is required before installing the package with
-> `uv tool install .`. Skipping it leaves `web_ui/` empty and causes `cao-server`
-> to return `404 Not Found` on every request to the web UI.
-> Run `npm run build` from `web/` first, then reinstall:
+> **注意**：用 `uv tool install .` 安装之前必须先构建。跳过构建会让 `web_ui/` 为空，`museloop-server` 收到任何界面请求都返回 `404 Not Found`。改完前端要重新装一遍：
+>
 > ```bash
 > cd web && npm run build
 > uv tool install --reinstall .
 > ```
 
-The Vite dev server proxies API calls to the backend at `localhost:9889`. Make sure `cao-server` is running before starting the frontend.
+Vite 开发服务器把接口请求代理到 `localhost:9889`，所以前端起来之前先把 `museloop-server` 跑上。
 
-## Running Tests
+## 跑测试
 
-> **Recording test fixtures?** Provider fixtures are captured from live CLI
-> output and can embed secrets/PII (including in ANSI escape streams). Record on
-> a synthetic account and scrub identity/banner lines before committing — see
-> [CONTRIBUTING.md](CONTRIBUTING.md#recording-test-fixtures-safely). A gitleaks
-> scan gates every PR; run it locally with `scripts/security-scan.sh gitleaks`.
+> **要录制夹具？** 编程助手的夹具来自真实命令行输出，可能夹带密钥与个人信息（包括藏在 ANSI 转义序列里的）。用一次性账号录制，提交前清掉身份与横幅行，详见 [CONTRIBUTING.md](CONTRIBUTING.md#安全录制测试夹具)。每个 PR 都会跑 gitleaks 扫描，本地可执行 `scripts/security-scan.sh gitleaks`。
 
-**The suite never touches your real home.** `test/conftest.py` points `HOME` at a
-throwaway directory for the whole session and unsets the variables that relocate
-CAO's or a provider's config root (`CAO_HOME_DIR`, `CAO_TMP_DIR`, `KIRO_HOME`,
-`CODEX_HOME`, `GROK_HOME`, the `XDG_*_HOME` dirs and others), so
-`~/.aws/cli-agent-orchestrator`, `~/.gemini`, `~/.kiro` and the rest resolve under
-it, as on a fresh CI runner. Exactly two things are kept:
+**测试不会碰你真实的 home 目录。** `test/conftest.py` 在整个测试会话里把 `HOME` 指向一个临时目录，并清掉那些会重定向配置根目录的变量（`MUSELOOP_HOME_DIR`、`MUSELOOP_TMP_DIR`、`KIRO_HOME`、`CODEX_HOME`、`GROK_HOME`、各类 `XDG_*_HOME` 等），让 `~/.museloop`、`~/.gemini`、`~/.kiro` 这些路径都落在临时目录下，效果等同新开的 CI 机器。只有两样例外：
 
-- a root variable that already points under the system temp directory, such as
-  `CAO_HOME_DIR=$(mktemp -d) uv run pytest ...`; a root anywhere else, inside or
-  outside your home, is unset;
-- `RUSTUP_HOME` and `CARGO_HOME`, which keep pointing at your `~/.rustup` and
-  `~/.cargo` so `test_no_ffi_guard` can run `cargo metadata`. cargo may update its
-  own `~/.cargo/.global-cache` while it does.
+- 已经指向系统临时目录的根目录变量，例如 `MUSELOOP_HOME_DIR=$(mktemp -d) uv run pytest ...`；指向其它位置的会被清掉。
+- `RUSTUP_HOME` 与 `CARGO_HOME` 保持指向你的 `~/.rustup`、`~/.cargo`，因为 `test_no_ffi_guard` 要跑 `cargo metadata`。
 
-**The suite never reaches your tmux server either.** CAO's agents run inside tmux,
-so pytest is often started from a tmux pane, where `TMUX` names that pane's
-server. `test/conftest.py` removes `TMUX` and `TMUX_PANE` and points `TMUX_TMPDIR`
-at a fresh directory under `/tmp` (short, because macOS caps a socket path at
-about 104 bytes), and stops any server a test left there when the session ends.
-Each `pytest -n` worker gets its own directory. Sessions that keep the real
-`HOME` (below) keep the real tmux environment too.
+**测试也不会碰你正在用的终端后端。** 会话隔离由 conftest 建立：每个 `pytest -n` 进程各用一份独立目录，会话结束时清理掉测试留下的实例。
 
-**Rule for any code or test that runs tmux:** either clear `TMUX` and `TMUX_PANE`
-from the environment it runs with (`env -u TMUX -u TMUX_PANE`, or pop them from
-the `env` dict) *and* set a private `TMUX_TMPDIR`, or address the server
-explicitly with `-S <socket>` or `-L <name>`. Neither half of the first option
-works alone. `TMUX_TMPDIR` on its own is not isolation inside tmux: tmux gives
-`TMUX` priority, so `dict(os.environ, TMUX_TMPDIR=tmp)` still reaches the server
-you are working in, and a `kill-server` there ends every session on it. Clearing
-`TMUX` without a private `TMUX_TMPDIR` reaches the default socket, which is
-usually the same server. Never run a bare `tmux kill-server` outside the test
-harness. `test/test_tmux_isolation.py` checks the harness side of this.
+**写任何会驱动终端后端的代码或测试时**：要么显式指向一个私有的 socket 或目录，要么在环境里彻底断掉与当前会话的连接；只做一半不算隔离。永远不要在生产环境或交互终端里执行「杀掉全部会话」这类命令。`test/test_tmux_isolation.py` 守着测试框架这一侧。
 
-**A session that keeps the real `HOME` keeps the real tmux environment, and the
-harness stops no tmux server for it.** That is any session with
-`CAO_TEST_REAL_HOME=1` (which overrides the rest; `=0` forces isolation), an `-m`
-expression that selects `e2e` (`-m e2e`, `-m "e2e or x"`), or a test path with a
-component named exactly `e2e` (`test/e2e/...`, even with `-m "not e2e"`;
-`test_e2e_x.py` does not count) or `test_kiro_cli_integration.py`. CAO starts
-every tmux server with `exit-empty off`, so a server a test starts there keeps
-running after pytest exits. To run such a session on a private tmux, give it a
-private `TMUX_TMPDIR` with `TMUX` and `TMUX_PANE` cleared
-(`env -u TMUX -u TMUX_PANE`); otherwise the tests reach your own server. Before
-removing that directory, stop its server, in the same `EXIT` trap, kill first
-and then `rm` (the directory is under `/tmp` because of the socket-path cap):
-`export TMUX_TMPDIR="$(mktemp -d /tmp/cao-tmux.XXXXXX)"`, then
-`trap 'env -u TMUX -u TMUX_PANE tmux -S "$TMUX_TMPDIR/tmux-$(id -u)/default" kill-server 2>/dev/null; rm -rf "$TMUX_TMPDIR"' EXIT`.
+跑 e2e 的会话（`-m e2e`、`-m "e2e or x"`、路径里含 `e2e` 目录、或 `test_kiro_cli_integration.py`）会保留真实 `HOME`，因为它们要驱动已登录的编程助手。`MUSELOOP_TEST_REAL_HOME=1` 对任意会话都保留真实 `HOME`，`=0` 强制隔离；单个测试可以用 `@pytest.mark.real_home` 单独声明。用 `pytest -n` 时各 worker 跟随控制进程的决定。
 
-The suite also never runs a coding-agent CLI for memory compilation or lint: the
-LLM client is stubbed to "none" unless a test installs its own.
+测试也不会为了记忆编译或 lint 去启动编程助手：除非测试自己装一个，LLM 客户端一律替成「none」。
 
-Sessions that select E2E tests or `test_kiro_cli_integration.py` keep the real
-`HOME`, because they drive authenticated provider CLIs. `CAO_TEST_REAL_HOME=1`
-keeps it for any session and `CAO_TEST_REAL_HOME=0` forces isolation; a single
-test opts out with `@pytest.mark.real_home`. Under `pytest -n`, each worker takes
-the controller's decision, so `-n` with E2E keeps the real `HOME` too.
+### 单元测试
 
-### Unit Tests
-
-Most tests mock external dependencies, but the default invocation is not unit-only: its
-marker filter matches CI's (`-m "not e2e"`), so it also collects every `integration`-marked
-test, including ones that spawn a real `cao-server` subprocess or drive real tmux. See
-[Integration Tests](#integration-tests) below.
+大部分测试会 mock 外部依赖，但默认命令并不是只跑单元测试：标记过滤与 CI 一致（`-m "not e2e"`），因此也会收集所有 `integration` 标记的测试，包括真的拉起 `museloop-server` 子进程的那些。集成测试的处理见下一节。
 
 ```bash
-# Run the default suite (same marker filter CI uses — see "What CI runs" for the
-# path differences that remain)
+# 默认套件（标记过滤与 CI 相同）
 uv run pytest -v
 
-# Run with coverage report
+# 带覆盖率
 uv run pytest --cov=src --cov-report=term-missing -v
 
-# Run specific test file
+# 指定文件
 uv run pytest test/providers/test_claude_code_unit.py -v
 
-# Run specific test class
+# 指定测试类
 uv run pytest test/providers/test_codex_provider_unit.py::TestCodexBuildCommand -v
 
-# Fast inner loop: mocked-only, skips both e2e and integration tests
+# 内层快循环：只跑 mock，跳过 e2e 与 integration
 uv run pytest -m "not e2e and not integration" -v
 ```
 
-### Integration Tests
+### 集成测试
 
-Integration tests require the provider CLI to be installed and authenticated. They are
-collected by the default invocation (its marker filter only excludes `e2e`), but each
-provider-specific module also carries its own `skipif` on an environment/CLI check, so
-without that CLI present it collects-and-skips rather than failing:
+集成测试要求对应编程助手的命令行已安装并登录。默认命令会收集它们，但每个模块内部都带环境检查的 `skipif`，命令行不在时会跳过而不是失败：
 
 ```bash
-# Run integration tests for a specific provider (example: Kiro CLI)
+# 只跑某个助手的集成测试（以 Kiro CLI 为例）
 uv run pytest test/providers/test_kiro_cli_integration.py -m integration -v
 
-# Exclude integration tests too (the fast, mocked-only inner loop)
+# 只要快循环就连集成一起排除
 uv run pytest test/providers/ -m "not e2e and not integration" -v
 ```
 
-The default pytest configuration is the contributor unit-suite entry point, and its marker
-selection now matches CI's: `-m 'not e2e'` excludes only the e2e-marked tests outside
-`test/e2e/`. `test/test_suite_selection.py` pins this — it asserts that a plain contributor
-run DOES collect an `integration`-marked test. A command-line `-m` replaces the configured
-marker rather than composing with it, so append `and not integration` explicitly (as above)
-if you want the narrower, mocked-only loop.
+命令行传入的 `-m` 会**替换**配置里的标记而不是叠加，所以想跑窄范围的纯 mock 循环，要显式写 `and not integration`。`test/test_suite_selection.py` 钉住了这条约定：它断言默认一次普通运行**会**收集 `integration` 标记的测试。
 
-### E2E Tests
+### E2E 测试
 
-E2E tests require a running CAO server, authenticated CLI tools, and tmux:
+E2E 要求 `museloop-server` 在跑、命令行工具已登录、终端后端可用：
 
 ```bash
-# Run all E2E tests
 uv run pytest -m e2e test/e2e/ -v
 
-# Run E2E tests for a specific provider
+# 只测某个助手
 uv run pytest -m e2e test/e2e/ -v -k codex
 ```
 
-### Run All Tests
+### 跑全部测试
 
 ```bash
-# Run everything except E2E (the `addopts` in pyproject.toml deselects e2e by default)
+# 除 E2E 之外全部（pyproject.toml 的 addopts 默认就排除 e2e）
 uv run pytest -v
 
-# Same, with coverage for all modules
+# 同上，带全模块覆盖率
 uv run pytest --cov=src --cov-report=term-missing -v
 
-# Run tests in parallel (faster)
+# 并行跑，快一些
 uv run pytest -n auto
 ```
 
-### What CI runs on your pull request
+### PR 上 CI 到底跑什么
 
-Run this before opening a PR — it is the exact command in `.github/workflows/ci.yml`. It
-uses the same `-m "not e2e"` marker filter as the default unit-test command above, but is
-not a superset of it: it additionally `--ignore`s the two paths below (needing an
-authenticated external CLI, or live providers), so over `test/` it collects a slightly
-*smaller* population, with coverage scoped to `src/cli_agent_orchestrator` instead of all
-of `src`:
+提 PR 前先本地跑一遍，这是 `.github/workflows/ci.yml` 里的原命令。它和默认命令一样用 `-m "not e2e"`，但**不是**默认命令的超集：它额外 `--ignore` 了下述两个路径（要已登录的外部命令行或真实助手），因此在 `test/` 上收集到的用例反而**更少**，且覆盖率只统计 `src/museloop`：
 
 ```bash
 uv run pytest test/ \
   --ignore=test/providers/test_kiro_cli_integration.py \
   --ignore=test/e2e \
   -m "not e2e" \
-  --cov=src/cli_agent_orchestrator --cov-report=term-missing -v
+  --cov=src/museloop --cov-report=term-missing -v
 
 uv run python scripts/validate_markdown_links.py
 ```
 
-### Test Markers
-
-Tests are organized with pytest markers:
+### 测试标记
 
 ```bash
-# Run only integration tests
-uv run pytest -m integration -v
-
-# Skip slow tests
-uv run pytest -m "not slow" -v
-
-# Run only async tests
-uv run pytest -m asyncio -v
+uv run pytest -m integration -v   # 只跑集成测试
+uv run pytest -m "not slow" -v    # 跳过慢测试
+uv run pytest -m asyncio -v       # 只跑异步测试
 ```
 
-## Code Quality
+## 代码质量
 
-### Formatting
-
-The project uses `black` for code formatting:
+### 格式化
 
 ```bash
-# Format all Python files
-uv run black src/ test/
-
-# Check formatting without making changes
-uv run black --check src/ test/
+uv run black src/ test/          # 格式化
+uv run black --check src/ test/  # 只检查
 ```
 
-### Import Sorting
-
-The project uses `isort` for organizing imports:
+### 导入排序
 
 ```bash
-# Sort imports
 uv run isort src/ test/
-
-# Check import sorting without making changes
 uv run isort --check-only src/ test/
 ```
 
-### Type Checking
+### 类型检查
 
-The project uses `mypy` for static type checking, gated by a per-file ratchet against a
-committed baseline (see [CONTRIBUTING.md](CONTRIBUTING.md#type-checking-the-mypy-ratchet)):
+类型检查用 mypy，并用按文件统计的棘轮对着基线卡住（见 [CONTRIBUTING.md](CONTRIBUTING.md#mypy-棘轮)）：
 
 ```bash
-# Run the blocking gate (what CI runs)
-uv run python scripts/mypy_ratchet.py
-
-# Run mypy directly for raw, unfiltered output
-uv run mypy src/
+uv run python scripts/mypy_ratchet.py   # CI 跑的门禁
+uv run mypy src/                        # 原始输出，想细看时用
 ```
 
-### Run All Quality Checks
+### 一次跑完所有检查
 
 ```bash
-# Format, sort imports, lint for dead code, type check, and run tests
 uv run black src/ test/
 uv run isort src/ test/
-uv run ruff check --config pyproject.toml --no-respect-gitignore src/ test/ examples/ .github/pr-review/
+uv run ruff check --config pyproject.toml --no-respect-gitignore src/ test/
 uv run python scripts/mypy_ratchet.py
 uv run pytest -v
 ```
 
-A ruff F841 (local assigned but never read) is not always dead code to delete. It can be
-a value the code was supposed to read: issue #752 was exactly that, a computed readiness
-marker that nothing consulted, and the fix (#992) was to read it, not remove it. Before
-deleting the assignment, ask what should have been reading it.
+ruff 的 F841（赋值了但从未读过）不一定是死代码。它可能是本该被读的值：曾经就有一个算好的就绪标记谁都没去读，修法是去读它，而不是删掉它。删之前先想清楚谁应该读。
 
-### Validate Markdown Links
-
-Validate maintained local Markdown paths and heading fragments:
+### 校验文档链接
 
 ```bash
 uv run python scripts/validate_markdown_links.py
 ```
 
-## Development Workflow
+## 开发流程
 
-### 1. Create a Feature Branch
+1. 建分支
 
-```bash
-git checkout -b feature/your-feature-name
-```
+   ```bash
+   git checkout -b feature/your-feature-name
+   ```
 
-### 2. Make Changes
+2. 改代码，源码在 `src/museloop/`
+3. 加或改测试，测试在 `test/`
+4. 本地跑测试
 
-Edit code in `src/cli_agent_orchestrator/`
+   ```bash
+   uv run pytest -v
 
-### 3. Add Tests
+   uv run pytest test/ --ignore=test/providers/test_kiro_cli_integration.py \
+     --ignore=test/e2e -m "not e2e" --cov=src/museloop \
+     --cov-report=term-missing -v
+   ```
 
-Add or update tests in `test/`
+5. 跑质量检查
 
-### 4. Run Tests Locally
+   ```bash
+   uv run black src/ test/
+   uv run isort src/ test/
+   uv run ruff check --config pyproject.toml --no-respect-gitignore src/ test/
+   uv run python scripts/mypy_ratchet.py
+   ```
 
-```bash
-# Run the default suite (matches CI's marker filter; excludes E2E, includes integration)
-uv run pytest -v
+6. 提交并推送
 
-# Run the larger CI suite with coverage (see the exact command above)
-uv run pytest test/ --ignore=test/providers/test_kiro_cli_integration.py \
-  --ignore=test/e2e -m "not e2e" --cov=src/cli_agent_orchestrator \
-  --cov-report=term-missing -v
-```
+   ```bash
+   git add .
+   git commit -m "feat: 描述这次改动"
+   git push origin feature/your-feature-name
+   ```
 
-### 5. Check Code Quality
-
-```bash
-uv run black src/ test/
-uv run isort src/ test/
-uv run ruff check --config pyproject.toml --no-respect-gitignore src/ test/ examples/ .github/pr-review/
-uv run python scripts/mypy_ratchet.py
-```
-
-### 6. Commit and Push
-
-```bash
-git add .
-git commit -m "Add feature: description"
-git push origin feature/your-feature-name
-```
-
-### 7. Create Pull Request
-
-Create a pull request on GitHub. CI will automatically run tests and code quality checks.
+7. 在 GitHub 上开 PR，CI 会自动跑测试与质量检查。
 
 ## CI/CD
 
-### Comprehensive Workflow (`ci.yml`)
+### 综合流水线（`ci.yml`）
 
-Runs on pushes to `main`, PRs targeting `main`, and merge queue groups:
-- **Unit tests**: Python 3.11, 3.12 matrix with coverage
-- **Code quality**: black, isort, ruff, mypy — all blocking; mypy via a per-file ratchet (see [SKILL.md](skills/cao-contributing/SKILL.md))
-- **Security scan**: Trivy filesystem scan — fails on a committed secret of any severity, or on a fixable CRITICAL, HIGH or UNKNOWN (not yet scored) vulnerability; fixable MEDIUM and LOW vulnerabilities are uploaded to the Security tab without failing (see [SECURITY.md](SECURITY.md#running-security-scans-locally))
-- **Dependency Security**: Full locked npm, Bun, uv, and Cargo graphs, including dev dependencies and unfixed advisories, scanned; every HIGH/CRITICAL finding in the shipped set (measured from the builds) a malware advisory anywhere, a toolchain HIGH/CRITICAL with a fix that the PR adds or changes, or any scan/producer/completeness error blocks, while other toolchain-only findings are reported without blocking. Also verifies the installed dependency mitigations. The Python 3.12 unit job runs a real-Trivy dev-inventory regression; see [SECURITY.md](SECURITY.md#full-dependency-gate).
-- **Dependency review**: License and vulnerability checks on PRs
-- **Filtered jobs**: On PRs, `changed-paths` selects four provider test/lint pairs, both robotics examples, and the docs build by path. Pushes to `main` and merge queue entries run all of them; `filtered-gate` checks their results before `ci-gate`. Release preflight therefore checks every filtered job on the release commit.
+在推送到 `main`、面向 `main` 的 PR、以及合并队列上触发：
 
-### Provider-Specific CI Jobs (path-selected)
+- **单元测试**：Python 3.11 / 3.12 矩阵，带覆盖率
+- **代码质量**：black、isort、ruff、mypy，全部阻塞；mypy 走按文件的棘轮
+- **安全扫描**：Trivy 文件系统扫描。仓库里存在任何等级的密钥、或存在可修复的 CRITICAL / HIGH / UNKNOWN 漏洞即失败；可修复的 MEDIUM、LOW 只上报到 Security 页不阻塞（见 [SECURITY.md](SECURITY.md)）
+- **依赖安全**：完整扫描 npm、Bun、uv、Cargo 的锁定图（含开发依赖与尚未修复的公告）。随包分发范围内的任一 HIGH/CRITICAL、任何位置的恶意软件公告、PR 引入且可修复的工具链 HIGH/CRITICAL，以及任何扫描或补全错误都阻塞；其余只在工具链层面的问题上报不阻塞
+- **依赖评审**：PR 上的许可证与漏洞检查
+- **按路径过滤的任务**：PR 上由 `changed-paths` 按改动路径选择四个助手的测试/静态检查与文档构建；`main` 推送与合并队列全跑，`filtered-gate` 在 `ci-gate` 前核对结果
 
-The four former provider workflows are now jobs in `ci.yml`, selected by `changed-paths` when their files change:
+### 助手专项任务（按路径触发）
 
-| CI jobs | Tests | Trigger Paths |
+| 任务 | 测什么 | 触发路径 |
 |---|---|---|
-| `provider-antigravity`, `provider-antigravity-lint` | `test_antigravity_cli_*.py` | `providers/antigravity_cli.py`, `test/providers/test_antigravity_cli_*.py`, fixtures |
-| `provider-claude`, `provider-claude-lint` | `test_claude_code_*.py` | `providers/claude_code.py`, `test/providers/test_claude_code_*.py` |
-| `provider-codex`, `provider-codex-lint` | `test_codex_*.py` | `providers/codex.py`, `test/providers/test_codex_*.py`, fixtures |
-| `provider-kiro`, `provider-kiro-lint` | `test_kiro_cli_*.py` | `providers/kiro_cli.py`, `test/providers/test_kiro_cli_*.py`, fixtures |
+| `provider-antigravity`、`provider-antigravity-lint` | `test_antigravity_cli_*.py` | `providers/antigravity_cli.py` 及其测试与夹具 |
+| `provider-claude`、`provider-claude-lint` | `test_claude_code_*.py` | `providers/claude_code.py` 及其测试 |
+| `provider-codex`、`provider-codex-lint` | `test_codex_*.py` | `providers/codex.py` 及其测试与夹具 |
+| `provider-kiro`、`provider-kiro-lint` | `test_kiro_cli_*.py` | `providers/kiro_cli.py` 及其测试与夹具 |
 
-Each includes unit tests (Python 3.11/3.12) and blocking black/isort checks; mypy is advisory.
+每个都跑单元测试（Python 3.11 / 3.12）与阻塞式的 black / isort 检查，mypy 只提示不阻塞。
 
-### Docs Site Workflow (`gh-pages.yml`)
+### 文档站点（`gh-pages.yml`）
 
-PRs to `main` build the Docusaurus site (`docusaurus/`) in `ci.yml` when docs paths
-change. `gh-pages.yml` builds on pushes to `main` and **deploys** only on the upstream repo
-(`awslabs/cli-agent-orchestrator`) by default — forks don't have Pages enabled,
-so `actions/deploy-pages` would otherwise fail with a 404. Fork maintainers can
-opt in by enabling GitHub Pages in their fork and setting the `DEPLOY_DOCS_PAGES`
-repository variable to `true`; see [docusaurus/README.md](docusaurus/README.md#deploying-on-a-fork)
-for the full steps.
+文档路径变化时，`ci.yml` 会在 PR 上构建 Docusaurus 站点。`gh-pages.yml` 在推送到 `main` 时构建，默认只在 `musey168/museloop` 本仓库**部署**：Fork 没有开启 Pages，部署会 404。Fork 维护者想部署，需要在自己的 Fork 里开启 GitHub Pages，并把仓库变量 `DEPLOY_DOCS_PAGES` 设为 `true`。
 
-## Working with Providers
+## 用真实助手调试
 
-### Test Against a Real Provider CLI
-
-Integration tests exercise a real provider binary, so the CLI must be installed and authenticated before they can run. Using Kiro CLI as an example:
+集成测试驱动真实助手进程，所以对应命令行必须装好并登录（以 Kiro CLI 为例）：
 
 ```bash
-# Ensure the provider CLI is on PATH
-which kiro
-
-# Ensure it is authenticated (provider-specific; see docs/<provider>.md)
-kiro --help
-
-# Run that provider's integration tests
+which kiro                                # 确认在 PATH 上
+kiro --help                               # 确认已登录，各助手的登录方式见其官方文档
 uv run pytest test/providers/test_kiro_cli_integration.py -m integration -v
 ```
 
-The same pattern applies to every provider that ships an `<provider>_integration.py` file — substitute the binary and the test filename.
+任何带 `<provider>_integration.py` 的助手都是同一套做法，换二进制名和测试文件名即可。
 
-## Troubleshooting
+## 常见问题
 
-### Web UI Shows "404 Not Found"
+### Web 界面返回 404
 
-The web UI assets are not committed to the repository — they are a build artifact.
-If `cao-server` starts successfully but the browser shows `{"detail":"Not Found"}`,
-the `web_ui/` bundle is missing from the installed package.
+界面资源是构建产物，不进仓库。`museloop-server` 起来了但浏览器返回 `{"detail":"Not Found"}`，说明装进包里的 `web_ui/` 是空的：
 
 ```bash
-# 1. Build the frontend
 cd web && npm install && npm run build
-
-# 2. Reinstall the package so the built assets are picked up
 cd ..
 uv tool install --reinstall .
 ```
 
-### Import Errors
-
-If you encounter import errors when running tests:
+### 导入报错
 
 ```bash
-# Re-sync dependencies
 uv sync
-
-# If that doesn't work, remove the virtual environment and start fresh
+# 还不行就重建虚拟环境
 rm -rf .venv
 uv sync
 ```
 
-### Test Failures
+### 测试失败
 
 ```bash
-# Run with verbose output
-uv run pytest -vv
-
-# Run a specific failing test
+uv run pytest -vv                          # 更详细的输出
 uv run pytest test/path/to/test.py::test_name -vv
-
-# Show print statements
-uv run pytest -s
+uv run pytest -s                           # 显示 print
 ```
 
-### Coverage Issues
+### 覆盖率
 
 ```bash
-# Generate detailed coverage report
-uv run pytest --cov=src --cov-report=html
-# Open htmlcov/index.html in your browser
-
-# Show missing lines
+uv run pytest --cov=src --cov-report=html   # 生成 htmlcov/index.html
 uv run pytest --cov=src --cov-report=term-missing
 ```
 
-## Adding New Dependencies
-
-### Runtime Dependencies
+## 新增依赖
 
 ```bash
-# Add a new runtime dependency
-uv add package-name
-
-# Add with version constraint
-uv add "package-name>=1.0.0"
+uv add package-name                    # 运行时依赖
+uv add "package-name>=1.0.0"           # 带版本约束
+uv add --dev package-name              # 开发依赖
 ```
 
-### Development Dependencies
-
-```bash
-# Add a new development dependency
-uv add --dev package-name
-```
-
-## Project Structure
+## 目录结构
 
 ```
-cli-agent-orchestrator/
+museloop/
 ├── src/
-│   └── cli_agent_orchestrator/     # Main source code
-│       ├── api/                    # FastAPI server
-│       ├── cli/                    # CLI commands
-│       ├── clients/                # Database and tmux clients
-│       ├── mcp_server/             # MCP server implementation
-│       ├── models/                 # Data models
-│       ├── providers/              # Agent providers (Kiro CLI, Claude Code, Codex, Antigravity, Kimi, Copilot, OpenCode, Cursor)
-│       ├── services/               # Business logic services
-│       └── utils/                  # Utility functions
-├── test/                           # Test suite (511 tests, 84% coverage)
-│   ├── api/                       # API endpoint tests
-│   ├── cli/                       # CLI command tests
-│   ├── clients/                   # Client tests (database, tmux)
-│   ├── e2e/                       # End-to-end tests (require running CAO server)
-│   ├── mcp_server/                # MCP server tests
-│   ├── models/                    # Data model tests
-│   ├── providers/                 # Provider tests (unit + integration)
-│   ├── services/                  # Service layer tests
-│   └── utils/                     # Utility tests
-├── docs/                           # Documentation
-├── examples/                       # Example workflows
-├── pyproject.toml                  # Project configuration
-└── uv.lock                         # Locked dependencies
+│   ├── museloop/                   # 主源码
+│   │   ├── api/                    # FastAPI 服务
+│   │   ├── cli/                     # 命令行
+│   │   ├── clients/                 # 数据库与终端客户端
+│   │   ├── mcp_server/              # 会话内 MCP 服务
+│   │   ├── models/                  # 数据模型
+│   │   ├── providers/               # 编程助手适配器
+│   │   ├── services/                # 业务服务
+│   │   └── utils/                   # 辅助函数
+│   └── museloop_workflow/           # 工作流包
+├── test/                            # 测试
+│   ├── api/  cli/  clients/  e2e/  mcp_server/
+│   ├── models/  providers/  services/  utils/
+├── web/                             # Web 界面
+├── docs/                            # 规格与上游文档
+├── pyproject.toml                   # 项目配置
+└── uv.lock                          # 依赖锁定
 ```
 
-## Resources
+## 相关文档
 
-- [Project README](README.md)
-- [Test Documentation](test/README.md)
-- [Contributing Guidelines](CONTRIBUTING.md)
-- [uv Documentation](https://docs.astral.sh/uv/)
-- [pytest Documentation](https://docs.pytest.org/)
+- [README.md](README.md)
+- [CONTRIBUTING.md](CONTRIBUTING.md)：贡献流程与硬性要求
+- [CODEBASE.md](CODEBASE.md)：代码地图
+- [uv 文档](https://docs.astral.sh/uv/)
+- [pytest 文档](https://docs.pytest.org/)

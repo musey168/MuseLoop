@@ -1,40 +1,40 @@
 {
-  "name": "cli-agent-orchestrator",
+  "name": "museloop",
   "owner": {
-    "name": "awslabs"
+    "name": "musey168"
   },
   "metadata": {
-    "description": "CLI Agent Orchestrator (CAO) Agent Plugins: drive multi-agent sessions, contribute to CAO, and author AG-UI and Agent Plugins packages.",
+    "description": "museloop 的 Agent 插件：驱动多智能体会话、参与 museloop 本身开发，以及编写 AG-UI 与 Agent 插件包。",
     "version": "2.5.5"
   },
   "plugins": [
     {
-      "name": "cao",
-      "source": "./agent-plugin/cao",
-      "description": "Drive CLI Agent Orchestrator multi-agent sessions from any Agent-Plugins-compatible client. Prerequisites: the `uv` toolchain must be on PATH (the MCP server is launched via `uvx`), and a CAO API server must be running locally at http://127.0.0.1:9889 (`cao-server`). All communication is localhost-only.",
+      "name": "museloop",
+      "source": "./agent-plugin/museloop",
+      "description": "在任意兼容 Agent Plugins 的客户端里驱动 museloop 多智能体会话。前置条件：`uv` 工具链在 PATH 上（MCP 服务通过 `uvx` 启动），本地有 museloop 接口服务在 http://127.0.0.1:9889 运行（`museloop-server`）。所有通信仅限本机。",
       "version": "2.5.5",
-      "category": "Developer Tools"
+      "category": "开发者工具"
     },
     {
-      "name": "cao-contributor",
-      "source": "./agent-plugin/cao-contributor",
-      "description": "Skills for extending CLI Agent Orchestrator: authoring providers and event plugins, and working on the repo itself (dev loop, CI gates, dependency and lockfile rules). Development-facing; install the `cao` plugin instead to drive sessions.",
+      "name": "museloop-contributor",
+      "source": "./agent-plugin/museloop-contributor",
+      "description": "扩展 museloop 用的技能：编写编程助手适配器与事件插件，以及在仓库上开发（开发循环、CI 门禁、依赖与锁文件规则）。面向开发；只想驱动会话请装 `museloop` 插件。",
       "version": "2.5.5",
-      "category": "Developer Tools"
+      "category": "开发者工具"
     },
     {
-      "name": "cao-agent-plugin-lifecycle",
-      "source": "./agent-plugin/cao-agent-plugin-lifecycle",
-      "description": "Skills for the Agent Plugins 1.0.0 package lifecycle: author a new package from an empty directory (the plugin.json manifest, skills/ and an optional mcp.json), and audit an existing one against the vendored schemas and the Agent Skills limits that CAO's own validator only warns about. The audit skill bundles a validator that needs no CAO install and opens no network connection itself; its first run needs its dependencies available.",
+      "name": "museloop-agent-plugin-lifecycle",
+      "source": "./agent-plugin/museloop-agent-plugin-lifecycle",
+      "description": "Agent Plugins 1.0.0 包生命周期相关的技能：从空目录写一个新包（plugin.json 清单、skills/ 以及可选的 mcp.json），以及对照随仓库固定的 schema 和 Agent Skills 限制审查已有包。审查技能自带校验器，不需要安装 museloop，自身也不联网；首次运行需要先备好其依赖。",
       "version": "2.5.5",
-      "category": "Developer Tools"
+      "category": "开发者工具"
     },
     {
-      "name": "cao-ag-ui-builder",
-      "source": "./agent-plugin/cao-ag-ui-builder",
-      "description": "Emit-side AG-UI vocabulary for CLI Agent Orchestrator: the six allow-listed generative-UI components (approval_card, choice_prompt, diff_summary, progress, metric, agent_card) an agent sends with emit_ui, carried as CUSTOM `cao.generative_ui` frames. Describes CAO `main`; no released version carries this yet (#1198). Needs a local cao-server with the [agui] extra. No mcp.json.",
+      "name": "museloop-ag-ui-builder",
+      "source": "./agent-plugin/museloop-ag-ui-builder",
+      "description": "museloop 的 AG-UI 发送侧词表：智能体通过 emit_ui 发送的六个白名单生成式界面组件（approval_card、choice_prompt、diff_summary、progress、metric、agent_card），以 CUSTOM `museloop.generative_ui` 帧承载。描述的仍是 museloop 主干；需要带 [agui] 扩展的本地 museloop-server。没有 mcp.json。",
       "version": "2.5.5",
-      "category": "Developer Tools"
+      "category": "开发者工具"
     }
   ]
 }

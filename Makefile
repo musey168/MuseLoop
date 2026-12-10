@@ -1,90 +1,85 @@
 #!/usr/bin/env make -f
-# CLI Agent Orchestrator — maintenance targets.
+# museloop —— 维护类目标。
 #
-# Offline vendoring of the upstream MCP Apps builder skills
-# (modelcontextprotocol/ext-apps). See skills/vendor/ext-apps/README.md.
+# 离线固化上游 MCP Apps 构建器技能（modelcontextprotocol/ext-apps），
+# 见 skills/vendor/ext-apps/README.md。
 
 .PHONY: refresh-ext-apps-skills check-ext-apps-skills \
         refresh-agent-plugins-schemas check-agent-plugins-schemas \
         agent-plugin agent-plugin-keep-pin check-agent-plugin check-agent-plugin-links \
         record-agui-trace check-agui-trace check-agui-trace-release
 
-# Re-vendor the ext-apps builder skills from the pinned tag and rewrite NOTICE.
-# To move to a newer upstream release, bump PINNED_REF/PINNED_SHA in
-# scripts/vendor_ext_apps_skills.py first, then run this target.
+# 从固定 tag 重新固化 ext-apps 构建器技能，并重写 NOTICE。
+# 要跟到更新的上游版本，先改 scripts/vendor_ext_apps_skills.py 里的
+# PINNED_REF/PINNED_SHA，再跑这个目标。
 refresh-ext-apps-skills:
 	uv run python scripts/vendor_ext_apps_skills.py
 
-# Verify the on-disk vendored copy still matches the pin (CI / pre-commit).
-# Exit 0 = in sync, 1 = drift, 2 = network-gated (could not verify).
+# 校验磁盘上的固化副本仍与固定版本一致（CI / pre-commit 用）。
+# 退出码 0 = 一致，1 = 漂移，2 = 需要联网无法校验。
 check-ext-apps-skills:
 	uv run python scripts/vendor_ext_apps_skills.py --check
 
-# --- Agent Plugins 1.0.0 pinned schemas -------------------------------------
-# Agent Plugins §5.2 forbids retrieving a schema while loading a plugin, so CAO
-# validates against bytes committed to this repo. See docs/agent-plugins.md.
+# --- Agent Plugins 1.0.0 固定 schema ----------------------------------------
+# Agent Plugins §5.2 禁止在加载插件时联网取 schema，所以 museloop 只对照
+# 提交在本仓库里的字节做校验。见 docs/agent-plugins.md。
 
-# Re-fetch the canonical 1.0.0 schemas and rewrite PIN.json. Requires network.
+# 重新拉取规范的 1.0.0 schema 并重写 PIN.json。需要联网。
 refresh-agent-plugins-schemas:
 	uv run python scripts/vendor_agent_plugins_schemas.py
 
-# Verify the vendored schema bytes still hash to PIN.json. Offline by design —
-# this is the CI-on-every-PR guard. Exit 0 = in sync, 1 = drift.
+# 校验固定的 schema 字节与 PIN.json 的哈希仍一致。故意做成离线——
+# 这是每个 PR 都会跑的 CI 守卫。退出码 0 = 一致，1 = 漂移。
 check-agent-plugins-schemas:
 	uv run python scripts/vendor_agent_plugins_schemas.py --check
 
-# --- CAO's own Agent Plugins packages ---------------------------------------
-# CAO's own packages (`cao`, `cao-contributor`, `cao-agent-plugin-lifecycle`,
-# `cao-ag-ui-builder`), generated from the canonical skills/ tree and committed.
-# See docs/agent-plugins.md.
+# --- museloop 自己的 Agent Plugins 包 ---------------------------------------
+# museloop 自己的包（`museloop`、`museloop-contributor`、
+# `museloop-agent-plugin-lifecycle`、`museloop-ag-ui-builder`），由规范化的
+# skills/ 目录生成并提交。见 docs/agent-plugins.md。
 
-# Regenerate every package from its allowlist at CAO's package version. This
-# moves the pin; the release workflow's regenerate-agent-plugin job runs it.
+# 按 museloop 的包版本从各自的白名单重新生成所有包。这会移动固定版本；
+# 发布流程里的 regenerate-agent-plugin 任务会跑它。
 agent-plugin:
 	uv run python scripts/build_agent_plugin.py
 
-# Regenerate every package at the version the committed packages already pin.
-# Use this after editing a packaged skill: it never moves the pin and never
-# contacts PyPI, and it refuses when the committed packages disagree (#1152).
+# 按已提交包固定的版本重新生成所有包。改完某个被包的技能后用这个：
+# 它不移动固定版本、不访问 PyPI，且已提交的包彼此不一致时拒绝执行（#1152）。
 agent-plugin-keep-pin:
 	uv run python scripts/build_agent_plugin.py --keep-committed-pin
 
-# Verify every committed package matches its allowlist and loads with zero fatal
-# findings. Evaluates each package independently so one failure cannot mask
-# another. Exit 0 = in sync, 1 = drift or non-conformance.
+# 校验每个已提交的包与其白名单一致，且加载时没有致命发现。
+# 每个包独立评估，一处失败不会掩盖另一处。退出码 0 = 一致，1 = 漂移或不合规。
 check-agent-plugin:
 	uv run python scripts/build_agent_plugin.py --check
 
-# Build each package into its own directory and check its Markdown links THERE, one
-# package at a time (#1384). A link that resolves in the repository but escapes the
-# installed package fails. Offline; writes nothing under agent-plugin/.
+# 把每个包构建到独立目录并在**那里**检查 Markdown 链接，一次一个包（#1384）。
+# 在仓库里能解析、但装进包后就断掉的链接会失败。离线执行，不在 agent-plugin/ 下写任何东西。
 check-agent-plugin-links:
 	uv run python scripts/build_agent_plugin.py --check-links
 
-# --- CAO Dojo AG-UI trace (#1116) --------------------------------------------
-# See examples/ag-ui/cao-dojo/README.md, "Recorded trace and drift checks".
-AGUI_TOOLS := examples/ag-ui/cao-dojo/tools
-AGUI_TRACE := examples/ag-ui/cao-dojo/trace/cao-dojo-trace.ndjson
+# --- museloop Dojo AG-UI 轨迹（#1116）---------------------------------------
+# 见 examples/ag-ui/museloop-dojo/README.md 的「录制轨迹与漂移检查」。
+AGUI_TOOLS := examples/ag-ui/museloop-dojo/tools
+AGUI_TRACE := examples/ag-ui/museloop-dojo/trace/museloop-dojo-trace.ndjson
 AGUI_NODE_DIR := examples/ag-ui/ag-ui-stock-client-live
 RECORD_PORT ?= 19899
-# The release-path check is stdlib-only, so the publish workflow runs it with a
-# plain `python` (AGUI_PY=python) and no uv.
+# 发布路径的检查只用标准库，所以发布工作流用裸 `python`（AGUI_PY=python）跑，不用 uv。
 AGUI_PY ?= uv run python
 
-# Record the published trace from a real Claude Code run. LOCAL ONLY: needs a
-# logged-in `claude` on PATH and a clean checkout, and runs two short haiku
-# sessions (see trace/README.md for the measured spend). Runs an isolated
-# cao-server on RECORD_PORT (never 9889).
+# 从一次真实 Claude Code 运行录制发布用的轨迹。仅限本机：需要 PATH 上已登录的
+# `claude` 和干净的检出，会跑两段很短的 haiku 会话（花费见 trace/README.md）。
+# 在 RECORD_PORT 上起一个独立的 museloop-server（绝不占用 9889）。
 record-agui-trace:
 	uv run python $(AGUI_TOOLS)/record_trace.py --live --port $(RECORD_PORT) --out $(AGUI_TRACE)
 
-# The offline gates in one command: the leak rule, tier 1 in Python, tier 1 in
-# node (upstream enforceEvents + verifyEvents over an offline capture and, once
-# recorded, the published trace), then the re-record debt as a warning.
+# 一次跑完离线门禁：泄漏规则、Python 侧的第 1 层、node 侧的第 1 层
+# （上游的 enforceEvents + verifyEvents，跑离线抓包，有发布轨迹时也跑它），
+# 最后把「需要重新录制」的欠账作为警告。
 check-agui-trace:
-	uv run pytest test/examples/test_cao_dojo_trace_leaks.py test/examples/test_cao_dojo_trace_replay.py test/examples/test_cao_dojo_trace_recorder.py -q --no-cov
+	uv run pytest test/examples/test_museloop_dojo_trace_leaks.py test/examples/test_museloop_dojo_trace_replay.py test/examples/test_museloop_dojo_trace_recorder.py -q --no-cov
 	@if [ ! -d $(AGUI_NODE_DIR)/node_modules ]; then \
-		echo "check-agui-trace: run 'npm ci' in $(AGUI_NODE_DIR) first (the node lane needs the pinned @ag-ui/client)" >&2; \
+		echo "check-agui-trace: 请先在 $(AGUI_NODE_DIR) 里跑 'npm ci'（node 那条线需要固定版本的 @ag-ui/client）" >&2; \
 		exit 1; \
 	fi
 	@set -e; scratch="$$(mktemp -d)"; trap 'rm -rf "$$scratch"' EXIT; \
@@ -93,7 +88,7 @@ check-agui-trace:
 	node $(AGUI_NODE_DIR)/verify-trace.mjs "$$scratch/offline.ndjson" $$published
 	uv run python $(AGUI_TOOLS)/record_trace.py --check-debt --warn
 
-# The release path: blocks when the published trace is missing or was recorded
-# against an older shape. Needs no server and no credentials.
+# 发布路径的检查：发布轨迹缺失、或录制时的结构已过期时阻塞。
+# 不需要服务，也不需要凭据。
 check-agui-trace-release:
 	$(AGUI_PY) $(AGUI_TOOLS)/record_trace.py --check-debt

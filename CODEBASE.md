@@ -1,162 +1,100 @@
-# CLI Agent Orchestrator Codebase
+# museloop 代码库导览
 
-This guide maps CAO's principal runtime surfaces and implementation areas for
-contributors. First-time setup belongs in [README.md](README.md); focused
-operator contracts remain in their owning documents.
+本文给贡献者一张代码地图：运行时有哪些入口、代码落在哪个目录、一次请求怎么流过去。首次安装见 [README.md](README.md)；各专题的硬性契约仍以对应文档为准。
 
-## Runtime surfaces
+## 运行时入口
 
-CAO is a local client-server application with several entry points:
+museloop 是一个本地客户端—服务端应用，对外有这些入口：
 
-- `cao` is the Click CLI in `src/cli_agent_orchestrator/cli/`.
-- `cao-server` is the FastAPI application in
-  `src/cli_agent_orchestrator/api/main.py`.
-- `cao-mcp-server` exposes in-session supervisor/worker tools from
-  `src/cli_agent_orchestrator/mcp_server/`.
-- `cao-ops-mcp-server` exposes external fleet-management tools from
-  `src/cli_agent_orchestrator/ops_mcp_server/`.
-- The bundled browser client is built from `web/`; MCP App views are built
-  from `cao_mcp_apps/` and served through `ext_apps/` and the built-in plugin.
+- `museloop`：Click 命令行，代码在 `src/museloop/cli/`。
+- `museloop-server`：FastAPI 服务，代码在 `src/museloop/api/main.py`。
+- `museloop-mcp-server`：面向会话内部智能体的 MCP 服务，代码在 `src/museloop/mcp_server/`。
+- `museloop-ops-mcp-server`：面向外部调度的运维 MCP 服务，代码在 `src/museloop/ops_mcp_server/`。
+- Web 界面：源码在 `web/`，构建产物随包分发，正常安装不需要前端工具链。
 
-Console-script and plugin entry points are declared in `pyproject.toml`.
-[Control Planes](docs/control-planes.md) explains which operator-facing surface
-to use.
+控制台脚本与插件入口都在 `pyproject.toml` 里声明。该用哪个入口，见 [docs/规格-接口.md](docs/规格-接口.md)。
 
-## Package map
+## 目录职责
 
-| Path | Ownership |
+| 路径 | 负责什么 |
 |---|---|
-| `src/cli_agent_orchestrator/api/` | FastAPI HTTP, SSE, AG-UI, and PTY WebSocket endpoints |
-| `src/cli_agent_orchestrator/cli/` | `cao` commands and command-line validation |
-| `src/cli_agent_orchestrator/mcp_server/` | In-session orchestration MCP tools |
-| `src/cli_agent_orchestrator/ops_mcp_server/` | External operations MCP tools |
-| `src/cli_agent_orchestrator/services/` | Session, terminal, inbox, workflow, memory, event, configuration, and plugin services |
-| `src/cli_agent_orchestrator/decisions/` | Launch-decision platform: points, policy, settings, deciders, records, shadow runner, telemetry, and operator access ([docs](docs/decisions.md)) |
-| `src/cli_agent_orchestrator/backends/` | Terminal-backend abstraction and tmux/herdr implementations |
-| `src/cli_agent_orchestrator/clients/` | SQLite and tmux clients used by services and backends |
-| `src/cli_agent_orchestrator/providers/` | Provider adapters for interactive agent CLIs |
-| `src/cli_agent_orchestrator/models/` | Pydantic domain and API models |
-| `src/cli_agent_orchestrator/schemas/` | Shipped schemas, including agent-profile validation |
-| `src/cli_agent_orchestrator/utils/` | Profile, skill, path, tool, and terminal helpers |
-| `src/cli_agent_orchestrator/agent_store/` | Packaged agent profiles |
-| `src/cli_agent_orchestrator/skills/` | Skills packaged with the Python distribution |
-| `src/cli_agent_orchestrator/plugins/` | Event-plugin API, event definitions, discovery, and built-ins |
-| `src/cli_agent_orchestrator/agent_plugins/` | Agent Plugins 1.0.0 support: manifest validation, containment, source resolution, install store, skill projection, and MCP mapping/delivery |
-| `src/cli_agent_orchestrator/security/` | Authentication and authorization helpers |
-| `src/cli_agent_orchestrator/telemetry/` | OpenTelemetry spans, metrics, context, and semantic conventions |
-| `src/cli_agent_orchestrator/graph/` | Graph providers, cache, models, and export sinks |
-| `src/cli_agent_orchestrator/ext_apps/` | MCP App resources and built-in topology assets |
-| `src/cli_agent_orchestrator/templates/` | Agent-scaffolding templates and schemas |
-| `src/cao_workflow/` | Standalone workflow authoring/runtime package shipped by the project |
-| `web/` | React browser UI source and build configuration |
-| `cao_mcp_apps/` | MCP App React views and build tooling |
-| `agent-plugin/` | CAO's own Agent Plugins 1.0.0 packages (`cao`, `cao-contributor`, `cao-agent-plugin-lifecycle`, `cao-ag-ui-builder`), generated and checked by `make check-agent-plugin` |
-| `test/` | Unit, API, CLI, documentation, and integration tests |
+| `src/museloop/api/` | FastAPI 的 HTTP、SSE 与终端 WebSocket 接口 |
+| `src/museloop/cli/` | `museloop` 子命令与命令行参数校验 |
+| `src/museloop/mcp_server/` | 会话内的编排 MCP 工具 |
+| `src/museloop/ops_mcp_server/` | 对外的运维 MCP 工具 |
+| `src/museloop/services/` | 会话、终端、收件箱、工作流、配置、事件与插件服务 |
+| `src/museloop/decisions/` | 启动决策：规则点、策略、设置、决策器、记录与遥测 |
+| `src/museloop/backends/` | 终端后端抽象与 herdr 后端实现 |
+| `src/museloop/clients/` | 服务与后端使用的 SQLite 等底层客户端 |
+| `src/museloop/providers/` | 编程助手命令行适配器 |
+| `src/museloop/models/` | Pydantic 领域模型与接口模型 |
+| `src/museloop/schemas/` | 随包分发的 schema，含智能体配置档校验 |
+| `src/museloop/utils/` | 配置档、技能、路径、工具与终端相关的辅助函数 |
+| `src/museloop/agent_store/` | 内置智能体配置档 |
+| `src/museloop/skills/` | 随 Python 包分发的技能 |
+| `src/museloop/plugins/` | 事件插件接口、事件定义、发现机制与内置插件 |
+| `src/museloop/agent_plugins/` | Agent Plugins 1.0.0 支持：清单校验、路径约束、来源解析、安装存储与 MCP 映射 |
+| `src/museloop/security/` | 鉴权与授权辅助 |
+| `src/museloop/telemetry/` | OpenTelemetry 的 span、指标与语义约定 |
+| `src/museloop/templates/` | 智能体脚手架模板与 schema |
+| `src/museloop_workflow/` | 独立的工作流编写与运行时包 |
+| `web/` | React 界面源码与构建配置 |
+| `test/` | 单元、接口、命令行、文档与集成测试 |
 
-## Request and service flow
+## 请求与服务流
 
-The CLI, Web UI, and both MCP servers adapt user or agent actions into requests
-handled by `api/main.py`. Route handlers validate transport-level input and
-delegate stateful work to modules under `services/`.
+命令行、Web 界面和两个 MCP 服务都只是把用户或智能体的动作翻译成请求，交给 `api/main.py` 处理。路由层只做传输层校验，有状态的工作下沉到 `services/` 下的模块。
 
-Session and terminal creation generally follows this path:
+创建会话和终端的典型路径：
 
 ```text
-CLI, Web UI, or MCP client
-  -> FastAPI route
-  -> session/terminal service
-  -> terminal backend
-  -> provider adapter
-  -> provider CLI process
+命令行、Web 界面或 MCP 客户端
+  -> FastAPI 路由
+  -> 会话 / 终端服务
+  -> 终端后端
+  -> 编程助手适配器
+  -> 编程助手命令行进程
 ```
 
-The terminal backend owns terminal lifecycle and PTY interaction. The provider
-adapter owns provider-specific launch commands, initialization, status
-detection, input handling, and exit behavior. Keep those responsibilities
-separate when adding a backend or provider.
+终端生命周期与 PTY 交互归终端后端；启动命令、初始化、状态识别、输入处理与退出行为归编程助手适配器。新增后端或新增助手时，这两层职责不要混。
 
-## Providers and terminal backends
+## 编程助手与终端后端
 
-Provider classes under `providers/` adapt supported coding CLIs to a common
-interface in `providers/base.py`; `providers/manager.py` creates and tracks
-instances. Public provider selection is modeled in
-`models/provider.py`. The mock adapter is credentials-free test infrastructure,
-not a public provider recommendation.
+`providers/` 下的适配器把各家编程助手收敛到 `providers/base.py` 的同一套接口，`providers/manager.py` 负责创建与跟踪实例，对外可选值定义在 `models/provider.py`。mock 适配器只是测试用的免凭据实现，不是推荐给用户的助手。
 
-Terminal mechanics are abstracted by `backends/base.py` and selected through
-`backends/factory.py` and `backends/registry.py`. The tmux implementation uses
-`clients/tmux.py`; the herdr implementation integrates its own terminal
-backend. Provider logic should not assume a concrete backend when the base
-contract supplies the operation.
+终端机制由 `backends/base.py` 抽象，用 `backends/factory.py` 与 `backends/registry.py` 选择具体实现。本项目的终端后端只有 herdr-core，不自建 PTY。适配器不要假设具体后端，需要什么就调基类给出的操作。
 
-## Persistence and event flow
+## 持久化与事件流
 
-`clients/database.py` owns SQLite access for sessions, terminals, inbox
-messages, and related state. Paths and defaults are centralized in
-`constants.py`; unified runtime configuration is resolved by
-`services/config_service.py` and `services/settings_service.py`.
-`services/keep_service.py` manages `kept_terminals` marks and the once-a-minute
-reaper for finished children.
+`clients/database.py` 负责会话、终端、收件箱消息等状态的 SQLite 访问，路径与默认值集中在 `constants.py`，统一配置由 `services/config_service.py` 与 `services/settings_service.py` 解析。
 
-Terminal output and status changes flow through services such as
-`fifo_reader.py`, `status_monitor.py`, `event_bus.py`, `sse_bus.py`, and
-`inbox_service.py`. Inbox delivery combines immediate delivery with
-event-driven and reconciliation paths. Focused behavior is documented in
-[Event-Driven Architecture](docs/event-driven-architecture.md) and
-[Inbox Delivery](docs/inbox-delivery.md).
+终端输出与状态变化经过 `fifo_reader.py`、`status_monitor.py`、`event_bus.py`、`sse_bus.py`、`inbox_service.py` 等服务流转。收件箱投递把即时投递、事件驱动与对账兜底结合起来，细节见 [docs/upstream/](docs/upstream/)。
 
-Workflow specifications and runs are handled by the workflow services and the
-separate `src/cao_workflow/` package. Scheduled flows are handled by
-`services/flow_service.py`. Memory, archive, wiki, and graph modules own their
-respective persistence and projection behavior.
+工作流规格与运行由工作流服务和独立的 `src/museloop_workflow/` 包处理，定时任务由 `services/flow_service.py` 处理。
 
-## Plugins, security, and telemetry
+## 插件、安全与遥测
 
-`plugins/base.py` and `plugins/events.py` define the extension contract;
-`plugins/registry.py` discovers entry points from the `cao.plugins` group.
-Built-in integrations live under `plugins/builtin/`. See
-[Event Plugins](docs/plugins.md) before changing hook behavior.
+`plugins/base.py` 与 `plugins/events.py` 定义扩展契约，`plugins/registry.py` 从 `museloop.plugins` 入口组发现插件，内置实现在 `plugins/builtin/`。改 hook 行为前先读 [docs/规格-v1.md](docs/规格-v1.md)。
 
-Authentication and authorization helpers live under `security/`, while
-network allowlists and server defaults are defined through configuration and
-constants consumed by the API. Public deployment guidance belongs in
-[SECURITY.md](SECURITY.md) and [Configuration](docs/configuration.md).
+鉴权与授权辅助在 `security/`，网络白名单与服务默认值由配置和常量约束，对外部署注意事项写在 [SECURITY.md](SECURITY.md)。
 
-Telemetry is optional and isolated under `telemetry/`. The base package remains
-usable without OpenTelemetry extras; exporters and deployment guidance are in
-[OpenTelemetry Collector Deployment](docs/otel-deployment.md).
+遥测是可选能力，隔离在 `telemetry/` 下：不装 OpenTelemetry 相关依赖时基础功能照常可用。
 
-## Frontend and build components
+## 前端与构建
 
-`web/` contains the browser UI source, tests, and Vite build. Built assets are
-packaged for `cao-server`; operators do not need a frontend toolchain for a
-normal installation. See [web/README.md](web/README.md) for development.
+`web/` 是浏览器界面的源码、测试与 Vite 构建，构建产物打进 `museloop-server` 的分发包。开发方式见 [web/README.md](web/README.md)。
 
-`cao_mcp_apps/` contains the MCP App views and their build. Python resources
-under `ext_apps/` and `plugins/builtin/mcp_apps.py` connect those assets to the
-MCP surface. See [MCP Apps](docs/mcp-apps.md) and
-[cao_mcp_apps/README.md](cao_mcp_apps/README.md).
+打包、控制台脚本、可选依赖、包内文件与插件入口都由 `pyproject.toml` 决定。
 
-Packaging, console scripts, optional dependencies, package inclusion, and
-plugin entry points are controlled by `pyproject.toml`.
+## 文档维护约定
 
-## Documentation maintenance
+各专题文档是自己主题的唯一权威，其它地方只写摘要并链接过去，不要重复同一份契约：
 
-Focused documents are canonical for their subject; summaries should link to
-them instead of duplicating detailed contracts. In particular:
+- 首次运行与顶层导航写在 `README.md`。
+- 架构、目录职责与服务流写在 `CODEBASE.md`。
+- 命令行与接口清单写在 `docs/规格-接口.md`。
+- 数据表清单写在 `docs/规格-数据表.md`。
 
-- First-run sequence and top-level navigation belong in `README.md`.
-- Architecture, package ownership, and service flow belong in `CODEBASE.md`.
-- Control-plane selection belongs in `docs/control-planes.md`.
-- Profile fields and provider precedence belong in `docs/agent-profile.md`.
-- HTTP route-family orientation and the PTY WebSocket contract belong in
-  `docs/api.md`.
+改动公开命令、编程助手、配置档字段或接口族时，同一笔改动里要同步更新对应权威文档和相关链接。技术结论要对着命令行帮助、schema、源码或包元数据核过再写；本地路径与锚点在合并前要验证。
 
-Any change to public commands, providers, profile fields, API route families,
-or Markdown headings must update the relevant canonical document and every
-affected link in the same change. Verify technical claims against CLI help,
-schemas, source, or package metadata, and validate local paths and fragments
-before merging.
-
-Use [DEVELOPMENT.md](DEVELOPMENT.md) for repository setup and required test
-commands.
+仓库搭建与必跑的测试命令见 [DEVELOPMENT.md](DEVELOPMENT.md)。

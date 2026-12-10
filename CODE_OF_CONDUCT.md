@@ -1,4 +1,9 @@
-## Code of Conduct
-This project has adopted the [Amazon Open Source Code of Conduct](https://aws.github.io/code-of-conduct).
-For more information see the [Code of Conduct FAQ](https://aws.github.io/code-of-conduct-faq) or contact
-opensource-codeofconduct@amazon.com with any additional questions or comments.
+# 行为准则
+
+本项目要求协作过程保持专业与克制：讨论对事不对人，不接受人身攻击、骚扰、歧视性言论和任何形式的公开私人信息。
+
+- 提问、评审、争论都以可验证的事实为依据；不同意就给理由和证据。
+- 不因为经验、身份、语言或背景差异而降低对他人的基本尊重。
+- 维护者有权删除不当内容，并在反复违规时拒绝继续参与。
+
+发现违规行为请通过仓库 Issue 或 [SECURITY.md](SECURITY.md) 中的联系方式告知维护者，说明时间、位置和经过，不要在公开讨论区扩散他人隐私。
