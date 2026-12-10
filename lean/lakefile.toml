@@ -1,0 +1,11 @@
+name = "museloop"
+version = "0.1.0"
+defaultTargets = ["Museloop", "check"]
+
+[[lean_lib]]
+name = "Museloop"
+globs = ["Museloop.+"]
+
+[[lean_exe]]
+name = "check"
+root = "Museloop.Check"
