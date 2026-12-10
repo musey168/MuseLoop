@@ -114,6 +114,7 @@ def main():
     # 无阻塞的票（可立即开工）
     print("可立即开工:", [t[0] for t in 票 if not t[2]])
     查文件域冲突()
+    查目录归属()
 
 
 # 文件域 = 这张票独占的文件或目录。
@@ -128,7 +129,7 @@ def main():
             "src/museloop/paths.py", "src/museloop/config.py",
             "src/museloop/cli/main.py", "src/museloop/cli/admin.py", "src/museloop/cli/config.py",
             "src/museloop/adapters/config/"],
-    "T04": ["src/museloop/cli/（main.py 除外）", "src/museloop/api/app.py", "src/museloop/api/routers/",
+    "T04": ["src/museloop/cli/", "src/museloop/api/app.py", "src/museloop/api/routers/",
             "src/museloop/api/sse.py", "web/src/app/"],
     "T05": ["src/museloop/adapters/herdr/", "src/museloop/cli/session.py", "src/museloop/cli/terminal.py",
             "tests/contract/herdr/"],
@@ -170,14 +171,46 @@ def 查文件域冲突():
         for b in 编号表[i + 1:]:
             for pa in 文件域[a]:
                 for pb in 文件域[b]:
-                    if pa.startswith(pb) or pb.startswith(pa):
-                        冲突.append((a, b, pa, pb))
+                    if not (pa.startswith(pb) or pb.startswith(pa)):
+                        continue
+                    # 目录被拆成目录 + 其下的文件时不算冲突：
+                    # 「A/ 归甲，A/x.py 归乙」是合法的分工，目录本身只被甲碰过。
+                    if pa.endswith("/") and pb.startswith(pa) and pb != pa:
+                        continue
+                    if pb.endswith("/") and pa.startswith(pb) and pa != pb:
+                        continue
+                    冲突.append((a, b, pa, pb))
     if 冲突:
         print("文件域冲突:")
         for a, b, pa, pb in 冲突:
             print(f"  {a} ⟷ {b}：{pa} 与 {pb}")
     else:
         print("文件域自检通过")
+    return 冲突
+
+
+def 查目录归属():
+    """同一个目录不能被两张票同时声明为「整目录归我」。
+
+    上一条的例外允许「A/ 归甲、A/x.py 归乙」，但如果甲乙两票都声明了整目录，
+    例外会把它放过。所以这里单独查一遍整目录的重叠。
+    """
+    冲突 = []
+    编号表 = list(文件域)
+    for i, a in enumerate(编号表):
+        for b in 编号表[i + 1:]:
+            整目录 = {p for p in 文件域[a] if p.endswith("/")}
+            整目录 |= {p for p in 文件域[b] if p.endswith("/")}
+            for pa in 整目录:
+                for pb in 整目录:
+                    if pa == pb and pa in 文件域[a] and pa in 文件域[b]:
+                        冲突.append((a, b, pa, pa))
+    if 冲突:
+        print("整目录被多票声明:")
+        for a, b, pa, _ in 冲突:
+            print(f"  {a} ⟷ {b}：{pa}")
+    else:
+        print("整目录归属自检通过")
     return 冲突
 
 
