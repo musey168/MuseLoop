@@ -8,32 +8,32 @@ import { FALLBACK_PROVIDERS } from '../components/AgentPanel'
 describe('StatusBadge', () => {
   it('renders idle status', () => {
     render(<StatusBadge status="idle" />)
-    expect(screen.getByText('Idle')).toBeInTheDocument()
+    expect(screen.getByText('空闲')).toBeInTheDocument()
   })
 
   it('renders processing status', () => {
     render(<StatusBadge status="processing" />)
-    expect(screen.getByText('Processing')).toBeInTheDocument()
+    expect(screen.getByText('处理中')).toBeInTheDocument()
   })
 
   it('renders completed status', () => {
     render(<StatusBadge status="completed" />)
-    expect(screen.getByText('Completed')).toBeInTheDocument()
+    expect(screen.getByText('已完成')).toBeInTheDocument()
   })
 
   it('renders error status', () => {
     render(<StatusBadge status="error" />)
-    expect(screen.getByText('Error')).toBeInTheDocument()
+    expect(screen.getByText('错误')).toBeInTheDocument()
   })
 
   it('renders waiting_user_answer status', () => {
     render(<StatusBadge status="waiting_user_answer" />)
-    expect(screen.getByText('Awaiting Input')).toBeInTheDocument()
+    expect(screen.getByText('等待输入')).toBeInTheDocument()
   })
 
   it('renders null status as unknown', () => {
     render(<StatusBadge status={null} />)
-    expect(screen.getByText('Unknown')).toBeInTheDocument()
+    expect(screen.getByText('未知')).toBeInTheDocument()
   })
 })
 

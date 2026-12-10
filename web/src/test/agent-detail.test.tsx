@@ -91,7 +91,7 @@ describe('AgentDetail', () => {
     await settle()
     expect(screen.getByRole('heading', { name: 'reviewer' })).toBeInTheDocument()
     expect(screen.getByText(/cao-demo-alpha/)).toBeInTheDocument()
-    expect(screen.getByText('Awaiting Input')).toBeInTheDocument()
+    expect(screen.getByText('等待输入')).toBeInTheDocument()
   })
 
   it('shows the latest output and an answer bar while the agent waits', async () => {
