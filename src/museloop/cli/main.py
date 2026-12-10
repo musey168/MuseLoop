@@ -314,6 +314,8 @@ def _mount_extra_commands(app: typer.Typer) -> None:
     for module_name, command_name in (
         ("museloop.cli.feature", "feature"),
         ("museloop.cli.verify", "verify"),
+        ("museloop.cli.provider", "provider"),
+        ("museloop.cli.agent", "agent"),
     ):
         try:
             module = __import__(module_name, fromlist=["app"])
