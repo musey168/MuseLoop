@@ -1,0 +1,29 @@
+# OS
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+dist/
+build/
+
+# Node
+node_modules/
+npm-debug.log*
+.npm/
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+
+# Local state
+.museloop/
+*.sqlite
+*.sqlite3
+
+# Editors
+.idea/
+.vscode/
