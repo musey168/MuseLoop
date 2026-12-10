@@ -1,0 +1,5 @@
+编号: P0-095
+需求: 功能注册表：一条功能 = 需求 + 验收命令 + 状态
+验收命令: '{python} -m pytest tests/unit/test_registry.py tests/unit/test_generator.py tests/unit/test_check.py -q'
+批次: 第一批
+依赖: []

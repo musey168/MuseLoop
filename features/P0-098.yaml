@@ -1,0 +1,5 @@
+编号: P0-098
+需求: 验收状态回写：跑完自动更新功能总览页
+验收命令: '{python} -m pytest tests/integration/test_service_db.py tests/integration/test_cli_e2e.py -q'
+批次: 第一批
+依赖: []

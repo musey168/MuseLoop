@@ -1,0 +1,5 @@
+编号: P0-091
+需求: Python 测试主工作流
+验收命令: '{python} -m pytest tests/unit/test_shards.py tests/integration/test_test_workflow.py -q'
+批次: 第一批
+依赖: []

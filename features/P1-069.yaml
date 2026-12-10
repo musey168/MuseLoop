@@ -1,0 +1,5 @@
+编号: P1-069
+需求: 继承宿主 codex 的配置与 hook：museloop 不改写 codex 已有的记忆接入等设置，它起的会话与直接开 codex 行为一致
+验收命令: '{python} -c "import sys; print(''功能 P1-069 还没登记真实验收命令''); sys.exit(1)"'
+批次: 第二批
+依赖: []
