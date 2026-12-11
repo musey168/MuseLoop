@@ -43,5 +43,5 @@ it('keeps the bottom bar usable while Add Agent is open and after deselecting th
   await waitFor(() => expect(useStore.getState().activeSessionDetail).toBeNull())
   expect(bar).not.toHaveAttribute('inert')
   fireEvent.click(screen.getByRole('button', { name: '收件箱' }))
-  expect(window.location.hash).toBe('新建智能体')
+  expect(window.location.hash).toBe('#/inbox')
 })

@@ -203,7 +203,7 @@ function plainTarget(step: WorkflowSpecStep): string | null {
 function decisionOf(step: WorkflowSpecStep, raw: WorkflowSpecNextCase[]): FlowDecision {
   const cases: FlowCase[] = raw.map(entry => {
     const condition = readCondition(entry.when)
-    if (!condition) return { condition: null, target: caseTarget(entry, true), label: 'otherwise' }
+    if (!condition) return { condition: null, target: caseTarget(entry, true), label: '否则分支' }
     return { condition, target: caseTarget(entry, false), label: conditionWords(condition) }
   })
   const fields: string[] = []
@@ -309,7 +309,7 @@ export function buildFlow(steps: WorkflowSpecStep[] | null | undefined): FlowMod
       kind: 'step',
       id: step.id,
       guard,
-      guardLabel: guard ? `if ${conditionWords(guard)}` : null,
+      guardLabel: guard ? `当 ${conditionWords(guard)} 时` : null,
     })
     const raw = nextCases(step)
     if (raw) {

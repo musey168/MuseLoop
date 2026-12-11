@@ -35,7 +35,7 @@ for (const view of ['Home', 'Agents']) {
         render(view === 'Home'
           ? <DashboardHome onNavigate={vi.fn()} onOpenAgent={withOpenAgent ? vi.fn() : undefined} />
           : <AgentPanel />)
-        await screen.findByText('首页')
+        await screen.findByText('Original responsibility')
         if (ephemeral === true) {
           expect(screen.getByText('临时')).toBeInTheDocument()
         } else {
@@ -48,18 +48,18 @@ for (const view of ['Home', 'Agents']) {
     it('opts into waiting refusal and directs the user to open the agent', async () => {
       const send = vi.spyOn(api, 'sendInput').mockRejectedValue(Object.assign(new Error('waiting'), { status: 409, kind: 'terminal_waiting_for_answer' }))
       render(view === 'Home' ? <DashboardHome onNavigate={vi.fn()} /> : <AgentPanel />)
-      await screen.findByText('首页')
-      fireEvent.click(screen.getByText('给智能体发消息…'))
-      fireEvent.change(screen.getByPlaceholderText('输入消息…'), { target: { value: '3' } })
-      fireEvent.keyDown(screen.getByPlaceholderText('输入消息…'), { key: 'Enter' })
+      await screen.findByText('Original responsibility')
+      fireEvent.click(screen.getByText(view === 'Home' ? '发消息给智能体...' : '给智能体发消息…'))
+      fireEvent.change(screen.getByPlaceholderText('输入消息...'), { target: { value: '3' } })
+      fireEvent.keyDown(screen.getByPlaceholderText('输入消息...'), { key: 'Enter' })
       await waitFor(() => expect(send).toHaveBeenCalledWith('abcd1234', '3', true))
-      expect(useStore.getState().snackbar?.message).toContain('open it to answer')
+      expect(useStore.getState().snackbar?.message).toContain('智能体正在等待回答')
     })
   })
   describe(`${view} descriptions`, () => {
     it('renders, saves, clears and revalidates the confirmed value', async () => {
       render(view === 'Home' ? <DashboardHome onNavigate={vi.fn()} /> : <AgentPanel />)
-      await screen.findByText('首页')
+      await screen.findByText('Original responsibility')
       fireEvent.click(screen.getByRole('button', { name: '编辑智能体说明' }))
       fireEvent.change(screen.getByRole('textbox'), { target: { value: 'New responsibility' } })
       fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
@@ -77,7 +77,7 @@ for (const view of ['Home', 'Agents']) {
     it('preserves a draft across the five second poll', async () => {
       vi.useFakeTimers()
       await act(async () => { render(view === 'Home' ? <DashboardHome onNavigate={vi.fn()} /> : <AgentPanel />) })
-      expect(screen.getByText('首页')).toBeInTheDocument()
+      expect(screen.getByText('Original responsibility')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: '编辑智能体说明' }))
       fireEvent.change(screen.getByRole('textbox'), { target: { value: 'My draft' } })
       detail = { ...detail, terminals: detail.terminals.map(t => ({ ...t, description: 'Other operator edit' })) }

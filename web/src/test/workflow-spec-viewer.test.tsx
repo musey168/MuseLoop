@@ -90,7 +90,7 @@ describe('WorkflowSpecViewer', () => {
     await waitFor(() => expect(getSpec).toHaveBeenCalledTimes(1))
     fireEvent.click(view)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Loading workflow spec…')
+    expect(screen.getByRole('status')).toHaveTextContent('正在读取工作流定义…')
     resolveSpec(SPEC)
     expect(await screen.findByTestId('spec-code-scroll')).toBeInTheDocument()
   })
@@ -179,7 +179,7 @@ describe('WorkflowSpecViewer', () => {
       expect(row).toContainElement(screen.getByTestId(`spec-line-number-${lineNumber}`))
       expect(row).toContainElement(screen.getByTestId(`spec-line-code-${lineNumber}`))
     }
-    fireEvent.click(screen.getByRole('button', { name: /line 2.*demo-rule/i }))
+    fireEvent.click(screen.getByRole('button', { name: /第 2 行.*demo-rule/ }))
     expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
     expect(screen.getByTestId('spec-line-2').className).toContain('bg-amber-500/10')
     expect(screen.getByTestId('spec-line-1').className).not.toContain('bg-amber-500/10')
@@ -187,7 +187,7 @@ describe('WorkflowSpecViewer', () => {
 
   it('clamps an out-of-range finding line to the available source', () => {
     renderViewer({ ...SPEC, findings: [{ line: 99, severity: 'warning', rule_id: 'demo-rule', message: 'Check this call' }] })
-    fireEvent.click(screen.getByRole('button', { name: /line 99.*demo-rule/i }))
+    fireEvent.click(screen.getByRole('button', { name: /第 99 行.*demo-rule/ }))
     expect(screen.getByTestId('spec-line-3').className).toContain('bg-amber-500/10')
   })
 

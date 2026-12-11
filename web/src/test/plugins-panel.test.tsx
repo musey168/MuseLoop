@@ -66,7 +66,7 @@ describe('PluginsPanel', () => {
       render(<PluginsPanel />)
 
       expect(await screen.findByText('demo')).toBeInTheDocument()
-      expect(screen.getByText(/skills: alpha/)).toBeInTheDocument()
+      expect(screen.getByText(/技能：alpha/)).toBeInTheDocument()
     })
 
     it('states the untrusted-content warning', async () => {
@@ -84,7 +84,7 @@ describe('PluginsPanel', () => {
 
       expect(await screen.findByText(/projection.preexisting_collision/)).toBeInTheDocument()
       expect(screen.getByText('skipped')).toBeInTheDocument()
-      expect(screen.getByText(/not projected: beta/)).toBeInTheDocument()
+      expect(screen.getByText(/未投影：beta/)).toBeInTheDocument()
     })
 
     it('shows an empty state when nothing is installed', async () => {
@@ -185,7 +185,7 @@ describe('PluginsPanel', () => {
       const uninstall = vi.spyOn(api, 'uninstallPlugin').mockResolvedValue({} as never)
 
       render(<PluginsPanel />)
-      fireEvent.click(await screen.findByRole('button', { name: '取消' }))
+      fireEvent.click(await screen.findByRole('button', { name: '删除 demo' }))
 
       // The dialog is open and nothing has been deleted.
       expect(await screen.findByRole('dialog')).toBeInTheDocument()
@@ -197,12 +197,12 @@ describe('PluginsPanel', () => {
       vi.spyOn(api, 'uninstallPlugin').mockResolvedValue({} as never)
 
       render(<PluginsPanel />)
-      fireEvent.click(await screen.findByRole('button', { name: '取消' }))
+      fireEvent.click(await screen.findByRole('button', { name: '删除 demo' }))
 
       const dialog = await screen.findByRole('dialog')
       expect(dialog).toHaveTextContent('museloop-live')
       expect(dialog).toHaveTextContent('abcd1234')
-      expect(dialog).toHaveTextContent('工作节点')
+      expect(dialog).toHaveTextContent('worker')
       expect(dialog).toHaveTextContent('alpha')
     })
 
@@ -211,8 +211,8 @@ describe('PluginsPanel', () => {
       const uninstall = vi.spyOn(api, 'uninstallPlugin').mockResolvedValue({} as never)
 
       render(<PluginsPanel />)
-      fireEvent.click(await screen.findByRole('button', { name: '取消' }))
-      fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
+      fireEvent.click(await screen.findByRole('button', { name: '删除 demo' }))
+      fireEvent.click(await screen.findByRole('button', { name: '移除' }))
 
       await waitFor(() => expect(uninstall).toHaveBeenCalledWith('demo', false))
     })
@@ -222,7 +222,7 @@ describe('PluginsPanel', () => {
       const uninstall = vi.spyOn(api, 'uninstallPlugin').mockResolvedValue({} as never)
 
       render(<PluginsPanel />)
-      fireEvent.click(await screen.findByRole('button', { name: '取消' }))
+      fireEvent.click(await screen.findByRole('button', { name: '删除 demo' }))
       fireEvent.click(await screen.findByRole('button', { name: '取消' }))
 
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -234,10 +234,10 @@ describe('PluginsPanel', () => {
       const uninstall = vi.spyOn(api, 'uninstallPlugin').mockResolvedValue({} as never)
 
       render(<PluginsPanel />)
-      fireEvent.click(await screen.findByRole('button', { name: '取消' }))
+      fireEvent.click(await screen.findByRole('button', { name: '删除 demo' }))
 
       const dialog = await screen.findByRole('dialog')
-      expect(dialog).toHaveTextContent(/No live session references/i)
+      expect(dialog).toHaveTextContent('没有活跃会话引用此插件提供的技能。')
       expect(uninstall).not.toHaveBeenCalled()
     })
 
@@ -246,9 +246,9 @@ describe('PluginsPanel', () => {
       const uninstall = vi.spyOn(api, 'uninstallPlugin').mockResolvedValue({} as never)
 
       render(<PluginsPanel />)
-      fireEvent.click(await screen.findByRole('button', { name: '取消' }))
+      fireEvent.click(await screen.findByRole('button', { name: '删除 demo' }))
       fireEvent.click(await screen.findByRole('checkbox'))
-      fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
+      fireEvent.click(await screen.findByRole('button', { name: '移除' }))
 
       await waitFor(() => expect(uninstall).toHaveBeenCalledWith('demo', true))
     })

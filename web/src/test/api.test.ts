@@ -78,7 +78,7 @@ describe('API wrapper', () => {
         return JSON.stringify({ id: 'abcd1234', description: 'New' })
       },
     }))
-    await expect(api.getSession('museloop-demo')).rejects.toThrow('新建')
+    await expect(api.getSession('museloop-demo')).rejects.toThrow('会话说明持续变化')
     expect(mockFetch.mock.calls.filter(([url]) => url === '/sessions/museloop-demo')).toHaveLength(3)
   })
 
@@ -323,7 +323,7 @@ describe('API wrapper', () => {
     mockResponse({ success: false })
     await expect(api.deleteTerminal('t1')).rejects.toMatchObject({
       status: 409,
-      message: 'Terminal cleanup is pending; retry delete',
+      message: '终端清理进行中，请稍后重试删除',
     })
   })
 

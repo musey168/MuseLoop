@@ -332,7 +332,7 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
                   data-testid="step-terminal-updated"
                   title={screen?.captured_at ? `抓取于 ${screen.captured_at}` : undefined}
                 >
-                  · updated {updatedSeconds} s ago
+                  · {updatedSeconds} 秒前更新
                 </span>
               )}
             </span>
@@ -394,7 +394,7 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
             data-testid="step-terminal-updated"
             title={screen?.captured_at ? `抓取于 ${screen.captured_at}` : undefined}
           >
-            Updated {updatedSeconds} s ago
+            {updatedSeconds} 秒前更新
           </span>
         )}
         {mode === 'transcript' && transcript.kind === 'ready' && <span className="text-gray-400">已保存记录</span>}

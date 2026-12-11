@@ -8,22 +8,22 @@ import { FALLBACK_PROVIDERS } from '../components/AgentPanel'
 describe('StatusBadge', () => {
   it('renders idle status', () => {
     render(<StatusBadge status="idle" />)
-    expect(screen.getByText('Idle')).toBeInTheDocument()
+    expect(screen.getByText('空闲')).toBeInTheDocument()
   })
 
   it('renders processing status', () => {
     render(<StatusBadge status="processing" />)
-    expect(screen.getByText('Processing')).toBeInTheDocument()
+    expect(screen.getByText('处理中')).toBeInTheDocument()
   })
 
   it('renders completed status', () => {
     render(<StatusBadge status="completed" />)
-    expect(screen.getByText('Completed')).toBeInTheDocument()
+    expect(screen.getByText('已完成')).toBeInTheDocument()
   })
 
   it('renders error status', () => {
     render(<StatusBadge status="error" />)
-    expect(screen.getByText('Error')).toBeInTheDocument()
+    expect(screen.getByText('错误')).toBeInTheDocument()
   })
 
   it('renders waiting_user_answer status', () => {
@@ -33,7 +33,7 @@ describe('StatusBadge', () => {
 
   it('renders null status as unknown', () => {
     render(<StatusBadge status={null} />)
-    expect(screen.getByText('Unknown')).toBeInTheDocument()
+    expect(screen.getByText('未知')).toBeInTheDocument()
   })
 })
 
@@ -53,7 +53,7 @@ describe('ErrorBoundary', () => {
         <ThrowingComponent />
       </ErrorBoundary>
     )
-    expect(screen.getByText(/something went wrong/i)).toBeInTheDocument()
+    expect(screen.getByText('出了点问题')).toBeInTheDocument()
   })
 
   it('renders children when no error', () => {
@@ -141,8 +141,8 @@ describe('ConfirmModal', () => {
       />
     )
     expect(screen.getByText('Name')).toBeInTheDocument()
-    expect(screen.getByText('名称')).toBeInTheDocument()
-    expect(screen.getByText('调度')).toBeInTheDocument()
+    expect(screen.getByText('Name')).toBeInTheDocument()
+    expect(screen.getByText('Schedule')).toBeInTheDocument()
   })
 
   it('shows loading state', () => {
@@ -166,7 +166,7 @@ describe('ConfirmModal', () => {
 
 describe('FALLBACK_PROVIDERS', () => {
   it('includes opencode_cli', () => {
-    expect(FALLBACK_PROVIDERS).toContain('本地')
+    expect(FALLBACK_PROVIDERS).toContain('opencode_cli')
   })
 
   it('includes all known providers', () => {
@@ -199,7 +199,7 @@ describe('FALLBACK_PROVIDERS', () => {
     const noProviders: any[] = []
     const effective = noProviders.length > 0 ? noProviders : FALLBACK_PROVIDERS.map(n => ({ name: n, binary: '', installed: true }))
     const names = effective.map(p => p.name)
-    expect(names).toContain('本地')
+    expect(names).toContain('opencode_cli')
     expect(names).toContain('grok_cli')
   })
 })

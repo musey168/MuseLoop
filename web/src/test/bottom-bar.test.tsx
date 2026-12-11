@@ -19,13 +19,13 @@ describe('BottomBar', () => {
     fireEvent.click(screen.getByRole('button', { name: '收件箱' }))
     fireEvent.click(screen.getByRole('button', { name: '新建智能体' }))
     fireEvent.click(screen.getByRole('button', { name: '更多' }))
-    expect(onNavigate.mock.calls.map(c => c[0])).toEqual(['首页', '收件箱', '新建', '更多'])
+    expect(onNavigate.mock.calls.map(c => c[0])).toEqual(['home', 'inbox', 'new', 'more'])
   })
 
   it('marks only the active item as the current page', () => {
     render(<BottomBar active="inbox" locked={false} onNavigate={() => {}} />)
     expect(screen.getByRole('button', { name: '收件箱' })).toHaveAttribute('aria-current', 'page')
-    for (const name of ['Agents', 'New agent', 'More']) {
+    for (const name of ['智能体', '新建智能体', '更多']) {
       expect(screen.getByRole('button', { name })).not.toHaveAttribute('aria-current')
     }
   })
@@ -34,7 +34,7 @@ describe('BottomBar', () => {
     const onNavigate = vi.fn()
     render(<BottomBar active="overview" locked onNavigate={onNavigate} />)
     const more = screen.getByRole('button', { name: '更多' })
-    expect(more).toHaveAttribute('请先完成或取消当前正在进行的保存', 'true')
+    expect(more).toHaveAttribute('aria-disabled', 'true')
     expect(more).toHaveAttribute('title', '请先完成或取消当前正在进行的保存')
     fireEvent.click(more)
     expect(onNavigate).not.toHaveBeenCalled()

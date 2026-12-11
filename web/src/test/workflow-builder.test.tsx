@@ -71,7 +71,7 @@ describe('workflow authoring client methods', () => {
     expect(url).toBe('/workflows')
     expect(opts.method).toBe('POST')
     expect(opts.headers['Content-Type']).toBe('application/json')
-    expect(JSON.parse(opts.body)).toEqual({ name: 'wf', source: '"名称": "wf"\n', tier: 'yaml' })
+    expect(JSON.parse(opts.body)).toEqual({ name: 'wf', source: '"name": "wf"\n', tier: 'yaml' })
   })
 
   it('updateWorkflow PUTs source, expected_hash and tier to the encoded name', async () => {
@@ -151,11 +151,11 @@ describe('StepEditor', () => {
     await searchAndPick(1, 'reviewer')
     expect(await screen.findByText('该配置档案没有指定 provider，请选择一个。')).toBeInTheDocument()
     const select = screen.getByLabelText('步骤 1 的提供方') as HTMLSelectElement
-    expect([...select.options].map(o => o.textContent)).toEqual(['请选择提供方', 'claude_code', 'kiro_cli (not installed)'])
-    expect(screen.getByText('Pick a provider.')).toBeInTheDocument()
+    expect([...select.options].map(o => o.textContent)).toEqual(['请选择提供方', 'claude_code', 'kiro_cli（未安装）'])
+    expect(screen.getByText('请选择 Provider。')).toBeInTheDocument()
     fireEvent.change(select, { target: { value: 'claude_code' } })
     expect(current().provider).toBe('claude_code')
-    expect(screen.queryByText('Pick a provider.')).toBeNull()
+    expect(screen.queryByText('请选择 Provider。')).toBeNull()
   })
 
   it('drops a late profile read once a newer profile is picked', async () => {
@@ -176,7 +176,7 @@ describe('StepEditor', () => {
 
   it('offers three call types and marks assign and send_message as not built yet', () => {
     render(<StepHarness />)
-    const call = screen.getByLabelText('创建工作流') as HTMLSelectElement
+    const call = screen.getByLabelText('步骤 1 的调用类型') as HTMLSelectElement
     expect([...call.options].map(o => o.textContent)).toEqual(['handoff', 'assign（尚未实现）', 'send_message（尚未实现）'])
     expect(call.value).toBe('handoff')
     expect(screen.queryByTestId('step-1-reserved')).toBeNull()
@@ -190,20 +190,20 @@ describe('StepEditor', () => {
   it('edits params as rows, with inline errors', () => {
     render(<StepHarness />)
     fireEvent.click(screen.getByRole('button', { name: /添加参数/ }))
-    const key1 = screen.getByLabelText('创建工作流')
+    const key1 = screen.getByLabelText('步骤 1 第 1 个参数的名称')
     fireEvent.change(key1, { target: { value: '1bad' } })
-    expect(screen.getByText(/Start with a letter/)).toBeInTheDocument()
+    expect(screen.getByText(/以字母开头/)).toBeInTheDocument()
     expect(key1).toHaveAttribute('aria-invalid', 'true')
     fireEvent.change(key1, { target: { value: 'aws-profile-name' } })
-    expect(screen.queryByText(/Start with a letter/)).toBeNull()
-    fireEvent.change(screen.getByLabelText('创建工作流'), { target: { value: 'x'.repeat(513) } })
-    expect(screen.getByText('参数值不能包含换行。')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('创建工作流'), { target: { value: 'beta' } })
+    expect(screen.queryByText(/以字母开头/)).toBeNull()
+    fireEvent.change(screen.getByLabelText('步骤 1 第 1 个参数的值'), { target: { value: 'x'.repeat(513) } })
+    expect(screen.getByText('参数值最多 512 个字符。')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('步骤 1 第 1 个参数的值'), { target: { value: 'beta' } })
 
     fireEvent.click(screen.getByRole('button', { name: /添加参数/ }))
-    fireEvent.change(screen.getByLabelText('读取配置档案失败，请选择一个 provider。'), { target: { value: 'aws-profile-name' } })
+    fireEvent.change(screen.getByLabelText('步骤 1 第 2 个参数的名称'), { target: { value: 'aws-profile-name' } })
     expect(screen.getByText('已有同名参数。')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '删除 step 1 param 2' }))
+    fireEvent.click(screen.getByRole('button', { name: '删除步骤 1 的第 2 个参数' }))
     expect(current().params).toEqual([{ key: 'aws-profile-name', value: 'beta' }])
     expect(screen.queryByText('已有同名参数。')).toBeNull()
   })
@@ -220,16 +220,16 @@ describe('StepEditor', () => {
     const create = vi.spyOn(api, 'createProfile').mockResolvedValue({ name: 'developer-beta', warnings: [] })
     vi.spyOn(api, 'getProfile').mockResolvedValue({ name: 'developer-beta', description: '', provider: 'claude_code' })
     render(<StepHarness initial={{ ...newStep('s'), agent: 'developer', provider: 'claude_code' }} />)
-    fireEvent.click(screen.getByRole('button', { name: '克隆配置档案' }))
+    fireEvent.click(screen.getByRole('button', { name: '克隆配置档案 developer' }))
     const dialog = await screen.findByRole('dialog', { name: '克隆配置档案' })
     await within(dialog).findByLabelText('配置档案来源')
     fireEvent.change(within(dialog).getByLabelText('新配置档案名称'), { target: { value: 'developer-beta' } })
     fireEvent.click(within(dialog).getByRole('button', { name: '创建副本' }))
-    await waitFor(() => expect(current().agent).toBe('克隆配置档案'))
-    expect(create.mock.calls[0][0]).toBe('克隆配置档案')
-    expect(create.mock.calls[0][1]).toContain('克隆配置档案')
+    await waitFor(() => expect(current().agent).toBe('developer-beta'))
+    expect(create.mock.calls[0][0]).toBe('developer-beta')
+    expect(create.mock.calls[0][1]).toContain('developer-beta')
     expect(screen.queryByRole('dialog', { name: '克隆配置档案' })).toBeNull()
-    expect(useStore.getState().snackbar).toMatchObject({ type: 'success', message: 'Cloned to developer-beta' })
+    expect(useStore.getState().snackbar).toMatchObject({ type: 'success', message: '已克隆到 developer-beta' })
   })
 })
 
@@ -273,9 +273,9 @@ describe('WorkflowBuilder: Clone from', () => {
   it('lists None and each stored YAML workflow by name, but no Python workflow', async () => {
     render(<WorkflowBuilder mode="create" onClose={() => {}} onSaved={() => {}} />)
     const select = await cloneFrom()
-    expect(within(select).getAllByRole('option').map(o => o.textContent)).toEqual(['None', 'demo', 'demo-copy'])
+    expect(within(select).getAllByRole('option').map(o => o.textContent)).toEqual(['无', 'demo', 'demo-copy'])
     expect(select).toHaveValue('')
-    expect(screen.getByText(/Only YAML workflows are listed/)).toBeInTheDocument()
+    expect(screen.getByText(/这里只列出 YAML 工作流/)).toBeInTheDocument()
   })
 
   it('fills a blank form from the copy under a free name, and saves it as a new workflow', async () => {
@@ -288,21 +288,21 @@ describe('WorkflowBuilder: Clone from', () => {
     render(<WorkflowBuilder mode="create" onClose={() => {}} onSaved={onSaved} />)
     fireEvent.change(await cloneFrom(), { target: { value: 'demo' } })
     // A blank form is replaced without asking.
-    expect(screen.queryByText(/This replaces everything in the form/)).toBeNull()
+    expect(screen.queryByText(/并覆盖表单里现有的全部内容/)).toBeNull()
     await waitFor(() => expect(screen.getByLabelText('工作流名称')).toHaveValue('demo-copy-2'))
     expect(api.getWorkflowSpec).toHaveBeenCalledWith('demo')
     expect(screen.getByLabelText('工作流描述')).toHaveValue('Demo check')
     expect(screen.getByLabelText('第 1 个工作流输入的名称')).toHaveValue('run_label')
-    expect(screen.getByLabelText('步骤 1 id')).toHaveValue('send')
-    expect(screen.getByLabelText('步骤 2 id')).toHaveValue('check')
-    expect(screen.getByText(/Cloned from demo\. Saving creates a new workflow and leaves demo unchanged\./)).toBeInTheDocument()
+    expect(screen.getByLabelText('步骤 1 的 ID')).toHaveValue('send')
+    expect(screen.getByLabelText('步骤 2 的 ID')).toHaveValue('check')
+    expect(screen.getByText(/克隆自 demo。保存会创建新工作流，demo 保持不变。/)).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: '克隆自' })).toHaveValue('demo')
 
     fireEvent.click(screen.getByRole('button', { name: '创建工作流' }))
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith('demo-copy-2', expect.objectContaining({ content_hash: 'h2' })))
     expect(create.mock.calls[0][0]).toBe('demo-copy-2')
-    expect(create.mock.calls[0][1]).toContain('"名称": "demo-copy-2"')
-    expect(create.mock.calls[0][1]).toContain('"名称": "demo-copy-2"')
+    expect(create.mock.calls[0][1]).toContain('"name": "demo-copy-2"')
+    expect(create.mock.calls[0][1]).toContain('"name": "demo-copy-2"')
     expect(create.mock.calls[0][2]).toBe('yaml')
     expect(update).not.toHaveBeenCalled()
   })
@@ -314,9 +314,9 @@ describe('WorkflowBuilder: Clone from', () => {
     fireEvent.change(screen.getByLabelText('工作流名称'), { target: { value: 'mine' } })
 
     fireEvent.change(select, { target: { value: 'demo' } })
-    expect(await screen.findByText(/This replaces everything in the form/)).toBeInTheDocument()
+    expect(await screen.findByText(/并覆盖表单里现有的全部内容/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '继续编辑' }))
-    expect(screen.queryByText(/This replaces everything in the form/)).toBeNull()
+    expect(screen.queryByText(/并覆盖表单里现有的全部内容/)).toBeNull()
     expect(screen.getByLabelText('工作流名称')).toHaveValue('mine')
     expect(select).toHaveValue('')
     expect(get).not.toHaveBeenCalled()
@@ -331,7 +331,7 @@ describe('WorkflowBuilder: Clone from', () => {
     fireEvent.click(screen.getByRole('button', { name: '替换' }))
     await waitFor(() => expect(screen.getByLabelText('工作流名称')).toHaveValue(''))
     expect(screen.getByLabelText('工作流描述')).toHaveValue('')
-    expect(screen.queryByLabelText('步骤 2 id')).toBeNull()
+    expect(screen.queryByLabelText('步骤 2 的 ID')).toBeNull()
     expect(select).toHaveValue('')
   })
 
@@ -339,8 +339,8 @@ describe('WorkflowBuilder: Clone from', () => {
     vi.spyOn(api, 'getWorkflowSpec').mockResolvedValue({ ...SPEC, mode: 'parallel' })
     render(<WorkflowBuilder mode="create" onClose={() => {}} onSaved={() => {}} />)
     fireEvent.change(await cloneFrom(), { target: { value: 'demo' } })
-    expect(await screen.findByText('保存修改')).toBeInTheDocument()
-    expect(screen.getByText(/demo uses fields the builder cannot edit, so it cannot be cloned here/)).toBeInTheDocument()
+    expect(await screen.findByText('创建工作流')).toBeInTheDocument()
+    expect(screen.getByText(/demo 用了构建器无法编辑的字段/)).toBeInTheDocument()
     expect(screen.getByLabelText('工作流名称')).toHaveValue('')
     expect(screen.getByRole('combobox', { name: '克隆自' })).toHaveValue('')
   })
@@ -349,7 +349,7 @@ describe('WorkflowBuilder: Clone from', () => {
     vi.spyOn(api, 'getWorkflowSpec').mockRejectedValue(apiError(404, "unknown workflow 'demo'"))
     render(<WorkflowBuilder mode="create" onClose={() => {}} onSaved={() => {}} />)
     fireEvent.change(await cloneFrom(), { target: { value: 'demo' } })
-    expect(await screen.findByText("Could not clone demo：unknown workflow 'demo'")).toBeInTheDocument()
+    expect(await screen.findByText("无法克隆 demo：unknown workflow 'demo'")).toBeInTheDocument()
     expect(screen.getByLabelText('工作流名称')).toHaveValue('')
   })
 
@@ -386,7 +386,7 @@ describe('WorkflowBuilder: an editable YAML, and Save validates first', () => {
     vi.spyOn(api, 'listWorkflows').mockResolvedValue([])
   })
 
-  const yamlBox = () => screen.getByLabelText('Workflow YAML') as HTMLTextAreaElement
+  const yamlBox = () => screen.getByLabelText('工作流 YAML') as HTMLTextAreaElement
   const HAND = [
     'name: hand-made',
     'description: Written by hand  # comments are kept as written',
@@ -412,7 +412,7 @@ describe('WorkflowBuilder: an editable YAML, and Save validates first', () => {
     fireEvent.change(screen.getByLabelText('步骤 1 的提示词'), { target: { value: 'Go.' } })
     fireEvent.click(screen.getByRole('button', { name: '创建工作流' }))
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith('my-wf', expect.anything()))
-    expect(calls).toEqual(['校验', 'create'])
+    expect(calls).toEqual(['validate', 'create'])
     expect(api.validateWorkflowSource).toHaveBeenCalledWith(yamlBox().value, 'yaml')
   })
 
@@ -424,7 +424,7 @@ describe('WorkflowBuilder: an editable YAML, and Save validates first', () => {
     fireEvent.change(yamlBox(), { target: { value: HAND } })
     fireEvent.click(screen.getByRole('button', { name: '创建工作流' }))
     expect(await screen.findByText('未保存：请先修正校验错误。')).toBeInTheDocument()
-    expect(screen.getByText(/unknown provider '创建工作流'/)).toBeInTheDocument()
+    expect(screen.getByText(/unknown provider 'nope'/)).toBeInTheDocument()
     expect(check).toHaveBeenCalledWith(HAND, 'yaml')
     expect(create).not.toHaveBeenCalled()
   })
@@ -436,7 +436,7 @@ describe('WorkflowBuilder: an editable YAML, and Save validates first', () => {
     await settle()
     fireEvent.change(yamlBox(), { target: { value: HAND } })
     fireEvent.click(screen.getByRole('button', { name: '创建工作流' }))
-    expect(await screen.findByText('Not saved：the workflow could not be validated. server busy')).toBeInTheDocument()
+    expect(await screen.findByText('未保存：工作流未通过校验。server busy')).toBeInTheDocument()
     expect(create).not.toHaveBeenCalled()
   })
 
@@ -452,12 +452,12 @@ describe('WorkflowBuilder: an editable YAML, and Save validates first', () => {
     expect(screen.getByTestId('yaml-edited')).toHaveTextContent('已手动编辑')
     expect(screen.getByRole('group', { name: '工作流表单' })).toBeDisabled()
     expect(screen.getByLabelText('工作流名称')).toBeDisabled()
-    expect(screen.getByTestId('flow-paused')).toHaveTextContent('创建工作流')
+    expect(screen.getByTestId('flow-paused')).toHaveTextContent('跟着表单一起暂停')
     // The form's own checks do not apply: in the form, step 1 still has no profile or prompt.
     fireEvent.click(screen.getByRole('button', { name: '创建工作流' }))
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith('hand-made', expect.anything()))
     expect(create).toHaveBeenCalledWith('hand-made', HAND, 'yaml')
-    expect(screen.queryByText(/problems? marked in the form/)).toBeNull()
+    expect(screen.queryByText(/先修好表单里标出的/)).toBeNull()
   })
 
   it('gives the form back when the YAML edits are discarded, after asking', async () => {
@@ -465,11 +465,11 @@ describe('WorkflowBuilder: an editable YAML, and Save validates first', () => {
     await settle()
     const generated = yamlBox().value
     fireEvent.change(yamlBox(), { target: { value: HAND } })
-    fireEvent.click(screen.getAllByRole('button', { name: 'Discard YAML edits' })[0])
+    fireEvent.click(screen.getAllByRole('button', { name: '放弃 YAML 修改' })[0])
     expect(await screen.findByText('放弃 YAML 编辑？')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '继续编辑' }))
     expect(yamlBox()).toHaveValue(HAND)
-    fireEvent.click(screen.getAllByRole('button', { name: 'Discard YAML edits' })[0])
+    fireEvent.click(screen.getAllByRole('button', { name: '放弃 YAML 修改' })[0])
     fireEvent.click(await screen.findByRole('button', { name: '放弃编辑' }))
     expect(yamlBox()).toHaveValue(generated)
     expect(screen.queryByTestId('builder-form-paused')).toBeNull()
@@ -513,8 +513,8 @@ describe('WorkflowBuilder: an editable YAML, and Save validates first', () => {
   })
 
   it('yamlTopLevelName reads only a top-level name line', () => {
-    expect(yamlTopLevelName('name: hand-made\nsteps: []\n')).toBe('创建工作流')
-    expect(yamlTopLevelName('"name": "my-wf"\n')).toBe('创建工作流')
+    expect(yamlTopLevelName('name: hand-made\nsteps: []\n')).toBe('hand-made')
+    expect(yamlTopLevelName('"name": "my-wf"\n')).toBe('my-wf')
     expect(yamlTopLevelName("name: 'quoted'  # a comment\n")).toBe('quoted')
     expect(yamlTopLevelName('inputs:\n  name:\n    type: string\n')).toBeNull()
     expect(yamlTopLevelName('name: not a valid name\n')).toBeNull()
@@ -546,8 +546,8 @@ describe('WorkflowBuilder', () => {
     fireEvent.change(screen.getByLabelText('工作流名称'), { target: { value: 'my-wf' } })
     await fillValidStep()
     fireEvent.click(screen.getByRole('button', { name: /添加参数/ }))
-    fireEvent.change(screen.getByLabelText('创建工作流'), { target: { value: 'aws-profile-name' } })
-    fireEvent.change(screen.getByLabelText('创建工作流'), { target: { value: 'beta' } })
+    fireEvent.change(screen.getByLabelText('步骤 1 第 1 个参数的名称'), { target: { value: 'aws-profile-name' } })
+    fireEvent.change(screen.getByLabelText('步骤 1 第 1 个参数的值'), { target: { value: 'beta' } })
     fireEvent.click(screen.getByRole('button', { name: '创建工作流' }))
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith('my-wf', expect.objectContaining({ content_hash: 'h1' })))
     const expected = [
@@ -569,7 +569,7 @@ describe('WorkflowBuilder', () => {
       '',
     ].join('\n')
     expect(create).toHaveBeenCalledWith('my-wf', expected, 'yaml')
-    expect(screen.getByLabelText('Workflow YAML')).toHaveValue(expected)
+    expect(screen.getByLabelText('工作流 YAML')).toHaveValue(expected)
   })
 
   it('shows field errors after the first Save and sends nothing while any remain', async () => {
@@ -580,7 +580,7 @@ describe('WorkflowBuilder', () => {
     fireEvent.click(screen.getByRole('button', { name: '创建工作流' }))
     expect(screen.getByText('请选择智能体配置档案。')).toBeInTheDocument()
     expect(screen.getByText('请选择智能体配置档案。')).toBeInTheDocument()
-    expect(screen.getByText('Pick a provider.')).toBeInTheDocument()
+    expect(screen.getByText('请选择 Provider。')).toBeInTheDocument()
     expect(screen.getByText('请填写提示词。')).toBeInTheDocument()
     expect(screen.getByText('请选择智能体配置档案。')).toBeInTheDocument()
     expect(create).not.toHaveBeenCalled()
@@ -617,7 +617,7 @@ describe('WorkflowBuilder', () => {
     expect(screen.queryByLabelText('工作流名称')).toBeNull()
     expect((screen.getByLabelText('工作流描述') as HTMLInputElement).value).toBe('Demo check')
     expect((screen.getByLabelText('第 1 个工作流输入的名称') as HTMLInputElement).value).toBe('run_label')
-    expect((screen.getByLabelText('创建工作流') as HTMLInputElement).value).toBe('beta')
+    expect((screen.getByLabelText('步骤 1 第 1 个参数的值') as HTMLInputElement).value).toBe('beta')
     expect((screen.getByLabelText('步骤 2 的调用类型') as HTMLSelectElement).value).toBe('assign')
     expect((screen.getByLabelText('步骤 2 的重试次数') as HTMLInputElement).value).toBe('1')
     fireEvent.change(screen.getByLabelText('步骤 1 的提示词'), { target: { value: 'Send it.' } })
@@ -643,7 +643,7 @@ describe('WorkflowBuilder', () => {
   })
 
   it('maps save failures to the right message', () => {
-    expect(describeSaveError(apiError(409, 'x'), 'create', 'wf').message).toBe("A workflow named 'wf' already exists. Choose another name.")
+    expect(describeSaveError(apiError(409, 'x'), 'create', 'wf').message).toBe("名为 'wf' 的工作流已存在，请换一个名字。")
     const stale = "workflow 'wf' has changed on disk since it was read (expected source hash a, found b); re-read the spec and re-apply your changes"
     expect(describeSaveError(apiError(409, stale), 'edit', 'wf')).toEqual({ message: STALE_MESSAGE, stale: true })
     expect(describeSaveError(apiError(409), 'edit', 'wf').stale).toBe(true)
@@ -656,7 +656,7 @@ describe('WorkflowBuilder', () => {
     expect(describeSaveError(apiError(409, collision), 'edit', 'wf')).toEqual({ message: collision })
     const both = "workflow 'wf' has both 'wf.yaml' and 'wf.yml'; remove one of them before updating"
     expect(describeSaveError(apiError(409, both), 'edit', 'wf')).toEqual({ message: both })
-    expect(describeSaveError(apiError(400, 'bad yaml'), 'create', 'wf').message).toBe('升级该工作流失败。')
+    expect(describeSaveError(apiError(400, 'bad yaml'), 'create', 'wf').message).toBe('bad yaml')
     const listed = Object.assign(apiError(400, 'grammar'), { detailMeta: { message: 'grammar', errors: ['e1', 'e2'] } })
     expect(describeSaveError(listed, 'create', 'wf').details).toEqual(['e1', 'e2'])
     expect(describeSaveError(apiError(500), 'create', 'wf').message).toBe('500 Error')
@@ -666,8 +666,9 @@ describe('WorkflowBuilder', () => {
     vi.spyOn(api, 'getWorkflowSpec').mockResolvedValue({ ...SPEC, mode: 'parallel' })
     render(<WorkflowBuilder mode="edit" name="demo" onClose={() => {}} onSaved={() => {}} />)
     expect(await screen.findByText('保存修改')).toBeInTheDocument()
-    expect(screen.getByText(/cannot edit this workflow without losing data/)).toBeInTheDocument()
-    expect(screen.getByText('"名称"："demo"\n')).toBeInTheDocument()
+    expect(screen.getByText(/用表单编辑会丢数据/)).toBeInTheDocument()
+    expect(await screen.findByText('mode: parallel')).toBeInTheDocument()
+    expect(screen.getByText('/wf/demo.yaml')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '保存修改' })).toBeDisabled()
   })
 
@@ -692,7 +693,7 @@ describe('WorkflowBuilder', () => {
     render(<WorkflowBuilder mode="edit" name="demo" onClose={() => {}} onSaved={() => {}} />)
     await screen.findByTestId('builder-fixed-name')
     fireEvent.click(screen.getByRole('button', { name: '校验' }))
-    expect(await screen.findByText("step 'check'：retries 11 out of range (0..10)")).toBeInTheDocument()
+    expect(await screen.findByText("step 'check': retries 11 out of range (0..10)")).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('校验未通过。')
   })
 
@@ -700,17 +701,17 @@ describe('WorkflowBuilder', () => {
     render(<WorkflowBuilder mode="create" onClose={() => {}} onSaved={() => {}} />)
     await settle()
     fireEvent.click(screen.getByRole('button', { name: /添加步骤/ }))
-    expect((screen.getByLabelText('步骤 2 id') as HTMLInputElement).value).toBe('step-2')
-    fireEvent.change(screen.getByLabelText('步骤 2 id'), { target: { value: 'second' } })
+    expect((screen.getByLabelText('步骤 2 的 ID') as HTMLInputElement).value).toBe('step-2')
+    fireEvent.change(screen.getByLabelText('步骤 2 的 ID'), { target: { value: 'second' } })
     fireEvent.change(screen.getByLabelText('步骤 2 的调用类型'), { target: { value: 'assign' } })
     fireEvent.click(screen.getByRole('button', { name: '上移第 2 步' }))
-    const yaml = () => (screen.getByLabelText('Workflow YAML') as HTMLTextAreaElement).value
+    const yaml = () => (screen.getByLabelText('工作流 YAML') as HTMLTextAreaElement).value
     expect(yaml().indexOf('"id": "second"')).toBeLessThan(yaml().indexOf('"id": "step-1"'))
     const flow = screen.getByRole('group', { name: '流程预览' })
     expect(within(flow).getByTestId('flow-step-1')).toHaveTextContent('second')
     expect(within(flow).getByTestId('flow-edge-1')).toHaveAttribute('data-reserved', 'true')
-    expect((screen.getByLabelText('创建工作流') as HTMLSelectElement).value).toBe('assign')
-    fireEvent.click(screen.getByRole('button', { name: '删除 step 1' }))
+    expect((screen.getByLabelText('步骤 1 的调用类型') as HTMLSelectElement).value).toBe('assign')
+    fireEvent.click(screen.getByRole('button', { name: '移除第 1 步' }))
     expect(yaml()).not.toContain('"second"')
     expect(within(flow).queryByTestId('flow-step-2')).toBeNull()
   })
@@ -718,10 +719,10 @@ describe('WorkflowBuilder', () => {
   it('carries the secrets note and the note on editing the YAML', async () => {
     render(<WorkflowBuilder mode="create" onClose={() => {}} onSaved={() => {}} />)
     await settle()
-    expect(screen.getByText(/journaled in plaintext with every run, so do not enter secrets/)).toBeInTheDocument()
-    expect(screen.getByText(/Params are journaled in plaintext, so do not enter secrets/)).toBeInTheDocument()
+    expect(screen.getByText(/输入和参数会随每次运行/)).toBeInTheDocument()
+    expect(screen.getByText(/参数会以明文记入日志，请勿填入密钥/)).toBeInTheDocument()
     expect(screen.getByText(
-      'Edit the YAML here, or use the form. Save validates it first. When the form writes the YAML, comments 用时 the file are not kept.',
+      '在这里改 YAML，或者用表单。保存前会先校验。表单写回 YAML 时，文件里的注释不会保留。',
     )).toBeInTheDocument()
   })
 
@@ -732,14 +733,14 @@ describe('WorkflowBuilder', () => {
     vi.spyOn(api, 'getWorkflowSpec').mockResolvedValue(SPEC)
     render(ui())
     const note = await screen.findByRole('note', { name: 'YAML 工作流做不到的事' })
-    expect(note).toHaveTextContent('A YAML workflow runs a list of steps, one at a time.')
-    expect(note).toHaveTextContent('Each step says where the run goes 用时 it')
-    expect(note).toHaveTextContent("A step can run only when an earlier step's answer matches a value.")
+    expect(note).toHaveTextContent('YAML 工作流按顺序一个一个地跑步骤。')
+    expect(note).toHaveTextContent('每个步骤都会指明之后去哪')
+    expect(note).toHaveTextContent('结果匹配到某个值时才会执行')
     expect(note).toHaveTextContent('循环，或并行跑步骤')
     expect(note).toHaveTextContent('同时判断多个条件，比如「这个且那个」')
-    expect(note).not.toHaveTextContent("pass one step's answer to a later step")
-    expect(note).toHaveTextContent('run assign or send_message steps, which are not built yet')
-    expect(note).toHaveTextContent('For these, write a Python workflow.')
+    expect(note).not.toHaveTextContent('把一个步骤的结果传给后面的步骤')
+    expect(note).toHaveTextContent('执行 assign 或 send_message 步骤（尚未实现）')
+    expect(note).toHaveTextContent('这类场景请改用 Python 工作流。')
     const link = within(note).getByRole('link', { name: '工作流文档' })
     expect(link).toHaveAttribute('href', 'https://github.com/musey168/museloop/blob/main/docs/workflows.md')
     expect(link).toHaveAttribute('target', '_blank')
@@ -764,15 +765,15 @@ describe('WorkflowFlow', () => {
 
   it('draws the orchestrator, then one node per step with an edge labelled by number and call type', () => {
     render(<WorkflowFlow steps={STEPS} />)
-    expect(screen.getByTestId('flow-orchestrator')).toHaveTextContent('Orchestrator (MUSELOOP engine)')
+    expect(screen.getByTestId('flow-orchestrator')).toHaveTextContent('编排器（museloop 引擎）')
     expect(screen.getByText('1 · handoff')).toBeInTheDocument()
     expect(screen.getByText('2 · assign')).toBeInTheDocument()
     expect(screen.getByText('3 · send_message')).toBeInTheDocument()
     // No call type known: the edge carries the step number only.
     expect(within(screen.getByTestId('flow-edge-4')).getByText('4')).toBeInTheDocument()
-    expect(screen.getByTestId('flow-step-1')).toHaveTextContent('sqs-sender-beta on claude_code')
+    expect(screen.getByTestId('flow-step-1')).toHaveTextContent('sqs-sender-beta · claude_code')
     const ids = screen.getAllByTestId(/^flow-step-\d$/).map(li => li.querySelector('span.font-mono')?.textContent)
-    expect(ids).toEqual(['发送', 'fan', 'msg', 'known-later'])
+    expect(ids).toEqual(['send', 'fan', 'msg', 'known-later'])
   })
 
   it('draws reserved call types dashed and labelled not built yet', () => {
@@ -791,9 +792,9 @@ describe('WorkflowFlow', () => {
   it('shows each state as text with an icon and a glyph, never colour alone', () => {
     render(<WorkflowFlow steps={STEPS} states={{ send: 'completed_unvalidated', fan: 'running', msg: 'rerun_authorized' }} />)
     expect(screen.getByTestId('flow-state-1')).toHaveTextContent('已完成，输出未校验')
-    expect(screen.getByTestId('flow-state-2')).toHaveTextContent('Running')
+    expect(screen.getByTestId('flow-state-2')).toHaveTextContent('运行中')
     expect(screen.getByTestId('flow-state-3')).toHaveTextContent('已授权重跑')
-    expect(screen.getByTestId('flow-state-4')).toHaveTextContent('Pending')
+    expect(screen.getByTestId('flow-state-4')).toHaveTextContent('等待中')
     for (const n of [1, 2, 3, 4]) {
       const state = screen.getByTestId(`flow-state-${n}`)
       expect(state.querySelector('svg')).not.toBeNull()
@@ -804,11 +805,11 @@ describe('WorkflowFlow', () => {
   it('maps every journal state to text, and shows an unknown state as is', () => {
     const states = ['pending', 'running', 'completed', 'failed', 'skipped', 'completed_unvalidated', 'rerun_authorized', 'replay_authorized', 'retried', 'cancelled']
     expect(states.map(s => flowStateView(s).text)).toEqual([
-      'Pending', 'Running', 'Completed', 'Failed', 'Skipped', '已完成，输出未校验',
-      '已授权重跑', '已授权重放', '重试过', 'Cancelled',
+      '等待中', '运行中', '已完成', '失败', '已跳过', '已完成，输出未校验',
+      '已授权重跑', '已授权重放', '重试过', '已取消',
     ])
     expect(flowStateView('mystery').text).toBe('mystery')
-    expect(flowStateView(undefined).text).toBe('Pending')
+    expect(flowStateView(undefined).text).toBe('等待中')
   })
 
   it('shows no state without a states map, and an empty note without steps', () => {
@@ -844,15 +845,15 @@ describe('run flow helpers', () => {
       ev(4, 'step.failed', 'c'),
       ev(5, 'step.started', 'e', 'running'), ev(6, 'step.attempt.failed', 'e'),
     ]
-    expect(runStepStates(run, events)).toEqual({ a: 'completed', b: 'completed_unvalidated', c: '运行中', d: 'pending', e: '重试过' })
-    expect(runStepStates(run, [])).toEqual({ a: 'running', b: 'completed_unvalidated', c: '运行中', d: 'pending', e: 'running' })
+    expect(runStepStates(run, events)).toEqual({ a: 'completed', b: 'completed_unvalidated', c: 'rerun_authorized', d: 'pending', e: 'retried' })
+    expect(runStepStates(run, [])).toEqual({ a: 'running', b: 'completed_unvalidated', c: 'rerun_authorized', d: 'pending', e: 'running' })
   })
 
   it('takes the call type from the spec by step id, and none without a spec', () => {
     const spec = [specStep('a', 'handoff'), specStep('b', null), specStep('c', 'send_message')]
     expect(runFlowSteps(run, null).map(s => s.call)).toEqual([undefined, undefined, undefined, undefined, undefined])
     expect(runFlowSteps(run, spec).map(s => s.call)).toEqual(['handoff', 'handoff', 'send_message', undefined, undefined])
-    expect(runFlowSteps(inspection('running', []), spec).map(s => s.id)).toEqual(['a', '请选择取值', 'c'])
+    expect(runFlowSteps(inspection('running', []), spec).map(s => s.id)).toEqual(['a', 'b', 'c'])
   })
 })
 
@@ -866,11 +867,11 @@ describe('RunDetail shows the steps', () => {
     vi.spyOn(api, 'getWorkflowSpec').mockResolvedValue({ ...SPEC, steps: [specStep('send', 'handoff'), specStep('fan', 'assign')] })
     render(<RunDetail run={inspection('completed', [{ id: 'send', state: 'completed', attempts: 1 }, { id: 'fan', state: 'failed', attempts: 2 }])} allRuns={[]} />)
     expect(screen.getByTestId('rail-step-1')).toHaveAttribute('data-state', 'completed')
-    expect(screen.getByTestId('rail-chip-1')).toHaveTextContent('Completed')
+    expect(screen.getByTestId('rail-chip-1')).toHaveTextContent('已完成')
     expect(screen.getByTestId('rail-step-2')).toHaveAttribute('data-state', 'failed')
-    expect(screen.getByTestId('rail-chip-2')).toHaveTextContent('Failed')
+    expect(screen.getByTestId('rail-chip-2')).toHaveTextContent('失败')
     // The agent comes from the spec.
-    expect(await within(screen.getByTestId('rail-step-1')).findByText('失败')).toBeInTheDocument()
+    expect(await within(screen.getByTestId('rail-step-1')).findByText('send-agent')).toBeInTheDocument()
     // A failed run opens on the failed step.
     expect(screen.getByTestId('step-console')).toHaveAccessibleName('步骤 fan')
     fireEvent.click(screen.getByRole('tab', { name: '参数' }))
@@ -918,14 +919,14 @@ describe('WorkflowLauncher: Edit and Delete for YAML workflows', () => {
     const onEdit = vi.fn()
     render(<WorkflowLauncher onEdit={onEdit} />)
     fireEvent.click(screen.getByRole('button', { name: /运行工作流/ }))
-    fireEvent.click(await screen.findByRole('button', { name: '取消' }))
+    fireEvent.click(await screen.findByRole('button', { name: '编辑工作流 demo' }))
     expect(onEdit).toHaveBeenCalledWith('demo')
     expect(screen.getByRole('button', { name: '删除工作流 demo' })).toBeInTheDocument()
     fireEvent.change(screen.getByDisplayValue('demo'), { target: { value: 'lint' } })
     await waitFor(() => expect(screen.queryByRole('button', { name: /编辑工作流/ })).toBeNull())
     expect(screen.queryByRole('button', { name: /删除工作流/ })).toBeNull()
     // The run form is still there for the Python workflow.
-    expect(screen.getByRole('button', { name: /运行工作流/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /开始运行/ })).toBeEnabled()
   })
 
   it('enables the delete confirm only once the exact name is typed, then deletes and re-reads the list', async () => {
@@ -939,7 +940,7 @@ describe('WorkflowLauncher: Edit and Delete for YAML workflows', () => {
     fireEvent.click(screen.getByRole('button', { name: /运行工作流/ }))
     fireEvent.click(await screen.findByRole('button', { name: '删除工作流 demo' }))
     const dialog = screen.getByRole('alertdialog')
-    const confirm = within(dialog).getByRole('button', { name: 'Delete' })
+    const confirm = within(dialog).getByRole('button', { name: '删除' })
     const typed = within(dialog).getByLabelText('确认提示文本')
     expect(confirm).toBeDisabled()
     for (const wrong of ['dem', 'DEMO', 'demo ', ' demo']) {
@@ -954,11 +955,11 @@ describe('WorkflowLauncher: Edit and Delete for YAML workflows', () => {
     fireEvent.click(confirm)
     await waitFor(() => expect(del).toHaveBeenCalledWith('demo'))
     // The list is read again and the picker moves to the workflow that is left.
-    await waitFor(() => expect(screen.getByDisplayValue('Python 工作流（请直接改 .py 文件）')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByDisplayValue('lint')).toBeInTheDocument())
     expect(list.mock.calls.length).toBeGreaterThan(readsBefore)
     expect(screen.queryByRole('option', { name: 'demo' })).toBeNull()
     expect(screen.queryByRole('alertdialog')).toBeNull()
-    expect(useStore.getState().snackbar).toMatchObject({ type: 'success', message: 'Deleted workflow demo' })
+    expect(useStore.getState().snackbar).toMatchObject({ type: 'success', message: '已删除工作流 demo' })
   })
 })
 
@@ -987,17 +988,17 @@ describe('WorkflowsPanel: New workflow', () => {
     fireEvent.change(within(dialog).getByLabelText('工作流名称'), { target: { value: 'my-wf' } })
     await searchAndPick(1, 'dev')
     await waitFor(() => expect((within(dialog).getByLabelText('步骤 1 的提供方') as HTMLSelectElement).value).toBe('claude_code'))
-    fireEvent.change(within(dialog).getByLabelText('创建工作流'), { target: { value: 'assign' } })
+    fireEvent.change(within(dialog).getByLabelText('步骤 1 的调用类型'), { target: { value: 'assign' } })
     fireEvent.change(within(dialog).getByLabelText('步骤 1 的提示词'), { target: { value: 'Go.' } })
     fireEvent.click(within(dialog).getByRole('button', { name: '创建工作流' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '新建工作流' })).toBeNull())
-    expect(await screen.findByRole('button', { name: '创建工作流' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '创建工作流' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '编辑工作流 my-wf' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'my-wf' })).toBeInTheDocument()
     expect(screen.getByTestId('library-row-my-wf')).toHaveAttribute('aria-current', 'true')
     expect(list).toHaveBeenCalled()
     expect(useStore.getState().workflowNotice).toMatchObject({ type: 'info' })
-    expect(useStore.getState().workflowNotice?.message).toMatch(/not built yet/)
-    expect(screen.getByTestId('workflow-notice')).toHaveTextContent(/not built yet/)
+    expect(useStore.getState().workflowNotice?.message).toMatch(/尚未实现/)
+    expect(screen.getByTestId('workflow-notice')).toHaveTextContent(/尚未实现/)
     expect(useStore.getState().snackbar).toBeNull()
   })
 
@@ -1005,10 +1006,10 @@ describe('WorkflowsPanel: New workflow', () => {
     vi.spyOn(api, 'listWorkflows').mockResolvedValue([YAML_DEF])
     vi.spyOn(api, 'getWorkflowSpec').mockResolvedValue(SPEC)
     render(<WorkflowsPanel />)
-    fireEvent.click(await screen.findByRole('button', { name: '取消' }))
-    const dialog = screen.getByRole('dialog', { name: '取消' })
+    fireEvent.click(await screen.findByRole('button', { name: '编辑工作流 demo' }))
+    const dialog = screen.getByRole('dialog', { name: '编辑工作流 demo' })
     expect(await within(dialog).findByTestId('builder-fixed-name')).toHaveTextContent('demo')
-    fireEvent.click(within(dialog).getByRole('button', { name: '取消' }))
-    expect(screen.queryByRole('dialog', { name: '取消' })).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { name: '关闭' }))
+    expect(screen.queryByRole('dialog', { name: '编辑工作流 demo' })).toBeNull()
   })
 })

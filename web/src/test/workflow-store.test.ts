@@ -133,8 +133,8 @@ describe('selectWorkflowRun stale-response guard (#526 review round 3)', () => {
     deferred['A'].resolve(inspection('A'))
     await pA
 
-    expect(useStore.getState().selectedRunId).toBe('请选择取值')
-    expect(useStore.getState().selectedRun?.run_id).toBe('请选择取值')
+    expect(useStore.getState().selectedRunId).toBe('B')
+    expect(useStore.getState().selectedRun?.run_id).toBe('B')
   })
 
   it('discards a stale FAILURE so it cannot blank the newer run (error path)', async () => {
@@ -149,7 +149,7 @@ describe('selectWorkflowRun stale-response guard (#526 review round 3)', () => {
     deferred['A'].reject(new Error('A exploded'))
     await pA
 
-    expect(useStore.getState().selectedRun?.run_id).toBe('请选择取值')
+    expect(useStore.getState().selectedRun?.run_id).toBe('B')
     expect(useStore.getState().snackbar).toBeNull()
   })
 

@@ -403,7 +403,7 @@ export function ProfilesPanel() {
       for (const file of files) {
         const problem = profileFileProblem(file)
         if (problem) {
-          failed.push(`${file.name}: ${problem}`)
+          failed.push(`${file.name}：${problem}`)
           continue
         }
         const stem = file.name.slice(0, -'.md'.length)

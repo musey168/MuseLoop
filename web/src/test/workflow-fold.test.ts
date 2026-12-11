@@ -43,7 +43,7 @@ describe('derivedStepState fold', () => {
     const second = derivedStepState(events, 1)
     expect(first).toEqual(second)
     // A partial index shows the recovered-but-not-settled step as retried.
-    expect(first).toEqual({ a: '重试过' })
+    expect(first).toEqual({ a: 'retried' })
   })
 
   it('orders by seq, not array position or ts (out-of-order input)', () => {
@@ -63,7 +63,7 @@ describe('derivedStepState fold', () => {
       ev('step.started', 'a', { seq: 1, state: 'running' }),
       ev('step.reprompted', 'a', { seq: 2, reason: 'invalid_or_missing_output' }),
     ]
-    expect(derivedStepState(events, 1)).toEqual({ a: '重试过' })
+    expect(derivedStepState(events, 1)).toEqual({ a: 'retried' })
   })
 
   it('settles still-open steps to cancelled on a run.cancelled event', () => {

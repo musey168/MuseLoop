@@ -5,9 +5,9 @@ import { MoreScreen, type MoreItem } from '../components/mobile/MoreScreen'
 afterEach(cleanup)
 
 const ITEMS: MoreItem[] = [
-  { key: 'agents', label: 'Sessions', description: 'Spawn and manage sessions', icon: null },
-  { key: 'profiles', label: 'Profiles', icon: null },
-  { key: 'flows', label: 'Flows', icon: null },
+  { key: 'agents', label: '会话', description: '创建智能体并管理会话', icon: null },
+  { key: 'profiles', label: '配置档案', icon: null },
+  { key: 'flows', label: '定时任务', icon: null },
 ]
 
 describe('MoreScreen', () => {
@@ -16,7 +16,7 @@ describe('MoreScreen', () => {
     const rows = screen.getAllByRole('button')
     expect(rows).toHaveLength(3)
     expect(rows[0]).toHaveTextContent('会话')
-    expect(rows[0]).toHaveTextContent('会话')
+    expect(rows[0]).toHaveTextContent('创建智能体并管理会话')
     expect(rows[2]).toHaveTextContent('定时任务')
   })
 
@@ -31,7 +31,7 @@ describe('MoreScreen', () => {
     const onNavigate = vi.fn()
     render(<MoreScreen items={ITEMS} locked onNavigate={onNavigate} />)
     const row = screen.getByRole('button', { name: /定时任务/ })
-    expect(row).toHaveAttribute('请先完成或取消当前正在进行的保存', 'true')
+    expect(row).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(row)
     expect(onNavigate).not.toHaveBeenCalled()
   })

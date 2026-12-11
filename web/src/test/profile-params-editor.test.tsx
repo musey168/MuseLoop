@@ -105,7 +105,7 @@ describe('Edit: the Params section', () => {
     expect(screen.getByLabelText('参数 1 说明')).toHaveValue('DynamoDB table name')
     expect(screen.getByLabelText('参数 2 名称')).toHaveValue('limit')
     expect(screen.getByLabelText('参数 2 类型')).toHaveValue('int')
-    expect(screen.getByLabelText('正在从文本中读取 params…')).toHaveValue('1')
+    expect(screen.getByLabelText('参数 2 默认值')).toHaveValue('1')
     expect(status()).toHaveTextContent(
       '在这里改参数会重写下方文本里的 params 块，块内的注释不会保留。',
     )
@@ -118,7 +118,7 @@ describe('Edit: the Params section', () => {
   it('a row change rewrites only the params block and starts no read, and Save sends that text', async () => {
     const { validate, put } = mockEditor()
     await openEditor()
-    fireEvent.change(screen.getByLabelText('正在从文本中读取 params…'), { target: { value: '25' } })
+    fireEvent.change(screen.getByLabelText('参数 2 默认值'), { target: { value: '25' } })
     const text = sourceText()
     const tail = SOURCE.slice(BLOCK_END)
     expect(text.slice(0, BLOCK_START)).toBe(SOURCE.slice(0, BLOCK_START))
@@ -134,7 +134,7 @@ describe('Edit: the Params section', () => {
       '',
     ].join('\n'))
     expect(validate).toHaveBeenCalledTimes(1)
-    expect(status()).toHaveTextContent('Changing a param here')
+    expect(status()).toHaveTextContent('在这里改参数会重写下方文本里的 params 块')
 
     fireEvent.click(saveButton())
     await flush()
@@ -161,11 +161,11 @@ describe('Edit: the Params section', () => {
   it('a row error blocks Save, and the text keeps its last good block', async () => {
     mockEditor()
     await openEditor()
-    fireEvent.change(screen.getByLabelText('正在从文本中读取 params…'), { target: { value: 'ten' } })
-    expect(screen.getByLabelText('正在从文本中读取 params…')).toHaveAccessibleDescription('Use a whole number, up to 18 digits.')
+    fireEvent.change(screen.getByLabelText('参数 2 默认值'), { target: { value: 'ten' } })
+    expect(screen.getByLabelText('参数 2 默认值')).toHaveAccessibleDescription('请使用整数，最多 18 位。')
     expect(sourceText()).toBe(SOURCE)
     expect(saveButton()).toBeDisabled()
-    fireEvent.change(screen.getByLabelText('正在从文本中读取 params…'), { target: { value: '10' } })
+    fireEvent.change(screen.getByLabelText('参数 2 默认值'), { target: { value: '10' } })
     expect(saveButton()).toBeEnabled()
     expect(sourceText()).toContain('  limit:\n    type: int\n    default: 10\n\n# Keep this comment.\n')
   })
@@ -179,7 +179,7 @@ describe('Edit: the Params section', () => {
     expect(sourceText()).toBe(
       '---\nname: query-agent\ndescription: Query a table\nparams:\n  table_name:\n    required: true\n---\n\nQuery ${TABLE_NAME}.\n',
     )
-    fireEvent.click(screen.getByRole('button', { name: '删除 param 1' }))
+    fireEvent.click(screen.getByRole('button', { name: '删除参数 1' }))
     expect(sourceText()).toBe(plain)
   })
 
@@ -197,7 +197,7 @@ describe('Edit: the Params section', () => {
     typeSource(typed)
     expect(status()).toHaveTextContent('正在从文本中读取 params…')
     expect(screen.getByLabelText('参数 1 名称')).toBeDisabled()
-    expect(screen.getByLabelText('正在从文本中读取 params…')).toBeDisabled()
+    expect(screen.getByLabelText('参数 2 默认值')).toBeDisabled()
     expect(within(section()).getByRole('button', { name: /添加参数/ })).toBeDisabled()
 
     await act(async () => { vi.advanceTimersByTime(PARAMS_READ_DEBOUNCE_MS - 1) })
@@ -235,13 +235,13 @@ describe('Edit: the Params section', () => {
     await act(async () => { reads[1].resolve({ valid: true, messages: [], params: PARAMS }) })
     await flush()
     expect(screen.getByLabelText('参数 1 名称')).toHaveValue('table_name')
-    expect(status()).toHaveTextContent('Changing a param here')
+    expect(status()).toHaveTextContent('在这里改参数会重写下方文本里的 params 块')
   })
 
   it('is text only, with the reason, when the block is written in a form the editor can\'t replace', async () => {
     mockEditor({ source: SOURCE.replace('params:\n', '"params":\n') })
     await openEditor()
-    expect(status()).toHaveTextContent('只能用文本编辑。The params key is quoted.请在下方文本里改参数。')
+    expect(status()).toHaveTextContent('只能用文本编辑。params 键被加了引号。请在下方文本里改参数。')
     expect(within(section()).queryAllByTestId('param-row')).toHaveLength(0)
     expect(within(section()).queryByRole('button', { name: /添加参数/ })).toBeNull()
     expect(saveButton()).toBeEnabled()
@@ -251,8 +251,8 @@ describe('Edit: the Params section', () => {
     const finding = { severity: 'error' as const, message: "param 'limit': default must be a whole number, not a string", path: 'params.limit.default' }
     mockEditor({ validate: async () => ({ valid: false, messages: [finding], params: null }) })
     await openEditor()
-    expect(status()).toHaveTextContent('Text only. The params block has errors. The findings below list them.')
-    expect(within(section()).getByTestId('validation-findings')).toHaveTextContent("param 'limit'：default must be a whole number, not a string")
+    expect(status()).toHaveTextContent('只能用文本编辑。params 块存在错误，下方列出了具体问题。请在下方文本里改参数。')
+    expect(within(section()).getByTestId('validation-findings')).toHaveTextContent("param 'limit': default must be a whole number, not a string")
     expect(within(section()).queryAllByTestId('param-row')).toHaveLength(0)
   })
 
@@ -273,7 +273,7 @@ describe('Clone: the Params section', () => {
     const { post } = mockEditor()
     await openEditor('clone')
     expect(screen.getByLabelText('参数 1 名称')).toHaveValue('table_name')
-    expect(status()).toHaveTextContent('Changing a param here')
+    expect(status()).toHaveTextContent('在这里改参数会重写下方文本里的 params 块')
     fireEvent.click(screen.getByRole('button', { name: /创建副本/i }))
     await flush()
     expect(post).toHaveBeenCalledTimes(1)
@@ -286,9 +286,9 @@ describe('Clone: the Params section', () => {
   it("the builder's Clone button opens the same editor, with the Params section", async () => {
     mockEditor()
     render(<StepEditor step={{ ...newStep('step-1'), agent: 'query-agent' }} index={0} providers={[]} onChange={() => {}} />)
-    fireEvent.click(screen.getByRole('button', { name: '克隆配置档案' }))
+    fireEvent.click(screen.getByRole('button', { name: /克隆配置档案/ }))
     await flush()
-    expect(screen.getByRole('dialog', { name: '克隆配置档案' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: /克隆配置档案/ })).toBeInTheDocument()
     expect(screen.getByLabelText('参数 2 名称')).toHaveValue('limit')
   })
 })
@@ -314,20 +314,20 @@ describe('the profile page lists the params', () => {
     fireEvent.click(await screen.findByRole('option', { name: /query-agent/ }))
     const list = await screen.findByRole('list', { name: '参数' })
     const items = within(list).getAllByTestId('profile-param')
-    expect(items.map(item => item.dataset.name)).toEqual(['limit', '参数', '保存修改', 'dry_run'])
-    expect(items[0]).toHaveTextContent('limitintdefault：1Max items to return')
-    expect(items[1]).toHaveTextContent('table_name* (required)stringDynamoDB table name')
-    expect(items[2]).toHaveTextContent('partition_key_type* (required)stringallowed：S, N, B')
-    expect(items[3]).toHaveTextContent('dry_runbooldefault：false')
+    expect(items.map(item => item.dataset.name)).toEqual(['limit', 'table_name', 'partition_key_type', 'dry_run'])
+    expect(items[0]).toHaveTextContent('limitint默认：1Max items to return')
+    expect(items[1]).toHaveTextContent('table_name*（必填）stringDynamoDB table name')
+    expect(items[2]).toHaveTextContent('partition_key_type*（必填）string允许值：S, N, B')
+    expect(items[3]).toHaveTextContent('dry_runbool默认：false')
   })
 
   it.each([
-    ['local', 'This profile declares no params. Edit it to add some.'],
-    ['built-in', 'This profile declares no params. Clone it to add some.'],
+    ['local', '该配置档案没有声明参数。编辑它即可添加。'],
+    ['built-in', '该配置档案没有声明参数。克隆一份即可添加。'],
   ])('says how to add params to a %s profile that declares none', async (source, line) => {
     mockPanel({ name: 'plain-agent', description: '' }, source)
     render(<ProfilesPanel />)
-    fireEvent.click(await screen.findByRole('option', { name: /该配置档案没有声明参数。克隆一份即可添加。/ }))
+    fireEvent.click(await screen.findByRole('option', { name: /plain-agent/ }))
     const params = await screen.findByTestId('profile-params')
     expect(params).toHaveTextContent(line)
     expect(within(params).queryByRole('list')).toBeNull()

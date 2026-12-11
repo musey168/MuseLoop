@@ -36,11 +36,11 @@ describe('AgentDescription', () => {
 
   it('renders the full title and cancels with the button', () => {
     render(<AgentDescription id="abcd1234" description="Review code" onSaved={vi.fn()} />)
-    expect(screen.getByText('取消')).toHaveAttribute('title', '取消')
+    expect(screen.getByText('Review code')).toHaveAttribute('title', 'Review code')
     open()
     fireEvent.change(input(), { target: { value: 'Other' } })
     fireEvent.click(screen.getByText('取消'))
-    expect(screen.getByText('取消')).toBeInTheDocument()
+    expect(screen.getByText('Review code')).toBeInTheDocument()
   })
 
   it.each(['x', '😀'])('accepts 64 code points and rejects 65 (%s)', async character => {
@@ -68,7 +68,7 @@ describe('AgentDescription', () => {
     rerender(<AgentDescription id="abcd1234" description="Polled" onSaved={saved} />)
     expect(input()).toHaveValue('Draft')
     fireEvent.click(screen.getByText('保存'))
-    await screen.findByText('离线')
+    await screen.findByText('Offline')
     expect(input()).toHaveValue('Draft')
     fireEvent.change(input(), { target: { value: '  ' } })
     fireEvent.click(screen.getByText('保存'))
@@ -86,7 +86,7 @@ describe('AgentDescription', () => {
     fireEvent.keyDown(input(), { key: 'Enter' })
     expect(update).toHaveBeenCalledTimes(1)
     expect(update).toHaveBeenCalledWith('abcd1234', 'Review code')
-    expect(screen.getByText('正在保存…')).toBeDisabled()
+    expect(screen.getByText('保存中...')).toBeDisabled()
     resolve(result('Review code'))
     await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull())
   })

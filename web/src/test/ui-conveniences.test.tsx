@@ -26,7 +26,7 @@ describe('client methods', () => {
     expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ source: 'reviewer' })
     mockFetch.mockResolvedValueOnce(ok({ success: true, message: 'ok' }))
     await api.installProfile('https://example.com/p.md', 'claude_code')
-    expect(JSON.parse(mockFetch.mock.calls[1][1].body)).toEqual({ source: '正常', provider: 'claude_code' })
+    expect(JSON.parse(mockFetch.mock.calls[1][1].body)).toEqual({ source: 'https://example.com/p.md', provider: 'claude_code' })
     expect(mockFetch.mock.calls[1][0]).toBe('/agents/profiles/install')
   })
 
@@ -37,7 +37,7 @@ describe('client methods', () => {
     }))
     const p = await api.getUiPresets()
     expect(mockFetch.mock.calls[0][0]).toBe('/ui-presets.json')
-    expect(p.prompts).toEqual([{ label: '已跳过', text: 'Summarize the open changes' }])
+    expect(p.prompts).toEqual([{ label: 'Summarize', text: 'Summarize the open changes' }])
     expect(p.installs).toEqual([{ label: 'reviewer', source: 'https://example.com/reviewer.md', provider: 'claude_code' }])
   })
 
@@ -48,8 +48,8 @@ describe('client methods', () => {
 
   it('getHealth reads /health', async () => {
     mockFetch.mockResolvedValueOnce(ok({ status: 'ok', version: '2.5.4' }))
-    expect((await api.getHealth()).version).toBe('正常')
-    expect(mockFetch.mock.calls[0][0]).toBe('正常')
+    expect((await api.getHealth()).version).toBe('2.5.4')
+    expect(mockFetch.mock.calls[0][0]).toBe('/health')
   })
 
   it('exportMemory sends scope, scope_id and redact and returns a blob', async () => {
@@ -72,8 +72,8 @@ describe('prompt-preset persistence helpers', () => {
 
   it('round-trips presets through localStorage', () => {
     savePromptPresets([{ label: 'Summarize', text: 'Summarize the open changes' }])
-    expect(loadPromptPresets()).toEqual([{ label: '已跳过', text: 'Summarize the open changes' }])
-    expect(localStorage.getItem(PROMPT_PRESETS_KEY)).toContain('已跳过')
+    expect(loadPromptPresets()).toEqual([{ label: 'Summarize', text: 'Summarize the open changes' }])
+    expect(localStorage.getItem(PROMPT_PRESETS_KEY)).toContain('Summarize')
   })
 
   it('returns [] when nothing is stored', () => {
@@ -84,7 +84,7 @@ describe('prompt-preset persistence helpers', () => {
     localStorage.setItem(PROMPT_PRESETS_KEY, 'not json')
     expect(loadPromptPresets()).toEqual([])
     localStorage.setItem(PROMPT_PRESETS_KEY, JSON.stringify([{ label: 'ok', text: 't' }, { label: 42 }, { text: 'no label' }, null]))
-    expect(loadPromptPresets()).toEqual([{ label: '正常', text: 't' }])
+    expect(loadPromptPresets()).toEqual([{ label: 'ok', text: 't' }])
   })
 })
 
@@ -96,16 +96,16 @@ describe('HealthCard', () => {
     render(<HealthCard />)
     expect(await screen.findByText('herdr')).toBeTruthy()
     expect(screen.getByText('v2.5.4')).toBeTruthy()
-    expect(screen.getByText('claude：not installed')).toBeTruthy()
+    expect(screen.getByText('claude: 未安装')).toBeTruthy()
   })
 
   it('shows a binary that is not on PATH as neutral, and a failed probe in red', async () => {
     vi.spyOn(api, 'getHealth').mockResolvedValue({ status: 'ok', terminal_backend: 'tmux', components: { herdr: 'unavailable', db: 'error' } })
     render(<HealthCard />)
-    const missing = await screen.findByText('herdr：not installed')
+    const missing = await screen.findByText('herdr: 未安装')
     expect(missing.className).toContain('text-gray-400')
     expect(missing.className).not.toContain('red')
-    expect(screen.getByText('db：error').className).toContain('放大')
+    expect(screen.getByText('db: error').className).toContain('text-red-300')
   })
 })
 
@@ -113,7 +113,7 @@ describe('ConfirmModal accessibility', () => {
   afterEach(() => cleanup())
   it('is an alertdialog labelled by its title and message', () => {
     render(<ConfirmModal open title="Shut down all sessions" message="This stops 5 sessions." onConfirm={() => {}} onCancel={() => {}} />)
-    const dlg = screen.getByRole('alertdialog', { name: '关闭全部会话' })
+    const dlg = screen.getByRole('alertdialog', { name: 'Shut down all sessions' })
     expect(dlg.getAttribute('aria-modal')).toBe('true')
     expect(dlg.getAttribute('aria-describedby')).toBe('confirm-modal-message')
   })

@@ -121,8 +121,8 @@ export function MessageBar({ terminalId, waiting, statusGeneration, statusReadAt
         onWaiting?.()
         return
       }
-      if (err.status === 409 && errorDetailText(err) === '可见的提示词已变化') {
-        setError('可见的提示词已变化，请确认提示词后再点按。')
+      if (err.status === 409 && errorDetailText(err) === '可见的提示内容已变化') {
+        setError('可见的提示内容已变化，请确认提示词后再点按。')
         setOptionsRetry(attempt => attempt + 1)
         return
       }

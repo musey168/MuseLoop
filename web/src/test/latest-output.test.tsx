@@ -29,7 +29,7 @@ describe('lastLines and cleanTerminalText', () => {
   })
 
   it('drops trailing blank lines before counting', () => {
-    expect(lastLines('a\nb\n\n\n', 1)).toEqual({ text: '请选择取值', total: 2, shown: 1 })
+    expect(lastLines('a\nb\n\n\n', 1)).toEqual({ text: 'b', total: 2, shown: 1 })
   })
 
   it('strips colour codes, title sequences and carriage returns', () => {
@@ -57,7 +57,7 @@ describe('lastLines and cleanTerminalText', () => {
 
   it('renders cursor redraws, bare carriage returns, private CSI and string controls', () => {
     expect(cleanTerminalText('old\rnew\x1b[3;2Hnext\x1b[>4:2m\x1bPsecret\x1b\\\x1b_ignored\x1b\\')).toBe('new\nnext')
-    expect(cleanTerminalText('old\r\x1b[2Knew')).toBe('新建')
+    expect(cleanTerminalText('old\r\x1b[2Knew')).toBe('new')
     expect(cleanTerminalText('longer output\rshort')).toBe('shortr output')
     expect(cleanTerminalText('last line\r')).toBe('last line')
     expect(cleanTerminalText('before\x1b[?25l\x1b[<4m\x1b[=2m\x1b[1:2m after')).toBe('before after')
@@ -100,7 +100,7 @@ describe('LatestOutput', () => {
     const log = screen.getByRole('log', { name: '最新输出' })
     expect(log.textContent).toMatch(/^line 61\n/)
     expect(log.textContent).toMatch(/line 260$/)
-    expect(screen.getByText('显示上次输入以来的 200 行中的 260 行')).toBeInTheDocument()
+    expect(screen.getByText('显示上次输入以来的 260 行中的 200 行')).toBeInTheDocument()
   })
 
   it('shows more on request, then everything', async () => {
@@ -146,7 +146,7 @@ describe('LatestOutput', () => {
     spy.mockRejectedValue(new Error('offline'))
     await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
     expect(screen.getByRole('log', { name: '最新输出' })).toHaveTextContent('first')
-    expect(screen.getByRole('status')).toHaveTextContent(/Couldn.t refresh/)
+    expect(screen.getByRole('status')).toHaveTextContent(/刷新失败/)
   })
 
   it('drops the line count and the show-more row in compact mode', async () => {

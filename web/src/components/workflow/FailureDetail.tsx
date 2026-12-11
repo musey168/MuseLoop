@@ -29,7 +29,7 @@ export function FailureDetail({ run }: FailureDetailProps) {
       >
         <div className="flex items-center gap-2">
           <AlertOctagon size={14} aria-hidden="true" />
-          运行失败 — no per-step detail was recorded.
+          运行失败 — 没有记录逐步详情。
         </div>
       </section>
     )

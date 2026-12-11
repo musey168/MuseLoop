@@ -50,14 +50,14 @@ describe('ValidationFindings — truncation contract rendering (stage 5)', () =>
 
   it('an error-severity marker is flagged as hiding errors', () => {
     render(<ValidationFindings findings={truncatedPayload('error')} />)
-    expect(screen.getByTestId('omission-marker')).toHaveTextContent(/errors among omitted/i)
+    expect(screen.getByTestId('omission-marker')).toHaveTextContent(/省略项中含错误/)
   })
 
   it('a warning-severity marker is NOT flagged as hiding errors', () => {
     render(<ValidationFindings findings={truncatedPayload('warning')} />)
     const marker = screen.getByTestId('omission-marker')
     expect(marker).toHaveTextContent(OMISSION_MESSAGE)
-    expect(marker).not.toHaveTextContent(/errors among omitted/i)
+    expect(marker).not.toHaveTextContent(/省略项中含错误/)
   })
 
   it('the marker message mid-list is treated as an ordinary finding, not a marker', () => {
@@ -121,7 +121,7 @@ describe('editor save — errors block, warnings allow (stage 5)', () => {
 
     expect(mock.mock.calls.filter(([u]) => String(u).includes('/validate'))).toHaveLength(1)
     expect(mock.mock.calls.filter(([, o]) => o?.method === 'PUT')).toHaveLength(0)
-    expect(screen.getByRole('alert')).toHaveTextContent(/validation failed/i)
+    expect(screen.getByRole('alert')).toHaveTextContent(/校验未通过/)
     const list = screen.getByTestId('validation-findings')
     expect(within(list).getByText('name is required')).toBeInTheDocument()
     expect(within(list).getByText('frontmatter.name')).toBeInTheDocument()

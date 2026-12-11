@@ -401,7 +401,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
 
               {embedded && pristine.current && inputs.length === 1 && !inputs[0].key && !inputs[0].value ? (
                 <p className="text-xs text-gray-500" data-testid="run-form-no-inputs">
-                  This workflow declares no inputs.{' '}
+                  该工作流未声明任何输入。{' '}
                   <button type="button" onClick={() => edited(rows => [...rows])} className="text-gray-300 underline-offset-2 hover:underline">
                     添加输入
                   </button>
@@ -428,7 +428,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                               checked={row.value.trim().toLowerCase() === 'true'}
                               onChange={e => setRow(i, { value: e.target.checked ? 'true' : 'false' })}
                             />
-                            <span className="text-xs text-gray-500">{row.required ? 'bool, required' : 'bool'}</span>
+                            <span className="text-xs text-gray-500">{row.required ? '布尔值（必填）' : '布尔值'}</span>
                           </label>
                         ) : (
                           <input
@@ -437,7 +437,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                             inputMode={row.type === 'int' ? 'numeric' : undefined}
                             value={row.value}
                             onChange={e => setRow(i, { value: e.target.value })}
-                            placeholder={row.required ? `value (required${row.type ? `, ${row.type}` : ''})` : row.type ? `value (${row.type})` : 'value'}
+                            placeholder={row.required ? `值（必填${row.type ? `，${row.type}` : ''}）` : row.type ? `值（${row.type}）` : '值'}
                             className={`min-w-0 flex-1 rounded-lg border bg-gray-900 px-2 py-1 text-sm text-gray-200 ${coerced[i].error ? 'border-red-700' : 'border-gray-700'}`}
                           />
                         )}
@@ -499,7 +499,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                   className="col-span-2 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {submitting ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
-                  运行工作流
+                  开始运行
                 </button>
                 <button
                   type="button"

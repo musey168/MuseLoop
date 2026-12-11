@@ -23,7 +23,7 @@ describe('MessageBar', () => {
     await settle()
     expect(send).toHaveBeenCalledWith('alpha001', 'hello', true)
     expect(onWaiting).toHaveBeenCalledOnce()
-    expect(screen.getByRole('alert')).toHaveTextContent('waiting for an answer')
+    expect(screen.getByRole('alert')).toHaveTextContent('智能体正在等待回答')
     expect(screen.getByRole('textbox')).toHaveValue('hello')
   })
   it('keeps a backend-neutral waiting alert when no phone controls are available', async () => {
@@ -36,9 +36,9 @@ describe('MessageBar', () => {
     rerender(<MessageBar terminalId="alpha001" waiting statusGeneration={null} onWaiting={onWaiting} />)
     await settle()
     expect(onWaiting).toHaveBeenCalledOnce()
-    expect(screen.getByRole('alert')).toHaveTextContent('answer below or 用时 the live terminal')
-    expect(screen.queryByText(/use the arrow keys and Enter, or Esc/)).toBeNull()
-    expect(screen.getByText(/Answering from the phone is not available on this backend/)).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('智能体正在等待回答')
+    expect(screen.queryByText(/用方向键加 Enter/)).toBeNull()
+    expect(screen.getByText(/这个后端不支持在手机上回答/)).toBeInTheDocument()
   })
   beforeEach(() => {
     vi.spyOn(api, 'getPromptOptions').mockResolvedValue({ answers: ['o'], prompt_digest: 'ready', server_run_id: 'run' })
@@ -49,10 +49,10 @@ describe('MessageBar', () => {
       .mockResolvedValueOnce({ answers: ['o'], prompt_digest: 'ready', server_run_id: 'server-1' })
     render(<MessageBar terminalId="review01" waiting statusGeneration={7} />)
     await settle()
-    expect(screen.getByRole('alert')).toHaveTextContent('给智能体的回答')
+    expect(screen.getByRole('alert')).toHaveTextContent('快捷回复加载失败')
     expect(screen.getByRole('textbox', { name: '给智能体的回答' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Press Enter' })).toBeDisabled()
-    expect(screen.queryByText(/No quick replies for this prompt yet/)).toBeNull()
+    expect(screen.getByRole('button', { name: '按下 Enter' })).toBeDisabled()
+    expect(screen.queryByText(/这个提示词还没有快捷回复/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '重试加载快捷回复' }))
     await settle()
     expect(screen.getByRole('button', { name: '批准一次' })).toBeInTheDocument()
@@ -62,7 +62,7 @@ describe('MessageBar', () => {
     vi.mocked(api.getPromptOptions).mockResolvedValue({ answers: [], prompt_digest: 'ready', server_run_id: 'run' })
     render(<MessageBar terminalId="review01" waiting statusGeneration={7} />)
     await settle()
-    expect(screen.getByText(/No quick replies for this prompt yet/)).toBeInTheDocument()
+    expect(screen.getByText(/这个提示词还没有快捷回复/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '重试加载快捷回复' })).toBeNull()
   })
   it('blocks key taps until options provide a complete binding', async () => {
@@ -70,11 +70,11 @@ describe('MessageBar', () => {
     vi.mocked(api.getPromptOptions).mockImplementation(() => new Promise(resolve => { resolveOptions = resolve }))
     const answer = vi.spyOn(api, 'answerPrompt').mockResolvedValue({ success: true })
     render(<MessageBar terminalId="review01" waiting statusGeneration={7} />)
-    expect(screen.getByRole('button', { name: 'Press Enter' })).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Press Enter' }))
+    expect(screen.getByRole('button', { name: '按下 Enter' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: '按下 Enter' }))
     expect(answer).not.toHaveBeenCalled()
     await act(async () => { resolveOptions({ answers: [], prompt_digest: 'ready', server_run_id: 'run' }) })
-    expect(screen.getByRole('button', { name: 'Press Enter' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '按下 Enter' })).toBeEnabled()
   })
   it('rebinds after Down so Enter targets the repainted menu', async () => {
     const options = vi.mocked(api.getPromptOptions)
@@ -83,15 +83,15 @@ describe('MessageBar', () => {
     const answer = vi.spyOn(api, 'answerPrompt').mockResolvedValue({ success: true })
     render(<MessageBar terminalId="review01" waiting statusGeneration={7} />)
     await settle()
-    fireEvent.click(screen.getByRole('button', { name: 'Press Down' }))
+    fireEvent.click(screen.getByRole('button', { name: '按下 ↓' }))
     await settle()
     expect(answer).toHaveBeenCalledWith('review01', {
       key: 'Down', prompt_digest: 'before', server_run_id: 'run',
     }, 7)
     expect(options).toHaveBeenCalledTimes(2)
-    expect(screen.getByRole('status')).toHaveTextContent('按下 Enter')
+    expect(screen.getByRole('status')).toHaveTextContent('菜单位置已移动')
     expect(screen.queryByRole('alert')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Press Enter' }))
+    fireEvent.click(screen.getByRole('button', { name: '按下 Enter' }))
     await settle()
     expect(answer).toHaveBeenLastCalledWith('review01', {
       key: 'Enter', prompt_digest: 'after', server_run_id: 'run',
@@ -103,14 +103,14 @@ describe('MessageBar', () => {
     options.mockResolvedValueOnce({ answers: ['o'], prompt_digest: 'before', server_run_id: 'run' })
       .mockResolvedValueOnce({ answers: ['o'], prompt_digest: 'after', server_run_id: 'run' })
     const answer = vi.spyOn(api, 'answerPrompt')
-      .mockRejectedValueOnce(Object.assign(new Error('The visible prompt has changed'), { status: 409, detail: 'The visible prompt has changed' }))
+      .mockRejectedValueOnce(Object.assign(new Error('可见的提示内容已变化'), { status: 409, detail: '可见的提示内容已变化' }))
       .mockResolvedValueOnce({ success: true })
     render(<MessageBar terminalId="review01" waiting statusGeneration={7} />)
     await settle()
     fireEvent.click(screen.getByRole('button', { name: '批准一次' }))
     await settle()
     expect(options).toHaveBeenCalledTimes(2)
-    expect(screen.getByRole('alert')).toHaveTextContent('批准一次')
+    expect(screen.getByRole('alert')).toHaveTextContent('可见的提示内容已变化')
     fireEvent.click(screen.getByRole('button', { name: '批准一次' }))
     await settle()
     expect(answer).toHaveBeenLastCalledWith('review01', {
@@ -162,7 +162,7 @@ describe('MessageBar', () => {
     fireEvent.change(field, { target: { value: 'hello' } })
     fireEvent.click(screen.getByRole('button', { name: '发送' }))
     await settle()
-    expect(screen.getByRole('alert')).toHaveTextContent('发送')
+    expect(screen.getByRole('alert')).toHaveTextContent('发送失败: Terminal not found')
     expect(field).toHaveValue('hello')
   })
 
@@ -195,7 +195,7 @@ describe('MessageBar', () => {
   it('directs waiting users without a generation to the live terminal', async () => {
     render(<MessageBar terminalId="review01" waiting statusGeneration={null} />)
     await settle()
-    expect(screen.getByText(/answering from the phone is not available on this backend; open the live terminal/i)).toBeInTheDocument()
+    expect(screen.getByText(/这个后端不支持在手机上回答/)).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: '快捷回复' })).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(api.getPromptOptions).not.toHaveBeenCalled()
@@ -207,7 +207,7 @@ describe('MessageBar', () => {
     await settle()
     fireEvent.click(screen.getByRole('button', { name: '批准一次' }))
     await settle()
-    expect(screen.getByRole('alert')).toHaveTextContent('o')
+    expect(screen.getByRole('alert')).toHaveTextContent('可接受的回答：o')
   })
 
   it('binds a quick reply to the visible generation and hides chips after sending', async () => {
@@ -227,7 +227,7 @@ describe('MessageBar', () => {
       answers: ['o'], prompt_digest: 'prompt-A', server_run_id: 'server-1',
     })
     const answer = vi.spyOn(api, 'answerPrompt').mockRejectedValue(Object.assign(
-      new Error('The visible prompt has changed'), { status: 409 },
+      new Error('可见的提示内容已变化'), { status: 409 },
     ))
     render(<MessageBar terminalId="review01" waiting statusGeneration={7} />)
     await settle()
@@ -236,7 +236,7 @@ describe('MessageBar', () => {
     expect(answer).toHaveBeenCalledWith('review01', {
       answer: 'o', prompt_digest: 'prompt-A', server_run_id: 'server-1',
     }, 7)
-    expect(screen.getByRole('alert')).toHaveTextContent('可见的提示词已变化')
+    expect(screen.getByRole('alert')).toHaveTextContent('可见的提示内容已变化')
   })
 
   it('hides stale chips after a typed answer too', async () => {
@@ -289,8 +289,8 @@ describe('MessageBar', () => {
     expect(sessionStorage.getItem(draftKey('review01'))).toBe(typed)
     expect(input).not.toHaveBeenCalled()
     expect(answer).not.toHaveBeenCalled()
-    expect(screen.getByText(/No quick replies for this prompt yet/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Press Down' }))
+    expect(screen.getByText(/这个提示词还没有快捷回复/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '按下 ↓' }))
     await settle()
     expect(input).not.toHaveBeenCalled()
     expect(answer).toHaveBeenCalledWith('review01', { key: 'Down', prompt_digest: 'ready', server_run_id: 'run' }, 7)
@@ -305,25 +305,25 @@ describe('MessageBar', () => {
     rerender(<MessageBar terminalId="review01" waiting statusGeneration={8} />)
     await settle()
     expect(options).toHaveBeenCalledTimes(2)
-    expect(screen.getByRole('button', { name: 'Answer n' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '回复 n' })).toBeInTheDocument()
   })
 
   it('renders the mapped Codex p shortcut', async () => {
     vi.mocked(api.getPromptOptions).mockResolvedValue({ answers: ['y', 'n', 'p'], prompt_digest: 'ready', server_run_id: 'run' })
     render(<MessageBar terminalId="review01" waiting statusGeneration={7} />)
     await settle()
-    expect(screen.getByRole('button', { name: 'Answer p' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '回复 p' })).toBeInTheDocument()
   })
 
   it('keeps navigation chips after Down until Enter commits', async () => {
     const answer = vi.spyOn(api, 'answerPrompt').mockResolvedValue({ success: true })
     render(<MessageBar terminalId="review01" waiting statusGeneration={7} />)
     await settle()
-    fireEvent.click(screen.getByRole('button', { name: 'Press Down' }))
+    fireEvent.click(screen.getByRole('button', { name: '按下 ↓' }))
     await settle()
     expect(answer).toHaveBeenCalledWith('review01', { key: 'Down', prompt_digest: 'ready', server_run_id: 'run' }, 7)
     expect(screen.getByRole('group', { name: '快捷回复' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Press Enter' }))
+    fireEvent.click(screen.getByRole('button', { name: '按下 Enter' }))
     await settle()
     expect(answer).toHaveBeenCalledWith('review01', { key: 'Enter', prompt_digest: 'ready', server_run_id: 'run' }, 7)
     expect(screen.queryByRole('group', { name: '快捷回复' })).toBeNull()
@@ -336,7 +336,7 @@ describe('MessageBar', () => {
     const answer = vi.spyOn(api, 'answerPrompt').mockResolvedValue({ success: true })
     const { rerender } = render(<MessageBar terminalId="review01" waiting statusGeneration={7} statusReadAt={10_000} statusReadStartedAt={10_000} onOpenLiveTerminal={openLiveTerminal} />)
     await settle()
-    fireEvent.click(screen.getByRole('button', { name: 'Press Enter' }))
+    fireEvent.click(screen.getByRole('button', { name: '按下 Enter' }))
     await settle()
     expect(screen.getByText('回答已发送，等待智能体处理。')).toBeInTheDocument()
     expect(screen.queryByText(/Prompt still open/)).toBeNull()
@@ -354,7 +354,7 @@ describe('MessageBar', () => {
     rerender(<MessageBar terminalId="review01" waiting statusGeneration={8} statusReadAt={18_000} statusReadStartedAt={18_000} onOpenLiveTerminal={openLiveTerminal} />)
     await settle()
     expect(screen.queryByText('提示词仍未关闭：请打开实时终端。')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Press Down' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '按下 ↓' })).toBeInTheDocument()
     vi.useRealTimers()
   })
 
@@ -379,45 +379,45 @@ describe('MessageBar', () => {
     vi.mocked(api.getPromptOptions).mockResolvedValue({ answers: [], prompt_digest: 'ready', server_run_id: 'run' })
     render(<MessageBar terminalId="review01" waiting statusGeneration={7} />)
     await settle()
-    expect(screen.queryByRole('button', { name: '按下 ↓' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Press Down' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '回复 3' })).toBeNull()
+    expect(screen.getByRole('button', { name: '按下 ↓' })).toBeInTheDocument()
   })
 
   it('shows navigation keys and neutral guidance for a Hermes numbered prompt without mapped answers', async () => {
     vi.mocked(api.getPromptOptions).mockResolvedValue({ answers: [], prompt_digest: 'ready', server_run_id: 'run' })
     render(<MessageBar terminalId="review01" waiting statusGeneration={7} />)
     await settle()
-    for (const name of ['Press Up', 'Press Down', 'Press Enter', 'Press Esc']) {
+    for (const name of ['按下 ↑', '按下 ↓', '按下 Enter', '按下 Esc']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument()
     }
-    expect(screen.queryByRole('button', { name: /Answer [1-4]/ })).toBeNull()
-    expect(screen.getByText(/No quick replies for this prompt yet/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /回复 [1-4]/ })).toBeNull()
+    expect(screen.getByText(/这个提示词还没有快捷回复/)).toBeInTheDocument()
   })
 
   it('does not describe an unmapped typed prompt as a menu', async () => {
     vi.mocked(api.getPromptOptions).mockResolvedValue({ answers: [], prompt_digest: 'ready', server_run_id: 'run' })
     render(<MessageBar terminalId="review01" waiting statusGeneration={7} />)
     await settle()
-    expect(screen.getByText(/No quick replies for this prompt yet/)).toBeInTheDocument()
-    expect(screen.queryByText(/This is a menu/)).toBeNull()
+    expect(screen.getByText(/这个提示词还没有快捷回复/)).toBeInTheDocument()
+    expect(screen.queryByText(/这是一个菜单/)).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Press Enter' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '按下 Enter' })).toBeInTheDocument()
   })
 
   it('shows the Hermes numbered-answer refusal and keeps the keys available', async () => {
     vi.spyOn(api, 'answerPrompt').mockRejectedValue(Object.assign(new Error('unavailable'), {
       status: 422,
       kind: 'hermes_numbered_answer_unavailable',
-      detail: 'Use the arrow keys and Enter, or open the live terminal.',
+      detail: '请用方向键加 Enter，或打开在线终端。',
     }))
     render(<MessageBar terminalId="review01" waiting statusGeneration={7} />)
     await settle()
     fireEvent.change(screen.getByRole('textbox', { name: '给智能体的回答' }), { target: { value: '2' } })
     fireEvent.click(screen.getByRole('button', { name: '发送' }))
     await settle()
-    expect(screen.getByRole('alert')).toHaveTextContent('给智能体的回答')
-    expect(screen.getByRole('button', { name: 'Press Down' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Press Enter' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('请用方向键加 Enter')
+    expect(screen.getByRole('button', { name: '按下 ↓' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '按下 Enter' })).toBeInTheDocument()
   })
 
   it('becomes an answer bar with quick replies while the agent waits', async () => {
@@ -430,7 +430,7 @@ describe('MessageBar', () => {
     expect(send).toHaveBeenCalledWith('review01', { answer: 'o', prompt_digest: 'ready', server_run_id: 'run' }, 7)
     rerender(<MessageBar terminalId="review01" waiting statusGeneration={8} />)
     await settle()
-    fireEvent.click(screen.getByRole('button', { name: 'Press Down' }))
+    fireEvent.click(screen.getByRole('button', { name: '按下 ↓' }))
     await settle()
     expect(send).toHaveBeenCalledWith('review01', { key: 'Down', prompt_digest: 'ready', server_run_id: 'run' }, 8)
   })

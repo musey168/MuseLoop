@@ -246,7 +246,7 @@ describe('createBudgetMs', () => {
     expect(await mod.createBudgetMs()).toBe(780_000)
     expect(await mod.createBudgetMs()).toBe(780_000)
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(String(fetchMock.mock.calls[0][0])).toBe('正常')
+    expect(String(fetchMock.mock.calls[0][0])).toBe('/health')
   })
 
   it('reads health once for concurrent callers', async () => {
@@ -331,7 +331,7 @@ describe('a create call carries the derived budget end to end', () => {
     expect(settled).toBe('pending')
     await vi.advanceTimersByTimeAsync(2)
     await pending
-    expect(settled).toBe('等待中')
+    expect(settled).toBe('aborted')
   })
 })
 

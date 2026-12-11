@@ -31,13 +31,13 @@ const sampleRun: RunSummaryRow = {
 describe('RunList', () => {
   it('renders the loading state', () => {
     render(<RunList runs={[]} selectedRunId={null} loading={true} error={null} onSelect={() => {}} />)
-    expect(screen.getByText(/loading runs/i)).toBeInTheDocument()
+    expect(screen.getByText(/正在读取运行列表/)).toBeInTheDocument()
   })
 
   it('renders the empty state (distinct from loading/error)', () => {
     render(<RunList runs={[]} selectedRunId={null} loading={false} error={null} onSelect={() => {}} />)
     expect(screen.getByTestId('runlist-empty')).toBeInTheDocument()
-    expect(screen.getByText(/no workflow runs yet/i)).toBeInTheDocument()
+    expect(screen.getByText(/还没有工作流运行记录/)).toBeInTheDocument()
   })
 
   it('renders the error state', () => {
@@ -65,7 +65,7 @@ describe('WorkflowTimeline', () => {
     render(<WorkflowTimeline events={events} gaps={gaps} selectedIndex={0} onSelectIndex={() => {}} />)
     const gap = screen.getByTestId('timeline-gap')
     expect(gap).toBeInTheDocument()
-    expect(gap).toHaveTextContent(/3 missing/i)
+    expect(gap).toHaveTextContent(/缺失 3 条/)
     expect(gap).toHaveTextContent(/append_swallowed/)
     // NOT the empty state.
     expect(screen.queryByTestId('timeline-empty')).not.toBeInTheDocument()
@@ -82,7 +82,7 @@ describe('WorkflowTimeline', () => {
     const slider = screen.getByRole('slider', { name: /回放位置/i })
     expect(slider).toHaveAttribute('aria-valuenow', '0')
     // The announcement uses the row's plain label, not the raw event type.
-    expect(screen.getByTestId('timeline-live')).toHaveTextContent('Selected event 1 of 2：Step started, step a')
+    expect(screen.getByTestId('timeline-live')).toHaveTextContent('已选择第 1 个事件，共 2 个：步骤已启动，步骤 a')
   })
 
   it('scrubber ArrowRight advances the selected index', () => {
@@ -163,7 +163,7 @@ describe('SyncedTerminalPane — the selected event\'s step', () => {
     vi.spyOn(api, 'getWorkflowStepTranscript').mockResolvedValue({ terminal_id: 't1', text: 'x', truncated: false, redacted: false })
     render(<SyncedTerminalPane event={stepEvent} step={{ state: 'completed', terminalId: 't1' }} />)
     await waitFor(() => expect(screen.getByText('x')).toBeInTheDocument())
-    expect(screen.getByTestId('terminal-step-notice')).toHaveTextContent(/not as it was at this event/i)
+    expect(screen.getByTestId('terminal-step-notice')).toHaveTextContent(/不是该事件发生时的画面/)
     // And it must NOT claim a byte range it does not have.
     expect(screen.queryByText(/^bytes /)).not.toBeInTheDocument()
   })
@@ -175,7 +175,7 @@ describe('SyncedTerminalPane — the selected event\'s step', () => {
     render(<SyncedTerminalPane event={stepEvent} step={{ state: 'running', terminalId: 't1' }} />)
     await waitFor(() => expect(screen.getByText('working on it')).toBeInTheDocument())
     expect(screenSpy).toHaveBeenCalledWith('r', 'a')
-    expect(screen.getByTestId('step-terminal-live')).toHaveTextContent('Live')
+    expect(screen.getByTestId('step-terminal-live')).toHaveTextContent('实时')
   })
 
   it('degrades VISIBLY when the transcript read fails: an alert, not a crash or a spinner', async () => {
@@ -184,14 +184,14 @@ describe('SyncedTerminalPane — the selected event\'s step', () => {
     )
     render(<SyncedTerminalPane event={stepEvent} step={{ state: 'failed', terminalId: 't1' }} />)
     const alert = await waitFor(() => screen.getByRole('alert'))
-    expect(alert).toHaveTextContent('失败')
+    expect(alert).toHaveTextContent('journal unavailable')
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
   it('renders an explicit empty note (not a blank pane) when the transcript is empty', async () => {
     vi.spyOn(api, 'getWorkflowStepTranscript').mockResolvedValue({ terminal_id: 't1', text: '', truncated: false, redacted: false })
     render(<SyncedTerminalPane event={stepEvent} step={{ state: 'completed', terminalId: 't1' }} />)
-    await waitFor(() => expect(screen.getByText(/the transcript is empty/i)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/记录是空的/)).toBeInTheDocument())
   })
 
   it('says a run-level event has no terminal, and fetches nothing', () => {
@@ -222,10 +222,10 @@ describe('DeleteRunButton', () => {
     // Confirm dialog not shown until the trigger is clicked.
     expect(screen.queryByText(/permanently deletes/i)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /删除这次运行/i }))
-    expect(screen.getByText(/permanently deletes/i)).toBeInTheDocument()
+    expect(screen.getByText(/这会永久删除该运行/)).toBeInTheDocument()
 
     // Confirm -> DELETE fires with the run id.
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    fireEvent.click(screen.getByRole('button', { name: '删除' }))
     await waitFor(() => expect(del).toHaveBeenCalledWith('run-abc-123'))
   })
 
@@ -271,7 +271,7 @@ describe('WorkflowTimeline — declared-gap list semantics (a11y)', () => {
   // A roleless div's aria-label is not exposed; a real <li> keeps it addressable.
   it('keeps the gap announcement reachable by its accessible name', () => {
     render(<WorkflowTimeline events={events} gaps={gaps} selectedIndex={0} onSelectIndex={() => {}} />)
-    const gap = screen.getByRole('listitem', { name: /3 event\(s\) missing between seq 1 and 5/i })
+    const gap = screen.getByRole('listitem', { name: /seq 1 与 5 之间缺失 3 条事件/ })
     expect(gap).toHaveAttribute('data-testid', 'timeline-gap')
   })
 })
@@ -301,7 +301,7 @@ describe('ScrubBar / WorkflowTimeline — TRAILING declared gap', () => {
     expect(tick).toBeInTheDocument()
     // Hatched like an interior gap — a striped fill, NOT a colour-only signal.
     expect(tick.className).toMatch(/repeating-linear-gradient/)
-    expect(tick).toHaveAttribute('title', expect.stringMatching(/1 event\(s\) lost after event 2/i))
+    expect(tick).toHaveAttribute('title', expect.stringMatching(/尾部缺口：事件 2 之后丢了 1 条事件/))
   })
 
   it('announces the trailing gap in the slider aria-valuetext (not visual-only)', () => {
@@ -311,7 +311,7 @@ describe('ScrubBar / WorkflowTimeline — TRAILING declared gap', () => {
     const slider = screen.getByRole('slider', { name: /回放位置/i })
     expect(slider).toHaveAttribute(
       'aria-valuetext',
-      expect.stringMatching(/Trailing gap: 1 event\(s\) lost after event 2/i)
+      expect.stringMatching(/尾部缺口：事件 2 之后丢了 1 条事件/)
     )
   })
 
@@ -319,11 +319,11 @@ describe('ScrubBar / WorkflowTimeline — TRAILING declared gap', () => {
     render(<WorkflowTimeline events={events} gaps={trailing} selectedIndex={0} onSelectIndex={() => {}} />)
     const gap = screen.getByTestId('timeline-trailing-gap')
     expect(gap.tagName).toBe('LI')
-    expect(gap).toHaveTextContent(/1 event\(s\) lost after seq 2/i)
+    expect(gap).toHaveTextContent(/seq 2 之后丢失 1 条/)
     expect(gap).toHaveTextContent(/append_failed_trailing/)
     // Reachable by accessible name, and LAST in the list (the hole is at the end).
     expect(
-      screen.getByRole('listitem', { name: /1 event\(s\) lost 用时 seq 2/i })
+      screen.getByRole('listitem', { name: /seq 2 之后丢失 1 条事件/ })
     ).toBe(gap)
     const items = screen.getAllByRole('listitem')
     expect(items[items.length - 1]).toBe(gap)
@@ -512,7 +512,7 @@ describe('RunDetail — keeps the selected run snapshot current', () => {
     useStore.setState({ selectedRunId: 'run-abc-123', selectedRun: snapshot('cancelled') })
     render(<RunDetail run={snapshot('cancelled')} allRuns={[listRow('completed')]} />)
     expect(screen.queryByText('Cancelled')).toBeNull()
-    expect(screen.getAllByText('Completed').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('已完成').length).toBeGreaterThan(0)
   })
 
   it('re-reads the inspection once when the list reports a new state', async () => {
@@ -567,14 +567,14 @@ describe('WorkflowTimeline — total loss is not the empty state', () => {
     render(<WorkflowTimeline events={[]} gaps={totalLoss} selectedIndex={0} onSelectIndex={() => {}} />)
     const loss = screen.getByTestId('timeline-total-loss')
     expect(loss).toBeInTheDocument()
-    expect(loss).toHaveTextContent(/3 events declared lost/i)
+    expect(loss).toHaveTextContent(/已声明丢失 3 条事件/)
     // The benign "nothing happened" state must NOT be what the user sees.
     expect(screen.queryByTestId('timeline-empty')).not.toBeInTheDocument()
   })
 
   it('announces the loss assertively (it is a data-loss report, not decoration)', () => {
     render(<WorkflowTimeline events={[]} gaps={totalLoss} selectedIndex={0} onSelectIndex={() => {}} />)
-    expect(screen.getByRole('alert')).toHaveTextContent(/declared lost/i)
+    expect(screen.getByRole('alert')).toHaveTextContent(/已声明丢失/)
   })
 
   it('still shows the empty state for a genuinely idle run (no events, no gaps)', () => {
@@ -588,6 +588,6 @@ describe('WorkflowTimeline — total loss is not the empty state', () => {
       { after_seq: 0, before_seq: 2, missing_count: 1, reason: 'append_failed_trailing' },
     ]
     render(<WorkflowTimeline events={[]} gaps={one} selectedIndex={0} onSelectIndex={() => {}} />)
-    expect(screen.getByTestId('timeline-total-loss')).toHaveTextContent(/1 event declared lost/i)
+    expect(screen.getByTestId('timeline-total-loss')).toHaveTextContent(/已声明丢失 1 条事件/)
   })
 })

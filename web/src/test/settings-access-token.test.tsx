@@ -31,24 +31,24 @@ describe('Settings › Server Access Token (#807)', () => {
   it('saves a pasted token for the tab and clears it again', async () => {
     render(<SettingsPanel />)
     await waitFor(() => screen.getByTestId('access-token-card'))
-    expect(screen.getByTestId('access-token-state').textContent).toMatch(/No token set/)
+    expect(screen.getByTestId('access-token-state').textContent).toMatch(/未设置令牌/)
 
     fireEvent.change(screen.getByTestId('access-token-input'), { target: { value: '  tok-1  ' } })
     fireEvent.click(screen.getByTestId('access-token-save'))
     expect(getToken()).toBe('tok-1')
-    expect(screen.getByTestId('access-token-state').textContent).toMatch(/A token is set/)
+    expect(screen.getByTestId('access-token-state').textContent).toMatch(/已设置令牌/)
     expect((screen.getByTestId('access-token-input') as HTMLInputElement).value).toBe('')
 
     fireEvent.click(screen.getByTestId('access-token-clear'))
     expect(getToken()).toBeNull()
-    expect(screen.getByTestId('access-token-state').textContent).toMatch(/No token set/)
+    expect(screen.getByTestId('access-token-state').textContent).toMatch(/未设置令牌/)
   })
 
   it('reflects a token that was already captured from the URL fragment', async () => {
     setToken('from-fragment')
     render(<SettingsPanel />)
     await waitFor(() => screen.getByTestId('access-token-card'))
-    expect(screen.getByTestId('access-token-state').textContent).toMatch(/A token is set/)
+    expect(screen.getByTestId('access-token-state').textContent).toMatch(/已设置令牌/)
     expect((screen.getByTestId('access-token-input') as HTMLInputElement).type).toBe('password')
   })
 })
@@ -75,7 +75,7 @@ describe('Settings › token card is reachable when the server rejects the setti
   it('renders the token card even though settings never load, and retries after a token is saved', async () => {
     render(<SettingsPanel />)
     await waitFor(() => screen.getByTestId('access-token-card'))
-    expect(screen.getByTestId('settings-loading').textContent).toMatch(/set the access token above/)
+    expect(screen.getByTestId('settings-loading').textContent).toMatch(/请先在上面填入访问令牌/)
     const before = calls.filter(u => u.includes('/settings/agent-dirs')).length
     expect(before).toBeGreaterThan(0)
 
@@ -105,7 +105,7 @@ describe('Settings › token card is reachable when the server rejects the setti
     fireEvent.change(screen.getByTestId('access-token-input'), { target: { value: 'tok-1' } })
     fireEvent.click(screen.getByTestId('access-token-save'))
     expect(getToken()).toBeNull()
-    expect(screen.getByTestId('access-token-state').textContent).toMatch(/No token set/)
+    expect(screen.getByTestId('access-token-state').textContent).toMatch(/未设置令牌/)
     expect((screen.getByTestId('access-token-input') as HTMLInputElement).value).toBe('tok-1')
   })
 })

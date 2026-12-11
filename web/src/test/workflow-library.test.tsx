@@ -47,8 +47,8 @@ describe('libraryEntries', () => {
     const runs = [run('b', 'failed', 5000), run('a', 'completed', 9000), run('b', 'completed', 1000)]
     const [a, b] = libraryEntries([def('b'), def('a', 'py')], runs)
 
-    expect([a.name, b.name]).toEqual(['a', '请选择取值'])
-    expect(a.kind).toBe('失败')
+    expect([a.name, b.name]).toEqual(['a', 'b'])
+    expect(a.kind).toBe('python')
     expect(b.kind).toBe('yaml')
     expect(b.runs.map(r => r.state)).toEqual(['completed', 'failed'])
     expect(b.lastRun?.state).toBe('completed')
@@ -59,7 +59,7 @@ describe('libraryEntries', () => {
 
     expect(entries.map(e => e.name)).toEqual(['a', OTHER_RUNS])
     expect(entries[1].def).toBeNull()
-    expect(entries[1].runs.map(r => r.workflow_name)).toEqual(['失败'])
+    expect(entries[1].runs.map(r => r.workflow_name)).toEqual(['gone'])
   })
 
   it('has no Other runs entry when every run has a stored workflow', () => {
@@ -104,7 +104,7 @@ describe('workflowStats and formatAgo', () => {
 
   it('words a step condition for its chip', () => {
     expect(stepConditionLabel({ when: "steps.check.output.aaa != 'Failure'" })).toBe('若 aaa 不等于 Failure')
-    expect(stepConditionLabel({ when: 'steps.check.output.n contains "x"' })).toBe('if n contains x')
+    expect(stepConditionLabel({ when: 'steps.check.output.n contains "x"' })).toBe('若 n 包含 x')
     expect(stepConditionLabel({ when: null })).toBeNull()
   })
 })
@@ -122,7 +122,7 @@ describe('WorkflowLibrary', () => {
     const list = screen.getByRole('list', { name: '工作流' })
     expect(within(list).getAllByRole('button')).toHaveLength(3)
     expect(screen.getByTestId('library-row-nightly-check')).toHaveAttribute('aria-current', 'true')
-    expect(screen.getByTestId('library-row-dlq-triage')).toHaveTextContent('Failed')
+    expect(screen.getByTestId('library-row-dlq-triage')).toHaveTextContent('失败')
     expect(screen.getByTestId('library-row-release-smoke')).toHaveTextContent('从未运行')
     expect(screen.getByRole('button', { name: '全部 3' })).toHaveAttribute('aria-pressed', 'true')
   })
@@ -139,7 +139,7 @@ describe('WorkflowLibrary', () => {
 
   it('filters to workflows whose last run failed, and selects a workflow on click', () => {
     const onSelect = renderLibrary()
-    fireEvent.click(screen.getByRole('button', { name: '工作流' }))
+    fireEvent.click(screen.getByRole('button', { name: '上次运行失败 1' }))
     const rows = within(screen.getByRole('list', { name: '工作流' })).getAllByRole('button')
     expect(rows).toHaveLength(1)
     fireEvent.click(rows[0])
@@ -159,7 +159,7 @@ describe('WorkflowDetail', () => {
     const list = screen.getByRole('list', { name: 'a 的运行记录' })
     expect(within(list).getAllByRole('button')).toHaveLength(RECENT_RUNS)
     expect(screen.getByTestId('stat-runs')).toHaveTextContent(String(RECENT_RUNS + 2))
-    expect(screen.getByTestId('stat-completed')).toHaveTextContent(`4 of ${RECENT_RUNS + 2}`)
+    expect(screen.getByTestId('stat-completed')).toHaveTextContent(`4 / ${RECENT_RUNS + 2}`)
     fireEvent.click(screen.getByRole('button', { name: `显示全部 ${RECENT_RUNS + 2} 次运行` }))
     expect(within(list).getAllByRole('button')).toHaveLength(RECENT_RUNS + 2)
     fireEvent.click(within(list).getAllByRole('button')[0])
@@ -181,12 +181,12 @@ describe('WorkflowDetail', () => {
 
     const preview = await screen.findByTestId('flow-preview')
     expect(within(preview).getByTestId('flow-node-check')).toHaveTextContent('check')
-    expect(within(preview).getByTestId('flow-node-fix')).toHaveTextContent('fixif verdict is fail')
+    expect(within(preview).getByTestId('flow-node-fix')).toHaveTextContent('fix当 verdict 等于 fail 时')
     // check goes to fix, and the run ends after fix.
     expect(within(preview).getByTestId('flow-edge-check-fix')).toBeInTheDocument()
     expect(within(preview).getByTestId('flow-end-fix')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /打开流程图/ })).toBeInTheDocument()
-    expect(screen.getByTestId('stat-last')).toHaveTextContent('Never')
+    expect(screen.getByTestId('stat-last')).toHaveTextContent('从未')
   })
 
   it('keeps Open flow off the diagram, so it covers no Run ends box, and a click on either opens the flow', async () => {
@@ -218,13 +218,13 @@ describe('WorkflowDetail', () => {
     const [a, b] = libraryEntries([def('a'), def('b')], runs)
     render(<WorkflowDetail entry={a} reloadKey={0} onEdit={() => {}} onDeleted={() => {}} onOpenRun={() => {}} />)
     expect(screen.getByTestId('stat-runs')).toHaveTextContent('200+')
-    expect(screen.getByTestId('stat-completed')).toHaveTextContent('200 of the newest 200')
+    expect(screen.getByTestId('stat-completed')).toHaveTextContent('200 / 最新 200 次')
     expect(screen.getByRole('button', { name: '显示最新的 200 次运行' })).toBeInTheDocument()
     cleanup()
 
     render(<WorkflowDetail entry={b} reloadKey={0} onEdit={() => {}} onDeleted={() => {}} onOpenRun={() => {}} />)
     expect(screen.getByTestId('stat-last')).toHaveTextContent('暂无最近运行')
-    expect(screen.getByTestId('stat-runs')).toHaveTextContent('暂无最近运行')
+    expect(screen.getByTestId('stat-runs')).toHaveTextContent('0+')
   })
 })
 

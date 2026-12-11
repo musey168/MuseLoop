@@ -185,7 +185,7 @@ export function FlowModal({ name, kind, model, runs, onClose, onOpenRun, returnF
           <h2 className="text-lg font-bold text-white">{name}</h2>
           <span className="rounded-md bg-gray-800 px-1.5 py-0.5 font-mono text-[11px] text-gray-400">{kind}</span>
           <span className="text-xs text-gray-500">
-            Flow · {model.order.length} step{model.order.length === 1 ? '' : 's'} · {model.decisions.length} decision{model.decisions.length === 1 ? '' : 's'}
+            流程 · {model.order.length} 个步骤 · {model.decisions.length} 个判断
           </span>
           <span className="flex-1" />
           <div role="group" aria-label="流程视图模式" className="inline-flex overflow-hidden rounded-lg border border-gray-700 text-xs">
@@ -250,7 +250,7 @@ export function FlowModal({ name, kind, model, runs, onClose, onOpenRun, returnF
           data-testid="flow-canvas"
         >
           <p className="pointer-events-none absolute left-4 top-3 z-10 text-[11.5px] text-gray-500">
-            {mode === 'whatif' ? '选择一个取值，看哪些步骤会执行。' : '所选运行实际走过的路径。'} Hover a step for details. Drag to pan, scroll to zoom.
+            {mode === 'whatif' ? '选择一个取值，看哪些步骤会执行。' : '所选运行实际走过的路径。'} 悬停步骤看详情，拖动平移，滚动缩放。
           </p>
           {model.order.length === 0 ? (
             <p className="flex h-full items-center justify-center text-sm text-gray-500">该工作流没有可绘制的步骤。</p>

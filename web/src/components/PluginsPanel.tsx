@@ -54,8 +54,7 @@ function AffectedSessions({ sessions }: { sessions: PluginAffectedSession[] }) {
   return (
     <div className="rounded-sm border border-amber-800 bg-amber-950/40 p-3 text-xs space-y-1">
       <p className="text-amber-300 font-medium">
-        {sessions.length} live session{sessions.length === 1 ? '' : 's'} reference a skill this
-        plugin provides.
+        {sessions.length} 个活跃会话引用了此插件提供的技能。
       </p>
       <ul className="text-gray-300 space-y-0.5">
         {sessions.map(s => (
@@ -68,8 +67,7 @@ function AffectedSessions({ sessions }: { sessions: PluginAffectedSession[] }) {
         ))}
       </ul>
       <p className="text-gray-400">
-        现在移除，正在干活的智能体可能还持有一个失效的技能引用
-        that no longer resolves.
+        现在移除，正在干活的智能体可能还持有一个已经失效的技能引用。
       </p>
     </div>
   )
@@ -253,7 +251,7 @@ export function PluginsPanel() {
             <p className="text-sm">
               <span className="text-gray-400">{preview.name ?? preview.root}: </span>
               <span className={preview.loadable ? 'text-emerald-400' : 'text-red-400'}>
-                {preview.loadable ? 'loadable' : '无法加载'}
+                {preview.loadable ? '可加载' : '无法加载'}
               </span>
             </p>
             {preview.skills.length > 0 && (
@@ -332,7 +330,7 @@ export function PluginsPanel() {
                     </p>
                     {unprojected.length > 0 && (
                       <p className="text-xs text-amber-400">
-                        not projected: {unprojected.join(', ')}
+                        未投影：{unprojected.join(', ')}
                       </p>
                     )}
                     {plugin.findings.length > 0 && (

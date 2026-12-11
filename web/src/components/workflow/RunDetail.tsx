@@ -305,7 +305,7 @@ export function RunDetail({ run, allRuns }: RunDetailProps) {
                   方案批准后工作流已改动，恢复运行需要重新批准。
                 </p>
                 <p className="text-xs text-gray-400">
-                  Plan id: <code className="break-all font-mono text-gray-300">{resumePlanId}</code>
+                  方案 ID：<code className="break-all font-mono text-gray-300">{resumePlanId}</code>
                 </p>
               </div>
               <button

@@ -82,7 +82,7 @@ describe('the param whitespace warning', () => {
 
   it('warns under a free-form value as it is typed, and keeps the value exactly as typed', () => {
     render(<StepHarness initial={{ ...newStep('step-1'), params: [{ key: 'table', value: 'orders' }] }} />)
-    const input = screen.getByLabelText('创建工作流')
+    const input = screen.getByLabelText('步骤 1 第 1 个参数的值')
     expect(screen.queryByTestId('param-space-warning')).toBeNull()
     expect(input).not.toHaveAttribute('aria-describedby')
 
@@ -95,7 +95,7 @@ describe('the param whitespace warning', () => {
     expect(warning).toHaveTextContent('该值开头和结尾都有空格。')
     // Not trimmed: the field and the step keep the spaces.
     expect(input).toHaveValue(' orders ')
-    expect(current().params[0].value).toBe('该值开头和结尾都有空格。')
+    expect(current().params[0].value).toBe(' orders ')
     // The warning is tied to the field for screen readers.
     expect(input).toHaveAttribute('aria-describedby', warning.id)
 
@@ -111,7 +111,7 @@ describe('the param whitespace warning', () => {
       declared: { status: 'ready', params, values: ['example-table '] },
     }
     render(<StepHarness initial={initial} />)
-    const input = screen.getByLabelText('步骤 1 param table_name')
+    const input = screen.getByLabelText('步骤 1 的参数 table_name')
     const warning = screen.getByTestId('param-space-warning')
     expect(warning).toHaveTextContent('该值结尾有空格。')
     expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(warning.id)
@@ -129,7 +129,7 @@ describe('the param whitespace warning', () => {
     expect(await screen.findByTestId('param-space-warning')).toHaveTextContent('该值开头和结尾都有空格。')
     fireEvent.click(screen.getByRole('button', { name: '保存修改' }))
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith('nightly-check', expect.objectContaining({ content_hash: 'hash-2' })))
-    expect(update.mock.calls[0][1]).toContain('保存修改')
+    expect(update.mock.calls[0][1]).toContain('      "table": " orders "\n')
     expect(screen.queryByText(/Fix the .*marked in the form first/)).toBeNull()
   })
 })

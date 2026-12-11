@@ -206,7 +206,7 @@ export function WorkflowDetail({ entry, reloadKey, onEdit, onDeleted, onOpenRun,
                     disabled
                     className="inline-flex cursor-not-allowed items-center justify-center gap-2 rounded-lg bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white opacity-50"
                   >
-                    运行工作流
+                    开始运行
                   </button>
                   <p className="text-xs text-amber-200">{OLD_FORMAT_MESSAGE}</p>
                 </div>
@@ -224,7 +224,7 @@ export function WorkflowDetail({ entry, reloadKey, onEdit, onDeleted, onOpenRun,
               </Stat>
               <Stat label="运行次数" testid="stat-runs">{entry.partial ? `${stats.total}+` : stats.total}</Stat>
               <Stat label="已完成" testid="stat-completed">
-                {stats.total ? `${stats.completed} of ${entry.partial ? `the newest ${stats.total}` : stats.total}` : '–'}
+                {stats.total ? `${stats.completed} / ${entry.partial ? `最新 ${stats.total} 次` : stats.total}` : '–'}
               </Stat>
               <Stat label="典型耗时" testid="stat-duration">{stats.typicalSeconds != null ? formatDuration(stats.typicalSeconds) : '–'}</Stat>
             </div>

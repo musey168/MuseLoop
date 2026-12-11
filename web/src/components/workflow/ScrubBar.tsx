@@ -75,8 +75,8 @@ export function ScrubBar({
     .join('. ')
 
   const baseValueText = selected
-    ? `Event ${selectedIndex + 1} of ${events.length}: ${selected.event_type}${
-        selected.step_id ? ` (${selected.step_id})` : ''
+    ? `第 ${selectedIndex + 1} 个事件，共 ${events.length} 个：${selected.event_type}${
+        selected.step_id ? `（${selected.step_id}）` : ''
       }`
     : '暂无事件'
   const valueText = trailingText ? `${baseValueText}. ${trailingText}` : baseValueText

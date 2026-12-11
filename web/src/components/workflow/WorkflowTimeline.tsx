@@ -167,8 +167,8 @@ export function WorkflowTimeline({
       {/* ARIA live region: announces the selected event as playback advances. */}
       <div aria-live="polite" className="sr-only" data-testid="timeline-live">
         {selected
-          ? `Selected event ${selectedIndex + 1} of ${events.length}: ${labels[selectedIndex]}${
-              selected.step_id ? `, step ${selected.step_id}` : ''
+          ? `已选择第 ${selectedIndex + 1} 个事件，共 ${events.length} 个：${labels[selectedIndex]}${
+              selected.step_id ? `，步骤 ${selected.step_id}` : ''
             }`
           : ''}
       </div>

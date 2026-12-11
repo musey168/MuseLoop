@@ -47,8 +47,7 @@ export function PlanApprovalForm() {
       {open && (
         <div className="mt-3 space-y-2">
           <p className="text-xs text-gray-500">
-            Paste the plan id an agent reported with approval_required. Approval covers that script with
-            exactly those inputs.
+            粘贴智能体在 approval_required 时上报的方案 ID。批准只覆盖那个脚本和那些输入。
           </p>
           <input
             aria-label="方案 ID"
@@ -71,8 +70,8 @@ export function PlanApprovalForm() {
           {result && (
             <p className="text-xs text-emerald-300" role="status">
               {result.changed ? '已放行' : '已放行过了'}
-              {result.approved_at ? ` at ${result.approved_at}` : ''}
-              {result.approved_by ? ` by ${result.approved_by}` : ''}. Ask the agent to run it again.
+              {result.approved_at ? `，时间 ${result.approved_at}` : ''}
+              {result.approved_by ? `，批准人 ${result.approved_by}` : ''}。请让智能体再运行一次。
             </p>
           )}
         </div>

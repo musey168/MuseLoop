@@ -126,7 +126,7 @@ describe('WorkflowLauncher', () => {
       tone: { type: 'string', required: false, default: 'plain' },
       topic: { type: 'string', required: true },
     })).toEqual([
-      { key: '主题', value: '', required: true, type: 'string' },
+      { key: 'topic', value: '', required: true, type: 'string' },
       { key: 'tone', value: 'plain', required: false, type: 'string' },
     ])
     expect(rowsFromDeclaredInputs({})).toEqual([{ key: '', value: '' }])
@@ -151,7 +151,7 @@ describe('WorkflowLauncher', () => {
     vi.spyOn(api, 'getWorkflowSpec').mockResolvedValue({ name: 'review_flow', inputs: { topic: { type: 'string', required: true }, report: { type: 'string', default: '/tmp/report.md' } } })
     render(<WorkflowLauncher />)
     fireEvent.click(screen.getByRole('button', { name: /运行工作流/ }))
-    await waitFor(() => expect((screen.getByLabelText('第 1 个输入的名称') as HTMLInputElement).value).toBe('主题'))
+    await waitFor(() => expect((screen.getByLabelText('第 1 个输入的名称') as HTMLInputElement).value).toBe('topic'))
     expect((screen.getByLabelText('第 2 个输入的值') as HTMLInputElement).value).toBe('/tmp/report.md')
     expect(screen.getByLabelText('第 1 个输入的值').getAttribute('placeholder')).toContain('必填')
   })
@@ -200,7 +200,7 @@ describe('WorkflowLauncher', () => {
     fireEvent.change(screen.getByLabelText('第 1 个输入的值'), { target: { value: 'auth' } })
     fireEvent.change(screen.getByLabelText('第 2 个输入的值'), { target: { value: '4' } })
     fireEvent.click(screen.getByLabelText('第 3 个输入的值'))
-    fireEvent.click(screen.getByRole('button', { name: /运行工作流/ }))
+    fireEvent.click(screen.getByRole('button', { name: /开始运行/ }))
     await waitFor(() => expect(submit).toHaveBeenCalled())
     expect(submit.mock.calls[0][0].inputs).toEqual({ topic: 'auth', concurrency: 4, strict: true })
   })
@@ -213,8 +213,8 @@ describe('WorkflowLauncher', () => {
     fireEvent.click(screen.getByRole('button', { name: /运行工作流/ }))
     await waitFor(() => expect((screen.getByLabelText('第 1 个输入的值') as HTMLInputElement).value).toBe('2'))
     fireEvent.change(screen.getByLabelText('第 1 个输入的值'), { target: { value: 'lots' } })
-    expect(screen.getByRole('alert').textContent).toContain('concurrency: Must be a whole number')
-    const runButton = screen.getByRole('button', { name: /运行工作流/ }) as HTMLButtonElement
+    expect(screen.getByRole('alert').textContent).toContain('concurrency: 必须是整数')
+    const runButton = screen.getByRole('button', { name: /开始运行/ }) as HTMLButtonElement
     expect(runButton.disabled).toBe(true)
     fireEvent.click(runButton)
     expect(submit).not.toHaveBeenCalled()
@@ -228,8 +228,8 @@ describe('WorkflowLauncher', () => {
     vi.spyOn(api, 'listWorkflows').mockResolvedValue([DEF])
     const spec = vi.spyOn(api, 'getWorkflowSpec')
     render(<WorkflowLauncher />)
-    expect(await screen.findByText('运行中')).toBeTruthy()
-    expect(screen.getByRole('button', { name: /放行并运行/ })).toBeTruthy()
+    expect(await screen.findByText('plan-v2:abc')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /批准并运行/ })).toBeTruthy()
     expect(spec).not.toHaveBeenCalled() // a restored draft wins over the prefill
   })
 
@@ -245,7 +245,7 @@ describe('WorkflowLauncher', () => {
     const first = render(<WorkflowLauncher />)
     useStore.setState({ selectWorkflowRun: async () => { first.unmount() } })
     try {
-      fireEvent.click(await screen.findByRole('button', { name: /放行并运行/ }))
+      fireEvent.click(await screen.findByRole('button', { name: /批准并运行/ }))
       await waitFor(() => expect(submit).toHaveBeenCalledTimes(1))
       await waitFor(() => expect(loadLauncherDraft()?.pendingApproval).toBeNull())
     } finally {
@@ -255,8 +255,8 @@ describe('WorkflowLauncher', () => {
 
     // Back on the Workflows list: the run started, so there is nothing to approve.
     render(<WorkflowLauncher />)
-    expect(screen.queryByText('运行中')).toBeNull()
-    expect(screen.queryByRole('button', { name: /放行并运行/ })).toBeNull()
+    expect(screen.queryByText('plan-v2:abc')).toBeNull()
+    expect(screen.queryByRole('button', { name: /批准并运行/ })).toBeNull()
   })
 
   it('shows and keeps the new plan when the resubmit after approval is refused again', async () => {
@@ -267,9 +267,9 @@ describe('WorkflowLauncher', () => {
       kind: 'approval_required', detail: 'the script changed', detailMeta: { plan_id: 'plan-v2:def' },
     }))
     render(<WorkflowLauncher />)
-    fireEvent.click(await screen.findByRole('button', { name: /放行并运行/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /批准并运行/ }))
     expect(await screen.findByText('plan-v2:def')).toBeTruthy()
-    expect(screen.queryByText('运行中')).toBeNull()
+    expect(screen.queryByText('plan-v2:abc')).toBeNull()
     expect(loadLauncherDraft()?.pendingApproval?.planId).toBe('plan-v2:def')
   })
 
@@ -277,7 +277,7 @@ describe('WorkflowLauncher', () => {
     localStorage.setItem(LAUNCHER_DRAFT_KEY, JSON.stringify({ selected: 'review_flow', runId: 'other', inputs, pendingApproval: { planId: 'plan-v2:abc', forDraft } }))
     vi.spyOn(api, 'listWorkflows').mockResolvedValue([])
     render(<WorkflowLauncher />)
-    expect(screen.queryByText('运行中')).toBeNull()
+    expect(screen.queryByText('plan-v2:abc')).toBeNull()
   })
 
   it('ignores malformed drafts', () => {
@@ -286,7 +286,7 @@ describe('WorkflowLauncher', () => {
     localStorage.setItem(LAUNCHER_DRAFT_KEY, JSON.stringify({ selected: 1 }))
     expect(loadLauncherDraft()).toBeNull()
     localStorage.setItem(LAUNCHER_DRAFT_KEY, JSON.stringify({ selected: 'a', runId: '', inputs: [{ key: 'k', value: 'v' }, 7], pendingApproval: { planId: 3 } }))
-    expect(loadLauncherDraft()).toEqual({ selected: 'a', runId: '', inputs: [{ key: 'k', value: '包含' }], pendingApproval: null })
+    expect(loadLauncherDraft()).toEqual({ selected: 'a', runId: '', inputs: [{ key: 'k', value: 'v' }], pendingApproval: null })
   })
 })
 
@@ -296,20 +296,20 @@ describe('PlanApprovalForm', () => {
   it('approves the pasted id verbatim and reports the outcome', async () => {
     const spy = vi.spyOn(api, 'approveWorkflowPlan').mockResolvedValue({ plan_id: 'plan-v2:abc', approved: true, changed: true, approved_at: 't0' })
     render(<PlanApprovalForm />)
-    fireEvent.click(screen.getByText('Approve a plan id'))
+    fireEvent.click(screen.getByText('批准一个方案 ID'))
     fireEvent.change(screen.getByLabelText('方案 ID'), { target: { value: ' plan-v2:abc ' } })
-    fireEvent.click(screen.getByRole('button', { name: /Approve$/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^批准$/ }))
     expect(await screen.findByRole('status')).toBeTruthy()
     expect(spy).toHaveBeenCalledWith('plan-v2:abc')
-    expect(screen.getByRole('status').textContent).toContain('Approved at t0')
+    expect(screen.getByRole('status').textContent).toContain('时间 t0')
   })
 
   it('says when the plan was already approved', async () => {
     vi.spyOn(api, 'approveWorkflowPlan').mockResolvedValue({ plan_id: 'p', approved: true, changed: false })
     render(<PlanApprovalForm />)
-    fireEvent.click(screen.getByText('Approve a plan id'))
+    fireEvent.click(screen.getByText('批准一个方案 ID'))
     fireEvent.change(screen.getByLabelText('方案 ID'), { target: { value: 'p' } })
-    fireEvent.click(screen.getByRole('button', { name: /Approve$/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^批准$/ }))
     expect((await screen.findByRole('status')).textContent).toContain('已放行过了')
   })
 })
@@ -374,8 +374,8 @@ describe('RunArtifacts', () => {
       content: '# Summary\n<img src=x onerror=alert(1)>',
     })
     const { container } = render(<RunArtifacts runId="r1" terminal={true} />)
-    const view = await screen.findByRole('button', { name: /View report/ })
-    expect(screen.getByRole('button', { name: /View draft/ })).toBeDisabled()
+    const view = await screen.findByRole('button', { name: /查看 report/ })
+    expect(screen.getByRole('button', { name: /查看 draft/ })).toBeDisabled()
     fireEvent.click(view)
     await waitFor(() => expect(get).toHaveBeenCalledWith('r1', 'report'))
     const pre = await waitFor(() => {

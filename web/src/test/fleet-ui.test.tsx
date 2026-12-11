@@ -58,14 +58,14 @@ describe('FleetStatusCard', () => {
     vi.spyOn(api, 'getFleetStatus').mockResolvedValue({ broker: 'http://127.0.0.1:9890', live: 3, cleanup_pending: 1, states: { leased: 3 } })
     render(<FleetStatusCard />)
     expect(await screen.findByText('3')).toBeTruthy()
-    expect(screen.getByText('leased：3')).toBeTruthy()
+    expect(screen.getByText('leased: 3')).toBeTruthy()
   })
 
   it('says the fleet is not reachable on 503', async () => {
     vi.spyOn(api, 'getFleetStatus').mockRejectedValue(Object.assign(new Error('503'), { status: 503, detail: 'No fleet configured' }))
     render(<FleetStatusCard />)
-    expect(await screen.findByText('集群不可达')).toBeTruthy()
-    expect(screen.getByText('集群不可达')).toBeTruthy()
+    expect(await screen.findByText('连不上集群')).toBeTruthy()
+    expect(screen.getByText('No fleet configured')).toBeTruthy()
   })
 
   it('hides itself when the first read is a 404 (older server)', async () => {
@@ -116,11 +116,11 @@ describe('FleetWorkers', () => {
     })
     render(<FleetWorkers />)
     fireEvent.click(screen.getByRole('button', { name: /集群工作节点/ }))
-    expect(await screen.findByText('详情')).toBeInTheDocument()
+    expect(await screen.findByText('a1b2c3d4')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '详情' }))
     await waitFor(() => expect(detail).toHaveBeenCalledWith('a1b2c3d4'))
     expect(await screen.findByText('all tests pass')).toBeInTheDocument()
-    expect(screen.getByText(/not in the broker's ledger/)).toBeInTheDocument()
+    expect(screen.getByText('不在 broker 台账中（可能已重启）')).toBeInTheDocument()
   })
 
   it('reads a 503 as "no fleet reachable" and re-lists with settled leases on toggle', async () => {
@@ -129,7 +129,7 @@ describe('FleetWorkers', () => {
       .mockResolvedValue({ broker: 'b', workers: [] })
     render(<FleetWorkers />)
     fireEvent.click(screen.getByRole('button', { name: /集群工作节点/ }))
-    expect(await screen.findByText(/No fleet reachable: No fleet configured\./)).toBeInTheDocument()
+    expect(await screen.findByText('无法连接集群：No fleet configured.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('checkbox'))
     await waitFor(() => expect(list).toHaveBeenLastCalledWith(true))
     expect(await screen.findByText('暂无工作节点。')).toBeInTheDocument()

@@ -105,7 +105,7 @@ export function RunResultPanel({ runId, terminal, state, lastStep }: RunResultPa
       {lastStep && (
         <div className="mt-3 space-y-1 text-xs" data-testid="run-result-last-step">
           <p className="text-gray-400">
-            Last answer, from step <span className="font-mono text-gray-200">{lastStep.step.id}</span>
+            最后一条回答，来自步骤 <span className="font-mono text-gray-200">{lastStep.step.id}</span>
           </p>
           <StepOutput step={lastStep.step} state={lastStep.state} runEnded={terminal} />
         </div>

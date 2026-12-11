@@ -160,7 +160,7 @@ function CopyStatus({ copy, copiedFrom }: { copy: CopyState; copiedFrom: string 
   if (copy.status === 'blocked') {
     return (
       <div role="alert" className="mt-1.5 rounded-lg border border-amber-700/50 bg-amber-950/30 p-2 text-xs text-amber-200">
-        <p>{copy.source} uses fields the builder cannot edit, so it cannot be cloned here:</p>
+        <p>{copy.source} 用了构建器无法编辑的字段，无法在这里克隆：</p>
         <ul className="mt-1 list-disc pl-5 font-mono">
           {copy.blocking.map(b => <li key={b}>{b}</li>)}
         </ul>
@@ -946,7 +946,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
           <div className="space-y-2 border-t border-gray-800 px-4 py-3 text-xs">
             {attempted && errorCount > 0 && !yamlEdited && (
               <p role="alert" className="text-red-300">
-                Fix the {errorCount === 1 ? 'problem' : `${errorCount} problems`} marked in the form first.
+                先修好表单里标出的 {errorCount === 1 ? '这个问题' : `这 ${errorCount} 个问题`}。
               </p>
             )}
             {validation && (

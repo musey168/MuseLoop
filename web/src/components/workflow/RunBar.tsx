@@ -79,7 +79,7 @@ export function RunBar({
       </>
     )
   } else if (state === 'completed' && seconds != null) {
-    suffix = ` in ${formatDuration(seconds)}`
+    suffix = ` 用时 ${formatDuration(seconds)}`
   }
 
   return (

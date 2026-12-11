@@ -16,7 +16,7 @@ describe('Workflows message bar', () => {
 
   it('shows a workflow message in the bar, not in the app-wide toast', () => {
     render(<WorkflowNoticeBar />)
-    act(() => useStore.getState().showWorkflowNotice({ type: 'success', message: 'Started run r-1' }))
+    act(() => useStore.getState().showWorkflowNotice({ type: 'success', message: '已启动运行 r-1' }))
 
     const bar = screen.getByTestId('workflow-notice')
     expect(bar).toHaveTextContent('已启动运行 r-1')
@@ -27,13 +27,13 @@ describe('Workflows message bar', () => {
 
   it('announces an error as an alert', () => {
     render(<WorkflowNoticeBar />)
-    act(() => useStore.getState().showWorkflowNotice({ type: 'error', message: 'Failed to cancel run' }))
+    act(() => useStore.getState().showWorkflowNotice({ type: 'error', message: '取消运行失败' }))
 
     expect(screen.getByRole('alert')).toHaveTextContent('取消运行失败')
   })
 
   it('falls back to the toast when no Workflows bar is on screen', () => {
-    useStore.getState().showWorkflowNotice({ type: 'error', message: 'Failed to load run' })
+    useStore.getState().showWorkflowNotice({ type: 'error', message: '加载运行失败' })
 
     expect(useStore.getState().snackbar).toEqual({ type: 'error', message: '加载运行失败' })
     expect(useStore.getState().workflowNotice).toBeNull()
@@ -76,7 +76,7 @@ describe('Workflows message bar', () => {
 
   it('leaves other tabs on the app-wide toast', () => {
     render(<WorkflowNoticeBar />)
-    act(() => useStore.getState().showSnackbar({ type: 'success', message: 'Session created' }))
+    act(() => useStore.getState().showSnackbar({ type: 'success', message: '会话已创建' }))
 
     expect(useStore.getState().snackbar?.message).toBe('会话已创建')
     expect(screen.queryByTestId('workflow-notice')).toBeNull()

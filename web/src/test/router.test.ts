@@ -4,21 +4,21 @@ import { parseRoute, primaryFor, routeHash, TAB_KEYS, PHONE_SCREENS } from '../r
 describe('hash routes', () => {
   it('reads every tab from its hash', () => {
     for (const tab of [...TAB_KEYS, ...PHONE_SCREENS]) {
-      expect(parseRoute(routeHash({ kind: 'tab', tab }))).toEqual({ kind: '进入', tab })
+      expect(parseRoute(routeHash({ kind: 'tab', tab }))).toEqual({ kind: 'tab', tab })
     }
   })
 
   it('lights Agents for Home and Sessions and maps the other shell routes', () => {
-    expect(primaryFor('home')).toBe('智能体')
-    expect(primaryFor('agents')).toBe('智能体')
-    expect(primaryFor('inbox')).toBe('收件箱')
-    expect(primaryFor('new')).toBe('新建')
-    expect(primaryFor('more')).toBe('更多')
-    expect(primaryFor('flows')).toBe('更多')
+    expect(primaryFor('home')).toBe('overview')
+    expect(primaryFor('agents')).toBe('overview')
+    expect(primaryFor('inbox')).toBe('inbox')
+    expect(primaryFor('new')).toBe('new')
+    expect(primaryFor('more')).toBe('more')
+    expect(primaryFor('flows')).toBe('more')
   })
 
   it('reads an agent route', () => {
-    expect(parseRoute('#/agent/alpha001')).toEqual({ kind: '智能体', id: 'alpha001' })
+    expect(parseRoute('#/agent/alpha001')).toEqual({ kind: 'agent', id: 'alpha001' })
     expect(routeHash({ kind: 'agent', id: 'alpha001' })).toBe('#/agent/alpha001')
   })
 
@@ -27,10 +27,10 @@ describe('hash routes', () => {
   })
 
   it('tolerates a trailing slash, a missing slash and a query', () => {
-    expect(parseRoute('#/flows/')).toEqual({ kind: '进入', tab: '定时任务' })
-    expect(parseRoute('#flows')).toEqual({ kind: '进入', tab: '定时任务' })
-    expect(parseRoute('#/settings?x=1')).toEqual({ kind: '进入', tab: '设置' })
-    expect(parseRoute('#/agent/alpha001/')).toEqual({ kind: '智能体', id: 'alpha001' })
+    expect(parseRoute('#/flows/')).toEqual({ kind: 'tab', tab: 'flows' })
+    expect(parseRoute('#flows')).toEqual({ kind: 'tab', tab: 'flows' })
+    expect(parseRoute('#/settings?x=1')).toEqual({ kind: 'tab', tab: 'settings' })
+    expect(parseRoute('#/agent/alpha001/')).toEqual({ kind: 'agent', id: 'alpha001' })
   })
 
   it('answers null for an empty, unknown or malformed hash', () => {

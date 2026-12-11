@@ -79,10 +79,10 @@ for (const view of ['Home', 'Agents'] as const) {
       const second = screen.getByRole('button', { name: '收件箱：123 条待处理消息' })
       expect(within(first).getByText('2')).toBeVisible()
       expect(within(second).getByText('123')).toBeVisible()
-      expect(first.parentElement?.parentElement?.textContent).toContain('智能体')
-      expect(second.parentElement?.parentElement?.textContent).toContain('收件箱')
+      expect(first.parentElement?.parentElement?.textContent).toContain('receiver-a')
+      expect(second.parentElement?.parentElement?.textContent).toContain('receiver-b')
       fireEvent.click(target === 'button' ? second : within(second).getByText('123'))
-      expect(screen.getByRole('dialog')).toHaveTextContent('Inbox receiver：receiver-b')
+      expect(screen.getByRole('dialog')).toHaveTextContent('Inbox receiver: receiver-b')
     })
     it('refreshes 1 → 2 → 3 → 2 → 1 → 0 without opening inbox', async () => {
       const select = vi.spyOn(useStore.getState(), 'selectSession')

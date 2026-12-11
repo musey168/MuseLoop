@@ -144,7 +144,7 @@ describe('WorkspacePanel', () => {
     expect(screen.getByTestId('pane-1').querySelector('[data-terminal]')).toBeNull()
 
     act(() => useWorkspace.setState(s => ({ layouts: { ...s.layouts, 'museloop-alpha': { count: 1, panes: [null], focused: 0 } } })))
-    fireEvent.click(screen.getByRole('button', { name: '1 pane' }))
+    fireEvent.click(screen.getByRole('button', { name: '1 个面板' }))
     expect(screen.getByTestId('pane-0').querySelector('[data-terminal]')).toBeNull()
   })
 
