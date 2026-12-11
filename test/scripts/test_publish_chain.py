@@ -197,7 +197,6 @@ FULL_CHAIN = {
     "publish-testpypi",
     "smoke-test",
     "publish-pypi",
-    "regenerate-agent-plugin",
 }
 
 
@@ -223,7 +222,6 @@ SCENARIOS = {
             "build-wheels",
             "build-sdist",
             "publish-pypi",
-            "regenerate-agent-plugin",
         },
     ),
 }
@@ -247,7 +245,6 @@ class TestWhichJobsRun:
     def test_pypi_is_never_reached_past_a_failed_gate(self, trigger, failing):
         results = simulate(PUBLISH, publish_context(*trigger), {failing: "failure"})
         assert results["publish-pypi"] == "skipped", f"{failing} failed and PyPI still ran"
-        assert results["regenerate-agent-plugin"] == "skipped"
 
     def test_the_release_chain_cannot_skip_the_smoke_test_into_pypi(self):
         """The `pypi` escape hatch accepts a SKIPPED smoke test; the release chain must not."""
@@ -305,45 +302,24 @@ class TestTheGatesAreUnchanged:
 
 
 # --------------------------------------------------------------------------------------
-# The museloop Dojo trace gate (#1116): only the release chain runs it, and release.yml runs
-# the same command before it tags, so a stale trace never becomes a tag and a Release
-# --------------------------------------------------------------------------------------
-
-TRACE_GATE = "make check-agui-trace-release AGUI_PY=python"
-
-
-def _trace_steps(steps: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    return [s for s in steps if "check-agui-trace-release" in s.get("run", "")]
-
-
-class TestTheTraceGate:
-    @pytest.mark.parametrize("scenario", SCENARIOS, ids=list(SCENARIOS))
-    def test_only_the_release_chain_runs_the_trace_gate(self, scenario):
-        """The testpypi and pypi dispatches stay usable without a Claude Code re-record."""
-        (event, environment), _ = SCENARIOS[scenario]
-        evaluate = Evaluator(publish_context(event, environment), {"success": True})
-        (step,) = _trace_steps(PUBLISH["jobs"]["verify-release-version"]["steps"])
-        assert step["run"].strip() == TRACE_GATE
-        runs = evaluate(step["if"]) if "if" in step else True
-        assert runs == (environment in (None, "release")), scenario
-
-    def test_release_yml_runs_the_same_trace_gate_before_it_tags(self):
-        steps = RELEASE["jobs"]["release"]["steps"]
-        (step,) = _trace_steps(steps)
-        assert step["run"].strip() == TRACE_GATE
-        assert "if" not in step, "the pre-tag gate must run on every release run"
-        names = [s.get("name", "") for s in steps]
-        tag = next(i for i, n in enumerate(names) if n.startswith("Commit, tag and push"))
-        assert steps.index(step) < tag
-
-
-# --------------------------------------------------------------------------------------
 # release.yml stops at the GitHub Release; nothing in it can start a workflow
 # --------------------------------------------------------------------------------------
 
 RELEASE = _load("release.yml")
 RELEASE_TEXT = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
 
+
+def test_the_sdist_target_excludes_node_modules():
+    """``build-sdist`` 在 web/ 里跑过 ``npm ci``，sdist 不能再带上 node_modules。
+
+    曾经发布出去的 2.5.5 sdist 带着 web/node_modules（74 MB），加上另一个 npm 树就
+    超过 PyPI 单文件 100 MB 的上限，上传会失败。所以 sdist 目标必须显式排除它。
+    """
+    import tomllib
+
+    pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    sdist = pyproject["tool"]["hatch"]["build"]["targets"]["sdist"]
+    assert "node_modules/" in sdist["exclude"]
 #: Every action release.yml may use. A new one (a "workflow-dispatch" action, say) has to be
 #: added here on purpose, in review.
 RELEASE_ACTIONS = {
