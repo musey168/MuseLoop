@@ -28,7 +28,8 @@ const (
 // 支持的用户层/仓库层/项目层顶层键，用于报错时列出期望值。
 var topLevelKeys = []string{"workspace", "max_concurrent_agents", "max_concurrent_agents_per_host",
 	"max_concurrent_agents_by_state", "harness", "codex", "repos", "projects", "hooks",
-	"dispatch", "name", "description", "default_repo", "workflow", "budget", "max_concurrent", "workspace_root"}
+	"dispatch", "name", "description", "default_repo", "workflow", "budget", "global_budget",
+	"max_concurrent", "workspace_root"}
 
 // DispatchConfig 是调度筛选规则（docs/功能规格.md F07）：生效状态 / 终态状态 / 查询表达式。
 // 生效状态与终态状态的差集即可派工的状态；query_filter 在此之上继续收窄候选。
@@ -58,12 +59,15 @@ type HooksConfig struct {
 	TimeoutMS    int    // 单个钩子超时（毫秒）
 }
 
-// BudgetConfig 是项目级预算（日/月 token 与成本上限、警告百分比）。
+// BudgetConfig 是预算（日/周/月 token 与成本上限、警告百分比）。
+// 项目级预算与全局预算共用这一结构：0 表示该维度不限；WarnPercent<=0 表示不告警。
 // 成本/运行表（#89/#91）未就绪前只做配置加载与校验。
 type BudgetConfig struct {
 	DailyUSD      float64
+	WeeklyUSD     float64
 	MonthlyUSD    float64
 	DailyTokens   int
+	WeeklyTokens  int
 	MonthlyTokens int
 	WarnPercent   int
 }
@@ -87,6 +91,7 @@ type Config struct {
 	DefaultRepo          string
 	Workflow             string
 	Budget               BudgetConfig
+	GlobalBudget         BudgetConfig
 	ProjectMaxConcurrent int
 	ProjectWorkspaceRoot string
 }
@@ -386,41 +391,60 @@ func applyMap(cfg *Config, raw map[string]any) error {
 			}
 			cfg.ProjectMaxConcurrent = n
 		case "budget":
-			m, err := asMap(key, val)
-			if err != nil {
+			if err := parseBudgetInto("budget", val, &cfg.Budget); err != nil {
 				return err
 			}
-			for k, v := range m {
-				switch k {
-				case "daily_usd", "monthly_usd":
-					f, ok := asFloat(v)
-					if !ok || f < 0 {
-						return &ConfigError{Key: "budget." + k, Expect: "不小于 0 的金额（美元）"}
-					}
-					if k == "daily_usd" {
-						cfg.Budget.DailyUSD = f
-					} else {
-						cfg.Budget.MonthlyUSD = f
-					}
-				case "daily_tokens", "monthly_tokens", "warn_percent":
-					n, ok := v.(int)
-					if !ok || n < 0 {
-						return &ConfigError{Key: "budget." + k, Expect: "不小于 0 的整数"}
-					}
-					switch k {
-					case "daily_tokens":
-						cfg.Budget.DailyTokens = n
-					case "monthly_tokens":
-						cfg.Budget.MonthlyTokens = n
-					case "warn_percent":
-						cfg.Budget.WarnPercent = n
-					}
-				default:
-					return &ConfigError{Key: "budget." + k, Expect: "无法识别的键；budget 下支持：daily_usd、monthly_usd、daily_tokens、monthly_tokens、warn_percent"}
-				}
+		case "global_budget":
+			if err := parseBudgetInto("global_budget", val, &cfg.GlobalBudget); err != nil {
+				return err
 			}
 		default:
 			return &ConfigError{Key: key, Expect: "无法识别的键；支持的顶层键：" + strings.Join(topLevelKeys, "、")}
+		}
+	}
+	return nil
+}
+
+// parseBudgetInto 解析一份预算映射（项目级 budget 或全局 global_budget 共用）。
+// 金额单位美元、token 为整数，负数报错；未知键报错并列出支持的键（B7，不静默忽略）。
+func parseBudgetInto(key string, val any, dst *BudgetConfig) error {
+	m, err := asMap(key, val)
+	if err != nil {
+		return err
+	}
+	for k, v := range m {
+		switch k {
+		case "daily_usd", "weekly_usd", "monthly_usd":
+			f, ok := asFloat(v)
+			if !ok || f < 0 {
+				return &ConfigError{Key: key + "." + k, Expect: "不小于 0 的金额（美元）"}
+			}
+			switch k {
+			case "daily_usd":
+				dst.DailyUSD = f
+			case "weekly_usd":
+				dst.WeeklyUSD = f
+			case "monthly_usd":
+				dst.MonthlyUSD = f
+			}
+		case "daily_tokens", "weekly_tokens", "monthly_tokens", "warn_percent":
+			n, ok := v.(int)
+			if !ok || n < 0 {
+				return &ConfigError{Key: key + "." + k, Expect: "不小于 0 的整数"}
+			}
+			switch k {
+			case "daily_tokens":
+				dst.DailyTokens = n
+			case "weekly_tokens":
+				dst.WeeklyTokens = n
+			case "monthly_tokens":
+				dst.MonthlyTokens = n
+			case "warn_percent":
+				dst.WarnPercent = n
+			}
+		default:
+			return &ConfigError{Key: key + "." + k,
+				Expect: "无法识别的键；" + key + " 下支持：daily_usd、weekly_usd、monthly_usd、daily_tokens、weekly_tokens、monthly_tokens、warn_percent"}
 		}
 	}
 	return nil

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -16,7 +17,21 @@ type projectListResponse struct {
 // projectDetail 是项目详情：项目本身 + 绑定仓库。
 type projectDetail struct {
 	store.Project
-	Repos []store.ProjectRepo `json:"repos"`
+	Repos       []store.ProjectRepo `json:"repos"`
+	Braked      bool                `json:"braked"`
+	BrakeReason string              `json:"brake_reason,omitempty"`
+}
+
+// projectBrake 用真实账本给出某项目的刹车状态；未接刹车或评估失败按未刹车处理。
+func (e *Engine) projectBrake(ctx context.Context, p store.Project) (bool, string) {
+	if e.brake == nil {
+		return false, ""
+	}
+	st, err := e.brake.ProjectState(ctx, p)
+	if err != nil {
+		return false, ""
+	}
+	return st.Braked, st.Reason
 }
 
 // handleProjectList 处理 GET /api/v1/projects；?include_archived=1 时连归档项目一起列。
@@ -40,6 +55,9 @@ func (e *Engine) handleProjectList(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		WriteError(w, err)
 		return
+	}
+	for i := range sums {
+		sums[i].Braked, sums[i].BrakeReason = e.projectBrake(r.Context(), sums[i].Project)
 	}
 	WriteJSON(w, http.StatusOK, projectListResponse{Projects: sums})
 }
@@ -90,7 +108,8 @@ func (e *Engine) handleProjectDetail(w http.ResponseWriter, r *http.Request, id 
 		WriteError(w, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, projectDetail{Project: p, Repos: repos})
+	b, reason := e.projectBrake(r.Context(), p)
+	WriteJSON(w, http.StatusOK, projectDetail{Project: p, Repos: repos, Braked: b, BrakeReason: reason})
 }
 
 // handleProjectArchive 处理 POST /api/v1/projects/{id}/archive：只归档不删，历史保留。
@@ -123,7 +142,8 @@ func (e *Engine) handleProjectArchive(w http.ResponseWriter, r *http.Request, id
 		WriteError(w, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, projectDetail{Project: p, Repos: repos})
+	b, reason := e.projectBrake(r.Context(), p)
+	WriteJSON(w, http.StatusOK, projectDetail{Project: p, Repos: repos, Braked: b, BrakeReason: reason})
 }
 
 // isTruthy 接受 1/true/yes 视为真。

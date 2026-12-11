@@ -22,6 +22,7 @@ import (
 	"github.com/musey168/museloop/internal/doctor"
 	"github.com/musey168/museloop/internal/harness"
 	"github.com/musey168/museloop/internal/harness/codex"
+	"github.com/musey168/museloop/internal/pricing"
 	"github.com/musey168/museloop/internal/repo"
 	"github.com/musey168/museloop/internal/scheduler"
 	"github.com/musey168/museloop/internal/server"
@@ -158,20 +159,24 @@ func runServe() {
 
 	engine := server.NewEngine(version)
 	engine.SetStore(st)
+	// 成本刹车：真实账本 + 配置阈值（全局 + 各项目预算 + 单票 Extra），供派工准入与状态接口共用。
+	brake := buildBrake(cfg, st)
+	price := loadPricingTable()
+	engine.SetCostBrake(brake)
 	// 工作区清理：独立于派工，按配置的工作区根与钩子注入，HTTP 清理接口照常可用。
 	engine.SetWorkspaceCleaner(func(ctx context.Context) (workspace.CleanReport, error) {
 		return workspace.Clean(ctx, st, cfg.Workspace.Root, hooksFromConfig(cfg.Hooks))
 	})
 
 	// 自动派工主循环（#84）：配置齐全就起真循环，否则降级为仅心跳 + 过期回收（HTTP 照常可用）。
-	if started, err := startDispatchLoop(cfg, st, engine); err != nil {
+	if started, err := startDispatchLoop(cfg, st, engine, brake, price); err != nil {
 		fmt.Fprintln(os.Stderr, "启动自动派工主循环失败："+err.Error())
 		os.Exit(1)
 	} else if !started {
 		go server.TickEvery(engine, tickInterval())
 	}
 	// 手动派工（#79）：独立于自动循环，只要配置了 repos 就能派/演练；缺凭据只影响真跑。
-	if err := wireManualDispatcher(cfg, st, engine); err != nil {
+	if err := wireManualDispatcher(cfg, st, engine, brake, price); err != nil {
 		fmt.Fprintln(os.Stderr, "提示：手动派工未启用（"+err.Error()+"）；musey dispatch 将返回不可用。")
 	}
 
@@ -213,7 +218,7 @@ func tickInterval() time.Duration {
 
 // startDispatchLoop 起自动派工主循环（#84）：同步 → 认领 → 派工 → 回收。
 // 缺模型凭据或本机 checkout 时返回 started=false，由调用方降级为仅心跳（不派工也不退出）。
-func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engine) (bool, error) {
+func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engine, brake *scheduler.CostBrake, price *pricing.Table) (bool, error) {
 	provider, env, ok := codexProviderFromEnv()
 	if !ok {
 		fmt.Fprintln(os.Stderr, "提示：未设置 MINIMAX_API_KEY，自动派工未启用（仅心跳与过期回收）。设好凭据后重启即自动开工。")
@@ -240,6 +245,8 @@ func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engin
 			Holder:        "engine:" + strconv.Itoa(os.Getpid()),
 			LeaseTTL:      store.DefaultLeaseTTL,
 			NewDriver:     scheduler.CodexFactory(cfg.Codex.Path, env, nil, st),
+			Pricing:       price,
+			Brake:         brake,
 			Filter: scheduler.FilterConfig{
 				ActiveStates:   cfg.Dispatch.ActiveStates,
 				TerminalStates: cfg.Dispatch.TerminalStates,
@@ -297,10 +304,32 @@ func hooksFromConfig(h config.HooksConfig) workspace.Hooks {
 	}
 }
 
+// buildBrake 用全局预算配置造成本刹车判定器（项目预算在判定时从项目记录读取）。
+func buildBrake(cfg *config.Config, st *store.Store) *scheduler.CostBrake {
+	g := cfg.GlobalBudget
+	return scheduler.NewCostBrake(st, scheduler.BudgetLimits{
+		DailyUSD: g.DailyUSD, WeeklyUSD: g.WeeklyUSD, MonthlyUSD: g.MonthlyUSD,
+		DailyTokens: g.DailyTokens, WeeklyTokens: g.WeeklyTokens, MonthlyTokens: g.MonthlyTokens,
+		WarnPercent: g.WarnPercent,
+	})
+}
+
+// loadPricingTable 读仓库内 pricing/models.json；缺失或空表只让「回合成本不落账」，不阻断启动。
+func loadPricingTable() *pricing.Table {
+	cwd, _ := os.Getwd()
+	path := filepath.Join(cwd, "pricing", "models.json")
+	t, err := pricing.Load(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "提示：价格表加载失败，回合成本不落账（成本刹车看不到花费）：%v\n", err)
+		return nil
+	}
+	return t
+}
+
 // wireManualDispatcher 把 scheduler.Dispatch 接到 HTTP 派工接口（manual 模式）。
 // 只依赖 repos 配置即可支撑 dry-run（不碰模型）；真派工还需 MINIMAX_API_KEY 才能起 codex。
 // 无 repos 或无 checkout 时返回错误，由调用方降级为「派工不可用」，不影响引擎其余接口。
-func wireManualDispatcher(cfg *config.Config, st *store.Store, engine *server.Engine) error {
+func wireManualDispatcher(cfg *config.Config, st *store.Store, engine *server.Engine, brake *scheduler.CostBrake, price *pricing.Table) error {
 	loc, err := repo.Load(context.Background(), cfg.Repos, nil)
 	if err != nil {
 		return fmt.Errorf("加载本机 checkout 失败：%w", err)
@@ -327,6 +356,8 @@ func wireManualDispatcher(cfg *config.Config, st *store.Store, engine *server.En
 		Holder:        "cli-dispatch:" + strconv.Itoa(os.Getpid()),
 		LeaseTTL:      store.DefaultLeaseTTL,
 		NewDriver:     scheduler.CodexFactory(cfg.Codex.Path, env, nil, st),
+		Pricing:       price,
+		Brake:         brake,
 		Filter: scheduler.FilterConfig{
 			ActiveStates:   cfg.Dispatch.ActiveStates,
 			TerminalStates: cfg.Dispatch.TerminalStates,
@@ -708,8 +739,10 @@ func registerProjects(ctx context.Context, st *store.Store) {
 			WorkspaceRoot:  pc.WorkspaceRoot,
 			Budget: store.ProjectBudget{
 				DailyUSD:      pc.Budget.DailyUSD,
+				WeeklyUSD:     pc.Budget.WeeklyUSD,
 				MonthlyUSD:    pc.Budget.MonthlyUSD,
 				DailyTokens:   pc.Budget.DailyTokens,
+				WeeklyTokens:  pc.Budget.WeeklyTokens,
 				MonthlyTokens: pc.Budget.MonthlyTokens,
 				WarnPercent:   pc.Budget.WarnPercent,
 			},
@@ -797,8 +830,12 @@ func runProjectList(args []string) {
 		return
 	}
 	for _, p := range projects {
-		fmt.Printf("%s\t%s\t%s\t在跑 %d\t今日 $%.4f\t预算余量 $%.2f\n",
-			p.ID, p.Name, p.State, p.RunningCount, p.CostTodayUSD, p.BudgetRemainingUSD)
+		brake := ""
+		if p.Braked {
+			brake = "\t已刹车：" + p.BrakeReason
+		}
+		fmt.Printf("%s\t%s\t%s\t在跑 %d\t今日 $%.4f\t预算余量 $%.2f%s\n",
+			p.ID, p.Name, p.State, p.RunningCount, p.CostTodayUSD, p.BudgetRemainingUSD, brake)
 	}
 }
 
@@ -842,6 +879,9 @@ func outputProject(p client.ProjectSummary, asJSON bool) {
 		"日预算：$%.2f（警告 %d%%）\n",
 		p.ID, p.Name, p.State, orDash(p.Workflow), p.MaxConcurrent, p.WorkspaceRoot, orDash(p.DefaultRepoURL),
 		p.Budget.DailyUSD, p.Budget.WarnPercent)
+	if p.Braked {
+		fmt.Printf("成本刹车：已刹车——%s\n", p.BrakeReason)
+	}
 	if len(p.Repos) > 0 {
 		fmt.Println("绑定仓库：")
 		for _, r := range p.Repos {

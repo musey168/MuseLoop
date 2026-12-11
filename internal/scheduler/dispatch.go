@@ -93,6 +93,15 @@ func Dispatch(ctx context.Context, cfg RunOneConfig, opts DispatchOptions) (Disp
 		return report, nil
 	}
 
+	// 成本刹车：真派工前先过全局/项目/单票闸，超预算直接拦下（不认领、不起回合）。
+	if cfg.Brake != nil {
+		if reason, blocked, err := dispatchBrakedReason(ctx, cfg, opts); err != nil {
+			return report, err
+		} else if blocked {
+			return report, &BrakeBlockedError{Reason: reason}
+		}
+	}
+
 	issueID, err := claimTarget(ctx, cfg, opts)
 	if err != nil {
 		return report, err
@@ -164,6 +173,43 @@ func findFileTicket(dir, target string) (model.Ticket, bool, error) {
 		}
 	}
 	return model.Ticket{}, false, nil
+}
+
+// dispatchBrakedReason 判定这次真派工是否被成本刹车拦下：全局 > 项目 > 单票，返回首个命中原因。
+func dispatchBrakedReason(ctx context.Context, cfg RunOneConfig, opts DispatchOptions) (string, bool, error) {
+	d, err := peekTarget(ctx, cfg, opts)
+	if err != nil {
+		return "", false, err
+	}
+	if g, err := cfg.Brake.GlobalState(ctx); err != nil {
+		return "", false, fmt.Errorf("全局成本刹车评估失败：%w", err)
+	} else if g.Braked {
+		return g.Reason, true, nil
+	}
+	pid := projectIDOf(d.ProjectID)
+	var proj store.Project
+	if pid != "" {
+		p, _, err := cfg.Store.GetProject(ctx, pid)
+		if err != nil && !errors.Is(err, store.ErrProjectNotFound) {
+			return "", false, fmt.Errorf("读取项目 %s 预算失败：%w", pid, err)
+		}
+		proj = p
+		if ps, err := cfg.Brake.ProjectState(ctx, p); err != nil {
+			return "", false, fmt.Errorf("项目成本刹车评估失败：%w", err)
+		} else if ps.Braked {
+			return ps.Reason, true, nil
+		}
+	}
+	limits, err := IssueLimitsFromExtra(d.Extra)
+	if err != nil {
+		return "", false, fmt.Errorf("单票预算配置有误：%w", err)
+	}
+	if st, err := cfg.Brake.IssueState(ctx, d.ID, limits, proj.Budget.WarnPercent); err != nil {
+		return "", false, fmt.Errorf("单票成本刹车评估失败：%w", err)
+	} else if st.Braked {
+		return st.Reason, true, nil
+	}
+	return "", false, nil
 }
 
 // claimTarget 同步文件型票并认领目标票：manual 认领指定工单，auto 认领下一张待办。
