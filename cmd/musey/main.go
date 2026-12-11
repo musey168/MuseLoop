@@ -5,11 +5,14 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/musey168/museloop/internal/client"
@@ -38,6 +41,8 @@ func main() {
 		runServe()
 	case "status":
 		runStatus(os.Args[2:])
+	case "issue":
+		runIssue(os.Args[2:])
 	case "help", "-h", "--help":
 		usage()
 	default:
@@ -55,6 +60,7 @@ func usage() {
   doctor   体检：codex、git、配置、磁盘与内存
   serve    启动引擎（HTTP 只绑 127.0.0.1:7878）
   status   查看引擎状态（经 HTTP 调 GET /api/v1/health）
+  issue    工单列表与详情（issue list / issue show）
   version  打印版本`)
 }
 
@@ -121,6 +127,7 @@ func runServe() {
 	fmt.Printf("状态库：%s（迁移版本 %d，WAL 已启用）\n", st.Path(), ver)
 
 	engine := server.NewEngine(version)
+	engine.SetStore(st)
 	go server.TickEvery(engine, 30*time.Second)
 
 	ln, err := net.Listen("tcp", server.ListenAddr)
@@ -160,4 +167,140 @@ func runStatus(args []string) {
 		os.Exit(1)
 	}
 	fmt.Printf("引擎状态：%s\n版本：%s\n最后心跳：%s\n", h.Status, h.Version, h.LastTick.Format(time.RFC3339))
+}
+
+// runIssue 分派 issue 子命令：list / show。
+func runIssue(args []string) {
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "用法：musey issue list [--status --source --repo --label --q --project] [--json] | musey issue show <工单号> [--json]")
+		os.Exit(1)
+	}
+	switch args[0] {
+	case "list":
+		runIssueList(args[1:])
+	case "show":
+		runIssueShow(args[1:])
+	default:
+		fmt.Fprintf(os.Stderr, "未知子命令：musey issue %s（可用 list / show）\n", args[0])
+		os.Exit(1)
+	}
+}
+
+// runIssueList 经 HTTP 读取工单列表，支持过滤与 --json。
+func runIssueList(args []string) {
+	addr := server.ListenAddr
+	asJSON := false
+	q := url.Values{}
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--addr":
+			if i+1 < len(args) {
+				addr = args[i+1]
+				i++
+			}
+		case "--json":
+			asJSON = true
+		case "--status", "--source", "--repo", "--label", "--q", "--project":
+			key := strings.TrimPrefix(args[i], "--")
+			if i+1 < len(args) {
+				q.Set(key, args[i+1])
+				i++
+			}
+		case "--keyword":
+			if i+1 < len(args) {
+				q.Set("q", args[i+1])
+				i++
+			}
+		default:
+			fmt.Fprintf(os.Stderr, "未知参数：%s\n", args[i])
+			os.Exit(1)
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	issues, err := client.New(addr).ListIssues(ctx, q)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if asJSON {
+		out, _ := json.MarshalIndent(issues, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	if len(issues) == 0 {
+		fmt.Println("没有符合条件的工单")
+		return
+	}
+	for _, it := range issues {
+		fmt.Printf("%s\t%s\t%s\t%s\n", it.ID, it.Status, it.Source, it.Title)
+	}
+}
+
+// runIssueShow 经 HTTP 读取单张工单详情。
+func runIssueShow(args []string) {
+	addr := server.ListenAddr
+	asJSON := false
+	var id string
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--addr":
+			if i+1 < len(args) {
+				addr = args[i+1]
+				i++
+			}
+		case "--json":
+			asJSON = true
+		default:
+			if id == "" {
+				id = args[i]
+			} else {
+				fmt.Fprintf(os.Stderr, "多余参数：%s\n", args[i])
+				os.Exit(1)
+			}
+		}
+	}
+	if id == "" {
+		fmt.Fprintln(os.Stderr, "用法：musey issue show <工单号> [--json]")
+		os.Exit(1)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	d, err := client.New(addr).GetIssue(ctx, id)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if asJSON {
+		out, _ := json.MarshalIndent(d, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	project := "待分配"
+	if d.ProjectID != nil {
+		project = *d.ProjectID
+	}
+	fmt.Printf("工单：%s\n来源：%s\n状态：%s\n交付类型：%s\n项目：%s\n仓库：%s\n标题：%s\n"+
+		"认领人：%s\n尝试次数：%d\n运行次数：%d\n花费：$%.4f / ¥%.4f\n平台链接：%s\n",
+		d.ID, d.Source, d.Status, d.WorkType, project, d.RepoURL, d.Title,
+		orDash(d.ClaimedBy), d.Attempt, d.Runs, d.CostUSD, d.CostCNY, orDash(d.URL))
+}
+
+// failClient 把客户端错误按统一格式打到 stderr 并退出。
+func failClient(err error, addr string) {
+	var ae *client.APIError
+	if errors.As(err, &ae) {
+		fmt.Fprintf(os.Stderr, "请求失败：%s\n下一步：%s\n", ae.Message, ae.Next)
+	} else {
+		fmt.Fprintln(os.Stderr, err.Error())
+		fmt.Fprintf(os.Stderr, "下一步：先运行 musey serve 启动引擎（监听 %s）\n", addr)
+	}
+	os.Exit(1)
+}
+
+func orDash(s string) string {
+	if s == "" {
+		return "—"
+	}
+	return s
 }

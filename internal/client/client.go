@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"time"
 )
 
@@ -53,6 +54,60 @@ func (c *Client) Health(ctx context.Context) (Health, error) {
 	var h Health
 	err := c.get(ctx, "/api/v1/health", &h)
 	return h, err
+}
+
+// Issue 是工单列表项，字段与引擎 JSON 对应。
+type Issue struct {
+	ID          string         `json:"id"`
+	Source      string         `json:"source"`
+	ProjectID   *string        `json:"project_id"`
+	WorkType    string         `json:"work_type"`
+	RepoURL     string         `json:"repo_url"`
+	Identifier  string         `json:"identifier"`
+	Title       string         `json:"title"`
+	Body        string         `json:"body"`
+	Status      string         `json:"status"`
+	Labels      []string       `json:"labels"`
+	Priority    *int           `json:"priority"`
+	Assignee    string         `json:"assignee"`
+	URL         string         `json:"url"`
+	Extra       map[string]any `json:"extra"`
+	CreatedAt   string         `json:"created_at"`
+	UpdatedAt   string         `json:"updated_at"`
+	FirstSeenAt string         `json:"first_seen_at"`
+	LastSeenAt  string         `json:"last_seen_at"`
+}
+
+// IssueDetail 是工单详情：工单本身 + 认领 / 运行 / 成本聚合。
+type IssueDetail struct {
+	Issue
+	ClaimedBy string  `json:"claimed_by"`
+	Attempt   int     `json:"attempt"`
+	Runs      int     `json:"runs"`
+	CostUSD   float64 `json:"cost_usd"`
+	CostCNY   float64 `json:"cost_cny"`
+}
+
+// ListIssues 调用 GET /api/v1/issues，q 为过滤参数（status/source/repo/label/q/project）。
+func (c *Client) ListIssues(ctx context.Context, q url.Values) ([]Issue, error) {
+	var resp struct {
+		Issues []Issue `json:"issues"`
+	}
+	path := "/api/v1/issues"
+	if enc := q.Encode(); enc != "" {
+		path += "?" + enc
+	}
+	if err := c.get(ctx, path, &resp); err != nil {
+		return nil, err
+	}
+	return resp.Issues, nil
+}
+
+// GetIssue 调用 GET /api/v1/issues/{id}。
+func (c *Client) GetIssue(ctx context.Context, id string) (IssueDetail, error) {
+	var d IssueDetail
+	err := c.get(ctx, "/api/v1/issues/"+url.PathEscape(id), &d)
+	return d, err
 }
 
 func (c *Client) get(ctx context.Context, path string, out any) error {

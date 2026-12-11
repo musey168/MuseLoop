@@ -16,8 +16,12 @@ var migration001SQL string
 //go:embed sql/002_workspaces.sql
 var migration002SQL string
 
+//go:embed sql/003_issues.sql
+var migration003SQL string
+
 // migrations 必须按 version 严格升序。
 var migrations = []migration{
 	{version: 1, description: "初始建表：settings 键值表", sql: migration001SQL},
 	{version: 2, description: "工作区登记表 workspaces", sql: migration002SQL},
+	{version: 3, description: "统一工单表 + 全文检索虚表", sql: migration003SQL},
 }
