@@ -1,25 +1,27 @@
-# Devcontainer Feature (museloop)
+# Devcontainer Feature（museloop）
 
-This document describes how to use the official museloop devcontainer feature, how to validate it locally, and how it should be released.
+> 本文为上游归档快照，仅供追溯参考；当前实现以 docs/规格-v1.md 与 docs/功能规格-P0.md 为准。
 
-## Goal
+本文描述如何使用官方的 museloop devcontainer feature、如何在本地验证它，以及它应如何发布。
 
-Install museloop inside a devcontainer with one feature block, optionally build Web UI assets, and optionally autostart `museloop-server`.
+## 目标
 
-## Options
+用一个 feature 块在 devcontainer 内安装 museloop，可选构建 Web UI 资源，并可选自动启动 `museloop-server`。
 
-The feature supports these options:
+## 选项
 
-- `version` (string, default: `latest`) - git ref to checkout (`latest`, tag, or commit SHA)
-- `webui` (boolean, default: `false`) - build web assets during install
-- `port` (string, default: `9889`) - server port used by entrypoint autostart
-- `autostart` (boolean, default: `false`) - run `museloop-server` when container starts
+该 feature 支持以下选项：
 
-## Usage
+- `version`（字符串，默认：`latest`）——要检出的 git ref（`latest`、tag 或 commit SHA）
+- `webui`（布尔，默认：`false`）——在安装期间构建 web 资源
+- `port`（字符串，默认：`9889`）——entrypoint 自动启动所用的服务器端口
+- `autostart`（布尔，默认：`false`）——容器启动时运行 `museloop-server`
 
-### 1) Published feature usage (recommended)
+## 用法
 
-Use after publishing to GHCR:
+### 1) 使用已发布的 feature（推荐）
+
+发布到 GHCR 后使用：
 
 ```json
 {
@@ -34,9 +36,9 @@ Use after publishing to GHCR:
 }
 ```
 
-### 2) Local feature usage (for development and testing)
+### 2) 使用本地 feature（用于开发与测试）
 
-Use directly from the repository checkout:
+直接从仓库检出中使用：
 
 ```json
 {
@@ -51,13 +53,13 @@ Use directly from the repository checkout:
 }
 ```
 
-If you enable `webui: true`, ensure `npm` is available in the container (for example by adding `ghcr.io/devcontainers/features/node:1`).
+如果启用 `webui: true`，确保容器中可用 `npm`（例如通过添加 `ghcr.io/devcontainers/features/node:1`）。
 
-## Validation
+## 验证
 
-### Mandatory smoke checks
+### 强制冒烟检查
 
-Run in the target container environment:
+在目标容器环境中运行：
 
 ```bash
 sudo VERSION=latest WEBUI=false AUTOSTART=false bash .devcontainer/features/museloop/install.sh
@@ -65,28 +67,28 @@ museloop --help
 museloop-server --help
 ```
 
-### Optional full checks
+### 可选完整检查
 
 ```bash
 sudo VERSION=latest WEBUI=true AUTOSTART=false bash .devcontainer/features/museloop/install.sh
 ```
 
-Then verify one of these web artifact layouts exists for the selected version:
+然后针对所选版本验证以下 web 产物布局之一存在：
 
-- `/usr/local/share/museloop/repo/web/dist/index.html` (older layout)
-- `/usr/local/share/museloop/repo/src/museloop/web_ui/index.html` (current layout)
+- `/usr/local/share/museloop/repo/web/dist/index.html`（较旧的布局）
+- `/usr/local/share/museloop/repo/src/museloop/web_ui/index.html`（当前布局）
 
-## Notes
+## 备注
 
-- Default repo source is official upstream: `https://github.com/musey168/museloop.git`
-- `REPO_URL` may be overridden only for testing/custom forks
-- Feature manifest depends on `ghcr.io/devcontainers/features/python:1` to guarantee `pip` availability
+- 默认仓库来源为官方上游：`https://github.com/musey168/museloop.git`
+- `REPO_URL` 仅在测试/自定义分叉时可覆盖
+- feature 清单依赖 `ghcr.io/devcontainers/features/python:1` 以保证 `pip` 可用
 
-## Release Plan
+## 发布计划
 
-1. Keep feature in draft PR until smoke checks pass.
-2. Merge into `main` after review.
-3. Build and publish feature artifact to `ghcr.io/musey168/museloop/museloop` with major tag `:2` and immutable version tag.
-4. Update repository docs/examples to use published registry reference.
-5. Run post-release verification by creating a fresh devcontainer from the published feature block.
-6. Announce availability in release notes and include rollback note (pin to previous known-good feature tag).
+1. 让 feature 留在草稿 PR 中，直到冒烟检查通过。
+2. 审查通过后合并到 `main`。
+3. 构建并发布 feature 产物到 `ghcr.io/musey168/museloop/museloop`，使用主标签 `:2` 和不可变的版本标签。
+4. 更新仓库的文档/示例，改用已发布的 registry 引用。
+5. 通过从已发布的 feature 块创建一个全新的 devcontainer 来运行发布后验证。
+6. 在发布说明中宣布可用性，并包含回滚说明（固定到之前已知良好的 feature 标签）。

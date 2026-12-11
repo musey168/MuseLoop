@@ -1,5 +1,7 @@
 # 设置
 
+> 本文为上游归档快照，记录旧版设置项说明；设置已迁移，统一 `settings.json` schema 以 `configuration.md` 为准，仅供追溯参考。
+
 本文已迁移。统一 `settings.json` schema 见 [configuration.md](configuration.md)，vault 配置见 [Obsidian Vault](obsidian-vault.md)。
 
 按需的记忆排序诊断见 [记忆解释](memory.md#on-demand-relevance-explain)。`memory.explain_enabled` 默认为 `true`，`MUSELOOP_MEMORY_EXPLAIN_ENABLED` 优先级更高。

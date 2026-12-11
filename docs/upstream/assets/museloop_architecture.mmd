@@ -1,14 +1,15 @@
+%% 上游归档快照：museloop 架构图（主管 + 多个工作 Agent + CLI 工具），仅供追溯参考。
 graph TD
-    A[Supervisor Agent]
-    
-    A -->|coordinate tasks<br/>manage workflows| B[Worker Agent 1]
-    A -->|coordinate tasks<br/>manage workflows| C[Worker Agent 2]
-    A -->|coordinate tasks<br/>manage workflows| D[Worker Agent 3]
-    
-    B --> E[CLI Tool<br/>Kiro CLI, Claude Code,<br/>Codex, Q CLI,<br/>and others]
-    C --> F[CLI Tool<br/>Kiro CLI, Claude Code,<br/>Codex, Q CLI,<br/>and others]
-    D --> G[CLI Tool<br/>Kiro CLI, Claude Code,<br/>Codex, Q CLI,<br/>and others]
-    
+    A[主管 Agent]
+
+    A -->|协调任务<br/>管理工作流| B[工作 Agent 1]
+    A -->|协调任务<br/>管理工作流| C[工作 Agent 2]
+    A -->|协调任务<br/>管理工作流| D[工作 Agent 3]
+
+    B --> E[CLI 工具<br/>Kiro CLI、Claude Code、<br/>Codex、Q CLI、<br/>等]
+    C --> F[CLI 工具<br/>Kiro CLI、Claude Code、<br/>Codex、Q CLI、<br/>等]
+    D --> G[CLI 工具<br/>Kiro CLI、Claude Code、<br/>Codex、Q CLI、<br/>等]
+
     style A fill:#d4e4f7,stroke:#6b8db8,stroke-width:2px
     style B fill:#e8d9f5,stroke:#9b7bb5,stroke-width:2px
     style C fill:#e8d9f5,stroke:#9b7bb5,stroke-width:2px

@@ -1,8 +1,9 @@
+%% 上游归档快照：多角色协作开发功能的消息时序图，仅供追溯参考。
 sequenceDiagram
-    participant PM as Product Manager
-    participant D as Developer
-    participant R as Reviewer
-    
+    participant PM as 产品经理
+    participant D as 开发者
+    participant R as 评审者
+
     PM->>D: send_message("Build payment API per spec")
     D->>PM: send_message("Clarify refund flow?")
     PM->>D: send_message("Refunds go to original payment method")
