@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"github.com/musey168/museloop/internal/config"
 	"github.com/musey168/museloop/internal/doctor"
 	"github.com/musey168/museloop/internal/server"
+	"github.com/musey168/museloop/internal/store"
 )
 
 // version 由发布流程注入。
@@ -92,6 +94,25 @@ func runServe() {
 		fmt.Fprintln(os.Stderr, "下一步：运行 musey doctor 查看配置问题，或按对应配置文件注释修正该键。")
 		os.Exit(1)
 	}
+
+	// 首次启动即建表并迁移；数据库路径默认在用户配置目录，可用 MUSELOOP_DB 覆盖。
+	dbPath := os.Getenv("MUSELOOP_DB")
+	if dbPath == "" {
+		dbPath = store.DefaultPath()
+	}
+	st, err := store.Open(context.Background(), dbPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "打开状态库失败："+err.Error())
+		fmt.Fprintln(os.Stderr, "下一步：确认数据库路径可写，或用 MUSELOOP_DB 指定其它路径。")
+		os.Exit(1)
+	}
+	defer st.Close()
+	if err := st.Migrate(context.Background()); err != nil {
+		fmt.Fprintln(os.Stderr, "数据库迁移失败："+err.Error())
+		os.Exit(1)
+	}
+	ver, _ := st.CurrentVersion(context.Background())
+	fmt.Printf("状态库：%s（迁移版本 %d，WAL 已启用）\n", st.Path(), ver)
 
 	engine := server.NewEngine(version)
 	go server.TickEvery(engine, 30*time.Second)
