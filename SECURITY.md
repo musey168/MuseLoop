@@ -157,6 +157,10 @@ scripts/security-scan.sh trivy         # 旧的文件系统/密钥扫描
 scripts/security-scan.sh gitleaks      # 只跑 gitleaks
 ```
 
+要复现 CI 的同一套依赖门禁，用与 CI 相同的 Trivy 版本：**Trivy 0.70.0**。版本钉在
+[`.github/actions/install-trivy/action.yml`](.github/actions/install-trivy/action.yml) 的
+`TRIVY_VERSION`（连同 `TRIVY_SHA256`）；升级 Trivy 时这两个值和本文件这一行要一起改。
+
 依赖门禁读取被跟踪锁文件的当前内容，新文件要先 `git add`。它写出 `dependency-security-results/report.json` 与 `summary.md`（已 gitignore），有分发集合内的 HIGH／CRITICAL 或扫描错误时非零退出；它不安装包，也不执行包的生命周期脚本。想验证已装的缓解补丁，到受影响项目里分别跑 `npm ci && npm run test:dependencies`，两者不能互相替代。
 
 也可以直接用 Trivy 自查：

@@ -40,7 +40,7 @@ uv sync --locked --all-extras --dev # install (mirrors what CI does)
 uv run pytest test/path/to/test_x.py   # run targeted tests while iterating
 uv run black src/ test/             # format (CI checks --check)
 uv run isort src/ test/             # import order (CI checks --check-only)
-uv run ruff check --config pyproject.toml --no-respect-gitignore src/ test/ examples/ .github/pr-review/   # dead code -- BLOCKING, and green on main
+uv run ruff check --config pyproject.toml --no-respect-gitignore src/ test/ .github/pr-review/   # dead code -- BLOCKING, and green on main
 uv run python scripts/mypy_ratchet.py  # type check -- the gate CI runs (see note below)
 uv run mypy src/                    # the raw mypy output, if you want to read it
 ```
@@ -60,26 +60,16 @@ uv run mypy src/                    # the raw mypy output, if you want to read i
 
 | 任务 | 运行内容 | 是否阻断 |
 |-----|------|-----------|
-| **Unit Tests** (3.11 / 3.12) | `uv run pytest test/ examples/workflow/tests/ examples/skills/tests/ examples/remote/ec2/tests/ --ignore=test/providers/test_kiro_cli_integration.py --ignore=test/e2e -m "not e2e" --cov=src/museloop --cov-branch --cov-fail-under=80 --cov-report=term-missing --cov-report=json -n auto --dist loadgroup` | **Yes** |
+| **Changed paths for filtered jobs** | 跑 `scripts/ci_changed_paths.py`，用基准分支对比被测 head，算出哪些过滤型 job 要选中；diff 读不出来就 fail closed。推 `main` 和合并队列条目会选中全部过滤型 job | **Yes** |
+| **Unit Tests** (3.11 / 3.12) | `uv run pytest test/ --ignore=test/providers/test_kiro_cli_integration.py --ignore=test/e2e -m "not e2e" --cov=src/museloop --cov-branch --cov-fail-under=80 --cov-report=term-missing --cov-report=json -n auto --dist loadgroup` | **Yes** |
 | ↳ 步骤: **校验 Markdown 链接** | `uv run python scripts/validate_markdown_links.py` —— 检查每个受版本控制的 `.md` 里的每个相对链接，包括 `skills/` | **Yes** |
-| ↳ 步骤: **检查每个已构建的 Agent 插件包内部的链接** | `make check-agent-plugin-links` —— 单独构建每个 `agent-plugin/` 包并检查其链接，包括生成的 `README.md` 和 `CHANGELOG.md` | **Yes** |
-| **Code Quality** | black `--check`、isort `--check-only`、`uv run ruff check --config pyproject.toml --no-respect-gitignore src/ test/ examples/ .github/pr-review/`，然后 `uv run python scripts/mypy_ratchet.py` | **Yes**（四项都阻断；mypy 步骤的 `continue-on-error` 已在 issue #1005 中移除） |
-| **AG-UI demo (shift-left recording)** | 启动一个 `MUSELOOP_AGUI_ENABLED` 服务，驱动 viewer，录一份 GIF 产物 | **Yes** |
-| **AG-UI construct demos (shift-left recordings)** | 同样的模式，用在 L2 construct 库上 | **Yes** |
-| **AG-UI stock-client live (AC3)** | 用真实的第三方 AG-UI 客户端驱动这个界面 | **Yes** |
-| **AG-UI operator dashboard** | `examples/ag-ui/ag-ui-operator-dashboard`：先装 tmux，再跑 `npm ci`、`test:dependencies`、`tsc`、vitest（`core/` 覆盖率下限 100%）、`vite build`，以及对着私有 museloop-server 用 `mock_cli` 终端做一次无密钥 e2e | **Yes** |
-| **Agent Plugins dog-food (shift-left recording)** | 从 `examples/agent-plugins/agent-plugins-dogfood/tools` 录下插件流水线，并对漂移设门禁 | **Yes** |
-| **museloop MCP Apps** | MCP Apps 构建与前端覆盖率汇总 | **Yes** |
-| **Coverage ratchet** | 读 Unit Tests 3.12 的 Python 报告和 MCP Apps 的前端汇总 | **Yes** |
-| **museloop MCP Apps E2E (Playwright)** | 对 `ui://museloop/*` 各视图做浏览器 e2e | **Yes** |
-| **Rust TUI** (Linux x86_64 / macOS arm64) | 对 `tui/` crate 跑 `cargo test` | **Yes** |
-| **Web UI Build** | 前端构建 | **Yes** |
-| **AI-DLC Portfolio Example** | 示例项目构建 | **Yes** |
-| **Security Scan** | Trivy | **Yes** |
+| **Web UI Build** | 在 `web/` 里 `npm ci` → `npx tsc --noEmit` → `npm test` → `npm run build`，然后跑 wheel 内容回归测试（`test/test_wheel_contents.py`） | **Yes** |
+| **Coverage ratchet** | 读 Unit Tests 3.12 上传的 `coverage.json`，卡住 `.coverage-baseline.json` 里记的行覆盖率下限 | **Yes** |
+| **Code Quality** | black `--check`、isort `--check-only`、`uv run ruff check --config pyproject.toml --no-respect-gitignore src/ test/ .github/pr-review/`，然后 `uv run python scripts/mypy_ratchet.py` | **Yes**（四项都阻断；mypy 步骤的 `continue-on-error` 已在 issue #1005 中移除） |
+| **Security Scan** | Trivy 扫三遍：一遍 SARIF 报表（从不因发现失败）、一遍密钥门禁（任意严重度的密钥都失败）、一遍漏洞门禁（可修复的 CRITICAL/HIGH/UNKNOWN 失败） | **Yes** |
+| **Dependency Security** | `scripts/dependency_security.py` 扫所有被跟踪的锁文件（npm、Bun、uv、Cargo），含开发依赖和未修复的公告，按各次构建实测出的发布集合归类；另有独立的干净安装缓解检查 | **Yes** —— 发布集合里每个 HIGH/CRITICAL 发现、任何位置的恶意软件公告、或本次 PR 新增或改动过修复版本的工具链 HIGH/CRITICAL，都会失败；只涉及工具链的其它发现会列出来，不阻断；本地要先构建各 bundle，再在装好 Trivy 的前提下跑 `scripts/dependency_security.py` |
+| **Dependency Review** | `actions/dependency-review-action` 检查 PR 的依赖变化：`fail-on-severity: high` 加上被拒的许可证 `GPL-3.0`/`AGPL-3.0` | **Yes** —— 只在 PR 且仓库是 `musey168/museloop` 时跑（fork 上会跳过），本地没有对应命令 |
 | **CodeQL** | 在同一次 CI 运行里做 GitHub Actions、JavaScript/TypeScript、Python 和 Rust 的分析并上传，含 fork（需先批准工作流） | **Yes** —— 不需要构建项目；托管扫描与状态规则仍按 `SECURITY.md` 里写的执行 |
-| **Dependency Security** | 完整的 npm、Bun、uv、Cargo 清单，含开发依赖和未修复的公告，按各次构建实测出的发布集合归类；另有独立的干净安装缓解检查 | **Yes** —— 发布集合里每个 HIGH/CRITICAL 发现（wheel 运行时闭包、打包的 web/MCP App/文档包、TUI crate、decision-model-host CDK 应用的运行时包）、任何位置的恶意软件公告、本次 PR 新增或改动过修复版本的工具链 HIGH/CRITICAL，或者任何扫描、完整性、发布集合错误，都会失败；只涉及工具链的其他发现会列出来，不阻断；本地要先构建各 bundle，再在装好 Trivy 的前提下跑 `scripts/security-scan.sh dependencies` |
-| **Dependency Review** | `actions/dependency-review-action` 检查 PR 的依赖变化：`fail-on-severity: high` 加上被拒的许可证 `GPL-3.0`/`AGPL-3.0` | **Yes** —— 只在 CI 里跑；本地没有对应命令，而且在 fork 上会跳过（`if: github.repository == 'musey168/museloop'`），所以 fork 上跑绿并不代表这一项被验证过 |
-| **Changed paths for filtered jobs** | PR 用基准分支对比被测 head，diff 读不出来就 fail closed；推 `main` 和合并队列条目会选中所有过滤型 job | **Yes** |
 | **Antigravity provider tests** | provider 测试（3.11 / 3.12），按路径选中 | **Yes**（被选中时） |
 | **Antigravity provider lint** | 被选中时 black 和 isort 阻断；mypy 只是建议（`continue-on-error`） | **Yes**（被选中时） |
 | **Claude provider tests** | provider 测试（3.11 / 3.12），按路径选中 | **Yes**（被选中时） |
@@ -88,9 +78,7 @@ uv run mypy src/                    # the raw mypy output, if you want to read i
 | **Codex provider lint** | 被选中时 black 和 isort 阻断；mypy 只是建议（`continue-on-error`） | **Yes**（被选中时） |
 | **Kiro provider tests** | provider 测试（3.11 / 3.12），按路径选中 | **Yes**（被选中时） |
 | **Kiro provider lint** | 被选中时 black 和 isort 阻断；mypy 只是建议（`continue-on-error`） | **Yes**（被选中时） |
-| **Transport simulator** | transport 示例（3.11 / 3.12），按路径选中 | **Yes**（被选中时） |
-| **Factory simulator** | factory 示例（3.11 / 3.12），按路径选中 | **Yes**（被选中时） |
-| **Docs site build** | docs 路径变动时做 Docusaurus 类型检查和构建；生产环境的 Pages 部署是另一条路 | **Yes**（被选中时） |
+| **Docs site build** | docs 路径变动时做 Docusaurus 类型检查和构建（`cd docusaurus && npm ci && npm run typecheck && npm run build`）；生产环境的 Pages 部署是另一条路 | **Yes**（被选中时） |
 | **Filtered jobs gate** | 校验每个被选中的 job：只有"PR 路径没匹配上任何东西"才允许跳过 | **Yes** |
 | **CI gate (advisory)** | 对 `ci.yml` 里其他所有 job 汇成一个通过/失败结论；过滤型 job 只有在变更路径命中成功且没选中它们时才允许跳过；`Dependency Review` 在上游 PR 之外可以跳过 | **Yes** —— 和上面那些 job 一样，失败会让这次 CI 运行失败。目前还没有规则集要求它（#1350 第 6 步）。 |
 
@@ -103,7 +91,7 @@ CI 运行。声明了 **Expected** 必检项但没有对应 job，不等于有�
 Dependency Security 也会通过 `dependency-security.yml` 每周运行、手动触发，用的是和 CI 同一个
 action。本地补丁检查通过并不能豁免一个还没修的 HIGH/CRITICAL 公告。清单产物、失败状态，
 以及工作流落地后要求的必检项铺开方式，见
-[`SECURITY.md`](https://github.com/musey168/museloop/blob/main/SECURITY.md#full-dependency-gate)。
+[`SECURITY.md`](https://github.com/musey168/museloop/blob/main/SECURITY.md#完整依赖门禁)。
 
 > **CI 命令里的 `-m "not e2e"` 是替换掉你本地的 `addopts`，不是和它叠加。**
 > #1005 之后两者是一致的：`addopts` 就是 `-m 'not e2e'`，所以本地默认跑用的标记表达式
@@ -119,8 +107,9 @@ action。本地补丁检查通过并不能豁免一个还没修的 HIGH/CRITICAL
 
 > **mypy 是阻断的，靠棘轮机制**（issue #1005）。仓库里有一批**已知的、既有的、全仓范围的
 > mypy 错误** —— 棘轮落地时是 22 个文件里的 177 个，集中在
-> `services/agui/run_plane.py`、`utils/agent_profiles.py`、`utils/orchestration.py`、
-> `mcp_server/server.py` 和 `services/vault/reader.py`。
+> `src/museloop/services/agui/run_plane.py`、`src/museloop/utils/agent_profiles.py`、
+> `src/museloop/utils/orchestration.py`、`src/museloop/mcp_server/server.py` 和
+> `src/museloop/services/vault/reader.py`。
 > 它们按文件和错误码冻结在 [`mypy-baseline.json`](https://github.com/musey168/museloop/blob/main/mypy-baseline.json) 里，
 > `scripts/mypy_ratchet.py` 只在数量**上升**时失败。因此：
 > - **你的改动不能带来任何*新增*的 mypy 错误。** 看差值，不看原始计数 ——
@@ -139,9 +128,10 @@ action。本地补丁检查通过并不能豁免一个还没修的 HIGH/CRITICAL
 
 ### 其他会卡住 PR 的工作流
 
-PR 上跑的不止 `ci.yml` 一个工作流：密钥扫描、cargo-deny、各 provider 的测试套件、
-两个机器人示例、文档站点和 zizmor 门禁也都算，而且没有一个容忍失败。完整表格
-（每个的本地命令，以及"两个检查可能同名"这个坑）在
+PR 上跑的不止 `ci.yml` 一个工作流：密钥扫描（`secret-scan.yml`）、zizmor 门禁
+（`zizmor.yml`）和文档站点（`gh-pages.yml`）也都算，而且没有一个容忍失败。
+各 provider 的测试套件已经并进 `ci.yml`，不再是独立工作流。完整表格
+（每个的本地命令，以及路径过滤条件）在
 [`references/pr-gating-workflows.md`](references/pr-gating-workflows.md)。
 
 ## 测试上的坑
@@ -162,12 +152,9 @@ PR 上跑的不止 `ci.yml` 一个工作流：密钥扫描、cargo-deny、各 pr
   DNS 重绑定防护会返回 `400`。
 - **provider 的状态识别靠抓屏** —— provider 测试是 fixture 驱动的状态机；
   CLI 工具改了 TUI 画面时，正则和 fixture 要一起改。
-- **AG-UI demo 录制器**（`examples/ag-ui/ag-ui-eventsource-viewer/tools`）需要一个与
-  锁定的 `@playwright/test` 版本匹配的 Chromium `headless_shell`（`npm run
-  playwright:install`），并且会自己起一个 `MUSELOOP_AGUI_ENABLED` 服务（`npm ci` 会通过
-  `ffmpeg-static` 带上 ffmpeg）。在 Linux 上还要跑 `npx playwright install-deps chromium`。
-  它在 CI 里是门禁，所以提交改动不要求你在本地跑它。construct demo 的录制器是它的兄弟：
-  `examples/ag-ui/ag-ui-construct-demos/tools`。
+- **Web 界面的浏览器用例只在本地跑。** `web/` 里有 Playwright 用例
+  （`npm run test:e2e`），但 `ci.yml` 里没有任何 job 跑它们，也没有 Playwright 容器镜像
+  需要钉 digest —— 改前端时本地跑一遍就行，不用提交前在本机装浏览器。
 
 ## 依赖与锁文件的改动
 
@@ -198,33 +185,24 @@ PR 上跑的不止 `ci.yml` 一个工作流：密钥扫描、cargo-deny、各 pr
    （或者构建到新的 `--out-dir`）：裸的 `uv build` 会把之前的 wheel 留在原地，通配符会展开成
    好几个，`unzip` 只读第一个、其余当成成员名。它退出码是 11，但管道报的是 `grep` 的状态，
    于是从旧 wheel 读出来的下限看着像是通过了。
-4. **本地跑依赖门禁**，用 CI 钉住的 Trivy 版本（见 `SECURITY.md`）：
-   `uv run python scripts/dependency_security.py`（先在 `web/` 里跑 `npm run build`，
-   在 `museloop_mcp_apps/` 里跑 `npm run build:all`，在 `docusaurus/` 里跑 `npm run build`，
-   这些会记录发布集合）。发布集合里每个 HIGH 或 CRITICAL 发现都会阻断，本地缓解措施不算豁免；
+4. **本地跑依赖门禁**，用 CI 钉住的 Trivy 版本（当前版本写在
+   [`SECURITY.md` 的「本地跑安全扫描」一节](https://github.com/musey168/museloop/blob/main/SECURITY.md#本地跑安全扫描)里）：
+   `uv run python scripts/dependency_security.py`
+   （先在 `web/` 里跑 `npm run build`，在 `docusaurus/` 里跑 `npm run build`，
+   这两次构建会记录发布集合）。发布集合里每个 HIGH 或 CRITICAL 发现都会阻断，本地缓解措施不算豁免；
    只出现在构建或测试工具链里的发现会列出来，不阻断（见 `SECURITY.md` 的
-   "Shipped set and toolchain findings"）。
+   「完整依赖门禁」一节）。
 
-## 更新 Playwright 镜像的 digest
+## Playwright
 
-`ci.yml` 里有五个 job 跑在 `mcr.microsoft.com/playwright:v<version>-noble@sha256:<digest>`。
-这个 tag 会拿每个 job 锁定的 `playwright-core` 来校验，digest 则防止重推的 tag 改变 CI 实际跑的东西；
-`test/test_playwright_image_matches_lockfiles.py` 要求这五个 job 的 tag 与 digest 一致，且 digest 唯一。
-Playwright 升级改了锁定版本时，tag 和 digest 要一起改：
-
-1. 向 registry 查新 tag 的 digest（只读）。这个 tag 是多架构镜像索引，所以要钉索引的 digest，
-   不是某个平台的：
-   `curl -sS -D - -o /tmp/pw.json -H 'Accept: application/vnd.oci.image.index.v1+json' https://mcr.microsoft.com/v2/playwright/manifests/v<version>-noble`
-   然后从响应头里读 `docker-content-digest`。
-2. 拿它跟你实际收到的字节对一下：`shasum -a 256 /tmp/pw.json` 必须打印出同样的哈希。
-3. 把所有写了这个镜像的 `container:` 行上的 `v<old>-noble@sha256:<old digest>` 换成新值
-   （`grep -n 'playwright:v' .github/workflows/ci.yml` 能列出来），然后跑
-   `uv run pytest test/test_playwright_image_matches_lockfiles.py`。
+本仓 `ci.yml` 里**没有**跑在 `mcr.microsoft.com/playwright` 镜像上的 job，所以没有镜像
+tag／digest 要钉、也没有"五个 job 的 digest 要一致"这种检查。`web/` 里的浏览器用例
+（`npm run test:e2e`）只在本地跑，不在 CI 门禁里。
 
 ## 提 PR 前的检查清单
 
 1. `uv run black src/ test/ && uv run isort src/ test/`（或者用 `--check` 只验证）。
-2. `uv run ruff check --config pyproject.toml --no-respect-gitignore src/ test/ examples/ .github/pr-review/` —— 必须是**干净**的。
+2. `uv run ruff check --config pyproject.toml --no-respect-gitignore src/ test/ .github/pr-review/` —— 必须是**干净**的。
    它是阻断的，和 mypy 棘轮一样，而且完全没有可容忍的存量，所以任何一条发现都算你的。
    别对 pytest fixture 的重复导入直接上 `--fix`：ruff 看不见 pytest 会注入这个名字，
    删掉会导致收集失败（曾经把 `test/decisions` 变成 113 个错误）。在那里用
@@ -235,20 +213,17 @@ Playwright 升级改了锁定版本时，tag 和 digest 要一起改：
 4. `uv run pytest <目标文件>` 全绿；改过的行为要有测试。
 5. 碰过**任何** `.md`，就跑 `uv run python scripts/validate_markdown_links.py` ——
    一个失效的相对链接会让 Unit Tests job 挂掉，而 `skills/` 在检查范围内。
-   根目录 `AGENTS.md` 指向 `docs/feature-map/` 做分领域排查；`CODEBASE.md` 给出源码树地图。
+   根目录 `AGENTS.md` 指向 `docs/adr/` 和 `GLOSSARY.md` 做分领域排查；`CODEBASE.md` 给出源码树地图。
 6. 碰过 `pyproject.toml` 或某个 uv 锁文件，先按
    [依赖与锁文件的改动](#依赖与锁文件的改动) 走。对 npm、Bun、Cargo 锁文件只适用第 4 条，
    即依赖门禁 —— 那一节的其余部分只针对 uv。
 7. 碰过 `skills/`，就跑 `uv run python scripts/sync_skills.py`，让打包镜像保持同步
-   （`test/test_skill_packaging_parity.py` 会强制这一点）。如果某个技能还会以插件包的形式
-   发到 `agent-plugin/` 下，它还有*第三份*副本：用 `make agent-plugin-keep-pin`
-   （`build_agent_plugin.py --keep-committed-pin`）重新构建，提交 `agent-plugin/`，
-   最后跑 `make check-agent-plugin` 和 `make check-agent-plugin-links`，
-   否则 Unit Tests job 里同名的那两步会变红
-   （第二步的名字是"检查每个已构建的 Agent 插件包内部的链接"）。它按已提交包已经钉住的版本重建，
-   因为发布工作流的 `regenerate-agent-plugin` job 会在发布之后挪动那个钉位，而贡献者的 PR 不该挪；
-   它不访问 PyPI，已提交包对不上时它会带着理由拒绝执行。之后 `git diff agent-plugin/` 应该只显示
-   你那一处技能改动。
+   （`test/test_skill_packaging_parity.py` 会强制这一点）；`uv run python scripts/sync_skills.py --check`
+   只校验不写盘，适合确认镜像没漂。改完 `git diff src/museloop/skills/` 应该只显示你那一处改动。
+   本仓**没有**上游 CAO 那套 Agent 插件打包目录，也没有重建插件包的 make 目标：
+   `Makefile` 里只有 `refresh-ext-apps-skills` 和 `check-ext-apps-skills` 两个目标，
+   它们只管 `skills/vendor/ext-apps/` 下固化的上游技能副本，跟 `skills/` 的镜像同步无关。
+   要校验那份固化副本没漂，就跑 `make check-ext-apps-skills`。
 8. **提交：** 只在被要求时提交；仓库要求签名就签名；标题要简洁并符合 Conventional-Commits 风格；
    永远不要强推到 `main`。
 9. **开 PR，然后盯着它的 CI 跑完**，在宣布完成之前把任何红灯修掉（黄金规则 #2 和 #4）。
