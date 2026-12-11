@@ -106,11 +106,16 @@ echo "==> 后台启动：--host $HOST --port $PORT --terminal $TERMINAL"
 # os.setsid 另起一个会话：启动方退出会话后服务还活着，不会被一起收走。
 # macOS 没有 setsid 命令，用 python 的 os.setsid 顶替；已经是会话组长时
 # 会抛 EPERM，这时忽略即可，nohup 还在。
-nohup "$PYTHON_BIN" -c 'import os,sys
+# 不用 nohup：macOS 的 nohup 在 stdin 是终端时会报
+# "can't detach from console" 然后直接退出，服务根本起不来。
+# 脱离控制终端由 os.setsid() 负责，标准流自己重定向。
+"$PYTHON_BIN" -c 'import os,sys
 try: os.setsid()
 except OSError: pass
+fd = os.open(os.devnull, os.O_RDONLY)
+os.dup2(fd, 0)
 os.execv(sys.argv[1], sys.argv[1:])' \
-  "${SERVE_CMD[@]}" --host "$HOST" --port "$PORT" --terminal "$TERMINAL" >>"$LOG_FILE" 2>&1 &
+  "${SERVE_CMD[@]}" --host "$HOST" --port "$PORT" --terminal "$TERMINAL" </dev/null >>"$LOG_FILE" 2>&1 &
 SERVER_PID=$!
 echo "$SERVER_PID" > "$PID_FILE"
 
