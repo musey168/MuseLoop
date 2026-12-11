@@ -1,7 +1,7 @@
-"""Agent profile lifecycle management commands.
+"""智能体配置档的生命周期管理命令。
 
-Provides list/show/validate/remove/create/templates for installed MUSELOOP agent profiles.
-Ref: https://github.com/musey168/museloop/issues/340
+为已安装的 MUSELOOP 智能体配置档提供 list/show/validate/remove/create/templates。
+参考：https://github.com/awslabs/cli-agent-orchestrator/issues/340
 """
 
 import json
@@ -25,11 +25,10 @@ from museloop.utils.agent_profiles import (
 
 
 def _resolve_profile_path(name_or_path: str) -> Optional[Path]:
-    """Resolve an agent name or file path to a local profile .md file.
+    """把智能体名称或文件路径解析成本地的 .md 配置档文件。
 
-    Returns the resolved Path for file paths and local-store profiles,
-    or None if the profile is built-in/provider-managed (resolved via
-    _read_profile_text instead) or not found at all.
+    文件路径和本地库里的配置档返回解析后的 Path；内置或 provider 托管的配置档
+    （改用 _read_profile_text 读取）以及根本找不到的情况返回 None。
     """
     if name_or_path.endswith(".md"):
         p = Path(name_or_path).expanduser().resolve()
@@ -37,16 +36,16 @@ def _resolve_profile_path(name_or_path: str) -> Optional[Path]:
             return p
         return None
 
-    # Bare name: use the shared lookup that searches all stores
-    from museloop.utils.agent_profiles import _read_agent_profile_source
+    # 裸名字：用会搜索所有库的共享查找逻辑
+    from cli_agent_orchestrator.utils.agent_profiles import _read_agent_profile_source
 
     try:
         _read_agent_profile_source(name_or_path)
     except (FileNotFoundError, ValueError):
         return None
 
-    # The shared lookup found it. Now find the actual path for display.
-    # Check local store first (most common case for user-installed profiles)
+    # 共享查找已经找到了。现在找出真实路径用于展示。
+    # 先看本地库（用户自行安装的配置档最常见的下场）
     try:
         candidate = store_path(name_or_path)
     except InvalidProfileNameError:
@@ -54,20 +53,20 @@ def _resolve_profile_path(name_or_path: str) -> Optional[Path]:
     if candidate.exists():
         return candidate
 
-    # For built-in/provider profiles, return None — caller uses _read_profile_text.
+    # 内置或 provider 的配置档返回 None —— 调用方改用 _read_profile_text。
     return None
 
 
 def _read_profile_text(name_or_path: str) -> Optional[str]:
-    """Read profile text by name or path. Returns None if not found."""
+    """按名称或路径读取配置档文本。找不到时返回 None。"""
     if name_or_path.endswith(".md"):
         p = Path(name_or_path).expanduser().resolve()
         if p.exists():
             return p.read_text(encoding="utf-8")
         return None
 
-    # Bare name: use shared lookup
-    from museloop.utils.agent_profiles import _read_agent_profile_source
+    # 裸名字：用共享查找
+    from cli_agent_orchestrator.utils.agent_profiles import _read_agent_profile_source
 
     try:
         return _read_agent_profile_source(name_or_path)
@@ -76,14 +75,13 @@ def _read_profile_text(name_or_path: str) -> Optional[str]:
 
 
 def _validate_frontmatter(metadata: dict) -> list[str]:
-    """Validate frontmatter and render the findings as display strings.
+    """校验前置元数据，并把检查结果渲染成展示字符串。
 
-    Thin adapter over :func:`profile_validator.validate_frontmatter`. The
-    service returns severity-tagged findings; this renders them in the
-    ``[error] path: message`` and ``[warn] message`` form that the CLI prints
-    and that ``validate_cmd``'s exit code keys off.
+    这是 :func:`profile_validator.validate_frontmatter` 的薄适配层。服务返回带严重级别
+    的检查项，这里渲染成 CLI 打印、且 ``validate_cmd`` 退出码所依赖的
+    ``[error] 路径: 消息`` 和 ``[warn] 消息`` 形式。
 
-    Returns a list of error/warning messages (empty = valid).
+    返回错误/警告消息列表（空列表表示校验通过）。
     """
     rendered: list[str] = []
     for finding in validate_frontmatter(metadata):
@@ -97,10 +95,10 @@ def _validate_frontmatter(metadata: dict) -> list[str]:
 
 @click.group()
 def profile():
-    """Manage agent profiles.
+    """管理智能体配置档。
 
     \b
-    Examples:
+    示例：
       museloop profile list
       museloop profile find "code review" --limit 3
     """
@@ -108,13 +106,13 @@ def profile():
 
 @profile.command("list")
 def list_cmd():
-    """List all available agent profiles."""
+    """列出所有可用的智能体配置档。"""
     profiles = list_agent_profiles()
     if not profiles:
-        click.echo("No agent profiles found.")
+        click.echo("没有找到任何智能体配置档。")
         return
 
-    click.echo(f"{'NAME':<30} {'SOURCE':<12} {'DESCRIPTION'}")
+    click.echo(f"{'名称':<30} {'来源':<12} {'描述'}")
     click.echo(f"{'─' * 30} {'─' * 12} {'─' * 40}")
 
     for p in sorted(profiles, key=lambda x: x.get("name", "")):
@@ -123,16 +121,15 @@ def list_cmd():
         desc = (p.get("description") or "")[:108]
         click.echo(f"{name:<30} {source:<12} {desc}")
 
-    click.echo(f"\n{len(profiles)} profile(s) found.")
+    click.echo(f"\n共找到 {len(profiles)} 个配置档。")
 
 
 @profile.command("show")
 @click.argument("name_or_path")
 def show_cmd(name_or_path: str):
-    """Show details of an agent profile.
+    """查看一个智能体配置档的详情。
 
-    NAME_OR_PATH can be a profile name (looked up in the local store)
-    or a path to a .md file.
+    NAME_OR_PATH 可以是配置档名称（在本地库里查找），也可以是 .md 文件路径。
     """
     path = _resolve_profile_path(name_or_path)
     if path is not None:
@@ -141,22 +138,22 @@ def show_cmd(name_or_path: str):
     else:
         profile_text = _read_profile_text(name_or_path)
         if profile_text is None:
-            raise click.ClickException(f"Profile '{name_or_path}' not found.")
-        source_display = f"{name_or_path} (built-in/provider)"
+            raise click.ClickException(f"找不到配置档 '{name_or_path}'。")
+        source_display = f"{name_or_path}（内置或 provider 托管）"
 
     try:
         post = frontmatter.loads(profile_text)
     except Exception as e:
-        raise click.ClickException(f"Error reading profile: {e}")
+        raise click.ClickException(f"读取配置档失败：{e}")
 
     meta = post.metadata
 
-    click.echo(f"Profile: {source_display}")
+    click.echo(f"配置档：{source_display}")
     click.echo(f"{'─' * 60}")
-    click.echo(f"  name:         {meta.get('name', '(missing)')}")
-    click.echo(f"  description:  {(meta.get('description') or '(none)')}")
-    click.echo(f"  role:         {meta.get('role', '(none)')}")
-    click.echo(f"  provider:     {meta.get('provider', '(none)')}")
+    click.echo(f"  name:         {meta.get('name', '（缺失）')}")
+    click.echo(f"  description:  {(meta.get('description') or '（无）')}")
+    click.echo(f"  role:         {meta.get('role', '（无）')}")
+    click.echo(f"  provider:     {meta.get('provider', '（无）')}")
 
     allowed = meta.get("allowedTools")
     if allowed and isinstance(allowed, list):
@@ -171,24 +168,23 @@ def show_cmd(name_or_path: str):
         click.echo(f"  model:        {model}")
 
     body_len = len(post.content) if post.content else 0
-    click.echo(f"  prompt:       {body_len} chars")
+    click.echo(f"  prompt:       {body_len} 个字符")
 
 
 @profile.command("validate")
 @click.argument("name_or_path")
 def validate_cmd(name_or_path: str):
-    """Validate an agent profile against the MUSELOOP schema.
+    """按 MUSELOOP 的结构定义校验一个智能体配置档。
 
-    NAME_OR_PATH can be a profile name (looked up in the local store)
-    or a path to a .md file.
+    NAME_OR_PATH 可以是配置档名称（在本地库里查找），也可以是 .md 文件路径。
 
     \b
-    Checks:
-    - Required fields (name)
-    - Deprecated fields (autoApproveTools)
-    - Unknown frontmatter keys
-    - Invalid role values
-    - Unrecognized allowedTools vocabulary
+    检查项：
+    - 必填字段（name）
+    - 已弃用字段（autoApproveTools）
+    - 未知的前置元数据键
+    - 非法的 role 取值
+    - 无法识别的 allowedTools 词表
     """
     path = _resolve_profile_path(name_or_path)
     if path is not None:
@@ -196,20 +192,20 @@ def validate_cmd(name_or_path: str):
     else:
         profile_text = _read_profile_text(name_or_path)
         if profile_text is None:
-            raise click.ClickException(f"Profile '{name_or_path}' not found.")
+            raise click.ClickException(f"找不到配置档 '{name_or_path}'。")
 
     try:
         post = frontmatter.loads(profile_text)
     except Exception as e:
-        raise click.ClickException(f"Error reading profile: {e}")
+        raise click.ClickException(f"读取配置档失败：{e}")
 
     messages = _validate_frontmatter(post.metadata)
 
     if not messages:
-        click.echo(f"✓ {name_or_path}: valid")
+        click.echo(f"✓ {name_or_path}：校验通过")
         return
 
-    click.echo(f"✗ {name_or_path}: {len(messages)} issue(s)")
+    click.echo(f"✗ {name_or_path}：{len(messages)} 个问题")
     for msg in messages:
         click.echo(f"  {msg}")
 
@@ -219,51 +215,50 @@ def validate_cmd(name_or_path: str):
 
 @profile.command("remove")
 @click.argument("name")
-@click.option("--yes", "-y", is_flag=True, help="Skip confirmation prompt.")
+@click.option("--yes", "-y", is_flag=True, help="跳过确认提示。")
 def remove_cmd(name: str, yes: bool):
-    """Remove an agent profile from the local store.
+    """从本地库删除一个智能体配置档。
 
-    Only removes profiles from ~/.museloop/agent-store/.
-    Does not affect built-in or provider-managed profiles.
+    只删除 ~/.aws/cli-agent-orchestrator/agent-store/ 里的配置档，
+    不影响内置或 provider 托管的配置档。
     """
     try:
         target = store_path(name)
     except InvalidProfileNameError:
-        raise click.ClickException(f"Invalid profile name '{name}'.")
+        raise click.ClickException(f"非法的配置档名称 '{name}'。")
 
     if not target.exists():
         raise click.ClickException(
-            f"Profile '{name}' not found in local store.\n"
-            f"  (looked in: {LOCAL_AGENT_STORE_DIR})"
+            f"本地库里没有配置档 '{name}'。\n  （查找位置：{LOCAL_AGENT_STORE_DIR}）"
         )
 
     if not yes:
-        click.confirm(f"Remove profile '{name}' from local store?", abort=True)
+        click.confirm(f"从本地库删除配置档 '{name}'？", abort=True)
 
     try:
         delete_profile(name)
     except ProfileNotFoundError as e:  # lost a race with another remover
         raise click.ClickException(str(e))
-    click.echo(f"✓ Removed '{name}' from {LOCAL_AGENT_STORE_DIR}")
+    click.echo(f"✓ 已从 {LOCAL_AGENT_STORE_DIR} 删除 '{name}'")
 
 
 @profile.command("templates")
 def templates_cmd():
-    """List available agent templates for scaffolding."""
-    from museloop.services.agent_scaffold import list_templates
+    """列出可用于生成新配置档的智能体模板。"""
+    from cli_agent_orchestrator.services.agent_scaffold import list_templates
 
     templates = list_templates()
     if not templates:
-        click.echo("No templates found.")
+        click.echo("没有找到模板。")
         return
 
-    click.echo(f"{'TEMPLATE':<30} {'DESCRIPTION'}")
+    click.echo(f"{'模板':<30} {'描述'}")
     click.echo(f"{'─' * 30} {'─' * 50}")
     for t in templates:
         click.echo(f"{t['name']:<30} {t['description'][:108]}")
 
-    click.echo(f"\n{len(templates)} template(s) available.")
-    click.echo("Use: museloop profile create --template <name> --config <file>")
+    click.echo(f"\n共 {len(templates)} 个可用模板。")
+    click.echo("用法：museloop profile create --template <名称> --config <文件>")
 
 
 @profile.command("create")
@@ -271,7 +266,7 @@ def templates_cmd():
     "--template",
     "-t",
     required=True,
-    help="Template name (e.g., 'aws/stepfunction'). Run 'museloop profile templates' to list.",
+    help="模板名称（例如 'aws/stepfunction'）。运行 'museloop profile templates' 查看列表。",
 )
 @click.option(
     "--config",
@@ -279,7 +274,7 @@ def templates_cmd():
     "config_path",
     required=True,
     type=click.Path(exists=True),
-    help="Path to config.json with user values.",
+    help="含用户取值的 config.json 路径。",
 )
 @click.option(
     "--output-dir",
@@ -287,15 +282,14 @@ def templates_cmd():
     "output_dir",
     type=click.Path(),
     default=".",
-    help="Output directory for the generated profile (default: current dir).",
+    help="生成的配置档输出目录（默认：当前目录）。",
 )
 def create_cmd(template: str, config_path: str, output_dir: str):
-    """Generate an agent profile from a template.
+    """用模板生成一个智能体配置档。
 
-    Renders a Jinja2 template with values from your config.json to produce
-    a ready-to-install .md agent profile.
+    用你 config.json 里的值渲染 Jinja2 模板，产出可直接安装的 .md 智能体配置档。
 
-    Examples:
+    示例：
 
         museloop profile create --template aws/stepfunction --config my-config.json
 
@@ -305,14 +299,14 @@ def create_cmd(template: str, config_path: str, output_dir: str):
         render_template,
     )
 
-    # Load config
+    # 读取配置
     config_file = Path(config_path)
     try:
         config = json.loads(config_file.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
-        raise click.ClickException(f"Invalid JSON in {config_path}: {e}")
+        raise click.ClickException(f"{config_path} 里的 JSON 非法：{e}")
 
-    # Render template (validates config internally)
+    # 渲染模板（内部会校验配置）
     try:
         rendered = render_template(template, config)
     except FileNotFoundError as e:
@@ -320,31 +314,31 @@ def create_cmd(template: str, config_path: str, output_dir: str):
     except ValueError as e:
         raise click.ClickException(str(e))
 
-    # Determine output filename from template name
+    # 由模板名决定输出文件名
     template_basename = template.split("/")[-1]
     output_filename = f"{template_basename}-agent.md"
     output_path = Path(output_dir) / output_filename
 
-    # Write output
+    # 写出结果
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(rendered, encoding="utf-8")
 
-    click.echo(f"✓ Generated: {output_path}")
-    click.echo(f"  Template:  {template}")
-    click.echo(f"  Config:    {config_path}")
-    click.echo(f"\nInstall with: museloop install {output_path}")
+    click.echo(f"✓ 已生成：{output_path}")
+    click.echo(f"  模板：{template}")
+    click.echo(f"  配置：{config_path}")
+    click.echo(f"\n安装命令：museloop install {output_path}")
 
 
 @profile.command("find")
 @click.argument("query")
-@click.option("--limit", default=None, type=int, help="Maximum results to return.  [default: 10]")
-@click.option("--json", "as_json", is_flag=True, help="Output results as JSON.")
+@click.option("--limit", default=None, type=int, help="最多返回多少条结果。[默认：10]")
+@click.option("--json", "as_json", is_flag=True, help="以 JSON 输出结果。")
 def find_cmd(query: str, limit: Optional[int], as_json: bool):
-    """Find agent profiles by keyword.
+    """按关键字查找智能体配置档。
 
-    Searches name, description, tags, and capabilities.
+    会搜索名称、描述、标签和能力。
 
-    Examples:
+    示例：
 
         museloop profile find "monitor sqs"
 
@@ -360,17 +354,17 @@ def find_cmd(query: str, limit: Optional[int], as_json: bool):
     try:
         results = search_profiles(query, limit=limit)
     except Exception as e:
-        raise click.ClickException(f"Profile search failed: {e}")
+        raise click.ClickException(f"配置档搜索失败：{e}")
 
     if as_json:
         click.echo(json_mod.dumps(results, indent=2))
         return
 
     if not results:
-        click.echo(f"No profiles matched '{query}'.")
+        click.echo(f"没有匹配 '{query}' 的配置档。")
         return
 
-    click.echo(f"{'NAME':<30} {'SCORE':<8} {'TAGS':<24} {'DESCRIPTION'}")
+    click.echo(f"{'名称':<30} {'得分':<8} {'标签':<24} {'描述'}")
     click.echo(f"{'─' * 30} {'─' * 8} {'─' * 24} {'─' * 40}")
     for r in results:
         tags = ",".join(r.get("tags") or [])
@@ -379,4 +373,4 @@ def find_cmd(query: str, limit: Optional[int], as_json: bool):
         desc = (r.get("description") or "")[:108]
         click.echo(f"{r['name']:<30} {r['score']:<8} {tags:<24} {desc}")
 
-    click.echo(f"\n{len(results)} profile(s) matched.")
+    click.echo(f"\n共匹配到 {len(results)} 个配置档。")

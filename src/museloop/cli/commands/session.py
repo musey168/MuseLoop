@@ -1,4 +1,4 @@
-"""Session commands for CLI Agent Orchestrator."""
+"""CLI Agent Orchestrator 的会话命令。"""
 
 import json
 import sys
@@ -12,7 +12,7 @@ from museloop.models.terminal import TerminalStatus
 from museloop.utils import api_http
 from museloop.utils.terminal import poll_until_done
 
-# Default poll timeout for sync send (seconds). Pass --timeout to override.
+# 同步发送的默认轮询超时（秒）。用 --timeout 覆盖。
 _DEFAULT_SEND_TIMEOUT = 300
 
 
@@ -43,29 +43,28 @@ def _get_terminal_output(terminal_id):
 
 
 def _resolve_conductor(session_name):
-    """Return (conductor, all_terminals) for a session.
+    """返回某个会话的（主持节点, 全部终端）。
 
-    Index 0 is the session's oldest surviving terminal — normally its conductor
-    — per the order guaranteed by ``GET /sessions/{name}/terminals``; see that
-    endpoint's description, including why it is best-effort rather than an
-    identity.
+    下标 0 是该会话现存最老的终端 —— 通常就是主持节点 —— 顺序由
+    ``GET /sessions/{name}/terminals`` 保证；说明见该接口的描述，包括为什么这只是尽力
+    而为而不是身份标识。
     """
     terminals = _get_terminals(session_name)
     if not terminals:
-        raise click.ClickException(f"No terminals found for session '{session_name}'")
+        raise click.ClickException(f"会话 '{session_name}' 里没有终端")
     return terminals[0], terminals
 
 
 def _format_launch_model(terminal):
-    """Return operator text for the stored launch-model state."""
+    """把存下的启动模型状态渲染成给使用者看的文字。"""
     honored = terminal.get("model_honored")
     if honored is None:
-        return "unknown", "unknown"
-    return terminal.get("model") or "provider default", "yes" if honored else "no"
+        return "未知", "未知"
+    return terminal.get("model") or "provider 默认值", "是" if honored else "否"
 
 
 def _format_kept_until(value) -> str:
-    """A kept worker's window end (an ISO time from the API) as ``YYYY-MM-DD HH:MM``."""
+    """把被保留的工作节点的窗口结束时间（接口给的 ISO 时间）格式化成 ``YYYY-MM-DD HH:MM``。"""
     if not value:
         return "-"
     text = str(value).replace("T", " ")
@@ -74,24 +73,24 @@ def _format_kept_until(value) -> str:
 
 @click.group()
 def session():
-    """Manage MUSELOOP sessions.
+    """管理 MUSELOOP 会话。
 
-    Requires a running museloop-server.
+    需要 museloop-server 正在运行。
 
     \b
-    Examples:
+    示例：
       museloop session list
       museloop session status museloop-1a2b3c4d --workers
-      museloop session send museloop-1a2b3c4d "Summarize your progress" --timeout 600
+      museloop session send museloop-1a2b3c4d "汇报一下你的进展" --timeout 600
     """
 
 
 @session.command("list")
-@click.option("--json", "as_json", is_flag=True, help="Output as JSON")
+@click.option("--json", "as_json", is_flag=True, help="以 JSON 输出")
 def list_sessions(as_json):
-    """List all active MUSELOOP sessions.
+    """列出所有活跃的 MUSELOOP 会话。
 
-    Requires a running museloop-server.
+    需要 museloop-server 正在运行。
     """
     try:
         sessions = _get_sessions()
@@ -102,14 +101,14 @@ def list_sessions(as_json):
         if as_json:
             click.echo("[]")
         else:
-            click.echo("No active sessions")
+            click.echo("没有活跃的会话")
         return
 
     rows = []
     for s in sessions:
         try:
             terminals = _get_terminals(s["name"])
-            # Index 0 is the conductor — see _resolve_conductor.
+            # 下标 0 是主持节点 —— 见 _resolve_conductor。
             conductor = terminals[0] if terminals else None
             if conductor:
                 conductor = _get_terminal(conductor["id"])
@@ -138,27 +137,27 @@ def list_sessions(as_json):
             )
         click.echo(json.dumps(result, indent=2))
     else:
-        click.echo(f"{'SESSION':<25} {'CONDUCTOR':<12} {'STATUS':<15} {'TERMINALS':<10}")
+        click.echo(f"{'会话':<25} {'主持节点':<12} {'状态':<15} {'终端数':<10}")
         click.echo("-" * 65)
         for name, conductor, terminal_count in rows:
-            conductor_id = conductor["id"] if conductor else "N/A"
-            status = conductor.get("status", "N/A") if conductor else "N/A"
+            conductor_id = conductor["id"] if conductor else "无"
+            status = conductor.get("status", "无") if conductor else "无"
             click.echo(f"{name:<25} {conductor_id:<12} {status:<15} {terminal_count:<10}")
 
 
 @session.command()
 @click.argument("session_name")
-@click.option("--terminal", "terminal_id", help="Target a specific terminal ID")
+@click.option("--terminal", "terminal_id", help="指定某个终端 ID")
 @click.option(
     "--workers",
     is_flag=True,
-    help="Show all non-conductor terminals (ignored when --terminal is set)",
+    help="显示所有非主持节点的终端（指定 --terminal 时忽略）",
 )
-@click.option("--json", "as_json", is_flag=True, help="Output as JSON")
+@click.option("--json", "as_json", is_flag=True, help="以 JSON 输出")
 def status(session_name, terminal_id, workers, as_json):
-    """Show status of a session's conductor (or specific terminal).
+    """显示会话主持节点（或指定终端）的状态。
 
-    Requires a running museloop-server.
+    需要 museloop-server 正在运行。
     """
     try:
         if terminal_id:
@@ -168,8 +167,8 @@ def status(session_name, terminal_id, workers, as_json):
             conductor_raw, all_terminals = _resolve_conductor(session_name)
             target = _get_terminal(conductor_raw["id"])
             if workers:
-                # The session list contains stored metadata, not live status.
-                # Read workers through the same detail endpoint as the conductor.
+                # 会话列表里是存下的元数据，不是实时状态。
+                # 工作节点也走和主持节点同一个详情接口来读。
                 all_terminals[1:] = [_get_terminal(t["id"]) for t in all_terminals[1:]]
     except api_http.exceptions.RequestException as e:
         raise click.ClickException(f"Failed to connect to museloop-server: {e}")
@@ -212,75 +211,73 @@ def status(session_name, terminal_id, workers, as_json):
         click.echo(json.dumps(result, indent=2))
         return
 
-    click.echo(f"Session:  {session_name}")
-    click.echo(f"Terminal: {target['id']}")
-    click.echo(f"Agent:    {target.get('agent_profile', 'N/A')}")
-    click.echo(f"Provider: {target.get('provider', 'N/A')}")
+    click.echo(f"会话：    {session_name}")
+    click.echo(f"终端：    {target['id']}")
+    click.echo(f"智能体：  {target.get('agent_profile', '无')}")
+    click.echo(f"Provider：{target.get('provider', '无')}")
     target_model, target_honored = _format_launch_model(target)
-    click.echo(f"Model:    {target_model}")
-    click.echo(f"Honored:  {target_honored}")
-    click.echo(f"Status:   {target.get('status', 'N/A')}")
+    click.echo(f"模型：    {target_model}")
+    click.echo(f"已采用：  {target_honored}")
+    click.echo(f"状态：    {target.get('status', '无')}")
     if target.get("ephemeral") is True:
-        click.echo("Ephemeral: yes")
+        click.echo("临时节点：是")
 
     if last_output:
         lines = last_output.splitlines()
         truncated = lines[:20]
-        click.echo("\nLast response:")
+        click.echo("\n最后一次回复：")
         click.echo("\n".join(truncated))
         if len(lines) > 20:
-            click.echo(f"... ({len(lines) - 20} more lines)")
+            click.echo(f"……（还有 {len(lines) - 20} 行）")
     else:
-        click.echo("\nNo last response available")
+        click.echo("\n没有可显示的最后回复")
 
     if workers and not terminal_id:
         worker_terminals = all_terminals[1:]
         if worker_terminals:
-            # #1225: a KEPT UNTIL column, only when some worker is kept, so the
-            # table is unchanged while keeping finished agents is off.
+            # #1225：只有存在被保留的工作节点时才加一列「保留至」，这样在关闭「保留
+            # 已完成的智能体」功能时表格形状不变。
             any_kept = any(t.get("kept_until") for t in worker_terminals)
             any_ephemeral = any(t.get("ephemeral") is True for t in worker_terminals)
-            ephemeral_header = f" {'EPHEMERAL':<9}" if any_ephemeral else ""
-            kept_header = f" {'KEPT UNTIL':<20}" if any_kept else ""
+            ephemeral_header = f" {'临时':<9}" if any_ephemeral else ""
+            kept_header = f" {'保留至':<20}" if any_kept else ""
             click.echo(
-                f"\n{'ID':<12} {'AGENT':<20} {'PROVIDER':<15} "
-                f"{'MODEL':<20} {'HONORED':<8} {'STATUS':<15}{ephemeral_header}{kept_header}"
+                f"\n{'ID':<12} {'智能体':<20} {'PROVIDER':<15} "
+                f"{'模型':<20} {'已采用':<8} {'状态':<15}{ephemeral_header}{kept_header}"
             )
             click.echo("-" * ((116 if any_kept else 95) + (10 if any_ephemeral else 0)))
             for t in worker_terminals:
                 worker_model, worker_honored = _format_launch_model(t)
                 ephemeral_cell = (
-                    f" {'yes' if t.get('ephemeral') is True else '':<9}" if any_ephemeral else ""
+                    f" {'是' if t.get('ephemeral') is True else '':<9}" if any_ephemeral else ""
                 )
                 kept_cell = f" {_format_kept_until(t.get('kept_until')):<20}" if any_kept else ""
                 click.echo(
-                    f"{t['id']:<12} {t.get('agent_profile', 'N/A'):<20} "
-                    f"{t.get('provider', 'N/A'):<15} "
+                    f"{t['id']:<12} {t.get('agent_profile', '无'):<20} "
+                    f"{t.get('provider', '无'):<15} "
                     f"{worker_model:<20} "
-                    f"{worker_honored:<8} {t.get('status', 'N/A'):<15}{ephemeral_cell}{kept_cell}"
+                    f"{worker_honored:<8} {t.get('status', '无'):<15}{ephemeral_cell}{kept_cell}"
                 )
         else:
-            click.echo("\nNo worker terminals")
+            click.echo("\n没有工作节点终端")
 
 
 @session.command()
 @click.argument("session_name")
 @click.argument("message")
-@click.option("--terminal", "terminal_id", help="Send to a specific terminal ID")
-@click.option(
-    "--async", "is_async", is_flag=True, help="Send and return immediately without waiting"
-)
+@click.option("--terminal", "terminal_id", help="发给指定的终端 ID")
+@click.option("--async", "is_async", is_flag=True, help="发出去就立即返回，不等结果")
 @click.option(
     "--timeout",
     "timeout",
     type=int,
     default=None,
-    help=f"Timeout in seconds (default: {_DEFAULT_SEND_TIMEOUT}s; ignored with --async)",
+    help=f"超时秒数（默认 {_DEFAULT_SEND_TIMEOUT} 秒；与 --async 一起用时不生效）",
 )
 def send(session_name, message, terminal_id, is_async, timeout):
-    """Send a message to a session's conductor (or specific terminal).
+    """给会话的主持节点（或指定终端）发一条消息。
 
-    Requires a running museloop-server.
+    需要 museloop-server 正在运行。
     """
     try:
         if terminal_id:
@@ -294,11 +291,10 @@ def send(session_name, message, terminal_id, is_async, timeout):
         status_payload = status_resp.json()
         status_payload = status_payload if isinstance(status_payload, dict) else {}
         current_status = status_payload.get("status")
-        # "completed" is a valid pre-send state: the terminal has finished its
-        # previous task and is ready to accept a new message.
+        # "completed" 是合法的发送前状态：终端已结束上一个任务，随时可以接收新消息。
         if current_status not in (TerminalStatus.IDLE, TerminalStatus.COMPLETED):
             raise click.ClickException(
-                f"Terminal {target_id} is currently {current_status}. Wait for it to finish before sending."
+                f"终端 {target_id} 当前状态是 {current_status}。等它结束后再发。"
             )
 
         response = api_http.post(
@@ -306,20 +302,19 @@ def send(session_name, message, terminal_id, is_async, timeout):
             params={"message": message},
         )
         response.raise_for_status()
-        # The dispatch boundary names the turn we just started, so the wait below
-        # can refuse a status earned before it — otherwise the previous turn's
-        # COMPLETED, still on screen, ends the wait at once and we print its
-        # answer or a half-drawn frame (#735). An older museloop-server omits it; then
-        # we fall back to the flat sleep and the frame-based wait.
+        # 发送边界标出我们刚刚开启的这一轮，下面的等待据此拒绝在此之前拿到的状态 ——
+        # 否则上一轮的 COMPLETED 还留在屏幕上，会立刻结束等待，我们就打印了它的答案或者
+        # 画到一半的画面（#735）。更老的 museloop-server 不返回这个字段，那时退回固定 sleep
+        # 加基于画面的等待。
         input_payload = response.json()
         input_payload = input_payload if isinstance(input_payload, dict) else {}
         boundary = input_payload.get("dispatch_boundary")
         boundary = boundary if isinstance(boundary, int) else None
     except (api_http.exceptions.RequestException, ValueError) as e:
-        raise click.ClickException(f"Failed to connect to museloop-server: {e}")
+        raise click.ClickException(f"连接 museloop-server 失败：{e}")
 
     if is_async:
-        click.echo(f"Message sent to terminal {target_id}")
+        click.echo(f"消息已发给终端 {target_id}")
         return
 
     if boundary is None:
@@ -342,7 +337,7 @@ def send(session_name, message, terminal_id, is_async, timeout):
             click.echo(output)
     except api_http.exceptions.RequestException as exc:
         if not interrupted:
-            raise click.ClickException(f"Failed to retrieve the agent response: {exc}") from exc
+            raise click.ClickException(f"获取智能体回复失败：{exc}") from exc
 
     if interrupted:
         sys.exit(130)

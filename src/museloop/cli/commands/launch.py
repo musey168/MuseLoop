@@ -1,4 +1,4 @@
-"""Launch command for CLI Agent Orchestrator CLI."""
+"""CLI Agent Orchestrator 的启动命令。"""
 
 import os
 
@@ -42,7 +42,7 @@ from museloop.utils.terminal import (
     wait_until_terminal_status,
 )
 
-# Providers that require workspace folder access
+# 需要工作区目录访问权限的 provider
 PROVIDERS_REQUIRING_WORKSPACE_ACCESS = {
     "antigravity_cli",
     "claude_code",
@@ -78,44 +78,35 @@ _HEADLESS_TASK_TIMEOUT = 300
 
 
 def _init_allowance(agent_profile: str, settings: dict) -> int:
-    """Client-side allowance for server-side provider init plus delivery confirmation.
+    """客户端对「服务端初始化 provider + 确认送达」预留的等待额度。
 
-    Derived from the SAME value the server will use: the profile's
-    ``provider_init_timeout`` when it declares one (``BaseProvider.get_init_timeout``
-    prefers it), else the server setting. A profile that cannot be loaded here
-    falls back to the server default rather than failing the launch -- the
-    server resolves the real profile itself; this only sizes the wait.
+    从服务端将使用的同一个值推导：配置档声明了 ``provider_init_timeout`` 就用它
+    （``BaseProvider.get_init_timeout`` 优先取它），否则用服务端设置。此处加载不了的配置档
+    会回落到服务端默认值，而不是让启动失败——真正的配置档由服务端自己解析，这里只决定等多久。
 
-    Thin wrapper over ``utils.init_allowance``, which is where the phase count
-    and the delivery-confirmation headroom now live so every client-side
-    allowance for server-side init reads the same derivation (issue #710).
+    是 ``utils.init_allowance`` 的薄包装，阶段计数与送达确认余量都在那里，好让每个客户端侧
+    对服务端初始化的等待额度都按同一套推导（issue #710）。
     """
     return init_allowance(agent_profile, settings)
 
 
 def _is_waiting_on_user(terminal_id: str) -> bool:
-    """Return True when the terminal's live status is WAITING_USER_ANSWER.
+    """终端当前状态是 WAITING_USER_ANSWER 时返回 True。
 
-    Read separately because ``wait_until_terminal_status`` reports only whether
-    one of its target statuses was reached, not which one, and the pre-attach
-    poll accepts three.
+    单独读取，是因为 ``wait_until_terminal_status`` 只报告是否到达某个目标状态、而不报告是
+    哪一个，而 attach 前的轮询接受三种状态。
 
-    Best-effort by design: this only decides which advisory line to print before
-    attaching, so a transport blip must not turn a successful launch into a
-    ``ClickException``. Hence the local except rather than letting it reach the
-    caller's ``RequestException`` handler, which reports "Failed to connect to
-    museloop-server" — untrue here, since the poll above just talked to it.
+    刻意做成尽力而为：它只决定 attach 前打印哪一行提示，所以一次传输抖动绝不能把成功的启动
+    变成 ``ClickException``。因此用局部 except，而不是让它落到调用方的 ``RequestException``
+    处理器（那会报告「无法连接 museloop-server」——此处并不成立，因为上面的轮询刚和它通过话）。
 
-    An *unparseable* body is covered by the except:
-    ``requests.exceptions.JSONDecodeError`` subclasses ``RequestException`` (and
-    ``ValueError``) and has since requests 2.27, below this project's
-    ``requests>=2.32.0`` floor. A body that parses but isn't an object is not —
-    ``[].get`` raises ``AttributeError``, which is no kind of
-    ``RequestException`` — so the shape is checked rather than assumed. Without
-    that check a 200 carrying a JSON array, string or ``null`` escapes to the
-    caller's generic handler and aborts the launch with ``exit 1`` *after* the
-    session exists, leaving it orphaned in tmux: the precise failure this
-    function's local except is here to prevent.
+    *无法解析*的响应体也被这个 except 覆盖：``requests.exceptions.JSONDecodeError`` 自
+    requests 2.27 起是 ``RequestException``（以及 ``ValueError``）的子类，低于本项目
+    ``requests>=2.32.0`` 的下限。能解析但不是对象的响应体则不是——``[].get`` 抛出
+    ``AttributeError``，那不是任何 ``RequestException``——所以这里检查形状而不是假定。
+    没有这个检查，一个携带 JSON 数组、字符串或 ``null`` 的 200 会逃到调用方的通用处理器，
+    并在会话已存在之后以 ``exit 1`` 中止启动，把它遗留在 tmux 里成为孤儿：这正是本函数的
+    局部 except 要防止的失败。
     """
     try:
         resp = api_http.get(f"{API_BASE_URL}/terminals/{terminal_id}", timeout=5.0)
@@ -131,19 +122,18 @@ def _is_waiting_on_user(terminal_id: str) -> bool:
 
 
 def _parse_env_pairs(pairs):
-    """Parse repeated ``KEY=VALUE`` entries into a validated dict.
+    """把重复的 ``KEY=VALUE`` 条目解析成校验过的字典。
 
-    Splitting each ``KEY=VALUE`` string (and the last-wins duplicate handling)
-    is CLI-specific, but every validation rule is delegated to the shared
-    ``validate_forwarded_env`` so ``--env`` and the ops-MCP ``launch_session``
-    tool can never drift. Each shared message begins with ``env ``; prefixing
-    with ``--`` reproduces the historical ``--env ...`` CLI messages exactly.
+    拆分每个 ``KEY=VALUE`` 字符串（以及后者覆盖前者的重复处理）是 CLI 特有的，但每条校验规则
+    都委托给共享的 ``validate_forwarded_env``，好让 ``--env`` 与 ops-MCP 的 ``launch_session``
+    工具永不漂移。每条共享消息都以 ``env `` 开头；加上 ``--`` 前缀即可精确复现历史上的
+    ``--env ...`` CLI 消息。
     """
     parsed: dict[str, str] = {}
     for raw in pairs:
         if "=" not in raw:
             raise click.ClickException(
-                f"--env expects KEY=VALUE (got {raw!r}); did you forget the '='?"
+                f"--env 要求 KEY=VALUE 形式（收到的是 {raw!r}），是不是漏了 '='？"
             )
         key, value = raw.split("=", 1)
         parsed[key] = value  # last-wins on a duplicate key
@@ -155,74 +145,72 @@ def _parse_env_pairs(pairs):
 
 @click.command()
 @click.argument("message", required=False, default=None)
-@click.option("--agents", required=True, help="Agent profile to launch")
-@click.option("--session-name", help="Name of the session (default: auto-generated)")
-@click.option("--headless", is_flag=True, help="Launch in detached mode")
+@click.option("--agents", required=True, help="要启动的智能体配置档")
+@click.option("--session-name", help="会话名称（默认：自动生成）")
+@click.option("--headless", is_flag=True, help="以分离模式启动")
 @click.option(
     "--provider",
     default=None,
-    help=f"Provider to use (default: profile provider or {DEFAULT_PROVIDER})",
+    help=f"要使用的 provider（默认：配置档指定的 provider 或 {DEFAULT_PROVIDER}）",
 )
 @click.option(
     "--engine",
     "engine",
     type=click.Choice(["v2", "v3", "kas"], case_sensitive=True),
     default=None,
-    help="Explicit Kiro engine (default: profile engine or v2; 'kas' is an alias of 'v3').",
+    help="显式指定 Kiro 引擎（默认：配置档指定的引擎或 v2；'kas' 是 'v3' 的别名）。",
 )
 @click.option(
     "--allowed-tools",
     multiple=True,
-    help="Override allowedTools (MUSELOOP format: execute_bash, fs_read, @museloop-mcp-server). Repeatable.",
+    help="覆盖 allowedTools（MUSELOOP 格式：execute_bash、fs_read、@museloop-mcp-server）。可重复。",
 )
 @click.option(
     "--async",
     "is_async",
     is_flag=True,
-    help="Send message and return immediately without waiting for completion",
+    help="发出消息后立即返回，不等它完成",
 )
 @click.option(
     "--auto-approve",
     is_flag=True,
     help=(
-        "Skip the confirmation prompt. Does not change the tool policy; whether that "
-        "policy is enforced depends on the provider (see the Enforcement line)."
+        "跳过确认提示。不改变工具策略；该策略是否真的生效取决于 provider（见 Enforcement 那一行）。"
     ),
 )
 @click.option(
     "--yolo",
     is_flag=True,
-    help="[DANGEROUS] Unrestricted tool access AND skip confirmation prompts. "
-    "Agent can execute ANY command including aws, rm, curl.",
+    help="【危险】工具访问不受限，且跳过确认提示。智能体可以执行任何命令，包括 aws、rm、curl。",
 )
 @click.option(
     "--working-directory",
     default=None,
-    help="Working directory for the session (default: current directory)",
+    help="会话的工作目录（默认：当前目录）",
 )
 @click.option(
     "--memory",
     "memory",
     is_flag=True,
-    help="Also launch a context-manager (memory_manager) terminal for curated memory injection.",
+    help="同时启动一个上下文管理（memory_manager）终端，用于注入整理过的记忆。",
 )
 @click.option(
     "--env",
     "env_pairs",
     multiple=True,
     metavar="KEY=VALUE",
-    help="Forward an env var to the supervisor AND every worker spawned later "
-    "in the same session. Repeatable. Values travel in the request body, not "
-    "the URL. Rejected: provider prefixes (CLAUDE/CODEX_/__MISE_), the loader, "
-    "shell, interpreter and museloop-config startup keys, and >=2048-byte values.",
+    help="把一个环境变量转发给主持智能体，以及同一会话里之后创建的所有工作节点。"
+    "可重复。取值走请求体而不是 URL。会被拒绝的：provider 前缀（CLAUDE/CODEX_/"
+    "__MISE_）、加载器、shell、解释器和 AWS 配置相关的启动键，以及大于等于 2048 "
+    "字节的取值。",
 )
 @click.option(
     "--resume-session-id",
     "resume_session_id",
     default=None,
     metavar="SESSION_ID",
-    help="Resume a prior Claude Code conversation in the launched supervisor "
-    "(claude --resume <id>). claude_code provider only.",
+    help="在启动的主持智能体里恢复之前的 Claude Code 对话"
+    "（claude --resume <id>）。仅 claude_code provider 有效。",
 )
 def launch(
     message,
@@ -240,19 +228,17 @@ def launch(
     env_pairs,
     resume_session_id,
 ):
-    """Launch museloop session with specified agent profile.
+    """用指定的智能体配置档启动 museloop 会话。
 
-    Without --headless, attaches your terminal to the new session. With
-    --headless and MESSAGE, waits for the provider to start and confirm
-    delivery, then up to 300s for the reply; --async returns once delivery
-    is confirmed.
+    不加 --headless 时，会把你的终端挂到新会话上。加 --headless 且带 MESSAGE 时，会等
+    provider 启动并确认送达，然后最多等 300 秒取结果；--async 在送达确认后立即返回。
 
-    Requires a running museloop-server.
+    需要 museloop-server 正在运行。
 
     \b
-    Examples:
+    示例：
       museloop launch --agents developer
-      museloop launch --agents developer --headless --auto-approve "Run the tests"
+      museloop launch --agents developer --headless --auto-approve "跑一遍测试"
     """
     try:
         display_dir = working_directory or os.path.realpath(os.getcwd())
@@ -319,17 +305,17 @@ def launch(
         # Validate provider
         if provider not in PROVIDERS:
             raise click.ClickException(
-                f"Invalid provider '{provider}'. Available providers: {', '.join(PROVIDERS)}"
+                f"非法的 provider '{provider}'。可用 provider：{', '.join(PROVIDERS)}"
             )
         # Confirmation / warning prompts
         if provider in PROVIDERS_REQUIRING_WORKSPACE_ACCESS:
             if yolo:
                 # --yolo: warn but don't block
-                click.echo(click.style("\n[WARNING] --yolo mode enabled", fg="yellow", bold=True))
+                click.echo(click.style("\n【警告】已启用 --yolo 模式", fg="yellow", bold=True))
                 click.echo(
-                    f"  Agent '{agents}' launching UNRESTRICTED on {provider}.\n"
-                    f"  Agent can execute ANY command (aws, rm, curl, read credentials).\n"
-                    f"  Directory: {display_dir}\n"
+                    f"  智能体 '{agents}' 将在 {provider} 上以不受限方式启动。\n"
+                    f"  它可以执行任何命令（aws、rm、curl、读取凭据）。\n"
+                    f"  目录：{display_dir}\n"
                 )
                 if provider == "kiro_cli":
                     # The kiro-cli TUI blocks on an interactive "Yes, I accept"
@@ -339,18 +325,17 @@ def launch(
                     # and --legacy-ui must not be used, because it selects the
                     # v1 engine, which serves the agent no MCP tools.
                     click.echo(
-                        "  Note: kiro_cli's --trust-all-tools consent dialog will be "
-                        "auto-answered at startup.\n"
+                        "  注意：kiro_cli 的 --trust-all-tools 授权对话框会在启动时自动应答。\n"
                     )
                     # --trust-all-tools only suppresses prompts. What the agent
                     # can use is the installed agent JSON's `tools`, written by
                     # `museloop install` from the profile, so --yolo cannot widen it.
                     click.echo(
                         click.style(
-                            "  Note: --yolo does not widen kiro_cli's tool set.\n"
-                            "  Availability is the installed agent's `tools` list, set at\n"
-                            "  museloop install time. To get unrestricted access, set\n"
-                            "  'allowedTools: [\"*\"]' in the profile and re-run 'museloop install'.\n",
+                            "  注意：--yolo 不会放宽 kiro_cli 的工具集。\n"
+                            "  能用哪些工具取决于已安装智能体的 `tools` 列表，它在\n"
+                            "  museloop install 时就定下了。要不受限访问，请在配置档里设\n"
+                            "  'allowedTools: [\"*\"]' 并重新运行 'museloop install'。\n",
                             fg="yellow",
                         )
                     )
@@ -361,10 +346,10 @@ def launch(
                     # permissions are install-time only (docs/opencode-cli.md).
                     click.echo(
                         click.style(
-                            "  Note: --yolo has no runtime effect on opencode_cli.\n"
-                            "  Permissions are set at museloop install time. To get unrestricted\n"
-                            "  access, set 'allowedTools: [\"*\"]' in the profile and re-run\n"
-                            "  'museloop install'. See docs/opencode-cli.md for details.\n",
+                            "  注意：--yolo 对 opencode_cli 运行时没有效果。\n"
+                            "  权限在 museloop install 时就定下了。要不受限访问，请在配置档里设\n"
+                            "  'allowedTools: [\"*\"]' 并重新运行 'museloop install'。\n"
+                            "  详见 docs/opencode-cli.md。\n",
                             fg="yellow",
                         )
                     )
@@ -379,7 +364,7 @@ def launch(
                     blocked = sorted(denied + excluded)
                     if builtin_mcps_off:
                         blocked.append("built-in MCP servers")
-                blocked_summary = ", ".join(blocked) if blocked else "(none)"
+                blocked_summary = ", ".join(blocked) if blocked else "（无）"
                 level = enforcement_for(provider)
                 if is_install_time(provider):
                     # opencode enforces the permission block, and kiro the
@@ -388,18 +373,16 @@ def launch(
                     # lives rather than printing a deny list next to a native
                     # promise that the installed file may not keep.
                     blocked_summary = (
-                        "(set at install time from the installed agent's policy; "
-                        "not shown here, and --allowed-tools does not change it)"
+                        "（安装时由已安装智能体的策略确定；这里不展示，--allowed-tools 也改不了它）"
                     )
                     if provider == "kiro_cli" and kiro_install_predates_native_enforcement(
                         agents, resolved_allowed_tools
                     ):
                         click.echo(
                             click.style(
-                                f"\n  WARNING: the installed Kiro agent '{agents}' has "
-                                'tools: ["*"]: it was installed before MUSELOOP wrote the\n'
-                                "  tool policy into `tools`, so this restriction is NOT "
-                                "applied. Re-run:\n"
+                                f"\n  警告：已安装的 Kiro 智能体 '{agents}' 的 "
+                                'tools 是 ["*"]：它在 MUSELOOP 把工具策略写进 `tools` 之前\n'
+                                "  就安装了，所以这个限制并没有生效。请重新运行：\n"
                                 f"    museloop install {agents} --provider kiro_cli\n",
                                 fg="yellow",
                             )
@@ -409,38 +392,38 @@ def launch(
                     # deny list; "(none)" would read as "nothing is blocked
                     # because nothing needs to be", which is the opposite of
                     # what is true here.
-                    blocked_summary = "(not translated for this provider)"
+                    blocked_summary = "（该 provider 未做转换）"
 
                 click.echo(
-                    f"\nAgent '{agents}' launching on {provider}:\n"
-                    f"  Allowed:  {tool_summary}\n"
-                    f"  Blocked:  {blocked_summary}\n"
-                    f"  Delegates: {format_tool_summary(resolved_delegate_tools)}\n"
-                    f"  Enforcement: {describe_enforcement(provider, resolved_allowed_tools)}\n"
-                    f"  Directory: {display_dir}\n"
+                    f"\n智能体 '{agents}' 即将在 {provider} 上启动：\n"
+                    f"  允许：    {tool_summary}\n"
+                    f"  禁止：    {blocked_summary}\n"
+                    f"  可下派：  {format_tool_summary(resolved_delegate_tools)}\n"
+                    f"  生效方式：{describe_enforcement(provider, resolved_allowed_tools)}\n"
+                    f"  目录：    {display_dir}\n"
                 )
                 if level != NATIVE and is_restricted(resolved_allowed_tools):
                     click.echo(
                         click.style(
-                            "  WARNING: this provider does not enforce the Blocked list. "
-                            "The agent can use any tool.\n"
-                            f"  For enforced restrictions use one of: "
-                            f"{', '.join(native_providers())}.\n",
+                            "  警告：该 provider 不会强制执行「禁止」列表，"
+                            "智能体可以使用任何工具。\n"
+                            f"  需要真正生效的限制，请改用："
+                            f"{', '.join(native_providers())}。\n",
                             fg="yellow",
                         )
                     )
                 if no_role_set:
                     click.echo(
-                        "  Note: No role or allowedTools set — defaulting to 'developer'.\n"
-                        "  Add 'role' or 'allowedTools' to your agent profile to control tool access.\n"
-                        "  Docs: https://github.com/musey168/museloop/blob/main/docs/tool-restrictions.md\n"
+                        "  注意：没有设置 role 或 allowedTools —— 按 'developer' 处理。\n"
+                        "  在智能体配置档里加上 'role' 或 'allowedTools' 即可控制工具访问。\n"
+                        "  文档：https://github.com/awslabs/cli-agent-orchestrator/blob/main/docs/tool-restrictions.md\n"
                     )
                 click.echo(
-                    "  To skip this prompt next time, relaunch with --auto-approve\n"
-                    "  To remove all restrictions, relaunch with --yolo\n"
+                    "  下次不想看到这个提示，加 --auto-approve 重新启动\n"
+                    "  想去掉所有限制，加 --yolo 重新启动\n"
                 )
-                if not auto_approve and not click.confirm("Proceed?", default=True):
-                    raise click.ClickException("Launch cancelled by user")
+                if not auto_approve and not click.confirm("继续吗？", default=True):
+                    raise click.ClickException("启动已被用户取消")
 
         # Call API to create session — pass working_directory only if explicitly
         # provided. When omitted, the server defaults to its own CWD.
@@ -537,13 +520,13 @@ def launch(
             # Kiro engine) instead of the generic "Failed to connect" arm below.
             detail = _extract_error_detail(response, str(exc))
             raise click.ClickException(
-                f"museloop-server refused the launch ({response.status_code}): {detail}"
+                f"museloop-server 拒绝了这次启动（{response.status_code}）：{detail}"
             ) from exc
 
         terminal = response.json()
 
-        click.echo(f"Session created: {terminal['session_name']}")
-        click.echo(f"Terminal created: {terminal['name']}")
+        click.echo(f"会话已创建：{terminal['session_name']}")
+        click.echo(f"终端已创建：{terminal['name']}")
 
         # --memory-manager: the sidecar is bounded by the primary's recorded
         # delegation ceiling, and under a narrow primary the server refuses it.
@@ -554,10 +537,10 @@ def launch(
         if memory and isinstance(sidecar, dict) and sidecar.get("state") == "refused":
             click.echo(
                 click.style(
-                    "  WARNING: the memory_manager sidecar was NOT launched.\n"
-                    f"  {sidecar.get('detail') or 'the server refused it'}\n"
-                    "  See docs/tool-restrictions.md (`museloop launch --memory` needs a primary "
-                    "ceiling covering @museloop-mcp-server, fs_read, fs_list).\n",
+                    "  警告：memory_manager 边车没有启动。\n"
+                    f"  {sidecar.get('detail') or '服务端拒绝了它'}\n"
+                    "  见 docs/tool-restrictions.md（`museloop launch --memory` 要求主智能体的"
+                    "下派上限覆盖 @museloop-mcp-server、fs_read、fs_list）。\n",
                     fg="yellow",
                 )
             )
@@ -569,7 +552,7 @@ def launch(
         if isinstance(notes, list):
             for note in notes:
                 if isinstance(note, str) and note:
-                    click.echo(click.style(f"  WARNING: {note}", fg="yellow"))
+                    click.echo(click.style(f"  警告：{note}", fg="yellow"))
 
         # Attach to tmux session unless headless. Wait for the provider to
         # finish initializing first — otherwise tmux attach races with the
@@ -609,18 +592,16 @@ def launch(
             if not ready:
                 click.echo(
                     click.style(
-                        f"  Warning: {terminal['id']} did not reach idle within "
-                        f"{_READINESS_WAIT_TIMEOUT}s — attaching anyway; input may be "
-                        "unreliable until init completes.",
+                        f"  警告：{terminal['id']} 在 {_READINESS_WAIT_TIMEOUT} 秒内"
+                        "没有进入空闲状态 —— 仍然挂上去，但在初始化完成前输入可能不可靠。",
                         fg="yellow",
                     )
                 )
             elif _is_waiting_on_user(terminal["id"]):
                 click.echo(
                     click.style(
-                        f"  {terminal['id']} is waiting for an answer in the pane "
-                        "(a first-run sign-in, for example) — complete it after "
-                        "attaching.",
+                        f"  {terminal['id']} 正在面板里等待回答"
+                        "（比如首次登录）—— 挂上去之后再完成它。",
                         fg="yellow",
                     )
                 )
@@ -641,7 +622,7 @@ def launch(
             # flat 120s (see ``_init_allowance``).
             wait_for_initial_delivery(terminal["id"], timeout=_init_allowance(agents, settings))
             if is_async:
-                click.echo(f"Message delivered to {terminal['name']}. Running in background.")
+                click.echo(f"消息已送达 {terminal['name']}，正在后台运行。")
                 return
             # The task budget starts HERE, at confirmed delivery, so a slow but
             # successful init cannot eat into it. The terminal is no longer
@@ -665,7 +646,7 @@ def launch(
                 click.echo(output)
 
     except api_http.exceptions.RequestException as e:
-        raise click.ClickException(f"Failed to connect to museloop-server: {str(e)}")
+        raise click.ClickException(f"连接 museloop-server 失败：{str(e)}")
     except click.ClickException:
         raise
     except Exception as e:

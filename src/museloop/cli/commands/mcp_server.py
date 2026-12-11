@@ -1,4 +1,4 @@
-"""MCP server command for CLI Agent Orchestrator CLI."""
+"""CLI Agent Orchestrator 的 MCP 服务命令。"""
 
 import click
 
@@ -7,9 +7,9 @@ from museloop.mcp_server.server import main as run_mcp_server
 
 @click.command(name="mcp-server")
 def mcp_server():
-    """Start the MUSELOOP MCP server.
+    """启动 MUSELOOP MCP 服务。
 
-    Requires a running museloop-server.
+    需要 museloop-server 正在运行。
     """
-    click.echo("Starting MUSELOOP MCP server...")
+    click.echo("正在启动 MUSELOOP MCP 服务……")
     run_mcp_server()

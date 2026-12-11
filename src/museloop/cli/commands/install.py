@@ -1,4 +1,4 @@
-"""Install command for CLI Agent Orchestrator."""
+"""CLI Agent Orchestrator 的安装命令。"""
 
 import re
 from pathlib import Path
@@ -13,30 +13,26 @@ from museloop.constants import (
 )
 from museloop.services.install_service import install_agent, parse_env_assignment
 
-# Profile names are used as filesystem path segments; this matches the stricter
-# validator inside install_service.py (kept duplicated deliberately — the CLI
-# owes the service layer clean input, not the other way around).
+# 配置档名会当作文件系统路径片段使用；这里与 install_service.py 内部更严格的校验
+# 一致（故意重复 —— CLI 该给服务层干净的输入，而不是反过来）。
 _PROFILE_NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
 def _read_local_profile(agent_source: str) -> Optional[Tuple[str, str]]:
-    """If ``agent_source`` is a local ``.md`` file, return its ``(stem, text)``.
+    """如果 ``agent_source`` 是本地 ``.md`` 文件，返回它的 ``(主干名, 文本)``。
 
-    Returns ``None`` if the input is not a file-path shape (so the caller
-    should pass ``agent_source`` through as a bare name or URL instead).
+    输入不是文件路径形态时返回 ``None``（调用方应把 ``agent_source`` 当作裸名字或
+    URL 直接传下去）。
 
-    Nothing is written here. The text goes to ``install_agent`` as
-    ``profile_content`` and reaches the local store only after the ownership
-    guard has accepted it, so a refused import cannot replace the previously
-    stored profile of the same stem with the rejected input (round-6 review of
-    #493).
+    这里不写任何东西。文本作为 ``profile_content`` 交给 ``install_agent``，只有在归属
+    校验通过之后才进入本地存储，所以被拒绝的导入无法用被拒内容覆盖同名主干名之前
+    存下的配置档（#493 第 6 轮评审）。
 
-    File-handling deliberately lives in the CLI rather than ``install_service``:
-    only the CLI has legitimate filesystem trust, and keeping
-    ``Path(user_input)`` out of the HTTP-reachable service layer is what
-    closes the CodeQL ``py/path-injection`` taint flow on the install API.
+    文件操作故意放在 CLI 而不是 ``install_service``：只有 CLI 拥有正当的文件系统信任，
+    把 ``Path(用户输入)`` 挡在可被 HTTP 触达的服务层之外，才能关掉安装接口上的
+    CodeQL ``py/path-injection`` 污染流。
     """
-    # Not a file-path shape at all — let the service treat it as a name or URL.
+    # 根本不是文件路径形态 —— 交给服务层当作名字或 URL 处理。
     if agent_source.startswith(("http://", "https://")):
         return None
     if not agent_source.endswith(".md"):
@@ -44,19 +40,18 @@ def _read_local_profile(agent_source: str) -> Optional[Tuple[str, str]]:
 
     source_path = Path(agent_source).expanduser()
     if not source_path.exists():
-        # The user typed a `.md`-suffixed string but no such file exists.
-        # Raise instead of silently forwarding to the name branch — the error
-        # message is clearer this way.
-        raise click.ClickException(f"File not found: {agent_source}")
+        # 用户打了一个 `.md` 结尾的字符串，但文件不存在。这里直接报错，而不是悄悄
+        # 转给按名字处理的分支 —— 这样错误信息更清楚。
+        raise click.ClickException(f"文件不存在：{agent_source}")
 
     stem = source_path.stem
     if not _PROFILE_NAME_RE.fullmatch(stem):
         raise click.ClickException(
-            f"Profile filename stem '{stem}' must match [A-Za-z0-9_-]{{1,64}}."
+            f"配置档文件名的主干 '{stem}' 必须匹配 [A-Za-z0-9_-]{{1,64}}。"
         )
 
-    # Pass the validated stem, not source_path.name, so nothing from the
-    # user-provided string reaches the destination path.
+    # 传校验过的主干名，而不是 source_path.name，这样用户给的字符串不会有任何部分
+    # 进入目标路径。
     return stem, source_path.read_text(encoding="utf-8")
 
 
@@ -67,8 +62,8 @@ def _read_local_profile(agent_source: str) -> Optional[Tuple[str, str]]:
     type=click.Choice(PROVIDERS),
     default=None,
     help=(
-        "Provider to use. Precedence: this flag > the profile's frontmatter "
-        f"'provider:' key > default ({DEFAULT_PROVIDER})."
+        "要使用的 provider。优先级：本参数 > 配置档前置元数据里的 "
+        f"'provider:' 键 > 默认值（{DEFAULT_PROVIDER}）。"
     ),
 )
 @click.option(
@@ -76,9 +71,9 @@ def _read_local_profile(agent_source: str) -> Optional[Tuple[str, str]]:
     "env_vars",
     multiple=True,
     help=(
-        "Set env vars before installing the agent. Values are stored in "
-        "~/.museloop/.env and can be referenced in profiles as ${VAR}. "
-        "Repeatable: --env KEY=VALUE. Example: --env API_TOKEN=my-secret-token."
+        "在安装智能体之前设置环境变量。值存在 "
+        "~/.aws/cli-agent-orchestrator/.env 里，可以在配置档里用 ${VAR} 引用。"
+        "可重复：--env KEY=VALUE。示例：--env API_TOKEN=my-secret-token。"
     ),
 )
 @click.option(
@@ -86,33 +81,31 @@ def _read_local_profile(agent_source: str) -> Optional[Tuple[str, str]]:
     type=click.Choice(["v2", "v3", "kas"], case_sensitive=True),
     default=None,
     help=(
-        "Kiro engine the installed agent file is for (kiro_cli only; 'kas' is an alias "
-        "of 'v3'). 'v3' writes one universal file: the v2 fields plus v3 tool exclusions "
-        "and permission rules. 'v2' writes a v2-only file. Default: the profile's engine, "
-        "else the installed file's format."
+        "所安装的智能体文件面向的 Kiro 引擎（仅 kiro_cli 有效；'kas' 是 'v3' 的别名）。"
+        "'v3' 写一个通用文件：v2 的字段加上 v3 的工具排除项和权限规则。'v2' 只写 v2 "
+        "格式的文件。默认：取配置档自己的引擎，否则按已安装文件的格式。"
     ),
 )
 def install(
     agent_source: str, provider: Optional[str], env_vars: tuple[str, ...], engine: Optional[str]
 ) -> None:
     """
-    Install an agent by name, file path, or URL.
+    按名称、文件路径或 URL 安装智能体。
 
-    A name is resolved from the local agent store or the built-in store.
-
-    \b
-    AGENT_SOURCE can be:
-    - Agent name (e.g., 'developer', 'code_supervisor')
-    - File path (e.g., './my-agent.md', '/path/to/agent.md')
-    - URL (e.g., 'https://example.com/agent.md')
-
-    Profiles can reference values from ~/.museloop/.env using ${VAR}
-    placeholders in frontmatter or markdown content. Use `museloop env set KEY VALUE` to
-    manage those values separately, or pass `--env KEY=VALUE` during install to write
-    them before the profile is loaded.
+    名称会依次在本地智能体库和内置库里查找。
 
     \b
-    Examples:
+    AGENT_SOURCE 可以是：
+    - 智能体名称（例如 'developer'、'code_supervisor'）
+    - 文件路径（例如 './my-agent.md'、'/path/to/agent.md'）
+    - URL（例如 'https://example.com/agent.md'）
+
+    配置档可以在前置元数据或 markdown 内容里用 ${VAR} 占位符引用
+    ~/.aws/cli-agent-orchestrator/.env 中的值。用 `museloop env set KEY VALUE` 单独管理
+    这些值，或者在安装时用 `--env KEY=VALUE` 让它们在配置档加载前就写进去。
+
+    \b
+    示例：
       museloop install developer
       museloop install ./service-agent.md --provider claude_code --env API_TOKEN=my-secret-token
       museloop install reviewer --provider kiro_cli --engine v3
@@ -122,9 +115,8 @@ def install(
     except ValueError as exc:
         raise click.BadParameter(str(exc), param_hint="--env") from exc
 
-    # Handle the file-path shape here in the CLI. If it was a local .md file,
-    # the service receives the bare stem — which install_agent() accepts through
-    # its safe "name" branch — plus the file's text to store once accepted.
+    # 文件路径形态在 CLI 里处理。如果是本地 .md 文件，服务层收到的是裸主干名
+    # （install_agent() 通过它安全的 "name" 分支接受）加上校验通过后要存入的文件文本。
     local_profile = _read_local_profile(agent_source)
     if local_profile is not None:
         stem, content = local_profile
@@ -135,28 +127,28 @@ def install(
         result = install_agent(agent_source, provider, parsed_env or None, engine=engine)
 
     if not result.success:
-        # Exit 1 with "Error: <message>" on stderr, like the rest of the CLI, so
-        # a script can tell a failed install from a successful one (#1270).
+        # 和其它 CLI 命令一样，往 stderr 打「错误：<消息>」并以 1 退出，这样脚本能
+        # 区分安装失败和成功（#1270）。
         raise click.ClickException(result.message)
 
     if local_profile is not None:
-        click.echo("✓ Copied agent from file to local store")
+        click.echo("✓ 已把智能体从文件复制到本地库")
     elif result.source_kind == "url":
-        click.echo("✓ Downloaded agent from URL to local store")
-    click.echo(f"✓ Agent '{result.agent_name}' installed successfully")
+        click.echo("✓ 已把智能体从 URL 下载到本地库")
+    click.echo(f"✓ 智能体 '{result.agent_name}' 安装完成")
     if env_vars:
-        click.echo(f"✓ Set {len(env_vars)} env var(s) in {MUSELOOP_ENV_FILE}")
+        click.echo(f"✓ 已在 {MUSELOOP_ENV_FILE} 中设置 {len(env_vars)} 个环境变量")
     if result.unresolved_vars:
         click.echo(
-            f"⚠ Unresolved env var(s) in profile: {', '.join(result.unresolved_vars)}. "
-            "Set them with `museloop env set` or pass --env KEY=VALUE.",
+            f"⚠ 配置档里有未解析的环境变量：{', '.join(result.unresolved_vars)}。"
+            "用 `museloop env set` 设置，或安装时传 --env KEY=VALUE。",
             err=True,
         )
     if result.context_file:
-        click.echo(f"✓ Context file: {result.context_file}")
+        click.echo(f"✓ 上下文文件：{result.context_file}")
     if result.agent_file:
-        # The service resolves flag > frontmatter > default; result.provider
-        # carries the winner (older mocks may omit it, hence the fallback).
+        # 服务层按 参数 > 前置元数据 > 默认值 解析；result.provider 是最终胜出的那个
+        # （老的 mock 可能没有这个字段，所以留了兜底）。
         click.echo(
-            f"✓ {result.provider or provider or DEFAULT_PROVIDER} agent: {result.agent_file}"
+            f"✓ {result.provider or provider or DEFAULT_PROVIDER} 智能体文件：{result.agent_file}"
         )

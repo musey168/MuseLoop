@@ -1,4 +1,4 @@
-"""Config commands for CLI Agent Orchestrator CLI (issue #357)."""
+"""CLI Agent Orchestrator 的配置命令（issue #357）。"""
 
 import json
 
@@ -9,7 +9,7 @@ from museloop.services.settings_service import SettingsUnreadableError
 
 
 def _coerce(value: str):
-    """Best-effort coercion of a CLI string value to bool/int/float/JSON list."""
+    """尽量把命令行字符串转成 bool/int/float/JSON 列表。"""
     if value.lower() in ("true", "false"):
         return value.lower() == "true"
     try:
@@ -30,13 +30,13 @@ def _coerce(value: str):
 
 @click.group()
 def config():
-    """Inspect and edit unified MUSELOOP configuration (settings.json)."""
+    """查看和编辑统一的 MUSELOOP 配置（settings.json）。"""
 
 
 @config.command(name="get")
 @click.argument("key")
 def get_cmd(key):
-    """Get the resolved value for a dotted config KEY, e.g. terminal.backend."""
+    """取点号分隔的配置项 KEY 解析后的值，例如 terminal.backend。"""
     value = ConfigService.get(key)
     click.echo(json.dumps(value))
 
@@ -48,44 +48,41 @@ _ENV_ONLY_SECTIONS = ("network.", "auth.")
 @click.argument("key")
 @click.argument("value")
 def set_cmd(key, value):
-    """Set config KEY to VALUE, persisting it to settings.json."""
+    """把配置项 KEY 设为 VALUE，并写入 settings.json。"""
     try:
         result = ConfigService.set(key, _coerce(value))
     except SettingsUnreadableError as exc:
-        # settings.json exists but cannot be read or parsed, so the writer
-        # refused rather than publishing its one key over unknown content
-        # (GH #737). Say so and exit non-zero: this used to warn at a level
-        # nobody sees, echo the new value, and exit 0 having deleted the file's
-        # other sections.
+        # settings.json 存在但读不出或解析不了，写入方因此拒绝在未知内容上覆盖它那一个
+        # 键（GH #737）。这里明确说明并以非零码退出：以前只在没人看得到的级别告警，
+        # 回显新值，然后以 0 退出，同时把文件里其它配置段删掉了。
         raise click.ClickException(
             f"{exc}\n"
-            f"Nothing was written — {ConfigService.path()} is unchanged. "
-            "Fix the file (or move it aside) and re-run."
+            f"未写入任何内容 —— {ConfigService.path()} 保持原样。"
+            "请修好该文件（或先挪走）后重试。"
         )
     except (ValueError, KeyError) as exc:
-        # settings_service setters raise ValueError/KeyError for invalid keys
-        # or out-of-range values (e.g. memory.flush_threshold). Surface a clean
-        # CLI error instead of an unhandled Python traceback.
+        # settings_service 的 setter 对非法键或越界值（如 memory.flush_threshold）
+        # 会抛 ValueError/KeyError。这里给干净的 CLI 错误，而不是未处理的 traceback。
         raise click.ClickException(str(exc))
     except OSError as exc:
-        raise click.ClickException(f"could not save configuration: {exc}")
+        raise click.ClickException(f"保存配置失败：{exc}")
     click.echo(json.dumps(result))
     if key.startswith(_ENV_ONLY_SECTIONS):
         click.echo(
-            f"warning: '{key}' is stored but has no runtime effect yet — "
-            "only its MUSELOOP_* env var is read (see docs/configuration.md).",
+            f"警告：'{key}' 已保存但暂时不影响运行时 —— "
+            "实际读取的只有它对应的 MUSELOOP_* 环境变量（见 docs/configuration.md）。",
             err=True,
         )
 
 
 @config.command(name="list")
 def list_cmd():
-    """List every known config key with its resolved value."""
+    """列出所有已知配置项及其解析后的值。"""
     for key, value in ConfigService.list_all().items():
         click.echo(f"{key} = {json.dumps(value)}")
 
 
 @config.command(name="path")
 def path_cmd():
-    """Print the absolute path to the unified settings.json file."""
+    """打印统一配置文件 settings.json 的绝对路径。"""
     click.echo(str(ConfigService.path()))
