@@ -1,3 +1,7 @@
+// 工作区清理与「两道防误删闸」照抄 Sortie 的清理思路
+// （internal/workspace/workspace.go 的 ListWorkspaceKeys + 终态查询，
+// internal/orchestrator/reconcile.go 的年龄/锚点兜底；Apache-2.0 §4），
+// 并落实 ADR 0004 缺点 3「无锚点一律不删、before_remove 必须照走」。
 package workspace
 
 import (
