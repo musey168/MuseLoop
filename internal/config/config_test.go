@@ -156,3 +156,58 @@ func TestLoadRejectsRepoWithoutPath(t *testing.T) {
 		t.Errorf("应指出键 repos[0].path，得到 %q", ce.Key)
 	}
 }
+
+func TestLoadDefaultsHooks(t *testing.T) {
+	dir := t.TempDir()
+	cfg, err := Load(filepath.Join(dir, "user.yaml"), filepath.Join(dir, "repo.yaml"))
+	if err != nil {
+		t.Fatalf("期望无错误，得到：%v", err)
+	}
+	if cfg.Hooks.TimeoutMS != DefaultHookTimeoutMS {
+		t.Errorf("钩子默认超时应为 %d，得到 %d", DefaultHookTimeoutMS, cfg.Hooks.TimeoutMS)
+	}
+	if cfg.Hooks.AfterCreate != "" || cfg.Hooks.BeforeRun != "" {
+		t.Errorf("未配置时钩子脚本应为空，得到：%+v", cfg.Hooks)
+	}
+}
+
+func TestLoadParsesHooks(t *testing.T) {
+	dir := t.TempDir()
+	user := filepath.Join(dir, "user.yaml")
+	writeFile(t, user, `hooks:
+  after_create: "git submodule update --init"
+  before_run: "echo hi"
+  after_run: "echo bye"
+  before_remove: "git worktree remove --force ."
+  timeout_ms: 120000
+`)
+	cfg, err := Load(user, filepath.Join(dir, "repo.yaml"))
+	if err != nil {
+		t.Fatalf("期望无错误，得到：%v", err)
+	}
+	want := HooksConfig{
+		AfterCreate:  "git submodule update --init",
+		BeforeRun:    "echo hi",
+		AfterRun:     "echo bye",
+		BeforeRemove: "git worktree remove --force .",
+		TimeoutMS:    120000,
+	}
+	if cfg.Hooks != want {
+		t.Errorf("钩子配置解析不对：\n得到 %+v\n期望 %+v", cfg.Hooks, want)
+	}
+}
+
+func TestLoadRejectsUnknownHooksKey(t *testing.T) {
+	dir := t.TempDir()
+	user := filepath.Join(dir, "user.yaml")
+	writeFile(t, user, "hooks:\n  after_create: x\n  bogus: y\n")
+
+	_, err := Load(user, filepath.Join(dir, "repo.yaml"))
+	var ce *ConfigError
+	if !errors.As(err, &ce) {
+		t.Fatalf("期望 ConfigError，得到：%v", err)
+	}
+	if ce.Key != "hooks.bogus" {
+		t.Errorf("应指出键 hooks.bogus，得到 %q", ce.Key)
+	}
+}

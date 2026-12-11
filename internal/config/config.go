@@ -21,10 +21,11 @@ const (
 	DefaultHarness             = "codex"
 	defaultWorkspaceRoot       = "~/Desktop/mwt"
 	defaultCodexPath           = "codex"
+	DefaultHookTimeoutMS       = 60000
 )
 
 // 支持的用户层/仓库层顶层键，用于报错时列出期望值。
-var topLevelKeys = []string{"workspace", "max_concurrent_agents", "harness", "codex", "repos", "projects"}
+var topLevelKeys = []string{"workspace", "max_concurrent_agents", "harness", "codex", "repos", "projects", "hooks"}
 
 // WorkspaceConfig 是工作区相关设置。
 type WorkspaceConfig struct {
@@ -36,12 +37,22 @@ type CodexConfig struct {
 	Path string
 }
 
+// HooksConfig 是四个工作区生命周期钩子的脚本；空串表示该钩子不跑。
+type HooksConfig struct {
+	AfterCreate  string // 建目录后，仅在目录首次新建时跑
+	BeforeRun    string // 运行前，每次尝试都跑
+	AfterRun     string // 运行后，每次尝试都跑
+	BeforeRemove string // 删目录前，必须先跑，失败则不删
+	TimeoutMS    int    // 单个钩子超时（毫秒）
+}
+
 // Config 是两层配置合并后的结果。
 type Config struct {
 	Workspace           WorkspaceConfig
 	MaxConcurrentAgents int
 	Harness             string
 	Codex               CodexConfig
+	Hooks               HooksConfig
 	Repos               []repo.Spec
 	Projects            map[string]string
 }
@@ -78,6 +89,7 @@ func Load(userPath, repoPath string) (*Config, error) {
 		MaxConcurrentAgents: DefaultMaxConcurrentAgents,
 		Harness:             DefaultHarness,
 		Codex:               CodexConfig{Path: defaultCodexPath},
+		Hooks:               HooksConfig{TimeoutMS: DefaultHookTimeoutMS},
 		Projects:            map[string]string{},
 	}
 	if err := applyFile(cfg, userPath); err != nil {
@@ -164,6 +176,50 @@ func applyMap(cfg *Config, raw map[string]any) error {
 					cfg.Codex.Path = s
 				default:
 					return &ConfigError{Key: "codex." + k, Expect: "无法识别的键；codex 下支持：path"}
+				}
+			}
+		case "hooks":
+			m, err := asMap(key, val)
+			if err != nil {
+				return err
+			}
+			for k, v := range m {
+				switch k {
+				case "after_create":
+					s, ok := v.(string)
+					if !ok {
+						return &ConfigError{Key: "hooks.after_create", Expect: "字符串形式的 shell 脚本"}
+					}
+					cfg.Hooks.AfterCreate = s
+				case "before_run":
+					s, ok := v.(string)
+					if !ok {
+						return &ConfigError{Key: "hooks.before_run", Expect: "字符串形式的 shell 脚本"}
+					}
+					cfg.Hooks.BeforeRun = s
+				case "after_run":
+					s, ok := v.(string)
+					if !ok {
+						return &ConfigError{Key: "hooks.after_run", Expect: "字符串形式的 shell 脚本"}
+					}
+					cfg.Hooks.AfterRun = s
+				case "before_remove":
+					s, ok := v.(string)
+					if !ok {
+						return &ConfigError{Key: "hooks.before_remove", Expect: "字符串形式的 shell 脚本"}
+					}
+					cfg.Hooks.BeforeRemove = s
+				case "timeout_ms":
+					n, ok := v.(int)
+					if !ok {
+						return &ConfigError{Key: "hooks.timeout_ms", Expect: "整数毫秒，例如 60000"}
+					}
+					if n < 1 {
+						return &ConfigError{Key: "hooks.timeout_ms", Expect: "不小于 1 的整数毫秒"}
+					}
+					cfg.Hooks.TimeoutMS = n
+				default:
+					return &ConfigError{Key: "hooks." + k, Expect: "无法识别的键；hooks 下支持：after_create、before_run、after_run、before_remove、timeout_ms"}
 				}
 			}
 		case "repos":
