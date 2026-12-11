@@ -199,19 +199,19 @@ curl -s "http://localhost:9889/terminals/<terminal-id>/output?mode=last"
   之间的版本尚未验证，除非操作员用 `kiro.v3_allow_unverified_versions` 显式选择加入，否则
   一律拒绝。其他任何版本都会以 `kiro_v3_unsupported_version` 拒绝，v2 不受影响
   （`providers/kiro_v3_schema.py:393-404`；
-  [kiro-cli.md](../kiro-cli.md#supported-kiro-cli-versions)）。机器上装了更新的 kiro-cli 是
+  [kiro-cli.md](../kiro-cli.md#支持的-kiro-cli-版本)）。机器上装了更新的 kiro-cli 是
   最常见的原因。
 - **v3 拒绝非默认的 Kiro home。** `KIRO_HOME` 不是 `~/.kiro` 会以
   `kiro_v3_home_unsupported` 失败（`services/kiro_v3_launch.py:190-200`），
   `MUSELOOP_AGENTS_DIR` 会以 `kiro_v3_agents_dir_unsupported` 失败。因此使用 scratch
   Kiro home 的测试无法启动 v3。拒绝表见
-  [kiro-cli.md](../kiro-cli.md#when-a-v3-launch-is-refused)。
+  [kiro-cli.md](../kiro-cli.md#v3-启动被拒绝时)。
 - **museloop 在 v3 上从不回答 Kiro 的审批提示。** 终端会一直读作
   `WAITING_USER_ANSWER`，直到你或主管来回答
-  （[kiro-cli.md](../kiro-cli.md#faq)）。
+  （[kiro-cli.md](../kiro-cli.md#常见问题)）。
 - **在负载较高的机器上，v3 启动可能比客户端等待的时间还长。** 当
   `provider_init_timeout` 超过大约 90 秒时，`museloop launch` 会报告失败，而 server 那边
-  仍在继续启动 agent（[kiro-cli.md](../kiro-cli.md#known-limitations)）。
+  仍在继续启动 agent（[kiro-cli.md](../kiro-cli.md#已知限制)）。
 
 ## 其他 provider
 
