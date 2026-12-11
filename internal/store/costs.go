@@ -36,6 +36,14 @@ type CostSum struct {
 	CNY float64
 }
 
+// CostUsage 是一段时间内或一张工单的累计成本与 token 用量。
+// 成本刹车同时看两口径：美元成本（配置里的 *_usd 阈值）与 token（*_tokens 阈值）。
+type CostUsage struct {
+	USD    float64
+	CNY    float64
+	Tokens int
+}
+
 // RecordCost 把一条成本写进账本，返回记录 id。
 // project_id 在同一写事务内从工单读取并固化，保证「从工单继承、落账即定型」。
 // 工单不存在直接报错，不写孤儿账；缺价格表版本也报错，否则历史无法复算。
@@ -92,17 +100,46 @@ func (s *Store) RecordCost(ctx context.Context, e CostEntry) (string, error) {
 	return id, nil
 }
 
-// AggregateProjectCost 直接从成本账本按 [from,to) 的 UTC 窗口聚合某项目成本，不靠报表层二次推算。
-func (s *Store) AggregateProjectCost(ctx context.Context, projectID string, from, to time.Time) (CostSum, error) {
-	var sum CostSum
-	if err := s.db.QueryRowContext(ctx,
-		`SELECT COALESCE(SUM(cost_usd),0), COALESCE(SUM(cost_cny),0)
-		 FROM costs WHERE project_id = ? AND created_at >= ? AND created_at < ?`,
-		projectID, from.UTC().Format(costTimeLayout), to.UTC().Format(costTimeLayout),
-	).Scan(&sum.USD, &sum.CNY); err != nil {
-		return CostSum{}, fmt.Errorf("聚合项目成本失败：%w", err)
+// AggregateCost 直接从成本账本按 [from,to) 的 UTC 窗口聚合成本与 token，不靠报表层二次推算。
+// projectID 为空表示跨全部项目（全局口径）；非空则只聚合该项目。
+func (s *Store) AggregateCost(ctx context.Context, projectID string, from, to time.Time) (CostUsage, error) {
+	fromTS := from.UTC().Format(costTimeLayout)
+	toTS := to.UTC().Format(costTimeLayout)
+	var u CostUsage
+	var query string
+	var args []any
+	if strings.TrimSpace(projectID) == "" {
+		query = "SELECT COALESCE(SUM(cost_usd),0), COALESCE(SUM(cost_cny),0), COALESCE(SUM(tokens_in + tokens_out),0) FROM costs WHERE created_at >= ? AND created_at < ?"
+		args = []any{fromTS, toTS}
+	} else {
+		query = "SELECT COALESCE(SUM(cost_usd),0), COALESCE(SUM(cost_cny),0), COALESCE(SUM(tokens_in + tokens_out),0) FROM costs WHERE project_id = ? AND created_at >= ? AND created_at < ?"
+		args = []any{projectID, fromTS, toTS}
 	}
-	return sum, nil
+	if err := s.db.QueryRowContext(ctx, query, args...).Scan(&u.USD, &u.CNY, &u.Tokens); err != nil {
+		return CostUsage{}, fmt.Errorf("聚合成本失败：%w", err)
+	}
+	return u, nil
+}
+
+// AggregateProjectCost 聚合某项目一段时间内的美元/人民币成本（历史调用点沿用）。
+func (s *Store) AggregateProjectCost(ctx context.Context, projectID string, from, to time.Time) (CostSum, error) {
+	u, err := s.AggregateCost(ctx, projectID, from, to)
+	if err != nil {
+		return CostSum{}, err
+	}
+	return CostSum{USD: u.USD, CNY: u.CNY}, nil
+}
+
+// IssueCost 累计一张工单历史全部成本与 token（用于单票上限判定）。
+func (s *Store) IssueCost(ctx context.Context, issueID string) (CostUsage, error) {
+	var u CostUsage
+	if err := s.db.QueryRowContext(ctx,
+		"SELECT COALESCE(SUM(cost_usd),0), COALESCE(SUM(cost_cny),0), COALESCE(SUM(tokens_in + tokens_out),0) FROM costs WHERE issue_id = ?",
+		issueID,
+	).Scan(&u.USD, &u.CNY, &u.Tokens); err != nil {
+		return CostUsage{}, fmt.Errorf("聚合工单成本失败：%w", err)
+	}
+	return u, nil
 }
 
 // ProjectDailyCost 是某项目某 UTC 自然日（当日 00:00–次日 00:00）的成本。

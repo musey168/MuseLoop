@@ -71,7 +71,12 @@ func (e *Engine) handleIssueDispatch(w http.ResponseWriter, r *http.Request, id 
 func writeDispatchError(w http.ResponseWriter, id string, err error) {
 	var conflict *store.ClaimConflict
 	var notLocated *repo.NotLocatedError
+	var braked *scheduler.BrakeBlockedError
 	switch {
+	case errors.As(err, &braked):
+		WriteError(w, NewAPIError(CatTooManyRequests, "cost_braked",
+			"工单 "+id+" 派工被成本刹车拦下："+braked.Reason,
+			"调高项目/全局预算或单票上限，或等下一个 UTC 结算窗口再派"))
 	case errors.Is(err, store.ErrIssueNotFound):
 		WriteError(w, NewAPIError(CatNotFound, "issue_not_found",
 			"工单不存在："+id, "先运行 musey issue list 查看现有工单号"))

@@ -28,8 +28,10 @@ const (
 // 成本/运行表（#89/#91）尚未落地，这里只存配置，聚合侧防御式读取。
 type ProjectBudget struct {
 	DailyUSD      float64 `json:"daily_usd"`
+	WeeklyUSD     float64 `json:"weekly_usd"`
 	MonthlyUSD    float64 `json:"monthly_usd"`
 	DailyTokens   int     `json:"daily_tokens"`
+	WeeklyTokens  int     `json:"weekly_tokens"`
 	MonthlyTokens int     `json:"monthly_tokens"`
 	WarnPercent   int     `json:"warn_percent"`
 }
@@ -68,7 +70,11 @@ type ProjectSummary struct {
 	RunningCount       int           `json:"running_count"`
 	CostTodayUSD       float64       `json:"cost_today_usd"`
 	CostTodayCNY       float64       `json:"cost_today_cny"`
+	CostTodayTokens    int           `json:"cost_today_tokens"`
 	BudgetRemainingUSD float64       `json:"budget_remaining_usd"`
+	// 成本刹车状态：由接口层用真实账本算出后回填（store 只存原始聚合，不判定刹车策略）。
+	Braked      bool   `json:"braked"`
+	BrakeReason string `json:"brake_reason,omitempty"`
 }
 
 // CreateProject 新建一个项目。id 必填且唯一；重复创建返回 ErrProjectExists，
@@ -291,7 +297,7 @@ func (s *Store) summarize(ctx context.Context, p Project) (ProjectSummary, error
 		return ProjectSummary{}, err
 	}
 
-	sum.CostTodayUSD, sum.CostTodayCNY, err = s.costToday(ctx, p.ID)
+	sum.CostTodayUSD, sum.CostTodayCNY, sum.CostTodayTokens, err = s.costToday(ctx, p.ID)
 	if err != nil {
 		return ProjectSummary{}, err
 	}
@@ -316,17 +322,19 @@ func (s *Store) countRunning(ctx context.Context, projectID string) (int, error)
 	return n, nil
 }
 
-// costToday 统计今日（UTC 窗口）成本：costs 表不存在时返回 0，建表后自动生效。
-// 复用 ProjectDailyCost，保证日窗口口径与成本账本一致。
-func (s *Store) costToday(ctx context.Context, projectID string) (usd, cny float64, err error) {
+// costToday 统计今日（UTC 窗口）成本与 token：costs 表不存在时返回 0，建表后自动生效。
+// 复用 AggregateCost，保证日窗口口径与成本账本一致。
+func (s *Store) costToday(ctx context.Context, projectID string) (usd, cny float64, tokens int, err error) {
 	if !s.tableExists(ctx, "costs") {
-		return 0, 0, nil
+		return 0, 0, 0, nil
 	}
-	sum, err := s.ProjectDailyCost(ctx, projectID, time.Now().UTC())
+	now := time.Now().UTC()
+	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	u, err := s.AggregateCost(ctx, projectID, start, start.AddDate(0, 0, 1))
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
-	return sum.USD, sum.CNY, nil
+	return u.USD, u.CNY, u.Tokens, nil
 }
 
 // budgetRemaining 算日预算余量：未设日预算（<=0）返回 0。

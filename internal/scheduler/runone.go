@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/musey168/museloop/internal/harness"
+	"github.com/musey168/museloop/internal/pricing"
 	"github.com/musey168/museloop/internal/repo"
 	"github.com/musey168/museloop/internal/store"
 	"github.com/musey168/museloop/internal/tracker/filetask"
@@ -65,6 +66,11 @@ type RunOneConfig struct {
 	GateRetryLimit int
 	// Filter 是调度筛选规则（#85）：生效/终态状态与 query_filter。
 	Filter FilterConfig
+	// Pricing 是价格表；配置后回合结束按实际用量落账（真账本），否则不记录成本。
+	// 可空：空表或缺失只影响成本可见性，不影响回合本身。
+	Pricing *pricing.Table
+	// Brake 是成本刹车判定器，接进派工准入（自动主循环与手动派工共用）。可空表示不刹车。
+	Brake *CostBrake
 }
 
 // Result 是一张票跑通的产出。
@@ -147,6 +153,15 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 	})
 	if err != nil {
 		return dispatchOutcome{}, fmt.Errorf("工单 %s：建运行记录失败：%w", issueID, err)
+	}
+	// recordUsage 把一回合的真实用量按价格表落账；记账失败只告警不中断回合（成本可见性受影响，不丢工作）。
+	recordUsage := func(u harness.Usage) {
+		if cfg.Pricing == nil {
+			return
+		}
+		if _, err := RecordTurnCost(ctx, cfg.Store, cfg.Pricing, d.ID, runID, cfg.Provider.Model, u); err != nil {
+			log.Printf("工单 %s 回合成本落账失败（成本刹车将看不到本次花费）：%v", d.ID, err)
+		}
 	}
 	var workspacePath string
 	finishRun := func(status string) {
@@ -231,6 +246,7 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 	if turn.ExitReason != harness.ExitCompleted {
 		return dispatchOutcome{}, fmt.Errorf("工单 %s：回合未正常完成（%s），不推进到待确认", issueID, turn.ExitReason)
 	}
+	recordUsage(turn.Usage)
 	if err := workspace.AfterRun(ctx, params); err != nil {
 		return dispatchOutcome{}, err
 	}
@@ -278,6 +294,7 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 			return dispatchOutcome{}, failIssue(ctx, cfg.Store, d.ID,
 				fmt.Sprintf("门禁失败后续跑回合未正常完成（%s）", retryTurn.ExitReason))
 		}
+		recordUsage(retryTurn.Usage)
 		// shortcut: 续跑回合后不重读交接，依赖 agent 只在同分支上改代码、不动交接与分支；要支持换分支再补校验。
 		if err := workspace.AfterRun(ctx, params); err != nil {
 			return dispatchOutcome{}, err

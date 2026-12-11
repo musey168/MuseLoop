@@ -242,7 +242,10 @@ type ProjectSummary struct {
 	RunningCount       int           `json:"running_count"`
 	CostTodayUSD       float64       `json:"cost_today_usd"`
 	CostTodayCNY       float64       `json:"cost_today_cny"`
+	CostTodayTokens    int           `json:"cost_today_tokens"`
 	BudgetRemainingUSD float64       `json:"budget_remaining_usd"`
+	Braked             bool          `json:"braked"`
+	BrakeReason        string        `json:"brake_reason"`
 }
 
 // ListProjects 调用 GET /api/v1/projects。
