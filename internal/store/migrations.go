@@ -28,6 +28,9 @@ var migration005SQL string
 //go:embed sql/006_run_events.sql
 var migration006SQL string
 
+//go:embed sql/007_projects.sql
+var migration007SQL string
+
 // migrations 必须按 version 严格升序。
 var migrations = []migration{
 	{version: 1, description: "初始建表：settings 键值表", sql: migration001SQL},
@@ -36,4 +39,5 @@ var migrations = []migration{
 	{version: 4, description: "认领租约表 leases", sql: migration004SQL},
 	{version: 5, description: "工单同步基线（保护本地已改字段）", sql: migration005SQL},
 	{version: 6, description: "运行事件表 run_events（租约回收最小落库）", sql: migration006SQL},
+	{version: 7, description: "项目实体：projects + project_repos（#175）", sql: migration007SQL},
 }

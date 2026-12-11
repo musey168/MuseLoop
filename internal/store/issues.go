@@ -116,6 +116,13 @@ func (s *Store) UpsertIssue(ctx context.Context, in IssueInput) (string, error) 
 		scanErr := row.Scan(&curProject, &curWorkType)
 
 		projectID := strings.TrimSpace(in.ProjectID)
+		if projectID == "" {
+			resolved, err := projectByRepoQuery(ctx, tx, in.Ticket.RepoURL)
+			if err != nil {
+				return err
+			}
+			projectID = resolved
+		}
 		workType := strings.TrimSpace(in.WorkType)
 		if errors.Is(scanErr, sql.ErrNoRows) {
 			if workType == "" {

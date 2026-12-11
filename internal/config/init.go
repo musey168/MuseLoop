@@ -29,8 +29,9 @@ codex:
   # codex 可执行文件路径；已加入 PATH 就写 codex
   path: codex
 
-# 项目注册表：项目 id -> 项目配置文件路径（多仓库项目用）
-# 单仓库项目默认读仓库根的 museloop.yaml，无需在此登记
+# 项目注册表：项目 id -> 项目配置文件路径（也可以填仓库目录，自动读其 museloop.yaml）
+# 多仓库项目：指向用户层项目目录下的项目配置文件
+# 单仓库项目：指向该仓库目录即可，默认读仓库根的 museloop.yaml
 projects: {}
 
 # 凭据不写进本文件，只写来源，例如：
@@ -67,6 +68,20 @@ const repoSkeleton = `# museloop 仓库层配置：这个项目怎么跑
 
 # 人工门：需要人介入的节点
 # gates: []
+
+# —— 项目层字段（单仓库项目就写在本文件；多仓库项目写用户层项目文件）——
+# name: 项目显示名（可改，不影响工单/成本里的项目标识）
+# description: 一句话说明
+# default_repo: ~/Desktop/museloop
+# workflow: default
+# max_concurrent: 2          # 项目级并发上限，0 表示只受全局与资源约束
+# workspace_root: ~/Desktop/mwt-museloop
+# budget:
+#   daily_usd: 10
+#   monthly_usd: 200
+#   daily_tokens: 2000000
+#   monthly_tokens: 40000000
+#   warn_percent: 80
 `
 
 // WriteSkeletons 生成用户层与仓库层两份配置骨架。已存在的文件不覆盖。
