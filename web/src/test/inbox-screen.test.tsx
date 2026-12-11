@@ -58,7 +58,7 @@ describe('InboxScreen', () => {
     const onOpenAgent = vi.fn()
     render(<InboxScreen onOpenAgent={onOpenAgent} />)
     await settle()
-    fireEvent.click(screen.getByRole('button', { name: 'reviewer in alpha: 2 pending messages' }))
+    fireEvent.click(screen.getByRole('button', { name: 'reviewer in alpha：2 条待处理消息' }))
     expect(onOpenAgent).toHaveBeenCalledWith('rev1')
   })
 
@@ -69,7 +69,7 @@ describe('InboxScreen', () => {
     })
     render(<InboxScreen onOpenAgent={() => {}} />)
     await settle()
-    expect(screen.getByRole('button', { name: 'developer in alpha: 1 pending message' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'developer 用时 alpha：1 pending message' })).toBeInTheDocument()
     expect(screen.getByText(/Could not read 1 session/)).toBeInTheDocument()
   })
 
@@ -100,22 +100,22 @@ describe('InboxScreen', () => {
     })
     render(<InboxScreen onOpenAgent={() => {}} />)
     await settle()
-    expect(screen.getByRole('button', { name: 'reviewer in alpha: 2 pending messages' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'reviewer in alpha：2 条待处理消息' })).toBeInTheDocument()
 
     refreshing = true
     await act(async () => { useStore.setState({ sessions: [
       { id: 'alpha', name: 'alpha', status: 'active' },
       { id: 'beta', name: 'beta', status: 'active' },
     ] }) })
-    expect(screen.getByRole('button', { name: 'reviewer in alpha: 2 pending messages' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'reviewer in alpha：2 条待处理消息' })).toBeInTheDocument()
     expect(screen.queryByText('加载中…')).not.toBeInTheDocument()
 
     await act(async () => {
       resolveAlpha(detail('alpha', []))
       resolveBeta(detail('beta', [terminal('beta', 'new', 'developer', 1)]))
     })
-    expect(screen.queryByRole('button', { name: 'reviewer in alpha: 2 pending messages' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'developer in beta: 1 pending message' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'reviewer in alpha：2 条待处理消息' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'developer 用时 beta：1 pending message' })).toBeInTheDocument()
   })
 
   it('backs off after a partial read failure', async () => {
@@ -143,7 +143,7 @@ describe('InboxScreen', () => {
     await settle()
     expect(screen.getByText('读取智能体失败，稍后会自动重试。')).toBeInTheDocument()
     expect(screen.queryByText(/showing the rest/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('list', { name: 'Agent inboxes' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: '智能体收件箱' })).not.toBeInTheDocument()
   })
 
   it('does not show a false empty state when sessions arrive after mount', async () => {
@@ -155,9 +155,9 @@ describe('InboxScreen', () => {
     await act(async () => { useStore.setState({ sessions: [{ id: 'alpha', name: 'alpha', status: 'active' }], connected: true }) })
     await settle()
     expect(screen.getByText('加载中…')).toBeInTheDocument()
-    expect(screen.queryByText('No agents are running.')).not.toBeInTheDocument()
+    expect(screen.queryByText('当前没有运行中的智能体。')).not.toBeInTheDocument()
     await act(async () => { resolveDetail(detail('alpha', [terminal('alpha', 'dev1', 'developer', 1)])) })
-    expect(screen.getByRole('button', { name: 'developer in alpha: 1 pending message' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'developer 用时 alpha：1 pending message' })).toBeInTheDocument()
   })
 
   it('says so when there are no agents', async () => {
@@ -165,7 +165,7 @@ describe('InboxScreen', () => {
     const spy = vi.spyOn(api, 'getSession')
     render(<InboxScreen onOpenAgent={() => {}} />)
     await settle()
-    expect(screen.getByText('No agents are running.')).toBeInTheDocument()
+    expect(screen.getByText('当前没有运行中的智能体。')).toBeInTheDocument()
     expect(spy).not.toHaveBeenCalled()
   })
 
@@ -186,11 +186,11 @@ describe('InboxScreen', () => {
     const firstFetch = useStore.getState().fetchSessions()
     expect(screen.getByText('加载中…')).toBeInTheDocument()
     await act(async () => { rejectList(new Error('offline')); await firstFetch })
-    expect(screen.getByText('Could not load agents. It will try again.')).toBeInTheDocument()
+    expect(screen.getByText('加载智能体失败，稍后会自动重试。')).toBeInTheDocument()
     expect(screen.queryByText('加载中…')).not.toBeInTheDocument()
     await act(async () => { await useStore.getState().fetchSessions() })
     await settle()
-    expect(screen.getByRole('button', { name: 'developer in alpha: 1 pending message' })).toBeInTheDocument()
-    expect(screen.queryByText('Could not load agents. It will try again.')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'developer 用时 alpha：1 pending message' })).toBeInTheDocument()
+    expect(screen.queryByText('加载智能体失败，稍后会自动重试。')).not.toBeInTheDocument()
   })
 })

@@ -58,21 +58,21 @@ describe('FleetStatusCard', () => {
     vi.spyOn(api, 'getFleetStatus').mockResolvedValue({ broker: 'http://127.0.0.1:9890', live: 3, cleanup_pending: 1, states: { leased: 3 } })
     render(<FleetStatusCard />)
     expect(await screen.findByText('3')).toBeTruthy()
-    expect(screen.getByText('leased: 3')).toBeTruthy()
+    expect(screen.getByText('leased：3')).toBeTruthy()
   })
 
   it('says the fleet is not reachable on 503', async () => {
     vi.spyOn(api, 'getFleetStatus').mockRejectedValue(Object.assign(new Error('503'), { status: 503, detail: 'No fleet configured' }))
     render(<FleetStatusCard />)
     expect(await screen.findByText('集群不可达')).toBeTruthy()
-    expect(screen.getByText('No fleet configured')).toBeTruthy()
+    expect(screen.getByText('集群不可达')).toBeTruthy()
   })
 
   it('hides itself when the first read is a 404 (older server)', async () => {
     const spy = vi.spyOn(api, 'getFleetStatus').mockRejectedValue(Object.assign(new Error('404'), { status: 404 }))
     const { container } = render(<FleetStatusCard />)
     await waitFor(() => expect(spy).toHaveBeenCalled())
-    await waitFor(() => expect(container.querySelector('[aria-label="集群状态"]')).toBeNull())
+    await waitFor(() => expect(container.querySelector('[aria-label="Fleet status"]')).toBeNull())
   })
 })
 
@@ -88,7 +88,7 @@ describe('FleetWorkers', () => {
   it('stops polling workers while Home is suspended', async () => {
     const list = vi.spyOn(api, 'listFleetWorkers').mockResolvedValue({ broker: 'b', workers: [] })
     const { rerender } = render(<FleetWorkers suspended />)
-    fireEvent.click(screen.getByRole('button', { name: /Fleet workers/ }))
+    fireEvent.click(screen.getByRole('button', { name: /集群工作节点/ }))
     expect(list).not.toHaveBeenCalled()
     rerender(<FleetWorkers suspended={false} />)
     await waitFor(() => expect(list).toHaveBeenCalledTimes(1))
@@ -115,8 +115,8 @@ describe('FleetWorkers', () => {
       last_output: '\x1b[32mall tests pass\x1b[0m',
     })
     render(<FleetWorkers />)
-    fireEvent.click(screen.getByRole('button', { name: /Fleet workers/ }))
-    expect(await screen.findByText('a1b2c3d4')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /集群工作节点/ }))
+    expect(await screen.findByText('详情')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '详情' }))
     await waitFor(() => expect(detail).toHaveBeenCalledWith('a1b2c3d4'))
     expect(await screen.findByText('all tests pass')).toBeInTheDocument()
@@ -128,7 +128,7 @@ describe('FleetWorkers', () => {
       .mockRejectedValueOnce(Object.assign(new Error('503'), { status: 503, detail: 'No fleet configured.' }))
       .mockResolvedValue({ broker: 'b', workers: [] })
     render(<FleetWorkers />)
-    fireEvent.click(screen.getByRole('button', { name: /Fleet workers/ }))
+    fireEvent.click(screen.getByRole('button', { name: /集群工作节点/ }))
     expect(await screen.findByText(/No fleet reachable: No fleet configured\./)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('checkbox'))
     await waitFor(() => expect(list).toHaveBeenLastCalledWith(true))

@@ -45,7 +45,7 @@ describe('ValidationFindings — truncation contract rendering (stage 5)', () =>
     expect(markers).toHaveLength(1)
     const items = within(list).getAllByRole('listitem')
     expect(items[items.length - 1]).toHaveTextContent(OMISSION_MESSAGE)
-    expect(within(list).getByText('list truncated')).toBeInTheDocument()
+    expect(within(list).getByText('列表已截断')).toBeInTheDocument()
   })
 
   it('an error-severity marker is flagged as hiding errors', () => {
@@ -103,12 +103,12 @@ describe('editor save — errors block, warnings allow (stage 5)', () => {
 
   async function openEditorAndSave(mock: ReturnType<typeof vi.fn>) {
     render(<ProfileEditorModal open={true} mode="edit" name="local-agent" onClose={() => {}} onSaved={() => {}} />)
-    await screen.findByRole('textbox', { name: /profile source/i })
+    await screen.findByRole('textbox', { name: /配置档案来源/i })
     // The Params section reads the loaded text through validate. Let that read
     // settle and forget it, so the counts below are the save's own calls.
-    await waitFor(() => expect(screen.getByTestId('params-status')).not.toHaveTextContent('Reading'))
+    await waitFor(() => expect(screen.getByTestId('params-status')).not.toHaveTextContent('正在从文本中读取 params…'))
     mock.mockClear()
-    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    fireEvent.click(screen.getByRole('button', { name: /保存修改/i }))
     await act(async () => {})
     return mock
   }
@@ -167,12 +167,12 @@ describe('editor save — errors block, warnings allow (stage 5)', () => {
     })
     vi.stubGlobal('fetch', mock)
     render(<ProfileEditorModal open={true} mode="clone" name="local-agent" onClose={() => {}} onSaved={() => {}} />)
-    await screen.findByRole('textbox', { name: /profile source/i })
+    await screen.findByRole('textbox', { name: /配置档案来源/i })
     // Forget the Params section's read of the loaded text: the call checked
     // below is the one the save sends.
-    await waitFor(() => expect(screen.getByTestId('params-status')).not.toHaveTextContent('Reading'))
+    await waitFor(() => expect(screen.getByTestId('params-status')).not.toHaveTextContent('正在从文本中读取 params…'))
     mock.mockClear()
-    fireEvent.click(screen.getByRole('button', { name: /create copy/i }))
+    fireEvent.click(screen.getByRole('button', { name: /创建副本/i }))
     await act(async () => {})
 
     const validate = mock.mock.calls.find(([u]) => String(u).includes('/validate'))

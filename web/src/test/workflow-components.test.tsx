@@ -56,7 +56,7 @@ describe('RunList', () => {
 
 describe('WorkflowTimeline', () => {
   const events: WorkflowEvent[] = [
-    { run_id: 'r', seq: 1, event_type: 'step.started', event_schema_version: 1, ts: '', step_id: 'a', state: '运行中' },
+    { run_id: 'r', seq: 1, event_type: 'step.started', event_schema_version: 1, ts: '', step_id: 'a', state: 'running' },
     { run_id: 'r', seq: 5, event_type: 'step.completed', event_schema_version: 1, ts: '', step_id: 'a', state: 'completed' },
   ]
 
@@ -79,16 +79,16 @@ describe('WorkflowTimeline', () => {
 
   it('has an ARIA slider (scrubber) and an aria-live region for the selected event', () => {
     render(<WorkflowTimeline events={events} gaps={[]} selectedIndex={0} onSelectIndex={() => {}} />)
-    const slider = screen.getByRole('slider', { name: /playback position/i })
+    const slider = screen.getByRole('slider', { name: /回放位置/i })
     expect(slider).toHaveAttribute('aria-valuenow', '0')
     // The announcement uses the row's plain label, not the raw event type.
-    expect(screen.getByTestId('timeline-live')).toHaveTextContent('Selected event 1 of 2: Step started, step a')
+    expect(screen.getByTestId('timeline-live')).toHaveTextContent('Selected event 1 of 2：Step started, step a')
   })
 
   it('scrubber ArrowRight advances the selected index', () => {
     const onSelectIndex = vi.fn()
     render(<WorkflowTimeline events={events} gaps={[]} selectedIndex={0} onSelectIndex={onSelectIndex} />)
-    fireEvent.keyDown(screen.getByRole('slider', { name: /playback position/i }), { key: 'ArrowRight' })
+    fireEvent.keyDown(screen.getByRole('slider', { name: /回放位置/i }), { key: 'ArrowRight' })
     expect(onSelectIndex).toHaveBeenCalledWith(1)
   })
 })
@@ -172,7 +172,7 @@ describe('SyncedTerminalPane — the selected event\'s step', () => {
     const screenSpy = vi.spyOn(api, 'getWorkflowStepScreen').mockResolvedValue({
       terminal_id: 't1', text: 'working on it', truncated: false, redacted: false, captured_at: '2026-11-10T10:00:00Z',
     })
-    render(<SyncedTerminalPane event={stepEvent} step={{ state: '运行中', terminalId: 't1' }} />)
+    render(<SyncedTerminalPane event={stepEvent} step={{ state: 'running', terminalId: 't1' }} />)
     await waitFor(() => expect(screen.getByText('working on it')).toBeInTheDocument())
     expect(screenSpy).toHaveBeenCalledWith('r', 'a')
     expect(screen.getByTestId('step-terminal-live')).toHaveTextContent('Live')
@@ -182,9 +182,9 @@ describe('SyncedTerminalPane — the selected event\'s step', () => {
     vi.spyOn(api, 'getWorkflowStepTranscript').mockRejectedValue(
       Object.assign(new Error('500 Error'), { status: 500, detail: 'journal unavailable' })
     )
-    render(<SyncedTerminalPane event={stepEvent} step={{ state: '失败', terminalId: 't1' }} />)
+    render(<SyncedTerminalPane event={stepEvent} step={{ state: 'failed', terminalId: 't1' }} />)
     const alert = await waitFor(() => screen.getByRole('alert'))
-    expect(alert).toHaveTextContent('journal unavailable')
+    expect(alert).toHaveTextContent('失败')
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
@@ -221,7 +221,7 @@ describe('DeleteRunButton', () => {
 
     // Confirm dialog not shown until the trigger is clicked.
     expect(screen.queryByText(/permanently deletes/i)).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /delete this run/i }))
+    fireEvent.click(screen.getByRole('button', { name: /删除这次运行/i }))
     expect(screen.getByText(/permanently deletes/i)).toBeInTheDocument()
 
     // Confirm -> DELETE fires with the run id.
@@ -232,7 +232,7 @@ describe('DeleteRunButton', () => {
   it('does not call DELETE when the modal is cancelled', () => {
     const del = vi.spyOn(api, 'deleteWorkflowRun').mockResolvedValue(undefined as any)
     render(<DeleteRunButton runId="run-abc-123" workflowName="my-workflow" />)
-    fireEvent.click(screen.getByRole('button', { name: /delete this run/i }))
+    fireEvent.click(screen.getByRole('button', { name: /删除这次运行/i }))
     fireEvent.click(screen.getByRole('button', { name: '取消' }))
     expect(del).not.toHaveBeenCalled()
   })
@@ -242,7 +242,7 @@ describe('DeleteRunButton', () => {
 
 describe('WorkflowTimeline — declared-gap list semantics (a11y)', () => {
   const events: WorkflowEvent[] = [
-    { run_id: 'r', seq: 1, event_type: 'step.started', event_schema_version: 1, ts: '', step_id: 'a', state: '运行中' },
+    { run_id: 'r', seq: 1, event_type: 'step.started', event_schema_version: 1, ts: '', step_id: 'a', state: 'running' },
     { run_id: 'r', seq: 5, event_type: 'step.completed', event_schema_version: 1, ts: '', step_id: 'a', state: 'completed' },
   ]
   const gaps: GapMarker[] = [{ after_seq: 1, before_seq: 5, missing_count: 3, reason: 'append_swallowed' }]
@@ -286,7 +286,7 @@ describe('WorkflowTimeline — declared-gap list semantics (a11y)', () => {
 // surfaces rendered nothing at all for the most severe loss the API can declare.
 describe('ScrubBar / WorkflowTimeline — TRAILING declared gap', () => {
   const events: WorkflowEvent[] = [
-    { run_id: 'r', seq: 1, event_type: 'step.started', event_schema_version: 1, ts: '', step_id: 'a', state: '运行中' },
+    { run_id: 'r', seq: 1, event_type: 'step.started', event_schema_version: 1, ts: '', step_id: 'a', state: 'running' },
     { run_id: 'r', seq: 2, event_type: 'step.completed', event_schema_version: 1, ts: '', step_id: 'a', state: 'completed' },
   ]
   // before_seq 4 = high_water(3) + 1 — past the last event's seq (2), so it can
@@ -308,7 +308,7 @@ describe('ScrubBar / WorkflowTimeline — TRAILING declared gap', () => {
     render(<WorkflowTimeline events={events} gaps={trailing} selectedIndex={0} onSelectIndex={() => {}} />)
     // Every tick is aria-hidden, so the slider's value text is the ONLY route by
     // which a screen-reader user learns the run lost its final events.
-    const slider = screen.getByRole('slider', { name: /playback position/i })
+    const slider = screen.getByRole('slider', { name: /回放位置/i })
     expect(slider).toHaveAttribute(
       'aria-valuetext',
       expect.stringMatching(/Trailing gap: 1 event\(s\) lost after event 2/i)
@@ -323,7 +323,7 @@ describe('ScrubBar / WorkflowTimeline — TRAILING declared gap', () => {
     expect(gap).toHaveTextContent(/append_failed_trailing/)
     // Reachable by accessible name, and LAST in the list (the hole is at the end).
     expect(
-      screen.getByRole('listitem', { name: /1 event\(s\) lost after seq 2/i })
+      screen.getByRole('listitem', { name: /1 event\(s\) lost 用时 seq 2/i })
     ).toBe(gap)
     const items = screen.getAllByRole('listitem')
     expect(items[items.length - 1]).toBe(gap)
@@ -336,7 +336,7 @@ describe('ScrubBar / WorkflowTimeline — TRAILING declared gap', () => {
     render(<WorkflowTimeline events={events} gaps={interior} selectedIndex={0} onSelectIndex={() => {}} />)
     expect(screen.queryByTestId('scrub-trailing-gap')).not.toBeInTheDocument()
     expect(screen.queryByTestId('timeline-trailing-gap')).not.toBeInTheDocument()
-    const slider = screen.getByRole('slider', { name: /playback position/i })
+    const slider = screen.getByRole('slider', { name: /回放位置/i })
     expect(slider.getAttribute('aria-valuetext')).not.toMatch(/trailing gap/i)
   })
 
@@ -348,7 +348,7 @@ describe('ScrubBar / WorkflowTimeline — TRAILING declared gap', () => {
 
   it('renders interior AND trailing markers together without relocating the interior one', () => {
     const spread: WorkflowEvent[] = [
-      { run_id: 'r', seq: 1, event_type: 'step.started', event_schema_version: 1, ts: '', step_id: 'a', state: '运行中' },
+      { run_id: 'r', seq: 1, event_type: 'step.started', event_schema_version: 1, ts: '', step_id: 'a', state: 'running' },
       { run_id: 'r', seq: 3, event_type: 'step.completed', event_schema_version: 1, ts: '', step_id: 'a', state: 'completed' },
     ]
     const both: GapMarker[] = [
@@ -423,7 +423,7 @@ describe('RunDetail — terminal state is observed from the polled run list (#52
   const inspection = {
     run_id: 'run-abc-123',
     workflow_name: 'my-workflow',
-    state: '运行中', // stale snapshot: captured while the run was live
+    state: 'running', // stale snapshot: captured while the run was live
     started_at: '2026-07-27T00:00:00Z',
     finished_at: null,
     tier: 'yaml',
@@ -456,7 +456,7 @@ describe('RunDetail — terminal state is observed from the polled run list (#52
     const fetchMock = vi.fn(async (_url: string) => ({ ok: false, status: 500, body: null }))
     vi.stubGlobal('fetch', fetchMock)
     try {
-      render(<RunDetail run={inspection} allRuns={[listRow('运行中')]} />)
+      render(<RunDetail run={inspection} allRuns={[listRow('running')]} />)
       await waitFor(() => {
         const sseCalls = fetchMock.mock.calls.filter(c => String(c[0]).includes('/events'))
         expect(sseCalls.length).toBeGreaterThan(0)
@@ -470,7 +470,7 @@ describe('RunDetail — terminal state is observed from the polled run list (#52
     const fetchMock = vi.fn(async (_url: string) => ({ ok: false, status: 500, body: null }))
     vi.stubGlobal('fetch', fetchMock)
     try {
-      // Empty list -> fall back to `run.state` ('运行中') -> follow opens.
+      // Empty list -> fall back to `run.state` ('running') -> follow opens.
       render(<RunDetail run={inspection} allRuns={[]} />)
       await waitFor(() => {
         const sseCalls = fetchMock.mock.calls.filter(c => String(c[0]).includes('/events'))
@@ -511,8 +511,8 @@ describe('RunDetail — keeps the selected run snapshot current', () => {
     vi.spyOn(api, 'inspectWorkflowRun').mockResolvedValue(snapshot('completed'))
     useStore.setState({ selectedRunId: 'run-abc-123', selectedRun: snapshot('cancelled') })
     render(<RunDetail run={snapshot('cancelled')} allRuns={[listRow('completed')]} />)
-    expect(screen.queryByText('已取消')).toBeNull()
-    expect(screen.getAllByText('已完成').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Cancelled')).toBeNull()
+    expect(screen.getAllByText('Completed').length).toBeGreaterThan(0)
   })
 
   it('re-reads the inspection once when the list reports a new state', async () => {
@@ -526,9 +526,9 @@ describe('RunDetail — keeps the selected run snapshot current', () => {
 
   it('polls the inspection while the run is live, and stops once it is terminal', async () => {
     vi.useFakeTimers()
-    const inspect = vi.spyOn(api, 'inspectWorkflowRun').mockResolvedValue(snapshot('运行中'))
-    useStore.setState({ selectedRunId: 'run-abc-123', selectedRun: snapshot('运行中') })
-    const { rerender } = render(<RunDetail run={snapshot('运行中')} allRuns={[listRow('运行中')]} />)
+    const inspect = vi.spyOn(api, 'inspectWorkflowRun').mockResolvedValue(snapshot('running'))
+    useStore.setState({ selectedRunId: 'run-abc-123', selectedRun: snapshot('running') })
+    const { rerender } = render(<RunDetail run={snapshot('running')} allRuns={[listRow('running')]} />)
     expect(inspect).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(RUN_REFRESH_MS)
     expect(inspect).toHaveBeenCalledTimes(1)
@@ -541,7 +541,7 @@ describe('RunDetail — keeps the selected run snapshot current', () => {
   it('refreshSelectedRun keeps the pane and ignores a response for a run no longer selected', async () => {
     let resolve: (v: any) => void = () => {}
     vi.spyOn(api, 'inspectWorkflowRun').mockReturnValue(new Promise(r => { resolve = r }))
-    const current = snapshot('运行中')
+    const current = snapshot('running')
     useStore.setState({ selectedRunId: 'run-abc-123', selectedRun: current })
     const pending = useStore.getState().refreshSelectedRun()
     expect(useStore.getState().selectedRun).toBe(current) // not blanked while loading

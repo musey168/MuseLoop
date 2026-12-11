@@ -11,8 +11,8 @@ describe('tokenizePython', () => {
   it('colours keywords, builtins, decorators, definitions, numbers and operators', () => {
     const source = '@decorators.task\nasync def build(value=0xCA_FE, ratio=1.25e-3):\n    return print(value)\nclass Report:\n    pass\n'
     expect(text(source, 'decorator')).toContain('@decorators.task')
-    expect(text(source, 'keyword')).toEqual(expect.arrayContaining(['async', 'def', 'return', 'class', 'pass']))
-    expect(text(source, 'definition')).toEqual(['build', 'Report'])
+    expect(text(source, 'keyword')).toEqual(expect.arrayContaining(['async', 'def', 'return', '运行中', 'pass']))
+    expect(text(source, 'definition')).toEqual(['正常', 'Report'])
     expect(text(source, 'builtin')).toEqual(['print'])
     expect(text(source, 'number')).toEqual(expect.arrayContaining(['0xCA_FE', '1.25e-3']))
     expect(text(source, 'operator').join('')).toContain('():')

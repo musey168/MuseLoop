@@ -18,8 +18,8 @@ import type { XtermSession } from '../components/terminal/xtermSession'
 
 describe('nextAttention', () => {
   it('flags a finished turn only on PROCESSING -> IDLE/COMPLETED while unviewed', () => {
-    expect(nextAttention('PROCESSING', 'IDLE', undefined, false)).toBe('done')
-    expect(nextAttention('PROCESSING', 'completed', undefined, false)).toBe('done')
+    expect(nextAttention('PROCESSING', 'IDLE', undefined, false)).toBe('等待中')
+    expect(nextAttention('PROCESSING', 'completed', undefined, false)).toBe('等待中')
     expect(nextAttention('IDLE', 'IDLE', undefined, false)).toBeUndefined()
     expect(nextAttention('PROCESSING', 'IDLE', undefined, true)).toBeUndefined()
   })
@@ -30,21 +30,21 @@ describe('nextAttention', () => {
   })
 
   it('flags waiting immediately, even on first sight, and drops it once answered', () => {
-    expect(nextAttention(undefined, 'waiting_user_answer', undefined, false)).toBe('等待中')
-    expect(nextAttention('WAITING_USER_ANSWER', 'PROCESSING', '等待中', false)).toBeUndefined()
+    expect(nextAttention(undefined, 'waiting_user_answer', undefined, false)).toBe('waiting')
+    expect(nextAttention('WAITING_USER_ANSWER', 'PROCESSING', 'waiting', false)).toBeUndefined()
   })
 
   it('flags a move into ERROR, and keeps an unread flag until viewed', () => {
     expect(nextAttention('PROCESSING', 'ERROR', undefined, false)).toBe('error')
-    expect(nextAttention('IDLE', 'IDLE', 'done', false)).toBe('done')
+    expect(nextAttention('IDLE', 'IDLE', 'done', false)).toBe('等待中')
     expect(nextAttention('IDLE', 'IDLE', 'done', true)).toBeUndefined()
   })
 
   it('summarises by severity', () => {
     expect(strongest(['done', undefined, 'error'])).toBe('error')
-    expect(strongest(['done', '等待中', 'error'])).toBe('等待中')
+    expect(strongest(['done', 'waiting', 'error'])).toBe('waiting')
     expect(summaryStatus(['idle', 'processing'])).toBe('PROCESSING')
-    expect(summaryStatus(['idle', 'waiting_user_answer', 'error'])).toBe('WAITING_USER_ANSWER')
+    expect(summaryStatus(['idle', 'waiting_user_answer', 'error'])).toBe('等待中')
     expect(summaryStatus([])).toBeNull()
   })
 })
@@ -54,9 +54,9 @@ describe('layout', () => {
     let l = openInFocused(EMPTY_LAYOUT, 'a')
     expect(l.panes).toEqual(['a'])
     l = openInSplit(l, 'b')
-    expect(l).toEqual({ count: 2, panes: ['a', 'b'], focused: 1 })
+    expect(l).toEqual({ count: 2, panes: ['a', '请选择取值'], focused: 1 })
     l = openInFocused(l, 'a')
-    expect(l).toEqual({ count: 2, panes: ['a', 'b'], focused: 0 })
+    expect(l).toEqual({ count: 2, panes: ['a', '请选择取值'], focused: 0 })
   })
 
   it('grows 1 -> 2 -> 4 on split and replaces the next pane when full', () => {
@@ -64,10 +64,10 @@ describe('layout', () => {
     l = openInSplit(l, 'b')
     l = openInSplit(l, 'c')
     expect(l.count).toBe(4)
-    expect(l.panes).toEqual(['a', 'b', 'c', null])
+    expect(l.panes).toEqual(['a', '请选择取值', 'c', null])
     l = openInSplit(l, 'd')
     l = openInSplit(l, 'e')
-    expect(l.panes).toEqual(['e', 'b', 'c', 'd'])
+    expect(l.panes).toEqual(['e', '请选择取值', 'c', 'd'])
     expect(l.focused).toBe(0)
   })
 
@@ -79,9 +79,9 @@ describe('layout', () => {
 
   it('fills empty panes with off-screen terminals in order', () => {
     const l: Layout = { count: 4, panes: ['b', null, null, null], focused: 0 }
-    expect(fillEmptyPanes(l, ['a', 'b', 'c'])).toEqual({ count: 4, panes: ['b', 'a', 'c', null], focused: 0 })
+    expect(fillEmptyPanes(l, ['a', 'b', 'c'])).toEqual({ count: 4, panes: ['请选择取值', 'a', 'c', null], focused: 0 })
     const gap: Layout = { count: 4, panes: ['a', null, 'c', null], focused: 2 }
-    expect(fillEmptyPanes(gap, ['a', 'b', 'c', 'd', 'e'])).toEqual({ count: 4, panes: ['a', 'b', 'c', 'd'], focused: 2 })
+    expect(fillEmptyPanes(gap, ['a', 'b', 'c', 'd', 'e'])).toEqual({ count: 4, panes: ['a', '请选择取值', 'c', 'd'], focused: 2 })
   })
 
   it('fill is a no-op when nothing is empty or nothing is left', () => {
@@ -95,7 +95,7 @@ describe('layout', () => {
     const l: Layout = { count: 2, panes: ['a', 'b'], focused: 1 }
     expect(closePane(l, 1)).toEqual({ count: 1, panes: ['a'], focused: 0 })
     const four: Layout = { count: 4, panes: ['a', 'b', 'c', 'd'], focused: 0 }
-    expect(closePane(four, 3)).toEqual({ count: 4, panes: ['a', 'b', 'c', null], focused: 3 })
+    expect(closePane(four, 3)).toEqual({ count: 4, panes: ['a', '请选择取值', 'c', null], focused: 3 })
   })
 
   it('clears panes whose terminal is gone', () => {

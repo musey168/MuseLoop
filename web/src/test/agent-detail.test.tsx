@@ -80,9 +80,9 @@ describe('AgentDetail', () => {
     render(<AgentDetail terminalId="review01" onBack={() => {}} />)
     await settle()
     if (ephemeral === true) {
-      expect(screen.getByText('ephemeral')).toBeInTheDocument()
+      expect(screen.getByText('临时')).toBeInTheDocument()
     } else {
-      expect(screen.queryByText('ephemeral')).toBeNull()
+      expect(screen.queryByText('临时')).toBeNull()
     }
   })
   it('names the agent, its session and its status in words', async () => {
@@ -91,7 +91,7 @@ describe('AgentDetail', () => {
     await settle()
     expect(screen.getByRole('heading', { name: 'reviewer' })).toBeInTheDocument()
     expect(screen.getByText(/museloop-demo-alpha/)).toBeInTheDocument()
-    expect(screen.getByText('Awaiting Input')).toBeInTheDocument()
+    expect(screen.getByText('等待输入')).toBeInTheDocument()
   })
 
   it('shows the latest output and an answer bar while the agent waits', async () => {
@@ -146,7 +146,7 @@ describe('AgentDetail', () => {
     const onBack = vi.fn()
     render(<AgentDetail terminalId="review01" onBack={onBack} />)
     await settle()
-    const back = screen.getByRole('button', { name: 'Back' })
+    const back = screen.getByRole('button', { name: '返回' })
     expect(back.className).toMatch(/\bmin-h-11\b/)
     fireEvent.click(back)
     expect(onBack).toHaveBeenCalled()
@@ -156,7 +156,7 @@ describe('AgentDetail', () => {
     vi.spyOn(api, 'getTerminal').mockResolvedValue(terminal())
     render(<AgentDetail terminalId="review01" onBack={() => {}} />)
     await settle()
-    fireEvent.click(screen.getByRole('button', { name: 'Live terminal' }))
+    fireEvent.click(screen.getByRole('button', { name: '实时终端' }))
     expect(screen.getByRole('dialog')).toHaveTextContent('live review01')
     fireEvent.click(screen.getByRole('button', { name: 'close live' }))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -166,7 +166,7 @@ describe('AgentDetail', () => {
     vi.spyOn(api, 'getTerminal').mockRejectedValue(Object.assign(new Error('Terminal not found'), { status: 404 }))
     render(<AgentDetail terminalId="gone0001" onBack={() => {}} />)
     await settle()
-    expect(screen.getByText('Agent not found or no longer running. Go Home to choose an agent.')).toBeInTheDocument()
+    expect(screen.getByText('找不到该智能体，或它已不在运行。返回首页选择智能体。')).toBeInTheDocument()
     expect(screen.queryByTestId('bar')).toBeNull()
   })
 
@@ -174,7 +174,7 @@ describe('AgentDetail', () => {
     vi.spyOn(api, 'getTerminal').mockRejectedValue(Object.assign(new Error('Invalid terminal id'), { status: 422 }))
     render(<AgentDetail terminalId="ZZZZ" onBack={() => {}} />)
     await settle()
-    expect(screen.getByText('Agent not found or no longer running. Go Home to choose an agent.')).toBeInTheDocument()
+    expect(screen.getByText('找不到该智能体，或它已不在运行。返回首页选择智能体。')).toBeInTheDocument()
   })
 
   it('turns compact when the visible height is short, as with the keyboard open in landscape', async () => {
@@ -207,7 +207,7 @@ describe('AgentDetail', () => {
     vi.spyOn(api, 'getTerminal').mockResolvedValue(terminal())
     render(<AgentDetail terminalId="review01" onBack={() => {}} />)
     await settle()
-    const screenEl = screen.getByRole('region', { name: 'Agent reviewer' })
+    const screenEl = screen.getByRole('region', { name: '智能体 reviewer' })
     expect(screenEl.style.height).toBe('844px')
     act(() => { vv.height = 420; vv.dispatchEvent(new Event('resize')) })
     expect(screenEl.style.height).toBe('420px')

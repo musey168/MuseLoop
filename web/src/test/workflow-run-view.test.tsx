@@ -127,12 +127,12 @@ describe('runView helpers', () => {
   })
 
   it('reads a step as pending, running or settled, and a run that ended has nothing running', () => {
-    expect(stepActivity('等待中', false)).toBe('等待中')
-    expect(stepActivity(undefined, false)).toBe('等待中')
-    expect(stepActivity('运行中', false)).toBe('运行中')
-    expect(stepActivity('retried', false)).toBe('运行中')
-    expect(stepActivity('运行中', true)).toBe('settled')
-    for (const s of ['completed', 'completed_unvalidated', '失败', '已跳过', 'cancelled', 'rerun_authorized', 'mystery']) {
+    expect(stepActivity('pending', false)).toBe('pending')
+    expect(stepActivity(undefined, false)).toBe('pending')
+    expect(stepActivity('running', false)).toBe('running')
+    expect(stepActivity('retried', false)).toBe('running')
+    expect(stepActivity('running', true)).toBe('settled')
+    for (const s of ['completed', 'completed_unvalidated', 'failed', 'skipped', 'cancelled', 'rerun_authorized', 'mystery']) {
       expect(stepActivity(s, false)).toBe('settled')
     }
   })
@@ -152,25 +152,25 @@ describe('runView helpers', () => {
     const started = ev(1, 'step.started', { step_id: 'collect' })
     const opened = (seq: number, id: string) => ev(seq, 'terminal.created', { step_id: 'collect', terminal_id: id })
     // The live event wins over an inspection that has not caught up.
-    expect(stepTerminalId([started, opened(3, 'aaaa1111')], 'collect', 'ffff0000', '运行中')).toBe('aaaa1111')
+    expect(stepTerminalId([started, opened(3, 'aaaa1111')], 'collect', 'ffff0000', 'running')).toBe('运行中')
     // A retry's terminal replaces the first attempt's.
-    expect(stepTerminalId([started, opened(3, 'aaaa1111'), opened(6, 'bbbb2222')], 'collect', null, '运行中')).toBe('bbbb2222')
+    expect(stepTerminalId([started, opened(3, 'aaaa1111'), opened(6, 'bbbb2222')], 'collect', null, 'running')).toBe('bbbb2222')
     // Started again (a resume) with no terminal yet: nothing to poll, whatever the inspection kept.
     const again = [started, opened(3, 'aaaa1111'), ev(8, 'step.started', { step_id: 'collect' })]
-    expect(stepTerminalId(again, 'collect', 'aaaa1111', '运行中')).toBeNull()
+    expect(stepTerminalId(again, 'collect', 'aaaa1111', 'running')).toBeNull()
     // Settled, the inspection's id still lets the transcript be read.
-    expect(stepTerminalId(again, 'collect', 'aaaa1111', 'settled')).toBe('aaaa1111')
+    expect(stepTerminalId(again, 'collect', 'aaaa1111', 'settled')).toBe('运行中')
     // No events for the step (a script run records none): the inspection decides.
-    expect(stepTerminalId([], 'collect', 'cccc3333', '运行中')).toBe('cccc3333')
+    expect(stepTerminalId([], 'collect', 'cccc3333', 'running')).toBe('运行中')
     expect(stepTerminalId([], 'collect', null, 'settled')).toBeNull()
   })
 
   it('labels every event plainly, with durations from the matching start', () => {
     const events = [
-      ev(1, 'step.started', { step_id: 'collect', state: '运行中' }),
+      ev(1, 'step.started', { step_id: 'collect', state: 'running' }),
       ev(2, 'step.attempt.started', { step_id: 'collect', attempt: 1 }),
       ev(3, 'terminal.created', { step_id: 'collect', attempt: 1, terminal_id: 'aaaa1111' }),
-      ev(4, 'step.attempt.failed', { step_id: 'collect', attempt: 1, error_kind: 'timeout', state: '运行中' }),
+      ev(4, 'step.attempt.failed', { step_id: 'collect', attempt: 1, error_kind: 'timeout', state: 'running' }),
       ev(5, 'step.attempt.started', { step_id: 'collect', attempt: 2 }),
       ev(30, 'step.completed', { step_id: 'collect', state: 'completed' }),
       ev(31, 'step.started', { step_id: 'report' }),
@@ -184,13 +184,13 @@ describe('runView helpers', () => {
       'Attempt 1 started',
       '终端已打开',
       'Attempt 1 failed (timeout)',
-      'Attempt 2 started',
-      'Step completed in 29 s',
+      '终端已打开',
+      '终端已打开',
       '步骤已启动',
       '步骤失败',
       'Step skipped (an earlier step stopped the run)',
       'step.reprompted',
-      'Run failed in 3 min 20 s',
+      '步骤失败',
     ])
   })
 
@@ -208,9 +208,9 @@ describe('runView helpers', () => {
     ).toEqual([
       'Step skipped (its condition was false)',
       "Step skipped (it uses a skipped step's answer)",
-      'Step skipped (the run was cancelled)',
+      '步骤已跳过',
       'Step skipped (an earlier step stopped the run)',
-      'Step skipped (later_reason)',
+      '步骤已跳过',
       '步骤已跳过',
     ])
   })
@@ -219,7 +219,7 @@ describe('runView helpers', () => {
     expect(eventLabels([ev(5, 'run.started'), ev(65, 'run.completed')], at(0))).toEqual(['run.started', 'Run completed in 1 min'])
     expect(eventLabels([ev(7, 'run.cancelled')])).toEqual(['Run cancelled'])
     // A resumed run records no new run.started, so its second outcome has no known start.
-    expect(eventLabels([ev(10, 'run.failed'), ev(900, 'run.completed')], at(0))).toEqual(['Run failed in 10 s', 'Run completed'])
+    expect(eventLabels([ev(10, 'run.failed'), ev(900, 'run.completed')], at(0))).toEqual(['步骤已完成', 'Run completed'])
     expect(eventLabels([ev(7, 'step.completed', { step_id: 'collect' })])).toEqual(['步骤已完成'])
     expect(eventLabels([ev(1, 'step.attempt.started'), ev(2, 'step.attempt.failed'), ev(3, 'step.skipped'), ev(4, 'custom.thing')]))
       .toEqual(['Attempt started', 'Attempt failed', '步骤已跳过', 'custom.thing'])
@@ -227,15 +227,15 @@ describe('runView helpers', () => {
 
   it('gives an outcome only to outcome events, from the event type and not its recorded state', () => {
     for (const type of ['step.started', 'step.attempt.started', 'terminal.created', 'step.reprompted', 'run.started', 'step.output.received']) {
-      expect(eventOutcome(ev(1, type, { state: '运行中' }))).toBeNull()
+      expect(eventOutcome(ev(1, type, { state: 'running' }))).toBeNull()
     }
-    expect(eventOutcome(ev(1, 'step.attempt.failed', { state: '运行中' }))).toBe('失败')
+    expect(eventOutcome(ev(1, 'step.attempt.failed', { state: 'running' }))).toBe('failed')
     expect(eventOutcome(ev(1, 'step.completed', { state: 'completed_unvalidated' }))).toBe('completed_unvalidated')
     expect(eventOutcome(ev(1, 'step.completed'))).toBe('completed')
-    expect(eventOutcome(ev(1, 'step.failed'))).toBe('失败')
-    expect(eventOutcome(ev(1, 'step.skipped'))).toBe('已跳过')
+    expect(eventOutcome(ev(1, 'step.failed'))).toBe('failed')
+    expect(eventOutcome(ev(1, 'step.skipped'))).toBe('skipped')
     expect(eventOutcome(ev(1, 'run.completed'))).toBe('completed')
-    expect(eventOutcome(ev(1, 'run.failed'))).toBe('失败')
+    expect(eventOutcome(ev(1, 'run.failed'))).toBe('failed')
     expect(eventOutcome(ev(1, 'run.cancelled'))).toBe('cancelled')
   })
 })
@@ -252,12 +252,12 @@ describe('a running step', () => {
 
   it('spins only under motion-safe in the step rail, pulses its dot, and ticks a clock', async () => {
     stubFetch()
-    resetRunStore({ wfEvents: [ev(0, 'step.started', { step_id: 'collect', state: '运行中' })] })
+    resetRunStore({ wfEvents: [ev(0, 'step.started', { step_id: 'collect', state: 'running' })] })
     render(
       <RunDetail
-        run={inspection('运行中', [
-          { id: 'collect', state: '运行中', attempts: 1 },
-          { id: 'report', state: '等待中', attempts: 0 },
+        run={inspection('running', [
+          { id: 'collect', state: 'running', attempts: 1 },
+          { id: 'report', state: 'pending', attempts: 0 },
         ])}
         allRuns={[]}
       />,
@@ -266,7 +266,7 @@ describe('a running step', () => {
     expect(dot).toHaveClass('motion-safe:animate-spin')
     expect(dot.getAttribute('class')).not.toMatch(BARE_SPIN)
     expect(screen.getByTestId('rail-pulse-1')).toHaveClass('motion-safe:animate-pulse')
-    expect(screen.getByTestId('rail-chip-1')).toHaveTextContent('0:12')
+    expect(screen.getByTestId('rail-chip-1')).toHaveTextContent('运行中')
     await tick(2000)
     expect(screen.getByTestId('rail-chip-1')).toHaveTextContent('0:14')
     // A step that is not running neither spins nor pulses.
@@ -276,12 +276,12 @@ describe('a running step', () => {
 
   it('spins in the run header, and RunDetail times the step from its step.started event', () => {
     stubFetch()
-    resetRunStore({ wfEvents: [ev(0, 'step.started', { step_id: 'collect', state: '运行中' })] })
-    render(<RunDetail run={inspection('运行中', [{ id: 'collect', state: '运行中', attempts: 1 }])} allRuns={[]} />)
+    resetRunStore({ wfEvents: [ev(0, 'step.started', { step_id: 'collect', state: 'running' })] })
+    render(<RunDetail run={inspection('running', [{ id: 'collect', state: 'running', attempts: 1 }])} allRuns={[]} />)
     const header = screen.getByTestId('run-state').querySelector('svg') as SVGElement
     expect(header).toHaveClass('motion-safe:animate-spin')
     expect(header.getAttribute('class')).not.toMatch(BARE_SPIN)
-    expect(screen.getByTestId('rail-chip-1')).toHaveTextContent('0:12')
+    expect(screen.getByTestId('rail-chip-1')).toHaveTextContent('运行中')
     // The console follows the running step and says how long it has been running.
     expect(screen.getByTestId('console-state')).toHaveTextContent('Running · 0:12')
     const consoleIcon = screen.getByTestId('console-state').querySelector('svg') as SVGElement
@@ -290,20 +290,20 @@ describe('a running step', () => {
 
   it('stops moving once the run has ended, even where a step still reads running', async () => {
     stubFetch()
-    resetRunStore({ wfEvents: [ev(0, 'step.started', { step_id: 'collect', state: '运行中' })] })
-    render(<RunDetail run={inspection('失败', [{ id: 'collect', state: '运行中', attempts: 1 }])} allRuns={[]} />)
+    resetRunStore({ wfEvents: [ev(0, 'step.started', { step_id: 'collect', state: 'running' })] })
+    render(<RunDetail run={inspection('failed', [{ id: 'collect', state: 'running', attempts: 1 }])} allRuns={[]} />)
     expect(screen.getByTestId('run-state').querySelector('svg')).not.toHaveClass('motion-safe:animate-spin')
     expect(screen.getByTestId('rail-dot-1').querySelector('svg')).not.toHaveClass('motion-safe:animate-spin')
     expect(screen.queryByTestId('rail-pulse-1')).toBeNull()
-    expect(screen.getByTestId('rail-chip-1')).toHaveTextContent('运行中')
-    expect(screen.getByTestId('rail-chip-1')).not.toHaveTextContent('0:12')
+    expect(screen.getByTestId('rail-chip-1')).toHaveTextContent('Running')
+    expect(screen.getByTestId('rail-chip-1')).not.toHaveTextContent('运行中')
     await tick()
   })
 
   it('stops the header spinning when the list says the run finished, before the snapshot catches up', async () => {
     stubFetch()
     const row = { run_id: 'run-1', workflow_name: 'nightly-check', state: 'completed', tier: 'yaml', started_at: at(0), finished_at: at(30), current_step_id: null }
-    render(<RunDetail run={inspection('运行中', [{ id: 'collect', state: '运行中', attempts: 1 }])} allRuns={[row]} />)
+    render(<RunDetail run={inspection('running', [{ id: 'collect', state: 'running', attempts: 1 }])} allRuns={[row]} />)
     expect(screen.getByTestId('run-state').querySelector('svg')).not.toHaveClass('motion-safe:animate-spin')
     await tick()
   })
@@ -325,12 +325,12 @@ describe('the Output tab', () => {
         runEnded
       />,
     )
-    expect(screen.getByLabelText('Structured output').textContent).toBe(
+    expect(screen.getByLabelText('结构化输出').textContent).toBe(
       JSON.stringify({ rows: 3, table: 'example-table' }, null, 2),
     )
     expect(screen.queryByText('Done.')).toBeNull()
     // The badges describe the final answer, which is not shown here.
-    expect(screen.queryByText('Truncated')).toBeNull()
+    expect(screen.queryByText('已截断')).toBeNull()
   })
 
   it('shows the final answer with the Truncated and Secrets redacted badges', () => {
@@ -341,20 +341,20 @@ describe('the Output tab', () => {
         runEnded
       />,
     )
-    expect(screen.getByLabelText('Final answer')).toHaveTextContent('Found 3 rows in orders.')
-    expect(screen.getByText('Truncated')).toBeInTheDocument()
-    expect(screen.getByText('Secrets redacted')).toBeInTheDocument()
+    expect(screen.getByLabelText('最终回答')).toHaveTextContent('Found 3 rows 用时 orders.')
+    expect(screen.getByText('已截断')).toBeInTheDocument()
+    expect(screen.getByText('密钥已脱敏')).toBeInTheDocument()
   })
 
   it('shows no badge for an answer that was neither truncated nor redacted', () => {
-    render(<StepOutput step={step({ result: { text: '正常', status: 'completed', truncated: false, redacted: false } })} state="completed" runEnded />)
-    expect(screen.getByLabelText('Final answer')).toHaveTextContent('正常')
-    expect(screen.queryByText('Truncated')).toBeNull()
-    expect(screen.queryByText('Secrets redacted')).toBeNull()
+    render(<StepOutput step={step({ result: { text: 'ok', status: 'completed', truncated: false, redacted: false } })} state="completed" runEnded />)
+    expect(screen.getByLabelText('最终回答')).toHaveTextContent('正常')
+    expect(screen.queryByText('已截断')).toBeNull()
+    expect(screen.queryByText('密钥已脱敏')).toBeNull()
   })
 
   it('says Still running while the step runs, and No answer was recorded once it settled without one', () => {
-    const { rerender } = render(<StepOutput step={step({ state: '运行中', result: null })} state="running" runEnded={false} />)
+    const { rerender } = render(<StepOutput step={step({ state: 'running', result: null })} state="running" runEnded={false} />)
     expect(screen.getByTestId('step-output')).toHaveTextContent('仍在运行')
     rerender(<StepOutput step={step({ result: null })} state="completed" runEnded />)
     expect(screen.getByTestId('step-output')).toHaveTextContent('未记录回答')
@@ -364,14 +364,14 @@ describe('the Output tab', () => {
   })
 
   it('says a pending step has not started', () => {
-    render(<StepOutput step={step({ state: '等待中', attempts: 0 })} state="pending" runEnded={false} />)
+    render(<StepOutput step={step({ state: 'pending', attempts: 0 })} state="pending" runEnded={false} />)
     expect(screen.getByTestId('step-output')).toHaveTextContent('该步骤尚未开始。')
   })
 
   it('shows a structured output that is not valid JSON as it was stored', () => {
     expect(structuredOutputText('{not json')).toBe('{not json')
     render(<StepOutput step={step({ output_json: '{not json' })} state="completed" runEnded />)
-    expect(screen.getByLabelText('Structured output').textContent).toBe('{not json')
+    expect(screen.getByLabelText('结构化输出').textContent).toBe('{not json')
   })
 })
 
@@ -383,7 +383,7 @@ describe('the Terminal tab', () => {
     vi.setSystemTime(T0)
   })
 
-  const live = { runId: 'run-1', stepId: 'collect', state: '运行中', terminalId: 'ab12cd34', runEnded: false }
+  const live = { runId: 'run-1', stepId: 'collect', state: 'running', terminalId: 'ab12cd34', runEnded: false }
 
   it('polls the screen every second and shows Live and when it was last updated', async () => {
     const read = vi.spyOn(api, 'getWorkflowStepScreen').mockResolvedValue(screenOf('line 1'))
@@ -393,12 +393,12 @@ describe('the Terminal tab', () => {
     expect(read).toHaveBeenCalledWith('run-1', 'collect')
     expect(screen.getByTestId('step-terminal-text')).toHaveTextContent('line 1')
     expect(screen.getByTestId('step-terminal-live')).toHaveTextContent('Live')
-    expect(screen.getByTestId('step-terminal-updated')).toHaveTextContent('Updated 0 s ago')
+    expect(screen.getByTestId('step-terminal-updated')).toHaveTextContent('Updated 0  秒前')
     read.mockResolvedValue(screenOf('line 1\nline 2', { redacted: true }))
     await tick(SCREEN_POLL_MS)
     expect(read).toHaveBeenCalledTimes(2)
     expect(screen.getByTestId('step-terminal-text').textContent).toBe('line 1\nline 2')
-    expect(screen.getByText('Secrets redacted')).toBeInTheDocument()
+    expect(screen.getByText('密钥已脱敏')).toBeInTheDocument()
     await tick(SCREEN_POLL_MS)
     expect(read).toHaveBeenCalledTimes(3)
   })
@@ -411,7 +411,7 @@ describe('the Terminal tab', () => {
     render(<StepTerminal {...live} />)
     await tick()
     await tick(SCREEN_POLL_MS + 2000)
-    expect(screen.getByTestId('step-terminal-updated')).toHaveTextContent('Updated 3 s ago')
+    expect(screen.getByTestId('step-terminal-updated')).toHaveTextContent('Updated 3  秒前')
     expect(read).toHaveBeenCalledTimes(2)
   })
 
@@ -450,10 +450,10 @@ describe('the Terminal tab', () => {
     expect(screen.getByText("等待该步骤的终端。")).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
     await tick(SCREEN_POLL_MS)
-    expect(screen.getByRole('alert')).toHaveTextContent('capture failed')
+    expect(screen.getByRole('alert')).toHaveTextContent('capture失败')
     await tick(SCREEN_POLL_MS)
     expect(read).toHaveBeenCalledTimes(3)
-    expect(screen.getByTestId('step-terminal-text')).toHaveTextContent('back')
+    expect(screen.getByTestId('step-terminal-text')).toHaveTextContent('返回')
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -469,8 +469,8 @@ describe('the Terminal tab', () => {
     await tick()
     expect(transcript).toHaveBeenCalledWith('run-1', 'collect')
     expect(screen.getByTestId('step-terminal-text')).toHaveTextContent('all done')
-    expect(screen.getByText('Saved transcript')).toBeInTheDocument()
-    expect(screen.getByText('Truncated')).toBeInTheDocument()
+    expect(screen.getByText('已保存记录')).toBeInTheDocument()
+    expect(screen.getByText('已截断')).toBeInTheDocument()
     expect(screen.queryByTestId('step-terminal-live')).toBeNull()
     await tick(5 * SCREEN_POLL_MS)
     expect(read).toHaveBeenCalledTimes(2)
@@ -539,15 +539,15 @@ describe('the Terminal tab', () => {
     await tick(TRANSCRIPT_RETRY_MS)
     await tick(TRANSCRIPT_RETRY_MS)
     expect(transcript).toHaveBeenCalledTimes(1 + TRANSCRIPT_404_RETRIES)
-    expect(screen.getByTestId('step-terminal-text')).toHaveTextContent('stuck on a prompt')
-    expect(screen.getByTestId('step-terminal-live')).toHaveTextContent('终端仍未关闭')
+    expect(screen.getByTestId('step-terminal-text')).toHaveTextContent('终端仍未关闭')
+    expect(screen.getByTestId('step-terminal-live')).toHaveTextContent('Terminal still open')
     // The open terminal is polled like a live one until it ends; then the transcript loads.
     await tick(SCREEN_POLL_MS)
     await tick()
     expect(read).toHaveBeenCalledTimes(3)
     expect(transcript).toHaveBeenCalledTimes(2 + TRANSCRIPT_404_RETRIES)
     expect(screen.getByTestId('step-terminal-text')).toHaveTextContent('saved at last')
-    expect(screen.getByText('Saved transcript')).toBeInTheDocument()
+    expect(screen.getByText('已保存记录')).toBeInTheDocument()
     expect(screen.queryByTestId('step-terminal-live')).toBeNull()
   })
 
@@ -620,19 +620,19 @@ describe('StepConsole', () => {
     const { unmount } = render(
       <StepConsole runId="run-1" step={railStep({ inspection: settled })} terminalId="ab12cd34" runEnded specStatus="ready" events={[]} />,
     )
-    expect(screen.getByRole('tab', { name: '输出' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Output' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tabpanel')).toHaveTextContent('Found 3 rows.')
     // A settled step has no live dot on its Terminal tab.
     expect(screen.queryByTestId('console-live-dot')).toBeNull()
     unmount()
     render(
       <StepConsole
-        runId="run-1" step={railStep({ state: '运行中', activity: '运行中', inspection: { ...settled, state: '运行中', result: null } })}
+        runId="run-1" step={railStep({ state: 'running', activity: 'running', inspection: { ...settled, state: 'running', result: null } })}
         terminalId="ab12cd34" runEnded={false} specStatus="ready" events={[]}
       />,
     )
     expect(screen.getByRole('tab', { name: '终端' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByTestId('step-terminal')).toHaveAttribute('data-variant', 'console')
+    expect(screen.getByTestId('step-terminal')).toHaveAttribute('data-variant', '控制台')
     expect(screen.getByTestId('console-live-dot')).toBeInTheDocument()
   })
 
@@ -641,17 +641,17 @@ describe('StepConsole', () => {
     const read = vi.spyOn(api, 'getWorkflowStepScreen').mockResolvedValue(screenOf('x'))
     render(
       <StepConsole
-        runId="run-1" step={railStep({ state: '运行中', activity: '运行中', inspection: { ...settled, state: '运行中', result: null } })}
+        runId="run-1" step={railStep({ state: 'running', activity: 'running', inspection: { ...settled, state: 'running', result: null } })}
         terminalId="ab12cd34" runEnded={false} specStatus="ready" events={[]}
       />,
     )
     await tick()
     expect(read).toHaveBeenCalledTimes(1)
-    fireEvent.click(screen.getByRole('tab', { name: '输出' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Output' }))
     expect(screen.getByRole('tabpanel')).toHaveTextContent('仍在运行')
     await tick(5 * SCREEN_POLL_MS)
     expect(read).toHaveBeenCalledTimes(1)
-    fireEvent.keyDown(screen.getByRole('tab', { name: '输出' }), { key: 'ArrowLeft' })
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Output' }), { key: 'ArrowLeft' })
     expect(screen.getByRole('tab', { name: '终端' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tab', { name: '终端' })).toHaveFocus()
     await tick()
@@ -660,7 +660,7 @@ describe('StepConsole', () => {
     expect(screen.getByRole('tab', { name: '事件' })).toHaveAttribute('aria-selected', 'true')
     fireEvent.keyDown(screen.getByRole('tab', { name: '事件' }), { key: 'ArrowRight' })
     expect(screen.getByRole('tab', { name: '终端' })).toHaveAttribute('aria-selected', 'true')
-    fireEvent.keyDown(screen.getByRole('tab', { name: '终端' }), { key: '首页' })
+    fireEvent.keyDown(screen.getByRole('tab', { name: '终端' }), { key: 'Home' })
     expect(screen.getByRole('tab', { name: '终端' })).toHaveAttribute('aria-selected', 'true')
   })
 })
@@ -674,14 +674,14 @@ describe('RunDetail opens a step from the rail', () => {
     ])
     render(<RunDetail run={run} allRuns={[]} />)
     // A finished run opens on its last step with an answer.
-    expect(screen.getByTestId('step-console')).toHaveAccessibleName('Step report')
-    expect(within(screen.getByTestId('step-console')).getByLabelText('Structured output')).toHaveTextContent('"report": "ready"')
-    const rail = screen.getByRole('list', { name: 'Steps of this run' })
+    expect(screen.getByTestId('step-console')).toHaveAccessibleName('终端')
+    expect(within(screen.getByTestId('step-console')).getByLabelText('结构化输出')).toHaveTextContent('"report"："ready"')
+    const rail = screen.getByRole('list', { name: '本次运行的步骤' })
     fireEvent.click(within(rail).getByRole('button', { name: /^collect/ }))
     const panel = screen.getByTestId('step-console')
-    expect(panel).toHaveAccessibleName('Step collect')
-    expect(within(panel).getByLabelText('Final answer')).toHaveTextContent('Collected 3 rows.')
-    expect(within(rail).getByRole('button', { name: /^collect/ })).toHaveAttribute('aria-current', 'step')
+    expect(panel).toHaveAccessibleName('步骤 collect')
+    expect(within(panel).getByLabelText('最终回答')).toHaveTextContent('Collected 3 rows.')
+    expect(within(rail).getByRole('button', { name: /^collect/ })).toHaveAttribute('aria-current', '步骤')
     expect(within(rail).getByRole('button', { name: /^report/ })).not.toHaveAttribute('aria-current')
     await flush()
   })
@@ -705,14 +705,14 @@ describe('RunResultPanel shows the last step\'s output', () => {
     )
     const last = screen.getByTestId('run-result-last-step')
     expect(last).toHaveTextContent('Last answer, from step report')
-    expect(within(last).getByLabelText('Final answer')).toHaveTextContent('All 3 checks passed.')
-    expect(within(last).getByText('Truncated')).toBeInTheDocument()
+    expect(within(last).getByLabelText('最终回答')).toHaveTextContent('全部 3 checks passed.')
+    expect(within(last).getByText('已截断')).toBeInTheDocument()
     expect(await screen.findByText('completed')).toBeInTheDocument()
   })
 
   it('says No answer was recorded for a last step that settled without one', async () => {
     vi.spyOn(api, 'getWorkflowRunResult').mockResolvedValue(result)
-    render(<RunResultPanel runId="run-1" terminal state="failed" lastStep={{ step: { id: 'report', state: '已跳过', attempts: 0 }, state: '已跳过' }} />)
+    render(<RunResultPanel runId="run-1" terminal state="failed" lastStep={{ step: { id: 'report', state: 'skipped', attempts: 0 }, state: 'skipped' }} />)
     expect(within(screen.getByTestId('run-result-last-step')).getByTestId('step-output')).toHaveTextContent('未记录回答')
     await screen.findByText('completed')
   })
@@ -720,7 +720,7 @@ describe('RunResultPanel shows the last step\'s output', () => {
   it('stays hidden while the run is going', () => {
     const read = vi.spyOn(api, 'getWorkflowRunResult')
     const { container } = render(
-      <RunResultPanel runId="run-1" terminal={false} state="running" lastStep={{ step: { id: 'report', state: '运行中', attempts: 1 }, state: '运行中' }} />,
+      <RunResultPanel runId="run-1" terminal={false} state="running" lastStep={{ step: { id: 'report', state: 'running', attempts: 1 }, state: 'running' }} />,
     )
     expect(container.textContent).toBe('')
     expect(read).not.toHaveBeenCalled()
@@ -742,22 +742,22 @@ describe('RunResultPanel shows the last step\'s output', () => {
     fireEvent.click(within(screen.getByTestId('rail-result')).getByRole('button'))
     const last = await screen.findByTestId('run-result-last-step')
     expect(last).toHaveTextContent('Last answer, from step report')
-    expect(within(last).getByLabelText('Structured output')).toHaveTextContent('"checks": 3')
-    expect(await screen.findByText(/Final state:/)).toHaveTextContent('Final state: completed')
+    expect(within(last).getByLabelText('结构化输出')).toHaveTextContent('"checks"：3')
+    expect(await screen.findByText(/Final state:/)).toHaveTextContent('Final state：completed')
   })
 
   it('RunDetail passes the last step that has an answer when the run halted', async () => {
-    const halted = { ...result, state: '失败' }
+    const halted = { ...result, state: 'failed' }
     stubFetch(url => (url.endsWith('/workflows/runs/run-1/result') ? { status: 200, body: halted } : undefined))
     render(
       <RunDetail
-        run={inspection('失败', [
+        run={inspection('failed', [
           {
             id: 'collect', state: 'completed', attempts: 1,
             result: { text: 'Found 3 rows.', status: 'completed', truncated: false, redacted: false },
           },
-          { id: 'check', state: '失败', attempts: 2 },
-          { id: 'report', state: '已跳过', attempts: 0 },
+          { id: 'check', state: 'failed', attempts: 2 },
+          { id: 'report', state: 'skipped', attempts: 0 },
         ])}
         allRuns={[]}
       />,
@@ -765,8 +765,8 @@ describe('RunResultPanel shows the last step\'s output', () => {
     fireEvent.click(within(screen.getByTestId('rail-result')).getByRole('button'))
     const last = await screen.findByTestId('run-result-last-step')
     expect(last).toHaveTextContent('Last answer, from step collect')
-    expect(within(last).getByLabelText('Final answer')).toHaveTextContent('Found 3 rows.')
-    expect(await screen.findByText(/Final state:/)).toHaveTextContent('Final state: failed')
+    expect(within(last).getByLabelText('最终回答')).toHaveTextContent('Found 3 rows.')
+    expect(await screen.findByText(/Final state:/)).toHaveTextContent('Final state：failed')
   })
 })
 
@@ -787,20 +787,20 @@ describe('the run view never opens a WebSocket', () => {
     )
     resetRunStore({
       wfEvents: [
-        ev(1, 'step.started', { step_id: 'collect', state: '运行中' }),
+        ev(1, 'step.started', { step_id: 'collect', state: 'running' }),
         ev(2, 'terminal.created', { step_id: 'collect', terminal_id: 'ab12cd34' }),
       ],
       selectedIndex: 1,
     })
-    render(<RunDetail run={inspection('运行中', [{ id: 'collect', state: '运行中', attempts: 1, terminal_id: 'ab12cd34' }])} allRuns={[]} />)
+    render(<RunDetail run={inspection('running', [{ id: 'collect', state: 'running', attempts: 1, terminal_id: 'ab12cd34' }])} allRuns={[]} />)
     // Follow is on, so the console shows the running step on its Terminal tab.
     const panel = screen.getByTestId('step-console')
     expect(within(panel).getByRole('tab', { name: '终端' })).toHaveAttribute('aria-selected', 'true')
-    expect(await within(panel).findByText('reading example-table')).toBeInTheDocument()
+    expect(await within(panel).findByText('终端')).toBeInTheDocument()
     // The pane under the timeline, in the All events slide-over, shows the
     // selected event's step the same way.
-    fireEvent.click(screen.getByRole('button', { name: 'All 2 events' }))
-    await waitFor(() => expect(screen.getAllByText('reading example-table')).toHaveLength(2))
+    fireEvent.click(screen.getByRole('button', { name: '全部 2 条事件' }))
+    await waitFor(() => expect(screen.getAllByText('终端')).toHaveLength(2))
     expect(sockets).not.toHaveBeenCalled()
     expect(calls.some(u => u.includes('/terminals/'))).toBe(false)
     expect(calls.filter(u => u.endsWith('/steps/collect/screen')).length).toBeGreaterThan(0)
@@ -812,7 +812,7 @@ describe('the run view never opens a WebSocket', () => {
 describe('the timeline', () => {
   // The shape of the run that read wrong: the first row recorded "running".
   const events = [
-    ev(1, 'step.started', { step_id: 'collect', state: '运行中' }),
+    ev(1, 'step.started', { step_id: 'collect', state: 'running' }),
     ev(2, 'step.attempt.started', { step_id: 'collect', attempt: 1 }),
     ev(30, 'terminal.created', { step_id: 'collect', attempt: 1, terminal_id: 'ab12cd34' }),
     ev(31, 'step.completed', { step_id: 'collect', state: 'completed' }),
@@ -837,8 +837,8 @@ describe('the timeline', () => {
     render(<WorkflowTimeline events={events} gaps={[]} selectedIndex={0} onSelectIndex={() => {}} />)
     const badges = screen.getAllByTestId('timeline-outcome')
     expect(badges).toHaveLength(2)
-    expect(within(screen.getByTestId('timeline-event-31')).getByTestId('timeline-outcome')).toHaveTextContent('已完成')
-    expect(within(screen.getByTestId('timeline-event-32')).getByTestId('timeline-outcome')).toHaveTextContent('已完成')
+    expect(within(screen.getByTestId('timeline-event-31')).getByTestId('timeline-outcome')).toHaveTextContent('Completed')
+    expect(within(screen.getByTestId('timeline-event-32')).getByTestId('timeline-outcome')).toHaveTextContent('Completed')
     // The first row no longer says running after the run completed.
     expect(screen.getByTestId('timeline-event-1')).not.toHaveTextContent(/running/i)
     expect(within(screen.getByTestId('timeline-event-1')).queryByTestId('timeline-outcome')).toBeNull()
@@ -847,13 +847,13 @@ describe('the timeline', () => {
   it('badges a failed attempt as failed although it recorded the step as running', () => {
     render(
       <WorkflowTimeline
-        events={[ev(1, 'step.attempt.failed', { step_id: 'collect', attempt: 1, error_kind: 'timeout', state: '运行中' })]}
+        events={[ev(1, 'step.attempt.failed', { step_id: 'collect', attempt: 1, error_kind: 'timeout', state: 'running' })]}
         gaps={[]} selectedIndex={0} onSelectIndex={() => {}}
       />,
     )
     const row = screen.getByTestId('timeline-event-1')
-    expect(within(row).getByTestId('timeline-label')).toHaveTextContent('Attempt 1 failed (timeout)')
-    expect(within(row).getByTestId('timeline-outcome')).toHaveTextContent('失败')
+    expect(within(row).getByTestId('timeline-label')).toHaveTextContent('第 1 failed (timeout) 次尝试')
+    expect(within(row).getByTestId('timeline-outcome')).toHaveTextContent('Failed')
   })
 
   it('offers Latest only while not following, and says when it follows a live run', () => {
@@ -861,18 +861,18 @@ describe('the timeline', () => {
     const { rerender } = render(
       <WorkflowTimeline events={events} gaps={[]} selectedIndex={4} onSelectIndex={() => {}} live following onLatest={onLatest} />,
     )
-    expect(screen.queryByRole('button', { name: 'Latest' })).toBeNull()
-    expect(screen.getByTestId('timeline-following')).toHaveTextContent('Following the newest event')
+    expect(screen.queryByRole('button', { name: '最新' })).toBeNull()
+    expect(screen.getByTestId('timeline-following')).toHaveTextContent('跟随最新事件')
     rerender(<WorkflowTimeline events={events} gaps={[]} selectedIndex={1} onSelectIndex={() => {}} live following={false} onLatest={onLatest} />)
     expect(screen.queryByTestId('timeline-following')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Latest' }))
+    fireEvent.click(screen.getByRole('button', { name: '最新' }))
     expect(onLatest).toHaveBeenCalledTimes(1)
     // A finished run has nothing to follow: no following note and no Latest
     // (the transport's Jump to last event does the same job).
     rerender(<WorkflowTimeline events={events} gaps={[]} selectedIndex={4} onSelectIndex={() => {}} following onLatest={onLatest} />)
     expect(screen.queryByTestId('timeline-following')).toBeNull()
     rerender(<WorkflowTimeline events={events} gaps={[]} selectedIndex={1} onSelectIndex={() => {}} following={false} onLatest={onLatest} />)
-    expect(screen.queryByRole('button', { name: 'Latest' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '最新' })).toBeNull()
   })
 })
 
@@ -918,7 +918,7 @@ describe('following the newest event (store)', () => {
   })
 
   it('selecting a run or closing it follows again', async () => {
-    vi.spyOn(api, 'inspectWorkflowRun').mockResolvedValue(inspection('运行中', []))
+    vi.spyOn(api, 'inspectWorkflowRun').mockResolvedValue(inspection('running', []))
     vi.spyOn(api, 'getWorkflowRunEvents').mockResolvedValue({ events: [ev(1, 'step.started'), ev(2, 'x')], gaps: [], next_after_seq: null })
     resetRunStore({ followLatest: false })
     await useStore.getState().selectWorkflowRun('run-1')
@@ -934,9 +934,9 @@ describe('RunDetail follows the newest event until the user picks one', () => {
     stubFetch()
     const events = [ev(1, 'step.started', { step_id: 'collect' }), ev(2, 'step.attempt.started', { step_id: 'collect', attempt: 1 })]
     resetRunStore({ wfEvents: events, selectedIndex: 1 })
-    render(<RunDetail run={inspection('运行中', [{ id: 'collect', state: '运行中', attempts: 1 }])} allRuns={[]} />)
-    fireEvent.click(screen.getByRole('button', { name: 'All 2 events' }))
-    const dialog = screen.getByRole('dialog', { name: 'All events' })
+    render(<RunDetail run={inspection('running', [{ id: 'collect', state: 'running', attempts: 1 }])} allRuns={[]} />)
+    fireEvent.click(screen.getByRole('button', { name: '全部 2 条事件' }))
+    const dialog = screen.getByRole('dialog', { name: '全部事件' })
     expect(within(dialog).getByTestId('timeline-following')).toBeInTheDocument()
     act(() => useStore.getState().appendWorkflowEvent(ev(3, 'terminal.created', { step_id: 'collect', terminal_id: 'ab12cd34' })))
     expect(screen.getByTestId('timeline-event-3')).toHaveAttribute('aria-current', 'true')
@@ -944,9 +944,9 @@ describe('RunDetail follows the newest event until the user picks one', () => {
     expect(screen.getByTestId('timeline-event-1')).toHaveAttribute('aria-current', 'true')
     act(() => useStore.getState().appendWorkflowEvent(ev(4, 'step.completed', { step_id: 'collect', state: 'completed' })))
     expect(screen.getByTestId('timeline-event-1')).toHaveAttribute('aria-current', 'true')
-    fireEvent.click(screen.getByRole('button', { name: 'Latest' }))
+    fireEvent.click(screen.getByRole('button', { name: '最新' }))
     expect(screen.getByTestId('timeline-event-4')).toHaveAttribute('aria-current', 'true')
-    expect(screen.queryByRole('button', { name: 'Latest' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '最新' })).toBeNull()
     await flush()
   })
 

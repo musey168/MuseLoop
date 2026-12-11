@@ -9,7 +9,7 @@ describe('parseSseFrame', () => {
     const frame = parseSseFrame(block)
     expect(frame).not.toBeNull()
     expect(frame!.event).toBe('step.completed')
-    expect(frame!.id).toBe('5')
+    expect(frame!.id).toBe('未运行')
     expect(JSON.parse(frame!.data).seq).toBe(5)
   })
 

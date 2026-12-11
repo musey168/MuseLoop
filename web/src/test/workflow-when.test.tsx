@@ -55,7 +55,7 @@ const workflow = (steps: BuilderStep[]): BuilderWorkflow => ({ name: 'wf', descr
 // check returns a verdict and a count, then goes to report; report runs only on a pass.
 const BRANCH: BuilderWorkflow = workflow([
   step('check', {
-    answer: [field('verdict', 'string', 'pass, fail'), field('stuck_count', 'integer'), field('正常', 'boolean')],
+    answer: [field('verdict', 'string', 'pass, fail'), field('stuck_count', 'integer'), field('ok', 'boolean')],
     next: { kind: 'step', to: 'report' },
   }),
   step('report', { condition: when('check', 'verdict', '==', 'pass') }),
@@ -76,7 +76,7 @@ describe('toYaml with an answer format and a condition', () => {
     expect(toYaml(BRANCH)).toBe(
       [
         '"version": 2',
-        '"名称": "wf"',
+        '"name": "wf"',
         '"description": ""',
         '"mode": "sequential"',
         '"inputs": {}',
@@ -118,8 +118,8 @@ describe('toYaml with an answer format and a condition', () => {
   it('quotes a text value with single quotes, or double quotes when it holds one', () => {
     expect(conditionText(when('a', 'r', '==', 'pass'), 'string')).toBe("steps.a.output.r == 'pass'")
     expect(conditionText(when('a', 'r', '!=', "it's"), 'string')).toBe(`steps.a.output.r != "it's"`)
-    expect(conditionText(when('a', 'r', '包含', 'stuck'), 'string')).toBe("steps.a.output.r contains 'stuck'")
-    expect(conditionText(when('a', 'r', '!contains', '正常'), 'string')).toBe("steps.a.output.r !contains '正常'")
+    expect(conditionText(when('a', 'r', 'contains', 'stuck'), 'string')).toBe("steps.a.output.r contains 'stuck'")
+    expect(conditionText(when('a', 'r', '!contains', 'ok'), 'string')).toBe("steps.a.output.r !contains 'ok'")
     expect(conditionText(when('a', 'n', '==', ' 3 '), 'integer')).toBe('steps.a.output.n == 3')
     expect(conditionText(when('a', 'b', '!=', 'true'), 'boolean')).toBe('steps.a.output.b != true')
     // Whole-number comparisons write a bare number, never quoted.
@@ -136,10 +136,10 @@ describe('reading a stored workflow back', () => {
   it('reads every comparison the server accepts, and nothing else', () => {
     expect(readCondition("steps.check.output.verdict == 'pass'")).toEqual(when('check', 'verdict', '==', 'pass'))
     expect(readCondition('  steps.a-1.output.b_2!="x"  ')).toEqual(when('a-1', 'b_2', '!=', 'x'))
-    expect(readCondition("steps.c.output.r contains 'stuck'")).toEqual(when('c', 'r', '包含', 'stuck'))
-    expect(readCondition('steps.c.output.r  !contains  "ok"')).toEqual(when('c', 'r', '!contains', '正常'))
+    expect(readCondition("steps.c.output.r contains 'stuck'")).toEqual(when('c', 'r', 'contains', 'stuck'))
+    expect(readCondition('steps.c.output.r  !contains  "ok"')).toEqual(when('c', 'r', '!contains', 'ok'))
     expect(readCondition('steps.c.output.n == -3')).toEqual(when('c', 'n', '==', '-3'))
-    expect(readCondition('steps.c.output.ok == true')).toEqual(when('c', '正常', '==', 'true'))
+    expect(readCondition('steps.c.output.ok == true')).toEqual(when('c', 'ok', '==', 'true'))
     expect(readCondition('steps.c.output.n > 1')).toEqual(when('c', 'n', '>', '1'))
     expect(readCondition('steps.c.output.n >= 10')).toEqual(when('c', 'n', '>=', '10'))
     expect(readCondition('steps.c.output.n < -3')).toEqual(when('c', 'n', '<', '-3'))
@@ -166,9 +166,9 @@ describe('reading a stored workflow back', () => {
       readAnswer({
         type: 'object',
         properties: { verdict: { type: 'string', enum: ['pass', 'fail'] }, n: { type: 'integer', enum: [1, 2] }, ok: { type: 'boolean' } },
-        required: ['正常', 'verdict', 'n'],
+        required: ['ok', 'verdict', 'n'],
       }),
-    ).toEqual([field('verdict', 'string', 'pass, fail'), field('n', 'integer', '1, 2'), field('正常', 'boolean')])
+    ).toEqual([field('verdict', 'string', 'pass, fail'), field('n', 'integer', '1, 2'), field('ok', 'boolean')])
   })
 
   it.each([
@@ -203,7 +203,7 @@ describe('reading a stored workflow back', () => {
           output_schema: {
             type: 'object',
             properties: { verdict: { type: 'string', enum: ['pass', 'fail'] }, stuck_count: { type: 'integer' }, ok: { type: 'boolean' } },
-            required: ['verdict', 'stuck_count', '正常'],
+            required: ['verdict', 'stuck_count', 'ok'],
           },
           next: 'report',
         }),
@@ -237,11 +237,11 @@ describe('validateBuilder: the answer format and the condition', () => {
   })
 
   it('checks answer field names: set, valid and unique in the step', () => {
-    const errors = errorsOf([step('a', { answer: [field(''), field('bad name'), field('正常'), field('正常')] })], 0)
-    expect(errors['answer.0.name']).toBe('请输入名称，或删除这一行。')
-    expect(errors['answer.1.name']).toBe('请使用 1 到 64 个字母、数字、"_" 或 "-"。')
+    const errors = errorsOf([step('a', { answer: [field(''), field('bad name'), field('ok'), field('ok')] })], 0)
+    expect(errors['answer.0.name']).toBe('Enter a name, or remove this row.')
+    expect(errors['answer.1.name']).toBe('Use 1 to 64 letters, digits, "_" or "-".')
     expect(errors['answer.2.name']).toBeUndefined()
-    expect(errors['answer.3.name']).toBe('已有同名字段。')
+    expect(errors['answer.3.name']).toBe('Another field has this name.')
   })
 
   it('checks allowed values: whole numbers for a whole-number field, and each once', () => {
@@ -249,9 +249,9 @@ describe('validateBuilder: the answer format and the condition', () => {
       [step('a', { answer: [field('n', 'integer', '1, two'), field('s', 'string', 'x, y, x'), field('m', 'integer', '1, 01')] })],
       0,
     )
-    expect(errors['answer.0.allowed']).toBe('请用逗号分隔的整数。')
-    expect(errors['answer.1.allowed']).toBe('每个值只能列一次。')
-    expect(errors['answer.2.allowed']).toBe('每个值只能列一次。')
+    expect(errors['answer.0.allowed']).toBe('Use whole numbers, separated by commas.')
+    expect(errors['answer.1.allowed']).toBe('List each value once.')
+    expect(errors['answer.2.allowed']).toBe('List each value once.')
   })
 
   it('needs a name an earlier step returns', () => {
@@ -260,32 +260,32 @@ describe('validateBuilder: the answer format and the condition', () => {
       'Pick a name an earlier step returns.',
     )
     expect(errorsOf([step('a', { answer }), step('b', { condition: when('a', 'nope', '==', 'x') })], 1)['condition.field']).toBe(
-      '更早步骤没有返回这个名称，请换一个。',
+      'No earlier step returns this name. Pick another.',
     )
     // A step cannot read a step that runs after it.
     expect(errorsOf([step('b', { condition: when('a', 'verdict', '==', 'pass') }), step('a', { answer })], 0)['condition.field']).toBe(
-      '更早步骤没有返回这个名称，请换一个。',
+      'No earlier step returns this name. Pick another.',
     )
   })
 
   it('checks the value against the field it compares', () => {
-    const answer = [field('verdict', 'string', 'pass, fail'), field('note', 'string'), field('n', 'integer', '1, 2'), field('正常', 'boolean')]
+    const answer = [field('verdict', 'string', 'pass, fail'), field('note', 'string'), field('n', 'integer', '1, 2'), field('ok', 'boolean')]
     const value = (c: BuilderCondition) => errorsOf([step('a', { answer }), step('b', { condition: c })], 1)
     expect(value(when('a', 'verdict', '==', 'maybe'))['condition.value']).toBe('Use one of: pass, fail.')
-    expect(value(when('a', 'note', '==', ''))['condition.value']).toBe('请输入取值。')
-    expect(value(when('a', 'note', '==', `it's "x"`))['condition.value']).toBe('取值不能同时包含 \' and ".')
-    expect(value(when('a', 'n', '==', 'three'))['condition.value']).toBe('请使用整数，最多 18 位。')
+    expect(value(when('a', 'note', '==', ''))['condition.value']).toBe('Enter a value.')
+    expect(value(when('a', 'note', '==', `it's "x"`))['condition.value']).toBe('The value cannot hold both \' and ".')
+    expect(value(when('a', 'n', '==', 'three'))['condition.value']).toBe('Use a whole number, up to 18 digits.')
     expect(value(when('a', 'n', '==', '3'))['condition.value']).toBe('Use one of: 1, 2.')
-    expect(value(when('a', 'n', '==', '+2'))['condition.value']).toBe('请使用整数，最多 18 位。')
+    expect(value(when('a', 'n', '==', '+2'))['condition.value']).toBe('Use a whole number, up to 18 digits.')
     expect(value(when('a', 'n', '!=', '2'))).toEqual({})
-    expect(value(when('a', '正常', '==', 'yes'))['condition.value']).toBe('请选择 true 或 false。')
-    expect(value(when('a', 'note', '包含', ''))['condition.value']).toBe('请输入要查找的文本。')
-    expect(value(when('a', 'verdict', '包含', 'xyz'))['condition.value']).toBe('允许值中没有能匹配该文本的项。')
-    expect(value(when('a', 'verdict', '包含', 'PA'))).toEqual({})
+    expect(value(when('a', 'ok', '==', 'yes'))['condition.value']).toBe('Pick true or false.')
+    expect(value(when('a', 'note', 'contains', ''))['condition.value']).toBe('Enter the text to look for.')
+    expect(value(when('a', 'verdict', 'contains', 'xyz'))['condition.value']).toBe('None of the allowed values holds this text.')
+    expect(value(when('a', 'verdict', 'contains', 'PA'))).toEqual({})
     // The match ignores case as the server's casefold does, so "ß" matches "SS".
     const street = [step('a', { answer: [field('street', 'string', 'Straße, Weg')] })]
-    expect(errorsOf([...street, step('b', { condition: when('a', 'street', '包含', 'STRASSE') })], 1)).toEqual({})
-    expect(value(when('a', 'n', '包含', '1'))['condition.op']).toBe('contains works on text only.')
+    expect(errorsOf([...street, step('b', { condition: when('a', 'street', 'contains', 'STRASSE') })], 1)).toEqual({})
+    expect(value(when('a', 'n', 'contains', '1'))['condition.op']).toBe('contains works on text only.')
   })
 })
 
@@ -324,7 +324,7 @@ describe('followRenames, namesBefore and exampleAnswer', () => {
   })
 
   it('shows an example answer with the first allowed value, or a sample of each type', () => {
-    expect(exampleAnswer([field('verdict', 'string', 'pass, fail'), field('n', 'integer'), field('正常', 'boolean'), field('note'), field('')])).toBe(
+    expect(exampleAnswer([field('verdict', 'string', 'pass, fail'), field('n', 'integer'), field('ok', 'boolean'), field('note'), field('')])).toBe(
       '{"verdict": "pass", "n": 3, "ok": true, "note": "some text"}',
     )
   })
@@ -347,13 +347,13 @@ describe('Run this step', () => {
     { stepId: 'collect', field: field('response') },
     { stepId: 'check', field: field('verdict', 'string', 'pass, fail') },
     { stepId: 'check', field: field('stuck_count', 'integer') },
-    { stepId: 'check', field: field('正常', 'boolean') },
+    { stepId: 'check', field: field('ok', 'boolean') },
   ]
 
   it('runs every time until Only if is picked, then reads the nearest step first, grouped by step', () => {
     render(<Harness initial={step('report')} earlier={EARLIER} />)
     expect(screen.getByLabelText('When step 2 runs')).toHaveValue('always')
-    expect(screen.getByTestId('step-2-run-hint')).toHaveTextContent('每次都会执行。')
+    expect(screen.getByTestId('step-2-run-hint')).toHaveTextContent('Runs every time.')
     fireEvent.change(screen.getByLabelText('When step 2 runs'), { target: { value: 'if' } })
     expect(state().condition).toEqual(when('check', 'verdict', '==', 'pass'))
     const names = screen.getByLabelText('What step 2 checks')
@@ -375,11 +375,11 @@ describe('Run this step', () => {
   it('offers contains for text only, and fits the value to the picked name', () => {
     render(<Harness initial={step('report', { condition: when('check', 'verdict', '==', 'pass') })} earlier={EARLIER} />)
     const ops = () => within(screen.getByLabelText('How step 2 compares')).getAllByRole('option').map(o => o.textContent)
-    expect(ops()).toEqual(['等于', '不等于', '包含', '不包含'])
+    expect(ops()).toEqual(['is', 'is not', 'contains', 'does not contain'])
 
     fireEvent.change(screen.getByLabelText('What step 2 checks'), { target: { value: 'check.ok' } })
-    expect(state().condition).toEqual(when('check', '正常', '==', 'true'))
-    expect(ops()).toEqual(['等于', '不等于'])
+    expect(state().condition).toEqual(when('check', 'ok', '==', 'true'))
+    expect(ops()).toEqual(['is', 'is not'])
     expect(within(screen.getByLabelText('Value step 2 compares with')).getAllByRole('option').map(o => o.textContent)).toEqual(['true', 'false'])
 
     fireEvent.change(screen.getByLabelText('What step 2 checks'), { target: { value: 'check.stuck_count' } })
@@ -387,9 +387,9 @@ describe('Run this step', () => {
 
     fireEvent.change(screen.getByLabelText('What step 2 checks'), { target: { value: 'collect.response' } })
     expect(screen.getByTestId('step-2-run-hint')).toHaveTextContent('Use contains, or give the field allowed values.')
-    fireEvent.change(screen.getByLabelText('How step 2 compares'), { target: { value: '包含' } })
+    fireEvent.change(screen.getByLabelText('How step 2 compares'), { target: { value: 'contains' } })
     fireEvent.change(screen.getByLabelText('Value step 2 compares with'), { target: { value: 'stuck' } })
-    expect(state().condition).toEqual(when('collect', 'response', '包含', 'stuck'))
+    expect(state().condition).toEqual(when('collect', 'response', 'contains', 'stuck'))
     expect(screen.getByTestId('step-2-run-hint')).toHaveTextContent('The match ignores case.')
   })
 
@@ -402,7 +402,7 @@ describe('Run this step', () => {
   it('cannot turn on Only if before an earlier step has an answer format', () => {
     render(<Harness initial={step('report')} earlier={[]} />)
     expect(screen.getByRole('option', { name: 'Only if' })).toBeDisabled()
-    expect(screen.getByTestId('step-2-run-hint')).toHaveTextContent('「仅当」需要前面有带回答格式的步骤。')
+    expect(screen.getByTestId('step-2-run-hint')).toHaveTextContent('Only if needs an earlier step with an answer format.')
   })
 })
 
@@ -434,11 +434,11 @@ describe('WorkflowBuilder: a branch on an earlier answer', () => {
   })
 
   async function fillStep(n: number, agent: string) {
-    fireEvent.change(screen.getByLabelText(`为步骤 ${n} 搜索配置档案`), { target: { value: agent } })
+    fireEvent.change(screen.getByLabelText(`Search profiles for step ${n}`), { target: { value: agent } })
     const pick = await screen.findByRole('button', { name: `Use profile ${agent}` })
     await act(async () => { fireEvent.click(pick) })
-    await waitFor(() => expect(screen.getByLabelText(`步骤 ${n} 的提供方`)).toHaveValue('claude_code'))
-    fireEvent.change(screen.getByLabelText(`步骤 ${n} 的提示词`), { target: { value: `Do step ${n}.` } })
+    await waitFor(() => expect(screen.getByLabelText(`Provider for step ${n}`)).toHaveValue('claude_code'))
+    fireEvent.change(screen.getByLabelText(`Prompt for step ${n}`), { target: { value: `Do step ${n}.` } })
   }
   const yaml = () => (screen.getByLabelText('Workflow YAML') as HTMLTextAreaElement).value
 
@@ -468,7 +468,7 @@ describe('WorkflowBuilder: a branch on an earlier answer', () => {
     expect(yaml()).toContain(`"when": "steps.check.output.verdict == 'pass'"`)
     expect(screen.getByLabelText('What step 2 checks')).toHaveValue('check.verdict')
 
-    fireEvent.click(screen.getByRole('button', { name: '创建工作流' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create workflow' }))
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     const [, source] = create.mock.calls[0]
     expect(source).toContain('"output_schema":')
@@ -488,8 +488,8 @@ describe('WorkflowBuilder: a branch on an earlier answer', () => {
     fireEvent.change(screen.getByLabelText('When step 2 runs'), { target: { value: 'if' } })
     fireEvent.change(screen.getByLabelText('Value step 2 compares with'), { target: { value: 'pass' } })
     fireEvent.click(screen.getByRole('button', { name: 'Remove step 1 answer field 1' }))
-    fireEvent.click(screen.getByRole('button', { name: '创建工作流' }))
-    expect(await screen.findByText('更早步骤没有返回这个名称，请换一个。')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Create workflow' }))
+    expect(await screen.findByText('No earlier step returns this name. Pick another.')).toBeInTheDocument()
     expect(create).not.toHaveBeenCalled()
   })
 })

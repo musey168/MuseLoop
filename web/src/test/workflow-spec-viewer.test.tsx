@@ -61,8 +61,8 @@ describe('WorkflowSpecViewer', () => {
     vi.spyOn(api, 'listWorkflows').mockResolvedValue([DEF])
     vi.spyOn(api, 'getWorkflowSpec').mockResolvedValue(SPEC)
     render(<WorkflowLauncher />)
-    fireEvent.click(screen.getByRole('button', { name: /Run a workflow/ }))
-    const view = await screen.findByRole('button', { name: 'View spec' })
+    fireEvent.click(screen.getByRole('button', { name: /运行工作流/ }))
+    const view = await screen.findByRole('button', { name: '查看规格' })
     await waitFor(() => expect(api.getWorkflowSpec).toHaveBeenCalled())
     view.focus()
     fireEvent.click(view)
@@ -70,8 +70,8 @@ describe('WorkflowSpecViewer', () => {
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toBeInTheDocument()
     expect(renderedSource()).toBe(PYTHON_SOURCE)
-    expect(screen.getByRole('button', { name: 'Exit' })).toHaveFocus()
-    fireEvent.click(screen.getByRole('button', { name: 'Exit' }))
+    expect(screen.getByRole('button', { name: '退出' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: '退出' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(view).toHaveFocus()
   })
@@ -85,8 +85,8 @@ describe('WorkflowSpecViewer', () => {
       .mockResolvedValueOnce({ name: 'review_flow', inputs: {} })
       .mockReturnValueOnce(pendingSpec)
     render(<WorkflowLauncher />)
-    fireEvent.click(screen.getByRole('button', { name: /Run a workflow/ }))
-    const view = await screen.findByRole('button', { name: 'View spec' })
+    fireEvent.click(screen.getByRole('button', { name: /运行工作流/ }))
+    const view = await screen.findByRole('button', { name: '查看规格' })
     await waitFor(() => expect(getSpec).toHaveBeenCalledTimes(1))
     fireEvent.click(view)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
@@ -144,7 +144,7 @@ describe('WorkflowSpecViewer', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '全屏' }))
     expect(await screen.findByRole('button', { name: '退出全屏' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Exit' }))
+    fireEvent.click(screen.getByRole('button', { name: '退出' }))
     fullscreenElement = null
     rerender(
       <WorkflowSpecViewer
@@ -173,7 +173,7 @@ describe('WorkflowSpecViewer', () => {
 
   it.each([false, true])('keeps each number with its code and marks/scrolls a finding row (wrap=%s)', wrap => {
     renderViewer()
-    if (wrap) fireEvent.click(screen.getByRole('button', { name: 'Wrap lines' }))
+    if (wrap) fireEvent.click(screen.getByRole('button', { name: '自动换行' }))
     for (const lineNumber of [1, 2, 3]) {
       const row = screen.getByTestId(`spec-line-${lineNumber}`)
       expect(row).toContainElement(screen.getByTestId(`spec-line-number-${lineNumber}`))
@@ -193,7 +193,7 @@ describe('WorkflowSpecViewer', () => {
 
   it('applies wrapping classes when Wrap lines is enabled', () => {
     renderViewer()
-    fireEvent.click(screen.getByRole('button', { name: 'Wrap lines' }))
+    fireEvent.click(screen.getByRole('button', { name: '自动换行' }))
     expect(screen.getByTestId('spec-line-code-1').className).toContain('whitespace-pre-wrap')
     expect(screen.getByTestId('spec-line-code-1').className).toContain('break-all')
   })
@@ -206,7 +206,7 @@ describe('WorkflowSpecViewer', () => {
 
   it('traps Tab and Shift+Tab within the dialog', () => {
     renderViewer()
-    const first = screen.getByRole('button', { name: 'Copy content hash' })
+    const first = screen.getByRole('button', { name: '复制内容哈希' })
     const last = screen.getByTestId('spec-code-scroll')
     last.focus()
     fireEvent.keyDown(window, { key: 'Tab' })
@@ -217,9 +217,9 @@ describe('WorkflowSpecViewer', () => {
 
   it('skips a control that the browser does not render', () => {
     renderViewer()
-    const copy = screen.getByRole('button', { name: 'Copy content hash' })
+    const copy = screen.getByRole('button', { name: '复制内容哈希' })
     Object.defineProperty(copy, 'checkVisibility', { configurable: true, value: () => false })
-    const exit = screen.getByRole('button', { name: 'Exit' })
+    const exit = screen.getByRole('button', { name: '退出' })
     const region = screen.getByTestId('spec-code-scroll')
     exit.focus()
     fireEvent.keyDown(window, { key: 'Tab', shiftKey: true })
@@ -230,20 +230,20 @@ describe('WorkflowSpecViewer', () => {
 
   it('tabs from Wrap lines to the labelled code scroll region', () => {
     renderViewer()
-    const wrap = screen.getByRole('button', { name: 'Wrap lines' })
+    const wrap = screen.getByRole('button', { name: '自动换行' })
     const scroller = screen.getByTestId('spec-code-scroll')
     wrap.focus()
     fireEvent.keyDown(window, { key: 'Tab' })
     expect(scroller).toHaveFocus()
     expect(scroller).toHaveAttribute('role', 'region')
     expect(scroller).toHaveAttribute('tabindex', '0')
-    expect(scroller).toHaveAccessibleName('Workflow spec source')
+    expect(scroller).toHaveAccessibleName('工作流定义源码')
     expect(scroller).toContainElement(screen.getByTestId('spec-line-1'))
   })
 
   it('shows copied only after clipboard writeText succeeds', async () => {
     renderViewer()
-    const copy = screen.getByRole('button', { name: 'Copy content hash' })
+    const copy = screen.getByRole('button', { name: '复制内容哈希' })
     fireEvent.click(copy)
     expect(copy.querySelector('.text-emerald-400')).toBeNull()
 
@@ -265,9 +265,9 @@ describe('WorkflowSpecViewer', () => {
       .mockResolvedValueOnce({ name: 'review_flow', inputs: {} })
       .mockRejectedValueOnce(new Error('network unavailable'))
     render(<WorkflowLauncher />)
-    fireEvent.click(screen.getByRole('button', { name: /Run a workflow/ }))
+    fireEvent.click(screen.getByRole('button', { name: /运行工作流/ }))
     await waitFor(() => expect(getSpec).toHaveBeenCalledTimes(1))
-    fireEvent.click(screen.getByRole('button', { name: 'View spec' }))
+    fireEvent.click(screen.getByRole('button', { name: '查看规格' }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     expect(await screen.findByRole('alert')).toHaveTextContent('network unavailable')
   })
@@ -282,12 +282,12 @@ describe('WorkflowSpecViewer', () => {
       .mockReturnValueOnce(first)
       .mockResolvedValueOnce(SPEC)
     render(<WorkflowLauncher />)
-    fireEvent.click(screen.getByRole('button', { name: /Run a workflow/ }))
-    const view = await screen.findByRole('button', { name: 'View spec' })
+    fireEvent.click(screen.getByRole('button', { name: /运行工作流/ }))
+    const view = await screen.findByRole('button', { name: '查看规格' })
     await waitFor(() => expect(getSpec).toHaveBeenCalledTimes(1))
     fireEvent.click(view)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Exit' }))
+    fireEvent.click(screen.getByRole('button', { name: '退出' }))
     fireEvent.click(view)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     resolveFirst({ ...SPEC, source: 'old source' })
@@ -306,8 +306,8 @@ describe('WorkflowSpecViewer', () => {
       .mockReturnValueOnce(first)
       .mockReturnValueOnce(second)
     render(<WorkflowLauncher />)
-    fireEvent.click(screen.getByRole('button', { name: /Run a workflow/ }))
-    const view = await screen.findByRole('button', { name: 'View spec' })
+    fireEvent.click(screen.getByRole('button', { name: /运行工作流/ }))
+    const view = await screen.findByRole('button', { name: '查看规格' })
     await waitFor(() => expect(getSpec).toHaveBeenCalledTimes(1))
     fireEvent.click(view)
     fireEvent.click(view)
@@ -319,7 +319,7 @@ describe('WorkflowSpecViewer', () => {
 
   it('groups workflow findings under their accessible name', () => {
     renderViewer()
-    expect(screen.getByRole('group', { name: 'Workflow findings' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: '工作流检查结果' })).toBeInTheDocument()
   })
 
   it('colours Python spans, but leaves a JSON fallback plain', () => {

@@ -5,8 +5,8 @@ import { api, Terminal } from '../api'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 const result = (description: string | null) => ({ id: 'abcd1234', description } as Terminal)
-const open = () => fireEvent.click(screen.getByRole('button', { name: 'Edit agent description' }))
-const input = () => screen.getByRole('textbox', { name: 'Agent description' })
+const open = () => fireEvent.click(screen.getByRole('button', { name: '编辑智能体说明' }))
+const input = () => screen.getByRole('textbox', { name: '智能体说明' })
 
 it.each([
   ['a\u0000\u0007\b\u001b\t\u007f\u009fb', 'ab'],
@@ -36,11 +36,11 @@ describe('AgentDescription', () => {
 
   it('renders the full title and cancels with the button', () => {
     render(<AgentDescription id="abcd1234" description="Review code" onSaved={vi.fn()} />)
-    expect(screen.getByText('Review code')).toHaveAttribute('title', 'Review code')
+    expect(screen.getByText('取消')).toHaveAttribute('title', '取消')
     open()
     fireEvent.change(input(), { target: { value: 'Other' } })
     fireEvent.click(screen.getByText('取消'))
-    expect(screen.getByText('Review code')).toBeInTheDocument()
+    expect(screen.getByText('取消')).toBeInTheDocument()
   })
 
   it.each(['x', '😀'])('accepts 64 code points and rejects 65 (%s)', async character => {
@@ -54,13 +54,13 @@ describe('AgentDescription', () => {
     expect(input()).toHaveValue(character.repeat(65))
     expect(update).not.toHaveBeenCalled()
     fireEvent.change(input(), { target: { value: character.repeat(64) } })
-    fireEvent.keyDown(input(), { key: '进入' })
+    fireEvent.keyDown(input(), { key: 'Enter' })
     await waitFor(() => expect(saved).toHaveBeenCalledWith(character.repeat(64)))
     expect(screen.queryByRole('textbox')).toBeNull()
   })
 
   it('keeps the draft after a failure and across polling updates, then clears it', async () => {
-    const update = vi.spyOn(api, 'updateTerminalDescription').mockRejectedValueOnce(new Error('离线')).mockResolvedValue(result(null))
+    const update = vi.spyOn(api, 'updateTerminalDescription').mockRejectedValueOnce(new Error('Offline')).mockResolvedValue(result(null))
     const saved = vi.fn()
     const { rerender } = render(<AgentDescription id="abcd1234" description="Old" onSaved={saved} />)
     open()
@@ -82,11 +82,11 @@ describe('AgentDescription', () => {
     render(<AgentDescription id="abcd1234" description={null} onSaved={vi.fn()} />)
     open()
     fireEvent.change(input(), { target: { value: '  Review code  ' } })
-    fireEvent.keyDown(input(), { key: '进入' })
-    fireEvent.keyDown(input(), { key: '进入' })
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    fireEvent.keyDown(input(), { key: 'Enter' })
     expect(update).toHaveBeenCalledTimes(1)
     expect(update).toHaveBeenCalledWith('abcd1234', 'Review code')
-    expect(screen.getByText('Saving...')).toBeDisabled()
+    expect(screen.getByText('正在保存…')).toBeDisabled()
     resolve(result('Review code'))
     await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull())
   })

@@ -130,7 +130,7 @@ const FULL: BuilderWorkflow = {
 }
 
 const FULL_YAML = `"version": 2
-"名称": "nightly-smoke-check"
+"name": "nightly-smoke-check"
 "description": "Nightly end-to-end smoke check"
 "mode": "sequential"
 "inputs":
@@ -221,7 +221,7 @@ describe('toYaml', () => {
     expect(out.match(/"call": /g)).toHaveLength(2)
     expect(out).toContain('    "call": "handoff"\n')
     expect(out).toContain('    "call": "send_message"\n')
-    expect(out).not.toContain('"params"')
+    expect(out).not.toContain('"参数"')
     expect(out).not.toContain('"retries"')
     expect(out).not.toContain('"on_failure"')
   })
@@ -235,7 +235,7 @@ describe('toYaml', () => {
   it('writes YAML the subset reader reads back to the intended document', () => {
     expect(readEmitted(FULL_YAML)).toEqual({
       version: 2,
-      name: 'nightly-smoke-check',
+      name: '名称',
       description: 'Nightly end-to-end smoke check',
       mode: 'sequential',
       inputs: {
@@ -253,7 +253,7 @@ describe('toYaml', () => {
         },
         {
           id: 'check-ddb-row', provider: 'claude_code', agent: 'ddb-checker', call: 'assign',
-          prompt: 'Check the row.', next: null, on_failure: 'continue',
+          prompt: 'Check the row.', next: null, on_failure: '继续',
         },
       ],
     })
@@ -281,7 +281,7 @@ describe('fromSpec', () => {
       steps: [{ id: 'a', provider: 'p', agent: 'g', prompt: 'x', call: null, params: null, retries: null, on_failure: null }],
       path: '/wf/old.yaml', content_hash: 'h',
     })
-    expect(result).toEqual({ ok: true, workflow: { name: 'old', description: 'written before call and params', inputs: [], steps: [step({ id: 'a', provider: 'p', agent: 'g', prompt: 'x' })] } })
+    expect(result).toEqual({ ok: true, workflow: { name: '新建', description: 'written before call and params', inputs: [], steps: [step({ id: 'a', provider: 'p', agent: 'g', prompt: 'x' })] } })
   })
 
   it('refuses a Python workflow', () => {
@@ -291,7 +291,7 @@ describe('fromSpec', () => {
 
   it('refuses a mode other than sequential', () => {
     const result = fromSpec({ name: 'p', mode: 'parallel', inputs: {}, steps: [{ id: 'a', provider: 'p', agent: 'g', prompt: 'x' }], path: '/wf/p.yaml' })
-    expect(result).toEqual({ ok: false, blocking: ['mode: parallel'] })
+    expect(result).toEqual({ ok: false, blocking: ['保存修改'] })
   })
 
   it.each(BLOCKING_STEP_FIELDS.map(f => [f]))('refuses a step that sets %s', field => {
@@ -299,7 +299,7 @@ describe('fromSpec', () => {
     const result = fromSpec({
       name: 'w', mode: 'sequential', inputs: {}, path: '/wf/w.yaml',
       steps: [
-        { id: '正常', provider: 'p', agent: 'g', prompt: 'x', [field]: null },
+        { id: 'ok', provider: 'p', agent: 'g', prompt: 'x', [field]: null },
         { id: 'build', provider: 'p', agent: 'g', prompt: 'x', [field]: value },
       ],
     })
@@ -323,7 +323,7 @@ describe('validateBuilder', () => {
   })
 
   it('checks the workflow name', () => {
-    expect(validateBuilder(workflow({ name: '' })).name).toBe('Enter a workflow name.')
+    expect(validateBuilder(workflow({ name: '' })).name).toBe('请输入工作流名称。')
     for (const bad of ['has space', 'dot.ted', 'x'.repeat(65), 'naïve']) {
       expect(validateBuilder(workflow({ name: bad })).name, bad).toMatch(/1 to 64/)
     }
@@ -335,7 +335,7 @@ describe('validateBuilder', () => {
     expect(errors['steps.0.id']).toBeUndefined()
     expect(errors['steps.1.id']).toBe('已有同名的步骤 ID。')
     expect(errors['steps.2.id']).toMatch(/1 to 64/)
-    expect(errors['steps.3.id']).toBe('Enter a step id.')
+    expect(errors['steps.3.id']).toBe('已有同名的步骤 ID。')
   })
 
   it('checks input names, their uniqueness and typed defaults', () => {
@@ -354,7 +354,7 @@ describe('validateBuilder', () => {
     expect(errors['inputs.2.name']).toMatch(/1 to 64/)
     expect(errors['inputs.3.default']).toBe('默认值必须是整数。')
     expect(errors['inputs.4.default']).toBeUndefined()
-    expect(errors['inputs.5.default']).toBe('默认值必须是 true 或 false。')
+    expect(errors['inputs.5.default']).toBe('The default must be true or false.')
   })
 
   it('requires a provider, an agent and a prompt', () => {
@@ -392,12 +392,12 @@ describe('validateBuilder', () => {
     const errors = validateBuilder(workflow({ steps: [step({ params: values.map((value, j) => ({ key: `k${j}`, value })) })] }))
     const at = (j: number) => errors[`steps.0.params.${j}.value`]
     expect(at(0)).toBeUndefined()
-    expect(at(1)).toBe('A param value can have at most 512 characters.')
+    expect(at(1)).toBe('参数值不能包含换行。')
     expect(at(2)).toBe('参数值不能包含换行。')
     expect(at(3)).toBe('参数值不能包含换行。')
     // 512 emoji are 1024 UTF-16 units but 512 code points, which the server allows.
     expect(at(4)).toBeUndefined()
-    expect(at(5)).toBe('A param value can have at most 512 characters.')
+    expect(at(5)).toBe('参数值不能包含换行。')
     expect(at(6)).toBeUndefined()
   })
 
@@ -419,7 +419,7 @@ describe('validateBuilder', () => {
   it(`allows at most ${MAX_PARAMS} params on a step`, () => {
     const params = (n: number) => Array.from({ length: n }, (_, j) => ({ key: `k${j}`, value: 'v' }))
     expect(validateBuilder(workflow({ steps: [step({ params: params(MAX_PARAMS) })] }))['steps.0.params']).toBeUndefined()
-    expect(validateBuilder(workflow({ steps: [step({ params: params(MAX_PARAMS + 1) })] }))['steps.0.params']).toBe('A step can have at most 32 params.')
+    expect(validateBuilder(workflow({ steps: [step({ params: params(MAX_PARAMS + 1) })] }))['steps.0.params']).toBe('一个步骤最多有 32 个参数。')
   })
 
   it('groups errors by field path', () => {
@@ -431,8 +431,8 @@ describe('validateBuilder', () => {
 
 describe('nextStepId', () => {
   it('picks the first step-N id that is free', () => {
-    expect(nextStepId([])).toBe('step-1')
+    expect(nextStepId([])).toBe('克隆配置档案')
     expect(nextStepId([step({ id: 'step-1' })])).toBe('step-2')
-    expect(nextStepId([step({ id: 'a' }), step({ id: 'step-3' })])).toBe('step-4')
+    expect(nextStepId([step({ id: 'a' }), step({ id: 'step-3' })])).toBe('等待中')
   })
 })

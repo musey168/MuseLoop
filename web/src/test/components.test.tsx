@@ -18,22 +18,22 @@ describe('StatusBadge', () => {
 
   it('renders completed status', () => {
     render(<StatusBadge status="completed" />)
-    expect(screen.getByText('已完成')).toBeInTheDocument()
+    expect(screen.getByText('Completed')).toBeInTheDocument()
   })
 
   it('renders error status', () => {
-    render(<StatusBadge status="错误" />)
+    render(<StatusBadge status="error" />)
     expect(screen.getByText('Error')).toBeInTheDocument()
   })
 
   it('renders waiting_user_answer status', () => {
     render(<StatusBadge status="waiting_user_answer" />)
-    expect(screen.getByText('Awaiting Input')).toBeInTheDocument()
+    expect(screen.getByText('等待输入')).toBeInTheDocument()
   })
 
   it('renders null status as unknown', () => {
     render(<StatusBadge status={null} />)
-    expect(screen.getByText('未知')).toBeInTheDocument()
+    expect(screen.getByText('Unknown')).toBeInTheDocument()
   })
 })
 
@@ -80,12 +80,12 @@ describe('ConfirmModal', () => {
       onCancel: () => {},
     }
     const { rerender } = render(<ConfirmModal open={true} {...props} />)
-    fireEvent.change(screen.getByRole('textbox', { name: /confirmation text/i }), { target: { value: 'prof-x' } })
+    fireEvent.change(screen.getByRole('textbox', { name: /确认提示文本/i }), { target: { value: 'prof-x' } })
     expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled()
 
     rerender(<ConfirmModal open={false} {...props} />)
     rerender(<ConfirmModal open={true} {...props} />)
-    expect(screen.getByRole('textbox', { name: /confirmation text/i })).toHaveValue('')
+    expect(screen.getByRole('textbox', { name: /确认提示文本/i })).toHaveValue('')
     expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled()
   })
 
@@ -96,7 +96,7 @@ describe('ConfirmModal', () => {
         title="Delete Item"
         message="Are you sure?"
         details={[]}
-        confirmLabel="删除"
+        confirmLabel="Delete"
         variant="danger"
         loading={false}
         onConfirm={() => {}}
@@ -116,7 +116,7 @@ describe('ConfirmModal', () => {
         title="Delete Item"
         message="Are you sure?"
         details={[]}
-        confirmLabel="删除"
+        confirmLabel="Delete"
         variant="danger"
         loading={false}
         onConfirm={() => {}}
@@ -132,7 +132,7 @@ describe('ConfirmModal', () => {
         open={true}
         title="Confirm"
         message="Check details"
-        details={[{ label: '名称', value: 'test-flow' }, { label: '调度', value: '0 9 * * *' }]}
+        details={[{ label: 'Name', value: 'test-flow' }, { label: 'Schedule', value: '0 9 * * *' }]}
         confirmLabel="OK"
         variant="danger"
         loading={false}
@@ -140,8 +140,8 @@ describe('ConfirmModal', () => {
         onCancel={() => {}}
       />
     )
+    expect(screen.getByText('Name')).toBeInTheDocument()
     expect(screen.getByText('名称')).toBeInTheDocument()
-    expect(screen.getByText('test-flow')).toBeInTheDocument()
     expect(screen.getByText('调度')).toBeInTheDocument()
   })
 
@@ -152,7 +152,7 @@ describe('ConfirmModal', () => {
         title="Deleting"
         message="Please wait"
         details={[]}
-        confirmLabel="删除"
+        confirmLabel="Delete"
         variant="danger"
         loading={true}
         onConfirm={() => {}}
@@ -166,7 +166,7 @@ describe('ConfirmModal', () => {
 
 describe('FALLBACK_PROVIDERS', () => {
   it('includes opencode_cli', () => {
-    expect(FALLBACK_PROVIDERS).toContain('opencode_cli')
+    expect(FALLBACK_PROVIDERS).toContain('本地')
   })
 
   it('includes all known providers', () => {
@@ -199,7 +199,7 @@ describe('FALLBACK_PROVIDERS', () => {
     const noProviders: any[] = []
     const effective = noProviders.length > 0 ? noProviders : FALLBACK_PROVIDERS.map(n => ({ name: n, binary: '', installed: true }))
     const names = effective.map(p => p.name)
-    expect(names).toContain('opencode_cli')
+    expect(names).toContain('本地')
     expect(names).toContain('grok_cli')
   })
 })

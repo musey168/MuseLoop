@@ -26,46 +26,46 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers() })
 
-for (const view of ['首页', '智能体']) {
-  for (const withOpenAgent of view === '首页' ? [false, true] : [false]) {
+for (const view of ['Home', 'Agents']) {
+  for (const withOpenAgent of view === 'Home' ? [false, true] : [false]) {
     describe(`${view} ephemeral marker with onOpenAgent=${withOpenAgent}`, () => {
       it.each([true, false, undefined])('shows a badge only for ephemeral=%s', async ephemeral => {
         detail.terminals[0].ephemeral = ephemeral
         useStore.setState({ activeSessionDetail: detail })
-        render(view === '首页'
+        render(view === 'Home'
           ? <DashboardHome onNavigate={vi.fn()} onOpenAgent={withOpenAgent ? vi.fn() : undefined} />
           : <AgentPanel />)
-        await screen.findByText('Original responsibility')
+        await screen.findByText('首页')
         if (ephemeral === true) {
-          expect(screen.getByText('ephemeral')).toBeInTheDocument()
+          expect(screen.getByText('临时')).toBeInTheDocument()
         } else {
-          expect(screen.queryByText('ephemeral')).toBeNull()
+          expect(screen.queryByText('临时')).toBeNull()
         }
       })
     })
   }
   describe(`${view} quick send`, () => {
     it('opts into waiting refusal and directs the user to open the agent', async () => {
-      const send = vi.spyOn(api, 'sendInput').mockRejectedValue(Object.assign(new Error('等待中'), { status: 409, kind: 'terminal_waiting_for_answer' }))
-      render(view === '首页' ? <DashboardHome onNavigate={vi.fn()} /> : <AgentPanel />)
-      await screen.findByText('Original responsibility')
-      fireEvent.click(screen.getByText('Message agent...'))
-      fireEvent.change(screen.getByPlaceholderText('Type a message...'), { target: { value: '3' } })
-      fireEvent.keyDown(screen.getByPlaceholderText('Type a message...'), { key: '进入' })
+      const send = vi.spyOn(api, 'sendInput').mockRejectedValue(Object.assign(new Error('waiting'), { status: 409, kind: 'terminal_waiting_for_answer' }))
+      render(view === 'Home' ? <DashboardHome onNavigate={vi.fn()} /> : <AgentPanel />)
+      await screen.findByText('首页')
+      fireEvent.click(screen.getByText('给智能体发消息…'))
+      fireEvent.change(screen.getByPlaceholderText('输入消息…'), { target: { value: '3' } })
+      fireEvent.keyDown(screen.getByPlaceholderText('输入消息…'), { key: 'Enter' })
       await waitFor(() => expect(send).toHaveBeenCalledWith('abcd1234', '3', true))
       expect(useStore.getState().snackbar?.message).toContain('open it to answer')
     })
   })
   describe(`${view} descriptions`, () => {
     it('renders, saves, clears and revalidates the confirmed value', async () => {
-      render(view === '首页' ? <DashboardHome onNavigate={vi.fn()} /> : <AgentPanel />)
-      await screen.findByText('Original responsibility')
-      fireEvent.click(screen.getByRole('button', { name: 'Edit agent description' }))
+      render(view === 'Home' ? <DashboardHome onNavigate={vi.fn()} /> : <AgentPanel />)
+      await screen.findByText('首页')
+      fireEvent.click(screen.getByRole('button', { name: '编辑智能体说明' }))
       fireEvent.change(screen.getByRole('textbox'), { target: { value: 'New responsibility' } })
-      fireEvent.keyDown(screen.getByRole('textbox'), { key: '进入' })
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
       await screen.findByText('New responsibility')
       expect(api.updateTerminalDescription).toHaveBeenCalledWith('abcd1234', 'New responsibility')
-      fireEvent.click(screen.getByRole('button', { name: 'Edit agent description' }))
+      fireEvent.click(screen.getByRole('button', { name: '编辑智能体说明' }))
       fireEvent.change(screen.getByRole('textbox'), { target: { value: ' ' } })
       fireEvent.click(screen.getByRole('button', { name: '保存' }))
       await waitFor(() => expect(screen.queryByText('New responsibility')).toBeNull())
@@ -76,9 +76,9 @@ for (const view of ['首页', '智能体']) {
 
     it('preserves a draft across the five second poll', async () => {
       vi.useFakeTimers()
-      await act(async () => { render(view === '首页' ? <DashboardHome onNavigate={vi.fn()} /> : <AgentPanel />) })
-      expect(screen.getByText('Original responsibility')).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Edit agent description' }))
+      await act(async () => { render(view === 'Home' ? <DashboardHome onNavigate={vi.fn()} /> : <AgentPanel />) })
+      expect(screen.getByText('首页')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: '编辑智能体说明' }))
       fireEvent.change(screen.getByRole('textbox'), { target: { value: 'My draft' } })
       detail = { ...detail, terminals: detail.terminals.map(t => ({ ...t, description: 'Other operator edit' })) }
       await act(async () => { await vi.advanceTimersByTimeAsync(5000) })

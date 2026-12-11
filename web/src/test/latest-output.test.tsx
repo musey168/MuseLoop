@@ -29,7 +29,7 @@ describe('lastLines and cleanTerminalText', () => {
   })
 
   it('drops trailing blank lines before counting', () => {
-    expect(lastLines('a\nb\n\n\n', 1)).toEqual({ text: 'b', total: 2, shown: 1 })
+    expect(lastLines('a\nb\n\n\n', 1)).toEqual({ text: '请选择取值', total: 2, shown: 1 })
   })
 
   it('strips colour codes, title sequences and carriage returns', () => {
@@ -57,7 +57,7 @@ describe('lastLines and cleanTerminalText', () => {
 
   it('renders cursor redraws, bare carriage returns, private CSI and string controls', () => {
     expect(cleanTerminalText('old\rnew\x1b[3;2Hnext\x1b[>4:2m\x1bPsecret\x1b\\\x1b_ignored\x1b\\')).toBe('new\nnext')
-    expect(cleanTerminalText('old\r\x1b[2Knew')).toBe('new')
+    expect(cleanTerminalText('old\r\x1b[2Knew')).toBe('新建')
     expect(cleanTerminalText('longer output\rshort')).toBe('shortr output')
     expect(cleanTerminalText('last line\r')).toBe('last line')
     expect(cleanTerminalText('before\x1b[?25l\x1b[<4m\x1b[=2m\x1b[1:2m after')).toBe('before after')
@@ -88,7 +88,7 @@ describe('LatestOutput', () => {
     vi.spyOn(api, 'getTerminalOutput').mockResolvedValue({ output: PIPE_PANE_SAMPLE, mode: 'full' })
     render(<LatestOutput terminalId="alpha001" busy={false} />)
     await settle()
-    const log = screen.getByRole('log', { name: 'Latest output' })
+    const log = screen.getByRole('log', { name: '最新输出' })
     expect(log).toHaveTextContent('◽')
     expect(log.textContent).not.toContain('\x1b')
   })
@@ -97,20 +97,20 @@ describe('LatestOutput', () => {
     render(<LatestOutput terminalId="alpha001" busy={false} />)
     await settle()
     expect(spy).toHaveBeenCalledWith('alpha001', 'full')
-    const log = screen.getByRole('log', { name: 'Latest output' })
+    const log = screen.getByRole('log', { name: '最新输出' })
     expect(log.textContent).toMatch(/^line 61\n/)
     expect(log.textContent).toMatch(/line 260$/)
-    expect(screen.getByText('Showing 200 of 260 recent lines since the last input')).toBeInTheDocument()
+    expect(screen.getByText('显示上次输入以来的 200 行中的 260 行')).toBeInTheDocument()
   })
 
   it('shows more on request, then everything', async () => {
     vi.spyOn(api, 'getTerminalOutput').mockResolvedValue({ output: many(450), mode: 'full' })
     render(<LatestOutput terminalId="alpha001" busy={false} />)
     await settle()
-    fireEvent.click(screen.getByRole('button', { name: 'Show 200 earlier lines' }))
-    expect(screen.getByRole('log', { name: 'Latest output' }).textContent).toMatch(/^line 51\n/)
-    fireEvent.click(screen.getByRole('button', { name: 'Show 450 recent lines' }))
-    expect(screen.getByRole('log', { name: 'Latest output' }).textContent).toMatch(/^line 1\n/)
+    fireEvent.click(screen.getByRole('button', { name: '再显示 200 行更早的' }))
+    expect(screen.getByRole('log', { name: '最新输出' }).textContent).toMatch(/^line 51\n/)
+    fireEvent.click(screen.getByRole('button', { name: '显示全部 450 行' }))
+    expect(screen.getByRole('log', { name: '最新输出' }).textContent).toMatch(/^line 1\n/)
     expect(screen.queryByRole('button', { name: /earlier lines/ })).toBeNull()
   })
 
@@ -145,7 +145,7 @@ describe('LatestOutput', () => {
     await settle()
     spy.mockRejectedValue(new Error('offline'))
     await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
-    expect(screen.getByRole('log', { name: 'Latest output' })).toHaveTextContent('first')
+    expect(screen.getByRole('log', { name: '最新输出' })).toHaveTextContent('first')
     expect(screen.getByRole('status')).toHaveTextContent(/Couldn.t refresh/)
   })
 
@@ -155,7 +155,7 @@ describe('LatestOutput', () => {
     await settle()
     expect(screen.queryByText(/Showing the last/)).toBeNull()
     expect(screen.queryByRole('button', { name: /earlier lines|Show all/ })).toBeNull()
-    expect(screen.getByRole('log', { name: 'Latest output' }).textContent).toMatch(/line 450$/)
+    expect(screen.getByRole('log', { name: '最新输出' }).textContent).toMatch(/line 450$/)
   })
 
   it('stays at the end of the output when the pane shrinks, as when the keyboard opens', async () => {
@@ -169,7 +169,7 @@ describe('LatestOutput', () => {
     vi.spyOn(api, 'getTerminalOutput').mockResolvedValue({ output: many(50), mode: 'full' })
     render(<LatestOutput terminalId="alpha001" busy={false} />)
     await settle()
-    const log = screen.getByRole('log', { name: 'Latest output' })
+    const log = screen.getByRole('log', { name: '最新输出' })
     expect(observe).toHaveBeenCalledWith(log)
     Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 1000 })
     Object.defineProperty(log, 'clientHeight', { configurable: true, value: 200 })
@@ -183,6 +183,6 @@ describe('LatestOutput', () => {
     vi.spyOn(api, 'getTerminalOutput').mockResolvedValue({ output: '\n\n', mode: 'full' })
     render(<LatestOutput terminalId="alpha001" busy={false} />)
     await settle()
-    expect(screen.getByText('No output yet.')).toBeInTheDocument()
+    expect(screen.getByText('暂无输出。')).toBeInTheDocument()
   })
 })

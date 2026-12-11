@@ -128,7 +128,7 @@ export function SettingsPanel() {
           type="password"
           value={tokenInput}
           onChange={e => setTokenInput(e.target.value)}
-          onKeyDown={e => e.key === '进入' && saveToken()}
+          onKeyDown={e => e.key === 'Enter' && saveToken()}
           placeholder={hasToken ? '本标签页已设置令牌' : '粘贴服务器令牌'}
           autoComplete="off"
           data-testid="access-token-input"
@@ -277,7 +277,7 @@ export function SettingsPanel() {
             type="text"
             value={newDir}
             onChange={e => setNewDir(e.target.value)}
-            onKeyDown={e => e.key === '进入' && addDir()}
+            onKeyDown={e => e.key === 'Enter' && addDir()}
             placeholder="/path/to/agent-profiles"
             className="flex-1 bg-gray-900 border border-gray-700 text-gray-200 text-sm rounded-lg px-3 py-2.5 font-mono focus:border-emerald-500 focus:outline-hidden"
           />

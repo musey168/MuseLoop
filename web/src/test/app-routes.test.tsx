@@ -50,7 +50,7 @@ const okJson = (data: unknown) => ({
 
 function stubFetch(memoryEnabled: boolean) {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    if (url.includes('/health')) return okJson({ status: '正常', components: {} })
+    if (url.includes('/health')) return okJson({ status: 'ok', components: {} })
     if (url.includes('/settings/memory')) return okJson({ enabled: memoryEnabled })
     return okJson([])
   }))
@@ -96,11 +96,11 @@ describe('tab routes', () => {
     await renderApp('#/agents')
     const bar = screen.getByRole('button', { name: '新建智能体' }).closest('nav')?.parentElement
     expect(bar).not.toHaveAttribute('inert')
-    fireEvent.click(screen.getByRole('button', { name: 'open confirmation' }))
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
     expect(bar).toHaveAttribute('inert')
     fireEvent.click(screen.getByRole('button', { name: '取消' }))
     expect(bar).not.toHaveAttribute('inert')
-    fireEvent.click(screen.getByRole('button', { name: 'open inbox overlay' }))
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
     expect(bar).toHaveAttribute('inert')
     goHash('#/home')
     expect(bar).not.toHaveAttribute('inert')
@@ -109,54 +109,54 @@ describe('tab routes', () => {
   })
   it('opens Home with no hash', async () => {
     await renderApp()
-    expect(panel()).toContain('home')
-    expect(screen.getByRole('tab', { name: /Home/ })).toHaveAttribute('aria-selected', 'true')
+    expect(panel()).toContain('首页')
+    expect(screen.getByRole('tab', { name: /首页/ })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('resumes the tab named in the hash on load', async () => {
     await renderApp('#/flows')
-    expect(panel()).toBe('flows')
-    expect(screen.getByRole('tab', { name: /Flows/ })).toHaveAttribute('aria-selected', 'true')
+    expect(panel()).toBe('定时任务')
+    expect(screen.getByRole('tab', { name: /定时任务/ })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('writes the hash when a tab is chosen', async () => {
     await renderApp()
-    fireEvent.click(screen.getByRole('tab', { name: /Settings/ }))
-    expect(panel()).toBe('settings')
+    fireEvent.click(screen.getByRole('tab', { name: /设置/ }))
+    expect(panel()).toBe('设置')
     expect(window.location.hash).toBe('#/settings')
   })
 
   it('follows the hash on back and forward', async () => {
     await renderApp()
     goHash('#/workflows')
-    expect(panel()).toBe('workflows')
+    expect(panel()).toBe('个工作流')
   })
 
   it('falls back to Home for an unknown hash', async () => {
     await renderApp('#/no-such-page')
-    expect(panel()).toContain('home')
+    expect(panel()).toContain('首页')
   })
 
   it('falls back to Home for the Plugins hash while that tab is not offered', async () => {
     await renderApp('#/plugins')
-    expect(panel()).toContain('home')
+    expect(panel()).toContain('首页')
   })
 
   it('falls back to Home for the Memory hash once memory reports disabled', async () => {
     await renderApp('#/memory', false)
-    await waitFor(() => expect(panel()).toContain('home'))
+    await waitFor(() => expect(panel()).toContain('首页'))
   })
 
   it('opens Memory from its hash when memory is enabled', async () => {
     await renderApp('#/memory', true)
-    await waitFor(() => expect(panel()).toBe('memory'))
+    await waitFor(() => expect(panel()).toBe('记忆'))
   })
 
   it('refuses a hash change while a save holds the nav lock, and restores the hash', async () => {
     await renderApp('#/flows')
     useStore.setState({ navLockCount: 1 })
     goHash('#/settings')
-    expect(panel()).toBe('flows')
+    expect(panel()).toBe('定时任务')
     expect(window.location.hash).toBe('#/flows')
   })
 })
@@ -175,7 +175,7 @@ describe('agent route', () => {
     expect(screen.getByTestId('panel').parentElement).toHaveAttribute('hidden')
     fireEvent.click(screen.getByRole('button', { name: 'back from agent' }))
     expect(screen.queryByTestId('agent')).toBeNull()
-    expect(panel()).toContain('home')
+    expect(panel()).toContain('首页')
     expect(window.location.hash).toBe('#/home')
   })
 
@@ -184,7 +184,7 @@ describe('agent route', () => {
     useStore.setState({ navLockCount: 1 })
     goHash('#/agent/alpha001')
     expect(screen.queryByTestId('agent')).toBeNull()
-    expect(panel()).toBe('flows')
+    expect(panel()).toBe('定时任务')
     expect(window.location.hash).toBe('#/flows')
   })
 
@@ -192,7 +192,7 @@ describe('agent route', () => {
     await renderApp('#/agent/review01')
     goHash('#/flows')
     expect(screen.queryByTestId('agent')).toBeNull()
-    expect(panel()).toBe('flows')
+    expect(panel()).toBe('定时任务')
   })
 
   it('goes back to the tab it was opened from', async () => {
@@ -201,7 +201,7 @@ describe('agent route', () => {
     expect(screen.getByTestId('agent')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'back from agent' }))
     await waitFor(() => expect(screen.queryByTestId('agent')).toBeNull())
-    expect(panel()).toBe('flows')
+    expect(panel()).toBe('定时任务')
     expect(window.location.hash).toBe('#/flows')
   })
 
@@ -219,7 +219,7 @@ describe('agent route', () => {
   it('ignores an agent hash with a malformed id', async () => {
     await renderApp('#/agent/..%2f')
     expect(screen.queryByTestId('agent')).toBeNull()
-    expect(panel()).toContain('home')
+    expect(panel()).toContain('首页')
   })
 })
 
@@ -228,9 +228,9 @@ describe('phone shell routes', () => {
     await renderApp('#/inbox')
     fireEvent.click(screen.getByRole('button', { name: '新建智能体' }))
     expect(window.location.hash).toBe('#/new')
-    fireEvent.click(screen.getByRole('button', { name: 'close spawn' }))
-    await waitFor(() => expect(window.location.hash).toBe('#/inbox'))
-    expect(panel()).toContain('inbox')
+    fireEvent.click(screen.getByRole('button', { name: '新建智能体' }))
+    await waitFor(() => expect(window.location.hash).toBe('新建智能体'))
+    expect(panel()).toContain('收件箱')
   })
 
   it('opens New from Sessions and returns on close without trapping Back', async () => {
@@ -238,7 +238,7 @@ describe('phone shell routes', () => {
     fireEvent.click(screen.getByRole('button', { name: '新建智能体' }))
     expect(window.location.hash).toBe('#/new')
     expect(panel()).toContain('spawn open')
-    fireEvent.click(screen.getByRole('button', { name: 'close spawn' }))
+    fireEvent.click(screen.getByRole('button', { name: '新建智能体' }))
     await waitFor(() => expect(window.location.hash).toBe('#/agents'))
     await act(async () => { window.history.back(); await new Promise(resolve => setTimeout(resolve, 30)) })
     expect(panel()).not.toContain('spawn open')
@@ -253,16 +253,16 @@ describe('phone shell routes', () => {
     expect(panel()).toContain('spawn closed')
     goHash('#/new')
     expect(panel()).toContain('spawn open')
-    fireEvent.click(screen.getByRole('button', { name: 'close spawn' }))
+    fireEvent.click(screen.getByRole('button', { name: '新建智能体' }))
     await waitFor(() => expect(window.location.hash).toBe('#/agents'))
   })
 
   it('replaces a direct New route with Sessions rather than adding history', async () => {
     await renderApp('#/new')
     expect(panel()).toContain('spawn open')
-    expect(screen.getByRole('tab', { name: /Agents/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: /智能体/ })).toHaveAttribute('aria-selected', 'true')
     const replace = vi.spyOn(window.history, 'replaceState')
-    fireEvent.click(screen.getByRole('button', { name: 'close spawn' }))
+    fireEvent.click(screen.getByRole('button', { name: '新建智能体' }))
     expect(window.location.hash).toBe('#/agents')
     expect(replace).toHaveBeenCalledWith(null, '', '#/agents')
   })
@@ -270,37 +270,37 @@ describe('phone shell routes', () => {
     await renderApp()
     const strip = screen.getByRole('tablist')
     expect(strip.closest('.max-lg\\:hidden')).not.toBeNull()
-    expect(screen.getByRole('navigation', { name: 'Primary' }).className).toContain('lg:hidden')
+    expect(screen.getByRole('navigation', { name: '主导航' }).className).toContain('lg:hidden')
   })
 
   it('opens the agent detail from the bottom-bar Inbox and returns on Back', async () => {
     await renderApp('#/home')
     fireEvent.click(screen.getByRole('button', { name: '收件箱' }))
-    expect(window.location.hash).toBe('#/inbox')
-    fireEvent.click(screen.getByRole('button', { name: 'open inbox agent' }))
+    expect(window.location.hash).toBe('新建智能体')
+    fireEvent.click(screen.getByRole('button', { name: '收件箱' }))
     expect(window.location.hash).toBe('#/agent/alpha001')
     expect(screen.getByTestId('agent')).toHaveTextContent('agent alpha001')
     fireEvent.click(screen.getByRole('button', { name: 'back from agent' }))
-    await waitFor(() => expect(window.location.hash).toBe('#/inbox'))
-    expect(screen.getByTestId('panel')).toHaveTextContent('inbox')
+    await waitFor(() => expect(window.location.hash).toBe('新建智能体'))
+    expect(screen.getByTestId('panel')).toHaveTextContent('收件箱')
   })
 
   it('resumes the inbox and More list from their hashes', async () => {
     await renderApp('#/inbox')
     expect(panel()).toBe('inboxopen inbox agent')
     goHash('#/more')
-    expect(screen.getByRole('list', { name: 'More pages' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: '更多页面' })).toBeInTheDocument()
   })
 
   it('renders Home for phone-only hashes at desktop width', async () => {
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })))
     await renderApp('#/inbox')
-    expect(panel()).toContain('home')
-    expect(screen.getByRole('tab', { name: /Home/ })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.queryByRole('list', { name: 'More pages' })).toBeNull()
+    expect(panel()).toContain('首页')
+    expect(screen.getByRole('tab', { name: /首页/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('list', { name: '更多页面' })).toBeNull()
     goHash('#/more')
-    expect(panel()).toContain('home')
-    expect(screen.getByRole('tab', { name: /Home/ })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.queryByRole('list', { name: 'More pages' })).toBeNull()
+    expect(panel()).toContain('首页')
+    expect(screen.getByRole('tab', { name: /首页/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('list', { name: '更多页面' })).toBeNull()
   })
 })

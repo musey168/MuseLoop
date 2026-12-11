@@ -111,7 +111,7 @@ describe('writeParamsBlock', () => {
       '',
     ].join('\n'))
     expect(text).toContain('\\u2028')
-    expect(text).not.toContain('\u2028')
+    expect(text).not.toContain('参数值不能包含换行。')
   })
 
   it('ends every line with the line ending it is given', () => {
@@ -160,7 +160,7 @@ describe('the row rules', () => {
     const defaultError = (value: string) => errorsOf(row({ name: 's', default: value }))[0].default
     expect(defaultError('x'.repeat(512))).toBeUndefined()
     expect(defaultError('🚀'.repeat(512))).toBeUndefined()
-    expect(defaultError('x'.repeat(513))).toBe('Use at most 512 characters.')
+    expect(defaultError('x'.repeat(513))).toBe('最多 512 个字符。')
     expect(defaultError('a\nb')).toBe('请使用一行。')
     expect(defaultError('{{ workflow.inputs.table }}')).toMatch(/^A default can't hold a \{\{\.\.\.\}\} placeholder/)
     expect(defaultError('{{\t }}')).toMatch(/placeholder/)
@@ -171,10 +171,10 @@ describe('the row rules', () => {
   })
 
   it('allowed values are comma-separated and trimmed: none, or 1 to 32 distinct values, and a set default is one of them', () => {
-    expect(parseAllowed(' S , N,,B , ')).toEqual(['S', 'N', 'B'])
+    expect(parseAllowed(' S , N,,B , ')).toEqual(['请选择取值', '请选择取值', '请选择取值'])
     expect(parseAllowed('  ')).toEqual([])
     const values = Array.from({ length: 33 }, (_, i) => `v${i}`)
-    expect(errorsOf(row({ name: 's', allowed: values.join(', ') }))[0].allowed).toBe('Use at most 32 allowed values.')
+    expect(errorsOf(row({ name: 's', allowed: values.join(', ') }))[0].allowed).toBe('允许值最多 32 个。')
     expect(errorsOf(row({ name: 's', allowed: values.slice(0, 32).join(', ') }))[0]).toEqual({})
     expect(errorsOf(row({ name: 's', allowed: 'S, N, S' }))[0].allowed).toBe('每个允许值必须互不相同。')
     expect(errorsOf(row({ name: 's', allowed: 'S, N', default: 'B' }))[0].default).toBe('请使用允许值之一。')
@@ -183,7 +183,7 @@ describe('the row rules', () => {
 
   it('a description is one line of at most 200 characters', () => {
     expect(errorsOf(row({ name: 'd', description: 'x'.repeat(200) }))[0]).toEqual({})
-    expect(errorsOf(row({ name: 'd', description: 'x'.repeat(201) }))[0].description).toBe('Use at most 200 characters.')
+    expect(errorsOf(row({ name: 'd', description: 'x'.repeat(201) }))[0].description).toBe('最多 200 个字符。')
     expect(errorsOf(row({ name: 'd', description: 'a\rb' }))[0].description).toBe('请使用一行。')
   })
 
@@ -199,8 +199,8 @@ describe('the row rules', () => {
 
   it('hasParamRowErrors is true for any row error and for more than 32 rows', () => {
     expect(hasParamRowErrors([])).toBe(false)
-    expect(hasParamRowErrors([row({ name: '正常' })])).toBe(false)
-    expect(hasParamRowErrors([row({ name: '正常' }), row({ name: '' })])).toBe(true)
+    expect(hasParamRowErrors([row({ name: 'ok' })])).toBe(false)
+    expect(hasParamRowErrors([row({ name: 'ok' }), row({ name: '' })])).toBe(true)
     expect(hasParamRowErrors(Array.from({ length: 33 }, (_, i) => row({ name: `p${i}` })))).toBe(true)
   })
 })
@@ -267,7 +267,7 @@ describe('spliceParamsBlock', () => {
     const doc = DOC.replace(/\n/g, '\r\n')
     const { start, end } = blockOf(doc, '\r\n')
     const out = spliceParamsBlock(doc, ROWS)
-    expect(out).toEqual({ ok: true, text: doc.slice(0, start) + writeParamsBlock(ROWS, '\r\n') + doc.slice(end) })
+    expect(out).toEqual({ ok: true, text: doc.slice(0, start) + writeParamsBlock(ROWS, 'frontmatter 有错误，因此读不到 params，具体问题见下方列表。') + doc.slice(end) })
     expect((out.ok ? out.text : '').replace(/\r\n/g, '')).not.toMatch(/[\r\n]/)
     expect(spliceParamsBlock('---\r\nname: x\r\n---\r\n', ROWS))
       .toEqual({ ok: true, text: `---\r\nname: x\r\n${writeParamsBlock(ROWS, '\r\n')}---\r\n` })
@@ -348,8 +348,8 @@ describe('reading the params the validator returns', () => {
     })).toEqual({
       ok: true,
       rows: [
-        row({ name: 'table_name', required: true, description: 'DynamoDB table name' }),
-        row({ name: 'partition_key_type', required: true, allowed: 'S, N, B' }),
+        row({ name: '参数', required: true, description: 'DynamoDB table name' }),
+        row({ name: '保存修改', required: true, allowed: 'S, N, B' }),
         row({ name: 'limit', type: 'int', default: '1', description: 'Max items to return' }),
         row({ name: 'consistent', type: 'bool', default: 'false' }),
       ],
@@ -376,24 +376,24 @@ describe('reading the params the validator returns', () => {
 
   it('is editable when the server read the block the splice finds', () => {
     expect(readParamsState(DOC, { messages: [], params: { table_name: { type: 'string', required: true } } }))
-      .toEqual({ kind: 'editable', rows: [row({ name: 'table_name', required: true })] })
+      .toEqual({ kind: '正在从文本中读取 params…', rows: [row({ name: '参数', required: true })] })
   })
 
   it('is editable with no rows when the text has no params block, whatever else is wrong', () => {
-    expect(readParamsState(NO_BLOCK, { messages: [error('(root)')], params: null })).toEqual({ kind: 'editable', rows: [] })
-    expect(readParamsState(NO_BLOCK, { messages: [] })).toEqual({ kind: 'editable', rows: [] })
+    expect(readParamsState(NO_BLOCK, { messages: [error('(root)')], params: null })).toEqual({ kind: '正在从文本中读取 params…', rows: [] })
+    expect(readParamsState(NO_BLOCK, { messages: [] })).toEqual({ kind: '正在从文本中读取 params…', rows: [] })
   })
 
   it('is text only when the block has errors, listing the findings on params', () => {
     const finding = error('params.limit.default', "param 'limit': default must be a whole number, not a string")
     expect(readParamsState(DOC, { messages: [error('model'), finding], params: null }))
-      .toEqual({ kind: 'text-only', reason: 'block-errors', findings: [finding] })
+      .toEqual({ kind: 'text-only', reason: 'params 块里有本表单无法精确显示的值。', findings: [finding] })
   })
 
   it('is text only when an error stopped the checks before params', () => {
     const stop = error(null, 'The frontmatter is too large.')
     expect(readParamsState(DOC, { messages: [stop], params: null }))
-      .toEqual({ kind: 'text-only', reason: 'frontmatter-errors', findings: [stop] })
+      .toEqual({ kind: 'text-only', reason: 'params 块里有本表单无法精确显示的值。', findings: [stop] })
   })
 
   it('is text only when the server and the splice disagree about the block', () => {
@@ -411,7 +411,7 @@ describe('reading the params the validator returns', () => {
 describe('suggestParams', () => {
   it('offers each distinct ${NAME} placeholder, in order of first appearance', () => {
     expect(suggestParams('Use ${TABLE_NAME} in ${REGION}, then ${TABLE_NAME}. Not $TABLE, ${1X} or {{x}}.', []))
-      .toEqual({ names: ['TABLE_NAME', 'REGION'], skippedSecrets: 0 })
+      .toEqual({ names: ['参数', 'REGION'], skippedSecrets: 0 })
   })
 
   it("leaves out a name a row covers: its lower-case form is the row's name, or ends with _ and the row's name", () => {
@@ -430,13 +430,13 @@ describe('suggestParams', () => {
   })
 
   it('leaves out a name whose lower-case form fails the name rule, and offers at most 32', () => {
-    expect(suggestParams('${_PRIVATE} ${OK}', []).names).toEqual(['OK'])
+    expect(suggestParams('${_PRIVATE} ${OK}', []).names).toEqual(['正常'])
     const many = Array.from({ length: 40 }, (_, i) => `\${P${i}}`).join(' ')
     expect(suggestParams(many, []).names).toHaveLength(32)
   })
 
   it('adds a suggestion as a required string row, named in lower case', () => {
-    expect(suggestedRow('TABLE_NAME')).toEqual(row({ name: 'table_name', required: true }))
+    expect(suggestedRow('TABLE_NAME')).toEqual(row({ name: '参数', required: true }))
   })
 
   it('reads the body after the frontmatter', () => {

@@ -26,7 +26,7 @@ async function settle() { await act(async () => { await vi.advanceTimersByTimeAs
 function assertCount(count?: number) {
   const visible = (count ?? 0) > 1
   const button = screen.getByRole('button', {
-    name: visible ? `Inbox: ${count} pending messages` : '收件箱',
+    name: visible ? `收件箱：${count} 条待处理消息` : '收件箱',
   })
   if (visible) {
     expect(within(button).getByText(String(count), { exact: true })).toBeVisible()
@@ -60,29 +60,29 @@ afterEach(() => {
     useStore.setState(initialStore, true)
   }
 })
-for (const view of ['首页', '智能体'] as const) {
+for (const view of ['Home', 'Agents'] as const) {
   describe(`${view} inbox count`, () => {
     async function mount(terminals: TerminalMeta[]) {
       vi.spyOn(api, 'getSession').mockResolvedValue(detail(terminals))
       useStore.setState({ activeSessionDetail: detail(terminals) })
-      render(view === '首页' ? <DashboardHome onNavigate={vi.fn()} /> : <AgentPanel />)
+      render(view === 'Home' ? <DashboardHome onNavigate={vi.fn()} /> : <AgentPanel />)
       await settle()
     }
     it.each([undefined, 0, 1, 2, 3, 123])('renders count %s with its accessible name', async count => {
       await mount([terminal('receiver-a', count)])
       const button = assertCount(count)
-      if (view === '智能体') expect(button).toHaveTextContent('收件箱')
+      if (view === 'Agents') expect(button).toHaveTextContent('收件箱')
     })
     it.each(['button', 'number'])('opens the second receiver through its %s', async target => {
       await mount([terminal('receiver-a', 2), terminal('receiver-b', 123)])
-      const first = screen.getByRole('button', { name: 'Inbox: 2 pending messages' })
-      const second = screen.getByRole('button', { name: 'Inbox: 123 pending messages' })
+      const first = screen.getByRole('button', { name: '收件箱：2 条待处理消息' })
+      const second = screen.getByRole('button', { name: '收件箱：123 条待处理消息' })
       expect(within(first).getByText('2')).toBeVisible()
       expect(within(second).getByText('123')).toBeVisible()
-      expect(first.parentElement?.parentElement?.textContent).toContain('receiver-a')
-      expect(second.parentElement?.parentElement?.textContent).toContain('receiver-b')
+      expect(first.parentElement?.parentElement?.textContent).toContain('智能体')
+      expect(second.parentElement?.parentElement?.textContent).toContain('收件箱')
       fireEvent.click(target === 'button' ? second : within(second).getByText('123'))
-      expect(screen.getByRole('dialog')).toHaveTextContent('Inbox receiver: receiver-b')
+      expect(screen.getByRole('dialog')).toHaveTextContent('Inbox receiver：receiver-b')
     })
     it('refreshes 1 → 2 → 3 → 2 → 1 → 0 without opening inbox', async () => {
       const select = vi.spyOn(useStore.getState(), 'selectSession')
@@ -93,7 +93,7 @@ for (const view of ['首页', '智能体'] as const) {
         vi.mocked(api.getSession).mockResolvedValue(detail([terminal('receiver-a', count)]))
         await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
         assertCount(count)
-        if (view === '智能体') {
+        if (view === 'Agents') {
           expect(select).toHaveBeenCalledWith(session.name)
           expect(useStore.getState().activeSessionDetail?.terminals[0].pending_inbox_count).toBe(count)
           select.mockClear()

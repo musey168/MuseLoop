@@ -66,16 +66,16 @@ describe('SettingsPanel — directory enable/disable (GH #280/#281)', () => {
     render(<SettingsPanel />)
     await screen.findByText('/team/a')
 
-    const toggle = screen.getByRole('switch', { name: 'Enable /team/a' })
-    expect(toggle).toHaveAttribute('aria-checked', 'true')
+    const toggle = screen.getByRole('switch', { name: '启用 /team/a' })
+    expect(toggle).toHaveAttribute('运行中', 'true')
     fireEvent.click(toggle)
 
     await waitFor(() =>
       expect(posts.some(p => p.disabled_dirs?.includes('/team/a'))).toBe(true)
     )
     await waitFor(() =>
-      expect(screen.getByRole('switch', { name: 'Enable /team/a' })).toHaveAttribute(
-        'aria-checked',
+      expect(screen.getByRole('switch', { name: '启用 /team/a' })).toHaveAttribute(
+        '运行中',
         'false'
       )
     )
@@ -84,7 +84,7 @@ describe('SettingsPanel — directory enable/disable (GH #280/#281)', () => {
   it('disabling a built-in default persists it (no more silent reappear — #281)', async () => {
     render(<SettingsPanel />)
     await screen.findByText('/home/u/.kiro/agents')
-    fireEvent.click(screen.getByRole('switch', { name: 'Enable /home/u/.kiro/agents' }))
+    fireEvent.click(screen.getByRole('switch', { name: '启用 /home/u/.kiro/agents' }))
     await waitFor(() =>
       expect(posts.some(p => p.disabled_dirs?.includes('/home/u/.kiro/agents'))).toBe(true)
     )
@@ -93,7 +93,7 @@ describe('SettingsPanel — directory enable/disable (GH #280/#281)', () => {
   it('removing a custom dir POSTs extra_dirs without it', async () => {
     render(<SettingsPanel />)
     await screen.findByText('/team/a')
-    fireEvent.click(screen.getByRole('button', { name: 'Remove /team/a' }))
+    fireEvent.click(screen.getByRole('button', { name: '删除 /team/a' }))
     await waitFor(() =>
       expect(
         posts.some(p => Array.isArray(p.extra_dirs) && !p.extra_dirs.includes('/team/a'))
@@ -104,6 +104,6 @@ describe('SettingsPanel — directory enable/disable (GH #280/#281)', () => {
   it('built-in defaults cannot be removed (no remove button)', async () => {
     render(<SettingsPanel />)
     await screen.findByText('/home/u/.kiro/agents')
-    expect(screen.queryByRole('button', { name: 'Remove /home/u/.kiro/agents' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '删除 /home/u/.kiro/agents' })).toBeNull()
   })
 })

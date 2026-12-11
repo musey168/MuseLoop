@@ -26,7 +26,7 @@ describe('Store', () => {
 
   it('notifies subscribers only when failed polling changes the connection state', async () => {
     useStore.setState({ connected: false, sessionsFetchAttempted: false })
-    vi.spyOn(api, 'listSessions').mockRejectedValue(new Error('离线'))
+    vi.spyOn(api, 'listSessions').mockRejectedValue(new Error('Offline'))
     const notified = vi.fn()
     const unsubscribe = useStore.subscribe(notified)
     try {
@@ -47,7 +47,7 @@ describe('Store', () => {
   it('preserves session details when polling fails', async () => {
     const detail = { session: { id: 'museloop-demo', name: 'museloop-demo', status: 'active' }, terminals: [] } as SessionDetail
     useStore.setState({ activeSession: 'museloop-demo', activeSessionDetail: detail })
-    vi.spyOn(api, 'getSession').mockRejectedValue(new Error('离线'))
+    vi.spyOn(api, 'getSession').mockRejectedValue(new Error('Offline'))
     await useStore.getState().selectSession('museloop-demo')
     expect(useStore.getState().activeSessionDetail).toEqual(detail)
   })
@@ -77,9 +77,9 @@ describe('Store', () => {
   it.each(['museloop-demo', 'museloop-other'])('bounds revalidations during continuous edits with %s detail', async previous => {
     const detail: SessionDetail = { session: { id: previous, name: previous, status: 'active' }, terminals: [] }
     useStore.setState({ activeSession: 'museloop-demo', activeSessionDetail: detail })
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, text: async () => JSON.stringify({ id: 'abcd1234', description: '新建' }) }))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, text: async () => JSON.stringify({ id: 'abcd1234', description: 'New' }) }))
     const read = vi.spyOn(api, 'getSession').mockImplementation(async () => {
-      await api.updateTerminalDescription('abcd1234', '新建')
+      await api.updateTerminalDescription('abcd1234', 'New')
       // Guard the regression test itself against the old unbounded recursion.
       if (read.mock.calls.length > 5) throw new Error('Too many reads')
       return detail

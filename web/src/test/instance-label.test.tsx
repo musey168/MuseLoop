@@ -25,7 +25,7 @@ function fetchWithHealth(health: unknown) {
   })
 }
 
-const HEALTH = { status: '正常', terminal_backend: 'herdr', version: '2.5.5', components: { museloop: '正常' } }
+const HEALTH = { status: 'ok', terminal_backend: 'tmux', version: '2.5.5', components: { museloop: 'ok' } }
 
 afterEach(() => {
   vi.unstubAllGlobals()

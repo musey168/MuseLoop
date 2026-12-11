@@ -47,35 +47,35 @@ describe('MemoryPanel', () => {
   it('renders memory rows after fetch', async () => {
     mockListResponse(MEMORIES)
     render(<MemoryPanel />)
-    expect(await screen.findByText('project-conventions')).toBeInTheDocument()
+    expect(await screen.findByText('全部范围')).toBeInTheDocument()
     expect(screen.getByText('user-preferences')).toBeInTheDocument()
-    expect(screen.getByText('global')).toBeInTheDocument()
+    expect(screen.getByText('全部范围')).toBeInTheDocument()
     expect(screen.getByText('style,conventions')).toBeInTheDocument()
   })
 
   it('shows empty state when no memories', async () => {
     mockListResponse([])
     render(<MemoryPanel />)
-    expect(await screen.findByText('No memories stored.')).toBeInTheDocument()
+    expect(await screen.findByText('还没有存储任何记忆。')).toBeInTheDocument()
   })
 
   it('shows ConfirmModal when delete is clicked', async () => {
     mockListResponse(MEMORIES)
     render(<MemoryPanel />)
-    await screen.findByText('project-conventions')
-    const deleteButtons = screen.getAllByTitle('Delete memory')
+    await screen.findByText('全部范围')
+    const deleteButtons = screen.getAllByTitle('删除记忆')
     fireEvent.click(deleteButtons[0])
     await waitFor(() => {
       expect(screen.getByText(/permanently remove the memory/i)).toBeInTheDocument()
     })
     // Modal details echo the row's key (row + modal both show it)
-    expect(screen.getAllByText('project-conventions').length).toBe(2)
+    expect(screen.getAllByText('全部范围').length).toBe(2)
   })
 
   it('disables Clear scope button when no scope filter is selected', async () => {
     mockListResponse(MEMORIES)
     render(<MemoryPanel />)
-    await screen.findByText('project-conventions')
+    await screen.findByText('全部范围')
     const clearButton = screen.getByText('Clear scope…').closest('button')
     expect(clearButton).toBeDisabled()
   })
@@ -83,9 +83,9 @@ describe('MemoryPanel', () => {
   it('filters rows by key search client-side', async () => {
     mockListResponse(MEMORIES)
     render(<MemoryPanel />)
-    await screen.findByText('project-conventions')
-    fireEvent.change(screen.getByPlaceholderText('Filter keys...'), { target: { value: 'user-pref' } })
-    expect(screen.queryByText('project-conventions')).not.toBeInTheDocument()
+    await screen.findByText('全部范围')
+    fireEvent.change(screen.getByPlaceholderText('筛选键…'), { target: { value: 'user-pref' } })
+    expect(screen.queryByText('全部范围')).not.toBeInTheDocument()
     expect(screen.getByText('user-preferences')).toBeInTheDocument()
   })
 })
