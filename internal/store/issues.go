@@ -438,3 +438,25 @@ func nullableInt(p *int) any {
 	}
 	return *p
 }
+
+// MarkWaitingHuman 把工单推进到待确认（waiting_human），并清空认领租约的持有人。
+// 回合跑完、交接已读到但还需人验收时用：票不再显示为被占用，但保留 attempt 历史计数。
+// 工单不存在返回 ErrIssueNotFound。
+func (s *Store) MarkWaitingHuman(ctx context.Context, id string) error {
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	return s.Write(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx,
+			"UPDATE issues SET status = 'waiting_human', updated_at = ? WHERE id = ?", now, id)
+		if err != nil {
+			return fmt.Errorf("更新工单状态失败：%w", err)
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return ErrIssueNotFound
+		}
+		if _, err := tx.ExecContext(ctx,
+			"UPDATE leases SET holder = '', expires_at = ? WHERE issue_id = ?", now, id); err != nil {
+			return fmt.Errorf("释放租约失败：%w", err)
+		}
+		return nil
+	})
+}

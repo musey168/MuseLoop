@@ -1,0 +1,254 @@
+// Package scheduler 是编排层：把一张票从认领推进到交接产出。
+//
+// 本票（#76）只做最小 run-one 主干：认领一张文件型票 → 定位本机 checkout →
+// 建 worktree + 私有 CODEX_HOME → 起 codex 线程 → 发首回合 → 读 .museloop/handoff.json
+// → 票推进到待确认（waiting_human）。并发桶、成本刹车、四层验证归后续票。
+// 派工时序参考 Sortie internal/orchestrator/dispatch.go（只读形状，Apache-2.0 §4）。
+package scheduler
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/musey168/museloop/internal/harness"
+	"github.com/musey168/museloop/internal/repo"
+	"github.com/musey168/museloop/internal/store"
+	"github.com/musey168/museloop/internal/tracker/filetask"
+	"github.com/musey168/museloop/internal/workspace"
+)
+
+// fileSource 是文件型票在 issues 表里的来源标识。
+const fileSource = "file"
+
+// Handoff 是本票最小读取的交接字段：PR 号、仓库、分支。
+// 严格校验（按交付类型逐字段判定）归 #78，这里只把三样读出来。
+type Handoff struct {
+	PRNumber any    `json:"pr_number"`
+	Repo     string `json:"repo"`
+	Branch   string `json:"branch"`
+}
+
+// RunOneConfig 是跑通一张文件型票所需的全部输入。
+type RunOneConfig struct {
+	Store         *store.Store
+	Locator       *repo.Locator
+	TasksDir      string // 文件型票目录（tasks/）
+	WorkspaceRoot string // 工作区根目录
+	Hooks         workspace.Hooks
+	Provider      workspace.CodexProvider // 私有 CODEX_HOME 的模型提供方
+	Holder        string                  // 认领人标识
+	LeaseTTL      time.Duration
+	// NewDriver 按私有 CODEX_HOME 与尝试次数造一个 harness driver；
+	// 生产用真 codex（见 CodexFactory），测试注入假 driver。
+	NewDriver func(codexHome string, attempt int) harness.Driver
+}
+
+// Result 是一张票跑通的产出。
+type Result struct {
+	IssueID   string
+	Workspace store.Workspace
+	ThreadID  string
+	Handoff   Handoff
+}
+
+// RunOne 同步文件型票、认领一张待办、跑通到待确认，返回产出。
+func RunOne(ctx context.Context, cfg RunOneConfig) (Result, error) {
+	if cfg.Store == nil || cfg.Locator == nil {
+		return Result{}, fmt.Errorf("RunOne 缺少 Store 或 Locator")
+	}
+	if cfg.NewDriver == nil {
+		return Result{}, fmt.Errorf("RunOne 缺少 NewDriver（真 codex 可用 CodexFactory）")
+	}
+	if strings.TrimSpace(cfg.TasksDir) == "" {
+		return Result{}, fmt.Errorf("文件型票目录不能为空")
+	}
+	if strings.TrimSpace(cfg.WorkspaceRoot) == "" {
+		return Result{}, fmt.Errorf("工作区根目录不能为空")
+	}
+
+	if err := syncFileTasks(ctx, cfg.Store, cfg.TasksDir); err != nil {
+		return Result{}, err
+	}
+
+	issueID, err := claimNextFileTodo(ctx, cfg.Store, cfg.Holder, cfg.LeaseTTL)
+	if err != nil {
+		return Result{}, err
+	}
+	d, err := cfg.Store.GetIssue(ctx, issueID)
+	if err != nil {
+		return Result{}, fmt.Errorf("读工单 %s 失败：%w", issueID, err)
+	}
+
+	located, err := cfg.Locator.Locate(d.RepoURL)
+	if err != nil {
+		return Result{}, fmt.Errorf("工单 %s：%w", issueID, err)
+	}
+
+	params := workspace.Params{
+		Root:       cfg.WorkspaceRoot,
+		IssueID:    safeName(firstNonEmpty(d.Identifier, d.ID)),
+		Identifier: d.Identifier,
+		Title:      d.Title,
+		RepoPath:   located.Checkout.Path,
+		RepoURL:    d.RepoURL,
+		Attempt:    d.Attempt,
+		Hooks:      cfg.Hooks,
+	}
+	ws, err := workspace.Create(ctx, cfg.Store, params)
+	if err != nil {
+		return Result{}, err
+	}
+	codexHome, err := workspace.CreateCodexHome(ws.Path, cfg.Provider)
+	if err != nil {
+		return Result{}, fmt.Errorf("工单 %s：%w", issueID, err)
+	}
+
+	if err := workspace.BeforeRun(ctx, params); err != nil {
+		return Result{}, err
+	}
+
+	drv := cfg.NewDriver(codexHome, d.Attempt)
+	if err := drv.Start(ctx); err != nil {
+		return Result{}, fmt.Errorf("工单 %s：启动 harness 失败：%w", issueID, err)
+	}
+	defer drv.Close(context.Background()) //nolint:errcheck // 收尾关闭，错误不影响主流程
+
+	thread, err := drv.OpenThread(ctx, harness.OpenThreadParams{IssueID: d.ID, WorkspacePath: ws.Path})
+	if err != nil {
+		return Result{}, fmt.Errorf("工单 %s：%w", issueID, err)
+	}
+
+	prompt := buildPrompt(d.Identifier, d.Title, d.RepoURL, ws.Branch)
+	turn, err := drv.RunTurn(ctx, thread, harness.RunTurnParams{Prompt: prompt, OnEvent: func(harness.Event) {}})
+	if err != nil {
+		return Result{}, fmt.Errorf("工单 %s：%w", issueID, err)
+	}
+	if turn.ExitReason != harness.ExitCompleted {
+		return Result{}, fmt.Errorf("工单 %s：回合未正常完成（%s），不推进到待确认", issueID, turn.ExitReason)
+	}
+
+	if err := workspace.AfterRun(ctx, params); err != nil {
+		return Result{}, err
+	}
+
+	handoff, err := readHandoff(ws.Path)
+	if err != nil {
+		return Result{}, fmt.Errorf("工单 %s：%w", issueID, err)
+	}
+
+	if err := cfg.Store.MarkWaitingHuman(ctx, d.ID); err != nil {
+		return Result{}, fmt.Errorf("工单 %s：推进到待确认失败：%w", issueID, err)
+	}
+
+	return Result{IssueID: d.ID, Workspace: ws, ThreadID: thread.ID, Handoff: handoff}, nil
+}
+
+// syncFileTasks 把任务目录里的文件型票同步进库（source=file），落库用三向合并不覆盖本地改动。
+func syncFileTasks(ctx context.Context, st *store.Store, dir string) error {
+	tickets, err := filetask.LoadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, tk := range tickets {
+		if _, err := st.SyncIssue(ctx, store.IssueInput{Ticket: tk, Source: fileSource}); err != nil {
+			return fmt.Errorf("同步文件型票 %s 失败：%w", tk.ID, err)
+		}
+	}
+	return nil
+}
+
+// claimNextFileTodo 认领一张待办的文件型票（按工单号稳定排序取第一张）；没有可做票则报错。
+func claimNextFileTodo(ctx context.Context, st *store.Store, holder string, ttl time.Duration) (string, error) {
+	issues, err := st.ListIssues(ctx, store.IssueFilter{Source: fileSource, Status: "todo"})
+	if err != nil {
+		return "", err
+	}
+	if len(issues) == 0 {
+		return "", fmt.Errorf("没有可做（todo）的文件型票")
+	}
+	id := issues[0].ID
+	if _, err := st.ClaimIssue(ctx, id, holder, ttl); err != nil {
+		return "", fmt.Errorf("认领工单 %s 失败：%w", id, err)
+	}
+	return id, nil
+}
+
+// readHandoff 读工作区里的 .museloop/handoff.json；缺失或坏 JSON 直接报错，不静默忽略。
+func readHandoff(wsPath string) (Handoff, error) {
+	path := filepath.Join(wsPath, ".museloop", "handoff.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return Handoff{}, fmt.Errorf("读交接文件失败（agent 应写 %s）：%w", path, err)
+	}
+	var h Handoff
+	if err := json.Unmarshal(raw, &h); err != nil {
+		return Handoff{}, fmt.Errorf("交接文件 %s 不是合法 JSON：%w", path, err)
+	}
+	return h, nil
+}
+
+// buildPrompt 生成首回合提示词：给 agent 一个真实可完成的小任务——改点东西、git 提交、
+// 写交接文件。交接字段的严格校验归 #78，这里只引导它把三样写对。
+func buildPrompt(identifier, title, repoURL, branch string) string {
+	prNumber := 0
+	if n, err := strconv.Atoi(strings.TrimSpace(identifier)); err == nil {
+		prNumber = n
+	}
+	return fmt.Sprintf(`你是一名在隔离 git worktree 里工作的代码 agent。当前分支是 %s。
+请完成这张票的最小任务，产出可核验的提交与交接文件：
+
+工单：%s
+仓库：%s
+
+按顺序做三件事，不要做其它改动：
+1. 在仓库根目录新建文件 MUSELOOP_AGENT.md，写一行内容即可。
+2. 用 git 提交它：先 git add MUSELOOP_AGENT.md，再执行
+   git -c user.name=museloop-agent -c user.email=agent@museloop.local commit -m "museloop: agent 提交"
+3. 在仓库根目录的 .museloop/handoff.json 写入以下 JSON（pr_number 用 %d，repo 用上面的仓库地址，branch 用当前分支）：
+   {"pr_number": %d, "repo": "%s", "branch": "%s"}
+
+三件事都完成后回复一句“完成”。`, branch, title, repoURL, prNumber, prNumber, repoURL, branch)
+}
+
+// safeName 把工单号清洗成可用作目录名与 git 分支名的一段：只留字母数字与 ._-，
+// 其余折成单个 '-'，并去掉首尾的 . 与 -；清洗后为空时退回任务（task）。
+// 因为 issue 主键形如 file:76 / github:o/r#3，含 ':' '/' 直接拿来做分支名会被 git 拒绝。
+func safeName(s string) string {
+	var b strings.Builder
+	prevDash := false
+	for _, r := range s {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '.' {
+			b.WriteRune(r)
+			prevDash = false
+		} else if !prevDash && b.Len() > 0 {
+			b.WriteByte('-')
+			prevDash = true
+		}
+	}
+	out := strings.Trim(b.String(), ".-")
+	if out == "" || strings.Trim(out, ".") == "" {
+		return "task"
+	}
+	for _, r := range out {
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '_' && r != '.' && r != '-' {
+			return "task"
+		}
+	}
+	return out
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
+}
