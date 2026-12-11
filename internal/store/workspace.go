@@ -51,3 +51,32 @@ func (s *Store) GetWorkspace(ctx context.Context, issueID string) (Workspace, bo
 	}
 	return w, true, nil
 }
+
+// ListWorkspaces 列出全部工作区登记，按 issue_id 稳定排序。
+func (s *Store) ListWorkspaces(ctx context.Context) ([]Workspace, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT issue_id, path, repo_path, branch, state, created_at, last_used_at
+		 FROM workspaces ORDER BY issue_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []Workspace
+	for rows.Next() {
+		var w Workspace
+		if err := rows.Scan(&w.IssueID, &w.Path, &w.RepoPath, &w.Branch, &w.State, &w.CreatedAt, &w.LastUsedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, w)
+	}
+	return out, rows.Err()
+}
+
+// SetWorkspaceState 更新一条工作区登记的状态（active / terminal / orphaned）。
+func (s *Store) SetWorkspaceState(ctx context.Context, issueID, state string) error {
+	return s.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `UPDATE workspaces SET state = ? WHERE issue_id = ?`, state, issueID)
+		return err
+	})
+}

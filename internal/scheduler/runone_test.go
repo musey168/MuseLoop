@@ -66,21 +66,6 @@ func writeTask(t *testing.T, dir, id, title, repoURL string) {
 	}
 }
 
-func TestSafeName(t *testing.T) {
-	cases := []struct{ in, want string }{
-		{"76", "76"},
-		{"file:76", "file-76"},
-		{"github:musey168/museloop#3", "github-musey168-museloop-3"},
-		{"a b~c", "a-b-c"},
-		{"..", "task"},
-	}
-	for _, c := range cases {
-		if got := safeName(c.in); got != c.want {
-			t.Errorf("safeName(%q)=%q，期望 %q", c.in, got, c.want)
-		}
-	}
-}
-
 // TestValidateHandoff 是交接字段校验的拦事故用例：缺哪个字段就要点名哪个，
 // 空/零值 PR 号也要判失败；非 code 交付类型明确不放行（差异化校验归 #176）。
 func TestValidateHandoff(t *testing.T) {

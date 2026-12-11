@@ -186,7 +186,7 @@ func planDispatch(cfg RunOneConfig, mode DispatchMode, d store.IssueDetail) (Dis
 	if err != nil {
 		return DispatchPlan{}, fmt.Errorf("工单 %s：%w", d.ID, err)
 	}
-	name := safeName(firstNonEmpty(d.Identifier, d.ID))
+	name := workspace.WorkspaceKey(firstNonEmpty(d.Identifier, d.ID))
 	wsPath := filepath.Join(cfg.WorkspaceRoot, name)
 	gates, err := resolveGateCommands(d, cfg.GateCommands)
 	if err != nil {
