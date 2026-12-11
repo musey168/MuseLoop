@@ -1,6 +1,6 @@
-# Releasing cli-agent-orchestrator
+# Releasing museloop
 
-This project publishes to [PyPI](https://pypi.org/project/cli-agent-orchestrator/)
+This project publishes to [PyPI](https://pypi.org/project/museloop/)
 via GitHub Actions. The pipeline is designed so every release goes to
 **TestPyPI first**, is smoke-tested, and then waits for a maintainer to approve
 the production publish.
@@ -30,7 +30,7 @@ publish-to-pypi.yml (a maintainer dispatches `release` from the tag, or publishe
               │                           neither TestPyPI nor PyPI; fails BEFORE the builds)
               ├─► build-wheels / build-sdist (per-platform wheels + one sdist, Web UI bundled)
               ├─► publish-testpypi (environment: testpypi, OIDC)
-              ├─► smoke-test       (install from TestPyPI, verify entry points, run `cao tui`)
+              ├─► smoke-test       (install from TestPyPI, verify entry points, run `museloop tui`)
               └─► publish-pypi     (environment: pypi — MAINTAINER APPROVAL GATE)
 ```
 
@@ -39,7 +39,7 @@ a commit that had not been bumped, built already-published filenames for ~80 min
 and then failed at TestPyPI with `400 File already exists`. It runs
 `scripts/assert_release_version.py`, whose failure text names the remedy for the
 situation it found. On the release chain it also runs `make check-agui-trace-release`,
-which refuses a missing or stale CAO Dojo trace. **Release** runs both checks before it
+which refuses a missing or stale museloop Dojo trace. **Release** runs both checks before it
 tags, so a tree they would refuse never becomes a tag and a GitHub Release.
 
 Authentication uses [PyPI Trusted Publishing (OIDC)](https://docs.pypi.org/trusted-publishers/) —
@@ -54,9 +54,9 @@ no API token secrets are stored in GitHub.
 **PyPI:**
 1. Go to https://pypi.org/manage/account/publishing/
 2. "Add a new pending publisher" with:
-   - PyPI project name: `cli-agent-orchestrator`
-   - Owner: `awslabs`
-   - Repository: `cli-agent-orchestrator`
+   - PyPI project name: `museloop`
+   - Owner: `musey168`
+   - Repository: `museloop`
    - Workflow: `publish-to-pypi.yml`
    - Environment: `pypi`
 
@@ -82,7 +82,7 @@ In GitHub: **Settings → Environments**.
 ### 3. Verify Web UI build works in CI
 
 Nothing to configure — the `build` job runs `npm ci && npm run build` in `web/`
-and copies `web/dist/` into `src/cli_agent_orchestrator/web_ui/` before `uv build`.
+and copies `web/dist/` into `src/museloop/web_ui/` before `uv build`.
 The wheel artifact includes this per `[tool.hatch.build].artifacts` in
 `pyproject.toml`.
 
@@ -161,8 +161,8 @@ daylight saving):
      that TestPyPI or PyPI already serves.
    - `build-wheels` and `build-sdist` run (per-platform wheels + sdist with Web UI bundled).
    - `publish-testpypi` publishes to TestPyPI.
-   - `smoke-test` installs from TestPyPI and runs `cao --help`, `cao-server --help`,
-     `cao-mcp-server --help`.
+   - `smoke-test` installs from TestPyPI and runs `museloop --help`, `museloop-server --help`,
+     `museloop-mcp-server --help`.
    - `publish-pypi` **pauses** waiting for a maintainer to approve in the `pypi`
      environment. A required reviewer clicks **Review deployments → Approve**
      on the Actions run to ship to prod.
@@ -224,12 +224,12 @@ there.
 The tag was placed on a commit that was not bumped. Re-running the workflow on the
 same tag fails the same way, because it checks out the same tree. Merge a
 `chore: release vX.Y.Z` PR that bumps `pyproject.toml`, `uv.lock` and
-`.devcontainer/features/cao/devcontainer-feature.json` together (the shape of #899),
+`.devcontainer/features/museloop/devcontainer-feature.json` together (the shape of #899),
 then delete the tag and its GitHub Release and re-create both on that merge commit.
 
 **Release, or `verify-release-version`, fails ("trace missing or stale"):**
-The published CAO Dojo AG-UI trace
-(`examples/ag-ui/cao-dojo/trace/cao-dojo-trace.ndjson`) is missing, or was recorded
+The published museloop Dojo AG-UI trace
+(`examples/ag-ui/museloop-dojo/trace/museloop-dojo-trace.ndjson`) is missing, or was recorded
 against an older committed shape file. PRs only warn about this, because re-recording
 needs a logged-in Claude Code. **Release** runs the same check before it tags, so in
 the usual case nothing was tagged: someone with Claude Code runs `make record-agui-trace`
@@ -254,7 +254,7 @@ See the table under "The weekly release". The schedule will not guess; run **Rel
 hand with the bump you intend.
 
 **Release fails at "Bump version and promote the changelog" with "`uv lock` changed N
-line(s) of uv.lock beyond the cli-agent-orchestrator version":**
+line(s) of uv.lock beyond the museloop version":**
 The uv on the runner would rewrite more of the lock than the version line, usually
 because the lock was written by a different uv. Nothing was committed. Relock `main` in
 a reviewed PR with the uv CI uses (`uv lock`, then check the diff), then release again.

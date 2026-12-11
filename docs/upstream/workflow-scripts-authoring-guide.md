@@ -1,30 +1,30 @@
-# Authoring `cao workflow` scripts
+# Authoring `museloop workflow` scripts
 
 This guide is for anyone writing a Python script to run under
-`cao workflow run <name>` (the "script tier" — a full Python program driving
+`museloop workflow run <name>` (the "script tier" — a full Python program driving
 one or more agent steps, as opposed to the declarative YAML tier). Scripts
-live in `~/.aws/cli-agent-orchestrator/workflows/` and are run **by their
-stem**: `<name>.py` there runs as `cao workflow run <name>`. There is no
+live in `~/.aws/museloop/workflows/` and are run **by their
+stem**: `<name>.py` there runs as `museloop workflow run <name>`. There is no
 `--script` flag, and a path outside that directory is rejected.
 
 Script runs execute in one project root: the run request's `working_directory`, defaulting
-to the calling terminal's directory (MCP), the current directory (CLI), or cao-server's
+to the calling terminal's directory (MCP), the current directory (CLI), or museloop-server's
 directory (direct REST). The same directory is fingerprinted for approval and used for agent
 steps that name no directory. Resume reuses the recorded root.
 
-It covers the `cao_workflow` shim's contract, when to reach for a script
+It covers the `museloop_workflow` shim's contract, when to reach for a script
 instead of YAML, the determinism obligation resume relies on, how to declare
 a recovery policy, and the resume boundary itself.
 
 ## The contract: `step`, `run_step` and `emit_output`
 
-Your script's entire interface to the CAO server is the `cao_workflow`
+Your script's entire interface to the museloop server is the `museloop_workflow`
 package — a thin, stdlib-only client library (`urllib` transport, zero
-`cli_agent_orchestrator` imports) that runs *inside your script's own
+`museloop` imports) that runs *inside your script's own
 process*, not inside the server.
 
 ```python
-from cao_workflow import step, emit_output
+from museloop_workflow import step, emit_output
 
 handle = step("kiro_cli", "reviewer", "review this diff", recovery="idempotent")
 print(handle.output)   # handle.terminal_id, handle.status, handle.replayed also available
@@ -35,7 +35,7 @@ emit_output({"reviewed": True})
 - **`step(provider, agent, prompt, *, recovery, step_id=None, timeout=None, **opts) -> StepHandle`**
   runs one agent step **and declares what re-running it would mean**.
   `recovery` is keyword-only with no default, so omitting it is a plain
-  `TypeError` at the call site, and `cao workflow validate` reports it as the
+  `TypeError` at the call site, and `museloop workflow validate` reports it as the
   blocking `missing-recovery-policy` error. See "Declaring a recovery policy"
   below — the value is a claim you are making, not a protection you are
   getting.
@@ -55,7 +55,7 @@ emit_output({"reviewed": True})
   `.terminal_id`. It defaults to `False`, so a `StepHandle` you construct
   yourself in a test keeps working unchanged. A replayed `.terminal_id` is
   `None` when the stored attempt failed before its terminal existed.
-- **`emit_output(value)`** prints the run-level `CAO_WORKFLOW_OUTPUT:{json}`
+- **`emit_output(value)`** prints the run-level `MUSELOOP_WORKFLOW_OUTPUT:{json}`
   sentinel line the server scans once your script exits — a one-line
   convenience so you never hand-format the prefix/JSON encoding yourself.
   It is pure `print()`; no HTTP call, no state.
@@ -67,8 +67,8 @@ emit_output({"reviewed": True})
   `run-step returned HTTP <status> (<kind>): <message>` (omitting the message
   suffix when absent); unstructured responses keep the original
   `run-step returned HTTP <status>` text. All four (`ShimError` plus these
-  three subclasses) are importable from `cao_workflow` directly:
-  `from cao_workflow import run_step, ShimHTTPError`.
+  three subclasses) are importable from `museloop_workflow` directly:
+  `from museloop_workflow import run_step, ShimHTTPError`.
 - **`step_id` is required for concurrent fan-out.** If you call `step` or
   `run_step` from more than one thread (e.g. via `concurrent.futures`), pass an
   explicit, stable `step_id` per call. See "Fan-out and `step_id`" below —
@@ -82,10 +82,10 @@ emit_output({"reviewed": True})
 
 ## YAML vs. script: which tier should this workflow use?
 
-Use the **YAML tier** (`cao workflow validate`/`list`/`get`/`run` against a
+Use the **YAML tier** (`museloop workflow validate`/`list`/`get`/`run` against a
 declarative spec) when your workflow is a fixed sequence or simple
 branch/loop expressible in the YAML grammar — it is simpler to author,
-lint, and reason about, and it is the tier most of CAO's tooling assumes by
+lint, and reason about, and it is the tier most of museloop's tooling assumes by
 default.
 
 Use a **script** (this guide) when your workflow's control flow needs
@@ -147,7 +147,7 @@ def _run_shard(shard):
         # A reviewer READS the shard and returns findings inline, so re-running it has the same
         # effect as running it once. That is what makes "idempotent" an honest claim HERE — it is
         # a statement about this step, not a default. A step that filed a ticket or sent mail
-        # would need "manual", and CAO would halt and ask rather than repeat it.
+        # would need "manual", and museloop would halt and ask rather than repeat it.
         recovery="idempotent",
     )
 
@@ -155,7 +155,7 @@ with ThreadPoolExecutor(max_workers=3) as pool:
     futures = [pool.submit(_run_shard, s) for s in ("alpha", "beta", "gamma")]
 ```
 
-The linter (`cao workflow validate`) does not infer concurrency or check this
+The linter (`museloop workflow validate`) does not infer concurrency or check this
 rule. It reports syntax errors, disallowed or unverifiable dynamic imports,
 imports associated with nondeterminism, and the three recovery-policy rules
 (see above: `missing-recovery-policy`, `unverifiable-recovery-policy`,
@@ -164,10 +164,10 @@ is the author's responsibility.
 
 ## Declaring a recovery policy
 
-`recovery=` is **your claim about the step, and nothing more.** CAO has no
+`recovery=` is **your claim about the step, and nothing more.** museloop has no
 mechanism to prove what a step does to the outside world, and is not required
 to. **A recovery policy DECLARES what re-running this step would mean; it
-never grants permission.** Nothing in CAO verifies the claim, before or after
+never grants permission.** Nothing in museloop verifies the claim, before or after
 you make it — the resume gate simply acts on your word.
 
 Read the three values as sentences *you* are asserting:
@@ -179,11 +179,11 @@ Read the three values as sentences *you* are asserting:
 | `"manual"` | do not decide this one without me — halt and ask |
 
 **`"idempotent"` grants nothing and protects nothing.** It does not make a step
-safe to re-run, and it does not ask CAO to make it safe. It tells the resume
+safe to re-run, and it does not ask museloop to make it safe. It tells the resume
 gate that *you* believe the step already is safe — and wherever the gate would
 otherwise stop and ask a human, it re-executes the step on your word instead.
 Declare it on a step that charges a card, sends mail, files a ticket, or
-appends to a ledger and CAO will do that again, exactly as instructed. If you
+appends to a ledger and museloop will do that again, exactly as instructed. If you
 cannot show the step is safe to repeat, `"manual"` is the honest declaration —
 it costs you one prompt on resume and nothing else.
 
@@ -211,7 +211,7 @@ step("kiro_cli", "reviewer", prompt, recovery="idempotant")      # ShimError, be
 run_step("kiro_cli", "reviewer", prompt, recovery="idempotant")  # 422 from the server, mid-run
 ```
 
-Neither surface has its *value* checked by the linter — `cao workflow validate`
+Neither surface has its *value* checked by the linter — `museloop workflow validate`
 sees the keyword, not what is in it. It flags the `run_step` form as
 `unenforced-recovery-policy` (a warning) for exactly that reason. Use `step()`
 to declare a policy, and `run_step` only to declare none. For the same reason,
@@ -223,7 +223,7 @@ statically either, and validates as `unverifiable-recovery-policy` — pass
 
 `step()` and `run_step()` behave **identically** whether the surrounding script
 is a fresh run or a resume drive. There is no `if resuming:` branch inside the
-shim, and you must not write one. `cao workflow resume` re-executes the frozen
+shim, and you must not write one. `museloop workflow resume` re-executes the frozen
 source snapshot **from the top** with a new generation token, and every step
 call makes a real HTTP request; what changes is what the *server* does with
 that request. Each call lands on one of three outcomes:
@@ -249,8 +249,8 @@ So a resume no longer repeats completed work by default, and the old advice to
 "design for repeated steps" is now a fallback rather than the rule. What you
 still owe: determinism (above), a truthful `recovery=` on anything with an
 external effect, and a `replayed` check before you touch `terminal_id`.
-`CAO_WORKFLOW_RESUME=1` is present in the resumed subprocess environment for
-code that must distinguish the drive, but the `cao_workflow` shim itself does
+`MUSELOOP_WORKFLOW_RESUME=1` is present in the resumed subprocess environment for
+code that must distinguish the drive, but the `museloop_workflow` shim itself does
 not branch on it.
 
 ### Resolving a halt
@@ -267,8 +267,8 @@ condition fired; `str(exc)` now shows `(decision_required)` and the message too.
 Resolve it by naming a decision per halted step and resuming again:
 
 ```bash
-cao workflow resume <run-id> --decide <step_id>=rerun   # re-execute that step
-cao workflow resume <run-id> --decide <step_id>=skip    # accept its stored result
+museloop workflow resume <run-id> --decide <step_id>=rerun   # re-execute that step
+museloop workflow resume <run-id> --decide <step_id>=skip    # accept its stored result
 ```
 
 `--decide` is repeatable, one per halted step. Over MCP, `workflow_resume`
@@ -319,7 +319,7 @@ The restriction is identical on `step()`, and the message names whichever
 function you actually called.
 
 This isn't a shim bug or an arbitrary restriction: both surfaces **always**
-populate the identity `env_vars` fence (`CAO_WORKFLOW_RUN_ID`/
+populate the identity `env_vars` fence (`MUSELOOP_WORKFLOW_RUN_ID`/
 `GENERATION`/`STEP_ID`), and the server's own request validator
 unconditionally rejects any request carrying both `env_vars` and
 `reuse_terminal_id` — the combination can never legitimately round-trip.
@@ -341,7 +341,7 @@ patterns end-to-end, with a matching e2e test proving it runs:
   `ThreadPoolExecutor`, explicit `step_id` per shard (the fan-out rule
   above, applied).
 - [`loop_raw_http_example.py`](examples/loop_raw_http_example.py) — the
-  SAME loop shape with **no** `cao_workflow` import at all, using raw
-  `urllib` directly against the identity env vars `cao workflow run`
+  SAME loop shape with **no** `museloop_workflow` import at all, using raw
+  `urllib` directly against the identity env vars `museloop workflow run`
   injects. Proves the shim is a convenience, not a requirement — a script
   is free to skip it entirely and talk to `/terminals/run-step` on its own.

@@ -2,22 +2,22 @@
 sidebar_position: 3
 ---
 
-# Orchestration Patterns
+# 编排模式
 
-CAO provides three orchestration primitives exposed as MCP tools. Each pattern serves a different coordination need -- synchronous delegation, asynchronous fire-and-forget, or direct inter-agent messaging.
+museloop 提供三个以 MCP 工具形式暴露的编排原语。每种模式对应不同的协调需求——同步委派、异步 fire-and-forget，或者智能体之间的直接消息传递。
 
-## Pattern Comparison
+## 模式对比
 
 | | **Handoff** | **Assign** | **Send Message** |
 |---|---|---|---|
-| Execution | Synchronous -- caller blocks | Asynchronous -- returns immediately | Asynchronous -- inbox delivery |
-| Worker lifecycle | Created, used, auto-deleted on success | Created, runs independently | Targets an existing terminal |
-| Result delivery | Return value to caller | Worker sends result back via `send_message` | Inbox queue, delivered on IDLE |
-| Use case | Sequential pipeline steps | Parallel independent tasks | Ongoing collaboration, swarms |
+| 执行方式 | 同步——调用方阻塞 | 异步——立即返回 | 异步——投递到收件箱 |
+| Worker 生命周期 | 创建、使用，成功后自动删除 | 创建后独立运行 | 面向已存在的终端 |
+| 结果投递 | 把返回值交给调用方 | worker 通过 `send_message` 回传结果 | 收件箱队列，在 IDLE 时投递 |
+| 适用场景 | 顺序流水线的各步骤 | 并行的独立任务 | 持续协作、蜂群 |
 
-## Handoff (Synchronous)
+## Handoff（同步）
 
-**Transfer control to a worker agent and wait for its result.**
+**把控制权交给 worker 智能体，并等它的结果。**
 
 ```
 Supervisor ──handoff──▶ Worker spawned
@@ -30,34 +30,34 @@ Supervisor ──handoff──▶ Worker spawned
 Supervisor continues
 ```
 
-### Behavior
+### 行为
 
-1. Creates a new terminal with the specified agent profile.
-2. Sends the task message and waits for the worker to reach COMPLETED status.
-3. Extracts and returns the worker's output to the caller.
-4. Automatically deletes the worker terminal (scrollback saved for `cao terminal restore`).
+1. 用指定的 agent profile 创建新终端。
+2. 发送任务消息，等待 worker 到达 COMPLETED 状态。
+3. 取出 worker 的输出，返回给调用方。
+4. 自动删除 worker 终端（scrollback 会保存下来，供 `museloop terminal restore` 使用）。
 
-### When to use
+### 适用场景
 
-- Sequential workflows where each step depends on the previous result.
-- Code review chains (write code, then review it, then fix issues).
-- Any task where you need the result before proceeding.
+- 每一步都依赖上一步结果的顺序工作流。
+- 代码审查链（写代码，再审查，再修问题）。
+- 任何必须先拿到结果才能继续的任务。
 
-### MCP tool signature
+### MCP 工具签名
 
 ```
 handoff(
-  agent_profile: str,      # e.g. "developer"
-  message: str,            # the task to perform
-  timeout: int = 600,      # seconds to wait (1-3600)
-  working_directory: str = None,  # requires CAO_ENABLE_WORKING_DIRECTORY=true
-  model: str = None        # override the agent's model
+  agent_profile: str,      # 例如 "developer"
+  message: str,            # 要执行的任务
+  timeout: int = 600,      # 等待秒数（1-3600）
+  working_directory: str = None,  # 需要 MUSELOOP_ENABLE_WORKING_DIRECTORY=true
+  model: str = None        # 覆盖智能体所用的模型
 )
 ```
 
-## Assign (Asynchronous)
+## Assign（异步）
 
-**Spawn a worker agent to work independently. Returns immediately.**
+**拉起一个独立干活的 worker 智能体，立即返回。**
 
 ```
 Supervisor ──assign──▶ Worker spawned
@@ -71,73 +71,50 @@ Supervisor ──assign──▶ Worker spawned
 Supervisor reads result from inbox
 ```
 
-### Behavior
+### 行为
 
-1. Creates a new terminal, sends the task with callback instructions, returns the terminal ID immediately.
-2. The supervisor's terminal ID is automatically appended to the task message (disable with `CAO_ENABLE_SENDER_ID_INJECTION=false`) and recorded as the `caller_id` on the worker terminal. One exception: a task for a **kiro-cli** worker that starts with `@` (a prompt invocation such as `@agent-sop:code-analysis query="..."`) is delivered unmodified, because kiro reads any trailing text as parameter values. Such a worker receives no callback instruction from CAO, so the SOP or its arguments must tell it to report back with `send_message` (omitting `receiver_id` still routes to the assigning terminal). Workers on every other provider read a leading `@path` as a file mention and keep the suffix.
-3. When done, the worker sends results back via `send_message` -- omitting `receiver_id` routes the reply to the assigning terminal automatically.
-4. Messages queue in the supervisor's inbox if it is busy.
+1. 创建新终端，把带回调说明的任务发出去，立即返回终端 ID。
+2. supervisor 的终端 ID 会自动附加到任务消息里（用 `MUSELOOP_ENABLE_SENDER_ID_INJECTION=false` 可关闭），并记录为 worker 终端上的 `caller_id`。有一个例外：发给 **kiro-cli** worker 的任务若以 `@` 开头（形如 `@agent-sop:code-analysis query="..."` 的 prompt 调用），会原样投递，因为 kiro 会把后面任何文本都读成参数值。这类 worker 拿不到 museloop 的回调说明，所以 SOP 或其参数必须自己交代用 `send_message` 回报（省略 `receiver_id` 仍会路由到派工的终端）。其他 provider 的 worker 会把开头的 `@path` 读成文件引用，并保留其后的内容。
+3. 完成后，worker 用 `send_message` 回传结果——省略 `receiver_id` 会自动把答复路由到派工的终端。
+4. supervisor 忙时，消息在它的收件箱里排队。
 
-### Callback guarantee
+### 回调保证
 
-By default (`expect_callback=true`) the supervisor always hears back. The server records the
-assignment when the worker is created, and once the task has been delivered it watches the worker:
+默认（`expect_callback=true`）下，supervisor 总能收到回音。worker 创建时服务端就记下这次派工，任务投递出去之后，服务端盯着这个 worker：
 
-- If the worker goes idle without calling `send_message`, the server forwards its last response to
-  the supervisor's inbox. The message begins with `[CAO auto-forward]`, names the worker and its
-  profile, says the text was read from the terminal and may be partial, and gives the commands to
-  continue (`send_message` to the worker) or close it (`delete_terminal`).
-- The forward waits until the worker has started on the last message delivered to it, so the
-  supervisor never gets the answer to an earlier message. With `CAO_EAGER_INBOX_DELIVERY=true`, a
-  message can reach a worker in the middle of a turn, and the forward can then send the answer of
-  that turn. If the worker shows no sign of work for 300 seconds after a delivery
-  (`CAO_DELEGATION_PICKUP_TIMEOUT_SECONDS`), the message may not have been picked up, or the turn
-  was too fast to show; the server then forwards the last response with a header that says so and
-  asks the supervisor to check the worker's terminal before sending the message again.
-- If the worker is deleted or reaches an error state before replying, the supervisor receives a
-  `[CAO worker ended]` notice, with the worker's last response when it can still be read. For an
-  error state, the notice says the worker may still be running.
-- If a message to the worker cannot be delivered (the terminal refuses input outside a dialog, or
-  the paste fails), or cao-server restarts before the assigned task was delivered, the supervisor
-  receives a `[CAO delivery failed]` notice that names the worker and asks it to check the worker's
-  terminal before sending again.
-- A worker that is waiting on a sub-worker it assigned is not forwarded until that sub-worker has
-  replied.
-- Any message from the worker to the supervisor counts as the reply and closes the wait, including a
-  progress note or a question. If the worker then goes idle without a final reply, nothing more is
-  forwarded.
-- A worker that has no `send_message` tool (no `cao-mcp-server` in any MCP config its CLI loads)
-  still gets the reply instruction in its task text; its last response is forwarded when it goes
-  idle.
+- 若 worker 转空闲却没调 `send_message`，服务端把它最后一段回复转发到 supervisor 的收件箱。消息以 `[museloop auto-forward]` 开头，写明 worker 及其 profile，说明文本是从终端读出来的、可能不完整，并给出继续（向该 worker `send_message`）或关掉它（`delete_terminal`）的命令。
+- 转发会等到 worker 已开始处理最后投递给它的那条消息，所以 supervisor 不会拿到更早那条消息的答案。开启 `MUSELOOP_EAGER_INBOX_DELIVERY=true` 时，消息可能在 worker 一轮处理的中途送达，此时转发出去的可能是那一轮的答案。若 worker 在消息投递后 300 秒内毫无动静（`MUSELOOP_DELEGATION_PICKUP_TIMEOUT_SECONDS`），可能是消息没被取走，也可能是那一轮太快来不及显现；服务端此时会连同说明这一点的抬头一起转发最后一段回复，并要求 supervisor 先检查 worker 终端再重发。
+- 若 worker 在回复前被删除或进入错误状态，supervisor 会收到 `[museloop worker ended]` 通知，还能读到 worker 最后一段回复时一并附上。如果是错误状态，通知会说明 worker 可能仍在运行。
+- 若发给 worker 的消息投不出去（终端在对话框之外拒绝输入，或粘贴失败），或 museloop-server 在任务投递前重启，supervisor 会收到 `[museloop delivery failed]` 通知，写明是哪个 worker，并要求先检查它的终端再重发。
+- worker 正在等它派出的 sub-worker 时不会转发，直到那个 sub-worker 回复。
+- worker 发给 supervisor 的任何消息都算答复，等待随即结束，包括进度说明或提问。若 worker 之后转空闲而没有最终答复，则不再转发别的内容。
+- 没有 `send_message` 工具的 worker（它 CLI 加载的任何 MCP 配置里都没有 `museloop-mcp-server`）仍会在任务文本里拿到回报指令；它转空闲时，其最后一段回复会被转发。
 
-Pass `expect_callback=false` for a fire-and-forget worker. For a terminal you did not assign, pass
-`expect_reply=true` to `send_message` when you are waiting for its reply.
+要 fire-and-forget 的 worker，传 `expect_callback=false`。对你没有派工的终端，在等它回复时给 `send_message` 传 `expect_reply=true`。
 
-Scope: the guarantee covers local assigns only. Cross-node assigns (`target_host`) and elastic
-workers are not covered. A cycle of idle terminals that are each waiting on another is logged but
-not resolved.
+范围：该保证只覆盖本机派工。跨节点派工（`target_host`）与弹性 worker 不在覆盖内。多个空闲终端互相等待形成的环会被记入日志，但不会被解开。
 
-### When to use
+### 适用场景
 
-- Parallel execution -- assign N tasks to N workers concurrently.
-- Fire-and-forget operations where timing is not critical.
-- Long-running tasks where the supervisor should continue other work.
+- 并行执行——把 N 个任务并发派给 N 个 worker。
+- 时序不关键的 fire-and-forget 操作。
+- 长耗时任务，supervisor 该腾出手干别的。
 
-### MCP tool signature
+### MCP 工具签名
 
 ```
 assign(
-  agent_profile: str,      # e.g. "developer"
-  message: str,            # the task to perform
-  working_directory: str = None,  # requires CAO_ENABLE_WORKING_DIRECTORY=true
-  model: str = None,       # override the agent's model
-  expect_callback: bool = True  # forward the last response if the worker goes idle without replying
+  agent_profile: str,      # 例如 "developer"
+  message: str,            # 要执行的任务
+  working_directory: str = None,  # 需要 MUSELOOP_ENABLE_WORKING_DIRECTORY=true
+  model: str = None,       # 覆盖智能体所用的模型
+  expect_callback: bool = True  # worker 转空闲而未回复时，转发它最后一段回复
 )
 ```
 
-## Send Message (Direct)
+## Send Message（直接）
 
-**Deliver a message to an existing terminal's inbox.**
+**把消息投递到已存在终端的收件箱。**
 
 ```
 Agent A ──send_message──▶ Agent B's inbox
@@ -147,42 +124,42 @@ Agent A ──send_message──▶ Agent B's inbox
                           Agent B processes message
 ```
 
-### Behavior
+### 行为
 
-1. Queues a message in the target terminal's inbox (stored in SQLite with status PENDING).
-2. If the receiver is IDLE or COMPLETED, delivery is attempted immediately.
-3. If the receiver is busy, the message stays PENDING until the InboxService detects an IDLE/COMPLETED status transition.
-4. Supports **eager delivery** for providers that buffer input during processing (e.g., Claude Code) -- set `CAO_EAGER_INBOX_DELIVERY=true`.
+1. 把消息排进目标终端的收件箱（存在 SQLite 中，状态 PENDING）。
+2. 接收方是 IDLE 或 COMPLETED 时，立即尝试投递。
+3. 接收方忙时，消息保持 PENDING，直到 InboxService 检测到状态转为 IDLE/COMPLETED。
+4. 对处理期间会缓冲输入的 provider（如 Claude Code）支持**即时投递**——设 `MUSELOOP_EAGER_INBOX_DELIVERY=true`。
 
-### When to use
+### 适用场景
 
-- Multi-turn conversations between agents.
-- Swarm patterns where agents collaborate and exchange results.
-- Sending instructions to a running worker without waiting for completion.
+- 智能体之间的多轮对话。
+- 智能体互相协作、交换结果的蜂群模式。
+- 给正在跑的 worker 发指令，而不必等它完成。
 
-### MCP tool signature
+### MCP 工具签名
 
 ```
 send_message(
-  message: str,              # the message content
-  receiver_id: str = None,   # target terminal ID (8-char hex); omit to route to caller's parent
-  expect_reply: bool = False # forward the terminal's last response if it goes idle without replying
+  message: str,              # 消息内容
+  receiver_id: str = None,   # 目标终端 ID（8 位十六进制）；省略则路由到调用方的上级
+  expect_reply: bool = False # 终端转空闲而未回复时，转发它最后一段回复
 )
 ```
 
-When `receiver_id` is omitted, the message routes to the calling terminal's `caller_id` (the terminal that spawned it via `assign`).
+省略 `receiver_id` 时，消息路由到调用终端的 `caller_id`（即通过 `assign` 拉起它的那个终端）。
 
-## Combining Patterns
+## 组合模式
 
-The three patterns compose naturally. A common recipe:
+三种模式可以自然组合。一个常见配方：
 
 ```
 Supervisor:
-  1. assign("analyst", "Analyze sales data")     # parallel worker 1
-  2. assign("analyst", "Analyze user data")      # parallel worker 2
-  3. handoff("reporter", "Create report template") # sync: get template
-  4. Wait for analyst results via inbox
-  5. handoff("reporter", "Fill template with: ...")  # sync: final report
+  1. assign("analyst", "Analyze sales data")     # 并行 worker 1
+  2. assign("analyst", "Analyze user data")      # 并行 worker 2
+  3. handoff("reporter", "Create report template") # 同步：取模板
+  4. 从收件箱等 analyst 的结果
+  5. handoff("reporter", "Fill template with: ...")  # 同步：最终报告
 ```
 
-See `examples/assign/` in the repository for a full worked example of this mixed-pattern workflow.
+仓库里的 `examples/assign/` 有这个混合模式工作流的完整示例。

@@ -3,7 +3,7 @@
 ## Overview
 
 The Kimi CLI provider drives Moonshot AI's coding agent CLI. There are **two
-incompatible TUIs** in the wild under the same `kimi` command name, and CAO
+incompatible TUIs** in the wild under the same `kimi` command name, and museloop
 supports both from one provider:
 
 | | **Legacy** — `kimi-cli` (MoonshotAI) | **Kimi Code** — `agent-core-v2` |
@@ -20,7 +20,7 @@ supports both from one provider:
 | Concurrency | one instance per directory (lock) | no per-directory lock |
 | Timeout config | mutates `~/.kimi/config.toml` | launch-scoped `KIMI_MCP_*_TIMEOUT_MS` |
 
-Dialect selection is capability-based: CAO never infers a dialect from a
+Dialect selection is capability-based: museloop never infers a dialect from a
 version number. The CODE path was validated end-to-end against Kimi Code
 **0.43.1**. Compatibility handling also covers Kimi Code **2.3**'s `❯`
 submission marker and renamed workspace-trust choices. The original local
@@ -50,8 +50,8 @@ kimi --version
 # Authenticate
 kimi login
 
-# Launch with CAO
-cao launch --agents code_supervisor --provider kimi_cli
+# Launch with museloop
+museloop launch --agents code_supervisor --provider kimi_cli
 ```
 
 The dialect is detected automatically; no configuration selects it.
@@ -60,14 +60,14 @@ The dialect is detected automatically; no configuration selects it.
 
 Kimi Code profiles can set `kimiSwarm: true` to enter native swarm mode before
 the first task, or `kimiSwarm: false` to skip automatic activation. Omission
-inherits the operator's `CAO_KIMI_SWARM_DEFAULT` setting, which is off unless
+inherits the operator's `MUSELOOP_KIMI_SWARM_DEFAULT` setting, which is off unless
 explicitly enabled. This is a mode setting: it does not add `AgentSwarm` or any
 other tool to a native `tools` allowlist. A read-only profile keeps its existing
 runtime tool restrictions.
 
 `kimiSwarmMaxConcurrency` accepts integers from 1 to 10. The operator's bounded
 runtime policy defaults to 10 concurrent subagents per `AgentSwarm` batch, not
-10 total subagents over the session and not a shared budget across CAO workers.
+10 total subagents over the session and not a shared budget across museloop workers.
 A smaller limit captured from the launch shell is preserved. Setting
 `kimiSwarm: false` does not bypass that resource policy; tool-triggered swarms
 remain capped when their tool is available.
@@ -75,24 +75,24 @@ remain capped when their tool is available.
 The native Kimi 2.1.1 retry scheduler did not enforce its environment concurrency
 limit after provider rate limits. Enabling this policy therefore requires an
 executable whose retry path has been fixed and tested. Set
-`CAO_KIMI_SWARM_CAP_SHA256` on the CAO server to that executable's SHA256, and set
-`CAO_KIMI_SWARM_DEFAULT=1` to enable startup swarm by default. CAO verifies the
+`MUSELOOP_KIMI_SWARM_CAP_SHA256` on the museloop server to that executable's SHA256, and set
+`MUSELOOP_KIMI_SWARM_DEFAULT=1` to enable startup swarm by default. museloop verifies the
 actual launch-shell-resolved executable before every managed native launch and
 refuses a replacement that does not match. An explicit profile limit also
 requires verification. Unconfigured default-off launches retain their prior
 behavior without claiming an enforced cap.
 
-CAO runs `/swarm on` as a startup control command and requires Kimi's native
+museloop runs `/swarm on` as a startup control command and requires Kimi's native
 activation confirmation before delivering work. It does not count this command
 or its status bullet as an executed task. Legacy Kimi CLI behavior is unchanged.
 
-For completion attribution, CAO retains the current generation's raw transcript
+For completion attribution, museloop retains the current generation's raw transcript
 in an anonymous spool, using at most 64 KiB before spilling to temporary disk.
 It closes the spool on the next dispatch, buffer-generation reset, or terminal
 cleanup. This preserves quoted and private-output ownership after the rolling
 buffer is cropped. Final-answer verification may temporarily read the complete
 generation, so very large turns require disk and transient memory proportional
-to that turn's output. If recording fails, CAO discards cached completion
+to that turn's output. If recording fails, museloop discards cached completion
 evidence and requires a new generation before trusting a final-answer proof.
 An active live panel takes precedence over an older recorded completion.
 
@@ -125,7 +125,7 @@ Rules that matter:
   and the launch line are POSIX text, and POSIX quoting is not fish quoting:
   `shlex.quote` renders an embedded apostrophe as `'\''`, which `fish` ends early
   when a backslash precedes it (`Unexpected end of string`, exit 127), and `\\`
-  means one backslash in `fish` but two in POSIX `sh`. CAO therefore writes the
+  means one backslash in `fish` but two in POSIX `sh`. museloop therefore writes the
   POSIX text to a script in a scratch directory whose path is drawn from a
   shell-safe alphabet, and types only a fixed, quote-free invocation
   (`/bin/sh <script> [<probe file>]`). The pane's shell — whatever it is — has
@@ -142,7 +142,7 @@ Rules that matter:
 
 ### Completion and Message Extraction
 
-For the measured 2.3 submission layout (`❯`), CAO checks the current visible
+For the measured 2.3 submission layout (`❯`), museloop checks the current visible
 pane before confirming a ready-looking turn. The pane must show the ready
 status/footer and boxed composer, with no live spinner or active trust or
 permission dialog. Finishing a tool call or displaying answer text does not
@@ -153,7 +153,7 @@ state.
 When those readiness checks pass and a publishable final answer is available
 for this turn (after its latest tool call, if any), the turn can become
 **COMPLETED** without an extra delay. A turn can also finish with only tool output
-or reasoning, and no final text. In that case, CAO waits for the visible
+or reasoning, and no final text. In that case, museloop waits for the visible
 transcript above the ready composer to remain unchanged for **2 seconds**
 before reporting **COMPLETED**. Cursor-only redraws and changes to the custom
 status line below the composer do not restart the wait. A transcript change or
@@ -166,7 +166,7 @@ until a poll finishes between writes, even though the settle observation is reta
 Completion and answer availability are separate: `get_output` with `mode=last`
 still reports an extraction error when there is no publishable final answer or
 no reliable answer boundary. It does not substitute reasoning, tool-only output,
-an earlier answer or the echoed prompt. Synchronous `cao session send` reports
+an earlier answer or the echoed prompt. Synchronous `museloop session send` reports
 an answer-fetch failure and exits **1**; Ctrl-C while waiting still exits **130**.
 
 This additional settle check is selected by the recorded `❯` submission
@@ -195,12 +195,12 @@ worker A -> <provider_temp>/kimi-home A -> mcp.json A
 worker B -> <provider_temp>/kimi-home B -> mcp.json B
 ```
 
-A single shared home is **not** a valid substitute: two CAO profiles may declare
-different `mcpServers` surfaces (worker A: `cao` + `github`; worker B: `cao` +
+A single shared home is **not** a valid substitute: two museloop profiles may declare
+different `mcpServers` surfaces (worker A: `museloop` + `github`; worker B: `museloop` +
 `postgres`), and one `mcp.json` cannot represent both.
 
 The runtime home is built from the *effective source home* — resolved from the
-same launch shell that resolved the `kimi` binary, never from `cao-server`'s own
+same launch shell that resolved the `kimi` binary, never from `museloop-server`'s own
 environment, which can differ.
 
 **Copied** (allowlist, never a denylist, so a future Kimi release that invents a
@@ -225,7 +225,7 @@ normal Kimi, and Kimi consults it to decide whether to raise the trust dialog at
 all. Leaving it behind re-asked a question the operator had already answered, on
 every terminal, which left the server-wide opt-in as the only unattended path.
 
-The store is copied as **opaque bytes** — CAO never parses, keys, or regenerates
+The store is copied as **opaque bytes** — museloop never parses, keys, or regenerates
 the record schema, because only Kimi decides what "trusted" means. The runtime
 copy is a real directory of real files, so records Kimi writes during a worker's
 life land only in the disposable home. Copy policy:
@@ -243,7 +243,7 @@ inside the snapshot is a path back out of it. A refused store simply means the
 worker falls through to the normal trust policy below.
 
 **`bin/` is referenced, not copied** — it holds Kimi's self-managed ~175 MB
-binary, which every CAO-managed worker runs with auto-update disabled. Known,
+binary, which every museloop-managed worker runs with auto-update disabled. Known,
 accepted risk: it is the one entry that can still reach back into the real home,
 and if the source `bin/` is itself a symlink the runtime home gets a
 link-to-a-link.
@@ -262,7 +262,7 @@ symlinked home rather than following it.
 
 ### Workspace Trust — inherit one, or opt in to all
 
-Kimi Code refuses to run in an untrusted folder. CAO recognizes both measured
+Kimi Code refuses to run in an untrusted folder. museloop recognizes both measured
 sets of trust-dialog labels:
 
 | Choice | 0.43.1 label | 2.3 label |
@@ -273,10 +273,10 @@ sets of trust-dialog labels:
 On 0.43.1, choosing **Don't trust** was measured to exit the process immediately
 with exit code 0: no TUI and no turn. Choosing the trust option allows Kimi to
 run and records trust for that folder. The renamed 2.3 labels do not change
-CAO's explicit opt-in policy below.
+museloop's explicit opt-in policy below.
 
 Because the dialog fires for **any** untrusted cwd — even a repository with no
-project MCP files — and because CAO builds a fresh `KIMI_CODE_HOME` per
+project MCP files — and because museloop builds a fresh `KIMI_CODE_HOME` per
 terminal, trust is not optional for a working worker.
 
 But *granting* trust is a security decision, because trusting a folder:
@@ -287,7 +287,7 @@ But *granting* trust is a security decision, because trusting a folder:
 - **loads that repository's project `AGENTS.md`**, i.e. instructions.
 
 A worker launched in a folder the operator does not control would otherwise
-execute that folder's commands with no human in the loop. **CAO does not grant
+execute that folder's commands with no human in the loop. **museloop does not grant
 trust by default.** It refuses to answer the dialog and fails the terminal with
 an actionable error naming the folder.
 
@@ -302,21 +302,21 @@ and choose **Trust this folder** (0.43.1) or **Trust and continue** (2.3):
 cd /path/to/repo && kimi      # then choose the workspace-trust option
 ```
 
-Kimi records the decision in `$KIMI_CODE_HOME/workspace-trust/`. Every later CAO
+Kimi records the decision in `$KIMI_CODE_HOME/workspace-trust/`. Every later museloop
 terminal in that folder **inherits the record through the runtime-home
 snapshot**, so Kimi sees the folder as already trusted and raises no dialog —
-CAO never has to decide anything. This is the narrow choice: it trusts exactly
+museloop never has to decide anything. This is the narrow choice: it trusts exactly
 the repositories you reviewed.
 
 #### Option B — server-level auto-trust (broader)
 
-Set in the **cao-server** environment:
+Set in the **museloop-server** environment:
 
 ```bash
-CAO_KIMI_CODE_TRUST_WORKSPACE=1
+MUSELOOP_KIMI_CODE_TRUST_WORKSPACE=1
 ```
 
-This permits CAO to answer the dialog itself, granting trust to **whatever
+This permits museloop to answer the dialog itself, granting trust to **whatever
 folder a terminal is launched in** — including folders you have never reviewed.
 That is strictly broader than Option A, so it is not the recommended default;
 prefer Option A unless you routinely launch terminals in folders you have not
@@ -326,34 +326,34 @@ Accepted truthy values are `1`, `true`, `yes`, `on` (case-insensitive,
 whitespace-trimmed). Every other value — including unset, `0`, `false` and a
 typo — means "do not grant", so a mistake fails closed.
 
-The variable is CAO's own policy knob and is **not** exported to Kimi: 0.43.1
+The variable is museloop's own policy knob and is **not** exported to Kimi: 0.43.1
 exposes no `--trust` flag, and its trust record
 (`$KIMI_CODE_HOME/workspace-trust/wd_<name>_<sha256[:12]>`, containing
-`{"root": …, "trustedAt": …}`) is an undocumented on-disk format that CAO treats
+`{"root": …, "trustedAt": …}`) is an undocumented on-disk format that museloop treats
 as opaque.
 
 #### What happens in each case
 
 | Source home says | Opt-in | Outcome |
 |---|---|---|
-| folder already trusted | unset | no dialog; Kimi runs; CAO decides nothing |
-| folder not trusted | unset | dialog; CAO sends no key; terminal fails with the error below |
-| folder not trusted | `=1` | dialog; CAO identifies it positively and accepts |
+| folder already trusted | unset | no dialog; Kimi runs; museloop decides nothing |
+| folder not trusted | unset | dialog; museloop sends no key; terminal fails with the error below |
+| folder not trusted | `=1` | dialog; museloop identifies it positively and accepts |
 | trust store is a symlink | either | nothing inherited; falls through to the rows above |
 
 When opted in, the handler is still **positive-identification only**: the exact
 dialog must be present (title + navigation hint + a recognised option set), the
 workspace the dialog names must equal the pane's actual working directory, and
-the selection must be readable. CAO normalizes *Trust and continue* to
+the selection must be readable. museloop normalizes *Trust and continue* to
 *Trust this folder* and *Exit* to *Don't trust*. If the trust option is already
-selected it is accepted; otherwise CAO navigates deterministically, re-reads
+selected it is accepted; otherwise museloop navigates deterministically, re-reads
 the pane, verifies the marker moved, and only then sends Enter. Any other outcome —
 unknown layout, unreadable selection, mismatched workspace — fails closed
 without sending a key. A blind Enter is never sent.
 
 In either case the trust record Kimi writes during the run lands **only in the
 disposable runtime home**. The real `$KIMI_CODE_HOME/workspace-trust/` is never
-written by a CAO worker, so Option B stays a per-launch behaviour rather than a
+written by a museloop worker, so Option B stays a per-launch behaviour rather than a
 silent mutation of your persistent trust store.
 
 ### MCP Server Configuration
@@ -364,7 +364,7 @@ into the runtime home's `mcp.json`:
 ```json
 {
   "mcpServers": {
-    "cao-mcp-server": { "command": "…", "args": ["…"] }
+    "museloop-mcp-server": { "command": "…", "args": ["…"] }
   }
 }
 ```
@@ -375,14 +375,14 @@ Merge semantics are frozen and deterministic:
   profile is the explicitly selected, launch-specific configuration; the user
   file is ambient.
 - Every profile entry passes through `resolve_mcp_server_config`, so a bundled
-  `cao-mcp-server` becomes a PATH-independent invocation exactly as on the
+  `museloop-mcp-server` becomes a PATH-independent invocation exactly as on the
   legacy path.
-- `CAO_TERMINAL_ID` is **not** injected per server. Kimi Code's stdio MCP
+- `MUSELOOP_TERMINAL_ID` is **not** injected per server. Kimi Code's stdio MCP
   children inherit the parent environment, so the launch line exports it once
   for every server, including user-level ones. An explicit `env` block on a
-  profile server is preserved, with one exception: a declared `CAO_TERMINAL_ID`
+  profile server is preserved, with one exception: a declared `MUSELOOP_TERMINAL_ID`
   is replaced with the launching terminal's own id and logged (#1062), because
-  the CAO MCP gates authorize on it.
+  the museloop MCP gates authorize on it.
 
 ### MCP Timeouts — milliseconds
 
@@ -390,12 +390,12 @@ Kimi Code binds `[mcp] startup_timeout_ms` / `[mcp] tool_timeout_ms` from
 `config.toml` **or** these launch-scoped env vars. Per-server
 `startupTimeoutMs` / `toolTimeoutMs` override them.
 
-CAO sets, on the launch line:
+museloop sets, on the launch line:
 
 | Binding | Value | Meaning |
 |---|---|---|
-| `KIMI_MCP_STARTUP_TIMEOUT_MS` | `60000` | 60 s — 2× Kimi's own 30 s default, enough for a cold `cao-mcp-server` import |
-| `KIMI_MCP_TOOL_TIMEOUT_MS` | `600000` | 600 s — CAO's legacy handoff budget, preserved |
+| `KIMI_MCP_STARTUP_TIMEOUT_MS` | `60000` | 60 s — 2× Kimi's own 30 s default, enough for a cold `museloop-mcp-server` import |
+| `KIMI_MCP_TOOL_TIMEOUT_MS` | `600000` | 600 s — museloop's legacy handoff budget, preserved |
 
 Both are **milliseconds**, verified against Kimi Code 0.43.1's bundled source
 rather than assumed: the env bindings are read through a parser whose body is
@@ -406,33 +406,33 @@ schema is `McpTimeoutMsSchema = number().int().min(1).max(2147483647)`.
 A profile's single `timeout` field is mapped onto both per-server fields and
 clamped to `1 … 2147483647`; the `timeout` key itself is dropped, since it is
 not part of Kimi's server schema. An out-of-range env value is silently ignored
-by Kimi and falls back to the config default — which is why CAO always sets
+by Kimi and falls back to the config default — which is why museloop always sets
 both explicitly.
 
 ### Agent Profiles
 
-Kimi Code takes a **Markdown** agent file via `--agent-file`, not YAML. CAO
+Kimi Code takes a **Markdown** agent file via `--agent-file`, not YAML. museloop
 writes a launch-scoped file next to the runtime home:
 
 ```markdown
 ---
-name: cao-kimi-<terminal-id>
-description: "CAO launch-scoped agent for terminal <terminal-id>"
+name: museloop-kimi-<terminal-id>
+description: "museloop launch-scoped agent for terminal <terminal-id>"
 ---
 
 ${base_prompt}
 
-<CAO's system prompt>
+<museloop's system prompt>
 ```
 
-`${base_prompt}` is emitted **before** CAO's own text and is never interpolated
-by CAO. It is Kimi Code's own substitution point for the built-in base prompt,
-so emitting it first *appends* CAO's instructions to Kimi's base prompt instead
-of replacing the whole prompt. Substituting it in CAO would silently drop
+`${base_prompt}` is emitted **before** museloop's own text and is never interpolated
+by museloop. It is Kimi Code's own substitution point for the built-in base prompt,
+so emitting it first *appends* museloop's instructions to Kimi's base prompt instead
+of replacing the whole prompt. Substituting it in museloop would silently drop
 Kimi's own instructions — the PR #664 failure class.
 
 The frontmatter `name` must be non-empty kebab-case, which a terminal id is not;
-the provider slugifies it to `cao-kimi-<slug>`.
+the provider slugifies it to `museloop-kimi-<slug>`.
 
 ## Legacy Path
 
@@ -513,7 +513,7 @@ is called.
 MCP servers from agent profiles are passed via `--mcp-config` as a JSON string:
 
 ```bash
-kimi --yolo --mcp-config '{"server-name": {"command": "npx", "args": ["-y", "cao-mcp-server"]}}'
+kimi --yolo --mcp-config '{"server-name": {"command": "npx", "args": ["-y", "museloop-mcp-server"]}}'
 ```
 
 #### Transport selection
@@ -524,7 +524,7 @@ URL *path* — `sse` when the path ends in `/sse`, Streamable HTTP otherwise. A
 declared SSE server published at `/events` would therefore start as Streamable
 HTTP, and a Streamable HTTP server published at `/sse` would start as SSE.
 
-CAO writes FastMCP's `transport` explicitly from an [agent plugin](agent-plugins.md)
+museloop writes FastMCP's `transport` explicitly from an [agent plugin](agent-plugins.md)
 server's portable `type`, so the declared protocol is selected rather than guessed
 from URL spelling. A `cwd` is passed through unchanged and is honoured by FastMCP
 for stdio servers. An entry that carries no `type` — a hand-written profile entry —
@@ -539,7 +539,7 @@ extract output — routinely exceeding 60 seconds.
 
 The provider automatically modifies `~/.kimi/config.toml` to set
 `tool_call_timeout_ms=600000` when MCP servers are configured, increasing the
-timeout to 600 seconds (10 minutes) to match CAO's default handoff timeout. The
+timeout to 600 seconds (10 minutes) to match museloop's default handoff timeout. The
 original value is restored during `cleanup()`. This is the same
 direct-config-write pattern used by the Antigravity CLI provider
 (`~/.gemini/config/mcp_config.json`).
@@ -556,14 +556,14 @@ though the worker is still processing.
 Note the contrast with Kimi Code, which needs no config-file mutation at all —
 its timeouts travel as launch-scoped env bindings.
 
-#### CAO_TERMINAL_ID Forwarding
+#### MUSELOOP_TERMINAL_ID Forwarding
 
 Kimi CLI does not automatically forward parent shell environment variables to
-MCP subprocesses. The provider explicitly injects `CAO_TERMINAL_ID` into the
+MCP subprocesses. The provider explicitly injects `MUSELOOP_TERMINAL_ID` into the
 `env` field of each MCP server config so that tools like `handoff` and `assign`
 can create new agent windows in the same tmux session (instead of creating
 separate sessions). Existing `env` entries are preserved, and an existing
-`CAO_TERMINAL_ID` value is never overwritten.
+`MUSELOOP_TERMINAL_ID` value is never overwritten.
 
 ### Command Flags
 
@@ -597,7 +597,7 @@ separate sessions). Existing `env` entries are preserved, and an existing
 
 1. **Initialize**: probe the launch shell for the binary + dialect + source
    `KIMI_CODE_HOME` → build the runtime home and merge MCP servers → launch
-   `env -u COLORTERM KIMI_CODE_HOME=… CAO_TERMINAL_ID=… TERM=xterm-256color
+   `env -u COLORTERM KIMI_CODE_HOME=… MUSELOOP_TERMINAL_ID=… TERM=xterm-256color
    KIMI_MCP_*_TIMEOUT_MS=… KIMI_*_NO_AUTO_UPDATE=1 <binary> --auto [--model M]
    [--agent-file P]` in the terminal's real cwd → answer the workspace-trust
    dialog (opt-in only) and the upgrade reminder → wait for IDLE or COMPLETED
@@ -620,7 +620,7 @@ Two independent paths exist and must agree:
   first, so the bottom-anchored checks see line-oriented text.
 - `get_status_from_screen(screen_lines)` — a pyte-composited viewport of
   **escape-free** rows. Enabled via `supports_screen_detection = True` /
-  `CAO_PYTE_STATUS`. Because the rows carry no styling, no rule here may depend
+  `MUSELOOP_PYTE_STATUS`. Because the rows carry no styling, no rule here may depend
   on ANSI.
 
 A response bullet latches "input received", so a long response that scrolls its
@@ -709,11 +709,11 @@ uv run pytest -m e2e test/e2e/test_supervisor_orchestration.py -v -k KimiCli -o 
 ```
 
 Prerequisites for E2E tests:
-- CAO server running (`cao-server`)
+- museloop server running (`museloop-server`)
 - `kimi` CLI authenticated (`kimi login`)
-- Agent profiles installed (`cao install developer`)
+- Agent profiles installed (`museloop install developer`)
 - For Kimi Code: pre-trust the test repo in normal Kimi (Option A, preferred), or
-  set `CAO_KIMI_CODE_TRUST_WORKSPACE=1` in the server environment (Option B) — see
+  set `MUSELOOP_KIMI_CODE_TRUST_WORKSPACE=1` in the server environment (Option B) — see
   *Workspace Trust* above
 
 ## Troubleshooting
@@ -736,14 +736,14 @@ kimi --help    # expect --auto / --agent-file, or --mcp-config
 ```
 
 An `UNKNOWN` verdict is never cached, so fixing the binary is enough — no
-restart of `cao-server` is required for the retry.
+restart of `museloop-server` is required for the retry.
 
-### "Kimi Code is asking to trust this folder and CAO will not answer it"
+### "Kimi Code is asking to trust this folder and museloop will not answer it"
 
 Working as intended. The folder is not trusted in your real `KIMI_CODE_HOME`.
 Either pre-trust that one repository in normal Kimi (Option A, preferred — the
 decision is inherited and the prompt does not come back), or set
-`CAO_KIMI_CODE_TRUST_WORKSPACE=1` in the cao-server environment and restart it
+`MUSELOOP_KIMI_CODE_TRUST_WORKSPACE=1` in the museloop-server environment and restart it
 (Option B — broader, trusts whatever folder a terminal launches in). See
 *Workspace Trust* for why neither is automatic.
 
@@ -787,7 +787,7 @@ significantly, this constant may need adjustment.
 Extraction raises `OutputExtractionError` rather than returning something
 plausible but wrong. Two common causes:
 
-- every candidate row looked like reasoning — CAO refuses to return private
+- every candidate row looked like reasoning — museloop refuses to return private
   reasoning as the agent's message;
 - the answer quoted TUI chrome and a region anchor landed inside it. This is
   covered by regression tests; if it recurs, the row shape has changed and the

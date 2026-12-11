@@ -38,7 +38,7 @@ re-checkable when the pinned OpenCode version changes.
   ```
 
   The real `~/.config/opencode/opencode.json` **did not exist before and was
-  never created** (checked before the run; `git status` on the CAO repo shows no
+  never created** (checked before the run; `git status` on the museloop repo shows no
   `.opencode/` or `.gitignore` droppings — only the pre-existing untracked
   `AGENTS.md`). All probe configs live at
   `/tmp/opencode-probe/xdg/config/opencode/opencode.json` — the exact relative
@@ -48,7 +48,7 @@ re-checkable when the pinned OpenCode version changes.
   forces the lazy `MCP.state` to build, which is what spawns the enabled
   servers. Confirmed no model/auth required.
 
-The probe configs use the **exact shape CAO writes**
+The probe configs use the **exact shape museloop writes**
 (`opencode_config.py:translate_mcp_server_config`):
 `{"type": "local", "command": [...], "enabled": <bool>}`.
 
@@ -127,7 +127,7 @@ runs, so the `new j2({command, args, ...})` subprocess is never constructed.
 
 ### Empirical evidence (with positive control)
 
-Config (both entries in one file, exact CAO shape):
+Config (both entries in one file, exact museloop shape):
 
 ```json
 {
@@ -258,15 +258,15 @@ closed" like the enabled positive control — i.e. it is strictly worse than
 ## Implications for the fix
 
 - **Option 3 is safe as recommended.** Setting `"enabled": false` (a JSON
-  boolean) on a CAO-delivered `type: "local"` entry stops OpenCode 1.18.15 from
+  boolean) on a museloop-delivered `type: "local"` entry stops OpenCode 1.18.15 from
   spawning it — verified in source (two strict `=== false` gates before the
   spawn) and empirically (positive control fired; disabled entry never spawned).
   It also neutralizes the Q3 harm: the post-uninstall state becomes a clean
   `disabled` instead of a per-launch `ENOENT posix_spawn` failure.
 
 - **A post-removal check should be observational, not a config read-back.**
-  After `cao plugin remove`, assert on OpenCode's runtime
-  view: `opencode mcp list` reports the CAO/plugin server as **`disabled` (○)**
+  After `museloop plugin remove`, assert on OpenCode's runtime
+  view: `opencode mcp list` reports the museloop/plugin server as **`disabled` (○)**
   rather than `connected`/`failed`, and no child process is spawned for it.
   That is a stronger proof than re-reading the JSON we just wrote, and it does
   not need a model. (Note the cross-provider caveat still stands:
@@ -277,16 +277,16 @@ closed" like the enabled positive control — i.e. it is strictly worse than
   Option 3 leaves inert cruft that is user-visible.** The disabled entry is not
   removed — `opencode mcp list` still lists it (as `○ disabled`) and prints its
   now-dangling command line. This is cosmetic, but a user inspecting their MCP
-  servers will see leftover CAO/plugin entries accumulate across install/remove
+  servers will see leftover museloop/plugin entries accumulate across install/remove
   cycles. Follow-up Option 1 (record delivered names, prune them) or Option 2
-  (`x-cao-plugin` marker + prune) is still the eventual cleanup path. #1154
+  (`x-museloop-plugin` marker + prune) is still the eventual cleanup path. #1154
   implemented the recording half of Option 1 (a fingerprint per delivered entry
-  in `cao-grants.json`); pruning is still not done.
+  in `museloop-grants.json`); pruning is still not done.
 
 - **Correctness constraint for the implementer: write a JSON boolean `false`,
   never a string/number.** The gate is strict `enabled === false`. `"false"`,
   `0`, or `null` would all be truthy-for-this-purpose and OpenCode **would
-  spawn**. CAO's helper already emits a real boolean at `opencode_config.py:124`
+  spawn**. museloop's helper already emits a real boolean at `opencode_config.py:124`
   (`"enabled": True`), so flipping it to `False` via `json.dumps` is correct;
   just don't stringify it.
 
@@ -295,9 +295,9 @@ closed" like the enabled positive control — i.e. it is strictly worse than
   config entry without type")` on **every** launch. `enabled: false` yields a
   clean `disabled` status with no error log, so it is the better inert state.
 
-- **No CAO-side test can catch a future OpenCode behavior change here** — this is
+- **No museloop-side test can catch a future OpenCode behavior change here** — this is
   third-party behavior in a minified bundle. Pin the observed version in the
   deviation note (**verified against OpenCode 1.18.15**) so a future bump is a
   prompt to re-verify. This finding does **not** address Finding 2 (install-side
   silent clobber of a user's hand-written entry); that still needs the separate
-  install-side "name already exists and was not placed by CAO" guard.
+  install-side "name already exists and was not placed by museloop" guard.

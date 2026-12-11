@@ -10,31 +10,31 @@ creator recorded as a running YAML or script workflow step is refused; see
 
 ## How a user reaches it
 
-`create_ephemeral_agent` in the CAO MCP server or `POST /ephemeral-agents` creates a
+`create_ephemeral_agent` in the museloop MCP server or `POST /ephemeral-agents` creates a
 name; `POST /ephemeral-agents/{name}/claim` claims it. The creator launches it with
 `assign` or `handoff`. The operator setting `ephemeral.allow_runtime_in_workflows`
 defaults to false.
 
 ## How to drive it
 
-For a live drive, start a **scratch** CAO server on port 19889 with its own
-`CAO_HOME_DIR`, set `ephemeral.enabled` to JSON `true` in that home's
-`settings.json`, and use an authenticated provider that can call CAO MCP tools:
+For a live drive, start a **scratch** museloop server on port 19889 with its own
+`MUSELOOP_HOME_DIR`, set `ephemeral.enabled` to JSON `true` in that home's
+`settings.json`, and use an authenticated provider that can call museloop MCP tools:
 
 ```bash
-export CAO_HOME_DIR="$(mktemp -d)" CAO_API_PORT=19889
-cao init
+export MUSELOOP_HOME_DIR="$(mktemp -d)" MUSELOOP_API_PORT=19889
+museloop init
 # Set ephemeral.enabled to true in this scratch home's settings.json.
-cao-server --port 19889
+museloop-server --port 19889
 ```
 
-In another terminal with the same scratch `CAO_HOME_DIR` and `CAO_API_PORT`,
+In another terminal with the same scratch `MUSELOOP_HOME_DIR` and `MUSELOOP_API_PORT`,
 create a script workflow whose step calls the MCP tool (the operator must approve
 the workflow plan before the run; see
 [workflow approval](../workflows.md#plan-approval-script-tier)):
 
 ```python
-from cao_workflow import emit_output, run_step
+from museloop_workflow import emit_output, run_step
 
 result = run_step(
     "claude_code", "developer",
@@ -47,8 +47,8 @@ emit_output({"result": result.output})
 Save this draft as `ephemeral-check.py`, then run:
 
 ```bash
-cao workflow create ephemeral-check --from-file ./ephemeral-check.py
-cao workflow run ephemeral-check
+museloop workflow create ephemeral-check --from-file ./ephemeral-check.py
+museloop workflow run ephemeral-check
 ```
 
 The step's MCP result is `{success: false, rule:
@@ -69,7 +69,7 @@ the isolated check with the repository's normal pytest tooling:
 uv run pytest --no-cov -q test/services/test_ephemeral_workflow_boundary.py test/mcp_server/test_create_ephemeral_agent.py
 ```
 
-The isolated check passed with a fresh test HOME and CAO_HOME_DIR:
+The isolated check passed with a fresh test HOME and MUSELOOP_HOME_DIR:
 
 ```text
 89 passed, 7 warnings in 8.01s
@@ -79,15 +79,15 @@ The isolated check passed with a fresh test HOME and CAO_HOME_DIR:
 
 - **Symptom:** a delegated child can create despite the default. **Cause:** only its
   own terminal ID is checked against the live run registry, not inherited environment
-  markers (`src/cli_agent_orchestrator/services/script_runner.py:611`). **Fix:**
+  markers (`src/museloop/services/script_runner.py:611`). **Fix:**
   use its recorded tool allowlist to limit delegation; do not rely on this detector
   to constrain children.
 - **Symptom:** a step terminal may create after its run settles or disappears.
   **Cause:** only running runs and running steps still in the registry match
-  (`src/cli_agent_orchestrator/services/script_runner.py:615`). **Fix:** treat this
+  (`src/museloop/services/script_runner.py:615`). **Fix:** treat this
   check as advisory, not as an authorization boundary, and keep the feature off
   unless the operator accepts the documented limitations
-  (`src/cli_agent_orchestrator/services/ephemeral_service.py:775`;
+  (`src/museloop/services/ephemeral_service.py:775`;
   [operator settings](../ephemeral-agents.md#operator-settings)).
 - **Symptom:** a timed-out YAML step worker can create during a later retry.
   **Cause:** completion timeout leaves that worker alive; the next attempt replaces

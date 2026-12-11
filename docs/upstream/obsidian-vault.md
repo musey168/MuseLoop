@@ -1,6 +1,6 @@
 # Obsidian Vault
 
-CAO can scan a configured Obsidian vault and maintain CAO-authored notes in
+museloop can scan a configured Obsidian vault and maintain museloop-authored notes in
 one managed folder. This guide covers the committed configuration,
 maintenance commands, write safety, and current limits. It does not require
 the Obsidian application to be running.
@@ -24,14 +24,14 @@ below are placeholders.
         {
           "id": "knowledge-vault",
           "root": "/path/to/your-vault",
-          "managed_folder": "_cao",
+          "managed_folder": "_museloop",
           "exclude": ["Private/**"],
           "max_note_bytes": 262144,
           "max_notes": 20000,
           "max_frontmatter_bytes": 16384,
           "mappings": [
             {
-              "folder": "_cao",
+              "folder": "_museloop",
               "scope": "global",
               "index": true,
               "writable": true,
@@ -64,15 +64,15 @@ They may map one `global`, `project`, or `agent` scope; `project` and `agent`
 mappings require `scope_id`, while `global` must not have one. A scope can be
 mapped only once.
 
-`managed_folder` is the CAO-owned folder within the vault. It must lie in
+`managed_folder` is the museloop-owned folder within the vault. It must lie in
 exactly one writable mapping, and that mapping is the only writable mapping.
 Create the folder before enabling the configuration.
 
 ### Scan selection and bounds
 
-`exclude` holds additional relative glob patterns. CAO also always excludes
-`.obsidian/`, `.trash/`, `.git/`, and `_cao-*` paths. Exclusions prevent files
-from becoming scan candidates; they do not grant CAO permission to write
+`exclude` holds additional relative glob patterns. museloop also always excludes
+`.obsidian/`, `.trash/`, `.git/`, and `_museloop-*` paths. Exclusions prevent files
+from becoming scan candidates; they do not grant museloop permission to write
 elsewhere. A pattern ending in a slash matches directories and their contents.
 For example, `Mapped/Private/` matches that directory under the vault root,
 and `**/Drafts*/` matches directories named Drafts or beginning with Drafts
@@ -100,12 +100,12 @@ intentional.
 
 `inject: false` governs whether eligible indexed content is routed into
 automatic agent context only. It is not a confidentiality control: the mapping
-folder, `exclude`, and `index` setting define what CAO can currently read and
+folder, `exclude`, and `index` setting define what museloop can currently read and
 index, while explicit recall and anything that can read the vault or call the
 local API remain separate access paths. An agent can therefore pull content
-that CAO will not push into its automatic context.
+that museloop will not push into its automatic context.
 
-Curator injection bounds apply to CAO-mediated vault reads for the
+Curator injection bounds apply to museloop-mediated vault reads for the
 `memory_manager` identity. Agent-scoped mappings are returned only to a
 requester positively identified as a non-curator; unknown identities, including
 ordinary CLI recall without a terminal, are refused. These bounds cannot
@@ -118,22 +118,22 @@ without a resolvable terminal, where earlier releases returned its notes.
 Vault recall uses one confined read path. Only notes currently indexed by a
 successful reconciliation are eligible; quarantined, excluded, and unsupported
 notes are not returned, even if older derived metadata remains. An indexed note
-can still yield no result when CAO cannot safely open or decode its current
-file. Run `cao memory vault reconcile --apply` after resolving a finding or
+can still yield no result when museloop cannot safely open or decode its current
+file. Run `museloop memory vault reconcile --apply` after resolving a finding or
 changing vault content.
 
 A configured mapping remains the authoritative backend when `index: false`.
 That mapping is deliberately inert: recall, injection, and managed writes are
-all unavailable, and CAO never falls back to a retained native replica. The
+all unavailable, and museloop never falls back to a retained native replica. The
 accepted consequence is that an `index: false` mapped scope has no memory
-content. `cao memory vault status` lists every inert mapping and its residual
+content. `museloop memory vault status` lists every inert mapping and its residual
 projection-row count; the next applied reconciliation retracts those rows.
 
 Recall returns this state in its `index_freshness` field as `fresh` or `stale`.
-CAO compares the current file size and modification time with the values
+museloop compares the current file size and modification time with the values
 recorded at reconciliation.
 `stale` does not withhold a note: release one has no watcher or implicit
-reconciliation, so CAO serves the safely readable current content and marks it
+reconciliation, so museloop serves the safely readable current content and marks it
 stale. Reconcile the vault to refresh its derived metadata and relationships.
 Reconciliation alone does not release a note quarantined by the secret gate;
 remove or change the matching content before reconciling again.
@@ -156,7 +156,7 @@ entry and are capped at five across one context build. A recallable note can
 therefore be absent from an agent prompt because its mapping is not injectable,
 its scope is agent, or it lost a per-scope or related-entry budget decision.
 Vault status reports injection budget effects without recording note content.
-Before any vault-backed line is added to provider-bound automatic context, CAO
+Before any vault-backed line is added to provider-bound automatic context, museloop
 unconditionally replaces credential-shaped substrings with named redaction
 markers. This also covers credentials added after the last reconciliation.
 Explicit recall remains verbatim, and the source note is never rewritten.
@@ -164,7 +164,7 @@ Vault status exposes only content-free
 `injection_redaction.memories_redacted` and
 `injection_redaction.pattern_matches` counters.
 
-When a same-session memory curator is available, CAO may use its returned
+When a same-session memory curator is available, museloop may use its returned
 context block. Any curator failure, busy state, timeout, unavailable provider,
 or unusable response falls back to the deterministic builder so injection does
 not block the worker. That fallback can produce a different selection from the
@@ -197,7 +197,7 @@ pattern name and the SHA-256 of the exact matched span:
 
 ```yaml
 ---
-cao:
+museloop:
   key: deploy-runbook
   secret_ok:
     - pattern: secret_assignment
@@ -205,14 +205,14 @@ cao:
 ---
 ```
 
-Run `cao memory vault scan --fingerprints` to print the pattern name and hash of
+Run `museloop memory vault scan --fingerprints` to print the pattern name and hash of
 every match in each note; nothing is stored. An acceptance is honoured only on a
 `warn` mapping and only while the span still matches: editing the value, or a
 new credential of the same shape appearing in the note, falls back to
-redaction. `secret_ok: true` or an entry without `sha256` is an invalid `cao`
+redaction. `secret_ok: true` or an entry without `sha256` is an invalid `museloop`
 block and quarantines the note. Each honoured acceptance is reported as a
 `secret_accepted` finding and under `secret_acceptances` in
-`cao memory vault status`; one that matches nothing, or sits on a `reject`
+`museloop memory vault status`; one that matches nothing, or sits on a `reject`
 mapping, is reported as `secret_acceptance_unmatched`. Recall counters
 `secret_redaction.*` and `secret_acceptance.spans_passed` count redacted loads
 and raw spans served.
@@ -230,12 +230,12 @@ only spans the agent actually received. Line endings inside a span do not
 affect its fingerprint, so a note saved with CRLF gets the same values as one
 saved with LF.
 
-For managed writes, the gate checks the authored body and CAO-generated
-`cao` metadata before publishing. Preserved user frontmatter is not scanned or
+For managed writes, the gate checks the authored body and museloop-generated
+`museloop` metadata before publishing. Preserved user frontmatter is not scanned or
 rewritten by this gate; review and change that frontmatter directly when it
 contains credential-shaped text.
 
-`CAO_MEMORY_VAULT_ENABLED` can only disable a file-defined vault
+`MUSELOOP_MEMORY_VAULT_ENABLED` can only disable a file-defined vault
 configuration. Set it to a false value to turn the configured vault off for a
 process. It cannot enable an absent or file-disabled vault, and no environment
 variable configures a vault path, mapping, or scope.
@@ -246,12 +246,12 @@ All vault operations are local CLI commands. There is no MCP tool for
 rescanning or mutating a vault.
 
 ```text
-cao memory vault status [--format table|json]
-cao memory vault scan [--dry-run] [--fingerprints]
-cao memory vault reconcile [--apply] [--format table|json]
-cao memory vault rebuild --apply
-cao memory vault migrate --scope {global|project|agent} [--scope-id ID] [--apply] [--delete-source] [--confirm-delete-source]
-cao memory repair [--apply] [--receipt RECEIPT_ID]
+museloop memory vault status [--format table|json]
+museloop memory vault scan [--dry-run] [--fingerprints]
+museloop memory vault reconcile [--apply] [--format table|json]
+museloop memory vault rebuild --apply
+museloop memory vault migrate --scope {global|project|agent} [--scope-id ID] [--apply] [--delete-source] [--confirm-delete-source]
+museloop memory repair [--apply] [--receipt RECEIPT_ID]
 ```
 
 `status` reports the derived vault projection and configuration warnings. Its
@@ -266,7 +266,7 @@ rows awaiting reconciliation.
 
 For the meaning and outcome of every finding code, see the canonical
 [ADR-004 boundary table](issues/644-obsidian-vault-knowledge-source/adr-004-supported-markdown-boundary.md#the-boundary-table).
-For example, `invalid_cao_block` means that a note contains invalid `cao`
+For example, `invalid_museloop_block` means that a note contains invalid `museloop`
 metadata; the note is quarantined rather than coerced to a default.
 
 `scan` is read-only. `--dry-run` is accepted for review workflows, but scanning
@@ -280,7 +280,7 @@ vault access counts reset by design.
 
 `migrate` copies one native memory scope into the managed folder and records a
 durable receipt. The retained native copy becomes dormant, and only typed
-relationships actually copied into `cao.links` are marked superseded. Migration
+relationships actually copied into `museloop.links` are marked superseded. Migration
 is a dry-run unless `--apply` is present. `--delete-source` retains its separate
 destructive behavior and additionally requires both `--apply` and
 `--confirm-delete-source`; without both flags, the command refuses before
@@ -288,7 +288,7 @@ migration.
 
 The receipt binds the exact retained native snapshot to the managed note
 identity. Its published hash is an immutable migration baseline used to prevent
-a rerun from overwriting later canonical edits; normal CAO appends and human
+a rerun from overwriting later canonical edits; normal museloop appends and human
 edits do not rewrite that baseline or reactivate the native copy.
 
 ### Receipt-scoped rollback
@@ -303,10 +303,10 @@ the note, or setting its mapping to `index: false`, does not release the scope
 binding and therefore keeps the native copy hidden. Then run:
 
 ```text
-cao memory vault reconcile --apply
-cao memory repair --receipt RECEIPT_ID
-cao memory repair --apply --receipt RECEIPT_ID
-cao memory vault status
+museloop memory vault reconcile --apply
+museloop memory repair --receipt RECEIPT_ID
+museloop memory repair --apply --receipt RECEIPT_ID
+museloop memory vault status
 ```
 
 The first repair command is a dry-run. The apply command preflights the retained
@@ -331,7 +331,7 @@ silently migrated again. Both dry-run and apply report `receipt_not_active` and
 leave the native copy, vault content, receipt, and relationships unchanged. To
 place the content under vault management again, use a different identity
 (key, scope, or vault), or explicitly forget the native copy with
-`cao memory forget KEY --target native` once it is genuinely no longer needed and
+`museloop memory forget KEY --target native` once it is genuinely no longer needed and
 then store the content to the vault normally. There is no force or receipt-reset
 flag.
 
@@ -345,30 +345,30 @@ Migration reports lossy source fields by name when present:
 - `related_keys`
 - `append_only_section_history`
 
-Typed native relationships are represented as `cao.links`. More than 64 typed
+Typed native relationships are represented as `museloop.links`. More than 64 typed
 links cannot fit in the managed-note limit and are reported as the additional
-lossy `cao.links` case rather than silently truncated.
+lossy `museloop.links` case rather than silently truncated.
 
 ## Write safety
 
-CAO writes only notes under `managed_folder`. It never rewrites or deletes an
+museloop writes only notes under `managed_folder`. It never rewrites or deletes an
 unmanaged vault note.
 
-For a managed note, CAO preserves user frontmatter as text: it re-emits every
-user-owned frontmatter byte unchanged except the top-level `cao` block it owns.
+For a managed note, museloop preserves user frontmatter as text: it re-emits every
+user-owned frontmatter byte unchanged except the top-level `museloop` block it owns.
 The writer may seed `tags` and `created` on a new managed note, but it does not
 overwrite either key when the note already has a user value.
 
-CAO stages its replacement inside the managed folder and publishes it
+museloop stages its replacement inside the managed folder and publishes it
 atomically on that filesystem. A non-empty managed note whose frontmatter
 cannot be recognized is a conflict, not permission to rewrite it. Resolve the
-note and run `cao memory vault reconcile --apply` before retrying.
+note and run `museloop memory vault reconcile --apply` before retrying.
 
-Retention may remove CAO's native copy in a vault-backed scope, but it never
+Retention may remove museloop's native copy in a vault-backed scope, but it never
 deletes the vault file. A vault-backed memory can therefore outlive the native
 scope retention period until its vault note is changed or removed by its owner.
 
-The release-one writer coordinates CAO writers, not Obsidian or a sync client.
+The release-one writer coordinates museloop writers, not Obsidian or a sync client.
 "Obsidian open and writing" is not a guarantee in this release. Avoid a
 simultaneous manual edit while a managed write is in progress, then reconcile
 again if a conflict is reported.
@@ -376,7 +376,7 @@ again if a conflict is reported.
 ## Known limitations
 
 **Agent-scoped mappings are recall-only in this release.** They remain
-available to explicit memory recall for the matching agent profile, but CAO's
+available to explicit memory recall for the matching agent profile, but museloop's
 deterministic injection builder considers only session, project, and global
 scopes. Vault status reports this limitation for every agent-scoped mapping.
 Adding agent scope to injection would change the existing per-scope budget
@@ -387,28 +387,28 @@ agent-scoped vault notes and reports that the graph is partial in its metadata,
 rather than publishing a topology that the same unknown requester cannot
 recall.
 
-CAO can retain identity across an unambiguous pure rename. A rename plus an
-edit in one reconciliation window without an authored `cao.key` is reported,
-not guessed. Add an authored `cao.key` when stable identity across those edits
+museloop can retain identity across an unambiguous pure rename. A rename plus an
+edit in one reconciliation window without an authored `museloop.key` is reported,
+not guessed. Add an authored `museloop.key` when stable identity across those edits
 matters.
 
-`cao memory vault adopt` is deferred to release two. CAO does not turn an
+`museloop memory vault adopt` is deferred to release two. museloop does not turn an
 existing unmanaged note into a managed note in this release.
 
 With `memory.lifecycle.enabled=true`, active same-scope supersedes targets are excluded from injection. Relationship rows have no `source_kind`, so native-origin edges created before a scope became vault-mapped apply to vault notes with the same scope, scope ID and key. Canonical note fields are unchanged.
 
-Active vault `cao.links` of type `supersedes` suppress same-scope targets from
+Active vault `museloop.links` of type `supersedes` suppress same-scope targets from
 every agent's injection when `memory.lifecycle.enabled=true`, including
 curator recall. Reconcile marks a link active by default when status is
 omitted. Write/admin `POST /memory/relationships` and
-`cao memory relationships promote` can create the same suppression effect;
+`museloop memory relationships promote` can create the same suppression effect;
 API authentication is off by default.
 
 Lifecycle changes do not retract memory blocks already written into
 `<cwd>/.claude/CLAUDE.md`, `<cwd>/AGENTS.md` or Kiro's
-`<cwd>/.kiro/steering/cao-memory.md`. Each file refreshes only when a terminal
+`<cwd>/.kiro/steering/museloop-memory.md`. Each file refreshes only when a terminal
 of its provider is created in that cwd: `claude_code` writes `.claude/CLAUDE.md`,
-`codex` writes `AGENTS.md`, and `kiro_cli` writes `.kiro/steering/cao-memory.md`.
+`codex` writes `AGENTS.md`, and `kiro_cli` writes `.kiro/steering/museloop-memory.md`.
 The memory block must be nonempty and successfully written. Empty retrieval
 and failed refreshes leave old blocks
 in place. Kiro replaces its whole owned steering file after validating the cwd

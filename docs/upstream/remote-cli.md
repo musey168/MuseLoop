@@ -1,33 +1,18 @@
-# Remote CLI reference
+# 远程 CLI 参考
 
-`cao remote` stores local registrations for experimental Remote CAO boxes and
-checks laptop and remote prerequisites. It never creates cloud resources or
-changes a registered box during a check. The SSH stage uses the user's SSH
-configuration, which can open SSM sessions (up to three during a full check).
-`check` always uses the SSH host `cao-<box>`; with the guide's `Host cao-box`
-configuration, register the box as `box`.
+`museloop remote` 为实验性的 Remote museloop 机器保存本地注册信息，并检查笔记本与远程端的前置条件。它在检查过程中从不创建云资源，也不改动已注册的机器。SSH 阶段使用用户的 SSH 配置，可打开 SSM 会话（完整检查期间最多三个）。`check` 始终使用 SSH 主机 `museloop-<box>`；若按指南配置为 `Host museloop-box`，则把机器注册为 `box`。
 
 ```bash
-cao remote add box \
+museloop remote add box \
   --instance-id i-0123456789abcdef \
   --region us-east-1 \
   --profile work
-cao remote list
-cao remote check box
-cao remote check box --json
-cao remote remove box
+museloop remote list
+museloop remote check box
+museloop remote check box --json
+museloop remote remove box
 ```
 
-`add` records the instance, AWS region and profile in CAO's configuration
-directory with owner-only permissions. `--mode herdr` is the default; use
-`--mode tmux` for a tmux-backed box.
-`--user` optionally records the box's Linux user in the registration and
-displays it in `list`; the current checks do not use it.
+`add` 以仅所有者可访问的权限，把实例、AWS region 和 profile 记入 museloop 的配置目录。`--mode herdr` 是默认值；用 `--mode tmux` 支持基于 tmux 的机器。`--user` 可选地把机器的 Linux 用户记入注册信息并显示在 `list` 中；当前检查并不使用它。
 
-`check` returns zero when every applicable check succeeds, one when something
-needs fixing, and two for invalid input or an unavailable/corrupt registration.
-It checks only: installed command versions; the selected AWS profile and
-identity; EC2 and SSM status; local SSH key/config presence; and, after those
-prerequisites pass, SSH connectivity and the box's version/health endpoint.
-Its AWS and SSH calls are read-only. It does not run `aws sso login`,
-`ssh-keygen`, or any remote setup command directly.
+`check` 在全部适用的检查都通过时返回零，有需要修复的项时返回一，输入非法或注册信息不可用/损坏时返回二。它只检查：已安装命令的版本；选定的 AWS profile 与身份；EC2 与 SSM 状态；本地 SSH 密钥/配置是否存在；以及在这些前置条件通过后的 SSH 连通性与机器的版本/健康端点。它的 AWS 与 SSH 调用都是只读的。它不会直接执行 `aws sso login`、`ssh-keygen` 或任何远程设置命令。

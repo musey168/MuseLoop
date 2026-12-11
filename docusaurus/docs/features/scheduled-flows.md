@@ -2,39 +2,39 @@
 sidebar_position: 4
 ---
 
-# Scheduled Flows
+# 定时流程
 
-Flows let you schedule agent sessions to run automatically using cron expressions. A flow is a Markdown file with YAML frontmatter that specifies when to run, which agent profile to use, and optionally a gating script for conditional execution.
+流程让你用 cron 表达式把智能体会话排成自动运行。流程是带 YAML frontmatter 的 Markdown 文件，里面指定何时运行、用哪个智能体 profile，以及可选的、用于条件执行的闸门脚本（gating script）。
 
-## Prerequisites
+## 前置条件
 
-- `cao-server` must be running for scheduled execution.
-- The agent profile referenced in the flow must be installed.
+- 定时执行要求 `museloop-server` 正在运行。
+- 流程里引用的智能体 profile 必须已安装。
 
-## Quick Start
+## 快速开始
 
 ```bash
-# 1. Start the CAO server
-cao-server
+# 1. 启动 museloop server
+museloop-server
 
-# 2. Add a flow
-cao schedule add daily-standup.md
+# 2. 添加流程
+museloop schedule add daily-standup.md
 
-# 3. List flows to see schedule and status
-cao schedule list
+# 3. 列出流程，查看排期与状态
+museloop schedule list
 
-# 4. Manually trigger a flow (ignores the schedule; the gating script still runs)
-cao schedule run daily-standup
+# 4. 手动触发流程（忽略排期；闸门脚本仍会运行）
+museloop schedule run daily-standup
 
-# 5. View the running session (flows use a cao-flow- prefix)
-tmux attach -t cao-flow-daily-standup
+# 5. 查看正在运行的会话（流程使用 museloop-flow- 前缀）
+tmux attach -t museloop-flow-daily-standup
 ```
 
-## Flow File Format
+## 流程文件格式
 
-A flow file is Markdown with YAML frontmatter containing schedule metadata. The markdown body is the prompt sent to the agent.
+流程文件是带 YAML frontmatter 的 Markdown，frontmatter 里放排期元数据。Markdown 正文是发给智能体的提示词。
 
-### Simple scheduled task
+### 简单的定时任务
 
 **`daily-standup.md`**
 ```markdown
@@ -48,21 +48,21 @@ provider: kiro_cli
 Review yesterday's commits and create a standup summary.
 ```
 
-The scheduler (APScheduler) counts the day of week from Monday as `0`, so write weekdays as names (`mon-fri`), because a numeric `1-5` runs Tuesday through Saturday.
+调度器（APScheduler）把星期计数从周一开始算作 `0`，所以星期几要写名字（`mon-fri`），因为写数字 `1-5` 会在周二到周六运行。
 
-### Frontmatter fields
+### Frontmatter 字段
 
-| Field | Required | Description |
+| 字段 | 必填 | 说明 |
 |-------|----------|-------------|
-| `name` | Yes | Unique flow identifier |
-| `schedule` | Yes | Cron expression (5-field: minute hour day month weekday) |
-| `agent_profile` | Yes | Agent profile to launch |
-| `provider` | No | Provider override (defaults to `kiro_cli`) |
-| `script` | No | Path to a gating script for conditional execution |
+| `name` | 是 | 流程的唯一标识 |
+| `schedule` | 是 | cron 表达式（5 段：分 时 日 月 周） |
+| `agent_profile` | 是 | 要启动的智能体 profile |
+| `provider` | 否 | 覆盖 provider（默认 `kiro_cli`） |
+| `script` | 否 | 用于条件执行的闸门脚本路径 |
 
-## Conditional Execution with Gating Scripts
+## 用闸门脚本做条件执行
 
-A gating script decides at runtime whether the flow should execute. The script must output JSON with an `execute` boolean and an `output` object whose keys become template variables in the prompt. Both keys are required — omitting either fails the flow.
+闸门脚本在运行时决定流程是否执行。脚本必须输出 JSON，含一个布尔值 `execute` 和一个 `output` 对象，`output` 的键会成为提示词里的模板变量。两个键都必填——缺任一个都会让流程失败。
 
 **`monitor-service.md`**
 ```markdown
@@ -90,40 +90,40 @@ else
 fi
 ```
 
-When `execute` is `false`, the flow is skipped for that tick. Template variables (`[[key]]`) in the prompt body are replaced with values from the `output` object; a `[[key]]` with no matching entry raises an error and aborts the flow.
+`execute` 为 `false` 时，这一拍跳过该流程。提示词正文里的模板变量（`[[key]]`）会用 `output` 对象里的值替换；`[[key]]` 找不到对应条目会报错并中止流程。
 
-## Flow Commands
+## 流程命令
 
 ```bash
-# Add a flow from file
-cao schedule add daily-standup.md
+# 从文件添加流程
+museloop schedule add daily-standup.md
 
-# List all flows (schedule, next run, enabled status)
-cao schedule list
+# 列出所有流程（排期、下次运行、启用状态）
+museloop schedule list
 
-# Enable a disabled flow
-cao schedule enable daily-standup
+# 启用被禁用的流程
+museloop schedule enable daily-standup
 
-# Disable a flow (keeps it registered but skips execution)
-cao schedule disable daily-standup
+# 禁用流程（保持注册但跳过执行）
+museloop schedule disable daily-standup
 
-# Manually run a flow (ignores the schedule; the gating script still runs)
-cao schedule run daily-standup
+# 手动运行流程（忽略排期；闸门脚本仍会运行）
+museloop schedule run daily-standup
 
-# Remove a flow entirely
-cao schedule remove daily-standup
+# 彻底移除流程
+museloop schedule remove daily-standup
 ```
 
-## How Scheduling Works
+## 调度是怎么跑的
 
-1. `cao-server` runs a background scheduler that evaluates registered flows every minute.
-2. When a flow's cron expression matches the current time and the flow is enabled:
-   - If a `script` is defined, it is executed. The flow only proceeds if the output contains `"execute": true`.
-   - A new CAO session is launched with the specified `agent_profile` and `provider`.
-   - The prompt (with any template variables resolved) is sent to the agent.
-3. The resulting session runs in tmux and can be attached to, monitored via the Web UI, or shut down with `cao shutdown`.
+1. `museloop-server` 跑一个后台调度器，每分钟评估一次已注册的流程。
+2. 当流程的 cron 表达式匹配当前时间、且流程处于启用状态时：
+   - 若定义了 `script`，就先执行它。只有输出里含 `"execute": true`，流程才继续。
+   - 用指定的 `agent_profile` 与 `provider` 启动一个新的 museloop 会话。
+   - 把提示词（其中的模板变量已解析）发给智能体。
+3. 产生的会话在 tmux 里运行，可以 attach 进去、通过 Web 界面监控，或用 `museloop shutdown` 关掉。
 
-## Example: Morning Trivia
+## 示例：早晨冷知识
 
 ```markdown
 ---
@@ -136,6 +136,6 @@ Tell me an interesting fact about world history. Keep it to one paragraph.
 ```
 
 ```bash
-cao schedule add examples/flow/morning-trivia.md
-cao schedule list
+museloop schedule add examples/flow/morning-trivia.md
+museloop schedule list
 ```

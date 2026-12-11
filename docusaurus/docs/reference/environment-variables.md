@@ -2,108 +2,103 @@
 sidebar_position: 3
 ---
 
-# Environment Variables
+# 环境变量
 
-CAO uses `CAO_*` environment variables as one tier in the configuration precedence chain: CLI flag > env var > settings.json > default.
+museloop 把 `MUSELOOP_*` 环境变量作为配置优先级链中的一层：命令行参数 > 环境变量 > settings.json > 默认值。
 
-## Wired Through ConfigService
+## 经 ConfigService 生效
 
-These variables map 1:1 to a `settings.json` key. Setting either the env var or the file key has the same runtime effect.
+这些变量与 `settings.json` 的键一一对应。设环境变量或设文件里的键，运行时效果相同。
 
-| Env Var | Config Path | Type | Default |
+| 环境变量 | 配置路径 | 类型 | 默认值 |
 |---------|-------------|------|---------|
-| `CAO_TERMINAL_BACKEND` | `terminal.backend` | str | `"tmux"` |
-| `CAO_HERDR_SESSION` | `terminal.herdr_session` | str | `"cao"` |
-| `CAO_MCP_APPS_ENABLED` | `apps.enabled` | bool | `false` |
-| `CAO_MCP_APPS_STATIC_DIR` | `apps.static_dir` | str | `null` |
-| `CAO_LOG_LEVEL` | `logging.level` | str | `"INFO"` |
-| `CAO_MEMORY_ENABLED` | `memory.enabled` | bool | `true` |
-| `CAO_MEMORY_COMPILE_MODE` | `memory.compile_mode` | str | `"llm"` |
-| `CAO_MEMORY_FLUSH_THRESHOLD` | `memory.flush_threshold` | float | `0.85` |
-| `CAO_MEMORY_LINT_ENABLED` | `memory.lint_enabled` | bool | `true` |
-| `CAO_MCP_REQUEST_TIMEOUT` | `server.mcp_request_timeout` | int | `30` |
-| `CAO_EVENT_BUS_MAX_QUEUE_SIZE` | `server.event_bus_max_queue_size` | int | `1024` |
-| `CAO_PROVIDER_INIT_TIMEOUT` | `server.provider_init_timeout` | int | `60` |
-| `CAO_STARTUP_PROMPT_HANDLER_TIMEOUT` | `server.startup_prompt_handler_timeout` | int | `20` |
+| `MUSELOOP_TERMINAL_BACKEND` | `terminal.backend` | str | `"tmux"` |
+| `MUSELOOP_HERDR_SESSION` | `terminal.herdr_session` | str | `"museloop"` |
+| `MUSELOOP_MCP_APPS_ENABLED` | `apps.enabled` | bool | `false` |
+| `MUSELOOP_MCP_APPS_STATIC_DIR` | `apps.static_dir` | str | `null` |
+| `MUSELOOP_LOG_LEVEL` | `logging.level` | str | `"INFO"` |
+| `MUSELOOP_MEMORY_ENABLED` | `memory.enabled` | bool | `true` |
+| `MUSELOOP_MEMORY_COMPILE_MODE` | `memory.compile_mode` | str | `"llm"` |
+| `MUSELOOP_MEMORY_FLUSH_THRESHOLD` | `memory.flush_threshold` | float | `0.85` |
+| `MUSELOOP_MEMORY_LINT_ENABLED` | `memory.lint_enabled` | bool | `true` |
+| `MUSELOOP_MCP_REQUEST_TIMEOUT` | `server.mcp_request_timeout` | int | `30` |
+| `MUSELOOP_EVENT_BUS_MAX_QUEUE_SIZE` | `server.event_bus_max_queue_size` | int | `1024` |
+| `MUSELOOP_PROVIDER_INIT_TIMEOUT` | `server.provider_init_timeout` | int | `60` |
+| `MUSELOOP_STARTUP_PROMPT_HANDLER_TIMEOUT` | `server.startup_prompt_handler_timeout` | int | `20` |
 
-## Network and Auth (Env-Var Only)
+## 网络与 auth（仅环境变量）{#network-and-auth-env-var-only}
 
-These have schema entries but only the env var is actually honored at runtime.
+它们在配置结构里有对应键，但运行时只有环境变量真正生效。
 
-| Env Var | Purpose | Notes |
+| 环境变量 | 用途 | 备注 |
 |---------|---------|-------|
-| `CAO_ALLOWED_HOSTS` | Extend Host header allowlist for TrustedHostMiddleware | Comma-separated; extends (not replaces) loopback defaults |
-| `CAO_CORS_ORIGINS` | Extend browser origins permitted by CORS | Comma-separated |
-| `CAO_WS_ALLOWED_CLIENTS` | Extend client IPs permitted to attach to PTY WebSocket | Comma-separated; security-sensitive |
-| `CAO_FORWARDED_ALLOW_IPS` | Trusted proxy IPs for X-Forwarded-For parsing | Comma-separated |
-| `CAO_AUTH_JWKS_URI` | IdP JWKS endpoint (activates auth when set) | Bearer tokens are then RS256 JWTs verified against this JWKS |
-| `CAO_AUTH_AUDIENCE` | Expected token audience | IdP mode only |
-| `CAO_AUTH_ISSUER` | Issuer for RFC 9728 PRM endpoint | IdP mode only |
-| `CAO_AUTH_LOCAL_TOKEN` | Shared-secret bearer token. Set **alone** (no IdP) it activates auth: every scope-gated route, the PTY WebSocket handshake and the AG-UI stream must present this value as a bearer (compared after trimming surrounding whitespace; a blank value leaves auth off), and anything else is refused: HTTP 401, or close code 4401 on the WebSocket. Routes that stay open in every mode are listed under "Default posture" in the configuration guide. Set **together with** an IdP it is instead the machine JWT CAO's own clients forward on their internal calls. | Security-sensitive. Generate with `openssl rand -hex 32`. With none of the three auth variables set, the API trusts every caller that can reach its port (loopback by default, so every process and user on the host). |
+| `MUSELOOP_ALLOWED_HOSTS` | 扩充 TrustedHostMiddleware 的 Host 头白名单 | 逗号分隔；是在回环默认值上扩充（不是替换） |
+| `MUSELOOP_CORS_ORIGINS` | 扩充 CORS 允许的浏览器来源 | 逗号分隔 |
+| `MUSELOOP_WS_ALLOWED_CLIENTS` | 扩充允许接入 PTY WebSocket 的客户端 IP | 逗号分隔；敏感安全项 |
+| `MUSELOOP_FORWARDED_ALLOW_IPS` | 解析 X-Forwarded-For 时信任的代理 IP | 逗号分隔 |
+| `MUSELOOP_AUTH_JWKS_URI` | IdP 的 JWKS 端点（设置后激活 auth） | 此时 bearer token 就是按该 JWKS 校验的 RS256 JWT |
+| `MUSELOOP_AUTH_AUDIENCE` | 期望的 token audience | 仅 IdP 模式 |
+| `MUSELOOP_AUTH_ISSUER` | RFC 9728 PRM 端点使用的 issuer | 仅 IdP 模式 |
+| `MUSELOOP_AUTH_LOCAL_TOKEN` | 共享密钥 bearer token。**单独**设置（不配 IdP）时激活 auth：所有受 scope 限制的路由、PTY WebSocket 握手和 AG-UI 流都必须以 bearer 出示该值（比较前会去掉首尾空白；空值等于不启用 auth），其余一律拒绝：HTTP 401，WebSocket 上则以关闭码 4401 断开。在任何模式下都保持开放的路由，见配置指南的 “Default posture” 一节。与 IdP **同时**设置时，它反而是 museloop 自己的客户端在内部调用中携带的机器 JWT。 | 敏感安全项。用 `openssl rand -hex 32` 生成。三个 auth 变量都没设时，API 信任任何能连上它端口的调用方（默认只监听回环，也就是本机上的每个进程和用户）。 |
 
-## Remote Fleets (Env-Var Only)
+## 远程 fleet（仅环境变量）
 
-These two are read directly by `utils/fleet.py` and have no schema entry, no
-`settings.json` key, and no default. They are the entire configuration of
-[`cao fleet` and `cao worker`](cli-commands.md#cao-fleet): without both, every
-subcommand exits with `No fleet configured.` rather than falling back to the
-`cao-server` on this machine.
+这两个变量由 `utils/fleet.py` 直接读取，配置结构里没有对应键，`settings.json` 里也没有，且没有默认值。它们是 [`museloop fleet` 与 `museloop worker`](cli-commands.md#museloop-fleet) 的全部配置：两个都没设时，每个子命令都以 `No fleet configured.` 退出，而不会回退到本机的 `museloop-server`。
 
-| Env Var | Purpose | Notes |
+| 环境变量 | 用途 | 备注 |
 |---------|---------|-------|
-| `CAO_ELASTIC_BROKER_URL` | Base URL of the fleet's worker broker | e.g. `http://127.0.0.1:9890` after a port-forward |
-| `CAO_ELASTIC_BROKER_TOKEN` | Shared secret sent as `X-CAO-Broker-Token` | Security-sensitive: it authorizes releasing workers and sending input to their agents, so treat it as a write credential |
+| `MUSELOOP_ELASTIC_BROKER_URL` | fleet 的 worker broker 基础 URL | 例如端口转发后是 `http://127.0.0.1:9890` |
+| `MUSELOOP_ELASTIC_BROKER_TOKEN` | 作为 `X-museloop-Broker-Token` 发送的共享密钥 | 敏感安全项：它授权释放 worker 并向其智能体发送输入，请把它当作写权限凭证对待 |
 
-A supervisor pod in a CAO cluster already has both set, which is why
-`cao fleet status` needs no setup when run inside one.
+museloop 集群里的 supervisor pod 已经设好这两个变量，所以在 pod 内跑 `museloop fleet status` 不需要任何配置。
 
-## Server and Runtime
+## 服务端与运行时
 
-| Env Var | Purpose | Default |
+| 环境变量 | 用途 | 默认值 |
 |---------|---------|---------|
-| `CAO_API_HOST` | Bind address for cao-server | `127.0.0.1` |
-| `CAO_API_PORT` | Port for cao-server | `9889` |
-| `CAO_INSTANCE_LABEL` | A short name for this server, shown beside the web UI's title and in the browser tab, and reported by `GET /health` as `instance_label`. Use it to tell two open UIs apart, such as a local server and a cluster supervisor. `/health` needs no token, so do not put anything private in it | *(none)* |
-| `CAO_PYTE_STATUS` | Enable pyte-rendered status detection | `true` |
-| `CAO_EAGER_INBOX_DELIVERY` | Deliver inbox messages during PROCESSING for capable providers | `false` |
-| `CAO_INBOX_SUBMIT_CONFIRMATION` | After each inbox delivery, wait for the receiver to start processing it and recover a swallowed Enter (issue #78). Adds up to 8s per recovery attempt on a dropped delivery, for that terminal only. Set `false` to restore paste-and-forget delivery | `true` |
-| `CAO_DELEGATION_PICKUP_TIMEOUT_SECONDS` | How long an assigned worker may stay idle with no sign of work after a message is delivered to it before its waiting caller is forwarded its last response with a warning that the message may not have been picked up | `300` |
-| `CAO_ENABLE_WORKING_DIRECTORY` | Enable `working_directory` parameter on orchestration tools | `false` |
-| `CAO_ENABLE_SENDER_ID_INJECTION` | Auto-append supervisor terminal ID to assign messages | `true` |
+| `MUSELOOP_API_HOST` | museloop-server 的绑定地址 | `127.0.0.1` |
+| `MUSELOOP_API_PORT` | museloop-server 的端口 | `9889` |
+| `MUSELOOP_INSTANCE_LABEL` | 这台服务的短名，显示在 Web 界面标题旁和浏览器标签页里，`GET /health` 会以 `instance_label` 字段返回。用它区分同时打开的两个界面，比如本地服务和集群 supervisor。`/health` 不需要 token，所以不要往里放任何私密信息 | *(无)* |
+| `MUSELOOP_PYTE_STATUS` | 开启 pyte 渲染的状态检测 | `true` |
+| `MUSELOOP_EAGER_INBOX_DELIVERY` | 对支持的 provider，在 PROCESSING 期间就投递收件箱消息 | `false` |
+| `MUSELOOP_INBOX_SUBMIT_CONFIRMATION` | 每次投递收件箱消息后，等接收方开始处理，并补救被吞掉的 Enter（issue #78）。投递丢失时，每次补救最多给该终端加 8 秒。设为 `false` 可恢复粘贴即忘的投递方式 | `true` |
+| `MUSELOOP_DELEGATION_PICKUP_TIMEOUT_SECONDS` | 消息投递给某个 worker 后，如果它一直空转、看不出有开工迹象，多久之后把它最后一次响应转发给等待中的调用方，并附上消息可能没被取走的警告 | `300` |
+| `MUSELOOP_ENABLE_WORKING_DIRECTORY` | 在编排工具上开启 `working_directory` 参数 | `false` |
+| `MUSELOOP_ENABLE_SENDER_ID_INJECTION` | 自动把 supervisor 终端 ID 追加到 assign 消息里 | `true` |
 
-## Per-Terminal (Set Automatically)
+## 每个终端（自动设置）
 
-These are set by CAO on each terminal's environment and used for routing/identification. Do not set them manually.
+这些变量由 museloop 写进每个终端的环境，用于路由与识别。不要手动设置。
 
-| Env Var | Purpose |
+| 环境变量 | 用途 |
 |---------|---------|
-| `CAO_TERMINAL_ID` | Unique 8-char hex ID for this terminal (set by tmux session env) |
-| `CAO_SESSION_NAME` | Name of the parent CAO session (herdr backend only; the default tmux backend sets just `CAO_TERMINAL_ID`) |
-| `CAO_WORKFLOW_RUN_ID` | Workflow run identifier (when executing a workflow) |
-| `CAO_WORKFLOW_STEP_ID` | Current workflow step identifier |
-| `CAO_WORKFLOW_GENERATION` | Run generation, incremented on resume |
+| `MUSELOOP_TERMINAL_ID` | 本终端的唯一 8 位十六进制 ID（由 tmux 会话环境设置） |
+| `MUSELOOP_SESSION_NAME` | 所属 museloop 会话的名字（仅 herdr 后端；默认的 tmux 后端只设置 `MUSELOOP_TERMINAL_ID`） |
+| `MUSELOOP_WORKFLOW_RUN_ID` | 工作流运行标识（执行工作流时） |
+| `MUSELOOP_WORKFLOW_STEP_ID` | 当前工作流步骤标识 |
+| `MUSELOOP_WORKFLOW_GENERATION` | 运行代数，恢复时递增 |
 
-## Provider-Specific
+## provider 专用
 
-| Env Var | Purpose |
+| 环境变量 | 用途 |
 |---------|---------|
-| `CAO_AGENTS_DIR` | Override Kiro CLI agent directory (default: `~/.kiro/agents`) |
-| `CAO_GRAPH_EXPORT_ROOT` | Override graph export confinement root |
-| `CAO_PROFILE_ALLOWED_HOSTS` | Allowlist for profile install from URLs (comma-separated) |
+| `MUSELOOP_AGENTS_DIR` | 覆盖 Kiro CLI 智能体目录（默认：`~/.kiro/agents`） |
+| `MUSELOOP_GRAPH_EXPORT_ROOT` | 覆盖图导出的限制根目录 |
+| `MUSELOOP_PROFILE_ALLOWED_HOSTS` | 允许从 URL 安装 profile 的白名单（逗号分隔） |
 
-## Managed Environment File
+## 托管环境文件
 
-CAO also supports a managed `.env` file at `~/.aws/cli-agent-orchestrator/.env`. Values here are substituted into agent profiles when they are loaded or installed &mdash; they are **not** injected into the agent's terminal environment. To pass real environment variables to a session, use `cao launch --env KEY=VALUE`. Manage the file with:
+museloop 还支持一个托管的 `.env` 文件，位于 `~/.aws/museloop/.env`。这里的值在智能体 profile 加载或安装时被替换进去 &mdash; 它们**不会**注入到智能体的终端环境里。要把真实环境变量传给会话，用 `museloop launch --env KEY=VALUE`。文件由以下命令管理：
 
 ```bash
-# Set a variable
-cao env set MY_API_KEY sk-abc123
+# 设置一个变量
+museloop env set MY_API_KEY sk-abc123
 
-# List variables
-cao env list
+# 列出变量
+museloop env list
 
-# Remove a variable
-cao env unset MY_API_KEY
+# 删除一个变量
+museloop env unset MY_API_KEY
 ```
 
-Variables in the `.env` file can be referenced in agent profiles using `${VAR}` syntax. Flow prompts use a separate mechanism: `[[key]]` placeholders filled from the flow script's JSON `output` object.
+`.env` 文件里的变量可以在智能体 profile 中用 `${VAR}` 语法引用。流程提示词走另一套机制：`[[key]]` 占位符由流程脚本 JSON `output` 对象里的值填充。

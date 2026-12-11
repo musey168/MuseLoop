@@ -1,6 +1,6 @@
 # ADR-003: Mapped-folder reads with managed-folder writes
 
-**Issue:** [#644](https://github.com/awslabs/cli-agent-orchestrator/issues/644)
+**Issue:** [#644](https://github.com/musey168/museloop/issues/644)
 **Status:** Proposed. **Unchanged in revision 3** — no ruling touched it; ruling R5's index-time secret gate is a boundary-table matter and lives in ADR-004. Revision 2 added rule 8 on the read/write path-validation asymmetry.
 **Decision owner:** the issue's open question "validate that whole-vault reads with managed-folder writes match user expectations before allowing edits to arbitrary notes"
 **Related:** [design.md](design.md), [adr-005-index-vs-injection-policies.md](adr-005-index-vs-injection-policies.md), [adr-007-configuration-surface.md](adr-007-configuration-surface.md)
@@ -14,7 +14,7 @@ validating:
 
 - **Managed folder for both reads and writes** — "safer, but does not make existing
   vault knowledge recallable without moving or importing it."
-- **Whole-vault read and write** — "more seamless, but CAO cannot safely preserve
+- **Whole-vault read and write** — "more seamless, but museloop cannot safely preserve
   every user schema, plugin convention, attachment, or concurrent edit in a first
   release."
 
@@ -41,7 +41,7 @@ vault folders so that I do not maintain a separate agent-only knowledge base."
 ## Decision
 
 **Reads are confined to explicitly mapped folders, minus exclusions. Writes are
-confined to a single managed folder. A note in no mapped folder is invisible to CAO
+confined to a single managed folder. A note in no mapped folder is invisible to museloop
 — no row, no BM25 candidacy, no edge, no injection.**
 
 1. `mappings[]` is the read surface. Each mapping names a `folder` relative to the
@@ -51,8 +51,8 @@ confined to a single managed folder. A note in no mapped folder is invisible to 
    Overlap would give a note two scopes, which is the ambiguity AC2 forbids.
    Overlap is a config-load error.
 3. `exclude[]` holds glob patterns matched against the POSIX relative path,
-   subtracting from the mapped set. `.obsidian/`, `.trash/`, `.git/` and CAO's own
-   `_cao-*` prefix are always excluded and are not configurable.
+   subtracting from the mapped set. `.obsidian/`, `.trash/`, `.git/` and museloop's own
+   `_museloop-*` prefix are always excluded and are not configurable.
 4. `managed_folder` is one path, and it must itself lie inside exactly one mapping
    whose `writable` is true. This is what ties "where writes go" to "which scope
    they land in" and makes AC2's short-lived-scope warning enforceable at config
@@ -60,7 +60,7 @@ confined to a single managed folder. A note in no mapped folder is invisible to 
 5. `writable` is per mapping and defaults false. Only the mapping containing
    `managed_folder` may set it true in release one; a second writable mapping is a
    config error, since two writable folders in one scope is two write targets.
-6. **`cao memory vault scan --dry-run` is the validation affordance the issue
+6. **`museloop memory vault scan --dry-run` is the validation affordance the issue
    asks for**, and it is the default form of the command. It prints exactly which
    notes would become recallable, which would be quarantined, and with which
    findings — before any row is written. The user's answer to "does this match my
@@ -77,7 +77,7 @@ confined to a single managed folder. A note in no mapped folder is invisible to 
    charset-validated, because the write path composes targets with
    `safe_join_under_base`, which validates each segment against
    `\A[A-Za-z0-9._-]+\Z`. The consequence worth stating plainly: **the set of paths
-   CAO can ever create is a charset-bounded subset of the paths it can read**, which
+   museloop can ever create is a charset-bounded subset of the paths it can read**, which
    is the shape you want when reads are broad and writes are narrow. Full rules in
    [adr-007-configuration-surface.md](adr-007-configuration-surface.md) rules 7 and 8.
 
@@ -89,7 +89,7 @@ confined to a single managed folder. A note in no mapped folder is invisible to 
   alternatives does: existing vault knowledge becomes recallable (AC3) and every
   scope assignment is explicit (AC2).
 - The read surface is enumerable and auditable. An operator can answer "what can
-  CAO see?" by reading the mappings list, without reasoning about the whole vault's
+  museloop see?" by reading the mappings list, without reasoning about the whole vault's
   contents.
 - Adoption is incremental. A user maps one folder, runs a dry-run scan, reads the
   plan, and only then applies. Widening is adding a mapping.
@@ -105,7 +105,7 @@ confined to a single managed folder. A note in no mapped folder is invisible to 
   dry-run scan plus a `status` view that names unmapped-but-linked targets makes
   the gap visible instead of silent.
 - **New notes in unmapped folders stay invisible with no notification.** There is
-  no watcher and nothing scans outside the mappings, so CAO cannot report "you
+  no watcher and nothing scans outside the mappings, so museloop cannot report "you
   wrote a note somewhere I cannot see". The only signal is a `link_excluded`
   finding when a mapped note links to it. Documented as a known limitation.
 - **Not literally either listed alternative.** A reader of the issue may expect one
@@ -180,7 +180,7 @@ mapping may be writable" validation.
   opened, so an excluded note cannot contribute a parse failure, a finding
   containing its path fragments, or a timing signal. Always-excluded paths
   (`.obsidian/`, `.trash/`, `.git/`) are not configurable, so a mis-edited config
-  cannot pull CAO into Obsidian's own configuration or a user's deleted notes.
+  cannot pull museloop into Obsidian's own configuration or a user's deleted notes.
 - **A permissive read charset is not a weaker boundary.** What prevents escape from
   the vault root is realpath containment asserted immediately before the open, not a
   character allowlist; an allowlist is a proxy for that property, not a substitute
@@ -189,6 +189,6 @@ mapping may be writable" validation.
   see rule 8 and
   [adr-007-configuration-surface.md](adr-007-configuration-surface.md) alternative F.
 - **Dry-run-first is the compliance review step.** For an organization that needs to
-  approve what an agent may read, `cao memory vault scan --dry-run` produces the
+  approve what an agent may read, `museloop memory vault scan --dry-run` produces the
   reviewable artifact — a list of paths and scopes — before any state changes. The
   approval is on evidence rather than on intent.

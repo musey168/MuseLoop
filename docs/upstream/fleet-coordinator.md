@@ -1,10 +1,10 @@
-# Fleet coordinator — cross-node CAO
+# Fleet coordinator — cross-node museloop
 
-Run one CAO node per machine and coordinate the whole fleet from a single place.
+Run one museloop node per machine and coordinate the whole fleet from a single place.
 This guide explains the architecture, the execution flows, and how to operate it.
 The runnable code lives in [`examples/fleet/`](../examples/fleet/); this document is
 the "why and how." It is the reference for issue
-[#349](https://github.com/awslabs/cli-agent-orchestrator/issues/349).
+[#349](https://github.com/musey168/museloop/issues/349).
 
 > **Part of the fleet example.** This guide documents [`examples/fleet/`](../examples/fleet/)
 > — the coordinator foundation (merged in **#365**) and its web panel
@@ -12,9 +12,9 @@ the "why and how." It is the reference for issue
 > [`README.md`](../examples/fleet/README.md) and
 > [`panel/README.md`](../examples/fleet/panel/README.md).
 
-> **"Fleet" here means multiple _CAO nodes_ (machines).** CAO's
+> **"Fleet" here means multiple _MUSELOOP nodes_ (machines).** museloop's
 > [MCP Apps](mcp-apps.md) also uses "fleet" for the set of agents on **one**
-> `cao-server` (its Fleet UI), and `cao fleet` uses it for a Kubernetes worker
+> `museloop-server` (its Fleet UI), and `museloop fleet` uses it for a Kubernetes worker
 > cluster. This guide is about coordinating **across machines** and neither
 > changes nor depends on that single-node Fleet UI.
 
@@ -31,9 +31,9 @@ the "why and how." It is the reference for issue
 
 ## What it is
 
-CAO already coordinates many agents on **one** machine (a supervisor delegating to
-tmux-isolated workers). This layer coordinates many **CAO nodes**: each machine runs
-its own `cao-server`, and a coordinator observes and commands all of them — node
+museloop already coordinates many agents on **one** machine (a supervisor delegating to
+tmux-isolated workers). This layer coordinates many **museloop nodes**: each machine runs
+its own `museloop-server`, and a coordinator observes and commands all of them — node
 health, installed providers, active sessions, and task delegation — without you
 SSHing into every host.
 
@@ -46,14 +46,14 @@ the coordinator, and no change to how a node runs its own agents.
 Two coordinator surfaces, one shared node registry, one shared per-node API:
 
 - **Web panel** (`examples/fleet/panel/`) — a FastAPI app that fans out to every
-  node's `cao-server` REST API and serves a browser SPA (a wall of live agent
+  node's `museloop-server` REST API and serves a browser SPA (a wall of live agent
   screens + a focused console).
 - **AI conductor** (`examples/fleet/bin/fleet-conductor`) — a Claude Code agent
-  wired to one `cao-ops-mcp` server per node, so one AI can drive the fleet in
+  wired to one `museloop-ops-mcp` server per node, so one AI can drive the fleet in
   natural language.
 
 Both read the same `fleet.json` (the node registry) and talk to the same
-`cao-server` HTTP API on each node. Both are stateless: restart them any time.
+`museloop-server` HTTP API on each node. Both are stateless: restart them any time.
 
 ```mermaid
 flowchart TB
@@ -69,7 +69,7 @@ flowchart TB
     Panel -. reads .-> Reg
     Cond -. reads .-> Reg
     Panel -->|"REST fan-out"| NET
-    Cond -->|"cao-ops-mcp"| NET
+    Cond -->|"museloop-ops-mcp"| NET
 
     NET{{"Private network<br/>Tailscale · WireGuard · VPN · SSH · LAN"}}
 
@@ -77,11 +77,11 @@ flowchart TB
     NET --> NB
     NET --> NC
 
-    subgraph fleet["Fleet nodes — each runs cao-server + tmux + agents"]
+    subgraph fleet["Fleet nodes — each runs museloop-server + tmux + agents"]
         direction TB
-        NA["node-a<br/>cao-server :9889"]
-        NB["node-b<br/>cao-server :9889"]
-        NC["node-c<br/>cao-server :9889"]
+        NA["node-a<br/>museloop-server :9889"]
+        NB["node-b<br/>museloop-server :9889"]
+        NC["node-c<br/>museloop-server :9889"]
     end
 ```
 
@@ -90,10 +90,10 @@ flowchart TB
 ### 1. Node bootstrap
 
 `deploy/bootstrap.sh` turns a fresh machine into a fleet node with one command. It is
-transport-agnostic: it picks a bind address from `CAO_BIND_HOST`, then a Tailscale IP
-if present, then the default-route IP — and binds `cao-server` there. On a
+transport-agnostic: it picks a bind address from `MUSELOOP_BIND_HOST`, then a Tailscale IP
+if present, then the default-route IP — and binds `museloop-server` there. On a
 publicly-connected host (a cloud VM/VPS) that last fallback can resolve to a **public**
-IP, which would expose an unauthenticated node; set `CAO_BIND_HOST` to a private/VPN
+IP, which would expose an unauthenticated node; set `MUSELOOP_BIND_HOST` to a private/VPN
 address before running bootstrap there. See [Transport and
 security](#transport-and-security).
 
@@ -101,14 +101,14 @@ security](#transport-and-security).
 sequenceDiagram
     actor Op as Operator
     participant Node as New node
-    participant CAO as cao-server (:9889)
+    participant museloop as museloop-server (:9889)
     participant Reg as fleet.json (coordinator)
 
     Op->>Node: bash bootstrap.sh
-    Node->>Node: pick bind address (CAO_BIND_HOST / Tailscale / default route)
-    Node->>Node: install uv, tmux, CAO, agent profiles
-    Node->>CAO: start persistent service, bind host:9889
-    CAO-->>Node: GET /health → ok
+    Node->>Node: pick bind address (MUSELOOP_BIND_HOST / Tailscale / default route)
+    Node->>Node: install uv, tmux, museloop, agent profiles
+    Node->>museloop: start persistent service, bind host:9889
+    museloop-->>Node: GET /health → ok
     Node-->>Op: reachable at http://host:9889
     Op->>Reg: add { "name": ..., "host": ... }
 ```
@@ -118,14 +118,14 @@ sequenceDiagram
 The panel is a **stateless proxy**. `GET /api/fleet` fans out to every node
 concurrently and **isolates failures per node** — an offline or slow node is reported
 `offline`, never a 500 for the whole fleet. Control actions (launch, message,
-shutdown) proxy straight through to the target node's `cao-server`.
+shutdown) proxy straight through to the target node's `museloop-server`.
 
 ```mermaid
 sequenceDiagram
     participant B as Browser (SPA)
     participant P as Panel (FastAPI)
-    participant N1 as node-a cao-server
-    participant N2 as node-b cao-server
+    participant N1 as node-a museloop-server
+    participant N2 as node-b museloop-server
 
     B->>P: GET /api/fleet
     par fan-out, isolated per node
@@ -151,7 +151,7 @@ state, through the stateless panel proxy — no SSE multiplexer.
 
 Today this reads each terminal's existing **`GET /terminals/{id}/output?mode=full`**
 tail (which can carry the CLI's own ANSI escapes, so the renderer still shows colors
-and spinners). CAO's current server has no dedicated rendered-screen endpoint, so the
+and spinners). museloop's current server has no dedicated rendered-screen endpoint, so the
 panel is designed to *prefer* a `GET /terminals/{id}/screen` primitive **if a future
 server exposes one**, and otherwise fall back to the `/output` tail — so no tile is
 ever blank on today's nodes. `/screen` is an optional/future server extension, not a
@@ -183,7 +183,7 @@ servers the `/screen` probe 404s and the panel serves the `/output` tail; the
 sequenceDiagram
     participant B as Browser (visible tile)
     participant P as Panel proxy
-    participant N as node cao-server
+    participant N as node museloop-server
 
     B->>P: GET /api/machines/{node}/terminals/{id}/screen
     P->>N: GET /terminals/{id}/screen?ansi=1  (optional/future endpoint)
@@ -200,15 +200,15 @@ sequenceDiagram
 
 The conductor is an AI agent given one MCP management surface per node.
 `render-mcp-config.py` turns `fleet.json` into `conductor/.mcp.json`, where a node
-named `node-b` becomes the MCP server `cao-node-b`. You then ask the conductor, in
+named `node-b` becomes the MCP server `museloop-node-b`. You then ask the conductor, in
 plain language, to observe or act — and it calls the right node's tools.
 
 ```mermaid
 sequenceDiagram
     actor H as Human
     participant C as Conductor (AI agent)
-    participant M as cao-node-b (MCP server)
-    participant S as node-b cao-server
+    participant M as museloop-node-b (MCP server)
+    participant S as node-b museloop-server
 
     H->>C: "Launch a developer on node-b to do X"
     C->>M: launch_session(profile, provider, task, cwd)
@@ -218,7 +218,7 @@ sequenceDiagram
     C-->>H: "Running on node-b (session ...)"
 
     H->>C: "Status across the fleet"
-    C->>M: list_sessions (repeated per cao-* server)
+    C->>M: list_sessions (repeated per museloop-* server)
     M-->>C: sessions per node
     C-->>H: per-node summary (unreachable nodes noted, not fatal)
 ```
@@ -242,13 +242,13 @@ sequenceDiagram
 - **`host`** is any address the coordinator can reach the node at — a Tailscale or
   WireGuard IP, a VPN or LAN IP, or a DNS name. (The example values are placeholders
   in the reserved `100.64.0.0/10` CGNAT range; replace them with your own.)
-- **`port`** defaults to `9889` (CAO's server port) and can be overridden per node.
+- **`port`** defaults to `9889` (museloop's server port) and can be overridden per node.
 - **`name`** is how you refer to the node in `fleet`, the panel, and the conductor.
 - **`label`** / **`role`** are optional and used by the panel for display.
 
 ## Transport and security
 
-> **⚠️ A node's `cao-server` is an unauthenticated command-execution surface.**
+> **⚠️ A node's `museloop-server` is an unauthenticated command-execution surface.**
 > Anyone who can reach `host:port` can launch and drive agents on that node — that is
 > full command execution. The private network is the *only* thing protecting it.
 > Keep every node — and the panel — on a private/VPN network, and **never expose a
@@ -257,27 +257,27 @@ sequenceDiagram
 - **Any private network works.** The coordinator only needs to reach each node at
   `host:port`. Tailscale, WireGuard, a VPN, an SSH tunnel, or a trusted LAN are all
   fine — the transport is your choice, not a requirement of this example.
-- **The network is the trust boundary.** Each node's `cao-server` is bound to its
+- **The network is the trust boundary.** Each node's `museloop-server` is bound to its
   private-network address, and there is **no per-request API auth on a node** in this
   example (see the callout above). Bind nodes to a private address only.
-- **Bootstrap can bind a public address — set `CAO_BIND_HOST`.** `bootstrap.sh` picks
-  its bind address as `CAO_BIND_HOST` → a Tailscale IP → the default-route IP. On a
+- **Bootstrap can bind a public address — set `MUSELOOP_BIND_HOST`.** `bootstrap.sh` picks
+  its bind address as `MUSELOOP_BIND_HOST` → a Tailscale IP → the default-route IP. On a
   cloud host/VPS whose default route egresses a *public* interface (and where Tailscale
-  isn't up), that last fallback would bind the unauthenticated `cao-server` to a public
-  IP. Before bootstrapping any host with public connectivity, set `CAO_BIND_HOST` to a
+  isn't up), that last fallback would bind the unauthenticated `museloop-server` to a public
+  IP. Before bootstrapping any host with public connectivity, set `MUSELOOP_BIND_HOST` to a
   private/VPN address (or confirm Tailscale is up).
 - **The panel adds opt-in auth; the nodes don't.** The web panel is also unauthenticated
-  by default, so set **`CAO_PANEL_TOKEN`** whenever you bind it off loopback — every
+  by default, so set **`MUSELOOP_PANEL_TOKEN`** whenever you bind it off loopback — every
   request then needs that shared secret (HTTP Basic password or `Bearer`). That guards
   the panel's own port; it does not add auth to the nodes it fans out to, which still
   rely on the private network. See
   [`panel/README.md`](../examples/fleet/panel/README.md#security).
-- **`CAO_ALLOWED_HOSTS` is not authentication.** It is a `Host`-header allowlist
+- **`MUSELOOP_ALLOWED_HOSTS` is not authentication.** It is a `Host`-header allowlist
   enforced by `TrustedHostMiddleware` (a DNS-rebinding mitigation), not a
   network/port exposure control and not peer auth. For real authentication in front
-  of a node, use CAO's OAuth layer (`AUTH0_DOMAIN` / `CAO_AUTH_JWKS_URI`).
-- **Least privilege.** Run `cao-server` as a user that has only the agent access you
-  intend. The raw PTY-attach WebSocket stays loopback-only by CAO's design; the
+  of a node, use museloop's OAuth layer (`AUTH0_DOMAIN` / `MUSELOOP_AUTH_JWKS_URI`).
+- **Least privilege.** Run `museloop-server` as a user that has only the agent access you
+  intend. The raw PTY-attach WebSocket stays loopback-only by museloop's design; the
   coordinator uses the higher-level REST surface (message + a fixed set of control
   keys), not arbitrary keystroke injection.
 

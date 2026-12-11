@@ -43,7 +43,7 @@
 
       <p class="animate-in">
         A workflow spec is a flat YAML file with top-level metadata and a list of steps.
-        Specs live in <code>~/.aws/cli-agent-orchestrator/workflows/</code>.
+        Specs live in <code>~/.aws/museloop/workflows/</code>.
       </p>
 
       <div class="translation-block animate-in">
@@ -116,7 +116,7 @@
           <div class="icon-circle" style="background: var(--color-accent-light); color: var(--color-accent);">1</div>
           <div>
             <strong>Validate the spec</strong>
-            <p><code>cao workflow validate my-pipeline.yaml</code> — catches grammar errors, duplicate step ids, and constraint violations (max 100 steps, 256KB limit) before you run anything. Template references are resolved at run time, so validate will not catch a typo in <code>{{steps.…}}</code>.</p>
+            <p><code>museloop workflow validate my-pipeline.yaml</code> — catches grammar errors, duplicate step ids, and constraint violations (max 100 steps, 256KB limit) before you run anything. Template references are resolved at run time, so validate will not catch a typo in <code>{{steps.…}}</code>.</p>
           </div>
         </div>
 
@@ -124,7 +124,7 @@
           <div class="icon-circle" style="background: var(--color-accent-light); color: var(--color-accent);">2</div>
           <div>
             <strong>Start the run</strong>
-            <p><code>cao workflow run code-review-pipeline --input pr_url=https://...</code> — launches the workflow with the required inputs. This blocks until the run finishes, then prints the run id and per-step results. Pass <code>--run-id</code> to pre-assign an id you can poll from another shell.</p>
+            <p><code>museloop workflow run code-review-pipeline --input pr_url=https://...</code> — launches the workflow with the required inputs. This blocks until the run finishes, then prints the run id and per-step results. Pass <code>--run-id</code> to pre-assign an id you can poll from another shell.</p>
           </div>
         </div>
 
@@ -148,7 +148,7 @@
           <div class="icon-circle" style="background: var(--color-accent-light); color: var(--color-accent);">5</div>
           <div>
             <strong>Monitor progress</strong>
-            <p><code>cao workflow status RUN_ID</code> — see which step is currently executing, which have completed, and the overall run state.</p>
+            <p><code>museloop workflow status RUN_ID</code> — see which step is currently executing, which have completed, and the overall run state.</p>
           </div>
         </div>
       </div>
@@ -158,7 +158,7 @@
         <div class="callout-icon">&#9889;</div>
         <div class="callout-content">
           <span class="callout-title">Resume from crash</span>
-          <p>CAO journals every step completion. If a run is interrupted — process killed, machine reboots, network drops — <code>cao workflow resume RUN_ID</code> keeps every completed step and re-runs the interrupted step and anything after it on a fresh terminal.</p>
+          <p>museloop journals every step completion. If a run is interrupted — process killed, machine reboots, network drops — <code>museloop workflow resume RUN_ID</code> keeps every completed step and re-runs the interrupted step and anything after it on a fresh terminal.</p>
         </div>
       </div>
     </div>

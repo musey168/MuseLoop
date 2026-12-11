@@ -2,7 +2,7 @@
 
 ## Overview
 
-CAO uses an event-driven architecture for terminal output processing, status detection, and inbox message delivery. Terminal output streams through a pipeline of components connected by an in-process pub/sub event bus.
+museloop uses an event-driven architecture for terminal output processing, status detection, and inbox message delivery. Terminal output streams through a pipeline of components connected by an in-process pub/sub event bus.
 
 ## Architecture
 
@@ -117,7 +117,7 @@ Chunks are **coalesced** before publishing (`_COALESCE_WINDOW = 50ms`). TUI prov
 
 Subscribes to `terminal.*.output`. Accumulates output into a rolling buffer (`state_buffer_max` server setting, 32KB by default, see `docs/configuration.md`) per terminal, detects status via the registered provider (returning `UNKNOWN` until a provider is registered for the terminal), and publishes `terminal.{id}.status` on change. Also the source of truth for current terminal status.
 
-Rendered-screen detection (`CAO_PYTE_STATUS`, on by default for providers that opt in via
+Rendered-screen detection (`MUSELOOP_PYTE_STATUS`, on by default for providers that opt in via
 `supports_screen_detection`) runs on two edges: the rising edge, when output resumes after a quiet
 period, and quiescence, when no chunk has arrived for `PYTE_QUIESCENCE_DELAY_S` (0.2 s). Detection
 never runs mid-burst, which is what keeps half-drawn frames from flapping the status. A TUI that
@@ -125,7 +125,7 @@ repaints a spinner every second never goes quiescent, though, so under edge-only
 worker read IDLE for its whole turn: the rising-edge frame still showed the previous ready state and
 nothing ran again until the turn ended. While a terminal is bursting and has not yet been seen
 PROCESSING, the monitor therefore probes the composited screen at most every
-`PYTE_MIDBURST_PROBE_S` (1.0 s, env `CAO_PYTE_MIDBURST_PROBE_S`) and applies **only** a PROCESSING
+`PYTE_MIDBURST_PROBE_S` (1.0 s, env `MUSELOOP_PYTE_MIDBURST_PROBE_S`) and applies **only** a PROCESSING
 verdict from such a frame; ready statuses still wait for quiescence, and the sticky-latch rules are
 unchanged.
 
@@ -147,7 +147,7 @@ Two buffer-reset primitives with different semantics:
 
 ### Log Writer (`services/log_writer.py`) — Consumer
 
-Subscribes to `terminal.*.output`. Appends chunks to per-terminal log files (`~/.cao/logs/terminal/{id}.log`) for debugging.
+Subscribes to `terminal.*.output`. Appends chunks to per-terminal log files (`~/.museloop/logs/terminal/{id}.log`) for debugging.
 
 ### Inbox Service (`services/inbox_service.py`) — Consumer
 

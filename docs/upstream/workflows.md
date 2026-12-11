@@ -1,4 +1,4 @@
-# CAO Workflows
+# museloop Workflows
 
 A **workflow** is a saved, multi-step agent pipeline you author once and run on demand.
 It drives one or more agent *steps* — fan work out across agents, collect their
@@ -7,9 +7,9 @@ results, and resume a run that was interrupted from a durable journal.
 There are two authoring tiers:
 
 - **Python script tier** (recommended, full power) — a `.py` program that drives agent
-  steps through the `cao_workflow` shim. This is the **primary authoring path**: it
+  steps through the `museloop_workflow` shim. This is the **primary authoring path**: it
   supports real branching, concurrent fan-out, per-iteration Python over agent output,
-  and parameterized inputs. The [`cao-workflow` skill](../skills/cao-workflow/SKILL.md)
+  and parameterized inputs. The [`museloop-workflow` skill](../skills/museloop-workflow/SKILL.md)
   teaches it. (The old declarative `workflow-author` YAML skill is **retired**.)
 - **YAML tier** (simpler, more limited) — a declarative spec for a fixed sequence. It is
   easier to author and lint, but its `parallel` / `pipeline` / `loop` modes are
@@ -35,14 +35,14 @@ For the shim-contract deep-dive (`run_step`/`emit_output`, retry/determinism, th
 ## Quick start
 
 Write a small script as a **draft file anywhere you like**, install it with
-`cao workflow create` (which validates it before writing), and run it. You never write into
+`museloop workflow create` (which validates it before writing), and run it. You never write into
 the workflows directory yourself:
 `create` sends the draft's **text** to the server, which decides where the spec lands
 through the guarded write path described in [The lifecycle](#the-lifecycle).
 
 ```python
 # ./hello.py — a draft; its own path and name are yours and are not kept
-from cao_workflow import run_step, emit_output
+from museloop_workflow import run_step, emit_output
 
 # Step 1 — a developer writes a note.
 note = run_step("claude_code", "developer", "Write a one-line hello note. Return it only.")
@@ -55,17 +55,17 @@ emit_output({"note": note.output, "review": review.output})
 
 ```bash
 # create validates the draft, installs it under the name you give it, and prints the content_hash
-cao workflow create hello --from-file ./hello.py
+museloop workflow create hello --from-file ./hello.py
 
 # run it by its stem, with a pre-announced run-id
-cao workflow run hello --run-id hello-1
+museloop workflow run hello --run-id hello-1
 # -> refused: 403 approval_required, carrying the plan_id. This is by design — a plan
 #    identifier does not exist until a run computes it. Present the plan_id to the user
 #    and stop; approval is a human act (see Plan approval below).
 
 # the USER approves at their terminal, then you run again
-cao workflow approve plan-v1:<digest-from-the-refusal>
-cao workflow run hello --run-id hello-1
+museloop workflow approve plan-v1:<digest-from-the-refusal>
+museloop workflow run hello --run-id hello-1
 ```
 
 The workflow is run **by its stem** (`hello`), so the name you pass to `create` must be a
@@ -80,15 +80,15 @@ see step 1 of [The lifecycle](#the-lifecycle) before choosing it.
 Every workflow follows the same path. No step is optional.
 
 1. **Author** — write the script as a **draft anywhere you like**, then install it through
-   the guarded write path: `cao workflow create <name> --from-file <draft>` (to replace an
-   existing spec: `cao workflow update <name> --from-file <draft> --expected-hash <hash>`,
+   the guarded write path: `museloop workflow create <name> --from-file <draft>` (to replace an
+   existing spec: `museloop workflow update <name> --from-file <draft> --expected-hash <hash>`,
    with the hash from `get <name>`). The draft's **text** is sent to the server and the
    **server** decides where the spec lands. Every protection lives on that path, and every
    check precedes any write, so a refusal leaves the filesystem byte-identical:
    - **path containment** — the write cannot land outside the spec directory, whatever the
      request asks for;
    - **a source size cap** — enforced before any file is created;
-   - **validation + lint before the file exists** — CAO never writes a spec it would refuse
+   - **validation + lint before the file exists** — museloop never writes a spec it would refuse
      to run, so a failed `create` wrote nothing;
    - **atomic publication** — `create` publishes a fully written temp inode with an atomic
      link and `update` atomically replaces, so a concurrent reader never sees a partial spec;
@@ -100,18 +100,18 @@ Every workflow follows the same path. No step is optional.
    `create` refuses to overwrite an existing spec (use `update`) and prints the new
    `content_hash`, which a later `update` requires.
 
-   Writing the file into `~/.aws/cli-agent-orchestrator/workflows/` yourself is an
+   Writing the file into `~/.aws/museloop/workflows/` yourself is an
    explicitly acknowledged alternative, and it gives up every layer above: no path
    containment, no size cap, no pre-write validation or lint gate, no atomic publication
    (a reader can see the half-written file), and no tier-collision pre-check. It remains
    possible because the directory is yours; it is not the recommended path.
 2. **Validate (mandatory gate)** — `create` and `update` validate the draft source
    server-side before writing. They refuse to write a spec with a blocking error. For a spec
-   already installed in the workflows directory, `cao workflow validate <path>` runs the same
+   already installed in the workflows directory, `museloop workflow validate <path>` runs the same
    linter; a relative `<path>` is resolved against that directory. Findings are **load-bearing**,
    not style nits:
-   - **`import cli_agent_orchestrator` is banned.** The script runs in a separate
-     subprocess and must reach CAO only over HTTP through the `cao_workflow` shim.
+   - **`import museloop` is banned.** The script runs in a separate
+     subprocess and must reach museloop only over HTTP through the `museloop_workflow` shim.
      Importing the server package breaks that boundary and fails validation.
    - **`random` / `time` / `datetime` / `uuid` warnings.** Resume **re-executes the
      script top-to-bottom** and replays journaled step results. Any nondeterministic
@@ -132,8 +132,8 @@ Every workflow follows the same path. No step is optional.
      (256 KiB) still applies on top.
 3. **Run** — with an explicit, pre-announced `--run-id` so it can be cancelled.
    **Workflows are NEVER auto-run by an agent.** The user approves each run.
-4. **Status / cancel / resume** — `cao workflow status <run-id>`,
-   `cao workflow cancel <run-id>`, `cao workflow resume <run-id>`.
+4. **Status / cancel / resume** — `museloop workflow status <run-id>`,
+   `museloop workflow cancel <run-id>`, `museloop workflow resume <run-id>`.
 
 A validation that reports `valid` (status `pass` or `pass_reserved`) exits 0; a failing
 spec exits 1 and lists each error. A YAML file in an older format (status
@@ -149,8 +149,8 @@ A workflow declares a **module-level `INPUTS` dict** and reads the resolved valu
 runtime with `get_inputs()`:
 
 ```python
-# ./summarize.py — a draft; `cao workflow create` decides where the spec lands
-from cao_workflow import run_step, emit_output, get_inputs
+# ./summarize.py — a draft; `museloop workflow create` decides where the spec lands
+from museloop_workflow import run_step, emit_output, get_inputs
 
 INPUTS = {
     "target_file": {"type": "path", "required": True},
@@ -172,8 +172,8 @@ emit_output({"summary": review.output})
 Install the draft and run it with `--input key=value` (repeatable):
 
 ```bash
-cao workflow create summarize --from-file ./summarize.py
-cao workflow run summarize --run-id sum-1 \
+museloop workflow create summarize --from-file ./summarize.py
+museloop workflow run summarize --run-id sum-1 \
   --input target_file=/abs/path/to/report.md \
   --input max_points=5 \
   --input verbose=true
@@ -183,7 +183,7 @@ Each `INPUTS` entry declares a `type` (`string` | `int` | `bool` | `path`), whet
 is `required`, and an optional `default`. At run start, before any step or terminal is
 created, values are **validated against the declaration** — an undeclared key, a
 wrong-typed value, or a missing required input is a clear error (400) and nothing runs.
-`path`-typed inputs are canonicalized through CAO's shared path validator (realpath +
+`path`-typed inputs are canonicalized through museloop's shared path validator (realpath +
 blocked-dir rejection). The resolved map is **capped at 32 KiB** and is **journaled and
 replayed verbatim on resume**, so a resumed run sees byte-identical inputs (deterministic).
 
@@ -262,7 +262,7 @@ Single braces, as in a JSON value like `{"a": 1}`, are allowed. The grammar chec
 save, validate and run, so such a value fails at each of them. A step with no params and no
 `output_schema` gets exactly the prompt it got before params existed. A step with an
 `output_schema` also gets the `workflow_return` instruction and its schema in its first
-prompt. Retries, the structured-output reprompt and `cao workflow step` replays send the same
+prompt. Retries, the structured-output reprompt and `museloop workflow step` replays send the same
 parameters block.
 
 **Params are journaled in plaintext**, with the rest of the spec in the run's snapshot, the
@@ -291,11 +291,11 @@ step 'read-orders': param 'partition_key_type' must be one of: S, N, B
 
 The check runs in two places:
 
-- **Validate.** `cao workflow validate` and `POST /workflows/validate`, in both its path
+- **Validate.** `museloop workflow validate` and `POST /workflows/validate`, in both its path
   form and its source form, run it after the grammar check passes. Each error is added to
   `errors`, and the result is `fail`.
 - **Run start.** `POST /workflows/runs` and `POST /workflows/runs:submit` refuse the run
-  with `422`, with the errors in `detail`, before anything is journaled. `cao workflow run`
+  with `422`, with the errors in `detail`, before anything is journaled. `museloop workflow run`
   prints the errors and exits 1.
 
 It does not run when a workflow is saved, so a workflow can be saved on a machine where its
@@ -401,9 +401,9 @@ A step with an `output_schema` returns its answer through the `workflow_return` 
 engine ends that step's prompt with an instruction to do so, with the schema, so the
 answer can arrive on the first attempt.
 
-The step's agent must be able to call `workflow_return`. CAO's own tool gate always lets it
-through, but Kiro CLI gives an agent only the tools in its installed `tools` list. `cao
-install` adds `workflow_return` to that list for any profile that declares `cao-mcp-server`
+The step's agent must be able to call `workflow_return`. museloop's own tool gate always lets it
+through, but Kiro CLI gives an agent only the tools in its installed `tools` list. `museloop
+install` adds `workflow_return` to that list for any profile that declares `museloop-mcp-server`
 (see [Provider Enforcement](tool-restrictions.md#provider-enforcement)), so keep that server
 under `mcpServers`, and reinstall a Kiro agent installed before this. Without the tool, the
 answer never reaches the run: the step settles `completed_unvalidated` after its reprompt,
@@ -424,12 +424,12 @@ A run whose steps all completed or were skipped this way ends `completed`.
 **Resume** keeps the completed steps and their answers, and re-runs every other step,
 skipped ones included. Each condition is evaluated again against the same answers, so it
 gives the same result. [Re-running one step](#re-running-one-step) with
-`cao workflow step` runs a conditional step whatever its condition says, and never changes
+`museloop workflow step` runs a conditional step whatever its condition says, and never changes
 the run.
 
 ## Spec format versions
 
-A YAML workflow declares its format with a top-level `version:`. This CAO reads format 2.
+A YAML workflow declares its format with a top-level `version:`. This museloop reads format 2.
 A file with no `version` is format 1, the format before `next` existed.
 
 ### `next`: where the run goes after a step
@@ -495,23 +495,23 @@ to decide on. A step the run routes around is skipped with the reason `not_on_pa
 ### Running an older workflow
 
 A format 1 file is refused at run start with `409` and a message to upgrade it. Upgrade it
-with the Upgrade button on the Workflows page, `cao workflow upgrade <name>`, or
-`cao workflow upgrade --all` for every one that needs it. The upgrade adds `version: 2` and
+with the Upgrade button on the Workflows page, `museloop workflow upgrade <name>`, or
+`museloop workflow upgrade --all` for every one that needs it. The upgrade adds `version: 2` and
 a `next` to each step, the last one empty. It keeps every key format 2 knows. It removes
-the keys format 1 ignored and lists them: keys CAO did not know, and a step's `when`,
+the keys format 1 ignored and lists them: keys museloop did not know, and a step's `when`,
 which format 1 never ran. So the workflow runs the same steps in the same order. Comments
-are not kept, because CAO rewrites the file. A run that started before the upgrade still
+are not kept, because museloop rewrites the file. A run that started before the upgrade still
 resumes: its saved copy is upgraded in memory the same way, and the journal is left as it
 was.
 
-A file whose `version` is newer than this CAO is refused with a message to upgrade CAO.
-CAO versions before this release do not know `version` or `next`. They ignore both, and
+A file whose `version` is newer than this museloop is refused with a message to upgrade museloop.
+museloop versions before this release do not know `version` or `next`. They ignore both, and
 `when` too, so they run a format 2 file top to bottom, every branch included. Do not run a
-format 2 file on an older CAO.
+format 2 file on an older museloop.
 
 ## Running: submit-and-follow, detach, or block
 
-`cao workflow run` **submits the run asynchronously and then follows it** — it prints the
+`museloop workflow run` **submits the run asynchronously and then follows it** — it prints the
 run id as soon as the run is durably recorded, then polls until the run reaches a terminal
 state, exiting 0 on `completed` and 1 on `failed`/`cancelled`. Because the id is printed
 before the run finishes, the run is addressable (`status`, `wait`, `result`, `cancel`) for
@@ -521,9 +521,9 @@ Three shapes:
 
 | Invocation | Behavior |
 | --- | --- |
-| `cao workflow run <name>` | Submit, print the id, follow to terminal. **Ctrl-C detaches** — it never cancels; the run keeps going server-side. |
-| `cao workflow run <name> --detach` | Submit, print the id, exit 0 immediately without following. |
-| `cao workflow run <name> --wait` | The retained fully-blocking path: hold the socket until the run finishes. |
+| `museloop workflow run <name>` | Submit, print the id, follow to terminal. **Ctrl-C detaches** — it never cancels; the run keeps going server-side. |
+| `museloop workflow run <name> --detach` | Submit, print the id, exit 0 immediately without following. |
+| `museloop workflow run <name> --wait` | The retained fully-blocking path: hold the socket until the run finishes. |
 
 > **Breaking change (issue #505) — `--json` output shape.** `run --json` previously echoed
 > the complete `WorkflowRunResult` (`run_id`, `workflow_name`, `state`, `steps[]`,
@@ -536,8 +536,8 @@ Three shapes:
 >
 > A non-TTY plain `run` (no `--json`) also emits this JSON, so a piped invocation has one
 > stable machine format. **Scripts that read `steps[]` or `workflow_name` off `run --json`
-> must change**: fetch the full result explicitly with `cao workflow result <id> --json`
-> (or `cao workflow status <id> --json` for a mid-run snapshot). Exit codes are unchanged
+> must change**: fetch the full result explicitly with `museloop workflow result <id> --json`
+> (or `museloop workflow status <id> --json` for a mid-run snapshot). Exit codes are unchanged
 > and identical across TTY, non-TTY, and `--json`.
 >
 > **`--wait --json` is the exception**: it still emits the complete `WorkflowRunResult`.
@@ -549,11 +549,11 @@ So there are two machine shapes, chosen by invocation:
 
 | Invocation | `--json` shape |
 | --- | --- |
-| `cao workflow run <name>` (default follow) | `{run_id, state}` |
-| `cao workflow run <name> --detach` | the 202 body — `{run_id, state, links}` |
-| `cao workflow run <name> --wait` | the full `WorkflowRunResult` |
-| `cao workflow result <id>` | the full `WorkflowRunResult` |
-| `cao workflow status <id>` | a mid-run snapshot |
+| `museloop workflow run <name>` (default follow) | `{run_id, state}` |
+| `museloop workflow run <name> --detach` | the 202 body — `{run_id, state, links}` |
+| `museloop workflow run <name> --wait` | the full `WorkflowRunResult` |
+| `museloop workflow result <id>` | the full `WorkflowRunResult` |
+| `museloop workflow status <id>` | a mid-run snapshot |
 
 Note that no run-level `output` field is returned by `result`, `status`, or the
 `workflow_result` / `workflow_wait` MCP tools: run-level output is not journaled, so it is
@@ -562,7 +562,7 @@ only available from the blocking `run --wait` path. Per-step outputs are always 
 
 Choose the shape by how the run is triggered, because the client-side ceilings differ:
 
-- **`cao workflow run` (CLI)** follows by polling, so no single request has to survive the
+- **`museloop workflow run` (CLI)** follows by polling, so no single request has to survive the
   whole run. `--wait` uses a client socket timeout of **~8820s (~2.45h)**.
 - **`workflow_run` MCP tool (from inside an agent session)** blocks, and is bounded by the
   **MCP host's own per-tool-call timeout** — a host-dependent limit (tens of seconds to a
@@ -571,7 +571,7 @@ Choose the shape by how the run is triggered, because the client-side ceilings d
   `workflow_run` with a pre-announced id, then `workflow_status` / `workflow_wait`.
 
 Always **pre-announce the run-id** before starting, so you (or the user) can
-`cao workflow status <id>` and `cao workflow cancel <id>`.
+`museloop workflow status <id>` and `museloop workflow cancel <id>`.
 
 ## Watching a run
 
@@ -596,7 +596,7 @@ herdr a secret split across lines is not redacted. It is a read-only capture. It
 attaches to the terminal, sends input or resizes the agent's window. It returns `410` once
 the terminal has ended.
 
-**The transcript.** When a step's terminal ends, CAO saves its scrollback, with wrapped
+**The transcript.** When a step's terminal ends, museloop saves its scrollback, with wrapped
 rows joined the same way. After that,
 `GET /workflows/runs/{run_id}/steps/{step_id}/transcript` returns the last 256 KiB of it,
 redacted. The cleanup service deletes it with the terminal's other logs after 14 days
@@ -621,7 +621,7 @@ To run steps concurrently, use a `concurrent.futures.ThreadPoolExecutor` and giv
 import hashlib
 import re
 from concurrent.futures import ThreadPoolExecutor
-from cao_workflow import run_step, emit_output, ShimError
+from museloop_workflow import run_step, emit_output, ShimError
 
 def step_id_for(name):
     # [A-Za-z0-9_-], at most 64 chars; the digest keeps "a b" and "a.b" apart
@@ -679,7 +679,7 @@ end-to-end.
 
 ## Resume
 
-`cao workflow resume <run-id>` re-drives an interrupted run. Your script never checks "am I
+`museloop workflow resume <run-id>` re-drives an interrupted run. Your script never checks "am I
 resuming?" — it **re-executes from the top**, every time, and the server decides each step
 call as it arrives. Each step lands on one of three outcomes:
 
@@ -687,7 +687,7 @@ call as it arrives. Each step lands on one of three outcomes:
 | --- | --- |
 | **replayed** | the stored result is returned and **nothing runs**. `StepHandle.replayed` is `True` |
 | **executed** | the step runs again for real |
-| **halted** | CAO will not decide this one alone: the run stops at that step and waits for a human |
+| **halted** | museloop will not decide this one alone: the run stops at that step and waits for a human |
 
 A fourth outcome ends the run rather than one step: if the script changed at a step's key,
 that step **diverges** and the run fails with `ReplayDivergenceError`. A **deterministic**
@@ -727,8 +727,8 @@ and which condition fired; `str(exc)` now shows `(decision_required)` and the me
 Resolve it by naming a decision per halted step and resuming again:
 
 ```bash
-cao workflow resume <run-id> --decide <step_id>=rerun   # re-execute that step
-cao workflow resume <run-id> --decide <step_id>=skip    # accept its stored result
+museloop workflow resume <run-id> --decide <step_id>=rerun   # re-execute that step
+museloop workflow resume <run-id> --decide <step_id>=skip    # accept its stored result
 ```
 
 `--decide` is repeatable — one per halted step. Over MCP, `workflow_resume` takes the same
@@ -739,7 +739,7 @@ thing as a `decisions` map, `{step_id: "rerun"|"skip"}`.
 > persist across resumes** — one `rerun` is never standing authorisation for a later one.
 
 Whether re-running a step is acceptable at all is something *you* declare with `step()`'s
-`recovery=` keyword. CAO cannot verify such a claim and does not try: a recovery policy
+`recovery=` keyword. museloop cannot verify such a claim and does not try: a recovery policy
 declares what re-running the step would mean, and never grants permission to do it. See
 [the authoring guide](workflow-scripts-authoring-guide.md) before declaring one.
 
@@ -749,7 +749,7 @@ a sentinel where a human decision was required. Re-raise when `.status == 409`.
 
 ## Re-running one step
 
-`cao workflow step <run-id> <step-id>` re-executes **one** step of a recorded run — usually
+`museloop workflow step <run-id> <step-id>` re-executes **one** step of a recorded run — usually
 one that already finished (or failed) — without re-running the workflow. Authoring a long
 workflow used to
 mean a full re-run per prompt edit — fixing two sentences in step 55 of 57 cost reaching
@@ -757,11 +757,11 @@ step 55 again. This verb closes that loop:
 
 ```bash
 # re-run step 55 exactly as recorded
-cao workflow step run-abc123 draft-summary
+museloop workflow step run-abc123 draft-summary
 
 # re-run it with an edited prompt (from a file, or inline)
-cao workflow step run-abc123 draft-summary --prompt-file /tmp/better-prompt.md
-cao workflow step run-abc123 draft-summary --prompt-override 'Be terse. {{steps.research.output.notes}}'
+museloop workflow step run-abc123 draft-summary --prompt-file /tmp/better-prompt.md
+museloop workflow step run-abc123 draft-summary --prompt-override 'Be terse. {{steps.research.output.notes}}'
 ```
 
 The step's prompt is resolved from the **recorded** run — its journaled inputs and its
@@ -793,7 +793,7 @@ audit log. Each one is logged at INFO by the server; that is the trail.
 
 ## CLI reference
 
-All seventeen verbs live under `cao workflow`.
+All seventeen verbs live under `museloop workflow`.
 
 | Verb | Flags | Description |
 | --- | --- | --- |
@@ -813,7 +813,7 @@ All seventeen verbs live under `cao workflow`.
 | `resume <run_id>` | `--decide STEP_ID=rerun\|skip` (repeatable), `--json` | Resume a crashed/failed run from its journal (blocks). Each step is replayed, executed, or halted. `--decide` resolves a halted step and authorises **exactly one attempt** — see Halts and `--decide` above. |
 | `step <run_id> <step_id>` | `--prompt-file <path>`, `--prompt-override <text>`, `--json` | Re-execute ONE recorded step live (blocks), resolving its prompt from the recorded run. Leaves the run untouched. The two prompt flags are mutually exclusive. YAML tier only. Exit 0 ran, 1 failed. |
 | `cancel <run_id>` | — | Cooperatively cancel a running workflow. |
-| `approve <plan_id>` | `--json` | Approve a plan identifier so runs of that plan may start. Idempotent — a repeat reports the original approver and timestamp rather than overwriting them. **There is no revoke.** Requires the `cao:admin` scope when auth is enabled. Exit 0 approved (whether newly or already), 1 rejected/unreachable. See [Plan approval](#plan-approval-script-tier) below. |
+| `approve <plan_id>` | `--json` | Approve a plan identifier so runs of that plan may start. Idempotent — a repeat reports the original approver and timestamp rather than overwriting them. **There is no revoke.** Requires the `museloop:admin` scope when auth is enabled. Exit 0 approved (whether newly or already), 1 rejected/unreachable. See [Plan approval](#plan-approval-script-tier) below. |
 
 ## MCP tool reference (from inside an agent session)
 
@@ -865,22 +865,22 @@ before assuming a verb and a tool with similar names do the same thing:
 >
 > **`list` and `workflow_list` are false friends.** The CLI's `list` lists **specs**; the
 > MCP `workflow_list` lists **runs**. An agent reaching for "the list tool" expecting specs
-> gets runs. The CLI equivalent of `workflow_list` is `cao workflow runs`.
+> gets runs. The CLI equivalent of `workflow_list` is `museloop workflow runs`.
 >
 > `run` and `workflow_run` are also not equivalent: the CLI's bare `run` submits
 > asynchronously and follows, whereas the MCP `workflow_run` blocks inline. The MCP
 > counterpart of the CLI default is `workflow_start`.
 >
 > **Approval is asymmetric on purpose, not by omission.** The CLI can grant an approval and MCP
-> cannot; MCP can report one and the CLI has no dedicated verb for that (`cao workflow approve`
+> cannot; MCP can report one and the CLI has no dedicated verb for that (`museloop workflow approve`
 > reports the existing record when it finds one). An MCP grant tool would let an agent approve the
 > plan it just wrote, which is precisely what the approval gate exists to prevent. An agent that meets
-> a refusal should call `workflow_plan_approval` and ask the human to run `cao workflow approve`.
+> a refusal should call `workflow_plan_approval` and ask the human to run `museloop workflow approve`.
 
 ## Plan approval (script tier)
 
 A script plan needs human approval before it can run: an operator approves it
-with `cao workflow approve <plan_id>` using the exact identifier from the `403`
+with `museloop workflow approve <plan_id>` using the exact identifier from the `403`
 refusal, then runs it again. The first run of a new or changed script plan is
 refused by design. An agent must present the identifier to the user and stop;
 there is no agent-side tool that grants approval.
@@ -903,11 +903,11 @@ and discarded; it is never written to the manifest as its own value.
 > time, so editing a profile changes how an approved plan executes. Script-tier steps are discovered by
 > executing the Python, so at approval time there is no list of which profiles a run will name — the
 > digest therefore covers **every installed profile**, not just the ones a script happens to use. The
-> practical consequence: `cao install <anything>`, or editing any profile in your agent store or any
-> file `cao install` wrote for a profile (the Kiro agent JSON, the Copilot or OpenCode agent file, the
+> practical consequence: `museloop install <anything>`, or editing any profile in your agent store or any
+> file `museloop install` wrote for a profile (the Kiro agent JSON, the Copilot or OpenCode agent file, the
 > shared OpenCode `opencode.json`, the installed context copy), invalidates every existing approval and
 > the next run of each plan is refused until re-approved. The packaged built-in profiles are in the set
-> too, so a CAO upgrade that changes a bundled profile also moves every `plan_id`.
+> too, so a museloop upgrade that changes a bundled profile also moves every `plan_id`.
 
 > **A working directory outside Git is bound by its identity, not by its path.** A path is not an
 > identity: a directory moved away and replaced by a different directory at the same path keeps the
@@ -947,8 +947,8 @@ and discarded; it is never written to the manifest as its own value.
 > starts a new run, which is the fail-closed direction — the guard cannot distinguish "same directory,
 > new device number" from "different directory".
 >
-> **Where the filesystem supplies no usable identity, CAO falls back and says so.** Some network
-> mounts, container overlays and Windows volumes report no inode for a directory. CAO does not refuse
+> **Where the filesystem supplies no usable identity, museloop falls back and says so.** Some network
+> mounts, container overlays and Windows volumes report no inode for a directory. museloop does not refuse
 > those runs — that would make every script run on such a filesystem unapprovable — and it does not
 > skip the binding silently either. The manifest records
 > `repo_baseline.root_identity: {"bound": false, "reason": "root_identity_unsupported"}` (or
@@ -983,20 +983,20 @@ Approval enforcement is **on by default**.
 
 > **This is a behaviour change, not a fix.** A script-tier plan that ran yesterday under no approval
 > is refused today. If you run script-tier workflows non-interactively, approve each plan first with
-> `cao workflow approve <plan_id>`, or opt out as shown below. YAML-tier workflows are unaffected.
+> `museloop workflow approve <plan_id>`, or opt out as shown below. YAML-tier workflows are unaffected.
 
 Nothing is required to enable it. The environment variable still works and is now useful for
 re-asserting the default rather than switching it on:
 
 ```bash
 # the default -- the gate is already on
-cao-server
+museloop-server
 
 # re-assert it explicitly (for example in a script whose settings.json you do not control)
-CAO_WORKFLOW_REQUIRE_APPROVAL=1 cao-server
+MUSELOOP_WORKFLOW_REQUIRE_APPROVAL=1 museloop-server
 
 # invoke the CLI client normally
-cao workflow run my-script
+museloop workflow run my-script
 ```
 
 #### Opting out
@@ -1013,9 +1013,9 @@ Only the server's `settings.json` can turn the gate off:
 
 #### Recovering from malformed settings
 
-With `CAO_WORKFLOW_REQUIRE_APPROVAL` unset, unreadable, undecodable, malformed JSON, or invalid
+With `MUSELOOP_WORKFLOW_REQUIRE_APPROVAL` unset, unreadable, undecodable, malformed JSON, or invalid
 approval settings **fail closed**: the gate remains on. Repair `settings.json` and restart or reload
-the CAO server. A valid explicit JSON boolean `workflow.require_approval: false` is the only
+the museloop server. A valid explicit JSON boolean `workflow.require_approval: false` is the only
 settings-file opt-out; `null`, strings, and numbers are invalid and do not disable enforcement.
 
 #### What a refusal looks like
@@ -1024,10 +1024,10 @@ The refusal causes are deliberately distinct, because the operator's next action
 
 | Status | Meaning | What to do |
 |---|---|---|
-| `403` | The plan's `plan_id` has no approval. | `cao workflow approve <plan_id>`, then run again. |
+| `403` | The plan's `plan_id` has no approval. | `museloop workflow approve <plan_id>`, then run again. |
 | `409` | `plan_inputs_changed`: while approval enforcement is on, the run's recorded agent profile or memory setting changed, the directory at its working-directory path was replaced or removed, its launch state is unreadable, approval enforcement was turned on after this run started, or approval settings could not be read. This surfaces from an agent step's `POST /terminals/run-step`, not the initial run attempt. | Start a new run for changed inputs, a replaced working directory, unreadable launch state, or newly enabled enforcement. A working directory that was **removed** rather than replaced needs restoring first — starting a new run in a path that does not exist is refused with `422`. If approval settings could not be read, repair `settings.json`, then resume. |
-| `503` | CAO could not compute a plan identifier: untracked files exceed 64 MiB or contain unsupported entries, Git is unavailable/unreadable/timed out, files changed during the snapshot, profiles are unreadable, the freeze failed, or an older run has no recorded identity. | Follow the message; retry only when it says the cause was transient. No approval will help. |
-| `503` | The approval store could not be read, so CAO cannot determine whether the plan is approved. | Restore database access, then retry. The run remains refused. |
+| `503` | museloop could not compute a plan identifier: untracked files exceed 64 MiB or contain unsupported entries, Git is unavailable/unreadable/timed out, files changed during the snapshot, profiles are unreadable, the freeze failed, or an older run has no recorded identity. | Follow the message; retry only when it says the cause was transient. No approval will help. |
+| `503` | The approval store could not be read, so museloop cannot determine whether the plan is approved. | Restore database access, then retry. The run remains refused. |
 
 An operator may choose the settings-file [opt-out](#opting-out) as an explicit policy decision. An agent must follow the refusal message and must not disable approval enforcement.
 
@@ -1046,7 +1046,7 @@ The missing-approval and missing-identity refusal bodies carry the identifier as
 
 `kind` is authoritative and the status mirrors it: `approval_required` → 403, and
 `plan_identity_unavailable` → 503 with `plan_id: null`, because in that case there is no identifier to
-approve. `cao workflow run` and the `workflow_run` tool both read that field and print — or return — the
+approve. `museloop workflow run` and the `workflow_run` tool both read that field and print — or return — the
 exact `approve` command.
 
 Note that a `plan_id` is computed at run start, so the **first run of a new or changed plan is
@@ -1056,13 +1056,13 @@ An unavailable approval store returns `503` with a string `detail` explaining th
 It does not ask you to approve the plan again; check the server log and restore database access.
 
 > **The variable configures the server, not the CLI client.** Setting
-> `CAO_WORKFLOW_REQUIRE_APPROVAL=1` only on a short-lived `cao workflow run` invocation does not
-> configure an already-running CAO server. Set it in the environment that launches that server, or use
+> `MUSELOOP_WORKFLOW_REQUIRE_APPROVAL=1` only on a short-lived `museloop workflow run` invocation does not
+> configure an already-running museloop server. Set it in the environment that launches that server, or use
 > `settings.json`.
 
 > **The environment variable can only turn enforcement ON.** Setting it to `0`/`false` does **not**
 > disable a gate that `settings.json` has enabled — only `settings.json` can turn it off. This departs
-> from every other CAO setting, where the environment variable wins outright. The reason is that a
+> from every other museloop setting, where the environment variable wins outright. The reason is that a
 > control anything able to set an environment variable could switch off is not a control.
 
 ### The first run of any plan is refused
@@ -1071,9 +1071,9 @@ A `plan_id` does not exist until a run starts and computes it, so **a new or cha
 been approved yet**. The loop is:
 
 ```bash
-cao workflow run my-script          # refused; the error carries the plan_id
-cao workflow approve plan-v2:<digest>
-cao workflow run my-script          # starts
+museloop workflow run my-script          # refused; the error carries the plan_id
+museloop workflow approve plan-v2:<digest>
+museloop workflow run my-script          # starts
 ```
 
 Bolt 3 ships the conversational authoring sequence around this loop: create or update the script
@@ -1090,7 +1090,7 @@ necessary because the `plan_id` does not exist before run admission computes it.
   approval behind it.
 - **Recorded with the local OS account as the approver.** That value is **provenance, not identity** —
   nothing verifies it.
-- **A same-user local control, not a privilege boundary.** CAO runs as the invoking user, so a
+- **A same-user local control, not a privilege boundary.** museloop runs as the invoking user, so a
   determined local script can edit the settings or the approval record directly. What the gate provides
   is that a changed script, changed inputs or a changed repository state cannot execute unnoticed
   under an approval granted for a different plan. It does not bind agent profiles or memory content;
@@ -1100,9 +1100,9 @@ necessary because the `plan_id` does not exist before run admission computes it.
 
 ### Memory is frozen too, and the copy the agent sees is redacted
 
-A script-tier run resolves CAO memory **once**, at its first terminal, and records the content, its source and a
+A script-tier run resolves museloop memory **once**, at its first terminal, and records the content, its source and a
 hash of the **full** resolved content into the same manifest. Every later terminal of that run — and every resume,
-however long afterwards — is given that recorded copy. **Editing CAO memory after a failure therefore does not
+however long afterwards — is given that recorded copy. **Editing museloop memory after a failure therefore does not
 change what a resumed run sees.** After a memory resolution error, nothing is recorded, so a later terminal or a
 resume resolves it again.
 Memory content is not part of plan identity; the memory-enabled setting is recorded at the
@@ -1123,7 +1123,7 @@ rather than what survived the redaction rules of the day.
 
 An approval binds four things: the script source, its resolved inputs, the state of the run's
 working directory when the run is admitted, and the installed agent profile set (every profile's
-source text plus the files `cao install` wrote for it, including the shared OpenCode `opencode.json`,
+source text plus the files `museloop install` wrote for it, including the shared OpenCode `opencode.json`,
 which is bound whole because OpenCode reads the whole file, so an edit to your own key in it also moves
 every `plan_id`). For a Git repository the directory state is
 the commit and the worktree changes, not the path, so two checkouts in the same state share one
@@ -1139,7 +1139,7 @@ from what was reviewed and still match the same `plan_id`:
   next agent launch in that run (`plan_inputs_changed`); the next NEW run gets a new `plan_id` and is
   refused until re-approved. What a profile edit cannot change is a run that already launched its
   steps.
-- **Memory content.** CAO memory is resolved at a run's first agent terminal and is not part of the
+- **Memory content.** museloop memory is resolved at a run's first agent terminal and is not part of the
   `plan_id`. Memory added or edited after approval, including through the `memory_store` tool, reaches
   the next run's steps under the original `plan_id`. Only the memory-enabled setting is checked, and
   only within a run. Tracked in #828.
@@ -1167,24 +1167,24 @@ from what was reviewed and still match the same `plan_id`:
   the device/inode binding. The unbound marker is part of the `plan_id`, so the weaker binding is
   visible in the identifier you approve rather than silent.
 - **Managed `.env` values a profile references.** A profile's `${VAR}` placeholders are resolved from
-  the CAO-managed `.env` file (`cao env set`) when the step launches. The placeholder text is bound; the
+  the museloop-managed `.env` file (`museloop env set`) when the step launches. The placeholder text is bound; the
   value is not, because that file is where credentials live and a digest of the substituted text would
   carry a hash of each credential into an identifier that is logged and displayed. Changing a referenced
-  value with `cao env set` does not change the `plan_id`.
+  value with `museloop env set` does not change the `plan_id`.
 - **MCP servers from installed agent plugins, for providers that receive them at launch.** Where
-  `cao install` materialises agent-plugin MCP servers into a file the provider reads (the Kiro agent
+  `museloop install` materialises agent-plugin MCP servers into a file the provider reads (the Kiro agent
   JSON, the shared OpenCode `opencode.json`), they ARE bound: an agent-plugin install or uninstall
   rewrites those files for every installed profile, so it moves every `plan_id`. For the providers that
   receive agent-plugin MCP servers at launch instead (`with_plugin_mcp`: Claude Code, Codex, Copilot,
   Kimi, Cursor, Grok, OMP, Antigravity, MiniMax), nothing on disk changes for the profile, so adding or
   removing an agent plugin does not change the `plan_id` there.
-- **Kiro launch inputs `cao install` does not write.** The files a Kiro agent's `resources` point at,
+- **Kiro launch inputs `museloop install` does not write.** The files a Kiro agent's `resources` point at,
   other than the installed context copy, and the global Kiro `mcp.json` when a profile opts in with
   `useLegacyMcpJson` (`includeMcpJson`), are read by Kiro at launch and are not part of the `plan_id`.
-- **Installed skills.** The skill catalog under the CAO skills directory is injected into a launching
+- **Installed skills.** The skill catalog under the museloop skills directory is injected into a launching
   agent's context and is not part of the `plan_id`.
 - **A same-name profile shadowed in a lower-priority directory.** Only the profile that wins
-  resolution, plus the files `cao install` wrote for that name, is bound; a same-named file in a
+  resolution, plus the files `museloop install` wrote for that name, is bound; a same-named file in a
   directory that loses resolution is not.
 - **The reserved ephemeral namespace.** Ephemeral profiles are created by the run after admission and
   are bound on their own path, so they are outside the installed-set digest by design.
@@ -1192,7 +1192,7 @@ from what was reviewed and still match the same `plan_id`:
 Each of these is a launch input the next run reads live. Binding any of them is a separate change from
 #827; the `.env` case needs a design that does not leak values, and the others need a product ruling on
 whether an operator's agent-plugin or skill change should invalidate every approval on every provider
-(today it does so only where `cao install` writes the servers to disk).
+(today it does so only where `museloop install` writes the servers to disk).
 - **Repository changes after admission.** The repository state is read once, when the run is
   admitted. Changes made after that, including while a submitted run waits for a free slot, are not
   detected.
@@ -1201,7 +1201,7 @@ whether an operator's agent-plugin or skill change should invalidate every appro
   in an approved script run still refuse reserved ephemeral profiles until their definitions are bound.
 
 With API authentication off, which is the default, any process running as you can change these inputs,
-and can also run `cao workflow approve`. The gate makes sure that a changed script, changed inputs,
+and can also run `museloop workflow approve`. The gate makes sure that a changed script, changed inputs,
 changed repository state, or a working directory that is no longer the same directory can't run
 unnoticed under an approval granted for something else. It doesn't detect changes to the inputs listed
 above.
@@ -1215,7 +1215,7 @@ above.
    enforcement remains on.
 
 > **Stale source-hash rejection now runs** (issue #583 Bolt 3). This section previously listed it as a
-> second gap. `cao workflow update` and the `workflow_update` tool both require the `content_hash` you
+> second gap. `museloop workflow update` and the `workflow_update` tool both require the `content_hash` you
 > last read, and the write is refused if the spec has moved on since — so an edit made from a stale read
 > is stopped rather than silently overwriting someone else's. Do not work around it by re-reading the
 > hash immediately before writing: a hash read from the file you are about to overwrite always matches,
@@ -1237,4 +1237,4 @@ above.
   cooldown, and lifetime caps past which decisions are report-only), a
   journal-visible per-PR decision record, and a biweekly scheduled-flow example.
   Its apply mode is gated by plan approval rather than by prompt prose.
-- [`skills/cao-workflow/SKILL.md`](../skills/cao-workflow/SKILL.md) — the agent-facing skill that teaches this lifecycle.
+- [`skills/museloop-workflow/SKILL.md`](../skills/museloop-workflow/SKILL.md) — the agent-facing skill that teaches this lifecycle.

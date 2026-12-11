@@ -1,6 +1,6 @@
 # ADR-005: Index eligibility and injection eligibility are two policies
 
-**Issue:** [#644](https://github.com/awslabs/cli-agent-orchestrator/issues/644)
+**Issue:** [#644](https://github.com/musey168/museloop/issues/644)
 **Status:** Proposed. **Revision 3, amended 2026-10-21** (#644 AC10: `warn` redacts every model-bound read; per-finding acceptances) — the secrets position is reversed by ruling R5, its mode settled by ruling R14, and the curator's single-input property is now stated as the reason R1 is total. Revision 2 changed the enforcement placement; see [Revision 2 correction](#revision-2-correction).
 **Decision owner:** the issue's risk "Index eligibility and automatic context injection must be separate, explicit policies"; enforcement placement settled by human ruling R1
 **Related:** [design.md](design.md), [adr-003-read-and-write-surface.md](adr-003-read-and-write-surface.md), [adr-007-configuration-surface.md](adr-007-configuration-surface.md)
@@ -20,13 +20,13 @@ with a scope and a limit; results are ranked, capped, access-counted, and return
 tool result the agent then reasons about. One call, logged, with a query an operator
 could inspect.
 
-**Injection** is automatic and broad. A `<cao-memory>` block is assembled and prepended
+**Injection** is automatic and broad. A `<museloop-memory>` block is assembled and prepended
 to a worker agent's prompt without anyone reading it. Nothing in that flow involves a
 human deciding that this particular note should influence this particular task.
 
 Three risks make the difference material for vault content:
 
-- **Prompt injection.** A note is prose from outside CAO. A synced vault can receive a
+- **Prompt injection.** A note is prose from outside museloop. A synced vault can receive a
   note written by someone else. Text that reaches an agent's prompt automatically and
   unread is the highest-value place to plant instructions.
 - **Confidentiality.** A note may be indexable-and-useful for a targeted query while
@@ -47,7 +47,7 @@ asserted it in three places.** The review's finding F1 is confirmed against sour
 - `get_curated_memory_context` (`memory_service.py:2906`) has two exits. Its **success**
   path — a `memory_manager` curator terminal exists in the session and is idle —
   dispatches the task description to that curator and returns the curator's own
-  `<cao-memory>` block **verbatim** at line 2972. It reaches
+  `<museloop-memory>` block **verbatim** at line 2972. It reaches
   `get_memory_context_for_terminal` **only on its fallback path** at line 2976.
 
 So on every successful curated injection, the gate was bypassed entirely. Revision 1's
@@ -140,7 +140,7 @@ assumes two is the whole story:
 
 ### Observability
 
-`cao memory vault status` prints an explicit warning line naming every mapping with
+`museloop memory vault status` prints an explicit warning line naming every mapping with
 `inject: true`, with its scope and note count. A default-deny switch that is easy to
 flip and invisible afterwards is default-deny in name only.
 
@@ -178,7 +178,7 @@ flip and invisible afterwards is default-deny in name only.
   recallable and injected.
 - **A user who wants vault knowledge in every prompt must opt in per mapping.**
 - **Two gates are not three.** There is no per-note opt-out (for example
-  `cao.inject: false` in frontmatter). Folder granularity was judged sufficient for
+  `museloop.inject: false` in frontmatter). Folder granularity was judged sufficient for
   release one, and a per-note switch invites a false sense of control over notes the
   user has not audited. Noted as a possible follow-up.
 
@@ -217,7 +217,7 @@ off and the capability is unused, or it goes on and the sensitive folder is expo
 
 This is the alternative that looks like the natural fix once F1 is understood: let the
 curator recall whatever it likes, then strip non-injectable content from the
-`<cao-memory>` block it returns before prepending it.
+`<museloop-memory>` block it returns before prepending it.
 
 Rejected, and the rationale is the whole reason the gate moved to the input side. **The
 curator is an LLM that paraphrases and synthesises.** It does not echo note bodies; it
@@ -320,12 +320,12 @@ converts a caller-optional flag into an enforced invariant.
   credential-shaped, indexed anyway, and injected automatically into agent prompts. It is
   **coherent** — unlike `inject: true` with `index: false`, which is a contradiction and a
   hard config error — so it is permitted, but never silently: ADR-007 rule 16 makes it a
-  config-load warning and a permanent line in `cao memory vault status`. The distinction
+  config-load warning and a permanent line in `museloop memory vault status`. The distinction
   this design draws is between refusing an *incoherent* configuration and refusing a
-  *risky* one; the second is the operator's call to make, and CAO's job is to make sure they
+  *risky* one; the second is the operator's call to make, and museloop's job is to make sure they
   cannot make it by accident.
 
-  **Amendment 2026-10-21 (maintainer ruling, #644 AC10).** R14 judged whether the configuration was *coherent*, not whether the data flow was *safe*: under `warn` the raw match left the machine and persisted in a model provider's request logs for the retention window, a shape no surveyed secret scanner offers (each blocks by default and overrides **per finding**, with the override recorded). `warn` now means **redact-and-inject**: the note is indexed and recallable, but every match is replaced by `[REDACTED:<pattern_name>]` at the single read chokepoint, `services/vault/reader.py::load_candidate`, which every model-bound path (automatic injection, explicit recall, related-key expansion, BM25 ranking) goes through. Raw bytes pass only when the note's own frontmatter carries a per-finding acceptance bound to the pattern name **and** the SHA-256 of the matched span, `cao.secret_ok: [{pattern, sha256}]`; a boolean or pattern-only entry is an invalid `cao` block and quarantines the note. Acceptances are reported as `secret_accepted` findings and in `cao memory vault status` (`secret_acceptances`); an acceptance matching nothing, or on a `reject` mapping, is `secret_acceptance_unmatched`. `cao memory vault scan --fingerprints` prints the pattern and hash an operator needs, to the terminal only. `reject` is unchanged. The pattern table is twelve, not six: `aws_access_key`, `aws_secret_access_key`, `pem_private_key`, `anthropic_api_key`, `openai_api_key`, `github_fine_grained_pat`, `github_pat`, `gitlab_pat`, `slack_token`, `jwt`, `bearer_token`, `secret_assignment`.
+  **Amendment 2026-10-21 (maintainer ruling, #644 AC10).** R14 judged whether the configuration was *coherent*, not whether the data flow was *safe*: under `warn` the raw match left the machine and persisted in a model provider's request logs for the retention window, a shape no surveyed secret scanner offers (each blocks by default and overrides **per finding**, with the override recorded). `warn` now means **redact-and-inject**: the note is indexed and recallable, but every match is replaced by `[REDACTED:<pattern_name>]` at the single read chokepoint, `services/vault/reader.py::load_candidate`, which every model-bound path (automatic injection, explicit recall, related-key expansion, BM25 ranking) goes through. Raw bytes pass only when the note's own frontmatter carries a per-finding acceptance bound to the pattern name **and** the SHA-256 of the matched span, `museloop.secret_ok: [{pattern, sha256}]`; a boolean or pattern-only entry is an invalid `museloop` block and quarantines the note. Acceptances are reported as `secret_accepted` findings and in `museloop memory vault status` (`secret_acceptances`); an acceptance matching nothing, or on a `reject` mapping, is `secret_acceptance_unmatched`. `museloop memory vault scan --fingerprints` prints the pattern and hash an operator needs, to the terminal only. `reject` is unchanged. The pattern table is twelve, not six: `aws_access_key`, `aws_secret_access_key`, `pem_private_key`, `anthropic_api_key`, `openai_api_key`, `github_fine_grained_pat`, `github_pat`, `gitlab_pat`, `slack_token`, `jwt`, `bearer_token`, `secret_assignment`.
   The layering paragraph above still holds, with one correction: `inject: false` was never
   the control that kept the bytes off the wire, because explicit recall is also
   model-bound; redaction at the read chokepoint is. The `warn` + `inject: true` pairing is

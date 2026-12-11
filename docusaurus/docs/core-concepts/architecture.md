@@ -2,11 +2,11 @@
 sidebar_position: 1
 ---
 
-# Architecture
+# 架构
 
-CAO implements a **supervisor-worker** multi-agent system where one supervisor agent delegates tasks to specialized worker agents, each running in an isolated tmux window within the session. Communication flows through the Model Context Protocol (MCP), and the runtime is powered by an event-driven pipeline connected by a central pub/sub event bus.
+museloop 实现的是 **supervisor-worker** 多智能体系统：一个 supervisor 智能体把任务派给专门的 worker 智能体，每个 worker 都跑在会话里独立的 tmux window 中。通信走 Model Context Protocol（MCP），运行时由一条事件驱动管线驱动，各环节通过中央 pub/sub 事件总线相连。
 
-## Supervisor-Worker Pattern
+## Supervisor-Worker 模式
 
 ```
 ┌─────────────────────────────────────────────────────────┐
@@ -22,14 +22,14 @@ CAO implements a **supervisor-worker** multi-agent system where one supervisor a
 └──────────────┘    └──────────────┘    └──────────────┘
 ```
 
-- The **supervisor** holds the orchestration context and delegates domain work.
-- Each **worker** runs a full CLI agent process with its own terminal, auth, and tools.
-- Workers can run different providers in the same session (cross-provider orchestration).
-- Humans can `tmux attach` to any session to observe or intervene at any time.
+- **supervisor** 持有编排上下文，把领域工作派出去。
+- 每个 **worker** 都是一个完整的 CLI 智能体进程，有自己的终端、认证和工具。
+- worker 可以在同一个会话里跑不同 provider（跨 provider 编排）。
+- 人随时可以 `tmux attach` 到任意会话，观察或介入。
 
-## Event-Driven Pipeline
+## 事件驱动管线
 
-Terminal output flows through a four-stage pipeline connected by the central event bus. No service calls another directly; the bus is the sole brokering mechanism.
+终端输出流过一条四阶段管线，各阶段由中央事件总线相连。没有哪个服务直接调用另一个服务，总线是唯一的中间机制。
 
 ```
 ┌─────────────┐         ┌───────────────────────────┐         ┌──────────────┐
@@ -58,49 +58,48 @@ Terminal output flows through a four-stage pipeline connected by the central eve
                                                                    └──────────────┘
 ```
 
-### Pipeline stages
+### 管线各阶段
 
-| Stage | Role | Publishes | Subscribes |
+| 阶段 | 职责 | 发布 | 订阅 |
 |-------|------|-----------|------------|
-| **FifoReader** | Reads raw bytes from tmux `pipe-pane` via a named FIFO (one thread per terminal). Coalesces rapid-fire chunks into batched events. | `terminal.{id}.output` | -- |
-| **StatusMonitor** | Accumulates output into a rolling 8 KB buffer, runs provider-specific pattern matching to detect status transitions (IDLE, PROCESSING, COMPLETED, etc.). | `terminal.{id}.status` | `terminal.{id}.output` |
-| **LogWriter** | Appends terminal output to per-terminal log files for debugging. Batches writes to avoid I/O pressure under burst. | -- | `terminal.{id}.output` |
-| **InboxService** | Delivers queued inbox messages when a terminal transitions to IDLE or COMPLETED. Supports eager delivery for providers that buffer input mid-turn. | -- | `terminal.{id}.status` |
+| **FifoReader** | 通过具名 FIFO 从 tmux `pipe-pane` 读取原始字节（每个终端一个线程）。把高频小片段合并成批量事件。 | `terminal.{id}.output` | -- |
+| **StatusMonitor** | 把输出累积进 8 KB 的滚动缓冲，跑 provider 特定的模式匹配，检测状态变化（IDLE、PROCESSING、COMPLETED 等）。 | `terminal.{id}.status` | `terminal.{id}.output` |
+| **LogWriter** | 把终端输出追加到每个终端各自的日志文件，供调试用。写入做批处理，避免突发流量下的 I/O 压力。 | -- | `terminal.{id}.output` |
+| **InboxService** | 终端转入 IDLE 或 COMPLETED 时，投递收件箱里排队的消息。对在回合中途会缓冲输入的 provider 支持提前投递。 | -- | `terminal.{id}.status` |
 
-### Central Event Bus
+### 中央事件总线
 
-The event bus (`services/event_bus.py`) provides:
+事件总线（`services/event_bus.py`）提供：
 
-- **Wildcard topic matching** -- subscribe to `terminal.*.output` to receive all terminals' output.
-- **Thread-safe publishing** -- FifoReader threads publish via `loop.call_soon_threadsafe`.
-- **Async consumption** -- consumers await on bounded `asyncio.Queue` instances.
-- **Back-pressure** -- per-subscriber queue cap (configurable via `CAO_EVENT_BUS_MAX_QUEUE_SIZE`, default 1024) with drop-and-log on overflow.
+- **通配符主题匹配** —— 订阅 `terminal.*.output` 就能收到所有终端的输出。
+- **线程安全发布** —— FifoReader 线程通过 `loop.call_soon_threadsafe` 发布。
+- **异步消费** —— 消费者 await 有界的 `asyncio.Queue` 实例。
+- **背压** —— 每个订阅者有队列上限（可用 `MUSELOOP_EVENT_BUS_MAX_QUEUE_SIZE` 配置，默认 1024），溢出时丢弃并记日志。
 
-## Control Planes
+## 控制面
 
-CAO exposes five independent surfaces for controlling the orchestration runtime:
+museloop 提供五个互相独立的界面，用来控制编排运行时：
 
-| Control Plane | Interface | Best For |
+| 控制面 | 接口 | 适用场景 |
 |---------------|-----------|----------|
-| **CLI** | `cao session`, `cao launch`, `cao shutdown` | Scripting, CI pipelines, quick shell access |
-| **Web UI** | Browser at `localhost:9889` | Visual monitoring, interactive management |
-| **cao-ops-mcp** | MCP tools from an external agent | Agent-driven agent management (a primary agent spawns and monitors CAO sessions) |
-| **Fleet CLI** | `cao fleet`, `cao worker` | Managing agents that run somewhere else, one `cao-server` per worker |
-| **Plugins** | Python observer extensions inside `cao-server` | Outbound event streaming (Discord, Slack, webhooks, audit logs) |
+| **CLI** | `museloop session`、`museloop launch`、`museloop shutdown` | 脚本、CI 管线、快速 shell 操作 |
+| **Web UI** | 浏览器访问 `localhost:9889` | 可视监控、交互式管理 |
+| **museloop-ops-mcp** | 外部智能体调用 MCP 工具 | 智能体驱动智能体管理（主智能体拉起并监控 museloop 会话） |
+| **Fleet CLI** | `museloop fleet`、`museloop worker` | 管理跑在别处的智能体，每个 worker 配一个 `museloop-server` |
+| **Plugins** | `museloop-server` 内的 Python observer 扩展 | 出站事件推送（Discord、Slack、webhook、审计日志） |
 
-The first three and the plugins all sit around the `cao-server` on this machine.
-The fleet CLI is the exception: it reaches the same route families on a *remote*
-`cao-server` through a cluster's worker broker, so nothing below this table is on
-its path. See [CLI Commands](../reference/cli-commands.md#cao-fleet) for the
-commands and [Control Planes](https://github.com/awslabs/cli-agent-orchestrator/blob/main/docs/control-planes.md)
-for how the surfaces compare.
+前三项和插件都围绕着本机上的 `museloop-server`。
+Fleet CLI 是例外：它通过集群的 worker broker 打到*远端*
+`museloop-server` 上同样的路由族，所以这张表下面讲的东西都不在它的路径上。
+命令见 [CLI 命令](../reference/cli-commands.md#museloop-fleet)，各控制面的对比见
+[控制面](https://github.com/musey168/museloop/blob/main/docs/control-planes.md)。
 
-## Component Stack
+## 组件栈
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
 │                        Control Planes                              │
-│   CLI Commands  │  Web UI (:9889)  │  cao-ops-mcp  │  Plugins    │
+│   CLI Commands  │  Web UI (:9889)  │  museloop-ops-mcp  │  Plugins    │
 └────────────────────────────┬─────────────────────────────────────┘
                              │
                       ┌──────▼──────┐
@@ -133,10 +132,10 @@ for how the surfaces compare.
         └─────────────┘
 ```
 
-## Key Design Principles
+## 关键设计原则
 
-- **Session isolation** -- every agent runs in its own tmux window with a unique `CAO_TERMINAL_ID`. Clean context separation prevents cross-contamination.
-- **Provider agnostic** -- the abstract `BaseProvider` interface means any CLI tool that runs in a terminal can be orchestrated.
-- **Event-driven** -- status detection and message delivery are reactive, driven by the pub/sub bus. Two slow polling loops sit underneath as safety nets: an OpenCode inbox poller and a periodic sweep that re-attempts delivery for messages left pending past a grace window.
-- **Local-first** -- runs entirely on your machine, no cloud dependencies. The server binds to `127.0.0.1` by default.
-- **Full CLI feature preservation** -- because agents are real CLI processes, they retain native features (Claude Code sub-agents, Kiro custom agents, provider auth).
+- **会话隔离** —— 每个智能体跑在自己的 tmux window 里，拥有唯一的 `MUSELOOP_TERMINAL_ID`。上下文干净分离，避免互相污染。
+- **不绑定 provider** —— 抽象的 `BaseProvider` 接口意味着任何能在终端里跑的 CLI 工具都能被编排。
+- **事件驱动** —— 状态检测和消息投递都是响应式的，由 pub/sub 总线驱动。底下还垫着两个慢速轮询循环作为兜底：一个 OpenCode 收件箱轮询器，以及一个周期性扫描，对宽限期之后仍挂起的消息重试投递。
+- **本地优先** —— 完全跑在你自己机器上，不依赖云。服务端默认绑定 `127.0.0.1`。
+- **保留 CLI 全部能力** —— 智能体就是真实的 CLI 进程，原生特性都还在（Claude Code 子智能体、Kiro 自定义智能体、provider 认证）。

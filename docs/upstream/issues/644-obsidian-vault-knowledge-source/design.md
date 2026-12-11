@@ -1,6 +1,6 @@
-# Design: Obsidian vault as a canonical CAO knowledge source
+# Design: Obsidian vault as a canonical museloop knowledge source
 
-**Issue:** [#644](https://github.com/awslabs/cli-agent-orchestrator/issues/644)
+**Issue:** [#644](https://github.com/musey168/museloop/issues/644)
 **Status:** Specified, not implemented. No code, no migration, no schema change has been applied.
 **Revision:** 3, amended — folds in the revision-2 review's findings N1-N6, rulings R5-R13, and three self-identified weaknesses. See [Revision 3 changes](#revision-3-changes). Amended after the supervisor corrected the test-baseline premise: **CI on `main` at `6c890ca` is GREEN**; the 20 local failures are a local-environment artifact. This is the last design pass before implementation.
 **Companion records:** seven ADRs and three planning notes in this directory.
@@ -34,7 +34,7 @@
 
 ## Overview
 
-CAO's memory subsystem owns three layers today: Markdown topic files hold content,
+museloop's memory subsystem owns three layers today: Markdown topic files hold content,
 SQLite holds metadata for filtered query, and an in-process BM25 pass ranks bodies.
 This design keeps all three and changes only **which files the content layer points
 at** for scopes the operator explicitly maps to an Obsidian vault.
@@ -77,7 +77,7 @@ at all, and two migration details that would have made U2 misbehave forever.
 | **The U2 idempotence gate is specified as a column-list comparison, not a name check.** A named table-level UNIQUE yields `sqlite_autoindex_<table>_1` and the constraint name is **discarded**, so a name-based gate can never match and would rebuild a shared table on every `init_db()` forever | N5 |
 | **Index-recreation ordering relative to `_migrate_memory_indexes` is stated** | N6 |
 | **The secret gate now runs at INDEX time (reconcile)**, quarantining a secret-bearing note with a reported finding code. This reverses my revision-2 recommendation | ruling R5 |
-| **`mappings[].secret_gate` governs both boundaries**, `reject` by default, `warn` a deliberate per-mapping election, finding reported in either mode; `warn` + `inject: true` warns at config load and is named in `status`. **Amended 2026-10-21 (#644 AC10):** under `warn` every model-bound read is redacted at the `load_candidate` chokepoint; raw bytes pass only via per-finding `cao.secret_ok` acceptances; the `warn` + `inject` load warning is retired | ruling R14, amended |
+| **`mappings[].secret_gate` governs both boundaries**, `reject` by default, `warn` a deliberate per-mapping election, finding reported in either mode; `warn` + `inject: true` warns at config load and is named in `status`. **Amended 2026-10-21 (#644 AC10):** under `warn` every model-bound read is redacted at the `load_candidate` chokepoint; raw bytes pass only via per-finding `museloop.secret_ok` acceptances; the `warn` + `inject` load warning is retired | ruling R14, amended |
 | **U5 gets a security review** — it carries the four maintenance-refusal guards that are the only thing preventing unattended de-indexing of a user's vault notes | ruling R13 |
 | **U9's `GraphView.meta` distinguishes three causes** for absent lint enrichment rather than conflating a design boundary with a live failure | self-identified |
 | **Each new refusal guard gets its own test that passes on the current tree**, because an assertion bolted into a test class that is red **on the implementer's machine** can appear covered while never executing | self-identified |
@@ -94,10 +94,10 @@ different unit's diff. The *exploitable* window opens slightly later — `plan()
 recall exists in U6 — so U5 placement closes the hole before it opens, with margin.
 
 **Mitigating factor on N1, stated because severity and likelihood are not the same
-thing.** The vault `Memory` builder defaults an absent `cao.type` to `reference`, and
+thing.** The vault `Memory` builder defaults an absent `museloop.type` to `reference`, and
 `PROMOTABLE_TYPES` is `("feedback", "project")`, so an ordinary vault note is not
-promotable. Exploitation needs a note carrying an explicit `cao.type: project` or
-`cao.type: feedback`. That lowers likelihood and changes nothing about severity: the
+promotable. Exploitation needs a note carrying an explicit `museloop.type: project` or
+`museloop.type: feedback`. That lowers likelihood and changes nothing about severity: the
 destination is a persistent agent system prompt, and `_lesson_text` reads the file with no
 confinement at all.
 
@@ -115,7 +115,7 @@ An independent adversarial review returned five foundation-level defects. What c
 | U9 joins the security-review list, must land after U7, and projects **only `status='indexed'`** notes. Revision 1's `quarantined` node attribute was itself the leak | F12, directed fix D3 |
 | Related-memory expansion is **gated**, not declared out of scope, by routing it through the chokepoint | F8 |
 | `wiki_lint`, `wiki_healer`, `cleanup_service` and OKF export are named as vault-scope interactions, three of them requiring refusal guards | F9 |
-| `forget()` returns a `ForgetResult` with `__bool__`, and both `skills/cao-memory/SKILL.md` copies are named | F11, F10 |
+| `forget()` returns a `ForgetResult` with `__bool__`, and both `skills/museloop-memory/SKILL.md` copies are named | F11, F10 |
 | `ScopeBinding` resolves through the project-alias table; divergence is reported, never silent | F13 |
 | Path-derived keys are mapping-relative with a stable path digest, eliminating truncation as a collision source | F14 |
 | Vault `Memory.content` has a body budget and populates `token_estimate` | F15 |
@@ -146,7 +146,7 @@ Every claim below was read from source in this worktree, not inferred from the i
 
 ### Memory service, store and recall contract, scope model, authorization
 
-`src/cli_agent_orchestrator/services/memory_service.py` (3055 lines).
+`src/museloop/services/memory_service.py` (3055 lines).
 
 | Concern | Location |
 | --- | --- |
@@ -180,7 +180,7 @@ normalization, a per-topic `fcntl.flock` on `.<stem>.lock` around the whole
 read-modify-write, a temp-file plus `os.replace` atomic publish, an optional deferred
 LLM compile, `_update_index()`, then `_upsert_metadata()`. A metadata failure after the
 durable writes raises `MemoryPartialWriteError`
-(`repair_command = "cao memory repair --apply"`).
+(`repair_command = "museloop memory repair --apply"`).
 
 `_parse_wiki_file()` is the constraint that shapes the whole read path: it does
 `timestamps = re.findall(r"## (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)", file_content)`
@@ -206,7 +206,7 @@ reaches the curator's raw output, not the gated builder.
 
 ### SQLite metadata schema and migration mechanism
 
-`src/cli_agent_orchestrator/clients/database.py`.
+`src/museloop/clients/database.py`.
 
 - `MemoryMetadataModel` line 77 — `UniqueConstraint("key", "scope", "scope_id",
   name="uq_memory_key_scope")` at **line 118**, plus `ck_related_keys_length`.
@@ -267,8 +267,8 @@ constrains the rebuild proof.
   disabled enrichment.
 - `graph/cache.py` — `GraphViewCache`, `make_meta`, single-flight with a TTL.
 - `graph/sinks/` — `base.py` with `confine_under_export_root`; `obsidian.py`, `okf.py`,
-  `graphml.py`. `CAO_GRAPH_EXPORT_ROOT` in `constants.py` lines 308-324.
-- `cao_mcp_apps/src/graph/types.ts` line 13 mirrors the edge-type union. This design
+  `graphml.py`. `MUSELOOP_GRAPH_EXPORT_ROOT` in `constants.py` lines 308-324.
+- `museloop_mcp_apps/src/graph/types.ts` line 13 mirrors the edge-type union. This design
   adds no edge type.
 
 ### OKF export and import, shipped via #345
@@ -300,14 +300,14 @@ Four modules assume the native layout and are reached by ordinary commands:
   onward) and calls `forget()` through `_forget_sync` at line 195. For a scope that
   *was* native and is now vault-mapped, the stale native `index.md` still lists the old
   keys, so unattended 90-day retention would de-index vault-backed rows.
-- `services/memory_archive/okf.py` — `cao memory export --scope project` on a
+- `services/memory_archive/okf.py` — `museloop memory export --scope project` on a
   vault-bound scope walks native paths and silently produces an **empty bundle**.
 
 ### Base directory, confinement, symlinks, secrets, atomic writes, audit
 
 | Concern | Location and behavior |
 | --- | --- |
-| Base directory | `constants.py:610` `MEMORY_BASE_DIR = CAO_HOME_DIR / "memory"`; `CAO_HOME_DIR` from the env var at import, chmod `0o700` |
+| Base directory | `constants.py:610` `MEMORY_BASE_DIR = MUSELOOP_HOME_DIR / "memory"`; `MUSELOOP_HOME_DIR` from the env var at import, chmod `0o700` |
 | Absolute-path policy | `resolve_and_validate_path` — expanduser, `realpath`, absolute guard, `BLOCKED_SYSTEM_DIRECTORIES`, existence policy |
 | Segment policy | `validate_path_component` — rejects empty, `.`, `..`, NUL, separators, and **anything outside `_SAFE_PATH_COMPONENT_RE = \A[A-Za-z0-9._-]+\Z` at line 138** |
 | Containment | `safe_join_under_base` — per-segment validation then `realpath` containment |
@@ -321,12 +321,12 @@ Four modules assume the native layout and are reached by ordinary commands:
 
 ### Configuration
 
-`~/.aws/cli-agent-orchestrator/settings.json` is the single file.
+`~/.aws/museloop/settings.json` is the single file.
 `settings_service.get_memory_settings()` line 287 layers defaults, the persisted
-`memory` object and `CAO_MEMORY_*` env overlays, and does `result.update(saved)` so an
+`memory` object and `MUSELOOP_MEMORY_*` env overlays, and does `result.update(saved)` so an
 unrecognized nested key passes through. `set_memory_setting()` line 520 has a closed key
-whitelist. `config_service.py` exposes `CAOConfig` with a `MemoryConfig` section, an
-`ENV_REGISTRY`, and the chain `CLI flag > CAO_* env var > config file > built-in
+whitelist. `config_service.py` exposes `MUSELOOPConfig` with a `MemoryConfig` section, an
+`ENV_REGISTRY`, and the chain `CLI flag > MUSELOOP_* env var > config file > built-in
 default`. `docs/configuration.md` owns the Memory configuration surface and U1 updates that
 section. `docs/settings.md` is a three-line "this document has moved" stub, not a vault
 documentation target; U12 owns the full user-facing vault document.
@@ -338,8 +338,8 @@ documentation target; U12 owns the full user-facing vault document.
 exhaustive matches. `test/test_command_catalog_matches_click.py` asserts parity in
 **both** directions.
 
-**`skills/cao-memory/SKILL.md` exists twice** — `./skills/cao-memory/SKILL.md` and
-`./src/cli_agent_orchestrator/skills/cao-memory/SKILL.md` — held byte-identical by
+**`skills/museloop-memory/SKILL.md` exists twice** — `./skills/museloop-memory/SKILL.md` and
+`./src/museloop/skills/museloop-memory/SKILL.md` — held byte-identical by
 `test/test_skill_packaging_parity.py` using `filecmp.cmp`, synced by
 `python scripts/sync_skills.py`. It is the **agent-facing memory contract**, and its
 Forget section states that `memory_forget` removes the topic file.
@@ -359,8 +359,8 @@ either a default scope (silent exposure, which AC2 forbids) or no indexing (whic
 mapped-folder reads). See
 [adr-003-read-and-write-surface.md](adr-003-read-and-write-surface.md).
 
-**C-3 — "typed relationships in CAO-namespaced frontmatter" cannot be symmetrical,**
-because CAO must never write an unmanaged note. An edge CAO derives between two
+**C-3 — "typed relationships in museloop-namespaced frontmatter" cannot be symmetrical,**
+because museloop must never write an unmanaged note. An edge museloop derives between two
 unmanaged notes has no canonical home and stays derived. See
 [adr-001-typed-relationship-representation.md](adr-001-typed-relationship-representation.md).
 
@@ -437,15 +437,15 @@ Three invariants follow, and all three are testable:
 
 ## Module boundaries
 
-New package `src/cli_agent_orchestrator/services/vault/`. Nothing lower imports
+New package `src/museloop/services/vault/`. Nothing lower imports
 anything higher.
 
 | Module | Owns | Never |
 | --- | --- | --- |
 | `config.py` | `VaultConfig`, `VaultSpec`, `FolderMapping`; load-time validation; `root` through `resolve_and_validate_path`; mapping overlap, scope allow-list, inject-requires-index rules | reads a note, touches SQLite, **hands a caller a path it will open** |
 | `findings.py` | The closed finding-code vocabulary, `VaultFinding`, and the supported-boundary table as data | I/O |
-| `identity.py` | `cao_key` extraction, mapping-relative path-derived fallback with a stable digest, `note_uid` derivation, collision detection | filesystem, SQLite |
-| `parser.py` | Bounded frontmatter and body parse; `cao:` validation against the imported taxonomies; user-key preservation region | filesystem, SQLite |
+| `identity.py` | `museloop_key` extraction, mapping-relative path-derived fallback with a stable digest, `note_uid` derivation, collision detection | filesystem, SQLite |
+| `parser.py` | Bounded frontmatter and body parse; `museloop:` validation against the imported taxonomies; user-key preservation region | filesystem, SQLite |
 | `links.py` | Wikilink extraction and resolution to `resolved`/`ambiguous`/`dangling`/`excluded`/`unsupported` | filesystem, SQLite |
 | `scan.py` | The vault walker: sorted traversal, exclusions, symlink and hardlink refusal, caps, stability check, hashing. **Owns its own `open()` sinks with the containment guard inline** | SQLite, any write |
 | `binding.py` | `ScopeBinding` resolution, alias-aware; the single authority on native versus vault | filesystem walk |
@@ -471,7 +471,7 @@ Modules outside the package that change: `memory_service.py`,
 `memory_archive/okf.py`, `clients/database.py`, `memory_relationship_service.py`,
 `memory_reconciliation.py`, `settings_service.py`, `config_service.py`,
 `cli/commands/memory.py`, `mcp_server/server.py`, `api/main.py`, `tui/src/catalog.rs`,
-and both `skills/cao-memory/SKILL.md` copies.
+and both `skills/museloop-memory/SKILL.md` copies.
 
 ## Derived state
 
@@ -485,17 +485,17 @@ idempotent migration idiom invoked from `init_db()`.
 | `note_uid` TEXT PK | Derived digest, not a uuid4 |
 | `vault_id` TEXT NOT NULL | Present from release one though only one vault is allowed |
 | `scope`, `scope_id` TEXT | Same nullable convention as `memory_metadata` |
-| `cao_key` TEXT NOT NULL | The canonical CAO key |
+| `museloop_key` TEXT NOT NULL | The canonical museloop key |
 | `vault_relpath` TEXT NOT NULL | POSIX path relative to the vault root |
 | `managed` BOOLEAN NOT NULL | Inside `managed_folder` |
 | `content_sha256`, `frontmatter_sha256` TEXT | Change detection and rebuild determinism |
 | `size_bytes` INTEGER, `mtime_ns` INTEGER | Cheap change gate |
 | `status` TEXT NOT NULL | `indexed`, `quarantined`, `excluded`, `unsupported` |
 | `last_reconciled_at` DATETIME | The run's single captured timestamp |
-| Unique | `(vault_id, scope, scope_id, cao_key)` and `(vault_id, vault_relpath)` |
+| Unique | `(vault_id, scope, scope_id, museloop_key)` and `(vault_id, vault_relpath)` |
 
 **`vault_exclusion`** — one durable user-forget tombstone per
-`(vault_id, scope, scope_id, cao_key)`. `last_known_relpath` and `content_sha256`
+`(vault_id, scope, scope_id, museloop_key)`. `last_known_relpath` and `content_sha256`
 are diagnostic only. Reconcile applies this identity-keyed authority after resolving
 the live scan, so rebuilds, malformed frontmatter, quarantine, and path reuse cannot
 erase or misapply a forgotten authored identity. Existing `vault_note.status =
@@ -505,7 +505,7 @@ erase or misapply a forgotten authored identity. Existing `vault_note.status =
 (`info`/`warn`/`error`), bounded content-free `detail`, `reconcile_run_id`,
 `created_at`.
 
-**`vault_note_alias`** — `vault_id`, `former_relpath` (PK with `vault_id`), `cao_key`,
+**`vault_note_alias`** — `vault_id`, `former_relpath` (PK with `vault_id`), `museloop_key`,
 `scope`, `scope_id`, `content_sha256`, `created_at`. Modelled on `ProjectAliasModel`.
 
 ### The source_kind column and the widened unique constraint
@@ -579,7 +579,7 @@ Enumerated by path and line so none is missed:
 | `wiki_healer.py:681` | Heal read |
 | `memory_service.py:1388` (`_candidate_keys_for_topic`) | **N3.** Scope plus scope_id, no `source_kind`, `.limit(200)`. Feeds `find_related` and the LLM compiler's candidate set, so a **native** memory's compile can receive **vault** keys as related candidates and write a vault key into a native row's `related_keys` — and the reverse. That contamination then flows into `_expand_related`'s legacy fallback at `:1691-1693` |
 | `promotion_service.py:136` (`plan`) | **N1 [HIGH].** Filters only on `scope=='agent'`, `scope_id`, `memory_type.in_(PROMOTABLE_TYPES)` and `access_count >= min`. Takes `file_path` straight off the row; `_lesson_text` then does `wiki_path.read_text()` with **no confinement**; the section parser is `if line.startswith("## ")`, so **any** h2 matches and an ordinary Obsidian note parses cleanly instead of failing safe on the absent `## <ISO8601Z>` heading. Destination is `apply_deltas` into a profile's learned-patterns section — a **persistent system prompt on disk** |
-| `memory_reconciliation.py:608` (`_load_rows`) | `db.query(MemoryMetadataModel).all()` — **no filter at all**, feeding `cao memory repair` |
+| `memory_reconciliation.py:608` (`_load_rows`) | `db.query(MemoryMetadataModel).all()` — **no filter at all**, feeding `museloop memory repair` |
 | `wiki_lint.py:1002-1004` | Metadata row load for every detector |
 
 **Sixteen sites, seventeen counting `wiki_lint`.** Revision 2 said thirteen and
@@ -595,7 +595,7 @@ Where the caller is binding-aware, the predicate is the binding's kind.
 backend as the topic it is computing candidates for, because its purpose is intra-corpus
 relatedness.
 
-**`promotion_service` is native-only by intent** — a learned lesson is CAO-authored, not
+**`promotion_service` is native-only by intent** — a learned lesson is museloop-authored, not
 user-authored — so `source_kind = 'native'` is the correct fix rather than a temporary
 guard. If vault-backed agent lessons are ever wanted, they must arrive through
 `resolve_candidates(require_injectable=True)` like every other vault read, and that is a
@@ -611,7 +611,7 @@ is exhaustive rather than indicative.
 (`database.py:169`) and `docs/memory.md:301`, and **not** to
 `_backfill_legacy_related_keys`, whose source text is hashed by a drift guard at
 `test/clients/test_memory_relationships_migration.py:119`. No new `EdgeType`, so
-`cao_mcp_apps/src/graph/types.ts` is untouched.
+`museloop_mcp_apps/src/graph/types.ts` is untouched.
 
 ## The candidate chokepoint
 
@@ -676,7 +676,7 @@ Native-bound scopes are byte-identical to today. For a vault-bound scope:
    `_metadata_recall:2218` shape, not `safe_join_under_base`. A row that fails is
    skipped, a `warn` finding is recorded, and recall continues. `safe_join_under_base`
    is **wrong for the read path**: `_SAFE_PATH_COMPONENT_RE` is `\A[A-Za-z0-9._-]+\Z`,
-   which rejects a folder named `CAO Design`, a note named `Don't Panic.md`, and
+   which rejects a folder named `museloop Design`, a note named `Don't Panic.md`, and
    anything non-ASCII, so using it would fail at config load on any real vault. It
    remains correct for the write path, where every segment is a config-validated
    `managed_folder` component or a `[a-z0-9-]` key.
@@ -686,12 +686,12 @@ Native-bound scopes are byte-identical to today. For a vault-bound scope:
    | `Memory` field | Vault source |
    | --- | --- |
    | `id` | The derived `note_uid` digest |
-   | `key` | `cao_key` |
-   | `memory_type` | `cao.type` if present, else `reference` |
+   | `key` | `museloop_key` |
+   | `memory_type` | `museloop.type` if present, else `reference` |
    | `scope`, `scope_id` | The mapping's, never parsed from the note |
    | `file_path` | Absolute, internal only, never returned by the API |
    | `tags` | Frontmatter `tags` through `normalize_memory_tags` |
-   | `created_at` | `cao.created`, else frontmatter `created`, else the note's mtime — never `now()` |
+   | `created_at` | `museloop.created`, else frontmatter `created`, else the note's mtime — never `now()` |
    | `updated_at` | The note's mtime |
    | `content` | Body prose after the frontmatter, leading H1 stripped (the OKF `_strip_leading_h1` precedent), **capped per the body budget below** |
    | `access_count` | From the metadata row, unchanged |
@@ -770,20 +770,20 @@ precedent in this test suite that assigns a two-parameter lambda over
    the one place `safe_join_under_base` is correct: `managed_folder` segments are
    config-validated against its charset and the key is already `[a-z0-9-]`.
 5. Take the lock and publish through `locked_atomic_rewrite`, whose lock file lives in a
-   CAO-owned location — no `.lock` or `.tmp` debris in the user's vault for Obsidian to
+   museloop-owned location — no `.lock` or `.tmp` debris in the user's vault for Obsidian to
    display and cloud sync to replicate.
-6. **Frontmatter merge, not overwrite.** Every top-level key other than `cao` is
+6. **Frontmatter merge, not overwrite.** Every top-level key other than `museloop` is
    re-emitted from the original frontmatter **text region** verbatim rather than
    round-tripped through YAML, so comments, key order and plugin inline fields survive.
    Body content is appended in the same `## <ISO8601Z>` section form `store()` already
    uses, preserving the append-only ordering rule and `_occurred_at_would_clamp`.
 7. **Conflicts fail visibly.** The note's `content_sha256` is compared under the lock
    against the `vault_note` row. A mismatch is refused with a distinct error naming the
-   path and `cao memory vault reconcile`. Never resolved by overwriting.
+   path and `museloop memory vault reconcile`. Never resolved by overwriting.
 8. Refresh derived state for that one note in the same call — `vault_note`,
    `memory_metadata`, and a `replace_set` of its `origin="vault"` edges. A refresh
    failure after the durable write raises the existing `MemoryPartialWriteError` shape
-   so `cao memory repair` and the MCP `partial_write` response keep working.
+   so `museloop memory repair` and the MCP `partial_write` response keep working.
 9. Emit `memory_stored`; vault specifics ride as content-free fields.
 
 ### forget() de-indexes, and says so
@@ -814,7 +814,7 @@ The contract therefore changes, minimally:
   `path` (vault-relative for a vault note).
 - MCP `memory_forget` keeps `deleted` for compatibility, adds `action` and `path` as
   authoritative, and **its docstring stops claiming the file is deleted**.
-- **Both `skills/cao-memory/SKILL.md` copies** change their Forget section, edited via
+- **Both `skills/museloop-memory/SKILL.md` copies** change their Forget section, edited via
   `python scripts/sync_skills.py` so `test/test_skill_packaging_parity.py`'s
   `filecmp.cmp` stays green. This file is the agent-facing contract; leaving it saying
   the topic file is removed would make every agent's mental model wrong.
@@ -830,7 +830,7 @@ made the injection gate total.
 `get_curated_memory_context` (line 135) and prepends its result. That function's
 **success** path — when a `memory_manager` curator terminal exists in the session and is
 idle — dispatches the task description to the curator and returns the curator's own
-`<cao-memory>` block verbatim (line 2972). It reaches
+`<museloop-memory>` block verbatim (line 2972). It reaches
 `get_memory_context_for_terminal` **only on its fallback path** (line 2976). So a gate
 placed in the builder is bypassed on every successful curated injection.
 
@@ -870,14 +870,14 @@ so the next author of that arm inherits the constraint.
 Three explicit operations. No watcher; the only implicit refresh is the single note a
 store just wrote.
 
-**`reconcile`** — dry-run by default, `--apply` to write, mirroring `cao memory repair`.
+**`reconcile`** — dry-run by default, `--apply` to write, mirroring `museloop memory repair`.
 
 1. Capture one `reconcile_run_id` and one `run_started_at`. Every timestamp the run
    writes is that value or comes from the file.
 2. `scan.py` walks each mapping's folder in sorted relative-path order, applying
    exclusions, refusing symlinked components and hardlinks, enforcing `max_note_bytes`
    and `max_notes`, and running the two-stat stability check.
-3. `parser.py` and `identity.py` derive `cao_key`, `note_uid` and the `cao:` block.
+3. `parser.py` and `identity.py` derive `museloop_key`, `note_uid` and the `museloop:` block.
    Collisions quarantine **both** notes.
 4. **The secret gate runs here, at index time** (ruling R5). `scan_for_secrets` is applied
    to the note body. Under the mapping's `secret_gate` setting: `reject` (the default)
@@ -941,8 +941,8 @@ is in [test-strategy.md](test-strategy.md).
 | `memory_relationship_service.py` | One new `VALID_ORIGINS` value; `_assert_endpoint_exists` (286) and `_source_updated_map` (805) gain the `source_kind` predicate |
 | `graph/providers/memory.py` | Node set from the chokepoint (`status='indexed'` only); `is_vault` attr; **no path attribute and no `quarantined` node** — see below. Preserve the existing constraint that the relationship read happens **after** `run_lint` |
 | `wiki_lint.py` | U2's `source_kind = 'native'` metadata predicate makes the native-only boundary explicit; without it vault rows are dropped incidentally by `base_resolved` containment and every detector sees an empty corpus. U9 reports the boundary through `GraphView.meta` with **three distinguishable causes**, not one — see below |
-| `promotion_service.py` | U2's `source_kind = 'native'` predicate excludes vault rows. Without it, a vault note carrying an explicit `cao.type: project` or `feedback` and three recalls is read with **no path confinement** and promoted into a profile's learned-patterns section — a persistent agent system prompt. Native-only by intent, so the predicate is the correct fix rather than a temporary guard |
-| `wiki_healer.py` | U2 owns its four `source_kind = 'native'` metadata predicates; U5 separately refuses vault-bound scopes early. Otherwise `cao memory heal --apply` deletes the metadata row at `_delete_row` (line 306) for a note whose native path does not exist — a silent de-index of a user's vault note on an LLM's judgement |
+| `promotion_service.py` | U2's `source_kind = 'native'` predicate excludes vault rows. Without it, a vault note carrying an explicit `museloop.type: project` or `feedback` and three recalls is read with **no path confinement** and promoted into a profile's learned-patterns section — a persistent agent system prompt. Native-only by intent, so the predicate is the correct fix rather than a temporary guard |
+| `wiki_healer.py` | U2 owns its four `source_kind = 'native'` metadata predicates; U5 separately refuses vault-bound scopes early. Otherwise `museloop memory heal --apply` deletes the metadata row at `_delete_row` (line 306) for a note whose native path does not exist — a silent de-index of a user's vault note on an LLM's judgement |
 | `cleanup_service.py` | **Refuses** vault-bound scopes. Otherwise the retention sweep parses a stale native `index.md` and calls `forget()` at line 195, de-indexing vault rows unattended at 90-day retention for a scope that used to be native |
 | `memory_reconciliation.py` | `discover_canonical_scope_dirs` skips vault-bound scopes, and its metadata query (948) gains `source_kind = 'native'` |
 | `graph/sinks/obsidian.py` | Unchanged, plus one validation rule: an export `dest` resolving under a configured vault root is refused, so a projection can never be mistaken for a source |
@@ -951,8 +951,8 @@ is in [test-strategy.md](test-strategy.md).
 | `tui/src/catalog.rs` | New `CommandId` variants, `COMMAND_COUNT` +5 (70 to 75 after merging `main`; 69 to 74 when this was written), `DISPLAY_ORDER`, both exhaustive matches, doc-comment counts |
 | `mcp_server/server.py` | `memory_recall` result gains the source fields; `memory_forget` gains `action`/`path` and its docstring is corrected. No new MCP tool |
 | `api/main.py` | `MemorySummary`/`MemoryDetail` gain the source fields; read-only `GET /memory/vault/status` |
-| `skills/cao-memory/SKILL.md` **and** `src/cli_agent_orchestrator/skills/cao-memory/SKILL.md` | Forget wording corrected; vault section added. Byte-identical via `python scripts/sync_skills.py` |
-| `docs/configuration.md`, `docs/memory.md`, new `docs/obsidian-vault.md` | U1 owns the `docs/configuration.md` Memory section, including the `CAO_MEMORY_VAULT_ENABLED` row and `memory.vault` block; U12 owns the full user-facing vault document; `docs/memory.md` records the `vault` origin. `docs/settings.md` is only a moved-document stub |
+| `skills/museloop-memory/SKILL.md` **and** `src/museloop/skills/museloop-memory/SKILL.md` | Forget wording corrected; vault section added. Byte-identical via `python scripts/sync_skills.py` |
+| `docs/configuration.md`, `docs/memory.md`, new `docs/obsidian-vault.md` | U1 owns the `docs/configuration.md` Memory section, including the `MUSELOOP_MEMORY_VAULT_ENABLED` row and `memory.vault` block; U12 owns the full user-facing vault document; `docs/memory.md` records the `vault` origin. `docs/settings.md` is only a moved-document stub |
 
 ### Graph exposure equals recall exposure
 
@@ -960,14 +960,14 @@ Directed fix D3, and it found a defect of revision 1's own. Revision 1 said vaul
 would "gain `is_vault` and `quarantined`" attributes. **The `quarantined` attribute was
 the leak.** `Node.label` is the key, and a path-derived key encodes the folder path and
 filename, so projecting a quarantined note publishes the structure and title of a note
-that is deliberately **not** recallable — to `GraphView`, the MCP Apps `ui://cao` views
+that is deliberately **not** recallable — to `GraphView`, the MCP Apps `ui://museloop` views
 and the browser dashboard, with no policy gate in between.
 
 The rule is therefore: **the graph projects exactly what recall can reach, and nothing
 more.** U9's node set comes from the same chokepoint with the same `status='indexed'`
 predicate, so graph exposure is provably equal to recall exposure rather than a
 superset. No `vault_relpath` or any path-shaped value appears in node or edge
-attributes. Quarantined notes are visible only in `cao memory vault status`, an
+attributes. Quarantined notes are visible only in `museloop memory vault status`, an
 operator-invoked surface. U9 must land **after** U7 so the chokepoint and its gate exist
 before anything projects from it — the second hard ordering constraint in this plan.
 
@@ -1004,7 +1004,7 @@ justified that way.
 
 ## Security posture
 
-The vault boundary is a new trust boundary: files CAO did not write, in a directory it
+The vault boundary is a new trust boundary: files museloop did not write, in a directory it
 does not own, frequently replicated by a third-party sync service, sometimes shared with
 other people. Ten controls, each mapped to an existing primitive.
 
@@ -1040,7 +1040,7 @@ other people. Ten controls, each mapped to an existing primitive.
    Cross-scope edges are dropped by the existing relationship-service invariant.
 7. **Untrusted parsing is bounded.** Frontmatter is size-capped before parsing, parsed
    with a safe loader, and refused if it uses YAML anchors or aliases. Link count,
-   `cao.links` length and body size are capped. Over-bound notes are quarantined with a
+   `museloop.links` length and body size are capped. Over-bound notes are quarantined with a
    code, never truncated silently.
 8. **Two independent exposure policies, one chokepoint.** Index eligibility and
    injection eligibility are separate config keys, injection default-deny, and both are
@@ -1068,7 +1068,7 @@ other people. Ten controls, each mapped to an existing primitive.
     Under `warn` the note is indexed but every match is redacted at `load_candidate` on the way
     to any agent, and a secret added after reconcile is redacted the same way, so the
     reconcile-time window exposes a `stale` label, not bytes. Raw bytes pass only through a
-    per-finding `cao.secret_ok` acceptance. See the R14 amendment below.
+    per-finding `museloop.secret_ok` acceptance. See the R14 amendment below.
 
 **Divergence is never silent (F13).** `ScopeBinding` keyed on a raw `scope_id` was a
 hole: `resolve_project_id` (line 210) falls back to a cwd hash, and `_get_search_dirs`
@@ -1097,7 +1097,7 @@ Non-Goal. Three changes close it:
 
 **Compliance.** Nothing is read until a folder is mapped, nothing is injected until a
 mapping opts in, nothing is written outside the managed folder, and no note is ever
-deleted by CAO. `cao memory vault scan --dry-run` produces the reviewable
+deleted by museloop. `museloop memory vault scan --dry-run` produces the reviewable
 paths-and-scopes artifact before any row is written.
 
 ## Failure modes
@@ -1112,7 +1112,7 @@ paths-and-scopes artifact before any row is written.
 | Cloud sync conflict copy | Filename patterns excluded before parsing | A conflict copy is not a note |
 | Hardlinked note | `hardlink_refused` unless `allow_hardlinks` | Conservative; a hardlink tracks a target outside the vault |
 | Malformed frontmatter | Quarantined, body not indexed | Metadata determines scope; untrusted scope means untrusted exposure |
-| Duplicate `cao.key` in one scope | Both quarantined, `key_collision` | Picking one is the silent misresolution AC6 forbids |
+| Duplicate `museloop.key` in one scope | Both quarantined, `key_collision` | Picking one is the silent misresolution AC6 forbids |
 | Path-derived key would exceed 60 chars | Deterministic digest suffix keeps it in budget; only a digest collision quarantines | Truncation was an unnamed collision source |
 | Ambiguous `[[Basename]]` | No edge, `link_ambiguous` | Same reason |
 | Unmapped note referenced by a link | No edge, `link_excluded` | An exclusion that leaks through a link is not an exclusion |
@@ -1120,11 +1120,11 @@ paths-and-scopes artifact before any row is written.
 | Curator terminal unidentifiable | Injection falls back to the gated deterministic builder | Fail closed |
 | Note body matches a secret-gate pattern at reconcile | `reject` (default) quarantines with `secret_detected`, pattern **name** only; `warn` indexes and reports | Ruling R5. Index time is a pure function of content, so it is free per read and deterministic under rebuild |
 | Secret added to an already-indexed note | Exposed until the next reconcile; `index_freshness` reports staleness. At that reconcile U5 retracts the vault projection: it deletes `memory_metadata` and clears `origin="vault"` edges when the note leaves `indexed`; an indexed reverse transition restores both | Reconcile-time enforcement is a consequence of the no-watcher non-goal, named rather than hidden; a quarantined note is never projected |
-| A vault note carries `cao.type: project` and reaches three recalls | `promotion_service.plan()`'s `source_kind = 'native'` predicate excludes it | Without it the note is read unconfined and promoted into a persistent agent system prompt (N1) |
+| A vault note carries `museloop.type: project` and reaches three recalls | `promotion_service.plan()`'s `source_kind = 'native'` predicate excludes it | Without it the note is read unconfined and promoted into a persistent agent system prompt (N1) |
 | A native memory's compile requests related candidates | `_candidate_keys_for_topic` filters to the same backend | Without it native and vault keys cross-contaminate each other's `related_keys` (N3) |
-| `cao memory heal --apply` on a vault scope | Refused with a named error | It would otherwise de-index a vault note silently |
+| `museloop memory heal --apply` on a vault scope | Refused with a named error | It would otherwise de-index a vault note silently |
 | Retention sweep on a formerly-native, now-mapped scope | Refused | It would otherwise de-index vault rows unattended |
-| `cao memory export --scope <vault-bound>` | Refused with a pointer to the vault | Today it would silently emit an empty bundle |
+| `museloop memory export --scope <vault-bound>` | Refused with a pointer to the vault | Today it would silently emit an empty bundle |
 | SQLite write fails after a durable vault write | `MemoryPartialWriteError`, existing repair affordance | Reuse the shipped contract |
 | Derived state deleted by the user | Next `reconcile --apply` or `rebuild` restores it | The AC9 guarantee |
 | Two vaults configured | Config load fails naming the release-one limit | Explicit refusal beats half-working |
@@ -1132,14 +1132,14 @@ paths-and-scopes artifact before any row is written.
 ## Operational surface
 
 ```
-cao memory vault status    [--format table|json]
-cao memory vault scan      [--dry-run]
-cao memory vault reconcile [--apply] [--format table|json]
-cao memory vault rebuild   --apply
-cao memory vault migrate   --scope <s> [--scope-id <id>] [--apply] [--delete-source]
+museloop memory vault status    [--format table|json]
+museloop memory vault scan      [--dry-run]
+museloop memory vault reconcile [--apply] [--format table|json]
+museloop memory vault rebuild   --apply
+museloop memory vault migrate   --scope <s> [--scope-id <id>] [--apply] [--delete-source]
 ```
 
-`scan` and `reconcile` without `--apply` write nothing, matching `cao memory repair`.
+`scan` and `reconcile` without `--apply` write nothing, matching `museloop memory repair`.
 `rebuild` requires `--apply` because its dry run is indistinguishable from
 `reconcile`'s. `migrate --delete-source` requires a second confirmation.
 
@@ -1150,7 +1150,7 @@ Read-only HTTP: `GET /memory/vault/status`. No mutating route, no MCP tool.
 | Non-goal | How |
 | --- | --- |
 | No unrestricted writes to arbitrary vault notes | `writer.py` composes every path under `managed_folder`; a non-writable mapping fails rather than falling back; `forget()` never unlinks; `wiki_healer` and `cleanup_service` refuse vault scopes |
-| No bidirectional sync with the legacy CAO wiki | A mapped scope's native wiki is excluded from search and never written; migration is one-way and dry-run-first |
+| No bidirectional sync with the legacy museloop wiki | A mapped scope's native wiki is excluded from search and never written; migration is one-way and dry-run-first |
 | No two writable replicas per scope | One backend per `(scope, scope_id)`; overlapping mappings refused; alias-aware binding plus non-silent divergence reporting close the churn hole |
 | No Obsidian, plugin, or search daemon at runtime | Plain file reads with existing dependencies; no process, no port |
 | No continuous file watching in release one | Three explicit operations; the only implicit refresh is the note a store just wrote |
@@ -1169,14 +1169,14 @@ Closed by human ruling. Not open, not to be revisited in review.
 | R4 | `session` and `federated` are **not mappable** |
 | R5 | The secret gate runs at **index time (reconcile)**, quarantining a secret-bearing note with a stable reported finding code. Not per-read (latency, plus re-running a heuristic over unchanged content), not a silent drop, not whole-folder refusal. This **reverses** my revision-2 recommendation |
 | R6 | AC9 is **Satisfied under semantic determinism** with the proof boundary named. The refusal to bypass `MemoryRelationshipService`'s FR-2.1 single-boundary invariant is endorsed and is not to be revisited |
-| R7 | `cao memory vault adopt` is **deferred to release two**; AC5 stays honestly Partial |
+| R7 | `museloop memory vault adopt` is **deferred to release two**; AC5 stays honestly Partial |
 | R8 | `rebuild` resetting vault `access_count`/`last_accessed_at` is **accepted** and documented; a survivor table was rejected as trading one gap for a harder one |
 | R9 | **U2 ships alone**, its own pull request, no other content |
 | R10 | OKF export **refuses** vault-bound scopes with a clear error |
 | R11 | `allow_hardlinks` defaults **false** |
 | R12 | `ck_related_keys_length` is **omitted** from the rebuilt table, so U2 changes uniqueness and nothing else. `substr` truncation rejected outright — silently destroying data during a uniqueness migration is the one thing it must never do. Pre-scan-and-refuse rejected as still blocking startup |
 | R13 | **U5 gets a security review.** Its four maintenance-refusal guards are the only thing preventing unattended de-indexing of a user's vault notes |
-| R14 | `mappings[].secret_gate` — the same key and the same two values — **governs the index boundary as well as the write boundary**, with `reject` as the default. No third value, no second key. The finding is reported in **both** modes: the mode governs indexing, never disclosure. Rejected: always-quarantine-with-no-override (leaves a credential-documenting vault partly unrecallable with no remedy), `warn`-by-default (inverts the reason AC10 was flagged), and a per-pattern confidence policy (the natural future refinement, deferred because classifying six patterns by confidence becomes its own security-relevant review surface). **Amendment 2026-10-21 (maintainer ruling, #644 AC10).** R14 judged whether the configuration was *coherent*, not whether the data flow was *safe*: under `warn` the raw match left the machine and persisted in a model provider's request logs for the retention window, a shape no surveyed secret scanner offers (each blocks by default and overrides **per finding**, with the override recorded). `warn` now means **redact-and-inject**: the note is indexed and recallable, but every match is replaced by `[REDACTED:<pattern_name>]` at the single read chokepoint, `services/vault/reader.py::load_candidate`, which every model-bound path (automatic injection, explicit recall, related-key expansion, BM25 ranking) goes through. Raw bytes pass only when the note's own frontmatter carries a per-finding acceptance bound to the pattern name **and** the SHA-256 of the matched span, `cao.secret_ok: [{pattern, sha256}]`; a boolean or pattern-only entry is an invalid `cao` block and quarantines the note. Acceptances are reported as `secret_accepted` findings and in `cao memory vault status` (`secret_acceptances`); an acceptance matching nothing, or on a `reject` mapping, is `secret_acceptance_unmatched`. `cao memory vault scan --fingerprints` prints the pattern and hash an operator needs, to the terminal only. `reject` is unchanged. The pattern table is twelve, not six: `aws_access_key`, `aws_secret_access_key`, `pem_private_key`, `anthropic_api_key`, `openai_api_key`, `github_fine_grained_pat`, `github_pat`, `gitlab_pat`, `slack_token`, `jwt`, `bearer_token`, `secret_assignment`. |
+| R14 | `mappings[].secret_gate` — the same key and the same two values — **governs the index boundary as well as the write boundary**, with `reject` as the default. No third value, no second key. The finding is reported in **both** modes: the mode governs indexing, never disclosure. Rejected: always-quarantine-with-no-override (leaves a credential-documenting vault partly unrecallable with no remedy), `warn`-by-default (inverts the reason AC10 was flagged), and a per-pattern confidence policy (the natural future refinement, deferred because classifying six patterns by confidence becomes its own security-relevant review surface). **Amendment 2026-10-21 (maintainer ruling, #644 AC10).** R14 judged whether the configuration was *coherent*, not whether the data flow was *safe*: under `warn` the raw match left the machine and persisted in a model provider's request logs for the retention window, a shape no surveyed secret scanner offers (each blocks by default and overrides **per finding**, with the override recorded). `warn` now means **redact-and-inject**: the note is indexed and recallable, but every match is replaced by `[REDACTED:<pattern_name>]` at the single read chokepoint, `services/vault/reader.py::load_candidate`, which every model-bound path (automatic injection, explicit recall, related-key expansion, BM25 ranking) goes through. Raw bytes pass only when the note's own frontmatter carries a per-finding acceptance bound to the pattern name **and** the SHA-256 of the matched span, `museloop.secret_ok: [{pattern, sha256}]`; a boolean or pattern-only entry is an invalid `museloop` block and quarantines the note. Acceptances are reported as `secret_accepted` findings and in `museloop memory vault status` (`secret_acceptances`); an acceptance matching nothing, or on a `reject` mapping, is `secret_acceptance_unmatched`. `museloop memory vault scan --fingerprints` prints the pattern and hash an operator needs, to the terminal only. `reject` is unchanged. The pattern table is twelve, not six: `aws_access_key`, `aws_secret_access_key`, `pem_private_key`, `anthropic_api_key`, `openai_api_key`, `github_fine_grained_pat`, `github_pat`, `gitlab_pat`, `slack_token`, `jwt`, `bearer_token`, `secret_assignment`. |
 
 ## Open questions for a human
 

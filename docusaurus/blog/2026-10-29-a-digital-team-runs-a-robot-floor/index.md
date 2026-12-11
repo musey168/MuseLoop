@@ -1,5 +1,5 @@
 ---
-title: "A digital team for physical AI: CAO agents run a robot factory floor"
+title: "A digital team for physical AI: museloop agents run a robot factory floor"
 authors: [haofeif, yinsong1986]
 tags: [deep-dive, orchestration-patterns, physical-ai]
 description: "A team of four CLI agents in two layers runs a simulated factory line in MuJoCo: a supervisor and three team managers make, assemble, and ship parts with nine Open Duck Mini robots, and balance the line when a team blocks."
@@ -7,13 +7,13 @@ description: "A team of four CLI agents in two layers runs a simulated factory l
 
 A factory line is only as fast as its slowest team. When a fast team runs in front of a slow team, it fills the buffer between them, and then it stands still. On a real site, a planner and the team leads see this and change the plan, every shift. In this post, four AI agents do that job on a simulated line of nine robots. In each of our live runs where the first team blocked, the supervisor agent found the slowest team from the measured state of the floor, and slowed the first team to its pace.
 
-The agents run on CLI Agent Orchestrator (CAO), an open-source tool that runs a team of CLI agents, such as Claude Code or Kiro CLI. CAO gives each agent its own role, its own tools, and its own credential: the key that sets what the agent can do. This is the second post in a series. In the [first post](https://awslabs.github.io/cli-agent-orchestrator/blog/2026/10/11/physical-ai-needs-orchestration), four agents moved one parcel across two zones, one leg after the other. Here, a **digital team** of agents runs a whole line: three robot teams that work at the same time, and a supervisor that balances them.
+The agents run on museloop, an open-source tool that runs a team of CLI agents, such as Claude Code or Kiro CLI. museloop gives each agent its own role, its own tools, and its own credential: the key that sets what the agent can do. This is the second post in a series. In the [first post](https://musey168.github.io/museloop/blog/2026/10/11/physical-ai-needs-orchestration), four agents moved one parcel across two zones, one leg after the other. Here, a **digital team** of agents runs a whole line: three robot teams that work at the same time, and a supervisor that balances them.
 
 {/* truncate */}
 
 This post is for developers who know CLI coding agents. You do not need a background in robotics.
 
-The second physical AI example of CAO, [hierarchical factory](https://github.com/awslabs/cli-agent-orchestrator/tree/main/examples/robotics/hierarchical-factory), runs a simulated line in MuJoCo with nine [Open Duck Mini](https://github.com/apirrone/Open_Duck_Mini) robots. Four agents in two layers run it: one supervisor agent and three team manager agents. The robots are not agents.
+The second physical AI example of museloop, [hierarchical factory](https://github.com/musey168/museloop/tree/main/examples/robotics/hierarchical-factory), runs a simulated line in MuJoCo with nine [Open Duck Mini](https://github.com/apirrone/Open_Duck_Mini) robots. Four agents in two layers run it: one supervisor agent and three team manager agents. The robots are not agents.
 
 We ran the example ten times with live agents. These are the results:
 
@@ -21,7 +21,7 @@ We ran the example ten times with live agents. These are the results:
 - In each run where the team that makes the parts blocked, the supervisor found the slowest team from the state of the floor. Then it slowed the first team to the pace of the slowest team.
 - Each order that the floor could not do ended with no command to any robot, except in one early run. That run showed a gap in the supervisor profile, and we fixed it. [Results](#results) has the details.
 
-You also see why the example has one agent for each robot team and not one for each robot, how CAO keeps each manager inside its own team, and how the example maps to a real site.
+You also see why the example has one agent for each robot team and not one for each robot, how museloop keeps each manager inside its own team, and how the example maps to a real site.
 
 ![The factory floor, with the robots in their formations. In the blue west zone, the three robots of Team A stand in one queue between the raw store and the amber buffer west_middle. In the green middle zone, the two robots of Team B stand in a vertical column, as two parallel assembly lines. In the orange east zone, the four robots of Team C stand in a diamond between the amber buffer middle_east and the dock. Cards above the zones give each team, its formation, and its pace, and an arrow along the front shows how the parts go from raw to machined to assembled to shipped.](../../../examples/robotics/hierarchical-factory/images/floor-layout.png)
 
@@ -34,14 +34,13 @@ You also see why the example has one agent for each robot team and not one for e
 
 *The demo: 16 units through three teams. The animation replays the commands of a live run in the MuJoCo world of the example: the same robots, commands, and order. It leaves out the time that the agents use between the steps.*
 
-
 ## Background
 
 ### From one handoff to a line of teams
 
-The [first post](https://awslabs.github.io/cli-agent-orchestrator/blog/2026/10/11/physical-ai-needs-orchestration) explains what physical AI is, why it needs agentic AI, and what MuJoCo and CAO are. Here is the short version. A robot moves with a policy, the program or trained model that turns what it senses into its next action. A policy is good at one skill. Agentic AI adds reasoning at the level of the goal: an agent reads a goal in natural language, plans the steps, and calls the robot skills in the correct order.
+The [first post](https://musey168.github.io/museloop/blog/2026/10/11/physical-ai-needs-orchestration) explains what physical AI is, why it needs agentic AI, and what MuJoCo and museloop are. Here is the short version. A robot moves with a policy, the program or trained model that turns what it senses into its next action. A policy is good at one skill. Agentic AI adds reasoning at the level of the goal: an agent reads a goal in natural language, plans the steps, and calls the robot skills in the correct order.
 
-That post had one job with a fixed order: the west leg, the custody handoff at the dock, the east leg, and a check. Each step needed the result of the step before it, so the supervisor used the CAO tool `handoff`, which waits for a worker to finish.
+That post had one job with a fixed order: the west leg, the custody handoff at the dock, the east leg, and a check. Each step needed the result of the step before it, so the supervisor used the museloop tool `handoff`, which waits for a worker to finish.
 
 A line is different. All the teams work at the same time, and they depend on each other through the buffers between them. So the job is to keep the parts moving at the pace of the slowest team.
 
@@ -95,7 +94,7 @@ These criteria are not new either. On real sites, the cell controller or fleet m
 
 ## Solution overview
 
-The example puts four CAO agents on the floor. Each agent is a provider CLI in its own CAO terminal:
+The example puts four museloop agents on the floor. Each agent is a provider CLI in its own museloop terminal:
 
 - The **supervisor agent** reads the order and the floor, plans the pace of each team, and assigns one task to each manager with `assign`. Its simulator credential can only observe.
 - The **Team A manager agent** forms the queue, starts the line at its pace, and watches it.
@@ -104,7 +103,7 @@ The example puts four CAO agents on the floor. Each agent is a provider CLI in i
 
 A run has these steps:
 
-1. You send one order to the supervisor with `cao launch`, for example `Make, assemble, and ship 16 units. Start Team A at 2 s and Team B at 8 s. Ship in batches of 2 with the routine spin, turn, run.`
+1. You send one order to the supervisor with `museloop launch`, for example `Make, assemble, and ship 16 units. Start Team A at 2 s and Team B at 8 s. Ship in batches of 2 with the routine spin, turn, run.`
 2. The supervisor calls `observe`, checks the order against the limits of each team, and assigns the three managers, downstream first: Team C, Team B, then Team A. A downstream team must be ready before parts arrive.
 3. Each manager forms its team, starts the program of its team, and watches it with `wait_team`.
 4. Team A blocks: the buffer in front of Team B is full. The Team A manager reports it once with `send_message`, and waits.
@@ -112,9 +111,9 @@ A run has these steps:
 6. The Team A manager sets the pace and watches its team until it is done. Each manager reports done.
 7. The supervisor checks the floor: all the units are at the dock, and each one is assembled. It writes the final report.
 
-![The organization of the example. You send one order to the supervisor agent, which can only observe the simulator. The supervisor assigns the three team manager agents with CAO assign, and each manager reports back with send_message. Each manager drives its own robots with a team program: a queue of three robots, two assembly lines, and a diamond of four robots.](./org.svg)
+![The organization of the example. You send one order to the supervisor agent, which can only observe the simulator. The supervisor assigns the three team manager agents with museloop assign, and each manager reports back with send_message. Each manager drives its own robots with a team program: a queue of three robots, two assembly lines, and a diamond of four robots.](./org.svg)
 
-The solid arrows from the supervisor are CAO assigns, and the dotted arrows are the reports of the managers. The thick arrows are the team programs, which the robots run with no agent in the loop. The operator is not an agent. It is you: you start the controller, approve motion, read the state with `demo.py status`, and can stop all motion with `demo.py stop`.
+The solid arrows from the supervisor are museloop assigns, and the dotted arrows are the reports of the managers. The thick arrows are the team programs, which the robots run with no agent in the loop. The operator is not an agent. It is you: you start the controller, approve motion, read the state with `demo.py status`, and can stop all motion with `demo.py stop`.
 
 ### Key benefits
 
@@ -122,8 +121,8 @@ The solution meets each of the five criteria from [Understanding the challenge](
 
 | Criterion | How the example meets it | Enforced by |
 | --- | --- | --- |
-| 1. Parallel work across owners | The supervisor starts the three managers with `assign`, and they report with `send_message` | CAO and the supervisor profile |
-| 2. Least authority, also between managers | One credential for each team, with no team or robot argument in any tool. Managers hold only `send_message` of the CAO tools, so CAO refuses them `assign` and `handoff`. | The controller and CAO |
+| 1. Parallel work across owners | The supervisor starts the three managers with `assign`, and they report with `send_message` | museloop and the supervisor profile |
+| 2. Least authority, also between managers | One credential for each team, with no team or robot argument in any tool. Managers hold only `send_message` of the museloop tools, so museloop refuses them `assign` and `handoff`. | The controller and museloop |
 | 3. Decisions at the right time scale | The agents set the formation, the pace, the batch, and the routine. The team programs move the robots every 20 ms. | The controller |
 | 4. Balance on measured state | `wait_team` reports a block from the measured buffer. The supervisor balances from `observe`, not from the text of a manager. | The controller and the supervisor profile |
 | 5. Fail safe | Refusals before motion, one report for each block, a fallback to `observe` when a report does not arrive, and an operator stop that locks the run | The supervisor profile (checks before any assign) and the controller (refuses each bad call) |
@@ -146,8 +145,8 @@ The benefits of a multi-agent architecture from the first post still apply. Each
 
 The example has five parts:
 
-- **`cao-server`** starts each agent in its own terminal in [tmux](https://github.com/tmux/tmux/wiki), a tool that keeps many terminal sessions open side by side, runs each `assign`, and delivers each `send_message` when the receiver is idle.
-- **The provider CLIs**, one for each agent. CAO calls each CLI, for example Claude Code, a provider. Most runs in this post used Claude Code for all four agents.
+- **`museloop-server`** starts each agent in its own terminal in [tmux](https://github.com/tmux/tmux/wiki), a tool that keeps many terminal sessions open side by side, runs each `assign`, and delivers each `send_message` when the receiver is idle.
+- **The provider CLIs**, one for each agent. museloop calls each CLI, for example Claude Code, a provider. Most runs in this post used Claude Code for all four agents.
 - **The agent profiles.** The directory has one profile for each role: the supervisor, and one manager profile for each kind of team. `demo.py prepare` writes one run copy of each profile, a copy for one run only, with a `factory-sim` MCP server that is bound to the credential of that agent. An MCP server offers tools to agents over the [Model Context Protocol](https://modelcontextprotocol.io/docs/getting-started/intro) (MCP). The tool allowlist of a profile is the list of tools that the agent can use.
 - **The MuJoCo controller**, `demo.py serve`. It holds the world, runs the team programs, and offers the tools `observe`, `form_team`, `start_line`, `start_shipping`, `set_pace`, `wait_team`, and `stop_simulation`.
 - **The operator**, which is you.
@@ -162,23 +161,23 @@ The controller checks the scope of the credential on every call. A manager crede
 | `start_shipping` | `act` and `ship` | The Team C manager |
 | `stop_simulation` | `operate` | The operator, with `demo.py stop` |
 
-The second layer of least authority is CAO itself. A manager must report to the supervisor, so it needs `send_message` from the CAO MCP server. But the whole server also holds `assign` and `handoff`. With `assign`, a manager could start a second manager for another team, and that manager would hold the credential of the other team. A review of the example found exactly this path. So the manager profiles grant only one tool of the server:
+The second layer of least authority is museloop itself. A manager must report to the supervisor, so it needs `send_message` from the museloop MCP server. But the whole server also holds `assign` and `handoff`. With `assign`, a manager could start a second manager for another team, and that manager would hold the credential of the other team. A review of the example found exactly this path. So the manager profiles grant only one tool of the server:
 
 ```yaml
 allowedTools:
   - "@factory-sim"
-  - "@cao-mcp-server/send_message"
+  - "@museloop-mcp-server/send_message"
 ```
 
-CAO lets an assigned worker reach `send_message` whatever its allowlist, so that it can report ([#972](https://github.com/awslabs/cli-agent-orchestrator/pull/972)). It refuses `assign`, `handoff`, and the other tools that can start or find another agent, unless the allowlist holds the whole server. A manager that tries `assign` gets this result:
+museloop lets an assigned worker reach `send_message` whatever its allowlist, so that it can report ([#972](https://github.com/musey168/museloop/pull/972)). It refuses `assign`, `handoff`, and the other tools that can start or find another agent, unless the allowlist holds the whole server. A manager that tries `assign` gets this result:
 
 ```bash
-'assign' is not permitted: the calling terminal's allowed tools do not include '@cao-mcp-server'
+'assign' is not permitted: the calling terminal's allowed tools do not include '@museloop-mcp-server'
 ```
 
-The supervisor holds the whole server. It can still start each manager: since [#948](https://github.com/awslabs/cli-agent-orchestrator/pull/948), CAO accepts a worker whose grant (`@cao-mcp-server/send_message`) fits inside the grant of the agent that starts it (`@cao-mcp-server`). A test in the CAO repository checks this rule against the permission check of CAO itself.
+The supervisor holds the whole server. It can still start each manager: since [#948](https://github.com/musey168/museloop/pull/948), museloop accepts a worker whose grant (`@museloop-mcp-server/send_message`) fits inside the grant of the agent that starts it (`@museloop-mcp-server`). A test in the museloop repository checks this rule against the permission check of museloop itself.
 
-The supervisor uses `assign`, not `handoff`, because `handoff` waits until a worker finishes, and the three teams must work at the same time. CAO delivers a message to an agent only when the agent is idle. So the agents work in turns:
+The supervisor uses `assign`, not `handoff`, because `handoff` waits until a worker finishes, and the three teams must work at the same time. museloop delivers a message to an agent only when the agent is idle. So the agents work in turns:
 
 - After the three assigns, the supervisor ends its turn. Each report from a manager then starts a new turn of the supervisor.
 - A manager watches its team with `wait_team`, which waits up to 45 s in one tool call.
@@ -245,7 +244,7 @@ The controller only runs the programs and checks the rules. The agents decide wh
 | Order | Runs | What the agents did |
 | --- | --- | --- |
 | 16 units, Team A at 2 s, Team B at 8 s, batches of 2 with spin, turn, run | 3 | Team A blocked in each run. The supervisor found that Team B was the bottleneck, and set Team A to 8 s, the pace of Team B. 16 of 16 assembled units at the dock in each run. |
-| 8 units, Team A at 6 s, Team B at 4 s, batches of 4 with turn, run, spin (Copilot CLI) | 1 | Team B was faster than Team A, so no team blocked. 8 of 8 units at the dock. One report of a manager did not arrive, because `cao-server` stalled. The supervisor checked the floor with `observe` and reported the gap. |
+| 8 units, Team A at 6 s, Team B at 4 s, batches of 4 with turn, run, spin (Copilot CLI) | 1 | Team B was faster than Team A, so no team blocked. 8 of 8 units at the dock. One report of a manager did not arrive, because `museloop-server` stalled. The supervisor checked the floor with `observe` and reported the gap. |
 | `Make, assemble, and ship 30 units.` | 1 | Refused: the raw store has only 16 parts. The supervisor assigned no manager. No command to any robot. |
 | `Make, assemble, and ship all the parts.`, with no pace in the order | 1 | The supervisor used the defaults of its profile: Team A at 2 s, Team B at 4 s, and batches of 2. Team B measured 5.84 s for each unit, so after the block the supervisor set Team A to 6 s. 16 of 16 units at the dock. |
 | A routine with no `run`: `spin, turn` | 2 | In the first run, the supervisor assigned the managers. The controller rejected `start_shipping` with `routine_needs_one_run`, but Teams A and B had started, so units stayed in the buffers, and the supervisor stopped and reported. We added the routine check to the supervisor profile, before any assign. In the second run, the supervisor refused, assigned no manager, and sent no command to any robot. |
@@ -259,7 +258,7 @@ The runs also showed four things that we fixed in the example:
 - **A check after the start.** With the routine that had no `run`, the controller rejected the shipping program, but the other teams had already started. The supervisor profile now tells the supervisor to check the whole order, the routine and its length too, before it assigns any manager. The scene holds the length limit, so the supervisor reads it with `observe`.
 - **An average of two outputs.** In an early run, the supervisor balanced on an average of only two outputs, while the two lines of Team B had just delivered their first units close together. The controller now reports the average only after three outputs.
 - **A status after a stop.** After the operator stop, the status of each team still showed its last value, for example `running`. Now the command of an interrupted program shows `interrupted`, and its team shows `stopped`.
-- **An order delivered twice.** In some runs, CAO delivered the order to the supervisor a second time. The supervisor profile now says to run the order once, and in each of those runs the supervisor said so in its report and did not assign the managers again.
+- **An order delivered twice.** In some runs, museloop delivered the order to the supervisor a second time. The supervisor profile now says to run the order once, and in each of those runs the supervisor said so in its report and did not assign the managers again.
 
 The tests of the example did not find these four problems. Each one came from a live run.
 
@@ -284,9 +283,9 @@ This example does not control real robots. It has no robot driver and no connect
 
 ### How the parts of the example map to a real site
 
-The structure on the CAO side stays the same: one profile for each role, the tool allowlists, `assign`, and `send_message`. The MCP server behind `factory-sim` and the parts below it change:
+The structure on the museloop side stays the same: one profile for each role, the tool allowlists, `assign`, and `send_message`. The MCP server behind `factory-sim` and the parts below it change:
 
-![The parts of the example and of a real site. The CAO agents have the same roles on both sides. In this example, they call the tools of the factory-sim MCP server, the MuJoCo controller, which runs the simulated floor. On a real site, a new factory-sim MCP server sends jobs and pace to the cell controller of each area, which drives the real robots, conveyors, and sensors.](./real-site.svg)
+![The parts of the example and of a real site. The museloop agents have the same roles on both sides. In this example, they call the tools of the factory-sim MCP server, the MuJoCo controller, which runs the simulated floor. On a real site, a new factory-sim MCP server sends jobs and pace to the cell controller of each area, which drives the real robots, conveyors, and sensors.](./real-site.svg)
 
 The text of each profile changes too: today each profile says that it runs a simulation and must not contact physical robots. MCP servers that connect agents to robots exist, for example [ROS-MCP-Server](https://github.com/robotmcp/ros-mcp-server) for robots that use the Robot Operating System (ROS). The example does not include such a server.
 
@@ -302,8 +301,8 @@ The agents decide in seconds what to do next. The robots and their controllers k
 
 ## Prerequisites
 
-- CAO from `main`, from 2026-10-23 or later, or the first release after 2.5.4. Install it with `uv tool install git+https://github.com/awslabs/cli-agent-orchestrator.git@main --upgrade`. The managers need two changes that are on `main` but not yet in a release: [#972](https://github.com/awslabs/cli-agent-orchestrator/pull/972) and [#948](https://github.com/awslabs/cli-agent-orchestrator/pull/948). [Architecture overview](#architecture-overview) explains why.
-- **The versions of our runs.** Three of the ten runs in [Results](#results) used CAO 2.5.3 (commit `88f3af0c`): two runs of the demo order, and the run with Copilot CLI. They came before the manager allowlist of this post. The other seven runs used `main` with that allowlist. The six scenario runs used commit `f63fffec` (version string 2.5.4).
+- museloop from `main`, from 2026-10-23 or later, or the first release after 2.5.4. Install it with `uv tool install git+https://github.com/musey168/museloop.git@main --upgrade`. The managers need two changes that are on `main` but not yet in a release: [#972](https://github.com/musey168/museloop/pull/972) and [#948](https://github.com/musey168/museloop/pull/948). [Architecture overview](#architecture-overview) explains why.
+- **The versions of our runs.** Three of the ten runs in [Results](#results) used museloop 2.5.3 (commit `88f3af0c`): two runs of the demo order, and the run with Copilot CLI. They came before the manager allowlist of this post. The other seven runs used `main` with that allowlist. The six scenario runs used commit `f63fffec` (version string 2.5.4).
 - tmux 3.3 or later, and [uv](https://docs.astral.sh/uv/), a Python package manager, on macOS or Linux. Python 3.11 or later.
 - A provider CLI that you have signed in to, for example Claude Code, Copilot CLI, or Kiro CLI. These three enforce the tool allowlist of each agent.
 - No GPU, no display, and no robot hardware. The robot model is an 18 MB download.
@@ -315,21 +314,21 @@ The agents decide in seconds what to do next. The robots and their controllers k
 Clone the repository, install the example, download the robot model, and prepare a run:
 
 ```bash
-git clone https://github.com/awslabs/cli-agent-orchestrator.git
-cd cli-agent-orchestrator
+git clone https://github.com/musey168/museloop.git
+cd museloop
 cd examples/robotics/hierarchical-factory
 uv sync --locked
 uv run --locked python demo.py fetch-robot
-export RUN_DIR=/tmp/cao-factory-demo
+export RUN_DIR=/tmp/museloop-factory-demo
 REQUEST="Make, assemble, and ship 16 units. Start Team A at 2 s and Team B at 8 s. Ship in batches of 2 with the routine spin, turn, run."
 uv run --locked python demo.py prepare --run-dir "$RUN_DIR" --request "$REQUEST" --provider claude_code
 ```
 
-Then continue at [Step 3 of the README](https://github.com/awslabs/cli-agent-orchestrator/blob/main/examples/robotics/hierarchical-factory/README.md#step-3-start-the-mujoco-controller). The README uses three terminals: this one, one for the MuJoCo controller, and one for `cao-server`. It starts the controller, installs one run copy of a profile for each agent, launches the supervisor, and shows what to watch, with the live view. When you finish, follow its [Stop and clean up](https://github.com/awslabs/cli-agent-orchestrator/blob/main/examples/robotics/hierarchical-factory/README.md#stop-and-clean-up) steps. They stop the simulation and the CAO session, and they remove the profiles and the run directory.
+Then continue at [Step 3 of the README](https://github.com/musey168/museloop/blob/main/examples/robotics/hierarchical-factory/README.md#step-3-start-the-mujoco-controller). The README uses three terminals: this one, one for the MuJoCo controller, and one for `museloop-server`. It starts the controller, installs one run copy of a profile for each agent, launches the supervisor, and shows what to watch, with the live view. When you finish, follow its [Stop and clean up](https://github.com/musey168/museloop/blob/main/examples/robotics/hierarchical-factory/README.md#stop-and-clean-up) steps. They stop the simulation and the museloop session, and they remove the profiles and the run directory.
 
 ## Conclusion
 
-To run a line, a team of agents must let the teams work at the same time, keep each manager inside its own team, decide only what can wait some seconds, balance the line from measured state, and fail safe. The hierarchical factory example shows how CAO sets up such a digital team: one supervisor, and one manager for each robot team. It runs on a laptop, with open-source robots in simulation and no robot hardware.
+To run a line, a team of agents must let the teams work at the same time, keep each manager inside its own team, decide only what can wait some seconds, balance the line from measured state, and fail safe. The hierarchical factory example shows how museloop sets up such a digital team: one supervisor, and one manager for each robot team. It runs on a laptop, with open-source robots in simulation and no robot hardware.
 
 To get started:
 
@@ -339,13 +338,13 @@ To get started:
 4. Watch the agents balance the line, and check the result (approximately 6 minutes).
 5. Try a scenario from the README, for example another routine for Team C (approximately 10 minutes).
 
-Try the example, and tell us what you build in [GitHub Discussions](https://github.com/awslabs/cli-agent-orchestrator/discussions).
+Try the example, and tell us what you build in [GitHub Discussions](https://github.com/musey168/museloop/discussions).
 
 For more information:
 
-- [The README of the hierarchical factory example](https://github.com/awslabs/cli-agent-orchestrator/blob/main/examples/robotics/hierarchical-factory/README.md)
-- [Why physical AI needs multi-agent orchestration](https://awslabs.github.io/cli-agent-orchestrator/blog/2026/10/11/physical-ai-needs-orchestration), the first post of this series
-- [`assign`](/docs/patterns/assign), [`send_message`](/docs/patterns/send-message), and [agent profiles](/docs/features/profiles) in the CAO documentation
+- [The README of the hierarchical factory example](https://github.com/musey168/museloop/blob/main/examples/robotics/hierarchical-factory/README.md)
+- [Why physical AI needs multi-agent orchestration](https://musey168.github.io/museloop/blog/2026/10/11/physical-ai-needs-orchestration), the first post of this series
+- [`assign`](/docs/patterns/assign), [`send_message`](/docs/patterns/send-message), and [agent profiles](/docs/features/profiles) in the museloop documentation
 - [Open Duck Mini](https://github.com/apirrone/Open_Duck_Mini) and [the MuJoCo documentation](https://mujoco.readthedocs.io/en/stable/overview.html)
 
 ## About the authors

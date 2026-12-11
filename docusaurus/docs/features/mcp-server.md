@@ -2,116 +2,116 @@
 sidebar_position: 2
 ---
 
-# MCP Servers
+# MCP 服务器
 
-CAO ships two MCP servers for different use cases, plus an MCP Apps surface for host-rendered fleet UI.
+museloop 提供两个 MCP 服务器，用于不同场景，另外还提供一套 MCP Apps 界面，用于宿主渲染的集群 UI。
 
-## Two Servers, Two Roles
+## 两个服务器，两种角色
 
-| Server | Command | Who uses it | Purpose |
+| 服务器 | 命令 | 谁在用 | 用途 |
 |--------|---------|-------------|---------|
-| **cao-mcp-server** | `cao-mcp-server` | Agents **inside** a CAO session | Inter-agent orchestration (`handoff`, `assign`, `send_message`, `memory_store`, `memory_recall`, `memory_forget`, `load_skill`, `workflow_run`, `workflow_resume`, `workflow_return`) |
-| **cao-ops-mcp** | `cao-ops-mcp-server` | A primary agent **outside** CAO | Meta-management (install profiles, launch/monitor/shutdown sessions) |
+| **museloop-mcp-server** | `museloop-mcp-server` | museloop 会话**内部**的智能体 | 智能体间编排（`handoff`、`assign`、`send_message`、`memory_store`、`memory_recall`、`memory_forget`、`load_skill`、`workflow_run`、`workflow_resume`、`workflow_return`） |
+| **museloop-ops-mcp** | `museloop-ops-mcp-server` | museloop **外部**的主智能体 | 元管理（安装 profile、启动/监控/关闭会话） |
 
-### cao-mcp-server (orchestration tools)
+### museloop-mcp-server（编排工具）
 
-This is the MCP server that CAO injects into each agent's session. It provides the orchestration primitives agents use to coordinate.
+这是 museloop 注入到每个智能体会话里的 MCP 服务器。它提供智能体用来互相协同的编排原语。
 
-**Tools exposed:**
+**暴露的工具：**
 
-- `handoff` -- synchronous delegation to a worker
-- `assign` -- asynchronous fire-and-forget delegation
-- `send_message` -- direct inbox delivery to another terminal
-- `delete_terminal` -- clean up a finished worker
-- `memory_store` / `memory_recall` / `memory_forget` -- persistent agent memory
-- `load_skill` -- retrieve a skill's full markdown body at runtime
-- `answer_user_prompt` -- respond to structured prompts (Hermes)
-- `workflow_run` -- start a workflow execution
-- `workflow_resume` -- resume a paused workflow
-- `workflow_return` -- return a result from a workflow step
-- `workflow_cancel` -- cancel a running workflow
-- `emit_ui` -- emit a UI event to connected dashboard clients
-- `find_profiles` -- search available agent profiles
+- `handoff` -- 到 worker 的同步委派
+- `assign` -- 异步、发出即不管的委派
+- `send_message` -- 直接把 inbox 消息投递给另一个终端
+- `delete_terminal` -- 清理已结束的 worker
+- `memory_store` / `memory_recall` / `memory_forget` -- 持久化的智能体记忆
+- `load_skill` -- 运行时取出某个 skill 的完整 markdown 正文
+- `answer_user_prompt` -- 回应结构化提示（Hermes）
+- `workflow_run` -- 启动一次工作流执行
+- `workflow_resume` -- 恢复暂停的工作流
+- `workflow_return` -- 从某个工作流步骤返回结果
+- `workflow_cancel` -- 取消运行中的工作流
+- `emit_ui` -- 向已连接的仪表盘客户端发出 UI 事件
+- `find_profiles` -- 搜索可用的智能体 profile
 
-Agents inside a CAO session receive this server automatically. The server identifies the caller by the `CAO_TERMINAL_ID` environment variable.
+museloop 会话内部的智能体会自动拿到这个服务器。服务器通过 `MUSELOOP_TERMINAL_ID` 环境变量识别调用方。
 
-### cao-ops-mcp (management tools)
+### museloop-ops-mcp（管理工具）
 
-This server lets an external primary agent (running in Claude Code, Claude Desktop, or any MCP client) manage CAO sessions without being inside one.
+这个服务器让外部的主智能体（跑在 Claude Code、Claude Desktop 或任意 MCP 客户端里）不必身处某个会话内部，就能管理 museloop 会话。
 
-**Tools exposed:**
+**暴露的工具：**
 
-- `list_profiles` -- browse available agent profiles
-- `get_profile_details` -- inspect a profile's full prompt and metadata
-- `install_profile` -- install a profile for a target provider
-- `launch_session` -- start a new CAO session
-- `send_session_message` -- deliver a prompt to a running terminal
-- `get_terminal_status` -- poll a worker until it finishes
-- `get_terminal_output` -- read a worker's result
-- `get_session_info` / `list_sessions` -- monitor progress
-- `shutdown_session` -- clean up when done
+- `list_profiles` -- 浏览可用的智能体 profile
+- `get_profile_details` -- 查看某个 profile 的完整提示和元数据
+- `install_profile` -- 为目标 provider 安装 profile
+- `launch_session` -- 启动一个新的 museloop 会话
+- `send_session_message` -- 向运行中的终端投递提示
+- `get_terminal_status` -- 轮询 worker 直到它结束
+- `get_terminal_output` -- 读取 worker 的结果
+- `get_session_info` / `list_sessions` -- 监控进度
+- `shutdown_session` -- 做完后清理
 
-**Setup** -- add to your primary agent's MCP configuration (requires `cao-server` running at `localhost:9889`).
+**配置** -- 加到主智能体的 MCP 配置里（要求 `museloop-server` 运行在 `localhost:9889`）。
 
-For Claude Code (`.mcp.json`):
+Claude Code 用（`.mcp.json`）：
 ```json
 {
   "mcpServers": {
-    "cao-ops-mcp": {
+    "museloop-ops-mcp": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/awslabs/cli-agent-orchestrator.git@main", "cao-ops-mcp-server"]
+      "args": ["--from", "git+https://github.com/musey168/museloop.git@main", "museloop-ops-mcp-server"]
     }
   }
 }
 ```
 
-For other MCP clients, use the equivalent stdio command:
+其他 MCP 客户端用等价的 stdio 命令：
 ```
-uvx --from git+https://github.com/awslabs/cli-agent-orchestrator.git@main cao-ops-mcp-server
+uvx --from git+https://github.com/musey168/museloop.git@main museloop-ops-mcp-server
 ```
 
-**Typical workflow:**
+**典型工作流：**
 
 ```
 list_profiles → install_profile → launch_session → send_session_message
 → get_terminal_status → get_terminal_output → shutdown_session
 ```
 
-## MCP Apps -- Host-Rendered Fleet UI
+## MCP Apps -- 宿主渲染的集群 UI
 
-Beyond the browser dashboard, CAO can render its fleet UI **inside any MCP App-capable host** (Claude Desktop, VS Code GitHub Copilot, ChatGPT, Goose, Postman, etc.) using the MCP Apps extension (SEP-1865).
+除了浏览器仪表盘，museloop 还能借助 MCP Apps 扩展（SEP-1865）把它的集群 UI 渲染在**任何支持 MCP App 的宿主内部**（Claude Desktop、VS Code GitHub Copilot、ChatGPT、Goose、Postman 等）。
 
-### Views
+### 视图
 
-| Surface | URI | Description |
+| 界面 | URI | 说明 |
 |---------|-----|-------------|
-| Dashboard | `ui://cao/dashboard` | Sessions, terminals, provider status, fleet overview |
-| Agent detail | `ui://cao/agent` | One terminal: status, output tail, inbox depth, sub-agents |
-| Event stream | `ui://cao/event-stream` | Compact governance ticker of normalized fleet events |
-| Topology widget | `cao://widget/topology` | Vanilla-JS live event view (build-free fallback) |
+| 仪表盘 | `ui://museloop/dashboard` | 会话、终端、provider 状态、集群总览 |
+| 智能体详情 | `ui://museloop/agent` | 单个终端：状态、输出尾部、inbox 深度、子智能体 |
+| 事件流 | `ui://museloop/event-stream` | 归一化的集群事件组成的紧凑治理滚动条 |
+| 拓扑组件 | `museloop://widget/topology` | 原生 JS 的实时事件视图（免构建兜底） |
 
-### Enabling MCP Apps
+### 启用 MCP Apps
 
-MCP Apps is **default-off** and behavior-preserving. Enable it:
+MCP Apps **默认关闭**，且不改变行为。开启它：
 
 ```bash
-export CAO_MCP_APPS_ENABLED=true
-cao-server                  # REST + SSE /events on :9889
-cao-mcp-server              # registers MCP App tools/resources for your host
+export MUSELOOP_MCP_APPS_ENABLED=true
+museloop-server                  # :9889 上的 REST + SSE /events
+museloop-mcp-server              # 为你的宿主注册 MCP App 工具/资源
 ```
 
-Or persist in settings.json:
+或持久化到 settings.json：
 ```bash
-cao config set apps.enabled true
+museloop config set apps.enabled true
 ```
 
-### MCP App Tools
+### MCP App 工具
 
-- `render_dashboard` / `render_agent_view` -- return snapshot HTML the host renders
-- `cao_fetch_history` -- replay normalized events from the ring buffer
-- `subscribe_events` -- returns the live SSE endpoint descriptor
-- `submit_command` -- single mutation choke point (classifies, scope-checks, routes)
+- `render_dashboard` / `render_agent_view` -- 返回供宿主渲染的快照 HTML
+- `museloop_fetch_history` -- 从环形缓冲区重放归一化事件
+- `subscribe_events` -- 返回实时 SSE 端点描述符
+- `submit_command` -- 唯一的变更收口点（归类、校验作用域、路由）
 
-### Security
+### 安全
 
-Optional OAuth 2.1 scopes (`cao:read` / `cao:write` / `cao:admin`) gate mutations when an IdP is configured. Without auth, the surface is localhost-only by default.
+配置了 IdP 时，可选的 OAuth 2.1 作用域（`museloop:read` / `museloop:write` / `museloop:admin`）管控变更操作。没有认证时，该界面默认仅限 localhost。

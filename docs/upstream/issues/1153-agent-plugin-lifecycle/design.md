@@ -1,6 +1,6 @@
-# Design Document: `cao-agent-plugin-lifecycle`
+# Design Document: `museloop-agent-plugin-lifecycle`
 
-> **Issue of record:** [#1153](https://github.com/awslabs/cli-agent-orchestrator/issues/1153) · **Parent tracker:** [#1154](https://github.com/awslabs/cli-agent-orchestrator/issues/1154) · **Sibling:** [#1152](https://github.com/awslabs/cli-agent-orchestrator/issues/1152)
+> **Issue of record:** [#1153](https://github.com/musey168/museloop/issues/1153) · **Parent tracker:** [#1154](https://github.com/musey168/museloop/issues/1154) · **Sibling:** [#1152](https://github.com/musey168/museloop/issues/1152)
 > **Requirements:** [`requirements.md`](requirements.md) — cited as `Requirement N.M`, matching the convention #573's test suite uses.
 > **Factual authority:** `research.md`. Provenance rows `P-1`…`P-78` live in `requirements.md`.
 > **Reviewed:** `review-1.md` — all six blocking and fifteen non-blocking findings applied. Later rounds are recorded in `review-2.md`, `review-6.md` and the working status file, all outside the pull request; review 6's one blocking finding, **R6-B-1**, is applied.
@@ -10,13 +10,13 @@
 
 Two new skills and one package that ships them. A post about building it is **deferred out of this pull request** (**OQ-8**–**OQ-10**, **OQ-14**).
 
-`cao-agent-plugin-creator` takes a contributor from an empty directory to an Agent Plugins 1.0.0 package that CAO's own validator calls loadable. `cao-agent-plugin-audit` mechanically checks an existing package against the vendored schemas **and** against three Agent Skills limits that nothing CAO ships enforces. The `Dogfood_Package` ships both, is built by CAO's builder, and is **audited by a skill it carries**.
+`museloop-agent-plugin-creator` takes a contributor from an empty directory to an Agent Plugins 1.0.0 package that museloop's own validator calls loadable. `museloop-agent-plugin-audit` mechanically checks an existing package against the vendored schemas **and** against three Agent Skills limits that nothing museloop ships enforces. The `Dogfood_Package` ships both, is built by museloop's builder, and is **audited by a skill it carries**.
 
 The design problem is not the skill text. It is four constraints that each invalidate an obvious approach:
 
 1. **The authoring half is contested.** D4 decided against it (`P-1`). The auditing half survives D4's premise, but only in a narrowed form (below).
-2. **The validator CAO ships does less than it appears to.** `cao plugin validate` checks a skill only for non-blank `name`/`description` and folder-equals-`name` (`P-4`). The name regex, the 1024-character description limit and the 500-line body limit are enforced nowhere that ships with CAO (`P-5`, `P-7`). An audit skill that merely wraps `cao plugin validate` would add nothing.
-3. **Two gates are vacuous unless handled.** `cao plugin validate` exits 1 when `CAO_AGENT_PLUGINS_ENABLED` is unset, emitting the refusal text and **no JSON** (`P-28`) — so exit status alone cannot distinguish a missing variable from a real finding, and the discriminator has to be "stdout parses as JSON" (Requirement 4.8). And the harness-oss validator, which the charter assumed was a gate, hard-codes its own root and ignores argv (`P-8`).
+2. **The validator museloop ships does less than it appears to.** `museloop plugin validate` checks a skill only for non-blank `name`/`description` and folder-equals-`name` (`P-4`). The name regex, the 1024-character description limit and the 500-line body limit are enforced nowhere that ships with museloop (`P-5`, `P-7`). An audit skill that merely wraps `museloop plugin validate` would add nothing.
+3. **Two gates are vacuous unless handled.** `museloop plugin validate` exits 1 when `MUSELOOP_AGENT_PLUGINS_ENABLED` is unset, emitting the refusal text and **no JSON** (`P-28`) — so exit status alone cannot distinguish a missing variable from a real finding, and the discriminator has to be "stdout parses as JSON" (Requirement 4.8). And the harness-oss validator, which the charter assumed was a gate, hard-codes its own root and ignores argv (`P-8`).
 4. **The first gate depends on the hole the feature exists to fill.** The only script that checks the three limits is `validate_skills.py` inside a non-repo-tracked installed skill of unknown provenance (`P-11`, `P-14`). `review-1.md` **F-3** caught the resulting contradiction: Requirement 6 calls the source skills "design input only" while the ladder ran their script. Resolved by **OQ-4**: the limits stay **measurable directly**, and gate 1 is the `Audit_Skill`'s own bundled validator, so the bootstrap framing is retired (Requirement 11.9).
 
 ## Goals
@@ -32,26 +32,26 @@ The design problem is not the skill text. It is four constraints that each inval
 - Generalising the harness-oss validator (`P-8`). Requirement 13.3.
 - Implementing #573's **M4** rename (`P-40`). Requirement 13.4.
 - Resolving #573's **M1** disagreement (`P-51`). Requirement 13.5.
-- Retiring, renaming or editing the installed `cao-skill-creator` / `cao-skill-audit` (`P-11`). Requirement 6.4.
+- Retiring, renaming or editing the installed `museloop-skill-creator` / `museloop-skill-audit` (`P-11`). Requirement 6.4.
 - Any commit or push **in the specification phase**, and **any push at all**. **OQ-16** is decided: the implementation phase commits, signed, and never pushes; the push and the draft pull request are the supervisor's after the user's approval.
 
 ## Terminology
 
-**Never write an unqualified "plugin."** CAO has two unrelated systems sharing the word (`research.md:22-42`), and `review-1.md` **N-11** found this document breaking its own rule twice. Both occurrences are fixed in this revision.
+**Never write an unqualified "plugin."** museloop has two unrelated systems sharing the word (`research.md:22-42`), and `review-1.md` **N-11** found this document breaking its own rule twice. Both occurrences are fixed in this revision.
 
-| Term | Means | CAO code | Docs |
+| Term | Means | museloop code | Docs |
 |---|---|---|---|
-| **Agent Plugin** | A portable directory of skills, optionally with MCP servers, conforming to Agent Plugins 1.0.0 | `src/cli_agent_orchestrator/agent_plugins/`, `scripts/build_agent_plugin.py`, `agent-plugin/` | `docs/agent-plugins.md` |
-| **event plugin** | A Python package running inside `cao-server`, reacting to lifecycle events | `src/cli_agent_orchestrator/plugins/` | `docs/plugins.md` |
-| **Agent Skill** | A `SKILL.md` directory, the unit both new skills operate on | `skills/`, `src/cli_agent_orchestrator/skills/` | `docs/skills.md` |
+| **Agent Plugin** | A portable directory of skills, optionally with MCP servers, conforming to Agent Plugins 1.0.0 | `src/museloop/agent_plugins/`, `scripts/build_agent_plugin.py`, `agent-plugin/` | `docs/agent-plugins.md` |
+| **event plugin** | A Python package running inside `museloop-server`, reacting to lifecycle events | `src/museloop/plugins/` | `docs/plugins.md` |
+| **Agent Skill** | A `SKILL.md` directory, the unit both new skills operate on | `skills/`, `src/museloop/skills/` | `docs/skills.md` |
 
 ## Relationship to #573
 
 | Decision | Status | Effect |
 |---|---|---|
-| **D4** — a CAO agent-plugin authoring skill is out of scope (`P-1`) | **Recorded against this feature**, three times | Gates the **merge**, not the work. **OQ-1b**; Requirement 14 |
-| **M1** — the CLI verb | Repository disagrees with itself (`P-51`) | This design uses `cao plugin validate` because that is what runs today (`P-29`), while declining to assert M1 is settled. Requirement 10.6 |
-| **M2 / M4** — extension namespace and skill rename (`P-40`) | Open | The new skills name `cao-plugin` currently (**OQ-3**), and the package name may pre-empt the namespace (**OQ-12**) |
+| **D4** — a museloop agent-plugin authoring skill is out of scope (`P-1`) | **Recorded against this feature**, three times | Gates the **merge**, not the work. **OQ-1b**; Requirement 14 |
+| **M1** — the CLI verb | Repository disagrees with itself (`P-51`) | This design uses `museloop plugin validate` because that is what runs today (`P-29`), while declining to assert M1 is settled. Requirement 10.6 |
+| **M2 / M4** — extension namespace and skill rename (`P-40`) | Open | The new skills name `museloop-plugin` currently (**OQ-3**), and the package name may pre-empt the namespace (**OQ-12**) |
 
 **D4 is confronted in `requirements.md`**, on exactly two grounds (Requirement 14.5). Both were revised after review:
 
@@ -64,24 +64,24 @@ The design problem is not the skill text. It is four constraints that each inval
 flowchart TB
     subgraph authoring["Authoring (contested by D4)"]
         direction TB
-        CS["cao-agent-plugin-creator"]
+        CS["museloop-agent-plugin-creator"]
         CS -->|"writes"| PKG["Candidate Agent Plugin<br/>plugin.json + skills/ + optional mcp.json"]
     end
 
     subgraph auditing["Auditing (narrowed gap survives D4)"]
         direction TB
-        AS["cao-agent-plugin-audit"]
+        AS["museloop-agent-plugin-audit"]
         PKG -->|"read by"| AS
         AS -->|"findings by severity"| REP["Audit report"]
     end
 
-    CAOV["cao plugin validate<br/>(gated: CAO_AGENT_PLUGINS_ENABLED)"]
+    MUSELOOPV["museloop plugin validate<br/>(gated: MUSELOOP_AGENT_PLUGINS_ENABLED)"]
     LIM["Three limits:<br/>name regex, desc 1024, body 500"]
     CHK["D4 skill's validation-checklist.md<br/>30 human checkboxes"]
 
-    PKG -->|"manifest vs vendored schema;<br/>skill = non-blank name/desc + folder==name"| CAOV
+    PKG -->|"manifest vs vendored schema;<br/>skill = non-blank name/desc + folder==name"| MUSELOOPV
     AS -->|"MECHANICALLY checks"| LIM
-    CAOV -.->|"does NOT check"| LIM
+    MUSELOOPV -.->|"does NOT check"| LIM
     CHK -.->|"covers naming MANUALLY;<br/>silent on 1024 and 500"| LIM
 
     style LIM stroke-dasharray: 5 5
@@ -96,9 +96,9 @@ The builder raises a build error for a skill it cannot find at the canonical sou
 
 ```mermaid
 flowchart LR
-    A["skills/cao-agent-plugin-creator/<br/>skills/cao-agent-plugin-audit/<br/>(canonical source)"]
+    A["skills/museloop-agent-plugin-creator/<br/>skills/museloop-agent-plugin-audit/<br/>(canonical source)"]
     B["SHIPPED_SKILLS<br/>scripts/sync_skills.py"]
-    C["src/cli_agent_orchestrator/skills/<br/>(generated mirror, git-tracked)"]
+    C["src/museloop/skills/<br/>(generated mirror, git-tracked)"]
     D["PackageConfig<br/>scripts/build_agent_plugin.py"]
     E["agent-plugin/&lt;pkg&gt;/skills/<br/>(committed byte copies)"]
     F["CODEBASE.md agent-plugin row"]
@@ -120,20 +120,20 @@ Enumerating this properly matters, because an earlier revision derived its searc
 
 | Class | Surfaces | Example |
 |---|---|---|
-| **(a) Acquired by installing or upgrading CAO** | `SHIPPED_SKILLS`; the tracked wheel mirror; `seed_default_skills` / `SKILL_RENAMES` in `init.py` | Any of the 14 shipped skills |
-| **(b) Acquired by installing something else** | A `PackageConfig` allowlist and its committed package copies, via `cao plugin add`; `cao skills add` against a `skills/` directory; plugin projection into the store as a managed symlink | `revive-oss-pr`'s skill, symlinked into the store (`P-54`) |
+| **(a) Acquired by installing or upgrading museloop** | `SHIPPED_SKILLS`; the tracked wheel mirror; `seed_default_skills` / `SKILL_RENAMES` in `init.py` | Any of the 14 shipped skills |
+| **(b) Acquired by installing something else** | A `PackageConfig` allowlist and its committed package copies, via `museloop plugin add`; `museloop skills add` against a `skills/` directory; plugin projection into the store as a managed symlink | `revive-oss-pr`'s skill, symlinked into the store (`P-54`) |
 | **(c) Exercised but never acquired** | A test or fixture path loads or delivers the skill and no user obtains it | **#573 Requirement 23.5** requires the installer deliver the canonical example's skill to at least one provider (`P-60`) |
 
-Class (c) is why "CAO ships it to nobody" is the wrong sentence: class (c) makes "CAO can deliver this skill" true while leaving "no installation acquires it" true as well. Collapsing (b) and (c) is how a claim about what CAO ships gets falsified by a test.
+Class (c) is why "museloop ships it to nobody" is the wrong sentence: class (c) makes "museloop can deliver this skill" true while leaving "no installation acquires it" true as well. Collapsing (b) and (c) is how a claim about what museloop ships gets falsified by a test.
 
-**And one qualifier that belongs here rather than buried:** `migrate-agent-plugin` is class (b) as well as class (c), because CAO's installer **projects** it into the store and skill catalog (`P-59`). A user following D4's documented route obtains it via `cao plugin add`. The absence of an activation contest holds only for a **default** install — which is exactly why Requirement 3.8's boundary is precautionary rather than unnecessary.
+**And one qualifier that belongs here rather than buried:** `migrate-agent-plugin` is class (b) as well as class (c), because museloop's installer **projects** it into the store and skill catalog (`P-59`). A user following D4's documented route obtains it via `museloop plugin add`. The absence of an activation contest holds only for a **default** install — which is exactly why Requirement 3.8's boundary is precautionary rather than unnecessary.
 
 ## Components and Interfaces
 
-### 1. `Creator_Skill` — `skills/cao-agent-plugin-creator/`
+### 1. `Creator_Skill` — `skills/museloop-agent-plugin-creator/`
 
 ```text
-skills/cao-agent-plugin-creator/
+skills/museloop-agent-plugin-creator/
 ├── SKILL.md            # ≤1024-char description, ≤500-line body
 └── evals/evals.json    # object shape; ≥5 should-trigger, ≥5 should-not-trigger
 ```
@@ -142,11 +142,11 @@ A `references/` directory is **OQ-13**; optional here, recommended for the audit
 
 The body states the manifest contract from the vendored schema (`P-23`, `P-24`, `P-25`), and where it tells the reader to validate, it states the gate precondition including that the value is stripped and lowercased (`P-27`) and that an unset gate emits no JSON (`P-28`).
 
-### 2. `Audit_Skill` — `skills/cao-agent-plugin-audit/`
+### 2. `Audit_Skill` — `skills/museloop-agent-plugin-audit/`
 
 The audit's value is a **mechanical** superset relation. The table below is the one the skill body leads with, and it now carries a third column added after review:
 
-| Check | `cao plugin validate` | D4 skill's checklist | `Audit_Skill` |
+| Check | `museloop plugin validate` | D4 skill's checklist | `Audit_Skill` |
 |---|---|---|---|
 | Manifest against vendored schema | yes (`P-23`) | manually (`P-58`) | reports it |
 | Skill `name`/`description` non-blank | yes (`P-4`) | partly (`P-58`) | yes |
@@ -156,29 +156,29 @@ The audit's value is a **mechanical** superset relation. The table below is the 
 | Body ≤ **500** lines | **no** (`P-5`) | **not mentioned** (`P-58`) | **yes, mechanically** |
 | Invalid skill skipped, not fatal | yes (`P-4`) | `:25` notes independence | reports the distinction |
 
-Two honesty constraints are structural. Whether `cao plugin validate` **admits** an over-limit skill was inferred until T3 ran; **T3 observed it for the two length limits** (`P-6`), and the name regex and 64-character bound stay inferred, so Requirement 2.7 allows citing T3 for the first two and requires "inferred" for the others. And Requirement 2.11 forbids claiming no prior art audits an Agent Plugin, because the checklist does — by hand.
+Two honesty constraints are structural. Whether `museloop plugin validate` **admits** an over-limit skill was inferred until T3 ran; **T3 observed it for the two length limits** (`P-6`), and the name regex and 64-character bound stay inferred, so Requirement 2.7 allows citing T3 for the first two and requires "inferred" for the others. And Requirement 2.11 forbids claiming no prior art audits an Agent Plugin, because the checklist does — by hand.
 
 ### 3. The bundled validator — **decided, OQ-4: option C**
 
 | Option | Dependency | Checks the three limits? | Cost |
 |---|---|---|---|
-| **A.** Wrap `cao plugin validate --json` | A CAO install **and** a truthy `CAO_AGENT_PLUGINS_ENABLED` (`P-27`, `P-28`) | **No** (`P-5`) — defeats the skill's purpose | Lowest |
-| **B.** Bundle a script pinned to the `PIN.json` hashes | Python plus one PEP 723 dependency; no CAO surface, no network (`P-26`) | **Yes** | A second validator to keep in step with the pin |
+| **A.** Wrap `museloop plugin validate --json` | A museloop install **and** a truthy `MUSELOOP_AGENT_PLUGINS_ENABLED` (`P-27`, `P-28`) | **No** (`P-5`) — defeats the skill's purpose | Lowest |
+| **B.** Bundle a script pinned to the `PIN.json` hashes | Python plus one PEP 723 dependency; no museloop surface, no network (`P-26`) | **Yes** | A second validator to keep in step with the pin |
 | **C.** Both, reported separately | Union | Yes | Highest |
 
-**Decided: C** (the user, 2026-10-30). A alone cannot satisfy Requirement 2.4. B alone discards CAO's own conformance verdict. Reporting separately keeps the two non-zero exits distinguishable, which Requirement 4.8 now demands **mechanically** — the discriminator is whether stdout parses as JSON, because the exit status is 1 in both cases.
+**Decided: C** (the user, 2026-10-30). A alone cannot satisfy Requirement 2.4. B alone discards museloop's own conformance verdict. Reporting separately keeps the two non-zero exits distinguishable, which Requirement 4.8 now demands **mechanically** — the discriminator is whether stdout parses as JSON, because the exit status is 1 in both cases.
 
 Option B also **replaces the bootstrap gate** (Requirement 4.9, 11.9). This is the resolution of the `F-3` contradiction: once a repo-tracked script checks the limits, the ladder no longer depends on a script of unknown provenance sitting on one machine.
 
-**Bundled schema copies, called out so they are not mistaken for drift** (`P-74`). The validator ships its own byte-identical copy of the vendored schemas at `skills/cao-agent-plugin-audit/schemas/1.0.0/`, and refuses to run (exit 2) if a copy does not hash to its embedded pin, or if a CAO `PIN.json` it finds above itself disagrees. So the bytes in `src/cli_agent_orchestrator/schemas/agent_plugins/1.0.0/` now have **further copies**: in `skills/`, in T4's wheel mirror under `src/cli_agent_orchestrator/skills/cao-agent-plugin-audit/schemas/`, and in T5's package under `agent-plugin/cao-agent-plugin-lifecycle/skills/cao-agent-plugin-audit/schemas/`. Each is checked against the pin at run time, and none is the authority; the vendored copy and `PIN.json` remain the authority (Requirement 9.8). A schema re-vendor must re-bundle the skill's copy too, or the validator refuses to run, which is the intended failure.
+**Bundled schema copies, called out so they are not mistaken for drift** (`P-74`). The validator ships its own byte-identical copy of the vendored schemas at `skills/museloop-agent-plugin-audit/schemas/1.0.0/`, and refuses to run (exit 2) if a copy does not hash to its embedded pin, or if a museloop `PIN.json` it finds above itself disagrees. So the bytes in `src/museloop/schemas/agent_plugins/1.0.0/` now have **further copies**: in `skills/`, in T4's wheel mirror under `src/museloop/skills/museloop-agent-plugin-audit/schemas/`, and in T5's package under `agent-plugin/museloop-agent-plugin-lifecycle/skills/museloop-agent-plugin-audit/schemas/`. Each is checked against the pin at run time, and none is the authority; the vendored copy and `PIN.json` remain the authority (Requirement 9.8). A schema re-vendor must re-bundle the skill's copy too, or the validator refuses to run, which is the intended failure.
 
-**Exit status versus CAO's** (`P-76`). The validator exits 1 for any finding, including one CAO rates WARNING. So on an unknown top-level key it exits 1 where `cao plugin validate` exits 0. That is the exit contract, not a disagreement about the finding.
+**Exit status versus museloop's** (`P-76`). The validator exits 1 for any finding, including one museloop rates WARNING. So on an unknown top-level key it exits 1 where `museloop plugin validate` exits 0. That is the exit contract, not a disagreement about the finding.
 
 Two constraints follow from observed defects in the source skills: the PEP 723 block must declare only what the script imports (`P-37`), and it must not reference an artifact it does not create (`P-56`).
 
 ### 4. `Dogfood_Package` — placement **OQ-7**, name **OQ-12**
 
-| | **A. Third `PackageConfig`** (recommended) | **B. Extend `cao-contributor`** | **C. `harness-oss`** (rejected) |
+| | **A. Third `PackageConfig`** (recommended) | **B. Extend `museloop-contributor`** | **C. `harness-oss`** (rejected) |
 |---|---|---|---|
 | Builder change | New `PackageConfig` appended to `PACKAGES` (`P-15`) | One allowlist line | None available |
 | Conflict with in-flight work | None | ~~Collided with open PR #1121~~ — **resolved: #1121 is merged as `00611d11`** (`P-21`) | None |
@@ -186,19 +186,19 @@ Two constraints follow from observed defects in the source skills: the PEP 723 b
 | `test_packages.py` | **Must** be extended at every site that names exactly two packages, not only the install test (`P-63`, `P-69`; Requirement 8.11) | Already covered | n/a |
 | Inside this feature's gates | Yes | Yes | **No** |
 | Can be validated there | Yes | Yes | **No** (`P-8`) |
-| Remote posture | `origin` plauzy, `upstream` awslabs | same | `origin` only, **no `upstream`** |
-| In a PR to awslabs? | Yes | Yes | **No** |
+| Remote posture | `origin` plauzy, `upstream` musey168 | same | `origin` only, **no `upstream`** |
+| In a PR to musey168? | Yes | Yes | **No** |
 | Narrative | **Strongest**: the package is the deliverable, audited by the skills it ships | Weaker | n/a |
 
-**Decided: A, a third `PackageConfig` named `cao-agent-plugin-lifecycle`** (**OQ-7**, **OQ-12**). B's live-conflict cost is **gone** — #1121 merged as `00611d11` — so the decision now rests only on the narrative ground: the package is the deliverable, and its name matches this specification's directory and issue #1153, so package, spec and issue share one string. The removed cost is recorded rather than erased, so the decision's reasoning stays legible to anyone who reads an earlier revision.
+**Decided: A, a third `PackageConfig` named `museloop-agent-plugin-lifecycle`** (**OQ-7**, **OQ-12**). B's live-conflict cost is **gone** — #1121 merged as `00611d11` — so the decision now rests only on the narrative ground: the package is the deliverable, and its name matches this specification's directory and issue #1153, so package, spec and issue share one string. The removed cost is recorded rather than erased, so the decision's reasoning stays legible to anyone who reads an earlier revision.
 
-**Build procedure and CI claim, from the release-path findings.** Build the new package once, in-process, at the held pin: `build_package(config, committed_package_version(), PACKAGES_DIR)`, then `make check-agent-plugin`. **Never `make agent-plugin`**, which rebuilds every package at `pyproject.toml`'s version and moves the pin. The trap is that `committed_package_version()` reads every entry in `PACKAGES`, so once the third config is appended and before its directory exists it returns **`None`**, and the `--check` fallback then reports every package as `CONTENT DIFFERS` (`P-68`). Take the version before appending, or from the two existing manifests, and assert it is `2.5.3` (Requirement 8.13). In CI the package is **gated by `make check-agent-plugin`** and is **not dogfooded**: the `agent-plugins-dogfood` job reaches only `agent-plugin/cao` through `run.sh` (`P-67`; Requirement 8.12). The release job, `--require-bounded-client` and `--require-current-pin` need no change for a third package (`P-70`).
+**Build procedure and CI claim, from the release-path findings.** Build the new package once, in-process, at the held pin: `build_package(config, committed_package_version(), PACKAGES_DIR)`, then `make check-agent-plugin`. **Never `make agent-plugin`**, which rebuilds every package at `pyproject.toml`'s version and moves the pin. The trap is that `committed_package_version()` reads every entry in `PACKAGES`, so once the third config is appended and before its directory exists it returns **`None`**, and the `--check` fallback then reports every package as `CONTENT DIFFERS` (`P-68`). Take the version before appending, or from the two existing manifests, and assert it is `2.5.3` (Requirement 8.13). In CI the package is **gated by `make check-agent-plugin`** and is **not dogfooded**: the `agent-plugins-dogfood` job reaches only `agent-plugin/museloop` through `run.sh` (`P-67`; Requirement 8.12). The release job, `--require-bounded-client` and `--require-current-pin` need no change for a third package (`P-70`).
 
 **One claim corrected after review.** An earlier revision said the package is "produced by the skills it carries". It is not — it is produced by `build_agent_plugin.py` (Requirement 8.1). `review-1.md` **F-5** caught the overclaim. The defensible version is **audited by** a skill it carries, which Requirement 8.10 now mandates as an actual task step rather than a description.
 
 **And the consequence, recorded rather than left implicit:** only the audit half is dogfooded **within this pull request's own artifacts**. `Audit_Skill` runs against the package in T6; `Creator_Skill` is **not dogfooded on an external package, by decision**: **OQ-17** is dropped (the user, 2026-11-02; Requirement 15), and no external work is planned. The charter's second goal names both, so the deviation stands — stated in full in `requirements.md`'s "Charter deviation: only the audit half is dogfooded (OQ-17 dropped)", together with the two papering-over routes that were available and rejected. `review-2.md` confirms that rejecting "guided by" was right, because no task makes it true; the same reasoning is why no task was invented to manufacture the creator half.
 
-**C is rejected**, carrying the conventions-recon trade-offs verbatim: outside every gate in the ladder, no `upstream` remote, and a pull request to awslabs would not contain the dogfood artifact at all. Plus its validator **cannot validate a CAO package** (`P-8`) — run from the CAO worktree with `agent-plugin/cao` as an argument, it still reported harness-oss's own package and exited 0.
+**C is rejected**, carrying the conventions-recon trade-offs verbatim: outside every gate in the ladder, no `upstream` remote, and a pull request to musey168 would not contain the dogfood artifact at all. Plus its validator **cannot validate a museloop package** (`P-8`) — run from the museloop worktree with `agent-plugin/museloop` as an argument, it still reported harness-oss's own package and exited 0.
 
 ### 5. `Blog_Post`
 
@@ -214,19 +214,19 @@ Three settings in `docusaurus.config.ts:64-66` throw (`P-42`): `onInlineAuthors`
 
 The two new skills are distinguishable from the event-plugin skill and the migration skill **by vocabulary**, which is what a criterion can check. This property is deliberately *not* worded as an activation property: no provider-level activation test exists (`P-36`), so an activation claim would be unfalsifiable here.
 
-Two refinements after review. The bigram "agent plugin" is **not** safe distinguishing vocabulary — `cao-plugin`'s description contains both tokens, via "CLI Agent Orchestrator" (`P-39`), and the heuristic stems tokens. Requirement 3.2 therefore names `plugin.json`, `mcp.json` and `manifest`. And Requirement 3.10 records that the `migrate-agent-plugin` boundary **cannot be gate-checked at all**, because the heuristic ranks a skill only against the skills present in the scanned directory and a `test/` fixture is never in `skills/`.
+Two refinements after review. The bigram "agent plugin" is **not** safe distinguishing vocabulary — `museloop-plugin`'s description contains both tokens, via "museloop" (`P-39`), and the heuristic stems tokens. Requirement 3.2 therefore names `plugin.json`, `mcp.json` and `manifest`. And Requirement 3.10 records that the `migrate-agent-plugin` boundary **cannot be gate-checked at all**, because the heuristic ranks a skill only against the skills present in the scanned directory and a `test/` fixture is never in `skills/`.
 
 **Validates: Requirements 3.1, 3.2, 3.3, 3.4, 3.5, 3.7, 3.8, 3.9, 3.10**
 
 ### P2 — Audit rule superset
 
-Every rule `Audit_Skill` checks includes the three limits CAO's loader omits, **mechanically**. If this fails, the audit adds nothing over the existing gate and the feature's justification disappears.
+Every rule `Audit_Skill` checks includes the three limits museloop's loader omits, **mechanically**. If this fails, the audit adds nothing over the existing gate and the feature's justification disappears.
 
 **Validates: Requirements 1.4, 2.3, 2.4, 2.5, 2.11**
 
 ### P3 — Mirror parity
 
-`skills/<name>/` and `src/cli_agent_orchestrator/skills/<name>/` agree for every `SHIPPED_SKILLS` entry (`P-19`, `P-31`). Checked with a filesystem command, not `git ls-files`, because the mirror is unstaged until its task commits, and every check runs before that commit (**OQ-16** decided; Requirement 7.8).
+`skills/<name>/` and `src/museloop/skills/<name>/` agree for every `SHIPPED_SKILLS` entry (`P-19`, `P-31`). Checked with a filesystem command, not `git ls-files`, because the mirror is unstaged until its task commits, and every check runs before that commit (**OQ-16** decided; Requirement 7.8).
 
 **Validates: Requirements 7.1, 7.2, 7.3, 7.4, 7.8**
 
@@ -244,7 +244,7 @@ No gate can pass or fail for a reason unrelated to what it claims to measure. Th
 
 ### P6 — Claim honesty
 
-No document produced by this feature asserts more than its evidence supports. Named cases: CAO's handling of an over-limit **name** is inferred, while its admission of an over-length description or body is observed (`P-6`, T3); CAO's treatment of an unknown manifest key depends on where it sits (`P-72`); trigger-eval scores measure a keyword heuristic in a named directory (`P-36`); the Docusaurus build was not run locally and is enforced only in CI (`P-47`, `P-62`); the sibling builder flags were read, not run (`P-30b`); and front matter is four keys in five of six posts, not all six (`P-46`).
+No document produced by this feature asserts more than its evidence supports. Named cases: museloop's handling of an over-limit **name** is inferred, while its admission of an over-length description or body is observed (`P-6`, T3); museloop's treatment of an unknown manifest key depends on where it sits (`P-72`); trigger-eval scores measure a keyword heuristic in a named directory (`P-36`); the Docusaurus build was not run locally and is enforced only in CI (`P-47`, `P-62`); the sibling builder flags were read, not run (`P-30b`); and front matter is four keys in five of six posts, not all six (`P-46`).
 
 **Validates: Requirements 2.7, 3.6, 5.5, 5.7, 5.8, 10.8, 11.1, 11.7, 11.8, 12.2, 12.8**
 
@@ -273,11 +273,11 @@ The specification reaches a correct outcome under all three resolutions of **OQ-
 | 2 | Mirror drift | `uv run python scripts/sync_skills.py --check` | **0** — "OK: 14 shipped skills are in sync." (`P-31`) | `SHIPPED_SKILLS` edited without regenerating the mirror |
 | 3 | Schema pin | `uv run python scripts/vendor_agent_plugins_schemas.py --check` | **0** — "OK (local): 2 vendored Agent Plugins 1.0.0 schemas match PIN.json" (`research.md:188`) | Vendored bytes drifting from `PIN.json` |
 | 4 | Package drift + conformance | `uv run python scripts/build_agent_plugin.py --check` | **0** (`P-30a`) | A stale committed skill copy; allowlist ≠ discovered skills; a package not loadable |
-| 5 | Validate each package | `CAO_AGENT_PLUGINS_ENABLED=1 uv run cao plugin validate ./agent-plugin/<pkg>` | **0** (`P-29`) | A manifest or skill defect in the package as committed |
-| 5b | **Negative control** | `CAO_AGENT_PLUGINS_ENABLED=1 uv run cao plugin validate ./test/agent_plugins/fixtures/corpus/manifest-missing-name` | **1** — FATAL `manifest.invalid` (`P-29`) | Gate 5 having become incapable of failing |
-| 5c | **Gate-off demonstration** | `env -u CAO_AGENT_PLUGINS_ENABLED uv run cao plugin validate ./agent-plugin/cao` | **1** — refusal, **no JSON** (`P-28`) | **Nothing.** See the note below |
+| 5 | Validate each package | `MUSELOOP_AGENT_PLUGINS_ENABLED=1 uv run museloop plugin validate ./agent-plugin/<pkg>` | **0** (`P-29`) | A manifest or skill defect in the package as committed |
+| 5b | **Negative control** | `MUSELOOP_AGENT_PLUGINS_ENABLED=1 uv run museloop plugin validate ./test/agent_plugins/fixtures/corpus/manifest-missing-name` | **1** — FATAL `manifest.invalid` (`P-29`) | Gate 5 having become incapable of failing |
+| 5c | **Gate-off demonstration** | `env -u MUSELOOP_AGENT_PLUGINS_ENABLED uv run museloop plugin validate ./agent-plugin/museloop` | **1** — refusal, **no JSON** (`P-28`) | **Nothing.** See the note below |
 | 6 | Markdown links | `uv run python scripts/validate_markdown_links.py` | **0** (`P-33`) | A broken link or fragment in this directory — `docs/issues/` is **not** excluded |
-| 7 | Targeted tests | `uv run pytest -q -p no:cacheprovider test/agent_plugins/test_packages.py test/agent_plugins/test_schema_pin.py test/agent_plugins/test_conformance_corpus.py test/test_cao_contributing_skill_accuracy.py` | **0** — "169 passed in 147.36s" (`P-34`) | Package invariants, the pin, the conformance corpus, the referenced-skills-exist guard |
+| 7 | Targeted tests | `uv run pytest -q -p no:cacheprovider test/agent_plugins/test_packages.py test/agent_plugins/test_schema_pin.py test/agent_plugins/test_conformance_corpus.py test/test_museloop_contributing_skill_accuracy.py` | **0** — "169 passed in 147.36s" (`P-34`) | Package invariants, the pin, the conformance corpus, the referenced-skills-exist guard |
 
 **The runnable forms live here, and this block is authoritative.** The table above is a summary; the commands below are what you copy. Per Requirement 10.9, executable content belongs in a fenced block and never in a table cell — a cell requires `|` to be escaped as `\|`, which this platform's grep reads as a **literal pipe**, so a cell's source text is not its runnable text. The renderer un-escapes `\|`, so the rendered page looks runnable while the source file, which is what a reader opening it copies, is not; the test is therefore to run a command as it sits in the source, under the shell a reader will paste it into. None of the current cells contains a pipe, so none is corrupted today; the hazard is latent, and this block removes it rather than relying on nobody adding one.
 
@@ -285,7 +285,7 @@ The specification reaches a correct outcome under all three resolutions of **OQ-
 # 1  — skill limits (to execute; the bundled validator does not exist yet).
 #      NOTE --skills-dir: skills/ is not a package root, it holds an inert
 #      skills/plugin.json with no $schema, so a package-root call would reject it.
-uv run --script skills/cao-agent-plugin-audit/scripts/validate_agent_plugin.py --skills-dir skills/
+uv run --script skills/museloop-agent-plugin-audit/scripts/validate_agent_plugin.py --skills-dir skills/
 
 # 2  — mirror drift
 uv run python scripts/sync_skills.py --check
@@ -297,17 +297,17 @@ uv run python scripts/vendor_agent_plugins_schemas.py --check
 uv run python scripts/build_agent_plugin.py --check
 
 # 5  — validate each package (repeat per package directory)
-CAO_AGENT_PLUGINS_ENABLED=1 uv run cao plugin validate ./agent-plugin/cao
-CAO_AGENT_PLUGINS_ENABLED=1 uv run cao plugin validate ./agent-plugin/cao-contributor
-CAO_AGENT_PLUGINS_ENABLED=1 uv run cao plugin validate ./agent-plugin/cao-agent-plugin-lifecycle
+MUSELOOP_AGENT_PLUGINS_ENABLED=1 uv run museloop plugin validate ./agent-plugin/museloop
+MUSELOOP_AGENT_PLUGINS_ENABLED=1 uv run museloop plugin validate ./agent-plugin/museloop-contributor
+MUSELOOP_AGENT_PLUGINS_ENABLED=1 uv run museloop plugin validate ./agent-plugin/museloop-agent-plugin-lifecycle
 
 # 5b — negative control: a FATAL finding must exit non-zero
-CAO_AGENT_PLUGINS_ENABLED=1 uv run cao plugin validate \
+MUSELOOP_AGENT_PLUGINS_ENABLED=1 uv run museloop plugin validate \
   ./test/agent_plugins/fixtures/corpus/manifest-missing-name
 
 # 5c — gate-off demonstration: exits 1 and emits NO JSON. Catches nothing; it
 #      demonstrates the refusal. The discriminator is "stdout parses as JSON".
-env -u CAO_AGENT_PLUGINS_ENABLED uv run cao plugin validate ./agent-plugin/cao
+env -u MUSELOOP_AGENT_PLUGINS_ENABLED uv run museloop plugin validate ./agent-plugin/museloop
 
 # 6  — markdown links (covers docs/issues/, which is not excluded)
 uv run python scripts/validate_markdown_links.py
@@ -317,7 +317,7 @@ uv run pytest -q -p no:cacheprovider \
   test/agent_plugins/test_packages.py \
   test/agent_plugins/test_schema_pin.py \
   test/agent_plugins/test_conformance_corpus.py \
-  test/test_cao_contributing_skill_accuracy.py
+  test/test_museloop_contributing_skill_accuracy.py
 
 # 8† — NOT a gate: a local measurement only. Its script lives solely in the
 #      installed skills store, so listing it as a gate would break Requirement
@@ -333,8 +333,8 @@ Gate 7 now carries `-p no:cacheprovider`, which the first revision dropped — m
 
 | # | Gate | Command | Status | Enforced elsewhere? |
 |---|---|---|---|---|
-| **1** | **Skill limits** — the `Audit_Skill`'s **bundled validator**, pinned to the `PIN.json` hashes (**OQ-4**, decided) | `uv run --script skills/cao-agent-plugin-audit/scripts/validate_agent_plugin.py --skills-dir skills/` | **to execute** — it does not exist yet; it is what Requirements 1.10, 2.9 and 11.9 rest on. **`tasks.md` T5's "Command that must pass" runs it**, in both `--skills-dir` mode and package mode, and requires exit 0; T2 specifies the `--skills-dir` contract (review 6, **R6-B-1**). Every skill in `skills/` at `27311798` passes the five limits when measured directly, so the gate can pass. **Note the mode flag:** `skills/` is *not* a package root — it holds `skills/plugin.json`, an inert proto-manifest with no `$schema` — so a package-root invocation would reject it (Requirement 4.3) | No, but it needs nothing outside the repository |
-| 8† | Trigger evals, per-skill — **a local measurement, not a gate** | `… run_trigger_evals.py -- --skill <name> <dir>` | **never run on these skills.** The 7/10 figure is the *installed* `cao-skill-creator` measured in `$S` (`P-38`) | No |
+| **1** | **Skill limits** — the `Audit_Skill`'s **bundled validator**, pinned to the `PIN.json` hashes (**OQ-4**, decided) | `uv run --script skills/museloop-agent-plugin-audit/scripts/validate_agent_plugin.py --skills-dir skills/` | **to execute** — it does not exist yet; it is what Requirements 1.10, 2.9 and 11.9 rest on. **`tasks.md` T5's "Command that must pass" runs it**, in both `--skills-dir` mode and package mode, and requires exit 0; T2 specifies the `--skills-dir` contract (review 6, **R6-B-1**). Every skill in `skills/` at `27311798` passes the five limits when measured directly, so the gate can pass. **Note the mode flag:** `skills/` is *not* a package root — it holds `skills/plugin.json`, an inert proto-manifest with no `$schema` — so a package-root invocation would reject it (Requirement 4.3) | No, but it needs nothing outside the repository |
+| 8† | Trigger evals, per-skill — **a local measurement, not a gate** | `… run_trigger_evals.py -- --skill <name> <dir>` | **never run on these skills.** The 7/10 figure is the *installed* `museloop-skill-creator` measured in `$S` (`P-38`) | No |
 | 9 | Docs site build | `cd docusaurus && npm ci && npm run typecheck && npm run build` | **not run** (`P-47`) | **Yes** — `gh-pages.yml:30` builds on `pull_request` for `docusaurus/**`, build step `:69` (`P-62`) |
 
 ### Three notes the table cannot carry
@@ -349,9 +349,9 @@ Gate 7 now carries `-p no:cacheprovider`, which the first revision dropped — m
 
 | Excluded | Why |
 |---|---|
-| `harness-oss/tools/validate-plugin.py` | **Cannot be aimed at a CAO package** (`P-8`). Requirement 11.3 |
+| `harness-oss/tools/validate-plugin.py` | **Cannot be aimed at a museloop package** (`P-8`). Requirement 11.3 |
 | `run_trigger_evals.py --all skills/` | **Crashes**, exit 1, on `agui-author`'s list-shaped evals (`P-35`). Requirement 11.4 |
-| The CI `agent-plugins-dogfood` job | Inspected, not run. **It reaches only `agent-plugin/cao`**: `run.sh` names no other package (`P-67`). So it is not a gate for the third package, and Requirement 8.12 forbids claiming it is. Extending `run.sh` is an open user question |
+| The CI `agent-plugins-dogfood` job | Inspected, not run. **It reaches only `agent-plugin/museloop`**: `run.sh` names no other package (`P-67`). So it is not a gate for the third package, and Requirement 8.12 forbids claiming it is. Extending `run.sh` is an open user question |
 | Full `pytest` suite | Not run by research; gate 7 is the targeted subset |
 | Any `pyproject.toml` check | **Not an obligation** (`P-49`); adding a `skills/**` artifacts entry actively fails CI (`P-50`) |
 | Any check that **requires** a file to be staged | Not used. **OQ-16** is decided (commit, never push), but every check runs during its task, before that task commits, so a staged-count check would still read zero. Requirement 7.8 uses a filesystem command. The scope check lists staged paths as **candidates** and requires none |
@@ -362,9 +362,9 @@ Charter-required content that the first revision omitted entirely (`review-1.md`
 
 **Outcomes.** This fleet records them in the **`workflow_outcomes`** table, not `outcomes`. It held **0 rows table-wide** when this work began, with `memory.learning_enabled: true`, and now holds four rows for workflow `agent-plugin-lifecycle-spec`: `9124f65c`, `821e3521`, `c79a4f5a`, `fa67120e` (`P-64`). **Those rows are the supervisor's `report_outcome` calls, not mine** — I re-read the table to confirm the count and the workflow name, and the attribution stays with terminal `9feec10a`.
 
-**Lessons.** `cao-learning`'s contract is that a lesson ends with `Applies when: <trigger>`, which is what makes it findable by a later session, and that lessons hold conclusions rather than transcripts. `tasks.md` **T6** is the task that records both an outcome and a lesson for this feature; before this revision no task did, so a charter deliverable had no owner.
+**Lessons.** `museloop-learning`'s contract is that a lesson ends with `Applies when: <trigger>`, which is what makes it findable by a later session, and that lessons hold conclusions rather than transcripts. `tasks.md` **T6** is the task that records both an outcome and a lesson for this feature; before this revision no task did, so a charter deliverable had no owner.
 
-**Install smoke test.** `TestPackagesInstallThroughTheRealPipeline`, at `test/agent_plugins/test_packages.py:345` since T5 (`:309` at `27311798`, `P-77`), installs a package through the real pipeline and asserts its projected skill names equal the validator's (`P-63`). At `27311798` it was parametrised over only `OPERATOR_DIR` and `CONTRIBUTOR_DIR` at `:312`, and `test_both_packages_install_side_by_side` asserted the installed set equals `{"cao", "cao-contributor"}` at `:336` — so a third package needs that test extended. It is one of ten sites in that file that name exactly two packages and pass with a third present while not covering it (`P-69`); Requirement 8.11 lists all of them, so the obligation is a concrete edit list rather than a vague one.
+**Install smoke test.** `TestPackagesInstallThroughTheRealPipeline`, at `test/agent_plugins/test_packages.py:345` since T5 (`:309` at `27311798`, `P-77`), installs a package through the real pipeline and asserts its projected skill names equal the validator's (`P-63`). At `27311798` it was parametrised over only `OPERATOR_DIR` and `CONTRIBUTOR_DIR` at `:312`, and `test_both_packages_install_side_by_side` asserted the installed set equals `{"museloop", "museloop-contributor"}` at `:336` — so a third package needs that test extended. It is one of ten sites in that file that name exactly two packages and pass with a third present while not covering it (`P-69`); Requirement 8.11 lists all of them, so the obligation is a concrete edit list rather than a vague one.
 
 **The fleet story** is `blog-outline.md`'s, pointed at rather than duplicated here, per Requirement 12.10.
 
@@ -380,7 +380,7 @@ Charter-required content that the first revision omitted entirely (`review-1.md`
 | Agent Plugin surface gate unset | Exit 1, refusal text, **no JSON**, no conformance result | `P-28` |
 | Skill in an allowlist but absent from `skills/` | Build error from the builder | `P-18` |
 | Committed package copy stale | Drift guard reports differing content, non-zero exit | `P-17` |
-| Over-limit skill reaching `cao plugin validate` | **Observed admitted** for a 2000-character description and a 600-line body (`"loadable": true`, `"findings": []`, exit 0); the name limits are still inferred | `P-6` (T3) |
+| Over-limit skill reaching `museloop plugin validate` | **Observed admitted** for a 2000-character description and a 600-line body (`"loadable": true`, `"findings": []`, exit 0); the name limits are still inferred | `P-6` (T3) |
 
 The "skipped, not fatal" row is cited to `P-4`, not `P-23` — the first revision cited the manifest row for a skill-loader fact (`review-1.md` **N-8**).
 
@@ -388,14 +388,14 @@ The "skipped, not fatal" row is cited to `P-4`, not `P-23` — the first revisio
 
 Three experiments the gate ladder does not cover. `review-1.md` **N-13** found none of them mapped to a task; **T3** and **T6** now carry the first two.
 
-1. **The superset relation (P2) — `tasks.md` T3.** A fixture package with one skill carrying a 2000-character description and one with a 600-line body should be reported clean by `cao plugin validate` and flagged by `Audit_Skill`. This converts `P-6` from inferred to observed, the single highest-value experiment here. **Done in wave 1:** CAO reported both skills clean, `"loadable": true`, `"findings": []`, exit 0 (`t3-overlimit-experiment.md`), and the bundled validator flags exactly that kind of skill. It runs in a temporary directory and leaves no repository artifact, which is also its limitation: **no lasting test is added by this feature**, and Requirement 8.11's extension of the real-pipeline install test is the only permanent coverage. That gap is accepted explicitly rather than left implicit.
+1. **The superset relation (P2) — `tasks.md` T3.** A fixture package with one skill carrying a 2000-character description and one with a 600-line body should be reported clean by `museloop plugin validate` and flagged by `Audit_Skill`. This converts `P-6` from inferred to observed, the single highest-value experiment here. **Done in wave 1:** museloop reported both skills clean, `"loadable": true`, `"findings": []`, exit 0 (`t3-overlimit-experiment.md`), and the bundled validator flags exactly that kind of skill. It runs in a temporary directory and leaves no repository artifact, which is also its limitation: **no lasting test is added by this feature**, and Requirement 8.11's extension of the real-pipeline install test is the only permanent coverage. That gap is accepted explicitly rather than left implicit.
 2. **Vocabulary disjointness (P1) — partially gate-checkable.** Per-skill trigger evals, each eval file carrying a should-not-trigger query in event-plugin phrasing. The `migrate-agent-plugin` boundary is **not** gate-checkable at all (Requirement 3.10).
 3. **Net-new safety (P7) — review-checked.** Assert `SKILL_RENAMES` unchanged and no store holding both an old and a new folder.
 
 ## Security considerations
 
-- **No network at validation time.** CAO validates against vendored bytes and is forbidden from fetching a schema while loading an Agent Plugin (`P-26`). A bundled validator must honour that (Requirement 4.5).
-- **The gate is a release control, not a security boundary.** `CAO_AGENT_PLUGINS_ENABLED` gates an unreleased surface (`P-27`); neither new skill should instruct a reader to set it permanently.
+- **No network at validation time.** museloop validates against vendored bytes and is forbidden from fetching a schema while loading an Agent Plugin (`P-26`). A bundled validator must honour that (Requirement 4.5).
+- **The gate is a release control, not a security boundary.** `MUSELOOP_AGENT_PLUGINS_ENABLED` gates an unreleased surface (`P-27`); neither new skill should instruct a reader to set it permanently.
 - **An installed Agent Plugin projects skills into the store as symlinks** (`P-54`, `P-59`). Neither new skill should instruct a reader to write into that store by hand.
 - **No credentials in package data.** This feature introduces no `env` or `headers` block; the `Dogfood_Package` ships skills only and needs no `mcp.json`.
 
@@ -407,7 +407,7 @@ Three experiments the gate ladder does not cover. `review-1.md` **N-13** found n
 | `scripts/sync_skills.py` | `SHIPPED_SKILLS` entry, if shipping in the wheel | Low; additive |
 | `test/agent_plugins/test_packages.py` | Must be extended at every two-package site (`P-63`, `P-69`) | T5 owns it under option A. Each site passes without the edit, so only Requirement 8.11's list catches an omission |
 | Vendored schemas + `PIN.json` | Read-only authority | None; Requirement 9.8 forbids touching them |
-| `CAO_AGENT_PLUGINS_ENABLED` | Precondition for gates 5, 5b | Vacuous-gate hazard; mitigated by 5c and Requirement 4.8's JSON discriminator |
+| `MUSELOOP_AGENT_PLUGINS_ENABLED` | Precondition for gates 5, 5b | Vacuous-gate hazard; mitigated by 5c and Requirement 4.8's JSON discriminator |
 | `docusaurus/blog/authors.yml` | **Deferred with the post.** A `plauzy` entry would be needed (`P-44`) | Build throws without it (`P-42`); not touched by this pull request |
 | `blog-outline.md` | Owns the post's content structure | Another seat's file; Requirement 13.7 |
 | #573 decision D4 | **Gates the merge** (`P-1`) | **OQ-1b**, now on issue #1153 |
@@ -415,7 +415,7 @@ Three experiments the gate ladder does not cover. `review-1.md` **N-13** found n
 
 ## Forward vocabulary constraints, from the AG-UI reconciliation
 
-**The AG-UI reconciliation report contains no Agent Plugins items.** Nothing in it touches package shape, the manifest, the vendored schemas, `PIN.json`, `cao plugin validate`, the feature gate, or skills packaging, so **no requirement of this feature changes.** What it carries is vocabulary. **The constraints have one occurrence across these documents today**, the verbatim #436 title carved out below, so this block exists to stop a later editor introducing more, not to correct anything. Requirement 16 carries them as criteria.
+**The AG-UI reconciliation report contains no Agent Plugins items.** Nothing in it touches package shape, the manifest, the vendored schemas, `PIN.json`, `museloop plugin validate`, the feature gate, or skills packaging, so **no requirement of this feature changes.** What it carries is vocabulary. **The constraints have one occurrence across these documents today**, the verbatim #436 title carved out below, so this block exists to stop a later editor introducing more, not to correct anything. Requirement 16 carries them as criteria.
 
 | # | Constraint | Why |
 |---|---|---|
@@ -432,9 +432,9 @@ The AG-UI fixes themselves are **out of this feature's scope** and are not speci
 
 | Item | Status | Why it matters |
 |---|---|---|
-| Whether `cao plugin validate` **admits** an over-limit skill | **Observed for the two length limits** (T3, `P-6`); **inferred** for the name regex and the 64-character bound | The premise of ground 2. Requirement 2.7 lets the `Audit_Skill` cite T3 for the length limits and requires "inferred" for the name limits |
-| Why a fresh `CAO_HOME_DIR` gains empty `fifos/`, `logs/`, `logs/terminal/` | **Effect observed, cause inferred** (startup directory creation), not traced (`P-73`) | No check here asserts `CAO_HOME_DIR` stays empty |
-| Provenance of `cao-skill-creator` / `cao-skill-audit` | **Unknown** (`P-11`, `P-14`) | Why both new skills are net-new with no rename path, and why gate 1 is the bundled validator rather than their script |
+| Whether `museloop plugin validate` **admits** an over-limit skill | **Observed for the two length limits** (T3, `P-6`); **inferred** for the name regex and the 64-character bound | The premise of ground 2. Requirement 2.7 lets the `Audit_Skill` cite T3 for the length limits and requires "inferred" for the name limits |
+| Why a fresh `MUSELOOP_HOME_DIR` gains empty `fifos/`, `logs/`, `logs/terminal/` | **Effect observed, cause inferred** (startup directory creation), not traced (`P-73`) | No check here asserts `MUSELOOP_HOME_DIR` stays empty |
+| Provenance of `museloop-skill-creator` / `museloop-skill-audit` | **Unknown** (`P-11`, `P-14`) | Why both new skills are net-new with no rename path, and why gate 1 is the bundled validator rather than their script |
 | Agent Plugins specification **prose** | Not read (`research.md:300`) | No requirement cites a spec section as authority. Limits **OQ-2** |
 | Provider-level activation | **No such test exists** (`P-36`) | Why P1 is a vocabulary property and gate 8 is a ranking measurement |
 | Docusaurus build | **Not run locally** (`P-47`); enforced in CI (`P-62`) | Requirement 12.8 |
@@ -445,13 +445,13 @@ The AG-UI fixes themselves are **out of this feature's scope** and are not speci
 
 ### The charter premise, recorded because this feature's thesis is about gates
 
-The charter described `harness-oss/tools/validate-plugin.py` as "a stdlib validator against the same schema bytes". The schema bytes do match, byte-for-byte (`P-10`). But the script hard-codes `ROOT = Path(__file__).resolve().parent.parent` at `:25` and never reads `sys.argv`, so it **cannot be aimed at a CAO package at all** (`P-8`). It is therefore not a gate in this ladder (Requirement 11.3).
+The charter described `harness-oss/tools/validate-plugin.py` as "a stdlib validator against the same schema bytes". The schema bytes do match, byte-for-byte (`P-10`). But the script hard-codes `ROOT = Path(__file__).resolve().parent.parent` at `:25` and never reads `sys.argv`, so it **cannot be aimed at a museloop package at all** (`P-8`). It is therefore not a gate in this ladder (Requirement 11.3).
 
 This belongs in the record rather than being quietly corrected, because this feature's thesis is that shift-left gates catch things, and the most honest demonstration available is that the fleet's own governing document specified a gate that does not exist — caught before anything was built.
 
 **One precision, because it is the difference between supporting the thesis and overstating it: no gate caught this.** The ladder could not have. A validator that silently validates its own package **exits 0 and looks like a pass**, and a vacuous pass is indistinguishable from a real one by exit status alone. It was caught by an agent running the command and reading what came back. That failure class is exactly why control 5c and Requirement 4.8's JSON discriminator exist.
 
-It pairs with `P-9` as **one** point, not two: #1121's audit brief reported a pass from this same validator on `agent-plugin/cao` and `agent-plugin/cao-contributor`, and given `:25` those runs validated harness-oss's own package. CAO's packages are independently conformant by gates 4 and 5, so #1121's conclusion holds while that particular evidence does not support it. Two independent parties — a governing charter and a review brief — accepted the same false positive, which is evidence about the artifact rather than about either party.
+It pairs with `P-9` as **one** point, not two: #1121's audit brief reported a pass from this same validator on `agent-plugin/museloop` and `agent-plugin/museloop-contributor`, and given `:25` those runs validated harness-oss's own package. museloop's packages are independently conformant by gates 4 and 5, so #1121's conclusion holds while that particular evidence does not support it. Two independent parties — a governing charter and a review brief — accepted the same false positive, which is evidence about the artifact rather than about either party.
 
 ## Questions for the user: decided, deferred and open
 
@@ -462,14 +462,14 @@ Full statements and authority in `requirements.md`'s "Decisions, and what remain
 | **OQ-1a** | Proceed now, or hold for the maintainer? | **Decided: proceed.** |
 | **OQ-1b** | Reverse, narrow, or uphold **D4**? | **Open** — the maintainer's decision, and it gates the merge. Requirement 14 makes all three outcomes correct |
 | **OQ-2** | Does the spec prose define greenfield authoring? | Not a blocker; ground 1 holds on the skill's own triggers |
-| **OQ-3** | Name `cao-plugin`, or assume the **M4** rename? | **Decided:** `cao-plugin` |
+| **OQ-3** | Name `museloop-plugin`, or assume the **M4** rename? | **Decided:** `museloop-plugin` |
 | **OQ-4** | Which validator does `Audit_Skill` use? | **Decided: option C**; the bundled validator is gate 1 |
 | **OQ-5** | Object or list eval shape; fix the runner? | **Decided:** object; the runner is not fixed |
 | **OQ-6** | Ship the two skills in the wheel? | **Decided: yes** |
 | **OQ-7** | Where does `Dogfood_Package` go? | **Decided: option A**, a third `PackageConfig` |
 | **OQ-8**, **OQ-9**, **OQ-10**, **OQ-14** | The post's details | **Deferred with the post**, out of this pull request |
 | **OQ-11** | The truncate-marker correction | Informational |
-| **OQ-12** | The package's **name** | **Decided:** `cao-agent-plugin-lifecycle`, with the M2/M4 caveat |
+| **OQ-12** | The package's **name** | **Decided:** `museloop-agent-plugin-lifecycle`, with the M2/M4 caveat |
 | **OQ-13** | A `references/` directory? | **Decided:** yes for `Audit_Skill` (`P-61`) |
 | **OQ-15** | Issue of record | **Resolved:** #1153 |
 | **OQ-16** | May the implementation phase commit? | **Decided:** commit, signed; never push |
@@ -493,8 +493,8 @@ Full statements and authority in `requirements.md`'s "Decisions, and what remain
 
 Recorded here because their answers change `tasks.md` T5, not this design. Full text in `review-1.md`.
 
-1. Is `gh-pages.yml`'s `pull_request` docs build a required status check on `awslabs` `main`, and does it run for PRs from forks?
+1. Is `gh-pages.yml`'s `pull_request` docs build a required status check on `musey168` `main`, and does it run for PRs from forks?
 2. Does `publish-to-pypi.yml`'s `regenerate-agent-plugin` handle a third package automatically, given the script iterates `PACKAGES`? Does `--require-bounded-client` apply to a package with no `mcp.json`? **Answered by reading, no action: yes, and the gate is global (`P-70`).**
 3. A third package would first be built at the held pin and never released at that version. Does release-time `--require-current-pin` repin it cleanly, or is a release-sequencing note needed? **Answered by reading, no action: the `version` field is the pin, not a release claim (`P-70`).**
-4. Does the `agent-plugins-dogfood` CI job list packages by name, so a third would need a job edit? **Answered: `run.sh` names only `agent-plugin/cao` (`P-67`). Whether to edit it is a user decision, not added here.**
+4. Does the `agent-plugins-dogfood` CI job list packages by name, so a third would need a job edit? **Answered: `run.sh` names only `agent-plugin/museloop` (`P-67`). Whether to edit it is a user decision, not added here.**
 5. ~~Under option B, what merge order with #1121 avoids a conflicting hunk in the `CONTRIBUTOR` block?~~ **Moot:** #1121 is merged and option B is not taken.

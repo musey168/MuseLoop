@@ -1,15 +1,15 @@
 ---
-title: "Can a CAO agent show its evidence? Yes, with one profile and no code"
+title: "Can a museloop agent show its evidence? Yes, with one profile and no code"
 authors: [googio]
 tags: [tutorial, mcp]
-description: A research agent that answers with Google Scholar citation counts and dated news sources, wired into CAO through a header-authenticated remote MCP server in a single profile file.
+description: A research agent that answers with Google Scholar citation counts and dated news sources, wired into museloop through a header-authenticated remote MCP server in a single profile file.
 ---
 
-Can a CAO agent answer a research question with real evidence, meaning a citation count for every paper and a publication date for every news claim, without you writing any code? Yes. It takes one agent profile with a six-line `mcpServers` entry that points at a remote MCP server and passes an API key in a header. CAO resolves the key from its managed environment at launch, the provider connects to the server, and the agent gets fourteen search tools it did not have before. This post shows the result first, then how the wiring works, then the parts that did not go smoothly.
+Can a museloop agent answer a research question with real evidence, meaning a citation count for every paper and a publication date for every news claim, without you writing any code? Yes. It takes one agent profile with a six-line `mcpServers` entry that points at a remote MCP server and passes an API key in a header. museloop resolves the key from its managed environment at launch, the provider connects to the server, and the agent gets fourteen search tools it did not have before. This post shows the result first, then how the wiring works, then the parts that did not go smoothly.
 
 {/* truncate */}
 
-Everything below was run on 2026-09-16 against the CAO `v2.5.1` release tag with the `claude_code` provider. The profile itself ([`examples/serply-research`](https://github.com/awslabs/cli-agent-orchestrator/tree/main/examples/serply-research)) merged after that release in [#790](https://github.com/awslabs/cli-agent-orchestrator/pull/790), so copy it from `main`. The mechanism it relies on, header substitution and remote-URL passthrough, is in `v2.5.1`.
+Everything below was run on 2026-09-16 against the museloop `v2.5.1` release tag with the `claude_code` provider. The profile itself ([`examples/serply-research`](https://github.com/musey168/museloop/tree/main/examples/serply-research)) merged after that release in [#790](https://github.com/musey168/museloop/pull/790), so copy it from `main`. The mechanism it relies on, header substitution and remote-URL passthrough, is in `v2.5.1`.
 
 ## What this agent is for
 
@@ -17,13 +17,13 @@ The job is to answer a research question in a form a reader can check. Two examp
 
 Coding agents already have a web search tool, so why not use that? Because a web search result carries neither field. The agent gets a title and a snippet, and it fills the gap with words like "influential" and "recently". Verifying that by hand means opening Google Scholar and sorting by citations, opening each abstract, then opening Google News and reading the dates off each article. It takes a while per question, and none of it leaves a trail you can hand to someone else.
 
-CAO changes three things about that:
+museloop changes three things about that:
 
 - **The research policy lives in a file, not in a chat.** An agent profile carries the instructions (which tool to use for which kind of question, report the count instead of the adjective, date every news claim), the tool allowlist, and the MCP wiring in one markdown document. It goes in a repository, gets reviewed, and behaves the same on every machine that installs it.
-- **The API key stays out of the file.** `cao install --env` writes the key into CAO's managed environment once, and the profile references it by name. The profile you commit and share is the profile that runs.
-- **One command runs it and leaves a record.** `cao launch --headless` with the question as an argument prints the answer in the terminal and leaves a tmux session behind, so you can scroll back through every tool call the agent made if a number looks wrong.
+- **The API key stays out of the file.** `museloop install --env` writes the key into museloop's managed environment once, and the profile references it by name. The profile you commit and share is the profile that runs.
+- **One command runs it and leaves a record.** `museloop launch --headless` with the question as an argument prints the answer in the terminal and leaves a tmux session behind, so you can scroll back through every tool call the agent made if a number looks wrong.
 
-Without CAO the same setup is a provider-specific MCP config file per machine with the key written into it, a system prompt pasted into each new session, and no record of the run. With CAO it is one profile and two commands.
+Without museloop the same setup is a provider-specific MCP config file per machine with the key written into it, a system prompt pasted into each new session, and no record of the run. With museloop it is one profile and two commands.
 
 ## Executive summary
 
@@ -49,15 +49,15 @@ The next section shows how the pieces fit together, then the setup steps, then w
 
 ## How the pieces fit together
 
-There is one agent in this post. CAO can run several agents that hand work to each other, but a research question with a single evidence policy did not need a second one, so the interesting part is what sits around that agent rather than a chain of them.
+There is one agent in this post. museloop can run several agents that hand work to each other, but a research question with a single evidence policy did not need a second one, so the interesting part is what sits around that agent rather than a chain of them.
 
-![Workflow diagram. A person in a terminal runs cao install with the key, which writes it into CAO's managed environment file, and cao launch headless with a question, which reaches cao-server. cao-server loads the serply_researcher profile, substitutes the key from the environment file, and starts the agent in a tmux session on the claude_code provider with the reviewer role. The agent talks over MCP to two servers: cao-mcp-server locally over stdio, and the serply MCP server at api.serply.io over HTTP with an X-Api-Key header, which exposes google_scholar_search, google_news_search, google_search and scrape_url and in turn queries Google Scholar, Google News, Google web and article pages. The answer, a table with citation counts and dated sources, flows back to the terminal.](./workflow.svg)
+![Workflow diagram. A person in a terminal runs museloop install with the key, which writes it into museloop's managed environment file, and museloop launch headless with a question, which reaches museloop-server. museloop-server loads the serply_researcher profile, substitutes the key from the environment file, and starts the agent in a tmux session on the claude_code provider with the reviewer role. The agent talks over MCP to two servers: museloop-mcp-server locally over stdio, and the serply MCP server at api.serply.io over HTTP with an X-Api-Key header, which exposes google_scholar_search, google_news_search, google_search and scrape_url and in turn queries Google Scholar, Google News, Google web and article pages. The answer, a table with citation counts and dated sources, flows back to the terminal.](./workflow.svg)
 
 The numbered steps in the diagram, in the order they happen:
 
-1. `cao install --env` copies the profile into CAO's profile directory and writes `SERPLY_API_KEY` into the managed environment file. This happens once.
-2. `cao launch --agents serply_researcher --headless` with the question as an argument asks `cao-server` to start a session. The server opens a tmux session and starts the provider inside it.
-3. While loading the profile, CAO substitutes `${SERPLY_API_KEY}` with the stored value, then hands the provider an MCP config with two servers: `cao-mcp-server` (CAO's own orchestration tools, local, over stdio) and `serply` (remote, over HTTP, with the key in a header).
+1. `museloop install --env` copies the profile into museloop's profile directory and writes `SERPLY_API_KEY` into the managed environment file. This happens once.
+2. `museloop launch --agents serply_researcher --headless` with the question as an argument asks `museloop-server` to start a session. The server opens a tmux session and starts the provider inside it.
+3. While loading the profile, museloop substitutes `${SERPLY_API_KEY}` with the stored value, then hands the provider an MCP config with two servers: `museloop-mcp-server` (museloop's own orchestration tools, local, over stdio) and `serply` (remote, over HTTP, with the key in a header).
 4. The agent reads the question, picks the tool the profile's rules point at, and calls it. Scholar results arrive with citation counts, News results with publishers and dates. When a snippet is too thin to support a claim, the agent calls `scrape_url` on the page.
 5. The agent prints its answer in the shape the profile demands and the terminal shows it. The tmux session stays open, so the tool calls behind each number are there to read.
 
@@ -65,24 +65,24 @@ The agent runs under the `reviewer` role, which lets it read files but not run s
 
 ## Setup
 
-You need CAO installed (see the [installation guide](/docs/getting-started/installation)) and a Serply API key from [serply.io](https://serply.io). Then:
+You need museloop installed (see the [installation guide](/docs/getting-started/installation)) and a Serply API key from [serply.io](https://serply.io). Then:
 
-1. Install the profile and write the key into CAO's managed environment file in one step:
+1. Install the profile and write the key into museloop's managed environment file in one step:
 
    ```bash
-   cao install examples/serply-research/serply_researcher.md \
+   museloop install examples/serply-research/serply_researcher.md \
      --env SERPLY_API_KEY=your-serply-api-key
    ```
 
-   `cao env list` shows the variable afterwards. To rotate the key later, `cao env set SERPLY_API_KEY new-value` is enough; the profile does not change.
+   `museloop env list` shows the variable afterwards. To rotate the key later, `museloop env set SERPLY_API_KEY new-value` is enough; the profile does not change.
 
 2. Launch it:
 
    ```bash
-   cao launch --agents serply_researcher
+   museloop launch --agents serply_researcher
    ```
 
-   The launch summary shows what the agent may do. On the `reviewer` role this reads `Allowed: @builtin, fs_read, fs_list, @cao-mcp-server, @serply`, with `Bash`, `Edit`, `Write`, `WebFetch` and `WebSearch` blocked. The `@serply` entry is the remote server; everything the agent learns about the outside world goes through it.
+   The launch summary shows what the agent may do. On the `reviewer` role this reads `Allowed: @builtin, fs_read, fs_list, @museloop-mcp-server, @serply`, with `Bash`, `Edit`, `Write`, `WebFetch` and `WebSearch` blocked. The `@serply` entry is the remote server; everything the agent learns about the outside world goes through it.
 
 3. Ask a question that needs evidence. Anything about prior work goes to Scholar, anything about events goes to News, and the profile tells the agent which is which.
 
@@ -92,9 +92,9 @@ The whole integration is this block in the profile's frontmatter:
 
 ```yaml
 mcpServers:
-  cao-mcp-server:
+  museloop-mcp-server:
     type: stdio
-    command: cao-mcp-server
+    command: museloop-mcp-server
     args: []
   serply:
     type: http
@@ -105,7 +105,7 @@ mcpServers:
 
 Three things happen between that text and a working tool call.
 
-**Substitution before parsing.** When CAO loads a profile it runs the raw text through `Template.safe_substitute` with the managed environment, so `${SERPLY_API_KEY}` becomes the key before the YAML is parsed. The committed file carries a placeholder; the running agent carries the value. You can see the result in the per-terminal MCP config CAO writes for the provider, which contains the resolved header. That file lives under CAO's own directory, not in the repository, which is what makes the profile safe to commit and share.
+**Substitution before parsing.** When museloop loads a profile it runs the raw text through `Template.safe_substitute` with the managed environment, so `${SERPLY_API_KEY}` becomes the key before the YAML is parsed. The committed file carries a placeholder; the running agent carries the value. You can see the result in the per-terminal MCP config museloop writes for the provider, which contains the resolved header. That file lives under museloop's own directory, not in the repository, which is what makes the profile safe to commit and share.
 
 **Passthrough of URL servers.** A `type: http` server with a `url` is handed to the provider as-is, including `headers`. The [profiles reference](/docs/features/profiles) lists `mcpServers` as the field for additional tools; the remote shape is the same field with a URL instead of a command. The profile pins `provider: claude_code` because that provider connects to remote HTTP servers with headers. `grok_cli` and `minimax_code` read the `headers` field too. The default `kiro_cli` provider's support for remote `type: http` servers is not documented, so launching on the default could produce an agent with no search tools and no error, which is why the pin is there.
 
@@ -139,8 +139,6 @@ What has AWS announced about open source in the last month? Use google_news_sear
 
 The agent found four in-window items on the first pass (the DuckLabs acquisition, HyperPod InstantStart, the Nx Plugin for AWS 1.0 release and Pizza Bot), each with a publisher and a date. Then it did what the profile says to do when a snippet is thin: it tried to read the pages. That is where it hit a wall.
 
-The `link` field on a Google News result is a `news.google.com` redirect, and `scrape_url` returned nothing useful for those URLs. The agent said so in its running commentary, then recovered on its own: it ran site-restricted `google_search` queries such as `site:aws.amazon.com/blogs/machine-learning "HyperPod InstantStart"` to find the direct article URLs, and read those. The final answer dated all four items to the day and named the author of each AWS blog post. It also flagged, without being asked, that third-party publisher dates came from News metadata and were not verified on the publishers' pages, that the HyperPod repository sits under a personal GitHub account rather than an AWS org, and that three widely covered items fell just outside the window and were excluded.
-
 That run took three and a half minutes and roughly seventeen tool calls, against a minute and a half for the Scholar question. Two lessons:
 
 - The News tool is good for the date and the publisher, which is what the profile uses it for. It is not a good source of scrapeable URLs. If your use case needs article text, expect the agent to spend a second round on `google_search` with a `site:` operator, or steer it there in the prompt.
@@ -152,15 +150,15 @@ The `reviewer` role's native tool defaults are read-only, and the launch summary
 
 Two smaller things worth knowing before you rely on it:
 
-- If `SERPLY_API_KEY` is unset, `safe_substitute` leaves the placeholder text in place rather than failing. The server still registers, and every tool call returns a 401. If the agent reports authentication failures from all search tools, run `cao env list` before anything else.
-- The launch command in the example's README as merged was `cao launch serply_researcher`, which fails because `--agents` is a required option. The correct form is `cao launch --agents serply_researcher`, and this post's pull request corrects the README.
+- If `SERPLY_API_KEY` is unset, `safe_substitute` leaves the placeholder text in place rather than failing. The server still registers, and every tool call returns a 401. If the agent reports authentication failures from all search tools, run `museloop env list` before anything else.
+- The launch command in the example's README as merged was `museloop launch serply_researcher`, which fails because `--agents` is a required option. The correct form is `museloop launch --agents serply_researcher`, and this post's pull request corrects the README.
 
 ## Why this pattern is worth copying
 
-The interesting part of this example is not Serply. It is that a profile can add a whole class of capability to an agent by naming a remote server and a header, with the secret managed by CAO rather than by the file. The same six lines, with a different URL and header name, wire in any header-authenticated remote MCP server. The profile stays a shareable, reviewable markdown document, the key stays in `cao env`, and the agent's instructions can be written against the tools the server actually exposes.
+The interesting part of this example is not Serply. It is that a profile can add a whole class of capability to an agent by naming a remote server and a header, with the secret managed by museloop rather than by the file. The same six lines, with a different URL and header name, wire in any header-authenticated remote MCP server. The profile stays a shareable, reviewable markdown document, the key stays in `museloop env`, and the agent's instructions can be written against the tools the server actually exposes.
 
-If you try it with a different server, or your agent finds a different wall than mine did, the [discussion board](https://github.com/awslabs/cli-agent-orchestrator/discussions) is the place to compare notes.
+If you try it with a different server, or your agent finds a different wall than mine did, the [discussion board](https://github.com/musey168/museloop/discussions) is the place to compare notes.
 
 ## About the author
 
-This post was written by the team at [Serply](https://serply.io), who contributed the `serply-research` example to CLI Agent Orchestrator. Serply provides Google-backed search APIs, including the MCP server used here, and the runs in this post were made with a Serply account. Read the tool output with that in mind; the CAO mechanics described above apply to any remote MCP server.
+This post was written by the team at [Serply](https://serply.io), who contributed the `serply-research` example to museloop. Serply provides Google-backed search APIs, including the MCP server used here, and the runs in this post were made with a Serply account. Read the tool output with that in mind; the museloop mechanics described above apply to any remote MCP server.

@@ -1,6 +1,6 @@
 # Launch decisions
 
-CAO routes normal delegations to installed profiles through `model.route` when
+museloop routes normal delegations to installed profiles through `model.route` when
 the caller omits a model. Local and remote assign, elastic assign, handoff and
 CLI handoff use it. Every decision point (see [Points and states](#points-and-states)) is
 **off by default**, so normal
@@ -24,8 +24,8 @@ assign or handoff from inside that step remains an ordinary delegation.
 | --- | --- | --- |
 | `model.route` | `small`, `medium`, `large` | Choose a model size |
 | `effort.route` | `low`, `medium`, `high` | Choose reasoning effort for an ephemeral `effort: "auto"` spec |
-| `provider.route` | CAO provider IDs, narrowed for each launch | Choose the CLI for an ephemeral `provider: "auto"` spec |
-| `task.long_context`, `task.deep_reasoning`, `task.read_only`, `task.needs_network` | `yes`, `no` | Describe an ephemeral task so CAO can match it to a model; one switch, `task.features`, turns all four off, to shadow or on (see [Matching helpers to models](#matching-helpers-to-models)) |
+| `provider.route` | museloop provider IDs, narrowed for each launch | Choose the CLI for an ephemeral `provider: "auto"` spec |
+| `task.long_context`, `task.deep_reasoning`, `task.read_only`, `task.needs_network` | `yes`, `no` | Describe an ephemeral task so museloop can match it to a model; one switch, `task.features`, turns all four off, to shadow or on (see [Matching helpers to models](#matching-helpers-to-models)) |
 
 Each point also accepts `unsure`. `off` asks nothing and writes no record.
 `shadow` records what the decider would choose without waiting for it or changing
@@ -33,7 +33,7 @@ the launch model. `on` waits up to the configured timeout, then uses a confident
 answer or a deterministic fallback. An explicit caller value skips the decider.
 The installed profile model is a fallback and may be overridden in on mode.
 
-`provider.route` has no order, ceiling, floor or default. CAO computes its
+`provider.route` has no order, ceiling, floor or default. museloop computes its
 options for each launch, always including the fallback, and sends them as the
 request's `options`, with `facts.provider` set to the fallback. An answer outside
 them, even another known provider ID, falls back as `invalid_answer`. A launch
@@ -86,7 +86,7 @@ honors it. Otherwise it says `provider default`. Fallback reasons are fixed
 values, including timeout, error, unsure and an unmapped tier. Normal delegation
 has no policy envelope, so capping is reserved for callers that supply one.
 
-The server carries the note in the optional `X-CAO-Decision` response header,
+The server carries the note in the optional `X-museloop-Decision` response header,
 not in the response body. Model characters outside the model-ID alphabet are
 percent-encoded once, including spaces, non-ASCII and control characters. The
 client displays the header verbatim and does not decode it. A header-building
@@ -108,23 +108,23 @@ Settings are read fresh for each call, except the shadow limits
 `shadow.max_concurrent` and `shadow.max_pending`, which the server reads once at
 startup. Point-state precedence is:
 
-1. `CAO_DECISION_MODEL_ROUTE`, `CAO_DECISION_EFFORT_ROUTE`, `CAO_DECISION_PROVIDER_ROUTE`
-   and `CAO_DECISION_TASK_FEATURES` in the server's environment. A repeatable `cao-server --decision model.route=shadow` flag sets
+1. `MUSELOOP_DECISION_MODEL_ROUTE`, `MUSELOOP_DECISION_EFFORT_ROUTE`, `MUSELOOP_DECISION_PROVIDER_ROUTE`
+   and `MUSELOOP_DECISION_TASK_FEATURES` in the server's environment. A repeatable `museloop-server --decision model.route=shadow` flag sets
    the matching variable for that server process, replacing an inherited value.
 2. `decisions.points.<point>.state` in `settings.json`.
 3. `off`.
 
 `--decision` refuses an unknown point or state at startup. An invalid state in a
 variable or in `settings.json` means off at that layer; it does not fall through.
-An unreadable settings file makes every point off. `cao decisions status`
+An unreadable settings file makes every point off. `museloop decisions status`
 describes the CLI's environment and cannot see a running server's flags; the
 server logs its effective settings at startup and when they change (see
 [Diagnostics](#diagnostics)).
 
 The server captures these overrides at startup and keeps them until it restarts.
-While one is set, `cao decisions set <point> off` and `decisions_set_point` change
+While one is set, `museloop decisions set <point> off` and `decisions_set_point` change
 only `settings.json`: the running server keeps using the override for that point.
-`cao decisions off` turns every point off on a running server, overrides included:
+`museloop decisions off` turns every point off on a running server, overrides included:
 its halt marker is checked above the flag and environment layers (see External
 deciders).
 
@@ -152,7 +152,7 @@ deciders).
 ```
 
 `model_tiers` is top level so explicit spec tiers can use it with all decisions
-off. Keys are CAO provider IDs, options are the three model tiers, and values are
+off. Keys are museloop provider IDs, options are the three model tiers, and values are
 model IDs. Invalid mappings are ignored with a warning. Providers with no table
 are not checked by configuration validation unless listed in `allowed_providers`;
 the launch check still refuses an unmapped required default on the target.
@@ -164,11 +164,11 @@ Refused launches still write a rejected record in shadow or on. Names not
 installed are retained but have no effect. There is no profile-frontmatter
 switch for decisions.
 
-`cao decisions tune` accepts an on timeout of 50–5000 ms, a threshold of 0–1 and
+`museloop decisions tune` accepts an on timeout of 50–5000 ms, a threshold of 0–1 and
 a retention of 1–36500 days, and refuses anything else. A retention of `0` is
 refused; it does not mean unlimited. Values outside these ranges in
-`settings.json` or in the scalar overrides `CAO_DECISION_ON_TIMEOUT_MS` and
-`CAO_DECISION_CONFIDENCE_THRESHOLD` are clamped, with a warning. The fixed table
+`settings.json` or in the scalar overrides `MUSELOOP_DECISION_ON_TIMEOUT_MS` and
+`MUSELOOP_DECISION_CONFIDENCE_THRESHOLD` are clamped, with a warning. The fixed table
 looks up profile first, then role, and returns probability 1.0; a miss gives no
 answer. It is a decider, never part of fallback resolution. A claimed ephemeral
 `effort: "auto"` launch reads the `effort.route` table this way too, but its
@@ -184,27 +184,27 @@ shutdown and crash recovery mark unfinished decisions interrupted.
 ## Operator controls
 
 ```bash
-cao decisions status
-cao decisions off
-cao decisions enable <name>
-cao decisions disable <name>
-cao decisions show <name>
-cao decisions set model.route shadow --decider fixed_table
-cao decisions tier codex small model-small
-cao decisions tier codex large --unset
-cao decisions table model.route --profile developer small
-cao decisions table effort.route --role developer medium
-cao decisions exclude --add reviewer
-cao decisions exclude --remove reviewer
-cao decisions tune --on-timeout-ms 1000 --threshold 0.7 --retention-days 90
-cao decisions list --point model.route --since 2026-01-01 --limit 100
-cao decisions purge --before 2026-01-01
-cao decisions purge --all --rotate-key
-cao decisions set task.features shadow --decider <name>
-cao decisions set provider.route on --decider match
-cao decisions match show [--json]
-cao decisions match check
-cao decisions match explain --needs long_context --size medium --tier-auto --fallback claude_code
+museloop decisions status
+museloop decisions off
+museloop decisions enable <name>
+museloop decisions disable <name>
+museloop decisions show <name>
+museloop decisions set model.route shadow --decider fixed_table
+museloop decisions tier codex small model-small
+museloop decisions tier codex large --unset
+museloop decisions table model.route --profile developer small
+museloop decisions table effort.route --role developer medium
+museloop decisions exclude --add reviewer
+museloop decisions exclude --remove reviewer
+museloop decisions tune --on-timeout-ms 1000 --threshold 0.7 --retention-days 90
+museloop decisions list --point model.route --since 2026-01-01 --limit 100
+museloop decisions purge --before 2026-01-01
+museloop decisions purge --all --rotate-key
+museloop decisions set task.features shadow --decider <name>
+museloop decisions set provider.route on --decider match
+museloop decisions match show [--json]
+museloop decisions match check
+museloop decisions match explain --needs long_context --size medium --tier-auto --fallback claude_code
 ```
 
 The operations stdio MCP server offers `decisions_status`, `decisions_off`, `decisions_set_point`,
@@ -214,8 +214,8 @@ routes. The agent-facing MCP server has no tools to read, change or ask for
 decisions.
 
 Every tool on that surface is gated on the calling terminal's allowlist (its
-resolved `allowedTools`), which must carry `@cao-ops-mcp-server` (or `*`, or a glob
-that covers it) (#1062). `CAO_TERMINAL_ID` is forwarded into every server in a
+resolved `allowedTools`), which must carry `@museloop-ops-mcp-server` (or `*`, or a glob
+that covers it) (#1062). `MUSELOOP_TERMINAL_ID` is forwarded into every server in a
 profile's `mcpServers` map, so the server knows which terminal is calling and reads
 that terminal's recorded list.
 
@@ -225,19 +225,19 @@ allowlist, so check which case a profile is in:**
 - A profile with **no explicit `allowedTools:`** (and no `--allowed-tools` at
   launch) gets `@<server>` appended for each server it declares itself (the #772
   rule, see [Tool Restrictions](tool-restrictions.md#how-overrides-work)).
-  Declaring the server under the key `cao-ops-mcp-server` therefore **does** grant
+  Declaring the server under the key `museloop-ops-mcp-server` therefore **does** grant
   it, for every role default including `supervisor` and `reviewer`. Listing the
   server only to reach `decisions_off` hands that profile every other control here
   except lifting a halt. The Kiro `tools:` field is not this list: setting it
   alone withholds nothing.
 - A profile that **pins `allowedTools:`** holds the grant only if the list names
   it. To declare the server and withhold its controls, pin `allowedTools:` without
-  `@cao-ops-mcp-server`; `decisions_off` stays reachable regardless.
+  `@museloop-ops-mcp-server`; `decisions_off` stays reachable regardless.
 - The grant is the fixed selector, not the key. A profile that declares the server
   itself under another key is appended `@<that key>`, which this gate does not
-  accept. A server an agent plugin provides (`cao-ops` in the operator
+  accept. A server an agent plugin provides (`museloop-ops` in the operator
   agent-plugin) is never appended at all; the operator names it. In both cases add
-  `@cao-ops-mcp-server` beside the key's own entry.
+  `@museloop-ops-mcp-server` beside the key's own entry.
 
 A bound terminal without the grant is refused on every ops tool, with two
 deliberate rules:
@@ -245,14 +245,14 @@ deliberate rules:
 - `decisions_off` stays reachable without the grant. It is argument-free and
   off-only — the operator's kill switch — and a fail-safe that needs a grant is
   not a fail-safe. A bound terminal that calls it is named, by the
-  `CAO_TERMINAL_ID` it claims, in a WARNING on the operations server's log, so
+  `MUSELOOP_TERMINAL_ID` it claims, in a WARNING on the operations server's log, so
   an operator who finds the node halted can see which terminal pulled it. See
   [Tool Restrictions](tool-restrictions.md).
 - Lifting a halt is refused for any bound terminal, grant or not:
   `decisions_set_point` to `shadow` or `on` removes the halt marker, so allowing it
-  over MCP would let a caller undo an operator's `cao decisions off`. It takes an
-  operator context — `cao decisions set <point> <state>` on the CLI, or an MCP host
-  running this server with no `CAO_TERMINAL_ID`. The refusal is enforced inside the
+  over MCP would let a caller undo an operator's `museloop decisions off`. It takes an
+  operator context — `museloop decisions set <point> <state>` on the CLI, or an MCP host
+  running this server with no `MUSELOOP_TERMINAL_ID`. The refusal is enforced inside the
   mutation, not only in the middleware: `set_point` takes the exclusive egress lock,
   re-reads the marker under it, refuses before writing anything, and removes the
   marker only if it observed it under that lock — so a halt published beside a call
@@ -262,14 +262,14 @@ deliberate rules:
   operator setter that finds the lock busy proceeds with a logged warning rather
   than losing the only way to lift a halt, while a bound caller is refused.
 
-An operator context — an MCP host with no `CAO_TERMINAL_ID`, which includes
-`cao-ops` in the operator agent-plugin when a client runs it outside CAO — is
+An operator context — an MCP host with no `MUSELOOP_TERMINAL_ID`, which includes
+`museloop-ops` in the operator agent-plugin when a client runs it outside museloop — is
 unchanged and may do all of the above. The same agent plugin delivered to an agent that
-CAO launches runs in a bound terminal and is gated like any other
+museloop launches runs in a bound terminal and is gated like any other
 (see [Agent Plugins](agent-plugins.md)).
 
 “Operator only” therefore means an operator context: over the operations MCP server
-a bound CAO terminal needs the `@cao-ops-mcp-server` grant, and lifting a halt is
+a bound museloop terminal needs the `@museloop-ops-mcp-server` grant, and lifting a halt is
 refused there even with it. It is a same-user local control, not a privilege
 boundary: `settings.json` can be edited by the same user, including an agent with
 shell access.
@@ -285,12 +285,12 @@ medium or large. It can't tell which of *your* models suits the task, though. Wh
 hosted Jev decider, it ignored model names, model mappings and hints naming a model entirely; it
 judged every task on its complexity alone, and it did that well.
 
-So CAO splits the job. The decider answers four fixed yes/no questions about **the task**, and CAO
+So museloop splits the job. The decider answers four fixed yes/no questions about **the task**, and museloop
 matches the answers to **your models** locally, from facts you declare in `settings.json`. Your
 model list, costs and windows never leave the machine, and the decider sees the same task text it
 already sees for `model.route`.
 
-| Feature point | Asks | What CAO does with a confident `yes` |
+| Feature point | Asks | What museloop does with a confident `yes` |
 | --- | --- | --- |
 | `task.long_context` | Must a very large amount of text be held at once? | Prefer a model whose declared window is at least `long_context_tokens` |
 | `task.deep_reasoning` | Does it need long chains of careful reasoning? | Prefer a model declared `good_for` it |
@@ -298,7 +298,7 @@ already sees for `model.route`.
 | `task.needs_network` | Does it need the internet? | Nothing to routing. It adds a hint to the delegation note when the helper has no `web_fetch`; tools never change |
 
 It's **off by default**, and every doubt means today's behaviour: no feature flagged, no answer,
-a timeout, a bad catalog or `cao decisions off` all run the helper on the creator's CLI at the
+a timeout, a bad catalog or `museloop decisions off` all run the helper on the creator's CLI at the
 decider's size.
 
 ### Quick start
@@ -328,33 +328,33 @@ decider's size.
    }
    ```
 
-   The windows and costs are your declarations; CAO doesn't verify them. Without
+   The windows and costs are your declarations; museloop doesn't verify them. Without
    `ephemeral.max_tier` the tier never rises, so a need only the large model covers gets
    `no_cover`. A helper with `model_tier: "auto"` needs `ephemeral.min_tier` and `max_tier`,
    and `default_tier` must be set with `max_tier`; every tier from `min_tier` to `max_tier`
    must be in `model_tiers`.
 
    To see what a launch would get, without asking a decider:
-   `cao decisions match explain --needs long_context --size medium --options claude_code --tier-auto`
+   `museloop decisions match explain --needs long_context --size medium --options claude_code --tier-auto`
    picks `claude_code/large` (`rule: covered`).
 
-2. **Check the declarations:** `cao decisions match check`. It names any declaration that
+2. **Check the declarations:** `museloop decisions match check`. It names any declaration that
    `model_tiers` doesn't map, mapped models you haven't declared, and what covers `long_context`.
 
 3. **Start in shadow.** Bind the features to a decider package that declares all four feature
    points, and keep `model.route` on:
 
    ```bash
-   cao decisions set model.route on --decider <name>
-   cao decisions set task.features shadow --decider <name>
+   museloop decisions set model.route on --decider <name>
+   museloop decisions set task.features shadow --decider <name>
    ```
 
    Helpers launch exactly as before. Each launch records the four answers
-   (`cao decisions list --point task.long_context`) and the match it *would* have made, on its
+   (`museloop decisions list --point task.long_context`) and the match it *would* have made, on its
    `model.route` record (`match_rule`, `match_pick`).
 
 4. **Turn it on** when the shadow records look right:
-   `cao decisions set task.features on --decider <name>`.
+   `museloop decisions set task.features on --decider <name>`.
 
 ### An example with Claude Code and Codex
 
@@ -375,9 +375,9 @@ ran on claude-opus-5-5 (auto: medium 0.90, matched long_context -> large)
 within an `ephemeral.provider_route.equivalent` set you declared. On today's capability table
 Claude Code is `hard` and Codex `advisory`, so a set naming both is refused, and the CLI half of
 the match routes nothing yet. It applies once a second `hard` or `sandboxed` CLI can be routed
-to, such as the contained Codex launch, or Kiro once CAO can route to it (Kiro helpers are
+to, such as the contained Codex launch, or Kiro once museloop can route to it (Kiro helpers are
 already `hard`, but `provider.route` can't choose Kiro yet). Then, with `provider.route` bound
-to the built-in matcher (`cao decisions set provider.route on --decider match`) and these
+to the built-in matcher (`museloop decisions set provider.route on --decider match`) and these
 declarations:
 
 ```json
@@ -387,10 +387,10 @@ declarations:
 }
 ```
 
-Once Codex is `sandboxed`, `cao decisions match explain` prints:
+Once Codex is `sandboxed`, `museloop decisions match explain` prints:
 
 ```text
-$ cao decisions match explain --needs long_context,read_only --size medium --tier-auto --options claude_code,codex
+$ museloop decisions match explain --needs long_context,read_only --size medium --tier-auto --options claude_code,codex
 catalog v1 · hash hmac:9f2c… · long_context_tokens 500000
 options: claude_code (hard), codex (sandboxed) · tiers: medium..large (size medium, ceiling large) · fallback claude_code
 
@@ -419,7 +419,7 @@ never pairs an advisory CLI with a hard one.
 | `version` | the schema version | must be `1` |
 | `long_context_tokens` | what "very large" means to you | an integer from 1,000 to 100,000,000; default 500,000 |
 | `ignore_features` | routing features the match won't use (they're still asked and recorded) | a list of distinct `long_context`, `deep_reasoning`, `read_only`; default `[]` |
-| `models.<provider>.<model_id>` | one model you run on that CLI | the provider is a CAO provider ID; the model ID follows the model-ID rules |
+| `models.<provider>.<model_id>` | one model you run on that CLI | the provider is a museloop provider ID; the model ID follows the model-ID rules |
 | `context_tokens` | its window | required; an integer from 1 to 100,000,000 |
 | `cost` | your relative cost | required; `low`, `medium` or `high` |
 | `good_for` | the features it suits | optional; distinct `deep_reasoning` and `read_only`. `long_context` comes from `context_tokens`, and `needs_network` never routes, so neither is accepted |
@@ -453,7 +453,7 @@ outside `model_tiers`, and the tools are never read or changed. A defensive chec
 that would pair an `advisory` CLI with a `hard` or `sandboxed` one (`rejected`).
 
 **What may rise (#810).** #810's rule is amended for the match, and only for the tier. A decider
-still can never raise a helper's tier, providers or tools. CAO's own local match may raise a
+still can never raise a helper's tier, providers or tools. museloop's own local match may raise a
 helper's tier, but only to a model you declared in `decisions.match` and only up to
 `ephemeral.max_tier`. It never raises providers or tools.
 
@@ -488,7 +488,7 @@ everywhere else, and an upgrade doesn't backfill them.
 A `provider.route` record answered by the matcher names `decider: match` and
 `decider_version: match-1`. When applied, its `answer` and `applied_value` are the chosen CLI, with
 `probabilities` `{CLI: 1.0}`. Otherwise its outcome is `fallback` with the reason `no_match`.
-Records never hold the catalog itself, and telemetry gains only a `cao.decision.match_rule` label.
+Records never hold the catalog itself, and telemetry gains only a `museloop.decision.match_rule` label.
 
 ### What can go wrong
 
@@ -497,8 +497,8 @@ Records never hold the catalog itself, and telemetry gains only a `cao.decision.
 | Every feature record says `decider_unavailable` | The decider bound to `task.features` doesn't declare all four feature points | Install a package release that declares them, or bind another decider |
 | `match_rule: no_features` | The features are off, or the feature request timed out or failed (see the feature records' `reason`) | JevK5 answers the four questions one after another, so raise `on_timeout_ms` or keep `task.features` in shadow |
 | `match_rule: none_needed` | No feature was answered `yes` at or above `confidence_threshold` | Usually correct. Check the feature records' `confidence`, or tune the threshold for your decider |
-| `match_rule: no_cover` | No reachable, declared model in the options and band covers the need | `cao decisions match check`; declare the model; map it in `model_tiers`; check `max_tier` |
-| `match_rule: catalog_invalid` | A structural error in `decisions.match` | `cao decisions match show` names it |
+| `match_rule: no_cover` | No reachable, declared model in the options and band covers the need | `museloop decisions match check`; declare the model; map it in `model_tiers`; check `max_tier` |
+| `match_rule: catalog_invalid` | A structural error in `decisions.match` | `museloop decisions match show` names it |
 | The tier never rises | `model.route` isn't on, its answer was unsure or low-confidence, or the size is already `max_tier` | Turn `model.route` on, or raise `max_tier` |
 | The CLI never changes | The launch has one option: no valid equivalence set, or `provider.route` isn't bound to `match` | Expected on today's capability table; see the example above |
 | The note ends with the network hint | The decider said the task needs the network, and the helper has no `web_fetch` | Grant `web_fetch` in the spec if it really needs it. The hint never changes tools |
@@ -519,14 +519,14 @@ model on an allowed CLI. Use shadow first.
 **Why never below the decider's size?** The size is the decider's judgement of the task's
 complexity, which it's good at. The match only adds a capability the size can't express.
 
-**Jev or JevK5?** CAO's side is identical: the same questions, request, matching and records. Tune
+**Jev or JevK5?** museloop's side is identical: the same questions, request, matching and records. Tune
 `confidence_threshold` and `on_timeout_ms` for the decider you bind. One of them answering a
 feature poorly is what `ignore_features` is for. Bind `task.features` only to a decider package
 that declares all four `task.*` feature points; with one that doesn't, every feature record says
 `decider_unavailable`. Check the package's own README for the points it declares.
 
 **How do I see why a helper ran where it did?** Its `model.route` and `provider.route` records,
-and `cao decisions match explain` with the recorded `match_needs`, the size (`match_from`), the
+and `museloop decisions match explain` with the recorded `match_needs`, the size (`match_from`), the
 `options` and the creator's CLI. It prints the same pick, rule, tie-break and hash.
 
 **Installed (non-ephemeral) launches?** Not in this version. Only ephemeral helpers ask the
@@ -549,7 +549,7 @@ launch runs on and `fallback_value` is the creator's; the same launch's
 upgrade adds the three columns and does not backfill them. The local matcher adds eight more
 nullable columns to the `provider.route` and `model.route` records it touches; see
 [Records of a match](#records-of-a-match).
-`cao decisions list` prints every column as JSON. `target_kind` is
+`museloop decisions list` prints every column as JSON. `target_kind` is
 `installed`, `ephemeral` or `workflow`; `workflow` marks a script workflow's own
 step. Records written before the column existed keep `target_kind` null: the
 upgrade adds the column and does not backfill it. A policy model
@@ -571,7 +571,7 @@ attempt ran: a refusal by the creator's delegation ceiling binds it directly,
 and every create route (`POST /sessions`, `POST /sessions/{name}/terminals`,
 `POST /terminals/run-step`) also re-binds any record still `pending` to
 `not_launched` in a `finally` block once its handler returns. That `finally`
-bind is how the per-node terminal cap refusal (`CAO_MAX_TERMINALS`/
+bind is how the per-node terminal cap refusal (`MUSELOOP_MAX_TERMINALS`/
 `server.max_terminals` already reached) ends up `not_launched` too, even
 though it is raised earlier than, and independently of, the ceiling check.
 `launch_failed` instead means a create attempt was actually made and did not
@@ -616,8 +616,8 @@ a launch. Rejected launches emit telemetry at insertion, shadow tasks emit after
 deciding, and other records emit at the first bind. Each record emits once. A
 shadow decision that finishes before its launch is bound emits without the
 launched model or the honored flag; its record still gets both at bind.
-Spans use `cao.decision`; metrics use `cao.decision.requests` and
-`cao.decision.latency`. No message, description, hash or probability vector is
+Spans use `museloop.decision`; metrics use `museloop.decision.requests` and
+`museloop.decision.latency`. No message, description, hash or probability vector is
 exported, and metric labels never contain terminal IDs. Without the
 OpenTelemetry packages (the `[otel]` extra), decision telemetry is a no-op.
 
@@ -653,7 +653,7 @@ profile, decider configuration or exception text. A decider name with
 characters other than letters, digits, `_`, `.` and `-` is logged as
 `<invalid>`. An error while logging never changes a decision or a launch.
 
-`cao decisions status` and the operations MCP `decisions_status` also return
+`museloop decisions status` and the operations MCP `decisions_status` also return
 `decider_status`:
 
 ```json
@@ -685,24 +685,24 @@ its records created since `since`, by reason. A record with no reason counts as
 unfinished — `last.decision_status` carries this distinction too, so a
 pending or interrupted shadow record is never mistaken for an answer. Record
 times are UTC. The counts match
-`cao decisions list --since <since> --limit <n>` for the same records, with
+`museloop decisions list --since <since> --limit <n>` for the same records, with
 `--limit` large enough to include every record in the window (at most 10000;
 `list`'s default `--limit` is 100). Installed deciders
 with no records are listed with `last: null` and no counts. Records without a
 decider are not counted, such as policy refusals and `decider_unavailable` or
-`out_of_scope` records; `cao decisions list` shows them.
+`out_of_scope` records; `museloop decisions list` shows them.
 
 Status opens the database read-only. It never creates, initializes or migrates
 it, and reports `available: false` when the database is missing or cannot be
-read. `cao decisions set` prints settings only.
+read. `museloop decisions set` prints settings only.
 
 ## Decider packages
 
-An installed package registers a class under `cao.deciders`. Its entry-point
+An installed package registers a class under `museloop.deciders`. Its entry-point
 name must equal its declared name; the class declares a version and supported
-points. CAO discovers names at startup and constructs a decider only when an
+points. museloop discovers names at startup and constructs a decider only when an
 active point needs it. A decider package is trusted code, like any other
-installed dependency: CAO imports and constructs its class before checking what
+installed dependency: museloop imports and constructs its class before checking what
 it declares. With every point off, no decider code runs. Failures are cached
 until restart. `async decide` must
 not block the event loop; every call has a timeout. External deciders must not
@@ -725,12 +725,12 @@ that declares every point, such as `frozenset(POINTS)`, is now also asked
 `provider.route` where that point is on; an answer outside the options falls
 back as `invalid_answer`.
 
-CAO asks a decider once per eligible delegation request, before the server's own launch checks. A
+museloop asks a decider once per eligible delegation request, before the server's own launch checks. A
 request the server then refuses, for example because it exceeds the creator's delegation ceiling,
 has still been sent; its records read `not_launched`.
 
 External deciders must send only while holding
-`cli_agent_orchestrator.decisions.egress.egress_permit(point, decider)`:
+`museloop.decisions.egress.egress_permit(point, decider)`:
 
 ```python
 async with egress_permit("model.route", "external") as permitted:
@@ -747,33 +747,33 @@ be opened or acquired. Keep the permit until the request finishes or is cancelle
 never block the event loop. The lock file must not be removed or replaced while
 requests may be running.
 
-`cao decisions off` creates `decisions.halt`, writes every point off, then waits
+`museloop decisions off` creates `decisions.halt`, writes every point off, then waits
 for in-flight permit holders to finish. The wait is the configured shadow timeout
 plus five seconds. A successful return requires the drain to finish, the halt
 marker to remain present, and every returned point to be off. Every external
 decider that follows the permit rule has then drained and cannot start another
 request while the halt remains active. If a concurrent explicit change re-enables
 decisions during off, the CLI exits 1 and operations MCP reports failure, asking
-the operator to re-run `cao decisions off`. The command does not recreate the
+the operator to re-run `museloop decisions off`. The command does not recreate the
 marker over that newer action. A timeout produces a non-zero CLI exit code,
 and the halt remains active. If settings cannot be read
 or saved, the marker still switches every point off and the result reports
 `settings_saved: false`. Fix the settings before re-enabling decisions.
 
 The marker overrides settings, environment and startup flags. Setting any point
-to `shadow` or `on` removes it; `cao decisions set` then prints effective local
+to `shadow` or `on` removes it; `museloop decisions set` then prints effective local
 states. The ops MCP `decisions_set_point` tool calls the identical operator
 `set_point` path, so it lifts the marker the same way on the same condition,
 returning the new effective state instead of printing it. This may also
 re-enable other points whose environment or startup flags select `shadow` or `on`;
 neither the CLI nor the ops MCP tool can see a running server's startup flags.
-`cao decisions status` shows
+`museloop decisions status` shows
 `halted` and installed deciders' names, distribution versions and `builtin` or
 `external` classification without importing them. External entries carry the
 label “sends data off this machine only after its own consent”.
 
-A distribution providing the `cao.deciders` entry `<name>` can also provide the
-console script `cao-decider-<name>`, targeting
+A distribution providing the `museloop.deciders` entry `<name>` can also provide the
+console script `museloop-decider-<name>`, targeting
 `main(argv: Sequence[str] | None = None) -> int`. Core calls that function
 in-process: `enable <name>` passes `["consent", *extra]`, `disable <name>` passes
 `["revoke", *extra]`, and `show <name>` passes `["status", *extra]`. Additional
@@ -783,21 +783,21 @@ no script, including `fixed_table`, reports “no operator commands for <name>�
 exits with code 2. Granting consent requires the package's interactive TTY command;
 operations MCP can read status and turn everything off, but cannot grant consent.
 
-Consent is a same-user local control, not a privilege boundary. CAO runs as you
+Consent is a same-user local control, not a privilege boundary. museloop runs as you
 and verifies nothing about who granted consent; a package's record of who granted
 it is a provenance note, not an identity claim. Any process running as you,
 including an agent with shell access, can edit `settings.json` or a package's
 consent file and can read any key or endpoint the package stores. What keeps
 agents out of the *tool* surfaces is each profile's tool restrictions, now
-including the operations server: `@cao-mcp-server` gates every agent-facing CAO
+including the operations server: `@museloop-mcp-server` gates every agent-facing museloop
 tool except the four callback-protocol exemptions (`send_message`,
 `complete_assignment`, `workflow_return`, `answer_user_prompt`) and the two
-`discovery`-granted tools, and `@cao-ops-mcp-server` gates every operations tool
+`discovery`-granted tools, and `@museloop-ops-mcp-server` gates every operations tool
 but `decisions_off` (#671, #972, #1062). See
 [Tool Restrictions](tool-restrictions.md) for both gates, the exemptions and the
 glob spellings that satisfy a grant. Two rules a package must follow do the rest: no agent-facing
 tool may grant consent, and its consent command must need an interactive terminal.
-CAO's own agent-facing tools offer no consent. None of this constrains an agent
+museloop's own agent-facing tools offer no consent. None of this constrains an agent
 that already has a shell — it runs as you.
 
 ## Known limitations
@@ -809,7 +809,7 @@ that already has a shell — it runs as you.
 - A decider that blocks the event loop cannot be preempted by an asynchronous timeout.
 - The task features are asked only for ephemeral helpers. With today's capability table no
   equivalence set validates, so the local match can raise a helper's tier on the creator's CLI but
-  can't move it to another CLI. `cao decisions match` has no `declare` or `forget` verbs yet;
+  can't move it to another CLI. `museloop decisions match` has no `declare` or `forget` verbs yet;
   edit `decisions.match` in `settings.json`.
 - The match meets the most important need first, not the most needs. With all three routing
   needs, a model covering only `long_context` beats one covering `deep_reasoning` and

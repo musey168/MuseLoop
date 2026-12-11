@@ -18,7 +18,7 @@
           <div style="display: flex; align-items: center; gap: var(--space-3);">
             <div class="icon-circle" style="background: #3b82f6; color: white; flex-shrink:0; width: 36px; height: 36px; font-size: var(--text-sm);">C</div>
             <div>
-              <strong style="font-size: var(--text-base);">cao CLI</strong>
+              <strong style="font-size: var(--text-base);">museloop CLI</strong>
               <span style="color: var(--color-text-muted); font-size: var(--text-sm);"> — your terminal. Sends HTTP requests to the server.</span>
             </div>
           </div>
@@ -29,14 +29,14 @@
           <div style="display: flex; align-items: flex-start; gap: var(--space-3);">
             <div class="icon-circle" style="background: var(--color-actor-2); color: white; flex-shrink:0; width: 36px; height: 36px; font-size: var(--text-sm);">S</div>
             <div>
-              <strong>cao-server</strong>
+              <strong>museloop-server</strong>
               <p style="margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--color-text-muted);">FastAPI on :9889. Sessions, terminals, inbox, SQLite.</p>
             </div>
           </div>
           <div style="display: flex; align-items: flex-start; gap: var(--space-3);">
             <div class="icon-circle" style="background: var(--color-actor-3); color: white; flex-shrink:0; width: 36px; height: 36px; font-size: var(--text-sm);">M</div>
             <div>
-              <strong>cao-mcp-server</strong>
+              <strong>museloop-mcp-server</strong>
               <p style="margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--color-text-muted);">Agent tools: handoff, assign, send_message, memory.</p>
             </div>
           </div>
@@ -78,37 +78,37 @@
       <div class="pattern-cards stagger-children">
         <div class="pattern-card animate-in">
           <div class="pattern-icon" style="background: var(--color-accent-light); color: var(--color-accent);">&#9000;</div>
-          <h3 class="pattern-title">cao CLI</h3>
+          <h3 class="pattern-title">museloop CLI</h3>
           <p class="pattern-desc">User interface. Click-based Python CLI with commands like <code>launch</code>, <code>session</code>, <code>profile</code>, <code>shutdown</code>.</p>
-          <span style="display:block; margin-top:var(--space-2); font-family:var(--font-mono); font-size:var(--text-xs); color:var(--color-text-muted);">src/cli_agent_orchestrator/cli/</span>
+          <span style="display:block; margin-top:var(--space-2); font-family:var(--font-mono); font-size:var(--text-xs); color:var(--color-text-muted);">src/museloop/cli/</span>
         </div>
 
         <div class="pattern-card animate-in">
           <div class="pattern-icon" style="background: var(--color-info-light); color: var(--color-info);">&#9881;</div>
-          <h3 class="pattern-title">cao-server</h3>
+          <h3 class="pattern-title">museloop-server</h3>
           <p class="pattern-desc">State manager. FastAPI on port 9889 handling sessions, terminals, inbox, and the SQLite database.</p>
-          <span style="display:block; margin-top:var(--space-2); font-family:var(--font-mono); font-size:var(--text-xs); color:var(--color-text-muted);">src/cli_agent_orchestrator/api/</span>
+          <span style="display:block; margin-top:var(--space-2); font-family:var(--font-mono); font-size:var(--text-xs); color:var(--color-text-muted);">src/museloop/api/</span>
         </div>
 
         <div class="pattern-card animate-in">
           <div class="pattern-icon" style="background: #F3EAFF; color: var(--color-actor-3);">&#9878;</div>
-          <h3 class="pattern-title">cao-mcp-server</h3>
+          <h3 class="pattern-title">museloop-mcp-server</h3>
           <p class="pattern-desc">Agent toolbox. Exposes <code>handoff</code>, <code>assign</code>, <code>send_message</code>, <code>memory_*</code>, <code>load_skill</code> via FastMCP.</p>
-          <span style="display:block; margin-top:var(--space-2); font-family:var(--font-mono); font-size:var(--text-xs); color:var(--color-text-muted);">src/cli_agent_orchestrator/mcp_server/</span>
+          <span style="display:block; margin-top:var(--space-2); font-family:var(--font-mono); font-size:var(--text-xs); color:var(--color-text-muted);">src/museloop/mcp_server/</span>
         </div>
 
         <div class="pattern-card animate-in">
           <div class="pattern-icon" style="background: #FFF8E6; color: var(--color-actor-4);">&#9638;</div>
           <h3 class="pattern-title">tmux backend</h3>
           <p class="pattern-desc">Process isolation. Creates sessions/windows per agent, runs <code>pipe-pane</code> to capture output into FIFOs.</p>
-          <span style="display:block; margin-top:var(--space-2); font-family:var(--font-mono); font-size:var(--text-xs); color:var(--color-text-muted);">src/cli_agent_orchestrator/clients/tmux.py</span>
+          <span style="display:block; margin-top:var(--space-2); font-family:var(--font-mono); font-size:var(--text-xs); color:var(--color-text-muted);">src/museloop/clients/tmux.py</span>
         </div>
 
         <div class="pattern-card animate-in">
           <div class="pattern-icon" style="background: var(--color-success-light); color: var(--color-success);">&#8644;</div>
           <h3 class="pattern-title">Event Bus</h3>
           <p class="pattern-desc">Async glue. Pub/sub connecting FifoReader, StatusMonitor, and InboxService without polling.</p>
-          <span style="display:block; margin-top:var(--space-2); font-family:var(--font-mono); font-size:var(--text-xs); color:var(--color-text-muted);">src/cli_agent_orchestrator/services/event_bus.py</span>
+          <span style="display:block; margin-top:var(--space-2); font-family:var(--font-mono); font-size:var(--text-xs); color:var(--color-text-muted);">src/museloop/services/event_bus.py</span>
         </div>
       </div>
     </div>
@@ -124,20 +124,20 @@
             <div class="chat-avatar" style="background: var(--color-actor-1)">Y</div>
             <div class="chat-bubble">
               <span class="chat-sender" style="color: var(--color-actor-1)">You (CLI)</span>
-              <p><code>cao launch --agents code_supervisor --provider claude_code</code></p>
+              <p><code>museloop launch --agents code_supervisor --provider claude_code</code></p>
             </div>
           </div>
           <div class="chat-message" data-sender="server" style="display:none">
             <div class="chat-avatar" style="background: var(--color-actor-2)">S</div>
             <div class="chat-bubble">
-              <span class="chat-sender" style="color: var(--color-actor-2)">cao-server</span>
-              <p>Creating session <code>cao-my-session</code>, spawning tmux window...</p>
+              <span class="chat-sender" style="color: var(--color-actor-2)">museloop-server</span>
+              <p>Creating session <code>museloop-my-session</code>, spawning tmux window...</p>
             </div>
           </div>
           <div class="chat-message" data-sender="server" style="display:none">
             <div class="chat-avatar" style="background: var(--color-actor-2)">S</div>
             <div class="chat-bubble">
-              <span class="chat-sender" style="color: var(--color-actor-2)">cao-server</span>
+              <span class="chat-sender" style="color: var(--color-actor-2)">museloop-server</span>
               <p>Launching <code>claude_code</code> provider with profile system prompt</p>
             </div>
           </div>
@@ -165,7 +165,7 @@
           <div class="chat-message" data-sender="server" style="display:none">
             <div class="chat-avatar" style="background: var(--color-actor-2)">S</div>
             <div class="chat-bubble">
-              <span class="chat-sender" style="color: var(--color-actor-2)">cao-server</span>
+              <span class="chat-sender" style="color: var(--color-actor-2)">museloop-server</span>
               <p>Attaching your terminal to the tmux session. You're in!</p>
             </div>
           </div>
@@ -196,14 +196,14 @@
           <span class="translation-label">cli/main.py (abridged)</span>
 <span class="code-line"><span class="code-keyword">import</span> click</span>
 <span class="code-line"></span>
-<span class="code-line"><span class="code-keyword">from</span> cli_agent_orchestrator.cli.commands.launch <span class="code-keyword">import</span> launch</span>
-<span class="code-line"><span class="code-keyword">from</span> cli_agent_orchestrator.cli.commands.session <span class="code-keyword">import</span> session</span>
+<span class="code-line"><span class="code-keyword">from</span> museloop.cli.commands.launch <span class="code-keyword">import</span> launch</span>
+<span class="code-line"><span class="code-keyword">from</span> museloop.cli.commands.session <span class="code-keyword">import</span> session</span>
 <span class="code-line"><span class="code-comment"># ... one import per command module</span></span>
 <span class="code-line"></span>
 <span class="code-line"><span class="code-function">@click.group</span>()</span>
 <span class="code-line"><span class="code-function">@click.version_option</span>(__version__, <span class="code-string">"-V"</span>, <span class="code-string">"--version"</span>)</span>
 <span class="code-line"><span class="code-keyword">def</span> <span class="code-function">cli</span>():</span>
-<span class="code-line">    <span class="code-string">"""CLI Agent Orchestrator."""</span></span>
+<span class="code-line">    <span class="code-string">"""museloop."""</span></span>
 <span class="code-line"></span>
 <span class="code-line">cli.<span class="code-function">add_command</span>(profile)</span>
 <span class="code-line">cli.<span class="code-function">add_command</span>(launch)</span>
@@ -215,8 +215,8 @@
           <div class="translation-lines">
             <div class="tl">Import the <code>click</code> library for building CLI commands.</div>
             <div class="tl">Pull in each command from separate files in the <code>commands/</code> folder.</div>
-            <div class="tl">Create the top-level <code>cao</code> command group.</div>
-            <div class="tl">Register each subcommand. Adding a new command (like <code>cao deploy</code>) means creating a file in <code>commands/</code> and adding one <code>add_command</code> line here.</div>
+            <div class="tl">Create the top-level <code>museloop</code> command group.</div>
+            <div class="tl">Register each subcommand. Adding a new command (like <code>museloop deploy</code>) means creating a file in <code>commands/</code> and adding one <code>add_command</code> line here.</div>
           </div>
         </div>
       </div>
@@ -229,7 +229,6 @@
         </div>
       </div>
     </div>
-
 
   </div>
 </section>

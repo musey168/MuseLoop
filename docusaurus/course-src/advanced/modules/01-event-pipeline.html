@@ -4,14 +4,14 @@
     <div class="module-header animate-in">
       <span class="module-number">01</span>
       <h1 class="module-title">The Event Pipeline</h1>
-      <p class="module-subtitle">How CAO detects agent state and delivers messages at the right time — without polling.</p>
+      <p class="module-subtitle">How museloop detects agent state and delivers messages at the right time — without polling.</p>
     </div>
 
   <!-- Screen 1: The Newsroom Metaphor -->
   <div class="screen" id="screen-1-1">
     <h2>The Event Pipeline</h2>
     <p>
-      The fundamentals course introduced the Event Bus as the glue between CAO's components. Now let's look at what
+      The fundamentals course introduced the Event Bus as the glue between museloop's components. Now let's look at what
       actually flows through it — and the five specialized services that make message delivery feel instant.
     </p>
     <p>
@@ -25,7 +25,7 @@
         <div class="icon-circle" style="background: var(--color-actor-1); color: white;">F</div>
         <div>
           <strong>FifoManager (Reporters)</strong>
-          <p>Reads raw bytes from named FIFOs at <code>~/.aws/cli-agent-orchestrator/fifos/{id}.fifo</code>. Coalesces rapid-fire chunks within a 50ms window before publishing.</p>
+          <p>Reads raw bytes from named FIFOs at <code>~/.aws/museloop/fifos/{id}.fifo</code>. Coalesces rapid-fire chunks within a 50ms window before publishing.</p>
         </div>
       </div>
       <div class="icon-row">
@@ -134,7 +134,7 @@
       <div class="callout-icon">&#128274;</div>
       <div class="callout-content">
         <span class="callout-title">Why a Latch?</span>
-        <p>Once an agent reaches IDLE, the StatusMonitor latches that status. It will not drop to PROCESSING just because the TUI redraws a progress bar or refreshes the screen. Any new input sent to the terminal unlocks the latch and allows a transition back to PROCESSING &mdash; that includes <code>handoff</code>, <code>assign</code>, inbox delivery, and <code>cao session send</code>.</p>
+        <p>Once an agent reaches IDLE, the StatusMonitor latches that status. It will not drop to PROCESSING just because the TUI redraws a progress bar or refreshes the screen. Any new input sent to the terminal unlocks the latch and allows a transition back to PROCESSING &mdash; that includes <code>handoff</code>, <code>assign</code>, inbox delivery, and <code>museloop session send</code>.</p>
       </div>
     </div>
 

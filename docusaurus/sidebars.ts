@@ -5,12 +5,12 @@ const sidebars: SidebarsConfig = {
     'intro',
     {
       type: 'category',
-      label: 'Getting Started',
+      label: '开始使用',
       items: ['getting-started/installation', 'getting-started/quick-start'],
     },
     {
       type: 'category',
-      label: 'Core Concepts',
+      label: '核心概念',
       items: [
         'core-concepts/architecture',
         'core-concepts/sessions',
@@ -19,7 +19,7 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
-      label: 'Orchestration Patterns',
+      label: '编排模式',
       items: [
         'patterns/handoff',
         'patterns/assign',
@@ -28,7 +28,7 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
-      label: 'Features',
+      label: '功能',
       items: [
         'features/multi-provider',
         'features/mcp-server',
@@ -40,16 +40,16 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
-      label: 'Guides',
+      label: '指南',
       items: [
         'guides/building-with-claude-code',
         'guides/building-with-kiro',
-        'guides/remote-cao',
+        'guides/remote-museloop',
       ],
     },
     {
       type: 'category',
-      label: 'Reference',
+      label: '参考',
       items: [
         'reference/cli-commands',
         'reference/configuration',

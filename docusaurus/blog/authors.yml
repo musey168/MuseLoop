@@ -38,13 +38,13 @@
 # GitHub profile or supplied by them directly. Edit your own freely — it's your
 # byline. `title` is deliberately left blank rather than guessed; fill in your
 # own if you want one, bearing in mind that naming an employer there reads as an
-# affiliation claim on an awslabs site.
+# affiliation claim on an musey168 site.
 
-cao-maintainers:
-  name: CAO Maintainers
-  title: CLI Agent Orchestrator team
-  url: https://github.com/awslabs/cli-agent-orchestrator
-  image_url: https://github.com/awslabs.png
+museloop-maintainers:
+  name: museloop Maintainers
+  title: museloop team
+  url: https://github.com/musey168/museloop
+  image_url: https://github.com/musey168.png
   page: true
 
 haofeif:

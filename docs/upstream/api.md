@@ -3,7 +3,7 @@
 The default base URL is `http://localhost:9889`.
 
 This page maps the public API by family and gives representative requests.
-When `cao-server` is running, its generated FastAPI OpenAPI schema and schema
+When `museloop-server` is running, its generated FastAPI OpenAPI schema and schema
 UI are the exhaustive contract for individual HTTP operations. OpenAPI does
 not describe WebSocket behavior; the PTY WebSocket contract is documented
 below.
@@ -27,7 +27,7 @@ times from server timestamps can measure its clock skew against it once and
 correct for it (WSL2 hosts have been observed hours adrift from the Windows
 browser next to them). The header is listed in `Access-Control-Expose-Headers`,
 so a page on another allowed origin (the Vite dev server, a configured
-`CAO_CORS_ORIGINS` deployment) can read it; without that a browser hides
+`MUSELOOP_CORS_ORIGINS` deployment) can read it; without that a browser hides
 non-safelisted headers from `fetch`. It is informational; clients that ignore it are
 unaffected.
 
@@ -40,7 +40,7 @@ unaffected.
   terminals by the caller's delegation ceiling and honours `caller_ceiling` (see
   [Tool Restrictions](tool-restrictions.md#cross-provider-inheritance)).
   Its `instance_label` is the operator's name for this server
-  (`CAO_INSTANCE_LABEL`, null when unset), which the web UI shows in its header.
+  (`MUSELOOP_INSTANCE_LABEL`, null when unset), which the web UI shows in its header.
 - `GET /.well-known/oauth-protected-resource` publishes OAuth protected
   resource metadata when applicable.
 
@@ -76,7 +76,7 @@ See [AG-UI](agui.md) for enablement, event shapes, and privacy boundaries.
   `description` and `enum` only when set, in declaration order. See
   [Workflow step params](agent-profile.md#workflow-step-params).
 - `GET /agents/profiles/search` ranks installed, loadable profiles by capability
-  using the same service as `cao profile find`.
+  using the same service as `museloop profile find`.
 - `GET /agents/profiles/templates` lists public template metadata (`name` and
   `description` only); internal template filesystem paths are never returned.
 - `GET /agents/profiles/templates/{category}/{name}/schema` returns a template's
@@ -86,8 +86,8 @@ See [AG-UI](agui.md) for enablement, event shapes, and privacy boundaries.
 - `POST /agents/profiles/templates/preview` validates and renders a template to
   Markdown without writing a profile.
 - `POST /agents/profiles/validate` validates a finished profile's frontmatter
-  against the profile JSON-Schema plus CAO conventions, without writing
-  anything. This is the HTTP equivalent of `cao profile validate`, and is
+  against the profile JSON-Schema plus museloop conventions, without writing
+  anything. This is the HTTP equivalent of `museloop profile validate`, and is
   distinct from `templates/validate`, which checks a template *config* against
   that template's own schema. Findings are severity-tagged (`error` or
   `warning`); only errors clear the `valid` flag, so warnings are advisory.
@@ -108,27 +108,27 @@ See [AG-UI](agui.md) for enablement, event shapes, and privacy boundaries.
 - `POST /agents/profiles/install` installs a profile. `source` is a bare
   profile name or an https:// URL. The optional `content` field (at most
   262,144 characters) carries a profile document the client read itself, the
-  equivalent of `cao install ./agent.md`: `source` must then be a bare name,
+  equivalent of `museloop install ./agent.md`: `source` must then be a bare name,
   the file's stem, and the server stores and installs the submitted text. The
   server never reads a path the request names. The Web UI's Profiles tab uses
   this for **Install → From file…**, which installs one or more picked `.md`
-  files. Requires `cao:write` or `cao:admin`.
+  files. Requires `museloop:write` or `museloop:admin`.
 - `POST /agents/profiles` creates a profile in the local store from a supplied
   document. Named distinctly from `install`, which takes a bare profile name, an
   https:// URL, or a client-read file rather than an authored document. The
   request carries `name`
   and `content`; the two identities of a profile, its storage key and its
   frontmatter `name`, must agree, so a mismatch is a 400 rather than a silent
-  rename. A conflicting name returns 409. Requires `cao:write` or `cao:admin`.
+  rename. A conflicting name returns 409. Requires `museloop:write` or `museloop:admin`.
 - `PUT /agents/profiles/{name}` replaces an existing local-store profile and
   never creates one. A request naming a built-in or provider-managed profile
   returns 404 rather than writing a local file that would shadow the original.
-  Requires `cao:write` or `cao:admin`.
+  Requires `museloop:write` or `museloop:admin`.
 - `DELETE /agents/profiles/{name}` removes a profile from the local store.
-  Requires `cao:write` or `cao:admin`, the same guard as create and replace, so
+  Requires `museloop:write` or `museloop:admin`, the same guard as create and replace, so
   one credential covers the whole create/edit/delete cycle. Scopes are a flat
   set rather than a hierarchy, so requiring admin here would 403 a caller
-  holding exactly `cao:write`. Built-ins are not deletable, for the same reason
+  holding exactly `museloop:write`. Built-ins are not deletable, for the same reason
   they are not replaceable.
 - Both write routes run the profile validator on the exact submitted document
   before persisting anything, so an invalid profile never reaches disk. Errors
@@ -161,7 +161,7 @@ See [AG-UI](agui.md) for enablement, event shapes, and privacy boundaries.
   mapping key is reported once, at the first path that reaches it. Note that
   differs from the schema step, which does not memoize and so reports a shared
   invalid value once per referencing path.
-- An `mcpServers` entry must define either `command`, for a server CAO launches,
+- An `mcpServers` entry must define either `command`, for a server museloop launches,
   or `url`, for a remote one whose `type` names its transport. The schema
   previously required `command` unconditionally, which made the write routes
   reject url-based servers that the runtime accepts and passes through to the
@@ -180,7 +180,7 @@ See [AG-UI](agui.md) for enablement, event shapes, and privacy boundaries.
   profile, having applied `${VAR}` substitution from the managed environment
   file to the raw text before parsing. Round-tripping a resolved document
   through a write would persist substituted values into a plaintext profile.
-  Requires `cao:read`, `cao:write`, or `cao:admin`, the same guard the profile
+  Requires `museloop:read`, `museloop:write`, or `museloop:admin`, the same guard the profile
   reads beside it now carry. Gating matters at least as much here as on the parsed
   route, because this one returns the stored bytes verbatim from every configured
   store, including documents that fail to parse.
@@ -225,12 +225,12 @@ See [Skills](skills.md) for discovery, installation, and catalog behavior.
 - `/sessions*` creates, lists, inspects, and deletes sessions.
 - `/sessions/{session_name}/terminals*` creates and lists session terminals. Each listed row also carries `status`, the last status the monitor applied (`null` when none has been observed). Unlike `GET /terminals/{id}` it does not re-detect, so a terminal that nothing polls can show `processing` after it went idle, until its status is next polled.
   The list is ordered oldest-first, and index 0 is the session's conductor —
-  `cao session status`/`list` rely on that. Sort client-side on `last_active`
+  `museloop session status`/`list` rely on that. Sort client-side on `last_active`
   if you need a different order.
 - `/terminals/{terminal_id}*` inspects terminals, sends input or keys, reads
   output and working-directory state, exits providers, and deletes terminals.
 - Terminal responses carry `identity_verified`, whether a `kiro_cli` terminal's
-  identity check has passed: `false` until it has (CAO refuses input to it
+  identity check has passed: `false` until it has (museloop refuses input to it
   meanwhile, whatever `status` says), `true` after, `null` for other providers
   and for Kiro terminals older than the record. See
   [Kiro CLI](kiro-cli.md).
@@ -247,10 +247,10 @@ See [Skills](skills.md) for discovery, installation, and catalog behavior.
   so no existing request can land on it by accident, and it answers `400` when
   the request also names a caller (`caller_id`, `caller_ceiling`,
   `delegating_terminal_id`, or a body `env_vars` carrying
-  `CAO_CALLBACK_TERMINAL_ID`). `POST /sessions?memory_manager=true` reports the
+  `MUSELOOP_CALLBACK_TERMINAL_ID`). `POST /sessions?memory_manager=true` reports the
   sidecar's outcome on the response as `memory_manager`
   (`{"state": "scheduled" | "refused", "detail"}`); a primary whose ceiling does
-  not cover the sidecar's `@cao-mcp-server, fs_read, fs_list` gets `refused` and
+  not cover the sidecar's `@museloop-mcp-server, fs_read, fs_list` gets `refused` and
   no sidecar. A create's response may carry `launch_notes`, a list of strings for
   the operator; today only a Kiro v3 launch that the operator's
   `kiro.v3_allow_unverified_versions` opt-in admitted on a kiro-cli version still
@@ -258,11 +258,11 @@ See [Skills](skills.md) for discovery, installation, and catalog behavior.
   otherwise. `POST /sessions` and `POST /terminals/run-step` accept
   `caller_ceiling` in the JSON body for a caller on another node (remote
   `assign`/`handoff`); it is rejected together with a local `caller_id`, it is
-  required when the body's `env_vars` carry `CAO_CALLBACK_TERMINAL_ID` (the
+  required when the body's `env_vars` carry `MUSELOOP_CALLBACK_TERMINAL_ID` (the
   remote-assign shape), and when that callback terminal has a local row the
   asserted ceiling must fit inside the row's. `caller_id` and `caller_ceiling`
   remain client assertions under the shared bearer (per-terminal credentials are
-  tracked in [#965](https://github.com/awslabs/cli-agent-orchestrator/issues/965)); see
+  tracked in [#965](https://github.com/musey168/museloop/issues/965)); see
   [Tool Restrictions](tool-restrictions.md#cross-provider-inheritance) for what
   that does and does not guarantee.
 - `POST /sessions`, `POST /sessions/{session_name}/terminals` and
@@ -311,7 +311,7 @@ See [Skills](skills.md) for discovery, installation, and catalog behavior.
   checks, so a request rejected at any point leaves nothing behind.
 - `GET /sessions/{session_name}`, `DELETE /sessions/{session_name}` and
   `POST /sessions/{session_name}/label` prefix-normalize their name the same
-  way `POST /sessions` does, so `demo` and `cao-demo` address one session on
+  way `POST /sessions` does, so `demo` and `museloop-demo` address one session on
   every route.
 - `POST /sessions/{session_name}/label` with `{"label": "..."}` sets a
   friendly display name for a session (trimmed; longer than 60 characters is
@@ -321,7 +321,7 @@ See [Skills](skills.md) for discovery, installation, and catalog behavior.
   `GET /sessions/{session_name}`, and cleared when the session is deleted;
   nothing that references the real tmux session name is affected. Setting a
   label for a session that does not exist is a `404`; clearing is accepted
-  regardless, since a session killed outside CAO leaves its label behind and
+  regardless, since a session killed outside museloop leaves its label behind and
   this is the only way to remove it. Setting or clearing over a
   `settings.json` that exists but cannot be read is a `500` with nothing
   changed on disk; session deletion logs that same condition and completes.
@@ -343,7 +343,7 @@ See [Skills](skills.md) for discovery, installation, and catalog behavior.
   agent-authored, untrusted content — same trust domain as an inbound
   `send_message` body. The `list_siblings`/`update_metadata` MCP tools also
   require the `discovery` entry in `allowedTools` — a separate opt-in from
-  orchestration tools, not bundled into `@cao-mcp-server` — see
+  orchestration tools, not bundled into `@museloop-mcp-server` — see
   [Tool Restrictions](tool-restrictions.md) and
   [Discovery Tool Coexistence](discovery-tool-coexistence.md).
 
@@ -373,8 +373,8 @@ suppresses that default. Clients generating random session names should send
 `null`; other creation routes have no session-name default.
 
 `PATCH /terminals/{terminal_id}/description` replaces the value and returns the
-updated terminal. With authentication enabled it requires `cao:write` or
-`cao:admin`. Its JSON body must include `description`: an omitted key returns
+updated terminal. With authentication enabled it requires `museloop:write` or
+`museloop:admin`. Its JSON body must include `description`: an omitted key returns
 `422`, while `null`, an empty string, or whitespace alone clears the value.
 Editing applies the same normalization, but **rejects** a normalized value over
 64 code points with `422` instead of truncating it. A valid body for a missing
@@ -453,13 +453,13 @@ and `RunStepRequest` (`POST /terminals/run-step`).
   messages.
 
 Agents normally use the in-session
-[supervisor protocols](../skills/cao-supervisor-protocols/SKILL.md) rather
+[supervisor protocols](../skills/museloop-supervisor-protocols/SKILL.md) rather
 than calling these routes directly.
 
 ### Workflows
 
 - `/workflows*` creates, updates, deletes, validates and inspects workflow specifications.
-- `POST /workflows` creates a spec (`201`); requires `cao:write` or `cao:admin`. The body is
+- `POST /workflows` creates a spec (`201`); requires `museloop:write` or `museloop:admin`. The body is
   `{name, source, tier}`. `tier` is `"python"` (the default) or `"yaml"`, and the server picks
   the file extension from it: `<name>.py` or `<name>.yaml`. The name must be bare, with no
   path and no extension. Invalid specs or refused paths return `400`, existing names or tier
@@ -472,7 +472,7 @@ than calling these routes directly.
     source is over 256 KiB. It returns `409` when a workflow with that name exists in either
     tier, as `<name>.yaml`, `<name>.yml` or `<name>.py`.
 - `PUT /workflows/{name}` replaces a spec (`200`) using a required `expected_hash`;
-  requires `cao:write` or `cao:admin`. It takes the same optional `tier`, defaulting to
+  requires `museloop:write` or `museloop:admin`. It takes the same optional `tier`, defaulting to
   `"python"`. Unknown names return `404`, stale hashes or tier collisions `409`, invalid specs
   or refused paths `400`, and storage failures `500`.
   - A YAML update replaces the YAML file at its own path (`<name>.yaml` or `<name>.yml`) and
@@ -484,16 +484,16 @@ than calling these routes directly.
   `null` when the file does not set them. A YAML body also carries `format_version`, the format
   the file is written in, and `needs_upgrade`. For a format 1 file the parsed spec is its
   upgraded form, so it reads as format 2. A Python spec's body is unchanged.
-- `DELETE /workflows/{name}` deletes a spec and its index row (`200`); requires `cao:admin`.
+- `DELETE /workflows/{name}` deletes a spec and its index row (`200`); requires `museloop:admin`.
   An unknown or already-deleted name returns `404`; invalid paths return `400`.
 - `GET /workflows/{name}/upgrade` previews a YAML workflow's upgrade to the current spec
-  format (`200`); requires `cao:read`, `cao:write` or `cao:admin`. The body carries
+  format (`200`); requires `museloop:read`, `museloop:write` or `museloop:admin`. The body carries
   `from_version`, `to_version`, `needs_upgrade`, the `source` and the `upgraded_source`, the
   `removed_keys` the upgrade drops (keys format 1 ignored, a step's `when` included),
   whether the file `has_comments` (comments are not kept), and the `content_hash` the
   `POST` compares. A `.py` file with the same stem returns `409`.
 - `POST /workflows/{name}/upgrade` writes that upgrade (`200`) with a body of `{expected_hash}`;
-  requires `cao:write` or `cao:admin`. It recomputes the upgrade from the file on disk, so a
+  requires `museloop:write` or `museloop:admin`. It recomputes the upgrade from the file on disk, so a
   file changed since the preview is refused with `409`. It writes to the file the preview
   read, which keeps its name even when that differs from the workflow's `name:`.
   - A `409` from either upgrade route has `detail: {message, kind}`. `kind` is
@@ -503,7 +503,7 @@ than calling these routes directly.
   - A run started from an older file is refused with `409` and an upgrade message; resume is
     not refused.
 - `POST /workflows/validate` accepts exactly one of `path` or `source` (`200`);
-  requires `cao:read`, `cao:write` or `cao:admin`. The `source` form validates a draft
+  requires `museloop:read`, `museloop:write` or `museloop:admin`. The `source` form validates a draft
   without writing a file. Its optional `tier` picks the check: `"python"` (the default) lints
   the source as a script, and `"yaml"` returns the YAML result
   `{status, reserved_notes, errors, format_version, removed_keys}`. `status` is `pass`,
@@ -570,7 +570,7 @@ The spec-route scope checks apply when authentication is enabled.
 - `GET /workflows/runs/{run_id}/steps/{step_id}/transcript` returns a finished step's saved
   transcript: `{terminal_id, text, truncated, redacted}`. `text` is the last 256 KiB of the
   terminal's `<terminal_id>.scrollback` file, starting at a line, with secrets redacted.
-  CAO saves that file with wrapped rows joined, for the same reason as the screen.
+  museloop saves that file with wrapped rows joined, for the same reason as the screen.
   Secrets are redacted before the text is cut, so a secret split at the cut is never
   returned in part. `truncated` means the file holds more than `text`. Malformed `run_id`
   or `step_id` 400; unknown run or step, no terminal recorded, or no transcript file yet
@@ -649,26 +649,26 @@ The spec-route scope checks apply when authentication is enabled.
   produced. `length` is capped server-side.
 
 All seven reads above (inspect, the step screen and transcript, events, compare,
-diagnostics, and the run list) require a `cao:read`, `cao:write`, or `cao:admin` scope
-**when authentication is enabled**. With no IdP and no `CAO_AUTH_LOCAL_TOKEN` configured,
+diagnostics, and the run list) require a `museloop:read`, `museloop:write`, or `museloop:admin` scope
+**when authentication is enabled**. With no IdP and no `MUSELOOP_AUTH_LOCAL_TOKEN` configured,
 which is the default, that check is inert.
 
 See [Workflows](workflows.md).
 
 ### Fleet
 
-Read-only views of a CAO cluster's workers, reached through the fleet's worker broker
-(`CAO_ELASTIC_BROKER_URL` / `CAO_ELASTIC_BROKER_TOKEN` in cao-server's environment). No
+Read-only views of a museloop cluster's workers, reached through the fleet's worker broker
+(`MUSELOOP_ELASTIC_BROKER_URL` / `MUSELOOP_ELASTIC_BROKER_TOKEN` in museloop-server's environment). No
 broker configured, unreachable, or erroring is a `503` carrying the broker's message.
-Releasing workers and shutting the fleet down stay CLI actions (`cao worker release`,
-`cao fleet shutdown`). This is the Kubernetes worker fleet behind `cao fleet`, not the
+Releasing workers and shutting the fleet down stay CLI actions (`museloop worker release`,
+`museloop fleet shutdown`). This is the Kubernetes worker fleet behind `museloop fleet`, not the
 sessions-and-terminals fleet in the AG-UI stream.
 
-- `GET /fleet/status` mirrors `cao fleet status`: `{broker, live, cleanup_pending, states}`.
-- `GET /fleet/workers` mirrors `cao worker list` (`?all=true` for `--all`):
+- `GET /fleet/status` mirrors `museloop fleet status`: `{broker, live, cleanup_pending, states}`.
+- `GET /fleet/workers` mirrors `museloop worker list` (`?all=true` for `--all`):
   `{broker, workers: [{worker_id, state, reason, agent_profile, provider, age_seconds,
   workload_present, cleanup_pending, lease_tracked}]}`. Only those fields are returned.
-- `GET /fleet/workers/{worker_id}` mirrors `cao worker status`:
+- `GET /fleet/workers/{worker_id}` mirrors `museloop worker status`:
   `{worker_id, lease, terminal, terminal_error, last_output}`. `terminal` carries
   `{id, name, session_name, agent_profile, provider, status}`; `last_output` is capped at
   4000 characters. A malformed id is `400`; no lease and no answering worker is `404`.
@@ -702,7 +702,7 @@ sessions-and-terminals fleet in the AG-UI stream.
   without a link (no record for the id, a self-report on a launch that has
   already ended, or a link that could not be read or written).
 - `/internal/memory/*` serves the memory tools on a node that does not own the
-  database (`CAO_MEMORY_API_URL`). Its `key` is validated leniently and then
+  database (`MUSELOOP_MEMORY_API_URL`). Its `key` is validated leniently and then
   normalised, matching what the tools have always done in-process — the strict
   operator rule would reject keys that work without the gateway.
 
@@ -712,11 +712,11 @@ See [Memory](memory.md), [Self-Learning](self-learning.md), and
 ### Flows
 
 - `/flows*` creates, validates, lists, reads, edits, deletes, enables, disables, and runs
-  scheduled flows. `GET` routes require `cao:read`, `cao:write`, or `cao:admin`; the routes
-  that change a flow require `cao:write` or `cao:admin`; `DELETE /flows/{name}` requires
-  `cao:admin`.
+  scheduled flows. `GET` routes require `museloop:read`, `museloop:write`, or `museloop:admin`; the routes
+  that change a flow require `museloop:write` or `museloop:admin`; `DELETE /flows/{name}` requires
+  `museloop:admin`.
 - `POST /flows/validate` checks a flow definition and writes nothing (`200`); requires
-  `cao:read`, `cao:write`, or `cao:admin`. The body is `{name, schedule, agent_profile,
+  `museloop:read`, `museloop:write`, or `museloop:admin`. The body is `{name, schedule, agent_profile,
   provider, prompt_template}`, and `provider` defaults to `kiro_cli`. A value that `POST /flows`
   would refuse while parsing the body, such as a name with `/` or a `prompt_template` that is
   missing, `null`, or not a string, comes back from this route as a field error. A `schedule`
@@ -725,10 +725,10 @@ See [Memory](memory.md), [Self-Learning](self-learning.md), and
   `errors` lists `{field, message}` entries,
   and `next_runs` holds the next three fire times in the server's local time zone (empty when
   the schedule has an error). The route takes no `script` field and checks no path.
-- `POST /flows` creates a flow (`201`); requires `cao:write` or `cao:admin`. The body is
+- `POST /flows` creates a flow (`201`); requires `museloop:write` or `museloop:admin`. The body is
   `{name, schedule, agent_profile, provider, prompt_template, enabled}`. `enabled` is optional
   and defaults to `true`; `false` registers the flow without arming it. The server writes
-  `<name>.flow.md` under `CAO_HOME_DIR/flows` only after the definition passes validation.
+  `<name>.flow.md` under `MUSELOOP_HOME_DIR/flows` only after the definition passes validation.
   - `422` with `{"detail": [{loc, msg, type}]}` when the body fails parsing, including a name
     that contains `/`, `\`, or `..`, a control character in `schedule`, `agent_profile`, or
     `provider`, and an empty `agent_profile` or `provider`.
@@ -739,8 +739,8 @@ See [Memory](memory.md), [Self-Learning](self-learning.md), and
     definition error before a name conflict.
   - `422` with a message string in `detail` for any other `ValueError` while registering the
     file, and `500` for a storage failure.
-- `PUT /flows/{name}` edits a flow in place (`200`) and returns it; requires `cao:write` or
-  `cao:admin`. The body takes `schedule`, `agent_profile`, `provider`, and `prompt_template`,
+- `PUT /flows/{name}` edits a flow in place (`200`) and returns it; requires `museloop:write` or
+  `museloop:admin`. The body takes `schedule`, `agent_profile`, `provider`, and `prompt_template`,
   each optional. Any other field, including `script`, returns `422`. The server validates the
   merged definition, rewrites the flow file through a temporary file and a rename, and updates
   the row. Other front-matter keys, such as `script` and `engine`, are kept, and comments in
@@ -749,7 +749,7 @@ See [Memory](memory.md), [Self-Learning](self-learning.md), and
   - `404` for an unknown name.
   - `422` with `{"detail": {"errors": [{field, message}]}}` for an invalid merged definition.
     Nothing is written.
-  - `409` when the flow's file is not under `CAO_HOME_DIR/flows`, or no longer exists. The
+  - `409` when the flow's file is not under `MUSELOOP_HOME_DIR/flows`, or no longer exists. The
     server does not touch the file.
 - `DELETE /flows/{name}` removes the registration and leaves the flow file in place.
 - `POST /flows/{name}/enable`, `POST /flows/{name}/disable`, and `POST /flows/{name}/run` change
@@ -771,12 +771,12 @@ full read/write access to that terminal's PTY, including command input.
 
 ### Authentication
 
-Authentication is enabled when `CAO_AUTH_JWKS_URI` or `AUTH0_DOMAIN` is set
-(IdP mode), or when `CAO_AUTH_LOCAL_TOKEN` is set on its own (local-token
+Authentication is enabled when `MUSELOOP_AUTH_JWKS_URI` or `AUTH0_DOMAIN` is set
+(IdP mode), or when `MUSELOOP_AUTH_LOCAL_TOKEN` is set on its own (local-token
 mode). In IdP mode the handshake requires a valid bearer token granting
-`cao:write` **or** `cao:admin`, matching `POST /terminals/{terminal_id}/input`.
-These are existing CAO scopes; `cao:read` alone does not permit interactive
-PTY access. In local-token mode the bearer must equal `CAO_AUTH_LOCAL_TOKEN`
+`museloop:write` **or** `museloop:admin`, matching `POST /terminals/{terminal_id}/input`.
+These are existing museloop scopes; `museloop:read` alone does not permit interactive
+PTY access. In local-token mode the bearer must equal `MUSELOOP_AUTH_LOCAL_TOKEN`
 exactly; a match carries the full scope set.
 
 Send the token in the `Authorization` bearer header, or in the `token` query
@@ -793,7 +793,7 @@ The client-IP and Origin restrictions still apply in every mode. See the
 ### Client access boundary
 
 By default, only loopback clients identified as `127.0.0.1`, `::1`, or
-`localhost` are allowed. `CAO_WS_ALLOWED_CLIENTS` adds comma-separated client
+`localhost` are allowed. `MUSELOOP_WS_ALLOWED_CLIENTS` adds comma-separated client
 IP addresses or hostnames to that allowlist. A literal `*` disables the
 client-IP restriction. A handshake whose peer address cannot be determined is refused unless `*` is
 set: an unattributable peer fails closed, it does not skip the check. The
@@ -837,7 +837,7 @@ WebSocket close frame. The handler uses these server-side refusal codes:
 - `4003`: the client is outside the allowed client-IP set.
 - `4403`: the browser Origin is not allowed.
 - `4401`: authentication is enabled and the token is missing, invalid, or
-  grants neither `cao:write` nor `cao:admin`.
+  grants neither `museloop:write` nor `museloop:admin`.
 
 After the connection is accepted:
 

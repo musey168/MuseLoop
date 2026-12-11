@@ -1,12 +1,12 @@
 # Web UI
 
-CAO includes a web dashboard for managing agents, terminals, and flows from the browser.
+museloop includes a web dashboard for managing agents, terminals, and flows from the browser.
 
-![CAO Web UI](https://github.com/user-attachments/assets/e7db9261-62b1-4422-b9f5-6fe5f65bdea4)
+![museloop Web UI](https://github.com/user-attachments/assets/e7db9261-62b1-4422-b9f5-6fe5f65bdea4)
 
 ## When you need Node.js
 
-The pre-built Web UI is bundled inside the CAO wheel (at `src/cli_agent_orchestrator/web_ui/`), so a regular `uv tool install` ships everything you need. **You do not need Node.js or `npm install` to use the Web UI.**
+The pre-built Web UI is bundled inside the museloop wheel (at `src/museloop/web_ui/`), so a regular `uv tool install` ships everything you need. **You do not need Node.js or `npm install` to use the Web UI.**
 
 Node.js 22.22.2 or later is only required if you want to:
 
@@ -36,7 +36,7 @@ node --version   # 22.22.2 or higher
 
 ```bash
 # Terminal 1 — start the backend server
-cao-server
+museloop-server
 
 # Terminal 2 — start the frontend dev server
 cd web/
@@ -48,10 +48,10 @@ Open http://localhost:5173 in your browser.
 
 ### Option B: Production mode (single server, no Vite needed)
 
-The built Web UI is bundled into the CAO wheel, so a plain `uv tool install` ships everything you need. Just start the server:
+The built Web UI is bundled into the museloop wheel, so a plain `uv tool install` ships everything you need. Just start the server:
 
 ```bash
-cao-server
+museloop-server
 ```
 
 Open http://localhost:9889 in your browser.
@@ -60,18 +60,18 @@ To rebuild the frontend from source:
 
 ```bash
 cd web/
-npm install && npm run build   # Outputs to src/cli_agent_orchestrator/web_ui/
+npm install && npm run build   # Outputs to src/museloop/web_ui/
 uv tool install . --reinstall
 ```
 
-> **Custom host/port:** `cao-server --host 0.0.0.0 --port 9889` exposes the
+> **Custom host/port:** `museloop-server --host 0.0.0.0 --port 9889` exposes the
 > server to the network. Review the
 > [network configuration and PTY WebSocket guidance](configuration.md#network-network--env-var-only)
 > before doing this.
 
 ## Remote machine access
 
-If you are running CAO on a remote host (e.g. a dev desktop), forward the ports over SSH:
+If you are running museloop on a remote host (e.g. a dev desktop), forward the ports over SSH:
 
 ```bash
 # Dev mode (proxy both frontend and backend)
@@ -110,15 +110,15 @@ YAML workflow step by step: pick an agent profile for each step, fill in the
 params the profile declares, and write the prompt. A YAML workflow also gets
 Edit and Delete. The CLI and the MCP tools write Python workflows only, so the
 builder and the HTTP routes are the only ways to write YAML. See
-[CAO Workflows](workflows.md).
+[museloop Workflows](workflows.md).
 
 A step can also say what it returns. Its Answer format lists the names the step
 returns, each with a type: text, whole number, or true or false. A text or
 whole-number name can list its allowed values, separated by commas. The builder
 writes the list as the step's `output_schema`, with every name required, and
-shows an example answer, such as `{"verdict": "pass"}`. CAO asks the agent to
+shows an example answer, such as `{"verdict": "pass"}`. museloop asks the agent to
 return its answer in this format, through the `workflow_return` tool. The agent's
-profile must declare `cao-mcp-server`, which provides that tool.
+profile must declare `museloop-mcp-server`, which provides that tool.
 
 Every step after the first has Run this step, which is Always or Only if. Pick
 Only if, and the builder lists every name the earlier steps return, grouped by
@@ -275,7 +275,7 @@ Copy copies the text of the tab you are on:
   the screen, marked "Watch only", so it cannot type into the agent's terminal or
   resize it. The view stays at the newest output and says "Following the output".
   When you scroll up to read, it stays where you are and offers "Jump to latest".
-  After the step ends, the tab shows the step's saved transcript instead. CAO saves
+  After the step ends, the tab shows the step's saved transcript instead. museloop saves
   the transcript when the terminal closes, and deletes it with the terminal's other
   files after 14 days (`RETENTION_DAYS`). A step that timed out or crashed keeps its
   terminal open, so until that terminal ends, the tab shows its screen as "Terminal
@@ -285,7 +285,7 @@ Copy copies the text of the tab you are on:
   the step has one, and otherwise the agent's final answer. A badge says when the
   answer was truncated or had secrets redacted. A running step shows "Still
   running". A step that finished with neither, such as a step of a run from an older
-  CAO version, shows "No answer was recorded".
+  museloop version, shows "No answer was recorded".
 - **Params** shows the step's params with its agent, provider and call type. They
   come from the current workflow file, so a file edited after the run started shows
   its new values, and the tab says so.
@@ -312,5 +312,5 @@ gaps there are, and the timeline marks each one.
 
 - [web/README.md](../web/README.md) — frontend architecture and component details
 - [docs/configuration.md](configuration.md) — agent directory configuration
-- [docs/control-planes.md](control-planes.md) — where the Web UI fits alongside `cao session` and `cao-ops-mcp`
-- [docs/kiro-crew.md](kiro-crew.md) — the CAO Shelf, a session page inside the Kiro Crew dashboard
+- [docs/control-planes.md](control-planes.md) — where the Web UI fits alongside `museloop session` and `museloop-ops-mcp`
+- [docs/kiro-crew.md](kiro-crew.md) — the museloop Shelf, a session page inside the Kiro Crew dashboard

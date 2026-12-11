@@ -1,8 +1,8 @@
 # Requirements Document
 
-> **Feature:** `cao-agent-plugins`
-> **Issue of record:** [awslabs/cli-agent-orchestrator#573](https://github.com/awslabs/cli-agent-orchestrator/issues/573) — "[Feat] Agent Plugins 1.0 support — package the CAO ecosystem as portable plugins + a plugin install/marketplace surface" (labels `enhancement`, `feature`).
-> **Frozen as history:** this record describes the tree as it stood when #573 was designed and is not kept current. Where it calls `cao-contributing` conditional on #448 or not present, that has since changed: #448 merged, and #1121 added the skill to the `cao-contributor` package.
+> **Feature:** `museloop-agent-plugins`
+> **Issue of record:** [musey168/museloop#573](https://github.com/musey168/museloop/issues/573) — "[Feat] Agent Plugins 1.0 support — package the museloop ecosystem as portable plugins + a plugin install/marketplace surface" (labels `enhancement`, `feature`).
+> **Frozen as history:** this record describes the tree as it stood when #573 was designed and is not kept current. Where it calls `museloop-contributing` conditional on #448 or not present, that has since changed: #448 merged, and #1121 added the skill to the `museloop-contributor` package.
 > **Derived from:** `design.md`. Every requirement below traces to a specific design.md section, correctness property (P1–P11), or #573 acceptance criterion (AC1–AC7); none paraphrases the issue directly.
 > **Open maintainer decisions:** Maintainer input on **M1–M4** (see Requirement 21) may change decisions this document deliberately leaves open.
 
@@ -20,7 +20,7 @@ Boundary:
 - **Increment 1** — skills-only; conformant and shippable on its own per Agent
   Plugins §11.2, but does **not** close #573 by itself.
 - **Increment 2** — adds `mcp.json` support: PLUGIN_ROOT/PLUGIN_DATA expansion,
-  per-provider MCP mapping, and `mcp.json` in CAO's own operator package.
+  per-provider MCP mapping, and `mcp.json` in museloop's own operator package.
 
 Where a #573 acceptance criterion spans both increments it is split and tagged by
 increment rather than flattened, because reporting such an AC as met at the end of
@@ -30,16 +30,16 @@ Increment 1 would be incorrect.
 
 ### Requirement 1: Operator Package Content and Conformance
 
-**User Story:** As an operator driving CAO from a foreign Agent-Plugins-compatible client, I want to install a single conformant package that lets me launch and manage CAO sessions, so that I do not need CAO-specific integration code in my client.
+**User Story:** As an operator driving museloop from a foreign Agent-Plugins-compatible client, I want to install a single conformant package that lets me launch and manage museloop sessions, so that I do not need museloop-specific integration code in my client.
 
 #### Acceptance Criteria
 
 1. THE Operator_Package SHALL declare a `plugin.json` whose `$schema` value identifies the Agent Plugins 1.0.0 canonical schema and whose `name` field is a value distinct from the Event_Plugin_System's identifiers.
-2. THE Operator_Package SHALL include the `cao-session-management` skill and the `cao-agent-routing` skill.
-3. WHERE `cao-supervisor-protocols` and `cao-worker-protocols` are designated by maintainers as portable-package content (an item `design.md` records as maintainer-tunable, defaulting to inclusion), THE Operator_Package SHALL include both skills.
-4. THE Operator_Package SHALL NOT include `cao-provider`, the event-plugin authoring skill (named `cao-plugin` or `cao-event-plugin` pending **M4**), or any skill under the vendored `skills/vendor/ext-apps/` tree.
-5. THE Operator_Package `plugin.json` `description` field SHALL state the `uv`-on-`PATH` prerequisite, the local CAO API server prerequisite, and the localhost-only communication posture.
-6. [Increment 1] WHEN the Operator_Package is validated by the Validator, THE Validator SHALL report `loadable=true` with zero `FATAL` findings and SHALL discover `cao-session-management` among its skills.
+2. THE Operator_Package SHALL include the `museloop-session-management` skill and the `museloop-agent-routing` skill.
+3. WHERE `museloop-supervisor-protocols` and `museloop-worker-protocols` are designated by maintainers as portable-package content (an item `design.md` records as maintainer-tunable, defaulting to inclusion), THE Operator_Package SHALL include both skills.
+4. THE Operator_Package SHALL NOT include `museloop-provider`, the event-plugin authoring skill (named `museloop-plugin` or `museloop-event-plugin` pending **M4**), or any skill under the vendored `skills/vendor/ext-apps/` tree.
+5. THE Operator_Package `plugin.json` `description` field SHALL state the `uv`-on-`PATH` prerequisite, the local museloop API server prerequisite, and the localhost-only communication posture.
+6. [Increment 1] WHEN the Operator_Package is validated by the Validator, THE Validator SHALL report `loadable=true` with zero `FATAL` findings and SHALL discover `museloop-session-management` among its skills.
 7. [Increment 2] THE Operator_Package SHALL include an `mcp.json` as specified in Requirement 19.
 
 **Traceability:** design.md §"Two packages, not one", §"Skill allowlists", §"Package prerequisites"; validates AC2 (skill half), AC3, AC7 (prerequisite statement); exercised by Property P6, P10.
@@ -48,18 +48,18 @@ Increment 1 would be incorrect.
 
 ### Requirement 2: Contributor Package Content and Conformance
 
-**User Story:** As a contributor extending CAO itself, I want to install a package of authoring skills scoped to development tasks, so that my authoring agent has the right context without CAO's operator-facing capabilities crowding its prompt.
+**User Story:** As a contributor extending museloop itself, I want to install a package of authoring skills scoped to development tasks, so that my authoring agent has the right context without museloop's operator-facing capabilities crowding its prompt.
 
 #### Acceptance Criteria
 
 1. THE Contributor_Package SHALL declare a `plugin.json` whose `$schema` value identifies the Agent Plugins 1.0.0 canonical schema.
 2. THE Contributor_Package SHALL be a package distinct from the Operator_Package, satisfying AC3's requirement for a separate contributor plugin.
-3. THE Contributor_Package SHALL include the `cao-provider` skill and the event-plugin authoring skill, packaged under whichever name **M4** settles (`cao-plugin` or `cao-event-plugin`).
-4. THE Contributor_Package SHALL NOT include `cao-session-management`, `cao-agent-routing`, or any other operator-facing skill.
+3. THE Contributor_Package SHALL include the `museloop-provider` skill and the event-plugin authoring skill, packaged under whichever name **M4** settles (`museloop-plugin` or `museloop-event-plugin`).
+4. THE Contributor_Package SHALL NOT include `museloop-session-management`, `museloop-agent-routing`, or any other operator-facing skill.
 5. THE Contributor_Package SHALL NOT include an `mcp.json` in either Increment 1 or Increment 2.
-6. IF pull request #448 ("feat(skills): add cao-contributing skill") is open and not yet merged, THEN THE Contributor_Package SHALL NOT include a `cao-contributing` skill, and this omission SHALL NOT be treated as a validation failure.
-7. WHEN pull request #448 merges, THE Contributor_Package's skill allowlist SHALL be extended to include `cao-contributing` without requiring a change to package structure, build tooling, or CI configuration.
-8. THE name of the Contributor_Package SHALL remain `cao-contributor` unless and until **M4** determines otherwise; this document does not settle that name.
+6. IF pull request #448 ("feat(skills): add museloop-contributing skill") is open and not yet merged, THEN THE Contributor_Package SHALL NOT include a `museloop-contributing` skill, and this omission SHALL NOT be treated as a validation failure.
+7. WHEN pull request #448 merges, THE Contributor_Package's skill allowlist SHALL be extended to include `museloop-contributing` without requiring a change to package structure, build tooling, or CI configuration.
+8. THE name of the Contributor_Package SHALL remain `museloop-contributor` unless and until **M4** determines otherwise; this document does not settle that name.
 
 **Traceability:** design.md §"Two packages, not one", §"Skill allowlists", §"AC3" coverage row; validates AC3; references M4 without resolving it.
 
@@ -67,12 +67,12 @@ Increment 1 would be incorrect.
 
 ### Requirement 3: Multi-Package Build, Versioning, and Drift Guard
 
-**User Story:** As a maintainer, I want both CAO packages built and version-synced from one source of truth with an automated drift check, so that the packages cannot silently diverge from the skills and version they claim to ship.
+**User Story:** As a maintainer, I want both museloop packages built and version-synced from one source of truth with an automated drift check, so that the packages cannot silently diverge from the skills and version they claim to ship.
 
 #### Acceptance Criteria
 
 1. THE build process SHALL generate both the Operator_Package and the Contributor_Package from a single per-package configuration that specifies each package's name, manifest fields, and skill allowlist independently.
-2. THE `version` field in each package's `plugin.json` SHALL be synchronized from CAO's own package metadata such that the two values cannot diverge without a build failure.
+2. THE `version` field in each package's `plugin.json` SHALL be synchronized from museloop's own package metadata such that the two values cannot diverge without a build failure.
 3. WHEN the build process runs in a drift-check mode, THE build process SHALL exit with a non-zero status if either package's generated tree diverges from its declared skill allowlist or source skills.
 4. WHEN the build process runs in a drift-check mode, THE build process SHALL exit with a non-zero status if either package fails Validator loading with a `FATAL` finding.
 5. THE drift-check mode SHALL evaluate both packages independently, such that a failure in one package's check does not suppress reporting of a failure in the other.
@@ -83,15 +83,15 @@ Increment 1 would be incorrect.
 
 ### Requirement 4: Schema Pinning and Offline Validation
 
-**User Story:** As a security-conscious operator, I want plugin validation to run entirely against schemas already committed to the CAO repository, so that no network compromise of a schema host can change what CAO considers valid.
+**User Story:** As a security-conscious operator, I want plugin validation to run entirely against schemas already committed to the museloop repository, so that no network compromise of a schema host can change what museloop considers valid.
 
 #### Acceptance Criteria
 
-1. THE Validator SHALL validate `plugin.json` and (Increment 2) `mcp.json` against schema files vendored inside CAO's own repository, never fetched over a network connection at validation time.
+1. THE Validator SHALL validate `plugin.json` and (Increment 2) `mcp.json` against schema files vendored inside museloop's own repository, never fetched over a network connection at validation time.
 2. THE vendored schema files SHALL be accompanied by a recorded source reference and a cryptographic hash of each file's bytes.
 3. WHEN a drift-check is run against the vendored schemas, THE drift-check SHALL exit with a non-zero status if any vendored schema file's bytes no longer match its recorded hash.
 4. WHILE all outbound socket operations are blocked, THE Validator SHALL still successfully complete validation of a valid plugin, demonstrating that no schema retrieval is required.
-5. IF a plugin's `plugin.json` declares a `$schema` value CAO does not recognize as a locally pinned schema version, THEN THE Validator SHALL reject the plugin and report the unrecognized schema version as a `FATAL` finding.
+5. IF a plugin's `plugin.json` declares a `$schema` value museloop does not recognize as a locally pinned schema version, THEN THE Validator SHALL reject the plugin and report the unrecognized schema version as a `FATAL` finding.
 
 **Traceability:** design.md §"Schema pinning", Property **P11**; validates AC1 (plugin.json half, and gates the mcp.json half described in Requirement 19).
 
@@ -120,7 +120,7 @@ Increment 1 would be incorrect.
 
 1. IF a manifest contains an unrecognized top-level field, THEN THE Validator SHALL report a `WARNING`-severity finding, ignore the field, and continue loading the plugin.
 2. IF a manifest's `extensions` member is present but is not a JSON object, THEN THE Validator SHALL report a `WARNING`-severity finding, ignore the member, and continue loading the plugin.
-3. IF a manifest's `extensions` member names a namespace CAO does not implement, THEN THE Validator SHALL ignore that namespace's contents entirely without validating them, and SHALL NOT report a finding for it.
+3. IF a manifest's `extensions` member names a namespace museloop does not implement, THEN THE Validator SHALL ignore that namespace's contents entirely without validating them, and SHALL NOT report a finding for it.
 4. IF a manifest violates any requirement other than an unrecognized top-level field or a non-object `extensions` member (including a missing required field, invalid JSON, or a name violating the length or character constraints), THEN THE Validator SHALL set `loadable=false` and SHALL discover zero components for that plugin.
 
 **Traceability:** design.md §"Validator", §"Failure Isolation and Reporting" table; validates Property **P2**; validates AC4 (fatal manifest violation rejects the plugin before any component loads).
@@ -144,7 +144,7 @@ Increment 1 would be incorrect.
 
 ### Requirement 8: Plugin Source Resolution
 
-**User Story:** As an operator, I want to install a plugin from either a local directory or a GitHub repository, so that I can use whichever source is convenient, including CAO's own in-repo packages.
+**User Story:** As an operator, I want to install a plugin from either a local directory or a GitHub repository, so that I can use whichever source is convenient, including museloop's own in-repo packages.
 
 #### Acceptance Criteria
 
@@ -154,7 +154,7 @@ Increment 1 would be incorrect.
 4. IF a plugin source is unreachable (an invalid local path or a failed git operation), THEN THE Resolver SHALL report the failure with the underlying cause and SHALL leave the installed set unchanged.
 5. THE Resolver SHALL NOT perform plugin name resolution against any index, dependency solving, or signature verification as part of resolving a source.
 
-**Traceability:** design.md §"Resolver"; validates AC5 (install from a GitHub URL); supports Requirement 3's use of `--subdir` for CAO's own packages.
+**Traceability:** design.md §"Resolver"; validates AC5 (install from a GitHub URL); supports Requirement 3's use of `--subdir` for museloop's own packages.
 
 ---
 
@@ -191,13 +191,13 @@ Increment 1 would be incorrect.
 
 ### Requirement 11: Increment 1 Skills-Only Conformance Boundary
 
-**User Story:** As a maintainer shipping Increment 1 independently of Increment 2, I want CAO's client-side behavior to remain fully conformant and safe with `mcp.json` support entirely absent, so that Increment 1 can ship on its own schedule without half-built MCP handling.
+**User Story:** As a maintainer shipping Increment 1 independently of Increment 2, I want museloop's client-side behavior to remain fully conformant and safe with `mcp.json` support entirely absent, so that Increment 1 can ship on its own schedule without half-built MCP handling.
 
 #### Acceptance Criteria
 
 1. FOR ANY plugin with a valid manifest, at least one valid skill, and no `mcp.json` present, THE Validator SHALL report `loadable=true`, SHALL discover and project every valid skill, SHALL report `mcp_present=false`, and SHALL report zero `FATAL`-severity findings.
-2. IF a plugin includes an `mcp.json` file, THEN, WHILE Increment 1 is the delivered scope, THE Validator SHALL record `mcp_present=true`, report an "MCP not supported in this CAO version" finding, and SHALL continue to deliver that plugin's skills unaffected.
-3. WHILE Increment 1 is the delivered scope, CAO's Increment-1 codebase SHALL contain no code path that expands `${PLUGIN_ROOT}` or `${PLUGIN_DATA}`, launches a subprocess on behalf of a plugin, or validates against the `mcp.schema.json` file.
+2. IF a plugin includes an `mcp.json` file, THEN, WHILE Increment 1 is the delivered scope, THE Validator SHALL record `mcp_present=true`, report an "MCP not supported in this museloop version" finding, and SHALL continue to deliver that plugin's skills unaffected.
+3. WHILE Increment 1 is the delivered scope, museloop's Increment-1 codebase SHALL contain no code path that expands `${PLUGIN_ROOT}` or `${PLUGIN_DATA}`, launches a subprocess on behalf of a plugin, or validates against the `mcp.schema.json` file.
 4. THE automated test suite exercised in Increment 1 SHALL contain zero tests that launch a plugin subprocess.
 5. WHILE Increment 1 is the delivered scope, THE Operator_Package SHALL ship with no `mcp.json` file.
 6. THIS requirement's satisfaction SHALL NOT, by itself, be reported as closing AC1 or AC2 of #573; those acceptance criteria additionally require Increment 2 behavior described in Requirements 18 and 19.
@@ -223,16 +223,16 @@ Increment 1 would be incorrect.
 
 ### Requirement 13: Cross-Provider Skill Projection and Delivery
 
-**User Story:** As an operator using any CAO-supported provider, I want a plugin's skills to be discoverable by whichever provider I launch, so that installing a plugin once benefits every provider without per-provider configuration.
+**User Story:** As an operator using any museloop-supported provider, I want a plugin's skills to be discoverable by whichever provider I launch, so that installing a plugin once benefits every provider without per-provider configuration.
 
 #### Acceptance Criteria
 
-1. WHEN a plugin skill is discovered as valid and does not collide with an existing skill name, THE Projection_Engine SHALL make that skill discoverable through the same skill-discovery mechanism CAO's existing built-in and user-added skills already use, without requiring provider-specific code changes.
-2. FOR EVERY CAO-supported provider (Claude Code, Codex, Kimi, Antigravity, Copilot, Kiro CLI, OpenCode), the set of skill names reachable by an agent launched under that provider SHALL include every built-in skill and every successfully projected valid plugin skill, and SHALL NOT include any skill that is neither built-in, nor supplied by a configured extra directory, nor a successfully projected valid plugin skill. The extra-directory term is provider-dependent and is specified by Criteria 6 and 7.
+1. WHEN a plugin skill is discovered as valid and does not collide with an existing skill name, THE Projection_Engine SHALL make that skill discoverable through the same skill-discovery mechanism museloop's existing built-in and user-added skills already use, without requiring provider-specific code changes.
+2. FOR EVERY museloop-supported provider (Claude Code, Codex, Kimi, Antigravity, Copilot, Kiro CLI, OpenCode), the set of skill names reachable by an agent launched under that provider SHALL include every built-in skill and every successfully projected valid plugin skill, and SHALL NOT include any skill that is neither built-in, nor supplied by a configured extra directory, nor a successfully projected valid plugin skill. The extra-directory term is provider-dependent and is specified by Criteria 6 and 7.
 3. WHEN a plugin is installed, updated, or removed, THE Projection_Engine SHALL rebuild the skill projection as a pure function of the currently installed set, rather than incrementally patching prior projection state.
 4. IF symlink creation is unsupported in the current environment, THEN THE Projection_Engine SHALL fall back to copying skill content instead of linking it, and SHALL report this fallback.
 5. THE terminal-launch path SHALL NOT perform any additional filesystem scan beyond the scan it already performs for built-in and user-added skills, so that skill projection introduces no new launch-time cost.
-6. WHERE a provider receives its skill catalog through CAO's skill-discovery scan (Claude Code, Codex, Kimi, Antigravity, Copilot), the reachable set SHALL additionally include user-configured extra-directory skills.
+6. WHERE a provider receives its skill catalog through museloop's skill-discovery scan (Claude Code, Codex, Kimi, Antigravity, Copilot), the reachable set SHALL additionally include user-configured extra-directory skills.
 7. WHERE a provider discovers skills by traversing the skill-store path directly (Kiro CLI via its `skill://` resource glob, OpenCode via its skill-directory symlink), user-configured extra-directory skills SHALL NOT be expected in the reachable set, because such a provider receives a path rooted at the skill store and extra directories lie outside it. THIS limitation SHALL be recorded as a known limitation in the skills documentation, and SHALL NOT be treated as a defect introduced by this feature.
 
 **Traceability:** design.md §"Skill Delivery (the critical seam)", §"Performance Considerations"; validates Property **P10**; validates AC2 (skill-discovery half) and AC4 (skill delivered to a provider).
@@ -263,7 +263,7 @@ Increment 1 would be incorrect.
 
 ### Requirement 15: Removal Safety During Live Sessions
 
-**User Story:** As an operator removing a plugin while a CAO session is running, I want to be warned if the removal could affect that session, so that I can make an informed choice rather than silently breaking a running agent.
+**User Story:** As an operator removing a plugin while a museloop session is running, I want to be warned if the removal could affect that session, so that I can make an informed choice rather than silently breaking a running agent.
 
 #### Acceptance Criteria
 
@@ -286,8 +286,8 @@ Increment 1 would be incorrect.
 1. THE CLI SHALL provide a capability to install an agent plugin from a source, a capability to list installed agent plugins, a capability to remove an installed agent plugin, and a capability to validate a candidate plugin directory without installing it.
 2. WHERE the `--json` option is supplied to the list or validate capability, THE CLI SHALL emit a machine-readable report suitable for automated consumption.
 3. WHERE the `--json` option is not supplied, THE CLI SHALL emit a human-readable report.
-4. THE verb under which these capabilities are exposed SHALL be the verb maintainers approve under decision **M1** (design.md records `cao plugin` as the recommended option and `cao agent-plugin` as an alternative); this document does not itself select the verb.
-5. IF decision **M1** has not been resolved by maintainers, THEN CAO SHALL NOT ship this CLI surface to end users, consistent with AC6's requirement that the naming decision be recorded and applied before any public surface ships.
+4. THE verb under which these capabilities are exposed SHALL be the verb maintainers approve under decision **M1** (design.md records `museloop plugin` as the recommended option and `museloop agent-plugin` as an alternative); this document does not itself select the verb.
+5. IF decision **M1** has not been resolved by maintainers, THEN museloop SHALL NOT ship this CLI surface to end users, consistent with AC6's requirement that the naming decision be recorded and applied before any public surface ships.
 6. WHEN a plugin removal would affect a live session as described in Requirement 15, THE CLI SHALL apply that same warning-and-confirmation behavior.
 
 **Traceability:** design.md §"CLI", §"CLI verb collision (M1 — blocking)"; validates AC5 (CLI list/remove) and AC6 (naming decision gates public surfaces); references M1 without resolving it.
@@ -296,7 +296,7 @@ Increment 1 would be incorrect.
 
 ### Requirement 17: HTTP API and Web Panel for Agent Plugins
 
-**User Story:** As an operator using CAO's web UI, I want to view, install, and remove agent plugins visually, so that I do not need the CLI for routine plugin management.
+**User Story:** As an operator using museloop's web UI, I want to view, install, and remove agent plugins visually, so that I do not need the CLI for routine plugin management.
 
 #### Acceptance Criteria
 
@@ -312,15 +312,15 @@ Increment 1 would be incorrect.
 
 ### Requirement 18: MCP Configuration Mapping (Increment 2)
 
-**User Story:** As an operator on a client that supports MCP servers, I want a plugin's `mcp.json` translated correctly into CAO's internal MCP configuration, so that the declared server behaves exactly as the plugin author specified.
+**User Story:** As an operator on a client that supports MCP servers, I want a plugin's `mcp.json` translated correctly into museloop's internal MCP configuration, so that the declared server behaves exactly as the plugin author specified.
 
 #### Acceptance Criteria
 
 1. [Increment 2] WHEN the MCP_Mapper processes an `mcp.json` entry, THE MCP_Mapper SHALL expand only the placeholders `${PLUGIN_ROOT}` and `${PLUGIN_DATA}`, only within `args` elements, `env` values, and `cwd` — never within `env` keys, `command`, `url`, or header names or values.
 2. [Increment 2] THE MCP_Mapper's placeholder expansion SHALL be single-pass: text introduced by a replacement SHALL NOT be rescanned for further placeholder expansion.
 3. [Increment 2] IF a value contains a `${...}` token that is not `${PLUGIN_ROOT}` or `${PLUGIN_DATA}`, THEN THE MCP_Mapper SHALL leave that token literal and unexpanded.
-4. [Increment 2] THE MCP_Mapper SHALL mark every mapped MCP entry as pre-expanded so that CAO's separate profile-level placeholder interpolation does not re-process it.
-5. [Increment 2] IF a plugin's `mcp.json` `env` block declares a key named `PLUGIN_ROOT` or `PLUGIN_DATA`, THEN THE MCP_Mapper SHALL invalidate that server entry and report a finding, rather than allowing the plugin-declared value to override CAO-supplied values.
+4. [Increment 2] THE MCP_Mapper SHALL mark every mapped MCP entry as pre-expanded so that museloop's separate profile-level placeholder interpolation does not re-process it.
+5. [Increment 2] IF a plugin's `mcp.json` `env` block declares a key named `PLUGIN_ROOT` or `PLUGIN_DATA`, THEN THE MCP_Mapper SHALL invalidate that server entry and report a finding, rather than allowing the plugin-declared value to override museloop-supplied values.
 6. [Increment 2] IF an MCP server entry's resolved `command` or `cwd` fails path containment against the plugin root (or, for `cwd`, against `${PLUGIN_DATA}` when so rooted), THEN THE MCP_Mapper SHALL invalidate only that server entry, leaving sibling entries and the plugin's skills unaffected.
 7. [Increment 2] IF an MCP server entry declares a transport type unsupported by the target provider, THEN THE MCP_Mapper SHALL skip that entry with a report rather than substituting a different transport.
 8. [Increment 2] IF a value in an MCP server entry's `env` or `headers` block appears credential-shaped, THEN THE MCP_Mapper SHALL report a `WARNING`-severity finding and SHALL NOT block installation or reject the entry on that basis alone.
@@ -332,40 +332,40 @@ Increment 1 would be incorrect.
 
 **Traceability:** design.md §"MCP mapping — Increment 2 only" and §"10a. MCP delivery — the consumer this section presupposed"; validates Property **P9**; validates AC7 (credential-shape warning, Increment 2 portion) and the second half of AC1/AC2 as described in Requirement 11's increment-splitting note.
 
-> **Amendment note.** Criteria 1–8 specify the *mapper* and were implemented and tested, but nothing consumed the mapper's output: it reached the validation report and stopped, leaving `docs/agent-plugins.md` claiming servers were delivered when they were not, and leaving the pre-expanded marker of Criterion 4 unreachable in production. Criteria 9–12 were added to state the delivery obligation the mapper's design already presupposed — Criterion 4 is only meaningful if something puts a marked entry where CAO's interpolation pass will encounter it. Criteria 1–8 keep their numbering and meaning. Covered by `test/agent_plugins/test_mcp_delivery.py`, which drives `install_agent` and reads the emitted provider config rather than re-implementing the merge.
+> **Amendment note.** Criteria 1–8 specify the *mapper* and were implemented and tested, but nothing consumed the mapper's output: it reached the validation report and stopped, leaving `docs/agent-plugins.md` claiming servers were delivered when they were not, and leaving the pre-expanded marker of Criterion 4 unreachable in production. Criteria 9–12 were added to state the delivery obligation the mapper's design already presupposed — Criterion 4 is only meaningful if something puts a marked entry where museloop's interpolation pass will encounter it. Criteria 1–8 keep their numbering and meaning. Covered by `test/agent_plugins/test_mcp_delivery.py`, which drives `install_agent` and reads the emitted provider config rather than re-implementing the merge.
 
 ---
 
 ### Requirement 19: Packaged MCP Server Selection and Version Pinning (Increment 2)
 
-**User Story:** As an operator installing the Operator_Package, I want the packaged MCP server to be the one that actually works outside a CAO-managed session, at a version that matches what the plugin declares, so that tool calls do not fail on first use or drift from the declared plugin version.
+**User Story:** As an operator installing the Operator_Package, I want the packaged MCP server to be the one that actually works outside a museloop-managed session, at a version that matches what the plugin declares, so that tool calls do not fail on first use or drift from the declared plugin version.
 
 #### Acceptance Criteria
 
-1. [Increment 2] THE Operator_Package's `mcp.json` SHALL declare a server under the key `cao-ops` whose invocation launches the `cao-ops-mcp-server` console script, and SHALL NOT declare a server that launches the in-session `cao-mcp-server` entry point.
-2. [Increment 2] THE `command` field of the `cao-ops` server entry SHALL be the single token `uvx`, with all remaining invocation detail supplied via `args`.
-3. [Increment 2] THE `args` field of the `cao-ops` server entry SHALL pin an exact, published version of the `cli-agent-orchestrator` package rather than resolving to the latest available release at invocation time.
-4. [Increment 2] THE pinned version in the `cao-ops` server entry SHALL be produced by the same build step that synchronizes the `plugin.json` `version` field, such that the two values cannot diverge without a build failure.
-5. [Increment 2] WHEN the build process pins a version for the `cao-ops` server entry, THE build process SHALL verify that the pinned version is already published before writing it, and SHALL fail if it is not.
-6. [Increment 2] THE `cao-ops` server entry SHALL declare no `env` and no `headers` fields.
+1. [Increment 2] THE Operator_Package's `mcp.json` SHALL declare a server under the key `museloop-ops` whose invocation launches the `museloop-ops-mcp-server` console script, and SHALL NOT declare a server that launches the in-session `museloop-mcp-server` entry point.
+2. [Increment 2] THE `command` field of the `museloop-ops` server entry SHALL be the single token `uvx`, with all remaining invocation detail supplied via `args`.
+3. [Increment 2] THE `args` field of the `museloop-ops` server entry SHALL pin an exact, published version of the `museloop` package rather than resolving to the latest available release at invocation time.
+4. [Increment 2] THE pinned version in the `museloop-ops` server entry SHALL be produced by the same build step that synchronizes the `plugin.json` `version` field, such that the two values cannot diverge without a build failure.
+5. [Increment 2] WHEN the build process pins a version for the `museloop-ops` server entry, THE build process SHALL verify that the pinned version is already published before writing it, and SHALL fail if it is not.
+6. [Increment 2] THE `museloop-ops` server entry SHALL declare no `env` and no `headers` fields.
 7. [Increment 2] THE `$schema` value declared in `mcp.json` SHALL equal the `$schema` value declared in the same package's `plugin.json`.
 
-**Traceability:** design.md §"Why the *ops* server, not `cao-mcp-server`", §"Version pinning"; validates AC2 (tools-callable half); corrects the earlier `cao-mcp-server` packaging choice at the requirements level per instruction.
+**Traceability:** design.md §"Why the *ops* server, not `museloop-mcp-server`", §"Version pinning"; validates AC2 (tools-callable half); corrects the earlier `museloop-mcp-server` packaging choice at the requirements level per instruction.
 
 ---
 
-### Requirement 20: CAO API Server Availability Behavior
+### Requirement 20: museloop API Server Availability Behavior
 
-**User Story:** As an operator whose CAO API server is not running, I want any Ops_MCP_Server tool call to fail with a clear, structured error rather than hanging or silently returning nothing, so that I know exactly what to do next.
+**User Story:** As an operator whose museloop API server is not running, I want any Ops_MCP_Server tool call to fail with a clear, structured error rather than hanging or silently returning nothing, so that I know exactly what to do next.
 
 #### Acceptance Criteria
 
-1. IF a tool call to the Ops_MCP_Server occurs while the CAO API server is unreachable, THEN THE Ops_MCP_Server SHALL return a structured tool-level error string naming the failed operation and the underlying cause.
-2. THE Ops_MCP_Server SHALL NOT hang indefinitely on a connection failure to the CAO API server.
-3. THE Ops_MCP_Server SHALL NOT return a silent empty result in place of an error when the CAO API server is unreachable.
-4. THE Ops_MCP_Server SHALL NOT attempt to self-start a CAO API server under any circumstance; starting the CAO API server remains an operator-initiated action.
+1. IF a tool call to the Ops_MCP_Server occurs while the museloop API server is unreachable, THEN THE Ops_MCP_Server SHALL return a structured tool-level error string naming the failed operation and the underlying cause.
+2. THE Ops_MCP_Server SHALL NOT hang indefinitely on a connection failure to the museloop API server.
+3. THE Ops_MCP_Server SHALL NOT return a silent empty result in place of an error when the museloop API server is unreachable.
+4. THE Ops_MCP_Server SHALL NOT attempt to self-start a museloop API server under any circumstance; starting the museloop API server remains an operator-initiated action.
 
-**Traceability:** design.md §"Resolved: behavior when `cao-server` is not running"; records the resolved open question as settled behavior per the given instruction, without re-opening it as a question.
+**Traceability:** design.md §"Resolved: behavior when `museloop-server` is not running"; records the resolved open question as settled behavior per the given instruction, without re-opening it as a question.
 
 ---
 
@@ -376,12 +376,12 @@ Increment 1 would be incorrect.
 #### Acceptance Criteria
 
 1. THE requirements in this document that reference a CLI verb for agent-plugin management SHALL describe the underlying capability (add/list/remove/validate an agent plugin) and SHALL treat the exact verb text as unresolved pending decision **M1**, as described in Requirement 16.
-2. WHILE Increment 1 is the delivered scope, CAO SHALL implement no reverse-domain extension namespace under decision **M2**, and SHALL treat every namespace found in a manifest's `extensions` member as unimplemented per Requirement 6, Criterion 3 — regardless of whether **M2** has been decided.
-3. IF decision **M2** is later resolved, THEN CAO SHALL NOT read or document any `extensions` namespace data until that resolution is recorded.
+2. WHILE Increment 1 is the delivered scope, museloop SHALL implement no reverse-domain extension namespace under decision **M2**, and SHALL treat every namespace found in a manifest's `extensions` member as unimplemented per Requirement 6, Criterion 3 — regardless of whether **M2** has been decided.
+3. IF decision **M2** is later resolved, THEN museloop SHALL NOT read or document any `extensions` namespace data until that resolution is recorded.
 4. THE documentation covering event plugins and agent plugins SHALL consistently distinguish the two systems by name (never using an unqualified "plugin" outside a document whose title already scopes it), with the exact retitling and banner treatment of the existing event-plugin documentation page subject to decision **M3**.
-5. THE decision to rename the `cao-plugin` authoring skill to `cao-event-plugin`, and the retirement step required so an upgrade does not leave both the old and new skill directories installed simultaneously, SHALL remain gated on decision **M4**; no requirement in this document SHALL assume that rename has occurred.
-6. THE name of the Contributor_Package (`cao-contributor`) SHALL be treated as provisional, contingent on decision **M4**, per Requirement 2, Criterion 8.
-7. WHERE `cao-supervisor-protocols`, `cao-worker-protocols`, `cao-memory`, `cao-learning`, or `cao-workflow` are discussed as candidates for the Operator_Package, their inclusion or exclusion SHALL remain maintainer-tunable, and this document SHALL NOT assert a final answer beyond the current default recorded in Requirement 1, Criteria 3–4.
+5. THE decision to rename the `museloop-plugin` authoring skill to `museloop-event-plugin`, and the retirement step required so an upgrade does not leave both the old and new skill directories installed simultaneously, SHALL remain gated on decision **M4**; no requirement in this document SHALL assume that rename has occurred.
+6. THE name of the Contributor_Package (`museloop-contributor`) SHALL be treated as provisional, contingent on decision **M4**, per Requirement 2, Criterion 8.
+7. WHERE `museloop-supervisor-protocols`, `museloop-worker-protocols`, `museloop-memory`, `museloop-learning`, or `museloop-workflow` are discussed as candidates for the Operator_Package, their inclusion or exclusion SHALL remain maintainer-tunable, and this document SHALL NOT assert a final answer beyond the current default recorded in Requirement 1, Criteria 3–4.
 
 **Traceability:** design.md §"Naming and Namespacing", §"Open Decisions Requiring Maintainer Sign-Off"; validates AC6 (decision recorded and applied before any public surface ships) while deliberately not resolving M1–M4 itself, per the given instruction.
 
@@ -389,17 +389,17 @@ Increment 1 would be incorrect.
 
 ### Requirement 22: Security and Trust Posture
 
-**User Story:** As an operator, I want CAO to be explicit that installing an agent plugin runs untrusted content, and to enforce the containment and credential postures the specification allows without inventing new trust guarantees it cannot back, so that I understand exactly what protection I do and do not have.
+**User Story:** As an operator, I want museloop to be explicit that installing an agent plugin runs untrusted content, and to enforce the containment and credential postures the specification allows without inventing new trust guarantees it cannot back, so that I understand exactly what protection I do and do not have.
 
 #### Acceptance Criteria
 
 1. THE CLI, API, and Web_Panel SHALL each present a clear statement, at or before the point of install, that installing an agent plugin is equivalent to running untrusted code and content from that plugin's source.
-2. CAO SHALL NOT implement a trust model, plugin signing, or provenance verification for agent plugins in this feature; where the specification defers these to a future revision, CAO SHALL inherit that deferral rather than implement its own mechanism.
+2. museloop SHALL NOT implement a trust model, plugin signing, or provenance verification for agent plugins in this feature; where the specification defers these to a future revision, museloop SHALL inherit that deferral rather than implement its own mechanism.
 3. THE containment enforcement described in Requirement 7 SHALL apply uniformly to every plugin, regardless of its declared source or any future trust signal.
 4. THE Validator and the Installer SHALL perform no network request to fetch a validation schema at any point during validation, consistent with Requirement 4.
-5. IF a plugin's `mcp.json` `env` or `headers` values appear credential-shaped, THEN CAO SHALL warn as described in Requirement 18, Criterion 8, and SHALL NOT silently accept the value as a supported credential-injection mechanism, and SHALL NOT block installation solely on that basis.
-6. THE on-disk locations used to store installed plugins and their persistent data SHALL be created with permissions restricting access to the owning user, consistent with CAO's existing home-directory permission convention.
-7. THE default network posture for CAO's own API server and any packaged MCP server SHALL remain localhost-only; a user who reconfigures the server host or port to a non-loopback address SHALL be considered to have knowingly left that posture, not CAO to have silently changed it.
+5. IF a plugin's `mcp.json` `env` or `headers` values appear credential-shaped, THEN museloop SHALL warn as described in Requirement 18, Criterion 8, and SHALL NOT silently accept the value as a supported credential-injection mechanism, and SHALL NOT block installation solely on that basis.
+6. THE on-disk locations used to store installed plugins and their persistent data SHALL be created with permissions restricting access to the owning user, consistent with museloop's existing home-directory permission convention.
+7. THE default network posture for museloop's own API server and any packaged MCP server SHALL remain localhost-only; a user who reconfigures the server host or port to a non-loopback address SHALL be considered to have knowingly left that posture, not museloop to have silently changed it.
 
 **Traceability:** design.md §"Security Considerations", §"Non-Goals" table; validates AC7 (no credentials in package data, localhost-only default posture) in full, combining both the Increment 1 and Increment 2 portions.
 
@@ -407,7 +407,7 @@ Increment 1 would be incorrect.
 
 ### Requirement 23: CI Conformance Gates and Canonical Fixture Validation
 
-**User Story:** As a maintainer merging changes to this feature, I want CI to fail automatically whenever a schema drifts, a package drifts, or CAO's own packages fail conformance, so that regressions are caught before merge rather than discovered by an operator.
+**User Story:** As a maintainer merging changes to this feature, I want CI to fail automatically whenever a schema drifts, a package drifts, or museloop's own packages fail conformance, so that regressions are caught before merge rather than discovered by an operator.
 
 #### Acceptance Criteria
 
@@ -442,7 +442,7 @@ The table below records, for inspection, which requirement(s) validate each corr
 | AC1 — Schemas validate in CI on every PR | Requirements 3, 4, 23 | Spans both — `plugin.json` half closes in Increment 1 (Req. 4, 23); `mcp.json` half requires Increment 2 (Req. 18, 19) |
 | AC2 — Installs and works in ≥2 clients: skill discovered + tools callable | Requirements 1, 13 (skill half); 18, 19 (tools half) | Spans both — Increment 1 alone does NOT close this AC (see Requirement 11, Criterion 6) |
 | AC3 — Contributor plugin validates and installs the same way | Requirements 2, 3 | Increment 1 |
-| AC4 — `cao plugin add` installs canonical example; failure isolation behaviors | Requirements 5, 6, 9, 12, 23 | Increment 1 |
+| AC4 — `museloop plugin add` installs canonical example; failure isolation behaviors | Requirements 5, 6, 9, 12, 23 | Increment 1 |
 | AC5 — List/remove via CLI and Web UI; install from GitHub URL | Requirements 8, 16, 17 | Increment 1 |
 | AC6 — Naming decision recorded and applied before any public surface ships | Requirements 16, 21 | Increment 1; gates the CLI/API/web surfaces |
 | AC7 — Localhost-only, no credentials in package data, containment enforced | Requirements 7, 20, 22 | Increment 1 for containment/localhost/no-credentials-in-manifest; Increment 2 for the `env`/`headers` credential-shape warning (Requirement 18) |

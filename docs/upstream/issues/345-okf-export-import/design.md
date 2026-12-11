@@ -1,4 +1,4 @@
-# Design: Open Knowledge Format (OKF) Export/Import for CAO Memory
+# Design: Open Knowledge Format (OKF) Export/Import for museloop Memory
 
 **Issue:** #345
 **Implemented by:** merged PR #384 (`1ab0ea9`)
@@ -10,24 +10,24 @@ comments as D1-D7. Follow-ups are status-annotated at the end of this document.
 
 ## Summary
 
-PR #384 added `cao memory export --format okf` and
-`cao memory import --format okf` so CAO's
+PR #384 added `museloop memory export --format okf` and
+`museloop memory import --format okf` so museloop's
 wiki-based memory can be published as a plain directory of OKF v0.1 markdown files
 (git/Obsidian/sync-friendly) and ingested back from such a directory. The feature is
 built behind a small `MemoryArchiveBackend` ABC + registry (the project's established
-extensibility pattern), so the parked CAO-native tar.gz format (branch
+extensibility pattern), so the parked museloop-native tar.gz format (branch
 `docs/memory-import-export`, not on main) slots in later as a second backend without
 touching the CLI or service layer.
 
 Export is treated as a **declassification boundary**: every topic body passes through
-the secret gate before leaving the CAO store, and exporting the private `session`/
+the secret gate before leaving the museloop store, and exporting the private `session`/
 `agent` scopes requires an explicit `--include-private` flag (export is strictly
 per-scope). Import always requires an explicit `--target-scope` and routes every row
 through `MemoryService.store()` so SQLite metadata, `index.md`, and file locking stay
 consistent.
 
 Export is deterministic and idempotent (stable filenames, stable frontmatter key order,
-direct comparison of rendered bytes), which makes the follow-up `cao memory sync <dir>`
+direct comparison of rendered bytes), which makes the follow-up `museloop memory sync <dir>`
 command (maintainer ask, out of scope here) a thin loop over the same writer.
 
 ---
@@ -60,7 +60,7 @@ implemented two-file empty bundle.
 ### What existed before PR #384
 
 - **Content store:** wiki markdown files under `MEMORY_BASE_DIR`
-  (`~/.aws/cli-agent-orchestrator/memory/<container>/wiki/<scope>[/<scope_id>]/<key>.md`),
+  (`~/.aws/museloop/memory/<container>/wiki/<scope>[/<scope_id>]/<key>.md`),
   written and locked by `MemoryService` (`services/memory_service.py`).
 - **Topic file shape** (produced by `store()`):
 
@@ -104,38 +104,38 @@ implemented two-file empty bundle.
 
 ### What existed on the parked branch (`docs/memory-import-export`)
 
-A CAO-native tar.gz bundle design: full-fidelity archive (scope, scope_id,
+A museloop-native tar.gz bundle design: full-fidelity archive (scope, scope_id,
 provenance, SQLite metadata included), with a documented tar threat model
 (gzip-ratio cap, decompressed-size cap, per-file cap, traversal rejection). It was
-parked, not rejected — this design reserves the `cao` format name for it and defines
+parked, not rejected — this design reserves the `museloop` format name for it and defines
 the seam it will plug into.
 
 ### Maintainer (haofei) asks captured in #345
 
-1. `cao memory sync <dir>` — keep an OKF directory continuously mirrored (Follow-ups).
-2. OKF directory consumable by the Obsidian web clipper / CAO dashboard for a live
+1. `museloop memory sync <dir>` — keep an OKF directory continuously mirrored (Follow-ups).
+2. OKF directory consumable by the Obsidian web clipper / museloop dashboard for a live
    knowledge-graph view (Follow-ups).
 3. Clarity on graph ownership — who owns the knowledge graph when a mirror exists (D4).
 
 ---
 
-## Format Mapping (CAO ⇄ OKF v0.1)
+## Format Mapping (museloop ⇄ OKF v0.1)
 
-| CAO wiki construct | OKF v0.1 construct | Direction / notes |
+| museloop wiki construct | OKF v0.1 construct | Direction / notes |
 |---|---|---|
 | `<key>.md` filename (sanitized slug) | `<key>.md` filename | Both ways; key already satisfies OKF filename rules via `_sanitize_key` |
 | `# <key>` H1 | `title` frontmatter (also kept as H1 in body) | Export; on import, `title` is informational — key comes from filename |
 | `<!-- id: … \| scope: … \| type: … \| tags: … -->` header comment | YAML frontmatter: `type` (required), `tags` (list) | Rewritten on export; synthesized from frontmatter on import |
-| `type` (CAO `MemoryType`: user/feedback/project/reference) | `type` frontmatter (required by OKF §9) | 1:1 both ways; unknown OKF types map to `reference` on import (documented coercion) |
+| `type` (museloop `MemoryType`: user/feedback/project/reference) | `type` frontmatter (required by OKF §9) | 1:1 both ways; unknown OKF types map to `reference` on import (documented coercion) |
 | `tags: a,b,c` (csv) | `tags: [a, b, c]` (YAML list) | Both ways |
 | Latest `## <ISO-ts>` section body | Topic body (below frontmatter) | Export: latest section only; **`timestamp` frontmatter = that latest section's ISO ts** (it pairs with the body it describes) |
 | Older `## <ISO-ts>` sections | `history/<key>.md` per-topic history file | Export, only with `--include-history`; see D2 for the log.md-vs-history/ decision |
-| First entry timestamp (topic creation) | `created` frontmatter (CAO-emitted extra key) | Export only; a second field so creation time isn't conflated with `timestamp`. On import, `timestamp` is preserved per D5; `created` is informational (unknown-key-tolerant importers ignore it, ours does too) |
+| First entry timestamp (topic creation) | `created` frontmatter (museloop-emitted extra key) | Export only; a second field so creation time isn't conflated with `timestamp`. On import, `timestamp` is preserved per D5; `created` is informational (unknown-key-tolerant importers ignore it, ours does too) |
 | First ~1 sentence of latest content | `description` frontmatter (recommended) | Export only, derived; dropped on import (body is authoritative) |
 | `## See Also` links | `## See Also` links, paths normalized bundle-relative | **Export only (lossy on import) in PR 1.** `store()` has no related-keys parameter and the `## See Also` block is a projection of SQLite `related_keys` (D4) — import strips the block from the body before `store()` and counts the dropped links in the report. `related_keys` ingestion is a designed Follow-up (see D5) |
 | `wiki/index.md` (`- [key](path) — type:… tags:… ~Ntok updated:…`) | `index.md` (`* [Title](url) - description`, no frontmatter) | Export: regenerated in OKF line form; import: ignored (topics are authoritative) |
 | `scope`, `scope_id` | — (dropped) | **Lossy on export.** OKF carries no scope; import requires explicit `--target-scope` |
-| SQLite provenance (`source_provider`, `source_terminal_id`), `access_count`, `related_keys` raw cell, compile timestamps | — (dropped) | **Lossy on export.** Full fidelity is the `cao` format's job |
+| SQLite provenance (`source_provider`, `source_terminal_id`), `access_count`, `related_keys` raw cell, compile timestamps | — (dropped) | **Lossy on export.** Full fidelity is the `museloop` format's job |
 | `id` (uuid) | — (dropped) | New uuid minted by `store()` on import |
 
 Reserved filenames in a bundle: `index.md`, `manifest.md` (multi-scope note, Open
@@ -149,15 +149,15 @@ topic (OKF §9 conformance).
 ### Module layout
 
 ```
-src/cli_agent_orchestrator/services/memory_archive/
+src/museloop/services/memory_archive/
     __init__.py        # registry: register_backend(name, cls), get_backend(name)
     base.py            # MemoryArchiveBackend ABC + ExportReport/ImportReport dataclasses
     okf.py             # OkfArchiveBackend — first implementation
-    # cao.py           # future: CAO-native tar.gz backend (parked branch)
+    # museloop.py           # future: museloop-native tar.gz backend (parked branch)
 ```
 
 Constants (new names, all in `constants.py` per Mandated rule):
-`MEMORY_ARCHIVE_DEFAULT_FORMAT = "okf"`, and — reserved for the future `cao` tar
+`MEMORY_ARCHIVE_DEFAULT_FORMAT = "okf"`, and — reserved for the future `museloop` tar
 backend — `MEMORY_ARCHIVE_MAX_DECOMPRESSED_BYTES`, `MEMORY_ARCHIVE_MAX_FILE_BYTES`,
 `MEMORY_ARCHIVE_MAX_GZIP_RATIO`.
 
@@ -165,7 +165,7 @@ backend — `MEMORY_ARCHIVE_MAX_DECOMPRESSED_BYTES`, `MEMORY_ARCHIVE_MAX_FILE_BY
 
 ```python
 class MemoryArchiveBackend(ABC):
-    """One import/export format for the CAO memory store."""
+    """One import/export format for the museloop memory store."""
 
     format_name: str  # registry key, e.g. "okf"
 
@@ -214,21 +214,21 @@ the CLI maps to a `click.ClickException` and the API maps to HTTP 400.
 ### D1 — Shared backend seam: `MemoryArchiveBackend` ABC + registry
 
 - **Context.** Two archive formats are on the roadmap: OKF (this issue) and the
-  parked CAO-native tar.gz (`docs/memory-import-export`). The project has a hard
+  parked museloop-native tar.gz (`docs/memory-import-export`). The project has a hard
   Mandated rule: extensibility goes through ABCs + registries (`BaseProvider`,
-  `TerminalBackend`, `CaoPlugin`) — never if/else over type names.
+  `TerminalBackend`, `MuseloopPlugin`) — never if/else over type names.
 - **Decision.** Define `MemoryArchiveBackend` (methods `export_bundle`,
   `import_bundle` as above) in `services/memory_archive/base.py`, registered by
   format name. OKF ships as the first backend (`okf`); the parked tar.gz format
-  registers later as `cao`. One CLI switch selects the backend:
-  `cao memory export|import --format {okf,cao}`.
+  registers later as `museloop`. One CLI switch selects the backend:
+  `museloop memory export|import --format {okf,museloop}`.
 - **Consequences.** Slightly more scaffolding in the first PR (ABC + registry +
-  report dataclasses for a single implementation). In exchange: the `cao` backend
+  report dataclasses for a single implementation). In exchange: the `museloop` backend
   lands as a pure addition; CLI/API/service code is format-agnostic from day one;
   the security posture (secret gate, scope rules) lives in the shared seam or is an
   explicit per-backend contract, not re-invented per format.
 - **Rejected: standalone `okf_export.py` module now, unify later.** Cheaper today,
-  but "unify later" means refactoring a shipped CLI surface when `cao` arrives, and
+  but "unify later" means refactoring a shipped CLI surface when `museloop` arrives, and
   it directly contradicts the affirmed ABC+registry rule. The migration cost is
   paid exactly once either way; paying it first keeps the rule intact.
 
@@ -240,7 +240,7 @@ the CLI maps to a `click.ClickException` and the API maps to HTTP 400.
 - **Decision.** The export bundle is a **plain directory**:
   - Each topic → `<key>.md` (existing sanitized key = filename) with YAML
     frontmatter. `type` is required; `title`, `description`, `tags`, `timestamp`,
-    `created` are emitted when derivable. The CAO header comment is rewritten into
+    `created` are emitted when derivable. The museloop header comment is rewritten into
     frontmatter per the mapping table.
   - The **latest** `## <ISO-ts>` section becomes the body. Older sections fold
     into **`history/<key>.md`** (one history file per topic, timestamped sections
@@ -252,12 +252,12 @@ the CLI maps to a `click.ClickException` and the API maps to HTTP 400.
     excluded from OKF §9 conformance as a reserved path, keeps comparisons
     per-topic, and lets Obsidian users simply ignore one folder.
   - `index.md` is regenerated in OKF's line form: `* [Title](key.md) - description`,
-    no frontmatter. CAO's `~Ntok`/`updated:` annotations are dropped.
+    no frontmatter. museloop's `~Ntok`/`updated:` annotations are dropped.
   - `manifest.md` is always emitted, including for an empty scope. It records
     format, scope, optional scope_id, and the D4 read-only mirror warning. It has
     no frontmatter and import treats it as reserved provenance, never as routing
     authority.
-  - `## See Also` links pass through **on export** with path normalization: CAO's
+  - `## See Also` links pass through **on export** with path normalization: museloop's
     `../<scope_id>/<key>.md` relative form is rewritten to bundle-relative
     `<key>.md`. Links whose target key is not in the bundle (e.g. points at a
     secret-skipped topic) are kept as plain text, not links, and counted in the
@@ -271,7 +271,7 @@ the CLI maps to a `click.ClickException` and the API maps to HTTP 400.
     subdirectories. `history/` mirrors the same nesting.
   - `scope`, `scope_id`, provenance, `access_count`, uuid are **dropped** — the
     export is deliberately lossy (documented in the mapping table); full fidelity
-    is the `cao` format's job.
+    is the `museloop` format's job.
   - `-o out.tar.gz` is an optional convenience: the same directory writer runs
     into a temp dir which is then tar'd. No separate archive code path.
 - **Consequences.** Round-tripping OKF is lossy by design (scope must be
@@ -280,12 +280,12 @@ the CLI maps to a `click.ClickException` and the API maps to HTTP 400.
 - **Rejected: archive-first (tar.gz as the primary artifact).** An archive is
   hostile to the actual consumers (git diff, Obsidian, sync), reintroduces the
   entire tar threat model as a *mandatory* attack surface instead of an opt-in,
-  and duplicates the parked `cao` format's territory. The tarball remains
+  and duplicates the parked `museloop` format's territory. The tarball remains
   available as a wrapper flag.
 
 ### D3 — Determinism and sync-readiness
 
-- **Context.** Maintainer ask #1 is a future `cao memory sync <dir>` that keeps an
+- **Context.** Maintainer ask #1 is a future `museloop memory sync <dir>` that keeps an
   OKF directory continuously up to date. Sync is only cheap if export is
   idempotent; otherwise every run rewrites every file and git/Obsidian churn is
   constant.
@@ -300,7 +300,7 @@ the CLI maps to a `click.ClickException` and the API maps to HTTP 400.
     mtimes or export-run timestamps are embedded in file content (nothing
     varies run-to-run for unchanged topics).
   - `--prune`: topics present in the destination directory but no longer in the
-    CAO scope are deleted (reserved paths `index.md`, `manifest.md`, `history/`
+    museloop scope are deleted (reserved paths `index.md`, `manifest.md`, `history/`
     handled by the same rule keyed on their source topic). Off by default —
     deleting files in a user-supplied directory is destructive.
   - `index.md` is regenerated from the final topic set, so it is a pure function
@@ -314,17 +314,17 @@ the CLI maps to a `click.ClickException` and the API maps to HTTP 400.
   follow-up (sync would need its own differ anyway — the differ belongs in the
   writer once).
 
-### D4 — Graph ownership: CAO server is the single source of truth
+### D4 — Graph ownership: museloop server is the single source of truth
 
 - **Context (maintainer ask #3).** Once an OKF mirror exists in an Obsidian vault,
   users *can* edit it there. Two writable replicas of a linked knowledge graph
-  need conflict resolution, edit provenance, and merge semantics CAO does not
+  need conflict resolution, edit provenance, and merge semantics museloop does not
   have.
-- **Decision.** The **CAO server owns the knowledge graph** — wiki topics, their
+- **Decision.** The **museloop server owns the knowledge graph** — wiki topics, their
   metadata, and the See-Also edge set (SQLite `related_keys` is authoritative;
   the rendered `## See Also` block is a projection of it). OKF export/sync
   produces a **read-only mirror** for Obsidian/Notion/dashboards. Import exists
-  for **migration and ingestion** (bringing an external OKF corpus *into* CAO, or
+  for **migration and ingestion** (bringing an external OKF corpus *into* museloop, or
   moving between machines), not for round-tripping edits made in the mirror.
   User-facing documentation and the generated `manifest.md` state this; the
   export report payload contains operational counters and skip reasons only.
@@ -334,7 +334,7 @@ the CLI maps to a `click.ClickException` and the API maps to HTTP 400.
   writer.
 - **Rejected: bidirectional editing.** Would require, at minimum: per-topic edit
   provenance in frontmatter (who/when/base-hash), three-way merge or CRDT
-  semantics for concurrent CAO-side and mirror-side edits, a conflict UI, and a
+  semantics for concurrent museloop-side and mirror-side edits, a conflict UI, and a
   secret-gate on the *inbound* path equivalent to a full import per file. All
   deferred; if ever built, it builds on this design's import path plus a
   base-hash field in frontmatter.
@@ -443,11 +443,11 @@ validation, secret handling by pattern name only.)
     regex is prefixed with a zero-width-safe escape (rendered as
     `\## …` / commented-out marker) and the file is counted in the report
     (`bodies_escaped`); the topic still imports. Rejecting the whole file
-    was considered and rejected — legitimate notes quoting CAO's own format
-    (docs about CAO!) would become unimportable. Silent acceptance of the
+    was considered and rejected — legitimate notes quoting museloop's own format
+    (docs about museloop!) would become unimportable. Silent acceptance of the
     risk is rejected outright: this is exactly the untrusted-input boundary
     D5 exists for.
-- **Tar input (future, when `cao` or `-o`-produced tarballs are accepted on
+- **Tar input (future, when `museloop` or `-o`-produced tarballs are accepted on
   import):** mirror the parked branch's threat model — gzip-ratio cap,
   total-decompressed-size cap, per-file size cap, member-path traversal
   rejection (no absolute paths, no `..`, no symlinks/hardlinks). Caps live in
@@ -509,9 +509,9 @@ validation, secret handling by pattern name only.)
 - **Decision.**
   - CLI:
     ```
-    cao memory export --format okf --scope <s> [-o DIR|FILE.tar.gz]
+    museloop memory export --format okf --scope <s> [-o DIR|FILE.tar.gz]
                       [--include-private] [--include-history] [--redact] [--prune]
-    cao memory import --format okf --scope <s> PATH
+    museloop memory import --format okf --scope <s> PATH
                       [--conflict skip|replace|merge] [--dry-run]
     ```
     (`--scope` on import is the required `--target-scope`; reusing the flag name
@@ -531,8 +531,8 @@ validation, secret handling by pattern name only.)
   surface stays consistent with #286's read-only mirror philosophy.
 - **Rejected: routing the CLI through the HTTP API.** It would honor the
   "single seam" rule as written, but contradict the verified, established pattern
-  of every other `cao memory` command, and make export require a running
-  `cao-server` for a purely local filesystem operation.
+  of every other `museloop memory` command, and make export require a running
+  `museloop-server` for a purely local filesystem operation.
 
 ### D7 — Testing plan
 
@@ -542,10 +542,10 @@ clean before the PR.)
 
 | # | Test | Asserts |
 |---|---|---|
-| 1 | Round-trip, global + project scope | export → every non-reserved `*.md` parses YAML frontmatter with non-empty `type` (OKF §9 conformance) → import into a **fresh `MEMORY_BASE_DIR`** (tmp_path + injected base_dir) under explicit `--scope` → topics recallable via `recall`/`cao memory list` with matching content |
+| 1 | Round-trip, global + project scope | export → every non-reserved `*.md` parses YAML frontmatter with non-empty `type` (OKF §9 conformance) → import into a **fresh `MEMORY_BASE_DIR`** (tmp_path + injected base_dir) under explicit `--scope` → topics recallable via `recall`/`museloop memory list` with matching content |
 | 2 | Secret-gate regression | topic containing a planted `AKIA…` key: default export **skips** it; `ExportReport` carries `aws_access_key` (pattern name) and **no content bytes anywhere in report or logs**; `--redact` exports with `[REDACTED:aws_access_key]` |
 | 3 | Private-scope gate | `export --scope session` / `--scope agent` without `--include-private` errors (whole command, nothing written); succeeds with the flag, topics nested per scope_id (D2 layout) |
-| 4 | Idempotent re-export | second export into the same dir rewrites **zero** files (byte/mtime assertion); after deleting one CAO topic, `--prune` removes exactly that file |
+| 4 | Idempotent re-export | second export into the same dir rewrites **zero** files (byte/mtime assertion); after deleting one museloop topic, `--prune` removes exactly that file |
 | 5 | Conflict-policy matrix | existing key × {skip, replace, merge} × {dry_run on/off}: skip leaves file+SQLite untouched; replace yields fresh single-entry article; merge appends a new `## <ts>` section; dry_run mutates nothing while reporting all outcomes |
 | 6 | Traversal-attack import fixture | bundle containing `../evil.md`-style names and a topic whose stem fails sanitizer round-trip: rejected with report entries; a See-Also block with a bundle-escaping link is stripped like any other (test 11); nothing written outside `MEMORY_BASE_DIR` |
 | 7 | Unknown frontmatter keys tolerated | topic with extra OKF/Obsidian keys (`aliases`, `cssclass`, …) imports cleanly; unknown keys ignored, not errors |
@@ -590,20 +590,20 @@ export of an empty scope produces a valid empty bundle containing `index.md` and
 
 ## Follow-up status after PR #384
 
-1. **Deferred: `cao memory sync <dir>`** (haofei ask #1). The implemented
+1. **Deferred: `museloop memory sync <dir>`** (haofei ask #1). The implemented
    exporter remains suitable for the proposed thin loop:
    ```
-   cao memory sync --format okf --scope <s> DIR
+   museloop memory sync --format okf --scope <s> DIR
                    [--interval 60s | --once] [--prune] [--redact]
    ```
    `--once` = one export pass (equivalent to `export --prune`); `--interval`
    re-runs on a timer (or, later, on memory-write events via the event bus).
-   Sync would be export-only per D4. No `cao memory sync` command is
+   Sync would be export-only per D4. No `museloop memory sync` command is
    implemented.
 2. **Completed separately under issue #348 across merged PRs #402
    (`84d79ff`, contract and registries), #416 (`98443e3`, providers), #424
    (`67f8e4b`, API and three file sinks), and #442 (`d7c1cd0`, Sigma renderer,
-   web view, and cache):** CAO now has a typed `GraphView`, memory provider, web
+   web view, and cache):** museloop now has a typed `GraphView`, memory provider, web
    Memory-tab graph, MCP Apps Sigma renderer, and OKF/Obsidian/GraphML graph
    sinks. This completed the viewing outcome without implementing continuous
    OKF-directory sync; see
@@ -613,7 +613,7 @@ export of an empty scope produces a valid empty bundle containing `index.md` and
    The implemented HTTP surface remains read-only export.
 4. **Intentional non-goal: bidirectional editing.** Rejected in D4; exported
    files are generated mirrors, not a second writable store.
-5. **Deferred: `cao` archive backend.** The parked `docs/memory-import-export`
+5. **Deferred: `museloop` archive backend.** The parked `docs/memory-import-export`
    work remains a possible second registry entry; only `okf` is registered.
 6. **Deferred: See-Also ingestion on import.** A post-import metadata step
    (designed in D5) would collect valid same-bundle keys from stripped
@@ -627,7 +627,7 @@ export of an empty scope produces a valid empty bundle containing `index.md` and
 
 1. **Multi-scope merged bundles:** no. One bundle represents one scope because OKF
    has no scope field and a merged bundle cannot be re-imported without
-   inventing per-file scope metadata (which would be a CAO extension, defeating
+   inventing per-file scope metadata (which would be a museloop extension, defeating
    the point of a standard format). A top-level `manifest.md` (reserved name)
    records which scope/scope_id the bundle was exported from, purely as
    human-readable provenance — import never trusts it for scope assignment

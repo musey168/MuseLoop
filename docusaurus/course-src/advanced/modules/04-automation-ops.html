@@ -12,7 +12,7 @@
     <h2>Scheduled Flows</h2>
     <p>
       Scheduled Flows let you run agent tasks on a cron-like schedule without any human trigger.
-      Define a flow as a Markdown file with YAML frontmatter, register it with the CLI, and CAO's
+      Define a flow as a Markdown file with YAML frontmatter, register it with the CLI, and museloop's
       background daemon handles the rest.
     </p>
 
@@ -46,12 +46,12 @@ summarize findings.</code></pre>
 
     <p>
       The server's background daemon checks every <strong>60 seconds</strong> for flows whose
-      cron expression matches. Sessions are auto-named <code>cao-flow-{name}</code>.
+      cron expression matches. Sessions are auto-named <code>museloop-flow-{name}</code>.
     </p>
     <p>
-      CLI commands: <code>cao schedule add FILE</code>, <code>cao schedule list</code>,
-      <code>cao schedule run NAME</code>, <code>cao schedule enable/disable NAME</code>,
-      <code>cao schedule remove NAME</code>.
+      CLI commands: <code>museloop schedule add FILE</code>, <code>museloop schedule list</code>,
+      <code>museloop schedule run NAME</code>, <code>museloop schedule enable/disable NAME</code>,
+      <code>museloop schedule remove NAME</code>.
     </p>
     <p>
       Flows can include a <code>script</code> step that runs first and outputs JSON. If it
@@ -64,21 +64,21 @@ summarize findings.</code></pre>
   <div class="screen" id="screen-4-2">
     <h2>The Ops MCP Server</h2>
     <p>
-      CAO ships two MCP servers with very different purposes. Understanding which is which
+      museloop ships two MCP servers with very different purposes. Understanding which is which
       is essential for building integrations.
     </p>
 
     <div class="pattern-cards">
       <div class="pattern-card" style="border-top: 3px solid var(--color-actor-2);">
-        <h3><code>cao-mcp-server</code></h3>
+        <h3><code>museloop-mcp-server</code></h3>
         <p><strong>Runs INSIDE agent sessions.</strong></p>
         <p>Provides tools like <code>handoff</code>, <code>assign</code>, and <code>send_message</code> so agents can orchestrate each other during a workflow.</p>
         <p class="pattern-metaphor">The internal intercom system between coworkers.</p>
       </div>
       <div class="pattern-card" style="border-top: 3px solid var(--color-actor-5);">
-        <h3><code>cao-ops-mcp-server</code></h3>
+        <h3><code>museloop-ops-mcp-server</code></h3>
         <p><strong>Runs OUTSIDE — for external control.</strong></p>
-        <p>Lets CI/CD pipelines, meta-agents, or scripts manage CAO itself: launch sessions, send messages, read output, shut things down.</p>
+        <p>Lets CI/CD pipelines, meta-agents, or scripts manage museloop itself: launch sessions, send messages, read output, shut things down.</p>
         <p class="pattern-metaphor">The building's reception desk — controls who enters and exits.</p>
       </div>
     </div>
@@ -87,13 +87,13 @@ summarize findings.</code></pre>
     <ul>
       <li><code>list_profiles</code> — discover available agent profiles</li>
       <li><code>install_profile</code> — install a profile by name or URL</li>
-      <li><code>launch_session</code> — start a new CAO session</li>
+      <li><code>launch_session</code> — start a new museloop session</li>
       <li><code>send_session_message</code> — deliver a message to a running session</li>
       <li><code>get_terminal_status</code> — check if a terminal is idle, processing, etc.</li>
       <li><code>get_terminal_output</code> — read recent terminal output</li>
       <li><code>read_session_output</code> — read a terminal's captured output by session name</li>
       <li><code>get_profile_details</code> — get detailed information about a specific profile</li>
-      <li><code>list_sessions</code> — list all active CAO sessions</li>
+      <li><code>list_sessions</code> — list all active museloop sessions</li>
       <li><code>get_session_info</code> — get detailed info about a specific session</li>
       <li><code>shutdown_session</code> — gracefully stop a session</li>
     </ul>
@@ -108,10 +108,10 @@ summarize findings.</code></pre>
       <code>answer_user_prompt</code> tool lets another agent respond programmatically.
     </p>
     <p>
-      A supervisor (or another internal agent via the <code>cao-mcp-server</code>) calls
+      A supervisor (or another internal agent via the <code>museloop-mcp-server</code>) calls
       <code>answer_user_prompt(terminal_id, answer)</code> to unblock the waiting worker — no
       human needed. Note: <code>answer_user_prompt</code> is available only through the internal
-      <code>cao-mcp-server</code>, not the ops server. External scripts can send input to a waiting terminal via <code>POST /terminals/{id}/input</code> — the same generic endpoint used for all terminal input.
+      <code>museloop-mcp-server</code>, not the ops server. External scripts can send input to a waiting terminal via <code>POST /terminals/{id}/input</code> — the same generic endpoint used for all terminal input.
     </p>
 
     <div class="callout callout-accent">
@@ -135,16 +135,16 @@ summarize findings.</code></pre>
 
     <div class="quiz-container" id="quiz-automation-ops">
 
-      <div class="quiz-question-block" data-correct="cao-ops-mcp-server" data-explanation-right="Correct! The ops server is designed for external orchestration — CI/CD pipelines, scripts, and meta-agents that manage CAO from the outside." data-explanation-wrong="The cao-ops-mcp-server is the one designed for external systems. The cao-mcp-server runs inside agent sessions for inter-agent communication.">
-        <p class="quiz-question"><strong>Which MCP server would a CI/CD pipeline use to launch a CAO session?</strong></p>
+      <div class="quiz-question-block" data-correct="museloop-ops-mcp-server" data-explanation-right="Correct! The ops server is designed for external orchestration — CI/CD pipelines, scripts, and meta-agents that manage museloop from the outside." data-explanation-wrong="The museloop-ops-mcp-server is the one designed for external systems. The museloop-mcp-server runs inside agent sessions for inter-agent communication.">
+        <p class="quiz-question"><strong>Which MCP server would a CI/CD pipeline use to launch a museloop session?</strong></p>
         <div class="quiz-options">
-          <button class="quiz-option" data-value="cao-mcp-server" onclick="selectOption(this)">
+          <button class="quiz-option" data-value="museloop-mcp-server" onclick="selectOption(this)">
             <span class="quiz-option-radio"></span>
-            <span>cao-mcp-server — it handles agent orchestration</span>
+            <span>museloop-mcp-server — it handles agent orchestration</span>
           </button>
-          <button class="quiz-option" data-value="cao-ops-mcp-server" onclick="selectOption(this)">
+          <button class="quiz-option" data-value="museloop-ops-mcp-server" onclick="selectOption(this)">
             <span class="quiz-option-radio"></span>
-            <span>cao-ops-mcp-server — it is designed for external orchestration</span>
+            <span>museloop-ops-mcp-server — it is designed for external orchestration</span>
           </button>
           <button class="quiz-option" data-value="either" onclick="selectOption(this)">
             <span class="quiz-option-radio"></span>

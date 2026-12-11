@@ -2,47 +2,47 @@
 sidebar_position: 2
 ---
 
-# Assign Pattern
+# Assign 模式
 
-The `assign` MCP tool provides asynchronous task delegation. A supervisor agent dispatches a task to a new worker agent and continues working without waiting for the result.
+`assign` MCP 工具提供异步任务派发。supervisor 智能体把任务派发给一个新的 worker 智能体，然后继续自己的工作，不等结果。
 
-## MCP Tool Signature
+## MCP 工具签名
 
 ```
 assign(
-  agent_profile: str,    # Required. Agent profile name
-  message: str,          # Required. Task message
-  working_directory?: str,  # Optional. Only when CAO_ENABLE_WORKING_DIRECTORY=true
-  model?: str            # Optional. Override the agent's model
+  agent_profile: str,    # 必填。agent profile 名称
+  message: str,          # 必填。任务消息
+  working_directory?: str,  # 可选。仅当 MUSELOOP_ENABLE_WORKING_DIRECTORY=true 时
+  model?: str            # 可选。覆盖智能体的模型
 )
 ```
 
-| Parameter | Required | Description |
+| 参数 | 必填 | 说明 |
 |-----------|----------|-------------|
-| `agent_profile` | Yes | The agent profile to launch for the worker |
-| `message` | Yes | The task description sent to the new worker |
-| `working_directory` | No | Set the working directory for the worker (requires `CAO_ENABLE_WORKING_DIRECTORY=true`) |
-| `model` | No | Override the agent's model |
+| `agent_profile` | 是 | 为 worker 启动的 agent profile |
+| `message` | 是 | 发给新 worker 的任务描述 |
+| `working_directory` | 否 | 设置 worker 的工作目录（需要 `MUSELOOP_ENABLE_WORKING_DIRECTORY=true`） |
+| `model` | 否 | 覆盖智能体的模型 |
 
-## Behavior
+## 行为
 
-1. The supervisor agent calls `assign` via the `cao-mcp-server`
-2. CAO creates a **new terminal** with the specified agent profile
-3. The task message is sent to that terminal
-4. The supervisor **continues immediately** without waiting
-5. The worker runs asynchronously in the same session as the supervisor (as a separate tmux window)
-6. The worker reports back via `send_message` — CAO appends an instruction to the
-   task message telling the worker which terminal to reply to
+1. supervisor 智能体通过 `museloop-mcp-server` 调用 `assign`
+2. museloop 用指定的 agent profile 创建一个**新终端**
+3. 任务消息发送到该终端
+4. supervisor **立即继续**，不等待
+5. worker 与 supervisor 在同一个会话里异步运行（作为独立的 tmux window）
+6. worker 通过 `send_message` 回报 —— museloop 会在任务消息末尾追加一段说明，
+   告诉 worker 该向哪个终端回复
 
-## When to Use
+## 何时使用
 
-- Independent tasks that can run in parallel
-- Long-running operations where blocking the supervisor is undesirable
-- Fan-out workflows (one supervisor, many workers)
+- 可以并行运行的独立任务
+- 耗时较长、又不宜阻塞 supervisor 的操作
+- 扇出工作流（一个 supervisor，多个 worker）
 
-## Example
+## 示例
 
-A supervisor agent orchestrating a code review might call:
+一个在编排代码评审的 supervisor 智能体可能会这样调用：
 
 ```json
 {
@@ -54,4 +54,4 @@ A supervisor agent orchestrating a code review might call:
 }
 ```
 
-The supervisor continues its own work while the worker executes independently.
+worker 独立执行的同时，supervisor 继续做自己的事。

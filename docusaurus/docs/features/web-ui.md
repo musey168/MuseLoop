@@ -2,82 +2,82 @@
 sidebar_position: 5
 ---
 
-# Web UI
+# Web 界面
 
-CAO ships a browser-based dashboard for managing agents, terminals, and flows. The pre-built UI is packaged inside the Python wheel, so **no Node.js or `npm install` is required** to use it.
+museloop 自带一套浏览器端仪表盘，用来管理智能体、终端和流程。预构建的界面打包在 Python wheel 里，所以使用它**不需要 Node.js，也不用 `npm install`**。
 
-## Starting the Web UI
+## 启动 Web 界面
 
-### Production mode (recommended)
+### 生产模式（推荐）
 
 ```bash
-cao-server
+museloop-server
 ```
 
-Open http://localhost:9889 in your browser. The server serves both the API and the pre-built frontend from a single process.
+在浏览器里打开 http://localhost:9889。服务器在同一个进程里既提供 API，也提供预构建的前端。
 
-### Development mode (hot-reload)
+### 开发模式（热重载）
 
-For contributors working on the frontend:
+给做前端开发的贡献者：
 
 ```bash
-# Terminal 1 -- backend
-cao-server
+# 终端 1 -- 后端
+museloop-server
 
-# Terminal 2 -- frontend dev server (requires Node.js 22.22.2 or later)
+# 终端 2 -- 前端开发服务器（需要 Node.js 22.22.2 或更高版本）
 cd web/
-npm install        # first time only
-npm run dev        # starts on http://localhost:5173
+npm install        # 只在首次
+npm run dev        # 启动在 http://localhost:5173
 ```
 
-Open http://localhost:5173. The Vite dev server proxies API requests to the backend on port 9889.
+打开 http://localhost:5173。Vite 开发服务器把 API 请求代理到 9889 端口上的后端。
 
-## Features
+## 功能
 
-- **Session dashboard** -- view all active sessions and their terminals at a glance
-- **Terminal status** -- real-time IDLE / PROCESSING / COMPLETED / ERROR indicators
-- **Terminal output** -- live-streaming scrollback from each agent
-- **WebSocket PTY** -- full interactive terminal access from the browser (`/terminals/{id}/ws`)
-- **Inbox monitoring** -- see pending and delivered messages per terminal
-- **Profile management** -- browse, search, create (from a template or from scratch), edit, clone, and delete agent profiles, with validation before every write
-- **Flow management** -- view scheduled flows, next run times, enable/disable
-- **Settings** -- configure agent directories, skill directories, memory, and backend from the UI
-- **Session control** -- launch, send messages, and shut down sessions from the browser
+- **会话仪表盘** -- 一眼看到所有活动会话及其终端
+- **终端状态** -- 实时的 IDLE / PROCESSING / COMPLETED / ERROR 指示
+- **终端输出** -- 每个智能体的实时流式滚动输出
+- **WebSocket PTY** -- 从浏览器获得完整的交互式终端（`/terminals/{id}/ws`）
+- **inbox 监控** -- 查看每个终端待投递和已投递的消息
+- **Profile 管理** -- 浏览、搜索、创建（从模板或从零开始）、编辑、克隆、删除智能体 profile，每次写入前都做校验
+- **流程管理** -- 查看定时流程、下次运行时间、启用/停用
+- **设置** -- 在界面里配置智能体目录、skill 目录、记忆和后端
+- **会话控制** -- 从浏览器启动会话、发送消息、关闭会话
 
-## Remote Access over SSH
+## 通过 SSH 远程访问
 
-If CAO runs on a remote host (cloud dev desktop, EC2, etc.), forward the port over SSH:
+如果 museloop 跑在远程主机上（云开发桌面、EC2 等），用 SSH 转发端口：
 
 ```bash
-# Production mode -- single port
+# 生产模式 -- 单个端口
 ssh -L 9889:localhost:9889 your-remote-host
 
-# Dev mode -- forward both frontend and backend
+# 开发模式 -- 同时转发前端和后端
 ssh -L 5173:localhost:5173 -L 9889:localhost:9889 your-remote-host
 ```
 
-Then open http://localhost:9889 (or :5173 for dev mode) on your local machine.
+然后在本机打开 http://localhost:9889（开发模式用 :5173）。
 
-## Custom Host and Port
+## 自定义主机与端口
 
 ```bash
-cao-server --host 0.0.0.0 --port 9889
+museloop-server --host 0.0.0.0 --port 9889
 ```
 
 :::caution
-Binding to `0.0.0.0` exposes the server to the network. The WebSocket PTY endpoint provides full terminal access and is unauthenticated by default. Only do this on trusted networks or behind a reverse proxy with authentication.
+绑定到 `0.0.0.0` 会把服务器暴露到网络上。WebSocket PTY 端点提供完整的终端访问，且默认不认证。只在可信网络里这样做，或者放在带认证的反向代理后面。
 :::
 
-## Rebuilding the Frontend
+## 重新构建前端
 
-Only needed if you modify files under `web/`:
+只有改动 `web/` 下的文件时才需要：
 
 ```bash
 cd web/
-npm install && npm run build   # outputs to src/cli_agent_orchestrator/web_ui/
-uv tool install . --reinstall  # re-package the wheel with the new build
+npm install && npm run build   # 输出到 src/museloop/web_ui/
+uv tool install . --reinstall  # 用新构建重新打包 wheel
 ```
 
-## Architecture
+## 架构
 
-The Web UI is a React/TypeScript application built with Vite. In production, the compiled static assets are bundled into the CAO Python package at `src/cli_agent_orchestrator/web_ui/` and served directly by the FastAPI backend. No separate frontend process is needed.
+Web 界面是一个用 Vite 构建的 React/TypeScript 应用。生产环境下，编译后的静态资源被打进 `src/museloop/web_ui/` 处的 museloop Python 包里，由 FastAPI 后端直接提供。不需要单独的前端进程。

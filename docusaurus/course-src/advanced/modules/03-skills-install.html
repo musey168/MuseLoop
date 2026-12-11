@@ -16,8 +16,8 @@
 
       <p class="animate-in">
         A <strong>skill</strong> is a folder containing a <code>SKILL.md</code> file with structured instructions
-        that an agent can load at runtime. Skills live in <code>~/.aws/cli-agent-orchestrator/skills/</code>
-        and are managed via the CLI: <code>cao skills add</code>, <code>cao skills remove</code>, <code>cao skills list</code>.
+        that an agent can load at runtime. Skills live in <code>~/.aws/museloop/skills/</code>
+        and are managed via the CLI: <code>museloop skills add</code>, <code>museloop skills remove</code>, <code>museloop skills list</code>.
       </p>
 
       <p class="animate-in">
@@ -42,14 +42,14 @@
         <div class="pattern-card animate-in">
           <div class="pattern-icon" style="background: var(--color-success-light); color: var(--color-success);">&#9654;</div>
           <h3 class="pattern-title">Built-in Skills</h3>
-          <p class="pattern-desc">CAO ships 11 built-in skills, including supervisor and worker protocols, memory usage, workflow authoring, session management, and agent routing. These cover the most common multi-agent patterns out of the box.</p>
+          <p class="pattern-desc">museloop ships 11 built-in skills, including supervisor and worker protocols, memory usage, workflow authoring, session management, and agent routing. These cover the most common multi-agent patterns out of the box.</p>
         </div>
       </div>
 
       <div class="icon-row animate-in">
         <div class="icon-circle" style="background: var(--color-accent-light); color: var(--color-accent);">+</div>
         <div>
-          <strong><code>cao skills add ./my-custom-skill</code></strong>
+          <strong><code>museloop skills add ./my-custom-skill</code></strong>
           <p>Copies the skill folder into the skills directory, making it available to all agents immediately.</p>
         </div>
       </div>
@@ -57,7 +57,7 @@
       <div class="icon-row animate-in">
         <div class="icon-circle" style="background: var(--color-error-light); color: var(--color-error);">&minus;</div>
         <div>
-          <strong><code>cao skills remove my-custom-skill</code></strong>
+          <strong><code>museloop skills remove my-custom-skill</code></strong>
           <p>Removes the skill from the skills directory. Running agents that already loaded it are unaffected.</p>
         </div>
       </div>
@@ -65,7 +65,7 @@
       <div class="icon-row animate-in">
         <div class="icon-circle" style="background: var(--color-info-light); color: var(--color-info);">&#8801;</div>
         <div>
-          <strong><code>cao skills list</code></strong>
+          <strong><code>museloop skills list</code></strong>
           <p>Shows all installed skills with their names and descriptions.</p>
         </div>
       </div>
@@ -78,7 +78,7 @@
       <h2 class="screen-heading animate-in">Installing Agents</h2>
 
       <p class="animate-in">
-        The <code>cao install</code> command takes a profile name, local path, or URL and sets it up
+        The <code>museloop install</code> command takes a profile name, local path, or URL and sets it up
         for your provider automatically. No manual JSON editing or config wrangling required.
       </p>
 
@@ -87,7 +87,7 @@
           <div class="step-num">1</div>
           <div class="step-body">
             <strong>Install the profile</strong>
-            <p><code>cao install code_supervisor</code> &mdash; Resolves a built-in profile and writes a context file to <code>agent-context/</code>. Also accepts local paths (<code>./my-agent.md</code>) or URLs from an allowlisted host such as <code>raw.githubusercontent.com</code>.</p>
+            <p><code>museloop install code_supervisor</code> &mdash; Resolves a built-in profile and writes a context file to <code>agent-context/</code>. Also accepts local paths (<code>./my-agent.md</code>) or URLs from an allowlisted host such as <code>raw.githubusercontent.com</code>.</p>
           </div>
         </div>
 
@@ -95,15 +95,15 @@
           <div class="step-num">2</div>
           <div class="step-body">
             <strong>Provider-specific setup happens automatically</strong>
-            <p>For Kiro CLI, CAO writes the agent JSON with <code>skill://</code> resources. For Claude Code and Codex, it writes a context file (no provider-specific config needed). You never touch provider configs directly.</p>
+            <p>For Kiro CLI, museloop writes the agent JSON with <code>skill://</code> resources. For Claude Code and Codex, it writes a context file (no provider-specific config needed). You never touch provider configs directly.</p>
           </div>
         </div>
 
         <div class="step-card animate-in">
           <div class="step-num">3</div>
           <div class="step-body">
-            <strong>Set secrets with <code>cao env</code></strong>
-            <p><code>cao env set ANTHROPIC_API_KEY sk-...</code> &mdash; Stores the variable in <code>~/.aws/cli-agent-orchestrator/.env</code>. Profiles reference them with <code>${VAR}</code> syntax.</p>
+            <strong>Set secrets with <code>museloop env</code></strong>
+            <p><code>museloop env set ANTHROPIC_API_KEY sk-...</code> &mdash; Stores the variable in <code>~/.aws/museloop/.env</code>. Profiles reference them with <code>${VAR}</code> syntax.</p>
           </div>
         </div>
 
@@ -111,7 +111,7 @@
           <div class="step-num">4</div>
           <div class="step-body">
             <strong>Verify the installation</strong>
-            <p><code>cao profile list</code> &mdash; Confirms the profile is registered and lists the name, source, and description. Use <code>cao profile show &lt;name&gt;</code> for the provider, role, and tool access.</p>
+            <p><code>museloop profile list</code> &mdash; Confirms the profile is registered and lists the name, source, and description. Use <code>museloop profile show &lt;name&gt;</code> for the provider, role, and tool access.</p>
           </div>
         </div>
       </div>
@@ -120,19 +120,19 @@
         <div class="translation-code">
           <span class="translation-label">terminal</span>
 <pre><span class="code-comment"># Install from built-in registry</span>
-<span class="code-function">cao install</span> code_supervisor
+<span class="code-function">museloop install</span> code_supervisor
 
 <span class="code-comment"># Install from a local file</span>
-<span class="code-function">cao install</span> <span class="code-string">./my-agent.md</span>
+<span class="code-function">museloop install</span> <span class="code-string">./my-agent.md</span>
 
 <span class="code-comment"># Install from URL with env var</span>
-<span class="code-function">cao install</span> <span class="code-string">https://raw.githubusercontent.com/org/repo/main/agent.md</span> \
+<span class="code-function">museloop install</span> <span class="code-string">https://raw.githubusercontent.com/org/repo/main/agent.md</span> \
   <span class="code-string">--env TEAM=platform</span>
 
 <span class="code-comment"># Manage environment variables</span>
-<span class="code-function">cao env set</span> ANTHROPIC_API_KEY sk-...
-<span class="code-function">cao env list</span>
-<span class="code-function">cao env unset</span> ANTHROPIC_API_KEY</pre>
+<span class="code-function">museloop env set</span> ANTHROPIC_API_KEY sk-...
+<span class="code-function">museloop env list</span>
+<span class="code-function">museloop env unset</span> ANTHROPIC_API_KEY</pre>
         </div>
         <div class="translation-english">
           <span class="translation-label">What each command does</span>

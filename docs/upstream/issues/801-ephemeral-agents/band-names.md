@@ -1,6 +1,6 @@
 # Ephemeral-agent band names (1980-1990)
 
-**Issue:** [#801](https://github.com/awslabs/cli-agent-orchestrator/issues/801)
+**Issue:** [#801](https://github.com/musey168/museloop/issues/801)
 **Related:** [design.md](design.md)
 
 This list supplies the `<Band>` segment of the `<Band>-<purpose>-<hex4>` naming
@@ -34,10 +34,10 @@ awaits maintainer confirmation. It does not assert maintainer approval.
    - The result must match `^[A-Z][A-Za-z0-9]{1,23}$`.
 3. **Uniqueness.**
    - Normalized names are unique case-insensitively.
-   - No normalized name equals, case-insensitively, a built-in CAO profile
+   - No normalized name equals, case-insensitively, a built-in museloop profile
      name. Checked read-only against:
-     - `git ls-tree --name-only origin/main src/cli_agent_orchestrator/agent_store/` (run against a local clone of the
-       CAO repo)
+     - `git ls-tree --name-only origin/main src/museloop/agent_store/` (run against a local clone of the
+       museloop repo)
 4. **Log-safety exclusions.**
    - This is a curated judgment rule, not a semantic or malware denylist. It
      excludes names whose prominent literal reading denotes violence, weapons,
@@ -240,10 +240,10 @@ $ cut -f1 candidates.tsv | sort -f | uniq -di
 ```
 
 **3. No clash with built-in profile names** (checked case-insensitively against
-`src/cli_agent_orchestrator/agent_store/` ; no output means no clash):
+`src/museloop/agent_store/` ; no output means no clash):
 
 ```
-$ git ls-tree --name-only origin/main src/cli_agent_orchestrator/agent_store/
+$ git ls-tree --name-only origin/main src/museloop/agent_store/
 # code_supervisor.md developer.md memory_manager.md retrospector.md
 # reviewer.md workflow_scout.md
 

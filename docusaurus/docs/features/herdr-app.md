@@ -2,122 +2,122 @@
 sidebar_position: 6
 ---
 
-# Herdr App Backend
+# Herdr App 后端
 
-:::caution[Experimental]
-The `herdr-app` backend is opt-in. The default backend is tmux. Report problems at [github.com/awslabs/cli-agent-orchestrator/issues](https://github.com/awslabs/cli-agent-orchestrator/issues).
+:::caution[实验性]
+`herdr-app` 后端需要手动开启。默认后端是 tmux。问题请报到 [github.com/musey168/museloop/issues](https://github.com/musey168/museloop/issues)。
 :::
 
-With the `herdr-app` backend, CAO runs its terminals in a dedicated herdr-core (`hc`) session, and the Herdr desktop app shows them: one space per CAO session and one tab per CAO terminal, named after the CAO session and window. herdr-core reports each agent's status natively (`working`, `blocked`, `idle`, `done`), so CAO delivers inbox messages from herdr-core's event stream instead of polling terminal output.
+使用 `herdr-app` 后端时，museloop 把自己的终端跑在一个专属的 herdr-core（`hc`）会话里，由 Herdr 桌面应用展示：每个 museloop 会话一个 space，每个 museloop 终端一个 tab，命名取自 museloop 的会话与窗口。herdr-core 原生上报每个智能体的状态（`working`、`blocked`、`idle`、`done`），所以 museloop 直接从 herdr-core 的事件流投递 inbox 消息，不再轮询终端输出。
 
-This backend is separate from the [herdr TUI backend](https://github.com/awslabs/cli-agent-orchestrator/blob/main/docs/herdr.md) (`terminal.backend: "herdr"`), which talks to the `herdr` terminal multiplexer. This page covers the app backend only. The full reference is [docs/herdr-app.md](https://github.com/awslabs/cli-agent-orchestrator/blob/main/docs/herdr-app.md) in the repository.
+这个后端与 [herdr TUI 后端](https://github.com/musey168/museloop/blob/main/docs/herdr.md)（`terminal.backend: "herdr"`）是两回事，后者对接 `herdr` 终端复用器。本页只讲 app 后端。完整参考见仓库里的 [docs/herdr-app.md](https://github.com/musey168/museloop/blob/main/docs/herdr-app.md)。
 
-## Prerequisites
+## 前置条件
 
-- herdr-core 0.1.21 or later on the machine where CAO runs. Check with `hc --version`. CAO looks for `hc`, then `herdr-core`, on `PATH`.
-- The Herdr desktop app, if you want to see the terminals. CAO works without it.
+- 运行 museloop 的机器上装有 herdr-core 0.1.21 或更高版本。用 `hc --version` 检查。museloop 会在 `PATH` 上先找 `hc`，再找 `herdr-core`。
+- Herdr 桌面应用——如果你想看到那些终端。没有它 museloop 照样工作。
 
-## Enable It
+## 开启
 
-Pick one:
-
-```bash
-cao config set terminal.backend herdr-app     # persistent
-CAO_TERMINAL_BACKEND=herdr-app cao-server     # environment of the cao-server
-cao-server --terminal herdr-app               # this run only
-```
-
-The herdr-core session defaults to `cao`. To use another one, run `cao config set terminal.herdr_app_session <name>` or set `CAO_HERDR_APP_SESSION`. cao-server starts that session's core when it isn't running. It never uses the `default` session, the one the app opens for your own terminals: `cao config set` accepts that value, but cao-server refuses to start the `herdr-app` backend while `terminal.herdr_app_session` (or `CAO_HERDR_APP_SESSION`) is `default`.
-
-Check that it took effect with `GET /health`: `terminal_backend` is `"herdr-app"`, and `components["herdr-core"]` is `"ok"` when `hc` or `herdr-core` is on `PATH` (`"unavailable"` otherwise).
-
-## Show It in the App
-
-Add the CAO core as a machine on the machine where the app runs:
+任选一种：
 
 ```bash
-# CAO on a remote host
-hc machine add <ssh-host> --session cao
-
-# CAO on the same machine as the app
-hc machine add --via "sh -c" --name cao-local --session cao
+museloop config set terminal.backend herdr-app     # 持久化
+MUSELOOP_TERMINAL_BACKEND=herdr-app museloop-server     # 通过 museloop-server 的环境变量
+museloop-server --terminal herdr-app               # 仅本次运行
 ```
 
-Use your `terminal.herdr_app_session` value in place of `cao` if you changed it.
+herdr-core 会话默认叫 `museloop`。想换一个，运行 `museloop config set terminal.herdr_app_session <name>`，或设置 `MUSELOOP_HERDR_APP_SESSION`。该会话的 core 没在运行时，museloop-server 会把它启动起来。它绝不会使用 `default` 会话，也就是应用给你自己的终端打开的那个：`museloop config set` 接受这个值，但只要 `terminal.herdr_app_session`（或 `MUSELOOP_HERDR_APP_SESSION`）是 `default`，museloop-server 就拒绝启动 `herdr-app` 后端。
 
-## A Dedicated CAO Window
+用 `GET /health` 确认已生效：`terminal_backend` 为 `"herdr-app"`；当 `hc` 或 `herdr-core` 在 `PATH` 上时，`components["herdr-core"]` 为 `"ok"`（否则为 `"unavailable"`）。
 
-If you add CAO as a machine in your main window, its sessions mix with your own work. The repository has an example of a second Herdr window with its own app home and its own herdr-core session, so the window lists only CAO. It shows a list of CAO sessions, the agents of the selected session as a tree of who started whom, top-bar tabs for the agents it shows, and a sidebar for schedules and workflows (CAO flows). It is a macOS setup: the Herdr app 0.1.16 or later, `jq`, and `hc` 0.1.21 or later on the Mac, and a cao-server on the `herdr-app` backend with no auth token.
+## 在应用里显示它
 
-![The CAO window: the Sessions list, the Agents tree of one session with a conductor and its workers, the top-bar tabs, and the status bar counts](../../static/img/herdr-app-cao-window.png)
-
-*The window with demo data on a scratch server. The terminals are stand-ins, not real agents.*
-
-From the example folder, on the machine where the app runs:
+在应用运行的那台机器上，把 museloop 的 core 添加为一台机器：
 
 ```bash
-sh install.sh --local                  # CAO runs on this Mac ...
-sh install.sh --cao-ssh-host HOST      # ... or on HOST, which `ssh HOST` reaches
-~/.local/bin/herdr-cao                 # open the window (the launcher the installer wrote)
+# museloop 在远程主机上
+hc machine add <ssh-host> --session museloop
+
+# museloop 与 app 在同一台机器上
+hc machine add --via "sh -c" --name museloop-local --session museloop
 ```
 
-The installer never changes your main window's app home. `sh uninstall.sh` removes what it made. Prerequisites, options, the other topologies, and troubleshooting are in the README of the [herdr-app-cao-window example](https://github.com/awslabs/cli-agent-orchestrator/tree/main/examples/herdr-app-cao-window).
+如果你改过 `terminal.herdr_app_session`，用你的值替换 `museloop`。
 
-## Role and Waiting Labels
+## 专属的 museloop 窗口
 
-Every terminal carries `cao.managed`, `cao.terminal_id`, `cao.session`, `cao.window` and `cao.home`, plus the app's `herdr.space` and `herdr.tab` placement labels. Terminals that CAO creates for an agent carry three more labels that a client such as a Herdr window can read:
+如果你在主窗口里把 museloop 添加为机器，它的会话会和你的工作混在一起。仓库里有一个示例：第二个 Herdr 窗口，拥有自己的 app home 和自己的 herdr-core 会话，因此这个窗口只列出 museloop。它展示 museloop 会话列表、所选会话的智能体树（谁启动了谁）、展示其智能体的顶栏 tab，以及放定时任务和工作流（museloop 流程）的侧边栏。这是一套 macOS 配置：Mac 上需要 Herdr 应用 0.1.16 或更高、`jq`、`hc` 0.1.21 或更高，外加一个跑在 `herdr-app` 后端、没有 auth token 的 museloop-server。
 
-| Label | Value | When it is present |
+![museloop 窗口：会话列表、某个会话里由一个 conductor 及其 worker 组成的智能体树、顶栏 tab，以及状态栏计数](../../static/img/herdr-app-museloop-window.png)
+
+*窗口里是临时服务器上的演示数据。这些终端是替代品，不是真实智能体。*
+
+在应用运行的那台机器上，从示例目录执行：
+
+```bash
+sh install.sh --local                  # museloop 跑在这台 Mac 上……
+sh install.sh --museloop-ssh-host HOST      # ……或者跑在 `ssh HOST` 能到达的 HOST 上
+~/.local/bin/herdr-museloop                 # 打开窗口（安装器写的启动器）
+```
+
+安装器不会改动你主窗口的 app home。`sh uninstall.sh` 会删掉它造出来的东西。前置条件、选项、其他拓扑和排障说明都在 [herdr-app-museloop-window 示例](https://github.com/musey168/museloop/tree/main/examples/herdr-app-museloop-window) 的 README 里。
+
+## 角色与等待标签
+
+每个终端都带有 `museloop.managed`、`museloop.terminal_id`、`museloop.session`、`museloop.window` 和 `museloop.home`，外加应用自己的 `herdr.space` 与 `herdr.tab` 定位标签。museloop 为智能体创建的终端还多带三个标签，Herdr 窗口这类客户端可以读到：
+
+| 标签 | 取值 | 何时存在 |
 |-------|-------|--------------------|
-| `cao.profile` | The agent profile name | A terminal that CAO creates for an agent |
-| `cao.caller` | The supervisor's terminal id | A worker that `assign` or `handoff` creates from a supervisor on the same node |
-| `cao.waiting` | The number of open delegation edges | A terminal that waits for workers; absent when the count is 0 |
+| `museloop.profile` | 智能体的 profile 名 | museloop 为智能体创建的终端 |
+| `museloop.caller` | supervisor 的终端 id | 同一节点上的 supervisor 通过 `assign` 或 `handoff` 创建的 worker |
+| `museloop.waiting` | 未关闭的委派边数量 | 正在等待 worker 的终端；数量为 0 时不存在 |
 
-A root terminal (for example one from `cao launch`) has no `cao.caller`. Neither does a worker that a supervisor on another node places with `target_host`: `GET /terminals/{terminal_id}` returns that supervisor's id as `callback_terminal_id` instead, until cao-server restarts. A plain window that `cao terminal restore` recreates has neither `cao.profile` nor `cao.caller`, and neither do terminals created before CAO added them. For those, read `agent_profile` and `caller_id` from `GET /terminals/{terminal_id}`. The tmux and herdr TUI backends have no labels.
+根终端（例如 `museloop launch` 创建的）没有 `museloop.caller`。另一节点上的 supervisor 用 `target_host` 放置的 worker 也没有：这种情况 `GET /terminals/{terminal_id}` 改为在 `callback_terminal_id` 里返回那个 supervisor 的 id，直到 museloop-server 重启为止。`museloop terminal restore` 重建的普通窗口既没有 `museloop.profile` 也没有 `museloop.caller`，museloop 加上这些标签之前创建的终端同样如此。对它们，请从 `GET /terminals/{terminal_id}` 读 `agent_profile` 和 `caller_id`。tmux 与 herdr TUI 后端没有标签。
 
-`cao.waiting` counts one edge per `assign` with a callback (the default) and one per `send_message` that expects a reply or goes to a terminal the sender created, until a reply, an auto-forward, or the worker's end closes it. A `handoff` sets nothing. CAO updates the label when an edge opens or closes and re-checks every terminal of the server every 30 seconds. Only the `herdr-app` backend writes it, and a caller cannot set it through `extra_labels`.
+`museloop.waiting` 按边计数：每个带回调的 `assign`（默认如此）算一条，每个期待回复、或发给发送方自己创建的终端的 `send_message` 也算一条，直到回复、自动转发或 worker 结束把它关掉。`handoff` 不计边。边打开或关闭时 museloop 更新该标签，并且每 30 秒重新检查一次该服务器的所有终端。只有 `herdr-app` 后端会写它，调用方无法通过 `extra_labels` 设置。
 
-`cao.home` identifies the cao-server: the first 16 hex digits of the SHA-256 of its resolved CAO home directory (`CAO_HOME_DIR`). Several cao-servers with different homes can share one core, and each one sees, reconciles, and kills only the terminals with its own `cao.home`.
+`museloop.home` 标识 museloop-server：取其解析后的 museloop home 目录（`MUSELOOP_HOME_DIR`）的 SHA-256 前 16 位十六进制数字。多个 home 不同的 museloop-server 可以共用一个 core，每个只看见、核对并杀死带自己 `museloop.home` 的终端。
 
-:::note[Version]
-The role and waiting labels, and the flow routes that the dedicated window uses to create and edit schedules (`POST /flows/validate` and `PUT /flows/{name}`), are not in v2.5.5. They need a cao-server newer than that release.
+:::note[版本]
+角色与等待标签，以及专属窗口用来创建和编辑定时任务的流程路由（`POST /flows/validate` 和 `PUT /flows/{name}`），都不在 v2.5.5 里。它们需要比该版本更新的 museloop-server。
 :::
 
-## Behavior to Know About
+## 需要了解的行为
 
-- **Native `error` is ignored.** herdr-core keeps a terminal's status at `error` after a failed turn, even once the agent is back at its prompt. CAO doesn't treat that as an error: it reads the agent's screen, as it does when no status is reported, so the terminal keeps taking input. Inbox messages aren't delivered on `error`; they go out on the next `idle` or `done`.
-- **Inbox delivery waits about 10 seconds after a turn ends.** When an agent reports `idle` or `done`, CAO first waits for its output to settle (the same 10-second completion wait as on the other backends) and reports the terminal as processing meanwhile.
-- **Sends wait for you.** herdr-core types into a terminal only once 3 seconds have passed since a person's last key there, and holds a send for a person's unfinished draft for up to 60 seconds.
-- **Keys without Enter.** Text sent without Enter, such as a short menu answer, is typed key by key and limited to 64 printable characters that herdr-core accepts as key names: letters, digits, and unshifted punctuation such as `-`, `/`, `.` and `=`. Shifted punctuation such as `?`, `!`, `_` or `:` is rejected, and nothing is typed.
-- **Tab order.** The app puts a new tab right after the selected one. CAO puts its own tabs back in order after each adoption and layout change: each tab follows the tab of the terminal that created it, and siblings are in creation order. A tab CAO doesn't own keeps its place.
-- **Reconcile.** Each time the event stream connects, CAO compares its database with the core. It drops a CAO terminal row only when the core has a record for that terminal under this server's `cao.home` and every such record is finished. Rows the core has never heard of, including rows from the tmux or herdr TUI backend, are left alone.
-- **Stopping the core.** Remove the machine entry from the app first (`hc machine rm cao-local`, or the app's machine list), then run `HC_SESSION=cao hc server stop`. If you stop the core first, the app's reconnect can start it again.
+- **原生 `error` 会被忽略。** 一轮失败后，herdr-core 会把终端状态留在 `error`，即使智能体已经回到自己的提示符。museloop 不把这当成错误：它会像没有状态上报时那样去读智能体屏幕，所以终端仍能接收输入。inbox 消息不在 `error` 下投递；它们会在下一次 `idle` 或 `done` 时发出。
+- **一轮结束后，inbox 投递要等大约 10 秒。** 当智能体上报 `idle` 或 `done`，museloop 先等它的输出平息（与其他后端相同的 10 秒完成等待），其间把该终端报成处理中。
+- **发送会等人。** 从某人上次在该终端按键算起满 3 秒，herdr-core 才会往终端里打字；遇到某人未完成的草稿，一次发送最多会扣住 60 秒。
+- **不带回车的按键。** 不带回车发出的文本（例如简短的菜单回答）逐个按键输入，限制为 herdr-core 认可为键名的 64 个可打印字符：字母、数字，以及 `-`、`/`、`.`、`=` 这类未按 shift 的标点。`?`、`!`、`_`、`:` 这类上档标点会被拒绝，什么都不输入。
+- **Tab 顺序。** 应用把新 tab 放在当前选中项之后。每次接管和布局变化后，museloop 会把自己那些 tab 重新排好：每个 tab 跟在创建它的终端所属 tab 之后，同级之间按创建顺序。museloop 不拥有的 tab 保持原位。
+- **核对。** 每次事件流连上时，museloop 都把数据库和 core 比一遍。只有在 core 中存在该终端在本服务器 `museloop.home` 下的记录、且所有这类记录都已结束时，它才会删掉一行 museloop 终端记录。core 从未听说过的行，包括来自 tmux 或 herdr TUI 后端的行，都不动。
+- **停掉 core。** 先从应用里移除机器条目（`hc machine rm museloop-local`，或用应用的机器列表），再运行 `HC_SESSION=museloop hc server stop`。如果先停 core，应用的重连可能又把它启动起来。
 
-The [full reference](https://github.com/awslabs/cli-agent-orchestrator/blob/main/docs/herdr-app.md) covers more, including the connections each cao-server keeps, the Enter retry for slow agents, and history depth.
+[完整参考](https://github.com/musey168/museloop/blob/main/docs/herdr-app.md) 里讲了更多内容，包括每个 museloop-server 保持的连接、对慢速智能体的回车重试，以及历史深度。
 
-## Migrating from the Herdr TUI
+## 从 Herdr TUI 迁移
 
-CAO's own sessions don't move. After you switch `terminal.backend` to `herdr-app`, start new CAO sessions. The reconcile leaves old herdr TUI rows in the database alone.
+museloop 自己的会话不会迁移。把 `terminal.backend` 切到 `herdr-app` 之后，请启动新的 museloop 会话。核对过程会把旧的 herdr TUI 行留在数据库里不动。
 
-If you also used the herdr TUI for your own work, `scripts/herdr_tui_to_app.py` copies it into the app once. It reads the TUI (herdr 0.9.x) and creates a herdr-core terminal for every pane, so the app shows one space per TUI workspace and one tab per TUI tab. Claude Code and Codex panes are relaunched and resume their agent session with their original arguments. Every other pane gets a login shell in its last working directory. The script only reads the TUI and never changes it.
-
-```bash
-python3 scripts/herdr_tui_to_app.py                               # dry run: print the plan
-python3 scripts/herdr_tui_to_app.py --tui-session default --apply # create the terminals
-python3 scripts/herdr_tui_to_app.py --rename-only                 # name spaces and tabs later
-```
-
-- The target is your `default` hc session, the one the app opens. Use `--hc-session <name>` to change it.
-- The TUI's `cao` session is skipped unless you pass `--include-cao`.
-- Running it again is safe: each terminal carries a `migrated.from` label, and the script skips panes it has already copied.
-- `--help` lists every option, and `--self-test` runs its offline checks.
-
-## Troubleshooting
+如果你也用 herdr TUI 做自己的工作，`scripts/herdr_tui_to_app.py` 可以把它一次性复制进应用。它读取 TUI（herdr 0.9.x），为每个 pane 创建一个 herdr-core 终端，于是应用展示时一个 TUI 工作区对应一个 space、一个 TUI tab 对应一个 tab。Claude Code 和 Codex 的 pane 会重新启动，并用原始参数恢复各自的智能体会话。其他 pane 则在它最后的工作目录里得到一个登录 shell。该脚本只读 TUI，绝不改动它。
 
 ```bash
-HC_SESSION=cao hc ls               # list the CAO core's terminals (--all includes finished ones)
-HC_SESSION=cao hc server status    # check the core
-hc machine ls                      # on the app's machine: the machines the app knows
+python3 scripts/herdr_tui_to_app.py                               # 试运行：打印计划
+python3 scripts/herdr_tui_to_app.py --tui-session default --apply # 创建终端
+python3 scripts/herdr_tui_to_app.py --rename-only                 # 稍后再命名 space 和 tab
 ```
 
-If cao-server was started inside an app terminal, it ignores the inherited `HC_TERMINAL_ID`, `HC_TERMINAL_SOCKET`, `HC_SCOPE` and `HC_SOCKET`, so it always talks to its own session's core. That includes `cao attach` and the browser terminal.
+- 目标是你的 `default` hc 会话，也就是应用打开的那个。用 `--hc-session <name>` 改。
+- TUI 的 `museloop` 会话会被跳过，除非传入 `--include-museloop`。
+- 重复运行是安全的：每个终端带一个 `migrated.from` 标签，脚本会跳过已经复制过的 pane。
+- `--help` 列出所有选项，`--self-test` 跑它的离线检查。
+
+## 排障
+
+```bash
+HC_SESSION=museloop hc ls               # 列出 museloop core 的终端（--all 包含已结束的）
+HC_SESSION=museloop hc server status    # 检查 core
+hc machine ls                      # 在应用那台机器上：应用已知的机器
+```
+
+如果 museloop-server 是在应用的终端里启动的，它会忽略继承来的 `HC_TERMINAL_ID`、`HC_TERMINAL_SOCKET`、`HC_SCOPE` 和 `HC_SOCKET`，因此它总是和自己所属会话的 core 通信。`museloop attach` 和浏览器终端也一样。
