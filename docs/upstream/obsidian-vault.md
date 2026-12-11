@@ -1,18 +1,18 @@
-# Obsidian Vault
+# Obsidian 金库
 
-museloop can scan a configured Obsidian vault and maintain museloop-authored notes in
-one managed folder. This guide covers the committed configuration,
-maintenance commands, write safety, and current limits. It does not require
-the Obsidian application to be running.
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-> This release supports one configured vault. Use
-> [Configuration](configuration.md) for the complete `settings.json` reference.
+museloop 可以扫描一个配置好的 Obsidian 金库，并在一个受管文件夹里维护由 museloop
+撰写的笔记。本指南覆盖已提交的配置、维护命令、写入安全和当前限制。它不要求 Obsidian
+应用处于运行状态。
 
-## Configure a vault
+> 本版本只支持一个配置好的金库。完整的 `settings.json` 参考见
+> [配置](configuration.md)。
 
-Add a `memory.vault` object to `settings.json`. Replace every path and
-identifier in this example with values for your own environment; the paths
-below are placeholders.
+## 配置金库
+
+在 `settings.json` 里加一个 `memory.vault` 对象。把这个示例里的每一处路径和标识符都
+换成你自己环境的值；下面的路径都是占位符。
 
 ```json
 {
@@ -58,142 +58,109 @@ below are placeholders.
 }
 ```
 
-`root` must be an existing absolute vault directory. `id` uses lowercase
-letters, digits, and hyphens. Mapping folders are vault-relative POSIX paths.
-They may map one `global`, `project`, or `agent` scope; `project` and `agent`
-mappings require `scope_id`, while `global` must not have one. A scope can be
-mapped only once.
+`root` 必须是一个已存在的绝对金库目录。`id` 使用小写字母、数字和连字符。映射文件夹是
+相对于金库的 POSIX 路径。它们可以映射到一个 `global`、`project` 或 `agent` 作用域；
+`project` 和 `agent` 映射要求有 `scope_id`，而 `global` 不能有。一个作用域只能被映射
+一次。
 
-`managed_folder` is the museloop-owned folder within the vault. It must lie in
-exactly one writable mapping, and that mapping is the only writable mapping.
-Create the folder before enabling the configuration.
+`managed_folder` 是金库里由 museloop 拥有的文件夹。它必须正好落在一个可写映射之内，
+而且那个映射是唯一可写的映射。启用配置之前先创建这个文件夹。
 
-### Scan selection and bounds
+### 扫描选择与上限
 
-`exclude` holds additional relative glob patterns. museloop also always excludes
-`.obsidian/`, `.trash/`, `.git/`, and `_museloop-*` paths. Exclusions prevent files
-from becoming scan candidates; they do not grant museloop permission to write
-elsewhere. A pattern ending in a slash matches directories and their contents.
-For example, `Mapped/Private/` matches that directory under the vault root,
-and `**/Drafts*/` matches directories named Drafts or beginning with Drafts
-at any depth. A Markdown file with the same name prefix remains eligible if
-its parent directories do not match an exclusion.
+`exclude` 里放额外的相对 glob 模式。museloop 始终还会排除 `.obsidian/`、`.trash/`、
+`.git/` 以及 `_museloop-*` 路径。排除规则会让文件不成为扫描候选；它并不授予 museloop
+往别处写的权限。以斜杠结尾的模式会匹配目录及其内容。例如 `Mapped/Private/` 匹配金库
+根下的那个目录，`**/Drafts*/` 匹配任意深度上名为 Drafts 或以 Drafts 开头的目录。
+同名前缀的 Markdown 文件，只要它的父目录没有命中排除规则，仍然是候选。
 
-The validated bounds are:
+校验通过的上限是：
 
-| Setting | Default | Maximum |
+| 配置项 | 默认值 | 最大值 |
 | --- | ---: | ---: |
 | `max_note_bytes` | 262144 | 1048576 |
 | `max_notes` | 20000 | 100000 |
 | `max_frontmatter_bytes` | 16384 | 65536 |
 | `max_recall_body_chars` | 4096 | 65536 |
 
-The first three belong to the vault entry. `max_recall_body_chars` belongs to
-the enclosing `memory.vault` object. Its runtime recall behavior is documented
-in [Recall and injection](#recall-and-injection).
+前三个属于金库条目。`max_recall_body_chars` 属于外层的 `memory.vault` 对象。它在运行
+时的召回行为见[召回与注入](#召回与注入)。
 
-`allow_hardlinks` defaults to `false` for each mapping. A hardlinked note is
-otherwise refused during scanning. Set it to `true` only when that sharing is
-intentional.
+每条映射的 `allow_hardlinks` 默认是 `false`。硬链接笔记在扫描期间默认会被拒绝。只有
+当这种共享是有意为之时才把它设为 `true`。
 
-### Automatic injection
+### 自动注入
 
-`inject: false` governs whether eligible indexed content is routed into
-automatic agent context only. It is not a confidentiality control: the mapping
-folder, `exclude`, and `index` setting define what museloop can currently read and
-index, while explicit recall and anything that can read the vault or call the
-local API remain separate access paths. An agent can therefore pull content
-that museloop will not push into its automatic context.
+`inject: false` 决定合格且已索引的内容是否**只**被路由进自动智能体上下文。它不是
+保密控制：映射文件夹、`exclude` 和 `index` 设置决定的是 museloop 当前能读和能索引
+什么，而显式召回、以及任何能读取金库或调用本地 API 的途径，都是各自独立的访问路径。
+所以智能体可以拉到 museloop 不会推给它自动上下文的内容。
 
-Curator injection bounds apply to museloop-mediated vault reads for the
-`memory_manager` identity. Agent-scoped mappings are returned only to a
-requester positively identified as a non-curator; unknown identities, including
-ordinary CLI recall without a terminal, are refused. These bounds cannot
-constrain an agent that reads vault files directly or spawns another identity.
-A vault mapping scoped to `agent` therefore returns nothing to plain CLI recall
-without a resolvable terminal, where earlier releases returned its notes.
+注入上限适用于以 `memory_manager` 身份发起的、由 museloop 代理的金库读取。作用域为
+agent 的映射只会返回给被明确认定为非 curator 的请求方；身份不明的请求（包括没有终端
+的普通 CLI 召回）一律拒绝。这些上限约束不了直接读取金库文件、或另起一个身份的智能体。
+因此作用域为 `agent` 的金库映射，对无法解析出终端的普通 CLI 召回不返回任何内容，
+而更早的版本会返回它的笔记。
 
-## Recall and injection
+## 召回与注入
 
-Vault recall uses one confined read path. Only notes currently indexed by a
-successful reconciliation are eligible; quarantined, excluded, and unsupported
-notes are not returned, even if older derived metadata remains. An indexed note
-can still yield no result when museloop cannot safely open or decode its current
-file. Run `museloop memory vault reconcile --apply` after resolving a finding or
-changing vault content.
+金库召回走一条受限的读取路径。只有被成功对账过的索引中已有的笔记才合格；被隔离、
+被排除和不支持的笔记都不会返回，即使还留有旧的派生元数据。当 museloop 无法安全打开
+或解码某个笔记的当前文件时，已索引的笔记也可能查不出结果。解决某个发现项或改动金库
+内容之后，请运行 `museloop memory vault reconcile --apply`。
 
-A configured mapping remains the authoritative backend when `index: false`.
-That mapping is deliberately inert: recall, injection, and managed writes are
-all unavailable, and museloop never falls back to a retained native replica. The
-accepted consequence is that an `index: false` mapped scope has no memory
-content. `museloop memory vault status` lists every inert mapping and its residual
-projection-row count; the next applied reconciliation retracts those rows.
+`index: false` 的映射仍是权威后端。该映射是刻意惰性的：召回、注入和受管写入都
+不可用，museloop 也绝不会退回到保留的原生副本。可接受的后果是：`index: false` 的
+映射作用域没有任何记忆内容。`museloop memory vault status` 会列出每个惰性映射及其
+残留的投影行数；下一次应用式对账会把这些行收回。
 
-Recall returns this state in its `index_freshness` field as `fresh` or `stale`.
-museloop compares the current file size and modification time with the values
-recorded at reconciliation.
-`stale` does not withhold a note: release one has no watcher or implicit
-reconciliation, so museloop serves the safely readable current content and marks it
-stale. Reconcile the vault to refresh its derived metadata and relationships.
-Reconciliation alone does not release a note quarantined by the secret gate;
-remove or change the matching content before reconciling again.
+召回会在 `index_freshness` 字段里返回 `fresh` 或 `stale` 状态。museloop 会把当前
+文件大小和修改时间与对账时记录的值做比较。`stale` 并不扣留笔记：这个版本没有
+watcher，也没有隐式对账，所以 museloop 会提供可安全读取的当前内容并标记它为 stale。
+对账一次金库即可刷新它的派生元数据和关系。仅靠对账不会解除被密钥闸门隔离的笔记；
+请先移除或修改匹配的内容再重新对账。
 
-`max_recall_body_chars` defaults to 4096 characters. A longer note body is
-clipped with a visible `[Content truncated for recall]` marker, and the recall
-result records that it was truncated. This is deliberately lossy; inspect the
-note in the vault when the complete body matters. It is separate from the
-tighter context budget used for automatic injection. Explicit recall otherwise
-returns readable source content verbatim; credential-shaped redaction applies
-only to automatic provider-bound vault injection.
+`max_recall_body_chars` 默认为 4096 个字符。更长的笔记正文会被裁剪，并带上可见的
+`[Content truncated for recall]` 标记，召回结果也会记录它被截断了。这是有损的；当
+完整正文重要时，请到金库里查看笔记。它与自动注入所用的、更紧的上下文预算是两回事。
+除此之外，显式召回会原样返回可读的源内容；凭据形状的脱敏只作用于面向 provider 的
+自动金库注入。
 
-Automatic injection always applies the injection policy; a caller on that path
-cannot waive it. Mappings with `inject: false` are omitted, as described above,
-and the deterministic builder considers only session, project, and global
-scopes, in that order. Each scope is limited independently to ten entries and
-its share of the context character budget (at most 1000 characters); unused
-space is not reassigned. Related entries are added only after their primary
-entry and are capped at five across one context build. A recallable note can
-therefore be absent from an agent prompt because its mapping is not injectable,
-its scope is agent, or it lost a per-scope or related-entry budget decision.
-Vault status reports injection budget effects without recording note content.
-Before any vault-backed line is added to provider-bound automatic context, museloop
-unconditionally replaces credential-shaped substrings with named redaction
-markers. This also covers credentials added after the last reconciliation.
-Explicit recall remains verbatim, and the source note is never rewritten.
-Vault status exposes only content-free
-`injection_redaction.memories_redacted` and
-`injection_redaction.pattern_matches` counters.
+自动注入总是应用注入策略；这条路径上的调用方不能豁免它。如上所述，`inject: false`
+的映射会被跳过，确定性构建器只按 session、project、global 的顺序考虑作用域。每个
+作用域各自独立地受十条目和它的上下文字符预算份额（最多 1000 字符）限制；没用完的
+空间不会被重新分配。相关条目只有在主条目之后才加入，并且一次上下文构建总共上限为
+五条。所以一条可召回的笔记可能不在智能体提示词里，原因是它的映射不可注入、它的
+作用域是 agent，或者它在按作用域或相关条目的预算决策中被淘汰。金库状态会报告注入
+预算的影响，但不记录笔记内容。在把任何基于金库的行加入面向 provider 的自动上下文
+之前，museloop 会无条件地用命名的脱敏标记替换凭据形状的子串。这同样覆盖上次对账
+之后才加入的凭据。显式召回仍然原样返回，源笔记也绝不会被改写。
+金库状态只暴露不含内容的
+`injection_redaction.memories_redacted` 和
+`injection_redaction.pattern_matches` 计数器。
 
-When a same-session memory curator is available, museloop may use its returned
-context block. Any curator failure, busy state, timeout, unavailable provider,
-or unusable response falls back to the deterministic builder so injection does
-not block the worker. That fallback can produce a different selection from the
-curator; it does not bypass the injection policy.
+当同一会话的记忆 curator 可用时，museloop 可以使用它返回的上下文块。任何 curator
+失败、忙碌状态、超时、provider 不可用或响应不可用，都会回退到确定性构建器，因此注入
+不会阻塞 worker。该回退可能产生与 curator 不同的选择结果，但它不会绕过注入策略。
 
-### Secret handling
+### 密钥处理
 
-Each mapping has a `secret_gate`:
+每条映射都有一个 `secret_gate`：
 
-- `reject` is the default. A secret-bearing note is quarantined at index time
-  and reported.
-- `warn` indexes the note and still reports the secret finding, and every
-  credential-shaped span is replaced by `[REDACTED:<pattern_name>]` before the
-  note's text reaches an agent, whether by automatic injection or by explicit
-  recall. The note itself is never altered.
+- `reject` 是默认值。含密钥的笔记在索引时被隔离并上报。
+- `warn` 会索引这条笔记，同时仍然上报密钥发现项；在笔记文本到达智能体之前（无论是
+  自动注入还是显式召回），每一个凭据形状的片段都会被替换成 `[REDACTED:<pattern_name>]`。
+  笔记本身绝不会被改动。
 
-Redaction runs on the note body exactly as the scan read it, including a leading
-`# Heading`, which recall removes only afterwards for display. That matters
-because `bearer_token` and `secret_assignment` match across a line break, so a
-heading ending in a key word with the value on the next line is one match. Where
-a marker takes the place of that line break the rest of the value's line becomes
-part of the heading line and is removed with it, so recall can show less of the
-note than it holds. Accepting the printed fingerprint puts the line break back.
+脱敏是按扫描读到的笔记正文原样执行的，包括开头的 `# Heading`——召回只是事后为展示
+而移除它。这一点很关键，因为 `bearer_token` 和 `secret_assignment` 会跨行匹配，所以
+一个以关键词结尾、值在下一行的标题算一次匹配。标记替换掉那个换行之后，值的剩余部分
+就并入标题行，随标题一起被移除，于是召回显示的内容可能比笔记实际持有的更少。接受
+打印出来的指纹就等于把这个换行还回去。
 
-Pattern matching is deliberately conservative. A note about credential
-handling can legitimately match a credential-shaped pattern, for example a
-runbook quoting `password: example-value`. To let one specific match through
-raw, add a per-finding acceptance to that note's frontmatter, bound to the
-pattern name and the SHA-256 of the exact matched span:
+模式匹配刻意保守。一篇讲凭据处理的笔记完全可能合法地命中凭据形状的模式，例如一份
+引用了 `password: example-value` 的操作手册。要让某一次特定匹配原样通过，就在那条笔记
+的 frontmatter 里加一条按发现项的接受声明，绑定模式名和精确匹配片段的 SHA-256：
 
 ```yaml
 ---
@@ -205,45 +172,35 @@ museloop:
 ---
 ```
 
-Run `museloop memory vault scan --fingerprints` to print the pattern name and hash of
-every match in each note; nothing is stored. An acceptance is honoured only on a
-`warn` mapping and only while the span still matches: editing the value, or a
-new credential of the same shape appearing in the note, falls back to
-redaction. `secret_ok: true` or an entry without `sha256` is an invalid `museloop`
-block and quarantines the note. Each honoured acceptance is reported as a
-`secret_accepted` finding and under `secret_acceptances` in
-`museloop memory vault status`; one that matches nothing, or sits on a `reject`
-mapping, is reported as `secret_acceptance_unmatched`. Recall counters
-`secret_redaction.*` and `secret_acceptance.spans_passed` count redacted loads
-and raw spans served.
+运行 `museloop memory vault scan --fingerprints` 可以打印每条笔记中每个匹配的模式名
+和哈希；什么都不存储。一条接受声明只在 `warn` 映射上、且只在片段仍然匹配时有效：
+一旦改了那个值，或者笔记里出现同形状的新凭据，就会退回脱敏。`secret_ok: true` 或
+缺少 `sha256` 的条目属于非法 `museloop` 块，会导致笔记被隔离。每一条被接受的声明都会
+作为 `secret_accepted` 发现项上报，并出现在 `museloop memory vault status` 的
+`secret_acceptances` 下；什么也没匹配的、或位于 `reject` 映射上的声明，会被上报为
+`secret_acceptance_unmatched`。召回计数器 `secret_redaction.*` 和
+`secret_acceptance.spans_passed` 统计的是被脱敏的加载次数和原样提供的片段数。
 
-A credential written as an assignment, such as `GITHUB_TOKEN=ghp_…` or
-`Authorization: Bearer ghp_…`, matches twice: the vendor pattern on the value
-and `bearer_token` (or `secret_assignment`) on the assignment around it.
-`--fingerprints` prints both lines, the inner one marked `inside=bearer_token`,
-and both must be accepted before the value is served raw. Fingerprints do not
-change with what you accept: they come from one acceptance-free pass over the
-note, and acceptances are applied to that result. Accepting only the inner pair
-leaves the outer match redacted and reports `secret_acceptance_unmatched`
-naming the fingerprint still needed. `secret_accepted` and `spans_passed` count
-only spans the agent actually received. Line endings inside a span do not
-affect its fingerprint, so a note saved with CRLF gets the same values as one
-saved with LF.
+以赋值形式写出的凭据，比如 `GITHUB_TOKEN=ghp_…` 或 `Authorization: Bearer ghp_…`，
+会命中两次：一次是值上的厂商模式，一次是包住它的 `bearer_token`（或
+`secret_assignment`）。`--fingerprints` 会打印这两行，里面那行标着 `inside=bearer_token`，
+必须两者都被接受，值才会原样提供。指纹不会因为你接受了什么而变化：它们来自对该笔记
+的一次不接受任何声明的扫描，声明是套在这个结果上的。只接受里面那一对，外层匹配就
+仍然是脱敏的，并会报 `secret_acceptance_unmatched` 指明还缺哪个指纹。`secret_accepted`
+和 `spans_passed` 只统计智能体真正收到的片段。片段内部的行尾不影响它的指纹，所以用
+CRLF 保存的笔记和用 LF 保存的笔记会得到同样的值。
 
-For managed writes, the gate checks the authored body and museloop-generated
-`museloop` metadata before publishing. Preserved user frontmatter is not scanned or
-rewritten by this gate; review and change that frontmatter directly when it
-contains credential-shaped text.
+对于受管写入，闸门会在发布前检查撰写的正文和 museloop 生成的 `museloop` 元数据。
+保留的用户 frontmatter 不由这道闸门扫描或改写；当其中含有凭据形状的文本时，请直接
+审阅并修改那段 frontmatter。
 
-`MUSELOOP_MEMORY_VAULT_ENABLED` can only disable a file-defined vault
-configuration. Set it to a false value to turn the configured vault off for a
-process. It cannot enable an absent or file-disabled vault, and no environment
-variable configures a vault path, mapping, or scope.
+`MUSELOOP_MEMORY_VAULT_ENABLED` 只能关闭文件里定义的金库配置。把它设成假值可以为
+某个进程关掉配置好的金库。它无法启用一个不存在或被文件禁用的金库，也没有环境变量能
+配置金库路径、映射或作用域。
 
-## Maintenance commands
+## 维护命令
 
-All vault operations are local CLI commands. There is no MCP tool for
-rescanning or mutating a vault.
+所有金库操作都是本地 CLI 命令。没有用于重新扫描或修改金库的 MCP 工具。
 
 ```text
 museloop memory vault status [--format table|json]
@@ -254,53 +211,43 @@ museloop memory vault migrate --scope {global|project|agent} [--scope-id ID] [--
 museloop memory repair [--apply] [--receipt RECEIPT_ID]
 ```
 
-`status` reports the derived vault projection and configuration warnings. Its
-`process_local_unmapped_project_writes` field is explicitly process-local; a
-fresh CLI process cannot present it as a durable count.
-It also reports active and inconsistent migration-receipt counts. Receipt
-warnings name only the receipt identity and a content-free reason code.
+`status` 报告派生的金库投影和配置警告。它的 `process_local_unmapped_project_writes`
+字段明确是进程本地的；一个新的 CLI 进程无法把它当成持久计数。
+它还会报告生效中的和不一致的迁移收据数量。收据警告只给出收据标识和不含内容的
+原因码。
 
-For each mapping with `index: false`, `status` also prints an `inert` line naming
-recall, injection, and writes as off, plus the number of residual projection
-rows awaiting reconciliation.
+对每条 `index: false` 的映射，`status` 还会打印一行 `inert`，说明召回、注入和写入都
+是关闭的，并给出等待对账的残留投影行数。
 
-For the meaning and outcome of every finding code, see the canonical
-[ADR-004 boundary table](issues/644-obsidian-vault-knowledge-source/adr-004-supported-markdown-boundary.md#the-boundary-table).
-For example, `invalid_museloop_block` means that a note contains invalid `museloop`
-metadata; the note is quarantined rather than coerced to a default.
+每个发现项代码的含义和后果，见权威的
+[ADR-004 边界表](issues/644-obsidian-vault-knowledge-source/adr-004-supported-markdown-boundary.md#边界表)。
+例如 `invalid_museloop_block` 表示笔记里含有非法的 `museloop` 元数据；这条笔记会被
+隔离，而不是被强行改成默认值。
 
-`scan` is read-only. `--dry-run` is accepted for review workflows, but scanning
-does not write files or derived rows with or without the flag.
+`scan` 是只读的。`--dry-run` 是为评审流程而接受的，但扫描无论带不带这个标志，都不会
+写文件或派生行。
 
-`reconcile` plans the derived-state update by default. Pass `--apply` to write
-that projection.
+`reconcile` 默认只是规划派生状态的更新。加上 `--apply` 才会写入那份投影。
 
-`rebuild` requires `--apply`. It deletes and re-derives vault-derived state;
-vault access counts reset by design.
+`rebuild` 必须带 `--apply`。它会删除并重新派生金库相关的状态；金库访问计数按设计
+会重置。
 
-`migrate` copies one native memory scope into the managed folder and records a
-durable receipt. The retained native copy becomes dormant, and only typed
-relationships actually copied into `museloop.links` are marked superseded. Migration
-is a dry-run unless `--apply` is present. `--delete-source` retains its separate
-destructive behavior and additionally requires both `--apply` and
-`--confirm-delete-source`; without both flags, the command refuses before
-migration.
+`migrate` 把一个原生记忆作用域复制进受管文件夹，并记录一份持久收据。保留的原生副本
+进入休眠状态，只有实际复制进 `museloop.links` 的类型化关系会被标记为被取代。迁移
+在没有 `--apply` 时是 dry-run。`--delete-source` 保留它自己的破坏性行为，并且额外要求
+同时给出 `--apply` 和 `--confirm-delete-source`；缺任何一个，命令都会在迁移前拒绝执行。
 
-The receipt binds the exact retained native snapshot to the managed note
-identity. Its published hash is an immutable migration baseline used to prevent
-a rerun from overwriting later canonical edits; normal museloop appends and human
-edits do not rewrite that baseline or reactivate the native copy.
+收据把精确保留的原生快照与受管笔记身份绑定。它公布的哈希是一条不可变的迁移基线，
+用来防止重跑覆盖后来的规范化编辑；museloop 的正常追加和人工编辑都不会改写这条基线，
+也不会让原生副本重新生效。
 
-### Receipt-scoped rollback
+### 按收据回滚
 
-Rollback is explicit and scoped to one receipt. It never deletes or rewrites
-the canonical vault note. First preserve that note and retire its vault
-authority, for example by moving it to an archive folder outside the mapping.
-If the retained native copy must serve again after rollback, also change the
-configuration so that the receipt's exact scope is no longer mapped: repoint or
-remove the mapping for that scope, or disable the vault. Archiving or excluding
-the note, or setting its mapping to `index: false`, does not release the scope
-binding and therefore keeps the native copy hidden. Then run:
+回滚是显式的，且限定在某一份收据内。它绝不删除或改写规范金库笔记。先把该笔记保留
+下来并让它退出金库管辖，比如把它移到映射之外的归档文件夹。如果回滚后必须让保留的
+原生副本重新提供服务，还要改配置，使这份收据对应的精确作用域不再被映射：重新指向
+或移除该作用域的映射，或者关掉金库。归档或排除该笔记、或把它的映射设为
+`index: false`，都不会解除作用域绑定，因此原生副本仍然是隐藏的。然后运行：
 
 ```text
 museloop memory vault reconcile --apply
@@ -309,33 +256,25 @@ museloop memory repair --apply --receipt RECEIPT_ID
 museloop memory vault status
 ```
 
-The first repair command is a dry-run. The apply command preflights the retained
-native snapshot and every edge recorded by that receipt, then restores all
-recorded prior statuses and marks the receipt rolled back in one transaction.
-Any missing or drifted source or edge causes zero changes and an unresolved
-exit; the receipt remains active. Repair without `--receipt` reports
-content-free receipt inconsistencies but never restores an edge, and there is
-no restore-all or `--undo` mode. Corpus repair may therefore report receipt
-drift while exiting 0 when all native repairs resolve; a scoped `--receipt`
-rollback that fails preflight remains unresolved and exits 1.
+第一条 repair 命令是 dry-run。apply 命令会预检保留的原生快照和这份收据记录的每一条
+边，然后在单个事务里恢复所有记录的先前状态，并把收据标记为已回滚。任何源或边缺失、
+发生漂移，都会导致零改动和未解决的退出；收据保持生效。不带 `--receipt` 的 repair
+会报告不含内容的收据不一致，但绝不恢复任何边，也没有「全部恢复」或 `--undo` 模式。
+因此，当所有原生修复都能解决时，语料修复可能一边报告收据漂移一边以 0 退出；而按
+`--receipt` 限定范围的回滚如果预检失败，则保持未解决并以 1 退出。
 
-Rollback does not clear a forget/exclusion decision, enable an `index: false`
-mapping, change configuration, or make an otherwise ineligible native memory
-visible. Native recall resumes only when no current vault mapping resolves the
-native identity's scope and no independent policy blocks it. A pre-migration
-`proposal` edge returns to `proposal`, never to a blanket `active` state. The
-archived note and all later human edits remain readable in Obsidian throughout.
+回滚不会清除遗忘/排除的决定，不会启用 `index: false` 的映射，不会改配置，也不会让
+原本不合格的原生记忆变得可见。只有在当前没有任何金库映射能解析出该原生身份的作用域、
+且没有独立策略挡住它时，原生召回才会恢复。迁移前的 `proposal` 边会回到 `proposal`，
+绝不会回到笼统的 `active` 状态。归档的笔记和之后所有人工编辑在 Obsidian 里始终可读。
 
-A rolled-back receipt also prevents that same vault, scope, and key from being
-silently migrated again. Both dry-run and apply report `receipt_not_active` and
-leave the native copy, vault content, receipt, and relationships unchanged. To
-place the content under vault management again, use a different identity
-(key, scope, or vault), or explicitly forget the native copy with
-`museloop memory forget KEY --target native` once it is genuinely no longer needed and
-then store the content to the vault normally. There is no force or receipt-reset
-flag.
+已回滚的收据还会阻止同一个金库、作用域和键被悄悄再次迁移。dry-run 和 apply 都会
+报告 `receipt_not_active`，并保持原生副本、金库内容、收据和关系不变。要把内容重新
+放回金库管辖之下，请换一个身份（键、作用域或金库），或者在确认确实不再需要之后用
+`museloop memory forget KEY --target native` 显式遗忘原生副本，然后照常把内容存进
+金库。没有强制或重置收据的标志。
 
-Migration reports lossy source fields by name when present:
+存在以下有损源字段时，迁移会按名字报告：
 
 - `access_count`
 - `last_accessed_at`
@@ -345,74 +284,60 @@ Migration reports lossy source fields by name when present:
 - `related_keys`
 - `append_only_section_history`
 
-Typed native relationships are represented as `museloop.links`. More than 64 typed
-links cannot fit in the managed-note limit and are reported as the additional
-lossy `museloop.links` case rather than silently truncated.
+类型化的原生关系用 `museloop.links` 表示。超过 64 条类型化链接就装不进受管笔记的上限，
+会被报告为额外的有损 `museloop.links` 情况，而不是被悄悄截断。
 
-## Write safety
+## 写入安全
 
-museloop writes only notes under `managed_folder`. It never rewrites or deletes an
-unmanaged vault note.
+museloop 只写 `managed_folder` 下的笔记。它绝不改写或删除未受管的金库笔记。
 
-For a managed note, museloop preserves user frontmatter as text: it re-emits every
-user-owned frontmatter byte unchanged except the top-level `museloop` block it owns.
-The writer may seed `tags` and `created` on a new managed note, but it does not
-overwrite either key when the note already has a user value.
+对受管笔记，museloop 把用户 frontmatter 当作文本保留：除了它自己拥有的顶层
+`museloop` 块之外，用户拥有的每个 frontmatter 字节都会原样重新输出。写入器可以在
+新的受管笔记上补种 `tags` 和 `created`，但笔记已有用户值时不会覆盖这两个键。
 
-museloop stages its replacement inside the managed folder and publishes it
-atomically on that filesystem. A non-empty managed note whose frontmatter
-cannot be recognized is a conflict, not permission to rewrite it. Resolve the
-note and run `museloop memory vault reconcile --apply` before retrying.
+museloop 在受管文件夹内部暂存替换内容，并在同一文件系统上原子发布。一条非空的
+受管笔记，如果它的 frontmatter 无法被识别，那是冲突，不是重写它的许可。请先解决该
+笔记，再运行 `museloop memory vault reconcile --apply` 后重试。
 
-Retention may remove museloop's native copy in a vault-backed scope, but it never
-deletes the vault file. A vault-backed memory can therefore outlive the native
-scope retention period until its vault note is changed or removed by its owner.
+保留策略可能移除某个基于金库的作用域里 museloop 的原生副本，但它绝不删除金库文件。
+所以一条基于金库的记忆，其存活时间可以超过原生作用域的保留期，直到它的金库笔记
+被其所有者改动或移除。
 
-The release-one writer coordinates museloop writers, not Obsidian or a sync client.
-"Obsidian open and writing" is not a guarantee in this release. Avoid a
-simultaneous manual edit while a managed write is in progress, then reconcile
-again if a conflict is reported.
+这个版本的写入器协调的是 museloop 的写入器，而不是 Obsidian 或某个同步客户端。
+「Obsidian 开着并正在写入」在这个版本里不构成保证。避免在受管写入进行中的同时做
+手工编辑；如果上报了冲突，请再对账一次。
 
-## Known limitations
+## 已知限制
 
-**Agent-scoped mappings are recall-only in this release.** They remain
-available to explicit memory recall for the matching agent profile, but museloop's
-deterministic injection builder considers only session, project, and global
-scopes. Vault status reports this limitation for every agent-scoped mapping.
-Adding agent scope to injection would change the existing per-scope budget
-allocation, so it is intentionally deferred.
+**在这个版本里，作用域为 agent 的映射只支持召回。** 它们对匹配的智能体配置仍然可用
+于显式记忆召回，但 museloop 的确定性注入构建器只考虑 session、project 和 global
+作用域。金库状态会为每个作用域为 agent 的映射报告这一限制。把 agent 作用域加入注入
+会改变现有的按作用域预算分配，所以刻意推迟。
 
-Graph projection has no requesting terminal identity. It therefore omits
-agent-scoped vault notes and reports that the graph is partial in its metadata,
-rather than publishing a topology that the same unknown requester cannot
-recall.
+图投影没有请求方的终端身份。因此它会略去作用域为 agent 的金库笔记，并在元数据里
+报告该图是局部的，而不是发布一个同一个未知请求方根本无法召回的拓扑。
 
-museloop can retain identity across an unambiguous pure rename. A rename plus an
-edit in one reconciliation window without an authored `museloop.key` is reported,
-not guessed. Add an authored `museloop.key` when stable identity across those edits
-matters.
+在一次没有歧义的纯重命名中，museloop 可以保留身份。在一个对账窗口里既重命名又编辑、
+且没有撰写 `museloop.key` 时，会被上报而不是被猜测。当跨这些编辑保持稳定身份很重要
+时，请补上撰写好的 `museloop.key`。
 
-`museloop memory vault adopt` is deferred to release two. museloop does not turn an
-existing unmanaged note into a managed note in this release.
+`museloop memory vault adopt` 推迟到第二个版本。这个版本里 museloop 不会把已有的
+未受管笔记变成受管笔记。
 
-With `memory.lifecycle.enabled=true`, active same-scope supersedes targets are excluded from injection. Relationship rows have no `source_kind`, so native-origin edges created before a scope became vault-mapped apply to vault notes with the same scope, scope ID and key. Canonical note fields are unchanged.
+在 `memory.lifecycle.enabled=true` 时，同作用域中生效的被取代目标会被排除在注入之外。
+关系行没有 `source_kind`，所以在某个作用域变成基于金库之前创建的原生来源边，会作用
+到作用域、作用域 ID 和键都相同的金库笔记上。规范笔记字段不受影响。
 
-Active vault `museloop.links` of type `supersedes` suppress same-scope targets from
-every agent's injection when `memory.lifecycle.enabled=true`, including
-curator recall. Reconcile marks a link active by default when status is
-omitted. Write/admin `POST /memory/relationships` and
-`museloop memory relationships promote` can create the same suppression effect;
-API authentication is off by default.
+当 `memory.lifecycle.enabled=true` 时，金库中生效的 `supersedes` 类型 `museloop.links`
+会抑制每个智能体注入中的同作用域目标，包括 curator 召回。对账默认在省略状态时把一条
+链接标记为生效。写入/管理接口 `POST /memory/relationships` 和
+`museloop memory relationships promote` 可以制造同样的抑制效果；API 鉴权默认关闭。
 
-Lifecycle changes do not retract memory blocks already written into
-`<cwd>/.claude/CLAUDE.md`, `<cwd>/AGENTS.md` or Kiro's
-`<cwd>/.kiro/steering/museloop-memory.md`. Each file refreshes only when a terminal
-of its provider is created in that cwd: `claude_code` writes `.claude/CLAUDE.md`,
-`codex` writes `AGENTS.md`, and `kiro_cli` writes `.kiro/steering/museloop-memory.md`.
-The memory block must be nonempty and successfully written. Empty retrieval
-and failed refreshes leave old blocks
-in place. Kiro replaces its whole owned steering file after validating the cwd
-and target; Claude Code and Codex replace delimited blocks. Missing cwd or
-failed validation also leaves Kiro's existing file unchanged. Frozen workflow replays keep their recorded block without a
-lifecycle recheck, even after another terminal creation; fresh runs resolve
-current memory.
+生命周期变更不会撤回已经写进 `<cwd>/.claude/CLAUDE.md`、`<cwd>/AGENTS.md` 或 Kiro 的
+`<cwd>/.kiro/steering/museloop-memory.md` 的记忆块。每个文件只在该 cwd 中创建对应
+provider 的终端时才刷新：`claude_code` 写 `.claude/CLAUDE.md`，`codex` 写 `AGENTS.md`，
+`kiro_cli` 写 `.kiro/steering/museloop-memory.md`。记忆块必须非空且写入成功。空检索
+和刷新失败都会让旧块留在原处。Kiro 在校验 cwd 和目标之后会整体替换它自己拥有的
+steering 文件；Claude Code 和 Codex 则替换带分隔标记的块。cwd 缺失或校验失败同样会让
+Kiro 现有的文件保持不变。冻结的 workflow 回放会保留它们记录的块，即使之后又创建了
+另一个终端也不做生命周期复查；新的运行则解析当前记忆。

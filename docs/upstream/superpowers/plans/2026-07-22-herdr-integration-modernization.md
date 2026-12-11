@@ -1,50 +1,52 @@
-# Herdr Integration Modernization Implementation Plan
+# Herdr 集成现代化实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-**Goal:** Delete museloop's herdr-0.6.x-era defensive code by adopting herdr 0.7.x capabilities — broadcast event subscription, single-call `api snapshot` reconcile, and native `--env` injection.
+> **给 agentic worker 的说明：** 必需子技能：使用 superpowers:subagent-driven-development（推荐）或 superpowers:executing-plans 逐任务执行本计划。步骤用复选框（`- [ ]`）语法跟踪。
 
-**Architecture:** Three independent workstreams against `services/herdr_inbox_service.py` (R1 subscription, R2 reconcile) and `backends/herdr_backend.py` (R3 env), then a dependent cleanup (R4) that deletes the pane-ID-resolution machinery once R2's snapshot rebuild proves stable IDs. R5 (kiro) is a decision, not code. Phase E (env-survival) is gated on an investigation.
+**目标：** 通过采用 herdr 0.7.x 的能力，删除 museloop 在 herdr 0.6.x 时代的防御性代码 —— 广播式事件订阅、单次调用的 `api snapshot` 对账，以及原生 `--env` 注入。
 
-**Tech Stack:** Python 3.12, asyncio, pytest (`uv run pytest`), herdr 0.7.5 socket API (protocol 17). Tests live in `test/backends/` (both backend and inbox-service suites).
+**架构：** 三条互相独立的工作流，分别针对 `services/herdr_inbox_service.py`（R1 订阅、R2 对账）与 `backends/herdr_backend.py`（R3 env），随后是一项依赖性的清理工作（R4），在 R2 的 snapshot 重建证明 ID 稳定之后删除 pane-ID 解析机制。R5（kiro）是一个决策而非代码。E 阶段（env 存活）以一次调研为前置条件。
+
+**技术栈：** Python 3.12、asyncio、pytest（`uv run pytest`）、herdr 0.7.5 socket API（协议 17）。测试位于 `test/backends/`（backend 与 inbox-service 两套）。
 
 ---
 
-## Verified facts this plan rests on
+## 本计划所依赖的已验证事实
 
-All tested firsthand against herdr 0.7.5 on the dev host:
+全部在开发机上针对 herdr 0.7.5 亲手实测：
 
-- **Broadcast `pane.updated` (no `pane_id`) works** and its payload wraps the pane under `data.pane` with `agent_status`, `pane_id`, `terminal_id`. Wire name is `pane_updated` (underscore).
-- **`pane.agent_status_changed` still requires `pane_id`** — cannot be a broadcast; `pane.updated` is the broadcast source.
-- **A second `events.subscribe` on one connection still resets it in 0.7.5** — "exactly one subscribe per connection" stays mandatory.
-- **`herdr --session <s> api snapshot`** returns `result.snapshot` with `panes[]` (each has `pane_id`, `terminal_id`, `agent_status`, `tab_id`, `workspace_id`), `tabs[]` (each has `tab_id`, `label`, `workspace_id`), `workspaces[]` (each has `workspace_id`, `label`).
-- **Public IDs are stable across sibling-tab close** (only a full server restart compacts them).
-- **`herdr tab create --env KEY=VALUE` is accepted**; env does NOT survive a server restart (Phase E).
+- **广播式 `pane.updated`（不带 `pane_id`）可用**，其载荷把 pane 包在 `data.pane` 下，含 `agent_status`、`pane_id`、`terminal_id`。线路上的事件名是 `pane_updated`（下划线）。
+- **`pane.agent_status_changed` 仍然需要 `pane_id`** —— 无法做成广播；广播源是 `pane.updated`。
+- **在同一条连接上第二次 `events.subscribe` 在 0.7.5 里仍会重置它** —— 「每条连接只能订阅一次」依然是硬性要求。
+- **`herdr --session <s> api snapshot`** 返回 `result.snapshot`，其中有 `panes[]`（每个含 `pane_id`、`terminal_id`、`agent_status`、`tab_id`、`workspace_id`）、`tabs[]`（每个含 `tab_id`、`label`、`workspace_id`）、`workspaces[]`（每个含 `workspace_id`、`label`）。
+- **公开 ID 在关闭兄弟标签页后依然稳定**（只有完整重启服务端才会压缩它们）。
+- **`herdr tab create --env KEY=VALUE` 会被接受**；env 无法跨服务端重启存活（E 阶段）。
 
-## File structure
+## 文件结构
 
-| File | Responsibility | Workstream |
+| 文件 | 职责 | 工作流 |
 |---|---|---|
-| `src/museloop/services/herdr_inbox_service.py` | socket subscription + reconcile | R1, R2, R4 |
-| `src/museloop/backends/herdr_backend.py` | env injection, arg allowlist, pane-id resolution | R3, R4 |
-| `test/backends/test_herdr_inbox_service.py` | inbox-service unit tests | R1, R2, R4 |
-| `test/backends/test_herdr_backend.py` | backend unit tests | R3, R4 |
+| `src/museloop/services/herdr_inbox_service.py` | socket 订阅 + 对账 | R1、R2、R4 |
+| `src/museloop/backends/herdr_backend.py` | env 注入、参数白名单、pane-id 解析 | R3、R4 |
+| `test/backends/test_herdr_inbox_service.py` | inbox-service 单元测试 | R1、R2、R4 |
+| `test/backends/test_herdr_backend.py` | backend 单元测试 | R3、R4 |
 
-Test helper (already present in both suites): `def _run_async(coro): return asyncio.run(coro)`.
+测试辅助函数（两套测试中都已存在）：`def _run_async(coro): return asyncio.run(coro)`。
 
 ---
 
-## Phase 1 — R1: single broadcast subscribe
+## 阶段 1 —— R1：单次广播订阅
 
-### Task 1: Switch subscription to broadcast pane.updated
+### 任务 1：把订阅切换为广播式 pane.updated
 
-**Files:**
-- Modify: `src/museloop/services/herdr_inbox_service.py:486-517` (`_subscribe_all_events`)
-- Test: `test/backends/test_herdr_inbox_service.py`
+**文件：**
+- 修改：`src/museloop/services/herdr_inbox_service.py:486-517`（`_subscribe_all_events`）
+- 测试：`test/backends/test_herdr_inbox_service.py`
 
-- [ ] **Step 1: Replace the two existing subscribe tests with broadcast expectations**
+- [ ] **步骤 1：把已有的两个订阅测试替换为广播式断言**
 
-In `test/backends/test_herdr_inbox_service.py`, replace `test_subscribe_all_events_sends_single_combined_message` (lines 155-180) and `test_subscribe_all_events_with_no_panes_still_includes_lifecycle` (lines 182-198) with:
+在 `test/backends/test_herdr_inbox_service.py` 中，把 `test_subscribe_all_events_sends_single_combined_message`（第 155-180 行）与 `test_subscribe_all_events_with_no_panes_still_includes_lifecycle`（第 182-198 行）替换为：
 
 ```python
     def test_subscribe_all_events_sends_single_broadcast_message(self):
@@ -69,14 +71,14 @@ In `test/backends/test_herdr_inbox_service.py`, replace `test_subscribe_all_even
         assert all("pane_id" not in s for s in msg["params"]["subscriptions"])
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [ ] **步骤 2：运行测试，确认它失败**
 
-Run: `uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k subscribe_all_events_sends_single_broadcast -v`
-Expected: FAIL — current code emits `pane.agent_status_changed` per pane, so `types` will not equal the broadcast set.
+运行：`uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k subscribe_all_events_sends_single_broadcast -v`
+预期：FAIL —— 当前代码按 pane 逐个发出 `pane.agent_status_changed`，因此 `types` 不会等于广播集合。
 
-- [ ] **Step 3: Rewrite `_subscribe_all_events` to broadcast**
+- [ ] **步骤 3：把 `_subscribe_all_events` 改写为广播式**
 
-Replace the body of `_subscribe_all_events` (lines 500-517) with:
+把 `_subscribe_all_events` 的函数体（第 500-517 行）替换为：
 
 ```python
         subscriptions = [
@@ -96,29 +98,29 @@ Replace the body of `_subscribe_all_events` (lines 500-517) with:
         )
 ```
 
-Also update the method docstring (lines 487-499): the subscription is now broadcast and independent of `_pane_to_terminal`; the "one subscribe per connection" rule remains because the second-subscribe reset persists in 0.7.5.
+同时更新方法 docstring（第 487-499 行）：订阅现在是广播式的，且与 `_pane_to_terminal` 无关；「每条连接只能订阅一次」的规则仍然保留，因为第二次订阅重置的问题在 0.7.5 中依然存在。
 
-- [ ] **Step 4: Run the test to verify it passes**
+- [ ] **步骤 4：运行测试，确认它通过**
 
-Run: `uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k subscribe -v`
-Expected: PASS
+运行：`uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k subscribe -v`
+预期：PASS
 
-- [ ] **Step 5: Commit**
+- [ ] **步骤 5：提交**
 
 ```bash
 git add src/museloop/services/herdr_inbox_service.py test/backends/test_herdr_inbox_service.py
 git commit -m "feat(herdr): broadcast pane.updated subscription instead of per-pane"
 ```
 
-### Task 2: Parse the pane.updated payload shape in _event_loop
+### 任务 2：在 _event_loop 中解析 pane.updated 的载荷结构
 
-**Files:**
-- Modify: `src/museloop/services/herdr_inbox_service.py:563-565` (payload extraction in `_event_loop`)
-- Test: `test/backends/test_herdr_inbox_service.py`
+**文件：**
+- 修改：`src/museloop/services/herdr_inbox_service.py:563-565`（`_event_loop` 中的载荷提取）
+- 测试：`test/backends/test_herdr_inbox_service.py`
 
-- [ ] **Step 1: Write the failing test**
+- [ ] **步骤 1：写出会失败的测试**
 
-Add to the `TestHerdrInboxServiceEventParsing` class in `test/backends/test_herdr_inbox_service.py`:
+在 `test/backends/test_herdr_inbox_service.py` 的 `TestHerdrInboxServiceEventParsing` 类中添加：
 
 ```python
     def test_event_loop_reads_pane_updated_nested_pane(self):
@@ -169,14 +171,14 @@ Add to the `TestHerdrInboxServiceEventParsing` class in `test/backends/test_herd
         callback.assert_not_called()
 ```
 
-- [ ] **Step 2: Run to verify it fails**
+- [ ] **步骤 2：运行，确认它失败**
 
-Run: `uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k pane_updated -v`
-Expected: FAIL — current extraction reads `data.get("pane_id")` at top level, which is absent in the nested `pane.updated` shape, so `terminal_id` is None and the callback is never called.
+运行：`uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k pane_updated -v`
+预期：FAIL —— 当前提取逻辑在顶层读 `data.get("pane_id")`，而嵌套的 `pane.updated` 结构里没有这一层，于是 `terminal_id` 为 None，回调永远不会被调用。
 
-- [ ] **Step 3: Update extraction to unwrap data.pane**
+- [ ] **步骤 3：把提取逻辑改为解包 data.pane**
 
-In `_event_loop`, replace lines 563-565:
+在 `_event_loop` 中，把第 563-565 行：
 
 ```python
             data = event.get("data", {})
@@ -184,7 +186,7 @@ In `_event_loop`, replace lines 563-565:
             status = data.get("agent_status", "")
 ```
 
-with:
+替换为：
 
 ```python
             data = event.get("data", {})
@@ -195,29 +197,29 @@ with:
             status = pane_obj.get("agent_status", "")
 ```
 
-Leave the lifecycle branch (lines 558-561) and the managed-pane guard (line 568) unchanged.
+生命周期分支（第 558-561 行）与受管 pane 守卫（第 568 行）保持不变。
 
-- [ ] **Step 4: Run to verify it passes**
+- [ ] **步骤 4：运行，确认它通过**
 
-Run: `uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k "pane_updated or event_loop" -v`
-Expected: PASS (new tests plus the existing data-wrapper tests)
+运行：`uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k "pane_updated or event_loop" -v`
+预期：PASS（新测试加上已有的 data 包装测试）
 
-- [ ] **Step 5: Commit**
+- [ ] **步骤 5：提交**
 
 ```bash
 git add src/museloop/services/herdr_inbox_service.py test/backends/test_herdr_inbox_service.py
 git commit -m "feat(herdr): parse nested data.pane from broadcast pane.updated events"
 ```
 
-### Task 3: Remove force-reconnect on register_terminal
+### 任务 3：去掉 register_terminal 上的强制重连
 
-**Files:**
-- Modify: `src/museloop/services/herdr_inbox_service.py:99-127` (`register_terminal`), delete `_force_reconnect` (519-534)
-- Test: `test/backends/test_herdr_inbox_service.py` (remove the obsolete reconnect test)
+**文件：**
+- 修改：`src/museloop/services/herdr_inbox_service.py:99-127`（`register_terminal`），删除 `_force_reconnect`（519-534）
+- 测试：`test/backends/test_herdr_inbox_service.py`（移除过时的重连测试）
 
-- [ ] **Step 1: Write the test asserting register does NOT reconnect**
+- [ ] **步骤 1：写断言「注册不重连」的测试**
 
-Replace `test_register_while_connected_triggers_reconnect_not_second_subscribe` (starts line 72) with:
+把 `test_register_while_connected_triggers_reconnect_not_second_subscribe`（第 72 行起）替换为：
 
 ```python
     def test_register_while_connected_does_not_touch_socket(self):
@@ -237,30 +239,30 @@ Replace `test_register_while_connected_triggers_reconnect_not_second_subscribe` 
         service._loop.close()
 ```
 
-- [ ] **Step 2: Run to verify it fails**
+- [ ] **步骤 2：运行，确认它失败**
 
-Run: `uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k register_while_connected -v`
-Expected: FAIL — current `register_terminal` schedules `_force_reconnect` which calls `writer.close()`.
+运行：`uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k register_while_connected -v`
+预期：FAIL —— 当前 `register_terminal` 会调度 `_force_reconnect`，而后者会调用 `writer.close()`。
 
-- [ ] **Step 3: Remove the reconnect block from register_terminal**
+- [ ] **步骤 3：从 register_terminal 中移除重连代码块**
 
-Delete lines 114-127 of `register_terminal` (the comment block plus `if self._connected and self._loop is not None: asyncio.run_coroutine_threadsafe(self._force_reconnect(), self._loop)`). The method ends after the `logger.info(...)` registration line. Then delete the entire `_force_reconnect` method (lines 519-534). Update the module docstring (lines 7-11): subscription is broadcast; new panes need no reconnect.
+删除 `register_terminal` 的第 114-127 行（注释块加上 `if self._connected and self._loop is not None: asyncio.run_coroutine_threadsafe(self._force_reconnect(), self._loop)`）。该方法在 `logger.info(...)` 注册那一行之后结束。然后删除整个 `_force_reconnect` 方法（第 519-534 行）。更新模块 docstring（第 7-11 行）：订阅是广播式的；新 pane 不需要重连。
 
-- [ ] **Step 4: Verify no orphan references**
+- [ ] **步骤 4：确认没有遗留引用**
 
-Run: `grep -n "_force_reconnect" src/ test/`
-Expected: no output.
+运行：`grep -n "_force_reconnect" src/ test/`
+预期：无输出。
 
-- [ ] **Step 5: Run the scoped suite**
+- [ ] **步骤 5：运行范围内的测试集**
 
-Run: `uv run pytest --no-cov -p no:cacheprovider -q test/backends/test_herdr_inbox_service.py`
-Expected: PASS (all tests)
+运行：`uv run pytest --no-cov -p no:cacheprovider -q test/backends/test_herdr_inbox_service.py`
+预期：PASS（全部测试）
 
-- [ ] **Step 6: Live check (real herdr, not mocks)**
+- [ ] **步骤 6：实机检查（真实 herdr，不是 mock）**
 
-With `museloop-server` on the herdr backend, launch two agents in one session. Confirm the server log shows a single "Subscribed to broadcast" line and NO reconnect loop when the second agent registers.
+在 herdr backend 上运行 `museloop-server`，在一个会话里启动两个 agent。确认服务端日志只有一行「Subscribed to broadcast」，且第二个 agent 注册时没有重连循环。
 
-- [ ] **Step 7: Commit**
+- [ ] **步骤 7：提交**
 
 ```bash
 git add src/museloop/services/herdr_inbox_service.py test/backends/test_herdr_inbox_service.py
@@ -269,17 +271,17 @@ git commit -m "feat(herdr): drop force-reconnect on register — broadcast cover
 
 ---
 
-## Phase 2 — R2: session snapshot reconcile
+## 阶段 2 —— R2：会话 snapshot 对账
 
-### Task 4: Add a _fetch_snapshot helper
+### 任务 4：新增 _fetch_snapshot 辅助方法
 
-**Files:**
-- Modify: `src/museloop/services/herdr_inbox_service.py` (new method near `_reconcile`)
-- Test: `test/backends/test_herdr_inbox_service.py`
+**文件：**
+- 修改：`src/museloop/services/herdr_inbox_service.py`（在 `_reconcile` 附近新增方法）
+- 测试：`test/backends/test_herdr_inbox_service.py`
 
-- [ ] **Step 1: Write the failing test**
+- [ ] **步骤 1：写出会失败的测试**
 
-Add a new test class:
+新增一个测试类：
 
 ```python
 class TestHerdrInboxSnapshot:
@@ -318,14 +320,14 @@ class TestHerdrInboxSnapshot:
         assert service._fetch_snapshot() is None
 ```
 
-- [ ] **Step 2: Run to verify it fails**
+- [ ] **步骤 2：运行，确认它失败**
 
-Run: `uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k fetch_snapshot -v`
-Expected: FAIL — `_fetch_snapshot` does not exist (AttributeError).
+运行：`uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k fetch_snapshot -v`
+预期：FAIL —— `_fetch_snapshot` 不存在（AttributeError）。
 
-- [ ] **Step 3: Implement `_fetch_snapshot`**
+- [ ] **步骤 3：实现 `_fetch_snapshot`**
 
-Add above `_reconcile` (line 281):
+在 `_reconcile`（第 281 行）之前添加：
 
 ```python
     def _fetch_snapshot(self) -> Optional[dict]:
@@ -353,36 +355,36 @@ Add above `_reconcile` (line 281):
             return None
 ```
 
-- [ ] **Step 4: Run to verify it passes**
+- [ ] **步骤 4：运行，确认它通过**
 
-Run: `uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k fetch_snapshot -v`
-Expected: PASS
+运行：`uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k fetch_snapshot -v`
+预期：PASS
 
-- [ ] **Step 5: Commit**
+- [ ] **步骤 5：提交**
 
 ```bash
 git add src/museloop/services/herdr_inbox_service.py test/backends/test_herdr_inbox_service.py
 git commit -m "feat(herdr): add _fetch_snapshot helper over `api snapshot`"
 ```
 
-### Task 5: Rewrite _reconcile to consume the snapshot
+### 任务 5：改写 _reconcile 以消费 snapshot
 
-**Files:**
-- Modify: `src/museloop/services/herdr_inbox_service.py:281-479` (`_reconcile`)
-- Test: `test/backends/test_herdr_inbox_service.py` (adapt existing reconcile tests)
+**文件：**
+- 修改：`src/museloop/services/herdr_inbox_service.py:281-479`（`_reconcile`）
+- 测试：`test/backends/test_herdr_inbox_service.py`（调整已有的 reconcile 测试）
 
-- [ ] **Step 1: Capture a real snapshot fixture**
+- [ ] **步骤 1：采集一份真实的 snapshot 固定数据**
 
-Run (isolated session, torn down after):
+运行（独立会话，之后拆除）：
 ```bash
 herdr --session museloop-fix server &   # then create a labeled workspace + tab
 herdr --session museloop-fix api snapshot > /tmp/herdr_snapshot_fixture.json
 ```
-Save the `result.snapshot` object into the test as a literal (do NOT commit the raw file). Confirm the field names match Task 4's shape.
+把 `result.snapshot` 对象作为字面量写进测试（**不要**提交原始文件）。确认字段名与任务 4 的结构一致。
 
-- [ ] **Step 2: Rewrite the existing reconcile tests to feed one snapshot call**
+- [ ] **步骤 2：把已有的 reconcile 测试改写为只喂一次 snapshot 调用**
 
-The current reconcile tests (`test_reconcile_prunes_stale_pane`, `test_reconcile_no_op_when_all_panes_live`, `test_reconcile_continues_on_pane_list_failure`, and the DB-cross-check tests) mock three separate `subprocess.run` calls. Convert each to mock a single `api snapshot` return via `_fetch_snapshot`. Example for the no-op case:
+当前的 reconcile 测试（`test_reconcile_prunes_stale_pane`、`test_reconcile_no_op_when_all_panes_live`、`test_reconcile_continues_on_pane_list_failure` 以及数据库交叉核对测试）都 mock 了三次独立的 `subprocess.run` 调用。把每一个都改成通过 `_fetch_snapshot` mock 一次 `api snapshot` 返回。空操作场景的例子：
 
 ```python
     @patch.object(HerdrInboxService, "_fetch_snapshot")
@@ -400,16 +402,16 @@ The current reconcile tests (`test_reconcile_prunes_stale_pane`, `test_reconcile
         assert service._pane_to_terminal == {"w1:p1": "tid1"}
 ```
 
-Preserve the assertions of the stale-prune and ghost-DB tests; only the mock source changes (one `_fetch_snapshot` instead of three `subprocess.run`).
+保留「剔除陈旧 pane」与「幽灵数据库项」测试的断言；只有 mock 来源变了（一次 `_fetch_snapshot` 取代三次 `subprocess.run`）。
 
-- [ ] **Step 3: Run to verify they fail**
+- [ ] **步骤 3：运行，确认它们失败**
 
-Run: `uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k reconcile -v`
-Expected: FAIL — `_reconcile` still calls `subprocess.run` directly, ignoring the `_fetch_snapshot` mock.
+运行：`uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k reconcile -v`
+预期：FAIL —— `_reconcile` 仍直接调用 `subprocess.run`，无视 `_fetch_snapshot` 的 mock。
 
-- [ ] **Step 4: Rewrite `_reconcile` to derive everything from one snapshot**
+- [ ] **步骤 4：改写 `_reconcile`，全部数据来自一次 snapshot**
 
-Replace the three subprocess blocks (lines 293-371) with a single `_fetch_snapshot()` call and derive the three data structures from it. Keep the existing stale-prune, ghost-DB-delete, and workspace-teardown logic (lines 373-479) exactly — only the data source changes:
+把三段 subprocess 代码（第 293-371 行）替换为一次 `_fetch_snapshot()` 调用，并从它推导三份数据结构。已有的「剔除陈旧」「删除幽灵数据库项」与「工作区拆除」逻辑（第 373-479 行）原封不动保留 —— 只有数据来源变了：
 
 ```python
         snapshot = self._fetch_snapshot()
@@ -434,29 +436,29 @@ Replace the three subprocess blocks (lines 293-371) with a single `_fetch_snapsh
                 live_tabs_by_workspace.setdefault(ws_id, set()).add(label)
 ```
 
-Then keep the existing DB-cross-check loop (the `from ...database import delete_terminal, list_terminals_by_session` block and the ghost-deletion loop) and the stale-pane logic below it verbatim.
+然后逐字保留现有的数据库交叉核对循环（`from ...database import delete_terminal, list_terminals_by_session` 那一段与幽灵删除循环）以及其下的陈旧 pane 逻辑。
 
-- [ ] **Step 5: Run to verify they pass**
+- [ ] **步骤 5：运行，确认它们通过**
 
-Run: `uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k reconcile -v`
-Expected: PASS
+运行：`uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k reconcile -v`
+预期：PASS
 
-- [ ] **Step 6: Commit**
+- [ ] **步骤 6：提交**
 
 ```bash
 git add src/museloop/services/herdr_inbox_service.py test/backends/test_herdr_inbox_service.py
 git commit -m "feat(herdr): reconcile from single api snapshot, not 3 subprocess calls"
 ```
 
-### Task 6: Rewrite _startup_db_cleanup to use the snapshot
+### 任务 6：改写 _startup_db_cleanup 以使用 snapshot
 
-**Files:**
-- Modify: `src/museloop/services/herdr_inbox_service.py:154-231` (`_startup_db_cleanup`)
-- Test: `test/backends/test_herdr_inbox_service.py`
+**文件：**
+- 修改：`src/museloop/services/herdr_inbox_service.py:154-231`（`_startup_db_cleanup`）
+- 测试：`test/backends/test_herdr_inbox_service.py`
 
-- [ ] **Step 1: Adapt the startup-cleanup tests to mock _fetch_snapshot**
+- [ ] **步骤 1：把启动清理测试改为 mock `_fetch_snapshot`**
 
-Find the existing `_startup_db_cleanup` tests (they mock `workspace list` + `tab list`). Convert them to mock a single `_fetch_snapshot` return, preserving the ghost-deletion assertion. If no dedicated test exists, add:
+找到已有的 `_startup_db_cleanup` 测试（它们 mock 了 `workspace list` + `tab list`）。把它们改成 mock 一次 `_fetch_snapshot` 返回，并保留幽灵删除断言。如果没有专门测试，就添加：
 
 ```python
     @patch("museloop.services.herdr_inbox_service.delete_terminal")
@@ -476,28 +478,28 @@ Find the existing `_startup_db_cleanup` tests (they mock `workspace list` + `tab
         mock_del.assert_called_once_with("ghost")
 ```
 
-Adjust the `@patch` import targets to match how `_startup_db_cleanup` imports `delete_terminal` / `list_terminals_by_session` (module-level vs local import — check lines 154-231 and patch accordingly).
+按 `_startup_db_cleanup` 导入 `delete_terminal` / `list_terminals_by_session` 的方式调整 `@patch` 目标（模块级导入还是局部导入 —— 查看第 154-231 行并据此修改）。
 
-- [ ] **Step 2: Run to verify it fails**
+- [ ] **步骤 2：运行，确认它失败**
 
-Run: `uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k startup_cleanup -v`
-Expected: FAIL — current code calls `subprocess.run` for workspace/tab lists.
+运行：`uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k startup_cleanup -v`
+预期：FAIL —— 当前代码为 workspace/tab 列表调用 `subprocess.run`。
 
-- [ ] **Step 3: Rewrite `_startup_db_cleanup` to use `_fetch_snapshot`**
+- [ ] **步骤 3：把 `_startup_db_cleanup` 改写为使用 `_fetch_snapshot`**
 
-Replace its `workspace list` + `tab list` subprocess calls with one `_fetch_snapshot()`, building `workspace_to_session` and `live_tabs_by_workspace` exactly as Task 5 does, then keep the existing ghost-deletion loop.
+把它内部的 `workspace list` + `tab list` subprocess 调用换成一次 `_fetch_snapshot()`，按任务 5 的方式构建 `workspace_to_session` 与 `live_tabs_by_workspace`，然后保留已有的幽灵删除循环。
 
-- [ ] **Step 4: Run to verify it passes**
+- [ ] **步骤 4：运行，确认它通过**
 
-Run: `uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k startup_cleanup -v`
-Expected: PASS
+运行：`uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_inbox_service.py -k startup_cleanup -v`
+预期：PASS
 
-- [ ] **Step 5: Run the full inbox-service suite**
+- [ ] **步骤 5：运行完整的 inbox-service 测试集**
 
-Run: `uv run pytest --no-cov -p no:cacheprovider -q test/backends/test_herdr_inbox_service.py`
-Expected: PASS
+运行：`uv run pytest --no-cov -p no:cacheprovider -q test/backends/test_herdr_inbox_service.py`
+预期：PASS
 
-- [ ] **Step 6: Commit**
+- [ ] **步骤 6：提交**
 
 ```bash
 git add src/museloop/services/herdr_inbox_service.py test/backends/test_herdr_inbox_service.py
@@ -506,17 +508,17 @@ git commit -m "feat(herdr): startup DB cleanup from api snapshot"
 
 ---
 
-## Phase 3 — R3: native --env injection
+## 阶段 3 —— R3：原生 --env 注入
 
-### Task 7: Allow --env in the herdr arg sanitizer
+### 任务 7：允许在 herdr 参数清洗器中使用 --env
 
-**Files:**
-- Modify: `src/museloop/backends/herdr_backend.py:53-62` (`_HERDR_ALLOWED_FLAGS`)
-- Test: `test/backends/test_herdr_backend.py`
+**文件：**
+- 修改：`src/museloop/backends/herdr_backend.py:53-62`（`_HERDR_ALLOWED_FLAGS`）
+- 测试：`test/backends/test_herdr_backend.py`
 
-- [ ] **Step 1: Write the failing test**
+- [ ] **步骤 1：写出会失败的测试**
 
-Add to `test/backends/test_herdr_backend.py` (near the existing `_sanitize_herdr_args` tests):
+在 `test/backends/test_herdr_backend.py` 中（靠近已有的 `_sanitize_herdr_args` 测试）添加：
 
 ```python
 from museloop.backends.herdr_backend import _sanitize_herdr_args
@@ -531,36 +533,36 @@ def test_sanitize_rejects_env_value_with_newline():
         _sanitize_herdr_args(["tab", "create", "--env", "K=line1\nline2"])
 ```
 
-- [ ] **Step 2: Run to verify it fails**
+- [ ] **步骤 2：运行，确认它失败**
 
-Run: `uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_backend.py -k "allows_env or rejects_env" -v`
-Expected: FAIL on `test_sanitize_allows_env_flag` — `--env` is not in `_HERDR_ALLOWED_FLAGS`, so it raises ValueError.
+运行：`uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_backend.py -k "allows_env or rejects_env" -v`
+预期：`test_sanitize_allows_env_flag` FAIL —— `--env` 不在 `_HERDR_ALLOWED_FLAGS` 中，因此会抛 ValueError。
 
-- [ ] **Step 3: Add --env to the allowlist**
+- [ ] **步骤 3：把 --env 加入白名单**
 
-In `_HERDR_ALLOWED_FLAGS` (line 53-62), add `"--env",` to the frozenset.
+在 `_HERDR_ALLOWED_FLAGS`（第 53-62 行）中，向该 frozenset 添加 `"--env",`。
 
-- [ ] **Step 4: Run to verify both pass**
+- [ ] **步骤 4：运行，确认两个测试都通过**
 
-Run: `uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_backend.py -k "allows_env or rejects_env" -v`
-Expected: PASS — `--env KEY=VALUE` is allowed; the newline value is still rejected by `_SAFE_ARG_RE` (which excludes control chars). If the newline test does NOT fail as expected, the regex admits newlines and must be tightened; note it and stop.
+运行：`uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_backend.py -k "allows_env or rejects_env" -v`
+预期：PASS —— `--env KEY=VALUE` 被允许；含换行的取值仍被 `_SAFE_ARG_RE` 拒绝（该正则排除控制字符）。如果换行测试没有按预期失败，说明正则放行了换行，必须收紧；记录下来并停下。
 
-- [ ] **Step 5: Commit**
+- [ ] **步骤 5：提交**
 
 ```bash
 git add src/museloop/backends/herdr_backend.py test/backends/test_herdr_backend.py
 git commit -m "feat(herdr): allow --env flag in arg sanitizer"
 ```
 
-### Task 8: Inject env natively at tab/workspace create
+### 任务 8：在创建 tab/workspace 时原生注入 env
 
-**Files:**
-- Modify: `src/museloop/backends/herdr_backend.py` — `create_window:337-366`, `create_session:242-288`, replace `_inject_env_vars:714-770`, keep `_build_extra_env_exports` logic but rename to build pairs
-- Test: `test/backends/test_herdr_backend.py`
+**文件：**
+- 修改：`src/museloop/backends/herdr_backend.py` —— `create_window:337-366`、`create_session:242-288`，替换 `_inject_env_vars:714-770`，保留 `_build_extra_env_exports` 的逻辑但改名为构建键值对
+- 测试：`test/backends/test_herdr_backend.py`
 
-- [ ] **Step 1: Write a helper to build --env args and test it**
+- [ ] **步骤 1：写一个构建 --env 参数的辅助方法并测试它**
 
-Add test to `test/backends/test_herdr_backend.py`:
+在 `test/backends/test_herdr_backend.py` 中添加测试：
 
 ```python
 def test_build_env_args_includes_identity_and_filters_blocked():
@@ -579,14 +581,14 @@ def test_build_env_args_includes_identity_and_filters_blocked():
     assert "AWS_REGION=us-west-2" in joined
 ```
 
-- [ ] **Step 2: Run to verify it fails**
+- [ ] **步骤 2：运行，确认它失败**
 
-Run: `uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_backend.py -k build_env_args -v`
-Expected: FAIL — `_build_env_args` does not exist.
+运行：`uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_backend.py -k build_env_args -v`
+预期：FAIL —— `_build_env_args` 不存在。
 
-- [ ] **Step 3: Implement `_build_env_args` and delete the send-text path**
+- [ ] **步骤 3：实现 `_build_env_args` 并删除发送文本的路径**
 
-Add:
+添加：
 
 ```python
     def _build_env_args(
@@ -623,20 +625,20 @@ Add:
         return args
 ```
 
-Then in `create_window` (line 354) append `self._build_env_args(terminal_id, session_name, extra_env)` to `args` BEFORE `self._run_herdr(args)`, and DELETE the `self._inject_env_vars(...)` call (lines 363-366). Do the same in `create_session` (line 255 build, delete the inject call at 283-285). Finally delete the now-unused `_inject_env_vars` (714-770) and `_build_extra_env_exports` (772-801) methods. If `_inject_env_vars` was the only writer of `self._pane_cache[terminal_id]`, seed the cache from the create response's `new_pane_id` directly in `create_window`/`create_session` instead (one line: `if new_pane_id: self._pane_cache[terminal_id] = (new_pane_id, time.time())`).
+然后在 `create_window`（第 354 行构建处）把 `self._build_env_args(terminal_id, session_name, extra_env)` 追加到 `args`，位置在 `self._run_herdr(args)` **之前**，并**删除** `self._inject_env_vars(...)` 调用（第 363-366 行）。在 `create_session` 中做同样的事（第 255 行构建，删除第 283-285 行的 inject 调用）。最后删除已不再使用的 `_inject_env_vars`（714-770）与 `_build_extra_env_exports`（772-801）方法。如果 `_inject_env_vars` 是 `self._pane_cache[terminal_id]` 的唯一写入方，就改为在 `create_window`/`create_session` 中直接用创建响应的 `new_pane_id` 填充缓存（一行：`if new_pane_id: self._pane_cache[terminal_id] = (new_pane_id, time.time())`）。
 
-- [ ] **Step 4: Verify no orphan references and run backend suite**
+- [ ] **步骤 4：确认没有遗留引用，并运行 backend 测试集**
 
-Run: `grep -n "_inject_env_vars\|_build_extra_env_exports" src/`
-Expected: no output.
-Run: `uv run pytest --no-cov -p no:cacheprovider -q test/backends/test_herdr_backend.py`
-Expected: PASS (adapt any test that asserted the old send-text injection — it should now assert `--env` appears in the create args).
+运行：`grep -n "_inject_env_vars\|_build_extra_env_exports" src/`
+预期：无输出。
+运行：`uv run pytest --no-cov -p no:cacheprovider -q test/backends/test_herdr_backend.py`
+预期：PASS（把任何断言旧式「发送文本注入」的测试改掉 —— 它们现在应断言创建参数里出现了 `--env`）。
 
-- [ ] **Step 5: Live check env actually reaches the child**
+- [ ] **步骤 5：实机检查 env 是否真的到达子进程**
 
-On the herdr backend, launch a terminal with `museloop launch --env MUSELOOP_PROBE=hi`, then in that pane run `echo $MUSELOOP_PROBE`. Expected: `hi`. (Reads the process env, not scrollback.)
+在 herdr backend 上，用 `museloop launch --env MUSELOOP_PROBE=hi` 启动一个终端，然后在该 pane 里执行 `echo $MUSELOOP_PROBE`。预期：`hi`。（读的是进程环境，不是回滚历史。）
 
-- [ ] **Step 6: Commit**
+- [ ] **步骤 6：提交**
 
 ```bash
 git add src/museloop/backends/herdr_backend.py test/backends/test_herdr_backend.py
@@ -645,15 +647,15 @@ git commit -m "feat(herdr): inject env via native --env, remove shell-export pat
 
 ---
 
-## Phase 4 — R4: delete ID-resolution machinery (depends on R2; do last)
+## 阶段 4 —— R4：删除 ID 解析机制（依赖 R2；最后做）
 
-### Task 9: Route get_pane_id through a snapshot-backed durable map
+### 任务 9：让 get_pane_id 走基于 snapshot 的持久映射
 
-**Files:**
-- Modify: `src/museloop/backends/herdr_backend.py` — `get_pane_id:609`, add a durable map + snapshot refresh
-- Test: `test/backends/test_herdr_backend.py`
+**文件：**
+- 修改：`src/museloop/backends/herdr_backend.py` —— `get_pane_id:609`，新增持久映射 + snapshot 刷新
+- 测试：`test/backends/test_herdr_backend.py`
 
-- [ ] **Step 1: Write the failing test**
+- [ ] **步骤 1：写出会失败的测试**
 
 ```python
 def test_get_pane_id_uses_snapshot_map_across_restart(monkeypatch):
@@ -671,14 +673,14 @@ def test_get_pane_id_uses_snapshot_map_across_restart(monkeypatch):
     assert backend.get_pane_id("term_a") == "w2:p5"       # miss -> refresh -> hit
 ```
 
-- [ ] **Step 2: Run to verify it fails**
+- [ ] **步骤 2：运行，确认它失败**
 
-Run: `uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_backend.py -k snapshot_map -v`
-Expected: FAIL — `_pane_id_map` / `_refresh_pane_id_map` do not exist.
+运行：`uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_backend.py -k snapshot_map -v`
+预期：FAIL —— `_pane_id_map` / `_refresh_pane_id_map` 不存在。
 
-- [ ] **Step 3: Add the durable map + refresh, wire get_pane_id**
+- [ ] **步骤 3：新增持久映射与刷新，接上 get_pane_id**
 
-Add `self._pane_id_map: Dict[str, str] = {}` in `__init__`. Add:
+在 `__init__` 中加入 `self._pane_id_map: Dict[str, str] = {}`。添加：
 
 ```python
     def _refresh_pane_id_map(self) -> None:
@@ -702,48 +704,48 @@ Add `self._pane_id_map: Dict[str, str] = {}` in `__init__`. Add:
             return
 ```
 
-Add `"api"` to `_HERDR_ALLOWED_SUBCOMMANDS` (line 33-40) so `_run_herdr(["api","snapshot"])` passes the sanitizer. Rewrite `get_pane_id` to prefer `self._pane_id_map`, calling `_refresh_pane_id_map()` once on a miss, then falling back to the existing resolution ONLY if still absent. Keep the old cache path intact for now (reversible).
+把 `"api"` 加入 `_HERDR_ALLOWED_SUBCOMMANDS`（第 33-40 行），使 `_run_herdr(["api","snapshot"])` 能通过清洗器。改写 `get_pane_id`，优先使用 `self._pane_id_map`，未命中时调用一次 `_refresh_pane_id_map()`，仅当仍然缺失时才回落到现有解析逻辑。暂时保留旧的缓存路径（便于回退）。
 
-- [ ] **Step 4: Run to verify it passes**
+- [ ] **步骤 4：运行，确认它通过**
 
-Run: `uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_backend.py -k "snapshot_map or pane_id" -v`
-Expected: PASS
+运行：`uv run pytest --no-cov -p no:cacheprovider test/backends/test_herdr_backend.py -k "snapshot_map or pane_id" -v`
+预期：PASS
 
-- [ ] **Step 5: Commit**
+- [ ] **步骤 5：提交**
 
 ```bash
 git add src/museloop/backends/herdr_backend.py test/backends/test_herdr_backend.py
 git commit -m "feat(herdr): snapshot-backed durable pane_id map"
 ```
 
-### Task 10: Verify no close-replay, then delete obsolete guards
+### 任务 10：确认没有关闭事件重放，然后删除过时守卫
 
-**Files:**
-- Modify: `src/museloop/backends/herdr_backend.py` (remove `_pane_cache`/`_PANE_CACHE_TTL`), `services/herdr_inbox_service.py` (remove label re-mapping + `_label_still_live` if replay is gone)
-- Test: `test/backends/` both suites
+**文件：**
+- 修改：`src/museloop/backends/herdr_backend.py`（移除 `_pane_cache`/`_PANE_CACHE_TTL`）、`services/herdr_inbox_service.py`（若重放消失，移除标签重映射 + `_label_still_live`）
+- 测试：`test/backends/` 两套
 
-- [ ] **Step 1: Live-verify herdr 0.7.5 does NOT replay close history on subscribe**
+- [ ] **步骤 1：实机验证 herdr 0.7.5 订阅时不会重放关闭历史**
 
-In an isolated session: open a pane, close it, then open a fresh socket and `events.subscribe` to `pane.closed`. Observe whether a `pane_closed` for the already-closed pane replays. Record the result in this task. **If ANY replay occurs, STOP — keep `_label_still_live` and mark this task blocked.**
+在独立会话中：打开一个 pane，关闭它，然后新开一条 socket 并 `events.subscribe` 订阅 `pane.closed`。观察已关闭 pane 的 `pane_closed` 是否被重放。把结果记录在本任务里。**如果发生任何重放，停下 —— 保留 `_label_still_live` 并把本任务标记为阻塞。**
 
-- [ ] **Step 2: Remove the TTL cache (only if Step 1 shows no replay)**
+- [ ] **步骤 2：删除 TTL 缓存（仅当步骤 1 显示没有重放）**
 
-Delete `_PANE_CACHE_TTL` (line 115) and `_pane_cache` reads/writes now that `get_pane_id` uses the durable map. Delete the label-based re-mapping block inside `_reconcile` (the "renumbered pane" re-resolution, roughly lines 394-444 in the post-Task-5 file) — stable IDs make renumber-remap dead code. Delete `_label_still_live` and its call sites in the `pane.closed` handler.
+删除 `_PANE_CACHE_TTL`（第 115 行）以及 `get_pane_id` 改用持久映射之后不再需要的 `_pane_cache` 读写。删除 `_reconcile` 内部基于标签的重映射代码块（“renumbered pane” 再解析那一段，在任务 5 之后的文件里大约是第 394-444 行）—— ID 稳定之后，重新编号映射就是死代码。删除 `_label_still_live` 及其在 `pane.closed` 处理里的调用点。
 
-- [ ] **Step 3: Update any tests that asserted the deleted behavior**
+- [ ] **步骤 3：更新任何断言了被删行为的测试**
 
-Remove/adjust tests for `_pane_cache` TTL, label re-mapping, and stale-replay. A `pane.closed` for a genuinely-gone pane must still trigger cleanup — keep that test.
+移除或调整关于 `_pane_cache` TTL、标签重映射与陈旧重放的测试。对一个确实已消失的 pane 触发 `pane.closed` 仍必须触发清理 —— 保留该测试。
 
-- [ ] **Step 4: Run both scoped suites**
+- [ ] **步骤 4：运行两个范围内的测试集**
 
-Run: `uv run pytest --no-cov -p no:cacheprovider -q test/backends/`
-Expected: PASS. Then `grep -n "_pane_cache\|_label_still_live\|_PANE_CACHE_TTL" src/` → no output.
+运行：`uv run pytest --no-cov -p no:cacheprovider -q test/backends/`
+预期：PASS。然后 `grep -n "_pane_cache\|_label_still_live\|_PANE_CACHE_TTL" src/` → 无输出。
 
-- [ ] **Step 5: Manual soak**
+- [ ] **步骤 5：手工浸泡测试**
 
-Open/close sibling tabs repeatedly under a live museloop+herdr session; confirm no live terminal is deleted and no "Terminal not found" spam.
+在活跃的 museloop+herdr 会话下反复开关兄弟标签页；确认没有活跃终端被删除，也没有「Terminal not found」刷屏。
 
-- [ ] **Step 6: Commit**
+- [ ] **步骤 6：提交**
 
 ```bash
 git add src/museloop/backends/herdr_backend.py src/museloop/services/herdr_inbox_service.py test/backends/
@@ -752,52 +754,52 @@ git commit -m "refactor(herdr): delete pane-id cache + stale-replay guards (stab
 
 ---
 
-## Phase 5 — R5: kiro output_matched (DECISION)
+## 阶段 5 —— R5：kiro output_matched（决策）
 
-### Task 11: Decide and record — output_matched vs keep polling
+### 任务 11：做出决策并记录 —— output_matched 还是保留轮询
 
-**Files:**
-- Modify: this plan (record the decision) and possibly `services/herdr_inbox_service.py`
+**文件：**
+- 修改：本计划（记录决策），可能还有 `services/herdr_inbox_service.py`
 
-- [x] **Step 1: Record the decision**
+- [x] **步骤 1：记录决策**
 
-`pane.output_matched` REQUIRES a `pane_id` per subscription. Adding it reintroduces per-pane subscribe + reconnect-on-register churn that Task 3 removed (the second-subscribe reset persists in 0.7.5). Recommendation: **keep the existing `_kiro_supplement_loop` 30s poll** — it is self-contained and does not perturb the broadcast model. Only pursue `output_matched` if kiro permission latency is a measured complaint, and if so, its subscription MUST be folded into the single combined `events.subscribe`, never a second call. Write the chosen option and rationale here; if "keep polling," no code change and this phase closes.
+`pane.output_matched` 要求每次订阅都带一个 `pane_id`。加上它就会重新引入任务 3 已消除的「逐 pane 订阅 + 注册即重连」的折腾（第二次订阅重置的问题在 0.7.5 里依然存在）。建议：**保留现有的 `_kiro_supplement_loop` 30 秒轮询** —— 它自成一体，也不会扰动广播模型。只有在 kiro 权限等待延迟成为被实测到的抱怨时才去追 `output_matched`，而且那时它的订阅必须折进那唯一一次合并的 `events.subscribe` 里，绝不能是第二次调用。把选定的方案和理由写在这里；如果选「保留轮询」，则无需改代码，本阶段收尾。
 
-**DECISION (2026-07-23): Keep polling. No code change.** Confirmed the tension is real: `pane.output_matched` requires a `pane_id` (schema `required:[type,pane_id]`), so it cannot ride the broadcast subscription — adding it would reintroduce exactly the per-pane-subscribe + reconnect-on-register churn R1 (Task 3) removed, since herdr 0.7.5 still resets on a second `events.subscribe` (verified live this session). The `_kiro_supplement_loop` 30s poll is self-contained, backend-agnostic, and doesn't perturb the broadcast model. Not worth trading R1's win for a latency improvement no one has reported. Revisit only if kiro permission-prompt latency becomes a measured complaint. Phase 5 closed.
-
----
-
-## Phase 6 — E: env-survival across restart (CONDITIONAL — gated)
-
-### Task 12: Investigate herdr restart re-spawn behavior
-
-**Files:** none (investigation)
-
-- [x] **Step 1: Determine shell vs agent re-spawn**
-
-Investigated live (2026-07-23) in an isolated `museloop-respawn` session: launched a real `claude` agent in a pane (`agent=claude, agent_status=idle`), stopped and restarted the herdr server, and re-read the pane.
-
-**RESULT: fresh SHELL.** After restart the pane returned as `agent=None, agent_status=unknown` with a bare `❯` prompt and the pre-restart scrollback preserved as static text — claude was NOT resurrected. herdr persists the pane's *topology and scrollback*, not the running process. (Consistent with the earlier finding that create-time `--env` also does not survive a restart — the shell is re-spawned without it.)
-
-- [x] **Step 2: Branch on the result**
-
-Fresh-shell path, but with a scope-reshaping caveat the investigation surfaced:
-
-**DECISION (2026-07-23): Do NOT build env-survival now. Low value under current herdr restart semantics.** Because the agent process itself does not survive a herdr server restart (Step 1), there is no running agent consuming the env after restart — the pane is an inert shell until something re-launches an agent in it, and museloop's reconcile treats an agent-less restored pane as a ghost to clean up anyway. So "re-inject env on restart" would be injecting into a shell nothing is using. The env-survival feature only becomes meaningful if/when herdr gains agent-session resurrection across restart (it does not have it in 0.7.5). Recommendation: revisit ONLY if a future herdr release resurrects agents on restart; at that point museloop would persist the env dict in the terminal's SQLite row (it already stores terminal metadata) and re-inject on the R2 snapshot-reconcile rebuild. No museloop code or herdr feature request warranted today. Phase 6 closed.
+**决策（2026-07-23）：保留轮询，不改代码。** 已确认张力是真实存在的：`pane.output_matched` 需要 `pane_id`（schema `required:[type,pane_id]`），因此它无法搭广播订阅的便车 —— 加上它会重新引入 R1（任务 3）刚刚消除的逐 pane 订阅 + 注册即重连的折腾，因为 herdr 0.7.5 在第二次 `events.subscribe` 时仍会重置（本次会话已实测）。`_kiro_supplement_loop` 的 30 秒轮询自包含、与后端无关，也不会扰动广播模型。不值得为一个人都没报过的延迟改善去牺牲 R1 的成果。只有当 kiro 权限提示的延迟成为被实测到的抱怨时才重新审视。阶段 5 收尾。
 
 ---
 
-## Sequencing
+## 阶段 6 —— E：env 跨重启存活（有条件 —— 需前置调研）
 
-- **Phases 1, 2, 3 are independent** — implement/merge in any order or parallel.
-- **Phase 4 depends on Phase 2** (needs `_fetch_snapshot` / snapshot map). Do it LAST — it deletes battle-tested code; Tasks 9 and 10 are split so "add new path" precedes "delete old path."
-- **Phase 5** is a decision after Phase 1.
-- **Phase 6** is gated on Task 12's investigation.
+### 任务 12：调研 herdr 重启时的重新拉起行为
 
-Recommended merge order: **R1 → R2 → R3** (independent, high-value), then **R4**, then R5/E as decisions land.
+**文件：** 无（调研）
 
-## Test discipline (per CLAUDE.md)
+- [x] **步骤 1：确定是 shell 还是 agent 被重新拉起**
 
-- One `pytest` invocation at a time; serial for scoped runs; never `pkill` a run.
-- Scope every run: `test/backends/` covers both the backend and inbox-service suites here.
-- Steps that change wire/subprocess behavior include a LIVE herdr check — the entire class of past bugs came from tests using fabricated wire shapes that never occur live. Capture real `api snapshot` / `pane.updated` frames as fixtures before writing parsing code.
+已在隔离的 `museloop-respawn` 会话中实地调研（2026-07-23）：在一个 pane 里启动了一个真实的 `claude` agent（`agent=claude, agent_status=idle`），停止并重启 herdr 服务端，然后重新读取该 pane。
+
+**结果：是全新的 SHELL。** 重启后该 pane 以 `agent=None, agent_status=unknown` 返回，带着一个光秃秃的 `❯` 提示符，重启前的回滚历史被保留为静态文本 —— claude 并未被复活。herdr 持久化的是 pane 的*拓扑与回滚历史*，而不是运行中的进程。（这与更早的发现一致：创建时的 `--env` 同样无法跨重启存活 —— shell 被重新拉起时并不带它。）
+
+- [x] **步骤 2：按结果分支**
+
+走新 shell 路径，但带上调研发现的一个会改变范围的注意事项：
+
+**决策（2026-07-23）：现在**不要**构建 env 存活能力。在当前 herdr 重启语义下价值很低。** 由于 agent 进程本身无法跨 herdr 服务端重启存活（步骤 1），重启后并没有运行中的 agent 在消费这些环境变量 —— 该 pane 在有人重新在其中拉起 agent 之前只是一个惰性 shell，而 museloop 的对账本来就会把「没有 agent 的恢复 pane」当作幽灵清理掉。所以「重启时重新注入 env」等于往一个没人用的 shell 里注入。只有当 herdr 将来支持跨重启复活 agent 会话时，env 存活功能才有意义（0.7.5 没有）。建议：只有在未来某个 herdr 版本会在重启时复活 agent 时才重新审视；到那时 museloop 可以把 env 字典持久化在终端的 SQLite 行里（它本来就存了终端元数据），并在 R2 的 snapshot 对账重建时重新注入。今天不需要动 museloop 代码，也不需要提 herdr 功能请求。阶段 6 收尾。
+
+---
+
+## 排序
+
+- **阶段 1、2、3 互相独立** —— 可按任意顺序实现/合并，也可并行。
+- **阶段 4 依赖阶段 2**（需要 `_fetch_snapshot` / snapshot 映射）。最后做 —— 它要删除经过实战检验的代码；任务 9 与任务 10 被拆开，好让「加新路径」排在「删旧路径」之前。
+- **阶段 5** 是阶段 1 之后的一个决策。
+- **阶段 6** 以任务 12 的调研为前置条件。
+
+推荐的合并顺序：**R1 → R2 → R3**（互相独立、价值高），然后 **R4**，接着 R5/E 随决策落地。
+
+## 测试纪律（见 CLAUDE.md）
+
+- 一次只跑一个 `pytest`；范围内运行串行执行；绝不 `pkill` 掉正在跑的测试。
+- 每次运行都要限定范围：这里的 `test/backends/` 覆盖 backend 与 inbox-service 两套。
+- 改变线路/子进程行为的步骤必须包含一次**真实 herdr** 检查 —— 过去那一整类 bug 都源于测试使用了线上根本不会出现的伪造线路结构。在写解析代码之前，先把真实的 `api snapshot` / `pane.updated` 帧采集成固定数据。

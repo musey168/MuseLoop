@@ -1,388 +1,219 @@
-# Traceability: acceptance criteria to units
+# 可追溯性：验收标准到实现单元
 
-**Issue:** [#644](https://github.com/musey168/museloop/issues/644)
-**Status:** Planning record.
-**Revision:** 3, amended 2026-10-21 — AC10 marked **Satisfied** after the #644 redact-and-inject ruling (was Conditional after N1, R5 and R14); AC9's condition made explicit. Amended after the supervisor corrected the test-baseline premise: **CI on `main` at `6c890ca` is GREEN**.
-**Related:** [design.md](design.md), [implementation-boundaries.md](implementation-boundaries.md), [test-strategy.md](test-strategy.md)
+> 本文为上游 issue 归档记录，仅供追溯参考；issue 编号与文件名保持原样。
 
----
-
-## Contents
-
-1. [How to read this table](#how-to-read-this-table)
-2. [Revision 2 re-audit](#revision-2-re-audit)
-3. [Revision 3 re-audit](#revision-3-re-audit)
-4. [The table](#the-table)
-5. [Note 5 rename](#note-5-rename)
-6. [Note 9 the proof boundary](#note-9-the-proof-boundary)
-7. [Note 10 secret scanning after ruling R5](#note-10-secret-scanning-after-ruling-r5)
-8. [Note 11 Obsidian closed versus Obsidian open](#note-11-obsidian-closed-versus-obsidian-open)
-9. [Note 12 seven fields are not representable](#note-12-seven-fields-are-not-representable)
-10. [Criteria satisfied by construction](#criteria-satisfied-by-construction)
-11. [Units with no criterion](#units-with-no-criterion)
-12. [Behavior changes that are not acceptance criteria](#behavior-changes-that-are-not-acceptance-criteria)
+**议题：** [#644](https://github.com/musey168/museloop/issues/644)
+**状态：** 规划记录。
+**修订：** 第 3 版，2026-10-21 修订 —— AC10 在 #644 脱敏并注入裁定后标记为**已满足**（此前在 N1、R5、R14 之后为「有条件」）；AC9 的条件被明确写清。在主管修正测试基线前提后修订：**`main` 上 `6c890ca` 的 CI 是绿的。**
+**相关：** [design.md](design.md)、[implementation-boundaries.md](implementation-boundaries.md)、[test-strategy.md](test-strategy.md)
 
 ---
 
-## How to read this table
+## 目录
 
-- **Satisfying unit** is the unit that makes the criterion true. Where several contribute,
-  the one that closes it is first.
-- **Release one** is `Satisfied`, `Conditional`, `Partial` or `No`. Every `Partial` and the
-  one `Conditional` has an explicit note below stating what is not satisfied and why.
-  Nothing is implied.
-- **`Conditional`** means the criterion's satisfaction depends on a configuration value, and
-  the mark therefore cannot be reduced to one word without hiding something. It is used
-  exactly once, for AC10, and the note says which setting and in which direction. A single
-  `Satisfied` justified only by a default would be the kind of overstatement this table
-  exists to avoid.
-- **Revision 1** records what the previous revision claimed, so the delta is visible rather
-  than quietly corrected.
+1. [如何阅读这张表](#如何阅读这张表)
+2. [第 2 版复审](#第-2-版复审)
+3. [第 3 版复审](#第-3-版复审)
+4. [表格](#表格)
+5. [注 5：重命名](#注-5重命名)
+6. [注 9：证明边界](#注-9证明边界)
+7. [注 10：裁定 R5 之后的密钥扫描](#注-10裁定-r5-之后的密钥扫描)
+8. [注 11：Obsidian 关闭与 Obsidian 打开](#注-11obsidian-关闭与-obsidian-打开)
+9. [注 12：七个字段无法表示](#注-12七个字段无法表示)
+10. [天然满足的标准](#天然满足的标准)
+11. [没有对应标准的单元](#没有对应标准的单元)
+12. [不属于验收标准的行为变更](#不属于验收标准的行为变更)
 
-## Revision 2 re-audit
+---
 
-The review praised the three declared-Partial notes and asked for the same standard applied
-to the ten claimed-Satisfied. Doing that changed two marks and confirmed eight.
+## 如何阅读这张表
 
-| AC | Revision 1 | Revision 2 | Why it changed |
+- **满足单元**是指让该标准成立的那个单元。多个单元都有贡献时，把真正收口的那个排在前面。
+- **首个发布版本**的取值是**已满足**、**有条件**、**部分**或**否**。每一个**部分**以及那唯一一个**有条件**都在下方有明确注记，写清哪部分没满足、为什么。没有任何暗示。
+- **有条件**意味着该标准是否满足取决于某个配置取值，因此这个标记如果压缩成一个词就会藏掉一些东西。它只用过一次，就是 AC10，而注记会写明是哪个设置、朝哪个方向。一个仅仅因为默认值而被判为**已满足**的标记，正是这张表存在的意义所要避免的那种过度声称。
+- **第 1 版**记录上一版声称了什么，好让差异可见，而不是被悄悄改掉。
+
+## 第 2 版复审
+
+评审称赞了三条声明为部分的注记，并要求对十条声称已满足的适用同样的标准。这样做改了两个标记，确认了八个。
+
+| AC | 第 1 版 | 第 2 版 | 为什么变 |
 | --- | --- | --- | --- |
-| 3 | Satisfied | **Satisfied**, but it was **not true as designed** | F2: `_parse_wiki_file` returns `None` without a `## <ISO8601Z>` heading and both readbacks drop falsy results, so an ordinary note ranked and then vanished. Now satisfied by U6's vault `Memory` builder |
-| 4 | Satisfied | **Satisfied**, same caveat | Same root cause: no `Memory` object, no source fields to report |
-| 9 | Satisfied | **Satisfied, with a named proof boundary** | F5/D2: the byte-equality proof was unconstructable, because `MemoryRelationshipModel.id` is a service-minted `uuid4`. The proof is now a two-group comparison, and the boundary is stated rather than filtered away |
-| 10 | Satisfied | **Partial** | Re-audit finding: of the seven protection families the criterion lists, **secret scanning is applied on the write and export paths only**, deliberately not on read or index. That is a defensible design decision, but claiming the criterion fully satisfied overstates it |
-| 13 | Satisfied | **Satisfied**, corpus corrected | F4/D1: the fixture corpus was all-ASCII-safe, so it would have passed while the design's `safe_join_under_base` choice rejected any vault with a folder named `museloop Design`. The corpus now carries spaces, apostrophes, commas, parentheses and non-ASCII names |
-| 1, 2, 6, 7, 8, 11, 12, 5 | unchanged | unchanged | Confirmed on re-audit; 5, 11 and 12 remain Partial for the reasons already stated |
+| 3 | 已满足 | **已满足，但按设计并不成立** | F2：`_parse_wiki_file` 在没有 `## <ISO8601Z>` 标题时返回 `None`，而两处回读都丢弃假值，于是普通笔记被排进名次后又凭空消失。现在由 U6 的 vault `Memory` 构建器满足 |
+| 4 | 已满足 | **已满足，同样的注意点** | 同一个根因：没有 `Memory` 对象，也就没有可报告的来源字段 |
+| 9 | 已满足 | **已满足，并给出一条具名的证明边界** | F5/D2：字节相等的证明无法构造，因为 `MemoryRelationshipModel.id` 是服务方铸出的 `uuid4`。现在证明改为两组比较，边界被写明而不是被过滤掉 |
+| 10 | 已满足 | **部分** | 复审发现：该标准列出的七个防护家族中，**密钥扫描只作用于写入与导出路径**，刻意不作用于读取或索引。这是一个站得住脚的设计决策，但声称该标准被完全满足就是夸大 |
+| 13 | 已满足 | **已满足，语料已修正** | F4/D1：固定语料原本全是 ASCII 安全的，所以它会一路通过，而设计里的 `safe_join_under_base` 选择其实会拒绝任何含名为 `museloop Design` 目录的 vault。现在语料带上了空格、撇号、逗号、括号和非 ASCII 名字 |
+| 1、2、6、7、8、11、12、5 | 未变 | 未变 | 复审中确认；5、11、12 因已陈述过的理由仍是部分 |
 
-## Revision 3 re-audit
+## 第 3 版复审
 
-Two criteria were affected by the revision-2 review and its rulings. One mark changes.
+两条标准受第 2 版评审及其裁定影响。一个标记发生变化。
 
-| AC | Rev 2 | Rev 3 | Why |
+| AC | 第 2 版 | 第 3 版 | 为什么 |
 | --- | --- | --- | --- |
-| 10 | **Partial** | **Conditional** | Both halves of the revision-2 Partial are closed: R5 moves the secret gate to index time, so secret scanning now *applies* at the vault boundary rather than only on write and export; and N1 is fixed, which matters more than it looks, because revision 2's stated mitigation was "at `inject: false`, never reaches an agent's prompt automatically" and `promotion_service` was the path that made that claim **false**, durably, into a system prompt. But R14 keeps `secret_gate: "warn"` available, and a mapping set that way reintroduces exactly the exposure the criterion describes — so the mark is `Conditional`, not `Satisfied`. Marking it Satisfied on the strength of the default alone would be the overstatement revision 2 was corrected for |
-| 9 | Satisfied, boundary named | **Satisfied, boundary named AND enforced** | Ruling R6 adopts the semantic reading and endorses the refusal to bypass FR-2.1, on the condition that the completeness check is a **hard test failure** for an unclassified column. That condition is now explicit in ADR-006 and test-strategy |
-| 3, 4 | Satisfied | Satisfied | Unchanged in mark, but N1 and N3 show the *reason* they hold is now enforced statically rather than by an enumeration |
+| 10 | **部分** | **有条件** | 第 2 版部分的两半都已关闭：R5 把密钥闸门移到索引期，因此密钥扫描现在**在** vault 边界**生效**而不只是在写入与导出时生效；N1 也被修好了，而这一点比看上去更重要，因为第 2 版声明的缓解手段是「在 `inject: false` 时，绝不会自动抵达 agent 的提示词」，而 `promotion_service` 正是让这句话**变成假的**那条路径，并且是持久地变成假的 —— 写进了一个系统提示词。但 R14 保留了 `secret_gate: "warn"` 这个选项，而这样设置的映射会重新引入该标准所描述的暴露 —— 所以标记是**有条件**，不是**已满足**。仅凭默认值就标为已满足，会是第 2 版被修正掉的那种夸大 |
+| 9 | 已满足，边界已具名 | **已满足，边界已具名且被强制** | 裁定 R6 采纳了语义解读，并认可拒绝绕过 FR-2.1 的做法，条件是这个完整性检查必须是**未分类列的硬测试失败**。该条件现在在 ADR-006 与 test-strategy 中都是明确的 |
+| 3、4 | 已满足 | 已满足 | 标记未变，但 N1 与 N3 表明它们成立的理由现在由静态检查保证，而不是靠一份枚举 |
 
-**Ten Satisfied, three Partial.** AC5, AC11 and AC12 remain Partial for the reasons already
-stated; none of the three was affected by this round.
+**十条已满足，三条部分。** AC5、AC11 与 AC12 因已陈述过的理由仍是部分；这三条都没有被本轮影响。
 
-## The table
+## 表格
 
-| # | Acceptance criterion | Satisfying unit | Revision 1 | Release one | Evidence |
+| # | 验收标准 | 满足单元 | 第 1 版 | 首个发布版本 | 证据 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Vault access is opt-in and confined to a configured root with explicit include/exclude rules | **U1**; U4 | Satisfied | **Satisfied** | `test_config_validation.py`, `test_scan_exclusions.py` |
-| 2 | Folder-to-scope mappings are explicit; private and short-lived scopes are not silently written to a broadly shared or synced folder | **U1**; U8 | Satisfied | **Satisfied** | `test_config_validation.py` — overlap, duplicate `(scope, scope_id)`, `federated`, `session`, and a `managed_folder` outside a writable mapping all fail load |
-| 3 | Existing allowed vault notes participate in `memory_recall` through a derived, ranked index | **U6** (the `Memory` builder); U5; U5's F9 guards | Satisfied *but unreachable* | **Satisfied** | `test_vault_memory_builder.py` is load-bearing; then `test_recall_source_fields.py`, `test_recall_scope_isolation.py`, `test_native_maintenance_guards.py` |
-| 4 | Recall results identify the vault source, note path, mapped scope, and index freshness | **U6**; U2 | Satisfied *but unreachable* | **Satisfied** | `test_recall_source_fields.py` — all four fields, `source_path` vault-relative, `stale` on touch |
-| 5 | External create, edit, rename, and delete operations are reflected after a bounded, observable reconciliation step | **U5**; U11 | Partial | **Partial** — [note 5](#note-5-rename) | `test_reconcile.py`, `test_rename_detection.py` |
-| 6 | Resolvable wikilinks appear as graph relationships, with malformed or ambiguous links reported rather than silently misresolved | **U3**; U5; U9 | Satisfied | **Satisfied** | `test_links.py`, `test_findings_table_covered.py`, `test_memory_provider_vault.py` |
-| 7 | `memory_store` creates and updates normal Markdown notes only in the managed folder | **U8** | Satisfied | **Satisfied** | `test_managed_write.py`, including a crafted traversal key |
-| 8 | Normal memory operations never modify an unmanaged vault note | **U8**; U4 and U6 by construction | Satisfied | **Satisfied** | `test_unmanaged_never_written.py`, `test_forget_contract.py` |
-| 9 | museloop's derived SQLite/BM25/graph state can be deleted and deterministically rebuilt from the vault | **U5**; U2 | Satisfied (proof unconstructable) | **Satisfied, with a proof boundary** — [note 9](#note-9-the-proof-boundary) | `test_rebuild_determinism.py`, three assertions, two column groups |
-| 10 | Existing scope, authorization, secret scanning, path traversal, symlink, audit, and concurrent-write protections apply at the vault boundary | **Cross-cutting**: U3/U4 for secrets, U4, U6, U7, U8; U5 for audit and the four maintenance guards | Partial (rev 2), Conditional (rev 3) | **Satisfied** (2026-10-21) — `reject` quarantines at reconcile; `warn` indexes but every model-bound read is redacted at `load_candidate`, raw bytes pass only through per-finding `museloop.secret_ok` acceptances, which status reports. [note 10](#note-10-secret-scanning-after-ruling-r5) | `test_secret_gate_redact_and_inject.py` (twelve-pattern redaction on recall and injection, acceptance pass/fail shapes, status, structural chokepoint guard), `test_scan_symlinks.py`, `test_recall_scope_isolation.py`, `test_managed_write.py`, `test_concurrent_edits.py`, `test_reconcile.py`, `test_curator_recall_gate.py`, `test_native_maintenance_guards.py`, `test_secret_gate_index_time.py`, `test_promotion_service_native_only.py`, plus twenty teeth tests |
-| 11 | The workflow operates while the Obsidian application is closed | **Structural**, asserted by U11 | Partial | **Partial** — [note 11](#note-11-obsidian-closed-versus-obsidian-open) | `test_obsidian_closed.py` |
-| 12 | An explicit migration can move selected native museloop memory into the managed folder, preserving representable metadata and reporting lossy fields | **U10** | Partial | **Partial** — [note 12](#note-12-seven-fields-are-not-representable) | `test_migrate_lossy.py` |
-| 13 | Focused tests cover malformed YAML, duplicate note names, excluded paths, dangling links, symlinks, partial files, concurrent edits, and rebuilds | **U3, U4, U5, U8** through the fixture vault | Satisfied (unrepresentative corpus) | **Satisfied** | Eight named conditions, each with a fixture case and an asserting test; corpus now carries real-world names |
+| 1 | vault 访问是显式选择的，并被限制在一个配置好的根目录内，带明确的包含/排除规则 | **U1**；U4 | 已满足 | **已满足** | `test_config_validation.py`、`test_scan_exclusions.py` |
+| 2 | 文件夹到 scope 的映射是显式的；私密与短生命周期 scope 不会被静默写入被广泛共享或同步的目录 | **U1**；U8 | 已满足 | **已满足** | `test_config_validation.py` —— 重叠、重复的 `(scope, scope_id)`、`federated`、`session`，以及位于可写映射之外的 `managed_folder`，都会加载失败 |
+| 3 | 既有且允许的 vault 笔记通过一个派生出来的、带排序的索引参与 `memory_recall` | **U6**（`Memory` 构建器）；U5；U5 的 F9 守卫 | 已满足 *但无法抵达* | **已满足** | `test_vault_memory_builder.py` 是承重的；然后是 `test_recall_source_fields.py`、`test_recall_scope_isolation.py`、`test_native_maintenance_guards.py` |
+| 4 | 召回结果标明 vault 来源、笔记路径、映射后的 scope 与索引新鲜度 | **U6**；U2 | 已满足 *但无法抵达* | **已满足** | `test_recall_source_fields.py` —— 四个字段齐全，`source_path` 为相对 vault 的路径，触碰后为 `stale` |
+| 5 | 外部的创建、编辑、重命名与删除操作，在一次有界且可观测的对账步骤之后被反映出来 | **U5**；U11 | 部分 | **部分** —— [注 5](#注-5重命名) | `test_reconcile.py`、`test_rename_detection.py` |
+| 6 | 可解析的 wiki 链接以图关系的形式出现，格式错误或有歧义的链接被报告而不是被悄悄误解析 | **U3**；U5；U9 | 已满足 | **已满足** | `test_links.py`、`test_findings_table_covered.py`、`test_memory_provider_vault.py` |
+| 7 | `memory_store` 只在受管目录里创建与更新普通 Markdown 笔记 | **U8** | 已满足 | **已满足** | `test_managed_write.py`，含一个构造出来的穿越 key |
+| 8 | 普通记忆操作绝不修改未受管的 vault 笔记 | **U8**；U4 与 U6 按构造 | 已满足 | **已满足** | `test_unmanaged_never_written.py`、`test_forget_contract.py` |
+| 9 | museloop 派生出的 SQLite/BM25/图状态可以被删除，并从 vault 确定性地重建 | **U5**；U2 | 已满足（证明无法构造） | **已满足，但有证明边界** —— [注 9](#注-9证明边界) | `test_rebuild_determinism.py`，三条断言，两组列 |
+| 10 | 既有的 scope、授权、密钥扫描、路径穿越、符号链接、审计与并发写防护在 vault 边界上生效 | **横切**：密钥由 U3/U4，覆盖范围由 U4、U6、U7、U8，审计与四个维护守卫由 U5 | 部分（第 2 版）、有条件（第 3 版） | **已满足**（2026-10-21）—— `reject` 在 reconcile 时隔离；`warn` 照常索引，但每一次面向模型的读取都在 `load_candidate` 处被脱敏，原始字节只有通过按发现项的 `museloop.secret_ok` 豁免才能放行，而 status 会报告这些豁免。[注 10](#注-10裁定-r5-之后的密钥扫描) | `test_secret_gate_redact_and_inject.py`（召回与注入上的十二模式脱敏、豁免通过/失败的形态、status、结构性收口点守卫）、`test_scan_symlinks.py`、`test_recall_scope_isolation.py`、`test_managed_write.py`、`test_concurrent_edits.py`、`test_reconcile.py`、`test_curator_recall_gate.py`、`test_native_maintenance_guards.py`、`test_secret_gate_index_time.py`、`test_promotion_service_native_only.py`，外加二十个「有牙齿」的测试 |
+| 11 | 工作流在 Obsidian 应用关闭的情况下也能运行 | **结构性**，由 U11 断言 | 部分 | **部分** —— [注 11](#注-11obsidian-关闭与-obsidian-打开) | `test_obsidian_closed.py` |
+| 12 | 一次显式迁移可以把选定的原生 museloop 记忆移入受管目录，保留可表示的元数据并报告有损字段 | **U10** | 部分 | **部分** —— [注 12](#注-12七个字段无法表示) | `test_migrate_lossy.py` |
+| 13 | 有针对性的测试覆盖格式错误的 YAML、重名笔记、被排除的路径、悬空链接、符号链接、不完整的文件、并发编辑与重建 | **U3、U4、U5、U8**，通过固定 vault | 已满足（语料不具代表性） | **已满足** | 八个具名条件，各有一个固定用例和一个断言用的测试；语料现在带有真实世界的名字 |
 
-**Nine Satisfied, one Conditional, three Partial.** Revision 1 claimed ten Satisfied while
-two of them were unreachable as designed and one protection family was overstated. Revision
-3 fixes those causes — the vault `Memory` builder (AC3, AC4), the index-time secret gate and
-the `promotion_service` predicate (AC10) — and then declines to claim the tenth outright,
-because AC10's satisfaction now depends on a setting. That is the same standard applied when
-AC10 was self-downgraded in revision 2: a mark that needs a footnote to be true should not be
-a bare `Satisfied`.
+**九条已满足，一条有条件，三条部分。** 第 1 版声称十条已满足，而其中两条按设计其实无法抵达、一族防护被夸大。第 3 版修掉了这些成因 —— vault 的 `Memory` 构建器（AC3、AC4）、索引期密钥闸门与 `promotion_service` 谓词（AC10）—— 随后拒绝直接声称第十条，因为 AC10 是否满足现在取决于一个设置。这与第 2 版中 AC10 自我降级时适用的是同一个标准：一个需要脚注才能成立的标记，不该是一个光秃秃的**已满足**。
 
-## Note 5 rename
+## 注 5：重命名
 
-`reconcile` reflects create, edit and delete completely. Rename splits four ways; two are
-satisfied and two are reported rather than resolved.
+`reconcile` 完整地反映了创建、编辑与删除。重命名则分成四种情形；两种已满足，两种被报告而不是被解决。
 
-| Rename case | Release one |
+| 重命名情形 | 首个发布版本 |
 | --- | --- |
-| Note carries `museloop.key`, renamed or moved within its mapping | **Fully satisfied.** Identity does not involve the path, so the row, access counters and typed edges survive |
-| No `museloop.key`, pure rename with unchanged content | **Satisfied** by content-hash alias absorption; the former path is recorded in `vault_note_alias` |
-| No `museloop.key`, renamed **and** edited in the same reconcile window | **Not satisfied.** The hash cannot match, so no rename is inferred. Reported as delete-plus-create with `rename_with_edit_unresolved` (warn); the `museloop_key` changes and `origin="vault"` edges are dropped and re-derived from current body links |
-| Two notes with byte-identical content, one renamed | **Not satisfied.** Ambiguous; reported as `rename_ambiguous` (warn); all treated as new |
+| 笔记带有 `museloop.key`，在其映射内被改名或移动 | **完全满足。** 身份不涉及路径，因此那一行、访问计数与带类型的边都能保留 |
+| 没有 `museloop.key`，纯改名且内容未变 | **已满足**，靠内容哈希别名吸收实现；旧路径被记录在 `vault_note_alias` 里 |
+| 没有 `museloop.key`，在同一个 reconcile 窗口内**既改名又被编辑** | **不满足。** 哈希对不上，因此推断不出重命名。被报告为「删除加创建」并带 `rename_with_edit_unresolved`（warn）；`museloop_key` 发生变化，`origin="vault"` 的边被丢弃并从当前正文的链接重新派生 |
+| 两条内容逐字节相同的笔记，其中一条被改名 | **不满足。** 有歧义；被报告为 `rename_ambiguous`（warn）；全部当作新笔记处理 |
 
-Why it is not closed: the only fixes are writing `museloop.key` into an unmanaged note (forbidden
-by AC8 and the non-goal) or content-similarity matching (which reintroduces exactly the
-guessing AC6 forbids). See
-[adr-006-identity-and-change-detection.md](adr-006-identity-and-change-detection.md),
-rejected alternatives B and D.
+为什么它没被关闭：唯一的修法是往未受管笔记里写 `museloop.key`（AC8 与那条非目标都禁止），或者做内容相似度匹配（那恰好重新引入了 AC6 禁止的猜测）。见
+[adr-006-identity-and-change-detection.md](adr-006-identity-and-change-detection.md)，
+被否决的替代方案 B 与 D。
 
-The documented remedy is for the human to add `museloop.key` in Obsidian, and
-`museloop memory vault status` reports how many indexed notes lack one, so the exposure is
-measurable. `museloop memory vault adopt` is the release-two candidate.
+文档给出的补救办法是由人在 Obsidian 里加上 `museloop.key`，而 `museloop memory vault status` 会报告有多少已索引笔记缺这个键，因此暴露程度是可度量的。`museloop memory vault adopt` 是第二个发布版本的候选方案。
 
-**Revision 2 addition.** One thing that would have silently *worsened* this note is now
-fixed: revision 1's path-derived keys relied on `_sanitize_key`'s 60-character truncation,
-so two long-titled notes in one nested folder collided and both quarantined — a
-false-collision that looks like a rename failure. The mapping-relative digest suffix
-removes it (F14).
+**第 2 版补充。** 一件本来会悄悄**恶化**这条注记的事现在修好了：第 1 版基于路径派生的键依赖 `_sanitize_key` 的 60 字符截断，于是同一个嵌套目录里两条长标题笔记会相撞并双双被隔离 —— 那是一次看起来像重命名失败的误撞。相对映射的摘要后缀消除了它（F14）。
 
-## Note 9 the proof boundary
+## 注 9：证明边界
 
-Rebuild determinism holds for everything this design controls, and the proof says exactly
-which columns those are.
+重建确定性对本设计所控制的一切都成立，而证明恰好说明了哪些列属于这一部分。
 
-**Byte-deterministic**, because every identifier is a digest and every timestamp comes from
-the file, the frontmatter or one captured run-start: `vault_note`'s identity and content
-columns, `vault_finding`'s content columns, `vault_note_alias` apart from `created_at`,
-vault `memory_metadata` rows including `id`, and `memory_relationships`' endpoints, type,
-origin, status, confidence, rank, attributes and `source_updated_at`.
+**逐字节确定**，因为每个标识符都是摘要、每个时间戳都来自文件、frontmatter 或一次抓取的运行起点：`vault_note` 的身份列与内容列、`vault_finding` 的内容列、`vault_note_alias` 除 `created_at` 外的部分、vault 的 `memory_metadata` 行（含 `id`），以及 `memory_relationships` 的端点、类型、来源、状态、置信度、排名、属性与 `source_updated_at`。
 
-**Not byte-deterministic, compared structurally instead:** `vault_note.last_reconciled_at`,
-`vault_finding.id`/`reconcile_run_id`/`created_at`, `vault_note_alias.created_at`, and
-`memory_relationships.id`/`created_at`/`updated_at`.
+**不是逐字节确定的，改用结构化比较：** `vault_note.last_reconciled_at`、`vault_finding.id`/`reconcile_run_id`/`created_at`、`vault_note_alias.created_at`，以及 `memory_relationships.id`/`created_at`/`updated_at`。
 
-The relationship columns are the substantive part of the boundary.
-`MemoryRelationshipModel.id` defaults to `str(uuid.uuid4())`, and edges must be written
-through `MemoryRelationshipService` because of its documented single-boundary invariant
-(FR-2.1). Minting a deterministic id would mean bypassing endpoint resolution, scope checks,
-taxonomy validation, dedup and audit emission to satisfy a test. That trade was rejected;
-see [adr-006-identity-and-change-detection.md](adr-006-identity-and-change-detection.md)
-alternative F.
+关系相关的列是这条边界的实质部分。
+`MemoryRelationshipModel.id` 默认是 `str(uuid.uuid4())`，而边必须通过 `MemoryRelationshipService` 写入，因为它有文档化的单边界不变式（FR-2.1）。铸一个确定性 id 意味着为了满足一个测试而绕过端点解析、scope 检查、分类法校验、去重与审计输出。这个取舍被否决；见 [adr-006-identity-and-change-detection.md](adr-006-identity-and-change-detection.md) 的替代方案 F。
 
-**Under a strict reading — "every column of every derived row is byte-identical across two
-rebuilds" — this criterion is Partial, not Satisfied.** Under the reading that matches the
-criterion's stated purpose — derived state can be deleted and rebuilt from the vault with no
-semantic drift and no residue — it is Satisfied. This document takes the second reading and
-states the first so a reviewer can disagree with the interpretation rather than discover it.
+**按一种严格的解读 —— 「每一派生行的每一列在两次重建之间逐字节相同」—— 该标准是**部分**而不是**已满足**。** 按一种契合该标准既定目的的解读 —— 派生状态可以被删除并从 vault 重建，且无语义漂移、无残留 —— 它是**已满足**。本文档采用第二种解读，并把第一种写明，好让评审者可以对这个解读提出异议，而不是自己发现它。
 
-Revision 1's "the canonical dump excludes nothing" made the proof unpassable and, worse,
-made column-filtering the only available repair — which is how a determinism test becomes
-vacuous. The two-group split with the every-column-in-exactly-one-group completeness
-assertion is what keeps it both passable and meaningful.
+第 1 版那句「规范导出不排除任何东西」让证明无法通过，而且更糟的是，让「按列过滤」成了唯一可用的补救 —— 这正是确定性测试变成空转的方式。两组划分加上「每一列恰好属于一组」的完整性断言，才让它既可通过又有意义。
 
-**Ruling R6 adopts this reading and attaches one hard condition: the completeness check must
-be a TEST FAILURE for an unclassified column, never a warning.** Without that, the split
-degrades back into revision 1's filtering problem by a slower route — a future author adds a
-column, leaves it unclassified, sees a passing suite, and the comparison quietly shrinks.
-The assertion therefore reads the live schema with `PRAGMA table_info` on all four tables
-and asserts **set equality** against the union of the two declared groups; a column in the
-schema and in neither group fails, and so does a declared column that no longer exists. The
-ruling also explicitly endorses the refusal to bypass `MemoryRelationshipService`'s FR-2.1
-single-boundary invariant, so that trade is closed and not to be revisited.
+**裁定 R6 采纳这一解读，并附加一条硬条件：完整性检查必须是未分类列的测试失败，绝不能只是一条警告。** 否则，这个划分就会以一条更慢的路径退回第 1 版的过滤问题 —— 未来的作者新增一列、不给它分类、看到测试套件通过，于是比较范围悄悄缩小。因此这条断言用 `PRAGMA table_info` 读取四张表的实时 schema，并断言它与两个声明组的并集**集合相等**；在 schema 里却不属于任何一组的列会失败，一个已声明却不再存在的列同样会失败。该裁定还明确认可了拒绝绕过 `MemoryRelationshipService` 的 FR-2.1 单边界不变式，因此这个取舍已经关闭，不再重开。
 
-## Note 10 secret scanning after ruling R5
+## 注 10：裁定 R5 之后的密钥扫描
 
-Revision 2 marked this Partial because secret scanning ran only on the write and export
-paths. Ruling R5 moved it to index time, and N1 closed a second hole that made revision 2's
-stated mitigation false. Both halves are closed — and the mark is **Conditional** rather
-than Satisfied, because ruling R14 keeps `secret_gate: "warn"` available and a mapping set
-that way reintroduces the exposure the criterion describes.
+第 2 版把它标为部分，因为密钥扫描当时只跑在写入与导出路径上。裁定 R5 把它移到了索引期，N1 又关掉了第二个使第 2 版声明的缓解手段变假的漏洞。两半都关闭了 —— 但标记是 **有条件** 而不是**已满足**，因为裁定 R14 保留了 `secret_gate: "warn"` 这个选项，而这样设置的映射会重新引入该标准所描述的暴露。
 
-**The mark in one line:** Satisfied under the shipped default `secret_gate: "reject"`;
-Partial under an operator-elected `"warn"`.
+**一句话说清这个标记：** 在随包发布的默认 `secret_gate: "reject"` 下是**已满足**；在运维人员主动选择的 `"warn"` 下是**部分**。
 
-**Said plainly: an operator who sets `secret_gate: "warn"` accepts the exposure this
-criterion describes, knowingly.** They must write it into a specific mapping — there is no
-global switch and no way to reach it by omission, since an absent value resolves to
-`reject` — the `secret_detected` finding is still reported for every match, and
-`museloop memory vault status` names the mapping for as long as the setting holds. That is what
-makes it an informed election rather than a hole. It does not make the criterion
-unconditionally satisfied, which is why the mark is `Conditional` and not `Satisfied`.
+**直白地说：把 `secret_gate: "warn"` 设上，等于运维人员知情地接受了该标准所描述的暴露。** 他们必须把它写进某个具体映射 —— 没有全局开关，也无法靠省略抵达它，因为缺失的值会解析为 `reject` —— `secret_detected` 发现项仍会为每一处匹配而报告，而 `museloop memory vault status` 会在该设置持续存在期间一直点名那个映射。这正是它成为一次知情选择而非一个漏洞的原因。它并不能让该标准无条件满足，所以标记是**有条件**而不是**已满足**。
 
-All seven protection families the criterion names now apply at the vault boundary:
+该标准点名的全部七个防护家族现在都在 vault 边界生效：
 
-| Family | How it applies |
+| 家族 | 如何生效 |
 | --- | --- |
-| Scope | Non-overlapping mappings give a note exactly one scope; alias-aware binding keeps `(scope, scope_id)` resolution stable; cross-scope edges dropped |
-| Authorization | `scope_write_allowed(caller_scope, scope)` runs unchanged on the vault write path |
-| **Secret scanning** | **Now at index time** (R5): `scan_for_secrets` runs during reconcile; `secret_gate: "reject"` (default) quarantines with a `secret_detected` finding, `"warn"` indexes and reports. Still enforced on the write path and on export |
-| Path traversal | `os.path.realpath` plus a single positive `startswith(root + os.sep)` inline beside every filesystem sink; `safe_join_under_base` on the write path; **and `promotion_service` no longer reads a vault `file_path` unconfined** (N1) |
-| Symlink | Any symlinked component below the root refuses the note; hardlinks refused too |
-| Audit | Three whitelisted events; findings and audit fields content-free |
-| Concurrent write | `locked_atomic_rewrite` plus a `content_sha256` conflict check inside the lock |
+| 作用域（scope） | 互不重叠的映射让一条笔记恰好有一个 scope；别名感知的绑定让 `(scope, scope_id)` 的解析保持稳定；跨 scope 的边被丢弃 |
+| 授权 | `scope_write_allowed(caller_scope, scope)` 在 vault 写入路径上原样运行 |
+| **密钥扫描** | **现在在索引期**（R5）：`scan_for_secrets` 在 reconcile 期间运行；`secret_gate: "reject"`（默认）会隔离并产生 `secret_detected` 发现项，`"warn"` 则索引并报告。写入路径与导出上仍然强制 |
+| 路径穿越 | `os.path.realpath` 加上紧贴每个文件系统落地点内联施加的一个正向 `startswith(root + os.sep)`；写入路径上的 `safe_join_under_base`；**以及 `promotion_service` 不再无约束地读取 vault 的 `file_path`**（N1） |
+| 符号链接 | 根目录之下任何被符号链接的组件都会让该笔记被拒绝；硬链接同样被拒绝 |
+| 审计 | 三个白名单事件；发现项与审计字段都不含内容 |
+| 并发写 | `locked_atomic_rewrite` 加上锁内的 `content_sha256` 冲突检查 |
 
-**Why N1 mattered to this mark specifically.** Revision 2's Partial was softened by the
-claim that a secret-bearing note "at `inject: false`, never reaches an agent's prompt
-automatically". `promotion_service.plan()` was precisely the path that broke that guarantee:
-it read the note's `file_path` with no confinement and promoted the content into a profile's
-learned-patterns section — a **persistent system prompt on disk**, durable across sessions
-and entirely outside the injection policy. So the mitigation was not merely incomplete, it
-was false. With the `source_kind = 'native'` predicate in place it is true as written.
+**为什么 N1 对这个标记特别重要。** 第 2 版的部分被一句声明软化了：含密钥的笔记「在 `inject: false` 时，绝不会自动抵达 agent 的提示词」。`promotion_service.plan()` 恰恰是打破该保证的那条路径：它无约束地读取笔记的 `file_path`，并把内容提升到一个配置档（profile）的 learned-patterns 段落 —— 也就是磁盘上的一个**持久系统提示词**，跨会话持久，而且完全在注入策略之外。所以那个缓解手段不只是不完整，它是假的。有了 `source_kind = 'native'` 谓词之后，它才如文字所写成立。
 
-**Two residuals, named rather than hidden.** Neither is a gap in whether the protection
-applies; both bound its coverage.
+**两处残留，点名而不是藏起来。** 它们都不是「防护是否生效」上的缺口；两者界定的是覆盖范围。
 
-1. **The gate is a heuristic deny-list.** One of its twelve patterns (six when this was written) is
-   `(?i)(?:password|passwd|secret|pwd)\s*[:=]\s*\S{6,}`, which matches ordinary vault
-   prose — a runbook quoting `password: hunter2` as an example, a design note about
-   credential handling. Under `reject` such a note becomes unrecallable. `secret_gate:
-   "warn"` exists as the documented per-mapping election for an operator who knows their
-   corpus, with `reject` as the shipped default so the safe posture needs no configuration.
-   **The mode is settled by ruling R14**: same key, same two values, `reject` default, and
-   the finding reported in either mode so the election changes what is indexed and never what
-   the operator is told.
-2. **The gate is reconcile-time.** A secret added to an already-indexed note is exposed
-   until the next reconcile. This follows directly from the no-continuous-watching non-goal
-   and is surfaced through `index_freshness`; a criterion cannot demand continuous
-   enforcement while a non-goal forbids continuous watching.
+1. **这道闸门是一份启发式拒绝清单。** 它的十二个模式（写下这段时是六个）之一是
+   `(?i)(?:password|passwd|secret|pwd)\s*[:=]\s*\S{6,}`，它会匹配普通的 vault 散文 —— 一份把 `password: hunter2` 当示例引用的运行手册、一份关于凭据处理的设计笔记。在 `reject` 下，这样一条笔记变得不可召回。`secret_gate: "warn"` 就是为那些了解自己语料库的运维人员提供的、有文档说明的逐 mapping 选择，而 `reject` 是随包发布的默认值，因此安全姿态无需任何配置。
+   **该模式由裁定 R14 敲定**：同一个键、同两个取值、`reject` 为默认，并且两种模式下都会报告发现项，因此这个选择改变的是「什么被索引」，而绝不是「运维人员被告知了什么」。
+2. **这道闸门是 reconcile 期的。** 后加到一条已索引笔记里的密钥，在下一次 reconcile 之前都处于暴露状态。这直接源于「不做持续监听」这条非目标，并通过 `index_freshness` 暴露出来；一条非目标既然禁止持续监听，标准就不可能同时要求持续强制。
 
-### Why `warn` makes this Conditional rather than simply Satisfied
+### 为什么 `warn` 让这一条是有条件而不是简单的已满足
 
-Under `secret_gate: "warn"` a secret-bearing note is indexed and recallable by deliberate
-query. There is a respectable argument that this is an **operator-elected relaxation**, not a
-gap — the same way `memory.enabled = false` is not a gap in the memory subsystem — and that
-the mark should therefore be Satisfied on the strength of the control existing and the
-default being safe. Two further points support it: the finding is reported in **both** modes,
-so the operator is never uninformed; and `warn` already ships on the **write** path today,
-so index-time `warn` introduces no property the shipped code lacks.
+在 `secret_gate: "warn"` 下，含密钥的笔记会被索引，并可被刻意的查询召回。有一个体面的论证认为这属于**运维人员主动选择的放宽**，而不是缺口 —— 就像 `memory.enabled = false` 不是记忆子系统的缺口一样 —— 因此该标记应当凭「控制存在且默认安全」判为已满足。另有两点支持它：发现项在**两种**模式下都会被报告，因此运维人员不会不知情；而 `warn` 今天在**写入**路径上就已经随包发布，所以索引期的 `warn` 并没有引入随包代码所不具备的任何性质。
 
-That argument is recorded because it is reasonable, and it is **not** the one this table
-follows. The criterion asks whether the protections *apply at the vault boundary*. Under
-`warn` the scanning applies and the reporting applies, but the enforcement does not — a note
-the gate identified as credential-shaped becomes part of the recall corpus. Reducing that to
-a bare `Satisfied` would require the reader to already know about a setting the word does not
-mention, which is precisely the overstatement revision 2 was corrected for. `Conditional`
-costs one extra word and carries the whole truth.
+这个论证被记录下来是因为它有道理，而**它并不是**这张表所遵循的那个。该标准问的是这些防护*是否在 vault 边界生效*。在 `warn` 下，扫描生效、报告也生效，但强制不生效 —— 一条被闸门识别为凭据形态的笔记会进入召回语料库。把它压缩成一个光秃秃的**已满足**，会要求读者早就知道一个这个字眼并未提及的设置，那恰恰是第 2 版被修正掉的那种夸大。**有条件**只多花一个词，却承载了全部真相。
 
-### Amendment 2026-10-21: Satisfied, by redact-and-inject (#644 AC10 ruling)
+### 2026-10-21 修订：已满足，靠脱敏并注入（#644 AC10 裁定）
 
-The argument above was right about the mark and wrong about the remedy: it treated `warn`
-as a relaxation to be labelled, when the actual defect was that `warn` forwarded raw
-credential bytes to a third-party model whose request logs retain them. The maintainer
-ruled for redact-and-inject with a per-finding allowlist, the shape every surveyed scanner
-uses (block by default, override per finding, override recorded). Under `warn` the note is
-indexed and recallable, but every match becomes `[REDACTED:<pattern_name>]` at the one read
-chokepoint, `services/vault/reader.py::load_candidate`, which automatic injection, explicit
-recall, related-key expansion and BM25 ranking all pass through. Raw bytes pass only when
-the note's frontmatter carries `museloop.secret_ok: [{pattern, sha256}]` for that exact span;
-a boolean or pattern-only acceptance quarantines the note. Both residuals above shrink:
-the false-positive answer is now a per-finding acceptance rather than a per-folder mode,
-and a secret added after reconcile is redacted on read, so the reconcile-time window
-exposes a `stale` label and not bytes.
+上面那个论证对标记是对的，对补救办法是错的：它把 `warn` 当成一种需要贴标签的放宽，而真正的缺陷是 `warn` 会把原始凭据字节转发给一个第三方模型，而那个模型的请求日志会留存它们。维护者裁定采用脱敏并注入加按发现项的允许清单 —— 这是所有被调研过的扫描器都用的形态（默认阻断、按发现项豁免、豁免留痕）。在 `warn` 下，笔记照常索引、照常可召回，但每一处匹配都会在唯一的读取收口点 `services/vault/reader.py::load_candidate` 变成 `[REDACTED:<pattern_name>]`；自动注入、显式召回、关联键扩展与 BM25 排序都经过这个点。原始字节只有在笔记自身 frontmatter 里针对那一段精确跨度带有 `museloop.secret_ok: [{pattern, sha256}]` 时才放行；布尔值或仅写模式的豁免会让该笔记被隔离。上面两处残留都因此缩小：误报这一问现在由「按发现项的豁免」回答，而不是由「按目录的模式」回答；而 reconcile 之后才加入的密钥会在读取时被脱敏，于是 reconcile 期的窗口暴露的是一个 `stale` 标签，而不是字节。
 
-**Evidence.** `test/services/vault/test_secret_gate_redact_and_inject.py`: parametrised
-redaction over all twelve patterns on both recall and injection; acceptance with the right
-pattern and hash passes raw bytes; wrong hash, wrong pattern, boolean, bare name, non-hex and
-unknown-pattern shapes do not; acceptances inert on `reject`; status lists acceptances; a
-structural test asserts `load_candidate` binds body through the redactor, that a vault
-`Memory` is built nowhere else that reads vault bytes, and that the agent-facing consumers
-of `load_candidate` are an enumerated set. Mutation: disabling the chokepoint failed the
-recall and injection tests; weakening the acceptance check to pattern-only failed the
-wrong-hash test.
+**证据。** `test/services/vault/test_secret_gate_redact_and_inject.py`：在召回与注入两条路径上对全部十二个模式做参数化脱敏；带正确模式与哈希的豁免放行原始字节；错误哈希、错误模式、布尔值、裸名字、非十六进制与未知模式这些形态都不放行；豁免在 `reject` 下无效；status 列出豁免；一个结构性测试断言 `load_candidate` 通过脱敏器绑定正文、断言除 `load_candidate` 之外没有任何别处构建读取 vault 字节的 vault `Memory`，并断言 `load_candidate` 面向 agent 的消费者是一个枚举出来的集合。变异测试：关掉收口点会让召回与注入测试失败；把豁免检查弱化成只看模式会让错误哈希测试失败。
 
-**How this slipped through.** R14 judged the coherence of a configuration, not the safety
-of the data flow it permitted; and the pattern table doubled from six to twelve after the
-ADRs were written without any ADR noticing, so the false-positive surface R14 reasoned about
-was stale by the time it was implemented.
+**这是怎么漏过去的。** R14 判定的是一份配置是否连贯，而不是它所允许的数据流是否安全；而模式表在 ADR 写完之后从六个悄悄翻倍到十二，没有任何 ADR 注意到，于是 R14 所推理的那个误报面在实现时已经过时。
 
-Two things keep `Conditional` from being a hedge. The direction is stated (`reject`
-Satisfied, `warn` Partial), so a reviewer can decide for their own configuration rather than
-for a hypothetical one. And the maximal-exposure pairing — `warn` together with
-`inject: true` — is a config-load warning and a permanent `status` line under
-[adr-007-configuration-surface.md](adr-007-configuration-surface.md) rule 20, so the one
-combination that would make this criterion most clearly unmet cannot be reached silently.
+有两件事让**有条件**不至于变成和稀泥。方向被写明了（`reject` 是已满足，`warn` 是部分），因此评审者可以按自己的配置去判断，而不是按某种假设配置去判断。而暴露面最大的那一对 —— `warn` 搭配 `inject: true` —— 在 [adr-007-configuration-surface.md](adr-007-configuration-surface.md) 规则 20 下是配置加载时的一条警告和一条永久存在的 `status` 行，因此那个最可能让本标准明显不达标的组合无法被静默抵达。
 
-## Note 11 Obsidian closed versus Obsidian open
+## 注 11：Obsidian 关闭与 Obsidian 打开
 
-The criterion as written is satisfied and is structural: no unit launches a process, opens a
-socket, or references an Obsidian binary or plugin path. Nothing requires Obsidian to have
-ever run.
+按字面写的标准是满足的，而且是结构性的：没有任何单元会启动进程、打开套接字，或引用 Obsidian 可执行文件或插件路径。没有任何地方要求 Obsidian 曾经运行过。
 
-What is **not** guaranteed is the adjacent case the criterion does not name: Obsidian open
-and actively writing. A note saved during a reconcile is caught by the two-stat stability
-check and, per ADR-006, re-read up to three times with a short backoff; a save that completes
-within that window is indexed from the clean re-read (`test_scan_unstable_reread.py`). A note
-still changing after the bound is skipped with `unstable_skipped` (warn), its finding detail
-records how many reads were attempted, and its prior row is left intact. Correct behavior —
-never index a torn file — but it means a reconcile concurrent with continuous editing can
-still legitimately skip notes, and the operator sees a warn count rather than a clean run.
+**没有**得到保证的是该标准没点名的相邻情形：Obsidian 打开着并在积极写入。reconcile 期间保存的笔记会被两次 stat 的稳定性检查抓住，并按 ADR-006 最多带短暂退避重读三次；在该窗口内完成的保存会基于那次干净的重读被索引（`test_scan_unstable_reread.py`）。超过该界限仍在变化的笔记会被跳过并带 `unstable_skipped`（warn），其发现项详情会记录尝试了多少次读取，而它先前的那一行保持原样。这是正确行为 —— 绝不索引一个写坏了一半的文件 —— 但它意味着与持续编辑并发的 reconcile 仍可能合法地跳过一些笔记，于是运维人员看到的是一个 warn 计数，而不是一次干净的运行。
 
-Recorded so the gap is stated rather than surprising, and so nobody reads AC11 as
-"concurrent with Obsidian" when it says "while Obsidian is closed".
+记录在此，是为了让这个缺口被写明而不是令人意外，也让没人把 AC11 读成「与 Obsidian 并发」，因为它写的是「在 Obsidian 关闭时」。
 
-## Note 12 seven fields are not representable
+## 注 12：七个字段无法表示
 
-The migration itself is complete: dry-run by default, `--apply` to write,
-`--delete-source` behind a second confirmation. What is partial is "preserving", and the
-criterion anticipates it by requiring lossy fields to be **reported**. They are, by name.
+迁移本身是完整的：默认试运行（dry-run），`--apply` 才写入，`--delete-source` 需要第二次确认。部分的是「保留」，而该标准预料到了这一点，要求有损字段必须被**报告**。它们确实被逐一具名报告。
 
-| Native field | Representable | Disposition |
+| 原生字段 | 可表示 | 处置 |
 | --- | --- | --- |
-| `key`, `scope`, `scope_id` | Yes | `museloop.key` plus the mapping's scope |
-| `memory_type` | Yes | `museloop.type` |
-| `tags` | Yes | Top-level frontmatter `tags`; the writer seeds it only when absent and never overwrites a user value |
-| `created_at` | Yes | Top-level frontmatter `created`; the writer seeds it only when absent and never overwrites a user value |
-| `updated_at` | Yes | the note's mtime |
-| Content body | Yes | the note body |
-| Typed `memory_relationships` rows | Yes | `museloop.links`, with type, status, confidence and origin |
-| `access_count` | **No** | Reported lossy — derived usage data with no canonical home in a Markdown note |
-| `last_accessed_at` | **No** | Reported lossy, same reason |
-| `last_compiled_at` | **No** | Reported lossy — describes a native compile pipeline that does not run on vault notes |
-| `source_provider` | **No** | Reported lossy — provenance museloop cannot keep accurate after a human edit |
-| `source_terminal_id` | **No** | Reported lossy, and ephemeral |
-| `related_keys` (legacy text column) | **No** | Reported lossy — the compiler's computation-state marker, superseded by typed relationships, which **do** migrate |
-| Append-only `## <ISO8601Z>` history beyond what fits | **Partial** | Written into the managed note when it fits `max_note_bytes`; entries beyond it reported lossy with a count, never silently truncated |
-| Typed relationships beyond `MAX_MUSELOOP_LINKS = 64` | **Partial** | First 64 migrate into `museloop.links`; the omitted count is reported as lossy `museloop.links`, never silently truncated. This is a pipeline-limit loss rather than one of the seven enumerated native field types |
+| `key`、`scope`、`scope_id` | 是 | `museloop.key` 加上该映射的 scope |
+| `memory_type` | 是 | `museloop.type` |
+| `tags` | 是 | 顶层 frontmatter 的 `tags`；写入方只在缺失时填充，绝不覆盖用户的值 |
+| `created_at` | 是 | 顶层 frontmatter 的 `created`；写入方只在缺失时填充，绝不覆盖用户的值 |
+| `updated_at` | 是 | 笔记的 mtime |
+| 内容正文 | 是 | 笔记正文 |
+| 带类型的 `memory_relationships` 行 | 是 | `museloop.links`，带类型、状态、置信度与来源 |
+| `access_count` | **否** | 报告为有损 —— 派生的使用数据在 Markdown 笔记里没有归宿 |
+| `last_accessed_at` | **否** | 报告为有损，理由同上 |
+| `last_compiled_at` | **否** | 报告为有损 —— 描述的是一条不在 vault 笔记上运行的原生编译流水线 |
+| `source_provider` | **否** | 报告为有损 —— 人类编辑之后 museloop 无法保持准确的来源出处 |
+| `source_terminal_id` | **否** | 报告为有损，而且是短暂易失的 |
+| `related_keys`（旧文本列） | **否** | 报告为有损 —— 编译器的计算状态标记，已被带类型关系取代，而后者**确实**会迁移 |
+| 超出可容纳部分的只追加 `## <ISO8601Z>` 历史 | **部分** | 放得下时写入受管笔记；放不下的条目连同数量报告为有损，绝不静默截断 |
+| 超出 `MAX_MUSELOOP_LINKS = 64` 的带类型关系 | **部分** | 前 64 条迁入 `museloop.links`；被省略的数量作为有损的 `museloop.links` 报告，绝不静默截断。这是流水线限额的损失，而不是所列举的七种原生字段类型之一 |
 
-**Why ruling R2 exists.** Without the widened `uq_memory_key_scope`, `migrate` without
-`--delete-source` keeps the key by design, so every migrated memory would collide with its
-native original and the default migration mode would be unusable — which would weaken this
-criterion further. That is why refusing colliding keys was rejected.
+**为什么会有裁定 R2。** 如果不加宽 `uq_memory_key_scope`，不带 `--delete-source` 的 `migrate` 会按设计保留 key，于是每一条迁移过来的记忆都会与它的原生原件相撞，而默认迁移模式将不可用 —— 那会进一步削弱本标准。这就是拒绝相撞 key 被否决的原因。
 
-## Criteria satisfied by construction
+## 天然满足的标准
 
-Two criteria have no single implementing unit, worth calling out for a reader looking for
-one.
+两条标准没有单一的实现单元，值得为那些在找实现单元的读者点出来。
 
-- **AC10** is cross-cutting by nature: not a feature, but the requirement that existing
-  control families keep working across a new boundary. Distributed across U4 (traversal,
-  symlink, hardlink), U6 (inline confinement, scope isolation), U7 (injection policy and the
-  curator gate), U8 (authorization, secret gate, concurrency) and U5 (audit, and the three
-  maintenance refusal guards). The teeth tests are the substantive evidence.
-- **AC11** has no implementing unit at all. It is a property the design has by refusing to
-  add a runtime dependency, protected by an assertion rather than produced by code.
+- **AC10** 本质上是横切的：它不是一个功能，而是「既有控制家族要在一个新边界上继续工作」这一要求。分散在 U4（穿越、符号链接、硬链接）、U6（内联约束、scope 隔离）、U7（注入策略与 curator 闸门）、U8（授权、密钥闸门、并发）以及 U5（审计与三个维护拒绝守卫）之中。那些「有牙齿」的测试才是实质证据。
+- **AC11** 根本没有实现单元。它是一项由设计「拒绝新增运行时依赖」而拥有的性质，靠一条断言保护，而不是由代码产生。
 
-## Units with no criterion
+## 没有对应标准的单元
 
-| Unit | Why it exists |
+| 单元 | 它为什么存在 |
 | --- | --- |
-| U2 `vault-schema` | Carries no criterion by itself and is a precondition for AC3, AC4 and AC9. Its own reason for separate existence is risk: a constraint widening on a shared table with no drift guard, where a nullable discriminator would silently remove native key uniqueness |
-| U9 `vault-graph` | AC6 says wikilinks "appear as graph relationships". U3 and U5 make the rows exist; U9 makes them appear in a `GraphView`. Listed separately because it ships independently, touches a different module, and is an **exposure surface** requiring its own security review and a fixed position after U7 |
-| U11 `vault-cli` | Carries AC5's "observable" half — a reconciliation step nobody can invoke or inspect is not observable — plus the operator surface and the `tui/src/catalog.rs` obligation |
-| U12 `vault-docs` | AC4's "index freshness" and AC6's "reported" are meaningful only if a user can find out what a finding code means. Also the home for ADR-004's boundary table, which the issue asks to have documented, and for the corrected `SKILL.md` Forget wording |
+| U2 `vault-schema` | 本身不承载任何标准，是 AC3、AC4 与 AC9 的前置条件。它单独存在的真正理由是风险：在一张共享表上加宽约束却没有漂移守卫，而一个可空的判别列会悄悄消除原生 key 的唯一性 |
+| U9 `vault-graph` | AC6 说 wiki 链接「以图关系的形式出现」。U3 与 U5 让这些行存在；U9 让它们出现在 `GraphView` 里。之所以单列，是因为它独立发布、触及不同模块，而且是一个**暴露面**，需要自己的安全评审以及排在 U7 之后的固定位置 |
+| U11 `vault-cli` | 承载 AC5 中「可观测」的那一半 —— 一次没人能调用、也没人能检视的对账步骤并不观测 —— 外加运维界面与 `tui/src/catalog.rs` 那项义务 |
+| U12 `vault-docs` | AC4 的「索引新鲜度」与 AC6 的「被报告」只有当用户能查到某个发现项代码意味着什么时才有意义。它同时是 ADR-004 边界表的归宿（议题要求把它写进文档），以及修正后 `SKILL.md` 里 `Forget` 措辞的归宿 |
 
-## Behavior changes that are not acceptance criteria
+## 不属于验收标准的行为变更
 
-Three deliberate behavior changes fall outside the criteria and are recorded so they are
-reviewed rather than discovered.
+三处刻意的行为变更落在标准之外，记录在此是为了让它们被评审，而不是被偶然发现。
 
-1. **`forget()` on a vault note de-indexes rather than deletes** (ruling R3), and its return
-   type changes from `bool` to a `ForgetResult` whose `__bool__` preserves the old value.
-   The MCP `memory_forget` docstring currently says "Deletes the wiki topic file" while
-   returning `{"deleted": true}`; both are corrected, along with **both**
-   `skills/museloop-memory/SKILL.md` copies, which are the agent-facing contract.
-2. **`museloop memory export --scope <vault-bound>` is refused.** Today `_collect_topics` walks
-   native paths, so it would silently emit an empty bundle. Refusal with a pointer to the
-   vault is honest for release one; the vault is already Markdown. Open question 3 in
-   [design.md](design.md).
-3. **`wiki_lint` enrichment is unavailable for vault-bound scopes**, reported through
-   `GraphView.meta` with a **discriminated cause** — `disabled_by_setting`,
-   `unavailable_vault` or `failed` — rather than a single "unavailable". Consequence: vault
-   nodes carry no orphan, contradiction, stale-claim or graph-density flags. This touches no
-   criterion, but it means the graph is less informative for vault scopes than for native
-   ones, and without the discriminated cause a user could not tell a permanent design
-   boundary from a live fault. The distinction is worth making on its own merit — a vault
-   user should see a boundary and a native user should see a fault — and **not** because
-   lint is currently failing: CI on `main` at `6c890ca` is green, so `_build`'s
-   `except Exception` → `meta["lint_error"]` path is genuine graceful degradation that is
-   not presently firing. There is no pre-existing masking here for this change to extend.
-   Worth stating explicitly: the vault design never *depends* on lint being correct.
-   `wiki_lint`, `wiki_healer`, `cleanup_service` and `promotion_service` are handled by
-   **refusal and exclusion**, not graceful degradation, so correctness rests only on the
-   `source_kind` predicate being applied. That property is why the F9 finding was
-   downgraded, and it holds **whatever state the lint subsystem is in** — which is the right
-   way to state it, since the premise that it was broken proved false.
-4. **A credential-bearing vault note is quarantined at reconcile by default** (ruling R5),
-   so a note that was recallable under revision 2's design is not under revision 3's. An
-   operator can elect `secret_gate: "warn"` per mapping, which since 2026-10-21 (#644) means
-   indexed-but-redacted on every model-bound read, with raw bytes only through per-finding
-   `museloop.secret_ok` acceptances. The quarantine, the findings and the acceptances are visible
-   in `museloop memory vault status`.
-5. **`promotion_service` will never promote a vault-backed lesson** (N1). If
-   vault-authored agent lessons are ever wanted, they must arrive through
-   `resolve_candidates(require_injectable=True)` like every other vault read — a deliberate
-   future decision, rather than something a missing predicate grants by accident.
+1. **对 vault 笔记调用 `forget()` 是取消索引而不是删除**（裁定 R3），其返回类型从 `bool` 改为 `ForgetResult`，后者的 `__bool__` 保留旧值。MCP 的 `memory_forget` docstring 目前写的是「Deletes the wiki topic file」却返回 `{"deleted": true}`；两者都会修正，**两份** `skills/museloop-memory/SKILL.md` 副本也会一并修正，它们是面向 agent 的契约。
+2. **`museloop memory export --scope <vault-bound>` 会被拒绝。** 今天 `_collect_topics` 遍历的是原生路径，所以它会悄悄输出一个空的包。首个发布版本用「拒绝并指向 vault」是诚实的做法；vault 本来就是 Markdown。见 [design.md](design.md) 的开放问题 3。
+3. **对 vault 绑定的 scope，`wiki_lint` 富化不可用**，通过 `GraphView.meta` 以一个**有判别力的原因**报告 —— `disabled_by_setting`、`unavailable_vault` 或 `failed` —— 而不是笼统的「unavailable」。后果是：vault 节点不带孤儿、矛盾、过时结论或图密度这些标记。这不触及任何标准，但它意味着对 vault scope 而言图的信息量低于对原生 scope 而言；而且没有这个有判别力的原因，用户就无法分辨一个永久性的设计边界与一个真实的故障。这个区分本身就值得做 —— vault 用户应当看到边界，原生用户应当看到故障 —— 而**不是**因为 lint 现在正在失败：`main` 上 `6c890ca` 的 CI 是绿的，因此 `_build` 的 `except Exception` → `meta["lint_error"]` 路径是真正的优雅降级，目前并没有触发。这里不存在可供本次变更延续的既有遮蔽。
+   值得明确说出的是：vault 设计从不*依赖* lint 正确。`wiki_lint`、`wiki_healer`、`cleanup_service` 与 `promotion_service` 是靠**拒绝与排除**处理的，而不是优雅降级，因此正确性只依赖 `source_kind` 谓词被正确应用。正是这个性质让 F9 的发现被降级，而且它**无论 lint 子系统处于什么状态都成立** —— 这才是正确的表述方式，因为「它是坏的」这个前提已被证明是假的。
+4. **默认情况下，含凭据的 vault 笔记在 reconcile 时被隔离**（裁定 R5），因此一条在第 2 版设计下可召回的笔记，在第 3 版下不可召回。运维人员可以逐 mapping 选择 `secret_gate: "warn"`，自 2026-10-21（#644）起它意味着「照常索引，但在每次面向模型的读取时脱敏」，原始字节只能通过按发现项的 `museloop.secret_ok` 豁免放行。隔离、发现项与豁免在 `museloop memory vault status` 中都可见。
+5. **`promotion_service` 永远不会提升一条由 vault 支撑的经验**（N1）。如果以后确实想要由 vault 撰写的 agent 经验，它们必须像其他每一次 vault 读取一样，经由 `resolve_candidates(require_injectable=True)` 抵达 —— 那是一个刻意的未来决策，而不是一个缺失的谓词顺手带来的结果。

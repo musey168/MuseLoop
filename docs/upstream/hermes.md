@@ -1,27 +1,24 @@
-# Hermes Provider
+# Hermes provider
 
-museloop can launch Hermes Agent as a built-in provider. By default it starts the
-main `hermes` command. A museloop agent profile can optionally set `hermesProfile`
-to route that agent through a specific Hermes profile wrapper.
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-## Prerequisites
+museloop 可以把 Hermes Agent 作为内置 provider 启动。默认情况下启动的是主 `hermes` 命令。museloop 的 agent profile 可以选择设置 `hermesProfile`，让该 agent 通过指定的 Hermes profile 包装器运行。
 
-- Hermes Agent is installed and authenticated.
-- Hermes Agent is on `PATH`.
-- For museloop multi-agent orchestration from inside Hermes, configure the museloop MCP
-  server in the selected Hermes profile. museloop does not rewrite Hermes
-  `config.yaml` or inject `mcpServers` automatically.
-- Optional: a Hermes profile wrapper is on `PATH` if you want this museloop profile
-  to use a non-default Hermes profile:
+## 前置条件
+
+- Hermes Agent 已安装并完成鉴权。
+- Hermes Agent 在 `PATH` 中。
+- 若要在 Hermes 内部使用 museloop 的多 agent 编排，需要在所选的 Hermes profile 中配置 museloop MCP server。museloop 不会改写 Hermes 的 `config.yaml`，也不会自动注入 `mcpServers`。
+- 可选：若希望该 museloop profile 使用非默认的 Hermes profile，则需要一个在 `PATH` 中的 Hermes profile 包装器：
 
 ```bash
 hermes profile alias test-worker
 which test-worker
 ```
 
-## museloop Profile
+## museloop 智能体 profile
 
-Create a museloop agent profile that selects the Hermes provider:
+创建一个选择 Hermes provider 的 museloop agent profile：
 
 ```yaml
 ---
@@ -34,7 +31,7 @@ role: developer
 You are a helpful developer agent.
 ```
 
-To use a specific Hermes profile wrapper, add `hermesProfile`:
+若要使用指定的 Hermes profile 包装器，加上 `hermesProfile`：
 
 ```yaml
 ---
@@ -48,54 +45,38 @@ role: developer
 You are a helpful developer agent.
 ```
 
-`hermesProfile` is the shell command museloop launches instead of `hermes`. In the
-example above it is the profile alias created by `hermes profile alias
-test-worker`.
+`hermesProfile` 是 museloop 启动时执行的 shell 命令，用来替代 `hermes`。在上面的例子中，它是 `hermes profile alias test-worker` 创建的 profile 别名。
 
-Keep this field separate from `codexProfile`. Codex profiles name a
-`$CODEX_HOME/<name>.config.toml` file (`~/.codex/<name>.config.toml` by
-default) and are passed as `codex --profile <name>`. Hermes profile aliases
-are executable wrapper commands, so museloop launches the alias directly as
-`<alias> chat ...`. Using a Hermes-specific field keeps that command-wrapper
-behavior explicit.
+这个字段要与 `codexProfile` 分开。Codex profile 指定的是一个 `$CODEX_HOME/<name>.config.toml` 文件（默认是 `~/.codex/<name>.config.toml`），并以 `codex --profile <name>` 的形式传入。Hermes 的 profile 别名是可执行的包装命令，因此 museloop 会直接以 `<alias> chat ...` 的形式启动该别名。使用 Hermes 专属字段，可以把这种命令包装器的行为明确表达出来。
 
-## Launch
+## 启动
 
 ```bash
 museloop launch --agents hermes_developer --auto-approve
 museloop launch --agents hermes_developer --yolo
 ```
 
-Without `hermesProfile`, museloop starts Hermes with:
+不设置 `hermesProfile` 时，museloop 用以下命令启动 Hermes：
 
 ```bash
 hermes chat --yolo --accept-hooks --source museloop
 ```
 
-With `hermesProfile: test-worker`, museloop starts Hermes with:
+设置 `hermesProfile: test-worker` 时，museloop 用以下命令启动 Hermes：
 
 ```bash
 test-worker chat --yolo --accept-hooks --source museloop
 ```
 
-If the museloop agent profile sets `model`, museloop appends `--model <value>`.
+如果 museloop 的 agent profile 设置了 `model`，museloop 会追加 `--model <value>`。
 
-## MCP Configuration
+## MCP 配置
 
-Hermes reads MCP servers from the selected Hermes profile configuration. museloop
-launches Hermes with the right `MUSELOOP_TERMINAL_ID` environment variable, but it
-does not mutate Hermes profile files or create a temporary overlay config.
+Hermes 从所选 Hermes profile 的配置中读取 MCP server。museloop 启动 Hermes 时会设置好正确的 `MUSELOOP_TERMINAL_ID` 环境变量，但不会修改 Hermes 的 profile 文件，也不会创建临时叠加配置。
 
-Because museloop writes no MCP configuration for Hermes, MCP servers declared by
-installed [agent plugins](agent-plugins.md) are **not delivered** to it, and
-`museloop install --provider hermes` reports each one it could not deliver
-(`mcp.provider_unsupported`). Agent-plugin *skills* are delivered normally. To
-give a Hermes agent an agent plugin's MCP server, add it to the Hermes profile by
-hand, as below.
+由于 museloop 不为 Hermes 写入任何 MCP 配置，已安装的 [agent plugin](agent-plugins.md) 所声明的 MCP server **不会**下发给 Hermes；`museloop install --provider hermes` 会逐条报告未能下发的那些（`mcp.provider_unsupported`）。agent plugin 的 *skills* 则正常下发。若要让 Hermes agent 用上某个 agent plugin 的 MCP server，请按下面的方式手工把它加到 Hermes profile 中。
 
-To let a Hermes supervisor call museloop orchestration tools such as `assign`,
-`handoff`, and `send_message`, add `museloop-mcp-server` to the Hermes profile used
-by `hermesProfile`:
+若要让 Hermes 主管调用 `assign`、`handoff`、`send_message` 等 museloop 编排工具，把 `museloop-mcp-server` 加到 `hermesProfile` 所用的 Hermes profile 中：
 
 ```yaml
 mcp_servers:
@@ -106,7 +87,7 @@ mcp_servers:
       MUSELOOP_TERMINAL_ID: ${MUSELOOP_TERMINAL_ID}
 ```
 
-If `museloop-mcp-server` is not on `PATH` for Hermes, use an absolute path:
+如果 Hermes 的 `PATH` 中没有 `museloop-mcp-server`，就用绝对路径：
 
 ```yaml
 mcp_servers:
@@ -117,23 +98,17 @@ mcp_servers:
       MUSELOOP_TERMINAL_ID: ${MUSELOOP_TERMINAL_ID}
 ```
 
-Do this in the Hermes profile selected by `hermesProfile` (for example
-`~/.hermes/profiles/test-worker/config.yaml` when using a `test-worker` alias).
-The `MUSELOOP_TERMINAL_ID` environment entry is required so each Hermes-launched MCP
-server can identify the museloop terminal it belongs to when calling `send_message`,
-`assign`, or `handoff`.
+请在 `hermesProfile` 所选中的 Hermes profile 里做这件事（例如使用 `test-worker` 别名时的 `~/.hermes/profiles/test-worker/config.yaml`）。`MUSELOOP_TERMINAL_ID` 这一环境变量项是必需的，这样每个由 Hermes 启动的 MCP server 在调用 `send_message`、`assign` 或 `handoff` 时，才能识别出自己所属的 museloop terminal。
 
-## Prompt Detection
+## 提示符检测
 
-Hermes themes can customize the visible prompt, prompt symbol, and assistant
-divider. The provider therefore avoids hard-coding concrete prompt strings.
-Defaults prefer stable status-bar signals over prompt symbols:
+Hermes 的主题可以自定义可见提示符、提示符符号和助手分隔线。因此该 provider 避免硬编码具体的提示符字符串。默认策略优先使用稳定的状态栏信号，而不是提示符符号：
 
-- idle: the status-bar idle timer `⏲ <duration>` is unchanged across consecutive polls
-- processing: prompt placeholder/status text such as `msg=interrupt`, `/queue`, `/bg`, `Ctrl+C cancel`, `musing...`, `Initializing agent`, or active timer hints
-- response extraction: assistant divider when present, otherwise the last non-status content block after the last user message
+- 空闲：连续两次轮询之间，状态栏的空闲计时器 `⏲ <duration>` 没有变化
+- 处理中：诸如 `msg=interrupt`、`/queue`、`/bg`、`Ctrl+C cancel`、`musing...`、`Initializing agent` 之类的提示符占位符/状态文本，或处于活动状态的计时提示
+- 回复提取：优先使用助手分隔线；没有分隔线时，取最后一条用户消息之后的最后一个非状态内容块
 
-If your Hermes profile uses a very different theme, override the patterns:
+如果你的 Hermes profile 使用了差异很大的主题，可以覆盖这些匹配模式：
 
 ```bash
 export MUSELOOP_HERMES_IDLE_PROMPT_REGEX='^my-worker > $'
@@ -142,45 +117,19 @@ export MUSELOOP_HERMES_ASSISTANT_HEADER_REGEX='^--- assistant ---$'
 export MUSELOOP_HERMES_USER_PREFIX_REGEX='^User: '
 ```
 
-## Interactive Prompt Answers
+## 交互式提示符应答
 
-Hermes is currently the only in-tree provider that reports
-`WAITING_USER_ANSWER` and uses key-based navigation for structured approval
-prompts and clarify pickers. Supervisors can answer those prompts with
-`answer_user_prompt(terminal_id, answer)`.
+Hermes 目前是仓库内唯一会上报 `WAITING_USER_ANSWER`、并对结构化审批提示和澄清选项选择器使用按键导航的 provider。主管可以用 `answer_user_prompt(terminal_id, answer)` 应答这些提示符。
 
-For clarify pickers, numeric answers select the corresponding option with
-`Down`/`Enter` key presses. Free-form answers navigate to the `Other` option
-and then submit text input. Other providers may show prompts in their terminal
-output, but they do not currently expose the same structured
-`WAITING_USER_ANSWER` behavior. When museloop adds that behavior to another
-provider, this document should be updated with that provider's prompt contract.
+对于澄清选项选择器，数字应答通过 `Down`/`Enter` 键选中对应选项。自由文本应答会先导航到 `Other` 选项，再提交文本输入。其他 provider 可能会在终端输出中显示提示符，但目前并未暴露同样的结构化 `WAITING_USER_ANSWER` 行为。当 museloop 把该行为加到另一个 provider 上时，应同步更新本文档，写明该 provider 的提示符契约。
 
-`answer_user_prompt` is bound to the caller's place in the assign/handoff
-tree. A terminal identified by `MUSELOOP_TERMINAL_ID` can answer its own prompt or a
-prompt on a terminal it created via `assign` or `handoff`; any other target is
-refused before the answer is sent. An external MCP client with no
-`MUSELOOP_TERMINAL_ID` (the operator's own shell) is not bound. The same rule covers
-`delete_terminal` (locally or on a `target_host` node, which recognises the
-creator through the callback id it recorded) and `send_message` with an explicit
-`receiver_id`, which may also name the caller's own creator or, when the profile
-grants `discovery`, a sibling that `list_siblings` returns. The check runs in the MCP server next to
-the agent; the HTTP API still authorises by scope only, so profile authors
-should still expose the MCP server only to agents trusted to coordinate the
-session.
+`answer_user_prompt` 会绑定到调用者在 assign/handoff 树中的位置。由 `MUSELOOP_TERMINAL_ID` 标识的 terminal 可以应答自己的提示符，或应答它通过 `assign`、`handoff` 创建出来的 terminal 上的提示符；其他任何目标都会在应答发出之前被拒绝。没有 `MUSELOOP_TERMINAL_ID` 的外部 MCP 客户端（即操作者自己的 shell）不受绑定约束。同一条规则也适用于 `delete_terminal`（无论是本地调用还是作用于 `target_host` 节点——后者通过它记录的回调 id 识别创建者），以及带显式 `receiver_id` 的 `send_message`——后者也可以指向调用者自己的创建者，或者在 profile 授予 `discovery` 权限时指向 `list_siblings` 返回的同级 terminal。该检查在 MCP server 中、紧邻 agent 处执行；HTTP API 仍然只按 scope 授权，因此 profile 作者仍应只把该 MCP server 暴露给被信任可以协调会话的 agent。
 
-## Tool Restrictions
+## 工具限制
 
-Hermes does not currently expose a museloop-native hard-deny flag equivalent to
-Claude Code `--disallowedTools` or Copilot `--deny-tool`. museloop launches the
-configured Hermes command in `--yolo` mode for unattended orchestration.
-Restrict tools inside the selected Hermes profile itself when you need a
-narrower worker.
+Hermes 目前没有暴露等价于 Claude Code `--disallowedTools` 或 Copilot `--deny-tool` 的 museloop 原生硬拒绝开关。museloop 会在 `--yolo` 模式下启动所配置的 Hermes 命令，用于无人值守的编排。当需要更严格的 worker 时，请在所选 Hermes profile 内部限制工具。
 
-## Notes
+## 备注
 
-- Hermes does not have a museloop-native hard-deny flag for tool restrictions. Keep
-  strict tool policy inside the selected Hermes profile.
-- Runtime skills and MCP servers must be configured in the selected Hermes
-  profile. museloop deliberately avoids mutating Hermes profile configuration so
-  Hermes session history stays attached to the user's chosen profile.
+- Hermes 没有用于工具限制的 museloop 原生硬拒绝开关。请把严格的工具策略保留在所选的 Hermes profile 内部。
+- 运行时 skills 和 MCP server 必须在所选的 Hermes profile 中配置。museloop 刻意不去修改 Hermes 的 profile 配置，好让 Hermes 的会话历史始终挂在用户自己选定的 profile 上。

@@ -1,137 +1,132 @@
-# Tasks: clear GHSA-5p4m-2wfm-xmqj and make the Security Scan log its findings
+# 任务：清除 GHSA-5p4m-2wfm-xmqj 并让 Security Scan 记录它发现的问题
 
-**Issue:** [#568](https://github.com/musey168/museloop/issues/568)
-**Requirements:** [requirements.md](requirements.md) · **Design:** [design.md](design.md)
+> 本文为上游 issue 归档记录，仅供追溯参考；issue 编号与文件名保持原样。
+
+**Issue：** [#568](https://github.com/musey168/museloop/issues/568)
+**需求：** [requirements.md](requirements.md) · **设计：** [design.md](design.md)
 
 ---
 
-## Parallelisation plan
+## 并行化方案
 
-Three tasks, no shared files, so all three run in one wave.
+三个任务，没有共享文件，因此三个都可以在同一波次里跑。
 
-| Wave | Task | Owns (exclusively) | Depends on |
+| 波次 | 任务 | 独占拥有 | 依赖 |
 |---|---|---|---|
-| 1 | **T1** — bump `js-yaml` to 4.3.1 | `docusaurus/package-lock.json` | — |
-| 1 | **T2** — make the scan job log its findings | `.github/workflows/ci.yml` | — |
-| 1 | **T3** — correct the documented scan condition | `scripts/security-scan.sh`, `SECURITY.md`, `DEVELOPMENT.md` | — |
+| 1 | **T1**——把 `js-yaml` 升到 4.3.1 | `docusaurus/package-lock.json` | — |
+| 1 | **T2**——让扫描任务记录它发现的问题 | `.github/workflows/ci.yml` | — |
+| 1 | **T3**——修正文档里写的扫描条件 | `scripts/security-scan.sh`、`SECURITY.md`、`DEVELOPMENT.md` | — |
 
-No two tasks own a file. T1 is the fix; T2 and T3 are the observability and
-documentation corrections that keep the next occurrence from costing another
-manual investigation.
+没有任何两个任务拥有同一个文件。T1 是修复；T2 与 T3 是可观测性与文档修正，
+让下一次同类问题不至于又花掉一次人工排查。
 
-**One cross-task hazard:** T1 and T3 both *run* Trivy for verification, and T3's
-verification runs the wrapper's `uv export`, which mutates the tracked `uv.lock`
-(C-5, P-18). T3 removes the hazard at its source by passing `--frozen`; until
-that edit lands, whoever runs the wrapper must `git checkout -- uv.lock`, and
-nobody should `git add -A` at any point. T1's verification does not invoke
-`uv export` and is unaffected.
+**一个跨任务隐患：** T1 和 T3 都会*运行* Trivy 做验证，而 T3 的验证会运行包装脚本的
+`uv export`，这会改动被版本管理的 `uv.lock`（C-5、P-18）。T3 从源头消除了这一隐患：
+加上 `--frozen`；在那处改动落地之前，任何运行该包装脚本的人都必须执行
+`git checkout -- uv.lock`，并且任何时候都不该 `git add -A`。T1 的验证不会调用
+`uv export`，不受影响。
 
 ---
 
-## T1 — Bump `js-yaml` to 4.3.1 in the docs lockfile
+## T1——在文档 lockfile 中把 `js-yaml` 升到 4.3.1
 
-**Status:** [x] Complete — implemented and verified
-**Owns:** `docusaurus/package-lock.json`
+**状态：** [x] 已完成——已实现并验证
+**拥有：** `docusaurus/package-lock.json`
 
-### Description
+### 说明
 
-Run `cd docusaurus && npm update js-yaml`. Expect an 8-line diff: `version`,
-`resolved`, `integrity` on the single `node_modules/js-yaml` entry. `package.json`
-must come out byte-identical.
+执行 `cd docusaurus && npm update js-yaml`。预期是 8 行 diff：单个
+`node_modules/js-yaml` 条目上的 `version`、`resolved`、`integrity`。`package.json`
+必须逐字节保持不变。
 
-**Likely defects to watch for:**
+**需要警惕的典型缺陷：**
 
-1. **Checking presence instead of count.** A grep for `4.3.1` passes while a
-   nested vulnerable copy survives elsewhere in the lockfile — the exact #551
-   failure, where `bun update` left `ajv`'s nested copy in place and needed a
-   `package.json` `overrides` entry (PR #552). npm hoists all five `^4.1.0`
-   dependents onto one node here, so `npm update` is sufficient — but assert the
-   **count is 1**, do not assume it.
-2. **Verifying at `CRITICAL,HIGH`.** The issue and `SECURITY.md` both say to.
-   `trivy-action` discards the severity filter under `format: sarif`
-   (`entrypoint.sh:76-83`), so the gate fires at *every* severity. Verify with
-   `TRIVY_SEVERITY` unset or the check is weaker than the gate.
-3. **Accepting `npm`'s exit code as proof.** `npm update` exits 0 while printing
-   `up to date` and changing nothing. Read the resolved version out of the file.
-4. **Committing extra lockfile churn.** More than three changed lines means npm
-   resolved beyond the target; stop and read the diff before shipping it inside a
-   security patch.
+1. **只检查存在性而不检查数量。** grep 到 `4.3.1` 就算通过，但 lockfile 里别处仍可能
+   残留一份有漏洞的嵌套副本——这正是 #551 的失败模式：当时 `bun update` 留下了 `ajv`
+   的嵌套副本，需要在 `package.json` 里加一条 `overrides` 条目（PR #552）。npm 会把五个
+   `^4.1.0` 依赖全部提升到这里的同一个节点上，因此 `npm update` 就够了——但要断言
+   **数量是 1**，不要想当然。
+2. **在 `CRITICAL,HIGH` 上做验证。** issue 与 `SECURITY.md` 都这么说。但 `trivy-action`
+   在 `format: sarif` 下会丢弃严重级别过滤（`entrypoint.sh:76-83`），所以这道闸门在
+   *所有*严重级别上都会触发。验证时要让 `TRIVY_SEVERITY` 保持未设置，否则你的检查比
+   闸门本身更宽松。
+3. **把 npm 的退出码当作证据。** `npm update` 可能一边打印 `up to date` 一边以 0 退出，
+   什么也没改。要从文件里读出实际解析到的版本。
+4. **提交多余的 lockfile 变动。** 改动超过三行说明 npm 解析到了目标之外的内容；
+   在把它放进安全补丁之前先停下来读 diff。
 
-Do **not** add a `js-yaml` entry to `docusaurus/package.json`'s `overrides`
-block. It produces a byte-identical lockfile (DR-1) and would be a permanent
-no-op entry.
+**不要**在 `docusaurus/package.json` 的 `overrides` 块里加 `js-yaml` 条目。它会产出
+逐字节相同的 lockfile（DR-1），而且会是一个永久的空操作条目。
 
-### Requirements addressed
+### 覆盖的需求
 
-FR-1, FR-2, FR-3, FR-4, FR-5, FR-7, NFR-1
+FR-1、FR-2、FR-3、FR-4、FR-5、FR-7、NFR-1
 
-### Acceptance criteria
+### 验收标准
 
-- [x] `node -e "const l=require('./docusaurus/package-lock.json'); const k=Object.keys(l.packages).filter(x=>/(^|\/)js-yaml$/.test(x)); console.log(k.length, k.map(x=>l.packages[x].version))"` prints exactly `1 [ '4.3.1' ]`.
-- [x] The `node_modules/js-yaml` entry's `resolved` ends with `js-yaml-4.3.1.tgz` and its `integrity` is `sha512-CY6crGq313MX8GkwvB7tzgp99vjQxY1++5y10/BKN/GUfHqWaOGQMNZkBvqSzsZKWk/ijwHlWzzkLulsGHhjWQ==`.
-- [x] `git diff --numstat docusaurus/package-lock.json` prints `3	3	docusaurus/package-lock.json`.
-- [x] `git diff --name-only` lists `docusaurus/package-lock.json` and nothing else.
-- [x] `git diff --quiet HEAD -- docusaurus/package.json` exits 0 (package.json untouched).
-- [x] All five dependents still declare `^4.1.0`: `node -e "const l=require('./docusaurus/package-lock.json'); const r=Object.entries(l.packages).filter(([,v])=>v.dependencies&&v.dependencies['js-yaml']).map(([k,v])=>[k,v.dependencies['js-yaml']]); console.log(r.length, new Set(r.map(x=>x[1])))"` prints `5 Set(1) { '^4.1.0' }`.
-- [x] `cd docusaurus && npm ci && npm run typecheck && npm run build` all succeed, ending in `[SUCCESS] Generated static files`.
-- [x] `node -e "console.log(require('./docusaurus/node_modules/js-yaml/package.json').version)"` prints `4.3.1`.
-- [x] `TRIVY_IGNORE_UNFIXED=true TRIVY_PKG_TYPES=os,library trivy fs . --format json --output /tmp/t.json --quiet` then a count of `Results[].Vulnerabilities` prints **0**, with `TRIVY_SEVERITY` unset in the environment.
-- [x] `git status --porcelain` shows no modification to `uv.lock`.
+- [x] `node -e "const l=require('./docusaurus/package-lock.json'); const k=Object.keys(l.packages).filter(x=>/(^|\/)js-yaml$/.test(x)); console.log(k.length, k.map(x=>l.packages[x].version))"` 恰好打印 `1 [ '4.3.1' ]`。
+- [x] `node_modules/js-yaml` 条目的 `resolved` 以 `js-yaml-4.3.1.tgz` 结尾，其 `integrity` 为 `sha512-CY6crGq313MX8GkwvB7tzgp99vjQxY1++5y10/BKN/GUfHqWaOGQMNZkBvqSzsZKWk/ijwHlWzzkLulsGHhjWQ==`。
+- [x] `git diff --numstat docusaurus/package-lock.json` 打印 `3	3	docusaurus/package-lock.json`。
+- [x] `git diff --name-only` 只列出 `docusaurus/package-lock.json`，没有别的。
+- [x] `git diff --quiet HEAD -- docusaurus/package.json` 以 0 退出（package.json 未被改动）。
+- [x] 五个依赖方仍然都声明 `^4.1.0`：`node -e "const l=require('./docusaurus/package-lock.json'); const r=Object.entries(l.packages).filter(([,v])=>v.dependencies&&v.dependencies['js-yaml']).map(([k,v])=>[k,v.dependencies['js-yaml']]); console.log(r.length, new Set(r.map(x=>x[1])))"` 打印 `5 Set(1) { '^4.1.0' }`。
+- [x] `cd docusaurus && npm ci && npm run typecheck && npm run build` 全部成功，最后是 `[SUCCESS] Generated static files`。
+- [x] `node -e "console.log(require('./docusaurus/node_modules/js-yaml/package.json').version)"` 打印 `4.3.1`。
+- [x] `TRIVY_IGNORE_UNFIXED=true TRIVY_PKG_TYPES=os,library trivy fs . --format json --output /tmp/t.json --quiet` 之后统计 `Results[].Vulnerabilities` 打印 **0**，且环境中 `TRIVY_SEVERITY` 处于未设置状态。
+- [x] `git status --porcelain` 显示 `uv.lock` 没有被修改。
 
-**Command that must pass:**
+**必须通过的令：**
 ```bash
 cd docusaurus && npm ci && npm run typecheck && npm run build
 ```
 
 ---
 
-## T2 — Make the Security Scan job name what it failed on
+## T2——让 Security Scan 任务说清它到底败在哪
 
-**Status:** [x] Complete — implemented and verified
-**Owns:** `.github/workflows/ci.yml`
+**状态：** [x] 已完成——已实现并验证
+**拥有：** `.github/workflows/ci.yml`
 
-### Description
+### 说明
 
-Add the `if: failure()` table-format Trivy step given verbatim in
-[design.md § Interfaces](design.md#interfaces) to the `security` job, between the
-existing scanner step (`ci.yml:763-772`) and the SARIF upload (`ci.yml:774-781`).
-Keep the comment block — it records why each field is what it is.
+把 [design.md § Interfaces](design.md#接口) 中逐字给出的、带 `if: failure()` 的
+table 格式 Trivy 步骤，加到 `security` 任务里，位置在既有的扫描器步骤
+（`ci.yml:763-772`）与 SARIF 上传（`ci.yml:774-781`）之间。保留注释块——它记录了每个
+字段为何是现在这个值。
 
-Today a failing `Security Scan` prints an exit code and no finding, because
-`format: 'sarif'` redirects output to a file. Identifying #568 required an
-out-of-band `gh api .../code-scanning/alerts` call.
+今天 `Security Scan` 失败时只打印一个退出码、不打印任何发现，因为 `format: 'sarif'`
+把输出重定向到了文件。定位 #568 需要在流程之外额外调用
+`gh api .../code-scanning/alerts`。
 
-**Likely defects to watch for:**
+**需要警惕的典型缺陷：**
 
-1. **Changing the existing step's `format` to `table` instead of adding a step.**
-   That destroys the SARIF upload the Security tab depends on, and the
-   `if: always()` comment at `ci.yml:776-778` explains why that upload is
-   load-bearing. FR-9 forbids it.
-2. **Passing `severity: 'CRITICAL,HIGH'` on the new step.** It would print a
-   *narrower* set than the one that failed the build — and could print **nothing**
-   while the job is red, which is worse than the current silence because it looks
-   authoritative. Omit `severity:` entirely.
-3. **Omitting `exit-code: '0'`.** Without it, the second step fails too and the
-   log no longer shows which step is the gate.
-4. **Using a different action SHA.** Both steps must pin `57a97c7e…` so the repo
-   has exactly one Trivy version to reason about.
+1. **把既有步骤的 `format` 改成 `table`，而不是新增一个步骤。** 那会毁掉 Security
+   标签页依赖的 SARIF 上传，而 `ci.yml:776-778` 处的 `if: always()` 注释正好说明了
+   为什么那个上传是关键路径。FR-9 禁止这样做。
+2. **在新步骤上写 `severity: 'CRITICAL,HIGH'`。** 那会打印出比「导致构建失败的那次」
+   *更窄*的一组结果——而且可能在任务标红时**什么都不打印**，这比现在的沉默更糟，
+   因为它看起来像是权威结论。完全不要写 `severity:`。
+3. **漏掉 `exit-code: '0'`。** 没有它，第二个步骤也会失败，日志里就看不出哪一步才是
+   闸门。
+4. **用了别的 action SHA。** 两个步骤都必须固定到 `57a97c7e…`，这样仓库里只需要
+   考虑一个 Trivy 版本。
 
-### Requirements addressed
+### 覆盖的需求
 
-FR-8, FR-9, NFR-2
+FR-8、FR-9、NFR-2
 
-### Acceptance criteria
+### 验收标准
 
-- [x] `python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))"` exits 0.
-- [x] `grep -c 'aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1' .github/workflows/ci.yml` prints `2`.
-- [x] `grep -c 'aquasecurity/trivy-action' .github/workflows/ci.yml` also prints `2` — i.e. no unpinned or differently-pinned reference was introduced.
-- [x] The new step's block contains `if: failure()`, `format: 'table'`, and `exit-code: '0'`, and contains **no** `severity:` key.
-- [x] The pre-existing scanner step still has `format: 'sarif'`, `output: 'trivy-results.sarif'`, `severity: 'CRITICAL,HIGH'`, `ignore-unfixed: true` and `exit-code: '1'`, unchanged.
-- [x] The `upload-sarif` step still carries `if: always()`.
-- [x] Within the `security` job, step order is: scanner (sarif) → table → upload-sarif. Verified by reading the parsed `jobs.security.steps` name list.
-- [x] `git diff --name-only` for this task lists `.github/workflows/ci.yml` and nothing else.
+- [x] `python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))"` 以 0 退出。
+- [x] `grep -c 'aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1' .github/workflows/ci.yml` 打印 `2`。
+- [x] `grep -c 'aquasecurity/trivy-action' .github/workflows/ci.yml` 同样打印 `2`——也就是说没有引入未固定或固定方式不同的引用。
+- [x] 新步骤的块里包含 `if: failure()`、`format: 'table'` 与 `exit-code: '0'`，并且**不含**任何 `severity:` 键。
+- [x] 原有的扫描器步骤仍然保持 `format: 'sarif'`、`output: 'trivy-results.sarif'`、`severity: 'CRITICAL,HIGH'`、`ignore-unfixed: true` 与 `exit-code: '1'`，未被改动。
+- [x] `upload-sarif` 步骤仍然带有 `if: always()`。
+- [x] 在 `security` 任务内部，步骤顺序是：扫描器（sarif）→ table → upload-sarif。通过读取解析后的 `jobs.security.steps` 名称列表核对。
+- [x] 本任务的 `git diff --name-only` 只列出 `.github/workflows/ci.yml`，没有别的。
 
-**Command that must pass:**
+**必须通过的命令：**
 ```bash
 python3 -c "import yaml,sys; d=yaml.safe_load(open('.github/workflows/ci.yml')); \
 names=[s.get('name') for s in d['jobs']['security']['steps']]; print(names); \
@@ -140,61 +135,56 @@ sys.exit(0 if len([s for s in d['jobs']['security']['steps'] if 'trivy-action' i
 
 ---
 
-## T3 — Correct the documented local-scan condition
+## T3——修正文档里写的本地扫描条件
 
-**Status:** [x] Complete — implemented and verified
-**Owns:** `scripts/security-scan.sh`, `SECURITY.md`, `DEVELOPMENT.md`
+**状态：** [x] 已完成——已实现并验证
+**拥有：** `scripts/security-scan.sh`、`SECURITY.md`、`DEVELOPMENT.md`
 
-### Description
+### 说明
 
-`scripts/security-scan.sh:24` echoes "matching CI" and then at lines 31-35 passes
-`--severity CRITICAL,HIGH` — which CI discards. `SECURITY.md:99-104` documents the
-same narrow command, and additionally `--scanners vuln`, which disables the secret
-scanning CI *does* run (both `[vuln]` and `[secret]` appear in the job log).
-`DEVELOPMENT.md:259` repeats "(CRITICAL/HIGH)".
+`scripts/security-scan.sh:24` 回显「matching CI」，接着在 31-35 行传入
+`--severity CRITICAL,HIGH`——而 CI 并不理会这个过滤。`SECURITY.md:99-104` 记录的是同一条
+偏窄的命令，而且额外带了 `--scanners vuln`，这会关掉 CI *确实*在跑的密钥扫描
+（任务日志里 `[vuln]` 与 `[secret]` 都会出现）。`DEVELOPMENT.md:259` 也重复写着
+「(CRITICAL/HIGH)」。
 
-Change the wrapper to drop `--severity` and `--scanners` so its pass/fail
-condition is no narrower than the gate's, update its echoed description, and
-correct the two prose surfaces. Keep `--exit-code 1` and `--ignore-unfixed`.
-State explicitly, where a reader will see it, that the CI gate fires at **all**
-severities because `trivy-action` unsets `TRIVY_SEVERITY` under
-`format: sarif` — that is the fact whose absence caused this.
+改包装脚本：去掉 `--severity` 与 `--scanners`，让它自己的通过/失败条件不再比闸门的
+条件更窄；同步更新它回显的描述；并修正那两处正文表述。保留 `--exit-code 1` 与
+`--ignore-unfixed`。要明确地、写在读者能看到的地方说明：CI 闸门在**所有**严重级别上
+都会触发，因为 `trivy-action` 在 `format: sarif` 下会清掉 `TRIVY_SEVERITY`——正是这条
+事实的缺失导致了本次问题。
 
-**Likely defects to watch for:**
+**需要警惕的典型缺陷：**
 
-1. **Dropping `--exit-code 1`** while editing the flag list, which would turn the
-   wrapper into a reporter that always succeeds — a check that cannot fail.
-2. **Leaving `uv.lock` dirty.** The script's `uv export` rewrites the tracked
-   `uv.lock` (reverting the version 2.4.1 → 2.4.0). It cleans up
-   `requirements.txt` afterwards but not `uv.lock`. Fix the cause, not the
-   symptom: add `--frozen` to the export so it reads the lockfile without
-   rewriting it. Do not settle for documenting a `git checkout -- uv.lock`
-   remedy, and do not `git add -A` at any point.
-3. **"Fixing" the mismatch by narrowing CI instead.** Setting
-   `limit-severities-for-sarif: true` would make the gate match the docs, but it
-   narrows an existing security gate and loses MEDIUM/LOW SARIF history. Rejected
-   as DR-5 / OQ-1; not this task.
-4. **Editing `SECURITY.md` and forgetting `DEVELOPMENT.md:259`**, leaving the two
-   inconsistent with each other.
+1. **在改标志列表时把 `--exit-code 1` 也一起删掉**，那会让包装脚本变成一个永远成功的
+   报告器——一个永远不会失败的检查。
+2. **留下脏的 `uv.lock`。** 脚本里的 `uv export` 会重写被版本管理的 `uv.lock`
+   （把版本 2.4.1 退回 2.4.0）。它事后会清理 `requirements.txt`，但不会清理 `uv.lock`。
+   要修因而不是修症：给 export 加上 `--frozen`，让它只读 lockfile 而不重写。不要满足于
+   在文档里写一句 `git checkout -- uv.lock` 的补救办法，也不要在任何时候 `git add -A`。
+3. **通过收窄 CI 来「修复」这个不匹配。** 设置 `limit-severities-for-sarif: true` 确实能
+   让闸门与文档一致，但它会收窄一道既有的安全闸门，并丢掉 MEDIUM/LOW 的 SARIF 历史。
+   作为 DR-5 / OQ-1 已被否决；不在本任务范围内。
+4. **改了 `SECURITY.md` 却忘了 `DEVELOPMENT.md:259`**，让两处说法互相矛盾。
 
-### Requirements addressed
+### 覆盖的需求
 
-FR-6, NFR-3
+FR-6、NFR-3
 
-### Acceptance criteria
+### 验收标准
 
-- [x] `grep -n 'severity' scripts/security-scan.sh` returns no `--severity` flag on the `trivy fs` invocation.
-- [x] `grep -n 'scanners' scripts/security-scan.sh` returns nothing.
-- [x] `grep -n 'exit-code 1' scripts/security-scan.sh` still matches, and `--ignore-unfixed` is retained.
-- [x] The script's echoed banner no longer claims `CRITICAL,HIGH` and states the gate runs at all severities.
-- [x] `bash -n scripts/security-scan.sh` exits 0.
-- [x] `scripts/security-scan.sh trivy` exits 0 on the current (post-T1) tree, and its output shows the scan ran.
-- [x] `git status --porcelain` is **empty** immediately after `scripts/security-scan.sh trivy` — in particular `uv.lock` is not left modified. **Met by passing `--frozen` to the script's `uv export`**, not by a manual restore: a plain export rewrites the tracked lockfile (P-18), and `--frozen` reads it without rewriting. Measured: identical 1837-line `requirements.txt` either way. Do not "fix" this criterion with `git checkout -- uv.lock` — that leaves the hazard in place for the next contributor.
-- [x] `SECURITY.md`'s "Running Security Scans Locally" block no longer shows a `--severity` narrower than the gate, no longer shows `--scanners vuln`, and names the `trivy-action` severity-unset behaviour.
-- [x] `DEVELOPMENT.md:259` no longer states `(CRITICAL/HIGH)` as the scan's gate condition.
-- [x] `git diff --name-only` for this task lists only `scripts/security-scan.sh`, `SECURITY.md`, `DEVELOPMENT.md`.
+- [x] `grep -n 'severity' scripts/security-scan.sh` 在 `trivy fs` 调用上没有返回任何 `--severity` 标志。
+- [x] `grep -n 'scanners' scripts/security-scan.sh` 没有任何输出。
+- [x] `grep -n 'exit-code 1' scripts/security-scan.sh` 仍然能匹配到，且 `--ignore-unfixed` 被保留。
+- [x] 脚本回显的横幅不再声称 `CRITICAL,HIGH`，并说明闸门在所有严重级别上运行。
+- [x] `bash -n scripts/security-scan.sh` 以 0 退出。
+- [x] `scripts/security-scan.sh trivy` 在当前（T1 之后的）代码树上以 0 退出，且其输出显示扫描确实执行了。
+- [x] `scripts/security-scan.sh trivy` 之后紧接着 `git status --porcelain` 为**空**——特别是 `uv.lock` 没有被留下修改状态。**做法是给脚本的 `uv export` 传 `--frozen`**，而不是手工还原：普通 export 会重写被版本管理的 lockfile（P-18），而 `--frozen` 只读不写。实测：两种方式产出的 `requirements.txt` 都是同样的 1837 行。不要用 `git checkout -- uv.lock` 来「满足」这条标准——那只是把隐患留给下一个贡献者。
+- [x] `SECURITY.md` 的「Running Security Scans Locally」小节不再展示比闸门更窄的 `--severity`，不再展示 `--scanners vuln`，并点名说明 `trivy-action` 清除严重级别过滤的行为。
+- [x] `DEVELOPMENT.md:259` 不再把「(CRITICAL/HIGH)」写成扫描的闸门条件。
+- [x] 本任务的 `git diff --name-only` 只列出 `scripts/security-scan.sh`、`SECURITY.md`、`DEVELOPMENT.md`。
 
-**Command that must pass:**
+**必须通过的命令：**
 ```bash
 bash -n scripts/security-scan.sh && scripts/security-scan.sh trivy && \
   test -z "$(git status --porcelain)"
@@ -202,14 +192,14 @@ bash -n scripts/security-scan.sh && scripts/security-scan.sh trivy && \
 
 ---
 
-## Out of scope
+## 不在范围内
 
-| Item | Owned by |
+| 条目 | 归属 |
 |---|---|
-| Narrowing the gate to `CRITICAL,HIGH` via `limit-severities-for-sarif: true` | OQ-1 — needs a maintainer policy decision; it *reduces* what CI blocks on. |
-| Why Dependabot filed no PR and reports 0 open alerts for a HIGH Trivy finding; whether a `.github/dependabot.yml` should exist (there is none) | OQ-2 — a follow-up issue. A scanner covering less than believed outranks this bump in importance. |
-| Making `uv export` stop mutating `uv.lock` in **`ci.yml:752`** | OQ-3 — harmless on an ephemeral CI checkout, so it stays out of this PR. The **wrapper** side was fixed here with `--frozen`, because T3's clean-tree criterion required it. |
-| Pinning `js-yaml` in `docusaurus/package.json` `overrides` as a regression floor | OQ-4 / DR-1 — byte-identical lockfile today, so a no-op entry. |
-| Upgrading `docusaurus` to `js-yaml@5.x` | DR-4 — satisfies none of the five `^4.1.0` constraints. |
-| Any change to the shipped `museloop` package | Not affected: `js-yaml` appears in no other lockfile, and the unrestricted scan finds nothing elsewhere. |
-| Trivy 0.73.0 upgrade (the job log notices one is available) | Unrelated to this advisory; the pinned 0.69.3 detects it correctly. |
+| 通过 `limit-severities-for-sarif: true` 把闸门收窄到 `CRITICAL,HIGH` | OQ-1——需要维护者做策略决定；它会*减少* CI 拦下的东西。 |
+| 为什么 Dependabot 没有提交 PR、并且对一个 HIGH 级 Trivy 发现报告 0 个未决告警；是否应该存在 `.github/dependabot.yml`（目前没有） | OQ-2——后续 issue。扫描覆盖面小于自以为的覆盖，这比本次升级更重要。 |
+| 让 `uv export` 在 **`ci.yml:752`** 不再改动 `uv.lock` | OQ-3——在一次性的 CI 检出上无害，所以不纳入本 PR。**包装脚本**那一侧已在这里用 `--frozen` 修好，因为 T3 的干净代码树标准要求这样做。 |
+| 在 `docusaurus/package.json` 的 `overrides` 里固定 `js-yaml` 作为回归下限 | OQ-4 / DR-1——今天产出的 lockfile 逐字节相同，所以这是个空操作条目。 |
+| 把 `docusaurus` 升级到 `js-yaml@5.x` | DR-4——不满足五条 `^4.1.0` 约束中的任何一条。 |
+| 对已发布的 `museloop` 包的任何改动 | 不受影响：`js-yaml` 不出现在任何其他 lockfile 中，不受限的扫描也没有在别处发现任何问题。 |
+| 升级 Trivy 0.73.0（任务日志提示有可用版本） | 与本条公告无关；固定的 0.69.3 已能正确检出它。 |

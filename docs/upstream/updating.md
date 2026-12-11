@@ -1,5 +1,7 @@
 # 更新 museloop
 
+> 本文为上游归档快照，说明 `museloop update` 如何判断安装来源并就地升级，仅供追溯参考。
+
 `museloop update` 就地升级 museloop。它读取 uv 的安装收据（`<uv tool dir>/museloop/uv-receipt.toml`）来判断 **museloop 是如何安装的**，然后运行真正推进这类安装的 uv 命令——因为单条命令（`uv tool upgrade`）并*不能*正确更新所有安装来源。
 
 ```bash

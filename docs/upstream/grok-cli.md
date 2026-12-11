@@ -1,70 +1,67 @@
-# Grok Build CLI Provider
+# Grok Build CLI provider
 
-## Overview
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-The `grok_cli` provider runs the official [xAI Grok Build
-CLI](https://docs.x.ai/build) as a long-lived, multi-turn agent in a tmux
-window. Community Grok command-line clients and direct xAI API wrappers are
-not supported by this provider.
+## 概览
 
-museloop launches Grok's interactive TUI with inline rendering, adds the selected
-agent profile and museloop skill catalog as rules, and exposes museloop orchestration
-tools through MCP. Grok's own subagent system is disabled so `assign` and
-`handoff` remain the only agent-delegation paths in a museloop session.
+`grok_cli` provider 把官方 [xAI Grok Build CLI](https://docs.x.ai/build) 作为一个长驻的、
+支持多轮对话的智能体运行在 tmux 窗口中。本 provider 不支持社区的 Grok 命令行客户端，
+也不支持直接调用 xAI API 的封装。
 
-The integration was developed and tested with Grok Build `1.0.0` and the
-`grok-4.5` model. Newer Grok versions may change TUI markers or native tool
-names; report status or extraction regressions with `grok --version` output.
+museloop 会以内联渲染方式启动 Grok 的交互式 TUI，把选定的智能体 profile 与 museloop
+skill 目录以规则的形式加入，并通过 MCP 暴露 museloop 的编排工具。Grok 自带的 subagent
+系统会被禁用，因此在 museloop 会话中，`assign` 与 `handoff` 是仅有的智能体委派途径。
 
-## Prerequisites
+该集成在 Grok Build `1.0.0` 与 `grok-4.5` 模型上开发并测试。更新版本的 Grok 可能会
+更改 TUI 标记或原生工具名；遇到状态判定或响应提取回归时，请附带 `grok --version`
+的输出一起上报。
 
-- tmux 3.3 or later
-- The official `grok` executable on `PATH`
-- An authenticated Grok account or an xAI API key
+## 前置条件
 
-Install the CLI using xAI's installer:
+- tmux 3.3 或更高版本
+- `PATH` 上有官方 `grok` 可执行文件
+- 已认证的 Grok 账号，或一个 xAI API key
+
+用 xAI 的安装脚本安装 CLI：
 
 ```bash
 curl -fsSL https://x.ai/cli/install.sh | bash
 grok --version
 ```
 
-Authenticate once in a normal terminal before launching it through museloop:
+通过 museloop 启动之前，先在普通终端里认证一次：
 
 ```bash
 grok login
 grok models
 ```
 
-For a remote machine without a browser, use `grok login --device-auth`. Grok
-also accepts an API key from `XAI_API_KEY`:
+如果是没有浏览器的远程机器，使用 `grok login --device-auth`。Grok 也接受来自
+`XAI_API_KEY` 的 API key：
 
 ```bash
 export XAI_API_KEY="xai-..."
 grok models
 ```
 
-Do not put an API key in an agent profile or commit it to a repository.
+不要把 API key 写进智能体 profile，也不要把它提交到仓库里。
 
-## Quick Start
+## 快速开始
 
-Start `museloop-server`, then install and launch a profile for Grok:
+启动 `museloop-server`，然后为 Grok 安装并拉起一个 profile：
 
 ```bash
 museloop install developer --provider grok_cli
 museloop launch --agents developer --provider grok_cli
 ```
 
-Profile instructions use the normal Markdown format. The body is appended to
-Grok's native system prompt with `--rules`, together with the runtime museloop skill
-catalog. This preserves Grok's coding-agent behavior while applying the
-profile's role and protocols. The text is written to `rules.md` inside the
-terminal's private `GROK_HOME` and the launch line references it with
-`"$(cat …)"`, so a long profile or skill catalog never lengthens the line
-typed into the pane (the tty cuts lines past 4096 bytes) and the permission
-flags always come first on that line.
+profile 指令使用普通 Markdown 格式。正文会通过 `--rules` 与运行时的 museloop skill
+目录一起追加到 Grok 的原生系统提示之后。这样既保留了 Grok 的编程助手行为，又落实
+了 profile 的角色与协议。文本写入终端私有 `GROK_HOME` 下的 `rules.md`，启动命令用
+`"$(cat…)"` 引用它，因此再长的 profile 或 skill 目录也不会拉长输入到窗格里的那行
+命令（tty 会截断超过 4096 字节的行），而权限标志始终位于该行最前面。
 
-Set a default model in profile frontmatter:
+在 profile 的 frontmatter 中设置默认模型：
 
 ```yaml
 ---
@@ -78,18 +75,17 @@ role: developer
 Implement the requested change and verify it.
 ```
 
-An explicit launch override takes precedence:
+启动时显式覆盖的参数优先：
 
 ```bash
 museloop launch --agents grok_developer --provider grok_cli --model grok-4.5
 ```
 
-Use `grok models` to discover model IDs available to the authenticated
-account.
+用 `grok models` 查看当前认证账号可用的模型 ID。
 
-## Runtime Behavior
+## 运行时行为
 
-The command has this shape:
+命令形态如下：
 
 ```text
 env GROK_SUBAGENTS=0 GROK_WORKFLOWS=0 GROK_GOAL=0 \
@@ -99,81 +95,58 @@ env GROK_SUBAGENTS=0 GROK_WORKFLOWS=0 GROK_GOAL=0 \
   [--rules "$(cat GROK_HOME/rules.md)"]
 ```
 
-- `--no-alt-screen` keeps the rendered conversation observable by museloop.
-- With `allowedTools: ["*"]`, `--always-approve` keeps unrestricted sessions
-  unattended. For a restricted profile, museloop instead uses Grok's deny-by-default
-  `--permission-mode dontAsk`, explicitly grants mapped native tools and known
-  MCP servers, and adds native `--deny` rules as defense in depth.
-- Grok may retain built-in read-only behavior in some permission modes. That is
-  a provider limitation outside museloop's `allowedTools` vocabulary: an explicit
-  empty museloop allowlist sends `--deny *`, while restricted profiles explicitly
-  grant only the mapped native/MCP families below. Recheck this behavior after a
-  Grok CLI upgrade.
-- `--no-subagents`, `GROK_SUBAGENTS=0`, `GROK_WORKFLOWS=0`, and
-  `GROK_GOAL=0` prevent Grok-native workers, workflows, and `/goal` from
-  bypassing museloop roles, permissions, callbacks, or terminal accounting. This
-  combination was verified against Grok Build 1.0.0; recheck it after a Grok
-  upgrade because these controls are not all shown by `grok --help`.
-- A single Enter submits bracketed-paste input. `/quit` exits the session.
-- A usage-limit picker (`You hit your weekly limit.` drawn inside the picker box,
-  with `Upgrade tier` / `Buy more credits` / `Try Again` options and a
-  `Tab:next answer` footer) is classified as ERROR instead of leaving the
-  terminal on the stale PROCESSING marker of the turn that hit the limit. A
-  waiting `handoff` then fails as soon as the picker is seen, with the generic
-  "worker errored"/terminal-ERROR message; the picker's own text is not
-  propagated to the caller. Other pickers of the same shape (`Tab:next answer`,
-  `Enter:submit`) read as WAITING_USER_ANSWER. Both classifications require the
-  picker to be the newest thing on screen: status is read from an append-only
-  raw buffer, so a picker a later frame erased or a transcript that quotes one
-  loses to the newer processing frame and the turn keeps running.
-- A stale raw-FIFO `Waiting for response…` marker can outlive the turn it came
-  from (#813). For a quiet terminal stuck on PROCESSING, museloop re-checks the
-  rendered pane and honors a ready verdict only after two matching reads, and
-  only when PROCESSING was re-established from provider evidence after the last
-  dispatch. A full re-delivery of a dropped paste is another delivery attempt
-  of the same logical turn rather than a new turn, so a genuinely successful
-  resend can still complete even though it is the second paste museloop sent.
-  Grok Build 1.0.41 can paint a right-edge scrollbar beside the completion
-  marker and across blank rows. Rendered recovery removes that scrollbar and
-  its cell padding only when the composer width and repeated blank rows agree;
-  response extraction uses display-cell widths to preserve Unicode text.
-  When a per-cell redraw omits the query marker, an exact echo of the dispatched
-  text followed by busy chrome can establish the current query. The completed
-  pane must still show that same distinct query; clock suffixes do not establish
-  a new query or turn.
-- Completion attribution requires an independently attributable current-turn
-  signal; a busy frame is not one. A completion is attributed to the current
-  turn after a dispatch reset only when its query differs from the predecessor's
-  query and matches attributable current processing evidence. Within the SAME
-  buffer generation, an advanced stream position can establish a later
-  completion. Grok can emit the busy frame
-  and the finished frame in one FIFO burst, so a busy frame cannot be required
-  either — but neither can it stand in for ownership. A dropped paste whose old
-  busy frame and old finished frame are replayed after the dispatch boundary
-  produces exactly the bytes of a genuine byte-identical repeat, and the rolling
-  stream coordinate space restarts at that reset, so neither the generation
-  change nor the spinner proves which turn drew them.
-- Completion fingerprints ignore whitespace so raw cursor-positioned output and
-  rendered panes, including indentation and wrapping changes, identify the same
-  completion. Whitespace alone cannot prove that another turn ran.
-- The safety trade-off for that rule is explicit: a repeated query separated by
-  a dispatch-boundary reset stays PROCESSING even if the answer or duration
-  changes. Raw streams retain transient busy chrome that rendered panes erase,
-  so a changed fingerprint cannot prove a new turn. Prefix-related query
-  fragments are also ambiguous: a shorter visible line may be a soft-wrapped
-  predecessor query. Such queries, and unmatched queries without attributable
-  processing evidence, stay PROCESSING. museloop prefers to fail closed
-  here and let its dropped-paste re-delivery and timeout paths decide, rather
-  than ever report a turn that may never have run. The first turn is exempt (it
-  has no predecessor) and is the #813 recovery case itself; a replay that brings
-  only the old screen back with no fresh generation still reads PROCESSING.
+- `--no-alt-screen` 让渲染出的对话对 museloop 保持可观测。
+- 使用 `allowedTools: ["*"]` 时，`--always-approve` 让不受限的会话保持无人值守。对于
+  受限 profile，museloop 改用 Grok 默认拒绝的 `--permission-mode dontAsk`，显式授予
+  映射后的原生工具与已知 MCP 服务器，并追加原生 `--deny` 规则作为纵深防御。
+- 在某些权限模式下，Grok 可能仍保留内建的只读行为。这是 museloop `allowedTools` 词汇
+  之外的 provider 限制：显式为空的 museloop 白名单会发出 `--deny *`，而受限 profile 则
+  只显式授予下表列出的原生/MCP 家族。Grok CLI 升级后需重新核对这一行为。
+- `--no-subagents`、`GROK_SUBAGENTS=0`、`GROK_WORKFLOWS=0` 与 `GROK_GOAL=0` 防止
+  Grok 原生的 worker、工作流和 `/goal` 绕过 museloop 的角色、权限、回调或终端统计。
+  这套组合已在 Grok Build 1.0.0 上验证；升级 Grok 后需重新核对，因为这些控制项并非
+  全都能在 `grok --help` 中看到。
+- 单个回车即可提交带方括号粘贴的输入。`/quit` 退出会话。
+- 用量上限选择框（画在选择框内部的 `You hit your weekly limit.`，带 `Upgrade tier` /
+  `Buy more credits` / `Try Again` 选项以及 `Tab:next answer` 页脚）会被判定为 ERROR，
+  而不是让终端停留在触发上限那一轮的陈旧 PROCESSING 标记上。随后一个处于等待中的
+  `handoff` 会在选择框一出现就失败，并给出通用的「worker errored」/终端 ERROR 消息；
+  选择框自身的文本不会传给调用方。其他同形状的选择框（`Tab:next answer`、
+  `Enter:submit`）读作 WAITING_USER_ANSWER。两种判定都要求该选择框是屏幕上最新的
+  内容：状态是从只追加的原始缓冲区读取的，因此若选择框被后续帧擦除，或转录文本引用
+  了一个选择框，就会输给更新的处理帧，该轮次会继续被视为在运行。
+- 陈旧的原始 FIFO `Waiting for response…` 标记可能比它所属的轮次活得更久（#813）。对
+  卡在 PROCESSING 的安静终端，museloop 会重新检查渲染后的窗格，只有在两次读取结果
+  一致、且 PROCESSING 是在最后一次派发之后由 provider 证据重新确立时，才认可就绪判定。
+  一次完整的重新投递（针对被丢弃的粘贴）算作同一逻辑轮次的另一次投递尝试，而不是
+  新轮次，因此一次确实成功的重发，即便它是 museloop 发出的第二次粘贴，仍可正常完成。
+  Grok Build 1.0.41 可能会在完成标记旁绘制右边缘滚动条，并横跨空白行。渲染层恢复
+  只在输入框宽度与重复空白行一致时才移除该滚动条及其单元格内边距；响应提取使用显示
+  单元格宽度，以保留 Unicode 文本。当逐单元格重绘漏掉查询标记时，被派发文本的精确
+  回显加上繁忙界面元素可以确立当前查询。已完成的窗格仍须显示同一条可区分的查询；
+  时钟后缀不能确立新查询或新轮次。
+- 完成归属需要可独立归因的当前轮次信号；繁忙帧不算。只有在其查询不同于前一查询、
+  且与可归因的当前处理证据匹配时，派发重置之后的完成才归属到当前轮次。在同一缓冲区
+  代内，流位置前进可以确立更晚的完成。Grok 可能在一次 FIFO 突发中同时发出繁忙帧与
+  完成帧，因此既不能要求必须有繁忙帧——但繁忙帧也不能替代归属判定。被丢弃的粘贴
+  若在派发边界之后重放了旧的繁忙帧与旧的完成帧，产生的字节与一次真正逐字节相同的
+  重复完全一致，而滚动的流坐标空间会在该重置处重新开始，因此无论是代的变化还是
+  spinner 都无法证明是哪一轮绘制的它们。
+- 完成指纹忽略空白，因此原始的光标定位输出与渲染后的窗格（包括缩进与换行变化）会
+  识别为同一次完成。仅有空白变化不能证明另有一轮运行。
+- 该规则的安全取舍是明确的：即便答案或耗时发生变化，被派发边界重置隔开的重复查询
+  仍保持 PROCESSING。原始流保留了渲染窗格会抹掉的瞬时繁忙界面元素，因此指纹变化也
+  不能证明出现了新轮次。与前缀相关的查询片段同样有歧义：更短的可见行可能是软换行
+  后的前一条查询。这类查询，以及没有可归因处理证据的未匹配查询，都保持 PROCESSING。
+  museloop 在这里宁可「失败即关闭」，交由丢弃粘贴的重新投递与超时路径去裁决，
+  绝不报告一个可能根本没运行过的轮次。第一轮不受此限（它没有前驱），它本身就是
+  #813 的恢复场景；一次只把旧屏幕带回来却没有新代的重放，仍读作 PROCESSING。
 
-### Native workflow opt-in
+### 原生工作流显式启用
 
-museloop-managed terminals disable Grok-native workers by default, including when
-`allowedTools: ["*"]` is used. Tool permission is not consent to bypass museloop's
-orchestration accounting. To intentionally let this specific Grok profile use
-native subagents, workflows, and `/goal`, set the typed profile field:
+museloop 管理的终端默认禁用 Grok 原生的 worker，即使使用 `allowedTools: ["*"]` 也是如此。
+工具权限并不等于同意绕过 museloop 的编排统计。若要刻意让某个 Grok profile 使用原生
+subagent、工作流与 `/goal`，请设置带类型的 profile 字段：
 
 ```yaml
 ---
@@ -183,85 +156,75 @@ grokNativeWorkflows: true
 ---
 ```
 
-With this opt-in museloop launches Grok with `GROK_SUBAGENTS=1`,
-`GROK_WORKFLOWS=1`, and `GROK_GOAL=1`, and omits `--no-subagents`. museloop's MCP
-tools remain available to the top-level Grok session, but any Grok-native
-workers are outside museloop's profile selection, callback routing, and terminal
-accounting. Do not enable this setting where those museloop controls are required.
+开启该选项后，museloop 会以 `GROK_SUBAGENTS=1`、`GROK_WORKFLOWS=1`、`GROK_GOAL=1`
+启动 Grok，并省略 `--no-subagents`。museloop 的 MCP 工具对顶层 Grok 会话仍然可用，
+但任何 Grok 原生的 worker 都不在 museloop 的 profile 选择、回调路由与终端统计范围之内。
+在需要那些 museloop 管控的地方，不要启用此设置。
 
-The empty `❯` composer may remain visible while Grok is working. museloop therefore
-prioritizes current `Waiting for response…` and `Esc:cancel` markers over the
-composer. A settled turn has a `Worked for ...` boundary, which museloop also uses
-to extract only the latest response in a multi-turn session.
+Grok 工作期间，空的 `❯` 输入框可能仍然可见。因此 museloop 把当前的
+`Waiting for response…` 与 `Esc:cancel` 标记置于更高优先级。已经稳定下来的轮次有
+`Worked for ...` 边界，museloop 也用它来在多轮会话中只提取最新的响应。
 
-## MCP Isolation
+## MCP 隔离
 
-museloop creates a private Grok home for every terminal and launches Grok with
-`GROK_HOME` pointing to it. The terminal root is mode `0700`; museloop writes its
-generated config atomically with mode `0600`. It does not run `grok mcp add`
-and does not modify the user's `~/.grok/config.toml`.
+museloop 为每个终端创建一个私有的 Grok home，并以 `GROK_HOME` 指向它来启动 Grok。
+终端根目录权限为 `0700`；museloop 以原子方式写入生成的配置，权限 `0600`。它不运行
+`grok mcp add`，也不修改用户的 `~/.grok/config.toml`。
 
-The isolated config contains the profile's MCP servers, plus any declared by
-installed [agent plugins](agent-plugins.md) — merged at launch time and
-recomputed on every terminal creation rather than persisted, so the paths never
-go stale. Grok names the streamable-HTTP transport `http`, so museloop writes a
-`streamable-http` server as `type = "http"`; `sse` is preserved as `sse`. museloop
-injects the terminal-specific `MUSELOOP_TERMINAL_ID` into stdio MCP server
-environments so `museloop-mcp-server` can route `assign`, `handoff`, and
-`send_message` correctly.
-Existing login state is reused without copying credential contents into museloop
-logs or the repository. Generated state is removed when the terminal is
-cleaned up.
+这份隔离配置包含 profile 的 MCP 服务器，以及已安装的[智能体插件](agent-plugins.md)
+所声明的任何服务器——在启动时合并，并且每次创建终端都重新计算而不落盘，因此路径不会
+过期。Grok 把可流式 HTTP 传输命名为 `http`，因此 museloop 把 `streamable-http` 服务器
+写成 `type = "http"`；`sse` 保持为 `sse`。museloop 会把终端专属的
+`MUSELOOP_TERMINAL_ID` 注入到 stdio MCP 服务器的环境中，好让 `museloop-mcp-server`
+正确路由 `assign`、`handoff` 与 `send_message`。
+已有的登录状态会被复用，但凭据内容不会被复制到 museloop 日志或仓库中。终端清理
+时，生成的状态会被移除。
 
-A newly isolated home can show Grok's `Help improve Grok` telemetry choice.
-The banner is non-blocking and is ignored by museloop's status and response
-extraction logic.
+新建的隔离 home 可能显示 Grok 的 `Help improve Grok` 遥测选择。该横幅不阻塞任何操作，
+museloop 的状态与响应提取逻辑会忽略它。
 
-museloop never automatically accepts Grok's directory-trust screen. Accepting it
-would enable project-local MCP, LSP, and hook configuration under the terminal
-user's privileges; selecting No quits Grok. If that screen is detected, museloop
-fails startup with an actionable error. Review and remove project-local
-configuration such as `.mcp.json` or `.grok/` before launching the museloop
-terminal, or use standalone Grok when you intentionally want to trust it.
+museloop 绝不会自动接受 Grok 的目录信任界面。接受它会在终端用户的权限下启用项目
+本地的 MCP、LSP 与 hook 配置；选择「否」则会退出 Grok。若检测到该界面，museloop 会
+以一个可操作的错误终止启动。在启动 museloop 终端之前，请先审查并移除 `.mcp.json`
+或 `.grok/` 这类项目本地配置；或者在你确实想信任它时，单独使用 Grok。
 
-### Agent-plugin MCP working directory
+### 智能体插件的 MCP 工作目录
 
-Its MCP config format has no working-directory key (checked against the vendor's own MCP documentation, 2026-09-16), so museloop carries an agent plugin's declared `cwd` by launching the server through `/bin/sh -c 'cd -- "$1" && shift && exec "$@"'`. `exec` replaces the shell, the environment passes through, and argument boundaries survive because each argument stays a separate argv element. On a host with no `/bin/sh` such a server is skipped with `mcp.cwd_unsupported` rather than started in the wrong directory.
-See [Agent Plugins](agent-plugins.md) for the full per-provider table.
+它的 MCP 配置格式没有工作目录键（已对照厂商自己的 MCP 文档核实，2026-09-16），因此
+museloop 通过 `/bin/sh -c 'cd -- "$1" && shift && exec "$@"'` 启动服务器，以携带智能体
+插件声明的 `cwd`。`exec` 会替换掉 shell，环境变量照常传递，参数边界也得以保留，因为
+每个参数仍是独立的 argv 元素。在没有 `/bin/sh` 的主机上，这类服务器会以
+`mcp.cwd_unsupported` 跳过，而不是在错误目录里启动。完整各 provider 对照表见
+[Agent 插件](agent-plugins.md)。
 
-## Tool Restrictions
+## 工具限制
 
-Grok is a hard-enforcement provider. museloop translates missing capabilities into
-native Grok deny rules:
+Grok 是强制执行的 provider。museloop 把缺失的能力翻译成原生的 Grok 拒绝规则：
 
-| museloop capability | Grok tools denied when absent |
+| museloop 能力 | 缺失时被拒绝的 Grok 工具 |
 |---|---|
 | `execute_bash` | `Bash` |
 | `fs_read` | `Read`, `NotebookRead` |
 | `fs_write` | `Edit`, `Write`, `NotebookEdit` |
 | `fs_list` | `Grep`, `Glob` |
-| `web_fetch` | `WebFetch`, `WebSearch`, with web search disabled |
+| `web_fetch` | `WebFetch`, `WebSearch`，并禁用网页搜索 |
 
-`allowedTools: ["*"]` adds no restrictive deny rules. It does not enable
-Grok-native delegation: museloop keeps subagents, workflows, and `/goal` disabled
-unless a profile explicitly sets `grokNativeWorkflows: true`, so `assign` and
-`handoff` remain the accountable orchestration mechanisms by default. For a
-restricted role, museloop uses `--permission-mode dontAsk` and emits explicit
-`--allow` rules for the mapped native tools and configured MCP server names.
-It also retains explicit native denies as defense in depth. Arbitrary
-`@server` strings never become Grok MCP permission patterns: a server name must
-be a literal Grok-safe identifier and be either `museloop-mcp-server` or configured
-in that profile's `mcpServers` block.
+`allowedTools: ["*"]` 不会新增任何限制性拒绝规则。它也不会启用 Grok 原生委派：除非
+profile 显式设置 `grokNativeWorkflows: true`，museloop 始终禁用 subagent、工作流与
+`/goal`，因此默认情况下 `assign` 与 `handoff` 仍是可追责的编排机制。对于受限角色，
+museloop 使用 `--permission-mode dontAsk`，并为映射后的原生工具与已配置的 MCP 服务器
+名发出显式的 `--allow` 规则；同时保留显式的原生拒绝规则作为纵深防御。任意 `@server`
+字符串绝不会变成 Grok MCP 权限模式：服务器名必须是字面量且对 Grok 安全的标识符，
+并且要么是 `museloop-mcp-server`，要么在该 profile 的 `mcpServers` 块中配置过。
 
-`@museloop-mcp-server` grants Grok's configured museloop MCP server as an all-or-nothing
-server-level rule in a restricted profile. museloop does not yet express a rule for
-an individual MCP tool such as `send_message` without `assign`; see [Tool
-Restrictions](tool-restrictions.md).
+在受限 profile 中，`@museloop-mcp-server` 会把 Grok 已配置的 museloop MCP 服务器
+作为一条「全有或全无」的服务器级规则授予。museloop 尚无法表达针对单个 MCP 工具
+（例如在没有 `assign` 的情况下单独限制 `send_message`）的规则，参见
+[工具限制](tool-restrictions.md)。
 
-## Assign and Handoff Example
+## assign 与 handoff 示例
 
-Install all profiles for this provider before running the full orchestration
-example:
+运行完整编排示例之前，先为本 provider 安装全部 profile：
 
 ```bash
 museloop install examples/assign/data_analyst.md --provider grok_cli
@@ -270,57 +233,52 @@ museloop install examples/assign/analysis_supervisor.md --provider grok_cli
 museloop launch --agents analysis_supervisor --provider grok_cli --auto-approve
 ```
 
-`--auto-approve` skips museloop's launch confirmation but retains role-based tool
-restrictions. Do not substitute `--yolo` when validating supervisor safety.
+`--auto-approve` 只跳过 museloop 的启动确认，仍保留基于角色的工具限制。验证主管的
+安全性时不要改用 `--yolo`。
 
-## Known Limitations
+## 已知限制
 
-- The provider targets Grok Build's interactive TUI and currently requires the
-  tmux backend. Headless `-p` and ACP modes are not museloop transports.
-- TUI parsing is calibrated against Grok Build 1.0.0; the usage-limit picker
-  fixture was captured on 1.0.13. A future layout change may require updated
-  status and extraction fixtures.
-- museloop reuses existing Grok authentication. Complete interactive login first;
-  museloop does not drive account or device-code login screens.
-- Per-tool MCP gating is not available. `@museloop-mcp-server` does not selectively
-  hide `assign`, `handoff`, or `send_message`.
-- Grok-created non-secret files inside the private `0700` home can use their
-  own modes; the `0600` guarantee applies to museloop-authored config files.
+- 本 provider 面向 Grok Build 的交互式 TUI，目前要求使用 tmux 后端。无头 `-p` 与 ACP
+  模式都不是 museloop 的传输方式。
+- TUI 解析是针对 Grok Build 1.0.0 校准的；用量上限选择框的样本采自 1.0.13。未来的
+  布局变化可能需要更新状态与提取样本。
+- museloop 复用已有的 Grok 认证。请先完成交互式登录；museloop 不会驱动账号或
+  设备码登录界面。
+- 不支持逐工具的 MCP 管控。`@museloop-mcp-server` 无法有选择地隐藏 `assign`、
+  `handoff` 或 `send_message`。
+- 在私有 `0700` home 中由 Grok 创建的非机密文件可以使用各自的权限模式；`0600`
+  保证只适用于 museloop 自己生成的配置文件。
 
-## Troubleshooting
+## 故障排查
 
-### Login or model errors
+### 登录或模型错误
 
-Run `grok login` and `grok models` outside museloop. On a headless host, use
-`grok login --device-auth` or set `XAI_API_KEY`. If a profile selects an
-unavailable model, replace it with an ID printed by `grok models`.
+在 museloop 之外运行 `grok login` 与 `grok models`。在无头主机上，使用
+`grok login --device-auth` 或设置 `XAI_API_KEY`。如果某个 profile 选中了不可用的
+模型，请换成 `grok models` 打印出来的 ID。
 
-### MCP tools are missing or time out
+### MCP 工具缺失或超时
 
-Confirm `museloop-mcp-server` is installed in the same environment as `museloop-server`.
-Inspect the Grok terminal for an MCP startup error, then recreate the terminal
-so museloop regenerates its isolated config and terminal ID.
+确认 `museloop-mcp-server` 与 `museloop-server` 安装在同一环境中。检查 Grok 终端有
+没有 MCP 启动错误，然后重建终端，让 museloop 重新生成隔离配置与终端 ID。
 
-### Terminal remains processing
+### 终端一直处于处理中
 
-Attach to the tmux session and check whether Grok still shows
-`Waiting for response…` or `Esc:cancel`. If Grok is visibly settled but museloop
-does not report completion, include a scrubbed pane capture and `grok --version`
-in the bug report.
+接入 tmux 会话，检查 Grok 是否仍显示 `Waiting for response…` 或 `Esc:cancel`。如果
+Grok 明显已经结束但 museloop 没有报告完成，请在缺陷报告里附上脱敏后的窗格抓取内容
+与 `grok --version`。
 
-### Permission or telemetry prompt is visible
+### 出现权限或遥测提示
 
-The telemetry banner is non-blocking. An actual permission picker should be
-reported as waiting for user input; answer it in tmux. Restricted tool calls
-should be denied automatically rather than prompting.
+遥测横幅不阻塞操作。真正的权限选择框应当报告为等待用户输入；请在 tmux 里作答。
+受限的工具调用应被自动拒绝，而不是弹出提示。
 
-### Broken rendering
+### 渲染错乱
 
-Use tmux 3.3 or later and a normal color terminal such as
-`TERM=xterm-256color` or `TERM=tmux-256color`. Verify `grok --no-alt-screen`
-works in a standalone tmux pane.
+使用 tmux 3.3 或更高版本，以及常规的彩色终端，例如 `TERM=xterm-256color` 或
+`TERM=tmux-256color`。确认 `grok --no-alt-screen` 在独立的 tmux 窗格中能正常工作。
 
-## Validation
+## 验证
 
 ```bash
 # Provider unit tests

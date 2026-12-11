@@ -1,144 +1,130 @@
 # Kiro Crew
 
-[Kiro Crew](https://github.com/kirodotdev/KiroCrew) runs a gateway on your
-machine that serves a dashboard: in a browser, in the desktop app, or on a
-phone through a tunnel. In the dashboard you chat with agents, which run on an
-ACP backend such as `kas` or `claude`, and you add Apps, packages that bring
-their own backend, page, and agents into Kiro Crew. This page shows you how to
-use museloop from Kiro Crew.
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-## What museloop offers Kiro Crew
+[Kiro Crew](https://github.com/kirodotdev/KiroCrew) 在你的机器上运行一个 gateway，
+用来提供一个仪表盘：在浏览器里、在桌面应用里，或者通过隧道在手机上。在仪表盘里你与
+agent 对话，这些 agent 跑在 `kas` 或 `claude` 这样的 ACP 后端上；你还可以添加 App ——
+那些自带后端、页面和 agent 的包。本文讲的是如何从 Kiro Crew 里使用 museloop。
 
-- **The museloop Shelf App.** A page in the Kiro Crew sidebar that shows every museloop
-  session as one card, sorted into Needs you, Live, Parked, and Stale. From a
-  card you see the conductor and its helpers, ask the conductor something,
-  answer a waiting helper, start a session, and stop sessions after a
-  confirmation dialog that lists them, with none ticked by default. It lives in the museloop repository as an example:
-  [`examples/kiro-crew-museloop-shelf/`](../examples/kiro-crew-museloop-shelf/README.md).
-- **Remote control.** From a card, you open a Kiro Crew chat tied to that one
-  museloop session. Your messages go to the session's conductor and its replies come
-  back to the chat, so you can steer a session from your phone.
-- **`museloop-ops-mcp`.** museloop's operations MCP server. The relay chat uses four of
-  its tools. Any MCP client can run it to launch, inspect, message, and stop
-  sessions; see [the `museloop-ops-mcp` server](control-planes.md#museloop-ops-mcp-server).
+## museloop 为 Kiro Crew 提供什么
 
-The museloop Shelf is not a Kiro Crew built-in and not part of the `museloop` package.
-Its backend talks to museloop only through the [HTTP API](api.md) on loopback, and
-museloop stays the source of truth.
+- **museloop Shelf App。** Kiro Crew 侧边栏里的一个页面，把每个 museloop 会话显示成
+  一张卡片，并归入 Needs you、Live、Parked 和 Stale 四类。从卡片上你能看到主管
+  （conductor）和它的 helper、向主管提问、回答正在等待的 helper、启动会话，以及在
+  一个列出全部会话、默认全不勾选的确认对话框之后停止会话。它以示例的形式放在 museloop
+  仓库里：
+  [`examples/kiro-crew-museloop-shelf/`](../examples/kiro-crew-museloop-shelf/README.md)。
+- **远程控制。** 从卡片上你可以打开一个绑定到该 museloop 会话的 Kiro Crew 聊天。你的
+  消息会送到该会话的主管，它的回复会回到聊天里，于是你可以从手机上引导会话。
+- **`museloop-ops-mcp`。** museloop 的运维 MCP server。中继聊天用到它的四个工具。
+  任何 MCP client 都可以运行它来启动、查看、发消息和停止会话；见
+  [`museloop-ops-mcp` 服务器](control-planes.md#museloop-ops-mcp-服务器)。
 
-## Requirements
+museloop Shelf 不是 Kiro Crew 的内置功能，也不是 `museloop` 包的一部分。它的后端只
+通过 loopback 上的 [HTTP API](api.md) 与 museloop 通信，museloop 始终是事实来源。
 
-| Item | What you need |
+## 环境要求
+
+| 项目 | 你需要什么 |
 |---|---|
-| Kiro Crew | `kirocrew` on `PATH`, version 0.12.2 or later. 0.12.2 is the only version tested. |
-| museloop | `museloop-server` running on loopback, by default at `http://127.0.0.1:9889`, with auth off (the default). |
-| `museloop-ops-mcp-server` | On `PATH` when you install. It comes with museloop; the installer refuses to install without it. |
-| OS | macOS or Linux. |
-| Node | 22.12 or later, only to rebuild the page after you edit its sources. The built page is committed with a content hash of its inputs, so a clone installs without Node. |
+| Kiro Crew | `PATH` 上的 `kirocrew`，版本 0.12.2 或更高。0.12.2 是唯一测试过的版本。 |
+| museloop | 在 loopback 上运行的 `museloop-server`，默认在 `http://127.0.0.1:9889`，鉴权关闭（默认）。 |
+| `museloop-ops-mcp-server` | 安装时要在 `PATH` 上。它随 museloop 一起提供；没有它安装器会拒绝安装。 |
+| 操作系统 | macOS 或 Linux。 |
+| Node | 22.12 或更高，仅用于在你改完页面源码后重新构建页面。构建好的页面连同其输入的内容哈希一起提交，所以克隆下来不装 Node 也能安装。 |
 
-The Kiro Crew dashboard must be served from the origin root, as it is by
-default.
+Kiro Crew 仪表盘必须从源根路径提供服务，默认就是如此。
 
-## Install the museloop Shelf
+## 安装 museloop Shelf
 
-Run these steps from a clone of this repository.
+在仓库的克隆里执行下面几步。
 
-1. Start museloop, if it is not running. Run it in its own terminal and leave it
-   running there, since it runs in the foreground; run the later steps in
-   another shell:
+1. 如果 museloop 还没在跑，先启动它。它在前台运行，所以要在单独的终端里跑着别关；
+   后续步骤在另一个 shell 里执行：
 
    ```bash
    museloop-server
    ```
 
-2. Choose how you trust the App. Kiro Crew refuses to run third-party App code
-   until you allow it, and enabling an App runs its backend with your user
-   account's privileges. Pick one option:
+2. 选择你信任这个 App 的方式。Kiro Crew 在你允许之前拒绝运行第三方 App 代码，而启用
+   一个 App 意味着用你的用户账号权限运行它的后端。二选一：
 
-   - `--trust-app` trusts only `museloop-shelf`. This is the recommended option.
-   - `--trust-all` sets `agent.apps_allow_third_party=true`, which trusts
-     every third-party App, not only this one.
+   - `--trust-app` 只信任 `museloop-shelf`。这是推荐选项。
+   - `--trust-all` 会设置 `agent.apps_allow_third_party=true`，即信任所有第三方 App，
+     而不只是这一个。
 
-   Read [the trust step](../examples/kiro-crew-museloop-shelf/README.md#the-trust-step-in-plain-words)
-   before you choose.
+   选择之前请先读 [信任这一步](../examples/kiro-crew-museloop-shelf/README.md#the-trust-step-in-plain-words)。
 
-3. Run the installer:
+3. 运行安装器：
 
    ```bash
    examples/kiro-crew-museloop-shelf/install.sh --trust-app
    ```
 
-   The first line it prints, `Target:`, names the `HOME` and gateway port it
-   acts on. To rehearse first without touching your Kiro Crew, add
-   `--dry-run`. Two options change the relay chat:
+   它打印的第一行 `Target:` 会说明它作用的是哪个 `HOME` 和哪个 gateway 端口。想先
+   预演一下而不动你的 Kiro Crew，就加上 `--dry-run`。有两个选项会影响中继聊天：
 
-   - `--museloop-url URL` sets the museloop address the relay's `museloop-ops-mcp-server`
-     uses (loopback `http` only). The default is `MUSELOOP_SHELF_MUSELOOP_URL` if set,
-     else `http://127.0.0.1:9889`. Keep it equal to the page's `museloop_url`
-     setting: museloop Shelf refuses to start a relay when the two differ.
-   - `--relay-model ID` sets the relay agent's model, for example
-     `claude-haiku-4.5`, since the relay only forwards messages. The default
-     is `auto`. The installer checks the id's shape, not your entitlement. See
-     [a cheaper model for the relay](../examples/kiro-crew-museloop-shelf/README.md#a-cheaper-model-for-the-relay).
-     Instead of this option, you can also pin a model per App in Kiro Crew:
-     Settings, Chat, Model, Apps, row museloop Shelf (`apps.museloop-shelf.model`). That
-     pin applies while the agent's model is `auto`.
+   - `--museloop-url URL` 设置中继的 `museloop-ops-mcp-server` 使用的 museloop 地址
+     （只接受 loopback 上的 `http`）。默认是 `MUSELOOP_SHELF_MUSELOOP_URL`（如果设置了），
+     否则是 `http://127.0.0.1:9889`。它要保持与页面的 `museloop_url` 设置一致：
+     两者不一致时 museloop Shelf 拒绝启动中继。
+   - `--relay-model ID` 设置中继 agent 的模型，例如 `claude-haiku-4.5`，因为中继只是
+     转发消息。默认是 `auto`。安装器只检查 ID 的形状，不检查你的使用权限。见
+     [给中继换一个更便宜的模型](../examples/kiro-crew-museloop-shelf/README.md#a-cheaper-model-for-the-relay)。
+     你也可以不用这个选项，而是在 Kiro Crew 里按 App 单独固定模型：
+     Settings、Chat、Model、Apps、museloop Shelf 这一行（`apps.museloop-shelf.model`）。
+     这个固定只在 agent 的模型为 `auto` 时生效。
 
-4. Give the session-approval consent in the dashboard. On a first install the
-   installer stops with exit code 7 and prints Kiro Crew's link to the App.
-   Open it, or open the dashboard and go to Apps, Library, museloop Shelf (a
-   disabled App is not in the sidebar yet), read what the App asks for, and
-   enable it there. Kiro Crew accepts this consent only in the
-   dashboard, never from a script. museloop Shelf needs it because Kiro Crew refuses
-   an App's call that sets a chat's trust mode without it, and museloop Shelf sets
-   each relay chat to `normal` trust mode. It approves no tool request.
+4. 在仪表盘里给出会话授权同意。首次安装时安装器会以退出码 7 停下，并打印 Kiro Crew
+   指向该 App 的链接。打开它，或者打开仪表盘进入 Apps、Library、museloop Shelf（尚未
+   启用的 App 还不在侧边栏里），读一下这个 App 索要什么，然后在那里启用它。Kiro Crew
+   只在仪表盘里接受这项同意，绝不从脚本接受。museloop Shelf 需要它，是因为 Kiro Crew
+   会拒绝 App 那些设置聊天信任模式的调用（没有这项同意就拒绝），而 museloop Shelf 会把
+   每个中继聊天设为 `normal` 信任模式。它不会批准任何工具请求。
 
-5. Open the page: in the Kiro Crew dashboard, choose **museloop Shelf** in the
-   sidebar (route `/apps/museloop-shelf`). If the page says the App has no reachable
-   backend, restart Kiro Crew the way you normally do.
+5. 打开页面：在 Kiro Crew 仪表盘里，在侧边栏选 **museloop Shelf**（路由
+   `/apps/museloop-shelf`）。如果页面提示该 App 没有可达的后端，就按你平常的方式重启
+   Kiro Crew。
 
-Kiro Crew assigns the backend's loopback port when it starts the App, so you
-configure no port.
+Kiro Crew 会在启动 App 时分配后端的 loopback 端口，所以你不用配置端口。
 
-## Configure
+## 配置
 
-Open **Settings** at the foot of the museloop Shelf page. The settings are stored in
-the App's own `data/config.json`:
+打开 museloop Shelf 页面底部的 **Settings**。设置保存在 App 自己的
+`data/config.json` 里：
 
-| Setting | Default | What it does |
+| 设置项 | 默认值 | 作用 |
 |---|---|---|
-| `museloop_url` | `http://127.0.0.1:9889` | Where museloop is. Only `http` on `127.0.0.1`, `localhost`, or `::1` is accepted. |
-| `poll_seconds` | 5 | How often the page refreshes (3 to 60). |
-| `warm_hours`, `stale_hours` | 1, 48 | The idle ages that mark a session warm and stale. |
-| `persist_history` | on | Keeps a ledger of closed helpers: ids and times, no text. |
+| `museloop_url` | `http://127.0.0.1:9889` | museloop 在哪。只接受 `127.0.0.1`、`localhost` 或 `::1` 上的 `http`。 |
+| `poll_seconds` | 5 | 页面刷新间隔（3 到 60）。 |
+| `warm_hours`、`stale_hours` | 1、48 | 标记会话为温热和陈旧的空闲时长。 |
+| `persist_history` | 开启 | 保留已关闭 helper 的账目：ID 和时间，不含文本。 |
 
-You cannot pass environment variables to an App, so the Settings panel is the
-only way to point it at another museloop. The full table is in
-[Configuration](../examples/kiro-crew-museloop-shelf/README.md#configuration).
+你没法给 App 传环境变量，所以 Settings 面板是把它指向另一个 museloop 的唯一办法。
+完整表格见
+[配置](../examples/kiro-crew-museloop-shelf/README.md#configuration)。
 
-### Your ACP backend decides what a relay chat can reach
+### 你的 ACP 后端决定中继聊天能触达什么
 
-Kiro Crew runs chats on the backend named in its `agent.acp_backend` setting.
-To see yours, run `kirocrew config get agent.acp_backend`.
+Kiro Crew 用其 `agent.acp_backend` 设置里指定的后端跑聊天。要看你的是哪个，运行
+`kirocrew config get agent.acp_backend`。
 
-- **`kas`.** The relay agent's tool list is a strict allowlist: the chat gets
-  only its four museloop tools and Kiro Crew's `wait` tool, and they run without
-  asking you. Your Claude Code settings do not apply. You need no allow rule.
-- **`claude`.** The relay chat runs with your own Claude Code settings, so your
-  plugins, user-level MCP servers, and other built-in tools also reach it. Kiro
-  Crew refuses the shell and Claude Code's file-edit tools there. Each call of
-  the five relay tools asks for your permission until you add the allow rule
-  below.
+- **`kas`。** 中继 agent 的工具列表是一份严格的允许名单：聊天只能拿到它的四个 museloop
+  工具和 Kiro Crew 的 `wait` 工具，而且运行时不会征求你同意。你自己的 Claude Code 设置
+  不起作用。你不需要加任何允许规则。
+- **`claude`。** 中继聊天用你自己的 Claude Code 设置运行，所以你的插件、用户级 MCP
+  服务器及其他内置工具也会进入它。Kiro Crew 会拒绝在那里使用 shell 和 Claude Code 的
+  文件编辑工具。在加入下面的允许规则之前，中继的五个工具每次调用都会征求你的许可。
 
-On both backends, a plugin installed in Kiro Crew can add an MCP server to
-every agent, the relay agent included.
+在两种后端上，装在 Kiro Crew 里的 plugin 都能给每个 agent（包括中继 agent）添加一个
+MCP 服务器。
 
-### Add the Claude allow rule (claude backend only)
+### 添加 Claude 允许规则（仅 claude 后端）
 
-On the `claude` backend, add this rule once to your Claude Code user settings
-(`~/.claude/settings.json`), merged into any `permissions.allow` list you
-already have. It pre-approves the four museloop tools and Kiro Crew's `wait` tool.
-museloop Shelf never edits that file.
+在 `claude` 后端上，把下面这条规则一次性加进你的 Claude Code 用户设置
+（`~/.claude/settings.json`），合并进你已有的任何 `permissions.allow` 列表。它预先批准
+那四个 museloop 工具和 Kiro Crew 的 `wait` 工具。museloop Shelf 绝不会改这个文件。
 
 ```json
 {
@@ -154,105 +140,96 @@ museloop Shelf never edits that file.
 }
 ```
 
-The rule is user-wide and matches by name. Read
-[the one-time setup](../examples/kiro-crew-museloop-shelf/README.md#one-time-setup-the-claude-allow-rule)
-for what else it matches. On `kas` you skip this step.
+这条规则是用户级的，按名字匹配。它还匹配了些什么，见
+[一次性设置](../examples/kiro-crew-museloop-shelf/README.md#one-time-setup-the-claude-allow-rule)。
+在 `kas` 上可以跳过这一步。
 
-## Remote control a session
+## 远程控制一个会话
 
-1. On a session's card, press **Remote control**.
-2. Read the stated risk, and the detail behind **What the chat can reach**,
-   then press **Accept and remote control**. museloop Shelf creates a chat titled
-   "Remote control: <session>" and opens it.
-3. Type a message in the chat. The relay agent sends it to the conductor
-   tagged `[REMOTE-CONTROL]` (a message that starts with `/` goes untagged),
-   waits for the turn to end, and shows the reply between two marker lines.
+1. 在会话卡片上按 **Remote control**。
+2. 读一下提示的风险，以及 **What the chat can reach** 背后的细节，然后按
+   **Accept and remote control**。museloop Shelf 会创建一个标题为
+   "Remote control: <session>" 的聊天并打开它。
+3. 在聊天里输入消息。中继 agent 会把它以 `[REMOTE-CONTROL]` 标签发给主管（以 `/` 开头的
+   消息不带标签），等这一轮结束，然后在两条标记线之间显示回复。
 
-Keep these points in mind:
+记住以下几点：
 
-- Idle does not mean done. A conductor can be idle while its helpers still
-  work, so the relay agent reads each reply, checks back with pauses, and
-  reports which helpers are still working.
-- When the session waits for an approval, answer it in the **Answer** box on
-  the session's card, then choose Check again in the chat.
-- You can keep typing to the session directly. Your next message from the
-  chat then carries the tag `[REMOTE-CONTROL catch-up]`, and the session
-  opens its reply with a brief of what happened in between.
-- **End relay** on the card stops the chat, never the museloop session.
+- 空闲不等于完成。主管可能在 helper 还在干活时就处于空闲，所以中继 agent 会读每一条
+  回复，中间带停顿地回头检查，并报告哪些 helper 仍在工作。
+- 会话等待审批时，在会话卡片的 **Answer** 输入框里回答它，然后在聊天里选 Check again。
+- 你可以直接继续给会话打字。此后你从聊天发来的消息会带上 `[REMOTE-CONTROL catch-up]`
+  标签，会话的回复开头会先简述这段时间发生了什么。
+- 卡片上的 **End relay** 停止的是聊天，绝不会停止 museloop 会话。
 
-To start a session and remote control it at once, tick **and remote control
-it** in the Start dialog, then tick **I accept this risk**. The full behaviour
-is in [Remote control](../examples/kiro-crew-museloop-shelf/README.md#remote-control),
-and the relay texts are in the
-[remote control contract](../examples/kiro-crew-museloop-shelf/api-contract.md#remote-control).
+想一次完成启动会话并远程控制，就在 Start 对话框里勾选 **and remote control it**，
+然后勾选 **I accept this risk**。完整行为见
+[远程控制](../examples/kiro-crew-museloop-shelf/README.md#remote-control)，
+中继文案见
+[远程控制契约](../examples/kiro-crew-museloop-shelf/api-contract.md#remote-control)。
 
-## Security notes
+## 安全须知
 
-- Text from a museloop session reaches the relay chat's model, so an instruction
-  hidden in it could make the model call a tool the chat has. An allowed tool
-  runs without asking you. In a relay chat, refuse any permission request for
-  a tool other than the four museloop tools and `wait`.
-- On `claude`, keep Claude Code's `defaultMode` off `auto` and
-  `bypassPermissions` while you use relays. If you enable the Claude Code
-  sandbox, set `sandbox.autoAllowBashIfSandboxed: false` explicitly.
-- The session-approval consent lets the App's backend act on any of your local
-  Kiro Crew chats. museloop Shelf's code uses it only to set its own relay chats to
-  `normal` trust mode; Kiro Crew does not enforce that limit.
-- The backend talks only to museloop and its own Kiro Crew gateway on loopback,
-  sends no telemetry, runs no shell, and stores no message text.
+- museloop 会话里的文本会到达中继聊天的模型，因此藏在其中的指令可能让模型去调用聊天
+  拥有的工具。被允许的工具是运行而不问你的。在中继聊天里，除了那四个 museloop 工具和
+  `wait` 之外，任何工具的权限请求都要拒绝。
+- 在 `claude` 上使用中继期间，把 Claude Code 的 `defaultMode` 保持在非 `auto`、非
+  `bypassPermissions` 的状态。如果启用了 Claude Code 沙箱，要显式设置
+  `sandbox.autoAllowBashIfSandboxed: false`。
+- 会话授权同意让 App 的后端可以作用于你本地的任何 Kiro Crew 聊天。museloop Shelf 的代码
+  只用它来把自己的中继聊天设为 `normal` 信任模式；Kiro Crew 并不会强制这个限制。
+- 后端只在 loopback 上与 museloop 和它自己的 Kiro Crew gateway 通信，不发遥测，不跑
+  shell，也不存储消息文本。
 
-The details are in these sections of the App README:
-[the trust step](../examples/kiro-crew-museloop-shelf/README.md#the-trust-step-in-plain-words),
-[what the chat can reach](../examples/kiro-crew-museloop-shelf/README.md#what-the-chat-can-reach-read-this-first),
-[what holds and what does not](../examples/kiro-crew-museloop-shelf/README.md#what-holds-and-what-does-not),
-[what it never does](../examples/kiro-crew-museloop-shelf/README.md#what-it-never-does),
-and [privacy](../examples/kiro-crew-museloop-shelf/README.md#privacy).
+细节在 App README 的这些章节里：
+[信任这一步](../examples/kiro-crew-museloop-shelf/README.md#the-trust-step-in-plain-words)、
+[聊天能触达什么](../examples/kiro-crew-museloop-shelf/README.md#what-the-chat-can-reach-read-this-first)、
+[什么成立什么不成立](../examples/kiro-crew-museloop-shelf/README.md#what-holds-and-what-does-not)、
+[它从不做什么](../examples/kiro-crew-museloop-shelf/README.md#what-it-never-does)
+和 [隐私](../examples/kiro-crew-museloop-shelf/README.md#privacy)。
 
-## Update and uninstall
+## 更新与卸载
 
-To update, pull the repository and run the same install command again. The
-installer runs `kirocrew app update`, and Kiro Crew keeps the App's data. Kiro
-Crew also keeps the model already set on the installed relay agent, so a new
-`--relay-model` takes effect only after you uninstall and install again (then
-enable museloop Shelf in the dashboard again). An update from version 0.1.0 asks
-for the session-approval consent once more.
+要更新就拉取仓库并再跑一次同样的安装命令。安装器会运行 `kirocrew app update`，
+Kiro Crew 会保留 App 的数据。Kiro Crew 还会保留已安装中继 agent 上设置好的模型，所以
+新的 `--relay-model` 只有在卸载再重装之后才生效（然后还要在仪表盘里重新启用 museloop
+Shelf）。从 0.1.0 版本更新会再次要求会话授权同意。
 
-To uninstall:
+要卸载：
 
 ```bash
 examples/kiro-crew-museloop-shelf/install.sh --uninstall                 # keeps data/
 examples/kiro-crew-museloop-shelf/install.sh --uninstall --purge-data    # deletes data/ too
 ```
 
-Uninstalling removes the per-app trust grant. It never changes
-`agent.apps_allow_third_party`; if you set it with `--trust-all`, turn it off
-with `kirocrew config set agent.apps_allow_third_party false`.
+卸载会移除按 App 授予的信任。它绝不会改动 `agent.apps_allow_third_party`；如果你用
+`--trust-all` 设置过它，用 `kirocrew config set agent.apps_allow_third_party false`
+关掉。
 
-## Troubleshoot
+## 故障排查
 
-| You see | What to do |
+| 你看到的现象 | 怎么办 |
 |---|---|
-| Enable is refused with `app_execution_denied`, or the installer exits 4 | Run the installer again with `--trust-app` or `--trust-all`. |
-| The installer exits 7 | Enable museloop Shelf in the dashboard to give the session-approval consent (install step 4). |
-| The installer exits 3 | The page's sources (`ui/src` or its build config) changed since the committed bundle was built, and Node 22.12 or later with npm is not on `PATH`. Install Node so the installer rebuilds it, or pass `--no-build` to install the committed bundle as it is. |
-| The installer exits 6 | Put `museloop-ops-mcp-server` on `PATH`, then run it again. Nothing was installed. |
-| `app 'museloop-shelf' has no reachable backend` | Restart Kiro Crew the way you normally do, and check the App's log in Kiro Crew. |
-| "museloop is not reachable at ..." | Start `museloop-server`, or fix `museloop_url` in Settings. |
-| Remote control says `relay_museloop_mismatch` | Run the installer again with `--museloop-url` set to the page's `museloop_url`. |
-| Remote control says `gateway_refused (session_approval_not_granted)` | Enable museloop Shelf in the dashboard. |
-| A relayed card says a tool request is waiting | Deny it, unless you are on `claude`, have not added the allow rule yet, and the chat shows one of the five relay tools. |
+| 启用被拒绝并报 `app_execution_denied`，或安装器以 4 退出 | 用 `--trust-app` 或 `--trust-all` 再跑一次安装器。 |
+| 安装器以 7 退出 | 在仪表盘里启用 museloop Shelf 以给出会话授权同意（安装步骤 4）。 |
+| 安装器以 3 退出 | 页面的源码（`ui/src` 或它的构建配置）相对已提交的产物有变化，而 `PATH` 上没有 Node 22.12 或更高版本及 npm。装上 Node 让安装器重新构建，或传 `--no-build` 直接安装已提交的产物。 |
+| 安装器以 6 退出 | 把 `museloop-ops-mcp-server` 放到 `PATH` 上，然后重跑。什么也没装上。 |
+| `app 'museloop-shelf' has no reachable backend` | 按你平常的方式重启 Kiro Crew，并在 Kiro Crew 里查看该 App 的日志。 |
+| "museloop is not reachable at ..." | 启动 `museloop-server`，或在 Settings 里修正 `museloop_url`。 |
+| 远程控制报 `relay_museloop_mismatch` | 用 `--museloop-url` 设为页面的 `museloop_url`，再跑一次安装器。 |
+| 远程控制报 `gateway_refused (session_approval_not_granted)` | 在仪表盘里启用 museloop Shelf。 |
+| 中继的卡片提示有工具请求在等待 | 拒绝它，除非你用的是 `claude`、还没加允许规则、且聊天显示的是那五个中继工具之一。 |
 
-The full table is in
-[Troubleshooting](../examples/kiro-crew-museloop-shelf/README.md#troubleshooting).
+完整表格见
+[故障排查](../examples/kiro-crew-museloop-shelf/README.md#troubleshooting)。
 
-## See also
+## 相关文档
 
-- [museloop Shelf README](../examples/kiro-crew-museloop-shelf/README.md): the full
-  guide, verified behaviour, and limits
-- [museloop Shelf proposal](../examples/kiro-crew-museloop-shelf/PROPOSAL.md): why the
-  App exists and how it is designed
-- [museloop Shelf backend contract](../examples/kiro-crew-museloop-shelf/api-contract.md):
-  the routes and the remote control texts
-- [Control planes](control-planes.md): choose between the Web UI, the CLI, and
-  `museloop-ops-mcp`
-- [Web UI](web-ui.md) and [MCP Apps](mcp-apps.md): museloop's other visual surfaces
+- [museloop Shelf README](../examples/kiro-crew-museloop-shelf/README.md)：完整指南、
+  经过验证的行为与限制
+- [museloop Shelf 提案](../examples/kiro-crew-museloop-shelf/PROPOSAL.md)：这个 App
+  为什么存在，以及它是怎么设计的
+- [museloop Shelf 后端契约](../examples/kiro-crew-museloop-shelf/api-contract.md)：
+  路由与远程控制文案
+- [控制平面](control-planes.md)：在 Web UI、CLI 和 `museloop-ops-mcp` 之间选择
+- [Web UI](web-ui.md) 与 [MCP Apps](mcp-apps.md)：museloop 的另外两个可视化界面

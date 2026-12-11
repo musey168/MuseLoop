@@ -1,5 +1,7 @@
 # 远程 CLI 参考
 
+> 本文为上游归档快照，介绍实验性的 `museloop remote` 命令及其检查项，仅供追溯参考。
+
 `museloop remote` 为实验性的 Remote museloop 机器保存本地注册信息，并检查笔记本与远程端的前置条件。它在检查过程中从不创建云资源，也不改动已注册的机器。SSH 阶段使用用户的 SSH 配置，可打开 SSM 会话（完整检查期间最多三个）。`check` 始终使用 SSH 主机 `museloop-<box>`；若按指南配置为 `Host museloop-box`，则把机器注册为 `box`。
 
 ```bash

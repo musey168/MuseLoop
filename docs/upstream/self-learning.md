@@ -1,16 +1,17 @@
-# Self-Learning
+# 自学习
 
-museloop's self-learning loop lets a multi-agent workflow improve as it runs
-repeatedly: agents report **outcomes** of their work, a **retrospector** agent
-distills those outcomes into durable memory **lessons**, and — behind a second,
-stricter gate — reinforced lessons can be **promoted**, by an operator running
-`museloop memory promote`, into agent profile files so every future session starts
-with them.
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-Everything in this document is **opt-in and off by default**. A museloop deployment
-that never touches the flags behaves identically to one without the feature.
+museloop 的自学习闭环让一个多智能体工作流在反复运行中不断改进：智能体上报它们工作的
+**结果（outcome）**，一个**复盘器（retrospector）**智能体把这些结果蒸馏成持久记忆里的
+**教训（lesson）**，而在第二道更严的门后面，被强化的教训可以由运维方运行
+`museloop memory promote` **提升（promote）**成智能体 profile 文件，让之后每个会话
+一开始就带上它们。
 
-## The loop at a glance
+本文涉及的一切都是**可选开启、默认关闭**的。从不碰这些标志的 museloop 部署，表现与
+没有这个功能时完全一致。
+
+## 闭环一览
 
 ```
 worker/supervisor ──report_outcome (MCP)──▶ workflow_outcomes (SQLite)
@@ -28,28 +29,26 @@ operator ──museloop memory promote <agent> --apply──▶ "## Learned Patt
                                                  in the agent's profile .md
 ```
 
-Three tiers, three risk levels:
+三层、三个风险等级：
 
-1. **Outcome capture** (Phase 1) — cheap, content-free records of what
-   happened. Signal only.
-2. **Lesson storage** — ordinary agent-scope memories written by the
-   retrospector; advisory context, forgettable, lint-checked like any other
-   memory (see [Memory](memory.md)).
-3. **Instruction promotion** (Phase 2) — mutates profile markdown shared by
-   every session. Highest risk, strictest gate, dry-run by default.
+1. **结果采集**（阶段 1）——对「发生了什么」的廉价、不含内容的记录。只有信号。
+2. **教训存储**——由复盘器写入的普通 agent 作用域记忆；是建议性的上下文，可以被遗忘，
+   像其他任何记忆一样接受 lint 检查（见[记忆](memory.md)）。
+3. **指令提升**（阶段 2）——会改动每个会话共享的 profile markdown。风险最高、门最严，
+   默认只做 dry-run。
 
-## Feature flags
+## 功能标志
 
-The flags nest: **promotion ⊂ learning ⊂ memory**. A disabled parent forces
-every child off regardless of the child's setting.
+这些标志是嵌套的：**提升 ⊂ 学习 ⊂ 记忆**。父级被关掉时，无论子级怎么设置，所有子级
+都会被强制关闭。
 
-| Setting (settings.json `memory` section) | Default | Env override | Gates |
+| 设置项（settings.json 的 `memory` 段） | 默认值 | 环境变量覆盖 | 门控什么 |
 |---|---|---|---|
-| `enabled` | `true` | `MUSELOOP_MEMORY_ENABLED` | the whole memory subsystem |
-| `learning_enabled` | **`false`** | `MUSELOOP_MEMORY_LEARNING_ENABLED` | outcome capture (`report_outcome`, `/outcomes`) |
-| `instruction_promotion_enabled` | **`false`** | `MUSELOOP_MEMORY_INSTRUCTION_PROMOTION_ENABLED` | profile mutation (`museloop memory promote --apply`) |
+| `enabled` | `true` | `MUSELOOP_MEMORY_ENABLED` | 整个记忆子系统 |
+| `learning_enabled` | **`false`** | `MUSELOOP_MEMORY_LEARNING_ENABLED` | 结果采集（`report_outcome`、`/outcomes`） |
+| `instruction_promotion_enabled` | **`false`** | `MUSELOOP_MEMORY_INSTRUCTION_PROMOTION_ENABLED` | profile 改动（`museloop memory promote --apply`） |
 
-Enable learning:
+开启学习：
 
 ```bash
 # settings.json
@@ -59,151 +58,124 @@ Enable learning:
 export MUSELOOP_MEMORY_LEARNING_ENABLED=true
 ```
 
-Disabled behavior (mirrors the memory subsystem's idiom):
+关闭时的行为（与记忆子系统的惯例一致）：
 
-- **Writes fail loud, before validation** — `record_outcome()` raises
-  `LearningDisabledError`; `PromotionService.apply()` raises
-  `PromotionDisabledError`. Nothing is ever partially written.
-- **Reads fail silent** — `list_outcomes()` returns `[]`; `GET /outcomes`
-  and `POST /outcomes` return 404; the `report_outcome` MCP tool returns a
-  `{"disabled": true}` payload the agent can surface and move on from.
-- **Errors fail closed, but say so** — an unreadable settings file leaves both
-  learning flags `false` (opt-in features fail closed; deliberately opposite to
-  `memory.enabled`, which fails open because it is opt-out). Failing closed is
-  not the same as *reporting* "disabled", though: `GET`/`POST /outcomes` answer
-  **503** when `settings.json` exists but cannot be read, and the MCP tools turn
-  that into a plain `error` with **no `disabled` key**. The distinction is
-  load-bearing — agents are told to skip a `disabled: true` payload silently, so
-  labelling a permissions fault "disabled" is how a broken data directory comes
-  to look like a deliberate opt-out. `GET /settings/memory` reports
-  `settings_readable` for the same reason.
-- **An unreachable server is not "disabled" either** — `report_outcome` and
-  `list_outcomes` reach museloop-server over HTTP, so a down backplane returns
-  `{"success": false, "error": "Failed to connect to museloop-server…"}`, never a
-  disabled payload.
+- **写入大声失败，且在校验之前**——`record_outcome()` 抛 `LearningDisabledError`；
+  `PromotionService.apply()` 抛 `PromotionDisabledError`。任何东西都不会被部分写入。
+- **读取静默失败**——`list_outcomes()` 返回 `[]`；`GET /outcomes` 与 `POST /outcomes`
+  返回 404；`report_outcome` MCP 工具返回一个 `{"disabled": true}` 载荷，智能体可以
+  把它呈现出来然后继续。
+- **出错时默认关闭，但会说明**——设置文件读不出来时，两个学习标志都保持 `false`
+  （可选开启的功能默认关闭；这与 `memory.enabled` 刻意相反，后者是可选关闭的，所以
+  默认放行）。不过默认关闭并不等于*报告*「已禁用」：`settings.json` 存在但读不出来时，
+  `GET`/`POST /outcomes` 回答 **503**，MCP 工具会把它变成一个普通的 `error`，**不带
+  `disabled` 键**。这个区别是要紧的——智能体被告知要静默跳过 `disabled: true` 载荷，
+  所以把一个权限故障标成「已禁用」，正是让一个坏掉的数据目录看起来像有意关闭的路径。
+  `GET /settings/memory` 出于同样的理由报告 `settings_readable`。
+- **服务器连不上也不等于「已禁用」**——`report_outcome` 与 `list_outcomes` 是通过 HTTP
+  访问 museloop-server 的，所以后端挂掉时返回的是
+  `{"success": false, "error": "Failed to connect to museloop-server…"}`，绝不是
+  disabled 载荷。
 
-## Phase 1 — outcome capture
+## 阶段 1——结果采集
 
-An **outcome** is one row describing one unit of agent work: a workflow step,
-a package conversion, a review round.
+一个**结果**是描述一个智能体工作单元的一行记录：一个 workflow 步骤、一次包转换、
+一轮评审。
 
-| Field | Notes |
+| 字段 | 说明 |
 |---|---|
-| `task_label` | short label, e.g. `"convert package CustomerETL (iteration 2)"` (≤200 chars) |
-| `success` | boolean |
-| `score` | optional 0–100 quality metric (e.g. a benchmark score) |
-| `friction_notes` | 1–3 sentences on what was hard or wrong — **conclusions only, never transcripts/logs/file contents** (≤1000 chars) |
-| `workflow_name`, `agent_profile` | grouping labels; `agent_profile` defaults from the calling terminal |
-| `session_name`, `source_terminal_id` | resolved automatically from the caller's `MUSELOOP_TERMINAL_ID` |
+| `task_label` | 短标签，例如 `"convert package CustomerETL (iteration 2)"`（≤200 字符） |
+| `success` | 布尔值 |
+| `score` | 可选的 0–100 质量指标（例如某个基准分数） |
+| `friction_notes` | 1–3 句说明哪里难或哪里错——**只要结论，绝不要转录文本/日志/文件内容**（≤1000 字符） |
+| `workflow_name`、`agent_profile` | 分组标签；`agent_profile` 默认取自调用方终端 |
+| `session_name`、`source_terminal_id` | 从调用方的 `MUSELOOP_TERMINAL_ID` 自动解析 |
 
-Surfaces:
+入口界面：
 
-- **MCP tools** — `report_outcome` (how agents report; session and agent
-  profile resolve automatically from the calling terminal) and
-  `list_outcomes` (how the retrospector reads them back, newest first,
-  defaulting to the caller's session).
-- **HTTP** `POST /outcomes` (write-scope gated) and
+- **MCP 工具**——`report_outcome`（智能体如何上报；会话与 agent profile 从调用方终端
+  自动解析）与 `list_outcomes`（复盘器如何读回，最新的在前，默认是调用方自己的会话）。
+- **HTTP** `POST /outcomes`（写作用域门控）与
   `GET /outcomes?session_name=&agent_profile=&workflow_name=&limit=`
-  (read-scope gated) — the operator surface.
-- Storage: `workflow_outcomes` table in museloop's SQLite DB, indexed by
-  `(session_name, created_at)` and `(agent_profile, created_at)`.
+  （读作用域门控）——运维方界面。
+- 存储：museloop SQLite 里的 `workflow_outcomes` 表，按 `(session_name, created_at)`
+  与 `(agent_profile, created_at)` 建索引。
 
-**Linking an outcome to a launch.** museloop keeps a small record of every
-terminal launch (labels, timings and ids, never prompts or output), and keeps
-it after the terminal is deleted. `report_outcome` takes an optional
-`terminal_id`: the worker terminal that did this unit of work. Only two
-reporters may link to it: the worker itself, or the terminal that created it
-directly with `assign` or `handoff`, also after the worker was deleted. A
-grandparent or any other terminal is refused: the tool returns
-`success: false` with an error, and nothing is recorded. When you pass
-`terminal_id`, the result also carries `launch_linked`:
+**把结果关联到一次启动。** museloop 为每次终端启动保留一小份记录（标签、时间与 id，
+绝不包含提示词或输出），并且在终端被删除后仍然保留。`report_outcome` 接受一个可选的
+`terminal_id`：就是完成这单元工作的那个 worker 终端。只有两个上报者可以关联它：worker
+自己，或者直接用 `assign` 或 `handoff` 创建了它的那个终端（worker 被删除之后也可以）。
+祖辈或其他任何终端都会被拒绝：工具返回 `success: false` 及一个错误，什么都不会被
+记录。当你传了 `terminal_id`，结果还会带上 `launch_linked`：
 
-- `true`: the outcome was recorded and joined to that launch;
-- `false`: the outcome was recorded without a link, for example because
-  there is no launch record for that id (a worker on another node) or because
-  the worker reported on its own launch after the launch had ended.
+- `true`：结果被记录并与那次启动关联；
+- `false`：结果被记录但没有关联，例如那个 id 没有启动记录（在另一个节点上的 worker），
+  或者 worker 在启动已经结束后才上报自己的启动。
 
-### Wiring a workflow for learning
+### 为学习接线工作流
 
-Two SOP additions make a workflow learn (see
-`agent_store/retrospector.md` and the worked example below):
+两项 SOP 增补能让一个工作流变得可学习（见 `agent_store/retrospector.md` 和下面的
+实例）：
 
-1. **Supervisors report outcomes** after each meaningful step:
+1. **Supervisor 在每个有意义的步骤后上报结果：**
 
-   > 8. **Report the outcome** — call the `report_outcome` MCP tool:
-   >    `task_label="convert package <name> (iteration N)"`,
-   >    `success=<validator PASS/FAIL>`, `workflow_name="ssis-migration"`,
-   >    `agent_profile="transformer"`,
-   >    `friction_notes=<1-2 sentence root cause, or "" on pass>`
+   > 8. **上报结果**——调用 `report_outcome` MCP 工具：
+   >    `task_label="convert package <name> (iteration N)"`、
+   >    `success=<validator PASS/FAIL>`、`workflow_name="ssis-migration"`、
+   >    `agent_profile="transformer"`、
+   >    `friction_notes=<1-2 句根因，通过时为 "">`
    >
-   > If the tool returns `disabled: true`, skip silently and continue —
-   > learning is off for this run and that is expected.
+   > 如果工具返回 `disabled: true`，静默跳过继续——这次运行学习是关着的，这是预期的。
 
-2. **Supervisors hand off to the retrospector** after each work item:
+2. **Supervisor 在每个工作项之后交给复盘器：**
 
-   > 18. **Handoff to retrospector** — message: "Retrospect on session
-   >     <session_name>, workflow <name>, package <item>. Agents involved:
-   >     transformer, improver." Record its one-line summary in the run log.
+   > 18. **交给复盘器**——消息："复盘会话 <session_name>、工作流 <name>、包 <item>。
+   >     参与的智能体：transformer、improver。"把它的单行摘要记进运行日志。
 
-Workers additionally get a `## Memory` section telling them to look up
-lessons and store new ones (the [museloop-learning skill](#the-museloop-learning-skill)
-packages this guidance).
+Worker 还会额外拿到一个 `## Memory` 段，告诉它们去查教训并存储新教训
+（[museloop-learning 技能](#museloop-learning-技能)把这份指引打包好了）。
 
-## The retrospector agent
+## 复盘器智能体
 
-`agent_store/retrospector.md` is a built-in single-purpose profile, patterned
-on `memory_manager`: it reads the session's outcomes (`list_outcomes`),
-checks which lessons already exist (`memory_recall`), and distills **0–3
-lessons per retrospection** via `store_lesson`.
+`agent_store/retrospector.md` 是一个内置的单用途 profile，参照 `memory_manager` 的
+模式：它读取会话的结果（`list_outcomes`），检查已经存在哪些教训（`memory_recall`），
+并通过 `store_lesson` 蒸馏出**每次复盘 0–3 条教训**。
 
-`store_lesson` exists because `memory_store` resolves agent scope from the
-**calling** terminal's profile — a retrospector using it would file every
-lesson under `retrospector`. `store_lesson` takes a required
-`target_agent_profile` and stores into **that worker's** agent scope
-(type fixed to `feedback`), so the worker's own `memory_recall` and
-`museloop memory promote <worker>` find the lessons. Agent scope is not part of the
-`<museloop-memory>` block injected at session start, so a lesson reaches a worker
-only through `memory_recall` or, after a promote, its profile's
-`## Learned Patterns` block. Lessons are filed under the profile name; an
-ephemeral agent gets a generated name for each launch, so lessons stored for one
-are not found by a later one. Provenance fields
-still record the retrospector as the writer.
+之所以有 `store_lesson`，是因为 `memory_store` 从**调用方**终端的 profile 解析 agent
+作用域——复盘器用它的话，每条教训都会被归到 `retrospector` 名下。`store_lesson` 接受
+一个必填的 `target_agent_profile`，并存入**那个 worker 的** agent 作用域（类型固定为
+`feedback`），这样 worker 自己的 `memory_recall` 和 `museloop memory promote <worker>`
+才能找到这些教训。agent 作用域不属于会话启动时注入的 `<museloop-memory>` 块，所以一条
+教训只能通过 `memory_recall` 到达 worker，或者在提升之后通过它 profile 里的
+`## Learned Patterns` 块到达。教训按 profile 名归档；临时智能体每次启动都会得到一个
+生成的名字，所以为某一次启动存的教训不会被后一次找到。来源字段仍会把复盘器记为写入者。
 
-Cross-agent writes are **authorized server-side**: the caller's profile —
-resolved from its terminal record, never from tool arguments — must declare
-the `store_lesson` capability in its frontmatter (the built-in retrospector
-does; ordinary worker profiles must not). Without it, a worker calling
-`store_lesson(target_agent_profile="reviewer", ...)` is refused — otherwise
-any agent could inject permanent feedback into any other agent's future
-sessions. Writing to one's *own* scope needs no capability (it grants
-nothing beyond `memory_store(scope="agent")`), and a caller whose terminal
-context cannot be resolved is refused outright. `list_outcomes` likewise
-fails closed: without an explicit `session_name` it requires the caller's
-own session and never falls back to a cross-session listing.
+跨智能体写入是**在服务端授权**的：调用方的 profile——从它的终端记录解析，绝不从工具
+参数解析——必须在 frontmatter 里声明 `store_lesson` 能力（内置的复盘器有；普通 worker
+profile 不该有）。没有它，worker 调用 `store_lesson(target_agent_profile="reviewer", ...)`
+会被拒绝——否则任何智能体都能把永久性的反馈注入到其他任何智能体未来的会话里。写入
+*自己*的作用域不需要任何能力（它不授予超出 `memory_store(scope="agent")` 的东西），
+而终端上下文无法解析的调用方会被直接拒绝。`list_outcomes` 同样默认关闭：没有显式的
+`session_name` 时它要求是调用方自己的会话，绝不回退到跨会话列举。
 
-Lesson contract (enforced by the profile's rules):
+教训契约（由 profile 的规则强制）：
 
-- **Agent scope** (`scope="agent"`) for craft lessons; project scope for
-  facts about the codebase. Never global/federated.
-- **Type `feedback`** for hard-won corrections (permanent), `project` for
-  project facts.
-- **1–2 sentences ending with `Applies when: <trigger>`** — the trigger
-  clause lets the agent tell, when it recalls the lesson, whether it applies
-  to the task.
-- Learn from failures **and** successes; cite the task label; store nothing
-  when no general pattern emerged ("no lessons" is a valid outcome).
-- Never store transcripts, logs, stack traces, or secrets.
+- **agent 作用域**（`scope="agent"`）用于技艺类教训；关于代码库的事实用项目作用域。
+  绝不用全局/联邦作用域。
+- 来之不易的纠正用类型 `feedback`（永久），项目事实用 `project`。
+- **1–2 句话，以 `Applies when: <trigger>` 结尾**——这个触发条件子句让智能体在回忆教训
+  时能判断它是否适用于当前任务。
+- 从失败**和**成功中学习；引用任务标签；没有出现可泛化的模式时什么都不存（「没有教训」
+  也是一个有效结果）。
+- 绝不存储转录文本、日志、堆栈或机密。
 
-Because lessons are ordinary memories, everything in [Memory](memory.md)
-applies to them, except that agent scope is not injected into new sessions:
-recall (which bumps `access_count` — the reinforcement signal, at most once a
-minute per lesson), `museloop memory lint` contradiction checks, retention, and the
-audit log.
+因为教训就是普通记忆，[记忆](memory.md)里的一切都适用于它们，唯一的例外是 agent 作用域
+不会注入新会话：回忆（会 bump `access_count`——这是强化信号，每条教训最多每分钟一次）、
+`museloop memory lint` 的矛盾检查、保留策略和审计日志。
 
-## Phase 2 — instruction promotion
+## 阶段 2——指令提升
 
-Promotion moves *reinforced* lessons out of memory and into the agent's
-profile markdown, inside a delimited block:
+提升把*被强化过的*教训从记忆里搬进智能体的 profile markdown，放在一个带定界符的块里：
 
 ```markdown
 <!-- museloop-learned:begin -->
@@ -214,74 +186,56 @@ profile markdown, inside a delimited block:
 <!-- museloop-learned:end -->
 ```
 
-### The promotion gate
+### 提升门控
 
-A lesson is **eligible** when all of:
+一条教训在满足以下**全部**条件时是**合格（eligible）**的：
 
-- agent scope, keyed to the target profile;
-- type `feedback` or `project` (the memory **type label** — promotion only
-  ever draws from *agent-scope* memories; project-*scope* memories are not
-  promotable);
-- `access_count >= 3` (configurable via `--min-recalls`) — i.e. it was
-  *recalled* at least 3 times after storage. Recall frequency is the
-  reinforcement signal: every recall means the agent found the
-  lesson relevant again;
-- ≤ 400 characters (compact it first if longer).
+- agent 作用域，以目标 profile 为键；
+- 类型为 `feedback` 或 `project`（记忆的**类型标签**——提升只会从*agent 作用域*的记忆
+  里取；项目作用域的记忆不可提升）；
+- `access_count >= 3`（可通过 `--min-recalls` 配置）——也就是说存入之后至少被*回忆*过
+  3 次。回忆频率就是强化信号：每次回忆都意味着智能体又一次觉得这条教训相关；
+- ≤ 400 字符（更长就先压缩）。
 
-### Promotion, recall, and retention
+### 提升、回忆与保留
 
-Promotion **copies, never moves**. The backing memory stays in the wiki and
-continues to participate in recall unchanged; the promoted
-text additionally becomes part of the profile itself — present in **every**
-session deterministically, without competing for the injection budget or
-needing a `memory_recall`. Re-running `promote` never proposes an
-already-promoted lesson again unless its memory text changed, in which case
-it proposes an **update** to the same block item.
+提升是**复制，从不移动**。底层记忆留在 wiki 里，照常参与回忆；被提升的文本额外成为
+profile 本身的一部分——确定性地出现在**每个**会话里，不与注入预算竞争，也不需要
+`memory_recall`。重跑 `promote` 不会再次提议一条已经提升过的教训，除非它的记忆文本
+变了；那种情况下它提议的是对同一个块条目的**更新**。
 
-Promoted lessons are **not subject to memory retention**: the profile block
-is a file, not a memory, so `cleanup_service` never touches it — once
-promoted, a learning survives even if the backing memory were later
-forgotten. (In practice the backing memories cannot expire either: agent
-scope has no retention window, and `feedback`-type memories are permanent
-regardless of scope.) Removing a promoted lesson is always an explicit
-operation — a remove delta or editing the profile — never a timer.
+被提升的教训**不受记忆保留策略约束**：profile 块是一个文件，不是一条记忆，所以
+`cleanup_service` 永远不会碰它——一旦提升，即使底层记忆后来被遗忘了，这条学习也会
+留存。（实践中底层记忆同样不会过期：agent 作用域没有保留窗口，而且 `feedback` 类型的
+记忆无论在哪个作用域都是永久的。）移除一条被提升的教训永远是显式操作——一个 remove
+增量，或者直接编辑 profile——绝不会靠定时器。
 
-### Safety design
+### 安全设计
 
-> **⚠️ Security: promoted lessons are untrusted instructions.** Lesson text
-> is written by agents from agent-observed outcomes. Promotion validates
-> length and rejects marker injection, but it does **not** — and cannot —
-> validate lesson *content* for adversarial or subtly wrong instructions.
-> `museloop memory promote --apply` elevates that text into standing profile
-> instructions that every future session of the agent obeys. Treat every
-> promote diff as an **untrusted-instruction change**: review it with the
-> same scrutiny as a pull request that edits an agent's system prompt,
-> before applying. Never wire `--apply` into an unattended pipeline.
+> **⚠️ 安全：被提升的教训是不受信任的指令。** 教训文本由智能体根据智能体观察到的结果
+> 写成。提升会校验长度并拒绝标记注入，但它**不会**——也不可能——校验教训*内容*是否
+> 带有对抗性或细微错误的指令。`museloop memory promote --apply` 会把那段文本提升为
+> 常驻的 profile 指令，智能体之后每个会话都会遵守它。要把每一次 promote 的 diff 都
+> 当作**不受信任指令的改动**来对待：在应用之前，用与「修改智能体系统提示词的 pull
+> request」同样的严格程度去审它。绝不要把 `--apply` 接进无人值守的流水线。
 
-- **Dry-run by default.** `museloop memory promote <agent>` prints the plan;
-  only `--apply` mutates, and only when `instruction_promotion_enabled` is
-  true. (Mirrors `museloop memory heal`.)
-- **Itemized deltas, never rewrites.** Each lesson is an addressable
-  `<!-- lesson: key -->` item; promotion adds/updates/removes individual
-  items and never regenerates the block wholesale — this prevents the
-  brevity-bias / context-collapse failure modes of iterative full rewrites.
-- **Everything outside the delimited block is preserved byte-for-byte**;
-  writes are atomic (temp file + rename); marker injection through lesson
-  text is rejected; a corrupted/unclosed marker drops only the marker token,
-  never user content.
-- **Caps:** max 10 lessons per profile, 400 chars per lesson. At the cap,
-  new adds are *skipped* (reported), never silently evicted — removal is
-  always an explicit operation.
-- **Only writable stores.** Promotion targets profiles in your configured
-  agent directories; built-in package profiles are refused on both the
-  default lookup and the explicit `--profile-path` route (copy them into
-  an agent dir first). Profile files must already exist.
-- **Audited.** Every apply writes a content-free entry (profile + lesson
-  keys) to the memory audit log.
-- **Reviewable and revertible.** Profiles are files — keep them in git,
-  review the promote diff like any change, `git checkout` to revert. If a
-  metric regresses after a promotion, revert the profile and
-  `memory_forget` the lesson.
+- **默认 dry-run。** `museloop memory promote <agent>` 打印计划；只有 `--apply` 会改动，
+  而且只在 `instruction_promotion_enabled` 为真时才改动。（与 `museloop memory heal`
+  一致。）
+- **逐条增量，绝不整体重写。** 每条教训是一个可寻址的 `<!-- lesson: key -->` 条目；
+  提升只增/改/删单个条目，绝不整体重新生成那个块——这避免了迭代式整体重写带来的
+  简洁性偏好 / 上下文坍塌失效模式。
+- **定界块之外的一切逐字节保留**；写入是原子的（临时文件 + rename）；通过教训文本的
+  标记注入会被拒绝；标记损坏/未闭合时只丢掉标记记号，绝不丢用户内容。
+- **上限：**每个 profile 最多 10 条教训，每条 400 字符。到达上限时，新增的*跳过*
+  （会被报告），绝不静默逐出——移除永远是显式操作。
+- **只写可写的存储。** 提升的目标是你配置的智能体目录里的 profile；内置的包 profile
+  在默认查找和显式 `--profile-path` 两条路径上都会被拒绝（先把它们复制到某个智能体
+  目录里）。profile 文件必须已经存在。
+- **有审计。** 每次 apply 都会往记忆审计日志写一条不含内容的条目（profile + 教训键）。
+- **可审可回滚。** profile 就是文件——把它们放进 git，像审任何改动一样审 promote 的
+  diff，用 `git checkout` 回滚。如果某次提升后指标退步，就回滚 profile 并用
+  `memory_forget` 忘掉那条教训。
 
 ### CLI
 
@@ -296,55 +250,46 @@ museloop memory promote transformer --apply
 museloop memory promote transformer --min-recalls 5 --profile-path ~/agents/transformer.md
 ```
 
-## The museloop-learning skill
+## museloop-learning 技能
 
-The `museloop-learning` skill (`skills/museloop-learning/SKILL.md`) packages the agent
-habits: supervisors learn when to `report_outcome` and how to dispatch the
-retrospector; workers learn to recall lessons and store new ones with
-`Applies when:` triggers. Add it to profiles the way `museloop-memory` is added.
+`museloop-learning` skill（`skills/museloop-learning/SKILL.md`）把这些智能体习惯打包
+起来：supervisor 学会何时 `report_outcome`、如何派发复盘器；worker 学会回忆教训、
+以及用 `Applies when:` 触发条件存储新教训。像加 `museloop-memory` 那样把它加进 profile。
 
-## Recommended operating pattern (A/B-validated)
+## 推荐运行模式（A/B 验证过）
 
-The loop was validated with a 20-package controlled A/B experiment (identical
-tasks, learning on vs off; see `docs/self-learning-validation.md`). The
-pattern that worked:
+这个闭环是用一次 20 个包的对照 A/B 实验验证过的（任务完全相同，学习开 vs 关；见
+`docs/self-learning-validation.md`）。有效的模式是：
 
-1. Enable `learning_enabled` for repeated production-style workflows; leave
-   it off for one-off/debug sessions (junk lessons pollute agent scope).
-2. Let lessons accumulate and reinforce for a batch of work items
-   (~10 items) before promoting anything.
-3. Promote **between batches**, dry-run first, and review the diff. Keep
-   `instruction_promotion_enabled` off except at that moment (or permanently,
-   promoting manually).
-4. Use the *next* batch's metrics as the promotion's eval; revert on
-   regression.
-5. Run `museloop memory lint` between batches — contradiction or poison findings
-   mean the retrospector is storing noise.
+1. 对反复出现的生产型工作流开启 `learning_enabled`；一次性/调试会话保持关闭
+   （垃圾教训会污染 agent 作用域）。
+2. 让教训先积累并强化一批工作项（约 10 项）再提升任何东西。
+3. 在**批次之间**提升，先 dry-run，然后审 diff。除那一刻之外保持
+   `instruction_promotion_enabled` 关闭（或者永久关闭、手工提升）。
+4. 用*下一批*的指标作为本次提升的评测；一旦退步就回滚。
+5. 批次之间跑 `museloop memory lint`——出现矛盾或投毒发现意味着复盘器在存噪音。
 
-Measured result (LLM-judged proxy task, median-of-3 scoring): on work items
-where the baseline struggled, the learning arm won 6/6 with a mean +11-point
-gain (sign test p = 0.016); on items the baseline already handled well the
-effect was neutral (−0.1). Cost: roughly 2× worker latency from the injected
-lesson context (the experiment branch injected lessons; current museloop does not) — worth it where the alternative is repeated fix iterations.
+实测结果（由 LLM 评分的代理任务，取 3 次的中位数）：在基线本就吃力的工作项上，学习组
+6/6 全胜，平均 +11 分（符号检验 p = 0.016）；在基线本来就能轻松处理的条目上效果中性
+（−0.1）。成本：注入的教训上下文让 worker 延迟大约翻倍（实验分支注入了教训；当前的
+museloop 不注入）——在替代方案是反复返工的地方，这笔买卖划算。
 
-## Limitations
+## 限制
 
-- **Lessons are not injected, and nothing promotes on its own.** A new session
-  does not receive agent-scope lessons in its `<museloop-memory>` block, and
-  promotion happens only when an operator runs `museloop memory promote --apply`.
-- **No automatic session-end trigger.** Retrospection runs when a supervisor
-  hands off to the retrospector; nothing fires it automatically on
-  `post_kill_session` today.
-- **The recall-count gate is a signal-free heuristic.** Where a workflow has
-  a real fitness metric (validator scores, benchmarks), gate promotions on
-  it externally — museloop only checks reinforcement, not "did quality improve".
-- **Lessons cost tokens.** Each `memory_recall` and the promoted
-  `## Learned Patterns` block add to the agent's context, and both grow with the
-  lesson store; keep promoted lessons few for latency-sensitive setups.
+- **教训不会被注入，也没有任何东西会自动提升。** 新会话不会在自己的
+  `<museloop-memory>` 块里收到 agent 作用域的教训，提升只在运维方运行
+  `museloop memory promote --apply` 时发生。
+- **没有会话结束自动触发。** 复盘是在 supervisor 交给复盘器时跑的；今天没有任何东西
+  在 `post_kill_session` 时自动触发它。
+- **回忆计数门控是一个不含信号的启发式。** 如果一个工作流有真正的适应度指标（validator
+  分数、基准测试），就在外部按它来门控提升——museloop 只检查强化，不检查「质量有没有
+  变好」。
+- **教训要花 token。** 每次 `memory_recall` 以及被提升的 `## Learned Patterns` 块都会
+  增加智能体的上下文，而且两者都随教训库增长；对延迟敏感的场景要少提升几条。
 
-## See also
+## 另见
 
-- [Memory](memory.md) — scopes, injection, lint/heal, audit log
-- [Configuration](configuration.md#memory-memory) — all `memory.*` settings
-- [API](api.md) — `/outcomes` endpoints
-- `docs/self-learning-validation.md` — the A/B experiment write-up
+- [记忆](memory.md)——作用域、注入、lint/heal、审计日志
+- [配置](configuration.md#记忆memory)——全部 `memory.*` 设置项
+- [API](api.md)——`/outcomes` 端点
+- `docs/self-learning-validation.md`——A/B 实验记录

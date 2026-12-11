@@ -1,32 +1,33 @@
+%% 上游归档快照：主管并行调度多个数据分析师的时序图，仅供追溯参考。
 sequenceDiagram
-    participant S as Supervisor
-    participant A1 as Data Analyst 1
-    participant A2 as Data Analyst 2
-    participant A3 as Data Analyst 3
-    participant R as Report Generator
-    
+    participant S as 主管
+    participant A1 as 数据分析师 1
+    participant A2 as 数据分析师 2
+    participant A3 as 数据分析师 3
+    participant R as 报告生成器
+
     S->>A1: assign("Analyze Dataset A")
-    Note over S: continues immediately
+    Note over S: 立即继续
     S->>A2: assign("Analyze Dataset B")
-    Note over S: continues immediately
+    Note over S: 立即继续
     S->>A3: assign("Analyze Dataset C")
-    Note over S: continues immediately
-    
+    Note over S: 立即继续
+
     S->>R: handoff("Create report template")
-    Note over S: waits for completion
-    R-->>S: Returns template
-    
-    par Parallel Execution
-        A1->>A1: Analyzing Dataset A
+    Note over S: 等待完成
+    R-->>S: 返回模板
+
+    par 并行执行
+        A1->>A1: 正在分析数据集 A
     and
-        A2->>A2: Analyzing Dataset B
+        A2->>A2: 正在分析数据集 B
     and
-        A3->>A3: Analyzing Dataset C
+        A3->>A3: 正在分析数据集 C
     end
-    
+
     A1->>S: send_message("Dataset A analysis")
     A2->>S: send_message("Dataset B analysis")
     A3->>S: send_message("Dataset C analysis")
-    
-    Note over S: Combines template + analysis results
-    S->>S: Generate final report
+
+    Note over S: 合并模板与分析结果
+    S->>S: 生成最终报告

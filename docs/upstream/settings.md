@@ -1,12 +1,14 @@
 # 设置
 
+> 本文为上游归档快照，记录旧版设置项说明；设置已迁移，统一 `settings.json` schema 以 `configuration.md` 为准，仅供追溯参考。
+
 本文已迁移。统一 `settings.json` schema 见 [configuration.md](configuration.md)，vault 配置见 [Obsidian Vault](obsidian-vault.md)。
 
-按需的记忆排序诊断见 [记忆解释](memory.md#on-demand-relevance-explain)。`memory.explain_enabled` 默认为 `true`，`MUSELOOP_MEMORY_EXPLAIN_ENABLED` 优先级更高。
+按需的记忆排序诊断见 [记忆解释](memory.md#按需相关性-explain)。`memory.explain_enabled` 默认为 `true`，`MUSELOOP_MEMORY_EXPLAIN_ENABLED` 优先级更高。
 
-`memory.parser.lenient` 默认为 `true`；见[原生主题可见性](memory.md#native-topic-visibility)。设为 `false` 可恢复旧解析行为，跳过没有规范条目标题的主题。
+`memory.parser.lenient` 默认为 `true`；见[原生主题可见性](memory.md#原生主题可见性)。设为 `false` 可恢复旧解析行为，跳过没有规范条目标题的主题。
 
-`memory.lifecycle.enabled` 默认为 `false`；见[取代生命周期](memory.md#supersedes-lifecycle-opt-in)。`MUSELOOP_MEMORY_LIFECYCLE_ENABLED` 覆盖文件内的嵌套值。
+`memory.lifecycle.enabled` 默认为 `false`；见[取代生命周期](memory.md#supersedes-生命周期选择加入)。`MUSELOOP_MEMORY_LIFECYCLE_ENABLED` 覆盖文件内的嵌套值。
 
 `memory.injection.clear_on_empty` 和 `memory.injection.v1_fixes` 默认为 `true`。用 `museloop config set` 把其中任一键设为 `false` 即可关闭对应的注入卫生行为。`memory.injection.write_project_files` 默认为 `false`；设为 `true` 可选择启用旧的 provider 记忆写入，写入终端工作目录下的项目文件。
 
@@ -16,8 +18,8 @@
 
 `memory.ranking.default_sort` 默认为 `recency`；设为 `bm25` 可让查询召回改用 BM25 优先的结果。无查询的列举仍按 recency 排序。
 
-`memory.relationships.content_links` 默认为 `false`；设为 `true` 可选择启用未来的存储与修复操作，从手写的记忆链接生成关系。`MUSELOOP_MEMORY_RELATIONSHIPS_CONTENT_LINKS` 覆盖文件内的值。关闭不会清除已有的边，`memory_related` 仍会显示任何已存在的人工、编译器或内容链接边；见[类型化关系](memory.md#typed-relationships)。
+`memory.relationships.content_links` 默认为 `false`；设为 `true` 可选择启用未来的存储与修复操作，从手写的记忆链接生成关系。`MUSELOOP_MEMORY_RELATIONSHIPS_CONTENT_LINKS` 覆盖文件内的值。关闭不会清除已有的边，`memory_related` 仍会显示任何已存在的人工、编译器或内容链接边；见[类型化关系](memory.md#类型化关系)。
 
-`memory.supersede.auto` 默认为 `false`；设为 `true` 可在 append 模式下报告同键替换，并附带版本锁定的撤销提示。环境变量覆盖：`MUSELOOP_MEMORY_SUPERSEDE_AUTO`。见[自动取代与撤销](memory.md#automatic-supersede-and-undo)。
+`memory.supersede.auto` 默认为 `false`；设为 `true` 可在 append 模式下报告同键替换，并附带版本锁定的撤销提示。环境变量覆盖：`MUSELOOP_MEMORY_SUPERSEDE_AUTO`。见[自动取代与撤销](memory.md#自动取代与撤销)。
 
-`memory.non_accessing_inspection` 默认为 `true`；见[运维检查](memory.md#non-accessing-operator-inspection)。`MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION` 覆盖文件内的值。
+`memory.non_accessing_inspection` 默认为 `true`；见[运维检查](memory.md#非访问式操作员检视)。`MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION` 覆盖文件内的值。

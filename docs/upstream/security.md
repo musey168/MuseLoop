@@ -1,37 +1,35 @@
-# PII / Secret Leak Response & Git-History Scrub Runbook
+# PII / 密钥泄露响应与 Git 历史清洗操作手册
 
-What to do when a secret or PII lands in the repository — on a branch, in a PR,
-or on `main`. The guiding principle: **rotation/revocation is the fix; rewriting
-history reduces exposure of an already-compromised secret but never substitutes
-for rotating it.** Assume any secret is captured the instant it is pushed.
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-This runbook is referenced from [SECURITY.md](../SECURITY.md). Prevention
-(the secret scanner that keeps most leaks out) is documented there and in
-[`.gitleaks.toml`](../.gitleaks.toml).
+当密钥或 PII 落进仓库——在某个分支上、在一个 PR 里、还是在 `main` 上——该怎么做。
+指导原则：**轮换/吊销才是修复手段；重写历史只能减少已泄露密钥的暴露面，永远不能
+替代对它的轮换。** 假设任何密钥在推送出去的那一刻就已经被记录了。
 
-## 0. Triage first — severity decides the response
+[SECURITY.md](../SECURITY.md) 引用了这份手册。预防措施（把大多数泄露挡在门外的
+密钥扫描器）记录在那份文档和 [`.gitleaks.toml`](../.gitleaks.toml) 里。
 
-| Leak type | Rotate/revoke? | Rewrite history? | Notes |
+## 0. 先分诊——严重程度决定响应方式
+
+| 泄露类型 | 需要轮换/吊销？ | 需要重写历史？ | 备注 |
 |---|---|---|---|
-| Live credential (API key, token, private key, password) | **Yes — immediately, first** | Yes, after rotation | Assume compromised the moment it hit a pushed commit. |
-| Internal hostnames / infra details | Case-by-case | Usually no | Evaluate exposure; often just remove going forward. |
-| Personal PII (email, name) | N/A (rotation impossible) | Rarely — only on request / legal need | Remove going forward; notify the person; weigh rewrite cost. |
-| Synthetic/sample data (`user@example.com`, `AKIAIOSFODNN7EXAMPLE`) | No | No | Not a leak. |
+| 有效凭据（API key、token、私钥、密码） | **要——立刻，第一优先** | 轮换之后要 | 一旦进了已推送的提交，就假定已被攻破。 |
+| 内部主机名 / 基础设施细节 | 视情况 | 通常不需要 | 评估暴露面；往往只是往后别再提交就行。 |
+| 个人 PII（邮箱、姓名） | 不适用（无法轮换） | 很少——只在对方要求或法律需要时 | 往后删除；通知本人；权衡重写成本。 |
+| 合成/示例数据（`user@example.com`、`AKIAIOSFODNN7EXAMPLE`） | 不用 | 不用 | 不算泄露。 |
 
-**Golden rule:** rotate/revoke first. A history rewrite on a public repo is
-high-cost and never makes an exposed live secret safe again — only rotation
-does.
+**黄金法则：** 先轮换/吊销。在公开仓库上重写历史成本很高，而且永远不能让已经暴露的
+有效密钥重新变得安全——只有轮换能做到。
 
-## 1. Contain (minutes)
+## 1. 遏制（几分钟内）
 
-1. **Rotate/revoke** the leaked credential at its source (cloud console, token
-   settings, key authority). Do this before anything else.
-2. If a scheduled deploy or workflow could exfiltrate further, pause it.
-3. Open a private security advisory / notify maintainers per
-   [SECURITY.md](../SECURITY.md). **Do not** disclose the secret value in a
-   public issue or PR comment.
+1. 在源头（云控制台、token 设置、密钥权威机构）**轮换/吊销**泄露的凭据。
+   优先做这件事。
+2. 如果某个定时部署或工作流可能继续外泄，先暂停它。
+3. 按 [SECURITY.md](../SECURITY.md) 开一个私密安全公告 / 通知维护者。
+   **不要**在公开 issue 或 PR 评论里披露密钥值。
 
-## 2. Assess scope
+## 2. 评估影响范围
 
 ```bash
 # Read the value once via a hidden prompt so it never lands in shell history.
@@ -55,18 +53,17 @@ git branch --all --contains <commit>
 git tag --contains <commit>
 ```
 
-Record the affected **files, commits, branches, and tags** — you need the branch
-and tag list to know the full blast radius and what must be re-cut in step 5.
-(`git grep -l` deliberately omits the matching line so the secret value is never
-echoed to your terminal or CI logs.)
+记录受影响的**文件、提交、分支和标签**——你需要分支和标签清单才能确定完整的
+影响半径，以及第 5 步里哪些东西必须重切。
+（`git grep -l` 故意不输出匹配行，这样密钥值永远不会被回显到终端或 CI 日志里。）
 
-## 3. Coordinate before rewriting
+## 3. 重写之前先协调
 
-- A default-branch rewrite changes every downstream SHA and **breaks every
-  existing clone, fork, and open PR**. Get maintainer sign-off first.
-- Announce a short freeze window; ask contributors to pause pushes.
+- 重写默认分支会改变所有下游 SHA，并**破坏每一个现有的克隆、fork 和未关闭的 PR**。
+  先拿到维护者的签字。
+- 宣布一个短暫冻结窗口；请贡献者暂停推送。
 
-## 4. Execute the scrub (prefer `git filter-repo`)
+## 4. 执行清洗（优先用 `git filter-repo`）
 
 ```bash
 # Fresh mirror clone — never rewrite your working clone.
@@ -105,13 +102,13 @@ case "$rc" in
 esac
 ```
 
-`git filter-branch` is deprecated — avoid it. BFG Repo-Cleaner
-(`bfg --replace-text` / `--delete-files`) is an acceptable alternative.
+`git filter-branch` 已废弃——别用。BFG Repo-Cleaner
+（`bfg --replace-text` / `--delete-files`）是可以接受的替代方案。
 
-> **Note:** `git filter-repo` removes the `origin` remote by design (to stop you
-> accidentally pushing a half-rewritten history). Re-add it before publishing.
+> **注意：** `git filter-repo` 按设计会移除 `origin` remote（防止你手滑推上去一份改了一半
+> 的历史）。发布前要把它加回来。
 
-## 5. Publish the rewritten history
+## 5. 发布重写后的历史
 
 ```bash
 # filter-repo dropped 'origin' — re-add it, then force-push all refs from the mirror.
@@ -119,74 +116,63 @@ git remote add origin git@github.com:musey168/museloop.git
 git push --force --mirror origin   # after maintainer sign-off
 ```
 
-Expected results and gotchas:
+预期结果与坑：
 
-- **`refs/pull/*` errors are expected and OK.** GitHub advertises PR refs but
-  they are **read-only** — `--mirror` will try to update them and print
-  `[remote rejected] refs/pull/... (deny updating a hidden ref)`. Ignore those.
-  **Every _other_ ref (branches, tags) must succeed** — if a branch push is
-  rejected, that's the real problem, not the PR refs.
-- **Branch protection** on `main` will reject a force-push. Temporarily relax
-  the protection rule (or use an admin override), push, then **re-enable it
-  immediately**.
-- **Delete/re-cut affected tags and releases** — they pin old SHAs and a
-  release asset can still reference the pre-scrub commit.
-- **Contact GitHub Support** to purge cached views of old commits and PR diffs
-  and to GC unreachable objects — force-pushing alone leaves the old SHAs
-  reachable via the API / PR timeline for a while.
+- **`refs/pull/*` 报错是预期内的、可以忽略。** GitHub 会通告 PR refs，但它们是
+  **只读**的——`--mirror` 会尝试更新它们并打印
+  `[remote rejected] refs/pull/... (deny updating a hidden ref)`。忽略这些。
+  **其他每一个 ref（分支、标签）都必须成功**——如果某个分支推送被拒，那才是真正的问题，
+  而不是 PR refs。
+- `main` 上的**分支保护**会拒绝强制推送。临时放宽保护规则（或用管理员覆盖），
+  推送，然后**立刻重新启用**。
+- **删除/重切受影响的标签和 release**——它们钉在旧 SHA 上，release 附件仍然可能引用
+  清洗前的提交。
+- **联系 GitHub Support**，清掉旧提交和 PR diff 的缓存视图，并 GC 不可达对象——
+  单靠强制推送，旧 SHA 还会通过 API / PR 时间线在 API 上留存一段时间。
 
-## 6. Everyone re-syncs
+## 6. 所有人重新同步
 
-Rewritten history means every existing clone, fork, and open PR now descends
-from commits that no longer exist. **A plain `git pull`/merge would re-introduce
-the removed history** — so it must not be used.
+重写历史意味着每个现有的克隆、fork 和未关闭的 PR 现在都基于已经不存在的提交。
+**普通的 `git pull`/merge 会把被移除的历史重新带回来**——所以不能这么用。
 
-- **Simplest and safest: re-clone.** Tell contributors to delete their clone and
-  clone fresh.
-- **To keep local work**, rebase or cherry-pick it onto the rewritten branch —
-  never merge:
+- **最简单也最安全：重新克隆。** 让贡献者删掉他们的克隆，重新克隆一份。
+- **如果想保留本地工作**，把它 rebase 或 cherry-pick 到重写后的分支上——绝不要 merge：
   ```bash
   git fetch origin
   git rebase --onto origin/main <old-base> <your-feature-branch>
   ```
-- **Open PRs** do not rebase themselves when closed/reopened. Each author must
-  rebase their branch onto the rewritten base (as above) and force-push, or
-  re-open the PR from a freshly-rebased branch. Stale branches and tags that
-  still point at pre-scrub commits must be deleted or rebased too, or they
-  re-expose the secret.
-- **Forks are separate repositories you cannot rewrite.** Every fork keeps the
-  leaked commit in its own history; a force-push to the canonical repo does not
-  touch them, and you have no write access to purge someone else's fork. Ask
-  fork owners to re-sync (or delete) their copy, but treat this as best-effort —
-  which is another reason the leaked credential must be **rotated**, never merely
-  scrubbed: you cannot guarantee removal from every fork the secret reached.
+- **未关闭的 PR** 在关闭/重开时不会自动 rebase。每位作者必须把自己的分支 rebase 到
+  重写后的基线（如上）并强制推送，或者从刚 rebase 过的分支重新打开 PR。仍指向清洗前
+  提交的陈旧分支和标签也必须一并删除或 rebase，否则它们会重新暴露密钥。
+- **fork 是你改不了历史的独立仓库。** 每个 fork 的历史里都保留着那个泄露的提交；向
+  规范仓库强制推送不会影响它们，而你也没有权限去清理别人的 fork。请 fork 的所有者
+  重新同步（或删掉）他们的副本，但要把它当成尽力而为——这也是泄露的凭据必须
+  **轮换**、而不能只是清洗的又一个原因：你无法保证密钥没有残留到它流经的每一个 fork。
 
-## 7. Post-incident
+## 7. 事后处理
 
-- Confirm the credential is fully rotated and the old one is dead.
-- Add or extend a scanner rule so the specific pattern is caught in future
-  (see [`.gitleaks.toml`](../.gitleaks.toml)).
-- Write a short post-mortem: what leaked, how, blast radius, time-to-rotate.
+- 确认凭据已经彻底轮换，旧的那个已失效。
+- 新增或扩展扫描器规则，让这个特定模式今后能被抓到
+  （见 [`.gitleaks.toml`](../.gitleaks.toml)）。
+- 写一份简短的事故复盘：泄露了什么、怎么泄露的、影响半径、多久完成轮换。
 
-## Prevention (steady state)
+## 预防（常态）
 
-- **Secret scanning in CI.** gitleaks runs on every PR (commit range) and weekly
-  over full history — see
+- **CI 里的密钥扫描。** gitleaks 在每个 PR 上（按提交区间）以及每周对全量历史
+  跑一遍——见
   [`.github/workflows/secret-scan.yml`](../.github/workflows/secret-scan.yml)
-  and [`.gitleaks.toml`](../.gitleaks.toml). Run it locally with
-  `scripts/security-scan.sh gitleaks`.
-- **Optional pre-commit hook.** [`.pre-commit-config.yaml`](../.pre-commit-config.yaml)
-  wires gitleaks' staged-diff scan (`gitleaks git --staged`) so a secret is
-  caught before it enters a commit. Opt in with `pre-commit install`. CI is the
-  backstop, so the hook is a convenience, not a requirement.
-- **Fixture-recording hygiene** — see
-  [CONTRIBUTING.md](../CONTRIBUTING.md#recording-test-fixtures-safely):
-  capture live-CLI fixtures on a synthetic/throwaway account and scrub any
-  login/banner line before committing.
-- **The runtime redactor** (`src/museloop/services/secret_gate.py`)
-  strips credential shapes from memory writes and archive exports at runtime, and
-  from every Obsidian-vault note on its way to an agent: a `secret_gate: "warn"`
-  mapping indexes a secret-bearing note but serves `[REDACTED:<pattern>]` on
-  recall and injection unless the note carries a per-finding `museloop.secret_ok`
-  acceptance (pattern name plus SHA-256 of the matched span). See
-  [obsidian-vault.md](obsidian-vault.md#secret-handling).
+  和 [`.gitleaks.toml`](../.gitleaks.toml)。本地可以用
+  `scripts/security-scan.sh gitleaks` 运行。
+- **可选的 pre-commit 钩子。** [`.pre-commit-config.yaml`](../.pre-commit-config.yaml)
+  接上了 gitleaks 的暂存区差异扫描（`gitleaks git --staged`），这样密钥在进入提交前
+  就能被发现。用 `pre-commit install` 开启。CI 才是兜底，所以这个钩子是便利措施，
+  不是必需项。
+- **录制测试素材的卫生规范**——见
+  [CONTRIBUTING.md](../CONTRIBUTING.md#recording-test-fixtures-safely)：
+  在合成/一次性账号上采集真实 CLI 素材，提交前清洗掉任何登录/banner 行。
+- **运行时脱敏器**（`src/museloop/services/secret_gate.py`）
+  在运行时从内存写入和归档导出中剥离凭据形状，也从每条前往智能体的 Obsidian
+  金库笔记上剥离：一条 `secret_gate: "warn"` 映射会为含密钥的笔记建立索引，但召回和
+  注入时提供的是 `[REDACTED:<pattern>]`，除非该笔记带有按发现项的
+  `museloop.secret_ok` 接受标记（模式名加上匹配片段的 SHA-256）。参见
+  [obsidian-vault.md](obsidian-vault.md#密钥处理)。

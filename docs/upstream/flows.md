@@ -1,20 +1,22 @@
-# Flows — Scheduled Agent Sessions
+# 流程（Flows）— 定时智能体会话
 
-Flows let you schedule agent sessions to run automatically using cron expressions.
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-> **Command rename:** the command is now `museloop schedule` ([#378](https://github.com/musey168/museloop/issues/378)). `museloop flow` still works as a deprecated alias and prints a warning to stderr; it will be removed in a future release. Update scripts and cron entries to `museloop schedule`. Nothing else changes — flow files, `~/.museloop/flows`, and stored schedules are untouched.
+流程（Flows）让你用 cron 表达式定时自动运行智能体会话。
 
-## Prerequisites
+> **命令更名：** 命令现为 `museloop schedule`（[#378](https://github.com/musey168/museloop/issues/378)）。`museloop flow` 仍作为已弃用的别名可用，会向 stderr 打印一条警告，未来版本将移除。请把脚本和 cron 条目更新为 `museloop schedule`。其余不变——流程文件、`~/.museloop/flows` 以及已存储的调度都不受影响。
 
-Install the agent profile you want to use:
+## 前置条件
+
+先安装你想使用的智能体配置（agent profile）：
 
 ```bash
 museloop install developer
 ```
 
-## Quick start
+## 快速开始
 
-The example flow asks a simple world trivia question every morning at 7:30 AM.
+下面的示例流程每天早上 7:30 提一个简单的世界常识问题。
 
 ```bash
 # 1. Start the museloop server
@@ -37,13 +39,13 @@ tmux attach -t <session-name>
 museloop shutdown --session <session-name>
 ```
 
-> **Important:** `museloop-server` must be running for flows to execute on schedule.
+> **重要：** 要让流程按调度执行，`museloop-server` 必须处于运行状态。
 
-## Example 1: simple scheduled task
+## 示例 1：简单的定时任务
 
-A flow that runs at regular intervals with a static prompt (no script needed).
+一个按固定间隔、使用静态提示词运行的流程（无需脚本）。
 
-**File: `daily-standup.md`**
+**文件：`daily-standup.md`**
 
 ```yaml
 ---
@@ -57,13 +59,13 @@ engine: v2          # Optional Kiro engine; v2 is the default, v3 (alias kas) is
 Review yesterday's commits and create a standup summary.
 ```
 
-The scheduler (APScheduler) counts the day of week from Monday as `0`, so write weekdays as names (`mon-fri`), because a numeric `1-5` runs Tuesday through Saturday.
+调度器（APScheduler）把星期一作为一周的第 `0` 天，因此星期需写成名称（`mon-fri`），因为数字 `1-5` 表示的是周二到周六。
 
-## Example 2: conditional execution with a health check
+## 示例 2：带健康检查的条件执行
 
-A flow that monitors a service and only executes when there's an issue.
+一个监控服务、仅在出问题时才执行的流程。
 
-**File: `monitor-service.md`**
+**文件：`monitor-service.md`**
 
 ```yaml
 ---
@@ -81,7 +83,7 @@ Please investigate and triage the issue:
 4. Suggest remediation steps
 ```
 
-**Script: `health-check.sh`**
+**脚本：`health-check.sh`**
 
 ```bash
 #!/bin/bash
@@ -97,7 +99,7 @@ else
 fi
 ```
 
-## Flow commands
+## 流程命令
 
 ```bash
 # Add a flow
@@ -117,11 +119,11 @@ museloop schedule run daily-standup
 museloop schedule remove daily-standup
 ```
 
-## Manage flows over the API
+## 通过 API 管理流程
 
-`museloop-server` has routes to check, create, and edit a flow, so you do not have to write the flow file yourself. [API Overview](api.md#flows) lists every flow route and its scopes. These three are the authoring routes.
+`museloop-server` 提供了校验、创建、编辑流程的路由，因此你不必自己编写流程文件。[API 概览](api.md#流程)列出了每条流程路由及其作用域。以下三条是编写类路由。
 
-**Check a definition.** `POST /flows/validate` checks a definition and writes nothing. It takes `name`, `schedule`, `agent_profile`, `provider` (default `kiro_cli`), and `prompt_template`, and it needs the read, write, or admin scope.
+**校验定义。** `POST /flows/validate` 校验一个定义且不写入任何内容。它接收 `name`、`schedule`、`agent_profile`、`provider`（默认 `kiro_cli`）和 `prompt_template`，需要 read、write 或 admin 作用域。
 
 ```bash
 curl -s -X POST http://localhost:9889/flows/validate \
@@ -129,22 +131,22 @@ curl -s -X POST http://localhost:9889/flows/validate \
   -d '{"name": "daily-standup", "schedule": "0 9 * * mon-fri", "agent_profile": "developer", "prompt_template": "Summarize yesterday."}'
 ```
 
-`prompt_template` is required and must be a string (an empty string is fine), the same as for `POST /flows`.
+`prompt_template` 为必填项，且必须是字符串（空字符串可以），与 `POST /flows` 相同。
 
-The answer is `200` for any JSON object, whatever its values:
+对任何 JSON 对象（无论其值为何），回答都是 `200`：
 
 ```json
 {"valid": true, "errors": [], "next_runs": ["2026-11-23T09:00:00-08:00", "2026-11-24T09:00:00-08:00", "2026-11-25T09:00:00-08:00"]}
 ```
 
-- `errors` holds one `{field, message}` entry for each field that fails: a name outside `^[A-Za-z0-9_-]{1,64}$`, a schedule the scheduler refuses, a schedule longer than 256 characters, a schedule that does not fire within 41 years (`this schedule never fires`), a control character in `schedule`, `agent_profile`, or `provider`, an empty or non-string `agent_profile` or `provider`, or a name that a registered flow already uses.
-- `next_runs` holds the next three fire times in the server's local time zone, computed by the scheduler. It is empty when the schedule has an error.
-- If `TZ` is not a zoneinfo name (for example `AEST-10` or `EST5EDT` without a zone file), the server logs a warning and shows fire times at the current UTC offset, with no daylight-saving rules, so a fire time after the next clock change shows the offset of today. Flows still run at the stored local wall time. Set a zoneinfo name such as `Australia/Sydney` in `TZ` to see the right offset for every date.
-- The route never writes a file or a row, takes no `script` field, and checks no path.
+- `errors` 为每个校验失败的字段保存一条 `{field, message}` 记录：名称不在 `^[A-Za-z0-9_-]{1,64}$` 范围内、调度器拒绝的调度、超过 256 字符的调度、在 41 年内都不会触发的调度（`this schedule never fires`）、`schedule`/`agent_profile`/`provider` 中含控制字符、`agent_profile` 或 `provider` 为空或非字符串，或名称已被某个已注册流程占用。
+- `next_runs` 保存由调度器计算的下三次触发时间，采用服务器本地时区。当调度有错误时为空。
+- 若 `TZ` 不是 zoneinfo 名称（例如 `AEST-10`，或没有 zone 文件的 `EST5EDT`），服务器会记录一条警告，并按当前 UTC 偏移显示触发时间、不含夏令时规则，因此下一次时钟变更之后的触发时间会显示为今天的偏移。流程仍按存储的本地墙钟时间运行。请在 `TZ` 中设置诸如 `Australia/Sydney` 的 zoneinfo 名称，以便每个日期都显示正确的偏移。
+- 该路由从不写文件或行，不接受 `script` 字段，也不检查路径。
 
-**Create a flow.** `POST /flows` takes the same fields, plus an optional `enabled` boolean that defaults to `true`. Send `"enabled": false` to register the flow without arming it, then enable it with `POST /flows/{name}/enable` or `museloop schedule enable`.
+**创建流程。** `POST /flows` 接收相同字段，外加一个可选的 `enabled` 布尔值（默认 `true`）。发送 `"enabled": false` 可注册流程而不武装它，之后用 `POST /flows/{name}/enable` 或 `museloop schedule enable` 启用。
 
-**Edit a flow.** `PUT /flows/{name}` changes `schedule`, `agent_profile`, `provider`, and `prompt_template`. Each is optional, and a field you leave out keeps its stored value.
+**编辑流程。** `PUT /flows/{name}` 修改 `schedule`、`agent_profile`、`provider` 和 `prompt_template`。每项都是可选的，你省略的字段会保留其存储值。
 
 ```bash
 curl -s -X PUT http://localhost:9889/flows/daily-standup \
@@ -152,36 +154,34 @@ curl -s -X PUT http://localhost:9889/flows/daily-standup \
   -d '{"schedule": "30 8 * * mon-fri"}'
 ```
 
-- The server merges your fields over the stored flow, validates the result with the same rules as validate, and rewrites the flow file through a temporary file and a rename.
-- It edits only the front-matter keys you send, so `script`, `engine`, and any other key stay as they are. The server re-serializes the whole file, so comments inside the front matter are not kept.
-- An enabled flow gets a new `next_run`. A disabled flow stays disabled and keeps its stored `next_run`.
-- If the flow's file is not under `$MUSELOOP_HOME_DIR/flows` (by default `~/.aws/museloop/flows`), or no longer exists, the server answers `409` and does not touch the file. That includes flows you added with `museloop schedule add ~/.museloop/flows/<file>.md`. To edit such a flow through the API, move its file into `$MUSELOOP_HOME_DIR/flows`, then run `museloop schedule remove <name>` and `museloop schedule add <new path>`. The remove drops only the registration, and adding the flow again enables it. You can also edit the file by hand.
-- The body accepts only those four fields. Any other field, including `script`, answers `422`.
-- It needs the write or admin scope.
+- 服务器把你的字段合并到已存储的流程之上，用与 validate 相同的规则校验结果，并通过临时文件加重命名的方式重写流程文件。
+- 它只编辑你发送的 front-matter 键，因此 `script`、`engine` 以及任何其他键保持原样。服务器会重新序列化整个文件，因此 front matter 内的注释不会被保留。
+- 已启用的流程会获得新的 `next_run`。已禁用的流程保持禁用，并保留其存储的 `next_run`。
+- 若流程文件不在 `$MUSELOOP_HOME_DIR/flows`（默认 `~/.aws/museloop/flows`）下，或已不存在，服务器返回 `409` 且不触碰该文件。这包括用 `museloop schedule add ~/.museloop/flows/<file>.md` 添加的流程。要通过 API 编辑这类流程，请把其文件移入 `$MUSELOOP_HOME_DIR/flows`，然后运行 `museloop schedule remove <name>` 与 `museloop schedule add <new path>`。remove 只删除注册，重新添加流程会将其启用。你也可以手动编辑该文件。
+- 请求体只接受这四个字段。任何其他字段（包括 `script`）都返回 `422`。
+- 它需要 write 或 admin 作用域。
 
-### Changes for existing callers
+### 对现有调用方的变更
 
-These changes affect `POST /flows` and `museloop schedule add`. A request with a valid definition behaves as before.
+这些变更影响 `POST /flows` 与 `museloop schedule add`。带有有效定义的请求行为与之前一致。
 
-- **A bad definition answers 422 and writes nothing.** Before, a schedule the scheduler refused answered `404` after the flow file was already written. Now the route validates first and answers `422` with `{"detail": {"errors": [{"field": "...", "message": "..."}]}}`, and no file is created.
-- **The 422 body has more than one shape.** A body that fails parsing (a missing field, a wrong type, a `name` that contains `/`, `\`, or `..`, a control character in `schedule`, `agent_profile`, or `provider`, or an empty `agent_profile` or `provider`) keeps FastAPI's shape: `detail` is a list of `{loc, msg, type}` entries. A definition that parses but fails validation uses `detail.errors`. Any other `ValueError` while the server registers the file answers `422` with `detail` as a message string (it was `404`). Check whether `detail` is a list, an object, or a string before you read it.
-- **A name that is already registered answers 409.** Before, the route overwrote the existing flow file and then answered `500`. Now it answers `409` and leaves the file and the row unchanged. It also answers `409` when the new flow's file is the file another flow is registered from. A definition error takes precedence: a taken name with a bad schedule answers `422`.
-- **`enabled` is new and optional.** Callers that omit it still create enabled flows.
-- **`museloop schedule add` applies the same checks.** It also refuses an empty `agent_profile` or `provider`, a control character in `schedule`, `agent_profile`, or `provider`, and a value that is not a string, such as an unquoted number as the name. The messages for a bad name or schedule start with the same text as before.
+- **错误定义返回 422 且不写入任何内容。** 此前，调度器拒绝的调度会在流程文件已写入之后返回 `404`。现在路由先做校验，返回 `422` 并附带 `{"detail": {"errors": [{"field": "...", "message": "..."}]}}`，且不会创建任何文件。
+- **422 响应体不止一种形状。** 解析失败的请求体（缺少字段、类型错误、`name` 含 `/`、`\` 或 `..`、`schedule`/`agent_profile`/`provider` 中含控制字符，或 `agent_profile`/`provider` 为空）保留 FastAPI 的形状：`detail` 是 `{loc, msg, type}` 条目组成的列表。能解析但校验失败的定义使用 `detail.errors`。服务器注册文件时出现的其他任何 `ValueError` 会返回 `422`，`detail` 为消息字符串（此前是 `404`）。读取之前请先判断 `detail` 是列表、对象还是字符串。
+- **已注册的名称返回 409。** 此前路由会覆盖已存在的流程文件然后返回 `500`。现在它返回 `409`，文件与行保持不变。当新流程的文件正是另一个流程注册所用的文件时，也会返回 `409`。定义错误优先：名称被占用但调度也错误时返回 `422`。
+- **`enabled` 为新增且可选。** 省略它的调用方仍会创建已启用的流程。
+- **`museloop schedule add` 应用相同的检查。** 它还会拒绝空的 `agent_profile` 或 `provider`、`schedule`/`agent_profile`/`provider` 中的控制字符，以及非字符串的值（例如未加引号的数字作为名称）。名称或调度错误的消息开头文本与之前相同。
 
-## Workflow scheduling example
+## 工作流调度示例
 
-[`examples/workflows/pr-health/`](../examples/workflows/pr-health/) combines a
-parameterized Python workflow with a scheduled flow. Its weekly cron entry uses
-a deterministic guard to produce an exact 14-day cadence across month
-boundaries. Scheduled runs default to non-mutating dry-run mode.
-Its separately registered apply template authorizes comments only; the workflow
-cannot change labels, PR state, reviews, statuses, or checks.
+[`examples/workflows/pr-health/`](../examples/workflows/pr-health/) 将一个
+参数化的 Python 工作流与一个定时流程结合。其每周 cron 条目使用
+一个确定性守卫，以在跨月边界时产生精确的 14 天节奏。定时运行默认
+为非变更的 dry-run 模式。它单独注册的 apply 模板只授权评论；该工作流
+不能更改标签、PR 状态、评审、状态或检查。
 
-Registering that apply template is not the authorization boundary — the flow
-prompt says so explicitly. Because a run's `inputs` are part of the plan
-identifier, `mode=apply` is a different plan than `mode=dry_run`, so it needs its
-own `museloop workflow approve <plan_id>` once `workflow.require_approval` is enabled.
-The example also bounds its own noise: notifications are grouped into epochs with
-a 90-day re-entry cooldown and lifetime caps, so a permanently stale PR receives a
-small constant number of comments rather than one per run forever.
+注册该 apply 模板并非授权边界——流程提示词已明确说明这一点。由于一次运行的
+`inputs` 是计划标识符的一部分，`mode=apply` 与 `mode=dry_run` 是不同的计划，
+因此一旦启用 `workflow.require_approval`，它就需要自己的
+`museloop workflow approve <plan_id>`。该示例还约束了自身的噪音：通知按 epoch
+分组，带 90 天再进入冷却与生命周期上限，因此一个长期陈旧的 PR 只会收到
+少量固定的评论，而不是每次运行就有一条、永远如此。

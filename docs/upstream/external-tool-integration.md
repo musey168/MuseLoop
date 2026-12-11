@@ -1,34 +1,36 @@
-# External Tool Integration
+# 外部工具集成
 
-museloop skills follow the universal [SKILL.md](https://github.com/anthropics/skills) format. Any LLM harness that reads this format can consume museloop skills directly — no conversion needed.
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-Any tool that loads SKILL.md files can consume these skills. [OpenClaw](https://github.com/openclaw/openclaw) and [Hermes Agent](https://github.com/NousResearch/hermes-agent) are both used as worked examples below; the same approach works for any compatible harness.
+museloop 技能遵循通用的 [SKILL.md](https://github.com/anthropics/skills) 格式。任何读取该格式的 LLM 运行环境都可以直接消费 museloop 技能——无需转换。
 
-## What This Enables
+任何能加载 SKILL.md 文件的工具都能消费这些技能。下文以 [OpenClaw](https://github.com/openclaw/openclaw) 和 [Hermes Agent](https://github.com/NousResearch/hermes-agent) 作为示例；同样的做法适用于任何兼容的运行环境。
 
-By adding the `museloop-session-management` skill to an external tool, the agent in that tool can orchestrate museloop sessions via shell commands — launching supervisor agents, sending tasks, and collecting results without leaving its own chat loop. The companion `museloop-session-liveness` skill teaches the same agent how to confirm a session is genuinely alive before it reports progress.
+## 这带来了什么
 
-The agent can:
+通过把 `museloop-session-management` 技能添加到外部工具，该工具中的 agent 便可通过 shell 命令编排 museloop 会话——启动 supervisor agent、发送任务、收集结果，全程无需离开它自己的聊天循环。配套的 `museloop-session-liveness` 技能教会同一个 agent 在报告进度之前如何确认会话确实存活。
 
-- **Launch a museloop session** with a specific agent profile and initial task
-- **Send work synchronously** — block until the museloop agent completes and return results inline
-- **Send work asynchronously** — fire a task and continue, check back later for status
-- **Monitor sessions** — list active sessions, check worker status, retrieve output
-- **Verify liveness** — corroborate a reported status against terminal output, and recognize a session whose provider has already exited
-- **Shut down sessions** — clean up when done
+该 agent 可以：
 
-This turns any SKILL.md-compatible tool into an orchestration client for museloop's multi-agent system.
+- **启动一个 museloop 会话**，指定特定的 agent profile 和初始任务
+- **同步发送工作**——阻塞直到 museloop agent 完成并就地返回结果
+- **异步发送工作**——发出任务后继续，稍后回来检查状态
+- **监控会话**——列出活动会话、检查 worker 状态、获取输出
+- **验证存活**——用终端输出印证上报的状态，并识别 provider 已经退出的会话
+- **关闭会话**——完成后进行清理
 
-## Prerequisites
+这让任何兼容 SKILL.md 的工具都成为 museloop 多 agent 系统的编排客户端。
 
-- museloop installed and initialized (`museloop init`)
-- `museloop-server` running (`museloop-server`)
-- Target tool installed with a writable skill directory
-- Shared filesystem (symlinks require both on the same machine)
+## 前置条件
 
-## Setup
+- 已安装并初始化 museloop（`museloop init`）
+- 正在运行 `museloop-server`（`museloop-server`）
+- 目标工具已安装，并有可写的技能目录
+- 共享文件系统（符号链接要求两者在同一台机器上）
 
-### Option A: Symlink (recommended)
+## 配置
+
+### 方案 A：符号链接（推荐）
 
 ```bash
 # Replace TARGET_SKILLS with your tool's skill directory
@@ -42,15 +44,13 @@ for skill in museloop-session-management museloop-session-liveness; do
 done
 ```
 
-Each skill is a self-contained `<skill-name>/SKILL.md` folder, which is the layout
-both hosts expect: OpenClaw loads them flat under its skill directory, and Hermes
-Agent nests the same folders under a category directory.
+每个技能都是一个自包含的 `<skill-name>/SKILL.md` 文件夹，这正是两个宿主所期望的布局：OpenClaw 在其技能目录下平铺加载它们，而 Hermes Agent 把同样的文件夹嵌套在某个分类目录下。
 
-Symlinks stay in sync with museloop upgrades automatically.
+符号链接会随 museloop 升级自动保持同步。
 
-### Option B: Point your tool at museloop's skill directory
+### 方案 B：让工具指向 museloop 的技能目录
 
-Some tools can load skills from additional directories without copying or symlinking. For OpenClaw, add museloop's skill store as an extra skill root in `~/.openclaw/openclaw.json`:
+有些工具可以从额外目录加载技能，而无需复制或符号链接。对于 OpenClaw，在 `~/.openclaw/openclaw.json` 中把 museloop 的技能存储添加为一个额外的技能根目录：
 
 ```json5
 {
@@ -62,18 +62,17 @@ Some tools can load skills from additional directories without copying or symlin
 }
 ```
 
-This makes all museloop skills visible to OpenClaw agents with zero file operations.
+这样无需任何文件操作，就能让 OpenClaw agent 看到所有 museloop 技能。
 
-### Option C: Ask the agent to install it
+### 方案 C：让 agent 自行安装
 
-If the external tool's agent has filesystem access, tell it to install the skill directly:
+如果外部工具的 agent 具备文件系统访问权限，直接告诉它安装该技能：
 
-> Install the skill from ~/.aws/museloop/skills/museloop-session-management into your skills directory
+> 从 ~/.aws/museloop/skills/museloop-session-management 把该技能安装到你的 skills 目录
 
-The agent will read the SKILL.md, copy the folder into its own workspace, and make it available for future sessions.
+agent 会读取 SKILL.md，把该文件夹复制进自己的工作区，并使其在后续会话中可用。
 
-For Hermes Agent specifically, the agent can register each skill under a category
-directory, which produces `~/.hermes/skills/museloop/<skill-name>/`:
+具体到 Hermes Agent，agent 可以把每个技能注册到某个分类目录下，从而产生 `~/.hermes/skills/museloop/<skill-name>/`：
 
 ```python
 from pathlib import Path
@@ -88,13 +87,13 @@ for skill in ("museloop-session-management", "museloop-session-liveness"):
     )
 ```
 
-Note that Option C creates a copy that will go stale on museloop upgrades — prefer Option A (symlink) when a shared filesystem is available.
+注意，方案 C 会创建一份副本，这份副本会在 museloop 升级后过期——当有共享文件系统可用时，优先选择方案 A（符号链接）。
 
-## Scope
+## 范围
 
-This gives the external agent **knowledge** of how to drive museloop via `museloop session` shell commands. It does not add museloop as a live MCP server — the agent invokes shell commands, not MCP tools. If direct MCP access is needed, add `museloop-ops-mcp-server` to the target tool's MCP configuration instead.
+这只赋予外部 agent **知识**，让它知道如何通过 `museloop session` shell 命令驱动 museloop。它并不会把 museloop 添加为一个实时的 MCP server——agent 调用的是 shell 命令，而非 MCP 工具。如果需要直接的 MCP 访问，请改为把 `museloop-ops-mcp-server` 加入目标工具的 MCP 配置。
 
-## Related
+## 相关
 
-- [Skills reference](skills.md) — authoring, CLI commands, provider delivery
-- [Control Planes](control-planes.md) — choosing between CLI, MCP, and Web UI surfaces
+- [Skills reference](skills.md) —— 编写、CLI 命令、provider 投递
+- [Control Planes](control-planes.md) —— 在 CLI、MCP 与 Web UI 界面之间做选择

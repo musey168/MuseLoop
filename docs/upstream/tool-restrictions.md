@@ -1,8 +1,10 @@
-# Tool Restrictions
+# 工具限制
 
-## Concept Overview
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-museloop controls what tools an agent can use through a two-layer system:
+## 概念总览
+
+museloop 通过一套两层系统控制智能体可以使用哪些工具：
 
 ```
                 ┌─────────────────────────────────┐
@@ -16,19 +18,25 @@ museloop controls what tools an agent can use through a two-layer system:
                 └─────────────────────────────────┘
 ```
 
-- **`role`** — High-level abstraction. A named preset that maps to a default set of `allowedTools`. Think of it as "what kind of agent is this?" Built-in roles ship with museloop; users can define custom roles.
-- **`allowedTools`** — Low-level control. An explicit list of tools the agent can use. Always overrides `role` when set.
-- **`--yolo`** — Escape hatch. Bypasses ALL restrictions and skips confirmation prompts. The agent can do anything.
+- **`role`** — 高层抽象。一个具名预设，映射到一组默认的 `allowedTools`。可以理解
+  为「这是什么类型的智能体？」内置 role 随 museloop 一起发布；用户也可以定义自定义
+  role。
+- **`allowedTools`** — 低层控制。智能体可使用工具的显式列表。设置后总是覆盖 `role`。
+- **`--yolo`** — 逃生舱。绕过**所有**限制并跳过确认提示。智能体可以做任何事。
 
-## Default Behavior
+## 默认行为
 
-**If you don't set `role` or `allowedTools`, the agent defaults to `developer` role permissions** (`@builtin`, `fs_*`, `execute_bash`, `web_fetch`, `@museloop-mcp-server`). This gives full coding access while still going through the restriction system. The launch confirmation prompt will remind you to add `role` or `allowedTools` to your profile.
+**如果不设置 `role` 或 `allowedTools`，智能体默认使用 `developer` role 的权限**
+（`@builtin`、`fs_*`、`execute_bash`、`web_fetch`、`@museloop-mcp-server`）。这既给了
+完整的编码访问能力，又仍然走一遍限制系统。启动确认提示会提醒你在 profile 里加上
+`role` 或 `allowedTools`。
 
-## The Three Controls
+## 三个控制项
 
-### 1. `role` — The Simple Way
+### 1. `role` — 简单的方式
 
-Set `role` in your agent profile frontmatter. museloop maps it to a sensible set of `allowedTools` automatically.
+在智能体 profile 的 frontmatter 里设置 `role`。museloop 会自动把它映射到一组合理的
+`allowedTools`。
 
 ```yaml
 ---
@@ -38,22 +46,28 @@ role: supervisor
 ---
 ```
 
-#### Built-in Roles
+#### 内置 role
 
-| Role | Default `allowedTools` | Default `delegateTools` (ceiling) | What the agent can do |
+| Role | 默认 `allowedTools` | 默认 `delegateTools`（上限） | 该智能体能做什么 |
 |------|----------------------|-----------------------------------|----------------------|
-| `supervisor` | `@museloop-mcp-server`, `fs_read`, `fs_list` | `*` | Orchestrate workers + read files for context; may launch workers holding any tools |
-| `developer` | `@builtin`, `fs_*`, `execute_bash`, `web_fetch`, `@museloop-mcp-server` | its own list | Full access: read, write, execute, fetch, orchestrate |
-| `reviewer` | `@builtin`, `fs_read`, `fs_list`, `@museloop-mcp-server` | its own list | Read-only: review code, no writes, execution, or network; may launch only read-only workers |
-| `workflow_scout` | `@builtin`, `fs_read`, `execute_bash`, `@museloop-mcp-server` | its own list | Locate existing workflow specs (`museloop workflow list` / `get`). Withholds `fs_write` and `web_fetch`; `execute_bash` is still a full shell |
+| `supervisor` | `@museloop-mcp-server`, `fs_read`, `fs_list` | `*` | 编排 worker 并读文件获取上下文；可以启动持有任意工具的 worker |
+| `developer` | `@builtin`, `fs_*`, `execute_bash`, `web_fetch`, `@museloop-mcp-server` | 它自己的列表 | 完全访问：读、写、执行、抓取、编排 |
+| `reviewer` | `@builtin`, `fs_read`, `fs_list`, `@museloop-mcp-server` | 它自己的列表 | 只读：评审代码，不写入、不执行、不联网；只能启动只读的 worker |
+| `workflow_scout` | `@builtin`, `fs_read`, `execute_bash`, `@museloop-mcp-server` | 它自己的列表 | 定位已有的 workflow 规格（`museloop workflow list` / `get`）。不授予 `fs_write` 与 `web_fetch`；`execute_bash` 仍是完整 shell |
 
-The third column is the role's **delegation ceiling**: the most an agent of that role may grant to the workers it creates with `assign`, `handoff` or a workflow step. Only `supervisor` widens by default; see [Cross-Provider Inheritance](#cross-provider-inheritance) for the rule and `delegateTools` for overriding it.
+第三列是该 role 的**委派上限**：一个该 role 的智能体最多能通过 `assign`、`handoff`
+或 workflow 步骤授予它所创建的 worker 什么。只有 `supervisor` 默认放宽；规则见
+[跨 provider 继承](#跨-provider-继承)，覆盖方式见 `delegateTools`。
 
-`workflow_scout` finds existing specs (`museloop workflow list` / `museloop workflow get`) so an authoring agent can extend them instead of duplicating them. The allowlist withholds the file-write category (`fs_write`) and the web-fetch category (`web_fetch`). It still grants `execute_bash`, which maps to a full shell (`Bash`, `shell`, or `run_shell_command`, depending on the provider). A permitted shell command can write files and reach the network. The profile prompt asks the scout to stay read-only; that is a convention, not a sandbox.
+`workflow_scout` 查找已有规格（`museloop workflow list` / `museloop workflow get`），
+好让编写型智能体扩展它们而不是重复造。允许名单扣下了文件写入类别（`fs_write`）和
+网络抓取类别（`web_fetch`）。它仍然授予 `execute_bash`，而后者映射到一个完整 shell
+（取决于 provider，是 `Bash`、`shell` 还是 `run_shell_command`）。被允许的 shell 命令
+可以写文件、可以访问网络。profile 提示词要求 scout 保持只读；那是一种约定，不是沙箱。
 
-#### Custom Roles
+#### 自定义 role
 
-Define your own roles in `~/.aws/museloop/settings.json`:
+在 `~/.aws/museloop/settings.json` 里定义自己的 role：
 
 ```json
 {
@@ -64,7 +78,7 @@ Define your own roles in `~/.aws/museloop/settings.json`:
 }
 ```
 
-Then use them in any profile:
+然后在任何 profile 里使用它们：
 
 ```yaml
 ---
@@ -73,13 +87,21 @@ role: data_analyst
 ---
 ```
 
-Custom roles follow the same rules as built-in roles — they're just a named `allowedTools` list. A custom role with the same name as a built-in role replaces it: the `settings.json` list is used and museloop logs a warning naming the role, so a policy you saved before a built-in of that name shipped keeps resolving as saved. The replacement is complete, in both directions: a settings entry can narrow a built-in or widen it, up to `["*"]` (unrestricted, which also switches off native tool denial). The `roles` key is written only by `museloop config set` and by hand (no REST or MCP route touches `agents.roles`), so treat it as operator-trusted configuration.
+自定义 role 遵循与内置 role 相同的规则——它们只是一个具名的 `allowedTools` 列表。
+与内置 role 同名的自定义 role 会替换它：使用 `settings.json` 里的列表，museloop 会
+记一条指名该 role 的警告，所以在同名内置 role 发布之前保存的策略仍按保存的样子解析。
+替换是双向彻底的：settings 条目既可以收窄内置 role，也可以放宽它，直到 `["*"]`
+（不受限，同时也会关掉原生工具拒绝）。`roles` 键只由 `museloop config set` 或手工
+写入（没有 REST 或 MCP 路由会碰 `agents.roles`），所以要把它当作受运维方信任的配置。
 
-A custom role's delegation ceiling defaults to its own list, with one exception: a custom role literally named `supervisor` keeps the built-in `*` ceiling, because the default table is keyed by the role name. Declare `delegateTools` on the profile when you want something else.
+自定义 role 的委派上限默认是它自己的列表，只有一个例外：一个字面命名为 `supervisor`
+的自定义 role 保留内置的 `*` 上限，因为默认表是按 role 名做键的。想换成别的，就在
+profile 上声明 `delegateTools`。
 
-### 2. `allowedTools` — The Precise Way
+### 2. `allowedTools` — 精确的方式
 
-Set `allowedTools` directly in the profile frontmatter for fine-grained control. This always overrides `role`, and **can be used without `role`**.
+直接在 profile 的 frontmatter 里设置 `allowedTools` 以获得细粒度控制。它总是覆盖
+`role`，而且**可以不带 `role` 单独使用**。
 
 ```yaml
 ---
@@ -90,9 +112,10 @@ allowedTools: ["@builtin", "fs_*", "@museloop-mcp-server"]
 ---
 ```
 
-In this example, `role: developer` would normally include `execute_bash`, but `allowedTools` explicitly excludes it. The explicit list wins.
+在这个例子中，`role: developer` 通常会包含 `execute_bash`，但 `allowedTools` 明确
+排除了它。显式列表胜出。
 
-You can also use `allowedTools` without `role`:
+你也可以不带 `role` 使用 `allowedTools`：
 
 ```yaml
 ---
@@ -102,56 +125,113 @@ allowedTools: ["fs_read", "fs_list", "execute_bash"]
 ---
 ```
 
-No `role` is needed — `allowedTools` is the full specification of what tools the agent can use.
+不需要 `role`——`allowedTools` 就是智能体可用工具的完整规格。
 
-#### Tool Vocabulary
+#### 工具词汇表
 
-| Tool | What it allows | Example: Claude Code | Example: Copilot CLI |
+| 工具 | 允许什么 | 示例：Claude Code | 示例：Copilot CLI |
 |------|---------------|---------------------|-------------------|
-| `execute_bash` | Run shell commands | `Bash` | `shell` |
-| `fs_read` | Read files | `Read` | `read` |
-| `fs_write` | Write/edit files | `Edit`, `Write` | `write` |
-| `fs_list` | Search/list files | `Glob`, `Grep` | `list`, `grep` |
-| `fs_*` | All filesystem ops | All of the above | All of the above |
-| `web_fetch` | Fetch URLs / search the web | `WebFetch`, `WebSearch` | `url`, or the `web_fetch` tool for a shell grant |
-| `@builtin` | Selector naming the provider's own built-in tool set; **grants nothing by itself** on any provider. Kept in the role defaults for readability; list `fs_*`/`execute_bash` explicitly for the access you want | (no-op) | (no-op) |
-| `@museloop-mcp-server` | Every museloop MCP tool: `handoff`, `assign`, `send_message`, Hermes prompt answers via `answer_user_prompt`, memory (`memory_store`/`memory_recall`/`memory_related`/`memory_forget`, plus `memory_restore` when `memory.supersede.auto` is on at server startup), workflows, `delete_terminal`, and the rest of the `museloop-mcp-server` surface | Same | Same |
-| `@museloop-ops-mcp-server` | Every operations control-plane tool: `launch_session`, `install_profile`, `shutdown_session`, `send_session_message`, the session/terminal readers, and the `decisions_*` controls. **Not implied by `@museloop-mcp-server`** | Same | Same |
-| `discovery` | Sibling discovery/metadata (`list_siblings`, `update_metadata`) | Same | Same |
-| `*` | Everything (unrestricted) | All tools | All tools |
+| `execute_bash` | 运行 shell 命令 | `Bash` | `shell` |
+| `fs_read` | 读文件 | `Read` | `read` |
+| `fs_write` | 写/改文件 | `Edit`, `Write` | `write` |
+| `fs_list` | 搜索/列出文件 | `Glob`, `Grep` | `list`, `grep` |
+| `fs_*` | 所有文件系统操作 | 以上全部 | 以上全部 |
+| `web_fetch` | 抓取 URL / 搜索网络 | `WebFetch`, `WebSearch` | `url`，或 shell 授权下的 `web_fetch` 工具 |
+| `@builtin` | 指代 provider 自带工具集的选择器；在任何 provider 上**它本身不授予任何东西**。保留在 role 默认值里是为了可读性；想要什么访问权限就显式列出 `fs_*`/`execute_bash` | （无作用） | （无作用） |
+| `@museloop-mcp-server` | 全部 museloop MCP 工具：`handoff`、`assign`、`send_message`、通过 `answer_user_prompt` 作答 Hermes 提示、记忆（`memory_store`/`memory_recall`/`memory_related`/`memory_forget`，以及服务器启动时 `memory.supersede.auto` 打开时的 `memory_restore`）、workflow、`delete_terminal`，以及 `museloop-mcp-server` 界面上的其余工具 | 同左 | 同左 |
+| `@museloop-ops-mcp-server` | 全部运维控制面工具：`launch_session`、`install_profile`、`shutdown_session`、`send_session_message`、会话/终端读取器，以及 `decisions_*` 控制。**不由 `@museloop-mcp-server` 隐含** | 同左 | 同左 |
+| `discovery` | 同级发现/元数据（`list_siblings`、`update_metadata`） | 同左 | 同左 |
+| `*` | 全部（不受限） | 所有工具 | 所有工具 |
 
-museloop translates these to each provider's native tool names automatically. You write one vocabulary; it works across supported providers.
+museloop 会自动把这些翻译成各 provider 的原生工具名。你只写一套词汇，它在所有受
+支持的 provider 上都能用。
 
-#### `@museloop-mcp-server` gates the whole museloop MCP tool surface, not just delegation
+#### `@museloop-mcp-server` 门控整个 museloop MCP 工具界面，不只是委派
 
-Every tool `museloop-mcp-server` registers is denied to a bound terminal whose effective allowlist omits `@museloop-mcp-server` and `*` (#671) — not only the delegation tools (`assign`, `handoff`, `assign_elastic`, the `workflow_run` family, `create_ephemeral_agent`) that carried their own check before this. A single `on_call_tool` middleware enforces this once, ahead of every tool, so a tool registered later is covered by default. Four tools stay reachable regardless of the grant because they are the callback protocol an assigned worker depends on to report back and cannot be mistaken for a capability: `send_message`, `complete_assignment`, `workflow_return`, `answer_user_prompt`. The two `discovery`-gated tools (`list_siblings`, `update_metadata`) pass this gate on `discovery` alone, per the carve-out below — they do not need `@museloop-mcp-server` too.
+`museloop-mcp-server` 注册的每个工具，对一个有效允许名单里既没有 `@museloop-mcp-server`
+也没有 `*` 的绑定终端都是被拒绝的（#671）——不只是那些此前就自带检查的委派工具
+（`assign`、`handoff`、`assign_elastic`、`workflow_run` 系列、`create_ephemeral_agent`）。
+一个 `on_call_tool` 中间件在每个工具之前统一执行一次，所以后来注册的工具默认也被
+覆盖。有四个工具无论是否授权都保持可达，因为它们是被分配的 worker 用来回报所依赖的
+回调协议，不会被误认为是一项能力：`send_message`、`complete_assignment`、
+`workflow_return`、`answer_user_prompt`。那两个由 `discovery` 门控的工具
+（`list_siblings`、`update_metadata`）按下面的例外条款，仅凭 `discovery` 就能通过这道
+门——它们不需要 `@museloop-mcp-server`。
 
-#### `@museloop-ops-mcp-server` gates the operations control plane separately
+#### `@museloop-ops-mcp-server` 单独门控运维控制面
 
-`museloop-ops-mcp-server` (the control-plane server — see [Control Planes](control-planes.md)) carries the same gate on its own selector, `@museloop-ops-mcp-server` (#1062). It was knowingly ungated when #671 landed, and that gap was real: `MUSELOOP_TERMINAL_ID` is forwarded into **every** server in a profile's `mcpServers` map, so a profile that listed this server handed a bound terminal `launch_session`, `install_profile`, `shutdown_session`, `send_session_message` and the seven `decisions_*` controls with its allowlist unconsulted, **including a profile whose explicit `allowedTools` left the server out**. The gate now consults it.
+`museloop-ops-mcp-server`（控制面 server——见[控制面](control-planes.md)）在自己的
+选择器 `@museloop-ops-mcp-server` 上带着同样的门控（#1062）。#671 落地时它是被
+刻意不做门控的，而那个缺口是真实存在的：`MUSELOOP_TERMINAL_ID` 会被转发到 profile 的
+`mcpServers` 映射里的**每一个** server，所以一个列出该 server 的 profile，会在允许名单
+完全没被查阅的情况下，把 `launch_session`、`install_profile`、`shutdown_session`、
+`send_session_message` 和七个 `decisions_*` 控制交给绑定终端，**包括那些显式
+`allowedTools` 把该 server 排除在外的 profile**。现在这道门会查阅它。
 
-**Listing the server can still grant it.** A profile with no explicit `allowedTools:` (and no `--allowed-tools` at launch) still gets `@<server>` appended for every server it declares itself (#772, see [How Overrides Work](#how-overrides-work)), so a role-default profile (developer, `supervisor` or `reviewer`) that declares the server under the key `museloop-ops-mcp-server` holds `@museloop-ops-mcp-server` and reaches every tool, short of lifting a halt. **To declare the server and withhold the control plane, pin `allowedTools:` without the grant.** The Kiro `tools:` field is a different list and withholds nothing here.
+**列出该 server 仍可能授予它。** 一个没有显式 `allowedTools:`（启动时也没有
+`--allowed-tools`）的 profile，仍会为它自己声明的每个 server 追加 `@<server>`
+（#772，见[覆盖规则如何生效](#覆盖规则如何生效)），所以一个用 role 默认值
+（developer、`supervisor` 或 `reviewer`）却以 `museloop-ops-mcp-server` 为键声明了该
+server 的 profile，就持有 `@museloop-ops-mcp-server` 并能触达所有工具——除非解除
+halt。**要声明该 server 又扣住控制面，就 pin 住 `allowedTools:` 而不给它授权。**
+Kiro 的 `tools:` 字段是另一份列表，在这里不扣住任何东西。
 
-The gate reads the fixed selector, not the key the server is declared under. A profile that declares the server itself under another key (`museloop-ops-mcp` as in the [Control Planes](control-planes.md) example) is appended `@<that key>`, which the gate refuses. A server an agent plugin provides (the operator agent-plugin's `museloop-ops`) is never appended; the operator names it. Either way the profile names `@museloop-ops-mcp-server` as well. A glob that covers both names (`@museloop-ops*`) satisfies this gate and museloop's own server selection; whether a provider that receives the entry verbatim expands a server glob is that provider's behavior, so the two explicit entries are the portable form.
+这道门读的是固定的选择器，不是 server 被声明时所用的键。一个把该 server 以另一个
+键声明的 profile（就像[控制面](control-planes.md)示例里的 `museloop-ops-mcp`）会被
+追加 `@<那个键>`，门控会拒绝它。智能体插件提供的 server（operator agent-plugin 的
+`museloop-ops`）永远不会被追加；由 operator 点名。无论哪种情况，profile 也会同时
+点名 `@museloop-ops-mcp-server`。一个同时覆盖两个名字的 glob（`@museloop-ops*`）
+能同时满足这道门和 museloop 自己的 server 选择；至于收到这条目后原样展开 server
+glob 的 provider 会怎么做，那是该 provider 的行为，所以两条显式条目才是可移植的形式。
 
-The two surfaces are granted independently and neither implies the other: `@museloop-mcp-server` is delegation within the caller's own assign/handoff tree, `@museloop-ops-mcp-server` acts on the node. A glob that covers both names (`@museloop-*`, `@*`) grants both, so a profile that lists both servers and means delegation only names `@museloop-mcp-server`. Two carve-outs, mirroring the callback exemption above:
+这两个界面是独立授予的，谁也不隐含谁：`@museloop-mcp-server` 是在调用方自己的
+assign/handoff 树内做委派，`@museloop-ops-mcp-server` 作用于节点。一个同时覆盖两个
+名字的 glob（`@museloop-*`、`@*`）两个都授予，所以一个同时列出两个 server 而只想
+要委派的 profile 应该点名 `@museloop-mcp-server`。有两个例外条款，与上面的回调豁免
+相呼应：
 
-- `decisions_off` stays reachable without the grant. It is argument-free and off-only — the operator's kill switch (#955) — and a fail-safe that needs a grant is not a fail-safe. The call is not authorized, but it is recorded: a bound terminal that makes it is named, by the `MUSELOOP_TERMINAL_ID` it claims, in a WARNING on the operations server's log.
-- Lifting a halt is refused for any bound terminal, grant or not. `decisions_set_point` to `shadow` or `on` removes the halt marker, so allowing it here would let a caller undo an operator's `museloop decisions off` through the same surface. The CLI path is unaffected. See [Decisions](decisions.md).
+- `decisions_off` 没有授权也保持可达。它没有参数且只能关闭——是 operator 的急停
+  开关（#955）——需要授权才能用的东西就不是失效保护。这个调用不被授权，但会被记录：
+  做出该调用的绑定终端会以其声明的 `MUSELOOP_TERMINAL_ID` 被点名，记在运维 server
+  日志的一条 WARNING 里。
+- 对任何绑定终端，解除 halt 都会被拒绝，无论是否授权。`decisions_set_point` 设为
+  `shadow` 或 `on` 会移除 halt 标记，所以在这里允许它，就等于让调用方通过同一个界面
+  撤销 operator 的 `museloop decisions off`。CLI 路径不受影响。见[决策](decisions.md)。
 
-An operator context — an MCP host with no `MUSELOOP_TERMINAL_ID`, which includes `museloop-ops` in the operator agent-plugin when a client runs it outside museloop — is unchanged on both surfaces. The test is the server's environment, not how it was configured: a `museloop-ops-mcp-server` process that sees `MUSELOOP_TERMINAL_ID` is bound and gated. That is the case when museloop delivers the agent plugin to an agent it launches (`museloop install <profile>`); see [Agent Plugins](agent-plugins.md) for the two entries that profile needs.
+operator 上下文——一个没有 `MUSELOOP_TERMINAL_ID` 的 MCP host，其中包括客户端在
+museloop 之外运行 operator agent-plugin 里的 `museloop-ops`——在两个界面上都不变。
+判据是 server 的环境，而不是它如何被配置：一个看到 `MUSELOOP_TERMINAL_ID` 的
+`museloop-ops-mcp-server` 进程就是绑定的、就要受门控。当 museloop 把 agent 插件投递给
+它启动的智能体时（`museloop install <profile>`）就是这种情况；该 profile 需要的两条
+条目见[智能体插件](agent-plugins.md)。
 
-#### `discovery` is a separate opt-in, not part of `@museloop-mcp-server`
+#### `discovery` 是独立的选项，不属于 `@museloop-mcp-server`
 
-`discovery` gates `list_siblings`/`update_metadata` independently of `@museloop-mcp-server`. A profile with `@museloop-mcp-server` (handoff/assign/send_message) does **not** automatically get sibling discovery, and vice versa — none of the built-in roles (`supervisor`, `developer`, `reviewer`, `workflow_scout`) include `discovery`; add it explicitly if a profile needs peer-to-peer discovery. The same grant is what lets `send_message` name a discovered sibling as `receiver_id`: without it, an explicit receiver must be a terminal the caller created or the caller's own creator (see [Discovery Tool Coexistence](discovery-tool-coexistence.md), "How the two topologies meet").
+`discovery` 独立于 `@museloop-mcp-server` 门控 `list_siblings`/`update_metadata`。
+一个带 `@museloop-mcp-server`（handoff/assign/send_message）的 profile **不会**自动
+获得同级发现能力，反之亦然——没有任何内置 role（`supervisor`、`developer`、
+`reviewer`、`workflow_scout`）包含 `discovery`；如果 profile 需要点对点发现，就显式
+加上它。正是这项授权让 `send_message` 能把一个已发现的同级指名为 `receiver_id`：
+没有它，显式接收方必须是调用方自己创建的终端，或调用方的创建者（见
+[发现工具共存](discovery-tool-coexistence.md)「两种拓扑如何相遇」）。
 
-This is deliberate (see the design discussion on [issue #432](https://github.com/musey168/museloop/issues/432)): the supervisor/worker hierarchy `handoff`/`assign`/`send_message` are built around, and the flat peer layer `group`/`list_siblings`/`update_metadata` introduce, are two different communication topologies. A profile should be able to keep one without the other. See [Discovery Tool Coexistence](discovery-tool-coexistence.md) for the full rationale, the enforcement mechanism, and open follow-ups.
+这是有意为之（见 [issue #432](https://github.com/musey168/museloop/issues/432) 上的
+设计讨论）：supervisor/worker 层级的 `handoff`/`assign`/`send_message`，以及扁平
+peer 层引入的 `group`/`list_siblings`/`update_metadata`，是两种不同的通信拓扑。
+一个 profile 应该能只要其中一个而不要另一个。完整的理由、执行机制与待办后续见
+[发现工具共存](discovery-tool-coexistence.md)。
 
-**`group` is an organizational label, not a security boundary.** On a default install with auth disabled, a worker already has local shell access, so `discovery`/`group`/session-scoping provide no isolation guarantee even when used together — see [docs/api.md](api.md) and the coexistence write-up linked above.
+**`group` 是组织标签，不是安全边界。** 在默认安装且关闭鉴权的环境里，worker 本来
+就有本地 shell 访问权限，所以 `discovery`/`group`/会话作用域即使一起使用也不提供
+任何隔离保证——见 [docs/api.md](api.md) 与上文链接的共存说明。
 
-#### `delegateTools` — what an agent may hand down
+#### `delegateTools` — 智能体可以向下授予什么
 
-`allowedTools` bounds what an agent can call. `delegateTools` bounds what it can **create**: the most it may grant to a worker it launches through `assign`, `handoff`, or a workflow step. A child's resolved `allowedTools` must fit inside the parent's ceiling or the launch is refused. Without the field, the role default applies (`supervisor` → `*`, every other role → its own `allowedTools`), and the ceiling always includes the agent's own list: an agent can hand down what it holds.
+`allowedTools` 界定智能体**能调用**什么。`delegateTools` 界定它**能创建**什么：
+它通过 `assign`、`handoff` 或 workflow 步骤启动的 worker，最多能被授予什么。
+子级解析出的 `allowedTools` 必须落在父级的上限之内，否则启动会被拒绝。没有该字段时
+适用 role 默认值（`supervisor` → `*`，其他每个 role → 它自己的 `allowedTools`），
+而且上限总是包含智能体自己的列表：智能体可以把自身持有的权限向下授予。
 
 ```yaml
 ---
@@ -162,21 +242,25 @@ delegateTools: ["fs_read", "fs_list", "execute_bash", "@museloop-mcp-server"]
 ---
 ```
 
-This reviewer still has no shell, but it may `assign` a worker that does. Use the same vocabulary as `allowedTools`; `*` means it may launch anything. Like `allowedTools`, the list you write is the complete spec (#772): a worker holding `fs_write` would be refused here because the ceiling omits it.
+这个 reviewer 自己仍然没有 shell，但它可以 `assign` 一个有 shell 的 worker。用与
+`allowedTools` 相同的词汇；`*` 表示它可以启动任何东西。和 `allowedTools` 一样，你
+写的列表就是完整规格（#772）：一个持有 `fs_write` 的 worker 在这里会被拒绝，因为
+上限里没有它。
 
-### 3. `--yolo` — The Escape Hatch
+### 3. `--yolo` — 逃生舱
 
 ```bash
 museloop launch --agents code_supervisor --yolo
 ```
 
-`--yolo` does two things:
-1. Sets `allowedTools: ["*"]` — the agent can use ALL tools
-2. Skips the confirmation prompt — launches immediately after showing a warning
+`--yolo` 做两件事：
+1. 设置 `allowedTools: ["*"]`——智能体可以使用**全部**工具
+2. 跳过确认提示——显示一条警告后立即启动
 
-**Use `--yolo` when you want zero restrictions.** This overrides everything — role, allowedTools, CLI flags. The agent can execute any command: `aws`, `rm -rf`, `curl`, read credentials, anything.
+**想要零限制时使用 `--yolo`。** 它覆盖一切——role、allowedTools、CLI 标志。智能体
+可以执行任何命令：`aws`、`rm -rf`、`curl`、读取凭据，任何东西。
 
-A warning is still displayed so you know what's happening:
+仍然会显示一条警告，让你知道正在发生什么：
 
 ```
 [WARNING] --yolo mode enabled
@@ -185,9 +269,10 @@ A warning is still displayed so you know what's happening:
   Directory: /home/user/my-project
 ```
 
-## Launch Confirmation Prompt
+## 启动确认提示
 
-When you run `museloop launch` without `--yolo` or `--auto-approve`, museloop shows a summary of the resolved tool restrictions and asks for confirmation:
+不带 `--yolo` 或 `--auto-approve` 运行 `museloop launch` 时，museloop 会显示解析后
+的工具限制摘要并请求确认：
 
 ```
 Agent 'code_supervisor' launching on claude_code:
@@ -203,7 +288,7 @@ Agent 'code_supervisor' launching on claude_code:
 Proceed? [Y/n]
 ```
 
-If no `role` or `allowedTools` is set in the profile, the prompt includes an additional reminder:
+如果 profile 里没有设置 `role` 或 `allowedTools`，提示里会额外加一条提醒：
 
 ```
 Agent 'my_agent' launching on claude_code:
@@ -223,15 +308,16 @@ Agent 'my_agent' launching on claude_code:
 Proceed? [Y/n]
 ```
 
-On Claude Code, even the full `developer` grant blocks a short list of Claude Code's own messaging and agent tools. See [Claude Code built-ins museloop always removes](#claude-code-built-ins-museloop-always-removes) for why.
+在 Claude Code 上，即使是完全的 `developer` 授权也会拦掉一小份 Claude Code 自带的
+消息与智能体工具。原因见[museloop 总是移除的 Claude Code 内置工具](#museloop-总是移除的-claude-code-内置工具)。
 
-### `--auto-approve` vs `--yolo`
+### `--auto-approve` 与 `--yolo` 的区别
 
-| | `Y` at prompt | `--auto-approve` | `--yolo` |
+| | 提示处按 `Y` | `--auto-approve` | `--yolo` |
 |---|---|---|---|
-| **Confirmation prompt** | Shown | Skipped | Skipped |
-| **Tool restrictions** | Enforced | Enforced | Removed — `["*"]` |
-| **Use case** | Interactive launch | Automated flows, scripts, agent-to-agent | Unrestricted access |
+| **确认提示** | 显示 | 跳过 | 跳过 |
+| **工具限制** | 生效 | 生效 | 移除 —— `["*"]` |
+| **适用场景** | 交互式启动 | 自动化流程、脚本、智能体之间 | 不受限访问 |
 
 ```bash
 museloop launch --agents my_agent                  # interactive — shows prompt
@@ -239,62 +325,72 @@ museloop launch --agents my_agent --auto-approve   # automated — skips prompt,
 museloop launch --agents my_agent --yolo           # unrestricted — skips prompt AND removes restrictions
 ```
 
-The confirmation prompt is a **review gate** — it shows the resolved role and allowed tools, then lets you proceed or cancel. `--auto-approve` skips this gate while keeping all restrictions enforced — useful for museloop flows, scripted launches, and agent-to-agent workflows. `--yolo` sits at the top of the override hierarchy — it **overrides both role and allowedTools**, grants unrestricted access (`["*"]`), and skips the prompt entirely.
+确认提示是一个**评审关卡**——它展示解析后的 role 与允许的工具，然后让你继续或取消。
+`--auto-approve` 跳过这道关卡，但保持所有限制生效——适合 museloop 流程、脚本化启动
+和智能体之间的工作流。`--yolo` 位于覆盖层级的顶端——它**同时覆盖 role 和
+allowedTools**，授予不受限访问（`["*"]`），并完全跳过提示。
 
-### How Tool Restrictions Are Enforced (Implementation Detail)
+### 工具限制是如何生效的（实现细节）
 
-museloop defines a universal tool vocabulary (`execute_bash`, `fs_read`, `fs_write`, `fs_list`). However, not all providers understand this vocabulary natively. There are two categories:
+museloop 定义了一套通用工具词汇（`execute_bash`、`fs_read`、`fs_write`、`fs_list`）。
+然而并非所有 provider 都原生理解这套词汇。有两类：
 
-**Providers that need translation** — Claude Code, Copilot CLI, and Grok Build CLI each have their own native tool names (e.g., Claude Code and Grok call bash execution `Bash`, while Copilot calls it `shell`). museloop uses an internal `TOOL_MAPPING` to translate the museloop vocabulary to provider-native names, then computes which native tools to block and passes them as CLI flags (e.g., `--disallowedTools Bash`, `--deny-tool shell`, or `--deny Bash`).
+**需要翻译的 provider**——Claude Code、Copilot CLI 与 Grok Build CLI 各自有自己的
+原生工具名（例如 Claude Code 和 Grok 把 bash 执行叫作 `Bash`，而 Copilot 叫它
+`shell`）。museloop 用一份内部的 `TOOL_MAPPING` 把 museloop 词汇翻译成 provider 原生
+名称，然后算出哪些原生工具要拦掉，并作为 CLI 标志传下去（例如 `--disallowedTools Bash`、
+`--deny-tool shell` 或 `--deny Bash`）。
 
-| museloop Tool | Claude Code | Copilot CLI | Grok Build CLI | Kiro CLI (`tools` at install) |
+| museloop 工具 | Claude Code | Copilot CLI | Grok Build CLI | Kiro CLI（安装时的 `tools`） |
 |----------|-------------|-------------|----------------|-------------------------------|
-| `execute_bash` | `Bash` and its family (see [Known Limitations #1](#known-limitations)) | `shell` | `Bash` | `shell`, `subagent`, `use_aws` (+ alias `execute_bash`) |
-| `fs_read` | `Read`, `LSP` | `read` | `Read`, `NotebookRead` | `read`, `knowledge` (+ alias `fs_read`) |
-| `fs_write` | `Edit`, `Write` | `write` | `Edit`, `Write`, `NotebookEdit` | `write`, `code` (+ alias `fs_write`) |
-| `fs_list` | `Glob`, `Grep` | `list`, `grep` | `Grep`, `Glob` | `glob`, `grep` |
-| `web_fetch` | `WebFetch`, `WebSearch` | `url` (the `web_fetch` tool for a shell grant) + built-in MCP servers off | `WebFetch`, `WebSearch` + disabled web search | `web_fetch`, `web_search` |
-| `@builtin` | (selector) | (selector) | (selector) | `goal`, `introspect`, `todo_list` only; a bare `@builtin` would mean every built-in, shell included |
+| `execute_bash` | `Bash` 及其家族（见[已知限制 #1](#已知限制)） | `shell` | `Bash` | `shell`、`subagent`、`use_aws`（+ 别名 `execute_bash`） |
+| `fs_read` | `Read`、`LSP` | `read` | `Read`、`NotebookRead` | `read`、`knowledge`（+ 别名 `fs_read`） |
+| `fs_write` | `Edit`、`Write` | `write` | `Edit`、`Write`、`NotebookEdit` | `write`、`code`（+ 别名 `fs_write`） |
+| `fs_list` | `Glob`、`Grep` | `list`、`grep` | `Grep`、`Glob` | `glob`、`grep` |
+| `web_fetch` | `WebFetch`、`WebSearch` | `url`（shell 授权下用 `web_fetch` 工具）+ 关闭内置 MCP server | `WebFetch`、`WebSearch` + 关闭网络搜索 | `web_fetch`、`web_search` |
+| `@builtin` | （选择器） | （选择器） | （选择器） | 仅 `goal`、`introspect`、`todo_list`；裸 `@builtin` 会意味着所有内置工具，包括 shell |
 
-**Providers that accept museloop vocabulary directly** — Kimi CLI, MiniMax Code, and Codex use system prompt instructions to enforce restrictions, and museloop passes the `allowedTools` list directly without translation, so no `TOOL_MAPPING` entry exists for them. Kiro CLI *also* accepts the museloop vocabulary in `allowedTools`, but in Kiro that list only names the tools that run *without an approval prompt*; what the agent can use at all is `tools`, so museloop translates the resolved policy into `tools` at install time (see the table above and the Kiro entry below).
+**直接接受 museloop 词汇的 provider**——Kimi CLI、MiniMax Code 与 Codex 用系统提示
+指令来执行限制，museloop 直接把 `allowedTools` 列表传下去而不做翻译，所以它们没有
+对应的 `TOOL_MAPPING` 条目。Kiro CLI *也* 在 `allowedTools` 里接受 museloop 词汇，
+但在 Kiro 中那个列表只指出哪些工具运行时*不需要审批提示*；智能体究竟能用什么是
+`tools`，所以 museloop 在安装时把解析出的策略翻译进 `tools`（见上表以及下面的 Kiro 条目）。
 
-#### MCP-side enforcement for tools that launch an agent
+#### 对会启动智能体的工具做 MCP 侧强制
 
-Provider-native restrictions cannot reach museloop's own MCP tools. `TOOL_MAPPING` translates the museloop
-vocabulary into native tool names, and MCP server references have none, so `get_disallowed_tools`
-skips every `@`-prefixed entry. A profile without `@museloop-mcp-server` therefore still reached
-`assign`, `handoff` and `assign_elastic`, which launch an agent under a caller-chosen
-profile. `workflow_run`, `workflow_resume` and `workflow_start` can dispatch agents
-through a workflow and require the same permission.
+Provider 原生的限制触及不到 museloop 自己的 MCP 工具。`TOOL_MAPPING` 把 museloop
+词汇翻译成原生工具名，而 MCP server 引用没有对应的原生名，所以 `get_disallowed_tools`
+会跳过每个 `@` 前缀的条目。因此一个没有 `@museloop-mcp-server` 的 profile 仍能触达
+`assign`、`handoff` 与 `assign_elastic`，而它们会按调用方选定的 profile 启动一个智能体。
+`workflow_run`、`workflow_resume` 与 `workflow_start` 可以通过 workflow 派发智能体，
+需要同样的权限。
 
-These check the caller themselves, at the MCP boundary:
+这些工具自己在 MCP 边界上检查调用方：
 
-- The effective policy is the calling terminal's recorded `allowedTools`, or the profile
-  resolution it stands for when nothing was recorded. It is the same list `--allowed-tools`,
-  `role` defaults and `--yolo` already produce, not a second allowlist.
-- The grant is `@museloop-mcp-server` or `*`. A bare tool name does not grant an MCP tool, because
-  bare names are provider-native vocabulary.
-- The check fails closed. Running with no `MUSELOOP_TERMINAL_ID` is the supported operator context
-  (`museloop assign` and `museloop handoff`) and is unrestricted, but once a caller presents an identity,
-  anything that stops it being resolved refuses the call rather than allowing it.
+- 生效的策略是调用终端记录的 `allowedTools`，在没有记录时则是它所代表的 profile 解析
+  结果。它就是 `--allowed-tools`、`role` 默认值与 `--yolo` 已经产出的同一份列表，
+  不是第二份允许名单。
+- 授权是 `@museloop-mcp-server` 或 `*`。裸工具名不授予 MCP 工具，因为裸名是
+  provider 原生词汇。
+- 检查失败时默认拒绝。没有 `MUSELOOP_TERMINAL_ID` 运行是被支持的 operator 上下文
+  （`museloop assign` 与 `museloop handoff`），不受限制；但一旦调用方给出了身份，
+  任何导致它无法被解析的情况都会拒绝该调用，而不是放行。
 
-`museloop assign` and `museloop handoff` on the command line are unaffected: the operator is not an agent
-and no profile allowlist applies to them.
+命令行上的 `museloop assign` 与 `museloop handoff` 不受影响：operator 不是智能体，
+不适用 profile 允许名单。
 
-Installed workflow callers with an explicit restricted allowlist must include
-`@museloop-mcp-server` to execute or resume workflows; installed profiles do not bypass
-this check. Ephemeral callers additionally remain subject to
-`ephemeral.child_may_delegate`. Read-only workflow inspection is unchanged.
+带显式受限允许名单的已安装 workflow 调用方必须包含 `@museloop-mcp-server` 才能执行
+或恢复 workflow；已安装的 profile 不能绕过这项检查。临时调用方还要额外受
+`ephemeral.child_may_delegate` 约束。只读的 workflow 查看不受影响。
 
-Holding `@museloop-mcp-server` lets a caller *reach* `assign`, `handoff` and the workflow
-tools. What those tools may launch is a second check, the delegation ceiling below:
-the MCP layer prechecks the child's resolved tools against the caller's recorded
-ceiling and returns the refusal early, and museloop-server repeats the check from the
-caller's stored row before any terminal exists. The server is authoritative.
+持有 `@museloop-mcp-server` 让调用方能够*触达* `assign`、`handoff` 和 workflow
+工具。那些工具能启动什么，是第二道检查，也就是下面的委派上限：MCP 层会把子级解析
+出的工具与调用方记录的上限做预检查并提前返回拒绝，而 museloop-server 在任何终端存在
+之前，还会依据调用方存储的那一行再查一遍。服务端是权威。
 
-## How Overrides Work
+## 覆盖规则如何生效
 
-When multiple controls are set, the highest priority wins:
+设置了多个控制项时，优先级最高者胜出：
 
 ```
 Priority (highest to lowest):
@@ -306,13 +402,20 @@ Priority (highest to lowest):
   5. (nothing set)             → developer defaults
 ```
 
-Note: `--auto-approve` is **not** in this priority chain — it only controls whether the confirmation prompt is shown, not what restrictions are applied.
+注意：`--auto-approve` **不在**这条优先级链里——它只控制是否显示确认提示，不控制
+施加什么限制。
 
-An unrecognized `role` raises `ValueError` at install, launch, and delegation. It does not fall open to `["*"]`. Define the name under `agents.roles`, or omit `role` for developer defaults. An explicit `allowedTools` list is applied and does not raise.
+无法识别的 `role` 会在安装、启动和委派时抛 `ValueError`。它不会顺势放成 `["*"]`。
+在 `agents.roles` 下定义该名字，或者省略 `role` 以使用 developer 默认值。显式的
+`allowedTools` 列表会被应用，不会抛错。
 
-Note: MCP servers a profile declares in `mcpServers` are added to the resolved list automatically at levels 4 and 5 only. At levels 2 and 3 the list you write is the list you get, so a profile that declares a server and also sets `allowedTools` has to name `@<server>` for it to be granted. That is what lets a profile configure a server without granting it, and it keeps `--allowed-tools` and `allowedTools` resolving the same list to the same policy.
+注意：profile 在 `mcpServers` 中声明的 MCP server 只在第 4、5 级被自动加入解析后的
+列表。在第 2、3 级，你写什么列表就得到什么列表，所以一个既声明了 server 又设置了
+`allowedTools` 的 profile，必须点名 `@<server>` 才能获得它。这正是让一个 profile 能
+配置某个 server 却不授予它的机制，也让 `--allowed-tools` 与 `allowedTools` 解析出
+同一份列表、同一份策略。
 
-Examples:
+示例：
 
 ```bash
 # Profile has role: supervisor → restricted to @museloop-mcp-server + fs_read + fs_list
@@ -328,151 +431,176 @@ museloop launch --agents code_supervisor --allowed-tools execute_bash --allowed-
 museloop launch --agents code_supervisor --yolo
 ```
 
-## Provider Enforcement
+## Provider 强制机制
 
-As described in [How Tool Restrictions Are Enforced](#how-tool-restrictions-are-enforced-implementation-detail), some providers require museloop to translate `allowedTools` to native tool names (via `TOOL_MAPPING`), while others accept the museloop vocabulary directly. The table below shows how each provider enforces restrictions:
+如[工具限制是如何生效的](#工具限制是如何生效的实现细节)所述，
+有些 provider 要求 museloop 把 `allowedTools` 翻译成原生工具名（通过 `TOOL_MAPPING`），
+另一些则直接接受 museloop 词汇。下表展示各 provider 如何执行限制：
 
-| Provider | Enforcement | How it works |
+| Provider | 强制方式 | 工作原理 |
 |----------|------------|-------------|
-| **Claude Code** | Hard | `--disallowedTools` flags block specific tools |
-| **Kiro CLI** | Hard (install time) | `tools` in the agent JSON is written from the resolved `allowedTools` by `museloop install`; `--trust-all-tools` only suppresses prompts for the tools that remain; launch-time `--allowed-tools` and role overrides select the installed agent and do not change its `tools`. Profiles installed before this change still carry `tools: ["*"]` until reinstalled |
-| **Copilot CLI** | Hard | `--deny-tool` flags override `--allow-all` |
-| **OpenCode CLI** | Hard | `permission:` YAML frontmatter enforced natively at install time; launch-time `--allowed-tools` and role overrides select the installed agent and do not change its permissions |
-| **Grok Build CLI** | Native (mapped families) | Restricted profiles use deny-by-default `--permission-mode dontAsk` with explicit native/MCP allows and defense-in-depth denies; native subagents are disabled |
-| **Kimi CLI** | Soft | Security system prompt only |
-| **Qwen Code** | Soft | Security system prompt only; tool calls auto-approved |
-| **MiniMax Code** | Soft | Security bootstrap prompt only |
-| **OMP** | Soft | Security system prompt only |
-| **Codex** | Soft | Security system prompt only |
-| **Antigravity CLI** | Soft | Security system prompt only |
-| **Hermes** | Profile-defined | museloop launches default `hermes` or the optional `hermesProfile` wrapper declared by the museloop profile; restrict tools in that Hermes profile |
-| **Cursor CLI** | Not enforced (v2026) | `allowedTools` is currently ignored — no native flag or system-prompt path is active; see [Cursor CLI Tool Restrictions](cursor-cli.md#tool-restrictions) |
+| **Claude Code** | 硬 | `--disallowedTools` 标志拦掉特定工具 |
+| **Kiro CLI** | 硬（安装时） | agent JSON 里的 `tools` 由 `museloop install` 依据解析出的 `allowedTools` 写入；`--trust-all-tools` 只抑制剩余工具的提示；启动时的 `--allowed-tools` 与 role 覆盖只选择要安装的 agent，不改变它的 `tools`。本次改动之前安装的 profile 仍带 `tools: ["*"]`，直到重新安装 |
+| **Copilot CLI** | 硬 | `--deny-tool` 标志覆盖 `--allow-all` |
+| **OpenCode CLI** | 硬 | `permission:` YAML frontmatter 在安装时原生生效；启动时的 `--allowed-tools` 与 role 覆盖只选择要安装的 agent，不改变它的权限 |
+| **Grok Build CLI** | 原生（映射后的族） | 受限 profile 使用默认拒绝的 `--permission-mode dontAsk`，显式允许映射后的原生/MCP 工具并加纵深防御式的拒绝；原生 subagent 被禁用 |
+| **Kimi CLI** | 软 | 仅靠安全系统提示 |
+| **Qwen Code** | 软 | 仅靠安全系统提示；工具调用自动批准 |
+| **MiniMax Code** | 软 | 仅靠安全 bootstrap 提示 |
+| **OMP** | 软 | 仅靠安全系统提示 |
+| **Codex** | 软 | 仅靠安全系统提示 |
+| **Antigravity CLI** | 软 | 仅靠安全系统提示 |
+| **Hermes** | 由 profile 定义 | museloop 启动默认的 `hermes` 或 museloop profile 声明的可选 `hermesProfile` 包装器；在那个 Hermes profile 里限制工具 |
+| **Cursor CLI** | 不强制（v2026） | `allowedTools` 目前被忽略——既没有生效的原生标志，也没有生效的系统提示路径；见 [Cursor CLI 工具限制](cursor-cli.md#工具限制) |
 
-**Hard enforcement** = the agent physically cannot use denied tools, enforced by the provider runtime.
+**硬强制** = 智能体在物理上无法使用被拒的工具，由 provider 运行时执行。
 
-**Soft enforcement** = a system prompt tells the agent not to use certain tools. The agent may still attempt them. Use hard-enforcement providers for security-critical work.
+**软强制** = 由系统提示告诉智能体不要使用某些工具。智能体仍可能尝试使用。安全关键的
+工作请使用硬强制的 provider。
 
-**Ephemeral agents** have their own provider table, because not every provider runs them. A create response's `enforcement` field reports `hard` on Claude Code and Kiro CLI and `advisory` on Codex. A Kiro CLI ephemeral helper is Hard (v3, per-launch file): a museloop-written universal agent file under a per-launch `KIRO_HOME`, whose `tools` and `excludedTools` limit what v3 exposes and whose rules deny every capability outside the grant, with the TUI header and the `/tools` and `/mcp list` panels checked before the task; `--trust-all-tools` only removes prompts. See [Ephemeral agents](ephemeral-agents.md#kiro-helpers).
+**临时智能体**有自己的 provider 表，因为不是每个 provider 都支持它们。创建响应里的
+`enforcement` 字段在 Claude Code 与 Kiro CLI 上报 `hard`，在 Codex 上报 `advisory`。
+一个 Kiro CLI 临时助手是硬强制（v3，每次启动一个文件）：museloop 在每次启动专用的
+`KIRO_HOME` 下写一个通用 agent 文件，它的 `tools` 与 `excludedTools` 限定 v3 暴露
+什么，它的规则拒绝授权之外的每项能力，并且在任务开始前检查 TUI 头部以及 `/tools`
+与 `/mcp list` 面板；`--trust-all-tools` 只移除提示。见[临时智能体](ephemeral-agents.md#kiro-helper)。
 
-### What "hard" looks like per provider
+### 各 provider 上「硬」是什么样
 
-**Claude Code** — Adds `--disallowedTools` flags to the launch command:
+**Claude Code**——在启动命令上加 `--disallowedTools` 标志：
 ```bash
 claude --dangerously-skip-permissions --disallowedTools Bash --disallowedTools Edit --disallowedTools Write
 ```
 
-On every restricted grant, the list also carries the Claude Code built-ins described in [Claude Code built-ins museloop always removes](#claude-code-built-ins-museloop-always-removes).
+在每个受限授权下，这个列表还会带上[museloop 总是移除的 Claude Code 内置工具](#museloop-总是移除的-claude-code-内置工具)中描述的那些。
 
-`permissionMode` is a separate axis from `--disallowedTools`: `permissionMode` controls which permission tier the session runs under (unconditional bypass vs. classifier-gated tiers like `auto`), while `--disallowedTools` enforces the per-tool denylist. The two stack — a profile can set `permissionMode: auto` *and* a tool denylist, and both apply on the launch command. See [Permission Mode Override](claude-code.md#permission-mode-override) for full details.
+`permissionMode` 与 `--disallowedTools` 是两个独立的轴：`permissionMode` 控制会话
+运行在哪一档权限下（无条件放行还是像 `auto` 那样由分类器把关的分档），而
+`--disallowedTools` 执行逐工具拒绝名单。两者是叠加的——一个 profile 可以同时设置
+`permissionMode: auto` *和*一份工具拒绝名单，两者都会出现在启动命令上。完整细节见
+[权限模式覆盖](claude-code.md#权限模式覆盖)。
 
-#### Claude Code built-ins museloop always removes
+#### museloop 总是移除的 Claude Code 内置工具
 
-**Why.** Claude Code has its own tools for talking to other agents, starting agents and scheduling work. None of them goes through museloop. A museloop agent that uses one steps outside what museloop can see and control, and an answer sent that way never reaches the museloop terminal that asked for it. This was seen live: a Claude Code helper sent its answer with Claude Code's own `SendMessage` instead of museloop's `send_message`. Claude Code replied `Not sent — no agent named '<supervisor id>' is reachable`, and the supervisor never got the answer.
+**为什么。** Claude Code 有自己的一套工具，用来与其他智能体对话、启动智能体以及
+调度工作。它们没有一个走 museloop。一个使用它们的 museloop 智能体会跨出 museloop
+能看见和控制的范围，而以那种方式发回的回答永远到不了提问的那个 museloop 终端。
+这在实机上被观察到：一个 Claude Code 助手用 Claude Code 自己的 `SendMessage` 而不是
+museloop 的 `send_message` 发送了回答。Claude Code 回复
+`Not sent — no agent named '<supervisor id>' is reachable`，而 supervisor 从未收到
+那个回答。
 
-**What museloop does.** Whenever an agent's grant is restricted (anything other than `"*"`), museloop adds these tools to `--disallowedTools`, whatever else the grant allows. The `developer` default is included.
+**museloop 做什么。** 每当一个智能体的授权是受限的（即任何不是 `"*"` 的授权），
+museloop 就把这些工具加进 `--disallowedTools`，不管该授权还允许什么。`developer`
+默认值也包含在内。
 
-| Claude Code tool | What it does | museloop's own way to do it |
+| Claude Code 工具 | 它做什么 | museloop 自己的做法 |
 |------------------|--------------|------------------------|
-| `SendMessage`, `ListAgents` | Send messages to, and list, Claude Code subagents, teammates, other Claude sessions on the same machine and the account's cloud sessions | `send_message`; `list_siblings` with the `discovery` grant |
-| `SendFile`, `FetchInboxMessage` | Send files to another Claude Code session; read messages relayed from it | `send_message` |
-| `Workflow` | Run a script that starts and coordinates many subagents | [Workflows](workflows.md), `assign`, `handoff` |
-| `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup` | Schedule prompts for the session to run later, after museloop has seen its turn end | [Flows](flows.md) (scheduled tasks) |
-| `RemoteTrigger` | Manage scheduled cloud agent routines | (none; out of scope for a museloop agent) |
-| `EnterWorktree`, `ExitWorktree` | Create a git worktree and move the session out of the directory museloop started it in | The launch's working directory |
-| `TeamCreate`, `TeamDelete` | Agent teams, in Claude Code builds that still have them | `assign`, `handoff` |
+| `SendMessage`、`ListAgents` | 向 Claude Code 的 subagent、队友、同一台机器上的其他 Claude 会话以及账号的云端会话发送消息与列出它们 | `send_message`；带 `discovery` 授权的 `list_siblings` |
+| `SendFile`、`FetchInboxMessage` | 向另一个 Claude Code 会话发送文件；读取从它转发来的消息 | `send_message` |
+| `Workflow` | 运行一个启动并协调许多 subagent 的脚本 | [Workflows](workflows.md)、`assign`、`handoff` |
+| `CronCreate`、`CronDelete`、`CronList`、`ScheduleWakeup` | 为会话安排稍后运行的提示，在 museloop 看到本轮结束之后 | [Flows](flows.md)（定时任务） |
+| `RemoteTrigger` | 管理云端定时 agent 例程 | （无；超出 museloop 智能体的范围） |
+| `EnterWorktree`、`ExitWorktree` | 创建 git worktree 并把会话移出 museloop 启动它的那个目录 | 启动时的工作目录 |
+| `TeamCreate`、`TeamDelete` | 智能体团队，在仍带它们的 Claude Code 版本里 | `assign`、`handoff` |
 
-**What is not affected.**
+**不受影响的部分。**
 
-- museloop's own MCP tools. A Claude Code deny matches a tool by its exact name, a legacy alias, a `*` glob or an `mcp__<server>` prefix. Every name museloop adds is a bare built-in name, so none can reach museloop's `send_message`, which is named `mcp__museloop-mcp-server__send_message`; it stays available to any agent granted `@museloop-mcp-server`.
-- `ToolSearch`. Claude Code may load MCP tools, museloop's included, through it.
-- Unrestricted agents (`"*"` or `--yolo`). They keep every tool, as before.
-- Claude Code's subagent tool (`Agent`, formerly `Task`). It still follows `execute_bash`, as described in [Known Limitations #1](#known-limitations). A subagent can be given its own model and effort, can be any agent in the operator's Claude Code agent store or plugins, and on Claude Code 2.1.318 runs in the background, so its work is outside museloop's sizing and records. Because `SendMessage` is removed, an agent can no longer send follow-up messages to a subagent it started; the subagent still returns its result. An ephemeral Claude Code helper never gets the subagent tool, whatever its grant; see [Ephemeral agents](ephemeral-agents.md#claim-launch-and-release).
+- museloop 自己的 MCP 工具。Claude Code 的拒绝项按精确名称、旧别名、`*` glob 或
+  `mcp__<server>` 前缀匹配工具。museloop 添加的每个名字都是裸的内置名称，所以没有
+  一个能触及 museloop 的 `send_message`——它的名字是
+  `mcp__museloop-mcp-server__send_message`；对任何获得 `@museloop-mcp-server` 授权的
+  智能体它都保持可用。
+- `ToolSearch`。Claude Code 可能通过它加载 MCP 工具，包括 museloop 的。
+- 不受限的智能体（`"*"` 或 `--yolo`）。它们像以前一样保留所有工具。
+- Claude Code 的 subagent 工具（`Agent`，原名 `Task`）。它仍然遵循
+  `execute_bash`，如[已知限制 #1](#已知限制)所述。一个 subagent 可以被指定
+  自己的模型和思考强度，可以是 operator 的 Claude Code agent 仓库或插件里的任意
+  智能体，并且在 Claude Code 2.1.318 上于后台运行，所以它的工作在 museloop 的容量
+  估算与记录之外。因为 `SendMessage` 被移除了，智能体不再能给自己启动的 subagent
+  发后续消息；subagent 仍会返回结果。临时 Claude Code 助手无论有什么授权都拿不到
+  subagent 工具；见[临时智能体](ephemeral-agents.md#认领启动与释放)。
 
-Some of these tools are switched on only for some accounts or settings. Where one is off, its deny has nothing to remove. Claude Code 2.1.318 knows every name on the list (`TeamCreate` and `TeamDelete` as removed tools), so it warns about none of them.
+其中一些工具只在部分账号或设置下开启。某个工具关闭时，它的拒绝项没有东西可移除。
+Claude Code 2.1.318 认识列表上的每个名字（`TeamCreate` 与 `TeamDelete` 作为被移除的
+工具），所以不会为其中任何一个发警告。
 
-An older Claude Code that lacks one of these names prints `Permission deny rule "<name>" matches no known tool — check for typos.` when it starts. The warning is harmless: a deny for a tool the build does not have removes nothing.
+缺少这些名字的旧版 Claude Code 在启动时会打印
+`Permission deny rule "<name>" matches no known tool — check for typos.`。这条警告
+无害：对一个该版本没有的工具的拒绝项不移除任何东西。
 
-| Symptom | Cause | Fix |
+| 症状 | 原因 | 修复 |
 |---------|-------|-----|
-| A Claude Code agent's pane shows `Not sent — no agent named '<id>' is reachable` and its supervisor gets nothing | The agent used Claude Code's own `SendMessage`, on a museloop build from before this cut | Upgrade museloop, then relaunch the agent: the cut applies at launch |
+| 一个 Claude Code 智能体的窗格显示 `Not sent — no agent named '<id>' is reachable`，而它的 supervisor 什么都没收到 | 该智能体用了 Claude Code 自己的 `SendMessage`，而 museloop 构建早于这次裁剪 | 升级 museloop，然后重新启动该智能体：裁剪在启动时生效 |
 
-**Kiro CLI** — Writes both `allowedTools` and `tools` into the agent JSON at install time:
+**Kiro CLI**——在安装时把 `allowedTools` 与 `tools` 都写进 agent JSON：
 ```json
 {
   "allowedTools": ["@museloop-mcp-server", "fs_read", "fs_list"],
   "tools": ["@museloop-mcp-server", "fs_read", "glob", "grep", "knowledge", "read"]
 }
 ```
-In Kiro `allowedTools` only names tools that run without an approval prompt
-(and museloop passes `--trust-all-tools`, so every remaining tool runs unprompted);
-`tools` decides what exists for the agent, and that is where the museloop policy is
-applied. An unrestricted policy writes `tools: ["*"]`; a profile that sets its
-own `tools` list keeps it. Enforcement is therefore install-time: change the
-profile, re-run `museloop install`. Profiles installed before museloop wrote `tools`
-still carry `["*"]`; `museloop launch` warns when it finds one.
+在 Kiro 中，`allowedTools` 只指出哪些工具运行时不带审批提示（而 museloop 会传
+`--trust-all-tools`，所以剩下的每个工具都无提示运行）；`tools` 决定智能体拥有什么，
+museloop 的策略就应用在那里。不受限的策略会写 `tools: ["*"]`；自己设置了 `tools`
+列表的 profile 保持自己的列表。因此强制是在安装时发生的：改了 profile 就重新跑
+`museloop install`。在 museloop 写下 `tools` 之前安装的 profile 仍带 `["*"]`；
+`museloop launch` 发现这种 profile 时会给出警告。
 
-Because `tools` hides everything it leaves out, a profile that declares
-`museloop-mcp-server` and pins `allowedTools` without `@museloop-mcp-server` would also
-hide the four callback tools the museloop tool gate always allows (`send_message`,
-`complete_assignment`, `workflow_return`, `answer_user_prompt`). So `museloop install`
-adds `@museloop-mcp-server/<tool>` for each one the grant does not already cover, to
-both `allowedTools` and `tools`. No other museloop tool is added, and a profile that
-sets its own `tools` list keeps it unchanged. The delegation ceiling treats these
-four references as granting nothing new, since the gate allows them to every
-bound terminal. Profiles installed before this change lack them until reinstalled.
+因为 `tools` 会隐藏它没列出的所有东西，一个声明了 `museloop-mcp-server` 却把
+`allowedTools` 钉住且不含 `@museloop-mcp-server` 的 profile，也会隐藏 museloop 工具
+门控总是允许的那四个回调工具（`send_message`、`complete_assignment`、
+`workflow_return`、`answer_user_prompt`）。所以 `museloop install` 会为授权尚未覆盖的
+每一个，在 `allowedTools` 与 `tools` 中都加上 `@museloop-mcp-server/<tool>`。不会添加
+其他 museloop 工具，而自己设置了 `tools` 列表的 profile 保持不变。委派上限把这四条
+引用视为不授予任何新东西，因为门控对每个绑定终端都允许它们。本次改动之前安装的
+profile 缺少它们，直到重新安装。
 
-**Kiro CLI, v3 engine (preview, pending the operator checklist)** — `museloop install
-… --engine v3` writes one universal file: the v2 fields above, plus
-`excludedTools` and `permissions.rules`. v3 selects tools by id and by tag, and
-its `read` tag also brings `code`, which can write files. So for v3:
+**Kiro CLI，v3 引擎（预览，等待 operator 检查清单）**——`museloop install … --engine v3`
+写出一个通用文件：上面那些 v2 字段，加上 `excludedTools` 与 `permissions.rules`。
+v3 按 id 和按标签选择工具，而它的 `read` 标签还会带上 `code`，后者可以写文件。
+所以对 v3：
 
-| museloop atom | Added to `tools` (v3 ids) | v3 tools the agent gets | Denied when not granted |
+| museloop 原子 | 加入 `tools` 的内容（v3 id） | 智能体得到的 v3 工具 | 未授权时被拒绝 |
 |---|---|---|---|
-| `fs_read` | `read_file`, `list_directory` | the same | `fs_read`, `diagnostics`, `context`, `skill` (when `fs_list` is not granted either) |
-| `fs_list` | `file_search`, `grep_search` | the same | as `fs_read` |
-| `fs_write` | `fs_append`, `str_replace`, `delete_file` | those, `fs_write` and `code` | `fs_write` |
-| `execute_bash` | `invoke_sub_agent` | that, `execute_bash` and the per-agent `subagent/…` tools | `shell`, `subagent` |
-| `web_fetch` | `remote_web_search` | that and `web_fetch` | `web_fetch`, `web_search` |
-| `@builtin` | none (v2's `goal`, `introspect` and `todo_list` stay) | `introspect` | no capability of its own |
-| `@server`, `@server/tool` | unchanged | that server's (or tool's) MCP tools | every other MCP tool |
+| `fs_read` | `read_file`、`list_directory` | 同左 | `fs_read`、`diagnostics`、`context`、`skill`（当 `fs_list` 也没被授权时） |
+| `fs_list` | `file_search`、`grep_search` | 同左 | 同 `fs_read` |
+| `fs_write` | `fs_append`、`str_replace`、`delete_file` | 这些，以及 `fs_write` 和 `code` | `fs_write` |
+| `execute_bash` | `invoke_sub_agent` | 它，以及 `execute_bash` 和逐 agent 的 `subagent/…` 工具 | `shell`、`subagent` |
+| `web_fetch` | `remote_web_search` | 它和 `web_fetch` | `web_fetch`、`web_search` |
+| `@builtin` | 无（v2 的 `goal`、`introspect` 与 `todo_list` 保留） | `introspect` | 自身没有任何能力 |
+| `@server`、`@server/tool` | 不变 | 该 server（或该工具）的 MCP 工具 | 其他所有 MCP 工具 |
 
-`tools` never holds the `read` tag; `excludedTools` removes everything the
-remaining entries could reach beyond the grant (`code` unless `fs_write` is
-granted, and always `knowledge`). The file configures only the MCP servers the
-grant names. A server named only by single tools (`@museloop-mcp-server/send_message`)
-is configured too, and its rule allows just those tools. Every capability
-outside the grant gets an unconditional deny, and `power` and `workflow` are
-always denied. museloop checks the file on disk at every v3 launch and refuses one
-that differs, so enforcement on v3 is install-time plus a launch-time check,
-and the pane's own `/tools` and `/mcp` panels are read before the first task.
-See [Kiro v3 (preview)](kiro-cli.md#kiro-v3-preview).
+`tools` 里永远不含 `read` 标签；`excludedTools` 会移除剩余条目在授权之外可能触达的
+一切（未授权 `fs_write` 时的 `code`，以及始终被移除的 `knowledge`）。该文件只配置
+授权点名的 MCP server。仅由单个工具点名的 server（`@museloop-mcp-server/send_message`）
+也会被配置，而它的规则只允许那些工具。授权之外的每项能力都无条件被拒绝，`power` 与
+`workflow` 始终被拒绝。museloop 每次 v3 启动时都检查磁盘上的文件，发现不一致就拒绝，
+所以 v3 上的强制是安装时加上启动时的检查，而窗格自带的 `/tools` 与 `/mcp` 面板会在
+第一个任务之前被读取。见 [Kiro v3（预览）](kiro-cli.md#kiro-v3预览)。
 
-**Copilot CLI** — Adds `--deny-tool` flags that override `--allow-all`:
+**Copilot CLI**——添加覆盖 `--allow-all` 的 `--deny-tool` 标志：
 ```bash
 copilot --allow-all --deny-tool shell --deny-tool url --deny-tool write \
   --disable-builtin-mcps --disable-mcp-server computer-use
 ```
 
-A grant without `web_fetch` and without `execute_bash` adds `--deny-tool url`.
-That rule blocks URL access by Copilot's web-fetch tool. It also covers the shell
-commands that Copilot checks for URLs. So a grant with `execute_bash` gets
-`--excluded-tools web_fetch` instead, which hides only the fetch tool. The shell
-then keeps its URL access, as on the other providers. The `Blocked` line of the
-`museloop launch` prompt names the rule that applies: `web_fetch` for a shell grant,
-and `url` for a grant without a shell.
+既没有 `web_fetch` 也没有 `execute_bash` 的授权会加上 `--deny-tool url`。这条规则
+拦掉 Copilot 的网络抓取工具对 URL 的访问。它还覆盖 Copilot 会检查 URL 的那些 shell
+命令。所以带 `execute_bash` 的授权改为得到 `--excluded-tools web_fetch`，它只隐藏
+抓取工具。这样 shell 仍保有它的 URL 访问能力，与其他 provider 一样。`museloop launch`
+提示里的 `Blocked` 行会点名适用的规则：shell 授权是 `web_fetch`，没有 shell 的授权
+是 `url`。
 
-Neither rule reaches MCP tools. So a grant without `web_fetch` also turns off
-Copilot's built-in MCP servers, such as `github-mcp-server`. This applies also
-when the grant names a built-in server, such as `@github-mcp-server`; add
-`web_fetch` to keep them. `--disable-builtin-mcps` does not cover
-`computer-use`, so museloop turns that server off by name. `museloop-mcp-server` stays on.
-The `Blocked` line of the `museloop launch` prompt then ends with
-`built-in MCP servers`.
+两条规则都触及不到 MCP 工具。所以没有 `web_fetch` 的授权也会关掉 Copilot 的内置
+MCP server，例如 `github-mcp-server`。当授权点名了某个内置 server 时（例如
+`@github-mcp-server`）也一样；要保留它们就加上 `web_fetch`。`--disable-builtin-mcps`
+不覆盖 `computer-use`，所以 museloop 按名字关掉那个 server。`museloop-mcp-server`
+保持开启。此时 `museloop launch` 提示的 `Blocked` 行以 `built-in MCP servers` 结尾。
 
-**Grok Build CLI** — For a restricted profile, uses deny-by-default
-`--permission-mode dontAsk`, explicitly grants mapped native tools and known
-configured MCP servers, adds native `--deny` rules as defense in depth, and
-disables Grok-native worker routes by default:
+**Grok Build CLI**——对受限 profile 使用默认拒绝的 `--permission-mode dontAsk`，
+显式授予映射后的原生工具与已配置的 MCP server，添加原生 `--deny` 规则作为纵深
+防御，并默认禁用 Grok 原生的 worker 路径：
 
 ```bash
 GROK_SUBAGENTS=0 GROK_WORKFLOWS=0 GROK_GOAL=0 \
@@ -481,33 +609,35 @@ GROK_SUBAGENTS=0 GROK_WORKFLOWS=0 GROK_GOAL=0 \
   --deny Bash --deny Edit --deny Write
 ```
 
-`allowedTools: ["*"]` remains the unrestricted path and uses
-`--always-approve`. Grok may retain built-in read-only operations in some
-permission modes; this provider limitation is not represented by museloop's
-`allowedTools` vocabulary. An explicit empty allowlist sends `--deny *`, while
-restricted profiles explicitly grant mapped native/MCP families and literal,
-configured server names (plus `museloop-mcp-server`).
+`allowedTools: ["*"]` 仍是不受限路径，使用 `--always-approve`。在某些权限模式下
+Grok 可能保留内置的只读操作；这一 provider 限制在 museloop 的 `allowedTools` 词汇
+中没有对应表达。显式的空允许名单会发出 `--deny *`，而受限 profile 则显式授予
+映射后的原生/MCP 族与字面的、已配置的 server 名（再加上 `museloop-mcp-server`）。
 
-Set `grokNativeWorkflows: true` in a Grok agent profile only when intentionally
-allowing Grok-native workers outside museloop's orchestration accounting. It is
-separate from `allowedTools`, including `allowedTools: ["*"]`.
+只有在有意允许 museloop 编排统计之外的 Grok 原生 worker 时，才在 Grok 的 agent
+profile 里设置 `grokNativeWorkflows: true`。它与 `allowedTools` 无关，
+`allowedTools: ["*"]` 也无关。
 
-See the [Grok Build CLI provider guide](grok-cli.md#tool-restrictions) for the
-complete mapping and isolation behavior.
+完整的映射与隔离行为见 [Grok Build CLI provider 指南](grok-cli.md#工具限制)。
 
-**Kimi CLI / MiniMax Code / Codex** — Prepends to the system or bootstrap prompt:
+**Kimi CLI / MiniMax Code / Codex**——在系统提示或 bootstrap 提示前加上：
 ```
 You may ONLY use these tools: @museloop-mcp-server, fs_read, fs_list
 Do NOT attempt to use: execute_bash, fs_write
 ```
 
-## Cross-Provider Inheritance
+## 跨 provider 继承
 
-When a supervisor delegates work via `handoff()` or `assign()`, the child agent gets its own `allowedTools` resolved from its profile, **bounded by the parent's delegation ceiling**. The rule, in one sentence:
+当 supervisor 通过 `handoff()` 或 `assign()` 委派工作时，子智能体得到它自己从 profile
+解析出的 `allowedTools`，**并受父级委派上限约束**。规则一句话说清：
 
-> A child's `allowedTools` must fit inside its creator's ceiling, and the child's own ceiling is its declared ceiling intersected with the creator's.
+> 子级的 `allowedTools` 必须落在其创建者的上限之内，而且子级自己的上限是它声明的
+> 上限与创建者上限的交集。
 
-The ceiling is read from the **creator's terminal record**, written when that terminal was created, never re-derived from a profile. So a reviewer that launches a profile declaring `role: supervisor` gets a worker whose recorded ceiling is still the reviewer's, and that worker cannot launch a developer either. Ceilings only narrow down a tree.
+上限是从**创建者的终端记录**读取的，那个记录在该终端被创建时写入，绝不从 profile
+重新推导。所以一个启动了声明 `role: supervisor` 的 profile 的 reviewer，会得到一个
+记录上限仍是 reviewer 的 worker，而那个 worker 也不能启动 developer。上限只会沿着
+一棵树向下收窄。
 
 ```
 Supervisor (role: supervisor → @museloop-mcp-server, fs_read, fs_list; delegates *)
@@ -532,58 +662,157 @@ Reviewer (role: reviewer → @builtin, fs_read, fs_list, @museloop-mcp-server; d
        → fits; the worker's ceiling is the reviewer's list
 ```
 
-What is compared: `*` is satisfied only by `*`; `fs_*` by `fs_*` or all three of `fs_read`, `fs_list`, `fs_write`; `@builtin` grants nothing on any provider and is ignored (so `supervisor`, which never lists it, can launch `reviewer`, which does). MCP references use the same selector semantics the provider resolvers use to grant servers at launch: a ceiling `@search-*` covers a child `@search-web` (case-sensitive glob, exact names always match), a whole-server grant `@server` covers `@server/tool`, and a per-tool grant never covers the whole server. A child entry that is itself a pattern (`*`, `?` or `[`) is a language, not a name: it is covered only by the byte-identical grant or by a bare `*` grant (`@*`, `@server/*`), never by matching it as text, so `@search-?` does not admit `@search-*`. Every other entry, including `discovery`, must appear by name; unknown or oddly cased names are excess. A child profile that declares `allowedTools: ["*"]` is honoured only under a `*` ceiling (issue #141, within the ceiling); under a restricted parent the launch is refused rather than silently narrowed.
+比较的是什么：`*` 只能由 `*` 满足；`fs_*` 由 `fs_*` 或 `fs_read`、`fs_list`、
+`fs_write` 三者齐全满足；`@builtin` 在任何 provider 上都不授予任何东西，因而被忽略
+（所以从不列出它的 `supervisor` 可以启动列出了它的 `reviewer`）。MCP 引用使用与
+provider 解析器在启动时授予 server 相同的选择器语义：上限 `@search-*` 覆盖子级的
+`@search-web`（大小写敏感的 glob，精确名总是匹配），整 server 授权 `@server` 覆盖
+`@server/tool`，而逐工具授权永远不覆盖整个 server。子级里本身是模式的条目
+（`*`、`?` 或 `[`）是一种语言而不是一个名字：只有逐字节相同的授权或裸 `*` 授权
+（`@*`、`@server/*`）才能覆盖它，绝不会因为文本匹配而覆盖，所以 `@search-?` 不接受
+`@search-*`。其他所有条目，包括 `discovery`，都必须按名出现；未知或大小写异常的
+名字算多余。一个声明 `allowedTools: ["*"]` 的子级 profile 只在 `*` 上限下才被采纳
+（issue #141，在上限之内）；在受限父级下，启动会被拒绝而不是被悄悄收窄。
 
-The same rule covers every way a terminal is created: `assign` and `handoff` (local and `target_host`), the in-session HTTP create (`POST /sessions/{name}/terminals` now **requires** `caller_id`; a client-supplied `allowed_tools` string is checked against that caller's recorded ceiling and never trusted beyond it; an operator adding a terminal to an existing session, as the Web UI's **Add Agent** does, uses the distinct `POST /sessions/{name}/terminals:operator` sub-path, which records the profile's declared ceiling like `POST /sessions` and refuses with 400 any request that also names a caller), `museloop agent run-step`, workflow steps on both tiers (YAML steps and the run-step calls a `.py` script dispatches), which inherit the ceiling of the terminal that ran `workflow_run`, `workflow_start`, `workflow_resume` or the `museloop workflow` CLI from inside a terminal, and helper terminals such as the `memory_manager` sidecar, which are bounded by the primary terminal's recorded ceiling. A refused workflow step settles FAILED with the refusal text; the run finishes as any other failure. An operator shell (no `MUSELOOP_TERMINAL_ID`) has no ceiling: `museloop launch`, `museloop assign` and `museloop handoff` from the command line are unchanged, and the profile's declared ceiling is what the new terminal records. Ephemeral agents (`docs/ephemeral-agents.md`) have had this rule since they shipped; installed profiles now follow the same comparison.
+同一条规则覆盖终端创建的每一种途径：`assign` 与 `handoff`（本地和 `target_host`）、
+会话内 HTTP 创建（`POST /sessions/{name}/terminals` 现在**要求** `caller_id`；客户端
+提供的 `allowed_tools` 字符串会针对该调用方记录的上限校验，绝不被超出信任；operator
+往已有会话里加终端——Web 界面的 **Add Agent** 就是这么做的——走的是独立的
+`POST /sessions/{name}/terminals:operator` 子路径，它像 `POST /sessions` 一样记录
+profile 声明的上限，并对任何同时点名调用方的请求返回 400）、`museloop agent run-step`、
+两层上的 workflow 步骤（YAML 步骤，以及 run-step 调用由 `.py` 脚本派发的那一层），
+它们继承运行 `workflow_run`、`workflow_start`、`workflow_resume` 或 `museloop workflow`
+CLI 的那个终端的上限，以及诸如 `memory_manager` 边车这样的辅助终端，它们受主终端
+记录的上限约束。被拒绝的 workflow 步骤会以 FAILED 结算并附上拒绝文本；这次运行像
+其他任何失败一样结束。operator shell（没有 `MUSELOOP_TERMINAL_ID`）没有上限：
+命令行上的 `museloop launch`、`museloop assign` 与 `museloop handoff` 保持不变，
+新终端记录的是 profile 声明的上限。临时智能体（`docs/ephemeral-agents.md`）从发布
+起就有这条规则；现在已安装的 profile 也遵循同样的比较。
 
-Install-time providers run the policy `museloop install` wrote, not the list a create request resolved. For a create bounded by a **restricted** ceiling on Kiro CLI the installed agent's `tools`, and on OpenCode CLI the installed agent's `permission:` block, must fit inside the bounded allowlist; a wider installed file is refused before anything is allocated, with the remedy (reinstall the profile with the narrower policy, or do not override `allowed_tools`). When museloop cannot read the installed policy at all — no agent file, or (Kiro) a file with no `tools` list, or (OpenCode) a file with no dict `permission:` block or front matter that does not parse — the same bounded create is refused with the install remedy rather than skipping the comparison. Operator launches and unrestricted delegators keep the existing launch-time warning.
+安装时型 provider 运行的是 `museloop install` 写下的策略，而不是某个创建请求解析
+出的列表。对于受**受限**上限约束的创建，在 Kiro CLI 上已安装智能体的 `tools`、
+在 OpenCode CLI 上已安装智能体的 `permission:` 块，都必须落在受限允许名单之内；
+更宽的已安装文件会在任何东西被分配之前被拒绝，并给出补救办法（用更窄的策略重新
+安装 profile，或者不要覆盖 `allowed_tools`）。当 museloop 完全读不到已安装的策略时
+——没有 agent 文件，或（Kiro）一个没有 `tools` 列表的文件，或（OpenCode）一个没有
+字典型 `permission:` 块的、或 front matter 解析不了的文件——同样受限的创建会以安装
+补救办法被拒绝，而不是跳过比较。operator 启动与不受限的委派方保持现有的启动时警告。
 
-The terminal that starts a workflow is recorded on the run's journal row, so a run resumed after a server restart, by the operator or by another agent, re-binds to the **original** caller's ceiling and is never widened. A script-tier step whose run is journaled but has no live record on the server (the server restarted under a running script) is refused with 403 rather than launched unbounded; `museloop workflow resume <run_id>` rebuilds the run from the journal.
+启动 workflow 的终端会被记录在这次运行的 journal 行上，所以一次在服务器重启之后
+由 operator 或另一个智能体恢复的运行，会重新绑定到**原始**调用者的上限，绝不会被
+放宽。一个脚本层步骤，若其运行已入 journal 但服务器上没有存活记录（服务器在脚本
+运行中重启了），会被以 403 拒绝而不是无界启动；`museloop workflow resume <run_id>`
+从 journal 重建这次运行。
 
-Remote placement (`assign`/`handoff` with `target_host`): the target node has no record of the supervisor, so the supervisor's recorded ceiling travels in the request as `caller_ceiling` and the remote node bounds the worker by it. The caller first checks the target's `/health` for the `delegation_ceiling` feature and **refuses to place work on a node that lacks it**, because an older node would accept the request and launch the worker unbounded. On the receiving side, a create that carries the remote-assign callback environment (`MUSELOOP_CALLBACK_TERMINAL_ID`) **must** carry `caller_ceiling`; when that callback terminal has a row on the receiving node (single-node or loopback fleets) the asserted ceiling must also fit inside what that row records. Upgrade both nodes together, or omit `target_host`.
+远程放置（带 `target_host` 的 `assign`/`handoff`）：目标节点没有 supervisor 的记录，
+所以 supervisor 记录的上限随请求以 `caller_ceiling` 传过去，由远程节点据此约束
+worker。调用方先检查目标的 `/health` 看是否具备 `delegation_ceiling` 特性，并**拒绝
+把工作放到缺少该特性的节点上**，因为更旧的节点会接受请求并无界启动 worker。在接收
+一侧，一个携带远程 assign 回调环境（`MUSELOOP_CALLBACK_TERMINAL_ID`）的创建
+**必须**携带 `caller_ceiling`；当那个回调终端在接收节点上有一行记录时（单节点或
+回环机群），所声明的上限也必须落在该行记录的范围内。两个节点要一起升级，或者省略
+`target_host`。
 
-**The `memory_manager` sidecar needs a covering primary.** `museloop launch --memory` (`POST /sessions?memory_manager=true`) launches a `memory_manager` helper beside the primary, bounded by the primary's recorded ceiling. The sidecar's profile resolves to `@museloop-mcp-server, fs_read, fs_list`, so the primary's ceiling must cover all three: the built-in `supervisor`, `reviewer` and `developer` roles do; `workflow_scout` (no `fs_list`) and a profile with an explicit `allowedTools` list that omits `@museloop-mcp-server` (for example `examples/tool-restrictions/tool_restrictions_custom_restricted.md`) do not. Under such a primary the sidecar is refused, the primary still launches, the response carries `memory_manager: {"state": "refused", "detail": ...}` and `museloop launch` prints the refusal as a warning. Add `delegateTools` covering the three tools to the primary's profile, or launch without `--memory`.
+**`memory_manager` 边车需要有一个覆盖它的主终端。** `museloop launch --memory`
+（`POST /sessions?memory_manager=true`）会在主终端旁边启动一个 `memory_manager`
+助手，受主终端记录的上限约束。边车的 profile 解析为
+`@museloop-mcp-server, fs_read, fs_list`，所以主终端的上限必须覆盖这三个：内置的
+`supervisor`、`reviewer` 与 `developer` role 都覆盖；`workflow_scout`（没有 `fs_list`）
+以及显式 `allowedTools` 列表里不含 `@museloop-mcp-server` 的 profile（例如
+`examples/tool-restrictions/tool_restrictions_custom_restricted.md`）不覆盖。在这种
+主终端下边车会被拒绝，主终端仍会启动，响应里带着
+`memory_manager: {"state": "refused", "detail": ...}`，`museloop launch` 会把拒绝
+作为警告打印出来。要修好，就在主终端的 profile 里加上覆盖这三个工具的
+`delegateTools`，或者不带 `--memory` 启动。
 
-**What the server can and cannot know.** `caller_id` and `caller_ceiling` are assertions made by a client holding the shared bearer. The server refuses their *omission* on the paths agents use and bounds them by stored rows wherever a row exists, but it cannot tell a supervisor's MCP process from any other API client presenting the same bearer: a client that substitutes another terminal's id, or sends an operator-shaped `POST /sessions` (or `POST /sessions/{name}/terminals:operator`) with no callback environment, is treated as that terminal or as the operator. Binding caller identity to an authenticated terminal (per-terminal credentials) is the follow-up, tracked publicly in issue [#965](https://github.com/musey168/museloop/issues/965); until then, treat API access as operator access. "Bounded" also means bounded at the level the provider enforces: on the soft-enforcement providers in the table above (Codex, Antigravity CLI and the other prompt-only providers) a child whose request fits the ceiling is still only restricted by prompt, so a Codex child can hold a shell its ceiling says it may not use. The ceiling bounds what is *granted*; the provider decides what is *enforced*.
+**服务器能知道什么、不能知道什么。** `caller_id` 与 `caller_ceiling` 是持有共享
+bearer 的客户端所作的断言。服务器在智能体使用的路径上拒绝它们的*缺失*，并在存在
+对应行的地方按存储的行来约束它们，但它无法区分 supervisor 的 MCP 进程与任何其他
+出示同一 bearer 的 API 客户端：一个替换了别的终端 id 的客户端，或发送了没有回调
+环境的 operator 形态 `POST /sessions`（或 `POST /sessions/{name}/terminals:operator`）
+的客户端，会被当成那个终端或当成 operator。把调用方身份绑定到已认证的终端（逐终端
+凭据）是后续工作，在 issue [#965](https://github.com/musey168/museloop/issues/965)
+中公开跟踪；在那之前，把 API 访问当作 operator 访问。「受限」也意味着在 provider
+实际执行的层面受限：在上表那些软强制 provider（Codex、Antigravity CLI 以及其他
+纯提示型 provider）上，一个请求符合上限的子级仍然只受提示约束，所以一个 Codex
+子级可以持有它的上限声称它不该用的 shell。上限界定的是被*授予*什么；决定被*执行*
+什么的是 provider。
 
-**Migration.** The ceiling is recorded in a new `delegate_tools` column on the terminals table, added automatically at server start. Terminals created before the upgrade have no recorded ceiling and are bounded by their own recorded `allowedTools` until relaunched: a supervisor launched before the upgrade cannot `assign("developer")` until you relaunch it (the refusal says so). A pre-upgrade row that recorded no allowlist either (a launch whose profile could not be resolved) has no authority to delegate at all and is refused until relaunched; the profile on disk is never consulted for an existing terminal, so editing it cannot widen one. Every shipped example keeps working, because the pattern they teach is supervisor → developer. If you wrote a restricted profile that launches wider workers, add `delegateTools` to it; the error names the tools to add.
+**迁移。** 上限被记录在 terminals 表新加的 `delegate_tools` 列里，服务器启动时自动
+添加。升级之前创建的终端没有记录的上限，在重新启动之前受它们自己记录的
+`allowedTools` 约束：升级前启动的 supervisor 在你重新启动它之前不能
+`assign("developer")`（拒绝信息会这么说）。连允许名单都没记录的升级前行（profile
+无法解析的启动）完全没有委派权限，会被拒绝直到重新启动；磁盘上的 profile 绝不会
+为已有终端去查，所以改它也不能放宽任何一个。每个随附的示例都继续可用，因为它们
+教的就是 supervisor → developer 这个模式。如果你写了一个会启动更宽 worker 的受限
+profile，给它加上 `delegateTools`；错误信息会点名要加哪些工具。
 
-## Quick Reference
+## 快速参考
 
-| I want to... | Do this |
+| 我想要…… | 就这么做 |
 |-------------|---------|
-| Restrict a supervisor to orchestration + reading | `role: supervisor` |
-| Give full access to a developer | `role: developer` (or set nothing) |
-| Read-only reviewer | `role: reviewer` |
-| Custom tool set | `allowedTools: ["fs_read", "execute_bash"]` |
-| Reusable custom preset | Define in `settings.json` `roles`, use `role: my_preset` |
-| Let a restricted agent launch wider workers | `delegateTools: [...]` on that agent's profile, then relaunch it |
-| Override role at launch | `--allowed-tools fs_read --allowed-tools @museloop-mcp-server` |
-| Skip confirmation in scripts/automation | `--auto-approve` (restrictions still enforced) |
-| No restrictions at all | `--yolo` |
-| Check what's allowed before launch | Launch without `--yolo` or `--auto-approve` — the prompt shows the summary |
+| 把 supervisor 限制为编排 + 读取 | `role: supervisor` |
+| 给 developer 完全访问权限 | `role: developer`（或者什么都不设） |
+| 只读的 reviewer | `role: reviewer` |
+| 自定义工具集 | `allowedTools: ["fs_read", "execute_bash"]` |
+| 可复用的自定义预设 | 在 `settings.json` 的 `roles` 里定义，用 `role: my_preset` |
+| 让受限智能体启动更宽的 worker | 在该智能体的 profile 上加 `delegateTools: [...]`，然后重新启动它 |
+| 在启动时覆盖 role | `--allowed-tools fs_read --allowed-tools @museloop-mcp-server` |
+| 在脚本/自动化里跳过确认 | `--auto-approve`（限制仍然生效） |
+| 完全不要限制 | `--yolo` |
+| 启动前查看允许了什么 | 不带 `--yolo` 或 `--auto-approve` 启动——提示会显示摘要 |
 
-## Security Recommendations
+## 安全建议
 
-1. **Use `role: supervisor` for orchestrators.** They only need MCP tools + file reading for context.
-2. **Don't use `--yolo` in production.** It grants unrestricted access and skips all safety prompts.
-3. **Prefer hard-enforcement providers** (Claude Code, Copilot CLI, Grok Build CLI, OpenCode CLI, Kiro CLI) for sensitive workloads. Kiro CLI and OpenCode CLI enforce at install time: reinstall a profile after changing its policy.
-4. **Review the confirmation prompt.** It shows exactly what tools are allowed and blocked before you proceed.
-5. **Prompt-only providers (Kimi CLI, MiniMax Code, Codex, Antigravity CLI, OMP; see the table) use soft enforcement** — use these only for non-critical tasks.
+1. **编排者用 `role: supervisor`。** 它们只需要 MCP 工具加上为上下文读文件。
+2. **不要在生产环境用 `--yolo`。** 它授予不受限访问并跳过所有安全提示。
+3. **敏感负载优先用硬强制 provider**（Claude Code、Copilot CLI、Grok Build CLI、
+   OpenCode CLI、Kiro CLI）。Kiro CLI 与 OpenCode CLI 在安装时强制：改了策略就重新
+   安装 profile。
+4. **看清确认提示。** 它在你继续之前会准确展示哪些工具被允许、哪些被拦掉。
+5. **纯提示型 provider（Kimi CLI、MiniMax Code、Codex、Antigravity CLI、OMP；见表）
+   用的是软强制**——只把它们用于非关键任务。
 
-## Known Limitations
+## 已知限制
 
-1. **Claude Code tool mapping is nearly complete, with MCP tools the remaining gap.** The current mapping covers `Bash` (and its `Task`/`Agent`/`Monitor`/`BashOutput`/`KillShell`/`TaskStop`/`GetTask`/`PowerShell` execution family), `Read` and `LSP`, `Edit`, `Write`, `Glob`, `Grep`, and — via `web_fetch` — [`WebFetch`](https://code.claude.com/docs/en/permissions#webfetch) and `WebSearch`. `TaskStop` and `GetTask` are Claude Code's current names for the background-task companions (`KillShell` is now an alias of `TaskStop`), and `LSP` reads source files to answer definitions, references and hover text. Claude Code's own messaging and agent tools are not part of any grant: museloop always removes them (see [Claude Code built-ins museloop always removes](#claude-code-built-ins-museloop-always-removes)). The subagent tool is intentionally **not** a separate category: it is folded into `execute_bash`, because a subagent spawns with its own full toolset and can run shell, so exposing it standalone would let a profile grant subagent access without `execute_bash` and re-open that escape. Claude Code **renamed this tool from `Task` to `Agent`**, so both names are denied — current builds expose only `Agent`, so denying just `Task` would be a silent no-op. Provider MCP tools remain unmapped (see limitation #2) — they cannot be blocked via `--disallowedTools`.
+1. **Claude Code 的工具映射基本完整，剩下的缺口是 MCP 工具。** 当前映射覆盖 `Bash`
+   （及其 `Task`/`Agent`/`Monitor`/`BashOutput`/`KillShell`/`TaskStop`/`GetTask`/
+   `PowerShell` 执行家族）、`Read` 与 `LSP`、`Edit`、`Write`、`Glob`、`Grep`，
+   以及通过 `web_fetch` 的 [`WebFetch`](https://code.claude.com/docs/en/permissions#webfetch)
+   与 `WebSearch`。`TaskStop` 与 `GetTask` 是 Claude Code 目前给后台任务伴生工具的
+   名字（`KillShell` 现在是 `TaskStop` 的别名），而 `LSP` 读源文件来回答定义、引用
+   与悬停文本。Claude Code 自己的消息与智能体工具不属于任何授权：museloop 总是
+   移除它们（见[museloop 总是移除的 Claude Code 内置工具](#museloop-总是移除的-claude-code-内置工具)）。
+   subagent 工具有意**不**作为单独类别：它被折进 `execute_bash`，因为 subagent
+   会带着自己的完整工具集启动并且能跑 shell，所以单独暴露它会让 profile 能在没有
+   `execute_bash` 的情况下授予 subagent 访问权，重新打开那个逃生口。Claude Code
+   **把这个工具从 `Task` 改名为 `Agent`**，所以两个名字都被拒绝——当前版本只暴露
+   `Agent`，只拒绝 `Task` 会是一次静默的空操作。Provider 的 MCP 工具仍未映射
+   （见限制 #2）——它们无法通过 `--disallowedTools` 拦掉。
 
-2. **`@museloop-mcp-server` is server-level, not per-tool control.** Grok restricted profiles translate it to an allow rule for the configured museloop MCP server; other providers generally treat it as an intent marker. No provider currently blocks individual MCP tools: once the server is available, its `handoff`, `assign`, `send_message`, and `answer_user_prompt` tools are all exposed. **museloop enforces the server-level grant on its own side for `assign`, `handoff` and `assign_elastic`** (see [MCP-side enforcement](#mcp-side-enforcement-for-tools-that-launch-an-agent) above), so a profile without `@museloop-mcp-server` cannot use them even where the provider still exposes them. `send_message` and `answer_user_prompt` are not gated this way. `answer_user_prompt` is exposed by the MCP server, but its structured prompt-navigation behavior is currently implemented for Hermes workers that report `waiting_user_answer`; other providers may only receive ordinary text input until they implement equivalent prompt states. Future versions may support `@museloop-mcp-server:send_message` syntax for per-tool MCP control.
+2. **`@museloop-mcp-server` 是 server 级别的控制，不是逐工具控制。** Grok 的受限
+   profile 把它翻译成已配置 museloop MCP server 的一条允许规则；其他 provider 通常
+   把它当作一个意图标记。目前没有 provider 会拦掉单个 MCP 工具：一旦该 server
+   可用，它的 `handoff`、`assign`、`send_message` 和 `answer_user_prompt` 工具就全部
+   暴露出来。**museloop 在自己这边对 `assign`、`handoff` 与 `assign_elastic` 强制
+   这个 server 级授权**（见上面的[MCP 侧强制](#对会启动智能体的工具做-mcp-侧强制)），
+   所以没有 `@museloop-mcp-server` 的 profile 即便在 provider 仍暴露这些工具的地方
+   也用不了它们。`send_message` 与 `answer_user_prompt` 不以这种方式门控。
+   `answer_user_prompt` 由 MCP server 暴露，但它那套结构化的提示导航行为目前是为
+   会上报 `waiting_user_answer` 的 Hermes worker 实现的；其他 provider 在实现等价
+   的提示状态之前只会收到普通的文本输入。未来的版本可能支持
+   `@museloop-mcp-server:send_message` 语法来做逐工具的 MCP 控制。
 
-3. **Soft enforcement is best-effort.** The prompt-only providers in the table above (Kimi CLI, MiniMax Code, Codex, Antigravity CLI, OMP) rely on prompt instructions to restrict tools. The agent may ignore these restrictions. Do not rely on soft enforcement for security-critical workloads.
+3. **软强制是尽力而为。** 上表中的纯提示型 provider（Kimi CLI、MiniMax Code、
+   Codex、Antigravity CLI、OMP）依赖提示指令来限制工具。智能体可能无视这些限制。
+   安全关键的工作不要依赖软强制。
 
-## Example Profiles
+## 示例 profile
 
-For complete working examples with `role` and `allowedTools`, see the [examples directory](../examples/):
+带 `role` 与 `allowedTools` 的完整可用示例见 [examples 目录](../examples/)：
 
-- **[tool-restrictions/](../examples/tool-restrictions/)** — Supervisor/developer/reviewer role defaults plus an explicit `allowedTools` override, with a launch-by-launch breakdown of what's allowed and denied
-- **[assign/](../examples/assign/)** — Supervisor + worker agents with role-based restrictions
-- **[cross-provider/](../examples/cross-provider/)** — Mixed-provider workflows with per-agent tool restrictions
-- **[codex-basic/](../examples/codex-basic/)** — Codex agents with soft enforcement
+- **[tool-restrictions/](../examples/tool-restrictions/)** —— supervisor/developer/reviewer
+  的 role 默认值加上一处显式的 `allowedTools` 覆盖，并逐次启动说明允许了什么、被拒了什么
+- **[assign/](../examples/assign/)** —— 带基于 role 的限制的 supervisor + worker 智能体
+- **[cross-provider/](../examples/cross-provider/)** —— 带逐智能体工具限制的混合 provider 工作流
+- **[codex-basic/](../examples/codex-basic/)** —— 软强制的 Codex 智能体

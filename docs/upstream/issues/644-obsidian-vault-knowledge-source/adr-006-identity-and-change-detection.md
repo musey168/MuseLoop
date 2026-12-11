@@ -1,59 +1,42 @@
-# ADR-006: Note identity, change detection and rebuild determinism
+# ADR-006：笔记身份、变更检测与重建确定性
 
-**Issue:** [#644](https://github.com/musey168/museloop/issues/644)
-**Status:** Proposed. **Revision 3** — the completeness assertion is now required to be a hard failure (ruling R6). Revision 2 changed path-derived keys and the determinism proof.
-**Decision owner:** the issue's AC5 (external rename reflected) and AC9 (derived state deterministically rebuildable)
-**Related:** [design.md](design.md), [adr-001-typed-relationship-representation.md](adr-001-typed-relationship-representation.md), [adr-004-supported-markdown-boundary.md](adr-004-supported-markdown-boundary.md), [test-strategy.md](test-strategy.md)
+> 本文为上游归档快照，仅供追溯参考；当前实现以 docs/规格-v1.md 与 docs/功能规格-P0.md 为准。
+
+**议题：** [#644](https://github.com/musey168/museloop/issues/644)
+**状态：** 提案中。**修订 3** —— 完整性断言现在必须是硬失败（裁决 R6）。修订 2 改了路径派生键和确定性证明。
+**决策归属：** 该议题的 AC5（外部重命名可被反映）和 AC9（派生状态可确定性重建）
+**相关：** [design.md](design.md)、[adr-001-typed-relationship-representation.md](adr-001-typed-relationship-representation.md)、[adr-004-supported-markdown-boundary.md](adr-004-supported-markdown-boundary.md)、[test-strategy.md](test-strategy.md)
 
 ---
 
-## Context
+## 背景
 
-Two acceptance criteria meet here.
+两条验收标准在这里交汇。
 
-AC5: "External create, edit, rename, and delete operations are reflected after a
-bounded, observable reconciliation step." Rename is the hard one. Obsidian renames a note
-by moving the file and rewriting inbound `[[links]]` across the vault. If museloop's identity
-for a note is its path, a rename destroys the identity, and with it the note's
-`memory_metadata` row, its access history and every typed edge keyed to its `museloop_key`.
+AC5：「外部的创建、编辑、重命名和删除操作，在一次有界且可观察的协调步骤之后被反映。」重命名是最棘手的。Obsidian 重命名一篇笔记的方式是移动文件，并重写整个库中指向它的 `[[links]]`。如果 museloop 对一篇笔记的身份就是它的路径，那么重命名会摧毁这份身份，连同这篇笔记的 `memory_metadata` 行、它的访问历史，以及每一条以 `museloop_key` 为键的类型化边。
 
-AC9: "museloop's derived SQLite/BM25/graph state can be deleted and deterministically rebuilt
-from the vault." Deterministic means two rebuilds of an unchanged vault produce identical
-rows — which today's native store does not achieve, because `_upsert_metadata` mints
-`id=str(uuid.uuid4())` on insert and stamps `updated_at=datetime.now(timezone.utc)`.
+AC9：「museloop 派生的 SQLite/BM25/图状态可以被删除，并从库中确定性地重建。」确定性意味着对一个未改动的库做两次重建会产生完全相同的行——而今天的原生存储做不到，因为 `_upsert_metadata` 在插入时会铸造 `id=str(uuid.uuid4())` 并打上 `updated_at=datetime.now(timezone.utc)`。
 
-The existing identity contract is fixed and must be honored:
-`(scope, scope_id, key)` where `key` matches `^[a-z0-9-]{1,60}$` (`models/memory.py`
-`MemoryKey`, and `MemoryService._sanitize_key` at line 548, which **truncates at 60**),
-enforced in SQLite by `uq_memory_key_scope` at `database.py:118`.
-`MemoryRelationshipModel` stores endpoints as `source_key`/`target_key` strings, so a
-changed key silently orphans edges rather than failing loudly.
+现有的身份契约是固定的，必须遵守：`(scope, scope_id, key)`，其中 `key` 匹配 `^[a-z0-9-]{1,60}$`（`models/memory.py` 的 `MemoryKey`，以及第 548 行的 `MemoryService._sanitize_key`，它在 **60 处截断**），并在 SQLite 中由 `database.py:118` 的 `uq_memory_key_scope` 强制执行。
+`MemoryRelationshipModel` 把端点存为 `source_key`/`target_key` 字符串，因此键一旦改变，关系边就会悄无声息地变成孤儿，而不是明确报错。
 
-## Revision 2 changes
+## 修订 2 的变更
 
-| Change | Driver |
+| 变更 | 动因 |
 | --- | --- |
-| Path-derived keys are **mapping-relative** and always carry a **stable 8-hex digest of the mapping-relative path**, so the 60-character truncation in `_sanitize_key` can no longer silently collide two long-titled notes in one nested folder | F14 |
-| Collision causes are enumerated: user-authored duplicate `museloop.key`, **and** derived-key digest collision. `status` counts each separately. Revision 1 treated collision as user-authored only | F14 |
-| The determinism proof **splits** its canonical dump into byte-equal and structural column groups, because `MemoryRelationshipModel.id` is a service-minted `uuid4` this design must not bypass, and three run-provenance columns are legitimately per-run | F5, directed fix D2 |
-| The fixture factory sets **fixed mtimes** from a constant table via `os.utime`, reconciled with the two-stat stability check | directed fix D2 |
+| 路径派生键是**相对于映射的**，并且总是带有一个**相对于映射路径的稳定 8 位十六进制摘要**，这样 `_sanitize_key` 中的 60 字符截断就不会再悄无声息地让同一个嵌套文件夹里两个长标题笔记撞键 | F14 |
+| 碰撞原因被枚举出来：用户手写的重复 `museloop.key`，**以及**派生键的摘要碰撞。`status` 分别统计两者。修订 1 只把碰撞当作用户手写造成的 | F14 |
+| 确定性证明把它的**规范导出**拆成字节相等组和结构相等组，因为 `MemoryRelationshipModel.id` 是服务铸造的 `uuid4`，本设计不应绕过它，而且有三列运行溯源信息本来就应该每次运行不同 | F5，定向修复 D2 |
+| 夹具工厂通过 `os.utime` 从一张常量表设置**固定 mtime**，与两次 stat 的稳定性检查相协调 | 定向修复 D2 |
 
-## Decision
+## 决策
 
-### Identity
+### 身份
 
-**`museloop.key` in frontmatter is canonical. Absent it, the key is derived deterministically
-from the filename stem with a digest of the complete mapping-relative path. This is a
-decided divergence from the earlier path-prefix design: the key is a graph-node label
-rendered in the dashboard and MCP Apps views, so a stem leaks less vault structure while
-the digest preserves uniqueness and determinism. Rename is absorbed by a content-hash alias
-table, never by writing to an unmanaged note.**
+**frontmatter 里的 `museloop.key` 是权威的。缺失时，键由文件名主干加上一段完整相对映射路径的摘要确定性地派生。这是对早期路径前缀设计的一次既定偏离：这个键是要渲染在看板和 MCP Apps 视图里的图节点标签，所以用主干比用路径更少泄露库结构，而摘要则保住了唯一性和确定性。重命名由一张内容哈希别名表吸收，绝不通过写入一篇不受管理的笔记来完成。**
 
-1. **`museloop.key` present** — that is the key. It survives any rename, any move between
-   folders in the same mapping, and any title change, because nothing about the path
-   participates. This is the recommended state, and `status` reports how many indexed
-   notes lack it.
-2. **`museloop.key` absent** — the key is derived as:
+1. **存在 `museloop.key`** —— 那就是键。它能挺过任何重命名、在同一映射内任何文件夹之间的移动，以及任何标题变更，因为路径不参与其中任何一项。这是推荐状态，`status` 会报告有多少已索引笔记缺少它。
+2. **缺少 `museloop.key`** —— 键按如下方式派生：
 
    ```
    stem   = sanitize(filename_stem_without_extension)
@@ -61,299 +44,132 @@ table, never by writing to an unmanaged note.**
    key    = stem[:51] + '-' + digest
    ```
 
-   Three properties make this the right shape:
+   三条性质让它成为正确的形态：
 
-   - **Length is bounded by construction.** 51 + 1 + 8 = 60, exactly the `MemoryKey`
-     budget, so `_sanitize_key`'s silent truncation can never be what decides identity.
-     Revision 1 relied on that truncation, which made two long-titled notes in one deep
-     folder — a completely ordinary vault condition — truncate to the same key and both
-     get quarantined, with the cause invisible in the finding.
-   - **It is a pure function of that note's own path.** It does not depend on what other
-     notes exist, on discovery order, or on whether a third colliding note is added
-     later. That is what distinguishes it from the arbitrary disambiguating suffix this
-     ADR rejects for user-authored `museloop.key` duplicates below, and it is why applying a
-     digest here is not inconsistent with refusing one there.
-   - **Its digest is mapping-relative, not vault-relative**, so renaming a mapped folder
-     in configuration does not rewrite every key beneath it. The readable prefix is the
-     filename stem rather than the relative path, deliberately avoiding directory-structure
-     disclosure through graph labels while retaining the full path in the digest.
+   - **长度由构造方式保证有界。** 51 + 1 + 8 = 60，正好是 `MemoryKey` 的预算，因此 `_sanitize_key` 的静默截断绝不可能成为决定身份的因素。修订 1 依赖的正是那个截断，这会让同一个深层文件夹里两个长标题笔记——一种完全普通的库状况——截断成同一个键并双双被隔离，而原因在发现记录里不可见。
+   - **它是这篇笔记自身路径的纯函数。** 它不依赖存在哪些别的笔记、不依赖发现顺序，也不依赖之后是否又加入第三篇碰撞的笔记。这正是它与本 ADR 在下文拒绝为用户手写的 `museloop.key` 重复项所用的任意消歧后缀的区别，也是为什么在这里用摘要与在那里拒绝用摘要并不矛盾。
+   - **它的摘要是相对于映射的，而不是相对于库的**，所以在配置里重命名一个已映射的文件夹不会改写它下面每一个键。可读前缀是文件名主干而不是相对路径，这是有意避免通过图标签泄露目录结构，同时在摘要里保留完整路径。
 
-   The cost is readability: `retrieval-path-a1b2c3d4` rather than `retrieval-path`. That
-   is the intended incentive — a user who wants a clean, stable, readable key sets
-   `museloop.key`, and the derived form advertises that it is derived.
-3. **`note_uid`** is `sha256(vault_id \0 scope \0 scope_id_or_empty \0 museloop_key)` rendered
-   hex — a pure function of identity, deliberately **not** a `uuid4`, because AC9
-   requires two rebuilds to produce the same rows. For vault rows `memory_metadata.id` is
-   set to the same derived digest for the same reason. This diverges from native rows'
-   `uuid4` and is documented on the column.
-4. **Aliases are never identity.** An Obsidian `aliases:` entry affects link resolution
-   only ([adr-004-supported-markdown-boundary.md](adr-004-supported-markdown-boundary.md)).
-5. **Title, H1 and filename are display metadata.** They may feed a human-facing label
-   but never the identity tuple.
+   代价是可读性：`retrieval-path-a1b2c3d4` 而不是 `retrieval-path`。这正是有意设置的激励——想要一个干净、稳定、可读的键的用户去设置 `museloop.key`，而派生形式本身就宣告了它是派生来的。
+3. **`note_uid`** 是 `sha256(vault_id \0 scope \0 scope_id_or_empty \0 museloop_key)` 的十六进制渲染——身份的纯函数，故意**不是** `uuid4`，因为 AC9 要求两次重建产生相同的行。对库中的行，`memory_metadata.id` 也设为同一个派生摘要，理由相同。这与原生行的 `uuid4` 不同，并在该列上做了说明。
+4. **别名永远不是身份。** Obsidian 的 `aliases:` 条目只影响链接解析（[adr-004-supported-markdown-boundary.md](adr-004-supported-markdown-boundary.md)）。
+5. **标题、H1 和文件名是展示用元数据。** 它们可以参与生成面向人的标签，但绝不参与身份三元组。
 
-### Collision causes, both named
+### 两种碰撞原因，都点明
 
-`status` counts these separately, because the remedies differ:
+`status` 分别统计它们，因为补救方式不同：
 
-| Cause | Finding | Remedy |
+| 原因 | 发现 | 补救 |
 | --- | --- | --- |
-| Two notes in one `(vault_id, scope, scope_id)` declare the same `museloop.key` | `key_collision` (error), **both** quarantined | The human edits one note's `museloop.key` |
-| Two distinct mapping-relative paths produce the same derived key — requires both a matching 51-character stem **and** a colliding 8-hex digest | `key_collision` (error) with a `derived` detail flag, **both** quarantined | Set `museloop.key` on either note |
+| 同一个 `(vault_id, scope, scope_id)` 下两篇笔记声明了相同的 `museloop.key` | `key_collision`（错误），**两篇都**被隔离 | 由人来修改其中一篇的 `museloop.key` |
+| 两个不同的相对映射路径派生出相同的键——这要求 51 字符主干相同**且** 8 位十六进制摘要也碰撞 | 带 `derived` 详情标记的 `key_collision`（错误），**两篇都**被隔离 | 给其中任意一篇设置 `museloop.key` |
 
-Neither is disambiguated automatically. For the user-authored case, a generated suffix
-would be unstable under insertion of a third colliding note, and picking a winner is the
-silent misresolution AC6 forbids. For the derived case the probability is negligible
-(roughly 2^-32 per stem-colliding pair) and quarantine is the honest backstop rather than
-the expected path.
+两者都不会被自动消歧。对用户手写的情况，生成的后缀在加入第三篇碰撞笔记时会不稳定，而挑选一个赢家则是 AC6 所禁止的静默误判。对派生的情况，概率微乎其微（每对主干相同的笔记约 2^-32），所以隔离是诚实的兜底，而不是预期路径。
 
-### Rename absorption
+### 重命名的吸收
 
-On each reconcile, after scanning:
+每次协调时，在扫描之后：
 
-1. Compute the set of `vault_relpath` values that disappeared since the last run and the
-   set that appeared.
-2. For an appeared note with **no `museloop.key`**, if its `content_sha256` matches exactly one
-   disappeared note in the same `(vault_id, scope, scope_id)`, treat it as a **rename**:
-   keep the disappeared note's `museloop_key`, update `vault_note.vault_relpath`, and record
-   the former path in `vault_note_alias`. The note's `memory_metadata` row, access
-   counters and `origin="vault"` edges all survive.
-3. If the match is not exactly one, no rename is inferred. Zero means
-   delete-plus-create. Two or more means `rename_ambiguous` (warn) and all are treated as
-   new.
-4. If the content **also** changed in the same window, the hash cannot match and the
-   heuristic cannot fire. The note is reported as delete-plus-create with
-   `rename_with_edit_unresolved` (warn); its key changes and its `origin="vault"` edges
-   are dropped and re-derived. The documented remedy is for the human to add `museloop.key` in
-   Obsidian — museloop does not write it.
-5. `vault_note_alias` is derived state and is dropped by `rebuild`. A rebuild therefore
-   re-derives path-based keys from current paths, which is correct: the alias table
-   carries identity across a *reconcile*, not as a second source of truth.
+1. 计算自上次运行以来消失的 `vault_relpath` 值集合，以及新出现的值集合。
+2. 对一篇新出现且**没有 `museloop.key`** 的笔记，如果它的 `content_sha256` 在同一个 `(vault_id, scope, scope_id)` 中与恰好一篇消失的笔记完全匹配，就视其为一次**重命名**：保留那篇消失笔记的 `museloop_key`，更新 `vault_note.vault_relpath`，并把旧路径记录到 `vault_note_alias`。该笔记的 `memory_metadata` 行、访问计数器和 `origin="vault"` 边全部保留。
+3. 如果匹配不是恰好一个，就不推断重命名。零个意味着删除加新建。两个或更多则记为 `rename_ambiguous`（警告），并全部按新笔记处理。
+4. 如果内容在同一个窗口里**也**变了，哈希就对不上，启发式也不会触发。该笔记被报告为删除加新建，附带 `rename_with_edit_unresolved`（警告）；它的键会变化，它的 `origin="vault"` 边会被丢弃并重新派生。文档给出的补救办法是由人在 Obsidian 里添加 `museloop.key`——museloop 不写它。
+5. `vault_note_alias` 是派生状态，会被 `rebuild` 丢弃。因此一次重建会从当前路径重新派生基于路径的键，这是正确的：别名表承载的是跨一次*协调*的身份，而不是第二份事实来源。
 
-This mirrors `ProjectAliasModel` (`clients/database.py:215`), which already absorbs
-project-identity churn the same way.
+这与 `ProjectAliasModel`（`clients/database.py:215`）的做法一致，后者已经用同样的方式吸收了项目身份的变化。
 
-### Change detection
+### 变更检测
 
-Three signals, cheapest first:
+三种信号，按代价从低到高：
 
-1. `size_bytes` — differs, so the content differs.
-2. `mtime_ns` — differs, so re-read. **Never authoritative alone**: cloud sync rewrites
-   mtime without changing content, and a same-second write can leave mtime unchanged on
-   coarse-granularity filesystems.
-3. `content_sha256` — authoritative. `frontmatter_sha256` is recorded separately so a
-   metadata-only change can skip body re-tokenization.
+1. `size_bytes` —— 不同，说明内容不同。
+2. `mtime_ns` —— 不同，说明需要重新读取。**单独时绝不具备权威性**：云同步会在内容不变的情况下改写 mtime，而同一秒内的写入在粗粒度文件系统上可能让 mtime 保持不变。
+3. `content_sha256` —— 权威依据。`frontmatter_sha256` 单独记录，这样只有元数据变化时可以跳过正文重新分词。
 
-**Text preparation is part of identity, not merely presentation.** A single leading UTF-8
-BOM is stripped before frontmatter recognition, parsing, and hashing. Line endings are
-normalized to `\n` before parsing as well as before hashing; otherwise a CRLF frontmatter
-delimiter can be missed and the same note acquires different parsed metadata on different
-platforms. Consequently `content_sha256` and `frontmatter_sha256` are calculated from the
-same normalized, BOM-free text seen by the parser.
+**文本预处理是身份的一部分，而不只是呈现。** 单个前导 UTF-8 BOM 会在识别、解析 frontmatter 和计算哈希之前被剥掉。行尾在解析前和哈希前都被规范化为 `\n`；否则 CRLF 的 frontmatter 分隔符会被漏掉，同一篇笔记会在不同平台上得到不同的解析元数据。因此 `content_sha256` 和 `frontmatter_sha256` 都基于解析器看到的同一份规范化、无 BOM 的文本计算。
 
-**Stability check, for partial and half-synced files.** Before hashing: `stat`, read,
-`stat` again. If `(size_bytes, mtime_ns)` changed across the read, retry up to three
-times with a short backoff, then mark `unstable_skipped` (warn) and leave the prior row
-**untouched**. A torn file is never indexed, and a note being edited in Obsidian right
-now is deferred to the next reconcile.
+**稳定性检查，用于部分写入和同步到一半的文件。** 哈希之前：`stat`、读取、再 `stat`。如果读取过程中 `(size_bytes, mtime_ns)` 变了，就以短暂退避重试最多三次，然后标记 `unstable_skipped`（警告）并让原有行**保持不变**。撕裂的文件永远不会被索引，此刻正在 Obsidian 里被编辑的笔记会被推迟到下一次协调。
 
-Additionally: filenames matching sync-conflict patterns are refused before any read
-(`sync_artifact_skipped`), and a `.md` file that is now zero bytes when a non-empty
-`content_sha256` is on record is treated as `unstable_skipped` rather than as an emptied
-note — the likelier cause is an in-progress sync.
+另外：文件名匹配同步冲突模式的，在任何读取之前就被拒绝（`sync_artifact_skipped`）；而在已记录的 `content_sha256` 非空的情况下，一个 `.md` 文件现在变成零字节的，被当作 `unstable_skipped` 而不是被清空的笔记——更可能的原因是同步正在进行中。
 
-**Interaction with fixed-mtime fixtures (D2).** Because the check compares
-`(size, mtime_ns)` across the read, a fixture vault with deliberately fixed mtimes passes
-it trivially — which is what makes the determinism proof stable. The consequence is that
-the *unstable* fixture case cannot rely on natural mtime drift to trigger: it must mutate
-the file **during** the read through an explicit hook. Stated here so the fixture and the
-check are designed against each other rather than by accident.
+**与固定 mtime 夹具的交互（D2）。** 因为这项检查比较的是读取前后的 `(size, mtime_ns)`，一个刻意设置了固定 mtime 的夹具库会轻松通过它——这正是确定性证明得以稳定的原因。其后果是，*不稳定*的夹具场景不能依赖自然的 mtime 漂移来触发：它必须通过一个显式钩子在读取**过程中**改动文件。此处写明这一点，好让夹具与检查是彼此设计出来的，而不是碰巧对上。
 
-### Rebuild determinism
+### 重建确定性
 
-`rebuild` deletes `vault_note`, `vault_finding`, `vault_note_alias`,
-`memory_metadata WHERE source_kind = 'vault'` and
-`memory_relationships WHERE origin = 'vault'`, then runs a full reconcile. Six conditions
-must hold, each with a named test:
+`rebuild` 删除 `vault_note`、`vault_finding`、`vault_note_alias`、`memory_metadata WHERE source_kind = 'vault'` 以及 `memory_relationships WHERE origin = 'vault'`，然后执行一次完整的协调。必须满足六个条件，每个都配有指定的测试：
 
-1. **Traversal order is sorted, never filesystem order.** `scan.py` NFC-normalizes each
-   POSIX relative path before sorting its UTF-8 bytes. This is load-bearing: `readdir`
-   commonly returns NFD on macOS and NFC on Linux, so sorting before NFC normalization
-   would reconcile the same vault in a different order on the two platforms. `os.scandir`
-   order also varies by filesystem, inode allocation, and creation sequence.
-2. **Every identifier this design controls is derived, not minted.** `note_uid`, vault
-   `memory_metadata.id`, and `vault_finding.id` (=
-   `sha256(reconcile_run_id \0 code \0 vault_relpath)`) are digests. No `uuid4` on the
-   vault path.
-3. **Every timestamp comes from the file, the frontmatter, or one captured run-start.**
-   `updated_at` from the note's mtime; `created_at` from `museloop.created` or `created`
-   frontmatter if present, else the note's mtime, else the run-start;
-   `last_reconciled_at` from the single `run_started_at`. No per-row `now()`.
-4. **Case policy is fixed and platform-independent.** Relative paths are used as stored
-   and never case-folded. Two paths differing only by case are both quarantined with
-   `path_case_collision`. Case-folding would silently merge two distinct notes on a
-   case-sensitive filesystem.
-5. **Text normalization is fixed before parsing and hashing.** Content is read as UTF-8
-   with errors surfaced (a non-UTF-8 note is quarantined, not lossily decoded); one leading
-   BOM is stripped and line endings are normalized to `\n` before both operations, so the
-   same note produces the same parsed frontmatter and hashes after a checkout on another
-   platform.
-6. **Findings are sorted by `(code, vault_relpath)`** before insertion.
+1. **遍历顺序是排序后的，绝不是文件系统顺序。** `scan.py` 在排序其 UTF-8 字节之前，先对每个 POSIX 相对路径做 NFC 规范化。这一点是承重的：`readdir` 在 macOS 上通常返回 NFD、在 Linux 上返回 NFC，所以如果先排序再 NFC 规范化，同一个库在两个平台上会以不同顺序协调。`os.scandir` 的顺序也随文件系统、inode 分配和创建顺序而变。
+2. **本设计控制的每个标识符都是派生的，不是铸造的。** `note_uid`、库中 `memory_metadata.id` 和 `vault_finding.id`（= `sha256(reconcile_run_id \0 code \0 vault_relpath)`）都是摘要。库路径上没有 `uuid4`。
+3. **每个时间戳都来自文件、frontmatter，或一次捕获的运行起点。** `updated_at` 来自笔记的 mtime；`created_at` 来自 `museloop.created` 或 `created` frontmatter（若存在），否则来自笔记的 mtime，再否则来自运行起点；`last_reconciled_at` 来自唯一的 `run_started_at`。没有逐行的 `now()`。
+4. **大小写策略是固定的、与平台无关的。** 相对路径按存储原样使用，绝不做大小写折叠。仅大小写不同的两个路径都会被隔离并标记 `path_case_collision`。大小写折叠会在大小写敏感的文件系统上悄无声息地合并两篇不同的笔记。
+5. **文本规范化在解析和哈希之前就已固定。** 内容按 UTF-8 读取并把错误暴露出来（不是 UTF-8 的笔记被隔离，而不是有损解码）；单个前导 BOM 被剥掉、行尾在两个操作之前都被规范化为 `\n`，这样同一篇笔记在换到另一个平台检出后仍产生相同的解析 frontmatter 和哈希。
+6. **发现按 `(code, vault_relpath)` 排序**后再插入。
 
-**What this design does not control, and therefore cannot make byte-deterministic.**
-`MemoryRelationshipModel.id` defaults to `str(uuid.uuid4())`, and edges must be written
-through `MemoryRelationshipService` because of its single-boundary invariant (FR-2.1).
-Bypassing the service to mint a deterministic id would break a documented invariant of a
-shipped feature to satisfy a test, which is the wrong trade. Relationship `id`,
-`created_at` and `updated_at` are therefore compared **structurally**, not byte-equally.
-`source_updated_at` is the source note's `updated_at` at write time, which is the note's
-mtime, so it **is** byte-equal.
+**本设计无法控制、因而无法做到字节确定的部分。** `MemoryRelationshipModel.id` 默认为 `str(uuid.uuid4())`，而边必须经由 `MemoryRelationshipService` 写入，因为它有单一边界不变量（FR-2.1）。为了满足测试而绕过服务去铸造一个确定性 id，会破坏一个已发布特性所记载的不变量，这是错误的取舍。因此，关系边的 `id`、`created_at` 和 `updated_at` 是**结构化**比较，而不是字节相等比较。`source_updated_at` 是写入时源笔记的 `updated_at`，也就是该笔记的 mtime，因此它**是**字节相等的。
 
-The split, and the rule that keeps it from becoming vacuous, is specified in
-[test-strategy.md](test-strategy.md): every column appears in exactly one of the two
-groups, and a column may not be absent from both.
+这个拆分，以及让它不至于沦为空洞的那条规则，写在 [test-strategy.md](test-strategy.md) 里：每一列都恰好出现在两组之一中，而且不允许有哪一列两组都不出现。
 
-**Ruling R6 attaches one hard condition to that rule: the completeness assertion must be a
-TEST FAILURE for an unclassified column, never a warning.** This is the whole load-bearing
-part of the split. A warning is advisory, so a future author adding a column can leave it
-unclassified, see a passing suite, and move on — at which point the two-group split has
-degraded back into revision 1's filtering problem by a slower and less visible route. As a
-failure, an unclassified column stops the suite and forces the author to decide whether the
-new column is byte-deterministic or merely structural, which is exactly the decision the
-split exists to force. The assertion enumerates the live schema (via
-`PRAGMA table_info` on each of the four tables) and asserts set equality against the union
-of the two declared groups; a column in the schema and in neither group fails, and so does
-a column in a group that no longer exists in the schema.
+**裁决 R6 给这条规则附加了一个硬条件：对于未分类的列，完整性断言必须是测试失败，绝不能只是警告。** 这正是这个拆分里最承重的部分。警告只是建议性的，因此将来作者加一列时可以留着不分类，看到测试套件通过，然后继续往下走——到那时这个两组拆分就通过一条更慢、更不显眼的路径，退化回修订 1 的过滤问题。作为失败，未分类的列会让测试套件停下，迫使作者决定新列究竟是字节确定的还是仅仅结构性的，而这正是这个拆分存在的目的。断言会枚举实时 schema（对四张表分别执行 `PRAGMA table_info`），并对照两组声明的并集断言集合相等；schema 中有而两组都没有的列会失败，反过来，某一组中的列在 schema 中已不存在也会失败。
 
-## Consequences
+## 后果
 
-**Positive.**
+**正面。**
 
-- A note with `museloop.key` has a genuinely stable identity: rename it, move it between
-  folders in the same mapping, retitle it, and its memory row, access history and typed
-  edges persist. That is the strongest form of AC5.
-- Rename absorption needs no write to the vault, so it composes with AC8 rather than
-  fighting it.
-- The digest-suffixed derived key removes truncation as a collision source entirely, and
-  it removes it *by construction* rather than by hoping paths stay short.
-- Derived identifiers make AC9 provable where this design owns the id, and the split
-  proof makes the parts it does not own explicitly and honestly out of byte-scope rather
-  than quietly filtered.
-- Change detection is cheap in the common case (stat only) and correct in the uncommon one
-  (hash).
+- 带有 `museloop.key` 的笔记拥有真正稳定的身份：给它改名、在同一映射内的文件夹之间移动、重新起标题，它的记忆行、访问历史和类型化边都会保留下来。这是 AC5 最强的形态。
+- 重命名的吸收不需要向库里写入任何东西，因此它与 AC8 相互配合而不是与之冲突。
+- 带摘要后缀的派生键把截断彻底从碰撞来源中消除，而且是*由构造方式*消除的，而不是寄希望于路径保持短。
+- 派生标识符让 AC9 在本设计拥有 id 的地方变得可证，而拆分证明把本设计不拥有的部分明确而诚实地排除在字节范围之外，而不是被悄悄过滤掉。
+- 变更检测在常见情况下很便宜（只做 stat），在少见情况下很正确（算哈希）。
 
-**Negative, and accepted.**
+**负面，但已接受。**
 
-- **Derived keys are ugly.** `retrieval-path-a1b2c3d4` is not what a user would have
-  chosen. The remedy is `museloop.key`, and `status` counts how many notes lack one.
-- **Rename plus edit in one window, on a note with no `museloop.key`, loses the key.** Its
-  `origin="vault"` edges are re-derived from its current body links, so body-authored
-  `relates_to` edges return; a hand-curated `museloop.links` entry would have carried a
-  `museloop.key` anyway. It is reported, not silent. Fixing it properly needs either a write
-  into an unmanaged note or content-similarity matching, and similarity matching
-  reintroduces exactly the guessing
+- **派生键很难看。** `retrieval-path-a1b2c3d4` 不是用户会自己挑的名字。补救办法是 `museloop.key`，而 `status` 会统计有多少笔记缺少它。
+- **一个窗口内既重命名又编辑、且该笔记没有 `museloop.key`，就会丢失键。** 它的 `origin="vault"` 边会从当前正文的链接重新派生，因此正文撰写的 `relates_to` 边会回来；手工整理的 `museloop.links` 条目本来也会带有 `museloop.key`。这件事会被报告出来，不是悄无声息。要真正修好它，要么需要写入一篇不受管理的笔记，要么需要基于内容相似度的匹配，而相似度匹配恰好会重新引入
   [adr-004-supported-markdown-boundary.md](adr-004-supported-markdown-boundary.md)
-  refuses.
-- **Vault rows have derived ids while native rows have `uuid4`s.** Two id disciplines in
-  one table is a wart, accepted because AC9 requires determinism and retrofitting derived
-  ids onto native rows is outside this issue.
-- **Relationship rows are not byte-deterministic**, so the AC9 proof is a two-part
-  comparison rather than one byte-equality assertion. This is a real reduction in the
-  strength of the proof, stated rather than hidden.
-- **`rebuild` resets vault `access_count` and `last_accessed_at`.** Correct in principle —
-  derived — but a user relying on `sort_by="usage"` will notice.
-- **A non-UTF-8 note is quarantined** where a lossy decode would have indexed something.
-  Deliberate: a lossy decode makes the content hash a function of the decoder's error
-  handling, which breaks determinism.
-- **The stability check costs two extra `stat` calls per candidate**, paid only on notes
-  whose cheap gate already indicated a change.
+  所拒绝的那种猜测。
+- **库中的行有派生 id，原生行有 `uuid4`。** 一张表里存在两套 id 规范是个瑕疵，接受它是因为 AC9 要求确定性，而把派生 id 改造到原生行上超出本议题范围。
+- **关系行的字节不确定性**，所以 AC9 的证明是两部分比较，而不是一条字节相等断言。这确实削弱了证明的强度，这里写明而不是掩盖。
+- **`rebuild` 会重置库中行的 `access_count` 和 `last_accessed_at`。** 原则上这是正确的——它们是派生状态——但依赖 `sort_by="usage"` 的用户会察觉到。
+- **不是 UTF-8 的笔记会被隔离**，而有损解码本会索引出某种东西。这是有意的：有损解码会让内容哈希成为解码器错误处理的函数，从而破坏确定性。
+- **稳定性检查每个候选多花两次 `stat` 调用**，而且只花在没有通过廉价门禁的笔记上。
 
-## Alternatives rejected
+## 被否决的替代方案
 
-### A. Path is identity — key derived from the path, always, with no digest
+### A. 路径即身份——始终从路径派生键，且不带摘要
 
-Rejected, and revision 1's version of this ADR was closer to it than it should have been.
-Without a digest the key depends on `_sanitize_key`'s 60-character truncation, so identity
-is decided by a silent length cut. With a digest the truncation is no longer
-identity-bearing. Separately, pure path identity makes AC5's rename arm unsatisfiable:
-every Obsidian rename becomes a delete plus a create, dropping the row, the access history
-and every typed edge — and since Obsidian's rename also rewrites inbound links across the
-vault, one rename would churn a large fraction of the graph for no semantic change.
+否决，而且本 ADR 的修订 1 版本离它太近了。不带摘要时，键就取决于 `_sanitize_key` 的 60 字符截断，于是身份由一次静默的长度裁剪决定。带上摘要后，截断就不再承载身份。另外，纯粹的路径身份会让 AC5 的重命名分支无解：每次 Obsidian 重命名都变成一次删除加一次新建，丢掉那一行、访问历史以及每一条类型化边——而由于 Obsidian 的重命名还会重写全库中指向它的链接，一次重命名就会毫无语义变化地搅动图的一大部分。
 
-### B. Write a `museloop.key` or `museloop.uid` into every note on first scan
+### B. 首次扫描时把 `museloop.key` 或 `museloop.uid` 写进每篇笔记
 
-Rejected. It is the cleanest identity story available and it directly violates AC8 and the
-non-goal on unrestricted writes: adopting a vault would mean rewriting every note in every
-mapped folder, producing a large unexplained diff in the user's version-controlled or
-synced vault on first use. A narrowly-scoped, explicitly invoked
-`museloop memory vault adopt <path>` — one note, one audited write, human-driven — is a
-reasonable future addition and is deferred rather than refused.
+否决。这是最干净的身份叙事，它也确实直接违反 AC8 和「不限制写入」这一非目标：接管一个库意味着重写每个已映射文件夹里的每篇笔记，在用户首次使用时就在其版本控制或同步的库里产生一大片莫名其妙的 diff。一个范围很窄、显式调用的 `museloop memory vault adopt <path>`——一篇笔记、一次有审计的写入、由人触发——是一个合理的未来补充，这里是推迟而不是拒绝。
 
-### C. Inode or file-id based identity
+### C. 基于 inode 或 file id 的身份
 
-Rejected. Not portable, does not survive a cloud-sync round trip or a git checkout, and is
-not reconstructible from the vault alone — which makes it unusable for AC9, since a
-rebuild from vault content could never reproduce it.
+否决。不可移植，挺不过一次云同步往返或一次 git 检出，也无法仅从库中重建——这让它对 AC9 不可用，因为从库内容出发的重建永远无法复现它。
 
-### D. Content-similarity rename matching instead of exact-hash matching
+### D. 用内容相似度做重命名匹配，而不是精确哈希匹配
 
-Rejected for release one. It would handle the rename-plus-edit case, at the cost of a
-similarity threshold — a tunable that is wrong for somebody, produces different answers as
-a vault grows, and reintroduces silent misresolution. An exact hash either matches or does
-not, and the non-match is reported.
+在第一个版本中否决。它能处理「重命名加编辑」的情况，代价是一个相似度阈值——一个对某些人来说是错的、随着库增长会给出不同答案的可调参数，而且会重新引入静默误判。精确哈希要么匹配要么不匹配，而不匹配会被报告出来。
 
-### E. Trust mtime alone for change detection
+### E. 只信 mtime 做变更检测
 
-Rejected. Cheap and wrong in both directions: sync and backup tools touch mtime without
-changing content (spurious re-index churn), and a rapid rewrite can leave mtime unchanged
-on coarse-granularity filesystems (a missed edit — the silent failure).
+否决。便宜而且两个方向都错：同步和备份工具会在内容不变时碰 mtime（产生多余的重新索引抖动），而快速重写在粗粒度文件系统上可能让 mtime 保持不变（漏掉一次编辑——那种静默失败）。
 
-### F. Bypass `MemoryRelationshipService` to mint deterministic edge ids
+### F. 绕过 `MemoryRelationshipService` 去铸造确定性的边 id
 
-Rejected. It would make the rebuild proof a single byte-equality assertion, which is
-tempting. It would also break the FR-2.1 single-boundary invariant that a shipped feature
-documents in its module docstring, bypassing endpoint resolution, scope checks, taxonomy
-validation, dedup and audit emission — all to satisfy a test. The correct response is to
-weaken the proof honestly and say which columns are structural, which is what
-[test-strategy.md](test-strategy.md) does.
+否决。它会让重建证明变成一条字节相等断言，这很诱人。但它也会破坏 FR-2.1 的单一边界不变量——一个已发布特性在其模块 docstring 里明确记载了这一点——从而绕过端点解析、作用域检查、分类体系校验、去重和审计发出，全都是为了满足一个测试。正确的应对是诚实地削弱证明，并说清哪些列是结构性的，这正是
+[test-strategy.md](test-strategy.md) 所做的。
 
-### G. Filter non-deterministic columns out of the canonical dump
+### G. 把非确定性的列从规范导出中过滤掉
 
-Rejected, and named because revision 1's "the canonical dump excludes nothing" made this
-the only available repair once the proof failed. Filtering is how a determinism test
-becomes vacuous: each newly non-deterministic column gets quietly excluded until the
-assertion compares almost nothing. The two-group split with the
-every-column-in-exactly-one-group rule is the alternative that keeps the test both
-passable and meaningful.
+否决，点名它是因为修订 1 的「规范导出什么都不排除」使得证明失败后这是唯一可用的补救。过滤正是一个确定性测试变得空洞的方式：每一个新出现的非确定性列都被悄悄排除，直到断言几乎什么都不比较。两组拆分加上「每一列恰好属于一组」的规则，是让这个测试既可通过又有意义的替代方案。
 
-## Security and compliance implications
+## 安全与合规影响
 
-- **Identity stability is an authorization property, not just an ergonomic one.**
-  `(scope, scope_id, key)` is what scope-based authorization and the relationship service's
-  same-scope invariant key off. An unstable key means a note can silently acquire a
-  different identity, and a later note reusing that slug would inherit its edges — the
-  hazard `forget()`'s `_purge_relationships` (line 2717) was added to close for native
-  memory. Quarantining on collision rather than auto-suffixing keeps it closed, and the
-  digest keeps truncation from manufacturing collisions in the first place.
-- **Refusing to write identity into unmanaged notes keeps AC8 total.** No read or
-  reconcile path modifies a note museloop did not create. A test snapshots every unmanaged
-  fixture note's hash before and after a full reconcile and asserts equality.
-- **The stability check prevents indexing a partially-written file**, which matters beyond
-  correctness: a half-synced note could contain a fragment of a different note, placing
-  one note's content under another's identity and therefore under another's scope.
-- **Determinism is an audit property.** If derived state can be deleted and rebuilt
-  identically, an operator can verify that what museloop holds is exactly what the vault says,
-  with no accumulated drift and no residue from a configuration that has since changed.
-  The structural half of the proof preserves this for the columns it covers: same rows,
-  same endpoints, same types, same origins.
-- **Scoped deletion in `rebuild` is a containment control.** The deletes are keyed by
-  `source_kind = 'vault'` and `origin = 'vault'`, so a rebuild cannot remove native memory
-  rows or another producer's edges. An unscoped `DELETE FROM memory_metadata` would make a
-  routine maintenance command destructive to unrelated data.
-- **Derived keys encode path structure**, which is why the graph projection must not
-  publish keys for notes that recall cannot reach — see the graph-exposure rule in
-  [design.md](design.md). Identity design and exposure design are coupled here, and the
-  coupling is deliberate rather than incidental.
-- **Bounded, observable reconciliation is itself the security posture.** Nothing is re-read
-  except during an explicit operation, so no background process reads a confidential
-  directory on a schedule the operator did not choose, and every read is attributable to a
-  command in the audit log.
+- **身份稳定性是一项授权属性，而不只是人体工学属性。** `(scope, scope_id, key)` 正是基于作用域的授权和关系服务同作用域不变量所依赖的键。不稳定的键意味着一篇笔记可能悄无声息地获得另一份身份，而之后复用那个 slug 的笔记会继承它的边——这正是原生记忆里 `forget()` 的 `_purge_relationships`（第 2717 行）被加入来堵上的风险。碰撞时隔离而不是自动加后缀，让这个口子保持关闭；而摘要让截断从一开始就不会制造碰撞。
+- **拒绝把身份写入不受管理的笔记，让 AC8 保持完全成立。** 没有任何读取或协调路径会修改 museloop 未创建的笔记。一个测试会在完整协调前后对每篇不受管理的夹具笔记的哈希做快照，并断言相等。
+- **稳定性检查防止索引一个写了一半的文件**，这重要之处超出正确性本身：同步到一半的笔记可能包含另一篇笔记的片段，把一篇笔记的内容放到另一篇的身份之下，因而放到另一个作用域之下。
+- **确定性是一项审计属性。** 如果派生状态可以被删除并被完全一致地重建，操作者就能核实 museloop 持有的正是库所说的，没有累积的漂移，也没有来自已变更配置的残留。证明的结构化那一半为它覆盖的列保住了这一点：相同的行、相同的端点、相同的类型、相同的来源。
+- **`rebuild` 中带作用域的删除是一种遏制控制。** 删除以 `source_kind = 'vault'` 和 `origin = 'vault'` 为键，因此一次重建不可能删掉原生记忆行或另一个生产者的边。不带作用域的 `DELETE FROM memory_metadata` 会让一条日常维护命令对无关数据造成破坏。
+- **派生键编码了路径结构**，这就是图的投影不得为 recall 无法触达的笔记发布键的原因——见 [design.md](design.md) 中的图暴露规则。身份设计与暴露设计在这里是耦合的，而这种耦合是有意为之，不是偶然。
+- **有界、可观察的协调本身就是安全姿态。** 除了在显式操作期间，没有任何东西会被重新读取，因此没有后台进程会按操作者未选择的周期去读取机密目录，并且每次读取都可归因于审计日志中的某条命令。

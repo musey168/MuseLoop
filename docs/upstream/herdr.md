@@ -1,41 +1,41 @@
-# herdr Backend
+# herdr 后端
 
-Using the Herdr desktop app? See [Herdr app backend](herdr-app.md).
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-museloop's default backend is [tmux](tmux.md). For agentic workloads, museloop also supports [herdr](https://herdr.dev/) -- a terminal-native agent runtime and multiplexer designed specifically for AI coding agents.
+在使用 Herdr 桌面应用？参见 [Herdr 应用后端](herdr-app.md)。
 
-The key difference: tmux has no concept of "agent state," so museloop must poll terminal output and match regex patterns to detect when an agent is idle. herdr exposes a Unix socket API that emits real-time status events (`working`, `idle`, `done`, `blocked`). This eliminates polling entirely and enables instant inbox delivery.
+museloop 的默认后端是 [tmux](tmux.md)。对于智能体负载，museloop 还支持 [herdr](https://herdr.dev/)——一个专为 AI 编程助手设计的、终端原生的智能体运行时与多路复用器。
 
-## tmux vs herdr
+关键区别在于：tmux 没有「智能体状态」的概念，因此 museloop 必须轮询终端输出并匹配正则表达式，才能判断智能体何时空闲。herdr 暴露了一套 Unix socket API，可实时发出状态事件（`working`、`idle`、`done`、`blocked`）。这彻底消除了轮询，并实现即时收件箱投递。
+
+## tmux 与 herdr 对比
 
 | | tmux | herdr |
 |---|---|---|
-| Status detection | Poll `capture-pane` output + regex matching | Native socket events (`idle`, `done`, `blocked`) |
-| Inbox delivery | Watchdog polls every 5s, delivers on idle pattern | Event-driven: delivers immediately on status change |
-| Session identity | Inferred from pane content | Tracked natively per pane |
-| Attach to agents | `tmux attach -t <session>` | `herdr attach` or herdr TUI |
-| Maturity | Stable, well-tested default | Experimental |
+| 状态检测 | 轮询 `capture-pane` 输出 + 正则匹配 | 原生 socket 事件（`idle`、`done`、`blocked`） |
+| 收件箱投递 | 看门狗每 5 秒轮询一次，命中空闲模式即投递 | 事件驱动：状态一变立即投递 |
+| 会话标识 | 从窗格内容推断 | 原生按窗格跟踪 |
+| 接入智能体 | `tmux attach -t <session>` | `herdr attach` 或 herdr TUI |
+| 成熟度 | 稳定、经过充分测试的默认选项 | 实验性 |
 
-Choose herdr if you want lower-latency inter-agent messaging and native agent lifecycle tracking. Choose tmux if you want the stable, battle-tested default.
+若你追求更低的智能体间消息延迟和原生的智能体生命周期跟踪，选 herdr；若你想要稳定、久经考验的默认方案，选 tmux。
 
-## Prerequisites
+## 前置条件
 
-1. **herdr installed** and available on `$PATH`. See [herdr.dev](https://herdr.dev/) for installation instructions.
-2. **herdr server** for the configured session. museloop starts it automatically if
-   the session socket is absent, so pre-starting is optional. Set
-   `terminal.herdr_auto_start` to `false` in `settings.json` when systemd manages
-   herdr; museloop then refuses a
-   missing socket instead of starting its own server. To start (or attach to) it
-   yourself:
+1. **已安装 herdr** 且在 `$PATH` 中可用。安装说明见 [herdr.dev](https://herdr.dev/)。
+2. 针对所配置会话运行的 **herdr server**。若会话 socket 不存在，museloop 会自动
+   启动它，因此预启动是可选的。当由 systemd 管理 herdr 时，请在 `settings.json` 中把
+   `terminal.herdr_auto_start` 设为 `false`；此时 museloop 遇到 socket 缺失会直接
+   拒绝，而不是自行启动服务。要自己启动（或接入）它：
 
 ```bash
 herdr                        # default session name
 herdr --session museloop          # explicit session name (recommended)
 ```
 
-## Configuration
+## 配置
 
-Set `terminal.backend` in `~/.aws/museloop/settings.json`:
+在 `~/.aws/museloop/settings.json` 中设置 `terminal.backend`：
 
 ```json
 {
@@ -45,7 +45,7 @@ Set `terminal.backend` in `~/.aws/museloop/settings.json`:
 }
 ```
 
-Optionally specify the herdr session name (defaults to `"museloop"`):
+可选地指定 herdr 会话名（默认为 `"museloop"`）：
 
 ```json
 {
@@ -56,28 +56,25 @@ Optionally specify the herdr session name (defaults to `"museloop"`):
 }
 ```
 
-See [configuration.md](configuration.md#terminal-backend-terminal) for the full schema, the `MUSELOOP_TERMINAL_BACKEND` / `MUSELOOP_HERDR_SESSION` env vars, and the `museloop config` CLI.
+完整 schema、`MUSELOOP_TERMINAL_BACKEND` / `MUSELOOP_HERDR_SESSION` 环境变量以及 `museloop config` 命令行工具，见 [configuration.md](configuration.md#终端后端terminal)。
 
-## Launching
+## 启动
 
-With `terminal.backend` set in `settings.json`, start the server the same way as
-with tmux -- museloop detects the backend and connects to herdr automatically:
+在 `settings.json` 中设置好 `terminal.backend` 后，用与 tmux 相同的方式启动服务器——museloop 会自动识别后端并连接到 herdr：
 
 ```bash
 museloop-server
 ```
 
-To select herdr without editing `settings.json`, pass `--terminal`:
+若不想改 `settings.json`，也可以用 `--terminal` 选择 herdr：
 
 ```bash
 museloop-server --terminal herdr
 ```
 
-The `--terminal` flag (`tmux` or `herdr`) overrides `terminal.backend` from
-`settings.json` for that run. The `herdr_session` name, if set, is still read from
-`settings.json`.
+`--terminal` 标志（`tmux` 或 `herdr`）会在本次运行中覆盖 `settings.json` 里的 `terminal.backend`。若设置了 `herdr_session` 名称，它仍从 `settings.json` 读取。
 
-## Viewing and Attaching
+## 查看与接入
 
 ```bash
 # List active museloop sessions
@@ -90,34 +87,34 @@ herdr --session museloop
 museloop session attach <session-name>
 ```
 
-## How It Works
+## 工作原理
 
-museloop maps its concepts to herdr primitives:
+museloop 把自己的概念映射到 herdr 原语：
 
-| museloop concept | herdr primitive |
+| museloop 概念 | herdr 原语 |
 |---|---|
-| Session (e.g. `museloop-my-task`) | Workspace (labeled with session name) |
-| Terminal / window (e.g. `conductor-a1b2`) | Tab within workspace (labeled with window name) |
+| 会话（如 `museloop-my-task`） | 工作区（以会话名做标签） |
+| 终端 / 窗口（如 `conductor-a1b2`） | 工作区内的标签页（以窗口名做标签） |
 
-### Event-driven inbox delivery
+### 事件驱动的收件箱投递
 
-`HerdrInboxService` connects to the herdr Unix socket at startup and subscribes, in one `events.subscribe` call, to `pane.agent_status_changed` for each managed pane (validated against a live snapshot) plus a broadcast `pane.updated` for older herdr versions. When a pane transitions to `idle` or `done`, pending inbox messages are delivered immediately. herdr permits one `events.subscribe` per connection, so a pane registered later is picked up by an intentional reconnect; the subscribe response is read, and a rejected subscription fails the connection attempt loudly instead of silently degrading delivery to the 30s reconciliation sweep. Delivery log lines carry the trigger (`trigger: herdr-event`, `herdr-settle`, `settled-sweep`, `reconcile-sweep`, `opencode-poll`), so a dead event path is visible in the logs.
+`HerdrInboxService` 启动时连接 herdr Unix socket，并在一次 `events.subscribe` 调用中同时订阅：每个受管窗格的 `pane.agent_status_changed`（会与实时快照做校验），以及广播式的 `pane.updated`（兼容更旧的 herdr 版本）。当窗格状态转为 `idle` 或 `done` 时，待投递的收件箱消息会立刻送达。herdr 每个连接只允许一次 `events.subscribe`，因此后注册的窗格需通过一次有意为之的重连来接入；订阅响应会被读取，一旦订阅被拒绝，就明确地让本次连接尝试失败，而不是静默降级为 30 秒一次的校准扫描。投递日志行会带上触发来源（`trigger: herdr-event`、`herdr-settle`、`settled-sweep`、`reconcile-sweep`、`opencode-poll`），因此事件通道失效时能在日志中看出。
 
-> Note on `pane.updated`: as of herdr 0.9.x it is still emitted for other pane changes (e.g. agent name/title), but no longer on agent-status transitions, which is why the per-pane `pane.agent_status_changed` subscription is the one that carries delivery. The broadcast subscription is kept only for herdr ≤0.8, where it did carry status.
+> 关于 `pane.updated`：截至 herdr 0.9.x，它在其他窗格变化（如智能体名称/标题）时仍会触发，但智能体状态切换时不再触发，这正是承载投递的是逐窗格的 `pane.agent_status_changed` 订阅的原因。广播订阅仅为 herdr ≤0.8 保留——在那些版本里状态正是由它承载的。
 
-### Startup and reconnect behavior
+### 启动与重连行为
 
-On server start (or reconnect after socket disconnect):
+服务器启动时（或 socket 断连后重连时）：
 
-1. **Startup cleanup** -- cross-checks all DB terminal records against live herdr tabs. Removes ghost records left by prior server runs that exited uncleanly.
-2. **Reconnect reconcile** -- prunes stale pane subscriptions from the in-memory map and re-subscribes only to panes that are still alive.
-3. **Lifecycle events** -- subscribes to `pane.closed` and `workspace.closed` events for real-time cleanup when agents exit or sessions end.
+1. **启动清理**——把数据库中所有终端记录与实时 herdr 标签页交叉核对，删除上一次服务器非正常退出遗留的幽灵记录。
+2. **重连校准**——从内存映射中清除失效的窗格订阅，只对仍然存活的窗格重新订阅。
+3. **生命周期事件**——订阅 `pane.closed` 与 `workspace.closed` 事件，以便在智能体退出或会话结束时实时清理。
 
-The socket connection uses exponential backoff (1s to 30s) on disconnect.
+socket 连接在断连时使用指数退避（1 秒到 30 秒）。
 
-## Switching Back to tmux
+## 切回 tmux
 
-Remove `terminal` from `settings.json`, or set it explicitly:
+从 `settings.json` 中删除 `terminal`，或显式设置：
 
 ```json
 {
@@ -127,23 +124,23 @@ Remove `terminal` from `settings.json`, or set it explicitly:
 }
 ```
 
-Restart the museloop server. Existing herdr sessions are unaffected (they remain running in herdr). New sessions will be created in tmux.
+重启 museloop 服务器。已有的 herdr 会话不受影响（它们继续在 herdr 中运行）。新会话将改建在 tmux 中。
 
-## Troubleshooting
+## 故障排查
 
-### `museloop session list` shows no sessions after server restart
+### 服务器重启后 `museloop session list` 看不到任何会话
 
-Ghost DB records from a prior run were cleaned up. This is expected. Restart the server and check the log for:
+上一次运行遗留的幽灵数据库记录已被清理。这是预期行为。重启服务器，并查看日志中是否有：
 
 ```
 Startup DB cleanup: removed N ghost terminal(s)
 ```
 
-If sessions are genuinely running in herdr, they will be re-discovered on the next `museloop launch`.
+如果会话确实正在 herdr 中运行，它们会在下一次 `museloop launch` 时被重新发现。
 
-### Session visible in herdr but not in museloop
+### 在 herdr 中可见但在 museloop 中不可见
 
-The museloop server may be connected to the wrong herdr session. Verify `terminal.herdr_session` in `settings.json` matches the session herdr is running under:
+museloop 服务器可能连到了错误的 herdr 会话。确认 `settings.json` 中的 `terminal.herdr_session` 与 herdr 实际运行的会话一致：
 
 ```bash
 # Check which session herdr is using
@@ -151,12 +148,12 @@ herdr workspace list                        # default session
 herdr --session museloop workspace list          # named session
 ```
 
-### Socket connection errors in museloop logs
+### museloop 日志中出现 socket 连接错误
 
-herdr must be running before the museloop server starts. If you see socket errors:
+museloop 服务器启动前 herdr 必须已在运行。如果看到 socket 错误：
 
-1. Confirm herdr is running: `herdr --session museloop workspace list`
-2. If not running, start it: `herdr --session museloop`
-3. Restart the museloop server: `museloop-server`
+1. 确认 herdr 正在运行：`herdr --session museloop workspace list`
+2. 若未运行，启动它：`herdr --session museloop`
+3. 重启 museloop 服务器：`museloop-server`
 
-The default socket path is derived from the session name. If you use a non-default `herdr_session`, ensure herdr was started with the matching `--session` flag.
+默认 socket 路径由会话名推导得出。如果你使用非默认的 `herdr_session`，请确保启动 herdr 时带了匹配的 `--session` 标志。

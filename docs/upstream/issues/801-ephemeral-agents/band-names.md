@@ -1,75 +1,53 @@
-# Ephemeral-agent band names (1980-1990)
+# 临时 agent 的 band 名称（1980-1990）
 
-**Issue:** [#801](https://github.com/musey168/museloop/issues/801)
-**Related:** [design.md](design.md)
+> 本文为上游 issue 归档记录，仅供追溯参考；issue 编号与文件名保持原样。
 
-This list supplies the `<Band>` segment of the `<Band>-<purpose>-<hex4>` naming
-format defined in ADR-8 of [design.md](design.md). It records the shipped E1 list; the proposal in
-[section 9, Q6](design.md#9-proposed-decisions-awaiting-maintainer-confirmation)
-awaits maintainer confirmation. It does not assert maintainer approval.
+**Issue：** [#801](https://github.com/musey168/museloop/issues/801)
+**相关：** [design.md](design.md)
 
-## Selection rules
+本清单提供 [design.md](design.md) 中 ADR-8 定义的 `<Band>-<purpose>-<hex4>` 命名格式里 `<Band>` 这一段。它记录的是已发布的 E1 清单；[第 9 节 Q6](design.md#9-待批决策等待维护者确认) 中的提案尚待维护者确认。它并不主张维护者已经批准。
 
-1. **Era and fame.**
-   - It must be a rock **band**, not a solo artist.
-   - Any rock subgenre counts: hard rock, heavy metal, glam, new wave,
-     post-punk, alternative or college rock.
-   - The band must have a widely known album or hit single released
-     **1980-1990** inclusive.
-   - A band formed earlier qualifies if its best-known work falls in that
-     window (for example AC/DC, *Back in Black*, 1980).
-   - A band is included only if the release and its year are confident;
-     anything unsure was left out.
-2. **Normalization.**
-   - Drop a leading "The".
-   - Remove spaces, punctuation and diacritics, and CamelCase the words
-     (`AC/DC` becomes `ACDC`; `Guns N' Roses` becomes `GunsNRoses`;
-     `R.E.M.` becomes `REM`).
-   - Keep acronyms in capitals (`INXS` stays `INXS`).
-   - Spell out a leading number (`10,000 Maniacs` becomes
-     `TenThousandManiacs`).
-   - A band's own widely used short form may be used when the full name
-     exceeds 24 characters (Orchestral Manoeuvres in the Dark becomes
-     `OMD`).
-   - The result must match `^[A-Z][A-Za-z0-9]{1,23}$`.
-3. **Uniqueness.**
-   - Normalized names are unique case-insensitively.
-   - No normalized name equals, case-insensitively, a built-in museloop profile
-     name. Checked read-only against:
-     - `git ls-tree --name-only origin/main src/museloop/agent_store/` (run against a local clone of the
-       museloop repo)
-4. **Log-safety exclusions.**
-   - This is a curated judgment rule, not a semantic or malware denylist. It
-     excludes names whose prominent literal reading denotes violence, weapons,
-     disease, drugs or sexual content, or is readily confused with a security alert (for example Anthrax, Slayer,
-     Megadeth, Poison, Venom), because these names appear in logs, dashboards
-     and alerts, where they can alarm people or trip security tooling.
-   - Each exclusion is recorded in the Excluded table below with the rule it
-     broke.
+## 筛选规则
 
-### Rule 4: recorded exceptions
+1. **年代与知名度。**
+   - 必须是摇滚**乐队**，而不是独唱艺人。
+   - 任意摇滚子类型都算：硬摇滚、重金属、华丽摇滚、新浪潮、后朋克、另类摇滚或学院摇滚。
+   - 乐队必须有一张广为人知的专辑或一首热门单曲，发行年份在 **1980-1990（含）** 之间。
+   - 更早成立的乐队，如果其最知名的作品落在该窗口内，也符合条件（例如 AC/DC，*Back in Black*，1980）。
+   - 只有在发行物及其年份都很有把握时才收录；任何不确定的一律排除。
+2. **归一化。**
+   - 去掉开头的「The」。
+   - 去掉空格、标点和变音符号，并把单词转为 CamelCase（`AC/DC` 变成 `ACDC`；`Guns N' Roses` 变成 `GunsNRoses`；`R.E.M.` 变成 `REM`）。
+   - 首字母缩写保持全大写（`INXS` 仍是 `INXS`）。
+   - 把开头的数字拼写成单词（`10,000 Maniacs` 变成 `TenThousandManiacs`）。
+   - 当全名超过 24 个字符时，可以使用乐队广泛通用的简称（Orchestral Manoeuvres in the Dark 变成 `OMD`）。
+   - 结果必须匹配 `^[A-Z][A-Za-z0-9]{1,23}$`。
+3. **唯一性。**
+   - 归一化后的名称忽略大小写后互不相同。
+   - 归一化后的名称不得与 museloop 内置 profile 名重名（忽略大小写）。以只读方式核对：
+     - `git ls-tree --name-only origin/main src/museloop/agent_store/`（在 museloop 仓库的本地克隆上执行）
+4. **日志安全排除项。**
+   - 这是一条基于人工判断的规则，不是语义检测或恶意软件黑名单。它排除那些「显而易见的字面含义」指向暴力、武器、疾病、毒品或性内容，或者容易被误读为安全告警的名称（例如 Anthrax、Slayer、Megadeth、Poison、Venom），因为这些名称会出现在日志、看板和告警里，可能让人惊慌或触发安全工具。
+   - 每一项排除都记录在下方的「已排除」表中，并注明它触犯了哪条规则。
 
-The as-built 94-name table is retained to match E1. The following judgment calls
-are explicit exceptions to rule 4, proposed for maintainer confirmation. This
-rule does not promise that no name has any alarming association; changing the
-shipped list belongs in a separate data change with parity tests.
+### 规则 4：已记录的例外
 
-| Included name | Rationale for the recorded exception |
+已建成的 94 名称清单按 E1 原样保留。以下判断项是规则 4 的明确例外，提交维护者确认。该规则并不承诺所有名称都不带任何令人警觉的联想；要改动已发布的清单，属于另一次带对等测试的数据变更。
+
+| 收录名称 | 记录该例外的理由 |
 |---|---|
-| IronMaiden | Established band label despite the torture-device literal reading. |
-| Loverboy | Band label here; acknowledge sexual/trafficking associations rather than claim none. |
-| QuietRiot | Band label with a figurative disturbance term, rather than a direct violent action. |
-| Scorpions | Animal/band label; indirect weapon or security associations do not trigger a universal ban. |
-| Whitesnake | Band label; resemblance to named malware is acknowledged, not silently treated as safe. |
-| TenThousandManiacs | Band label with mental-health/violence adjacency, retained as an explicit exception. |
+| IronMaiden | 尽管字面上会读成刑具，但这已是确立的乐队名称。 |
+| Loverboy | 此处指乐队名称；承认其与性/人口贩卖的联想，而不是声称没有。 |
+| QuietRiot | 乐队名称，用的是比喻性的骚动意味，而不是直接的暴力行为。 |
+| Scorpions | 动物/乐队名称；间接的武器或安全联想不足以触发全面禁止。 |
+| Whitesnake | 乐队名称；承认其与已知恶意软件的相似，不悄悄当作安全。 |
+| TenThousandManiacs | 乐队名称，牵涉心理健康/暴力，作为明确例外保留。 |
 
-Excluded Slayer/Megadeth/W.A.S.P./Faster Pussycat/Soft Cell/Suicidal Tendencies
-remain the original curation choices. The difference is editorial judgment, not
-an objective classifier. These exceptions make that limitation reviewable.
+Slayer/Megadeth/W.A.S.P./Faster Pussycat/Soft Cell/Suicidal Tendencies 被排除，仍是最初的策展选择。差别在于编辑判断，而非客观分类器。这些例外正是为了让该局限可被审查。
 
-## Included (94 names)
+## 已收录（94 个名称）
 
-| # | Name (normalized) | Band as known | Defining release (year) |
+| # | 名称（归一化） | 通用乐队名 | 代表作（年份） |
 |---|-------------------|---------------|-------------------------|
 | 1 | ACDC | AC/DC | Back in Black (1980) |
 | 2 | GunsNRoses | Guns N' Roses | Appetite for Destruction (1987) |
@@ -166,81 +144,73 @@ an objective classifier. These exceptions make that limitation reviewable.
 | 93 | FireHouse | FireHouse | FireHouse (1990) |
 | 94 | OMD | Orchestral Manoeuvres in the Dark | Architecture & Morality (1981) |
 
-## Excluded
+## 已排除
 
-| Candidate | Rule broken / reason |
+| 候选名 | 触犯的规则 / 原因 |
 |---|---|
-| Anthrax | Log-safety: disease/bioweapon term |
-| Slayer | Log-safety: violence term |
-| Megadeth | Log-safety: violence/weapons term (mass death) |
-| Poison | Log-safety: drugs/toxin term |
-| Venom | Log-safety: drugs/toxin term |
-| W.A.S.P. | Log-safety: could read as a slur or insect-attack term in logs; the stylized punctuation also does not normalize cleanly |
-| Dead Kennedys | Log-safety: "Dead" plus a political-assassination reference reads as violence/alarming in logs |
-| Black Flag | Log-safety: carries anarchist/violent-symbolism connotations |
-| Faster Pussycat | Log-safety: sexual-content connotation in the name itself |
-| Gang of Four | Log-safety: politically loaded phrase associated with violent purges; alarming in logs/dashboards |
-| Suicidal Tendencies | Log-safety: self-harm term |
-| Butthole Surfers | Log-safety: sexual/vulgar content |
-| Soft Cell | Log-safety: defining album title ("Non-Stop Erotic Cabaret") is sexual-content-adjacent; excluded out of caution even though the band name itself is neutral |
-| L.A. Guns | Log-safety: the normalized form reads as weapons in logs/dashboards |
-| Joy Division | Log-safety: the name refers to a Nazi-era forced-prostitution unit |
-| Pat Benatar | Not a rock band (rule 1): solo artist |
-| Run-D.M.C. | Not a rock band (rule 1): hip hop |
-| Beastie Boys | Not a rock band (rule 1): hip hop |
-| UB40 | Not a rock band (rule 1): reggae |
-| Wham! | Not a rock band (rule 1): pop |
-| Bananarama | Not a rock band (rule 1): pop |
-| Kajagoogoo | Not a rock band (rule 1): pop |
-| Level 42 | Not a rock band (rule 1): jazz-funk/pop |
-| Led Zeppelin | Era/fame (rule 1): the listed album (*In Through the Out Door*) is from 1979, and the band's best-known work is 1970s |
-| The Who | Era/fame (rule 1): best-known work (*Who's Next*, *Tommy*) is 1960s-1970s |
-| The Rolling Stones | Era/fame (rule 1): best-known work spans the 1960s-1970s |
-| Black Sabbath | Era/fame (rule 1): best-known work (with Ozzy Osbourne, 1970-1978) is 1970s |
-| Thin Lizzy | Era/fame (rule 1): best-known work (*Jailbreak*, "The Boys Are Back in Town") is 1976 |
-| Blue Öyster Cult | Era/fame (rule 1): best-known work ("(Don't Fear) The Reaper") is 1976 |
-| Fleetwood Mac | Era/fame (rule 1): best-known work (*Rumours*) is 1977 |
-| Boston | Era/fame (rule 1): best-known work (*Boston*, "More Than a Feeling") is 1976 |
-| Ambrosia | Era/fame (rule 1): best-known work ("How Much I Feel", "Biggest Part of Me") is 1978-1980, and the band is not confidently famous enough in the 1980-1990 window specifically |
-| Chicago | Era/fame (rule 1): best-known work spans the 1970s (*Chicago* I-XI); withdrawn on a consistency pass, since it is the same "best-known work predates the window" pattern as Zeppelin/Sabbath/the Stones |
-| Bauhaus | Era/fame (rule 1): the band's most iconic and widely known song, "Bela Lugosi's Dead", is a 1979 single; not confident the 1980-1990 window is where its defining fame sits |
-| Cocteau Twins | Era/fame: not confident of a single widely known 1980-1990 hit/album meeting the fame bar with the same confidence as the included list |
-| Buzzcocks | Era/fame: defining work (*Singles Going Steady*) is 1979; not confident of a 1980-1990 defining release |
-| Wire | Era/fame: defining work (*Pink Flag*, *Chairs Missing*) is 1977-1978; not confident of a 1980-1990 defining release |
-| X-Ray Spex | Era/fame: defining work (*Germfree Adolescents*) is 1978; not confident of a 1980-1990 defining release |
-| UK (band) | Era/fame: defining work (*Danger Money*) is 1979; not confident of a 1980-1990 release, and "UK" alone is too short/ambiguous to normalize meaningfully |
-| Tubeway Army / Gary Numan | Era/fame: defining work (*Replicas*) is 1979, and Gary Numan is primarily a solo artist, not a band |
-| The Passions | Era/fame: not confident the listed release is widely known enough to meet the fame bar |
+| Anthrax | 日志安全：疾病/生物武器相关词 |
+| Slayer | 日志安全：暴力相关词 |
+| Megadeth | 日志安全：暴力/武器相关词（大规模死亡） |
+| Poison | 日志安全：毒品/毒物相关词 |
+| Venom | 日志安全：毒品/毒物相关词 |
+| W.A.S.P. | 日志安全：在日志里可能被读成侮辱性称谓或昆虫攻击用语；这种风格化标点也无法干净地归一化 |
+| Dead Kennedys | 日志安全：「Dead」加上政治暗杀指向，在日志里读起来是暴力/令人警觉的 |
+| Black Flag | 日志安全：带有无政府主义/暴力符号的联想 |
+| Faster Pussycat | 日志安全：名称本身带性内容联想 |
+| Gang of Four | 日志安全：这是与暴力清洗相关的政治敏感短语；在日志/看板里会令人警觉 |
+| Suicidal Tendencies | 日志安全：自残相关词 |
+| Butthole Surfers | 日志安全：性/粗俗内容 |
+| Soft Cell | 日志安全：代表作专辑名（"Non-Stop Erotic Cabaret"）与性内容相邻；出于谨慎而排除，尽管乐队名本身是中性的 |
+| L.A. Guns | 日志安全：归一化后的形式在日志/看板里会读成武器 |
+| Joy Division | 日志安全：名称指的是纳粹时期的强制卖淫部队 |
+| Pat Benatar | 不是摇滚乐队（规则 1）：独唱艺人 |
+| Run-D.M.C. | 不是摇滚乐队（规则 1）：嘻哈 |
+| Beastie Boys | 不是摇滚乐队（规则 1）：嘻哈 |
+| UB40 | 不是摇滚乐队（规则 1）：雷鬼 |
+| Wham! | 不是摇滚乐队（规则 1）：流行 |
+| Bananarama | 不是摇滚乐队（规则 1）：流行 |
+| Kajagoogoo | 不是摇滚乐队（规则 1）：流行 |
+| Level 42 | 不是摇滚乐队（规则 1）：爵士放克/流行 |
+| Led Zeppelin | 年代/知名度（规则 1）：所列专辑（*In Through the Out Door*）出自 1979 年，而乐队最知名的作品属于 1970 年代 |
+| The Who | 年代/知名度（规则 1）：最知名的作品（*Who's Next*、*Tommy*）属于 1960-1970 年代 |
+| The Rolling Stones | 年代/知名度（规则 1）：最知名的作品横跨 1960-1970 年代 |
+| Black Sabbath | 年代/知名度（规则 1）：最知名的作品（与 Ozzy Osbourne 合作，1970-1978）属于 1970 年代 |
+| Thin Lizzy | 年代/知名度（规则 1）：最知名的作品（*Jailbreak*、"The Boys Are Back in Town"）是 1976 年 |
+| Blue Öyster Cult | 年代/知名度（规则 1）：最知名的作品（"(Don't Fear) The Reaper"）是 1976 年 |
+| Fleetwood Mac | 年代/知名度（规则 1）：最知名的作品（*Rumours*）是 1977 年 |
+| Boston | 年代/知名度（规则 1）：最知名的作品（*Boston*、"More Than a Feeling"）是 1976 年 |
+| Ambrosia | 年代/知名度（规则 1）：最知名的作品（"How Much I Feel"、"Biggest Part of Me"）是 1978-1980 年，且该乐队在 1980-1990 这一窗口内并没有足够确定的知名度 |
+| Chicago | 年代/知名度（规则 1）：最知名的作品横跨 1970 年代（*Chicago* I-XI）；在一致性复核中撤下，因为它与 Zeppelin/Sabbath/the Stones 属于同一种「最知名作品早于窗口」的模式 |
+| Bauhaus | 年代/知名度（规则 1）：该乐队最具标志性、最广为人知的歌曲 "Bela Lugosi's Dead" 是 1979 年的单曲；无法确定其成名期落在 1980-1990 窗口内 |
+| Cocteau Twins | 年代/知名度：无法像收录清单那样有把握地确认有一张广为人知的 1980-1990 热门作品达到知名度门槛 |
+| Buzzcocks | 年代/知名度：代表作（*Singles Going Steady*）是 1979 年；无法确定有 1980-1990 的代表作 |
+| Wire | 年代/知名度：代表作（*Pink Flag*、*Chairs Missing*）是 1977-1978 年；无法确定有 1980-1990 的代表作 |
+| X-Ray Spex | 年代/知名度：代表作（*Germfree Adolescents*）是 1978 年；无法确定有 1980-1990 的代表作 |
+| UK (band) | 年代/知名度：代表作（*Danger Money*）是 1979 年；无法确定有 1980-1990 的发行物，而且单说「UK」太短/太含糊，难以有意义地归一化 |
+| Tubeway Army / Gary Numan | 年代/知名度：代表作（*Replicas*）是 1979 年，且 Gary Numan 主要是独唱艺人而非乐队 |
+| The Passions | 年代/知名度：无法确定所列发行物足够广为人知以达到知名度门槛 |
 
-## Validation
+## 校验
 
-The manual transcripts below are historical. The CI tests in
-`test/services/test_ephemeral_band_names.py` check that BAND_NAMES matches all
-94 included entries and does not clash with built-in profiles. Existing E1 tests
-cover count, case-insensitive uniqueness, reserved-name composition and
-collision retry. Full reserved composition already pins the band-segment regex.
+下面的手工记录属于历史存档。`test/services/test_ephemeral_band_names.py` 中的 CI 测试会检查 BAND_NAMES 与全部 94 个收录条目一致，且不与内置 profile 冲突。现有的 E1 测试覆盖了数量、忽略大小写的唯一性、保留名组成和冲突重试。完整的保留名组成检查已经固定了 band 段的正则。
 
-Commands run against the included table's normalized-name column (94 rows),
-from a scratch file under a single `mktemp -d` directory (removed after use).
+以下命令针对收录表的归一化名称列（94 行）执行，在单个 `mktemp -d` 目录下的临时文件中进行（用后删除）。
 
-**1. Every normalized name matches the regex** (count of non-matching names,
-must be 0):
+**1. 每个归一化名称都匹配正则**（不匹配的数量，必须为 0）：
 
 ```
 $ cut -f1 candidates.tsv | grep -Evc '^[A-Z][A-Za-z0-9]{1,23}$'
 0
 ```
 
-**2. No case-insensitive duplicates** (`sort -f | uniq -di` must print
-nothing):
+**2. 没有忽略大小写的重复**（`sort -f | uniq -di` 不应输出任何内容）：
 
 ```
 $ cut -f1 candidates.tsv | sort -f | uniq -di
 (no output)
 ```
 
-**3. No clash with built-in profile names** (checked case-insensitively against
-`src/museloop/agent_store/` ; no output means no clash):
+**3. 不与内置 profile 名冲突**（对 `src/museloop/agent_store/` 忽略大小写核对；无输出即无冲突）：
 
 ```
 $ git ls-tree --name-only origin/main src/museloop/agent_store/
@@ -252,12 +222,11 @@ $ for p in <every profile name above>; do grep -x "$p" band_lc.txt; done
 (no output — no clashes)
 ```
 
-**4. Final count of included names:**
+**4. 收录名称的最终数量：**
 
 ```
 $ wc -l < candidates.tsv
 94
 ```
 
-All four checks pass: 0 regex failures, 0 duplicates, 0 profile-name clashes,
-94 included names.
+四项检查全部通过：正则不匹配 0 个、重复 0 个、与 profile 名冲突 0 个、收录名称 94 个。

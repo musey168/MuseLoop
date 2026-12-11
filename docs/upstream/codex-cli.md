@@ -1,16 +1,19 @@
-# Codex CLI Provider
+# Codex CLI provider
 
-## Overview
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-The Codex CLI provider enables museloop to work with **Codex CLI** (OpenAI's coding agent) through your OpenAI API key, allowing you to orchestrate multiple Codex-based agents.
+## 概述
 
-## Quick Start
+Codex CLI provider 让 museloop 能通过你的 OpenAI API key 与 **Codex CLI**（OpenAI 的编程
+agent）协作，从而让你编排多个基于 Codex 的 agent。
 
-### Prerequisites
+## 快速开始
 
-1. **OpenAI API Key** or **ChatGPT Subscription**: Authentication for Codex CLI
-2. **Codex CLI**: Install the CLI tool via npm
-3. **tmux**: Required for terminal management
+### 前置条件
+
+1. **OpenAI API Key** 或 **ChatGPT 订阅**：Codex CLI 的鉴权方式
+2. **Codex CLI**：通过 npm 安装这个 CLI 工具
+3. **tmux**：终端管理所需
 
 ```bash
 # Install Codex CLI
@@ -22,16 +25,14 @@ export OPENAI_API_KEY=your-key-here
 codex login
 ```
 
-> **Security note.** If Codex is launched under museloop without credentials, the
-> startup handler leaves the first-run sign-in menu on screen for an operator to
-> complete (it cannot be answered automatically). That live sign-in pane — OAuth
-> device code or API-key paste — is attachable through the Web UI and the PTY
-> WebSocket like any other museloop terminal, so enable control-plane authentication
-> before launching Codex workers that will need to sign in interactively.
+> **安全提示。** 如果 Codex 在 museloop 下启动时没有凭据，启动处理程序会把首次运行的
+> 登录菜单留在屏幕上，等操作员去完成（它无法被自动应答）。那个活跃的登录面板 ——
+> OAuth 设备码或 API key 粘贴 —— 像其他任何 museloop 终端一样，可以通过 Web UI 和 PTY
+> WebSocket attach，所以在启动那些需要交互登录的 Codex worker 之前，先打开控制面鉴权。
 
-### Using Codex Provider with museloop
+### 在 museloop 中使用 Codex provider
 
-Create a terminal using the Codex provider:
+用 Codex provider 创建一个终端：
 
 ```bash
 # Start the museloop server in one terminal
@@ -41,116 +42,164 @@ museloop-server
 museloop launch --agents codex_developer --provider codex
 ```
 
-You can also create a session via HTTP API (query parameters):
+你也可以通过 HTTP API 创建会话（查询参数）：
 
 ```bash
 curl -X POST "http://localhost:9889/sessions?provider=codex&agent_profile=codex_developer"
 ```
 
-## Features
+## 功能
 
-### Status Detection
+### 状态检测
 
-The Codex provider automatically detects terminal states:
+Codex provider 会自动检测终端状态：
 
-- **IDLE**: Terminal is ready for input
-- **PROCESSING**: Codex is thinking or working
-- **WAITING_USER_ANSWER**: Waiting for user approval/confirmation
-- **COMPLETED**: Task finished with assistant response
-- **ERROR**: Error occurred during execution
+- **IDLE**：终端已准备好接收输入
+- **PROCESSING**：Codex 正在思考或干活
+- **WAITING_USER_ANSWER**：等待用户批准/确认
+- **COMPLETED**：任务完成并给出了助手回复
+- **ERROR**：执行过程中出错
 
-The provider supports two output formats for status detection:
+该 provider 支持两种用于状态检测的输出格式：
 
-- **Label style**: `You ...` / `assistant: ...` (synthetic/test format)
-- **Bullet style**: `› user message` / `• response` (real Codex interactive mode)
+- **标签风格**：`You ...` / `assistant: ...`（合成/测试格式）
+- **项目符号风格**：`› user message` / `• response`（真实的 Codex 交互模式）
 
-The `USER_PREFIX_PATTERN` uses `[^\S\n]` (horizontal whitespace only) to prevent matching across newline boundaries, correctly distinguishing `› ` (idle prompt) from `› text` (user input).
+`USER_PREFIX_PATTERN` 使用 `[^\S\n]`（仅水平空白）以避免跨换行边界匹配，从而正确区分
+`› `（空闲提示符）和 `› text`（用户输入）。
 
-**Completion footer (Codex 0.155 and later).** Codex streams the final answer with no spinner, so a frame of a streaming answer looks like a finished turn. From 0.155, Codex ends each successful turn with a dim footer under the final message: `Worked for 32s • 4:19 PM` (0.159 and later), `Worked for 1m 5s · done 4:19 PM` or `done 4:19 PM` (0.155), and a bare `4:19 PM` for short turns on 0.156 to 0.158. The footer always has the time. When `initialize()` reads such a release in the startup banner, and the bottom TUI rows match `TUI_FOOTER_PATTERN`, the rendered screen follows these rules:
+**完成页脚（Codex 0.155 及以后）。** Codex 流式输出最终答案时没有转圈动画，所以一个
+正在流式输出的答案画面看起来就像一轮已结束。从 0.155 开始，Codex 会在每轮成功结束时
+于最后一条消息下方加一个暗色页脚：`Worked for 32s • 4:19 PM`（0.159 及以后）、
+`Worked for 1m 5s · done 4:19 PM` 或 `done 4:19 PM`（0.155），以及 0.156 到 0.158
+上短轮次只有一个裸的 `4:19 PM`。页脚总会带时间。当 `initialize()` 在启动横幅里读到
+这样一个版本、且底部 TUI 行与 `TUI_FOOTER_PATTERN` 匹配时，渲染出的屏幕遵循以下规则：
 
-- A turn is COMPLETED when the last relevant row above the composer is the completion footer, under a reply or tool row. A complete `N background terminals running · /ps to view · /stop to close` notice may appear between that footer and the composer; museloop excludes it only when a recognized completion footer precedes it (allowing blank rows). An empty turn is also COMPLETED when museloop recorded the exact dispatched message, its full rendered echo is visible after a pre-dispatch screen capture, and a valid footer follows it with no response rows in between. Without that attribution, an empty-looking frame remains UNKNOWN. An error cell (`■ ...`) also ends a turn.
-- A content refusal also ends a turn once the composer is drawn below it; Codex draws no footer under it. The cell is `ⓘ This content can’t be shown` at column 0 with the title on the same row, and its body and links indented two spaces. It counts only as the last cell of the turn: a later `•`, `◦` or `└` row means the turn is still going, and a later `■` error cell ends it as usual. An indented copy, such as a reply quoting the notice, never ends a turn.
-- A new refusal can look exactly like an old one still on screen, so museloop reads the pane just before it sends a message. If no refusal was on screen then, a refusal now ends the turn, even with the echo scrolled off. If one was, a refusal ends the turn only under a fresh echo of the message: a turn whose echo scrolls off waits, and so does a retry of the same message while its earlier echo is on screen, because the two can't be told apart. Until that read is in, or if it failed or came back empty, a refusal doesn't end the turn at all. A turn that waits reads UNKNOWN and keeps its last status, usually PROCESSING until the turn times out. A pane that grows can bring an older echo of the message, or the heading of an old refusal, back into view, and these count too, as an older echo does for a completion footer.
-- After the Disabled notice (`Daybreak is currently off. …`) Codex usually opens a `Turn on Daybreak for your next request?` picker. Its hint is `enter select · esc back` by default, with keys from the user's keymap. While it is open the terminal is WAITING_USER_ANSWER, so museloop does not type a queued message into it. A frame read while Codex is still drawing the picker, with only its title or first option, does not end the turn. With one of the two keys unbound, Codex draws only half of the hint, and the open picker reads UNKNOWN instead, which keeps the last status.
-- A user message with rows under it and no footer or refusal is PROCESSING. A user message with nothing under it is UNKNOWN, which keeps the last status.
-- A frame without recognizable bottom TUI rows may be a redraw: UNKNOWN, unless a spinner, the completion footer or a refusal above the composer decides. The configurable status line can be absent; shortcut hints can still identify the TUI area.
-- A spinner above the footer of a finished turn is history (for example, a spinner line that a tool result quotes).
-- Extraction removes the footer row from the reply. For an attributed empty turn it returns `""`; manual input, incomplete echoes, stale screens, and ambiguous captures do not imply an empty answer. When a turn ends on a refusal, extraction returns only the refusal cell, stopping at a blank row, the next column-0 row or the composer. The provider-error classifier reads it as `content_filtered`, so a workflow step that gets a refusal fails as a provider error. Whether the `ⓘ` row is Codex's own is judged on a rendered pane read, since cursor moves in the raw stream hide the column. If that read fails, the step gets the refusal text as its answer, as before.
+- 当编辑器上方最后一个相关行是完成页脚（位于一条回复行或工具行之下）时，这一轮就是
+  COMPLETED。在该页脚与编辑器之间可能出现一条完整的
+  `N background terminals running · /ps to view · /stop to close` 通知；只有在它前面
+  有可识别的完成页脚时（允许有空行），museloop 才把它排除掉。当 museloop 记录了精确
+  的已派发消息、在派发前的屏幕抓取之后能看到它完整的渲染回显、且其后跟着一个有效页脚
+  而中间没有任何回复行时，一个空的轮次也算 COMPLETED。没有这种归属判定时，看起来
+  空空的画面仍然是 UNKNOWN。一个错误单元格（`■ ...`）同样会结束一轮。
+- 内容拒答同样会结束一轮，只要编辑器画在它下面；Codex 不在它下面画页脚。该单元格是
+  第 0 列的 `ⓘ This content can’t be shown`，标题在同一行，正文和链接缩进两格。它只
+  在是该轮最后一个单元格时才计数：后面出现 `•`、`◦` 或 `└` 行说明这一轮还在继续，
+  后面出现 `■` 错误单元格则照常结束这一轮。缩进的副本（比如引用了该通知的回复）永远
+  不会结束一轮。
+- 新的拒答可能和屏幕上还留着的一条旧拒答长得一模一样，所以 museloop 在发送消息之前
+  会读一次面板。如果那时屏幕上没有拒答，那么现在出现的拒答就结束这一轮，即使回显
+  已经滚出屏幕。如果当时有拒答，那么只有在这条消息有一次新的回显时，拒答才结束这一
+  轮：回显滚出屏幕的一轮会等待，同一条消息在前一次回显还在屏幕上时的重试也会等待，
+  因为这两者无法区分。在那次读取完成之前，或者读取失败或返回空时，拒答根本不结束
+  这一轮。一个正在等待的轮次读作 UNKNOWN 并保持它最后的状态，通常是 PROCESSING 直到
+  这一轮超时。面板变长可能让更早的一次消息回显、或一条旧拒答的标题重新进入视野，
+  这些也算数，就像更早的回显对完成页脚也算数一样。
+- 在 Disabled 通知（`Daybreak is currently off. …`）之后，Codex 通常会打开一个
+  `Turn on Daybreak for your next request?` 选择器。它的提示默认是
+  `enter select · esc back`，按键来自用户的键位映射。在它打开期间，终端是
+  WAITING_USER_ANSWER，所以 museloop 不会把排队的消息打进去。在 Codex 还在画这个
+  选择器时读到的画面（只有标题或第一个选项）不会结束这一轮。当两个按键中有一个未绑定
+  时，Codex 只画一半的提示，于是这个打开的选择器读作 UNKNOWN，从而保持最后的状态。
+- 一条下面有若干行、但既没有页脚也没有拒答的用户消息是 PROCESSING。一条下面什么都没有
+  的用户消息是 UNKNOWN，保持最后的状态。
+- 没有可识别的底部 TUI 行的画面可能是重绘：UNKNOWN，除非转圈动画、上方的完成页脚
+  或编辑器上方的拒答能作决定。可配置的状态行可能不存在；快捷键提示仍然可以标识出
+  TUI 区域。
+- 已结束轮次的页脚之上的转圈动画属于历史内容（例如，工具结果引用中的一行转圈）。
+- 提取会把页脚行从回复中去掉。对于有归属判定的空轮次，它返回 `""`；手动输入、不完整
+  的回显、过期的屏幕和有歧义的抓取都不代表空答案。当一轮以拒答结束时，提取只返回
+  拒答单元格，在空行、下一条第 0 列的行或编辑器处停下。provider 错误分类器把它读作
+  `content_filtered`，所以收到拒答的工作流步骤会以 provider 错误失败。`ⓘ` 行是否
+  由 Codex 自己画出的，是根据渲染后的面板读取来判断的，因为原始流里的光标移动会隐藏
+  列位置。如果那次读取失败，该步骤会像以前一样把拒答文本当成答案。
 
-The raw stream (`MUSELOOP_PYTE_STATUS=false`) keeps the older rules, because it keeps every redraw. A provider rebuilt after a museloop-server restart does not run `initialize()` and also keeps the older rules. The Daybreak picker reads WAITING_USER_ANSWER on both.
+原始流（`MUSELOOP_PYTE_STATUS=false`）保留旧的规则，因为它保留了每一次重绘。museloop-server
+重启之后重建的 provider 不会跑 `initialize()`，因此也保留旧的规则。Daybreak 选择器在
+两种情况下都读作 WAITING_USER_ANSWER。
 
-### Message Extraction
+### 消息提取
 
-The provider automatically extracts the last assistant response from terminal output using a two-phase approach:
+该 provider 用一种两阶段方法自动从终端输出里提取最后一条助手回复：
 
-1. **Primary**: Finds the last user message (`You ...` or `› text`) and extracts everything between it and the next empty idle prompt
-2. **Fallback**: Uses assistant markers (`assistant:` or `•`) when no user message is found
+1. **主路径**：找到最后一条用户消息（`You ...` 或 `› text`），提取它与下一个空闲提示符
+   之间的全部内容
+2. **兜底**：找不到用户消息时，使用助手标记（`assistant:` 或 `•`）
 
-This works for both the label format (`assistant: response`) and Codex's native bullet format (`• response with multiple bullets`).
+这对标签格式（`assistant: response`）和 Codex 原生的项目符号格式
+（`• response with multiple bullets`）都有效。
 
-## Configuration
+## 配置
 
-museloop's Codex provider launches `codex` with tmux-compatible flags and relies on your existing Codex CLI configuration/authentication.
+museloop 的 Codex provider 用兼容 tmux 的参数启动 `codex`，并依赖你已有的 Codex CLI
+配置/鉴权。
 
-- `--provider codex` selects the provider.
-- `--agents <name>` specifies the agent profile. When an agent profile with a `system_prompt` is provided, it is injected into Codex as `developer_instructions` via the `-c` config override flag.
-- Model/timeout/approval settings are configured in Codex CLI itself (outside of museloop).
+- `--provider codex` 选择该 provider。
+- `--agents <name>` 指定 agent profile。当提供带 `system_prompt` 的 agent profile 时，
+  它会通过 `-c` 配置覆盖参数以 `developer_instructions` 的形式注入 Codex。
+- 模型/超时/审批设置在 Codex CLI 自身里配置（在 museloop 之外）。
 
-### Agent Profile Integration
+### Agent Profile 集成
 
-When you launch with an agent profile (e.g., `--agents code_supervisor`), museloop:
+当你用 agent profile 启动时（例如 `--agents code_supervisor`），museloop 会：
 
-1. Loads the agent profile from the agent store (built-in or `~/.aws/museloop/agent_store/`)
-2. Extracts the `system_prompt` from the profile's Markdown content
-3. Passes it to Codex via `-c developer_instructions="<prompt>"`, which Codex injects as a developer role message
+1. 从 agent store（内置或 `~/.aws/museloop/agent_store/`）加载 agent profile
+2. 从 profile 的 Markdown 内容里提取 `system_prompt`
+3. 通过 `-c developer_instructions="<prompt>"` 传给 Codex，Codex 会把它作为一条
+   developer 角色的消息注入
 
-This enables Codex to operate with role-specific instructions (e.g., supervisor, developer, reviewer) just like other providers.
+这让 Codex 能像其他 provider 一样按角色执行（主管、开发者、评审员等）。
 
-### MCP Server Integration
+### MCP Server 集成
 
-If the agent profile includes `mcpServers`, museloop injects each MCP server into Codex via `-c mcp_servers.<name>.<field>=<value>` config overrides. This is per-session and does not modify the user's global `~/.codex/config.toml`.
+如果 agent profile 里包含 `mcpServers`，museloop 会通过
+`-c mcp_servers.<name>.<field>=<value>` 配置覆盖把每个 MCP server 注入 Codex。这是
+per-session 的，不会修改用户的全局 `~/.codex/config.toml`。
 
-For example, the `code_supervisor` profile includes the `museloop-mcp-server` which provides `handoff` and `send_message` tools. This allows the supervisor agent to delegate work to Developer and Reviewer agents through museloop's multi-agent orchestration.
+例如，`code_supervisor` profile 里包含 `museloop-mcp-server`，它提供 `handoff` 和
+`send_message` 工具。这让主管 agent 可以通过 museloop 的多 agent 编排把工作委派给
+Developer 和 Reviewer agent。
 
-museloop passes each server's environment as **one TOML inline table with quoted keys**
-(`-c mcp_servers.<name>.env={ "LOG.LEVEL" = "info" }`) rather than one override per key.
-Codex parses the value side of `-c key=value` as TOML, so any environment key an
-[agent plugin](agent-plugins.md) may legally declare is expressible there. The server
-*name* is different: it becomes a segment of the override's dotted **path**, so a name
-that is not a bare TOML key (`^[A-Za-z0-9_-]+$`) would nest the entry under the wrong
-table. An agent-plugin server with such a name is not delivered to Codex and is
-reported as `mcp.server_name_unsupported`; that agent plugin's other servers are unaffected.
+museloop 把每个 server 的环境变量作为**一张带引号键名的 TOML 内联表**传递
+（`-c mcp_servers.<name>.env={ "LOG.LEVEL" = "info" }`），而不是每个键一个覆盖项。
+Codex 会把 `-c key=value` 的值那一侧按 TOML 解析，所以 [agent plugin](agent-plugins.md)
+可能合法声明的任何环境变量键都能在那里表达。但 server 的*名字*不同：它会成为覆盖项
+点号**路径**的一段，所以一个不是裸 TOML 键（`^[A-Za-z0-9_-]+$`）的名字会让这条条目
+嵌套到错误的表下。带这种名字的 agent-plugin server 不会被投递给 Codex，并被报告为
+`mcp.server_name_unsupported`；该 agent plugin 的其他 server 不受影响。
 
-Codex uses `env_vars` to inherit named variables from the agent process. museloop
-includes `MUSELOOP_TERMINAL_ID` for each MCP entry. When a profile uses the exact
-command `museloop-mcp-server`, museloop also includes these worker variables.
+Codex 用 `env_vars` 从 agent 进程继承具名变量。museloop 为每个 MCP 条目都带上
+`MUSELOOP_TERMINAL_ID`。当 profile 使用精确命令 `museloop-mcp-server` 时，museloop
+还会带上这些 worker 变量：
 
-- Callback routing uses `MUSELOOP_CALLBACK_TERMINAL_ID` and `MUSELOOP_CALLBACK_URL`.
-- Elastic worker completion uses `MUSELOOP_ELASTIC_WORKER_ID`,
-  `MUSELOOP_ELASTIC_BROKER_URL`, and `MUSELOOP_ELASTIC_RELEASE_TOKEN`.
-- Shared memory and MCP requests use `MUSELOOP_MEMORY_API_URL`, `MUSELOOP_PROJECT_ID`,
-  and `MUSELOOP_MCP_REQUEST_TIMEOUT`.
+- 回调路由用 `MUSELOOP_CALLBACK_TERMINAL_ID` 和 `MUSELOOP_CALLBACK_URL`。
+- 弹性 worker 完成用 `MUSELOOP_ELASTIC_WORKER_ID`、`MUSELOOP_ELASTIC_BROKER_URL`
+  和 `MUSELOOP_ELASTIC_RELEASE_TOKEN`。
+- 共享记忆和 MCP 请求用 `MUSELOOP_MEMORY_API_URL`、`MUSELOOP_PROJECT_ID`
+  和 `MUSELOOP_MCP_REQUEST_TIMEOUT`。
 
-A `codexConfig` key at `mcp_servers`, at `mcp_servers.<name>`, or under that
-entry's path disables the automatic worker list for the entry. This includes
-timeouts such as `mcp_servers.<name>.tool_timeout_sec`. For these overrides or
-when launching the museloop server via an absolute path or `uvx`, list the required
-names in the profile entry's `env_vars`. Keep credential values in the worker
-environment.
+在 `mcp_servers`、`mcp_servers.<name>` 或该条目路径下出现的 `codexConfig` 键会禁用
+该条目的自动 worker 列表。这包括 `mcp_servers.<name>.tool_timeout_sec` 这类超时设置。
+对于这些覆盖项，或者当通过绝对路径或 `uvx` 启动 museloop server 时，要在 profile 条目的
+`env_vars` 里列出所需的变量名。凭据值要留在 worker 环境里。
 
-For the museloop server, museloop also sets `omit_tools_from=["deferred"]`. Codex defers MCP tools behind its `tool_search` tool, and a search for `assign handoff` can rank other museloop tools first; a supervisor then reports that `museloop-mcp-server` failed to start. With the setting, the museloop tools are in the initial tool list. The key exists from Codex 0.150.
+对于 museloop server，museloop 还会设置 `omit_tools_from=["deferred"]`。Codex 把 MCP
+工具藏在它的 `tool_search` 工具后面，而一次 `assign handoff` 搜索可能把其他 museloop
+工具排在前面；于是主管会报告 `museloop-mcp-server` 启动失败。有了这个设置，museloop
+的工具就在初始工具列表里。这个键从 Codex 0.150 起存在。
 
-museloop also sets `tool_timeout_sec=600.0` (10 minutes) for each MCP server to allow long-running operations like handoff. **Important**: The value must be a TOML float (`600.0`, not `600`) because Codex deserializes this field via `Option<f64>`. A TOML integer is silently rejected, falling back to the 60-second default.
+museloop 还为每个 MCP server 设置 `tool_timeout_sec=600.0`（10 分钟），以允许像 handoff
+这类长时间运行的操作。**重要**：该值必须是 TOML 浮点数（`600.0`，不是 `600`），因为
+Codex 通过 `Option<f64>` 反序列化这个字段。TOML 整数会被静默拒绝，回退到 60 秒的默认值。
 
-### Memory Injection
+### 记忆注入
 
-When museloop's memory system is enabled, interactive Codex terminals receive relevant
-memories through the provider start prompt. Orchestrated terminals receive them
-with their first museloop-delivered message. Neither route changes the project tree.
+当 museloop 的记忆系统启用时，交互式 Codex 终端会通过 provider 起始提示词收到相关的
+记忆。被编排的终端则在第一条由 museloop 投递的消息里收到它们。两条路径都不会改动项目
+目录树。
 
-The legacy project-file route is available only when
-`memory.injection.write_project_files=true`. In that mode, the built-in
-`codex_memory` event plugin writes a delimited block into `<cwd>/AGENTS.md`:
+旧式的项目文件路径只在 `memory.injection.write_project_files=true` 时可用。在该模式下，
+内置的 `codex_memory` 事件插件会往 `<cwd>/AGENTS.md` 里写一个带分隔标记的块：
 
 ```markdown
 <!-- museloop-memory:begin -->
@@ -162,46 +211,56 @@ The legacy project-file route is available only when
 <!-- museloop-memory:end -->
 ```
 
-Because `AGENTS.md` is a user-authored, repo-root file, the event plugin owns **only** the
-delimited block and replaces it in place on each run — any hand-written content around it
-is preserved (the same approach as the Claude Code `CLAUDE.md` event plugin, not Kiro's
-whole-file ownership). The event plugin is observer-only: it runs after the terminal is created,
-logs-and-skips on any error, and never crashes `museloop-server`. With memory disabled,
-it does not inspect, create, rewrite, or clean up memory files. See
-[memory.md](memory.md) for the full memory system.
+因为 `AGENTS.md` 是用户自己写的、位于仓库根目录的文件，事件插件**只**拥有那个带分隔
+标记的块，并在每次运行时原地替换它 —— 周围任何手写内容都会保留（与 Claude Code 的
+`CLAUDE.md` 事件插件同样的做法，而不是 Kiro 那种整文件归属）。事件插件是只观察的：它在
+终端创建之后运行，遇到任何错误就记日志并跳过，绝不会让 `museloop-server` 崩溃。记忆关闭
+时，它不会检查、创建、重写或清理记忆文件。完整的记忆系统见 [memory.md](memory.md)。
 
-### Launch Flags
+### 启动参数
 
-The Codex provider automatically adds these flags for tmux compatibility:
+Codex provider 会自动加上这些参数以兼容 tmux：
 
-- `--no-alt-screen`: Runs Codex in inline mode so output stays in normal scrollback, making `tmux capture-pane` reliable
-- `--disable shell_snapshot`: Prevents TTY input conflicts (SIGTTIN) caused by the shell_snapshot subprocess inheriting stdin in tmux
+- `--no-alt-screen`：让 Codex 以 inline 模式运行，输出留在普通回滚缓冲里，使
+  `tmux capture-pane` 可靠
+- `--disable shell_snapshot`：避免 tmux 中 shell_snapshot 子进程继承 stdin 造成的 TTY
+  输入冲突（SIGTTIN）
 
-By default, museloop also passes `--yolo` (alias for `--dangerously-bypass-approvals-and-sandbox`) because museloop agents run in non-interactive tmux sessions where approval prompts block handoff/assign flows. Profiles can opt out via `codexProfile`; see [Custom Codex Profile](#custom-codex-profile). Any unrestricted allowed-tools configuration (`allowedTools: ["*"]`, `--allowed-tools '*'`, or `museloop launch --yolo`) forces `--yolo` regardless of the profile setting.
+默认情况下，museloop 还会传 `--yolo`（`--dangerously-bypass-approvals-and-sandbox` 的
+别名），因为 museloop 的 agent 跑在非交互式 tmux 会话里，审批提示会阻塞 handoff/assign
+流程。profile 可以通过 `codexProfile` 选择不用它；见
+[自定义 Codex Profile](#自定义-codex-profile)。任何不受限的 allowed-tools 配置
+（`allowedTools: ["*"]`、`--allowed-tools '*'` 或 `museloop launch --yolo`）都会不管
+profile 设置如何，强制加上 `--yolo`。
 
-> **`--yolo` makes your Codex sandbox settings inert — do not rely on them as containment.**
-> Because `--yolo` bypasses the sandbox entirely, nothing in your `~/.codex/config.toml`
-> `[sandbox_*]` tables applies to a default museloop worker. That includes
-> `[sandbox_workspace_write].network_access = false`: setting it does not stop a worker reaching
-> the network, and it does not restrict Codex's built-in backend web tool, which runs server-side
-> rather than as a sandboxed shell command (reported in
-> [#707](https://github.com/musey168/museloop/issues/707)). A worker that reads
-> untrusted web content can carry prompt-injected instructions into the working tree with no
-> human in the loop.
+> **`--yolo` 会让你的 Codex 沙箱设置失效 —— 不要把它们当作约束手段来依赖。**
+> 因为 `--yolo` 完全绕过了沙箱，你 `~/.codex/config.toml` 里 `[sandbox_*]` 表中的任何
+> 设置对默认的 museloop worker 都不适用。这包括
+> `[sandbox_workspace_write].network_access = false`：设置它并不能阻止 worker 访问网络，
+> 也不能限制 Codex 内置的 web 后端工具 —— 那个工具跑在服务端，而不是作为一个受沙箱
+> 约束的 shell 命令运行（见 [#707](https://github.com/musey168/museloop/issues/707)）。
+> 一个读取不可信网页内容的 worker，可以在没有任何人参与的情况下把被注入的指令带进工作
+> 目录树。
 >
-> To actually contain a Codex worker:
+> 要真正约束住一个 Codex worker：
 >
-> - **`codexProfile`** drops `--yolo`, so your named `$CODEX_HOME/<name>.config.toml` governs
->   sandbox and approvals. Note that `allowedTools: ["*"]` overrides it and forces `--yolo`; museloop
->   logs a warning when that happens, so the discard is not silent.
-> - **`use_worktree=true`** puts writes in a throwaway git worktree behind review instead of the
->   live tree. That bounds the damage; it does not stop the network access.
+> - **`codexProfile`** 去掉 `--yolo`，这样你具名的 `$CODEX_HOME/<name>.config.toml`
+>   就来管沙箱和审批。注意 `allowedTools: ["*"]` 会覆盖它并强制 `--yolo`；发生这种情况时
+>   museloop 会记一条警告，所以这个丢弃不是无声的。
+> - **`use_worktree=true`** 把写入放进一个待评审的一次性 git worktree，而不是实时工作树。
+>   这限制了破坏范围；但它不能阻止网络访问。
 
-### Custom Codex Profile
+### 自定义 Codex Profile
 
-The `codexProfile` field on an agent profile names a profile config file, `$CODEX_HOME/<name>.config.toml` (`~/.codex/<name>.config.toml` by default). When set, museloop drops `--yolo` and passes `--profile <name>` instead; codex layers that file on top of your base `~/.codex/config.toml`, letting the named profile govern sandbox and approval behavior. Unrestricted allowed tools (`allowedTools: ["*"]`, `--allowed-tools '*'`, or `museloop launch --yolo`) override this field and always force `--yolo`.
+agent profile 上的 `codexProfile` 字段指定一个 profile 配置文件，
+`$CODEX_HOME/<name>.config.toml`（默认是 `~/.codex/<name>.config.toml`）。设置它时，
+museloop 会去掉 `--yolo`，改为传 `--profile <name>`；codex 会把该文件叠加在你的基础
+`~/.codex/config.toml` 之上，让具名 profile 来管沙箱和审批行为。不受限的 allowed tools
+（`allowedTools: ["*"]`、`--allowed-tools '*'` 或 `museloop launch --yolo`）会覆盖这个字段，
+并总是强制 `--yolo`。
 
-**Do not use a `[profiles.<name>]` table in `~/.codex/config.toml`.** That was the older layout and codex now rejects it outright: with such a table present, `codex --profile <name>` exits immediately with
+**不要在 `~/.codex/config.toml` 里使用 `[profiles.<name>]` 表。** 那是旧的布局方式，
+codex 现在会直接拒绝：存在这样的表时，`codex --profile <name>` 会立即退出并报：
 
 ```
 Error: --profile `<name>` cannot be used while ~/.codex/config.toml contains legacy
@@ -209,17 +268,29 @@ Error: --profile `<name>` cannot be used while ~/.codex/config.toml contains leg
 ~/.codex/<name>.config.toml and remove the legacy profile selector/table.
 ```
 
-Verified on codex-cli 0.162.1. Each profile gets its own file; the keys go at the top level of that file, not under a `[profiles.*]` header. Note also that if `<name>.config.toml` does not exist, codex starts anyway and layers nothing — so a typo in `codexProfile` yields a worker running under your *base* config rather than the sandbox you intended. Check the file name matches.
+已在 codex-cli 0.162.1 上验证。每个 profile 有自己的文件；键放在该文件的顶层，而不是
+某个 `[profiles.*]` 标题下。另外注意，如果 `<name>.config.toml` 不存在，codex 照样会
+启动并且什么都不叠加 —— 于是 `codexProfile` 里的一个拼写错误会得到一个运行在你*基础*
+配置下、而非你本意沙箱下的 worker。请核对文件名是否匹配。
 
-**Important — non-interactive only**: museloop's status detector cannot interact with Codex's current boxed approval UI (`Command Approval Required / [a] Accept / [d] Decline`). Any `codexProfile` you reference MUST resolve to a non-interactive permission tier, or museloop sessions will time out waiting for input that nothing can deliver. Safe shapes:
+**重要 —— 仅限非交互式**：museloop 的状态检测器无法与 Codex 当前的框式审批 UI 交互
+（`Command Approval Required / [a] Accept / [d] Decline`）。你引用的任何 `codexProfile`
+都**必须**解析到一个非交互式的权限层级，否则 museloop 会话会一直等输入而等到超时。
+安全的形态：
 
-- **Read-only / audit agents**: `approval_policy = "never"` + `sandbox_mode = "read-only"` — write/network/escape attempts fail closed and return errors to the model.
-- **Write-permitted agents**: `approval_policy = "never"` + `sandbox_mode = "workspace-write"` — writes inside the workspace proceed; sandbox escapes fail closed.
-- **Smart Approvals (classifier-gated)**: `approval_policy = "on-request"` + `sandbox_mode = "workspace-write"` + `approvals_reviewer = "auto_review"` — the auto-review classifier decides escalations; denials fail closed without prompting.
+- **只读 / 审计 agent**：`approval_policy = "never"` + `sandbox_mode = "read-only"` ——
+  写入/网络/逃逸尝试都会 fail closed，并把错误返回给模型。
+- **允许写入的 agent**：`approval_policy = "never"` + `sandbox_mode = "workspace-write"` ——
+  工作区内的写入可以进行；沙箱逃逸会 fail closed。
+- **智能审批（分类器把关）**：`approval_policy = "on-request"` +
+  `sandbox_mode = "workspace-write"` + `approvals_reviewer = "auto_review"` ——
+  由自动评审分类器决定哪些要升级；拒绝时 fail closed 且不提示用户。
 
-Avoid `approval_policy = "untrusted"` or `approval_policy = "on-request"` without `approvals_reviewer = "auto_review"` — those tiers prompt the user, which museloop cannot answer.
+避免使用 `approval_policy = "untrusted"`，或在没有 `approvals_reviewer = "auto_review"`
+的情况下使用 `approval_policy = "on-request"` —— 这些层级会提示用户，而 museloop 无法
+应答。
 
-Example — a reviewer that runs under Codex's read-only sandbox:
+示例 —— 一个跑在 Codex 只读沙箱下的评审员：
 
 ```markdown
 ---
@@ -233,25 +304,33 @@ codexProfile: museloop_reviewer
 You review code for quality and correctness.
 ```
 
-Matching `~/.codex/museloop_reviewer.config.toml` (a file of its own, named after the profile — not a
-section inside `~/.codex/config.toml`):
+配套的 `~/.codex/museloop_reviewer.config.toml`（一个独立文件，以 profile 命名 ——
+不是 `~/.codex/config.toml` 里的一个段落）：
 
 ```toml
 sandbox_mode = "read-only"
 approval_policy = "never"
 ```
 
-### Inline Codex Config Overrides
+### 内联 Codex 配置覆盖
 
-The `codexConfig` field on an agent profile is a map of Codex config overrides that museloop passes as `-c key=value` flags at launch — the same mechanism used for `developer_instructions` and `mcpServers`. It lets a profile set per-agent Codex knobs (reasoning effort, service tier, fast mode, model, …) **without editing the global `~/.codex/config.toml` or maintaining named profile files**.
+agent profile 上的 `codexConfig` 字段是一组 Codex 配置覆盖，museloop 在启动时以
+`-c key=value` 参数传入 —— 与 `developer_instructions` 和 `mcpServers` 用的是同一套机制。
+它让 profile 可以设置按 agent 生效的 Codex 开关（推理强度、服务层级、快速模式、模型等），
+**无需编辑全局 `~/.codex/config.toml`，也无需维护具名 profile 文件**。
 
-- **Keys** may be dotted paths into Codex's config schema (e.g. `model_reasoning_effort`, `service_tier`, `features.fast_mode`).
-- **Values** are serialized to TOML scalars: strings are quoted, booleans and numbers are emitted bare. So `model_reasoning_effort: "xhigh"` becomes `-c model_reasoning_effort="xhigh"` and `features.fast_mode: true` becomes `-c features.fast_mode=true`.
-- Overrides are applied in **both** the default `--yolo` path and the `--profile <codexProfile>` path, so effort/fast-mode knobs work whether or not a named profile governs sandbox/approvals.
-- `codexConfig` **composes** with `codexProfile`. Because Codex applies CLI `-c` overrides last, a key set in both wins from `codexConfig`.
-- Scope is per-session: nothing is written to the user's global `~/.codex/config.toml`.
+- **键**可以是通向 Codex 配置 schema 的点号路径（例如 `model_reasoning_effort`、
+  `service_tier`、`features.fast_mode`）。
+- **值**会被序列化成 TOML 标量：字符串加引号，布尔和数字裸写。所以
+  `model_reasoning_effort: "xhigh"` 变成 `-c model_reasoning_effort="xhigh"`，
+  `features.fast_mode: true` 变成 `-c features.fast_mode=true`。
+- 覆盖项在默认的 `--yolo` 路径和 `--profile <codexProfile>` 路径上**都**生效，所以不管
+  有没有具名 profile 管沙箱/审批，推理强度/快速模式这些开关都可用。
+- `codexConfig` 与 `codexProfile` 是**组合**关系。因为 Codex 最后才应用 CLI 的 `-c`
+  覆盖，两边都设了的键由 `codexConfig` 胜出。
+- 作用域是 per-session：不会往用户的全局 `~/.codex/config.toml` 写任何东西。
 
-Example — a developer agent pinned to high reasoning effort and fast mode:
+示例 —— 一个被固定到高推理强度和快速模式的开发者 agent：
 
 ```markdown
 ---
@@ -268,25 +347,26 @@ codexConfig:
 You implement backend changes from a task spec.
 ```
 
-This launches Codex as `codex --yolo … -c model_reasoning_effort="xhigh" -c service_tier="fast" -c features.fast_mode=true`, applying the effort and fast-mode settings to that agent only.
+这会以 `codex --yolo … -c model_reasoning_effort="xhigh" -c service_tier="fast" -c features.fast_mode=true`
+启动 Codex，把推理强度和快速模式设置只作用于那个 agent。
 
-## Workflows
+## 工作流
 
-### 1. Interactive single-agent task
+### 1. 交互式单 agent 任务
 
 ```bash
 museloop launch --agents codex_developer --provider codex
 ```
 
-In the tmux window, type your prompt at the Codex prompt.
+在 tmux 窗口里，于 Codex 提示符处输入你的提示词。
 
-To get the museloop terminal id (useful for API automation / MCP), run:
+要拿到 museloop 的终端 id（对 API 自动化 / MCP 有用），运行：
 
 ```bash
 echo "$MUSELOOP_TERMINAL_ID"
 ```
 
-### 2. Automate send/get-output via HTTP API
+### 2. 通过 HTTP API 自动化 send/get-output
 
 ```bash
 python3 - <<'PY'
@@ -317,16 +397,16 @@ print(resp.json()["output"])
 PY
 ```
 
-## Authentication
+## 鉴权
 
-### OpenAI API Key Setup
+### OpenAI API Key 配置
 
-1. **Install Codex CLI**:
+1. **安装 Codex CLI**：
    ```bash
    npm install -g @openai/codex
    ```
 
-2. **Authenticate** (choose one):
+2. **完成鉴权**（二选一）：
    ```bash
    # Option 1: Set environment variable
    export OPENAI_API_KEY=your-key-here
@@ -335,16 +415,16 @@ PY
    codex login
    ```
 
-3. **Verify Installation**:
+3. **验证安装**：
    ```bash
    codex --version
    ```
 
-## Troubleshooting
+## 故障排查
 
-### Common Issues
+### 常见问题
 
-1. **Authentication Failed**:
+1. **鉴权失败**：
    ```bash
    # Re-authenticate
    codex logout
@@ -353,75 +433,95 @@ PY
    export OPENAI_API_KEY=your-key-here
    ```
 
-2. **Timeout / Hanging Tasks**:
-   - Confirm `codex` works in a regular shell (`codex`, then exit)
-   - Attach to the tmux session and check whether Codex is waiting for input/approval
-   - Verify your OpenAI API key or ChatGPT subscription and network connectivity
+2. **超时 / 任务挂起**：
+   - 确认 `codex` 在普通 shell 里能正常工作（跑 `codex`，然后退出）
+   - attach 到 tmux 会话，检查 Codex 是否在等待输入/审批
+   - 检查你的 OpenAI API key 或 ChatGPT 订阅，以及网络连通性
 
-3. **Status Detection Problems**:
-   - Check terminal history for unexpected prompts
-   - Verify Codex CLI version compatibility
-   - Review custom prompt patterns
+3. **状态检测问题**：
+   - 检查终端历史里有没有意料之外的提示
+   - 确认 Codex CLI 版本兼容性
+   - 复核自定义提示词模式
 
-## Implementation Notes
+## 实现说明
 
-- Command building is handled by `CodexProvider._build_codex_command()` which constructs the launch command with flags and optional `developer_instructions`.
-- A warm-up `echo ready` command is sent before launching Codex to prevent immediate exit in fresh tmux sessions.
-- Workspace trust prompts are auto-accepted by `CodexProvider._handle_trust_prompt()` during initialization.
-- Status detection uses a bottom-N-lines approach (`IDLE_PROMPT_TAIL_LINES = 5`) to check the last few lines for the idle prompt, since `--no-alt-screen` mode keeps history in scrollback.
-- `ASSISTANT_PREFIX_PATTERN` matches both `assistant:` (label style) and `•` (Codex bullet style) for detecting assistant responses after user messages.
-- `USER_PREFIX_PATTERN` matches both `You` (label style) and `› text` (Codex interactive prompt), using `[^\S\n]` to prevent crossing newline boundaries.
-- `IDLE_PROMPT_STRICT_PATTERN` matches only empty prompt lines (`› ` or `❯ ` without trailing text) for extraction boundary detection.
-- Output mode `last` uses `CodexProvider.extract_last_message_from_script()`, which extracts text between the last user message and the next idle prompt.
-- Exiting a Codex terminal uses `/exit` (`POST /terminals/{terminal_id}/exit`).
-- **Exit check**: when the pane's command is again the shell that ran before Codex, the status is ERROR, so that the inbox does not type into the shell. The lookup costs about 0.1 s of tmux calls, so a ready verdict (IDLE or COMPLETED) reads it every time, and other verdicts read it at most every 2 s (`EXIT_CHECK_INTERVAL_S`).
-- **Handoff message context**: `_handoff_impl()` prepends a `[museloop Handoff]` prefix to the task message so the worker agent knows this is a blocking handoff. Without this, Codex agents proactively try to use `send_message` to notify the supervisor, which fails because the worker doesn't have the supervisor's terminal ID. The prefix tells the agent to simply output results and finish — the orchestrator captures the response automatically.
-- **TUI footer handling** (`--no-alt-screen` mode): The composer and bottom TUI rows are distinct from the completion footer above the composer. Older formats include `› [suggestion hint]` + `? for shortcuts` + `N% context left` (v0.110 and earlier) and `› [suggestion hint]` + `model · N% left · path` (v0.111+, PR #13202). In 0.169 the composer is followed by a status line and then shortcut hints; the configurable status line can be absent. `TUI_FOOTER_PATTERN` recognizes known bottom rows, and `_compute_tui_footer_cutoff()` uses them to exclude TUI chrome from user-message matching in `get_status()` and `extract_last_message_from_script()`. This is a visual heuristic: reply text imitating a completion footer and background-terminal notice can be mistaken for chrome. A truncated notice is not recognized and can leave a completed turn appearing PROCESSING; narrow or resized views can also hide identifying rows.
-- **Bordered idle composer (Codex 0.174.0)**: Codex can draw horizontal borders
-  around the idle input area. museloop recognizes this layout when:
-  - The upper and lower borders match after surrounding whitespace is stripped.
-  - Each border contains at least three `─` characters.
-  - The enclosed row contains a known idle placeholder.
+- 命令构造由 `CodexProvider._build_codex_command()` 负责，它用相应参数和可选的
+  `developer_instructions` 构造启动命令。
+- 在启动 Codex 之前会先发一条 `echo ready` 预热命令，避免在全新的 tmux 会话里立刻退出。
+- 工作区信任提示在初始化期间由 `CodexProvider._handle_trust_prompt()` 自动接受。
+- 状态检测采用取底部 N 行的方式（`IDLE_PROMPT_TAIL_LINES = 5`）来检查最后几行里的空闲
+  提示符，因为 `--no-alt-screen` 模式会把历史保留在回滚缓冲里。
+- `ASSISTANT_PREFIX_PATTERN` 同时匹配 `assistant:`（标签风格）和 `•`（Codex 项目符号
+  风格），用来在用户消息之后检测助手回复。
+- `USER_PREFIX_PATTERN` 同时匹配 `You`（标签风格）和 `› text`（Codex 交互提示符），并用
+  `[^\S\n]` 避免跨越换行边界。
+- `IDLE_PROMPT_STRICT_PATTERN` 只匹配空的提示符行（`› ` 或 `❯ ` 且后面没有文本），用于
+  检测提取边界。
+- 输出模式 `last` 使用 `CodexProvider.extract_last_message_from_script()`，它提取最后一条
+  用户消息与下一个空闲提示符之间的文本。
+- 退出 Codex 终端使用 `/exit`（`POST /terminals/{terminal_id}/exit`）。
+- **退出检查**：当面板里的命令又变回运行 Codex 之前那个 shell 时，状态为 ERROR，这样收件箱
+  就不会把内容打进 shell 里。这次查询大约花 0.1 秒的 tmux 调用，所以「已就绪」的判定
+  （IDLE 或 COMPLETED）每次都会读它，其他判定最多每 2 秒读一次
+  （`EXIT_CHECK_INTERVAL_S`）。
+- **handoff 消息上下文**：`_handoff_impl()` 会在任务消息前面加上 `[museloop Handoff]`
+  前缀，好让 worker agent 知道这是一次阻塞式 handoff。否则 Codex agent 会主动尝试用
+  `send_message` 通知主管，而这会失败，因为 worker 没有主管的终端 id。这个前缀告诉
+  agent 只需输出结果然后结束 —— 编排器会自动捕获回复。
+- **TUI 页脚处理**（`--no-alt-screen` 模式）：编辑器和底部 TUI 行与编辑器上方的完成页脚
+  是不同的东西。较旧的格式包括 `› [suggestion hint]` + `? for shortcuts` +
+  `N% context left`（v0.110 及更早）和 `› [suggestion hint]` + `model · N% left · path`
+  （v0.111+，PR #13202）。在 0.169 里编辑器之后是状态行，再之后是快捷键提示；可配置的
+  状态行可能不存在。`TUI_FOOTER_PATTERN` 识别已知的底部行，`_compute_tui_footer_cutoff()`
+  用它们在 `get_status()` 和 `extract_last_message_from_script()` 里把 TUI 装饰排除在
+  用户消息匹配之外。这是一个视觉启发式：模仿完成页脚和后台终端通知的回复文本可能被误判
+  成装饰。被截断的通知无法被识别，会让一个已完成的轮次看起来仍是 PROCESSING；变窄或
+  被调整大小的视图也可能隐藏掉那些标识行。
+- **带边框的空闲编辑器（Codex 0.174.0）**：Codex 可以在空闲输入区周围画水平边框。
+  museloop 在以下情况下识别这种布局：
+  - 上下边框在去掉周围空白后彼此匹配。
+  - 每条边框至少含三个 `─` 字符。
+  - 被围起来的那一行含有一个已知的空闲占位符。
 
-  Blank rows may separate the lower border from the status bar. Detection also
-  handles a status line without a working-directory path and a bordered composer
-  with no visible status bar. A recognized composer is not sufficient on its own
-  to establish completion; the existing turn-completion checks still apply.
+  下边框与状态栏之间可以有若干空行。检测也能处理没有工作目录路径的状态行，以及没有可见
+  状态栏的带边框编辑器。一个被识别的编辑器本身并不足以判定完成；既有的轮次完成检查
+  依然适用。
 
-  A background-terminal notice immediately preceding the composer is excluded
-  when a completion footer precedes the notice. Trailing blank viewport rows
-  are ignored when locating the footer for response extraction.
+  当完成页脚位于通知之前时，紧贴编辑器之前的后台终端通知会被排除。在为响应提取定位
+  页脚时，末尾的空视口行会被忽略。
 
-  This remains a visual heuristic. Transcript text can imitate the same layout.
-  Unknown placeholders, malformed borders and typed drafts are not recognized
-  as bordered idle composers. A pre-existing response-attribution limitation
-  may also include quoted worker responses in extracted output.
+  这仍然是一个视觉启发式。转录文本可能模仿出同样的布局。未知占位符、格式错误的边框
+  和已键入的草稿都不会被识别为带边框的空闲编辑器。既有的响应归属限制也可能把引用的
+  worker 响应一并放进提取出的输出里。
 
-  The completion-footer tests cover a sanitized Codex 0.174.0 capture and
-  synthetic layout variants. These tests do not establish live inbox-delivery
-  behavior.
-- **TUI progress spinner**: During processing, Codex shows `• [text] (Ns • esc to interrupt)` inline. The `•` would falsely match `ASSISTANT_PREFIX_PATTERN`, and the TUI `›` hint would match idle prompt — triggering false COMPLETED. `TUI_PROGRESS_PATTERN` detects the spinner and returns PROCESSING before the COMPLETED check. codex-cli 0.153.x alternates the leading glyph between `•` and `◦` as the spinner animates, so the pattern accepts either; a frame that lands on the hollow glyph used to read IDLE.
+  完成页脚的测试覆盖了一份脱敏的 Codex 0.174.0 抓取和合成的布局变体。这些测试并不
+  确立实时的收件箱投递行为。
+- **TUI 进度转圈**：处理过程中，Codex 会内联显示 `• [text] (Ns • esc to interrupt)`。
+  这个 `•` 会误匹配 `ASSISTANT_PREFIX_PATTERN`，而 TUI 的 `›` 提示会匹配空闲提示符 ——
+  于是触发假的 COMPLETED。`TUI_PROGRESS_PATTERN` 会检测这个转圈，在 COMPLETED 检查
+  之前就返回 PROCESSING。codex-cli 0.153.x 在转圈动画期间会在 `•` 和 `◦` 之间交替，
+  所以该模式两者都接受；以前落在空心字形上的画面会被读作 IDLE。
 
-### Status Values
+### 状态值
 
-- `TerminalStatus.IDLE`: Ready for input
-- `TerminalStatus.PROCESSING`: Working on task
-- `TerminalStatus.WAITING_USER_ANSWER`: Waiting for user input
-- `TerminalStatus.COMPLETED`: Task finished
-- `TerminalStatus.ERROR`: Error occurred
+- `TerminalStatus.IDLE`：已准备好接收输入
+- `TerminalStatus.PROCESSING`：正在处理任务
+- `TerminalStatus.WAITING_USER_ANSWER`：等待用户输入
+- `TerminalStatus.COMPLETED`：任务完成
+- `TerminalStatus.ERROR`：出错
 
-## Best Practices
+## 最佳实践
 
-### 1. Agent Naming
+### 1. Agent 命名
 
-Use descriptive names for Codex agents:
-- `codex-frontend-dev` - Frontend development
-- `codex-security-reviewer` - Security code review
-- `codex-api-designer` - API design and documentation
+给 Codex agent 起描述性的名字：
+- `codex-frontend-dev` —— 前端开发
+- `codex-security-reviewer` —— 安全代码评审
+- `codex-api-designer` —— API 设计与文档
 
-### 2. Task Breakdown
+### 2. 任务拆解
 
-Break complex tasks into smaller, focused prompts:
+把复杂任务拆成更小、更聚焦的提示词：
 ```python
 # Instead of:
 "Build a complete web application"
@@ -433,11 +533,11 @@ Break complex tasks into smaller, focused prompts:
 "Write tests for the authentication flow"
 ```
 
-## End-to-End Testing
+## 端到端测试
 
-The E2E test suite validates handoff, assign, and send_message flows against real CLI providers.
+E2E 测试套件针对真实 CLI provider 验证 handoff、assign 和 send_message 流程。
 
-### Test Structure
+### 测试结构
 
 ```
 test/e2e/
@@ -448,19 +548,19 @@ test/e2e/
 └── test_supervisor_orchestration.py   # Supervisor→worker delegation tests — 10 tests (2 per provider)
 ```
 
-### Prerequisites
+### 前置条件
 
-- Running museloop server: `uv run museloop-server`
-- Authenticated CLI tools: `codex`, `claude`, `kiro-cli`
-- tmux installed
-- Agent profiles installed: `analysis_supervisor`, `data_analyst`, `report_generator`
+- 运行中的 museloop server：`uv run museloop-server`
+- 已完成鉴权的 CLI 工具：`codex`、`claude`、`kiro-cli`
+- 已安装 tmux
+- 已安装的 agent profile：`analysis_supervisor`、`data_analyst`、`report_generator`
   ```bash
   museloop install examples/assign/analysis_supervisor.md
   museloop install examples/assign/data_analyst.md
   museloop install examples/assign/report_generator.md
   ```
 
-### Running E2E Tests
+### 运行 E2E 测试
 
 ```bash
 # Run all E2E tests (all providers)
@@ -478,26 +578,26 @@ uv run pytest -m e2e test/e2e/test_send_message.py -v
 uv run pytest -m e2e test/e2e/test_supervisor_orchestration.py -v -o "addopts="
 ```
 
-E2E tests are excluded from default `pytest` runs via the `-m 'not e2e'` addopts in `pyproject.toml`.
+E2E 测试通过 `pyproject.toml` 里 `-m 'not e2e'` 的 addopts 从默认的 `pytest` 运行中排除。
 
-## Examples
+## 示例
 
-See the `examples/` directory for a step-by-step walkthrough:
-- `examples/codex-basic/` - Basic Codex usage (includes three agent profiles)
-- `examples/assign/` - Assign (async parallel) workflow with data analysts and report generator
+`examples/` 目录里有一个分步骤的演示：
+- `examples/codex-basic/` —— Codex 基本用法（含三个 agent profile）
+- `examples/assign/` —— 带数据分析师和报告生成器的 Assign（异步并行）工作流
 
-## Contributing
+## 贡献
 
-To contribute to the Codex provider:
+要参与 Codex provider 的开发：
 
-1. Fork the repository
-2. Create a feature branch
-3. Add tests for new functionality
-4. Update documentation
-5. Submit a pull request
+1. Fork 仓库
+2. 创建一个特性分支
+3. 为新功能添加测试
+4. 更新文档
+5. 提交 pull request
 
-## Support
+## 支持
 
-For issues and questions:
-- GitHub Issues: [museloop](https://github.com/musey168/museloop/issues)
-- Documentation: [Codex CLI Provider Docs](https://github.com/musey168/museloop/blob/main/docs/codex-cli.md)
+有问题和疑问：
+- GitHub Issues：[museloop](https://github.com/musey168/museloop/issues)
+- 文档：[Codex CLI Provider 文档](https://github.com/musey168/museloop/blob/main/docs/codex-cli.md)

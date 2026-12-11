@@ -1,23 +1,30 @@
-# Remote museloop: run museloop on an always-on EC2 box
+# 远程 museloop：在常开的 EC2 机器上运行 museloop
 
-museloop on a laptop stops when the laptop sleeps or restarts. Long jobs can't finish overnight, and many agents can fill the disk or the memory.
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-Remote museloop moves museloop to one always-on Linux box in AWS. The agents run there, under systemd. Your laptop keeps only a window onto them.
+笔记本上的 museloop 一旦笔记本休眠或重启就停了。长任务没法跑过夜，而且智能体一多
+就可能占满磁盘或内存。
 
-This page is the user guide. The reference setup is the sample in [`examples/remote/ec2/`](../examples/remote/ec2/README.md) (PR #1316). The guide links its files for the details.
+远程 museloop 把 museloop 搬到 AWS 上一台常开的 Linux 机器上。智能体在那边以 systemd
+运行。你的笔记本上只保留一扇望向它们的窗。
 
-> **What exists today.** This guide uses **herdr mode**. The sample also has a tmux mode. The experimental [`museloop remote add/list/remove/check` commands](remote-cli.md) register boxes and check prerequisites; `museloop remote connect` does **not** exist yet. See [Coming next](#coming-next).
+本页是用户指南。参考搭建就是 [`examples/remote/ec2/`](../examples/remote/ec2/README.md)
+里的示例（PR #1316）。指南里会链接到那些文件去看细节。
 
-## Why run museloop on a box
+> **今天有什么。** 本指南用的是 **herdr 模式**。示例里也有 tmux 模式。实验性的
+> [`museloop remote add/list/remove/check` 命令](remote-cli.md)用来登记机器并检查
+> 前置条件；`museloop remote connect` **还不存在**。见[接下来](#接下来)。
 
-- Your agents keep working while the laptop is asleep, closed or restarting.
-- The box has room: 16 vCPU and 64 GiB by default.
-- Nothing is open to the internet. There is no inbound port, and museloop-server listens on `127.0.0.1` only.
-- Your laptop's cloud credentials never go to the box. The box uses its own narrow instance role.
+## 为什么要在机器上跑 museloop
 
-It costs money while it runs, and you set up AWS resources by hand. If you only need museloop now and then, the laptop is simpler.
+- 笔记本睡着、合盖或重启时，你的智能体照常工作。
+- 机器空间充足：默认 16 vCPU、64 GiB。
+- 不对互联网开放。没有入站端口，museloop-server 只监听 `127.0.0.1`。
+- 你笔记本上的云凭据永远不上机器。机器用它自己那个权限很窄的实例角色。
 
-## How it fits together
+它运行期间要花钱，而且 AWS 资源要你手工搭。如果你只是偶尔需要 museloop，笔记本更简单。
+
+## 整体是怎么拼起来的
 
 ```text
 laptop                                  EC2 box (Ubuntu 24.04 arm64)
@@ -27,40 +34,41 @@ browser       --ssh -L 19889:9889---->  museloop-server.service  127.0.0.1:9889 
                                         museloop-backup.timer    nightly backup
 ```
 
-- SSH runs inside an AWS Session Manager (SSM) session. That's why no port is open.
-- The agents run as a Linux user with no `sudo`. We suggest the name `museloop-herdr`. The sample takes any name (`BOX_USER`), and this guide uses `museloop-herdr` in every example.
+- SSH 跑在 AWS Session Manager（SSM）会话里面。所以不用开任何端口。
+- 智能体以一个没有 `sudo` 的 Linux 用户身份运行。我们建议用 `museloop-herdr` 这个名字。
+  示例接受任意名字（`BOX_USER`），本指南所有示例里都用 `museloop-herdr`。
 
-## Quick start
+## 快速开始
 
-The short version. Each line is explained in [the steps](#the-steps).
+简版。每一行都在[分步说明](#分步说明)里有解释。
 
-1. On the laptop, install the AWS CLI v2, the `session-manager-plugin` program, and herdr. Log in to AWS.
-2. Create the instance role, the security group (no inbound rules) and the instance. Optionally create the backup key and bucket.
-3. On the box, as root, run the sample's `bootstrap.sh`. It installs everything and sets up the `museloop-herdr` user.
-4. Add your public SSH key for `museloop-herdr`, and add the SSH block to `~/.ssh/config`.
-5. Check the services, then log in to your agent CLIs on the box.
-6. On the laptop, run `herdr machine add museloop-box --remote-session museloop-<instance-id> --label museloop-box`, then `herdr`.
+1. 在笔记本上装 AWS CLI v2、`session-manager-plugin` 程序和 herdr。登录 AWS。
+2. 创建实例角色、安全组（无入站规则）和实例。可选地创建备份密钥与备份桶。
+3. 在机器上以 root 运行示例的 `bootstrap.sh`。它会装好一切并建立 `museloop-herdr` 用户。
+4. 为 `museloop-herdr` 添加你的公钥，并把 SSH 配置块加到 `~/.ssh/config`。
+5. 检查服务，然后在机器上登录你的各个智能体 CLI。
+6. 在笔记本上运行 `herdr machine add museloop-box --remote-session museloop-<instance-id> --label museloop-box`，然后运行 `herdr`。
 
-Replace every `<...>` placeholder with your own value:
+把每个 `<...>` 占位符换成你自己的值：
 
-| Placeholder | Meaning |
+| 占位符 | 含义 |
 |---|---|
-| `<profile>`, `<region>` | your AWS CLI profile and region |
-| `<instance-id>`, `<sg-id>`, `<vpc-id>`, `<subnet-id>`, `<data-volume-id>` | the ids you create or pick |
-| `<role>`, `<instance-profile>`, `<sg-name>` | names you choose |
-| `<backup-bucket>`, `<backup-key-arn>` | the backup bucket and its KMS key (optional) |
-| `<command-id>`, `<ami-id>` | ids that AWS prints |
+| `<profile>`、`<region>` | 你的 AWS CLI profile 与区域 |
+| `<instance-id>`、`<sg-id>`、`<vpc-id>`、`<subnet-id>`、`<data-volume-id>` | 你创建或挑选的 id |
+| `<role>`、`<instance-profile>`、`<sg-name>` | 你起的名字 |
+| `<backup-bucket>`、`<backup-key-arn>` | 备份桶及其 KMS key（可选） |
+| `<command-id>`、`<ami-id>` | AWS 打印出来的 id |
 
-## The steps
+## 分步说明
 
-### 1. Prepare the laptop
+### 1. 准备笔记本
 
-You need:
-- the AWS CLI v2, and the `session-manager-plugin` program;
-- `ssh`;
-- `jq`;
-- herdr. Its version must match the one on the box.
-- an AWS login that can create the resources in step 2 and call `ssm:StartSession` on the instance.
+你需要：
+- AWS CLI v2，以及 `session-manager-plugin` 程序；
+- `ssh`；
+- `jq`；
+- herdr。它的版本必须与机器上的相同。
+- 一个能创建第 2 步资源、并能对实例调用 `ssm:StartSession` 的 AWS 登录。
 
 ```bash
 aws --version                      # aws-cli/2.x
@@ -70,13 +78,14 @@ aws sso login --profile <profile>
 ssh-keygen -t ed25519 -f ~/.ssh/museloop-box_ed25519 -C museloop-box   # if you have no key; only the .pub half goes to the box
 ```
 
-Use AWS SSO or another short-lived login. Don't put long-lived access keys on the box. Your laptop's credentials stay on the laptop.
+用 AWS SSO 或其他短期登录方式。不要把长期访问密钥放到机器上。你笔记本的凭据留在笔记本。
 
-### 2. Create the AWS resources
+### 2. 创建 AWS 资源
 
-Nothing in the sample creates AWS resources for you. You run every command. The sample's [README](../examples/remote/ec2/README.md#quick-start) has them all; this is the short form.
+示例里没有任何东西会替你创建 AWS 资源。每条命令都要你自己跑。示例的
+[README](../examples/remote/ec2/README.md#quick-start) 里全都有；这里是简版。
 
-**The box type and the image** (Ubuntu 24.04 arm64):
+**机器类型与镜像**（Ubuntu 24.04 arm64）：
 
 ```bash
 aws ec2 describe-instance-type-offerings --profile <profile> --region <region> \
@@ -87,7 +96,10 @@ aws ssm get-parameter --profile <profile> --region <region> \
   --query Parameter.Value --output text
 ```
 
-**The instance role.** Fill in [`iam/instance-role-policy.json.example`](../examples/remote/ec2/iam/instance-role-policy.json.example) first, and read the [IAM notes](../examples/remote/ec2/iam/README.md). The ARN forms there say "check before use".
+**实例角色。** 先填好
+[`iam/instance-role-policy.json.example`](../examples/remote/ec2/iam/instance-role-policy.json.example)，
+再读一下 [IAM 说明](../examples/remote/ec2/iam/README.md)。那里的 ARN 形式都标着
+「使用前请确认」。
 
 ```bash
 aws iam create-role --profile <profile> --role-name <role> \
@@ -98,7 +110,7 @@ aws iam create-instance-profile --profile <profile> --instance-profile-name <ins
 aws iam add-role-to-instance-profile --profile <profile> --instance-profile-name <instance-profile> --role-name <role>
 ```
 
-**A security group with no inbound rules, and the instance.** IMDSv2 is required. The data volume is encrypted and survives termination.
+**一个没有入站规则的安全组，以及实例。** 要求 IMDSv2。数据卷加密，且在实例终止后仍保留。
 
 ```bash
 aws ec2 create-security-group --profile <profile> --region <region> --vpc-id <vpc-id> \
@@ -114,16 +126,17 @@ aws ec2 run-instances --profile <profile> --region <region> \
   --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=museloop-box}]'
 ```
 
-The subnet needs outbound internet (a NAT gateway, or a public IP with no inbound rules), or VPC endpoints for SSM, Bedrock and S3.
+子网需要出站互联网（NAT 网关，或者配了无入站规则的公网 IP），或者为 SSM、Bedrock
+和 S3 配 VPC 端点。
 
-Write down the data volume's id. `bootstrap.sh` finds the disk by that id:
+记下数据卷的 id。`bootstrap.sh` 按这个 id 找磁盘：
 
 ```bash
 aws ec2 describe-instances --profile <profile> --region <region> --instance-ids <instance-id> \
   --query 'Reservations[].Instances[].BlockDeviceMappings[?DeviceName==`/dev/sdf`].Ebs.VolumeId' --output text
 ```
 
-**Wait for SSM.** It should print `Online`:
+**等 SSM 就绪。** 它应该打印 `Online`：
 
 ```bash
 aws ssm describe-instance-information --profile <profile> --region <region> \
@@ -131,27 +144,31 @@ aws ssm describe-instance-information --profile <profile> --region <region> \
   --query 'InstanceInformationList[].PingStatus' --output text
 ```
 
-**Check the security group.** This should print `[[]]`:
+**检查安全组。** 它应该打印 `[[]]`：
 
 ```bash
 aws ec2 describe-security-groups --profile <profile> --region <region> --group-ids <sg-id> \
   --query 'SecurityGroups[].IpPermissions'
 ```
 
-#### Optional: the backup key and bucket
+#### 可选：备份密钥与备份桶
 
-Skip this if you don't want S3 backups. The box still keeps 14 local copies.
+不想做 S3 备份就跳过这一步。机器本地仍然保留 14 份副本。
 
-The backups hold message text, so treat the bucket like the box. Do this in order:
+备份里含消息文本，所以要像对待机器本身那样对待那个桶。按顺序做：
 
-1. **Make a KMS key.** With the default key policy, the role's `BackupKey` statement (see the [IAM notes](../examples/remote/ec2/iam/README.md)) is sufficient. If you write your own key policy, keep the statement that enables IAM policies.
+1. **创建 KMS key。** 用默认密钥策略时，角色的 `BackupKey` 语句（见
+   [IAM 说明](../examples/remote/ec2/iam/README.md)）就够用。如果你自己写密钥策略，
+   要保留那条启用 IAM 策略的语句。
 
    ```bash
    aws kms create-key --profile <profile> --region <region> --description "museloop box backups" \
      --query KeyMetadata.Arn --output text
    ```
 
-2. **Make the bucket.** It's private, versioned and encrypted with that key. Fill in [`iam/backup-bucket-policy.json.example`](../examples/remote/ec2/iam/backup-bucket-policy.json.example) first. The policy allows TLS only, and only uploads that use this key.
+2. **创建桶。** 它是私有的、带版本控制的、用那个 key 加密。先填好
+   [`iam/backup-bucket-policy.json.example`](../examples/remote/ec2/iam/backup-bucket-policy.json.example)。
+   该策略只允许 TLS，且只允许使用这个 key 的上传。
 
    ```bash
    aws s3api create-bucket --profile <profile> --bucket <backup-bucket> --region <region> \
@@ -164,35 +181,45 @@ The backups hold message text, so treat the bucket like the box. Do this in orde
    aws s3api put-bucket-policy --profile <profile> --bucket <backup-bucket> --policy file://backup-bucket-policy.json
    ```
 
-   In `us-east-1`, omit `--create-bucket-configuration LocationConstraint=<region>`.
+   在 `us-east-1`，省掉 `--create-bucket-configuration LocationConstraint=<region>`。
 
-3. **Check it.** This should print `Enabled`:
+3. **检查。** 它应该打印 `Enabled`：
 
    ```bash
    aws s3api get-bucket-versioning --profile <profile> --bucket <backup-bucket>
    ```
 
-4. **Allow the role.** Keep the role's backup statements (`WriteAndReadBackupsOnly` and `BackupKey`) in the instance-role policy, filled in, and apply it again with `aws iam put-role-policy`.
+4. **授权给角色。** 在实例角色策略里保留角色的备份语句（`WriteAndReadBackupsOnly` 和
+   `BackupKey`），填好后用 `aws iam put-role-policy` 再应用一次。
 
-You can drop `s3:GetObject` from the role. Then an agent can't read old backups out of S3. The cost is that you restore from the laptop: download the backup, copy it to the box, then run `restore.sh`. Keep `kms:Decrypt` either way, because large uploads need it.
+你可以从角色里去掉 `s3:GetObject`。那样智能体就没法从 S3 里读旧备份。代价是恢复要从
+笔记本走：下载备份、拷到机器上，再跑 `restore.sh`。无论哪种情况都要保留 `kms:Decrypt`，
+因为大文件上传需要它。
 
-### 3. Set up the box
+### 3. 搭好机器
 
-`bootstrap.sh` does the setup, as root, from a checkout outside the box user's home. It installs the tools (every download is checked against a sha256), sets up the `museloop-herdr` user and the data volume, and writes the config files and the systemd units. It's safe to run again. It enables and starts the units, unless you add `--no-start`.
+`bootstrap.sh` 负责搭建，以 root 身份运行，源码检出目录要在机器用户的 home 之外。它会
+安装各种工具（每次下载都按 sha256 校验）、建立 `museloop-herdr` 用户和数据卷，并写入
+配置文件与 systemd 单元。重复运行是安全的。它会启用并启动这些单元，除非你加了
+`--no-start`。
 
-**First, find out where "Session Manager shell" lands.** If Session Manager "Run As" is on in your account, `aws ssm start-session` opens the shell as the Run As user, not as `ssm-user`. On a real box that user was the box user, which has no `sudo`. So the "admin shell" wasn't one.
+**先搞清楚「Session Manager shell」落在哪里。** 如果你账号里开了 Session Manager 的
+"Run As"，`aws ssm start-session` 会以 Run As 用户而不是 `ssm-user` 打开 shell。在真实
+机器上那个用户是机器用户，而它没有 `sudo`。所以那个「管理员 shell」并不是管理员 shell。
 
-Check it from the laptop:
+在笔记本上查一下：
 
 ```bash
 aws ssm get-document --profile <profile> --region <region> --name SSM-SessionManagerRunShell \
   --query Content --output text | jq '.inputs.runAsEnabled'
 ```
 
-- `true`: a Session Manager shell is **not** an admin shell. Do the admin steps with Run Command.
-- `false`, or the document doesn't exist: Run As is off. Use `sudo -i` in a Session Manager shell if you like.
+- `true`：Session Manager shell **不是**管理员 shell。管理员步骤用 Run Command 做。
+- `false`，或者该文档不存在：Run As 是关的。你愿意的话可以在 Session Manager shell
+  里用 `sudo -i`。
 
-**Run Command works either way.** `AWS-RunShellScript` runs as root and needs no shell. You need `ssm:SendCommand` on the instance for it:
+**Run Command 两种情况都能用。** `AWS-RunShellScript` 以 root 运行，不需要 shell。你需要
+在实例上有 `ssm:SendCommand` 权限：
 
 ```bash
 aws ssm send-command --profile <profile> --region <region> --instance-ids <instance-id> \
@@ -202,16 +229,19 @@ aws ssm get-command-invocation --profile <profile> --region <region> \
   --command-id <command-id> --instance-id <instance-id> --query '[Status,StandardOutputContent]'
 ```
 
-It should print `Success` and `0`.
+它应该打印 `Success` 和 `0`。
 
-Everything below runs as root. Use `sudo -i`, or put each line in the `commands` list of Run Command.
+下面所有内容都以 root 运行。用 `sudo -i`，或者把每一行放进 Run Command 的 `commands`
+列表里。
 
 ```bash
 install -d -m 0755 /opt/museloop-box-src
 git clone https://github.com/musey168/museloop.git /opt/museloop-box-src/museloop
 ```
 
-Write the settings file, `/opt/museloop-box-src/box-settings.env`, one `KEY=VALUE` per line. The sample README lists every setting and where to find each checksum ([step 6](../examples/remote/ec2/README.md#6-first-login-and-your-ssh-key)). These lines are the ones that matter here:
+写出设置文件 `/opt/museloop-box-src/box-settings.env`，每行一个 `KEY=VALUE`。示例 README
+列出了每一项设置以及去哪儿找对应的校验和（[第 6 步](../examples/remote/ec2/README.md#6-first-login-and-your-ssh-key)）。
+下面这些是这里要紧的行：
 
 ```text
 BOX_USER=museloop-herdr
@@ -235,11 +265,14 @@ UV_VERSION=<version>
 UV_SHA256=<sha256>
 ```
 
-- `BOX_UID` is a number from 1000 to 59999, and you never change it. Pick a higher unused uid, such as 2001. Make sure that `getent passwd <uid>` prints nothing.
-- `DATA_MOUNT` equal to `BOX_HOME` mounts the data volume as the home itself.
-- The file must be root's, not group- or world-writable, and outside the home. `bootstrap.sh` refuses anything else.
+- `BOX_UID` 是 1000 到 59999 之间的数字，而且你永远不要改它。挑一个没被占用的较大
+  uid，比如 2001。确保 `getent passwd <uid>` 什么都不打印。
+- `DATA_MOUNT` 等于 `BOX_HOME` 意味着把数据卷直接挂成 home 本身。
+- 该文件必须属于 root，不能组可写或其他用户可写，而且要在 home 之外。`bootstrap.sh`
+  会拒绝其他任何情况。
 
-Then run it. Do the dry run first. `--format-new-volume` is for the first run only, and it formats only a blank disk that matches `DATA_VOLUME_ID`:
+然后运行它。先做 dry run。`--format-new-volume` 只用于第一次运行，而且只会格式化与
+`DATA_VOLUME_ID` 匹配的空白磁盘：
 
 ```bash
 bash /opt/museloop-box-src/museloop/examples/remote/ec2/bootstrap.sh \
@@ -248,20 +281,23 @@ bash /opt/museloop-box-src/museloop/examples/remote/ec2/bootstrap.sh \
   --settings /opt/museloop-box-src/box-settings.env --format-new-volume
 ```
 
-**Your SSH key.** `bootstrap.sh` installs `BOX_SSH_PUBLIC_KEY` if the line is missing. Or add the one `.pub` line by hand as the box user, with the folder at 0700 and the file at 0600:
+**你的 SSH 密钥。** `bootstrap.sh` 会在缺少该行时安装 `BOX_SSH_PUBLIC_KEY`。或者以机器
+用户身份手工把那行 `.pub` 加进去，目录权限 0700、文件权限 0600：
 
 ```bash
 runuser -u museloop-herdr -- env HOME=/home/museloop-herdr sh -c \
   'umask 077; mkdir -p ~/.ssh; printf "%s\n" "<the line from your .pub file>" >> ~/.ssh/authorized_keys'
 ```
 
-Never copy a private key to the box.
+绝不要把私钥拷到机器上。
 
-**Check:** `systemctl is-enabled herdr-museloop.service museloop-server.service museloop-backup.timer` prints `enabled` three times.
+**检查：** `systemctl is-enabled herdr-museloop.service museloop-server.service museloop-backup.timer` 会打印三次 `enabled`。
 
-### 4. Connect: SSH inside SSM
+### 4. 连接：在 SSM 里跑 SSH
 
-Put this above any `Host *` block in `~/.ssh/config` on the laptop. It's [`ssh/config.snippet`](../examples/remote/ec2/ssh/config.snippet) with your profile, region and key filled in:
+把下面这段放在笔记本 `~/.ssh/config` 里任何 `Host *` 块的上方。它就是
+[`ssh/config.snippet`](../examples/remote/ec2/ssh/config.snippet)，把你的 profile、
+区域和密钥填进去：
 
 ```text
 Host museloop-box
@@ -274,7 +310,7 @@ Host museloop-box
   ServerAliveCountMax 4
 ```
 
-Add the dashboard entry too:
+把仪表盘那一条也加上：
 
 ```text
 Host museloop-box-dash
@@ -287,147 +323,190 @@ Host museloop-box-dash
   ExitOnForwardFailure yes
 ```
 
-**Check:** `ssh museloop-box true` exits 0, and `ssh -G museloop-box | grep -i '^forwardagent'` prints `forwardagent no`.
+**检查：** `ssh museloop-box true` 以 0 退出，且 `ssh -G museloop-box | grep -i '^forwardagent'`
+打印 `forwardagent no`。
 
-The first time, ssh asks you to accept the host key. To check it instead of trusting it blindly, read the box's key through Run Command (`cat /etc/ssh/ssh_host_ed25519_key.pub`) and compare.
+第一次连接时 ssh 会要你接受主机密钥。与其盲信，不如通过 Run Command 读出机器的密钥
+（`cat /etc/ssh/ssh_host_ed25519_key.pub`）来比对。
 
-### 5. Check the services and log in
+### 5. 检查服务并登录
 
-`bootstrap.sh` already starts the services. As root (Run Command, or `sudo -i`), check them:
+`bootstrap.sh` 已经启动了服务。以 root 身份（Run Command，或 `sudo -i`）检查它们：
 
 ```bash
 systemctl is-active herdr-museloop.service museloop-server.service museloop-backup.timer
 ```
 
-**Check:** on the laptop, wait for the server to listen:
+**检查：** 在笔记本上，等服务器开始监听：
 
 ```bash
 ssh museloop-box 'for i in $(seq 1 30); do curl -fsS http://127.0.0.1:9889/health && break; sleep 1; done'
 ```
 
-Then log in to the agent CLIs **on the box**, as `museloop-herdr`. Don't copy login files from your laptop:
-- Claude Code on Bedrock uses the instance role. See [`config/claude-settings.box.json.example`](../examples/remote/ec2/config/claude-settings.box.json.example).
-- Codex: `codex login --device-auth`.
-- GitHub: `gh auth login`, with no extra scopes.
-- kiro-cli on linux-arm64 isn't confirmed.
+然后**在机器上**以 `museloop-herdr` 身份登录各个智能体 CLI。不要从笔记本拷贝登录文件：
+- Bedrock 上的 Claude Code 使用实例角色。见
+  [`config/claude-settings.box.json.example`](../examples/remote/ec2/config/claude-settings.box.json.example)。
+- Codex：`codex login --device-auth`。
+- GitHub：`gh auth login`，不要额外的 scope。
+- linux-arm64 上的 kiro-cli 尚未确认。
 
-Claude Code asks once per folder whether to trust it, and a museloop launch waits on that question. Open `claude` once in each folder you'll use. Never trust the whole home.
+Claude Code 第一次在某个目录会问是否信任它，而 museloop 的启动会等着这个问题回答。
+在每个你要用的目录里打开一次 `claude`。绝不要信任整个 home。
 
-The sample is set up for Sydney: the model ids start with `au.` in its role and settings. In another region, change them. See [Bedrock in Sydney](../examples/remote/ec2/README.md#bedrock-in-sydney).
+示例是按悉尼配的：它的 role 与设置里的模型 id 都以 `au.` 开头。在别的区域要改掉。见
+[悉尼的 Bedrock](../examples/remote/ec2/README.md#bedrock-in-sydney)。
 
-### 6. Attach from the laptop
+### 6. 从笔记本接入
 
-Save the box once:
+把机器登记一次：
 
 ```bash
 herdr machine add museloop-box --remote-session museloop-<instance-id> --label museloop-box
 ```
 
-If it offers to stop the remote server, answer **No**. Then plain `herdr` shows the box in its sidebar and reconnects by itself.
+如果它问要不要停掉远程服务器，回答 **否**。之后直接跑 `herdr` 就会在侧栏里看到这台
+机器，并自动重连。
 
-You can also go straight to the box's session:
+你也可以直接进机器的会话：
 
 ```bash
 herdr --remote museloop-box --session museloop-<instance-id>
 herdr machine status museloop-box       # check without attaching
 ```
 
-The session name is in `/etc/museloop-box/box.env` on the box.
+会话名在机器上的 `/etc/museloop-box/box.env` 里。
 
-**The dashboard.** Open a tunnel, then browse to `http://127.0.0.1:19889`:
+**仪表盘。** 开一个隧道，然后浏览 `http://127.0.0.1:19889`：
 
 ```bash
 ssh -N museloop-box-dash
 ```
 
-Port 19889 doesn't clash with a museloop that runs on your laptop on 9889.
+19889 端口不会和你笔记本上跑在 9889 的 museloop 冲突。
 
-Now start an agent on the box with `museloop launch`, from an SSH shell or a herdr pane. The box has its own museloop home. Don't point the laptop's museloop at the box's files.
+现在在 SSH shell 或 herdr 窗格里用 `museloop launch` 在机器上启动一个智能体。机器有它
+自己的 museloop home。不要把笔记本的 museloop 指到机器的文件上。
 
-## Day 2
+## 第二天
 
-**After a reboot, or a stop and start.** The units come back by themselves, and the session name stays the same. Panes and agents don't come back, so relaunch them.
-- Remove old session records first: `museloop shutdown --session <name>`.
-- To check the box: `ssh museloop-box 'bash -lc /usr/local/lib/museloop-box/box-resume.sh'`. It prints `All up.`
+**重启之后，或者停机再开机之后。** 各个单元会自己回来，会话名保持不变。窗格和智能体
+不会回来，所以要重新启动它们。
+- 先清掉旧的会话记录：`museloop shutdown --session <name>`。
+- 检查机器：`ssh museloop-box 'bash -lc /usr/local/lib/museloop-box/box-resume.sh'`。它打印
+  `All up.`
 
-**Upgrade museloop.** As root, run `bootstrap.sh` again with a new `MUSELOOP_REF`, then `systemctl restart museloop-server`.
+**升级 museloop。** 以 root 身份，用新的 `MUSELOOP_REF` 再跑一次 `bootstrap.sh`，然后
+`systemctl restart museloop-server`。
 
-**Upgrade herdr.** The laptop and the box must run the **same** version. A mismatch breaks museloop calls with `protocol_mismatch`. Never run `herdr update` on one side only. Stop the agents, upgrade both sides, restart `herdr-museloop`, then relaunch. Check with `herdr status`.
+**升级 herdr。** 笔记本和机器必须跑**同一个**版本。不匹配会让 museloop 调用报
+`protocol_mismatch` 失败。绝不要只在一侧跑 `herdr update`。先停掉智能体，两边都升级，
+重启 `herdr-museloop`，然后重新启动智能体。用 `herdr status` 检查。
 
-**Backups.** `museloop-backup.timer` runs a SQLite backup every night, checks the copy, and uploads it if you set up the bucket.
-- Try a restore once a month. It touches nothing live: `/usr/local/lib/museloop-box/restore.sh --drill <backup>`.
-- Add EBS snapshots of the data volume for whole-box restores.
-- With the home as the data volume, `box.env` lives only in `/etc/museloop-box/`. Copy it by hand before a whole-box restore.
-- More in the sample's [backups and restore](../examples/remote/ec2/README.md#backups-and-restore).
+**备份。** `museloop-backup.timer` 每晚做一次 SQLite 备份，校验副本，如果你配了桶就
+上传。
+- 每月试一次恢复。它不会碰任何线上东西：
+  `/usr/local/lib/museloop-box/restore.sh --drill <backup>`。
+- 给数据卷加上 EBS 快照，用于整机恢复。
+- home 本身是数据卷时，`box.env` 只存在于 `/etc/museloop-box/`。整机恢复前要手工
+  复制出来。
+- 更多内容见示例的[备份与恢复](../examples/remote/ec2/README.md#backups-and-restore)。
 
-**Cost.** Most of the bill is the instance. Stop it when it's idle. A stopped box still pays for its volumes and snapshots, so set a budget alarm first.
+**成本。** 账单的大头是实例。空闲时就把它停掉。停掉的机器仍然要为其卷和快照付费，
+所以先设一个预算告警。
 
 ```bash
 aws ec2 stop-instances --profile <profile> --region <region> --instance-ids <instance-id>
 aws ec2 start-instances --profile <profile> --region <region> --instance-ids <instance-id>
 ```
 
-**Take it down.** Get an OK before you terminate the instance, and a separate OK before you delete any data (the data volume, the snapshots, the bucket, the KMS key). The data volume survives termination on purpose. The sample's [teardown section](../examples/remote/ec2/README.md#teardown-and-cost) has the commands. Then remove the `museloop-box` and `museloop-box-dash` entries from `~/.ssh/config`, run `ssh-keygen -R <instance-id>`, and run `herdr machine remove museloop-box`.
+**拆掉它。** 终止实例前先拿到一次 OK，删除任何数据（数据卷、快照、桶、KMS key）前
+再单独拿一次 OK。数据卷是刻意在终止后仍保留的。命令见示例的
+[拆除章节](../examples/remote/ec2/README.md#teardown-and-cost)。然后把 `museloop-box`
+与 `museloop-box-dash` 两个条目从 `~/.ssh/config` 里删掉，跑 `ssh-keygen -R <instance-id>`，
+再跑 `herdr machine remove museloop-box`。
 
-## Security in short
+## 安全要点速览
 
-- **No inbound port.** SSH runs inside SSM. Session Manager doesn't record what you type inside an SSH session, so it isn't an audit trail.
-- **Laptop credentials stay on the laptop.** The SSH block has `ForwardAgent no` (check it with `ssh -G`) and adds no `SendEnv`.
-- **Run Command is root.** Anyone with `ssm:SendCommand` on the instance can run anything on it as root. Give it to your admin profile only, scoped to this instance.
-- **The instance role is the limit on what an agent can do in your account.** Every agent on the box can use it. The sample's role allows the SSM agent's actions, Bedrock on named profiles, and one backup prefix with one KMS key. It allows nothing for IAM, EC2, Secrets Manager or Parameter Store.
-- **A login stored on the box can be read by any agent.** That includes `gh auth login` and `codex login`. Claude Code with Bedrock through the role stores no secret.
-- **museloop-server is on loopback only.** You reach it through `ssh -L`.
-- **The box user has no `sudo` and isn't in the `docker` group.** Either one would make every agent root.
-- **Root never trusts the box user's home.** `bootstrap.sh` refuses a checkout or settings file in the home, and refuses symlinks there.
+- **没有入站端口。** SSH 跑在 SSM 里面。Session Manager 不记录你在 SSH 会话里输入的
+  内容，所以它不是审计线索。
+- **笔记本的凭据留在笔记本。** SSH 块里有 `ForwardAgent no`（用 `ssh -G` 检查），也
+  没有加任何 `SendEnv`。
+- **Run Command 就是 root。** 任何在实例上有 `ssm:SendCommand` 的人都能以 root 在上面
+  运行任何东西。只把它给管理员 profile，并限定到这台实例。
+- **实例角色是智能体在你账号里能做什么的上限。** 机器上每个智能体都能用它。示例的
+  角色允许 SSM agent 的动作、在具名 profile 上的 Bedrock，以及一个备份前缀配一把
+  KMS key。它对 IAM、EC2、Secrets Manager 和 Parameter Store 一律不允许。
+- **存在机器上的登录凭据可被任何智能体读取。** 这包括 `gh auth login` 和
+  `codex login`。通过角色使用 Bedrock 的 Claude Code 不存储任何机密。
+- **museloop-server 只在回环地址上。** 通过 `ssh -L` 访问它。
+- **机器用户没有 `sudo`，也不在 `docker` 组里。** 任何一条都会让每个智能体都变成 root。
+- **root 永远不信任机器用户的 home。** `bootstrap.sh` 拒绝 home 里的检出目录或设置
+  文件，也拒绝那里的符号链接。
 
-The sample's [design notes](../examples/remote/ec2/README.md#design-notes) have the full list.
+完整清单见示例的[设计说明](../examples/remote/ec2/README.md#design-notes)。
 
-## FAQ
+## 常见问题
 
-**Why not just keep the laptop awake?**
-Restarts still happen: updates, crashes, a flat battery. With the box, a laptop restart is a non-event, because herdr reconnects by itself.
+**为什么不干脆让笔记本一直开着？**
+重启照样会发生：更新、崩溃、电量耗尽。有了机器，笔记本重启就不是个事，因为 herdr 会
+自己重连。
 
-**Does my laptop have to stay on?**
-No. Only the herdr window and any dashboard tunnel drop while it sleeps. The agents keep running.
+**我的笔记本必须一直开着吗？**
+不用。只有 herdr 窗口和任何仪表盘隧道会在它睡着时断开。智能体照常运行。
 
-**Does restarting museloop-server kill my agents?**
-No. The panes belong to the `herdr-museloop` unit. Restarting herdr does end the panes.
+**重启 museloop-server 会杀掉我的智能体吗？**
+不会。窗格属于 `herdr-museloop` 单元。重启 herdr 倒是会终结窗格。
 
-**Can I use the tmux backend on the box?**
-Yes. Set `ATTACH_MODE=tmux` before the first run, and use `User museloop-tmux` in the SSH entries. See the sample's tmux mode. This guide uses herdr mode.
+**我能在机器上用 tmux 后端吗？**
+能。第一次运行前设 `ATTACH_MODE=tmux`，并在 SSH 条目里用 `User museloop-tmux`。见示例的
+tmux 模式。本指南用的是 herdr 模式。
 
-**Can I keep my laptop's paths, like `/Users/<you>`?**
-Yes. If your kits, prompts or memory hold absolute laptop paths, set `BOX_HOME=/Users/<you>` and `DATA_MOUNT=/Users/<you>`. The user can still be `museloop-herdr`.
+**我能保留笔记本上的路径，比如 `/Users/<you>` 吗？**
+能。如果你的工具包、提示词或记忆里存着笔记本的绝对路径，就设
+`BOX_HOME=/Users/<you>` 和 `DATA_MOUNT=/Users/<you>`。用户仍然可以是 `museloop-herdr`。
 
-**Why `museloop-herdr`?**
-It's our suggestion: a name that says what the user is for, so the commands in this guide work on any box. The sample takes any name in `BOX_USER`.
+**为什么叫 `museloop-herdr`？**
+这是我们的建议：一个能说明这个用户是干什么的名字，这样本指南里的命令在任何机器上
+都能用。示例接受 `BOX_USER` 里的任意名字。
 
-**Which regions and CPUs work?**
-The sample is set up for Sydney and arm64 (Graviton), with Ubuntu 24.04. `bootstrap.sh` refuses to run on any other OS. In another region, change the model ids in the role, the Claude Code settings and museloop's `model_tiers`.
+**哪些区域和 CPU 可以用？**
+示例是按悉尼和 arm64（Graviton）配的，用 Ubuntu 24.04。`bootstrap.sh` 拒绝在其他任何
+操作系统上运行。在别的区域，要改 role、Claude Code 设置和 museloop 的 `model_tiers`
+里的模型 id。
 
-**Is it safe to let agents run there?**
-There's no open port, and the role is narrow. But an agent can read anything the box user owns, and it can use the instance role. Keep both small.
+**让智能体在那里运行安全吗？**
+没有开放端口，角色也很窄。但智能体可以读取机器用户拥有的任何东西，也能使用实例角色。
+把两者都收窄。
 
-**A `museloop` command I ran by hand started its own herdr. Is that a problem?**
-It can be. If herdr is down, `museloop` starts one of its own, without the clean start-up. Check `systemctl is-active herdr-museloop` before you run `museloop` after a problem. Set `"herdr_auto_start": false` in the `terminal` object of the box user's `~/.aws/museloop/settings.json`. This needs a `MUSELOOP_REF` that includes #1411.
+**我手动跑的某个 `museloop` 命令自己起了个 herdr。这有问题吗？**
+可能有。如果 herdr 没在跑，`museloop` 会自己起一个，没有干净的启动流程。出过问题之后，
+跑 `museloop` 之前先检查 `systemctl is-active herdr-museloop`。在机器用户的
+`~/.aws/museloop/settings.json` 的 `terminal` 对象里设 `"herdr_auto_start": false`。
+这需要一个包含 #1411 的 `MUSELOOP_REF`。
 
-**herdr says the box isn't reachable.**
-Run `ssh museloop-box true`. The box may be stopped, your AWS login may have expired (`aws sso login --profile <profile>`), or the `session-manager-plugin` program may be old.
+**herdr 说机器连不上。**
+跑 `ssh museloop-box true`。可能是机器停机了，你的 AWS 登录过期了
+（`aws sso login --profile <profile>`），或者 `session-manager-plugin` 程序太旧。
 
-**My Session Manager shell has no `sudo`.**
-"Run As" is probably on. Use Run Command for admin steps (step 3).
+**我的 Session Manager shell 没有 `sudo`。**
+"Run As" 大概是开着的。管理员步骤用 Run Command（第 3 步）。
 
-## Coming next
+## 接下来
 
-`museloop remote add`, `list`, `check` and `remove` exist now; see the [Remote CLI reference](remote-cli.md). The items below are still **proposals** in issue [#1385](https://github.com/musey168/museloop/issues/1385). They don't exist yet, and this guide doesn't depend on them:
+`museloop remote add`、`list`、`check` 和 `remove` 现在就有了；见
+[远程 CLI 参考](remote-cli.md)。下面这些项目在 issue
+[#1385](https://github.com/musey168/museloop/issues/1385) 里仍然是**提案**。它们还不存在，
+本指南也不依赖它们：
 
-- `museloop remote connect`: the AWS login, the SSH key, the pinned host key and the SSH config, done for you with your OK.
-- An optional CloudFormation template for step 2.
+- `museloop remote connect`：在你同意的前提下，把 AWS 登录、SSH 密钥、固定的主机密钥
+  和 SSH 配置都替你做好。
+- 第 2 步的一份可选 CloudFormation 模板。
 
-Say what you'd like in #1385.
+想做什么，去 #1385 里说。
 
-## Related
+## 相关
 
-- [`examples/remote/ec2/`](../examples/remote/ec2/README.md): the sample this guide builds on. [`AGENT-SETUP.md`](../examples/remote/ec2/AGENT-SETUP.md) is a version written for an agent to follow.
-- [herdr in museloop](herdr.md) and [tmux](tmux.md).
-- #1316: the sample's PR. #1310: its issue. #1238: remote steering on Kubernetes.
+- [`examples/remote/ec2/`](../examples/remote/ec2/README.md)：本指南所基于的示例。
+  [`AGENT-SETUP.md`](../examples/remote/ec2/AGENT-SETUP.md) 是写给智能体照着做的版本。
+- [museloop 里的 herdr](herdr.md) 与 [tmux](tmux.md)。
+- #1316：示例的 PR。#1310：它的 issue。#1238：Kubernetes 上的远程操控。

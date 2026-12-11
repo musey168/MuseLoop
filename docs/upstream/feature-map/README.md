@@ -1,89 +1,68 @@
-# museloop feature map
+# museloop 功能地图
 
-## Why this exists
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-Coding agents copy what they see and guess what things are called. museloop has many
-moving parts: 13 real providers plus a mock one (`ProviderType`, `models/provider.py:4-21`),
-three terminal backends (`tmux`, `herdr`, `herdr-app`; `backends/factory.py:27-107`), sessions,
-terminals, an inbox, workflows and memory. The facts about how to check each part are
-spread across `docs/`, test files, skills and PR threads. Some of the most useful facts
-are the traps: a status that reads one thing while the screen shows another.
+## 为什么要有它
 
-This map gives agents (and the people who steer them) shared names and a runnable check
-for each area. It also lets a review ask "show me the evidence from the Drive step"
-instead of reading a large diff and trusting it.
+编程助手会照抄看到的东西，并靠猜来判断某个东西叫什么。museloop 有很多活动部件：13 个真实 provider 加一个 mock（`ProviderType`，`models/provider.py:4-21`）、三种终端后端（`tmux`、`herdr`、`herdr-app`；`backends/factory.py:27-107`）、会话、终端、收件箱、工作流与记忆。关于如何检查每个部分的事实散落在 `docs/`、测试文件、skills 与 PR 讨论串里。其中最有用的恰恰是那些坑：一个状态读起来是一回事，屏幕上显示的却是另一回事。
 
-## How to read it
+这张地图为助手（以及指挥助手的人）提供统一的名称，并为每个领域提供一条可运行的检查方式。它也让评审可以要求「把 Drive 这一步的证据给我看」，而不必通读一大段 diff 然后选择相信它。
 
-Each area is one short file, and each file answers the same four questions:
+## 怎么读
 
-1. **What exists:** the pieces of the area, by the names everyone should use.
-2. **How a user reaches it:** the CLI command, API route, UI screen or setting.
-3. **How to drive it:** commands an agent can run to see it working, and the output to
-   expect.
-4. **What usually lies:** known traps, flaky spots and misleading signals, each written as
-   symptom, then cause, then fix.
+每个领域是一个短文件，每个文件回答同样的四个问题：
 
-Open only the file for the area you changed. Each file links to the existing doc for
-depth instead of copying it.
+1. **存在什么：** 该领域的各个部件，采用大家应该使用的名称。
+2. **用户怎么触达：** CLI 命令、API 路由、界面页面或配置项。
+3. **怎么驱动：** 助手可以运行来验证其工作的命令，以及预期输出。
+4. **通常会骗人的地方：** 已知陷阱、不稳定之处与误导性信号，每条都写成「症状 → 原因 → 修法」。
 
-## Conventions
+只打开你改动过的那个领域的文件。每个文件都链接到既有文档以获取细节，而不是把内容复制过来。
 
-- Commands assume a fresh install and the default server at `http://localhost:9889`.
-- Sample output is illustrative, reformatted and abbreviated with `…`. Ids such as
-  `museloop-<id>` and `<terminal-id>` stand for the random ids museloop prints.
-- A "what usually lies" item cites the code or doc that backs it (`path:line` on the
-  commit the entry was last checked against). An item that could not be checked against
-  code, a doc or a run says "unverified", so a reader knows to check it before relying on it.
-- To drive an area without touching your real museloop, use a scratch server. It needs a
-  home of its own, because the server lock is per home, not per port (see
-  [server-and-health](server-and-health.md)):
+## 约定
+
+- 命令假定是全新安装，并使用默认服务器 `http://localhost:9889`。
+- 示例输出仅作示意，做了重新排版，并用 `…` 省略。像 `museloop-<id>` 和 `<terminal-id>` 这样的 id 代表 museloop 打印出的随机 id。
+-「通常会骗人的地方」中的每一条都会引用支撑它的代码或文档（`path:line`，对应该条目最后核对时所依据的提交）。无法对照代码、文档或运行结果核实的条目会标注为「未核实」，让读者知道在依赖它之前需要自行确认。
+- 想在不碰你真实 museloop 的前提下驱动某个领域，用一台临时服务器。它需要自己的 home，因为服务锁是按 home 而非按端口加的（见 [server-and-health](server-and-health.md)）：
 
   ```bash
   export MUSELOOP_HOME_DIR="$(mktemp -d)" MUSELOOP_API_PORT=19889
   museloop init && museloop-server --port 19889
   ```
 
-  Every `museloop` command run with the same two variables talks to that server. Stop it with
-  Ctrl+C and delete the folder when you're done. A scratch `MUSELOOP_HOME_DIR` doesn't
-  isolate tmux or herdr; see [backends](backends.md).
+  在设置同样这两个变量的情况下运行的每条 `museloop` 命令都会连到那台服务器。用完用 Ctrl+C 停掉并删掉该目录。临时 `MUSELOOP_HOME_DIR` 并不能隔离 tmux 或 herdr，参见 [backends](backends.md)。
 
-## The update rule
+## 更新规则
 
-A PR that changes an area's behaviour updates that area's entry in the same PR.
-Otherwise the map goes stale and starts to lie, which is worse than no map.
+改变某个领域行为的 PR，必须在同一个 PR 里更新该领域的条目。否则这张地图就会过时并开始骗人，那比没有地图更糟。
 
-The map describes the product as it is today. It shares no data with a status page or
-a roadmap.
+这张地图描述的是产品今天的样子。它与状态页或路线图不共享任何数据。
 
-## Sweep order
+## 巡检顺序
 
-To answer "did we break anything broadly?", walk the areas in this order: the basics
-first, then sessions and delegation, then the rest, and finally an end-to-end journey.
+要回答「我们有没有大范围弄坏什么？」，按以下顺序过一遍各个领域：先基础部分，再会话与委派，然后是其余部分，最后走一遍端到端流程。
 
-| # | Area | Covers | File |
+| # | 领域 | 覆盖内容 | 文件 |
 |---|---|---|---|
-| 1 | server-and-health | `museloop-server`, `museloop init`, `museloop info`, `GET /health` | [server-and-health.md](server-and-health.md) |
-| 2 | backends | tmux, herdr and herdr-app | [backends.md](backends.md) |
-| 3 | providers | the `ProviderType` values and `mock_cli` | [providers.md](providers.md) |
-| 4 | sessions-and-terminals | `museloop launch`, `museloop session`, `museloop terminal`, `/sessions`, `/terminals/{id}` | to come |
-| 5 | delegation-and-inbox | handoff, assign, `send_message`, inbox delivery | to come |
-| 6 | profiles-and-install | `museloop profile`, `museloop install` | to come |
-| 7 | tool-restrictions-and-security | | to come |
-| 8 | workflows | `museloop workflow` | to come |
-| 9 | flows-and-schedule | `museloop schedule` | to come |
-| 10 | memory-and-graph | `museloop memory`, the vault | to come |
-| 11 | [ephemeral-agents](ephemeral-agents.md) | `create_ephemeral_agent`, `POST /ephemeral-agents`, `ephemeral.*` | [Drive](ephemeral-agents.md#how-to-drive-it) |
-| 12 | agent-plugins-and-skills | `museloop skills` | to come |
-| 13 | fleet-and-remote | `museloop fleet`, `museloop worker` | to come |
-| 14 | [web-ui-tui-and-ag-ui](web-ui-tui-and-ag-ui.md) | phone agent screen, `/terminals/{id}/answer` | [Drive](web-ui-tui-and-ag-ui.md#how-to-drive-it) |
-| 15 | decisions | `museloop decisions` | to come |
-| 16 | mcp-server-and-apps | `museloop mcp-server` | to come |
-| 17 | journeys | end-to-end paths across areas: launch, delegate, get the result back | to come |
+| 1 | server-and-health | `museloop-server`、`museloop init`、`museloop info`、`GET /health` | [server-and-health.md](server-and-health.md) |
+| 2 | backends | tmux、herdr 与 herdr-app | [backends.md](backends.md) |
+| 3 | providers | 各个 `ProviderType` 取值与 `mock_cli` | [providers.md](providers.md) |
+| 4 | sessions-and-terminals | `museloop launch`、`museloop session`、`museloop terminal`、`/sessions`、`/terminals/{id}` | 待补 |
+| 5 | delegation-and-inbox | handoff、assign、`send_message`、收件箱投递 | 待补 |
+| 6 | profiles-and-install | `museloop profile`、`museloop install` | 待补 |
+| 7 | tool-restrictions-and-security | | 待补 |
+| 8 | workflows | `museloop workflow` | 待补 |
+| 9 | flows-and-schedule | `museloop schedule` | 待补 |
+| 10 | memory-and-graph | `museloop memory`、vault | 待补 |
+| 11 | [ephemeral-agents](ephemeral-agents.md) | `create_ephemeral_agent`、`POST /ephemeral-agents`、`ephemeral.*` | [Drive](ephemeral-agents.md#如何驱动它) |
+| 12 | agent-plugins-and-skills | `museloop skills` | 待补 |
+| 13 | fleet-and-remote | `museloop fleet`、`museloop worker` | 待补 |
+| 14 | [web-ui-tui-and-ag-ui](web-ui-tui-and-ag-ui.md) | 手机端智能体页面、`/terminals/{id}/answer` | [Drive](web-ui-tui-and-ag-ui.md#如何驱动它) |
+| 15 | decisions | `museloop decisions` | 待补 |
+| 16 | mcp-server-and-apps | `museloop mcp-server` | 待补 |
+| 17 | journeys | 跨领域的端到端路径：启动、委派、收回结果 | 待补 |
 
-## Adding an entry
+## 新增条目
 
-Copy the four headings from an existing file. Write the Drive step by running it, and
-paste the real output. For each "what usually lies" item, cite the code or doc that
-backs it, or mark it "unverified". Then add the file to the table
-above.
+从既有文件复制这四个标题。Drive 这一步要真的跑一遍，把真实输出贴上去。每条「通常会骗人的地方」都要引用支撑它的代码或文档，或者标注为「未核实」。然后把该文件加进上表。

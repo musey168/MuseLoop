@@ -1,84 +1,90 @@
-# Herdr app backend
+# Herdr 应用后端
 
-> **Experimental.** The `herdr-app` backend is opt-in. The default backend is [tmux](tmux.md).
+> 本文为上游归档快照，仅供追溯参考；当前实现以 docs/规格-v1.md 与 docs/功能规格-P0.md 为准。
 
-## What it is
+> **实验性。** `herdr-app` 后端需主动启用（opt-in）。默认后端是 [tmux](tmux.md)。
 
-With the `herdr-app` backend, museloop runs its terminals in a dedicated herdr-core (`hc`) session, and the Herdr desktop app shows them: one space per museloop session and one tab per museloop terminal, named after the museloop session and window. herdr-core reports each agent's status natively (`working`, `blocked`, `idle`, `done`), so museloop delivers inbox messages from herdr-core's event stream instead of polling terminal output.
+## 它是什么
 
-This backend is separate from the [herdr TUI backend](herdr.md) (`terminal.backend: "herdr"`), which talks to the `herdr` terminal multiplexer.
+使用 `herdr-app` 后端时，museloop 在专用的 herdr-core（`hc`）会话中运行它的终端，并由 Herdr 桌面应用显示它们：每个 museloop 会话对应一个 space，每个 museloop 终端对应一个 tab，按 museloop 会话和窗口命名。herdr-core 原生上报每个 agent 的状态（`working`、`blocked`、`idle`、`done`），因此 museloop 从 herdr-core 的事件流投递 inbox 消息，而非轮询终端输出。
 
-## Prerequisites
+该后端与 [herdr TUI 后端](herdr.md)（`terminal.backend: "herdr"`）不同，后者与 `herdr` 终端多路复用器通信。
 
-- herdr-core 0.1.21 or later on the machine where museloop runs. Check with `hc --version`. museloop looks for `hc`, then `herdr-core`, on `PATH`.
-- The Herdr desktop app, if you want to see the terminals. museloop works without it.
+## 前置条件
 
-## Enable it
+- 在运行 museloop 的机器上安装 herdr-core 0.1.21 或更高版本。用 `hc --version` 检查。museloop 会在 `PATH` 上先找 `hc`，再找 `herdr-core`。
+- Herdr 桌面应用，如果你想看到这些终端。museloop 没有它也能工作。
 
-Pick one:
+## 启用它
+
+选其一：
 
 - `museloop config set terminal.backend herdr-app`
-- `MUSELOOP_TERMINAL_BACKEND=herdr-app` in the museloop-server's environment
+- 在 museloop-server 的环境中设置 `MUSELOOP_TERMINAL_BACKEND=herdr-app`
 - `museloop-server --terminal herdr-app`
 
-The herdr-core session defaults to `museloop`. To use another one, run `museloop config set terminal.herdr_app_session <name>` or set `MUSELOOP_HERDR_APP_SESSION`. museloop-server starts that session's core when it isn't running. It never uses your `default` session, the one the app opens for your own terminals.
+herdr-core 会话默认名为 `museloop`。要使用另一个名字，运行 `museloop config set terminal.herdr_app_session <name>` 或设置 `MUSELOOP_HERDR_APP_SESSION`。当该会话的核心未运行时，museloop-server 会启动它。它从不使用你的 `default` 会话，也就是应用为你自己的终端打开的那个会话。
 
-Check it took effect with `GET /health`: `terminal_backend` is `"herdr-app"`, and `components["herdr-core"]` is `"ok"` when `hc` or `herdr-core` is on `PATH` (`"unavailable"` otherwise).
+用 `GET /health` 确认已生效：`terminal_backend` 为 `"herdr-app"`，并且当 `hc` 或 `herdr-core` 在 `PATH` 上时 `components["herdr-core"]` 为 `"ok"`（否则为 `"unavailable"`）。
 
-## Show it in the app
+## 在应用中显示它
 
-Add the museloop core as a machine on the machine where the app runs:
+在运行应用的机器上，把 museloop 核心添加为一台机器：
 
-- museloop on a remote host: `hc machine add <ssh-host> --session museloop`
-- museloop on the same machine as the app: `hc machine add --via "sh -c" --name museloop-local --session museloop`
+- museloop 在远程主机上：`hc machine add <ssh-host> --session museloop`
+- museloop 与应用在同一台机器上：`hc machine add --via "sh -c" --name museloop-local --session museloop`
 
-Use your `terminal.herdr_app_session` value in place of `museloop` if you changed it.
+如果你改过名字，用你的 `terminal.herdr_app_session` 值替换 `museloop`。
 
-## A dedicated museloop window
+## 一个专用的 museloop 窗口
 
-If you add museloop as a machine in your main window, its sessions mix with your own work. [`examples/herdr-app-museloop-window/`](../examples/herdr-app-museloop-window/) is an example of a second Herdr window with its own app home and its own herdr-core session. That window lists only museloop. Its [README](../examples/herdr-app-museloop-window/README.md) opens with a Quick start (prerequisites, install, open, remove) and covers every option, the app switcher name and icon, upgrade and uninstall. Each region of the window has one job:
+如果你把 museloop 作为机器添加到主窗口中，它的会话会与你自己的工作混在一起。[`examples/herdr-app-museloop-window/`](../examples/herdr-app-museloop-window/) 是一个示例，展示了第二个 Herdr 窗口，它有自己的 app home 和自己的 herdr-core 会话。那个窗口只列出 museloop。它的 [README](../examples/herdr-app-museloop-window/README.md) 以快速开始（前置条件、安装、打开、移除）开篇，并涵盖每个选项、应用切换器名称与图标、升级与卸载。窗口的每个区域各司其职：
 
-- **Sessions and Agents**, the two blocks of the left sidebar. Sessions lists one line per museloop session (a status glyph, its name and, for a session that needs you or has an unseen reply, a `!` square or a green dot; no word is drawn, the words are the tooltip), and the list keeps a stable order, the oldest session first, so no row jumps when a state changes (the marks, the status bar counts and its filters carry the attention). Agents shows the selected session as a tree of who started whom, one line per agent named like its Herdr tab. The words of a state (done, idle, working) are in the line's tooltip, and a name that does not fit ends in an ellipsis; drag the sidebar's edge to widen it. It lists every agent of the session; only a session of more than 12 agents folds its deepest workers into "N workers", and a pin on a worker puts its tab in the top bar.
-- **The top bar** holds the tabs of the focused session's shown agents, and the **Schedules** and **Workflows** buttons.
-- **The right sidebar** starts hidden. A top-bar button opens it at the list of schedules or of workflows, and a row shows that item's details. You can create (disabled), enable, disable, run, and edit schedules, and run, cancel, resume, create, and edit workflows. Schedules need the routes `POST /flows/validate` and `PUT /flows/{name}`. On a museloop-server without `POST /flows/validate`, Create is disabled (that server's create would arm the schedule and overwrite a schedule with the same name), and the form points to `museloop schedule add` and `museloop schedule disable`. A first workflow run that needs plan approval shows the `museloop workflow approve` command to run in a terminal: the window has no approve button.
-- **The dialog** is one centered overlay for every form: a new session, a schedule, a workflow, and a workflow run. Whether Esc and Tab behave as designed in that overlay has not been verified on a Mac.
-- **The status bar** counts sessions, asking sessions, replies, and working sessions. Each count filters the Sessions block, and its `?` button explains the counts.
+- **Sessions 和 Agents**，左侧边栏的两个区块。Sessions 为每个 museloop 会话列出一行（一个状态字形、它的名字，以及对于需要你处理或存在未读回复的会话，一个 `!` 方块或绿点；不绘制文字，文字在 tooltip 中），列表保持稳定顺序，最旧的会话在前，因此某个状态变化时不会有行跳动（标记、状态栏计数及其过滤器承载了注意提示）。Agents 把选中的会话显示为谁启动了谁的一棵树，每个 agent 一行，命名与其 Herdr tab 相同。某个状态的词（done、idle、working）在该行的 tooltip 中，放不下的名字以省略号结尾；拖动侧边栏边缘可将其加宽。它会列出会话的每个 agent；只有超过 12 个 agent 的会话才会把最深的 worker 折叠为 “N workers”，而某个 worker 上的图钉会把它对应的 tab 放到顶部栏。
 
-**Draft with AI** (marked "proposed") fills a schedule or workflow form from an author session that the window deletes afterward. You set up the author: `draftProfile` must name a museloop agent profile that declares exactly one MCP server, `museloop-mcp-server`, sets no `native_agent`, and runs on a native, non-install-time provider that is installed and listed in `draftProviders`. The window reads museloop through `curl` on the museloop machine. Request bodies (messages, schedule prompts, workflow source, run inputs, and Draft descriptions) are visible in `ps` on the museloop machine while curl runs, and environment values are never sent. It needs a museloop-server on the `herdr-app` backend with no auth token. See the example's [README](../examples/herdr-app-museloop-window/README.md) for prerequisites, topologies, limits, and troubleshooting, and its [CHECKLIST](../examples/herdr-app-museloop-window/CHECKLIST.md) for a step-by-step test.
+- **顶部栏**放置聚焦会话所显示 agent 的 tabs，以及 **Schedules** 和 **Workflows** 按钮。
 
-- Run `install.sh` from that folder on the machine where the app runs. Use `--museloop-ssh-host <host>` when museloop runs on another machine, or `--local` when it runs on the same machine as the app. `install.sh --help` lists every option.
-- The installer needs `jq` and `hc` 0.1.21 or later, and it fetches nothing from the network. It writes a launcher, `herdr-museloop` in `~/.local/bin` by default, and on macOS a copy of the Herdr app named `museloop.app` in `~/Applications`, so the Dock and Cmd+Tab say museloop (`--no-app-copy` skips it). Herdr's updater runs inside that copy and can replace it with a stock Herdr bundle; the launcher then rebuilds it before it opens the window. The installer reads both shapes of Herdr's `main` layout, the one before 0.1.20 and the one 0.1.20 brought.
-- The installer supports macOS. On Linux it exits with code 4.
-- The installer never changes your main window's app home or the core session museloop uses. `uninstall.sh` removes what the installer made and keeps the window's home as `<home>.removed-<epoch>`.
+- **右侧边栏**初始是隐藏的。顶部栏的一个按钮会在调度列表或工作流列表处打开它，某一行会显示该项的详情。你可以创建（禁用状态）、启用、禁用、运行和编辑调度，以及运行、取消、恢复、创建和编辑工作流。Schedules 需要路由 `POST /flows/validate` 和 `PUT /flows/{name}`。在没有 `POST /flows/validate` 的 museloop-server 上，Create 被禁用（该服务器的创建会武装该调度并覆盖同名调度），且表单会提示使用 `museloop schedule add` 和 `museloop schedule disable`。首次运行一个需要计划审批的工作流时，会显示该在终端中运行的 `museloop workflow approve` 命令：窗口没有审批按钮。
 
-## How museloop uses the core
+- **对话框**是用于每种表单的单一居中覆盖层：新会话、调度、工作流和工作流运行。在 macOS 上，Esc 和 Tab 在该覆盖层中是否按设计工作尚未验证。
 
-- **Labels.** Every terminal carries `museloop.managed=1`, `museloop.terminal_id`, `museloop.session`, `museloop.window`, and `museloop.home`, plus the app's `herdr.space` and `herdr.tab` placement labels. Every terminal in one museloop session gets the same `herdr.space`, so the session's terminals share one space in the app.
-- **Role labels.** A terminal that museloop creates for an agent also carries `museloop.profile`, the agent profile name, and, for a worker that `assign` or `handoff` creates from a supervisor on the same node, `museloop.caller`, the supervisor's terminal id. museloop writes both labels in the same `terminal.run` call as the labels above, and it writes `museloop.caller` only when it has a caller. These terminals have no `museloop.caller`:
-  - A root terminal, for example one from `museloop launch`.
-  - A worker that a supervisor on another node places with `target_host`. That supervisor has no terminal on this node, so museloop records no caller. `GET /terminals/{terminal_id}` returns the supervisor's id as `callback_terminal_id` instead, until museloop-server restarts.
+- **状态栏**统计会话、正在询问的会话、回复和工作中的会话。每个计数都会过滤 Sessions 区块，它的 `?` 按钮解释这些计数的含义。
 
-  A plain window that `museloop terminal restore` recreates has no agent, so it carries neither label, and neither do terminals created before museloop added them. For those, read `agent_profile` and `caller_id` from `GET /terminals/{terminal_id}`. The tmux and herdr TUI backends have no labels and ignore them.
-- **`museloop.waiting`.** A terminal that waits for workers carries `museloop.waiting`, the number of its open delegation edges: one per `assign` with a callback (the default) and one per `send_message` that expects a reply or goes to a terminal the sender created, until a reply, an auto-forward or the worker's end closes it. museloop sets it when an edge opens or closes, removes it when the count is 0 (a terminal that waits on nothing carries no `museloop.waiting`), and the delegation sweep, every 30 seconds, sets or removes it on every terminal of this server so that a missed update is corrected. One path closes edges without setting the label and leaves the correction to the sweep: the bulk deletion of terminal rows, which session teardown and the recycling of a flow's terminals use. Deleting one terminal, a worker that ends, and a worker that fails to start set it at once. A `handoff` sets nothing. Only the herdr-app backend writes it, and a caller cannot set it through `extra_labels`. A client that reads the labels, such as a Herdr window, can use it to tell an agent that waits for its workers from one that is done.
-- **`museloop.home`.** This label identifies the museloop-server: the first 16 hex digits of the SHA-256 of its resolved museloop home directory (`MUSELOOP_HOME_DIR`). Several museloop-servers with different homes can share one core. Each one sees, reconciles, and kills only terminals with its own `museloop.home`. Two servers that use the same session name share that session's space in the app. Neither one removes the space while the other still has terminals in it.
-- **Connections.** Each `hc connect` child is one connection to the core. A museloop-server keeps one for requests, one for the event stream, and one for input to each museloop terminal it has typed into. So with N such terminals there are N + 2 children (about 2.4 MB of memory each with herdr-core 0.1.21). Input has a connection per terminal because herdr-core answers a connection one request at a time, and it can hold a send for up to 60 s while a person has a draft in that terminal. On a shared connection, that would hold input to every other terminal. A terminal's input connection closes when museloop kills the terminal, when the terminal is gone from the core, and when museloop-server stops.
-- **Tab order.** The app puts a newly adopted tab right after the tab that is selected, which is usually the conductor. After each adoption and each layout change, museloop puts its own tabs back in order: each tab follows the tab of the terminal that created it (`caller_id`), and siblings are in creation order. museloop moves only its own tabs, within the positions they already hold. A tab it doesn't own (your own tab in a museloop space, or another museloop-server's) keeps its place, so two servers sharing a space don't undo each other. If you drag a museloop tab elsewhere, museloop moves it back on the next layout change.
-- **Reconcile.** Each time the event stream connects, museloop compares its database with the core. It drops a museloop terminal row only when the core has a record for that terminal, under this server's `museloop.home`, and every such record is finished. Rows the core has never heard of are left alone, including rows from the tmux or herdr TUI backend. It also kills live terminals that carry this server's labels but have no row.
+**用 AI 起草**（标记为“proposed”）从某个作者会话填充调度或工作流表单，窗口随后会删除该会话。你需要自己配置这个作者：`draftProfile` 必须指定一个 museloop agent profile，该 profile 声明恰好一个 MCP server，即 `museloop-mcp-server`，不设 `native_agent`，并运行在一个已安装且列在 `draftProviders` 中的原生（非 install-time）provider 上。窗口通过 museloop 机器上的 `curl` 读取 museloop。请求体（消息、调度 prompt、工作流源码、运行输入以及 Draft 描述）在 curl 运行期间会于 museloop 机器上的 `ps` 中可见，而环境变量值绝不会被发送。它需要一台处于 `herdr-app` 后端且不带 auth token 的 museloop-server。参见该示例的 [README](../examples/herdr-app-museloop-window/README.md) 了解前置条件、拓扑、限制与故障排查，以及它的 [CHECKLIST](../examples/herdr-app-museloop-window/CHECKLIST.md) 了解分步测试。
 
-## Behavior to know about
+- 在运行应用的机器上，从该文件夹运行 `install.sh`。当 museloop 运行在另一台机器上时使用 `--museloop-ssh-host <host>`，当 museloop 跑在与应用相同的机器上时使用 `--local`。`install.sh --help` 会列出每个选项。
+- 安装程序需要 `jq` 和 `hc` 0.1.21 或更高版本，且不从网络抓取任何内容。它会写一个启动器，默认位于 `~/.local/bin` 的 `herdr-museloop`，并在 macOS 上把 Herdr 应用的一份副本命名为 `museloop.app` 写入 `~/Applications`，这样 Dock 和 Cmd+Tab 都会显示 museloop（`--no-app-copy` 可跳过它）。Herdr 的更新器会在那份副本内运行，并可能用一个原版 Herdr bundle 替换它；启动器随后会在打开窗口前重新构建它。安装程序会读取 Herdr `main` 布局的两种形态：0.1.20 之前的那一种，以及 0.1.20 带来的那一种。
+- 安装程序支持 macOS。在 Linux 上它会以退出码 4 退出。
+- 安装程序绝不改变你主窗口的 app home，也不改变 museloop 使用的核心会话。`uninstall.sh` 会移除安装程序所创建的内容，并把窗口的 home 保留为 `<home>.removed-<epoch>`。
 
-- **Kept terminals.** The app sets `keep` on terminals it shows. When an agent is lost, herdr-core replaces it with a shell, and museloop then closes that shell.
-- **Native `error` is ignored.** herdr-core keeps a terminal's status at `error` after a failed turn, even once the agent is back at its prompt. museloop doesn't treat that as an error: it reads the agent's screen, as it does when no status is reported, so the terminal keeps taking input. Inbox messages aren't delivered on `error`; they go out on the next `idle` or `done`.
-- **Inbox delivery waits about 10 seconds after a turn ends.** When an agent reports `idle` or `done`, museloop first waits for its output to settle (the same 10-second completion wait as on the other backends) and reports the terminal as processing meanwhile. So a queued message reaches it about 10 seconds after the turn ends, not at once.
-- **Sends wait.** herdr-core waits until 3 s after a person's last key, and for their unfinished draft (up to 60 s). During its first 10 s, a new terminal also waits for its output to settle.
-- **Enter comes 200 ms after the paste.** herdr-core presses Enter a fixed 200 ms after it pastes, and museloop can't ask it for a longer gap per send (only a herdr-core template can set one). Some agents need longer: museloop waits 2 s for Claude Code on tmux. So museloop checks each inbox delivery: if the agent hasn't started within 8 seconds and the message is still in its prompt box, museloop presses Enter again, up to two times. The first task sent to a new worker is checked in a similar way.
-- **Keys without Enter.** Text sent without Enter (for example, a short menu answer) is typed key by key through `terminal.keys`. It's limited to 64 printable characters that `terminal.keys` accepts as key names: letters in either case, digits, and unshifted punctuation such as `-`, `/`, `.`, and `=`. A space is sent as the `space` key. Shifted punctuation such as `?`, `!`, `_`, or `:` is rejected, and nothing is typed.
-- **History depth.** museloop reads at most 2000 lines of history per terminal. herdr-core 0.1.21 returns about 3000 screen rows, and a line wider than the terminal takes more than one row.
-- **Stopping the core.** Remove the machine entry from the app first (`hc machine rm museloop-local`, or the app's machine list), then stop the core with `HC_SESSION=museloop hc server stop`. If you stop the core first, the app's reconnect can start it again.
+## museloop 如何使用核心
 
-## Migrating from the herdr TUI
+- **标签（Labels）。** 每个终端都带有 `museloop.managed=1`、`museloop.terminal_id`、`museloop.session`、`museloop.window` 和 `museloop.home`，外加应用的 `herdr.space` 和 `herdr.tab` 放置标签。同一个 museloop 会话中的每个终端都获得相同的 `herdr.space`，因此该会话的终端在应用中共享一个 space。
+- **角色标签（Role labels）。** museloop 为某个 agent 创建的终端还带有 `museloop.profile`（agent profile 名称），以及——对于由同一节点上的 supervisor 通过 `assign` 或 `handoff` 创建的 worker——`museloop.caller`（supervisor 的终端 id）。museloop 在与上面那些标签同一次 `terminal.run` 调用中写入这两个标签，并且只有存在 caller 时才写入 `museloop.caller`。以下终端没有 `museloop.caller`：
+  - 根终端，例如来自 `museloop launch` 的终端。
+  - 由另一节点上的 supervisor 用 `target_host` 放置的 worker。该 supervisor 在此节点上没有终端，因此 museloop 不记录 caller。作为替代，`GET /terminals/{terminal_id}` 会在 museloop-server 重启之前返回该 supervisor 的 id 作为 `callback_terminal_id`。
 
-If you used the herdr TUI for your own work, `scripts/herdr_tui_to_app.py` copies it into the app once. It reads the TUI (herdr 0.9.x) and creates a herdr-core terminal for every pane, placed so the app shows one space per TUI workspace and one tab per TUI tab. Claude Code and Codex panes are relaunched and resume their agent session with their original arguments. Every other pane gets a login shell in its last working directory. The script only reads the TUI and never changes it.
+  `museloop terminal restore` 重建的普通窗口没有 agent，因此两个标签都不带；在 museloop 加入它们之前创建的终端也都不带。对于这些，从 `GET /terminals/{terminal_id}` 读取 `agent_profile` 和 `caller_id`。tmux 和 herdr TUI 后端没有标签，并忽略它们。
+- **`museloop.waiting`。** 等待 worker 的终端带有 `museloop.waiting`，即其打开的委派边（delegation edge）数量：每有一个带回调的 `assign`（默认情况）算一个，每有一个期望回复或发往发送者所创建终端的 `send_message` 算一个，直到回复、自动转发或 worker 结束将其关闭为止。museloop 在一条边打开或关闭时设置它，当计数为 0 时移除它（不等待任何东西的终端不带 `museloop.waiting`），而委派清扫（每 30 秒一次）会在此服务器的每个终端上设置或移除它，以纠正遗漏的更新。有一条路径关闭边时不设置该标签，而把纠正留给清扫：终端行的批量删除，会话拆除和某个工作流终端的回收会用到它。删除单个终端、worker 结束、worker 启动失败都会立即设置它。`handoff` 不设置任何东西。只有 herdr-app 后端会写它，且 caller 无法通过 `extra_labels` 设置它。读取这些标签的客户端（例如 Herdr 窗口）可以用它来区分一个等待其 worker 的 agent 与一个已完成的 agent。
+- **`museloop.home`。** 这个标签标识 museloop-server：其解析后的 museloop home 目录（`MUSELOOP_HOME_DIR`）的 SHA-256 前 16 个十六进制数字。多个 home 不同的 museloop-server 可以共享同一个核心。每一个只看到、协调并杀死自己 `museloop.home` 名下的终端。使用相同会话名的两个服务器共享该会话在应用中的 space。当其中一个仍有终端在其中时，两者都不会移除该 space。
+- **连接（Connections）。** 每个 `hc connect` 子进程都是一条到核心的连接。一个 museloop-server 为一个请求保留一条连接、一条用于事件流，另外为它打过字的每个 museloop 终端各保留一条用于输入的连接。因此若有 N 个这样的终端，就有 N + 2 个子进程（在 herdr-core 0.1.21 下每个约占 2.4 MB 内存）。输入为每个终端各用一条连接，是因为 herdr-core 一次只应答一条连接上的一个请求，并且当某人在该终端中留有草稿时，它可以把一次发送挂起长达 60 秒。在共享连接上，那会挂起发往其他每个终端的输入。某终端的输入连接在 museloop 杀死该终端时、当该终端已从核心中消失时、以及 museloop-server 停止时关闭。
+- **Tab 顺序（Tab order）。** 应用会把新被接管的 tab 紧跟在被选中的 tab 之后，那个 tab 通常是 conductor。每次接管和每次布局变化之后，museloop 都会把它自己的 tabs 恢复顺序：每个 tab 跟在其创建它的终端的标签之后（`caller_id`），同级按创建顺序排列。museloop 只移动它自己的 tabs，且限于它们已占据的位置之内。它不拥有的 tab（你在 museloop space 中的自己的 tab，或另一个 museloop-server 的 tab）保持其位置，因此共享一个 space 的两个服务器不会互相撤销。如果你把某个 museloop tab 拖到别处，museloop 会在下次布局变化时把它移回。
+- **协调（Reconcile）。** 每次事件流连接时，museloop 都会把自己的数据库与核心进行比较。只有当核心在该服务器的 `museloop.home` 下、对该终端有记录，且每条这样的记录都已结束时，它才会删除一条 museloop 终端行。核心从未听说过的行会被保留，包括来自 tmux 或 herdr TUI 后端的行。它还会杀死带有本服务器标签但无对应行的活终端。
+
+## 需要了解的行为
+
+- **保留的终端（Kept terminals）。** 应用为它显示的终端设置 `keep`。当某个 agent 丢失时，herdr-core 用一个 shell 替换它，museloop 随后关闭那个 shell。
+- **原生 `error` 被忽略。** herdr-core 在一轮失败后会把终端的状保持在 `error`，即使该 agent 已回到其提示符处。museloop 不把这当作错误：它会像没有上报状态时那样读取 agent 的屏幕，因此终端继续接受输入。inbox 消息在 `error` 上不投递；它们会在下一个 `idle` 或 `done` 时发出。
+- **inbox 投递在一轮结束后约等 10 秒。** 当 agent 上报 `idle` 或 `done` 时，museloop 首先等待其输出稳定（与其他后端相同的 10 秒完成等待），并在此期间把该终端上报为 processing。因此一条排队的消息大约在一轮结束 10 秒后才到达它，而非立即。
+- **发送会等待。** herdr-core 会等到某人最后一次按键之后 3 秒，以及等到其未完成的草稿（最长 60 秒）。新终端在其最初的 10 秒内也会等待其输出稳定。
+- **Enter 在粘贴后 200 ms 到来。** herdr-core 在粘贴后固定的 200 ms 按下 Enter，museloop 无法为每次发送向它要求更长的间隔（只有 herdr-core 模板才能设置）。有些 agent 需要更长：在 tmux 上 museloop 会为 Claude Code 等 2 秒。因此 museloop 会检查每次 inbox 投递：如果该 agent 在 8 秒内没有开始，且消息仍在其提示符框中，museloop 会再次按 Enter，最多两次。发给新 worker 的第一个任务也用类似方式检查。
+- **不带 Enter 的按键。** 不带 Enter 发送的文本（例如一个简短的菜单回答）会通过 `terminal.keys` 逐键键入。它限于 64 个可打印字符，且这些字符须是 `terminal.keys` 作为键名接受的：大小写字母、数字，以及如 `-`、`/`、`.`、`=` 这样未按 Shift 的标点。空格作为 `space` 键发送。诸如 `?`、`!`、`_` 或 `:` 这类需按 Shift 的标点会被拒绝，且不键入任何内容。
+- **历史深度（History depth）。** museloop 每个终端至多读取 2000 行历史。herdr-core 0.1.21 返回约 3000 屏幕行，而比终端更宽的一行会占据不止一行。
+- **停止核心。** 先从应用中移除机器条目（`hc machine rm museloop-local`，或应用中的机器列表），然后用 `HC_SESSION=museloop hc server stop` 停止核心。如果你先停止核心，应用的重连可能会再次启动它。
+
+## 从 herdr TUI 迁移
+
+如果你曾用 herdr TUI 做自己的工作，`scripts/herdr_tui_to_app.py` 会把它一次性复制到应用中。它读取该 TUI（herdr 0.9.x），为每个 pane 创建一个 herdr-core 终端，放置得使应用为每个 TUI workspace 显示一个 space、为每个 TUI tab 显示一个 tab。Claude Code 和 Codex pane 会被重新启动，并以它们原有的参数恢复它们的 agent 会话。其他每个 pane 在其最后的工作目录中获得一个登录 shell。该脚本只读取 TUI，绝不改动它。
 
 ```bash
 python3 scripts/herdr_tui_to_app.py                               # dry run: print the plan
@@ -86,14 +92,14 @@ python3 scripts/herdr_tui_to_app.py --tui-session default --apply # create the t
 python3 scripts/herdr_tui_to_app.py --rename-only                 # name spaces and tabs later
 ```
 
-- The target is your `default` hc session, the one the app opens. Use `--hc-session <name>` to change it.
-- The TUI's `museloop` session is skipped unless you pass `--include-museloop`. museloop's own terminals don't move: after you switch `terminal.backend` to `herdr-app`, start new museloop sessions. The reconcile leaves the old herdr TUI rows in the database alone.
-- Running it again is safe. Each terminal carries a `migrated.from` label, and the script skips panes it has already copied.
-- Run `python3 scripts/herdr_tui_to_app.py --help` for every option. `--self-test` runs its offline checks.
+- 目标是你的 `default` hc 会话，即应用打开的那个。用 `--hc-session <name>` 更改它。
+- 除非传入 `--include-museloop`，否则会跳过 TUI 的 `museloop` 会话。museloop 自己的终端不会移动：在你把 `terminal.backend` 切换到 `herdr-app` 之后，启动新的 museloop 会话。协调逻辑会把旧的 herdr TUI 行留在数据库中不动。
+- 再次运行是安全的。每个终端带有 `migrated.from` 标签，脚本会跳过它已复制过的 pane。
+- 运行 `python3 scripts/herdr_tui_to_app.py --help` 查看每个选项。`--self-test` 运行其离线检查。
 
-## Troubleshooting
+## 故障排查
 
-- List the museloop core's terminals: `HC_SESSION=museloop hc ls` (`--all` includes finished ones).
-- Check the core: `HC_SESSION=museloop hc server status`.
-- On the app's machine, list the machines the app knows: `hc machine ls`.
-- If museloop-server was started inside an app terminal, it ignores the inherited `HC_TERMINAL_ID`, `HC_TERMINAL_SOCKET`, `HC_SCOPE`, and `HC_SOCKET`, so it always talks to its own session's core. That includes `museloop attach` and the browser terminal.
+- 列出 museloop 核心的终端：`HC_SESSION=museloop hc ls`（`--all` 包含已完成的）。
+- 检查核心：`HC_SESSION=museloop hc server status`。
+- 在应用的机器上，列出应用已知的机器：`hc machine ls`。
+- 如果 museloop-server 是在某个应用终端内启动的，它会忽略继承的 `HC_TERMINAL_ID`、`HC_TERMINAL_SOCKET`、`HC_SCOPE` 和 `HC_SOCKET`，因此它总是与它自己会话的核心通信。这包括 `museloop attach` 和浏览器终端。
