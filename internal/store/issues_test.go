@@ -216,8 +216,8 @@ func TestGetIssueDetailAggregates(t *testing.T) {
 		t.Fatalf("缺表时应为空/0，得到 %+v", d)
 	}
 
+	// leases 已由迁移 004 建好，这里只需补 runs / costs 这两张后续票才建的表。
 	for _, ddl := range []string{
-		`CREATE TABLE leases (issue_id TEXT PRIMARY KEY, holder TEXT, attempt INTEGER, acquired_at TEXT, expires_at TEXT)`,
 		`CREATE TABLE runs (id TEXT PRIMARY KEY, issue_id TEXT, status TEXT, cost_usd REAL, cost_cny REAL)`,
 		`CREATE TABLE costs (id TEXT PRIMARY KEY, run_id TEXT, issue_id TEXT, project_id TEXT, model TEXT, tokens_in INTEGER, tokens_out INTEGER, cost_usd REAL, cost_cny REAL, pricing_version TEXT, created_at TEXT)`,
 	} {
@@ -225,7 +225,9 @@ func TestGetIssueDetailAggregates(t *testing.T) {
 			t.Fatalf("建表失败：%v", err)
 		}
 	}
-	if _, err := st.db.ExecContext(ctx, `INSERT INTO leases (issue_id,holder,attempt) VALUES (?,?,?)`, id, "agent:t1", 2); err != nil {
+	if _, err := st.db.ExecContext(ctx,
+		`INSERT INTO leases (issue_id,holder,attempt,acquired_at,expires_at) VALUES (?,?,?,?,?)`,
+		id, "agent:t1", 2, "2026-01-01T00:00:00Z", "2026-01-01T01:00:00Z"); err != nil {
 		t.Fatal(err)
 	}
 	for _, rid := range []string{"r1", "r2"} {

@@ -46,8 +46,31 @@ func (e *Engine) handleIssueList(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, issueListResponse{Issues: issues})
 }
 
+// handleIssueRoute 分发 /api/v1/issues/{id}[/claim|/release]：
+// id 为不含 / 的单段（如 file:1），尾段区分详情、认领、释放。
+func (e *Engine) handleIssueRoute(w http.ResponseWriter, r *http.Request) {
+	rest := strings.TrimPrefix(r.URL.Path, "/api/v1/issues/")
+	id, action, _ := strings.Cut(rest, "/")
+	if id == "" {
+		WriteError(w, NewAPIError(CatNotFound, "not_found",
+			"缺少工单号", "请求 GET /api/v1/issues/{工单号}"))
+		return
+	}
+	switch action {
+	case "":
+		e.handleIssueDetail(w, r, id)
+	case "claim":
+		e.handleIssueClaim(w, r, id)
+	case "release":
+		e.handleIssueRelease(w, r, id)
+	default:
+		WriteError(w, NewAPIError(CatNotFound, "not_found",
+			"接口不存在："+r.URL.Path, "工单接口只有 详情 / claim / release"))
+	}
+}
+
 // handleIssueDetail 处理 GET /api/v1/issues/{id}。
-func (e *Engine) handleIssueDetail(w http.ResponseWriter, r *http.Request) {
+func (e *Engine) handleIssueDetail(w http.ResponseWriter, r *http.Request, id string) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", http.MethodGet)
 		WriteJSON(w, http.StatusMethodNotAllowed, errorResponse{errorDetail{
@@ -55,12 +78,6 @@ func (e *Engine) handleIssueDetail(w http.ResponseWriter, r *http.Request) {
 			Message: "工单详情只支持 GET，收到 " + r.Method,
 			Next:    "改用 GET /api/v1/issues/{工单号}",
 		}})
-		return
-	}
-	id := strings.TrimPrefix(r.URL.Path, "/api/v1/issues/")
-	if id == "" {
-		WriteError(w, NewAPIError(CatNotFound, "not_found",
-			"缺少工单号", "请求 GET /api/v1/issues/{工单号}"))
 		return
 	}
 	if e.st == nil {
