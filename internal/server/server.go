@@ -22,6 +22,7 @@ const ListenAddr = "127.0.0.1:7878"
 type Engine struct {
 	version string
 	st      *store.Store // 工单查询用；nil 时相关接口返回 503
+	disp    Dispatcher   // 手动派工能力；nil 时派工接口返回 503
 
 	mu       sync.Mutex
 	status   string

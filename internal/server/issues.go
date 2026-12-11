@@ -102,8 +102,8 @@ func (e *Engine) handleIssueList(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, issueListResponse{Issues: issues})
 }
 
-// handleIssueRoute 分发 /api/v1/issues/{id}[/claim|/release]：
-// id 为不含 / 的单段（如 file:1），尾段区分详情、认领、释放。
+// handleIssueRoute 分发 /api/v1/issues/{id}[/claim|/release|/dispatch]：
+// id 为不含 / 的单段（如 file:1），尾段区分详情、认领、释放、派工。
 func (e *Engine) handleIssueRoute(w http.ResponseWriter, r *http.Request) {
 	rest := strings.TrimPrefix(r.URL.Path, "/api/v1/issues/")
 	id, action, _ := strings.Cut(rest, "/")
@@ -119,9 +119,11 @@ func (e *Engine) handleIssueRoute(w http.ResponseWriter, r *http.Request) {
 		e.handleIssueClaim(w, r, id)
 	case "release":
 		e.handleIssueRelease(w, r, id)
+	case "dispatch":
+		e.handleIssueDispatch(w, r, id)
 	default:
 		WriteError(w, NewAPIError(CatNotFound, "not_found",
-			"接口不存在："+r.URL.Path, "工单接口只有 详情 / claim / release"))
+			"接口不存在："+r.URL.Path, "工单接口只有 详情 / claim / release / dispatch"))
 	}
 }
 

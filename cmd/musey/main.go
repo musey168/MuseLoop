@@ -50,6 +50,8 @@ func main() {
 		runStatus(os.Args[2:])
 	case "issue":
 		runIssue(os.Args[2:])
+	case "dispatch":
+		runDispatch(os.Args[2:])
 	case "project":
 		runProject(os.Args[2:])
 	case "help", "-h", "--help":
@@ -70,6 +72,7 @@ func usage() {
   serve    启动引擎（HTTP 只绑 127.0.0.1:7878）
   status   查看引擎状态（经 HTTP 调 GET /api/v1/health）
   issue    工单列表、详情、建票与认领（issue list / show / add / claim / release）
+  dispatch 手动派一张票（musey dispatch <工单号> [--dry-run]），与自动派工同流程
   project  项目列表、详情与归档（project list / show / archive）
   version  打印版本`)
 }
@@ -156,6 +159,10 @@ func runServe() {
 		os.Exit(1)
 	} else if !started {
 		go server.TickEvery(engine, tickInterval())
+	}
+	// 手动派工（#79）：独立于自动循环，只要配置了 repos 就能派/演练；缺凭据只影响真跑。
+	if err := wireManualDispatcher(cfg, st, engine); err != nil {
+		fmt.Fprintln(os.Stderr, "提示：手动派工未启用（"+err.Error()+"）；musey dispatch 将返回不可用。")
 	}
 
 	ln, err := net.Listen("tcp", server.ListenAddr)
@@ -267,6 +274,45 @@ func hooksFromConfig(h config.HooksConfig) workspace.Hooks {
 		BeforeRemove: h.BeforeRemove,
 		Timeout:      time.Duration(h.TimeoutMS) * time.Millisecond,
 	}
+}
+
+// wireManualDispatcher 把 scheduler.Dispatch 接到 HTTP 派工接口（manual 模式）。
+// 只依赖 repos 配置即可支撑 dry-run（不碰模型）；真派工还需 MINIMAX_API_KEY 才能起 codex。
+// 无 repos 或无 checkout 时返回错误，由调用方降级为「派工不可用」，不影响引擎其余接口。
+func wireManualDispatcher(cfg *config.Config, st *store.Store, engine *server.Engine) error {
+	loc, err := repo.Load(context.Background(), cfg.Repos, nil)
+	if err != nil {
+		return fmt.Errorf("加载本机 checkout 失败：%w", err)
+	}
+	if len(loc.Checkouts()) == 0 {
+		return fmt.Errorf("配置里没有本机 checkout（repos），无法定位仓库")
+	}
+	provider, env, _ := codexProviderFromEnv()
+	if provider.Model == "" {
+		// 缺凭据时真跑起不来，但 dry-run 仍需展示默认模型：用与自动循环一致的默认值。
+		provider = workspace.CodexProvider{
+			Name: "minimax", BaseURL: "https://api.minimaxi.com/v1",
+			Model: "MiniMax-M2.7-highspeed", WireAPI: "responses", EnvKey: "MINIMAX_API_KEY",
+		}
+	}
+	cwd, _ := os.Getwd()
+	rc := scheduler.RunOneConfig{
+		Store:         st,
+		Locator:       loc,
+		TasksDir:      filepath.Join(cwd, "tasks"),
+		WorkspaceRoot: cfg.Workspace.Root,
+		Hooks:         hooksFromConfig(cfg.Hooks),
+		Provider:      provider,
+		Holder:        "cli-dispatch:" + strconv.Itoa(os.Getpid()),
+		LeaseTTL:      store.DefaultLeaseTTL,
+		NewDriver:     scheduler.CodexFactory(cfg.Codex.Path, env, nil, st),
+	}
+	engine.SetDispatcher(func(ctx context.Context, issueID string, dryRun bool) (scheduler.DispatchReport, error) {
+		return scheduler.Dispatch(ctx, rc, scheduler.DispatchOptions{
+			Mode: scheduler.DispatchManual, IssueID: issueID, DryRun: dryRun,
+		})
+	})
+	return nil
 }
 
 // runStatus 经 HTTP 读取引擎健康状态，是命令行走接口的最小示例。
@@ -493,6 +539,88 @@ func outputIssueDetail(d client.IssueDetail, asJSON bool) {
 		"认领人：%s\n尝试次数：%d\n运行次数：%d\n花费：$%.4f / ¥%.4f\n平台链接：%s\n",
 		d.ID, d.Source, d.Status, d.WorkType, project, d.RepoURL, d.Title,
 		orDash(d.ClaimedBy), d.Attempt, d.Runs, d.CostUSD, d.CostCNY, orDash(d.URL))
+}
+
+// runDispatch 手动派一张票：musey dispatch <工单号> [--dry-run] [--json] [--addr host:port]。
+// 走 HTTP 调引擎，与自动派工同一套编排；--dry-run 只输出计划，不产生副作用。
+func runDispatch(args []string) {
+	addr := server.ListenAddr
+	asJSON := false
+	dryRun := false
+	id := ""
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--addr":
+			if i+1 < len(args) {
+				addr = args[i+1]
+				i++
+			}
+		case "--json":
+			asJSON = true
+		case "--dry-run":
+			dryRun = true
+		default:
+			if id == "" {
+				id = args[i]
+			} else {
+				fmt.Fprintf(os.Stderr, "多余参数：%s\n", args[i])
+				os.Exit(1)
+			}
+		}
+	}
+	if id == "" {
+		fmt.Fprintln(os.Stderr, "用法：musey dispatch <工单号> [--dry-run] [--json] [--addr host:port]")
+		os.Exit(1)
+	}
+	// 真派工要等一张票跑完（可能几分钟），给足超时；dry-run 会很快返回。
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Hour)
+	defer cancel()
+	rep, err := client.New(addr).DispatchIssue(ctx, id, dryRun)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if asJSON {
+		out, _ := json.MarshalIndent(rep, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	if rep.DryRun {
+		printDispatchPlan(rep.Plan)
+		return
+	}
+	printDispatchOutcome(rep)
+}
+
+// printDispatchPlan 打印演练计划：将要认领哪张票、用哪个 checkout、建哪个 worktree/分支、什么 harness/模型、跑哪些步骤。
+func printDispatchPlan(p client.DispatchPlan) {
+	fmt.Println("演练（--dry-run）：只输出将要做什么，不认领、不建目录、不起进程。")
+	fmt.Printf("工单：%s（%s）%s\n", p.IssueID, orDash(p.Identifier), p.Title)
+	fmt.Printf("仓库：%s\n本机 checkout：%s\n", p.RepoURL, p.RepoPath)
+	fmt.Printf("工作区：%s\n分支：%s\n", p.WorkspacePath, p.Branch)
+	fmt.Printf("harness：%s　模型：%s\n", p.Harness, p.Model)
+	if len(p.GateCommands) > 0 {
+		fmt.Printf("门禁命令：%s\n", strings.Join(p.GateCommands, "；"))
+	} else {
+		fmt.Println("门禁命令：无")
+	}
+	fmt.Println("将跑的步骤：")
+	for i, s := range p.Steps {
+		fmt.Printf("  %d. %s\n", i+1, s)
+	}
+}
+
+// printDispatchOutcome 打印真派工结果。
+func printDispatchOutcome(rep client.DispatchReport) {
+	id := rep.Plan.IssueID
+	if rep.Result != nil {
+		id = rep.Result.IssueID
+		fmt.Printf("已派工：%s\n", id)
+		fmt.Printf("工作区：%s\n分支：%s\n线程：%s\n交接 PR：#%v\n",
+			rep.Result.WorkspacePath, rep.Result.Branch, rep.Result.ThreadID, rep.Result.PRNumber)
+	} else {
+		fmt.Printf("已派工：%s\n", id)
+	}
+	fmt.Printf("已推进到待确认（waiting_human），可用 musey issue show %s 查看。\n", id)
 }
 
 // failClient 把客户端错误按统一格式打到 stderr 并退出。
