@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -34,13 +35,39 @@ var topLevelKeys = []string{"workspace", "max_concurrent_agents", "max_concurren
 	"dispatch", "resources", "name", "description", "default_repo", "workflow", "budget",
 	"max_concurrent", "workspace_root"}
 
-// DispatchConfig 是调度筛选规则（docs/功能规格.md F07）：生效状态 / 终态状态 / 查询表达式。
-// 生效状态与终态状态的差集即可派工的状态；query_filter 在此之上继续收窄候选。
-// dispatch.rules（标签通配、优先级等细规则）归 #86，本票不含。
+// DispatchConfig 是调度筛选规则（docs/功能规格.md F07）：生效状态 / 终态状态 / 查询表达式 /
+// 声明式派工规则。生效与终态的差集即可派工的状态；query_filter 在此之上继续收窄候选；
+// dispatch.rules 再在候选上做规则判定（语义见 docs/派工规则.md）。
 type DispatchConfig struct {
 	ActiveStates   []string
 	TerminalStates []string
 	QueryFilter    string
+	Rules          []DispatchRule
+}
+
+// DispatchRule 是一条声明式派工规则：Match 里出现的每个键都要满足（AND），
+// 同一个键的多个值任一满足即可（OR/ANY-of）。Match 全空（没有 match 条件）的规则匹配所有工单，作兜底。
+// 规则本身只描述「匹配什么」，不写派工动作——引擎对所有规则一视同仁（#86）。
+type DispatchRule struct {
+	Name  string
+	Match RuleMatch
+}
+
+// RuleMatch 是规则的可选匹配条件；某字段为空表示该键不参与匹配（不做该维度判断）。
+type RuleMatch struct {
+	Labels     []string           // 标签 glob（path.Match，大小写不敏感，ANY-of）
+	IssueType  []string           // 工单类型 work_type（code/research/ops）精确匹配，大小写不敏感，ANY-of
+	Priority   *PriorityPredicate // 优先级数值比较
+	Identifier []string           // 编号 glob（path.Match，大小写敏感，ANY-of）
+	Assignee   []string           // 负责人精确匹配，大小写不敏感，ANY-of
+	Title      []string           // 标题整词匹配，大小写不敏感，ANY-of
+}
+
+// PriorityPredicate 是优先级数值比较谓词：Op 取 eq / in / lt / lte / gt / gte 之一，
+// Values 为比较值（in 为多项，其余为单项）。
+type PriorityPredicate struct {
+	Op     string
+	Values []int
 }
 
 // WorkspaceConfig 是工作区相关设置。
@@ -337,8 +364,14 @@ func applyMap(cfg *Config, raw map[string]any) error {
 						return &ConfigError{Key: "dispatch.query_filter", Expect: "字符串形式的查询表达式，例如 label:agent-ready"}
 					}
 					cfg.Dispatch.QueryFilter = s
+				case "rules":
+					rules, err := buildDispatchRules(v)
+					if err != nil {
+						return err
+					}
+					cfg.Dispatch.Rules = rules
 				default:
-					return &ConfigError{Key: "dispatch." + k, Expect: "无法识别的键；dispatch 下支持：active_states、terminal_states、query_filter"}
+					return &ConfigError{Key: "dispatch." + k, Expect: "无法识别的键；dispatch 下支持：active_states、terminal_states、query_filter、rules"}
 				}
 			}
 		case "resources":
@@ -547,6 +580,145 @@ func expandHome(p string) string {
 	return p
 }
 
+// buildDispatchRules 解析 dispatch.rules 序列：每条规则只允许 name 与 match 两个键。
+// 结构、未知键、坏 glob、坏的优先级谓词都在此一次性报错（启动即暴露，不等到派工时）。
+func buildDispatchRules(val any) ([]DispatchRule, error) {
+	if val == nil {
+		return nil, nil
+	}
+	list, ok := val.([]any)
+	if !ok {
+		return nil, &ConfigError{Key: "dispatch.rules", Expect: "规则列表，每项含 match（可选 name、match）"}
+	}
+	out := make([]DispatchRule, 0, len(list))
+	for i, item := range list {
+		key := fmt.Sprintf("dispatch.rules[%d]", i)
+		m, ok := item.(map[string]any)
+		if !ok {
+			return nil, &ConfigError{Key: key, Expect: "映射（缩进的键值对）"}
+		}
+		var rule DispatchRule
+		for k, v := range m {
+			switch k {
+			case "name":
+				s, ok := v.(string)
+				if !ok {
+					return nil, &ConfigError{Key: key + ".name", Expect: "字符串形式的规则名（用于日志）"}
+				}
+				rule.Name = strings.TrimSpace(s)
+			case "match":
+				rm, err := buildRuleMatch(key+".match", v)
+				if err != nil {
+					return nil, err
+				}
+				rule.Match = rm
+			default:
+				return nil, &ConfigError{Key: key + "." + k, Expect: "无法识别的键；规则每项支持：name、match"}
+			}
+		}
+		out = append(out, rule)
+	}
+	return out, nil
+}
+
+// buildRuleMatch 解析一条规则的 match 块：每个键都是可选的，出现才校验。
+func buildRuleMatch(key string, val any) (RuleMatch, error) {
+	m, err := asMap(key, val)
+	if err != nil {
+		return RuleMatch{}, err
+	}
+	var rm RuleMatch
+	for k, v := range m {
+		switch k {
+		case "labels":
+			ss, err := asStringList(key+".labels", v)
+			if err != nil {
+				return RuleMatch{}, err
+			}
+			if err := validateGlobs(key+".labels", ss); err != nil {
+				return RuleMatch{}, err
+			}
+			rm.Labels = ss
+		case "issue_type":
+			ss, err := asStringList(key+".issue_type", v)
+			if err != nil {
+				return RuleMatch{}, err
+			}
+			rm.IssueType = ss
+		case "priority":
+			p, err := buildPriorityPredicate(key+".priority", v)
+			if err != nil {
+				return RuleMatch{}, err
+			}
+			rm.Priority = p
+		case "identifier":
+			ss, err := asStringList(key+".identifier", v)
+			if err != nil {
+				return RuleMatch{}, err
+			}
+			if err := validateGlobs(key+".identifier", ss); err != nil {
+				return RuleMatch{}, err
+			}
+			rm.Identifier = ss
+		case "assignee":
+			ss, err := asStringList(key+".assignee", v)
+			if err != nil {
+				return RuleMatch{}, err
+			}
+			rm.Assignee = ss
+		case "title":
+			ss, err := asStringList(key+".title", v)
+			if err != nil {
+				return RuleMatch{}, err
+			}
+			rm.Title = ss
+		default:
+			return RuleMatch{}, &ConfigError{Key: key + "." + k, Expect: "无法识别的匹配键；match 下支持：labels、issue_type、priority、identifier、assignee、title"}
+		}
+	}
+	return rm, nil
+}
+
+// validateGlobs 用 path.Match 试跑每个模式，坏模式在加载时就点名到下标，不留到派工时。
+func validateGlobs(key string, patterns []string) error {
+	for i, p := range patterns {
+		if _, err := path.Match(p, ""); err != nil {
+			return &ConfigError{Key: fmt.Sprintf("%s[%d]", key, i), Expect: "合法的 glob 模式（支持 * ? [set]）：" + err.Error()}
+		}
+	}
+	return nil
+}
+
+// buildPriorityPredicate 解析 priority 谓词：只允许一个比较键（eq/in/lt/lte/gt/gte）。
+func buildPriorityPredicate(key string, val any) (*PriorityPredicate, error) {
+	m, ok := val.(map[string]any)
+	if !ok {
+		return nil, &ConfigError{Key: key, Expect: "优先级谓词映射，例如 { lte: 2 }"}
+	}
+	if len(m) != 1 {
+		return nil, &ConfigError{Key: key, Expect: "只填一个比较键（eq / in / lt / lte / gt / gte）"}
+	}
+	for op, v := range m {
+		switch op {
+		case "eq", "lt", "lte", "gt", "gte":
+			n, ok := asInt(v)
+			if !ok {
+				return nil, &ConfigError{Key: key + "." + op, Expect: "整数优先级"}
+			}
+			return &PriorityPredicate{Op: op, Values: []int{n}}, nil
+		case "in":
+			ints, ok := asIntList(v)
+			if !ok || len(ints) == 0 {
+				return nil, &ConfigError{Key: key + ".in", Expect: "非空的整数列表，例如 [1, 2]"}
+			}
+			return &PriorityPredicate{Op: "in", Values: ints}, nil
+		default:
+			return nil, &ConfigError{Key: key + "." + op, Expect: "无法识别的比较键；支持：eq、in、lt、lte、gt、gte"}
+		}
+	}
+	return nil, nil
+}
+
 // asFloat 兼容 YAML 把数字解成 int 或 float64 两种情况。
 func asFloat(v any) (float64, bool) {
 	switch n := v.(type) {
@@ -558,6 +730,34 @@ func asFloat(v any) (float64, bool) {
 		return float64(n), true
 	}
 	return 0, false
+}
+
+// asInt 把 YAML 整数解成 int（yaml.v3 对整数给 int，个别情况给 int64）。
+func asInt(v any) (int, bool) {
+	switch n := v.(type) {
+	case int:
+		return n, true
+	case int64:
+		return int(n), true
+	}
+	return 0, false
+}
+
+// asIntList 把 YAML 整数序列解成 []int；任一项不是整数即失败。
+func asIntList(v any) ([]int, bool) {
+	list, ok := v.([]any)
+	if !ok {
+		return nil, false
+	}
+	out := make([]int, 0, len(list))
+	for _, item := range list {
+		n, ok := asInt(item)
+		if !ok {
+			return nil, false
+		}
+		out = append(out, n)
+	}
+	return out, true
 }
 
 // LoadProjects 以用户层为基线，逐个加载 projects: 注册的项目配置层，同名键项目层覆盖用户层。
@@ -627,6 +827,7 @@ func cloneConfig(c *Config) *Config {
 	out.Repos = append([]repo.Spec(nil), c.Repos...)
 	out.Dispatch.ActiveStates = append([]string(nil), c.Dispatch.ActiveStates...)
 	out.Dispatch.TerminalStates = append([]string(nil), c.Dispatch.TerminalStates...)
+	out.Dispatch.Rules = cloneDispatchRules(c.Dispatch.Rules)
 	out.MaxConcurrentAgentsByState = make(map[string]int, len(c.MaxConcurrentAgentsByState))
 	for k, v := range c.MaxConcurrentAgentsByState {
 		out.MaxConcurrentAgentsByState[k] = v
@@ -636,4 +837,26 @@ func cloneConfig(c *Config) *Config {
 		out.Projects[k] = v
 	}
 	return &out
+}
+
+// cloneDispatchRules 深拷贝规则集，供每个项目在独立基线上叠加，互不污染。
+func cloneDispatchRules(in []DispatchRule) []DispatchRule {
+	if in == nil {
+		return nil
+	}
+	out := make([]DispatchRule, len(in))
+	for i, r := range in {
+		out[i] = r
+		out[i].Match.Labels = append([]string(nil), r.Match.Labels...)
+		out[i].Match.IssueType = append([]string(nil), r.Match.IssueType...)
+		out[i].Match.Identifier = append([]string(nil), r.Match.Identifier...)
+		out[i].Match.Assignee = append([]string(nil), r.Match.Assignee...)
+		out[i].Match.Title = append([]string(nil), r.Match.Title...)
+		if r.Match.Priority != nil {
+			p := *r.Match.Priority
+			p.Values = append([]int(nil), r.Match.Priority.Values...)
+			out[i].Match.Priority = &p
+		}
+	}
+	return out
 }

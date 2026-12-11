@@ -5,18 +5,20 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/musey168/museloop/internal/config"
 	"github.com/musey168/museloop/internal/store"
 )
 
 // FilterConfig 是调度筛选规则（docs/功能规格.md F07）：生效状态 / 终态状态 / 查询表达式。
 // 生效状态与终态状态的差集即可派工的状态；query_filter 在此之上继续收窄候选。
-// 更细的派工条件（标签通配、优先级、负责人等）是 #86 的 dispatch.rules，本票不含。
+// Rules 是更细的派工规则集（#86 dispatch.rules），在候选上再做一次规则判定。
 // 「命中 active 且非 terminal」的筛选形状参考 Sortie internal/orchestrator/dispatch.go
 // passesEligibilityGates（Apache-2.0 §4，只读参考，逻辑自行实现）。
 type FilterConfig struct {
 	ActiveStates   []string
 	TerminalStates []string
 	QueryFilter    string
+	Rules          []config.DispatchRule
 }
 
 // 默认生效状态与终态状态：生效只有 todo（唯一可派工的初始状态），
@@ -58,7 +60,11 @@ func Candidates(ctx context.Context, st *store.Store, f FilterConfig, base store
 	if err := applyQueryFilter(&filter, f.QueryFilter); err != nil {
 		return nil, err
 	}
-	return st.ListIssues(ctx, filter)
+	issues, err := st.ListIssues(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+	return FilterByRules(issues, f.Rules)
 }
 
 // applyQueryFilter 把 query_filter 解析进 IssueFilter。
