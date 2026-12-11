@@ -48,7 +48,6 @@ properties are asserted here that prose review kept missing:
 
 from __future__ import annotations
 
-import json
 import re
 import shlex
 import shutil
@@ -102,11 +101,27 @@ NON_MUSELOOP_SKILL_NAMES = frozenset({"agui-author", "mcp-apps-builder"})
 # tolerates losing exactly one before it fires.
 MINIMUM_SKILL_REFERENCES = 3
 
-# The ``examples/`` path matcher is a SECOND, independent parametrize site with
-# the same collection-time hazard, and ``MINIMUM_SKILL_REFERENCES`` does not
-# cover it -- that floor guards the skill-name matcher. This one is its own.
-EXAMPLE_PATH_PATTERN = r"`(examples/[^`]+?)`"
-MINIMUM_EXAMPLE_PATH_REFERENCES = 3
+# The repo-path matcher is a SECOND, independent parametrize site with the same
+# collection-time hazard, and ``MINIMUM_SKILL_REFERENCES`` does not cover it --
+# that floor guards the skill-name matcher. This one is its own.
+#
+# It used to be pinned to ``examples/`` -- the tree upstream CAO shipped and
+# museloop deleted on import. A matcher for a directory this repo does not have
+# can only ever collect paths that do not exist, so it was widened to the
+# directories museloop actually has, PLUS the trees upstream shipped and
+# museloop removed: naming any of those in the skill is the drift this file
+# exists to catch, and their absence from the tree is the fact that proves it.
+#
+# The prefix list is deliberately literal rather than derived from the tree: a
+# derived list would follow whatever the repo happens to contain, which is
+# exactly the drift being guarded against. Globs (``*``) are excluded from the
+# character class, so a path filter such as ``.github/workflows/*.yml`` -- which
+# names a set of files, not one -- is not collected.
+REPO_PATH_PATTERN = (
+    r"`((?:src|scripts|test|docs|web|docusaurus|vendor|patches|skills|features|"
+    r"examples|agent-plugin|museloop_mcp_apps|tui)/[^`\s*]+?)`"
+)
+MINIMUM_REPO_PATH_REFERENCES = 3
 
 # The Unit Tests job narrows its own selection with these BEFORE ``-m`` is
 # applied, so ``-m "not e2e"`` alone does not describe what CI runs: the Kiro
@@ -304,8 +319,8 @@ def _referenced_skill_names() -> set[str]:
     return names - {"museloop-contributing"}
 
 
-def _referenced_example_paths() -> list[str]:
-    return re.findall(EXAMPLE_PATH_PATTERN, _skill_text())
+def _referenced_repo_paths() -> list[str]:
+    return re.findall(REPO_PATH_PATTERN, _skill_text())
 
 
 def _isolated_home_recipe() -> str:
@@ -899,26 +914,26 @@ class TestTheIsolatedHomeRecipeReallyIsolates:
 
 
 class TestReferencedPathsExist:
-    def test_the_example_path_guard_has_something_to_check(self):
+    def test_the_repo_path_guard_has_something_to_check(self):
         """Floor for the parametrize below, which is evaluated at COLLECTION time.
 
-        If those backticked ``examples/`` paths are reworded away, ``findall``
+        If those backticked repo paths are reworded away, ``findall``
         returns ``[]``, the parametrized guard collects ZERO tests, and the suite
         reports success -- the failure mode is silence, not red.
         ``test_the_reference_guard_has_something_to_check`` is the floor for a
         DIFFERENT matcher (skill names) and does not cover this site.
         """
-        found = _referenced_example_paths()
-        assert len(found) >= MINIMUM_EXAMPLE_PATH_REFERENCES, (
-            f"Expected at least {MINIMUM_EXAMPLE_PATH_REFERENCES} backtick-quoted "
-            f"examples/ paths in {SKILL.relative_to(REPO_ROOT)}, found {found}. If the "
-            "recorder sections were reworded, lower this floor deliberately -- the "
+        found = _referenced_repo_paths()
+        assert len(found) >= MINIMUM_REPO_PATH_REFERENCES, (
+            f"Expected at least {MINIMUM_REPO_PATH_REFERENCES} backtick-quoted "
+            f"repo paths in {SKILL.relative_to(REPO_ROOT)}, found {found}. If the "
+            "path-bearing sections were reworded, lower this floor deliberately -- the "
             "parametrized existence check below collects nothing without it."
         )
 
-    @pytest.mark.parametrize("quoted", re.findall(EXAMPLE_PATH_PATTERN, SKILL.read_text()))
-    def test_every_referenced_example_path_exists(self, quoted: str):
-        # A workflow path filter such as `examples/x/images/**` names its folder.
+    @pytest.mark.parametrize("quoted", re.findall(REPO_PATH_PATTERN, SKILL.read_text()))
+    def test_every_referenced_repo_path_exists(self, quoted: str):
+        # A path filter such as `docusaurus/**` names its folder.
         path = REPO_ROOT / quoted.removesuffix("**").rstrip("/")
         assert path.exists(), (
             f"The skill references {quoted}, which does not exist. "
@@ -1027,7 +1042,7 @@ class TestOtherPrGatingWorkflowsAreDocumented:
     def test_the_guard_has_something_to_check(self):
         """Non-vacuity: the external PR gates and the docs path filter exist."""
         found = _pr_gating_workflows()
-        assert {"Secret Scan", "cargo-deny"} <= set(found), sorted(found)
+        assert {"Secret Scan", "Actions Security", "Docs site"} <= set(found), sorted(found)
         assert any(
             isinstance(w["trigger"], dict) and w["trigger"].get("paths") for w in found.values()
         )
@@ -1368,70 +1383,6 @@ def _absolute_self_links_in(path: Path, source: str) -> list[AbsoluteSelfLink]:
     ]
 
 
-# --- The same links in the generated agent-plugin/ packages ------------------
-#
-# ``scripts/build_agent_plugin.py`` writes absolute links into each package's
-# README.md and CHANGELOG.md, and the validator skips those for the same reason
-# (#1168, also listed on #1154). Two kinds point back at this repo: a
-# ``blob/main`` link, checked exactly like the skill's, and a
-# ``releases/tag/v<version>`` link to the release notes. A tag cannot be
-# checked offline, so the check is that it names the version the package
-# itself declares in plugin.json; a link to any other release is wrong even if
-# that release exists.
-
-AGENT_PLUGIN_DIR = REPO_ROOT / "agent-plugin"
-GENERATED_PLUGIN_DOCS = ("README.md", "CHANGELOG.md")
-RELEASE_TAG_PREFIX = "https://github.com/musey168/museloop/releases/tag/"
-_RELEASE_TAG_LINK_PATTERN = re.compile(re.escape(RELEASE_TAG_PREFIX) + r"(?P<tag>[^)\s#]+)")
-
-
-class ReleaseTagLink(NamedTuple):
-    """One release-notes link: its tag, the version its package declares, and its file."""
-
-    tag: str
-    package_version: str
-    source: str
-
-
-def _plugin_package_dirs() -> list[Path]:
-    return sorted(path.parent for path in AGENT_PLUGIN_DIR.glob("*/plugin.json"))
-
-
-def _generated_plugin_docs(package_dir: Path) -> list[tuple[Path, str]]:
-    """Each generated doc that exists, paired with its repo-relative path."""
-    docs = [package_dir / name for name in GENERATED_PLUGIN_DOCS]
-    return [(path, path.relative_to(REPO_ROOT).as_posix()) for path in docs if path.is_file()]
-
-
-def _generated_plugin_self_links() -> list[AbsoluteSelfLink]:
-    links: list[AbsoluteSelfLink] = []
-    for package_dir in _plugin_package_dirs():
-        for path, source in _generated_plugin_docs(package_dir):
-            links.extend(_absolute_self_links_in(path, source=source))
-    return links
-
-
-def _generated_plugin_release_tag_links() -> list[ReleaseTagLink]:
-    links: list[ReleaseTagLink] = []
-    for package_dir in _plugin_package_dirs():
-        manifest = json.loads((package_dir / "plugin.json").read_text(encoding="utf-8"))
-        version = str(manifest.get("version", ""))
-        for path, source in _generated_plugin_docs(package_dir):
-            for match in _RELEASE_TAG_LINK_PATTERN.finditer(path.read_text(encoding="utf-8")):
-                links.append(ReleaseTagLink(match.group("tag"), version, source))
-    return links
-
-
-def _release_tag_problem(link: ReleaseTagLink) -> str | None:
-    if link.tag == f"v{link.package_version}":
-        return None
-    return (
-        f"{link.source} links to the release notes for {link.tag!r}, but its package "
-        f"declares version {link.package_version!r} in plugin.json, so the link should "
-        f"name 'v{link.package_version}'"
-    )
-
-
 def _github_heading_slugs(markdown: str) -> set[str]:
     """The anchors GitHub generates for a Markdown file's ATX headings.
 
@@ -1581,57 +1532,6 @@ class TestAbsoluteSelfLinksResolve:
             "so nothing else in CI will catch this."
         )
 
-    def test_every_generated_plugin_package_has_links_to_check(self):
-        """Floor for the two parametrizes below: each package contributes both kinds."""
-        packages = {path.relative_to(REPO_ROOT).as_posix() for path in _plugin_package_dirs()}
-        assert packages, f"no */plugin.json found under {AGENT_PLUGIN_DIR.relative_to(REPO_ROOT)}"
-        with_self_link = {link.source.rsplit("/", 1)[0] for link in _generated_plugin_self_links()}
-        with_tag_link = {
-            link.source.rsplit("/", 1)[0] for link in _generated_plugin_release_tag_links()
-        }
-        assert packages <= with_self_link, (
-            f"No {BLOB_MAIN_PREFIX}... link in the generated docs of "
-            f"{sorted(packages - with_self_link)}. build_agent_plugin.py writes one into every "
-            "README.md; if it stopped, lower this floor deliberately."
-        )
-        assert packages <= with_tag_link, (
-            f"No {RELEASE_TAG_PREFIX}... link in the generated docs of "
-            f"{sorted(packages - with_tag_link)}. build_agent_plugin.py writes one into every "
-            "CHANGELOG.md; if it stopped, lower this floor deliberately."
-        )
-
-    @pytest.mark.parametrize(
-        "link", _generated_plugin_self_links(), ids=lambda link: f"{link.source}:{link.path}"
-    )
-    def test_every_generated_plugin_self_link_resolves(self, link: AbsoluteSelfLink):
-        problem = _absolute_link_problem(link)
-        assert problem is None, (
-            f"{problem}. The link is written by scripts/build_agent_plugin.py; fix it there "
-            "and regenerate, since make check-agent-plugin rejects a hand edit."
-        )
-
-    @pytest.mark.parametrize(
-        "link", _generated_plugin_release_tag_links(), ids=lambda link: f"{link.source}:{link.tag}"
-    )
-    def test_every_generated_release_notes_link_names_the_package_version(
-        self, link: ReleaseTagLink
-    ):
-        problem = _release_tag_problem(link)
-        assert problem is None, problem
-
-    @pytest.mark.parametrize(
-        "link,broken",
-        [
-            (ReleaseTagLink("v2.5.3", "2.5.3", "agent-plugin/museloop/CHANGELOG.md"), False),
-            (ReleaseTagLink("v2.5.2", "2.5.3", "agent-plugin/museloop/CHANGELOG.md"), True),
-            (ReleaseTagLink("2.5.3", "2.5.3", "agent-plugin/museloop/CHANGELOG.md"), True),
-        ],
-    )
-    def test_the_release_tag_check_distinguishes_right_from_wrong(
-        self, link: ReleaseTagLink, broken: bool
-    ):
-        assert (_release_tag_problem(link) is not None) is broken
-
     @pytest.mark.parametrize(
         "link,expected_fragment",
         [
@@ -1640,7 +1540,7 @@ class TestAbsoluteSelfLinksResolve:
             (AbsoluteSelfLink("NO_SUCH_FILE.md", None, "SKILL.md"), "does not exist"),
             (AbsoluteSelfLink("docs/no_such_doc.md", None, "SKILL.md"), "does not exist"),
             # A real file, with an anchor no heading produces.
-            (AbsoluteSelfLink("SECURITY.md", "full-dependency-gate", "SKILL.md"), None),
+            (AbsoluteSelfLink("SECURITY.md", "完整依赖门禁", "SKILL.md"), None),
             (AbsoluteSelfLink("SECURITY.md", "no-such-heading", "SKILL.md"), "no heading"),
             # An anchor on a file GitHub does not render as Markdown.
             (AbsoluteSelfLink("mypy-baseline.json", None, "SKILL.md"), None),
@@ -1707,8 +1607,8 @@ class TestTheGithubSlugRule:
     def test_the_real_anchor_target_is_covered_by_the_rule(self):
         """Keeps the table above honest: it models this repo, not an invention."""
         slugs = _github_heading_slugs((REPO_ROOT / "SECURITY.md").read_text(encoding="utf-8"))
-        assert "full-dependency-gate" in slugs, (
-            "SECURITY.md no longer has a heading that slugs to 'full-dependency-gate'. "
+        assert "完整依赖门禁" in slugs, (
+            "SECURITY.md no longer has a heading that slugs to '完整依赖门禁'. "
             "The skill links there with that anchor; fix one or the other."
         )
 
@@ -1747,13 +1647,15 @@ class TestTheGithubSlugRule:
 # collected; re-add only if museloop-contributing ever leaves ``SHIPPED_SKILLS``.
 
 
-class TestThePackagedSkillRebuildStepKeepsThePin:
-    """Checklist item 7 is the one-command rebuild, not a hand-restore (#1152).
+class TestTheSkillMirrorStepIsReal:
+    """Checklist item 7 is the mirror command, and it is a real one (#1152).
 
-    Before ``--keep-committed-pin`` existed the item told contributors to run
-    ``make agent-plugin`` and then restore the version strings by hand, a step
-    that moved ten version sites in #1121's replay. The item must name the
-    one command, and that command must be real.
+    Upstream told contributors to rebuild a plugin package and restore its
+    version strings by hand. museloop ships no plugin packages: a skill's only
+    second copy is the generated mirror under ``src/museloop/skills/``, and
+    ``scripts/sync_skills.py`` writes it. The item must name that command, and
+    must not name the upstream Makefile targets -- this repo's Makefile has
+    only two, neither of which builds a package.
     """
 
     def _item_seven(self) -> str:
@@ -1761,21 +1663,50 @@ class TestThePackagedSkillRebuildStepKeepsThePin:
         assert match, "Checklist item 7 was not found; update this test."
         return match.group(0)
 
-    def test_item_seven_names_the_keep_pin_rebuild(self):
+    def test_item_seven_names_the_mirror_command(self):
         item = self._item_seven()
-        assert "make agent-plugin-keep-pin" in item
-        assert "--keep-committed-pin" in item
+        assert "uv run python scripts/sync_skills.py" in item
 
-    def test_item_seven_no_longer_tells_anyone_to_restore_versions_by_hand(self):
+    def test_item_seven_names_no_upstream_packaging_target(self):
         item = self._item_seven()
-        assert "restore the version strings" not in item
-        assert "No flag keeps it" not in item
-        assert not re.search(
-            r"`make agent-plugin`(?!-)", item
-        ), "Item 7 still tells contributors to run the pin-moving rebuild."
+        for target in (
+            "make agent-plugin-keep-pin",
+            "make check-agent-plugin",
+            "make check-agent-plugin-links",
+            "--keep-committed-pin",
+        ):
+            assert target not in item, (
+                f"Item 7 still tells contributors to run {target!r}, which this repo "
+                "does not have."
+            )
 
-    def test_the_quoted_make_target_exists_and_passes_the_flag(self):
+
+class TestEveryMakeTargetTheSkillNamesExists:
+    """A ``make`` target the skill names must be a target this repo's Makefile has.
+
+    Upstream's skill sent agents to ``make agent-plugin-keep-pin`` and friends.
+    museloop's Makefile has two targets, neither of them upstream's, so every
+    ``make <target>`` the skill mentions is a command an agent can actually run.
+    """
+
+    MAKE_TARGET_PATTERN = re.compile(r"`make ([a-z0-9][a-z0-9-]*)`")
+
+    def _makefile_targets(self) -> set[str]:
         makefile = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
-        recipe = re.search(r"^agent-plugin-keep-pin:\n\t(.+)$", makefile, flags=re.M)
-        assert recipe, "Makefile has no agent-plugin-keep-pin target."
-        assert "build_agent_plugin.py --keep-committed-pin" in recipe.group(1)
+        return set(re.findall(r"^([a-zA-Z0-9][a-zA-Z0-9_-]*):", makefile, flags=re.M))
+
+    def test_the_guard_has_something_to_check(self):
+        named = self.MAKE_TARGET_PATTERN.findall(_skill_text())
+        assert named, (
+            "The skill names no `make` target at all, so this guard verifies "
+            "nothing. Either the Makefile section was reworded away, or this "
+            "floor should move deliberately."
+        )
+
+    def test_every_named_make_target_exists(self):
+        targets = self._makefile_targets()
+        missing = sorted(set(self.MAKE_TARGET_PATTERN.findall(_skill_text())) - targets)
+        assert not missing, (
+            f"The skill names make targets this repo does not have: {missing}. "
+            f"Real targets: {sorted(targets)}."
+        )
