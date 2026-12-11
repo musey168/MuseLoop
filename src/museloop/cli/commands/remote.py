@@ -1,4 +1,4 @@
-"""Experimental, read-only Remote MUSELOOP prerequisites."""
+"""实验性的只读远程 MUSELOOP 前置条件检查。"""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from museloop.services.remote.registry import (
 
 @click.group()
 def remote() -> None:
-    """Register and check experimental Remote MUSELOOP boxes."""
+    """注册并检查实验性的远程 MUSELOOP 机器。"""
 
 
 @remote.command("add")
@@ -30,21 +30,21 @@ def remote() -> None:
 @click.option("--mode", type=click.Choice(["herdr", "tmux"]), default="herdr", show_default=True)
 @click.option("--user")
 def add(box: str, instance_id: str, region: str, profile: str, mode: str, user: str | None) -> None:
-    """Register a Remote MUSELOOP box locally."""
+    """在本地注册一台远程 MUSELOOP 机器。"""
     try:
         remote_box = RemoteBox(box, instance_id, region, profile, mode, user or "")
         save(remote_box)
     except RemoteConfigError as exc:
         raise click.UsageError(str(exc)) from exc
-    click.echo(f"Added remote box '{remote_box.name}'.")
+    click.echo(f"已添加远程机器 '{remote_box.name}'。")
 
 
 @remote.command("list")
 def list_cmd() -> None:
-    """List locally registered Remote MUSELOOP boxes."""
+    """列出本地已注册的远程 MUSELOOP 机器。"""
     boxes = list_boxes()
     if not boxes:
-        click.echo("No remote boxes registered.")
+        click.echo("还没有注册任何远程机器。")
         return
     for box in boxes:
         click.echo(
@@ -55,19 +55,19 @@ def list_cmd() -> None:
 @remote.command("remove")
 @click.argument("box")
 def remove_cmd(box: str) -> None:
-    """Remove a local Remote MUSELOOP box registration."""
+    """删除本地的远程 MUSELOOP 机器注册。"""
     try:
         remove(box)
     except RemoteConfigError as exc:
         raise click.UsageError(str(exc)) from exc
-    click.echo(f"Removed remote box '{box}'.")
+    click.echo(f"已删除远程机器 '{box}'。")
 
 
 @remote.command("check")
 @click.argument("box")
-@click.option("--json", "as_json", is_flag=True, help="Print machine-readable check results.")
+@click.option("--json", "as_json", is_flag=True, help="以机器可读的 JSON 输出检查结果。")
 def check_cmd(box: str, as_json: bool) -> None:
-    """Read-only prerequisite checks; never modifies the laptop or box."""
+    """只读的前置条件检查，不会改动本机或远程机器。"""
     try:
         checks = check_box(load(box))
     except RemoteConfigError as exc:

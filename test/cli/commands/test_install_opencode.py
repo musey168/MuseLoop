@@ -985,7 +985,7 @@ class TestAgentIdCollisionGuardInstalledProvenance:
         assert str(legacy_copy) in result.output
         assert (
             f"If '{legacy_copy}' is your own profile's context copy from an earlier "
-            "MUSELOOP version, delete it and reinstall."
+            "MUSELOOP 请删除它并重新安装。"
         ) in result.output
         assert legacy_copy.read_text() == first_context
 

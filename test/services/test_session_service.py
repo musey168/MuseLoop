@@ -236,7 +236,7 @@ class TestCreateSession:
     ):
         """An incomplete initial-message payload fails instead of being dropped."""
         with pytest.raises(
-            ValueError, match="initial_message_orchestration_type requires initial_message"
+            ValueError, match="设置 initial_message_orchestration_type 时必须提供 initial_message"
         ):
             await create_session(
                 provider="codex",
@@ -250,7 +250,7 @@ class TestCreateSession:
     @patch("museloop.services.session_service.create_terminal")
     async def test_create_session_rejects_empty_initial_message(self, mock_create_terminal):
         """Direct callers cannot turn an empty first task into deferred initialization."""
-        with pytest.raises(ValueError, match="initial_message must not be empty"):
+        with pytest.raises(ValueError, match="initial_message 不能为空"):
             await create_session(
                 provider="codex",
                 agent_profile="my_agent",
@@ -1890,7 +1890,7 @@ class TestDeleteSession:
 
         assert result["deleted"] == []
         assert result["errors"] == [
-            {"terminal_id": "grok-terminal", "error": "cleanup deferred; retry delete_session"}
+            {"terminal_id": "grok-terminal", "error": "清理已推迟；请重试 delete_session"}
         ]
         mock_get_backend.return_value.kill_session.assert_called_once_with("museloop-grok")
         # The retry handle survives both row-deletion paths.

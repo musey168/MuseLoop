@@ -1,4 +1,4 @@
-"""Memory commands for museloop CLI."""
+"""museloop CLI 的记忆命令。"""
 
 import asyncio
 import dataclasses
@@ -26,12 +26,12 @@ def _get_memory_service() -> MemoryService:
 
 
 def _cwd_context() -> dict:
-    """Build terminal context from current working directory for scope resolution."""
+    """从当前工作目录构建终端上下文，用于解析作用域。"""
     return {"cwd": os.path.realpath(os.getcwd())}
 
 
 def _run_async(coro):
-    """Run an async coroutine synchronously."""
+    """同步运行异步协程。"""
     return asyncio.run(coro)
 
 
@@ -40,15 +40,15 @@ _MAX_KEY_LENGTH = 60  # mirrors MemoryService._sanitize_key
 
 
 def _validate_key(key: str) -> str:
-    """Validate memory key. Only [a-z0-9-] up to 60 chars (matches service)."""
+    """校验记忆键。只允许 [a-z0-9-]，最长 60 字符（与服务层一致）。"""
     if not _VALID_KEY_RE.match(key):
         raise click.BadParameter(
-            f"Invalid key '{key}'. Keys may only contain lowercase letters, digits, and hyphens.",
+            f"键 '{key}' 无效。键只能包含小写字母、数字和连字符。",
             param_hint="'KEY'",
         )
     if len(key) > _MAX_KEY_LENGTH:
         raise click.BadParameter(
-            f"Key '{key}' exceeds {_MAX_KEY_LENGTH}-character limit.",
+            f"键 '{key}' 超出 {_MAX_KEY_LENGTH} 字符上限。",
             param_hint="'KEY'",
         )
     return key
@@ -56,7 +56,7 @@ def _validate_key(key: str) -> str:
 
 @click.group()
 def memory():
-    """Manage MUSELOOP memories."""
+    """管理 MUSELOOP 记忆。"""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -88,7 +88,7 @@ def _fixture_audit_shape(line: str) -> str | None:
 
 
 def _scan_fixture_file(base_dir: Path, path: Path) -> _FixtureFinding | None:
-    """Classify one regular Markdown file without following symlinks."""
+    """在不跟随符号链接的前提下归类单个普通 Markdown 文件。"""
     if path.is_symlink() or not path.is_file():
         return None
     try:
@@ -147,7 +147,7 @@ def _fixture_findings(base_dir: Path) -> list[_FixtureFinding]:
 
 
 def _fixture_memory_identity(base_dir: Path, path: Path) -> tuple[str, str | None, str] | None:
-    """Return the native memory identity encoded by a canonical topic path."""
+    """返回规范 topic 路径所编码的原生记忆标识。"""
     try:
         relative = path.relative_to(base_dir)
     except ValueError:
@@ -184,9 +184,9 @@ def _prepare_fixture_backup(base_dir: Path, backup: Path, findings: list[_Fixtur
     except ValueError:
         pass
     else:
-        raise click.ClickException("--backup must be outside the memory directory")
+        raise click.ClickException("--backup 必须位于记忆目录之外")
     if backup.exists() and (not backup.is_dir() or any(backup.iterdir())):
-        raise click.ClickException("--backup must name a new or empty directory")
+        raise click.ClickException("--backup 必须指向新建或为空的目录")
 
     # Finish every copy before moving the first source. A backup failure leaves
     # the memory home unchanged.
@@ -201,40 +201,40 @@ def _prepare_fixture_backup(base_dir: Path, backup: Path, findings: list[_Fixtur
 @click.option(
     "--fixtures",
     is_flag=True,
-    help="Find known synthetic memory-test residue.",
+    help="查找已知的合成记忆测试残留。",
 )
 @click.option(
     "--apply",
     "do_apply",
     is_flag=True,
-    help="Back up and move matching topic files into memory/.quarantine/.",
+    help="备份并把匹配的 topic 文件移入 memory/.quarantine/。",
 )
 @click.option(
     "--backup",
     type=click.Path(path_type=Path),
     default=None,
-    help="Required backup directory for --apply.",
+    help="--apply 所需的备份目录。",
 )
 def doctor_cmd(fixtures: bool, do_apply: bool, backup: Path | None) -> None:
-    """Inspect memory hygiene. Fixture cleanup is a dry-run by default."""
+    """检查记忆卫生状况。测试残留清理默认试运行。"""
     if not fixtures:
-        raise click.UsageError("Select a doctor check; currently available: --fixtures.")
+        raise click.UsageError("请选择一项 doctor 检查；当前可用：--fixtures。")
     if do_apply and backup is None:
-        raise click.UsageError("--apply requires --backup PATH.")
+        raise click.UsageError("--apply 需要 --backup PATH。")
     if backup is not None and not do_apply:
-        raise click.UsageError("--backup requires --apply.")
+        raise click.UsageError("--backup 需要 --apply。")
 
     base_dir = Path(MEMORY_BASE_DIR)
     findings = _fixture_findings(base_dir)
     audit_events = sum(finding.audit_events for finding in findings)
     audit_bytes = sum(finding.audit_bytes for finding in findings)
-    mode = "APPLY" if do_apply else "DRY-RUN"
+    mode = "执行" if do_apply else "试运行"
     click.echo(
         f"{mode} fixture_files={len(findings)} "
         f"audit_events={audit_events} audit_bytes={audit_bytes}"
     )
     for finding in findings:
-        disposition = "report-only" if finding.report_only else "quarantine"
+        disposition = "仅报告" if finding.report_only else "隔离"
         click.echo(
             f"{disposition} {','.join(finding.shapes)} "
             f"{finding.path.relative_to(base_dir).as_posix()}"
@@ -270,7 +270,7 @@ def doctor_cmd(fixtures: bool, do_apply: bool, backup: Path | None) -> None:
                 service._update_index(scope, scope_id, key, "", "", "", timestamp, "remove")
             service._delete_metadata(key, scope, scope_id)
         moved += 1
-        click.echo(f"moved {relative.as_posix()} -> {destination.relative_to(base_dir).as_posix()}")
+        click.echo(f"已移动 {relative.as_posix()} -> {destination.relative_to(base_dir).as_posix()}")
     click.echo(f"moved={moved} backup={backup}")
 
 
@@ -280,24 +280,24 @@ def doctor_cmd(fixtures: bool, do_apply: bool, backup: Path | None) -> None:
     "do_apply",
     is_flag=True,
     default=False,
-    help="Apply metadata and index repairs. The default is a pure-read dry-run.",
+    help="应用元数据与索引修复。默认是纯读试运行。",
 )
 @click.option(
     "--receipt",
     "receipt_id",
     default=None,
-    help="Plan or apply rollback for exactly one migration receipt.",
+    help="为指定的单个迁移回执规划或执行回滚。",
 )
 @click.option(
     "--add-headings",
     is_flag=True,
     default=False,
-    help="With --apply, back up and add canonical headings to fallback-dated topics.",
+    help="配合 --apply，备份并给回退日期类型的 topic 补上规范标题。",
 )
 def repair_cmd(do_apply, receipt_id, add_headings):
-    """Reconcile topics into SQLite and index.md.
+    """把 topic 归并进 SQLite 与 index.md。
 
-    Reconciles the surviving canonical topics. Dry-run unless --apply.
+    归并仍存活的规范 topic。除非给 --apply，否则试运行。
     """
     from museloop.services.memory_reconciliation import (
         MemoryReconciliationError,
@@ -335,12 +335,12 @@ def repair_cmd(do_apply, receipt_id, add_headings):
         raise click.ClickException(str(exc))
     except MigrationReceiptNotFoundError as exc:
         raise click.ClickException(
-            "migration receipt not found; run `museloop memory vault status` "
-            "and retry with a valid receipt id"
+            "未找到迁移回执；先运行 `museloop memory vault status`，"
+            "再用有效的回执 ID 重试"
         ) from exc
     except Exception as exc:
         raise click.ClickException(
-            f"memory repair failed: {type(exc).__name__}; run `museloop memory repair --apply`"
+            f"记忆修复失败：{type(exc).__name__}；请运行 `museloop memory repair --apply`"
         ) from exc
 
     render_report(report)
@@ -349,45 +349,45 @@ def repair_cmd(do_apply, receipt_id, add_headings):
 
 
 def _vault_config():
-    """Load the configured release-one vault or fail with a CLI-visible error."""
+    """加载已配置的 release-one 知识库，失败时抛出 CLI 可见的错误。"""
     from museloop.services.settings_service import get_vault_config
 
     try:
         config = get_vault_config()
     except Exception as exc:
-        raise click.ClickException(f"vault configuration unavailable: {exc}") from exc
+        raise click.ClickException(f"知识库配置不可用：{exc}") from exc
     if not config.enabled:
-        raise click.ClickException("memory vault is disabled by configuration")
+        raise click.ClickException("记忆知识库已被配置禁用")
     if not config.vaults:
-        raise click.ClickException("memory vault has no configured vault")
+        raise click.ClickException("记忆知识库未配置任何知识库")
     return config
 
 
 def _configured_vault():
-    """Return the sole release-one vault after checking configuration."""
+    """校验配置后返回唯一的 release-one 知识库。"""
     config = _vault_config()
     return config, config.vaults[0]
 
 
 def _vault_scope_binding(scope: str, scope_id: str | None):
-    """Resolve a configured writable vault mapping for migration."""
+    """解析迁移所需的已配置可写知识库映射。"""
     from museloop.services.vault.binding import VaultBinding, resolve
 
     config, vault = _configured_vault()
     binding = resolve(scope, scope_id, vault_config=config)
     if not isinstance(binding, VaultBinding):
         raise click.ClickException(
-            f"scope '{scope}' is not mapped to a configured vault; migration requires a vault binding"
+            f"作用域 '{scope}' 未映射到已配置的知识库；迁移需要知识库绑定"
         )
     if binding.vault_id != vault.id:
-        raise click.ClickException(f"scope '{scope}' resolved to an unexpected vault binding")
+        raise click.ClickException(f"作用域 '{scope}' 解析到了非预期的知识库绑定")
     if not binding.writable:
-        raise click.ClickException(f"scope '{scope}' vault mapping is not writable")
+        raise click.ClickException(f"作用域 '{scope}' 的知识库映射不可写")
     return vault, binding
 
 
 def _render_vault_payload(value, out_format: str) -> None:
-    """Render content-free vault operation results consistently."""
+    """以一致的方式渲染不含内容的知识库操作结果。"""
     payload = dataclasses.asdict(value)
     if out_format == "json":
         click.echo(json.dumps(payload, indent=2, default=str, sort_keys=True))
@@ -400,7 +400,7 @@ def _render_vault_payload(value, out_format: str) -> None:
 
 @memory.group(name="vault")
 def vault():
-    """Inspect and maintain the configured Obsidian vault."""
+    """检查并维护已配置的 Obsidian 知识库。"""
 
 
 @vault.command(name="status")
@@ -412,7 +412,7 @@ def vault():
     show_default=True,
 )
 def vault_status(out_format):
-    """Show durable vault projection status and configuration warnings."""
+    """显示持久化的知识库投影状态与配置告警。"""
     from museloop.services.vault.status import get_vault_status
 
     config = _vault_config()
@@ -421,19 +421,19 @@ def vault_status(out_format):
         # A CLI invocation is a fresh process. Do not present this observation
         # as durable status retained from earlier processes.
         payload["process_local_unmapped_project_writes"] = (
-            "process-local; unavailable in a fresh CLI process"
+            "进程内；全新的 CLI 进程里不可用"
         )
         payload["process_local_unmapped_project_identities"] = (
-            "process-local; unavailable in a fresh CLI process"
+            "进程内；全新的 CLI 进程里不可用"
         )
         payload["process_local_non_writable_write_refusals"] = (
-            "process-local; unavailable in a fresh CLI process"
+            "进程内；全新的 CLI 进程里不可用"
         )
         payload["process_local_secret_gate_write_refusals"] = (
-            "process-local; unavailable in a fresh CLI process"
+            "进程内；全新的 CLI 进程里不可用"
         )
         payload["process_local_boundary_write_refusals"] = (
-            "process-local; unavailable in a fresh CLI process"
+            "进程内；全新的 CLI 进程里不可用"
         )
         if out_format == "json":
             click.echo(json.dumps(payload, indent=2, sort_keys=True))
@@ -449,28 +449,28 @@ def vault_status(out_format):
             counts = payload[name]
             click.echo(f"{name}: " + (", ".join(f"{key}={value}" for key, value in counts) or "-"))
         for label, residual_rows in payload["inert_mappings"]:
-            click.echo(f"mapping: {label}; residual_rows={residual_rows}")
+            click.echo(f"映射：{label}；residual_rows={residual_rows}")
         for warning in payload["warnings"]:
-            click.echo(f"warning: {warning}")
+            click.echo(f"告警：{warning}")
         click.echo(
             "process_local_unmapped_project_writes: "
-            "unavailable in a fresh CLI process (not durable status)"
+            "全新的 CLI 进程里不可用（非常驻状态）"
         )
         click.echo(
             "process_local_unmapped_project_identities: "
-            "unavailable in a fresh CLI process (not durable status)"
+            "全新的 CLI 进程里不可用（非常驻状态）"
         )
         click.echo(
             "process_local_non_writable_write_refusals: "
-            "unavailable in a fresh CLI process (not durable status)"
+            "全新的 CLI 进程里不可用（非常驻状态）"
         )
         click.echo(
             "process_local_secret_gate_write_refusals: "
-            "unavailable in a fresh CLI process (not durable status)"
+            "全新的 CLI 进程里不可用（非常驻状态）"
         )
         click.echo(
             "process_local_boundary_write_refusals: "
-            "unavailable in a fresh CLI process (not durable status)"
+            "全新的 CLI 进程里不可用（非常驻状态）"
         )
 
 
@@ -480,27 +480,24 @@ def vault_status(out_format):
     is_flag=True,
     default=False,
     help=(
-        "Print pattern name and SHA-256 of every credential-shaped span in each "
-        "scanned note, the values a museloop.secret_ok acceptance needs. Terminal only; "
-        "nothing is persisted."
+        "打印每条被扫描笔记中每个凭据形态片段的模式名和 SHA-256，"
+        "即 museloop.secret_ok 接受所需的值。只在终端显示；不写入任何内容。"
     ),
 )
 @click.option(
     "--dry-run",
     is_flag=True,
     default=False,
-    help="Accepted for explicit review workflows; scan is always read-only.",
+    help="为显式评审流程保留；扫描始终只读。",
 )
 def vault_scan(fingerprints, dry_run):
-    """Scan vault notes (read-only).
+    """扫描知识库笔记（只读）。
 
-    Scans the configured vault notes without changing files or derived rows.
-    With --fingerprints, each credential-shaped span is listed as its pattern
-    name and SHA-256, the two values a per-finding museloop.secret_ok acceptance in
-    that note's frontmatter needs. A span marked inside=<pattern> sits within
-    another match, as the value does in NAME_TOKEN=value; both fingerprints
-    must be accepted for it to be served raw. Fingerprints are shown only here,
-    never stored.
+    扫描已配置知识库的笔记，不改动文件，也不改动派生行。
+    加 --fingerprints 时，每个凭据形态片段按其模式名和 SHA-256 列出，这两个值
+    正是该笔记 frontmatter 中逐条 museloop.secret_ok 接受所需的。标了 inside=<pattern>
+    的片段位于另一个匹配之内，如 NAME_TOKEN=value 里取值的处境；只有两个指纹
+    都被接受，它才会原样输出。指纹只在这里显示，绝不存储。
     """
     from museloop.services.secret_gate import redact_secrets_with_acceptances
     from museloop.services.vault.parser import secret_scan_text
@@ -520,12 +517,12 @@ def vault_scan(fingerprints, dry_run):
                 # passes raw only when both fingerprints are accepted.
                 inside = f" inside={match.enclosed_by}" if match.enclosed_by else ""
                 click.echo(
-                    f"fingerprint: {note.vault_relpath} pattern={match.pattern} "
+                    f"指纹：{note.vault_relpath} pattern={match.pattern} "
                     f"sha256={match.sha256}{inside}"
                 )
     click.echo(
-        f"Scanned {len(report.notes)} note(s); {report.total_bytes_scanned} bytes "
-        f"(limit {report.max_total_bytes})."
+        f"已扫描 {len(report.notes)} 条笔记；{report.total_bytes_scanned} 字节 "
+        f"（上限 {report.max_total_bytes}）。"
     )
     for note in report.notes:
         click.echo(f"{note.status}: {note.vault_relpath}")
@@ -537,7 +534,7 @@ def vault_scan(fingerprints, dry_run):
     "do_apply",
     is_flag=True,
     default=False,
-    help="Apply the derived-state projection. The default is a dry-run.",
+    help="应用派生状态投影。默认试运行。",
 )
 @click.option(
     "--format",
@@ -547,7 +544,7 @@ def vault_scan(fingerprints, dry_run):
     show_default=True,
 )
 def vault_reconcile(do_apply, out_format):
-    """Reconcile scanned vault notes into derived state."""
+    """把扫描到的知识库笔记归并进派生状态。"""
     from museloop.services.vault.reconcile import reconcile
 
     _config, configured_vault = _configured_vault()
@@ -560,18 +557,18 @@ def vault_reconcile(do_apply, out_format):
     "do_apply",
     is_flag=True,
     default=False,
-    help="Required: delete and re-derive vault state, resetting vault access counts.",
+    help="必填：删除并重新派生知识库状态，同时重置知识库访问计数。",
 )
 def vault_rebuild(do_apply):
-    """Delete and re-derive vault state.
+    """删除并重新派生知识库状态。
 
-    Requires --apply; vault access counts reset by design.
+    需要 --apply；知识库访问计数按设计会被重置。
     """
     from museloop.services.vault.reconcile import rebuild
 
     if not do_apply:
         raise click.ClickException(
-            "--apply is required because vault rebuild deletes and re-derives derived state"
+            "--apply 是必需的，因为知识库重建会删除并重新派生派生状态"
         )
     _config, configured_vault = _configured_vault()
     _render_vault_payload(rebuild(configured_vault), "table")
@@ -582,47 +579,47 @@ def vault_rebuild(do_apply):
     "--scope",
     type=click.Choice(["global", "project", "agent"], case_sensitive=False),
     required=True,
-    help="Native memory scope to migrate.",
+    help="要迁移的原生记忆作用域。",
 )
-@click.option("--scope-id", default=None, help="Explicit scope identifier for project or agent.")
+@click.option("--scope-id", default=None, help="project 或 agent 的显式作用域标识。")
 @click.option(
     "--apply",
     "do_apply",
     is_flag=True,
     default=False,
-    help="Write managed notes. The default is a dry-run report.",
+    help="写入受管笔记。默认输出试运行报告。",
 )
 @click.option(
     "--delete-source",
     is_flag=True,
     default=False,
-    help="Delete native source after a successful migration; requires both confirmation flags.",
+    help="迁移成功后删除原生来源；需要两个确认开关同时给出。",
 )
 @click.option(
     "--confirm-delete-source",
     is_flag=True,
     default=False,
-    help="Second confirmation required with --delete-source.",
+    help="配合 --delete-source 的第二次确认。",
 )
 def vault_migrate(scope, scope_id, do_apply, delete_source, confirm_delete_source):
-    """Migrate native memories into the vault.
+    """把原生记忆迁移进知识库。
 
-    Writes them into a managed vault folder. Dry-run unless --apply.
+    写入受管的知识库目录。除非给 --apply，否则试运行。
     """
     from museloop.services.vault.migrate import migrate_scope
 
     if delete_source and not do_apply:
-        raise click.ClickException("--delete-source requires --apply")
+        raise click.ClickException("--delete-source 需要 --apply")
     if delete_source and not confirm_delete_source:
-        raise click.ClickException("--delete-source requires --confirm-delete-source")
+        raise click.ClickException("--delete-source 需要 --confirm-delete-source")
 
     service = _get_memory_service()
     if scope != MemoryScope.GLOBAL.value and scope_id is None:
         scope_id = service.resolve_scope_id(scope, _cwd_context())
         if scope_id is None:
-            raise click.ClickException(f"could not resolve scope_id for scope '{scope}'")
+            raise click.ClickException(f"无法为作用域 '{scope}' 解析 scope_id")
     if scope == MemoryScope.GLOBAL.value and scope_id is not None:
-        raise click.ClickException("--scope-id is not allowed with --scope global")
+        raise click.ClickException("--scope global 下不允许使用 --scope-id")
 
     configured_vault, binding = _vault_scope_binding(scope, scope_id)
     report = migrate_scope(
@@ -643,35 +640,35 @@ def vault_migrate(scope, scope_id, do_apply, delete_source, confirm_delete_sourc
     "--scope",
     type=click.Choice([s.value for s in MemoryScope], case_sensitive=False),
     default=None,
-    help="Filter by scope (global, project, session, agent, federated).",
+    help="按作用域过滤（global、project、session、agent、federated）。",
 )
 @click.option(
     "--type",
     "memory_type",
     type=click.Choice([t.value for t in MemoryType], case_sensitive=False),
     default=None,
-    help="Filter by memory type (user, feedback, project, reference).",
+    help="按记忆类型过滤（user、feedback、project、reference）。",
 )
 @click.option(
     "--all",
     "scan_all",
     is_flag=True,
     default=False,
-    help="Show memories from all projects, not just the current working directory.",
+    help="显示所有项目的记忆，而不只是当前工作目录的记忆。",
 )
-@click.option("--query", default=None, help="Query for the --explain relevance diagnostic.")
+@click.option("--query", default=None, help="--explain 相关性诊断所用的查询。")
 @click.option(
     "--explain",
     is_flag=True,
     default=False,
-    help="Compare default and relevance recall without recording access; requires --query.",
+    help="比较默认召回与相关性召回，且不记录访问；需要 --query。",
 )
 @click.option(
     "--limit",
     type=click.IntRange(1, 100),
     default=10,
     show_default=True,
-    help="Top-result limit for --explain.",
+    help="--explain 的结果数量上限。",
 )
 @click.option(
     "--format",
@@ -679,28 +676,28 @@ def vault_migrate(scope, scope_id, do_apply, delete_source, confirm_delete_sourc
     type=click.Choice(["table", "json"]),
     default="table",
     show_default=True,
-    help="Output format for --explain.",
+    help="--explain 的输出格式。",
 )
 def list_memories(scope, memory_type, scan_all, query, explain, limit, output_format):
-    """List stored memories.
+    """列出已存储的记忆。
 
-    By default shows global memories and memories for the current working directory.
-    Use --all to show memories across all projects.
+    默认显示全局记忆和当前工作目录的记忆。
+    用 --all 显示所有项目的记忆。
     """
     if explain and (not query or not query.strip()):
-        raise click.UsageError("--explain requires --query.")
+        raise click.UsageError("--explain 需要 --query。")
     if query is not None and not explain:
-        raise click.UsageError("--query requires --explain.")
+        raise click.UsageError("--query 需要 --explain。")
     if not explain:
         context = click.get_current_context()
         for parameter, flag in (("limit", "--limit"), ("output_format", "--format")):
             if context.get_parameter_source(parameter) is click.core.ParameterSource.COMMANDLINE:
-                raise click.UsageError(f"{flag} requires --explain.")
+                raise click.UsageError(f"{flag} 需要 --explain。")
     if explain:
         from museloop.services.settings_service import is_memory_enabled
 
         if not is_memory_enabled():
-            raise click.ClickException("Memory is disabled (memory.enabled=false).")
+            raise click.ClickException("记忆已被禁用（memory.enabled=false）。")
         try:
             diagnostic = _run_async(
                 _get_memory_service().recall_explain(
@@ -716,11 +713,11 @@ def list_memories(scope, memory_type, scan_all, query, explain, limit, output_fo
             logger.debug("Memory explain failed: %s", e, exc_info=True)
             debug = os.environ.get("MUSELOOP_LOG_LEVEL", "").strip().upper() == "DEBUG"
             if debug:
-                click.echo(f"Explain detail ({type(e).__name__}): {e}", err=True)
-            hint = "details above" if debug else "re-run with MUSELOOP_LOG_LEVEL=DEBUG for details"
-            raise click.ClickException(f"Explain failed ({type(e).__name__}); {hint}") from e
+                click.echo(f"诊断详情（{type(e).__name__}）：{e}", err=True)
+            hint = "见上方详情" if debug else "设置 MUSELOOP_LOG_LEVEL=DEBUG 重跑以查看详情"
+            raise click.ClickException(f"诊断失败（{type(e).__name__}）；{hint}") from e
         if diagnostic is None:
-            raise click.ClickException("Explain is disabled (memory.explain_enabled=false).")
+            raise click.ClickException("诊断已被禁用（memory.explain_enabled=false）。")
         if output_format == "json":
             click.echo(json.dumps(diagnostic))
         else:
@@ -744,11 +741,11 @@ def list_memories(scope, memory_type, scan_all, query, explain, limit, output_fo
         raise click.ClickException(str(e))
 
     if not memories:
-        click.echo("No memories found.")
+        click.echo("未找到记忆。")
         return
 
     # Table header
-    header = f"{'KEY':<30} {'SCOPE':<10} {'TYPE':<12} {'TAGS':<20} {'UPDATED'}"
+    header = f"{'键':<30} {'作用域':<10} {'类型':<12} {'标签':<20} {'更新时间'}"
     click.echo(header)
     click.echo("-" * len(header))
 
@@ -762,12 +759,12 @@ def list_memories(scope, memory_type, scan_all, query, explain, limit, output_fo
 
 
 def _print_explain_table(diagnostic: dict) -> None:
-    """Render only the content-minimizing diagnostic fields."""
-    click.echo(f"Query: {diagnostic['query']}")
+    """只渲染尽量少暴露内容的诊断字段。"""
+    click.echo(f"查询：{diagnostic['query']}")
     click.echo(
-        f"Pool: {diagnostic['pool_size']}  Candidates/source: {diagnostic['candidate_limit']}"
+        f"池：{diagnostic['pool_size']}  每来源候选数：{diagnostic['candidate_limit']}"
     )
-    header = f"{'KEY':<30} {'SCOPE':<10} {'SRC':<8} {'TIER':<10} {'LEX':>6} {'AGE×':>6} {'REL':>6} {'REL#':>5} {'DEF#':>5} {'REC':>5} {'SUP':>5} {'INJ':>9}"
+    header = f"{'键':<30} {'作用域':<10} {'来源':<8} {'层级':<10} {'词法':>6} {'时效×':>6} {'相关':>6} {'相关#':>5} {'默认#':>5} {'恢复':>5} {'取代':>5} {'注入':>9}"
     click.echo(header)
     click.echo("-" * len(header))
     for row in diagnostic["candidates"]:
@@ -779,7 +776,7 @@ def _print_explain_table(diagnostic: dict) -> None:
             f"{rel_rank!s:>5} {def_rank!s:>5} {str(row['recovered']):>5} {str(row['superseded']):>5} {row['injection']:>9}"
         )
     click.echo(
-        f"Lexical degenerate: {str(bool(diagnostic.get('lexical_degenerate', False))).lower()}"
+        f"词法退化：{str(bool(diagnostic.get('lexical_degenerate', False))).lower()}"
     )
 
 
@@ -789,10 +786,10 @@ def _print_explain_table(diagnostic: dict) -> None:
     "--scope",
     type=click.Choice([s.value for s in MemoryScope], case_sensitive=False),
     default=None,
-    help="Scope to search in. Searches all scopes if omitted.",
+    help="在哪个作用域搜索。省略则搜索所有作用域。",
 )
 def show(key, scope):
-    """Display full content of a memory."""
+    """显示一条记忆的完整内容。"""
     _validate_key(key)
     svc = _get_memory_service()
     try:
@@ -809,17 +806,17 @@ def show(key, scope):
         raise click.ClickException(str(e))
 
     if not match:
-        raise click.ClickException(f"Memory '{key}' not found.")
+        raise click.ClickException(f"未找到记忆 '{key}'。")
 
-    click.echo(f"Key:     {match.key}")
-    click.echo(f"Scope:   {match.scope}")
-    click.echo(f"Type:    {match.memory_type}")
-    click.echo(f"Tags:    {match.tags or '(none)'}")
-    click.echo(f"Created: {match.created_at.strftime('%Y-%m-%d %H:%M:%S')}")
-    click.echo(f"Updated: {match.updated_at.strftime('%Y-%m-%d %H:%M:%S')}")
+    click.echo(f"键:     {match.key}")
+    click.echo(f"作用域: {match.scope}")
+    click.echo(f"类型:   {match.memory_type}")
+    click.echo(f"标签:   {match.tags or '（无）'}")
+    click.echo(f"创建:   {match.created_at.strftime('%Y-%m-%d %H:%M:%S')}")
+    click.echo(f"更新:   {match.updated_at.strftime('%Y-%m-%d %H:%M:%S')}")
     if match.lifecycle_status is not None:
-        click.echo(f"Status:  {match.lifecycle_status}")
-    click.echo(f"File:    {match.file_path}")
+        click.echo(f"状态:   {match.lifecycle_status}")
+    click.echo(f"文件:   {match.file_path}")
     click.echo()
     click.echo(match.content)
 
@@ -830,14 +827,14 @@ def show(key, scope):
     "--scope",
     type=click.Choice([s.value for s in MemoryScope], case_sensitive=False),
     default="project",
-    help="Scope of the memory to delete (default: project).",
+    help="要删除的记忆所在作用域（默认：project）。",
 )
-@click.option("--yes", "-y", is_flag=True, help="Skip confirmation prompt.")
+@click.option("--yes", "-y", is_flag=True, help="跳过确认提示。")
 def delete(key, scope, yes):
-    """Delete a memory by key."""
+    """按键删除一条记忆。"""
     _validate_key(key)
     if not yes:
-        click.confirm(f"Delete memory '{key}'?", abort=True)
+        click.confirm(f"删除记忆 '{key}'？", abort=True)
 
     svc = _get_memory_service()
     try:
@@ -846,15 +843,15 @@ def delete(key, scope, yes):
         raise click.ClickException(str(e))
 
     if deleted.action == "deleted":
-        click.echo(f"Deleted memory '{key}' (scope: {scope}).")
+        click.echo(f"已删除记忆 '{key}'（作用域：{scope}）。")
     elif deleted.action == "deindexed":
-        click.echo(f"De-indexed '{key}'; the file is retained in your vault at {deleted.path}.")
+        click.echo(f"已取消索引 '{key}'；文件仍保留在知识库 {deleted.path}。")
     elif deleted.action == "deleted_and_deindexed":
         click.echo(
-            f"Deleted native memory '{key}' and de-indexed the retained vault file at {deleted.path}."
+            f"已删除原生记忆 '{key}'，并取消索引保留的知识库文件 {deleted.path}。"
         )
     else:
-        raise click.ClickException(f"Memory '{key}' not found in scope '{scope}'.")
+        raise click.ClickException(f"作用域 '{scope}' 中未找到记忆 '{key}'。")
 
 
 @memory.command()
@@ -862,13 +859,13 @@ def delete(key, scope, yes):
     "--scope",
     type=click.Choice([s.value for s in MemoryScope], case_sensitive=False),
     required=True,
-    help="Scope to clear (required). One of: global, project, session, agent, federated.",
+    help="要清空的作用域（必填）。可选：global、project、session、agent、federated。",
 )
-@click.option("--yes", "-y", is_flag=True, help="Skip confirmation prompt.")
+@click.option("--yes", "-y", is_flag=True, help="跳过确认提示。")
 def clear(scope, yes):
-    """Clear all memories for a given scope. Requires --scope."""
+    """清空指定作用域下的所有记忆。需要 --scope。"""
     if not yes:
-        click.confirm(f"Clear all {scope}-scoped memories?", abort=True)
+        click.confirm(f"清空 {scope} 作用域下的所有记忆？", abort=True)
 
     svc = _get_memory_service()
     ctx = _cwd_context()
@@ -878,7 +875,7 @@ def clear(scope, yes):
         raise click.ClickException(str(e))
 
     if not memories:
-        click.echo(f"No {scope}-scoped memories to clear.")
+        click.echo(f"{scope} 作用域下没有可清空的记忆。")
         return
 
     deleted_count = 0
@@ -898,9 +895,9 @@ def clear(scope, yes):
             if result.action in {"deleted", "deindexed", "deleted_and_deindexed"}:
                 deleted_count += 1
         except Exception:
-            click.echo(f"Warning: Failed to delete '{mem.key}'.", err=True)
+            click.echo(f"警告：删除 '{mem.key}' 失败。", err=True)
 
-    click.echo(f"Cleared {deleted_count} {scope}-scoped memory(ies).")
+    click.echo(f"已清空 {deleted_count} 条 {scope} 作用域记忆。")
 
 
 @memory.command(name="lint")
@@ -908,7 +905,7 @@ def clear(scope, yes):
     "--scope",
     type=click.Choice([s.value for s in MemoryScope], case_sensitive=False),
     default=None,
-    help="Restrict lint to one scope (default: all four).",
+    help="只对指定作用域做检查（默认：全部四个）。",
 )
 @click.option(
     "--format",
@@ -916,16 +913,16 @@ def clear(scope, yes):
     type=click.Choice(["table", "json"], case_sensitive=False),
     default="table",
     show_default=True,
-    help="Output format. JSON includes ISO-8601 detected_at per row.",
+    help="输出格式。JSON 会为每行带上 ISO-8601 格式的 detected_at。",
 )
 def lint_cmd(scope, out_format):
-    """Run wiki lint detectors and print findings.
+    """运行 wiki 检查器并打印发现的问题。
 
     \b
-    Exit codes:
-      0  no error-severity issues found
-      1  one or more error-severity issues found
-      2  CLI / project resolution failure (handled by Click)
+    退出码：
+      0  未发现 error 级问题
+      1  发现一个或多个 error 级问题
+      2  CLI / 项目解析失败（由 Click 处理）
     """
     import json as _json
 
@@ -938,8 +935,8 @@ def lint_cmd(scope, out_format):
     is_json = out_format.lower() == "json"
     if not settings_service.is_memory_lint_enabled():
         message = (
-            "Memory lint is disabled by configuration "
-            "(memory.lint_enabled=false or MUSELOOP_MEMORY_LINT_ENABLED=false)."
+            "记忆检查已被配置禁用"
+            "（memory.lint_enabled=false 或 MUSELOOP_MEMORY_LINT_ENABLED=false）。"
         )
         click.echo(message, err=is_json)
         if is_json:
@@ -952,12 +949,12 @@ def lint_cmd(scope, out_format):
         # Resolve project_hash via the same chain `museloop memory list` uses.
         project_hash = svc.resolve_scope_id("project", ctx) or "unknown"
     except Exception as e:
-        raise click.ClickException(f"failed to resolve project identity: {e}")
+        raise click.ClickException(f"解析项目标识失败：{e}")
 
     try:
         issues = _run_async(run_lint(project_hash, scope=scope))
     except Exception as e:
-        raise click.ClickException(f"lint run failed: {e}")
+        raise click.ClickException(f"检查运行失败：{e}")
 
     # Emit a top-line completion summary for visibility even when the result
     # list is empty. Routed to stderr under --format json so stdout stays a
@@ -996,9 +993,9 @@ def lint_cmd(scope, out_format):
         click.echo(_json.dumps(payload, indent=2))
     else:
         if not issues:
-            click.echo("No lint issues found.")
+            click.echo("未发现问题。")
             raise click.exceptions.Exit(compute_exit_code(issues))
-        header = f"{'SEVERITY':<8} {'TYPE':<18} {'KEY':<30} {'DETECTED':<22} DESCRIPTION"
+        header = f"{'严重度':<8} {'类型':<18} {'键':<30} {'检测时间':<22} 描述"
         click.echo(header)
         click.echo("-" * len(header))
         for i in issues:
@@ -1014,23 +1011,21 @@ def lint_cmd(scope, out_format):
     type=click.Choice([s.value for s in MemoryScope], case_sensitive=False),
     default="global",
     show_default=True,
-    help="Scope to compact.",
+    help="要压缩的作用域。",
 )
 @click.option(
     "--key",
     default=None,
-    help="Compact a single topic unconditionally (default: all stale topics).",
+    help="无条件压缩单个 topic（默认：所有过期的 topic）。",
 )
 def compact_cmd(scope, key):
-    """Compact wiki topics with the LLM compiler (repair sweep).
+    """用 LLM 编译器压缩 wiki topic（修复清扫）。
 
-    Compiles every topic whose article changed since its last compile —
-    the catch-all for background compiles that were dropped, timed out, or
-    lost a concurrency race. Drives the locally installed coding-agent CLI
-    (claude / codex / kiro-cli); requires no API key. Compiles run one at a
-    time and can take a minute or two each.
+    编译自上次编译以来正文有变化的每个 topic —— 兜住被丢弃、超时或在并发竞争
+    中落空的后台编译。调用本地安装的编程助手 CLI（claude / codex / kiro-cli），
+    不需要 API 密钥。编译逐个进行，每个可能要一两分钟。
 
-    Acts immediately; there is no confirmation prompt.
+    立即执行；没有确认提示。
     """
     if key is not None:
         key = _validate_key(key)
@@ -1041,20 +1036,20 @@ def compact_cmd(scope, key):
     if scope != MemoryScope.GLOBAL.value:
         scope_id = svc.resolve_scope_id(scope, ctx)
         if scope_id is None:
-            raise click.ClickException(f"could not resolve scope_id for scope '{scope}'")
+            raise click.ClickException(f"无法为作用域 '{scope}' 解析 scope_id")
 
     try:
         results = _run_async(svc.compact(scope=scope, scope_id=scope_id, key=key))
     except Exception as e:
-        raise click.ClickException(f"compact failed: {e}")
+        raise click.ClickException(f"压缩失败：{e}")
 
     summary = results.pop("_summary", {})
     if not results:
-        click.echo("Nothing to compact — all topics are up to date.")
+        click.echo("无需压缩 —— 所有 topic 都已是最新。")
         return
     for topic_key, status in sorted(results.items()):
         click.echo(f"{status:<22} {topic_key}")
-    click.echo(f"\nSummary: {summary}")
+    click.echo(f"\n汇总：{summary}")
 
 
 @memory.command(name="heal")
@@ -1066,20 +1061,20 @@ def compact_cmd(scope, key):
     type=click.Choice([MemoryScope.GLOBAL.value, MemoryScope.PROJECT.value], case_sensitive=False),
     default="project",
     show_default=True,
-    help="Scope to heal (global or project).",
+    help="要修复的作用域（global 或 project）。",
 )
 @click.option(
     "--apply",
     "do_apply",
     is_flag=True,
     default=False,
-    help="Apply mutations. Without this flag, prints a dry-run plan only.",
+    help="应用变更。不加此开关只打印试运行方案。",
 )
 @click.option(
     "--aggressive",
     is_flag=True,
     default=False,
-    help="Enable destructive poison_frequency healing (requires --apply too).",
+    help="启用破坏性的 poison_frequency 修复（同样需要 --apply）。",
 )
 @click.option(
     "--issue-type",
@@ -1089,7 +1084,7 @@ def compact_cmd(scope, key):
         case_sensitive=False,
     ),
     default=None,
-    help="Restrict healing to a single issue type.",
+    help="只修复单一问题类型。",
 )
 @click.option(
     "--format",
@@ -1097,15 +1092,15 @@ def compact_cmd(scope, key):
     type=click.Choice(["table", "json"], case_sensitive=False),
     default="table",
     show_default=True,
-    help="Output format.",
+    help="输出格式。",
 )
 def heal_cmd(scope, do_apply, aggressive, issue_type, out_format):
-    """Repair wiki lint findings.
+    """修复 wiki 检查发现的问题。
 
-    Covers orphan pages, contradictions, and stale claims.
-    Dry-run by DEFAULT — prints what would change. Pass --apply to mutate.
-    poison_frequency healing additionally requires --aggressive.
-    graph_density is flag-only and never mutated.
+    覆盖孤岛页、矛盾和陈旧断言。
+    默认试运行 —— 只打印将要变更的内容。加 --apply 才会改动。
+    poison_frequency 修复额外需要 --aggressive。
+    graph_density 只作为标记，永不改动。
     """
     import json as _json
 
@@ -1115,8 +1110,8 @@ def heal_cmd(scope, do_apply, aggressive, issue_type, out_format):
     is_json = out_format.lower() == "json"
     if not settings_service.is_memory_lint_enabled():
         message = (
-            "Memory lint is disabled by configuration "
-            "(memory.lint_enabled=false or MUSELOOP_MEMORY_LINT_ENABLED=false)."
+            "记忆检查已被配置禁用"
+            "（memory.lint_enabled=false 或 MUSELOOP_MEMORY_LINT_ENABLED=false）。"
         )
         if is_json:
             click.echo(message, err=True)
@@ -1132,14 +1127,14 @@ def heal_cmd(scope, do_apply, aggressive, issue_type, out_format):
     if scope != MemoryScope.GLOBAL.value:
         scope_id = svc.resolve_scope_id(scope, ctx)
         if scope_id is None:
-            raise click.ClickException(f"could not resolve scope_id for scope '{scope}'")
+            raise click.ClickException(f"无法为作用域 '{scope}' 解析 scope_id")
 
     project_hash = scope_id or "unknown"
 
     try:
         issues = _run_async(run_lint(project_hash, scope=scope))
     except Exception as e:
-        raise click.ClickException(f"lint run failed: {e}")
+        raise click.ClickException(f"检查运行失败：{e}")
 
     if issue_type is not None:
         issues = [i for i in issues if i.issue_type == issue_type]
@@ -1157,7 +1152,7 @@ def heal_cmd(scope, do_apply, aggressive, issue_type, out_format):
     except wiki_healer.HealConflictError as e:
         raise click.ClickException(str(e))
     except Exception as e:
-        raise click.ClickException(f"heal failed: {e}")
+        raise click.ClickException(f"修复失败：{e}")
 
     if is_json:
         payload = {
@@ -1186,17 +1181,17 @@ def heal_cmd(scope, do_apply, aggressive, issue_type, out_format):
     if report.dry_run_summary:
         click.echo(report.dry_run_summary)
     if not report.actions:
-        click.echo("Nothing to heal.")
+        click.echo("无需修复。")
         return
-    header = f"{'STATUS':<10} {'TYPE':<22} {'KEY':<30} DESCRIPTION"
+    header = f"{'状态':<10} {'类型':<22} {'键':<30} 描述"
     click.echo(header)
     click.echo("-" * len(header))
     for a in report.actions:
         click.echo(f"{a.status:<10} {a.issue_type:<22} {a.key:<30} {a.description}")
     if report.total_suppressed:
         click.echo(
-            f"\n{report.total_suppressed} action(s) suppressed by caps "
-            f"(by type: {report.truncated_by_type}, run-level: {report.truncated_run_level})."
+            f"\n{report.total_suppressed} 个动作被上限抑制 "
+            f"（按类型：{report.truncated_by_type}，整体运行：{report.truncated_run_level}）。"
         )
 
 
@@ -1208,11 +1203,11 @@ _PRIVATE_SCOPES = (MemoryScope.SESSION.value, MemoryScope.AGENT.value)
 
 
 def _resolve_export_scope_id(svc: MemoryService, scope: str) -> "str | None":
-    """Resolve scope_id for export. Project binds to the CLI's cwd (D5)."""
+    """解析导出所用的 scope_id。project 绑定到 CLI 的当前工作目录（D5）。"""
     if scope == MemoryScope.PROJECT.value:
         scope_id = svc.resolve_scope_id(scope, _cwd_context())
         if scope_id is None:
-            raise click.ClickException(f"could not resolve scope_id for scope '{scope}'")
+            raise click.ClickException(f"无法为作用域 '{scope}' 解析 scope_id")
         return scope_id
     return None
 
@@ -1223,49 +1218,49 @@ def _resolve_export_scope_id(svc: MemoryService, scope: str) -> "str | None":
     "fmt",
     default=MEMORY_ARCHIVE_DEFAULT_FORMAT,
     show_default=True,
-    help="Archive format (registry-backed; 'okf' today).",
+    help="归档格式（由注册表支持；目前为 'okf'）。",
 )
 @click.option(
     "--scope",
     type=click.Choice([s.value for s in MemoryScope], case_sensitive=False),
     required=True,
-    help="Scope to export (one bundle per scope).",
+    help="要导出的作用域（每个作用域一个包）。",
 )
 @click.option(
     "-o",
     "--output",
     "output",
     required=True,
-    help="Destination directory, or a .tar.gz file path.",
+    help="目标目录，或 .tar.gz 文件路径。",
 )
 @click.option(
     "--include-private",
     is_flag=True,
     default=False,
-    help="Required to export the private session/agent scopes.",
+    help="导出私有的 session/agent 作用域时必须给出。",
 )
-@click.option("--include-history", is_flag=True, default=False, help="Emit history/<key>.md files.")
+@click.option("--include-history", is_flag=True, default=False, help="生成 history/<key>.md 文件。")
 @click.option(
     "--redact",
     is_flag=True,
     default=False,
-    help="Redact secret matches instead of skipping the topic.",
+    help="对命中密钥的内容做脱敏，而不是跳过该 topic。",
 )
 @click.option(
     "--prune",
     is_flag=True,
     default=False,
-    help="Delete destination topics no longer in the scope (directory output only).",
+    help="删除目标端已不在该作用域中的 topic（仅目录输出）。",
 )
 def export_cmd(fmt, scope, output, include_private, include_history, redact, prune):
-    """Export a memory scope as an archive bundle.
+    """把记忆作用域导出为归档包。
 
-    The default format is an OKF directory.
+    默认格式为 OKF 目录。
     """
     # Private-scope gate (D5): whole-command error BEFORE any write.
     if scope in _PRIVATE_SCOPES and not include_private:
         raise click.ClickException(
-            f"scope '{scope}' holds private working state; pass --include-private to export it"
+            f"作用域 '{scope}' 存放私有工作状态；导出它需加 --include-private"
         )
 
     svc = _get_memory_service()
@@ -1298,14 +1293,14 @@ def export_cmd(fmt, scope, output, include_private, include_history, redact, pru
     except ValueError as e:
         raise click.ClickException(str(e))
 
-    click.echo(f"Exported scope '{scope}' to {output}")
+    click.echo(f"已导出作用域 '{scope}' 到 {output}")
     click.echo(
-        f"  exported: {report.exported}  unchanged: {report.unchanged}  "
-        f"skipped (secret): {report.skipped_secret}  redacted: {report.redacted}  "
-        f"pruned: {report.pruned}  links dropped: {report.links_dropped}"
+        f"  已导出: {report.exported}  未变化: {report.unchanged}  "
+        f"跳过（密钥）: {report.skipped_secret}  已脱敏: {report.redacted}  "
+        f"已清理: {report.pruned}  丢弃链接: {report.links_dropped}"
     )
     for key, patterns in sorted(report.skip_reasons.items()):
-        click.echo(f"  skipped '{key}': matched {', '.join(patterns)}")
+        click.echo(f"  已跳过 '{key}'：命中 {', '.join(patterns)}")
 
 
 @memory.command(name="import")
@@ -1315,7 +1310,7 @@ def export_cmd(fmt, scope, output, include_private, include_history, redact, pru
     "fmt",
     default=MEMORY_ARCHIVE_DEFAULT_FORMAT,
     show_default=True,
-    help="Archive format (registry-backed; 'okf' today).",
+    help="归档格式（由注册表支持；目前为 'okf'）。",
 )
 @click.option(
     "--scope",
@@ -1327,27 +1322,27 @@ def export_cmd(fmt, scope, output, include_private, include_history, redact, pru
         case_sensitive=False,
     ),
     required=True,
-    help="Target scope (required — bundles carry no scope).",
+    help="目标作用域（必填 —— 包本身不带作用域）。",
 )
 @click.option(
     "--conflict",
     type=click.Choice(["skip", "replace", "merge"], case_sensitive=False),
     default="skip",
     show_default=True,
-    help="Policy when a key already exists in the target scope.",
+    help="目标作用域中键已存在时的处理策略。",
 )
 @click.option(
     "--dry-run",
     is_flag=True,
     default=False,
-    help="Full parse/validate/secret pipeline, report only — no writes.",
+    help="完整跑解析/校验/密钥流水线，只报告 —— 不写入。",
 )
 def import_cmd(path, fmt, scope, conflict, dry_run):
-    """Import an archive bundle directory into a memory scope.
+    """把归档包目录导入到某个记忆作用域。
 
-    --conflict replace overwrites existing keys in the target scope.
+    --conflict replace 会覆盖目标作用域中已存在的键。
 
-    Acts immediately; there is no confirmation prompt.
+    立即执行；没有确认提示。
     """
     svc = _get_memory_service()
     try:
@@ -1362,38 +1357,37 @@ def import_cmd(path, fmt, scope, conflict, dry_run):
     except (ValueError, MemoryDisabledError, PermissionError) as e:
         raise click.ClickException(str(e))
 
-    mode = "DRY RUN — nothing written" if report.dry_run else "Imported"
+    mode = "试运行 —— 未写入" if report.dry_run else "已导入"
     dest = report.target_scope + (
         f" (scope_id: {report.target_scope_id})" if report.target_scope_id else ""
     )
-    click.echo(f"{mode}: {path} -> scope {dest}")
+    click.echo(f"{mode}：{path} -> 作用域 {dest}")
     click.echo(
-        f"  imported: {report.imported}  replaced: {report.replaced}  "
-        f"merged: {report.merged}  skipped (conflict): {report.skipped_conflict}  "
-        f"rejected: {report.rejected}"
+        f"  已导入: {report.imported}  已替换: {report.replaced}  "
+        f"已合并: {report.merged}  跳过（冲突）: {report.skipped_conflict}  "
+        f"已拒绝: {report.rejected}"
     )
     click.echo(
-        f"  see-also links dropped: {report.see_also_dropped}  "
-        f"bodies escaped: {report.bodies_escaped}  "
-        f"timestamps clamped: {report.timestamps_clamped}"
+        f"  丢弃 see-also 链接: {report.see_also_dropped}  "
+        f"转义的正文: {report.bodies_escaped}  "
+        f"钳制的时间戳: {report.timestamps_clamped}"
     )
     for rel, reason in sorted(report.errors.items()):
-        click.echo(f"  rejected '{rel}': {reason}")
+        click.echo(f"  已拒绝 '{rel}'：{reason}")
 
 
 def _resolve_profile_path(agent_name: str) -> Path:
-    """Locate the writable profile .md file for ``agent_name``.
+    """定位 ``agent_name`` 的可写配置档 .md 文件。
 
-    Searches the configured agent dirs (flat ``<name>.md`` and nested
-    ``<name>/agent.md`` layouts, same order as profile loading). The built-in
-    package store is deliberately NOT searched: promotion mutates files, and
-    installed-package contents are not a writable store — copy the profile
-    into an agent dir first.
+    在已配置的 agent 目录中查找（平铺的 ``<name>.md`` 与嵌套的
+    ``<name>/agent.md`` 布局，顺序与配置档加载一致）。内置包存储刻意不查：
+    提升会改动文件，而安装包的内容不是可写存储 —— 请先把配置档复制到某个
+    agent 目录。
     """
     from museloop.utils import agent_profiles
 
     if agent_profiles.routes_to_ephemeral_store(agent_name):
-        raise click.ClickException(f"Reserved ephemeral profile name: {agent_name}")
+        raise click.ClickException(f"保留的临时配置档名称：{agent_name}")
 
     from museloop.services.settings_service import (
         get_extra_agent_dirs,
@@ -1410,20 +1404,18 @@ def _resolve_profile_path(agent_name: str) -> Path:
             if candidate.is_file():
                 return candidate
     raise click.ClickException(
-        f"No writable profile found for agent '{agent_name}' in configured agent dirs. "
-        "Built-in profiles cannot be promoted into — copy the profile into an agent "
-        "directory first."
+        f"在已配置的 agent 目录中找不到智能体 '{agent_name}' 的可写配置档。"
+        "不能提升进内置配置档 —— 请先把配置档复制到某个 agent 目录。"
     )
 
 
 def _reject_builtin_profile_path(path: Path) -> None:
-    """Refuse promotion into the built-in package agent store.
+    """拒绝把提升写进内置包的 agent 存储。
 
-    The default lookup (``_resolve_profile_path``) never returns built-in
-    profiles, but ``--profile-path`` accepts any existing file — without
-    this check the explicit route could mutate a bundled package profile,
-    which is not a writable store (edits are shared by every session and
-    silently lost on upgrade).
+    默认查找（``_resolve_profile_path``）从不返回内置配置档，但
+    ``--profile-path`` 接受任何已存在的文件 —— 没有这项检查时，显式路径可能
+    改动随包分发的配置档，而它不是可写存储（改动会被所有会话共享，并在升级
+    时静默丢失）。
     """
     import museloop.agent_store as _agent_store_pkg
 
@@ -1440,9 +1432,8 @@ def _reject_builtin_profile_path(path: Path) -> None:
         except ValueError:
             continue
         raise click.ClickException(
-            f"Refusing to promote into built-in package profile: {path}. "
-            "Built-in profiles are not a writable store — copy the profile into "
-            "an agent directory first."
+            f"拒绝提升进内置包配置档：{path}。"
+            "内置配置档不是可写存储 —— 请先把配置档复制到某个 agent 目录。"
         )
 
 
@@ -1453,27 +1444,26 @@ def _reject_builtin_profile_path(path: Path) -> None:
     "do_apply",
     is_flag=True,
     default=False,
-    help="Apply the promotion. Without this flag, prints a dry-run plan only.",
+    help="应用提升。不加此开关只打印试运行方案。",
 )
 @click.option(
     "--min-recalls",
     type=click.IntRange(min=1),
     default=None,
-    help="Minimum recall count for a lesson to qualify (default: 3).",
+    help="经验入选所需的最小召回次数（默认：3）。",
 )
 @click.option(
     "--profile-path",
     type=click.Path(path_type=Path),
     default=None,
-    help="Explicit profile .md path (overrides agent-dir lookup).",
+    help="显式的配置档 .md 路径（覆盖 agent 目录查找）。",
 )
 def promote_cmd(agent_name, do_apply, min_recalls, profile_path):
-    """Promote AGENT_NAME's reinforced lessons.
+    """提升 AGENT_NAME 被反复强化的经验。
 
-    Reads agent-scope memories (feedback/project types) recalled at least
-    --min-recalls times and writes them as itemized entries in the profile's
-    delimited '## Learned Patterns' block. Dry-run by DEFAULT — pass --apply
-    to mutate. Requires memory.instruction_promotion_enabled=true.
+    读取 agent 作用域中被召回至少 --min-recalls 次的记忆（feedback/project 类型），
+    以分条条目写入配置档的 '## Learned Patterns' 限定区块。默认试运行 —— 加
+    --apply 才会改动。需要 memory.instruction_promotion_enabled=true。
     """
     from museloop.services.learned_patterns import MAX_LESSONS
     from museloop.services.promotion_service import (
@@ -1484,7 +1474,7 @@ def promote_cmd(agent_name, do_apply, min_recalls, profile_path):
 
     target = profile_path if profile_path is not None else _resolve_profile_path(agent_name)
     if not target.is_file():
-        raise click.ClickException(f"Profile file not found: {target}")
+        raise click.ClickException(f"未找到配置档文件：{target}")
     # The default lookup never returns built-in profiles; enforce the same
     # refusal on the explicit --profile-path route.
     _reject_builtin_profile_path(target)
@@ -1497,16 +1487,16 @@ def promote_cmd(agent_name, do_apply, min_recalls, profile_path):
     )
 
     if plan.empty:
-        click.echo(f"No promotable lessons for '{agent_name}' (profile: {target}).")
+        click.echo(f"'{agent_name}' 没有可提升的经验（配置档：{target}）。")
         return
 
-    click.echo(f"Promotion plan for '{agent_name}' -> {target}:")
+    click.echo(f"'{agent_name}' 的提升方案 -> {target}：")
     for cand in plan.candidates:
-        click.echo(f"  [{cand.action}] {cand.key} (recalled {cand.access_count}x)")
+        click.echo(f"  [{cand.action}] {cand.key}（召回 {cand.access_count} 次）")
         click.echo(f"      {cand.text}")
 
     if not do_apply:
-        click.echo("\nDRY RUN — nothing written. Pass --apply to promote.")
+        click.echo("\n试运行 —— 未写入。加 --apply 才会提升。")
         return
 
     try:
@@ -1515,11 +1505,11 @@ def promote_cmd(agent_name, do_apply, min_recalls, profile_path):
         raise click.ClickException(str(e))
 
     click.echo(
-        f"\nPromoted: added={len(report.added)} updated={len(report.updated)} "
-        f"skipped={len(report.skipped)}"
+        f"\n已提升: 新增={len(report.added)} 更新={len(report.updated)} "
+        f"跳过={len(report.skipped)}"
     )
     if report.skipped:
-        click.echo(f"  skipped (at {MAX_LESSONS}-lesson cap): {', '.join(report.skipped)}")
+        click.echo(f"  已跳过（达到 {MAX_LESSONS} 条经验上限）：{', '.join(report.skipped)}")
 
 
 # --------------------------------------------------------------------------- #
@@ -1538,8 +1528,8 @@ def _relationship_service():
 
 
 def _resolve_cli_scope_id(svc, scope: str):
-    """Resolve scope_id from the current terminal context (matches other memory
-    commands). Returns None for global/federated."""
+    """从当前终端上下文解析 scope_id（与其它记忆命令一致）。
+    global/federated 返回 None。"""
     terminal_context = {"cwd": os.path.realpath(os.getcwd())}
     try:
         return svc.resolve_scope_id(scope, terminal_context=terminal_context)
@@ -1549,21 +1539,20 @@ def _resolve_cli_scope_id(svc, scope: str):
 
 @memory.group(name="relationships")
 def relationships():
-    """Inspect and curate typed memory relationships."""
+    """检查并整理带类型的记忆关系。"""
 
 
 @relationships.command(name="list")
-@click.option("--scope", default="global", help="Scope (default: global).")
-@click.option("--scope-id", default=None, help="Explicit scope_id (else resolved from cwd).")
-@click.option("--source-key", default=None, help="Filter to one source memory key.")
+@click.option("--scope", default="global", help="作用域（默认：global）。")
+@click.option("--scope-id", default=None, help="显式的 scope_id（否则从当前工作目录解析）。")
+@click.option("--source-key", default=None, help="只保留某个来源记忆键。")
 @click.option(
-    "--status", "status_filter", default=None, help="Filter by status (default: active only)."
+    "--status", "status_filter", default=None, help="按状态过滤（默认：仅 active）。"
 )
-@click.option("--stale", is_flag=True, default=False, help="Only stale edges.")
+@click.option("--stale", is_flag=True, default=False, help="只保留陈旧的边。")
 @click.option("--format", "out_format", type=click.Choice(["table", "json"]), default="table")
 def relationships_list(scope, scope_id, source_key, status_filter, stale, out_format):
-    """List relationships (default: active). Use --status proposal to review the
-    proposal queue."""
+    """列出关系（默认：active）。用 --status proposal 查看提案队列。"""
     import json as _json
 
     msvc = _get_memory_service()
@@ -1581,13 +1570,13 @@ def relationships_list(scope, scope_id, source_key, status_filter, stale, out_fo
         click.echo(_json.dumps([d.to_dict() for d in dtos], indent=2))
         return
     if not dtos:
-        click.echo("No relationships found.")
+        click.echo("未找到关系。")
         return
-    click.echo(f"{'ID':36}  {'TYPE':13}  {'ORIGIN':18}  {'STATUS':9}  STALE  SOURCE -> TARGET")
+    click.echo(f"{'ID':36}  {'类型':13}  {'来源':18}  {'状态':9}  陈旧  来源 -> 目标")
     for d in dtos:
         click.echo(
             f"{d.id:36}  {d.type:13}  {d.origin:18}  {d.status:9}  "
-            f"{'yes' if d.stale else 'no':5}  {d.source_key} -> {d.target_key}"
+            f"{'是' if d.stale else '否':5}  {d.source_key} -> {d.target_key}"
         )
 
 
@@ -1595,16 +1584,16 @@ def relationships_list(scope, scope_id, source_key, status_filter, stale, out_fo
 @click.argument("relationship_id")
 @click.option("--format", "out_format", type=click.Choice(["table", "json"]), default="table")
 def relationships_inspect(relationship_id, out_format):
-    """Show one relationship in full.
+    """完整显示一条关系。
 
-    Prints its endpoints, provenance, status, and timestamps.
+    打印它的两端、来源、状态与时间戳。
     """
     import json as _json
 
     rsvc = _relationship_service()
     dto = rsvc.get(relationship_id)
     if dto is None:
-        raise click.ClickException(f"relationship not found: {relationship_id}")
+        raise click.ClickException(f"未找到关系：{relationship_id}")
     if out_format == "json":
         click.echo(_json.dumps(dto.to_dict(), indent=2))
         return
@@ -1615,22 +1604,22 @@ def relationships_inspect(relationship_id, out_format):
 @relationships.command(name="promote")
 @click.argument("relationship_id")
 def relationships_promote(relationship_id):
-    """Promote a proposal to active."""
+    """把提案提升为 active。"""
     rsvc = _relationship_service()
     try:
         dto = rsvc.promote(relationship_id)
     except ValueError as e:
         raise click.ClickException(str(e))
-    click.echo(f"{dto.id}: status -> {dto.status}")
+    click.echo(f"{dto.id}: 状态 -> {dto.status}")
 
 
 @relationships.command(name="reject")
 @click.argument("relationship_id")
 def relationships_reject(relationship_id):
-    """Reject a proposal."""
+    """拒绝一个提案。"""
     rsvc = _relationship_service()
     try:
         dto = rsvc.reject(relationship_id)
     except ValueError as e:
         raise click.ClickException(str(e))
-    click.echo(f"{dto.id}: status -> {dto.status}")
+    click.echo(f"{dto.id}: 状态 -> {dto.status}")

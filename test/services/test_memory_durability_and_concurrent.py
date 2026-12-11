@@ -290,7 +290,7 @@ def test_per_scope_sort_returns_newest_n(tmp_path: Path) -> None:
     index_path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
 
     block = svc.get_memory_context_for_terminal("term-u4", budget_chars=100_000)
-    assert block, "context block must not be empty"
+    assert block, "context block 不能为空"
 
     inner = block.split(">", 1)[1].split("</museloop-memory>")[0]
     global_line_keys: list[str] = []

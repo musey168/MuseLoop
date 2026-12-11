@@ -288,7 +288,7 @@ def test_the_second_upgrade_of_the_same_file_is_400_already_current(client, spec
     assert resp.status_code == 400, resp.text
     assert resp.json()["detail"] == (
         f"workflow 'old' already uses YAML format {WORKFLOW_FORMAT_VERSION}; "
-        "there is nothing to upgrade"
+        "没有需要升级的内容"
     )
 
 
@@ -301,7 +301,7 @@ def test_an_upgrade_of_a_file_already_in_the_current_format_is_400(client, spec_
     )
 
     assert resp.status_code == 400, resp.text
-    assert "there is nothing to upgrade" in resp.json()["detail"]
+    assert "没有需要升级的内容" in resp.json()["detail"]
     assert path.read_text() == source
 
 

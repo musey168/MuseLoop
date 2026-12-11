@@ -343,7 +343,7 @@ def test_off_surface_matches_recall_schema(service, monkeypatch):
     assert run(tool("memory_restore")(key="relay", scope="global", version="unused")) == {
         "success": False,
         "error_kind": "disabled",
-        "error": "automatic supersede is off",
+        "error": "自动替换已关闭",
     }
 
 

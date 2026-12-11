@@ -22,7 +22,7 @@ class TestCrossSiteStateChangesBlocked:
         response = client.post("/flows", headers={"Origin": CROSS_SITE_ORIGIN})
 
         assert response.status_code == 403
-        assert response.json() == {"detail": "Cross-origin request blocked"}
+        assert response.json() == {"detail": "已拦截跨域请求"}
 
     def test_delete_flow_blocked(self, client):
         """A cross-site DELETE is rejected too."""

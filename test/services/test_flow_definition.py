@@ -72,7 +72,7 @@ def test_a_prompt_template_is_checked_only_when_the_caller_asks_for_it():
 
 @pytest.mark.parametrize(
     ("value", "message"),
-    [(5, "must be a string"), (["a"], "must be a string"), ({"a": 1}, "must be a string")],
+    [(5, "必须是字符串"), (["a"], "必须是字符串"), ({"a": 1}, "必须是字符串")],
 )
 def test_a_prompt_template_that_is_not_a_string_is_refused(value, message):
     errors = flow_service.validate_flow_definition(

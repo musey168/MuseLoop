@@ -1,4 +1,4 @@
-"""Environment variable management commands for museloop."""
+"""museloop 的环境变量管理命令。"""
 
 import click
 
@@ -14,7 +14,7 @@ from museloop.utils.env import (
 @click.group(name="env", invoke_without_command=True)
 @click.pass_context
 def env(ctx: click.Context) -> None:
-    """Manage MUSELOOP environment variables."""
+    """管理 MUSELOOP 环境变量。"""
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
 
@@ -23,18 +23,18 @@ def env(ctx: click.Context) -> None:
 @click.argument("key")
 @click.argument("value")
 def env_set(key: str, value: str) -> None:
-    """Set a managed environment variable."""
+    """设置一个受管的环境变量。"""
     set_env_var(key, value)
-    click.echo(f"✓ Set {key} in {MUSELOOP_ENV_FILE}")
+    click.echo(f"✓ 已设置 {key}（写入 {MUSELOOP_ENV_FILE}）")
 
 
 @env.command("get")
 @click.argument("key")
 def env_get(key: str) -> None:
-    """Get a managed environment variable."""
+    """读取一个受管的环境变量。"""
     value = load_env_vars().get(key)
     if value is None:
-        click.echo(f"Error: Environment variable '{key}' not found.", err=True)
+        click.echo(f"错误：环境变量 '{key}' 不存在。", err=True)
         raise click.exceptions.Exit(1)
 
     click.echo(value)
@@ -42,10 +42,10 @@ def env_get(key: str) -> None:
 
 @env.command("list")
 def env_list() -> None:
-    """List managed environment variables."""
+    """列出受管的环境变量。"""
     env_vars = list_env_vars()
     if not env_vars:
-        click.echo(f"No env vars set in {MUSELOOP_ENV_FILE}")
+        click.echo(f"{MUSELOOP_ENV_FILE} 中还没有设置任何环境变量")
         return
 
     for key, value in env_vars.items():
@@ -55,6 +55,6 @@ def env_list() -> None:
 @env.command("unset")
 @click.argument("key")
 def env_unset(key: str) -> None:
-    """Unset a managed environment variable."""
+    """取消一个受管的环境变量。"""
     unset_env_var(key)
-    click.echo(f"✓ Unset {key} in {MUSELOOP_ENV_FILE}")
+    click.echo(f"✓ 已取消 {key}（{MUSELOOP_ENV_FILE}）")

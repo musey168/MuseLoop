@@ -624,7 +624,7 @@ class TestOrphanedProviderArtifact:
         r2 = _install(runner, "beta")
 
         _refused(r2)
-        assert "no installed profile MUSELOOP knows of" in r2.output, r2.output
+        assert "MUSELOOP 不知道属于哪个已安装配置档" in r2.output, r2.output
         assert "delete it and reinstall" in r2.output
         assert "ALPHA-BODY" in (workspace["agents_dir"] / "shared.md").read_text()
 
@@ -870,7 +870,7 @@ class TestRecreatedContextRecordDoesNotAdoptOrphans:
 
         _refused(r2)
         assert str(artifact) in r2.output, r2.output
-        assert "no installed profile MUSELOOP knows of" in r2.output
+        assert "MUSELOOP 不知道属于哪个已安装配置档" in r2.output
         assert "delete it and reinstall" in r2.output
         # No record was created for beta, so nothing can later vouch for it.
         assert not (workspace["context_dir"] / "shared.md").exists()

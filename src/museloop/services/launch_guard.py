@@ -84,14 +84,14 @@ def _current_for(scheme: Any, agent: str) -> Optional[str]:
     if scheme == GUARD_SCHEME:
         return _profile_digest(agent)
     raise PlanInputsChangedError(
-        "This run's recorded launch state was written under a rule this build does not know; "
-        "start a new run."
+        "本次运行记录的启动状态依据的规则，当前版本不认识；"
+        "请重新开始一次运行。"
     )
 
 
-_UNREADABLE_MESSAGE = "This run's recorded launch state is unreadable; start a new run."
+_UNREADABLE_MESSAGE = "本次运行记录的启动状态无法读取，请重新开始一次运行。"
 _SETTINGS_FAILURE_MESSAGE = (
-    "The workflow approval setting could not be read; repair settings.json and then resume."
+    "无法读取工作流审批设置；请修好 settings.json 后再恢复。"
 )
 
 
@@ -135,8 +135,8 @@ def capture(
         }
     except Exception as exc:
         raise approval_gate.PlanIdentityUnavailableError(
-            "Could not read the agent profile set for this script run, so its approval "
-            "cannot be bound.",
+            "无法读取本次脚本运行的智能体配置档集合，"
+            "因此无法绑定其审批。",
             reason="profiles_unreadable",
         ) from exc
 
@@ -176,16 +176,16 @@ def check(run_id: Optional[str], agent: str) -> None:
     try:
         guard = snapshot.get("launch_guard")
         if guard is None:
-            raise TypeError("missing launch guard")
+            raise TypeError("缺少启动守卫")
         if guard == {"approval_required": False}:
             raise PlanInputsChangedError(
-                "approval enforcement was turned on after this run started; start a new run."
+                "本次运行开始之后才开启审批强制，请重新开始一次运行。"
             )
         profiles = guard["profiles"]
         memory_enabled = guard["memory_enabled"]
         scheme = guard.get("scheme")
         if not isinstance(profiles, dict):
-            raise TypeError("invalid profile guard")
+            raise TypeError("配置档守卫无效")
     except PlanInputsChangedError:
         raise
     except (TypeError, KeyError, AttributeError):
@@ -193,16 +193,16 @@ def check(run_id: Optional[str], agent: str) -> None:
     current = _current_for(scheme, agent)
     if current is None:
         raise PlanInputsChangedError(
-            f"Agent profile '{agent}' was not recorded at this run's approval check or "
-            "cannot be read now; start a new run."
+            f"智能体配置档 '{agent}' 在本次运行的审批校验时没有记录，或"
+            "现在无法读取，请重新开始一次运行。"
         )
     if profiles.get(agent) != current:
         raise PlanInputsChangedError(
-            f"Agent profile '{agent}' changed after this run was approved; start a new run."
+            f"智能体配置档 '{agent}' 在本次运行获批后发生了变化，请重新开始一次运行。"
         )
     if memory_enabled != settings_service.is_memory_enabled():
         raise PlanInputsChangedError(
-            "The memory setting changed after this run was approved; start a new run."
+            "记忆设置在本次运行获批后发生了变化，请重新开始一次运行。"
         )
     _check_root_identity(guard, snapshot)
 
@@ -295,11 +295,11 @@ def _check_root_identity(guard: Mapping[str, Any], snapshot: Mapping[str, Any]) 
     current = git_baseline.root_identity(root)
     if not current.get("bound"):
         raise PlanInputsChangedError(
-            "This run's working directory can no longer be read, or no longer exists, so it cannot be "
-            "shown to be the directory that was approved; restore it, or start a new run."
+            "本次运行的工作目录已无法读取或已不存在，因此无法"
+            "证明它就是获批的那个目录；请恢复它，或重新开始一次运行。"
         )
     if current != recorded:
         raise PlanInputsChangedError(
-            "This run's working directory is no longer the directory that was approved: its path is "
-            "unchanged, but the directory at that path has been replaced; start a new run."
+            "本次运行的工作目录已不是获批的那个目录：路径没变，"
+            "但该路径下的目录已被替换，请重新开始一次运行。"
         )

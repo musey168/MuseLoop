@@ -1,148 +1,125 @@
-"""Agent-facing help text for the ``museloop`` CLI.
+"""``museloop`` CLI 面向智能体的帮助文本。
 
-Plain string constants, stdlib only: ``museloop --help`` and ``museloop --skill`` must
-work on a machine where nothing else in MUSELOOP can be imported or initialized.
-Keep this module free of package imports.
+只是纯字符串常量，只用标准库：``museloop --help`` 和 ``museloop --skill`` 必须在机器上
+什么都导入不了、什么都初始化不了的情况下也能用。本模块不许引入任何包内导入。
 """
 
-# ``\b`` stops Click from rewrapping the two lines into one paragraph.
-FOOTER = (
-    "\b\n"
-    "AI agent? If a MUSELOOP skill is already in your context, skip this.\n"
-    "Otherwise run: museloop --skill"
-)
+# ``\b`` 让 Click 不要把这两行重新折成一个段落。
+FOOTER = "\b\nAI 智能体？如果你的上下文里已经有 MUSELOOP 技能，跳过这段。\n否则运行：museloop --skill"
 
 
 AGENT_GUIDE = """\
 ---
 name: museloop
-description: Operate museloop from outside it. Start agent sessions, delegate a task to a worker agent, check status and output, and shut down. Use when the user asks to use MUSELOOP or the museloop CLI.
+description: 从 MUSELOOP 外部操作 museloop。启动智能体会话、把任务派给工作节点智能体、查看状态与输出、关闭会话。当用户要求使用 MUSELOOP 或 museloop CLI 时使用。
 ---
 
 # MUSELOOP
 
-museloop runs coding-agent CLIs (Kiro, Claude Code, Codex,
-and others) as terminals inside tmux (or herdr, when `museloop config get terminal.backend` says
-`herdr`), behind a local HTTP server, `museloop-server`. Agents in a session
-delegate work to each other. You drive it with the `museloop` CLI.
+museloop把编程智能体 CLI（Kiro、Claude Code、Codex 等）
+作为终端跑在 tmux 里（当 `museloop config get terminal.backend` 显示 `herdr` 时用
+herdr），由本地 HTTP 服务 `museloop-server` 托管。会话里的智能体之间可以互相派活。
+你用 `museloop` CLI 驱动它。
 
-Check where you are first. If `MUSELOOP_TERMINAL_ID` is set, MUSELOOP launched you and
-your injected MUSELOOP skills apply (`museloop-worker-protocols`,
-`museloop-supervisor-protocols`). This guide is for an agent outside MUSELOOP.
+先确认自己在哪儿。如果 `MUSELOOP_TERMINAL_ID` 已设置，说明是 MUSELOOP 启动了你，注入的
+MUSELOOP 技能（`museloop-worker-protocols`、`museloop-supervisor-protocols`）才适用。本指南
+是给 MUSELOOP 外部智能体的。
 
-## Pick an entry point
+## 选一个入口
 
-- One task, wait for the answer: `museloop agent handoff`.
-- A supervised multi-agent session you check on later: `museloop launch --headless`,
-  then `museloop session`.
-- A repeatable multi-step pipeline: `museloop workflow`. Ask the user before
-  running one.
-- Your host speaks MCP: `museloop-ops-mcp-server` exposes launch, send, status,
-  output and shutdown tools.
+- 单个任务，等结果：`museloop agent handoff`。
+- 需要事后检查的多智能体会话：`museloop launch --headless`，之后用 `museloop session`。
+- 可复用的多步流水线：`museloop workflow`。运行之前先问用户。
+- 你的宿主支持 MCP：`museloop-ops-mcp-server` 暴露启动、发送、状态、输出、关闭这些工具。
 
-## Preflight
+## 开工前检查
 
-1. Is the server up? `curl -sf http://localhost:9889/health`. If not, ask the
-   user to run `museloop-server` in its own terminal. It runs in the foreground on
-   127.0.0.1:9889 (`MUSELOOP_API_HOST` and `MUSELOOP_API_PORT` override). `museloop init` is
-   optional; the server sets up its database and skills when it starts.
-2. Pick a profile. `museloop profile list` shows installed profiles and
-   `museloop profile find "<keywords>" --json` searches them. Built-ins include
-   code_supervisor, developer and reviewer. Install one with
-   `museloop install <name|path|url>`. A local profile with the same name as a
-   built-in wins.
-3. Pick a provider only if the user asked for one. Precedence: `--provider`,
-   then the profile's `provider:` field, then `kiro_cli`. `museloop install --help`
-   lists the provider IDs.
+1. 服务起来了没？`curl -sf http://localhost:9889/health`。没有就请用户在自己的
+   终端里跑 `museloop-server`。它在前台监听 127.0.0.1:9889（可用 `MUSELOOP_API_HOST` 和
+   `MUSELOOP_API_PORT` 覆盖）。`museloop init` 是可选的；服务启动时会自己建数据库和技能。
+2. 选一个配置档。`museloop profile list` 列出已安装的配置档，
+   `museloop profile find "<关键字>" --json` 搜索它们。内置的有 code_supervisor、
+   developer、reviewer。用 `museloop install <名称|路径|url>` 安装。同名的本地配置
+   档优先于内置的。
+3. 只有在用户明确要求时才指定 provider。优先级：`--provider`，然后是配置档里的
+   `provider:` 字段，最后是 `kiro_cli`。provider ID 列表见 `museloop install --help`。
 
-State lives under `~/.museloop/` (`MUSELOOP_HOME_DIR` relocates it).
+状态数据放在 `~/.museloop/`（可用 `MUSELOOP_HOME_DIR` 改位置）。
 
-## Delegate one task
+## 派一个任务
 
 ```
-museloop agent handoff <profile> "<task>" --working-directory '<abs path>' [--timeout 600] [--json]
+museloop agent handoff <profile> "<task>" --working-directory '<绝对路径>' [--timeout 600] [--json]
 ```
 
-This creates a worker, sends the task, blocks until the worker finishes,
-prints its output, and deletes the worker. It works outside MUSELOOP by creating a
-fresh session. The worker's terminal ID goes to stderr as soon as the worker
-exists, so an interrupted handoff still leaves you a handle. Exit codes: 0
-done, 1 failed or timed out, 130 interrupted.
+它创建一个工作节点、把任务发过去、阻塞到该节点结束、打印输出、再删掉节点。
+在 MUSELOOP 外部使用时它会新建一个会话。节点一存在，它的终端 ID 就会写到 stderr，
+所以即使 handoff 被打断，你手里也还有句柄。退出码：0 完成，1 失败或超时，
+130 被中断。
 
-To avoid blocking, add `--no-wait`, then poll with `museloop agent status <terminal_id>`,
-read the output with `museloop agent result <terminal_id>`, and free the worker with
-`museloop agent cancel --delete <terminal_id>`. `museloop agent assign` needs
-`MUSELOOP_TERMINAL_ID`, so it does not work from outside MUSELOOP.
+想不阻塞就用 `--no-wait`，然后用 `museloop agent status <terminal_id>` 轮询，用
+`museloop agent result <terminal_id>` 读输出，用
+`museloop agent cancel --delete <terminal_id>` 释放节点。`museloop agent assign` 需要
+`MUSELOOP_TERMINAL_ID`，所以在 MUSELOOP 外部用不了。
 
-## Run a session
+## 跑一个会话
 
 ```
-museloop launch --agents <profile> --headless --auto-approve --session-name <name> --working-directory '<abs path>' "<task>"
+museloop launch --agents <profile> --headless --auto-approve --session-name <name> --working-directory '<绝对路径>' "<task>"
 ```
 
-- `--headless` is required. Without it MUSELOOP attaches the session to your terminal.
-- `--auto-approve` skips the confirmation prompt and leaves the tool policy as
-  it is. Whether that policy is enforced depends on the provider; read the
-  `Enforcement:` line that launch prints. `--yolo` removes every restriction;
-  use it only when the user asks for it.
-- With a task, launch waits for the provider to start and confirm delivery,
-  then up to 300 s for the result, and prints it. `--async` returns once the
-  server confirms delivery.
-- Sessions are stored as `museloop-<name>`; MUSELOOP adds the prefix if you leave it out.
-  Use the prefixed name in later commands.
+- `--headless` 是必需的。不加的话 MUSELOOP 会把会话挂到你的终端上。
+- `--auto-approve` 跳过确认提示，并保持工具策略不变。该策略是否真的生效取决于
+  provider；读 launch 打印的 `Enforcement:` 那一行。`--yolo` 会去掉所有限制，
+  只在用户要求时用。
+- 带任务时，launch 会等 provider 启动并确认送达，然后最多等 300 秒取结果并打印。
+  `--async` 在服务确认送达后立即返回。
+- 会话以 `museloop-<名称>` 存储；你省略前缀时 MUSELOOP 会补上。后续命令用带前缀的名字。
 
-Then use:
+然后使用：
 
 - `museloop session list`
-- `museloop session status museloop-<name> [--workers] [--json]` (the conductor first;
-  `--json` gives terminal IDs)
-- `museloop session send museloop-<name> "<message>" [--async] [--timeout 300]` (send
-  follow-ups to the conductor, not to its workers)
+- `museloop session status museloop-<名称> [--workers] [--json]`（先看主持节点；`--json`
+  给出终端 ID）
+- `museloop session send museloop-<名称> "<消息>" [--async] [--timeout 300]`（后续消息发给
+  主持节点，不要发给它的工作节点）
 
-Terminal statuses: `unknown`, `idle`, `processing`, `completed`,
-`waiting_user_answer`, `error`. Status is read from the screen, so check it
-against the output tail; if they disagree, trust the output. A timeout is not a
-failure: check the status before doing anything else, and never re-send the
-same task.
+终端状态：`unknown`、`idle`、`processing`、`completed`、`waiting_user_answer`、
+`error`。状态是读屏幕得来的，所以要和输出尾部对一下；两者不一致时以输出为准。
+超时不算失败：先查状态再动手，绝不要把同一个任务再发一遍。
 
-## How delegation behaves
+## 派活行为
 
-- A handoff worker is deleted on success, so looking it up afterwards returns
-  not-found. That is expected.
-- An assigned worker keeps running until it is deleted, and reports back
-  through the inbox.
-- Inbox messages are delivered only when the target is `idle` or `completed`.
-- `museloop agent handoff --use-worktree` gives a worker its own git worktree under
-  `<repo>/.museloop/worktrees/`. Deleting the terminal discards uncommitted
-  changes in it.
+- handoff 的工作节点成功后会被删除，所以事后再查会返回未找到。这是预期的。
+- assign 的工作节点会一直运行到被删除，并通过收件箱回报。
+- 收件箱消息只在目标是 `idle` 或 `completed` 时投递。
+- `museloop agent handoff --use-worktree` 会给工作节点在 `<仓库>/.museloop/worktrees/`
+  下单独开一个 git worktree。删除终端会丢弃其中未提交的改动。
 
-## Side effects and safety
+## 副作用与安全
 
-- MUSELOOP memory is delivered through prompts by default and does not write project
-  files. The opt-in `memory.injection.write_project_files=true` compatibility
-  mode may change `.claude/CLAUDE.md`, `AGENTS.md`, or `.kiro/steering/`,
-  depending on the provider.
-- Shut down only what you started: `museloop shutdown --session museloop-<name>`. Never
-  run `museloop shutdown --all`. Do not send to or stop a session you did not
-  launch without asking the user.
-- These act immediately, with no confirmation prompt: `museloop shutdown`,
-  `museloop agent cancel --delete`, `museloop worker release`, `museloop schedule remove`,
-  `museloop skills remove`, `museloop memory compact`, `museloop memory import --conflict replace`,
-  `museloop update`.
-- Keep your own note of each session you launch (name, profile, directory,
-  purpose). MUSELOOP does not record the purpose.
+- MUSELOOP 记忆默认通过提示词注入，不写项目文件。可选的
+  `memory.injection.write_project_files=true` 兼容模式可能按 provider 改动
+  `.claude/CLAUDE.md`、`AGENTS.md` 或 `.kiro/steering/`。
+- 只关你自己启动的东西：`museloop shutdown --session museloop-<名称>`。绝不要运行
+  `museloop shutdown --all`。未经询问，不要给不是自己启动的会话发消息或停它。
+- 下面这些命令立即执行，没有确认提示：`museloop shutdown`、
+  `museloop agent cancel --delete`、`museloop worker release`、`museloop schedule remove`、
+  `museloop skills remove`、`museloop memory compact`、`museloop memory import --conflict replace`、
+  `museloop update`。
+- 自己记下每个启动的会话（名称、配置档、目录、用途）。MUSELOOP 不记录用途。
 
-## Syntax and more
+## 语法与更多
 
-The installed CLI is the authority for syntax: run `museloop <group> --help`. Never
-probe a mutating command by leaving out its arguments.
+语法以已安装的 CLI 为准：运行 `museloop <分组> --help`。绝不要靠省略参数去试探会改
+状态的命令。
 
-- `museloop agent`: delegate to and inspect workers
-- `museloop session`, `museloop terminal`: drive sessions and individual terminals
-- `museloop profile`, `museloop install`: find and install agent profiles
-- `museloop workflow`: multi-step pipelines
-- `museloop schedule`: scheduled flows (needs the server)
-- `museloop config`, `museloop env`: settings and environment variables
-- `museloop memory`, `museloop skills`: agent memory and the skill store
-- `museloop fleet`, `museloop worker`: remote clusters
+- `museloop agent`：派活给工作节点并查看它们
+- `museloop session`、`museloop terminal`：驱动会话和单个终端
+- `museloop profile`、`museloop install`：查找并安装智能体配置档
+- `museloop workflow`：多步流水线
+- `museloop schedule`：定时工作流（需要服务）
+- `museloop config`、`museloop env`：设置与环境变量
+- `museloop memory`、`museloop skills`：智能体记忆与技能仓库
+- `museloop fleet`、`museloop worker`：远程集群
 """

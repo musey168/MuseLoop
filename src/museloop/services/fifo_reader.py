@@ -72,7 +72,7 @@ def _ensure_fifo(fifo_path) -> None:
     except FileExistsError:
         pass
     if not stat.S_ISFIFO(os.lstat(fifo_path).st_mode):
-        raise OSError(errno.EEXIST, f"{fifo_path} exists and is not a FIFO; refusing to use it")
+        raise OSError(errno.EEXIST, f"{fifo_path} 已存在但不是 FIFO，拒绝使用它")
 
 
 def _open_fifo(fifo_path, flags: int) -> int:
@@ -88,7 +88,7 @@ def _open_fifo(fifo_path, flags: int) -> int:
     fd = os.open(str(fifo_path), flags | os.O_NOFOLLOW)
     try:
         if not stat.S_ISFIFO(os.fstat(fd).st_mode):
-            raise OSError(errno.EEXIST, f"{fifo_path} is not a FIFO; refusing to use it")
+            raise OSError(errno.EEXIST, f"{fifo_path} 不是 FIFO，拒绝使用它")
     except BaseException:
         os.close(fd)
         raise

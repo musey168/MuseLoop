@@ -100,7 +100,7 @@ def test_wiki_healer_refuses_vault_bound_scope_before_delete_row(monkeypatch) ->
 
     with pytest.raises(
         wiki_healer.VaultBoundScopeError,
-        match=r"^vault-bound scope cannot be healed; reconcile the vault instead$",
+        match=r"^绑定知识库的作用域无法修复；请改为对知识库做对账$",
     ):
         asyncio.run(
             wiki_healer.heal(

@@ -342,8 +342,8 @@ def _translate_decision(
         sanitized = _sanitize_edited_text(edited_text or "")
         if not sanitized.strip():
             raise ValueError(
-                "Edit text is empty after sanitization (control characters / "
-                "leading newlines stripped). Provide visible text content."
+                "清洗后编辑内容为空（控制字符与"
+                "开头换行已被去掉）。请提供可见的文本内容。"
             )
         return {"type": "text", "value": sanitized}
 
@@ -590,7 +590,7 @@ class AgentHandoffWithApproval(AguiConstruct):
         async with self._lock:
             interrupt = self._interrupts.get(interrupt_id)
             if interrupt is None:
-                raise KeyError(f"Unknown interrupt: {interrupt_id}")
+                raise KeyError(f"未知的中断：{interrupt_id}")
 
             # Idempotent: already resolved -> return recorded outcome.
             if interrupt.resolved:
@@ -615,15 +615,15 @@ class AgentHandoffWithApproval(AguiConstruct):
                 # decision is rejected without starting any delivery.
                 if decision.value not in interrupt.options:
                     raise ValueError(
-                        f"Decision '{decision.value}' not supported for this interrupt. "
-                        f"Allowed: {interrupt.options}"
+                        f"该中断不支持决策 '{decision.value}'。"
+                        f"允许的决策：{interrupt.options}"
                     )
                 if decision == ApprovalDecision.EDIT:
                     if not edited_text or not edited_text.strip():
-                        raise ValueError("Edit decision requires non-empty edited_text")
+                        raise ValueError("编辑决策需要非空的 edited_text")
                     if len(edited_text) > 4000:
                         raise ValueError(
-                            f"edited_text too long ({len(edited_text)} chars, max 4000)"
+                            f"edited_text 过长（{len(edited_text)} 字符，上限 4000）"
                         )
 
                 terminal_id = interrupt.metadata.get("terminal_id")

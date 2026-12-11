@@ -394,9 +394,9 @@ def _check_create_delegation(
 ) -> None:
     if kind is not None:
         if message is None or initial is not None:
-            raise ValueError("delegation_kind requires delegation_message and no initial_message")
+            raise ValueError("设置 delegation_kind 时必须提供 delegation_message，且不能提供 initial_message")
     elif message is not None and not (initial is not None and initial_type == "assign"):
-        raise ValueError("delegation_message requires delegation_kind or an ASSIGN initial_message")
+        raise ValueError("设置 delegation_message 时必须提供 delegation_kind，或提供 ASSIGN 类型的 initial_message")
 
 
 class _CreateMessageBody(BaseModel):
@@ -485,12 +485,12 @@ def _check_group_size(group: Optional[List[str]]) -> Optional[List[str]]:
     if not group:
         return group
     if len(group) > TERMINAL_GROUP_MAX_ELEMENTS:
-        raise ValueError(f"group has {len(group)} elements (max {TERMINAL_GROUP_MAX_ELEMENTS})")
+        raise ValueError(f"group 含 {len(group)} 个元素（上限 {TERMINAL_GROUP_MAX_ELEMENTS}）")
     for element in group:
         if len(element) > TERMINAL_GROUP_ELEMENT_MAX_LEN:
             raise ValueError(
-                f"group element {element!r} is {len(element)} chars "
-                f"(max {TERMINAL_GROUP_ELEMENT_MAX_LEN})"
+                f"group 元素 {element!r} 长 {len(element)} 字符"
+                f"（上限 {TERMINAL_GROUP_ELEMENT_MAX_LEN}）"
             )
     return group
 
@@ -510,7 +510,7 @@ def _check_metadata_size(metadata: Optional[Dict]) -> Optional[Dict]:
     encoded_len = len(json.dumps(metadata).encode("utf-8"))
     if encoded_len > TERMINAL_METADATA_MAX_BYTES:
         raise ValueError(
-            f"metadata is {encoded_len} bytes encoded (max {TERMINAL_METADATA_MAX_BYTES})"
+            f"metadata 编码后为 {encoded_len} 字节（上限 {TERMINAL_METADATA_MAX_BYTES}）"
         )
     return metadata
 
@@ -602,8 +602,8 @@ def _validate_resume_session_id(value: str) -> None:
     """
     if not RESUME_SESSION_ID_RE.match(value):
         raise ValueError(
-            "invalid resume_session_id: expected 8-64 chars of [A-Za-z0-9._-] "
-            "starting with an alphanumeric"
+            "resume_session_id 无效：须为 8-64 个 [A-Za-z0-9._-] 字符，"
+            "且以字母或数字开头"
         )
 
 
@@ -623,9 +623,9 @@ def _validate_model_id(value: str) -> None:
             and shell/quoting metacharacters are all rejected).
     """
     if len(value) > MODEL_ID_MAX_LEN:
-        raise ValueError(f"model exceeds the {MODEL_ID_MAX_LEN}-char cap")
+        raise ValueError(f"model 超过 {MODEL_ID_MAX_LEN} 字符上限")
     if not re.fullmatch(MODEL_ID_RE, value):
-        raise ValueError(f"model {value!r} is invalid (must match {MODEL_ID_RE!r})")
+        raise ValueError(f"model {value!r} 无效（须匹配 {MODEL_ID_RE!r}）")
 
 
 class UpdateGroupBody(BaseModel):
@@ -766,7 +766,7 @@ class RunStepRequest(BaseModel):
         for key, value in v.items():
             if key not in WORKFLOW_ENV_ALLOWLIST:
                 raise ValueError(
-                    f"env var key '{key}' not in allowlist "
+                    f"环境变量键 '{key}' 不在允许列表中 "
                     f"{{{', '.join(sorted(WORKFLOW_ENV_ALLOWLIST))}}}"
                 )
             # Pre-regex defense-in-depth, NOT redundancy: bounds the input
@@ -776,12 +776,12 @@ class RunStepRequest(BaseModel):
             # accepted length is 64 via WORKFLOW_NAME_RE downstream).
             if len(value) > WORKFLOW_ENV_VALUE_MAX_LEN:
                 raise ValueError(
-                    f"value for '{key}' exceeds the {WORKFLOW_ENV_VALUE_MAX_LEN}-char cap"
+                    f"环境变量 '{key}' 的值超过 {WORKFLOW_ENV_VALUE_MAX_LEN} 字符上限"
                 )
             # Values land in a tmux session environment — escape-sequence
             # injection into a terminal is the concrete threat.
             if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in value):
-                raise ValueError(f"value for '{key}' contains control characters")
+                raise ValueError(f"环境变量 '{key}' 的值含控制字符")
             try:
                 _validate_key_part(value, key)
             except ValueError:
@@ -790,8 +790,8 @@ class RunStepRequest(BaseModel):
                 # never round-trips into the 422 body (NFR-SEC-4 sanitized
                 # error rule). `from None` drops the value-bearing cause.
                 raise ValueError(
-                    f"value for '{key}' is invalid (must be a 1-64 char "
-                    + "[A-Za-z0-9_-] identifier)"
+                    f"环境变量 '{key}' 的值无效（须为 1-64 个 "
+                    + "[A-Za-z0-9_-] 字符的标识符）"
                 ) from None
         return v
 
@@ -823,20 +823,20 @@ class RunStepRequest(BaseModel):
         has_run = "MUSELOOP_WORKFLOW_RUN_ID" in keys
         has_gen = "MUSELOOP_WORKFLOW_GENERATION" in keys
         if has_run and not has_gen:
-            raise ValueError("MUSELOOP_WORKFLOW_RUN_ID requires MUSELOOP_WORKFLOW_GENERATION (required pair)")
+            raise ValueError("设置 MUSELOOP_WORKFLOW_RUN_ID 时必须同时设置 MUSELOOP_WORKFLOW_GENERATION（成对必填）")
         if has_gen and not has_run:
-            raise ValueError("MUSELOOP_WORKFLOW_GENERATION requires MUSELOOP_WORKFLOW_RUN_ID (required pair)")
+            raise ValueError("设置 MUSELOOP_WORKFLOW_GENERATION 时必须同时设置 MUSELOOP_WORKFLOW_RUN_ID（成对必填）")
         if "MUSELOOP_WORKFLOW_STEP_ID" in keys and not has_run:
-            raise ValueError("MUSELOOP_WORKFLOW_STEP_ID requires MUSELOOP_WORKFLOW_RUN_ID")
+            raise ValueError("设置 MUSELOOP_WORKFLOW_STEP_ID 时必须同时设置 MUSELOOP_WORKFLOW_RUN_ID")
         if self.claim_id is not None and self.reuse_terminal_id:
-            raise ValueError("claim_id cannot be used with reuse_terminal_id")
+            raise ValueError("claim_id 不能与 reuse_terminal_id 同时使用")
         if self.env_vars and self.reuse_terminal_id:
             # run_agent_step documents env injection as ignored on reused
             # terminals — a silently dropped RUN_ID/GENERATION fence token is
             # the quiet identity failure NFR-SEC-4 exists to prevent (BR-8).
             raise ValueError(
-                "env_vars cannot be injected into a reused terminal "
-                "(env injection only applies to freshly created terminals)"
+                "不能向复用的终端注入 env_vars"
+                "（环境变量注入只对新创建的终端生效）"
             )
         return self
 
@@ -865,7 +865,7 @@ class RunStepRequest(BaseModel):
             return v
         if not re.fullmatch(r"[0-9a-f]{32}", v):
             raise ValueError(
-                f"{info.field_name} must be a 32-character lowercase hex string (e.g. uuid4().hex)"
+                f"{info.field_name} 须为 32 位小写十六进制字符串（如 uuid4().hex）"
             )
         return v
 
@@ -875,9 +875,9 @@ class RunStepRequest(BaseModel):
     @model_validator(mode="after")
     def validate_delegation(self) -> "RunStepRequest":
         if (self.orchestration_type is None) != (self.delegation_message is None):
-            raise ValueError("orchestration_type and delegation_message must travel together")
+            raise ValueError("orchestration_type 与 delegation_message 必须同时提供或同时省略")
         if self.orchestration_type is not None and self.reuse_terminal_id is not None:
-            raise ValueError("delegation fields cannot be combined with reuse_terminal_id")
+            raise ValueError("委派字段不能与 reuse_terminal_id 同时使用")
         return self
 
 
@@ -1085,7 +1085,7 @@ class WorkflowRunRequest(BaseModel):
         if value is None:
             return None
         if not value or "\x00" in value or value.startswith("~") or not os.path.isabs(value):
-            raise ValueError("working_directory must be a non-empty absolute path without NUL or ~")
+            raise ValueError("working_directory 须为非空绝对路径，且不含 NUL 字符或 ~ 前缀")
         return value
 
     caller_id: Optional[TerminalId] = Field(
@@ -1712,7 +1712,7 @@ class CreateFlowRequest(BaseModel):
     def validate_name(cls, v: str) -> str:
         """Prevent path traversal — flow name becomes a filename."""
         if "/" in v or "\\" in v or ".." in v:
-            raise ValueError("Flow name must not contain '/', '\\', or '..'")
+            raise ValueError("流名称不能包含 '/'、'\\' 或 '..'")
         return v
 
     @field_validator("schedule", "agent_profile", "provider")
@@ -1721,14 +1721,14 @@ class CreateFlowRequest(BaseModel):
         """Prevent YAML frontmatter injection — a newline could otherwise
         smuggle extra keys (e.g. script) into the serialized file."""
         if any(ord(ch) < 32 or ord(ch) == 127 for ch in v):
-            raise ValueError("must not contain control characters")
+            raise ValueError("不能包含控制字符")
         return v
 
     @field_validator("agent_profile", "provider")
     @classmethod
     def validate_not_empty(cls, v: str) -> str:
         if not v.strip():
-            raise ValueError("must not be empty")
+            raise ValueError("不能为空")
         return v
 
 
@@ -2238,7 +2238,7 @@ class OriginCheckMiddleware:
                 )
                 response = JSONResponse(
                     status_code=status.HTTP_403_FORBIDDEN,
-                    content={"detail": "Cross-origin request blocked"},
+                    content={"detail": "已拦截跨域请求"},
                 )
                 await response(scope, receive, send)
                 return
@@ -2357,9 +2357,9 @@ async def oauth_protected_resource_metadata():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=(
-                "auth disabled"
+                "鉴权未启用"
                 if not is_auth_enabled()
-                else "no OAuth authorization server configured"
+                else "未配置 OAuth 授权服务器"
             ),
         )
 
@@ -2458,7 +2458,7 @@ def _require_mcp_apps_enabled() -> None:
 
     if not _mcp_apps_enabled():
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="MCP Apps surface disabled"
+            status_code=status.HTTP_404_NOT_FOUND, detail="MCP Apps 接口已禁用"
         )
 
 
@@ -2492,7 +2492,7 @@ def _require_agui_enabled() -> None:
     """Raise 404 when the AG-UI surface is disabled (default-off)."""
 
     if not _agui_enabled():
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="AG-UI surface disabled")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="AG-UI 接口已禁用")
 
 
 @app.get("/events")
@@ -2556,8 +2556,8 @@ async def events_history(
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=(
-                    f"Invalid event kind(s): {', '.join(invalid)}. "
-                    f"Valid kinds: {', '.join(EVENT_KINDS)}"
+                    f"事件类型无效：{', '.join(invalid)}。"
+                    f"可用类型：{', '.join(EVENT_KINDS)}"
                 ),
             )
     events = get_event_log().history(limit=limit, since=since, kinds=kinds_filter)
@@ -2875,7 +2875,7 @@ async def agui_stream(
         if not access_token:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="access_token query parameter required when auth is enabled",
+                detail="启用鉴权时必须提供 access_token 查询参数",
             )
         try:
             scopes = extract_scopes_from_token(access_token)
@@ -2888,12 +2888,12 @@ async def agui_stream(
             logger.info("agui_stream: token validation failed", exc_info=True)
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="invalid or expired access_token",
+                detail="access_token 无效或已过期",
             )
         if not any(s in scopes for s in (SCOPE_READ, SCOPE_WRITE, SCOPE_ADMIN)):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="insufficient scope (museloop:read required)",
+                detail="权限范围不足（需要 museloop:read）",
             )
     else:
         scopes = [SCOPE_READ, SCOPE_WRITE, SCOPE_ADMIN]
@@ -2910,14 +2910,14 @@ async def agui_stream(
         except (ValueError, TypeError):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Invalid ISO-8601 timestamp for 'since': {since!r}",
+                detail=f"'since' 的 ISO-8601 时间戳无效：{since!r}",
             )
 
     # Validate ?framing= and ?threadId= at the boundary, before any stream starts.
     if framing is not None and framing not in AGUI_STREAM_FRAMINGS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unknown framing {framing!r}; supported: {sorted(AGUI_STREAM_FRAMINGS)}",
+            detail=f"未知的 framing {framing!r}，支持：{sorted(AGUI_STREAM_FRAMINGS)}",
         )
     if thread_id is not None and not _AGUI_THREAD_ID_RE.fullmatch(thread_id):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=_AGUI_THREAD_ID_ERROR)
@@ -3150,8 +3150,8 @@ async def agui_stream_post(
             status_code=501,
             content={
                 "detail": (
-                    "ag-ui-protocol is not installed. "
-                    "Install with: pip install museloop[agui]"
+                    "ag-ui-protocol 未安装。"
+                    "安装命令：pip install museloop[agui]"
                 )
             },
         )
@@ -3164,7 +3164,7 @@ async def agui_stream_post(
                 {
                     "type": "json_invalid",
                     "loc": ("body",),
-                    "msg": "invalid JSON body",
+                    "msg": "JSON 请求体无效",
                     "ctx": {"error": str(e)},
                 }
             ]
@@ -3193,7 +3193,7 @@ async def agui_stream_post(
         elif parsed[0] != 1:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"protocolVersion {raw_version!r} is not supported; this server speaks 1.0",
+                detail=f"不支持 protocolVersion {raw_version!r}，本服务只支持 1.0",
             )
         elif parsed[1] > 0:
             logger.warning(
@@ -3205,8 +3205,8 @@ async def agui_stream_post(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
-                "resume[] is not accepted on /agui/v1/stream: the ambient run raises no "
-                "interrupts. Send answers to POST /agui/v1/run."
+                "/agui/v1/stream 不接受 resume[]：当前运行不会抛出中断。"
+                "请改为向 POST /agui/v1/run 提交回答。"
             ),
         )
 
@@ -3221,7 +3221,7 @@ async def agui_stream_post(
         except (ValueError, TypeError):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Invalid ISO-8601 timestamp for forwardedProps.museloop.since: {since!r}",
+                detail=f"forwardedProps.museloop.since 的 ISO-8601 时间戳无效：{since!r}",
             )
     max_seconds = museloop_opts.get("maxSeconds")
     if max_seconds is not None and (
@@ -3231,7 +3231,7 @@ async def agui_stream_post(
     ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="forwardedProps.museloop.maxSeconds must be an integer from 1 to 3600",
+            detail="forwardedProps.museloop.maxSeconds 必须是 1 到 3600 之间的整数",
         )
 
     scopes = list(_scopes)
@@ -3349,8 +3349,8 @@ async def agui_emit_ui(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
-                f"Unknown UI component '{body.component}'. "
-                f"Allowed: {sorted(GENERATIVE_UI_COMPONENTS)}"
+                f"未知的 UI 组件 '{body.component}'。"
+                f"允许的组件：{sorted(GENERATIVE_UI_COMPONENTS)}"
             ),
         )
     try:
@@ -3358,11 +3358,11 @@ async def agui_emit_ui(
     except (TypeError, ValueError):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="props must be JSON-serializable",
+            detail="props 必须可 JSON 序列化",
         )
     if len(encoded.encode("utf-8")) > 8 * 1024:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="props payload too large (>8KB)"
+            status_code=status.HTTP_400_BAD_REQUEST, detail="props 负载过大（超过 8KB）"
         )
 
     detail = {
@@ -3388,7 +3388,7 @@ class ResumeInterruptRequest(BaseModel):
     def validate_decision(cls, v: str) -> str:
         allowed = {"approve", "deny", "edit"}
         if v not in allowed:
-            raise ValueError(f"decision must be one of {sorted(allowed)}")
+            raise ValueError(f"decision 必须是 {sorted(allowed)} 之一")
         return v
 
 
@@ -3419,7 +3419,7 @@ async def agui_resume_interrupt(
     if bridge is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Approval bridge not initialized",
+            detail="审批桥未初始化",
         )
 
     construct = bridge.construct
@@ -3427,7 +3427,7 @@ async def agui_resume_interrupt(
     if interrupt is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Unknown interrupt: {interrupt_id}",
+            detail=f"未知的中断：{interrupt_id}",
         )
 
     try:
@@ -3435,7 +3435,7 @@ async def agui_resume_interrupt(
     except ValueError:  # pragma: no cover - validate_decision 422s bad values first
         raise HTTPException(
             status_code=422,
-            detail=f"Invalid decision: {body.decision}",
+            detail=f"决策无效：{body.decision}",
         )
 
     try:
@@ -3456,7 +3456,7 @@ async def agui_resume_interrupt(
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail={
-                "message": f"Failed to deliver decision to terminal: {e}",
+                "message": f"向终端投递决策失败：{e}",
                 "retryable": True,
             },
         )
@@ -3509,8 +3509,8 @@ async def agui_run(
             status_code=501,
             content={
                 "detail": (
-                    "ag-ui-protocol is not installed. "
-                    "Install with: pip install museloop[agui]"
+                    "ag-ui-protocol 未安装。"
+                    "安装命令：pip install museloop[agui]"
                 )
             },
         )
@@ -3525,7 +3525,7 @@ async def agui_run(
                 {
                     "type": "json_invalid",
                     "loc": ("body",),
-                    "msg": "invalid JSON body",
+                    "msg": "JSON 请求体无效",
                     "ctx": {"error": str(e)},
                 }
             ]
@@ -3550,7 +3550,7 @@ async def agui_run(
         if not any(s in _scopes for s in (SCOPE_WRITE, SCOPE_ADMIN)):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="museloop:write required when resume[] is non-empty",
+                detail="resume[] 非空时需要 museloop:write 权限",
             )
 
     # Get approval construct from app state. Without a bridge nothing can process
@@ -3559,7 +3559,7 @@ async def agui_run(
     if resume_entries and bridge is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Approval bridge not initialized",
+            detail="审批桥未初始化",
         )
     approval_construct = bridge.construct if bridge is not None else None
 
@@ -3708,7 +3708,7 @@ async def list_agent_profiles_endpoint(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to list agent profiles: {str(e)}",
+            detail=f"列出智能体配置档失败：{str(e)}",
         )
 
 
@@ -3729,7 +3729,7 @@ def _resolve_template_name(template: str) -> str:
             return str(known["name"])
     raise HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
-        detail=f"Template not found: {template}",
+        detail=f"未找到模板：{template}",
     )
 
 
@@ -3759,7 +3759,7 @@ async def search_agent_profiles_endpoint(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to search agent profiles: {str(e)}",
+            detail=f"搜索智能体配置档失败：{str(e)}",
         )
 
 
@@ -3779,7 +3779,7 @@ async def list_profile_templates_endpoint() -> List[TemplateSummary]:
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to list profile templates: {str(e)}",
+            detail=f"列出配置档模板失败：{str(e)}",
         )
 
 
@@ -3798,7 +3798,7 @@ async def get_profile_template_schema_endpoint(category: str, name: str) -> Dict
     if not re.fullmatch(TEMPLATE_NAME_PATTERN, template):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid template name: {template}",
+            detail=f"模板名无效：{template}",
         )
 
     resolved = _resolve_template_name(template)
@@ -3810,7 +3810,7 @@ async def get_profile_template_schema_endpoint(category: str, name: str) -> Dict
     if schema is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"No schema found for template '{template}'",
+            detail=f"未找到模板 '{template}' 的 schema",
         )
     return schema
 
@@ -4318,7 +4318,7 @@ async def list_directories(
     except PermissionError:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No permission to read that folder",
+            detail="无权限读取该目录",
         )
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
@@ -4327,7 +4327,7 @@ async def list_directories(
         # tolerates these, so the directory-level read should not 500 either.
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Could not read that folder: {e}",
+            detail=f"无法读取该目录：{e}",
         )
 
 
@@ -4353,9 +4353,9 @@ def _list_directories_blocking(path: Optional[str]) -> Dict[str, Any]:
     # Both probes raise for the caller's try: a component over NAME_MAX makes
     # exists()/is_dir() raise OSError, which the endpoint turns into a 400.
     if not resolved.exists():
-        raise ValueError(f"Folder does not exist: {resolved}")
+        raise ValueError(f"文件夹不存在：{resolved}")
     if not resolved.is_dir():
-        raise ValueError(f"{str(resolved)!r} is not a folder")
+        raise ValueError(f"{str(resolved)!r} 不是文件夹")
     visible: List[str] = []
     hidden: List[str] = []
     for entry in sorted(resolved.iterdir(), key=lambda e: e.name.lower()):
@@ -4480,22 +4480,22 @@ async def get_skill_content(
     except SkillNameError:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid skill name: {name}",
+            detail=f"技能名无效：{name}",
         )
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to load skill: {str(e)}",
+            detail=f"加载技能失败：{str(e)}",
         )
     except FileNotFoundError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Skill not found: {name}",
+            detail=f"未找到技能：{name}",
         )
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to load skill: {str(e)}",
+            detail=f"加载技能失败：{str(e)}",
         )
 
 
@@ -4533,7 +4533,7 @@ def _require_plugins_enabled() -> None:
     if not agent_plugins_surface_enabled():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="agent plugin surface disabled",
+            detail="智能体插件接口已禁用",
         )
 
 
@@ -4661,7 +4661,7 @@ async def install_agent_plugin(
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to install agent plugin: {exc}",
+            detail=f"安装智能体插件失败：{exc}",
         )
 
     if not outcome.installed:
@@ -4701,7 +4701,7 @@ async def validate_agent_plugin(
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to validate agent plugin: {exc}",
+            detail=f"校验智能体插件失败：{exc}",
         )
     return _with_untrusted_warning(report.to_dict())
 
@@ -4740,7 +4740,7 @@ async def uninstall_agent_plugin(
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to uninstall agent plugin: {exc}",
+            detail=f"卸载智能体插件失败：{exc}",
         )
     # Deliberately NOT warned: removal is the safe direction, and a warning about
     # installing untrusted content beside a successful uninstall is noise that
@@ -4996,17 +4996,17 @@ async def create_session(
         if resume_session_id is not None:
             _validate_resume_session_id(resume_session_id)
         if initial_message == "":
-            raise ValueError("initial_message must not be empty")
+            raise ValueError("initial_message 不能为空")
         if body and body.initial_message_orchestration_type:
             if initial_message is None:
-                raise ValueError("initial_message_orchestration_type requires initial_message")
+                raise ValueError("设置 initial_message_orchestration_type 时必须提供 initial_message")
             try:
                 initial_message_orchestration_type = OrchestrationType(
                     body.initial_message_orchestration_type
                 )
             except ValueError:
                 raise ValueError(
-                    "invalid initial_message_orchestration_type: "
+                    "initial_message_orchestration_type 无效："
                     f"{body.initial_message_orchestration_type!r}"
                 )
         # Accept the spellings an operator actually types into a browser field
@@ -5026,7 +5026,7 @@ async def create_session(
         allowed_tools_list = allowed_tools.split(",") if allowed_tools else None
 
         if lookup_only and not idempotency_key:
-            raise ValueError("lookup_only requires an idempotency_key")
+            raise ValueError("lookup_only 需要提供 idempotency_key")
         # Passed only when set, so the ordinary create call stays
         # byte-identical for every existing caller (review on PR #773).
         optional_kwargs: Dict[str, Any] = {"lookup_only": True} if lookup_only else {}
@@ -5188,7 +5188,7 @@ async def create_session(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to create session: {str(e)}",
+            detail=f"创建会话失败：{str(e)}",
         )
 
     finally:
@@ -5204,7 +5204,7 @@ async def list_sessions(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to list sessions: {str(e)}",
+            detail=f"列出会话失败：{str(e)}",
         )
 
 
@@ -5285,7 +5285,7 @@ def _set_session_label_locked(session_name: str, label: str) -> Dict[str, str]:
         if label.strip() and not get_backend().session_exists(session_name):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Session '{session_name}' not found",
+                detail=f"未找到会话 '{session_name}'",
             )
         return set_session_label(session_name, label)
 
@@ -5319,7 +5319,7 @@ async def get_session(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to get session: {str(e)}",
+            detail=f"获取会话失败：{str(e)}",
         )
 
 
@@ -5356,8 +5356,8 @@ async def delete_session(
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=(
-                    f"cleanup deferred for session '{session_name}'; "
-                    "retry delete after residual Grok processes exit"
+                    f"会话 '{session_name}' 的清理已延后，"
+                    "请等残留的 Grok 进程退出后再重试删除"
                 ),
             )
         return {"success": True, **result}
@@ -5368,7 +5368,7 @@ async def delete_session(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to delete session: {str(e)}",
+            detail=f"删除会话失败：{str(e)}",
         )
 
 
@@ -5469,9 +5469,8 @@ async def create_terminal_in_session(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=(
-                "caller_id is required: an in-session terminal is created on behalf of "
-                "the terminal that delegates to it and is bounded by that terminal's "
-                "recorded delegation ceiling. Operator launches use POST /sessions."
+                "必须提供 caller_id：会话内终端是为发起委派的终端创建的，"
+                "并受该终端记录的委派上限约束。操作员直接启动请用 POST /sessions。"
             ),
         )
     try:
@@ -5500,8 +5499,8 @@ async def create_terminal_in_session(
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=(
-                    "initial_message / initial_message_orchestration_type require "
-                    "defer_init=true; they are not delivered on the synchronous path"
+                    "initial_message / initial_message_orchestration_type 需要配合 "
+                    "defer_init=true 使用；同步路径不会投递它们"
                 ),
             )
 
@@ -5515,7 +5514,7 @@ async def create_terminal_in_session(
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=(
-                        f"invalid initial_message_orchestration_type: "
+                        f"initial_message_orchestration_type 无效："
                         f"{body.initial_message_orchestration_type!r}"
                     ),
                 )
@@ -5525,7 +5524,7 @@ async def create_terminal_in_session(
             # ValueError to 404, so reject it here as a 400.
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="lookup_only requires an idempotency_key",
+                detail="lookup_only 需要提供 idempotency_key",
             )
         # Same operator-typed spellings POST /sessions accepts (see there);
         # lexical only. The path policy and the creation both happen inside
@@ -5646,7 +5645,7 @@ async def create_terminal_in_session(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to create terminal: {str(e)}",
+            detail=f"创建终端失败：{str(e)}",
         )
 
     finally:
@@ -5716,10 +5715,10 @@ async def create_terminal_in_session_as_operator(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
-                "the operator form of the in-session create carries no caller identity, "
-                f"but this request names one ({', '.join(identity)}). A terminal created "
-                "on behalf of a delegating terminal uses POST /sessions/{name}/terminals "
-                "with caller_id, where the caller's recorded delegation ceiling applies."
+                "会话内创建的操作员形式不携带调用方身份，"
+                f"但该请求指定了一个（{', '.join(identity)}）。"
+                "为发起委派的终端创建终端请用 POST /sessions/{name}/terminals "
+                "并带上 caller_id，这样才会应用调用方记录的委派上限。"
             ),
         )
     try:
@@ -5789,7 +5788,7 @@ async def create_terminal_in_session_as_operator(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to create terminal: {str(e)}",
+            detail=f"创建终端失败：{str(e)}",
         )
 
 
@@ -5828,7 +5827,7 @@ async def list_terminals_in_session(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to list terminals: {str(e)}",
+            detail=f"列出终端失败：{str(e)}",
         )
 
 
@@ -5852,7 +5851,7 @@ async def get_terminal(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to get terminal: {str(e)}",
+            detail=f"获取终端失败：{str(e)}",
         )
 
 
@@ -5875,7 +5874,7 @@ async def update_terminal_group_endpoint(
         updated = await asyncio.to_thread(terminal_service.update_group, terminal_id, body.group)
         if not updated:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail=f"Terminal '{terminal_id}' not found"
+                status_code=status.HTTP_404_NOT_FOUND, detail=f"未找到终端 '{terminal_id}'"
             )
         terminal = await asyncio.to_thread(terminal_service.get_terminal, terminal_id)
         return Terminal(**terminal)
@@ -5884,7 +5883,7 @@ async def update_terminal_group_endpoint(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to update terminal group: {str(e)}",
+            detail=f"更新终端分组失败：{str(e)}",
         )
 
 
@@ -5901,7 +5900,7 @@ async def update_terminal_description_endpoint(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if not updated:
-        raise HTTPException(status_code=404, detail=f"Terminal '{terminal_id}' not found")
+        raise HTTPException(status_code=404, detail=f"未找到终端 '{terminal_id}'")
     return Terminal(**await asyncio.to_thread(terminal_service.get_terminal, terminal_id))
 
 
@@ -5925,7 +5924,7 @@ async def update_terminal_metadata_endpoint(
         )
         if not updated:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail=f"Terminal '{terminal_id}' not found"
+                status_code=status.HTTP_404_NOT_FOUND, detail=f"未找到终端 '{terminal_id}'"
             )
         terminal = await asyncio.to_thread(terminal_service.get_terminal, terminal_id)
         return Terminal(**terminal)
@@ -5934,7 +5933,7 @@ async def update_terminal_metadata_endpoint(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to update terminal metadata: {str(e)}",
+            detail=f"更新终端元数据失败：{str(e)}",
         )
 
 
@@ -6003,7 +6002,7 @@ async def list_terminal_siblings(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to list siblings: {str(e)}",
+            detail=f"列出同级终端失败：{str(e)}",
         )
 
 
@@ -6030,7 +6029,7 @@ async def get_terminal_memory_context(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to get memory context: {str(e)}",
+            detail=f"获取记忆上下文失败：{str(e)}",
         )
 
 
@@ -6048,7 +6047,7 @@ async def get_terminal_working_directory(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to get working directory: {str(e)}",
+            detail=f"获取工作目录失败：{str(e)}",
         )
 
 
@@ -6119,7 +6118,7 @@ async def terminal_answer_options(
     except (ValueError, TerminalNotFoundError) as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Failed to read prompt options: {exc}")
+        raise HTTPException(status_code=500, detail=f"读取提示选项失败：{exc}")
 
 
 @app.post("/terminals/{terminal_id}/answer")
@@ -6130,34 +6129,34 @@ async def answer_terminal_prompt(
     _scopes: List[str] = Depends(require_any_scope(SCOPE_WRITE, SCOPE_ADMIN)),
 ) -> Dict:
     if (body.answer is None) == (body.key is None):
-        raise HTTPException(status_code=400, detail="Specify exactly one of answer or key")
+        raise HTTPException(status_code=400, detail="answer 与 key 只能指定其中一个")
     if body.answer is not None:
         validation_error = validate_answer(body.answer)
         if validation_error:
             raise HTTPException(status_code=400, detail=validation_error)
     if body.key is not None and body.key not in {"Enter", "Escape", "Up", "Down"}:
-        raise HTTPException(status_code=400, detail="Invalid prompt key")
+        raise HTTPException(status_code=400, detail="提示键无效")
 
     def dispatch() -> Dict:
         with _hold_prompt_answer_lock(terminal_id):
             terminal = terminal_service.get_terminal(terminal_id)
             if terminal.get("status") != "waiting_user_answer":
                 raise HTTPException(
-                    status_code=409, detail="Terminal is not waiting for a user answer"
+                    status_code=409, detail="终端当前没有在等待用户回答"
                 )
             generation = terminal.get("status_generation")
             if generation is None or generation != body.status_generation:
-                raise HTTPException(status_code=409, detail="The visible prompt has changed")
+                raise HTTPException(status_code=409, detail="可见的提示内容已变化")
             if _answered_generations.get(terminal_id) == generation:
-                raise HTTPException(status_code=409, detail="This prompt has already been answered")
+                raise HTTPException(status_code=409, detail="该提示已回答过")
             if body.prompt_digest is None or body.server_run_id is None:
-                raise HTTPException(status_code=409, detail="The visible prompt has changed")
+                raise HTTPException(status_code=409, detail="可见的提示内容已变化")
             output = terminal_service.get_output(terminal_id)
             if (
                 body.server_run_id != _prompt_answer_server_run_id
                 or body.prompt_digest != _prompt_digest(terminal, output)
             ):
-                raise HTTPException(status_code=409, detail="The visible prompt has changed")
+                raise HTTPException(status_code=409, detail="可见的提示内容已变化")
 
             may_have_sent = False
 
@@ -6193,7 +6192,7 @@ async def answer_terminal_prompt(
                     result = {
                         "success": True,
                         "terminal_id": terminal_id,
-                        "message": "Prompt key delivered.",
+                        "message": "提示键已投递。",
                     }
                 else:
                     assert body.answer is not None
@@ -6233,7 +6232,7 @@ async def answer_terminal_prompt(
     except TerminalInputBlockedError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Failed to answer prompt: {exc}")
+        raise HTTPException(status_code=500, detail=f"回答提示失败：{exc}")
 
 
 @app.post("/terminals/{terminal_id}/input")
@@ -6307,7 +6306,7 @@ async def send_terminal_input(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to send input: {str(e)}",
+            detail=f"发送输入失败：{str(e)}",
         )
 
 
@@ -6322,8 +6321,8 @@ async def send_terminal_key(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
-                "Invalid tmux key name. Allowed keys are arrow keys, Enter, Tab, "
-                "Escape, Space, single alphanumeric keys, and C-/M-/S- modifier combos."
+                "tmux 按键名无效。允许的按键为方向键、Enter、Tab、"
+                "Escape、Space、单个字母或数字键，以及 C-/M-/S- 修饰键组合。"
             ),
         )
 
@@ -6341,7 +6340,7 @@ async def send_terminal_key(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to send key: {str(e)}",
+            detail=f"发送按键失败：{str(e)}",
         )
 
 
@@ -6369,7 +6368,7 @@ async def get_terminal_output(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to get output: {str(e)}",
+            detail=f"获取输出失败：{str(e)}",
         )
 
 
@@ -6414,7 +6413,7 @@ async def get_terminal_output_range(
         # it rather than masking a real fault as empty output.
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to read output range: {str(e)}",
+            detail=f"读取输出区间失败：{str(e)}",
         )
 
 
@@ -6439,7 +6438,7 @@ async def exit_terminal(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to exit terminal: {str(e)}",
+            detail=f"退出终端失败：{str(e)}",
         )
 
 
@@ -6684,7 +6683,7 @@ async def run_step(
         except StaleGenerationError as e:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"run '{fence_run_id}': {e}",
+                detail=f"运行 '{fence_run_id}'：{e}",
             )
         except KeyError as e:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
@@ -6811,8 +6810,8 @@ async def run_step(
                     # (``replay-gate`` BR-6). Raised rather than executed, because
                     # falling through here would re-run a completed step.
                     raise RuntimeError(
-                        f"step '{decide_step_id}': the replay gate returned REPLAY "
-                        f"with no result envelope"
+                        f"步骤 '{decide_step_id}'：重放门返回 REPLAY，"
+                        f"但没有结果封装"
                     )
                 # Make the replayed step visible in the run's step list before answering
                 # (F4). In memory only — no terminal, no journal write, so BR-4 holds. Before
@@ -6854,8 +6853,8 @@ async def run_step(
                 if halt_rule is None:  # pragma: no cover — see comment
                     # Unreachable for the same reason as the envelope guard above.
                     raise RuntimeError(
-                        f"step '{decide_step_id}': the replay gate returned "
-                        f"DECISION_REQUIRED with no halting rule"
+                        f"步骤 '{decide_step_id}'：重放门返回 "
+                        f"DECISION_REQUIRED，但没有中止规则"
                     )
                 raise RecoveryDecisionRequired(
                     step_id=decide_step_id, rule=halt_rule, reason=decision.reason
@@ -7144,7 +7143,7 @@ async def run_step(
         await _record_job_state(job_id, "error", error_message=str(e))
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to run step: {str(e)}",
+            detail=f"运行步骤失败：{str(e)}",
         )
 
     finally:
@@ -7163,7 +7162,7 @@ _WORKFLOW_AUTHORING_PATH_REFUSED_DETAIL = (
     "workflow specification is invalid; correct the request and try again."
 )
 _WORKFLOW_AUTHORING_STORAGE_DETAIL = {
-    "message": "workflow storage failed; retry later or contact the server administrator."
+    "message": "工作流存储失败，请稍后重试或联系服务器管理员。"
 }
 
 
@@ -7223,9 +7222,9 @@ async def validate_workflow_endpoint(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
-                "supply exactly one of 'path' or 'source' "
-                f"(path={'set' if body.path is not None else 'unset'}, "
-                f"source={'set' if body.source is not None else 'unset'})"
+                "'path' 与 'source' 只能提供其中一个 "
+                f"（path={'已提供' if body.path is not None else '未提供'}，"
+                f"source={'已提供' if body.source is not None else '未提供'}）"
             ),
         )
 
@@ -7244,7 +7243,7 @@ async def validate_workflow_endpoint(
         except UnicodeError:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="workflow source must be valid UTF-8",
+                detail="工作流源码必须是合法的 UTF-8",
             ) from None
         if body.tier == "yaml":
             if source_size > WORKFLOW_MAX_SPEC_BYTES:
@@ -7283,14 +7282,14 @@ async def validate_workflow_endpoint(
         # path-free client-error convention if the request model is ever mutated.
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="supply exactly one of 'path' or 'source'",
+            detail="'path' 与 'source' 只能提供其中一个",
         )
     if "tier" in body.model_fields_set:
         # The path form dispatches on the file's extension. A tier here would be a second answer
         # to the same question, so it is refused rather than ignored or preferred.
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="tier applies only to the source form",
+            detail="tier 仅适用于 source 形式",
         )
 
     ext = _os.path.splitext(spec_path)[1].lower()
@@ -7335,7 +7334,7 @@ async def validate_workflow_endpoint(
         result = lint_script(source, real_path)
         return result.model_dump()
     raise HTTPException(
-        status_code=status.HTTP_400_BAD_REQUEST, detail=f"unrecognized spec extension: {ext}"
+        status_code=status.HTTP_400_BAD_REQUEST, detail=f"无法识别的规格扩展名：{ext}"
     )
 
 
@@ -7401,7 +7400,7 @@ async def list_workflow_runs_endpoint(
         except ValueError:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"illegal run state filter '{state}'",
+                detail=f"运行状态过滤值 '{state}' 非法",
             )
 
     try:
@@ -7409,7 +7408,7 @@ async def list_workflow_runs_endpoint(
     except sqlite3.Error as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"failed to list runs: {e}",
+            detail=f"列出运行失败：{e}",
         )
     return [asdict(row) for row in rows]
 
@@ -7440,7 +7439,7 @@ async def get_workflow_endpoint(
         document = workflow_spec_service.get_workflow_document(name)
     except KeyError:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown workflow '{name}'"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"未知的工作流 '{name}'"
         )
     except FileNotFoundError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
@@ -7559,7 +7558,7 @@ async def update_workflow_endpoint(
         # Only the update admission check maps to 404. A later FileNotFoundError
         # means storage changed during the operation and maps through OSError below.
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown workflow '{name}'"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"未知的工作流 '{name}'"
         )
     except StaleSpecError as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
@@ -7601,7 +7600,7 @@ async def delete_workflow_endpoint(
         workflow_spec_service.delete_workflow(name)
     except KeyError:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown workflow '{name}'"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"未知的工作流 '{name}'"
         )
     except workflow_spec_service.SpecPathRefusedError:
         logger.error("workflow delete refused unsafe spec path", exc_info=True)
@@ -7916,7 +7915,7 @@ async def approve_workflow_plan_endpoint(
     """
     plan_id = body.plan_id
     if not plan_id or not plan_id.strip():
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="plan_id is required")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="必须提供 plan_id")
 
     existing = await asyncio.to_thread(approval_store.get_approval, plan_id)
     if existing is not None:
@@ -7940,13 +7939,13 @@ async def approve_workflow_plan_endpoint(
         recorded = await asyncio.to_thread(approval_store.get_approval, plan_id)
     except Exception as e:  # noqa: BLE001 — surfaced, never swallowed into a false success
         logger.error("workflow plan approval: grant for %s failed: %s", plan_id, e)
-        raise HTTPException(status_code=500, detail=f"could not record approval: {e}")
+        raise HTTPException(status_code=500, detail=f"无法记录审批：{e}")
 
     if recorded is None:
         # A database fault that ``approval_store`` converted to a quiet None. Correct for the GATE,
         # which must fail closed; wrong to read here as "not approved yet, all fine".
         logger.error("workflow plan approval: grant for %s did not persist", plan_id)
-        raise HTTPException(status_code=500, detail="approval did not persist")
+        raise HTTPException(status_code=500, detail="审批未持久化")
 
     logger.info("workflow plan approval: %s approved by %s", plan_id, recorded.approved_by)
     return {
@@ -7984,7 +7983,7 @@ async def get_workflow_run_plan_endpoint(
 
     row = await asyncio.to_thread(workflow_journal.get_run, run_id)
     if row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown run '{run_id}'")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"未知的运行 '{run_id}'")
 
     # Reuses the gate's extractor rather than parsing the manifest a second way: two extractors
     # disagreeing about what a run's plan_id is would be worse than either being wrong alone.
@@ -8086,14 +8085,14 @@ def _script_root(value: Optional[str]) -> str:
     if not os.path.isdir(root):
         raise HTTPException(
             status_code=422,
-            detail="working_directory must name an existing directory",
+            detail="working_directory 必须指向一个已存在的目录",
         )
     try:
         return resolve_and_validate_path(root, description="working_directory")
     except ValueError:
         raise HTTPException(
             status_code=422,
-            detail="working_directory must not be a blocked system directory",
+            detail="working_directory 不能是受限的系统目录",
         ) from None
 
 
@@ -8134,7 +8133,7 @@ async def start_workflow_run_endpoint(
     except KeyError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"unknown workflow '{body.name_or_path}'",
+            detail=f"未知的工作流 '{body.name_or_path}'",
         )
     except FileNotFoundError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
@@ -8162,7 +8161,7 @@ async def start_workflow_run_endpoint(
             resolved = workflow_service._validate_inputs(spec, body.inputs)
             payload = json.dumps(resolved, separators=(",", ":"))
             if len(payload.encode("utf-8")) > WORKFLOW_INPUTS_MAX_BYTES:
-                raise ValueError(f"workflow inputs exceed {WORKFLOW_INPUTS_MAX_BYTES} bytes")
+                raise ValueError(f"工作流输入超过 {WORKFLOW_INPUTS_MAX_BYTES} 字节")
         except ValueError as e:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
         try:
@@ -8318,7 +8317,7 @@ async def submit_workflow_run_endpoint(
     except KeyError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"unknown workflow '{body.name_or_path}'",
+            detail=f"未知的工作流 '{body.name_or_path}'",
         )
     except FileNotFoundError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
@@ -8340,7 +8339,7 @@ async def submit_workflow_run_endpoint(
         resolved = workflow_service._validate_inputs(spec, body.inputs)
         payload = json.dumps(resolved, separators=(",", ":"))
         if len(payload.encode("utf-8")) > WORKFLOW_INPUTS_MAX_BYTES:
-            raise ValueError(f"workflow inputs exceed {WORKFLOW_INPUTS_MAX_BYTES} bytes")
+            raise ValueError(f"工作流输入超过 {WORKFLOW_INPUTS_MAX_BYTES} 字节")
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
@@ -8457,12 +8456,12 @@ async def submit_workflow_run_endpoint(
             # the generic arm: IntegrityError is a sqlite3.Error subclass.
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"run id '{run_id}' already exists",
+                detail=f"运行 id '{run_id}' 已存在",
             )
         except sqlite3.Error as e:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"failed to durably record run '{run_id}': {e}",
+                detail=f"持久化记录运行 '{run_id}' 失败：{e}",
             )
         # Step 6 — the live script record.
         record = script_runner.ScriptRunRecord(
@@ -8529,12 +8528,12 @@ async def submit_workflow_run_endpoint(
             # generic sqlite3.Error arm because IntegrityError subclasses it.
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"run id '{run_id}' already exists",
+                detail=f"运行 id '{run_id}' 已存在",
             )
         except sqlite3.Error as e:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"failed to durably record run '{run_id}': {e}",
+                detail=f"持久化记录运行 '{run_id}' 失败：{e}",
             )
         # Step 6 — the live YAML record (step_states seeded from spec.steps).
         record = workflow_service.RunRecord(
@@ -8665,7 +8664,7 @@ async def get_workflow_run_endpoint(
         # synchronous sqlite call on the same footing as the enrichment reads below.
         status_snapshot = await asyncio.to_thread(workflow_service.get_run_status, run_id)
     except KeyError:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown run '{run_id}'")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"未知的运行 '{run_id}'")
 
     # (2) Durable enrichment sources (journal-authoritative, no registry needed).
     #     OFF-LOOP: the journal DAL is synchronous sqlite, so every call runs in a
@@ -8827,7 +8826,7 @@ async def get_workflow_step_screen_endpoint(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="failed to capture the step's screen",
+            detail="捕获步骤屏幕失败",
         )
     return StepScreenView(
         terminal_id=capture.terminal_id,
@@ -8877,7 +8876,7 @@ async def get_workflow_step_transcript_endpoint(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="failed to read the step's transcript",
+            detail="读取步骤转录失败",
         )
     return StepTranscriptView(
         terminal_id=transcript.terminal_id,
@@ -9395,12 +9394,12 @@ async def compare_workflow_runs_endpoint(
     # second run's rows for a request that is already a 404.
     baseline_run = await asyncio.to_thread(workflow_journal.get_run, run_id)
     if baseline_run is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown run '{run_id}'")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"未知的运行 '{run_id}'")
     compare_run = await asyncio.to_thread(workflow_journal.get_run, against)
     if compare_run is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"unknown run '{against}' (compare target)",
+            detail=f"未知的运行 '{against}'（对比目标）",
         )
 
     a_steps = {s.step_id: s for s in await asyncio.to_thread(workflow_journal.get_steps, run_id)}
@@ -9489,7 +9488,7 @@ async def get_workflow_run_diagnostics_endpoint(
     # OFF-LOOP: synchronous sqlite in an `async def` (see the SSE/DELETE arms).
     run_row = await asyncio.to_thread(workflow_journal.get_run, run_id)
     if run_row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown run '{run_id}'")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"未知的运行 '{run_id}'")
 
     # spec identifier + content hash of the DURABLE snapshot (FR-9.1).
     spec_content_hash = hashlib.sha256(run_row.spec_snapshot.encode("utf-8")).hexdigest()
@@ -9611,8 +9610,8 @@ async def delete_workflow_run_endpoint(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
-                f"run '{run_id}' is still {run.state}; cancel it before deleting "
-                "(deleting a live run orphans its events and leaves it uncancellable)"
+                f"运行 '{run_id}' 仍处于 {run.state}，请先取消再删除"
+                "（删除仍在运行的运行会让其事件成为孤儿，并且再也无法取消）"
             ),
         )
 
@@ -9622,7 +9621,7 @@ async def delete_workflow_run_endpoint(
     except Exception as e:  # noqa: BLE001
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"failed to delete run '{run_id}': {e}",
+            detail=f"删除运行 '{run_id}' 失败：{e}",
         )
     # Evict the non-authoritative live cache entry so the durable delete is
     # immediately visible to the cache-first read path (a stale entry would let
@@ -9918,7 +9917,7 @@ async def get_workflow_run_result_endpoint(
 
     row = workflow_journal.get_run(run_id)
     if row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown run '{run_id}'")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"未知的运行 '{run_id}'")
 
     steps = workflow_journal.get_steps(run_id)
     step_results = [
@@ -10009,7 +10008,7 @@ def _run_input_values(run_id: str) -> Dict[str, Any]:
 
     row = workflow_journal.get_run(run_id)
     if row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown run '{run_id}'")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"未知的运行 '{run_id}'")
     try:
         inputs = json.loads(row.inputs_json or "{}")
     except (TypeError, ValueError):
@@ -10087,15 +10086,15 @@ async def get_workflow_run_artifact_endpoint(
     if not isinstance(value, str):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"'{input_name}' is not a string input of run '{run_id}'",
+            detail=f"'{input_name}' 不是运行 '{run_id}' 的字符串输入",
         )
     resolved = _confined_artifact_path(value)
     if resolved is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=(
-                f"input '{input_name}' does not name a {WORKFLOW_ARTIFACT_SUFFIX} file directly "
-                "in the workflow artifact directory"
+                f"输入 '{input_name}' 没有直接指向工作流产物目录下的 "
+                f"{WORKFLOW_ARTIFACT_SUFFIX} 文件"
             ),
         )
 
@@ -10107,28 +10106,28 @@ async def get_workflow_run_artifact_endpoint(
             flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
             fd = os.open(resolved, flags)
         except FileNotFoundError:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="no such report file")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="没有该报告文件")
         except OSError:
             # O_NOFOLLOW refuses a symlink swapped in after the realpath check (ELOOP).
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="report file refused")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="报告文件不被接受")
         # Check the descriptor before wrapping it: os.fdopen refuses a directory with
         # IsADirectoryError, which would surface as a 500 instead of a 404.
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode):
             os.close(fd)
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="no such report file")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="没有该报告文件")
         with os.fdopen(fd, "rb") as fh:
             if st.st_size > WORKFLOW_ARTIFACT_MAX_BYTES:
                 raise HTTPException(
                     status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                    detail=f"report is {st.st_size} bytes; the limit is {WORKFLOW_ARTIFACT_MAX_BYTES}",
+                    detail=f"报告为 {st.st_size} 字节，上限为 {WORKFLOW_ARTIFACT_MAX_BYTES} 字节",
                 )
             data = fh.read(WORKFLOW_ARTIFACT_MAX_BYTES + 1)
         if len(data) > WORKFLOW_ARTIFACT_MAX_BYTES:
             # Grew between fstat and read: same refusal, never a silent prefix.
             raise HTTPException(
                 status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                detail=f"report exceeds the {WORKFLOW_ARTIFACT_MAX_BYTES}-byte limit",
+                detail=f"报告超过 {WORKFLOW_ARTIFACT_MAX_BYTES} 字节上限",
             )
         return {
             "run_id": run_id,
@@ -10174,7 +10173,7 @@ async def cancel_workflow_run_endpoint(
         row = workflow_journal.get_run(run_id)
         if row is None:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown run '{run_id}'"
+                status_code=status.HTTP_404_NOT_FOUND, detail=f"未知的运行 '{run_id}'"
             )
         try:
             row_state = RunState(row.state)
@@ -10183,7 +10182,7 @@ async def cancel_workflow_run_endpoint(
         if row_state in (RunState.COMPLETED, RunState.FAILED, RunState.CANCELLED):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"run '{run_id}' is already {row.state}; cannot cancel",
+                detail=f"运行 '{run_id}' 已处于 {row.state}，无法取消",
             )
         finished_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         workflow_journal.update_run_state(run_id, RunState.CANCELLED.value, finished_at)
@@ -10195,8 +10194,8 @@ async def cancel_workflow_run_endpoint(
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=(
-                    f"run '{run_id}' is already "
-                    f"{getattr(record_state, 'value', record_state)}; cannot cancel"
+                    f"运行 '{run_id}' 已处于 "
+                    f"{getattr(record_state, 'value', record_state)}，无法取消"
                 ),
             )
         await script_runner.cancel_script_run(
@@ -10207,7 +10206,7 @@ async def cancel_workflow_run_endpoint(
     try:
         workflow_service.cancel_run(run_id)
     except KeyError:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown run '{run_id}'")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"未知的运行 '{run_id}'")
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
     return {"success": True, "run_id": run_id}
@@ -10261,7 +10260,7 @@ async def resume_workflow_run_endpoint(
 
     row = workflow_journal.get_run(run_id)
     if row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown run '{run_id}'")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"未知的运行 '{run_id}'")
 
     if row.tier == "script":
         try:
@@ -10279,7 +10278,7 @@ async def resume_workflow_run_endpoint(
                 )
         except KeyError:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown run '{run_id}'"
+                status_code=status.HTTP_404_NOT_FOUND, detail=f"未知的运行 '{run_id}'"
             )
         except approval_gate.PlanIdentityUnavailableError as e:
             # issue #583 Bolt 3, ``approval-enforcement-default``: 503, because the manifest already
@@ -10326,8 +10325,8 @@ async def resume_workflow_run_endpoint(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
-                f"run '{run_id}' is tier '{row.tier}'; recovery decisions apply to "
-                f"script-tier runs only"
+                f"运行 '{run_id}' 属于层级 '{row.tier}'，恢复决策只适用于 "
+                f"script 层级运行"
             ),
         )
 
@@ -10336,7 +10335,7 @@ async def resume_workflow_run_endpoint(
             run_id, **_workflow_caller_kwargs(body.caller_id if body is not None else None)
         )
     except KeyError:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown run '{run_id}'")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"未知的运行 '{run_id}'")
     except workflow_service.ResumeNotAllowedError as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
     except workflow_service.ResumeCorruptError as e:
@@ -10401,7 +10400,7 @@ async def replay_workflow_step_endpoint(
         # surface it rather than flattening both to the run-scoped default.
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(e.args[0]) if e.args else f"unknown run '{run_id}'",
+            detail=str(e.args[0]) if e.args else f"未知的运行 '{run_id}'",
         )
     except workflow_service.ResumeCorruptError as e:
         # 422 by literal code, matching the resume route's note on the ``status``
@@ -10432,7 +10431,7 @@ async def _project_graph_with_timeout(
         raise HTTPException(
             status_code=status.HTTP_504_GATEWAY_TIMEOUT,
             detail={
-                "message": f"graph projection timed out after {timeout_s:g} seconds",
+                "message": f"图谱投影超时（{timeout_s:g} 秒）",
                 "kind": "graph_projection_timeout",
                 "timeout_s": timeout_s,
                 "provider": provider,
@@ -10474,7 +10473,7 @@ async def preview_workflow_upgrade(
         return workflow_spec_service.upgrade_preview(name)
     except KeyError:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown workflow '{name}'"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"未知的工作流 '{name}'"
         )
     except FileNotFoundError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
@@ -10505,7 +10504,7 @@ async def apply_workflow_upgrade(
         return _yaml_write_body(workflow_spec_service.apply_upgrade(name, body.expected_hash))
     except (KeyError, workflow_spec_service.WorkflowNotFoundError):
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown workflow '{name}'"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"未知的工作流 '{name}'"
         )
     except FileNotFoundError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
@@ -10570,7 +10569,7 @@ async def get_graph_endpoint(
     ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"scope '{requested_scope}' is private and cannot be read via the graph API",
+            detail=f"作用域 '{requested_scope}' 为私有，无法通过图谱 API 读取",
         )
 
     try:
@@ -10578,7 +10577,7 @@ async def get_graph_endpoint(
     except KeyError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"unknown graph provider '{provider}'",
+            detail=f"未知的图谱提供方 '{provider}'",
         )
     try:
         view = await _project_graph_with_timeout(inst, filters, provider=provider)
@@ -10614,7 +10613,7 @@ async def export_graph_endpoint(
     except KeyError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"unknown graph provider '{provider}' or sink '{body.sink}'",
+            detail=f"未知的图谱提供方 '{provider}' 或汇聚点 '{body.sink}'",
         )
 
     try:
@@ -10633,7 +10632,7 @@ async def export_graph_endpoint(
     if hit is not None:
         raise HTTPException(
             status_code=422,
-            detail=f"export rejected: secret pattern '{hit}' detected",
+            detail=f"导出被拒绝：检测到机密模式 '{hit}'",
         )
 
     try:
@@ -10646,7 +10645,7 @@ async def export_graph_endpoint(
         # consistency with the ValueError branch rather than a bare 500.
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"export failed writing to destination: {e}",
+            detail=f"导出写入目标位置失败：{e}",
         )
 
     return {"written_files": written_files, "sink": body.sink, "dest": body.dest}
@@ -10700,12 +10699,12 @@ async def get_handoff_result_endpoint(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Handoff result lookup failed; the record may still exist, retry shortly",
+            detail="交接结果查询失败，记录可能仍然存在，请稍后重试",
         ) from None
     if record is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Handoff result not found for job_id '{job_id}'",
+            detail=f"未找到 job_id 为 '{job_id}' 的交接结果",
         )
     return record
 
@@ -10763,8 +10762,8 @@ async def delete_terminal(
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=(
-                    f"cleanup deferred for terminal '{terminal_id}'; "
-                    "retry delete after residual Grok processes exit"
+                    f"终端 '{terminal_id}' 的清理已延后，"
+                    "请等残留的 Grok 进程退出后再重试删除"
                 ),
             )
         if keep_note:
@@ -10777,7 +10776,7 @@ async def delete_terminal(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to delete terminal: {str(e)}",
+            detail=f"删除终端失败：{str(e)}",
         )
 
 
@@ -10820,7 +10819,7 @@ async def create_inbox_message_endpoint(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to create inbox message: {str(e)}",
+            detail=f"创建收件箱消息失败：{str(e)}",
         )
 
     # Edge bookkeeping is best-effort: the message is already stored, so a
@@ -10902,8 +10901,8 @@ async def create_inbox_message_endpoint(
             # Some or all of the text may be in the terminal: lead with that, so
             # the sender checks before it sends the message again.
             error = (
-                f"May have been delivered: {outcome[1] or outcome[0].value}. "
-                "Check the receiver's terminal before you send it again."
+                f"可能已投递：{outcome[1] or outcome[0].value}。"
+                "重新发送之前，请先检查接收方的终端。"
             )
     elif delivery.done():
         # The attempt left this message alone, or raised (logged above).
@@ -10976,13 +10975,13 @@ async def get_inbox_messages_endpoint(
             except ValueError:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Invalid status: {status_param}. Valid values: pending, delivered, failed",
+                    detail=f"状态无效：{status_param}，可选值：pending、delivered、failed",
                 )
 
         if order not in ("asc", "desc"):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Invalid order: {order}. Valid values: asc, desc",
+                detail=f"排序方向无效：{order}，可选值：asc、desc",
             )
 
         # Get messages using existing database function. ``limit`` applies after
@@ -11019,7 +11018,7 @@ async def get_inbox_messages_endpoint(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve inbox messages: {str(e)}",
+            detail=f"获取收件箱消息失败：{str(e)}",
         )
 
 
@@ -11234,7 +11233,7 @@ async def terminal_ws(websocket: WebSocket, terminal_id: str):
     # the ``*`` opt-out above.
     client_host = websocket.client.host if websocket.client else None
     if "*" not in WS_ALLOWED_CLIENTS and client_host not in WS_ALLOWED_CLIENTS:
-        await websocket.close(code=4003, reason="WebSocket access is restricted to allowed clients")
+        await websocket.close(code=4003, reason="WebSocket 访问仅限允许的客户端")
         return
 
     # Cross-site WebSocket hijacking (CWE-1385) guard. The loopback IP check
@@ -11262,7 +11261,7 @@ async def terminal_ws(websocket: WebSocket, terminal_id: str):
             terminal_id,
             origin,
         )
-        await websocket.close(code=4403, reason="WebSocket Origin not allowed")
+        await websocket.close(code=4403, reason="WebSocket Origin 不被允许")
         return
 
     # When the HTTP auth layer is enabled, the WS handshake must also prove
@@ -11282,7 +11281,7 @@ async def terminal_ws(websocket: WebSocket, terminal_id: str):
                 "Rejected WebSocket attach for terminal %r: auth enabled, missing bearer token",
                 terminal_id,
             )
-            await websocket.close(code=4401, reason="Unauthorized")
+            await websocket.close(code=4401, reason="未授权")
             return
         try:
             scopes = extract_scopes_from_token(token)
@@ -11291,7 +11290,7 @@ async def terminal_ws(websocket: WebSocket, terminal_id: str):
                 "Rejected WebSocket attach for terminal %r: auth enabled, invalid bearer token",
                 terminal_id,
             )
-            await websocket.close(code=4401, reason="Unauthorized")
+            await websocket.close(code=4401, reason="未授权")
             return
         if SCOPE_WRITE not in scopes and SCOPE_ADMIN not in scopes:
             logger.warning(
@@ -11300,7 +11299,7 @@ async def terminal_ws(websocket: WebSocket, terminal_id: str):
                 SCOPE_WRITE,
                 SCOPE_ADMIN,
             )
-            await websocket.close(code=4401, reason="Unauthorized")
+            await websocket.close(code=4401, reason="未授权")
             return
 
     # The row, and whether input to it is refused, read off the loop before
@@ -11317,13 +11316,13 @@ async def terminal_ws(websocket: WebSocket, terminal_id: str):
             "Rejected WebSocket attach for terminal %r: its untrusted runtime was reclaimed",
             terminal_id,
         )
-        await websocket.close(code=4409, reason="Terminal runtime was reclaimed")
+        await websocket.close(code=4409, reason="终端运行时已被回收")
         return
 
     await websocket.accept()
 
     if not metadata:
-        await websocket.close(code=4004, reason="Terminal not found")
+        await websocket.close(code=4004, reason="终端不存在")
         return
 
     # Defence-in-depth: re-validate the names from the DB before they
@@ -11337,7 +11336,7 @@ async def terminal_ws(websocket: WebSocket, terminal_id: str):
         session_name = validate_tmux_name(metadata["tmux_session"], "session_name")
         window_name = validate_tmux_name(metadata["tmux_window"], "window_name")
     except ValueError:
-        await websocket.close(code=4003, reason="Invalid tmux target name")
+        await websocket.close(code=4003, reason="tmux 目标名称无效")
         return
 
     # The attach argv and, in pane spawn mode, the pane its input must select
@@ -11350,7 +11349,7 @@ async def terminal_ws(websocket: WebSocket, terminal_id: str):
         )
     except TerminalBackendError as e:
         logger.error(f"Web attach failed for terminal {terminal_id}: {e}")
-        await websocket.close(code=4004, reason="Failed to attach terminal")
+        await websocket.close(code=4004, reason="无法连接终端")
         return
     if input_focus is not None and not (
         isinstance(input_focus, tuple)
@@ -11358,7 +11357,7 @@ async def terminal_ws(websocket: WebSocket, terminal_id: str):
         and all(isinstance(part, str) and part for part in input_focus)
     ):
         logger.error(f"Web attach failed for terminal {terminal_id}: malformed input focus")
-        await websocket.close(code=4004, reason="Failed to attach terminal")
+        await websocket.close(code=4004, reason="无法连接终端")
         return
 
     input_window = _web_input_window(input_focus[0]) if input_focus is not None else None
@@ -11608,7 +11607,7 @@ async def list_flows(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to list flows: {str(e)}",
+            detail=f"列出流失败：{str(e)}",
         )
 
 
@@ -11625,7 +11624,7 @@ async def get_flow(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to get flow: {str(e)}",
+            detail=f"获取流失败：{str(e)}",
         )
 
 
@@ -11691,13 +11690,13 @@ async def create_flow(
         logger.warning("Flow %r was refused at registration", body.name, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="The flow could not be registered; see the server log",
+            detail="流注册失败，详见服务器日志",
         )
     except Exception:
         logger.exception("Failed to create flow %r", body.name)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to create flow; see the server log",
+            detail="创建流失败，详见服务器日志",
         )
 
 
@@ -11722,7 +11721,7 @@ async def update_flow(
         logger.exception("Failed to update flow %r", name)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to update flow; see the server log",
+            detail="更新流失败，详见服务器日志",
         )
 
 
@@ -11740,7 +11739,7 @@ async def remove_flow(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to remove flow: {str(e)}",
+            detail=f"移除流失败：{str(e)}",
         )
 
 
@@ -11758,7 +11757,7 @@ async def enable_flow(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to enable flow: {str(e)}",
+            detail=f"启用流失败：{str(e)}",
         )
 
 
@@ -11776,7 +11775,7 @@ async def disable_flow(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to disable flow: {str(e)}",
+            detail=f"禁用流失败：{str(e)}",
         )
 
 
@@ -11794,7 +11793,7 @@ async def run_flow(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to execute flow: {str(e)}",
+            detail=f"执行流失败：{str(e)}",
         )
 
 
@@ -12005,7 +12004,7 @@ async def internal_memory_related(
             content={
                 "success": False,
                 "error_kind": "invalid_argument",
-                "error": "invalid related-memory argument",
+                "error": "关联记忆参数无效",
             },
         )
     if result.get("error_kind") == "not_found":
@@ -12087,7 +12086,7 @@ def _require_memory_enabled() -> None:
 
     if not is_memory_enabled():
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Memory system is disabled"
+            status_code=status.HTTP_404_NOT_FOUND, detail="记忆功能已禁用"
         )
 
 
@@ -12205,7 +12204,7 @@ async def list_memories_endpoint(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to list memories: {str(e)}",
+            detail=f"列出记忆失败：{str(e)}",
         )
 
 
@@ -12234,12 +12233,12 @@ async def export_memories_endpoint(
     if scope in (MemoryScope.SESSION, MemoryScope.AGENT):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"scope '{scope.value}' is private and cannot be exported via the API",
+            detail=f"作用域 '{scope.value}' 为私有，无法通过 API 导出",
         )
     if scope == MemoryScope.PROJECT and scope_id is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="scope 'project' requires scope_id",
+            detail="作用域 'project' 必须提供 scope_id",
         )
 
     import tempfile
@@ -12277,7 +12276,7 @@ async def export_memories_endpoint(
         _cleanup()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to export memories: {str(e)}",
+            detail=f"导出记忆失败：{str(e)}",
         )
 
     return FileResponse(
@@ -12493,14 +12492,14 @@ async def get_memory_endpoint(
                 **_to_memory_summary(memory, svc.base_dir).model_dump(),
             )
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=f"Memory '{key}' not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"未找到记忆 '{key}'"
         )
     except HTTPException:
         raise
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to get memory: {str(e)}",
+            detail=f"获取记忆失败：{str(e)}",
         )
 
 
@@ -12522,24 +12521,24 @@ async def delete_memory_endpoint(
     if scope != MemoryScope.GLOBAL and scope_id is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"scope '{scope.value}' requires scope_id",
+            detail=f"作用域 '{scope.value}' 必须提供 scope_id",
         )
     svc = _get_memory_service()
     try:
         deleted = await svc.forget(key=key, scope=scope.value, scope_id=scope_id)
     except MemoryDisabledError:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Memory system is disabled"
+            status_code=status.HTTP_404_NOT_FOUND, detail="记忆功能已禁用"
         )
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to delete memory: {str(e)}",
+            detail=f"删除记忆失败：{str(e)}",
         )
     if deleted.action == "absent":
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Memory '{key}' not found in scope '{scope.value}'",
+            detail=f"在作用域 '{scope.value}' 中未找到记忆 '{key}'",
         )
     return {
         "success": True,
@@ -12566,7 +12565,7 @@ async def clear_memories_endpoint(
     if scope != MemoryScope.GLOBAL and scope_id is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"scope '{scope.value}' requires scope_id",
+            detail=f"作用域 '{scope.value}' 必须提供 scope_id",
         )
     svc = _get_memory_service()
     try:
@@ -12576,7 +12575,7 @@ async def clear_memories_endpoint(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to clear memories: {str(e)}",
+            detail=f"清空记忆失败：{str(e)}",
         )
     if scope_id is not None:
         memories = [m for m in memories if _memory_matches_scope_id(m, scope_id, svc.base_dir)]
@@ -12595,7 +12594,7 @@ async def clear_memories_endpoint(
                 deleted_count += 1
         except MemoryDisabledError:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail="Memory system is disabled"
+                status_code=status.HTTP_404_NOT_FOUND, detail="记忆功能已禁用"
             )
         except Exception as e:
             logger.warning("Failed to delete memory %r during clear: %s", mem.key, e)
@@ -12734,8 +12733,8 @@ def _bound_launch_record_id(body: OutcomeCreateBody) -> Optional[int]:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=(
-                f"Refusing to link an outcome to launch {body.launch_terminal_id}: "
-                "no source_terminal_id names the reporter."
+                f"拒绝把结果关联到启动 {body.launch_terminal_id}："
+                "没有 source_terminal_id 指明上报方。"
             ),
         )
     try:
@@ -12751,9 +12750,8 @@ def _bound_launch_record_id(body: OutcomeCreateBody) -> Optional[int]:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=(
-                f"Terminal {body.source_terminal_id} may not report an outcome for launch "
-                f"{body.launch_terminal_id}: only that terminal itself or the terminal that "
-                "created it may; refusing."
+                f"终端 {body.source_terminal_id} 无权为启动 "
+                f"{body.launch_terminal_id} 上报结果：只有该终端本身或创建它的终端可以上报，已拒绝。"
             ),
         )
     return record_id
@@ -12821,7 +12819,7 @@ async def create_lesson_endpoint(
     target = (body.target_agent_profile or "").strip()
     if not target:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="target_agent_profile is required"
+            status_code=status.HTTP_400_BAD_REQUEST, detail="必须提供 target_agent_profile"
         )
 
     # Fail closed: a resolved caller identity is REQUIRED. Accepting an
@@ -12830,13 +12828,13 @@ async def create_lesson_endpoint(
     if not body.source_terminal_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="source_terminal_id is required to authorize a lesson write",
+            detail="写入经验必须提供 source_terminal_id 以完成授权",
         )
     record = await asyncio.to_thread(get_terminal_metadata, body.source_terminal_id)
     if not record:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"calling terminal {body.source_terminal_id!r} is not registered",
+            detail=f"调用方终端 {body.source_terminal_id!r} 未注册",
         )
     caller_profile = record.get("agent_profile")
 
@@ -12850,15 +12848,14 @@ async def create_lesson_endpoint(
             # fault reported as a confident policy decision.
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail=f"could not read profile {caller_profile!r} to authorize the write: {e}",
+                detail=f"无法读取配置档 {caller_profile!r} 以授权写入：{e}",
             )
         if not authorized:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=(
-                    f"caller profile {caller_profile!r} is not authorized to store lessons "
-                    f"for {target!r}: cross-agent lesson writes require the 'store_lesson' "
-                    "capability in the caller's profile frontmatter"
+                    f"调用方配置档 {caller_profile!r} 无权为 {target!r} 存经验："
+                    "跨智能体写经验需要调用方配置档 frontmatter 中带有 'store_lesson' 能力"
                 ),
             )
 
@@ -13055,7 +13052,7 @@ async def fleet_worker_endpoint(
     from museloop.utils.fleet import BrokerRequestError, FleetClient
 
     if not _FLEET_WORKER_ID.match(worker_id):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="malformed worker id")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="worker id 格式错误")
 
     def _collect() -> Dict[str, Any]:
         client = FleetClient.from_env()

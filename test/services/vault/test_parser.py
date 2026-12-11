@@ -112,22 +112,22 @@ def test_unterminated_frontmatter_is_malformed():
         (
             "museloop:\n  key: Bad Key",
             FindingCode.KEY_INVALID,
-            "museloop.key must match ^[a-z0-9-]{1,60}$",
+            "museloop.key 必须匹配 ^[a-z0-9-]{1,60}$",
         ),
         (
             "museloop:\n  type: unsupported",
             FindingCode.INVALID_MUSELOOP_BLOCK,
-            "museloop.type is invalid",
+            "museloop.type 无效",
         ),
         (
             "museloop:\n  managed: 'yes'",
             FindingCode.INVALID_MUSELOOP_BLOCK,
-            "museloop.managed must be a boolean",
+            "museloop.managed 必须是布尔值",
         ),
         (
             "museloop:\n  links: not-a-list",
             FindingCode.INVALID_MUSELOOP_BLOCK,
-            "museloop.links must be a list of at most 64 objects",
+            "museloop.links 必须是最多 64 个对象的列表",
         ),
         (
             "museloop:\n  links:\n"
@@ -135,17 +135,17 @@ def test_unterminated_frontmatter_is_malformed():
                 "    - {to: invalid, type: wrong}" for _ in range(parser.MAX_MUSELOOP_LINKS + 1)
             ),
             FindingCode.INVALID_MUSELOOP_BLOCK,
-            "museloop.links must be a list of at most 64 objects",
+            "museloop.links 必须是最多 64 个对象的列表",
         ),
         (
             "museloop:\n  links:\n    - invalid",
             FindingCode.INVALID_MUSELOOP_BLOCK,
-            "museloop.links must contain only objects",
+            "museloop.links 只能包含对象",
         ),
         (
             "museloop:\n  links:\n    - {to: ''}",
             FindingCode.INVALID_MUSELOOP_BLOCK,
-            "museloop.links[].to must be a non-empty string",
+            "museloop.links[].to 必须是非空字符串",
         ),
         (
             "museloop:\n  links:\n    - {to: target, type: invalid}",
@@ -165,32 +165,32 @@ def test_unterminated_frontmatter_is_malformed():
         (
             "museloop:\n  links:\n    - {to: target, confidence: 2}",
             FindingCode.INVALID_MUSELOOP_BLOCK,
-            "museloop.links[].confidence must be between 0 and 1",
+            "museloop.links[].confidence 必须在 0 到 1 之间",
         ),
         (
             "museloop:\n  links:\n    - {to: target, confidence: true}",
             FindingCode.INVALID_MUSELOOP_BLOCK,
-            "museloop.links[].confidence must be between 0 and 1",
+            "museloop.links[].confidence 必须在 0 到 1 之间",
         ),
         (
             "museloop:\n  kee: authored-key",
             FindingCode.INVALID_MUSELOOP_BLOCK,
-            "museloop contains unknown member",
+            "museloop 含有未知成员",
         ),
         (
             "museloop:\n  links:\n    - {to: target, injected: true}",
             FindingCode.INVALID_MUSELOOP_BLOCK,
-            "museloop.links contains unknown member",
+            "museloop.links 含有未知成员",
         ),
         (
             "museloop:\n  links:\n    - {to: '" + "a" * 257 + "'}",
             FindingCode.INVALID_MUSELOOP_BLOCK,
-            "museloop.links[].to contains unsupported characters or exceeds 256 characters",
+            "museloop.links[].to 含有不支持的字符，或超过 256 个字符",
         ),
         (
             'museloop:\n  links:\n    - {to: "target\\nnext"}',
             FindingCode.INVALID_MUSELOOP_BLOCK,
-            "museloop.links[].to contains unsupported characters or exceeds 256 characters",
+            "museloop.links[].to 含有不支持的字符，或超过 256 个字符",
         ),
     ],
 )

@@ -202,7 +202,7 @@ def test_rule_14_rejects_dot_segments_in_exclude_patterns(tmp_path, pattern):
         _load(document)
 
     assert exc_info.value.errors()[0]["msg"] == (
-        "Value error, exclude patterns must be relative and not contain '.' or '..' path segments"
+        "Value error, exclude 模式必须是相对路径，且不能包含 '.' 或 '..' 路径段"
     )
 
 
@@ -235,7 +235,7 @@ def test_writable_mapping_requires_indexing(tmp_path):
     document = _document(str(tmp_path))
     document["vaults"][0]["mappings"][0]["index"] = False
 
-    with pytest.raises(ValidationError, match="writable=true requires index=true"):
+    with pytest.raises(ValidationError, match="writable=true 需要 index=true"):
         _load(document)
 
 

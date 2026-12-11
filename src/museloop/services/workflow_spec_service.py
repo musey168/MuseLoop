@@ -152,11 +152,11 @@ def _validate_name(name: str) -> str:
     ``ValueError`` on rejection (B2-BR-1) -> HTTPException 400 at the boundary.
     """
     if name in (".", ".."):
-        raise ValueError(f"workflow name '{name}' is not allowed (traversal token)")
+        raise ValueError(f"工作流名 '{name}' 不被允许（含路径穿越标记）")
     if os.path.basename(name) != name:
-        raise ValueError(f"workflow name '{name}' must not contain path separators")
+        raise ValueError(f"工作流名 '{name}' 不能包含路径分隔符")
     if not _NAME_RE.fullmatch(name):
-        raise ValueError(f"workflow name '{name}' is invalid (must match {WORKFLOW_NAME_RE})")
+        raise ValueError(f"工作流名 '{name}' 无效（必须匹配 {WORKFLOW_NAME_RE}）")
     return name
 
 
@@ -229,14 +229,14 @@ def _safe_spec_path(path: Union[str, Path], base_dir: Optional[str] = None) -> s
             that validated base directory.
     """
     if not path or (isinstance(path, str) and not path.strip()):
-        raise ValueError("workflow spec path is required")
+        raise ValueError("必须提供工作流规格路径")
 
     safe_base = _safe_dir(base_dir)  # None -> WORKFLOW_SPEC_DIR; realpath + blocked-dir guard
     user_path = os.fspath(path)
     candidate = user_path if os.path.isabs(user_path) else os.path.join(safe_base, user_path)
     real_path = os.path.realpath(os.path.abspath(candidate))
     if real_path != safe_base and not real_path.startswith(safe_base + os.sep):
-        raise SpecPathRefusedError(f"workflow spec path '{path}' escapes its validated directory")
+        raise SpecPathRefusedError(f"工作流规格路径 '{path}' 逃出了已校验的目录")
     return real_path
 
 
@@ -269,13 +269,13 @@ def _workflow_lock_identity(canonical_target: str, canonical_parent: str) -> str
     real_target = os.path.realpath(canonical_target)
     if real_target != parent and not real_target.startswith(parent + os.sep):
         raise LockUnavailableError(
-            "workflow lock target escapes its canonical parent; refusing unlocked access"
+            "工作流锁目标逃出了它的规范父目录，拒绝以无锁方式访问"
         )
     try:
         parent_stat = os.stat(canonical_parent)
     except OSError as exc:
         raise LockUnavailableError(
-            "cannot identify workflow lock parent; refusing unlocked access"
+            "无法确定工作流锁的父目录，拒绝以无锁方式访问"
         ) from exc
 
     basename = os.path.basename(canonical_target).translate(_ASCII_CASEFOLD_TRANSLATION)
@@ -316,7 +316,7 @@ def _resolve_contained_spec_path(path: Union[str, Path], safe_base: str) -> str:
     covers the sink.
     """
     if not path or (isinstance(path, str) and not path.strip()):
-        raise ValueError("workflow spec path is required")
+        raise ValueError("必须提供工作流规格路径")
     user_path = os.fspath(path)
     candidate = user_path if os.path.isabs(user_path) else os.path.join(safe_base, user_path)
     return os.path.realpath(os.path.abspath(candidate))
@@ -343,9 +343,9 @@ def _read_contained_spec_bytes(
     # SafeAccessCheck — single positive containment guard, colocated with the
     # open() sink below (a spec FILE is always strictly UNDER its base dir).
     if not real_path.startswith(safe_base + os.sep):
-        raise SpecPathRefusedError(f"workflow spec path '{path}' escapes its validated directory")
+        raise SpecPathRefusedError(f"工作流规格路径 '{path}' 逃出了已校验的目录")
     if not os.path.isfile(real_path):
-        raise FileNotFoundError(f"workflow spec not found: {path}")
+        raise FileNotFoundError(f"未找到工作流规格：{path}")
     with open(real_path, "rb") as fh:
         return real_path, fh.read(WORKFLOW_MAX_SPEC_BYTES + 1)
 
@@ -368,7 +368,7 @@ def _contained_spec_file(path: Union[str, Path], base_dir: Optional[str] = None)
     # not treat as a barrier. A candidate that resolves exactly to the base dir
     # is not a spec file, so rejecting it here is the right behavior anyway.
     if not real_path.startswith(safe_base + os.sep):
-        raise SpecPathRefusedError(f"workflow spec path '{path}' escapes its validated directory")
+        raise SpecPathRefusedError(f"工作流规格路径 '{path}' 逃出了已校验的目录")
     return real_path if os.path.isfile(real_path) else None
 
 
@@ -382,7 +382,7 @@ def _contained_spec_exists(path: Union[str, Path], safe_base: str) -> bool:
     """
     real_path = _resolve_contained_spec_path(path, safe_base)
     if not real_path.startswith(safe_base + os.sep):
-        raise SpecPathRefusedError(f"workflow spec path '{path}' escapes its validated directory")
+        raise SpecPathRefusedError(f"工作流规格路径 '{path}' 逃出了已校验的目录")
     return os.path.exists(real_path)
 
 
@@ -471,7 +471,7 @@ def _write_contained_spec_bytes(
         OSError: the write itself failed (the temp file is cleaned up first).
     """
     if not path or (isinstance(path, str) and not path.strip()):
-        raise ValueError("workflow spec path is required")
+        raise ValueError("必须提供工作流规格路径")
 
     safe_base = _safe_dir(base_dir)
 
@@ -485,18 +485,18 @@ def _write_contained_spec_bytes(
     # (1) SafeAccessCheck — single positive containment guard, colocated with every
     # sink below. A spec FILE is always strictly UNDER its base dir.
     if not real_path.startswith(safe_base + os.sep):
-        raise SpecPathRefusedError(f"workflow spec path '{path}' escapes its validated directory")
+        raise SpecPathRefusedError(f"工作流规格路径 '{path}' 逃出了已校验的目录")
 
     # (2) Symlink check on the base-anchored caller path, after containment and before
     # any sink. Checking real_path would miss a symlink realpath already collapsed.
     if os.path.islink(user_path):
         raise SpecPathRefusedError(
-            f"workflow spec path '{path}' is a symlink; refusing to write through it"
+            f"工作流规格路径 '{path}' 是符号链接，拒绝穿过它写入"
         )
 
     # (3) Bound the payload before anything touches the filesystem.
     if len(data) > WORKFLOW_MAX_SPEC_BYTES:
-        raise ValueError(f"spec exceeds {WORKFLOW_MAX_SPEC_BYTES} bytes (max)")
+        raise ValueError(f"规格超过 {WORKFLOW_MAX_SPEC_BYTES} 字节上限")
 
     # (4) Capture the existing mode while the original inode is still there.
     #
@@ -544,7 +544,7 @@ def _write_contained_spec_bytes(
                 }
                 if exc.errno in unsupported:
                     raise SafePublicationUnavailableError(
-                        "filesystem does not support atomic no-replace workflow publication"
+                        "文件系统不支持工作流的原子无覆盖发布"
                     ) from exc
                 raise
             os.unlink(tmp_name)
@@ -629,17 +629,17 @@ def _load_yaml_spec(
     # read EXACTLY ONCE; the capped bytes feed BOTH validation and construction.
     real_path, raw = _read_contained_spec_bytes(path, base_dir)
     if len(raw) > WORKFLOW_MAX_SPEC_BYTES:
-        raise ValueError(f"spec exceeds {WORKFLOW_MAX_SPEC_BYTES} bytes (max)")
+        raise ValueError(f"规格超过 {WORKFLOW_MAX_SPEC_BYTES} 字节上限")
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError as e:
-        raise ValueError(f"spec is not valid UTF-8: {e}") from e
+        raise ValueError(f"规格不是合法的 UTF-8：{e}") from e
 
     # One parse: the spec comes from the same validation, upgraded in memory when the
     # file is in an older format. It is None only for a ``fail``.
     result, spec = _model_validate_spec_text(text)  # raw text, not path; NEVER raises
     if result.status == "fail" or spec is None:
-        raise ValueError("; ".join(result.errors) or "spec failed validation")
+        raise ValueError("; ".join(result.errors) or "规格未通过校验")
     return spec, real_path, text, raw, result
 
 
@@ -683,12 +683,12 @@ def validate_spec_file(
         # FileNotFoundError (missing spec) and any other read error degrade to a
         # ``fail`` result — validate_only NEVER raises for an absent spec.
         logger.debug("validate_only: could not read spec %s: %s", path, exc)
-        return ValidationResult(status="fail", errors=[f"could not read spec: {exc}"]), None
+        return ValidationResult(status="fail", errors=[f"无法读取规格：{exc}"]), None
     if len(raw) > WORKFLOW_MAX_SPEC_BYTES:
         return (
             ValidationResult(
                 status="fail",
-                errors=[f"spec exceeds {WORKFLOW_MAX_SPEC_BYTES} bytes (max)"],
+                errors=[f"规格超过 {WORKFLOW_MAX_SPEC_BYTES} 字节上限"],
             ),
             None,
         )
@@ -1003,19 +1003,19 @@ def _extract_inputs(source: str) -> Dict[str, InputDecl]:
     """
     if len(source) > SCRIPT_LINT_MAX_SOURCE_CHARS:
         raise ValueError(
-            f"workflow script is {len(source)} characters, over the "
-            f"{SCRIPT_LINT_MAX_SOURCE_CHARS}-character limit; split it into smaller scripts"
+            f"工作流脚本有 {len(source)} 个字符，超过"
+            f"{SCRIPT_LINT_MAX_SOURCE_CHARS} 字符上限；请拆成更小的脚本"
         )
     try:
         tree = ast.parse(source)
     except SyntaxError as e:
         # SyntaxError is not a ValueError subclass; map it so the run-route
         # boundary (ValueError -> 400) and rebuild's ``except ValueError`` catch it.
-        raise ValueError(f"malformed workflow script: {e}") from e
+        raise ValueError(f"工作流脚本格式错误：{e}") from e
     except RecursionError as e:
-        raise ValueError(f"workflow script is too deeply nested to parse: {e}") from e
+        raise ValueError(f"工作流脚本嵌套过深，无法解析：{e}") from e
     except MemoryError as e:
-        raise ValueError(f"workflow script is too complex to parse: {e}") from e
+        raise ValueError(f"工作流脚本过于复杂，无法解析：{e}") from e
 
     inputs_node: Optional[ast.expr] = None
     for stmt in tree.body:  # module-level statements only (no nested scopes)
@@ -1033,50 +1033,50 @@ def _extract_inputs(source: str) -> Dict[str, InputDecl]:
         return {}  # INPUTS is optional (BR-A1)
 
     if not isinstance(inputs_node, ast.Dict):
-        raise ValueError("INPUTS must be a dict literal")
+        raise ValueError("INPUTS 必须是字典字面量")
 
     result: Dict[str, InputDecl] = {}
     for key_node, value_node in zip(inputs_node.keys, inputs_node.values):
         if key_node is None:  # ``{**spread}`` has a None key — not a literal entry
-            raise ValueError("INPUTS must be a dict literal (no ** unpacking)")
+            raise ValueError("INPUTS 必须是字典字面量（不能使用 ** 解包）")
         try:
             key = ast.literal_eval(key_node)
         except (ValueError, SyntaxError) as e:
-            raise ValueError(f"INPUTS key is not a literal: {e}") from e
+            raise ValueError(f"INPUTS 的键不是字面量：{e}") from e
         if not isinstance(key, str):
-            raise ValueError(f"INPUTS key {key!r} must be a string")
+            raise ValueError(f"INPUTS 的键 {key!r} 必须是字符串")
         if not isinstance(value_node, ast.Dict):
-            raise ValueError(f"INPUTS['{key}'] must be a dict literal")
+            raise ValueError(f"INPUTS['{key}'] 必须是字典字面量")
 
         fields: Dict[str, object] = {}
         for fk_node, fv_node in zip(value_node.keys, value_node.values):
             if fk_node is None:
-                raise ValueError(f"INPUTS['{key}'] must be a dict literal (no ** unpacking)")
+                raise ValueError(f"INPUTS['{key}'] 必须是字典字面量（不能使用 ** 解包）")
             try:
                 fk = ast.literal_eval(fk_node)
             except (ValueError, SyntaxError) as e:
-                raise ValueError(f"INPUTS['{key}'] has a non-literal key: {e}") from e
+                raise ValueError(f"INPUTS['{key}'] 含有非字面量的键：{e}") from e
             if fk not in ("type", "required", "default"):
                 raise ValueError(
-                    f"INPUTS['{key}'] has unexpected key '{fk}' "
-                    "(allowed: type, required, default)"
+                    f"INPUTS['{key}'] 含有意外键 '{fk}'"
+                    "（允许的键：type、required、default）"
                 )
             try:
                 fields[fk] = ast.literal_eval(fv_node)
             except (ValueError, SyntaxError) as e:
-                raise ValueError(f"INPUTS['{key}']['{fk}'] is not a literal: {e}") from e
+                raise ValueError(f"INPUTS['{key}']['{fk}'] 不是字面量：{e}") from e
 
         declared_type = fields.get("type")
         if declared_type not in WORKFLOW_INPUT_TYPES:
             raise ValueError(
-                f"INPUTS['{key}'] type {declared_type!r} is invalid "
-                f"(allowed: {', '.join(WORKFLOW_INPUT_TYPES)})"
+                f"INPUTS['{key}'] 的类型 {declared_type!r} 无效"
+                f"（允许的类型：{', '.join(WORKFLOW_INPUT_TYPES)}）"
             )
         default = cast(Union[str, int, bool, None], fields.get("default"))
         if default is not None and not _default_matches_type(default, str(declared_type)):
             raise ValueError(
-                f"INPUTS['{key}'] default {default!r} does not match declared "
-                f"type '{declared_type}'"
+                f"INPUTS['{key}'] 的默认值 {default!r} 与声明的"
+                f"类型 '{declared_type}' 不匹配"
             )
         result[key] = InputDecl(**fields)  # type: ignore[arg-type]
 
@@ -1106,12 +1106,12 @@ def _read_script_spec(path: str, stem: str, base_dir: Optional[str] = None) -> S
     # ``.py`` spec file.
     real_path, raw = _read_contained_spec_bytes(path, base_dir)
     if len(raw) > WORKFLOW_MAX_SPEC_BYTES:
-        raise ValueError(f"spec exceeds {WORKFLOW_MAX_SPEC_BYTES} bytes (short-circuited read)")
+        raise ValueError(f"规格超过 {WORKFLOW_MAX_SPEC_BYTES} 字节（读取被提前中断）")
     display_path = real_path
     try:
         source = raw.decode("utf-8")
     except UnicodeDecodeError as e:
-        raise ValueError(f"spec is not valid UTF-8: {e}") from e
+        raise ValueError(f"规格不是合法的 UTF-8：{e}") from e
     content_hash = hashlib.sha256(source.encode("utf-8")).hexdigest()
     result = lint_script(source, display_path)
     # Unit A: extract the typed INPUTS declaration (AST-only, never executed).
@@ -1170,14 +1170,14 @@ def _validate_write_target(
         if lowered.endswith(extension):
             if tier == "python" and extension != ".py":
                 raise ValueError(
-                    f"workflow '{name}': YAML workflows are written only in the web UI or over "
-                    f"HTTP with tier 'yaml' and a bare name. {_PYTHON_ONLY_CLIENTS}"
+                    f"工作流 '{name}'：YAML 工作流只能在 Web 界面或通过"
+                    f"HTTP（tier 为 'yaml'，名称不带扩展名）编写。{_PYTHON_ONLY_CLIENTS}"
                 )
             raise ValueError(
-                f"workflow '{name}': pass a bare workflow name without the '{extension}' extension"
+                f"工作流 '{name}'：请传入不带 '{extension}' 扩展名的工作流名"
             )
     if tier not in ("python", "yaml"):
-        raise ValueError(f"workflow tier '{tier}' is invalid (expected 'python' or 'yaml')")
+        raise ValueError(f"工作流层级 '{tier}' 无效（应为 'python' 或 'yaml'）")
 
     _validate_name(name)  # BR-3A3-1 — never reimplemented
     safe_base = _safe_dir(scan_dir)
@@ -1214,7 +1214,7 @@ def _validated_script_spec(name: str, source: str, target_path: str) -> ScriptSp
             (TS-3A3-6).
     """
     if len(source.encode("utf-8")) > WORKFLOW_MAX_SPEC_BYTES:
-        raise ValueError(f"spec exceeds {WORKFLOW_MAX_SPEC_BYTES} bytes (max)")
+        raise ValueError(f"规格超过 {WORKFLOW_MAX_SPEC_BYTES} 字节上限")
     result = lint_script(source, target_path)
     if result.status == "fail":
         # rule_id, line AND message: this string is the 400 detail of POST /workflows and
@@ -1226,7 +1226,7 @@ def _validated_script_spec(name: str, source: str, target_path: str) -> ScriptSp
             for f in result.findings
             if f.severity == "error"
         )
-        raise ValueError(f"workflow '{name}' has lint errors and would not be runnable: {errors}")
+        raise ValueError(f"工作流 '{name}' 有 lint 错误，无法运行：{errors}")
     inputs = _extract_inputs(source)  # AST-only; never executes the module (SR-3A3-8)
     return ScriptSpec(
         name=name,
@@ -1326,7 +1326,7 @@ def create_workflow(name: str, source: str, scan_dir: Optional[str] = None) -> S
     lock_target = _safe_spec_path(target_path, safe_base)
     with strict_identity_lock(_workflow_lock_identity(lock_target, safe_base), Path(lock_target)):
         if _contained_spec_exists(lock_target, safe_base):
-            raise FileExistsError(f"workflow '{name}' already exists; use update to change it")
+            raise FileExistsError(f"工作流 '{name}' 已存在；如需修改请用 update")
         _check_tier_collision(name, safe_base)  # -> TierCollisionError (409)
         spec = _validated_script_spec(name, source, target_path)
         return _persist_spec(spec, target_path, safe_base, create_only=True)
@@ -1402,10 +1402,10 @@ def update_workflow(
                 )
                 if _contained_spec_exists(yaml_target, safe_base):
                     raise WorkflowWriteConflictError(
-                        f"workflow '{name}' is a YAML workflow; update it in the web UI or over "
-                        f"HTTP with tier 'yaml'. {_PYTHON_ONLY_CLIENTS}"
+                        f"工作流 '{name}' 是 YAML 工作流；请在 Web 界面或通过"
+                        f"HTTP（tier 为 'yaml'）更新。{_PYTHON_ONLY_CLIENTS}"
                     )
-            raise WorkflowNotFoundError(f"workflow '{name}' does not exist; use create to add it")
+            raise WorkflowNotFoundError(f"工作流 '{name}' 不存在；如需添加请用 create")
         _check_tier_collision(name, safe_base)
 
         # The hash comparison and validation remain in this same lock through
@@ -1447,25 +1447,25 @@ def _validated_yaml_spec(name: str, source: str) -> tuple[WorkflowSpec, bytes, V
     try:
         data = source.encode("utf-8")
     except UnicodeEncodeError:
-        raise ValueError("workflow source must be valid UTF-8") from None
+        raise ValueError("工作流源码必须是合法的 UTF-8") from None
     if len(data) > WORKFLOW_MAX_SPEC_BYTES:
-        raise ValueError(f"spec exceeds {WORKFLOW_MAX_SPEC_BYTES} bytes (max)")
+        raise ValueError(f"规格超过 {WORKFLOW_MAX_SPEC_BYTES} 字节上限")
     result, parsed = _model_validate_spec_text(source)  # text only; opens no file (SD-1.2)
     if result.status == "fail" or parsed is None:
-        errors = "; ".join(result.errors) or "spec failed validation"
-        raise ValueError(f"workflow '{name}' is not a valid YAML spec: {errors}")
+        errors = "; ".join(result.errors) or "规格未通过校验"
+        raise ValueError(f"工作流 '{name}' 不是合法的 YAML 规格：{errors}")
     if result.status == "upgrade_required":
         # Saving writes the current format only, so no new file ever needs an upgrade.
         raise ValueError(
-            f"workflow '{name}' is written in YAML format {result.format_version}; save it "
-            f"in format {WORKFLOW_FORMAT_VERSION} (version: {WORKFLOW_FORMAT_VERSION}, and "
-            "next on every step)"
+            f"工作流 '{name}' 用的是 YAML 格式 {result.format_version}；请以"
+            f"格式 {WORKFLOW_FORMAT_VERSION} 保存（版本号 {WORKFLOW_FORMAT_VERSION}，并在"
+            "每一步之后递增）"
         )
     spec = parsed
     if spec.name != name:
         raise ValueError(
-            f"workflow '{name}': the spec declares name '{spec.name}', "
-            "which must match the workflow name"
+            f"工作流 '{name}'：规格声明的名称是 '{spec.name}'，"
+            "该名称必须与工作流名一致"
         )
     return spec, data, result
 
@@ -1547,7 +1547,7 @@ def create_yaml_workflow(name: str, source: str, scan_dir: Optional[str] = None)
         if _contained_spec_exists(yaml_target, safe_base) or _contained_spec_exists(
             yml_target, safe_base
         ):
-            raise FileExistsError(f"workflow '{name}' already exists; use update to change it")
+            raise FileExistsError(f"工作流 '{name}' 已存在；如需修改请用 update")
         if _contained_spec_exists(lock_target, safe_base):
             raise TierCollisionError(name)  # -> 409
         spec, data, validation = _validated_yaml_spec(name, source)
@@ -1586,15 +1586,15 @@ def update_yaml_workflow(
         if not (has_yaml or has_yml):
             if has_python:
                 raise WorkflowWriteConflictError(
-                    f"workflow '{name}' is a Python workflow; update it with tier 'python'"
+                    f"工作流 '{name}' 是 Python 工作流；请用 tier 'python' 更新"
                 )
-            raise WorkflowNotFoundError(f"workflow '{name}' does not exist; use create to add it")
+            raise WorkflowNotFoundError(f"工作流 '{name}' 不存在；如需添加请用 create")
         if has_python:
             raise TierCollisionError(name)  # -> 409
         if has_yaml and has_yml:
             raise WorkflowWriteConflictError(
-                f"workflow '{name}' has both '{name}.yaml' and '{name}.yml'; "
-                "remove one of them before updating"
+                f"工作流 '{name}' 同时存在 '{name}.yaml' 和 '{name}.yml'；"
+                "更新前请先删掉其中一个"
             )
         current_path = target_path if has_yaml else yml_path
 
@@ -1656,7 +1656,7 @@ def upgrade_preview(name: str, scan_dir: Optional[str] = None) -> Dict[str, Any]
     """
     real_path = _resolve_source_path(name, scan_dir)
     if os.path.splitext(real_path)[1].lower() not in (".yaml", ".yml"):
-        raise ValueError(f"workflow '{name}' is a Python workflow, which has no YAML format")
+        raise ValueError(f"工作流 '{name}' 是 Python 工作流，没有 YAML 格式")
     _spec, read_path, text, raw, result = _load_yaml_spec(real_path, base_dir=scan_dir)
     needs_upgrade = result.status == "upgrade_required"
     upgraded = text
@@ -1706,8 +1706,8 @@ def apply_upgrade(name: str, expected_hash: str, scan_dir: Optional[str] = None)
     preview = upgrade_preview(name, scan_dir)
     if not preview["needs_upgrade"]:
         raise ValueError(
-            f"workflow '{name}' already uses YAML format {WORKFLOW_FORMAT_VERSION}; "
-            "there is nothing to upgrade"
+            f"工作流 '{name}' 已是 YAML 格式 {WORKFLOW_FORMAT_VERSION}；"
+            "没有需要升级的内容"
         )
     if not (
         expected_hash.isascii() and hmac.compare_digest(preview["content_hash"], expected_hash)
@@ -1718,15 +1718,15 @@ def apply_upgrade(name: str, expected_hash: str, scan_dir: Optional[str] = None)
     source_path = str(preview["path"])
     if os.path.dirname(source_path) != safe_base:
         raise WorkflowWriteConflictError(
-            f"workflow '{name}' is read from '{source_path}', which is not directly in the "
-            "workflows folder, so it cannot be upgraded in place"
+            f"工作流 '{name}' 读取自 '{source_path}'，该文件不在"
+            "workflows 目录的直接层级下，无法就地升级"
         )
     stem = _stem_of(source_path)
     target_path = os.path.join(safe_base, os.path.basename(source_path))
     lock_target = _safe_spec_path(os.path.join(safe_base, f"{stem}.py"), safe_base)
     with strict_identity_lock(_workflow_lock_identity(lock_target, safe_base), Path(lock_target)):
         if not _contained_spec_exists(target_path, safe_base):
-            raise WorkflowNotFoundError(f"workflow '{name}' does not exist any more")
+            raise WorkflowNotFoundError(f"工作流 '{name}' 已不存在")
         if _contained_spec_exists(lock_target, safe_base):
             raise TierCollisionError(stem)  # -> 409
         actual_hash = _current_source_hash(target_path, safe_base)
@@ -1785,7 +1785,7 @@ def _load_by_extension(real_path: str, scan_dir: Optional[str]) -> Union[Workflo
         # ``_read_script_spec`` re-validates it against ``scan_dir`` itself
         # before opening — never trust this call site's naming.
         return _read_script_spec(real_path, stem, base_dir=scan_dir)
-    raise ValueError(f"unrecognized spec extension: {ext}")
+    raise ValueError(f"无法识别的规格扩展名：{ext}")
 
 
 def delete_workflow(name: str, scan_dir: Optional[str] = None) -> None:

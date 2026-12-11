@@ -1536,7 +1536,7 @@ class TestSanitizeHerdrArgs:
     def test_rejects_empty_args(self):
         from museloop.backends.herdr_backend import _sanitize_herdr_args
 
-        with pytest.raises(ValueError, match="must not be empty"):
+        with pytest.raises(ValueError, match="不能为空"):
             _sanitize_herdr_args([])
 
     def test_rejects_unknown_subcommand(self):

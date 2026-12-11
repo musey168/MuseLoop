@@ -914,8 +914,8 @@ class MemoryReconciliationService:
                     "finding": RepairFinding(
                         kind="duplicate_database_identity",
                         message=(
-                            f"{len(dedupe_stale)} stale duplicate row(s) will be removed, "
-                            "keeping the row anchored to the canonical topic path"
+                            f"将移除 {len(dedupe_stale)} 条过期的重复行，"
+                            "保留锚定到规范主题路径的那一行"
                         ),
                     )
                 }
@@ -925,8 +925,8 @@ class MemoryReconciliationService:
                         "finding": RepairFinding(
                             kind="fallback_dates",
                             message=(
-                                "topic has no canonical entry timestamp; "
-                                "metadata and index use fallback dates"
+                                "主题没有规范的条目时间戳；"
+                                "元数据与索引使用回退日期"
                             ),
                         )
                     }
@@ -1131,7 +1131,7 @@ class MemoryReconciliationService:
             rows = query.all()
             if action == RepairAction.CREATE_METADATA:
                 if rows:
-                    raise RuntimeError("metadata identity appeared while repair lock was held")
+                    raise RuntimeError("持有修复锁期间出现了元数据身份")
                 row = MemoryMetadataModel(
                     id=str(uuid.uuid4()),
                     key=topic.identity.key,
@@ -1153,7 +1153,7 @@ class MemoryReconciliationService:
                 db.add(row)
             elif action == RepairAction.UPDATE_METADATA:
                 if len(rows) != 1:
-                    raise RuntimeError("metadata identity changed while repair lock was held")
+                    raise RuntimeError("持有修复锁期间元数据身份发生了变化")
                 row = rows[0]
                 row.memory_type = topic.memory_type
                 row.tags = topic.tags
@@ -1244,7 +1244,7 @@ class MemoryReconciliationService:
                 return 0
             path_matches = [row for row in rows if self._resolved_row_path(row) == topic.file_path]
             if not path_matches:
-                raise RuntimeError("metadata duplicate lost its canonical anchor while lock held")
+                raise RuntimeError("持有锁期间元数据副本丢失了它的规范锚点")
             # Legacy rows can mix naive, timezone-aware and NULL ``updated_at``
             # values (SQLite stores naive datetimes), and comparing a naive
             # value with the tz-aware ``_MIN_DT`` floor raises ``TypeError``
@@ -1295,7 +1295,7 @@ class MemoryReconciliationService:
         backup = path.with_suffix(f"{path.suffix}.bak")
         if backup.exists():
             if backup.read_text(encoding="utf-8") != original:
-                raise RuntimeError("existing heading backup does not match the topic")
+                raise RuntimeError("已有的标题备份与该主题不匹配")
         else:
             backup_tmp = backup.parent / f".{backup.name}.tmp"
             backup_tmp.write_text(original, encoding="utf-8")
@@ -1322,7 +1322,7 @@ class MemoryReconciliationService:
             status="failed",
             finding=RepairFinding(
                 kind="unexpected_error",
-                message=f"unexpected {type(exc).__name__}; run museloop memory repair --apply",
+                message=f"意外错误 {type(exc).__name__}；请运行 museloop memory repair --apply",
             ),
             defaulted_fields=record.defaulted_fields,
         )
@@ -1471,8 +1471,8 @@ class MemoryReconciliationService:
                                 finding=RepairFinding(
                                     kind="fallback_dates",
                                     message=(
-                                        "topic had no canonical entry timestamp; "
-                                        "a backed-up heading was added"
+                                        "主题原本没有规范的条目时间戳；"
+                                        "已补入一个带备份的标题"
                                     ),
                                 ),
                             )
@@ -1697,7 +1697,7 @@ class MemoryReconciliationService:
             finding=(
                 RepairFinding(
                     kind=reason,
-                    message=f"migration receipt rollback refused: {reason}",
+                    message=f"迁移回执回滚被拒绝：{reason}",
                 )
                 if reason is not None
                 else None
@@ -1770,7 +1770,7 @@ class MemoryReconciliationService:
                 receipt = db.get(VaultMigrationReceiptModel, receipt_id)
                 if receipt is None:
                     raise MigrationReceiptNotFoundError(
-                        f"migration receipt not found: {receipt_id!r}"
+                        f"未找到迁移回执：{receipt_id!r}"
                     )
                 if receipt.status != "active":
                     record = self._migration_rollback_record(

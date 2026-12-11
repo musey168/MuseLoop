@@ -38,7 +38,7 @@ WS_PATH = "/terminals/deadbeef/ws"
 TEXT_PLAIN = {"Content-Type": "text/plain"}
 FORM_URLENCODED = {"Content-Type": "application/x-www-form-urlencoded"}
 
-CSRF_BLOCKED_BODY = {"detail": "Cross-origin request blocked"}
+CSRF_BLOCKED_BODY = {"detail": "已拦截跨域请求"}
 BODY_VALIDATION = 422
 HOST_REJECTED = 400
 CSRF_REJECTED = 403

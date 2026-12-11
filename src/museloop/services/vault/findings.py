@@ -113,7 +113,7 @@ def finding_severity(code: FindingCode, *, secret_gate: str) -> Severity:
             return "error"
         if secret_gate == "warn":
             return "warn"
-        raise ValueError("secret_gate must be 'reject' or 'warn'")
+        raise ValueError("secret_gate 必须是 'reject' 或 'warn'")
     return FINDING_SEVERITIES[code]
 
 

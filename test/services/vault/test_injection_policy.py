@@ -554,7 +554,7 @@ def test_agent_scoped_mapping_is_not_recallable_without_a_confirmed_non_curator(
     assert candidates.exit_arm == "curator_agent_scope_refused"
     assert "Handbook" not in block
     assert warning.detail == (
-        "agent-scoped mapping 'Injectable' is recall-only and is not injected in this release"
+        "agent-scoped mapping 'Injectable' is recall-only and 本版本不做注入"
     )
 
 

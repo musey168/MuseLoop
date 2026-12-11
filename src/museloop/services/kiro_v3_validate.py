@@ -141,7 +141,7 @@ def _reject_duplicates(pairs: List[Tuple[str, Any]]) -> Dict[str, Any]:
 
 def _reject_constant(name: str) -> Any:
     # JSON.parse rejects NaN and Infinity; Python's json accepts them.
-    raise ValueError(f"non-standard JSON constant {name}")
+    raise ValueError(f"非标准 JSON 常量 {name}")
 
 
 def parse_kiro_v3_agent_bytes(raw: bytes) -> Tuple[Optional[Dict[str, Any]], List[KiroV3Finding]]:

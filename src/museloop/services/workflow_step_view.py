@@ -62,7 +62,7 @@ from museloop.services.step_output_store import _validate_key_part
 # as the sink it protects (the ``profile_store`` precedent).
 _TERMINAL_ID_RE = re.compile(r"^[a-f0-9]{8}$")
 
-_INVALID_TERMINAL_DETAIL = "the step's recorded terminal id is not a valid terminal id"
+_INVALID_TERMINAL_DETAIL = "该步骤记录的终端 id 不是合法的终端 id"
 
 
 class StepTerminalNotFound(LookupError):
@@ -114,12 +114,12 @@ def recorded_terminal_id(run_id: str, step_id: str) -> str:
     _validate_key_part(run_id, "run_id")
     _validate_key_part(step_id, "step_id")
     if workflow_journal.get_run(run_id) is None:
-        raise StepTerminalNotFound(f"unknown run '{run_id}'")
+        raise StepTerminalNotFound(f"未知的运行 '{run_id}'")
     row = workflow_journal.get_step(run_id, step_id)
     if row is None:
-        raise StepTerminalNotFound(f"run '{run_id}' has no step '{step_id}'")
+        raise StepTerminalNotFound(f"运行 '{run_id}' 没有步骤 '{step_id}'")
     if not row.terminal_id:
-        raise StepTerminalNotFound(f"step '{step_id}' of run '{run_id}' has no terminal recorded")
+        raise StepTerminalNotFound(f"运行 '{run_id}' 的步骤 '{step_id}' 没有记录终端")
     return row.terminal_id
 
 
@@ -142,7 +142,7 @@ def capture_screen(terminal_id: str) -> ScreenCapture:
         raise StepTerminalNotFound(_INVALID_TERMINAL_DETAIL)
     metadata = get_terminal_metadata(terminal_id)
     if metadata is None:
-        raise StepTerminalEnded(f"terminal {terminal_id} has ended; read the step's transcript")
+        raise StepTerminalEnded(f"终端 {terminal_id} 已结束，请查看该步骤的转录")
     try:
         raw = get_backend().get_history(
             metadata["tmux_session"],
@@ -157,7 +157,7 @@ def capture_screen(terminal_id: str) -> ScreenCapture:
         # The registry row outlived the pane (teardown in progress, or a deferred cleanup
         # kept the row for a retry): there is no screen left to capture.
         raise StepTerminalEnded(
-            f"terminal {terminal_id} has ended; read the step's transcript"
+            f"终端 {terminal_id} 已结束，请查看该步骤的转录"
         ) from e
     captured_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -210,7 +210,7 @@ def read_transcript(terminal_id: str) -> Transcript:
         raise StepTerminalNotFound(_INVALID_TERMINAL_DETAIL)
     path = os.path.join(str(TERMINAL_LOG_DIR), f"{terminal_id}.scrollback")
     window = WORKFLOW_STEP_TRANSCRIPT_MAX_BYTES + WORKFLOW_STEP_TRANSCRIPT_MARGIN_BYTES
-    missing = TranscriptNotFound(f"no transcript was saved for terminal {terminal_id}")
+    missing = TranscriptNotFound(f"没有为终端 {terminal_id} 保存转录")
     try:
         # O_NONBLOCK keeps a FIFO planted at the path from blocking the open; it has no
         # effect on a regular file.

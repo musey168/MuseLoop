@@ -682,7 +682,7 @@ class TestStepParams:
     def test_a_non_string_value_fails_and_says_to_quote_it(self, raw, kind):
         result = validate_only(_step_yaml(f"    params:\n      acct: {raw}\n"))
         assert result.status == "fail"
-        assert f"step 's1': param 'acct' must be a string, not {kind} (quote the value)" in (
+        assert f"step 's1': param 'acct' 必须是字符串, not {kind} (quote the value)" in (
             result.errors
         )
 
@@ -770,12 +770,12 @@ class TestStepParams:
         assert result.status == "fail"
         assert "duplicate step id 's1'" in result.errors
         assert any("param name 'bad key' is invalid" in e for e in result.errors)
-        assert "step 's1': param 'n' must be a string, not a number (quote the value)" in (
+        assert "step 's1': param 'n' 必须是字符串, not a number (quote the value)" in (
             result.errors
         )
 
     def test_a_param_violation_raises_from_construction_too(self):
-        with pytest.raises(ValueError, match="param 'n' must be a string"):
+        with pytest.raises(ValueError, match="param 'n' 必须是字符串"):
             WorkflowSpec(
                 **_spec_kwargs(
                     steps=[

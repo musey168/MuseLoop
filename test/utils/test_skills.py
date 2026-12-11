@@ -56,7 +56,7 @@ class TestLoadSkillMetadata:
     def test_rejects_empty_skill_name(self, tmp_path, monkeypatch, skill_name):
         monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", tmp_path)
 
-        with pytest.raises(ValueError, match="Skill name must not be empty"):
+        with pytest.raises(ValueError, match="Skill name 不能为空"):
             load_skill_metadata(skill_name)
 
     def test_loads_metadata_from_skill_store(self, tmp_path, monkeypatch):
@@ -134,7 +134,7 @@ class TestLoadSkillContent:
     def test_rejects_empty_skill_name(self, tmp_path, monkeypatch, skill_name):
         monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", tmp_path)
 
-        with pytest.raises(ValueError, match="Skill name must not be empty"):
+        with pytest.raises(ValueError, match="Skill name 不能为空"):
             load_skill_content(skill_name)
 
     def test_returns_markdown_body_without_frontmatter(self, tmp_path, monkeypatch):

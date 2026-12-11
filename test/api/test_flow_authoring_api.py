@@ -110,7 +110,7 @@ def register_flow(home, name="daily-report", enabled=True, subdir="flows", extra
 
 
 WEDNESDAY_AFTER_NINE = datetime(2026, 11, 18, 10, 0)  # 2026-11-18 is a Wednesday
-TAKEN_TEXT = "a flow with this name already exists"
+TAKEN_TEXT = "已有同名的流"
 
 
 @pytest.fixture
@@ -255,10 +255,10 @@ class TestValidateRoute:
         [
             ({k: v for k, v in GOOD.items() if k != "prompt_template"}, "is required"),
             ({**GOOD, "prompt_template": None}, "is required"),
-            ({**GOOD, "prompt_template": 5}, "must be a string"),
-            ({**GOOD, "prompt_template": ["a"]}, "must be a string"),
-            ({**GOOD, "prompt_template": {"a": 1}}, "must be a string"),
-            ({**GOOD, "prompt_template": True}, "must be a string"),
+            ({**GOOD, "prompt_template": 5}, "必须是字符串"),
+            ({**GOOD, "prompt_template": ["a"]}, "必须是字符串"),
+            ({**GOOD, "prompt_template": {"a": 1}}, "必须是字符串"),
+            ({**GOOD, "prompt_template": True}, "必须是字符串"),
         ],
     )
     def test_a_prompt_template_that_create_refuses_is_a_field_error_here_too(

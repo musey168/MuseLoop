@@ -289,7 +289,7 @@ def test_explain_without_tier_auto_keeps_the_size(home):
         (["--options", "grok"], "unknown option: grok"),
         (
             ["--options", "claude_code", "--fallback", "codex"],
-            "--fallback must be one of --options",
+            "--fallback 必须是以下之一：--options",
         ),
         ([], "provide --options or --fallback"),
         (["--needs", "read_only,read_only", "--fallback", "codex"], "need must not repeat"),

@@ -1,7 +1,7 @@
 """Tests for POST /agui/v1/interrupts/{id}/resume endpoint.
 
 Guard matrix:
-- 404 when AG-UI surface disabled
+- 404 when AG-UI 接口已禁用
 - 404 for unknown interrupt_id
 - 422 for invalid decision
 - 422 for edit validation failures

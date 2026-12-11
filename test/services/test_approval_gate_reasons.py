@@ -87,6 +87,6 @@ def test_profile_capture_reason_keeps_path_free_message(monkeypatch, tmp_path):
     assert refused.value.reason == "profiles_unreadable"
     assert (
         str(refused.value)
-        == "Could not read the agent profile set for this script run, so its approval cannot be bound."
+        == "无法读取本次脚本运行的智能体配置档集合，因此无法绑定它的审批。"
     )
     assert str(tmp_path) not in str(refused.value)

@@ -94,19 +94,19 @@ async def _validate_reused_terminal(
     """Require reuse constraints to agree with authoritative terminal metadata."""
     metadata = await asyncio.to_thread(terminal_service.get_terminal_metadata, terminal_id)
     if metadata is None:
-        raise ValueError(f"Terminal '{terminal_id}' not found")
+        raise ValueError(f"未找到终端 '{terminal_id}'")
 
     persisted_provider = metadata.get("provider")
     if persisted_provider != requested_provider:
         raise ValueError(
-            f"Provider mismatch for reused terminal '{terminal_id}': "
-            f"requested {requested_provider!r}, persisted {persisted_provider!r}"
+            f"复用终端 '{terminal_id}' 的提供方不匹配："
+            f"请求 {requested_provider!r}，持久化的是 {persisted_provider!r}"
         )
 
     if requested_engine is None:
         return
     if persisted_provider != ProviderType.KIRO_CLI.value:
-        raise ValueError("Kiro engine selection is only valid for provider 'kiro_cli'")
+        raise ValueError("只有在提供方 'kiro_cli' 上才能选择 Kiro 引擎")
 
     explicit_engine = parse_kiro_engine(requested_engine)
     assert explicit_engine is not None
@@ -117,8 +117,8 @@ async def _validate_reused_terminal(
         persisted_engine = KiroEngine.V2
     if explicit_engine != persisted_engine:
         raise ValueError(
-            f"Kiro engine mismatch for reused terminal '{terminal_id}': "
-            f"requested {explicit_engine.value!r}, persisted {persisted_engine.value!r}"
+            f"复用终端 '{terminal_id}' 的 Kiro 引擎不匹配："
+            f"请求 {explicit_engine.value!r}，持久化的是 {persisted_engine.value!r}"
         )
 
 
@@ -165,7 +165,7 @@ class StepCancelledError(Exception):
     """
 
     def __init__(self, terminal_id: Optional[str] = None) -> None:
-        super().__init__("step wait interrupted by cancellation")
+        super().__init__("步骤等待被取消操作中断")
         self.terminal_id = terminal_id
 
 
@@ -241,7 +241,7 @@ async def _wait_for_completion(
         current = await asyncio.to_thread(status_monitor.get_status, terminal_id)
         if current == TerminalStatus.ERROR:
             raise StepExecutionError(
-                f"terminal {terminal_id} reached ERROR status",
+                f"终端 {terminal_id} 进入 ERROR 状态",
                 kind="error",
                 terminal_id=terminal_id,
             )
@@ -276,12 +276,12 @@ async def _wait_for_completion(
                 await asyncio.to_thread(status_monitor.get_status, terminal_id)
             ) == TerminalStatus.ERROR:
                 raise StepExecutionError(
-                    f"terminal {terminal_id} reached ERROR status",
+                    f"终端 {terminal_id} 进入 ERROR 状态",
                     kind="error",
                     terminal_id=terminal_id,
                 )
             raise StepExecutionError(
-                f"step on terminal {terminal_id} did not complete within {timeout}s",
+                f"终端 {terminal_id} 上的步骤未在 {timeout} 秒内完成",
                 kind="timeout",
                 terminal_id=terminal_id,
             )
@@ -760,7 +760,7 @@ async def run_agent_step(
             # fail fast. We do NOT auto-delete here: leaving the terminal lets
             # the caller decide (handoff surfaces terminal_id on failure).
             raise StepExecutionError(
-                f"terminal {terminal_id} did not reach a ready status within " f"{ready_timeout}s",
+                f"终端 {terminal_id} 未在 " f"{ready_timeout} 秒内进入就绪状态",
                 kind="timeout",
                 terminal_id=terminal_id,
             )
@@ -898,7 +898,7 @@ async def run_agent_step(
         if teardown and created_here:
             await _best_effort_teardown(terminal_id, registry)
         raise StepExecutionError(
-            f"provider error ({provider_error.slug}) from {launched_provider}: "
+            f"来自 {launched_provider} 的提供方错误（{provider_error.slug}）："
             f"{provider_error.detail}",
             kind=provider_error.kind,
             terminal_id=terminal_id,

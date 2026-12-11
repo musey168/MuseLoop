@@ -890,7 +890,7 @@ class TestCreateSession:
             )
 
         assert response.status_code == 400
-        assert response.json()["detail"] == "initial_message must not be empty"
+        assert response.json()["detail"] == "initial_message 不能为空"
         mock_svc.create_session.assert_not_called()
 
     @pytest.mark.parametrize(
@@ -898,14 +898,14 @@ class TestCreateSession:
         [
             (
                 {"initial_message_orchestration_type": "send_message"},
-                "initial_message_orchestration_type requires initial_message",
+                "设置 initial_message_orchestration_type 时必须提供 initial_message",
             ),
             (
                 {
                     "initial_message": "Review the current change",
                     "initial_message_orchestration_type": "invalid",
                 },
-                "invalid initial_message_orchestration_type: 'invalid'",
+                "initial_message_orchestration_type 无效：'invalid'",
             ),
         ],
     )
@@ -1278,7 +1278,7 @@ class TestDeleteSession:
                 "errors": [
                     {
                         "terminal_id": "grok-terminal",
-                        "error": "cleanup deferred; retry delete_session",
+                        "error": "清理已推迟；请重试 delete_session",
                     }
                 ],
             }
@@ -1891,7 +1891,7 @@ class TestSendTerminalInput:
     def test_send_input_terminal_not_found(self, client):
         """POST /terminals/{id}/input returns 404 for nonexistent terminal."""
         with patch("museloop.api.main.terminal_service") as mock_svc:
-            mock_svc.dispatch_input.side_effect = ValueError("Terminal not found")
+            mock_svc.dispatch_input.side_effect = ValueError("终端不存在")
 
             response = client.post(
                 "/terminals/deadbeef/input",
@@ -1899,7 +1899,7 @@ class TestSendTerminalInput:
             )
 
         assert response.status_code == 404
-        assert "Terminal not found" in response.json()["detail"]
+        assert "终端不存在" in response.json()["detail"]
 
     def test_send_input_blocked_returns_conflict(self, client):
         """POST /terminals/{id}/input returns 409 for protected interactive prompts."""
@@ -1960,12 +1960,12 @@ class TestSendTerminalKey:
     def test_send_key_terminal_not_found(self, client):
         """POST /terminals/{id}/key returns 404 for nonexistent terminal."""
         with patch("museloop.api.main.terminal_service") as mock_svc:
-            mock_svc.send_special_key.side_effect = ValueError("Terminal not found")
+            mock_svc.send_special_key.side_effect = ValueError("终端不存在")
 
             response = client.post("/terminals/deadbeef/key", params={"key": "Enter"})
 
         assert response.status_code == 404
-        assert "Terminal not found" in response.json()["detail"]
+        assert "终端不存在" in response.json()["detail"]
 
     def test_send_key_server_error(self, client):
         """POST /terminals/{id}/key returns 500 on error."""
@@ -2027,12 +2027,12 @@ class TestGetTerminalOutput:
     def test_get_output_terminal_not_found(self, client):
         """GET /terminals/{id}/output returns 404 for nonexistent terminal."""
         with patch("museloop.api.main.terminal_service") as mock_svc:
-            mock_svc.get_output.side_effect = ValueError("Terminal not found")
+            mock_svc.get_output.side_effect = ValueError("终端不存在")
 
             response = client.get("/terminals/deadbeef/output")
 
         assert response.status_code == 404
-        assert "Terminal not found" in response.json()["detail"]
+        assert "终端不存在" in response.json()["detail"]
 
     def test_get_output_server_error(self, client):
         """GET /terminals/{id}/output returns 500 on error."""
@@ -2096,12 +2096,12 @@ class TestDeleteTerminal:
     def test_delete_terminal_not_found(self, client):
         """DELETE /terminals/{id} returns 404 for nonexistent terminal."""
         with patch("museloop.api.main.terminal_service") as mock_svc:
-            mock_svc.delete_terminal.side_effect = ValueError("Terminal not found")
+            mock_svc.delete_terminal.side_effect = ValueError("终端不存在")
 
             response = client.delete("/terminals/deadbeef")
 
         assert response.status_code == 404
-        assert "Terminal not found" in response.json()["detail"]
+        assert "终端不存在" in response.json()["detail"]
 
     def test_delete_terminal_server_error(self, client):
         """DELETE /terminals/{id} returns 500 on error."""

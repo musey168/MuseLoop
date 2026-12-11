@@ -239,12 +239,12 @@ class TestReadSessionOutputImpl:
         """An API error on the output read is surfaced as a failure."""
         with patch(
             REQUEST,
-            return_value=_response(status_code=404, json_data={"detail": "Terminal not found"}),
+            return_value=_response(status_code=404, json_data={"detail": "终端不存在"}),
         ):
             result = _read_session_output_impl("missing", None, "full", None)
 
         assert result["success"] is False
-        assert "Terminal not found" in result["message"]
+        assert "终端不存在" in result["message"]
 
     def test_reads_last_mode_end_to_end(self) -> None:
         """The last mode reaches the API and is returned in the success payload."""

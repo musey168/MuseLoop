@@ -523,7 +523,7 @@ async def test_an_agent_delete_of_a_kept_child_that_is_working_again_deletes_it(
     keep.statuses[CHILD] = TerminalStatus.PROCESSING
     outcome = keep_service.keep_finished(CHILD, reason="delete_terminal")
     assert outcome.kept is False and outcome.kept_until is None
-    assert outcome.note == "Not kept: it was still working."
+    assert outcome.note == "未保留：它仍在工作。"
     assert database.get_kept_terminal(CHILD) is None
 
 
@@ -544,7 +544,7 @@ async def test_the_route_deletes_a_kept_child_that_is_working_again(keep, monkey
         "/terminals/" + CHILD, params={"keep_if_enabled": "true"}
     )
     assert response.status_code == 200
-    assert response.json() == {"success": True, "keep_note": "Not kept: it was still working."}
+    assert response.json() == {"success": True, "keep_note": "未保留：它仍在工作。"}
     assert database.get_terminal_metadata(CHILD) is None
     assert database.get_launch_record(CHILD)["end_reason"] == "deleted"
 
@@ -557,7 +557,7 @@ def test_a_mark_whose_window_has_ended_is_never_reported(keep):
     keep.clock[0] = NOW + timedelta(minutes=10)
     outcome = keep_service.keep_finished("a0000001", reason="delete_terminal")
     assert outcome.kept is False and outcome.kept_until is None
-    assert outcome.note == "Not kept: its keep window had ended."
+    assert outcome.note == "未保留：它的保留窗口已结束。"
     assert database.get_kept_terminal("a0000001") is None
 
 

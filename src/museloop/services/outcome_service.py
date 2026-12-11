@@ -41,9 +41,9 @@ MAX_LIST_LIMIT = 200
 LEARNING_DISABLED_CODE = "museloop.learning_disabled"
 
 LEARNING_DISABLED_MESSAGE = (
-    f"[{LEARNING_DISABLED_CODE}] workflow self-learning is disabled. Set "
-    "memory.learning_enabled=true in settings.json (and keep memory.enabled=true) "
-    "to enable outcome capture."
+    f"[{LEARNING_DISABLED_CODE}] 工作流自学习已禁用。请设置"
+    "settings.json 中的 memory.learning_enabled=true（并保持 memory.enabled=true）"
+    "以启用结果采集。"
 )
 
 
@@ -113,17 +113,17 @@ class OutcomeService:
             raise LearningDisabledError(LEARNING_DISABLED_MESSAGE)
 
         if not session_name or not session_name.strip():
-            raise ValueError("session_name is required")
+            raise ValueError("必须提供 session_name")
         task_label = (task_label or "").strip()
         if not task_label:
-            raise ValueError("task_label is required")
+            raise ValueError("必须提供 task_label")
         if len(task_label) > MAX_TASK_LABEL_CHARS:
             task_label = task_label[:MAX_TASK_LABEL_CHARS]
         if score is not None:
             if isinstance(score, bool) or not isinstance(score, int):
-                raise ValueError(f"score must be an int 0-100, got {score!r}")
+                raise ValueError(f"score 必须是 0-100 的整数，当前为 {score!r}")
             if not (0 <= score <= 100):
-                raise ValueError(f"score must be between 0 and 100, got {score}")
+                raise ValueError(f"score 必须在 0 到 100 之间，当前为 {score}")
         friction_notes = (friction_notes or "").strip()
         if len(friction_notes) > MAX_NOTES_CHARS:
             friction_notes = friction_notes[:MAX_NOTES_CHARS]

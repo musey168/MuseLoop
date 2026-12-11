@@ -65,18 +65,18 @@ SCRIPT_TIER = "script"
 
 
 _IDENTITY_PREFIX = (
-    "MUSELOOP could not compute a plan identifier for this run, so there is nothing to approve. "
+    "MUSELOOP 无法为本次运行计算计划标识，因此没有可审批的内容。"
 )
 _IDENTITY_MESSAGES = {
-    "untracked_too_large": "The working directory has more than 64 MiB of untracked files that are not gitignored, which is more than MUSELOOP fingerprints. Gitignore or commit them, or run from a different working directory. Repeating the run will not help.",
-    "untracked_unsupported": "Its untracked files include an unreadable or unsupported entry (a FIFO, socket or device, or a path under a symlinked directory). Remove or gitignore it. Repeating the run will not help.",
-    "repository_unreadable": "Git could not read the repository there. It may have no commits yet, or git may refuse it (for example a safe.directory check). Make sure `git rev-parse HEAD` succeeds in that directory. Repeating the run will not help.",
-    "git_unavailable": "Git could not be run in the working directory (git is missing, or the server cannot read the directory). Repeating the run will not help.",
-    "git_timeout": "A git command there did not finish within 10 seconds. Retry once; if it fails again, run from a smaller working directory.",
-    "changed_during_snapshot": "Files changed while MUSELOOP was reading them. Retry.",
-    "internal": "This is a MUSELOOP-side failure. Retry; if it repeats, check the server log.",
-    "no_recorded_identity": "This run was started without a recorded plan identity (before approval was enforced, or on an older MUSELOOP), so it cannot be resumed while approval is enforced. Start a new run.",
-    "profiles_unreadable": "Could not read the agent profile set for this script run, so its approval cannot be bound.",
+    "untracked_too_large": "工作目录里未被 gitignore 忽略的未跟踪文件超过 64 MiB，超出 MUSELOOP 的指纹范围。请忽略或提交它们，或换个工作目录运行。重复运行不会有帮助。",
+    "untracked_unsupported": "它的未跟踪文件里包含无法读取或不支持的条目（FIFO、套接字、设备文件，或符号链接目录下的路径）。请删除或忽略它。重复运行不会有帮助。",
+    "repository_unreadable": "Git 无法读取该处的仓库。可能还没有任何提交，或 git 拒绝访问（例如 safe.directory 检查）。请确认在该目录里 `git rev-parse HEAD` 能成功。重复运行不会有帮助。",
+    "git_unavailable": "无法在工作目录里运行 Git（git 缺失，或服务端读不到该目录）。重复运行不会有帮助。",
+    "git_timeout": "那里的 git 命令 10 秒内没有完成。请重试一次；若仍失败，请换一个更小的工作目录运行。",
+    "changed_during_snapshot": "MUSELOOP 读取文件期间文件发生了变化。请重试。",
+    "internal": "这是 MUSELOOP 侧的问题。请重试；若再次出现，请查看服务器日志。",
+    "no_recorded_identity": "本次运行启动时没有记录计划标识（审批强制生效之前启动的，或来自旧版 MUSELOOP），因此在强制审批期间无法恢复。请重新开始一次运行。",
+    "profiles_unreadable": "无法读取本次脚本运行的智能体配置档集合，因此无法绑定它的审批。",
 }
 
 
@@ -216,8 +216,8 @@ def ensure_plan_approved(
     if state == approval_store.UNKNOWN:
         logger.error("workflow approval store unavailable for plan_id %s", plan_id)
         raise PlanApprovalUnavailableError(
-            f"Could not read the approval store for plan '{plan_id}'. "
-            "The run was refused. Restore database access and retry.",
+            f"无法读取计划 '{plan_id}' 的审批存储。"
+            "本次运行已被拒绝。请恢复数据库访问后重试。",
             plan_id=plan_id,
         )
 
@@ -226,9 +226,9 @@ def ensure_plan_approved(
     # digest, so logging it adds nothing sensitive.
     logger.warning("workflow approval gate: refusing unapproved plan_id %s", plan_id)
     raise PlanApprovalRequiredError(
-        f"Plan '{plan_id}' needs human approval before it can run: "
-        + f"an operator approves it with `museloop workflow approve {plan_id}`, then runs it again. "
-        + "A plan_id is computed at run start, so the first run of a new or changed plan "
-        + "is refused by design.",
+        f"计划 '{plan_id}' 需要人工审批后才能运行："
+        + f"操作员用 `museloop workflow approve {plan_id}` 批准后再运行一次。"
+        + "plan_id 在运行开始时计算，因此新计划或变更过的计划"
+        + "第一次运行按设计会被拒绝。",
         plan_id=plan_id,
     )

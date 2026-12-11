@@ -457,7 +457,7 @@ def test_a_409_from_the_write_surfaces_the_servers_detail(runner):
 
 
 def test_a_400_from_the_write_surfaces_the_servers_detail(runner):
-    detail = "workflow 'old' already uses YAML format 2; there is nothing to upgrade"
+    detail = "workflow 'old' already uses YAML format 2; 没有需要升级的内容"
     with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.get.side_effect = _route_get(previews={"old": _preview()})
         mock_req.post.return_value = _resp(400, {"detail": detail})

@@ -67,10 +67,10 @@ class TestDeleteTerminalImpl:
         )
 
     def test_a_delete_that_was_not_kept_says_why(self):
-        payload = {"success": True, "keep_note": "Not kept: it was still working."}
+        payload = {"success": True, "keep_note": "未保留：它仍在工作。"}
         with patch(f"{_ORCH}.requests.delete", return_value=_response(payload)):
             result = _delete_terminal_impl("abcd1234", check_binding=False, keep_if_enabled=True)
-        assert result["keep_note"] == "Not kept: it was still working."
+        assert result["keep_note"] == "未保留：它仍在工作。"
         assert "deleted successfully. Not kept" in result["message"]
         assert "kept" not in result
 
@@ -215,10 +215,10 @@ class TestHandoffResult:
 
     def test_museloop_agent_handoff_not_kept_says_the_teardown_then_why(self):
         result = self._cli_handoff(
-            {"success": True, "message": "deleted", "keep_note": "Not kept: it was still working."}
+            {"success": True, "message": "deleted", "keep_note": "未保留：它仍在工作。"}
         )
         assert result.message.endswith(
-            "s. Worker terminal dev-t1 was torn down. Not kept: it was still working."
+            "s. Worker terminal dev-t1 was torn down. 未保留：它仍在工作。"
         )
 
     def test_a_424_replay_keeps_nothing_and_names_the_retained_terminal(self):

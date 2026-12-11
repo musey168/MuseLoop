@@ -151,7 +151,7 @@ def _acquire_lock(lock_path: Path) -> int:
     try:
         lock_fd = os.open(str(lock_path), os.O_WRONLY | os.O_CREAT, 0o600)
     except OSError as e:
-        raise HealError(f"lock open failed: {type(e).__name__}") from e
+        raise HealError(f"打开锁失败：{type(e).__name__}") from e
     try:
         fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError as e:
@@ -161,9 +161,9 @@ def _acquire_lock(lock_path: Path) -> int:
             pass
         if e.errno in (errno.EWOULDBLOCK, errno.EAGAIN):
             raise HealConflictError(
-                "another heal is running; lock acquire failed (EWOULDBLOCK)"
+                "另一个修复正在进行；获取锁失败（EWOULDBLOCK）"
             ) from e
-        raise HealError(f"lock acquire failed: {type(e).__name__}") from e
+        raise HealError(f"获取锁失败：{type(e).__name__}") from e
     return lock_fd
 
 
@@ -504,7 +504,7 @@ async def _heal_contradiction(
     # disabled state never produces a silent mutation.
     if not _is_memory_enabled():
         raise MemoryDisabledError(
-            "memory is disabled (memory.enabled=false); refusing to heal wiki"
+            "记忆功能已禁用（memory.enabled=false），拒绝修复 wiki"
         )
     try:
         try:
@@ -782,14 +782,14 @@ async def heal(
     # the caller instead of being swallowed by a per-issue try/except.
     if not _is_memory_enabled():
         raise MemoryDisabledError(
-            "memory is disabled (memory.enabled=false); refusing to heal wiki"
+            "记忆功能已禁用（memory.enabled=false），拒绝修复 wiki"
         )
 
     from museloop.services.vault.binding import VaultBinding, resolve
 
     if isinstance(resolve(scope, scope_id), VaultBinding):
         raise VaultBoundScopeError(
-            "vault-bound scope cannot be healed; reconcile the vault instead"
+            "绑定知识库的作用域无法修复；请改为对知识库做对账"
         )
 
     if svc is None:
@@ -880,13 +880,13 @@ async def heal(
         n_applicable = sum(len(v) for v in by_type.values())
         n_planned = sum(1 for a in actions if a.status == "planned")
         summary = (
-            f"Would apply {n_planned} of {n_applicable} actionable findings"
-            f" ({total_suppressed} suppressed by caps)."
+            f"将应用 {n_applicable} 条可处理问题中的 {n_planned} 条"
+            f"（另有 {total_suppressed} 条因上限被抑制）。"
         )
         if not poison_allowed and any(
             i.issue_type == "poison_frequency" for i in issues if isinstance(i, LintIssue)
         ):
-            summary += " Poison issues gated behind --apply --aggressive."
+            summary += " 需使用 --apply --aggressive 才能处理毒化问题。"
         report = HealReport(
             scope=scope,
             scope_id=scope_id,

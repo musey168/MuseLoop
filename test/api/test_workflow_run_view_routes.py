@@ -369,7 +369,7 @@ def test_screen_500s_without_echoing_an_unexpected_failure(client, monkeypatch):
     _live_terminal(monkeypatch, _ReadOnlyBackend(error=RuntimeError("tmux listing unreadable")))
     resp = _screen(client)
     assert resp.status_code == 500
-    assert resp.json() == {"detail": "failed to capture the step's screen"}
+    assert resp.json() == {"detail": "捕获步骤屏幕失败"}
 
 
 # ---------------------------------------------------------------------------

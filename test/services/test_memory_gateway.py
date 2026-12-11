@@ -296,7 +296,7 @@ def test_remote_non_typed_error_still_raises_http_error(monkeypatch):
     [
         (404, "not_found", "memory not found: missing"),
         (409, "ambiguous_scope", "memory key is present in multiple scopes: duplicate"),
-        (422, "invalid_argument", "direction must be one of: in, out, both"),
+        (422, "invalid_argument", "direction 必须是 in、out、both 之一"),
     ],
 )
 def test_remote_related_preserves_structured_read_error(

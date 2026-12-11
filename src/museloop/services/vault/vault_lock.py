@@ -187,7 +187,7 @@ def vault_projection_lock(
     thread-bound re-entrancy and can permit overlap or self-blocking.
     """
     if not _FCNTL_AVAILABLE:
-        raise VaultProjectionUnavailableError("vault projection mutation requires fcntl.flock")
+        raise VaultProjectionUnavailableError("修改知识库投影需要 fcntl.flock")
 
     pid = os.getpid()
     if _registry_pid != pid:

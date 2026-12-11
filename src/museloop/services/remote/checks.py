@@ -122,7 +122,7 @@ def check_box(
             Check(
                 "OK" if laptop_herdr_version else "FIX",
                 "herdr",
-                laptop_herdr_version or "install herdr on the laptop",
+                laptop_herdr_version or "在笔记本上安装 herdr",
             )
         )
     profile_listing = runner.run(["aws", "configure", "list-profiles"])
@@ -176,7 +176,7 @@ def check_box(
         Check(
             "OK" if running else "FIX",
             "instance",
-            "running" if running else "instance must be running",
+            "running" if running else "instance 必须处于运行状态",
         )
     )
     ssm = runner.run(
@@ -209,7 +209,7 @@ def check_box(
         Check(
             "OK" if key_exists else "FIX",
             "ssh-key",
-            "present" if key_exists else "add an IdentityFile for the box",
+            "present" if key_exists else "为该盒子添加 IdentityFile",
         )
     )
     configured = ssh_options.get("hostname") == [box.instance_id]
@@ -217,14 +217,14 @@ def check_box(
         Check(
             "OK" if configured else "FIX",
             "ssh-config",
-            "resolves to the box instance" if configured else f"configure Host museloop-{box.name}",
+            "解析到该盒子的 instance" if configured else f"configure Host museloop-{box.name}",
         )
     )
     prerequisites = all(check.status == "OK" for check in checks)
     if not prerequisites:
         checks.extend(
             [
-                Check("SKIP", "ssh", "prerequisites need fixes"),
+                Check("SKIP", "ssh", "前置条件需要修复"),
                 Check("SKIP", "museloop-server /health", "needs SSH first"),
             ]
         )
@@ -264,7 +264,7 @@ def check_box(
             Check(
                 "OK" if matching else "FIX",
                 "herdr-version",
-                "matches laptop" if matching else "upgrade both sides to one version",
+                "matches laptop" if matching else "把两端升级到同一版本",
             )
         )
     else:
@@ -276,7 +276,7 @@ def check_box(
             Check(
                 "OK" if supported else "FIX",
                 "tmux",
-                "3.3 or later" if supported else "re-run box setup for tmux 3.3+",
+                "3.3 or later" if supported else "重新运行盒子初始化以安装 tmux 3.3+",
             )
         )
     health = runner.run(
@@ -296,7 +296,7 @@ def check_box(
         Check(
             "OK" if _ok(health) else "FIX",
             "museloop-server /health",
-            "healthy" if _ok(health) else "check museloop-server.service on the box",
+            "healthy" if _ok(health) else "在盒子上检查 museloop-server.service",
         )
     )
     return checks

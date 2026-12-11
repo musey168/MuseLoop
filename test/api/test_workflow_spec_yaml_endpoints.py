@@ -478,7 +478,7 @@ def test_tier_with_the_path_form_is_400(client, spec_dir, tier):
     resp = client.post("/workflows/validate", json={"path": str(target), "tier": tier})
 
     assert resp.status_code == 400, resp.text
-    assert resp.json()["detail"] == "tier applies only to the source form"
+    assert resp.json()["detail"] == "tier 仅适用于 source 形式"
 
 
 def test_python_source_validate_is_the_same_with_or_without_tier(client):
@@ -572,7 +572,7 @@ def test_bad_params_are_a_400_naming_each_error(client, spec_dir):
     assert resp.status_code == 400, resp.text
     detail = resp.json()["detail"]
     assert "step 'send-message-01': param name '1bad' is invalid" in detail
-    assert "step 'send-message-01': param 'acct' must be a string, not a number" in detail
+    assert "step 'send-message-01': param 'acct' 必须是字符串, not a number" in detail
     assert _entries(spec_dir) == []
 
 

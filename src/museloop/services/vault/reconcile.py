@@ -470,7 +470,7 @@ def _apply_plan(
 ) -> tuple[int, tuple[tuple[str, str, str, str], ...], tuple[_ProjectedNote, ...]]:
     """Apply an internally authorized plan created under the projection lock."""
     if plan._apply_authority is not _APPLY_PLAN_AUTHORITY:
-        raise AssertionError("only an authoritative in-lock reconciliation plan may be applied")
+        raise AssertionError("只允许应用持锁期间生成的权威对账计划")
     if rebuild:
         rebuild_prior_by_path = {
             cast(str, row.vault_relpath): row

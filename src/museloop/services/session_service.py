@@ -135,9 +135,9 @@ async def create_session(
     once every check that can refuse the request has passed.
     """
     if initial_message == "":
-        raise ValueError("initial_message must not be empty")
+        raise ValueError("initial_message 不能为空")
     if initial_message is None and initial_message_orchestration_type is not None:
-        raise ValueError("initial_message_orchestration_type requires initial_message")
+        raise ValueError("initial_message_orchestration_type 需要配合 initial_message 使用")
 
     if provider is None:
         resolved_provider = resolve_provider(agent_profile, fallback_provider="kiro_cli")
@@ -385,7 +385,7 @@ def _select_current_incarnation_rows(
             )
             if exact.outcome == TerminalCleanupOutcome.UNKNOWN:
                 raise TerminalRecordCorruptError(
-                    f"Could not verify session incarnation for {session_name!r}"
+                    f"无法校验会话 {session_name!r} 的化身"
                 )
             if exact.outcome == TerminalCleanupOutcome.STILL_PRESENT:
                 verified_ids.add(str(terminal["id"]))
@@ -396,7 +396,7 @@ def _select_current_incarnation_rows(
         }
         if len(verified_incarnations) > 1:
             raise TerminalRecordCorruptError(
-                f"Session {session_name!r} has conflicting verified incarnation ids"
+                f"会话 {session_name!r} 存在互相冲突的已校验化身 id"
             )
         verified_incarnation = next(iter(verified_incarnations), None)
         selected = [
@@ -418,7 +418,7 @@ def _select_current_incarnation_rows(
     }
     if len(active_incarnations) > 1:
         raise TerminalRecordCorruptError(
-            f"Live session rows carry conflicting incarnation ids: {sorted(active_incarnations)}"
+            f"在线会话记录携带互相冲突的化身 id：{sorted(active_incarnations)}"
         )
 
     current_incarnation = next(iter(active_incarnations), None)
@@ -447,7 +447,7 @@ def _select_current_incarnation_rows(
             )
             if exact.outcome == TerminalCleanupOutcome.UNKNOWN:
                 raise TerminalRecordCorruptError(
-                    f"Could not verify legacy failed sibling in {session_name!r}"
+                    f"无法校验 {session_name!r} 中遗留的失败同级终端"
                 )
             if exact.outcome == TerminalCleanupOutcome.STILL_PRESENT:
                 selected.append(terminal)
@@ -539,7 +539,7 @@ def get_session(session_name: str) -> Dict:
 
         if session_data is None:
             if not failures:
-                raise ValueError(f"Session '{session_name}' not found")
+                raise ValueError(f"未找到会话 '{session_name}'")
             session_data = {
                 "id": session_name,
                 "name": session_name,
@@ -681,8 +681,8 @@ def delete_session(session_name: str, registry: PluginRegistry | None = None) ->
         # anything. The API canonicalises bare names to the prefixed form
         # before calling here, so this is the guard for direct callers.
         raise ValueError(
-            f"'{session_name}' is not a MUSELOOP session name (MUSELOOP sessions start with "
-            f"'{SESSION_PREFIX}'); refusing to delete a session MUSELOOP did not create"
+            f"'{session_name}' 不是 MUSELOOP 会话名（MUSELOOP 会话以 "
+            f"'{SESSION_PREFIX}' 开头）；拒绝删除不是 MUSELOOP 创建的会话"
         )
     result: Dict = {"deleted": [], "errors": []}
     # Terminals whose row was actually dropped, with the metadata their
@@ -733,7 +733,7 @@ def delete_session(session_name: str, registry: PluginRegistry | None = None) ->
                     legacy_ids, incarnation, session_name=session_name
                 ):
                     raise TerminalRecordCorruptError(
-                        f"Could not bind teardown incarnation for {session_name!r}"
+                        f"无法为 {session_name!r} 绑定拆除时的化身"
                     )
             incarnation_ids = [t["id"] for t in terminals]
 
@@ -758,8 +758,8 @@ def delete_session(session_name: str, registry: PluginRegistry | None = None) ->
                 session_still_alive = backend.session_exists_strict(session_name)
             except Exception as e:
                 raise RuntimeError(
-                    f"could not verify tmux session '{session_name}' liveness during "
-                    f"teardown ({e}); registry left intact for reconciliation on re-run"
+                    f"拆除时无法校验 tmux 会话 '{session_name}' 的存活状态"
+                    f"（{e}）；注册表保持原样，留待重跑时对账"
                 ) from e
 
             if session_still_alive:
@@ -772,15 +772,15 @@ def delete_session(session_name: str, registry: PluginRegistry | None = None) ->
                         still_here = backend.session_exists_strict(session_name)
                     except Exception as e:
                         raise RuntimeError(
-                            f"could not verify tmux session '{session_name}' liveness "
-                            f"after kill_session ({e}); registry left intact for "
-                            "reconciliation on re-run"
+                            f"kill_session 之后无法校验 tmux 会话 '{session_name}' 的存活状态"
+                            f"（{e}）；注册表保持原样，留待"
+                            "对账"
                         ) from e
                     if still_here:
                         raise RuntimeError(
-                            f"tmux session '{session_name}' still exists after "
-                            "kill_session; registry left intact for reconciliation "
-                            "on re-run"
+                            f"kill_session 之后 tmux 会话 '{session_name}' 仍然存在；"
+                            "注册表保持原样，留待重跑时"
+                            "对账"
                         )
 
             # Step 5: tmux is provably gone — now, and only now, dismantle the
@@ -813,7 +813,7 @@ def delete_session(session_name: str, registry: PluginRegistry | None = None) ->
                     result["errors"].append(
                         {
                             "terminal_id": terminal_id,
-                            "error": "cleanup deferred; retry delete_session",
+                            "error": "清理已推迟；请重试 delete_session",
                         }
                     )
                     continue

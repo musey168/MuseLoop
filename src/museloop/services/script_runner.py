@@ -102,7 +102,7 @@ class ScriptLintError(Exception):
     """
 
     def __init__(self, findings: List[Any]) -> None:
-        super().__init__("workflow script failed lint; run rejected before execution")
+        super().__init__("工作流脚本未通过 lint；运行在执行前被拒绝")
         self.findings = findings
 
 
@@ -226,11 +226,11 @@ def require_live_script_run(run_id: Optional[str]) -> None:
         row = None
     if row is not None and row.tier == "script":
         raise OrphanedScriptRunError(
-            f"run '{run_id}' is a script-tier run with no live record on this server "
-            f"(the server restarted since it started, or it was never started here), so "
-            f"its caller binding and delegation ceiling cannot be evaluated; the step is "
-            f"refused rather than launched unbounded. Resume the run with "
-            f"`museloop workflow resume {run_id}` to rebuild it from the journal."
+            f"运行 '{run_id}' 是 script 层级运行，本服务上没有它的活动记录"
+            f"（服务启动后重启过，或它从未在本服务上启动），因此"
+            f"无法评估它的调用方绑定与委派上限；该步骤被拒绝执行，"
+            f"而不是不受限地启动。请用 "
+            f"`museloop workflow resume {run_id}` 从日志重建该运行。"
         )
 
 
@@ -267,7 +267,7 @@ class _RingBuffer:
         if self.truncated:
             return (
                 "[... output truncated: exceeded "
-                f"{self._cap} bytes; showing tail only ...]\n" + tail
+                f"{self._cap} 字节；仅显示尾部 ...]\n" + tail
             )
         return tail
 
@@ -313,8 +313,8 @@ def _scan_sentinel(stdout_text: str) -> Tuple[Optional[Any], List[str]]:
         return (
             None,
             [
-                "malformed sentinel payload: MUSELOOP_WORKFLOW_OUTPUT: line present but "
-                "not valid JSON — output recorded as null"
+                "哨兵负载格式错误：出现了 MUSELOOP_WORKFLOW_OUTPUT: 行，但"
+                "不是合法 JSON —— 输出记为 null"
             ],
         )
 
@@ -455,7 +455,7 @@ async def _await_exit_within_bound(process: asyncio.subprocess.Process, timeout:
             # elapsed. asyncio has already recorded it, so it is not a timeout.
             return
         raise TimeoutBound(
-            f"script subprocess did not exit within {timeout}s wall-clock bound"
+            f"脚本子进程未在 {timeout} 秒的墙钟时限内退出"
         ) from e
 
 
@@ -499,7 +499,7 @@ def _close_journal_terminal(run_id: str, terminal_id: str) -> bool:
                 .outcome
             )
         except Exception as exc:  # noqa: BLE001 — an unreadable identity is not proof
-            reason = f"identity check failed: {exc}"
+            reason = f"身份校验失败：{exc}"
         else:
             if outcome == TerminalCleanupOutcome.STILL_PRESENT:
                 # The lock is not reentrant, so use the teardown that takes none.
@@ -810,7 +810,7 @@ def record_step_replay(env_vars: Optional[Dict[str, str]]) -> Optional[Callable[
 # that already succeeded.
 # ---------------------------------------------------------------------------
 _ERROR_TRUNCATION_MARKER = (
-    "[... error truncated: {dropped} leading bytes dropped; showing tail ...]\n"
+    "[... 错误已截断：丢弃了前 {dropped} 字节；仅显示尾部 ...]\n"
 )
 """Prepended to a truncated ``error`` (SR-3).
 
@@ -906,8 +906,8 @@ def _output_placeholder(reason: str, byte_length: int) -> str:
             "museloop_output_dropped": reason,
             "original_bytes": byte_length,
             "detail": (
-                "the step's structured output was not persisted; see the run's "
-                "result envelope and error for what the step reported"
+                "该步骤的结构化输出未持久化；该步骤报告了什么，"
+                "请见运行的结果封装与错误"
             ),
         },
         separators=(",", ":"),
@@ -1334,7 +1334,7 @@ async def _drive_process(
             record,
             state=RunState.FAILED,
             kind="error",
-            error=f"spawn failed: {exc}",
+            error=f"进程启动失败：{exc}",
         )
     process = record.process
 
@@ -1364,7 +1364,7 @@ async def _drive_process(
             record,
             state=RunState.FAILED,
             kind="timeout",
-            error=(stderr_tail + "\n[wall-clock timeout]").strip(),
+            error=(stderr_tail + "\n[挂钟超时]").strip(),
             warnings=[f"run exceeded the {WORKFLOW_SCRIPT_TIMEOUT}s wall-clock bound"],
         )
 
@@ -1379,9 +1379,9 @@ async def _drive_process(
     except asyncio.TimeoutError:
         closed = _close_pipes(process)
         drain_warnings.append(
-            f"stdout/stderr were still open {WORKFLOW_SCRIPT_TERM_GRACE}s after the script "
-            "exited, most likely held by a process it started; output read up to then was "
-            "kept and the pipes " + ("were closed" if closed else "could not be closed")
+            f"脚本退出后 stdout/stderr 仍被占用 {WORKFLOW_SCRIPT_TERM_GRACE} 秒，"
+            "很可能是它启动的进程仍持有；已读到的输出被保留，"
+            "管道 " + ("已关闭" if closed else "无法关闭")
         )
 
     if record.cancelled or record.state == RunState.CANCELLED:
@@ -1427,7 +1427,7 @@ async def _drive_frozen(
             record,
             state=RunState.FAILED,
             kind="error",
-            error=f"could not stage the approved script source: {exc.strerror or 'unknown OS error'}",
+            error=f"无法暂存已批准的脚本源码：{exc.strerror or '未知系统错误'}",
         )
     try:
         return await _drive_process(record, path, env, working_directory=working_directory)
@@ -1560,7 +1560,7 @@ async def run_script_workflow(
     # Check and publish without yielding: cancellation must find this record
     # even while the durable INSERT is pending, and a live winner must survive.
     if run_id in run_registry or run_id in _active_drives:
-        raise KeyError(f"run_id '{run_id}' already exists")
+        raise KeyError(f"运行 id '{run_id}' 已存在")
     run_registry[run_id] = record
 
     # The durable spec_snapshot carries the frozen source (resume reads it back).
@@ -1596,7 +1596,7 @@ async def run_script_workflow(
         # Never finalize or write through the winning run's journal row.
         if run_registry.get(run_id) is record:
             del run_registry[run_id]
-        raise KeyError(f"run_id '{run_id}' already exists") from None
+        raise KeyError(f"运行 id '{run_id}' 已存在") from None
     except Exception as e:  # noqa: BLE001 — a failed admission must settle before spawn
         if guard.get("approval_required", True) or approval_gate.is_workflow_approval_required():
             # An enforced run needs the durable guard and frozen-memory state.
@@ -1608,8 +1608,8 @@ async def run_script_workflow(
                 record,
                 state=RunState.FAILED,
                 kind="error",
-                error="Could not durably record this script run; no script was started. "
-                "Repair the run journal and start a new run.",
+                error="无法持久化记录本次脚本运行，尚未启动任何脚本。"
+                "请修复运行日志后重新开始一次运行。",
             )
         logger.warning(
             "journal: script insert_run for '%s' failed (run continues): %s",
@@ -1731,13 +1731,13 @@ async def resume_script_run(
     # --- Gate 1: run absent -> 404 ---
     row = await asyncio.to_thread(workflow_journal.get_run, run_id)
     if row is None:
-        raise KeyError(f"unknown run_id '{run_id}'")
+        raise KeyError(f"未知的运行 id '{run_id}'")
 
     # --- Gate 2: liveness (b4c1) -> 409. The shared _active_drives set is the
     # single liveness truth; _is_resumable_for_tier deliberately does NOT check it.
     if run_id in _active_drives:
         raise ResumeNotAllowedError(
-            f"run '{run_id}' is currently executing; cannot resume a live run"
+            f"运行 '{run_id}' 正在执行，无法恢复一个正在运行的运行"
         )
 
     # Mark the drive live IMMEDIATELY after Gate 2 passes — before the generation
@@ -1758,19 +1758,19 @@ async def resume_script_run(
     try:
         # --- Gate 3: terminal-state / tier resumability (delegated to U3) -> 409 ---
         if not _is_resumable_for_tier(row):
-            raise ResumeNotAllowedError(f"run '{run_id}' is {row.state}; not resumable")
+            raise ResumeNotAllowedError(f"运行 '{run_id}' 处于 {row.state}，无法恢复")
 
         # --- Gate 4: corrupt snapshot -> 422 (script-tier rebuild, NOT the YAML rebuild) ---
         try:
             snapshot = json.loads(row.spec_snapshot)
             source = snapshot["source"]
             if not isinstance(source, str):
-                raise ValueError("spec_snapshot.source is not a string")
+                raise ValueError("spec_snapshot.source 不是字符串")
             working_directory = snapshot.get("working_directory")
             if working_directory is not None and not isinstance(working_directory, str):
-                raise ValueError("spec_snapshot.working_directory is not a string")
+                raise ValueError("spec_snapshot.working_directory 不是字符串")
         except (ValueError, TypeError, KeyError) as e:
-            raise ResumeCorruptError(f"run '{run_id}' snapshot is corrupt: {e}") from e
+            raise ResumeCorruptError(f"运行 '{run_id}' 的快照已损坏：{e}") from e
 
         # --- Gate 5: recovery consent is scoped to one resume -> 409 ---
         # Read BEFORE apply_decisions: that write turns a fresh decision and a stale,
@@ -1782,8 +1782,8 @@ async def resume_script_run(
                 decisions is None or journal_step.step_id not in decisions
             ):
                 raise ResumeNotAllowedError(
-                    f"run '{run_id}' step '{journal_step.step_id}' has unconsumed recovery consent; "
-                    "supply a fresh decision for this step to resume"
+                    f"运行 '{run_id}' 的步骤 '{journal_step.step_id}' 还有未消费的恢复许可；"
+                    "请先为该步骤提供一个新的决策再恢复"
                 )
 
         # --- Gate 6: plan approval -> 403 (issue #583 Bolt 2, ``approval-gate``) ---
@@ -1993,7 +1993,7 @@ async def resume_script_run(
         # Reached only after a drive returned without a typed result: exceptions, including
         # cancellation, propagate through the ``finally`` instead. Raised rather than relying
         # on an assert, which Python optimisation may remove.
-        raise RuntimeError(f"resume: run '{run_id}' drive returned no WorkflowRunResult")
+        raise RuntimeError(f"恢复：运行 '{run_id}' 的驱动未返回 WorkflowRunResult")
     return result
 
 

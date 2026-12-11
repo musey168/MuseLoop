@@ -325,16 +325,16 @@ def _failed_replay_error(
     surfaced so it can be removed (issue #943).
     """
     message = (
-        f"terminal {terminal_id!r} for idempotency_key "
-        f"{idempotency_key!r} failed to initialize: {error}"
+        f"终端 {terminal_id!r}（idempotency_key {idempotency_key!r}）"
+        f"初始化失败：{error}"
     )
     try:
         get_terminal(terminal_id)
     except ValueError:
         return IdempotentCreateFailed(message)
     return IdempotentCreateFailed(
-        f"{message}; its terminal record was retained because provider cleanup was "
-        "deferred: delete it using this terminal_id",
+        f"{message}；它的终端记录因提供方清理被延后而保留："
+        "请用这个 terminal_id 删除它",
         terminal_id=terminal_id,
     )
 
@@ -1774,9 +1774,9 @@ def _allocate_terminal_id() -> str:
             candidate,
         )
     raise RuntimeError(
-        "Could not allocate a terminal id after "
-        f"{_TERMINAL_ID_ALLOCATION_ATTEMPTS} attempts; the generator keeps returning "
-        "ids that live terminals, idempotency mappings, or inbox messages still reference"
+        "分配终端 id 失败，已尝试 "
+        f"{_TERMINAL_ID_ALLOCATION_ATTEMPTS} 次：生成器持续返回"
+        "仍被在线终端、幂等映射或收件箱消息引用的 id"
     )
 
 
@@ -1868,8 +1868,8 @@ def _helper_engine(
             caller_id,
             KiroLaunchRefusal(
                 "kiro_ephemeral_engine:v2",
-                "an ephemeral Kiro helper runs on the v3 engine only; omit the engine, or "
-                "pass v3",
+                "临时 Kiro 助手只能在 v3 引擎上运行；请省略 engine，或"
+                "传入 v3",
             ),
         )
     return resolved
@@ -1894,8 +1894,8 @@ def _helper_stage_a(
         if env_vars and kiro_launch_home.KIRO_HOME_ENV in env_vars:
             raise KiroLaunchRefusal(
                 "kiro_home_invalid:forwarded",
-                "an ephemeral Kiro helper runs from its own MUSELOOP-owned KIRO_HOME; "
-                "do not forward one in env_vars",
+                "临时 Kiro 助手使用 MUSELOOP 自己的 KIRO_HOME；"
+                "不要在 env_vars 中转发 KIRO_HOME",
             )
         sample = kiro_launch_home.kiro_home_path("0" * 8)
         if isinstance(get_backend(), HerdrBackend) and not herdr_arg_is_safe(
@@ -1903,7 +1903,7 @@ def _helper_stage_a(
         ):
             raise KiroLaunchRefusal(
                 "kiro_home_invalid:unsafe_path",
-                "the MUSELOOP home path has characters herdr cannot pass to a pane",
+                "MUSELOOP home 路径含有 herdr 无法传给窗格的字符",
             )
     except KiroLaunchRefusal as exc:
         raise _ephemeral_kiro_refusal(agent_profile, caller_id, exc) from None
@@ -2417,7 +2417,7 @@ async def _create_terminal_unguarded(
     # row, provider process), which is all its own placement-guard needs.
     _last_create_was_replay.set(False)
     if lookup_only and not idempotency_key:
-        raise ValueError("lookup_only requires an idempotency_key")
+        raise ValueError("lookup_only 需要提供 idempotency_key")
     from museloop.utils.description import normalize_description
 
     description = normalize_description(description, truncate=True)
@@ -2533,9 +2533,9 @@ async def _create_terminal_unguarded(
                     # reported as a 500 rather than being blamed on the caller
                     # as a 400/404. See TerminalRecordCorruptError.
                     raise TerminalRecordCorruptError(
-                        f"terminal {existing_terminal_id!r} is mapped by "
-                        f"idempotency_key {idempotency_key!r} but its stored row does "
-                        f"not satisfy the Terminal model: {exc}"
+                        f"终端 {existing_terminal_id!r} 由 "
+                        f"idempotency_key {idempotency_key!r} 映射，但其存储记录无法"
+                        f"满足 Terminal 模型：{exc}"
                     ) from exc
                 _last_create_was_replay.set(True)
                 return terminal
@@ -2545,7 +2545,7 @@ async def _create_terminal_unguarded(
         # so a caller whose bounded wait expired can recover the identity of
         # work that IS committed, not start new work (review on PR #773).
         raise IdempotencyKeyNotFound(
-            f"no terminal is recorded for idempotency_key {idempotency_key!r}"
+            f"没有终端记录在 idempotency_key {idempotency_key!r} 名下"
         )
 
     # Per-node terminal cap (one-agent-per-pod k8s topology; worker pods set
@@ -2559,9 +2559,9 @@ async def _create_terminal_unguarded(
         tracked_count = count_runtime_allocated_terminals()
         if tracked_count >= max_terminals:
             raise TerminalLimitError(
-                f"Terminal limit reached: this node already has {tracked_count} tracked "
-                f"terminal(s) and MUSELOOP_MAX_TERMINALS/server.max_terminals is "
-                f"{max_terminals}. Delete a terminal or target a different node."
+                f"已达到终端数量上限：本节点已有 {tracked_count} 个被追踪的"
+                f"终端，而 MUSELOOP_MAX_TERMINALS/server.max_terminals 为"
+                f"{max_terminals}。请删除一个终端，或指定别的节点。"
             )
 
     terminal_id: Optional[str] = None
@@ -2614,7 +2614,7 @@ async def _create_terminal_unguarded(
         ):
             # #1099: only the engine routes, and only a claimed ephemeral launch. Anything
             # else is a bug, refused here before any resource is allocated.
-            raise RuntimeError("a launch plan routed a launch that is not a claimed ephemeral")
+            raise RuntimeError("启动计划把一个并非已认领的临时智能体路由为启动")
         if (
             launch_plan is not None
             and launch_plan.provider is not None
@@ -2623,8 +2623,8 @@ async def _create_terminal_unguarded(
             # A routed Kiro helper would drop its planned effort and escape the sweep's
             # home retry, so it is refused before any resource or Kiro step (#1167).
             raise RuntimeError(
-                f"a launch plan routed a launch to {launch_plan.provider}, "
-                "which provider.route cannot route to yet"
+                f"启动计划把启动路由到了 {launch_plan.provider}，"
+                "provider.route 暂时还无法路由到该提供方"
             )
         # The request's provider stays the claim's identity: the fingerprint and the ephemeral
         # launch checks above used it, and the bind below compares it. Everything else that
@@ -2686,7 +2686,7 @@ async def _create_terminal_unguarded(
                     # in-session and run-step routes map a bare ValueError to 404).
                     raise KiroV3LaunchError(
                         "kiro_v3_bad_effort",
-                        f"{exc}. Fix the profile's kiroConfig.effort, or retry with engine 'v2'.",
+                        f"{exc}。请修正配置档里的 kiroConfig.effort，或改用引擎 'v2' 重试。",
                     ) from None
             requested = requested_kiro_capabilities(
                 resolved_engine,
@@ -2769,7 +2769,7 @@ async def _create_terminal_unguarded(
                 )
         else:
             if engine is not None:
-                raise ValueError("Kiro engine selection is only valid for provider 'kiro_cli'")
+                raise ValueError("只有在提供方 'kiro_cli' 上才能选择 Kiro 引擎")
             resolved_engine = None
 
         # Resolve tool policy before persistence for non-Kiro providers too.
@@ -2795,8 +2795,8 @@ async def _create_terminal_unguarded(
         bounding_id = caller_id if caller_id is not None else delegating_terminal_id
         if caller_ceiling is not None and bounding_id is not None:
             raise ValueError(
-                "caller_ceiling is only accepted without caller_id/delegating_terminal_id: "
-                "a caller with a row on this node is bounded by that row"
+                "只有在不带 caller_id/delegating_terminal_id 时才接受 caller_ceiling："
+                "在本节点有记录的调用方由该记录界定上限"
             )
         declared_ceiling = delegation.resolve_delegate_tools(
             getattr(profile, "delegateTools", None),
@@ -2809,10 +2809,10 @@ async def _create_terminal_unguarded(
             parent_row = get_terminal_metadata(bounding_id)
             if parent_row is None:
                 raise DelegationCeilingError(
-                    f"Delegation refused: caller terminal {bounding_id} has no registered "
-                    f"row on this node, so its delegation ceiling cannot be evaluated and "
-                    f"'{agent_profile}' is not launched. A remote caller must place through "
-                    f"assign/handoff with target_host, which carries its ceiling.",
+                    f"拒绝委派：调用方终端 {bounding_id} 在本节点没有注册"
+                    f"记录，因此无法评估它的委派上限，"
+                    f"'{agent_profile}' 不会被启动。远程调用方必须经由"
+                    f"带 target_host 的 assign/handoff 下发，那条路径会携带它的上限。",
                     parent_id=bounding_id,
                     child_profile=agent_profile,
                 )
@@ -2826,10 +2826,10 @@ async def _create_terminal_unguarded(
                 )
             if parent_ceiling is None:
                 raise DelegationCeilingError(
-                    f"Delegation refused: the delegation ceiling of caller terminal "
-                    f"{bounding_id} (profile '{parent_profile_name}') could not be resolved, "
-                    f"so '{agent_profile}' is not launched. Relaunch the caller so its "
-                    f"ceiling is recorded.",
+                    f"拒绝委派：调用方终端"
+                    f"{bounding_id}（配置档 '{parent_profile_name}'）的委派上限无法解析，"
+                    f"因此 '{agent_profile}' 不会被启动。请重新启动调用方，让它的"
+                    f"上限被记录下来。",
                     parent_id=bounding_id,
                     child_profile=agent_profile,
                 )
@@ -2847,10 +2847,10 @@ async def _create_terminal_unguarded(
             remote_marker = (env_vars or {}).get(CALLBACK_TERMINAL_ID_ENV)
             if remote_marker and caller_ceiling is None:
                 raise DelegationCeilingError(
-                    f"Delegation refused: a remote placement for terminal {remote_marker} "
-                    f"must carry caller_ceiling (the supervisor's recorded delegation "
-                    f"ceiling); without it '{agent_profile}' would launch unbounded. "
-                    f"Upgrade the placing node's museloop so assign/handoff send it.",
+                    f"拒绝委派：终端 {remote_marker} 的远程下发"
+                    f"必须携带 caller_ceiling（上级记录的委派"
+                    f"上限）；没有它，'{agent_profile}' 会不受限地启动。"
+                    f"请升级下发节点的 museloop，让 assign/handoff 携带该上限。",
                     parent_id=remote_marker,
                     child_profile=agent_profile,
                 )
@@ -2860,20 +2860,20 @@ async def _create_terminal_unguarded(
                     local_ceiling = delegation.ceiling_from_row(local_row)
                     if local_ceiling is None:
                         raise DelegationCeilingError(
-                            f"Delegation refused: the delegation ceiling of terminal "
-                            f"{remote_marker} (profile '{local_row.get('agent_profile')}') "
-                            f"could not be resolved, so '{agent_profile}' is not launched. "
-                            f"Relaunch it so its ceiling is recorded.",
+                            f"拒绝委派：终端"
+                            f"{remote_marker}（配置档 '{local_row.get('agent_profile')}'）的"
+                            f"委派上限无法解析，因此 '{agent_profile}' 不会被启动。"
+                            f"请重新启动该终端，让它的上限被记录下来。",
                             parent_id=remote_marker,
                             child_profile=agent_profile,
                         )
                     over = delegation.tools_exceeding(caller_ceiling, local_ceiling)
                     if over:
                         raise DelegationCeilingError(
-                            f"Delegation refused: the asserted caller_ceiling for terminal "
-                            f"{remote_marker} grants {', '.join(over)} beyond that terminal's "
-                            f"recorded ceiling [{', '.join(local_ceiling)}]; the recorded "
-                            f"ceiling is authoritative.",
+                            f"拒绝委派：为终端"
+                            f"{remote_marker} 声明的 caller_ceiling 授予了 {', '.join(over)}，超出该终端"
+                            f"记录的上限 [{', '.join(local_ceiling)}]；以记录的"
+                            f"上限为准。",
                             excess=over,
                             parent_id=remote_marker,
                             child_profile=agent_profile,
@@ -2931,11 +2931,11 @@ async def _create_terminal_unguarded(
                 # tool (#1074). Unbounded and operator launches are covered by
                 # Step 1c's agent check and the provider's header identity check.
                 raise InstalledPolicyExceedsAllowlistError(
-                    f"Delegation refused: no installed Kiro agent file with a `tools` list "
-                    f"was found for '{agent_profile}', so the policy this bounded launch "
-                    f"would run cannot be compared with the bounded allowlist "
-                    f"[{', '.join(allowed_tools)}] this terminal is allowed to run with. "
-                    f"Remedy: `museloop install {agent_profile} --provider kiro_cli`, then retry.",
+                    f"拒绝委派：未找到带 `tools` 列表的已安装 Kiro 智能体文件，"
+                    f"即 '{agent_profile}' 用的那份文件，因此这次受限启动要执行的策略"
+                    f"无法与有界允许列表"
+                    f"[{', '.join(allowed_tools)}]（本终端被允许运行的范围）做比对。"
+                    f"补救办法：执行 `museloop install {agent_profile} --provider kiro_cli`，然后重试。",
                     parent_id=bounding_id,
                     child_profile=agent_profile,
                 )
@@ -2957,14 +2957,14 @@ async def _create_terminal_unguarded(
                 ]
                 if wider:
                     raise InstalledPolicyExceedsAllowlistError(
-                        f"Delegation refused: the installed Kiro agent '{agent_profile}' "
-                        f"grants {', '.join(wider)} beyond the bounded allowlist "
-                        f"[{', '.join(allowed_tools)}] this terminal is allowed to run with; "
-                        f"Kiro enforces the installed file, so the launch would exceed the "
-                        f"creator's delegation ceiling. Remedy: reinstall the profile with "
-                        f"the narrower policy (`museloop install {agent_profile} --provider "
-                        f"kiro_cli` after setting allowedTools), or launch it without an "
-                        f"allowed_tools override.",
+                        f"拒绝委派：已安装的 Kiro 智能体 '{agent_profile}'"
+                        f"授予了 {', '.join(wider)}，超出有界允许列表"
+                        f"[{', '.join(allowed_tools)}]（本终端被允许运行的范围）；"
+                        f"Kiro 以已安装文件为准，这次启动会超出"
+                        f"创建者的委派上限。补救办法：用更窄的策略重新安装该配置档"
+                        f"（即执行 `museloop install {agent_profile} --provider"
+                        f"kiro_cli`，并先设好 allowedTools），或在不覆盖"
+                        f"allowed_tools 的情况下启动它。",
                         excess=wider,
                         parent_id=bounding_id,
                         child_profile=agent_profile,
@@ -2996,12 +2996,12 @@ async def _create_terminal_unguarded(
                 # fails closed here rather than skipping the check, mirroring
                 # the Kiro branch above.
                 raise InstalledPolicyExceedsAllowlistError(
-                    f"Delegation refused: no installed OpenCode agent file with a "
-                    f"`permission:` block was found for '{agent_profile}', so the policy "
-                    f"this bounded launch would run cannot be compared with the bounded "
-                    f"allowlist [{', '.join(allowed_tools)}] this terminal is allowed to "
-                    f"run with. Remedy: `museloop install {agent_profile} --provider "
-                    f"opencode_cli`, then retry.",
+                    f"拒绝委派：未找到带"
+                    f"`permission:` 块的已安装 OpenCode 智能体文件，即 '{agent_profile}' 用的那份，因此这次"
+                    f"受限启动要执行的策略无法与有界"
+                    f"允许列表 [{', '.join(allowed_tools)}]（本终端被允许运行的范围）做比对。"
+                    f"补救办法：执行 `museloop install {agent_profile} --provider"
+                    f"opencode_cli`，然后重试。",
                     parent_id=bounding_id,
                     child_profile=agent_profile,
                 )
@@ -3018,14 +3018,14 @@ async def _create_terminal_unguarded(
                 )
                 if wider:
                     raise InstalledPolicyExceedsAllowlistError(
-                        f"Delegation refused: the installed OpenCode agent '{agent_profile}' "
-                        f"allows {', '.join(wider)} beyond the bounded allowlist "
-                        f"[{', '.join(allowed_tools)}] this terminal is allowed to run with; "
-                        f"OpenCode enforces the installed permission block, so the launch "
-                        f"would exceed the creator's delegation ceiling. Remedy: reinstall the "
-                        f"profile with the narrower policy (`museloop install {agent_profile} "
-                        f"--provider opencode_cli` after setting allowedTools), or launch it "
-                        f"without an allowed_tools override.",
+                        f"拒绝委派：已安装的 OpenCode 智能体 '{agent_profile}'"
+                        f"允许了 {', '.join(wider)}，超出有界允许列表"
+                        f"[{', '.join(allowed_tools)}]（本终端被允许运行的范围）；"
+                        f"OpenCode 以已安装的 permission 块为准，这次启动会超出"
+                        f"创建者的委派上限。补救办法：用更窄的策略重新安装"
+                        f"该配置档（即执行 `museloop install {agent_profile}"
+                        f"--provider opencode_cli`，并先设好 allowedTools），或在"
+                        f"不覆盖 allowed_tools 的情况下启动它。",
                         excess=wider,
                         parent_id=bounding_id,
                         child_profile=agent_profile,
@@ -3347,7 +3347,7 @@ async def _create_terminal_unguarded(
                 if new_session:
                     # Prevent duplicate sessions
                     if get_backend().session_exists(session_name):
-                        raise ValueError(f"Session '{session_name}' already exists")
+                        raise ValueError(f"会话 '{session_name}' 已存在")
 
                     _clear_stale_session_state(session_name)
 
@@ -3378,7 +3378,7 @@ async def _create_terminal_unguarded(
                     # session kill (or its row would be swept while the window
                     # lives on).
                     if not get_backend().session_exists(session_name):
-                        raise ValueError(f"Session '{session_name}' not found")
+                        raise ValueError(f"未找到会话 '{session_name}'")
                     # Resolve the durable logical session generation before
                     # creating a new backend object. Old retained tombstones may
                     # share this reusable label but cannot define the current
@@ -4029,14 +4029,14 @@ def _write_deferred_sidecar(target: Path, payload: bytes) -> None:
             while written < len(payload):
                 count = os.write(fd, payload[written:])
                 if count <= 0:
-                    raise OSError("short write while persisting deferred-init sidecar")
+                    raise OSError("持久化延迟初始化伴随文件时发生短写")
                 written += count
             os.fsync(fd)
         finally:
             os.close(fd)
         os.chmod(tmp, 0o600)
         if tmp.read_bytes() != payload:
-            raise OSError("deferred-init sidecar bytes do not match the complete payload")
+            raise OSError("延迟初始化伴随文件的字节与完整负载不一致")
         os.replace(tmp, target)
         os.chmod(target, 0o600)
         _fsync_parent_directory(target)
@@ -4315,7 +4315,7 @@ def _resolve_existing_session_incarnation_locked(session_name: str) -> str:
             )
             if exact.outcome == TerminalCleanupOutcome.UNKNOWN:
                 raise TerminalRecordCorruptError(
-                    f"Could not verify legacy failed sibling in {session_name!r}"
+                    f"无法校验 {session_name!r} 中遗留的失败同级终端"
                 )
             if exact.outcome == TerminalCleanupOutcome.STILL_PRESENT:
                 active_rows.append(row)
@@ -4332,13 +4332,13 @@ def _resolve_existing_session_incarnation_locked(session_name: str) -> str:
             )
             if exact.outcome == TerminalCleanupOutcome.UNKNOWN:
                 raise TerminalRecordCorruptError(
-                    f"Could not verify session incarnation for {session_name!r}"
+                    f"无法校验会话 {session_name!r} 的化身"
                 )
             if exact.outcome == TerminalCleanupOutcome.STILL_PRESENT:
                 active_rows.append(row)
         if not active_rows:
             raise TerminalRecordCorruptError(
-                f"No terminal proves the current incarnation of session {session_name!r}"
+                f"没有终端能证明会话 {session_name!r} 当前的化身"
             )
 
     incarnation_ids = {
@@ -4348,7 +4348,7 @@ def _resolve_existing_session_incarnation_locked(session_name: str) -> str:
     }
     if len(incarnation_ids) > 1:
         raise TerminalRecordCorruptError(
-            f"Session {session_name!r} has multiple live incarnation ids: "
+            f"会话 {session_name!r} 有多个在用的化身 id："
             f"{sorted(incarnation_ids)!r}"
         )
 
@@ -4358,8 +4358,8 @@ def _resolve_existing_session_incarnation_locked(session_name: str) -> str:
         legacy_ids, incarnation_id, session_name=session_name
     ):
         raise TerminalRecordCorruptError(
-            f"Could not atomically backfill session incarnation for "
-            f"{session_name!r}: {legacy_ids!r}"
+            f"无法原子性地回填会话"
+            f"{session_name!r} 的化身：{legacy_ids!r}"
         )
     return incarnation_id
 
@@ -4488,8 +4488,8 @@ async def _record_kiro_identity_verified(terminal_id: str, provider_instance: An
     """
     if getattr(provider_instance, "identity_verified", False) is not True:
         raise KiroIdentityNotRecordedError(
-            f"Terminal {terminal_id}: kiro-cli started, but its provider did not report "
-            "a passed agent identity check, so MUSELOOP does not trust it. No task was sent."
+            f"终端 {terminal_id}：kiro-cli 已启动，但提供方没有报告通过"
+            "智能体身份校验，因此 MUSELOOP 不信任它。未发送任何任务。"
         )
     for attempt in range(1, _DEFERRED_INIT_FAILURE_PERSIST_ATTEMPTS + 1):
         try:
@@ -4506,16 +4506,16 @@ async def _record_kiro_identity_verified(terminal_id: str, provider_instance: An
             if not recorded:
                 # The query succeeded and the row is gone: a concurrent DELETE.
                 raise KiroIdentityNotRecordedError(
-                    f"Terminal {terminal_id} was deleted before its Kiro identity "
-                    "check could be recorded."
+                    f"终端 {terminal_id} 在其 Kiro 身份"
+                    "校验被记录之前就被删除了。"
                 )
             _clear_identity_check_in_flight(terminal_id)
             return
         if attempt < _DEFERRED_INIT_FAILURE_PERSIST_ATTEMPTS:
             await asyncio.sleep(0.05 * attempt)
     raise KiroIdentityNotRecordedError(
-        f"Terminal {terminal_id}: its Kiro agent identity check passed, but MUSELOOP could not "
-        "record it, so it does not trust the pane. No task was sent."
+        f"终端 {terminal_id}：Kiro 智能体身份校验已通过，但 MUSELOOP 无法"
+        "记录该结果，因此不信任该窗格。未发送任何任务。"
     )
 
 
@@ -4574,8 +4574,8 @@ async def recover_interrupted_deferred_init_external_owners() -> bool:
             terminal_id,
             kind="interrupted_init",
             message=(
-                f"Worker {terminal_id} deferred initialization was interrupted by "
-                "museloop-server restart before completion. Re-assign the task."
+                f"工作方 {terminal_id} 的延后初始化在完成前被 museloop-server 重启打断。"
+                "请重新分配任务。"
             ),
             exception_type="ServerRestart",
             registry=None,
@@ -4672,8 +4672,8 @@ async def recover_interrupted_initial_deliveries() -> bool:
         if initial_delivery_pending(terminal_id):
             continue
         message = (
-            f"Worker {terminal_id}'s initial message was accepted but museloop-server restarted "
-            "before its delivery was confirmed. Re-send the task or re-launch."
+            f"工作方 {terminal_id} 的初始消息已被接受，但 museloop-server 在确认投递之前重启了。"
+            "请重新发送任务或重新启动工作方。"
         )
         try:
             settled = await asyncio.to_thread(
@@ -5853,9 +5853,8 @@ def _schedule_deferred_init(
                             kind="provider_error_after_delivery",
                             message=provider_error_message
                             or (
-                                f"Worker {terminal_id} accepted the assigned task but the "
-                                "provider entered ERROR before producing a result. Correct "
-                                "the provider/model configuration and re-assign the task."
+                                f"工作方 {terminal_id} 已接受分配的任务，但提供方在产出结果前"
+                                "进入 ERROR 状态。请修正提供方/模型配置后重新分配任务。"
                             ),
                             registry=registry,
                             delete_on_failure=delete_on_failure,
@@ -5872,10 +5871,9 @@ def _schedule_deferred_init(
                         terminal_id,
                         kind="task_not_started",
                         message=(
-                            f"Worker {terminal_id} received the assigned task but "
-                            f"never started processing (input not accepted after "
-                            f"retries). Re-assign the task after correcting the provider "
-                            "or delivery state."
+                            f"工作方 {terminal_id} 收到了分配的任务，但始终没有开始处理"
+                            f"（重试后输入仍未被接受）。请修正提供方或投递状态后"
+                            "重新分配任务。"
                         ),
                         registry=registry,
                         delete_on_failure=delete_on_failure,
@@ -5913,15 +5911,14 @@ def _schedule_deferred_init(
             if task_dispatched:
                 kind = "provider_exited_after_dispatch"
                 detail = (
-                    f"Worker {terminal_id} provider process stopped after the task had been "
-                    f"typed once; a re-delivery was refused. The task's effect is unknown: "
-                    f"inspect the worker's output before assigning it again. {e}"
+                    f"工作方 {terminal_id} 的提供方进程在任务已被输入一次之后停止；"
+                    f"重新投递被拒绝。该任务是否生效未知：重新分配前请先查看工作方的输出。{e}"
                 )
             else:
                 kind = "provider_exited"
                 detail = (
-                    f"Worker {terminal_id} provider process exited before the task could be "
-                    f"delivered; nothing was typed into the pane. {e}"
+                    f"工作方 {terminal_id} 的提供方进程在任务投递之前退出；"
+                    f"面板里没有输入任何内容。{e}"
                 )
             logger.error("Deferred init for terminal %s: %s", terminal_id, detail)
             await _surface_deferred_init_failure(
@@ -5955,9 +5952,8 @@ def _schedule_deferred_init(
                 "failed",
                 kind="waiting_user_answer",
                 message=(
-                    f"Worker {terminal_id} is waiting on an interactive prompt; the initial "
-                    "message was not delivered. Answer the prompt (answer_user_prompt, or "
-                    "attach), then send the task again."
+                    f"工作方 {terminal_id} 正在等待交互式提问；初始消息未投递。"
+                    "请先回答该提问（answer_user_prompt 或 attach），然后重新发送任务。"
                 ),
             )
             await asyncio.to_thread(
@@ -5994,7 +5990,7 @@ def _schedule_deferred_init(
             await _surface_deferred_init_failure(
                 terminal_id,
                 kind="provider_init_error",
-                message=f"Worker {terminal_id} failed to initialize: {e}",
+                message=f"工作方 {terminal_id} 初始化失败：{e}",
                 exception_type=type(e).__name__,
                 registry=registry,
                 delete_on_failure=delete_on_failure,
@@ -6240,7 +6236,7 @@ def get_terminal(terminal_id: str) -> Dict:
     try:
         metadata = get_terminal_metadata(terminal_id)
         if not metadata:
-            raise ValueError(f"Terminal '{terminal_id}' not found")
+            raise ValueError(f"未找到终端 '{terminal_id}'")
 
         public_metadata = metadata.get("metadata")
         deferred_failure = get_deferred_init_failure(
@@ -6437,7 +6433,7 @@ def get_working_directory(terminal_id: str) -> Optional[str]:
     try:
         metadata = get_terminal_metadata(terminal_id)
         if not metadata:
-            raise ValueError(f"Terminal '{terminal_id}' not found")
+            raise ValueError(f"未找到终端 '{terminal_id}'")
 
         working_dir = get_backend().get_pane_working_directory(
             metadata["tmux_session"], metadata["tmux_window"]
@@ -6532,8 +6528,8 @@ def _refuse_if_provider_gone(terminal_id: str, provider: Any, metadata: Dict[str
     """
     if status_monitor.get_status(terminal_id) == TerminalStatus.ERROR:
         raise ProviderExitedInputBlockedError(
-            f"Terminal {terminal_id} provider is in ERROR state "
-            "(provider process may have exited). Refusing to deliver input."
+            f"终端 {terminal_id} 的提供方处于 ERROR 状态"
+            "（提供方进程可能已退出），拒绝投递输入。"
         )
     shell = _pane_back_at_shell(provider, metadata)
     if shell is not None:
@@ -6544,8 +6540,8 @@ def _refuse_if_provider_gone(terminal_id: str, provider: Any, metadata: Dict[str
             shell,
         )
         raise ProviderExitedInputBlockedError(
-            f"Terminal {terminal_id} is a bare shell ({shell}): the provider process has "
-            "exited and typed input would be executed as commands. Refusing to deliver input."
+            f"终端 {terminal_id} 只剩裸 shell（{shell}）：提供方进程已"
+            "退出，输入的字符会被当作命令执行，拒绝投递输入。"
         )
 
 
@@ -6618,7 +6614,7 @@ def dispatch_input(
     try:
         metadata = get_terminal_metadata(terminal_id)
         if not metadata:
-            raise TerminalRowMissingError(f"Terminal '{terminal_id}' not found")
+            raise TerminalRowMissingError(f"未找到终端 '{terminal_id}'")
 
         # A Kiro terminal is typed into only once its row records that its
         # identity check passed (#1074). Until then the pane may be kiro-cli's
@@ -6637,7 +6633,7 @@ def dispatch_input(
 
             if refuse_if_waiting and current_status == TerminalStatus.WAITING_USER_ANSWER:
                 raise TerminalInputBlockedError(
-                    f"Terminal {terminal_id} is waiting for a user answer.",
+                    f"终端 {terminal_id} 正在等待用户回答。",
                     reason=TerminalInputBlockedReason.WAITING_USER_ANSWER,
                 )
 
@@ -6648,8 +6644,8 @@ def dispatch_input(
             # not a prompt to leave for the operator (#1018 review).
             if current_status == TerminalStatus.ERROR:
                 raise ProviderExitedInputBlockedError(
-                    f"Terminal {terminal_id} provider is in ERROR state "
-                    "(provider process may have exited). Refusing to deliver input.",
+                    f"终端 {terminal_id} 的提供方处于 ERROR 状态"
+                    "（提供方进程可能已退出），拒绝投递输入。",
                     reason=TerminalInputBlockedReason.PROVIDER_ERROR,
                 )
 
@@ -6662,9 +6658,9 @@ def dispatch_input(
             # see ``_dialog_blocks_orchestrated_input``.
             if _dialog_blocks_orchestrated_input(provider, orchestration_type, current_status):
                 raise TerminalInputBlockedError(
-                    f"Terminal {terminal_id} is waiting for a user answer. "
-                    "Use answer_user_prompt to submit a selection or approval before "
-                    f"sending {orchestration_value} input.",
+                    f"终端 {terminal_id} 正在等待用户回答。"
+                    "在发送"
+                    f"{orchestration_value} 输入之前，请先用 answer_user_prompt 提交选择或审批。",
                     reason=TerminalInputBlockedReason.WAITING_USER_ANSWER,
                 )
 
@@ -6844,7 +6840,7 @@ def send_special_key(terminal_id: str, key: str) -> bool:
     try:
         metadata = get_terminal_metadata(terminal_id)
         if not metadata:
-            raise ValueError(f"Terminal '{terminal_id}' not found")
+            raise ValueError(f"未找到终端 '{terminal_id}'")
 
         # The same gate as dispatch_input (#1074): a special key is still typed
         # input (``/key`` accepts single characters, Space and Enter), and
@@ -6884,7 +6880,7 @@ def exit_terminal_cli(terminal_id: str) -> None:
     """
     provider = provider_manager.get_provider(terminal_id)
     if provider is None:
-        raise ValueError(f"Provider not found for terminal {terminal_id}")
+        raise ValueError(f"未找到终端 {terminal_id} 对应的提供方")
     exit_command = provider.exit_cli()
     # Some providers use tmux key sequences (e.g., "C-d" for Ctrl+D) instead of
     # text commands (e.g., "/exit"). Key sequences must be sent via
@@ -6992,7 +6988,7 @@ def get_output(terminal_id: str, mode: OutputMode = OutputMode.FULL) -> str:
     try:
         metadata = get_terminal_metadata(terminal_id)
         if not metadata:
-            raise ValueError(f"Terminal '{terminal_id}' not found")
+            raise ValueError(f"未找到终端 '{terminal_id}'")
 
         # Get output from StatusMonitor buffer (instant, no tmux call)
         full_output = status_monitor.get_buffer(terminal_id)
@@ -7007,7 +7003,7 @@ def get_output(terminal_id: str, mode: OutputMode = OutputMode.FULL) -> str:
         elif mode == OutputMode.LAST:
             provider = provider_manager.get_provider(terminal_id)
             if provider is None:
-                raise ValueError(f"Provider not found for terminal {terminal_id}")
+                raise ValueError(f"未找到终端 {terminal_id} 对应的提供方")
 
             # If the provider pins a fixed scrollback depth, honour it and skip
             # escalation — the provider knows what it needs.
@@ -7138,8 +7134,8 @@ def get_output(terminal_id: str, mode: OutputMode = OutputMode.FULL) -> str:
             # extraction failed; it does not make those raw bytes safe.
             if not getattr(provider, "allow_raw_transcript_fallback", True):
                 raise OutputExtractionError(
-                    f"{provider.__class__.__name__} could not extract a publishable "
-                    "response after exhausting capture escalation."
+                    f"{provider.__class__.__name__} 在穷尽输出捕获的升级手段后，"
+                    "仍未能提取出可发布的响应。"
                 ) from last_err
 
             # Full scrollback also failed — distinguish overflow from no response.
@@ -7237,7 +7233,7 @@ def read_output_range(terminal_id: str, offset: int, length: int) -> str:
     _validate_key_part(terminal_id, "terminal_id")
 
     if offset < 0:
-        raise ValueError(f"offset must be >= 0, got {offset}")
+        raise ValueError(f"offset 必须 >= 0，当前为 {offset}")
 
     # Clamp the read window (BR-2). A non-positive length reads nothing rather
     # than raising — the route enforces length >= 1, so this is defense in depth.

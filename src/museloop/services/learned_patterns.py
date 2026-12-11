@@ -70,7 +70,7 @@ def _validate_key(key: str) -> str:
     key = (key or "").strip()
     if not KEY_RE.match(key):
         raise LearnedPatternsError(
-            f"lesson key {key!r} must be a lowercase slug (a-z, 0-9, hyphen; max 64 chars)"
+            f"经验键 {key!r} 必须是小写短横线串（a-z、0-9、连字符；最多 64 个字符）"
         )
     return key
 
@@ -78,14 +78,14 @@ def _validate_key(key: str) -> str:
 def _validate_text(text: str) -> str:
     text = " ".join((text or "").split())  # collapse whitespace/newlines
     if not text:
-        raise LearnedPatternsError("lesson text must not be empty")
+        raise LearnedPatternsError("经验内容不能为空")
     if len(text) > MAX_LESSON_CHARS:
         raise LearnedPatternsError(
-            f"lesson text exceeds {MAX_LESSON_CHARS} chars ({len(text)}); "
-            "lessons are 1-2 sentence conclusions, not essays"
+            f"经验内容超过 {MAX_LESSON_CHARS} 个字符（当前 {len(text)}）；"
+            "经验是一两句话的结论，不是长篇论述"
         )
     if BEGIN_MARKER in text or END_MARKER in text or "<!-- lesson:" in text:
-        raise LearnedPatternsError("lesson text must not contain block markers")
+        raise LearnedPatternsError("经验内容不能包含块标记")
     return text
 
 
@@ -187,7 +187,7 @@ def apply_deltas(
     the profile is missing.
     """
     if not profile_path.is_file():
-        raise FileNotFoundError(f"profile file not found: {profile_path}")
+        raise FileNotFoundError(f"未找到配置档文件：{profile_path}")
 
     # Edit the symlink TARGET, not the link: os.replace() on the link path
     # would delete the link and orphan its managed source (review finding,

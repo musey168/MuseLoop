@@ -47,8 +47,8 @@ DEFAULT_MIN_ACCESS_COUNT = 3
 PROMOTABLE_TYPES = ("feedback", "project")
 
 PROMOTION_DISABLED_MESSAGE = (
-    "instruction promotion is disabled. Set memory.instruction_promotion_enabled=true "
-    "in settings.json (requires memory.learning_enabled=true) to enable."
+    "指令晋升已禁用。请设置 memory.instruction_promotion_enabled=true"
+    "（需要 memory.learning_enabled=true）以启用。"
 )
 
 
@@ -197,7 +197,7 @@ class PromotionService:
             # Validation surprises at apply time (e.g. text mutated between
             # plan and apply) abort the whole run — partial promotion would
             # make the report lie.
-            raise LearnedPatternsError(f"promotion aborted: {e}") from e
+            raise LearnedPatternsError(f"晋升中止：{e}") from e
 
         report.added = result.added
         report.updated = result.updated

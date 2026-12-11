@@ -731,7 +731,7 @@ async def test_missing_transport_is_logged_and_not_reported_as_closed(
         )
     assert result.state == RunState.COMPLETED
     assert result.output == {"ok": True}
-    assert any("could not be closed" in w for w in result.warnings)
+    assert any("无法关闭" in w for w in result.warnings)
     assert not any("were closed" in w for w in result.warnings)
     assert any("has no _transport" in r.getMessage() for r in caplog.records)
 
@@ -2282,8 +2282,8 @@ async def test_insert_failure_stops_enforced_script_before_spawn(
         assert result.state == RunState.FAILED
         assert result.kind == "error"
         assert result.warnings == [
-            "Could not durably record this script run; no script was started. "
-            "Repair the run journal and start a new run."
+            "无法持久化记录本次脚本运行，尚未启动任何脚本。"
+            "Repair the run journal and 请重新开始一次运行。"
         ]
         assert private_path not in result.model_dump_json()
         record = script_runner.run_registry["insert-failed"]

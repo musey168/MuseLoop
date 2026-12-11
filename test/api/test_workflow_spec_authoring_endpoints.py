@@ -173,7 +173,7 @@ def test_later_update_file_disappearance_is_a_storage_failure_not_unknown_workfl
 
     assert response.status_code == 500
     assert response.json()["detail"] == {
-        "message": "workflow storage failed; retry later or contact the server administrator."
+        "message": "工作流存储失败，请稍后重试或联系服务器管理员。"
     }
     assert str(spec_dir) not in str(response.json())
 
@@ -235,7 +235,7 @@ def test_storage_failures_are_structured_and_path_free(spec_dir, monkeypatch, op
     assert response.status_code == 500
     assert response.headers["content-type"].startswith("application/json")
     assert response.json()["detail"] == {
-        "message": "workflow storage failed; retry later or contact the server administrator."
+        "message": "工作流存储失败，请稍后重试或联系服务器管理员。"
     }
     assert str(spec_dir) not in str(response.json())
 

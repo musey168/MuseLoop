@@ -82,8 +82,8 @@ def find_repo_root(start_path: str) -> str:
     result = _run_git(["rev-parse", "--show-toplevel"], cwd=start_path)
     if result.returncode != 0:
         raise WorktreeError(
-            f"{start_path!r} is not inside a git repository -- use_worktree requires "
-            f"a real git repo ('git rev-parse --show-toplevel' failed: {result.stderr.strip()})"
+            f"{start_path!r} 不在 git 仓库内 —— use_worktree 需要"
+            f"真实的 git 仓库（'git rev-parse --show-toplevel' 失败：{result.stderr.strip()}）"
         )
     stdout: str = result.stdout
     return stdout.strip()
@@ -117,7 +117,7 @@ def create_worktree(repo_root: str, terminal_id: str) -> str:
     result = _run_git(["worktree", "add", "-b", branch, path], cwd=repo_root)
     if result.returncode != 0:
         raise WorktreeError(
-            f"'git worktree add' failed for terminal {terminal_id}: {result.stderr.strip()}"
+            f"为终端 {terminal_id} 执行 'git worktree add' 失败：{result.stderr.strip()}"
         )
     _ensure_worktree_subdir_gitignored(repo_root)
     return path
@@ -198,7 +198,7 @@ def list_worktrees(repo_root: str) -> list[dict[str, str | bool]]:
     """
     result = _run_git(["worktree", "list", "--porcelain"], cwd=repo_root)
     if result.returncode != 0:
-        raise WorktreeError(f"'git worktree list' failed: {result.stderr.strip()}")
+        raise WorktreeError(f"'git worktree list' 执行失败：{result.stderr.strip()}")
     worktrees: list[dict[str, str | bool]] = []
     current: dict[str, str | bool] = {}
     for line in result.stdout.splitlines():

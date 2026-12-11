@@ -32,21 +32,21 @@ class RemoteBox:
 
     def __post_init__(self) -> None:
         if not NAME_RE.fullmatch(self.name):
-            raise RemoteConfigError("box must match [a-z0-9-]{1,32}")
+            raise RemoteConfigError("box 必须匹配 [a-z0-9-]{1,32}")
         if not INSTANCE_RE.fullmatch(self.instance_id):
-            raise RemoteConfigError("instance id must look like i-0123456789abcdef")
+            raise RemoteConfigError("instance id 必须形如 i-0123456789abcdef")
         if not REGION_RE.fullmatch(self.region):
-            raise RemoteConfigError("region must look like us-east-1")
+            raise RemoteConfigError("region 必须形如 us-east-1")
         if not self.aws_profile:
-            raise RemoteConfigError("profile must not be empty")
+            raise RemoteConfigError("profile 不能为空")
         if any(character.isspace() or ord(character) < 32 for character in self.aws_profile):
-            raise RemoteConfigError("profile must not contain control characters or whitespace")
+            raise RemoteConfigError("profile 不能包含控制字符或空白")
         if self.mode not in {"herdr", "tmux"}:
-            raise RemoteConfigError("mode must be herdr or tmux")
+            raise RemoteConfigError("mode 必须是 herdr 或 tmux")
         if not self.user:
             object.__setattr__(self, "user", f"museloop-{self.mode}")
         elif not USER_RE.fullmatch(self.user):
-            raise RemoteConfigError("user must match [a-z_][a-z0-9_-]{0,31}")
+            raise RemoteConfigError("user 必须匹配 [a-z_][a-z0-9_-]{0,31}")
 
 
 def registry_dir() -> Path:
@@ -56,7 +56,7 @@ def registry_dir() -> Path:
 
 def path_for(name: str) -> Path:
     if not NAME_RE.fullmatch(name):
-        raise RemoteConfigError("box must match [a-z0-9-]{1,32}")
+        raise RemoteConfigError("box 必须匹配 [a-z0-9-]{1,32}")
     return registry_dir() / f"{name}.json"
 
 
@@ -98,18 +98,18 @@ def load(name: str) -> RemoteBox:
     try:
         data = json.loads(target.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
-            raise TypeError("a registration must be a JSON object")
+            raise TypeError("注册项必须是 JSON 对象")
         if any(not isinstance(value, str) for value in data.values()) or data.get("name") != name:
-            raise ValueError("registration fields must be strings and name must match filename")
+            raise ValueError("注册项字段必须是字符串，且 name 必须与文件名一致")
         data["aws_profile"] = data.pop("profile")
         return RemoteBox(**data)
     except FileNotFoundError as exc:
-        raise RemoteConfigError(f"remote box '{name}' is not registered") from exc
+        raise RemoteConfigError(f"远程盒子 '{name}' 未注册") from exc
     except (KeyError, IsADirectoryError, NotADirectoryError, TypeError, ValueError) as exc:
-        raise RemoteConfigError(f"remote box '{name}' has invalid configuration") from exc
+        raise RemoteConfigError(f"远程盒子 '{name}' 的配置无效") from exc
     except OSError as exc:
         raise RemoteConfigError(
-            f"could not load remote box '{name}': {exc.strerror or str(exc)}"
+            f"无法加载远程盒子 '{name}'：{exc.strerror or str(exc)}"
         ) from exc
 
 
@@ -131,16 +131,16 @@ def remove(name: str) -> None:
     try:
         target.unlink()
     except FileNotFoundError as exc:
-        raise RemoteConfigError(f"remote box '{name}' is not registered") from exc
+        raise RemoteConfigError(f"远程盒子 '{name}' 未注册") from exc
     except (IsADirectoryError, NotADirectoryError) as exc:
-        raise RemoteConfigError(f"remote box '{name}' has invalid configuration") from exc
+        raise RemoteConfigError(f"远程盒子 '{name}' 的配置无效") from exc
     except PermissionError as exc:
         if os.path.isdir(target):
-            raise RemoteConfigError(f"remote box '{name}' has invalid configuration") from exc
+            raise RemoteConfigError(f"远程盒子 '{name}' 的配置无效") from exc
         raise RemoteConfigError(
-            f"could not remove remote box '{name}': {exc.strerror or str(exc)}"
+            f"无法移除远程盒子 '{name}'：{exc.strerror or str(exc)}"
         ) from exc
     except OSError as exc:
         raise RemoteConfigError(
-            f"could not remove remote box '{name}': {exc.strerror or str(exc)}"
+            f"无法移除远程盒子 '{name}'：{exc.strerror or str(exc)}"
         ) from exc

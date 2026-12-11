@@ -422,7 +422,7 @@ def test_uncertain_warning_reaches_the_tool_result_word_for_word(mock_post, _unb
 
     error = (
         "May have been delivered: RuntimeError: herdr-core lost terminal.send. "
-        "Check the receiver's terminal before you send it again."
+        "重新发送之前，请先检查接收方的终端。"
     )
     body = {"success": False, "message_id": 7, "delivery": "uncertain", "error": error}
     resp = MagicMock()

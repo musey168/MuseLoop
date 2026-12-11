@@ -918,7 +918,7 @@ async def test_missing_live_profile_is_structured(runtime_store):
             "claude_code", name, session_name="museloop-session", caller_id=CALLER
         )
     assert exc.value.rule == "spec_unavailable" and exc.value.status_code == 409
-    assert exc.value.detail == "live profile unavailable; re-create the ephemeral agent"
+    assert exc.value.detail == "实时配置档不可用；请重新创建该临时智能体"
     assert audit(name)["refusals"]["spec_unavailable"]["count"] == 1
 
 

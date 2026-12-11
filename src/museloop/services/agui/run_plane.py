@@ -172,7 +172,7 @@ def _response_schema(options: List[str]) -> Dict[str, Any]:
     if "edit" in options:
         properties["editedArgs"] = {
             "type": "string",
-            "description": "edited answer text, typed into the agent's prompt in place of yes/no",
+            "description": "编辑后的回答文本，会代替 是/否 输入到智能体的提示中",
         }
     return {"type": "object", "properties": properties, "required": ["approved"]}
 
@@ -226,7 +226,7 @@ async def run_plane_stream(
     """
     if not AG_UI_AVAILABLE:
         # Should not reach here (route gates on AG_UI_AVAILABLE), but safety.
-        yield f"data: {json.dumps({'error': 'ag-ui-protocol not installed'})}\n\n"
+        yield f"data: {json.dumps({'error': '未安装 ag-ui-protocol'})}\n\n"
         return
 
     # Parse RunAgentInput from the camelCase dict.
@@ -311,8 +311,8 @@ async def run_plane_stream(
                 err = RunErrorEvent(
                     type="RUN_ERROR",
                     message=(
-                        f"Ambiguous resume payload for interrupt {interrupt_id}: "
-                        f"payload must include 'approved' (boolean) or 'editedArgs'"
+                        f"中断 {interrupt_id} 的恢复负载有歧义："
+                        f"负载必须包含 'approved'（布尔值）或 'editedArgs'"
                     ),
                 )
                 yield _emit(err)
@@ -331,7 +331,7 @@ async def run_plane_stream(
             except (KeyError, ValueError) as e:
                 err = RunErrorEvent(
                     type="RUN_ERROR",
-                    message=f"Resume failed for interrupt {interrupt_id}: {e}",
+                    message=f"恢复中断 {interrupt_id} 失败：{e}",
                 )
                 yield _emit(err)
                 finished = True
@@ -342,7 +342,7 @@ async def run_plane_stream(
                 # finishing the run as a success (P1).
                 err = RunErrorEvent(
                     type="RUN_ERROR",
-                    message=f"Delivery failed for interrupt {interrupt_id} (retryable): {e}",
+                    message=f"投递中断 {interrupt_id} 失败（可重试）：{e}",
                 )
                 yield _emit(err)
                 finished = True
@@ -644,7 +644,7 @@ def _translate_live_frame(
             return encoder.encode(evt)
 
         elif agui_type == _AGUI_RUN_ERROR:
-            message = data.get("message") or "unknown error"
+            message = data.get("message") or "未知错误"
             evt = RunErrorEvent(
                 type="RUN_ERROR",
                 message=message,

@@ -688,13 +688,13 @@ class TestSessionLifecycleTools:
         """A 404 response should return a failed SendMessageResult."""
         with patch(
             "museloop.ops_mcp_server.server.requests.request",
-            return_value=_response(status_code=404, json_data={"detail": "Terminal not found"}),
+            return_value=_response(status_code=404, json_data={"detail": "终端不存在"}),
         ):
             result = await send_session_message(terminal_id="missing", message="hello")
 
         assert result == SendMessageResult(
             success=False,
-            message="Send message to terminal 'missing' failed: Terminal not found",
+            message="Send message to terminal 'missing' failed: 终端不存在",
             terminal_id="missing",
         )
 
@@ -1069,13 +1069,13 @@ class TestTerminalMonitoringTools:
         """A 404 surfaces as a failure dict, not an exception."""
         with patch(
             "museloop.ops_mcp_server.server.requests.request",
-            return_value=_response(status_code=404, json_data={"detail": "Terminal not found"}),
+            return_value=_response(status_code=404, json_data={"detail": "终端不存在"}),
         ):
             result = await get_terminal_status(terminal_id="missing")
 
         assert result == {
             "success": False,
-            "message": "Get terminal status for 'missing' failed: Terminal not found",
+            "message": "Get terminal status for 'missing' failed: 终端不存在",
         }
 
     async def test_get_terminal_output_defaults_to_last_mode(self) -> None:

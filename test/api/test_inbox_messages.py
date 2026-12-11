@@ -239,14 +239,14 @@ class TestGetInboxMessagesEndpoint:
     def test_terminal_not_found_error(self, client):
         """Test error handling when terminal is not found."""
         with patch("museloop.api.main.get_inbox_messages") as mock_get:
-            mock_get.side_effect = ValueError("Terminal not found")
+            mock_get.side_effect = ValueError("终端不存在")
 
             response = client.get("/terminals/deadbeef/inbox/messages")
 
             assert response.status_code == 404
             data = response.json()
             assert "detail" in data
-            assert "Terminal not found" in data["detail"]
+            assert "终端不存在" in data["detail"]
 
     def test_empty_message_list(self, client):
         """Test getting messages when no messages exist."""

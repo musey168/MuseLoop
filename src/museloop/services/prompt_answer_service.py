@@ -23,9 +23,9 @@ class HermesNumberedAnswerUnavailableError(ValueError):
 
 def validate_answer(answer: str) -> Optional[str]:
     if not answer.strip():
-        return "answer must not be empty"
+        return "回答不能为空"
     if len(answer) > MAX_USER_PROMPT_ANSWER_LENGTH:
-        return f"answer must be {MAX_USER_PROMPT_ANSWER_LENGTH} characters or fewer"
+        return f"回答不能超过 {MAX_USER_PROMPT_ANSWER_LENGTH} 个字符"
     return None
 
 
@@ -110,8 +110,8 @@ def dispatch_http_prompt_chip(
         clarify, approval, yes_no, answered = _hermes_prompt_positions(output)
         if clarify >= 0 and clarify > max(approval, yes_no, answered):
             raise HermesNumberedAnswerUnavailableError(
-                "Answering numbered Hermes prompts from the phone is not available yet; "
-                "use the arrow keys and Enter, or open the live terminal."
+                "暂不支持在手机上回答 Hermes 的编号提示；"
+                "请用方向键加 Enter，或打开在线终端。"
             )
     if answer not in prompt_chip_answers(provider, output):
         raise UnsupportedPromptAnswerError("unsupported_prompt_answer")
@@ -119,7 +119,7 @@ def dispatch_http_prompt_chip(
         send_key({"y": "y", "p": "p", "n": "Escape"}[answer])
     else:
         paste_answer(answer)
-    return {"success": True, "terminal_id": terminal_id, "message": "Prompt answer delivered."}
+    return {"success": True, "terminal_id": terminal_id, "message": "提示回答已投递。"}
 
 
 def dispatch_prompt_answer(
@@ -149,7 +149,7 @@ def dispatch_prompt_answer(
                     send_key("Down")
                     sleep(0.05)
                 send_key("Enter")
-                message = f"Hermes clarify option {selected_index} selected."
+                message = f"已选择 Hermes 澄清选项 {selected_index}。"
             else:
                 for _ in range(3):
                     send_key("Down")
@@ -157,12 +157,12 @@ def dispatch_prompt_answer(
                 send_key("Enter")
                 sleep(0.2)
                 paste_answer(answer)
-                message = "Hermes clarify custom answer delivered."
+                message = "Hermes 澄清的自定义回答已投递。"
             return {"success": True, "terminal_id": terminal_id, "message": message}
 
     paste_answer(answer)
     return {
         "success": True,
         "terminal_id": terminal_id,
-        "message": "User prompt answer delivered.",
+        "message": "用户提示回答已投递。",
     }

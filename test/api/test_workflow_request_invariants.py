@@ -42,5 +42,5 @@ def test_validate_spec_path_narrowing_is_a_400_under_optimization():
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == [
         "400",
-        "supply exactly one of 'path' or 'source'",
+        "'path' 与 'source' 只能提供其中一个",
     ]

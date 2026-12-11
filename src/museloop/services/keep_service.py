@@ -214,7 +214,7 @@ def keep_finished(
         # also when it was kept earlier and has started working again.
         with _keep_lock:
             database.unmark_terminal_kept(terminal_id)
-        return KeepOutcome(kept=False, note="Not kept: it was still working.")
+        return KeepOutcome(kept=False, note="未保留：它仍在工作。")
 
     session_name = str(metadata["tmux_session"])
     cap = settings.max_per_session
@@ -228,7 +228,7 @@ def keep_finished(
                 if existing["kept_until"] > database._utcnow():
                     return KeepOutcome(kept=True, kept_until=existing["kept_until"], note=KEPT_NOTE)
                 database.unmark_terminal_kept(terminal_id)
-                return KeepOutcome(kept=False, note="Not kept: its keep window had ended.")
+                return KeepOutcome(kept=False, note="未保留：它的保留窗口已结束。")
             kept = [
                 row
                 for row in database.list_kept_terminals(session_name)
@@ -244,7 +244,7 @@ def keep_finished(
                         return KeepOutcome(
                             kept=False,
                             note=_cap_note(len(kept), cap, settings.on_cap)
-                            + " The kept agents changed during status probes; no agent was evicted.",
+                            + " 状态探测期间被保留的智能体发生了变化；没有驱逐任何智能体。",
                         )
                     probe_rounds += 1
                     # Snapshot membership AND windows. A removed/re-marked or extended
@@ -257,9 +257,9 @@ def keep_finished(
                         return KeepOutcome(
                             kept=False,
                             note=(
-                                f"Not kept: this session already keeps {len(kept)} finished agents "
-                                f"({KEEP_FINISHED_SETTING}.max_per_session={cap}) and none of them "
-                                "is idle."
+                                f"未保留：本会话已保留 {len(kept)} 个已结束的智能体"
+                                f"（{KEEP_FINISHED_SETTING}.max_per_session={cap}），且它们都"
+                                "不处于空闲状态。"
                             ),
                         )
                     evict = idle[:needed]
@@ -285,23 +285,23 @@ def keep_finished(
 
 # The rest of a kept child's report; callers put "kept until <time>" in front of it.
 KEPT_NOTE = (
-    f"Keeping finished agents is on for this machine ({KEEP_FINISHED_SETTING}): MUSELOOP tears "
-    "it down once it has been idle that long, and an operator delete still removes it at once."
+    f"本机已开启保留已结束的智能体（{KEEP_FINISHED_SETTING}）：MUSELOOP 会在它"
+    "空闲该时长后拆除它，操作员手动删除仍会立即移除。"
 )
 
 
 def _cap_note(count: int, cap: int, on_cap: str) -> str:
     return (
-        f"Not kept: this session already keeps {count} finished agents "
-        f"({KEEP_FINISHED_SETTING}.max_per_session={cap}, on_cap={on_cap})."
+        f"未保留：本会话已保留 {count} 个已结束的智能体"
+        f"（{KEEP_FINISHED_SETTING}.max_per_session={cap}，on_cap={on_cap}）。"
     )
 
 
 def _eviction_sentence(terminal_id: str, outcome: str, cap: int) -> str:
     """Say what really happened to an evicted child: never a teardown that didn't happen."""
     lead = (
-        f"To stay within {KEEP_FINISHED_SETTING}.max_per_session={cap}, the oldest kept "
-        f"agent {terminal_id} is no longer kept"
+        f"为保持在 {KEEP_FINISHED_SETTING}.max_per_session={cap} 之内，最早保留的"
+        f"智能体 {terminal_id} 不再保留"
     )
     if outcome == "torn_down":
         return f"{lead} and was torn down."
@@ -311,7 +311,7 @@ def _eviction_sentence(terminal_id: str, outcome: str, cap: int) -> str:
         return f"{lead}; it started working again, so it was left running."
     return (
         f"{lead}, but its teardown did not complete, so it was not torn down; "
-        "an operator delete is required."
+        "需要操作员手动删除。"
     )
 
 

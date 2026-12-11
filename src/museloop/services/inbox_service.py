@@ -595,7 +595,7 @@ class InboxService:
                         hand_off=hand_off,
                         report=report,
                         registry=registry,
-                        reason="the terminal refused input"
+                        reason="终端拒绝接收输入"
                         + (f" ({e.reason.value})" if e.reason else ""),
                     )
             except Exception as e:

@@ -817,11 +817,11 @@ def apply_decisions(run_id: str, decisions: Mapping[str, str]) -> Dict[str, str]
     resolved: Dict[str, Tuple[str, str]] = {}  # step_id -> (decision value, new state)
     for step_id, value in decisions.items():
         if step_id not in known:
-            raise ValueError(f"run '{run_id}' has no step '{step_id}'; no decision was applied")
+            raise ValueError(f"运行 '{run_id}' 没有步骤 '{step_id}'，未应用任何决策")
         try:
             decision = parse_decision(value)
         except ValueError as e:
-            raise ValueError(f"step '{step_id}': {e}; no decision was applied") from e
+            raise ValueError(f"步骤 '{step_id}'：{e}；未应用任何决策") from e
         resolved[step_id] = (decision.value, _DECISION_STATES[decision.value])
 
     # 3. ONE transaction. ``state`` and nothing else (BR-8).
@@ -1407,8 +1407,8 @@ def lookup_replay(run_id: str, step_id: str, call_fingerprint: str) -> Optional[
         raise ReplayDivergenceError(
             step_id=step_id,
             reason=(
-                f"call fingerprint diverged on replay for run '{run_id}' "
-                "(the script changed between runs at the same key)"
+                f"运行 '{run_id}' 重放时调用指纹发生分歧"
+                "（同一键位上两次运行之间脚本发生了变化）"
             ),
         )
     return row

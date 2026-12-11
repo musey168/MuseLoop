@@ -222,7 +222,7 @@ def _append_fallback(existing: str, new_entry: str) -> str:
 def _canonical_timestamp(value: str) -> str:
     """Validate and normalize a minute- or second-precision UTC timestamp."""
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z", value):
-        raise ValueError("newest_entry_at must be an ISO-8601 UTC timestamp")
+        raise ValueError("newest_entry_at 必须是 ISO-8601 UTC 时间戳")
     normalized = value if len(value) == 20 else value.replace("Z", ":00Z")
     datetime.strptime(normalized, "%Y-%m-%dT%H:%M:%SZ")
     return normalized
@@ -603,7 +603,7 @@ async def _default_llm_call(
 
         if proc.returncode != 0:
             raise RuntimeError(
-                f"{client.binary} exited {proc.returncode}: "
+                f"{client.binary} 已退出，退出码 {proc.returncode}："
                 f"{_sanitize_for_log(stderr_b.decode('utf-8', 'replace'))}"
             )
 
@@ -654,12 +654,12 @@ async def compile(
     started = _now_ms()
 
     if not topic_key or not isinstance(topic_key, str):
-        raise ValueError("topic_key must be a non-empty string")
+        raise ValueError("topic_key 必须是非空字符串")
 
     new_bytes = (new_entry or "").encode("utf-8")
     if len(new_bytes) > NEW_ENTRY_MAX_BYTES:
         raise ValueError(
-            f"new_entry exceeds {NEW_ENTRY_MAX_BYTES} byte cap (got {len(new_bytes)} bytes)"
+            f"new_entry 超过 {NEW_ENTRY_MAX_BYTES} 字节上限（当前 {len(new_bytes)} 字节）"
         )
 
     sanitised_new = _strip_sentinels(new_entry or "")
@@ -860,7 +860,7 @@ async def find_related(
     started = _now_ms()
 
     if not topic_key or not isinstance(topic_key, str):
-        raise ValueError("topic_key must be a non-empty string")
+        raise ValueError("topic_key 必须是非空字符串")
 
     # Build the candidate set: cap at 200, drop topic_key, drop dups, drop
     # malformed entries via a sanitiser round-trip.

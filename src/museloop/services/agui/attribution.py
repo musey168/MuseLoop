@@ -23,7 +23,7 @@ _SESSION_HASH_CHARS = 16
 def subagent_run_id_for_terminal(terminal_id: str) -> str:
     """Return the ``subagentRunId`` for one terminal: ``'terminal:' + terminal_id``."""
     if not terminal_id:
-        raise ValueError("terminal_id is required for a subagentRunId")
+        raise ValueError("带 subagentRunId 时必须提供 terminal_id")
     return f"{_TERMINAL_PREFIX}{terminal_id}"
 
 
@@ -33,6 +33,6 @@ def subagent_run_id_for_session(incarnation_id: str) -> str:
     ``'session:' + sha256(incarnation_id)[:16]``; the incarnation id itself is not exposed.
     """
     if not incarnation_id:
-        raise ValueError("incarnation_id is required for a subagentRunId")
+        raise ValueError("带 subagentRunId 时必须提供 incarnation_id")
     digest = hashlib.sha256(incarnation_id.encode("utf-8")).hexdigest()[:_SESSION_HASH_CHARS]
     return f"{_SESSION_PREFIX}{digest}"

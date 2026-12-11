@@ -100,7 +100,7 @@ def migrate_scope(
     """
     _validate_delete_options(apply, delete_source, confirm_delete_source)
     if binding.scope != scope or binding.scope_id != scope_id:
-        raise ValueError("vault binding does not match migration scope")
+        raise ValueError("知识库绑定与迁移作用域不匹配")
 
     lock = vault_projection_lock(vault) if apply else nullcontext()
     with lock:
@@ -203,7 +203,7 @@ def migrate_scope(
                         )
                     )
                     if forgotten.source_kind != "native":
-                        raise RuntimeError("migration delete-source did not target native memory")
+                        raise RuntimeError("迁移的删除源没有指向原生记忆")
                     if forgotten:
                         report.deleted_source += 1
                 except Exception as exc:  # Durable note remains observable as an item failure.
@@ -214,9 +214,9 @@ def migrate_scope(
 
 def _validate_delete_options(apply: bool, delete_source: bool, confirm_delete_source: bool) -> None:
     if delete_source and not apply:
-        raise ValueError("--delete-source requires --apply")
+        raise ValueError("--delete-source 需要同时指定 --apply")
     if delete_source and not confirm_delete_source:
-        raise ValueError("--delete-source requires --confirm-delete-source")
+        raise ValueError("--delete-source 需要同时指定 --confirm-delete-source")
 
 
 def _native_rows(
@@ -243,7 +243,7 @@ def _read_native_snapshot(
     )
     memory_base = Path(os.path.realpath(str(MEMORY_BASE_DIR)))
     if not source.is_relative_to(memory_base):
-        raise ValueError("native migration source escapes memory base")
+        raise ValueError("原生迁移源逃出了记忆根目录")
     raw = source.read_bytes()
     return _NativeSnapshot(
         relpath=source.relative_to(memory_base).as_posix(),

@@ -59,9 +59,9 @@ from museloop.utils.event import terminal_id_from_topic
 logger = logging.getLogger(__name__)
 
 _REASON_TEXT = {
-    EdgeReason.NO_CALLBACK: "did not call send_message",
+    EdgeReason.NO_CALLBACK: "没有调用 send_message",
 }
-_UNREADABLE = "(last response could not be read)"
+_UNREADABLE = "（无法读取最后一次响应）"
 _DONE_STATES = (  # subset-ok: only IDLE/COMPLETED end a turn; ERROR is handled apart
     TerminalStatus.IDLE,
     TerminalStatus.COMPLETED,
@@ -147,15 +147,15 @@ def build_delivery_failed_message(
     ``uncertain`` says the failure came while sending, so some or all of the
     text may have reached the worker.
     """
-    message = f"Your message {message_id}" if message_id is not None else "Your message"
+    message = f"您的消息 {message_id}" if message_id is not None else "您的消息"
     if uncertain:
-        outcome = f"may not have been delivered: {reason}. Some or all of it may have arrived. "
+        outcome = f"可能未投递成功：{reason}。其中一部分或全部可能已经到达。"
     else:
-        outcome = f"was not delivered: {reason}. "
+        outcome = f"未投递成功：{reason}。"
     return (
-        f"[MUSELOOP delivery failed] {message} to worker {worker_id} "
-        f"(profile {profile or 'unknown'}) {outcome}"
-        "Check the worker's terminal before you send it again."
+        f"[MUSELOOP 投递失败] {message}，接收方为工作方 {worker_id}"
+        f"（配置档 {profile or '未知'}）。{outcome}"
+        "再次发送之前，请检查工作方的终端。"
     )
 
 
@@ -168,21 +168,20 @@ def build_message_not_delivered_message(
     again could only fail, so the notice says so instead of asking for it.
     """
     if receiver_gone:
-        arrived = " Some or all of it may have arrived before it ended." if uncertain else ""
+        arrived = " 其中一部分或全部可能在它结束前已经到达。" if uncertain else ""
         return (
-            f"[MUSELOOP delivery failed] Your message {message_id} to terminal {receiver_id} "
-            f"was not delivered: {reason}. Terminal {receiver_id} no longer exists.{arrived}"
+            f"[MUSELOOP 投递失败] 您的消息 {message_id} 未投递到终端 {receiver_id}："
+            f"{reason}。终端 {receiver_id} 已不存在。{arrived}"
         )
     if uncertain:
         return (
-            f"[MUSELOOP delivery failed] Your message {message_id} to terminal {receiver_id} "
-            f"may not have been delivered: {reason}. Some or all of it may have arrived. "
-            "Check the receiver's terminal before you send it again."
+            f"[MUSELOOP 投递失败] 您的消息 {message_id} 可能未投递到终端 {receiver_id}："
+            f"{reason}。其中一部分或全部可能已经到达。"
+            "重新发送之前，请先检查接收方的终端。"
         )
     return (
-        f"[MUSELOOP delivery failed] Your message {message_id} to terminal {receiver_id} "
-        f"was not delivered: {reason}. Nothing was typed into the terminal. "
-        "Send it again when you are ready."
+        f"[MUSELOOP 投递失败] 您的消息 {message_id} 未投递到终端 {receiver_id}："
+        f"{reason}。终端里没有输入任何内容，您准备好后可以重新发送。"
     )
 
 
@@ -196,14 +195,14 @@ def build_reply_lost_message(
     caller's terminal.
     """
     outcome = (
-        f"the reply may not have been delivered ({reason}), and the worker has ended. "
-        "Some or all of it may already be above. "
+        f"回复可能未投递成功（{reason}），且该工作方已经结束。"
+        "其中一部分或全部可能已经出现在上面。"
         if uncertain
-        else f"the reply could not be delivered ({reason}), and the worker has ended. "
+        else f"回复无法投递（{reason}），且该工作方已经结束。"
     )
     return (
-        f"[MUSELOOP delivery failed] Worker {worker_id} replied, but {outcome}"
-        "Its reply, from the stored message:\n"
+        f"[MUSELOOP 投递失败] 工作方 {worker_id} 已回复，但{outcome}"
+        "它的回复（来自已保存的消息）：\n"
         "---\n"
         f"{reply if reply else _UNREADABLE}"
     )
@@ -211,9 +210,9 @@ def build_reply_lost_message(
 
 def build_task_not_delivered_message(worker_id: str, profile: Optional[str]) -> str:
     return (
-        f"[MUSELOOP delivery failed] museloop-server restarted before the task for worker {worker_id} "
-        f"(profile {profile or 'unknown'}) was delivered. Check the worker's terminal; "
-        "it may never have received the task."
+        f"[MUSELOOP 投递失败] museloop-server 在工作方 {worker_id}"
+        f"（配置档 {profile or '未知'}）的任务投递完成之前重启了。"
+        "请检查工作方的终端，它可能从未收到该任务。"
     )
 
 
@@ -750,7 +749,7 @@ def _settle_reply_mark(
         if delivered_only:
             return
         cleared = clear_reply_in_flight([message_id])
-    reason = (message.last_error if message else None) or "the reply was not delivered"
+    reason = (message.last_error if message else None) or "回复未投递成功"
     for edge in cleared:
         # The kind of failure is not recorded with the message, so assume the
         # text may have arrived rather than tell the caller it did not.

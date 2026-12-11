@@ -63,17 +63,17 @@ _SCOPE_ID_RE = re.compile(r"^[a-zA-Z0-9._-]{1,128}$")
 def _validate_relative_posix_path(value: str, *, key: str, charset: bool) -> str:
     """Reject malformed configured paths without changing user input."""
     if not isinstance(value, str) or not value:
-        raise ValueError(f"{key} must be a non-empty relative POSIX path")
+        raise ValueError(f"{key} 必须是非空的相对 POSIX 路径")
     if "\x00" in value:
-        raise ValueError(f"{key} must not contain a NUL byte")
+        raise ValueError(f"{key} 不能包含 NUL 字节")
     if "\\" in value or value.startswith("/") or value.endswith("/"):
-        raise ValueError(f"{key} must be a relative POSIX path without a trailing separator")
+        raise ValueError(f"{key} 必须是不带尾部分隔符的相对 POSIX 路径")
 
     segments = value.split("/")
     if any(not segment for segment in segments):
-        raise ValueError(f"{key} must not contain empty path segments")
+        raise ValueError(f"{key} 不能包含空的路径段")
     if any(segment in (".", "..") for segment in segments):
-        raise ValueError(f"{key} must not contain '.' or '..' path segments")
+        raise ValueError(f"{key} 不能包含 '.' 或 '..' 路径段")
     if charset:
         for segment in segments:
             validate_path_component(segment, description=key)
@@ -166,19 +166,19 @@ class FolderMapping(BaseModel):
         if value is None:
             return value
         if not _SCOPE_ID_RE.fullmatch(value) or set(value) == {"."}:
-            raise ValueError("scope_id must match ^[a-zA-Z0-9._-]{1,128}$ and not be only dots")
+            raise ValueError("scope_id 必须匹配 ^[a-zA-Z0-9._-]{1,128}$，且不能全为点")
         return value
 
     @model_validator(mode="after")
     def validate_cross_field_rules(self) -> "FolderMapping":
         if self.scope == "global" and self.scope_id is not None:
-            raise ValueError("scope_id is forbidden for global scope")
+            raise ValueError("全局作用域不允许指定 scope_id")
         if self.scope in ("project", "agent") and self.scope_id is None:
-            raise ValueError(f"scope_id is required for {self.scope} scope")
+            raise ValueError(f"{self.scope} 作用域必须提供 scope_id")
         if self.inject and not self.index:
-            raise ValueError("inject=true requires index=true")
+            raise ValueError("inject=true 需要 index=true")
         if self.writable and not self.index:
-            raise ValueError("writable=true requires index=true")
+            raise ValueError("writable=true 需要 index=true")
         return self
 
 
@@ -200,7 +200,7 @@ class VaultSpec(BaseModel):
     @classmethod
     def validate_id(cls, value: str) -> str:
         if not _VAULT_ID_RE.fullmatch(value):
-            raise ValueError("id must match ^[a-z0-9][a-z0-9-]{0,31}$")
+            raise ValueError("id 必须匹配 ^[a-z0-9][a-z0-9-]{0,31}$")
         return value
 
     @field_validator("root")
@@ -218,14 +218,14 @@ class VaultSpec(BaseModel):
     def validate_exclude(cls, value: list[str]) -> list[str]:
         for pattern in value:
             if not isinstance(pattern, str) or not pattern:
-                raise ValueError("exclude patterns must be non-empty strings")
+                raise ValueError("exclude 模式必须是非空字符串")
             if (
                 pattern.startswith("/")
                 or "\\" in pattern
                 or any(segment in (".", "..") for segment in pattern.split("/"))
             ):
                 raise ValueError(
-                    "exclude patterns must be relative and not contain '.' or '..' path segments"
+                    "exclude 模式必须是相对路径，且不能包含 '.' 或 '..' 路径段"
                 )
         return value
 
@@ -248,20 +248,20 @@ class VaultSpec(BaseModel):
     def validate_vault_rules(self) -> "VaultSpec":
         root = self.root
         if root == str(Path.home().resolve()):
-            raise ValueError("root must not be the user's home directory")
+            raise ValueError("root 不能是用户的主目录")
         for name, protected in (
             ("MEMORY_BASE_DIR", str(MEMORY_BASE_DIR.resolve())),
             ("MUSELOOP_HOME_DIR", str(MUSELOOP_HOME_DIR.resolve())),
             ("graph export root", str(graph_export_root().expanduser().resolve())),
         ):
             if _paths_overlap(root, protected):
-                raise ValueError(f"root must not overlap {name}")
+                raise ValueError(f"root 不能与 {name} 重叠")
 
         folders = [mapping.folder for mapping in self.mappings]
         for index, folder in enumerate(folders):
             for other in folders[index + 1 :]:
                 if _is_path_prefix(folder, other) or _is_path_prefix(other, folder):
-                    raise ValueError("mappings[].folder values must not overlap")
+                    raise ValueError("mappings[].folder 的取值之间不能重叠")
 
         containing = [
             mapping
@@ -270,19 +270,19 @@ class VaultSpec(BaseModel):
         ]
         writable = [mapping for mapping in self.mappings if mapping.writable]
         if len(containing) != 1 or not containing[0].writable:
-            raise ValueError("managed_folder must lie inside exactly one writable mapping")
+            raise ValueError("managed_folder 必须完全位于一个可写映射之内")
         if len(writable) != 1:
-            raise ValueError("only the managed_folder mapping may be writable")
+            raise ValueError("只有 managed_folder 对应的映射可以可写")
 
         bindings = [mapping_identity(mapping) for mapping in self.mappings]
         if len(bindings) != len(set(bindings)):
-            raise ValueError("mappings must not resolve to the same (scope, scope_id)")
+            raise ValueError("多个映射不能解析到同一 (scope, scope_id)")
         return self
 
 
 def _validate_bounded_int(value: int, key: str, maximum: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not 0 < value <= maximum:
-        raise ValueError(f"{key} must be a positive integer no greater than {maximum}")
+        raise ValueError(f"{key} 必须是不大于 {maximum} 的正整数")
     return value
 
 
@@ -304,9 +304,9 @@ class VaultConfig(BaseModel):
     @model_validator(mode="after")
     def validate_config_rules(self) -> "VaultConfig":
         if self.enabled and not self.vaults:
-            raise ValueError("enabled=true requires at least one vault")
+            raise ValueError("enabled=true 需要至少一个知识库")
         if len(self.vaults) > 1:
-            raise ValueError("vaults supports only one vault in release one")
+            raise ValueError("第一版只支持一个知识库")
 
         # ``secret_gate: "warn"`` with ``inject: true`` used to be a config-load
         # warning (ADR-007 rule 20). Since #644 every model-bound vault read is

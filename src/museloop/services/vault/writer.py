@@ -106,15 +106,15 @@ def write_managed_note(
     ignored. ``refresh`` runs after the durable publish and note-flock release.
     """
     if vault.id != binding.vault_id:
-        raise ValueError("vault binding does not belong to the requested vault")
+        raise ValueError("知识库绑定不属于所请求的知识库")
     if not binding.writable:
-        raise ValueError(f"vault mapping {binding.mapping.folder!r} is not writable")
+        raise ValueError(f"知识库映射 {binding.mapping.folder!r} 不可写")
     if mode not in {"replace", "append"}:
-        raise ValueError(f"unsupported vault write mode: {mode!r}")
+        raise ValueError(f"不支持的知识库写入模式：{mode!r}")
     if mode == "replace" and (body is None or entry is not None):
-        raise ValueError("replace mode requires body and does not accept entry")
+        raise ValueError("replace 模式需要 body，且不接受 entry")
     if mode == "append" and (body is not None or entry is None):
-        raise ValueError("append mode requires entry and does not accept body")
+        raise ValueError("append 模式需要 entry，且不接受 body")
     seeded_frontmatter = _validated_seed_frontmatter(frontmatter)
 
     with vault_projection_lock(vault):
@@ -125,7 +125,7 @@ def write_managed_note(
             symlink = _first_symlink_component(Path(managed_base), Path(root_real))
             if symlink is not None:
                 raise VaultWriteBoundaryError(
-                    f"vault managed_folder contains a symlinked component: {str(symlink)!r}"
+                    f"知识库 managed_folder 含有符号链接的路径组件：{str(symlink)!r}"
                 )
             managed_fd = _open_managed_dir_fd(root_real, managed_folder)
             try:
@@ -203,7 +203,7 @@ def _managed_target(vault: VaultSpec, key: str) -> tuple[str, str, str, str, str
     # replace the descriptor/O_NOFOLLOW TOCTOU controls below; realpath or
     # safe_join would consult mutable filesystem state and change path semantics.
     if not candidate.startswith(managed_base + os.sep):
-        raise ValueError("vault note target must stay within the managed folder")
+        raise ValueError("知识库笔记的目标必须留在 managed_folder 内")
     target_name = os.path.basename(candidate)
     return root_real, managed_folder, managed_base, target_name, candidate
 
@@ -219,7 +219,7 @@ def _open_managed_dir_fd(root_real: str, managed_folder: str) -> int:
             except OSError as exc:
                 if exc.errno in {errno.ELOOP, errno.ENOTDIR}:
                     raise VaultWriteBoundaryError(
-                        "vault managed_folder contains a symlinked or non-directory component"
+                        "知识库 managed_folder 含有符号链接或非目录的路径组件"
                     ) from exc
                 raise
             os.close(current_fd)
@@ -244,13 +244,13 @@ def _read_contained_text(managed_fd: int, target_name: str, target: str) -> str:
     except OSError as exc:
         if exc.errno in {errno.ELOOP, errno.ENOTDIR}:
             raise VaultWriteBoundaryError(
-                f"vault write target is a symlink or invalid entry: {target!r}"
+                f"知识库写入目标是符号链接或无效条目：{target!r}"
             ) from exc
         raise
     try:
         metadata = os.fstat(fd)
         if not stat.S_ISREG(metadata.st_mode):
-            raise VaultWriteBoundaryError(f"vault write target is not a regular file: {target!r}")
+            raise VaultWriteBoundaryError(f"知识库写入目标不是普通文件：{target!r}")
         with os.fdopen(fd, "r", encoding="utf-8", newline="", closefd=False) as handle:
             return handle.read()
     finally:
@@ -264,12 +264,12 @@ def _check_expected_hash(
     if expected_content_sha256 is None:
         if existing:
             raise VaultWriteConflictError(
-                f"vault note changed at {target!r}; run `museloop memory vault reconcile --apply` before writing"
+                f"知识库笔记在 {target!r} 处发生了变化；写入前请先执行 `museloop memory vault reconcile --apply`"
             )
         return
     if actual != expected_content_sha256:
         raise VaultWriteConflictError(
-            f"vault note changed at {target!r}; run `museloop memory vault reconcile --apply` before writing"
+            f"知识库笔记在 {target!r} 处发生了变化；写入前请先执行 `museloop memory vault reconcile --apply`"
         )
 
 
@@ -287,7 +287,7 @@ def _existing_frontmatter_boundary(target: str, existing: str):
 
 def _conflict(target: str) -> VaultWriteConflictError:
     return VaultWriteConflictError(
-        f"vault note changed at {target!r}; run `museloop memory vault reconcile --apply` before writing"
+        f"知识库笔记在 {target!r} 处发生了变化；写入前请先执行 `museloop memory vault reconcile --apply`"
     )
 
 
@@ -361,7 +361,7 @@ def _validated_seed_frontmatter(
         return {}
     unsupported = sorted(set(frontmatter) - {"tags", "created"})
     if unsupported:
-        raise ValueError(f"unsupported top-level frontmatter key: {unsupported[0]!r}")
+        raise ValueError(f"不支持的顶层 frontmatter 键：{unsupported[0]!r}")
     return dict(frontmatter)
 
 
@@ -437,7 +437,7 @@ def _check_secret_gate(body: str, rendered_museloop: str, binding: VaultBinding)
         record_secret_gate_write_refusal(binding.vault_id)
         logger.warning("vault_write_secret_rejected pattern=%s", matched_pattern_name)
         raise VaultSecretWriteError(
-            f"vault write rejected: note matched credential pattern {matched_pattern_name!r}"
+            f"知识库写入被拒绝：笔记匹配到凭据模式 {matched_pattern_name!r}"
         )
     logger.warning("vault_write_secret_warn pattern=%s", matched_pattern_name)
 
@@ -445,14 +445,14 @@ def _check_secret_gate(body: str, rendered_museloop: str, binding: VaultBinding)
 def _check_indexable(rendered: str, vault: VaultSpec) -> None:
     """Reject bytes that reconciliation would quarantine or skip."""
     if "\x00" in rendered:
-        raise ValueError("vault write contains NUL byte")
+        raise ValueError("知识库写入内容含 NUL 字节")
     if len(rendered.encode("utf-8")) > vault.max_note_bytes:
-        raise ValueError("vault write exceeds max_note_bytes")
+        raise ValueError("知识库写入超过 max_note_bytes")
     try:
         split_frontmatter(rendered, vault.max_frontmatter_bytes)
     except ValueError as exc:
         if str(exc) == "frontmatter_too_large":
-            raise ValueError("vault write exceeds max_frontmatter_bytes") from exc
+            raise ValueError("知识库写入超过 max_frontmatter_bytes") from exc
         raise
 
 
@@ -473,7 +473,7 @@ def _target_mode(managed_fd: int, target_name: str) -> Optional[int]:
     except FileNotFoundError:
         return None
     if not stat.S_ISREG(metadata.st_mode):
-        raise VaultWriteBoundaryError("vault write target is not a regular file")
+        raise VaultWriteBoundaryError("知识库写入目标不是普通文件")
     return stat.S_IMODE(metadata.st_mode)
 
 
@@ -502,7 +502,7 @@ def _publish_managed_note(
         except FileExistsError:
             continue
     if fd < 0:
-        raise FileExistsError("unable to reserve a unique managed-note temp entry")
+        raise FileExistsError("无法占用唯一的托管笔记临时条目")
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
             fd = -1

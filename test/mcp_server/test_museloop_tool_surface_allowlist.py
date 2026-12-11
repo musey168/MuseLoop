@@ -199,7 +199,7 @@ class TestPolicyIsNotDuplicated:
             with patch.object(server, "_get_terminal_context_from_env", return_value=None):
                 with pytest.raises(Exception) as excinfo:
                     _call(mcp, "memory_store")
-        assert "could not be resolved" in str(excinfo.value)
+        assert "无法解析" in str(excinfo.value)
 
     def test_lookup_failure_fails_closed(self):
         mcp = _server(["memory_store"])
