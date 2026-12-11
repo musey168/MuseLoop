@@ -240,7 +240,7 @@ func (s *Store) ListIssues(ctx context.Context, f IssueFilter) ([]Issue, error) 
 }
 
 // GetIssue 取工单详情；认领人 / 尝试次数 / 运行次数 / 成本从 leases / runs / costs 聚合。
-// 这三张表由后续票（#68 / #91 / #89）建；建表前缺失则相应字段留空/计 0，建表后自动生效。
+// leases 由 #68 建；runs / costs 由后续票 #91 / #89 建。缺失则相应字段留空/计 0，建表后自动生效。
 func (s *Store) GetIssue(ctx context.Context, id string) (IssueDetail, error) {
 	row := s.db.QueryRowContext(ctx, "SELECT "+issueColumns+" FROM issues WHERE id = ?", id)
 	iss, err := scanIssue(row)
