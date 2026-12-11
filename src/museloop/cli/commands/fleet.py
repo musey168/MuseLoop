@@ -1,4 +1,4 @@
-"""Fleet commands for CLI Agent Orchestrator.
+"""Fleet commands for museloop.
 
 `museloop fleet` is the fleet-wide view of what `museloop worker` shows one row of. Both
 speak to a broker over HTTP and neither knows what Kubernetes is; see

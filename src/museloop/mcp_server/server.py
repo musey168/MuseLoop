@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator MCP Server implementation."""
+"""museloop MCP Server implementation."""
 
 import asyncio
 import logging
@@ -85,9 +85,9 @@ ENABLE_WORKING_DIRECTORY = os.getenv("MUSELOOP_ENABLE_WORKING_DIRECTORY", "false
 mcp = FastMCP(
     "museloop-mcp-server",
     instructions="""
-    # CLI Agent Orchestrator MCP Server
+    # museloop MCP Server
 
-    This server provides tools to facilitate terminal delegation within CLI Agent Orchestrator sessions.
+    This server provides tools to facilitate terminal delegation within museloop sessions.
 
     ## Best Practices
 

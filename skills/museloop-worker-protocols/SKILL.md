@@ -5,7 +5,7 @@ description: Follow the worker-side callback and completion rules for assigned a
 
 # MUSELOOP Worker Protocols
 
-Use this skill when acting as a worker agent inside CLI Agent Orchestrator.
+Use this skill when acting as a worker agent inside museloop.
 
 This skill explains how workers should interpret assigned versus handed-off work, when to call `send_message`, and how to report results back cleanly.
 

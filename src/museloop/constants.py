@@ -1,4 +1,4 @@
-"""Constants for CLI Agent Orchestrator (MUSELOOP) application.
+"""Constants for the museloop application.
 
 This module defines all configuration constants used throughout the MUSELOOP application,
 including directory paths, server settings, and provider configurations.

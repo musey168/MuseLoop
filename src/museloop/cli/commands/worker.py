@@ -1,4 +1,4 @@
-"""Worker commands for CLI Agent Orchestrator.
+"""Worker commands for museloop.
 
 `museloop worker` is `museloop session` for an agent that is not on this machine. The verbs
 line up on purpose — list, status, send, sessions — because the thing at the other

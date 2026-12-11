@@ -16,12 +16,12 @@ FOOTER = (
 AGENT_GUIDE = """\
 ---
 name: museloop
-description: Operate CLI Agent Orchestrator (MUSELOOP) from outside it. Start agent sessions, delegate a task to a worker agent, check status and output, and shut down. Use when the user asks to use MUSELOOP or the museloop CLI.
+description: Operate museloop from outside it. Start agent sessions, delegate a task to a worker agent, check status and output, and shut down. Use when the user asks to use MUSELOOP or the museloop CLI.
 ---
 
 # MUSELOOP
 
-MUSELOOP (CLI Agent Orchestrator) runs coding-agent CLIs (Kiro, Claude Code, Codex,
+museloop runs coding-agent CLIs (Kiro, Claude Code, Codex,
 and others) as terminals inside tmux (or herdr, when `museloop config get terminal.backend` says
 `herdr`), behind a local HTTP server, `museloop-server`. Agents in a session
 delegate work to each other. You drive it with the `museloop` CLI.

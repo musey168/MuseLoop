@@ -459,7 +459,7 @@ class GrokCliProvider(BaseProvider):
         raise ProviderError(f"Unsupported MCP server configuration: {type(server).__name__}")
 
     def _render_mcp_config(self, mcp_servers: Optional[dict[str, Any]]) -> str:
-        lines = ["# Managed by CLI Agent Orchestrator. Do not edit."]
+        lines = ["# Managed by museloop. Do not edit."]
         for name, raw_server in (mcp_servers or {}).items():
             config = self._server_dict(raw_server)
             if "command" in config:

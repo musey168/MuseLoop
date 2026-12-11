@@ -1,4 +1,4 @@
-"""Schedule commands for CLI Agent Orchestrator (scheduled agent flows)."""
+"""Schedule commands for museloop (scheduled agent flows)."""
 
 import asyncio
 

@@ -1,6 +1,6 @@
 ---
 name: museloop-contributing
-description: Contribute changes to the MUSELOOP (CLI Agent Orchestrator) codebase — the local
+description: Contribute changes to the MUSELOOP codebase — the local
   dev loop, the CI gate map, and the pre-PR checklist. Use when the user says "open a PR",
   "why did CI fail", "run the checks before I push", "the mypy/Code Quality job is red",
   "add a test and verify coverage", "bump a dependency", "the uv.lock diff is noisy",

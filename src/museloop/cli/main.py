@@ -1,4 +1,4 @@
-"""Main CLI entry point for CLI Agent Orchestrator.
+"""Main CLI entry point for museloop.
 
 Commands load lazily: ``museloop --help`` reads only the static ``_COMMANDS`` table,
 so it imports no application code and touches no files. A command's module is
@@ -35,7 +35,7 @@ _COMMANDS: tuple[tuple[str, str, str, str, bool], ...] = (
     ("fleet", _PKG + "fleet", "fleet", "Inspect and tear down a MUSELOOP fleet's workers.", False),
     ("flow", _PKG + "schedule", "flow", "[Deprecated] Alias for 'museloop schedule'.", True),
     ("info", _PKG + "info", "info", "Display information about the current session.", False),
-    ("init", _PKG + "init", "init", "Initialize CLI Agent Orchestrator database.", False),
+    ("init", _PKG + "init", "init", "Initialize museloop database.", False),
     (
         "install",
         _PKG + "install",
@@ -142,7 +142,7 @@ def _print_agent_guide(ctx: click.Context, _param: click.Parameter, value: bool)
     help="Print the guide for AI agents (a SKILL.md) and exit.",
 )
 def cli() -> None:
-    """CLI Agent Orchestrator."""
+    """museloop."""
 
 
 if __name__ == "__main__":

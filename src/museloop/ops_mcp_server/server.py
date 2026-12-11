@@ -41,7 +41,7 @@ mcp = FastMCP(
     instructions="""
     # MUSELOOP Operations MCP Server
 
-    Manage CLI Agent Orchestrator profiles and sessions from outside a MUSELOOP session.
+    Manage museloop profiles and sessions from outside a MUSELOOP session.
     Requires the MUSELOOP API server running at localhost:9889.
 
     ## Typical Workflow

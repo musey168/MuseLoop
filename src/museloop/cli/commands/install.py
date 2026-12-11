@@ -1,4 +1,4 @@
-"""Install command for CLI Agent Orchestrator."""
+"""Install command for museloop."""
 
 import re
 from pathlib import Path

@@ -1,4 +1,4 @@
-"""Update command for CLI Agent Orchestrator (issue #26)."""
+"""Update command for museloop (issue #26)."""
 
 import re
 import shlex

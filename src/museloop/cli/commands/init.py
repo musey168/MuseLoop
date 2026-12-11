@@ -1,4 +1,4 @@
-"""Init command for CLI Agent Orchestrator CLI."""
+"""Init command for museloop CLI."""
 
 import errno
 import filecmp
@@ -236,7 +236,7 @@ def seed_default_skills() -> int:
 
 @click.command()
 def init():
-    """Initialize CLI Agent Orchestrator database."""
+    """Initialize museloop database."""
     try:
         init_db()
         repair_report = reconcile_memory_startup()
@@ -244,7 +244,7 @@ def init():
         if repair_report is not None:
             click.echo(repair_report.summary_text())
         click.echo(
-            f"CLI Agent Orchestrator initialized successfully. "
+            f"museloop initialized successfully. "
             f"Seeded {seeded_count} builtin skills."
         )
     except Exception as e:

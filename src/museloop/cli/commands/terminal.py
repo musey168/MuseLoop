@@ -1,4 +1,4 @@
-"""Terminal commands for CLI Agent Orchestrator."""
+"""Terminal commands for museloop."""
 
 import json
 import os

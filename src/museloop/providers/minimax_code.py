@@ -400,8 +400,8 @@ class MiniMaxCodeProvider(BaseProvider):
             "name": _PLUGIN_NAME,
             "displayName": "MUSELOOP Orchestrator",
             "version": "1.0.0",
-            "description": "Exposes CLI Agent Orchestrator tools to this terminal.",
-            "author": "CLI Agent Orchestrator",
+            "description": "Exposes museloop tools to this terminal.",
+            "author": "museloop",
             "icon": "icon.png",
             "category": "Code",
             "exampleQueries": ["Use MUSELOOP Orchestrator to collaborate with another agent."],
@@ -464,7 +464,7 @@ class MiniMaxCodeProvider(BaseProvider):
             )
         bootstrap = (
             f"{bootstrap}\n\n"
-            "You are starting inside a CLI Agent Orchestrator terminal. "
+            "You are starting inside a museloop terminal. "
             "Apply the instructions above for all later turns in this session. "
             "Do not begin any task yet. Reply exactly MUSELOOP_MCODE_READY."
         ).strip()

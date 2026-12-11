@@ -1,6 +1,6 @@
 ---
 name: museloop-session-management
-description: Find available MUSELOOP (CLI Agent Orchestrator) agent profiles, and talk to the
+description: Find available MUSELOOP agent profiles, and talk to the
   conductor and worker terminals of a running MUSELOOP session, including unblocking a stuck
   worker. Use when choosing a profile to launch, messaging or unblocking workers, or
   diagnosing a stuck session. For preflight, launching, session commands, statuses,

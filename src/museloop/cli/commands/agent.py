@@ -1,4 +1,4 @@
-"""Agent orchestration commands for the CLI Agent Orchestrator CLI (issue #616).
+"""Agent orchestration commands for the museloop CLI (issue #616).
 
 CLI equivalents of the in-session MCP orchestration tools -- ``assign``,
 ``handoff``, ``send_message``, and ``delete_terminal`` -- plus ``status``/

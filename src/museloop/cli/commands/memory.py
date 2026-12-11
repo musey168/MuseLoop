@@ -1,4 +1,4 @@
-"""Memory commands for CLI Agent Orchestrator CLI."""
+"""Memory commands for museloop CLI."""
 
 import asyncio
 import dataclasses
