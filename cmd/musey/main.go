@@ -54,6 +54,8 @@ func main() {
 		runDispatch(os.Args[2:])
 	case "project":
 		runProject(os.Args[2:])
+	case "run":
+		runRun(os.Args[2:])
 	case "workspace":
 		runWorkspace(os.Args[2:])
 	case "help", "-h", "--help":
@@ -76,6 +78,7 @@ func usage() {
   issue    工单列表、详情、建票与认领（issue list / show / add / claim / release）
   dispatch 手动派一张票（musey dispatch <工单号> [--dry-run]），与自动派工同流程
   project  项目列表、详情与归档（project list / show / archive）
+  run      运行历史：列表、详情与实时跟随（run list / show / watch）
   workspace 工作区列表与清理（workspace list / clean，清前先跑 before_remove 钩子）
   version  打印版本`)
 }
@@ -847,6 +850,186 @@ func outputProject(p client.ProjectSummary, asJSON bool) {
 			fmt.Printf("  - %s（%s）%s\n", r.RepoURL, r.Role, r.Path)
 		}
 	}
+}
+
+// runRun 分派 run 子命令：list / show / watch。
+func runRun(args []string) {
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "用法：musey run list [--issue --status --limit] [--json] | "+
+			"musey run show <运行ID> [--json] | musey run watch <运行ID>")
+		os.Exit(1)
+	}
+	switch args[0] {
+	case "list":
+		runRunList(args[1:])
+	case "show":
+		runRunShow(args[1:])
+	case "watch":
+		runRunWatch(args[1:])
+	default:
+		fmt.Fprintf(os.Stderr, "未知子命令：musey run %s（可用 list / show / watch）\n", args[0])
+		os.Exit(1)
+	}
+}
+
+// runRunList 经 HTTP 读取运行历史列表。
+func runRunList(args []string) {
+	addr := server.ListenAddr
+	asJSON := false
+	var issueID, status string
+	limit := 0
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--addr":
+			if i+1 < len(args) {
+				addr = args[i+1]
+				i++
+			}
+		case "--json":
+			asJSON = true
+		case "--issue", "--status", "--limit":
+			key := strings.TrimPrefix(args[i], "--")
+			if i+1 < len(args) {
+				val := args[i+1]
+				i++
+				switch key {
+				case "issue":
+					issueID = val
+				case "status":
+					status = val
+				case "limit":
+					if n, err := strconv.Atoi(val); err == nil && n > 0 {
+						limit = n
+					}
+				}
+			}
+		default:
+			fmt.Fprintf(os.Stderr, "未知参数：%s\n", args[i])
+			os.Exit(1)
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	runs, err := client.New(addr).ListRuns(ctx, issueID, status, limit)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if asJSON {
+		out, _ := json.MarshalIndent(runs, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	if len(runs) == 0 {
+		fmt.Println("没有运行记录")
+		return
+	}
+	for _, r := range runs {
+		fmt.Printf("%s\t%s\t%s\t耗时 %s\t$%.4f\t%s\n",
+			r.ID, r.Status, r.IssueID, runDuration(r), r.CostUSD, orDash(r.ExitReason))
+	}
+}
+
+// runRunShow 经 HTTP 读取一次运行的详情：回合、事件、日志、成本。
+func runRunShow(args []string) {
+	addr, asJSON, id := parseIssueTarget(args, "musey run show <运行ID> [--json]")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	d, err := client.New(addr).GetRun(ctx, id)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if asJSON {
+		out, _ := json.MarshalIndent(d, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	printRunHeader(d.Run)
+	fmt.Println("日志：")
+	if len(d.Logs) == 0 {
+		fmt.Println("  （无）")
+	} else {
+		for _, line := range d.Logs {
+			fmt.Println(line)
+		}
+	}
+	fmt.Println("事件：")
+	if len(d.Events) == 0 {
+		fmt.Println("  （无）")
+	} else {
+		for _, e := range d.Events {
+			printRunEvent(e)
+		}
+	}
+}
+
+// runRunWatch 轮询跟随某次运行的实时输出，直到运行进入终态。
+func runRunWatch(args []string) {
+	addr, _, id := parseIssueTarget(args, "musey run watch <运行ID>")
+	c := client.New(addr)
+	fmt.Printf("跟随运行 %s（Ctrl-C 退出）\n", id)
+	lastID := int64(0)
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		d, err := c.GetRun(ctx, id)
+		cancel()
+		if err != nil {
+			failClient(err, addr)
+		}
+		for _, e := range d.Events {
+			if e.ID > lastID {
+				printRunEvent(e)
+				lastID = e.ID
+			}
+		}
+		if d.Status != "running" {
+			fmt.Printf("— 运行结束：%s（%s），耗时 %s，成本 $%.4f\n",
+				d.Status, orDash(d.ExitReason), runDuration(d.Run), d.CostUSD)
+			return
+		}
+		time.Sleep(700 * time.Millisecond)
+	}
+}
+
+// printRunHeader 打印一次运行的元信息。
+func printRunHeader(r client.Run) {
+	fmt.Printf("运行：%s\n工单：%s\n状态：%s\n尝试：第 %d 次\n模型：%s\n线程：%s\n"+
+		"开始：%s\n结束：%s\n耗时：%s\n成本：$%.4f / ¥%.4f\n失败原因：%s\n工作区：%s\n",
+		r.ID, r.IssueID, r.Status, r.Attempt, orDash(r.Model), orDash(r.ThreadID),
+		orDash(r.StartedAt), orDash(r.FinishedAt), runDuration(r),
+		r.CostUSD, r.CostCNY, orDash(r.ExitReason), orDash(r.Workspace))
+}
+
+// printRunEvent 打印一条运行事件的单行表示。
+func printRunEvent(e client.RunEvent) {
+	stamp := e.CreatedAt
+	if t, err := time.Parse(time.RFC3339Nano, e.CreatedAt); err == nil {
+		stamp = t.Local().Format("15:04:05")
+	}
+	msg := strings.TrimRight(e.Message, "\n")
+	switch e.Kind {
+	case "tool":
+		fmt.Printf("[%s] 工具调用：%s\n", stamp, msg)
+	case "text":
+		fmt.Printf("[%s] %s\n", stamp, msg)
+	default:
+		fmt.Printf("[%s] %s：%s\n", stamp, e.Kind, msg)
+	}
+}
+
+// runDuration 依据起止时间算耗时；未完成为「进行中」。
+func runDuration(r client.Run) string {
+	start, err := time.Parse(time.RFC3339Nano, r.StartedAt)
+	if err != nil {
+		return "—"
+	}
+	if r.FinishedAt == "" {
+		return "进行中"
+	}
+	end, err := time.Parse(time.RFC3339Nano, r.FinishedAt)
+	if err != nil {
+		return "—"
+	}
+	return end.Sub(start).Round(time.Millisecond).String()
 }
 
 // runWorkspace 分派 workspace 子命令：list / clean。

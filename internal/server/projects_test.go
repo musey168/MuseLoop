@@ -58,6 +58,10 @@ func TestProjectListOverHTTPAggregates(t *testing.T) {
 	seedProject(t, st, "musey-work", "工作项目", 5, "https://github.com/musey168/musey-work")
 	seedProjectIssue(t, st, "1", "museloop", "running", "")
 	seedProjectIssue(t, st, "2", "musey-work", "todo", "")
+	// runs 表已由迁移 009 建好（#91）：在跑数按运行统计，造一条在跑运行对应 running 票。
+	if _, err := st.StartRun(context.Background(), store.Run{IssueID: "file:1", ProjectID: "museloop", Status: store.RunRunning}); err != nil {
+		t.Fatalf("造在跑运行失败：%v", err)
+	}
 
 	status, body := getJSON(t, ts.URL+"/api/v1/projects")
 	if status != http.StatusOK {

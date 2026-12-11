@@ -104,6 +104,10 @@ func TestListProjectsAggregates(t *testing.T) {
 	}
 	seedProjectIssue(t, st, "1", "museloop", "running", "")
 	seedProjectIssue(t, st, "2", "musey-work", "todo", "")
+	// 在跑数在 runs 表存在后按运行统计（#91 预留接缝）：造一条在跑运行对应 running 票。
+	if _, err := st.StartRun(ctx, Run{IssueID: "file:1", ProjectID: "museloop", Status: RunRunning}); err != nil {
+		t.Fatalf("造在跑运行失败：%v", err)
+	}
 
 	sums, err := st.ListProjects(ctx, false)
 	if err != nil {
@@ -116,7 +120,7 @@ func TestListProjectsAggregates(t *testing.T) {
 	if p1.RunningCount != 1 || p1.IssueCount != 1 {
 		t.Errorf("museloop 在跑/工单数应为 1/1，得到 %d/%d", p1.RunningCount, p1.IssueCount)
 	}
-	// costs 表未建，今日成本为 0，日预算余量 = 10。
+	// costs 表已建但为空，今日成本为 0，日预算余量 = 10。
 	if p1.CostTodayUSD != 0 || p1.BudgetRemainingUSD != 10 {
 		t.Errorf("museloop 今日成本/预算余量应为 0/10，得到 %v/%v", p1.CostTodayUSD, p1.BudgetRemainingUSD)
 	}

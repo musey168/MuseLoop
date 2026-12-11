@@ -64,8 +64,9 @@ func extraStringList(extra map[string]any, key string) (list []string, present b
 }
 
 // runGates 在工作区目录内按顺序执行门禁命令，一条命令跑完就落一条运行事件（成功与失败都进快照）。
-// 遇到第一条失败命令即返回该命令的退出码与输出，不再跑后面的命令。ctx 取消时直接返回错误。
-func runGates(ctx context.Context, st *store.Store, issueID, wsPath string, commands []string) (gateOutcome, error) {
+// 事件带 run_id，归属这次运行（#91）；遇到第一条失败命令即返回该命令的退出码与输出，不再跑后面的命令。
+// ctx 取消时直接返回错误。
+func runGates(ctx context.Context, st *store.Store, runID, issueID, wsPath string, commands []string) (gateOutcome, error) {
 	for _, command := range commands {
 		if err := ctx.Err(); err != nil {
 			return gateOutcome{}, err
@@ -73,12 +74,12 @@ func runGates(ctx context.Context, st *store.Store, issueID, wsPath string, comm
 		output, code := runGateCommand(ctx, wsPath, command)
 		data := map[string]any{"command": command, "exit_code": code, "output": output}
 		if code == 0 {
-			if err := st.AppendRunEvent(ctx, issueID, store.RunEventGatePass, "门禁通过："+command, data); err != nil {
+			if err := st.AppendRunEventForRun(ctx, runID, issueID, store.RunEventGatePass, "门禁通过："+command, data); err != nil {
 				return gateOutcome{}, err
 			}
 			continue
 		}
-		if err := st.AppendRunEvent(ctx, issueID, store.RunEventGateFail,
+		if err := st.AppendRunEventForRun(ctx, runID, issueID, store.RunEventGateFail,
 			fmt.Sprintf("门禁失败：%s（退出码 %d）", command, code), data); err != nil {
 			return gateOutcome{}, err
 		}
