@@ -7,6 +7,7 @@ package scheduler
 
 import (
 	"fmt"
+	"log"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -18,9 +19,10 @@ const (
 	defaultGlobalMax = 10
 	// localHost 是 P0 唯一主机的槽位标签（单机调度，主机层上限落在本机这一桶）。
 	localHost = "local"
-	// 资源层阈值（docs/功能规格.md F10、museloop AGENTS）：swap 超 3.5G 或可用内存低于 30% 不派。
-	swapLimitGB   = 3.5
-	minMemFreePct = 30
+	// 资源层默认阈值（docs/功能规格.md F10、规格-架构 四、museloop AGENTS）：
+	// swap 占用超 3.5G 或可用内存低于 30% 不派新工。阈值可被配置覆盖。
+	defaultSwapLimitGB   = 3.5
+	defaultMinMemFreePct = 30
 )
 
 // LimiterConfig 是四层并发准入的配置。GlobalMax<=0 用默认 10；PerHostMax<=0 表示不限；
@@ -191,31 +193,77 @@ func (l *Limiter) countByState(state string) int {
 	return n
 }
 
-// HostResourceProbe 是生产用资源层探针：读本机 swap 与可用内存百分比，超阈值即不放行。
-//
-// shortcut: 只认 macOS 的 `sysctl -n vm.swapusage` 与 `memory_pressure`；命令缺失或解析失败时
-// 按放行处理（无法判定就不误伤派工），跨平台或更严的资源策略再扩展。
-func HostResourceProbe() (bool, string) {
-	var swapGB float64
-	var haveSwap bool
-	if out, err := exec.Command("sysctl", "-n", "vm.swapusage").Output(); err == nil {
-		swapGB, haveSwap = parseSwapUsedGB(string(out))
+// ResourceThresholds 是资源层阈值：swap 占用超过 SwapLimitGB 或可用内存低于 MinMemFreePct 即刹车。
+// 零值字段回落默认（swap 3.5G / 可用内存 30%），与 docs/规格-架构 四 和 museloop AGENTS 一致。
+type ResourceThresholds struct {
+	SwapLimitGB   float64
+	MinMemFreePct int
+}
+
+func (t ResourceThresholds) normalized() ResourceThresholds {
+	if t.SwapLimitGB <= 0 {
+		t.SwapLimitGB = defaultSwapLimitGB
 	}
-	var memPct int
-	var haveMem bool
-	if out, err := exec.Command("memory_pressure").Output(); err == nil {
-		memPct, haveMem = parseMemFreePercent(string(out))
+	if t.MinMemFreePct <= 0 || t.MinMemFreePct > 100 {
+		t.MinMemFreePct = defaultMinMemFreePct
 	}
-	return decideResources(swapGB, haveSwap, memPct, haveMem)
+	return t
+}
+
+// resourceProbe 把「读系统资源」与「按阈值判定」拆开：读取函数可注入（测试阈值分支），
+// 生产默认走真实 sysctl/memory_pressure；判定逻辑 decideResources 两条路共用。
+type resourceProbe struct {
+	th   ResourceThresholds
+	swap func() (float64, bool) // 已用 swap，单位 GB
+	mem  func() (int, bool)     // 可用内存百分比
+}
+
+// check 读一次资源并按阈值判定，供 Limiter 的资源层调用。
+func (p resourceProbe) check() (bool, string) {
+	swapGB, haveSwap := p.swap()
+	memPct, haveMem := p.mem()
+	if !haveSwap && !haveMem {
+		// 失败策略（G4 判断项，按铁律定并写明）：两个指标都读不到就无法判定，
+		// 按放行处理并打一条告警——把传感器故障变成整体停机比偶发 OOM 更难恢复；
+		// 不静默，warning 进日志（E2）。要改成保守停手，把下面这行返回 false 即可。
+		log.Printf("资源探针读取失败（sysctl vm.swapusage 与 memory_pressure 均不可用），本跳按放行处理")
+		return true, ""
+	}
+	return decideResources(p.th, swapGB, haveSwap, memPct, haveMem)
+}
+
+// NewHostResourceProbe 造一个生产用资源层探针：读本机 swap 与可用内存百分比，按阈值判定。
+// shortcut: 只认 macOS 的 `sysctl -n vm.swapusage` 与 `memory_pressure`；跨平台换读取函数即可。
+func NewHostResourceProbe(th ResourceThresholds) func() (bool, string) {
+	return resourceProbe{th: th.normalized(), swap: readSwapUsedGB, mem: readMemFreePercent}.check
+}
+
+// readSwapUsedGB 用真实 sysctl 读已用 swap；命令缺失或解析失败返回 ok=false。
+func readSwapUsedGB() (float64, bool) {
+	out, err := exec.Command("sysctl", "-n", "vm.swapusage").Output()
+	if err != nil {
+		return 0, false
+	}
+	return parseSwapUsedGB(string(out))
+}
+
+// readMemFreePercent 用真实 memory_pressure 读可用内存百分比；命令缺失或解析失败返回 ok=false。
+func readMemFreePercent() (int, bool) {
+	out, err := exec.Command("memory_pressure").Output()
+	if err != nil {
+		return 0, false
+	}
+	return parseMemFreePercent(string(out))
 }
 
 // decideResources 是资源层的纯判定：swap 超阈值或可用内存低于阈值即不放行；探不到的量不参与判断。
-func decideResources(swapGB float64, haveSwap bool, memPct int, haveMem bool) (bool, string) {
-	if haveSwap && swapGB > swapLimitGB {
-		return false, fmt.Sprintf("swap 占用 %.1fG，超过 %.1fG 阈值", swapGB, swapLimitGB)
+func decideResources(th ResourceThresholds, swapGB float64, haveSwap bool, memPct int, haveMem bool) (bool, string) {
+	th = th.normalized()
+	if haveSwap && swapGB > th.SwapLimitGB {
+		return false, fmt.Sprintf("swap 占用 %.1fG，超过 %.1fG 阈值", swapGB, th.SwapLimitGB)
 	}
-	if haveMem && memPct < minMemFreePct {
-		return false, fmt.Sprintf("可用内存 %d%%，低于 %d%% 阈值", memPct, minMemFreePct)
+	if haveMem && memPct < th.MinMemFreePct {
+		return false, fmt.Sprintf("可用内存 %d%%，低于 %d%% 阈值", memPct, th.MinMemFreePct)
 	}
 	return true, ""
 }

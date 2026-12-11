@@ -251,6 +251,7 @@ func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engin
 				ActiveStates:   cfg.Dispatch.ActiveStates,
 				TerminalStates: cfg.Dispatch.TerminalStates,
 				QueryFilter:    cfg.Dispatch.QueryFilter,
+				Rules:          cfg.Dispatch.Rules,
 			},
 		},
 		Interval: interval,
@@ -258,7 +259,10 @@ func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engin
 			GlobalMax:   cfg.MaxConcurrentAgents,
 			PerHostMax:  cfg.MaxConcurrentAgentsPerHost,
 			PerStateMax: cfg.MaxConcurrentAgentsByState,
-			ResourceOK:  scheduler.HostResourceProbe,
+			ResourceOK: scheduler.NewHostResourceProbe(scheduler.ResourceThresholds{
+				SwapLimitGB:   cfg.Resources.SwapLimitGB,
+				MinMemFreePct: cfg.Resources.MinMemFreePct,
+			}),
 		},
 		OnTick: engine.MarkTick,
 	})
@@ -362,6 +366,7 @@ func wireManualDispatcher(cfg *config.Config, st *store.Store, engine *server.En
 			ActiveStates:   cfg.Dispatch.ActiveStates,
 			TerminalStates: cfg.Dispatch.TerminalStates,
 			QueryFilter:    cfg.Dispatch.QueryFilter,
+			Rules:          cfg.Dispatch.Rules,
 		},
 	}
 	engine.SetDispatcher(func(ctx context.Context, issueID string, dryRun bool) (scheduler.DispatchReport, error) {
