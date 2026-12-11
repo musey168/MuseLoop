@@ -85,11 +85,11 @@ function HeroSection() {
               dark: useBaseUrl('/img/museloop-lockup-dark.png'),
             }}
             width={1800}
-            height={490}
+            height={258}
           />
         </h1>
         <p className={styles.heroTagline}>
-          面向多智能体 AI 工作流的轻量编排
+          本地优先的 Agent 控制面：把活派给终端里的命令行智能体，收回证据，人只做判断和放行
         </p>
         <div className={styles.heroButtons}>
           <Link className={styles.btnPrimary} to="/docs/intro">

@@ -3,7 +3,7 @@
 调研对象：本机 `hc` 0.1.23（`/Users/csb/.local/bin/hc`），herdr-core 协议代数 1。
 调研日期：2026-12-10。所有结论均来自本机实测命令输出，或 herdr-core 官方仓库一手源码。
 
-## 结论先行
+## 结论
 
 **推荐接法：museloop 用 Unix domain socket 直连 herdr-core 的 JSON-RPC 2.0 接口，用 framed 模式的 `terminal.attach` 拿实时输出流。**
 

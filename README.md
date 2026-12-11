@@ -13,24 +13,21 @@
 
 # museloop
 
-本地优先的 Agent 控制面。
+museloop 跑在本机，把活派给跑在独立终端里的命令行智能体，干完把产出物和证据收回来，人只做判断和放行。
 
-任务从 Web、命令行或 MCP 进来，museloop 把它派给跑在独立终端里的命令行工具（Codex CLI、Claude Code 等），
-干完把产出物和证据收回来，你只做判断和放行。
-
-museloop 不实现智能体，也不替你选模型。它管的是编排、状态和证据这一层；
-agent 仍然跑在你自己的终端里，用你自己的订阅、鉴权和工具权限。
+任务从 Web 界面、命令行或 MCP 进来，走同一套内核。museloop 不实现智能体，也不替人选模型：
+它管派工、状态、证据和放行这一层，智能体仍然跑在你自己的终端里，用你自己的登录态和工具权限。
 
 ## 架构
 
 ![museloop 架构图：任务来源进内核，内核派工给终端里的命令行工具，证据落进本地状态库，人复核后放行](docs/images/museloop-architecture.svg)
 
-- **接入层**：Web 界面、MCP 工具、命令行，三种入口进同一套内核。
-- **内核**：会话与状态、证据与产出物、审批与提问、派工与终端，全部落在一个本地 SQLite 库里。
-- **执行层**：13 个 provider（Codex CLI、Claude Code、Kimi CLI、Qwen CLI、Cursor CLI、OpenCode CLI 等），插哪个跑哪个。
-- **人**：只看证据，给结论。
+- **任务来源**：定时任务、GitHub Issue、MCP 调用、手动派工。
+- **内核**：会话与状态、证据与产出物、审批与放行、派工与终端，全部落在一个本地 SQLite 库里。
+- **执行环境**：13 个命令行智能体（Codex CLI、Claude Code、Kimi CLI、Qwen CLI、Cursor CLI、OpenCode CLI 等），装哪个跑哪个。
+- **你**：只看证据，给结论。
 
-终端由 herdr-core 持有，界面只是它的一个客户端——关掉浏览器，任务照跑。
+终端由 herdr-core 持有，浏览器只是它的一个客户端，关掉页面任务照跑。
 
 ## 快速开始
 
@@ -51,9 +48,9 @@ scripts/serve-local.sh  # 起后端和 Web 界面，不用 Docker
 派第一个工：
 
 ```bash
-museloop launch --agents codex --session-name 派工   # 起一个会话
-museloop session list                                 # 看有哪些会话
-museloop session status museloop-1a2b3c4d --workers   # 看节点状态
+museloop launch --agents codex --session-name 派工    # 起一个会话
+museloop session list                                # 看有哪些会话
+museloop session status museloop-1a2b3c4d --workers  # 看节点状态
 museloop session send museloop-1a2b3c4d "把后端测试跑完并汇总结果" --timeout 600
 ```
 
@@ -72,19 +69,17 @@ museloop session send museloop-1a2b3c4d "把后端测试跑完并汇总结果" -
 
 | 页面 | 内容 |
 |---|---|
-| 概览 | 智能体总览、健康状态、集群状态 |
+| 首页 | 智能体总览、健康状态、集群状态 |
 | 配置档案 | 浏览、安装、编辑智能体配置档案 |
 | 智能体 | 新建智能体、发消息、看终端输出与产出物 |
-| 流程 | 流程规格、运行记录、产出物与计划审批 |
-| 工作流 | 工作流规格、运行记录、产出物与计划审批 |
 | 定时任务 | 定时工作流的启停与运行记录 |
+| 设置 | 智能体目录、记忆、技能的目录与访问设置 |
+| 记忆 | 已存储的记忆及其关系 |
+| 工作流 | 工作流规格、运行记录、产出物与计划审批 |
 | 插件 | 智能体插件的安装与校验 |
 | 工作区 | 并排显示多个终端 |
-| 记忆 | 已存储的记忆及其关系 |
-| 设置 | 智能体目录、记忆、技能的目录与访问设置 |
 
-移动端另有收件箱、新建智能体和更多三块。页面走 hash 路由（`#/workflows`、`#/agent/<id>`），
-刷新、后退都不会丢位置。
+窄屏下另有收件箱、新建智能体、更多三块。页面走 hash 路由（`#/workflows`、`#/agent/<id>`），刷新和后退都不丢位置。
 
 ## 命令行
 
@@ -107,6 +102,7 @@ museloop session send museloop-1a2b3c4d "把后端测试跑完并汇总结果" -
 | `museloop config` / `museloop env` | 查看修改统一配置与环境变量 |
 | `museloop info` / `museloop shutdown` / `museloop update` | 看状态、关会话、升级 |
 | `museloop mcp-server` | 启动对外 MCP 服务 |
+| `museloop remote` | 注册并检查实验性的远程机器 |
 
 ## 配置
 

@@ -4,7 +4,7 @@
 调研日期：2026-12-10
 对应票号：[GitHub issue #33](https://github.com/musey168/museloop/issues/33)
 
-## 结论先行
+## 结论
 
 1. **程序化读取不要用交互式 TUI。** TUI 是 ratatui 全屏重绘 + ANSI 控制序列，没有稳定的文本分隔标记。
 2. **首选 `codex exec --json`**：stdout 是 JSONL 事件流，含 `thread.started` / `turn.started` /

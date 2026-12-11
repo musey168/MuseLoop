@@ -6,7 +6,7 @@ import {docusaurusClientPackagesPlugin} from '../scripts/shipped-packages.mjs';
 
 const config: Config = {
   title: 'museloop',
-  tagline: '面向多智能体 AI 工作流的轻量编排',
+  tagline: '本地优先的 Agent 控制面',
   favicon: 'img/favicon.ico',
 
   future: {
@@ -28,8 +28,8 @@ const config: Config = {
   },
 
   i18n: {
-    defaultLocale: 'en',
-    locales: ['en'],
+    defaultLocale: 'zh-Hans',
+    locales: ['zh-Hans'],
   },
 
   plugins: [docusaurusClientPackagesPlugin],
@@ -46,7 +46,7 @@ const config: Config = {
         blog: {
           blogTitle: 'museloop 博客',
           blogDescription:
-            '编排多智能体 CLI 工作流的教程、深度解析与实践故事。',
+            '关于 museloop 的教程、深度解析与实践故事。',
           blogSidebarTitle: '最近文章',
           blogSidebarCount: 'ALL',
           postsPerPage: 10,

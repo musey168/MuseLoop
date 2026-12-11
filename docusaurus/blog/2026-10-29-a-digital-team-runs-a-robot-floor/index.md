@@ -13,7 +13,7 @@ description: "四个 CLI 智能体分两层跑起 MuJoCo 里的一条模拟产�
 
 这篇写给熟悉 CLI 编程智能体的开发者，不需要机器人方面的背景。
 
-museloop 的第二个物理 AI 示例 [hierarchical factory](https://github.com/musey168/museloop/tree/main/examples/robotics/hierarchical-factory)，在 MuJoCo 里跑一条模拟产线，用九台 [Open Duck Mini](https://github.com/apirrone/Open_Duck_Mini) 机器人。四个智能体分两层把它跑起来：一个主管智能体，三个团队主管智能体。机器人本身不是智能体。
+museloop 的第二个物理 AI 示例 hierarchical factory，在 MuJoCo 里跑一条模拟产线，用九台 [Open Duck Mini](https://github.com/apirrone/Open_Duck_Mini) 机器人。四个智能体分两层把它跑起来：一个主管智能体，三个团队主管智能体。机器人本身不是智能体。
 
 我们用真实智能体把这个示例跑了十次。结果如下：
 
@@ -23,12 +23,10 @@ museloop 的第二个物理 AI 示例 [hierarchical factory](https://github.com/
 
 你还会看到这个示例为什么是一个机器人团队配一个智能体，而不是一台机器人配一个，museloop 怎么把每个团队主管关在自己的团队里，以及这个示例怎么对应到真实厂区。
 
-![车间全景，机器人各就各位。蓝色西区里，A 团队的三台机器人在原料库和琥珀色缓冲 west_middle 之间排成一列。绿色中区里，B 团队的两台机器人排成竖列，相当于两条并行装配线。橙色东区里，C 团队的四台机器人在琥珀色缓冲 middle_east 和码头之间排成菱形。每个区上方的卡片写着团队的编队和节奏，前方一个箭头示意零件从原料到加工到装配到出货的流向。](../../../examples/robotics/hierarchical-factory/images/floor-layout.png)
 
 <details>
 <summary>播放演示动画（47 秒，循环）</summary>
 
-![MuJoCo 里的演示动画。三个团队的机器人各自走到编队位置。A 团队把灰色零件沿着队列往下传，当 B 团队前面的缓冲满了，它的机器人变红。主管把 A 团队降到 B 团队的节奏。B 团队取来粉色零件，交付紫色成品。C 团队装上两件成品，原地转身、转向、跑向码头、卸货、再跑回来，直到 16 件成品全部到码头。](../../../examples/robotics/hierarchical-factory/images/hierarchical-factory.gif)
 
 </details>
 
@@ -208,13 +206,9 @@ factory actor=east command=ship-1 operation=start_shipping status=finished reaso
 
 控制器运行期间，会在 `http://127.0.0.1:8767/` 提供一个只读的**实时视图**。地图按团队颜色画出车间和每台机器人，标上状态灯。侧栏显示主管、各团队主管及其团队状态，还有动作日志。页面只显示仿真状态，不含任何凭证。控制器只应答发往你自己电脑的请求，比如 `127.0.0.1` 或 `localhost`。这是为了挡住 DNS rebinding：一种让网页把自己的域名指向你的电脑、从而读到实时视图这类本地页面的攻击。
 
-![A 团队被堵住那一刻的实时视图。左边是三个区的俯视图：A 团队的三台 Open Duck Mini 机器人在队列里变红，缓冲 west_middle 装着 2 个零件已满，B 团队的两台机器人正搬着零件，C 团队的四台机器人在菱形里等待。右边是组织结构：主管显示有团队被堵住、正在平衡产线，A 团队主管变红，因为自己的输出缓冲满了被堵了 5 s，B 团队和 C 团队主管在运行。](../../../examples/robotics/hierarchical-factory/images/live-view.png)
 
 控制器还可以用 `demo.py serve --record` 保存 MuJoCo 世界的截图：
 
-| A 团队被堵住 | C 团队出货 | 完成 |
-| --- | --- | --- |
-| ![缓冲 west_middle 满了，所以 A 团队的机器人变红。B 团队在装配。](../../../examples/robotics/hierarchical-factory/images/run-2-blocked.png) | ![A 团队按新节奏干活，C 团队已经把成品送到码头。](../../../examples/robotics/hierarchical-factory/images/run-3-shipping.png) | ![16 件紫色成品都在码头，所有机器人在等待。](../../../examples/robotics/hierarchical-factory/images/run-4-done.png) |
 
 主管的最终答复会点名每个团队主管、每个团队的结果、瓶颈，以及它设定的节奏。下面这段取自一次用 Claude Code 的运行，原文有折行：
 
@@ -324,7 +318,7 @@ REQUEST="Make, assemble, and ship 16 units. Start Team A at 2 s and Team B at 8 
 uv run --locked python demo.py prepare --run-dir "$RUN_DIR" --request "$REQUEST" --provider claude_code
 ```
 
-接着从 [README 的第 3 步](https://github.com/musey168/museloop/blob/main/examples/robotics/hierarchical-factory/README.md#step-3-start-the-mujoco-controller)继续。README 用三个终端：这个终端、一个跑 MuJoCo 控制器、一个跑 `museloop-server`。它会启动控制器、给每个智能体装一份单次运行的配置档案副本、拉起主管，并用实时视图告诉你该看什么。做完之后按它的[停止与清理](https://github.com/musey168/museloop/blob/main/examples/robotics/hierarchical-factory/README.md#stop-and-clean-up)步骤走，那会停掉仿真和 museloop 会话，并删掉配置档案和运行目录。
+接着从 README 的第 3 步继续。README 用三个终端：这个终端、一个跑 MuJoCo 控制器、一个跑 `museloop-server`。它会启动控制器、给每个智能体装一份单次运行的配置档案副本、拉起主管，并用实时视图告诉你该看什么。做完之后按它的停止与清理步骤走，那会停掉仿真和 museloop 会话，并删掉配置档案和运行目录。
 
 ## 结语
 
@@ -342,7 +336,7 @@ uv run --locked python demo.py prepare --run-dir "$RUN_DIR" --request "$REQUEST"
 
 更多资料：
 
-- [分层工厂示例的 README](https://github.com/musey168/museloop/blob/main/examples/robotics/hierarchical-factory/README.md)
+- 分层工厂示例的 README
 - [为什么物理 AI 需要多智能体编排](https://musey168.github.io/museloop/blog/2026/10/11/physical-ai-needs-orchestration)，本系列第一篇
 - museloop 文档里的 [`assign`](/docs/patterns/assign)、[`send_message`](/docs/patterns/send-message) 和[智能体配置档案](/docs/features/profiles)
 - [Open Duck Mini](https://github.com/apirrone/Open_Duck_Mini) 和 [MuJoCo 文档](https://mujoco.readthedocs.io/en/stable/overview.html)

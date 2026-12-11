@@ -42,7 +42,7 @@ npm run build
   [`../patches/@dieub+braces-depth-guard+3.0.3-pn.3.patch`](../patches/@dieub+braces-depth-guard+3.0.3-pn.3.patch)
   保留了我们额外加的对无环祖先遍历的深度限制；该分叉版本本身已拒绝父级环。
   这不是上游官方修复版，也不是扫描器豁免。来源与出处的核验、精确版本要求，
-  以及恢复到官方发布的条件，见 [SECURITY.md](../SECURITY.md#local-dependency-mitigations)。
+  以及恢复到官方发布的条件，见 [SECURITY.md](../SECURITY.md#依赖缓解措施)。
 - **`http-cache-semantics`** 要求 `^4.3.0`，超出了目前记录的受影响范围
   [GHSA-ch52-4w7c-c8xp](https://github.com/advisories/GHSA-ch52-4w7c-c8xp)。
   该公告对 `max-stale` 的解读
@@ -79,7 +79,7 @@ Dependabot PR 里点名的 lockfile。
 这些依赖属于文档站的构建/开发工具链；GitHub Pages 托管的是构建产物静态站点。
 这里没有屏蔽任何告警。
 
-仓库的 [Dependency Security 门禁](../SECURITY.md#full-dependency-gate)
+仓库的 [依赖安全门禁](../SECURITY.md#完整依赖门禁)
 会在每次 PR/`main` 的 CI 运行以及每周对完整的锁定依赖图做审计。它把已安装缓解措施的
 验证结果与尚未处理的公告分开报告。改动随仓库分发的归档、共享补丁或 braces 测试，
 也会触发文档站构建。
@@ -97,7 +97,7 @@ Dependabot PR 里点名的 lockfile。
 作者和标签来自注册表，而不是自由格式的 front matter：作者不在 `blog/authors.yml`、
 标签不在 `blog/tags.yml`，或文章缺少 `{/* truncate */}` 标记，构建都会失败。
 
-完整流程和风格规则见[写博客](../CONTRIBUTING.md#writing-a-blog-post)。
+完整流程和风格规则见[写博客](../CONTRIBUTING.md#写博客)。
 
 ## 在 fork 上部署
 
@@ -124,7 +124,7 @@ GitHub Pages）。
 
 ```
 docusaurus/
-├── docs/                  # Markdown documentation content
+├── docs/                  # Markdown 文档内容
 │   ├── intro.md
 │   ├── getting-started/
 │   ├── core-concepts/
@@ -132,18 +132,18 @@ docusaurus/
 │   ├── features/
 │   ├── guides/
 │   └── reference/
-├── blog/                  # Blog posts, one directory per post
-│   ├── authors.yml        # Registry of blog authors (enforced at build time)
-│   └── tags.yml           # Registry of blog tags (enforced at build time)
-├── course-src/            # Interactive course sources (assembled into static/)
-│   ├── build.sh           # Concatenates each course into a single page
-│   ├── shared/            # styles.css + main.js shared by both courses
+├── blog/                  # 博客文章，一篇一个目录
+│   ├── authors.yml        # 作者登记表（构建时强制校验）
+│   └── tags.yml           # 标签登记表（构建时强制校验）
+├── course-src/            # 交互式课程源文件（组装进 static/）
+│   ├── build.sh           # 把每门课程拼成一个页面
+│   ├── shared/            # 两门课程共用的 styles.css 与 main.js
 │   ├── fundamentals/      # _base.html, _footer.html, modules/
 │   └── advanced/          # _base.html, _footer.html, modules/
-├── src/                   # Custom React components and pages
-├── static/                # Static assets, plus the generated courses
-├── docusaurus.config.ts   # Main site configuration
-└── sidebars.ts            # Sidebar navigation structure
+├── src/                   # 自定义 React 组件与页面
+├── static/                # 静态资源，以及生成出来的课程
+├── docusaurus.config.ts   # 站点主配置
+└── sidebars.ts            # 侧边栏导航结构
 ```
 
 ## 交互式课程
@@ -161,8 +161,16 @@ npm run build-courses
 
 ## 品牌素材
 
-`static/img/` 里放的是 logo。这个标记是一只小恐龙，尾巴卷成一个环：环对应名字里的
-loop，头则是跑在环里的智能体。`museloop-mark.svg` 是标准几何图形。
+全部品牌资产的唯一来源是仓库根目录的 `scripts/build_brand.py`。几何、配色、排版都写
+在那里，脚本把产物写到 `docusaurus/static/img/` 和 `docs/images/`。手改那些 SVG 会在
+下一次重跑时丢掉。
+
+```bash
+uv run --with fonttools python scripts/build_brand.py
+```
+
+标记本身是几何图形：一条贝努利双纽线按法线偏移成环带，两瓣在中间交叠一次，
+对应名字里的 loop。`museloop-mark.svg` 是标准几何图形。
 
 | 文件 | 用途 |
 | --- | --- |
@@ -175,6 +183,8 @@ loop，头则是跑在环里的智能体。`museloop-mark.svg` 是标准几何�
 | `museloop-lockup.svg` | 亮色组合图的源文件 |
 | `museloop-lockup-dark.svg` | 暗色组合图的源文件 |
 | `museloop-lockup.png` / `museloop-lockup-dark.png` | `src/pages/index.tsx` 里首页的主视觉标题，由 `ThemedImage` 切换 |
+| `docs/images/museloop-banner.svg` | README 顶部横幅 |
+| `docs/images/museloop-architecture.svg` | README 架构图 |
 
 这套几何图形有三份拷贝：`museloop-mark.svg`（标准）、
 `museloop-mark-dark.svg` 和 `web/src/components/MuseloopMark.tsx`。最后一份是内联的，
@@ -192,13 +202,7 @@ Python wheel 的只有仪表盘的构建产物（pyproject.toml 里的 `src/muse
 
 卡片以 PNG 提交，因为 GitHub 的社交预览和 `og:image` 的消费方都不接受 SVG。
 它只承载名称和标语，不带仓库 URL：作为预览时 URL 会出现在它所指向的页面上，
-而在展开（unfurl）时链接本身就是被展开的内容。改完源文件要重新生成卡片 —— 文字基线
-是按标记的墨水框量出来的，所以改动字号或标记的 transform 后要重新检查居中：
-
-```bash
-cd static/img
-rsvg-convert -w 1280 -h 640 museloop-social-card.svg -o museloop-social-card.png
-```
+而在展开（unfurl）时链接本身就是被展开的内容。
 
 `favicon.ico` 是三种尺寸（16/32/48）的容器，由 `favicon.svg` 打包而成，光靠
 `rsvg-convert` 写不出来。在仓库根目录用下面的命令重建：
@@ -213,35 +217,16 @@ Web 仪表盘需要自己的副本，因为 Vite 只发布 `web/public/` 下的�
 一份副本，这样两份就不会走样。
 
 组合图把标记和文字标志放在一起，是唯一完整展示 logo 的素材。它以 PNG 发布，原因
-和卡片一样，但还有一个更关键的理由：文字标志是活的 `<text>`，页面上放 SVG 会用每位
-*访问者*恰好装了的字体来渲染，logo 就会因机器而异。在作者侧栅格化能把它固定下来。
+和卡片一样，但还有一个更关键的理由：文字标志必须是路径，不能是活的 `<text>`，
+否则页面上放 SVG 会用每位*访问者*恰好装了的字体来渲染，logo 就会因机器而异。
+`build_brand.py` 用 fontTools 把文字转成路径，所以 SVG 本身不依赖访客机器装了什么
+字体。在作者侧栅格化能把它固定下来。
 
 ### 品牌字体
 
-文字标志用的是 **Inter Bold**，组合图和社交卡片都是。Inter 不是任何平台上的系统
-字体，所以必须先安装，才能重新生成任何含文字的素材。没有它，`rsvg-convert` 会静默
-回退到 Arial，写出一个看起来不对、却没有任何报错提示的文件。
+文字标志在生成时就转成路径，不依赖任何外部字体文件。`build_brand.py` 从 macOS 系统
+字体目录取字形：拉丁用 Helvetica Neue，中文用 Hiragino Sans GB，两者在每一台 macOS
+上都有。
 
-Inter 采用 SIL Open Font License。可以系统级安装，也可以只作用于这一条命令：
-
-```bash
-curl -sLo /tmp/inter.zip https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip
-mkdir -p /tmp/interfonts/fonts
-unzip -jo /tmp/inter.zip 'extras/ttf/Inter-Bold.ttf' 'extras/ttf/Inter-Regular.ttf' \
-  -d /tmp/interfonts/fonts
-export XDG_DATA_HOME=/tmp/interfonts     # fontconfig reads $XDG_DATA_HOME/fonts
-fc-match Inter:bold                      # must print Inter-Bold.ttf, not a fallback
-```
-
-然后把两个组合图变体一起重新生成：
-
-```bash
-cd static/img
-rsvg-convert -w 1800 museloop-lockup.svg -o museloop-lockup.png
-rsvg-convert -w 1800 museloop-lockup-dark.svg -o museloop-lockup-dark.png
-```
-
-1800px 宽覆盖了 3x 下 600px 的展示宽度。viewBox 被裁到美术稿的墨水框，这样主视觉才能
-居中而不带多余的边距，高度则由宽高比推得 —— 在这个宽度下是 490px。如果改了字号或
-标记的缩放比例，要重新裁 viewBox，别靠肉眼估：先渲染出来，用 ImageMagick 裁掉多余
-部分，再把像素框换算回 viewBox 单位。
+光栅化用 `rsvg-convert`，只影响 PNG 产物，SVG 本身不依赖它。改了字号、标记的缩放
+比例或配色，改 `build_brand.py` 里的参数后重跑脚本，不要在生成的 SVG 上手改。

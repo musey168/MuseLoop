@@ -11,14 +11,12 @@ description: "机器人集群现在横跨多个归属方和多家厂商。本文
 
 多智能体编排，就是让几个各有分工的 AI 智能体协同，完成一件不该由单个智能体独立干的活。museloop 是做多智能体编排的开源工具，它跑的是一支 CLI 智能体队伍：跑在终端里的 AI 助手，比如 Claude Code、Kiro CLI 或 Codex。每个智能体有自己的角色、自己的工具、自己的凭证——那把决定它能做什么的钥匙。
 
-这篇文章讲清两件事：实体 AI 为什么需要智能体式 AI，以及会驱动机器的智能体式 AI 为什么需要编排。museloop 的第一个实体 AI 示例 [cross-zone transport](https://github.com/musey168/museloop/tree/main/examples/robotics/cross-zone-transport)，把 museloop 用到模拟工厂地面上的一个包裹上。一个主管智能体负责规划。两个区域工作智能体各自只搬自己区域的机器人，另有一个独立的校验智能体核对结果。10 次实跑，每次都落到预期状态。保管权指对包裹负责这件事，同一时刻只有一个区域握有保管权，也就是同一时刻只有一支队伍对包裹负责。保管权一共换了 6 次，每次都是在模拟器测到包裹已到 dock 之后才换的。3 个做不到的请求，最后都没有向任何机器人下发命令。你还会看到一支智能体队伍在共享地面上必须满足的五条标准，以及这个示例怎么用 museloop 满足每一条；然后看到一次运行长什么样，以及这个示例怎么对应到真实现场。
+这篇文章讲清两件事：实体 AI 为什么需要智能体式 AI，以及会驱动机器的智能体式 AI 为什么需要编排。museloop 的第一个实体 AI 示例 cross-zone transport，把 museloop 用到模拟工厂地面上的一个包裹上。一个主管智能体负责规划。两个区域工作智能体各自只搬自己区域的机器人，另有一个独立的校验智能体核对结果。10 次实跑，每次都落到预期状态。保管权指对包裹负责这件事，同一时刻只有一个区域握有保管权，也就是同一时刻只有一支队伍对包裹负责。保管权一共换了 6 次，每次都是在模拟器测到包裹已到 dock 之后才换的。3 个做不到的请求，最后都没有向任何机器人下发命令。你还会看到一支智能体队伍在共享地面上必须满足的五条标准，以及这个示例怎么用 museloop 满足每一条；然后看到一次运行长什么样，以及这个示例怎么对应到真实现场。
 
-![演示结束时的模拟地面。粉色包裹在 east 区域的绿色 east 小车上，位于 etch。蓝色 west 小车停在琥珀色的 dock 上。](../../../examples/robotics/cross-zone-transport/images/run-5-delivered.png)
 
 <details>
 <summary>播放演示动画（13 秒，循环）</summary>
 
-![MuJoCo 里跨区域运输的动画。蓝色 west 小车把粉色包裹从 stock 运到琥珀色 dock。west 向 east 提出保管权移交，east 接受。随后绿色 east 小车把包裹送到 etch，校验智能体确认 etch 上的包裹，归属 east。](../../../examples/robotics/cross-zone-transport/images/cross-zone-transport.gif)
 
 </details>
 
@@ -56,13 +54,12 @@ description: "机器人集群现在横跨多个归属方和多家厂商。本文
 
 本示例只用到 MuJoCo 的一小块。机器人就是沿直线跑的小车，包裹跟着自己的小车走。模拟器测量小车和包裹的位置。只有当测得小车和包裹都在 dock 上时，这片区域才能移交保管权。
 
-![一次运行开始时的模拟地面。west 区域是浅蓝，east 区域是浅绿。粉色包裹在 stock 处的蓝色 west 小车上。绿色 east 小车停在琥珀色的共享 dock 上。](../../../examples/robotics/cross-zone-transport/images/run-1-start.png)
 
 跑 MuJoCo 世界的是一个本地进程，也就是 **controller**（`demo.py serve`）。智能体只能通过 controller 提供的工具接触这个世界。controller 是一个 MCP server：通过 [Model Context Protocol](https://modelcontextprotocol.io/docs/getting-started/intro)（MCP）这套开放标准把工具提供给智能体。每个智能体都把 controller 当作 `transport-sim` 这个 MCP server 来连接。
 
 ### 什么是 museloop
 
-[museloop](https://github.com/musey168/museloop) 是 AWS Labs 的开源项目，它把 Claude Code、Kiro CLI、Codex 这类 CLI 智能体组织成一支队伍。museloop 把这些 CLI 统称为 provider。每个智能体跑在自己的终端里，用的是 [tmux](https://github.com/tmux/tmux/wiki)——一个能让多个终端会话并排开着的工具。每个智能体还有一份[智能体配置档案](/docs/features/profiles)：一个文件，规定了它的指令、它的 MCP server，还有它的工具允许清单，也就是它可以用的工具列表。
+[museloop](https://github.com/musey168/museloop) 是开源项目，它把 Claude Code、Kiro CLI、Codex 这类 CLI 智能体组织成一支队伍。museloop 把这些 CLI 统称为 provider。每个智能体跑在自己的终端里，用的是 [tmux](https://github.com/tmux/tmux/wiki)——一个能让多个终端会话并排开着的工具。每个智能体还有一份[智能体配置档案](/docs/features/profiles)：一个文件，规定了它的指令、它的 MCP server，还有它的工具允许清单，也就是它可以用的工具列表。
 
 主管（supervisor）是把一件活拆开、分给其他智能体（也就是工作智能体）的那一个。它用到三个 museloop 工具：
 
@@ -204,9 +201,6 @@ transport checker called observe()
 
 用 `demo.py serve --record`，controller 还能把 MuJoCo 世界的画面存下来。下面这些图来自示例的一次运行：
 
-| west 段 leg | dock 上的保管权移交 | 已送达 |
-| --- | --- | --- |
-| ![蓝色 west 小车把粉色包裹从 stock 运向琥珀色 dock。](../../../examples/robotics/cross-zone-transport/images/run-2-west-leg.png) | ![包裹在 dock 上，在两台小车上方。west 向 east 提出保管权移交，east 接受。](../../../examples/robotics/cross-zone-transport/images/run-3-dock.png) | ![绿色 east 小车已把包裹送到 etch。蓝色 west 小车仍停在 dock 上。](../../../examples/robotics/cross-zone-transport/images/run-5-delivered.png) |
 
 主管给出的最终答复会点名每个工作智能体、每段 leg、那次保管权移交，以及校验智能体给出的证据。下面这段摘录来自和上面日志同一次运行，只是换行方式不同：
 
@@ -251,12 +245,10 @@ controller 只负责检查规则，做什么由智能体自己决定。我们用
 
 表格第三行就是扩展演示，它最能看出智能体是怎么做决定的。请求只给起点和终点，主管读懂场景，找到一条经由两个 shared dock 的路线，然后把每一段 leg 分给三个 zone 工作智能体，保管权换了两次：
 
-![三个 zone 的结束状态：粉色包裹在 warehouse 处的橙色 north 小车上。蓝色 west 小车在 dock 上，绿色 east 小车在 north-dock 上。](../../../examples/robotics/cross-zone-transport/images/three-zones-delivered.png)
 
 <details>
 <summary>播放三 zone 运行的动画（15 秒，循环）</summary>
 
-![MuJoCo 里三 zone 路线的动画。west 把包裹运到 dock，east 接受保管权。east 把包裹运到 north-dock，north 接受保管权。north 把包裹运到 warehouse，校验智能体确认 warehouse 上的包裹，归属 north。](../../../examples/robotics/cross-zone-transport/images/three-zones.gif)
 
 </details>
 
@@ -327,7 +319,7 @@ REQUEST="Move parcel from stock to etch. Coordinate the ownership handoff and ha
 uv run --locked python demo.py prepare --run-dir "$RUN_DIR" --request "$REQUEST" --provider claude_code
 ```
 
-然后照着[示例的 README](https://github.com/musey168/museloop/blob/main/examples/robotics/cross-zone-transport/README.md)做。它会启动 controller、为每个智能体安装一份本次运行专用的配置档案副本、启动主管，并告诉你该看什么。跑完之后照它的[停止与清理](https://github.com/musey168/museloop/blob/main/examples/robotics/cross-zone-transport/README.md#stop-and-clean-up)步骤走：停掉仿真和 museloop 会话，删掉配置档案和运行目录。
+然后照着示例的 README做。它会启动 controller、为每个智能体安装一份本次运行专用的配置档案副本、启动主管，并告诉你该看什么。跑完之后照它的停止与清理步骤走：停掉仿真和 museloop 会话，删掉配置档案和运行目录。
 
 ## 结语
 
@@ -345,7 +337,7 @@ uv run --locked python demo.py prepare --run-dir "$RUN_DIR" --request "$REQUEST"
 
 更多资料：
 
-- [cross-zone transport 示例的 README](https://github.com/musey168/museloop/blob/main/examples/robotics/cross-zone-transport/README.md)
+- cross-zone transport 示例的 README
 - museloop 文档里的 [`handoff`](/docs/patterns/handoff) 与[智能体配置档案](/docs/features/profiles)
 - [MuJoCo 文档](https://mujoco.readthedocs.io/en/stable/overview.html)
 
