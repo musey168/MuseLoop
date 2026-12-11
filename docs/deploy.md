@@ -12,26 +12,26 @@ museloop 是本地优先的 Agent 控制面：服务跑在本机，Web 界面是
 | 方式 | 命令 | 说明 |
 |---|---|---|
 | 打包后的入口脚本 | `museloop-server` | `pyproject.toml` 的 `[project.scripts]`，对应 `museloop.api.main:main` |
-| 源码目录直接跑 | `python -m cli_agent_orchestrator.api.main` | 仓库当前的实际包名是 `cli_agent_orchestrator` |
+| 源码目录直接跑 | `python -m museloop.api.main` | 需要 `PYTHONPATH=src` |
 
-`scripts/serve-local.sh` 会自动判断用哪条命令：包名重命名（`src/museloop`）落地后走
-`museloop-server`，没落地就走 `PYTHONPATH=src` + `-m cli_agent_orchestrator.api.main`。
+`scripts/serve-local.sh` 会自动判断用哪条命令：装上了入口脚本就走 `museloop-server`，
+没装上就退回 `PYTHONPATH=src` + `-m museloop.api.main`。
 
 ### 端口与监听地址
 
 | 项 | 值 | 来源 |
 |---|---|---|
-| 默认监听 | `127.0.0.1:9889` | `src/cli_agent_orchestrator/constants.py` 的 `SERVER_HOST` / `SERVER_PORT` |
+| 默认监听 | `127.0.0.1:9889` | `src/museloop/constants.py` 的 `SERVER_HOST` / `SERVER_PORT` |
 | 命令行覆盖 | `--host`、`--port` | `api/main.py` 的 `main()` |
-| 环境变量覆盖 | `CAO_API_HOST`、`CAO_API_PORT` | 同上，优先级低于命令行 |
+| 环境变量覆盖 | `MUSELOOP_API_HOST`、`MUSELOOP_API_PORT` | 同上，优先级低于命令行 |
 
-传了 `--host` / `--port` 时，服务端会把自己实际监听的地址写回 `CAO_API_HOST` /
-`CAO_API_PORT`，供派给编程助手的 MCP 环境用。默认只监听回环地址，对外暴露需要自己
-改 `--host` 并同时放宽 `CAO_ALLOWED_HOSTS`。
+传了 `--host` / `--port` 时，服务端会把自己实际监听的地址写回 `MUSELOOP_API_HOST` /
+`MUSELOOP_API_PORT`，供派给编程助手的 MCP 环境用。默认只监听回环地址，对外暴露需要自己
+改 `--host` 并同时放宽 `MUSELOOP_ALLOWED_HOSTS`。
 
 ### Web 界面（静态目录）
 
-- 前端源码在 `web/`，用 Vite 构建，产物直接输出到 `src/cli_agent_orchestrator/web_ui/`
+- 前端源码在 `web/`，用 Vite 构建，产物直接输出到 `src/museloop/web_ui/`
   （见 `web/vite.config.ts` 的 `build.outDir`）。产物已入库，部署时**不用重新构建**。
 - 服务端在 `api/main.py` 末尾把 `web_ui/` 挂到 `/`：
   `app.mount("/", StaticFiles(directory=WEB_DIST, html=True))`，只有 `index.html`
@@ -41,11 +41,11 @@ museloop 是本地优先的 Agent 控制面：服务跑在本机，Web 界面是
 
 ### 状态目录
 
-所有状态落在 `$CAO_HOME_DIR`，默认 `~/.aws/cli-agent-orchestrator`，权限 `0700`：
+所有状态落在 `$MUSELOOP_HOME_DIR`，默认 `~/.museloop`，权限 `0700`：
 
 | 路径 | 内容 |
 |---|---|
-| `db/cli-agent-orchestrator.db` | SQLite 库（会话、终端、记忆、工作流、事件），当前 28 张业务表 |
+| `db/museloop.db` | SQLite 库（会话、终端、记忆、工作流、事件），当前 28 张业务表 |
 | `settings.json` | 统一配置；旧的 `config.json` 首次运行会自动并进来 |
 | `logs/` | 服务日志、逐终端输出日志 |
 | `skills/` | 已安装的技能说明包 |
@@ -57,12 +57,12 @@ museloop 是本地优先的 Agent 控制面：服务跑在本机，Web 界面是
 
 ### `init` 做了什么
 
-`museloop init`（源码形态 `python -m cli_agent_orchestrator.cli.main init`）三件事，
+`museloop init`（源码形态 `python -m museloop.cli.main init`）三件事，
 都是幂等的，重复跑安全：
 
 1. `init_db()` —— 建 SQLite 库与表；
 2. `reconcile_memory_startup()` —— 修记忆库；
-3. `seed_default_skills()` —— 把 16 个内置技能拷进 `$CAO_HOME_DIR/skills`，
+3. `seed_default_skills()` —— 把 16 个内置技能拷进 `$MUSELOOP_HOME_DIR/skills`，
    已存在的跳过。
 
 ### 运行依赖
@@ -86,8 +86,8 @@ museloop 是本地优先的 Agent 控制面：服务跑在本机，Web 界面是
 cd /Users/csb/Desktop/museloop-deploy
 
 uv sync                                              # 装依赖
-python -m cli_agent_orchestrator.cli.main init       # 建库 + 拷内置技能
-python -m cli_agent_orchestrator.api.main --host 127.0.0.1 --port 8000
+python -m museloop.cli.main init       # 建库 + 拷内置技能
+python -m museloop.api.main --host 127.0.0.1 --port 8000
 ```
 
 起来之后：
@@ -105,8 +105,8 @@ bash scripts/serve-local.sh --port 8000
 ```
 
 脚本按顺序做四件事：`uv sync` → `init`（幂等）→ 后台启动服务 → 等 `/health`
-返回 200 才打印访问地址。服务日志写在 `$CAO_HOME_DIR/logs/serve.log`，进程号写在
-`$CAO_HOME_DIR/serve.pid`。
+返回 200 才打印访问地址。服务日志写在 `$MUSELOOP_HOME_DIR/logs/serve.log`，进程号写在
+`$MUSELOOP_HOME_DIR/serve.pid`。
 
 ## 3. 启动脚本用法
 
@@ -124,7 +124,7 @@ bash scripts/serve-local.sh [选项]
 停止：
 
 ```sh
-kill $(cat ~/.aws/cli-agent-orchestrator/serve.pid)
+kill $(cat ~/.museloop/serve.pid)
 ```
 
 几个刻意为之的行为：
@@ -139,22 +139,21 @@ kill $(cat ~/.aws/cli-agent-orchestrator/serve.pid)
 
 | 变量 | 作用 | 默认 |
 |---|---|---|
-| `CAO_HOME_DIR` | 状态根目录 | `~/.aws/cli-agent-orchestrator` |
-| `MUSELOOP_HOME_DIR` | 规格书里的名字，**代码没实现**；`serve-local.sh` 把它当 `CAO_HOME_DIR` 的别名 | 无 |
-| `CAO_API_HOST` | 监听地址 | `127.0.0.1` |
-| `CAO_API_PORT` | 监听端口 | `9889` |
-| `CAO_TERMINAL_BACKEND` | 终端后端：`herdr-app` / `herdr` / `tmux` | `tmux`（不合规，museloop 只用 herdr-core） |
-| `CAO_AGENTS_DIR` | 编程助手的配置目录 | `~/.kiro/agents` |
-| `CAO_ALLOWED_HOSTS` | 允许的 Host 头，逗号分隔，防 DNS 重绑定 | `localhost,127.0.0.1` |
-| `CAO_WS_ALLOWED_CLIENTS` | 允许连 WebSocket 的客户端 IP | `127.0.0.1,::1,localhost` |
-| `CAO_WS_ALLOWED_ORIGINS` | 允许的 WebSocket Origin，逗号分隔 | 同源 |
-| `CAO_CORS_ORIGINS` | 允许的跨域来源，逗号分隔 | 空 |
-| `CAO_FORWARDED_ALLOW_IPS` | 信任的反代 IP，`*` 表示全信 | 回环 |
-| `CAO_LOG_LEVEL` | 日志级别 | `INFO` |
-| `CAO_AGUI_ENABLED` | 打开 AG-UI 平面 | 关 |
-| `CAO_AGENT_PLUGINS_ENABLED` | 打开插件面 | 关 |
-| `CAO_AUTH_LOCAL_TOKEN` | 本地令牌，设了就开鉴权 | 无（鉴权默认关） |
-| `CAO_AUTH_JWKS_URI` / `AUTH0_DOMAIN` | 配了 IdP 就开鉴权 | 无 |
+| `MUSELOOP_HOME_DIR` | 状态根目录 | `~/.museloop` |
+| `MUSELOOP_API_HOST` | 监听地址 | `127.0.0.1` |
+| `MUSELOOP_API_PORT` | 监听端口 | `9889` |
+| `MUSELOOP_TERMINAL_BACKEND` | 终端后端：`herdr-app` / `herdr` / `tmux` | `tmux`（不合规，museloop 只用 herdr-core） |
+| `MUSELOOP_AGENTS_DIR` | 编程助手的配置目录 | `~/.kiro/agents` |
+| `MUSELOOP_ALLOWED_HOSTS` | 允许的 Host 头，逗号分隔，防 DNS 重绑定 | `localhost,127.0.0.1` |
+| `MUSELOOP_WS_ALLOWED_CLIENTS` | 允许连 WebSocket 的客户端 IP | `127.0.0.1,::1,localhost` |
+| `MUSELOOP_WS_ALLOWED_ORIGINS` | 允许的 WebSocket Origin，逗号分隔 | 同源 |
+| `MUSELOOP_CORS_ORIGINS` | 允许的跨域来源，逗号分隔 | 空 |
+| `MUSELOOP_FORWARDED_ALLOW_IPS` | 信任的反代 IP，`*` 表示全信 | 回环 |
+| `MUSELOOP_LOG_LEVEL` | 日志级别 | `INFO` |
+| `MUSELOOP_AGUI_ENABLED` | 打开 AG-UI 平面 | 关 |
+| `MUSELOOP_AGENT_PLUGINS_ENABLED` | 打开插件面 | 关 |
+| `MUSELOOP_AUTH_LOCAL_TOKEN` | 本地令牌，设了就开鉴权 | 无（鉴权默认关） |
+| `MUSELOOP_AUTH_JWKS_URI` / `AUTH0_DOMAIN` | 配了 IdP 就开鉴权 | 无 |
 
 ## 5. 冒烟测试
 
@@ -164,7 +163,7 @@ kill $(cat ~/.aws/cli-agent-orchestrator/serve.pid)
 # 测已经在跑的服务
 python scripts/deploy-smoke.py --base-url http://127.0.0.1:8000
 
-# 自己起一个服务测完关掉（临时状态目录，不碰真实的 ~/.aws/cli-agent-orchestrator）
+# 自己起一个服务测完关掉（临时状态目录，不碰真实的 ~/.museloop）
 python scripts/deploy-smoke.py --base-url http://127.0.0.1:8000 --start
 ```
 
@@ -203,7 +202,7 @@ Web 界面挂在 `/` 上，不在 `openapi.json` 里，不单独查就会漏掉�
 | `/diffs` | Diff 汇总页 | `GET /api/diffs` | 未实现 |
 | `/features` | 功能总览页 | `GET /api/features` | 未实现（`features/` 目录里有 171 条功能的清单，接口还没有） |
 | `/events` | 事件流页 | `GET /api/events`(SSE) | 已有：`GET /events`、`GET /events/history` |
-| `/skills` | 技能与提示词页 | `GET /api/skills` 等 | 部分：`GET /skills/{名称}`、`GET /settings/skill-dirs`、`POST /settings/skill-dirs`；`GET /plugins`、`POST /plugins/validate` 存在但默认关（`CAO_AGENT_PLUGINS_ENABLED`） |
+| `/skills` | 技能与提示词页 | `GET /api/skills` 等 | 部分：`GET /skills/{名称}`、`GET /settings/skill-dirs`、`POST /settings/skill-dirs`；`GET /plugins`、`POST /plugins/validate` 存在但默认关（`MUSELOOP_AGENT_PLUGINS_ENABLED`） |
 | `/settings` | 设置页 | `GET /api/settings` 等 | 部分：`GET/POST /settings/agent-dirs`、`GET/POST /settings/skill-dirs`、`GET /settings/memory` |
 
 已实现的接口共 127 条，冒烟测试一次全过（见第 5 节）。剩下的缺口是接口本身没写，
@@ -213,13 +212,9 @@ Web 界面挂在 `/` 上，不在 `openapi.json` 里，不单独查就会漏掉�
 
 **`uv sync` 过了，但 `museloop-server` 报 `ModuleNotFoundError: No module named 'museloop'`**
 
-已知的基线问题，不是部署姿势不对：`pyproject.toml` 的 wheel 包路径写的是
-`src/museloop` 和 `src/museloop_workflow`，仓库里的实际目录是
-`src/cli_agent_orchestrator` 和 `src/cao_workflow`。Hatchling 照着写的不存在的目录
-打了一个空壳 wheel —— `uv sync` 不报错，`import museloop` 一定失败。
-
-绕过办法（本仓库当前就靠它跑）：`PYTHONPATH=src`，然后
-`python -m cli_agent_orchestrator.api.main`。`scripts/serve-local.sh` 与
+先确认 `uv sync` 真的装上了当前仓库（`uv run python -c "import museloop"` 能通过就说明装对了）。
+还在源码目录里直接跑的话，补上 `PYTHONPATH=src`，然后
+`python -m museloop.api.main`。`scripts/serve-local.sh` 与
 `scripts/deploy-smoke.py` 已经内置了这个回退，不用手动加。
 
 **端口被占**
@@ -244,7 +239,7 @@ MUSELOOP_HOME_DIR=~/.museloop-dev bash scripts/serve-local.sh --port 8001
 
 **Web 界面打不开，但 `/health` 是 200**
 
-前端产物没构建。产物应该在 `src/cli_agent_orchestrator/web_ui/index.html`；
+前端产物没构建。产物应该在 `src/museloop/web_ui/index.html`；
 不在就进 `web/` 跑 `npm ci && npm run build`。另外注意页面用的是 hash 路由，
 地址是 `/#/agents` 而不是 `/agents`，后者回 404（JSON）。
 
@@ -254,5 +249,5 @@ MUSELOOP_HOME_DIR=~/.museloop-dev bash scripts/serve-local.sh --port 8001
 MUSELOOP_HOME_DIR=~/.museloop bash scripts/serve-local.sh
 ```
 
-`CAO_HOME_DIR` 在 `constants.py` 里是导入时求值的，必须在启动服务**之前**设好。
+`MUSELOOP_HOME_DIR` 在 `constants.py` 里是导入时求值的，必须在启动服务**之前**设好。
 

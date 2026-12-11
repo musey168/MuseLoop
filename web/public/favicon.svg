@@ -1,5 +1,5 @@
 <!--
-  Favicon variant of the CLI Agent Orchestrator mark.
+  Favicon variant of the museloop mark.
 
   Deliberately NOT the same drawing as museloop-mark.svg. The outlined mark relies
   on an 11-unit ring and 7-unit connectors; at 16px those land on roughly one
@@ -17,7 +17,7 @@
   4-unit stroke halo is what reaches the edge of the viewBox.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img"
-     aria-label="CLI Agent Orchestrator">
+     aria-label="museloop">
   <defs>
     <linearGradient id="museloopFavicon" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#0F73E0"/>

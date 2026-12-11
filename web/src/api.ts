@@ -186,7 +186,7 @@ export const FALLBACK_CREATE_BUDGET_MS = 90000
  */
 const HEALTH_READ_BUDGET_MS = 5000
 
-// The constants below mirror `cli_agent_orchestrator/utils/init_allowance.py`
+// The constants below mirror `museloop/utils/init_allowance.py`
 // and the two provider modules it reads, so this client and the Python clients
 // derive the SAME number from the same `provider_init_timeout`. They are
 // duplicated because the browser cannot import Python; the drift guard is
@@ -485,7 +485,7 @@ export interface MemoryDetail extends MemorySummary {
 
 // ── Graph layer (Issue #348) ────────────────────────────────────────────
 // Wire shape of GET /graph/{provider}. Mirrors the server's GraphView.to_dict
-// (src/cli_agent_orchestrator/api/main.py get_graph_endpoint). `attrs` is an
+// (src/museloop/api/main.py get_graph_endpoint). `attrs` is an
 // open bag — the renderer reads is_hub / is_orphan but the server may add more.
 export interface GraphNode {
   id: string
@@ -526,7 +526,7 @@ export interface GraphExportResult {
 // ── Workflow run journal (Issue #504 / U8) ──────────────────────────────
 // Wire shapes for the durable workflow-run read APIs consumed by the
 // Workflows web surface. Each interface mirrors a server Pydantic model in
-// src/cli_agent_orchestrator/api/main.py (RunInspection, StepInspection,
+// src/museloop/api/main.py (RunInspection, StepInspection,
 // EventTimelinePage, RunComparison, DiagnosticBundle) or a sibling-intent
 // (#505) shape (RunSummaryRow). All read-only over already-built endpoints;
 // U8 adds NO server code.

@@ -350,7 +350,7 @@ def repair_cmd(do_apply, receipt_id, add_headings):
 
 def _vault_config():
     """加载已配置的 release-one 知识库，失败时抛出 CLI 可见的错误。"""
-    from cli_agent_orchestrator.services.settings_service import get_vault_config
+    from museloop.services.settings_service import get_vault_config
 
     try:
         config = get_vault_config()
@@ -371,7 +371,7 @@ def _configured_vault():
 
 def _vault_scope_binding(scope: str, scope_id: str | None):
     """解析迁移所需的已配置可写知识库映射。"""
-    from cli_agent_orchestrator.services.vault.binding import VaultBinding, resolve
+    from museloop.services.vault.binding import VaultBinding, resolve
 
     config, vault = _configured_vault()
     binding = resolve(scope, scope_id, vault_config=config)
@@ -413,7 +413,7 @@ def vault():
 )
 def vault_status(out_format):
     """显示持久化的知识库投影状态与配置告警。"""
-    from cli_agent_orchestrator.services.vault.status import get_vault_status
+    from museloop.services.vault.status import get_vault_status
 
     config = _vault_config()
     for item in get_vault_status(config):
@@ -545,7 +545,7 @@ def vault_scan(fingerprints, dry_run):
 )
 def vault_reconcile(do_apply, out_format):
     """把扫描到的知识库笔记归并进派生状态。"""
-    from cli_agent_orchestrator.services.vault.reconcile import reconcile
+    from museloop.services.vault.reconcile import reconcile
 
     _config, configured_vault = _configured_vault()
     _render_vault_payload(reconcile(configured_vault, apply=do_apply), out_format)

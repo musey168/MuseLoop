@@ -23,7 +23,7 @@ export default defineConfig({
   // Worker bundles are built in a separate pass; record them too (no worker today, so no record).
   worker: { plugins: () => [bundledPackagesPlugin({ project: 'web', config: 'web-worker' })] },
   build: {
-    outDir: '../src/cli_agent_orchestrator/web_ui',
+    outDir: '../src/museloop/web_ui',
     emptyOutDir: true,
   },
   test: {

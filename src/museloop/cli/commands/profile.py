@@ -37,7 +37,7 @@ def _resolve_profile_path(name_or_path: str) -> Optional[Path]:
         return None
 
     # 裸名字：用会搜索所有库的共享查找逻辑
-    from cli_agent_orchestrator.utils.agent_profiles import _read_agent_profile_source
+    from museloop.utils.agent_profiles import _read_agent_profile_source
 
     try:
         _read_agent_profile_source(name_or_path)
@@ -66,7 +66,7 @@ def _read_profile_text(name_or_path: str) -> Optional[str]:
         return None
 
     # 裸名字：用共享查找
-    from cli_agent_orchestrator.utils.agent_profiles import _read_agent_profile_source
+    from museloop.utils.agent_profiles import _read_agent_profile_source
 
     try:
         return _read_agent_profile_source(name_or_path)
@@ -245,7 +245,7 @@ def remove_cmd(name: str, yes: bool):
 @profile.command("templates")
 def templates_cmd():
     """列出可用于生成新配置档的智能体模板。"""
-    from cli_agent_orchestrator.services.agent_scaffold import list_templates
+    from museloop.services.agent_scaffold import list_templates
 
     templates = list_templates()
     if not templates:

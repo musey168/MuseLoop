@@ -54,7 +54,7 @@ def info():
             except (subprocess.CalledProcessError, FileNotFoundError):
                 pass
             # 有浏览器终端正在展示这个智能体时，'#S' 可能给出它的私有视图会话
-            # （caoweb-*），那个会话链接的是智能体的窗口。
+            # （museloopweb-*），那个会话链接的是智能体的窗口。
             session_name = web_view_owner(session_name, _read_view_owner)
 
         if session_name and session_name.startswith(SESSION_PREFIX):

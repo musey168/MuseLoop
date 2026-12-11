@@ -195,7 +195,7 @@ def _hash_line(catalog: Any) -> tuple[str | None, str | None]:
 @click.option("--json", "as_json", is_flag=True, help="以 JSON 输出。")
 def match_show(as_json: bool) -> None:
     """显示校验过的目录、它的警告和它的哈希。"""
-    from cli_agent_orchestrator.decisions import catalog as cat
+    from museloop.decisions import catalog as cat
 
     # 警告只在下面打印一次；加载过程不重复记日志。
     with cat.problems_printed_by_caller():

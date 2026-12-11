@@ -183,17 +183,17 @@ def resolve_commands():
             {},
         )
     src = REPO_ROOT / "src"
-    if (src / "cli_agent_orchestrator").is_dir():
+    if (src / "museloop").is_dir():
         env = dict(os.environ)
         env["PYTHONPATH"] = str(src) + (
             os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
         )
         return (
-            ["uv", "run", "python", "-m", "cli_agent_orchestrator.cli.main", "init"],
-            ["uv", "run", "python", "-m", "cli_agent_orchestrator.api.main"],
+            ["uv", "run", "python", "-m", "museloop.cli.main", "init"],
+            ["uv", "run", "python", "-m", "museloop.api.main"],
             env,
         )
-    raise SystemExit("找不到 museloop 包：src/museloop 与 src/cli_agent_orchestrator 都不存在")
+    raise SystemExit("找不到 museloop 包：src/museloop 不存在")
 
 
 def free_port() -> int:
@@ -217,7 +217,7 @@ class StartedServer:
     def start(self):
         init_cmd, serve_cmd, extra_env = resolve_commands()
         self.env = dict(os.environ)
-        self.env["CAO_HOME_DIR"] = str(self.home)
+        self.env["MUSELOOP_HOME_DIR"] = str(self.home)
         self.env.update(extra_env)
 
         print(f"==> 初始化临时状态目录 {self.home}")

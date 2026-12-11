@@ -195,22 +195,22 @@ describe('initAllowanceMs mirrors the Python init allowance', () => {
     // exactly the coupling that rots in silence (the same reasoning as
     // test/agent_plugins/test_web_timeout_drift.py), so the Python sources are
     // the authority and this test fails the moment one of them moves.
-    const initAllowancePy = 'src/cli_agent_orchestrator/utils/init_allowance.py'
+    const initAllowancePy = 'src/museloop/utils/init_allowance.py'
     expect(pythonConstant(initAllowancePy, '_INIT_PHASES')).toBe(4)
     expect(pythonConstant(initAllowancePy, '_DELIVERY_CONFIRM_ALLOWANCE')).toBe(60)
     expect(
-      pythonConstant('src/cli_agent_orchestrator/providers/antigravity_cli.py', 'SHELL_WAIT_TIMEOUT_S'),
+      pythonConstant('src/museloop/providers/antigravity_cli.py', 'SHELL_WAIT_TIMEOUT_S'),
     ).toBe(10)
     expect(
-      pythonConstant('src/cli_agent_orchestrator/providers/antigravity_cli.py', 'READY_TIMEOUT_FLOOR_S'),
+      pythonConstant('src/museloop/providers/antigravity_cli.py', 'READY_TIMEOUT_FLOOR_S'),
     ).toBe(180)
     expect(
-      pythonConstant('src/cli_agent_orchestrator/providers/kimi_cli.py', 'READY_TIMEOUT_FLOOR_S'),
+      pythonConstant('src/museloop/providers/kimi_cli.py', 'READY_TIMEOUT_FLOOR_S'),
     ).toBe(120)
   })
 
   it('reads the field name the server actually reports', () => {
-    const main = readFileSync(join(REPO_ROOT, 'src/cli_agent_orchestrator/api/main.py'), 'utf-8')
+    const main = readFileSync(join(REPO_ROOT, 'src/museloop/api/main.py'), 'utf-8')
     // GET /health gained this field in #1002 (P3-1); it is the only way the
     // browser can see the value, so a rename must fail here.
     expect(main).toContain('"provider_init_timeout": int(get_server_settings()["provider_init_timeout"])')

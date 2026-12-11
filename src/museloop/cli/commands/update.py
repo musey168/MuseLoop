@@ -64,7 +64,7 @@ def _receipt_path() -> Optional[Path]:
     return receipt if receipt.is_file() else None
 
 
-def _cao_requirement(receipt: Path) -> Optional[dict]:
+def _museloop_requirement(receipt: Path) -> Optional[dict]:
     """从回执里取出 MUSELOOP 的 requirement 映射，取不到时返回 None。
 
     对损坏或未来格式的回执保持防御：任何解析错误或意外形状（``tool`` 不是表、``requirements``

@@ -1,9 +1,9 @@
 /**
- * The CLI Agent Orchestrator mark, inlined rather than loaded as an asset.
+ * The museloop mark, inlined rather than loaded as an asset.
  *
  * At 32px this is smaller than the HTTP request that would fetch it, and the
  * dashboard build output is force-included into the Python wheel
- * (`src/cli_agent_orchestrator/web_ui/**` in pyproject.toml), so keeping the
+ * (`src/museloop/web_ui/**` in pyproject.toml), so keeping the
  * logo out of the asset pipeline means one less packaged file to lose.
  *
  * These are the dark-surface colors from docusaurus/static/img/museloop-mark-dark.svg

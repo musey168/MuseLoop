@@ -26,9 +26,7 @@ usage() {
   -h, --help          显示本帮助
 
 环境变量：
-  MUSELOOP_HOME_DIR   状态根目录。代码真正认的是 CAO_HOME_DIR，本脚本把
-                      MUSELOOP_HOME_DIR 当成它的别名，两个都设时以 CAO_HOME_DIR 为准
-  CAO_HOME_DIR        同上，默认 ~/.aws/cli-agent-orchestrator
+  MUSELOOP_HOME_DIR   状态根目录，默认 ~/.museloop
 EOF
 }
 
@@ -46,11 +44,10 @@ done
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-# 状态根目录。constants.py 只读 CAO_HOME_DIR（导入时求值），默认在
-# ~/.aws/cli-agent-orchestrator。规格书写的 MUSELOOP_HOME_DIR 代码里没有，
-# 这里仅作别名，方便照规格书调用。
-STATE_DIR="${CAO_HOME_DIR:-${MUSELOOP_HOME_DIR:-$HOME/.aws/cli-agent-orchestrator}}"
-export CAO_HOME_DIR="$STATE_DIR"
+# 状态根目录。constants.py 只读 MUSELOOP_HOME_DIR（导入时求值），默认在
+# ~/.museloop。
+STATE_DIR="${MUSELOOP_HOME_DIR:-$HOME/.museloop}"
+export MUSELOOP_HOME_DIR="$STATE_DIR"
 LOG_DIR="$STATE_DIR/logs"
 LOG_FILE="$LOG_DIR/serve.log"
 PID_FILE="$STATE_DIR/serve.pid"
@@ -62,17 +59,17 @@ uv sync
 # python 本身，kill 才能真的把服务停掉（包一层 uv run 就 kill 不掉了）。
 PYTHON_BIN="$(uv run python -c 'import sys; print(sys.executable)')"
 
-# 命令解析：包名重命名（src/museloop）落地后走 museloop-* 入口脚本，
-# 还没落地就退回源码目录直接跑模块。
+# 命令解析：装好了 museloop-* 入口脚本就直接用，
+# 没装就退回源码目录直接跑模块。
 if "$PYTHON_BIN" -c "import museloop" >/dev/null 2>&1; then
   INIT_CMD=("$PYTHON_BIN" -m museloop.cli.main init)
   SERVE_CMD=("$PYTHON_BIN" -m museloop.api.main)
-elif [ -d "$REPO_ROOT/src/cli_agent_orchestrator" ]; then
+elif [ -d "$REPO_ROOT/src/museloop" ]; then
   export PYTHONPATH="$REPO_ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
-  INIT_CMD=("$PYTHON_BIN" -m cli_agent_orchestrator.cli.main init)
-  SERVE_CMD=("$PYTHON_BIN" -m cli_agent_orchestrator.api.main)
+  INIT_CMD=("$PYTHON_BIN" -m museloop.cli.main init)
+  SERVE_CMD=("$PYTHON_BIN" -m museloop.api.main)
 else
-  echo "找不到 museloop 包：src/museloop 与 src/cli_agent_orchestrator 都不存在" >&2
+  echo "找不到 museloop 包：src/museloop 不存在" >&2
   exit 1
 fi
 

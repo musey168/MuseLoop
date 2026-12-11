@@ -1,6 +1,6 @@
 # MUSELOOP Web UI
 
-A single-page dashboard for managing CLI Agent Orchestrator sessions, agents, flows, and settings from the browser.
+A single-page dashboard for managing museloop sessions, agents, flows, and settings from the browser.
 
 ## Dependency security
 
@@ -77,7 +77,7 @@ The lockfile also includes `source-map-js` 1.2.2; see
 | Mode | Frontend | Backend | URL |
 |------|----------|---------|-----|
 | **Development** | `npm run dev` (Vite dev server with hot-reload) | `museloop-server` | `http://localhost:5173` |
-| **Production** | `npm run build` (static files emitted into `src/cli_agent_orchestrator/web_ui/`) | `museloop-server` serves the bundled UI from the installed package | `http://localhost:9889` |
+| **Production** | `npm run build` (static files emitted into `src/museloop/web_ui/`) | `museloop-server` serves the bundled UI from the installed package | `http://localhost:9889` |
 
 In development mode, Vite proxies API requests (`/sessions`, `/terminals`, `/agents`, `/flows`, `/settings`, `/health`) to `museloop-server` on port 9889 (configured in `vite.config.ts`).
 
