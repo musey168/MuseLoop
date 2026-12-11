@@ -1,4 +1,4 @@
-# Kimi CLI Provider
+# Kimi CLI provider
 
 本文为上游归档快照，仅供追溯参考；当前实现以 docs/规格-v1.md 与 docs/功能规格-P0.md 为准。
 
@@ -249,7 +249,7 @@ profile 的单个 `timeout` 字段会映射到两个 per-server 字段，并被�
 超出范围的环境取值会被 Kimi 静默忽略并回落到配置默认值——这正是 museloop 总是
 显式设置两者的原因。
 
-### Agent Profile
+### 智能体 profile
 
 Kimi Code 通过 `--agent-file` 接受 **Markdown** 形式的 agent 文件，而不是 YAML。museloop
 在运行时 home 旁边写一个启动作用域的文件：
@@ -322,7 +322,7 @@ Kimi Code 用颜色 253 的 `●` 表示答案。24 位（`38;2;R;G;B`）项目�
 有意为之：Kimi 自身的两种样式都是灰阶的，因此真彩色行宁可判为*推理*，误判答案会
 抛出提取错误（响亮失败），而误判的推理行静默泄漏进消息则不会。
 
-### Agent Profile
+### 智能体 profile
 
 Legacy profile 是**可选的**。如果提供，provider 会：
 
@@ -550,7 +550,7 @@ kimi --help    # expect --auto / --agent-file, or --mcp-config
 `UNKNOWN` 结论永不缓存，所以修好二进制文件就够了——重试
 不需要重启 `museloop-server`。
 
-### "Kimi Code is asking to trust this folder and museloop will not answer it"
+### 「Kimi Code 正在询问是否信任此文件夹，museloop 不会代为回答」
 
 这是预期行为。该文件夹在你真实的 `KIMI_CODE_HOME` 中未受信任。
 要么在正常 Kimi 中预信任那一个仓库（方式 A，推荐——该决定会被继承，

@@ -1,4 +1,4 @@
-# OpenCode CLI Provider
+# OpenCode CLI provider
 
 > 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
@@ -145,7 +145,7 @@ OpenCode 通过每个 agent 文件里的 `permission:` YAML frontmatter 原生�
 
 `museloop launch` 上的 `--auto-approve` 符合全仓库一致的语义：它只跳过 museloop 启动时的确认提示。工具限制仍然会被强制执行，而且这个标志不会修改 `OPENCODE_CONFIG_DIR` 里的任何文件。它**没有**对应的 `museloop install` 版本——安装时的权限完全由 profile 的 `allowedTools` / `role` 决定。
 
-## Skills
+## 技能
 
 museloop 的 skills（例如 `museloop-supervisor-protocols`、`museloop-worker-protocols`）通过 OpenCode 原生的 **`skill` 工具**以渐进加载的方式暴露给 OpenCode agent——它们**不会**被塞进 agent 的系统提示词里。
 

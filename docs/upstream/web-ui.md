@@ -105,9 +105,9 @@ ssh -L 9889:localhost:9889 your-remote-host
 64 个 Unicode 码点上限之前去掉首尾空白。编辑过长会显示错误并保留草稿。
 创建默认值、清空和重试行为见[终端描述 API 契约](api.md#terminal-描述)。
 
-### Workflows
+### 工作流
 
-Workflows 标签页列出已保存的 workflow。选一个就能校验它、运行它，并跟踪它的运行记录。
+工作流标签页列出已保存的 workflow。选一个就能校验它、运行它，并跟踪它的运行记录。
 新建 workflow 会打开 workflow 构建器，它用来一步步搭出一个 YAML workflow：给每一步挑一个
 智能体配置，填好该配置声明的参数，再写提示词。YAML workflow 还有 Edit 和 Delete。
 CLI 和 MCP 工具只能写 Python workflow，所以构建器和 HTTP 路由是写 YAML 的唯一途径。见

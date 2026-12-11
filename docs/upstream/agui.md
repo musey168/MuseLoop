@@ -115,7 +115,7 @@ data: {"type":"RUN_FINISHED","threadId":"museloop-fleet-f1e2…","runId":"c790�
 runner 字段，而且是元数据：这个快照里没有终端输出、路径或参数。帧通过 id 指名终端，
 因此消费方要关联快照才能知道它属于哪个 runner；会话时间线条目、handoff interrupt
 和 `SUBAGENT_*` 帧都不重复它。（MCP Apps 的 `DashboardSnapshot`、run 平面的快照和
-已废弃的 [legacy framing](#legacy-framing) 保持各自 schema，但它们的终端行同样携带
+已废弃的[旧版框架](#旧版框架)保持各自 schema，但它们的终端行同样携带
 `runner_id`，以及在有观测值时一个实时的非 `null` 的 `status`。）
 
 由于 `terminals` 在任何变化时都整体替换，一次状态变化会重发整个数组（每个终端一行），
@@ -315,7 +315,7 @@ museloop 不声明 AG-UI 的 `transport.resumable` 能力。
 客户端带着自己的游标重连，漏掉的记录会被重放。（MCP Apps 的 `/events` 流保持其
 慢客户端即丢弃的行为，并通过 `museloop_fetch_history` 回填。）
 
-## Legacy framing
+## 旧版框架
 
 `GET /agui/v1/stream` 上的 `?framing=museloop-legacy` 提供 1.0 之前的线路，未做改动，
 只是其机群快照里的终端行多了 `runner_id` 和一个实时的 `status`（并且它从不携带
@@ -583,7 +583,7 @@ run 平面需要 `[agui]` 可选 extra（`ag-ui-protocol` 包）。没有它，�
 |---|---|
 | `AguiConstruct` | 抽象基类：`handle_frame`、`projection`、`emit`（带校验） |
 | `UiEmitter` / `RecordingUiEmitter` / `InProcessUiEmitter` / `HttpUiEmitter` | Emitter 家族（协议 + 实现） |
-| `AguiStreamReader` | 基于 `requests` 的 SSE 读取器，产出 `(event_id, agui_type, data)` 元组；它请求 [legacy framing](#legacy-framing)，下面的构造折叠的正是那些帧 |
+| `AguiStreamReader` | 基于 `requests` 的 SSE 读取器，产出 `(event_id, agui_type, data)` 元组；它请求[旧版框架](#旧版框架)，下面的构造折叠的正是那些帧 |
 | `ToolCallLifecycleTracker` | 把 TOOL_CALL 的开启与终端完成关联起来 |
 | `apply_json_patch_strict` | 纯 RFC-6902 子集（add/remove/replace），绝不改动输入 |
 

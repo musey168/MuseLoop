@@ -7,7 +7,7 @@
 编写方式有两个层级：
 
 - **Python 脚本层**（推荐，功能齐全）——一个 `.py` 程序，通过 `museloop_workflow` shim 驱动 Agent 步骤。这是**主要的编写路径**：它支持真正的分支、并发扇出（fan-out）、按迭代对 Agent 输出做 Python 处理，以及参数化输入。[`museloop-workflow` 技能](../skills/museloop-workflow/SKILL.md) 会教你如何使用。（旧的声明式 `workflow-author` YAML 技能已**退役**。）
-- **YAML 层**（更简单、更受限）——一份针对固定顺序的声明式规格。它更易编写、易 lint，但其中的 `parallel` / `pipeline` / `loop` 模式**已被保留、当前构建尚不可执行**（它们校验为 `pass_reserved`，不会运行）。它适用于顺序规格：一步可以依据与更早某步答案的一次比较来决定运行还是跳过（见 [YAML 步骤字段：`when`](#yaml-步骤字段when)）；对于任何控制流更复杂的情况，请写脚本。YAML 规格在 Web UI 的工作流构建器中创建与编辑（见 [Web UI 中的工作流](web-ui.md#workflows)），或通过 HTTP 在 `POST /workflows` 与 `PUT /workflows/{name}` 上带 `tier: "yaml"` 提交，走与 Python 规格相同的受保护写入路径（见 [API 概览中的工作流](api.md#工作流)）。CLI 动词与 MCP 编写工具只写 Python 规格，它们从不发送 `tier`，且有测试会检查 MCP 工具发送的请求体，因此 FR-10 仍然成立：没有任何编写工具要求用户选择格式。不过 `tier` 并非安全边界。任何能访问 HTTP 路由的东西都能发送它，而认证默认关闭。
+- **YAML 层**（更简单、更受限）——一份针对固定顺序的声明式规格。它更易编写、易 lint，但其中的 `parallel` / `pipeline` / `loop` 模式**已被保留、当前构建尚不可执行**（它们校验为 `pass_reserved`，不会运行）。它适用于顺序规格：一步可以依据与更早某步答案的一次比较来决定运行还是跳过（见 [YAML 步骤字段：`when`](#yaml-步骤字段when)）；对于任何控制流更复杂的情况，请写脚本。YAML 规格在 Web UI 的工作流构建器中创建与编辑（见 [Web UI 中的工作流](web-ui.md#工作流)），或通过 HTTP 在 `POST /workflows` 与 `PUT /workflows/{name}` 上带 `tier: "yaml"` 提交，走与 Python 规格相同的受保护写入路径（见 [API 概览中的工作流](api.md#工作流)）。CLI 动词与 MCP 编写工具只写 Python 规格，它们从不发送 `tier`，且有测试会检查 MCP 工具发送的请求体，因此 FR-10 仍然成立：没有任何编写工具要求用户选择格式。不过 `tier` 并非安全边界。任何能访问 HTTP 路由的东西都能发送它，而认证默认关闭。
 
 拿不准时，就写脚本。
 

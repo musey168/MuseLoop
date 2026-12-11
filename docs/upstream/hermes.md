@@ -1,4 +1,4 @@
-# Hermes Provider
+# Hermes provider
 
 > 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
@@ -16,7 +16,7 @@ hermes profile alias test-worker
 which test-worker
 ```
 
-## museloop Profile
+## museloop 智能体 profile
 
 创建一个选择 Hermes provider 的 museloop agent profile：
 

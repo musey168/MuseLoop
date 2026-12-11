@@ -1,4 +1,4 @@
-# Cursor CLI Provider
+# Cursor CLI provider
 
 > 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
