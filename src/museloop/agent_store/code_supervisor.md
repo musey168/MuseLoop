@@ -1,7 +1,7 @@
 ---
 name: code_supervisor
 description: 多智能体系统中的编码主管智能体
-role: supervisor  # @museloop-mcp-server, fs_read, fs_list。需要更细粒度的控制，见 docs/tool-restrictions.md
+role: supervisor  # @museloop-mcp-server, fs_read, fs_list。需要更细粒度的控制，见 docs/upstream/tool-restrictions.md
 mcpServers:
   museloop-mcp-server:
     type: stdio

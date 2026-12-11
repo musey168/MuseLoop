@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: 多智能体系统中的代码评审智能体
-role: reviewer  # @builtin, fs_read, fs_list, @museloop-mcp-server。需要更细粒度的控制，见 docs/tool-restrictions.md
+role: reviewer  # @builtin, fs_read, fs_list, @museloop-mcp-server。需要更细粒度的控制，见 docs/upstream/tool-restrictions.md
 tags:
   - review
   - code-review

@@ -1,7 +1,7 @@
 ---
 name: developer
 description: 多智能体系统中的开发智能体
-role: developer  # @builtin, fs_*, execute_bash, @museloop-mcp-server。需要更细粒度的控制，见 docs/tool-restrictions.md
+role: developer  # @builtin, fs_*, execute_bash, @museloop-mcp-server。需要更细粒度的控制，见 docs/upstream/tool-restrictions.md
 tags:
   - coding
   - implementation

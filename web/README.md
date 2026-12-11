@@ -133,7 +133,7 @@ npm run build -- --base=/museloop/
 
 也可以再加额外的自定义目录，这些目录同样会被扫描配置档。
 
-设置服务的后端细节见 [docs/settings.md](../docs/settings.md)。
+设置服务的后端细节见 [docs/upstream/settings.md](../docs/upstream/settings.md)。
 
 ### 终端视图（`TerminalView.tsx`）
 
