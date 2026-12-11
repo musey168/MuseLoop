@@ -59,6 +59,14 @@ func (e *Engine) Tick() {
 	}
 }
 
+// MarkTick 只刷新心跳时间（自动派工主循环每跳结束时调用）。
+// 回收由主循环自己负责，这里不再重复扫描过期租约。
+func (e *Engine) MarkTick() {
+	e.mu.Lock()
+	e.lastTick = time.Now()
+	e.mu.Unlock()
+}
+
 // TickEvery 每隔 d 让引擎心跳一次，用于占位的主循环。
 func TickEvery(e *Engine, d time.Duration) {
 	t := time.NewTicker(d)

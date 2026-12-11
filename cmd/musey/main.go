@@ -23,8 +23,10 @@ import (
 	"github.com/musey168/museloop/internal/harness"
 	"github.com/musey168/museloop/internal/harness/codex"
 	"github.com/musey168/museloop/internal/repo"
+	"github.com/musey168/museloop/internal/scheduler"
 	"github.com/musey168/museloop/internal/server"
 	"github.com/musey168/museloop/internal/store"
+	"github.com/musey168/museloop/internal/workspace"
 )
 
 // version 由发布流程注入。
@@ -121,7 +123,7 @@ func runServe() {
 		fmt.Fprintln(os.Stderr, "启动失败："+err.Error())
 		os.Exit(1)
 	}
-	// 调度器（#23）尚未接入：接口接缝先就位，接入后由它 Start 并驱动。
+	// 这里只校验 harness 配置；真正派工的 driver 由主循环按票用 CodexFactory 现造（每票私有 CODEX_HOME）。
 	defer func() { _ = drv.Close(context.Background()) }()
 
 	// 首次启动即建表并迁移；数据库路径默认在用户配置目录，可用 MUSELOOP_DB 覆盖。
@@ -147,7 +149,14 @@ func runServe() {
 
 	engine := server.NewEngine(version)
 	engine.SetStore(st)
-	go server.TickEvery(engine, 30*time.Second)
+
+	// 自动派工主循环（#84）：配置齐全就起真循环，否则降级为仅心跳 + 过期回收（HTTP 照常可用）。
+	if started, err := startDispatchLoop(cfg, st, engine); err != nil {
+		fmt.Fprintln(os.Stderr, "启动自动派工主循环失败："+err.Error())
+		os.Exit(1)
+	} else if !started {
+		go server.TickEvery(engine, tickInterval())
+	}
 
 	ln, err := net.Listen("tcp", server.ListenAddr)
 	if err != nil {
@@ -171,6 +180,92 @@ func selectHarness(cfg *config.Config) (harness.Driver, error) {
 		return codex.New(codex.Options{Path: cfg.Codex.Path}), nil
 	default:
 		return nil, fmt.Errorf("未知 harness %q；可用：%s", cfg.Harness, strings.Join(availableHarnesses, "、"))
+	}
+}
+
+// tickInterval 读主循环每跳间隔：默认 30 秒，可用 MUSELOOP_TICK_INTERVAL 覆盖（如 10s、1m）。
+func tickInterval() time.Duration {
+	if v := strings.TrimSpace(os.Getenv("MUSELOOP_TICK_INTERVAL")); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d > 0 {
+			return d
+		}
+		fmt.Fprintf(os.Stderr, "MUSELOOP_TICK_INTERVAL=%q 不是合法时长（如 10s），改用默认 %s\n", v, scheduler.DefaultTickInterval)
+	}
+	return scheduler.DefaultTickInterval
+}
+
+// startDispatchLoop 起自动派工主循环（#84）：同步 → 认领 → 派工 → 回收。
+// 缺模型凭据或本机 checkout 时返回 started=false，由调用方降级为仅心跳（不派工也不退出）。
+func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engine) (bool, error) {
+	provider, env, ok := codexProviderFromEnv()
+	if !ok {
+		fmt.Fprintln(os.Stderr, "提示：未设置 MINIMAX_API_KEY，自动派工未启用（仅心跳与过期回收）。设好凭据后重启即自动开工。")
+		return false, nil
+	}
+	loc, err := repo.Load(context.Background(), cfg.Repos, nil)
+	if err != nil {
+		return false, fmt.Errorf("加载本机 checkout 失败：%w", err)
+	}
+	if len(loc.Checkouts()) == 0 {
+		fmt.Fprintln(os.Stderr, "提示：配置里没有本机 checkout（repos），自动派工未启用。在 museloop.yaml 里声明 repos 后再重启。")
+		return false, nil
+	}
+	cwd, _ := os.Getwd()
+	interval := tickInterval()
+	loop, err := scheduler.NewLoop(scheduler.LoopConfig{
+		RunOne: scheduler.RunOneConfig{
+			Store:         st,
+			Locator:       loc,
+			TasksDir:      filepath.Join(cwd, "tasks"),
+			WorkspaceRoot: cfg.Workspace.Root,
+			Hooks:         hooksFromConfig(cfg.Hooks),
+			Provider:      provider,
+			Holder:        "engine:" + strconv.Itoa(os.Getpid()),
+			LeaseTTL:      store.DefaultLeaseTTL,
+			NewDriver:     scheduler.CodexFactory(cfg.Codex.Path, env, nil, st),
+		},
+		Interval: interval,
+		OnTick:   engine.MarkTick,
+	})
+	if err != nil {
+		return false, err
+	}
+	go loop.Run(context.Background())
+	fmt.Printf("自动派工主循环已启动：每 %s 一跳\n", interval)
+	return true, nil
+}
+
+// codexProviderFromEnv 从环境变量组装私有 CODEX_HOME 的模型提供方；缺密钥时 ok=false。
+// 凭据只走环境变量，不落库、不写日志（ADR 0012）。
+func codexProviderFromEnv() (workspace.CodexProvider, []string, bool) {
+	key := strings.TrimSpace(os.Getenv("MINIMAX_API_KEY"))
+	if key == "" {
+		return workspace.CodexProvider{}, nil, false
+	}
+	value := func(k, def string) string {
+		if v := strings.TrimSpace(os.Getenv(k)); v != "" {
+			return v
+		}
+		return def
+	}
+	provider := workspace.CodexProvider{
+		Name:    "minimax",
+		BaseURL: value("MINIMAX_BASE_URL", "https://api.minimaxi.com/v1"),
+		Model:   value("MINIMAX_MODEL", "MiniMax-M2.7-highspeed"),
+		WireAPI: value("MINIMAX_WIRE_API", "responses"),
+		EnvKey:  "MINIMAX_API_KEY",
+	}
+	return provider, []string{"MINIMAX_API_KEY=" + key}, true
+}
+
+// hooksFromConfig 把配置里的四钩子脚本转成工作区钩子参数（含超时）。
+func hooksFromConfig(h config.HooksConfig) workspace.Hooks {
+	return workspace.Hooks{
+		AfterCreate:  h.AfterCreate,
+		BeforeRun:    h.BeforeRun,
+		AfterRun:     h.AfterRun,
+		BeforeRemove: h.BeforeRemove,
+		Timeout:      time.Duration(h.TimeoutMS) * time.Millisecond,
 	}
 }
 
