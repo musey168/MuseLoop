@@ -26,7 +26,8 @@ const (
 )
 
 // 支持的用户层/仓库层/项目层顶层键，用于报错时列出期望值。
-var topLevelKeys = []string{"workspace", "max_concurrent_agents", "harness", "codex", "repos", "projects", "hooks",
+var topLevelKeys = []string{"workspace", "max_concurrent_agents", "max_concurrent_agents_per_host",
+	"max_concurrent_agents_by_state", "harness", "codex", "repos", "projects", "hooks",
 	"name", "description", "default_repo", "workflow", "budget", "max_concurrent", "workspace_root"}
 
 // WorkspaceConfig 是工作区相关设置。
@@ -60,13 +61,15 @@ type BudgetConfig struct {
 
 // Config 是两层配置合并后的结果。
 type Config struct {
-	Workspace           WorkspaceConfig
-	MaxConcurrentAgents int
-	Harness             string
-	Codex               CodexConfig
-	Hooks               HooksConfig
-	Repos               []repo.Spec
-	Projects            map[string]string
+	Workspace                  WorkspaceConfig
+	MaxConcurrentAgents        int
+	MaxConcurrentAgentsPerHost int
+	MaxConcurrentAgentsByState map[string]int
+	Harness                    string
+	Codex                      CodexConfig
+	Hooks                      HooksConfig
+	Repos                      []repo.Spec
+	Projects                   map[string]string
 
 	// 项目层字段：用户层可给默认值，项目配置文件同名键覆盖。
 	ProjectName          string
@@ -120,12 +123,13 @@ func RepoConfigPath(dir string) string {
 // 文件不存在视为使用默认值。
 func Load(userPath, repoPath string) (*Config, error) {
 	cfg := &Config{
-		Workspace:           WorkspaceConfig{Root: expandHome(defaultWorkspaceRoot)},
-		MaxConcurrentAgents: DefaultMaxConcurrentAgents,
-		Harness:             DefaultHarness,
-		Codex:               CodexConfig{Path: defaultCodexPath},
-		Hooks:               HooksConfig{TimeoutMS: DefaultHookTimeoutMS},
-		Projects:            map[string]string{},
+		Workspace:                  WorkspaceConfig{Root: expandHome(defaultWorkspaceRoot)},
+		MaxConcurrentAgents:        DefaultMaxConcurrentAgents,
+		MaxConcurrentAgentsByState: map[string]int{},
+		Harness:                    DefaultHarness,
+		Codex:                      CodexConfig{Path: defaultCodexPath},
+		Hooks:                      HooksConfig{TimeoutMS: DefaultHookTimeoutMS},
+		Projects:                   map[string]string{},
 	}
 	if err := applyFile(cfg, userPath); err != nil {
 		return nil, err
@@ -187,6 +191,27 @@ func applyMap(cfg *Config, raw map[string]any) error {
 				return &ConfigError{Key: key, Expect: "不小于 1 的整数"}
 			}
 			cfg.MaxConcurrentAgents = n
+		case "max_concurrent_agents_per_host":
+			n, ok := val.(int)
+			if !ok {
+				return &ConfigError{Key: key, Expect: "整数（0 表示不限）"}
+			}
+			if n < 0 {
+				return &ConfigError{Key: key, Expect: "不小于 0 的整数（0 表示不限）"}
+			}
+			cfg.MaxConcurrentAgentsPerHost = n
+		case "max_concurrent_agents_by_state":
+			m, err := asMap(key, val)
+			if err != nil {
+				return err
+			}
+			for state, v := range m {
+				n, ok := v.(int)
+				if !ok || n < 0 {
+					return &ConfigError{Key: key + "." + state, Expect: "不小于 0 的整数（该状态的并发上限）"}
+				}
+				cfg.MaxConcurrentAgentsByState[strings.ToLower(strings.TrimSpace(state))] = n
+			}
 		case "harness":
 			s, ok := val.(string)
 			if !ok {
@@ -496,6 +521,10 @@ func resolveProjectFile(path string) string {
 func cloneConfig(c *Config) *Config {
 	out := *c
 	out.Repos = append([]repo.Spec(nil), c.Repos...)
+	out.MaxConcurrentAgentsByState = make(map[string]int, len(c.MaxConcurrentAgentsByState))
+	for k, v := range c.MaxConcurrentAgentsByState {
+		out.MaxConcurrentAgentsByState[k] = v
+	}
 	out.Projects = make(map[string]string, len(c.Projects))
 	for k, v := range c.Projects {
 		out.Projects[k] = v

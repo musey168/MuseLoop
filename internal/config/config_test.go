@@ -54,6 +54,27 @@ func TestLoadRepoOverridesUser(t *testing.T) {
 	}
 }
 
+// 并发四层相关键：默认全局 10、主机与状态桶缺省为 0/空；写入后按值解析，状态键归一为小写。
+func TestLoadConcurrencyKnobs(t *testing.T) {
+	dir := t.TempDir()
+	user := filepath.Join(dir, "user.yaml")
+	writeFile(t, user, "max_concurrent_agents_per_host: 2\nmax_concurrent_agents_by_state:\n  Todo: 3\n")
+
+	cfg, err := Load(user, filepath.Join(dir, "repo.yaml"))
+	if err != nil {
+		t.Fatalf("期望无错误，得到：%v", err)
+	}
+	if cfg.MaxConcurrentAgents != 10 {
+		t.Errorf("全局默认应为 10，得到 %d", cfg.MaxConcurrentAgents)
+	}
+	if cfg.MaxConcurrentAgentsPerHost != 2 {
+		t.Errorf("每主机上限应为 2，得到 %d", cfg.MaxConcurrentAgentsPerHost)
+	}
+	if got := cfg.MaxConcurrentAgentsByState["todo"]; got != 3 {
+		t.Errorf("状态桶 todo 应为 3（键归一为小写），得到 %d，全量 %v", got, cfg.MaxConcurrentAgentsByState)
+	}
+}
+
 func TestLoadRejectsUnknownTopKey(t *testing.T) {
 	dir := t.TempDir()
 	user := filepath.Join(dir, "user.yaml")
