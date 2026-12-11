@@ -14,11 +14,11 @@ try:  # Python 3.11+
 except ModuleNotFoundError:  # Python 3.10 — tomli is a declared dependency there
     import tomli as tomllib  # type: ignore[no-redef]
 
-# MUSELOOP 在 uv tool 下安装用的包名。
+# museloop 在 uv tool 下安装用的包名。
 _PACKAGE = "museloop"
 
 # _classify_source 返回的安装来源类型。安装方式决定了 `museloop update` 如何（以及能否）
-# 把 MUSELOOP 推进到更新的版本。
+# 把 museloop 推进到更新的版本。
 _GIT = "git"  # uv 按记录的 git 来源升级
 _REGISTRY = "registry"  # 未固定版本的 PyPI —— `uv tool upgrade` 就能推进
 _REGISTRY_CONSTRAINED = "registry_constrained"  # 带任意版本约束 —— 用 @latest 解绑
@@ -46,7 +46,7 @@ _GIT_REF = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._/-]|%2[Ff])*")
 
 
 def _receipt_path() -> Optional[Path]:
-    """MUSELOOP 的 uv 安装回执路径，找不到时返回 None。
+    """museloop 的 uv 安装回执路径，找不到时返回 None。
 
     ``uv tool dir`` 打印 tools 根目录；每个工具都有一个 ``<名称>/uv-receipt.toml``
     记录它是怎么安装的。
@@ -65,7 +65,7 @@ def _receipt_path() -> Optional[Path]:
 
 
 def _museloop_requirement(receipt: Path) -> Optional[dict]:
-    """从回执里取出 MUSELOOP 的 requirement 映射，取不到时返回 None。
+    """从回执里取出 museloop 的 requirement 映射，取不到时返回 None。
 
     对损坏或未来格式的回执保持防御：任何解析错误或意外形状（``tool`` 不是表、``requirements``
     不是列表、某条 requirement 不是映射）都返回 None，让调用方回落到已记录的兜底，而不是在
@@ -114,7 +114,7 @@ def _str_field(req: dict, key: str) -> Optional[str]:
 
 
 def _classify_source(receipt: Optional[Path]) -> Tuple[str, Optional[str]]:
-    """判断 MUSELOOP 的安装方式，返回 ``(类型, 细节)``。
+    """判断 museloop 的安装方式，返回 ``(类型, 细节)``。
 
     - ``(_GIT, "git+<url>[@rev]")`` —— 用于状态输出的 git 来源字符串。
     - ``(_DIRECTORY, path)`` / ``(_PATH, path)`` / ``(_EDITABLE, path)`` —— 本地安装位置。
@@ -237,10 +237,10 @@ def _hand_finish_args(req: object) -> Optional[List[str]]:
 
 
 def _unpin_args(receipt: Optional[Path]) -> List[str]:
-    """``uv tool install`` 之后用来解绑 MUSELOOP、并保住回执其余内容的参数。
+    """``uv tool install`` 之后用来解绑 museloop、并保住回执其余内容的参数。
 
     ``uv tool install <pkg>@latest --upgrade`` 会根据它的命令行写出新回执、并不读取旧回执，
-    与 ``uv tool upgrade`` 不同。所以回执记录的每样东西都必须再次传入，否则就会丢失：MUSELOOP 自己
+    与 ``uv tool upgrade`` 不同。所以回执记录的每样东西都必须再次传入，否则就会丢失：museloop 自己
     的 extras、每条其它需求（以 ``--with`` 传入）以及 ``[tool.options]`` 下的索引设置。若
     有任何一项无法重建，就在 uv 运行前抛错，点名该回执并打印一条用户可自行收尾的命令。
     """
@@ -251,7 +251,7 @@ def _unpin_args(receipt: Optional[Path]) -> List[str]:
         if isinstance(req, dict) and req.get("name") == _PACKAGE:
             extras = _extras(req)
             if extras is None or set(req) - {"name", "extras", "specifier"}:
-                problems.append("MUSELOOP 自己的 requirement 记录了 extras 和版本之外的东西")
+                problems.append("museloop 自己的 requirement 记录了 extras 和版本之外的东西")
                 museloop = f"{_PACKAGE}[<extras>]@latest"
             elif extras:
                 museloop = f"{_PACKAGE}[{','.join(extras)}]@latest"
@@ -297,7 +297,7 @@ def _unpin_args(receipt: Optional[Path]) -> List[str]:
         else:
             how = ""
         raise click.ClickException(
-            "`museloop update` 无法在丢掉部分安装内容的情况下解绑 MUSELOOP："
+            "`museloop update` 无法在丢掉部分安装内容的情况下解绑 museloop："
             f"{'；'.join(problems)}。安装信息记录在 {receipt}。请手动重装"
             f"{how}：\n  {shlex.join(['uv', 'tool', 'install', *args])}"
         )
@@ -307,7 +307,7 @@ def _unpin_args(receipt: Optional[Path]) -> List[str]:
 def _build_command(
     kind: str, detail: Optional[str], unpin_args: Optional[Sequence[str]] = None
 ) -> List[str]:
-    """对远端来源的安装类型，推进 MUSELOOP 所需的 uv 调用。
+    """对远端来源的安装类型，推进 museloop 所需的 uv 调用。
 
     - git：``uv tool upgrade <pkg> --reinstall`` 让 uv 复用回执，包括 git 修订和额外需求。
       重装也会刷新 ``@main`` 之类的移动引用。
@@ -349,19 +349,19 @@ def _local_fix_hint(kind: str, location: str) -> str:
 
 @click.command()
 def update():
-    """把 MUSELOOP 更新到最新版本。
+    """把 museloop 更新到最新版本。
 
-    它会（从 uv 的安装回执）判断 MUSELOOP 是怎么装的，然后运行对应的 uv 命令：git 安装按
+    它会（从 uv 的安装回执）判断 museloop 是怎么装的，然后运行对应的 uv 命令：git 安装按
     记录的 ref 和依赖重装；未固定版本的 registry 安装升级到最新发布版；带版本约束的
     registry 安装解绑到最新版。本地的 directory/path/editable 安装没法远程推进，所以
-    命令会打印具体的操作步骤。前提是 MUSELOOP 当初是以 uv tool 安装的。
+    命令会打印具体的操作步骤。前提是 museloop 当初是以 uv tool 安装的。
 
     立即执行，没有确认提示。
     """
     if shutil.which("uv") is None:
         raise click.ClickException(
             "PATH 里没有 uv。`museloop update` 升级的是 uv tool 安装；"
-            "请先安装 uv（https://docs.astral.sh/uv/），或者改用你当初安装 MUSELOOP 时用的"
+            "请先安装 uv（https://docs.astral.sh/uv/），或者改用你当初安装 museloop 时用的"
             "包管理器来更新。"
         )
 
@@ -374,7 +374,7 @@ def update():
         # steps instead of pretending to update.
         assert detail is not None  # local kinds always carry a location
         raise click.ClickException(
-            f"MUSELOOP 是从本地 {kind} 安装的（{detail}）。"
+            f"museloop 是从本地 {kind} 安装的（{detail}）。"
             f"`museloop update` 无法推进本地安装；{_local_fix_hint(kind, detail)}"
         )
 
@@ -398,13 +398,13 @@ def update():
 
     if result.returncode != 0:
         # uv already printed the underlying reason (e.g. "is not installed" when
-        # MUSELOOP was installed some other way). Surface a non-zero exit without
+        # museloop was installed some other way). Surface a non-zero exit without
         # duplicating uv's message.
-        hint = "如果 MUSELOOP 不是用 `uv tool install` 安装的，请改用你当初用的包管理器来更新"
+        hint = "如果 museloop 不是用 `uv tool install` 安装的，请改用你当初用的包管理器来更新"
         if any(" @ " in arg for arg in unpin_args or []):
             # uv checks a carried wheel or directory against its recorded name,
             # so a path that now holds another project fails here.
             hint += "；也可能是记录里的某个包来源变了（见上面 uv 的输出）"
         raise click.ClickException(f"uv 以退出码 {result.returncode} 结束。{hint}。")
 
-    click.echo("✓ MUSELOOP 已是最新版本。正在运行的 museloop-server 需要重启才能用上新版本。")
+    click.echo("✓ museloop 已是最新版本。正在运行的 museloop-server 需要重启才能用上新版本。")

@@ -443,7 +443,7 @@ class TestBuildSkillCatalog:
 
         assert build_skill_catalog() == (
             "## Available Skills\n\n"
-            "The following skills are available exclusively in this MUSELOOP orchestration context. "
+            "The following skills are available exclusively in this museloop orchestration context. "
             "To load a skill's full content, use the `mcp__museloop-mcp-server__load_skill` "
             "tool (NOT the Skill command). These skills are not accessible through "
             "provider-native skill commands or directories.\n\n"

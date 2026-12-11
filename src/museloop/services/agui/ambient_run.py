@@ -7,13 +7,13 @@ The ambient stream is one AG-UI run per connection (spec 1.0 events/lifecycle):
   (``SUBAGENT_STARTED`` / ``SUBAGENT_FINISHED`` / ``SUBAGENT_ERROR``, events/subagents),
   announced before anything is attributed to it, parents before children;
 - every event is a stock SDK model (``type`` in the payload, camelCase fields,
-  integer millisecond ``timestamp``) with MUSELOOP's own envelope under ``metadata.museloop``;
+  integer millisecond ``timestamp``) with museloop's own envelope under ``metadata.museloop``;
 - a deliberate stop (server shutdown, a ``maxSeconds`` limit, the source ending)
   closes every open tool call and invocation, then ends the run with the
   cancelled outcome; a bus overflow ends it with ``RUN_ERROR``; nothing follows
   either.
 
-This is an EDGE layer. It reads the raw MUSELOOP event records and leaves the internal
+This is an EDGE layer. It reads the raw museloop event records and leaves the internal
 ``agui_stream.to_agui_event`` frame and ``ToolCallLifecycleTracker``, which the L2
 constructs and the run plane's live projection consume, as they were, with one
 exception: an ``OrchestrationType`` member in a record's ``orchestration_type`` is
@@ -295,10 +295,10 @@ def _models() -> Any:
 
 
 class AmbientRun:
-    """Fold MUSELOOP event records into one conformant AG-UI run.
+    """Fold museloop event records into one conformant AG-UI run.
 
     Methods return ``[(sse_id, event), ...]``; ``sse_id`` is set on frames that come
-    from a record (the MUSELOOP ``Last-Event-ID`` extension) and ``None`` otherwise.
+    from a record (the museloop ``Last-Event-ID`` extension) and ``None`` otherwise.
     """
 
     def __init__(
@@ -316,8 +316,8 @@ class AmbientRun:
         self.thread_id = thread_id
         self.run_id = run_id
         self._incarnation_of = incarnation_of
-        # Whether MUSELOOP knows a terminal this run has not seen yet. A sender or
-        # terminal_id that is neither open on the run nor known to MUSELOOP (a label
+        # Whether museloop knows a terminal this run has not seen yet. A sender or
+        # terminal_id that is neither open on the run nor known to museloop (a label
         # such as "operator" or "supervisor") never becomes a subagent.
         self._terminal_known = terminal_known
         # The ``agent_profile`` and ``provider`` of a known terminal, to name one
@@ -403,7 +403,7 @@ class AmbientRun:
     # -- records -------------------------------------------------------------
 
     def feed(self, record: Dict[str, Any]) -> List[Item]:
-        """Map one MUSELOOP record to conformant events, synthesizing what must precede them."""
+        """Map one museloop record to conformant events, synthesizing what must precede them."""
         if self.closed:
             return []
         self._current_record = record
@@ -636,9 +636,9 @@ class AmbientRun:
     def _owner_for(self, record: Dict[str, Any], out: List[Any]) -> Optional[str]:
         """The invocation an event belongs to, announcing it first when needed.
 
-        A terminal owns the event when the run has it open, or when MUSELOOP knows it
+        A terminal owns the event when the run has it open, or when museloop knows it
         and its invocation has not finished on this run (then it is announced
-        first). Anything else (a label such as ``"operator"``, an id MUSELOOP does not
+        first). Anything else (a label such as ``"operator"``, an id museloop does not
         know, or a terminal whose invocation already finished) falls back to the
         record's open session invocation, or to no tag: a finished id is never
         reused and no phantom subagent is announced. The caller keeps the raw

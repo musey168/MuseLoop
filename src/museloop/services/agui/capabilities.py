@@ -1,16 +1,16 @@
-"""AG-UI 1.0 capabilities for MUSELOOP's run plane (#1192).
+"""AG-UI 1.0 capabilities for museloop's run plane (#1192).
 
 AG-UI 1.0 (``docs/spec/1.0/basic/capabilities.mdx``) defines the shape of a
 capabilities declaration, ``AgentCapabilities``, and leaves retrieval to the
 implementation: "An implementation that exposes capabilities by any means MUST
-use this shape for them." MUSELOOP serves it at ``GET /agui/v1/capabilities``.
+use this shape for them." museloop serves it at ``GET /agui/v1/capabilities``.
 
 The declaration follows two rules from that page. "A producer SHOULD declare
 only what it does", and "An omitted field means undeclared, not unsupported", so
-a field MUSELOOP cannot vouch for is left out rather than set to ``false``:
+a field museloop cannot vouch for is left out rather than set to ``false``:
 
 - ``humanInTheLoop.approveWithEdits`` is omitted. The schema defines it for
-  *tool-call* interrupts whose ``editedArgs`` replace tool arguments; MUSELOOP's
+  *tool-call* interrupts whose ``editedArgs`` replace tool arguments; museloop's
   interrupts carry no ``toolCallId``, its ``editedArgs`` is answer text, and
   edit is offered per provider. Each interrupt's ``responseSchema`` says whether
   edit is accepted for it.

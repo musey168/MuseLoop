@@ -14,7 +14,7 @@ remote workers, and every failure path.
 
 A kept child is still torn down later, the normal way (:func:`teardown_kept`), by the
 reaper (:func:`reap`) once it has been idle past ``idle_window_minutes``, or to make
-room under ``max_per_session``. A child MUSELOOP sees working is never reaped.
+room under ``max_per_session``. A child museloop sees working is never reaped.
 
 The state is one content-free row per kept terminal in ``kept_terminals``; see
 ``clients.database.KeptTerminalModel``.
@@ -63,7 +63,7 @@ BUSY_STATUSES = frozenset({TerminalStatus.PROCESSING, TerminalStatus.WAITING_USE
 KEEP_OFF = KeepFinishedSettings(**KEEP_FINISHED_DEFAULTS)
 
 # Serializes keep decisions, so two children finishing at once in one session can
-# never both take the last slot. One museloop-server owns a MUSELOOP home (server_lock), so a
+# never both take the last slot. One museloop-server owns a museloop home (server_lock), so a
 # process lock is enough. Teardowns run outside it.
 _keep_lock = threading.Lock()
 
@@ -138,7 +138,7 @@ def _status(terminal_id: str) -> Optional[TerminalStatus]:
 
 
 def _is_idle(terminal_id: str) -> bool:
-    """True only when MUSELOOP can read the status and it is not busy."""
+    """True only when museloop can read the status and it is not busy."""
     status = _status(terminal_id)
     return status is not None and status not in BUSY_STATUSES
 
@@ -285,7 +285,7 @@ def keep_finished(
 
 # The rest of a kept child's report; callers put "kept until <time>" in front of it.
 KEPT_NOTE = (
-    f"本机已开启保留已结束的智能体（{KEEP_FINISHED_SETTING}）：MUSELOOP 会在它"
+    f"本机已开启保留已结束的智能体（{KEEP_FINISHED_SETTING}）：museloop 会在它"
     "空闲该时长后拆除它，操作员手动删除仍会立即移除。"
 )
 

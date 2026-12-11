@@ -1,11 +1,11 @@
-"""Kiro agent identity: run the agent MUSELOOP asked for, or nothing (#1074).
+"""Kiro agent identity: run the agent museloop asked for, or nothing (#1074).
 
 kiro-cli does not refuse an ``--agent`` it cannot load. It prints ``agent "<name>"
 not found, using "kiro_default"`` and starts its built-in default agent, which has
 every built-in tool (shell, write, use_aws and more). Measured on kiro-cli 2.32.0;
 the same fallback follows an agent file that does not parse. kiro-cli 2.35.1's v3
 engine does the same with its ``Default`` agent (read, write, shell and web), for
-a missing name, a v2-only file and an invalid one (#1167). MUSELOOP therefore checks
+a missing name, a v2-only file and an invalid one (#1167). museloop therefore checks
 identity twice, and both checks fail closed:
 
 1. Before launch (``kiro_agent_defined``): one of the agent directories in
@@ -38,7 +38,7 @@ from museloop.utils.text import strip_terminal_escapes
 logger = logging.getLogger(__name__)
 
 # Agents a launch may never be identified as, whatever was requested: kiro-cli's
-# built-in fallback, and the tool-less default agent proposed for MUSELOOP-owned Kiro
+# built-in fallback, and the tool-less default agent proposed for museloop-owned Kiro
 # homes. Provisional (#1074): an explicit request for either is refused too.
 # ``Default`` is the v3 engine's fallback as its header draws it, and ``default``
 # as its fallback notice names it. Provisional (#1167): both spellings, exactly,
@@ -140,7 +140,7 @@ def kiro_agent_dirs(
 
     Provisional (#1074): the workspace is the launch cwd only, not its parents,
     and a workspace agent counts for installed launches; refusing a workspace
-    agent that shadows a global one is left to MUSELOOP-owned Kiro homes.
+    agent that shadows a global one is left to museloop-owned Kiro homes.
     """
     candidates = [
         Path(working_directory) / ".kiro" / "agents",
@@ -181,7 +181,7 @@ def kiro_agent_defined(agent: str, directories: Iterable[Path]) -> bool:
     ``agent``. Whether kiro-cli then loads the file is not decided here; the
     header check after launch is what proves it. Kiro's built-in agents
     (``kiro_help``, ``kiro_planner``) have no file, so they never count:
-    provisional (#1074), MUSELOOP launches installed agent files only.
+    provisional (#1074), museloop launches installed agent files only.
     """
     stem = flatten_path_separators(agent)
     for directory in directories:
@@ -219,7 +219,7 @@ def require_kiro_agent_defined(agent: str, directories: List[Path]) -> None:
             agent,
             f"Kiro agent '{agent}' is refused: it is the agent a Kiro launch falls back to "
             f"when the requested one cannot be loaded, so its header cannot show that "
-            f"the request was honored. Launch an installed MUSELOOP profile instead.",
+            f"the request was honored. Launch an installed museloop profile instead.",
         )
     if not kiro_agent_defined(agent, directories):
         logger.warning(
@@ -230,7 +230,7 @@ def require_kiro_agent_defined(agent: str, directories: List[Path]) -> None:
         raise KiroAgentIdentityError(
             "agent_not_found",
             agent,
-            f"Kiro agent '{agent}' was not found in any agent directory MUSELOOP searches "
+            f"Kiro agent '{agent}' was not found in any agent directory museloop searches "
             f"(the launch directory's .kiro/agents, the directory `museloop install` writes, "
             f"~/.kiro/agents and $KIRO_HOME/agents; the server log lists them). kiro-cli "
             f"would not refuse it: it would start its built-in 'kiro_default' agent, "
@@ -358,7 +358,7 @@ def require_header_identity(
             "header_not_found",
             expected,
             f"Kiro agent identity not confirmed for '{expected}': no TUI header row "
-            f"('<agent> · <model> · ◔ N%') was found after kiro-cli started, so MUSELOOP "
+            f"('<agent> · <model> · ◔ N%') was found after kiro-cli started, so museloop "
             f"cannot tell which agent is running. No task was sent. A kiro-cli TUI "
             f"change can cause this; check the kiro-cli version.",
         )
@@ -368,7 +368,7 @@ def require_header_identity(
             expected,
             f"Kiro agent identity not confirmed for '{expected}': the pane stayed in "
             f"Kiro's plan mode, whose header shows '{PLAN_MODE_AGENT}' instead of the "
-            f"agent's name, so MUSELOOP cannot tell which agent is running. No task was "
+            f"agent's name, so museloop cannot tell which agent is running. No task was "
             f"sent. Launch the agent so that it does not start in plan mode, then retry.",
             observed=", ".join(names),
         )
@@ -377,7 +377,7 @@ def require_header_identity(
             "identity_mismatch",
             expected,
             f"Kiro agent identity not confirmed for '{expected}': the screen shows TUI "
-            f"header rows for more than one agent ({listed}), so MUSELOOP cannot tell which "
+            f"header rows for more than one agent ({listed}), so museloop cannot tell which "
             f"agent is running. No task was sent. kiro-cli may have fallen back to its "
             f"built-in agent: check `kiro-cli agent list` for errors, and the launch "
             f"directory for a name that renders like a Kiro header, then retry.",
@@ -390,7 +390,7 @@ def require_header_identity(
             expected,
             f"Kiro agent identity not confirmed for '{expected}': the TUI header shows a "
             f"partial agent name{beside} ({listed}), elided or wrapped by a narrow pane "
-            f"or a long name, so MUSELOOP cannot tell which agent is running. No task was "
+            f"or a long name, so museloop cannot tell which agent is running. No task was "
             f"sent. Widen the pane or use a shorter agent name, then retry.",
             observed=", ".join(names),
         )
@@ -413,7 +413,7 @@ def require_header_identity(
             expected,
             f"Kiro agent identity not confirmed for '{expected}': the header names it, "
             f"but kiro-cli printed that it did not load that agent and is using "
-            f"'{fallback}' instead, so MUSELOOP cannot tell which agent is running. No task "
+            f"'{fallback}' instead, so museloop cannot tell which agent is running. No task "
             f"was sent. Check `kiro-cli agent list` for errors and that the agent file "
             f"loads on this Kiro engine, then retry.",
             observed=fallback,

@@ -103,7 +103,7 @@ def _get_contradiction_semaphore() -> asyncio.Semaphore:
 # Sentinel sanitisation — strip anything that looks like a known sentinel
 # from article bodies before prompt assembly (T1.b).
 _SENTINEL_STRIP_RE = re.compile(r"<<<(?:ARTICLE_[AB]|END)>>>|<<<MUSELOOP_[A-Z_]+_v\d+>>>")
-_ELISION_MARKER = "[... earlier content elided by MUSELOOP compiler — see git history ...]\n\n"
+_ELISION_MARKER = "[... earlier content elided by museloop compiler — see git history ...]\n\n"
 
 # T1.e suspicion heuristic
 _SUSPICION_RE = re.compile(r"contradicts.{0,40}false", re.IGNORECASE)

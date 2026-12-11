@@ -208,7 +208,7 @@ class TerminalModel(Base):
     model = Column(String, nullable=True)  # resolved per-launch model; NULL = provider default
     model_honored = Column(Boolean, nullable=True)  # NULL = unknown for pre-migration rows
     working_directory = Column(String, nullable=True)  # launch-time cwd (optional)
-    allowed_tools = Column(String, nullable=True)  # JSON-encoded list of MUSELOOP tool names
+    allowed_tools = Column(String, nullable=True)  # JSON-encoded list of museloop tool names
     # JSON-encoded delegation ceiling: the most this terminal may grant to the
     # children it creates (utils/delegation.py). Capped by the creator's own
     # ceiling at creation time and read from THIS ROW when it creates children,
@@ -224,7 +224,7 @@ class TerminalModel(Base):
     # ``metadata``.  Currently Kimi stores ``legacy`` / ``code`` here.
     provider_variant = Column(String, nullable=True)
     # Ordered, general-to-specific array of strings (JSON-encoded), e.g.
-    # '["tenant_1", "project_5", "folder_12"]'. MUSELOOP only does ordered-prefix
+    # '["tenant_1", "project_5", "folder_12"]'. museloop only does ordered-prefix
     # matching (list_siblings); consumers own what the levels mean (#432).
     group = Column(Text, nullable=True)
     # Free-form JSON (JSON-encoded dict), consumer-defined, no fixed schema.
@@ -243,7 +243,7 @@ class TerminalModel(Base):
     # polls for the outcome is never left waiting on a task that no longer exists.
     initial_delivery_json = Column("initial_delivery", Text, nullable=True)
     # Creation-time lifecycle ownership for deferred initialization.  True
-    # means an external observer (rather than MUSELOOP itself) owns final failure
+    # means an external observer (rather than museloop itself) owns final failure
     # settlement, so runtime/lifecycle cleanup may dismantle provider resources
     # but must retain this registry row until that observer acknowledges it.
     deferred_init_external_owner = Column(
@@ -261,7 +261,7 @@ class TerminalModel(Base):
     # distinguish the old rows from failures that belong to the CURRENT live
     # session. NULL is reserved for rows created before this column existed.
     session_incarnation_id = Column(String, nullable=True)
-    # Whether MUSELOOP recorded that this Kiro runtime passed its identity check (#1074).
+    # Whether museloop recorded that this Kiro runtime passed its identity check (#1074).
     # False is written with every kiro_cli row and True only once the provider's
     # header check has passed; it never goes back. NULL means a non-Kiro row, or a
     # row that predates the column. A kiro_cli terminal takes typed input only when
@@ -324,7 +324,7 @@ class TerminalModel(Base):
 
 
 class KeptTerminalModel(Base):
-    """A finished child terminal MUSELOOP is keeping instead of tearing down (#1225).
+    """A finished child terminal museloop is keeping instead of tearing down (#1225).
 
     Only written while ``terminal.keep_finished.enabled`` is on, so with the setting
     off this table stays empty and no ``terminals`` row changes. Content-free on
@@ -348,7 +348,7 @@ class KeptTerminalModel(Base):
     __table_args__ = (Index("ix_kept_terminals_session_name", "session_name"),)
 
 
-# What made MUSELOOP keep a terminal (#1225 phase 1).
+# What made museloop keep a terminal (#1225 phase 1).
 KEEP_REASONS = ("handoff", "delete_terminal")
 
 
@@ -395,7 +395,7 @@ class InboxModel(Base):
     created_at = Column(UTCDateTime, default=_utcnow)
     delivery_attempts = Column(Integer, nullable=False, default=0, server_default="0")
     last_error = Column(String, nullable=True)
-    # 1 for a notice MUSELOOP queued itself (auto-forward, worker ended, delivery
+    # 1 for a notice museloop queued itself (auto-forward, worker ended, delivery
     # failed). The failure-notice loop guard reads this, never the text.
     is_system_notice = Column(Integer, nullable=False, default=0, server_default="0")
 
@@ -823,7 +823,7 @@ def get_launch_record(terminal_id: str) -> Optional[Dict[str, Any]]:
 
 
 def terminal_has_recorded_museloop_call(terminal_id: str, since: datetime) -> bool:
-    """Did ``terminal_id`` make a MUSELOOP call the server recorded at or after ``since``?
+    """Did ``terminal_id`` make a museloop call the server recorded at or after ``since``?
 
     Read-only evidence that a terminal still counted as initializing is in fact
     up and working (#1277): a launch record naming it as the caller (its
@@ -1519,7 +1519,7 @@ def _migrate_delivery_failure_columns() -> None:
     PRAGMA table_info gate per table, ALTER TABLE ADD COLUMN only for a missing
     column. A table that does not exist yet is skipped: create_all makes it with
     the columns. Existing rows read as "no reply in flight", "no failures" and
-    "not a MUSELOOP notice".
+    "not a museloop notice".
     """
     import sqlite3
 
@@ -3053,7 +3053,7 @@ def delete_idempotency_key(key: str, expected_terminal_id: str) -> bool:
 
 
 def terminal_exists(terminal_id: str) -> bool:
-    """Whether ``terminal_id`` names a terminal MUSELOOP currently has a row for.
+    """Whether ``terminal_id`` names a terminal museloop currently has a row for.
 
     A plain, quiet existence check (``get_terminal_metadata`` logs a warning on a
     miss). The AG-UI ambient stream uses it so that a sender label such as
@@ -3068,7 +3068,7 @@ def terminal_exists(terminal_id: str) -> bool:
 
 
 def get_terminal_label(terminal_id: str) -> Optional[Dict[str, Optional[str]]]:
-    """The ``agent_profile`` and ``provider`` of a terminal MUSELOOP has a row for, or ``None``.
+    """The ``agent_profile`` and ``provider`` of a terminal museloop has a row for, or ``None``.
 
     Quiet, like ``terminal_exists``. The AG-UI ambient stream names a terminal it
     first meets mid-replay from this, instead of the generic name "terminal".
@@ -3187,7 +3187,7 @@ def update_terminal_metadata(terminal_id: str, metadata: Optional[Dict[str, Any]
 def update_terminal_deferred_init_failure(
     terminal_id: str, failure: Optional[Dict[str, Any]]
 ) -> bool:
-    """Replace MUSELOOP-owned deferred-init failure state for one terminal."""
+    """Replace museloop-owned deferred-init failure state for one terminal."""
 
     import json as _json
 
@@ -3414,7 +3414,7 @@ def list_siblings_by_group_prefix(
     klabulan, 2026-07-17/18): ``caller_session`` (the caller's own
     ``tmux_session``) is an implicit, non-bypassable first filter ON TOP of
     the group-prefix match, unless ``cross_session=True`` is explicitly
-    passed. Without this, two unrelated MUSELOOP sessions that happen to reuse
+    passed. Without this, two unrelated museloop sessions that happen to reuse
     the same ``group`` prefix (a naming collision, a copy-pasted template,
     two features that picked the same tenant/project id) would silently
     discover each other -- the same class of "implicitly-scoped state that
@@ -3525,7 +3525,7 @@ def list_terminals_by_session(tmux_session: str) -> List[Dict[str, Any]]:
     ``terminal_service.create_terminal``), and a worker's row cannot precede its
     conductor's because the MCP handoff either resolves a caller that already
     has a row (``GET /terminals/{caller_id}``, which raises if the id is stale)
-    or, when it is running outside a MUSELOOP terminal, records no caller at all and
+    or, when it is running outside a museloop terminal, records no caller at all and
     starts a NEW session in which the worker is itself the conductor. Reuse
     after deletion does not reorder surviving rows -- see ``TerminalModel`` for
     the mechanism and its limits.
@@ -4055,7 +4055,7 @@ def create_inbox_message(
 ) -> InboxMessage:
     """Create inbox message with status=MessageStatus.PENDING.
 
-    ``is_system_notice`` marks a notice MUSELOOP queues itself, so a failure of that
+    ``is_system_notice`` marks a notice museloop queues itself, so a failure of that
     notice is never reported back as a failure (see ``handle_messages_failed``).
     Only server code sets it; the inbox POST never does.
 
@@ -4737,7 +4737,7 @@ def close_delegation_edge_with_message(
     An edge with a reply in flight is never claimed this way: the worker has
     answered, so no auto-forward or worker-ended notice may go out for it, even
     when the reply was marked after the caller listed the edge (design D2, D8).
-    ``is_system_notice`` marks the queued message as a notice MUSELOOP wrote.
+    ``is_system_notice`` marks the queued message as a notice museloop wrote.
     """
     with SessionLocal() as db:
         count = (

@@ -11,8 +11,8 @@ Scoped strictly to the maintainer's own suggested Phase 1 (this module +
 global launch flag and the ``museloop worktrees clean`` CLI command are Phase 2/3,
 intentionally not built here to keep this PR reviewable-sized.
 
-No new MUSELOOP-side persistence: a worktree's path and branch are both derived
-deterministically from the terminal_id MUSELOOP already generates for every
+No new museloop-side persistence: a worktree's path and branch are both derived
+deterministically from the terminal_id museloop already generates for every
 terminal (``generate_terminal_id()``, unique and server-controlled, never
 user-supplied), so ``create_terminal``/``delete_terminal`` can locate a
 worktree at teardown time from the terminal_id alone -- git's own
@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 # Kept out of the repo's own working tree root and namespaced under one
 # directory so a single `git worktree list`/`rm -rf` scopes cleanly to
-# everything MUSELOOP has ever provisioned here.
+# everything museloop has ever provisioned here.
 WORKTREE_SUBDIR = ".museloop/worktrees"
 BRANCH_PREFIX = "museloop/"
 
@@ -102,7 +102,7 @@ def create_worktree(repo_root: str, terminal_id: str) -> str:
     repo's current HEAD. Returns the new worktree's absolute path.
 
     ``terminal_id`` is server-generated (never user-supplied), so the
-    derived path/branch need no additional sanitization beyond what MUSELOOP's
+    derived path/branch need no additional sanitization beyond what museloop's
     own terminal-id generator already guarantees (a fixed-alphabet,
     fixed-length id -- see ``generate_terminal_id``).
 
@@ -127,10 +127,10 @@ def _ensure_worktree_subdir_gitignored(repo_root: str) -> None:
     """Best-effort: write ``<repo_root>/.museloop/worktrees/.gitignore`` (``*``) the
     first time a worktree is created there, so the main checkout's own
     ``git status``/``git add -A`` never sees -- and never stages as an
-    embedded-repo gitlink -- the worktrees MUSELOOP provisions inside it. The
+    embedded-repo gitlink -- the worktrees museloop provisions inside it. The
     target repo is arbitrary user code; we cannot assume its own
     ``.gitignore`` already excludes ``.museloop/worktrees`` (this repo's own
-    ``.gitignore`` only excludes its unrelated ``.worktrees``), so MUSELOOP must
+    ``.gitignore`` only excludes its unrelated ``.worktrees``), so museloop must
     write its own ignore file rather than rely on one being present.
 
     Never raises: a failure here (e.g. read-only filesystem) must not fail
@@ -188,9 +188,9 @@ def remove_worktree(repo_root: str, terminal_id: str) -> None:
 
 def list_worktrees(repo_root: str) -> list[dict[str, str | bool]]:
     """Parsed ``git worktree list --porcelain`` for ``repo_root`` -- the AC's
-    'list' operation. No MUSELOOP-side persistence to query: git's own
+    'list' operation. No museloop-side persistence to query: git's own
     bookkeeping is authoritative, so this always reflects reality even if a
-    worktree was added/removed outside MUSELOOP.
+    worktree was added/removed outside museloop.
 
     Raises:
         WorktreeError: ``repo_root`` is not a git repository, or the list
@@ -215,12 +215,12 @@ def list_worktrees(repo_root: str) -> list[dict[str, str | bool]]:
 
 
 def parse_worktree_path(path: object) -> tuple[str, str] | None:
-    """If ``path`` looks like a MUSELOOP-managed worktree, or a subdirectory of
+    """If ``path`` looks like a museloop-managed worktree, or a subdirectory of
     one (``<repo_root>/.museloop/worktrees/<terminal_id>[/...]``), return
     ``(repo_root, terminal_id)``; otherwise ``None``.
 
     Used at teardown time to recognize a worktree-provisioned terminal from
-    its own live pane working directory alone -- no separate MUSELOOP-side
+    its own live pane working directory alone -- no separate museloop-side
     tracking of "which terminals are worktree-backed" is needed, since the
     path shape itself is the marker.
 

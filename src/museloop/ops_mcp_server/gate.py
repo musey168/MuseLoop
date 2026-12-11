@@ -83,11 +83,11 @@ def ops_tool_denied_reason(tool_name: str, arguments: Mapping[str, Any]) -> Opti
 
     Fails closed. An unset ``MUSELOOP_TERMINAL_ID`` is the supported operator context
     -- this server run by a human's MCP host, which is also how a client runs
-    ``museloop-ops`` from the operator agent-plugin OUTSIDE MUSELOOP -- and is unchanged by
+    ``museloop-ops`` from the operator agent-plugin OUTSIDE museloop -- and is unchanged by
     this gate. Once a caller claims an identity, every failure to resolve it
     denies.
 
-    The same plugin delivered by ``museloop install`` to an agent MUSELOOP launches is NOT
+    The same plugin delivered by ``museloop install`` to an agent museloop launches is NOT
     that context: the terminal is bound, so it is gated here. The grant is the
     fixed :data:`MUSELOOP_OPS_MCP_SERVER_SELECTOR`, never ``@<key>`` for whatever key
     the profile declares this server under -- this process cannot see that key.

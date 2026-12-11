@@ -172,7 +172,7 @@ def install(
 
         # Snapshot before publishing: writing the new record overwrites the
         # previous `projected_skill_names`, and the rebuild needs the prior
-        # projection both to report a winner change and to recognize MUSELOOP's own
+        # projection both to report a winner change and to recognize museloop's own
         # already-placed entries as managed rather than pre-existing.
         # The lifecycle lock opens HERE, not at the top: the git clone and
         # validation that precede it are the slow, network-bound, READ-ONLY part
@@ -232,7 +232,7 @@ def uninstall(
 
     The pre-install store state is restored exactly, except that the plugin's
     ``PLUGIN_DATA`` directory persists unless ``purge_data`` is set — §9.1
-    permits either, and MUSELOOP's rule is explicit so the idempotence property (P5)
+    permits either, and museloop's rule is explicit so the idempotence property (P5)
     is decidable rather than ambiguous.
 
     This function does **not** prompt. The warn-and-confirm gate belongs to the

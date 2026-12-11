@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class NativeBinding:
-    """A scope that continues to use the native MUSELOOP wiki."""
+    """A scope that continues to use the native museloop wiki."""
 
     scope: str
     scope_id: Optional[str]

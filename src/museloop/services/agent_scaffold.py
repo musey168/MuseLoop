@@ -16,7 +16,7 @@ from jsonschema import Draft202012Validator
 # Templates live under src/museloop/templates/
 _TEMPLATES_ROOT = Path(__file__).resolve().parent.parent / "templates"
 
-# Extensions that enable Jinja2 autoescape. MUSELOOP scaffold templates are named
+# Extensions that enable Jinja2 autoescape. museloop scaffold templates are named
 # ``template.<ext>.j2`` (e.g. ``template.md.j2``), and ``select_autoescape``
 # matches on the *final* filename suffix, so the compound ``<ext>.j2`` forms
 # are listed alongside the bare extensions: a future ``template.html.j2`` /

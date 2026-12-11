@@ -56,7 +56,7 @@ def _validate_key(key: str) -> str:
 
 @click.group()
 def memory():
-    """管理 MUSELOOP 记忆。"""
+    """管理 museloop 记忆。"""
 
 
 @dataclasses.dataclass(frozen=True)

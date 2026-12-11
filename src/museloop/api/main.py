@@ -2075,7 +2075,7 @@ async def lifespan(app: FastAPI):
         set_herdr_inbox_service(None)
         logger.info("Herdr inbox service stopped")
     if isinstance(backend, HerdrAppBackend):
-        # One `hc connect` child per terminal MUSELOOP typed into: end them with the server.
+        # One `hc connect` child per terminal museloop typed into: end them with the server.
         backend.close_inputs()
 
     if deferred_init_recovery_task is not None:
@@ -2731,7 +2731,7 @@ def _agui_ambient_response(
         return frame
 
     def replay() -> List[Dict[str, Any]]:
-        # A MUSELOOP extension (docs/agui.md): choose which buffered records this NEW run
+        # A museloop extension (docs/agui.md): choose which buffered records this NEW run
         # narrates first. Failure-isolated, as on the legacy path.
         try:
             if since:
@@ -2858,7 +2858,7 @@ async def agui_stream(
     via ``agui_stream.to_agui_event``; unchanged except that the terminal rows of its
     fleet snapshot gain ``runner_id`` and a live ``status``), with
     ``Deprecation`` and ``Link`` headers. ``since`` / ``Last-Event-ID`` replay is
-    a MUSELOOP extension that chooses which buffered records the new run narrates
+    a museloop extension that chooses which buffered records the new run narrates
     first (``docs/agui.md#replay``).
 
     Default-off: returns 404 unless the AG-UI surface is enabled via
@@ -3136,7 +3136,7 @@ async def agui_stream_post(
     - A non-empty ``resume[]`` is refused with 400: the ambient run raises no
       interrupts, so there is nothing to answer here. Answers go to
       ``POST /agui/v1/run``.
-    - ``forwardedProps.museloop`` takes MUSELOOP's options: ``since`` (ISO-8601 replay bound)
+    - ``forwardedProps.museloop`` takes museloop's options: ``since`` (ISO-8601 replay bound)
       and ``maxSeconds`` (1-3600; the run then ends with the cancelled outcome).
     - ``messages``, ``tools``, ``context`` and ``state`` are accepted and not used:
       the ambient run observes the fleet.
@@ -3251,7 +3251,7 @@ async def agui_stream_post(
     )
 
 
-# A terminal id longer than this is not looked up: no MUSELOOP terminal id is near it.
+# A terminal id longer than this is not looked up: no museloop terminal id is near it.
 _REFUSAL_TERMINAL_ID_MAX = 128
 
 
@@ -3261,7 +3261,7 @@ def _publish_ui_refusal(component: str, claimed_terminal_id: Optional[str]) -> N
     The record is built from a fixed schema (``services/agui/refusal.py``): the
     cleaned name and a fold count. The props are never read, and the body's
     ``session_name`` and any other key are ignored. The terminal is recorded only
-    if MUSELOOP has a row for it, and its session is then taken from that row; the
+    if museloop has a row for it, and its session is then taken from that row; the
     stream derives the subagent from the terminal. Otherwise the record is
     unattributed. It goes into the event log, so its SSE id is one a reconnect
     can resume from, and onto the bus with ``publish_lossy``, so a flood can't
@@ -3602,7 +3602,7 @@ async def agui_capabilities(
     """Return the run plane's AG-UI 1.0 capabilities (GET /agui/v1/capabilities).
 
     The body is one ``AgentCapabilities`` object in the 1.0 schema shape. AG-UI
-    leaves retrieval to the implementation, so MUSELOOP serves it beside
+    leaves retrieval to the implementation, so museloop serves it beside
     ``POST /agui/v1/run``, at the same ``museloop:read`` floor. The declaration is
     informative; the run's own events stay authoritative. It omits
     ``humanInTheLoop.approveWithEdits`` (each interrupt's ``responseSchema``
@@ -3868,7 +3868,7 @@ async def validate_agent_profile_endpoint(
 
     Distinct from ``/agents/profiles/templates/validate``, which checks a
     *template config* against that template's own schema. This checks a
-    *finished profile* against ``agent_profile.schema.json`` plus MUSELOOP
+    *finished profile* against ``agent_profile.schema.json`` plus museloop
     conventions, and is the HTTP equivalent of ``museloop profile validate``.
 
     Deliberately NOT guarded by ``SCOPE_WRITE``, for the same reason as the
@@ -4189,7 +4189,7 @@ async def get_agent_profile_source_endpoint(
     The authoring counterpart to ``GET /agents/profiles/{name}``. That route calls
     ``load_agent_profile``, which applies ``resolve_env_vars`` to the raw text
     *before* parsing, so substitution reaches the Markdown body as well as the
-    frontmatter, and the substitution source is the managed MUSELOOP ``.env`` file.
+    frontmatter, and the substitution source is the managed museloop ``.env`` file.
     Using that response to pre-fill an editor and then PUT it back would persist
     resolved secret values into a plaintext profile. ``safe_substitute`` leaves
     unset variables intact, which would make the damage selective and silent.
@@ -4571,7 +4571,7 @@ def _with_untrusted_warning(payload: Dict) -> Dict:
     Every response describing a plugin carries it — list, install, validate, and
     the 422 body for an unloadable install — so a client cannot render an install
     affordance without having been handed the text to show beside it. Requirement
-    22.1 puts the obligation on MUSELOOP, and a warning present only on the *list*
+    22.1 puts the obligation on museloop, and a warning present only on the *list*
     response is satisfiable by a client that never calls list.
 
     That the unloadable-install 422 carries it too is the case worth stating:
@@ -5296,7 +5296,7 @@ async def get_session(
     _scopes: List[str] = Depends(require_any_scope(SCOPE_READ, SCOPE_WRITE, SCOPE_ADMIN)),
 ) -> Dict:
     # Same naming contract as POST /sessions and DELETE: a bare name is the
-    # caller's alias for the prefixed MUSELOOP session, so GET /sessions/demo reads
+    # caller's alias for the prefixed museloop session, so GET /sessions/demo reads
     # museloop-demo instead of 404ing right after POST /sessions/demo/label
     # succeeded (plauzy, #724 review). Validate the EFFECTIVE name, before the
     # try block, so a malformed name surfaces as 400 instead of being mapped
@@ -5330,7 +5330,7 @@ async def delete_session(
     _scopes: List[str] = Depends(require_any_scope(SCOPE_ADMIN)),
 ) -> Dict:
     # Same naming contract as POST /sessions: a bare name is the caller's alias
-    # for the prefixed MUSELOOP session, never a reference to a personal tmux session
+    # for the prefixed museloop session, never a reference to a personal tmux session
     # of that name. Canonicalise here so DELETE /sessions/dev tears down
     # museloop-dev and can never reach an operator's own "dev".
     session_name = ensure_session_prefix(session_name)
@@ -5957,7 +5957,7 @@ async def list_terminal_siblings(
             "Sibling discovery is session-scoped by default (issue #432 "
             "design discussion, 2026-07-17/18): results are additionally "
             "filtered to this terminal's own tmux session unless this is "
-            "explicitly set to true. Prevents two unrelated MUSELOOP sessions "
+            "explicitly set to true. Prevents two unrelated museloop sessions "
             "that happen to reuse the same group prefix from silently "
             "discovering each other."
         ),
@@ -6011,7 +6011,7 @@ async def get_terminal_memory_context(
     terminal_id: TerminalId,
     _scopes: List[str] = Depends(require_any_scope(SCOPE_READ, SCOPE_WRITE, SCOPE_ADMIN)),
 ):
-    """Return the MUSELOOP memory context block for a terminal as plain text.
+    """Return the museloop memory context block for a terminal as plain text.
 
     Used by the Kiro AgentSpawn hook to inject memory into agent context.
     Returns empty 200 if no memories exist for this terminal.
@@ -6429,7 +6429,7 @@ async def exit_terminal(
         return {"success": True}
     except TerminalInputBlockedError as e:
         # A text exit command (e.g. "/exit") goes through dispatch_input, which
-        # refuses a terminal MUSELOOP does not trust (#1074) the same way /input
+        # refuses a terminal museloop does not trust (#1074) the same way /input
         # does. That is a conflict with the terminal's state, not a server
         # fault -- matching the 409 POST /terminals/{id}/input already returns.
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
@@ -7459,7 +7459,7 @@ async def create_workflow_endpoint(
 
     THE FIRST NETWORK-REACHABLE SPEC WRITE PATH. ``create_workflow`` shipped in Bolt 3 pass 3A and had
     no caller — this endpoint and its ``PUT`` sibling are what make it reachable, for the CLI verbs and
-    (from the next batch) the MCP authoring tools, which reach MUSELOOP over HTTP like any other client.
+    (from the next batch) the MCP authoring tools, which reach museloop over HTTP like any other client.
 
     ``SCOPE_WRITE`` rather than ``SCOPE_ADMIN``: writing a spec is a write, not an administrative act.
     ``DELETE``'s admin-only tier reflects that deletion is unrecoverable, whereas create and replacement
@@ -8401,7 +8401,7 @@ async def submit_workflow_run_endpoint(
             if capture_error is not None:
                 raise capture_error
         except approval_gate.PlanIdentityUnavailableError as e:
-            # 503, not 403: the freeze above returned None, so MUSELOOP could not complete its own work and
+            # 503, not 403: the freeze above returned None, so museloop could not complete its own work and
             # nothing about the caller was wrong. MUST precede the arm below, which is its base class
             # -- a broad-first ordering returns 403 and reads as correct.
             raise HTTPException(
@@ -8642,7 +8642,7 @@ async def get_workflow_run_endpoint(
     2. The ONLY protection is the scope dependency above, and it is INERT in the
        default deployment: with no IdP and no ``MUSELOOP_AUTH_LOCAL_TOKEN`` configured,
        ``require_any_scope`` returns the full scope set and enforces nothing. A
-       local MUSELOOP server therefore
+       local museloop server therefore
        serves step output and error text to any caller that can reach the port.
 
     ``steps[].terminal_id`` is set from the moment a step's terminal exists, so a
@@ -10282,7 +10282,7 @@ async def resume_workflow_run_endpoint(
             )
         except approval_gate.PlanIdentityUnavailableError as e:
             # issue #583 Bolt 3, ``approval-enforcement-default``: 503, because the manifest already
-            # on the row carries no readable identifier -- a MUSELOOP-side failure, not a permission
+            # on the row carries no readable identifier -- a museloop-side failure, not a permission
             # problem. MUST precede the base-class arm below for the same ordering reason as the two
             # start arms.
             raise HTTPException(
@@ -10381,7 +10381,7 @@ async def replay_workflow_step_endpoint(
     Writing no journal row and emitting no event is what makes replay safe on a
     recorded run — and it also means a replay execution is INVISIBLE to anything
     treating the journal or event stream as the execution audit log, and is not
-    gated by plan approval (which gates run *starts*). That is consistent with MUSELOOP's
+    gated by plan approval (which gates run *starts*). That is consistent with museloop's
     local single-operator model; the service logs each replay at INFO, which is the
     trail. A deployment that needs replays audited should read those logs, not the
     journal.
@@ -11207,12 +11207,12 @@ async def terminal_ws(websocket: WebSocket, terminal_id: str):
     Do NOT expose the server to untrusted networks (e.g. --host 0.0.0.0)
     without authentication.
 
-    Provisional (#1074): a Kiro terminal whose identity MUSELOOP has not verified
+    Provisional (#1074): a Kiro terminal whose identity museloop has not verified
     (``terminal_service.terminal_input_refusal``) gets output but no input. The
     attach is accepted, its output is forwarded, and each ``input`` frame is
     re-checked and dropped while the terminal is refused, so typing starts once
     its identity check passes. The attach is refused before accept, with 4409,
-    only when MUSELOOP itself already reclaimed that untrusted runtime: an attach by
+    only when museloop itself already reclaimed that untrusted runtime: an attach by
     the row's session and window names could then only reach another window.
     """
     # Reject connections from clients outside the configured allowlist.
@@ -11909,7 +11909,7 @@ async def internal_memory_store(
     body: InternalMemoryStoreRequest,
     _scopes: List[str] = Depends(require_any_scope(SCOPE_WRITE, SCOPE_ADMIN)),
 ) -> Any:
-    """Store memory on this node for a remote MUSELOOP worker."""
+    """Store memory on this node for a remote museloop worker."""
     from museloop.services.memory_service import MemoryPartialWriteError
 
     _require_memory_enabled()
@@ -12019,7 +12019,7 @@ async def internal_memory_restore(
     body: InternalMemoryRestoreRequest,
     _scopes: List[str] = Depends(require_any_scope(SCOPE_WRITE, SCOPE_ADMIN)),
 ) -> Any:
-    """Undo an automatic supersede for a remote MUSELOOP worker (#1335)."""
+    """Undo an automatic supersede for a remote museloop worker (#1335)."""
     _require_memory_enabled()
     from museloop.services.memory_service import MemoryPartialWriteError
 

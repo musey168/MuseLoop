@@ -82,7 +82,7 @@ class ProviderManager:
     ) -> BaseProvider:
         """Create and store provider instance.
 
-        ``session_id`` (issue #1082): a MUSELOOP-generated id for a FRESH claude_code
+        ``session_id`` (issue #1082): a museloop-generated id for a FRESH claude_code
         launch, distinct from ``resume_session_id`` (which resumes a PRIOR one).
         Supported only by claude_code, same restriction as ``resume_session_id``.
 
@@ -314,7 +314,7 @@ class ProviderManager:
             raise UnsupportedKimiError(
                 "Cannot reconstruct an existing Kimi terminal after restart: "
                 "its launch dialect was not persisted. Recreate the terminal so "
-                "MUSELOOP can resolve and store the active Kimi CLI dialect."
+                "museloop can resolve and store the active Kimi CLI dialect."
             )
 
         # Create provider on-demand
@@ -435,7 +435,7 @@ class ProviderManager:
                 #
                 # Nothing about the *dialect* is inferred here — no provider is
                 # reconstructed for a NULL/unknown row — and the deletion target
-                # is this terminal's own deterministic path inside MUSELOOP's managed
+                # is this terminal's own deterministic path inside museloop's managed
                 # root, validated before any recursive delete. ``cleanup()`` is a
                 # no-op returning True when there is no such home, which is the
                 # ordinary legacy case.
@@ -463,7 +463,7 @@ class ProviderManager:
     def _cleanup_kiro_home(terminal_id: str, metadata: Optional[dict]) -> bool:
         """Remove a per-launch Kiro home with no live provider; False to retry later.
 
-        A home is removed only with proof that MUSELOOP prepared it: the prepared
+        A home is removed only with proof that museloop prepared it: the prepared
         home this process holds, the archive's record, or an ephemeral Kiro
         terminal row (written only after the home was prepared). An entry at
         the path without proof is left alone.

@@ -105,7 +105,7 @@ def _run_handoff_test(provider: str, agent_profile: str, task_message: str, cont
         assert "esc to interrupt" not in output, "TUI spinner leaked into output"
 
         # Handoff prefix should not appear in extracted output
-        assert "[MUSELOOP Handoff]" not in output, "Handoff prefix leaked into output"
+        assert "[museloop Handoff]" not in output, "Handoff prefix leaked into output"
 
         # At least one content keyword should be present
         output_lower = output.lower()

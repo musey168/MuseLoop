@@ -1,4 +1,4 @@
-"""MUSELOOP security package — default-off OAuth 2.1 / RFC 9728 auth layer.
+"""museloop security package — default-off OAuth 2.1 / RFC 9728 auth layer.
 
 Re-exports the scope taxonomy and the auth helpers so callers can do
 ``from museloop.security import get_scopes_for_local_token,

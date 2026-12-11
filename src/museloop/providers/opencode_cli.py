@@ -117,7 +117,7 @@ class OpenCodeCliProvider(BaseProvider):
             session_name: Name of the tmux session
             window_name: Name of the tmux window
             agent_profile: Name of the installed OpenCode agent (e.g. ``"developer"``)
-            allowed_tools: Optional MUSELOOP tool list (informational; enforcement is via frontmatter)
+            allowed_tools: Optional museloop tool list (informational; enforcement is via frontmatter)
             model: Optional model override passed via ``--model`` at launch
         """
         super().__init__(terminal_id, session_name, window_name, allowed_tools)
@@ -147,7 +147,7 @@ class OpenCodeCliProvider(BaseProvider):
             if v1 != v2:
                 self._cli_major = 1 if v1 else 2
                 return
-            # Before variant persistence, MUSELOOP launched v1 only. Its permission
+            # Before variant persistence, museloop launched v1 only. Its permission
             # dialog hides the footer; recognize that known state on old rows.
             if not v1 and not v2 and re.search(PERMISSION_PROMPT_PATTERN, clean):
                 self._cli_major = 1

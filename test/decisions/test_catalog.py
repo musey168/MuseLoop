@@ -230,7 +230,7 @@ def test_bad_model_ids_and_providers_are_dropped_without_echoing_them():
     assert loaded.valid and loaded.model_count() == 3
     assert loaded.warnings == (
         "decisions.match.models.codex.<invalid> is not a valid model id; declaration dropped",
-        "decisions.match.models.not_a_cli is not a MUSELOOP provider; dropped",
+        "decisions.match.models.not_a_cli is not a museloop provider; dropped",
         "decisions.match.models.copilot_cli must be an object; dropped",
     )
     assert all("rm -rf" not in warning for warning in loaded.warnings)

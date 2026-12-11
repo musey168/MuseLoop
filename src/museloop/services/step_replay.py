@@ -223,7 +223,7 @@ def decide(
             CHECKED BEFORE THE READ — a caller bug should not cost a journal round-trip, and
             it must not reach rule 6 either: there it would mismatch a stored ``v2`` value and
             halt the run with ``DIVERGED``, i.e. report tampering-shaped evidence about the
-            user's script when the defect is in MUSELOOP. That false attribution is the one real
+            user's script when the defect is in museloop. That false attribution is the one real
             threat this unit introduces, and it is a truthfulness threat rather than a
             confidentiality one. The message names ``step_id`` and echoes NEITHER the supplied
             value nor the stored one (SR-1): the supplied value is arbitrary caller text under

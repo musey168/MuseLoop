@@ -30,12 +30,12 @@ from museloop.utils.terminal import wait_for_shell
 
 logger = logging.getLogger(__name__)
 
-#: MUSELOOP transport name -> the ``type`` value Copilot CLI's MCP config expects.
+#: museloop transport name -> the ``type`` value Copilot CLI's MCP config expects.
 #:
 #: Copilot's documented vocabulary is ``local``/``stdio`` for a command-based
 #: server, ``http`` for Streamable HTTP, and ``sse`` for the legacy transport
 #: (https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers).
-#: MUSELOOP and the Agent Plugins ``mcp.json`` schema use the MCP specification's
+#: museloop and the Agent Plugins ``mcp.json`` schema use the MCP specification's
 #: ``streamable-http``, which Copilot has no case for, so the value has to be
 #: translated rather than passed through — the same defect class as
 #: ``GROK_URL_TRANSPORTS`` (review 3) and ``KIMI_TRANSPORTS`` (review 5222539218
@@ -50,7 +50,7 @@ logger = logging.getLogger(__name__)
 #:
 #: Only these spellings translate. An absent or unrecognised ``type`` is left
 #: alone: ``_map_entry`` always emits ``type`` for a plugin server, so a type-less
-#: entry came from a hand-written profile — or is MUSELOOP's own in-session server,
+#: entry came from a hand-written profile — or is museloop's own in-session server,
 #: which carries no ``type`` and works because Copilot infers a command-based
 #: server from ``command``. Inventing one would be a behaviour change beyond this
 #: finding, which is the same boundary ``KIMI_TRANSPORTS`` draws.
@@ -262,16 +262,16 @@ class CopilotCliProvider(BaseProvider):
 
     def _build_runtime_mcp_config(self) -> str:
         # Resolve the bundled museloop-mcp-server console script to a PATH-independent
-        # invocation, and forward this MUSELOOP's own address/home, via the shared
+        # invocation, and forward this museloop's own address/home, via the shared
         # resolver. This config is rebuilt fresh at every launch (persisted=False),
-        # so the bundled server always learns the MUSELOOP that is about to start it.
+        # so the bundled server always learns the museloop that is about to start it.
         museloop_server = forward_terminal_identity(
             resolve_mcp_server_config({"command": "museloop-mcp-server", "args": [], "disabled": False}),
             self.terminal_id,
             server_name="museloop-mcp-server",
         )
         # Copilot starts a stdio MCP server with only PATH and a few platform
-        # variables, so the workflow step identity that MUSELOOP sets on this terminal's
+        # variables, so the workflow step identity that museloop sets on this terminal's
         # window never reached the server, and ``workflow_return`` answered "not
         # set". Copilot expands ``${VAR:-}`` in ``env`` from its own environment;
         # outside a workflow step the values are empty, which the tool rejects.
@@ -283,7 +283,7 @@ class CopilotCliProvider(BaseProvider):
             # forward_terminal_identity injects this terminal's own
             # MUSELOOP_TERMINAL_ID (the key is deliberately NOT hand-written in the
             # literal above -- the forwarder is the one writer of it), and
-            # resolve_mcp_server_config adds the launching MUSELOOP's coordinates for
+            # resolve_mcp_server_config adds the launching museloop's coordinates for
             # the bundled server (#1066).
             "museloop-mcp-server": museloop_server
         }
@@ -306,7 +306,7 @@ class CopilotCliProvider(BaseProvider):
 
             for name, cfg in ((profile.mcpServers if profile else None) or {}).items():
                 if name in merged_servers:
-                    # MUSELOOP's own in-session server is not replaceable by a plugin.
+                    # museloop's own in-session server is not replaceable by a plugin.
                     continue
                 entry = dict(cfg) if isinstance(cfg, dict) else cfg.model_dump(exclude_none=True)
                 declared = entry.get("type")
@@ -314,7 +314,7 @@ class CopilotCliProvider(BaseProvider):
                 if translated is not None:
                     entry["type"] = translated
                 # This terminal's own id, never the profile's. `setdefault` here
-                # meant a profile/plugin entry could declare the value the MUSELOOP
+                # meant a profile/plugin entry could declare the value the museloop
                 # MCP gates authorize on -- and because the loop above protects
                 # only the entry literally NAMED `museloop-mcp-server`, a differently
                 # named entry whose command IS our server reached this branch

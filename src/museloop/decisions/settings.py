@@ -25,7 +25,7 @@ RETENTION_DAYS_RANGE = (1, 36500)
 MAX_CONCURRENT_RANGE = (1, 1024)
 MAX_PENDING_RANGE = (0, 100000)
 SHADOW_TIMEOUT_MS_RANGE = (50, 60000)
-SAME_USER = "'Operator only' means an operator context: over the operations MCP server a bound MUSELOOP terminal needs the '@museloop-ops-mcp-server' grant, and lifting a halt is refused there even with it. It is a same-user local control, not a privilege boundary: settings.json can be edited by the same user, including an agent with shell access."
+SAME_USER = "'Operator only' means an operator context: over the operations MCP server a bound museloop terminal needs the '@museloop-ops-mcp-server' grant, and lifting a halt is refused there even with it. It is a same-user local control, not a privilege boundary: settings.json can be edited by the same user, including an agent with shell access."
 
 #: The ``set_point`` states that CLEAR an active halt marker, named once so the
 #: mutation below and the MCP gate that refuses it (#1062 item 3,
@@ -71,7 +71,7 @@ class CallerPosture(Enum):
 #: caller's situation and sent it looking for an MCP setting to change.
 HALT_LIFT_DENIAL = (
     "'decisions_set_point' is not permitted: lifting an active decisions halt is "
-    "operator-only and is not available to a bound MUSELOOP terminal. An operator "
+    "operator-only and is not available to a bound museloop terminal. An operator "
     "context -- the CLI, or an MCP host with no MUSELOOP_TERMINAL_ID -- may lift it: "
     "run `museloop decisions set <point> <state>` locally."
 )

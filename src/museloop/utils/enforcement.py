@@ -1,4 +1,4 @@
-"""How each provider enforces a MUSELOOP ``allowedTools`` policy.
+"""How each provider enforces a museloop ``allowedTools`` policy.
 
 One table, consumed by the launch confirmation gate, the server-side warning
 in ``terminal_service`` and the documentation tables (a test keeps
@@ -10,9 +10,9 @@ Three levels:
 
 * ``NATIVE``: the provider runtime refuses denied tools itself (deny flags,
   an install-time permission block, or an allowlist in the agent file).
-* ``PROMPT``: MUSELOOP can only tell the agent not to use the tools; the agent may
+* ``PROMPT``: museloop can only tell the agent not to use the tools; the agent may
   still call them.
-* ``NONE``: MUSELOOP passes no restriction at all, and the provider auto-approves
+* ``NONE``: museloop passes no restriction at all, and the provider auto-approves
   tool calls. A restricted profile on such a provider runs unrestricted.
 """
 
@@ -26,7 +26,7 @@ PROVIDER_ENFORCEMENT: Dict[str, str] = {
     "claude_code": NATIVE,  # --disallowedTools
     # kiro-cli is launched with --trust-all-tools, which only suppresses the
     # approval prompts; what the agent CAN use is the agent JSON's ``tools``
-    # list, and `museloop install` writes the resolved MUSELOOP policy into it
+    # list, and `museloop install` writes the resolved museloop policy into it
     # (``tool_mapping.kiro_agent_tools``), so a restricted role has no shell,
     # write or network tool to call. Install-time like OpenCode: the policy is
     # the INSTALLED agent's, and a launch override does not change it. A
@@ -35,7 +35,7 @@ PROVIDER_ENFORCEMENT: Dict[str, str] = {
     "kiro_cli": NATIVE,
     "copilot_cli": NATIVE,  # --deny-tool
     # The permission block is written at `museloop install` time from the profile's
-    # allowedTools and enforced by opencode itself. The runtime policy MUSELOOP
+    # allowedTools and enforced by opencode itself. The runtime policy museloop
     # resolves at launch is NOT applied: --allowed-tools and a role override
     # select the installed agent and change nothing in it (see
     # INSTALL_TIME_PROVIDERS and describe_enforcement).

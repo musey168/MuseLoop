@@ -567,7 +567,7 @@ class TestPackagingFailuresAreNotBlamedOnThePlugin:
 
         assert validation.MUSELOOP_SCHEMA_UNAVAILABLE in codes
         assert "not with the plugin" in messages
-        assert "Reinstall MUSELOOP" in messages or "refresh-agent-plugins-schemas" in messages
+        assert "Reinstall museloop" in messages or "refresh-agent-plugins-schemas" in messages
 
     def test_an_ordinary_invalid_plugin_is_not_marked_museloop_blocked(self, client, tmp_path):
         """The distinction has to discriminate, not just exist.

@@ -1,4 +1,4 @@
-"""Memory model for MUSELOOP memory system (Phase 1 — file-based, no SQLite)."""
+"""Memory model for museloop memory system (Phase 1 — file-based, no SQLite)."""
 
 import os
 import re

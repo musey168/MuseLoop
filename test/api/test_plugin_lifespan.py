@@ -121,7 +121,7 @@ class TestPluginRegistryLifespan:
                 async with lifespan(app):
                     assert isinstance(app.state.plugin_registry, PluginRegistry)
 
-        assert "No MUSELOOP plugins registered" in caplog.text
+        assert "No museloop plugins registered" in caplog.text
 
     @pytest.mark.asyncio
     async def test_lifespan_tolerates_plugin_setup_failure(self) -> None:

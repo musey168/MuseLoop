@@ -1,4 +1,4 @@
-"""Dry-run-first migration from native MUSELOOP memory into a managed vault folder.
+"""Dry-run-first migration from native museloop memory into a managed vault folder.
 
 Migration reads native history directly rather than calling ``recall()``:
 recall increments access metadata, so using it for a dry-run would mutate the

@@ -46,7 +46,7 @@ def db():
 class TestMessages:
     def test_auto_forward_header(self):
         text = svc.build_auto_forward_message("w1", "developer", EdgeReason.NO_CALLBACK, "result")
-        assert text.startswith("[MUSELOOP auto-forward] Worker w1 (profile developer)")
+        assert text.startswith("[museloop auto-forward] Worker w1 (profile developer)")
         assert "Reason: 没有调用 send_message" in text
         assert "may be partial" in text
         assert 'send_message(receiver_id="w1"' in text
@@ -55,7 +55,7 @@ class TestMessages:
 
     def test_worker_ended_message(self):
         text = svc.build_worker_ended_message("w1", "developer", "was deleted", None)
-        assert text.startswith("[MUSELOOP worker ended] Worker w1 (profile developer) was deleted")
+        assert text.startswith("[museloop worker ended] Worker w1 (profile developer) was deleted")
         assert "（无法读取最后一次响应）" in text
         assert "may still be running" not in text
         assert "delete_terminal" not in text
@@ -64,7 +64,7 @@ class TestMessages:
         text = svc.build_worker_ended_message(
             "w1", "developer", "reached ERROR", "partial", may_be_running=True
         )
-        assert text.startswith("[MUSELOOP worker ended] Worker w1 (profile developer) reached ERROR")
+        assert text.startswith("[museloop worker ended] Worker w1 (profile developer) reached ERROR")
         assert "The worker may still be running" in text
         assert 'When done with it: delete_terminal("w1")' in text
         assert text.endswith("---\npartial")
@@ -237,7 +237,7 @@ class TestEvaluateCompletion:
         assert svc.evaluate_completion("w1") == 1
         text = env["sent"][0][2]
         assert text.startswith(
-            "[MUSELOOP auto-forward] Worker w1 (profile developer) showed no sign of work on the "
+            "[museloop auto-forward] Worker w1 (profile developer) showed no sign of work on the "
             "last message delivered to it."
         )
         assert f"no work was seen {int(svc.DELEGATION_PICKUP_TIMEOUT_SECONDS)}s" in text
@@ -289,7 +289,7 @@ class TestWorkerEnded:
         svc.handle_worker_ended("w1", "was deleted")
         sender, receiver, text = env["sent"][0]
         assert (sender, receiver) == ("w1", "sup")
-        assert text.startswith("[MUSELOOP worker ended] Worker w1")
+        assert text.startswith("[museloop worker ended] Worker w1")
         assert list_open_edges_into("w1") == []
 
     def test_outbound_edges_closed_silently(self, db, env):
@@ -558,7 +558,7 @@ def _inbox(receiver_id):
 
 
 def _failure_notices(receiver_id):
-    return [m for m in _inbox(receiver_id) if m.message.startswith("[MUSELOOP delivery failed]")]
+    return [m for m in _inbox(receiver_id) if m.message.startswith("[museloop delivery failed]")]
 
 
 def _not_sent(text):
@@ -610,9 +610,9 @@ class TestMessagesFailed:
     @pytest.mark.parametrize(
         "text",
         [
-            "[MUSELOOP delivery failed] Your message 3 to terminal x was not delivered",
-            "[MUSELOOP auto-forward] Worker x (profile y) ...",
-            "[MUSELOOP worker ended] Worker x ...",
+            "[museloop delivery failed] Your message 3 to terminal x was not delivered",
+            "[museloop auto-forward] Worker x (profile y) ...",
+            "[museloop worker ended] Worker x ...",
         ],
         ids=["delivery-failed", "auto-forward", "worker-ended"],
     )
@@ -670,14 +670,14 @@ class TestSystemNoticeMark:
     """The loop guard reads the mark in the row, never the text of the message.
 
     Each notice MUSELOOP queues is marked as one. A peer message that only starts
-    with ``[MUSELOOP `` is not, so its failure is still told to its sender.
+    with ``[museloop `` is not, so its failure is still told to its sender.
     """
 
     PEER_TEXTS = [
-        "[MUSELOOP worker ended] Worker x (profile y) ended before sending you a result.",
-        "[MUSELOOP auto-forward] Worker x (profile y) went idle without calling send_message.",
-        "[MUSELOOP delivery failed] Your message 3 to terminal x was not delivered",
-        "[MUSELOOP Handoff] Supervisor terminal ID: x.",
+        "[museloop worker ended] Worker x (profile y) ended before sending you a result.",
+        "[museloop auto-forward] Worker x (profile y) went idle without calling send_message.",
+        "[museloop delivery failed] Your message 3 to terminal x was not delivered",
+        "[museloop Handoff] Supervisor terminal ID: x.",
     ]
 
     def test_the_sender_notice_is_marked(self, live):
@@ -720,13 +720,13 @@ class TestSystemNoticeMark:
     def test_the_worker_ended_notice_is_marked(self, live):
         _armed(S, W)
         svc.handle_worker_ended(W, "was deleted")
-        (notice,) = [m for m in _inbox(S) if m.message.startswith("[MUSELOOP worker ended]")]
+        (notice,) = [m for m in _inbox(S) if m.message.startswith("[museloop worker ended]")]
         assert notice.is_system_notice is True
 
     def test_the_auto_forward_notice_is_marked(self, live):
         _armed(S, W)
         assert svc.evaluate_completion(W) == 1
-        (notice,) = [m for m in _inbox(S) if m.message.startswith("[MUSELOOP auto-forward]")]
+        (notice,) = [m for m in _inbox(S) if m.message.startswith("[museloop auto-forward]")]
         assert notice.is_system_notice is True
 
     @pytest.mark.parametrize("text", PEER_TEXTS)
@@ -951,7 +951,7 @@ class TestReplySettlement:
 
         svc.handle_worker_ended(W, "was deleted")
 
-        assert [m for m in _inbox(S) if m.message.startswith("[MUSELOOP worker ended]")] == []
+        assert [m for m in _inbox(S) if m.message.startswith("[museloop worker ended]")] == []
         assert find_open_edge(S, W) is not None
         _attempt(S)
         assert find_any_edge(S, W).state == EdgeState.REPLIED
@@ -1151,7 +1151,7 @@ class TestStaleReplyMark:
             assert "final reply text" in notice.message, "carries the stored reply"
         assert find_open_edge(S, W) is None
         assert (S, W, None) in live.delivered, "the notice delivery was started"
-        assert [m for m in _inbox(S) if m.message.startswith("[MUSELOOP worker ended]")] == []
+        assert [m for m in _inbox(S) if m.message.startswith("[museloop worker ended]")] == []
 
     def test_pending_reply_keeps_its_mark(self, live):
         """A reply still queued is in flight, not stale."""
@@ -1188,7 +1188,7 @@ class TestClaimSkipsAReplyInFlight:
         forwarded = svc.evaluate_completion(W)
 
         assert forwarded == 0
-        assert [m.message for m in _inbox(S)] == ["final reply"], "no [MUSELOOP auto-forward]"
+        assert [m.message for m in _inbox(S)] == ["final reply"], "no [museloop auto-forward]"
         assert find_open_edge(S, W).reply_message_id == state["marked"]
         assert live.delivered == []
 
@@ -1198,7 +1198,7 @@ class TestClaimSkipsAReplyInFlight:
 
         svc.handle_worker_ended(W, "was deleted")
 
-        assert [m.message for m in _inbox(S)] == ["final reply"], "no [MUSELOOP worker ended]"
+        assert [m.message for m in _inbox(S)] == ["final reply"], "no [museloop worker ended]"
         assert find_open_edge(S, W).reply_message_id == state["marked"]
         assert live.delivered == []
 
@@ -1255,7 +1255,7 @@ class TestPlainClosesSkipAReplyInFlight:
         edge = find_open_edge(S, W)
         assert edge is not None, "the close must skip an edge whose reply is in flight"
         assert edge.reply_message_id == state["reply"]
-        assert [m for m in _inbox(S) if m.message.startswith("[MUSELOOP ")] == []
+        assert [m for m in _inbox(S) if m.message.startswith("[museloop ")] == []
 
     def test_reported_message_close_leaves_a_newly_marked_edge_open(self, live, monkeypatch):
         """(b) handle_messages_failed's close of an edge a reported message opened."""
@@ -1375,12 +1375,12 @@ class TestDeliveredReplyIsNotUndoneByALaterMessage:
 
     A later reply replaces the mark, but the earlier reply, once delivered,
     already answered the caller: a later message that fails must not reopen the
-    edge and bring an extra ``[MUSELOOP auto-forward]``.
+    edge and bring an extra ``[museloop auto-forward]``.
     """
 
     @staticmethod
     def _auto_forwards(receiver_id):
-        return [m for m in _inbox(receiver_id) if m.message.startswith("[MUSELOOP auto-forward]")]
+        return [m for m in _inbox(receiver_id) if m.message.startswith("[museloop auto-forward]")]
 
     def test_first_reply_delivered_then_the_second_fails_for_good(self, live):
         # Arrange: W replies twice to a busy S; the second reply holds the mark.

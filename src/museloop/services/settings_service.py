@@ -37,7 +37,7 @@ class SettingsUnreadableError(RuntimeError):
 
     Distinct from "absent", which legitimately means "use the built-in defaults".
     Conflating the two is how a filesystem problem masquerades as a deliberate
-    opt-out: where reads under the MUSELOOP home directory are denied,
+    opt-out: where reads under the museloop home directory are denied,
     ``is_learning_enabled()`` answered False and agents reported "workflow
     self-learning is disabled" — a configuration message for a permissions fault.
 
@@ -57,8 +57,8 @@ class SettingsUnreadableError(RuntimeError):
         logged server-side and only the exception kind travels.
         """
         return (
-            f"MUSELOOP settings.json could not be read ({type(self.cause).__name__}); "
-            "configuration state is unknown — check permissions on the MUSELOOP home directory"
+            f"museloop settings.json could not be read ({type(self.cause).__name__}); "
+            "configuration state is unknown — check permissions on the museloop home directory"
         )
 
 
@@ -371,7 +371,7 @@ def set_agent_dirs(dirs: Dict[str, str]) -> Dict[str, str]:
 
     Writes to the nested schema format (``agents.dirs``). Also updates the
     legacy flat key (``agent_dirs``) for backward compatibility with older
-    MUSELOOP versions that may still read it.
+    museloop versions that may still read it.
     """
 
     def update(settings: Dict[str, Any]) -> bool:
@@ -668,7 +668,7 @@ KEEP_FINISHED_CAP_RANGE = (1, 100)
 
 
 class KeepFinishedSettingsError(ValueError):
-    """``terminal.keep_finished`` in settings.json holds a value MUSELOOP refuses.
+    """``terminal.keep_finished`` in settings.json holds a value museloop refuses.
 
     Raised at load time with a message that names the dotted key, what is allowed
     and what was found. A ``ValueError`` so ``museloop config set`` reports it as a clean

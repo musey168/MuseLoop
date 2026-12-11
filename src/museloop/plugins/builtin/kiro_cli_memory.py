@@ -1,9 +1,9 @@
 """Kiro CLI memory-injection plugin (built-in).
 
-On ``post_create_terminal`` for a ``kiro_cli`` provider, writes the MUSELOOP
+On ``post_create_terminal`` for a ``kiro_cli`` provider, writes the museloop
 memory context to ``<cwd>/.kiro/steering/museloop-memory.md``. Kiro CLI natively
 loads every ``*.md`` file under ``.kiro/steering/``, so this file is picked
-up automatically. MUSELOOP owns this file and replaces it as a whole on each run.
+up automatically. museloop owns this file and replaces it as a whole on each run.
 
 The target path is fixed *per working directory*
 (``<cwd>/.kiro/steering/museloop-memory.md``), so its whole-file update uses
@@ -125,7 +125,7 @@ def get_terminal_metadata(terminal_id: str):
 
 
 class KiroCliMemoryPlugin(MuseloopPlugin):
-    """Inject MUSELOOP memory into the per-project Kiro steering directory."""
+    """Inject museloop memory into the per-project Kiro steering directory."""
 
     async def setup(self) -> None:
         """Stateless; nothing to configure."""
@@ -234,7 +234,7 @@ class KiroCliMemoryPlugin(MuseloopPlugin):
             )
 
     async def _remove_project_file_memory(self, working_directory: str) -> None:
-        """Delete a recognizable MUSELOOP-owned steering file without fetching memory."""
+        """Delete a recognizable museloop-owned steering file without fetching memory."""
         try:
             target = self._validated_target_path(working_directory)
             await asyncio.to_thread(self._remove_owned_file, target)

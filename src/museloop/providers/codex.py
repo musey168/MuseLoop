@@ -120,8 +120,8 @@ def _strict_idle_prompt_start(text: str) -> Optional[int]:
 PROCESSING_PATTERN = r"\b(thinking|working|running|executing|processing|analyzing)\b"
 WAITING_PROMPT_PATTERN = r"^(?:Approve|Allow)\b.*\b(?:y/n|yes/no|yes|no)\b"
 # Codex prints the same config rejection behind one of two prefixes: "Error:"
-# (observed from codex-cli 0.163.0 in a tmux pane, the MUSELOOP case) and "Error
-# loading config.toml:" (the text #967 reported from a run under MUSELOOP; the TUI
+# (observed from codex-cli 0.163.0 in a tmux pane, the museloop case) and "Error
+# loading config.toml:" (the text #967 reported from a run under museloop; the TUI
 # start path in the 0.162 source writes it with no tty check). Which prefix a
 # given release writes to a pty is not pinned down, so both are anchors and
 # detection does not depend on the answer.
@@ -221,9 +221,9 @@ TURN_ACTIVITY_PATTERN = r"^[^\S\n]*[•◦└■]"
 # `[profiles.<name>]` table (or a top-level `profile = "<name>"` selector) in
 # config.toml: since the CONFIG_PROFILE_V2 relocation, profile settings must
 # live in their own `$CODEX_HOME/<name>.config.toml`. The process exits before
-# drawing a banner, so without this pattern the only symptom MUSELOOP could report
+# drawing a banner, so without this pattern the only symptom museloop could report
 # was a generic `provider_init_timeout` expiry -- an operator who had followed
-# MUSELOOP's own (previously wrong) docs got a message pointing at host slowness
+# museloop's own (previously wrong) docs got a message pointing at host slowness
 # rather than at the config line they needed to move (#967). Matched on the
 # distinguishing phrase rather than the whole sentence because codex
 # interpolates absolute CODEX_HOME paths into it. Verified against codex-cli
@@ -259,7 +259,7 @@ CONFIG_ERROR_MESSAGE_ROWS = 8
 # in the capture; a usual prompt is prefixed (`operator@host:/repo$`) and is
 # recognised from the launch row instead, see _find_config_rejection().
 SHELL_PROMPT_ONLY_PATTERN = r"^[$%#>❯›»]\s*$"
-# The shell prompt plus the `codex` invocation MUSELOOP itself typed to start this
+# The shell prompt plus the `codex` invocation museloop itself typed to start this
 # terminal. Anchors _find_config_rejection() on the most recent launch attempt:
 # tmux scrollback can still hold an old rejection from an earlier, already-fixed
 # config above a *later* launch that failed for an unrelated reason, and that
@@ -301,7 +301,7 @@ TRUST_PROMPT_FOOTER_V3 = r"enter\s+continue\s+·\s+esc\s+(?:back|quit|cancel)"
 # had no way to ever succeed for an account with no credentials configured yet: the pane
 # would sit at this exact, correctly-rendered screen -- process alive, output real, nothing
 # actually broken -- but never reach IDLE/COMPLETED, so the 60s init timeout would always
-# fire and MUSELOOP would tear the terminal down before an operator had any real chance to open
+# fire and museloop would tear the terminal down before an operator had any real chance to open
 # the session and complete login themselves. Bottom-anchored (last 15 lines) requiring BOTH
 # the menu text and the footer together, same shape as TRUST_PROMPT_PATTERN_V2 immediately
 # above, to avoid a false match on this text surviving in scrollback from earlier output.
@@ -316,7 +316,7 @@ LOGIN_MENU_FOOTER = TRUST_PROMPT_FOOTER
 #   3. Skip until next version
 #   Press enter to continue
 # A blind Enter would run a GLOBAL npm install that swaps the codex binary under
-# every other running MUSELOOP worker. We suppress with -c check_for_update_on_startup=false
+# every other running museloop worker. We suppress with -c check_for_update_on_startup=false
 # at launch AND detect+dismiss with '3'+Enter as defense-in-depth.
 # The two operands are version strings, so they are spelled out as [\w.+-]+ rather
 # than \S+: `\s+\S+` leaves the separator/operand boundary re-guessable on the
@@ -731,7 +731,7 @@ def _find_config_rejection(clean_output: str) -> Optional[str]:
     """Return codex's config-rejection message from a pane capture, or None.
 
     Codex prints this and exits before any banner, so the pane text is the ONLY
-    evidence of the failure that reaches MUSELOOP -- there is no exit status to read
+    evidence of the failure that reaches museloop -- there is no exit status to read
     back through tmux.
 
     Codex prints the rejection as ONE logical line. Captured with
@@ -741,9 +741,9 @@ def _find_config_rejection(clean_output: str) -> Optional[str]:
     caller that did not ask for joined rows) is reassembled across the rows
     after the anchor instead. Such a reassembly is CONTEXT ONLY: tmux wraps at
     the exact pane column, so a word can be split (``museloop_reviewer.confi`` /
-    ``g.toml`` at MUSELOOP's default 220 columns), and the joiner cannot tell a
+    ``g.toml`` at museloop's default 220 columns), and the joiner cannot tell a
     split word from a space tmux trimmed at the row end. The operator-facing
-    text therefore names the file from MUSELOOP's own data, not from this string
+    text therefore names the file from museloop's own data, not from this string
     (see CodexProvider._find_startup_config_error). Detection compares with all
     whitespace removed, so a wrap that lands inside the distinguishing phrase
     cannot hide the rejection either.
@@ -753,7 +753,7 @@ def _find_config_rejection(clean_output: str) -> Optional[str]:
     launch can sit above a current, unrelated failure, and that stale
     rejection must not be reported as explaining a failure it did not cause.
     The scan is bounded to the rows at or after the last line matching
-    LAUNCH_COMMAND_PATTERN (the `$ codex ...` MUSELOOP itself typed); a pane
+    LAUNCH_COMMAND_PATTERN (the `$ codex ...` museloop itself typed); a pane
     fragment with no visible launch line (e.g. captured mid-attempt) falls
     back to scanning everything, keeping the LAST match as before.
 
@@ -1726,7 +1726,7 @@ class CodexProvider(BaseProvider):
         # The codex `--profile <name>` the last _build_codex_command() launched
         # with, or None for a --yolo launch. Read by _find_startup_config_error()
         # so the operator is told which $CODEX_HOME/<name>.config.toml to create
-        # from MUSELOOP's own data rather than from pane text the terminal may have
+        # from museloop's own data rather than from pane text the terminal may have
         # wrapped mid-path (#967).
         self._launched_codex_profile: Optional[str] = None
         # Explicit per-call override for profile.model, see _build_codex_command.
@@ -1949,7 +1949,7 @@ class CodexProvider(BaseProvider):
         Uses codex's -c developer_instructions flag to inject agent system prompts.
         """
         # --yolo (alias for --dangerously-bypass-approvals-and-sandbox)
-        # is the default because MUSELOOP runs codex non-interactively in tmux
+        # is the default because museloop runs codex non-interactively in tmux
         # where approval prompts would block handoff/assign. Profiles can
         # opt out via `codexProfile` (names a $CODEX_HOME/<name>.config.toml
         # file, NOT a [profiles.<name>] table inside config.toml -- codex
@@ -1976,7 +1976,7 @@ class CodexProvider(BaseProvider):
             if profile and profile.codexProfile:
                 # The operator asked for containment and is not getting it. Naming a
                 # codexProfile is the ONLY way to keep Codex's sandbox and approval
-                # policy in effect under MUSELOOP, and allowed_tools containing "*"
+                # policy in effect under museloop, and allowed_tools containing "*"
                 # discards it. Silently dropping an explicit safety setting is worse
                 # than not offering one, so say so at the point it happens (#707).
                 logger.warning(
@@ -2042,7 +2042,7 @@ class CodexProvider(BaseProvider):
                 # Newlines must become literal \n to prevent tmux send_keys from
                 # splitting the command across multiple lines.
                 #
-                # The escaped value is written to a MUSELOOP-owned temp file and referenced via a
+                # The escaped value is written to a museloop-owned temp file and referenced via a
                 # shell command substitution ($(cat <file>)) instead of being inlined directly,
                 # so the LAUNCH LINE ITSELF (what actually gets typed/pasted into the tmux pane)
                 # stays short regardless of how long the instructions text is. A real profile
@@ -2057,7 +2057,7 @@ class CodexProvider(BaseProvider):
                 # tty line discipline before the shell ever sees a complete, valid command --
                 # this manifests as the shell hanging at an unclosed-quote continuation prompt
                 # forever (confirmed live: zero codex process ever spawned under the pane's shell,
-                # even after an explicit trailing Enter), until MUSELOOP's own init-timeout eventually
+                # even after an explicit trailing Enter), until museloop's own init-timeout eventually
                 # fires with a generic "Codex initialization timed out" that gives no hint of the
                 # real cause. $(cat <file>) is expanded internally by the shell BEFORE exec'ing
                 # codex -- that internal expansion is not subject to the tty's per-line INPUT
@@ -2082,7 +2082,7 @@ class CodexProvider(BaseProvider):
                 # line) without needing that.
                 #
                 # Deliberate, documented shell-scope trade-off (not an oversight): $(...) command
-                # substitution is POSIX and works identically on every shell MUSELOOP's own
+                # substitution is POSIX and works identically on every shell museloop's own
                 # BRACKETED_PASTE_INCOMPATIBLE_SHELLS (constants.py) already tracks as a shell
                 # class *except* csh/tcsh, which use `cmd` backticks instead and do not recognize
                 # `$(` as substitution syntax at all -- launching codex from a pane whose bare
@@ -2130,11 +2130,11 @@ class CodexProvider(BaseProvider):
                         cfg = dict(server_config)
                     else:
                         cfg = server_config.model_dump(exclude_none=True)
-                    # The MUSELOOP server, by SHAPE only -- its bundled command, an
+                    # The museloop server, by SHAPE only -- its bundled command, an
                     # absolute path to it, the module entrypoint, or a
                     # `uvx --from ... museloop-mcp-server`. The entry's name is not
                     # consulted here either (#1062): this flag only keeps the
-                    # MUSELOOP tools out of Codex's deferred tool search, but one
+                    # museloop tools out of Codex's deferred tool search, but one
                     # predicate for "is this our server" beats two.
                     is_museloop_server = is_bundled_museloop_server(cfg)
                     uses_bundled_command = cfg.get("command") == MUSELOOP_MCP_SERVER_COMMAND
@@ -2183,7 +2183,7 @@ class CodexProvider(BaseProvider):
                     # Codex inherits named variables from the worker's shell. Keep
                     # values (including the release token) out of the launch command.
                     required_env_vars: tuple[str, ...] = (MUSELOOP_TERMINAL_ID_ENV,)
-                    # Only the bare command is resolved by MUSELOOP. A name or args match
+                    # Only the bare command is resolved by museloop. A name or args match
                     # may be a custom process, and later overrides can replace it.
                     if uses_bundled_command and not any(
                         key in ("mcp_servers", prefix) or key.startswith(f"{prefix}.")
@@ -2204,11 +2204,11 @@ class CodexProvider(BaseProvider):
                     if "tool_timeout_sec" not in cfg:
                         command_parts.extend(["-c", f"{prefix}.tool_timeout_sec=600.0"])
                     # Recent Codex releases defer MCP tools behind tool_search,
-                    # and the search can rank other MUSELOOP tools above assign and
+                    # and the search can rank other museloop tools above assign and
                     # handoff: on 0.160, "+museloop-mcp-server assign handoff"
                     # returned load_skill, delete_terminal, and
                     # answer_user_prompt. The supervisor then reported that
-                    # museloop-mcp-server failed to start. The MUSELOOP server is how the
+                    # museloop-mcp-server failed to start. The museloop server is how the
                     # agent orchestrates, so keep its tools in the initial tool
                     # list. The key exists from 0.150. Older releases do not
                     # reject keys that their MCP server config does not know.
@@ -2220,7 +2220,7 @@ class CodexProvider(BaseProvider):
             # etc. — without editing the global ~/.codex/config.toml or
             # maintaining named profile files. Keys may be dotted config paths
             # (e.g. "features.fast_mode"); values are serialized to TOML
-            # scalars. Emitted last so they take precedence over MUSELOOP's own
+            # scalars. Emitted last so they take precedence over museloop's own
             # overrides and the profile/config defaults on key conflicts.
             # self._effort is a decided value for this launch only (#1068 C, #1083): merged
             # into a copy of codexConfig, so it wins on a key conflict and is emitted even
@@ -2499,7 +2499,7 @@ class CodexProvider(BaseProvider):
         rejection = _find_config_rejection(clean_output)
         if not rejection:
             return None
-        # The file to create is named from MUSELOOP's own data (the codexProfile it
+        # The file to create is named from museloop's own data (the codexProfile it
         # launched with), never parsed back out of the pane: a backend that
         # does not join wrapped rows can hand back the path split mid-word, and
         # the quoted codex text below is context, not the instruction.
@@ -2510,7 +2510,7 @@ class CodexProvider(BaseProvider):
             f" Move that profile's settings into {config_file} (under ~/.codex/ when"
             " CODEX_HOME is unset) and remove the legacy profile table or selector"
             " from config.toml; see 'Custom Codex Profile' in docs/codex-cli.md."
-            " MUSELOOP passed --profile because the agent profile sets codexProfile."
+            " museloop passed --profile because the agent profile sets codexProfile."
             f" Codex said: {rejection}"
         )
         # Logged as well as raised: the raised text reaches the caller that
@@ -2648,7 +2648,7 @@ class CodexProvider(BaseProvider):
         # else should legitimately produce WAITING_USER_ANSWER this early), not a failure.
         # Without this, initialize() had no way to ever succeed for such an account: the
         # pane would sit at a correctly-rendered, fully-alive login screen forever without
-        # reaching IDLE/COMPLETED, and MUSELOOP would tear the terminal down on every single
+        # reaching IDLE/COMPLETED, and museloop would tear the terminal down on every single
         # attempt before an operator had any real chance to open the session and complete
         # login themselves.
         #
@@ -2741,7 +2741,7 @@ class CodexProvider(BaseProvider):
         Awaited by the readiness wait after every status poll and once more
         before ``_initialized`` is set. A fresh read every time -- never the
         cached verdict -- because the caller is about to declare the terminal
-        ready and the next thing MUSELOOP does with a ready terminal is type the task
+        ready and the next thing museloop does with a ready terminal is type the task
         into it. No baseline (the lookup failed before launch) means no
         comparison is possible; that case keeps the previous behaviour, and
         ``initialize()`` has already logged it once.
@@ -2891,7 +2891,7 @@ class CodexProvider(BaseProvider):
         before the dispatch decides. With no refusal in it, one on screen now
         is new. With one, only this message's echo tells a new one from the
         old. Until that read is in, or if it failed or came back empty, the
-        turn waits; a pane MUSELOOP never sent to ends on the refusal.
+        turn waits; a pane museloop never sent to ends on the refusal.
         """
         if _find_terminal_content_refusal(turn_text) is None:
             return False
@@ -3313,7 +3313,7 @@ class CodexProvider(BaseProvider):
         clean_output = strip_terminal_escapes(script_output).rstrip()
 
         # Use the same dispatch/footer evidence as status classification so an
-        # empty turn returns an actual empty string instead of the MUSELOOP annotation.
+        # empty turn returns an actual empty string instead of the museloop annotation.
         if self._ends_turns_with_footer and self._empty_current_dispatch(clean_output):
             return ""
 

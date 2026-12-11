@@ -131,8 +131,8 @@ _FRONTMATTER_DELIMITER_RE = re.compile(r"^-{3,}$")
 # (~120s, inherited from the Q Developer CLI) is far too short for the handoff
 # tool, which blocks until a spawned worker finishes an entire task — routinely
 # minutes. Without a raised timeout kiro cancels the handoff RPC client-side and
-# tells the supervisor the tool failed even though MUSELOOP is still running the
-# worker. 1_200_000 ms (20 min) matches MUSELOOP's default handoff/run-step budget.
+# tells the supervisor the tool failed even though museloop is still running the
+# worker. 1_200_000 ms (20 min) matches museloop's default handoff/run-step budget.
 # This mirrors the kimi_cli provider's tool_call_timeout_ms override.
 _KIRO_MCP_TOOL_TIMEOUT_MS = 1_200_000
 
@@ -180,7 +180,7 @@ def _inject_kiro_mcp_timeout(
 #: Profile fields a v3 install refuses rather than translating (#1167): v3 has
 #: no ``toolsSettings``, its ``hooks`` are a different shape and run commands,
 #: ``toolAliases`` is not in its schema, and an explicit ``tools`` list is raw
-#: Kiro names MUSELOOP cannot prove against the grant. Their v2 installs are unchanged.
+#: Kiro names museloop cannot prove against the grant. Their v2 installs are unchanged.
 _KIRO_V3_UNTRANSLATED_FIELDS = ("hooks", "toolsSettings", "toolAliases", "tools")
 
 
@@ -216,11 +216,11 @@ def _kiro_install_resources(context_file: Path, profile: AgentProfile) -> List[s
     #
     # `*/SKILL.md` is immune to that ambiguity: a single-level match names
     # the symlink as a directory entry and resolves through it, with no
-    # recursive descent to opt out of. It covers exactly the layout MUSELOOP
+    # recursive descent to opt out of. It covers exactly the layout museloop
     # guarantees — skills are immediate children of the store (see
     # docs/skills.md "No nested skill directories") — so it alone is
-    # sufficient for MUSELOOP-managed skills. `**/SKILL.md` is kept because
-    # Kiro supports nested skill directories natively even though MUSELOOP's
+    # sufficient for museloop-managed skills. `**/SKILL.md` is kept because
+    # Kiro supports nested skill directories natively even though museloop's
     # own catalog does not, and dropping it would silently narrow a
     # capability operators may already rely on.
     #
@@ -304,7 +304,7 @@ def _render_kiro_universal_agent(
     if untranslated:
         raise ValueError(
             f"Kiro 引擎 'v3' 安装被拒绝：配置档设置了 {', '.join(untranslated)}，"
-            "MUSELOOP 不会为 v3 引擎翻译这些字段。请去掉它，或用"
+            "museloop 不会为 v3 引擎翻译这些字段。请去掉它，或用"
             "--engine v2 安装。"
         )
     if profile.useLegacyMcpJson:
@@ -452,7 +452,7 @@ def _is_frontmatter_delimiter(line_body: str, *, allow_bom: bool = False) -> boo
         line_body = line_body.removeprefix("\ufeff")
     # python-frontmatter's YAMLHandler accepts 3+ dashes as a delimiter
     # (`^-{3,}\s*$`); matching that here keeps this writer's notion of "where
-    # the frontmatter block is" in sync with the parser MUSELOOP uses everywhere
+    # the frontmatter block is" in sync with the parser museloop uses everywhere
     # else, so real frontmatter with a `----` delimiter is not demoted into
     # the body.
     return bool(_FRONTMATTER_DELIMITER_RE.match(line_body.strip(" \t")))
@@ -537,7 +537,7 @@ def _top_level_marker_indices(
     the key they belong to, so anything the regex would match at a deeper
     indent is scalar text (``description: |`` quoting the marker's name) or a
     nested key (an MCP server named after it) -- the operator's data, which the
-    round-6 review of #493 found this writer deleting as if it were MUSELOOP's own
+    round-6 review of #493 found this writer deleting as if it were museloop's own
     provenance line.
     """
     found = []
@@ -801,7 +801,7 @@ def _context_content_with_provenance(raw_content: str, source_name: str) -> str:
     regex cannot see (a quoted key, a folded/multi-line value, a flow-mapping
     entry) while PyYAML's parser — the reader
     every consumer of this content actually uses — sees it as the *same* key
-    and would resolve it (last-wins on duplicates) to a value MUSELOOP never
+    and would resolve it (last-wins on duplicates) to a value museloop never
     wrote. Trusting the regex's view there would let profile content dictate
     its own provenance, defeating the guard this marker exists for. So the
     assembled content is read back through :func:`_context_source_stem` —
@@ -830,7 +830,7 @@ def _context_content_with_provenance(raw_content: str, source_name: str) -> str:
                     f"'{_CONTEXT_SOURCE_STEM_KEY}' 来源标记，用来标记安装"
                     f"来源 '{source_name}'，因为源配置档的流式"
                     f"frontmatter 已声明 '{_CONTEXT_SOURCE_STEM_KEY}'，该键"
-                    "MUSELOOP 无法在流式映射内替换。请从源配置档中移除该键，"
+                    "museloop 无法在流式映射内替换。请从源配置档中移除该键，"
                     "然后重新安装。"
                 )
             lines[opening_idx + 1 : closing_idx] = [
@@ -881,7 +881,7 @@ def _context_content_with_provenance(raw_content: str, source_name: str) -> str:
 
 
 def _context_source_stem(raw_content: str) -> Optional[str]:
-    """Read MUSELOOP source-stem provenance from generated context frontmatter."""
+    """Read museloop source-stem provenance from generated context frontmatter."""
     post = frontmatter.loads(raw_content)
     value = post.metadata.get(_CONTEXT_SOURCE_STEM_KEY)
     if isinstance(value, str):
@@ -966,7 +966,7 @@ def _installed_context_copy_path(stem: str, directory: Path) -> Path:
 def _installed_context_copy_remedy(path: Path) -> str:
     """Tell operators how to recover from an unproven installed context copy."""
     return (
-        f"如果 '{path}' 是早期 MUSELOOP 版本留下的、你自己的配置档上下文副本，"
+        f"如果 '{path}' 是早期 museloop 版本留下的、你自己的配置档上下文副本，"
         "请删除它并重新安装。"
     )
 
@@ -998,7 +998,7 @@ def _installed_copy_display(provenance_stem: Optional[str], candidate_path: Path
     """Render the occupying context copy for collision errors."""
     if provenance_stem:
         return f"'{provenance_stem}.md'（安装副本位于 '{candidate_path}'）"
-    return f"一个没有 MUSELOOP 来源标记的安装副本，位于 '{candidate_path}'"
+    return f"一个没有 museloop 来源标记的安装副本，位于 '{candidate_path}'"
 
 
 def _raise_unloadable_installed_collision(
@@ -1012,7 +1012,7 @@ def _raise_unloadable_installed_collision(
     )
     artifacts = "OpenCode 产物" if _is_opencode(provider) else "安装产物"
     raise _collision_error_class(provider)(
-        f"{slot} 已被安装的上下文副本 '{candidate_path}' 占用，但 MUSELOOP 无法读取或校验该文件，"
+        f"{slot} 已被安装的上下文副本 '{candidate_path}' 占用，但 museloop 无法读取或校验该文件，"
         f"因此无法证明它是否属于正在安装的配置档（'{source_name}.md'，名称 '{profile_name}'）。"
         f"为避免静默覆盖已有的{artifacts}，安装被拒绝。"
         f"{_installed_context_copy_remedy(candidate_path)}"
@@ -1022,7 +1022,7 @@ def _raise_unloadable_installed_collision(
 def _raise_unreadable_installed_copy(
     target_id: str, source_name: str, candidate_path: Path, exc: OSError, provider: str
 ) -> None:
-    """Block an install whose target slot holds a copy MUSELOOP could not read (an I/O fault)."""
+    """Block an install whose target slot holds a copy museloop could not read (an I/O fault)."""
     slot = (
         f"OpenCode agent id '{target_id}'"
         if _is_opencode(provider)
@@ -1030,7 +1030,7 @@ def _raise_unreadable_installed_copy(
     )
     raise _collision_error_class(provider)(
         f"{slot} 已被安装的上下文副本 '{candidate_path}' 占用，但该副本无法读取"
-        f"（{exc.strerror or exc.__class__.__name__}），因此 MUSELOOP 无法判断它是否属于"
+        f"（{exc.strerror or exc.__class__.__name__}），因此 museloop 无法判断它是否属于"
         f"正在安装的配置档（'{source_name}.md'）。安装被拒绝，而不是覆盖它。"
         "请修复文件权限（或底层的 I/O 问题）后重新安装；不要删除该副本，它是归属记录。"
     )
@@ -1039,11 +1039,11 @@ def _raise_unreadable_installed_copy(
 def _raise_unreadable_provider_artifact(
     source_name: str, profile_name: str, destination: Path, exc: OSError, provider: str
 ) -> None:
-    """Block an install whose provider agent file MUSELOOP could not inspect (an I/O fault)."""
+    """Block an install whose provider agent file museloop could not inspect (an I/O fault)."""
     raise _collision_error_class(provider)(
         f"为 {provider} 安装 '{source_name}.md'（名称 '{profile_name}'）会写入 "
         f"{provider} 智能体文件 '{destination}'，但该文件无法读取"
-        f"（{exc.strerror or exc.__class__.__name__}），MUSELOOP 无法判断它是否已属于其他配置档。"
+        f"（{exc.strerror or exc.__class__.__name__}），museloop 无法判断它是否已属于其他配置档。"
         "已拒绝安装，不做覆盖。请修复文件权限（或底层 I/O 问题）后重新安装；不要删除该文件。"
     )
 
@@ -1194,7 +1194,7 @@ def _write_context_file(
     directories, FIFOs, sockets, and devices are refused before writing (one
     ``lstat`` serves both that check and the existing-mode read, so neither
     follows a symlink planted in the window between them). Content goes to a
-    same-directory temporary file and is atomically replaced into place, so MUSELOOP
+    same-directory temporary file and is atomically replaced into place, so museloop
     never opens the target path itself and a failed write cannot leave a
     truncated context copy. A brand-new copy is created 0o600; on a reinstall the
     existing target's mode is restored via ``os.fchmod`` before the replace,
@@ -1331,7 +1331,7 @@ def installed_artifact_paths(profile_name: str) -> Dict[str, Path]:
     This is a PLAN-IDENTITY input list (#827, PR #1000 P2-2). A Kiro step starts as
     ``kiro-cli chat --agent <name>``; Kiro reads ``tools``, ``allowedTools``, ``toolsSettings``,
     ``hooks`` and ``mcpServers`` from the JSON written here and the system prompt from the context copy
-    that JSON references by ``file://``. A Copilot step reads its prompt from ``<name>.agent.md``. MUSELOOP
+    that JSON references by ``file://``. A Copilot step reads its prompt from ``<name>.agent.md``. museloop
     consults its own profile at launch only for ``model``. So these files decide what an approved plan
     executes, and ``agent_profiles.read_profile_entry`` hashes each one (or its absence) into the entry.
     Labels, not paths, so the digest does not depend on the machine.
@@ -1479,9 +1479,9 @@ def _guard_provider_artifact_ownership(
     if owner_stem:
         owner = f"已有配置档 '{owner_stem}.md'（安装副本位于 '{record}'）"
     elif record is not None:
-        owner = f"一个没有 MUSELOOP 来源标记的安装副本，位于 '{record}'"
+        owner = f"一个没有 museloop 来源标记的安装副本，位于 '{record}'"
     else:
-        owner = "MUSELOOP 不知道属于哪个已安装配置档"
+        owner = "museloop 不知道属于哪个已安装配置档"
     remedy = (
         f" {_installed_context_copy_remedy(record)}"
         if record is not None and not owner_stem
@@ -1505,7 +1505,7 @@ def _regular_entry_occupying(
     """The regular-file entry a write to ``destination`` would replace, or ``None``.
 
     ``None`` when nothing is there or the occupant is not a regular file (not a
-    file MUSELOOP wrote; the sink's own write reports the real problem). An I/O
+    file museloop wrote; the sink's own write reports the real problem). An I/O
     fault is refused the same way as at the context probe: it is not evidence
     the slot is free, and the remedy is access, not deletion.
     """
@@ -1574,7 +1574,7 @@ def _guard_no_orphaned_artifact_is_adopted(
         raise _collision_error_class(provider)(
             f"为 {provider} 安装 '{source_name}.md'（名称 '{profile_name}'）会为 '{profile_name}'"
             f"创建归属记录，而 {artifact_provider} 的智能体文件 '{orphan}' 不属于任何"
-            "MUSELOOP 知道的已安装配置档。安装被拒绝，以免新记录在之后的"
+            "museloop 知道的已安装配置档。安装被拒绝，以免新记录在之后的"
             f"{artifact_provider} 安装中占用该文件。如果 '{orphan}' 是卸载或手动删除配置档后"
             "的残留，请删除它并重新安装。"
         )
@@ -1725,26 +1725,26 @@ def _materialize_opencode_mcp(
 ) -> None:
     """Write this agent's MCP servers into the shared ``opencode.json`` safely.
 
-    OpenCode keeps every provider's MCP declarations in one shared file that MUSELOOP
+    OpenCode keeps every provider's MCP declarations in one shared file that museloop
     edits in place, which creates two obligations Kiro's/Copilot's wholesale
     rewrites do not have (design.md §10a):
 
     * **Never clobber a user's entry (Finding 2).** A plugin-derived server whose
-      name already exists under an entry MUSELOOP cannot prove it owns is dropped with
+      name already exists under an entry museloop cannot prove it owns is dropped with
       a report, not overwritten — and the agent is not granted a tool alias for a
-      server MUSELOOP did not write.
+      server museloop did not write.
     * **Disable, don't orphan, a withdrawn server (Finding 1).** Removal deletes a
       plugin's ``PLUGIN_ROOT`` but there is no ``opencode.json`` delete, so a
       server no longer in the desired set is set ``enabled: false`` — only when it
-      is provably MUSELOOP's (recorded in the sidecar, or its command resolves inside
-      the plugin store), so a user's own server and MUSELOOP's ``museloop-mcp-server`` are
+      is provably museloop's (recorded in the sidecar, or its command resolves inside
+      the plugin store), so a user's own server and museloop's ``museloop-mcp-server`` are
       never touched.
 
-    The same "only touch what MUSELOOP can prove it owns" rule governs the per-agent
+    The same "only touch what museloop can prove it owns" rule governs the per-agent
     grant: ``upsert_agent_tools``/``remove_agent_tools`` merge into
     ``agent.<id>.tools`` and withdraw only the keys recorded in the
     ``museloop-grants.json`` sidecar or provably naming a plugin-store server, so a
-    user's ``model``, ``prompt`` or ``"bash": false`` on a MUSELOOP-installed agent
+    user's ``model``, ``prompt`` or ``"bash": false`` on a museloop-installed agent
     survives every install and uninstall (review 3 on #584).
 
     ``allowed_tools`` is what keeps the no-auto-grant rule (issue #573 AC7)
@@ -1813,21 +1813,21 @@ def _materialize_opencode_mcp(
         # Grant only the servers actually written for this agent AND present in
         # its resolved allowlist (a dropped collision is excluded, and so is a
         # plugin server the profile never named); a reinstall without MCP takes
-        # the else and withdraws only the grant keys MUSELOOP recorded or can prove,
+        # the else and withdraws only the grant keys museloop recorded or can prove,
         # leaving any tool policy the user wrote for this agent intact.
         upsert_agent_tools(agent_id, granted, plugin_store_roots=plugin_store_roots)
     else:
         remove_agent_tools(agent_id, plugin_store_roots=plugin_store_roots)
 
-    # Finding 1 reconcile: disable any MUSELOOP-plugin server no longer desired.
+    # Finding 1 reconcile: disable any museloop-plugin server no longer desired.
     # Plugin servers are delivered to every agent of THIS home uniformly, so a
     # server inside this home's plugin store and absent from this agent's merged
-    # set was uninstalled here. Another live MUSELOOP home shares ``opencode.json``
+    # set was uninstalled here. Another live museloop home shares ``opencode.json``
     # (``~/.aws/opencode`` does not follow ``MUSELOOP_HOME_DIR``), so absence alone
-    # does not mean withdrawn for its entries. Only a provably-MUSELOOP plugin entry
+    # does not mean withdrawn for its entries. Only a provably-museloop plugin entry
     # is disabled: one inside this home's plugin store, or one the sidecar
-    # records MUSELOOP writing whose plugin root is gone (#1154, #1253 review). A
-    # user's own server and MUSELOOP's ``museloop-mcp-server`` match neither, because only
+    # records museloop writing whose plugin root is gone (#1154, #1253 review). A
+    # user's own server and museloop's ``museloop-mcp-server`` match neither, because only
     # plugin-derived entries are recorded and neither resolves inside the store.
     desired = set(merged_servers or {})
     current = read_config().get("mcp", {})
@@ -1868,7 +1868,7 @@ def installed_kiro_tools(profile_name: str) -> Optional[List[str]]:
 
     ``None`` when no agent file exists or it cannot be read as JSON with a
     list-valued ``tools``. The launch gate and the server use this to notice a
-    profile installed before MUSELOOP wrote the policy into ``tools`` (it carries
+    profile installed before museloop wrote the policy into ``tools`` (it carries
     ``["*"]``) and say so, since on Kiro the installed file is the policy.
 
     Raises ``KiroAgentPathError`` when the file is not beneath the Kiro agent directory.
@@ -1881,10 +1881,10 @@ def installed_kiro_tools(profile_name: str) -> Optional[List[str]]:
 
 
 def _is_museloop_universal_kiro_agent(data: Dict[str, Any]) -> bool:
-    """Whether a parsed Kiro agent file is MUSELOOP's own universal render (#1167).
+    """Whether a parsed Kiro agent file is museloop's own universal render (#1167).
 
     ``permissions`` alone is not enough: Kiro's upgrader adds it to a v2 file
-    too, and marks the file with ``kiroUpgrade``. Every file MUSELOOP renders has
+    too, and marks the file with ``kiroUpgrade``. Every file museloop renders has
     ``excludedTools`` (at least ``knowledge``), which the upgrader does not
     write, and never that marker.
     """
@@ -1895,7 +1895,7 @@ def installed_kiro_v3_grant(profile_name: str) -> Optional[Tuple[List[str], List
     """The grant and MCP server names a universal Kiro agent file records (#1167).
 
     ``(allowedTools, sorted mcpServers names)``, or ``None`` when the file is
-    absent, unreadable or not MUSELOOP's universal file. The v3 launch attests the
+    absent, unreadable or not museloop's universal file. The v3 launch attests the
     pane against these after the file itself passed the validator.
     """
     data = _installed_kiro_agent(profile_name)
@@ -1909,7 +1909,7 @@ def installed_kiro_v3_grant(profile_name: str) -> Optional[Tuple[List[str], List
 
 
 def installed_kiro_agent_is_universal(profile_name: str) -> bool:
-    """True when the installed Kiro agent file is MUSELOOP's v3-enabled universal file (#1167).
+    """True when the installed Kiro agent file is museloop's v3-enabled universal file (#1167).
 
     A file Kiro's upgrader rewrote is not: it is still v2 names plus
     ``permissions`` (see ``_is_museloop_universal_kiro_agent``), so a reinstall with
@@ -1976,7 +1976,7 @@ def kiro_install_predates_native_enforcement(
 ) -> bool:
     """True when a restricted policy is requested but the installed Kiro agent has ``tools: ["*"]``.
 
-    That file was written before MUSELOOP put the policy into ``tools`` (or by
+    That file was written before museloop put the policy into ``tools`` (or by
     hand), so the restriction the launch prints is not what the agent runs
     with. A missing or unreadable agent file is not reported here: launch
     fails on that on its own.
@@ -2137,7 +2137,7 @@ def install_agent(
         # does not leave the written config pointing at a relocated binary.
         # Agent Plugins: merge installed plugins' mcp.json servers into this
         # profile's mcpServers. Placed HERE, between provider resolution and
-        # MUSELOOP's own ${VAR} resolution below, and both halves of that placement
+        # museloop's own ${VAR} resolution below, and both halves of that placement
         # are load-bearing. After provider resolution, because the transport
         # matrix is provider-dependent (OpenCode carries stdio only, so a
         # url-based plugin server must be skipped for that provider alone).
@@ -2203,7 +2203,7 @@ def install_agent(
         # is stored so ${VARS} keep their placeholder form like the context
         # file. Note this materialises a local-store copy of a built-in
         # profile, which then shadows the packaged one on this node — that is
-        # intended (the install is a per-node fact), but it does mean later MUSELOOP
+        # intended (the install is a per-node fact), but it does mean later museloop
         # upgrades will not change this profile's body on this node.
         # ``preserve_recorded_provider`` suppresses only this record, never the
         # provider-specific materialisation below. The refresh loop's whole job is
@@ -2297,9 +2297,9 @@ def install_agent(
                     name=profile.name,
                     description=profile.description,
                     # ``tools`` is what Kiro lets the agent HAVE; ``allowedTools``
-                    # only names what runs without a prompt (and MUSELOOP launches
+                    # only names what runs without a prompt (and museloop launches
                     # --trust-all-tools). An explicit profile ``tools`` list wins;
-                    # otherwise the resolved MUSELOOP policy is the availability list,
+                    # otherwise the resolved museloop policy is the availability list,
                     # so a restricted role is restricted on Kiro too, natively.
                     tools=(
                         profile.tools
@@ -2360,7 +2360,7 @@ def install_agent(
             OPENCODE_AGENTS_DIR.mkdir(parents=True, exist_ok=True)
             ensure_skills_symlink()
             # OpenCode discovers skills natively from OPENCODE_CONFIG_DIR/skills,
-            # so the installed system prompt should not embed the MUSELOOP skill catalog.
+            # so the installed system prompt should not embed the museloop skill catalog.
             body = profile.system_prompt or profile.prompt or ""
             opencode_agent_config = OpenCodeAgentConfig(
                 description=profile.description,
@@ -2447,8 +2447,8 @@ def refresh_installed_agents_for_plugin_mcp() -> List[str]:
     """
     refreshed: List[str] = []
 
-    # ``<context dir>/<name>.md`` is MUSELOOP's existing marker for "this agent is
-    # MUSELOOP-managed" — ``skill_injection._is_museloop_managed_copilot_agent`` already
+    # ``<context dir>/<name>.md`` is museloop's existing marker for "this agent is
+    # museloop-managed" — ``skill_injection._is_museloop_managed_copilot_agent`` already
     # uses exactly this test, so reusing it keeps one definition of managed. The
     # directory is the configured one first and then the default, like every
     # other consumer: with an ``agents.dirs.museloop_installed`` override active the

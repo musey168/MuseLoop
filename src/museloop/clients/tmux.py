@@ -46,7 +46,7 @@ logger = logging.getLogger(__name__)
 # isolated from each other here. Treat it as a label, not a credential.
 TERMINAL_MARK_OPTION = "@museloop_terminal"
 
-# The terminal's MUSELOOP terminal id, written at creation to the tmux object that
+# The terminal's museloop terminal id, written at creation to the tmux object that
 # owns the terminal: a pane-scoped option for a terminal sharing a host window,
 # a window-scoped option for a terminal that IS its window. This is what makes
 # teardown identity-first. TERMINAL_MARK_OPTION above carries the terminal NAME,
@@ -107,7 +107,7 @@ class TmuxLookupError(RuntimeError):
     trailing empty field. Any row that yields fewer than 125 values — a
     session/window/pane that disappears mid-listing, or a trailing field this
     tmux build simply omits — raises ``ValueError('zip() argument 2 is shorter
-    than argument 1')`` instead of degrading. Under load (many concurrent MUSELOOP
+    than argument 1')`` instead of degrading. Under load (many concurrent museloop
     sessions polling the same tmux server) that race fires constantly.
 
     This exception exists so the failure cannot masquerade as a missing session.
@@ -304,7 +304,7 @@ def _socket_table_detectors(
     raise unconditionally there and blocked teardown permanently.
 
     lsof is kept as a Linux backup too, for the case where ``/proc`` is not
-    mounted in the namespace MUSELOOP runs in.
+    mounted in the namespace museloop runs in.
     """
     if platform_name is None:
         platform_name = _HOST_PLATFORM
@@ -395,7 +395,7 @@ def _tmux_server_liveness(socket_path: str) -> str:
        answer at all. Coarse by nature, so it answers ABSENT only when there is no
        tmux process anywhere, ALIVE when some tmux process names this exact path,
        and UNKNOWN for a tmux process it cannot attribute to the path — a server
-       started without an explicit ``-S``/``-L`` (i.e. every real MUSELOOP server) does
+       started without an explicit ``-S``/``-L`` (i.e. every real museloop server) does
        not carry its socket path in argv, so a match failure here is ambiguous,
        never negative.
 
@@ -437,7 +437,7 @@ def _tmux_server_liveness(socket_path: str) -> str:
 #   * self-cleaning: ``destroy-unattached`` removes the view once its single
 #     client (the WebSocket's PTY) goes away.
 # Views are named WEB_VIEW_PREFIX + random hex, which does not start with
-# SESSION_PREFIX, so session listings never report them as MUSELOOP sessions. They
+# SESSION_PREFIX, so session listings never report them as museloop sessions. They
 # carry WEB_VIEW_OWNER_OPTION = the agent session's name, which is how
 # ``kill_session`` finds and removes them first (a window still linked into a
 # view would otherwise outlive its session).
@@ -551,10 +551,10 @@ def web_view_owner(
 
 
 def _require_museloop_session_name(session_name: str, action: str) -> None:
-    """Refuse a destructive tmux action on a session MUSELOOP did not create.
+    """Refuse a destructive tmux action on a session museloop did not create.
 
-    MUSELOOP shares the operator's default tmux server, so a name reaching a kill
-    here could be a personal session. Every session MUSELOOP creates starts with
+    museloop shares the operator's default tmux server, so a name reaching a kill
+    here could be a personal session. Every session museloop creates starts with
     ``SESSION_PREFIX`` (``terminal_service.create_terminal`` prepends it), so
     the prefix is the ownership test. Raised as ``ValueError`` rather than
     returned as ``False``: callers read False as "not confirmed gone" and go
@@ -563,7 +563,7 @@ def _require_museloop_session_name(session_name: str, action: str) -> None:
     """
     if not session_name.startswith(SESSION_PREFIX):
         raise ValueError(
-            f"refusing to {action} tmux session {session_name!r}: MUSELOOP only acts on "
+            f"refusing to {action} tmux session {session_name!r}: museloop only acts on "
             f"sessions it created, and those start with {SESSION_PREFIX!r}"
         )
 
@@ -699,7 +699,7 @@ class TmuxClient:
 
         By default tmux terminates its whole server process the instant the last
         session closes (``exit-empty on``). During a mass teardown — many sessions
-        ending near-simultaneously — that races MUSELOOP creating the next session
+        ending near-simultaneously — that races museloop creating the next session
         against the server vanishing: a momentary "no sessions" window tears the
         entire server down, taking every other session's panes with it at once
         (harness-control#845, the whole-server-death incident). ``exit-empty off``
@@ -809,9 +809,9 @@ class TmuxClient:
         return None
 
     def _set_server_history_limit(self) -> None:
-        """Raise the shared tmux server's global ``history-limit`` to MUSELOOP's floor.
+        """Raise the shared tmux server's global ``history-limit`` to museloop's floor.
 
-        MUSELOOP does not run its own tmux server -- :meth:`__init__` opens a plain
+        museloop does not run its own tmux server -- :meth:`__init__` opens a plain
         ``libtmux.Server()``, i.e. the operator's default shared server (see
         the module-level note on ``kill_session``) -- so this is a FLOOR: a
         value already at or above ``TMUX_HISTORY_LIMIT`` is left untouched,
@@ -1184,8 +1184,8 @@ class TmuxClient:
         """Kill every browser view session showing a window of ``session_name``.
 
         Best effort: a failure is logged, never raised, because session teardown
-        must still proceed. Views are matched on the owner option MUSELOOP set, not
-        on their name alone, so nothing MUSELOOP did not create is touched.
+        must still proceed. Views are matched on the owner option museloop set, not
+        on their name alone, so nothing museloop did not create is touched.
         """
         try:
             result = self.server.cmd(
@@ -1327,7 +1327,7 @@ class TmuxClient:
             description="Working directory",
         )
 
-    # Provider env vars that would cause "nested session" errors when MUSELOOP
+    # Provider env vars that would cause "nested session" errors when museloop
     # itself runs inside a provider (e.g. Claude Code), unless explicitly
     # allow-listed for provider authentication (Bedrock, Vertex AI, Foundry).
     # Applied to BOTH inherited env and operator-supplied --env vars so a
@@ -1531,7 +1531,7 @@ class TmuxClient:
             # by default here): those only stop escape-sequence-driven
             # renames from an unprivileged pane, not an explicit tmux command
             # from a process that has $TMUX. Every window lookup in this
-            # codebase is keyed by the name MUSELOOP chose at creation time, so
+            # codebase is keyed by the name museloop chose at creation time, so
             # that rename mid-startup makes the name vanish and callers see
             # "Window not found" even though the session and window are both
             # still alive (confirmed by direct observation: tmux list-windows
@@ -1744,7 +1744,7 @@ class TmuxClient:
 
         Scoped to this window, and skipped for a window that already carries a
         border setting: that leaves one somebody arranged by hand alone, and it
-        is also why a window MUSELOOP opened before captions existed gets them on
+        is also why a window museloop opened before captions existed gets them on
         the next spawn into it rather than never — the window outlives
         museloop-server.
 
@@ -1845,7 +1845,7 @@ class TmuxClient:
 
             host_window = self._find_window(session, session_name, host_window_name)
             if host_window is None:
-                # Nothing in MUSELOOP ever creates the host window: session windows are
+                # Nothing in museloop ever creates the host window: session windows are
                 # named after the profile that opened them. The first pane-mode
                 # terminal makes it, and takes its first pane — otherwise the mode
                 # would fall back to windows forever under its own defaults.
@@ -1883,7 +1883,7 @@ class TmuxClient:
     # (hardening against bracket-end injection): raw ESC (0x1b) bytes loaded
     # into a buffer arrive in the pane as the literal two characters "^[".
     # Older tmux passes buffer bytes through unchanged. Cached per process —
-    # the tmux server version cannot change under a running MUSELOOP server.
+    # the tmux server version cannot change under a running museloop server.
     _paste_buffer_sanitizes: Optional[bool] = None
 
     @classmethod
@@ -2231,7 +2231,7 @@ class TmuxClient:
                 (``capture-pane -J``). A one-line message a CLI printed is one
                 row whatever the pane width, instead of N rows split at the
                 exact column -- often inside a word, as with codex's config
-                rejection at MUSELOOP's default 220 columns (#967). ``-J`` also keeps
+                rejection at museloop's default 220 columns (#967). ``-J`` also keeps
                 trailing spaces, which the default capture trims.
 
         Raises:
@@ -2239,7 +2239,7 @@ class TmuxClient:
             TmuxLookupError: The tmux listing could not be parsed, so we cannot
                 say whether it is gone. This is the hot path for the parse race
                 — the FIFO pipe-liveness watchdog probes panes through here on
-                every tick, from every concurrent MUSELOOP session. The distinction
+                every tick, from every concurrent museloop session. The distinction
                 matters: the watchdog must not conclude a worker's pane has
                 stopped producing output (and a supervisor must not conclude
                 the worker finished) because a listing failed to parse.
@@ -2749,12 +2749,12 @@ class TmuxClient:
           the NEW object and reports the original server's sessions absent. (On
           tmux 3.2a a plain file at the path even yields ECONNREFUSED, i.e. the
           confirmed-absence branch above.) No check built on the socket path can
-          detect that; it needs a server identity MUSELOOP does not record.
+          detect that; it needs a server identity museloop does not record.
         * ``/proc/net/unix`` is per network namespace, so a server holding the
           unlinked socket from another netns reads as absent (it is also
           unreachable from here). The lsof detector has the analogous blind spot:
           unprivileged lsof cannot inspect other users' processes, so a socket
-          bound by ANOTHER user's tmux server can read as absent. MUSELOOP's own
+          bound by ANOTHER user's tmux server can read as absent. museloop's own
           server always runs as the same user.
         * Where no socket table can be read at all the liveness probe falls back
           to the process table and answers UNKNOWN for any tmux process it cannot

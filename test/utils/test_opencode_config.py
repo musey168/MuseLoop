@@ -677,8 +677,8 @@ class TestGrantRecord:
         assert len(messages) == 1, [r.getMessage() for r in caplog.records]
         message = messages[0]
         assert (
-            "mcp.plug-srv goes unrecorded, so MUSELOOP falls back to the containment proof for it;"
-            " after a MUSELOOP_HOME_DIR move MUSELOOP cannot prove the entry is its own." in message
+            "mcp.plug-srv goes unrecorded, so museloop falls back to the containment proof for it;"
+            " after a MUSELOOP_HOME_DIR move museloop cannot prove the entry is its own." in message
         )
         assert "museloop-grants.json" in message and "Permission denied" in message
         for wrong in ("recorded grants", "profile server's grant", "withdrawn by plugin-store"):

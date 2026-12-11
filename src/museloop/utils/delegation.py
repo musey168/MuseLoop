@@ -113,13 +113,13 @@ def _grants(tools: Iterable[str]) -> set[str]:
 
 
 def covers(ceiling: Sequence[str], tool: str) -> bool:
-    """Whether ``ceiling`` authorizes the single MUSELOOP-vocabulary entry ``tool``.
+    """Whether ``ceiling`` authorizes the single museloop-vocabulary entry ``tool``.
 
     The one predicate behind :func:`tools_exceeding` and :func:`intersect_ceiling`:
 
     - ``*`` in the ceiling covers everything; ``*`` as the tool needs ``*``.
     - ``@builtin`` grants nothing and is always covered (ignored).
-    - a MUSELOOP callback reference (``@museloop-mcp-server/workflow_return`` and the other
+    - a museloop callback reference (``@museloop-mcp-server/workflow_return`` and the other
       ``MUSELOOP_CALLBACK_REFS``) is always covered: the tool gate allows those tools to
       every bound terminal, so a file that names them grants nothing new. A Kiro
       install adds them to the agent's ``tools`` (``with_museloop_callback_tools``).
@@ -153,7 +153,7 @@ def tools_exceeding(child: Optional[Sequence[str]], ceiling: Sequence[str]) -> L
 
 
 def intersect_ceiling(declared: Sequence[str], ceiling: Sequence[str]) -> List[str]:
-    """``declared ∩ ceiling`` in MUSELOOP vocabulary, preserving ``declared`` order.
+    """``declared ∩ ceiling`` in museloop vocabulary, preserving ``declared`` order.
 
     ``*`` on either side yields the other side verbatim. A declared ``fs_*``
     against a ceiling holding only some filesystem atoms narrows to those

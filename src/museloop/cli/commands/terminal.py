@@ -13,7 +13,7 @@ from museloop.utils.terminal import sync_backend_from_server
 
 @click.group()
 def terminal():
-    """管理 MUSELOOP 终端。
+    """管理 museloop 终端。
 
     需要 museloop-server 正在运行。
 

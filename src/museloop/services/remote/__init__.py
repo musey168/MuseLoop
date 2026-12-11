@@ -1,1 +1,1 @@
-"""Local, read-only prerequisites for experimental Remote MUSELOOP support."""
+"""Local, read-only prerequisites for experimental Remote museloop support."""

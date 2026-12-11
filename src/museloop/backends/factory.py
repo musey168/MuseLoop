@@ -92,7 +92,7 @@ class BackendFactory:
             if session == "default":
                 raise ConfigurationError(
                     "terminal.herdr_app_session is 'default', the herdr-core session "
-                    "the Herdr app opens for your own terminals. MUSELOOP starts that "
+                    "the Herdr app opens for your own terminals. museloop starts that "
                     "session's core, writes its app layout, and kills terminals in it, "
                     "so it needs a session of its own. Set another name, such as 'museloop'."
                 )

@@ -132,7 +132,7 @@ def missing_flag_message(
 
 
 class KiroV3LaunchError(KiroV3Refusal):
-    """A Kiro v3 launch refused by one of MUSELOOP's own checks (#1167); nothing was typed.
+    """A Kiro v3 launch refused by one of museloop's own checks (#1167); nothing was typed.
 
     ``code`` is provisional: ``kiro_v3_bad_effort``, ``kiro_v3_unrestricted``,
     ``kiro_v3_home_unsupported``, ``kiro_v3_not_installed``,
@@ -226,7 +226,7 @@ def _is_formal_option_value(flag: str, value: Optional[str]) -> bool:
 
 
 def _supports_declared_invocation(flag: str, variadic: bool, value: Optional[str]) -> bool:
-    """Return whether MUSELOOP's exact invocation is compatible with one declaration."""
+    """Return whether museloop's exact invocation is compatible with one declaration."""
     if flag not in _REQUESTED_FLAGS:
         return True
     if variadic:
@@ -237,7 +237,7 @@ def _supports_declared_invocation(flag: str, variadic: bool, value: Optional[str
     if flag == "--agent-engine":
         # The separate engine-value parser below verifies the requested value.
         return True
-    # MUSELOOP always supplies a value for --agent and --model.
+    # museloop always supplies a value for --agent and --model.
     return value is not None
 
 
@@ -245,7 +245,7 @@ def _declared_option_flags(line: str) -> frozenset[str]:
     """Return invocation-compatible flags from one complete option declaration.
 
     Help output is untrusted capability input. A capability is advertised only
-    when the formal declaration accepts the exact command shape MUSELOOP emits.
+    when the formal declaration accepts the exact command shape museloop emits.
     """
     declaration = line.strip()
     if not declaration:
@@ -356,7 +356,7 @@ def probe_kiro_capabilities(
 
     ``executable`` and ``env`` default to the PATH ``kiro-cli`` and the server
     environment. An ephemeral helper passes the absolute kiro-cli it will type
-    into the pane and a MUSELOOP-owned ``KIRO_HOME``, so the binary probed is the
+    into the pane and a museloop-owned ``KIRO_HOME``, so the binary probed is the
     binary launched (#1167 Phase 2). Only help and the version run: no session
     starts.
     """
@@ -518,10 +518,10 @@ def build_kiro_command(
     v2, is unchanged.
 
     There is deliberately no ``legacy_ui`` option, because ``--legacy-ui`` can
-    no longer be combined with the engine MUSELOOP pins. kiro-cli rejects the pair
+    no longer be combined with the engine museloop pins. kiro-cli rejects the pair
     outright ("Conflicting options: --legacy-ui cannot be used with
     --agent-engine=v2"), and the bare flag implicitly selects the v1 engine,
-    which does not expose MCP tools to the model. Since MUSELOOP's whole
+    which does not expose MCP tools to the model. Since museloop's whole
     orchestration surface (``assign``/``handoff``/``report_outcome``) arrives
     over MCP, a v1 launch yields an agent that starts cleanly and then cannot
     orchestrate — silently, because the MCP server itself still boots and logs

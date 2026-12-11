@@ -141,7 +141,7 @@ class RecoveryPolicy(str, Enum):
     """What a step's author declares about re-running it (issue #583, FR-5/FR-7).
 
     A DECLARATION about the step, never a permission and never inferred (SR-2/SR-3):
-    MUSELOOP has no mechanism to prove a step's external effects and is not required to.
+    museloop has no mechanism to prove a step's external effects and is not required to.
 
     Absence is NOT a member — it is ``None`` (BR-1/BR-2). "Undeclared" and ``MANUAL``
     behave identically wherever the alternative is re-execution, and differently where a
@@ -205,7 +205,7 @@ class UpgradeRequired(ValueError):
 
     def __init__(self, name: str, from_version: int) -> None:
         super().__init__(
-            f"workflow '{name}' uses YAML format {from_version}; this MUSELOOP runs format "
+            f"workflow '{name}' uses YAML format {from_version}; this museloop runs format "
             f"{WORKFLOW_FORMAT_VERSION}. Upgrade it first: the Upgrade button on the "
             f"Workflows page, or `museloop workflow upgrade {name}`."
         )
@@ -474,7 +474,7 @@ class ValidationResult(BaseModel):
     #: than ``WORKFLOW_FORMAT_VERSION`` and its upgraded form validates; the parsed spec
     #: returned with this result is that upgraded form.
     format_version: int = WORKFLOW_FORMAT_VERSION
-    #: Keys the upgrade removed because format 1 ignored them: keys this MUSELOOP does not
+    #: Keys the upgrade removed because format 1 ignored them: keys this museloop does not
     #: know ("step 'a': whn"), and a step's ``when``, which format 1 never ran. Removing
     #: them does not change how the workflow runs.
     removed_keys: List[str] = Field(default_factory=list)
@@ -1315,7 +1315,7 @@ def format_version(data: Dict[str, Any]) -> int:
 
     Raises:
         ValueError: ``version`` is not a whole number, is below 1, is newer than this
-            MUSELOOP, or is format 1 while a step already uses ``next``.
+            museloop, or is format 1 while a step already uses ``next``.
     """
     if "version" not in data:
         version = 1
@@ -1325,8 +1325,8 @@ def format_version(data: Dict[str, Any]) -> int:
             raise ValueError(f"version must be a whole number from 1 to {WORKFLOW_FORMAT_VERSION}")
     if version > WORKFLOW_FORMAT_VERSION:
         raise ValueError(
-            f"this workflow uses YAML format {version}, which needs a newer MUSELOOP "
-            f"(this MUSELOOP reads format {WORKFLOW_FORMAT_VERSION})"
+            f"this workflow uses YAML format {version}, which needs a newer museloop "
+            f"(this museloop reads format {WORKFLOW_FORMAT_VERSION})"
         )
     if version == 1:
         steps = data.get("steps")

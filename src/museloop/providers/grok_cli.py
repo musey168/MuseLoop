@@ -7,7 +7,7 @@ detection gives the live ``Waiting for response…`` / ``[stop]`` /
 Grok reads MCP servers from ``$GROK_HOME/config.toml`` and exits with
 ``/quit``.  Tool approval pickers expose a ``N/M:select`` footer.
 
-Each MUSELOOP terminal receives a private ``GROK_HOME``.  Its MCP configuration is
+Each museloop terminal receives a private ``GROK_HOME``.  Its MCP configuration is
 written directly and atomically (never through ``grok mcp add``, which rewrites
 the file as mode 0664), and authentication is reused through a narrow symlink
 to the user's existing ``~/.grok/auth.json`` rather than copying credentials.
@@ -57,9 +57,9 @@ class ProviderError(Exception):
     """Exception raised for Grok CLI provider-specific errors."""
 
 
-#: MUSELOOP transport name → the ``type`` value Grok's TOML expects.
+#: museloop transport name → the ``type`` value Grok's TOML expects.
 #:
-#: The two vocabularies differ: MUSELOOP (and the Agent Plugins ``mcp.json`` schema)
+#: The two vocabularies differ: museloop (and the Agent Plugins ``mcp.json`` schema)
 #: uses the MCP spec's ``streamable-http``, while Grok names the same transport
 #: ``http``. Translating rather than passing the value straight through is what
 #: lets ``grok_cli`` be listed as carrying all transports: without this map a
@@ -109,7 +109,7 @@ WAITING_USER_PATTERN = re.compile(
 )
 # A fresh private GROK_HOME has no folder-trust decision.  This dialog would
 # grant project-local MCP, LSP, and hooks permission to run repository-defined
-# code, so it is not an ordinary picker MUSELOOP may auto-answer.
+# code, so it is not an ordinary picker museloop may auto-answer.
 DIRECTORY_TRUST_PATTERN = re.compile(
     r"Do you trust the contents of this directory\?.*?"
     r"Grok Build may run or modify contents in this directory",
@@ -177,7 +177,7 @@ def _grok_possible_owner(process_name: str) -> bool:
     ``exe()`` can be protected even for an unrelated same-user service (for
     example macOS login helpers). Its short process name is enough to reject
     those before an unavailable executable turns every cleanup into a retry.
-    Python is a possible name for the MUSELOOP MCP child, so it deliberately
+    Python is a possible name for the museloop MCP child, so it deliberately
     remains a candidate.
     """
 
@@ -194,7 +194,7 @@ def _grok_verified_owner(executable: str, argv: Sequence[str]) -> bool:
 
     Avoid treating unrelated same-user services (which can protect their
     environment) as Grok cleanup candidates. A Grok main process/updater
-    always has ``grok`` in its executable basename. Its MUSELOOP MCP child is
+    always has ``grok`` in its executable basename. Its museloop MCP child is
     Python, so accept only its observed launcher shape: a native binary in
     argv[0], or a Python interpreter with the exact console-script path in
     argv[1]. Do not accept an arbitrary later argument/source string.
@@ -309,7 +309,7 @@ class GrokCliProvider(BaseProvider):
         # intentionally uses the current deterministic root instead.
         self._grok_home_root: Optional[Path] = None
         self._awaiting_turn_activity = False
-        # The terminal screen can retain the previous completion after MUSELOOP has
+        # The terminal screen can retain the previous completion after museloop has
         # dispatched another prompt. Keep an identity for that completion and
         # its position in a monotonic view of StatusMonitor's rolling stream.
         # The raw buffer is bounded, so a buffer-relative offset must never be
@@ -361,7 +361,7 @@ class GrokCliProvider(BaseProvider):
 
     @property
     def grok_home(self) -> Optional[Path]:
-        """The MUSELOOP-managed private home, exposed read-only for diagnostics/tests."""
+        """The museloop-managed private home, exposed read-only for diagnostics/tests."""
 
         return self._grok_home
 
@@ -396,7 +396,7 @@ class GrokCliProvider(BaseProvider):
 
     @staticmethod
     def _managed_home_root() -> Path:
-        """Return the only directory containing MUSELOOP-owned Grok homes."""
+        """Return the only directory containing museloop-owned Grok homes."""
 
         return MUSELOOP_HOME_DIR / "grok" / "terminals"
 
@@ -406,7 +406,7 @@ class GrokCliProvider(BaseProvider):
         ``cleanup()`` is intentionally willing to run on a provider recreated
         after a server restart, where ``_grok_home`` was never populated.  Do
         not turn that recovery path into a general recursive-delete primitive:
-        the target must be exactly the deterministic child of MUSELOOP's managed
+        the target must be exactly the deterministic child of museloop's managed
         Grok terminal root, rather than merely somewhere below it.
         """
 
@@ -414,7 +414,7 @@ class GrokCliProvider(BaseProvider):
         current_root = self._managed_home_root()
         if home == expected and home.parent == current_root:
             root = current_root
-        # Tests and a deliberately relocated MUSELOOP home can prepare a terminal
+        # Tests and a deliberately relocated museloop home can prepare a terminal
         # before the process-wide constant is changed.  Preserve that valid
         # in-process lifecycle, but only for the exact private path prepared
         # by this instance; restart recovery always takes the branch above.
@@ -431,7 +431,7 @@ class GrokCliProvider(BaseProvider):
         # ``Path`` equality is lexical.  An attacker-controlled symlink in the
         # managed path (for example ``.../grok/terminals -> /tmp``) would still
         # make the lexical check above pass, then cause ``rmtree(home)`` to
-        # delete outside MUSELOOP's state directory.  MUSELOOP_HOME_DIR is resolved at
+        # delete outside museloop's state directory.  MUSELOOP_HOME_DIR is resolved at
         # import in production, but inspect every managed ancestor as well so
         # cleanup remains safe with a relocated/test home and if an ancestor is
         # replaced between terminal creation and deletion.  The terminal home
@@ -496,7 +496,7 @@ class GrokCliProvider(BaseProvider):
                 raise ProviderError(f"MCP server '{name}' has neither command nor url")
             lines.append(f"enabled = {'true' if config.get('enabled', True) else 'false'}")
             if config.get("timeout") is not None:
-                # MUSELOOP's common MCP schema exposes one timeout knob. Grok has
+                # museloop's common MCP schema exposes one timeout knob. Grok has
                 # separate startup/tool fields; applying the explicit value to
                 # both preserves the profile's cap without relying on Grok's
                 # provider-specific defaults.
@@ -524,16 +524,16 @@ class GrokCliProvider(BaseProvider):
         """Return configured MCP server names safely referenced by ``allowedTools``.
 
         Grok's ``MCPTool(server__*)`` permission language accepts a pattern.
-        Never interpolate an arbitrary ``@...`` MUSELOOP entry into that pattern:
-        a MUSELOOP entry is expanded against the server names actually configured for
-        this profile (plus MUSELOOP's built-in orchestration server) by the shared
+        Never interpolate an arbitrary ``@...`` museloop entry into that pattern:
+        a museloop entry is expanded against the server names actually configured for
+        this profile (plus museloop's built-in orchestration server) by the shared
         ``tool_mapping.granted_mcp_servers`` rule, and only a resulting CONCRETE
         name that is also a conventional server identifier may grant MCP access.
         So ``@plugin-*`` — which ``docs/agent-plugins.md`` documents and which
         this site used to deny by requiring an exact literal — grants
         ``MCPTool(plugin-tools__*)`` when that server is configured and nothing at
         all when it is not. The pattern itself never reaches Grok's permission
-        language, and ``@builtin`` is MUSELOOP vocabulary rather than an MCP server
+        language, and ``@builtin`` is museloop vocabulary rather than an MCP server
         reference. Unknown or malformed entries remain denied by the enclosing
         dontAsk policy instead of widening it.
 
@@ -608,12 +608,12 @@ class GrokCliProvider(BaseProvider):
         mcp_servers = profile.mcpServers if profile is not None else None
         home = self._prepare_grok_home(mcp_servers)
 
-        # MUSELOOP owns child profiles, terminal accounting, callbacks, and tool
+        # museloop owns child profiles, terminal accounting, callbacks, and tool
         # boundaries. ``--no-subagents`` alone only blocks spawn_subagent;
         # disable Grok's workflow and /goal engines too, because either can
-        # launch native workers outside MUSELOOP accounting. A profile must opt in
+        # launch native workers outside museloop accounting. A profile must opt in
         # explicitly; unrestricted allowedTools is a tool policy, not consent
-        # to bypass MUSELOOP orchestration.
+        # to bypass museloop orchestration.
         native_workflows = bool(profile and profile.grokNativeWorkflows)
         command_parts = [
             "env",
@@ -641,10 +641,10 @@ class GrokCliProvider(BaseProvider):
             )
 
             # Grok 1.0.0's documented automation mode keeps deny rules in
-            # force, but live MUSELOOP probes observed an intermittent Bash escape
+            # force, but live museloop probes observed an intermittent Bash escape
             # under --always-approve.  Use Grok's deny-by-default mode for a
-            # restricted MUSELOOP profile instead: explicitly allow only native
-            # capabilities and MUSELOOP MCP tools, then retain native denials as a
+            # restricted museloop profile instead: explicitly allow only native
+            # capabilities and museloop MCP tools, then retain native denials as a
             # defense-in-depth guard. This remains unattended: a non-allowed
             # Bash call is denied by dontAsk before it can prompt or execute.
             command_parts.extend(["--permission-mode", "dontAsk"])
@@ -660,7 +660,7 @@ class GrokCliProvider(BaseProvider):
                     command_parts.extend(["--deny", tool])
             else:
                 # dontAsk still grants Grok's built-in read-only operations;
-                # an explicit empty MUSELOOP list must deny every tool class.
+                # an explicit empty museloop list must deny every tool class.
                 command_parts.extend(["--deny", "*"])
             if "web_fetch" not in self._allowed_tools:
                 command_parts.append("--disable-web-search")
@@ -727,7 +727,7 @@ class GrokCliProvider(BaseProvider):
 
         Selecting ``No`` at Grok's directory-trust dialog quits and selecting
         ``Yes`` permits repository-controlled MCP/LSP/hooks under the terminal
-        user's privileges. MUSELOOP must do neither in an unattended launch.
+        user's privileges. museloop must do neither in an unattended launch.
         """
 
         from museloop.services.status_monitor import status_monitor
@@ -737,10 +737,10 @@ class GrokCliProvider(BaseProvider):
             output = status_monitor.get_buffer(self.terminal_id)
             if DIRECTORY_TRUST_PATTERN.search(strip_terminal_escapes(output)):
                 raise ProviderError(
-                    "Grok Build is waiting for directory trust. MUSELOOP does not automatically "
+                    "Grok Build is waiting for directory trust. museloop does not automatically "
                     "trust repository-local MCP, LSP, or hooks. Review and remove the "
                     "project-local configuration (for example .mcp.json or .grok/) before "
-                    "launching this MUSELOOP terminal."
+                    "launching this museloop terminal."
                 )
             # Off the loop: get_status() can fork a tmux capture-pane for a PROCESSING
             # terminal (status_monitor.py's stale-PROCESSING fallback) and this polls
@@ -877,7 +877,7 @@ class GrokCliProvider(BaseProvider):
             # The very first turn has no predecessor identity by definition, so it
             # must be allowed to recover the #813 raw-FIFO wedge from its rendered
             # completion.  On later turns, however, a missing predecessor identity
-            # means MUSELOOP never established which completion belonged to the previous
+            # means museloop never established which completion belonged to the previous
             # turn.  In that state a rendered ready pane is fundamentally
             # unattributable: a dropped new paste can leave turn N-1's completion on
             # screen, and even a fresh raw repaint may transiently re-establish a
@@ -1196,7 +1196,7 @@ class GrokCliProvider(BaseProvider):
 
         if last_ready >= 0:
             if last_completion >= 0 and self._turns > 0:
-                # A completion on turn 2+ is attributable only when MUSELOOP has a
+                # A completion on turn 2+ is attributable only when museloop has a
                 # predecessor completion identity to compare it against. A
                 # dropped paste can be followed by a raw repaint of turn N-1's
                 # completed screen; that repaint may first look PROCESSING and
@@ -1467,7 +1467,7 @@ class GrokCliProvider(BaseProvider):
         self._initialized = False
         # The provider object is reconstructed after a museloop-server restart, so
         # `_grok_home` only describes the happy in-process lifecycle.  The
-        # terminal id deterministically identifies the MUSELOOP-owned directory and
+        # terminal id deterministically identifies the museloop-owned directory and
         # lets cleanup recover that state without persisting credentials.
         home = self._grok_home or self._home_path()
         if not self._is_managed_home(home):
@@ -1508,7 +1508,7 @@ class GrokCliProvider(BaseProvider):
         ``_turns`` counts LOGICAL turns instead. The identity-less fail-closed
         guards in ``_get_status_unlocked`` and
         ``probe_stale_processing_capture`` consult it to decide whether a
-        rendered pane may belong to the turn MUSELOOP is waiting on at all, so a
+        rendered pane may belong to the turn museloop is waiting on at all, so a
         redelivery of the SAME dispatch must not advance it: otherwise a
         genuinely successful resend of turn 1 becomes "turn 2 with no
         predecessor identity" and its own real completion is rejected forever.

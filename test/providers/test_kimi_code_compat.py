@@ -793,7 +793,7 @@ class TestKimiTrustOptInGate:
         backend = MagicMock()
         with pytest.MonkeyPatch.context() as mp:
             mp.setattr("museloop.providers.kimi_cli.get_backend", lambda: backend)
-            with pytest.raises(Exception, match="MUSELOOP will not answer it"):
+            with pytest.raises(Exception, match="museloop will not answer it"):
                 await provider._handle_trust_dialog(dialog_pane)
 
         backend.send_special_key.assert_not_called()
@@ -806,7 +806,7 @@ class TestKimiTrustOptInGate:
         backend = MagicMock()
         with pytest.MonkeyPatch.context() as mp:
             mp.setattr("museloop.providers.kimi_cli.get_backend", lambda: backend)
-            with pytest.raises(Exception, match="MUSELOOP will not answer it"):
+            with pytest.raises(Exception, match="museloop will not answer it"):
                 await provider._handle_trust_dialog(dialog_pane)
 
         backend.send_special_key.assert_not_called()

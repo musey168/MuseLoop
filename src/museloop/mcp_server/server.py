@@ -93,13 +93,13 @@ mcp = FastMCP(
 
     - Use specific agent profiles and providers
     - Provide clear and concise messages
-    - Ensure you're running within a MUSELOOP terminal (MUSELOOP_TERMINAL_ID must be set)
+    - Ensure you're running within a museloop terminal (MUSELOOP_TERMINAL_ID must be set)
     """,
 )
 
 LOAD_SKILL_TOOL_DESCRIPTION = """Retrieve the full Markdown body of an available skill from museloop-server.
 
-Use this tool when your prompt lists a MUSELOOP skill and you need its full instructions at runtime.
+Use this tool when your prompt lists a museloop skill and you need its full instructions at runtime.
 
 Args:
     name: Name of the skill to retrieve
@@ -210,7 +210,7 @@ def _refusal_envelope_fields(response: requests.Response) -> Dict[str, Any]:
       them to run ``museloop workflow approve <plan_id>``, and STOP. Do not retry: a loop around a human
       authorisation gate is a bypass by repetition. There is deliberately no tool that grants an
       approval.
-    * ``class: "plan_identity_unavailable"`` with ``plan_id: None`` -> MUSELOOP could not complete its own
+    * ``class: "plan_identity_unavailable"`` with ``plan_id: None`` -> museloop could not complete its own
       freeze. There is nothing to approve. Relay ``message`` to the user. Retry only if ``message``
       says a retry can help. Never present an approval prompt.
 
@@ -262,7 +262,7 @@ def _load_skill_impl(name: str) -> Union[str, Dict[str, Any]]:
 
 # Shared field descriptions for both handoff and assign's tool signatures below.
 _target_host_field_desc = (
-    "Optional remote MUSELOOP node to place the worker on (one-agent-per-pod "
+    "Optional remote museloop node to place the worker on (one-agent-per-pod "
     "cluster topologies): a DNS name (e.g. 'museloop-worker-0.museloop-workers'), a "
     "'host:port' pair, or a full 'http://host:port' URL of that node's "
     "museloop-server (IPv6 literals must use the bracketed-URL form). When set, "
@@ -328,7 +328,7 @@ if ENABLE_WORKING_DIRECTORY:
             ),
         ] = None,
     ) -> HandoffResult:
-        """Hand off a task to another agent via MUSELOOP terminal and wait for completion.
+        """Hand off a task to another agent via museloop terminal and wait for completion.
 
         Optionally supply description: a short phrase for the operator identifying
         the child responsibility (64 Unicode code points, truncated on creation).
@@ -349,7 +349,7 @@ if ENABLE_WORKING_DIRECTORY:
            worker terminal was torn down. On a timeout or worker error it names the
            terminal and job and states the terminal was not torn down. When the
            operator has turned on keeping finished agents, a successful worker is
-           kept instead, and the result says until when; MUSELOOP tears it down later.
+           kept instead, and the result says until when; museloop tears it down later.
 
         ## Working Directory
 
@@ -379,7 +379,7 @@ if ENABLE_WORKING_DIRECTORY:
 
         ## Requirements
 
-        - Must be called from within a MUSELOOP terminal (MUSELOOP_TERMINAL_ID environment variable)
+        - Must be called from within a museloop terminal (MUSELOOP_TERMINAL_ID environment variable)
         - Target session must exist and be accessible
         - If working_directory is provided, it must exist and be accessible
 
@@ -390,7 +390,7 @@ if ENABLE_WORKING_DIRECTORY:
             working_directory: Optional directory path where agent should execute
             model: Optional model override (not honored by every provider)
             use_worktree: If true, isolate this handoff in its own git worktree
-            target_host: Optional remote MUSELOOP node to run the worker on
+            target_host: Optional remote museloop node to run the worker on
 
         Returns:
             HandoffResult with success status, message, and agent output
@@ -449,7 +449,7 @@ else:
             ),
         ] = None,
     ) -> HandoffResult:
-        """Hand off a task to another agent via MUSELOOP terminal and wait for completion.
+        """Hand off a task to another agent via museloop terminal and wait for completion.
 
         Optionally supply description: a short phrase for the operator identifying
         the child responsibility (64 Unicode code points, truncated on creation).
@@ -469,7 +469,7 @@ else:
            worker terminal was torn down. On a timeout or worker error it names the
            terminal and job and states the terminal was not torn down. When the
            operator has turned on keeping finished agents, a successful worker is
-           kept instead, and the result says until when; MUSELOOP tears it down later.
+           kept instead, and the result says until when; museloop tears it down later.
 
         ## Model
 
@@ -490,7 +490,7 @@ else:
 
         ## Requirements
 
-        - Must be called from within a MUSELOOP terminal (MUSELOOP_TERMINAL_ID environment variable)
+        - Must be called from within a museloop terminal (MUSELOOP_TERMINAL_ID environment variable)
         - Target session must exist and be accessible
 
         Args:
@@ -499,7 +499,7 @@ else:
             timeout: Maximum wait time in seconds
             model: Optional model override (not honored by every provider)
             use_worktree: If true, isolate this handoff in its own git worktree
-            target_host: Optional remote MUSELOOP node to run the worker on
+            target_host: Optional remote museloop node to run the worker on
 
         Returns:
             HandoffResult with success status, message, and agent output
@@ -584,7 +584,7 @@ Args:
     desc += """
     model: Optional model override for the worker (not honored by every provider)
     use_worktree: If true, isolate this worker in its own git worktree
-    target_host: Optional remote MUSELOOP node to place the worker on (one-agent-per-pod
+    target_host: Optional remote museloop node to place the worker on (one-agent-per-pod
         topologies). The worker is created on that node in a fresh session; results
         route back automatically via send_message (requires MUSELOOP_ADVERTISED_URL on
         this node). Not combinable with use_worktree.
@@ -825,7 +825,7 @@ async def assign_elastic(
     try:
         callback_terminal_id = _current_terminal_id()
         if not callback_terminal_id:
-            raise ValueError("assign_elastic must run from inside a MUSELOOP terminal")
+            raise ValueError("assign_elastic must run from inside a museloop terminal")
         broker_url, broker_token = _elastic_broker_config()
         # `provider` is omitted rather than defaulted here on purpose. A default
         # baked into this signature silently overrides the broker's, so a fleet
@@ -956,9 +956,9 @@ async def send_message(
     - ``delivered``: the message reached the receiver's terminal.
     - ``queued``: the receiver was busy, or older messages were ahead; it is
       delivered later. If that later delivery fails, you get a
-      ``[MUSELOOP delivery failed]`` message.
+      ``[museloop delivery failed]`` message.
     - ``in_progress``: the attempt was still running when the wait ended. A
-      later failure reaches you as a ``[MUSELOOP delivery failed]`` message.
+      later failure reaches you as a ``[museloop delivery failed]`` message.
     - ``failed`` (``success`` false, ``error`` set): nothing was typed and the
       server will not retry. Send the message again later.
     - ``uncertain`` (``success`` false, ``error`` set): the failure came while
@@ -1118,7 +1118,7 @@ def delete_terminal(
     target_host: Optional[str] = Field(
         default=None,
         description=(
-            "Remote MUSELOOP node hosting the terminal (same format as assign/handoff "
+            "Remote museloop node hosting the terminal (same format as assign/handoff "
             "target_host: DNS name, host:port, or URL). Required to delete a "
             "terminal created remotely — its record lives on that node, not "
             "this one. Omit for local terminals (behavior unchanged)."
@@ -1145,12 +1145,12 @@ def delete_terminal(
 
     When the operator has turned on keeping finished agents for this machine,
     an idle worker you created is kept instead of deleted, so people can look at
-    what it did afterwards. The result then says ``kept`` and until when; MUSELOOP
+    what it did afterwards. The result then says ``kept`` and until when; museloop
     tears it down itself later, so there is nothing more for you to do.
 
     Args:
         terminal_id: The terminal ID to delete
-        target_host: Remote MUSELOOP node hosting the terminal; omit for local
+        target_host: Remote museloop node hosting the terminal; omit for local
 
     Returns:
         Dict with success status and message (plus ``kept``/``kept_until`` when kept)
@@ -1186,7 +1186,7 @@ def get_handoff_result(
     target_host: Optional[str] = Field(
         default=None,
         description=(
-            "Remote MUSELOOP node that ran the handoff (same format as "
+            "Remote museloop node that ran the handoff (same format as "
             "assign/handoff target_host: DNS name, host:port, or URL). Required "
             "when the pending handoff was placed remotely -- the result row lives "
             "in THAT node's database, not this one, so omitting it returns a "
@@ -1272,7 +1272,7 @@ def get_handoff_result(
 def _own_terminal_id_or_error(action: str) -> Union[str, Dict[str, Any]]:
     """Resolve this MCP process's own terminal id, or an error dict.
 
-    The identity comes from this process's own environment — set by MUSELOOP when
+    The identity comes from this process's own environment — set by museloop when
     the terminal was spawned, never a client-supplied argument the calling
     model could set — the same trust mechanism ``send_message``/``handoff``
     already rely on (#432).
@@ -1281,7 +1281,7 @@ def _own_terminal_id_or_error(action: str) -> Union[str, Dict[str, Any]]:
     if not own_terminal_id:
         return {
             "success": False,
-            "error": f"MUSELOOP_TERMINAL_ID not set - cannot {action} (must run within a MUSELOOP terminal)",
+            "error": f"MUSELOOP_TERMINAL_ID not set - cannot {action} (must run within a museloop terminal)",
         }
     return own_terminal_id
 
@@ -1410,7 +1410,7 @@ async def list_siblings(
         default=False,
         description=(
             "Discovery is scoped to your own tmux session by default -- set "
-            "this to true to also see matching siblings in OTHER MUSELOOP "
+            "this to true to also see matching siblings in OTHER museloop "
             "sessions. Explicit opt-in only; two unrelated sessions that "
             "happen to reuse the same group prefix must not silently "
             "discover each other."
@@ -1594,10 +1594,10 @@ def _tool_denied_reason(tool_name: str) -> Optional[str]:
     under another installed profile (#671). The
     provider-native restrictions built by ``utils/tool_mapping`` cannot cover
     that: ``get_disallowed_tools`` skips every ``@``-prefixed entry because MCP
-    server references have no native tool names, so MUSELOOP's own MCP surface is
+    server references have no native tool names, so museloop's own MCP surface is
     unreachable from that mechanism by construction.
 
-    The authorization model here is the one MUSELOOP already has, not a second one.
+    The authorization model here is the one museloop already has, not a second one.
     The effective list is the terminal's recorded ``allowed_tools``, or the
     profile resolution that ``None`` stands for, and these operations are
     granted by the documented ``@museloop-mcp-server`` server selector or by ``*``.
@@ -1665,7 +1665,7 @@ def _tool_denied_reason(tool_name: str) -> Optional[str]:
     return missing_grant_denial(tool_name, MUSELOOP_MCP_SERVER_SELECTOR)
 
 
-#: MUSELOOP MCP tools a bound terminal must reach whatever its allowlist says.
+#: museloop MCP tools a bound terminal must reach whatever its allowlist says.
 #:
 #: These are the callback protocol, not capabilities. ``skills/museloop-worker-protocols``
 #: tells an ASSIGNED worker to report its result with ``send_message`` and no
@@ -1673,7 +1673,7 @@ def _tool_denied_reason(tool_name: str) -> Optional[str]:
 #: the result"), and ``_resolve_child_allowed_tools`` gives a child whose profile
 #: declares ``tools: [fs_read]`` exactly ``["fs_read"]``. Gating these on
 #: ``@museloop-mcp-server`` would therefore leave a restricted worker unable to report
-#: and its supervisor waiting forever — MUSELOOP would deadlock its own orchestration to
+#: and its supervisor waiting forever — museloop would deadlock its own orchestration to
 #: enforce a restriction the operator asked for on the worker's *capabilities*.
 #:
 #: Each entry answers upward to the terminal that created the caller, carries no
@@ -1688,7 +1688,7 @@ CALLBACK_EXEMPT_TOOLS = MUSELOOP_CALLBACK_TOOLS
 
 
 def _install_allowlist_middleware(server: Any) -> None:
-    """Gate every MUSELOOP MCP tool on the caller's allowlist (#671).
+    """Gate every museloop MCP tool on the caller's allowlist (#671).
 
     #769 and #811 put ``_tool_denied_reason`` on the tools that mint a new agent
     identity. That closed the escalation path and left the rest of the surface
@@ -1729,7 +1729,7 @@ def _install_allowlist_middleware(server: Any) -> None:
         server,
         denied_reason=lambda tool_name, _arguments: _tool_denied_reason(tool_name),
         exempt_tools=CALLBACK_EXEMPT_TOOLS,
-        surface="MUSELOOP MCP",
+        surface="museloop MCP",
     )
 
 
@@ -1792,7 +1792,7 @@ async def create_ephemeral_agent(
 ) -> Dict[str, Any]:
     """Create and store a bounded agent profile for its creator to launch once.
 
-    The MUSELOOP-recorded tool list is bounded by the creator's effective list.
+    The museloop-recorded tool list is bounded by the creator's effective list.
     This is not an OS privilege boundary or a per-tool MCP restriction.
     Codex tools are advisory when the operator enables Codex, and the response's
     ``enforcement`` field reports ``hard`` or ``advisory``. ``provider="auto"`` lets
@@ -2824,7 +2824,7 @@ async def workflow_resume(
     NOT skipped. Each step call is decided as it arrives and lands on one of three
     outcomes: REPLAYED (the stored result is returned and nothing runs — the
     handle's ``replayed`` is True and its ``terminal_id`` names a terminal that no
-    longer exists), EXECUTED (it runs again), or HALTED (MUSELOOP will not decide alone,
+    longer exists), EXECUTED (it runs again), or HALTED (museloop will not decide alone,
     so the run stops there for a human — see ``decisions``). A fourth outcome ends
     the run rather than one step: a step whose script changed at the same key
     DIVERGES and the run fails.
@@ -2861,7 +2861,7 @@ async def workflow_resume(
         # Resume re-drives the WHOLE run inline, so block for the full run duration
         # using the worst-case run timeout, NOT the short per-call _mcp_timeout().
         # ``json=None`` sends NO body, so a decision-free resume from an operator
-        # shell is byte-identical to the pre-#583 request. Inside a MUSELOOP terminal
+        # shell is byte-identical to the pre-#583 request. Inside a museloop terminal
         # the body carries the caller so the re-run steps are bounded by its
         # delegation ceiling.
         resume_body: Dict[str, Any] = {"decisions": dict(supplied)} if supplied else {}
@@ -3606,7 +3606,7 @@ async def workflow_create(
 
     Send the SOURCE TEXT, never a path: the server decides where a spec lands, and validation, the lint
     gate, path containment, the atomic write and the index update all happen there. This tool opens no
-    files — going through MUSELOOP rather than using your own file tools is the point of the design.
+    files — going through museloop rather than using your own file tools is the point of the design.
 
     On success returns ``{ok: True, name, path, content_hash}``. **Keep ``content_hash``** — it is what
     ``workflow_update`` requires next, so the authoring loop needs no ``workflow_get`` between edits.
@@ -3745,7 +3745,7 @@ async def workflow_validate(
     To validate a spec that is already stored, call ``workflow_get`` and pass its ``source`` here.
 
     On success returns ``{ok: True, **the ScriptValidationResult}`` — read its ``status`` (``pass`` or
-    ``fail``) and its ``findings``. **A lint ERROR means MUSELOOP would refuse to RUN the spec**, so treat a
+    ``fail``) and its ``findings``. **A lint ERROR means museloop would refuse to RUN the spec**, so treat a
     failing verdict as work to do before creating, not as advice.
 
     On refusal returns ``{ok: False, class, error}``. Never raises into the agent loop (EV-1).
@@ -3778,7 +3778,7 @@ from museloop.plugins.registry import register_mcp_server_surfaces  # noqa: E402
 
 register_mcp_server_surfaces(mcp)
 
-# Last, so it wraps every tool registered above — MUSELOOP's own 33 and anything a
+# Last, so it wraps every tool registered above — museloop's own 33 and anything a
 # plugin's on_mcp_server hook added (#671).
 _install_allowlist_middleware(mcp)
 

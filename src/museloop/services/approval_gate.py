@@ -43,7 +43,7 @@ YAML RUNS ARE OUTSIDE THIS GATE BY CONSTRUCTION, not by a check that could pass 
 the tier is already recorded on every run (``insert_run``'s ``tier: str = "yaml"``, with script runs
 passing ``"script"`` explicitly), so C-1 is met structurally.
 
-THIS IS A SAME-USER LOCAL CONTROL, NOT A PRIVILEGE BOUNDARY. MUSELOOP runs as the invoking user and a
+THIS IS A SAME-USER LOCAL CONTROL, NOT A PRIVILEGE BOUNDARY. museloop runs as the invoking user and a
 workflow script runs as that same user, so a script could edit ``settings.json`` or write to
 ``workflow_plan_approval`` directly. That is inherent to a local single-user tool. What the gate does
 provide is that a plan cannot execute UNNOTICED under an approval granted for a different plan, which
@@ -65,17 +65,17 @@ SCRIPT_TIER = "script"
 
 
 _IDENTITY_PREFIX = (
-    "MUSELOOP 无法为本次运行计算计划标识，因此没有可审批的内容。"
+    "museloop 无法为本次运行计算计划标识，因此没有可审批的内容。"
 )
 _IDENTITY_MESSAGES = {
-    "untracked_too_large": "工作目录里未被 gitignore 忽略的未跟踪文件超过 64 MiB，超出 MUSELOOP 的指纹范围。请忽略或提交它们，或换个工作目录运行。重复运行不会有帮助。",
+    "untracked_too_large": "工作目录里未被 gitignore 忽略的未跟踪文件超过 64 MiB，超出 museloop 的指纹范围。请忽略或提交它们，或换个工作目录运行。重复运行不会有帮助。",
     "untracked_unsupported": "它的未跟踪文件里包含无法读取或不支持的条目（FIFO、套接字、设备文件，或符号链接目录下的路径）。请删除或忽略它。重复运行不会有帮助。",
     "repository_unreadable": "Git 无法读取该处的仓库。可能还没有任何提交，或 git 拒绝访问（例如 safe.directory 检查）。请确认在该目录里 `git rev-parse HEAD` 能成功。重复运行不会有帮助。",
     "git_unavailable": "无法在工作目录里运行 Git（git 缺失，或服务端读不到该目录）。重复运行不会有帮助。",
     "git_timeout": "那里的 git 命令 10 秒内没有完成。请重试一次；若仍失败，请换一个更小的工作目录运行。",
-    "changed_during_snapshot": "MUSELOOP 读取文件期间文件发生了变化。请重试。",
-    "internal": "这是 MUSELOOP 侧的问题。请重试；若再次出现，请查看服务器日志。",
-    "no_recorded_identity": "本次运行启动时没有记录计划标识（审批强制生效之前启动的，或来自旧版 MUSELOOP），因此在强制审批期间无法恢复。请重新开始一次运行。",
+    "changed_during_snapshot": "museloop 读取文件期间文件发生了变化。请重试。",
+    "internal": "这是 museloop 侧的问题。请重试；若再次出现，请查看服务器日志。",
+    "no_recorded_identity": "本次运行启动时没有记录计划标识（审批强制生效之前启动的，或来自旧版 museloop），因此在强制审批期间无法恢复。请重新开始一次运行。",
     "profiles_unreadable": "无法读取本次脚本运行的智能体配置档集合，因此无法绑定它的审批。",
 }
 
@@ -111,7 +111,7 @@ class PlanIdentityUnavailableError(PlanApprovalRequiredError):
     """No plan identifier could be read from the run's frozen manifest (issue #583 Bolt 3).
 
     THE CALLER DID NOTHING WRONG, WHICH IS THE WHOLE REASON THIS TYPE EXISTS. A NULL or unparseable
-    manifest means ``manifest_freeze.build_manifest_json`` failed — MUSELOOP could not complete its own
+    manifest means ``manifest_freeze.build_manifest_json`` failed — museloop could not complete its own
     freeze. Reporting that as 403 asserts the caller lacked permission and sends an operator looking
     for an approval to grant, when the message must explain the cause and whether retrying can help. The API transports this as **503**
     and its parent as 403, so the difference is visible to every HTTP client without parsing prose.

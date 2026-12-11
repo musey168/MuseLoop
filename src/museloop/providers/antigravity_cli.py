@@ -89,7 +89,7 @@ _MCP_CONFIG_WRITE_LOCK = threading.Lock()
 SHELL_WAIT_TIMEOUT_S = 10.0
 READY_TIMEOUT_FLOOR_S = 180.0
 
-# Field MUSELOOP adds to every entry it manages in agy's shared mcp_config.json:
+# Field museloop adds to every entry it manages in agy's shared mcp_config.json:
 # the terminal ids currently using that entry. One entry serves every
 # terminal whose profile declares the same server config, so it is removed
 # only when its last user goes. agy ignores entry fields it does not know
@@ -113,7 +113,7 @@ def _shared_mcp_entry_key(server_name: str, entry: dict) -> str:
 
 
 def _mcp_entry_owners(entry: object) -> Optional[List[str]]:
-    """Owning terminal ids of a MUSELOOP-managed entry, or None for any other entry."""
+    """Owning terminal ids of a museloop-managed entry, or None for any other entry."""
     if not isinstance(entry, dict) or _MCP_OWNERS_FIELD not in entry:
         return None
     owners = entry[_MCP_OWNERS_FIELD]
@@ -123,7 +123,7 @@ def _mcp_entry_owners(entry: object) -> Optional[List[str]]:
 
 
 def _is_pinned_terminal_entry(key: str, entry: object) -> bool:
-    """True for an entry in the per-terminal shape MUSELOOP wrote before #940.
+    """True for an entry in the per-terminal shape museloop wrote before #940.
 
     That shape is keyed ``{server_name}-{terminal_id}`` and pins
     ``MUSELOOP_TERMINAL_ID`` in its env. Because every ``agy`` process starts every
@@ -194,7 +194,7 @@ SEPARATOR_PATTERN = r"^\s*─{20,}\s*$"
 # "Antigravity CLI requires permission to read, edit, and execute files here."
 # with a "> Yes, I trust this folder / No, exit" picker (Yes pre-selected).
 # --dangerously-skip-permissions covers tool approvals, NOT this workspace-trust
-# gate, so MUSELOOP (which launches agy in a fresh session cwd) hits it and init
+# gate, so museloop (which launches agy in a fresh session cwd) hits it and init
 # hangs — the picker matches WAITING_USER_ANSWER and never reads IDLE. Dismissed
 # in initialize() by sending Enter (accepts the pre-selected "Yes").
 TRUST_PROMPT_PATTERN = r"Yes, I trust this folder|requires permission to read, edit"
@@ -251,7 +251,7 @@ class AntigravityCliProvider(BaseProvider):
         terminal_id: Unique identifier for this terminal instance.
         session_name: Name of the tmux session containing this terminal.
         window_name: Name of the tmux window for this terminal.
-        _agent_profile: Optional MUSELOOP agent profile name to load.
+        _agent_profile: Optional museloop agent profile name to load.
         _model: Optional model override forwarded as ``--model``.
     """
 
@@ -280,8 +280,8 @@ class AntigravityCliProvider(BaseProvider):
             terminal_id: Unique identifier for this terminal.
             session_name: Name of the tmux session.
             window_name: Name of the tmux window.
-            agent_profile: Optional MUSELOOP agent profile name.
-            allowed_tools: Optional list of MUSELOOP tool names the agent may use.
+            agent_profile: Optional museloop agent profile name.
+            allowed_tools: Optional list of museloop tool names the agent may use.
                 When restricted (not wildcard), the security prompt is appended
                 to the injected system prompt for soft enforcement.
             model: Optional model override (e.g. ``"Gemini 3.1 Pro (High)"``).
@@ -454,7 +454,7 @@ class AntigravityCliProvider(BaseProvider):
         (see ``_shared_mcp_entry_key``); the entry lists its users under
         ``_MCP_OWNERS_FIELD`` and is removed when the last one is cleaned up.
         Fields the user added to a shared entry (``disabled``,
-        ``disabledTools`` ...) are kept. Existing non-MUSELOOP servers are preserved.
+        ``disabledTools`` ...) are kept. Existing non-museloop servers are preserved.
 
         Concurrency: the file is shared across terminals. issue #494:
         ``_build_agy_command`` (the sole caller, via initialize()) now runs
@@ -505,7 +505,7 @@ class AntigravityCliProvider(BaseProvider):
 
             # GC: release entries held only by terminals that crashed/were
             # killed without a graceful cleanup(), and drop per-terminal
-            # entries left by older MUSELOOP versions. We're already holding the
+            # entries left by older museloop versions. We're already holding the
             # lock and about to write — cheap to do now.
             self._prune_stale_mcp_entries(servers)
 
@@ -596,7 +596,7 @@ class AntigravityCliProvider(BaseProvider):
                         entry = servers.get(name)
                         owners = _mcp_entry_owners(entry)
                         if not isinstance(entry, dict) or owners is None:
-                            continue  # gone, or no longer an entry MUSELOOP manages
+                            continue  # gone, or no longer an entry museloop manages
                         remaining = [owner for owner in owners if owner != self.terminal_id]
                         if remaining:
                             entry[_MCP_OWNERS_FIELD] = remaining
@@ -618,7 +618,7 @@ class AntigravityCliProvider(BaseProvider):
         Called inside _register_mcp_servers while holding _MCP_CONFIG_WRITE_LOCK.
         Uses the database client directly (sync, safe — we're on a worker thread).
 
-        - A MUSELOOP-managed entry drops owners that no longer map to a live
+        - A museloop-managed entry drops owners that no longer map to a live
           terminal, and is removed when none are left.
         - A per-terminal entry in the pre-#940 shape (``_is_pinned_terminal_entry``)
           is removed whether or not its terminal is still live: every ``agy``
@@ -645,7 +645,7 @@ class AntigravityCliProvider(BaseProvider):
                 continue
             owners = _mcp_entry_owners(entry)
             if owners is None:
-                continue  # not a MUSELOOP-managed entry — leave it
+                continue  # not a museloop-managed entry — leave it
             live = [owner for owner in owners if is_live(owner)]
             if not live:
                 stale_keys.append(key)

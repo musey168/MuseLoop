@@ -46,7 +46,7 @@ class TestPluginRegistryLoad:
 
         assert registry._plugins == []
         assert registry._dispatch == {}
-        assert "No MUSELOOP plugins registered" in caplog.text
+        assert "No museloop plugins registered" in caplog.text
 
     @pytest.mark.asyncio
     async def test_load_single_plugin_with_one_hook_dispatches_matching_event(
@@ -75,7 +75,7 @@ class TestPluginRegistryLoad:
         assert received == ["hello"]
         assert len(registry._plugins) == 1
         assert len(registry._dispatch["post_send_message"]) == 1
-        assert "Loaded MUSELOOP plugin: single-hook" in caplog.text
+        assert "Loaded museloop plugin: single-hook" in caplog.text
 
     @pytest.mark.asyncio
     async def test_load_single_plugin_with_two_hooks_for_same_event_invokes_both(self) -> None:

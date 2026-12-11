@@ -133,10 +133,10 @@ class YamlSpecWrite:
 
 
 # Mode applied to a NEWLY created spec file (issue #583, Bolt 3, SR-3A2-6).
-# A workflow spec is ordinary user-authored source, so a MUSELOOP-written file should be
+# A workflow spec is ordinary user-authored source, so a museloop-written file should be
 # indistinguishable from a hand-written one. This constant is required rather than
 # optional: ``tempfile.mkstemp`` creates 0600 and ``os.replace`` preserves the temp
-# file's mode, so WITHOUT an explicit chmod every MUSELOOP-created spec would silently be
+# file's mode, so WITHOUT an explicit chmod every museloop-created spec would silently be
 # owner-only. An UPDATE preserves whatever mode the existing file had instead.
 _SPEC_FILE_CREATE_MODE = 0o644
 
@@ -430,7 +430,7 @@ def _write_contained_spec_bytes(
        would then refuse.
     4. **Read the existing mode while the original inode still exists**
        (SR-3A2-6). ``mkstemp`` creates 0600, so without re-applying the previous
-       mode every MUSELOOP write would silently make a spec owner-only.
+       mode every museloop write would silently make a spec owner-only.
     5. **Temp file inside the validated base** (BR-3A2-7) — required so
        ``os.replace`` is same-filesystem (hence atomic) and so the intermediate
        artefact stays inside the containment argument. Its name comes from
@@ -728,7 +728,7 @@ def _connect():
 
     WAL is NOT set here (BR-3A1-5). ``busy_timeout`` is per-connection, but WAL is a
     property of the shared database file and would change the journal mode for every
-    other MUSELOOP subsystem using it (ADR-583-10 defers it to ``nfr-design``).
+    other museloop subsystem using it (ADR-583-10 defers it to ``nfr-design``).
 
     This factory runs NO migrators, so the migrator-memoisation half of ADR-583-10
     does not transfer (BR-3A1-6): there is nothing to memoise and no per-call DDL to
@@ -1193,7 +1193,7 @@ def _validated_script_spec(name: str, source: str, target_path: str) -> ScriptSp
     runnable: a spec whose lint ``status == "fail"`` is **loadable but unrunnable**
     (the load-time lint is informational, ``script_runner`` is fail-closed), and Bolt 1
     made ``missing-recovery-policy`` an ERROR — so a ``step()`` without ``recovery=``
-    lands in exactly that state. MUSELOOP must not write a spec it would refuse to run.
+    lands in exactly that state. museloop must not write a spec it would refuse to run.
 
     Unlike ``_read_script_spec``, this does NOT skip ``_extract_inputs`` on a syntax
     finding: that graceful degradation exists so a broken file on disk still loads with
@@ -1370,7 +1370,7 @@ def update_workflow(
     a *transient* freeze failure, whereas here the hash either matches or it does not.
 
     The strict permanent sidecar lock covers existence, collision, current-byte
-    hashing, validation, and atomic replacement. Participating MUSELOOP writers therefore
+    hashing, validation, and atomic replacement. Participating museloop writers therefore
     cannot pass the same hash comparison and both publish. The advisory lock does not
     constrain arbitrary external editors.
 

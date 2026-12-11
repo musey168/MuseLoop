@@ -1,4 +1,4 @@
-"""Default-off OAuth 2.1 / RFC 9728 auth core for the MUSELOOP MCP App.
+"""Default-off OAuth 2.1 / RFC 9728 auth core for the museloop MCP App.
 
 This module provides scope extraction, JWKS caching, and the FastAPI
 ``get_current_scopes`` dependency. It is **default-off**: with ``AUTH0_DOMAIN``,
@@ -13,14 +13,14 @@ Two opt-in modes turn enforcement on:
 * **IdP mode** — ``AUTH0_DOMAIN`` or ``MUSELOOP_AUTH_JWKS_URI`` is set. Bearer tokens
   are RS256 JWTs verified against the IdP's JWKS (signature, issuer, audience,
   expiry) and scopes come from the token's claims. ``MUSELOOP_AUTH_LOCAL_TOKEN`` is
-  then the machine token MUSELOOP's own clients forward on their internal hops (see
+  then the machine token museloop's own clients forward on their internal hops (see
   :func:`get_local_bearer`).
 * **Local-token mode** (issue #706) — no IdP, but ``MUSELOOP_AUTH_LOCAL_TOKEN`` is
   set. Every bearer presented to the API must equal that value (constant-time
   compare); a match grants the full scope set, anything else fails closed with
   401. This is the single-operator control for a workstation shared with other
   local users or agents: one exported variable both enables enforcement and is
-  the credential MUSELOOP's clients forward, so nothing else needs configuring.
+  the credential museloop's clients forward, so nothing else needs configuring.
 
 The implementation is a **generic OAuth 2.1** one:
 all load-bearing standards (RFC 9728 Protected Resource Metadata, RFC 8693 Token
@@ -111,7 +111,7 @@ def is_local_token_mode() -> bool:
 
     In this mode the API requires every bearer to equal the configured local
     token and grants the full scope set on a match (issue #706). When an IdP is
-    *also* configured the IdP wins: the local token is then a JWT that MUSELOOP's own
+    *also* configured the IdP wins: the local token is then a JWT that museloop's own
     clients forward, verified like any other token, and this returns False.
     """
 
@@ -442,7 +442,7 @@ def local_auth_misconfig_error() -> Optional[str]:
         return None
     return (
         "auth enabled but MUSELOOP_AUTH_LOCAL_TOKEN is not set: the MCP Apps surface "
-        "cannot authorize its internal call to the MUSELOOP API. Provision a machine "
+        "cannot authorize its internal call to the museloop API. Provision a machine "
         "token (with the scopes the surface needs) and set MUSELOOP_AUTH_LOCAL_TOKEN."
     )
 

@@ -203,7 +203,7 @@ async def test_all_paths_hash_only_the_same_unshaped_redacted_message(tmp_path, 
             "a1b2c3d4",
             "[Assigned by terminal",
             "[Elastic worker lifecycle",
-            "[MUSELOOP Handoff]",
+            "[museloop Handoff]",
         ):
             assert marker not in fake.requests[0].message
         row = adapter.store.list()[0]

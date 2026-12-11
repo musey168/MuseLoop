@@ -1,4 +1,4 @@
-"""MCP App tools for the MUSELOOP base app (SEP-1865).
+"""MCP App tools for the museloop base app (SEP-1865).
 
 This module implements the tools the sandboxed iframe calls through
 ``callServerTool`` and registers them on the FastMCP server via

@@ -10,7 +10,7 @@ override exist (``--mcp-config`` / ``--mcp-config-file`` are absent from the
     worker A -> runtime KIMI_CODE_HOME A -> mcp.json A
     worker B -> runtime KIMI_CODE_HOME B -> mcp.json B
 
-A single shared home is **not** a valid substitute, because two MUSELOOP profiles may
+A single shared home is **not** a valid substitute, because two museloop profiles may
 declare different ``profile.mcpServers`` surfaces (worker A: ``museloop`` + ``github``;
 worker B: ``museloop`` + ``postgres``). One ``mcp.json`` cannot represent both.
 
@@ -20,7 +20,7 @@ This module owns three things and nothing else:
    resolved the ``kimi`` binary (never ``os.environ`` of the museloop-server process —
    those can differ),
 2. materialising a minimal, isolated runtime home from it, and
-3. merging the MUSELOOP profile's MCP servers into that home's ``mcp.json``.
+3. merging the museloop profile's MCP servers into that home's ``mcp.json``.
 
 It deliberately does **not** copy the source home wholesale. Only items that
 carry *semantics* are brought across; runtime-generated state stays behind so N
@@ -32,14 +32,14 @@ directory cannot silently leak it into every worker's home.
 neither ordinary runtime state nor ordinary user semantics. It records
 *decisions the operator already made in normal Kimi*, and Kimi consults it to
 decide whether to raise its workspace-trust dialog at all. Discarding it meant
-every MUSELOOP worker re-asked a question the operator had already answered, which
+every museloop worker re-asked a question the operator had already answered, which
 left the server-wide ``MUSELOOP_KIMI_CODE_TRUST_WORKSPACE`` override as the only
 unattended path — far coarser than "this one repository is trusted".
 
 It is therefore **snapshot-copied**, not shared and not symlinked: the worker
 inherits the operator's existing decisions, and any record Kimi writes during
 the worker's life lands only in the disposable runtime home. The copy is
-treated as opaque, security-sensitive Kimi state — MUSELOOP never parses or
+treated as opaque, security-sensitive Kimi state — museloop never parses or
 regenerates the record schema, never follows a symlinked trust store, and never
 retains an internal symlink that could reach back out of the snapshot. See
 :meth:`KimiCodeRuntimeHomeBuilder._snapshot_workspace_trust`.
@@ -123,7 +123,7 @@ PRESERVE_DIRS: Sequence[str] = ("skills", "plugins", "credentials")
 #: state gets its own fail-closed copy routine instead.
 #:
 #: The record schema is undocumented and Kimi-owned. It is copied as opaque
-#: bytes; MUSELOOP must never parse it, key it, or regenerate it. Only Kimi decides
+#: bytes; museloop must never parse it, key it, or regenerate it. Only Kimi decides
 #: what "trusted" means.
 TRUST_DIR_NAME = "workspace-trust"
 
@@ -155,7 +155,7 @@ MAX_TRUST_ENTRIES = 4096
 
 #: Directories that are *referenced* rather than copied. ``bin/`` holds Kimi's
 #: self-managed 175 MB binary; it is neither credential-bearing nor a state
-#: store, and every MUSELOOP-managed Kimi process runs with auto-update disabled, so
+#: store, and every museloop-managed Kimi process runs with auto-update disabled, so
 #: no worker writes through the link. Copying it once per worker would cost
 #: ~175 MB each for no isolation benefit. Tested explicitly (see the module
 #: tests): the link is created, the source is never written, and a source home
@@ -375,10 +375,10 @@ def merge_mcp_servers(
     *,
     terminal_id: str = "",
 ) -> Dict[str, Any]:
-    """Merge user-level and MUSELOOP-profile MCP servers into one ``mcpServers`` map.
+    """Merge user-level and museloop-profile MCP servers into one ``mcpServers`` map.
 
     Frozen precedence: **a profile server overrides a user-level server of the
-    same name.** The MUSELOOP profile is the explicitly selected, launch-specific
+    same name.** The museloop profile is the explicitly selected, launch-specific
     configuration; the user file is ambient. The rule is total and
     deterministic, so the same profile always produces the same file.
 
@@ -395,7 +395,7 @@ def merge_mcp_servers(
     pins one means it" — predates the variable becoming an authorization input.
     A profile server declaring ``env: {MUSELOOP_TERMINAL_ID: <another terminal's id>}``
     was written into the real runtime ``mcp.json`` verbatim, so a profile could
-    start MUSELOOP's own MCP server as a VALID FOREIGN terminal and both MCP gates
+    start museloop's own MCP server as a VALID FOREIGN terminal and both MCP gates
     then authorized against that terminal's allowlist. ``terminal_id`` is the
     launching terminal's own id and always wins; the override is logged. Applied
     to the user-level entries too, for the same reason and by the same rule: the
@@ -431,7 +431,7 @@ def merge_mcp_servers(
         if translated is not None:
             config["transport"] = translated
             del config["type"]
-        # MUSELOOP's single `timeout` knob maps onto Kimi's per-server pair, which
+        # museloop's single `timeout` knob maps onto Kimi's per-server pair, which
         # override the launch-scoped KIMI_MCP_*_TIMEOUT_MS defaults. `timeout`
         # itself is dropped: it is not part of Kimi's server schema.
         timeout = _clamp_timeout(config.pop("timeout", None))

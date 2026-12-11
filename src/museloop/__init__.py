@@ -23,6 +23,6 @@ if sys.platform == "win32":  # pragma: no cover - asserted by a monkeypatched un
         "the source distribution because no Windows wheel is published; that install cannot "
         "run.\n"
         "\n"
-        "Supported: macOS (arm64, x86_64) and Linux (x86_64). On Windows, run MUSELOOP under WSL2 "
+        "Supported: macOS (arm64, x86_64) and Linux (x86_64). On Windows, run museloop under WSL2 "
         "or a Linux container, where tmux and the POSIX APIs are available."
     )

@@ -885,7 +885,7 @@ class TestCreateTerminal:
         )
         mock_build_skill_catalog.return_value = (
             "## Available Skills\n\n"
-            "The following skills are available exclusively in this MUSELOOP orchestration context. "
+            "The following skills are available exclusively in this museloop orchestration context. "
             "To load a skill's full content, use the `load_skill` MCP tool provided by the "
             "MUSELOOP MCP server. These skills are not accessible through provider-native skill "
             "commands or directories.\n\n"
@@ -938,7 +938,7 @@ class TestCreateTerminal:
             assert skill_prompt == (
                 "<museloop-memory>start memory</museloop-memory>\n\n"
                 "## Available Skills\n\n"
-                "The following skills are available exclusively in this MUSELOOP orchestration "
+                "The following skills are available exclusively in this museloop orchestration "
                 "context. To load a skill's full content, use the `load_skill` MCP tool "
                 "provided by the MUSELOOP MCP server. These skills are not accessible through "
                 "provider-native skill commands or directories.\n\n"
@@ -1094,7 +1094,7 @@ class TestCreateTerminal:
         )
         mock_build_skill_catalog.return_value = (
             "## Available Skills\n\n"
-            "The following skills are available exclusively in this MUSELOOP orchestration context. "
+            "The following skills are available exclusively in this museloop orchestration context. "
             "To load a skill's full content, use the `load_skill` MCP tool provided by the "
             "MUSELOOP MCP server. These skills are not accessible through provider-native skill "
             "commands or directories.\n\n"

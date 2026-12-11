@@ -135,7 +135,7 @@ def test_unprofiled_restriction_and_skill_catalog_reach_qwen():
     with patch("museloop.providers.qwen_cli.shutil.which", return_value="/bin/qwen"):
         cmd = provider(allowed_tools=[], skill_prompt="MUSELOOP_TEST_SKILL")._build_qwen_command()
     assert "MUSELOOP_TEST_SKILL" in cmd
-    assert "Allowed MUSELOOP tools:" in cmd
+    assert "Allowed museloop tools:" in cmd
 
 
 def test_paste_submits_with_one_enter():

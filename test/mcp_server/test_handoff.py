@@ -55,7 +55,7 @@ class TestShapeHandoffMessage:
     def test_codex_prepends_banner_with_supervisor_id(self):
         with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
             shaped = _shape_handoff_message("codex", "Implement hello world")
-        assert shaped.startswith("[MUSELOOP Handoff]")
+        assert shaped.startswith("[museloop Handoff]")
         assert "a1b2c3d4" in shaped
         assert "Implement hello world" in shaped
         assert "Do NOT use send_message" in shaped
@@ -80,7 +80,7 @@ class TestHandoffMessageContext:
     @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
     @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_codex_provider_sends_banner_to_endpoint(self, mock_provider, _nudge):
-        """Codex handoff posts the [MUSELOOP Handoff] banner as the prompt."""
+        """Codex handoff posts the [museloop Handoff] banner as the prompt."""
         mock_provider.return_value = _ctx("codex")
 
         with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
@@ -96,7 +96,7 @@ class TestHandoffMessageContext:
         url = mock_requests.post.call_args[0][0]
         assert url.endswith("/terminals/run-step")
         sent_prompt = mock_requests.post.call_args[1]["json"]["prompt"]
-        assert sent_prompt.startswith("[MUSELOOP Handoff]")
+        assert sent_prompt.startswith("[museloop Handoff]")
         assert "a1b2c3d4" in sent_prompt
         assert "Implement hello world" in sent_prompt
         assert "Do NOT use send_message" in sent_prompt

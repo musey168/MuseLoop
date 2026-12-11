@@ -242,7 +242,7 @@ class MiniMaxCodeProvider(BaseProvider):
         return MUSELOOP_HOME_DIR / "providers" / "minimax_code"
 
     def _is_managed_data_dir(self, data_dir: Path) -> bool:
-        """Return whether recursive operations stay in MUSELOOP's managed tree."""
+        """Return whether recursive operations stay in museloop's managed tree."""
 
         root = self._managed_data_root()
         expected = self._data_dir_path()
@@ -350,7 +350,7 @@ class MiniMaxCodeProvider(BaseProvider):
                 "headers": {
                     str(key): str(value) for key, value in (config.get("headers") or {}).items()
                 },
-                "description": f"MUSELOOP-managed MCP server {name}",
+                "description": f"museloop-managed MCP server {name}",
                 "timeout": 600_000,
             }
         if not isinstance(command, str) or not command:
@@ -374,7 +374,7 @@ class MiniMaxCodeProvider(BaseProvider):
             "command": command,
             "args": [str(arg) for arg in (config.get("args") or [])],
             "env": env,
-            "description": f"MUSELOOP-managed MCP server {name}",
+            "description": f"museloop-managed MCP server {name}",
             "timeout": 600_000,
         }
 
@@ -398,13 +398,13 @@ class MiniMaxCodeProvider(BaseProvider):
         manifest = {
             "schemaVersion": 1,
             "name": _PLUGIN_NAME,
-            "displayName": "MUSELOOP Orchestrator",
+            "displayName": "museloop Orchestrator",
             "version": "1.0.0",
             "description": "Exposes museloop tools to this terminal.",
             "author": "museloop",
             "icon": "icon.png",
             "category": "Code",
-            "exampleQueries": ["Use MUSELOOP Orchestrator to collaborate with another agent."],
+            "exampleQueries": ["Use museloop Orchestrator to collaborate with another agent."],
             "apps": [],
             "mcpServers": ["servers.mcp.json"],
             "skills": [],
@@ -553,7 +553,7 @@ class MiniMaxCodeProvider(BaseProvider):
         completion_identity, completion_anchored = self._latest_completion_identity(clean)
 
         # A fast turn can emit its processing frame and completion in the same
-        # rolling-buffer generation before MUSELOOP performs an intermediate status
+        # rolling-buffer generation before museloop performs an intermediate status
         # probe. The ordering still proves current-turn activity.
         if self._awaiting_turn and 0 <= last_processing < last_completion:
             self._turn_activity_seen = True

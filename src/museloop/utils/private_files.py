@@ -1,4 +1,4 @@
-"""Create-only, owner-only files and directories for MUSELOOP-managed stores.
+"""Create-only, owner-only files and directories for museloop-managed stores.
 
 Shared by the ephemeral store (``services/ephemeral_service.py``) and the
 per-launch Kiro homes (``providers/kiro_launch_home.py``). A file is created

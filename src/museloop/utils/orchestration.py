@@ -1,4 +1,4 @@
-"""Shared implementation for MUSELOOP's in-session orchestration primitives.
+"""Shared implementation for museloop's in-session orchestration primitives.
 
 This module is the SINGLE seam behind both entry points that let one agent
 orchestrate another: the ``assign``/``handoff``/``send_message``/
@@ -244,7 +244,7 @@ _TERMINAL_ID_PATTERN = re.compile(r"^[a-f0-9]{8}$")
 
 
 def _current_terminal_id() -> Optional[str]:
-    """Return a valid MUSELOOP terminal ID from the calling process's environment, if configured.
+    """Return a valid museloop terminal ID from the calling process's environment, if configured.
 
     The canonical resolver for "who is calling" -- shared by the MCP tools
     (via ``MUSELOOP_TERMINAL_ID`` in the MCP subprocess's env) and the ``museloop
@@ -309,7 +309,7 @@ def _teardown_sentence(terminal_id: Optional[str], torn_down: bool) -> str:
 
 
 # --- Cross-node placement + callback routing (one-agent-per-pod topology) ---
-# A supervisor may delegate to a REMOTE MUSELOOP node by passing ``target_host`` to
+# A supervisor may delegate to a REMOTE museloop node by passing ``target_host`` to
 # assign/handoff. The worker terminal is then created on that node via its REST
 # API instead of the caller's local museloop-server. For replies to route back
 # cross-node, two env vars are involved:
@@ -336,7 +336,7 @@ def _teardown_sentence(terminal_id: Optional[str], torn_down: bool) -> str:
 # reads them server-side to notify a cross-node supervisor of deferred-init
 # failures.
 
-# Default port assumed for a bare ``target_host`` DNS name (every MUSELOOP node in
+# Default port assumed for a bare ``target_host`` DNS name (every museloop node in
 # the k8s manifests listens on 9889; override by passing host:port or a URL).
 DEFAULT_TARGET_PORT = 9889
 
@@ -388,7 +388,7 @@ def _target_binding_denial(
     caller's own place in the assign/handoff tree. ``None`` means allowed.
 
     * No ``MUSELOOP_TERMINAL_ID`` (operator shell, external MCP client, ``museloop`` CLI
-      outside a MUSELOOP pane): unchanged, there is no caller to bind to.
+      outside a museloop pane): unchanged, there is no caller to bind to.
     * The caller's own terminal: allowed.
     * A terminal the caller created via assign/handoff (the target's recorded
       ``caller_id`` is the caller): allowed. This is what lets an in-terminal
@@ -513,7 +513,7 @@ def _resolve_target_base_url(target_host: str) -> str:
 
     Accepts a full URL (``http://host:port``), a ``host:port`` pair, or a bare
     DNS name / hostname (port defaults to DEFAULT_TARGET_PORT, the port every
-    MUSELOOP node in the k8s manifests listens on).
+    museloop node in the k8s manifests listens on).
 
     Note: a BARE IPv6 literal (e.g. ``::1`` or ``fd00::2``) contains ``:`` and
     would be misparsed by the host:port branch below — pass IPv6 targets as a
@@ -575,7 +575,7 @@ def _wait_remote_ready(base_url: str, timeout: float) -> None:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise ValueError(
-                f"remote MUSELOOP node at {base_url} did not become reachable within "
+                f"remote museloop node at {base_url} did not become reachable within "
                 f"{timeout:.0f}s ({attempt} attempts, last error: {last_error}); "
                 f"check the pod's status, CoreDNS, and any NetworkPolicy on "
                 f"worker ingress"
@@ -614,7 +614,7 @@ def _resolve_remote_provider(base_url: str, agent_profile: str) -> str:
         )
     except requests.RequestException as exc:
         raise ValueError(
-            f"cannot reach remote MUSELOOP node at {base_url} ({exc}); check "
+            f"cannot reach remote museloop node at {base_url} ({exc}); check "
             f"target_host and that the node's museloop-server is up"
         )
     if response.status_code == 404:
@@ -877,12 +877,12 @@ def _require_remote_delegation_ceiling(base_url: str, target_host: str) -> None:
         features = response.json().get("features") if response.status_code == 200 else None
     except (requests.RequestException, ValueError) as exc:
         raise ValueError(
-            f"cannot verify that remote MUSELOOP node {target_host} enforces delegation "
+            f"cannot verify that remote museloop node {target_host} enforces delegation "
             f"ceilings ({exc}); refusing to place work there"
         )
     if not isinstance(features, list) or REMOTE_FEATURE not in features:
         raise ValueError(
-            f"remote MUSELOOP node {target_host} does not enforce delegation ceilings "
+            f"remote museloop node {target_host} does not enforce delegation ceilings "
             f"(its /health lacks the '{REMOTE_FEATURE}' feature, so it would launch the "
             f"worker unbounded by this terminal's allowlist). Upgrade museloop on that node, "
             f"or omit target_host."
@@ -1296,7 +1296,7 @@ def _create_terminal(
         # fresh uuid4, and without this a keyed retry on this branch could never
         # match (review on PR #634, issue #616). The server fingerprints
         # session_name, and this branch mints a new one per invocation, so two
-        # keyed retries from outside a MUSELOOP terminal produced different
+        # keyed retries from outside a museloop terminal produced different
         # fingerprints for the same logical request: the retry missed its own
         # first attempt instead of reattaching to it. Deriving the name makes
         # the request byte-identical across attempts, which is the precondition
@@ -1397,7 +1397,7 @@ def _send_direct_input(
 
 
 def _shape_handoff_message(provider: str, message: str) -> str:
-    """Return the handoff prompt, prepending the codex [MUSELOOP Handoff] banner.
+    """Return the handoff prompt, prepending the codex [museloop Handoff] banner.
 
     Codex needs to be told this is a blocking handoff so it outputs results
     directly rather than calling send_message back to the supervisor. The
@@ -1416,10 +1416,10 @@ def _shape_handoff_message(provider: str, message: str) -> str:
     if not supervisor_id:
         raise ValueError(
             "MUSELOOP_TERMINAL_ID not set - cannot identify the supervisor terminal "
-            "for the handoff context. Run handoff from inside a MUSELOOP terminal."
+            "for the handoff context. Run handoff from inside a museloop terminal."
         )
     return (
-        f"[MUSELOOP Handoff] Supervisor terminal ID: {supervisor_id}. "
+        f"[museloop Handoff] Supervisor terminal ID: {supervisor_id}. "
         "This is a blocking handoff — the orchestrator will automatically "
         "capture your response when you finish. Complete the task and output "
         "your results directly. Do NOT use send_message to notify the supervisor "
@@ -1469,7 +1469,7 @@ def _resolve_handoff_provider(
     inherits the supervisor's provider as a FALLBACK (not an override), is placed
     in the supervisor's session, records the supervisor as ``caller_id`` (#284),
     and inherits the supervisor's allowed-tools intersected with the child
-    profile. When NOT run inside a MUSELOOP terminal there is no supervisor: a fresh
+    profile. When NOT run inside a museloop terminal there is no supervisor: a fresh
     session is auto-created (``session_name=None``) and no caller is recorded.
 
     This lets the codex fast-fail and codex prompt-shaping run caller-side before
@@ -2256,7 +2256,7 @@ async def _handoff_impl(
     HandoffResult shape + success/failure semantics, same codex MUSELOOP_TERMINAL_ID
     fast-fail, same timeout contract, terminal auto-torn-down on success.
 
-    Codex prompt-shaping (the [MUSELOOP Handoff] banner) stays CALLER-SIDE here: it
+    Codex prompt-shaping (the [museloop Handoff] banner) stays CALLER-SIDE here: it
     depends on the CALLING PROCESS's ``MUSELOOP_TERMINAL_ID`` env var (the MCP
     subprocess, or a ``museloop agent handoff`` shell), which the museloop-server process
     does not have. We shape the prompt before the single call and pass the
@@ -2426,7 +2426,7 @@ async def _handoff_impl(
                 message=(
                     "Handoff failed: MUSELOOP_TERMINAL_ID not set - cannot identify the "
                     "supervisor terminal for the handoff context. Run handoff from "
-                    "inside a MUSELOOP terminal."
+                    "inside a museloop terminal."
                 ),
                 output=None,
                 terminal_id=None,
@@ -2734,7 +2734,7 @@ def _assign_remote(
     description: Optional[str] = None,
     delegation_message: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Create an assign worker on a REMOTE MUSELOOP node (one-agent-per-pod topology).
+    """Create an assign worker on a REMOTE museloop node (one-agent-per-pod topology).
 
     Uses the remote node's ``POST /sessions`` deferred-init path: a fresh
     session is created there (the supervisor's session exists only on this
@@ -2986,7 +2986,7 @@ def _assign_impl(
                 "terminal_id": None,
                 "message": (
                     "Assignment failed: MUSELOOP_TERMINAL_ID not set — assign must run "
-                    "from inside a MUSELOOP terminal so the worker joins the caller's "
+                    "from inside a museloop terminal so the worker joins the caller's "
                     "session and its results can route back."
                 ),
             }
@@ -3280,7 +3280,7 @@ def _delete_terminal_impl(
         keep_note = payload.get("keep_note")
         keep_note = keep_note if isinstance(keep_note, str) and keep_note else None
         if payload.get("kept") is True:
-            # Nothing was deleted: say so, and until when MUSELOOP keeps it (#1225).
+            # Nothing was deleted: say so, and until when museloop keeps it (#1225).
             kept_until = payload.get("kept_until")
             message = (
                 f"Terminal {terminal_id}{location} was kept until "
@@ -3423,7 +3423,7 @@ def _cancel_impl(terminal_id: str, delete: bool = False) -> Dict[str, Any]:
 
     try:
         # Same binding as --delete: a caller with MUSELOOP_TERMINAL_ID (a shell
-        # inside a MUSELOOP pane) may interrupt itself or its own workers only. An
+        # inside a museloop pane) may interrupt itself or its own workers only. An
         # operator shell with no identity is unchanged.
         denial = _target_binding_denial(terminal_id)
         if denial:

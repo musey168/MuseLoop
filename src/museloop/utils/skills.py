@@ -15,7 +15,7 @@ from museloop.models.skill import SkillMetadata
 logger = logging.getLogger(__name__)
 
 SKILL_CATALOG_INSTRUCTION = (
-    "The following skills are available exclusively in this MUSELOOP orchestration context. "
+    "The following skills are available exclusively in this museloop orchestration context. "
     "To load a skill's full content, use the `mcp__museloop-mcp-server__load_skill` tool (NOT the Skill command). "
     "These skills are not accessible through provider-native skill commands or directories."
 )
@@ -216,7 +216,7 @@ def validate_skill_folder(path: Path) -> SkillMetadata:
     return metadata
 
 
-#: Agent Skills limits (agentskills.io). MUSELOOP's loader does not enforce these, so a
+#: Agent Skills limits (agentskills.io). museloop's loader does not enforce these, so a
 #: skill that breaks one still loads here and may be rejected by another client.
 #: The values and the codes in :func:`agent_skills_limit_violations` match
 #: ``skills/museloop-agent-plugin-audit/scripts/validate_agent_plugin.py``.

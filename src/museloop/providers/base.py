@@ -1,7 +1,7 @@
 """Base provider interface for CLI tool abstraction.
 
 This module defines the abstract base class that all CLI providers must implement.
-A "provider" is an adapter that enables MUSELOOP to interact with a specific CLI-based
+A "provider" is an adapter that enables museloop to interact with a specific CLI-based
 AI agent (e.g., Kiro CLI, Claude Code, Codex).
 
 Provider Responsibilities:
@@ -89,7 +89,7 @@ class BaseProvider(ABC):
     """Abstract base class for CLI tool providers.
 
     All CLI providers must inherit from this class and implement the abstract methods.
-    The provider abstraction allows MUSELOOP to work with different CLI-based AI agents
+    The provider abstraction allows museloop to work with different CLI-based AI agents
     through a unified interface.
 
     Attributes:
@@ -97,7 +97,7 @@ class BaseProvider(ABC):
         session_name: Name of the tmux session containing the terminal
         window_name: Name of the tmux window containing the terminal
         _status: Internal status cache (use get_status() for current status)
-        _allowed_tools: MUSELOOP-vocabulary tool names this agent is allowed to use
+        _allowed_tools: museloop-vocabulary tool names this agent is allowed to use
     """
 
     @classmethod
@@ -144,7 +144,7 @@ class BaseProvider(ABC):
             terminal_id: Unique identifier for this terminal instance
             session_name: Name of the tmux session
             window_name: Name of the tmux window
-            allowed_tools: Optional list of MUSELOOP tool names the agent is allowed to use
+            allowed_tools: Optional list of museloop tool names the agent is allowed to use
             skill_prompt: Optional skill catalog text built by the service layer.
                 Providers append this to the system prompt when building their CLI command.
         """
@@ -407,7 +407,7 @@ class BaseProvider(ABC):
 
         Some CLIs render interactive pickers or approval prompts where pasted
         task text would be interpreted as the answer to that prompt. Providers
-        with those surfaces can opt in so MUSELOOP blocks orchestrated task delivery
+        with those surfaces can opt in so museloop blocks orchestrated task delivery
         while still allowing explicit user-prompt answers.
 
         Read on two paths: ``terminal_service.send_input`` refuses assign,
@@ -517,7 +517,7 @@ class BaseProvider(ABC):
         """
 
     def mark_redelivery_received(self) -> None:
-        """Notify the provider that MUSELOOP re-delivered the SAME logical dispatch.
+        """Notify the provider that museloop re-delivered the SAME logical dispatch.
 
         ``terminal_service.redeliver_dropped_message`` re-sends a prompt the TUI
         never accepted (a dropped paste, or an Enter that was swallowed). That is

@@ -1,1 +1,1 @@
-"""Default bundled MUSELOOP skills."""
+"""Default bundled museloop skills."""

@@ -120,7 +120,7 @@ def _install_skill_folder(source_dir: Path, force: bool = False) -> Path:
 
         # A user may well point `museloop skills add` at a copied plugin projection. Its
         # `.museloop-projection.json` would still verify against the copied bytes, so
-        # carrying it over would make the user's own skill look like a MUSELOOP
+        # carrying it over would make the user's own skill look like a museloop
         # projection and therefore sweepable. Excluded so what they add is
         # unambiguously theirs.
         shutil.copytree(source_dir, destination_dir, ignore=shutil.ignore_patterns(MARKER_FILENAME))
@@ -128,7 +128,7 @@ def _install_skill_folder(source_dir: Path, force: bool = False) -> Path:
 
 
 def _refresh_installed_agents() -> None:
-    """刷新已安装的、由 MUSELOOP 管理的 Q/Copilot 智能体的内置提示词。"""
+    """刷新已安装的、由 museloop 管理的 Q/Copilot 智能体的内置提示词。"""
     try:
         refreshed = refresh_all_museloop_managed_agents()
     except Exception as exc:

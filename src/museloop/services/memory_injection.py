@@ -1,4 +1,4 @@
-"""Pure helpers for rendering stamped MUSELOOP memory injection blocks."""
+"""Pure helpers for rendering stamped museloop memory injection blocks."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def stamp_memory_block(block: str, *, generated_at: str | None = None) -> str:
     """Add or refresh ``generated`` on the first memory opening tag.
 
     Provider plugins may receive a block from a remote owner running an older
-    MUSELOOP version, so the final writer enforces the stamp as well as the local
+    museloop version, so the final writer enforces the stamp as well as the local
     deterministic builder.
     """
     timestamp = generated_at or _generated_at()

@@ -1,4 +1,4 @@
-"""AG-UI 1.0 subagent attribution ids for MUSELOOP terminals and sessions.
+"""AG-UI 1.0 subagent attribution ids for museloop terminals and sessions.
 
 One invocation id per terminal and per session incarnation, shared by every
 AG-UI surface so the same terminal carries the same ``subagentRunId`` on the

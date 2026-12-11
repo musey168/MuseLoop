@@ -45,7 +45,7 @@ def _entry_digest(entry: agent_profiles.ProfileEntry) -> Optional[str]:
     ``None`` when the launch path refuses the name (no source to bind; the launch would fail anyway).
     Otherwise the SAME per-entry digest plan identity folds into ``plan_id`` — source plus every
     installed provider artifact — so an edit to the Kiro agent JSON or the Copilot agent file mid-run is
-    caught here exactly as an edit to the MUSELOOP profile is (PR #1000, P2-2).
+    caught here exactly as an edit to the museloop profile is (PR #1000, P2-2).
     """
     if entry.source is None:
         return None
@@ -144,7 +144,7 @@ def capture(
 def check(run_id: Optional[str], agent: str) -> None:
     posture = settings_service.resolve_workflow_approval_posture()
     if posture.source == settings_service.GATE_SOURCE_READ_FAILURE:
-        # MUSELOOP's own settings writers publish atomically; retry once for an
+        # museloop's own settings writers publish atomically; retry once for an
         # external writer or a transient filesystem read failure.
         posture = settings_service.resolve_workflow_approval_posture()
     if not posture.required:

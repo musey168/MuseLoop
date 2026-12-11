@@ -33,7 +33,7 @@ Flags deliberately omitted for v2026.06.15:
   rejects every request that carries a ``--system-prompt <file>``
   payload with ``[invalid_argument] unknown option '--system-prompt'``
   regardless of the file's contents (a 3-character file reproduces
-  the bug). Multi-turn inbox still works because the MUSELOOP role context
+  the bug). Multi-turn inbox still works because the museloop role context
   reaches the agent via the ``museloop-mcp-server`` MCP tool's handoff /
   assign payloads. The preserved ``_write_system_prompt_file`` helper
   is ready to re-enable this path when Cursor ships a fixed client.
@@ -240,7 +240,7 @@ class CursorCliProvider(BaseProvider):
             session_name: Name of the tmux session.
             window_name: Name of the tmux window.
             agent_profile: Optional Cursor agent name (e.g. ``"developer"``).
-            allowed_tools: Optional list of MUSELOOP tool names the agent is
+            allowed_tools: Optional list of museloop tool names the agent is
                 allowed to use. Cursor CLI does not expose a native
                 ``--disallowedTools`` flag, so restrictions are enforced
                 softly via the ``SECURITY_PROMPT`` (see
@@ -253,7 +253,7 @@ class CursorCliProvider(BaseProvider):
         self._initialized = False
         self._agent_profile = agent_profile
         self._model = model
-        # Temp paths the provider has created under the MUSELOOP tmp dir.
+        # Temp paths the provider has created under the museloop tmp dir.
         # ``cleanup()`` deletes every entry in this list so the
         # per-session files (system prompt + plugin dir) do not
         # accumulate on disk. Initialised lazily on the first
@@ -294,19 +294,19 @@ class CursorCliProvider(BaseProvider):
           carries a ``--system-prompt <file>`` payload is rejected
           by the backend with ``[invalid_argument] unknown option
           '--system-prompt'`` regardless of file contents. The
-          MUSELOOP role context still reaches the agent via the
+          museloop role context still reaches the agent via the
           ``museloop-mcp-server`` MCP tool's handoff / assign payloads.
         - ``--plugin-dir`` injects MCP server configuration. v2026
           removed the ``--mcp <json>`` flag in favour of
           ``--plugin-dir <path>`` pointing at a directory that holds
           Cursor plugin / MCP server manifests. We synthesise the
           directory from the agent profile's ``mcpServers`` map at
-          launch time and keep it under the MUSELOOP tmp dir.
+          launch time and keep it under the museloop tmp dir.
         - ``--approve-mcps`` pre-approves MCP servers declared via
           ``--plugin-dir`` so the REPL does not block on a per-server
           approval dialog.
 
-        The MUSELOOP agent profile is no longer passed as ``--agent <name>``
+        The museloop agent profile is no longer passed as ``--agent <name>``
         — that flag was removed in v2026. The profile's identity is
         preserved via the system-prompt content (the profile markdown
         body) and the synthesised plugin-dir layout. Multi-agent
@@ -398,7 +398,7 @@ class CursorCliProvider(BaseProvider):
         command_parts = [binary]
 
         # Approval flag. We always pass --force when running under
-        # MUSELOOP so per-tool approval prompts do not block handoff /
+        # museloop so per-tool approval prompts do not block handoff /
         # assign flows. --trust was removed because v2026 rejects it
         # in interactive REPL mode ("only works with --print/headless
         # mode"). Newer interactive builds can still show their own
@@ -427,8 +427,8 @@ class CursorCliProvider(BaseProvider):
         # https://github.com/musey168/museloop/issues/299
         # for the upstream investigation.
         #
-        # MUSELOOP's stance: drop --system-prompt entirely. Multi-turn
-        # inbox still works because the MUSELOOP role context reaches the
+        # museloop's stance: drop --system-prompt entirely. Multi-turn
+        # inbox still works because the museloop role context reaches the
         # agent via the ``museloop-mcp-server`` MCP tool's handoff /
         # assign payloads (on the wire, not via Cursor's launch
         # arguments). The agent still has the right capabilities and
@@ -448,7 +448,7 @@ class CursorCliProvider(BaseProvider):
         # agent profile's ``mcpServers`` map at launch time, inject
         # MUSELOOP_TERMINAL_ID into each server's env so MCP tools can
         # identify the current terminal for handoff / assign
-        # operations, and keep the layout under the MUSELOOP tmp dir so
+        # operations, and keep the layout under the museloop tmp dir so
         # it is removed with the session.
         if profile is not None and profile.mcpServers:
             plugin_dir = self._write_plugin_dir(profile.mcpServers)
@@ -469,7 +469,7 @@ class CursorCliProvider(BaseProvider):
         form now triggers ``error: failed to read --system-prompt
         file: <prompt text>``.
 
-        We write the prompt to a file under the MUSELOOP tmp dir keyed by
+        We write the prompt to a file under the museloop tmp dir keyed by
         the terminal id, return the absolute path, and register the
         file in ``self._tmp_paths`` so ``cleanup()`` deletes it when
         the session is torn down. The file is created lazily on the
@@ -495,12 +495,12 @@ class CursorCliProvider(BaseProvider):
 
         Cursor CLI v2026.06.15 dropped the ``--mcp <json>`` flag in
         favour of ``--plugin-dir <path>``: a directory that holds
-        Cursor plugin manifests. We translate the MUSELOOP agent
+        Cursor plugin manifests. We translate the museloop agent
         profile's ``mcpServers`` map into a minimal manifest layout
         so the same MCP servers (museloop-mcp-server, ops-mcp-server,
         etc.) start transparently under the new flag.
 
-        The synthesised directory lives under the MUSELOOP tmp dir keyed
+        The synthesised directory lives under the museloop tmp dir keyed
         by the terminal id and is registered in ``self._tmp_paths``
         so ``cleanup()`` deletes it (and the per-session manifest
         inside it) when the session ends.
@@ -550,11 +550,11 @@ class CursorCliProvider(BaseProvider):
         return str(plugin_dir)
 
     def _museloop_tmp_dir(self) -> Path:
-        """Resolve the MUSELOOP tmp directory and create it on demand.
+        """Resolve the museloop tmp directory and create it on demand.
 
         Honours the ``MUSELOOP_TMP_DIR`` env var so tests can redirect
         temp output to ``/tmp/museloop_test`` instead of polluting the
-        user's MUSELOOP data dir. Defaults to ``<MUSELOOP_HOME_DIR>/tmp`` (i.e.
+        user's museloop data dir. Defaults to ``<MUSELOOP_HOME_DIR>/tmp`` (i.e.
         ``~/.museloop/tmp`` unless ``MUSELOOP_HOME_DIR`` is
         overridden), matching where the other providers write temp files.
         """
@@ -1100,7 +1100,7 @@ class CursorCliProvider(BaseProvider):
         """Clean up Cursor CLI provider state.
 
         Resets the initialised flag and removes every per-session
-        temp file the provider has created under the MUSELOOP tmp dir
+        temp file the provider has created under the museloop tmp dir
         (system prompt file, plugin directory). Removing the
         plugin directory also drops the per-session ``plugin.json``
         manifest that forwards ``MUSELOOP_TERMINAL_ID`` into the MCP

@@ -1,4 +1,4 @@
-"""Built-in MUSELOOP plugins bundled with the package.
+"""Built-in museloop plugins bundled with the package.
 
 These plugins ship in-tree so a stock ``pip install museloop``
 gets memory-context injection for Claude Code, Kiro CLI, and Codex CLI out of the box.

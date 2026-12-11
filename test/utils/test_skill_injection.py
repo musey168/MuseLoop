@@ -517,5 +517,5 @@ def test_unmanaged_reserved_agent_is_skipped_silently(tmp_path, monkeypatch, cap
     assert not [
         r
         for r in caplog.records
-        if r.name == skill_injection.__name__ and "MUSELOOP-managed" in r.message
+        if r.name == skill_injection.__name__ and "museloop-managed" in r.message
     ]

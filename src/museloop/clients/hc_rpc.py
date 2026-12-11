@@ -1,7 +1,7 @@
 """JSON-RPC client for herdr-core, spoken through `hc connect --session <s>`.
 
 `hc connect` is herdr-core's own cross-platform entry point (the Herdr app uses
-it over SSH), so MUSELOOP never guesses the per-OS socket path.
+it over SSH), so museloop never guesses the per-OS socket path.
 """
 
 import itertools
@@ -58,7 +58,7 @@ class HcRpcError(TerminalBackendError):
 
 
 class HcProtocolError(TerminalBackendError):
-    """The core speaks a protocol generation or method set MUSELOOP does not support."""
+    """The core speaks a protocol generation or method set museloop does not support."""
 
 
 class HcNotSentError(TerminalBackendError):
@@ -230,11 +230,11 @@ class HcRpcClient:
         generation = info.get("generation")
         if generation != SUPPORTED_GENERATION:
             raise HcProtocolError(
-                f"herdr-core speaks protocol generation {generation}; MUSELOOP supports {SUPPORTED_GENERATION}"
+                f"herdr-core speaks protocol generation {generation}; museloop supports {SUPPORTED_GENERATION}"
             )
         missing = sorted(REQUIRED_METHODS - set(info.get("methods") or []))
         if missing:
-            raise HcProtocolError(f"herdr-core lacks methods MUSELOOP needs: {', '.join(missing)}")
+            raise HcProtocolError(f"herdr-core lacks methods museloop needs: {', '.join(missing)}")
         return info
 
     def _drop(self) -> None:

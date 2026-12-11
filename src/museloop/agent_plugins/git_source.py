@@ -117,7 +117,7 @@ def allowed_hosts() -> FrozenSet[str]:
 
 
 class UnsupportedGitSourceError(ValueError):
-    """A plugin git source MUSELOOP deliberately refuses.
+    """A plugin git source museloop deliberately refuses.
 
     Deliberately **not** a :class:`~museloop.agent_plugins.resolver.ResolverError`:
     this is a validation verdict about the source string, reached before any

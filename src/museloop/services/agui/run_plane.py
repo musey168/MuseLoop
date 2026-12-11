@@ -1,6 +1,6 @@
 """AG-UI run plane: POST /agui/v1/run with stock wire dialect.
 
-Translates MUSELOOP's internal event vocabulary into the official ag-ui-protocol SDK
+Translates museloop's internal event vocabulary into the official ag-ui-protocol SDK
 event models and streams them using EventEncoder (data:-only camelCase frames).
 
 When the ``ag-ui-protocol`` package is not installed the module exposes
@@ -143,7 +143,7 @@ def _skipped_result(skipped: List[Dict[str, str]]) -> Dict[str, Any]:
     """Keyword arguments that put skipped resume entries on ``RUN_FINISHED``.
 
     AG-UI 1.0 ``interrupt-resume.mdx`` asks the producer to "surface a warning"
-    for an entry it cannot use, without naming a channel. MUSELOOP logs it and also
+    for an entry it cannot use, without naming a channel. museloop logs it and also
     lists it here, as ``result = {"skippedResume": [{"interruptId", "reason"}]}``
     (``reason`` is ``"unknown"`` or ``"expired"``; an evicted id is
     ``"unknown"``, because the registry no longer holds it). ``result`` is the
@@ -162,7 +162,7 @@ def _response_schema(options: List[str]) -> Dict[str, Any]:
     Follows ag-ui ``docs/concepts/interrupts.mdx``: ``approved`` is required,
     and the presence of ``editedArgs`` is the capability signal that a client
     may offer edit UI, so it appears only when the interrupt offers ``edit``.
-    For MUSELOOP, ``editedArgs`` is the edited answer text typed into the agent's
+    For museloop, ``editedArgs`` is the edited answer text typed into the agent's
     prompt in place of a yes/no answer, not replacement tool arguments, so it
     is a string.
     """
@@ -214,7 +214,7 @@ async def run_plane_stream(
         input_data: The raw JSON body (camelCase keys) from the client.
         approval_construct: The AgentHandoffWithApproval instance (or None).
         snapshot_fn: Callable returning the current fleet snapshot dict.
-        bus_subscribe_fn: Async callable that yields live MUSELOOP events from SseBus.
+        bus_subscribe_fn: Async callable that yields live museloop events from SseBus.
         heartbeat_interval: Override for the SSE heartbeat interval (seconds).
         accept: The request Accept header value for content-type negotiation.
             Passed to ``EventEncoder(accept=...)``; the negotiated type is
@@ -277,7 +277,7 @@ async def run_plane_stream(
                 # AG-UI 1.0 interrupt-resume.mdx, "An unrecognised entry": the
                 # run SHOULD proceed without the entry, and the producer SHOULD
                 # surface a warning rather than fail the run. This also covers
-                # an interrupt MUSELOOP raised that has since been purged from the
+                # an interrupt museloop raised that has since been purged from the
                 # registry. Whatever is still pending is re-reported below.
                 logger.warning(
                     "run_plane: ignoring resume entry for unknown interrupt %s "
@@ -379,7 +379,7 @@ async def run_plane_stream(
                 except Exception:
                     logger.warning("run_plane: snapshot failed for interrupt state", exc_info=True)
 
-            # Convert MUSELOOP Interrupts to ag-ui Interrupts. The interior metadata
+            # Convert museloop Interrupts to ag-ui Interrupts. The interior metadata
             # is camelCased (terminalId/sessionName) to match the stock ag-ui
             # wire dialect, and response_schema is built per interrupt from the
             # options it offers, so a client knows how to answer it.
@@ -407,7 +407,7 @@ async def run_plane_stream(
                     metadata=ag_meta,
                     response_schema=_response_schema(p.options),
                     **attribution,
-                    # AG-UI 1.0 Interrupt.expiresAt, ISO 8601 by convention. MUSELOOP
+                    # AG-UI 1.0 Interrupt.expiresAt, ISO 8601 by convention. museloop
                     # expires an interrupt when its terminal leaves the waiting
                     # state, so most interrupts have no deadline known ahead of
                     # time; the key is sent only when one is set.
@@ -511,7 +511,7 @@ async def run_plane_stream(
 
 # AG-UI 1.0 steps define only ``stepName``; the open ``metadata`` object is where
 # integration-specific detail belongs (the ``ag-ui`` key is reserved for the
-# protocol). MUSELOOP's own fields live under ONE nested ``museloop`` object with camelCase
+# protocol). museloop's own fields live under ONE nested ``museloop`` object with camelCase
 # keys, the same shape the ambient stream uses, so both planes agree.
 _MUSELOOP_METADATA_KEY = "museloop"
 
@@ -542,7 +542,7 @@ def _translate_live_frame(
     run_id: str,
     encoder: "EventEncoder",
 ) -> Optional[str]:
-    """Translate a MUSELOOP internal AG-UI frame into a stock SDK event and encode it.
+    """Translate a museloop internal AG-UI frame into a stock SDK event and encode it.
 
     Returns the encoded SSE string or None if the frame type is not mappable.
 

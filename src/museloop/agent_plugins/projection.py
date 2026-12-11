@@ -1,9 +1,9 @@
-"""Skill delivery: project plugin skills into MUSELOOP's existing global skill store.
+"""Skill delivery: project plugin skills into museloop's existing global skill store.
 
 This is the highest-consequence design decision in the feature, so the reasoning
 is recorded here rather than only in the spec.
 
-MUSELOOP delivers skills through **three** independent mechanisms and only one goes
+museloop delivers skills through **three** independent mechanisms and only one goes
 through :func:`~museloop.utils.skills.list_skills`:
 
 ===============================  =========================================  ====================
@@ -20,7 +20,7 @@ alongside ``get_extra_skill_dirs()`` — covers the first two rows with a
 one-function change and **cannot** cover the third. Kiro receives only
 ``skill://`` globs rooted at ``SKILLS_DIR`` and OpenCode's ``skills`` entry is a
 single symlink to ``SKILLS_DIR``; plugin skills stored anywhere else are
-invisible to both, including MUSELOOP's own default provider.
+invisible to both, including museloop's own default provider.
 
 Because these skills are materialized as *symlinks*, ``install_service`` emits a
 single-level ``*/SKILL.md`` glob alongside the recursive one — ``**`` does not
@@ -178,7 +178,7 @@ def current_projection(store: Optional[InstalledPluginStore] = None) -> Dict[str
     Without that, publishing a replacement record (or deleting one) erases the
     prior ``projected_skill_names`` before the rebuild can read them — which
     both loses the transition warning and, worse, makes the rebuild mistake
-    MUSELOOP's own still-present projected entry for a pre-existing user skill and
+    museloop's own still-present projected entry for a pre-existing user skill and
     refuse to re-project it.
     """
     store = store or InstalledPluginStore()
@@ -290,7 +290,7 @@ def _structural_owner(path: Path, store: InstalledPluginStore) -> Optional[str]:
         return _plugin_name_for_store_path(resolved, store)
 
     if not path.is_dir():
-        # A regular file, socket or device. MUSELOOP never projects one of these.
+        # A regular file, socket or device. museloop never projects one of these.
         return None
 
     marker = _verified_marker(path, store)
@@ -429,7 +429,7 @@ def _preexisting_skill_names(
 
     Two sources, both genuinely "pre-existing" from a plugin's point of view:
 
-    1. Entries in ``SKILLS_DIR`` that are **not** MUSELOOP-managed projections —
+    1. Entries in ``SKILLS_DIR`` that are **not** museloop-managed projections —
        seeded built-ins and anything installed by ``museloop skills add``.
     2. Skills reachable through ``skills.extra_dirs``. These are user-added too,
        and ``_skill_search_dirs()`` searches ``SKILLS_DIR`` *first* — so
@@ -437,12 +437,12 @@ def _preexisting_skill_names(
        precisely what Requirement 14.1 forbids and what makes the reachable-set
        union in Requirement 13.2 a true union.
 
-    "MUSELOOP-managed" is decided by the one structural predicate
+    "museloop-managed" is decided by the one structural predicate
     (:func:`_is_managed_projection`), not by a name carried over from the previous
     projection. Review 3 on #584: a prior claim on a name says nothing about what
     is at that name *now*, so a copied projection the user has since edited is
     correctly reported here as pre-existing (they own it) while an untouched or
-    marker-verified one is still recognised as MUSELOOP's. ``previous`` is passed rather
+    marker-verified one is still recognised as museloop's. ``previous`` is passed rather
     than a set of names because the adoption rule needs the *source* the previous
     owner would have copied from.
     """
@@ -526,7 +526,7 @@ def _elect_winners(
                     Finding(
                         severity=Severity.SKIPPED,
                         code="projection.preexisting_collision",
-                        spec_ref="MUSELOOP policy",
+                        spec_ref="museloop policy",
                         message=(
                             f"Skill '{skill_name}' from plugin '{claimant}' was not projected: "
                             f"a built-in or user-added skill of that name already exists and "
@@ -544,7 +544,7 @@ def _elect_winners(
                 Finding(
                     severity=Severity.SKIPPED,
                     code="projection.plugin_collision",
-                    spec_ref="MUSELOOP policy",
+                    spec_ref="museloop policy",
                     message=(
                         f"Skill '{skill_name}' from plugin '{loser}' was not projected: "
                         f"plugin '{winner}' provides the same skill name and wins "
@@ -579,7 +579,7 @@ def _transition_findings(
                 Finding(
                     severity=Severity.WARNING,
                     code="projection.winner_changed",
-                    spec_ref="MUSELOOP policy",
+                    spec_ref="museloop policy",
                     message=(
                         f"Skill '{skill_name}' is now provided by plugin '{after}'; "
                         f"it was previously provided by plugin '{before}'"
@@ -610,7 +610,7 @@ def _materialize(
             Finding(
                 severity=Severity.SKIPPED,
                 code="projection.store_unavailable",
-                spec_ref="MUSELOOP policy",
+                spec_ref="museloop policy",
                 message=f"Skill store {target_dir} is not writable: {exc}",
             )
         )
@@ -625,7 +625,7 @@ def _materialize(
                 Finding(
                     severity=Severity.SKIPPED,
                     code="projection.source_missing",
-                    spec_ref="MUSELOOP policy",
+                    spec_ref="museloop policy",
                     message=f"Skill '{skill_name}' has an unusable owning plugin name: {exc}",
                     path=skill_name,
                 )
@@ -637,7 +637,7 @@ def _materialize(
                 Finding(
                     severity=Severity.SKIPPED,
                     code="projection.source_missing",
-                    spec_ref="MUSELOOP policy",
+                    spec_ref="museloop policy",
                     message=(
                         f"Skill '{skill_name}' is recorded for plugin '{plugin_name}' but "
                         f"{source} is not a directory; nothing was projected"
@@ -652,7 +652,7 @@ def _materialize(
         # correct for an entry the engine placed and catastrophic for one it did
         # not. The guard used to be "did a previous projection claim this name",
         # which review 3 on #584 rejected for the same reason it rejected the
-        # sweep's version: a name claim cannot prove the current *bytes* are MUSELOOP's,
+        # sweep's version: a name claim cannot prove the current *bytes* are museloop's,
         # so an in-place edit of a copied skill was silently overwritten. It is now
         # the same structural predicate the sweep uses, so a marker-verified copy
         # and a store symlink stay replaceable — which is what keeps a plugin
@@ -665,7 +665,7 @@ def _materialize(
                 Finding(
                     severity=Severity.SKIPPED,
                     code="projection.target_not_ours",
-                    spec_ref="MUSELOOP policy",
+                    spec_ref="museloop policy",
                     message=(
                         f"Skill '{skill_name}' from plugin '{plugin_name}' was not "
                         f"projected: {link_path} is {_describe_unmanaged(link_path)}, "
@@ -692,7 +692,7 @@ def _materialize(
                     Finding(
                         severity=Severity.WARNING,
                         code="projection.copy_fallback",
-                        spec_ref="MUSELOOP policy",
+                        spec_ref="museloop policy",
                         message=(
                             "Symlink creation is unsupported in this environment; plugin "
                             "skills were copied into the skill store instead. Set "
@@ -709,7 +709,7 @@ def _materialize(
                 Finding(
                     severity=Severity.SKIPPED,
                     code="projection.write_failed",
-                    spec_ref="MUSELOOP policy",
+                    spec_ref="museloop policy",
                     message=(
                         f"Skill '{skill_name}' from plugin '{plugin_name}' could not be "
                         f"projected into the skill store: {error}"
@@ -810,10 +810,10 @@ def _copy_into(
 ) -> Tuple[bool, Optional[str]]:
     """Publish a fresh copy of ``source`` at ``link_path``, atomically.
 
-    The marker is what makes a copy-mode projection *provably* MUSELOOP's later; see
+    The marker is what makes a copy-mode projection *provably* museloop's later; see
     :func:`_write_marker`. Written after ``copytree`` and unconditionally, so a
     plugin that packaged a stale marker inside its own skill directory cannot
-    smuggle one in — MUSELOOP always overwrites with the digest it just computed.
+    smuggle one in — museloop always overwrites with the digest it just computed.
 
     STAGED, then renamed into place (review 4 item 2 on #584). This previously
     removed ``link_path`` and copied *directly* over it, so any failure partway --
@@ -921,12 +921,12 @@ def _tree_digest(root: Path, _cache: Optional[Dict[str, str]] = None) -> Optiona
 
 
 def _write_marker(link_path: Path, plugin_name: str, skill_name: str, source: Path) -> None:
-    """Record that MUSELOOP placed this copied tree, and what its bytes were.
+    """Record that museloop placed this copied tree, and what its bytes were.
 
-    Best effort: a marker MUSELOOP cannot write leaves an *unmarked* copy, which the
+    Best effort: a marker museloop cannot write leaves an *unmarked* copy, which the
     adoption rule in :func:`_is_managed_projection` recovers as long as the copy
     is still byte-identical to its source. Failing the projection over a marker
-    would be worse than a projection MUSELOOP has to re-prove later.
+    would be worse than a projection museloop has to re-prove later.
     """
     digest = _tree_digest(link_path)
     if digest is None:  # pragma: no cover - unreadable tree we just wrote
@@ -942,14 +942,14 @@ def _write_marker(link_path: Path, plugin_name: str, skill_name: str, source: Pa
         # plugin root, so `skills/inspection -> ../shared/implementation` is a valid
         # package. Resolving the whole path recorded basename `implementation` while
         # the projected skill is `inspection`, and `_verified_marker` binds a marker
-        # to its directory by requiring that basename to match -- so MUSELOOP rejected
+        # to its directory by requiring that basename to match -- so museloop rejected
         # its own unchanged marker, and uninstall stranded the copy in the shared
         # skill store with `projection.sweep_skipped_unmanaged`.
         #
         # The parent is still resolved, which is the whole reason resolution was
         # introduced: `_verified_marker` containment-checks this against a realpath'd
         # plugin store, and recording an unresolved path made every marker fail to
-        # verify on any host whose MUSELOOP home has a symlink component -- macOS `/tmp`
+        # verify on any host whose museloop home has a symlink component -- macOS `/tmp`
         # -> `/private/tmp`, or a symlinked `$HOME`. Resolving the parent answers
         # containment exactly as well, because a final-component symlink cannot move
         # a path out of its own directory.
@@ -971,10 +971,10 @@ def _verified_marker(
 
     Four checks, all required:
 
-    1. ``format`` is one MUSELOOP wrote.
+    1. ``format`` is one museloop wrote.
     2. ``source``'s **parent directory** lies inside the plugin store — a marker
        naming somewhere else was not written by a projection. Compared after
-       ``realpath`` on both sides, or a symlink component anywhere in the MUSELOOP home
+       ``realpath`` on both sides, or a symlink component anywhere in the museloop home
        breaks every marker.
     3. **The marker is bound to the directory holding it**: both the recorded
        ``skill`` and the last segment of ``source`` must equal ``path.name``.
@@ -990,7 +990,7 @@ def _verified_marker(
     that split is load-bearing. Realpath'ing the whole recorded path re-follows a
     permitted renaming ``skills/<name>`` symlink (§4.1) and yields the *target's*
     basename, so ``skills/inspection -> ../shared/implementation`` made check 3
-    reject MUSELOOP's own unchanged marker. Resolving only the parent answers containment
+    reject museloop's own unchanged marker. Resolving only the parent answers containment
     just as well — a final-component symlink cannot move a path out of its own
     directory — while leaving the binding to compare the logical names.
 
@@ -1044,7 +1044,7 @@ def _is_managed_projection(
     """Whether ``path`` is still an entry the projection engine placed.
 
     A name match must never be sufficient to delete or replace what is on disk.
-    Three ways a path is provably MUSELOOP's, and nothing else counts:
+    Three ways a path is provably museloop's, and nothing else counts:
 
     1. **A symlink resolving inside the plugin store.** Structurally ours, and the
        same test ``_preexisting_skill_names`` trusts.
@@ -1060,7 +1060,7 @@ def _is_managed_projection(
     Reported by review 3 on #584: this used to answer ``True`` for **any** regular
     file (a stray file "may be removed by name") and for **any** directory in copy
     mode. Both are name claims wearing a structural disguise. A regular file is
-    now *never* ours — MUSELOOP projects symlinks and directories, never files, so a
+    now *never* ours — museloop projects symlinks and directories, never files, so a
     file at a projected name is by construction something else, and the user keeps
     it. Anything that is not a directory is treated the same way, which also
     covers sockets and devices.
@@ -1076,7 +1076,7 @@ def _is_managed_projection(
             return False
         return _within(resolved, store.plugins_dir)
     if not path.is_dir():
-        # A regular file, socket or device. MUSELOOP never places one of these at a
+        # A regular file, socket or device. museloop never places one of these at a
         # projected name, so it cannot be ours no matter who claimed the name.
         return False
     if _verified_marker(path, store, cache) is not None:
@@ -1099,7 +1099,7 @@ def _sweep(
 
     * an entry the previous projection owned that the current one does not
       (the plugin was removed, or lost a collision) **and that is still a
-      MUSELOOP-managed projection** — see :func:`_is_managed_projection`; a stale
+      museloop-managed projection** — see :func:`_is_managed_projection`; a stale
       claim alone is not licence to delete, and
     * any symlink in the skill store that points into ``AGENT_PLUGINS_DIR`` but
       whose target no longer exists — a projection left behind by a store
@@ -1124,7 +1124,7 @@ def _sweep(
         path = target_dir / skill_name
         if not path.is_symlink() and not path.exists():
             continue
-        # The plugin that owned the name last time still names the bytes MUSELOOP
+        # The plugin that owned the name last time still names the bytes museloop
         # would have copied, which is what lets an unmarked pre-fix copy be
         # adopted instead of stranded. Absent (uninstalled plugin) is fine — the
         # marker path does not need it.
@@ -1143,7 +1143,7 @@ def _sweep(
                 Finding(
                     severity=Severity.WARNING,
                     code="projection.sweep_skipped_unmanaged",
-                    spec_ref="MUSELOOP policy",
+                    spec_ref="museloop policy",
                     message=(
                         f"Skill '{skill_name}' was claimed by a previous projection but "
                         f"what is on disk is {found}, so it was left in place. It is now "
@@ -1198,16 +1198,16 @@ def _recorded_source(
 def _describe_unmanaged(path: Path) -> str:
     """What was found at a projected name, for the operator-facing finding.
 
-    "Not a MUSELOOP-managed projection" told an operator nothing actionable. The two
-    cases have different remedies: a regular file was never MUSELOOP's at all, whereas
+    "Not a museloop-managed projection" told an operator nothing actionable. The two
+    cases have different remedies: a regular file was never museloop's at all, whereas
     an unverified directory usually means someone edited a copied skill in place
     and now owns it.
     """
     if path.is_symlink():
-        return "a symlink pointing outside MUSELOOP's plugin store"
+        return "a symlink pointing outside museloop's plugin store"
     if not path.is_dir():
         return "a regular file"
-    return "a directory MUSELOOP did not place, or whose contents have changed since it did"
+    return "a directory museloop did not place, or whose contents have changed since it did"
 
 
 def _remove_quiet(path: Path) -> bool:

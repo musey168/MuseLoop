@@ -1,15 +1,15 @@
-"""The one validator for MUSELOOP's Kiro v3 agent files (#1167 Phase 1).
+"""The one validator for museloop's Kiro v3 agent files (#1167 Phase 1).
 
 Kiro never refuses a bad v3 agent file: a malformed file or rule falls back to
 its full-tool ``Default`` agent, an unknown capability drops its rule with only
 a log warning, and ``kiro-cli agent validate`` knows v2 only and passes broken
-v3 files with exit 0. So MUSELOOP validates its own files against the
+v3 files with exit 0. So museloop validates its own files against the
 pinned engine schema, at ``museloop install`` (every pinned schema, before anything
 is written) and at every v3 create (the probed schema, against the file on
 disk, before allocation) -- never after a task is typed.
 
 The checks are pure and return typed findings. Beyond shape, the file must be
-exactly what MUSELOOP renders for the grant it records in ``allowedTools`` (set
+exactly what museloop renders for the grant it records in ``allowedTools`` (set
 equality of ``tools``, ``excludedTools`` and the rules; no MCP server outside
 the grant), so a Kiro upgrader rewrite or a hand edit refuses with the
 reinstall remedy.
@@ -42,13 +42,13 @@ from museloop.utils.tool_mapping import (
     split_mcp_reference,
 )
 
-#: Kiro's own loader would be the next reader; a file this large is not MUSELOOP's.
+#: Kiro's own loader would be the next reader; a file this large is not museloop's.
 MAX_AGENT_FILE_BYTES = 1024 * 1024
 
 #: The tool-less default agent of an ephemeral helper's per-launch home (#1167 Phase 2).
 SENTINEL_AGENT = "museloop-null"
 
-#: The top-level keys MUSELOOP writes into a universal file.
+#: The top-level keys museloop writes into a universal file.
 MUSELOOP_UNIVERSAL_KEYS = frozenset(
     {
         "name",
@@ -65,7 +65,7 @@ MUSELOOP_UNIVERSAL_KEYS = frozenset(
     }
 )
 #: Keys that refuse on sight, each for its own reason: Kiro's upgrader marker,
-#: fields MUSELOOP does not translate for v3, raw Cedar, and engine fields MUSELOOP never
+#: fields museloop does not translate for v3, raw Cedar, and engine fields museloop never
 #: sets.
 FORBIDDEN_KEYS = (
     "kiroUpgrade",
@@ -77,7 +77,7 @@ FORBIDDEN_KEYS = (
     "dispatchKind",
     "effortLevel",
 )
-#: The MCP server fields MUSELOOP emits. ``autoApprove``, ``disabledTools``,
+#: The MCP server fields museloop emits. ``autoApprove``, ``disabledTools``,
 #: ``oauth`` and everything else the engine knows refuse.
 MUSELOOP_MCP_SERVER_FIELDS = frozenset({"command", "args", "env", "timeout", "type"})
 #: Value types the engine's schema requires. A value of another type fails the
@@ -177,7 +177,7 @@ def _grant_findings(allowed: Any) -> List[KiroV3Finding]:
         if entry == "*":
             findings.append(KiroV3Finding("unrestricted", "allowedTools grants '*'"))
         elif entry not in _MUSELOOP_GRANT_ATOMS and split_mcp_reference(entry) is None:
-            findings.append(KiroV3Finding("allowed_tools", f"{entry!r} is not a MUSELOOP grant entry"))
+            findings.append(KiroV3Finding("allowed_tools", f"{entry!r} is not a museloop grant entry"))
     return findings
 
 
@@ -186,10 +186,10 @@ def _rule_key(
 ) -> Tuple[Any, Optional[Tuple[str, ...]], Optional[Tuple[str, ...]], Any]:
     """One rule as a comparable value; ``match``/``exclude`` order is significant.
 
-    An absent ``match`` or ``exclude`` (None) is not an empty one (``()``). MUSELOOP
+    An absent ``match`` or ``exclude`` (None) is not an empty one (``()``). museloop
     renders each out-of-grant deny with neither key, and how Kiro reads an empty
     list is unmeasured, so a deny rewritten with ``"match": []`` must not compare
-    equal to MUSELOOP's render (#1167).
+    equal to museloop's render (#1167).
     """
     return (
         rule.get("capability"),
@@ -276,7 +276,7 @@ def validate_kiro_v3_agent(
     ``launch_allowlist`` (the launch's allowlist, or Step 0d's ceiling) the
     launch-only checks run too: the file's grant must fit it, and the effective
     v3 set under ``schema`` must equal the grant's exact set. ``render_schemas``
-    are the schemas MUSELOOP renders ``excludedTools`` over (every pinned one).
+    are the schemas museloop renders ``excludedTools`` over (every pinned one).
 
     ``fallback_sentinel`` is for an ephemeral helper's tool-less default agent
     only (#1167 Phase 2): the fallback name ``museloop-null`` is then the expected
@@ -303,9 +303,9 @@ def validate_kiro_v3_agent(
     for key in _NULLABLE_STRING_KEYS:
         if data.get(key) is not None and not isinstance(data[key], str):
             findings.append(KiroV3Finding("value_type", f"{key} is not a string"))
-    # Keys MUSELOOP writes that the engine's schema also declares, plus allowedTools
+    # Keys museloop writes that the engine's schema also declares, plus allowedTools
     # (the grant the file records). ``includePowers: false`` is still unknown:
-    # MUSELOOP never writes it, and v2 lists such files as "(v3 format)".
+    # museloop never writes it, and v2 lists such files as "(v3 format)".
     allowed_keys = (MUSELOOP_UNIVERSAL_KEYS & set(schema.agent_keys)) | {"allowedTools"}
     reported = set(FORBIDDEN_KEYS) | (
         {"includePowers"} if data.get("includePowers") is True else set()
@@ -350,7 +350,7 @@ def validate_kiro_v3_agent(
     if findings:
         return findings
 
-    # Set equality with MUSELOOP's render for the grant the file records, so a
+    # Set equality with museloop's render for the grant the file records, so a
     # Kiro upgrader rewrite or a hand edit refuses with the reinstall remedy.
     tools = list(data["tools"])
     excluded = list(data["excludedTools"])

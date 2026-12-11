@@ -110,7 +110,7 @@ def refresh_installed_agent_for_profile(profile_name: str) -> List[Path]:
 
 
 def refresh_all_museloop_managed_agents() -> List[Path]:
-    """Refresh every installed Copilot agent managed by MUSELOOP."""
+    """Refresh every installed Copilot agent managed by museloop."""
     refreshed_paths: List[Path] = []
 
     # Copilot .agent.md agents — identified by matching context file in AGENT_CONTEXT_DIR
@@ -129,7 +129,7 @@ def refresh_all_museloop_managed_agents() -> List[Path]:
             for name in (md_path.name.removesuffix(".agent.md"), profile_name)
         ):
             logger.warning(
-                "Skipping MUSELOOP-managed Copilot agent '%s' at %s: reserved ephemeral profile name",
+                "Skipping museloop-managed Copilot agent '%s' at %s: reserved ephemeral profile name",
                 profile_name,
                 md_path,
             )
@@ -139,7 +139,7 @@ def refresh_all_museloop_managed_agents() -> List[Path]:
             profile = load_agent_profile(profile_name)
         except Exception as exc:
             logger.warning(
-                "Skipping MUSELOOP-managed Copilot agent '%s' at %s: "
+                "Skipping museloop-managed Copilot agent '%s' at %s: "
                 "source profile could not be loaded: %s",
                 profile_name,
                 md_path,
@@ -149,7 +149,7 @@ def refresh_all_museloop_managed_agents() -> List[Path]:
 
         if agent_profiles.routes_to_ephemeral_store(profile.name):
             logger.warning(
-                "Skipping MUSELOOP-managed Copilot agent '%s' at %s: reserved ephemeral profile name",
+                "Skipping museloop-managed Copilot agent '%s' at %s: reserved ephemeral profile name",
                 profile.name,
                 md_path,
             )
@@ -169,11 +169,11 @@ def _iter_installed_copilot_agents() -> Iterator[Path]:
 
 
 def _is_museloop_managed_copilot_agent(name: str) -> bool:
-    """Return True when a corresponding MUSELOOP context file exists for this agent name.
+    """Return True when a corresponding museloop context file exists for this agent name.
 
     ``name`` comes from the frontmatter of a file already sitting in the Copilot
     agents directory, so it is not trusted. Validate it as a single path segment
-    before joining: an unsafe name simply is not MUSELOOP-managed (install would have
+    before joining: an unsafe name simply is not museloop-managed (install would have
     refused to write its context copy), so returning False is both correct and
     keeps a traversal out of the join.
     """

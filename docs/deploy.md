@@ -14,8 +14,9 @@ museloop 是本地优先的 Agent 控制面：服务跑在本机，Web 界面是
 | 打包后的入口脚本 | `museloop-server` | `pyproject.toml` 的 `[project.scripts]`，对应 `museloop.api.main:main` |
 | 源码目录直接跑 | `python -m museloop.api.main` | 需要 `PYTHONPATH=src` |
 
-`scripts/serve-local.sh` 会自动判断用哪条命令：装上了入口脚本就走 `museloop-server`，
-没装上就退回 `PYTHONPATH=src` + `-m museloop.api.main`。
+`scripts/serve-local.sh` 会先确认 `import museloop` 能通过：装不上就退回
+`PYTHONPATH=src` 再试一次，最后用 `-m museloop.cli.main init` 建库、
+`-m museloop.api.main` 起服务。
 
 ### 端口与监听地址
 
@@ -77,13 +78,13 @@ museloop 是本地优先的 Agent 控制面：服务跑在本机，Web 界面是
 
 ```json
 {"status": "ok", "terminal_backend": "herdr-app",
- "components": {"cao": "ok", "herdr-core": "ok", "claude": "unavailable"}}
+ "components": {"museloop": "ok", "herdr-core": "ok", "claude": "unavailable"}}
 ```
 
 ## 2. 部署步骤
 
 ```sh
-cd /Users/csb/Desktop/museloop-deploy
+cd <仓库目录>
 
 uv sync                                              # 装依赖
 python -m museloop.cli.main init       # 建库 + 拷内置技能

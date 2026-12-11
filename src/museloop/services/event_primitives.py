@@ -1,6 +1,6 @@
-"""Semantic event normalization for the MUSELOOP MCP App event stream.
+"""Semantic event normalization for the museloop MCP App event stream.
 
-MUSELOOP emits internal lifecycle events whose ``event_type`` strings
+museloop emits internal lifecycle events whose ``event_type`` strings
 (``post_create_terminal``, ``post_send_message``, ...) are an implementation
 detail of the orchestration core. The MCP App event-stream view, however,
 renders a *stable* governance ticker expressed in a small, closed vocabulary
@@ -26,7 +26,7 @@ PRIMITIVES = ("launch", "handoff", "a2a_delegation", "file_mod", "completion", "
 # reserved pass-through sentinel.
 KINDS = PRIMITIVES + ("other",)
 
-# Map a MUSELOOP lifecycle ``event_type`` -> semantic primitive. ``post_send_message``
+# Map a museloop lifecycle ``event_type`` -> semantic primitive. ``post_send_message``
 # is deliberately absent here: it is disambiguated by ``orchestration_type`` in
 # ``normalize_kind`` rather than mapped to a single static primitive.
 _DOMAIN_TO_PRIMITIVE: Dict[str, str] = {
@@ -38,7 +38,7 @@ _DOMAIN_TO_PRIMITIVE: Dict[str, str] = {
 
 
 def normalize_kind(event_type: str, detail: Optional[dict] = None) -> str:
-    """Map a MUSELOOP lifecycle ``event_type`` to exactly one semantic primitive.
+    """Map a museloop lifecycle ``event_type`` to exactly one semantic primitive.
 
     Total function: for *any* string input it returns exactly one value from
     ``{launch, handoff, a2a_delegation, file_mod, completion, error, other}``
@@ -51,7 +51,7 @@ def normalize_kind(event_type: str, detail: Optional[dict] = None) -> str:
     - otherwise (assign/handoff/send_message) -> ``"handoff"``
 
     Args:
-        event_type: The MUSELOOP lifecycle event type string.
+        event_type: The museloop lifecycle event type string.
         detail: Optional event metadata; only ``orchestration_type`` is read,
             and only for ``post_send_message``.
 

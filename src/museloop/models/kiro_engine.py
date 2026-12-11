@@ -8,14 +8,14 @@ from typing import Any, Dict, Optional, Union, cast
 from pydantic import GetCoreSchemaHandler
 from pydantic_core import CoreSchema
 
-# Input spellings that name an engine under another value. ``kas`` was MUSELOOP's
+# Input spellings that name an engine under another value. ``kas`` was museloop's
 # first name for Kiro's v3 engine (#470); Kiro's own flags, docs and help say
 # v3. It stays accepted on input and is never stored or returned (#1167).
 _ENGINE_ALIASES = {"kas": "v3"}
 
 
 class KiroEngine(str, Enum):
-    """The Kiro agent engines MUSELOOP can select.
+    """The Kiro agent engines museloop can select.
 
     ``KAS`` is a Python alias of ``V3`` (one member, one stored spelling), so
     ``KiroEngine.KAS is KiroEngine.V3`` and existing imports keep working.

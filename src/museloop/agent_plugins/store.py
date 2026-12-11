@@ -5,7 +5,7 @@ Layout::
     ~/.museloop/
     ├── agent-plugins/
     │   ├── <plugin-name>/              # PLUGIN_ROOT — package bytes, never mutated
-    │   └── .state/<plugin-name>.json   # install record (MUSELOOP-owned)
+    │   └── .state/<plugin-name>.json   # install record (museloop-owned)
     ├── agent-plugin-data/<plugin-name>/ # PLUGIN_DATA (§9.1), survives updates
     └── skills/                          # existing SKILLS_DIR — projection target
 

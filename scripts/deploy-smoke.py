@@ -18,7 +18,7 @@
    /favicon.svg，确认前端产物真的挂上了，而不是只剩一个空壳 API。
 
 --start 会自己起一个服务再测：默认用临时状态目录，不碰真实的
-~/.aws/cli-agent-orchestrator，测完自动关掉。
+~/.museloop，测完自动关掉。
 """
 
 import argparse
@@ -167,8 +167,8 @@ def is_failure(path: str, status) -> bool:
 def resolve_commands():
     """返回 (init 命令, server 命令, 附加环境变量)。
 
-    包名重命名（src/museloop）落地后走 museloop-* 入口脚本，
-    还没落地就退回源码目录直接跑模块。
+    必须能 ``import museloop`` 才启动：装上了就走 museloop-* 入口脚本，
+    没装上就退回源码目录（PYTHONPATH=src）再试一次。
     """
     probe = subprocess.run(
         ["uv", "run", "python", "-c", "import museloop"],

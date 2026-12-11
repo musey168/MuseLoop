@@ -27,10 +27,10 @@ logger = logging.getLogger(__name__)
 
 _SCHEMA = "https://opencode.ai/config.json"
 
-#: Sidecar that records which ``agent.<id>.tools`` keys MUSELOOP granted.
+#: Sidecar that records which ``agent.<id>.tools`` keys museloop granted.
 #:
 #: Kept *beside* ``opencode.json`` rather than inside it because OpenCode owns
-#: that file's schema: an ``x-museloop-grants`` key under ``agent.<id>`` would put MUSELOOP
+#: that file's schema: an ``x-museloop-grants`` key under ``agent.<id>`` would put museloop
 #: bookkeeping into a user-visible, user-editable entry, and the sibling ``mcp``
 #: entries forbid extra properties outright (``additionalProperties: false``), so
 #: there is no consistent in-file place to put it. Kept beside the config rather
@@ -40,14 +40,14 @@ _SCHEMA = "https://opencode.ai/config.json"
 #:
 #: What the sidecar buys that plugin-store containment does not: a grant for a
 #: server the *profile* declares — ``museloop-mcp-server*`` above all — whose ``mcp``
-#: entry never resolves inside the store and so can never be proven MUSELOOP's from
+#: entry never resolves inside the store and so can never be proven museloop's from
 #: the config bytes alone.
 #:
 #: The same sidecar records ``mcp`` entry ownership (#1154), under a top-level
 #: ``"mcp"`` map of ``{"<server>": "sha256:<hex>"}``: one fingerprint of each
-#: plugin-derived entry MUSELOOP wrote. A grant key is a bare name, so the name is the
+#: plugin-derived entry museloop wrote. A grant key is a bare name, so the name is the
 #: record; an ``mcp`` entry has content, so the record is a digest of the content,
-#: which also notices a user rewriting an entry MUSELOOP once wrote. The key is
+#: which also notices a user rewriting an entry museloop once wrote. The key is
 #: additive, so a ``version`` 1 reader that knows only ``agents`` keeps it intact.
 GRANT_RECORD_FILENAME = "museloop-grants.json"
 
@@ -55,7 +55,7 @@ _EMPTY_GRANT_RECORD: Dict[str, Any] = {"version": 1, "agents": {}}
 
 
 def to_opencode_agent_id(profile_name: str) -> str:
-    """Derive the OpenCode agent ID from a MUSELOOP profile name.
+    """Derive the OpenCode agent ID from a museloop profile name.
 
     OpenCode treats the filename stem of an agent ``.md`` file as its agent ID
     (used for ``--agent <id>`` and keyed by the same value under
@@ -115,7 +115,7 @@ def ensure_skills_symlink() -> None:
     Idempotent: no-op when the correct symlink already exists.
     Warns and skips without modification when the target path is occupied by any
     other entity (non-symlink directory, file, or symlink pointing elsewhere) —
-    MUSELOOP does not repair user-owned state at this path.
+    museloop does not repair user-owned state at this path.
     """
     target = OPENCODE_CONFIG_DIR / "skills"
 
@@ -161,9 +161,9 @@ def write_config(data: Dict[str, Any]) -> None:
 
 
 def translate_mcp_server_config(museloop_config: Dict[str, Any], *, name: str = "") -> Dict[str, Any]:
-    """Translate a MUSELOOP mcpServer entry to OpenCode's ``mcp`` format.
+    """Translate a museloop mcpServer entry to OpenCode's ``mcp`` format.
 
-    MUSELOOP profiles store MCP servers in Claude/Q CLI format::
+    museloop profiles store MCP servers in Claude/Q CLI format::
 
         {"type": "stdio", "command": "uvx", "args": ["--from", "...", "museloop-mcp-server"]}
 
@@ -187,7 +187,7 @@ def translate_mcp_server_config(museloop_config: Dict[str, Any], *, name: str = 
     (``agent_plugins/mcp_mapping.py``), so OpenCode's "relative paths resolve from
     the workspace directory" rule never applies to those. A profile-declared
     ``cwd`` is passed through as the author wrote it — ``AgentProfile.mcpServers``
-    is ``Dict[str, Any]``, so MUSELOOP does not own that value.
+    is ``Dict[str, Any]``, so museloop does not own that value.
 
     The terminal identity is the one ``env`` value that is not carried. This runs
     at install time, before any terminal exists, and OpenCode applies an entry's
@@ -230,7 +230,7 @@ def upsert_mcp_server(name: str, config: Dict[str, Any]) -> None:
     """Add or overwrite the MCP server entry named *name*.
 
     ``config`` must already be in OpenCode format (use
-    ``translate_mcp_server_config`` to convert a MUSELOOP profile entry first).
+    ``translate_mcp_server_config`` to convert a museloop profile entry first).
 
     Also sets a default-deny entry ``"<name>*": false`` under the top-level
     ``tools`` section so new agents do not gain the server's tools by default.
@@ -270,8 +270,8 @@ def read_grant_record() -> Dict[str, Any]:
 
     A missing sidecar is the normal pre-fix / first-install state and is silent.
     A corrupt or wrongly-shaped one is *warned about and ignored* rather than
-    raised on: the sidecar exists to let MUSELOOP withdraw its own grants, so a
-    damaged one must degrade to "MUSELOOP can only prove ownership from the plugin
+    raised on: the sidecar exists to let museloop withdraw its own grants, so a
+    damaged one must degrade to "museloop can only prove ownership from the plugin
     store" — never to a failed install.
     """
     path = _grant_record_path()
@@ -301,7 +301,7 @@ def _write_grant_record(record: Dict[str, Any], *, lost: str) -> bool:
     """Persist the grant sidecar atomically (temp file + ``replace``).
 
     Same discipline as ``InstalledPluginStore.write_record``: a torn write here
-    would look like a corrupt record on the next read and silently downgrade MUSELOOP
+    would look like a corrupt record on the next read and silently downgrade museloop
     to plugin-store-only ownership, leaking grants.
 
     Best effort, symmetrically with :func:`read_grant_record`. By the time this
@@ -313,7 +313,7 @@ def _write_grant_record(record: Dict[str, Any], *, lost: str) -> bool:
     new entry has no proof (a grant the old record already has keeps its). A
     WITHDRAWAL is recorded BEFORE the key is removed (#1289): when this returns
     False, :func:`_reconcile_agent_grants` leaves the key in ``opencode.json``, so
-    the record never lists a key MUSELOOP already removed (a key containment also proves
+    the record never lists a key museloop already removed (a key containment also proves
     is held back the same way, #1294). (Before that, a failed write
     left the old row listing a removed key, and EVERY later install removed a key
     of that name, even one the user had added by hand, until one could write the
@@ -342,7 +342,7 @@ def _write_grant_record(record: Dict[str, Any], *, lost: str) -> bool:
 
 
 def _recorded_grants(agent_name: str) -> Set[str]:
-    """The ``tools`` keys the sidecar says MUSELOOP granted to *agent_name*."""
+    """The ``tools`` keys the sidecar says museloop granted to *agent_name*."""
     agents = read_grant_record().get("agents", {})
     recorded = agents.get(agent_name) if isinstance(agents, dict) else None
     if not isinstance(recorded, list):
@@ -406,9 +406,9 @@ def _record_grants(agent_name: str, keys: Iterable[str], *, lost: str) -> bool:
 def mcp_entry_fingerprint(config: Mapping[str, Any]) -> str:
     """A stable digest of an OpenCode ``mcp`` entry, ignoring ``enabled``.
 
-    ``enabled`` is left out because MUSELOOP itself flips it on removal
-    (:func:`disable_mcp_server`) and back on reinstall; an entry MUSELOOP disabled is
-    still the entry MUSELOOP wrote. Everything else, ``command``, ``environment`` and
+    ``enabled`` is left out because museloop itself flips it on removal
+    (:func:`disable_mcp_server`) and back on reinstall; an entry museloop disabled is
+    still the entry museloop wrote. Everything else, ``command``, ``environment`` and
     ``cwd`` included, is part of the digest, so any other edit breaks the match.
     """
     material = {key: value for key, value in config.items() if key != "enabled"}
@@ -458,19 +458,19 @@ def _load_grant_record_or_raise() -> Dict[str, Any]:
 
 
 def record_mcp_entry(name: str, config: Mapping[str, Any]) -> None:
-    """Record that MUSELOOP wrote *config* as ``mcp.<name>``, writing only on change.
+    """Record that museloop wrote *config* as ``mcp.<name>``, writing only on change.
 
     Called for plugin-derived servers only. Those are delivered to every
-    MUSELOOP-managed agent, which is what lets a recorded entry that has dropped out
+    museloop-managed agent, which is what lets a recorded entry that has dropped out
     of an agent's desired set be disabled as withdrawn. A profile-declared
     server is one agent's, so recording it would let a second agent's install
     disable a server the first still uses.
 
     Fails closed: a sidecar that is present but unreadable is left as it is and
-    this entry goes unrecorded, so MUSELOOP falls back to the containment proof for
+    this entry goes unrecorded, so museloop falls back to the containment proof for
     it. The same holds when the sidecar cannot be written. That proof does not
     survive a ``MUSELOOP_HOME_DIR`` move, where the fingerprint is the only proof the
-    entry is MUSELOOP's, and the write-failure warning says so. An install is never
+    entry is museloop's, and the write-failure warning says so. An install is never
     failed for this.
     """
     digest = mcp_entry_fingerprint(config)
@@ -487,8 +487,8 @@ def record_mcp_entry(name: str, config: Mapping[str, Any]) -> None:
         _write_grant_record(
             record,
             lost=(
-                f"mcp.{name} goes unrecorded, so MUSELOOP falls back to the containment proof for it; "
-                "after a MUSELOOP_HOME_DIR move MUSELOOP cannot prove the entry is its own."
+                f"mcp.{name} goes unrecorded, so museloop falls back to the containment proof for it; "
+                "after a MUSELOOP_HOME_DIR move museloop cannot prove the entry is its own."
             ),
         )
     except GrantRecordUnreadableError as exc:
@@ -501,7 +501,7 @@ def record_mcp_entry(name: str, config: Mapping[str, Any]) -> None:
 
 
 def is_recorded_mcp_entry(name: str, config: Mapping[str, Any]) -> bool:
-    """Whether the sidecar records MUSELOOP writing exactly *config* as ``mcp.<name>``."""
+    """Whether the sidecar records museloop writing exactly *config* as ``mcp.<name>``."""
     digest = _recorded_mcp_entries().get(name)
     return digest is not None and digest == mcp_entry_fingerprint(config)
 
@@ -522,11 +522,11 @@ def _plugin_root_is_gone(config: Mapping[str, Any]) -> bool:
 
 
 def is_orphaned_recorded_mcp_entry(name: str, config: Mapping[str, Any]) -> bool:
-    """Whether the record alone proves MUSELOOP may update or disable ``mcp.<name>``.
+    """Whether the record alone proves museloop may update or disable ``mcp.<name>``.
 
-    Two conditions, both required: the sidecar records MUSELOOP writing exactly
+    Two conditions, both required: the sidecar records museloop writing exactly
     *config*, AND the plugin root the entry names is gone. The second matters
-    because ``~/.aws/opencode`` does not follow ``MUSELOOP_HOME_DIR``: two live MUSELOOP
+    because ``~/.aws/opencode`` does not follow ``MUSELOOP_HOME_DIR``: two live museloop
     homes share one ``opencode.json`` and one sidecar, and the record does not say
     which home wrote an entry. While the entry's plugin root still exists, another
     live home may be using it, so this home must neither disable nor rewrite it
@@ -543,14 +543,14 @@ def _reconcile_agent_grants(
     *,
     prune_empty_agent: bool,
 ) -> None:
-    """Bring ``agent.<agent_name>.tools`` in line with *mcp_names*, touching only MUSELOOP's keys.
+    """Bring ``agent.<agent_name>.tools`` in line with *mcp_names*, touching only museloop's keys.
 
-    The set MUSELOOP may take away is the union of two provable sources — never "every
+    The set museloop may take away is the union of two provable sources — never "every
     key in the map":
 
-    * what the sidecar records MUSELOOP having granted to this agent, and
+    * what the sidecar records museloop having granted to this agent, and
     * ``<server>*`` for any ``mcp`` entry whose paths resolve inside the plugin
-      store, which is MUSELOOP-managed by construction (this is what keeps a
+      store, which is museloop-managed by construction (this is what keeps a
       pre-sidecar install, or one whose sidecar was lost, still cleanable).
 
     Everything else in ``tools`` is the user's and is copied through untouched.
@@ -629,7 +629,7 @@ def _reconcile_agent_grants(
 
     if prune_empty_agent and set(agent_entry) <= {"tools"} and not tools:
         # Nothing of the user's left to keep alive: the entry existed only to
-        # carry MUSELOOP's grant. Dropping it restores the pre-install shape instead
+        # carry museloop's grant. Dropping it restores the pre-install shape instead
         # of leaving `{"tools": {}}` litter behind.
         agents_section.pop(agent_name, None)
 
@@ -673,28 +673,28 @@ def upsert_agent_tools(
 
     Reproduced by review 3 on #584: this replaced the whole ``tools`` map with
     ``{f"{name}*": True for name in mcp_names}``, so any tool policy the user had
-    written for a MUSELOOP-installed agent — ``"bash": false``, a ``"user*": true`` for
+    written for a museloop-installed agent — ``"bash": false``, a ``"user*": true`` for
     their own server — was destroyed on every install, refresh and reinstall.
-    Keys MUSELOOP did not put there are now preserved; only keys MUSELOOP can *prove* are
+    Keys museloop did not put there are now preserved; only keys museloop can *prove* are
     its own (``plugin_store_roots`` containment, or the ``museloop-grants.json``
     sidecar) are withdrawn when they leave the desired set.
 
     ``plugin_store_roots`` defaults to empty so a caller that has no store handy
     still gets correct merge behaviour — it simply relies on the sidecar alone
-    for withdrawal, which is the conservative direction (a grant MUSELOOP cannot prove
+    for withdrawal, which is the conservative direction (a grant museloop cannot prove
     it owns is left in place, never deleted).
     """
     _reconcile_agent_grants(agent_name, mcp_names, plugin_store_roots, prune_empty_agent=False)
 
 
 def remove_agent_tools(agent_name: str, *, plugin_store_roots: Iterable[Path] = ()) -> None:
-    """Withdraw every grant MUSELOOP gave *agent_name*, leaving the user's keys alone.
+    """Withdraw every grant museloop gave *agent_name*, leaving the user's keys alone.
 
     Reproduced by review 3 on #584: this popped the entire ``agent.<agent_name>``
     entry, discarding a user's ``model``, ``prompt``, ``temperature`` and tool
-    policy for an agent MUSELOOP merely installed. The entry is now dropped only when
-    withdrawing MUSELOOP's grants empties it completely — i.e. when it never held
-    anything but MUSELOOP's ``tools`` keys.
+    policy for an agent museloop merely installed. The entry is now dropped only when
+    withdrawing museloop's grants empties it completely — i.e. when it never held
+    anything but museloop's ``tools`` keys.
 
     True no-op when the config file doesn't exist — the file is not created just
     to record a removal.
@@ -716,7 +716,7 @@ def _agent_entry_absent(data: Mapping[str, Any], agent_name: str) -> bool:
 # is upsert-only and there is no delete. Two consequences the helpers below fix:
 #
 #   * Removal (Finding 1). A plugin server no longer delivered must be DISABLED,
-#     not deleted (MUSELOOP must never delete a key it may not own) and not left
+#     not deleted (museloop must never delete a key it may not own) and not left
 #     ``enabled: true`` (its ``command`` points at a ``PLUGIN_ROOT`` that removal
 #     just deleted, so OpenCode would try to spawn a missing executable on every
 #     launch). ``disable_mcp_server`` writes a JSON boolean ``false`` — OpenCode
@@ -730,15 +730,15 @@ def _agent_entry_absent(data: Mapping[str, Any], agent_name: str) -> bool:
 #     is safe to overwrite.
 #
 # OWNERSHIP IS RECORDED FIRST, INFERRED SECOND. ``opencode.json`` itself records
-# no owner, so MUSELOOP keeps its own record in the ``museloop-grants.json`` sidecar: a
+# no owner, so museloop keeps its own record in the ``museloop-grants.json`` sidecar: a
 # fingerprint of every plugin-derived entry it writes (#1154), the counterpart of
 # the grant record. An entry whose current bytes match its recorded fingerprint
-# is MUSELOOP's, wherever its paths point. That covers the case containment cannot: an
-# entry MUSELOOP wrote under a different ``MUSELOOP_HOME_DIR`` names the OLD store and used
+# is museloop's, wherever its paths point. That covers the case containment cannot: an
+# entry museloop wrote under a different ``MUSELOOP_HOME_DIR`` names the OLD store and used
 # to be indistinguishable from a user's entry.
 #
 # Containment remains as the second proof, for entries written before the record
-# existed or after the sidecar was lost: a MUSELOOP-delivered plugin server's
+# existed or after the sidecar was lost: a museloop-delivered plugin server's
 # ``command``/``environment`` were expanded from ``${PLUGIN_ROOT}``/
 # ``${PLUGIN_DATA}`` and therefore point INSIDE the plugin store. An entry that
 # neither proof covers is treated as the user's (reported on collision, never
@@ -749,7 +749,7 @@ def _entry_path_strings(config: Mapping[str, Any]) -> List[str]:
     """Every string in an OpenCode ``mcp`` entry that may be a filesystem path.
 
     The ``command`` list elements, the ``environment`` values (this is where a
-    MUSELOOP-delivered plugin server carries ``PLUGIN_ROOT``/``PLUGIN_DATA``), and
+    museloop-delivered plugin server carries ``PLUGIN_ROOT``/``PLUGIN_DATA``), and
     ``cwd``. Non-string members are ignored rather than coerced.
     """
     paths: List[str] = []
@@ -798,31 +798,31 @@ def is_museloop_owned_mcp_entry(
     plugin_store_roots: Iterable[Path],
     name: Optional[str] = None,
 ) -> bool:
-    """Whether MUSELOOP may overwrite ``existing`` with ``candidate`` without data loss.
+    """Whether museloop may overwrite ``existing`` with ``candidate`` without data loss.
 
-    Four ways an existing entry is provably MUSELOOP's, and therefore safe to replace:
+    Four ways an existing entry is provably museloop's, and therefore safe to replace:
 
-    0. ``name`` is given, the sidecar records MUSELOOP writing exactly ``existing``
+    0. ``name`` is given, the sidecar records museloop writing exactly ``existing``
        under it, and the plugin root ``existing`` names is gone
        (:func:`is_orphaned_recorded_mcp_entry`, #1154). This is the recorded
-       proof, and the only one that holds for an entry MUSELOOP wrote under a
+       proof, and the only one that holds for an entry museloop wrote under a
        ``MUSELOOP_HOME_DIR`` that no longer exists. While that plugin root exists,
-       another live MUSELOOP home may own the entry, so it is not accepted here and
+       another live museloop home may own the entry, so it is not accepted here and
        a plugin server of the same name is reported as a collision. It is a
        digest of the content rather than of the name, so a user who rewrote an
-       entry MUSELOOP once wrote gets it back as their own.
-    1. It is byte-for-byte what MUSELOOP would write now (idempotent replay — a
-       reinstall/refresh re-writes MUSELOOP's own entry every time, and that must not
+       entry museloop once wrote gets it back as their own.
+    1. It is byte-for-byte what museloop would write now (idempotent replay — a
+       reinstall/refresh re-writes museloop's own entry every time, and that must not
        be misreported as a user collision or the server could never be delivered
        twice). Overwriting an entry equal to the candidate is a no-op anyway.
     2. Its command resolves **inside the plugin store**, whatever its
-       ``enabled`` state. The plugin store is a MUSELOOP-managed directory that only
-       MUSELOOP ever writes into, so a command rooted there is MUSELOOP's own delivery by
+       ``enabled`` state. The plugin store is a museloop-managed directory that only
+       museloop ever writes into, so a command rooted there is museloop's own delivery by
        construction. This is the containment proof: it is derived from the very
        bytes being compared, so unlike the record in item 0 it cannot be lost
        while ``opencode.json`` persists, but it holds only for the current store.
-    3. (Subsumed by 2, kept explicit for readers) a MUSELOOP-*disabled* entry inside
-       the plugin store — a server MUSELOOP delivered and then disabled on a prior
+    3. (Subsumed by 2, kept explicit for readers) a museloop-*disabled* entry inside
+       the plugin store — a server museloop delivered and then disabled on a prior
        uninstall. Re-enabling it on reinstall is safe.
 
     Anything else — an entry that differs and does not resolve into the plugin
@@ -831,13 +831,13 @@ def is_museloop_owned_mcp_entry(
     Reproduced by review on #584: condition 2 was previously gated on
     ``enabled is False``, so a force update that changed a plugin server's
     command, args or env made the entry differ from both the candidate and the
-    disabled shape. MUSELOOP then misclassified **its own** enabled entry as
+    disabled shape. museloop then misclassified **its own** enabled entry as
     user-owned, left the stale v1 command in ``opencode.json`` and dropped the
     agent's tool grant because the v2 entry was skipped. The same path broke a
     lexicographic winner transition between two plugins. Widening the ownership
-    test to any in-store command lets MUSELOOP update its own entries while leaving
+    test to any in-store command lets museloop update its own entries while leaving
     the guard at full strength for genuinely user-authored ones, which by
-    definition do not point into MUSELOOP's plugin store.
+    definition do not point into museloop's plugin store.
     """
     if dict(existing) == dict(candidate):
         return True
@@ -851,8 +851,8 @@ def is_museloop_owned_mcp_entry(
 def disable_mcp_server(name: str) -> None:
     """Set ``mcp.<name>.enabled`` to a JSON boolean ``false``, in place.
 
-    Option 3 of design.md §10a: removal disables a MUSELOOP-delivered server rather
-    than deleting it, so MUSELOOP never removes a key it may not own. Every other
+    Option 3 of design.md §10a: removal disables a museloop-delivered server rather
+    than deleting it, so museloop never removes a key it may not own. Every other
     field of the entry is left untouched.
 
     Symmetric with ``upsert_mcp_server`` in read/modify/write discipline, and a

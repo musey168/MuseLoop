@@ -5,7 +5,7 @@ module-level dict populated at import time via ``register_backend``.
 ``get_backend`` raises ``ValueError`` on unknown names, which the CLI
 maps to a ``click.ClickException`` and the API maps to HTTP 400.
 
-``okf`` is the first registered backend; the parked MUSELOOP-native tar.gz
+``okf`` is the first registered backend; the parked museloop-native tar.gz
 format registers later as ``museloop``.
 """
 

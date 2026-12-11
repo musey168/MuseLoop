@@ -432,14 +432,14 @@ def kiro_v3_dialog(output: str) -> Optional[str]:
 
 # Any v3 selector's own footer: the approval picker's and the trust dialog's
 # (``esc to close`` / ``esc to exit``, then ``↑↓ to navigate · ↵ to select``).
-# At startup no selector is expected and MUSELOOP answers none (#1167).
+# At startup no selector is expected and museloop answers none (#1167).
 _V3_SELECTOR_FOOTER = re.compile(r"\A\s*esc to (?:close|exit) · ↑↓ to navigate · ↵ to select\b")
 
 
 def kiro_v3_startup_selector(output: str) -> bool:
     """Whether the bottom of ``output`` is a v3 selector with no idle prompt below it.
 
-    Covers dialogs MUSELOOP has no pattern for (the uncaptured v3 trust-all consent
+    Covers dialogs museloop has no pattern for (the uncaptured v3 trust-all consent
     is the expected one): the startup wait refuses on it instead of waiting out
     the init timeout. Used at startup, and after the attestation closes a
     ``/mcp`` panel; status parsing does not read it.
@@ -581,7 +581,7 @@ class KiroCliProvider(BaseProvider):
             session_name: Name of the tmux session
             window_name: Name of the tmux window
             agent_profile: Name of the Kiro agent profile to use (e.g., "developer")
-            allowed_tools: Optional list of MUSELOOP tool names the agent is allowed to use
+            allowed_tools: Optional list of museloop tool names the agent is allowed to use
             engine: Resolved Kiro engine. Terminal creation probes it before this provider exists.
             model: Explicit per-call override for profile.model (see
                 _get_profile_model), e.g. a handoff/assign caller pinning a
@@ -691,7 +691,7 @@ class KiroCliProvider(BaseProvider):
         profile.model if the agent profile can be loaded, else None.
 
         Best-effort: historically the Kiro CLI provider has not required the
-        MUSELOOP agent profile to be loadable at runtime (kiro-cli has its own
+        museloop agent profile to be loadable at runtime (kiro-cli has its own
         agent store). A missing or unparseable profile must not block launch.
         """
         if self._model:
@@ -703,7 +703,7 @@ class KiroCliProvider(BaseProvider):
             profile = load_agent_profile(self._agent_profile)
         except (FileNotFoundError, RuntimeError) as exc:
             logger.debug(
-                "Profile '%s' not loadable by MUSELOOP; skipping --model resolution: %s",
+                "Profile '%s' not loadable by museloop; skipping --model resolution: %s",
                 self._agent_profile,
                 exc,
             )
@@ -759,7 +759,7 @@ class KiroCliProvider(BaseProvider):
 
         # Step 2: Start the Kiro CLI chat session.
         #
-        # --trust-all-tools: bypass Kiro CLI's permission prompts when MUSELOOP
+        # --trust-all-tools: bypass Kiro CLI's permission prompts when museloop
         # launches with --yolo (allowed_tools=['*']). Without this, every
         # tool invocation re-prompts, blocking assign/handoff flows.
         # --model: honor profile.model so workflows can pin a specific model.
@@ -777,8 +777,8 @@ class KiroCliProvider(BaseProvider):
 
         # kiro-cli 2.11 introduced a "subagent requires approval" prompt that
         # blocks MCP tool calls that spawn subagents (e.g. museloop-mcp-server's
-        # assign/handoff). Current MUSELOOP policy always bypasses Kiro's
-        # interactive approval prompt regardless of the profile: MUSELOOP enforces
+        # assign/handoff). Current museloop policy always bypasses Kiro's
+        # interactive approval prompt regardless of the profile: museloop enforces
         # tool scoping at its own layers (profile allowedTools + MCP
         # allowlist), and there is no human at the terminal in headless
         # orchestration to answer. Without this, a supervisor invoking
@@ -908,9 +908,9 @@ class KiroCliProvider(BaseProvider):
     async def _wait_ready_accepting_trust_dialog(self) -> bool:
         """Wait for the agent prompt, auto-answering the trust-all-tools dialog.
 
-        MUSELOOP always launches kiro-cli with ``--trust-all-tools`` (there is no
+        museloop always launches kiro-cli with ``--trust-all-tools`` (there is no
         human at the terminal to answer per-tool permission prompts in headless
-        orchestration; MUSELOOP enforces tool scoping at its own profile/MCP layers).
+        orchestration; museloop enforces tool scoping at its own profile/MCP layers).
         Since kiro-cli 2.1, ``--trust-all-tools`` opens a one-time startup
         consent dialog *before* the chat prompt is interactive:
 
@@ -928,7 +928,7 @@ class KiroCliProvider(BaseProvider):
         line (fail closed on anything else), then select **"Yes, I accept"**
         (Down, Enter) — the one-line-down option. We deliberately do NOT pick
         "Yes, and don't ask again", which would persist a trust-all-tools
-        bypass into the user's kiro config; MUSELOOP's acceptance is scoped to this
+        bypass into the user's kiro config; museloop's acceptance is scoped to this
         ephemeral session only.
 
         Returns:
@@ -1037,7 +1037,7 @@ class KiroCliProvider(BaseProvider):
         """Wait for a v3 prompt; refuse, sending no key, on any startup dialog (#1167).
 
         ``--trust-workspace`` should skip the workspace-trust dialog; if it is on
-        screen anyway MUSELOOP never answers it, because "Trust, continue" would save
+        screen anyway museloop never answers it, because "Trust, continue" would save
         the folder as trusted in the user's Kiro home and "Don't trust, exit"
         ends the session. No v3 trust-all consent text has been captured, so no
         other startup dialog is answered either.
@@ -1062,7 +1062,7 @@ class KiroCliProvider(BaseProvider):
         await self._refuse_v3_startup_screen()
         raise KiroV3LaunchError(
             "kiro_v3_startup_dialog",
-            "kiro-cli is waiting for an answer at startup on a screen MUSELOOP does not "
+            "kiro-cli is waiting for an answer at startup on a screen museloop does not "
             "recognize for v3; it was not answered and no task was sent.",
         )
 
@@ -1078,21 +1078,21 @@ class KiroCliProvider(BaseProvider):
         if dialog == "trust":
             raise KiroV3LaunchError(
                 "kiro_v3_trust_dialog",
-                "kiro-cli showed the workspace-trust dialog although MUSELOOP passed "
-                "--trust-workspace, so the flag was not honoured. MUSELOOP does not answer "
+                "kiro-cli showed the workspace-trust dialog although museloop passed "
+                "--trust-workspace, so the flag was not honoured. museloop does not answer "
                 "it; no task was sent.",
             )
         if dialog == "trust_declined":
             raise KiroV3LaunchError(
                 "kiro_v3_trust_dialog",
-                "kiro-cli showed the workspace-trust dialog although MUSELOOP passed "
-                "--trust-workspace, and it was declined, so Kiro exited. MUSELOOP never "
+                "kiro-cli showed the workspace-trust dialog although museloop passed "
+                "--trust-workspace, and it was declined, so Kiro exited. museloop never "
                 "answers that dialog; no task was sent.",
             )
         if dialog is not None or kiro_v3_startup_selector(screen):
             raise KiroV3LaunchError(
                 "kiro_v3_startup_dialog",
-                "kiro-cli showed a startup dialog MUSELOOP does not answer on v3; it was not "
+                "kiro-cli showed a startup dialog museloop does not answer on v3; it was not "
                 "answered and no task was sent.",
             )
 
@@ -1196,7 +1196,7 @@ class KiroCliProvider(BaseProvider):
         timeout, never later.
 
         Anything else that is not running (a failed, extra or missing server,
-        or a layout MUSELOOP cannot read) refuses at once, with no further open. So
+        or a layout museloop cannot read) refuses at once, with no further open. So
         do a palette that does not appear and a dialog on screen once a panel
         closes. Every refusal leaves the panel closed.
         """
@@ -1300,7 +1300,7 @@ class KiroCliProvider(BaseProvider):
         A list longer than the pane scrolls: Kiro shows the rows that fit, with
         ``↓ more`` below them, and its Down key moves the list by one row. So
         while the screen just read is the open panel with ``↓ more`` on it, and
-        no dialog, MUSELOOP presses Down once and reads again; the new screen must
+        no dialog, museloop presses Down once and reads again; the new screen must
         be the last one moved down by exactly one row. Down is the only key
         sent into the panel, never Enter or Tab. Kiro draws a scrolling panel
         taller than the pane, so each read includes the pane's recent
@@ -1431,7 +1431,7 @@ class KiroCliProvider(BaseProvider):
 
         An installed agent's come from its installed universal file. A
         helper's come from its per-launch file, read again and hash-checked,
-        never from the installed store; its launch allowlist is the grant MUSELOOP
+        never from the installed store; its launch allowlist is the grant museloop
         rendered, and its only server is museloop-mcp-server (#1167 Phase 2).
         """
         if self._launch is not None:

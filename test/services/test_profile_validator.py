@@ -140,7 +140,7 @@ class TestValidateFrontmatter:
         """Guards against the vocabulary check firing on legitimate entries."""
         findings = validate_frontmatter({"name": "agent", "allowedTools": ["fs_read"]})
 
-        assert not any("not in MUSELOOP's recognized" in f.message for f in findings)
+        assert not any("not in museloop's recognized" in f.message for f in findings)
 
     def test_non_builtin_role_warns_but_stays_valid(self) -> None:
         """Custom roles are legal; the warning exists only to catch typos."""

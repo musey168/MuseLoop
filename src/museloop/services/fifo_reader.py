@@ -83,7 +83,7 @@ def _open_fifo(fifo_path, flags: int) -> int:
     FIFO once opened is closed and refused instead of being read from or
     written to.
     """
-    # O_NOFOLLOW is POSIX.1-2008; every platform with os.mkfifo that MUSELOOP runs
+    # O_NOFOLLOW is POSIX.1-2008; every platform with os.mkfifo that museloop runs
     # on (Linux, macOS, the BSDs) has it.
     fd = os.open(str(fifo_path), flags | os.O_NOFOLLOW)
     try:

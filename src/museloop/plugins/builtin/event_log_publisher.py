@@ -1,6 +1,6 @@
 """Observer-only plugin that mirrors lifecycle hooks into the event ring buffer.
 
-The ``EventLogPublisher`` is a pure side-observer of MUSELOOP's existing orchestration
+The ``EventLogPublisher`` is a pure side-observer of museloop's existing orchestration
 lifecycle. It subscribes to the five ``Post*`` lifecycle events, normalizes each
 to one of the six semantic primitives, appends a metadata-only row to the in-process
 ``EventLog``, and relays the same row to the ``SseBus`` for live fan-out.

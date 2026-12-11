@@ -221,7 +221,7 @@ class TestHermesWarnsOnADenyAll:
     nothing enforces it.
     """
 
-    WARNING = "no MUSELOOP-native tool restriction flag"
+    WARNING = "no museloop-native tool restriction flag"
 
     @staticmethod
     def _warnings(allowed, caplog):

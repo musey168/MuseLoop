@@ -184,10 +184,10 @@ _PICKER_OPTION_PATTERN = r"^\s*(?:●\s*)?\d+\.\s+(?:Yes|No|Allow|Deny)\b"
 # messaging feature — class ``_SendMessageTool``, described as "Send a message
 # to a teammate … or to a running background task"). Its *bare* name collides
 # with museloop-mcp-server's ``send_message``, which qwen exposes under the prefixed
-# name ``mcp__museloop-mcp-server__send_message``. When a MUSELOOP worker is told to
+# name ``mcp__museloop-mcp-server__send_message``. When a museloop worker is told to
 # "send_message" its result back, the model matches the shorter native tool and
 # calls it → "No active team and no task_id provided" → the assign/handoff
-# callback never routes back to the supervisor. MUSELOOP orchestration never uses
+# callback never routes back to the supervisor. museloop orchestration never uses
 # qwen-code's native team messaging (it routes through museloop-mcp-server), so we
 # drop the native tool via ``--exclude-tools`` and leave the MCP tool as the
 # only send-message-shaped tool the model can pick. See issue #376.
@@ -205,7 +205,7 @@ class QwenCliProvider(BaseProvider):
         terminal_id: Unique identifier for this terminal instance.
         session_name: Name of the tmux session containing this terminal.
         window_name: Name of the tmux window for this terminal.
-        _agent_profile: Optional MUSELOOP agent profile name to load.
+        _agent_profile: Optional museloop agent profile name to load.
         _model: Optional model override forwarded as ``--model``.
     """
 
@@ -225,8 +225,8 @@ class QwenCliProvider(BaseProvider):
             terminal_id: Unique identifier for this terminal.
             session_name: Name of the tmux session.
             window_name: Name of the tmux window.
-            agent_profile: Optional MUSELOOP agent profile name.
-            allowed_tools: Optional list of MUSELOOP tool names the agent may use.
+            agent_profile: Optional museloop agent profile name.
+            allowed_tools: Optional list of museloop tool names the agent may use.
                 When restricted (not wildcard), the security prompt is appended
                 to the injected system prompt for soft enforcement.
             model: Optional model override forwarded as ``--model``. An explicit
@@ -251,7 +251,7 @@ class QwenCliProvider(BaseProvider):
         # sending the task" contract working right after init.
         self._turns: int = 0
         self._output: Optional[QwenOutput] = None
-        # Durable terminal identity lets a restarted MUSELOOP reconnect to the
+        # Durable terminal identity lets a restarted museloop reconnect to the
         # still-running CLI's journal without restarting the Qwen conversation.
         key = hashlib.sha256(terminal_id.encode("utf-8")).hexdigest()
         self._output_path = MUSELOOP_HOME_DIR / "tmp" / "qwen" / key / "events.jsonl"
@@ -380,15 +380,15 @@ class QwenCliProvider(BaseProvider):
         if model:
             command_parts.extend(["--model", model])
 
-        # System prompt injection via --append-system-prompt (layers the MUSELOOP
+        # System prompt injection via --append-system-prompt (layers the museloop
         # role on top of qwen's own agent prompt; interactive-safe).
         system_prompt = self._apply_skill_prompt((profile.system_prompt or "") if profile else "")
-        # Advisory only: yolo does not enforce a restricted MUSELOOP policy.
+        # Advisory only: yolo does not enforce a restricted museloop policy.
         if self._allowed_tools is not None and "*" not in self._allowed_tools:
             system_prompt = (
                 f"{system_prompt}\n\n{SECURITY_PROMPT}" if system_prompt else SECURITY_PROMPT
             )
-            system_prompt += "\nAllowed MUSELOOP tools: " + ", ".join(self._allowed_tools)
+            system_prompt += "\nAllowed museloop tools: " + ", ".join(self._allowed_tools)
         if system_prompt:
             command_parts.extend(["--append-system-prompt", system_prompt])
 
@@ -491,7 +491,7 @@ class QwenCliProvider(BaseProvider):
                 if re.search(AUTH_PICKER_PATTERN, clean):
                     raise ProviderError(
                         "Qwen authentication needs attention: check the network and native "
-                        "login in qwen outside MUSELOOP, then retry this launch. "
+                        "login in qwen outside museloop, then retry this launch. "
                         "The provider did not answer the authentication picker."
                     )
                 # Ready input box with no dialog pending → done.

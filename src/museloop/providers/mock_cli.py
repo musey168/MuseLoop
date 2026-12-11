@@ -1,6 +1,6 @@
 """Mock CLI provider — deterministic stand-in for credential-free CI tests.
 
-This provider exists to exercise MUSELOOP's orchestration logic (handoff,
+This provider exists to exercise museloop's orchestration logic (handoff,
 assign, send_message, inbox watchdog, multi-provider sessions) in
 CI without requiring any real coding-CLI binary, network call, or
 credentials.

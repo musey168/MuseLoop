@@ -97,7 +97,7 @@ def write_managed_note(
     mode: Literal["replace", "append"] = "replace",
     entry: Optional[MemoryAppendEntry] = None,
 ) -> VaultWriteResult:
-    """Write one MUSELOOP-owned note and refresh its projection after publication.
+    """Write one museloop-owned note and refresh its projection after publication.
 
     Replace mode keeps the direct-writer contract. Append mode accepts only an
     entry and renders against the body read through the held managed descriptor.
@@ -331,7 +331,7 @@ def _merge_museloop_fields(
     museloop: Mapping[str, Any],
     boundary: Optional[tuple[FrontmatterRegion, str]],
 ) -> Mapping[str, Any]:
-    """Update caller-owned MUSELOOP fields while retaining authored links and acceptances.
+    """Update caller-owned museloop fields while retaining authored links and acceptances.
 
     ``museloop.secret_ok`` is operator-authored (#644): a managed rewrite must not
     drop a per-finding acceptance the operator wrote into the note.

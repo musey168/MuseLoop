@@ -92,7 +92,7 @@ FORWARDED_ENV_HIJACK_KEYS = frozenset(
         # glibc loads charset-conversion modules (shared objects) from here
         "GCONV_PATH",
         # the museloop SDK reads these files when the provider CLI authenticates at
-        # startup (MUSELOOP first-classes Bedrock auth, and AWS_* is otherwise
+        # startup (museloop first-classes Bedrock auth, and AWS_* is otherwise
         # forwarded); a profile's credential_process runs whatever command the
         # file names, before the provider's first tool call
         "AWS_CONFIG_FILE",

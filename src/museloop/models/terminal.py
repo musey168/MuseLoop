@@ -33,7 +33,7 @@ class TerminalInputBlockedReason(str, Enum):
     PROVIDER_ERROR = "provider_error"
     WAITING_USER_ANSWER = "waiting_user_answer"
     # The terminal's deferred initialization failed durably, or a Kiro terminal's
-    # init ended without MUSELOOP recording that its identity check passed (#1074): a
+    # init ended without museloop recording that its identity check passed (#1074): a
     # refused Kiro identity, an init timeout before the header was read, a server
     # restart mid-init. Permanent, like PROVIDER_ERROR.
     INIT_FAILED = "init_failed"
@@ -155,7 +155,7 @@ class Terminal(BaseModel):
             "process-local)."
         ),
     )
-    allowed_tools: Optional[List[str]] = Field(None, description="Allowed MUSELOOP tools")
+    allowed_tools: Optional[List[str]] = Field(None, description="Allowed museloop tools")
     delegate_tools: Optional[List[str]] = Field(
         None,
         description=(
@@ -169,9 +169,9 @@ class Terminal(BaseModel):
     identity_verified: Optional[bool] = Field(
         default=None,
         description=(
-            "Whether MUSELOOP has recorded that this kiro_cli terminal passed its identity "
+            "Whether museloop has recorded that this kiro_cli terminal passed its identity "
             "check (#1074), as stored on its row: False until the check passes, and "
-            "while it is False MUSELOOP refuses input to the terminal whatever ``status`` "
+            "while it is False museloop refuses input to the terminal whatever ``status`` "
             "says. None for other providers and for Kiro rows written before the "
             "column existed (#1131). Read-only: the input gate decides on the row, "
             "never on this field."
@@ -184,7 +184,7 @@ class Terminal(BaseModel):
         None,
         description=(
             "Ordered, general-to-specific grouping array (e.g. "
-            '["tenant_1", "project_5", "folder_12"]). MUSELOOP does ordered-prefix '
+            '["tenant_1", "project_5", "folder_12"]). museloop does ordered-prefix '
             "matching only; consumers own what the levels mean. None = this "
             "terminal participates in no group-based discovery (see "
             "list_siblings)."
@@ -195,7 +195,7 @@ class Terminal(BaseModel):
         default=False,
         description=(
             "True when this finished child is being KEPT instead of torn down "
-            "(terminal.keep_finished, issue #1225). MUSELOOP tears it down the normal way "
+            "(terminal.keep_finished, issue #1225). museloop tears it down the normal way "
             "after kept_until, unless it is working; an operator delete removes it now."
         ),
     )
@@ -209,7 +209,7 @@ class Terminal(BaseModel):
     deferred_init_failure: Optional[Dict[str, Any]] = Field(
         None,
         description=(
-            "MUSELOOP-owned durable deferred-initialization failure metadata. "
+            "museloop-owned durable deferred-initialization failure metadata. "
             "Separate from consumer metadata so clients cannot overwrite lifecycle truth."
         ),
     )
@@ -244,7 +244,7 @@ class Terminal(BaseModel):
     session_incarnation_id: Optional[str] = Field(
         None,
         description=(
-            "Durable MUSELOOP session incarnation identifier. Session names may be reused; "
+            "Durable museloop session incarnation identifier. Session names may be reused; "
             "this value distinguishes retained rows from a later replacement."
         ),
     )

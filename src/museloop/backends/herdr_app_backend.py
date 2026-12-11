@@ -1,6 +1,6 @@
 """HerdrAppBackend: TerminalBackend on herdr-core, shown in the Herdr app.
 
-Each MUSELOOP session is one Herdr space and each MUSELOOP terminal one tab. Placement
+Each museloop session is one Herdr space and each museloop terminal one tab. Placement
 uses the app's documented labels (herdr-app defaults/AGENTS.md: "A terminal
 with those labels shows up there ... An id Herdr doesn't know becomes a new
 space or tab"). Names are set with a version-checked write to the core's
@@ -47,7 +47,7 @@ MANAGED = {"museloop.managed": "1"}
 # How many workers a terminal waits on (open delegation edges); absent when none.
 WAITING_LABEL = "museloop.waiting"
 # Keys a caller of create_session/create_window may not set through extra_labels:
-# placement (herdr.*), MUSELOOP's own identity labels, and the label MUSELOOP keeps current.
+# placement (herdr.*), museloop's own identity labels, and the label museloop keeps current.
 RESERVED_LABEL_KEYS = frozenset(
     {"museloop.managed", "museloop.home", "museloop.terminal_id", "museloop.session", "museloop.window", WAITING_LABEL}
 )
@@ -87,7 +87,7 @@ HC_STATUS_TO_TERMINAL_STATUS: Dict[str, TerminalStatus] = {
 
 def museloop_home_label() -> str:
     """This server's identity among museloop-servers sharing a core: the first 16 hex
-    of the SHA-256 of its resolved MUSELOOP home directory (``MUSELOOP_HOME_DIR``). Two
+    of the SHA-256 of its resolved museloop home directory (``MUSELOOP_HOME_DIR``). Two
     servers with different homes have separate databases, so neither may see,
     reconcile, or kill the other's terminals."""
     from museloop import constants
@@ -97,12 +97,12 @@ def museloop_home_label() -> str:
 
 
 def space_id_for(session_name: str) -> str:
-    """Stable Herdr space id for a MUSELOOP session (no storage needed)."""
+    """Stable Herdr space id for a museloop session (no storage needed)."""
     return "sp" + hashlib.sha256(f"museloop:{session_name}".encode("utf-8")).hexdigest()[:32]
 
 
 def _is_reserved_label(key: str) -> bool:
-    """Whether ``extra_labels`` may not set ``key``: placement or MUSELOOP identity."""
+    """Whether ``extra_labels`` may not set ``key``: placement or museloop identity."""
     return key.startswith("herdr.") or key in RESERVED_LABEL_KEYS
 
 
@@ -216,7 +216,7 @@ class HerdrAppBackend(TerminalBackend):
         """Close input connections of terminals that are no longer live.
 
         ``live`` is a listing that started after ``epoch`` was taken. Only
-        connections opened before that are judged: an address MUSELOOP types into
+        connections opened before that are judged: an address museloop types into
         was listed live before its connection opened, so one missing from a
         later listing has ended. A newer connection may belong to a terminal
         created after the listing began, and is left for the next pass.
@@ -373,10 +373,10 @@ class HerdrAppBackend(TerminalBackend):
         return False
 
     def _creation_order(self, sessions: Iterable[str]) -> Dict[str, int]:
-        """MUSELOOP terminal id -> tab rank: grouped by parent, then creation order.
+        """museloop terminal id -> tab rank: grouped by parent, then creation order.
 
         The app inserts an adopted tab after the space's selected tab (herdr-app
-        ``Model::add_tab``), so new workers pile up next to the conductor. MUSELOOP
+        ``Model::add_tab``), so new workers pile up next to the conductor. museloop
         puts each terminal right after its parent's group (the terminal that
         created it, ``caller_id``), siblings in creation order. A terminal whose
         parent is not in the session is a top-level entry, in creation order.
@@ -412,13 +412,13 @@ class HerdrAppBackend(TerminalBackend):
         return rank
 
     def sync_layout_names(self) -> None:
-        """Name every MUSELOOP space and tab after its MUSELOOP session and window, and put
-        MUSELOOP's tabs in creation order (new ones at the end). Never raises."""
+        """Name every museloop space and tab after its museloop session and window, and put
+        museloop's tabs in creation order (new ones at the end). Never raises."""
         try:
             epoch = next(self._input_epoch)
             live = self._list()
             # This listing is fresh: drop input connections of terminals
-            # that ended without MUSELOOP killing them (no other path sees those).
+            # that ended without museloop killing them (no other path sees those).
             self._prune_inputs({str(t["address"]) for t in live}, epoch)
             spaces = {
                 space_id_for(t["labels"]["museloop.session"]): t["labels"]["museloop.session"] for t in live
@@ -496,7 +496,7 @@ class HerdrAppBackend(TerminalBackend):
                     raise
 
     def list_managed(self, include_finished: bool = False) -> List[Dict[str, Any]]:
-        """This server's MUSELOOP terminals in this core (used by the inbox service).
+        """This server's museloop terminals in this core (used by the inbox service).
 
         Live ones only, unless ``include_finished``: then also the records the
         core keeps for finished terminals (``terminal.list`` with ``all``).
@@ -617,7 +617,7 @@ class HerdrAppBackend(TerminalBackend):
             return False
         sp = space_id_for(session_name)
         try:
-            # Another museloop-server (other MUSELOOP home) may use the same session name
+            # Another museloop-server (other museloop home) may use the same session name
             # and so the same space; leave the space to whoever is still in it.
             if self._call("terminal.list", labels={"herdr.space": sp})["terminals"]:
                 return True
@@ -706,7 +706,7 @@ class HerdrAppBackend(TerminalBackend):
                 names = [_CHAR_KEY_NAMES.get(ch, ch) for ch in keys]
                 self._input_call(address, "terminal.keys", keys=names)
             return
-        # force: MUSELOOP's own delivery gates decide when to type, as on tmux.
+        # force: museloop's own delivery gates decide when to type, as on tmux.
         # ``submit_delay`` can't be honored: terminal.send has no gap parameter
         # (hc 0.1.21 schema), and herdr-core presses Enter PASTE_GAP (200 ms)
         # after the paste unless a template file sets paste_gap_ms (input.rs).

@@ -192,7 +192,7 @@ class TestRowDeletionClosesEdges:
             terminal_service.delete_terminal(WORKER, end_reason="deleted")
 
         (notice,) = get_inbox_messages(CALLER)
-        assert notice.message.startswith(f"[MUSELOOP worker ended] Worker {WORKER}")
+        assert notice.message.startswith(f"[museloop worker ended] Worker {WORKER}")
         assert notice.message.endswith("---\nhalf done")
         assert list_open_edges_into(WORKER) == []
 
@@ -241,7 +241,7 @@ class TestDeleteDoesNotWaitForPickup:
                 release.set()
 
         (notice,) = get_inbox_messages(CALLER)
-        assert notice.message.startswith(f"[MUSELOOP worker ended] Worker {WORKER}")
+        assert notice.message.startswith(f"[museloop worker ended] Worker {WORKER}")
 
 
 def test_delete_passes_its_plugin_registry_to_the_notice():

@@ -1,7 +1,7 @@
 """Profile frontmatter validation as a shared service.
 
 Validates a *finished agent profile's* frontmatter against
-``schemas/agent_profile.schema.json`` plus MUSELOOP conventions, so that
+``schemas/agent_profile.schema.json`` plus museloop conventions, so that
 ``museloop profile validate`` and the HTTP surface share one implementation.
 
 Distinct from :func:`agent_scaffold.validate_config`, which validates a
@@ -489,7 +489,7 @@ def _collect_param_rule_findings(
 
 
 def validate_frontmatter(metadata: dict) -> list[ValidationMessage]:
-    """Validate a frontmatter dict against the schema and MUSELOOP conventions.
+    """Validate a frontmatter dict against the schema and museloop conventions.
 
     Returns a bounded prefix in stable producer order: deprecated fields, then
     non-string mapping keys, then a bounded JSON-Schema prefix sorted by path,
@@ -523,7 +523,7 @@ def _check_frontmatter(metadata: dict) -> tuple[list[ValidationMessage], bool]:
             if not collector.add(
                 ValidationMessage(
                     "warning",
-                    f"'{field}' is deprecated and rejected by MUSELOOP 2.2+. "
+                    f"'{field}' is deprecated and rejected by museloop 2.2+. "
                     f"Use 'allowedTools' instead.",
                 )
             ):
@@ -581,7 +581,7 @@ def _check_frontmatter(metadata: dict) -> tuple[list[ValidationMessage], bool]:
                 if not collector.add(
                     ValidationMessage(
                         "warning",
-                        f"allowedTools entry '{tool}' is not in MUSELOOP's recognized "
+                        f"allowedTools entry '{tool}' is not in museloop's recognized "
                         f"vocabulary. It may be silently ignored by some providers.",
                     )
                 ):
@@ -596,7 +596,7 @@ def _check_frontmatter(metadata: dict) -> tuple[list[ValidationMessage], bool]:
         collector.add(
             ValidationMessage(
                 "warning",
-                f"role '{role}' is not a built-in MUSELOOP role "
+                f"role '{role}' is not a built-in museloop role "
                 f"({', '.join(sorted(_BUILTIN_ROLES))}). "
                 f"Ensure it is defined in your settings.json custom roles.",
             )

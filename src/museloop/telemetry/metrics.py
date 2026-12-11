@@ -1,4 +1,4 @@
-"""GenAI-style metric instruments for MUSELOOP orchestration (opt-in).
+"""GenAI-style metric instruments for museloop orchestration (opt-in).
 
 Like the span helpers, these are inert unless the ``[otel]`` extra is installed
 and the SDK is activated. The meter and its instruments are resolved lazily at

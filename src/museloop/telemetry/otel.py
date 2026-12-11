@@ -1,4 +1,4 @@
-"""OpenTelemetry SDK initialization for MUSELOOP.
+"""OpenTelemetry SDK initialization for museloop.
 
 Telemetry is **opt-in**. The SDK is installed only when ``OTEL_SDK_DISABLED`` is
 explicitly set to ``"false"``. Any other value (including unset) leaves the
@@ -60,14 +60,14 @@ def _otlp_protocol(signal_env_var: str) -> str:
     value counts as unset, and the default is ``grpc``.
 
     Raises:
-        ValueError: the configured protocol is not one MUSELOOP can export with.
+        ValueError: the configured protocol is not one museloop can export with.
     """
     source = signal_env_var if os.environ.get(signal_env_var) else "OTEL_EXPORTER_OTLP_PROTOCOL"
     protocol = (os.environ.get(source) or "grpc").strip()
     if protocol not in _EXPORTER_PACKAGE_BY_PROTOCOL:
         raise ValueError(
             f"Unsupported OTLP protocol {protocol!r} in {source}; "
-            f"MUSELOOP supports {', '.join(_EXPORTER_PACKAGE_BY_PROTOCOL)}"
+            f"museloop supports {', '.join(_EXPORTER_PACKAGE_BY_PROTOCOL)}"
         )
     return protocol
 
@@ -99,7 +99,7 @@ def init_telemetry(service_name: str) -> None:
     multiple times — only the first activation installs a provider.
 
     Raises:
-        ValueError: an OTLP protocol variable names a protocol MUSELOOP cannot export
+        ValueError: an OTLP protocol variable names a protocol museloop cannot export
             with. Nothing is installed in that case.
     """
     global _provider

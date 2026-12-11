@@ -69,7 +69,7 @@ def _forwards_to(receiver_id: str) -> list:
     return [
         m.message
         for m in get_inbox_messages(receiver_id, limit=50)
-        if m.message.startswith("[MUSELOOP auto-forward]")
+        if m.message.startswith("[museloop auto-forward]")
     ]
 
 
@@ -274,7 +274,7 @@ class TestDeliveryNeverPickedUp:
         svc.sweep()
 
         (forward,) = _pickup_timeouts_to(SUP)
-        assert forward.startswith(f"[MUSELOOP auto-forward] Worker {W1} (profile developer) ")
+        assert forward.startswith(f"[museloop auto-forward] Worker {W1} (profile developer) ")
         assert "may not have been picked up" in forward
         assert (
             "Check its terminal before you send the message again: "
@@ -395,7 +395,7 @@ def _notices_to(receiver_id: str) -> list:
     return [
         m.message
         for m in get_inbox_messages(receiver_id, limit=50)
-        if m.message.startswith("[MUSELOOP delivery failed]")
+        if m.message.startswith("[museloop delivery failed]")
     ]
 
 
@@ -432,7 +432,7 @@ class TestEdgesThatCanNeverBeArmed:
         # been typed, says so (reply-delivery-failure ruling on edge notices).
         (notice,) = _notices_to(SUP)
         lost_id = next(m.id for m in get_inbox_messages(W1, limit=5) if m.message == "lost")
-        assert notice.startswith("[MUSELOOP delivery failed] Your message")
+        assert notice.startswith("[museloop delivery failed] Your message")
         assert f"worker {W1} (profile developer)" in notice
         assert f"delivered: {reason}." in notice
         assert "再次发送之前，请检查工作方的终端。" in notice
@@ -498,7 +498,7 @@ class TestEdgesThatCanNeverBeArmed:
         assert list_open_edges_out_of(SUP) == []
         (notice,) = get_inbox_messages(SUP, limit=50, status=MessageStatus.PENDING)
         assert notice.message == (
-            f"[MUSELOOP delivery failed] museloop-server restarted before the task for worker {W1} "
+            f"[museloop delivery failed] museloop-server restarted before the task for worker {W1} "
             "(profile developer) was delivered. Check the worker's terminal; it may never "
             "have received the task."
         )
@@ -514,5 +514,5 @@ class TestEdgesThatCanNeverBeArmed:
         svc.handle_worker_ended(W1, "reached ERROR", may_be_running=True)
         assert len(_notices_to(SUP)) == 1
         assert not any(
-            m.message.startswith("[MUSELOOP worker ended]") for m in get_inbox_messages(SUP, limit=50)
+            m.message.startswith("[museloop worker ended]") for m in get_inbox_messages(SUP, limit=50)
         )

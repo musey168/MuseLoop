@@ -374,7 +374,7 @@ class TestSystemNoticeMark:
 
     def test_a_message_is_ordinary_unless_marked(self, db):
         create_terminal("sup", "museloop-s", "sup", "claude_code")
-        created = create_inbox_message("w1", "sup", "[MUSELOOP worker ended] forwarded by a peer")
+        created = create_inbox_message("w1", "sup", "[museloop worker ended] forwarded by a peer")
         [read] = get_inbox_messages("sup")
         assert (created.is_system_notice, read.is_system_notice) == (False, False)
 

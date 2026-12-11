@@ -1,4 +1,4 @@
-"""Shared caller identity and effective allowlist resolution for MUSELOOP policy."""
+"""Shared caller identity and effective allowlist resolution for museloop policy."""
 
 import logging
 from typing import Any, Dict, List, Optional
@@ -72,7 +72,7 @@ def caller_terminal_context() -> Optional[Dict[str, Any]]:
 
 
 def caller_effective_allowed_tools(context: Dict[str, Any]) -> Optional[List[str]]:
-    """Effective MUSELOOP allowlist for the calling terminal, or None if unresolvable.
+    """Effective museloop allowlist for the calling terminal, or None if unresolvable.
 
     Mirrors ``create_terminal``: a recorded ``allowed_tools`` IS the effective
     list, while ``None`` means "resolve from the agent profile" rather than

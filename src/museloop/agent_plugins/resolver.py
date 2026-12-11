@@ -81,7 +81,7 @@ def resolve(source: PluginSource, dest: Path) -> ResolvedSource:
         ResolverError: If the source is unreachable — an invalid local path, a
             failed git operation, or a ``subdir`` that does not exist or escapes
             the staged tree. The installed set is never touched on this path.
-        UnsupportedGitSourceError: If a git location uses a ``git+`` form MUSELOOP
+        UnsupportedGitSourceError: If a git location uses a ``git+`` form museloop
             refuses (see :mod:`museloop.agent_plugins.git_source`).
             A validation verdict, reached before any git subprocess runs.
     """
@@ -132,7 +132,7 @@ def _resolve_git(source: PluginSource, dest: Path) -> tuple[Path, Optional[str]]
     """Shallow-clone a repository into staging and record the resolved commit.
 
     Raises:
-        UnsupportedGitSourceError: For a ``git+`` form MUSELOOP refuses. Raised here
+        UnsupportedGitSourceError: For a ``git+`` form museloop refuses. Raised here
             rather than only at the CLI so the HTTP surface — which builds a
             ``PluginSource`` of its own — cannot reach ``git clone`` with a
             transport git does not speak.
@@ -277,7 +277,7 @@ def _git_env() -> dict:
     host to whatever URL the plugin source named.
     """
     env = dict(os.environ)
-    # The transport policy is MUSELOOP's, not the host's. ``git_clone_target`` already
+    # The transport policy is museloop's, not the host's. ``git_clone_target`` already
     # refuses anything but https/ssh, but a caller that reaches git some other
     # way, or a future rewrite, must meet the same wall inside git itself:
     # ``GIT_ALLOW_PROTOCOL`` overrides every ``protocol.*.allow`` in any gitconfig
@@ -351,7 +351,7 @@ def _run_git(args: List[str], *, what: str, cwd: Optional[Path] = None) -> str:
 def _apply_subdir(staged_root: Path, subdir: Optional[str]) -> Path:
     """Address a subdirectory of the staged tree as the candidate plugin root.
 
-    Real-world plugins live in monorepo subdirectories — MUSELOOP's own packages live
+    Real-world plugins live in monorepo subdirectories — museloop's own packages live
     at ``agent-plugin/<name>/`` in this repository, which is what dogfoods this
     path rather than merely testing it.
 

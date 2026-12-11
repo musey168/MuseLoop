@@ -1,4 +1,4 @@
-"""实验性的只读远程 MUSELOOP 前置条件检查。"""
+"""实验性的只读远程 museloop 前置条件检查。"""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from museloop.services.remote.registry import (
 
 @click.group()
 def remote() -> None:
-    """注册并检查实验性的远程 MUSELOOP 机器。"""
+    """注册并检查实验性的远程 museloop 机器。"""
 
 
 @remote.command("add")
@@ -30,7 +30,7 @@ def remote() -> None:
 @click.option("--mode", type=click.Choice(["herdr", "tmux"]), default="herdr", show_default=True)
 @click.option("--user")
 def add(box: str, instance_id: str, region: str, profile: str, mode: str, user: str | None) -> None:
-    """在本地注册一台远程 MUSELOOP 机器。"""
+    """在本地注册一台远程 museloop 机器。"""
     try:
         remote_box = RemoteBox(box, instance_id, region, profile, mode, user or "")
         save(remote_box)
@@ -41,7 +41,7 @@ def add(box: str, instance_id: str, region: str, profile: str, mode: str, user: 
 
 @remote.command("list")
 def list_cmd() -> None:
-    """列出本地已注册的远程 MUSELOOP 机器。"""
+    """列出本地已注册的远程 museloop 机器。"""
     boxes = list_boxes()
     if not boxes:
         click.echo("还没有注册任何远程机器。")
@@ -55,7 +55,7 @@ def list_cmd() -> None:
 @remote.command("remove")
 @click.argument("box")
 def remove_cmd(box: str) -> None:
-    """删除本地的远程 MUSELOOP 机器注册。"""
+    """删除本地的远程 museloop 机器注册。"""
     try:
         remove(box)
     except RemoteConfigError as exc:

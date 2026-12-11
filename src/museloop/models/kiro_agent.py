@@ -20,7 +20,7 @@ class KiroAgentConfig(BaseModel):
     # accepts the old one as an alias of the same field, so a spec that carries
     # BOTH is rejected with ``duplicate field includeMcpJson`` (#1026). This
     # field is non-Optional with a ``False`` default, so the writer's
-    # ``model_dump_json(exclude_none=True)`` cannot drop it: every spec MUSELOOP
+    # ``model_dump_json(exclude_none=True)`` cannot drop it: every spec museloop
     # installs carries the key, and emitting the retired spelling made those
     # specs unloadable the moment any other writer added the canonical one.
     #
@@ -43,7 +43,7 @@ class KiroAgentConfig(BaseModel):
     toolsSettings: Optional[Dict[str, Any]] = None
     hooks: Optional[Dict[str, Any]] = None
     model: Optional[str] = None
-    # Kiro v3 (#1167): ``{"rules": [...]}``, MUSELOOP's allow and deny rules for the
+    # Kiro v3 (#1167): ``{"rules": [...]}``, museloop's allow and deny rules for the
     # grant. Like ``excludedTools``, only in a universal file.
     permissions: Optional[Dict[str, Any]] = None
 

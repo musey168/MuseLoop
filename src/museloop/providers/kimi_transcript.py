@@ -402,9 +402,9 @@ RULE_RE = re.compile(r"^\s*[─━═]{3,}\s*$")
 #
 # The identifier is matched with **any** case, and the tool-name character set
 # includes `-` and `.` because real MCP tool names use them (`search-docs`,
-# `docs.search`). Capitalisation is deliberately not the discriminator: MUSELOOP's own
+# `docs.search`). Capitalisation is deliberately not the discriminator: museloop's own
 # MCP tools are snake_case (`find_profiles`, `send_message`, `memory_recall`, …),
-# so a capitalised-identifier rule let every MUSELOOP MCP tool row through as answer
+# so a capitalised-identifier rule let every museloop MCP tool row through as answer
 # text — the D6 production defect.
 _TOOL_IDENTIFIER = r"[A-Za-z_][A-Za-z0-9_.-]*"
 #: The measured detail separator: a `·` with horizontal whitespace on both sides.

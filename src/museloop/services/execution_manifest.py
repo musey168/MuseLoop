@@ -27,7 +27,7 @@ TWO ORDERINGS ARE PART OF THE CONTRACT, and reversing either is a silent regress
    path produces an identical-looking envelope either way, which is what makes this the one property
    here that fails SILENTLY — hence a dedicated test.
 2. **HASH THE MEMORY CONTENT BEFORE REDACTING IT.** ``FrozenMemoryRecord.content_hash`` identifies
-   what was RESOLVED from MUSELOOP memory. Hashing post-redaction would make that identity depend on
+   what was RESOLVED from museloop memory. Hashing post-redaction would make that identity depend on
    ``secret_gate._SECRET_PATTERNS``, so any later change to the ruleset would silently alter every
    historical hash and break FR-9's cross-resume comparison at the upgrade. A hash needs no
    redaction, which is why this module can touch the raw content and remain safe.
@@ -35,7 +35,7 @@ TWO ORDERINGS ARE PART OF THE CONTRACT, and reversing either is a silent regress
 THE HASH/CONTENT ASYMMETRY IS DELIBERATE. ``content_hash`` covers the FULL resolved content;
 ``content`` stores what FITS. When the bound bites they describe different byte strings, and
 ``memory.truncated`` records it. That looks wrong until FR-9 is read precisely: its criterion is that
-altering MUSELOOP memory after a failure does not change what a resumed run SEES. **Determinism is the
+altering museloop memory after a failure does not change what a resumed run SEES. **Determinism is the
 requirement; completeness is not.** A truncated block injected identically on every resume satisfies
 FR-9; re-resolving to recover the dropped bytes would violate it, because re-resolution is exactly
 what a post-failure memory edit changes.
@@ -284,7 +284,7 @@ def with_memory(
     The module's ordering rules are preserved:
 
     * the hash is taken over the FULL ``content``, BEFORE redaction, so ``content_hash`` identifies
-      what was RESOLVED from MUSELOOP memory rather than what survived the redaction ruleset of the day;
+      what was RESOLVED from museloop memory rather than what survived the redaction ruleset of the day;
     * redaction runs BEFORE bounding, so a secret straddling the boundary cannot be persisted in the
       clear as the truncated prefix;
     * bounding runs through the shared :func:`_bound`, because the freeze measured a document that did

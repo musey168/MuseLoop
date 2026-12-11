@@ -48,7 +48,7 @@ class AguiStreamReader:
         heartbeat intervals up to ~55s.
 
     Args:
-        base_url: The MUSELOOP server base URL (e.g. ``http://localhost:8420``).
+        base_url: The museloop server base URL (e.g. ``http://localhost:8420``).
         since: Optional ISO-8601 timestamp for the ``since`` query param.
         access_token: Optional bearer token for authentication.
         timeout: Connect/read timeout. Accepts a ``(connect, read)`` tuple or a

@@ -23,7 +23,7 @@ def _stdin_is_tty() -> bool:
 
 @click.group()
 def fleet():
-    """查看并拆除 MUSELOOP 智能体集群里的工作节点。
+    """查看并拆除 museloop 智能体集群里的工作节点。
 
     这里没有用来「建」集群的动词。集群由它自己的清单部署 —— EKS 上就是
     `examples/museloop-clusters/kubernetes/eks/deploy.sh` —— 这些命令只操作已经存在的

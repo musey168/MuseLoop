@@ -5,7 +5,7 @@ from importlib.metadata import entry_points
 from typing import Any, Callable, Sequence, cast
 
 CONSENT_SAME_USER = (
-    "Consent is a same-user local control, not a privilege boundary. MUSELOOP runs as you and verifies "
+    "Consent is a same-user local control, not a privilege boundary. museloop runs as you and verifies "
     "nothing about who granted consent; a package's record of who granted it is a provenance note, "
     "not an identity claim. Any process running as you, including an agent with shell access, can "
     "edit settings.json or a package's consent file and can read any key or endpoint the package "

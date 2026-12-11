@@ -1,4 +1,4 @@
-"""Narrow subprocess seam for Remote MUSELOOP checks."""
+"""Narrow subprocess seam for Remote museloop checks."""
 
 from __future__ import annotations
 

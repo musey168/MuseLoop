@@ -1,6 +1,6 @@
 """Per-launch Kiro homes for ephemeral helpers, on Kiro's v3 engine (#1167 Phase 2).
 
-An ephemeral Kiro helper (#1074) runs from a MUSELOOP-owned ``KIRO_HOME`` of its
+An ephemeral Kiro helper (#1074) runs from a museloop-owned ``KIRO_HOME`` of its
 own, ``realpath(MUSELOOP_HOME_DIR)/ephemeral/kiro/<terminal_id>/``, never from the
 operator's ``~/.kiro`` or the shared ``KIRO_AGENTS_DIR``. The home holds:
 
@@ -18,11 +18,11 @@ operator's ``~/.kiro`` or the shared ``KIRO_AGENTS_DIR``. The home holds:
   and a ``{}`` ``secrets.json``, which turns the secret-store copy into a
   marker write (the TUI copies only into a missing target).
 
-Every MUSELOOP file is created ``O_EXCL|O_NOFOLLOW`` at 0600 and hashed. Both agent
+Every museloop file is created ``O_EXCL|O_NOFOLLOW`` at 0600 and hashed. Both agent
 files pass Phase 1's validator from disk (``check_helper_files``) before the
 home is sealed read-only and the window exists.
 
-MUSELOOP never creates, opens, lists, edits, moves or deletes anything under
+museloop never creates, opens, lists, edits, moves or deletes anything under
 ``~/.kiro``. ``check_kiro_global_home`` only stats Kiro's two sources and two
 markers there, refuses a helper whose legacy copy no placeholder can stop, and
 ``check_global_home_unchanged`` refuses after the header when a placeholder
@@ -97,7 +97,7 @@ SETTINGS_SEED: dict[str, object] = {
     "chat.greeting.enabled": False,
     "chat.defaultAgent": MUSELOOP_NULL_AGENT,
 }
-SENTINEL_DESCRIPTION = "MUSELOOP sentinel: no tools"
+SENTINEL_DESCRIPTION = "museloop sentinel: no tools"
 SENTINEL_PROMPT = "You have no tools. Reply exactly MUSELOOP_AGENT_NOT_LOADED and stop."
 # The secret-store placeholder. Kiro may rewrite it once the helper runs.
 SECRETS_PLACEHOLDER = b"{}\n"
@@ -115,7 +115,7 @@ _HOME_PROCESS_KILL_GRACE_SECONDS = 1.0
 
 
 class KiroLaunchRefusal(KiroV3Refusal):
-    """A Kiro helper launch MUSELOOP refused before any task was typed (#1167, #1074).
+    """A Kiro helper launch museloop refused before any task was typed (#1167, #1074).
 
     ``rule`` (also ``code``) is the provisional machine string
     (``kiro_home_invalid:<reason>``, ``kiro_v3_global_home:<reason>`` and the
@@ -140,7 +140,7 @@ class ResolvedKiroCli:
 
 @dataclass(frozen=True)
 class HomeFile:
-    """One MUSELOOP-written file in a launch home, as it was created."""
+    """One museloop-written file in a launch home, as it was created."""
 
     name: str
     device: int
@@ -150,7 +150,7 @@ class HomeFile:
 
 @dataclass(frozen=True)
 class PlaceholderDir:
-    """The ``powers/`` placeholder as MUSELOOP made it: an empty, unlistable directory."""
+    """The ``powers/`` placeholder as museloop made it: an empty, unlistable directory."""
 
     device: int
     inode: int
@@ -184,7 +184,7 @@ class PlaceholderDir:
 
 @dataclass(frozen=True)
 class KiroGlobalHome:
-    """What MUSELOOP saw of the operator's ``~/.kiro`` before the launch, by ``stat`` alone.
+    """What museloop saw of the operator's ``~/.kiro`` before the launch, by ``stat`` alone.
 
     A source counts as present when anything is at its path, a dangling link
     included; a marker only when it resolves, as Kiro's own check reads it.
@@ -215,7 +215,7 @@ class KiroGlobalHome:
 
 @dataclass(frozen=True)
 class KiroLaunchHome:
-    """A prepared per-launch home and the identity of every entry MUSELOOP made in it."""
+    """A prepared per-launch home and the identity of every entry museloop made in it."""
 
     terminal_id: str
     home: Path
@@ -236,7 +236,7 @@ class KiroLaunchHome:
         return self.home / SENTINEL_FILE
 
     def hashes(self) -> dict[str, str]:
-        """Every MUSELOOP file's creation hash, the secret-store placeholder's included."""
+        """Every museloop file's creation hash, the secret-store placeholder's included."""
         return {entry.name: entry.sha256 for entry in (*self.files, self.secrets)}
 
 
@@ -263,7 +263,7 @@ _PREPARED_LOCK = threading.Lock()
 
 
 def _ephemeral_dir() -> Path:
-    # Read at call time: tests and a relocated MUSELOOP home patch the store's root.
+    # Read at call time: tests and a relocated museloop home patch the store's root.
     from museloop.services import ephemeral_service
 
     return ephemeral_service.EPHEMERAL_DIR
@@ -337,13 +337,13 @@ def server_home() -> str:
     """The server's ``HOME``, which tmux and herdr give the pane and Kiro reads as ``~``.
 
     Kiro takes ``process.env.HOME``; a server without an absolute one has no
-    ``~/.kiro`` MUSELOOP can reason about, so the helper refuses.
+    ``~/.kiro`` museloop can reason about, so the helper refuses.
     """
     value = os.environ.get("HOME", "")
     if not value or not os.path.isabs(value):
         raise KiroLaunchRefusal(
             "kiro_v3_global_home:unknown",
-            "the MUSELOOP server has no absolute HOME, so MUSELOOP cannot tell what Kiro would copy "
+            "the museloop server has no absolute HOME, so museloop cannot tell what Kiro would copy "
             "from ~/.kiro into a helper's home",
         )
     return value
@@ -423,7 +423,7 @@ def check_kiro_global_home(probe_home: Path) -> KiroGlobalHome:
             "kiro_v3_global_home:powers",
             "this server's user can list an unreadable folder (it runs as root, or an ACL "
             "grants it), so the helper's empty powers placeholder cannot stop Kiro from "
-            "copying your ~/.kiro powers into it. MUSELOOP changes nothing in ~/.kiro. Use a "
+            "copying your ~/.kiro powers into it. museloop changes nothing in ~/.kiro. Use a "
             "Claude Code or Codex helper, or an installed Kiro agent",
         )
     if snapshot.secrets_source and not snapshot.secrets_marker:
@@ -435,7 +435,7 @@ def check_kiro_global_home(probe_home: Path) -> KiroGlobalHome:
             "kiro_v3_global_home:secrets",
             "you have a Kiro secret store (~/.kiro/secrets.json) that Kiro has not marked as "
             "migrated, and Kiro would copy it into the helper's home on its first session. "
-            "MUSELOOP changes nothing in ~/.kiro. Use a Claude Code or Codex helper, or an "
+            "museloop changes nothing in ~/.kiro. Use a Claude Code or Codex helper, or an "
             "installed Kiro agent, until Kiro offers a way to turn the copy off",
         )
     return snapshot
@@ -446,7 +446,7 @@ def check_global_home_unchanged(prepared: KiroLaunchHome) -> None:
 
     Called after the header, when Kiro's migrations have run. Refuses
     ``kiro_v3_global_home:changed`` when the ``powers/`` placeholder is no
-    longer the directory MUSELOOP made (its identity, owner, mode or contents), when
+    longer the directory museloop made (its identity, owner, mode or contents), when
     a powers staging entry is in the home, or when either marker's existence
     differs from the stage-A snapshot. The sources are left out on purpose: the
     operator's own Kiro may rewrite them at any time.
@@ -478,7 +478,7 @@ def check_global_home_unchanged(prepared: KiroLaunchHome) -> None:
         raise KiroLaunchRefusal(
             "kiro_v3_global_home:changed",
             "Kiro copied, or tried to copy, your ~/.kiro state into the helper's home when its "
-            "session started. No task was sent, the home is removed on release, and MUSELOOP "
+            "session started. No task was sent, the home is removed on release, and museloop "
             "changed nothing in ~/.kiro",
         )
 
@@ -519,7 +519,7 @@ _IGNORED_CAUSES = {
 def require_kiro_home_honoured(kiro_home: Path) -> None:
     """Refuse ``kiro_home_invalid:ignored`` when Kiro would not use ``kiro_home`` at all.
 
-    Judged on the path MUSELOOP will create, ``realpath(parent)/name``. A link
+    Judged on the path museloop will create, ``realpath(parent)/name``. A link
     someone planted at that path is never followed here: creating the home
     refuses it (``exists``, or an unsafe probe home) without touching it.
     """
@@ -543,13 +543,13 @@ def require_kiro_home_honoured(kiro_home: Path) -> None:
 def kiro_helper_grant(allowed_tools: Sequence[str]) -> list[str]:
     """The bounded grant a helper's agent file renders: the atoms plus ``@museloop-mcp-server``.
 
-    A ``*`` or anything that is not a MUSELOOP atom refuses: this grant is the whole
+    A ``*`` or anything that is not a museloop atom refuses: this grant is the whole
     policy of the launch.
     """
     allowed = set(allowed_tools)
     if any(tool not in TOOL_ATOMS and tool != MUSELOOP_MCP_GRANT for tool in allowed):
         raise KiroLaunchRefusal(
-            "kiro_agent_invalid:tools", "an ephemeral Kiro helper takes MUSELOOP tool atoms only"
+            "kiro_agent_invalid:tools", "an ephemeral Kiro helper takes museloop tool atoms only"
         )
     return sorted(allowed | {MUSELOOP_MCP_GRANT})
 
@@ -559,9 +559,9 @@ def _json_bytes(value: Mapping[str, object]) -> bytes:
 
 
 def _museloop_mcp_entry(terminal_id: str) -> dict[str, object]:
-    """The runtime ``museloop-mcp-server`` entry: an absolute command, this MUSELOOP's address and the child's id."""
+    """The runtime ``museloop-mcp-server`` entry: an absolute command, this museloop's address and the child's id."""
     # A runtime entry, not a persisted one: the home belongs to this launch only,
-    # so the running MUSELOOP's address and home (#1066) go into it.
+    # so the running museloop's address and home (#1066) go into it.
     entry = resolve_mcp_server_config(
         {"command": MUSELOOP_MCP_SERVER, "args": []}, persisted=False, name=MUSELOOP_MCP_SERVER
     )
@@ -603,7 +603,7 @@ def render_helper_agent(
 
     ``tools``, ``excludedTools`` and ``permissions.rules`` come from the render
     core ``museloop install`` uses, ``allowedTools`` is the grant, and the only MCP
-    server is ``museloop-mcp-server`` with this MUSELOOP's address and the terminal id.
+    server is ``museloop-mcp-server`` with this museloop's address and the terminal id.
     ``resources`` is empty and there is no model, hooks, ``toolsSettings``,
     ``toolAliases`` or ``includePowers``: the model goes on the command line.
     """
@@ -641,7 +641,7 @@ def check_helper_files(
     validator against the probed engine's ``schema``: the helper file with
     this launch's grant as its allowlist, the sentinel with the empty one. That
     gives set equality of ``tools``, ``excludedTools``, the rules and the MCP
-    servers with MUSELOOP's render. The helper shape is stricter than an installed
+    servers with museloop's render. The helper shape is stricter than an installed
     file's: ``mcpServers`` is exactly ``museloop-mcp-server`` (an empty set would
     pass the validator), with an absolute command; ``resources`` is empty; and
     there is no ``model``. The sentinel configures no server.
@@ -673,7 +673,7 @@ def check_helper_files(
                 "; ".join(f"{f.refusal}: {f.detail}" for f in findings),
             )
             raise KiroLaunchRefusal(
-                findings[0].refusal, f"the helper's {which} file failed MUSELOOP's v3 validator"
+                findings[0].refusal, f"the helper's {which} file failed museloop's v3 validator"
             )
         data = json.loads(raw)
         servers = data.get("mcpServers")
@@ -702,7 +702,7 @@ def launch_agent_grant(prepared: KiroLaunchHome) -> tuple[list[str], list[str]]:
     """The grant and MCP server names of the per-launch file, read again and hash-checked.
 
     The attestation compares the pane with these, never with the installed
-    agent store: the file must still be the bytes MUSELOOP rendered.
+    agent store: the file must still be the bytes museloop rendered.
     """
     recorded = prepared.hashes().get(f"agents/{prepared.agent}.json")
     try:
@@ -862,12 +862,12 @@ def prepared_launch_home(terminal_id: str) -> Optional[KiroLaunchHome]:
 
 
 def verify_launch_home(prepared: KiroLaunchHome, *, sealed: bool) -> None:
-    """Refuse unless the home is still exactly what MUSELOOP prepared.
+    """Refuse unless the home is still exactly what museloop prepared.
 
     The path is the launch's own, lexically and by realpath; the home is a
     0700 directory owned by this user, not a symlink; ``agents/`` holds exactly
-    the helper file and the sentinel; ``powers/`` is still MUSELOOP's empty
-    placeholder (the same directory, owner and mode 0000); and every sealed MUSELOOP
+    the helper file and the sentinel; ``powers/`` is still museloop's empty
+    placeholder (the same directory, owner and mode 0000); and every sealed museloop
     file is the same inode with the same bytes and mode (0400 once sealed,
     with ``agents/`` at 0500). ``secrets.json``, ``sessions/`` and the rest of
     ``settings/`` are Kiro's and are not checked.
@@ -932,7 +932,7 @@ def verify_launch_home(prepared: KiroLaunchHome, *, sealed: bool) -> None:
 
 
 def seal_launch_home(prepared: KiroLaunchHome) -> None:
-    """Make every sealed MUSELOOP file 0400 and ``agents/`` 0500, through no-follow descriptors.
+    """Make every sealed museloop file 0400 and ``agents/`` 0500, through no-follow descriptors.
 
     A child's ``write`` and ``code`` tools then get EACCES on the agent files,
     and ``agents/`` takes no new entry. A child with ``execute_bash`` can chmod
@@ -960,7 +960,7 @@ def _ensure_probe_file(path: Path, payload: bytes) -> None:
     except FileExistsError:
         info = os.lstat(path)
         if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid():
-            raise OSError("the probe file is not MUSELOOP's") from None
+            raise OSError("the probe file is not museloop's") from None
 
 
 def _ensure_probe_placeholder(path: Path) -> None:
@@ -969,7 +969,7 @@ def _ensure_probe_placeholder(path: Path) -> None:
     except FileExistsError:
         info = os.lstat(path)
         if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid():
-            raise OSError("the probe placeholder is not MUSELOOP's") from None
+            raise OSError("the probe placeholder is not museloop's") from None
         if stat.S_IMODE(info.st_mode) == 0:
             return
         # A placeholder left at 0700 (a crash before the chmod) is sealed again
@@ -986,9 +986,9 @@ def _ensure_probe_placeholder(path: Path) -> None:
 
 
 def ensure_probe_home() -> Path:
-    """The MUSELOOP-owned home the helper's capability probe runs under.
+    """The museloop-owned home the helper's capability probe runs under.
 
-    So that every kiro-cli process MUSELOOP starts for a helper has a MUSELOOP-owned
+    So that every kiro-cli process museloop starts for a helper has a museloop-owned
     absolute home; with the server's ``KIRO_HOME`` unset the probe would
     otherwise run against ``~/.kiro``. It holds the settings seed and the same
     two placeholders as a launch home; the stage-A self-test lists its
@@ -1060,7 +1060,7 @@ def stop_kiro_home_processes(home: Path) -> bool:
 
 
 def _modified(home: Path, names: Sequence[str], recorded: Mapping[str, str]) -> Optional[bool]:
-    """Whether any of these MUSELOOP files changed since preparation; None without a record."""
+    """Whether any of these museloop files changed since preparation; None without a record."""
     if not names or not all(name in recorded for name in names):
         return None
     for name in names:
@@ -1087,7 +1087,7 @@ def _unseal(home: Path) -> bool:
     either is still sealed: the platform cannot refuse a link that way, the
     directory is another user's, or the home cannot be opened. ``rmtree`` would
     then delete the other files before it failed, and the next removal would
-    find MUSELOOP's files gone and record that as tampering, so the caller keeps
+    find museloop's files gone and record that as tampering, so the caller keeps
     the whole home instead.
     """
     try:
@@ -1139,11 +1139,11 @@ def remove_kiro_home(
 ) -> bool:
     """Remove one launch's home once no process can write into it; True when none is left.
 
-    ``recorded`` is the proof that MUSELOOP prepared this home, as the hashes of its
-    MUSELOOP files (from the launch object, or the audit after a restart); an empty
+    ``recorded`` is the proof that museloop prepared this home, as the hashes of its
+    museloop files (from the launch object, or the audit after a restart); an empty
     mapping is proof without hashes. Without proof, an entry at the path is not
-    MUSELOOP's (a refused ``exists``): it is left alone, and True is returned, since
-    there is nothing of MUSELOOP's to retry. The path must be ``<root>/<terminal_id>``
+    museloop's (a refused ``exists``): it is left alone, and True is returned, since
+    there is nothing of museloop's to retry. The path must be ``<root>/<terminal_id>``
     with the root at its realpath, and an owned directory, not a symlink.
 
     Owners are stopped first (``stop_owners``, by default
@@ -1166,7 +1166,7 @@ def remove_kiro_home(
         return False
     if recorded is None:
         logger.warning(
-            "Leaving %s alone: MUSELOOP has no record of preparing a Kiro home for terminal %s",
+            "Leaving %s alone: museloop has no record of preparing a Kiro home for terminal %s",
             home,
             terminal_id,
         )
@@ -1177,7 +1177,7 @@ def remove_kiro_home(
         or info.st_uid != os.geteuid()
         or os.path.realpath(home.parent) != str(home.parent)
     ):
-        logger.warning("Leaving %s alone: it is not a MUSELOOP-owned Kiro home directory", home)
+        logger.warning("Leaving %s alone: it is not a museloop-owned Kiro home directory", home)
         return True
     if not (stop_owners or stop_kiro_home_processes)(home):
         return False

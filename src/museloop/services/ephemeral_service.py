@@ -952,7 +952,7 @@ def create_ephemeral_agent(
                 continue
             except IntegrityError as exc:
                 _cleanup(owned)
-                # MUSELOOP stores this registry in SQLite; only its name primary key is a collision.
+                # museloop stores this registry in SQLite; only its name primary key is a collision.
                 if str(exc.orig) == "UNIQUE constraint failed: ephemeral_agents.name":
                     continue
                 raise
@@ -1302,7 +1302,7 @@ class EphemeralDecisionInputs:
     policy: PolicyBounds
     purpose: str
     description: Optional[str]
-    # #1099: MUSELOOP's options for a provider "auto" spec; None for every other spec.
+    # #1099: museloop's options for a provider "auto" spec; None for every other spec.
     provider_options: Optional[ProviderOptions] = None
     # #1199 (provisional): the tier resolved at create, which a local match never goes below
     # without a size answer, and whether the stored grant has web_fetch, for the advisory
@@ -1990,12 +1990,12 @@ def record_kiro_event(terminal_id: str, event: str, **facts: Any) -> None:
 
 
 def kiro_home_record(terminal_id: str) -> Optional[dict[str, Any]]:
-    """What MUSELOOP recorded when it prepared this terminal's Kiro home, if it did.
+    """What museloop recorded when it prepared this terminal's Kiro home, if it did.
 
     Read from the archive of the name bound to the terminal: the last
     ``kiro_home_prepared`` event for exactly this home, unless a later
     ``kiro_home_removed`` closed it. This is what proves, after a restart, that
-    an entry at the home path is MUSELOOP's to remove. Fail-closed: a missing
+    an entry at the home path is museloop's to remove. Fail-closed: a missing
     archive is no record, but an unreadable one raises, so the caller keeps
     the home and its row for a retry instead of mistaking it for no record.
     """
@@ -2060,7 +2060,7 @@ def _record_kiro_home_removed(
 def remove_kiro_home(terminal_id: str, *, row_proof: bool = False) -> bool:
     """Remove a helper's per-launch Kiro home and record it; False to keep the row for a retry.
 
-    The proof that the home is MUSELOOP's is the prepared home this process holds,
+    The proof that the home is museloop's is the prepared home this process holds,
     else the archive's ``kiro_home_prepared`` event, else ``row_proof`` (a live
     provider or an ephemeral terminal row, which exists only once the home was
     prepared). Without any, an entry at the path is left alone. The release

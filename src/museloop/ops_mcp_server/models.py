@@ -1,4 +1,4 @@
-"""Models for the MUSELOOP operations MCP server."""
+"""Models for the museloop operations MCP server."""
 
 from typing import Any, Dict, List, Optional
 
@@ -50,12 +50,12 @@ class SessionListResult(BaseModel):
     )
     sessions: List["SessionListEntry"] = Field(
         default_factory=list,
-        description="Active MUSELOOP sessions with ownership metadata and statuses",
+        description="Active museloop sessions with ownership metadata and statuses",
     )
 
 
 class SessionListEntry(BaseModel):
-    """A single active MUSELOOP session returned by list_sessions."""
+    """A single active museloop session returned by list_sessions."""
 
     model_config = ConfigDict(extra="allow")
 

@@ -102,7 +102,7 @@ def test_prepare_runtime_isolates_auth_and_generates_private_mcp_plugin(
         "type": "streamable-http",
         "url": "https://mcp.example.test/api",
         "headers": {"Authorization": "Bearer placeholder"},
-        "description": "MUSELOOP-managed MCP server remote-tools",
+        "description": "museloop-managed MCP server remote-tools",
         "timeout": 600_000,
     }
     assert (plugin / "icon.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")

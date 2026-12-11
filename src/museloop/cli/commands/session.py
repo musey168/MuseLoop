@@ -73,7 +73,7 @@ def _format_kept_until(value) -> str:
 
 @click.group()
 def session():
-    """管理 MUSELOOP 会话。
+    """管理 museloop 会话。
 
     需要 museloop-server 正在运行。
 
@@ -88,7 +88,7 @@ def session():
 @session.command("list")
 @click.option("--json", "as_json", is_flag=True, help="以 JSON 输出")
 def list_sessions(as_json):
-    """列出所有活跃的 MUSELOOP 会话。
+    """列出所有活跃的 museloop 会话。
 
     需要 museloop-server 正在运行。
     """

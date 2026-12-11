@@ -1,10 +1,10 @@
 """HerdrBackend — TerminalBackend implementation using the herdr CLI.
 
 Herdr is a Rust-based terminal multiplexer with native agent-awareness.
-This backend maps MUSELOOP operations to herdr CLI commands.
+This backend maps museloop operations to herdr CLI commands.
 
 Design decisions:
-- One herdr session, workspaces per MUSELOOP session (labeled museloop-<name>)
+- One herdr session, workspaces per museloop session (labeled museloop-<name>)
 - terminal_id is the stable identifier; pane_id is resolved before each operation
 - Resolution cache with 5s TTL reduces redundant herdr pane list calls
 - MUSELOOP_TERMINAL_ID and MUSELOOP_SESSION_NAME injected natively via ``--env`` at create
@@ -187,10 +187,10 @@ _PANE_ID_MAP_TTL = 30.0
 class HerdrBackend(TerminalBackend):
     """TerminalBackend implementation using herdr CLI commands.
 
-    Maps MUSELOOP concepts to herdr:
-    - MUSELOOP session → herdr workspace (labeled museloop-<name>)
-    - MUSELOOP terminal/window → herdr tab within workspace
-    - terminal_id → stable identifier stored in MUSELOOP DB
+    Maps museloop concepts to herdr:
+    - museloop session → herdr workspace (labeled museloop-<name>)
+    - museloop terminal/window → herdr tab within workspace
+    - terminal_id → stable identifier stored in museloop DB
     - pane_id → compact ID resolved via herdr pane list before each operation
     """
 
@@ -202,8 +202,8 @@ class HerdrBackend(TerminalBackend):
         Args:
             send_delay_ms: Milliseconds to sleep between send-text and send-keys Enter.
                 Configurable per-provider for bracketed paste timing.
-            herdr_session: Name of the herdr session MUSELOOP operates in.
-                Maps to ``herdr --session <name>``. Defaults to ``"museloop"`` so MUSELOOP
+            herdr_session: Name of the herdr session museloop operates in.
+                Maps to ``herdr --session <name>``. Defaults to ``"museloop"`` so museloop
                 runs isolated from the user's personal herdr session.
             auto_start: Whether to start a missing herdr server. Defaults to true
                 for backwards compatibility; disable when a service manager owns it.
@@ -302,7 +302,7 @@ class HerdrBackend(TerminalBackend):
         Uses _workspace_cache with the same TTL as pane cache.
 
         Args:
-            session_name: MUSELOOP session name (used as workspace label)
+            session_name: museloop session name (used as workspace label)
 
         Returns:
             Workspace ID
@@ -343,7 +343,7 @@ class HerdrBackend(TerminalBackend):
         *,
         extra_labels: Optional[Mapping[str, str]] = None,
     ) -> str:
-        """Create a herdr workspace (= MUSELOOP session) with an initial tab."""
+        """Create a herdr workspace (= museloop session) with an initial tab."""
         import os
 
         working_directory = working_directory or os.getcwd()
@@ -351,7 +351,7 @@ class HerdrBackend(TerminalBackend):
         args = ["workspace", "create", "--label", session_name]
         if working_directory:
             args.extend(["--cwd", working_directory])
-        # Inject MUSELOOP identity + operator-forwarded env natively via --env
+        # Inject museloop identity + operator-forwarded env natively via --env
         # (replaces the former shell ``export`` send-text injection).
         args.extend(self._build_env_args(terminal_id, session_name, extra_env))
 
@@ -373,7 +373,7 @@ class HerdrBackend(TerminalBackend):
         # Parse root pane_id from the create response to seed the pane cache.
         new_pane_id = self._parse_new_pane_id(result.stdout)
 
-        # Label the root tab so it shows the MUSELOOP window name in herdr TUI.
+        # Label the root tab so it shows the museloop window name in herdr TUI.
         if root_tab_id:
             self._run_herdr(["tab", "rename", root_tab_id, window_name], check=False)
 
@@ -467,7 +467,7 @@ class HerdrBackend(TerminalBackend):
         args = ["tab", "create", "--workspace", workspace_id, "--label", window_name]
         if working_directory:
             args.extend(["--cwd", working_directory])
-        # Inject MUSELOOP identity + operator-forwarded env natively via --env
+        # Inject museloop identity + operator-forwarded env natively via --env
         # (replaces the former shell ``export`` send-text injection).
         args.extend(self._build_env_args(terminal_id, session_name, extra_env))
 
@@ -558,7 +558,7 @@ class HerdrBackend(TerminalBackend):
         A pane whose ``terminal_id`` is present but not a string is not an
         identity this code can compare, so the whole snapshot's identity is
         reported as malformed (None) rather than silently read as "no such
-        terminal". Missing/empty ids are ordinary non-MUSELOOP panes and are simply
+        terminal". Missing/empty ids are ordinary non-museloop panes and are simply
         not matches.
         """
         matches: List[Dict[str, object]] = []
@@ -717,7 +717,7 @@ class HerdrBackend(TerminalBackend):
         already covers Claude Code's Ink renderer), so the value is not used here.
         """
         # Resolve pane_id from terminal_id stored in DB metadata
-        # The window_name is used as a lookup key in MUSELOOP's DB → terminal_id mapping
+        # The window_name is used as a lookup key in museloop's DB → terminal_id mapping
         # For herdr, we need the terminal_id. The service layer passes session:window
         # which maps to a terminal in the DB. We'll resolve via the pane list.
         pane_id = self._resolve_pane_id_from_window(session_name, window_name)
@@ -885,10 +885,10 @@ class HerdrBackend(TerminalBackend):
     # --- Attach ---
 
     def attach_session(self, session_name: str) -> None:
-        """Attach the user's terminal to the herdr UI, focused on the MUSELOOP workspace.
+        """Attach the user's terminal to the herdr UI, focused on the museloop workspace.
 
         Strategy:
-        1. Focus the MUSELOOP workspace in the running herdr server (so the UI opens
+        1. Focus the museloop workspace in the running herdr server (so the UI opens
            on the right workspace).
         2. Exec `herdr` to replace the current process with the full herdr TUI.
 
@@ -902,7 +902,7 @@ class HerdrBackend(TerminalBackend):
         # Focus the workspace so herdr opens on it when we attach
         self._run_herdr(["workspace", "focus", workspace_id], check=False)
 
-        # Replace current process with herdr TUI, targeting the MUSELOOP session.
+        # Replace current process with herdr TUI, targeting the museloop session.
         # Equivalent to `tmux attach-session -t <session>`.
         os.execvp("herdr", ["herdr", "--session", self._herdr_session])
 
@@ -938,8 +938,8 @@ class HerdrBackend(TerminalBackend):
 
         The view's keystrokes go through a herdr client, which types into the
         server's focused tab. The scope is the herdr session, because every
-        MUSELOOP session's tabs share that one focus; the target names the tab by
-        its labels, the MUSELOOP session and window names, as the view finds it.
+        museloop session's tabs share that one focus; the target names the tab by
+        its labels, the museloop session and window names, as the view finds it.
         """
         argv = self.prepare_web_attach(session_name, window_name)
         return argv, (f"herdr:{self._herdr_session}", json.dumps([session_name, window_name]))
@@ -1100,7 +1100,7 @@ class HerdrBackend(TerminalBackend):
         return HERDR_AGENT_STATUS_TO_TERMINAL_STATUS.get(agent_status)
 
     def get_pane_id(self, terminal_id: str, session_name: str = "", window_name: str = "") -> str:
-        """Resolve MUSELOOP terminal_id to herdr pane_id.
+        """Resolve museloop terminal_id to herdr pane_id.
 
         Prefers the durable ``_pane_id_map`` (rebuilt from ``api snapshot``).
         Herdr 0.7.x public pane_ids are stable except across a full server
@@ -1113,7 +1113,7 @@ class HerdrBackend(TerminalBackend):
         follow-up once the durable map is proven.
 
         Args:
-            terminal_id: MUSELOOP UUID terminal identifier
+            terminal_id: museloop UUID terminal identifier
             session_name: Optional session name for window-based fallback lookup
             window_name: Optional window name for window-based fallback lookup
 
@@ -1221,7 +1221,7 @@ class HerdrBackend(TerminalBackend):
         Checks for the session socket file. If absent and auto-start is enabled,
         starts the server headlessly and waits up to about 15 seconds for the socket.
         Otherwise, fails immediately so a service-managed herdr is never
-        inherited by MUSELOOP's process tree. When auto-start is enabled but the
+        inherited by museloop's process tree. When auto-start is enabled but the
         socket never appears, logs a warning and lets the first herdr operation
         surface its own error.
         """
@@ -1285,7 +1285,7 @@ class HerdrBackend(TerminalBackend):
 
         Operator-forwarded vars are merged first, filtered with the same policy
         TmuxClient applies to its ``-e`` argv (blocked provider prefixes, the
-        startup-hijack keys from ``utils.forwarded_env``, per-value byte cap). The two MUSELOOP identity vars are assigned LAST so an operator
+        startup-hijack keys from ``utils.forwarded_env``, per-value byte cap). The two museloop identity vars are assigned LAST so an operator
         ``--env MUSELOOP_TERMINAL_ID=...`` cannot override the real terminal identity
         (mirrors TmuxClient, which forces these to win). Native ``--env``
         replaces the former shell ``export`` injection, removing the
@@ -1298,9 +1298,9 @@ class HerdrBackend(TerminalBackend):
         safety-conservative divergence; operator env values on herdr must be
         sanitizer-safe.
 
-        The running MUSELOOP's own address and home (``museloop_server_env``) come first.
+        The running museloop's own address and home (``museloop_server_env``) come first.
         A pane otherwise inherits the herdr server's environment, which belongs
-        to whatever process started that server, not necessarily this MUSELOOP.
+        to whatever process started that server, not necessarily this museloop.
         """
         from museloop.clients.tmux import TmuxClient
         from museloop.utils.mcp_resolution import museloop_server_env
@@ -1309,7 +1309,7 @@ class HerdrBackend(TerminalBackend):
         for key, value in museloop_server_env().items():
             if not _SAFE_ARG_RE.fullmatch(f"{key}={value}"):
                 logger.warning(
-                    "Dropping this MUSELOOP's %s from herdr pane env -- value contains "
+                    "Dropping this museloop's %s from herdr pane env -- value contains "
                     "characters the herdr arg sanitizer rejects",
                     key,
                 )
@@ -1324,7 +1324,7 @@ class HerdrBackend(TerminalBackend):
                 continue
             env[key] = value
 
-        # MUSELOOP identity vars are assigned last so operator-forwarded --env cannot
+        # museloop identity vars are assigned last so operator-forwarded --env cannot
         # override them (mirrors TmuxClient, which forces these to win).
         env["MUSELOOP_TERMINAL_ID"] = terminal_id
         env["MUSELOOP_SESSION_NAME"] = session_name
@@ -1339,7 +1339,7 @@ class HerdrBackend(TerminalBackend):
         """Resolve window_name to its herdr tab_id in the given workspace.
 
         Args:
-            session_name: MUSELOOP session name (used only in error messages)
+            session_name: museloop session name (used only in error messages)
             workspace_id: Herdr workspace ID to search within
             window_name: Tab label to match
 

@@ -5,7 +5,7 @@ This exists as its own module for one reason: it is the discharge of ``SR-2B1-7`
 ``approval-operation``'s to constrain"* — and an obligation that lives inside a request handler is an
 obligation nobody can find or test.
 
-IT IS A PROVENANCE NOTE AND NOT AN IDENTITY CLAIM, and every description of it must say so. MUSELOOP runs
+IT IS A PROVENANCE NOTE AND NOT AN IDENTITY CLAIM, and every description of it must say so. museloop runs
 as the invoking user and nothing here verifies anything; ``approval-gate`` already recorded the bound
 (``SR-2B4-12``: a same-user local control, not a privilege boundary). What this value can honestly
 report is which local account ran the approve command. Documenting it as more than that would be the

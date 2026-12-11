@@ -214,7 +214,7 @@ def _has_cli_flag(help_text: str, flag: str) -> bool:
 
 
 #: Legacy-only: the MCP CLI injection Kimi Code removed. Its presence is the
-#: single decisive legacy marker, because MUSELOOP's legacy path depends on it.
+#: single decisive legacy marker, because museloop's legacy path depends on it.
 LEGACY_CAPABILITY_FLAGS = ("--mcp-config", "--mcp-config-file")
 
 #: Kimi-Code-only markers. All three must be present.
@@ -259,12 +259,12 @@ def _describe_capabilities(observed: Dict[str, bool]) -> str:
 # Launch-scoped environment for the Kimi Code path
 # ---------------------------------------------------------------------------
 
-#: MCP tool-call timeout. Carries MUSELOOP's legacy intent (600 s) unchanged, moved
+#: MCP tool-call timeout. Carries museloop's legacy intent (600 s) unchanged, moved
 #: from a shared ``~/.kimi/config.toml`` mutation to a launch-scoped env binding.
 #: Kimi Code reads this as the global ``[mcp] toolTimeoutMs`` default.
 KIMI_MCP_TOOL_TIMEOUT_MS = 600_000
 
-#: MCP startup timeout. There is no legacy value to preserve (legacy MUSELOOP had no
+#: MCP startup timeout. There is no legacy value to preserve (legacy museloop had no
 #: startup knob), so this is a deliberate new bound: 2x Kimi Code's own 30 s
 #: default, enough for a cold ``museloop-mcp-server`` import, small enough that a
 #: genuinely hung server still fails within a minute instead of pinning init.
@@ -341,15 +341,15 @@ _BOOT_BANNER_RE = re.compile(r"Welcome to Kimi Code|MCP Servers:\s*\d|MCP server
 #:
 #: A worker launched in a folder the operator does not control would otherwise
 #: execute that folder's commands with no human in the loop. That decision
-#: belongs to the operator, not to the provider, so MUSELOOP does **not** grant trust
+#: belongs to the operator, not to the provider, so museloop does **not** grant trust
 #: by default: it refuses to answer the dialog and fails the terminal with an
 #: actionable error. Set ``MUSELOOP_KIMI_CODE_TRUST_WORKSPACE=1`` in the museloop-server
-#: environment to let MUSELOOP answer it.
+#: environment to let museloop answer it.
 #:
-#: Note this is MUSELOOP's own policy knob and is deliberately **not** exported to
+#: Note this is museloop's own policy knob and is deliberately **not** exported to
 #: Kimi — Kimi has no corresponding setting (0.43.1 exposes no ``--trust`` flag).
 #:
-#: This is the *broad* control: it lets MUSELOOP grant trust to any folder a terminal
+#: This is the *broad* control: it lets museloop grant trust to any folder a terminal
 #: is launched in. The narrower, preferred control is to trust one repository in
 #: normal Kimi and let the worker inherit it (A4) — the runtime home snapshots
 #: the real ``KIMI_CODE_HOME`` trust store, so an already-trusted folder never
@@ -1111,7 +1111,7 @@ class KimiCliProvider(BaseProvider):
         return Path("/tmp").resolve() / f"museloop_kimi_{os.getuid()}"
 
     def _managed_scratch_dir(self) -> Path:
-        # Namespace by MUSELOOP home as well as terminal id: separate installations
+        # Namespace by museloop home as well as terminal id: separate installations
         # using the same temp root must not own one another's launch artifacts.
         identity = f"{MUSELOOP_HOME_DIR.absolute()}\0{self.terminal_id}"
         digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()
@@ -1189,7 +1189,7 @@ class KimiCliProvider(BaseProvider):
 
     @staticmethod
     def _managed_runtime_root() -> Path:
-        """Return the only directory containing MUSELOOP-owned Kimi Code homes."""
+        """Return the only directory containing museloop-owned Kimi Code homes."""
 
         return MUSELOOP_HOME_DIR / "providers" / "kimi_code"
 
@@ -1198,7 +1198,7 @@ class KimiCliProvider(BaseProvider):
 
         ``MUSELOOP_HOME_DIR`` is read from the module global on every call rather
         than captured at import, so the path a home is built under is the same
-        path cleanup later validates, including with a relocated/test MUSELOOP home.
+        path cleanup later validates, including with a relocated/test museloop home.
         """
 
         digest = hashlib.sha256(self.terminal_id.encode("utf-8")).hexdigest()
@@ -1214,11 +1214,11 @@ class KimiCliProvider(BaseProvider):
 
         ``cleanup()`` must be usable on a provider recreated after a
         museloop-server restart, where nothing in memory names the runtime home, so
-        the terminal id has to identify MUSELOOP's managed directory on its own. Do
+        the terminal id has to identify museloop's managed directory on its own. Do
         not turn that recovery path into a general recursive-delete primitive:
-        the target must be *exactly* the deterministic child of MUSELOOP's managed
+        the target must be *exactly* the deterministic child of museloop's managed
         Kimi Code root, because ``Path`` equality is lexical and a "somewhere
-        below the root" test would let a crafted path delete outside MUSELOOP state.
+        below the root" test would let a crafted path delete outside museloop state.
         Every managed ancestor must additionally be a real directory rather than
         a symlink that redirects the delete, and any doubt — or an ``OSError``
         while inspecting — returns ``False``.
@@ -1276,7 +1276,7 @@ class KimiCliProvider(BaseProvider):
 
         The launch line quotes the operator's own paths, model names and resolved
         binary, so it is POSIX text that an arbitrary pane shell must not be
-        asked to parse. It is written to a MUSELOOP-owned script and handed to
+        asked to parse. It is written to a museloop-owned script and handed to
         ``/bin/sh``; the pane receives a fixed invocation built only from
         shell-safe characters.
         """
@@ -1285,7 +1285,7 @@ class KimiCliProvider(BaseProvider):
         script = self._write_private_script(
             directory,
             "kimi-launch.sh",
-            "#!/bin/sh\n# MUSELOOP-managed launch line (POSIX). Do not edit.\nexec /bin/sh -c "
+            "#!/bin/sh\n# museloop-managed launch line (POSIX). Do not edit.\nexec /bin/sh -c "
             + shlex.quote(command)
             + "\n",
         )
@@ -1310,7 +1310,7 @@ class KimiCliProvider(BaseProvider):
             f"  resolved binary : {binary}\n"
             f"  detected flags  : {_describe_capabilities(observed)}\n"
             f"  reason          : {reason}\n"
-            "  MUSELOOP requires a build that is either legacy kimi-cli "
+            "  museloop requires a build that is either legacy kimi-cli "
             "(advertises --mcp-config) or Kimi Code "
             "(advertises --auto + --agent-file + --output-format). "
             "Refusing to guess, because the two dialects use incompatible MCP "
@@ -1328,7 +1328,7 @@ class KimiCliProvider(BaseProvider):
         dialect decided at init did not describe the binary that actually ran.
 
         The pane is asked for three things in one command, all redirected into a
-        file the MUSELOOP process reads afterwards (so ``kimi --help`` never floods
+        file the museloop process reads afterwards (so ``kimi --help`` never floods
         the pane):
 
         * ``MUSELOOP_KIMI_BIN`` — ``command -v kimi`` as the launch shell sees it,
@@ -1398,7 +1398,7 @@ class KimiCliProvider(BaseProvider):
                 f"capability probe within {KIMI_PROBE_TIMEOUT_SECONDS:.0f}s.\n"
                 f"  probe file      : {probe_path}\n"
                 f"  bytes written   : {len(text)}\n"
-                "  MUSELOOP resolves the kimi binary inside the launch shell so that the "
+                "  museloop resolves the kimi binary inside the launch shell so that the "
                 "probed and the launched executable are provably the same file; it "
                 "will not fall back to the legacy dialect when that resolution fails."
             )
@@ -1491,8 +1491,8 @@ class KimiCliProvider(BaseProvider):
 
         Kimi Code replaced the legacy YAML agent file (``agent: extend: default``
         + ``system_prompt_path``) with a Markdown file whose body may interpolate
-        ``${base_prompt}``. Emitting ``${base_prompt}`` **before** MUSELOOP's own text
-        is what keeps Kimi's base system prompt intact and appends MUSELOOP's
+        ``${base_prompt}``. Emitting ``${base_prompt}`` **before** museloop's own text
+        is what keeps Kimi's base system prompt intact and appends museloop's
         instructions to it, instead of replacing the whole prompt (the
         #664-class failure).
         """
@@ -1517,9 +1517,9 @@ class KimiCliProvider(BaseProvider):
         profile_tools = profile.tools if profile is not None else None
         native_tools = profile_tools if isinstance(profile_tools, list) else None
 
-        # Preserve the existing MUSELOOP-vocabulary prompt restriction as
+        # Preserve the existing museloop-vocabulary prompt restriction as
         # defense-in-depth.  ``native_tools`` is provider vocabulary while
-        # ``allowedTools`` is MUSELOOP vocabulary; profiles that do not opt into a
+        # ``allowedTools`` is museloop vocabulary; profiles that do not opt into a
         # native list retain today's soft-enforcement behavior unchanged.
         if self._allowed_tools is not None and "*" not in self._allowed_tools:
             from museloop.constants import SECURITY_PROMPT
@@ -1534,7 +1534,7 @@ class KimiCliProvider(BaseProvider):
             return None
 
         name = kimi_agent_name(self.terminal_id)
-        description = json.dumps(f"MUSELOOP launch-scoped agent for terminal {self.terminal_id}"[:200])
+        description = json.dumps(f"museloop launch-scoped agent for terminal {self.terminal_id}"[:200])
         tools_frontmatter = ""
         if native_tools is not None:
             tools_frontmatter = f"tools: {json.dumps(native_tools, ensure_ascii=False)}\n"
@@ -1604,7 +1604,7 @@ class KimiCliProvider(BaseProvider):
 
         Contract (frozen by A1.2/A1.3/A1.4/A1.5/A1.6):
 
-        * **No ``cd``.** The MUSELOOP terminal's own working directory is Kimi's cwd,
+        * **No ``cd``.** The museloop terminal's own working directory is Kimi's cwd,
           which is what restores git-root resolution, repository ``AGENTS.md``
           discovery, project MCP discovery and a stable session namespace. The
           legacy temp-cwd workaround exists to dodge a per-directory lock that
@@ -1624,9 +1624,9 @@ class KimiCliProvider(BaseProvider):
           authorize on it (#1062), so the builder is given the real id.
         * MCP timeouts travel as launch-scoped env bindings, never as a mutation
           of the user's ``config.toml``.
-        * Auto-update is disabled for every MUSELOOP-managed worker, so N workers do
+        * Auto-update is disabled for every museloop-managed worker, so N workers do
           not each poll the CDN and self-install.
-        * ``--auto`` (never ask), not ``--yolo`` (ask when needed): MUSELOOP workers
+        * ``--auto`` (never ask), not ``--yolo`` (ask when needed): museloop workers
           must run unattended.
         """
 
@@ -1655,12 +1655,12 @@ class KimiCliProvider(BaseProvider):
         self._configure_kimi_swarm(profile)
         source_home = self._kimi_source_home or resolve_source_home(None)
 
-        # The runtime home is MUSELOOP-managed state, not scratch: it belongs at the
+        # The runtime home is museloop-managed state, not scratch: it belongs at the
         # terminal's deterministic managed path so cleanup can find it again
         # after a restart (see the managed-location section above). Validating
         # here rather than trusting the derivation keeps the builder parent and
         # the cleanup target provably the same directory, and a refusal is an
-        # error — silently building outside MUSELOOP state would reintroduce the leak.
+        # error — silently building outside museloop state would reintroduce the leak.
         terminal_dir = self._managed_terminal_dir()
         if not self._is_managed_terminal_dir(terminal_dir):
             raise ProviderError(
@@ -1727,7 +1727,7 @@ class KimiCliProvider(BaseProvider):
             os.chmod(agent_path, 0o600)
             command_parts.extend(["--agent-file", agent_path])
 
-        # Deliberately no `cd`: the tmux window already sits in the MUSELOOP project
+        # Deliberately no `cd`: the tmux window already sits in the museloop project
         # cwd, and that is exactly the working directory Kimi Code must keep.
         return shlex.join(command_parts)
 
@@ -1761,7 +1761,7 @@ class KimiCliProvider(BaseProvider):
         * the selection must be readable.
 
         If the selection is already *Trust this folder* it is accepted. Otherwise
-        MUSELOOP navigates deterministically, re-reads the pane, and only then accepts.
+        museloop navigates deterministically, re-reads the pane, and only then accepts.
         Every other outcome — unknown layout, unreadable selection, mismatched
         workspace — fails closed without sending a key.
 
@@ -1793,25 +1793,25 @@ class KimiCliProvider(BaseProvider):
 
         # A3-5 — the security gate. Kimi Code will not run without trust
         # (choosing "Don't trust" exits the process), so the only question is
-        # *who decides*. Answering it here means MUSELOOP starts the launched
+        # *who decides*. Answering it here means museloop starts the launched
         # folder's project MCP servers and loads its project AGENTS.md, so the
         # decision is the operator's, and it must be explicit. Refusing here is
         # loud and actionable rather than silent; it fires only when a dialog is
         # actually on screen, so an already-trusted folder is unaffected.
         if not kimi_trust_opt_in():
             raise ProviderError(
-                "Kimi Code is asking to trust this folder and MUSELOOP will not "
+                "Kimi Code is asking to trust this folder and museloop will not "
                 "answer it. Trusting a folder starts that repository's project "
                 "MCP servers and loads its project AGENTS.md, so the decision "
                 "belongs to you.\n"
                 f"  folder: {dialog.workspace or '<unreadable>'}\n"
                 "  option A (preferred, this one workspace): run `kimi` in that "
                 "folder with your normal KIMI_CODE_HOME and choose "
-                "'Trust this folder'. MUSELOOP inherits the decision, so the prompt "
+                "'Trust this folder'. museloop inherits the decision, so the prompt "
                 "will not come back for it.\n"
                 f"  option B (broader, every workspace): set "
                 f"{KIMI_TRUST_OPT_IN_ENV}=1 in the museloop-server environment and "
-                "restart museloop-server. This lets MUSELOOP grant trust to whatever "
+                "restart museloop-server. This lets museloop grant trust to whatever "
                 "folder a terminal is launched in, including folders you have "
                 "not reviewed."
             )
@@ -1829,7 +1829,7 @@ class KimiCliProvider(BaseProvider):
         if not pane_cwd or not dialog.workspace:
             raise ProviderError(
                 "Kimi Code workspace-trust dialog detected but the target folder "
-                "could not be verified, so MUSELOOP will not answer it.\n"
+                "could not be verified, so museloop will not answer it.\n"
                 f"  dialog workspace: {dialog.workspace!r}\n"
                 f"  pane workspace  : {pane_cwd!r}"
             )
@@ -1922,7 +1922,7 @@ class KimiCliProvider(BaseProvider):
         silently exits when TERM=tmux-256color (the tmux default).
 
         The --yolo flag auto-approves all tool actions, which is required for
-        non-interactive operation in MUSELOOP-managed tmux sessions.
+        non-interactive operation in museloop-managed tmux sessions.
 
         Args:
             binary: Absolute path of the ``kimi`` executable resolved by the
@@ -2289,7 +2289,7 @@ class KimiCliProvider(BaseProvider):
             command = await asyncio.to_thread(self._build_kimi_command, probe.binary)
 
         # The launch line is POSIX text that quotes the operator's own paths,
-        # model names and resolved binary. Hand it to /bin/sh via a MUSELOOP-owned
+        # model names and resolved binary. Hand it to /bin/sh via a museloop-owned
         # script so the pane's shell — which may be fish, zsh, or anything else —
         # never has to parse POSIX quoting it may not share.
         command = await asyncio.to_thread(self._materialize_launch_command, command)
@@ -3687,7 +3687,7 @@ class KimiCliProvider(BaseProvider):
         except OSError as exc:
             logger.warning("Failed to remove Kimi Code runtime home %s: %s", home, exc)
             return False
-        # Best effort: the terminal directory is MUSELOOP-owned and empty once its
+        # Best effort: the terminal directory is museloop-owned and empty once its
         # home is gone, but a concurrent build for the same terminal may still
         # be writing there, so a failed empty ``rmdir`` is not an error.
         try:
@@ -3699,7 +3699,7 @@ class KimiCliProvider(BaseProvider):
     def cleanup(self) -> bool:
         """Clean up Kimi CLI provider resources.
 
-        Returns ``True`` only when nothing MUSELOOP-managed remains on disk for this
+        Returns ``True`` only when nothing museloop-managed remains on disk for this
         terminal.
 
         The managed-home removal is **not** gated on the dialect. Kimi Code

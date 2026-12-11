@@ -1,4 +1,4 @@
-"""Public API for the MUSELOOP plugin system."""
+"""Public API for the museloop plugin system."""
 
 from museloop.plugins.base import MuseloopPlugin, hook
 from museloop.plugins.events import (

@@ -266,7 +266,7 @@ async def test_AC3_on_runs_the_decided_provider_and_shared_state_keeps_the_fallb
         # The handoff paths tear their terminal down; the launch record outlives it.
         assert database.get_terminal_metadata(CHILD)["provider"] == "codex"
     if path == "default":
-        assert run_step_prompt(pr).startswith("[MUSELOOP Handoff]")
+        assert run_step_prompt(pr).startswith("[museloop Handoff]")
         assert "(codex)" not in result["message"] and "(claude_code)" not in result["message"]
     delete_child()
 
@@ -850,7 +850,7 @@ async def test_a_provider_auto_claim_always_gets_the_handoff_banner(pr, banner):
     assert result["success"], result
     assert ran(pr) == ["claude"]
     prompt = run_step_prompt(pr)
-    assert prompt.startswith("[MUSELOOP Handoff]") is banner
+    assert prompt.startswith("[museloop Handoff]") is banner
     assert prompt.endswith("inspect")
     assert ("(claude_code)" in result["message"]) is not banner
 

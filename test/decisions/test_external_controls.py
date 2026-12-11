@@ -286,7 +286,7 @@ class TestTheHaltLiftRuleLivesInTheMutation:
             settings.set_point("model.route", "on")  # no posture: the default
         text = str(refusal.value)
         assert "over MCP" not in text
-        assert "bound MUSELOOP terminal" in text
+        assert "bound museloop terminal" in text
         assert "operator context" in text
         assert "MUSELOOP_TERMINAL_ID" in text
         assert "museloop decisions set <point> <state>" in text

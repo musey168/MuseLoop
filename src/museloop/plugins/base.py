@@ -1,7 +1,7 @@
-"""Plugin base class and hook decorator for MUSELOOP plugins.
+"""Plugin base class and hook decorator for museloop plugins.
 
 This module defines the marker base class plugin authors subclass and the
-decorator used to associate async plugin methods with MUSELOOP event types.
+decorator used to associate async plugin methods with museloop event types.
 """
 
 from typing import Any, Awaitable, Callable, ParamSpec, TypeVar
@@ -14,7 +14,7 @@ _HOOK_EVENT_ATTR = "_museloop_hook_event"
 
 
 class MuseloopPlugin:
-    """Base class for MUSELOOP plugins.
+    """Base class for museloop plugins.
 
     Subclass this and declare hooks with the @hook decorator.
     Register the subclass via the `museloop.plugins` entry point group.
@@ -43,10 +43,10 @@ class MuseloopPlugin:
 
 
 def hook(event_type: str) -> Callable[[AsyncMethodT[P, R]], AsyncMethodT[P, R]]:
-    """Decorator that registers a plugin method as a hook for a MUSELOOP event.
+    """Decorator that registers a plugin method as a hook for a museloop event.
 
     Args:
-        event_type: The MUSELOOP event type to listen for (e.g. "post_send_message").
+        event_type: The museloop event type to listen for (e.g. "post_send_message").
 
     Example:
         @hook("post_send_message")

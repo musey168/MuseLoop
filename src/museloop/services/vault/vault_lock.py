@@ -82,7 +82,7 @@ def _projection_identity(root: str) -> str:
 
 
 def _projection_lock_path(identity: str) -> Path:
-    """Map a projection identity to its MUSELOOP-owned lock file."""
+    """Map a projection identity to its museloop-owned lock file."""
     digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:16]
     return Path(LOCK_DIR) / f"vault-projection-{digest}.lock"
 

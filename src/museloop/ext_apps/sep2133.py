@@ -1,14 +1,14 @@
-"""SEP-2133 capability negotiation for the MUSELOOP MCP App surface.
+"""SEP-2133 capability negotiation for the museloop MCP App surface.
 
 SEP-2133 (Extension Framework) lets a server advertise the MCP App capabilities
 it supports so a host can decide whether to render the ``ui://museloop/*`` resources.
-MUSELOOP's negotiation is intentionally **default-off**: nothing here changes the
+museloop's negotiation is intentionally **default-off**: nothing here changes the
 localhost-only posture unless ``MUSELOOP_MCP_APPS_ENABLED`` is set.
 
 Two complementary surfaces are provided:
 
   ``negotiate_capabilities(client_capabilities)``
-    Pull model — returns the capability set MUSELOOP offers given the client's
+    Pull model — returns the capability set museloop offers given the client's
     capabilities. Returns ``{}`` (a no-op) when disabled.
 
   ``advertise_capability(mcp)``
@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 # The SEP-2133 extension identifier for MCP Apps.
 EXTENSION_ID = "io.modelcontextprotocol/ui"
 
-# The MCP App capabilities MUSELOOP advertises when enabled. ``resources`` signals the
+# The MCP App capabilities museloop advertises when enabled. ``resources`` signals the
 # ``ui://museloop/*`` views; ``tools`` signals the App tool channel; ``ui`` carries the
 # rendering hints the host honours (CSP-sandboxed iframe, no host-side eval).
 _CAPABILITIES: Dict[str, Any] = {
@@ -66,10 +66,10 @@ def _is_enabled() -> bool:
 
 
 def negotiate_capabilities(client_capabilities: Any = None) -> Dict[str, Any]:
-    """Return the MCP App capabilities MUSELOOP offers given the client's capabilities.
+    """Return the MCP App capabilities museloop offers given the client's capabilities.
 
     No-op (returns ``{}``) unless ``MUSELOOP_MCP_APPS_ENABLED`` is set. When enabled,
-    returns MUSELOOP's advertised capability set; the ``client_capabilities`` argument
+    returns museloop's advertised capability set; the ``client_capabilities`` argument
     is accepted for forward compatibility (future intersection logic) but does not
     yet narrow the result.
     """

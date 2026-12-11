@@ -1,15 +1,15 @@
-"""MUSELOOP allowedTools → OpenCode ``permission:`` frontmatter translator.
+"""museloop allowedTools → OpenCode ``permission:`` frontmatter translator.
 
-MUSELOOP owns the permission decision, so the output is always ``allow`` or ``deny``
+museloop owns the permission decision, so the output is always ``allow`` or ``deny``
 for every built-in OpenCode tool. ``ask`` is never emitted — OpenCode's native
-runtime prompt is treated as a provider-internal UX that MUSELOOP's policy replaces.
+runtime prompt is treated as a provider-internal UX that museloop's policy replaces.
 
 Algorithm:
 
-1. Expand MUSELOOP shorthand in the input list: ``*`` means every tool; ``@``-prefixed
+1. Expand museloop shorthand in the input list: ``*`` means every tool; ``@``-prefixed
    selectors (``@builtin``, ``@<mcp>``) name no OpenCode tool and are skipped,
    exactly as ``utils/tool_mapping.py`` skips them for the providers it translates.
-2. Map MUSELOOP categories to OpenCode native tool names; apply hardcoded non-vocabulary
+2. Map museloop categories to OpenCode native tool names; apply hardcoded non-vocabulary
    policy.
 """
 
@@ -33,7 +33,7 @@ ALL_OPENCODE_TOOLS: List[str] = [
     "todowrite",
 ]
 
-# ── MUSELOOP category → OpenCode tools mapping ────────────────────────────────────
+# ── museloop category → OpenCode tools mapping ────────────────────────────────────
 
 _MUSELOOP_CATEGORY_MAP: Dict[str, List[str]] = {
     "execute_bash": ["bash"],
@@ -43,7 +43,7 @@ _MUSELOOP_CATEGORY_MAP: Dict[str, List[str]] = {
     "fs_*": ["read", "edit", "write", "glob", "grep"],
 }
 
-# Tools that MUSELOOP categories can enable (the "MUSELOOP-vocabulary" set).
+# Tools that museloop categories can enable (the "museloop-vocabulary" set).
 _MUSELOOP_VOCABULARY_TOOLS: frozenset = frozenset(
     tool for tools in _MUSELOOP_CATEGORY_MAP.values() for tool in tools
 )
@@ -56,10 +56,10 @@ _HARDCODED_ALLOW: frozenset = frozenset(["todowrite", "skill"])
 
 
 def museloop_tools_to_opencode_permission(allowed_tools: List[str]) -> Dict[str, str]:
-    """Translate a MUSELOOP ``allowedTools`` list to an OpenCode ``permission:`` dict.
+    """Translate a museloop ``allowedTools`` list to an OpenCode ``permission:`` dict.
 
     Args:
-        allowed_tools: MUSELOOP-vocabulary tool list, e.g. ``["@builtin", "execute_bash"]``.
+        allowed_tools: museloop-vocabulary tool list, e.g. ``["@builtin", "execute_bash"]``.
 
     Returns:
         A ``{tool_name: "allow"|"deny"}`` dict covering all 13 OpenCode
@@ -67,7 +67,7 @@ def museloop_tools_to_opencode_permission(allowed_tools: List[str]) -> Dict[str,
         OpenCode tool: ``@builtin`` is the provider-chrome selector that maps to
         nothing in ``utils/tool_mapping.py`` for any provider it translates, and
         ``@<mcp-server>`` entries are handled via ``opencode.json`` agent tool
-        gating.  Only named MUSELOOP categories (``fs_read``, ``execute_bash``, ...)
+        gating.  Only named museloop categories (``fs_read``, ``execute_bash``, ...)
         enable tools, so a ``reviewer`` default of ``["@builtin", "fs_read",
         "fs_list", "@museloop-mcp-server"]`` yields a read-only agent here as it does
         on Claude Code, Copilot and Grok.
@@ -95,7 +95,7 @@ def museloop_tools_to_opencode_permission(allowed_tools: List[str]) -> Dict[str,
     for category in expanded_categories:
         if category in _MUSELOOP_CATEGORY_MAP:
             permitted_tools.update(_MUSELOOP_CATEGORY_MAP[category])
-        # Unknown MUSELOOP categories are silently ignored.
+        # Unknown museloop categories are silently ignored.
 
     result: Dict[str, str] = {}
     for tool in ALL_OPENCODE_TOOLS:
@@ -106,7 +106,7 @@ def museloop_tools_to_opencode_permission(allowed_tools: List[str]) -> Dict[str,
         elif tool in permitted_tools:
             result[tool] = "allow"
         elif tool in _MUSELOOP_VOCABULARY_TOOLS:
-            # MUSELOOP-vocabulary tool that was not permitted → deny.
+            # museloop-vocabulary tool that was not permitted → deny.
             result[tool] = "deny"
         else:
             # A tool was added to ALL_OPENCODE_TOOLS without a policy — fail loudly.

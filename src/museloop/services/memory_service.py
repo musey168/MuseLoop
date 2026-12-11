@@ -1,4 +1,4 @@
-"""Memory service for MUSELOOP memory system (Phase 2 — wiki + SQLite metadata)."""
+"""Memory service for museloop memory system (Phase 2 — wiki + SQLite metadata)."""
 
 import asyncio
 import fcntl
@@ -135,7 +135,7 @@ def _version_header_metadata(preamble: str) -> list[tuple[int, re.Match[str]]]:
 
 
 def _strip_version_preamble(text: str) -> str:
-    """Remove MUSELOOP metadata only from the canonical header, not user-authored introductions."""
+    """Remove museloop metadata only from the canonical header, not user-authored introductions."""
     preamble, separator, entries = text.partition("\n## ")
     if not separator:
         return text
@@ -284,7 +284,7 @@ class MemoryPartialWriteError(RuntimeError):
 class ForgetResult:
     """Content-free outcome of removing native or vault-backed memory state.
 
-    Truthiness means MUSELOOP completed the forgetting operation, not that every
+    Truthiness means museloop completed the forgetting operation, not that every
     file was removed. Callers needing file semantics must inspect ``action``
     and ``path``/``paths``.
     """
@@ -2700,7 +2700,7 @@ class MemoryService:
 
     @staticmethod
     def _strip_generated_see_also(content: str) -> str:
-        """Remove canonical MUSELOOP-rendered See Also lines, preserving authored lines."""
+        """Remove canonical museloop-rendered See Also lines, preserving authored lines."""
         from museloop.services.memory_content_links import see_also_sections
         from museloop.services.wiki_compiler import SEE_ALSO_LINK_RE
 
@@ -4695,7 +4695,7 @@ class MemoryService:
             config = get_vault_config()
         except Exception as exc:
             # Binding is a security boundary: when live configuration cannot be
-            # interpreted, MUSELOOP cannot know whether this scope is vault-owned.
+            # interpreted, museloop cannot know whether this scope is vault-owned.
             # Fail closed instead of exposing a retained native replica.
             logger.warning("vault recall sources unavailable; returning no content: %s", exc)
             return [], [], 4096, None
@@ -5555,7 +5555,7 @@ class MemoryService:
         return self._forget_native_memory(key, scope, scope_id)
 
     def _forget_native_memory(self, key: str, scope: str, scope_id: Optional[str]) -> ForgetResult:
-        """Remove only MUSELOOP-owned native state, without binding resolution."""
+        """Remove only museloop-owned native state, without binding resolution."""
         wiki_path = self.get_wiki_path(scope, scope_id, key)
         if not wiki_path.exists():
             # Drop any stale SQLite row so metadata stays consistent
@@ -5683,7 +5683,7 @@ class MemoryService:
                 operation_traceback = exc.__traceback__
             if operation_error is None:
                 # Vault notes may be user-authored, so deindexing never unlinks them.
-                # Native peers are MUSELOOP-owned and must be removed to avoid leaving an
+                # Native peers are museloop-owned and must be removed to avoid leaving an
                 # invisible same-key copy after a vault-bound forget.
                 try:
                     native = self._forget_native_memory(key, binding.scope, scope_id)
@@ -5778,7 +5778,7 @@ class MemoryService:
     ) -> str:
         """Build an injection block from explicit caller context.
 
-        Distributed MUSELOOP nodes use this entry point because the memory owner
+        Distributed museloop nodes use this entry point because the memory owner
         does not have the worker terminal in its local database. The existing
         terminal-ID method above remains the local compatibility path.
         """

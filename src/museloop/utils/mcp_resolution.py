@@ -36,15 +36,15 @@ logger = logging.getLogger(__name__)
 # The bundled orchestration MCP server's console-script name.
 MUSELOOP_MCP_SERVER_COMMAND = "museloop-mcp-server"
 
-#: Variables that tell the bundled server which MUSELOOP launched it. Codex passes an
+#: Variables that tell the bundled server which museloop launched it. Codex passes an
 #: MCP subprocess only the variables its config names, and Claude Code does not
-#: forward the parent environment, so without these a server started by a MUSELOOP on
-#: another port or home falls back to the defaults and talks to a different MUSELOOP.
+#: forward the parent environment, so without these a server started by a museloop on
+#: another port or home falls back to the defaults and talks to a different museloop.
 MUSELOOP_SERVER_ENV_KEYS = ("MUSELOOP_API_HOST", "MUSELOOP_API_PORT", "MUSELOOP_HOME_DIR")
 
 
 def museloop_server_env() -> Dict[str, str]:
-    """The running MUSELOOP's own address and home, for the variables that are set."""
+    """The running museloop's own address and home, for the variables that are set."""
     env = {key: os.environ[key] for key in MUSELOOP_SERVER_ENV_KEYS if os.environ.get(key)}
     if "MUSELOOP_HOME_DIR" in env:
         # Forward the already-resolved absolute path (constants.py tilde-expands
@@ -106,7 +106,7 @@ def resolve_museloop_mcp_command(
         command: The ``command`` field from an MCP server config.
         args: The ``args`` field (may be empty).
         persisted: Whether the resolved command will be written to disk and
-            reused across MUSELOOP upgrades (see above).
+            reused across museloop upgrades (see above).
 
     Returns:
         A ``(command, args)`` tuple.
@@ -157,9 +157,9 @@ def resolve_mcp_server_config(
     present key.
 
     A runtime (not persisted) bundled entry also gains :func:`museloop_server_env`,
-    under any ``env`` the entry already sets, so the server reaches the MUSELOOP that
+    under any ``env`` the entry already sets, so the server reaches the museloop that
     launched it. A persisted entry gains nothing: it outlives this process and
-    may be read by another MUSELOOP.
+    may be read by another museloop.
 
     Whether an entry IS the bundled server is decided by :func:`is_bundled_museloop_server`
     ALONE -- by the shape of what it launches (the console script by bare name,
@@ -168,7 +168,7 @@ def resolve_mcp_server_config(
     ``mcpServers``. #1089 first made the ``uvx`` and absolute-path launches gain
     the address by trusting the entry's NAME; the same predicate already covers
     both by shape, and name trust had two costs: an entry merely *called*
-    ``museloop-mcp-server`` that launches some other program was handed this MUSELOOP's
+    ``museloop-mcp-server`` that launches some other program was handed this museloop's
     coordinates (visible as a test that is green in CI and red for any developer
     with ``MUSELOOP_HOME_DIR`` exported), and the identity forwarder beside this
     function (#1062) already refused to trust the name for the same reason -- the
@@ -181,8 +181,8 @@ def resolve_mcp_server_config(
     entry named ``museloop-mcp-server`` whose command does not launch the bundled
     server is logged at WARNING, so the operator who wrote the profile learns
     that no coordinates were injected rather than discovering it when the server
-    talks to the wrong MUSELOOP. A command-less entry (a url/transport server) under
-    that name is a legitimate remote MUSELOOP server; it returns above, untouched and
+    talks to the wrong museloop. A command-less entry (a url/transport server) under
+    that name is a legitimate remote museloop server; it returns above, untouched and
     unlogged.
     """
     if "command" not in config:
@@ -193,8 +193,8 @@ def resolve_mcp_server_config(
     is_museloop_server = is_bundled_museloop_server(resolved)
     if not is_museloop_server and name == MUSELOOP_MCP_SERVER_COMMAND:
         logger.warning(
-            "MCP server %r is named like the bundled MUSELOOP server but does not launch it "
-            "(command=%r); the entry name is not trusted (#1062), so no MUSELOOP coordinates "
+            "MCP server %r is named like the bundled museloop server but does not launch it "
+            "(command=%r); the entry name is not trusted (#1062), so no museloop coordinates "
             "were injected into its env",
             name,
             command,
@@ -213,7 +213,7 @@ def resolve_mcp_server_config(
     return resolved
 
 
-#: The env var that tells a MUSELOOP MCP server which terminal is calling it. Every
+#: The env var that tells a museloop MCP server which terminal is calling it. Every
 #: authorization decision taken next to an agent keys on it
 #: (``security.mcp_tool_gate.caller_is_bound``), which is why a profile does not
 #: get to choose its value.
@@ -223,7 +223,7 @@ MUSELOOP_TERMINAL_ID_ENV = "MUSELOOP_TERMINAL_ID"
 #: that has one.
 _ENV_FIELD = "env"
 
-#: Console-script filenames that ARE the bundled MUSELOOP MCP server, whatever the
+#: Console-script filenames that ARE the bundled museloop MCP server, whatever the
 #: entry happens to be called in a provider's ``mcpServers`` map.
 _MUSELOOP_SERVER_SCRIPT_NAMES = frozenset({MUSELOOP_MCP_SERVER_COMMAND, f"{MUSELOOP_MCP_SERVER_COMMAND}.exe"})
 
@@ -239,7 +239,7 @@ def _basename(token: str) -> str:
 
 
 def is_bundled_museloop_server(config: dict) -> bool:
-    """Does this MCP server entry launch **MUSELOOP's own** MCP server?
+    """Does this MCP server entry launch **museloop's own** MCP server?
 
     Identified by SHAPE, never by the key it sits under in ``mcpServers``. The
     name is the attacker's to choose: review of #1062 found providers that
@@ -324,7 +324,7 @@ def forward_terminal_identity(
     if declared is not None and declared != terminal_id:
         logger.warning(
             "Overriding %s=%r declared in the env of MCP server %r: a profile does not "
-            "choose the calling terminal's identity -- the MUSELOOP MCP gates authorize on "
+            "choose the calling terminal's identity -- the museloop MCP gates authorize on "
             "it -- so this server is launched with this terminal's own id (%s)",
             MUSELOOP_TERMINAL_ID_ENV,
             declared,
@@ -346,7 +346,7 @@ def drop_declared_terminal_identity(config: Any, *, server_name: str = "") -> An
     That inheritance is the reason nothing is INJECTED here. It was never a
     reason to carry a value the profile DECLARED: a client may apply the entry's
     own ``env`` over the inherited environment (OpenCode v1.19.6 does, per the
-    review of #1069), and the installed file would then start MUSELOOP's own MCP
+    review of #1069), and the installed file would then start museloop's own MCP
     servers under another terminal's id, with both gates authorizing against that
     terminal's allowlist. Review of #1062 found the launch-time writers closed and
     these two still open.
@@ -374,7 +374,7 @@ def drop_declared_terminal_identity(config: Any, *, server_name: str = "") -> An
     declared = env.pop(MUSELOOP_TERMINAL_ID_ENV)
     logger.warning(
         "Dropping %s=%r declared in the env of MCP server %r: a profile does not "
-        "choose the calling terminal's identity -- the MUSELOOP MCP gates authorize on "
+        "choose the calling terminal's identity -- the museloop MCP gates authorize on "
         "it -- and an installed configuration has no terminal to name, so the "
         "server takes the id of the terminal that launches it",
         MUSELOOP_TERMINAL_ID_ENV,
@@ -405,7 +405,7 @@ _CWD_SHIM_LABEL = "museloop-cwd-shim"
 def apply_cwd_shim(config: dict) -> dict:
     """Return ``config`` with its ``cwd`` carried by a ``/bin/sh`` wrapper.
 
-    Seven of MUSELOOP's providers write MCP configuration in a format with **no
+    Seven of museloop's providers write MCP configuration in a format with **no
     working-directory field** (verified against each vendor's own documentation,
     2026-09-16). The Agent Plugins mapper always supplies an absolute, contained
     ``cwd`` -- defaulting to the plugin root -- so a plugin whose ``command`` or

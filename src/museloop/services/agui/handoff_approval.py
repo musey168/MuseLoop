@@ -258,7 +258,7 @@ class TerminalServiceAnswerDelivery:
     """Production ``AnswerDelivery`` backed by ``terminal_service``.
 
     Delivers a resolved approval decision to the waiting CLI by driving the same
-    tmux input path the rest of MUSELOOP uses. ``terminal_service`` is imported lazily
+    tmux input path the rest of museloop uses. ``terminal_service`` is imported lazily
     (mirroring ``approval_bridge``) so the metadata-only ``services/agui`` package
     keeps its import graph free of the heavy terminal layer at module load.
 
@@ -447,7 +447,7 @@ class AgentHandoffWithApproval(AguiConstruct):
         concurrent resumes of the same interrupt join the one in-flight task.
         The sync methods ``on_provider_waiting()`` and ``expire()`` mutate the
         same shared registries WITHOUT the lock; this is safe ONLY when every
-        caller runs on the one asyncio event loop (the MUSELOOP server model),
+        caller runs on the one asyncio event loop (the museloop server model),
         because control yields only at ``await`` points. Do NOT call these
         methods from a separate OS thread or a second event loop.
     """

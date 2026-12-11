@@ -1,6 +1,6 @@
 """W3C trace-context propagation helpers.
 
-Used to round-trip the active span context through MUSELOOP surfaces that cross a
+Used to round-trip the active span context through museloop surfaces that cross a
 process or queue boundary (the inbox column, plugin events, future A2A calls).
 
 The functions are no-ops when telemetry is disabled — ``inject_traceparent``

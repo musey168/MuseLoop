@@ -39,7 +39,7 @@ from museloop.agent_plugins.validation import validate_plugin
 UNTRUSTED_CONTENT_WARNING = (
     "安装智能体插件会运行来自该来源的不可信代码和内容："
     "它的技能会变成注入到你的智能体提示词里的指令。"
-    "MUSELOOP 对智能体插件没有信任模型、签名和来源校验 —— "
+    "museloop 对智能体插件没有信任模型、签名和来源校验 —— "
     "Agent Plugins 规范把这三项都留待以后再定。"
 )
 
@@ -58,7 +58,7 @@ def _looks_like_git(location: str) -> bool:
     包括给本来有歧义的名字加 ``./`` 前缀。区分它们不需要探测文件系统，而一个字面名为
     ``github.com`` 的目录仍按本地处理。
 
-    ``git+`` 位置在这里算作 git 形状，即使 MUSELOOP 会拒绝它。答「不是」比拒绝更糟：来源会落到
+    ``git+`` 位置在这里算作 git 形状，即使 museloop 会拒绝它。答「不是」比拒绝更糟：来源会落到
     路径解析器，操作者被告知他们的 ``git+file://...`` URL 是一个不存在的目录。
     ``_make_source`` 改为拒绝它，并在消息里点明可用的形式。
     """
@@ -129,7 +129,7 @@ def _echo_affected(affected: List[AffectedSession]) -> None:
 def agent_plugin() -> None:
     """管理智能体插件（Agent Plugins 1.0.0）。
 
-    不要和 MUSELOOP 的事件插件系统混淆（见 docs/plugins.md），后者响应 MUSELOOP 的生命周期事件，
+    不要和 museloop 的事件插件系统混淆（见 docs/plugins.md），后者响应 museloop 的生命周期事件，
     另行管理。
 
     在毕业（#1244）之前，它不出现在 ``museloop --help`` 里，并且除非设置了
@@ -197,7 +197,7 @@ def list_command(as_json: bool) -> None:
     """列出已安装的智能体插件。"""
     try:
         store = InstalledPluginStore()
-        # 列清单也是 MUSELOOP 在库被带外改动后做整理的时候。它从不抛异常，所以不会让命令失败。
+        # 列清单也是 museloop 在库被带外改动后做整理的时候。它从不抛异常，所以不会让命令失败。
         sweep = sweep_dangling_projections(store)
         records = store.list_installed()
     except Exception as exc:

@@ -73,7 +73,7 @@ def build_auto_forward_message(
     worker_id: str, profile: Optional[str], reason: EdgeReason, last_response: Optional[str]
 ) -> str:
     return (
-        f"[MUSELOOP auto-forward] Worker {worker_id} (profile {profile or 'unknown'}) "
+        f"[museloop auto-forward] Worker {worker_id} (profile {profile or 'unknown'}) "
         "went idle without calling send_message.\n"
         f"Reason: {_REASON_TEXT[reason]}\n"
         "Below is its last response, read from the terminal. It may be partial "
@@ -89,7 +89,7 @@ def build_pickup_timeout_message(
     worker_id: str, profile: Optional[str], waited_seconds: float, last_response: Optional[str]
 ) -> str:
     return (
-        f"[MUSELOOP auto-forward] Worker {worker_id} (profile {profile or 'unknown'}) "
+        f"[museloop auto-forward] Worker {worker_id} (profile {profile or 'unknown'}) "
         "showed no sign of work on the last message delivered to it.\n"
         f"Reason: no work was seen {int(waited_seconds)}s after delivery. The message may not "
         "have been picked up (its paste or Enter can be lost), or the worker may have "
@@ -125,7 +125,7 @@ def build_worker_ended_message(
         else ""
     )
     return (
-        f"[MUSELOOP worker ended] Worker {worker_id} (profile {profile or 'unknown'}) {how} "
+        f"[museloop worker ended] Worker {worker_id} (profile {profile or 'unknown'}) {how} "
         "before sending you a result.\n"
         f"{still_running}"
         "Below is its last response if it could be read.\n"
@@ -153,7 +153,7 @@ def build_delivery_failed_message(
     else:
         outcome = f"未投递成功：{reason}。"
     return (
-        f"[MUSELOOP 投递失败] {message}，接收方为工作方 {worker_id}"
+        f"[museloop 投递失败] {message}，接收方为工作方 {worker_id}"
         f"（配置档 {profile or '未知'}）。{outcome}"
         "再次发送之前，请检查工作方的终端。"
     )
@@ -170,17 +170,17 @@ def build_message_not_delivered_message(
     if receiver_gone:
         arrived = " 其中一部分或全部可能在它结束前已经到达。" if uncertain else ""
         return (
-            f"[MUSELOOP 投递失败] 您的消息 {message_id} 未投递到终端 {receiver_id}："
+            f"[museloop 投递失败] 您的消息 {message_id} 未投递到终端 {receiver_id}："
             f"{reason}。终端 {receiver_id} 已不存在。{arrived}"
         )
     if uncertain:
         return (
-            f"[MUSELOOP 投递失败] 您的消息 {message_id} 可能未投递到终端 {receiver_id}："
+            f"[museloop 投递失败] 您的消息 {message_id} 可能未投递到终端 {receiver_id}："
             f"{reason}。其中一部分或全部可能已经到达。"
             "重新发送之前，请先检查接收方的终端。"
         )
     return (
-        f"[MUSELOOP 投递失败] 您的消息 {message_id} 未投递到终端 {receiver_id}："
+        f"[museloop 投递失败] 您的消息 {message_id} 未投递到终端 {receiver_id}："
         f"{reason}。终端里没有输入任何内容，您准备好后可以重新发送。"
     )
 
@@ -201,7 +201,7 @@ def build_reply_lost_message(
         else f"回复无法投递（{reason}），且该工作方已经结束。"
     )
     return (
-        f"[MUSELOOP 投递失败] 工作方 {worker_id} 已回复，但{outcome}"
+        f"[museloop 投递失败] 工作方 {worker_id} 已回复，但{outcome}"
         "它的回复（来自已保存的消息）：\n"
         "---\n"
         f"{reply if reply else _UNREADABLE}"
@@ -210,7 +210,7 @@ def build_reply_lost_message(
 
 def build_task_not_delivered_message(worker_id: str, profile: Optional[str]) -> str:
     return (
-        f"[MUSELOOP 投递失败] museloop-server 在工作方 {worker_id}"
+        f"[museloop 投递失败] museloop-server 在工作方 {worker_id}"
         f"（配置档 {profile or '未知'}）的任务投递完成之前重启了。"
         "请检查工作方的终端，它可能从未收到该任务。"
     )
@@ -403,7 +403,7 @@ def _close_and_notify(edge: DelegationEdge, state: EdgeState, sender_id: str, te
     same edge, and only the one that closes it may send. The message is
     queued in the same commit as the close (see
     ``close_delegation_edge_with_message``). Everything sent here is a notice
-    MUSELOOP wrote, so it is marked as one.
+    museloop wrote, so it is marked as one.
     """
     return close_delegation_edge_with_message(
         edge.id, state, sender_id, edge.caller_id, text, is_system_notice=True
@@ -597,7 +597,7 @@ def handle_delivery_failed(
     OPEN, they are never swept, hold the caller's own forward back as nested
     work, and stop a follow-up from opening a fresh edge. Each edge is closed
     as worker_ended in the same commit that queues the caller's
-    ``[MUSELOOP delivery failed]`` notice, so the caller hears back, as it would
+    ``[museloop delivery failed]`` notice, so the caller hears back, as it would
     for a worker that ended. The notice names the message that opened the
     edge and, when ``uncertain``, says its text may have arrived.
     """
@@ -640,10 +640,10 @@ def handle_messages_failed(
     (``handle_delivery_failed``); a reply a message carried is no longer in
     flight, so its caller waits on the worker again (D7), and is told with the
     stored reply only when the worker has ended; and any other sender gets
-    ``[MUSELOOP delivery failed]`` (D6). A failed MUSELOOP notice never causes another
+    ``[museloop delivery failed]`` (D6). A failed museloop notice never causes another
     notice, so two terminals cannot trade failure notices. A notice is told
-    apart by the mark MUSELOOP sets on its row, not by its text: a peer message that
-    starts with ``[MUSELOOP `` is still reported to its sender.
+    apart by the mark museloop sets on its row, not by its text: a peer message that
+    starts with ``[museloop `` is still reported to its sender.
 
     Args:
         receiver_id: The terminal the messages were for.
@@ -778,7 +778,7 @@ def handle_task_never_delivered(worker_id: str) -> int:
 
     For the restart recovery: the task was accepted but museloop-server restarted
     before it was delivered, so its edges would never be armed. Each caller is
-    sent a ``[MUSELOOP delivery failed]`` notice, queued in the commit that closes
+    sent a ``[museloop delivery failed]`` notice, queued in the commit that closes
     its edge. The notice is not delivered here: this runs at startup, before
     the plugin registry and the status consumers exist, so the inbox
     reconciliation sweep delivers it, with the registry, once it is due.

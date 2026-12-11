@@ -1,6 +1,6 @@
 """Codex CLI memory-injection plugin (built-in).
 
-On ``post_create_terminal`` for a ``codex`` provider, writes the MUSELOOP memory
+On ``post_create_terminal`` for a ``codex`` provider, writes the museloop memory
 context block into ``<cwd>/AGENTS.md``, replacing any prior block delimited by
 the museloop-memory markers. Codex CLI reads ``AGENTS.md`` from the working
 directory as project instructions, so the injected block is picked up
@@ -127,7 +127,7 @@ def get_terminal_metadata(terminal_id: str):
 
 
 class CodexMemoryPlugin(MuseloopPlugin):
-    """Inject MUSELOOP memory into the per-project AGENTS.md on terminal creation."""
+    """Inject museloop memory into the per-project AGENTS.md on terminal creation."""
 
     async def setup(self) -> None:
         """Nothing to configure; plugin is stateless."""
@@ -238,7 +238,7 @@ class CodexMemoryPlugin(MuseloopPlugin):
             )
 
     async def _remove_project_file_memory(self, working_directory: str) -> None:
-        """Remove MUSELOOP's old block without fetching memory or changing user text."""
+        """Remove museloop's old block without fetching memory or changing user text."""
         try:
             target = self._validated_target_path(working_directory)
             await asyncio.to_thread(self._remove_existing_block, target)
@@ -354,7 +354,7 @@ class CodexMemoryPlugin(MuseloopPlugin):
 
     @staticmethod
     def _strip_existing_block_for_cleanup(content: str) -> str:
-        """Remove managed blocks while restoring MUSELOOP's single separator."""
+        """Remove managed blocks while restoring museloop's single separator."""
         while True:
             begin = content.find(BEGIN_MARKER)
             if begin == -1:

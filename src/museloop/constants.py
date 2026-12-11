@@ -1,9 +1,9 @@
 """Constants for museloop application.
 
-This module defines all configuration constants used throughout the MUSELOOP application,
+This module defines all configuration constants used throughout the museloop application,
 including directory paths, server settings, and provider configurations.
 
-The MUSELOOP application orchestrates multiple CLI-based AI agents (Kiro CLI, Claude Code,
+The museloop application orchestrates multiple CLI-based AI agents (Kiro CLI, Claude Code,
 Codex, Kimi CLI, Q CLI) through tmux sessions, providing a unified interface
 for agent management.
 """
@@ -50,7 +50,7 @@ def _env_positive_float(name: str, default: float) -> float:
 # =============================================================================
 # Session Configuration
 # =============================================================================
-# All MUSELOOP-managed tmux sessions are prefixed to distinguish them from user sessions
+# All museloop-managed tmux sessions are prefixed to distinguish them from user sessions
 SESSION_PREFIX = "museloop-"
 
 # =============================================================================
@@ -79,10 +79,10 @@ TMUX_HISTORY_LINES = 200
 # same question, so one constant keeps them equal (#735).
 TURN_START_CONFIRM_SECONDS = 8.0
 
-# Scrollback floor MUSELOOP raises the operator's shared tmux server's global
+# Scrollback floor museloop raises the operator's shared tmux server's global
 # ``history-limit`` to before it creates a pane.
 #
-# MUSELOOP does not run its own tmux server -- it shares the operator's default one
+# museloop does not run its own tmux server -- it shares the operator's default one
 # (see ``TmuxClient.__init__``) -- so this is a FLOOR: a global already at or
 # above it is left alone; a lower one (tmux's 2000 default, or an operator's own
 # lower setting) is raised (see ``TmuxClient._set_server_history_limit``). The
@@ -110,7 +110,7 @@ TMUX_HISTORY_LIMIT = _env_int("MUSELOOP_TMUX_HISTORY_LIMIT", 50000)
 # ``HerdrBackend.max_history_lines`` reports this so ``get_output`` clips its
 # escalation ladder and overflow threshold to a depth the backend can actually
 # serve; a rung above it returns the same 1000 lines as the rung below (#728).
-# Not operator-tunable: it is herdr's number, not MUSELOOP's.
+# Not operator-tunable: it is herdr's number, not museloop's.
 HERDR_PANE_READ_MAX_LINES = 1000
 
 # Most history lines HerdrAppBackend asks herdr-core's terminal.read for.
@@ -140,7 +140,7 @@ BRACKETED_PASTE_INCOMPATIBLE_SHELLS = frozenset(
 # =============================================================================
 # Application Directory Structure
 # =============================================================================
-# Base directory for all MUSELOOP data. Defaults to ``~/.museloop``,
+# Base directory for all museloop data. Defaults to ``~/.museloop``,
 # overridable via the ``MUSELOOP_HOME_DIR`` env var (read at import, mirroring the
 # ``MUSELOOP_AGENTS_DIR`` / ``MUSELOOP_GRAPH_EXPORT_ROOT`` convention). Every path below
 # derives from it, so one override relocates the whole tree. The default lives
@@ -185,7 +185,7 @@ FIFO_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
 # targets it serializes (AGENTS.md / .claude/CLAUDE.md / dev.agent.md) live in
 # the USER's working tree, so a lock file placed beside each target would leave
 # permanent untracked ``*.lock`` files polluting the user's repo. Keeping the
-# lock files here — under MUSELOOP's own home dir, keyed by a hash of the target's
+# lock files here — under museloop's own home dir, keyed by a hash of the target's
 # resolved absolute path — means every process (CLI and museloop-server) that locks
 # the same target agrees on the same lock file while the user's tree gains ZERO
 # new files. Created lazily (0o700) on first use by the lock helper.
@@ -292,7 +292,7 @@ PIPE_LIVENESS_MAX_PROBE_FAILURES = _env_int("MUSELOOP_PIPE_LIVENESS_MAX_PROBE_FA
 # unaffected. Set MUSELOOP_PYTE_STATUS=false to fall back to the raw-stream path.
 MUSELOOP_PYTE_STATUS = os.environ.get("MUSELOOP_PYTE_STATUS", "true").lower() == "true"
 
-# pyte screen geometry. MUSELOOP's tmux client creates panes at 220x50, but when a
+# pyte screen geometry. museloop's tmux client creates panes at 220x50, but when a
 # user ATTACHES a terminal larger than that, tmux resizes the panes to the
 # client size and the agent's TUI redraws to fill it. The pyte composite must be
 # at least as large as any attached terminal, or the bottom-anchored input box
@@ -423,7 +423,7 @@ INBOX_IMMEDIATE_DELIVERY_WAIT = 5.0
 # How long the POST waits when the client sets ``wait_for_outcome``: for the
 # outcome of its own message's immediate delivery attempt, so the sender can
 # learn of a failure (reply-delivery-failure D5). Only a client whose HTTP
-# timeout is longer than this may ask: the MUSELOOP MCP clients send it with
+# timeout is longer than this may ask: the museloop MCP clients send it with
 # _inbox_post_timeout (utils/orchestration.py), which is this plus 10 s and
 # must stay below the shortest agent-CLI MCP tool-call limit measured (60 s,
 # Codex's default). 45 s keeps it at 55 s. A slower attempt (herdr-app can
@@ -453,7 +453,7 @@ AGENT_CONTEXT_DIR = MUSELOOP_HOME_DIR / "agent-context"
 # Local agent store for custom agent profiles
 LOCAL_AGENT_STORE_DIR = MUSELOOP_HOME_DIR / "agent-store"
 
-# Local skill store for installed MUSELOOP skills
+# Local skill store for installed museloop skills
 SKILLS_DIR = MUSELOOP_HOME_DIR / "skills"
 
 # =============================================================================
@@ -461,7 +461,7 @@ SKILLS_DIR = MUSELOOP_HOME_DIR / "skills"
 # under ``plugins/``; see docs/agent-plugins.md vs docs/plugins.md)
 # =============================================================================
 # Installed Agent Plugins. Each child directory is one plugin's PLUGIN_ROOT and
-# holds the exact package bytes, which MUSELOOP never mutates. MUSELOOP-owned install
+# holds the exact package bytes, which museloop never mutates. museloop-owned install
 # records live in the dot-prefixed ``.state/`` sibling so they can never be
 # mistaken for a plugin root.
 AGENT_PLUGINS_DIR = MUSELOOP_HOME_DIR / "agent-plugins"
@@ -495,13 +495,13 @@ def graph_export_root() -> Path:
     return Path(os.environ.get("MUSELOOP_GRAPH_EXPORT_ROOT", str(GRAPH_EXPORT_ROOT_DEFAULT)))
 
 
-# OpenTelemetry service.name for MUSELOOP's spans/metrics.
+# OpenTelemetry service.name for museloop's spans/metrics.
 OTEL_SERVICE_NAME = "museloop"
 
 # Provider-specific agent directories
 KIRO_AGENTS_DIR = Path(os.environ.get("MUSELOOP_AGENTS_DIR", str(Path.home() / ".kiro" / "agents")))
 COPILOT_AGENTS_DIR = Path.home() / ".copilot" / "agents"  # Copilot custom agents
-OPENCODE_CONFIG_DIR = Path.home() / ".aws" / "opencode"  # OpenCode MUSELOOP-managed config root
+OPENCODE_CONFIG_DIR = Path.home() / ".aws" / "opencode"  # OpenCode museloop-managed config root
 OPENCODE_AGENTS_DIR = OPENCODE_CONFIG_DIR / "agents"  # OpenCode agent .md files
 OPENCODE_CONFIG_FILE = OPENCODE_CONFIG_DIR / "opencode.json"  # OpenCode MCP + tool gating config
 
@@ -515,7 +515,7 @@ DATABASE_URL = f"sqlite:///{DATABASE_FILE}"
 # =============================================================================
 # Server Configuration
 # =============================================================================
-# FastAPI server settings for the MUSELOOP API
+# FastAPI server settings for the museloop API
 SERVER_HOST = os.environ.get("MUSELOOP_API_HOST", "127.0.0.1")
 SERVER_PORT = int(os.environ.get("MUSELOOP_API_PORT", "9889"))
 SERVER_VERSION = "0.1.0"
@@ -523,7 +523,7 @@ SERVER_VERSION = "0.1.0"
 
 API_BASE_URL = f"http://{SERVER_HOST}:{SERVER_PORT}"
 
-# Default timeout (seconds) for HTTP calls to the MUSELOOP API server.
+# Default timeout (seconds) for HTTP calls to the museloop API server.
 MCP_REQUEST_TIMEOUT = 30
 
 # Cross-node placement + callback routing (one-agent-per-pod topology).
@@ -562,7 +562,7 @@ ELASTIC_BROKER_TOKEN_HEADER = "X-MUSELOOP-Broker-Token"
 
 # A short operator-chosen name for this server, e.g. "Cluster Mode". GET /health
 # reports it as ``instance_label`` and the web UI shows it beside the title and in
-# the browser tab. It is how a person with two MUSELOOP web UIs open (a local server and
+# the browser tab. It is how a person with two museloop web UIs open (a local server and
 # a cluster supervisor, which are the same build) tells them apart. Display only:
 # nothing branches on it. Unset or blank means no label. /health is open in
 # every auth mode, so the label is readable without a token: never a secret.
@@ -638,7 +638,7 @@ def add_local_cors_origins(host: str, port: int) -> None:
 
 
 # Allowed Host headers for DNS rebinding protection (CVE mitigation).
-# Defaults: localhost-only, matching MUSELOOP's local-only service design.
+# Defaults: localhost-only, matching museloop's local-only service design.
 # Validated by TrustedHostMiddleware to prevent DNS rebinding attacks.
 # Operators fronting museloop-server with a reverse proxy or running it inside a
 # container can extend the list via ``MUSELOOP_ALLOWED_HOSTS`` (comma-separated).
@@ -764,7 +764,7 @@ def is_ws_origin_allowed(
       This is the request the browser makes when the viewer is served by
       museloop-server itself, and it is exactly what a cross-site attacker CANNOT
       forge — script-set ``Host`` is forbidden and the real ``Host`` is the
-      MUSELOOP server the socket is opened to, not the attacker's page. Matching on
+      museloop server the socket is opened to, not the attacker's page. Matching on
       the live ``Host`` is what lets the imported-app deployment
       (``uvicorn ...:app``, which never runs ``add_local_cors_origins``) and
       dynamic reverse-proxy / Codespaces hostnames work without pre-registering
@@ -828,7 +828,7 @@ def is_http_origin_allowed(
     * **Same-origin**: the ``Origin`` authority equals the request ``Host``.
       This is the request the bundled Web UI makes when served by museloop-server
       itself, and it is exactly what a cross-site attacker CANNOT forge —
-      script-set ``Host`` is forbidden and the real ``Host`` is the MUSELOOP server
+      script-set ``Host`` is forbidden and the real ``Host`` is the museloop server
       the request was made to, not the attacker's page. Matching on the live
       ``Host`` lets the imported-app deployment and dynamic reverse-proxy /
       Codespaces hostnames work without pre-registering every origin.
@@ -901,7 +901,7 @@ MEMORY_SCOPE_BUDGET_CHARS = 1000
 MEMORY_ARCHIVE_DEFAULT_FORMAT = "okf"
 
 # RESERVED — intentionally unreferenced today. These belong to the future
-# MUSELOOP-native tar.gz archive backend (parked branch
+# museloop-native tar.gz archive backend (parked branch
 # ``docs/memory-import-export``, #345 follow-up): tar-input hardening caps
 # per its threat model — total decompressed size, per-member size, and
 # gzip expansion ratio. The first PR accepts directories only, so nothing
@@ -917,7 +917,7 @@ MEMORY_ARCHIVE_MAX_GZIP_RATIO = 100  # reject > 100x expansion
 # =============================================================================
 # Built-in role defaults. A role is a named bundle of allowedTools.
 # Users can define custom roles in settings.json under "roles".
-# MUSELOOP vocabulary: execute_bash, fs_read, fs_write, fs_list, fs_*, web_fetch,
+# museloop vocabulary: execute_bash, fs_read, fs_write, fs_list, fs_*, web_fetch,
 # @builtin, @museloop-mcp-server, discovery.
 # web_fetch is granted only to developer: supervisor/reviewer/workflow_scout
 # are intentionally kept off the network (no WebFetch/WebSearch), shrinking
@@ -1116,12 +1116,12 @@ HANDOFF_RESULTS_ROUTE = "/handoff-results/{job_id}"
 # ``workflow_index`` SQLite table is a derived, droppable projection (B2-BR-2).
 WORKFLOW_SPEC_DIR = MUSELOOP_HOME_DIR / "workflows"
 
-# The YAML workflow format this MUSELOOP reads and writes, as a spec's top-level ``version:``.
+# The YAML workflow format this museloop reads and writes, as a spec's top-level ``version:``.
 # A spec with no ``version`` is format 1. A file in an older format validates as
 # ``upgrade_required`` and is refused at run start until it is upgraded; a run snapshot
 # in an older format is upgraded in memory, so a run journaled before the upgrade still
 # resumes. A newer format is refused. Raise this by one, and add one step to
-# ``models.workflow.UPGRADES``, whenever an older MUSELOOP would run a new spec differently.
+# ``models.workflow.UPGRADES``, whenever an older museloop would run a new spec differently.
 WORKFLOW_FORMAT_VERSION = 2
 
 # Soft cap on the in-memory structured-return store (Bolt 2, N4, ADR-4 / Q1=A).
@@ -1197,7 +1197,7 @@ WORKFLOW_POLL_INTERVAL_SECONDS = 1.0
 WORKFLOW_MAX_CONCURRENT_BACKGROUND_DRIVES = 12
 
 # Script-linter rule inputs (Bolt 2, U1/C2, FR-1.3 / U1-BR-8). Import prefixes
-# whose first dotted segment marks a MUSELOOP-internal import — scripts reach MUSELOOP
+# whose first dotted segment marks a museloop-internal import — scripts reach museloop
 # over HTTP only (C-1). The ``museloop_workflow`` shim (U6, ADR-6) is the sanctioned
 # import surface and is deliberately ABSENT from this set (U1-BR-3). Frozensets:
 # the prohibition list cannot drift within a process lifetime; extending it is a

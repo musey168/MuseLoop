@@ -1,4 +1,4 @@
-"""Find and stop the processes that own a MUSELOOP-managed private CLI home.
+"""Find and stop the processes that own a museloop-managed private CLI home.
 
 A provider that gives each terminal its own home directory (Grok's
 ``GROK_HOME``, Kiro's per-launch ``KIRO_HOME``) can only delete that directory
@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 # One inspection: a verified owner, ``False`` (not an owner), or ``None`` (uncertain).
 Inspection = psutil.Process | Literal[False] | None
 
-# The terminal id MUSELOOP gives every window's environment.
+# The terminal id museloop gives every window's environment.
 TERMINAL_ID_ENV = "MUSELOOP_TERMINAL_ID"
 
 

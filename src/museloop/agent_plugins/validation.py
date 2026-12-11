@@ -24,7 +24,7 @@ all live in ``mcp_mapping``, and delivery into agent profiles lives in
 *total function over a directory* with no notion of where the result goes.
 
 (Increment 1 stopped at detection: it recorded ``mcp_present=True`` with an "MCP
-not supported in this MUSELOOP version" finding and read nothing, which is what §11.3
+not supported in this museloop version" finding and read nothing, which is what §11.3
 rule 1 and §7.2.2 rule 4 prescribe for an unsupported component type. Increment 2
 replaced that finding with real mapping. Whichever increment, **an unusable
 ``mcp.json`` never affects the plugin's skills** — §7.2.2.2, §10.1.)
@@ -68,7 +68,7 @@ _SCHEMA_SUBPATH = ("agent_plugins", "1.0.0")
 PLUGIN_SCHEMA_FILENAME = "plugin.schema.json"
 MCP_SCHEMA_FILENAME = "mcp.schema.json"
 
-# Fixed component locations (§6.1). MUSELOOP looks *only* here — never by search.
+# Fixed component locations (§6.1). museloop looks *only* here — never by search.
 _SKILLS_DIRNAME = "skills"
 _MCP_FILENAME = "mcp.json"
 _MANIFEST_FILENAME = "plugin.json"
@@ -77,11 +77,11 @@ _MANIFEST_FILENAME = "plugin.json"
 class SchemaUnavailableError(RuntimeError):
     """Raised when a vendored schema cannot be read or parsed.
 
-    This is **MUSELOOP's** defect — a truncated wheel, a bad vendoring run, a file
+    This is **museloop's** defect — a truncated wheel, a bad vendoring run, a file
     deleted from an installed package — not the plugin's. It is a distinct type
     rather than a finding because the difference is actionable in opposite
     directions: a plugin defect means fix or distrust the plugin, while this
-    means the MUSELOOP installation is broken and *every* plugin will fail the same
+    means the museloop installation is broken and *every* plugin will fail the same
     way.
 
     :func:`validate_plugin` still converts it into a ``FATAL`` finding rather
@@ -96,7 +96,7 @@ class SchemaUnavailableError(RuntimeError):
 #: from; the new one describes what went wrong, which is what a caller needs.
 PinnedSchemaError = SchemaUnavailableError
 
-#: Finding code for "MUSELOOP could not load its own schema". Deliberately namespaced
+#: Finding code for "museloop could not load its own schema". Deliberately namespaced
 #: ``museloop.`` rather than ``schema.`` or ``manifest.``: every other code in a
 #: report describes something about the *plugin*, and grouping this with them is
 #: exactly the conflation that makes a packaging failure look like a bad plugin.
@@ -104,7 +104,7 @@ MUSELOOP_SCHEMA_UNAVAILABLE = "museloop.schema_unavailable"
 
 
 def _schema_unavailable_finding(exc: Exception, *, path: Optional[str] = None) -> Finding:
-    """Build the FATAL finding for a MUSELOOP-side schema failure.
+    """Build the FATAL finding for a museloop-side schema failure.
 
     One constructor, used by every call site, so the message cannot drift between
     the manifest path and the MCP path — an operator hitting this on two
@@ -115,9 +115,9 @@ def _schema_unavailable_finding(exc: Exception, *, path: Optional[str] = None) -
         code=MUSELOOP_SCHEMA_UNAVAILABLE,
         spec_ref="§5.2",
         message=(
-            f"This is a problem with the MUSELOOP installation, not with the plugin: "
-            f"MUSELOOP could not load its own pinned Agent Plugins schema ({exc}). "
-            f"Every plugin will fail validation until it is fixed. Reinstall MUSELOOP, "
+            f"This is a problem with the museloop installation, not with the plugin: "
+            f"museloop could not load its own pinned Agent Plugins schema ({exc}). "
+            f"Every plugin will fail validation until it is fixed. Reinstall museloop, "
             f"or re-vendor the schemas with `make refresh-agent-plugins-schemas` "
             f"if you are working in a checkout."
         ),
@@ -156,7 +156,7 @@ def _refuse_retrieval(uri: str) -> Resource:
     """Registry hook that refuses every remote schema retrieval (§5.2).
 
     Making this an explicit, loud failure rather than a silent fetch is the
-    point: if a future schema revision introduces a ``$ref`` MUSELOOP has not
+    point: if a future schema revision introduces a ``$ref`` museloop has not
     vendored, validation must break visibly in CI instead of opening a network
     connection at plugin-load time.
     """
@@ -244,7 +244,7 @@ def validate_plugin(root: Path) -> PluginValidationReport:
         return _validate_plugin_inner(root_path)
     except Exception as exc:  # pragma: no cover - the totality backstop
         # P1 says validation is total. Anything that escapes the per-step
-        # handling below is a MUSELOOP bug, but it must still surface as a report:
+        # handling below is a museloop bug, but it must still surface as a report:
         # every caller of this function renders findings, and three of them
         # cannot handle an exception without failing an operator's whole
         # command over one bad plugin.
@@ -451,7 +451,7 @@ def _check_schema_declaration(manifest: Dict[str, Any]) -> List[Finding]:
                 spec_ref="§5.2",
                 message=(
                     f"Unsupported plugin manifest schema {declared!r}. "
-                    f"This MUSELOOP version pins {supported!r}."
+                    f"This museloop version pins {supported!r}."
                 ),
                 path=_MANIFEST_FILENAME,
             )
@@ -476,7 +476,7 @@ def _apply_manifest_tolerances(
        loads.
 
     A well-formed ``extensions`` object is dropped **without a finding and
-    without validating its contents**: MUSELOOP implements no reverse-domain
+    without validating its contents**: museloop implements no reverse-domain
     namespace (M2 is deliberately unresolved), and §8.1 requires an
     unimplemented namespace be ignored *without* validating what is inside it.
     Letting the schema see it would validate it.
@@ -499,7 +499,7 @@ def _apply_manifest_tolerances(
                     path=_MANIFEST_FILENAME,
                 )
             )
-        # An object-valued `extensions` names only namespaces MUSELOOP does not
+        # An object-valued `extensions` names only namespaces museloop does not
         # implement, so it is ignored silently — no finding, no validation.
 
     known = set(_known_manifest_fields())
@@ -683,7 +683,7 @@ def _discover_skills(root_dir: Path) -> Tuple[List[DiscoveredSkill], List[Findin
             continue
 
         try:
-            # MUSELOOP's own loader is the authority here on purpose: it enforces the
+            # museloop's own loader is the authority here on purpose: it enforces the
             # same folder-name == frontmatter-name equality the Agent Skills
             # specification requires, and projection depends on that equality
             # holding (the projected link is named with the unprefixed skill
@@ -711,8 +711,8 @@ def _discover_skills(root_dir: Path) -> Tuple[List[DiscoveredSkill], List[Findin
             findings.append(tree_finding)
             continue
 
-        # The Agent Skills limits MUSELOOP's loader does not check (#1154). WARNING,
-        # not SKIPPED: MUSELOOP loads and delivers such a skill, but another client may
+        # The Agent Skills limits museloop's loader does not check (#1154). WARNING,
+        # not SKIPPED: museloop loads and delivers such a skill, but another client may
         # reject the same package, so the author is told and nothing is dropped.
         from museloop.utils.skills import agent_skills_limit_violations
 
@@ -723,7 +723,7 @@ def _discover_skills(root_dir: Path) -> Tuple[List[DiscoveredSkill], List[Findin
                     code=code,
                     spec_ref="§7.1",
                     message=(
-                        f"Skill '{child.name}' breaks an Agent Skills limit MUSELOOP does not "
+                        f"Skill '{child.name}' breaks an Agent Skills limit museloop does not "
                         f"enforce, so another client may reject it: {detail}"
                     ),
                     path=f"{rel}/SKILL.md",
@@ -951,7 +951,7 @@ def _map_mcp(root_dir: Path, manifest: PluginManifest) -> Tuple[bool, tuple, Lis
 
     Increment 2. Increment 1 recorded ``mcp_present`` and reported the component
     type as unsupported; now the file is validated against the pinned
-    ``mcp.schema.json`` and mapped into MUSELOOP's internal MCP shape.
+    ``mcp.schema.json`` and mapped into museloop's internal MCP shape.
 
     Whatever happens here, **the plugin's skills are unaffected** (§7.2.2.2,
     §10.1): an unusable ``mcp.json`` disables MCP for the plugin and nothing

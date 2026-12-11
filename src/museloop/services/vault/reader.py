@@ -544,7 +544,7 @@ def _open_confined_fd(root: str, lexical_path: str) -> tuple[int, os.stat_result
     """Traverse an indexed lexical path from a held root fd without following links."""
     if not lexical_path.startswith(root + os.sep):
         raise ValueError("路径逃出了知识库根目录")
-    # MUSELOOP config accepts POSIX absolute roots only; U1 rejects Windows roots,
+    # museloop config accepts POSIX absolute roots only; U1 rejects Windows roots,
     # where ``realpath`` may preserve a trailing separator.
     segments = lexical_path[len(root) + 1 :].split(os.sep)
     directory_flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY
@@ -587,7 +587,7 @@ def _raise_if_symlink_error(error: OSError, segment: str, parent_fd: int | None)
     """Normalise platform-specific ``O_NOFOLLOW`` symlink errors to ValueError."""
     # Linux and macOS report O_NOFOLLOW symlinks as ELOOP, including
     # O_DIRECTORY opens. A symlink-to-non-directory may instead be ENOTDIR,
-    # which is confirmed below; historic BSD EMLINK is not a MUSELOOP platform.
+    # which is confirmed below; historic BSD EMLINK is not a museloop platform.
     if error.errno == errno.ELOOP:
         raise ValueError("符号链接逃出了知识库根目录") from error
     if error.errno != errno.ENOTDIR:

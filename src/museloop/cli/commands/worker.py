@@ -40,7 +40,7 @@ def _print_table(workers):
 
 @click.group()
 def worker():
-    """查看 MUSELOOP 集群里的工作节点并与它们对话。
+    """查看 museloop 集群里的工作节点并与它们对话。
 
     这些动词本来是 `museloop session` 的，只是指向集群里的工作节点而不是本机的会话，
     而且它们不提任何调度器：无论集群把节点跑成 Kubernetes Deployment 还是别的什么，

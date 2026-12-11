@@ -381,10 +381,10 @@ def wait_for_status(
 
 
 def send_handoff_message(terminal_id: str, message: str, provider: str) -> None:
-    """Send a message to the terminal, with [MUSELOOP Handoff] prefix for codex."""
+    """Send a message to the terminal, with [museloop Handoff] prefix for codex."""
     if provider == "codex":
         full_message = (
-            "[MUSELOOP Handoff] Supervisor terminal ID: test-supervisor-e2e. "
+            "[museloop Handoff] Supervisor terminal ID: test-supervisor-e2e. "
             "This is a blocking handoff \u2014 the orchestrator will automatically "
             "capture your response when you finish. Complete the task and output "
             "your results directly. Do NOT use send_message to notify the supervisor "

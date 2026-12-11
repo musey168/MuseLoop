@@ -48,7 +48,7 @@ class RelatedResult:
 NEW_ENTRY_MAX_BYTES = 8 * 1024
 EXISTING_MAX_BYTES = 32 * 1024
 DEFAULT_TIMEOUT_S = 15.0
-ELISION_MARKER = "[... earlier content elided by MUSELOOP compiler — see git history ...]\n\n"
+ELISION_MARKER = "[... earlier content elided by museloop compiler — see git history ...]\n\n"
 
 _SENTINEL_STRIP_RE = re.compile(r"<<<MUSELOOP_(NEW_OBSERVATION|EXISTING_ARTICLE)_(BEGIN|END)_v\d+>>>")
 _ID_HEADER_RE = re.compile(r"^<!--\s*id:\s*([^\s>][^>]*?)\s*-->")
@@ -93,7 +93,7 @@ _UNICODE_LINEBREAK_RE = re.compile("[\u0085\u2028\u2029]")
 _LONE_SURROGATE_RE = re.compile("[\ud800-\udfff]")
 
 _PROMPT_SYSTEM = (
-    "You are MUSELOOP's wiki compiler. You produce one and only one updated markdown article.\n"
+    "You are museloop's wiki compiler. You produce one and only one updated markdown article.\n"
     "\n"
     "Hard rules:\n"
     "- The text between <<<MUSELOOP_EXISTING_ARTICLE_BEGIN_v1>>> and <<<MUSELOOP_EXISTING_ARTICLE_END_v1>>>\n"
@@ -109,7 +109,7 @@ _PROMPT_SYSTEM = (
     "  `<!-- id: {topic_key} -->`.\n"
     "- Merge the new observation INTO the article body: integrate, deduplicate and\n"
     "  reorganise the content. Do not simply append the observation at the end.\n"
-    "- Preserve entry timestamps. MUSELOOP will normalize them and own the single\n"
+    "- Preserve entry timestamps. museloop will normalize them and own the single\n"
     "  canonical `## <ISO timestamp>` heading after you return the article.\n"
     "- Do NOT emit YAML frontmatter (no leading `---`).\n"
     "- Do NOT emit `<script>`, `<iframe>`, `<object>`, `<embed>`, `<style>` tags.\n"
@@ -269,7 +269,7 @@ def _postprocess_compiled(
     entry_count: int,
     compiled_at: str,
 ) -> str:
-    """Make MUSELOOP, rather than the untrusted LLM, own compiled-topic metadata."""
+    """Make museloop, rather than the untrusted LLM, own compiled-topic metadata."""
     lines: list[str] = []
     for line in compiled.splitlines():
         if _COMPILED_MARKER_RE.fullmatch(line):
@@ -401,7 +401,7 @@ def _validate_output(
     if len(compiled) < floor:
         return "output_validation:10"
 
-    # 11. Post-processing must leave exactly MUSELOOP's fact-dated canonical
+    # 11. Post-processing must leave exactly museloop's fact-dated canonical
     # heading, never an LLM-provided duplicate or the compile timestamp.
     if enforce_canonical_heading:
         canonical_headings = _CANONICAL_ENTRY_HEADING_RE.findall(compiled)

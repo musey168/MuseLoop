@@ -1,6 +1,6 @@
 """智能体配置档的生命周期管理命令。
 
-为已安装的 MUSELOOP 智能体配置档提供 list/show/validate/remove/create/templates。
+为已安装的 museloop 智能体配置档提供 list/show/validate/remove/create/templates。
 参考：https://github.com/musey168/museloop/issues/340
 """
 
@@ -174,7 +174,7 @@ def show_cmd(name_or_path: str):
 @profile.command("validate")
 @click.argument("name_or_path")
 def validate_cmd(name_or_path: str):
-    """按 MUSELOOP 的结构定义校验一个智能体配置档。
+    """按 museloop 的结构定义校验一个智能体配置档。
 
     NAME_OR_PATH 可以是配置档名称（在本地库里查找），也可以是 .md 文件路径。
 

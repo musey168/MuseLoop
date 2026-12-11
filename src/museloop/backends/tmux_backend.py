@@ -196,7 +196,7 @@ class TmuxBackend(TerminalBackend):
         # The per-pane scrollback floor TmuxClient raises history-limit to
         # before every pane is created (#728). A pane may retain more if the
         # operator configured more; capture-pane never returns more than the
-        # pane retains, so this is the depth MUSELOOP can count on.
+        # pane retains, so this is the depth museloop can count on.
         return TMUX_HISTORY_LIMIT
 
     def get_history(

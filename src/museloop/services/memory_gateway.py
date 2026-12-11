@@ -1,4 +1,4 @@
-"""Select local or remote MUSELOOP memory without changing local defaults."""
+"""Select local or remote museloop memory without changing local defaults."""
 
 from __future__ import annotations
 

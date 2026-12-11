@@ -1,9 +1,9 @@
-"""Tool mapping from MUSELOOP vocabulary to provider-native tool names.
+"""Tool mapping from museloop vocabulary to provider-native tool names.
 
-MUSELOOP defines a universal tool vocabulary (execute_bash, fs_read, fs_write, fs_list, fs_*,
+museloop defines a universal tool vocabulary (execute_bash, fs_read, fs_write, fs_list, fs_*,
 web_fetch, @builtin, @museloop-mcp-server) that is translated to each provider's native tool names.
 This module provides the mapping and a function to compute which native tools to BLOCK
-given a set of allowed MUSELOOP tools.
+given a set of allowed museloop tools.
 """
 
 import fnmatch
@@ -15,8 +15,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# All MUSELOOP tool categories and what they map to in each provider.
-# Keys are provider names, values map MUSELOOP tool names to lists of native tool names.
+# All museloop tool categories and what they map to in each provider.
+# Keys are provider names, values map museloop tool names to lists of native tool names.
 TOOL_MAPPING: Dict[str, Dict[str, List[str]]] = {
     "claude_code": {
         # Everything execution-capable gates with execute_bash — a restricted
@@ -97,7 +97,7 @@ TOOL_MAPPING: Dict[str, Dict[str, List[str]]] = {
     },
     # Kiro CLI. The agent JSON's ``tools`` field is AVAILABILITY (a tool not
     # listed does not exist for the agent); ``allowedTools`` only names tools
-    # that run without an approval prompt. MUSELOOP writes the resolved policy into
+    # that run without an approval prompt. museloop writes the resolved policy into
     # ``tools`` at install time (``kiro_agent_tools``). Both spellings of each
     # built-in are listed: kiro-cli 2.25 names them read/write/shell/glob/grep
     # and still accepts the older fs_read/fs_write/execute_bash as aliases;
@@ -145,28 +145,28 @@ for _provider, _mapping in TOOL_MAPPING.items():
         tools.update(_native_list)
     ALL_NATIVE_TOOLS[_provider] = tools
 
-# Claude Code built-ins that no MUSELOOP grant maps to, removed from every
+# Claude Code built-ins that no museloop grant maps to, removed from every
 # restricted Claude Code session whatever its grant. They are Claude Code's
-# own coordination channels, and each one does a job MUSELOOP already does through
-# its own tools, outside MUSELOOP's view:
+# own coordination channels, and each one does a job museloop already does through
+# its own tools, outside museloop's view:
 # - SendMessage / ListAgents / SendFile / FetchInboxMessage: Claude Code's own
 #   agent messaging. It reaches Claude Code subagents and teammates, other
 #   local Claude sessions on the machine and the account's cloud sessions,
-#   not MUSELOOP terminals. A MUSELOOP helper that replied with SendMessage instead of
-#   MUSELOOP's send_message lost its answer ("Not sent — no agent named '<id>' is
+#   not museloop terminals. A museloop helper that replied with SendMessage instead of
+#   museloop's send_message lost its answer ("Not sent — no agent named '<id>' is
 #   reachable"), and a restricted agent could ask an unrestricted session to
-#   act for it. MUSELOOP's MCP send_message (`mcp__museloop-mcp-server__send_message`)
+#   act for it. museloop's MCP send_message (`mcp__museloop-mcp-server__send_message`)
 #   is not affected: a Claude Code deny matches by exact name, a legacy alias,
 #   a `*` glob or an `mcp__<server>` prefix, and every name here is a bare
 #   built-in name (no `*`, `_` or `mcp__`), so none can reach it.
 # - Workflow: deterministic multi-subagent orchestration. It starts
 #   subagents, the route by which a restricted agent escaped through Agent
-#   (the execute_bash note above), and it duplicates MUSELOOP's own workflows.
+#   (the execute_bash note above), and it duplicates museloop's own workflows.
 # - CronCreate / CronDelete / CronList / ScheduleWakeup: prompts the session
-#   schedules for itself to run later, after MUSELOOP has seen the turn end.
+#   schedules for itself to run later, after museloop has seen the turn end.
 # - RemoteTrigger: scheduled cloud agent routines.
 # - EnterWorktree / ExitWorktree: create a git worktree and move the session
-#   out of the working directory MUSELOOP launched it in.
+#   out of the working directory museloop launched it in.
 # - TeamCreate / TeamDelete: agent teams. Claude Code 2.1.318 lists both as
 #   removed (a deny rule naming them only writes a debug-log line); earlier
 #   builds that had teams expose them.
@@ -192,15 +192,15 @@ ALWAYS_DISALLOWED: Dict[str, Tuple[str, ...]] = {
 }
 
 # Claude Code built-ins an EPHEMERAL Claude Code helper never gets, whatever its
-# grant. A helper is a one-shot worker that MUSELOOP sized:
+# grant. A helper is a one-shot worker that museloop sized:
 # the end of its turn is its answer, and it answers its creator with
 # send_message. Each of these works against that:
 # - Agent / Task (the subagent tool) and Monitor: native subagents run at a
-#   model and effort MUSELOOP did not choose, can be any of the operator's native
+#   model and effort museloop did not choose, can be any of the operator's native
 #   Claude Code agents, and run in the background; Monitor wakes the session
 #   later. Either can still be working after the helper's answer is due.
 # - Skill: the operator's native skill catalog, and a skill can run as a forked
-#   subagent. A helper's profile says ``skills: []``; MUSELOOP skills stay reachable
+#   subagent. A helper's profile says ``skills: []``; museloop skills stay reachable
 #   through the load_skill MCP tool.
 # - AskUserQuestion / EnterPlanMode / ExitPlanMode: dialogs that wait for a
 #   person. A helper has no user, only its creator, so a dialog in its pane is a
@@ -229,7 +229,7 @@ def _get_role_defaults(role: str) -> List[str] | None:
     Operator configuration outranks shipped defaults, the same rule by which an
     explicit ``allowedTools`` outranks ``role``. The order matters when a name
     exists in both places: a saved ``workflow_scout`` policy of ``["fs_read",
-    "fs_list"]`` must keep resolving to that list after MUSELOOP ships a built-in of
+    "fs_list"]`` must keep resolving to that list after museloop ships a built-in of
     the same name, not gain ``execute_bash`` on upgrade. A settings role that
     shadows a built-in is logged by name so the override is visible.
 
@@ -276,7 +276,7 @@ def resolve_allowed_tools(
     An unrecognized role raises ValueError. A typo must not be more
     privileged than omitting the field.
 
-    MCP server names are appended as ``@server_name`` to a list MUSELOOP chose, so
+    MCP server names are appended as ``@server_name`` to a list museloop chose, so
     declaring a server in ``mcpServers`` is enough to use it. They are NOT
     appended to an explicit ``profile_allowed_tools``: that list is the
     operator's complete spec, and appending to it meant a profile could not
@@ -314,7 +314,7 @@ def resolve_allowed_tools(
     return allowed
 
 
-#: ``@...`` entries that are MUSELOOP vocabulary rather than an MCP server reference.
+#: ``@...`` entries that are museloop vocabulary rather than an MCP server reference.
 #: ``@builtin`` names a provider's own built-in tool set (see
 #: ``opencode_permissions.museloop_tools_to_opencode_permission``), so it must never be
 #: read as a name — or as a *pattern* — to match a server against. Excluded for
@@ -327,7 +327,7 @@ def granted_mcp_servers(
     allowed_tools: Iterable[str] | None,
     server_names: Iterable[str] | None,
 ) -> List[str]:
-    """Return the CONCRETE MCP server names a MUSELOOP allowlist grants.
+    """Return the CONCRETE MCP server names a museloop allowlist grants.
 
     The one matching rule shared by every place that turns ``allowedTools`` into
     provider MCP policy — today ``services/install_service.py`` (OpenCode's
@@ -360,7 +360,7 @@ def granted_mcp_servers(
     allowlist; this only expands what is already there.
 
     Args:
-        allowed_tools: The resolved MUSELOOP allowlist.
+        allowed_tools: The resolved museloop allowlist.
         server_names: The concrete server names delivered/configured for this
             agent. Any iterable of names, e.g. an ``mcpServers`` dict.
 
@@ -465,10 +465,10 @@ def _part_covers(grant_part: str, requested_part: str) -> bool:
     return fnmatch.fnmatchcase(requested_part, grant_part)
 
 
-#: The key of MUSELOOP's own MCP server in a profile's ``mcpServers``.
+#: The key of museloop's own MCP server in a profile's ``mcpServers``.
 MUSELOOP_MCP_SERVER_NAME = "museloop-mcp-server"
 
-#: The MUSELOOP MCP tools a worker answers the terminal that created it through. The
+#: The museloop MCP tools a worker answers the terminal that created it through. The
 #: tool gate lets a bound terminal call them whatever its allowlist says, because a
 #: restricted worker could not report back without them (``CALLBACK_EXEMPT_TOOLS``
 #: in ``mcp_server/server.py`` is this set). Each answers upward and grants no
@@ -484,7 +484,7 @@ MUSELOOP_CALLBACK_REFS: frozenset[str] = frozenset(
 
 
 def with_museloop_callback_tools(allowed: List[str], server_names: Optional[Iterable[str]]) -> List[str]:
-    """``allowed`` plus each MUSELOOP callback tool it does not grant yet, for a Kiro install.
+    """``allowed`` plus each museloop callback tool it does not grant yet, for a Kiro install.
 
     Kiro gives an agent only the tools in its installed ``tools`` list, which
     ``museloop install`` writes from the allowlist. A profile that pins ``allowedTools``
@@ -517,9 +517,9 @@ KIRO_BUILTIN_CHROME: List[str] = ["goal", "introspect", "todo_list"]
 
 
 def kiro_agent_tools(allowed: List[str]) -> List[str]:
-    """Translate a resolved MUSELOOP allowlist into Kiro's ``tools`` availability list.
+    """Translate a resolved museloop allowlist into Kiro's ``tools`` availability list.
 
-    ``["*"]`` stays ``["*"]``. Otherwise each MUSELOOP capability becomes the Kiro
+    ``["*"]`` stays ``["*"]``. Otherwise each museloop capability becomes the Kiro
     built-ins it maps to (both spellings, see ``TOOL_MAPPING["kiro_cli"]``),
     ``@builtin`` becomes the harmless chrome only, and any other ``@`` entry
     (``@server`` or ``@server/tool``) passes through: Kiro reads those forms
@@ -560,7 +560,7 @@ def kiro_agent_tools(allowed: List[str]) -> List[str]:
 #   outside it; MCP's complement is the one rule with ``exclude``.
 # ---------------------------------------------------------------------------
 
-#: The v3 tool ids each MUSELOOP atom grants: "the exact set". ``subagent/*`` stands
+#: The v3 tool ids each museloop atom grants: "the exact set". ``subagent/*`` stands
 #: for the per-agent dispatch tools the ``subagent`` tag selects.
 KIRO_V3_EXACT_TOOLS: Dict[str, frozenset[str]] = {
     "fs_read": frozenset({"read_file", "list_directory"}),
@@ -571,9 +571,9 @@ KIRO_V3_EXACT_TOOLS: Dict[str, frozenset[str]] = {
     "@builtin": frozenset({"introspect"}),
 }
 #: Excluded whatever the grant: ``knowledge`` reads and indexes files (CLI-only,
-#: experimental) and no MUSELOOP atom maps to it on v3.
+#: experimental) and no museloop atom maps to it on v3.
 KIRO_V3_ALWAYS_EXCLUDED = frozenset({"knowledge"})
-#: Never in a universal ``tools`` list: v3 tags wider than any MUSELOOP atom, and the
+#: Never in a universal ``tools`` list: v3 tags wider than any museloop atom, and the
 #: meta selectors.
 KIRO_V3_FORBIDDEN_SELECTORS = frozenset(
     {
@@ -591,18 +591,18 @@ KIRO_V3_FORBIDDEN_SELECTORS = frozenset(
     }
 )
 _READ_CAPABILITIES = ("context", "diagnostics", "fs_read", "skill")
-#: Capability groups that follow one MUSELOOP atom (or, for reads, any read atom).
+#: Capability groups that follow one museloop atom (or, for reads, any read atom).
 _KIRO_V3_CAPABILITIES_BY_ATOM: Dict[str, Tuple[str, ...]] = {
     "fs_write": ("fs_write",),
     "execute_bash": ("shell", "subagent"),
     "web_fetch": ("web_fetch", "web_search"),
 }
-#: Denied whatever the grant: MUSELOOP turns on no powers and no workflows.
+#: Denied whatever the grant: museloop turns on no powers and no workflows.
 _KIRO_V3_ALWAYS_DENIED = ("power", "workflow")
 
 
 def _kiro_v3_atoms(allowed: Iterable[str]) -> Set[str]:
-    """The MUSELOOP atoms an allowlist grants, ``fs_*`` expanded; MCP refs excluded."""
+    """The museloop atoms an allowlist grants, ``fs_*`` expanded; MCP refs excluded."""
     atoms: Set[str] = set()
     for entry in allowed:
         if entry == "fs_*":
@@ -753,11 +753,11 @@ def kiro_v3_rules(allowed: List[str], server_names: Iterable[str]) -> List[Dict[
 
 
 def get_disallowed_tools(provider: str, allowed: List[str]) -> List[str]:
-    """Given MUSELOOP allowedTools, return provider-native tool names to BLOCK.
+    """Given museloop allowedTools, return provider-native tool names to BLOCK.
 
     Args:
         provider: Provider name (e.g., "claude_code", "copilot_cli", "kiro_cli")
-        allowed: List of MUSELOOP tool names that are ALLOWED
+        allowed: List of museloop tool names that are ALLOWED
 
     Returns:
         List of provider-native tool names that should be BLOCKED: every
@@ -825,11 +825,11 @@ def get_launch_disallowed_tools(
 
 
 def get_allowed_tools(provider: str, allowed: List[str]) -> List[str]:
-    """Return native tools explicitly granted by a MUSELOOP allowlist.
+    """Return native tools explicitly granted by a museloop allowlist.
 
     Unlike :func:`get_disallowed_tools`, this is used where a provider has a
     deny-by-default permission mode and must receive affirmative native rules
-    for every MUSELOOP capability it is allowed to use.
+    for every museloop capability it is allowed to use.
     """
     if "*" in allowed:
         return sorted(ALL_NATIVE_TOOLS.get(provider, set()))

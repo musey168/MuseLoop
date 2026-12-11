@@ -1,14 +1,14 @@
 """Agent Plugins 1.0.0 support — the portable open specification.
 
-This package implements MUSELOOP's **client side** of the `Agent Plugins 1.0.0
+This package implements museloop's **client side** of the `Agent Plugins 1.0.0
 <https://agent-plugins.org/specification>`_ specification: a thin
 resolve → validate → install → deliver pipeline over plugin directories that
 carry a ``plugin.json`` manifest, an optional ``skills/`` tree, and (Increment 2)
 an optional ``mcp.json``.
 
-**This is not MUSELOOP's event-plugin system.** ``museloop.plugins``
+**This is not museloop's event-plugin system.** ``museloop.plugins``
 (``PluginRegistry``, the ``museloop.plugins`` entry-point group) is a separate,
-unrelated subsystem for reacting to MUSELOOP lifecycle events, and this package
+unrelated subsystem for reacting to museloop lifecycle events, and this package
 neither imports nor modifies it. The two are deliberately siblings rather than
 nested so ``from museloop.plugins import ...`` stays unambiguous
 at every import site.

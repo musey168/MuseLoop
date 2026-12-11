@@ -1,4 +1,4 @@
-"""MUSELOOP operations MCP server implementation."""
+"""museloop operations MCP server implementation."""
 
 from typing import Annotated, Any, Dict, List, Optional
 
@@ -27,7 +27,7 @@ from museloop.utils.terminal import generate_session_name
 
 JsonDict = Dict[str, Any]
 
-# (connect, read) seconds for every call to the MUSELOOP API server that it answers
+# (connect, read) seconds for every call to the museloop API server that it answers
 # without waiting on provider init. The server is localhost-only, so a slow
 # connect means something is wrong rather than far away; the read budget is
 # generous so a busy server is not misreported as a dead one. The ONE call the
@@ -39,16 +39,16 @@ _HTTP_TIMEOUT = (5, 300)
 mcp = FastMCP(
     "museloop-ops-mcp",
     instructions="""
-    # MUSELOOP Operations MCP Server
+    # museloop Operations MCP Server
 
-    Manage museloop profiles and sessions from outside a MUSELOOP session.
-    Requires the MUSELOOP API server running at localhost:9889.
+    Manage museloop profiles and sessions from outside a museloop session.
+    Requires the museloop API server running at localhost:9889.
 
     ## Typical Workflow
     1. list_profiles to inspect available profiles
     2. get_profile_details to review a profile's full prompt and metadata
     3. install_profile to install a profile for a target provider
-    4. launch_session to start a new MUSELOOP session, optionally with its first task
+    4. launch_session to start a new museloop session, optionally with its first task
     5. send_session_message to deliver later prompts to a running terminal
     6. get_terminal_status to poll a worker until it finishes a task
     7. get_terminal_output to read a worker's result (or review its files/git diff)
@@ -149,13 +149,13 @@ def _request_json(
 
 
 def _canonical_session_name(session_name: str) -> str:
-    """The name a MUSELOOP session is ALWAYS stored under, per the naming contract.
+    """The name a museloop session is ALWAYS stored under, per the naming contract.
 
     Both creation paths enforce it: ``terminal_service.create_terminal``
     prepends SESSION_PREFIX ("museloop-") to a new session's name unless it already
     starts with it, and ``POST /sessions`` validates that same effective
-    prefixed name at the boundary. So every MUSELOOP session name starts with
-    "museloop-", and an UNPREFIXED name can never be a MUSELOOP session -- at most it is
+    prefixed name at the boundary. So every museloop session name starts with
+    "museloop-", and an UNPREFIXED name can never be a museloop session -- at most it is
     a caller's alias for one (launch_session echoes back the bare
     ``session_name`` it was given), or an unrelated native tmux session that
     merely shares the name.
@@ -165,7 +165,7 @@ def _canonical_session_name(session_name: str) -> str:
     deliberately NOT a question about what is live right now -- for two
     reasons: the cleanup identity has to survive the backend session being gone
     while its registry row remains, and a successful GET on an unprefixed name
-    is not evidence of MUSELOOP identity (``session_service.get_session`` reads the
+    is not evidence of museloop identity (``session_service.get_session`` reads the
     backend directly, without the SESSION_PREFIX filter ``list_sessions``
     applies, and the shipped tmux backend lists native sessions too).
     """
@@ -184,11 +184,11 @@ def _request_session_json(
 
     The read paths share the delete path's identity rule
     (``_canonical_session_name``) rather than probing the literal name first: a
-    native tmux ``review`` and a MUSELOOP ``museloop-review`` can legitimately coexist and
+    native tmux ``review`` and a museloop ``museloop-review`` can legitimately coexist and
     both answer GET, and preferring the literal made ``get_session_info("review")``
-    return the native session with none of MUSELOOP's terminals. An unprefixed name
-    can never BE a MUSELOOP session, so a successful GET on one proves nothing about
-    MUSELOOP identity and must never select the target.
+    return the native session with none of museloop's terminals. An unprefixed name
+    can never BE a museloop session, so a successful GET on one proves nothing about
+    museloop identity and must never select the target.
 
     This replaces an earlier 404-triggered retry of the prefixed name: with
     canonicalization total, there is nothing left to retry.
@@ -260,7 +260,7 @@ def _resolve_session_name(session_name: str) -> tuple[Optional[str], Optional[st
     name that never existed. Its three outcomes (``_lookup_session``):
 
     * Resolved (below 400) or confirmed absent (404) -- return the canonical
-      name either way, so the single DELETE lands on the MUSELOOP session when it is
+      name either way, so the single DELETE lands on the museloop session when it is
       live, and is the endpoint's idempotent "already gone" success when it is
       not. Confirmed absence is NOT a reason to retarget: after a deferred
       cleanup (``dismantle_terminal_runtime`` returning False keeps the row,
@@ -302,7 +302,7 @@ async def _launch_session_impl(
     initial_message: Optional[str] = None,
     env_vars: Optional[Dict[str, str]] = None,
 ) -> LaunchResult:
-    """Create a new MUSELOOP session and return the session identifiers."""
+    """Create a new museloop session and return the session identifiers."""
     resolved_session_name = session_name or generate_session_name()
 
     # Validate forwarded env at this boundary: the server silently drops a var
@@ -518,7 +518,7 @@ async def launch_session(
     ] = None,
     session_name: Annotated[
         Optional[str],
-        Field(description="Optional custom MUSELOOP session name"),
+        Field(description="Optional custom museloop session name"),
     ] = None,
     working_directory: Annotated[
         Optional[str],
@@ -564,7 +564,7 @@ async def launch_session(
         ),
     ] = None,
 ) -> LaunchResult:
-    """Create a new MUSELOOP session with the given provider and agent profile.
+    """Create a new museloop session with the given provider and agent profile.
 
     Returns immediately with session_name and terminal_id. When
     ``initial_message`` is provided, provider initialization and delivery
@@ -603,9 +603,9 @@ async def send_session_message(
     terminal_id: Annotated[str, Field(description="The terminal ID to deliver the message to")],
     message: Annotated[str, Field(description="The message text to deliver")],
 ) -> SendMessageResult:
-    """Queue a message for delivery to a running MUSELOOP terminal via the inbox service.
+    """Queue a message for delivery to a running museloop terminal via the inbox service.
 
-    Messages are delivered by the MUSELOOP inbox service when the terminal reaches
+    Messages are delivered by the museloop inbox service when the terminal reaches
     IDLE or COMPLETED status. Use get_session_info to retrieve terminal IDs
     from an active session.
 
@@ -726,7 +726,7 @@ async def read_session_output(
     session_name: Annotated[
         Optional[str],
         Field(
-            description="MUSELOOP session name; convenience alternative to terminal_id. "
+            description="museloop session name; convenience alternative to terminal_id. "
             "Resolved to a terminal when the session has exactly one; if it has more "
             "than one, the terminal list is returned and terminal_id is required."
         ),
@@ -749,7 +749,7 @@ async def read_session_output(
         ),
     ] = None,
 ) -> JsonDict:
-    """Read a MUSELOOP terminal's captured scrollback with a deterministic full-buffer default.
+    """Read a museloop terminal's captured scrollback with a deterministic full-buffer default.
 
     Defaults to mode='full' because raw rolling-buffer output is deterministic and
     best for scrollback/debugging. Use get_terminal_output, which defaults to
@@ -854,7 +854,7 @@ async def get_terminal_output(
 
 @mcp.tool()
 async def list_sessions() -> SessionListResult:
-    """List active MUSELOOP sessions with terminal counts and statuses.
+    """List active museloop sessions with terminal counts and statuses.
 
     Returns:
         SessionListResult with success status and sessions list
@@ -872,7 +872,7 @@ async def list_sessions() -> SessionListResult:
 
 @mcp.tool()
 async def get_session_info(
-    session_name: Annotated[str, Field(description="The MUSELOOP session name to inspect")],
+    session_name: Annotated[str, Field(description="The museloop session name to inspect")],
 ) -> JsonDict:
     """Get detailed session metadata including per-terminal status.
 
@@ -880,7 +880,7 @@ async def get_session_info(
     terminal's status, provider, profile, and last activity.
 
     Args:
-        session_name: MUSELOOP session name to inspect
+        session_name: museloop session name to inspect
 
     Returns:
         Dict with session fields, or {"success": False, "message": ...} on error
@@ -899,13 +899,13 @@ async def get_session_info(
 
 @mcp.tool()
 async def shutdown_session(
-    session_name: Annotated[str, Field(description="The MUSELOOP session name to shut down")],
+    session_name: Annotated[str, Field(description="The museloop session name to shut down")],
 ) -> JsonDict:
-    """Cleanly shut down a MUSELOOP session.
+    """Cleanly shut down a museloop session.
 
     Exits all providers, kills the tmux session, and removes database records.
 
-    A bare name is canonicalized to the name MUSELOOP actually stores the session
+    A bare name is canonicalized to the name museloop actually stores the session
     under ("museloop-<name>") before anything is deleted, so an unrelated NATIVE
     tmux session sharing the bare name is never the target. When the canonical
     lookup cannot answer -- transport failure, 5xx, 403, anything but a 404 --
@@ -913,7 +913,7 @@ async def shutdown_session(
     false cleanup success.
 
     Args:
-        session_name: MUSELOOP session name to shut down
+        session_name: museloop session name to shut down
 
     Returns:
         Dict with success status and cleanup details, or failure dict on error
@@ -962,7 +962,7 @@ register_decision_tools(mcp)
 register_mcp_server_surfaces(mcp)
 
 # LAST, so every tool above -- including anything a plugin just registered -- is
-# inside the gate. A bound MUSELOOP terminal needs '@museloop-ops-mcp-server' to reach this
+# inside the gate. A bound museloop terminal needs '@museloop-ops-mcp-server' to reach this
 # control plane (#1062); an operator context, with no MUSELOOP_TERMINAL_ID, is
 # unchanged. See ops_mcp_server/gate.py for the three decisions this encodes.
 install_ops_allowlist_middleware(mcp)

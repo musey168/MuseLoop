@@ -50,7 +50,7 @@ class RemoteBox:
 
 
 def registry_dir() -> Path:
-    """Return a MUSELOOP-owned path, alongside settings rather than a hard-coded home."""
+    """Return a museloop-owned path, alongside settings rather than a hard-coded home."""
     return MUSELOOP_HOME_DIR / "remote"
 
 

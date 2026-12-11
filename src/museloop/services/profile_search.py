@@ -8,7 +8,7 @@ Design constraints (v1):
   but the prompt body is never indexed, matched against, or returned.
 - Ephemeral: the corpus is rebuilt from ``list_agent_profiles()`` on every
   query. Profile counts are small (tens), so a persistent index would only
-  add staleness risk (profiles are installed/removed outside MUSELOOP's control).
+  add staleness risk (profiles are installed/removed outside museloop's control).
 - BM25 via ``rank_bm25`` (same lazy-import + graceful-degradation pattern as
   ``memory_service``). If the library is unavailable, falls back to simple
   token-overlap scoring so ``find`` still works.

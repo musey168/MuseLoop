@@ -14,7 +14,7 @@ from museloop.utils.env import (
 @click.group(name="env", invoke_without_command=True)
 @click.pass_context
 def env(ctx: click.Context) -> None:
-    """管理 MUSELOOP 环境变量。"""
+    """管理 museloop 环境变量。"""
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
 

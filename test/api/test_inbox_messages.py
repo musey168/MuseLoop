@@ -803,7 +803,7 @@ def _stored(receiver_id):
 
 
 def _failure_notices(receiver_id):
-    return [m for m in _inbox(receiver_id) if m.message.startswith("[MUSELOOP delivery failed]")]
+    return [m for m in _inbox(receiver_id) if m.message.startswith("[museloop delivery failed]")]
 
 
 class TestInboxPostWaitSelection:

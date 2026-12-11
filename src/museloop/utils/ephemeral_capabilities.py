@@ -49,7 +49,7 @@ class EphemeralCapability:
         if self.enforcement not in ENFORCEMENT_CLASSES:
             raise ValueError(f"unknown enforcement class {self.enforcement!r}")
         if not self.tool_atoms <= frozenset(TOOL_ATOMS):
-            raise ValueError("tool_atoms must be MUSELOOP tool atoms")
+            raise ValueError("tool_atoms must be museloop tool atoms")
         if self.supports_ephemeral and not (self.honors_model and self.honors_effort):
             # Every create resolves a tier and an effort, so a provider that ignored
             # either would silently drop the operator's policy.

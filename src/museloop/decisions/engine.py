@@ -333,7 +333,7 @@ class DecisionEngine:
                     f"{point} must be one of {', '.join(POINTS[point].options)} (got {value!r})"
                 )
         # #1099: only decision_inputs asks provider.route, for a claimed ephemeral launch and
-        # with options MUSELOOP computed that contain the fallback. Anything else is a bug.
+        # with options museloop computed that contain the fallback. Anything else is a bug.
         route_options = req.provider_options
         if "provider.route" in fields and (
             fields["provider.route"] != "auto"
@@ -343,7 +343,7 @@ class DecisionEngine:
             or len(set(route_options.options)) != len(route_options.options)
             or set(route_options.labels) != set(route_options.options)
         ):
-            raise DecisionInputError("provider.route needs MUSELOOP's per-launch options")
+            raise DecisionInputError("provider.route needs museloop's per-launch options")
         try:
             profile = (
                 self.profile_loader(req.agent_profile)

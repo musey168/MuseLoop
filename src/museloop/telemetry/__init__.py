@@ -1,4 +1,4 @@
-"""OpenTelemetry GenAI v1.37+ instrumentation for MUSELOOP.
+"""OpenTelemetry GenAI v1.37+ instrumentation for museloop.
 
 Telemetry is opt-in twice over:
 
@@ -31,7 +31,7 @@ try:
     OTEL_AVAILABLE = True
 except ImportError as exc:  # opentelemetry not installed (base install, no [otel] extra)
     # Only degrade when the OpenTelemetry stack itself is absent. A failure
-    # importing anything else — e.g. a real bug (typo/bad import) in MUSELOOP's own
+    # importing anything else — e.g. a real bug (typo/bad import) in museloop's own
     # telemetry modules — must surface loudly, not be silently masked as a no-op.
     if not (exc.name or "").startswith("opentelemetry"):
         raise

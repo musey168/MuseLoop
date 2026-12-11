@@ -39,8 +39,8 @@ exactly one herdr pane and nothing of herdr's own UI:
   dropped. (Text selection in the browser then needs Shift, as in any
   terminal app that uses the mouse.)
 
-The pane is found by its workspace and tab labels, because those are what MUSELOOP
-knows: the MUSELOOP session and window names. When the tab is gone the view says
+The pane is found by its workspace and tab labels, because those are what museloop
+knows: the museloop session and window names. When the tab is gone the view says
 so and exits, so the browser sees the connection close, as with tmux.
 
 Run as ``python -m museloop.backends.herdr_web_view``.
@@ -677,9 +677,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--herdr-session", required=True)
     parser.add_argument("--socket", required=True)
     parser.add_argument(
-        "--workspace", required=True, help="MUSELOOP session name (herdr workspace label)"
+        "--workspace", required=True, help="museloop session name (herdr workspace label)"
     )
-    parser.add_argument("--tab", required=True, help="MUSELOOP window name (herdr tab label)")
+    parser.add_argument("--tab", required=True, help="museloop window name (herdr tab label)")
     args = parser.parse_args(argv)
     return run(args.herdr_session, args.socket, args.workspace, args.tab)
 

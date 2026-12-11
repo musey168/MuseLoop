@@ -1,7 +1,7 @@
 """In-process, bounded, time-windowed fleet event ring buffer.
 
-This is the single source of truth for *historical replay* of MUSELOOP fleet events
-in the MCP App. MUSELOOP's existing ``event_bus.py`` is live pub/sub only (no replay);
+This is the single source of truth for *historical replay* of museloop fleet events
+in the MCP App. museloop's existing ``event_bus.py`` is live pub/sub only (no replay);
 the SQLite store holds durable domain state, not a semantic event timeline. The
 ``EventLog`` fills that gap: a thread-safe ``deque`` capped at 500 events with a
 24-hour TTL, expressing every row in the six-primitive vocabulary so the iframe

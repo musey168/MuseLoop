@@ -116,7 +116,7 @@ class TestResolveRemoteProvider:
         with patch(
             f"{_SRV}.requests.get", side_effect=requests.ConnectionError("no route to host")
         ):
-            with pytest.raises(ValueError, match="cannot reach remote MUSELOOP node"):
+            with pytest.raises(ValueError, match="cannot reach remote museloop node"):
                 _resolve_remote_provider("http://museloop-worker-9:9889", "developer")
 
 
@@ -500,13 +500,13 @@ class TestHandoffRemoteGuards:
     @patch(f"{_SRV}._get_cleanup_nudge", return_value="")
     @patch(
         f"{_SRV}._resolve_remote_provider",
-        side_effect=ValueError("cannot reach remote MUSELOOP node at http://x:9889"),
+        side_effect=ValueError("cannot reach remote museloop node at http://x:9889"),
     )
     @patch(f"{_SRV}.requests")
     def test_unreachable_node_fails_fast_without_posting_work(self, mock_requests, _prov, _nudge):
         result = asyncio.run(_handoff_impl("developer", "Task", target_host="x"))
         assert result.success is False
-        assert "cannot reach remote MUSELOOP node" in result.message
+        assert "cannot reach remote museloop node" in result.message
         mock_requests.post.assert_not_called()
 
     @patch(f"{_SRV}._get_cleanup_nudge", return_value="")

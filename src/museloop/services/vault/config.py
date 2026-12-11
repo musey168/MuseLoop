@@ -146,7 +146,7 @@ class FolderMapping(BaseModel):
         default=False,
         description=(
             "Routes eligible indexed content to automatic agent-context injection only; "
-            "the mapping folder, exclude, and index settings define what MUSELOOP can "
+            "the mapping folder, exclude, and index settings define what museloop can "
             "currently read and index, while explicit recall remains a separate "
             "access path; it is not a confidentiality control."
         ),

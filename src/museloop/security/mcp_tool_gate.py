@@ -1,4 +1,4 @@
-"""One MCP tool authorization gate, shared by every MUSELOOP MCP surface (#671, #1062).
+"""One MCP tool authorization gate, shared by every museloop MCP surface (#671, #1062).
 
 #972 put a single ``on_call_tool`` middleware in front of ``museloop-mcp-server`` so a
 tool registered later is gated by DEFAULT instead of by someone remembering a
@@ -38,7 +38,7 @@ from museloop.utils.tool_mapping import mcp_reference_covers
 
 logger = logging.getLogger(__name__)
 
-#: The grant that reaches the agent-facing MUSELOOP MCP tool surface (#671/#972).
+#: The grant that reaches the agent-facing museloop MCP tool surface (#671/#972).
 MUSELOOP_MCP_SERVER_SELECTOR = "@museloop-mcp-server"
 
 #: The grant that reaches the operations control plane (#1062). Separate from
@@ -57,7 +57,7 @@ ContextResolver = Callable[[], Optional[Dict[str, Any]]]
 
 
 def caller_is_bound() -> bool:
-    """Whether the caller claims a MUSELOOP terminal identity.
+    """Whether the caller claims a museloop terminal identity.
 
     Boundness is established from the environment rather than inferred from a
     resolver returning a context, because a resolver also returns ``None`` for a
@@ -123,7 +123,7 @@ def caller_context_or_denial(
 def caller_allowed_or_denial(
     tool_name: str, context: Mapping[str, Any]
 ) -> Tuple[Optional[List[str]], Optional[str]]:
-    """The caller's effective MUSELOOP allowlist, or the reason it cannot be resolved.
+    """The caller's effective museloop allowlist, or the reason it cannot be resolved.
 
     Exactly one half is ``None``. The effective list is the terminal's recorded
     ``allowed_tools``, or the profile resolution that a recorded ``None`` stands
@@ -151,7 +151,7 @@ def caller_allowed_or_denial(
 
 
 def allowlist_grants_mcp_server(allowed_tools: Optional[Iterable[str]], selector: str) -> bool:
-    """Whether a resolved MUSELOOP allowlist grants the whole MCP server ``selector``.
+    """Whether a resolved museloop allowlist grants the whole MCP server ``selector``.
 
     ``*`` means unrestricted, as it does everywhere in ``resolve_allowed_tools``.
     Every other entry is compared with

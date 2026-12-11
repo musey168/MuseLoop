@@ -68,7 +68,7 @@ class ToolCallLifecycleTracker:
         any synthesized closer frames.
 
         Args:
-            record: The original MUSELOOP event record (with kind, terminal_id, detail, etc.)
+            record: The original museloop event record (with kind, terminal_id, detail, etc.)
             mapped_frame: The (agui_type, data) pair from ``to_agui_event(record)``
 
         Returns:

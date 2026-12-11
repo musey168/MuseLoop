@@ -1,4 +1,4 @@
-"""#1199 (provisional): MUSELOOP's built-in matcher, which picks a helper's CLI and tier locally.
+"""#1199 (provisional): museloop's built-in matcher, which picks a helper's CLI and tier locally.
 
 A decider describes the task with four yes/no features; this module combines the routing ones
 with the operator's local catalog (``decisions.match``) to pick a (CLI, tier) pair. It is a
@@ -14,7 +14,7 @@ one the operator declared. It never sees or changes tools. A defensive check ref
 whose enforcement label would pair advisory with hard or sandboxed.
 
 #810, as amended on 2026-11-05: a decider can never raise a helper's tier, providers or tools.
-This match, MUSELOOP's own local code, may raise the tier, only to a declared model and only up to
+This match, museloop's own local code, may raise the tier, only to a declared model and only up to
 ``ephemeral.max_tier``. It never raises providers or tools.
 
 The rule, in order: no needs → ``none_needed``; the candidates are every option × band tier

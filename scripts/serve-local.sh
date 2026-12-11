@@ -21,7 +21,7 @@ usage() {
   --host <地址>       监听地址，默认 127.0.0.1
   --port <端口>       监听端口，默认 8000
   --terminal <后端>   终端后端：auto|herdr-app|herdr|tmux，默认 auto
-                      auto = 有 hc（herdr-core）就用 herdr-app，否则退回 tmux
+                      auto 时：有 hc（herdr-core）就用 herdr-app，否则退回 tmux
   --foreground        前台运行（Ctrl-C 停），默认后台运行
   -h, --help          显示本帮助
 
@@ -59,19 +59,19 @@ uv sync
 # python 本身，kill 才能真的把服务停掉（包一层 uv run 就 kill 不掉了）。
 PYTHON_BIN="$(uv run python -c 'import sys; print(sys.executable)')"
 
-# 命令解析：装好了 museloop-* 入口脚本就直接用，
-# 没装就退回源码目录直接跑模块。
-if "$PYTHON_BIN" -c "import museloop" >/dev/null 2>&1; then
-  INIT_CMD=("$PYTHON_BIN" -m museloop.cli.main init)
-  SERVE_CMD=("$PYTHON_BIN" -m museloop.api.main)
-elif [ -d "$REPO_ROOT/src/museloop" ]; then
-  export PYTHONPATH="$REPO_ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
-  INIT_CMD=("$PYTHON_BIN" -m museloop.cli.main init)
-  SERVE_CMD=("$PYTHON_BIN" -m museloop.api.main)
-else
-  echo "找不到 museloop 包：src/museloop 不存在" >&2
-  exit 1
+# 命令解析：必须能 import museloop 才启动。装不上就退回源码目录再试一次，
+# 还是不行就报错退出。
+if ! "$PYTHON_BIN" -c "import museloop" >/dev/null 2>&1; then
+  if [ -d "$REPO_ROOT/src/museloop" ]; then
+    export PYTHONPATH="$REPO_ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
+  fi
+  if ! "$PYTHON_BIN" -c "import museloop" >/dev/null 2>&1; then
+    echo "找不到 museloop 包：先跑 uv sync，或确认 src/museloop 存在" >&2
+    exit 1
+  fi
 fi
+INIT_CMD=("$PYTHON_BIN" -m museloop.cli.main init)
+SERVE_CMD=("$PYTHON_BIN" -m museloop.api.main)
 
 # 终端后端：museloop 只用 herdr-core（hc），没装 hc 才退回代码自带的 tmux 默认值。
 case "$TERMINAL" in

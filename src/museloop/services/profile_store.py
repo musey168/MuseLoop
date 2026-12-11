@@ -1,4 +1,4 @@
-"""Local agent-store persistence for MUSELOOP agent profiles.
+"""Local agent-store persistence for museloop agent profiles.
 
 Single owner of the ``LOCAL_AGENT_STORE_DIR`` boundary: resolving a profile
 *name* to a path inside the store, writing a profile atomically, and deleting

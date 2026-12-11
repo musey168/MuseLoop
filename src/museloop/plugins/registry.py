@@ -14,7 +14,7 @@ ENTRY_POINT_GROUP = "museloop.plugins"
 
 
 class PluginRegistry:
-    """Registry for discovered MUSELOOP plugins and their hook handlers."""
+    """Registry for discovered museloop plugins and their hook handlers."""
 
     def __init__(self) -> None:
         """Initialize an empty plugin registry."""
@@ -23,7 +23,7 @@ class PluginRegistry:
         self._dispatch: dict[str, list[Any]] = {}
 
     async def load(self) -> None:
-        """Discover, instantiate, and set up all registered MUSELOOP plugins."""
+        """Discover, instantiate, and set up all registered museloop plugins."""
 
         entry_points = importlib.metadata.entry_points(group=ENTRY_POINT_GROUP)
         for entry_point in entry_points:
@@ -39,7 +39,7 @@ class PluginRegistry:
                 plugin = plugin_class()
                 await plugin.setup()
                 self._register(plugin)
-                logger.info("Loaded MUSELOOP plugin: %s", entry_point.name)
+                logger.info("Loaded museloop plugin: %s", entry_point.name)
             except Exception:
                 logger.warning(
                     "Failed to load plugin '%s'",
@@ -48,7 +48,7 @@ class PluginRegistry:
                 )
 
         if not self._plugins:
-            logger.info("No MUSELOOP plugins registered (museloop.plugins entry point group is empty)")
+            logger.info("No museloop plugins registered (museloop.plugins entry point group is empty)")
 
     def _register(self, plugin: MuseloopPlugin) -> None:
         """Register a plugin instance and index any decorated hook methods."""

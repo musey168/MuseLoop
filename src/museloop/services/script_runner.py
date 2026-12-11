@@ -475,7 +475,7 @@ def _close_journal_terminal(run_id: str, terminal_id: str) -> bool:
     The probe and the teardown run under one ``session_lifecycle_lock``. A create
     takes the same lock, so no terminal can take over the names between them.
     Anything not proven fails closed: the sweep leaves that terminal alone. On herdr
-    the probe cannot yet prove a MUSELOOP terminal live (#1565), so this closes nothing.
+    the probe cannot yet prove a museloop terminal live (#1565), so this closes nothing.
     Returns whether this call closed the terminal.
     """
     metadata = get_terminal_metadata(terminal_id)

@@ -1,4 +1,4 @@
-"""ConfigService — single reader for MUSELOOP's unified configuration.
+"""ConfigService — single reader for museloop's unified configuration.
 
 Unifies the two config surfaces named in issue #357:
 
@@ -742,7 +742,7 @@ def _keep_finished_config() -> KeepFinishedConfig:
 
 
 class ConfigService:
-    """Single reader/writer for MUSELOOP's unified configuration.
+    """Single reader/writer for museloop's unified configuration.
 
     Stateless — every method re-resolves from env/file on each call (settings
     files are small and infrequently read; see ``settings_service.get_server_settings``

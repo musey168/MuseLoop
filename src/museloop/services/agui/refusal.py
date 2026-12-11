@@ -116,7 +116,7 @@ class _Bucket:
 class RefusalLimiter:
     """Which refusals are published, with bounded memory.
 
-    A bucket is a terminal MUSELOOP knows, or one shared bucket for every call it
+    A bucket is a terminal museloop knows, or one shared bucket for every call it
     can't attribute. In each window a bucket publishes at most ``per_bucket``
     records, each for a different name, and the server at most
     ``global_per_window``. Any other call is folded: counted in its bucket, and

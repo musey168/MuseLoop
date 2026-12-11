@@ -163,7 +163,7 @@ def _parse_env_pairs(pairs):
 @click.option(
     "--allowed-tools",
     multiple=True,
-    help="覆盖 allowedTools（MUSELOOP 格式：execute_bash、fs_read、@museloop-mcp-server）。可重复。",
+    help="覆盖 allowedTools（museloop 格式：execute_bash、fs_read、@museloop-mcp-server）。可重复。",
 )
 @click.option(
     "--async",
@@ -319,7 +319,7 @@ def launch(
                 )
                 if provider == "kiro_cli":
                     # The kiro-cli TUI blocks on an interactive "Yes, I accept"
-                    # consent dialog when --trust-all-tools is set. MUSELOOP answers
+                    # consent dialog when --trust-all-tools is set. museloop answers
                     # it automatically after launch (the provider verifies the
                     # dialog first), so no --legacy-ui suppression is needed —
                     # and --legacy-ui must not be used, because it selects the
@@ -341,7 +341,7 @@ def launch(
                     )
                 elif provider == "opencode_cli":
                     # OpenCode's `--auto` is not passed: v2's `opencode mini`
-                    # rejects it, on v1 MUSELOOP does not pass it, and on neither
+                    # rejects it, on v1 museloop does not pass it, and on neither
                     # does it override the install-time deny rules. So
                     # permissions are install-time only (docs/opencode-cli.md).
                     click.echo(
@@ -381,7 +381,7 @@ def launch(
                         click.echo(
                             click.style(
                                 f"\n  警告：已安装的 Kiro 智能体 '{agents}' 的 "
-                                'tools 是 ["*"]：它在 MUSELOOP 把工具策略写进 `tools` 之前\n'
+                                'tools 是 ["*"]：它在 museloop 把工具策略写进 `tools` 之前\n'
                                 "  就安装了，所以这个限制并没有生效。请重新运行：\n"
                                 f"    museloop install {agents} --provider kiro_cli\n",
                                 fg="yellow",
@@ -502,7 +502,7 @@ def launch(
         if server_delivers_message:
             body["initial_message"] = message
         else:
-            # This launch has no MUSELOOP-delivered first message: non-headless
+            # This launch has no museloop-delivered first message: non-headless
             # launches attach instead, and a no-message headless launch has no
             # task to deliver. Ask the server to use the provider's start-prompt
             # seam for memory. Other create callers default to the first-message

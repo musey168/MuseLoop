@@ -1,7 +1,7 @@
 """#1199 (provisional): the operator's local model declarations, ``decisions.match``.
 
 The catalog says what each model a CLI runs is good for: its context window, a relative cost
-and the task features it suits. MUSELOOP's local matcher (``decisions.match``, the module) reads it
+and the task features it suits. museloop's local matcher (``decisions.match``, the module) reads it
 to pick a CLI and tier for an ephemeral helper. It is never sent to any decider, and records
 carry only its keyed hash.
 
@@ -228,7 +228,7 @@ def load_catalog(
     models: dict[str, dict[str, ModelFacts]] = {}
     for provider, entries in declared.items():
         if provider not in providers:
-            warnings.append(f"{_path('models', provider)} is not a MUSELOOP provider; dropped")
+            warnings.append(f"{_path('models', provider)} is not a museloop provider; dropped")
             continue
         if not isinstance(entries, dict):
             warnings.append(f"{_path('models', provider)} must be an object; dropped")

@@ -682,7 +682,7 @@ async def test_each_mcp_open_is_logged_at_debug(cwd, caplog):
 #: Every message MUSELOOP may log while a v3 launch is attested in these tests. Any
 #: other record, such as a panel row or title, could carry screen text.
 _ATTESTATION_LOG_SHAPES = (
-    re.compile(r"Profile 'v3ro' not loadable by MUSELOOP; skipping --model resolution: no profile"),
+    re.compile(r"Profile 'v3ro' not loadable by museloop; skipping --model resolution: no profile"),
     re.compile(r"Profile 'v3ro' sets no Kiro effort: no profile"),
     re.compile(
         r"kiro_cli: terminal t1234567 /mcp open \d+ at \d+\.\d s: "

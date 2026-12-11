@@ -1,9 +1,9 @@
 """HerdrAppInboxService: event inbox for the herdr-app backend.
 
-Follows herdr-core's event stream for the MUSELOOP core: delivers inbox messages
+Follows herdr-core's event stream for the museloop core: delivers inbox messages
 when an agent reports idle or done, records status transitions, tears down
-MUSELOOP terminals whose program finished or was lost, names spaces and tabs when
-the app changes its layout, and reconciles MUSELOOP rows with live terminals.
+museloop terminals whose program finished or was lost, names spaces and tabs when
+the app changes its layout, and reconciles museloop rows with live terminals.
 
 Only terminals carrying ``museloop.managed=1`` and this server's ``museloop.home`` are
 ours; another museloop-server sharing the core owns the rest.
@@ -34,17 +34,17 @@ BACKOFF_MAX_S = 30
 SETTLE_RETRY_S = 10.5
 
 
-# --- Seams to the rest of MUSELOOP (patched in tests; imports local to avoid cycles) ---
+# --- Seams to the rest of museloop (patched in tests; imports local to avoid cycles) ---
 
 
 def _teardown(terminal_id: str, end_reason: str) -> None:
-    """Tear down a MUSELOOP terminal whose program finished, unless MUSELOOP is already doing so.
+    """Tear down a museloop terminal whose program finished, unless museloop is already doing so.
 
-    MUSELOOP's own deletes end in the same ``finished`` event. A single-terminal
+    museloop's own deletes end in the same ``finished`` event. A single-terminal
     delete unregisters the terminal before killing it, so its event is never
     mapped. Session teardown kills first, but holds the session's lifecycle
     lock from ``kill_session`` until its rows are gone: taking that lock and
-    finding the row still there means no MUSELOOP delete owns this terminal.
+    finding the row still there means no museloop delete owns this terminal.
     """
     from museloop.clients import database
     from museloop.services.herdr_inbox_service import (
@@ -131,7 +131,7 @@ class HerdrAppInboxService:
         self._settling: Dict[str, "asyncio.Task[None]"] = {}
 
     def _managed_id(self, record: Any) -> Optional[str]:
-        """MUSELOOP terminal id of one of this server's terminals, else None."""
+        """museloop terminal id of one of this server's terminals, else None."""
         labels = record.get("labels") if isinstance(record, dict) else None
         if not isinstance(labels, dict):
             return None
@@ -258,7 +258,7 @@ class HerdrAppInboxService:
             if not (tid and address):
                 return
             if etype == "restarted" and self._tid_at(address) is None:
-                # A kept agent was lost and replaced by a shell; MUSELOOP already tore it down.
+                # A kept agent was lost and replaced by a shell; museloop already tore it down.
                 await self._kill(address)
             else:
                 with self._state_lock:
@@ -281,7 +281,7 @@ class HerdrAppInboxService:
             await self._kill(str(address))
         elif etype == "removed":
             self.unregister_terminal(tid)
-            # Removed outside MUSELOOP (`hc rm`): no kill_address closes its input.
+            # Removed outside museloop (`hc rm`): no kill_address closes its input.
             await asyncio.to_thread(self._backend.release_input, str(address))
 
     async def _kill(self, address: str) -> None:
@@ -343,7 +343,7 @@ class HerdrAppInboxService:
             await asyncio.gather(*list(self._delivering.values()), return_exceptions=True)
 
     def _reconcile(self) -> None:
-        """Drop MUSELOOP rows whose terminal finished here and kill our live terminals without a row.
+        """Drop museloop rows whose terminal finished here and kill our live terminals without a row.
 
         A row is dropped only when the core has a record for its terminal id
         under this server's ``museloop.home`` and every such record is finished.

@@ -20,7 +20,7 @@ Rule catalogue — eight rules:
   ``RecursionError`` instead, which the arm below converts).
 - ``disallowed-import`` (ERROR) — static or literal-string dynamic import
   whose first dotted segment is in ``SCRIPT_LINT_DISALLOWED_IMPORT_PREFIXES``
-  (scripts reach MUSELOOP over HTTP only; the ``museloop_workflow`` shim is the
+  (scripts reach museloop over HTTP only; the ``museloop_workflow`` shim is the
   sanctioned surface and is not in the set).
 - ``dynamic-import`` (WARNING) — ``importlib.import_module``/``__import__``
   with a non-literal target: static analysis cannot verify it (Q1=A).
@@ -53,7 +53,7 @@ Rule catalogue — eight rules:
   "never validated"; that was false, corrected by PR #628's review.) ``step()``
   is the surface that checks early, and this rule is the only layer that can see
   the difference statically.
-- ``invalid-step-id`` (ERROR) — a MUSELOOP ``step()`` or ``run_step()`` call whose
+- ``invalid-step-id`` (ERROR) — a museloop ``step()`` or ``run_step()`` call whose
   explicit ``step_id=`` is a string literal that does not match the shared
   ``WORKFLOW_NAME_RE`` accepted by the server, or an f-string whose literal
   text alone already breaks it (``f"review:{name}"``: no value of ``name`` can
@@ -231,7 +231,7 @@ def _walk_tree(tree: ast.AST, findings: List[LintFinding]) -> None:
             for alias in node.names:
                 _check_module(alias.name, node.lineno, findings)
         elif isinstance(node, ast.ImportFrom):
-            # level>0 (relative import) cannot name an absolute MUSELOOP path.
+            # level>0 (relative import) cannot name an absolute museloop path.
             if node.level == 0 and node.module:
                 _check_module(node.module, node.lineno, findings)
         elif isinstance(node, ast.Call) and _is_dynamic_import_call(node.func):
@@ -250,7 +250,7 @@ def _walk_tree(tree: ast.AST, findings: List[LintFinding]) -> None:
                         line=node.lineno,
                         message=(
                             "动态导入的目标不是字面量，无法校验"
-                            "是否违反 MUSELOOP 内部模块导入禁令"
+                            "是否违反 museloop 内部模块导入禁令"
                         ),
                     )
                 )
@@ -404,7 +404,7 @@ def _is_bound_museloop_step_call(
     step_names: set[str],
     run_step_names: set[str],
 ) -> bool:
-    """Match a MUSELOOP step call only when its top-level import establishes provenance."""
+    """Match a museloop step call only when its top-level import establishes provenance."""
     if isinstance(func, ast.Name):
         return func.id in step_names or func.id in run_step_names
     if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
@@ -532,8 +532,8 @@ def _check_module(dotted: str, lineno: int, findings: List[LintFinding]) -> None
                 severity="error",
                 line=lineno,
                 message=(
-                    f"不允许导入 MUSELOOP 内部模块 '{dotted}'——"
-                    "脚本只能通过 HTTP 访问 MUSELOOP（见编写指南）"
+                    f"不允许导入 museloop 内部模块 '{dotted}'——"
+                    "脚本只能通过 HTTP 访问 museloop（见编写指南）"
                 ),
             )
         )

@@ -1,4 +1,4 @@
-"""MCP App (SEP-1865 + SEP-2133) resource package for MUSELOOP.
+"""MCP App (SEP-1865 + SEP-2133) resource package for museloop.
 
 Exposes two host-rendered surfaces, both **default-off** and **degrading
 gracefully**:

@@ -115,18 +115,18 @@ class TestCodexCurrentComposer:
         ("screen", "expected"),
         [
             (
-                "› [MUSELOOP Handoff] repeat the exact task\n"
+                "› [museloop Handoff] repeat the exact task\n"
                 "• completed\n"
                 "›\n"
                 "  ? for shortcuts                     88% context left",
                 "",
             ),
             (
-                "› [MUSELOOP Handoff] repeat the exact task\n"
+                "› [museloop Handoff] repeat the exact task\n"
                 "  keep this sparse multiline draft\n"
                 "\n"
                 "  gpt-5.6-terra high · ~/work",
-                "› [MUSELOOP Handoff] repeat the exact task\n" "  keep this sparse multiline draft",
+                "› [museloop Handoff] repeat the exact task\n" "  keep this sparse multiline draft",
             ),
         ],
     )
@@ -2192,7 +2192,7 @@ class TestCodexAcceptance20260908Spinner:
         matched "•" before this fix, so a frame landing on "◦" misclassified
         as IDLE mid-turn."""
         screen_lines = [
-            "› [MUSELOOP Handoff] Apply the two edits.",
+            "› [museloop Handoff] Apply the two edits.",
             "",
             "◦Applying both edits(52s • esc to interrupt)»Ask Codex to do "
             "anything gpt-6-astra ultra · ~/path",
@@ -2207,7 +2207,7 @@ class TestCodexAcceptance20260908Spinner:
         exactly as captured mid-turn: "•Applying both edits(43s • esc to
         interrupt)»Ask Codex to do anything gpt-6-astra ultra · ~/path"."""
         screen_lines = [
-            "› [MUSELOOP Handoff] Apply the two edits.",
+            "› [museloop Handoff] Apply the two edits.",
             "",
             "•Applying both edits(43s • esc to interrupt)»Ask Codex to do "
             "anything gpt-6-astra ultra · ~/path",
@@ -2303,7 +2303,7 @@ class TestCodexBulletFormatStatusDetection:
         bullet must not trip COMPLETED on its own.
         """
         output = (
-            "› [MUSELOOP Handoff] do task\n"
+            "› [museloop Handoff] do task\n"
             '• Called museloop-mcp-server.load_skill({"name":"museloop-worker-protocols"})\n'
             "  └ skill body text\n"
             "\n"
@@ -2318,7 +2318,7 @@ class TestCodexBulletFormatStatusDetection:
     def test_get_status_completed_when_real_reply_after_tool_call(self):
         """COMPLETED when a real "•" reply follows the MCP tool-call marker."""
         output = (
-            "› [MUSELOOP Handoff] do task\n"
+            "› [museloop Handoff] do task\n"
             '• Called museloop-mcp-server.load_skill({"name":"museloop-worker-protocols"})\n'
             "  └ skill body text\n"
             "• Done — created the function.\n"
@@ -2396,7 +2396,7 @@ class TestCodexBulletFormatStatusDetection:
     def test_get_status_processing_tui_spinner(self):
         """PROCESSING when TUI shows • Working spinner, not false COMPLETED."""
         output = (
-            "› [MUSELOOP Handoff] Supervisor terminal ID: sup-123. Do the task.\n"
+            "› [museloop Handoff] Supervisor terminal ID: sup-123. Do the task.\n"
             "\n"
             "• Working (0s • esc to interrupt)\n"
             "\n"
@@ -2430,7 +2430,7 @@ class TestCodexBulletFormatStatusDetection:
     def test_get_status_processing_dynamic_spinner_text(self):
         """PROCESSING when TUI shows spinner with dynamic prefix text."""
         output = (
-            "› [MUSELOOP Handoff] Do the task.\n"
+            "› [museloop Handoff] Do the task.\n"
             "\n"
             "• Creating /tmp/file.py\n"
             "\n"
@@ -2508,7 +2508,7 @@ class TestCodexV0111FooterFormat:
     def test_get_status_processing_v0111_spinner(self):
         """PROCESSING when TUI shows spinner with v0.111.0 footer."""
         output = (
-            "› [MUSELOOP Handoff] Do the task.\n"
+            "› [museloop Handoff] Do the task.\n"
             "\n"
             "• Working (0s • esc to interrupt)\n"
             "\n"
@@ -2570,7 +2570,7 @@ class TestCodexV0136FooterFormat:
     def test_get_status_processing_v0136_spinner(self):
         """PROCESSING when TUI shows spinner with v0.136 footer."""
         output = (
-            "› [MUSELOOP Handoff] Do the task.\n"
+            "› [museloop Handoff] Do the task.\n"
             "\n"
             "• Working (0s • esc to interrupt)\n"
             "\n"
@@ -2752,15 +2752,15 @@ class TestCodexBulletFormatExtraction:
         Codex emits "• Called museloop-mcp-server.load_skill({...})" when invoking an
         MCP tool, followed by "└ <tool output>". The next "•" line is the actual
         model reply. Anchoring on the tool-call marker would pull tool output
-        (e.g. skill body containing "[MUSELOOP Handoff]") into the extracted output.
+        (e.g. skill body containing "[museloop Handoff]") into the extracted output.
         """
         output = (
-            "› [MUSELOOP Handoff] Create a Python function called 'add_numbers'.\n"
+            "› [museloop Handoff] Create a Python function called 'add_numbers'.\n"
             '• Called museloop-mcp-server.load_skill({"name":"museloop-worker-protocols"})\n'
             "  └ # MUSELOOP Worker Protocols\n"
             "\n"
             "    Use this skill when acting as a worker agent.\n"
-            "    For example, Codex workers receive a `[MUSELOOP Handoff]` prefix.\n"
+            "    For example, Codex workers receive a `[museloop Handoff]` prefix.\n"
             "\n"
             "• def add_numbers(a, b):\n"
             "      return a + b\n"
@@ -2773,7 +2773,7 @@ class TestCodexBulletFormatExtraction:
 
         assert "def add_numbers(a, b):" in message
         assert "return a + b" in message
-        assert "[MUSELOOP Handoff]" not in message
+        assert "[museloop Handoff]" not in message
         assert "MUSELOOP Worker Protocols" not in message
         assert "Called museloop-mcp-server" not in message
 
@@ -2784,10 +2784,10 @@ class TestCodexBulletFormatExtraction:
         per-line tool-call check sees an empty line and is bypassed.
         """
         output = (
-            "› [MUSELOOP Handoff] do task\n"
+            "› [museloop Handoff] do task\n"
             "\n"
             '• Called museloop-mcp-server.load_skill({"name":"museloop-worker-protocols"})\n'
-            "  └ skill body with [MUSELOOP Handoff] reference\n"
+            "  └ skill body with [museloop Handoff] reference\n"
             "\n"
             "• def add_numbers(a, b):\n"
             "      return a + b\n"
@@ -2799,7 +2799,7 @@ class TestCodexBulletFormatExtraction:
         message = provider.extract_last_message_from_script(output)
 
         assert "def add_numbers(a, b):" in message
-        assert "[MUSELOOP Handoff]" not in message
+        assert "[museloop Handoff]" not in message
         assert "skill body" not in message
 
     def test_extract_skips_multiple_tool_calls(self):

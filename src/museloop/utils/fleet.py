@@ -1,4 +1,4 @@
-"""Client for a MUSELOOP fleet's worker broker.
+"""Client for a museloop fleet's worker broker.
 
 `museloop fleet` and `museloop worker` talk to a broker over HTTP. They do not talk to
 Kubernetes, and that is the point of this module living in core: the contract is

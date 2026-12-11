@@ -415,7 +415,7 @@ def _classify_launch_target_kind(
 
 # Issue #1082, provisional: the end reason of a launch whose terminal row a
 # teardown removed before the launch record existed. That teardown had nothing
-# to stamp and its own reason is no longer known, so MUSELOOP closes the record as
+# to stamp and its own reason is no longer known, so museloop closes the record as
 # its own cleanup of state nobody owns any more.
 _UNSTAMPED_TEARDOWN_END_REASON = "stale_cleanup"
 
@@ -492,7 +492,7 @@ def resolve_launch_provider(launch_plan: "LaunchPlan | None", provider: str) -> 
 def resolve_launch_model(
     model: Optional[str], profile: Optional[AgentProfile], launch_plan: "LaunchPlan | None" = None
 ) -> Optional[str]:
-    """Resolve the model MUSELOOP passes to a provider for this launch."""
+    """Resolve the model museloop passes to a provider for this launch."""
     if launch_plan is not None and launch_plan.provider is not None:
         # #1099: a routed launch's profile names the fallback provider's model id, so only
         # the plan can name the model the decided provider runs.
@@ -505,7 +505,7 @@ def resolve_launch_model(
 
 
 def resolve_launch_effort(launch_plan: "LaunchPlan | None" = None) -> Optional[str]:
-    """Resolve the effort MUSELOOP passes to a provider for this launch (#1068 C, #1083).
+    """Resolve the effort museloop passes to a provider for this launch (#1068 C, #1083).
 
     Unlike the model, effort is never a per-call override or a profile-level default read
     here: a provider falls back to its own profile config (``claudeConfig.effort``,
@@ -725,7 +725,7 @@ def inject_memory_context(
     consulted, so a replayed workflow run sees the memory the ORIGINAL run
     recorded rather than whatever the store holds today. When it is None this
     function behaves exactly as it always has, which is what keeps every
-    non-workflow terminal in MUSELOOP unaffected — and this module deliberately knows
+    non-workflow terminal in museloop unaffected — and this module deliberately knows
     nothing about workflows: the parameter is named for its content, not its
     origin.
     """
@@ -798,7 +798,7 @@ def _memory_start_prompt(skill_prompt: Optional[str], terminal_id: str) -> Optio
 
     In v1 a configured context manager needs the real first task, so those
     terminals stay on ``inject_memory_context``. Interactive launches have no
-    MUSELOOP-delivered first message; their provider start prompt is the only
+    museloop-delivered first message; their provider start prompt is the only
     available injection seam for v2.
     """
     from museloop.services.settings_service import is_memory_enabled
@@ -830,7 +830,7 @@ def _memory_start_prompt(skill_prompt: Optional[str], terminal_id: str) -> Optio
     try:
         context = memory_context_for_terminal(terminal_id)
     except Exception as e:
-        # Leave the terminal unmarked so a later MUSELOOP-delivered first message
+        # Leave the terminal unmarked so a later museloop-delivered first message
         # can retry through the established injection path.
         logger.warning(f"Failed to inject start memory for terminal {terminal_id}: {e}")
         return skill_prompt
@@ -997,7 +997,7 @@ def _delete_rows_killed_with_session_locked(session_name: str, terminal_id: str)
     own row is left to the caller, which deletes it as ``launch_failed``.
     The caller runs this only once the session is known to be gone (a confirmed
     kill, or a strict lookup that finds it absent): with the kill unconfirmed
-    the peer may still be alive, and deleting its row would orphan it from MUSELOOP.
+    the peer may still be alive, and deleting its row would orphan it from museloop.
     Best-effort, never raises.
     """
     peers = _peer_terminal_ids_locked(session_name, terminal_id)
@@ -1047,7 +1047,7 @@ def _roll_back_backend_create_locked(
       the session survives: tmux drops a session when its last window dies, and
       the peer window that made the session non-empty at the `session_exists`
       check can be reaped by its own process exiting before this rollback runs --
-      the lifecycle lock serializes MUSELOOP's transitions, not a pane's exit. In that
+      the lifecycle lock serializes museloop's transitions, not a pane's exit. In that
       race the session collapses and the peer's registry row is left pointing at
       a dead session. Killing the whole session instead would be strictly worse
       (it would destroy peers that ARE alive, which is the common case), so this
@@ -1109,7 +1109,7 @@ def _clear_stale_session_state(session_name: str) -> None:
 
     Called from the locked ``new_session`` branch of the create, once the
     duplicate-session check has proved the name is free. tmux session names are
-    reusable labels, and MUSELOOP keeps state outside tmux keyed by exactly that
+    reusable labels, and museloop keeps state outside tmux keyed by exactly that
     label, so anything not wiped here is silently inherited by the new session.
 
     Two stores today:
@@ -1362,7 +1362,7 @@ def _roll_back_failed_create(
        Idempotent (``DELETE ... WHERE id = ?``), a no-op when the failure
        happened before the row was written.
     5. Worktree -- a worktree created before a later step failed would
-       otherwise survive as an orphan worktree + branch with no MUSELOOP-side
+       otherwise survive as an orphan worktree + branch with no museloop-side
        record pointing at it.
     """
     if terminal_id is not None:
@@ -1894,7 +1894,7 @@ def _helper_stage_a(
         if env_vars and kiro_launch_home.KIRO_HOME_ENV in env_vars:
             raise KiroLaunchRefusal(
                 "kiro_home_invalid:forwarded",
-                "临时 Kiro 助手使用 MUSELOOP 自己的 KIRO_HOME；"
+                "临时 Kiro 助手使用 museloop 自己的 KIRO_HOME；"
                 "不要在 env_vars 中转发 KIRO_HOME",
             )
         sample = kiro_launch_home.kiro_home_path("0" * 8)
@@ -1903,7 +1903,7 @@ def _helper_stage_a(
         ):
             raise KiroLaunchRefusal(
                 "kiro_home_invalid:unsafe_path",
-                "MUSELOOP home 路径含有 herdr 无法传给窗格的字符",
+                "museloop home 路径含有 herdr 无法传给窗格的字符",
             )
     except KiroLaunchRefusal as exc:
         raise _ephemeral_kiro_refusal(agent_profile, caller_id, exc) from None
@@ -1948,7 +1948,7 @@ def _prepare_kiro_launch(
 
     Renders the helper's universal agent file from the profile Step 0 verified,
     creates and seeds the home with its sentinel and placeholders, checks both
-    agent files from disk with MUSELOOP's v3 validator for this grant and the
+    agent files from disk with museloop's v3 validator for this grant and the
     probed schema, runs the workspace check again on the final cwd (a worktree
     included), and seals the home. Any refusal removes the home again.
     Blocking I/O: callers to_thread it.
@@ -2022,7 +2022,7 @@ def _keep_kiro_home_out_of_session(session_name: str, kiro_launch: Optional[Kiro
     every later window in the session would start with this helper's
     ``KIRO_HOME``, and the release would stop those windows' processes as owners
     of the home. The session gets back the ``KIRO_HOME`` it would have had
-    without the launch (the server's own, if MUSELOOP forwards one), and the first
+    without the launch (the server's own, if museloop forwards one), and the first
     pane keeps its value. Called inside the create's rollback guard: when the
     backend cannot put it back, the session is torn down and the launch fails.
     """
@@ -2662,9 +2662,9 @@ async def _create_terminal_unguarded(
                 allowed_tools = resolve_allowed_tools(
                     profile.allowedTools, profile.role, mcp_server_names
                 )
-            # Kiro runs headlessly, so current MUSELOOP behavior always bypasses its
+            # Kiro runs headlessly, so current museloop behavior always bypasses its
             # interactive approval prompt. Profile/MCP policy remains enforced
-            # by MUSELOOP, while unrestricted profiles additionally force legacy UI.
+            # by museloop, while unrestricted profiles additionally force legacy UI.
             # Mirror the launch-time precedence (`model or profile.model`, see
             # _get_profile_model): probing the profile snapshot alone would let an
             # explicit override launch --model on a wrapper never probed for it.
@@ -3181,7 +3181,7 @@ async def _create_terminal_unguarded(
         # the tmux create and the registry row use, or a create and a teardown of
         # what is really one session would take two different locks.
         if new_session and not session_name.startswith(SESSION_PREFIX):
-            # Ensure session name has the MUSELOOP prefix for identification
+            # Ensure session name has the museloop prefix for identification
             session_name = f"{SESSION_PREFIX}{session_name}"
 
         # Step 3: Build a runtime skill catalog only for providers that consume
@@ -3216,7 +3216,7 @@ async def _create_terminal_unguarded(
             and kiro_install_predates_native_enforcement(agent_profile, allowed_tools)
         ):
             # Kiro enforces the installed agent JSON's `tools`. A file written
-            # before MUSELOOP put the policy there still says ["*"], so the
+            # before museloop put the policy there still says ["*"], so the
             # restriction this request carries is not what the agent runs with.
             logger.warning(
                 f"Terminal {terminal_id}: the installed Kiro agent '{agent_profile}' has "
@@ -3234,9 +3234,9 @@ async def _create_terminal_unguarded(
         # Copilot gets the catalog baked at install time.
         #
         # Issue #1082 (provisional): a fresh (non-resume) Claude Code launch
-        # gets a MUSELOOP-generated session id, stored on the launch record so a
+        # gets a museloop-generated session id, stored on the launch record so a
         # later usage adapter can join provider-native session logs to this
-        # terminal without MUSELOOP reading any transcript itself. Only Claude Code
+        # terminal without museloop reading any transcript itself. Only Claude Code
         # exposes a caller-chosen session id today; every other provider's
         # stored id stays None.
         fresh_claude_session_id: Optional[str] = (
@@ -3313,7 +3313,7 @@ async def _create_terminal_unguarded(
             cleanup would tear down nothing, and the failure would leave a live
             tmux session with no registry row -- the exact divergence #498 exists
             to eliminate. A "database is locked" OperationalError out of
-            db_create_terminal is an ordinary outcome under MUSELOOP's concurrent
+            db_create_terminal is an ordinary outcome under museloop's concurrent
             writers, so this is a routine path, not a pathological one.
 
             NOT covered (pre-existing, and deliberately not claimed): a failure
@@ -3596,7 +3596,7 @@ async def _create_terminal_unguarded(
         # (#1458). Only ``provider.initialize()`` is left outside it.
         provider_instance = registered_provider
 
-        # Interactive prompt-capable providers have no MUSELOOP first message, so
+        # Interactive prompt-capable providers have no museloop first message, so
         # inject memory through their launch prompt. Resolve after the locked
         # section: context lookup can involve a remote owner and must not run
         # while the session lifecycle lock is held. Initialization
@@ -3935,7 +3935,7 @@ def _notify_caller_of_deferred_failure(
 
     if caller_id:
         try:
-            # A notice MUSELOOP wrote: marked, so its own failure is not reported
+            # A notice museloop wrote: marked, so its own failure is not reported
             # back to the worker, which did not write it.
             create_inbox_message(
                 sender_id=terminal_id,
@@ -4103,7 +4103,7 @@ def terminal_input_refusal(
     """The refusal for typed input to this terminal, or None to accept it (#1074).
 
     Provisional (#1074): a ``kiro_cli`` terminal takes input only when its row
-    records that its identity check passed (``identity_verified`` True). MUSELOOP
+    records that its identity check passed (``identity_verified`` True). museloop
     grants that trust from the positive record; it never infers it from a
     missing failure record. So a pane still initializing, one whose init timed
     out or was interrupted by a server restart before its header was read, and
@@ -4365,10 +4365,10 @@ def _resolve_existing_session_incarnation_locked(session_name: str) -> str:
 
 
 def _deferred_failure_delete_worker(terminal_id: str) -> bool:
-    """Whether MUSELOOP, rather than an external lifecycle owner, must tear down.
+    """Whether museloop, rather than an external lifecycle owner, must tear down.
 
     Local callers, cross-node callbacks and elastic workers all have an explicit
-    MUSELOOP-owned failure-delivery/release contract. A terminal with none of those
+    museloop-owned failure-delivery/release contract. A terminal with none of those
     is operator/external-observer owned (Bridge is the primary example): delete
     would erase the only durable failure surface and turn a known init failure
     into a generic 404/orphaned observation.
@@ -4440,9 +4440,9 @@ async def _clear_deferred_init_external_owner(terminal_id: str) -> None:
 
 
 class KiroIdentityNotRecordedError(RuntimeError):
-    """MUSELOOP could not durably record that a Kiro runtime passed its identity check (#1074).
+    """museloop could not durably record that a Kiro runtime passed its identity check (#1074).
 
-    The create fails: a pane MUSELOOP cannot record as verified is not trusted with
+    The create fails: a pane museloop cannot record as verified is not trusted with
     input, so there is no fallback record for the positive marker.
     """
 
@@ -4451,7 +4451,7 @@ async def _audit_kiro_attestation(terminal_id: str, provider_instance: Any) -> N
     """Record what a Kiro helper's /tools and /mcp list panels showed (#1167 Phase 2).
 
     The header's model is audited, not refused, when it differs from the
-    ``--model`` MUSELOOP launched.
+    ``--model`` museloop launched.
     """
     attestation = getattr(provider_instance, "attestation", None)
     launch = getattr(provider_instance, "_launch", None)
@@ -4459,7 +4459,7 @@ async def _audit_kiro_attestation(terminal_id: str, provider_instance: Any) -> N
         return
     if launch.model is not None and attestation.model != launch.model:
         logger.warning(
-            "Kiro terminal %s shows model %r in its header; MUSELOOP launched --model %r",
+            "Kiro terminal %s shows model %r in its header; museloop launched --model %r",
             terminal_id,
             attestation.model,
             launch.model,
@@ -4489,7 +4489,7 @@ async def _record_kiro_identity_verified(terminal_id: str, provider_instance: An
     if getattr(provider_instance, "identity_verified", False) is not True:
         raise KiroIdentityNotRecordedError(
             f"终端 {terminal_id}：kiro-cli 已启动，但提供方没有报告通过"
-            "智能体身份校验，因此 MUSELOOP 不信任它。未发送任何任务。"
+            "智能体身份校验，因此 museloop 不信任它。未发送任何任务。"
         )
     for attempt in range(1, _DEFERRED_INIT_FAILURE_PERSIST_ATTEMPTS + 1):
         try:
@@ -4514,7 +4514,7 @@ async def _record_kiro_identity_verified(terminal_id: str, provider_instance: An
         if attempt < _DEFERRED_INIT_FAILURE_PERSIST_ATTEMPTS:
             await asyncio.sleep(0.05 * attempt)
     raise KiroIdentityNotRecordedError(
-        f"终端 {terminal_id}：Kiro 智能体身份校验已通过，但 MUSELOOP 无法"
+        f"终端 {terminal_id}：Kiro 智能体身份校验已通过，但 museloop 无法"
         "记录该结果，因此不信任该窗格。未发送任何任务。"
     )
 
@@ -4892,7 +4892,7 @@ def _runtime_untrusted_from_row(metadata: dict[str, Any]) -> bool:
     """The reclaim decision for a failure on this row (#1074).
 
     True for a ``kiro_cli`` runtime whose row records that its identity check
-    has not passed (``identity_verified`` False): MUSELOOP wrote that row, and did
+    has not passed (``identity_verified`` False): museloop wrote that row, and did
     not verify which agent the pane is running. A row from before the column
     (``identity_verified`` None) keeps its window, as live legacy rows are
     grandfathered; once it carries a failure, input to it is still refused.
@@ -4942,7 +4942,7 @@ def _reclaim_deferred_failure_runtime(terminal_id: str) -> bool:
     refuses input to it meanwhile.
     """
     try:
-        # As the MUSELOOP-owned path does (_notify_caller_of_deferred_failure), release
+        # As the museloop-owned path does (_notify_caller_of_deferred_failure), release
         # any ephemeral binding with the failure's reason first: the first
         # release wins. Then snapshot the scrollback while the pane exists, and
         # dismantle.
@@ -4985,18 +4985,18 @@ async def _surface_deferred_init_failure(
 ) -> bool:
     """Persist/notify one init failure and apply lifecycle ownership.
 
-    Returns True when MUSELOOP owns teardown, False when an external observer owns
+    Returns True when museloop owns teardown, False when an external observer owns
     the retained terminal. Failure metadata is written before either branch so
     GET /terminals can remain an authoritative error surface across restarts.
 
-    A Kiro runtime whose identity MUSELOOP did not durably verify must not outlive
+    A Kiro runtime whose identity museloop did not durably verify must not outlive
     its failure even when an external observer owns the row (#1074): it may be
     kiro-cli's kiro_default fallback, with every built-in tool and its
     trust-all-tools consent accepted. That decision is made once, here, from the
     row (``provider_hint`` stands in when the row cannot be read), and recorded
     in the failure as ``untrusted_runtime``. Such a runtime has its window
     closed and its runtime dismantled, and only the failure row is retained.
-    MUSELOOP-owned teardown already closes the window. Provisional (#1074): a Kiro
+    museloop-owned teardown already closes the window. Provisional (#1074): a Kiro
     pane verified before it failed, and every other provider's failure, keep
     their runtime for the owner, as before.
     """
@@ -5055,7 +5055,7 @@ async def _surface_deferred_init_failure(
             "Deferred-init failure for %s could not be persisted in SQLite",
             terminal_id,
         )
-        # MUSELOOP-owned failures are immediately notified/teardown and do not need a
+        # museloop-owned failures are immediately notified/teardown and do not need a
         # long-lived tombstone. External owners do: if SQLite is temporarily
         # unavailable, persist a small sidecar so GET /terminals remains able to
         # surface ERROR after the DB recovers or the server restarts.
@@ -5080,7 +5080,7 @@ async def _surface_deferred_init_failure(
         # Issue #1082: the launch ended here, whoever owns the row's teardown.
         # A retained external-owner tombstone (or a deferred Grok cleanup)
         # would otherwise keep the record open until some later delete stamped
-        # an unrelated reason. First reason wins, so the MUSELOOP-owned teardown
+        # an unrelated reason. First reason wins, so the museloop-owned teardown
         # below cannot overwrite it.
         await asyncio.to_thread(
             _finalize_launch_best_effort, terminal_id, end_reason="launch_failed"
@@ -5090,13 +5090,13 @@ async def _surface_deferred_init_failure(
         notification += " The failed worker terminal will be torn down."
     elif reclaimed:
         notification += (
-            " MUSELOOP had not verified its Kiro agent identity when initialization ended, so "
+            " museloop had not verified its Kiro agent identity when initialization ended, so "
             "its window was closed; the failure record is retained for its external "
             "lifecycle owner."
         )
     elif reclaimed is False:
         notification += (
-            " MUSELOOP had not verified its Kiro agent identity when initialization ended, and "
+            " museloop had not verified its Kiro agent identity when initialization ended, and "
             "closing its window could not be confirmed; input to it is refused. The "
             "failure record is retained for its external lifecycle owner; deleting the "
             "terminal closes the window."
@@ -5376,7 +5376,7 @@ def redeliver_dropped_message_with_boundary(
     path keeps both off (fresh worker, pre-existing behavior unchanged).
 
     The full re-send goes through ``dispatch_input`` with ``redelivery=True``: it
-    repeats the dispatch MUSELOOP is already waiting on, so the provider must treat
+    repeats the dispatch museloop is already waiting on, so the provider must treat
     it as another delivery attempt of the same logical turn rather than as a
     newly dispatched turn. That also means the full re-send inherits
     ``dispatch_input``'s own guards: a terminal in ERROR or (for a dialog-blocking
@@ -5823,7 +5823,7 @@ def _schedule_deferred_init(
                 # direct probe does, however, stop redelivery on a provider
                 # ERROR that appears after dispatch: replaying the task cannot
                 # fix a rejected model/session and only repeats side effects.
-                # Surface that failure to stock-MUSELOOP callers instead of silently
+                # Surface that failure to stock-museloop callers instead of silently
                 # treating ERROR as a successful start, but keep the terminal
                 # alive so external observers (including Bridge) can inspect
                 # the actual provider error rather than racing a teardown/404.
@@ -6752,7 +6752,7 @@ def dispatch_input(
         # post-clear redraw.  StatusMonitor has already armed and cleared the
         # same dispatch boundary above.
         #
-        # A redelivery re-sends the dispatch MUSELOOP is still waiting on, so it gets
+        # A redelivery re-sends the dispatch museloop is still waiting on, so it gets
         # the same boundary but must not be counted as a new logical turn.
         if provider:
             if redelivery:
@@ -7298,7 +7298,7 @@ def capture_terminal_snapshot(terminal_id: str) -> Optional[Dict]:
     # Read the pane's live working directory BEFORE anything destroys the pane.
     # Single read, reused for two purposes: the scrollback snapshot below, and
     # issue #100 Phase 1's worktree cleanup (recognizing a worktree-backed
-    # terminal from its live cwd alone -- there is no separate MUSELOOP-side record
+    # terminal from its live cwd alone -- there is no separate museloop-side record
     # of which terminals are worktree-backed). Best-effort: a read failure
     # means the snapshot's working_directory field is None and no worktree
     # cleanup runs later.
@@ -7510,13 +7510,13 @@ def dismantle_terminal_runtime(
                 logger.warning(f"Failed to kill tmux window for {terminal_id}: {e}")
 
         # issue #100 Phase 1: if this terminal was worktree-backed (its live
-        # cwd matched the MUSELOOP-managed worktree path shape), remove the
+        # cwd matched the museloop-managed worktree path shape), remove the
         # worktree + branch now that the process using it is gone.
         # `remove_worktree` is itself best-effort/never-raises, matching
         # every other step in this teardown.
         #
         # The parsed terminal_id MUST match the terminal actually being
-        # deleted here, not just "some" MUSELOOP worktree path. Without this
+        # deleted here, not just "some" museloop worktree path. Without this
         # guard: a worktree-backed terminal A (cwd
         # .../.museloop/worktrees/A) can spawn a non-worktree terminal B with
         # working_directory explicitly set to A's cwd (handoff/assign

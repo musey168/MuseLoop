@@ -2,7 +2,7 @@
 
 The TUI header names the agent, not its tools: a same-name workspace agent
 with no tools, or a file that widened on load, still shows the right name. So
-before a v3 terminal is recorded as verified, MUSELOOP opens both panels in the
+before a v3 terminal is recorded as verified, museloop opens both panels in the
 verified pane and checks what the engine actually loaded:
 
 * ``/mcp list`` shows exactly the configured servers, each running with at
@@ -74,7 +74,7 @@ _SEARCH = re.compile(r"^\s*search:\s+type to filter\s*$")
 _CLOSE = re.compile(r"^\s*esc to close(?:\s|$)")
 _MCP_EDIT_HINT = re.compile(r"^\s*To edit local configs:")
 
-#: The palette states MUSELOOP types before pressing Enter. ``/tools`` must be the
+#: The palette states museloop types before pressing Enter. ``/tools`` must be the
 #: highlighted-free completion row and nothing else, so Enter opens the panel
 #: and can never pick ``trust-all`` (Tab would select it).
 _TYPED_TOOLS = re.compile(r"^\s*/tools\s{2,}List available tools\b")
@@ -307,7 +307,7 @@ def parse_mcp_panel(screen: str) -> Dict[str, McpServerRow]:
 def granted_tags(
     grant: Iterable[str], schemas: Optional[Iterable[KiroV3EngineSchema]] = None
 ) -> frozenset[str]:
-    """The builtin tags a MUSELOOP grant may show in ``/tools``.
+    """The builtin tags a museloop grant may show in ``/tools``.
 
     ``/tools`` shows one row for each tag that an exposed built-in carries: a
     file whose ``tools`` bring ``code`` shows both ``read`` and ``write``. The

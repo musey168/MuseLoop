@@ -247,7 +247,7 @@ class HerdrInboxService:
         # SQLite outage from permanently stranding provider/FIFO state after the
         # herdr workspace itself is already gone.
         # Closed-workspace retries are keyed by the backend workspace identity,
-        # not merely by the reusable MUSELOOP session label. This fences cleanup from
+        # not merely by the reusable museloop session label. This fences cleanup from
         # a replacement workspace that later reuses the same session name.
         self._pending_closed_sessions: Dict[str, str] = {}  # workspace_id -> session_name
         # Runtime dismantling can itself be retryable (e.g. a provider private
@@ -304,7 +304,7 @@ class HerdrInboxService:
         """Register a terminal for event-based inbox delivery.
 
         Args:
-            terminal_id: MUSELOOP terminal identifier
+            terminal_id: museloop terminal identifier
             pane_id: Current herdr compact pane_id
             is_kiro: Whether this terminal runs kiro-cli (enables supplement check)
         """
@@ -374,7 +374,7 @@ class HerdrInboxService:
             logger.debug("Startup DB cleanup: no snapshot, skipping")
             return
 
-        # workspace_id -> label (= MUSELOOP session name). Skip malformed records.
+        # workspace_id -> label (= museloop session name). Skip malformed records.
         workspace_to_session = {
             ws["workspace_id"]: ws["label"]
             for ws in snapshot.get("workspaces", [])
@@ -483,7 +483,7 @@ class HerdrInboxService:
                 logger.debug("Kiro supplement check error", exc_info=True)
 
     def _cleanup_closed_session(self, session_name: str) -> bool:
-        """Reconcile one already-closed herdr workspace against durable MUSELOOP rows.
+        """Reconcile one already-closed herdr workspace against durable museloop rows.
 
         Returns False on any DB/cleanup failure so the maintenance loop retries.
         Retained deferred-init tombstones count as successfully reconciled: their
@@ -817,7 +817,7 @@ class HerdrInboxService:
             if p.get("terminal_id") and p.get("pane_id")
         }
 
-        # workspace_id -> label (= MUSELOOP session name), from snapshot.workspaces.
+        # workspace_id -> label (= museloop session name), from snapshot.workspaces.
         # Skip malformed records (missing id/label) rather than letting a
         # KeyError escape _reconcile and kill the socket loop — matches the
         # defensive .get() style used in the tabs loop below.
@@ -1486,7 +1486,7 @@ class HerdrInboxService:
             return None
 
     def _fresh_live_tab_labels_for_session(self, session_name: str) -> Optional[Set[str]]:
-        """Return fresh tab labels for one MUSELOOP session, or None if identity is unreadable.
+        """Return fresh tab labels for one museloop session, or None if identity is unreadable.
 
         Session labels are reusable, so destructive reconciliation cannot reuse
         labels captured by an older snapshot. This helper takes a fresh Herdr

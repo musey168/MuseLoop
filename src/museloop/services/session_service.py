@@ -1,6 +1,6 @@
 """Session service for session-level operations.
 
-This module provides session management functionality for MUSELOOP, where a "session"
+This module provides session management functionality for museloop, where a "session"
 corresponds to a tmux session that may contain multiple terminal windows (agents).
 
 Session Hierarchy:
@@ -9,7 +9,7 @@ Session Hierarchy:
     - Provider: The CLI agent running in the terminal (e.g., KiroCliProvider)
 
 Key Operations:
-- list_sessions(): Get all MUSELOOP-managed sessions (filtered by SESSION_PREFIX)
+- list_sessions(): Get all museloop-managed sessions (filtered by SESSION_PREFIX)
 - get_session(): Get session details including all terminal metadata
 - delete_session(): Clean up session, providers, database records, and tmux session
 
@@ -318,7 +318,7 @@ def list_sessions() -> List[Dict]:
             if (s.get("id") or "").startswith(SESSION_PREFIX)
         ]
         # Filter BEFORE the terminal read: it is what bounds the read to live
-        # MUSELOOP sessions, and it keeps a host running only non-MUSELOOP tmux sessions
+        # museloop sessions, and it keeps a host running only non-museloop tmux sessions
         # at zero queries, as it was when the read was per-session and therefore
         # never reached.
         if not museloop_sessions:
@@ -675,14 +675,14 @@ def delete_session(session_name: str, registry: PluginRegistry | None = None) ->
         Dict with 'deleted' (list of deleted session names) and 'errors' (list of error dicts).
     """
     if not session_name.startswith(SESSION_PREFIX):
-        # Every MUSELOOP session is stored under SESSION_PREFIX, so an unprefixed
+        # Every museloop session is stored under SESSION_PREFIX, so an unprefixed
         # name is never ours; at most it is a personal tmux session that
         # happens to share the operator's server. Refuse before touching
         # anything. The API canonicalises bare names to the prefixed form
         # before calling here, so this is the guard for direct callers.
         raise ValueError(
-            f"'{session_name}' 不是 MUSELOOP 会话名（MUSELOOP 会话以 "
-            f"'{SESSION_PREFIX}' 开头）；拒绝删除不是 MUSELOOP 创建的会话"
+            f"'{session_name}' 不是 museloop 会话名（museloop 会话以 "
+            f"'{SESSION_PREFIX}' 开头）；拒绝删除不是 museloop 创建的会话"
         )
     result: Dict = {"deleted": [], "errors": []}
     # Terminals whose row was actually dropped, with the metadata their
@@ -845,7 +845,7 @@ def delete_session(session_name: str, registry: PluginRegistry | None = None) ->
             # ``torn_down`` from rows that no longer exist and can only re-emit
             # post_kill_session. Reachable, not theoretical: the sweep is a DB
             # write and the engine sets neither busy_timeout nor WAL, so
-            # ``database is locked`` is an ordinary outcome under MUSELOOP's concurrent
+            # ``database is locked`` is an ordinary outcome under museloop's concurrent
             # writers. Nothing is swallowed — the failure is surfaced in
             # ``result["errors"]`` and the log, just not as an exception that also
             # destroys the event record.

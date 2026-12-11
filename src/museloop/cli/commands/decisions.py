@@ -44,7 +44,7 @@ def set_point(point: str, state: str, decider: str | None) -> None:
 
     把状态设为 shadow 或 on 也会解除正在生效的中止。解除中止需要操作者上下文：这条
     命令，或者运行 operations 服务、且没有 MUSELOOP_TERMINAL_ID 的 MCP 宿主。operations 的
-    MCP 工具对任何已绑定 MUSELOOP 终端的调用都会拒绝，即使是持有 @museloop-ops-mcp-server 的
+    MCP 工具对任何已绑定 museloop 终端的调用都会拒绝，即使是持有 @museloop-ops-mcp-server 的
     终端也一样。
     """
     # 姿态是显式声明的，不是默认的：``set_point`` 默认用受限姿态，这样忘记传的调用方

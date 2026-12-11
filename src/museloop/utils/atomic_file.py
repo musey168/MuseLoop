@@ -11,7 +11,7 @@ Two entry points share one set of guarantees:
 Several call sites (the Codex/Claude Code memory-injection plugins,
 ``utils/skill_injection.py``) implement the same "read existing content,
 compute new content, replace atomically" idiom against a shared target file
-that can be written by more than one **process** — a MUSELOOP CLI command and
+that can be written by more than one **process** — a museloop CLI command and
 ``museloop-server`` can both touch the same ``AGENTS.md`` / ``CLAUDE.md`` /
 ``.agent.md``, and multiple ``museloop-server`` worker terminals can trigger the
 hook concurrently for the same working directory.
@@ -37,18 +37,18 @@ and lives in the same directory as the target (so the final ``os.replace``
 stays on one filesystem and atomic).
 
 Unlike the ``memory_service.py`` / ``wiki_healer.py`` idiom this was modelled
-on — whose targets live under ``MUSELOOP_HOME_DIR`` (MUSELOOP's own space), so a sidecar
+on — whose targets live under ``MUSELOOP_HOME_DIR`` (museloop's own space), so a sidecar
 ``target + ".lock"`` never pollutes anything — this helper's targets are
 USER-AUTHORED files in the user's working tree (``AGENTS.md``,
 ``.claude/CLAUDE.md``, ``dev.agent.md``). A lock file placed beside each target
 would leave permanent untracked ``*.lock`` files in the user's repo. So the
-lock file is instead kept in a MUSELOOP-owned scratch directory (``LOCK_DIR``,
+lock file is instead kept in a museloop-owned scratch directory (``LOCK_DIR``,
 under ``MUSELOOP_HOME_DIR``), keyed by a hash of the target's resolved absolute
 path. This keeps the cross-process serialization guarantee intact — every
 process that locks the same target computes the same lock path — while adding
 ZERO new files to the user's tree.
 
-A threading/asyncio lock alone would not be sufficient here: the MUSELOOP CLI
+A threading/asyncio lock alone would not be sufficient here: the museloop CLI
 and ``museloop-server`` are separate OS processes, and ``fcntl.flock`` is the
 only primitive in this codebase's Unix-only lock idiom (see
 ``services/memory_service.py``, ``services/wiki_healer.py``,
@@ -57,7 +57,7 @@ only primitive in this codebase's Unix-only lock idiom (see
 Unix-only. ``fcntl`` is imported at module load; on a platform without it
 (Windows) the lock degrades to a no-op best-effort context manager rather
 than raising ImportError at import time — the write itself still happens,
-just without the inter-process guarantee. MUSELOOP is developed for macOS/Linux
+just without the inter-process guarantee. museloop is developed for macOS/Linux
 (README lists tmux as a hard requirement, which is itself Unix-oriented),
 so this is a pragmatic fallback, not the primary supported path.
 """
@@ -93,9 +93,9 @@ _LOCK_POLL_INTERVAL_SECONDS = 0.05
 
 
 def _lock_path_for(target: Path) -> Path:
-    """Return the MUSELOOP-owned lock file path for ``target``.
+    """Return the museloop-owned lock file path for ``target``.
 
-    The lock lives under ``LOCK_DIR`` (MUSELOOP's scratch space), NOT beside the
+    The lock lives under ``LOCK_DIR`` (museloop's scratch space), NOT beside the
     target, so locking a user-tree file adds no files to the user's repo. The
     lock filename is a hash of the target's *resolved absolute* path, which is
     what makes the scheme correct across processes: any process (CLI or
@@ -317,7 +317,7 @@ def locked_atomic_rewrite(
 ) -> None:
     """Read-modify-write ``target`` atomically and safely across processes.
 
-    Holds an exclusive inter-process lock — on a MUSELOOP-owned lock file under
+    Holds an exclusive inter-process lock — on a museloop-owned lock file under
     ``LOCK_DIR``, keyed by a hash of ``target``'s resolved absolute path (see
     :func:`_lock_path_for`) — for the whole read-modify-write-replace cycle, so
     two concurrent writers (same or different process) never interleave: the
@@ -349,7 +349,7 @@ def locked_atomic_rewrite(
 
     Note:
         The lock files are **permanent by design** (never unlinked), but they
-        live in MUSELOOP's scratch dir (``LOCK_DIR``), NOT beside the target — so
+        live in museloop's scratch dir (``LOCK_DIR``), NOT beside the target — so
         the user's working tree gains no files even though the targets
         themselves are user-authored. Keeping them permanent matters because
         ``fcntl.flock`` operates on the inode: an unlink+recreate between two
@@ -441,7 +441,7 @@ def locked_atomic_write(
         mode: When given, the published file carries exactly these permission
             bits whether or not ``target`` already existed, instead of
             preserving the existing mode or taking the umask default. For files
-            MUSELOOP owns outright and that may hold credentials (``settings.json``),
+            museloop owns outright and that may hold credentials (``settings.json``),
             pass ``0o600``. Leave ``None`` for user-authored files such as
             ``CLAUDE.md`` whose mode belongs to the user.
 

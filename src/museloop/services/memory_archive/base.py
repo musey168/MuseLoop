@@ -1,7 +1,7 @@
 """Memory archive backend seam (#345 D1).
 
 ``MemoryArchiveBackend`` is the ABC every import/export format implements
-(OKF first; the parked MUSELOOP-native tar.gz registers later as ``museloop``).
+(OKF first; the parked museloop-native tar.gz registers later as ``museloop``).
 Backends are constructed with a ``MemoryService`` instance and use only
 its public/validated surfaces; they never write wiki files directly.
 
@@ -58,7 +58,7 @@ class ImportReport:
 
 
 class MemoryArchiveBackend(ABC):
-    """One import/export format for the MUSELOOP memory store."""
+    """One import/export format for the museloop memory store."""
 
     format_name: str  # registry key, e.g. "okf"
 

@@ -30,7 +30,7 @@ def _coerce(value: str):
 
 @click.group()
 def config():
-    """查看和编辑统一的 MUSELOOP 配置（settings.json）。"""
+    """查看和编辑统一的 museloop 配置（settings.json）。"""
 
 
 @config.command(name="get")

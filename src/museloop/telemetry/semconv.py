@@ -1,7 +1,7 @@
-"""OpenTelemetry GenAI semantic-convention attribute keys used by MUSELOOP.
+"""OpenTelemetry GenAI semantic-convention attribute keys used by museloop.
 
 Frozen string constants for the OTel GenAI v1.37+ semantic conventions plus the
-MUSELOOP-specific extensions. Importing these keys instead of inlining strings keeps
+museloop-specific extensions. Importing these keys instead of inlining strings keeps
 attribute drift out of call sites.
 
 Spec: https://opentelemetry.io/docs/specs/semconv/gen-ai/
@@ -29,6 +29,6 @@ OPERATION_INVOKE_AGENT: Final[str] = "invoke_agent"
 OPERATION_EXECUTE_TOOL: Final[str] = "execute_tool"
 OPERATION_CHAT: Final[str] = "chat"
 
-# --- MUSELOOP extensions (namespaced under museloop.*) ---
+# --- museloop extensions (namespaced under museloop.*) ---
 MUSELOOP_TIER: Final[str] = "museloop.tier"
 MUSELOOP_ORCHESTRATION_TYPE: Final[str] = "museloop.orchestration.type"

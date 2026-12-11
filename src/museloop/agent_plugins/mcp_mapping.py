@@ -1,10 +1,10 @@
-"""Map a plugin's ``mcp.json`` into MUSELOOP's internal MCP shape — **Increment 2 only**.
+"""Map a plugin's ``mcp.json`` into museloop's internal MCP shape — **Increment 2 only**.
 
 This is the **only** module in the feature permitted to expand
 ``${PLUGIN_ROOT}``/``${PLUGIN_DATA}``, validate against ``mcp.schema.json``, or
 concern itself with launching a plugin subprocess.
 
-MUSELOOP's lingua franca for MCP is the agent-profile ``mcpServers`` dict
+museloop's lingua franca for MCP is the agent-profile ``mcpServers`` dict
 (Claude/Q CLI format), from which ``services/install_service.py`` and
 ``utils/opencode_config.py::translate_mcp_server_config`` already derive every
 provider's native form. The mapping therefore targets *that* shape rather than
@@ -19,13 +19,13 @@ The conformance points that are easy to get wrong, and are pinned here:
   ``cwd``. Not ``env`` keys, not ``command``, not ``url``, not header names or
   values. Text introduced by a replacement is **not** rescanned, and an
   unrecognized ``${...}`` stays literal. This is correctness property P9.
-* **MUSELOOP's own interpolation must not touch a mapped entry.**
+* **museloop's own interpolation must not touch a mapped entry.**
   ``install_service`` resolves ``${VAR}`` over profile content, which would
   capture a plugin's literal ``${FOO}`` and violate §9.2's "clients MUST NOT
   perform any other placeholder or environment-variable expansion". Mapped
   entries are marked pre-expanded and skipped by that pass.
 * **``env`` must not declare ``PLUGIN_ROOT``/``PLUGIN_DATA``** (§9.2) — such an
-  entry is invalidated rather than allowed to override MUSELOOP-supplied values.
+  entry is invalidated rather than allowed to override museloop-supplied values.
 * **Transport mismatch is a skip with a report**, never a failover: §7.2.1
   explicitly leaves fallback outside the format.
 * **Credentials are warned about, not rejected.** §7.2.1/§9.2 forbid them in
@@ -59,8 +59,8 @@ logger = logging.getLogger(__name__)
 
 MCP_FILENAME = "mcp.json"
 
-#: Marker written onto a mapped entry so MUSELOOP's profile-level ``${VAR}``
-#: interpolation skips it. Prefixed ``x-museloop-`` because it is MUSELOOP-internal
+#: Marker written onto a mapped entry so museloop's profile-level ``${VAR}``
+#: interpolation skips it. Prefixed ``x-museloop-`` because it is museloop-internal
 #: bookkeeping, not part of any portable format, and it is stripped before a
 #: provider config is written.
 PRE_EXPANDED_KEY = "x-museloop-pre-expanded"
@@ -71,7 +71,7 @@ _PLUGIN_DATA_TOKEN = "${PLUGIN_DATA}"
 
 _PLACEHOLDER_RE = re.compile(r"\$\{(PLUGIN_ROOT|PLUGIN_DATA)\}")
 
-#: Transports each MUSELOOP provider can actually carry.
+#: Transports each museloop provider can actually carry.
 #:
 #: Grounded in each provider's serializer, not assumed. Audited entry by entry:
 #:
@@ -88,7 +88,7 @@ _PLACEHOLDER_RE = re.compile(r"\$\{(PLUGIN_ROOT|PLUGIN_DATA)\}")
 #: * ``claude_code``, ``kimi_cli``, ``cursor_cli`` — these pass the whole entry
 #:   through (``resolve_mcp_server_config`` returns a command-less url entry
 #:   unmodified), so a url survives into the provider's own config and the
-#:   transport decision is the provider's to make, not MUSELOOP's to pre-empt.
+#:   transport decision is the provider's to make, not museloop's to pre-empt.
 #:
 #: Listing a provider here makes an undeliverable transport a *reported skip*
 #: rather than a silent claim of delivery.
@@ -96,7 +96,7 @@ _PLACEHOLDER_RE = re.compile(r"\$\{(PLUGIN_ROOT|PLUGIN_DATA)\}")
 #: The default is **stdio-only**, deliberately conservative: a provider added
 #: later and not entered here reports HTTP servers as skipped, which is a visible
 #: finding, instead of writing config its serializer cannot express. Every
-#: provider MUSELOOP ships is entered explicitly, so the default is a safety net for
+#: provider museloop ships is entered explicitly, so the default is a safety net for
 #: future code rather than a description of anything current.
 _STDIO_ONLY = frozenset({"stdio"})
 _ALL_TRANSPORTS = frozenset({"stdio", "streamable-http", "sse"})
@@ -114,7 +114,7 @@ PROVIDER_TRANSPORTS: Dict[str, frozenset] = {
     "qwen_cli": _STDIO_ONLY,
     # Serializers that can express a url entry as well as a local command.
     # ``grok_cli`` emits a TOML ``[mcp_servers.<name>]`` table with ``url``/``type``
-    # (its ``type`` vocabulary differs from MUSELOOP's — see ``GROK_URL_TRANSPORTS``);
+    # (its ``type`` vocabulary differs from museloop's — see ``GROK_URL_TRANSPORTS``);
     # ``omp`` and ``mcode`` write a JSON ``mcpServers`` document that carries the
     # entry through.
     "omp": _ALL_TRANSPORTS,
@@ -137,7 +137,7 @@ DEFAULT_TRANSPORTS = _STDIO_ONLY
 #: name outside this shape, and ``minimax_code._serialize_server`` raises
 #: ``ProviderError`` on one. That raise happens during terminal creation, so
 #: without this gate a plugin free to name its server ``Demo_Tools`` (the MCP
-#: spec and MUSELOOP's own schema place no such restriction) would make the provider
+#: spec and museloop's own schema place no such restriction) would make the provider
 #: **unlaunchable** rather than merely missing a tool. Reported as a skip here so
 #: the server is dropped and the agent still starts.
 #: Codex builds every server field as a ``-c mcp_servers.<name>.<field>=`` override
@@ -311,14 +311,14 @@ def map_mcp_config(
     provider: Optional[str] = None,
     plugin_schema_id: Optional[str] = None,
 ) -> MappedMcpResult:
-    """Map a parsed ``mcp.json`` document into MUSELOOP ``mcpServers`` entries.
+    """Map a parsed ``mcp.json`` document into museloop ``mcpServers`` entries.
 
     Args:
         root: The plugin's ``PLUGIN_ROOT`` (absolute).
         data_dir: The plugin's ``PLUGIN_DATA`` (absolute).
         cfg: The parsed ``mcp.json`` document.
         provider: Target provider, for the transport matrix. ``None`` maps for
-            MUSELOOP's internal shape without narrowing transports.
+            museloop's internal shape without narrowing transports.
         plugin_schema_id: The ``$schema`` declared in the same package's
             ``plugin.json``. When given, a mismatch invalidates the MCP
             configuration (§7.2.2.2) — the two documents must target the same
@@ -363,7 +363,7 @@ def map_mcp_config(
                     code="mcp.schema_unsupported",
                     spec_ref="§7.2.2",
                     message=(
-                        f"mcp.json declares $schema {declared!r}; this MUSELOOP version pins "
+                        f"mcp.json declares $schema {declared!r}; this museloop version pins "
                         f"{expected!r}. MCP disabled for this plugin; its skills are unaffected."
                     ),
                     path=MCP_FILENAME,
@@ -410,9 +410,9 @@ def map_mcp_config(
             Finding(
                 severity=Severity.SKIPPED,
                 code="mcp.provider_unsupported",
-                spec_ref="MUSELOOP policy",
+                spec_ref="museloop policy",
                 message=(
-                    f"Provider {provider!r} has no MCP delivery path in MUSELOOP; server "
+                    f"Provider {provider!r} has no MCP delivery path in museloop; server "
                     f"{name!r} is not delivered. Its skills are unaffected."
                 ),
                 path=f"{MCP_FILENAME}#{name}",
@@ -446,10 +446,10 @@ def map_mcp_config(
                 Finding(
                     severity=Severity.SKIPPED,
                     code="mcp.cwd_unsupported",
-                    spec_ref="MUSELOOP policy",
+                    spec_ref="museloop policy",
                     message=(
                         f"Provider {provider!r} has no working-directory field in its MCP "
-                        f"config format, so MUSELOOP carries it with a /bin/sh wrapper -- and "
+                        f"config format, so museloop carries it with a /bin/sh wrapper -- and "
                         f"/bin/sh is not available on this host. Server {name!r} declares a "
                         f"working directory that cannot be honoured, so it is not delivered "
                         f"rather than run from the wrong directory. Its skills are unaffected."
@@ -743,7 +743,7 @@ def _map_entry(
             Finding(
                 severity=Severity.SKIPPED,
                 code="mcp.server_name_unsupported",
-                spec_ref="MUSELOOP policy",
+                spec_ref="museloop policy",
                 message=(
                     f"Server {name!r} has a name the target provider cannot express "
                     f"(must match {name_pattern.pattern}); entry skipped"
@@ -867,9 +867,9 @@ def _map_stdio(
 
     env = entry.get("env")
     if isinstance(env, Mapping):
-        # §9.2: MUSELOOP supplies PLUGIN_ROOT/PLUGIN_DATA itself, after applying the
+        # §9.2: museloop supplies PLUGIN_ROOT/PLUGIN_DATA itself, after applying the
         # configured env. A plugin declaring either key would override
-        # MUSELOOP-supplied values, so the entry is invalidated rather than merged.
+        # museloop-supplied values, so the entry is invalidated rather than merged.
         forbidden = sorted({"PLUGIN_ROOT", "PLUGIN_DATA"} & set(env))
         if forbidden:
             return None, [
@@ -879,7 +879,7 @@ def _map_stdio(
                     spec_ref="§9.2",
                     message=(
                         f"Server {name!r} declares reserved env key(s) "
-                        f"{', '.join(forbidden)}; entry skipped. MUSELOOP supplies both itself."
+                        f"{', '.join(forbidden)}; entry skipped. museloop supplies both itself."
                     ),
                     path=where,
                 )
@@ -913,7 +913,7 @@ def _map_stdio(
             ]
         config["cwd"] = str(resolved)
 
-    # Supplied by MUSELOOP, after the plugin's own env, per §9.1's ordering.
+    # Supplied by museloop, after the plugin's own env, per §9.1's ordering.
     config.setdefault("env", {})
     config["env"][_PLUGIN_ROOT_ENV] = root_str
     config["env"][_PLUGIN_DATA_ENV] = data_str
@@ -944,7 +944,7 @@ def _credential_findings(
                 spec_ref="§9.2",
                 message=(
                     f"Server {server!r} {block} key {key!r} looks credential-shaped. The "
-                    f"specification forbids credentials here and MUSELOOP does not treat this as a "
+                    f"specification forbids credentials here and museloop does not treat this as a "
                     f"supported credential mechanism — use `museloop env` and the secret gate "
                     f"instead. The plugin was installed anyway; the value is unchanged."
                 ),
@@ -1023,14 +1023,14 @@ def load_and_map(
 
 
 def is_pre_expanded(entry: Mapping[str, Any]) -> bool:
-    """Whether a MUSELOOP ``mcpServers`` entry came from a plugin and is already expanded."""
+    """Whether a museloop ``mcpServers`` entry came from a plugin and is already expanded."""
     return bool(isinstance(entry, Mapping) and entry.get(PRE_EXPANDED_KEY))
 
 
 def strip_marker(entry: Mapping[str, Any]) -> Dict[str, Any]:
-    """Return the entry without MUSELOOP's internal marker.
+    """Return the entry without museloop's internal marker.
 
-    Called before a provider config is written: the marker is MUSELOOP bookkeeping
+    Called before a provider config is written: the marker is museloop bookkeeping
     and must never reach a provider's own configuration file.
     """
     return {key: value for key, value in entry.items() if key != PRE_EXPANDED_KEY}

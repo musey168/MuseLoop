@@ -400,9 +400,9 @@ class ProfileEntry:
     ``artifacts`` maps each path-free label from ``install_service.installed_artifact_paths`` (a
     provider's per-agent file, the shared OpenCode ``opencode.json``, the installed context copy) to
     that file's bytes, or ``None`` when it does not exist. These are the files a provider READS AT
-    LAUNCH that MUSELOOP wrote at ``museloop install`` time and does not regenerate: for the default provider
+    LAUNCH that museloop wrote at ``museloop install`` time and does not regenerate: for the default provider
     (Kiro) they carry the tool policy — ``tools``, ``allowedTools``, ``hooks``, ``mcpServers`` — and the
-    system prompt, so a plan identity that bound only the MUSELOOP profile left the default provider's actual
+    system prompt, so a plan identity that bound only the museloop profile left the default provider's actual
     behaviour outside it (PR #1000, P2-2); for OpenCode the MCP server commands and the agent's tool
     grant live in the shared ``opencode.json`` (PR #1000 round 2, P2-1).
     """
@@ -502,10 +502,10 @@ def profile_set_digest(profile_set: Optional[Mapping[str, ProfileEntry]] = None)
     place (see ``plan_identifier``'s module docstring). A digest scoped to "the profiles this plan uses"
     would need a list that cannot be produced when it is needed.
 
-    EVERY ENTRY CARRIES ITS INSTALLED ARTIFACTS. The MUSELOOP profile is not the only file a step's behaviour
+    EVERY ENTRY CARRIES ITS INSTALLED ARTIFACTS. The museloop profile is not the only file a step's behaviour
     comes from: ``museloop install`` writes the provider's per-agent file (Kiro's JSON holds the tool policy,
     Copilot's ``.agent.md`` holds the prompt) and a context copy, and the provider reads those at launch
-    without MUSELOOP regenerating them. See :class:`ProfileEntry`.
+    without museloop regenerating them. See :class:`ProfileEntry`.
 
     THE NAME IS DIGESTED ALONGSIDE THE CONTENT. Content alone would make "profile ``reviewer`` deleted
     and profile ``writer`` added with its text" indistinguishable from a rename, and the profile a step
@@ -514,7 +514,7 @@ def profile_set_digest(profile_set: Optional[Mapping[str, ProfileEntry]] = None)
     RAW SOURCE, NOT THE PARSED ``AgentProfile``. Parsing normalises away fields a future version may
     start honouring, and an unparseable profile still has to produce a stable identity rather than an
     exception. ``resolve_env_vars`` is deliberately NOT applied: it substitutes ``${VAR}`` placeholders
-    from the managed MUSELOOP ``.env`` file (``utils/env.py``), which is where credentials live, and a digest
+    from the managed museloop ``.env`` file (``utils/env.py``), which is where credentials live, and a digest
     of the substituted text would put a hash of each credential into an identifier that is logged,
     displayed and stored. The cost is documented in ``docs/workflows.md``: a ``museloop env set`` that changes
     a referenced value does not change ``plan_id``.
@@ -562,7 +562,7 @@ def _read_agent_profile_source(agent_name: str) -> str:
        ~/.museloop/agent-store/)
     2. Provider-specific directories (flat {name}.md or {name}/agent.md)
     3. Extra user-added directories (flat {name}.md or {name}/agent.md)
-    4. Built-in store (packaged with MUSELOOP)
+    4. Built-in store (packaged with museloop)
 
     Shared by ``load_agent_profile`` (which parses the text into an
     ``AgentProfile``) and the install service (which writes the raw text to
@@ -717,7 +717,7 @@ def profile_declares_capability(profile_name: Optional[str], capability: str) ->
 def resolve_provider(agent_profile_name: str, fallback_provider: str) -> str:
     """Resolve the provider to use for an agent profile.
 
-    Loads the agent profile from the MUSELOOP agent store and checks for a
+    Loads the agent profile from the museloop agent store and checks for a
     ``provider`` key.  If present and valid, returns the profile's provider.
     Otherwise returns the fallback provider (typically inherited from the
     calling terminal).

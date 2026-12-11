@@ -1,8 +1,8 @@
 """Oh My Pi (``omp``) provider integration.
 
 The provider deliberately augments OMP's normal discovery rather than replacing
-its profile, tools, rules, skills, approvals, or MCP configuration. MUSELOOP context
-is appended as a system-prompt file and MUSELOOP MCP servers are supplied through a
+its profile, tools, rules, skills, approvals, or MCP configuration. museloop context
+is appended as a system-prompt file and museloop MCP servers are supplied through a
 per-terminal extension package.
 """
 
@@ -117,13 +117,13 @@ class ProviderError(Exception):
 
 
 # OMP 18.3.1+ opens a "Pasted N lines" menu for pastes of
-# ``paste.largeMenuThreshold`` (100) lines or more, and MUSELOOP's submitting Enter
+# ``paste.largeMenuThreshold`` (100) lines or more, and museloop's submitting Enter
 # would pick its first entry. This ``--config`` overlay turns only that off.
 _INPUT_CONFIG_OVERLAY = "paste:\n  largeMenuThreshold: 0\n"
 
 
 class OmpProvider(BaseProvider):
-    """Launch and monitor an interactive OMP session inside a MUSELOOP terminal."""
+    """Launch and monitor an interactive OMP session inside a museloop terminal."""
 
     @classmethod
     def honors_model(
@@ -255,7 +255,7 @@ class OmpProvider(BaseProvider):
         return shlex.join(command)
 
     def _write_extension_root(self, mcp_servers: dict) -> str:
-        """Create OMP's supported, low-priority extension root for MUSELOOP MCP servers."""
+        """Create OMP's supported, low-priority extension root for museloop MCP servers."""
         extension_dir = self._artifact_root()
         self._write_private_file(extension_dir / "index.js", "export default function () {}")
 
@@ -267,7 +267,7 @@ class OmpProvider(BaseProvider):
                 config = raw_config.model_dump(exclude_none=True)
             config = resolve_mcp_server_config(config, persisted=False, name=name)
             if "command" in config:
-                # This terminal's own id always wins: the MUSELOOP MCP gates authorize
+                # This terminal's own id always wins: the museloop MCP gates authorize
                 # on it, so a profile does not get to declare it (#1062).
                 config = forward_terminal_identity(config, self.terminal_id, server_name=name)
             servers[name] = config
@@ -371,7 +371,7 @@ class OmpProvider(BaseProvider):
         return program
 
     def _program_status_verdict(self) -> Optional[TerminalStatus]:
-        """Map the latest OSC 7501 report onto MUSELOOP's lifecycle, if OMP sent one."""
+        """Map the latest OSC 7501 report onto museloop's lifecycle, if OMP sent one."""
         state = self._program_status
         if state is None or state == "clear":
             return None

@@ -58,9 +58,9 @@ _RESOURCE_FILES = {
 }
 
 # Preferred iframe sizes per resource. NOTE: `preferredFrameSize` is a
-# **MUSELOOP-specific** hint, NOT part of the SEP-1865 `_meta.ui` schema — the spec
+# **museloop-specific** hint, NOT part of the SEP-1865 `_meta.ui` schema — the spec
 # sizes views via the host's `HostContext.containerDimensions` and the View's
-# `ui/notifications/size-changed` notification. MUSELOOP attaches it as an additive
+# `ui/notifications/size-changed` notification. museloop attaches it as an additive
 # hint hosts MAY ignore; ``ui_meta`` writes the matching entry as
 # ``_meta.ui.preferredFrameSize``. The dashboard is widest (fleet table), the
 # agent view is medium (single-agent detail), and the event ticker is compact.
@@ -119,7 +119,7 @@ def ui_meta(
     Returns the SEP-1865 ``_meta.ui`` object. ``visibility`` and ``resourceUri``
     are the spec-defined tool keys; ``csp``, ``permissions``, ``domain`` and
     ``prefersBorder`` are the spec-defined resource keys; ``requiredScopes`` and
-    ``preferredFrameSize`` are MUSELOOP extensions (the choke point reads
+    ``preferredFrameSize`` are museloop extensions (the choke point reads
     ``requiredScopes`` for its scope pre-check; ``preferredFrameSize`` is an
     additive sizing hint — the spec itself sizes via ``containerDimensions`` /
     ``ui/notifications/size-changed``).
@@ -127,14 +127,14 @@ def ui_meta(
     Args:
         csp: Structured CSP domains (``connectDomains`` / ``resourceDomains`` /
             ``frameDomains`` / ``baseUriDomains``). Defaults to :data:`DEFAULT_CSP`.
-        required_scopes: MUSELOOP scopes the host should require before invoking the
+        required_scopes: museloop scopes the host should require before invoking the
             tool. Empty/None means no scope gate (a read tool).
         visibility: ``["model", "app"]`` or ``["app"]`` per SEP-1865. Omitted for
             resources (which are not tools).
         resource_uri: The ``ui://museloop/*`` resource the tool result renders in.
         permissions: Spec ``_meta.ui.permissions`` object keyed by capability
             (``camera`` / ``microphone`` / ``geolocation`` / ``clipboardWrite``,
-            each an empty object ``{}``). Omitted by default: MUSELOOP's read-only
+            each an empty object ``{}``). Omitted by default: museloop's read-only
             fleet views request **no elevated browser permissions**. Supported
             here for full spec fidelity / downstream reuse.
 
@@ -148,18 +148,18 @@ def ui_meta(
     }
     # Spec `_meta.ui.permissions` is an OBJECT keyed by capability, NOT an array.
     # Emit only when explicitly requested; an omitted field == no permissions
-    # requested (the spec's secure default), which is MUSELOOP's posture.
+    # requested (the spec's secure default), which is museloop's posture.
     if permissions:
         ui["permissions"] = dict(permissions)
     if visibility is not None:
         ui["visibility"] = list(visibility)
     if resource_uri is not None:
         ui["resourceUri"] = resource_uri
-        # Spec resource keys (prefersBorder, domain) plus the MUSELOOP-specific
+        # Spec resource keys (prefersBorder, domain) plus the museloop-specific
         # preferredFrameSize sizing hint, attached only for resource-rendering
         # tools. Hosts that don't understand a key ignore it; the spec sizes via
         # containerDimensions / size-changed, with preferredFrameSize as an
-        # additive MUSELOOP hint.
+        # additive museloop hint.
         ui["preferredFrameSize"] = dict(PREFERRED_FRAMES.get(resource_uri, _DEFAULT_FRAME))
         ui["prefersBorder"] = True
         ui["domain"] = resource_uri.split("//", 1)[-1].replace("/", "-")

@@ -1,4 +1,4 @@
-"""AG-UI event-stream adapter for MUSELOOP.
+"""AG-UI event-stream adapter for museloop.
 
 
 This module is the per-record mapping behind the **legacy framing** of
@@ -21,11 +21,11 @@ completion | error`` (or the ``other`` pass-through sentinel). This adapter
 maps that closed primitive vocabulary onto AG-UI typed events. Mapping by the
 *normalized primitive* (rather than raw event-type strings) is the correct L1
 layer: it inherits the privacy boundary and total-ness of ``normalize_kind``,
-and a change to MUSELOOP's internal event names never ripples into the AG-UI wire.
+and a change to museloop's internal event names never ripples into the AG-UI wire.
 
 Primitive → AG-UI map (L1):
 
-| MUSELOOP primitive (kind) | AG-UI type                       | Disambiguation            |
+| museloop primitive (kind) | AG-UI type                       | Disambiguation            |
 |----------------------|----------------------------------|---------------------------|
 | launch (session)     | RUN_STARTED                      | terminal_id is None       |
 | launch (terminal)    | STEP_STARTED                     | terminal_id present       |
@@ -95,8 +95,8 @@ MUSELOOP_GENERATIVE_UI_EVENT_NAME = "museloop.generative_ui"
 # Generative UI — the safety allow-list
 # ---------------------------------------------------------------------------
 #
-# MUSELOOP's differentiator: a *heterogeneous* fleet (Claude Code, Kiro, Codex,
-# Cursor, ...) can each author a UI intent, and MUSELOOP renders it *uniformly* on
+# museloop's differentiator: a *heterogeneous* fleet (Claude Code, Kiro, Codex,
+# Cursor, ...) can each author a UI intent, and museloop renders it *uniformly* on
 # one surface. The safety model that makes this shippable — and distinct from
 # MCP Apps' arbitrary-HTML-in-an-iframe approach — is that agents may only emit
 # a *closed vocabulary of named components with JSON props*. There is no HTML,
@@ -118,7 +118,7 @@ GENERATIVE_UI_COMPONENTS = frozenset(
 # against an agent emitting a huge blob onto the fan-out bus).
 _MAX_GENERATIVE_PROPS_BYTES = 8 * 1024
 
-# The closed primitive vocabulary MUSELOOP's normalizer emits (see
+# The closed primitive vocabulary museloop's normalizer emits (see
 # services/event_primitives.py: PRIMITIVES + the "other" sentinel). A record
 # carrying a top-level ``kind`` in this set is routed through the primitive
 # mapping; anything else falls back to the legacy dotted-name mapping.
@@ -379,7 +379,7 @@ def _from_generative_ui(event: Dict[str, Any], ui: Dict[str, Any]) -> Tuple[str,
 
 
 def to_agui_event(event: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
-    """Translate one MUSELOOP event record to an AG-UI ``(type, data)`` pair.
+    """Translate one museloop event record to an AG-UI ``(type, data)`` pair.
 
     Dispatches on shape:
 
@@ -408,7 +408,7 @@ def to_agui_event(event: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
 # ---------------------------------------------------------------------------
 #
 # AG-UI's shared-state feature lets a client hold a live projection of the
-# agent/fleet state and keep it current via minimal RFC-6902 patches. MUSELOOP's
+# agent/fleet state and keep it current via minimal RFC-6902 patches. museloop's
 # authoritative projection + diff already exist as pure functions in
 # ``services/ui_state_service.py`` (``build_dashboard_snapshot`` /
 # ``diff_snapshot``); these two frames wrap them in AG-UI SSE envelopes so the

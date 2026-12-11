@@ -69,11 +69,11 @@ def info():
                     click.echo(f"会话 ID：{session_name}")
                     click.echo(f"活跃终端数：{len(terminals)}")
                 else:
-                    click.echo(f"会话 ID：{session_name}（警告：MUSELOOP 服务里找不到该会话）")
+                    click.echo(f"会话 ID：{session_name}（警告：museloop 服务里找不到该会话）")
             except api_http.exceptions.RequestException:
-                click.echo(f"会话 ID：{session_name}（警告：连不上 MUSELOOP 服务）")
+                click.echo(f"会话 ID：{session_name}（警告：连不上 museloop 服务）")
         else:
-            click.echo("当前不在任何 MUSELOOP 会话中。")
+            click.echo("当前不在任何 museloop 会话中。")
 
     except Exception as e:
         raise click.ClickException(str(e))

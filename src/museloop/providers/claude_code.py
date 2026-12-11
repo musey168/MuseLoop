@@ -45,7 +45,7 @@ _SETTINGS_WRITE_LOCK = threading.Lock()
 # loads the profile once and passes it in; direct callers omit it and get a
 # load. NOT a candidate for removal in favor of a plain `None` default: that
 # would make _build_claude_command reload the profile from disk a SECOND time
-# whenever initialize() already resolved it to None (no MUSELOOP profile found),
+# whenever initialize() already resolved it to None (no museloop profile found),
 # reintroducing the double-disk-read this sentinel exists to prevent.
 _UNSET: Any = object()
 
@@ -283,7 +283,7 @@ NEW_TUI_BOX_CHROME_PATTERN = re.compile(r"^[ \t]*(?:⎿|tmux (?:detected|focus-e
 # walker that stops on it never sees the spinner above — a working agent read as
 # completed, the #908 harm. Both live 2.1.308 captures wrap their tip row this
 # way at 80 columns, and a person who attaches with a smaller terminal shrinks
-# the pane MUSELOOP created at 220x50 (clients/tmux.py, the resize note).
+# the pane museloop created at 220x50 (clients/tmux.py, the resize note).
 #
 # This pattern CANNOT decide on its own that an indented row is a wrap: a
 # response's indented code block renders identically. Only what sits ABOVE the
@@ -578,14 +578,14 @@ class ClaudeCodeProvider(BaseProvider):
         # When set, the launched claude process resumes this Claude Code
         # session id (--resume <sid>) instead of starting a fresh
         # conversation. Used to re-open a supervisor conversation inside a
-        # new MUSELOOP session (durable-orchestra recovery).
+        # new museloop session (durable-orchestra recovery).
         self._resume_session_id = resume_session_id
         # Set by _handle_startup_prompts when it positively sees the REPL's ready
-        # screen during this init (#1277). MUSELOOP sends no input after that point, so
+        # screen during this init (#1277). museloop sends no input after that point, so
         # a terminal that is PROCESSING at the readiness deadline after this was
         # seen is running a turn someone typed into the pane: see initialize().
         self._startup_ready_seen = False
-        # When this init began (UTC), so only MUSELOOP calls made during it count as
+        # When this init began (UTC), so only museloop calls made during it count as
         # evidence of real work (#1277). Set at the top of initialize().
         self._init_started_at: Optional[datetime] = None
         # The pane's foreground process before ``claude`` was typed (the shell),
@@ -594,7 +594,7 @@ class ClaudeCodeProvider(BaseProvider):
         # and does not turn on the input-delivery shell guard that the public
         # ``shell_baseline`` drives for other providers.
         self._launch_shell: Optional[str] = None
-        # Issue #1082 (provisional): a MUSELOOP-generated id for a FRESH launch
+        # Issue #1082 (provisional): a museloop-generated id for a FRESH launch
         # (never set together with ``resume_session_id`` -- the caller only
         # generates one when there is nothing to resume), passed as
         # ``--session-id`` so a later usage adapter can join this terminal to
@@ -656,7 +656,7 @@ class ClaudeCodeProvider(BaseProvider):
         return text if text else None
 
     def _load_profile(self) -> Optional["AgentProfile"]:
-        """Load this terminal's MUSELOOP agent profile from disk, if any.
+        """Load this terminal's museloop agent profile from disk, if any.
 
         Returns None when no profile name was given or the named profile does
         not exist (the "pass --agent <name> to the native store" path). Raises
@@ -686,9 +686,9 @@ class ClaudeCodeProvider(BaseProvider):
         Three routing paths based on agent profile state:
         1. Profile with native_agent field -> pass --agent <native_agent> directly
            (thin wrapper: Claude Code handles all config)
-        2. No MUSELOOP profile found -> pass --agent <name> directly to Claude Code's
+        2. No museloop profile found -> pass --agent <name> directly to Claude Code's
            native agent store (~/.claude/agents/)
-        3. Full MUSELOOP profile -> decompose into CLI flags (model, prompt, MCP, etc.)
+        3. Full museloop profile -> decompose into CLI flags (model, prompt, MCP, etc.)
 
         Args:
             profile: Pre-loaded profile. When omitted, the profile is loaded from
@@ -696,7 +696,7 @@ class ClaudeCodeProvider(BaseProvider):
                 profile is not read from disk twice per launch.
         """
         # --dangerously-skip-permissions: bypass the workspace trust dialog and
-        # tool permission prompts. MUSELOOP already confirms workspace access during
+        # tool permission prompts. museloop already confirms workspace access during
         # `museloop launch` (or `--yolo`), so re-prompting each spawned agent
         # (supervisor and worker) is redundant and blocks handoff/assign flows.
         yolo = bool(self._allowed_tools and "*" in self._allowed_tools)
@@ -735,7 +735,7 @@ class ClaudeCodeProvider(BaseProvider):
         # Route based on profile state
         native = getattr(profile, "native_agent", None) if profile else None
         if profile is not None and isinstance(native, str) and native:
-            # Thin wrapper: MUSELOOP profile maps to a native Claude Code agent.
+            # Thin wrapper: museloop profile maps to a native Claude Code agent.
             # Let Claude Code handle all config (MCP servers, hooks, tools, model)
             # -- self._model (whether sourced from an explicit per-call override
             # or from this same profile's own model field, see
@@ -749,7 +749,7 @@ class ClaudeCodeProvider(BaseProvider):
             # MUSELOOP_TERMINAL_ID propagates via tmux pane env inheritance.
             command_parts.extend(["--agent", native])
         elif self._agent_profile is not None and profile is None:
-            # No MUSELOOP profile exists — pass agent name directly to Claude Code's
+            # No museloop profile exists — pass agent name directly to Claude Code's
             # native agent store (~/.claude/agents/). Same thin-orchestrator
             # pattern as the Kiro CLI provider.
             command_parts.extend(["--agent", self._agent_profile])
@@ -758,7 +758,7 @@ class ClaudeCodeProvider(BaseProvider):
             if self._effort:
                 command_parts.extend(["--effort", str(self._effort)])
         elif profile is not None:
-            # Full MUSELOOP profile with config decomposition. self._model is an
+            # Full museloop profile with config decomposition. self._model is an
             # explicit per-call override (handoff/assign's own `model`
             # parameter) and wins over the profile's own static model field
             # when both are given -- a caller pinning a one-off model for a
@@ -889,7 +889,7 @@ class ClaudeCodeProvider(BaseProvider):
         Claude Code (v2.1.41+) shows a bypass permissions confirmation dialog
         on every launch with ``--dangerously-skip-permissions`` unless
         ``skipDangerousModePermissionPrompt: true`` is persisted in
-        ``~/.claude/settings.json``.  MUSELOOP already uses the flag intentionally,
+        ``~/.claude/settings.json``.  museloop already uses the flag intentionally,
         so the confirmation is redundant and blocks initialization.
 
         After the async conversion, N concurrent inits may run this
@@ -897,7 +897,7 @@ class ClaudeCodeProvider(BaseProvider):
         our own threads (in-process only: a second museloop-server process, or
         Claude Code itself, writing between our read and ``os.replace`` is
         still a last-writer-wins lost update); ``os.replace`` only guarantees
-        no torn reads for anything outside MUSELOOP.
+        no torn reads for anything outside museloop.
         """
         settings_path = Path.home() / ".claude" / "settings.json"
         with _SETTINGS_WRITE_LOCK:
@@ -960,7 +960,7 @@ class ClaudeCodeProvider(BaseProvider):
            mid-init. Declining is also the only safe answer without asking the
            operator: the pins may be deliberate (cost, or an account entitled to
            4.6 but not to the newer model the probe found on some other tier),
-           and MUSELOOP cannot tell an intentional pin from a stale one. ``Esc`` maps
+           and museloop cannot tell an intentional pin from a stale one. ``Esc`` maps
            to the dialog's own cancel path, which persists the refusal in
            ``bedrockDeclinedUpgrades``, so it is asked at most once per
            tier-transition rather than on every launch.
@@ -1245,7 +1245,7 @@ class ClaudeCodeProvider(BaseProvider):
         # `create_terminal`'s own except-block tore the whole session down (kill_session, FIFO
         # stop, DB row deleted) -- so the operator never even got a CHANCE to see and answer it.
         # Confirmed live and 100% reproducible on an unpatched build via
-        # CLAUDE_CODE_FORCE_FULLSCREEN_UPSELL=1. WAITING_USER_ANSWER is MUSELOOP's own existing,
+        # CLAUDE_CODE_FORCE_FULLSCREEN_UPSELL=1. WAITING_USER_ANSWER is museloop's own existing,
         # positive-evidence-only status (never a default/fallback -- see get_status()'s own
         # WAITING_USER_ANSWER_PATTERN check above), so accepting it here cannot make initialize()
         # return early on a blank/still-launching terminal the way accepting UNKNOWN would.
@@ -1273,7 +1273,7 @@ class ClaudeCodeProvider(BaseProvider):
             # The deadline is not extended: this is one read at the same deadline.
             logger.warning(
                 "Claude Code terminal %s is PROCESSING at the %ss init deadline with "
-                "evidence of real work (input after a ready screen, or a recorded MUSELOOP "
+                "evidence of real work (input after a ready screen, or a recorded museloop "
                 "call); treating it as started instead of failing init",
                 self.terminal_id,
                 init_timeout,
@@ -1297,9 +1297,9 @@ class ClaudeCodeProvider(BaseProvider):
         * the terminal's current status is PROCESSING; and
         * real work demonstrably started:
           - real input reached the pane: the startup handler saw the REPL's
-            ready screen during this init (``_startup_ready_seen``), and MUSELOOP
+            ready screen during this init (``_startup_ready_seen``), and museloop
             sends nothing after that, so a running turn came from the pane; or
-          - the terminal made a MUSELOOP call the server recorded: a launch record
+          - the terminal made a museloop call the server recorded: a launch record
             naming it as the caller (``assign``/``handoff``) or an ephemeral
             profile it owns (``create_ephemeral_agent``).
 
@@ -1307,7 +1307,7 @@ class ClaudeCodeProvider(BaseProvider):
         (``_claude_still_in_pane``): a stale PROCESSING screen over a pane that
         is back at its shell is never accepted.
 
-        PROCESSING alone is not enough: MUSELOOP's own launch keystrokes arm the
+        PROCESSING alone is not enough: museloop's own launch keystrokes arm the
         PROCESSING transition. Any failure to read either signal answers False,
         so the launch fails exactly as it did before. Synchronous (status and DB
         reads); initialize() runs it through ``asyncio.to_thread``.
@@ -1347,7 +1347,7 @@ class ClaudeCodeProvider(BaseProvider):
 
         The same comparison Codex and Kiro use for their exit-to-shell checks
         (current foreground command against the shell read before launch). Fails
-        closed: with no pre-launch reading, or no current one, MUSELOOP cannot tell
+        closed: with no pre-launch reading, or no current one, museloop cannot tell
         ``claude`` from the shell and answers False.
         """
         if self._launch_shell is None:

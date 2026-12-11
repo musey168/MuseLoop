@@ -140,7 +140,7 @@ def _approval_refusal_message(refusal: dict) -> str:
 
     * ``approval_required`` -> 把标识符和命令作为人工操作者的动作呈现，然后停止。这里
       刻意不做重试：围绕人工授权闸门的循环等于靠重复绕过它。
-    * ``plan_identity_unavailable`` -> MUSELOOP 没能完成自身的冻结。此时没有可批准的标识符，
+    * ``plan_identity_unavailable`` -> museloop 没能完成自身的冻结。此时没有可批准的标识符，
       弹出审批提示会让人去找一个并不存在、也不该授予的计划，正确动作是重试。
 
     响应体不是审批拒绝时返回 ""，让调用方回落到常规错误路径 —— 对仍返回字符串
@@ -350,7 +350,7 @@ def _echo_spec_result(record: dict, as_json: bool, verb: str) -> None:
 
 @click.group()
 def workflow():
-    """编写与查看 MUSELOOP 工作流规格。"""
+    """编写与查看 museloop 工作流规格。"""
 
 
 @workflow.command(name="create", short_help="创建 Python 工作流规格。")
@@ -523,7 +523,7 @@ def validate_cmd(file, as_json):
             for err in result.get("errors", []):
                 click.echo(f"  错误: {err}", err=True)
 
-    # Only a valid spec exits 0: a file this MUSELOOP refuses to run must fail a CI gate.
+    # Only a valid spec exits 0: a file this museloop refuses to run must fail a CI gate.
     if result.get("status") not in ("pass", "pass_reserved"):
         raise click.exceptions.Exit(1)
 
@@ -648,7 +648,7 @@ def approve_cmd(plan_id, as_json):
     **无法撤销审批**，这是刻意的。一条更新路径可以把已有审批指向变更过的计划，从而让无人评审过
     的工作带着一个真实审批执行。
 
-    记录的批准人是本地 OS 账号。它代表**来源，不是身份** —— 没有人验证它，MUSELOOP 以调用者的身份运行。
+    记录的批准人是本地 OS 账号。它代表**来源，不是身份** —— 没有人验证它，museloop 以调用者的身份运行。
 
     需要运行中的 museloop-server。
 
@@ -832,8 +832,8 @@ def _upgrade_one(target, yes, as_json):
 def upgrade_cmd(name, upgrade_all, yes, as_json):
     """把 YAML 工作流升级到当前规格格式。
 
-    给出存放在 MUSELOOP 工作流目录里的工作流的 NAME，或用 --all 处理该目录下所有需要升级的
-    工作流。先展示 diff，然后 MUSELOOP 在写入前询问，除非给了 --yes。--json 不会询问，所以
+    给出存放在 museloop 工作流目录里的工作流的 NAME，或用 --all 处理该目录下所有需要升级的
+    工作流。先展示 diff，然后 museloop 在写入前询问，除非给了 --yes。--json 不会询问，所以
     它需要 --yes。使用 --all 时，单个工作流失败不会阻止其它工作流：每个结果都会打印，
     只要有失败，命令就以 1 退出。需要运行中的 museloop-server。
     """
@@ -1477,7 +1477,7 @@ def resume_cmd(run_id, decide, as_json):
     从其持久 journal 重新驱动运行，并阻塞到完成为止。
 
     脚本类恢复会**从头到尾重新执行脚本**，已完成的步骤**不会**跳过。每个步骤到达时都会被裁定：
-    **重放**（返回已存结果，不运行任何东西）、**执行**（再跑一遍）或**挂起**（MUSELOOP 不单独决定，
+    **重放**（返回已存结果，不运行任何东西）、**执行**（再跑一遍）或**挂起**（museloop 不单独决定，
     运行停在那里等一个 --decide）。同一个键上的脚本已变更的步骤会**分歧**，并使运行失败。
 
     `--decide` 携带对某个挂起步骤的决策。每条决策只授权**一次**尝试：如果该次尝试在落定前崩溃，

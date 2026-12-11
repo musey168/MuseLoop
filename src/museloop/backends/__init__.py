@@ -1,7 +1,7 @@
 """Terminal backend abstraction layer.
 
 This package provides the TerminalBackend ABC and concrete implementations
-(TmuxBackend, HerdrBackend) that decouple MUSELOOP core services from any
+(TmuxBackend, HerdrBackend) that decouple museloop core services from any
 specific terminal multiplexer.
 """
 

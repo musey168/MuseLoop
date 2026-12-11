@@ -39,7 +39,7 @@ def _surface_enabled() -> bool:
 
 
 class McpAppsPlugin(MuseloopPlugin):
-    """Registers the MUSELOOP MCP Apps surface on the FastMCP server at startup."""
+    """Registers the museloop MCP Apps surface on the FastMCP server at startup."""
 
     def on_mcp_server(self, mcp: Any) -> None:
         # Imported lazily so plugin discovery never pulls the MCP App stack at
@@ -51,7 +51,7 @@ class McpAppsPlugin(MuseloopPlugin):
         # Startup posture warning: the surface is enabled but no credential is
         # configured, so the auth layer returns the full scope set and enforces
         # nothing. The ``submit_command`` choke point (assign / interrupt /
-        # shutdown_session / ...) then rides MUSELOOP's existing localhost-trust model
+        # shutdown_session / ...) then rides museloop's existing localhost-trust model
         # unauthenticated — fine on a private loopback box, but surface it
         # explicitly so an operator who flips the flag on a shared or
         # port-forwarded host isn't surprised. Set ``AUTH0_DOMAIN`` or
@@ -63,7 +63,7 @@ class McpAppsPlugin(MuseloopPlugin):
                 "(AUTH0_DOMAIN / MUSELOOP_AUTH_JWKS_URI / MUSELOOP_AUTH_LOCAL_TOKEN unset): the "
                 "MCP Apps surface is mounted with authorization off, so "
                 "submit_command mutations (assign, interrupt, shutdown_session, ...) "
-                "inherit MUSELOOP's unauthenticated localhost-trust model. Set AUTH0_DOMAIN "
+                "inherit museloop's unauthenticated localhost-trust model. Set AUTH0_DOMAIN "
                 "or MUSELOOP_AUTH_JWKS_URI (IdP) or MUSELOOP_AUTH_LOCAL_TOKEN (shared secret) to "
                 "require a bearer token before exposing the surface beyond a trusted "
                 "loopback host."

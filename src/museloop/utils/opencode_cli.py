@@ -8,7 +8,7 @@ OPENCODE_PROBE_TIMEOUT_S = 15.0
 
 
 def detect_opencode_major() -> int:
-    """Accept known generations only, and verify the flags MUSELOOP depends on.
+    """Accept known generations only, and verify the flags museloop depends on.
 
     Do not cache: PATH or the installed executable can change between launches.
     Help probes do not start a model session or change agent configuration.
@@ -35,7 +35,7 @@ def detect_opencode_major() -> int:
     match = re.fullmatch(r"(?:opencode\s+)?v?(\d+)\.\d+\.\d+(?:[-+][\w.-]+)?", version)
     if not match or int(match[1]) not in (1, 2):
         raise RuntimeError(
-            f"Unsupported OpenCode version {version!r}; MUSELOOP supports OpenCode v1 and v2 Mini. "
+            f"Unsupported OpenCode version {version!r}; museloop supports OpenCode v1 and v2 Mini. "
             "Check which opencode executable is on PATH."
         )
     major = int(match[1])

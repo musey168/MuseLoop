@@ -1,1 +1,1 @@
-"""Schema resources for MUSELOOP agent profile validation."""
+"""Schema resources for museloop agent profile validation."""

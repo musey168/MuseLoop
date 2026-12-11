@@ -111,7 +111,7 @@ def agent():
     这是 museloop-mcp-server 编排工具（assign、handoff、send_message、delete_terminal）的
     命令行等价物，外加查看工作节点的 status/result —— 用于终端的 MCP 连接不可用时。
     调用方自己的终端由 MUSELOOP_TERMINAL_ID 环境变量推断，和 MCP 工具完全一样。`handoff`
-    在 MUSELOOP 终端外也能用；`assign` 必须在 MUSELOOP 终端内运行。
+    在 museloop 终端外也能用；`assign` 必须在 museloop 终端内运行。
 
     需要 museloop-server 正在运行。
 
@@ -164,7 +164,7 @@ def assign_cmd(
 ):
     """把任务派给一个新的工作节点终端，不阻塞。
 
-    等价于 MCP 的 `assign` 工具。必须在 MUSELOOP 终端内运行（已设置 MUSELOOP_TERMINAL_ID），
+    等价于 MCP 的 `assign` 工具。必须在 museloop 终端内运行（已设置 MUSELOOP_TERMINAL_ID），
     这样工作节点会加入调用方的会话、结果也能回流 —— 发送方的终端 ID 和回调说明会自动
     追加到 MESSAGE 里，和 MCP 工具一样。工作节点可以用 `museloop agent send-message` 回复
     （省略 --to 就是回给本终端），你也可以用 `museloop agent status` / `museloop agent result`
@@ -246,7 +246,7 @@ def handoff_cmd(
     """把一个任务交给工作节点并等它完成。
 
     按 AGENT_PROFILE 创建工节点、把 MESSAGE（或 --message-file 路径的内容，'-' 读标准
-    输入）发过去、打印它的输出，成功后删除该节点。在 MUSELOOP 终端外也能用，但最好在终端内
+    输入）发过去、打印它的输出，成功后删除该节点。在 museloop 终端外也能用，但最好在终端内
     运行，这样工作节点会继承该终端的会话和工具限制。
 
     工作节点一存在，它的 terminal_id 就会写到 stderr。--no-wait 在 MESSAGE 发出后就

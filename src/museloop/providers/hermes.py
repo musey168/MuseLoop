@@ -108,11 +108,11 @@ def _has_waiting_prompt(text: str) -> bool:
 
 
 class HermesProvider(BaseProvider):
-    """Provider for a MUSELOOP-managed Hermes Agent profile.
+    """Provider for a museloop-managed Hermes Agent profile.
 
-    The MUSELOOP agent profile may set ``hermesProfile`` to a Hermes profile wrapper
-    command. When it is omitted, MUSELOOP launches the default ``hermes`` command.
-    MUSELOOP intentionally does not hard-code a concrete Hermes profile name in this
+    The museloop agent profile may set ``hermesProfile`` to a Hermes profile wrapper
+    command. When it is omitted, museloop launches the default ``hermes`` command.
+    museloop intentionally does not hard-code a concrete Hermes profile name in this
     provider.
     """
 
@@ -154,7 +154,7 @@ class HermesProvider(BaseProvider):
         return True
 
     def _build_hermes_command(self) -> str:
-        """Build the Hermes launch command from the MUSELOOP agent profile."""
+        """Build the Hermes launch command from the museloop agent profile."""
         profile = None
         if self._agent_profile is not None:
             try:
@@ -182,13 +182,13 @@ class HermesProvider(BaseProvider):
 
         if self._skill_prompt:
             logger.warning(
-                "Hermes provider does not inject MUSELOOP runtime skill catalogs; "
+                "Hermes provider does not inject museloop runtime skill catalogs; "
                 "configure skills and MCP servers inside the selected Hermes profile"
             )
 
         if self._allowed_tools is not None and "*" not in self._allowed_tools:
             logger.warning(
-                "Hermes provider has no MUSELOOP-native tool restriction flag; "
+                "Hermes provider has no museloop-native tool restriction flag; "
                 "restrictions rely on the selected Hermes profile configuration"
             )
 

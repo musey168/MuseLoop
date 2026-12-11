@@ -10,7 +10,7 @@ made below:
 
 * ``PluginValidationReport.loadable`` is a **derived property**, not a field, so
   it cannot disagree with the findings it summarizes (correctness property P1).
-* ``extensions`` is **deliberately not modelled**. MUSELOOP implements no reverse-domain
+* ``extensions`` is **deliberately not modelled**. museloop implements no reverse-domain
   extension namespace in Increment 1, and §8.1 requires an unimplemented
   namespace be ignored *without validating its contents*. Modelling the member
   would invite validating it.
@@ -142,7 +142,7 @@ class DiscoveredSkill:
 
 @dataclass(frozen=True)
 class MappedServer:
-    """One ``mcp.json`` server entry mapped into MUSELOOP's internal MCP shape.
+    """One ``mcp.json`` server entry mapped into museloop's internal MCP shape.
 
     Increment 2 only. It is modelled here because
     :class:`PluginValidationReport` carries the field in both increments (empty
@@ -151,10 +151,10 @@ class MappedServer:
     """
 
     name: str
-    """The ``mcpServers`` key, which is also MUSELOOP's server name."""
+    """The ``mcpServers`` key, which is also museloop's server name."""
 
     config: Dict[str, Any] = field(default_factory=dict)
-    """MUSELOOP-internal ``mcpServers`` entry (Claude/Q CLI shape), fully expanded."""
+    """museloop-internal ``mcpServers`` entry (Claude/Q CLI shape), fully expanded."""
 
     def to_dict(self) -> Dict[str, Any]:
         return {"name": self.name, "config": dict(self.config)}
@@ -196,11 +196,11 @@ class PluginValidationReport:
 
     @property
     def blocked_by_museloop(self) -> bool:
-        """``True`` when the plugin failed because **MUSELOOP** is broken, not the plugin.
+        """``True`` when the plugin failed because **museloop** is broken, not the plugin.
 
-        There is exactly one such cause today: MUSELOOP could not load its own pinned
+        There is exactly one such cause today: museloop could not load its own pinned
         schema, so it has nothing to validate against. Without this distinction a
-        truncated MUSELOOP install reports every plugin as invalid, and an operator
+        truncated museloop install reports every plugin as invalid, and an operator
         reasonably concludes the plugins are at fault — the one wrong conclusion,
         because it sends them to fix something that is fine.
 
@@ -220,7 +220,7 @@ class PluginValidationReport:
             "root": str(self.root),
             "loadable": self.loadable,
             # Serialized rather than left for the client to re-derive: a web panel
-            # or CI job showing "plugin invalid" when MUSELOOP's own schemas are missing
+            # or CI job showing "plugin invalid" when museloop's own schemas are missing
             # sends the operator to fix the wrong thing.
             "blocked_by_museloop": self.blocked_by_museloop,
             "name": manifest.name if manifest else None,
@@ -271,8 +271,8 @@ class PluginSource:
 class PluginRecord:
     """Install record persisted at ``AGENT_PLUGINS_DIR/.state/<name>.json``.
 
-    This is the durable, MUSELOOP-owned view of an installed plugin. It never lives
-    inside a ``PLUGIN_ROOT`` — MUSELOOP does not mutate package bytes — and it is the
+    This is the durable, museloop-owned view of an installed plugin. It never lives
+    inside a ``PLUGIN_ROOT`` — museloop does not mutate package bytes — and it is the
     only state the deterministic collision rule reads (``name``, never
     ``installed_at``; see ``projection.py``).
     """

@@ -222,7 +222,7 @@ def require_default_kiro_agents_dir(agents_dir: Path) -> None:
             "kiro_v3_agents_dir_unsupported",
             "MUSELOOP_AGENTS_DIR 会让 `museloop install` 把 Kiro 智能体文件写到 ~/.kiro/agents"
             "之外的目录（服务器日志里有该路径），但 Kiro 引擎 'v3'"
-            "只从 ~/.kiro/agents 加载智能体，于是 MUSELOOP 检查的文件"
+            "只从 ~/.kiro/agents 加载智能体，于是 museloop 检查的文件"
             "并不是 Kiro 实际运行的那份。请为 museloop-server 和 `museloop install` 取消 MUSELOOP_AGENTS_DIR，"
             "用 --engine v3 重新安装该智能体，或改用引擎 'v2' 重试。",
         )

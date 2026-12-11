@@ -306,7 +306,7 @@ def _connect() -> sqlite3.Connection:
       ``timeout=0`` or a change to that stdlib default. It does NOT widen the
       contention window; the per-call cost this function actually removes is
       the migrator DDL above. WAL — which *is* a database-level property,
-      shared with every other MUSELOOP subsystem using this file — is deliberately
+      shared with every other museloop subsystem using this file — is deliberately
       NOT set here (BR-8, ADR-583-10).
 
     The timeout is interpolated from the module-level constant and from nothing

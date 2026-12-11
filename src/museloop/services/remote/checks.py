@@ -1,4 +1,4 @@
-"""Read-only Remote MUSELOOP laptop and box preflight checks."""
+"""Read-only Remote museloop laptop and box preflight checks."""
 
 from __future__ import annotations
 

@@ -5,7 +5,7 @@ prints the refusal, exits cleanly, and the terminal reaches COMPLETED. The refus
 text then sits exactly where the model's answer belongs, so a step whose "output"
 is a provider error reads as a successful step and a user-facing deliverable gets
 garbage. Nothing in the step's own self-report distinguishes "the model answered"
-from "the model refused to load", so the RUNTIME classifies it: MUSELOOP launched the
+from "the model refused to load", so the RUNTIME classifies it: museloop launched the
 CLI and knows its error signatures.
 
 DELIBERATELY NARROW (issue #638, criterion 4). A MISSED classification degrades to

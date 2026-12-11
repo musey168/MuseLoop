@@ -175,9 +175,9 @@ def freeze_manifest(
         # An entry the launch path REFUSES (a symlink escaping the store, a ``..`` name, a directory
         # without ``agent.md``) is digested as a sentinel, not raised: it is a classification the reader
         # itself made, and a persistent stray entry must not refuse every script run. An entry that
-        # cannot be READ (``PermissionError`` and kin) is a different thing — MUSELOOP cannot know what the
+        # cannot be READ (``PermissionError`` and kin) is a different thing — museloop cannot know what the
         # set is — and fails closed under its own closed reason so the operator is told to look at the
-        # profile store rather than to retry a MUSELOOP-side failure (PR #1000, P2-1).
+        # profile store rather than to retry a museloop-side failure (PR #1000, P2-1).
         try:
             profile_snapshot = read_profile_set()
         except OSError:

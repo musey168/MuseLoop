@@ -1,4 +1,4 @@
-"""Helpers for managing MUSELOOP environment variables."""
+"""Helpers for managing museloop environment variables."""
 
 from string import Template
 
@@ -8,7 +8,7 @@ from museloop.constants import MUSELOOP_ENV_FILE
 
 
 def load_env_vars() -> dict[str, str]:
-    """Load managed environment variables from the MUSELOOP .env file."""
+    """Load managed environment variables from the museloop .env file."""
     if not MUSELOOP_ENV_FILE.exists():
         return {}
 
@@ -17,7 +17,7 @@ def load_env_vars() -> dict[str, str]:
 
 
 def resolve_env_vars(raw_text: str) -> str:
-    """Resolve ``${VAR}`` placeholders from the managed MUSELOOP .env file."""
+    """Resolve ``${VAR}`` placeholders from the managed museloop .env file."""
     return Template(raw_text).safe_substitute(load_env_vars())
 
 

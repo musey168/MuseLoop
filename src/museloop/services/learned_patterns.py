@@ -143,7 +143,7 @@ def render_block(lessons: Dict[str, str], newline: str = "\n") -> str:
     """
     lines = [BEGIN_MARKER, SECTION_HEADING]
     lines.append(
-        "<!-- Maintained by MUSELOOP instruction promotion. Edit via "
+        "<!-- Maintained by museloop instruction promotion. Edit via "
         "`museloop memory promote`; manual edits inside this block may be overwritten. -->"
     )
     for key, text in lessons.items():

@@ -1,9 +1,9 @@
-"""Resolve MUSELOOP memory once per run and freeze it (issue #583 Bolt 2, unit ``memory-resolve-once``).
+"""Resolve museloop memory once per run and freeze it (issue #583 Bolt 2, unit ``memory-resolve-once``).
 
 FR-9's actual guarantee. Two units built the parts and left them inert: ``manifest-freeze`` wrote an
 empty ``FrozenMemoryRecord`` and named this unit as its filler, and ``terminal-frozen-memory`` added
 the optional pre-resolved parameter on the injection path with nothing to supply it. This module is
-what resolves, records, and supplies — so that altering MUSELOOP memory after a failure cannot change what
+what resolves, records, and supplies — so that altering museloop memory after a failure cannot change what
 a resumed run sees.
 
 THE ORDER IS PERSIST-THEN-USE, AND IT IS THE WHOLE CORRECTNESS ARGUMENT. The record is written into

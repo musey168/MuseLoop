@@ -527,7 +527,7 @@ class TestCoordinatesAreShapeGated:
         assert len(warnings) == 1
         assert "'museloop-mcp-server'" in warnings[0].getMessage()
         assert "'cmd'" in warnings[0].getMessage()
-        assert "no MUSELOOP coordinates" in warnings[0].getMessage()
+        assert "no museloop coordinates" in warnings[0].getMessage()
 
     def test_no_warning_when_the_shape_matches_or_the_name_is_ordinary(self, monkeypatch, caplog):
         monkeypatch.setenv("MUSELOOP_API_PORT", "9777")

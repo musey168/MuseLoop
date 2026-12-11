@@ -5,25 +5,25 @@
 """
 
 # ``\b`` 让 Click 不要把这两行重新折成一个段落。
-FOOTER = "\b\nAI 智能体？如果你的上下文里已经有 MUSELOOP 技能，跳过这段。\n否则运行：museloop --skill"
+FOOTER = "\b\nAI 智能体？如果你的上下文里已经有 museloop 技能，跳过这段。\n否则运行：museloop --skill"
 
 
 AGENT_GUIDE = """\
 ---
 name: museloop
-description: 从 MUSELOOP 外部操作 museloop。启动智能体会话、把任务派给工作节点智能体、查看状态与输出、关闭会话。当用户要求使用 MUSELOOP 或 museloop CLI 时使用。
+description: 从 museloop 外部操作 museloop。启动智能体会话、把任务派给工作节点智能体、查看状态与输出、关闭会话。当用户要求使用 museloop 或 museloop CLI 时使用。
 ---
 
-# MUSELOOP
+# museloop
 
 museloop 把编程智能体 CLI（Kiro、Claude Code、Codex 等）
 作为终端跑在 tmux 里（当 `museloop config get terminal.backend` 显示 `herdr` 时用
 herdr），由本地 HTTP 服务 `museloop-server` 托管。会话里的智能体之间可以互相派活。
 你用 `museloop` CLI 驱动它。
 
-先确认自己在哪儿。如果 `MUSELOOP_TERMINAL_ID` 已设置，说明是 MUSELOOP 启动了你，注入的
-MUSELOOP 技能（`museloop-worker-protocols`、`museloop-supervisor-protocols`）才适用。本指南
-是给 MUSELOOP 外部智能体的。
+先确认自己在哪儿。如果 `MUSELOOP_TERMINAL_ID` 已设置，说明是 museloop 启动了你，注入的
+museloop 技能（`museloop-worker-protocols`、`museloop-supervisor-protocols`）才适用。本指南
+是给 museloop 外部智能体的。
 
 ## 选一个入口
 
@@ -53,14 +53,14 @@ museloop agent handoff <profile> "<task>" --working-directory '<绝对路径>' [
 ```
 
 它创建一个工作节点、把任务发过去、阻塞到该节点结束、打印输出、再删掉节点。
-在 MUSELOOP 外部使用时它会新建一个会话。节点一存在，它的终端 ID 就会写到 stderr，
+在 museloop 外部使用时它会新建一个会话。节点一存在，它的终端 ID 就会写到 stderr，
 所以即使 handoff 被打断，你手里也还有句柄。退出码：0 完成，1 失败或超时，
 130 被中断。
 
 想不阻塞就用 `--no-wait`，然后用 `museloop agent status <terminal_id>` 轮询，用
 `museloop agent result <terminal_id>` 读输出，用
 `museloop agent cancel --delete <terminal_id>` 释放节点。`museloop agent assign` 需要
-`MUSELOOP_TERMINAL_ID`，所以在 MUSELOOP 外部用不了。
+`MUSELOOP_TERMINAL_ID`，所以在 museloop 外部用不了。
 
 ## 跑一个会话
 
@@ -68,13 +68,13 @@ museloop agent handoff <profile> "<task>" --working-directory '<绝对路径>' [
 museloop launch --agents <profile> --headless --auto-approve --session-name <name> --working-directory '<绝对路径>' "<task>"
 ```
 
-- `--headless` 是必需的。不加的话 MUSELOOP 会把会话挂到你的终端上。
+- `--headless` 是必需的。不加的话 museloop 会把会话挂到你的终端上。
 - `--auto-approve` 跳过确认提示，并保持工具策略不变。该策略是否真的生效取决于
   provider；读 launch 打印的 `Enforcement:` 那一行。`--yolo` 会去掉所有限制，
   只在用户要求时用。
 - 带任务时，launch 会等 provider 启动并确认送达，然后最多等 300 秒取结果并打印。
   `--async` 在服务确认送达后立即返回。
-- 会话以 `museloop-<名称>` 存储；你省略前缀时 MUSELOOP 会补上。后续命令用带前缀的名字。
+- 会话以 `museloop-<名称>` 存储；你省略前缀时 museloop 会补上。后续命令用带前缀的名字。
 
 然后使用：
 
@@ -98,7 +98,7 @@ museloop launch --agents <profile> --headless --auto-approve --session-name <nam
 
 ## 副作用与安全
 
-- MUSELOOP 记忆默认通过提示词注入，不写项目文件。可选的
+- museloop 记忆默认通过提示词注入，不写项目文件。可选的
   `memory.injection.write_project_files=true` 兼容模式可能按 provider 改动
   `.claude/CLAUDE.md`、`AGENTS.md` 或 `.kiro/steering/`。
 - 只关你自己启动的东西：`museloop shutdown --session museloop-<名称>`。绝不要运行
@@ -107,7 +107,7 @@ museloop launch --agents <profile> --headless --auto-approve --session-name <nam
   `museloop agent cancel --delete`、`museloop worker release`、`museloop schedule remove`、
   `museloop skills remove`、`museloop memory compact`、`museloop memory import --conflict replace`、
   `museloop update`。
-- 自己记下每个启动的会话（名称、配置档、目录、用途）。MUSELOOP 不记录用途。
+- 自己记下每个启动的会话（名称、配置档、目录、用途）。museloop 不记录用途。
 
 ## 语法与更多
 

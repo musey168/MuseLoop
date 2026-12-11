@@ -303,7 +303,7 @@ def _raise_on(problems: List[ParamProblem]) -> None:
 
 
 class ProfileParamDecl(BaseModel):
-    """One param a workflow step that uses the profile must fill (MUSELOOP-native).
+    """One param a workflow step that uses the profile must fill (museloop-native).
 
     Serialized by ``model_dump(exclude_none=True)``: ``type`` and ``required`` always
     appear, ``default``, ``description`` and ``enum`` only when set. An int default is
@@ -333,19 +333,19 @@ class AgentProfile(BaseModel):
     provider: Optional[str] = None  # Provider override (e.g. "claude_code", "kiro_cli")
     system_prompt: Optional[str] = None  # The markdown content
     role: Optional[str] = None  # "supervisor", "developer", "reviewer", "workflow_scout"
-    # MUSELOOP-native. The most this agent may grant to children it creates through
+    # museloop-native. The most this agent may grant to children it creates through
     # assign/handoff/workflow steps (its delegation ceiling). None = the role
     # default: ``*`` for ``supervisor``, the agent's own allowedTools otherwise.
-    # Consumed by MUSELOOP's create-terminal policy only; never passed to provider JSON.
+    # Consumed by museloop's create-terminal policy only; never passed to provider JSON.
     delegateTools: Optional[List[str]] = None
     # Kiro v2/v3 selection ("kas" is an alias of v3); omitted resolves to v2.
     engine: Optional[KiroEngine] = None
 
-    # MUSELOOP-native. Per-agent skill-catalog scope: when set, only skills whose name
+    # museloop-native. Per-agent skill-catalog scope: when set, only skills whose name
     # matches one of these patterns (exact name or fnmatch glob, e.g. "ads-*") are
     # injected into this agent's "## Available Skills" catalog at launch. None =
     # the full catalog (backward-compatible); [] = no skills advertised. Consumed
-    # by MUSELOOP when composing the prompt, not passed through to provider JSON.
+    # by museloop when composing the prompt, not passed through to provider JSON.
     skills: Optional[List[str]] = None
 
     # Discovery metadata used by `museloop profile find` / the find_profiles MCP
@@ -353,18 +353,18 @@ class AgentProfile(BaseModel):
     # fields (pydantic silently drops undeclared keys).
     capabilities: Optional[List[str]] = None
     tags: Optional[List[str]] = None
-    # MUSELOOP-native. Host->guest path maps for container-backed agents. Consumed by
+    # museloop-native. Host->guest path maps for container-backed agents. Consumed by
     # the provider layer to translate host paths (e.g. temp prompt/MCP files)
     # into the guest paths the containerized CLI sees; not passed to provider JSON.
     container: Optional[ContainerConfig] = None
 
-    # MUSELOOP-native. Per-profile override for provider initialization timeout (seconds).
+    # museloop-native. Per-profile override for provider initialization timeout (seconds).
     # When set, this value is used as the hard outer cap for CLI agent initialization
     # instead of the server default (60s from settings_service). Allows containerized
     # profiles to declare longer init times (e.g., 180s) without changing global config.
     provider_init_timeout: Optional[int] = None
 
-    # MUSELOOP-native. The params a workflow step that uses this profile must fill, by
+    # museloop-native. The params a workflow step that uses this profile must fill, by
     # name, in declaration order (see ProfileParamDecl). Read by the workflow builder
     # and by the step check at validate and run start. Never passed to provider JSON.
     # Step values are journaled in plaintext, so a param never holds a secret.
@@ -460,8 +460,8 @@ class AgentProfile(BaseModel):
     kiroConfig: Optional[Dict[str, Any]] = None
 
     # Grok-only. Explicitly permits Grok's own subagents, workflows, and /goal
-    # engine in this MUSELOOP terminal. Omission remains ``None`` so existing profile
+    # engine in this museloop terminal. Omission remains ``None`` so existing profile
     # API responses do not gain a new false-valued field; Grok resolves None as
-    # disabled because those workers are outside MUSELOOP's profile, callback, and
+    # disabled because those workers are outside museloop's profile, callback, and
     # terminal-accounting boundaries.
     grokNativeWorkflows: Optional[bool] = None

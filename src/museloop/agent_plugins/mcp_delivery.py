@@ -1,7 +1,7 @@
-"""Deliver installed plugins' MCP servers into MUSELOOP's agent-profile shape.
+"""Deliver installed plugins' MCP servers into museloop's agent-profile shape.
 
 This is the MCP counterpart to :mod:`projection`, and it exists for the same
-reason: ``mcp_mapping`` can turn one plugin's ``mcp.json`` into MUSELOOP ``mcpServers``
+reason: ``mcp_mapping`` can turn one plugin's ``mcp.json`` into museloop ``mcpServers``
 entries, but *something* has to decide which of the installed plugins' servers an
 agent actually receives, resolve name collisions by a rule, and hand the result
 to the one place that already derives every provider's native MCP form. Without
@@ -11,14 +11,14 @@ adoption audit found (finding R1).
 Where the seam is
 -----------------
 ``services/install_service.install_agent`` parses an agent profile, resolves the
-target provider, and then runs MUSELOOP's own ``${VAR}`` resolution over
+target provider, and then runs museloop's own ``${VAR}`` resolution over
 ``profile.mcpServers`` before materializing each provider's config. Plugin
 servers are merged into ``profile.mcpServers`` **between** those two steps:
 
 * after provider resolution, because the transport matrix is provider-dependent
   (``mcp_mapping.PROVIDER_TRANSPORTS``) — OpenCode can only carry stdio, so a
   url-based plugin server must be skipped *for that provider only*;
-* before MUSELOOP's resolution pass, because the whole purpose of the
+* before museloop's resolution pass, because the whole purpose of the
   ``x-museloop-pre-expanded`` marker is to be seen by that pass and skipped. Merging
   afterwards would leave the marker unread and un-stripped, and it would leak
   into provider config files.
@@ -45,7 +45,7 @@ adds none — nothing here runs when a terminal starts.
 Collision policy — identical in shape to skills
 -----------------------------------------------
 1. **A server name already in the profile always wins.** The profile is the
-   operator's own declaration and MUSELOOP's built-in servers (``museloop-mcp-server``)
+   operator's own declaration and museloop's built-in servers (``museloop-mcp-server``)
    arrive that way; a plugin silently replacing one would be a privilege
    escalation dressed as a name clash.
 2. **Among plugins, the lexicographically smallest plugin name wins**, exactly as
@@ -84,7 +84,7 @@ class McpDeliveryResult:
     """Which plugin MCP servers an agent receives, and what was dropped."""
 
     servers: Dict[str, Dict[str, Any]] = field(default_factory=dict)
-    """Server name → MUSELOOP ``mcpServers`` entry, carrying the pre-expanded marker
+    """Server name → museloop ``mcpServers`` entry, carrying the pre-expanded marker
     only until :func:`apply_plugin_mcp_servers` merges it into a profile: that
     function strips the marker from every entry it writes, in **this** module,
     before any provider config is generated.
@@ -116,7 +116,7 @@ def collect_plugin_mcp_servers(
 
     Args:
         provider: Target provider, narrowing the transport matrix. ``None`` maps
-            for MUSELOOP's internal shape without narrowing.
+            for museloop's internal shape without narrowing.
         store: Override the installed-plugin store (tests, alternate roots).
 
     Never raises. A store that cannot be read, a plugin whose ``mcp.json`` became
@@ -209,7 +209,7 @@ def collect_plugin_mcp_servers(
                 Finding(
                     severity=Severity.SKIPPED,
                     code="mcp_delivery.plugin_collision",
-                    spec_ref="MUSELOOP policy",
+                    spec_ref="museloop policy",
                     message=(
                         f"MCP server '{server_name}' from plugin '{loser_plugin}' was not "
                         f"delivered: plugin '{winner_plugin}' declares the same server name "
@@ -256,7 +256,7 @@ def merge_plugin_mcp_servers(
                 Finding(
                     severity=Severity.SKIPPED,
                     code="mcp_delivery.profile_collision",
-                    spec_ref="MUSELOOP policy",
+                    spec_ref="museloop policy",
                     message=(
                         f"MCP server '{server_name}' from plugin "
                         f"'{delivery.owners[server_name]}' was not delivered: the agent profile "
@@ -286,18 +286,18 @@ def opencode_config_collision_finding(*, server_name: str, plugin: str) -> Findi
     the install-side guard for it: the same drop-with-a-report policy, applied to
     the shared config. See design.md §10a (Finding 2).
 
-    A stale MUSELOOP entry (written under a different ``MUSELOOP_HOME_DIR``) is
+    A stale museloop entry (written under a different ``MUSELOOP_HOME_DIR``) is
     indistinguishable from a user's without provenance, so it is reported here
     too rather than overwritten — the conservative side of the ambiguity.
     """
     return Finding(
         severity=Severity.SKIPPED,
         code="mcp_delivery.opencode_config_collision",
-        spec_ref="MUSELOOP policy",
+        spec_ref="museloop policy",
         message=(
             f"MCP server '{server_name}' from plugin '{plugin}' was not written to "
             f"opencode.json: an entry of that name already exists there and was not "
-            f"placed by MUSELOOP, so overwriting it would destroy user configuration. The "
+            f"placed by museloop, so overwriting it would destroy user configuration. The "
             f"plugin's server is dropped; rename the conflicting entry to deliver it."
         ),
         path=server_name,
@@ -459,12 +459,12 @@ def apply_plugin_mcp_servers(
     it entirely. Two copies of this logic would be free to drift apart the same
     way; one copy cannot.
 
-    ``persisted`` is passed through to MUSELOOP's own MCP resolution: ``True`` when the
+    ``persisted`` is passed through to museloop's own MCP resolution: ``True`` when the
     result is written to a config file a CLI reads later (prefer the stable PATH
     launcher), ``False`` when it is used for an in-memory launch command.
 
     ``normalize_existing`` controls whether the profile's **own** (non-plugin)
-    entries are put through MUSELOOP's ``${VAR}`` resolution as well. ``True`` on the
+    entries are put through museloop's ``${VAR}`` resolution as well. ``True`` on the
     install path, which is where that resolution has always happened. ``False`` on
     the launch path, where the provider's own serializer is about to handle those
     entries and re-shaping them would change behaviour that has nothing to do
@@ -481,7 +481,7 @@ def apply_plugin_mcp_servers(
         # An entry that came from an Agent Plugin's mcp.json is already fully
         # expanded by agent_plugins/mcp_mapping.py, which resolved exactly
         # ${PLUGIN_ROOT}/${PLUGIN_DATA} and deliberately left every other ${...}
-        # literal. Re-running MUSELOOP's own resolution over it would expand those
+        # literal. Re-running museloop's own resolution over it would expand those
         # literals too, which §9.2 forbids. The marker is stripped here so it
         # never reaches a provider's own config file.
         # Providers whose config format has no working-directory field get the

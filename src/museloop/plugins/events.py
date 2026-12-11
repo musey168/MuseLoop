@@ -1,4 +1,4 @@
-"""Typed plugin event dataclasses for MUSELOOP lifecycle and messaging hooks."""
+"""Typed plugin event dataclasses for museloop lifecycle and messaging hooks."""
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -12,7 +12,7 @@ def _utc_now() -> datetime:
 
 @dataclass
 class MuseloopEvent:
-    """Base class for all MUSELOOP plugin events."""
+    """Base class for all museloop plugin events."""
 
     # Empty by default so the base dataclass is zero-arg constructible for Phase 1 tests.
     event_type: str = ""
@@ -48,7 +48,7 @@ class PostSendMessageEvent(MuseloopEvent):
 
 @dataclass
 class PostCreateSessionEvent(MuseloopEvent):
-    """Emitted after a MUSELOOP session is created."""
+    """Emitted after a museloop session is created."""
 
     event_type: str = "post_create_session"
     session_name: str = ""
@@ -56,7 +56,7 @@ class PostCreateSessionEvent(MuseloopEvent):
 
 @dataclass
 class PostKillSessionEvent(MuseloopEvent):
-    """Emitted after a MUSELOOP session is killed."""
+    """Emitted after a museloop session is killed."""
 
     event_type: str = "post_kill_session"
     session_name: str = ""
@@ -64,7 +64,7 @@ class PostKillSessionEvent(MuseloopEvent):
 
 @dataclass
 class PostCreateTerminalEvent(MuseloopEvent):
-    """Emitted after a MUSELOOP terminal is created."""
+    """Emitted after a museloop terminal is created."""
 
     event_type: str = "post_create_terminal"
     terminal_id: str = ""
@@ -74,7 +74,7 @@ class PostCreateTerminalEvent(MuseloopEvent):
 
 @dataclass
 class PostKillTerminalEvent(MuseloopEvent):
-    """Emitted after a MUSELOOP terminal is killed."""
+    """Emitted after a museloop terminal is killed."""
 
     event_type: str = "post_kill_terminal"
     terminal_id: str = ""

@@ -31,8 +31,8 @@ MODEL_ROUTE = DecisionPoint(
 EFFORT_ROUTE = DecisionPoint(
     "effort.route", "How much reasoning effort does this task need?", ("low", "medium", "high")
 )
-# #1099 (provisional): the static options are every MUSELOOP provider id. Each launch asks within
-# a narrower set that MUSELOOP computes and sends as DecisionRequest.options.
+# #1099 (provisional): the static options are every museloop provider id. Each launch asks within
+# a narrower set that museloop computes and sends as DecisionRequest.options.
 PROVIDER_ROUTE = DecisionPoint(
     "provider.route", "Which CLI should run this task?", tuple(p.value for p in ProviderType)
 )
@@ -128,7 +128,7 @@ class Decider(Protocol):
 class ProviderOptions:
     """The providers one launch may route to, with their enforcement labels (#1099).
 
-    MUSELOOP computes them for each launch; the decider never does. They always contain the
+    museloop computes them for each launch; the decider never does. They always contain the
     fallback provider, in capability-table order.
     """
 

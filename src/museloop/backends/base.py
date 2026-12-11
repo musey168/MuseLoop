@@ -83,7 +83,7 @@ class TerminalCleanupResult:
 class TerminalBackend(ABC):
     """Abstract base class defining the terminal backend contract.
 
-    All terminal operations MUSELOOP requires are declared here. Concrete backends
+    All terminal operations museloop requires are declared here. Concrete backends
     (TmuxBackend, HerdrBackend) implement these methods using their respective
     multiplexer APIs.
     """
@@ -564,7 +564,7 @@ class TerminalBackend(ABC):
         Default raises NotImplementedError.
 
         Args:
-            terminal_id: MUSELOOP terminal identifier
+            terminal_id: museloop terminal identifier
             session_name: Optional session name for window-based fallback lookup
             window_name: Optional window name for window-based fallback lookup
 
@@ -586,7 +586,7 @@ class TerminalBackend(ABC):
     def set_waiting_counts(self, counts: Mapping[str, int], *, complete: bool = False) -> None:
         """Publish how many workers each terminal waits on, where the backend can show it.
 
-        ``counts`` maps a MUSELOOP terminal id to the number of its open delegation
+        ``counts`` maps a museloop terminal id to the number of its open delegation
         edges; 0 means it waits on nothing. With ``complete`` the mapping lists
         every terminal that waits, so a terminal missing from it waits on
         nothing. Best-effort: it logs what it cannot write and never raises.

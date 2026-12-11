@@ -2,13 +2,13 @@
 
 Without ``--trust-workspace`` v3 blocks on a "Trust this workspace?" dialog,
 and trusting a folder loads its agents, MCP servers, hooks, settings and
-workflows; a same-name workspace agent even wins over the installed one. MUSELOOP
+workflows; a same-name workspace agent even wins over the installed one. museloop
 passes the flag only after this check finds no such configuration in the
 launch directory's ``.kiro/`` or any ancestor's, and runs it again after the
 identity header, before the tools attestation.
 
 Content-only entries are allowed (``steering/``, ``specs/``, ``skills/`` and
-``AGENTS.md``; MUSELOOP's own memory steering lives in ``steering/``). Everything
+``AGENTS.md``; museloop's own memory steering lives in ``steering/``). Everything
 else refuses, unknown entries and symlinks included: an entry this module
 does not name is one nobody has measured. The user's own ``~/.kiro`` is
 skipped; every launch loads it as user scope.
@@ -50,7 +50,7 @@ class KiroWorkspaceError(KiroV3Refusal):
         kind = (
             "Kiro workspace configuration"
             if entry in CONFIG_ENTRIES
-            else "an entry MUSELOOP does not know"
+            else "an entry museloop does not know"
         )
         # No absolute path in the message: it is the API's 400 body, and in
         # shared-server mode the caller is not the server's user. ``path`` is

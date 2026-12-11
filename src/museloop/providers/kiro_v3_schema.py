@@ -4,12 +4,12 @@ Kiro ships its v3 agent engine (``@kiro/agent``) inside each kiro-cli release,
 and engines differ in what an agent file may say: the rule-effect enum, the
 capability set, tag membership. A rule one engine accepts can make another fall
 back to its full-tool ``Default`` agent, and a misspelled capability is dropped
-with only a log line. So MUSELOOP does not trust any version that merely advertises
+with only a log line. So museloop does not trust any version that merely advertises
 the flags: each supported kiro-cli version maps to one pinned engine schema, and
 strict mode refuses other versions before allocation. Observed admission may
 borrow an eligible same-major schema by operator opt-in. v2 is never affected.
 
-Each schema records MUSELOOP's reading of one engine: the agent-file keys, the MCP
+Each schema records museloop's reading of one engine: the agent-file keys, the MCP
 server fields, the rule keys, effects and capabilities, the selector-to-tool map
 (worst case where the evidence is inferred), the tools added after exclusion,
 and the fallback agent names. The renderer and validator use it; nothing here
@@ -28,7 +28,7 @@ from types import MappingProxyType
 from typing import Mapping, Optional, Tuple
 
 #: The tags the v3 engine attaches to its built-in tools (``tt`` in the bundle).
-#: Only these four select built-ins MUSELOOP maps; ``subagent`` selects the
+#: Only these four select built-ins museloop maps; ``subagent`` selects the
 #: per-agent dispatch tools, written ``subagent/<agent>``.
 _TAGS_0_66_70: Mapping[str, frozenset[str]] = MappingProxyType(
     {
@@ -47,7 +47,7 @@ _TAGS_0_66_70: Mapping[str, frozenset[str]] = MappingProxyType(
 
 @dataclass(frozen=True)
 class KiroV3EngineSchema:
-    """MUSELOOP's pinned reading of one v3 engine version."""
+    """museloop's pinned reading of one v3 engine version."""
 
     engine: str
     #: Top-level agent-file keys the engine's schema declares, with their types.
@@ -55,7 +55,7 @@ class KiroV3EngineSchema:
     #: v2-only keys that make the engine skip a file lacking ``permissions``.
     v2_only_keys: frozenset[str]
     rule_keys: frozenset[str]
-    #: Every effect the engine accepts. MUSELOOP emits only ``allow`` and ``deny``.
+    #: Every effect the engine accepts. museloop emits only ``allow`` and ``deny``.
     effects: frozenset[str]
     #: Named capabilities, meta capabilities excluded.
     capabilities: frozenset[str]
@@ -82,8 +82,8 @@ class KiroV3EngineSchema:
     #: The reasons in ``agent "<n>" <reason>, using "default"``.
     fallback_reasons: Tuple[str, ...] = ()
 
-    #: Static inventory only, not read by MUSELOOP's select(), render, granted tags
-    #: or exact sets. This records tools beyond MUSELOOP's selection model.
+    #: Static inventory only, not read by museloop's select(), render, granted tags
+    #: or exact sets. This records tools beyond museloop's selection model.
     unmodelled_tools: Mapping[str, Tuple[frozenset[str], Optional[str]]] = field(
         default_factory=lambda: MappingProxyType({})
     )
@@ -203,16 +203,16 @@ KAS_0_66_70 = KiroV3EngineSchema(
 
 
 # PENDING OPERATOR VERIFICATION. Derived statically, never run (#1167).
-# A static comparison of the 0.66.70 and 0.66.91 engines found equal MUSELOOP tags
-# and render-facing fields. This inventory is not read by MUSELOOP's select().
+# A static comparison of the 0.66.70 and 0.66.91 engines found equal museloop tags
+# and render-facing fields. This inventory is not read by museloop's select().
 # See unmodelled_tools below for the process-tool tags and capabilities.
 # The 0.66.70 inventory is not recorded here.
 # Removed in 0.66.91: c2s_query, c2s_describe_function, c2s_describe_module,
 # c2s_list_functions, c2s_list_modules, c2s_list_packages,
 # c2s_traverse_functions and c2s_traverse_modules (spec/@builtin-only),
 # c2s_render_architecture and subagent_response. Renders do not change,
-# because MUSELOOP renders from its own tables. Of these tools, only
-# c2s_render_architecture had a tag that MUSELOOP renders: write and shell in
+# because museloop renders from its own tables. Of these tools, only
+# c2s_render_architecture had a tag that museloop renders: write and shell in
 # 0.66.70, when the c2s feature and KIRO_ARCHIFY_CLI_PATH enable it.
 # _TAGS_0_66_70 does not list it.
 # The c2s_show_component_diagram and c2s_show_system_overview tools remain.
@@ -220,7 +220,7 @@ KAS_0_66_70 = KiroV3EngineSchema(
 # it likewise does not affect renders. The XDG_CACHE_HOME c2s store is unchanged.
 # Windows execute_pwsh/control_pwsh_process remain shell-capability variants.
 # MCP disclosure tool_load/tool_call/load_resource retain read, @builtin and
-# @mcp-disclosure tags with no capability. They stay outside MUSELOOP's read map.
+# @mcp-disclosure tags with no capability. They stay outside museloop's read map.
 KAS_0_66_91 = KiroV3EngineSchema(
     engine="kas-0.66.91",
     agent_keys=KAS_0_66_70.agent_keys,
@@ -366,7 +366,7 @@ SUPPORTED_KIRO_CLI_VERSIONS: Mapping[str, KiroCliVersionEntry] = MappingProxyTyp
                 "externals a7914c971f11604ae3b0f066220a57f1a35137f6dfa323b6e000d4ff6ef02db8, "
                 "package.json f7e29484e475d65c4219935d31e6e5609232ff0561e1b4370a0675e6d30fe6c1), "
                 "derived statically by a bounded review; tag maps equal to KAS_0_66_70's "
-                "for MUSELOOP's tags, so renders are unchanged; pending operator verification"
+                "for museloop's tags, so renders are unchanged; pending operator verification"
             ),
         ),
     }
@@ -399,7 +399,7 @@ class KiroV3UnsupportedVersionError(KiroV3Refusal):
         detected = f"kiro-cli {version}" if version else "an unreadable kiro-cli version"
         supported = ", ".join(sorted(SUPPORTED_KIRO_CLI_VERSIONS))
         super().__init__(
-            f"{self.code}: Kiro engine 'v3' is not supported on {detected}. MUSELOOP supports "
+            f"{self.code}: Kiro engine 'v3' is not supported on {detected}. museloop supports "
             f"v3 only on kiro-cli {supported}, each with a pinned engine schema. {remedy}"
         )
         self.version = version
@@ -428,13 +428,13 @@ class KiroV3UnverifiedVersionError(KiroV3Refusal):
         if observed_version is not None:
             message = (
                 f"{self.code}: kiro-cli {observed_version} would borrow kiro-cli "
-                f"{version}'s schema, which is pending operator verification, so MUSELOOP "
+                f"{version}'s schema, which is pending operator verification, so museloop "
                 f"does not launch v3 on it. {remedy}"
             )
         else:
             message = (
                 f"{self.code}: kiro-cli {version}'s v3 engine schema was derived statically and "
-                f"is pending operator verification, so MUSELOOP does not launch v3 on it. {remedy}"
+                f"is pending operator verification, so museloop does not launch v3 on it. {remedy}"
             )
         super().__init__(message)
         self.version = version
