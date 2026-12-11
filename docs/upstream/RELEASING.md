@@ -166,7 +166,7 @@ GitHub 里不存放任何 API token 密钥。
 
 有时你只是想快速验证一次构建，而不想真的切一次发布：
 
-1. Actions → **Publish to PyPI** → 「Run workflow」
+1. Actions → **Publish to PyPI** → 「Run workflow（运行工作流）」
 2. 选择 `environment: testpypi`
 3. `verify-release-version` 会检查 `pyproject.toml`、`uv.lock` 与 devcontainer feature
    三者一致，并确认该版本**尚未出现在 TestPyPI 上**（这条路径只问 TestPyPI，PyPI 的状态
@@ -179,7 +179,7 @@ GitHub 里不存放任何 API token 密钥。
 
 如果一次发布已经切出，但自动流水线中途失败，你需要重试正式发布步骤：
 
-1. Actions → **Publish to PyPI** → 「Run workflow」
+1. Actions → **Publish to PyPI** → 「Run workflow（运行工作流）」
 2. 选择 `environment: pypi`
 3. 从 `v*` tag 触发它。此时 `verify-release-version` 会把标签与代码树做比对
    （`pypi` 环境的线上策略也接受 `main`，那里只检查代码树），并检查该版本尚未出现在

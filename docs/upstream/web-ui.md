@@ -111,7 +111,7 @@ ssh -L 9889:localhost:9889 your-remote-host
 新建 workflow 会打开 workflow 构建器，它用来一步步搭出一个 YAML workflow：给每一步挑一个
 智能体配置，填好该配置声明的参数，再写提示词。YAML workflow 还有 Edit 和 Delete。
 CLI 和 MCP 工具只能写 Python workflow，所以构建器和 HTTP 路由是写 YAML 的唯一途径。见
-[museloop Workflows](workflows.md)。
+[museloop 工作流](workflows.md)。
 
 一步也可以声明自己返回什么。它的 Answer format 列出这一步返回的各个名字，每个名字带一个
 类型：文本、整数、或 true / false。文本或整数的名字可以列出它的允许取值，用逗号分隔。

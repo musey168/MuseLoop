@@ -216,7 +216,7 @@ museloop install https://raw.githubusercontent.com/musey168/museloop/main/src/mu
 ```
 
 打包好的示例见
-[agent store](https://github.com/musey168/museloop/tree/main/src/museloop/agent_store)。
+[agent store 目录](https://github.com/musey168/museloop/tree/main/src/museloop/agent_store)。
 
 安装会把 profile 的一份副本写入共享上下文目录（`agents.dirs.museloop_installed`，
 默认是 `~/.aws/museloop/agent-context`）。museloop 会在该副本的 frontmatter 上盖上
