@@ -1,15 +1,15 @@
-# Triage Labels
+# 分诊标签
 
-The skills speak in terms of five canonical triage roles. This file maps those roles to the actual label strings used in this repo's issue tracker.
+技能只用五个标准分诊角色说话。这份文件把这些角色映射到本仓库问题跟踪器里实际使用的标签字符串。
 
-| Label in mattpocock/skills | Label in our tracker | Meaning                                  |
-| -------------------------- | -------------------- | ---------------------------------------- |
-| `needs-triage`             | `needs-triage`       | Maintainer needs to evaluate this issue  |
-| `needs-info`               | `needs-info`         | Waiting on reporter for more information |
-| `ready-for-agent`          | `ready-for-agent`    | Fully specified, ready for an AFK agent  |
-| `ready-for-human`          | `ready-for-human`    | Requires human implementation            |
-| `wontfix`                  | `wontfix`            | Will not be actioned                     |
+| mattpocock/skills 里的标签 | 本仓库跟踪器里的标签 | 含义                                |
+| -------------------------- | -------------------- | ----------------------------------- |
+| `needs-triage`             | `needs-triage`       | 需要维护者评估这个 issue            |
+| `needs-info`               | `needs-info`         | 等报告者补充信息                    |
+| `ready-for-agent`          | `ready-for-agent`    | 规格已完整，可以交给离线智能体处理  |
+| `ready-for-human`          | `ready-for-human`    | 需要人工实现                        |
+| `wontfix`                  | `wontfix`            | 不会处理                            |
 
-When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
+技能提到某个角色时（例如"打上适合离线智能体的分诊标签"），用这张表里对应的标签字符串。
 
-Edit the "Label in our tracker" column to match whatever vocabulary you actually use.
+把"本仓库跟踪器里的标签"这一列改成你实际在用的说法。

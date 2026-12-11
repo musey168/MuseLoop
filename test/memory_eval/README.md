@@ -1,45 +1,37 @@
-# Synthetic memory-evaluation harness
+# 记忆评估测试台
 
-This hermetic corpus has 60 invented Atlas-project notes and gold questions. It
-measures keyword and natural-language precision at 1 and 3, multi-hop full and
-coverage, whether a current note ranks above a stale note, tokens per recall,
-and invisible notes. It runs the production `MemoryService` in-process against
-a new temporary home; it never reads a configured MUSELOOP memory home.
+这份封闭语料包含 60 条虚构的 Atlas 项目笔记和标准问题集。它衡量关键词与自然语言检索在
+第 1、3 位的准确率、多跳查询的完整率与覆盖率、当前笔记能否排在过期笔记之前、每次召回
+的 token 数，以及不可见笔记的表现。它在进程内跑真实的 `MemoryService`，对着一个新建的
+临时 home 运行；绝不读取已配置的 museloop 记忆目录。
 
-The 60-note P0 corpus currently records these legacy baselines (rounded to two
-decimal places):
+这份 60 条笔记的 P0 语料目前记录了以下历史基线（保留两位小数）：
 
-| Arm | kw p@1 | kw p@3 | NL p@1 | NL p@3 | multi-hop full | multi-hop coverage | current first | tokens/recall | invisible |
+| 组 | kw p@1 | kw p@3 | NL p@1 | NL p@3 | 多跳完整 | 多跳覆盖 | 当前优先 | token/召回 | 不可见 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `default` | 0.48 | 0.74 | 0.56 | 0.59 | 0.00 | 0.50 | 0.40 | 3825.54 | 7 |
 | `bm25` | 0.56 | 0.74 | 0.56 | 0.59 | 0.00 | 0.50 | 0.00 | 3825.54 | 7 |
 
-For every arm, `current first` is a strict measure: a current note counts only
-when it ranks first with the wiki listing sorted in both ascending and
-descending path order, so a stale/current tie does not count. Tokens per recall
-can vary slightly with filesystem listing order.
+对每一组来说，`当前优先` 都是严格口径：只有当当前笔记在 wiki 列表按路径升序和降序两种
+排序下都排第一时才算数，所以当前与过期打平不算。token/召回 会随文件系统列表顺序有小幅
+波动。
 
-Run the fixture evaluation with a fresh directory below the system temporary
-directory:
+用系统临时目录下的一个新目录跑这份夹具评估：
 
 ```bash
 uv run python -m test.memory_eval.harness --home "$(mktemp -d)/memory-home"
 ```
 
-Later phases add an explicitly named entry to `ARMS` in `harness.py`. An arm
-has a `settings` object, written to that arm's temporary `MUSELOOP_HOME_DIR`, and
-its `recall` arguments. The harness starts a fresh process and home for every
-arm, so settings cannot leak between measurements. Add only relation-based
-assertions or deterministic corpus counts to `test_eval_baseline.py`: a phase
-PR updates its own arm's target, never the legacy `default` arm's target. P1a
-owns visibility, P3 owns default ranking, and P4 owns relationship expansion.
+后续阶段会在 `harness.py` 的 `ARMS` 里显式加一个条目。一个组有一个 `settings` 对象，
+会写进该组临时的 `MUSELOOP_HOME_DIR`，以及它的 `recall` 参数。测试台给每个组都起独立
+的进程和 home，所以各组设置之间不会串味。`test_eval_baseline.py` 里只加基于关系的断言
+或确定性的语料计数：一个阶段的 PR 只改自己那一组的目标值，绝不动历史 `default` 组的目标
+值。可见性归 P1a，默认排序归 P3，关系扩展归 P4。
 
-## Future operator-store evaluation
+## 未来的 operator-store 评估
 
-An operator-store evaluation runner is planned under #1329 but does not exist
-yet. When implemented, it must evaluate only a read-only copy in a newly
-created temporary directory and retain the same temporary-home refusal used by
-this harness. Never point an evaluation process at the live MUSELOOP home.
+operator-store 的评估执行器计划在 #1329 下实现，目前还不存在。实现时它只能评估新建临时
+目录里的只读副本，并沿用本测试台同样的临时 home 拒绝逻辑。绝不要把评估进程指向线上
+museloop 的 home。
 
-The synthetic fixture runner above is the CI baseline and does not seed or
-inspect operator data.
+上面那份合成夹具执行器是 CI 基线，不会写入也不会检查 operator 数据。
