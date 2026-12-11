@@ -196,3 +196,72 @@ func decodeError(status int, body []byte) error {
 	}
 	return &APIError{Status: status, Code: "unknown", Message: "引擎返回了无法解析的错误", Next: "查看引擎日志"}
 }
+
+// ProjectBudget 是项目级预算。
+type ProjectBudget struct {
+	DailyUSD      float64 `json:"daily_usd"`
+	MonthlyUSD    float64 `json:"monthly_usd"`
+	DailyTokens   int     `json:"daily_tokens"`
+	MonthlyTokens int     `json:"monthly_tokens"`
+	WarnPercent   int     `json:"warn_percent"`
+}
+
+// ProjectRepo 是项目绑定的一条 checkout。
+type ProjectRepo struct {
+	ProjectID string `json:"project_id"`
+	RepoURL   string `json:"repo_url"`
+	Path      string `json:"path"`
+	Role      string `json:"role"`
+	CreatedAt string `json:"created_at"`
+}
+
+// ProjectSummary 是项目列表项（引擎侧聚合结果）。
+type ProjectSummary struct {
+	ID                 string        `json:"id"`
+	Name               string        `json:"name"`
+	Description        string        `json:"description"`
+	DefaultRepoURL     string        `json:"default_repo_url"`
+	Workflow           string        `json:"workflow"`
+	Budget             ProjectBudget `json:"budget"`
+	MaxConcurrent      int           `json:"max_concurrent"`
+	WorkspaceRoot      string        `json:"workspace_root"`
+	State              string        `json:"state"`
+	ArchivedAt         string        `json:"archived_at"`
+	CreatedAt          string        `json:"created_at"`
+	UpdatedAt          string        `json:"updated_at"`
+	Repos              []ProjectRepo `json:"repos"`
+	IssueCount         int           `json:"issue_count"`
+	RunningCount       int           `json:"running_count"`
+	CostTodayUSD       float64       `json:"cost_today_usd"`
+	CostTodayCNY       float64       `json:"cost_today_cny"`
+	BudgetRemainingUSD float64       `json:"budget_remaining_usd"`
+}
+
+// ListProjects 调用 GET /api/v1/projects。
+func (c *Client) ListProjects(ctx context.Context, includeArchived bool) ([]ProjectSummary, error) {
+	var resp struct {
+		Projects []ProjectSummary `json:"projects"`
+	}
+	path := "/api/v1/projects"
+	if includeArchived {
+		path += "?include_archived=1"
+	}
+	if err := c.get(ctx, path, &resp); err != nil {
+		return nil, err
+	}
+	return resp.Projects, nil
+}
+
+// GetProject 调用 GET /api/v1/projects/{id}。
+func (c *Client) GetProject(ctx context.Context, id string) (ProjectSummary, error) {
+	var p ProjectSummary
+	err := c.get(ctx, "/api/v1/projects/"+url.PathEscape(id), &p)
+	return p, err
+}
+
+// ArchiveProject 调用 POST /api/v1/projects/{id}/archive。
+func (c *Client) ArchiveProject(ctx context.Context, id string) (ProjectSummary, error) {
+	var p ProjectSummary
+	err := c.post(ctx, "/api/v1/projects/"+url.PathEscape(id)+"/archive", nil, &p)
+	return p, err
+}

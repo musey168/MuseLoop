@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"github.com/musey168/museloop/internal/doctor"
 	"github.com/musey168/museloop/internal/harness"
 	"github.com/musey168/museloop/internal/harness/codex"
+	"github.com/musey168/museloop/internal/repo"
 	"github.com/musey168/museloop/internal/server"
 	"github.com/musey168/museloop/internal/store"
 )
@@ -46,6 +48,8 @@ func main() {
 		runStatus(os.Args[2:])
 	case "issue":
 		runIssue(os.Args[2:])
+	case "project":
+		runProject(os.Args[2:])
 	case "help", "-h", "--help":
 		usage()
 	default:
@@ -64,6 +68,7 @@ func usage() {
   serve    启动引擎（HTTP 只绑 127.0.0.1:7878）
   status   查看引擎状态（经 HTTP 调 GET /api/v1/health）
   issue    工单列表、详情、建票与认领（issue list / show / add / claim / release）
+  project  项目列表、详情与归档（project list / show / archive）
   version  打印版本`)
 }
 
@@ -137,6 +142,8 @@ func runServe() {
 	}
 	ver, _ := st.CurrentVersion(context.Background())
 	fmt.Printf("状态库：%s（迁移版本 %d，WAL 已启用）\n", st.Path(), ver)
+
+	registerProjects(context.Background(), st)
 
 	engine := server.NewEngine(version)
 	engine.SetStore(st)
@@ -410,4 +417,186 @@ func orDash(s string) string {
 		return "—"
 	}
 	return s
+}
+
+// registerProjects 在启动时按配置注册表把项目登记进状态库（配置是项目注册的真相，不自动扫盘）。
+// id 已存在不覆盖（标识不可改）；已归档项目不再绑定新仓库。
+func registerProjects(ctx context.Context, st *store.Store) {
+	pcs, err := config.LoadProjects(config.UserConfigPath())
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "加载项目配置失败："+err.Error())
+		os.Exit(1)
+	}
+	for _, pc := range pcs {
+		loc, err := repo.Load(ctx, pc.Repos, nil)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "项目 %s 的仓库配置有误：%v\n", pc.ID, err)
+			os.Exit(1)
+		}
+		pathURL := map[string]string{}
+		defaultRepoURL := ""
+		for _, co := range loc.Checkouts() {
+			u := repo.NormalizeRemote(firstRemote(co))
+			pathURL[co.Path] = u
+			if defaultRepoURL == "" {
+				defaultRepoURL = u
+			}
+		}
+		if pc.DefaultRepo != "" {
+			if abs, err := filepath.Abs(pc.DefaultRepo); err == nil {
+				if u, ok := pathURL[abs]; ok && u != "" {
+					defaultRepoURL = u
+				}
+			}
+		}
+		proj := store.Project{
+			ID:             pc.ID,
+			Name:           pc.Name,
+			Description:    pc.Description,
+			DefaultRepoURL: defaultRepoURL,
+			Workflow:       pc.Workflow,
+			MaxConcurrent:  pc.MaxConcurrent,
+			WorkspaceRoot:  pc.WorkspaceRoot,
+			Budget: store.ProjectBudget{
+				DailyUSD:      pc.Budget.DailyUSD,
+				MonthlyUSD:    pc.Budget.MonthlyUSD,
+				DailyTokens:   pc.Budget.DailyTokens,
+				MonthlyTokens: pc.Budget.MonthlyTokens,
+				WarnPercent:   pc.Budget.WarnPercent,
+			},
+		}
+		if err := st.CreateProject(ctx, proj); err != nil && !errors.Is(err, store.ErrProjectExists) {
+			fmt.Fprintf(os.Stderr, "注册项目 %s 失败：%v\n", pc.ID, err)
+			os.Exit(1)
+		}
+		if p, _, err := st.GetProject(ctx, pc.ID); err == nil && p.State == store.ProjectArchived {
+			continue
+		}
+		for _, co := range loc.Checkouts() {
+			u := pathURL[co.Path]
+			if u == "" {
+				continue
+			}
+			if err := st.BindRepo(ctx, pc.ID, u, co.Path, "default"); err != nil {
+				fmt.Fprintf(os.Stderr, "绑定项目 %s 的仓库 %s 失败：%v\n", pc.ID, co.Path, err)
+				os.Exit(1)
+			}
+		}
+	}
+}
+
+func firstRemote(c repo.Checkout) string {
+	if len(c.Remotes) > 0 {
+		return c.Remotes[0]
+	}
+	return ""
+}
+
+// runProject 分派 project 子命令：list / show / archive。
+func runProject(args []string) {
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "用法：musey project list [--all] [--json] | "+
+			"musey project show <标识> [--json] | musey project archive <标识>")
+		os.Exit(1)
+	}
+	switch args[0] {
+	case "list":
+		runProjectList(args[1:])
+	case "show":
+		runProjectShow(args[1:])
+	case "archive":
+		runProjectArchive(args[1:])
+	default:
+		fmt.Fprintf(os.Stderr, "未知子命令：musey project %s（可用 list / show / archive）\n", args[0])
+		os.Exit(1)
+	}
+}
+
+// runProjectList 经 HTTP 读取项目列表，默认只列 active，--all 连归档一起列。
+func runProjectList(args []string) {
+	addr := server.ListenAddr
+	asJSON, all := false, false
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--addr":
+			if i+1 < len(args) {
+				addr = args[i+1]
+				i++
+			}
+		case "--json":
+			asJSON = true
+		case "--all":
+			all = true
+		default:
+			fmt.Fprintf(os.Stderr, "未知参数：%s\n", args[i])
+			os.Exit(1)
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	projects, err := client.New(addr).ListProjects(ctx, all)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if asJSON {
+		out, _ := json.MarshalIndent(projects, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	if len(projects) == 0 {
+		fmt.Println("没有项目")
+		return
+	}
+	for _, p := range projects {
+		fmt.Printf("%s\t%s\t%s\t在跑 %d\t今日 $%.4f\t预算余量 $%.2f\n",
+			p.ID, p.Name, p.State, p.RunningCount, p.CostTodayUSD, p.BudgetRemainingUSD)
+	}
+}
+
+// runProjectShow 经 HTTP 读取单个项目详情。
+func runProjectShow(args []string) {
+	addr, asJSON, id := parseIssueTarget(args, "musey project show <标识> [--json]")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	p, err := client.New(addr).GetProject(ctx, id)
+	if err != nil {
+		failClient(err, addr)
+	}
+	outputProject(p, asJSON)
+}
+
+// runProjectArchive 经 HTTP 归档一个项目（只归档不删，历史保留）。
+func runProjectArchive(args []string) {
+	addr, asJSON, id := parseIssueTarget(args, "musey project archive <标识>")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	p, err := client.New(addr).ArchiveProject(ctx, id)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if !asJSON {
+		fmt.Printf("已归档：%s（状态 %s）\n", p.ID, p.State)
+		return
+	}
+	out, _ := json.MarshalIndent(p, "", "  ")
+	fmt.Println(string(out))
+}
+
+// outputProject 打印项目详情；asJSON 时输出原始 JSON，否则输出中文可读版。
+func outputProject(p client.ProjectSummary, asJSON bool) {
+	if asJSON {
+		out, _ := json.MarshalIndent(p, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	fmt.Printf("项目：%s\n显示名：%s\n状态：%s\n流程：%s\n并发上限：%d\n工作区根：%s\n默认仓库：%s\n"+
+		"日预算：$%.2f（警告 %d%%）\n",
+		p.ID, p.Name, p.State, orDash(p.Workflow), p.MaxConcurrent, p.WorkspaceRoot, orDash(p.DefaultRepoURL),
+		p.Budget.DailyUSD, p.Budget.WarnPercent)
+	if len(p.Repos) > 0 {
+		fmt.Println("绑定仓库：")
+		for _, r := range p.Repos {
+			fmt.Printf("  - %s（%s）%s\n", r.RepoURL, r.Role, r.Path)
+		}
+	}
 }
