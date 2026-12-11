@@ -75,6 +75,41 @@ func TestLoadConcurrencyKnobs(t *testing.T) {
 	}
 }
 
+// 资源刹车阈值：默认 swap 3.5G / 可用内存 30%；写入后按值解析；越界与未知键报错点名到键。
+func TestLoadResourceThresholds(t *testing.T) {
+	dir := t.TempDir()
+	cfg, err := Load(filepath.Join(dir, "user.yaml"), filepath.Join(dir, "repo.yaml"))
+	if err != nil {
+		t.Fatalf("期望无错误，得到：%v", err)
+	}
+	if cfg.Resources.SwapLimitGB != 3.5 || cfg.Resources.MinMemFreePct != 30 {
+		t.Errorf("资源默认阈值应为 swap 3.5G / 内存 30%%，得到 %+v", cfg.Resources)
+	}
+
+	user := filepath.Join(dir, "u.yaml")
+	writeFile(t, user, "resources:\n  swap_limit_gb: 2.5\n  min_mem_free_pct: 40\n")
+	cfg, err = Load(user, filepath.Join(dir, "r.yaml"))
+	if err != nil {
+		t.Fatalf("期望无错误，得到：%v", err)
+	}
+	if cfg.Resources.SwapLimitGB != 2.5 || cfg.Resources.MinMemFreePct != 40 {
+		t.Errorf("资源阈值应解析为 swap 2.5G / 内存 40%%，得到 %+v", cfg.Resources)
+	}
+
+	badPct := filepath.Join(dir, "bad-pct.yaml")
+	writeFile(t, badPct, "resources:\n  min_mem_free_pct: 0\n")
+	var ce *ConfigError
+	if _, err := Load(badPct, filepath.Join(dir, "r.yaml")); !errors.As(err, &ce) || ce.Key != "resources.min_mem_free_pct" {
+		t.Errorf("min_mem_free_pct=0 应报 ConfigError 指向 resources.min_mem_free_pct，得到：%v", err)
+	}
+
+	badKey := filepath.Join(dir, "bad-key.yaml")
+	writeFile(t, badKey, "resources:\n  bogus: 1\n")
+	if _, err := Load(badKey, filepath.Join(dir, "r.yaml")); !errors.As(err, &ce) || ce.Key != "resources.bogus" {
+		t.Errorf("未知键应报 ConfigError 指向 resources.bogus，得到：%v", err)
+	}
+}
+
 func TestLoadRejectsUnknownTopKey(t *testing.T) {
 	dir := t.TempDir()
 	user := filepath.Join(dir, "user.yaml")

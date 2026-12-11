@@ -23,12 +23,16 @@ const (
 	defaultWorkspaceRoot       = "~/Desktop/mwt"
 	defaultCodexPath           = "codex"
 	DefaultHookTimeoutMS       = 60000
+	// 资源层默认阈值（docs/功能规格.md F10、规格-架构 四）：swap 超 3.5G 或可用内存低于 30% 不派。
+	DefaultSwapLimitGB   = 3.5
+	DefaultMinMemFreePct = 30
 )
 
 // 支持的用户层/仓库层/项目层顶层键，用于报错时列出期望值。
 var topLevelKeys = []string{"workspace", "max_concurrent_agents", "max_concurrent_agents_per_host",
 	"max_concurrent_agents_by_state", "harness", "codex", "repos", "projects", "hooks",
-	"dispatch", "name", "description", "default_repo", "workflow", "budget", "max_concurrent", "workspace_root"}
+	"dispatch", "resources", "name", "description", "default_repo", "workflow", "budget",
+	"max_concurrent", "workspace_root"}
 
 // DispatchConfig 是调度筛选规则（docs/功能规格.md F07）：生效状态 / 终态状态 / 查询表达式。
 // 生效状态与终态状态的差集即可派工的状态；query_filter 在此之上继续收窄候选。
@@ -42,6 +46,13 @@ type DispatchConfig struct {
 // WorkspaceConfig 是工作区相关设置。
 type WorkspaceConfig struct {
 	Root string
+}
+
+// ResourceConfig 是资源层刹车阈值（docs/功能规格.md F10）：派工前查 swap 与可用内存，
+// swap 占用超过 SwapLimitGB 或可用内存低于 MinMemFreePct 时不派新工。
+type ResourceConfig struct {
+	SwapLimitGB   float64
+	MinMemFreePct int
 }
 
 // CodexConfig 是 codex 相关设置。
@@ -74,6 +85,7 @@ type Config struct {
 	MaxConcurrentAgents        int
 	MaxConcurrentAgentsPerHost int
 	MaxConcurrentAgentsByState map[string]int
+	Resources                  ResourceConfig
 	Harness                    string
 	Codex                      CodexConfig
 	Hooks                      HooksConfig
@@ -136,6 +148,7 @@ func Load(userPath, repoPath string) (*Config, error) {
 		Workspace:                  WorkspaceConfig{Root: expandHome(defaultWorkspaceRoot)},
 		MaxConcurrentAgents:        DefaultMaxConcurrentAgents,
 		MaxConcurrentAgentsByState: map[string]int{},
+		Resources:                  ResourceConfig{SwapLimitGB: DefaultSwapLimitGB, MinMemFreePct: DefaultMinMemFreePct},
 		Harness:                    DefaultHarness,
 		Codex:                      CodexConfig{Path: defaultCodexPath},
 		Hooks:                      HooksConfig{TimeoutMS: DefaultHookTimeoutMS},
@@ -326,6 +339,29 @@ func applyMap(cfg *Config, raw map[string]any) error {
 					cfg.Dispatch.QueryFilter = s
 				default:
 					return &ConfigError{Key: "dispatch." + k, Expect: "无法识别的键；dispatch 下支持：active_states、terminal_states、query_filter"}
+				}
+			}
+		case "resources":
+			m, err := asMap(key, val)
+			if err != nil {
+				return err
+			}
+			for k, v := range m {
+				switch k {
+				case "swap_limit_gb":
+					f, ok := asFloat(v)
+					if !ok || f <= 0 {
+						return &ConfigError{Key: "resources.swap_limit_gb", Expect: "大于 0 的数字（swap 占用阈值，单位 GB）"}
+					}
+					cfg.Resources.SwapLimitGB = f
+				case "min_mem_free_pct":
+					n, ok := v.(int)
+					if !ok || n < 1 || n > 100 {
+						return &ConfigError{Key: "resources.min_mem_free_pct", Expect: "1~100 的整数（可用内存百分比下限）"}
+					}
+					cfg.Resources.MinMemFreePct = n
+				default:
+					return &ConfigError{Key: "resources." + k, Expect: "无法识别的键；resources 下支持：swap_limit_gb、min_mem_free_pct"}
 				}
 			}
 		case "repos":

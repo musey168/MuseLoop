@@ -22,6 +22,11 @@ workspace:
 # 全局同时最多跑几个 agent（受本机内存约束，8GB 机器建议不超过 6）
 max_concurrent_agents: 10
 
+# 资源刹车：派工前查本机 swap 与可用内存，超阈值时本跳不派新工（阈值可改，以下为默认）
+# resources:
+#   swap_limit_gb: 3.5        # swap 占用超过该值（GB）就刹车
+#   min_mem_free_pct: 30      # 可用内存低于该百分比就刹车
+
 # harness 实现，当前只支持 codex
 harness: codex
 
