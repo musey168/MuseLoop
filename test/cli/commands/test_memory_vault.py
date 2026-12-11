@@ -202,6 +202,6 @@ def test_vault_migrate_delete_source_requires_both_named_flags() -> None:
     )
 
     assert missing_apply.exit_code != 0
-    assert "--delete-source requires --apply" in missing_apply.output
+    assert "--delete-source 需要同时指定 --apply" in missing_apply.output
     assert missing_confirmation.exit_code != 0
-    assert "--delete-source requires --confirm-delete-source" in missing_confirmation.output
+    assert "--delete-source 需要同时指定 --confirm-delete-source" in missing_confirmation.output

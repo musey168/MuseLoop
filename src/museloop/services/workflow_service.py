@@ -593,7 +593,7 @@ def _substitute(template: str, record: RunRecord) -> str:
             name = input_match.group(1)
             if name not in record.inputs:
                 raise WorkflowEngineError(
-                    f"template references unknown input '{name}' " f"(reference '{{{{{ref}}}}}')"
+                    f"模板引用了未知输入 '{name}'" f"（引用 '{{{{{ref}}}}}'）"
                 )
             return str(record.inputs[name])
 
@@ -603,21 +603,21 @@ def _substitute(template: str, record: RunRecord) -> str:
             st = record.step_states.get(step_id)
             if st is None or st.output is None:
                 raise WorkflowEngineError(
-                    f"template references step '{step_id}' output, but that step "
-                    f"has produced no output (reference '{{{{{ref}}}}}')"
+                    f"模板引用了步骤 '{step_id}' 的输出，但该步骤"
+                    f"还没有产生任何输出（引用 '{{{{{ref}}}}}'）"
                 )
             output_map = st.output.output
             if field_name not in output_map:
                 raise WorkflowEngineError(
-                    f"template references field '{field_name}' not present in "
-                    f"step '{step_id}' output (reference '{{{{{ref}}}}}')"
+                    f"模板引用的字段 '{field_name}' 不存在于"
+                    f"步骤 '{step_id}' 的输出中（引用 '{{{{{ref}}}}}'）"
                 )
             return str(output_map[field_name])
 
         raise WorkflowEngineError(
-            f"unsupported template reference '{{{{{ref}}}}}' "
-            f"(only {{{{workflow.inputs.<name>}}}} and "
-            f"{{{{steps.<id>.output.<field>}}}} are supported)"
+            f"不支持的模板引用 '{{{{{ref}}}}}'"
+            f"（只支持 {{{{workflow.inputs.<name>}}}} 和"
+            f"{{{{steps.<id>.output.<field>}}}}）"
         )
 
     return _PLACEHOLDER_RE.sub(_resolve, template)
@@ -724,36 +724,36 @@ def _validate_inputs(spec: _HasInputs, inputs: Dict[str, Any]) -> Dict[str, Any]
         elif decl.default is not None:
             value = decl.default
         elif decl.required:
-            raise ValueError(f"missing required input '{name}'")
+            raise ValueError(f"缺少必填输入 '{name}'")
         else:
             continue
 
         if decl.type == "bool":
             if not isinstance(value, bool):
-                raise ValueError(f"input '{name}' must be a bool")
+                raise ValueError(f"输入 '{name}' 必须是布尔值")
         elif decl.type == "int":
             if isinstance(value, bool) or not isinstance(value, int):
-                raise ValueError(f"input '{name}' must be an int")
+                raise ValueError(f"输入 '{name}' 必须是整数")
         elif decl.type == "string":
             if not isinstance(value, str):
-                raise ValueError(f"input '{name}' must be a string")
+                raise ValueError(f"输入 '{name}' 必须是字符串")
         elif decl.type == "path":
             if not isinstance(value, str):
-                raise ValueError(f"input '{name}' must be a path string")
+                raise ValueError(f"输入 '{name}' 必须是路径字符串")
             # Reuse the shared path validator (project Mandated rule) — canonicalize
             # via realpath + reject blocked system dirs. A bad path raises ValueError.
             from museloop.clients.tmux import tmux_client
 
             value = tmux_client._resolve_and_validate_working_directory(value)
         else:  # pragma: no cover — grammar restricts type to the four above
-            raise ValueError(f"input '{name}' has unknown declared type '{decl.type}'")
+            raise ValueError(f"输入 '{name}' 声明的类型 '{decl.type}' 未知")
 
         resolved[name] = value
 
     # Reject unknown inputs the spec does not declare (fail fast on a typo).
     for name in inputs:
         if name not in spec.inputs:
-            raise ValueError(f"unknown input '{name}' (not declared by the workflow)")
+            raise ValueError(f"未知的输入 '{name}'（工作流未声明该输入）")
 
     return resolved
 
@@ -785,12 +785,12 @@ def _topological_order(spec: WorkflowSpec) -> List[WorkflowStep]:
         if mark == 1:
             return
         if mark == 0:
-            raise ValueError(f"workflow has a dependency cycle at step '{step_id}'")
+            raise ValueError(f"工作流在步骤 '{step_id}' 处存在依赖环")
         visited[step_id] = 0
         # Deterministic: visit prerequisites in declaration order.
         for dep in sorted(edges.get(step_id, []), key=lambda d: decl_index.get(d, 0)):
             if dep not in decl_index:
-                raise ValueError(f"step '{step_id}' needs unknown step '{dep}'")
+                raise ValueError(f"步骤 '{step_id}' 依赖了未知的步骤 '{dep}'")
             _visit(dep)
         visited[step_id] = 1
         order.append(step_id)
@@ -1301,21 +1301,21 @@ def _decide_comparison(
     """
     condition = parse_condition(text)
     if condition is None:  # validate_grammar refuses this, so only a hand-built record
-        return "fail", f"step '{step_id}': its {what} does not parse ({text!r})"
+        return "fail", f"步骤 '{step_id}'：它的 {what} 无法解析（{text!r}）"
     named = record.step_states.get(condition.step_id)
     if named is not None and named.state == StepState.SKIPPED:
         return "skip", ""
     if named is None or named.state != StepState.COMPLETED:
         settled = named.state.value if named is not None else "unknown"
         return "fail", (
-            f"step '{step_id}': {what} reads {condition.ref}, but step "
-            f"'{condition.step_id}' has no validated answer (it settled {settled})"
+            f"步骤 '{step_id}'：{what} 读取 {condition.ref}，但步骤 "
+            f"'{condition.step_id}' 没有通过校验的答案（它以 {settled} 结束）"
         )
     answer = named.output.output if named.output is not None else None
     if not isinstance(answer, dict) or condition.field not in answer:
         return "fail", (
-            f"step '{step_id}': {what} reads {condition.ref}, but the answer of step "
-            f"'{condition.step_id}' has no field '{condition.field}'"
+            f"步骤 '{step_id}'：{what} 读取 {condition.ref}，但步骤 "
+            f"'{condition.step_id}' 没有字段 '{condition.field}'"
         )
     # The output route validates an answer against the schema the worker sends, and
     # stores it as valid when the worker sends none. So check it against the named
@@ -1323,8 +1323,8 @@ def _decide_comparison(
     source = next((s for s in record.spec.steps if s.id == condition.step_id), None)
     if source is not None and not answer_matches_schema(answer, source.output_schema):
         return "fail", (
-            f"step '{step_id}': {what} reads {condition.ref}, but the answer of step "
-            f"'{condition.step_id}' does not match its output_schema"
+            f"步骤 '{step_id}'：{what} 读取 {condition.ref}，但步骤 "
+            f"'{condition.step_id}' 的答案与它的 output_schema 不匹配"
         )
     return ("run", "") if condition.holds(answer[condition.field]) else ("skip", "")
 
@@ -1664,7 +1664,7 @@ def _check_run_id_available(run_id: str) -> None:
     just the sole gate ahead of it (BR-9a).
     """
     if run_id in run_registry or run_id in _active_drives:
-        raise KeyError(f"run_id '{run_id}' already exists")
+        raise KeyError(f"运行 id '{run_id}' 已存在")
     try:
         existing_row = workflow_journal.get_run(run_id)
     except (
@@ -1673,7 +1673,7 @@ def _check_run_id_available(run_id: str) -> None:
         logger.debug("journal: _check_run_id_available('%s') failed; proceeding: %s", run_id, e)
         existing_row = None
     if existing_row is not None:
-        raise KeyError(f"run_id '{run_id}' already exists")
+        raise KeyError(f"运行 id '{run_id}' 已存在")
 
 
 # ---------------------------------------------------------------------------
@@ -1811,9 +1811,9 @@ def cancel_run(run_id: str) -> None:
     """
     record = run_registry.get(run_id)
     if record is None:
-        raise KeyError(f"unknown run_id '{run_id}'")
+        raise KeyError(f"未知的运行 id '{run_id}'")
     if record.state in (RunState.COMPLETED, RunState.FAILED, RunState.CANCELLED):
-        raise ValueError(f"run '{run_id}' is already {record.state.value}; cannot cancel")
+        raise ValueError(f"运行 '{run_id}' 已处于 {record.state.value}，无法取消")
     record.cancelled = True
     # Interrupt any in-flight step wait immediately (#409b). Guard the attribute
     # for records rebuilt from an older journal shape that predates the field.
@@ -1863,7 +1863,7 @@ def get_run_status(run_id: str) -> RunStatus:
         if record is not None:
             run_registry[run_id] = record
     if record is None:
-        raise KeyError(f"unknown run_id '{run_id}'")
+        raise KeyError(f"未知的运行 id '{run_id}'")
     return RunStatus(
         run_id=record.run_id,
         state=record.state,
@@ -1912,7 +1912,7 @@ def _rebuild_record_from_journal(run_id: str) -> Optional[RunRecord]:
         if not isinstance(inputs, dict):
             # "null" / arrays parse fine but leave record.inputs non-dict, which
             # would later escape _drive as an unmapped TypeError. Corrupt -> absent.
-            raise ValueError(f"inputs_json is not a JSON object: {row.inputs_json!r}")
+            raise ValueError(f"inputs_json 不是 JSON 对象：{row.inputs_json!r}")
         record = RunRecord(
             run_id=row.run_id,
             workflow_name=row.workflow_name,
@@ -2026,11 +2026,11 @@ def check_generation(run_id: str, generation: str) -> None:
     """
     row = workflow_journal.get_run(run_id)
     if row is None:
-        raise KeyError(f"unknown run_id '{run_id}'")
+        raise KeyError(f"未知的运行 id '{run_id}'")
     if generation != row.generation:
         raise StaleGenerationError(
-            f"run '{run_id}': call carried generation '{generation}' but the run's "
-            f"current generation is '{row.generation}'"
+            f"运行 '{run_id}'：调用携带的世代是 '{generation}'，但该运行的"
+            f"当前世代是 '{row.generation}'"
         )
 
 
@@ -2108,7 +2108,7 @@ def _dispatch_reserved_mode(spec: WorkflowSpec) -> None:
         _run_loop(None, None)
     # Defensive: grammar restricts ``mode`` to the four literals, so any other
     # non-sequential value still fails loudly rather than running.
-    raise NotBuiltYetError(f"workflow mode '{spec.mode}' is reserved (not built yet)")
+    raise NotBuiltYetError(f"工作流模式 '{spec.mode}' 已预留（尚未实现）")
 
 
 def _refuse_reserved_calls(spec: WorkflowSpec) -> None:
@@ -2125,7 +2125,7 @@ def _refuse_reserved_calls(spec: WorkflowSpec) -> None:
     for step in spec.steps:
         if step.call is not None and step.call != "handoff":
             raise NotBuiltYetError(
-                f"step '{step.id}' uses call '{step.call}', which is reserved (not built yet)"
+                f"步骤 '{step.id}' 使用了调用 '{step.call}'，该调用已预留（尚未实现）"
             )
 
 
@@ -2148,7 +2148,7 @@ def _refuse_reserved_step_fields(spec: WorkflowSpec) -> None:
         for name in _RESERVED_STEP_FIELDS:
             if getattr(step, name) is not None:
                 raise NotBuiltYetError(
-                    f"step '{step.id}' uses '{name}', which is reserved (not built yet)"
+                    f"步骤 '{step.id}' 使用了 '{name}'，该项已预留（尚未实现）"
                 )
 
 
@@ -2200,7 +2200,7 @@ async def resume_from_last_completed(
     # state — a rebuilt crash remnant is RUNNING in the cache with no live drive.
     if run_id in _active_drives:
         raise ResumeNotAllowedError(
-            f"run '{run_id}' is currently executing; cannot resume a live run"
+            f"运行 '{run_id}' 正在执行，无法恢复一个正在运行的运行"
         )
 
     # 3. Load the durable row; absent (or an unreadable journal) -> KeyError -> 404 (F1).
@@ -2214,7 +2214,7 @@ async def resume_from_last_completed(
         logger.debug("journal: resume get_run('%s') failed; treating as absent: %s", run_id, e)
         row = None
     if row is None:
-        raise KeyError(f"unknown run_id '{run_id}'")
+        raise KeyError(f"未知的运行 id '{run_id}'")
 
     # 4. Terminal runs are not resumable (B4-BR-7). A corrupt (non-enum) state
     # string is corrupt journal data -> 422, consistent with a corrupt snapshot —
@@ -2222,9 +2222,9 @@ async def resume_from_last_completed(
     try:
         state = RunState(row.state)
     except ValueError as e:
-        raise ResumeCorruptError(f"run '{run_id}' has corrupt state '{row.state}'") from e
+        raise ResumeCorruptError(f"运行 '{run_id}' 的状态 '{row.state}' 已损坏") from e
     if state in (RunState.COMPLETED, RunState.CANCELLED):
-        raise ResumeNotAllowedError(f"run '{run_id}' is {state.value}; not resumable")
+        raise ResumeNotAllowedError(f"运行 '{run_id}' 处于 {state.value}，无法恢复")
 
     # 5. Deserialize the snapshotted spec (Q2=B, B4-BR-8); corrupt -> 422. A run journaled
     # under an older YAML format resumes: its snapshot is upgraded in memory, and the
@@ -2232,7 +2232,7 @@ async def resume_from_last_completed(
     try:
         spec = spec_from_snapshot(row.spec_snapshot)
     except ValueError as e:
-        raise ResumeCorruptError(f"run '{run_id}' snapshot is corrupt: {e}") from e
+        raise ResumeCorruptError(f"运行 '{run_id}' 的快照已损坏：{e}") from e
     # 5b. A snapshot journaled before the loop-field check can still carry one: refuse
     # it here as a new run would be (-> 501), rather than re-drive it as if absent.
     _refuse_reserved_step_fields(spec)
@@ -2244,7 +2244,7 @@ async def resume_from_last_completed(
     if record is None:
         # The row existed above but the rebuild degraded it to absent (e.g.
         # corrupt inputs_json) — surface as unknown rather than resuming garbage.
-        raise KeyError(f"unknown run_id '{run_id}'")
+        raise KeyError(f"未知的运行 id '{run_id}'")
     reset_step_ids: List[str] = []
     for st in record.step_states.values():
         if st.state in (StepState.COMPLETED, StepState.COMPLETED_UNVALIDATED):
@@ -2379,17 +2379,17 @@ async def replay_single_step(
     # present but blank is a caller mistake, not a request for a blank prompt.
     if prompt_override is not None and not prompt_override.strip():
         raise ValueError(
-            "prompt_override is empty; omit it to re-run the step's recorded prompt "
-            "(a blank prompt would run the step with no instructions)"
+            "prompt_override 为空；要按该步骤记录的提示重跑，请省略它"
+            "（空白提示会让该步骤在没有任何指令的情况下运行）"
         )
 
     row = workflow_journal.get_run(run_id)
     if row is None:
-        raise KeyError(f"unknown run '{run_id}'")
+        raise KeyError(f"未知的运行 '{run_id}'")
     if row.tier == "script":
         raise ValueError(
-            f"run '{run_id}' is a script-tier run; single-step replay covers YAML runs only "
-            f"(a script step's inputs come from the script, not from a spec snapshot)"
+            f"运行 '{run_id}' 是 script 层级运行；单步重放只适用于 YAML 运行"
+            f"（script 步骤的输入来自脚本，不来自规格快照）"
         )
 
     # The SAME reader resume uses (§2): it seeds every snapshotted step and overlays
@@ -2399,12 +2399,12 @@ async def replay_single_step(
     record = _rebuild_record_from_journal(run_id)
     if record is None:
         raise ResumeCorruptError(
-            f"run '{run_id}' has no usable spec snapshot; cannot replay one of its steps"
+            f"运行 '{run_id}' 没有可用的规格快照，无法重放它的某个步骤"
         )
 
     step = next((s for s in record.spec.steps if s.id == step_id), None)
     if step is None:
-        raise KeyError(f"run '{run_id}' has no step '{step_id}'")
+        raise KeyError(f"运行 '{run_id}' 没有步骤 '{step_id}'")
 
     template = step.prompt if prompt_override is None else prompt_override
     try:
@@ -2415,7 +2415,7 @@ async def replay_single_step(
         # act on — a predecessor never produced output, or an override names a step
         # that is not in the snapshot — not an engine invariant violation. So it
         # maps to 400 with the reference named, never to a 500.
-        raise ValueError(f"cannot resolve the prompt for step '{step_id}' of run '{run_id}': {e}")
+        raise ValueError(f"无法解析运行 '{run_id}' 步骤 '{step_id}' 的提示：{e}")
 
     # A replayed step still needs ``MUSELOOP_WORKFLOW_RUN_ID`` so its ``workflow_return``
     # has somewhere to land — but NOT the source run's key, which would overwrite
@@ -2569,19 +2569,19 @@ async def replay_single_step(
 # ---------------------------------------------------------------------------
 def _run_parallel(record: Optional[RunRecord], steps: Any) -> None:
     """RESERVED (N7) — parallel/pipeline execution. Raises ``NotBuiltYetError``."""
-    raise NotBuiltYetError("parallel/pipeline execution is reserved (not built yet; unit N7)")
+    raise NotBuiltYetError("并行/流水线执行已预留（尚未实现；单元 N7）")
 
 
 def _run_loop(record: Optional[RunRecord], step: Any) -> None:
     """RESERVED (N8) — loop execution. Raises ``NotBuiltYetError``."""
-    raise NotBuiltYetError("loop execution is reserved (not built yet; unit N8)")
+    raise NotBuiltYetError("循环执行已预留（尚未实现；单元 N8）")
 
 
 def _eval_on_stall(paths: Any, n: Any) -> None:
     """RESERVED (N8) — stall guard. Raises ``NotBuiltYetError``."""
-    raise NotBuiltYetError("on_stall guard is reserved (not built yet; unit N8)")
+    raise NotBuiltYetError("on_stall 守卫已预留（尚未实现；单元 N8）")
 
 
 def _eval_on_no_progress(values: Any, k: Any, eps: Any) -> None:
     """RESERVED (N8) — no-progress guard. Raises ``NotBuiltYetError``."""
-    raise NotBuiltYetError("on_no_progress guard is reserved (not built yet; unit N8)")
+    raise NotBuiltYetError("on_no_progress 守卫已预留（尚未实现；单元 N8）")

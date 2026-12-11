@@ -88,7 +88,7 @@ def test_AC6_any_set_naming_kiro_refuses_under_the_real_table(create_store, sets
     assert error.rule == RULE
     assert error.detail == (
         "ephemeral.provider_route.equivalent set 1 names kiro_cli, "
-        "which provider.route cannot route to yet"
+        "provider.route 暂时还无法路由到该提供方"
     )
 
 

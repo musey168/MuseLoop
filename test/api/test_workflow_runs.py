@@ -325,7 +325,7 @@ def test_script_request_rejects_non_directory_root(client, script_run_env, tmp_p
     )
 
     assert response.status_code == 422
-    assert response.json()["detail"] == "working_directory must name an existing directory"
+    assert response.json()["detail"] == "working_directory 必须指向一个已存在的目录"
     assert str(root) not in response.text
 
 
@@ -341,7 +341,7 @@ def test_script_request_refuses_blocked_root_before_runner(client, script_run_en
     )
 
     assert response.status_code == 422
-    assert response.json()["detail"] == "working_directory must not be a blocked system directory"
+    assert response.json()["detail"] == "working_directory 不能是受限的系统目录"
     assert script_run_env["spy"]["called"] is False
 
 
@@ -2417,7 +2417,7 @@ def test_script_root_shared_policy_refuses_before_drive_and_journal(
         },
     )
     assert response.status_code == 422, response.text
-    assert response.json()["detail"] == "working_directory must not be a blocked system directory"
+    assert response.json()["detail"] == "working_directory 不能是受限的系统目录"
     assert root not in response.text
     assert env["prepared" if is_submit else "spy"]["called"] is False
     assert workflow_journal.get_run(run_id) is None
@@ -2437,7 +2437,7 @@ def test_script_root_policy_matches_shared_validator(tmp_path, case):
         with pytest.raises(HTTPException) as refused:
             _script_root(root)
         assert refused.value.status_code == 422
-        assert refused.value.detail == "working_directory must not be a blocked system directory"
+        assert refused.value.detail == "working_directory 不能是受限的系统目录"
         assert root not in refused.value.detail
     else:
         assert _script_root(root) == expected
@@ -2467,7 +2467,7 @@ def test_script_root_any_validator_valueerror_is_path_free(
         },
     )
     assert response.status_code == 422
-    assert response.json()["detail"] == "working_directory must not be a blocked system directory"
+    assert response.json()["detail"] == "working_directory 不能是受限的系统目录"
     assert str(root) not in response.text
     assert "sensitive validator reason" not in response.text
     assert script_run_env["spy"]["called"] is False
@@ -2481,7 +2481,7 @@ def test_omitted_script_root_checks_shared_policy(client, script_run_env, monkey
         json={"name_or_path": "scr", "inputs": {"topic": "birds"}, "run_id": "blocked-default"},
     )
     assert response.status_code == 422
-    assert response.json()["detail"] == "working_directory must not be a blocked system directory"
+    assert response.json()["detail"] == "working_directory 不能是受限的系统目录"
     assert "/etc" not in response.text
     assert script_run_env["spy"]["called"] is False
     assert workflow_journal.get_run("blocked-default") is None

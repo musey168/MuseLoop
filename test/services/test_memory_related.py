@@ -396,7 +396,7 @@ def test_internal_related_maps_validation_and_read_errors(monkeypatch) -> None:
     assert json.loads(invalid.body) == {
         "success": False,
         "error_kind": "invalid_argument",
-        "error": "direction must be one of: in, out, both",
+        "error": "direction 必须是 in、out、both 之一",
     }
     other = _run(
         api_main.internal_memory_related(
@@ -405,7 +405,7 @@ def test_internal_related_maps_validation_and_read_errors(monkeypatch) -> None:
         )
     )
     assert other.status_code == 422
-    assert json.loads(other.body)["error"] == "invalid related-memory argument"
+    assert json.loads(other.body)["error"] == "关联记忆参数无效"
 
 
 async def _async_result(value):
@@ -448,7 +448,7 @@ def test_remote_related_end_to_end_through_the_gateway_and_the_route(service, mo
 
     for payload, message in (
         ({"key": "source", "scope": "bogus-SECRET"}, "invalid memory scope"),
-        ({"key": "..."}, "key is empty after sanitization"),
+        ({"key": "..."}, "键在清洗后为空"),
     ):
         response = client.post("/internal/memory/related", json=payload)
         assert response.status_code == 422
@@ -466,9 +466,9 @@ def test_remote_related_end_to_end_through_the_gateway_and_the_route(service, mo
 @pytest.mark.parametrize(
     ("kwargs", "message"),
     [
-        ({"direction": "sideways-SECRET"}, "direction must be one of: in, out, both"),
-        ({"types": ["bogus-SECRET"]}, "invalid relationship type"),
-        ({"limit": 101}, "limit must be between 1 and 100"),
+        ({"direction": "sideways-SECRET"}, "direction 必须是 in、out、both 之一"),
+        ({"types": ["bogus-SECRET"]}, "关系类型无效"),
+        ({"limit": 101}, "limit 必须在 1 到 100 之间"),
     ],
 )
 def test_related_rejects_bad_arguments_with_fixed_messages_that_never_echo_the_value(
@@ -501,7 +501,7 @@ def test_internal_related_422_returns_only_the_fixed_literal(service, monkeypatc
     assert bad_direction.json() == {
         "success": False,
         "error_kind": "invalid_argument",
-        "error": "direction must be one of: in, out, both",
+        "error": "direction 必须是 in、out、both 之一",
     }
-    assert bad_type.json()["error"] == "invalid relationship type"
+    assert bad_type.json()["error"] == "关系类型无效"
     assert "SECRET" not in bad_direction.text + bad_type.text

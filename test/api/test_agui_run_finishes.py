@@ -173,7 +173,7 @@ async def test_empty_or_non_json_body_is_rejected_with_422(construct, raw):
         {
             "type": "json_invalid",
             "loc": ["body"],
-            "msg": "invalid JSON body",
+            "msg": "JSON 请求体无效",
             "ctx": {"error": str(decode_error.value)},
         }
     ]
@@ -210,7 +210,7 @@ async def test_resume_without_approval_bridge_is_rejected_with_404(no_bridge):
         )
 
     assert resp.status_code == 404
-    assert resp.json() == {"detail": "Approval bridge not initialized"}
+    assert resp.json() == {"detail": "审批桥未初始化"}
 
 
 @pytest.mark.asyncio

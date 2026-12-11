@@ -385,7 +385,7 @@ def _load_raw(*, strict: bool = False) -> Dict[str, Any]:
         if isinstance(loaded, dict):
             data = loaded
         else:
-            e2 = TypeError(f"expected a JSON object, got {type(loaded).__name__}")
+            e2 = TypeError(f"应为 JSON 对象，实际是 {type(loaded).__name__}")
             if strict:
                 raise settings_service.SettingsUnreadableError(settings_file, e2)
             logger.warning(f"Failed to read {settings_file}: {e2}")
@@ -691,7 +691,7 @@ def _set_keep_finished_value(path: str, value: Any) -> Any:
         _set_nested(data, keys, value)
         terminal = data.get("terminal")
         if not isinstance(terminal, dict):
-            raise settings_service.KeepFinishedSettingsError("terminal must be an object")
+            raise settings_service.KeepFinishedSettingsError("terminal 必须是对象")
         settings_service.parse_keep_finished_block(terminal.get("keep_finished"))
 
     _mutate_raw(update)

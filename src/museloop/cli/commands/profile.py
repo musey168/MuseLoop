@@ -1,7 +1,7 @@
 """智能体配置档的生命周期管理命令。
 
 为已安装的 MUSELOOP 智能体配置档提供 list/show/validate/remove/create/templates。
-参考：https://github.com/awslabs/cli-agent-orchestrator/issues/340
+参考：https://github.com/musey168/museloop/issues/340
 """
 
 import json
@@ -219,7 +219,7 @@ def validate_cmd(name_or_path: str):
 def remove_cmd(name: str, yes: bool):
     """从本地库删除一个智能体配置档。
 
-    只删除 ~/.aws/cli-agent-orchestrator/agent-store/ 里的配置档，
+    只删除 ~/.museloop/agent-store/ 里的配置档，
     不影响内置或 provider 托管的配置档。
     """
     try:

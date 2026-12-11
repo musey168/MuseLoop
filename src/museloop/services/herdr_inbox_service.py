@@ -1188,7 +1188,7 @@ class HerdrInboxService:
 
         live_panes = self._list_live_pane_ids()
         if live_panes is None:
-            raise ConnectionError("herdr snapshot unavailable; cannot build subscription set")
+            raise ConnectionError("herdr 快照不可用，无法构建订阅集合")
 
         subscriptions: list[dict] = [
             {"type": "pane.updated"},
@@ -1271,13 +1271,13 @@ class HerdrInboxService:
         while True:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                raise ConnectionError("Timed out waiting for events.subscribe ack")
+                raise ConnectionError("等待 events.subscribe 确认超时")
             try:
                 line = await asyncio.wait_for(self._reader.readline(), timeout=remaining)
             except asyncio.TimeoutError:
-                raise ConnectionError("Timed out waiting for events.subscribe ack") from None
+                raise ConnectionError("等待 events.subscribe 确认超时") from None
             if not line:
-                raise ConnectionError("Socket closed before events.subscribe ack")
+                raise ConnectionError("events.subscribe 确认之前套接字已关闭")
             try:
                 msg = json.loads(line.decode())
             except json.JSONDecodeError:
@@ -1288,7 +1288,7 @@ class HerdrInboxService:
                 error = msg.get("error")
                 if error:
                     # repr(): the error can echo pane labels; keep log lines unforgeable.
-                    raise ConnectionError(f"events.subscribe rejected: {error!r}")
+                    raise ConnectionError(f"events.subscribe 被拒绝：{error!r}")
                 return buffered
             buffered.append(msg)
             # The ack is normally the first line, so this buffer holds 0-1
@@ -1297,7 +1297,7 @@ class HerdrInboxService:
             # the reconnect path recover rather than accumulating memory.
             if len(buffered) > _PRE_ACK_BUFFER_CAP:
                 raise ConnectionError(
-                    f"events.subscribe ack not seen after {_PRE_ACK_BUFFER_CAP} events"
+                    f"已收到 {_PRE_ACK_BUFFER_CAP} 个事件仍未见到 events.subscribe 确认"
                 )
 
     def _log_herdr_protocol(self, snapshot: dict) -> None:
@@ -1351,7 +1351,7 @@ class HerdrInboxService:
                 if line_task in done:
                     line = line_task.result()  # propagates read errors to _socket_loop
                     if not line:
-                        raise ConnectionError("Socket closed")
+                        raise ConnectionError("套接字已关闭")
                     try:
                         event = json.loads(line.decode())
                     except json.JSONDecodeError:

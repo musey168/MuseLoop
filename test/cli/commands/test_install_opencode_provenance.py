@@ -43,7 +43,7 @@ def _assert_installed_copy_remedy(output: str, context_copy: Path) -> None:
     assert str(context_copy) in output
     assert (
         f"If '{context_copy}' is your own profile's context copy from an earlier "
-        "MUSELOOP version, delete it and reinstall."
+        "MUSELOOP 请删除它并重新安装。"
     ) in output
 
 

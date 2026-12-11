@@ -130,7 +130,7 @@ def require_kiro_v3_admissible(
     )
     if observed:
         if not isinstance(capabilities, KiroCapabilities) or "v3" not in capabilities.agent_engines:
-            raise KiroV3ObservedRefusal(version, "--agent-engine does not advertise v3")
+            raise KiroV3ObservedRefusal(version, "--agent-engine 没有声明支持 v3")
         entry = observed_kiro_v3_entry(
             version, allow_unverified=kiro_v3_allow_unverified_versions()
         )
@@ -147,8 +147,8 @@ def require_kiro_v3_admissible(
     if allowed_tools is None or "*" in allowed_tools:
         raise KiroV3LaunchError(
             "kiro_v3_unrestricted",
-            "an unrestricted ('*') launch is not supported on Kiro engine 'v3'; restrict "
-            "the agent's allowedTools, or retry with engine 'v2'.",
+            "Kiro 引擎 'v3' 不支持不受限（'*'）的启动；请限制"
+            "该智能体的 allowedTools，或改用引擎 'v2' 重试。",
         )
     if unverified is not None:
         if observed:
@@ -196,9 +196,9 @@ def require_default_kiro_home(environments: Iterable[Optional[Mapping[str, str]]
             logger.warning("Kiro v3 launch refused: KIRO_HOME=%s is set for it", value)
             raise KiroV3LaunchError(
                 "kiro_v3_home_unsupported",
-                "KIRO_HOME is set to a directory other than ~/.kiro for this launch (the "
-                "server log names it); Kiro engine 'v3' runs only with the default Kiro "
-                "home in this release. Unset it, or retry with engine 'v2'.",
+                "本次启动的 KIRO_HOME 被设为 ~/.kiro 之外的目录（"
+                "服务器日志里有该路径）；本版本中 Kiro 引擎 'v3' 只能用默认的 Kiro"
+                "home 运行。请取消该设置，或改用引擎 'v2' 重试。",
             )
 
 
@@ -220,11 +220,11 @@ def require_default_kiro_agents_dir(agents_dir: Path) -> None:
         )
         raise KiroV3LaunchError(
             "kiro_v3_agents_dir_unsupported",
-            "MUSELOOP_AGENTS_DIR makes `museloop install` write Kiro agent files to a directory "
-            "other than ~/.kiro/agents (the server log names it), but Kiro engine 'v3' "
-            "loads agents only from ~/.kiro/agents, so the file MUSELOOP checks would not be "
-            "the one Kiro runs. Unset MUSELOOP_AGENTS_DIR for museloop-server and `museloop install`, "
-            "reinstall the agent with --engine v3, or retry with engine 'v2'.",
+            "MUSELOOP_AGENTS_DIR 会让 `museloop install` 把 Kiro 智能体文件写到 ~/.kiro/agents"
+            "之外的目录（服务器日志里有该路径），但 Kiro 引擎 'v3'"
+            "只从 ~/.kiro/agents 加载智能体，于是 MUSELOOP 检查的文件"
+            "并不是 Kiro 实际运行的那份。请为 museloop-server 和 `museloop install` 取消 MUSELOOP_AGENTS_DIR，"
+            "用 --engine v3 重新安装该智能体，或改用引擎 'v2' 重试。",
         )
 
 
@@ -258,8 +258,8 @@ def require_kiro_v3_launchable(
         logger.warning("Kiro v3 agent file for %r not found at %s", agent_profile, agent_file)
         raise KiroV3LaunchError(
             "kiro_v3_not_installed",
-            f"no Kiro v3 agent file for '{agent_profile}' in the directory `museloop install` "
-            f"writes (the server log names it). Install it for v3: {install}.",
+            f"`museloop install` 写入的目录里没有 '{agent_profile}' 的 Kiro v3 智能体文件"
+            f"（服务器日志里有该路径）。请按 v3 安装：{install}。",
         ) from None
     except OSError as exc:
         # A directory, a symlink loop, no permission: a refusal, not a 500.
@@ -268,9 +268,9 @@ def require_kiro_v3_launchable(
         )
         raise KiroV3LaunchError(
             "kiro_v3_agent_unreadable",
-            f"the Kiro v3 agent file for '{agent_profile}' in the directory `museloop install` "
-            f"writes could not be read ({type(exc).__name__}; the server log names the "
-            f"path). Remove whatever is there, then install it for v3: {install}.",
+            f"`museloop install` 写入目录里 '{agent_profile}' 的 Kiro v3 智能体文件"
+            f"无法读取（{type(exc).__name__}；服务器日志里有"
+            f"该路径）。请清掉那里的内容，再按 v3 安装：{install}。",
         ) from None
     findings = validate_kiro_v3_agent_bytes(
         raw, schema, expected_name=stem, launch_allowlist=list(allowed_tools)
@@ -282,7 +282,7 @@ def require_kiro_v3_launchable(
 
     if not working_directory:
         raise KiroV3LaunchError(
-            "kiro_v3_bad_cwd", "a Kiro v3 launch needs a working directory to check."
+            "kiro_v3_bad_cwd", "Kiro v3 启动需要一个可供检查的工作目录。"
         )
     check_kiro_workspace(working_directory)
 

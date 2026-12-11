@@ -213,7 +213,7 @@ def _open_readonly_session(db_engine: Any = None) -> Any:
     @event.listens_for(session, "before_flush")
     def _abort_on_flush(s: Any, flush_context: Any, instances: Any) -> None:  # type: ignore[no-untyped-def]
         raise _ReadOnlyViolation(
-            "wiki_lint attempted to flush a session — pure-read invariant violated"
+            "wiki_lint 尝试 flush 会话，违反了纯读不变式"
         )
 
     return session
@@ -937,9 +937,9 @@ def _detect_graph_density(
                     location != (scope, scope_id) for location in locations
                 )
                 description = (
-                    f"content link crosses scope: {target}"
+                    f"内容链接跨越了作用域：{target}"
                     if cross_scope
-                    else f"content link references missing key: {target}"
+                    else f"内容链接引用了缺失的键：{target}"
                 )
                 if len(issues) >= cap:
                     truncated += 1

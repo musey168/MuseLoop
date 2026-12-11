@@ -83,7 +83,7 @@ def _load_or_raise() -> Dict[str, Any]:
         raise SettingsUnreadableError(SETTINGS_FILE, e) from e
     if not isinstance(data, dict):
         raise SettingsUnreadableError(
-            SETTINGS_FILE, TypeError(f"expected a JSON object, got {type(data).__name__}")
+            SETTINGS_FILE, TypeError(f"应为 JSON 对象，当前为 {type(data).__name__}")
         )
     return data
 
@@ -505,7 +505,7 @@ def set_session_label(session_name: str, label: str) -> Dict[str, str]:
         # above promises one line in any listing, and a CLI that prints
         # labels must not become an ANSI-escape injection sink (plauzy, #724).
         # Validated before the lock, like every other writer's input.
-        raise ValueError("label must be printable: no control characters or line breaks")
+        raise ValueError("label 必须可打印：不能含控制字符或换行")
 
     def update(settings: Dict[str, Any]) -> bool:
         labels = settings.get("session_labels", {})
@@ -691,8 +691,8 @@ def _keep_finished_whole_number(key: str, value: Any, bounds: Tuple[int, int]) -
     # anything: both are refused rather than coerced.
     if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
         raise KeepFinishedSettingsError(
-            f"{KEEP_FINISHED_SETTING}.{key} must be a whole number from {low} to {high} "
-            f"(got {value!r})"
+            f"{KEEP_FINISHED_SETTING}.{key} 必须是 {low} 到 {high} 之间的整数"
+            f"（当前 {value!r}）"
         )
     return value
 
@@ -708,26 +708,26 @@ def parse_keep_finished_block(block: Any) -> KeepFinishedSettings:
         block = {}
     if not isinstance(block, dict):
         raise KeepFinishedSettingsError(
-            f"{KEEP_FINISHED_SETTING} must be an object with the keys "
-            f"{', '.join(KEEP_FINISHED_DEFAULTS)} (got {type(block).__name__})"
+            f"{KEEP_FINISHED_SETTING} 必须是包含以下键的对象："
+            f"{', '.join(KEEP_FINISHED_DEFAULTS)}（当前 {type(block).__name__}）"
         )
     unknown = sorted(set(block) - set(KEEP_FINISHED_DEFAULTS))
     if unknown:
         raise KeepFinishedSettingsError(
-            f"{KEEP_FINISHED_SETTING} has unknown key(s) {', '.join(unknown)}; "
-            f"the known keys are {', '.join(KEEP_FINISHED_DEFAULTS)}"
+            f"{KEEP_FINISHED_SETTING} 含未知键 {', '.join(unknown)}；"
+            f"已知的键是 {', '.join(KEEP_FINISHED_DEFAULTS)}"
         )
     merged = {**KEEP_FINISHED_DEFAULTS, **block}
     enabled = merged["enabled"]
     if not isinstance(enabled, bool):
         raise KeepFinishedSettingsError(
-            f"{KEEP_FINISHED_SETTING}.enabled must be true or false (got {enabled!r})"
+            f"{KEEP_FINISHED_SETTING}.enabled 必须是 true 或 false（当前 {enabled!r}）"
         )
     on_cap = merged["on_cap"]
     if on_cap not in KEEP_FINISHED_ON_CAP_VALUES:
         raise KeepFinishedSettingsError(
-            f"{KEEP_FINISHED_SETTING}.on_cap must be one of "
-            f"{', '.join(KEEP_FINISHED_ON_CAP_VALUES)} (got {on_cap!r})"
+            f"{KEEP_FINISHED_SETTING}.on_cap 必须是"
+            f"{', '.join(KEEP_FINISHED_ON_CAP_VALUES)} 之一（当前 {on_cap!r}）"
         )
     return KeepFinishedSettings(
         enabled=enabled,
@@ -1036,7 +1036,7 @@ def get_vault_config(*, canonicalize: bool = True):
     memory = settings.get("memory", {})
     raw_vault = memory.get("vault", {}) if isinstance(memory, dict) else {}
     if not isinstance(raw_vault, dict):
-        raise ValueError("memory.vault must be an object")
+        raise ValueError("memory.vault 必须是对象")
     config = VaultConfig.model_validate(raw_vault)
     if canonicalize:
         from museloop.services.vault.binding import canonicalize_vault_config
@@ -1490,37 +1490,37 @@ def set_memory_setting(key: str, value: Any) -> Dict[str, Any]:
     coerced: Any
     if key == "enabled":
         if not isinstance(value, bool):
-            raise ValueError(f"enabled must be a bool, got {type(value).__name__}")
+            raise ValueError(f"enabled 必须是布尔值，当前为 {type(value).__name__}")
         coerced = value
     elif key == "lint_enabled":
         if not isinstance(value, bool):
-            raise ValueError(f"lint_enabled must be a bool, got {type(value).__name__}")
+            raise ValueError(f"lint_enabled 必须是布尔值，当前为 {type(value).__name__}")
         coerced = value
     elif key == "learning_enabled":
         if not isinstance(value, bool):
-            raise ValueError(f"learning_enabled must be a bool, got {type(value).__name__}")
+            raise ValueError(f"learning_enabled 必须是布尔值，当前为 {type(value).__name__}")
         coerced = value
     elif key == "instruction_promotion_enabled":
         if not isinstance(value, bool):
             raise ValueError(
-                f"instruction_promotion_enabled must be a bool, got {type(value).__name__}"
+                f"instruction_promotion_enabled 必须是布尔值，当前为 {type(value).__name__}"
             )
         coerced = value
     elif key == "lifecycle.enabled":
         if not isinstance(value, bool):
-            raise ValueError("lifecycle.enabled must be a bool")
+            raise ValueError("lifecycle.enabled 必须是布尔值")
         coerced = value
     elif key == "ranking.default_sort":
         from museloop.services.memory_scoring import DEFAULT_SORT_VALUES
 
         if not isinstance(value, str) or value not in DEFAULT_SORT_VALUES:
             raise ValueError(
-                f"ranking.default_sort must be one of {sorted(DEFAULT_SORT_VALUES)}, got {value!r}"
+                f"ranking.default_sort 必须是 {sorted(DEFAULT_SORT_VALUES)} 之一，当前为 {value!r}"
             )
         coerced = value
     elif key == "injection.mode":
         if value not in ("v1", "v2") or not isinstance(value, str):
-            raise ValueError("injection.mode must be v1 or v2")
+            raise ValueError("injection.mode 必须是 v1 或 v2")
         coerced = value
     elif key == "injection.budget_chars":
         from museloop.services.memory_injection_v2 import (
@@ -1536,7 +1536,7 @@ def set_memory_setting(key: str, value: Any) -> Dict[str, Any]:
             for provider, amount in value.items()
         ):
             raise ValueError(
-                f"injection.budget_chars must map known providers to integers {MIN_BUDGET_CHARS}..20000"
+                f"injection.budget_chars 必须把已知提供方映射到 {MIN_BUDGET_CHARS}..20000 的整数"
             )
         coerced = value
     elif key == "injection.pinned_rules":
@@ -1552,14 +1552,14 @@ def set_memory_setting(key: str, value: Any) -> Dict[str, Any]:
             )
         ):
             raise ValueError(
-                "injection.pinned_rules must contain at most 6 one-line rules (300 chars each)"
+                "injection.pinned_rules 最多 6 条单行规则（每条 300 字符）"
             )
         coerced = value
     elif key == "injection.lessons" or (
         key.startswith("injection.") and key.split(".", 1)[1] in MEMORY_INJECTION_DEFAULTS
     ):
         if not isinstance(value, bool):
-            raise ValueError(f"{key} must be a bool")
+            raise ValueError(f"{key} 必须是布尔值")
         coerced = value
     elif key in {
         "explain_enabled",
@@ -1569,27 +1569,27 @@ def set_memory_setting(key: str, value: Any) -> Dict[str, Any]:
         "supersede.auto",
     }:
         if not isinstance(value, bool):
-            raise ValueError(f"{key} must be a bool, got {type(value).__name__}")
+            raise ValueError(f"{key} 必须是布尔值，当前为 {type(value).__name__}")
         coerced = value
     elif key == "flush_threshold":
         fval = float(value)
         if not (0.0 < fval <= 1.0):
-            raise ValueError(f"flush_threshold must be between 0.0 and 1.0, got {fval}")
+            raise ValueError(f"flush_threshold 必须在 0.0 到 1.0 之间，当前为 {fval}")
         coerced = fval
     elif key in _WORKFLOW_JOURNAL_BOOL_KEYS:
         if not isinstance(value, bool):
-            raise ValueError(f"{key} must be a bool, got {type(value).__name__}")
+            raise ValueError(f"{key} 必须是布尔值，当前为 {type(value).__name__}")
         coerced = value
     elif key in _WORKFLOW_JOURNAL_INT_KEYS:
         # bool is an int subclass — reject it so True/False can't masquerade as 1/0.
         if isinstance(value, bool) or not isinstance(value, int):
-            raise ValueError(f"{key} must be an int, got {type(value).__name__}")
+            raise ValueError(f"{key} 必须是整数，当前为 {type(value).__name__}")
         min_value = 1 if key == "workflow_journal_output_cap_bytes" else 0
         if value < min_value:
-            raise ValueError(f"{key} must be >= {min_value}, got {value}")
+            raise ValueError(f"{key} 必须 >= {min_value}，当前为 {value}")
         coerced = value
     else:
-        raise ValueError(f"Unknown memory setting: {key}")
+        raise ValueError(f"未知的记忆设置：{key}")
 
     def update(settings: Dict[str, Any]) -> bool:
         memory = settings.get("memory", {})
@@ -1738,7 +1738,7 @@ def set_skill_projection_mode(mode: str) -> str:
     """Set the Agent-Plugin skill projection mode (``"symlink"`` or ``"copy"``)."""
     normalized = (mode or "").strip().lower()
     if normalized not in ("symlink", "copy"):
-        raise ValueError(f"projection_mode must be 'symlink' or 'copy', got {mode!r}")
+        raise ValueError(f"projection_mode 必须是 'symlink' 或 'copy'，当前为 {mode!r}")
 
     def update(settings: Dict[str, Any]) -> bool:
         skills_section = settings.get("skills", {})

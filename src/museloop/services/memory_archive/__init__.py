@@ -43,7 +43,7 @@ def get_backend(name: str) -> Type[MemoryArchiveBackend]:
     """
     if name not in _backends:
         known = ", ".join(sorted(_backends)) or "<none>"
-        raise ValueError(f"Unknown memory archive format {name!r} (known: {known})")
+        raise ValueError(f"未知的记忆归档格式 {name!r}（已知：{known}）")
     return _backends[name]
 
 

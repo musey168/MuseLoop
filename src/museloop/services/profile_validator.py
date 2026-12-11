@@ -146,7 +146,7 @@ _MAX_FINDING_CHARS = 2_000
 _MAX_FINDINGS = 100
 _MAX_FINDING_TEXT_BYTES = 100_000
 _MAX_FINDING_PATH_BYTES = 2_000
-_OMISSION_MESSAGE = "Additional validation findings omitted."
+_OMISSION_MESSAGE = "其余校验结果已省略。"
 _PATH_TRUNCATION_SUFFIX = "... (path truncated)"
 
 
@@ -614,7 +614,7 @@ def _parse_frontmatter(text: str) -> dict:
     try:
         post = frontmatter.loads(text)
     except Exception as e:
-        raise ValueError(f"Error reading profile: {e}") from e
+        raise ValueError(f"读取配置档出错：{e}") from e
     return post.metadata
 
 

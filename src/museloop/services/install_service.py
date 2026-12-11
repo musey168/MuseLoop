@@ -303,19 +303,19 @@ def _render_kiro_universal_agent(
     ]
     if untranslated:
         raise ValueError(
-            f"Kiro engine 'v3' install refused: the profile sets {', '.join(untranslated)}, "
-            "which MUSELOOP does not translate for the v3 engine. Remove it, or install with "
-            "--engine v2."
+            f"Kiro 引擎 'v3' 安装被拒绝：配置档设置了 {', '.join(untranslated)}，"
+            "MUSELOOP 不会为 v3 引擎翻译这些字段。请去掉它，或用"
+            "--engine v2 安装。"
         )
     if profile.useLegacyMcpJson:
         raise ValueError(
-            "Kiro engine 'v3' install refused: useLegacyMcpJson: true would load the user's "
-            "and the workspace's MCP configuration. Remove it, or install with --engine v2."
+            "Kiro 引擎 'v3' 安装被拒绝：useLegacyMcpJson: true 会加载用户的"
+            "和工作区的 MCP 配置。请去掉它，或用 --engine v2 安装。"
         )
     if "*" in allowed_tools:
         raise ValueError(
-            "Kiro engine 'v3' install refused: an unrestricted ('*') policy is not rendered "
-            "for the v3 engine. Restrict allowedTools, or install with --engine v2."
+            "Kiro 引擎 'v3' 安装被拒绝：不受限（'*'）的策略不会"
+            "为 v3 引擎渲染。请限制 allowedTools，或用 --engine v2 安装。"
         )
     config = kiro_universal_agent_config(
         name=profile.name,
@@ -387,24 +387,24 @@ def _download_agent(source: str) -> Tuple[str, str]:
     # regex rules out crafted paths that would write outside the store.
     parsed = urlparse(source)
     if parsed.scheme != "https":
-        raise ValueError("Profile URL must use https://")
+        raise ValueError("配置档 URL 必须使用 https://")
     host = (parsed.hostname or "").lower()
     allowed_hosts = _allowed_download_hosts()
     if host not in allowed_hosts:
         raise ValueError(
-            f"Host '{host}' is not in the allowed downloader hosts. "
-            "Set MUSELOOP_PROFILE_ALLOWED_HOSTS to extend the allowlist."
+            f"主机 '{host}' 不在允许的下载主机列表中。"
+            "可设置 MUSELOOP_PROFILE_ALLOWED_HOSTS 扩展允许列表。"
         )
     # Reject any URL that carries a query string, fragment, or userinfo —
     # none of them are meaningful for a static .md fetch and each is an
     # SSRF foothold (credentials encoded in @, redirect targets in ?next=).
     if parsed.query or parsed.fragment or parsed.username or parsed.password:
-        raise ValueError("Profile URL must not include query, fragment, or userinfo.")
+        raise ValueError("配置档 URL 不能包含 query、fragment 或 userinfo。")
     if not _SAFE_URL_PATH_RE.fullmatch(parsed.path):
-        raise ValueError("URL path must match /segment/.../file.md with no traversal segments.")
+        raise ValueError("URL 路径必须形如 /segment/.../file.md，且不含路径穿越段。")
     filename = parsed.path.rsplit("/", 1)[-1]
     if not _PROFILE_NAME_RE.fullmatch(filename[: -len(".md")]):
-        raise ValueError("URL filename stem must match [A-Za-z0-9_-]{1,64}")
+        raise ValueError("URL 文件名的名称主体必须匹配 [A-Za-z0-9_-]{1,64}")
 
     # Look up the canonical host from the allowlist instead of passing the
     # parsed host back through. Belt-and-braces: even if a caller smuggled
@@ -418,7 +418,7 @@ def _download_agent(source: str) -> Tuple[str, str]:
     # and the allowlist would never see the hop.
     response = requests.get(safe_url, timeout=_HTTP_TIMEOUT, allow_redirects=False)
     if response.is_redirect:
-        raise ValueError("Redirects are not allowed for profile downloads.")
+        raise ValueError("配置档下载不允许重定向。")
     response.raise_for_status()
 
     # The stem was validated against _PROFILE_NAME_RE above.
@@ -428,11 +428,11 @@ def _download_agent(source: str) -> Tuple[str, str]:
 def parse_env_assignment(env_assignment: str) -> Tuple[str, str]:
     """Parse a ``KEY=VALUE`` assignment used for install-time env injection."""
     if "=" not in env_assignment:
-        raise ValueError(f"Invalid env var '{env_assignment}'. Expected format KEY=VALUE.")
+        raise ValueError(f"环境变量 '{env_assignment}' 无效，格式应为 KEY=VALUE。")
 
     key, value = env_assignment.split("=", 1)
     if not key:
-        raise ValueError(f"Invalid env var '{env_assignment}'. Key must not be empty.")
+        raise ValueError(f"环境变量 '{env_assignment}' 无效，键不能为空。")
 
     return key, value
 
@@ -603,7 +603,7 @@ def _insert_marker_into_flow_mapping(block_text: str, source_name: str) -> str:
 def _yaml_single_quoted(value: str) -> str:
     """Render a one-line YAML string scalar."""
     if "\n" in value or "\r" in value:
-        raise ValueError("Context source stem must fit on one YAML line")
+        raise ValueError("上下文来源的名称主体必须能放在一行 YAML 内")
     return "'" + value.replace("'", "''") + "'"
 
 
@@ -702,7 +702,7 @@ def _content_with_recorded_provider(raw_content: str, provider: str) -> str:
                 if colon is None:
                     # YAML permits colonless keys with null values. Let the
                     # verified raw serializer handle those instead of guessing.
-                    raise ValueError("Provider key has no value separator")
+                    raise ValueError("提供方键缺少值分隔符")
                 start = end = colon.end_mark.index
                 replacement = " " + provider
             else:
@@ -744,8 +744,8 @@ def _verified_provider_record(
         expected = frontmatter.loads(resolved_content)
     except yaml.YAMLError:
         raise ValueError(
-            "Could not safely record the selected provider. "
-            "Check the profile's frontmatter syntax and template values."
+            "无法安全地记录选中的提供方。"
+            "请检查配置档的 frontmatter 语法和模板取值。"
         ) from None
     expected["provider"] = provider
 
@@ -775,8 +775,8 @@ def _verified_provider_record(
     except (yaml.YAMLError, ValueError):
         pass
     raise ValueError(
-        "Could not safely record the selected provider. Check the profile's "
-        "frontmatter syntax and template placeholders, then reinstall. No profile was written."
+        "无法安全地记录选中的提供方。请检查配置档的"
+        "frontmatter 语法和模板占位符后重新安装。没有写入任何配置档。"
     )
 
 
@@ -826,12 +826,12 @@ def _context_content_with_provenance(raw_content: str, source_name: str) -> str:
             declared = yaml.safe_load("".join(lines[opening_idx + 1 : closing_idx])) or {}
             if _CONTEXT_SOURCE_STEM_KEY in declared:
                 raise ValueError(
-                    "Refusing to write context copy: could not stamp a trustworthy "
-                    f"'{_CONTEXT_SOURCE_STEM_KEY}' provenance marker for install "
-                    f"source '{source_name}' because the source profile's flow-style "
-                    f"frontmatter already declares '{_CONTEXT_SOURCE_STEM_KEY}', which "
-                    "MUSELOOP cannot replace inside a flow mapping. Remove that key from the "
-                    "source profile, then reinstall."
+                    "拒绝写上下文副本：无法写入可信的"
+                    f"'{_CONTEXT_SOURCE_STEM_KEY}' 来源标记，用来标记安装"
+                    f"来源 '{source_name}'，因为源配置档的流式"
+                    f"frontmatter 已声明 '{_CONTEXT_SOURCE_STEM_KEY}'，该键"
+                    "MUSELOOP 无法在流式映射内替换。请从源配置档中移除该键，"
+                    "然后重新安装。"
                 )
             lines[opening_idx + 1 : closing_idx] = [
                 _insert_marker_into_flow_mapping(
@@ -871,11 +871,11 @@ def _context_content_with_provenance(raw_content: str, source_name: str) -> str:
                 f"likely defines a conflicting '{_CONTEXT_SOURCE_STEM_KEY}' key"
             )
         raise ValueError(
-            "Refusing to write context copy: could not stamp a trustworthy "
-            f"'{_CONTEXT_SOURCE_STEM_KEY}' provenance marker for install "
-            f"source '{source_name}' because {cause}. Fix the source "
-            "profile's frontmatter (remove or rename the conflicting key, or "
-            "repair its YAML syntax), then reinstall."
+            "拒绝写上下文副本：无法写入可信的"
+            f"'{_CONTEXT_SOURCE_STEM_KEY}' 来源标记，用来标记安装"
+            f"来源 '{source_name}'，原因是 {cause}。请修正源配置档的"
+            "frontmatter（移除或重命名冲突的键，或"
+            "修好它的 YAML 语法），然后重新安装。"
         )
     return content
 
@@ -966,8 +966,8 @@ def _installed_context_copy_path(stem: str, directory: Path) -> Path:
 def _installed_context_copy_remedy(path: Path) -> str:
     """Tell operators how to recover from an unproven installed context copy."""
     return (
-        f"If '{path}' is your own profile's context copy from an earlier MUSELOOP "
-        "version, delete it and reinstall."
+        f"如果 '{path}' 是早期 MUSELOOP 版本留下的、你自己的配置档上下文副本，"
+        "请删除它并重新安装。"
     )
 
 
@@ -997,8 +997,8 @@ def _collision_error_class(provider: str) -> type:
 def _installed_copy_display(provenance_stem: Optional[str], candidate_path: Path) -> str:
     """Render the occupying context copy for collision errors."""
     if provenance_stem:
-        return f"'{provenance_stem}.md' (installed copy at '{candidate_path}')"
-    return f"an installed copy without MUSELOOP source provenance at '{candidate_path}'"
+        return f"'{provenance_stem}.md'（安装副本位于 '{candidate_path}'）"
+    return f"一个没有 MUSELOOP 来源标记的安装副本，位于 '{candidate_path}'"
 
 
 def _raise_unloadable_installed_collision(
@@ -1008,14 +1008,13 @@ def _raise_unloadable_installed_collision(
     slot = (
         f"OpenCode agent id '{target_id}'"
         if _is_opencode(provider)
-        else f"Profile name '{target_id}'"
+        else f"配置档名称 '{target_id}'"
     )
-    artifacts = "OpenCode artifacts" if _is_opencode(provider) else "installed artifacts"
+    artifacts = "OpenCode 产物" if _is_opencode(provider) else "安装产物"
     raise _collision_error_class(provider)(
-        f"{slot} is already occupied by installed context copy '{candidate_path}', but "
-        "MUSELOOP cannot read or validate that file, so it cannot prove whether it belongs "
-        f"to the profile being installed ('{source_name}.md', name '{profile_name}'). "
-        f"The install was refused to avoid silently overwriting existing {artifacts}. "
+        f"{slot} 已被安装的上下文副本 '{candidate_path}' 占用，但 MUSELOOP 无法读取或校验该文件，"
+        f"因此无法证明它是否属于正在安装的配置档（'{source_name}.md'，名称 '{profile_name}'）。"
+        f"为避免静默覆盖已有的{artifacts}，安装被拒绝。"
         f"{_installed_context_copy_remedy(candidate_path)}"
     )
 
@@ -1027,14 +1026,13 @@ def _raise_unreadable_installed_copy(
     slot = (
         f"OpenCode agent id '{target_id}'"
         if _is_opencode(provider)
-        else f"Profile name '{target_id}'"
+        else f"配置档名称 '{target_id}'"
     )
     raise _collision_error_class(provider)(
-        f"{slot} is already occupied by installed context copy '{candidate_path}', which "
-        f"could not be read ({exc.strerror or exc.__class__.__name__}), so MUSELOOP cannot tell "
-        f"whether it belongs to the profile being installed ('{source_name}.md'). The install "
-        "was refused rather than overwrite it. Fix the file's permissions (or the underlying "
-        "I/O problem) and reinstall; do not delete the copy, it is the ownership record."
+        f"{slot} 已被安装的上下文副本 '{candidate_path}' 占用，但该副本无法读取"
+        f"（{exc.strerror or exc.__class__.__name__}），因此 MUSELOOP 无法判断它是否属于"
+        f"正在安装的配置档（'{source_name}.md'）。安装被拒绝，而不是覆盖它。"
+        "请修复文件权限（或底层的 I/O 问题）后重新安装；不要删除该副本，它是归属记录。"
     )
 
 
@@ -1043,20 +1041,18 @@ def _raise_unreadable_provider_artifact(
 ) -> None:
     """Block an install whose provider agent file MUSELOOP could not inspect (an I/O fault)."""
     raise _collision_error_class(provider)(
-        f"Installing '{source_name}.md' (name '{profile_name}') for {provider} would write the "
-        f"{provider} agent file '{destination}', which could not be read "
-        f"({exc.strerror or exc.__class__.__name__}), so MUSELOOP cannot tell whether it already "
-        "belongs to another profile. The install was refused rather than overwrite it. Fix the "
-        "file's permissions (or the underlying I/O problem) and reinstall; do not delete it."
+        f"为 {provider} 安装 '{source_name}.md'（名称 '{profile_name}'）会写入 "
+        f"{provider} 智能体文件 '{destination}'，但该文件无法读取"
+        f"（{exc.strerror or exc.__class__.__name__}），MUSELOOP 无法判断它是否已属于其他配置档。"
+        "已拒绝安装，不做覆盖。请修复文件权限（或底层 I/O 问题）后重新安装；不要删除该文件。"
     )
 
 
 def _non_regular_target_error(context_file: Path) -> ValueError:
     return ValueError(
-        f"Context file '{context_file}' is already occupied by a non-regular "
-        "filesystem entry. The install was refused to avoid writing through "
-        "a symlink or overwriting a directory, device, socket, or FIFO. "
-        "Remove that path or replace it with a regular file, then reinstall."
+        f"上下文文件 '{context_file}' 已被一个非常规文件系统条目占用。"
+        "为避免透过符号链接写入、或覆盖目录/设备/套接字/FIFO，已拒绝安装。"
+        "请移除该路径或换成常规文件后重新安装。"
     )
 
 
@@ -1087,7 +1083,7 @@ def _create_context_temp_file(context_file: Path) -> Tuple[int, Path]:
             continue
         return fd, candidate
     raise OSError(
-        f"Could not create a unique temporary file next to '{context_file}'"
+        f"无法在 '{context_file}' 旁边创建唯一的临时文件"
     ) from last_exc
 
 
@@ -1134,22 +1130,22 @@ def _preflight_context_file(agent_name: str, raw_content: str, source_name: str)
     if st is not None and not stat.S_ISREG(st.st_mode):
         raise _non_regular_target_error(context_file)
     if context_dir.is_dir() and not os.access(context_dir, os.W_OK):
-        raise OSError(f"Failed to write context file '{context_file}': Permission denied")
+        raise OSError(f"写上下文文件 '{context_file}' 失败：权限不足")
     return _context_content_with_provenance(raw_content, source_name)
 
 
 def _relative_context_dir_error(context_dir: Path) -> ValueError:
     return ValueError(
-        f"Refusing to write context copy: the installed-profile directory "
-        f"{str(context_dir)!r} is not an absolute path. Set agents.dirs.museloop_installed "
-        "to an absolute directory or remove it to use the default."
+        f"拒绝写入上下文副本：已安装配置档目录 "
+        f"{str(context_dir)!r} 不是绝对路径。请把 agents.dirs.museloop_installed "
+        "设为绝对目录，或删除该设置以使用默认值。"
     )
 
 
 def _escaping_context_target_error(agent_name: str, candidate: str) -> ValueError:
     return ValueError(
-        f"Refusing to write context copy: profile name {agent_name!r} resolves "
-        f"to a path outside the agent context directory ({candidate!r})."
+        f"拒绝写入上下文副本：配置档名称 {agent_name!r} 解析到了"
+        f"智能体上下文目录之外的路径（{candidate!r}）。"
     )
 
 
@@ -1288,7 +1284,7 @@ def _write_context_file(
         # created, or a mid-write failure, or a `.tmp` cleaner racing
         # `os.replace`). `strerror` (unlike `str(exc)`) never embeds a path.
         detail = getattr(exc, "strerror", None) or str(exc)
-        raise OSError(f"Failed to write context file '{context_file}': {detail}") from exc
+        raise OSError(f"写上下文文件 '{context_file}' 失败：{detail}") from exc
     return context_file
 
 
@@ -1396,7 +1392,7 @@ def _entry_occupying(path: Path) -> Optional[str]:
         if (st.st_dev, st.st_ino) == (target.st_dev, target.st_ino):
             return entry
     raise OSError(
-        f"the listing of '{path.parent}' did not contain the entry occupying '{path.name}'"
+        f"'{path.parent}' 的目录列表中不包含占用 '{path.name}' 的那个条目"
     )
 
 
@@ -1478,28 +1474,28 @@ def _guard_provider_artifact_ownership(
     aliased = (
         ""
         if entry == destination.name
-        else f" (spelled '{entry}' on disk; that filesystem treats it as the same file)"
+        else f"（磁盘上写作 '{entry}'；该文件系统视其为同一个文件）"
     )
     if owner_stem:
-        owner = f"the existing profile '{owner_stem}.md' (installed copy at '{record}')"
+        owner = f"已有配置档 '{owner_stem}.md'（安装副本位于 '{record}'）"
     elif record is not None:
-        owner = f"an installed copy without MUSELOOP source provenance at '{record}'"
+        owner = f"一个没有 MUSELOOP 来源标记的安装副本，位于 '{record}'"
     else:
-        owner = "no installed profile MUSELOOP knows of"
+        owner = "MUSELOOP 不知道属于哪个已安装配置档"
     remedy = (
         f" {_installed_context_copy_remedy(record)}"
         if record is not None and not owner_stem
         else (
-            f" If '{destination}' is a leftover from an uninstalled or hand-deleted "
-            "profile, delete it and reinstall."
+            f" 如果 '{destination}' 是卸载或手动删除配置档后的残留，"
+            "请删除它并重新安装。"
             if owner_stem is None
-            else " Rename one of these profiles (their frontmatter 'name:' must differ)."
+            else " 请给这些配置档中的一个改名（它们的 frontmatter 'name:' 必须不同）。"
         )
     )
     raise _collision_error_class(provider)(
-        f"Installing '{source_name}.md' (name '{profile_name}') for {provider} would "
-        f"overwrite the {provider} agent file '{destination}'{aliased}, which belongs to "
-        f"{owner}. The install was refused rather than silently replace it.{remedy}"
+        f"为 {provider} 安装 '{source_name}.md'（名称 '{profile_name}'）会覆盖 {provider} 的"
+        f"智能体文件 '{destination}'{aliased}，它属于{owner}。"
+        f"安装被拒绝，而不是静默替换它。{remedy}"
     )
 
 
@@ -1576,12 +1572,11 @@ def _guard_no_orphaned_artifact_is_adopted(
                 continue
         orphan = destination if entry == destination.name else destination.parent / entry
         raise _collision_error_class(provider)(
-            f"Installing '{source_name}.md' (name '{profile_name}') for {provider} would "
-            f"create the ownership record for '{profile_name}' while the {artifact_provider} "
-            f"agent file '{orphan}' belongs to no installed profile MUSELOOP knows of. The install "
-            "was refused rather than let a new record claim that file for a later "
-            f"{artifact_provider} install. If '{orphan}' is a leftover from an uninstalled or "
-            "hand-deleted profile, delete it and reinstall."
+            f"为 {provider} 安装 '{source_name}.md'（名称 '{profile_name}'）会为 '{profile_name}'"
+            f"创建归属记录，而 {artifact_provider} 的智能体文件 '{orphan}' 不属于任何"
+            "MUSELOOP 知道的已安装配置档。安装被拒绝，以免新记录在之后的"
+            f"{artifact_provider} 安装中占用该文件。如果 '{orphan}' 是卸载或手动删除配置档后"
+            "的残留，请删除它并重新安装。"
         )
 
 
@@ -1691,22 +1686,20 @@ def _guard_installed_copy_ownership(source_name: str, profile_name: str, provide
         recovery = "" if provenance_stem else f" {_installed_context_copy_remedy(candidate_path)}"
         if _is_opencode(provider):
             message = (
-                f"OpenCode agent id '{target_id}' is produced by both the profile "
-                f"being installed ('{source_name}.md', name '{profile_name}') and "
-                f"the existing profile {existing} (name '{target_id}'). Two "
-                "distinct profiles cannot share an OpenCode agent id: they install "
-                f"to the same '{target_id}.md' file and 'agent.{target_id}' config "
-                "section, so the second would silently overwrite the first. Rename "
-                "one of these profiles (their frontmatter 'name:' must differ)."
+                f"OpenCode agent id '{target_id}' 同时由正在安装的配置档"
+                f"（'{source_name}.md'，名称 '{profile_name}'）和已有配置档 {existing}"
+                f"（名称 '{target_id}'）产生。两个不同的配置档不能共用同一个 OpenCode agent id："
+                f"它们会安装到同一个 '{target_id}.md' 文件和 'agent.{target_id}' 配置段，"
+                "后一个会静默覆盖前一个。请给这些配置档中的一个改名"
+                "（它们的 frontmatter 'name:' 必须不同）。"
             )
         else:
             message = (
-                f"Profile name '{target_id}' is already installed from the existing "
-                f"profile {existing}; installing '{source_name}.md' (name "
-                f"'{profile_name}') for {provider} would overwrite its shared context "
-                f"copy, which the installed agent reads at runtime. Two distinct "
-                "profiles cannot share a resolved name. Rename one of these profiles "
-                "(their frontmatter 'name:' must differ)."
+                f"配置档名称 '{target_id}' 已由已有配置档 {existing} 安装；"
+                f"为 {provider} 安装 '{source_name}.md'（名称 '{profile_name}'）会覆盖它"
+                "共享的上下文副本，已安装的智能体运行时正是读取这个副本。两个不同的"
+                "配置档不能共用同一个解析后的名称。请给这些配置档中的一个改名"
+                "（它们的 frontmatter 'name:' 必须不同）。"
             )
         raise _collision_error_class(provider)(message + recovery)
 
@@ -1862,7 +1855,7 @@ def _installed_kiro_agent(profile_name: str) -> Optional[Dict[str, Any]]:
         os.path.join(base, f"{flatten_path_separators(profile_name)}.json")
     )
     if not agent_path.startswith(base + os.sep):
-        raise KiroAgentPathError("Kiro agent file must resolve beneath the agent directory")
+        raise KiroAgentPathError("Kiro 智能体文件必须位于智能体目录之下")
     try:
         data = json.loads(Path(agent_path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -2050,8 +2043,8 @@ def install_agent(
             return InstallResult(
                 success=False,
                 message=(
-                    f"Invalid provider '{provider}'. "
-                    f"Valid providers: {', '.join(valid_providers)}"
+                    f"provider '{provider}' 无效。"
+                    f"可用 provider：{', '.join(valid_providers)}"
                 ),
             )
 
@@ -2070,9 +2063,9 @@ def install_agent(
                 return InstallResult(
                     success=False,
                     message=(
-                        f"Invalid profile name '{source}'. "
-                        "Expected a name matching [A-Za-z0-9_-]{1,64}, "
-                        "an https:// URL, or (CLI only) a local .md file path."
+                        f"配置档名称 '{source}' 无效。"
+                        "应为匹配 [A-Za-z0-9_-]{1,64} 的名称、"
+                        "https:// URL，或（仅 CLI）本地 .md 文件路径。"
                     ),
                 )
             agent_name = source
@@ -2080,7 +2073,7 @@ def install_agent(
             incoming = profile_content
 
         if agent_profiles.routes_to_ephemeral_store(agent_name):
-            raise FileNotFoundError(f"Reserved ephemeral profile name: {agent_name}")
+            raise FileNotFoundError(f"保留的临时配置档名：{agent_name}")
 
         raw_content = incoming if incoming is not None else _read_agent_profile_source(agent_name)
         try:
@@ -2089,7 +2082,7 @@ def install_agent(
             # Unresolved flow placeholders may become valid YAML only after resolution.
             raw_name = None
         if isinstance(raw_name, str) and agent_profiles.routes_to_ephemeral_store(raw_name):
-            raise FileNotFoundError(f"Reserved ephemeral profile name: {raw_name}")
+            raise FileNotFoundError(f"保留的临时配置档名：{raw_name}")
         # A ${VAR}-built reserved name is refused only after resolution below.
         # ``--env`` values take part in resolution now but are persisted to the
         # managed .env file only after the ownership guard has accepted the
@@ -2109,12 +2102,12 @@ def install_agent(
             if isinstance(line, int) and isinstance(column, int) and line >= 0 and column >= 0:
                 location = f" at line {line + 1}, column {column + 1}"
             raise ValueError(
-                f"Could not parse profile after environment substitution{location}. "
-                "Check the profile's frontmatter syntax and unresolved template variables."
+                f"环境变量替换后无法解析配置档{location}。"
+                "请检查配置档的 frontmatter 语法和未解析的模板变量。"
             ) from None
         # The source stem and frontmatter name can differ; both reach installed sinks.
         if agent_profiles.routes_to_ephemeral_store(profile.name):
-            raise FileNotFoundError(f"Reserved ephemeral profile name: {profile.name}")
+            raise FileNotFoundError(f"保留的临时配置档名：{profile.name}")
 
         # No explicit provider — honour the profile's frontmatter ``provider:``
         # key, mirroring resolve_provider() on the launch/handoff paths. Bogus
@@ -2185,7 +2178,7 @@ def install_agent(
         # validated after the context preflight below, still before this
         # install writes anything.
         if engine is not None and provider != ProviderType.KIRO_CLI.value:
-            raise ValueError("Kiro engine selection is only valid for provider 'kiro_cli'")
+            raise ValueError("只有在提供方 'kiro_cli' 上才能选择 Kiro 引擎")
         kiro_universal = provider == ProviderType.KIRO_CLI.value and _kiro_install_is_universal(
             profile, engine, profile.name
         )
@@ -2341,8 +2334,8 @@ def install_agent(
             base_prompt = system_prompt or fallback_prompt
             if not base_prompt:
                 raise ValueError(
-                    f"Agent '{profile.name}' has no usable prompt content for Copilot "
-                    "(both system_prompt and prompt are empty or whitespace)"
+                    f"智能体 '{profile.name}' 没有可用于 Copilot 的提示内容"
+                    "（system_prompt 和 prompt 都为空或只有空白字符）"
                 )
 
             prompt = compose_agent_prompt(profile, base_prompt=base_prompt) or base_prompt
@@ -2402,7 +2395,7 @@ def install_agent(
 
         return InstallResult(
             success=True,
-            message=f"Agent '{profile.name}' installed successfully",
+            message=f"智能体 '{profile.name}' 安装成功",
             agent_name=profile.name,
             context_file=str(context_file),
             agent_file=str(agent_file) if agent_file else None,
@@ -2412,11 +2405,11 @@ def install_agent(
         )
 
     except requests.RequestException as exc:
-        return InstallResult(success=False, message=f"Failed to download agent: {exc}")
+        return InstallResult(success=False, message=f"下载智能体失败：{exc}")
     except FileNotFoundError as exc:
         return InstallResult(success=False, message=str(exc))
     except Exception as exc:
-        return InstallResult(success=False, message=f"Failed to install agent: {exc}")
+        return InstallResult(success=False, message=f"安装智能体失败：{exc}")
 
 
 def refresh_installed_agents_for_plugin_mcp() -> List[str]:

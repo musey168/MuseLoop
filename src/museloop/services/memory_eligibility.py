@@ -139,7 +139,7 @@ class EligibilityCheck:
                         not isinstance(reason, str) or not _TOKEN.fullmatch(reason)
                         for reason in excluded.values()
                     ):
-                        raise ValueError("invalid eligibility reason token")
+                        raise ValueError("资格原因标记无效")
                     for identity, reason in excluded.items():
                         if identity in verdicts:
                             verdicts[identity].append(reason)
@@ -155,7 +155,7 @@ class EligibilityCheck:
         self, items: Iterable[T], identity: Callable[[T], MemoryIdentity], chunk: int
     ) -> Iterator[T]:
         if chunk <= 0:
-            raise ValueError("eligibility chunk must be positive")
+            raise ValueError("资格分块大小必须为正")
         iterator = iter(items)
         while batch := list(islice(iterator, chunk)):
             reasons = self.reasons([identity(item) for item in batch])
@@ -185,9 +185,9 @@ class EligibilityCheck:
 
 def register_source(source: EligibilitySource) -> None:
     if not isinstance(source.name, str) or not _TOKEN.fullmatch(source.name):
-        raise ValueError("invalid eligibility source name")
+        raise ValueError("资格来源名无效")
     if source.name in _SOURCES:
-        raise ValueError("duplicate eligibility source name")
+        raise ValueError("资格来源名重复")
     _SOURCES[source.name] = source
 
 

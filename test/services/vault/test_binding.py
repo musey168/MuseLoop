@@ -207,8 +207,8 @@ def test_collect_binding_warnings_are_complete_deterministic_and_content_free(
     assert warnings[2].mapping == "Orphaned"
     assert warnings[3].mapping == ""
     assert [warning.detail for warning in warnings] == [
-        "agent-scoped mapping 'Agent' is recall-only and is not injected in this release",
-        "project scope_id 'deadbeefcafe' is a cwd-hash alias and may change after a folder rename",
+        "agent-scoped mapping 'Agent' is recall-only and 本版本不做注入",
+        "project scope_id 'deadbeefcafe' is a cwd-hash alias 文件夹改名后可能变化",
         "project scope_id 'missing-project' is not a known project id or alias",
         "1 native project write(s) missed configured vault mappings",
     ]

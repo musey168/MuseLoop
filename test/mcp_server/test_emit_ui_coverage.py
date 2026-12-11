@@ -2,7 +2,7 @@
 
 Targets the response-handling branches in ``mcp_server/server.emit_ui``:
 success (returns the endpoint JSON), 400 (invalid intent → ValueError), and
-404 (AG-UI surface disabled → graceful degrade instead of raising).
+404 (AG-UI 接口已禁用 → graceful degrade instead of raising).
 """
 
 from __future__ import annotations

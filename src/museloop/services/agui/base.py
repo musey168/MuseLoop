@@ -65,7 +65,7 @@ class InProcessUiEmitter:
         from museloop.services.sse_bus import get_bus
 
         if not agui_surface_enabled():
-            raise RuntimeError("AG-UI surface is disabled; cannot emit UI intent")
+            raise RuntimeError("AG-UI 接口已禁用，无法发出 UI 意图")
 
         event_log = get_event_log()
         detail: Dict[str, Any] = {"ui": {"component": component, "props": props}}
@@ -110,7 +110,7 @@ class HttpUiEmitter:
 
         resp = requests.post(self._url, json=payload, headers=headers, timeout=10)
         if resp.status_code == 400:
-            raise ValueError(f"Server refused emit: {resp.text}")
+            raise ValueError(f"服务端拒绝了 emit：{resp.text}")
         resp.raise_for_status()
 
 
@@ -151,7 +151,7 @@ def _resolve_pointer(doc: Any, path: str) -> Tuple[Any, str]:
     Raises KeyError/IndexError/TypeError on invalid paths.
     """
     if path == "":  # pragma: no cover - invariant: root ops short-circuit before this
-        raise ValueError("Cannot resolve empty pointer to parent/key")
+        raise ValueError("无法把空指针解析到 parent/key")
     parts = path.lstrip("/").split("/")
     # Unescape JSON Pointer ~1 and ~0 per RFC 6901.
     parts = [p.replace("~1", "/").replace("~0", "~") for p in parts]
@@ -248,7 +248,7 @@ class BoundedSeen:
 
     def __init__(self, cap: int = _SEEN_CAP) -> None:
         if cap < 2:
-            raise ValueError("cap must be >= 2")
+            raise ValueError("cap 必须 >= 2")
         self._cap = cap
         # dict preserves insertion order (CPython 3.7+); values are unused.
         self._ids: Dict[str, None] = {}
@@ -316,8 +316,8 @@ class AguiConstruct(ABC):
             value = data.get(field)
             if isinstance(value, str) and value:
                 raise ValueError(
-                    f"Frame contains message-body field '{field}'; "
-                    f"metadata-only constructs must not process bodies"
+                    f"帧里含有消息体字段 '{field}'；"
+                    f"纯元数据构件不得处理消息体"
                 )
 
     def emit(
@@ -343,19 +343,19 @@ class AguiConstruct(ABC):
         """
         if component not in GENERATIVE_UI_COMPONENTS:
             raise ValueError(
-                f"Component '{component}' is not in the allow-list: "
+                f"组件 '{component}' 不在允许列表中："
                 f"{sorted(GENERATIVE_UI_COMPONENTS)}"
             )
 
         try:
             encoded = json.dumps(props).encode("utf-8")
         except (TypeError, ValueError) as exc:
-            raise ValueError(f"Props are not JSON-serializable: {exc}") from exc
+            raise ValueError(f"props 不可 JSON 序列化：{exc}") from exc
 
         if len(encoded) > _MAX_GENERATIVE_PROPS_BYTES:
             raise ValueError(
-                f"Serialized props ({len(encoded)} bytes) exceed the "
-                f"{_MAX_GENERATIVE_PROPS_BYTES}-byte limit"
+                f"序列化后的 props（{len(encoded)} 字节）超过"
+                f"{_MAX_GENERATIVE_PROPS_BYTES} 字节上限"
             )
 
         # Delegate to the emitter (never mutate props).

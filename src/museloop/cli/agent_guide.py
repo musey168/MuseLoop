@@ -11,12 +11,12 @@ FOOTER = "\b\nAI 智能体？如果你的上下文里已经有 MUSELOOP 技能�
 AGENT_GUIDE = """\
 ---
 name: museloop
-description: 从外部操作 MUSELOOP。启动智能体会话、把任务派给工作节点智能体、查看状态与输出、关闭会话。当用户要求使用 museloop CLI 时使用。
+description: 从 MUSELOOP 外部操作 museloop。启动智能体会话、把任务派给工作节点智能体、查看状态与输出、关闭会话。当用户要求使用 MUSELOOP 或 museloop CLI 时使用。
 ---
 
 # MUSELOOP
 
-MUSELOOP 把编程智能体 CLI（Kiro、Claude Code、Codex 等）
+museloop 把编程智能体 CLI（Kiro、Claude Code、Codex 等）
 作为终端跑在 tmux 里（当 `museloop config get terminal.backend` 显示 `herdr` 时用
 herdr），由本地 HTTP 服务 `museloop-server` 托管。会话里的智能体之间可以互相派活。
 你用 `museloop` CLI 驱动它。
@@ -44,7 +44,7 @@ MUSELOOP 技能（`museloop-worker-protocols`、`museloop-supervisor-protocols`�
 3. 只有在用户明确要求时才指定 provider。优先级：`--provider`，然后是配置档里的
    `provider:` 字段，最后是 `kiro_cli`。provider ID 列表见 `museloop install --help`。
 
-状态数据放在 `~/.aws/cli-agent-orchestrator/`（可用 `MUSELOOP_HOME_DIR` 改位置）。
+状态数据放在 `~/.museloop/`（可用 `MUSELOOP_HOME_DIR` 改位置）。
 
 ## 派一个任务
 

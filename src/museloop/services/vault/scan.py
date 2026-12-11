@@ -100,7 +100,7 @@ def scan_vault(
 ) -> ScanReport:
     """Scan mapped Markdown files in deterministic order without writing anything."""
     if not 0 < max_total_bytes <= MAX_TOTAL_SCAN_BYTES:
-        raise ValueError(f"max_total_bytes must be between 1 and {MAX_TOTAL_SCAN_BYTES}")
+        raise ValueError(f"max_total_bytes 必须在 1 到 {MAX_TOTAL_SCAN_BYTES} 之间")
 
     root = os.path.realpath(vault.root)
     candidates, notes = _discover_candidates(root, vault)
@@ -155,7 +155,7 @@ def scan_vault(
         if refusal is not None:
             detail = _refusal_detail(refusal)
             if refusal == FindingCode.UNSTABLE_SKIPPED and reads > 1:
-                detail = f"{detail}; still changing after {reads} reads"
+                detail = f"{detail}；读取 {reads} 次后仍在变化"
             notes.append(_refused(candidate, refusal, detail, after))
             continue
         assert read is not None and after is not None

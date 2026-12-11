@@ -72,7 +72,7 @@ def _read_local_profile(agent_source: str) -> Optional[Tuple[str, str]]:
     multiple=True,
     help=(
         "在安装智能体之前设置环境变量。值存在 "
-        "~/.aws/cli-agent-orchestrator/.env 里，可以在配置档里用 ${VAR} 引用。"
+        "~/.museloop/.env 里，可以在配置档里用 ${VAR} 引用。"
         "可重复：--env KEY=VALUE。示例：--env API_TOKEN=my-secret-token。"
     ),
 )
@@ -101,7 +101,7 @@ def install(
     - URL（例如 'https://example.com/agent.md'）
 
     配置档可以在前置元数据或 markdown 内容里用 ${VAR} 占位符引用
-    ~/.aws/cli-agent-orchestrator/.env 中的值。用 `museloop env set KEY VALUE` 单独管理
+    ~/.museloop/.env 中的值。用 `museloop env set KEY VALUE` 单独管理
     这些值，或者在安装时用 `--env KEY=VALUE` 让它们在配置档加载前就写进去。
 
     \b

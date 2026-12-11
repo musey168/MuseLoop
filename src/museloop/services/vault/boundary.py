@@ -18,7 +18,7 @@ def normalize_relpath(relpath: str) -> str:
         or normalized.startswith("/")
         or any(component in {"", ".", ".."} for component in components)
     ):
-        raise ValueError("path must be a non-empty relative component path")
+        raise ValueError("路径必须是非空的相对组件路径")
     return normalized
 
 

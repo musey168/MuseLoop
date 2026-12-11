@@ -548,7 +548,7 @@ class TestManualDispatch:
     def test_a_bump_outside_the_three_choices_refuses(self, bump):
         decision = dispatch(FakeProbe(), bump)
         assert decision.refused
-        assert "the bump must be one of patch, minor, major" in decision.problems[0]
+        assert "the bump 必须是以下之一：patch, minor, major" in decision.problems[0]
 
     def test_an_incomplete_previous_release_is_a_warning_not_a_refusal(self):
         decision = dispatch(FakeProbe(release="draft", on_pypi=False))

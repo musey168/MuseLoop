@@ -163,7 +163,7 @@ class TestRunStepDurabilityErrorBranches:
             (KiroV3LaunchError("kiro_v3_unrestricted", "refused"), 400, "kiro_v3_unrestricted"),
             (KiroWorkspaceError("hooks", "/repo/.kiro/hooks"), 400, "kiro_v3_workspace_config"),
             (
-                KiroAgentPathError("Kiro agent file must resolve beneath the agent directory"),
+                KiroAgentPathError("Kiro 智能体文件必须位于智能体目录之下"),
                 400,
                 "beneath the agent directory",
             ),

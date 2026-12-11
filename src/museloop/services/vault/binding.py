@@ -217,8 +217,8 @@ def collect_binding_warnings(vault_config: VaultConfig) -> tuple[BindingWarning,
                         kind="agent_scope_recall_only",
                         mapping=mapping.folder,
                         detail=(
-                            f"agent-scoped mapping {mapping.folder!r} is recall-only and "
-                            "is not injected in this release"
+                            f"智能体作用域的映射 {mapping.folder!r} 仅支持召回，"
+                            "本版本不做注入"
                         ),
                     )
                 )
@@ -238,7 +238,7 @@ def collect_binding_warnings(vault_config: VaultConfig) -> tuple[BindingWarning,
                         kind="orphaned_mapping",
                         mapping=mapping.folder,
                         detail=(
-                            f"project scope_id {mapping.scope_id!r} is not a known project id or alias"
+                            f"项目 scope_id {mapping.scope_id!r} 不是已知的项目 id 或别名"
                         ),
                     )
                 )
@@ -253,8 +253,8 @@ def collect_binding_warnings(vault_config: VaultConfig) -> tuple[BindingWarning,
                         kind="cwd_hash_scope_id",
                         mapping=mapping.folder,
                         detail=(
-                            f"project scope_id {mapping.scope_id!r} is a cwd-hash alias "
-                            "and may change after a folder rename"
+                            f"项目 scope_id {mapping.scope_id!r} 是 cwd 哈希别名，"
+                            "文件夹改名后可能变化"
                         ),
                     )
                 )
@@ -266,7 +266,7 @@ def collect_binding_warnings(vault_config: VaultConfig) -> tuple[BindingWarning,
                 kind="unmapped_project_write",
                 mapping="",
                 detail=(
-                    f"{unmapped_writes} native project write(s) missed configured vault mappings"
+                    f"{unmapped_writes} 次原生项目写入未命中已配置的知识库映射"
                 ),
             )
         )
@@ -293,7 +293,7 @@ def _canonical_scope_id(scope: str, scope_id: Optional[str]) -> Optional[str]:
     try:
         return get_project_id_by_alias(scope_id, fail_closed=True) or scope_id
     except ProjectAliasLookupUnavailableError as exc:
-        raise VaultConfigUnavailableError(f"vault configuration unavailable: {exc}") from exc
+        raise VaultConfigUnavailableError(f"知识库配置不可用：{exc}") from exc
 
 
 def canonicalize_vault_config(config: VaultConfig) -> VaultConfig:
@@ -317,7 +317,7 @@ def canonicalize_vault_config(config: VaultConfig) -> VaultConfig:
             mappings.append(mapping.model_copy(update={"scope_id": canonical or mapping.scope_id}))
         identities = [mapping_identity(mapping) for mapping in mappings]
         if len(identities) != len(set(identities)):
-            raise ValueError("mappings must not resolve to the same (scope, scope_id)")
+            raise ValueError("各映射不能解析到同一个 (scope, scope_id)")
         vaults.append(vault.model_copy(update={"mappings": mappings}))
     return config.model_copy(update={"vaults": vaults})
 
@@ -341,7 +341,7 @@ def _load_vault_config() -> VaultConfig:
             "vault binding configuration unavailable: %s",
             str(exc),
         )
-        raise VaultConfigUnavailableError(f"vault configuration unavailable: {exc}") from exc
+        raise VaultConfigUnavailableError(f"知识库配置不可用：{exc}") from exc
 
 
 def _has_project_mapping(config: VaultConfig) -> bool:

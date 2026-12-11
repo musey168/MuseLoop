@@ -262,7 +262,7 @@ async def test_malformed_explicit_precedes_policy_without_record(
                 policy=PolicyBounds(max_tier="medium"),
             )
         )
-    assert str(error.value) == f"{point} must be one of {options} (got '{value}')"
+    assert str(error.value) == f"{point} 必须是以下之一：{options} (got '{value}')"
     assert store.list() == [] and events == [] and decider.calls == 0
 
 

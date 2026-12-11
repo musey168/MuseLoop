@@ -120,9 +120,9 @@ def test_dry_run_performs_no_write_row_change_or_commit(tmp_path, svc, monkeypat
 def test_delete_source_requires_apply_and_second_confirmation(tmp_path, svc) -> None:
     fixture = build_vault_fixture(tmp_path)
 
-    with pytest.raises(ValueError, match=r"--delete-source requires --apply"):
+    with pytest.raises(ValueError, match=r"--delete-source 需要同时指定 --apply"):
         _migrate(svc, fixture, delete_source=True)
-    with pytest.raises(ValueError, match=r"--delete-source requires --confirm-delete-source"):
+    with pytest.raises(ValueError, match=r"--delete-source 需要同时指定 --confirm-delete-source"):
         _migrate(svc, fixture, apply=True, delete_source=True)
 
 
@@ -381,4 +381,4 @@ def test_native_source_guard_raises_its_own_error(tmp_path, svc, monkeypatch) ->
     report = _migrate(svc, fixture, apply=True)
 
     assert report.failed == 1
-    assert report.errors["guarded"] == "native migration source escapes memory base"
+    assert report.errors["guarded"] == "原生迁移源逃出了记忆根目录"

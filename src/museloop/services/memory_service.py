@@ -202,7 +202,7 @@ def _first_sentence(content: str) -> str:
 
 
 MEMORY_DISABLED_MESSAGE = (
-    "memory subsystem is disabled. Set memory.enabled=true in settings.json to re-enable."
+    "记忆子系统已禁用。请在 settings.json 中设置 memory.enabled=true 以重新启用。"
 )
 
 _VaultProjectionResult = TypeVar("_VaultProjectionResult")
@@ -272,10 +272,10 @@ class MemoryPartialWriteError(RuntimeError):
             completed_phases if completed_phases is not None else ["wiki", "index"]
         )
         if self.completed_phases == ["wiki"]:
-            message = "Memory content was saved, but index could not be updated. "
+            message = "记忆内容已保存，但索引未能更新。"
         else:
             message = (
-                "Memory content and index were saved, but SQLite metadata could not be updated. "
+                "记忆内容和索引已保存，但 SQLite 元数据未能更新。"
             )
         super().__init__(f"{message}Run `{self.repair_command}`.")
 
@@ -322,7 +322,7 @@ def normalize_memory_key(key: str) -> str:
     key = re.sub(r"[^a-z0-9\-]", "", key)
     key = re.sub(r"-+", "-", key).strip("-")
     if not key:
-        raise ValueError("Key is empty after sanitization")
+        raise ValueError("键在清洗后为空")
     return key
 
 
@@ -368,9 +368,9 @@ def _validate_project_id_override(raw: str) -> str:
     user-supplied config value hides typos and buries the contract.
     """
     if "\x00" in raw:
-        raise ValueError("project_id override contains null byte")
+        raise ValueError("project_id 覆盖值包含空字节")
     if not _PROJECT_ID_OVERRIDE_PATTERN.match(raw):
-        raise ValueError(f"project_id override must match ^[a-zA-Z0-9._\\-]{{1,128}}$; got {raw!r}")
+        raise ValueError(f"project_id 覆盖值必须匹配 ^[a-zA-Z0-9._\\-]{{1,128}}$；当前为 {raw!r}")
     return raw
 
 
@@ -504,7 +504,7 @@ def resolve_project_id(cwd: Optional[Path]) -> str:
         return cwd_hash
 
     raise ProjectIdentityResolutionError(
-        "Cannot resolve project identity: no override, no git remote, and no cwd provided"
+        "无法解析项目身份：没有覆盖值，没有 git remote，也没有提供 cwd"
     )
 
 
@@ -515,10 +515,10 @@ class InvalidRelatedArgument(ValueError):
     """
 
     MESSAGES = {
-        "direction": "direction must be one of: in, out, both",
-        "type": "invalid relationship type",
-        "limit": "limit must be between 1 and 100",
-        "key": "key is empty after sanitization",
+        "direction": "direction 必须是 in、out、both 之一",
+        "type": "关系类型无效",
+        "limit": "limit 必须在 1 到 100 之间",
+        "key": "键在清洗后为空",
         "scope": "invalid memory scope",
     }
 
@@ -1038,7 +1038,7 @@ class MemoryService:
             if hit:
                 # Do not log detector output; emit only a constant event marker.
                 logger.warning("federated_secret_rejected")
-                raise ValueError(f"federated write rejected: matched credential pattern {hit!r}")
+                raise ValueError(f"联邦写入被拒绝：匹配到凭据模式 {hit!r}")
 
         # Store-time cross-scope write guard. A caller may
         # only write a scope it is authorised for (SCOPE_RANK). The caller
@@ -1056,7 +1056,7 @@ class MemoryService:
                 key,
             )
             raise PermissionError(
-                f"caller scope {caller_scope!r} may not write target scope {scope!r}"
+                f"调用方作用域 {caller_scope!r} 无权写入目标作用域 {scope!r}"
             )
 
         scope_id = self.resolve_scope_id(scope, terminal_context)
@@ -1066,19 +1066,19 @@ class MemoryService:
         # sessions, or agents.
         if scope == MemoryScope.PROJECT.value and scope_id is None:
             raise ValueError(
-                "Cannot store project-scoped memory without a working "
-                "directory. Pass terminal_context with 'cwd' set."
+                "无法存项目作用域的记忆，因为缺少工作"
+                "目录。请传入带 'cwd' 的 terminal_context。"
             )
         if scope == MemoryScope.SESSION.value and scope_id is None:
             raise ValueError(
-                "Cannot store session-scoped memory without a session "
-                "identifier. Pass terminal_context with 'session_name' "
-                "or 'session' set."
+                "无法存会话作用域的记忆，因为缺少会话"
+                "标识。请传入带 'session_name'"
+                "或 'session' 的 terminal_context。"
             )
         if scope == MemoryScope.AGENT.value and scope_id is None:
             raise ValueError(
-                "Cannot store agent-scoped memory without an agent "
-                "profile. Pass terminal_context with 'agent_profile' set."
+                "无法存智能体作用域的记忆，因为缺少智能体"
+                "配置档。请传入带 'agent_profile' 的 terminal_context。"
             )
         if key is None:
             key = self.auto_generate_key(content)
@@ -1103,7 +1103,7 @@ class MemoryService:
                 )
                 if vault is None:
                     raise ValueError(
-                        f"vault binding references unknown vault {scope_binding.vault_id!r}"
+                        f"知识库绑定引用了未知的知识库 {scope_binding.vault_id!r}"
                     )
                 # Cancellation after dispatch means outcome unknown. The
                 # thread-confined worker still commits or fails atomically and
@@ -1156,7 +1156,7 @@ class MemoryService:
             # Check if topic file already exists (upsert)
             is_update = wiki_path.exists()
             if _restore_expected_content is not None and not is_update:
-                raise MemoryRestoreConflict("topic removed before restore")
+                raise MemoryRestoreConflict("恢复前主题已被移除")
             memory_id = str(uuid.uuid4())
             created_at = now
 
@@ -1167,7 +1167,7 @@ class MemoryService:
                     _restore_expected_content is not None
                     and existing_content != _restore_expected_content
                 ):
-                    raise MemoryRestoreConflict("topic changed before restore")
+                    raise MemoryRestoreConflict("恢复前主题已发生变化")
                 old_header = _topic_header_match(existing_content.split("\n## ", 1)[0])
                 # Try to extract original id
                 id_match = re.search(r"<!-- id: ([a-f0-9\-]+)", existing_content)
@@ -1589,7 +1589,7 @@ class MemoryService:
             return {
                 "success": False,
                 "error_kind": "disabled",
-                "error": "automatic supersede is off",
+                "error": "自动替换已关闭",
             }
         from museloop.services.settings_service import get_compile_mode
 
@@ -1597,7 +1597,7 @@ class MemoryService:
             return {
                 "success": False,
                 "error_kind": "llm_mode",
-                "error": "restore requires append mode",
+                "error": "恢复需要 append 模式",
             }
         MemoryScope(scope)
         from museloop.services.memory_scoring import scope_write_allowed
@@ -1605,7 +1605,7 @@ class MemoryService:
         caller_scope = self.resolve_caller_scope(terminal_context)
         if not scope_write_allowed(caller_scope, scope):
             raise PermissionError(
-                f"caller scope {caller_scope!r} may not write target scope {scope!r}"
+                f"调用方作用域 {caller_scope!r} 无权写入目标作用域 {scope!r}"
             )
         canonical = self._sanitize_key(key)
         scope_id = self.resolve_scope_id(scope, terminal_context)
@@ -1619,13 +1619,13 @@ class MemoryService:
                 return {
                     "success": False,
                     "error_kind": "vault_mapped",
-                    "error": "restore requires a native memory",
+                    "error": "恢复仅支持原生记忆",
                 }
             scope_id = binding.scope_id
         not_found = {
             "success": False,
             "error_kind": "not_found",
-            "error": f"memory not found: {canonical}",
+            "error": f"未找到记忆：{canonical}",
         }
         if scope_id is None and scope not in {"global", "federated"}:
             return not_found
@@ -1636,7 +1636,7 @@ class MemoryService:
             return {
                 "success": False,
                 "error_kind": "version_required",
-                "error": "restore requires the exact version from the store undo hint",
+                "error": "恢复需要 store 撤销提示中给出的确切版本",
             }
 
         text = wiki_path.read_text(encoding="utf-8")
@@ -1653,7 +1653,7 @@ class MemoryService:
             return {
                 "success": False,
                 "error_kind": "version_not_found",
-                "error": f"version not found: {version}",
+                "error": f"未找到版本：{version}",
             }
         index = int(ordinal)
         metadata = None
@@ -1665,7 +1665,7 @@ class MemoryService:
             return {
                 "success": False,
                 "error_kind": "metadata_unavailable",
-                "error": "cannot restore without version metadata or a valid topic header",
+                "error": "缺少版本元数据或有效的主题头，无法恢复",
             }
         restored_body = re.sub(r"^_Originally recorded: [^\n]+_\n?", "", sections[index][1]).strip()
         if index < len(sections) - 1 and sections[-1][1] == restored_body:
@@ -1701,7 +1701,7 @@ class MemoryService:
             return {
                 "success": False,
                 "error_kind": "stale_version",
-                "error": f"version is not the immediately previous entry: {version}",
+                "error": f"该版本不是紧邻的上一条条目：{version}",
             }
         if any(_COMPILED_MARKER_RE.fullmatch(line) for line in text.splitlines()) or (
             self._strip_existing_see_also(sections[index][1]).strip()
@@ -1710,7 +1710,7 @@ class MemoryService:
             return {
                 "success": False,
                 "error_kind": "nothing_to_restore",
-                "error": f"memory has no superseded version to restore: {canonical}",
+                "error": f"该记忆没有被替换的版本可恢复：{canonical}",
             }
         _, previous = sections[index]
         previous = re.sub(r"^_Originally recorded: [^\n]+_\n?", "", previous).strip()
@@ -1741,7 +1741,7 @@ class MemoryService:
             return {
                 "success": False,
                 "error_kind": "stale_version",
-                "error": "topic changed before restore",
+                "error": "恢复前主题已发生变化",
             }
         except MemoryPartialWriteError as error:
             error.reverse_undo = self._undo_hint(
@@ -1820,12 +1820,12 @@ class MemoryService:
             )
 
             record_non_writable_write_refusal(binding.vault_id)
-            raise ValueError(f"vault mapping {binding.mapping.folder!r} is not writable")
+            raise ValueError(f"知识库映射 {binding.mapping.folder!r} 不可写")
         if not binding.index:
-            raise ValueError(f"vault mapping {binding.mapping.folder!r} is not indexed")
+            raise ValueError(f"知识库映射 {binding.mapping.folder!r} 未建立索引")
         vault = next((item for item in vault_config.vaults if item.id == binding.vault_id), None)
         if vault is None:
-            raise ValueError(f"vault binding references unknown vault {binding.vault_id!r}")
+            raise ValueError(f"知识库绑定引用了未知的知识库 {binding.vault_id!r}")
         with vault_projection_lock(
             vault,
             timeout=VAULT_PROJECTION_LOCK_INTERACTIVE_TIMEOUT_S,
@@ -1842,8 +1842,8 @@ class MemoryService:
                 )
                 if policy.is_curator is not False:
                     raise PermissionError(
-                        "agent-scoped vault writes require a positively identified "
-                        "non-curator requester"
+                        "智能体作用域的知识库写入需要一个已确证身份的"
+                        "非整理者调用方"
                     )
             self._assert_no_cross_tier_collision(
                 key,
@@ -1870,8 +1870,8 @@ class MemoryService:
                 managed_relpath = f"{vault.managed_folder}/{key}.md"
                 if note is not None and note.vault_relpath != managed_relpath:
                     raise VaultWriteConflictError(
-                        f"key {key!r} is already minted by {note.vault_relpath!r} in this mapping; "
-                        "choose another key or rename that note"
+                        f"键 {key!r} 已由 {note.vault_relpath!r} 在本映射中铸造；"
+                        "请换一个键，或重命名那条笔记"
                     )
                 expected_content_sha256 = note.content_sha256 if note is not None else None
 
@@ -1962,13 +1962,13 @@ class MemoryService:
             return
         if existing is not None:
             raise ValueError(
-                f"memory key {key!r} already exists in the {other_source_kind} store "
-                f"for {scope!r}; resolve the cross-tier collision before writing"
+                f"记忆键 {key!r} 已存在于 {other_source_kind} 存储中"
+                f"（作用域 {scope!r}）；写入前请先处理跨层冲突"
             )
         if native_file_exists:
             raise ValueError(
-                f"memory key {key!r} already exists in the native store "
-                f"for {scope!r}; resolve the cross-tier collision before writing"
+                f"记忆键 {key!r} 已存在于原生存储中"
+                f"（作用域 {scope!r}）；写入前请先处理跨层冲突"
             )
 
     def _migration_receipt_allows_vault_write(
@@ -2443,7 +2443,7 @@ class MemoryService:
 
         valid_scopes = {s.value for s in MemoryScope}
         if scope not in valid_scopes:
-            raise ValueError(f"scope must be one of {valid_scopes}, got '{scope}'")
+            raise ValueError(f"作用域必须是 {valid_scopes} 之一，当前为 '{scope}'")
         provider_hint = (terminal_context or {}).get("provider")
 
         candidates: list = []
@@ -3534,7 +3534,7 @@ class MemoryService:
 
         if search_mode not in VALID_SEARCH_MODES:
             raise ValueError(
-                f"Invalid search_mode {search_mode!r}; expected one of {VALID_SEARCH_MODES}"
+                f"search_mode {search_mode!r} 无效；应为 {VALID_SEARCH_MODES} 之一"
             )
 
         # Whitelist sort_by BEFORE any DB/file work so a
@@ -3706,7 +3706,7 @@ class MemoryService:
             return {
                 "success": False,
                 "error_kind": "not_found",
-                "error": f"memory not found: {canonical}",
+                "error": f"未找到记忆：{canonical}",
             }
         identities = {(memory.scope, self._effective_scope_id(memory)) for memory in matches}
         if scope is None and len(identities) > 1:
@@ -3714,7 +3714,7 @@ class MemoryService:
             return {
                 "success": False,
                 "error_kind": "ambiguous_scope",
-                "error": f"memory key is present in multiple scopes: {canonical}",
+                "error": f"记忆键存在于多个作用域：{canonical}",
                 "scopes": scopes,
             }
 
@@ -3822,9 +3822,9 @@ class MemoryService:
         if not _is_memory_enabled() or not is_memory_explain_enabled():
             return None
         if not query or not query.strip():
-            raise ValueError("recall_explain requires a nonempty query")
+            raise ValueError("recall_explain 需要非空查询")
         if not 1 <= limit <= 100:
-            raise ValueError("recall_explain limit must be between 1 and 100")
+            raise ValueError("recall_explain 的 limit 必须在 1 到 100 之间")
         policy = _resolve_injection_policy(
             False,
             consumer="explicit_recall",
@@ -5526,7 +5526,7 @@ class MemoryService:
         if scope_id is None:
             scope_id = self.resolve_scope_id(scope, terminal_context)
         if target not in {"binding", "native"}:
-            raise ValueError(f"unsupported forget target: {target!r}")
+            raise ValueError(f"不支持的遗忘目标：{target!r}")
 
         if target == "binding":
             from museloop.services.settings_service import get_vault_config
@@ -5540,7 +5540,7 @@ class MemoryService:
                     None,
                 )
                 if vault is None:
-                    raise ValueError(f"vault binding references unknown vault {binding.vault_id!r}")
+                    raise ValueError(f"知识库绑定引用了未知的知识库 {binding.vault_id!r}")
                 # Cancellation after dispatch means outcome unknown. The
                 # thread-confined worker still commits or fails atomically and
                 # releases the lock before it exits.
@@ -6579,4 +6579,4 @@ class MemoryService:
             return ctx
         except Exception as e:
             logger.warning(f"Could not get terminal context for {terminal_id}: {e}")
-            raise RuntimeError(f"Could not get terminal context for {terminal_id}") from e
+            raise RuntimeError(f"无法获取终端 {terminal_id} 的上下文") from e

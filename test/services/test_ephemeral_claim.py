@@ -146,7 +146,7 @@ def test_lease_overflow_refuses_before_even_lapse(claimed_store):
     with pytest.raises(env[0].EphemeralPolicyError) as e:
         claim(env, name)
     assert e.value.rule == "policy_config_error:claim_lease_seconds" and e.value.status_code == 400
-    assert e.value.detail == "ephemeral.claim_lease_seconds is too large"
+    assert e.value.detail == "ephemeral.claim_lease_seconds 过大"
     assert database.get_ephemeral_agent(name) == before
 
 
@@ -475,7 +475,7 @@ def test_policy_messages_use_contract_parentheses(claimed_store):
     config["allowed_providers"] = ["codex"]
     with pytest.raises(env[0].EphemeralPolicyError) as exc:
         env[0]._recheck_policy(database.get_ephemeral_agent(name), config, None)
-    assert exc.value.detail == "(claude_code); re-create the ephemeral agent"
+    assert exc.value.detail == "(claude_code）；请重新创建该临时智能体"
 
 
 @pytest.fixture

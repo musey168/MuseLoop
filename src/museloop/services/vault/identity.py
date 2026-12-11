@@ -26,7 +26,7 @@ def normalize_mapping_relative_path(path: str) -> str:
 def validate_museloop_key(key: str) -> str:
     """Reject, rather than sanitize, an authored key outside MemoryKey's charset."""
     if not isinstance(key, str) or not _KEY_RE.fullmatch(key):
-        raise ValueError("museloop.key must match ^[a-z0-9-]{1,60}$")
+        raise ValueError("museloop.key 必须匹配 ^[a-z0-9-]{1,60}$")
     return key
 
 
@@ -72,7 +72,7 @@ def collision_museloop_key(
             continue
         if candidate not in reserved:
             return candidate
-    raise ValueError("unable to allocate a distinct collision museloop.key")
+    raise ValueError("无法分配一个不重复的 museloop.key")
 
 
 def derive_note_uid(vault_id: str, scope: str, scope_id: Optional[str], key: str) -> str:

@@ -202,16 +202,16 @@ def parse_note(text: str, *, max_frontmatter_bytes: int, secret_gate: str) -> Pa
 def _validate_museloop(museloop: dict[str, Any]) -> None:
     unknown = set(museloop) - _MUSELOOP_FIELDS
     if unknown:
-        raise ValueError("museloop contains unknown member")
+        raise ValueError("museloop 含有未知成员")
     if "key" in museloop:
         validate_museloop_key(museloop["key"])
     if "type" in museloop and museloop["type"] not in {item.value for item in MemoryType}:
-        raise ValueError("museloop.type is invalid")
+        raise ValueError("museloop.type 无效")
     if "managed" in museloop and not isinstance(museloop["managed"], bool):
-        raise ValueError("museloop.managed must be a boolean")
+        raise ValueError("museloop.managed 必须是布尔值")
     links = museloop.get("links")
     if links is not None and (not isinstance(links, list) or len(links) > MAX_MUSELOOP_LINKS):
-        raise ValueError("museloop.links must be a list of at most 64 objects")
+        raise ValueError("museloop.links 必须是最多 64 个对象的列表")
     for link in links or ():
         _validate_museloop_link(link)
     if "secret_ok" in museloop:
@@ -222,17 +222,17 @@ def _validate_secret_ok(value: Any) -> None:
     """Refuse every acceptance shape except a list of ``{pattern, sha256}`` objects."""
     if not isinstance(value, list) or len(value) > MAX_MUSELOOP_SECRET_OK:
         raise ValueError(
-            "museloop.secret_ok must be a list of at most 64 {pattern, sha256} objects; "
-            "a boolean or a bare pattern name is not an acceptance"
+            "museloop.secret_ok 必须是最多 64 个 {pattern, sha256} 对象的列表；"
+            "布尔值或裸的模式名不构成一次接受"
         )
     known = set(pattern_names())
     for entry in value:
         if not isinstance(entry, dict) or set(entry) != _MUSELOOP_SECRET_OK_FIELDS:
-            raise ValueError("museloop.secret_ok entries must have exactly pattern and sha256")
+            raise ValueError("museloop.secret_ok 的条目必须恰好包含 pattern 和 sha256")
         if not isinstance(entry["pattern"], str) or entry["pattern"] not in known:
-            raise ValueError("museloop.secret_ok[].pattern must name a known secret pattern")
+            raise ValueError("museloop.secret_ok[].pattern 必须是已知的机密模式名")
         if not isinstance(entry["sha256"], str) or not _SHA256_HEX_RE.match(entry["sha256"]):
-            raise ValueError("museloop.secret_ok[].sha256 must be 64 lowercase hex characters")
+            raise ValueError("museloop.secret_ok[].sha256 必须是 64 个小写十六进制字符")
 
 
 def secret_acceptances(museloop: Any) -> tuple[tuple[str, str], ...]:
@@ -253,29 +253,29 @@ def secret_acceptances(museloop: Any) -> tuple[tuple[str, str], ...]:
 
 def _validate_museloop_link(link: Any) -> None:
     if not isinstance(link, dict):
-        raise ValueError("museloop.links must contain only objects")
+        raise ValueError("museloop.links 只能包含对象")
     unknown = set(link) - _MUSELOOP_LINK_FIELDS
     if unknown:
-        raise ValueError("museloop.links contains unknown member")
+        raise ValueError("museloop.links 含有未知成员")
     if not isinstance(link.get("to"), str) or not link["to"].strip():
-        raise ValueError("museloop.links[].to must be a non-empty string")
+        raise ValueError("museloop.links[].to 必须是非空字符串")
     if len(link["to"]) > MAX_MUSELOOP_LINK_TARGET_CHARS or any(
         ord(character) < 32 or ord(character) == 127 for character in link["to"]
     ):
-        raise ValueError("museloop.links[].to contains unsupported characters or exceeds 256 characters")
+        raise ValueError("museloop.links[].to 含有不支持的字符，或超过 256 个字符")
     for key, values in (
         ("type", VALID_TYPES),
         ("status", VALID_STATUSES),
         ("origin", VALID_ORIGINS),
     ):
         if key in link and link[key] not in values:
-            raise ValueError(f"museloop.links[].{key} is invalid")
+            raise ValueError(f"museloop.links[].{key} 无效")
     if "confidence" in link and (
         isinstance(link["confidence"], bool)
         or not isinstance(link["confidence"], (int, float))
         or not 0 <= link["confidence"] <= 1
     ):
-        raise ValueError("museloop.links[].confidence must be between 0 and 1")
+        raise ValueError("museloop.links[].confidence 必须在 0 到 1 之间")
 
 
 def secret_scan_text(region: FrontmatterRegion) -> str:

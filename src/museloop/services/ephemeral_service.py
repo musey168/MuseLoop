@@ -172,7 +172,7 @@ class EphemeralPolicyError(ValueError):
         self.rule = rule
         self.detail = detail
         self.status_code = status_code
-        self.message = f"ephemeral policy: {rule}" + (f" {detail}" if detail else "")
+        self.message = f"临时策略：{rule}" + (f" {detail}" if detail else "")
         super().__init__(self.message)
 
     def as_detail(self) -> dict[str, str]:
@@ -231,7 +231,7 @@ def _validate_floor(settings: dict[str, Any], field: str = "tier") -> None:
     except PolicyConfigError:
         raise EphemeralPolicyError(
             f"policy_config_error:min_{field}",
-            f"ephemeral.min_{field} needs ephemeral.default_{field} at or above it, and must not exceed ephemeral.max_{field}",
+            f"ephemeral.min_{field} 要求 ephemeral.default_{field} 不低于它，且都不得超过 ephemeral.max_{field}",
         ) from None
 
 
@@ -342,7 +342,7 @@ def validate_block(settings: dict[str, Any]) -> None:
     if type(settings["allow_runtime_in_workflows"]) is not bool:
         raise EphemeralPolicyError(
             "policy_config_error:allow_runtime_in_workflows",
-            "ephemeral.allow_runtime_in_workflows must be a boolean",
+            "ephemeral.allow_runtime_in_workflows 必须是布尔值",
         )
     providers = settings["allowed_providers"]
     # A tuple membership test, so an unhashable JSON entry refuses rather than raising.
@@ -353,16 +353,16 @@ def validate_block(settings: dict[str, Any]) -> None:
     ):
         raise EphemeralPolicyError(
             "policy_config_error:allowed_providers",
-            "ephemeral.allowed_providers must contain supported providers",
+            "ephemeral.allowed_providers 必须包含受支持的提供方",
         )
     for key in ("max_brief_bytes", "pending_ttl_seconds", "claim_lease_seconds"):
         value = settings[key]
         if not _positive_integer(value):
             raise EphemeralPolicyError(
-                "policy_config_error:" + key, "ephemeral." + key + " must be a positive integer"
+                "policy_config_error:" + key, "ephemeral." + key + " 必须是正整数"
             )
     if type(settings["max_depth"]) is not int or settings["max_depth"] != 1:
-        raise EphemeralPolicyError("policy_config_error:max_depth", "ephemeral.max_depth must be 1")
+        raise EphemeralPolicyError("policy_config_error:max_depth", "ephemeral.max_depth 必须为 1")
 
     for key in ("max_tier", "default_tier", "min_tier"):
         value = settings.get(key)
@@ -370,7 +370,7 @@ def validate_block(settings: dict[str, Any]) -> None:
         if value is not None and (not isinstance(value, str) or value not in options):
             raise EphemeralPolicyError(
                 "policy_config_error:" + key,
-                "ephemeral." + key + " must be one of " + ", ".join(options),
+                "ephemeral." + key + " 必须是以下之一：" + ", ".join(options),
             )
     try:
         PolicyBounds(
@@ -379,7 +379,7 @@ def validate_block(settings: dict[str, Any]) -> None:
     except PolicyConfigError:
         raise EphemeralPolicyError(
             "policy_config_error:default_tier",
-            "ephemeral.default_tier must be set when ephemeral.max_tier is set, and must not exceed it",
+            "设置了 ephemeral.max_tier 时必须同时设置 ephemeral.default_tier，且不得高于它",
         ) from None
     _validate_floor(settings)
     for key in ("max_effort", "default_effort", "min_effort"):
@@ -388,7 +388,7 @@ def validate_block(settings: dict[str, Any]) -> None:
         if value is not None and (not isinstance(value, str) or value not in options):
             raise EphemeralPolicyError(
                 "policy_config_error:" + key,
-                "ephemeral." + key + " must be one of " + ", ".join(options),
+                "ephemeral." + key + " 必须是以下之一：" + ", ".join(options),
             )
     try:
         PolicyBounds(
@@ -397,7 +397,7 @@ def validate_block(settings: dict[str, Any]) -> None:
     except PolicyConfigError:
         raise EphemeralPolicyError(
             "policy_config_error:default_effort",
-            "ephemeral.default_effort must be set when ephemeral.max_effort is set, and must not exceed it",
+            "设置了 ephemeral.max_effort 时必须同时设置 ephemeral.default_effort，且不得高于它",
         ) from None
     _validate_floor(settings, "effort")
     try:
@@ -747,27 +747,27 @@ def create_ephemeral_agent(
         if type(limit) is not int or limit < 0:
             raise EphemeralPolicyError(
                 "policy_config_error:max_live_per_session",
-                "ephemeral.max_live_per_session must be a non-negative integer (0: no cap)",
+                "ephemeral.max_live_per_session 必须是非负整数（0 表示不设上限）",
             )
         try:
             if not caller_id or not re.fullmatch(r"[0-9a-f]{8}", caller_id):
-                raise ValueError("invalid creator id")
+                raise ValueError("创建者 id 无效")
             creator = database.get_terminal_metadata(caller_id)
             if creator is None:
-                raise ValueError("missing creator")
+                raise ValueError("缺少创建者")
             session = creator["tmux_session"]
             if not _safe_segment(session):
-                raise ValueError("invalid session segment")
+                raise ValueError("会话片段无效")
             creator_tools = caller_effective_allowed_tools(creator)
             if creator_tools is None:
-                raise ValueError("missing creator tools")
+                raise ValueError("缺少创建者工具")
         except Exception:
             raise EphemeralPolicyError("creator_unresolved") from None
         assert caller_id is not None  # The creator step established a registered caller.
         if database.is_ephemeral_terminal(caller_id):
             raise EphemeralPolicyError(
                 "max_depth_exceeded",
-                "ephemeral agents cannot create ephemeral agents (ephemeral.max_depth=1)",
+                "临时智能体不能再创建临时智能体（ephemeral.max_depth=1）",
             )
         from museloop.services.script_runner import workflow_step_of_terminal
 
@@ -775,7 +775,7 @@ def create_ephemeral_agent(
         if workflow_step and not config["allow_runtime_in_workflows"]:
             raise EphemeralPolicyError(
                 "runtime_ephemeral_disabled_in_workflows",
-                "ephemeral creation from a workflow step requires operator opt-in",
+                "在工作流步骤里创建临时智能体需要操作员显式开启",
             )
         if "@museloop-mcp-server" not in creator_tools and "*" not in creator_tools:
             raise EphemeralPolicyError("tool_exceeds_creator", "@museloop-mcp-server")
@@ -820,7 +820,7 @@ def create_ephemeral_agent(
         if size > config["max_brief_bytes"]:
             raise EphemeralPolicyError(
                 "brief_too_large",
-                f"{size} bytes exceeds ephemeral.max_brief_bytes={config['max_brief_bytes']}",
+                f"{size} 字节超过 ephemeral.max_brief_bytes={config['max_brief_bytes']}",
             )
         for content in (brief, spec.description or "", spec.purpose):
             hit = scan_for_secrets(content)
@@ -842,11 +842,11 @@ def create_ephemeral_agent(
         try:
             held.enter_context(_store_lock())
         except LockTimeoutError:
-            raise EphemeralPolicyError("store_busy", "store lock timed out; retry", 503) from None
+            raise EphemeralPolicyError("store_busy", "存储锁等待超时，请重试", 503) from None
         except LockUnavailableError:
             raise EphemeralPolicyError(
                 "store_lock_unavailable",
-                "lock unavailable (for example, no flock, or the lock file can't be created)",
+                "锁不可用（例如系统没有 flock，或锁文件无法创建）",
                 503,
             ) from None
         # 0, the default, means no cap: the cap is an operator opt-in (#1079).
@@ -855,7 +855,7 @@ def create_ephemeral_agent(
             if live >= limit:
                 raise EphemeralPolicyError(
                     "max_live_exceeded",
-                    f"{live} live names in this session; ephemeral.max_live_per_session={limit}",
+                    f"本会话已有 {live} 个在线名字；ephemeral.max_live_per_session={limit}",
                     409,
                 )
         for _ in range(5):
@@ -1055,7 +1055,7 @@ def _read_regular(path: Path) -> bytes:
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
-            raise OSError("ephemeral store file is unsafe")
+            raise OSError("临时智能体存储文件不安全")
         with os.fdopen(fd, "rb", closefd=False) as stream:
             return stream.read()
     finally:
@@ -1188,9 +1188,9 @@ def _recheck_policy(
             exc.rule,
             "("
             + exc.detail
-            + "); the operator must fix "
+            + "）；操作员必须先修正 settings 中的 "
             + keypath
-            + " in settings before any launch can succeed",
+            + "，否则任何启动都无法成功",
         ) from None
     bounds = policy_bounds(settings)
     tiers = settings["_model_tiers"]
@@ -1204,7 +1204,7 @@ def _recheck_policy(
             if refusal is not None:
                 detail = refusal.detail.partition(";")[0]
                 if refusal.rule in ("tier_exceeds_policy", "tier_below_policy"):
-                    detail = "stored " + detail
+                    detail = "已存储 " + detail
                 refusal = EphemeralPolicyError(refusal.rule, detail)
         else:
             # A5-3 (and MF3): keep this stored-NULL check separable pending M2.
@@ -1224,7 +1224,7 @@ def _recheck_policy(
         _collect_policy_changed(row, state, claim_id)
         raise EphemeralPolicyError(
             "policy_changed_since_create:" + refusal.rule,
-            "(" + refusal.detail + "); re-create the ephemeral agent",
+            "(" + refusal.detail + "）；请重新创建该临时智能体",
         )
     tier = row["model_tier"]
     return dict(
@@ -1261,7 +1261,7 @@ def finalize(name: str, claim_id: str, values: dict[str, Any]) -> None:
                 row.update(state="gc", gc_reason="launch_failed")
                 _finish_gc(row)
             raise EphemeralPolicyError(
-                "spec_unavailable", "stored spec unavailable; re-create the ephemeral agent", 409
+                "spec_unavailable", "存储的规格不可用；请重新创建该临时智能体", 409
             )
         spec = EphemeralSpec.model_validate(json.loads(payload))
         profile = render_profile(
@@ -1518,7 +1518,7 @@ def recheck_decided(
                 _collect_policy_changed(row, "claimed", claim_id)
                 raise EphemeralPolicyError(
                     "policy_changed_since_create:" + refusal.rule,
-                    "(the policy changed during the launch decision); re-create the ephemeral agent",
+                    "（策略在启动决策期间发生了变化）；请重新创建该临时智能体",
                 )
         if tier is None and launched_model is not None:
             tier = _recovered_tier(launched_model, launch_provider, bounds, tiers)
@@ -1534,7 +1534,7 @@ def recheck_decided(
                 _collect_policy_changed(row, "claimed", claim_id)
                 raise EphemeralPolicyError(
                     "policy_changed_since_create:" + refusal.rule,
-                    "(the policy changed during the launch decision); re-create the ephemeral agent",
+                    "（策略在启动决策期间发生了变化）；请重新创建该临时智能体",
                 )
         # A remap during the decision moves only the model id: launch the applied tier's. An
         # effort-only launch runs its stored tier's current id the same way. A routed launch
@@ -1585,13 +1585,13 @@ def decision_refusal(
         _collect_policy_changed(row, "claimed", claim_id)
         refusal = EphemeralPolicyError(
             "policy_changed_since_create:" + rule,
-            "(the policy changed during the launch decision); re-create the ephemeral agent",
+            "（策略在启动决策期间发生了变化）；请重新创建该临时智能体",
         )
     else:
         end_claim(name, claim_id)
         rule = _DECISION_REVERTED.get(reason)
         if rule == "model_override_not_allowed":
-            refusal = EphemeralPolicyError(rule, "set model_tier in the spec")
+            refusal = EphemeralPolicyError(rule, "请在规格中设置 model_tier")
         elif rule is not None:
             refusal = EphemeralPolicyError(
                 rule,
@@ -1659,7 +1659,7 @@ def claim_ephemeral_agent(
                 return dict(terminal_id=row["launched_terminal_id"], replayed=True)
             raise EphemeralPolicyError("already_claimed", status_code=409)
         if request.model is not None:
-            raise EphemeralPolicyError("model_override_not_allowed", "set model_tier in the spec")
+            raise EphemeralPolicyError("model_override_not_allowed", "请在规格中设置 model_tier")
         now = database._utcnow()
         lease = config["claim_lease_seconds"]
         if not _positive_integer(lease):
@@ -1669,7 +1669,7 @@ def claim_ephemeral_agent(
         except OverflowError:
             raise EphemeralPolicyError(
                 "policy_config_error:claim_lease_seconds",
-                "ephemeral.claim_lease_seconds is too large",
+                "ephemeral.claim_lease_seconds 过大",
             ) from None
         token = secrets.token_hex(16)
         with _transaction() as db:
@@ -1714,7 +1714,7 @@ def claim_ephemeral_agent(
         # claim ends and fails instead of reporting a provider "auto" spec as explicit.
         payload = _read_regular(EPHEMERAL_DIR / "live" / (name + ".spec.json"))
         if hashlib.sha256(payload).hexdigest() != row["spec_sha256"]:
-            raise ValueError("stored spec changed after finalize")
+            raise ValueError("定稿后存储的规格发生了变化")
         return dict(
             claim_id=token,
             provider=row["provider"],
@@ -1751,7 +1751,7 @@ def _launch_tools(
     row: dict[str, Any], model: Optional[str], allowed_tools: Optional[list[str]]
 ) -> list[str]:
     if model is not None:
-        raise EphemeralPolicyError("model_override_not_allowed", "set model_tier in the spec")
+        raise EphemeralPolicyError("model_override_not_allowed", "请在规格中设置 model_tier")
     stored = row["effective_tools"]
     if allowed_tools is None:
         return list(stored)
@@ -1760,7 +1760,7 @@ def _launch_tools(
         # Only closed capability atoms can be echoed; arbitrary submitted strings cannot.
         safe = [atom for atom in excess if atom in TOOL_ATOMS or atom == "@museloop-mcp-server"]
         raise EphemeralPolicyError(
-            "tool_exceeds_stored", ", ".join(safe) or "unsupported tool atom"
+            "tool_exceeds_stored", ", ".join(safe) or "不支持的工具原子"
         )
     return [atom for atom in stored if atom in allowed_tools]
 
@@ -1796,7 +1796,7 @@ def refuse_unavailable(name: str, caller_id: Optional[str]) -> NoReturn:
         error = EphemeralPolicyError("ephemeral_expired", status_code=409)
     else:
         error = EphemeralPolicyError(
-            "spec_unavailable", "live profile unavailable; re-create the ephemeral agent", 409
+            "spec_unavailable", "实时配置档不可用；请重新创建该临时智能体", 409
         )
     _report_refusal(name, caller_id, row, error)
     raise error

@@ -416,7 +416,7 @@ def launch(
                     click.echo(
                         "  注意：没有设置 role 或 allowedTools —— 按 'developer' 处理。\n"
                         "  在智能体配置档里加上 'role' 或 'allowedTools' 即可控制工具访问。\n"
-                        "  文档：https://github.com/awslabs/cli-agent-orchestrator/blob/main/docs/tool-restrictions.md\n"
+                        "  文档：https://github.com/musey168/museloop/blob/main/docs/tool-restrictions.md\n"
                     )
                 click.echo(
                     "  下次不想看到这个提示，加 --auto-approve 重新启动\n"

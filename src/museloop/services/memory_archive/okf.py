@@ -129,11 +129,11 @@ class OkfArchiveBackend(MemoryArchiveBackend):
         """
         MemoryScope(scope)  # narrow ValueError on unknown scope
         if scope == MemoryScope.PROJECT.value and not scope_id:
-            raise ValueError("project-scope export requires a scope_id (resolved project id)")
+            raise ValueError("项目作用域导出需要 scope_id（解析后的项目 id）")
         from museloop.services.vault.binding import VaultBinding, resolve
 
         if isinstance(resolve(scope, scope_id), VaultBinding):
-            raise ValueError("vault-bound scopes cannot be exported as native OKF bundles")
+            raise ValueError("绑定知识库的作用域无法导出为原生 OKF 包")
 
         dest_real = Path(
             resolve_and_validate_path(
@@ -204,23 +204,23 @@ class OkfArchiveBackend(MemoryArchiveBackend):
         """
         if target_scope not in _IMPORT_TARGET_SCOPES:
             raise ValueError(
-                f"import target scope must be one of "
-                f"{sorted(_IMPORT_TARGET_SCOPES)}, got {target_scope!r}"
+                f"导入目标作用域必须是"
+                f"{sorted(_IMPORT_TARGET_SCOPES)} 之一，当前为 {target_scope!r}"
             )
         if conflict_policy not in _CONFLICT_POLICIES:
             raise ValueError(
-                f"conflict policy must be one of {sorted(_CONFLICT_POLICIES)}, "
-                f"got {conflict_policy!r}"
+                f"冲突策略必须是 {sorted(_CONFLICT_POLICIES)} 之一，"
+                f"当前为 {conflict_policy!r}"
             )
         src_real = Path(resolve_and_validate_path(str(src), description="Import source"))
         if not src_real.is_dir():
-            raise ValueError(f"Import source must be a directory: {src}")
+            raise ValueError(f"导入源必须是目录：{src}")
 
         scope_id = self._svc.resolve_scope_id(target_scope, terminal_context)
         if target_scope == MemoryScope.PROJECT.value and scope_id is None:
             raise ValueError(
-                "Cannot import into project scope without a resolvable "
-                "project identity. Pass terminal_context with 'cwd' set."
+                "没有可解析的项目身份时，无法导入到"
+                "项目作用域。请传入带 'cwd' 的 terminal_context。"
             )
 
         report = ImportReport(target_scope=target_scope, target_scope_id=scope_id, dry_run=dry_run)
@@ -861,7 +861,7 @@ def export_bundle_to_tar(
         str(tar_path), allow_create=True, allow_file=True, description="Export archive target"
     )
     if os.path.isdir(target):
-        raise ValueError(f"Export archive target is a directory, expected a file path: {tar_path}")
+        raise ValueError(f"导出归档的目标是个目录，需要文件路径：{tar_path}")
 
     with tempfile.TemporaryDirectory(prefix="museloop-okf-export-") as tmp:
         tmp_path = Path(tmp)

@@ -910,7 +910,7 @@ def test_reader_refuses_a_post_resolution_intermediate_symlink(tmp_path):
     (root / "Notes" / "nested").rename(tmp_path / "nested-before-swap")
     os.symlink(outside, root / "Notes" / "nested")
 
-    with pytest.raises(ValueError, match="symlink escapes vault root"):
+    with pytest.raises(ValueError, match="符号链接逃出了知识库根目录"):
         _open_confined_fd(os.path.realpath(root), real_path)
 
 
@@ -928,7 +928,7 @@ def test_reader_refuses_a_post_resolution_final_symlink(tmp_path):
     target.unlink()
     os.symlink(outside, target)
 
-    with pytest.raises(ValueError, match="symlink escapes vault root"):
+    with pytest.raises(ValueError, match="符号链接逃出了知识库根目录"):
         _open_confined_fd(os.path.realpath(root), real_path)
 
 

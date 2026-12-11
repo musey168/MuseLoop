@@ -492,7 +492,7 @@ class TestRunStepEndpoint:
             new=AsyncMock(
                 side_effect=TerminalInputBlockedError(
                     "Terminal abc12345 provider is in ERROR state "
-                    "(provider process may have exited). Refusing to deliver input."
+                    "（提供方进程可能已退出），拒绝投递输入。"
                 )
             ),
         ):

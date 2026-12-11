@@ -238,22 +238,22 @@ def decide(
     # rather than corrupting a comparison downstream.
     if scheme_of(fingerprint) != _CURRENT_SCHEME:
         raise ValueError(
-            f"step '{step_id}': the supplied call fingerprint was not computed under the "
-            f"current scheme, so no replay decision can be made for this step"
+            f"步骤 '{step_id}'：提交的调用指纹不是在"
+            f"当前方案下计算的，因此无法为该步骤做出重放决策"
         )
 
     # THE one journal read (BR-13). Unwrapped on purpose (BR-10).
     row: Optional[StepRow] = get_step(run_id, step_id)
 
     # Every ``reason`` opens with the two identifiers and nothing else (SR-1).
-    where = f"run '{run_id}' step '{step_id}'"
+    where = f"运行 '{run_id}' 步骤 '{step_id}'"
 
     # ---- rule 1: never dispatched, or a human consented ----
     if row is None:
         return ReplayDecision(
             verdict=ReplayVerdict.EXECUTE,
             envelope=None,
-            reason=f"{where}: no journal row exists, so this step has never been dispatched",
+            reason=f"{where}：没有日志记录，该步骤从未派发过",
             rule=None,
         )
     if row.state == _RERUN_AUTHORIZED:
@@ -262,7 +262,7 @@ def decide(
         return ReplayDecision(
             verdict=ReplayVerdict.EXECUTE,
             envelope=None,
-            reason=f"{where}: a human authorised a rerun of this step",
+            reason=f"{where}：已有人工批准重跑该步骤",
             rule=None,
         )
 
@@ -276,8 +276,8 @@ def decide(
                 verdict=ReplayVerdict.EXECUTE,
                 envelope=None,
                 reason=(
-                    f"{where}: the step was dispatched and its outcome is unknown, and its "
-                    f"declared recovery policy permits re-execution"
+                    f"{where}：步骤已派发但结果未知，且其声明的"
+                    f"恢复策略允许重新执行"
                 ),
                 rule=None,
             )
@@ -285,8 +285,8 @@ def decide(
             verdict=ReplayVerdict.DECISION_REQUIRED,
             envelope=None,
             reason=(
-                f"{where}: the step was dispatched and its outcome is unknown, and no "
-                f"declared recovery policy permits re-execution"
+                f"{where}：步骤已派发但结果未知，且没有任何"
+                f"声明的恢复策略允许重新执行"
             ),
             rule=HaltRule.INTERRUPTED_NO_POLICY,
         )
@@ -316,8 +316,8 @@ def decide(
             verdict=ReplayVerdict.DECISION_REQUIRED,
             envelope=None,
             reason=(
-                f"{where}: the row is settled but carries no readable result envelope, so "
-                f"there is nothing to replay"
+                f"{where}：记录已定案但没有可读取的结果封装，"
+                f"无可重放的内容"
             ),
             rule=HaltRule.ENVELOPE_ABSENT,
         )
@@ -338,9 +338,9 @@ def decide(
                 verdict=ReplayVerdict.EXECUTE,
                 envelope=None,
                 reason=(
-                    f"{where}: the stored call fingerprint's scheme is '{scheme}' rather than "
-                    f"the current scheme, and its declared recovery policy permits "
-                    f"re-execution"
+                    f"{where}：存储的调用指纹方案是 '{scheme}' 而非"
+                    f"当前方案，且其声明的恢复策略允许"
+                    f"重新执行"
                 ),
                 rule=None,
             )
@@ -351,8 +351,8 @@ def decide(
             verdict=ReplayVerdict.DECISION_REQUIRED,
             envelope=None,
             reason=(
-                f"{where}: the stored call fingerprint's scheme is '{scheme}' rather than the "
-                f"current scheme, so its provenance cannot be verified"
+                f"{where}：存储的调用指纹方案是 '{scheme}' 而非"
+                f"当前方案，无法验证其来源"
             ),
             rule=HaltRule.PROVENANCE_UNVERIFIABLE,
         )
@@ -365,8 +365,8 @@ def decide(
             verdict=ReplayVerdict.DIVERGED,
             envelope=None,
             reason=(
-                f"{where}: the stored call fingerprint differs from this call's under the "
-                f"current scheme, so the step changed between runs at the same key"
+                f"{where}：在当前方案下，存储的调用指纹与本次调用不同，"
+                f"同一键位上两次运行之间步骤发生了变化"
             ),
             rule=None,
         )
@@ -386,8 +386,8 @@ def decide(
             verdict=ReplayVerdict.DECISION_REQUIRED,
             envelope=None,
             reason=(
-                f"{where}: the call fingerprints match under the current scheme, and the "
-                f"declared recovery policy is 'manual'"
+                f"{where}：当前方案下调用指纹匹配，且声明的"
+                f"恢复策略是 'manual'"
             ),
             rule=HaltRule.POLICY_MANUAL,
         )
@@ -420,8 +420,8 @@ def decide(
             verdict=ReplayVerdict.DECISION_REQUIRED,
             envelope=None,
             reason=(
-                f"{where}: the stored result records a FAILED outcome, so replaying it would "
-                f"report a success the original run never produced"
+                f"{where}：存储的结果记录的是 FAILED 结局，重放它会把"
+                f"原始运行从未产生过的成功报出去"
             ),
             rule=HaltRule.OUTCOME_FAILED,
         )
@@ -446,8 +446,8 @@ def decide(
             verdict=ReplayVerdict.DECISION_REQUIRED,
             envelope=None,
             reason=(
-                f"{where}: the stored result envelope reports itself truncated or redacted, "
-                f"so its text is not what the original call returned"
+                f"{where}：存储的结果封装自报已截断或已脱敏，"
+                f"其文本不是原始调用返回的内容"
             ),
             rule=HaltRule.ENVELOPE_LOSSY,
         )
@@ -459,8 +459,8 @@ def decide(
         verdict=ReplayVerdict.REPLAY,
         envelope=envelope,
         reason=(
-            f"{where}: the call fingerprints match under the current scheme and a stored "
-            f"result envelope is available, so the recorded result stands"
+            f"{where}：当前方案下调用指纹匹配，且有可用的"
+            f"存储结果封装，记录的结果维持有效"
         ),
         rule=None,
     )

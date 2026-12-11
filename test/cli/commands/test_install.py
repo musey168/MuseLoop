@@ -266,7 +266,7 @@ class TestInstallCommand:
 
         assert result.exit_code == 2
         assert "Invalid value for --env" in result.output
-        assert "Key must not be empty" in result.output
+        assert "Key 不能为空" in result.output
 
 
 class TestReadLocalProfile:

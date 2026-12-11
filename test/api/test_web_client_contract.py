@@ -314,7 +314,7 @@ class TestPhoneAnswerBarKeys:
             }
             response = client.request(method, url, json={"key": "Enter", "status_generation": 7})
             assert response.status_code == 409
-            assert response.json()["detail"] == "The visible prompt has changed"
+            assert response.json()["detail"] == "可见的提示内容已变化"
             service.send_special_key.assert_not_called()
 
     def test_a_key_outside_the_tmux_names_is_refused(self, client):

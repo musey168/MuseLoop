@@ -799,7 +799,7 @@ class AmbientRun:
         out.append(
             _models().SubagentErrorEvent(
                 subagent_run_id=sid,
-                message=f"terminal error: {event_type}",
+                message=f"终端错误：{event_type}",
                 code=event_type,
                 timestamp=ts,
                 metadata={"museloop": museloop},
@@ -1157,7 +1157,7 @@ async def ambient_stream(
 
         if overflow:
             for frame in emit(
-                run.close_error(RUN_ERROR_OVERFLOW, "event buffer overflowed; reconnect to replay")
+                run.close_error(RUN_ERROR_OVERFLOW, "事件缓冲区已溢出；请重新连接以重放")
             ):
                 yield frame
         else:
@@ -1168,7 +1168,7 @@ async def ambient_stream(
     except Exception:
         logger.warning("ambient_run: stream failed", exc_info=True)
         if not run.closed:
-            for frame in emit(run.close_error(RUN_ERROR_INTERNAL, "ambient stream failed")):
+            for frame in emit(run.close_error(RUN_ERROR_INTERNAL, "环境流已失败")):
                 yield frame
     finally:
         for fut in (pending, stop_wait, *status_waits.values()):

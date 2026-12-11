@@ -271,7 +271,7 @@ async def test_a_launch_plan_routed_to_kiro_refuses_before_any_kiro_step(
     with pytest.raises(RuntimeError) as err:
         await launch(env, name, plan, claimed=claimed, kiro_capability_probe=probe)
     assert str(err.value) == (
-        "a launch plan routed a launch to kiro_cli, which provider.route cannot route to yet"
+        "a launch plan routed a launch to kiro_cli, provider.route 暂时还无法路由到该提供方"
     )
     stage_a.assert_not_called()
     probe.assert_not_called()

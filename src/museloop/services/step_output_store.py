@@ -44,9 +44,9 @@ def _validate_key_part(value: str, label: str) -> str:
     Raises ``ValueError`` -> HTTPException 400 at the boundary.
     """
     if value in (".", ".."):
-        raise ValueError(f"{label} '{value}' is not allowed (traversal token)")
+        raise ValueError(f"{label} '{value}' 不被允许（含路径穿越标记）")
     if not _NAME_RE.fullmatch(value):
-        raise ValueError(f"{label} '{value}' is invalid (must match {WORKFLOW_NAME_RE})")
+        raise ValueError(f"{label} '{value}' 无效（必须匹配 {WORKFLOW_NAME_RE}）")
     return value
 
 
@@ -107,7 +107,7 @@ step_output_store = StepOutputStore()
 
 def _collapse_schema_error(exc: jsonschema.ValidationError) -> str:
     """Collapse a (possibly multi-line) jsonschema error to a single line."""
-    message = str(exc).splitlines()[0] if str(exc) else "output failed schema validation"
+    message = str(exc).splitlines()[0] if str(exc) else "输出未通过 schema 校验"
     return message
 
 
@@ -149,7 +149,7 @@ def record_step_output(
         except jsonschema.SchemaError as exc:
             # A malformed schema arriving at runtime is a caller error (the
             # authoring-time check should have caught it); treat it as a 400.
-            raise ValueError(f"output_schema is not valid JSON-Schema: {exc}")
+            raise ValueError(f"output_schema 不是合法的 JSON-Schema：{exc}")
 
     record = StepOutputRecord(
         run_id=run_id,

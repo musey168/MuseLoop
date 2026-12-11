@@ -22,7 +22,7 @@ def test_okf_export_refuses_a_vault_bound_scope_before_native_collection(monkeyp
     monkeypatch.setattr(binding, "resolve", lambda *_args, **_kwargs: vault_binding)
 
     with pytest.raises(
-        ValueError, match=r"^vault-bound scopes cannot be exported as native OKF bundles$"
+        ValueError, match=r"^绑定知识库的作用域无法导出为原生 OKF 包$"
     ):
         OkfArchiveBackend(MemoryService()).export_bundle(
             "global", None, tmp_path / "out", False, False

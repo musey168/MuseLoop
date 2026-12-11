@@ -30,7 +30,7 @@ def _check_containment(path: Path, root: Path) -> None:
     resolved = path.resolve()
     root_resolved = root.resolve()
     if not resolved.is_relative_to(root_resolved):
-        raise FileNotFoundError(f"Template path escapes templates root: {path}")
+        raise FileNotFoundError(f"模板路径逃出了模板根目录：{path}")
 
 
 def list_templates() -> list[dict]:
@@ -93,7 +93,7 @@ def validate_config(template_name: str, config: dict) -> list[str]:
     """
     schema = get_template_schema(template_name)
     if schema is None:
-        return [f"No schema found for template '{template_name}'"]
+        return [f"未找到模板的 schema：'{template_name}'"]
 
     errors = []
     validator = Draft202012Validator(schema)
@@ -119,13 +119,13 @@ def render_template(template_name: str, config: dict) -> str:
     template_file = template_dir / "template.md.j2"
 
     if not template_file.exists():
-        raise FileNotFoundError(f"Template '{template_name}' not found at {template_dir}")
+        raise FileNotFoundError(f"在 {template_dir} 未找到模板 '{template_name}'")
 
     # Validate config against schema (if schema exists)
     errors = validate_config(template_name, config)
     if errors:
         raise ValueError(
-            f"Config validation failed for '{template_name}':\n"
+            f"模板 '{template_name}' 的配置校验失败：\n"
             + "\n".join(f"  - {e}" for e in errors)
         )
 

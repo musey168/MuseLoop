@@ -62,7 +62,7 @@ class TestAnswerUserPrompt:
         result = _send_user_prompt_answer("abcd1234", "   ")
 
         assert result["success"] is False
-        assert result["error"] == "answer must not be empty"
+        assert result["error"] == "answer 不能为空"
         mock_requests.get.assert_not_called()
         mock_requests.post.assert_not_called()
 
@@ -82,7 +82,7 @@ class TestAnswerUserPrompt:
         from museloop.mcp_server.server import _send_user_prompt_answer
 
         response = MagicMock()
-        response.json.return_value = {"detail": "Terminal not found"}
+        response.json.return_value = {"detail": "终端不存在"}
         error = requests.HTTPError("404 Client Error")
         error.response = response
         status_response = MagicMock()
@@ -92,7 +92,7 @@ class TestAnswerUserPrompt:
         result = _send_user_prompt_answer("deadbeef", "1")
 
         assert result["success"] is False
-        assert result["error"] == "Terminal not found"
+        assert result["error"] == "终端不存在"
 
     @patch("museloop.mcp_server.server.time.sleep")
     @patch("museloop.mcp_server.server.requests")
@@ -143,7 +143,7 @@ class TestAnswerUserPrompt:
         result = _send_user_prompt_answer("abcd1234", "自定义答案")
 
         assert result["success"] is True
-        assert result["message"] == "Hermes clarify custom answer delivered."
+        assert result["message"] == "Hermes 澄清的自定义回答已投递。"
         assert [
             call.kwargs["params"].get("key") for call in mock_requests.post.call_args_list[:4]
         ] == [

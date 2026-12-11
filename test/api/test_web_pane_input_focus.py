@@ -542,7 +542,7 @@ class TestTheAttachFailsClosed:
         with _pty_attach(TerminalBackendError("listing failed to parse")) as state:
             ws = await _attach([_input("WRONG-AGENT-CANARY")])
 
-        ws.close.assert_awaited_once_with(code=4004, reason="Failed to attach terminal")
+        ws.close.assert_awaited_once_with(code=4004, reason="无法连接终端")
         state.popen.assert_not_called()
         assert state.events == []
 
@@ -556,7 +556,7 @@ class TestTheAttachFailsClosed:
         with _pty_attach((_ARGV, focus)) as state:
             ws = await _attach([_input("WRONG-AGENT-CANARY")])
 
-        ws.close.assert_awaited_once_with(code=4004, reason="Failed to attach terminal")
+        ws.close.assert_awaited_once_with(code=4004, reason="无法连接终端")
         state.popen.assert_not_called()
         assert state.events == []
 

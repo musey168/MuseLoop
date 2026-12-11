@@ -126,7 +126,7 @@ def normalise_bm25_scores(raw_scores: dict) -> dict:
 def validate_sort_by(sort_by: str) -> str:
     """Whitelist sort-mode. Raises ``ValueError`` on unknown value."""
     if sort_by not in SORT_BY_VALUES:
-        raise ValueError(f"sort_by must be one of {sorted(SORT_BY_VALUES)}; got {sort_by!r}")
+        raise ValueError(f"sort_by 必须是 {sorted(SORT_BY_VALUES)} 之一，当前为 {sort_by!r}")
     return sort_by
 
 

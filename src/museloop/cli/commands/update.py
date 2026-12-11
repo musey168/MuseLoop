@@ -15,7 +15,7 @@ except ModuleNotFoundError:  # Python 3.10 — tomli is a declared dependency th
     import tomli as tomllib  # type: ignore[no-redef]
 
 # MUSELOOP 在 uv tool 下安装用的包名。
-_PACKAGE = "cli-agent-orchestrator"
+_PACKAGE = "museloop"
 
 # _classify_source 返回的安装来源类型。安装方式决定了 `museloop update` 如何（以及能否）
 # 把 MUSELOOP 推进到更新的版本。

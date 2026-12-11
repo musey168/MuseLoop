@@ -79,7 +79,7 @@ INVALID = {
     "string default not a string": (
         {"t": {"default": 5}},
         ("t", "default"),
-        "default must be a string, not a whole number (quote the value)",
+        "default 必须是字符串, not a whole number (quote the value)",
     ),
     "string default of 513 characters": (
         {"t": {"default": "o" * 513}},
@@ -94,7 +94,7 @@ INVALID = {
     "explicit null default": (
         {"t": {"default": None}},
         ("t", "default"),
-        "default must be a string, not null",
+        "default 必须是字符串, not null",
     ),
     "int default as a string": (
         {"n": {"type": "int", "default": "1"}},
@@ -129,17 +129,17 @@ INVALID = {
     "default not in the enum": (
         {"k": {"enum": ["S", "N"], "default": "B"}},
         ("k", "default"),
-        "default must be one of the enum values",
+        "default 必须是以下之一：the enum values",
     ),
     "int default not in the enum": (
         {"n": {"type": "int", "enum": [1, 2], "default": 3}},
         ("n", "default"),
-        "default must be one of the enum values",
+        "default 必须是以下之一：the enum values",
     ),
     "description not a string": (
         {"t": {"description": 5}},
         ("t", "description"),
-        "description must be a string",
+        "description 必须是字符串",
     ),
     "description of 201 characters": (
         {"t": {"description": "d" * 201}},
@@ -176,7 +176,7 @@ INVALID = {
     "string enum value not a string": (
         {"k": {"enum": ["S", 1]}},
         ("k", "enum", 1),
-        "enum[1] must be a string, not a whole number",
+        "enum[1] 必须是字符串, not a whole number",
     ),
     "string enum value of 513 characters": (
         {"k": {"enum": ["o" * 513]}},

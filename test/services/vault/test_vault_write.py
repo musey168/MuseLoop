@@ -984,7 +984,7 @@ def test_write_raises_partial_write_after_durable_publish(tmp_path) -> None:
         _write(fixture, refresh=fail_refresh)
 
     assert str(caught.value) == (
-        "Memory content and index were saved, but SQLite metadata could not be updated. "
+        "记忆内容和索引已保存，但 SQLite 元数据未能更新。"
         "Run `museloop memory repair --apply`."
     )
     assert (

@@ -776,7 +776,7 @@ class TestFailedOutcomeHalts:
 
     def test_completed_unvalidated_is_not_a_failure_and_still_replays(self):
         """The rule tests ``failed`` EXACTLY, never "not completed". ``completed_unvalidated``
-        means the step succeeded and its structured output failed schema validation — the
+        means the step succeeded and its structured 输出未通过 schema 校验 — the
         original call returned 200, so replaying it reproduces the original run.
         """
         _seed_step(

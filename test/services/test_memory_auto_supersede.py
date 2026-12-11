@@ -288,7 +288,7 @@ def test_restore_losing_to_new_store_reports_stale_version(service, monkeypatch)
 
     async def racing_store(content, **kwargs):
         await original_store("C.", key="relay", scope="global")
-        raise MemoryRestoreConflict("topic changed before restore")
+        raise MemoryRestoreConflict("恢复前主题已发生变化")
 
     monkeypatch.setattr(service, "store", racing_store)
     result = run(service.restore("relay", scope="global", version=version_from(revised)))
@@ -305,7 +305,7 @@ def test_persistent_restore_conflicts_stop_after_three_attempts(service, monkeyp
         calls += 1
         if calls > 10:
             raise AssertionError("restore retry exceeded the conflict bound")
-        raise MemoryRestoreConflict("topic changed before restore")
+        raise MemoryRestoreConflict("恢复前主题已发生变化")
 
     monkeypatch.setattr(service, "store", conflicting_store)
     result = run(service.restore("relay", scope="global", version=version_from(revised)))
@@ -421,7 +421,7 @@ def test_default_off_is_unchanged(service, monkeypatch):
     assert run(service.restore("relay", scope="global", version="unused")) == {
         "success": False,
         "error_kind": "disabled",
-        "error": "automatic supersede is off",
+        "error": "自动替换已关闭",
     }
     assert audit_log.read_audit_log() == ""
     assert "memory-version:" not in Path(second.file_path).read_text()

@@ -29,7 +29,26 @@ logger = logging.getLogger(__name__)
 # 元数据、``scripts/sync_skills.py`` 里的 ``SHIPPED_SKILLS``、贡献者包在
 # ``scripts/build_agent_plugin.py`` 里的允许清单，以及下面
 # ``SKILL_RENAME_SHIPPED_DIGESTS`` 里旧技能的条目。
-SKILL_RENAMES: Dict[str, str] = {"museloop-plugin": "museloop-event-plugin"}
+SKILL_RENAMES: Dict[str, str] = {
+    "museloop-plugin": "museloop-event-plugin",
+    # 去品牌改名（上游 ``cao-*`` 改成 ``museloop-*``）。这些旧目录属于改名前播种过的
+    # 安装；它们没有已发布的摘要记录，所以内容与当前技能不一致的目录会保留并给出警告，
+    # 而不是直接删除。
+    "cao-agent-plugin-audit": "museloop-agent-plugin-audit",
+    "cao-agent-plugin-creator": "museloop-agent-plugin-creator",
+    "cao-agent-routing": "museloop-agent-routing",
+    "cao-contributing": "museloop-contributing",
+    "cao-event-plugin": "museloop-event-plugin",
+    "cao-learning": "museloop-learning",
+    "cao-mcp-apps": "museloop-mcp-apps",
+    "cao-memory": "museloop-memory",
+    "cao-provider": "museloop-provider",
+    "cao-session-liveness": "museloop-session-liveness",
+    "cao-session-management": "museloop-session-management",
+    "cao-supervisor-protocols": "museloop-supervisor-protocols",
+    "cao-worker-protocols": "museloop-worker-protocols",
+    "cao-workflow": "museloop-workflow",
+}
 
 # ``SKILL_RENAMES`` 里每个旧名字下曾随某个版本发布过的目录树的摘要
 # （``_skill_tree_digest``）。``seed_default_skills`` 从不刷新已存在的目录，所以

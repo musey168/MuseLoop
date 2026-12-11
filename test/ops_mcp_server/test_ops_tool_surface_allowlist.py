@@ -332,7 +332,7 @@ class TestFailsClosed:
         with patch.dict(os.environ, BOUND):
             with patch.object(mcp_utils, "get_json", side_effect=_not_found()):
                 error = _dispatch("launch_session", ARGS["launch_session"])
-        assert error is not None and "could not be resolved" in error
+        assert error is not None and "无法解析" in error
         assert reached == []
 
     def test_a_lookup_failure_is_denied(self, reached):
@@ -347,7 +347,7 @@ class TestFailsClosed:
     def test_a_malformed_terminal_id_is_denied(self, reached):
         with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "not-a-terminal"}):
             error = _dispatch("launch_session", ARGS["launch_session"])
-        assert error is not None and "could not be resolved" in error
+        assert error is not None and "无法解析" in error
         assert reached == []
 
     def test_the_fail_safe_is_reachable_even_when_identity_cannot_be_resolved(self, reached):
@@ -535,7 +535,7 @@ class TestAnEmptyIdentityIsNotAnOperatorContext:
             "empty or whitespace value is a caller claiming an identity that cannot "
             "be resolved, not the operator context."
         )
-        assert "could not be resolved" in error
+        assert "无法解析" in error
         assert reached == [], f"{tool} ran its body despite being refused"
 
     @pytest.mark.parametrize("state", ["shadow", "on"])
@@ -546,7 +546,7 @@ class TestAnEmptyIdentityIsNotAnOperatorContext:
         monkeypatch.setattr(egress, "HALT_FILE", marker)
         with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": ""}):
             error = _dispatch("decisions_set_point", {"point": "model.route", "state": state})
-        assert error is not None and "could not be resolved" in error
+        assert error is not None and "无法解析" in error
         assert reached == []
         assert marker.exists()
 

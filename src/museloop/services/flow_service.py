@@ -56,13 +56,13 @@ class FieldError(TypedDict):
 
 
 _FLOW_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
-NAME_MESSAGE = "must match ^[A-Za-z0-9_-]{1,64}$ (letters, digits, '_' and '-', at most 64)"
-NAME_TAKEN_MESSAGE = "a flow with this name already exists"
+NAME_MESSAGE = "必须匹配 ^[A-Za-z0-9_-]{1,64}$（字母、数字、'_' 和 '-'，最多 64 个字符）"
+NAME_TAKEN_MESSAGE = "已有同名的流"
 # Far longer than any hand-written cron; it bounds the per-item cost of the fire-time scan.
 SCHEDULE_MAX_LENGTH = 256
-SCHEDULE_TOO_LONG_MESSAGE = f"is too long (at most {SCHEDULE_MAX_LENGTH} characters)"
+SCHEDULE_TOO_LONG_MESSAGE = f"过长（最多 {SCHEDULE_MAX_LENGTH} 个字符）"
 SCHEDULE_INVALID_MESSAGE = (
-    "is not a valid cron expression (five fields: minute hour day-of-month month day-of-week)"
+    "不是合法的 cron 表达式（五个字段：分 时 日 月 周）"
 )
 # The scheduler matches day and weekday together, so 29 February on one weekday recurs 12, 28 or
 # 40 years apart (2072 to 2112 skips the non-leap 2100); no schedule that fires waits longer.
@@ -158,7 +158,7 @@ def _get_next_run_time(cron_expression: str) -> datetime:
     times = next_fire_times(cron_expression, 1)
     if not times:
         raise ValueError(
-            f"Could not calculate next run time for cron expression: {cron_expression}"
+            f"无法计算 cron 表达式 {cron_expression} 的下次运行时间"
         )
     return times[0]
 
@@ -170,7 +170,7 @@ def _parse_flow_file(file_path: Path) -> Tuple[Dict, str]:
         Tuple of (metadata dict, prompt template string)
     """
     if not file_path.exists():
-        raise ValueError(f"Flow file not found: {file_path}")
+        raise ValueError(f"未找到流文件：{file_path}")
 
     with open(file_path, "r") as f:
         post = frontmatter.load(f)
@@ -215,30 +215,30 @@ def validate_flow_definition(
     for key in ("schedule", "agent_profile", "provider"):
         value = fields.get(key)
         if value is None:
-            add(key, "is required")
+            add(key, "为必填")
         elif not isinstance(value, str):
-            add(key, "must be a string")
+            add(key, "必须是字符串")
         elif key == "schedule" and len(value) > SCHEDULE_MAX_LENGTH:
             add(key, SCHEDULE_TOO_LONG_MESSAGE)
         elif _has_control_character(value):
-            add(key, "must not contain control characters")
+            add(key, "不能包含控制字符")
         elif key == "schedule":
             try:
                 if not next_fire_times(value, 1):
-                    add(key, "this schedule never fires")
+                    add(key, "该调度永远不会触发")
             except Exception:  # APScheduler raises ValueError subclasses; stay tolerant
                 # The scheduler's own text goes to the log, not into a field error that an API
                 # response carries back to the caller.
                 logger.info("Flow schedule %r refused by the scheduler", value, exc_info=True)
                 add(key, SCHEDULE_INVALID_MESSAGE)
         elif not value.strip():
-            add(key, "must not be empty")
+            add(key, "不能为空")
     if require_prompt_template:
         prompt = fields.get("prompt_template")
         if prompt is None:
-            add("prompt_template", "is required")
+            add("prompt_template", "为必填")
         elif not isinstance(prompt, str):
-            add("prompt_template", "must be a string")
+            add("prompt_template", "必须是字符串")
     return errors
 
 
@@ -258,13 +258,13 @@ def find_create_conflict(name: str, target: str) -> Optional[str]:
         A message naming the registered flow, or None when the create may go ahead.
     """
     if db_get_flow(name) is not None:
-        return f"Flow '{name}' already exists"
+        return f"流 '{name}' 已存在"
     for flow in db_list_flows():
         try:
             if os.path.samefile(target, flow.file_path):
                 return (
-                    f"Flow '{name}' would overwrite {flow.file_path}, "
-                    f"the file flow '{flow.name}' is registered from"
+                    f"流 '{name}' 会覆盖 {flow.file_path}，"
+                    f"该文件是流 '{flow.name}' 的注册来源"
                 )
         except OSError:
             continue  # the target is not there yet, or the registered file is gone
@@ -274,10 +274,10 @@ def find_create_conflict(name: str, target: str) -> Optional[str]:
 def _legacy_message(error: FieldError, fields: Mapping[str, Any]) -> str:
     """Word a field error the way ``add_flow`` always has; callers and tests match on it."""
     if error["field"] == "name":
-        return f"Invalid flow name '{fields.get('name')}': {error['message']}"
+        return f"流名称 '{fields.get('name')}' 无效：{error['message']}"
     if error["field"] == "schedule":
-        return f"Invalid cron expression '{fields.get('schedule')}': {error['message']}"
-    return f"Invalid {error['field']}: {error['message']}"
+        return f"cron 表达式 '{fields.get('schedule')}' 无效：{error['message']}"
+    return f"{error['field']} 无效：{error['message']}"
 
 
 def add_flow(file_path: str, enabled: bool = True) -> Flow:
@@ -290,7 +290,7 @@ def add_flow(file_path: str, enabled: bool = True) -> Flow:
         required_fields = ["name", "schedule", "agent_profile"]
         for field in required_fields:
             if field not in metadata:
-                raise ValueError(f"Missing required field: {field}")
+                raise ValueError(f"缺少必填字段：{field}")
 
         name = metadata["name"]
         schedule = metadata["schedule"]
@@ -382,14 +382,14 @@ def get_flow(name: str) -> Flow:
     """Get flow by name."""
     flow = db_get_flow(name)
     if not flow:
-        raise ValueError(f"Flow '{name}' not found")
+        raise ValueError(f"未找到流 '{name}'")
     return _enrich_flow_with_prompt(flow)
 
 
 def remove_flow(name: str) -> bool:
     """Remove flow."""
     if not db_delete_flow(name):
-        raise ValueError(f"Flow '{name}' not found")
+        raise ValueError(f"未找到流 '{name}'")
     logger.info(f"Removed flow: {name}")
     return True
 
@@ -397,7 +397,7 @@ def remove_flow(name: str) -> bool:
 def disable_flow(name: str) -> bool:
     """Disable flow."""
     if not db_update_flow_enabled(name, enabled=False):
-        raise ValueError(f"Flow '{name}' not found")
+        raise ValueError(f"未找到流 '{name}'")
     logger.info(f"Disabled flow: {name}")
     return True
 
@@ -471,15 +471,15 @@ def update_flow(name: str, changes: Mapping[str, Optional[str]], flows_dir: Path
     """
     flow = db_get_flow(name)
     if flow is None:
-        raise FlowNotFoundError(f"Flow '{name}' not found")
+        raise FlowNotFoundError(f"未找到流 '{name}'")
     path = Path(flow.file_path).resolve()
     if not path.is_relative_to(flows_dir.resolve()):
         raise FlowFileOutsideHomeError(
-            f"Flow '{name}' is registered from {flow.file_path}, outside the flows directory; "
-            "edit that file"
+            f"流 '{name}' 注册自 {flow.file_path}，位于 flows 目录之外；"
+            "请直接编辑该文件"
         )
     if not path.is_file():
-        raise FlowFileMissingError(f"Flow '{name}': flow file missing: {flow.file_path}")
+        raise FlowFileMissingError(f"流 '{name}'：流文件缺失：{flow.file_path}")
     merged: Dict[str, Any] = {"name": name, **{key: getattr(flow, key) for key in _EDITABLE}}
     edited = {key: changes[key] for key in _EDITABLE if changes.get(key) is not None}
     merged.update(edited)
@@ -496,7 +496,7 @@ def update_flow(name: str, changes: Mapping[str, Optional[str]], flows_dir: Path
     if not db_update_flow_definition(
         name, merged["schedule"], merged["agent_profile"], merged["provider"], next_run
     ):
-        raise FlowNotFoundError(f"Flow '{name}' was removed while its file was being rewritten")
+        raise FlowNotFoundError(f"流 '{name}' 在其文件被重写期间被移除了")
     return get_flow(name)
 
 
@@ -504,13 +504,13 @@ def enable_flow(name: str) -> bool:
     """Enable flow and recalculate next_run."""
     flow = get_flow(name)
     if flow is None:
-        raise ValueError(f"Flow '{name}' not found")
+        raise ValueError(f"未找到流 '{name}'")
 
     # Recalculate next_run from now
     next_run = _get_next_run_time(flow.schedule)
 
     if not db_update_flow_enabled(name, enabled=True, next_run=next_run):
-        raise ValueError(f"Failed to enable flow '{name}'")
+        raise ValueError(f"启用流 '{name}' 失败")
 
     logger.info(f"Enabled flow: {name}")
     return True
@@ -565,7 +565,7 @@ async def execute_flow(name: str) -> bool:
                 script_path = file_path.parent / script_path
 
             if not script_path.exists():
-                raise ValueError(f"Script not found: {script_path}")
+                raise ValueError(f"未找到脚本：{script_path}")
 
             # Off the loop: the script can run for up to 30s, and execute_flow
             # runs on the shared event loop, so every request would wait on it.
@@ -576,20 +576,20 @@ async def execute_flow(name: str) -> bool:
             if result.returncode != 0:
                 logger.error(f"Script failed: {result.stderr}")
                 raise ValueError(
-                    f"Script failed with exit code {result.returncode}: {result.stderr}"
+                    f"脚本执行失败，退出码 {result.returncode}：{result.stderr}"
                 )
 
             # Parse JSON output
             try:
                 output = json.loads(result.stdout)
             except json.JSONDecodeError as e:
-                raise ValueError(f"Script output is not valid JSON: {e}")
+                raise ValueError(f"脚本输出不是合法 JSON：{e}")
 
             if "execute" not in output:
-                raise ValueError("Script output missing 'execute' field")
+                raise ValueError("脚本输出缺少 'execute' 字段")
 
             if "output" not in output:
-                raise ValueError("Script output missing 'output' field")
+                raise ValueError("脚本输出缺少 'output' 字段")
 
         # Check if we should execute
         if not output["execute"]:
@@ -598,7 +598,7 @@ async def execute_flow(name: str) -> bool:
 
         # Render prompt template
         if not isinstance(output["output"], dict):
-            raise ValueError("Script output 'output' field must be a dictionary")
+            raise ValueError("脚本输出的 'output' 字段必须是字典")
         output_dict: Dict[str, Any] = output["output"]  # type: ignore[assignment]
         rendered_prompt = render_template(prompt_template, output_dict)
 

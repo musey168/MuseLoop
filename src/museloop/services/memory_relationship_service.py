@@ -237,19 +237,19 @@ class MemoryRelationshipService:
     @staticmethod
     def _validate_type(type_: str) -> str:
         if type_ not in VALID_TYPES:
-            raise ValueError(f"invalid relationship type: {type_!r}")
+            raise ValueError(f"关系类型无效：{type_!r}")
         return type_
 
     @staticmethod
     def _validate_status(status: str) -> str:
         if status not in VALID_STATUSES:
-            raise ValueError(f"invalid relationship status: {status!r}")
+            raise ValueError(f"关系状态无效：{status!r}")
         return status
 
     @staticmethod
     def _validate_origin(origin: str) -> str:
         if origin not in VALID_ORIGINS:
-            raise ValueError(f"invalid relationship origin: {origin!r}")
+            raise ValueError(f"关系来源无效：{origin!r}")
         return origin
 
     @staticmethod
@@ -257,10 +257,10 @@ class MemoryRelationshipService:
         if confidence is None:
             return None
         if not isinstance(confidence, (int, float)) or isinstance(confidence, bool):
-            raise ValueError(f"confidence must be a number in [0,1] or None: {confidence!r}")
+            raise ValueError(f"confidence 必须是 [0,1] 之间的数字或 None：{confidence!r}")
         value = float(confidence)
         if value < 0.0 or value > 1.0:
-            raise ValueError(f"confidence out of range [0,1]: {value}")
+            raise ValueError(f"confidence 超出 [0,1] 范围：{value}")
         return value
 
     @staticmethod
@@ -268,7 +268,7 @@ class MemoryRelationshipService:
         if attributes is None:
             return None
         if not isinstance(attributes, dict):
-            raise ValueError("attributes must be a dict or None")
+            raise ValueError("attributes 必须是字典或 None")
         # json.dumps raises TypeError for a non-serialisable value and ValueError
         # for a circular reference. A TypeError escaping here would break TWO
         # contracts, so it is re-raised as ValueError (the service's single
@@ -280,14 +280,14 @@ class MemoryRelationshipService:
         try:
             encoded = json.dumps(attributes, separators=(",", ":"), sort_keys=True)
         except (TypeError, ValueError) as e:
-            raise ValueError(f"attributes must be JSON-serialisable: {e}") from e
+            raise ValueError(f"attributes 必须可 JSON 序列化：{e}") from e
         # The limit is enforced in BYTES, so the message must report bytes — a
         # char count understates any multi-byte payload and misleads the caller
         # about how much to trim.
         encoded_bytes = len(encoded.encode("utf-8"))
         if encoded_bytes > MAX_ATTRIBUTES_BYTES:
             raise ValueError(
-                f"attributes exceed {MAX_ATTRIBUTES_BYTES} bytes ({encoded_bytes} bytes)"
+                f"attributes 超过 {MAX_ATTRIBUTES_BYTES} 字节（当前 {encoded_bytes} 字节）"
             )
         return encoded
 
@@ -296,7 +296,7 @@ class MemoryRelationshipService:
         src = self._sanitize_key(source_key)
         tgt = self._sanitize_key(target_key)
         if src == tgt:
-            raise ValueError(f"self-link rejected: {src!r}")
+            raise ValueError(f"拒绝自链接：{src!r}")
         return src, tgt
 
     def _assert_endpoint_exists(
@@ -324,7 +324,7 @@ class MemoryRelationshipService:
         else:
             q = q.filter(MemoryMetadataModel.scope_id.is_(None))
         if q.first() is None:
-            raise ValueError(f"endpoint does not resolve in scope ({scope},{scope_id}): {key!r}")
+            raise ValueError(f"端点在作用域 ({scope},{scope_id}) 内无法解析：{key!r}")
 
     # ------------------------------------------------------------------ #
     # DTO projection
@@ -461,8 +461,8 @@ class MemoryRelationshipService:
                 winner = self._find_existing(db, scope, sentinel, src, tgt, type, origin)
                 if winner is None:
                     raise ValueError(
-                        "relationship create conflicted and the conflicting row "
-                        "could not be resolved"
+                        "创建关系时发生冲突，且冲突的那一行"
+                        "无法解析"
                     )
                 self._audit("create", winner)
                 return self._to_dto(winner)
@@ -533,7 +533,7 @@ class MemoryRelationshipService:
         self._validate_type(type)
         self._validate_origin(origin)
         if len(edges) > MAX_EDGES_PER_MUTATION:
-            raise ValueError(f"replace_set exceeds {MAX_EDGES_PER_MUTATION} edges: {len(edges)}")
+            raise ValueError(f"replace_set 超过 {MAX_EDGES_PER_MUTATION} 条边：{len(edges)}")
         src = self._sanitize_key(source_key)
         sentinel = self._to_sentinel(scope_id)
         report = ReplaceReport()
@@ -775,7 +775,7 @@ class MemoryRelationshipService:
     def _get_row(self, db: Any, id: str) -> Any:
         row = db.query(MemoryRelationshipModel).filter(MemoryRelationshipModel.id == id).first()
         if row is None:
-            raise ValueError(f"relationship not found: {id!r}")
+            raise ValueError(f"未找到关系：{id!r}")
         return row
 
     def patch(
@@ -864,7 +864,7 @@ class MemoryRelationshipService:
     ) -> int:
         """Restore an exact receipt-owned edge set, atomically or not at all."""
         if set(restore) != set(expect):
-            raise ValueError("restore and edge snapshot ids must match")
+            raise ValueError("恢复 id 与边快照 id 必须一致")
         for status in restore.values():
             self._validate_status(status)
         self._validate_status(require_status)
@@ -917,11 +917,11 @@ class MemoryRelationshipService:
         """Supersede exactly one captured migration prefix and return prior statuses."""
         edge_ids = tuple(ids)
         if len(edge_ids) > MAX_EDGES_PER_MUTATION:
-            raise ValueError(f"supersede_ids exceeds {MAX_EDGES_PER_MUTATION} edges")
+            raise ValueError(f"supersede_ids 超过 {MAX_EDGES_PER_MUTATION} 条边")
         if len(set(edge_ids)) != len(edge_ids):
-            raise ValueError("supersede_ids contains a duplicate edge id")
+            raise ValueError("supersede_ids 含有重复的边 id")
         if set(edge_ids) != set(expect):
-            raise ValueError("supersede ids and edge snapshot ids must match")
+            raise ValueError("supersede id 与边快照 id 必须一致")
         owns_session = db is None
         session = self._session_factory() if owns_session else db
         deferred: List[Callable[[], None]] = []
@@ -963,7 +963,7 @@ class MemoryRelationshipService:
         with self._session_factory() as db:
             row = self._get_row(db, id)
             if row.status in ("rejected", "deleted"):
-                raise ValueError(f"cannot promote a {row.status} relationship; re-create it")
+                raise ValueError(f"无法提升状态为 {row.status} 的关系，请重新创建")
             row.status = "active"
             row.updated_at = _utcnow()
             db.commit()
@@ -1318,14 +1318,14 @@ class MemoryRelationshipService:
     ) -> List[NeighbourEdgeDTO]:
         """Walk relationship edges in either direction, capped at two hops."""
         if direction not in {"in", "out", "both"}:
-            raise ValueError("direction must be one of: in, out, both")
+            raise ValueError("direction 必须是 in、out、both 之一")
         selected_types = list(types) if types is not None else list(VALID_TYPES)
         for type_ in selected_types:
             self._validate_type(type_)
         for status in statuses:
             self._validate_status(status)
         if limit < 1:
-            raise ValueError("limit must be positive")
+            raise ValueError("limit 必须为正数")
 
         max_depth = min(max(int(depth), 1), 2)
         sentinel = self._to_sentinel(scope_id)

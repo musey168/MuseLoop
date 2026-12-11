@@ -38,7 +38,7 @@ def test_canonical_boundary_helpers_normalize_and_match_components() -> None:
 def test_canonical_boundary_rejects_non_relative_component_paths(relpath: str) -> None:
     with pytest.raises(ValueError) as raised:
         normalize_relpath(relpath)
-    assert str(raised.value) == "path must be a non-empty relative component path"
+    assert str(raised.value) == "路径必须是非空的相对组件路径"
     if relpath:
         assert relpath not in str(raised.value)
 

@@ -132,9 +132,8 @@ def lint_script(source: str, display_path: str) -> ScriptValidationResult:
                 severity="error",
                 line=1,
                 message=(
-                    f"source is {len(source)} characters, over the "
-                    f"{SCRIPT_LINT_MAX_SOURCE_CHARS}-character limit; split it into "
-                    "smaller scripts"
+                    f"源码长 {len(source)} 字符，超过 "
+                    f"{SCRIPT_LINT_MAX_SOURCE_CHARS} 字符上限；请拆成更小的脚本"
                 ),
             )
         )
@@ -150,7 +149,7 @@ def lint_script(source: str, display_path: str) -> ScriptValidationResult:
                 rule_id="syntax",
                 severity="error",
                 line=e.lineno or 1,
-                message=e.msg or "invalid syntax",
+                message=e.msg or "语法无效",
             )
         )
         return _build_result(findings)
@@ -165,7 +164,7 @@ def lint_script(source: str, display_path: str) -> ScriptValidationResult:
                 rule_id="syntax",
                 severity="error",
                 line=1,
-                message="source contains bytes the parser cannot process",
+                message="源码含有解析器无法处理的字节",
             )
         )
         return _build_result(findings)
@@ -176,7 +175,7 @@ def lint_script(source: str, display_path: str) -> ScriptValidationResult:
                 rule_id="syntax",
                 severity="error",
                 line=1,
-                message="source is too deeply nested to parse",
+                message="源码嵌套过深，无法解析",
             )
         )
         return _build_result(findings)
@@ -194,7 +193,7 @@ def lint_script(source: str, display_path: str) -> ScriptValidationResult:
                 rule_id="syntax",
                 severity="error",
                 line=1,
-                message="source is too complex to parse",
+                message="源码过于复杂，无法解析",
             )
         )
         return _build_result(findings)
@@ -250,8 +249,8 @@ def _walk_tree(tree: ast.AST, findings: List[LintFinding]) -> None:
                         severity="warning",
                         line=node.lineno,
                         message=(
-                            "dynamic import with a non-literal target cannot be "
-                            "verified against the MUSELOOP-internal import prohibition"
+                            "动态导入的目标不是字面量，无法校验"
+                            "是否违反 MUSELOOP 内部模块导入禁令"
                         ),
                     )
                 )
@@ -271,9 +270,9 @@ def _walk_tree(tree: ast.AST, findings: List[LintFinding]) -> None:
                             severity="warning",
                             line=node.lineno,
                             message=(
-                                "step() passes ** keyword unpacking, so a recovery= "
-                                "inside it cannot be verified statically; declare "
-                                "recovery= explicitly to have it checked here"
+                                "step() 传了 ** 关键字解包，其中的 recovery= "
+                                "无法静态校验；请显式声明 recovery= "
+                                "以便在此检查"
                             ),
                         )
                     )
@@ -284,8 +283,8 @@ def _walk_tree(tree: ast.AST, findings: List[LintFinding]) -> None:
                             severity="error",
                             line=node.lineno,
                             message=(
-                                "step() declares no recovery policy — pass an explicit "
-                                "recovery= keyword (see the authoring guide)"
+                                "step() 未声明恢复策略——请显式传入 recovery= "
+                                "关键字（见编写指南）"
                             ),
                         )
                     )
@@ -313,11 +312,10 @@ def _walk_tree(tree: ast.AST, findings: List[LintFinding]) -> None:
                         severity="warning",
                         line=node.lineno,
                         message=(
-                            "recovery= on run_step() reaches the server and the replay gate "
-                            "honours it, and the route rejects an unknown value with 422 — but "
-                            "run_step runs no client-side check, so a typo fails this step "
-                            "mid-run instead of before the first HTTP call; declare the policy "
-                            "on step() instead"
+                            "run_step() 上的 recovery= 会送达服务器，重放门会遵循它，"
+                            "路由也会以 422 拒绝未知值——但 run_step 不做客户端预检，"
+                            "拼写错误会在运行中途弄失败该步骤，而不是在首次 HTTP 调用前；"
+                            "请改在 step() 上声明策略"
                         ),
                     )
                 )
@@ -493,8 +491,8 @@ def _check_literal_step_id(node: ast.Call, findings: List[LintFinding]) -> None:
                         severity="error",
                         line=node.lineno,
                         message=(
-                            "step_id literal is invalid "
-                            "(must be a 1-64 char [A-Za-z0-9_-] identifier)"
+                            "step_id 字面量无效"
+                            "（须为 1-64 个 [A-Za-z0-9_-] 字符的标识符）"
                         ),
                     )
                 )
@@ -516,8 +514,8 @@ def _check_literal_step_id(node: ast.Call, findings: List[LintFinding]) -> None:
                         severity="error",
                         line=node.lineno,
                         message=(
-                            "step_id f-string text is invalid for every value it can "
-                            "format to (must be a 1-64 char [A-Za-z0-9_-] identifier)"
+                            "step_id f-string 的文本无论格式化成什么值都无效"
+                            "（须为 1-64 个 [A-Za-z0-9_-] 字符的标识符）"
                         ),
                     )
                 )
@@ -534,8 +532,8 @@ def _check_module(dotted: str, lineno: int, findings: List[LintFinding]) -> None
                 severity="error",
                 line=lineno,
                 message=(
-                    f"import of MUSELOOP internal module '{dotted}' is not allowed — "
-                    "scripts reach MUSELOOP over HTTP only (see the authoring guide)"
+                    f"不允许导入 MUSELOOP 内部模块 '{dotted}'——"
+                    "脚本只能通过 HTTP 访问 MUSELOOP（见编写指南）"
                 ),
             )
         )
@@ -546,9 +544,9 @@ def _check_module(dotted: str, lineno: int, findings: List[LintFinding]) -> None
                 severity="warning",
                 line=lineno,
                 message=(
-                    f"importing '{first}' may make resumed behavior unpredictable; "
-                    "resume re-executes the frozen script, so repeated calls may "
-                    "differ (see the determinism obligation in the authoring guide)"
+                    f"导入 '{first}' 可能使恢复后的行为不可预测；"
+                    "恢复会重新执行冻结的脚本，重复调用可能产生不同结果"
+                    "（见编写指南中的确定性义务）"
                 ),
             )
         )
@@ -561,6 +559,6 @@ def _build_result(findings: List[LintFinding]) -> ScriptValidationResult:
         "fail" if any(f.severity == "error" for f in findings) else "pass"
     )
     errors = [
-        f"line {f.line}: [{f.rule_id}] {f.message}" for f in findings if f.severity == "error"
+        f"第 {f.line} 行：[{f.rule_id}] {f.message}" for f in findings if f.severity == "error"
     ]
     return ScriptValidationResult(status=status, errors=errors, findings=findings)

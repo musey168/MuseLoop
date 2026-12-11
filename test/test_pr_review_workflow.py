@@ -693,8 +693,8 @@ TIMEOUT_MESSAGE = "step_timeout must be from 300 to 2700 seconds"
 @pytest.mark.parametrize(
     ("changes", "message"),
     [
-        ({"engine": "claude_code"}, "engine must be one of kiro_cli, copilot_cli"),
-        ({"reviewers": "both"}, "reviewers must be one of single, panel"),
+        ({"engine": "claude_code"}, "engine 必须是以下之一：kiro_cli, copilot_cli"),
+        ({"reviewers": "both"}, "reviewers 必须是以下之一：single, panel"),
         ({"model_a": "bad model!"}, "model_a is not a valid model name"),
         ({"model_a": "gpt-5\n"}, "model_a is not a valid model name"),
         ({"model_b": 5}, "model_b is not a valid model name"),
@@ -2973,7 +2973,7 @@ def test_main_writes_a_blocked_review(
 
     pr_review.main()
 
-    reason = "engine must be one of kiro_cli, copilot_cli"
+    reason = "engine 必须是以下之一：kiro_cli, copilot_cli"
     review = json.loads((workspace["evidence"] / "review.json").read_text(encoding="utf-8"))
     assert review == {"schema_version": 1, "publishable": False, "blocked_reason": reason}
     assert outputs == [{"publishable": False, "blocked_reason": reason}]

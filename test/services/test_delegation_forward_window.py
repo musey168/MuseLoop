@@ -414,7 +414,7 @@ class TestEdgesThatCanNeverBeArmed:
                 TerminalInputBlockedError(
                     "provider exited", reason=TerminalInputBlockedReason.PROVIDER_ERROR
                 ),
-                "the terminal refused input (provider_error)",
+                "终端拒绝接收输入 (provider_error)",
                 False,
             ),
         ],
@@ -435,7 +435,7 @@ class TestEdgesThatCanNeverBeArmed:
         assert notice.startswith("[MUSELOOP delivery failed] Your message")
         assert f"worker {W1} (profile developer)" in notice
         assert f"delivered: {reason}." in notice
-        assert "Check the worker's terminal before you send it again." in notice
+        assert "再次发送之前，请检查工作方的终端。" in notice
         assert re.search(rf"\b{lost_id}\b", notice), "names the failed message id"
         assert ("may have arrived" in notice) is uncertain
 

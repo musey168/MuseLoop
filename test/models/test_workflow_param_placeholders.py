@@ -146,7 +146,7 @@ class TestTheGrammarRule:
         errors = validate_only(text).errors
 
         assert _message() in errors
-        assert "step 's1': param 'limit' must be a string, not a number (quote the value)" in (
+        assert "step 's1': param 'limit' 必须是字符串, not a number (quote the value)" in (
             errors
         )
 

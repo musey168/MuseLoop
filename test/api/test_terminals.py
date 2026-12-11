@@ -1078,7 +1078,7 @@ class TestDeleteTerminalEndpoint:
     def test_delete_terminal_not_found(self, client):
         """DELETE /terminals/{terminal_id} returns 404 for missing terminal."""
         with patch("museloop.api.main.terminal_service") as mock_svc:
-            mock_svc.delete_terminal.side_effect = ValueError("Terminal not found")
+            mock_svc.delete_terminal.side_effect = ValueError("终端不存在")
 
             response = client.delete("/terminals/deadbeef")
 
@@ -1214,7 +1214,7 @@ class TestCreateInboxMessageEndpoint:
     def test_create_inbox_message_not_found(self, client):
         """POST returns 404 when terminal not found."""
         with patch("museloop.api.main.create_inbox_message") as mock_create:
-            mock_create.side_effect = ValueError("Terminal not found")
+            mock_create.side_effect = ValueError("终端不存在")
 
             response = client.post(
                 "/terminals/deadbeef/inbox/messages",
@@ -1392,7 +1392,7 @@ class TestWebSocketLocalhostRestriction:
         ws.close.assert_awaited_once()
         kwargs = ws.close.call_args.kwargs
         assert kwargs.get("code") == 4003
-        assert "Invalid tmux target name" in kwargs.get("reason", "")
+        assert "tmux 目标名称无效" in kwargs.get("reason", "")
 
     @pytest.mark.asyncio
     async def test_websocket_rejects_cross_site_origin(self):
@@ -1870,7 +1870,7 @@ class TestWebSocketSubprocessTerm:
         ):
             await main_module.terminal_ws(ws, "abcd1234")
 
-        ws.close.assert_awaited_once_with(code=4004, reason="Failed to attach terminal")
+        ws.close.assert_awaited_once_with(code=4004, reason="无法连接终端")
         mock_openpty.assert_not_called()
 
 

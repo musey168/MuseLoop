@@ -82,7 +82,7 @@ def test_rule_8_accepts_exactly_what_it_did(create_store, providers):
     with pytest.raises(service.EphemeralPolicyError) as err:
         service.validate_block(settings)
     assert err.value.rule == "policy_config_error:allowed_providers"
-    assert err.value.detail == "ephemeral.allowed_providers must contain supported providers"
+    assert err.value.detail == "ephemeral.allowed_providers 必须包含受支持的提供方"
     # Through create too: an unhashable entry is a policy refusal, not a 500.
     with pytest.raises(service.EphemeralPolicyError) as err:
         create(create_store)
@@ -246,7 +246,7 @@ def test_claim_collects_a_name_whose_atom_the_provider_dropped(pending_name, mon
         env[0].claim_ephemeral_agent(name, {}, CALLER)
     assert err.value.rule == "policy_changed_since_create:tool_unsupported_on_provider:web_fetch"
     assert err.value.detail == (
-        "(codex does not support web_fetch in ephemeral agents); re-create the ephemeral agent"
+        "(codex does not support web_fetch in ephemeral agents）；请重新创建该临时智能体"
     )
     row = database.get_ephemeral_agent(name)
     assert row["state"] == "gc" and row["gc_reason"] == "policy_changed"
@@ -260,7 +260,7 @@ def test_claim_collects_a_name_whose_provider_was_dropped(pending_name, monkeypa
     with pytest.raises(env[0].EphemeralPolicyError) as err:
         env[0].claim_ephemeral_agent(name, {}, CALLER)
     assert err.value.rule == "policy_changed_since_create:provider_unsupported"
-    assert err.value.detail == "(codex); re-create the ephemeral agent"
+    assert err.value.detail == "(codex）；请重新创建该临时智能体"
     assert database.get_ephemeral_agent(name)["state"] == "gc"
 
 

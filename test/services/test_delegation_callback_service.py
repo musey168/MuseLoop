@@ -47,7 +47,7 @@ class TestMessages:
     def test_auto_forward_header(self):
         text = svc.build_auto_forward_message("w1", "developer", EdgeReason.NO_CALLBACK, "result")
         assert text.startswith("[MUSELOOP auto-forward] Worker w1 (profile developer)")
-        assert "Reason: did not call send_message" in text
+        assert "Reason: 没有调用 send_message" in text
         assert "may be partial" in text
         assert 'send_message(receiver_id="w1"' in text
         assert 'delete_terminal("w1")' in text
@@ -56,7 +56,7 @@ class TestMessages:
     def test_worker_ended_message(self):
         text = svc.build_worker_ended_message("w1", "developer", "was deleted", None)
         assert text.startswith("[MUSELOOP worker ended] Worker w1 (profile developer) was deleted")
-        assert "(last response could not be read)" in text
+        assert "（无法读取最后一次响应）" in text
         assert "may still be running" not in text
         assert "delete_terminal" not in text
 
@@ -280,7 +280,7 @@ class TestEvaluateCompletion:
         _armed("sup", "w1")
         env["ts"].get_output.side_effect = RuntimeError("pane gone")
         assert svc.evaluate_completion("w1") == 1
-        assert "(last response could not be read)" in env["sent"][0][2]
+        assert "（无法读取最后一次响应）" in env["sent"][0][2]
 
 
 class TestWorkerEnded:
@@ -1554,7 +1554,7 @@ class TestNoticeForAGoneReceiver:
         svc.handle_messages_failed(S, [_msg(id=7)], "lost", uncertain=True)
 
         (notice,) = _failure_notices(W)
-        assert "Check the receiver's terminal before you send it again." in notice.message
+        assert "重新发送之前，请先检查接收方的终端。" in notice.message
         assert "no longer exists" not in notice.message
 
     def test_a_delivery_to_a_receiver_deleted_after_queueing_tells_the_sender(self, live):

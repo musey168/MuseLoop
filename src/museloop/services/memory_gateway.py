@@ -41,7 +41,7 @@ def _timeout() -> float:
 def _post(path: str, body: dict[str, Any]) -> dict[str, Any]:
     base_url = remote_memory_url()
     if not base_url:
-        raise RuntimeError("MUSELOOP_MEMORY_API_URL is not configured")
+        raise RuntimeError("未配置 MUSELOOP_MEMORY_API_URL")
     response = requests.post(
         f"{base_url}{path}",
         json=body,

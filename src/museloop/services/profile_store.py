@@ -75,13 +75,13 @@ def store_path(name: str) -> Path:
     # Inline guard: see _PROFILE_NAME_RE. Must stay in the same function as the
     # path join below for CodeQL to treat it as a sanitiser.
     if not _PROFILE_NAME_RE.fullmatch(name):
-        raise InvalidProfileNameError(f"Profile name '{name}' must match [A-Za-z0-9_-]{{1,64}}.")
+        raise InvalidProfileNameError(f"配置档名 '{name}' 必须匹配 [A-Za-z0-9_-]{{1,64}}。")
     root = LOCAL_AGENT_STORE_DIR.resolve()
     candidate = (LOCAL_AGENT_STORE_DIR / f"{name}.md").resolve()
     # Defence in depth: the regex already rules out separators, but a symlinked
     # store root could still resolve outside itself.
     if not candidate.is_relative_to(root):
-        raise InvalidProfileNameError(f"Profile name '{name}' escapes the local store.")
+        raise InvalidProfileNameError(f"配置档名 '{name}' 逃出了本地存储。")
     return candidate
 
 
@@ -118,15 +118,15 @@ def write_profile(name: str, content: str, *, overwrite: bool = False) -> Path:
         ProfileExistsError: If the profile exists and ``overwrite`` is False.
     """
     if agent_profiles.routes_to_ephemeral_store(name):
-        raise FileNotFoundError(f"Reserved ephemeral profile name: {name}")
+        raise FileNotFoundError(f"保留的临时配置档名：{name}")
 
     # Inline guard: see _PROFILE_NAME_RE.
     if not _PROFILE_NAME_RE.fullmatch(name):
-        raise InvalidProfileNameError(f"Profile name '{name}' must match [A-Za-z0-9_-]{{1,64}}.")
+        raise InvalidProfileNameError(f"配置档名 '{name}' 必须匹配 [A-Za-z0-9_-]{{1,64}}。")
     root = LOCAL_AGENT_STORE_DIR.resolve()
     target = (LOCAL_AGENT_STORE_DIR / f"{name}.md").resolve()
     if not target.is_relative_to(root):
-        raise InvalidProfileNameError(f"Profile name '{name}' escapes the local store.")
+        raise InvalidProfileNameError(f"配置档名 '{name}' 逃出了本地存储。")
 
     # locked_atomic_write, not locked_atomic_rewrite: a profile write is a full
     # replace, so there is nothing to read. The RMW helper would decode the
@@ -140,8 +140,8 @@ def write_profile(name: str, content: str, *, overwrite: bool = False) -> Path:
         locked_atomic_write(target, content, overwrite=overwrite)
     except FileExistsError as exc:
         raise ProfileExistsError(
-            f"Profile '{name}' already exists in the local store. "
-            f"Pass overwrite=True to replace it."
+            f"配置档 '{name}' 已存在于本地存储。"
+            f"传 overwrite=True 可替换它。"
         ) from exc
     return target
 
@@ -178,23 +178,23 @@ def replace_profile(name: str, content: str) -> Path:
         ProfileNotFoundError: If the profile is not in the local store.
     """
     if agent_profiles.routes_to_ephemeral_store(name):
-        raise FileNotFoundError(f"Reserved ephemeral profile name: {name}")
+        raise FileNotFoundError(f"保留的临时配置档名：{name}")
 
     # Inline guard: see _PROFILE_NAME_RE.
     if not _PROFILE_NAME_RE.fullmatch(name):
-        raise InvalidProfileNameError(f"Profile name '{name}' must match [A-Za-z0-9_-]{{1,64}}.")
+        raise InvalidProfileNameError(f"配置档名 '{name}' 必须匹配 [A-Za-z0-9_-]{{1,64}}。")
     root = LOCAL_AGENT_STORE_DIR.resolve()
     target = (LOCAL_AGENT_STORE_DIR / f"{name}.md").resolve()
     if not target.is_relative_to(root):
-        raise InvalidProfileNameError(f"Profile name '{name}' escapes the local store.")
+        raise InvalidProfileNameError(f"配置档名 '{name}' 逃出了本地存储。")
 
     try:
         locked_atomic_write(target, content, overwrite=True, must_exist=True)
     except FileNotFoundError as exc:
         raise ProfileNotFoundError(
-            f"Profile '{name}' is not in the local store, so there is nothing to "
-            f"replace. Built-in and provider-managed profiles are not writable; "
-            f"copy one into the local store first."
+            f"配置档 '{name}' 不在本地存储中，没有可替换的"
+            f"对象。内置配置档和由提供方管理的配置档不可写；"
+            f"请先把其中一个复制到本地存储。"
         ) from exc
     return target
 
@@ -219,13 +219,13 @@ def delete_profile(name: str) -> None:
     """
     # Inline guard: see _PROFILE_NAME_RE.
     if not _PROFILE_NAME_RE.fullmatch(name):
-        raise InvalidProfileNameError(f"Profile name '{name}' must match [A-Za-z0-9_-]{{1,64}}.")
+        raise InvalidProfileNameError(f"配置档名 '{name}' 必须匹配 [A-Za-z0-9_-]{{1,64}}。")
     root = LOCAL_AGENT_STORE_DIR.resolve()
     target = (LOCAL_AGENT_STORE_DIR / f"{name}.md").resolve()
     if not target.is_relative_to(root):
-        raise InvalidProfileNameError(f"Profile name '{name}' escapes the local store.")
+        raise InvalidProfileNameError(f"配置档名 '{name}' 逃出了本地存储。")
 
     try:
         locked_atomic_delete(target)
     except FileNotFoundError as exc:
-        raise ProfileNotFoundError(f"Profile '{name}' not found in the local store.") from exc
+        raise ProfileNotFoundError(f"本地存储中未找到配置档 '{name}'。") from exc

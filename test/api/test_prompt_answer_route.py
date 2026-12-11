@@ -50,7 +50,7 @@ def test_stale_prompt_binding_refuses_new_prompt_with_same_generation(client):
             json={"answer": "o", "status_generation": 7, **binding},
         )
         assert response.status_code == 409
-        assert response.json()["detail"] == "The visible prompt has changed"
+        assert response.json()["detail"] == "可见的提示内容已变化"
         service.send_special_key.assert_not_called()
         service.dispatch_input.assert_not_called()
 
@@ -128,7 +128,7 @@ def test_prompt_binding_refuses_same_text_replayed_or_server_restart(client):
                 json={"key": "Enter", "status_generation": 7, **binding, **changed},
             )
             assert response.status_code == 409
-            assert response.json()["detail"] == "The visible prompt has changed"
+            assert response.json()["detail"] == "可见的提示内容已变化"
         service.send_special_key.assert_not_called()
         terminal["output_generation"] = 11
         response = bound_post(
@@ -161,7 +161,7 @@ def test_server_run_id_refuses_unchanged_output_and_generation(client):
             },
         )
         assert response.status_code == 409
-        assert response.json()["detail"] == "The visible prompt has changed"
+        assert response.json()["detail"] == "可见的提示内容已变化"
         service.send_special_key.assert_not_called()
 
 
@@ -191,7 +191,7 @@ def test_missing_or_partial_binding_refused_before_send(client, binding):
             },
         )
         assert response.status_code == 409
-        assert response.json()["detail"] == "The visible prompt has changed"
+        assert response.json()["detail"] == "可见的提示内容已变化"
         service.dispatch_input.assert_not_called()
         service.send_special_key.assert_not_called()
 

@@ -69,7 +69,7 @@ def test_status_has_no_warn_inject_warning_and_keeps_redaction_counters(tmp_path
     # Since #644 warn + inject is not warned about: every model-bound read is
     # redacted at the chokepoint, so the pairing has no exposure of its own.
     assert result.warnings == (
-        "agent-scoped mapping 'Mapped' is recall-only and is not injected in this release",
+        "agent-scoped mapping 'Mapped' is recall-only and 本版本不做注入",
     )
     assert dict(result.recall_counters) == {
         "injection_redaction.memories_redacted": 2,

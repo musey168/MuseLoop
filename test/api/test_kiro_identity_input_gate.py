@@ -273,7 +273,7 @@ class TestTheWebAttachIsOutputOnlyUntilVerified:
             ws = await _attach([])
 
         ws.accept.assert_not_called()
-        ws.close.assert_awaited_once_with(code=4409, reason="Terminal runtime was reclaimed")
+        ws.close.assert_awaited_once_with(code=4409, reason="终端运行时已被回收")
         state.backend.prepare_web_attach.assert_not_called()
         assert state.opened == 0
 

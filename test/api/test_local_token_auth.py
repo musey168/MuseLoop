@@ -122,7 +122,7 @@ def test_prm_endpoint_is_404_in_local_token_mode(client, local_token_mode):
     rather than claiming auth is off, because it is not."""
     resp = client.get("/.well-known/oauth-protected-resource")
     assert resp.status_code == 404
-    assert resp.json() == {"detail": "no OAuth authorization server configured"}
+    assert resp.json() == {"detail": "未配置 OAuth 授权服务器"}
 
 
 def test_prm_endpoint_default_off_response_is_unchanged(client):

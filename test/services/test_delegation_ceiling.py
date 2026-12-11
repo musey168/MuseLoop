@@ -264,7 +264,7 @@ async def test_double_null_legacy_caller_refuses_without_reading_the_profile(lau
     _seed("0000dead", "reviewer", None, None)
     PROFILES["reviewer"] = AgentProfile(name="reviewer", description="edited", allowedTools=["*"])
     try:
-        with pytest.raises(DelegationCeilingError, match="could not be resolved"):
+        with pytest.raises(DelegationCeilingError, match="无法解析"):
             await launch("developer", caller_id="0000dead")
     finally:
         PROFILES["reviewer"] = AgentProfile(name="reviewer", description="r", role="reviewer")
