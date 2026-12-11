@@ -120,23 +120,56 @@ func (l *Loop) Tick(ctx context.Context) {
 	}
 }
 
-// dispatch 是派工阶段：按工单号顺序遍历候选票（#85 筛选），逐张过四层准入，能派就认领并起 goroutine，
-// 直到全局空槽用完或没有可派候选。一个项目的槽位用满只跳过该项目自己的票，不挡其他项目（隔离）。
-// 超限的票不硬上：本跳跳过，下一跳重新评估。返回本跳派工张数。
+// dispatch 是派工阶段：先查全局成本刹车，再按工单号顺序遍历候选票（#85 筛选），
+// 逐张过项目/单票成本闸与四层并发准入，能派就认领并起 goroutine，直到全局空槽用完或无票可派。
+// 一个项目刹车或槽位用满只跳过该项目自己的票，不挡其他项目（隔离）。超限的票本跳跳过、
+// 下一跳重新评估；单票超预算的票直接标失败（停止其新回合并留原因）。返回本跳派工张数。
 func (l *Loop) dispatch(ctx context.Context) int {
-	projectMax := l.projectLimits(ctx)
+	projects, err := l.cfg.Store.ListActiveProjects(ctx)
+	if err != nil {
+		log.Printf("主循环读取在册项目失败（本跳按无项目上限/预算处理）：%v", err)
+		projects = nil
+	}
+	projByID := make(map[string]store.Project, len(projects))
+	projectMax := make(map[string]int, len(projects))
+	for _, p := range projects {
+		projByID[p.ID] = p
+		projectMax[p.ID] = p.MaxConcurrent
+	}
+
+	// 全局成本刹车：超了本跳整体不派工。
+	if l.cfg.Brake != nil {
+		g, err := l.cfg.Brake.GlobalState(ctx)
+		if err != nil {
+			log.Printf("全局成本刹车评估失败，按放行处理（fail-open）：%v", err)
+		} else {
+			if g.Warning != "" {
+				log.Printf("成本警告：%s", g.Warning)
+			}
+			if g.Braked {
+				log.Printf("全局成本刹车已触发：%s（本跳不派工）", g.Reason)
+				return 0
+			}
+		}
+	}
+
 	issues, err := Candidates(ctx, l.cfg.Store, l.cfg.Filter, store.IssueFilter{Source: fileSource})
 	if err != nil {
 		log.Printf("主循环列出候选票失败：%v", err)
 		return 0
 	}
 	n := 0
+	projectState := map[string]BrakeState{}
 	for _, iss := range issues {
 		if l.limiter.GlobalFree() <= 0 {
 			break
 		}
+		pid := projectKey(iss)
+		if !l.admitBudget(ctx, iss, projByID[pid], projectState) {
+			continue
+		}
 		cand := slotOf(iss)
-		if ok, reason := l.limiter.Admit(cand, projectMax[projectKey(iss)]); !ok {
+		if ok, reason := l.limiter.Admit(cand, projectMax[pid]); !ok {
 			log.Printf("工单 %s 本跳不派：%s（下一跳再试）", iss.ID, reason)
 			continue
 		}
@@ -150,18 +183,66 @@ func (l *Loop) dispatch(ctx context.Context) int {
 	return n
 }
 
-// projectLimits 读取在册项目的并发上限（每跳一次，项目上限变更下一跳生效）；读失败按无项目上限处理。
-func (l *Loop) projectLimits(ctx context.Context) map[string]int {
-	projects, err := l.cfg.Store.ListActiveProjects(ctx)
+// admitBudget 是派工前的成本闸：项目刹车则本跳跳过该票；单票超预算则把票标失败并留原因。
+// 返回 false 表示这张票本跳不派。未接刹车（Brake==nil）时一律放行。
+func (l *Loop) admitBudget(ctx context.Context, iss store.Issue, proj store.Project, cache map[string]BrakeState) bool {
+	if l.cfg.Brake == nil {
+		return true
+	}
+	pid := projectKey(iss)
+	ps, ok := cache[pid]
+	if !ok {
+		ps = l.evalProjectBrake(ctx, proj)
+		cache[pid] = ps
+	}
+	if ps.Braked {
+		log.Printf("工单 %s 本跳不派：%s（本项目已刹车，下一跳再试）", iss.ID, ps.Reason)
+		return false
+	}
+	warn := proj.Budget.WarnPercent
+	limits, err := IssueLimitsFromExtra(iss.Extra)
 	if err != nil {
-		log.Printf("主循环读取项目并发上限失败（本跳按无项目上限处理）：%v", err)
-		return nil
+		l.markBrakeFailed(ctx, iss.ID, "单票预算配置有误："+err.Error())
+		return false
 	}
-	limits := make(map[string]int, len(projects))
-	for _, p := range projects {
-		limits[p.ID] = p.MaxConcurrent
+	is, err := l.cfg.Brake.IssueState(ctx, iss.ID, limits, warn)
+	if err != nil {
+		log.Printf("工单 %s 单票成本刹车评估失败，按放行处理（fail-open）：%v", iss.ID, err)
+		return true
 	}
-	return limits
+	if is.Warning != "" {
+		log.Printf("成本警告：%s", is.Warning)
+	}
+	if is.Braked {
+		l.markBrakeFailed(ctx, iss.ID, is.Reason)
+		return false
+	}
+	return true
+}
+
+// evalProjectBrake 判定某项目是否刹车；未归项目（id 空）或评估失败按放行处理（fail-open）。
+func (l *Loop) evalProjectBrake(ctx context.Context, p store.Project) BrakeState {
+	if p.ID == "" {
+		return BrakeState{}
+	}
+	st, err := l.cfg.Brake.ProjectState(ctx, p)
+	if err != nil {
+		log.Printf("项目 %s 成本刹车评估失败，按放行处理（fail-open）：%v", p.ID, err)
+		return BrakeState{}
+	}
+	if st.Warning != "" {
+		log.Printf("成本警告：%s", st.Warning)
+	}
+	return st
+}
+
+// markBrakeFailed 把被单票刹车拦下的票标失败并留原因（MarkFailed 会写一条 failed 运行事件，原因可查）。
+func (l *Loop) markBrakeFailed(ctx context.Context, issueID, reason string) {
+	if err := l.cfg.Store.MarkFailed(ctx, issueID, reason); err != nil {
+		log.Printf("工单 %s 因成本刹车标失败时出错：%v（原因：%s）", issueID, err, reason)
+		return
+	}
+	log.Printf("工单 %s 已刹车并标失败：%s", issueID, reason)
 }
 
 // slotOf 从工单取出占位元数据：项目（未归项目为空串）、本机主机、准入时状态（分桶键）。

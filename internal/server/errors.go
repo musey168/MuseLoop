@@ -12,12 +12,13 @@ import (
 type Category int
 
 const (
-	CatBadRequest    Category = iota // 400 参数错
-	CatNotFound                      // 404 不存在
-	CatConflict                      // 409 状态冲突
-	CatUnprocessable                 // 422 校验错
-	CatUnavailable                   // 503 引擎不可用
-	CatInternal                      // 500 服务器内部错
+	CatBadRequest      Category = iota // 400 参数错
+	CatNotFound                        // 404 不存在
+	CatConflict                        // 409 状态冲突
+	CatUnprocessable                   // 422 校验错
+	CatTooManyRequests                 // 429 触发刹车（超并发/超成本）
+	CatUnavailable                     // 503 引擎不可用
+	CatInternal                        // 500 服务器内部错
 )
 
 // status 把错误类别映射为 HTTP 状态码。
@@ -31,6 +32,8 @@ func (c Category) status() int {
 		return http.StatusConflict
 	case CatUnprocessable:
 		return http.StatusUnprocessableEntity
+	case CatTooManyRequests:
+		return http.StatusTooManyRequests
 	case CatUnavailable:
 		return http.StatusServiceUnavailable
 	default:

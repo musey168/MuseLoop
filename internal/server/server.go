@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/musey168/museloop/internal/scheduler"
 	"github.com/musey168/museloop/internal/store"
 )
 
@@ -21,9 +22,10 @@ const ListenAddr = "127.0.0.1:7878"
 // Engine 持有引擎的运行时状态，供健康探针读取。
 type Engine struct {
 	version string
-	st      *store.Store     // 工单查询用；nil 时相关接口返回 503
-	disp    Dispatcher       // 手动派工能力；nil 时派工接口返回 503
-	cleaner WorkspaceCleaner // 工作区清理能力；nil 时清理接口返回 503
+	st      *store.Store         // 工单查询用；nil 时相关接口返回 503
+	disp    Dispatcher           // 手动派工能力；nil 时派工接口返回 503
+	cleaner WorkspaceCleaner     // 工作区清理能力；nil 时清理接口返回 503
+	brake   *scheduler.CostBrake // 成本刹车判定；nil 时项目列表不带刹车状态
 
 	mu       sync.Mutex
 	status   string
@@ -42,6 +44,11 @@ func NewEngine(version string) *Engine {
 // SetStore 注入状态库，供工单列表与详情查询使用。
 func (e *Engine) SetStore(st *store.Store) {
 	e.st = st
+}
+
+// SetCostBrake 注入成本刹车判定器，供项目列表展示「已刹车」与 /api/v1/costs/brake 使用。
+func (e *Engine) SetCostBrake(b *scheduler.CostBrake) {
+	e.brake = b
 }
 
 // Tick 记录一次心跳（主循环每跳调用一次），顺带扫描并回收过期租约。
@@ -95,6 +102,7 @@ func (e *Engine) Handler() http.Handler {
 	mux.HandleFunc("/api/v1/runs/", e.handleRunRoute)
 	mux.HandleFunc("/api/v1/projects", e.handleProjectList)
 	mux.HandleFunc("/api/v1/projects/", e.handleProjectRoute)
+	mux.HandleFunc("/api/v1/costs/brake", e.handleCostBrake)
 	mux.HandleFunc("/api/v1/workspaces", e.handleWorkspaceList)
 	mux.HandleFunc("/api/v1/workspaces/clean", e.handleWorkspaceClean)
 	// 兜底：未命中的路径统一走 404 错误体，而不是 Go 默认的纯文本。
