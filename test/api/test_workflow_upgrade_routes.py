@@ -447,7 +447,7 @@ def test_a_run_of_a_stored_format_1_file_is_409_naming_the_upgrade(client, spec_
     assert resp.status_code == 409, resp.text
     detail = resp.json()["detail"]
     assert "uses YAML format 1" in detail
-    assert f"this MUSELOOP runs format {WORKFLOW_FORMAT_VERSION}" in detail
+    assert f"this museloop runs format {WORKFLOW_FORMAT_VERSION}" in detail
     assert "museloop workflow upgrade old" in detail
     assert "Upgrade button" in detail
     assert path.read_text() == source, "a refused run never rewrites the spec"
