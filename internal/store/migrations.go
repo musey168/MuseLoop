@@ -13,7 +13,11 @@ type migration struct {
 //go:embed sql/001_initial.sql
 var migration001SQL string
 
+//go:embed sql/002_issues.sql
+var migration002SQL string
+
 // migrations 必须按 version 严格升序。
 var migrations = []migration{
 	{version: 1, description: "初始建表：settings 键值表", sql: migration001SQL},
+	{version: 2, description: "统一工单表 + 全文检索虚表", sql: migration002SQL},
 }
