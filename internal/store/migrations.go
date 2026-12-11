@@ -1,0 +1,19 @@
+package store
+
+import _ "embed" // 启用 //go:embed 加载 .sql 迁移
+
+// migration 是一条按 version 升序、启动幂等执行的 schema 迁移。
+// SQL 可含多条分号分隔语句。
+type migration struct {
+	version     int
+	description string
+	sql         string
+}
+
+//go:embed sql/001_initial.sql
+var migration001SQL string
+
+// migrations 必须按 version 严格升序。
+var migrations = []migration{
+	{version: 1, description: "初始建表：settings 键值表", sql: migration001SQL},
+}
