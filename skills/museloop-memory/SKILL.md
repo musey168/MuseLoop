@@ -1,19 +1,19 @@
 ---
 name: museloop-memory
-description: Store, recall, and forget durable facts with MUSELOOP memory — user preferences,
+description: Store, recall, and forget durable facts with museloop memory — user preferences,
   project conventions, decisions, and corrections that should persist across sessions and
   agents. Use proactively to check memory before asking the user, and to save anything
   worth remembering. Distinct from any provider-native memory.
 ---
 
-# MUSELOOP Memory
+# museloop Memory
 
-MUSELOOP gives every agent a shared, persistent memory. A fact you store in one session is
+museloop gives every agent a shared, persistent memory. A fact you store in one session is
 available to a brand-new agent in a later session — even on a different provider. Use it so
 the user never has to repeat themselves.
 
-These are MUSELOOP's cross-provider memory tools (`memory_store`, `memory_recall`,
-`memory_related`, `memory_forget`), exposed by the MUSELOOP MCP server.
+These are museloop's cross-provider memory tools (`memory_store`, `memory_recall`,
+`memory_related`, `memory_forget`), exposed by the museloop MCP server.
 `memory_restore` is exposed only when `memory.supersede.auto` is on at server startup.
 They are **distinct from any provider-native memory** the CLI tool may have.
 
@@ -110,15 +110,15 @@ memory_forget(key="widgets-database", scope="project")
 Use this when a stored fact becomes outdated or was wrong. Prefer correcting (re-store with
 the same key) over leaving stale facts in memory.
 
-For native memory, forgetting removes the MUSELOOP-managed topic file. For vault-backed memory,
-it removes MUSELOOP's derived index entry and leaves the vault note in place for the operator to
+For native memory, forgetting removes the museloop-managed topic file. For vault-backed memory,
+it removes museloop's derived index entry and leaves the vault note in place for the operator to
 edit or delete in Obsidian. The `memory_forget` result's `action` is authoritative; its
-legacy `deleted` boolean means MUSELOOP completed the forget operation, not that the vault file
+legacy `deleted` boolean means museloop completed the forget operation, not that the vault file
 was removed. Inspect `path` when the action reports vault deindexing.
 
 ## Auto-injection (already happening)
 
-On launch, MUSELOOP prepends a `<museloop-memory>` block to this terminal's first message. The
+On launch, museloop prepends a `<museloop-memory>` block to this terminal's first message. The
 deterministic injection path selects memories in scope precedence order (`session`, then
 `project`, then `global`), with per-scope entry and character caps; it is not a relevance
 search. Use `memory_recall` for anything else you need to find.

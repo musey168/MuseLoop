@@ -1,17 +1,17 @@
 ---
 name: museloop-session-management
-description: Find available MUSELOOP agent profiles, and talk to the
-  conductor and worker terminals of a running MUSELOOP session, including unblocking a stuck
+description: Find available museloop agent profiles, and talk to the
+  conductor and worker terminals of a running museloop session, including unblocking a stuck
   worker. Use when choosing a profile to launch, messaging or unblocking workers, or
   diagnosing a stuck session. For preflight, launching, session commands, statuses,
   delegation and safety, run `museloop --skill` first.
 ---
 
-# MUSELOOP Session Management
+# museloop Session Management
 
-## Operating MUSELOOP
+## Operating museloop
 
-Run `museloop --skill` for the MUSELOOP operating guide: preflight, launch, session commands,
+Run `museloop --skill` for the museloop operating guide: preflight, launch, session commands,
 statuses, delegation, and safety. Run `museloop <group> --help` for exact syntax.
 
 Two rules apply to every launch from an agent:
@@ -31,7 +31,7 @@ the `museloop-session-liveness` skill.
 
 ## Discovering Available Profiles
 
-Profiles are MUSELOOP-level entities, installed with `museloop install` regardless of which CLI
+Profiles are museloop-level entities, installed with `museloop install` regardless of which CLI
 provider runs them. To find available profiles:
 
 | Source | Command |
@@ -41,7 +41,7 @@ provider runs them. To find available profiles:
 | Custom/local profile files only | `ls ~/.museloop/agent-store/` |
 | Profiles installed via `museloop install <name>` | `ls ~/.museloop/agent-context/` |
 | Profile installation and keyword discovery | see [Agent profile installation](https://github.com/musey168/museloop/blob/main/docs/agent-profile.md#installation) and [profile discovery](https://github.com/musey168/museloop/blob/main/docs/agent-profile.md#profile-discovery) |
-| Provider-native list (`kiro_cli` only) | `kiro-cli agent list`, useful because MUSELOOP mirrors profiles into `~/.kiro/agents/` |
+| Provider-native list (`kiro_cli` only) | `kiro-cli agent list`, useful because museloop mirrors profiles into `~/.kiro/agents/` |
 
 `museloop profile list` and the HTTP endpoint return the same list. Discovery scans the
 local store (`agent-store/`) first, then provider-specific directories (including

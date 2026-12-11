@@ -1,6 +1,6 @@
 # Adding a New `ui://museloop/<name>` View
 
-Step-by-step procedure for extending MUSELOOP's MCP Apps surface with a new view resource.
+Step-by-step procedure for extending museloop's MCP Apps surface with a new view resource.
 
 ## Prerequisites
 

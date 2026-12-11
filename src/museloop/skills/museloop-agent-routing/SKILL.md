@@ -1,13 +1,13 @@
 ---
 name: museloop-agent-routing
-description: Find and select the best installed MUSELOOP agent profile for a task before
+description: Find and select the best installed museloop agent profile for a task before
   delegating with assign or handoff. Use when a supervisor needs to route coding,
   documentation, infrastructure, review, research, or other specialist work and the
   user has not already chosen an agent profile. Also use when the user asks "which agent
   should do this" or "pick a profile for this task".
 ---
 
-# MUSELOOP Agent Routing
+# museloop Agent Routing
 
 Route each task to an installed profile whose advertised metadata matches the work.
 Discover profiles instead of guessing profile names.

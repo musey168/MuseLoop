@@ -1,15 +1,15 @@
 ---
 name: museloop-provider
-description: Create a new CLI agent provider for MUSELOOP. Use this skill whenever the user wants to add support for a new CLI-based AI agent (e.g., a new coding assistant CLI), integrate a new provider, or scaffold a provider implementation. Also use when the user asks about the provider architecture, what files to modify, or how providers work in MUSELOOP.
+description: Create a new CLI agent provider for museloop. Use this skill whenever the user wants to add support for a new CLI-based AI agent (e.g., a new coding assistant CLI), integrate a new provider, or scaffold a provider implementation. Also use when the user asks about the provider architecture, what files to modify, or how providers work in museloop.
 ---
 
-# MUSELOOP Provider Creator
+# museloop Provider Creator
 
-Guide for creating a new CLI agent provider for museloop. A "provider" is an adapter that lets MUSELOOP interact with a specific CLI-based AI agent through tmux.
+Guide for creating a new CLI agent provider for museloop. A "provider" is an adapter that lets museloop interact with a specific CLI-based AI agent through tmux.
 
 ## What You're Building
 
-A provider translates between MUSELOOP's unified interface and a specific CLI tool's terminal output. It needs to:
+A provider translates between museloop's unified interface and a specific CLI tool's terminal output. It needs to:
 
 1. **Launch** the CLI tool in a tmux window with the right flags
 2. **Detect status** by parsing terminal output (IDLE, PROCESSING, COMPLETED, ERROR, WAITING_USER_ANSWER)
@@ -103,15 +103,15 @@ PROVIDERS_REQUIRING_WORKSPACE_ACCESS = {
 
 Two separate questions, answered in two places. Read `docs/tool-restrictions.md` for full context.
 
-**How MUSELOOP delivers the policy** (one of three mechanisms):
+**How museloop delivers the policy** (one of three mechanisms):
 
-- **CLI flags** (e.g., Claude Code `--disallowedTools`, Copilot CLI `--deny-tool`, Grok `--allow`/`--deny`): add the provider to `TOOL_MAPPING` in `src/museloop/utils/tool_mapping.py` to translate MUSELOOP vocabulary to native tool names.
-- **Agent file** (e.g., Kiro CLI, OpenCode CLI): MUSELOOP writes `allowedTools` into the agent file at install time in its own vocabulary or the CLI's permission schema. No `TOOL_MAPPING` entry needed.
-- **System prompt** (e.g., Kimi CLI, Codex): MUSELOOP prepends restriction instructions to the system prompt. No `TOOL_MAPPING` entry needed.
+- **CLI flags** (e.g., Claude Code `--disallowedTools`, Copilot CLI `--deny-tool`, Grok `--allow`/`--deny`): add the provider to `TOOL_MAPPING` in `src/museloop/utils/tool_mapping.py` to translate museloop vocabulary to native tool names.
+- **Agent file** (e.g., Kiro CLI, OpenCode CLI): museloop writes `allowedTools` into the agent file at install time in its own vocabulary or the CLI's permission schema. No `TOOL_MAPPING` entry needed.
+- **System prompt** (e.g., Kimi CLI, Codex): museloop prepends restriction instructions to the system prompt. No `TOOL_MAPPING` entry needed.
 
 **Whether the CLI then enforces it** is a separate fact, recorded per provider in `src/museloop/utils/enforcement.py` (`native`, `prompt`, `none`) and shown to the operator on the launch gate. The mechanism does not decide it: OpenCode enforces its agent-file permission block (`native`, at install time), while Kiro is launched `--trust-all-tools` with `tools: ["*"]` and its `allowedTools` only suppresses approval prompts (`none`). Adding a provider means adding BOTH its delivery code and its `PROVIDER_ENFORCEMENT` row; `test/test_enforcement_tables.py` fails until the docs tables agree.
 
-Only add a `TOOL_MAPPING` entry if the CLI has its own native tool names that differ from MUSELOOP's vocabulary.
+Only add a `TOOL_MAPPING` entry if the CLI has its own native tool names that differ from museloop's vocabulary.
 
 ### Step 6: Handle startup prompts
 

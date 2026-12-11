@@ -1,6 +1,6 @@
 {
   "name": "museloop-skills",
-  "description": "MUSELOOP development skills — provider creation, plugin creation, dev workflow, and orchestration protocols",
+  "description": "museloop development skills — provider creation, plugin creation, dev workflow, and orchestration protocols",
   "version": "1.0.0",
   "author": {
     "name": "musey168"

@@ -1,20 +1,20 @@
 ---
 name: museloop-event-plugin
-description: Create a new MUSELOOP plugin. Use this skill whenever the user wants to add a plugin that reacts to MUSELOOP lifecycle or messaging events, scaffold a plugin package, understand plugin requirements, or integrate an external system (Discord, Slack, dashboards, logging, metrics) with MUSELOOP. Also use when the user asks what plugin events are available, how plugin discovery works, or how to install a plugin into a MUSELOOP environment.
+description: Create a new museloop plugin. Use this skill whenever the user wants to add a plugin that reacts to museloop lifecycle or messaging events, scaffold a plugin package, understand plugin requirements, or integrate an external system (Discord, Slack, dashboards, logging, metrics) with museloop. Also use when the user asks what plugin events are available, how plugin discovery works, or how to install a plugin into a museloop environment.
 ---
 
-# MUSELOOP Plugin Creator
+# museloop Plugin Creator
 
-Guide for creating a new MUSELOOP plugin. A "plugin" is a Python package installed alongside MUSELOOP that subscribes to MUSELOOP lifecycle and messaging events via typed async hooks.
+Guide for creating a new museloop plugin. A "plugin" is a Python package installed alongside museloop that subscribes to museloop lifecycle and messaging events via typed async hooks.
 
 ## What You're Building
 
-A MUSELOOP plugin is a standalone Python package that:
+A museloop plugin is a standalone Python package that:
 
 1. **Subclasses `MuseloopPlugin`** from `museloop.plugins`
 2. **Registers async hook methods** with `@hook("<event_type>")` decorators
 3. **Is discovered via the `museloop.plugins` Python entry-point group** at `museloop-server` startup
-4. **Runs fire-and-forget** — plugin exceptions are caught and logged as warnings, never propagated back into MUSELOOP
+4. **Runs fire-and-forget** — plugin exceptions are caught and logged as warnings, never propagated back into museloop
 
 Typical uses: forwarding inter-agent messages to chat apps, logging/observability, external dashboards, metrics export, alerting on session or terminal lifecycle.
 
@@ -25,7 +25,7 @@ Gather this information:
 - Which events do you need? See `references/hook-events.md` for the full catalog.
 - Does the plugin need persistent state across events? (HTTP client, DB connection, buffer) — if so, use `setup()` / `teardown()`.
 - How is it configured? v1 has no injected config API — read env vars in `setup()`, optionally via `python-dotenv`.
-- What are the failure semantics of your integration? Remember MUSELOOP swallows hook exceptions — you must decide whether to log, retry, or drop on your own.
+- What are the failure semantics of your integration? Remember museloop swallows hook exceptions — you must decide whether to log, retry, or drop on your own.
 
 ## Hard Requirements
 
@@ -71,7 +71,7 @@ A hook method must:
 
 Multiple hook methods on the same plugin may subscribe to the same event type — each is dispatched independently. Execution order across hooks is not guaranteed.
 
-Exceptions raised inside a hook are caught by the registry and logged as warnings. They do not affect MUSELOOP's primary operation and they do not stop other hooks for the same event from running.
+Exceptions raised inside a hook are caught by the registry and logged as warnings. They do not affect museloop's primary operation and they do not stop other hooks for the same event from running.
 
 ### 4. Entry-point registration
 
@@ -82,15 +82,15 @@ Declare the plugin class under the `museloop.plugins` entry-point group in `pypr
 my_plugin = "my_museloop_plugin.plugin:MyPlugin"
 ```
 
-- The key (`my_plugin`) is the plugin name used in MUSELOOP's startup log (`Loaded MUSELOOP plugin: my_plugin`). It has no other runtime effect.
+- The key (`my_plugin`) is the plugin name used in museloop's startup log (`Loaded museloop plugin: my_plugin`). It has no other runtime effect.
 - The value must resolve to a class that is a subclass of `MuseloopPlugin`. Entry points whose target is not a `MuseloopPlugin` subclass are skipped with a warning.
 - A single package may declare multiple entry points under `museloop.plugins` if it ships multiple plugin classes.
 
-No MUSELOOP-side configuration is required to enable a plugin — installation plus entry-point declaration is sufficient.
+No museloop-side configuration is required to enable a plugin — installation plus entry-point declaration is sufficient.
 
 ### 5. Build system
 
-- Use `hatchling` as the build backend to match MUSELOOP's toolchain.
+- Use `hatchling` as the build backend to match museloop's toolchain.
 - Target Python `>=3.11`.
 - Declare `museloop` as a runtime dependency so `MuseloopPlugin`, `hook`, and the event dataclasses are importable.
 - Declare any external libraries (e.g. `httpx`, `aiohttp`, `python-dotenv`) your plugin uses.
@@ -117,7 +117,7 @@ my_plugin = "my_museloop_plugin.plugin:MyPlugin"
 
 ### 6. Configuration
 
-MUSELOOP does not inject configuration into plugins in v1. Options:
+museloop does not inject configuration into plugins in v1. Options:
 
 - **Environment variables** — read inside `setup()` with `os.environ.get(...)`. Raise `RuntimeError` with a clear message if a required var is missing so the startup log points the user at the misconfiguration.
 - **`.env` files** — use `python-dotenv` (`load_dotenv(find_dotenv(usecwd=True))`) inside `setup()`. Process-level env vars override `.env` values, which is the expected precedence.
@@ -130,7 +130,7 @@ Ship an `env.template` alongside the plugin if it reads env vars, documenting ev
 - `setup()` is awaited exactly once, after the plugin class is instantiated at server startup.
 - `teardown()` is awaited exactly once at server shutdown, only for plugins whose `setup()` succeeded.
 - There is no hot reload — changes to an installed plugin require restarting `museloop-server`.
-- Event dispatch only happens *after* the underlying MUSELOOP operation succeeds (e.g. `post_create_terminal` fires after the terminal is persisted, not before).
+- Event dispatch only happens *after* the underlying museloop operation succeeds (e.g. `post_create_terminal` fires after the terminal is persisted, not before).
 - There are no `pre_*` hooks today — you cannot veto or mutate an operation from a plugin.
 
 ### 8. Dispatch semantics
@@ -177,15 +177,15 @@ Consult `references/hook-events.md` for the current event catalog, each event ty
 
 Add the `[project.entry-points."museloop.plugins"]` section to `pyproject.toml` per §4.
 
-### Step 5: Install into the MUSELOOP environment
+### Step 5: Install into the museloop environment
 
 The plugin must be importable by the same Python environment that runs `museloop-server`.
 
 ```bash
-# Editable install into the MUSELOOP dev virtual environment
+# Editable install into the museloop dev virtual environment
 uv pip install -e ./my-museloop-plugin
 
-# Or, if MUSELOOP was installed as a tool:
+# Or, if museloop was installed as a tool:
 uv tool install --reinstall museloop \
     --with-editable ./my-museloop-plugin
 ```
@@ -194,10 +194,10 @@ uv tool install --reinstall museloop \
 
 Restart `museloop-server` and check the startup log for one of:
 
-- `Loaded MUSELOOP plugin: my_plugin` — success.
+- `Loaded museloop plugin: my_plugin` — success.
 - `Failed to load plugin 'my_plugin'` — `setup()` raised; check the traceback logged alongside.
 - `Plugin entry point 'my_plugin' is not a MuseloopPlugin subclass, skipping` — the entry-point target is wrong.
-- `No MUSELOOP plugins registered (museloop.plugins entry point group is empty)` — the entry point is not declared, or the package was not installed into the same environment as MUSELOOP.
+- `No museloop plugins registered (museloop.plugins entry point group is empty)` — the entry point is not declared, or the package was not installed into the same environment as museloop.
 
 ### Step 7: Write unit tests
 
@@ -224,7 +224,7 @@ async def test_on_message_dispatches(monkeypatch):
     await plugin.teardown()
 ```
 
-For plugins that make HTTP calls, use `httpx.MockTransport` (see `examples/plugins/museloop-discord/tests/test_plugin.py`) rather than real network calls. Assert side-effects (requests sent, logs emitted) — do not assert MUSELOOP-side dispatch wiring, which is covered by MUSELOOP's own registry tests.
+For plugins that make HTTP calls, use `httpx.MockTransport` (see `examples/plugins/museloop-discord/tests/test_plugin.py`) rather than real network calls. Assert side-effects (requests sent, logs emitted) — do not assert museloop-side dispatch wiring, which is covered by museloop's own registry tests.
 
 ## Install & Verify
 
@@ -236,7 +236,7 @@ uv pip install -e ./my-museloop-plugin --force-reinstall --no-deps
 # Then restart museloop-server.
 ```
 
-Troubleshooting checklist if `Loaded MUSELOOP plugin:` does not appear:
+Troubleshooting checklist if `Loaded museloop plugin:` does not appear:
 
 - [ ] Is the package installed in the same venv that runs `museloop-server`? (`uv pip list | grep my-museloop-plugin`)
 - [ ] Does `pyproject.toml` contain `[project.entry-points."museloop.plugins"]`?
@@ -254,7 +254,7 @@ When your plugin is complete, verify:
 - [ ] `env.template` — if any env vars are read
 - [ ] `tests/test_plugin.py` — setup/teardown happy and failure paths; at least one test per hook method
 - [ ] `README.md` — install commands, config vars, troubleshooting
-- [ ] Plugin installs and shows `Loaded MUSELOOP plugin:` in `museloop-server` startup logs
+- [ ] Plugin installs and shows `Loaded museloop plugin:` in `museloop-server` startup logs
 
 ## References
 

@@ -7,10 +7,10 @@
     {"query": "migrate my OpenAI Apps SDK application to MCP Apps", "should_trigger": true},
     {"query": "turn my existing React dashboard into a hybrid MCP App that also works standalone", "should_trigger": true},
     {"query": "build a regular Express.js REST API with a React frontend", "should_trigger": false},
-    {"query": "create a MUSELOOP plugin that sends messages to Slack", "should_trigger": false},
-    {"query": "add a new provider for Kimi CLI to MUSELOOP", "should_trigger": false},
+    {"query": "create a museloop plugin that sends messages to Slack", "should_trigger": false},
+    {"query": "add a new provider for Kimi CLI to museloop", "should_trigger": false},
     {"query": "write a SKILL.md file for my testing conventions", "should_trigger": false},
-    {"query": "launch a MUSELOOP session with code_supervisor and two developer workers", "should_trigger": false}
+    {"query": "launch a museloop session with code_supervisor and two developer workers", "should_trigger": false}
   ],
   "evals": [
     {

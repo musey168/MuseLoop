@@ -1,6 +1,6 @@
-# MUSELOOP Plugin Template
+# museloop Plugin Template
 
-Copy-paste-ready skeleton for a new MUSELOOP plugin. Replace every `my_museloop_plugin` / `MyPlugin` / `MY_*` token with your plugin's names.
+Copy-paste-ready skeleton for a new museloop plugin. Replace every `my_museloop_plugin` / `MyPlugin` / `MY_*` token with your plugin's names.
 
 ## Directory layout
 
@@ -37,7 +37,7 @@ dependencies = [
     # "python-dotenv>=1.0",
 ]
 
-# REQUIRED: this is how MUSELOOP discovers the plugin. The key is the plugin name
+# REQUIRED: this is how museloop discovers the plugin. The key is the plugin name
 # shown in museloop-server startup logs. The value is "<pkg.module>:<ClassName>"
 # and MUST resolve to a MuseloopPlugin subclass.
 [project.entry-points."museloop.plugins"]
@@ -47,7 +47,7 @@ my_plugin = "my_museloop_plugin.plugin:MyPlugin"
 ## `my_museloop_plugin/plugin.py`
 
 ```python
-"""Skeleton MUSELOOP plugin."""
+"""Skeleton museloop plugin."""
 
 import logging
 import os
@@ -193,17 +193,17 @@ async def test_teardown_safe_after_failed_setup(monkeypatch):
 
 ## Install
 
-From the MUSELOOP development environment:
+From the museloop development environment:
 
 ```bash
 uv pip install -e ./my-museloop-plugin
 ```
 
-If MUSELOOP was installed as a tool:
+If museloop was installed as a tool:
 
 ```bash
 uv tool install --reinstall museloop \
     --with-editable ./my-museloop-plugin
 ```
 
-Restart `museloop-server` and confirm `Loaded MUSELOOP plugin: my_plugin` appears in the startup log.
+Restart `museloop-server` and confirm `Loaded museloop plugin: my_plugin` appears in the startup log.

@@ -1,9 +1,9 @@
 # Example: the MCP Apps fleet UI
 
-A minimal walk-through of enabling MUSELOOP's host-rendered MCP Apps surface and
+A minimal walk-through of enabling museloop's host-rendered MCP Apps surface and
 driving it. Full reference: [`docs/mcp-apps.md`](https://github.com/musey168/museloop/blob/main/docs/mcp-apps.md).
 
-## 1. Start MUSELOOP with the surface enabled
+## 1. Start museloop with the surface enabled
 
 ```bash
 export MUSELOOP_MCP_APPS_ENABLED=true
@@ -52,7 +52,7 @@ The views also use the spec's bidirectional channel beyond tool calls:
 - **Host-delegated open-link** — when the host advertises the `openLinks`
   capability (returned in `McpUiInitializeResult.hostCapabilities`), the
   dashboard shows an **"Open full Web UI ↗"** button that calls `ui/open-link`
-  to pop MUSELOOP's bundled browser UI (`http://127.0.0.1:9889`) out of the chat
+  to pop museloop's bundled browser UI (`http://127.0.0.1:9889`) out of the chat
   host. The sandbox forbids `window.open`, so this is delegated to the host.
 - **Display modes** — the views declare `availableDisplayModes: ["inline",
   "fullscreen"]` in `ui/initialize` and can request a change via
@@ -75,12 +75,12 @@ With an IdP configured, mutating endpoints require `museloop:write`/`museloop:ad
 (`delete_session` requires `museloop:admin`); a read-only `museloop:read` token gets `403`.
 With no IdP set, the layer is off and the localhost posture is unchanged.
 
-## 5. How MUSELOOP maps onto the MCP Apps capability surface
+## 5. How museloop maps onto the MCP Apps capability surface
 
-This example *dogfoods* the extension end-to-end. MUSELOOP's surface against the
+This example *dogfoods* the extension end-to-end. museloop's surface against the
 stable [2026-01-26 spec](https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx):
 
-| MCP Apps capability (spec) | MUSELOOP surface |
+| MCP Apps capability (spec) | museloop surface |
 |---|---|
 | `ui://` UI resources + `text/html;profile=mcp-app` | `ui://museloop/dashboard`, `ui://museloop/agent`, `ui://museloop/event-stream` |
 | Tool→UI linkage (`_meta.ui.resourceUri` + `visibility`) | `render_dashboard` / `render_agent_view` carry `_meta.ui` |
@@ -94,7 +94,7 @@ stable [2026-01-26 spec](https://github.com/modelcontextprotocol/ext-apps/blob/m
 | `ui/notifications/host-context-changed` / `resource-teardown` | theme/size merge + listener teardown |
 | Capability negotiation (`io.modelcontextprotocol/ui`) | advertised on `initialize` (see below) |
 
-MUSELOOP-specific (not spec) additions: `preferredFrameSize` (an additive sizing
+museloop-specific (not spec) additions: `preferredFrameSize` (an additive sizing
 hint — the spec sizes via `containerDimensions` + `ui/notifications/size-changed`)
 and `requiredScopes` (read by the `submit_command` scope pre-check).
 
@@ -114,7 +114,7 @@ Non-MCP-Apps hosts get text-only tool results (graceful degradation).
 
 ## 7. Build your own MCP App
 
-MUSELOOP's views are hand-rolled (single-file, JIT-free) but follow the same spec.
+museloop's views are hand-rolled (single-file, JIT-free) but follow the same spec.
 To scaffold your own, see the [build guide](https://modelcontextprotocol.io/extensions/apps/build)
 and the official [ext-apps Agent Skills](https://github.com/modelcontextprotocol/ext-apps)
 (`create-mcp-app`, `migrate-oai-app`, `add-app-to-server`, `convert-web-app`),

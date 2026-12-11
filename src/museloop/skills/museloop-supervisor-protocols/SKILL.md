@@ -1,10 +1,10 @@
 ---
 name: museloop-supervisor-protocols
-description: Coordinate, delegate, and split work across MUSELOOP worker agents as a supervisor. Use when choosing between assign (async fire-and-forget) and handoff (sync wait-for-result), fanning tasks out to parallel specialists, managing idle-based inbox delivery, or debugging why worker callbacks aren't arriving. Covers dispatch patterns, result collection, and multi-agent orchestration planning. Not for worker-side task execution, creating skills, managing plugins, or session lifecycle (museloop launch/shutdown).
+description: Coordinate, delegate, and split work across museloop worker agents as a supervisor. Use when choosing between assign (async fire-and-forget) and handoff (sync wait-for-result), fanning tasks out to parallel specialists, managing idle-based inbox delivery, or debugging why worker callbacks aren't arriving. Covers dispatch patterns, result collection, and multi-agent orchestration planning. Not for worker-side task execution, creating skills, managing plugins, or session lifecycle (museloop launch/shutdown).
 compatibility: Requires museloop-server running at localhost:9889 and museloop-mcp-server configured on the agent.
 ---
 
-# MUSELOOP Supervisor Protocols
+# museloop Supervisor Protocols
 
 Use this skill when supervising worker agents through museloop.
 
@@ -19,7 +19,7 @@ From `museloop-mcp-server`, supervisors orchestrate work with:
 - `send_message(message, receiver_id=None)` for direct messages — `receiver_id` defaults to the terminal that created yours via handoff/assign
 - `answer_user_prompt(terminal_id, answer)` for answering a Hermes worker that reports `waiting_user_answer`
 
-Your own terminal ID is available in the `MUSELOOP_TERMINAL_ID` environment variable. MUSELOOP appends it to assigned task messages and records it on worker terminals automatically, so you rarely need to handle it yourself.
+Your own terminal ID is available in the `MUSELOOP_TERMINAL_ID` environment variable. museloop appends it to assigned task messages and records it on worker terminals automatically, so you rarely need to handle it yourself.
 
 ## Do It Directly or Delegate
 
@@ -40,7 +40,7 @@ Measured on [#1119](https://github.com/musey168/museloop/pull/1119): the same de
 | Answering a Hermes worker that reports `waiting_user_answer` with `assign`, `handoff` or `send_message`. | Use `answer_user_prompt(terminal_id, answer)` with the exact selection to submit, such as `1` or `o`. |
 | Doing a small coding task yourself because the do-or-delegate heuristic allows it, on a profile that forbids it. | Your agent profile's rules win. `code_supervisor`, for instance, always delegates coding. |
 | Treating a `send_message` callback as proof the work landed, when the worker wrote files. | Ask workers for the deliverable up front, and for **absolute paths** in the callback message. |
-| Assuming you must hand-write callback instructions into every assigned message. | MUSELOOP appends your terminal ID and records you as the worker's caller automatically. An explicit callback ID is optional emphasis; it is required only when `MUSELOOP_ENABLE_SENDER_ID_INJECTION=false`. |
+| Assuming you must hand-write callback instructions into every assigned message. | museloop appends your terminal ID and records you as the worker's caller automatically. An explicit callback ID is optional emphasis; it is required only when `MUSELOOP_ENABLE_SENDER_ID_INJECTION=false`. |
 
 ## Choosing Between Assign and Handoff
 
@@ -69,7 +69,7 @@ If you need multiple worker results, dispatch them all first, then end the turn.
 
 ## Callback Pattern
 
-By default, MUSELOOP appends your terminal ID and callback instructions to every assigned message automatically, and records your terminal as the worker's caller — workers can reply with `send_message` without a `receiver_id`. You do not need to hand-write callback instructions.
+By default, museloop appends your terminal ID and callback instructions to every assigned message automatically, and records your terminal as the worker's caller — workers can reply with `send_message` without a `receiver_id`. You do not need to hand-write callback instructions.
 
 You may still include an explicit callback ID in the task message for emphasis:
 

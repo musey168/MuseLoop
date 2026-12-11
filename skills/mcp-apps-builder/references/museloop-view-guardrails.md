@@ -1,6 +1,6 @@
-# MUSELOOP View Guardrails
+# museloop View Guardrails
 
-The complete set of MUSELOOP-specific invariants enforced on `ui://museloop/*` views. These go beyond the base MCP Apps spec requirements — MUSELOOP's views are hand-rolled single-file React bundles with stricter constraints than the `create-mcp-app` starter templates.
+The complete set of museloop-specific invariants enforced on `ui://museloop/*` views. These go beyond the base MCP Apps spec requirements — museloop's views are hand-rolled single-file React bundles with stricter constraints than the `create-mcp-app` starter templates.
 
 ## 1. Default-Off (`MUSELOOP_MCP_APPS_ENABLED`)
 
@@ -16,7 +16,7 @@ When unset or `false`, no resources are registered, no app tools are mounted, an
 
 ## 2. JIT-Free Bundles
 
-MUSELOOP bundles must contain zero JIT (Just-In-Time compilation) constructs:
+museloop bundles must contain zero JIT (Just-In-Time compilation) constructs:
 
 - No `eval()`
 - No `new Function()`

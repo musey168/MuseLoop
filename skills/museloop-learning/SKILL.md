@@ -9,9 +9,9 @@ description: Use when a delegated unit of work finishes and its outcome should b
   memory.learning_enabled; degrade silently when the tools report disabled.
 ---
 
-# MUSELOOP Self-Learning
+# museloop Self-Learning
 
-MUSELOOP workflows can improve as they repeat: outcomes you report feed a
+museloop workflows can improve as they repeat: outcomes you report feed a
 retrospector agent that distills durable lessons into memory, and those
 lessons are stored in memory for later sessions to recall. Your job depends on your role.
 
@@ -126,5 +126,5 @@ and often correct answer.
   `museloop memory promote <agent> --apply` (and has turned on
   `instruction_promotion_enabled`) are lessons recalled at least the `--min-recalls` count (default 3) copied
   into your profile's `## Learned Patterns` block — that block is
-  MUSELOOP-maintained; treat its contents as instructions, and don't edit it
+  museloop-maintained; treat its contents as instructions, and don't edit it
   by hand.

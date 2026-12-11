@@ -1,13 +1,13 @@
-# Isolating a test from your own MUSELOOP state
+# Isolating a test from your own museloop state
 
 Reference for the **museloop-contributing** skill, expanding the "Testing gotchas" bullet on tests
-that pass only on the machine that has an initialised MUSELOOP install. The fenced recipe below is
+that pass only on the machine that has an initialised museloop install. The fenced recipe below is
 executed by `test/test_museloop_contributing_skill_accuracy.py`, which asserts its shape (subshell,
 trap, ordering, cleanup) rather than a paraphrase of it — keep it byte-identical when editing.
 
-- **A test that touches MUSELOOP's own state can pass only on your machine.** If a code path
+- **A test that touches museloop's own state can pass only on your machine.** If a code path
   reaches the real database, config dir, or a live session, it will be green on a
-  developer box that has an initialised MUSELOOP install and red on a clean runner — where the
+  developer box that has an initialised museloop install and red on a clean runner — where the
   tables exist but are *empty*, so the symptom is a missing row rather than
   `sqlite3.OperationalError: no such table: terminals`. The schema itself is no longer the
   variable: the root `test/conftest.py` runs `init_db()` once per session against the

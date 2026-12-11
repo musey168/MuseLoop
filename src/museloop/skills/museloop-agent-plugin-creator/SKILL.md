@@ -1,20 +1,20 @@
 ---
 name: museloop-agent-plugin-creator
-description: Author a new Agent Plugins 1.0.0 package from an empty directory - write the plugin.json manifest, lay out skills/, optionally add an mcp.json, and check the result with MUSELOOP's own validator. Use when the user says "create an Agent Plugin", "scaffold a plugin.json", "package these skills as an Agent Plugin", "which keys does the manifest need", "why is my plugin.json rejected", or "add an mcp.json to my package". States the manifest contract from the schema bytes MUSELOOP vendors and pins, and the Agent Skills limits MUSELOOP's loader does not check. Not for MUSELOOP event plugins, the Python packages that react to museloop-server lifecycle events (use museloop-event-plugin). Not for migrating an existing client-specific agent plugin to the portable structure (use migrate-agent-plugin). Not for auditing an existing Agent Plugin package against the limits (use museloop-agent-plugin-audit).
+description: Author a new Agent Plugins 1.0.0 package from an empty directory - write the plugin.json manifest, lay out skills/, optionally add an mcp.json, and check the result with museloop's own validator. Use when the user says "create an Agent Plugin", "scaffold a plugin.json", "package these skills as an Agent Plugin", "which keys does the manifest need", "why is my plugin.json rejected", or "add an mcp.json to my package". States the manifest contract from the schema bytes museloop vendors and pins, and the Agent Skills limits museloop's loader does not check. Not for museloop event plugins, the Python packages that react to museloop-server lifecycle events (use museloop-event-plugin). Not for migrating an existing client-specific agent plugin to the portable structure (use migrate-agent-plugin). Not for auditing an existing Agent Plugin package against the limits (use museloop-agent-plugin-audit).
 ---
 
 # Create an Agent Plugin
 
 Take a contributor from an empty directory to an Agent Plugins 1.0.0 package that
-MUSELOOP's own validator reports as loadable. Every rule below is read from the schema
-bytes MUSELOOP vendors, or from MUSELOOP's validator code, and each one names its source so
+museloop's own validator reports as loadable. Every rule below is read from the schema
+bytes museloop vendors, or from museloop's validator code, and each one names its source so
 you can check it rather than trust it.
 
 ## Two unrelated things share the word "plugin"
 
-MUSELOOP has two systems that both use the word. Never write it unqualified.
+museloop has two systems that both use the word. Never write it unqualified.
 
-| Term | What it is | Where it lives in MUSELOOP |
+| Term | What it is | Where it lives in museloop |
 |---|---|---|
 | **Agent Plugin** | A portable directory of Agent Skills, optionally with MCP servers, described by a `plugin.json` manifest | `src/museloop/agent_plugins/`, `docs/agent-plugins.md` |
 | **event plugin** | A Python package running inside `museloop-server`, reacting to lifecycle events | `src/museloop/plugins/`, `docs/plugins.md` |
@@ -114,19 +114,19 @@ plan to add.
 ### The schema is closed
 
 `"additionalProperties": false` (`:64`), and `author` is closed too (`:38`). Any key
-outside the sets above is a schema violation. How MUSELOOP's validator reports one
+outside the sets above is a schema violation. How museloop's validator reports one
 depends on where it is, and this was observed by running it:
 
 - **An unknown key inside a defined object**, such as `author.twitter`, is
   **FATAL** (`manifest.invalid`). The package is not loadable.
-- **An unrecognized top-level key** is the one tolerance MUSELOOP's validator applies
+- **An unrecognized top-level key** is the one tolerance museloop's validator applies
   (`_apply_manifest_tolerances` in
   `src/museloop/agent_plugins/validation.py`): a **WARNING**
   (`manifest.unknown_field`), the key is ignored, and the package still loads. The
   conformance fixture `test/agent_plugins/fixtures/corpus/manifest-unknown-field/`
   records exactly this outcome.
 - **A non-object `extensions`** is likewise a WARNING and is ignored. A well-formed
-  `extensions` object is dropped without validating its contents, because MUSELOOP
+  `extensions` object is dropped without validating its contents, because museloop
   implements no extension namespace.
 
 Do not rely on the tolerance. Against the schema an unknown key is invalid, and
@@ -136,8 +136,8 @@ another conforming client is free to reject it. Put client-specific data in
 ### Files the schema does not require
 
 **`README.md`, `CHANGELOG.md` and `LICENSE` are not required by either vendored
-schema.** Neither `plugin.schema.json` nor `mcp.schema.json` mentions them. MUSELOOP's
-own packages carry all three only because MUSELOOP's builder writes them
+schema.** Neither `plugin.schema.json` nor `mcp.schema.json` mentions them. museloop's
+own packages carry all three only because museloop's builder writes them
 (`render_readme`, `render_changelog` and `SHARED_FILES` in
 `scripts/build_agent_plugin.py`). Add them because your readers need them, not
 because validation does.
@@ -147,21 +147,21 @@ because validation does.
 - **It is optional.** A missing `skills/` is not an error; the package simply ships
   no skills.
 - **Each immediate child directory of `skills/` is one Agent Skill, one level
-  only.** MUSELOOP's discovery (`_discover_skills` in `validation.py`) lists
+  only.** museloop's discovery (`_discover_skills` in `validation.py`) lists
   `skills/` and never recurses into a grandchild to look for more skills. A skill
   nested at `skills/group/my-skill/` is not discovered as `my-skill`.
 - A child whose name starts with `.` is ignored. A stray file directly under
   `skills/` is ignored.
 - Each skill directory must contain a regular file named exactly `SKILL.md`, with
   YAML frontmatter declaring non-blank `name` and `description`.
-- **The directory name must equal the frontmatter `name`.** MUSELOOP checks this.
+- **The directory name must equal the frontmatter `name`.** museloop checks this.
 - **Each skill is validated on its own.** A broken skill is reported as `SKIPPED`
   and its siblings still load. A broken skill never makes the whole package
   unloadable; a broken manifest does.
 
-### The Agent Skills limits MUSELOOP's loader does not check
+### The Agent Skills limits museloop's loader does not check
 
-MUSELOOP's skill check is exactly three things: `name` is non-blank, `description` is
+museloop's skill check is exactly three things: `name` is non-blank, `description` is
 non-blank (`src/museloop/models/skill.py`), and the folder name
 equals `name`. It does **not** enforce these Agent Skills limits, and
 `museloop plugin validate` reports a skill that breaks one only as a `WARNING`:
@@ -186,7 +186,7 @@ SKILL="$SKILL" uv run --with pyyaml python - <<'PY'
 import os, pathlib, re, sys, yaml
 d = pathlib.Path(os.environ["SKILL"])
 text = (d / "SKILL.md").read_text(encoding="utf-8").strip()
-# MUSELOOP's rule: after stripping the text, a delimiter is a line of three or more
+# museloop's rule: after stripping the text, a delimiter is a line of three or more
 # dashes starting at column 0. An indented '---' inside a value does not end it.
 fm = re.compile(r"^-{3,}\s*$", re.M)
 parts = fm.split(text, 2) if fm.match(text) else []
@@ -209,7 +209,7 @@ PY
 It exits 0 when every limit holds and 1 on any breach. A SKILL.md it cannot
 measure, with no frontmatter or with `name` or `description` missing or blank,
 prints the reason and exits 2, so "cannot measure" is never mistaken for "over a
-limit". Like MUSELOOP, it strips surrounding whitespace from `name` and `description`
+limit". Like museloop, it strips surrounding whitespace from `name` and `description`
 before comparing them. For a whole package at once,
 load `museloop-agent-plugin-audit`, whose bundled validator checks every skill in a
 package against all five rules (name pattern, name length, folder equals `name`,
@@ -247,9 +247,9 @@ An unusable `mcp.json` disables MCP for the package and nothing else: the skills
 still load (`_map_mcp` in `validation.py`). Never put a credential in `env` or
 `headers`; a package is data that gets copied around.
 
-## Vendored bytes: MUSELOOP never fetches a schema
+## Vendored bytes: museloop never fetches a schema
 
-MUSELOOP validates against the schema files vendored under
+museloop validates against the schema files vendored under
 `src/museloop/schemas/agent_plugins/1.0.0/`, whose sha256 hashes and
 upstream commit are recorded in `PIN.json` in the same directory. **It never
 retrieves a schema over the network while loading an Agent Plugin.** The
@@ -262,10 +262,10 @@ validator's registry hook refuses every remote retrieval (`_refuse_retrieval` in
 - Do not edit the vendored files or `PIN.json` to make a package pass. A
   `make check-agent-plugins-schemas` failure means the vendored bytes changed.
 
-## Check the package with MUSELOOP's validator
+## Check the package with museloop's validator
 
 The `museloop plugin` commands are behind a release gate. **`MUSELOOP_AGENT_PLUGINS_ENABLED`
-must be set to a truthy value**: MUSELOOP strips the value and lowercases it, then
+must be set to a truthy value**: museloop strips the value and lowercases it, then
 compares it against `1`, `true` and `yes`, so `TRUE` and ` yes ` both work
 (`src/museloop/agent_plugins/gate.py`). Set it inline, on the
 command, rather than exporting it into your shell:
@@ -324,7 +324,7 @@ audit skill as well.
 
 - **Validating with the gate unset.** Exit 1 with no JSON looks like a broken
   package. It is a refused command.
-- **Trusting the unknown-key tolerance.** MUSELOOP loads a manifest with an extra
+- **Trusting the unknown-key tolerance.** museloop loads a manifest with an extra
   top-level key, with a WARNING. The schema does not allow it.
 - **Nesting skills.** `skills/group/my-skill/` is not discovered as `my-skill`.
 - **A folder name that differs from the frontmatter `name`.** The skill is
@@ -339,7 +339,7 @@ audit skill as well.
 ## Related skills
 
 - `museloop-agent-plugin-audit`: audit an existing Agent Plugin package, including the
-  limits MUSELOOP's loader does not check.
-- `museloop-event-plugin`: MUSELOOP event plugins, which are unrelated to Agent Plugins.
+  limits museloop's loader does not check.
+- `museloop-event-plugin`: museloop event plugins, which are unrelated to Agent Plugins.
 - `migrate-agent-plugin`: convert an existing client-specific agent plugin to the
   portable structure.

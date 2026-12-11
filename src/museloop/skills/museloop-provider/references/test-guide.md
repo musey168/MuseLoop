@@ -1,6 +1,6 @@
 # Provider Test Guide
 
-How to write tests for a new MUSELOOP provider. Tests follow a consistent structure across all providers.
+How to write tests for a new museloop provider. Tests follow a consistent structure across all providers.
 
 ## Directory Structure
 

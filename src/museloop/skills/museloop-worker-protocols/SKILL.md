@@ -1,9 +1,9 @@
 ---
 name: museloop-worker-protocols
-description: Follow the worker-side callback and completion rules for assigned and handed-off tasks in MUSELOOP. Use when acting as a MUSELOOP worker agent and finishing a task, deciding whether to call send_message (assign) or simply return the result (handoff), choosing the callback receiver_id, or reporting files and other deliverables back to the supervisor. Not for supervisor-side dispatch (use museloop-supervisor-protocols) or launching sessions.
+description: Follow the worker-side callback and completion rules for assigned and handed-off tasks in museloop. Use when acting as a museloop worker agent and finishing a task, deciding whether to call send_message (assign) or simply return the result (handoff), choosing the callback receiver_id, or reporting files and other deliverables back to the supervisor. Not for supervisor-side dispatch (use museloop-supervisor-protocols) or launching sessions.
 ---
 
-# MUSELOOP Worker Protocols
+# museloop Worker Protocols
 
 Use this skill when acting as a worker agent inside museloop.
 
@@ -16,7 +16,7 @@ Workers receive tasks through one of two orchestration modes:
 - `handoff`: blocking work where the orchestrator captures your final output automatically
 - `assign`: non-blocking work where you must actively return results to the requesting terminal
 
-Depending on provider and MUSELOOP behavior, a handoff may be made explicit in the task text. For example, Codex workers currently receive a `[MUSELOOP Handoff]` prefix for blocking handoffs. Other providers may rely on the task wording and orchestration context instead.
+Depending on provider and museloop behavior, a handoff may be made explicit in the task text. For example, Codex workers currently receive a `[museloop Handoff]` prefix for blocking handoffs. Other providers may rely on the task wording and orchestration context instead.
 
 ## Rules for Handoff Tasks
 

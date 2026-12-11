@@ -1,6 +1,6 @@
 # Lessons Learnt from Provider Development
 
-Hard-won lessons from building and maintaining 7 MUSELOOP providers. Read this before implementing a new provider.
+Hard-won lessons from building and maintaining 7 museloop providers. Read this before implementing a new provider.
 
 **Essential reading:** Review `docs/tool-restrictions.md` for the full tool restriction architecture (two-layer system, resolution hierarchy, per-provider enforcement, cross-provider inheritance, known limitations). That doc is the source of truth for how role, allowedTools, and enforcement work end-to-end.
 
@@ -66,9 +66,9 @@ clean_output = re.sub(ANSI_CODE_PATTERN, "", output)
 
 ## 6. TOOL_MAPPING Is Only for Translation
 
-**Problem:** Adding a `TOOL_MAPPING` entry for providers that accept MUSELOOP vocabulary directly (like Kiro CLI). This is unnecessary and was causing the launch prompt to show misleading `Blocked: (none)`.
+**Problem:** Adding a `TOOL_MAPPING` entry for providers that accept museloop vocabulary directly (like Kiro CLI). This is unnecessary and was causing the launch prompt to show misleading `Blocked: (none)`.
 
-**Fix:** Only add `TOOL_MAPPING` entries for providers whose native tool names differ from MUSELOOP's vocabulary:
+**Fix:** Only add `TOOL_MAPPING` entries for providers whose native tool names differ from museloop's vocabulary:
 - **Need TOOL_MAPPING:** Claude Code (`execute_bash` → `Bash`), Copilot CLI (`execute_bash` → `shell`)
 - **Don't need TOOL_MAPPING:** Kiro CLI (accepts `allowedTools` in agent JSON), Kimi CLI, Codex (system prompt enforcement)
 
@@ -115,10 +115,10 @@ unset_cmd = (
 
 **Resolution chain:**
 1. Explicit `allowedTools` in profile or `--allowed-tools` CLI flag (highest priority). An explicit list is honored even when `role` names nothing.
-2. Custom roles from `settings.json` (user-defined bundles). A settings role with the same name as a built-in replaces it, and MUSELOOP logs a warning naming the role.
+2. Custom roles from `settings.json` (user-defined bundles). A settings role with the same name as a built-in replaces it, and museloop logs a warning naming the role.
 3. Role-based defaults from `constants.py` (`supervisor` → `["@museloop-mcp-server", "fs_read", "fs_list"]`, `developer` → `["@builtin", "fs_*", "execute_bash", "web_fetch", "@museloop-mcp-server"]`, `reviewer` → `["@builtin", "fs_read", "fs_list", "@museloop-mcp-server"]`, `workflow_scout` → `["@builtin", "fs_read", "execute_bash", "@museloop-mcp-server"]`)
 4. Developer defaults when `role` and `allowedTools` are both omitted. An unrecognized `role` raises `ValueError` instead of falling open to unrestricted `["*"]`.
-5. MCP server names appended as `@server_name` when MUSELOOP chose the list. An explicit `allowedTools` list is left as written.
+5. MCP server names appended as `@server_name` when museloop chose the list. An explicit `allowedTools` list is left as written.
 
 **Fix:** When building your provider's `_build_command()`, always check `self._allowed_tools` and apply restrictions. The resolution is already done by the time your provider receives the list — you just need to enforce it via CLI flags, agent JSON, or system prompt.
 
@@ -136,12 +136,12 @@ When writing handoff/assign logic, never flatten `["*"]` to `None` before passin
 
 ## 13. Three Enforcement Approaches — Know Which One Your Provider Needs
 
-**Problem:** Implementing tool restrictions the wrong way for your provider type. A provider that accepts MUSELOOP vocabulary in agent JSON doesn't need TOOL_MAPPING, and a provider with no native restriction mechanism can only use soft enforcement (system prompt).
+**Problem:** Implementing tool restrictions the wrong way for your provider type. A provider that accepts museloop vocabulary in agent JSON doesn't need TOOL_MAPPING, and a provider with no native restriction mechanism can only use soft enforcement (system prompt).
 
 **Delivery (three mechanisms) and enforcement (three levels) are separate questions:**
-- **CLI flags** (Claude Code `--disallowedTools`, Copilot CLI `--deny-tool`, Grok `--allow`/`--deny`): Add provider to `TOOL_MAPPING` in `tool_mapping.py` to translate MUSELOOP vocabulary → native tool names. `get_disallowed_tools()` computes which native tools to block. Enforcement: `native`.
-- **Agent file** (Kiro CLI, OpenCode CLI): MUSELOOP writes the policy into the agent file at install time; no `TOOL_MAPPING` entry is needed. Enforcement depends on the CLI: OpenCode applies its permission block (`native`, install time); Kiro is launched `--trust-all-tools` with `tools: ["*"]` and its `allowedTools` only suppresses approval prompts (`none`).
-- **System prompt** (Kimi CLI, Codex): No native restriction mechanism. MUSELOOP prepends `SECURITY_PROMPT` from `constants.py` to the system prompt. Enforcement: `prompt` (advisory only — the CLI can still use any tool).
+- **CLI flags** (Claude Code `--disallowedTools`, Copilot CLI `--deny-tool`, Grok `--allow`/`--deny`): Add provider to `TOOL_MAPPING` in `tool_mapping.py` to translate museloop vocabulary → native tool names. `get_disallowed_tools()` computes which native tools to block. Enforcement: `native`.
+- **Agent file** (Kiro CLI, OpenCode CLI): museloop writes the policy into the agent file at install time; no `TOOL_MAPPING` entry is needed. Enforcement depends on the CLI: OpenCode applies its permission block (`native`, install time); Kiro is launched `--trust-all-tools` with `tools: ["*"]` and its `allowedTools` only suppresses approval prompts (`none`).
+- **System prompt** (Kimi CLI, Codex): No native restriction mechanism. museloop prepends `SECURITY_PROMPT` from `constants.py` to the system prompt. Enforcement: `prompt` (advisory only — the CLI can still use any tool).
 
 Record the level in `PROVIDER_ENFORCEMENT` (`utils/enforcement.py`) when adding a provider; the launch gate, the server warning and the docs tables all read it.
 

@@ -20,7 +20,7 @@ All payloads are subject to a 16,000-character cap (measured on JSON-serialized 
 
 ### `create_session`
 
-Creates a new MUSELOOP session with a supervisor terminal.
+Creates a new museloop session with a supervisor terminal.
 
 | Field | Required | Type | Description |
 |-------|----------|------|-------------|
@@ -114,7 +114,7 @@ Sends SIGINT (Ctrl-C) to the terminal's foreground process.
 
 ### `shutdown_session`
 
-Kills an entire MUSELOOP session and all its terminals.
+Kills an entire museloop session and all its terminals.
 
 | Field | Required | Type | Description |
 |-------|----------|------|-------------|

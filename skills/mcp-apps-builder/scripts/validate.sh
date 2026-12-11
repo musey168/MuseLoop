@@ -35,9 +35,9 @@ else
     echo "  Install with: npm install @modelcontextprotocol/ext-apps"
 fi
 
-# Check MUSELOOP-specific build system (if in MUSELOOP repo)
+# Check museloop-specific build system (if in museloop repo)
 if [ -d "museloop_mcp_apps" ]; then
-    echo "INFO: MUSELOOP MCP Apps build system detected"
+    echo "INFO: museloop MCP Apps build system detected"
     if [ -f "museloop_mcp_apps/package.json" ]; then
         echo "PASS: museloop_mcp_apps/package.json exists"
     fi

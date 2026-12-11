@@ -13,11 +13,11 @@ Two modes, chosen by the arguments:
   validate_agent_plugin.py PACKAGE_ROOT
       PACKAGE_ROOT is an Agent Plugin root, the directory holding plugin.json.
       Checks the manifest against the bundled schema bytes, checks mcp.json if
-      present, discovers skills the way MUSELOOP's validator does at the top level
-      (the nested-link walk is left to MUSELOOP's own verdict), and checks every
+      present, discovers skills the way museloop's validator does at the top level
+      (the nested-link walk is left to museloop's own verdict), and checks every
       skill against the five Agent Skills rules. Also runs
       `museloop plugin validate --json` when MUSELOOP_AGENT_PLUGINS_ENABLED is set, and
-      reports each finding MUSELOOP returns as a WARNING.
+      reports each finding museloop returns as a WARNING.
 
   validate_agent_plugin.py --skills-dir DIR
       Each immediate child of DIR that contains a SKILL.md is one skill, checked
@@ -60,7 +60,7 @@ from referencing.exceptions import NoSuchResource
 
 PLUGIN_SCHEMA_ID = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 
-# The sha256 of each bundled schema file. These equal the hashes MUSELOOP records in
+# The sha256 of each bundled schema file. These equal the hashes museloop records in
 # src/museloop/schemas/agent_plugins/1.0.0/PIN.json. A bundled file
 # that does not hash to its pin stops the audit (exit 2) rather than validating
 # against unknown bytes.
@@ -84,10 +84,10 @@ GATE_TRUTHY = ("1", "true", "yes")
 MUSELOOP_VALIDATE_TIMEOUT_SECONDS = 120
 
 # Severity order. Only ADVISORY leaves the exit status at 0.
-FATAL = "FATAL"  # the package is not loadable by MUSELOOP
-SKIPPED = "SKIPPED"  # MUSELOOP drops one skill, or MCP, and loads the rest
-LIMIT = "LIMIT"  # breaks an Agent Skills limit; MUSELOOP loads it and only warns
-WARNING = "WARNING"  # MUSELOOP reports it (or a finding MUSELOOP returned) and the package still loads
+FATAL = "FATAL"  # the package is not loadable by museloop
+SKIPPED = "SKIPPED"  # museloop drops one skill, or MCP, and loads the rest
+LIMIT = "LIMIT"  # breaks an Agent Skills limit; museloop loads it and only warns
+WARNING = "WARNING"  # museloop reports it (or a finding museloop returned) and the package still loads
 ADVISORY = "ADVISORY"  # input for a human judgement; never changes the exit status
 
 
@@ -119,7 +119,7 @@ class Report:
 
 
 def _find_museloop_pin() -> Optional[Path]:
-    """Look for MUSELOOP's PIN.json above this script; present in a MUSELOOP checkout or wheel."""
+    """Look for museloop's PIN.json above this script; present in a museloop checkout or wheel."""
     for ancestor in Path(__file__).resolve().parents:
         for rel in PIN_RELATIVE:
             candidate = ancestor / rel
@@ -148,7 +148,7 @@ def load_schemas(report: Report) -> Dict[str, Dict[str, Any]]:
     pin = _find_museloop_pin()
     if pin is None:
         report.info(
-            "schemas: no MUSELOOP PIN.json found above this script; checked against the embedded pin only"
+            "schemas: no museloop PIN.json found above this script; checked against the embedded pin only"
         )
         return schemas
     try:
@@ -156,24 +156,24 @@ def load_schemas(report: Report) -> Dict[str, Dict[str, Any]]:
             name: entry["sha256"] for name, entry in json.loads(pin.read_text())["files"].items()
         }
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise AuditError(f"MUSELOOP PIN.json at {pin} is unreadable: {exc}") from exc
+        raise AuditError(f"museloop PIN.json at {pin} is unreadable: {exc}") from exc
     if recorded != PINNED_SHA256:
         raise AuditError(
-            f"MUSELOOP PIN.json at {pin} records {recorded}, this validator pins {PINNED_SHA256}; "
+            f"museloop PIN.json at {pin} records {recorded}, this validator pins {PINNED_SHA256}; "
             "re-bundle the schemas before auditing"
         )
-    report.info(f"schemas: pin agrees with MUSELOOP's PIN.json at {pin}")
+    report.info(f"schemas: pin agrees with museloop's PIN.json at {pin}")
     return schemas
 
 
 def _refuse_retrieval(uri: str) -> Resource:
-    """Registry hook that refuses every retrieval, as MUSELOOP's validator does.
+    """Registry hook that refuses every retrieval, as museloop's validator does.
 
     The bundled schemas use only in-document "#/$defs" references. A reference to
     anything else must fail loudly here rather than reach the network.
     """
     # referencing's exceptions and Registry have attrs-generated __init__ signatures
-    # that mypy reads wrongly; ref= and retrieve= are correct (MUSELOOP's validation.py
+    # that mypy reads wrongly; ref= and retrieve= are correct (museloop's validation.py
     # carries the same two ignores).
     raise NoSuchResource(ref=uri)  # type: ignore[call-arg]
 
@@ -245,7 +245,7 @@ def check_manifest(root: Path, schema: Dict[str, Any], report: Report) -> Option
             f"$schema is {data['$schema']!r}; expected {PLUGIN_SCHEMA_ID}",
         )
 
-    # MUSELOOP's two tolerances, mirrored so the verdict matches MUSELOOP's: an unrecognized
+    # museloop's two tolerances, mirrored so the verdict matches museloop's: an unrecognized
     # top-level key and a non-object `extensions` are WARNINGs and are dropped
     # before schema validation. The schema itself is closed.
     sanitized = dict(data)
@@ -256,7 +256,7 @@ def check_manifest(root: Path, schema: Dict[str, Any], report: Report) -> Option
                 WARNING,
                 "manifest.extensions_not_object",
                 "plugin.json",
-                "'extensions' must be an object; MUSELOOP ignores it and loads the package",
+                "'extensions' must be an object; museloop ignores it and loads the package",
             )
     known = set(schema.get("properties", {}))
     for key in sorted(set(sanitized) - known):
@@ -265,7 +265,7 @@ def check_manifest(root: Path, schema: Dict[str, Any], report: Report) -> Option
             WARNING,
             "manifest.unknown_field",
             "plugin.json",
-            f"top-level key {key!r} is outside the closed schema; MUSELOOP ignores it and loads the package, another client may reject it",
+            f"top-level key {key!r} is outside the closed schema; museloop ignores it and loads the package, another client may reject it",
         )
     for message in _schema_errors(schema, sanitized):
         report.finding(FATAL, "manifest.invalid", "plugin.json", message)
@@ -283,7 +283,7 @@ def check_mcp(root: Path, schema: Dict[str, Any], report: Report) -> None:
             SKIPPED,
             "mcp.invalid_json",
             "mcp.json",
-            f"{problem}; MUSELOOP disables MCP for this package and still loads its skills",
+            f"{problem}; museloop disables MCP for this package and still loads its skills",
         )
         return
     errors = _schema_errors(schema, data)
@@ -292,7 +292,7 @@ def check_mcp(root: Path, schema: Dict[str, Any], report: Report) -> None:
             SKIPPED,
             "mcp.invalid",
             "mcp.json",
-            f"{message}; MUSELOOP drops what fails and still loads the skills",
+            f"{message}; museloop drops what fails and still loads the skills",
         )
     if not errors:
         report.info("mcp.json: valid against the bundled mcp.schema.json")
@@ -301,14 +301,14 @@ def check_mcp(root: Path, schema: Dict[str, Any], report: Report) -> None:
 # --- skills ------------------------------------------------------------------
 
 
-# MUSELOOP reads SKILL.md with python-frontmatter (``utils/skills.py``), whose YAML
+# museloop reads SKILL.md with python-frontmatter (``utils/skills.py``), whose YAML
 # handler splits on this pattern. A delimiter is three or more dashes starting at
 # column 0, so an indented ``---`` inside a block scalar is part of the value.
 _FM_BOUNDARY = re.compile(r"^-{3,}\s*$", re.MULTILINE)
 
 
 def _split_frontmatter(text: str) -> Tuple[str, str]:
-    """Split SKILL.md the way MUSELOOP's loader does, without importing the library.
+    """Split SKILL.md the way museloop's loader does, without importing the library.
 
     python-frontmatter strips the whole text first, requires it to open with a
     delimiter, then splits at most twice. Porting the rule rather than declaring
@@ -325,20 +325,20 @@ def _split_frontmatter(text: str) -> Tuple[str, str]:
 
 
 def check_skill(skill_dir: Path, report: Report) -> Optional[str]:
-    """Check one skill against the five rules. Returns its name if MUSELOOP would load it."""
+    """Check one skill against the five rules. Returns its name if museloop would load it."""
     folder = skill_dir.name
     try:
         frontmatter, body = _split_frontmatter((skill_dir / "SKILL.md").read_text(encoding="utf-8"))
         meta = yaml.safe_load(frontmatter)
     except (OSError, UnicodeDecodeError, ValueError, yaml.YAMLError) as exc:
-        report.finding(SKIPPED, "skill.unparseable", folder, f"{exc}; MUSELOOP would skip this skill")
+        report.finding(SKIPPED, "skill.unparseable", folder, f"{exc}; museloop would skip this skill")
         return None
     if not isinstance(meta, dict):
         report.finding(
             SKIPPED,
             "skill.unparseable",
             folder,
-            "frontmatter is not a mapping; MUSELOOP would skip this skill",
+            "frontmatter is not a mapping; museloop would skip this skill",
         )
         return None
 
@@ -350,7 +350,7 @@ def check_skill(skill_dir: Path, report: Report) -> Optional[str]:
                 SKIPPED,
                 "skill.blank_field",
                 folder,
-                f"frontmatter {field} is missing or blank; MUSELOOP would skip this skill",
+                f"frontmatter {field} is missing or blank; museloop would skip this skill",
             )
             loadable = False
     if not isinstance(name, str) or not isinstance(description, str):
@@ -367,7 +367,7 @@ def check_skill(skill_dir: Path, report: Report) -> Optional[str]:
             SKIPPED,
             "skill.folder_name",
             folder,
-            f"folder name {folder!r} differs from frontmatter name {name!r}; MUSELOOP would skip this skill",
+            f"folder name {folder!r} differs from frontmatter name {name!r}; museloop would skip this skill",
         )
         loadable = False
     if not SKILL_NAME_RE.fullmatch(name):
@@ -411,12 +411,12 @@ def _within(real_root: Path, candidate: Path) -> bool:
 
 
 def discover_package_skills(root: Path, report: Report) -> List[str]:
-    """Mirror MUSELOOP's top-level discovery: immediate, non-recursive children of skills/.
+    """Mirror museloop's top-level discovery: immediate, non-recursive children of skills/.
 
-    The order of checks follows MUSELOOP's ``_discover_skills``: dot entries, the
+    The order of checks follows museloop's ``_discover_skills``: dot entries, the
     child's containment, non-directories, the SKILL.md's containment, then its
-    presence. MUSELOOP's walk of every nested entry in a skill (``_validate_skill_tree``)
-    is not repeated here; with the gate set, MUSELOOP's own findings cover it.
+    presence. museloop's walk of every nested entry in a skill (``_validate_skill_tree``)
+    is not repeated here; with the gate set, museloop's own findings cover it.
     """
     skills_dir = root / "skills"
     if not skills_dir.exists():
@@ -427,7 +427,7 @@ def discover_package_skills(root: Path, report: Report) -> List[str]:
             SKIPPED,
             "skills.not_a_directory",
             "skills",
-            "'skills' exists but is not a directory; MUSELOOP loads no skills",
+            "'skills' exists but is not a directory; museloop loads no skills",
         )
         return []
     real_root = Path(os.path.realpath(root))
@@ -440,7 +440,7 @@ def discover_package_skills(root: Path, report: Report) -> List[str]:
                 SKIPPED,
                 "skill.escapes_root",
                 child.name,
-                "resolves outside the package root; MUSELOOP would skip this skill",
+                "resolves outside the package root; museloop would skip this skill",
             )
             continue
         if not child.is_dir():
@@ -450,7 +450,7 @@ def discover_package_skills(root: Path, report: Report) -> List[str]:
                 SKIPPED,
                 "skill.escapes_root",
                 child.name,
-                "SKILL.md resolves outside the package root; MUSELOOP would skip this skill",
+                "SKILL.md resolves outside the package root; museloop would skip this skill",
             )
             continue
         if not (child / "SKILL.md").is_file():
@@ -458,7 +458,7 @@ def discover_package_skills(root: Path, report: Report) -> List[str]:
                 SKIPPED,
                 "skill.missing_skill_md",
                 child.name,
-                "no SKILL.md; MUSELOOP would skip this directory",
+                "no SKILL.md; museloop would skip this directory",
             )
             continue
         name = check_skill(child, report)
@@ -467,7 +467,7 @@ def discover_package_skills(root: Path, report: Report) -> List[str]:
     return loaded
 
 
-# --- MUSELOOP's own verdict ---------------------------------------------------------
+# --- museloop's own verdict ---------------------------------------------------------
 
 
 def run_museloop_validate(root: Path, report: Report) -> None:
@@ -510,8 +510,8 @@ def run_museloop_validate(root: Path, report: Report) -> None:
     report.info(
         f"museloop plugin validate --json ({museloop}): exit {proc.returncode}, loadable {loadable}, {len(findings)} findings"
     )
-    # Each MUSELOOP finding is reported as a WARNING, so it changes the audit's exit
-    # status even when MUSELOOP still calls the package loadable (a SKIPPED skill, say).
+    # Each museloop finding is reported as a WARNING, so it changes the audit's exit
+    # status even when museloop still calls the package loadable (a SKIPPED skill, say).
     for item in findings:
         if not isinstance(item, dict):
             continue
@@ -520,14 +520,14 @@ def run_museloop_validate(root: Path, report: Report) -> None:
             WARNING,
             f"museloop.{code}",
             str(item.get("path") or "plugin.json"),
-            f"MUSELOOP reported {item.get('severity', '?')}: {item.get('message', '')}",
+            f"museloop reported {item.get('severity', '?')}: {item.get('message', '')}",
         )
     if loadable is not True:
         report.finding(
             FATAL,
             "museloop.not_loadable",
             "plugin.json",
-            "MUSELOOP's own validator reports the package not loadable",
+            "museloop's own validator reports the package not loadable",
         )
 
 

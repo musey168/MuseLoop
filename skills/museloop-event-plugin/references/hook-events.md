@@ -1,6 +1,6 @@
-# MUSELOOP Plugin Hook Events
+# museloop Plugin Hook Events
 
-This reference documents every event type currently emitted by MUSELOOP and the dataclass delivered to each hook handler. Import both the `@hook` decorator and event dataclasses from `museloop.plugins`.
+This reference documents every event type currently emitted by museloop and the dataclass delivered to each hook handler. Import both the `@hook` decorator and event dataclasses from `museloop.plugins`.
 
 ## General contract
 
@@ -10,11 +10,11 @@ All events inherit from `MuseloopEvent`:
 |---|---|---|
 | `event_type` | `str` | The event identifier, e.g. `"post_send_message"`. Matches the string passed to `@hook(...)`. |
 | `timestamp` | `datetime` | Timezone-aware UTC, set at event construction. |
-| `session_id` | `str \| None` | Populated when the event originates from a known MUSELOOP session; `None` otherwise. |
+| `session_id` | `str \| None` | Populated when the event originates from a known museloop session; `None` otherwise. |
 
 All concrete events use the `post_` prefix to signal that they fire *after* the underlying operation has succeeded. There are no `pre_*` hooks today — a plugin cannot veto or mutate an operation in v1.
 
-Dispatch is fire-and-forget: exceptions raised inside a hook are caught by the registry and logged as warnings, never propagated back into MUSELOOP. No ordering is guaranteed across hooks or plugins.
+Dispatch is fire-and-forget: exceptions raised inside a hook are caught by the registry and logged as warnings, never propagated back into museloop. No ordering is guaranteed across hooks or plugins.
 
 ## Event catalog
 
@@ -36,7 +36,7 @@ Use cases: forwarding inter-agent messages to chat apps, audit logging, conversa
 
 ### `post_create_session`
 
-Fires after a MUSELOOP session is successfully created.
+Fires after a museloop session is successfully created.
 
 ```python
 @dataclass
@@ -51,7 +51,7 @@ Use cases: dashboard session tracking, alerting on new workflow start.
 
 ### `post_kill_session`
 
-Fires after a MUSELOOP session is successfully killed.
+Fires after a museloop session is successfully killed.
 
 ```python
 @dataclass
@@ -66,7 +66,7 @@ Use cases: cleanup of external resources tied to a session, end-of-workflow noti
 
 ### `post_create_terminal`
 
-Fires after a MUSELOOP terminal (an individual agent window inside a session) is successfully created.
+Fires after a museloop terminal (an individual agent window inside a session) is successfully created.
 
 ```python
 @dataclass
@@ -81,7 +81,7 @@ Use cases: per-agent observability, provider-specific setup, external inventory 
 
 ### `post_kill_terminal`
 
-Fires after a MUSELOOP terminal is successfully killed.
+Fires after a museloop terminal is successfully killed.
 
 ```python
 @dataclass

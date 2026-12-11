@@ -1,12 +1,12 @@
 ---
 name: museloop-mcp-apps
-description: Enable, operate, and extend MUSELOOP's MCP Apps surface — the host-rendered fleet dashboard visible inside MCP App hosts (Claude Desktop, ChatGPT, VS Code Copilot, Goose, Postman). Use when the user says "enable MCP Apps in MUSELOOP", "the ui://museloop views aren't rendering", "rebuild MCP Apps bundles", "add a new ui://museloop/* view", or "configure the MCP Apps OAuth scope layer". Operates on the MUSELOOP_MCP_APPS_ENABLED surface and the prebuilt artifact tree under apps_static/. Not for the localhost:9889 browser dashboard, not for plugins, providers, or session management.
+description: Enable, operate, and extend museloop's MCP Apps surface — the host-rendered fleet dashboard visible inside MCP App hosts (Claude Desktop, ChatGPT, VS Code Copilot, Goose, Postman). Use when the user says "enable MCP Apps in museloop", "the ui://museloop views aren't rendering", "rebuild MCP Apps bundles", "add a new ui://museloop/* view", or "configure the MCP Apps OAuth scope layer". Operates on the MUSELOOP_MCP_APPS_ENABLED surface and the prebuilt artifact tree under apps_static/. Not for the localhost:9889 browser dashboard, not for plugins, providers, or session management.
 compatibility: Requires MUSELOOP_MCP_APPS_ENABLED=true, museloop-server running, and an MCP App-capable host (SEP-1865).
 ---
 
-# MUSELOOP MCP Apps
+# museloop MCP Apps
 
-Operator + developer playbook for MUSELOOP's host-rendered fleet UI. Reference docs:
+Operator + developer playbook for museloop's host-rendered fleet UI. Reference docs:
 [`docs/mcp-apps.md`](https://github.com/musey168/museloop/blob/main/docs/mcp-apps.md);
 example: [`examples/mcp-apps/`](https://github.com/musey168/museloop/tree/main/examples/mcp-apps).
 
@@ -68,9 +68,9 @@ Beyond `tools/call`, the views exercise the spec's bidirectional channel:
 - **Model-context notes** (`ui/update-model-context`) — body-free gesture
   summaries keep the agent aware without leaking message contents.
 
-`preferredFrameSize` and `requiredScopes` are MUSELOOP additions, **not** spec
+`preferredFrameSize` and `requiredScopes` are museloop additions, **not** spec
 `_meta.ui` fields (the spec sizes via `containerDimensions` +
-`ui/notifications/size-changed`); MUSELOOP requests **no** elevated `permissions`.
+`ui/notifications/size-changed`); museloop requests **no** elevated `permissions`.
 
 See [assets/mcp-apps-example.md](assets/mcp-apps-example.md) for a worked MCP Apps integration example.
 
@@ -127,7 +127,7 @@ After building or modifying views, regenerate the demo media:
 cd museloop_mcp_apps && npm run build:all && npm run demo
 ```
 
-This runs `museloop_mcp_apps/scripts/record-demo.mjs` (in the MUSELOOP repository, not in this skill) which:
+This runs `museloop_mcp_apps/scripts/record-demo.mjs` (in the museloop repository, not in this skill) which:
 1. Boots the E2E harness server (serves built bundles in a real MCP-host iframe)
 2. Drives Chromium through: dashboard → agent detail → unified → event-stream
 3. Records video (`docs/media/mcp-apps-demo.webm`)

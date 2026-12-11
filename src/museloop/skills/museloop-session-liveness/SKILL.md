@@ -1,13 +1,13 @@
 ---
 name: museloop-session-liveness
-description: Verify whether a MUSELOOP session is actually alive and what it really
+description: Verify whether a museloop session is actually alive and what it really
   said, before reporting progress or completion to a user. Use alongside
-  museloop-session-management whenever you launch, poll, or report on a MUSELOOP session —
+  museloop-session-management whenever you launch, poll, or report on a museloop session —
   especially when a session appears stalled, a send times out, or a status value
   looks inconsistent with the output.
 ---
 
-# MUSELOOP Session Liveness
+# museloop Session Liveness
 
 Companion to `museloop-session-management`, which covers the mechanics of launching
 and messaging sessions. This skill covers a single question that mechanics alone
@@ -16,8 +16,8 @@ truth?**
 
 ## Why this matters
 
-Every MUSELOOP provider infers agent state by pattern-matching the rendered terminal
-screen. There is no structured protocol between MUSELOOP and the provider CLI. A
+Every museloop provider infers agent state by pattern-matching the rendered terminal
+screen. There is no structured protocol between museloop and the provider CLI. A
 provider that has exited, crashed, or stalled on an unanswerable dialog can
 leave a screen that still matches an `idle` or `processing` pattern.
 
@@ -106,10 +106,10 @@ rejection or a declining dialog will fail identically every time.
 
 ## Record what each session is for
 
-MUSELOOP stores a session's name, not its purpose. An inventory of live sessions
+museloop stores a session's name, not its purpose. An inventory of live sessions
 cannot tell you which is safe to touch.
 
-Keep a short registry outside MUSELOOP — one line per session you launch: name,
+Keep a short registry outside museloop — one line per session you launch: name,
 provider, working directory, purpose, date. Update it on launch and on
 shutdown, and read it before answering any question about what a session is
 doing or before acting on one.

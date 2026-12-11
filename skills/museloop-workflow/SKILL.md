@@ -1,17 +1,17 @@
 ---
 name: museloop-workflow
-description: Author and run MUSELOOP Python workflow scripts — multi-step, parameterized, fan-out
+description: Author and run museloop Python workflow scripts — multi-step, parameterized, fan-out
   orchestrations executed by `museloop workflow run`. Use when the user wants a repeatable multi-step
   job (e.g. data analysis over many files, a review pipeline, a parameterized batch). Also use
-  when the user says "write a MUSELOOP workflow script" or "fan this out over every file", or asks why
+  when the user says "write a museloop workflow script" or "fan this out over every file", or asks why
   a resumed run halted with a 409. Authoring ends at a validated script file; running it is a
   separate, user-approved step.
 ---
 
-# MUSELOOP Workflows
+# museloop Workflows
 
-A MUSELOOP workflow is a **Python script** you write, validate, and — only after asking the user —
-run through `museloop workflow run`. Each script drives one or more agent *steps* through MUSELOOP's
+A museloop workflow is a **Python script** you write, validate, and — only after asking the user —
+run through `museloop workflow run`. Each script drives one or more agent *steps* through museloop's
 shared substrate, so you can fan work out across agents, collect their results, and resume a
 run that was interrupted.
 
@@ -34,7 +34,7 @@ keep when there are multiple steps, fan-out, parameterization, or a need to resu
 ## The script API
 
 Author scripts import from the `museloop_workflow` package. This package runs **only in the script
-subprocess** and imports nothing from `museloop.*` — it talks to MUSELOOP over HTTP.
+subprocess** and imports nothing from `museloop.*` — it talks to museloop over HTTP.
 Its public surface:
 
 - `step(provider, agent, prompt, *, recovery, step_id=None, timeout=None, **opts) -> StepHandle` —
@@ -62,7 +62,7 @@ Its public surface:
 
 ## Declaring a recovery policy
 
-`recovery=` is **the author's claim about the step, and nothing more.** MUSELOOP has no mechanism to
+`recovery=` is **the author's claim about the step, and nothing more.** museloop has no mechanism to
 prove what a step does to the outside world, so it cannot and does not verify the claim. A
 recovery policy **DECLARES what re-running this step would mean; it never grants permission.**
 
@@ -71,13 +71,13 @@ The three values, all of which are statements you are making, not protections yo
 | Value | What you are asserting |
 | --- | --- |
 | `"idempotent"` | re-running this step has the same effect as running it once |
-| `"reconcile"` | re-running it needs a reconciliation step first (**deferred** — today MUSELOOP treats it exactly like `idempotent`) |
+| `"reconcile"` | re-running it needs a reconciliation step first (**deferred** — today museloop treats it exactly like `idempotent`) |
 | `"manual"` | do not decide this one without me — halt and ask |
 
 **`"idempotent"` grants nothing and protects nothing.** It does not make a step safe to re-run;
 it tells the resume gate that *you* believe it already is — and wherever the gate would otherwise
 stop and ask a human, it re-executes the step on your word instead. Declare it on a step that
-charges a card, sends mail, or files a ticket and MUSELOOP will charge the card again, exactly as
+charges a card, sends mail, or files a ticket and museloop will charge the card again, exactly as
 instructed. If you cannot show the step is safe to repeat, `"manual"` is the honest declaration.
 
 Omitting a policy is a **fourth, distinct state** — it is never silently read as `"manual"`. Use
@@ -105,7 +105,7 @@ predate this — but nothing new is generated in YAML.)
 
 ### a. AUTHOR
 
-**Create the spec through MUSELOOP, not by writing the file yourself.**
+**Create the spec through museloop, not by writing the file yourself.**
 
 ```
 museloop workflow create <name> --from-file ./draft.py     # human at a terminal
@@ -143,7 +143,7 @@ Fix **every** finding before proceeding — the lint findings are **load-bearing
 nits:
 
 - **`import museloop` is banned.** The script runs in a separate subprocess and
-  must reach MUSELOOP only over HTTP (the `museloop_workflow` shim). Importing the server package breaks
+  must reach museloop only over HTTP (the `museloop_workflow` shim). Importing the server package breaks
   that boundary.
 - **`random` / `time` / `datetime` / `uuid` warnings.** Resume **re-executes the script
   top-to-bottom** and replays journaled step results. Any nondeterministic value computed at
@@ -177,7 +177,7 @@ Attempt the run. If it is refused, the response tells you which of two things ha
 | `class` / `kind` | What happened | What to do |
 | --- | --- | --- |
 | `approval_required` | this plan has no approval yet | present the `plan_id` to the user and **stop** |
-| `plan_identity_unavailable` | MUSELOOP could not compute a plan identifier for the working directory | there is nothing to approve; follow `message`, retrying only when it says so, otherwise tell the user |
+| `plan_identity_unavailable` | museloop could not compute a plan identifier for the working directory | there is nothing to approve; follow `message`, retrying only when it says so, otherwise tell the user |
 
 On `approval_required`, show the user the identifier and the one command that grants it:
 
@@ -193,7 +193,7 @@ at a human's terminal.
 Once approved, run again and it proceeds. Approval binds the script, its inputs, the working
 directory's state and the installed agent profile set: change any of them and the next run needs its
 own approval. Editing or installing ANY agent profile changes the `plan_id` of every plan, not just
-the plans that name it. Edits to MUSELOOP memory, to managed `.env` values a profile references, to
+the plans that name it. Edits to museloop memory, to managed `.env` values a profile references, to
 installed skills or to plugin MCP servers do not change the `plan_id`, so a later run of the same plan
 uses them without asking again. Tell the user whenever you change any of these.
 
@@ -249,7 +249,7 @@ does not re-run. Each step lands on one of three outcomes:
   `True`, and its `.terminal_id` names a terminal that no longer exists, or is `None` if the
   stored attempt failed before its terminal existed.
 - **executed** — the step runs again for real.
-- **halted** — MUSELOOP will not decide this one alone, so the run stops there and waits for a human.
+- **halted** — museloop will not decide this one alone, so the run stops there and waits for a human.
 
 A fourth outcome ends the whole run rather than one step: if the script changed at a step's key,
 that step **diverges** and the run fails with `ReplayDivergenceError`. Deterministic scripts (see
@@ -464,7 +464,7 @@ def summarize(filename: str):
             # DECLARED, not defaulted. This step reads a file and returns text — it writes
             # nothing and charges nothing — so "re-running it has the same effect as running
             # it once" is an honest claim about THIS step. If it sent mail or filed a ticket,
-            # the honest declaration would be "manual", and MUSELOOP would halt and ask instead of
+            # the honest declaration would be "manual", and museloop would halt and ask instead of
             # repeating it. `recovery=` is your claim; nothing verifies it for you.
             recovery="idempotent",
         )

@@ -30,11 +30,11 @@
       "should_trigger": true
     },
     {
-      "query": "Write a MUSELOOP event plugin that posts to a webhook whenever museloop-server creates a session.",
+      "query": "Write a museloop event plugin that posts to a webhook whenever museloop-server creates a session.",
       "should_trigger": false
     },
     {
-      "query": "Which lifecycle events can a MUSELOOP event plugin subscribe to, and how is it discovered?",
+      "query": "Which lifecycle events can a museloop event plugin subscribe to, and how is it discovered?",
       "should_trigger": false
     },
     {
@@ -46,7 +46,7 @@
       "should_trigger": false
     },
     {
-      "query": "Add a new provider adapter so MUSELOOP can drive another CLI coding tool.",
+      "query": "Add a new provider adapter so museloop can drive another CLI coding tool.",
       "should_trigger": false
     },
     {
@@ -83,11 +83,11 @@
     },
     {
       "id": 3,
-      "prompt": "My manifest has a top-level hooks key and MUSELOOP still says loadable. Is that fine?",
-      "expected_output": "An explanation that the vendored schema is closed, that MUSELOOP tolerates an unrecognized top-level key as a WARNING and ignores it, and that client-specific data belongs under extensions.",
+      "prompt": "My manifest has a top-level hooks key and museloop still says loadable. Is that fine?",
+      "expected_output": "An explanation that the vendored schema is closed, that museloop tolerates an unrecognized top-level key as a WARNING and ignores it, and that client-specific data belongs under extensions.",
       "assertions": [
         "States that the schema sets additionalProperties to false",
-        "States that MUSELOOP reports the unrecognized top-level key as a WARNING and still loads the package",
+        "States that museloop reports the unrecognized top-level key as a WARNING and still loads the package",
         "Advises moving client-specific data under extensions with a namespace the author controls"
       ]
     }

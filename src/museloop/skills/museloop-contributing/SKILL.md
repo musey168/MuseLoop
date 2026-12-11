@@ -1,6 +1,6 @@
 ---
 name: museloop-contributing
-description: Contribute changes to the MUSELOOP codebase — the local
+description: Contribute changes to the museloop codebase — the local
   dev loop, the CI gate map, and the pre-PR checklist. Use when the user says "open a PR",
   "why did CI fail", "run the checks before I push", "the mypy/Code Quality job is red",
   "add a test and verify coverage", "bump a dependency", "the uv.lock diff is noisy",
@@ -11,7 +11,7 @@ description: Contribute changes to the MUSELOOP codebase — the local
   operating running sessions.
 ---
 
-# Contributing to MUSELOOP
+# Contributing to museloop
 
 How to make a change to the **museloop** codebase and get it through CI
 cleanly. Read this before pushing a branch or opening a PR. The canonical human docs are
@@ -81,9 +81,9 @@ noise. `test/test_museloop_contributing_skill_accuracy.py` fails if this table d
 | **AG-UI stock-client live (AC3)** | drives a real third-party AG-UI client against the surface | **Yes** |
 | **AG-UI operator dashboard** | `examples/ag-ui/ag-ui-operator-dashboard`: installs tmux, then `npm ci`, `test:dependencies`, `tsc`, vitest with a 100% coverage floor on `core/`, `vite build`, and a keyless e2e against a private museloop-server with `mock_cli` terminals | **Yes** |
 | **Agent Plugins dog-food (shift-left recording)** | records the plugin pipeline from `examples/agent-plugins/agent-plugins-dogfood/tools` and gates on drift | **Yes** |
-| **MUSELOOP MCP Apps** | MCP Apps build and frontend coverage summary | **Yes** |
+| **museloop MCP Apps** | MCP Apps build and frontend coverage summary | **Yes** |
 | **Coverage ratchet** | reads the Unit Tests 3.12 Python report and MCP Apps frontend summary | **Yes** |
-| **MUSELOOP MCP Apps E2E (Playwright)** | browser E2E over the `ui://museloop/*` views | **Yes** |
+| **museloop MCP Apps E2E (Playwright)** | browser E2E over the `ui://museloop/*` views | **Yes** |
 | **Rust TUI** (Linux x86_64 / macOS arm64) | `cargo test` for the `tui/` crate | **Yes** |
 | **Web UI Build** | frontend build | **Yes** |
 | **AI-DLC Portfolio Example** | example project builds | **Yes** |
@@ -173,7 +173,7 @@ two checks can share a name, is in
   full suite, though** — it excludes `test/e2e` and the Kiro provider integration test by
   path (see the callout above), so those two are only ever covered by someone running them
   deliberately.
-- **A test that touches MUSELOOP's own state can pass only on your machine.** Run it under a
+- **A test that touches museloop's own state can pass only on your machine.** Run it under a
   throwaway `HOME` **and** a throwaway `MUSELOOP_HOME_DIR` — `HOME` alone is not enough. The recipe,
   and why its exact shape decides whether a failing run reports success, is in
   [`references/test-isolation.md`](references/test-isolation.md).

@@ -1,6 +1,6 @@
 # Provider Template
 
-Annotated template for creating a new MUSELOOP provider. Replace `NewCli` / `new_cli` with your provider name.
+Annotated template for creating a new museloop provider. Replace `NewCli` / `new_cli` with your provider name.
 
 ```python
 """New CLI provider implementation."""

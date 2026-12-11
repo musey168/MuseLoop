@@ -1,7 +1,7 @@
 # AG-UI Run Plane Reference
 
 The run plane (`POST /agui/v1/run`) provides a stock AG-UI wire dialect for
-driving and observing a MUSELOOP session as a single SSE stream.
+driving and observing a museloop session as a single SSE stream.
 
 ## Endpoint
 
@@ -79,7 +79,7 @@ an event source into `run_plane_stream`; `POST /agui/v1/run` does not.
 
 ## Interrupts
 
-When a terminal enters `WAITING_USER_ANSWER`, MUSELOOP records an interrupt. The
+When a terminal enters `WAITING_USER_ANSWER`, museloop records an interrupt. The
 next run ends with `RUN_FINISHED` whose `outcome.interrupts` lists it. An
 interrupt is not an event of its own and has no `type` field (the 1.0 schema
 closes `Interrupt`, so an extra key is invalid). This is a real frame from the
@@ -122,14 +122,14 @@ run plane, with one interrupt raised by a `kiro_cli` terminal:
 ```
 
 - `reason` is top-level: the classified prompt, `<provider>:<kind>`.
-- `message` is the prompt text MUSELOOP could extract, which may be empty.
-- `metadata` holds MUSELOOP's own detail: `provider`, `terminalId`, `sessionName`
+- `message` is the prompt text museloop could extract, which may be empty.
+- `metadata` holds museloop's own detail: `provider`, `terminalId`, `sessionName`
   and the `options` the prompt offers.
 - `subagentRunId` is `terminal:<id>`, the id the ambient stream
   (`GET`/`POST /agui/v1/stream`) gives that terminal's `SUBAGENT_STARTED`, so a
   client can tie the prompt to the invocation it already shows. It is absent,
   never null, when an interrupt has no terminal. `RUN_*` frames never carry it.
-- `expiresAt` appears only when MUSELOOP knows a deadline, which today it does not.
+- `expiresAt` appears only when museloop knows a deadline, which today it does not.
 
 `responseSchema` is built per interrupt. `editedArgs` appears only when that
 interrupt offers `edit`, and it is the edited answer text typed into the
@@ -180,7 +180,7 @@ agent's prompt, not replacement tool arguments.
 ## Replay Contract
 
 Each connection to `GET`/`POST /agui/v1/stream` is a new AG-UI run. A cursor
-(a MUSELOOP extension) only chooses which buffered records that run narrates first,
+(a museloop extension) only chooses which buffered records that run narrates first,
 before its `STATE_SNAPSHOT`:
 - `since` (`?since=` on GET, `forwardedProps.museloop.since` on POST) must be valid
   ISO-8601 (datetime comparison, not lexicographic); malformed → HTTP 400

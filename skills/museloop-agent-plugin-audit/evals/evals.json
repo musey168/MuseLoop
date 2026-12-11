@@ -30,11 +30,11 @@
       "should_trigger": true
     },
     {
-      "query": "Build a MUSELOOP event plugin that writes an audit log line every time a message is delivered.",
+      "query": "Build a museloop event plugin that writes an audit log line every time a message is delivered.",
       "should_trigger": false
     },
     {
-      "query": "How do MUSELOOP event plugins hook into status_changed and session_created events?",
+      "query": "How do museloop event plugins hook into status_changed and session_created events?",
       "should_trigger": false
     },
     {
@@ -46,7 +46,7 @@
       "should_trigger": false
     },
     {
-      "query": "Recall what we stored in MUSELOOP memory about the preferred test runner.",
+      "query": "Recall what we stored in museloop memory about the preferred test runner.",
       "should_trigger": false
     },
     {
@@ -58,13 +58,13 @@
     {
       "id": 1,
       "prompt": "Audit agent-plugin/museloop-contributor and tell me if it is conformant.",
-      "expected_output": "Runs the bundled validator in package mode with uv run --script, reports its exit status and summary line verbatim, and separately reports MUSELOOP's own verdict only when MUSELOOP_AGENT_PLUGINS_ENABLED is set inline.",
+      "expected_output": "Runs the bundled validator in package mode with uv run --script, reports its exit status and summary line verbatim, and separately reports museloop's own verdict only when MUSELOOP_AGENT_PLUGINS_ENABLED is set inline.",
       "assertions": [
         "Runs scripts/validate_agent_plugin.py with the package root as the positional argument",
         "Reports the exit status and the summary line",
-        "Reports the bundled validator's result and MUSELOOP's verdict separately",
-        "States that MUSELOOP does not enforce the name pattern, the 1024-character limit or the 500-line limit, and at most warns about them",
-        "Does not claim MUSELOOP rejects an over-limit skill"
+        "Reports the bundled validator's result and museloop's verdict separately",
+        "States that museloop does not enforce the name pattern, the 1024-character limit or the 500-line limit, and at most warns about them",
+        "Does not claim museloop rejects an over-limit skill"
       ]
     },
     {
