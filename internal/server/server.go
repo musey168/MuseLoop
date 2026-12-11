@@ -79,7 +79,7 @@ type healthResponse struct {
 func (e *Engine) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/health", e.handleHealth)
-	mux.HandleFunc("/api/v1/issues", e.handleIssueList)
+	mux.HandleFunc("/api/v1/issues", e.handleIssues)
 	mux.HandleFunc("/api/v1/issues/", e.handleIssueRoute)
 	mux.HandleFunc("/api/v1/projects", e.handleProjectList)
 	mux.HandleFunc("/api/v1/projects/", e.handleProjectRoute)

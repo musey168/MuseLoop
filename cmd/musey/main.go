@@ -65,7 +65,7 @@ func usage() {
   doctor   体检：codex、git、配置、磁盘与内存
   serve    启动引擎（HTTP 只绑 127.0.0.1:7878）
   status   查看引擎状态（经 HTTP 调 GET /api/v1/health）
-  issue    工单列表、详情与认领（issue list / show / claim / release）
+  issue    工单列表、详情、建票与认领（issue list / show / add / claim / release）
   project  项目列表、详情与归档（project list / show / archive）
   version  打印版本`)
 }
@@ -181,12 +181,14 @@ func runStatus(args []string) {
 func runIssue(args []string) {
 	if len(args) == 0 {
 		fmt.Fprintln(os.Stderr, "用法：musey issue list [--status --source --repo --label --q --project] [--json] | "+
-			"musey issue show|claim|release <工单号> [--json]")
+			"musey issue add \"<标题>\" [--json] | musey issue show|claim|release <工单号> [--json]")
 		os.Exit(1)
 	}
 	switch args[0] {
 	case "list":
 		runIssueList(args[1:])
+	case "add":
+		runIssueAdd(args[1:])
 	case "show":
 		runIssueShow(args[1:])
 	case "claim":
@@ -194,7 +196,7 @@ func runIssue(args []string) {
 	case "release":
 		runIssueRelease(args[1:])
 	default:
-		fmt.Fprintf(os.Stderr, "未知子命令：musey issue %s（可用 list / show / claim / release）\n", args[0])
+		fmt.Fprintf(os.Stderr, "未知子命令：musey issue %s（可用 list / add / show / claim / release）\n", args[0])
 		os.Exit(1)
 	}
 }
@@ -248,6 +250,42 @@ func runIssueList(args []string) {
 	for _, it := range issues {
 		fmt.Printf("%s\t%s\t%s\t%s\n", it.ID, it.Status, it.Source, it.Title)
 	}
+}
+
+// runIssueAdd 在内建需求板建一张票：musey issue add "<标题>"。
+func runIssueAdd(args []string) {
+	addr := server.ListenAddr
+	asJSON := false
+	var parts []string
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--addr":
+			if i+1 < len(args) {
+				addr = args[i+1]
+				i++
+			}
+		case "--json":
+			asJSON = true
+		default:
+			parts = append(parts, args[i])
+		}
+	}
+	title := strings.TrimSpace(strings.Join(parts, " "))
+	if title == "" {
+		fmt.Fprintln(os.Stderr, "用法：musey issue add \"<标题>\" [--json]")
+		os.Exit(1)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	d, err := client.New(addr).CreateIssue(ctx, title, "")
+	if err != nil {
+		failClient(err, addr)
+	}
+	if asJSON {
+		outputIssueDetail(d, true)
+		return
+	}
+	fmt.Printf("已建票：%s（来源 %s，状态 %s，标题 %s）\n", d.ID, d.Source, d.Status, d.Title)
 }
 
 // parseIssueTarget 解析「[--addr host:port] [--json] <工单号>」这类参数，show/claim/release 共用。
@@ -527,10 +565,10 @@ func outputProject(p client.ProjectSummary, asJSON bool) {
 		fmt.Println(string(out))
 		return
 	}
-	fmt.Printf("项目：%s\n显示名：%s\n状态：%s\n并发上限：%d\n工作区根：%s\n默认仓库：%s\n"+
-		"在跑：%d\n工单数：%d\n今日成本：$%.4f / ¥%.4f\n预算余量：$%.2f\n",
-		p.ID, p.Name, p.State, p.MaxConcurrent, p.WorkspaceRoot, orDash(p.DefaultRepoURL),
-		p.RunningCount, p.IssueCount, p.CostTodayUSD, p.CostTodayCNY, p.BudgetRemainingUSD)
+	fmt.Printf("项目：%s\n显示名：%s\n状态：%s\n流程：%s\n并发上限：%d\n工作区根：%s\n默认仓库：%s\n"+
+		"日预算：$%.2f（警告 %d%%）\n",
+		p.ID, p.Name, p.State, orDash(p.Workflow), p.MaxConcurrent, p.WorkspaceRoot, orDash(p.DefaultRepoURL),
+		p.Budget.DailyUSD, p.Budget.WarnPercent)
 	if len(p.Repos) > 0 {
 		fmt.Println("绑定仓库：")
 		for _, r := range p.Repos {

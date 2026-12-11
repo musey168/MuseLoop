@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -15,6 +16,9 @@ import (
 
 // ErrIssueNotFound 表示按主键查不到工单。
 var ErrIssueNotFound = errors.New("工单不存在")
+
+// BoardSource 是内建需求板的来源标识；board 票与平台票同表存放，仅来源字段区分（ADR 0013）。
+const BoardSource = "board"
 
 // issueStatuses 是内部状态白名单（docs/规格-数据表.md · issues.status）。
 var issueStatuses = map[string]bool{
@@ -292,6 +296,44 @@ func (s *Store) GetIssue(ctx context.Context, id string) (IssueDetail, error) {
 		}
 	}
 	return d, nil
+}
+
+// CreateBoardIssue 在内建需求板新建一张票，返回工单主键 id（形如 board:1）。
+//
+// 工单号取内建板自己的递增序号，与 file / github 等来源的编号互不干扰；
+// 取号与插入在同一写事务内完成，并发建票不会撞号或互相覆盖（A6 静默失败）。
+func (s *Store) CreateBoardIssue(ctx context.Context, title, body string) (string, error) {
+	title = strings.TrimSpace(title)
+	if title == "" {
+		return "", fmt.Errorf("工单标题不能为空")
+	}
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	var id string
+	err := s.Write(ctx, func(tx *sql.Tx) error {
+		var next int
+		if err := tx.QueryRowContext(ctx,
+			"SELECT COALESCE(MAX(CAST(identifier AS INTEGER)), 0) + 1 FROM issues WHERE source = ?",
+			BoardSource,
+		).Scan(&next); err != nil {
+			return fmt.Errorf("分配内建板工单号失败：%w", err)
+		}
+		identifier := strconv.Itoa(next)
+		id = BoardSource + ":" + identifier
+		if _, err := tx.ExecContext(ctx, `INSERT INTO issues
+			(id, source, project_id, work_type, repo_url, identifier, title, body, status,
+			 labels, priority, assignee, url, extra, created_at, updated_at, first_seen_at, last_seen_at)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			id, BoardSource, nil, "code", "", identifier, title, body, "todo",
+			"[]", nil, "", "", "{}", now, now, now, now,
+		); err != nil {
+			return fmt.Errorf("写入内建板工单失败：%w", err)
+		}
+		return refreshIssueFTS(ctx, tx, id, title, body)
+	})
+	if err != nil {
+		return "", err
+	}
+	return id, nil
 }
 
 // issueColumns 是 Issue 结构对应的列顺序，供列表与详情共用。

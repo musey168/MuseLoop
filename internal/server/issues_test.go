@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/musey168/museloop/internal/model"
@@ -110,9 +111,13 @@ func TestIssuesUnavailableWithoutStore(t *testing.T) {
 
 func TestIssueListWrongMethod(t *testing.T) {
 	ts, _ := newIssueServer(t)
-	resp, err := http.Post(ts.URL+"/api/v1/issues", "application/json", nil)
+	req, err := http.NewRequest(http.MethodPut, ts.URL+"/api/v1/issues", nil)
 	if err != nil {
-		t.Fatalf("POST 失败：%v", err)
+		t.Fatalf("构造请求失败：%v", err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("PUT 失败：%v", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusMethodNotAllowed {
@@ -122,5 +127,46 @@ func TestIssueListWrongMethod(t *testing.T) {
 	_ = json.NewDecoder(resp.Body).Decode(&body)
 	if e := errorField(t, body); e["code"] != "method_not_allowed" {
 		t.Errorf("错误码 = %v，期望 method_not_allowed", e["code"])
+	}
+}
+
+// 建票经真实 HTTP+SQLite：POST /api/v1/issues 建出 board 票，详情可见、可被认领捡起。
+func TestIssueCreateOverHTTP(t *testing.T) {
+	ts, _ := newIssueServer(t)
+
+	status, body := postJSON(t, ts.URL+"/api/v1/issues", `{"title":"内建需求板建的票","body":"正文"}`)
+	if status != http.StatusCreated {
+		t.Fatalf("建票状态码 = %d，期望 201：%#v", status, body)
+	}
+	id, _ := body["id"].(string)
+	if !strings.HasPrefix(id, "board:") {
+		t.Fatalf("工单号应以 board: 开头，得到 %q", id)
+	}
+	if body["source"] != "board" || body["title"] != "内建需求板建的票" || body["status"] != "todo" {
+		t.Fatalf("建票返回不符：%#v", body)
+	}
+
+	// 详情能看到这张票。
+	status, detail := getJSON(t, ts.URL+"/api/v1/issues/"+id)
+	if status != http.StatusOK || detail["source"] != "board" || detail["body"] != "正文" {
+		t.Fatalf("详情不符：%d %#v", status, detail)
+	}
+
+	// 与 file/github 票同构，能被认领流程捡起。
+	status, claimed := postJSON(t, ts.URL+"/api/v1/issues/"+id+"/claim", `{"holder":"scheduler:1"}`)
+	if status != http.StatusOK || claimed["status"] != "claimed" || claimed["claimed_by"] != "scheduler:1" {
+		t.Fatalf("内建板票应能被认领，得到 %d %#v", status, claimed)
+	}
+}
+
+// 空标题 → 422 校验错，并给出下一步。
+func TestIssueCreateEmptyTitle(t *testing.T) {
+	ts, _ := newIssueServer(t)
+	status, body := postJSON(t, ts.URL+"/api/v1/issues", `{"title":"   "}`)
+	if status != http.StatusUnprocessableEntity {
+		t.Fatalf("空标题状态码 = %d，期望 422：%#v", status, body)
+	}
+	if e := errorField(t, body); e["code"] != "title_required" {
+		t.Errorf("错误码 = %v，期望 title_required", e["code"])
 	}
 }
