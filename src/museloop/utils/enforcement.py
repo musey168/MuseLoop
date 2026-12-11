@@ -2,7 +2,7 @@
 
 One table, consumed by the launch confirmation gate, the server-side warning
 in ``terminal_service`` and the documentation tables (a test keeps
-``SECURITY.md`` and ``docs/tool-restrictions.md`` in step with it), so the
+``SECURITY.md`` and ``docs/upstream/tool-restrictions.md`` in step with it), so the
 answer to "does the Blocked list mean anything on this provider?" cannot
 drift between the code and what the operator is shown.
 
@@ -18,9 +18,10 @@ Three levels:
 
 from typing import Dict, Optional, Sequence
 
-NATIVE = "native"
-PROMPT = "prompt"
-NONE = "none"
+# 这三个取值会直接拼进给使用者看的句子，所以用中文。
+NATIVE = "原生"
+PROMPT = "提示"
+NONE = "无"
 
 PROVIDER_ENFORCEMENT: Dict[str, str] = {
     "claude_code": NATIVE,  # --disallowedTools
@@ -83,14 +84,11 @@ def describe_enforcement(provider: str, allowed_tools: Optional[Sequence[str]]) 
     """One line for the launch gate saying what the Blocked list is worth here."""
     level = enforcement_for(provider)
     if level == NATIVE and is_install_time(provider):
-        return (
-            "native at install time (the installed agent's policy applies; "
-            "launch overrides do not change it)"
-        )
+        return "原生（安装时生效：按已安装智能体自己的策略，启动参数改不了它）"
     if level == NATIVE:
-        return "native (the provider refuses blocked tools)"
+        return "原生（被禁的工具由智能体自己拒绝）"
     if not is_restricted(allowed_tools):
-        return f"{level} (not applicable: the policy is unrestricted)"
+        return f"{level}（不适用：策略没有限制）"
     if level == PROMPT:
-        return "prompt-only (the agent is told, not prevented; treat as unrestricted)"
-    return "none (the provider applies no restriction; the agent runs unrestricted)"
+        return "提示（只是告诉智能体，不是拦它；按不受限处理）"
+    return "无（不做任何限制；智能体不受限运行）"

@@ -515,7 +515,7 @@ class AgentHandoffWithApproval(AguiConstruct):
         approval_card UI intent, and returns the interrupt.
         """
         reason = classify_reason(provider, raw_prompt)
-        # Metadata-only contract (docs/agui.md, "privacy tests"): the raw prompt
+        # Metadata-only contract (docs/upstream/agui.md, "privacy tests"): the raw prompt
         # is terminal-stdout BODY and must never reach the AG-UI wire. The
         # classified category is carried by `reason`; the human-readable body is
         # dropped here so it is absent from the approval_card props, the

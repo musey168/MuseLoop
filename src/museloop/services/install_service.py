@@ -218,7 +218,7 @@ def _kiro_install_resources(context_file: Path, profile: AgentProfile) -> List[s
     # the symlink as a directory entry and resolves through it, with no
     # recursive descent to opt out of. It covers exactly the layout museloop
     # guarantees — skills are immediate children of the store (see
-    # docs/skills.md "No nested skill directories") — so it alone is
+    # docs/upstream/skills.md "No nested skill directories") — so it alone is
     # sufficient for museloop-managed skills. `**/SKILL.md` is kept because
     # Kiro supports nested skill directories natively even though museloop's
     # own catalog does not, and dropping it would silently narrow a
@@ -1755,7 +1755,7 @@ def _materialize_opencode_mcp(
     server is still written into the shared ``mcp`` section, it is simply not
     switched on for an agent that was not granted it. Membership follows
     ``tool_mapping.granted_mcp_servers`` — ``"*"``, an explicit ``@<name>``, or a
-    matching glob, which is what ``docs/agent-plugins.md`` documents — and it is
+    matching glob, which is what ``docs/upstream/agent-plugins.md`` documents — and it is
     the ONE rule Grok's launch path uses too, rather than a second matcher free
     to drift from it. The expansion is over the names actually written here, so a
     pattern can only ever select from what was delivered, and a human still had

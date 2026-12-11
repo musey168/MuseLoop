@@ -88,7 +88,7 @@ TURN_START_CONFIRM_SECONDS = 8.0
 # lower setting) is raised (see ``TmuxClient._set_server_history_limit``). The
 # option is global, so the operator's own new windows on that server get it
 # too. ``MUSELOOP_TMUX_HISTORY_LIMIT`` overrides the value; 0 disables the raise
-# (``docs/tmux.md`` documents the memory cost).
+# (``docs/upstream/tmux.md`` documents the memory cost).
 #
 # tmux's default is 2000 lines, which is SHALLOWER than the deepest rung of
 # ``get_output``'s extraction escalation (5000 lines, see
@@ -458,7 +458,7 @@ SKILLS_DIR = MUSELOOP_HOME_DIR / "skills"
 
 # =============================================================================
 # Agent Plugins (the portable open specification — NOT the event-plugin system
-# under ``plugins/``; see docs/agent-plugins.md vs docs/plugins.md)
+# under ``plugins/``; see docs/upstream/agent-plugins.md vs docs/upstream/plugins.md)
 # =============================================================================
 # Installed Agent Plugins. Each child directory is one plugin's PLUGIN_ROOT and
 # holds the exact package bytes, which museloop never mutates. museloop-owned install
@@ -939,7 +939,7 @@ ROLE_TOOL_DEFAULTS = {
 # tools it does not. Every other role, built-in or custom, defaults to its own
 # allowedTools (it can hand down what it holds, nothing more). A custom role
 # named ``supervisor`` in settings.json keeps this entry: the table is keyed by
-# the name, not by the built-in list. See docs/tool-restrictions.md.
+# the name, not by the built-in list. See docs/upstream/tool-restrictions.md.
 ROLE_DELEGATE_DEFAULTS = {
     "supervisor": ["*"],
 }
@@ -951,8 +951,8 @@ ROLE_DELEGATE_DEFAULTS = {
 # all-or-nothing MCP-server-level grant -- a profile should be able to keep
 # orchestration tools while declining peer-to-peer discovery. Deliberately
 # NOT in any built-in role's defaults above; a profile author adds it
-# explicitly (see docs/tool-restrictions.md and
-# docs/discovery-tool-coexistence.md for the full rationale and enforcement
+# explicitly (see docs/upstream/tool-restrictions.md and
+# docs/upstream/discovery-tool-coexistence.md for the full rationale and enforcement
 # mechanism).
 DISCOVERY_TOOL_MARKER = "discovery"
 

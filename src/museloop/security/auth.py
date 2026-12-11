@@ -39,7 +39,7 @@ behind the HTTP-only guard). It depends only on ``constants`` and ``pyjwt``.
 actual authentication *enforcement* boundary (not a UX gate), so it is kept on
 direct ``os.getenv`` reads rather than routed through ``ConfigService`` to
 avoid changing security-critical resolution behavior in this PR. See
-docs/configuration.md for the full rationale.
+docs/upstream/configuration.md for the full rationale.
 """
 
 import hmac

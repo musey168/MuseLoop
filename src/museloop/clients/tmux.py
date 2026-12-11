@@ -820,7 +820,7 @@ class TmuxClient:
         windows and sessions on that server get the floor too; panes that
         already exist keep the scrollback they have. An operator who wants a
         smaller floor sets ``MUSELOOP_TMUX_HISTORY_LIMIT`` (0 disables the raise);
-        ``docs/tmux.md`` has the cost (about 38 MB of tmux memory for a pane
+        ``docs/upstream/tmux.md`` has the cost (about 38 MB of tmux memory for a pane
         that fills 50000 lines of 100 characters, allocated lazily as output
         arrives). If the current value cannot be read, nothing is set: a
         failed read on a live server must not become an overwrite.

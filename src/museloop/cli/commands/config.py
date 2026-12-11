@@ -70,7 +70,7 @@ def set_cmd(key, value):
     if key.startswith(_ENV_ONLY_SECTIONS):
         click.echo(
             f"警告：'{key}' 已保存但暂时不影响运行时 —— "
-            "实际读取的只有它对应的 MUSELOOP_* 环境变量（见 docs/configuration.md）。",
+            "实际读取的只有它对应的 MUSELOOP_* 环境变量（见 docs/upstream/configuration.md）。",
             err=True,
         )
 

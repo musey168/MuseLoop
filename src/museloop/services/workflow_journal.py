@@ -861,7 +861,7 @@ def revoke_unconsumed_decisions(run_id: str, prior_states: Mapping[str, str]) ->
        dispatches it and ``rerun_authorized`` stands;
     3. a ``skip`` is NEVER consumed by anything, on any path, because a replay writes no row
        BY DESIGN. One ``skip`` was therefore standing authorisation for every future resume of
-       that run — which is precisely what the CLI, the MCP tool, ``docs/workflows.md``, the
+       that run — which is precisely what the CLI, the MCP tool, ``docs/upstream/workflows.md``, the
        authoring guide and ``SKILL.md`` all promise it is not.
 
     A COMPARE-AND-SET, NEVER A BLIND WRITE. Each ``UPDATE`` carries

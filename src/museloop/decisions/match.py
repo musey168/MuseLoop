@@ -157,7 +157,7 @@ def match(inputs: MatchInputs) -> MatchResult:
     # The cover vectors compare left to right: the most important need first, which is the
     # documented rule, not the most needs covered. With all three needs, a model covering only
     # long_context beats one covering deep_reasoning and read_only. A known limitation (see
-    # docs/decisions.md); a rule that covers the most needs is a follow-up. Not changed here.
+    # docs/upstream/decisions.md); a rule that covers the most needs is a follow-up. Not changed here.
     best_cover = max(candidate.cover for candidate in found)
     if not any(best_cover):
         return _default("no_cover", inputs, needs, found)

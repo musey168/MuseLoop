@@ -3203,11 +3203,10 @@ async def _create_terminal_unguarded(
             and "*" not in allowed_tools
         ):
             logger.warning(
-                f"Terminal {terminal_id}: provider '{provider}' cannot enforce tool "
-                f"restrictions ({enforcement_for(provider)} enforcement) but profile "
-                f"'{agent_profile}' requests {allowed_tools}. Treat this worker as "
-                f"unrestricted; for enforced restrictions use one of: "
-                f"{', '.join(native_providers())}."
+                f"终端 {terminal_id}：智能体 {provider} 无法真正执行工具限制"
+                f"（限制强度：{enforcement_for(provider)}），但配置档 {agent_profile} "
+                f"申请了 {allowed_tools}。请把这个工人当成不受限处理；需要强制限制时，"
+                f"改用下列智能体之一：{'、'.join(native_providers())}。"
             )
         elif (
             provider == ProviderType.KIRO_CLI.value
@@ -3219,10 +3218,10 @@ async def _create_terminal_unguarded(
             # before museloop put the policy there still says ["*"], so the
             # restriction this request carries is not what the agent runs with.
             logger.warning(
-                f"Terminal {terminal_id}: the installed Kiro agent '{agent_profile}' has "
-                f'tools ["*"]; it predates native enforcement, so the requested '
-                f"restriction {allowed_tools} is NOT applied. Treat this worker as "
-                f"unrestricted until `museloop install {agent_profile} --provider kiro_cli` is re-run."
+                f"终端 {terminal_id}：已安装的 Kiro 智能体 {agent_profile} 的 "
+                f'tools 仍是 ["*"]，它早于原生限制机制，所以这次申请的限制 {allowed_tools} '
+                f"不会生效。请把这个工人当成不受限处理，直到重新执行 "
+                f"`museloop install {agent_profile} --provider kiro_cli`。"
             )
 
         # Step 6 inputs: the provider is created and registered inside the

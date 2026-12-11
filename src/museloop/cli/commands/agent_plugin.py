@@ -4,7 +4,7 @@
 ``raise click.ClickException(str(exc))`` 约定，以及同样的改动后刷新内置智能体提示词。
 
 **动词选择即决策 M1。** design.md 记为方案 A（用 ``museloop plugin`` 而不是
-``museloop agent-plugin``），由 issue 作者在 #573 签核。``docs/plugins.md`` 曾为*事件*插件
+``museloop agent-plugin``），由 issue 作者在 #573 签核。``docs/upstream/plugins.md`` 曾为*事件*插件
 承诺过 ``museloop plugin list/info/enable/disable``，占用这个名词就等于撤回那个承诺。这套
 界面已经建好，但在毕业（#1244）之前不对最终用户发布；那道门槛卡的是发布，不是构建，
 而换动词只需要改 ``cli/main.py`` 的一行加上本分组的名字。
@@ -129,7 +129,7 @@ def _echo_affected(affected: List[AffectedSession]) -> None:
 def agent_plugin() -> None:
     """管理智能体插件（Agent Plugins 1.0.0）。
 
-    不要和 museloop 的事件插件系统混淆（见 docs/plugins.md），后者响应 museloop 的生命周期事件，
+    不要和 museloop 的事件插件系统混淆（见 docs/upstream/plugins.md），后者响应 museloop 的生命周期事件，
     另行管理。
 
     在毕业（#1244）之前，它不出现在 ``museloop --help`` 里，并且除非设置了

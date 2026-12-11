@@ -278,7 +278,7 @@ def launch(
                 resolved_allowed_tools = resolve_allowed_tools(None, None, None)
         # The delegation ceiling the server will record for this terminal (what
         # it may grant to workers it assigns/hands off to); see
-        # docs/tool-restrictions.md "Delegation ceiling".
+        # docs/upstream/tool-restrictions.md "Delegation ceiling".
         from museloop.utils.delegation import resolve_delegate_tools
 
         resolved_delegate_tools = resolve_delegate_tools(
@@ -343,13 +343,13 @@ def launch(
                     # OpenCode's `--auto` is not passed: v2's `opencode mini`
                     # rejects it, on v1 museloop does not pass it, and on neither
                     # does it override the install-time deny rules. So
-                    # permissions are install-time only (docs/opencode-cli.md).
+                    # permissions are install-time only (docs/upstream/opencode-cli.md).
                     click.echo(
                         click.style(
                             "  注意：--yolo 对 opencode_cli 运行时没有效果。\n"
                             "  权限在 museloop install 时就定下了。要不受限访问，请在配置档里设\n"
                             "  'allowedTools: [\"*\"]' 并重新运行 'museloop install'。\n"
-                            "  详见 docs/opencode-cli.md。\n",
+                            "  详见 docs/upstream/opencode-cli.md。\n",
                             fg="yellow",
                         )
                     )
@@ -416,7 +416,7 @@ def launch(
                     click.echo(
                         "  注意：没有设置 role 或 allowedTools —— 按 'developer' 处理。\n"
                         "  在智能体配置档里加上 'role' 或 'allowedTools' 即可控制工具访问。\n"
-                        "  文档：https://github.com/musey168/museloop/blob/main/docs/tool-restrictions.md\n"
+                        "  文档：https://github.com/musey168/museloop/blob/main/docs/upstream/tool-restrictions.md\n"
                     )
                 click.echo(
                     "  下次不想看到这个提示，加 --auto-approve 重新启动\n"
@@ -539,7 +539,7 @@ def launch(
                 click.style(
                     "  警告：memory_manager 边车没有启动。\n"
                     f"  {sidecar.get('detail') or '服务端拒绝了它'}\n"
-                    "  见 docs/tool-restrictions.md（`museloop launch --memory` 要求主智能体的"
+                    "  见 docs/upstream/tool-restrictions.md（`museloop launch --memory` 要求主智能体的"
                     "下派上限覆盖 @museloop-mcp-server、fs_read、fs_list）。\n",
                     fg="yellow",
                 )

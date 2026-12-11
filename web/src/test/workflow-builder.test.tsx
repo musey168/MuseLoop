@@ -742,7 +742,7 @@ describe('WorkflowBuilder', () => {
     expect(note).toHaveTextContent('执行 assign 或 send_message 步骤（尚未实现）')
     expect(note).toHaveTextContent('这类场景请改用 Python 工作流。')
     const link = within(note).getByRole('link', { name: '工作流文档' })
-    expect(link).toHaveAttribute('href', 'https://github.com/musey168/museloop/blob/main/docs/workflows.md')
+    expect(link).toHaveAttribute('href', 'https://github.com/musey168/museloop/blob/main/docs/upstream/workflows.md')
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
   })

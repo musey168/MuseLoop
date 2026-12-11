@@ -58,7 +58,7 @@ hence a fresh run always re-checks. This module does NOT by itself reach a run t
 and approved before the upgrade and left resumable: ``approval_gate.ensure_plan_approved`` queries the
 stored ``plan_id`` verbatim and resume reuses a run's frozen ``plan_id`` rather than recomputing it, so
 such a resume still proceeds on its original ``plan-v1`` approval today. Operators re-approve once per
-plan on its next fresh run; see ``docs/workflows.md``.
+plan on its next fresh run; see ``docs/upstream/workflows.md``.
 
 NAMED RATHER THAN INLINED because ``compute`` writes it and ``scheme_of`` reads it: two literals is the
 drift that would let one side stop recognising the other's output.
@@ -283,7 +283,7 @@ def scheme_of(stored: Optional[str]) -> Literal["plan-v2", "plan-v1", "unknown",
     extracts and re-checks a run's already-frozen ``plan_id`` verbatim rather than recomputing it, so a
     run frozen and approved under ``plan-v1`` before the upgrade and left resumable still has a matching
     approval row and resumes on it. ``scheme_of`` lets a caller DETECT that case; today nothing in
-    ``approval-gate`` acts on the detection to refuse it (see ``docs/workflows.md``'s migration note).
+    ``approval-gate`` acts on the detection to refuse it (see ``docs/upstream/workflows.md``'s migration note).
     """
     if not stored:
         return "absent"

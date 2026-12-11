@@ -2509,7 +2509,7 @@ class CodexProvider(BaseProvider):
             f"Codex refused to start and exited: it rejects `--profile {name}`."
             f" Move that profile's settings into {config_file} (under ~/.codex/ when"
             " CODEX_HOME is unset) and remove the legacy profile table or selector"
-            " from config.toml; see 'Custom Codex Profile' in docs/codex-cli.md."
+            " from config.toml; see 'Custom Codex Profile' in docs/upstream/codex-cli.md."
             " museloop passed --profile because the agent profile sets codexProfile."
             f" Codex said: {rejection}"
         )

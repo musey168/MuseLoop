@@ -24,7 +24,7 @@ target="${1:-all}"
 exit_code=0
 
 # Mirrors the CI `security` job's two gates (#568 OQ-1 / DR-5,
-# docs/issues/568-js-yaml-omap-dos/design.md; see SECURITY.md, "Running
+# docs/upstream/issues/568-js-yaml-omap-dos/design.md; see SECURITY.md, "Running
 # security scans locally"):
 #   1. secrets at EVERY severity: `--scanners secret`, no --severity. Trivy's
 #      --severity filter applies to every scanner in a run, so folding secrets

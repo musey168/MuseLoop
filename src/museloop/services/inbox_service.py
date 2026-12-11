@@ -209,7 +209,7 @@ class InboxService:
             # confirmation wait). Offload it to a worker thread so this consumer
             # keeps yielding to the event loop (StatusMonitor/LogWriter must not
             # be starved — see the threading note in
-            # docs/event-driven-architecture.md). The registry is threaded
+            # docs/upstream/event-driven-architecture.md). The registry is threaded
             # through so status-driven deliveries fire PostSendMessageEvent
             # hooks with the same attribution as the immediate and
             # OpenCode-poller paths.

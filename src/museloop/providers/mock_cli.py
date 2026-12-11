@@ -15,7 +15,7 @@ PATH outside pytest. The conftest-level PATH-prepend in
 ``test/conftest.py`` makes it discoverable for the duration of the test
 session.
 
-See ``docs/mock-cli-provider.md`` for the design and motivation.
+See ``docs/upstream/mock-cli-provider.md`` for the design and motivation.
 """
 
 import logging

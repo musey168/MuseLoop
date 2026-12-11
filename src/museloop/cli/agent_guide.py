@@ -17,9 +17,8 @@ description: 从 museloop 外部操作 museloop。启动智能体会话、把任
 # museloop
 
 museloop 把编程智能体 CLI（Kiro、Claude Code、Codex 等）
-作为终端跑在 tmux 里（当 `museloop config get terminal.backend` 显示 `herdr` 时用
-herdr），由本地 HTTP 服务 `museloop-server` 托管。会话里的智能体之间可以互相派活。
-你用 `museloop` CLI 驱动它。
+作为终端跑在 herdr-core 里，由本地 HTTP 服务 `museloop-server` 托管。
+会话里的智能体之间可以互相派活。你用 `museloop` CLI 驱动它。
 
 先确认自己在哪儿。如果 `MUSELOOP_TERMINAL_ID` 已设置，说明是 museloop 启动了你，注入的
 museloop 技能（`museloop-worker-protocols`、`museloop-supervisor-protocols`）才适用。本指南

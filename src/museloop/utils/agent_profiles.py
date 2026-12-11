@@ -516,7 +516,7 @@ def profile_set_digest(profile_set: Optional[Mapping[str, ProfileEntry]] = None)
     exception. ``resolve_env_vars`` is deliberately NOT applied: it substitutes ``${VAR}`` placeholders
     from the managed museloop ``.env`` file (``utils/env.py``), which is where credentials live, and a digest
     of the substituted text would put a hash of each credential into an identifier that is logged,
-    displayed and stored. The cost is documented in ``docs/workflows.md``: a ``museloop env set`` that changes
+    displayed and stored. The cost is documented in ``docs/upstream/workflows.md``: a ``museloop env set`` that changes
     a referenced value does not change ``plan_id``.
 
     AN ENTRY THE LAUNCH PATH REFUSES digests as its name plus a fixed sentinel — see

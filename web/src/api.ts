@@ -1601,7 +1601,7 @@ export const api = {
     }),
 
   // Report files a run was given as inputs (e.g. report=/tmp/report.md). The
-  // server only lists/reads a .md directly in its temp dir; see docs/api.md.
+  // server only lists/reads a .md directly in its temp dir; see docs/upstream/api.md.
   listWorkflowArtifacts: (runId: string) =>
     fetchJSON<WorkflowArtifactList>(`/workflows/runs/${encodeURIComponent(runId)}/artifacts`),
   getWorkflowArtifact: (runId: string, input: string) =>

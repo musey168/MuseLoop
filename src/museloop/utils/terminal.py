@@ -36,6 +36,13 @@ logger = logging.getLogger(__name__)
 SESSION_NAME_MAX_LENGTH = 64
 _VALID_TMUX_NAME = re.compile(rf"^[A-Za-z0-9_][A-Za-z0-9_\-]{{0,{SESSION_NAME_MAX_LENGTH - 1}}}$")
 
+#: 会话名/窗口名在报错里用中文说法，别把内部的英文字段名直接甩给使用者。
+_NAME_KIND_LABELS = {
+    "session_name": "会话名",
+    "window_name": "窗口名",
+    "name": "名称",
+}
+
 
 def validate_tmux_name(name: str, kind: str = "name") -> str:
     """Validate a tmux session or window name against an allowlist.
@@ -62,7 +69,11 @@ def validate_tmux_name(name: str, kind: str = "name") -> str:
         # Use repr() so control characters (newlines, escapes) in a hostile
         # name cannot smuggle log/response-injection payloads through the
         # error string.
-        raise ValueError(f"Invalid {kind}: {name!r}")
+        label = _NAME_KIND_LABELS.get(kind, kind)
+        raise ValueError(
+            f"非法的{label}：{name!r}——只允许字母、数字、下划线和连字符，"
+            f"首字符必须是字母、数字或下划线，长度不超过 {SESSION_NAME_MAX_LENGTH}"
+        )
     return name
 
 

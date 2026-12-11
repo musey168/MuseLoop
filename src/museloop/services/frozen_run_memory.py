@@ -37,7 +37,7 @@ be injected. Injecting the stored copy makes the original run and every replay s
 context, which is FR-9 met strictly. Two consequences, both accepted deliberately:
 
 * a workflow-driven terminal's memory block is REDACTED, where a non-workflow terminal's is not. That
-  is a real behaviour difference, documented in ``docs/workflows.md``; it is also a security
+  is a real behaviour difference, documented in ``docs/upstream/workflows.md``; it is also a security
   improvement, since a secret sitting in curated memory stops reaching the agent's context here.
 * when the bound bites, the agent sees less memory than the live path would have given it, and
   ``memory.truncated`` records that it happened.

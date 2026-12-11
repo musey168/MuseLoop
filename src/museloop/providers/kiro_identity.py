@@ -177,7 +177,7 @@ def kiro_agent_defined(agent: str, directories: Iterable[Path]) -> bool:
 
     Counts ``<dir>/<agent>.json`` (what ``museloop install`` writes), an
     ``<dir>/<agent>/`` directory holding a JSON spec (the layout AIM installs,
-    see docs/kiro-cli.md), and any ``*.json`` one level down whose ``name`` is
+    see docs/upstream/kiro-cli.md), and any ``*.json`` one level down whose ``name`` is
     ``agent``. Whether kiro-cli then loads the file is not decided here; the
     header check after launch is what proves it. Kiro's built-in agents
     (``kiro_help``, ``kiro_planner``) have no file, so they never count:

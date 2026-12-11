@@ -29,7 +29,7 @@ new ephemeral profile by its creator's row) and the installed-profile path
 reuses :func:`describe_rejection` so the early error reads the same as the
 server's authoritative one.
 
-Vocabulary handled here (see docs/tool-restrictions.md "Tool Vocabulary"):
+Vocabulary handled here (see docs/upstream/tool-restrictions.md "Tool Vocabulary"):
 
 - ``*`` grants everything and is only satisfied by ``*``.
 - ``fs_*`` expands to ``fs_read``, ``fs_list``, ``fs_write``; a child ``fs_*``
@@ -59,7 +59,7 @@ from museloop.utils.tool_mapping import (
 UNRESTRICTED = "*"
 FS_GLOB = "fs_*"
 FS_ATOMS = ("fs_read", "fs_list", "fs_write")
-#: Selector that grants nothing by itself (docs/tool-restrictions.md). Ignored
+#: Selector that grants nothing by itself (docs/upstream/tool-restrictions.md). Ignored
 #: when asking whether a child exceeds its parent.
 BUILTIN_SELECTOR = "@builtin"
 

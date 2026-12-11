@@ -282,7 +282,7 @@ def resolve_allowed_tools(
     operator's complete spec, and appending to it meant a profile could not
     withhold a server it had to declare in order to configure (issue #772).
     ``cli/commands/launch.py`` never routed ``--allowed-tools`` through here, so
-    the two spellings ``docs/tool-restrictions.md`` calls priority 2 and 3
+    the two spellings ``docs/upstream/tool-restrictions.md`` calls priority 2 and 3
     resolved the same list to different policies, the lower-priority one being
     the more permissive. An operator who wants the grant names it in the list.
     """
@@ -332,7 +332,7 @@ def granted_mcp_servers(
     The one matching rule shared by every place that turns ``allowedTools`` into
     provider MCP policy — today ``services/install_service.py`` (OpenCode's
     ``agent.<id>.tools`` map) and ``providers/grok_cli.py`` (Grok's
-    ``MCPTool(<server>__*)`` rules). ``docs/agent-plugins.md`` documents three
+    ``MCPTool(<server>__*)`` rules). ``docs/upstream/agent-plugins.md`` documents three
     ways to name a server — ``"*"``, an explicit ``@server-name``, or **a
     matching glob** such as ``@plugin-*`` — and both sites implemented only exact
     membership, so the documented glob authorized nothing. Two independently

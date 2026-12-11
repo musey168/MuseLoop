@@ -35,7 +35,7 @@ const APP_TITLE = 'museloop'
 // array order, so inserting anywhere but the end renumbers every shortcut after
 // the insertion point — which is why Memory, then Workflows, then Plugins each
 // went last rather than into a "logical" slot. (Agent Plugins, not the
-// event-plugin system — see docs/agent-plugins.md.)
+// event-plugin system — see docs/upstream/agent-plugins.md.)
 const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
   { key: 'home', label: '首页', icon: <Home size={16} /> },
   { key: 'profiles', label: '配置档案', icon: <Package size={16} /> },

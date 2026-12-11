@@ -203,7 +203,7 @@ function FieldError({ message }: { message?: string }) {
   return <p className="mt-0.5 text-xs text-red-400">{message}</p>
 }
 
-const WORKFLOW_DOCS_URL = 'https://github.com/musey168/museloop/blob/main/docs/workflows.md'
+const WORKFLOW_DOCS_URL = 'https://github.com/musey168/museloop/blob/main/docs/upstream/workflows.md'
 
 /** The most runs one read of `GET /workflows/runs` returns: the server's `limit` cap. */
 export const RUN_LIST_MAX_LIMIT = 500

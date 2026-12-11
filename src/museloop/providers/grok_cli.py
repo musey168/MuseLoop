@@ -529,7 +529,7 @@ class GrokCliProvider(BaseProvider):
         this profile (plus museloop's built-in orchestration server) by the shared
         ``tool_mapping.granted_mcp_servers`` rule, and only a resulting CONCRETE
         name that is also a conventional server identifier may grant MCP access.
-        So ``@plugin-*`` — which ``docs/agent-plugins.md`` documents and which
+        So ``@plugin-*`` — which ``docs/upstream/agent-plugins.md`` documents and which
         this site used to deny by requiring an exact literal — grants
         ``MCPTool(plugin-tools__*)`` when that server is configured and nothing at
         all when it is not. The pattern itself never reaches Grok's permission

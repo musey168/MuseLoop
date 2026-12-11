@@ -21,7 +21,7 @@ same configuration, which is the case for the local single-host install. An
 operator who sets ``MUSELOOP_PROVIDER_INIT_TIMEOUT`` only in museloop-server's
 environment, or points a client at another host through ``MUSELOOP_API_HOST``, has
 to set the same value where the client runs; ``GET /health`` reports the
-server's value so the two can be compared. See ``docs/configuration.md``.
+server's value so the two can be compared. See ``docs/upstream/configuration.md``.
 """
 
 from __future__ import annotations

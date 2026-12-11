@@ -605,7 +605,7 @@ def register_app_tools(mcp: Any) -> bool:
         if "model" not in visibility:
             app_only.add(name)
         # SEP-1865 shape: visibility + resourceUri live *under* _meta.ui (per the
-        # authoritative SEP-1865 spec; see docs/mcp-apps.md).
+        # authoritative SEP-1865 spec; see docs/upstream/mcp-apps.md).
         meta = ui_meta(
             required_scopes=required_scopes,
             visibility=visibility,

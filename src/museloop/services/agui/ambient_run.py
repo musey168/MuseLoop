@@ -1060,7 +1060,7 @@ async def ambient_stream(
 
         # shortcut: each open stream rebuilds the snapshot itself (coalesced per stream, not
         # per server), so the cost grows with the number of open streams. A shared snapshot
-        # would need event-based invalidation and a key for the scope set; see docs/agui.md.
+        # would need event-based invalidation and a key for the scope set; see docs/upstream/agui.md.
         def refresh() -> List[str]:
             """Recompute the fleet snapshot and encode the delta (or the first snapshot)."""
             nonlocal prev, status_dirty, last_refresh

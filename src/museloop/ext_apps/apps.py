@@ -8,7 +8,7 @@ URI so an MCP App host can load it into a sandboxed iframe.
 
 The surface is default-off, gated on ``apps.enabled`` — resolved via
 ``ConfigService`` (``MUSELOOP_MCP_APPS_ENABLED`` env var, or the ``apps.enabled``
-key in ``settings.json``; see docs/configuration.md).
+key in ``settings.json``; see docs/upstream/configuration.md).
 
 Resolution of ``apps_static/`` tries, in order:
 

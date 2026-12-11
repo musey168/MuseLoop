@@ -722,7 +722,7 @@ def _agent_entry_absent(data: Mapping[str, Any], agent_name: str) -> bool:
 #     launch). ``disable_mcp_server`` writes a JSON boolean ``false`` — OpenCode
 #     1.18.15 gates the spawn on a strict ``enabled === false``, so ``"false"``,
 #     ``0`` or a missing ``type`` would NOT stop it (see
-#     ``docs/issues/573-agent-plugins/opencode-verification.md``).
+#     ``docs/upstream/issues/573-agent-plugins/opencode-verification.md``).
 #
 #   * Install-side clobber (Finding 2). Writing a plugin-derived server whose
 #     name collides with a user's hand-written entry would silently destroy the

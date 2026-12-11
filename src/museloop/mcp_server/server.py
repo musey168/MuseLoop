@@ -1294,7 +1294,7 @@ def _require_discovery_marker(own_terminal_id: str, action: str) -> Optional[Dic
     a profile must additionally list ``"discovery"`` in its own
     ``allowedTools`` (or be unrestricted) to use these two tools, even if it
     already has orchestration tools. See
-    docs/discovery-tool-coexistence.md for the full rationale and why this
+    docs/upstream/discovery-tool-coexistence.md for the full rationale and why this
     is enforced here (a runtime check inside the tool handler) rather than
     by hiding the tool from the model entirely -- museloop-mcp-server is one
     process shared by every profile that wires it in, with no existing
@@ -1330,7 +1330,7 @@ def _require_discovery_marker(own_terminal_id: str, action: str) -> Optional[Dic
                 f"Failed to {action}: this agent profile is not granted the "
                 f"'{DISCOVERY_TOOL_MARKER}' tool. Add '{DISCOVERY_TOOL_MARKER}' to "
                 "allowedTools to use sibling discovery (list_siblings/"
-                "update_metadata) -- see docs/tool-restrictions.md."
+                "update_metadata) -- see docs/upstream/tool-restrictions.md."
             ),
         }
     return None
@@ -1422,7 +1422,7 @@ async def list_siblings(
     Requires the 'discovery' tool to be granted in your agent profile's
     allowedTools -- sibling discovery is a separate opt-in from the
     handoff/assign/send_message orchestration trio, not bundled into
-    @museloop-mcp-server (see docs/tool-restrictions.md).
+    @museloop-mcp-server (see docs/upstream/tool-restrictions.md).
 
     Resolves your identity from your own MUSELOOP_TERMINAL_ID (never a value you
     pass in) and looks up your own persisted `group`. Returns the id, group,
@@ -1469,7 +1469,7 @@ async def update_metadata(
     Requires the 'discovery' tool to be granted in your agent profile's
     allowedTools -- sibling discovery is a separate opt-in from the
     handoff/assign/send_message orchestration trio, not bundled into
-    @museloop-mcp-server (see docs/tool-restrictions.md).
+    @museloop-mcp-server (see docs/upstream/tool-restrictions.md).
 
     Use this so other agents in your group can see a short description of
     what you're currently working on without messaging you directly. Whole-
@@ -1561,7 +1561,7 @@ def _get_terminal_context_from_env() -> Optional[Dict[str, Any]]:
 
 #: ``list_siblings``/``update_metadata`` are gated by their own live
 #: ``discovery`` check (``_require_discovery_marker`` above), not by
-#: ``@museloop-mcp-server`` -- docs/tool-restrictions.md: "A profile with
+#: ``@museloop-mcp-server`` -- docs/upstream/tool-restrictions.md: "A profile with
 #: @museloop-mcp-server does not automatically get sibling discovery, and vice
 #: versa." Letting the two tools in this set through on ``discovery`` alone
 #: (in addition to ``*``/``@museloop-mcp-server``) keeps that documented,
@@ -1798,7 +1798,7 @@ async def create_ephemeral_agent(
     ``enforcement`` field reports ``hard`` or ``advisory``. ``provider="auto"`` lets
     the operator's decider choose the CLI at launch, within the operator's declared
     provider sets; it falls back to your own provider. The feature defaults
-    off; see docs/ephemeral-agents.md for the full honesty statement.
+    off; see docs/upstream/ephemeral-agents.md for the full honesty statement.
     """
     return await _create_ephemeral_from_arguments(
         {

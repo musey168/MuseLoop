@@ -2465,7 +2465,7 @@ def _require_mcp_apps_enabled() -> None:
 def _agui_enabled() -> bool:
     """Whether the AG-UI SSE surface (``/agui/v1/stream``, ``emit_ui``) is enabled.
 
-    Two enablement paths, both deliberate (documented in docs/agui.md):
+    Two enablement paths, both deliberate (documented in docs/upstream/agui.md):
 
     * ``MUSELOOP_AGUI_ENABLED`` — the dedicated flag, so AG-UI can be turned on
       independently of the MCP Apps iframe surface.
@@ -2601,7 +2601,7 @@ AGUI_STREAM_FRAMINGS = frozenset({AGUI_FRAMING_LEGACY})
 # 1793750400 = 2026-11-04T00:00:00Z, when the legacy framing was deprecated.
 _AGUI_LEGACY_DEPRECATED_AT = 1793750400
 _AGUI_LEGACY_DEPRECATION_LINK = (
-    "<https://github.com/musey168/museloop/blob/main/docs/agui.md#legacy-framing>"
+    "<https://github.com/musey168/museloop/blob/main/docs/upstream/agui.md#legacy-framing>"
     '; rel="deprecation"; type="text/html"'
 )
 _AGUI_SUB_FRAME_ID_RE = re.compile(r"^([^.]+)\.(\d+)$")
@@ -2731,7 +2731,7 @@ def _agui_ambient_response(
         return frame
 
     def replay() -> List[Dict[str, Any]]:
-        # A museloop extension (docs/agui.md): choose which buffered records this NEW run
+        # A museloop extension (docs/upstream/agui.md): choose which buffered records this NEW run
         # narrates first. Failure-isolated, as on the legacy path.
         try:
             if since:
@@ -2859,7 +2859,7 @@ async def agui_stream(
     fleet snapshot gain ``runner_id`` and a live ``status``), with
     ``Deprecation`` and ``Link`` headers. ``since`` / ``Last-Event-ID`` replay is
     a museloop extension that chooses which buffered records the new run narrates
-    first (``docs/agui.md#replay``).
+    first (``docs/upstream/agui.md#replay``).
 
     Default-off: returns 404 unless the AG-UI surface is enabled via
     ``MUSELOOP_AGUI_ENABLED`` (or the MCP Apps surface is on). When auth is enabled,
@@ -3096,7 +3096,7 @@ async def agui_stream(
     headers: Dict[str, str] = {}
     if framing == AGUI_FRAMING_LEGACY:
         logger.warning(
-            "agui_stream: a client requested the deprecated ?framing=%s; see docs/agui.md#legacy-framing",
+            "agui_stream: a client requested the deprecated ?framing=%s; see docs/upstream/agui.md#legacy-framing",
             AGUI_FRAMING_LEGACY,
         )
         headers = _agui_legacy_framing_headers()
@@ -5465,7 +5465,7 @@ async def create_terminal_in_session(
         # server has nothing to bound the new terminal by and would launch it
         # unbounded; an operator creates a session with POST /sessions instead.
         # caller_id remains a client assertion under the shared bearer (see
-        # docs/api.md); requiring it closes the omission, not the substitution.
+        # docs/upstream/api.md); requiring it closes the omission, not the substitution.
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=(
@@ -5695,7 +5695,7 @@ async def create_terminal_in_session_as_operator(
 
     Residual, shared with ``POST /sessions``: under the shared bearer the
     server cannot tell an operator client from an agent's process that chooses
-    to send no identity at all (docs/tool-restrictions.md, "What the server can
+    to send no identity at all (docs/upstream/tool-restrictions.md, "What the server can
     and cannot know"); binding caller identity to an authenticated terminal is
     the tracked follow-up. Synchronous only: no ``defer_init``, no initial
     message; a message is sent to the created terminal afterwards.
@@ -5980,7 +5980,7 @@ async def list_terminal_siblings(
     (issue #432 design discussion). ``group`` is an organizational label,
     not a security boundary — on a default install with auth disabled, a
     worker already has local shell access, so nothing here provides tenant
-    isolation even with session scoping applied; see docs/api.md.
+    isolation even with session scoping applied; see docs/upstream/api.md.
 
     Each result includes a ``status`` (tedswinyar, PR #433 review): a live,
     point-in-time snapshot, not a guarantee. A handoff terminal can still

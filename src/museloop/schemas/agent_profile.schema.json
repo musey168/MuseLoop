@@ -48,7 +48,7 @@
     "delegateTools": {
       "type": "array",
       "items": {"type": "string"},
-      "description": "Delegation ceiling: the most this agent may grant to workers it creates via assign, handoff or a workflow step (same vocabulary as allowedTools). Defaults to ['*'] for role supervisor and to the agent's own allowedTools otherwise. See docs/tool-restrictions.md."
+      "description": "Delegation ceiling: the most this agent may grant to workers it creates via assign, handoff or a workflow step (same vocabulary as allowedTools). Defaults to ['*'] for role supervisor and to the agent's own allowedTools otherwise. See docs/upstream/tool-restrictions.md."
     },
     "mcpServers": {
       "type": "object",
