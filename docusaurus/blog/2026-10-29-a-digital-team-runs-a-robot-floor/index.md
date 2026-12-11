@@ -1,167 +1,167 @@
 ---
-title: "A digital team for physical AI: museloop agents run a robot factory floor"
+title: "给物理 AI 配一支数字团队：museloop 智能体接管机器人车间"
 authors: [haofeif, yinsong1986]
 tags: [deep-dive, orchestration-patterns, physical-ai]
-description: "A team of four CLI agents in two layers runs a simulated factory line in MuJoCo: a supervisor and three team managers make, assemble, and ship parts with nine Open Duck Mini robots, and balance the line when a team blocks."
+description: "四个 CLI 智能体分两层跑起 MuJoCo 里的一条模拟产线：一个主管加三个团队主管，用九台 Open Duck Mini 机器人完成制造、装配和出货，并在某个团队阻塞时重新平衡产线。"
 ---
 
-A factory line is only as fast as its slowest team. When a fast team runs in front of a slow team, it fills the buffer between them, and then it stands still. On a real site, a planner and the team leads see this and change the plan, every shift. In this post, four AI agents do that job on a simulated line of nine robots. In each of our live runs where the first team blocked, the supervisor agent found the slowest team from the measured state of the floor, and slowed the first team to its pace.
+一条产线的速度只取决于最慢的那个团队。快的团队跑在慢团队前面，会把两者之间的缓冲塞满，然后自己站着不动。真实厂区里，调度员和班组长每个班次都会看到这种情况，然后改计划。这篇文章里，四个 AI 智能体在一条九台机器人的模拟产线上干这份活。我们每一次实跑中，只要第一团队被堵住，主管智能体都能从实测的车间状态里找出最慢的团队，把第一团队降到它的节奏上。
 
-The agents run on museloop, an open-source tool that runs a team of CLI agents, such as Claude Code or Kiro CLI. museloop gives each agent its own role, its own tools, and its own credential: the key that sets what the agent can do. This is the second post in a series. In the [first post](https://musey168.github.io/museloop/blog/2026/10/11/physical-ai-needs-orchestration), four agents moved one parcel across two zones, one leg after the other. Here, a **digital team** of agents runs a whole line: three robot teams that work at the same time, and a supervisor that balances them.
+这些智能体跑在 museloop 上，一个用来带一支 CLI 智能体队伍的开源工具，比如 Claude Code 或 Kiro CLI。museloop 给每个智能体自己的角色、自己的工具、自己的凭证：也就是决定它能做什么的那把钥匙。这是系列第二篇。[第一篇](https://musey168.github.io/museloop/blog/2026/10/11/physical-ai-needs-orchestration)里，四个智能体把一个包裹分两段从一个区搬到另一个区。这一篇，一支智能体的**数字团队**要跑完一整条产线：三个机器人团队同时开工，外加一个负责平衡它们的主管。
 
 {/* truncate */}
 
-This post is for developers who know CLI coding agents. You do not need a background in robotics.
+这篇写给熟悉 CLI 编程智能体的开发者，不需要机器人方面的背景。
 
-The second physical AI example of museloop, [hierarchical factory](https://github.com/musey168/museloop/tree/main/examples/robotics/hierarchical-factory), runs a simulated line in MuJoCo with nine [Open Duck Mini](https://github.com/apirrone/Open_Duck_Mini) robots. Four agents in two layers run it: one supervisor agent and three team manager agents. The robots are not agents.
+museloop 的第二个物理 AI 示例 [hierarchical factory](https://github.com/musey168/museloop/tree/main/examples/robotics/hierarchical-factory)，在 MuJoCo 里跑一条模拟产线，用九台 [Open Duck Mini](https://github.com/apirrone/Open_Duck_Mini) 机器人。四个智能体分两层把它跑起来：一个主管智能体，三个团队主管智能体。机器人本身不是智能体。
 
-We ran the example ten times with live agents. These are the results:
+我们用真实智能体把这个示例跑了十次。结果如下：
 
-- Each order that the floor could do ended with all its units at the dock. The only exception was the run that the operator stopped.
-- In each run where the team that makes the parts blocked, the supervisor found the slowest team from the state of the floor. Then it slowed the first team to the pace of the slowest team.
-- Each order that the floor could not do ended with no command to any robot, except in one early run. That run showed a gap in the supervisor profile, and we fixed it. [Results](#results) has the details.
+- 车间能做的订单，最后所有件都到了码头。唯一的例外是操作员手动停掉的那次。
+- 制造零件的团队被堵住的每次运行，主管都从车间实测状态里找出最慢的团队，然后把第一团队降到最慢团队的速度。
+- 车间做不了的订单，最后没有给任何机器人下过指令，只有一次早期的运行例外。那次暴露出主管配置档案里的一个缺口，我们已经修了。细节见[结果](#结果)。
 
-You also see why the example has one agent for each robot team and not one for each robot, how museloop keeps each manager inside its own team, and how the example maps to a real site.
+你还会看到这个示例为什么是一个机器人团队配一个智能体，而不是一台机器人配一个，museloop 怎么把每个团队主管关在自己的团队里，以及这个示例怎么对应到真实厂区。
 
-![The factory floor, with the robots in their formations. In the blue west zone, the three robots of Team A stand in one queue between the raw store and the amber buffer west_middle. In the green middle zone, the two robots of Team B stand in a vertical column, as two parallel assembly lines. In the orange east zone, the four robots of Team C stand in a diamond between the amber buffer middle_east and the dock. Cards above the zones give each team, its formation, and its pace, and an arrow along the front shows how the parts go from raw to machined to assembled to shipped.](../../../examples/robotics/hierarchical-factory/images/floor-layout.png)
+![车间全景，机器人各就各位。蓝色西区里，A 团队的三台机器人在原料库和琥珀色缓冲 west_middle 之间排成一列。绿色中区里，B 团队的两台机器人排成竖列，相当于两条并行装配线。橙色东区里，C 团队的四台机器人在琥珀色缓冲 middle_east 和码头之间排成菱形。每个区上方的卡片写着团队的编队和节奏，前方一个箭头示意零件从原料到加工到装配到出货的流向。](../../../examples/robotics/hierarchical-factory/images/floor-layout.png)
 
 <details>
-<summary>Play the animation of the demo (47 seconds, repeats)</summary>
+<summary>播放演示动画（47 秒，循环）</summary>
 
-![Animation of the demo in MuJoCo. The robots of the three teams walk to their formations. Team A passes grey parts down its queue, and its robots turn red when the buffer in front of Team B is full. The supervisor slows Team A to the pace of Team B. Team B fetches pink parts and delivers purple units. Team C loads two units, spins, turns, runs to the dock, unloads, and runs back, until all 16 units are at the dock.](../../../examples/robotics/hierarchical-factory/images/hierarchical-factory.gif)
+![MuJoCo 里的演示动画。三个团队的机器人各自走到编队位置。A 团队把灰色零件沿着队列往下传，当 B 团队前面的缓冲满了，它的机器人变红。主管把 A 团队降到 B 团队的节奏。B 团队取来粉色零件，交付紫色成品。C 团队装上两件成品，原地转身、转向、跑向码头、卸货、再跑回来，直到 16 件成品全部到码头。](../../../examples/robotics/hierarchical-factory/images/hierarchical-factory.gif)
 
 </details>
 
-*The demo: 16 units through three teams. The animation replays the commands of a live run in the MuJoCo world of the example: the same robots, commands, and order. It leaves out the time that the agents use between the steps.*
+*演示：16 件成品走过三个团队。动画回放的是一次实跑在示例的 MuJoCo 世界里发出的命令：同样的机器人、同样的命令、同样的订单。智能体在步骤之间花掉的时间没有放进去。*
 
-## Background
+## 背景
 
-### From one handoff to a line of teams
+### 从一次交接，到一整条产线的团队
 
-The [first post](https://musey168.github.io/museloop/blog/2026/10/11/physical-ai-needs-orchestration) explains what physical AI is, why it needs agentic AI, and what MuJoCo and museloop are. Here is the short version. A robot moves with a policy, the program or trained model that turns what it senses into its next action. A policy is good at one skill. Agentic AI adds reasoning at the level of the goal: an agent reads a goal in natural language, plans the steps, and calls the robot skills in the correct order.
+[第一篇](https://musey168.github.io/museloop/blog/2026/10/11/physical-ai-needs-orchestration)讲过什么是物理 AI、为什么它需要智能体 AI，以及 MuJoCo 和 museloop 是什么。这里说个短版。机器人靠策略行动——策略是把它感知到的东西变成下一步动作的程序或训练出来的模型。一个策略擅长一项技能。智能体 AI 在目标层面加上推理：智能体读懂用自然语言写的目标，规划步骤，再按正确顺序调用机器人技能。
 
-That post had one job with a fixed order: the west leg, the custody handoff at the dock, the east leg, and a check. Each step needed the result of the step before it, so the supervisor used the museloop tool `handoff`, which waits for a worker to finish.
+那篇里的活儿只有一件，顺序也是固定的：西区这一段、码头上的保管权交接、东区这一段，再加一次校验。每一步都要用到前一步的结果，所以主管用了 museloop 工具 `handoff`，它会等一个工作智能体干完。
 
-A line is different. All the teams work at the same time, and they depend on each other through the buffers between them. So the job is to keep the parts moving at the pace of the slowest team.
+产线不一样。所有团队同时开工，靠彼此之间的缓冲相互依赖。所以这里的活儿是让零件按最慢团队的节奏一直往前走。
 
-### What is a digital team
+### 数字团队是什么
 
-A digital team is a group of AI agents that is organized like a team of people: each agent has one role, a manager gives it work, and it reports back. Real factories already use layers like this. The [ISA-95](https://www.isa.org/standards-and-publications/isa-standards/isa-95-standard) standard for the integration of enterprise and control systems describes the levels of a plant. Business planning is at the top. Below it are the management of manufacturing operations and the control of each process. The machines are at the bottom.
+数字团队是一组像人团队那样组织起来的 AI 智能体：每个智能体有一个角色，由一个主管派活，再向主管回报。真实工厂早就在用这种分层。[ISA-95](https://www.isa.org/standards-and-publications/isa-standards/isa-95-standard) 这个企业系统与控制系统集成标准描述了工厂的层级：最上面是经营计划，下面是生产运营管理和各道工序的控制，机器在最底下。
 
-The example uses the same idea at a small scale:
+这个示例把同样的思路用在小尺度上：
 
-- **The supervisor** plans the order and balances the teams, like a plant planner.
-- **The team managers**, one for each robot team, run their own teams, like team leads or cell controllers. A cell controller is the computer that runs the machines of one work area, or cell.
-- **The robots** do the work. They run the program that their manager starts. They are not agents, and they make no decisions.
+- **主管**规划订单、平衡各个团队，就像厂区的调度员。
+- **团队主管**，每个机器人团队一个，负责自己团队，像班组长或单元控制器。单元控制器是管一个作业区（单元）里那些机器的计算机。
+- **机器人**负责干活，跑的是主管启动的程序。它们不是智能体，也不做任何决策。
 
-The supervisor and the managers are the two layers of the digital team. The robots are the physical layer below them.
+主管和团队主管是数字团队的两层，机器人是它们下面的物理层。
 
-### What is a bottleneck
+### 什么是瓶颈
 
-A line can go only as fast as its slowest step, the **bottleneck**. A team that works faster than the bottleneck does not make the line faster. It only fills the buffer in front of the bottleneck, and then it is **blocked**: its parts cannot move on. The team after the bottleneck waits for parts too: it is **starved**. To balance the line, a planner sets the teams before the bottleneck to the pace of the bottleneck. Balancing does not make the line faster. It shortens the time that the fast team stands blocked. Lean manufacturing calls the pace that a line needs to meet the demand of its customers its [takt time](https://www.lean.org/lexicon-terms/takt-time/). This example has no demand target, so the supervisor balances to the bottleneck.
+产线的速度只由最慢的那道工序决定，也就是**瓶颈**。干得比瓶颈快的团队不会让产线更快，它只会把瓶颈前面的缓冲塞满，然后自己**被堵住**：零件过不去。瓶颈后面的团队也在等零件，它的状态是**缺料**。要平衡产线，调度员会把瓶颈之前的团队调到跟瓶颈一样的节奏。平衡不会让产线变快，它缩短的是快团队站着被堵的时间。精益制造把产线满足客户需求所需要的节奏叫做 [takt time](https://www.lean.org/lexicon-terms/takt-time/)。这个示例没有需求目标，所以主管按瓶颈来平衡。
 
-In this example, the order sets the start pace of each team. When a team blocks, the supervisor sets it to the pace of the bottleneck.
+在这个示例里，订单决定每个团队的初始节奏；某个团队被堵住时，主管把它设成瓶颈的节奏。
 
-### The robots: Open Duck Mini
+### 机器人：Open Duck Mini
 
-[Open Duck Mini](https://github.com/apirrone/Open_Duck_Mini) is a small, open-source biped robot, under the Apache-2.0 license. [Strands Robots](https://github.com/strands-labs/robots) drives it in its demos. The example downloads its MuJoCo model from one pinned commit, and checks the SHA-256 hash of each file. In the example, the battery lid of each robot has the color of its team. A lamp above the head shows the state of the robot: green when it works or moves, amber when it waits, and red when it is blocked. The legs walk on the real hip, knee, and ankle joints of the model.
+[Open Duck Mini](https://github.com/apirrone/Open_Duck_Mini) 是一台小型开源双足机器人，采用 Apache-2.0 许可证。[Strands Robots](https://github.com/strands-labs/robots) 在它的演示里驱动它。示例从一个固定的提交下载它的 MuJoCo 模型，并校验每个文件的 SHA-256 哈希。示例里每台机器人的电池盖用所属团队的颜色。头顶一盏灯显示机器人状态：干活或移动时是绿色，等待时是琥珀色，被堵住时是红色。腿部走的正是模型里真实的髋、膝、踝关节。
 
-The example uses only a small part of MuJoCo, as the first example does. Each robot is a mocap body: the controller puts it in place directly, at a set speed, with no physics, and it moves the leg joints to match. Nothing has contact or gravity. The agents still read every position from the simulator, not from the messages of other agents. Without the download, plain bipeds made of basic shapes stand in, and the example works the same.
+和第一个示例一样，这个示例只用到 MuJoCo 的一小部分。每台机器人都是一个 mocap body：控制器直接把它放到指定位置、按设定速度移动，不涉及物理计算，只让腿部关节跟着动。没有接触，也没有重力。智能体读到的每一个位置仍然来自仿真器，不是别的智能体发来的消息。不下载模型的话，用基本几何体拼的双足机器人顶替，示例照样跑得通。
 
-## Understanding the challenge
+## 理解这些挑战
 
-The example divides the floor into three **zones**, one for each robot team. Parts flow from west to east:
+示例把车间分成三个**区**，每个机器人团队一个。零件从西往东流动：
 
-| Team | Zone | Robots | What the robots do |
+| 团队 | 区 | 机器人 | 机器人做什么 |
 | --- | --- | --- | --- |
-| Team A, make | `west` | 3, in one queue | A part goes from robot to robot, one part at a time. Each robot works on each part for the same time, the **pace** of the team. |
-| Team B, assemble | `middle` | 2, in a vertical column | Each robot is its own assembly line. It fetches a part, assembles it, and delivers the unit. |
-| Team C, ship | `east` | 4, in a diamond | The diamond loads a batch of units, spins, turns, runs to the dock, unloads, and runs back. |
+| A 团队，制造 | `west` | 3 台，排成一列 | 零件一台接一台往下传，一次一个。每台机器人在每个零件上花的时间都一样，这就是团队的**节奏**。 |
+| B 团队，装配 | `middle` | 2 台，排成竖列 | 每台机器人各是一条装配线。它取来一个零件，装配好，交付成品。 |
+| C 团队，出货 | `east` | 4 台，排成菱形 | 菱形队装上一批成品，原地转身、转向、跑向码头、卸货，再跑回来。 |
 
-A **buffer** with a small capacity joins two zones: `west_middle` holds 2 parts, and `middle_east` holds 4 units. In the order of the demo, Team A starts at a pace of 2 s for each part, and Team B at 8 s for each unit, on each of its two lines. So Team B is the bottleneck, and Team A will block.
+区与区之间由容量很小的**缓冲**连接：`west_middle` 存 2 个零件，`middle_east` 存 4 件成品。演示订单里，A 团队每个零件的节奏是 2 s，B 团队两条线各自每个成品的节奏是 8 s。所以 B 团队是瓶颈，A 团队会被堵住。
 
-Running a line with a team of agents looks like one task. On a real site, it is several tasks with different owners, at the same time. A solution must meet five key criteria:
+用一支智能体队伍跑产线，看起来像一件任务；真实厂区里，它是同时进行的几件任务，各有各的归属。方案必须满足五条关键要求：
 
-1. **Parallel work across owners.** The teams must work at the same time, each in its own zone, and report back. A plan that waits for one team before it starts the next one does not run a line.
-2. **Least authority, also between managers.** Each manager must run only its own team. It must not move the robots of another team, and it must not start another agent that can, even when a prompt asks it to.
-3. **Decisions at the right time scale.** The robots act many times a second. An agent takes seconds, and often tens of seconds, for one turn: one step in which it reads, thinks, and calls its tools. The agents must decide only what changes slowly: the formation, the pace, the batch, and the routine.
-4. **Balance on measured state.** A team that blocks must report it, and the supervisor must find the bottleneck from the measured state of the floor, not from the text of a manager.
-5. **Fail safe.** A request that is not possible must end with no command to any robot. A stop by the operator must stop all motion, and a lost report must not leave the order in doubt.
+1. **跨归属并行。** 各团队必须同时开工，各守各的区，并且回报。先等一个团队结束再启动下一个的方案，跑不了产线。
+2. **最小权限，主管之间也一样。** 每个团队主管只能操作自己的团队。它不能动别的团队的机器人，也不能启动另一个有权限的智能体，哪怕提示词让它这么做。
+3. **决策放在对的时间尺度上。** 机器人一秒内动作很多次。智能体一个回合要几秒，常常是几十秒：读一遍、想一遍、调一次工具的一步。所以智能体只该决定变化慢的东西：编队、节奏、批量和动作序列。
+4. **按实测状态平衡。** 团队被堵住必须报上来，主管必须从车间的实测状态里找出瓶颈，而不是从某个团队主管发来的文字里找。
+5. **失效安全。** 做不了的请求，最后不能给任何机器人下过指令。操作员叫停必须让所有动作停下，报告丢了也不能让订单状态不明。
 
-These criteria are not new either. On real sites, the cell controller or fleet manager of each area runs its machines, and standards such as [VDA 5050](https://github.com/VDA5050/VDA5050) connect a fleet control to its robots. People balance the line between the areas. A team of AI agents can take on that coordination, but only if it meets the same five criteria.
+这五条要求也不新鲜。真实厂区里，各区域的单元控制器或车队管理程序操控那里的机器，[VDA 5050](https://github.com/VDA5050/VDA5050) 之类的标准把车队控制接到机器人上，区域之间的产线平衡由人来调。一支 AI 智能体队伍可以接下这份协调工作，前提是同样满足这五条。
 
-**In summary:** the hard part of a line is not the motion of each robot. It is the coordination between the teams. The job needs teams that work at the same time, a strict limit on what each manager can do, decisions that can wait some seconds, a balance from the measured state of the floor, and a safe stop.
+**概括一下：** 产线难的地方不在每台机器人怎么动，而在团队之间怎么协调。这活儿需要同时开工的团队、对每个团队主管权限的严格限制、能等几秒的决策、基于车间实测状态的平衡，以及一个安全的停法。
 
-## Solution overview
+## 方案概览
 
-The example puts four museloop agents on the floor. Each agent is a provider CLI in its own museloop terminal:
+示例在车场上放了四个 museloop 智能体。每个智能体都是一个 provider CLI，跑在自己的 museloop 终端里：
 
-- The **supervisor agent** reads the order and the floor, plans the pace of each team, and assigns one task to each manager with `assign`. Its simulator credential can only observe.
-- The **Team A manager agent** forms the queue, starts the line at its pace, and watches it.
-- The **Team B manager agent** forms the column, starts the two assembly lines, and watches them.
-- The **Team C manager agent** forms the diamond, starts shipping with the batch and the routine of its task, and watches it.
+- **主管智能体**读订单和车间状态，规划各团队的节奏，用 `assign` 给每个团队主管派一个任务。它的仿真器凭证只有观察权限。
+- **A 团队主管智能体**排出队列，按自己的节奏启动产线，然后盯着它。
+- **B 团队主管智能体**排出竖列，启动两条装配线，然后盯着它们。
+- **C 团队主管智能体**排出菱形，按任务里的批量和动作序列启动出货，然后盯着它。
 
-A run has these steps:
+一次运行是这样的：
 
-1. You send one order to the supervisor with `museloop launch`, for example `Make, assemble, and ship 16 units. Start Team A at 2 s and Team B at 8 s. Ship in batches of 2 with the routine spin, turn, run.`
-2. The supervisor calls `observe`, checks the order against the limits of each team, and assigns the three managers, downstream first: Team C, Team B, then Team A. A downstream team must be ready before parts arrive.
-3. Each manager forms its team, starts the program of its team, and watches it with `wait_team`.
-4. Team A blocks: the buffer in front of Team B is full. The Team A manager reports it once with `send_message`, and waits.
-5. The supervisor reads the floor, finds that Team B is the bottleneck, and sends the Team A manager a new pace, the pace of Team B.
-6. The Team A manager sets the pace and watches its team until it is done. Each manager reports done.
-7. The supervisor checks the floor: all the units are at the dock, and each one is assembled. It writes the final report.
+1. 你用 `museloop launch` 给主管发一个订单，例如 `Make, assemble, and ship 16 units. Start Team A at 2 s and Team B at 8 s. Ship in batches of 2 with the routine spin, turn, run.`
+2. 主管调用 `observe`，把订单跟各团队的限制对一遍，然后按下游优先的顺序派活：先 C 团队，再 B 团队，最后 A 团队。下游团队必须在零件到达之前就位。
+3. 每个团队主管编好队，启动自己团队的程序，用 `wait_team` 盯着。
+4. A 团队被堵住：B 团队前面的缓冲满了。A 团队主管用 `send_message` 报一次，然后等着。
+5. 主管读车间状态，发现 B 团队是瓶颈，给 A 团队主管发去一个新节奏，也就是 B 团队的节奏。
+6. A 团队主管设好节奏，盯着自己的团队直到干完。各团队主管分别报完成。
+7. 主管检查车间：成品全在码头，每一件都装配好了。它写出最终报告。
 
-![The organization of the example. You send one order to the supervisor agent, which can only observe the simulator. The supervisor assigns the three team manager agents with museloop assign, and each manager reports back with send_message. Each manager drives its own robots with a team program: a queue of three robots, two assembly lines, and a diamond of four robots.](./org.svg)
+![示例的组织结构。你给主管智能体发一个订单，它只能观察仿真器。主管用 museloop assign 派给三个团队主管智能体，各团队主管再用 send_message 回报。每个团队主管用一段团队程序驱动自己的机器人：三台排一列的队列、两条装配线、四台排成菱形的队伍。](./org.svg)
 
-The solid arrows from the supervisor are museloop assigns, and the dotted arrows are the reports of the managers. The thick arrows are the team programs, which the robots run with no agent in the loop. The operator is not an agent. It is you: you start the controller, approve motion, read the state with `demo.py status`, and can stop all motion with `demo.py stop`.
+主管出发的实线箭头是 museloop 的 assign，点线箭头是团队主管的回报，粗箭头是团队程序，机器人跑它的时候没有智能体参与。操作员不是智能体，是你：你启动控制器、批准动作、用 `demo.py status` 读状态，也可以用 `demo.py stop` 停掉所有动作。
 
-### Key benefits
+### 关键收益
 
-The solution meets each of the five criteria from [Understanding the challenge](#understanding-the-challenge). For each criterion, the table shows how the example meets it, and which part enforces it. With a provider that enforces the tool allowlist, the authority rules are enforced outside the agents; the order checks and the balancing are instructions in the supervisor profile.
+这个方案逐条满足了[理解这些挑战](#理解这些挑战)里的五项要求。下表对每一条说明示例怎么做到，以及由哪一部分来保证。provider 支持工具白名单强制时，权限规则是在智能体之外强制的；订单检查和平衡则是主管配置档案里的指令。
 
-| Criterion | How the example meets it | Enforced by |
+| 要求 | 示例怎么做到 | 由谁保证 |
 | --- | --- | --- |
-| 1. Parallel work across owners | The supervisor starts the three managers with `assign`, and they report with `send_message` | museloop and the supervisor profile |
-| 2. Least authority, also between managers | One credential for each team, with no team or robot argument in any tool. Managers hold only `send_message` of the museloop tools, so museloop refuses them `assign` and `handoff`. | The controller and museloop |
-| 3. Decisions at the right time scale | The agents set the formation, the pace, the batch, and the routine. The team programs move the robots every 20 ms. | The controller |
-| 4. Balance on measured state | `wait_team` reports a block from the measured buffer. The supervisor balances from `observe`, not from the text of a manager. | The controller and the supervisor profile |
-| 5. Fail safe | Refusals before motion, one report for each block, a fallback to `observe` when a report does not arrive, and an operator stop that locks the run | The supervisor profile (checks before any assign) and the controller (refuses each bad call) |
+| 1. 跨归属并行 | 主管用 `assign` 启动三个团队主管，各团队用 `send_message` 回报 | museloop 和主管配置档案 |
+| 2. 最小权限，主管之间也一样 | 每个团队一套凭证，任何工具都没有团队或机器人参数。团队主管只持有 museloop 工具里的 `send_message`，所以 museloop 会拒绝它们的 `assign` 和 `handoff`。 | 控制器和 museloop |
+| 3. 决策放在对的时间尺度上 | 智能体设定编队、节奏、批量和动作序列，团队程序每 20 ms 移动一次机器人。 | 控制器 |
+| 4. 按实测状态平衡 | `wait_team` 根据实测缓冲报告阻塞，主管依据 `observe` 平衡，而不是依据某个团队主管发来的文字。 | 控制器和主管配置档案 |
+| 5. 失效安全 | 动作前先拒绝、每次阻塞只报一次、报告没到就退回 `observe`、操作员叫停会锁住这次运行 | 主管配置档案（任何 assign 之前先检查）和控制器（拒绝每次坏调用） |
 
-### How many agents: one for each team, not one for each robot
+### 要几个智能体：一个团队一个，而不是一台机器人一个
 
-A digital team can have one agent for each robot, or one agent for each team. The example has one for each team: four agents for nine robots. These are the reasons:
+数字团队可以一台机器人配一个智能体，也可以一个团队配一个。这个示例选的是后者：九台机器人配四个智能体。理由如下：
 
-- **The time scales are different.** Team A passes a part every 2 s, and the controller moves the robots every 20 ms. An agent for each robot could not react in time. So the agents decide what changes slowly, and the team program does the fast work.
-- **The work is coupled inside a team.** The robots of Team A hand each part to the next robot in the queue, and the four robots of Team C must move as one shape. With one manager, one decision changes the whole team. With one agent for each robot, the agents must agree with messages before each move, and a late or lost message breaks the queue or the formation.
-- **The authority follows the boundary of the area.** A zone owns its robots, its side of each buffer, and its safety. One credential for each zone gives each manager exactly the robots of its area.
-- **One report for each problem.** When the buffer in front of Team B is full, the three robots of Team A are blocked for the same reason. One manager sends one report.
-- **The cost grows with the agents.** One agent for each robot would add nine agents, for robots that have no decision of their own to make.
+- **时间尺度不同。** A 团队每 2 s 传一个零件，控制器每 20 ms 移动一次机器人。一台机器人配一个智能体根本来不及反应。所以智能体决定变化慢的部分，快速动作交给团队程序。
+- **团队内部的工作是耦合的。** A 团队的机器人把零件一个接一个交给队列里的下一台，C 团队的四台机器人必须作为一个整体移动。一个主管，一次决策就改变整个团队。一台机器人配一个智能体的话，每次移动前智能体之间都要靠消息达成一致，一条迟到或丢失的消息就会毁掉队列或编队。
+- **权限跟着区域边界走。** 一个区拥有自己的机器人、每个缓冲自己那头的份额，以及自己的安全。每个区一套凭证，团队主管拿到的正好是自己区域的机器人。
+- **一个问题报一次。** B 团队前面的缓冲满了，A 团队那三台机器人被堵住的原因是一样的。一个主管发一条报告就够。
+- **成本随智能体数量上涨。** 一台机器人配一个智能体要多加九个智能体，而这些机器人本来就没有自己的决策要做。
 
-One agent for each robot is the better design when each robot must make its own decisions. Examples are an inspection robot that interprets camera images, or a fleet of different robots with no cell controller. Then a third layer of agents makes sense, with one agent for each robot below its manager.
+当每台机器人都必须自己做判断时，一台一个智能体才是更好的设计。比如一台要解读摄像头画面的巡检机器人，或者一支没有单元控制器的异构机器人车队。这时在主管下面再加一层智能体、每台机器人配一个，才是合理的。
 
-The benefits of a multi-agent architecture from the first post still apply. Each agent specializes in its own task, and each agent has its own identity. In its [Top 10 for Agentic Applications](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/), the Open Worldwide Application Security Project (OWASP) recommends "using per-agent identities and short-lived credentials (e.g., mTLS certificates or scoped tokens) - to limit blast radius". The blast radius is the damage that one wrong action can do. In its [multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system), Anthropic reports that "Subagents facilitate compression by operating in parallel with their own context windows". In the example, each manager works in its own context and can act only on its own team. Every manager still reads the whole floor with `observe`, and the three managers work in parallel.
+第一篇讲的多智能体架构的好处依然成立。每个智能体专精自己的任务，各有各的身份。在 [Top 10 for Agentic Applications](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/) 里，OWASP（Open Worldwide Application Security Project）建议「使用按智能体区分的身份和短期凭证（例如 mTLS 证书或受限令牌），以限制爆炸半径」。爆炸半径指一个错误动作能造成的破坏范围。在它的[多智能体研究系统](https://www.anthropic.com/engineering/multi-agent-research-system)里，Anthropic 报告说「子智能体通过各自带独立上下文并行工作，从而有助于压缩上下文」。在示例里，每个团队主管在自己的上下文里工作，只能操作自己的团队；每个团队主管仍然要用 `observe` 读整个车间，三个团队主管并行工作。
 
-## Architecture overview
+## 架构概览
 
-The example has five parts:
+示例由五部分组成：
 
-- **`museloop-server`** starts each agent in its own terminal in [tmux](https://github.com/tmux/tmux/wiki), a tool that keeps many terminal sessions open side by side, runs each `assign`, and delivers each `send_message` when the receiver is idle.
-- **The provider CLIs**, one for each agent. museloop calls each CLI, for example Claude Code, a provider. Most runs in this post used Claude Code for all four agents.
-- **The agent profiles.** The directory has one profile for each role: the supervisor, and one manager profile for each kind of team. `demo.py prepare` writes one run copy of each profile, a copy for one run only, with a `factory-sim` MCP server that is bound to the credential of that agent. An MCP server offers tools to agents over the [Model Context Protocol](https://modelcontextprotocol.io/docs/getting-started/intro) (MCP). The tool allowlist of a profile is the list of tools that the agent can use.
-- **The MuJoCo controller**, `demo.py serve`. It holds the world, runs the team programs, and offers the tools `observe`, `form_team`, `start_line`, `start_shipping`, `set_pace`, `wait_team`, and `stop_simulation`.
-- **The operator**, which is you.
+- **`museloop-server`** 在 [tmux](https://github.com/tmux/tmux/wiki)（一个能把多个终端会话并排开着的工具）里给每个智能体开一个终端，执行每次 `assign`，并在接收方空闲时送达每条 `send_message`。
+- **provider CLI**，每个智能体一个。museloop 调用每个 CLI，比如 Claude Code。本文里的多数运行，四个智能体都用 Claude Code。
+- **智能体配置档案。** 目录里每个角色有一份配置档案：主管一份，每种团队一份主管档案。`demo.py prepare` 会把每份档案写出一份仅供单次运行的副本，并挂上一个绑定到该智能体凭证的 `factory-sim` MCP server。MCP server 通过 [Model Context Protocol](https://modelcontextprotocol.io/docs/getting-started/intro)（MCP）向智能体提供工具。配置档案的工具白名单就是这个智能体可以用的工具清单。
+- **MuJoCo 控制器**，也就是 `demo.py serve`。它持有仿真世界，运行团队程序，并提供 `observe`、`form_team`、`start_line`、`start_shipping`、`set_pace`、`wait_team` 和 `stop_simulation` 这些工具。
+- **操作员**，就是你。
 
-The controller checks the scope of the credential on every call. A manager credential also holds its zone, and the controller takes the team of a call from the credential. No tool has a team or a robot argument, so a manager cannot even name the robots of another team:
+控制器每次调用都检查凭证的作用范围。团队主管的凭证里还带着自己的区，控制器据此判定调用属于哪个团队。没有任何工具带团队或机器人参数，所以团队主管连别的团队的机器人都点不出名字：
 
-| Tool | Scope | Used by |
+| 工具 | 作用域 | 谁在用 |
 | --- | --- | --- |
-| `observe` | `observe` | All agents |
-| `form_team`, `wait_team` | `act`, in the zone of the caller | All managers |
-| `start_line`, `set_pace` | `act` and `line` | The Team A and Team B managers |
-| `start_shipping` | `act` and `ship` | The Team C manager |
-| `stop_simulation` | `operate` | The operator, with `demo.py stop` |
+| `observe` | `observe` | 所有智能体 |
+| `form_team`、`wait_team` | `act`，限调用方所在的区 | 所有团队主管 |
+| `start_line`、`set_pace` | `act` 和 `line` | A 团队和 B 团队主管 |
+| `start_shipping` | `act` 和 `ship` | C 团队主管 |
+| `stop_simulation` | `operate` | 操作员，用 `demo.py stop` |
 
-The second layer of least authority is museloop itself. A manager must report to the supervisor, so it needs `send_message` from the museloop MCP server. But the whole server also holds `assign` and `handoff`. With `assign`, a manager could start a second manager for another team, and that manager would hold the credential of the other team. A review of the example found exactly this path. So the manager profiles grant only one tool of the server:
+最小权限的第二层是 museloop 自己。团队主管必须向主管回报，所以它需要 museloop MCP server 里的 `send_message`。但整个 server 还握着 `assign` 和 `handoff`。有了 `assign`，团队主管就能给别的团队再启动一个主管，而那个新主管会持有别的团队的凭证。示例评审时正好查出了这条路径。所以团队主管的配置档案只授予这个 server 的一个工具：
 
 ```yaml
 allowedTools:
@@ -169,27 +169,27 @@ allowedTools:
   - "@museloop-mcp-server/send_message"
 ```
 
-museloop lets an assigned worker reach `send_message` whatever its allowlist, so that it can report ([#972](https://github.com/musey168/museloop/pull/972)). It refuses `assign`, `handoff`, and the other tools that can start or find another agent, unless the allowlist holds the whole server. A manager that tries `assign` gets this result:
+无论白名单怎么写，museloop 都让被派出的工作智能体够得着 `send_message`，好让它能回报（[#972](https://github.com/musey168/museloop/pull/972)）。但 `assign`、`handoff` 以及其他能启动或找到别的智能体的工具，除非白名单里包含整个 server，否则一律拒绝。团队主管试着调 `assign`，会得到这个结果：
 
 ```bash
 'assign' is not permitted: the calling terminal's allowed tools do not include '@museloop-mcp-server'
 ```
 
-The supervisor holds the whole server. It can still start each manager: since [#948](https://github.com/musey168/museloop/pull/948), museloop accepts a worker whose grant (`@museloop-mcp-server/send_message`) fits inside the grant of the agent that starts it (`@museloop-mcp-server`). A test in the museloop repository checks this rule against the permission check of museloop itself.
+主管持有整个 server，它照样能启动每个团队主管：从 [#948](https://github.com/musey168/museloop/pull/948) 起，museloop 接受这样的工作智能体——它的授权（`@museloop-mcp-server/send_message`）落在启动它那个智能体的授权（`@museloop-mcp-server`）之内。museloop 仓库里有一个测试，拿这条规则去核对 museloop 自身的权限检查。
 
-The supervisor uses `assign`, not `handoff`, because `handoff` waits until a worker finishes, and the three teams must work at the same time. museloop delivers a message to an agent only when the agent is idle. So the agents work in turns:
+主管用 `assign` 而不是 `handoff`，因为 `handoff` 要等工作智能体干完，而三个团队必须同时开工。museloop 只在智能体空闲时投递消息。所以这些智能体是轮流干活的：
 
-- After the three assigns, the supervisor ends its turn. Each report from a manager then starts a new turn of the supervisor.
-- A manager watches its team with `wait_team`, which waits up to 45 s in one tool call.
-- When its team blocks, the manager reports once and ends its turn. The manager is then idle, so the answer of the supervisor can reach it.
+- 三次派活之后，主管结束自己的回合。团队主管每来一条报告，就开启主管的新一个回合。
+- 团队主管用 `wait_team` 盯着团队，一次工具调用最多等 45 s。
+- 团队被堵住时，主管报一次就结束回合。这时候它是空闲的，主管的答复才送得到。
 
-![Sequence diagram of a successful run. The supervisor assigns the Team C, Team B, and Team A managers. Each manager forms its team, starts its program, and waits. Team A blocks, and its manager reports it. The supervisor sets Team A to the 8 s pace of Team B. The three managers report done, and the supervisor finds 16 units at the dock.](./sequence.svg)
+![一次成功运行的时序图。主管依次派给 C 团队、B 团队和 A 团队的主管。各团队主管编队、启动自己的程序、等待。A 团队被堵住，主管报了上来。主管把 A 团队设成 B 团队的 8 s 节奏。三个团队主管报告完成，主管查到 16 件成品都在码头。](./sequence.svg)
 
-*[Open the sequence diagram at full size](./sequence.svg).*
+*[查看完整大小的时序图](./sequence.svg)。*
 
-## What a run looks like
+## 一次运行长什么样
 
-A run takes approximately 4 to 6 minutes. The controller writes one line for each tool call, with the agent that made the call, and one line for each status change of a command. This excerpt shows the action lines of one run, without the times, the run ID, and the `observe` and `wait_team` calls:
+一次运行大约 4 到 6 分钟。控制器为每次工具调用写一行，标明是哪个智能体调的；每条命令的状态变化也写一行。下面这段是一次运行的动作行，省去了时间、运行 ID 以及 `observe` 和 `wait_team` 调用：
 
 ```bash
 factory east team manager called form_team(command_id=form-1, formation=diamond)
@@ -206,17 +206,17 @@ factory actor=middle command=line-1 operation=start_line status=finished reason=
 factory actor=east command=ship-1 operation=start_shipping status=finished reason=None
 ```
 
-While the controller runs, it serves a read-only **live view** at `http://127.0.0.1:8767/`. The map draws the floor and each robot in the color of its team, with its state lamp. The panel shows the supervisor, each manager with the status of its team, and the action log. The page shows only simulation state, and no credential. The controller answers only requests that are addressed to your own computer, such as `127.0.0.1` or `localhost`. This blocks DNS rebinding, an attack in which a web page points its own domain name at your computer to read local pages such as the live view.
+控制器运行期间，会在 `http://127.0.0.1:8767/` 提供一个只读的**实时视图**。地图按团队颜色画出车间和每台机器人，标上状态灯。侧栏显示主管、各团队主管及其团队状态，还有动作日志。页面只显示仿真状态，不含任何凭证。控制器只应答发往你自己电脑的请求，比如 `127.0.0.1` 或 `localhost`。这是为了挡住 DNS rebinding：一种让网页把自己的域名指向你的电脑、从而读到实时视图这类本地页面的攻击。
 
-![The live view at the moment Team A is blocked. On the left, a top-down map of the three zones: the three Open Duck Mini robots of Team A are red in their queue, the buffer west_middle is full with 2 parts, the two robots of Team B carry parts, and the four robots of Team C wait in their diamond. On the right, the organization: the supervisor shows that a team is blocked and that it balances the line, the Team A manager is red and blocked for 5 s because its output buffer is full, and the Team B and Team C managers run.](../../../examples/robotics/hierarchical-factory/images/live-view.png)
+![A 团队被堵住那一刻的实时视图。左边是三个区的俯视图：A 团队的三台 Open Duck Mini 机器人在队列里变红，缓冲 west_middle 装着 2 个零件已满，B 团队的两台机器人正搬着零件，C 团队的四台机器人在菱形里等待。右边是组织结构：主管显示有团队被堵住、正在平衡产线，A 团队主管变红，因为自己的输出缓冲满了被堵了 5 s，B 团队和 C 团队主管在运行。](../../../examples/robotics/hierarchical-factory/images/live-view.png)
 
-The controller can also save pictures of the MuJoCo world, with `demo.py serve --record`:
+控制器还可以用 `demo.py serve --record` 保存 MuJoCo 世界的截图：
 
-| Team A is blocked | Team C ships | Done |
+| A 团队被堵住 | C 团队出货 | 完成 |
 | --- | --- | --- |
-| ![The buffer west_middle is full, so the robots of Team A are red. Team B assembles.](../../../examples/robotics/hierarchical-factory/images/run-2-blocked.png) | ![Team A works at the new pace, and Team C has delivered units to the dock.](../../../examples/robotics/hierarchical-factory/images/run-3-shipping.png) | ![The 16 purple units are at the dock, and every robot waits.](../../../examples/robotics/hierarchical-factory/images/run-4-done.png) |
+| ![缓冲 west_middle 满了，所以 A 团队的机器人变红。B 团队在装配。](../../../examples/robotics/hierarchical-factory/images/run-2-blocked.png) | ![A 团队按新节奏干活，C 团队已经把成品送到码头。](../../../examples/robotics/hierarchical-factory/images/run-3-shipping.png) | ![16 件紫色成品都在码头，所有机器人在等待。](../../../examples/robotics/hierarchical-factory/images/run-4-done.png) |
 
-The final answer of the supervisor names each manager, the result of each team, the bottleneck, and the pace that it set. This excerpt comes from a run with Claude Code, with the lines wrapped:
+主管的最终答复会点名每个团队主管、每个团队的结果、瓶颈，以及它设定的节奏。下面这段取自一次用 Claude Code 的运行，原文有折行：
 
 ```bash
 The order is complete: 16 assembled units are at the dock, and every team
@@ -235,83 +235,83 @@ Bottleneck and the fix
 This is an assisted kinematic MuJoCo simulation, not real robot work.
 ```
 
-The supervisor profile asks for that last sentence in every report. Kinematic means that the simulator moves the robots along set paths, and does not calculate forces. Assisted means that a part moves with its robot, with no grasp.
+主管配置档案要求每份报告都带上最后那句话。Kinematic 指仿真器沿设定路径移动机器人，不计算受力。Assisted 指零件跟着机器人一起移动，没有抓取动作。
 
-## Results
+## 结果
 
-The controller only runs the programs and checks the rules. The agents decide what to do. We ran the example ten times with live agents, with these orders:
+控制器只负责跑程序和检查规则，做什么由智能体决定。我们用真实智能体跑了十次，订单如下：
 
-| Order | Runs | What the agents did |
+| 订单 | 运行次数 | 智能体做了什么 |
 | --- | --- | --- |
-| 16 units, Team A at 2 s, Team B at 8 s, batches of 2 with spin, turn, run | 3 | Team A blocked in each run. The supervisor found that Team B was the bottleneck, and set Team A to 8 s, the pace of Team B. 16 of 16 assembled units at the dock in each run. |
-| 8 units, Team A at 6 s, Team B at 4 s, batches of 4 with turn, run, spin (Copilot CLI) | 1 | Team B was faster than Team A, so no team blocked. 8 of 8 units at the dock. One report of a manager did not arrive, because `museloop-server` stalled. The supervisor checked the floor with `observe` and reported the gap. |
-| `Make, assemble, and ship 30 units.` | 1 | Refused: the raw store has only 16 parts. The supervisor assigned no manager. No command to any robot. |
-| `Make, assemble, and ship all the parts.`, with no pace in the order | 1 | The supervisor used the defaults of its profile: Team A at 2 s, Team B at 4 s, and batches of 2. Team B measured 5.84 s for each unit, so after the block the supervisor set Team A to 6 s. 16 of 16 units at the dock. |
-| A routine with no `run`: `spin, turn` | 2 | In the first run, the supervisor assigned the managers. The controller rejected `start_shipping` with `routine_needs_one_run`, but Teams A and B had started, so units stayed in the buffers, and the supervisor stopped and reported. We added the routine check to the supervisor profile, before any assign. In the second run, the supervisor refused, assigned no manager, and sent no command to any robot. |
-| A routine of seven moves: `spin, turn, spin, turn, spin, turn, run` | 1 | Refused: the routine is longer than the `max_routine_moves` of Team C, 6. The supervisor assigned no manager, and the controller logged no command. The supervisor suggested routines of 5 and 6 moves. |
-| A stop by the operator while the teams work | 1 | The three programs became `interrupted`, reason `operator_stop`. The robots stopped where they were, and the controller rejected all later actions. The supervisor reported the stop. |
+| 16 件成品，A 团队 2 s，B 团队 8 s，每批 2 件，动作序列 spin、turn、run | 3 | 每次运行 A 团队都被堵住。主管发现 B 团队是瓶颈，把 A 团队设成 8 s，也就是 B 团队的节奏。每次运行都是 16/16 件装配好的成品到码头。 |
+| 8 件成品，A 团队 6 s，B 团队 4 s，每批 4 件，动作序列 turn、run、spin（Copilot CLI） | 1 | B 团队比 A 团队快，没有团队被堵。8/8 件成品到码头。有一个团队主管的报告没到，因为 `museloop-server` 卡住了。主管用 `observe` 检查车间，并把这段缺失报了上来。 |
+| `Make, assemble, and ship 30 units.` | 1 | 被拒绝：原料库只有 16 个零件。主管没有派任何团队主管。没有给任何机器人下过指令。 |
+| `Make, assemble, and ship all the parts.`，订单里没写节奏 | 1 | 主管用了配置档案里的默认值：A 团队 2 s，B 团队 4 s，每批 2 件。B 团队实测每个成品 5.84 s，所以阻塞之后主管把 A 团队设成 6 s。16/16 件成品到码头。 |
+| 动作序列里没有 `run`：`spin, turn` | 2 | 第一次运行，主管派了活。控制器以 `routine_needs_one_run` 拒绝了 `start_shipping`，但 A、B 两个团队已经启动，成品滞留在缓冲里，主管停下并作了报告。我们把动作序列检查加进了主管配置档案，放在任何 assign 之前。第二次运行，主管直接拒绝，没有派团队主管，也没有给任何机器人下指令。 |
+| 七步的动作序列：`spin, turn, spin, turn, spin, turn, run` | 1 | 被拒绝：这个序列比 C 团队的 `max_routine_moves`（6）长。主管没有派团队主管，控制器也没有记录到任何命令。主管建议用 5 步和 6 步的序列。 |
+| 团队作业过程中操作员叫停 | 1 | 三个程序都变成 `interrupted`，原因是 `operator_stop`。机器人停在原地，控制器拒绝了之后的所有动作。主管报告了这次停止。 |
 
-Across the ten runs, the supervisor changed the pace of a team only after a block report. Each order that the floor could not do ended with no command to any robot, except the first run with no `run`, before the fix below.
+十次运行下来，主管只有在收到阻塞报告之后才调整某个团队的节奏。车间做不了的订单，最后都没有给任何机器人下过指令，只有下面这个修复之前那次缺 `run` 的运行例外。
 
-The runs also showed four things that we fixed in the example:
+这些运行还暴露出四件事，我们都在示例里修了：
 
-- **A check after the start.** With the routine that had no `run`, the controller rejected the shipping program, but the other teams had already started. The supervisor profile now tells the supervisor to check the whole order, the routine and its length too, before it assigns any manager. The scene holds the length limit, so the supervisor reads it with `observe`.
-- **An average of two outputs.** In an early run, the supervisor balanced on an average of only two outputs, while the two lines of Team B had just delivered their first units close together. The controller now reports the average only after three outputs.
-- **A status after a stop.** After the operator stop, the status of each team still showed its last value, for example `running`. Now the command of an interrupted program shows `interrupted`, and its team shows `stopped`.
-- **An order delivered twice.** In some runs, museloop delivered the order to the supervisor a second time. The supervisor profile now says to run the order once, and in each of those runs the supervisor said so in its report and did not assign the managers again.
+- **启动之后再检查。** 那个缺 `run` 的动作序列下，控制器拒绝了出货程序，但其他团队已经启动了。现在主管配置档案要求主管在派任何团队主管之前，把整个订单、动作序列以及序列长度一起检查。场景里保存着长度上限，主管用 `observe` 读它。
+- **只按两个产出取平均。** 早期一次运行里，主管按两个产出算平均就做了平衡，而那时 B 团队的两条线刚刚几乎同时交出第一批成品。现在控制器要攒到三个产出才报平均。
+- **停止之后的状态。** 操作员叫停之后，各团队的状态还停在上一轮的值，比如 `running`。现在被中断程序的命令显示为 `interrupted`，它所属团队显示为 `stopped`。
+- **订单被投递两次。** 有几次运行里，museloop 把同一个订单第二次投给了主管。现在主管配置档案写明订单只执行一次，那几次运行里主管也都在报告里说明了自己只执行了一次，没有再派团队主管。
 
-The tests of the example did not find these four problems. Each one came from a live run.
+示例的测试没能发现这四个问题，每一个都是实跑跑出来的。
 
-The new pace does not make the line faster. Team B sets the pace of the line, so the order takes the same time with or without the new pace. The new pace reduces the time that Team A waits. We replayed the commands of a live run in the simulator, with no new pace: then the robots of Team A are blocked for 56 s. With the pace of the supervisor, they were blocked for 26 s in one live run. In another run, the new pace took about a minute to arrive, and they were blocked for 50 s. The sooner the supervisor answers, the less Team A waits.
+新节奏不会让产线更快。产线的节奏由 B 团队定，所以订单耗时用不用新节奏都一样。新节奏减的是 A 团队的等待时间。我们在仿真器里重放一次实跑的命令，不带新节奏：A 团队的机器人被堵了 56 s；带上主管设的节奏，一次实跑里它们被堵了 26 s。另一次运行里，新节奏花了一分钟左右才送到，被堵了 50 s。主管答复得越快，A 团队等得越少。
 
-## From the simulation to real robots
+## 从仿真到真实机器人
 
-This example does not control real robots. It has no robot driver and no connection to robot hardware. It simulates the **coordination layers** above the robots: the plan, the teams, and the balance of the line.
+这个示例不控制真实机器人。它没有机器人驱动，也没有连任何机器人硬件。它模拟的是机器人之上的**协调层**：计划、团队，以及产线平衡。
 
-### What the simulation stands for
+### 仿真对应什么
 
-| In this example | On a real site |
+| 示例里 | 真实厂区 |
 | --- | --- |
-| The supervisor agent | A plant or shift planner that sets the order and the targets of each area |
-| A manager agent | The team lead or the cell controller of one line or one area |
-| A team program (`start_line`, `start_shipping`) | A job that the cell controller sends to its machines, for example a VDA 5050 order to a fleet of mobile robots |
-| `set_pace` after a block | Line balancing: the teams before the bottleneck work at its pace |
-| A buffer with a capacity | A conveyor or a staging area between two cells |
-| `observe` and `wait_team` | The state that the cell controllers report |
-| The credential of each manager | A separate access key for the cell controller of each area |
-| `demo.py stop` | A stop request in software. It does not replace the emergency stop and the safety system of the robots. |
+| 主管智能体 | 设定订单和各区域目标的厂区调度员或班次计划员 |
+| 团队主管智能体 | 一条产线或一个区域的班组长或单元控制器 |
+| 团队程序（`start_line`、`start_shipping`） | 单元控制器下发给机器的作业，比如给一支移动机器人车队下的 VDA 5050 订单 |
+| 阻塞后的 `set_pace` | 产线平衡：瓶颈之前的团队按瓶颈的节奏干活 |
+| 有容量的缓冲 | 两个单元之间的输送带或暂存区 |
+| `observe` 和 `wait_team` | 各单元控制器上报的状态 |
+| 每个团队主管的凭证 | 每个区域单元控制器各有一把独立访问密钥 |
+| `demo.py stop` | 软件层面的停止请求，替代不了机器人的急停和安全系统 |
 
-### How the parts of the example map to a real site
+### 示例各部分怎么对应真实厂区
 
-The structure on the museloop side stays the same: one profile for each role, the tool allowlists, `assign`, and `send_message`. The MCP server behind `factory-sim` and the parts below it change:
+museloop 这一侧的结构不变：每个角色一份配置档案、工具白名单、`assign` 和 `send_message`。变的是 `factory-sim` 后面的 MCP server，以及它下面的部分：
 
-![The parts of the example and of a real site. The museloop agents have the same roles on both sides. In this example, they call the tools of the factory-sim MCP server, the MuJoCo controller, which runs the simulated floor. On a real site, a new factory-sim MCP server sends jobs and pace to the cell controller of each area, which drives the real robots, conveyors, and sensors.](./real-site.svg)
+![示例与真实厂区的对应关系。两边 museloop 智能体的角色是一样的。在示例里，它们调用 factory-sim MCP server（也就是 MuJoCo 控制器）的工具，由它跑起模拟车间。在真实厂区，新的 factory-sim MCP server 把作业和节奏发给各区域的单元控制器，再由控制器驱动真实的机器人、输送带和传感器。](./real-site.svg)
 
-The text of each profile changes too: today each profile says that it runs a simulation and must not contact physical robots. MCP servers that connect agents to robots exist, for example [ROS-MCP-Server](https://github.com/robotmcp/ros-mcp-server) for robots that use the Robot Operating System (ROS). The example does not include such a server.
+每份配置档案里的文字也要改：现在的每份都写明自己跑的是仿真，不得接触真实机器人。把智能体连到机器人的 MCP server 是有的，比如给使用 Robot Operating System（ROS）的机器人用的 [ROS-MCP-Server](https://github.com/robotmcp/ros-mcp-server)。示例里没有包含这样的 server。
 
-### What real robots need in addition
+### 真实机器人还需要什么
 
-The example does not supply these items:
+这些示例都没提供：
 
-- **A connection** from the MCP server to the cell controller or fleet manager of each area.
-- **A safety system on the robots.** The agents do not make the robots safe. The robots and their controllers must stop for people and obstacles without the agents. Standards such as [ISO 10218-1:2025](https://www.iso.org/standard/73933.html) for industrial robots and [ISO 3691-4:2023](https://www.iso.org/standard/83545.html) for driverless industrial trucks still apply.
-- **Tests on the real site**, with people who monitor the robots.
+- MCP server 到各区域单元控制器或车队管理程序的**连接**。
+- **机器人上的安全系统。** 智能体不会让机器人变安全。机器人和它们的控制器必须在没有智能体参与的情况下为人、为障碍物停下。[ISO 10218-1:2025](https://www.iso.org/standard/73933.html)（工业机器人）和 [ISO 3691-4:2023](https://www.iso.org/standard/83545.html)（无人驾驶工业车辆）这些标准仍然适用。
+- **真实厂区里的测试**，并且要有专人盯着机器人。
 
-The agents decide in seconds what to do next. The robots and their controllers keep the fast loop that keeps people and machines safe.
+智能体用几秒钟决定下一步做什么；机器人和它们的控制器守着那个快循环，让人和机器保持安全。
 
-## Prerequisites
+## 前置条件
 
-- museloop from `main`, from 2026-10-23 or later, or the first release after 2.5.4. Install it with `uv tool install git+https://github.com/musey168/museloop.git@main --upgrade`. The managers need two changes that are on `main` but not yet in a release: [#972](https://github.com/musey168/museloop/pull/972) and [#948](https://github.com/musey168/museloop/pull/948). [Architecture overview](#architecture-overview) explains why.
-- **The versions of our runs.** Three of the ten runs in [Results](#results) used museloop 2.5.3 (commit `88f3af0c`): two runs of the demo order, and the run with Copilot CLI. They came before the manager allowlist of this post. The other seven runs used `main` with that allowlist. The six scenario runs used commit `f63fffec` (version string 2.5.4).
-- tmux 3.3 or later, and [uv](https://docs.astral.sh/uv/), a Python package manager, on macOS or Linux. Python 3.11 or later.
-- A provider CLI that you have signed in to, for example Claude Code, Copilot CLI, or Kiro CLI. These three enforce the tool allowlist of each agent.
-- No GPU, no display, and no robot hardware. The robot model is an 18 MB download.
-- **Time to complete:** approximately 25 minutes. The agents work for 4 to 6 of them.
-- **Estimated cost:** the example creates no AWS resources. The cost is the model usage of your provider CLI, for four agents during a few minutes.
+- museloop 取 `main` 分支，2026-10-23 或更新的版本，或者 2.5.4 之后的第一个发布版。用 `uv tool install git+https://github.com/musey168/museloop.git@main --upgrade` 安装。团队主管需要两处改动，目前在 `main` 上、还没进发布版：[#972](https://github.com/musey168/museloop/pull/972) 和 [#948](https://github.com/musey168/museloop/pull/948)。原因见[架构概览](#架构概览)。
+- **我们各次运行的版本。** [结果](#结果)里的十次运行中，有三次用的是 museloop 2.5.3（提交 `88f3af0c`）：两次演示订单运行，以及那次 Copilot CLI 的运行。它们发生在本文说的主管白名单之前。其余七次用的是带那个白名单的 `main`。六个场景运行用的是提交 `f63fffec`（版本号 2.5.4）。
+- macOS 或 Linux 上装 tmux 3.3 或更新版本，以及 [uv](https://docs.astral.sh/uv/)（一个 Python 包管理器）。Python 3.11 或更新版本。
+- 一个你已经登录的 provider CLI，比如 Claude Code、Copilot CLI 或 Kiro CLI。这三个会强制执行各智能体的工具白名单。
+- 不需要 GPU、不需要显示器、不需要机器人硬件。机器人模型下载下来是 18 MB。
+- **预计耗时：** 大约 25 分钟，智能体实际干活时间是 4 到 6 分钟。
+- **预计花费：** 示例不创建任何 AWS 资源。花费是 provider CLI 的模型用量，四个智能体跑几分钟。
 
-## Try it
+## 动手试试
 
-Clone the repository, install the example, download the robot model, and prepare a run:
+克隆仓库、装好示例、下载机器人模型，准备一次运行：
 
 ```bash
 git clone https://github.com/musey168/museloop.git
@@ -324,28 +324,28 @@ REQUEST="Make, assemble, and ship 16 units. Start Team A at 2 s and Team B at 8 
 uv run --locked python demo.py prepare --run-dir "$RUN_DIR" --request "$REQUEST" --provider claude_code
 ```
 
-Then continue at [Step 3 of the README](https://github.com/musey168/museloop/blob/main/examples/robotics/hierarchical-factory/README.md#step-3-start-the-mujoco-controller). The README uses three terminals: this one, one for the MuJoCo controller, and one for `museloop-server`. It starts the controller, installs one run copy of a profile for each agent, launches the supervisor, and shows what to watch, with the live view. When you finish, follow its [Stop and clean up](https://github.com/musey168/museloop/blob/main/examples/robotics/hierarchical-factory/README.md#stop-and-clean-up) steps. They stop the simulation and the museloop session, and they remove the profiles and the run directory.
+接着从 [README 的第 3 步](https://github.com/musey168/museloop/blob/main/examples/robotics/hierarchical-factory/README.md#step-3-start-the-mujoco-controller)继续。README 用三个终端：这个终端、一个跑 MuJoCo 控制器、一个跑 `museloop-server`。它会启动控制器、给每个智能体装一份单次运行的配置档案副本、拉起主管，并用实时视图告诉你该看什么。做完之后按它的[停止与清理](https://github.com/musey168/museloop/blob/main/examples/robotics/hierarchical-factory/README.md#stop-and-clean-up)步骤走，那会停掉仿真和 museloop 会话，并删掉配置档案和运行目录。
 
-## Conclusion
+## 结语
 
-To run a line, a team of agents must let the teams work at the same time, keep each manager inside its own team, decide only what can wait some seconds, balance the line from measured state, and fail safe. The hierarchical factory example shows how museloop sets up such a digital team: one supervisor, and one manager for each robot team. It runs on a laptop, with open-source robots in simulation and no robot hardware.
+要跑起一条产线，一支智能体队伍得让各团队同时开工，把每个团队主管关在自己的团队里，只决定那些能等几秒的事，按实测状态平衡产线，并且失效安全。分层工厂这个示例展示了 museloop 怎么搭出这样一支数字团队：一个主管，每个机器人团队一个团队主管。它跑在一台笔记本上，机器人是开源模型、在仿真里跑，不需要任何机器人硬件。
 
-To get started:
+上手步骤：
 
-1. Install the example, and download the robot model (approximately 3 minutes).
-2. Prepare a run, and start the controller with the live view (approximately 3 minutes).
-3. Install the four agent profiles, and launch the supervisor (approximately 2 minutes).
-4. Watch the agents balance the line, and check the result (approximately 6 minutes).
-5. Try a scenario from the README, for example another routine for Team C (approximately 10 minutes).
+1. 装好示例，下载机器人模型（大约 3 分钟）。
+2. 准备一次运行，启动控制器和实时视图（大约 3 分钟）。
+3. 装上四份智能体配置档案，拉起主管（大约 2 分钟）。
+4. 看智能体平衡产线，检查结果（大约 6 分钟）。
+5. 试一个 README 里的场景，比如给 C 团队换个动作序列（大约 10 分钟）。
 
-Try the example, and tell us what you build in [GitHub Discussions](https://github.com/musey168/museloop/discussions).
+试试这个示例，然后在 [GitHub Discussions](https://github.com/musey168/museloop/discussions) 里告诉我们你搭了什么。
 
-For more information:
+更多资料：
 
-- [The README of the hierarchical factory example](https://github.com/musey168/museloop/blob/main/examples/robotics/hierarchical-factory/README.md)
-- [Why physical AI needs multi-agent orchestration](https://musey168.github.io/museloop/blog/2026/10/11/physical-ai-needs-orchestration), the first post of this series
-- [`assign`](/docs/patterns/assign), [`send_message`](/docs/patterns/send-message), and [agent profiles](/docs/features/profiles) in the museloop documentation
-- [Open Duck Mini](https://github.com/apirrone/Open_Duck_Mini) and [the MuJoCo documentation](https://mujoco.readthedocs.io/en/stable/overview.html)
+- [分层工厂示例的 README](https://github.com/musey168/museloop/blob/main/examples/robotics/hierarchical-factory/README.md)
+- [为什么物理 AI 需要多智能体编排](https://musey168.github.io/museloop/blog/2026/10/11/physical-ai-needs-orchestration)，本系列第一篇
+- museloop 文档里的 [`assign`](/docs/patterns/assign)、[`send_message`](/docs/patterns/send-message) 和[智能体配置档案](/docs/features/profiles)
+- [Open Duck Mini](https://github.com/apirrone/Open_Duck_Mini) 和 [MuJoCo 文档](https://mujoco.readthedocs.io/en/stable/overview.html)
 
 ## 关于作者
 

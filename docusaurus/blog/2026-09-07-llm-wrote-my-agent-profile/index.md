@@ -1,37 +1,45 @@
 ---
-title: "An LLM wrote my agent profile. It looked perfect. It was wrong."
+title: "我的智能体配置档案是 LLM 写的。看起来完美，其实全错。"
 authors: [sujoydc]
 tags: [tutorial]
-description: Machine-generated agent profiles fail in ways you can't see. A walkthrough of the Profiles web UI as the review gate they were missing.
+description: 机器生成的智能体配置档案会以你看不出来的方式失效。本文借「配置档案」网页界面走一遍流程，它补上的正是这类配置档案一直缺的审核闸门。
 ---
 
-I broke my own agent twice in one week. Once by hand, once with help from a very confident language model. This post is about both breaks, and about the Profiles tab in the museloop Web UI that turns machine-written profiles from "looks right" into "checked."
+一周之内我把自己的智能体搞坏了两次。一次是我手动改的，一次是一个非常自信的语言模型帮的忙。
+这篇写这两次事故，也写 museloop Web UI 里的「配置档案」标签页——它能把机器写出来的配置档案
+从「看着对」变成「查过」。
 
 {/* truncate */}
 
-Everything below was run against museloop v2.5.1.
+下面所有操作都是在 museloop v2.5.1 上跑的。
 
-## Act one: I did it by hand
+## 第一幕：我手动改
 
-An agent profile in museloop is a small markdown file. YAML frontmatter on top (name, provider, model, allowed tools, MCP servers), system prompt below. The [profiles docs](/docs/features/profiles) have the full schema.
+museloop 里的智能体配置档案就是一个不大的 markdown 文件。上面是 YAML frontmatter
+（name、provider、model、allowed tools、MCP servers），下面是系统提示词。完整 schema 见
+[profiles 文档](/docs/features/profiles)。
 
-I wanted a code-review agent with a stricter tool list. So I copied a built-in profile, opened an editor, and changed it. A five-minute job, in theory. I renamed the file, tweaked the prompt, saved, launched.
+我想要一个工具列表更严的代码评审智能体。于是复制了一份内置配置档案，打开编辑器改了起来。
+理论上五分钟的活。我改了文件名，调了提示词，保存，启动。
 
-The agent came up with the old name. The `name:` field inside the frontmatter still said the old name, and the frontmatter wins. I had renamed the file like it was 2019 and files meant something.
+智能体起来之后还是老名字。frontmatter 里的 `name:` 字段仍然是旧名字，而 frontmatter 说了算。
+我给文件改名的样子，像活在 2019 年、以为文件名还算数的年代。
 
-Ten minutes gone. Annoying, but fair. I typed it, I own it.
+十分钟没了。有点烦，但没什么可抱怨的：是我自己敲的，我认。
 
-## Act two: I asked an LLM, like a modern person
+## 第二幕：我去问了个 LLM，像个现代人那样
 
-The obvious next step: don't write config by hand. I asked my coding assistant to generate the profile for me. I pasted the schema docs and said "make me a strict code-review agent."
+顺理成章的下一步：配置别手写了。我让编程助手替我生成这份配置档案，把 schema 文档贴过去，
+说「给我写一个严格的代码评审智能体」。
 
-It produced a beautiful profile. Clean YAML, a thorough prompt, severity levels, an output format. I admired it for a moment. Then I looked closer.
+它给出一份漂亮的配置档案：干净的 YAML，详尽的提示词，分了严重级别，还有输出格式。
+我欣赏了一会儿，然后凑近看。
 
-{/* Real output from a clean-room model run on 2026-09-07. Prompt: "Write me
+{/* 2026-09-07 一次干净环境模型运行的真实输出。提示词："Write me
 an agent profile markdown file for museloop (museloop, the musey168
 tool) for a strict code-review agent. YAML frontmatter plus system prompt
-body." No schema or docs in context. Trimmed to the frontmatter for length;
-the full prompt body it wrote was genuinely good. */}
+body." 上下文里没有 schema，也没有文档。为控制长度截到 frontmatter，
+它写的完整提示词正文确实不错。 */}
 
 ```yaml
 ---
@@ -50,80 +58,106 @@ system_prompt: |
 ---
 ```
 
-Count the problems. I found none at first. Then I pasted it into the validator (next section), which found two, and taught me something about my own review in the process:
+数一数问题在哪。我一开始一个都没发现。后来把它粘进校验器（下一节），校验器找到两个，
+顺带也让我对自己的评审水平有点认识：
 
-- `model_id:` is not a field. The schema calls it `model`. Close only counts in horseshoes.
-- `system_prompt:` in the frontmatter is the best one. In museloop's format, the system prompt IS the markdown body below the frontmatter. The model wrote a genuinely good prompt and then filed the entire essay inside a YAML string, like mailing a letter by writing it on the envelope.
+- `model_id:` 根本不是字段。schema 里叫 `model`。「差不多」只存在于马蹄铁里，这里不算。
+- frontmatter 里的 `system_prompt:` 是最离谱的一条。按 museloop 的格式，系统提示词就是
+  frontmatter 下面那段 markdown 正文。模型确实写出了一份好提示词，然后把整篇文章塞进了一个
+  YAML 字符串里——相当于把信写在信封上就寄出去。
 
-And the part that humbled me: before running the validator, my own careful reading had flagged `tools:` as a third invented field. It is not. `tools` is a perfectly legitimate property in the schema. The machine hallucinated two fields; the human reviewing it hallucinated a third. Neither of us is a schema.
+而让我服气的是另一件事：在跑校验器之前，我自己也仔细看过，还把 `tools:` 标成了第三个
+凭空发明的字段。它不是。`tools` 是 schema 里完全正当的属性。机器幻觉出两个字段，人来审它的时候
+又幻觉出一个。我们俩都不是 schema。
 
-Every line of that YAML parses. Nothing complains. The prompt content itself is honestly better than what I wrote by hand. And the profile is wrong in ways I could not reliably see, because it looked like something a careful person wrote. I had no reason to check, so I did not check. And when I did check by eye, I got the answer wrong anyway.
+那段 YAML 每一行都能解析，没有一处报错。提示词本身确实比我手写的更好。可这份配置档案错在那些
+我没法稳定看出来的地方，因为它看起来像是某个仔细的人写的。我没有理由去查，于是也就没查。
+等我真的用眼睛查了，结论照样是错的。
 
-The mistake did not go away when I stopped typing. It got better at hiding.
+我不动手之后，这个错误并没有消失，只是更会藏了。
 
-## The actual lesson
+## 真正的教训
 
-Generating config got automated. Checking it did not. The bottleneck moved from writing to reviewing, and my review process was "gaze at it warmly."
+生成配置已经自动化了，检查还没有。瓶颈从写挪到了审，而我的审法是「温情地看一眼」。
 
-That is the problem the Profiles tab addresses. It is not an editor with buttons. It is the review gate that machine-written profiles were missing.
+「配置档案」标签页要解决的就是这个问题。它不是几个按钮堆起来的编辑器。它承担的是机器写的
+配置档案一直缺的那道审核闸门。
 
-Concretely, it gives every profile the same checks before it can run, whoever wrote it: schema validation at save time with findings in plain words, a live preview that renders the final document as you type, a clone flow that rewrites the frontmatter `name` so a copy cannot silently keep its source's identity, and ranked search so the profile you need gets found instead of written again. None of this makes generation better. The benefit is where failures land: a wrong profile now fails at save time, in front of you, instead of at run time inside an agent that looks like it is working.
+具体来说，不管配置档案是谁写的，它在能跑起来之前都要过同一套检查：保存时做 schema 校验，
+问题用大白话讲清楚；实时预览随着你的输入渲染出最终文档；克隆流程会重写 frontmatter 里的 `name`，
+让副本没法悄悄保留源配置档案的身份；排序搜索让你需要的配置档案被找出来，而不是被你重写一遍。
+这些都不会让生成变得更好，好处在于失败落在哪里：错的配置档案现在会在保存时、当着你的面失败，
+而不是等到运行时，在一个看起来正在干活的智能体内部失败。
 
-## The walkthrough
+## 走一遍流程
 
-You need museloop installed (see the [getting started guide](/docs/intro)) and the server running:
+先装好 museloop（见[快速上手](/docs/intro)），再把服务端跑起来：
 
 ```bash
 museloop-server
 ```
 
-Open the Web UI at `http://localhost:9889` and press `Alt+2` for the Profiles tab. Everything below happens in the browser.
+在浏览器打开 `http://localhost:9889`，按 `Alt+2` 切到「配置档案」标签页。下面这些操作都在浏览器里完成。
 
-### Step 1: paste the machine's homework
+### 第 1 步：把机器交的作业贴进去
 
-Every local profile has an **Edit** button that opens the raw source in a modal. (Built-ins are read-only -- step 4 covers the supported way to get a local copy.) The editor shows placeholders like `${API_KEY}` exactly as written in the file; resolved values stay out of the editing session.
+每个本地配置档案都有一个 **编辑** 按钮，点开会在弹窗里显示原始源码。（内置配置档案是只读的——
+第 4 步讲的是拿到本地副本的正规做法。）编辑器里的 `${API_KEY}` 这类占位符按文件里写的样子显示，
+解析后的值不会出现在编辑会话中。
 
-I opened a local profile and pasted the model's output over it:
+我打开一个本地配置档案，把模型的输出整个贴上去：
 
-![The raw source editor with the LLM-generated profile pasted in, model_id and tools visible in the frontmatter](./editor-pasted.png)
+![原始源码编辑器，里面贴的是 LLM 生成的配置档案，frontmatter 里能看到 model_id 和 tools](./editor-pasted.png)
 
-### Step 2: watch the red border do its job
+### 第 2 步：看红边框干活
 
-On save, validation refused, in plain words: **Additional properties are not allowed ('model_id', 'system_prompt' were unexpected)**. The two invented fields, named exactly, the editor outlined in red, and the save blocked until they are gone.
+保存时校验直接拒了，用大白话说：**Additional properties are not allowed ('model_id',
+'system_prompt' were unexpected)**。两个凭空发明的字段，名字点得清清楚楚，编辑器整圈标红，
+保存按钮在它们消失前一直点不动。
 
-![Validation findings rejecting model_id and system_prompt as unexpected properties, with the editor outlined in red and the save blocked](./validation-findings.png)
+![校验结果把 model_id 和 system_prompt 判为不认识的属性，编辑器标红，保存被拦下](./validation-findings.png)
 
-Thirty seconds. By hand, this took me a morning coffee and some light swearing -- and as established above, my by-hand answer was also wrong.
+三十秒。手动做这件事花掉了我一杯早咖啡和几句轻度咒骂——而且前面说过了，我手写的答案本身也是错的。
 
-### Step 3: fix it with the guardrails watching
+### 第 3 步：在护栏看着的情况下修掉它
 
-I renamed `model_id` to `model` and moved the prompt out of the YAML string into the document body where it belongs. Save accepted it.
+我把 `model_id` 改名成 `model`，把提示词从 YAML 字符串里挪出来，放回它该待的文档正文。保存通过了。
 
-The same checking runs in the create flow, before a bad profile ever exists. **New profile → From template** gives a config form with per-field validation -- required fields get the red border up front -- and a live preview that renders the final document as you type. What the preview shows is what gets saved:
+新建流程里跑的是同一套检查，在坏配置档案存在之前就拦住它。**新建档案 → 从模板**
+会给出一个带逐字段校验的配置表单——必填字段当场标红——还有一个随输入渲染最终文档的实时预览。
+预览里显示什么，存下去就是什么：
 
-![The from-template create form with per-field validation on required fields and the live preview pane rendering below](./preview-pane.png)
+![从模板新建的表单，必填字段带逐字段校验，下方是实时预览面板](./preview-pane.png)
 
-### Step 4: clone instead of copy
+### 第 4 步：用克隆代替复制
 
-Remember my act-one mistake, the file rename that did nothing? The **Clone** button handles the whole thing: it copies a built-in (built-ins are read-only, so clone is the supported path), asks for the new name, and rewrites the frontmatter `name:` field to match. The trap I fell into by hand is closed off in this flow.
+还记得第一幕里那个白改文件名的错误吗？**克隆** 按钮把整件事都办了：复制一份内置配置档案
+（内置的是只读的，所以克隆才是受支持的路径），让你填新名字，然后把 frontmatter 里的 `name:` 字段
+改成对应的。我手动踩进去的那个坑，在这条流程里被堵上了。
 
-![The clone dialog on a built-in profile, asking for the new name and noting the frontmatter name is updated to match](./clone-dialog.png)
+![内置配置档案上的克隆对话框，要求填新名字，并说明 frontmatter 里的 name 会同步更新](./clone-dialog.png)
 
-### Step 5: launch it
+### 第 5 步：启动它
 
-Back in the list, my `strict-reviewer` shows up with a `local` badge, ranked search finds it by name or description, and launching it from the Agents tab gives me the agent I actually described, with the tool policy actually enforced.
+回到列表，我的 `strict-reviewer` 带着 `local` 标记出现了，排序搜索能按名字或描述找到它，
+从「智能体」标签页启动之后拿到的正是我描述的那个智能体，工具策略也真的生效了。
 
-## What it cost
+## 代价
 
-Honesty section, because this blog asks for it. This surface went through seven rounds of maintainer review before it merged ([#692](https://github.com/musey168/museloop/pull/692)). Most of the findings were async race conditions: a stale search result landing under a new query, a tab switch unmounting a save in flight, a settled preview surviving a template switch it should not have survived. We ended up extracting one shared staleness primitive and pinning each ordering with around 290 tests.
+写一小节实话，因为这个博客要求这样。这个界面在合并前经历了七轮维护者评审
+（[#692](https://github.com/musey168/museloop/pull/692)）。发现的问题大多是异步竞态：陈旧的搜索结果
+落在新查询下面、切换标签页把进行中的保存组件卸载掉、一个已经稳定的预览在切换模板后还活着，
+本不该活下来。最后我们抽了一个共享的「过期」原语，用大约 290 个测试把每一种时序都钉住。
 
-There is a joke in there somewhere about building a review gate and then being reviewed seven times through it. The maintainers found it before I did.
+这里面大概藏着个笑话：造了一道审核闸门，然后自己被它审了七轮。维护者比我先发现。
 
-## The takeaway
+## 收获
 
-If an LLM writes your agent profiles, and it probably does, a better generator is not the missing piece. What was missing is a place where any author's output, yours or the machine's, gets checked before it runs. That now ships in the box: `Alt+2`.
+如果你的智能体配置档案是 LLM 写的——大概率是——那缺的就不是更好的生成器。缺的是一个地方，
+能在任何作者的产出（你的也好，机器的也好）跑起来之前检查一遍。现在这个已经在盒子里了：`Alt+2`。
 
-Try it, and if the validator catches your model inventing a field, I would genuinely love to hear which one it invented. There is a [discussion board](https://github.com/musey168/museloop/discussions) for exactly that.
+去试试吧。要是校验器抓到你家模型凭空发明的字段，我很想听听是哪个字段。
+[讨论区](https://github.com/musey168/museloop/discussions) 就是干这个的。
 
 ## 关于作者
 

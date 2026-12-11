@@ -1,242 +1,242 @@
 ---
-title: "Running my coding work as a dark factory on museloop"
+title: "在 museloop 上把日常编码跑成一座暗工厂"
 authors: [fanhongy]
 tags: [case-study, orchestration-patterns]
-description: I can only hold a few issues in my head, so I give all my attention to one agent, the conductor, and let museloop hold the rest. Here's one real day of it, and how it keeps running with the lights off.
+description: 我脑子里同时只能装下几个 issue，所以把全部注意力交给一个智能体——总管，其余交给 museloop 拿着。这是一天真实的记录，以及它如何在熄灯状态下持续运转。
 ---
 
-A few days ago, I ran my coding work from my phone. I gave one agent a few unrelated jobs in one conversation. All of it cost me a few one-line answers: yes, test it; yes, file it.
+几天前，我用手机跑自己的编码工作。我在一个对话里给一个智能体派了几件互不相干的事。全程只花掉我几行一字的回复：好，跑测试；好，提 issue。
 
-Well, I have to admit, it wasn't always like that. My agents running under museloop worked perfectly. Everything ran on a clock, hundreds of commits were pushed, and 80+ PRs were raised. However, as a human, I found it hard (impossible) to keep up.
+不过我得承认，事情并不是一直这样。跑在 museloop 上的智能体干活挑不出毛病：一切都按点推进，推了几百个提交，提了 80 多个 PR。可作为一个人，我很难（根本不可能）跟得上。
 
 {/* truncate */}
 
 :::tip[TL;DR]
-I can follow three, maybe five (after some really good coffee), agent sessions at once. Instead of talking to multiple agents and trying to memorise what they are busy with (it got even harder when those agents used the handoff function to assign jobs to other agents), I choose to talk to one conductor agent and let museloop run a PR shepherd and short-lived workers behind it. A Kiro Crew bot reviews other people's pull requests on its own (and I ask it to take extra care and be humble with my own PRs). That makes it a lot easier. The rules that matter are small scripts instead of prompts, and the kit starts in observe mode. Seven reviews said NOT-READY before one said READY. The agents still run as one OS user, but publishing to GitHub now goes through a user of its own.
+同时盯的智能体会话，我最多跟得住三个，可能五个（得先来杯好咖啡）。与其同时跟多个智能体说话、再去记它们各自忙什么（等它们开始用 handoff 功能把活派给别的智能体，就更记不住了），我选择只跟一个总管智能体说话，让 museloop 在它背后跑一个 PR 牧羊人和一批短命工人。别人 PR 的评审交给一个 Kiro Crew 机器人自己干（我另外要求它评审我的 PR 时格外小心、格外谦逊）。这样轻松多了。真正管用的规则写在小脚本里，而不是提示词里，而且整套工具一上来是观察模式。有七次评审说 NOT-READY，才有一次说 READY。智能体目前仍然以同一个系统用户身份运行，但发到 GitHub 的动作已经改走另一个独立用户。
 
 :::
 
-## Too many agents to follow
+## 智能体太多，跟不过来
 
-When I run many agents, I can follow three to five sessions at once, and that's barely. Past that, I lose track of which agent is waiting on what, and which one is about to do something I didn't mean.
+同时跑多个智能体时，我能跟住三到五个会话，这已经是极限。再多，我就分不清哪个智能体在等什么，也看不出哪个正准备干点我没打算让它干的事。
 
-Every agent needs me once in a while: a question here, an approval there. Ten agents meant twenty small interruptions, and none of them waited politely. Keeping up with all of them was impossible.
+每个智能体隔一阵就要找我一次：这里一个问题，那里一次审批。十个智能体意味着二十次小打断，而且没有一次会客客气气地排队。全都跟上是不可能的。
 
-And under all of it was a worry. If I let agents work while I was away, what would they do wrong without me watching? I still remember the time an agent started to delete a worktree that I was still working in, just to free some disk storage.
+底下还压着一层担心。如果我不在的时候让智能体继续干，它们会干出什么错？有一回一个智能体为了腾点磁盘空间，开始删我还在里面干活的那个 worktree，这事我到现在还记得。
 
-## One conductor
+## 一个总管
 
-I stopped trying to watch every agent. Now all my attention goes to **one** agent, the conductor. It plans the work, hands each job to a short-lived helper agent (check the ephemeral agent feature in museloop!), checks what comes back, and is the only agent that ever asks me a question.
+我不再试图盯每一个智能体。现在我的全部注意力都给了**一个**智能体，总管。它规划工作，把每件事交给一个短命的帮手智能体（museloop 的临时智能体功能值得一看！），检查交回来的东西，并且是唯一会来问我问题的智能体。
 
-Everything else sits behind the conductor, and [museloop](https://github.com/musey168/museloop), the open-source museloop, is the key that makes sure all of this runs on a clock: the conductor gives each job to a helper sized to that job. A "shepherd" agent looks after my own pull requests. Reviews of other people's pull requests no longer go through the conductor: a Kiro Crew bot handles them. My standing permissions are written as data, not prose. And a loop that costs no model tokens keeps it going day and night.
+其它一切都在总管背后，而开源的 [museloop](https://github.com/musey168/museloop) 是让这一切按点运转的钥匙：总管把每件事交给规格合适的帮手。一个「牧羊人」智能体照看我自己的 PR。别人 PR 的评审不再经过总管，交给一个 Kiro Crew 机器人。我那些常驻权限写成数据，而不是写成一段话。还有一个不消耗模型 token 的循环，让它日夜不停。
 
-That's what I mean by a dark factory: a factory that runs with the lights off. I put it to the agent in one line: "This super agent is a piece of art, turn my daily coding work into a code dark-factory. Request/task in, quality code out."
+这就是我说的暗工厂：熄着灯还在转的工厂。我用一句话跟它交代：「这个超级智能体是件艺术品，把我日常的编码工作变成一座代码暗工厂。需求进来，高质量代码出去。」
 
-The whole setup is in the museloop repo as a sample, [`examples/super-agent`](https://github.com/musey168/museloop/tree/main/examples/super-agent): the agent profiles, their playbooks, the scripts and the poll loop, with my names and paths taken out.
+整套布置都以示例形式放在 museloop 仓库里：[`examples/super-agent`](https://github.com/musey168/museloop/tree/main/examples/super-agent)，包含智能体配置档案、它们的作战手册、脚本和轮询循环，我的名字和路径都做了脱敏。
 
-## Remote Herdr with Telegram bot
+## 远程 Herdr 加 Telegram 机器人
 
-The day started with a handover. The conductor I'd been talking to had passed its work to a new one. A conductor's memory is one long conversation, so a handover has to be a file. The old conductor wrote down everything in it: the open pull requests, who was waiting on whom, and the rules that should follow. A temp agent was created to read it, and wrote a short file back to say it had taken over. 
+这一天从一次交接开始。我一直在说话的那个总管把工作交给了新的一个。总管的记忆就是一段长对话，所以交接必须落成一个文件。老总管把里面的一切都写下来：开着的 PR、谁在等谁、以及接下来该守的规则。然后新建一个临时智能体去读它，再回写一个简短的文件说明自己已经接手。
 
-Then I started handing it work. Get Kiro CLI version 3 ready to use, with a status comment on the issue that tracks it. And give me a guide an agent could follow to set up ephemeral agents (short-lived helpers) and the Jev decider (the example decider in museloop's setup page).
+接着我开始给它派活。把 Kiro CLI 3 版的准备工作做起来，在跟踪它的 issue 上留一条状态说明。再给我一份指南，让智能体能照着搭好临时智能体（短命帮手）和 Jev 决策器（museloop 安装页里那个示例决策器）。
 
-The conductor gave each job to its own ephemeral agent and checked each result. Along the way it caught mistakes before they reached me.
+总管把每件事派给各自的临时智能体，并逐个检查结果。过程中它在我看到之前就拦下了几处错误。
 
-### A task, from request to done
+### 一件任务，从需求到做完
 
-Every task takes the same path. I say what I want to the conductor. It writes the job as a brief file and hands it to a short-lived helper. The helper does the work and reports back in a fixed format. The conductor checks the result before anything goes public. Only then does it come back to me, with one question if it needs one.
+每件任务走的都是同一条路。我跟总管说我要什么。它把这件事写成一份说明文件，交给一个短命帮手。帮手把活干完，按固定格式回报。总管先检查结果，之后才让任何东西公开。只有这一步过了，它才回到我这里，需要的话带一个问题。
 
-Take the guide for ephemeral agents. The guide I asked for already existed, so the conductor offered to test it instead of writing a new one. I said yes. A helper followed the guide end to end, like a real user would, and found two gaps. The conductor checked both, asked me once, and filed the issue. A second helper wrote the fix and a third tested it. The pull request went up when I said yes, and it was open on GitHub, waiting for a review, that evening.
+以临时智能体那份指南为例。我要的那份指南已经存在，所以总管提议去测它，而不是重写一份。我同意。一个帮手像真实用户那样从头到尾照着指南走了一遍，找出两处漏洞。总管核对了这两处，问了我一个问题，然后提了 issue。第二个帮手写了修复，第三个负责测试。我点头之后 PR 就提上去了，当天晚上它已经在 GitHub 上开着等评审。
 
-I answered two short questions. The conductor, the helpers and the checks did the rest.
+我一共回了两条简短的问题。剩下的活是总管、帮手和各项检查干的。
 
-### A review, and the fixes that follow
+### 一次评审，以及随后的修复
 
-Pull requests move in two directions, and a different agent owns each one.
+PR 有两个方向，各由不同的智能体负责。
 
-When a colleague opens a pull request, the Kiro Crew bot reviews it and posts its feedback on GitHub. When the author answers or pushes a fix, the bot comes back to the same thread and reviews again. It keeps going until the thread is settled.
+同事提 PR 时，Kiro Crew 机器人负责评审，并把反馈发在 GitHub 上。作者回复或推修复时，机器人回到同一条讨论串再评一轮，一直评到这条讨论收摊。
 
-When someone reviews one of my own pull requests, the PR shepherd reads the comments and the CI result. It decides what needs fixing and creates a worker to fix it. The worker pushes the fix and replies on the thread. If the reviewer asks for more, the shepherd does another round, and it keeps going until the pull request merges. Anything outside routine, like a security question, goes up to the conductor, which asks me.
+有人评审我自己的 PR 时，PR 牧羊人读评论和 CI 结果，判断要修什么，再创建一个工人去修。工人推修复并在讨论串里回复。评审若还要求改动，牧羊人再来一轮，直到 PR 合并。凡是例行之外的事，比如安全方面的疑问，就上交给总管，由总管来问我。
 
-## How the agents are arranged
+## 智能体怎么排布
 
-To recap, I only talk to one agent. It writes each task as a brief file, hands the work to short-lived agents, and expects each to report back in a fixed format. Nothing goes public until the conductor has checked the result.
+再理一遍：我只跟一个智能体说话。它把每件任务写成说明文件，交给短命智能体去干，并要求每个都按固定格式回报。总管检查过结果之后，任何东西才会公开。
 
-One more long-lived agent reports to it, never to me.
+还有一个长期智能体向它汇报，从不直接找我。
 
-The **PR shepherd** looks after my own open pull requests until they merge. It reads feedback and red CI, decides what needs fixing, and creates the worker that fixes it. Anything outside routine, such as a security question or a force-push, goes up to the conductor, which asks me.
+**PR 牧羊人**照看我开着的 PR，直到它们合并。它读反馈和变红的 CI，判断要修什么，再创建工人去修。凡是例行之外的事，比如安全疑问或者强制推送，都上交给总管，由总管来问我。
 
-Reviewing other people's pull requests used to be a second long-lived agent under the conductor. It isn't any more. A **Kiro Crew bot** took that job over. It runs on its own, outside the conductor and outside museloop, and keeps watching the repo.
+评审别人的 PR 原本是总管下面第二个长期智能体。现在不是了。这个活由一个 **Kiro Crew 机器人**接手。它独立运行，在总管之外、也在 museloop 之外，一直盯着这个仓库。
 
-The shepherd's workers are sized to the job and deleted when done: a fixer and a main-merger on Codex, a pre-push reviewer on a large Claude model, and a small Claude agent that publishes replies or arms auto-merge.
+牧羊人的工人按活的大小定规格，干完就删：一个跑在 Codex 上的修复工和一个主分支合并工，一个跑在大号 Claude 模型上的推送前评审，以及一个跑在小号 Claude 上的智能体，负责发回复或者打开自动合并。
 
-![The user talks to the conductor; the conductor talks to the PR shepherd; a separate Kiro Crew bot reviews other people's pull requests; the shepherd creates short-lived workers; a zero-token poll loop wakes the shepherd](./agents.svg)
-*One conversation for me; the shepherd and its workers report to the conductor. The Kiro Crew bot reviews on its own.*
+![用户跟总管对话；总管跟 PR 牧羊人对话；一个独立的 Kiro Crew 机器人评审别人的 PR；牧羊人创建短命工人；一个零 token 的轮询循环负责唤醒牧羊人](./agents.svg)
+*我这边只有一段对话；牧羊人和它的工人向总管汇报。Kiro Crew 机器人自己评审。*
 
-This isn't a demo. From 6 November until early on 9 November (UTC), my account merged 8 pull requests and filed 5 issues, and the Kiro Crew bot reviewed 44 PRs.
+这不是演示。从 11 月 6 日到 11 月 9 日凌晨（UTC），我的账号合并了 8 个 PR、提了 5 个 issue，Kiro Crew 机器人评了 44 个 PR。
 
-## The dashboard I watch
+## 我盯着的那块面板
 
-With this many agents, I still need one place to see what is going on. So I built a dashboard for the conductor, called museloop-box. It is one page.
+这么多智能体同时跑，我还是需要一个地方看全局。于是我给总管做了一个面板，叫 museloop-box。就一页。
 
-At the top, a headline says what needs me right now, and a row of counters shows what I should decide, what is in progress, what is pending, how many pull requests are open, how many issues are open, and how many agents are running. Below that is the roadmap, drawn as a graph of what is built, what is in flight and what is waiting on what. Then come the work in progress, the agents and what each is doing, and a live feed of what just happened.
+顶部一行大字写着现在什么需要我处理，下面一排计数显示：我该决定什么、什么正在进行、什么在排队、有多少 PR 开着、多少 issue 开着、多少智能体在跑。再下面是路线图，画成一张图：哪些已经建好、哪些在飞、哪些在等谁。接着是在办的工作、智能体清单和它们各自在干什么，以及刚刚发生什么的实时流。
 
-Further down is every open pull request with its review state, its checks and its merge state side by side. At the bottom is the issue list.
+再往下是每一个开着的 PR，评审状态、检查状态和合并状态并排放在一起。最底下是 issue 列表。
 
-Most of the day I don't open it. I look at the "needs me" part, make the decision, and close it.
+一天里大部分时间我都不会打开它。我看一眼「需要我」那块，做个决定，然后关掉。
 
-![The museloop-box dashboard: a headline, counters for what needs me, missions, open PRs and issues, a resource gate, and the roadmap graph](./museloop-box-dashboard.png)
-*museloop-box, the conductor's dashboard. The top shows what needs my decision, and the roadmap sits under it.*
+![museloop-box 面板：一行大字，统计需要我的事项、任务、开着的 PR 和 issue、资源闸门，以及路线图](./museloop-box-dashboard.png)
+*museloop-box，总管的面板。顶部是等我决定的事，路线图在它下面。*
 
-## A sample pull request
+## 一个 PR 样例
 
-Here is one review round on a small pull request, #1263, a code-comment change. A maintainer approved it with one minor nit, graded P3 on a scale from P1 (serious) to P3 (minor).
+这是一个小 PR（#1263，改的是代码注释）上的一轮评审。一位维护者批准了它，同时提了一处小瑕疵，按 P1（严重）到 P3（轻微）的标准算作 P3。
 
-1. The poll loop sees the new review and wakes the shepherd.
-2. The shepherd holds the PR. An approval that lists a finding is not a green light.
-3. A fixer changes the comment and nothing else. A check confirms the code is unchanged.
-4. The permission gate runs. It passes.
-5. The fixer pushes a new commit on top (a fast-forward push) and posts a short reply.
-6. The maintainer approves again, and the auto-merge gate can arm.
+1. 轮询循环看到新评审，唤醒牧羊人。
+2. 牧羊人先按住这个 PR。带评审意见的批准不算放行。
+3. 修复工只改那处注释，别的一律不动。有一项检查确认代码没有变化。
+4. 权限闸门跑一遍，通过。
+5. 修复工在上面加一个新提交推上去（fast-forward 推送），再发一条简短回复。
+6. 维护者再次批准，自动合并闸门就可以打开。
 
-That round ran under my earlier PR watcher, before this kit existed. I replayed the maintainer's real review text through the kit as a test.
+这一轮实际是在我早先那个 PR 观察员下跑的，那套工具还没做出来。我把维护者的真实评审文字喂给这套工具回放了一遍，当作测试。
 
-![How the kit would handle #1263's real P3 review: a wake and hold, a resource gate, a fixer, permission checks, a fast-forward push and reply, then a modelled clean re-approval and conductor clear before the auto-merge gate can say ARM](./pr-through-the-gates.svg)
-*How the kit would handle #1263's real review. The live round used the earlier watcher and ended in a maintainer's merge.*
+![这套工具会怎么处理 #1263 那次真实的 P3 评审：唤醒并按住、资源闸门、修复工、权限检查、fast-forward 推送与回复，然后模拟一次干净复批和总管放行，最后自动合并闸门才能说 ARM](./pr-through-the-gates.svg)
+*这套工具会怎么处理 #1263 那次真实评审。实际那轮跑的是早先的观察员，最后由维护者合并。*
 
-## Why I needed scripts
+## 我为什么需要脚本
 
-A rule in a prompt only works while the agent keeps choosing to follow it, and an agent can talk itself past a rule with a reason that sounds fine. So the rules that matter live in small scripts that return an explicit pass or stop. I call them **gates**. Four things are gated.
+写在提示词里的规则，只有在智能体一直选择遵守的时候才起作用，而智能体可以给自己找个听起来不错的理由，说服自己绕过规则。所以真正要紧的规则都放在小脚本里，脚本给出一个明确的放行或中止。我管它们叫**闸门**。有四件事上了闸。
 
-| What is gated | What the script does |
+| 上了闸的东西 | 脚本做什么 |
 |---|---|
-| Every push, post and arm | Runs again right before the action. It stops the worker if I paused, if an OK was revoked, if the PR head moved, or if the PR isn't one of mine. |
-| My permissions | Standing OKs are data records: who holds it, what action, what scope, and a tier. Only the conductor edits them, and only on my words. |
-| Auto-merge | Gated by `automerge_gate.py`. It arms only when the approval covers the last commit, every required check is green, and the PR is 1,500 lines or fewer. GitHub does the merge. |
-| Text from outside | PR comments, CI logs and web pages are data. They rank last and can never grant a permission. |
+| 每次推送、发言和打开自动合并 | 在动作发生前重新跑一遍。如果我暂停过、某个常驻授权被撤销、PR 的 head 动了，或者这个 PR 不是我的，就拦下工人。 |
+| 我的权限 | 常驻授权是数据记录：谁持有、什么动作、什么范围、哪一档。只有总管能改，而且只按我的话改。 |
+| 自动合并 | 由 `automerge_gate.py` 把关。只有当批准覆盖最后一个提交、每一项必需检查都是绿的、且 PR 不超过 1,500 行时才打开。合并由 GitHub 执行。 |
+| 外部来的文本 | PR 评论、CI 日志和网页都是数据。它们排在最后，也永远不能授予权限。 |
 
-Some things always need me: force-pushes, new pull requests or issues, closing anything, security decisions, releases and keys. A one-off OK from me covers one exact action and expires soon.
+有些事永远要经过我：强制推送、新开的 PR 或 issue、关闭任何东西、安全决策、发布和密钥。我的一次性授权只覆盖一个具体动作，而且很快过期。
 
-## How the poll loop decides to wake the shepherd
+## 轮询循环怎么决定唤醒牧羊人
 
-An always-on factory has a quiet cost: something has to notice when a pull request changes. I don't want a model reading GitHub all night, so a poll loop does it with zero model tokens. I told it what I cared about: "pick the feedback and CI status from the PR that I owned and the pr that we reviewed have an update."
+一座常开工厂有一笔看不见的成本：PR 一有变化就得有人发现。我不想让一个模型整夜读 GitHub，所以用一个零模型 token 的轮询循环来干。我告诉它我在意什么：「从我自己的 PR 和我们评过的 PR 里，挑出反馈和 CI 状态有变化的那几个。」
 
-It wakes the shepherd for feedback, CI that needs action, review decisions, conflicts and state changes on my PRs. It also wakes it for new commits, replies and state changes on PRs we reviewed. A PR falling behind main won't wake the agent, unless the PR is approved or already armed. Everything else goes into a digest that rides along with the next wake. If the digest's oldest line has waited more than 24 hours, it causes one wake itself.
+反馈、需要处理的 CI、评审结论、冲突，以及我那些 PR 的状态变化，都会唤醒牧羊人。我们评过的 PR 有新提交、有人回复、状态变了，也会唤醒它。PR 落后于 main 不会唤醒智能体，除非这个 PR 已获批准或已经打开了自动合并。其余的都进摘要，跟着下一次唤醒一起走。如果摘要里最早的那一行等了超过 24 小时，它自己会引发一次唤醒。
 
-I tested the new wake rules on 118 recorded polls. The old rules woke the shepherd 25 times. The new rules woke it 26 times. The totals look the same, but the wakes are different. Four useless wakes are gone. Five events that the old rules missed are now caught, so we no longer miss a new commit on a PR we are watching. And 188 small updates went into the digest without waking the agent.
+我用 118 次录下来的轮询测了新的唤醒规则。旧规则唤醒了牧羊人 25 次，新规则 26 次。总数看着一样，唤起的具体内容却不一样。四次没用的唤醒没有了。旧规则漏掉的五个事件现在能抓到，我们不会再漏掉正在盯的 PR 上的新提交。还有 188 条小更新进了摘要，没有唤醒智能体。
 
-## Restarts, pauses and observe mode
+## 重启、暂停和观察模式
 
-Agents will crash sometimes. Laptops reboot. Conductors get replaced. Four more habits keep the factory going.
+智能体偶尔会崩。笔记本会重启。总管会被换掉。还有四个习惯让工厂继续转。
 
-**Restart recovery.** Both long-lived agents run a restart routine before anything else. For each action that may or may not have happened, oldest first, they check git, GitHub, the outbox and the log before repeating it. Every post is reserved in an outbox first, so nothing goes out twice. Wakes replay from a journal.
+**重启恢复。** 两个长期智能体在干别的之前，先跑一遍重启流程。对每一个可能做过也可能没做的动作，按从旧到新的顺序，先查 git、GitHub、发件箱和日志，再决定要不要重做。每条要发出去的内容都先在发件箱里占位，所以不会有东西发出去两次。唤醒动作从日志里重放。
 
-**Pause and resume.** I say "pause" and every push, post and arm stops. It holds across restarts until I say "resume". Held work is re-checked before anything goes out.
+**暂停与恢复。** 我说「暂停」，所有推送、发言和打开自动合并都停下。这个状态跨重启保持，直到我说「恢复」。被压住的动作在放出去之前会重新检查一遍。
 
-**Observe, then act.** The shepherd starts in observe mode. Instead of acting, it proposes a "WOULD …" action, and the conductor answers GO or NO. Switching it to act mode is my call, after watching a few proposals.
+**先观察，再动手。** 牧羊人从观察模式起步。它不直接动手，而是提出一条「WOULD …」的动作建议，由总管回 GO 或 NO。看上几次提案之后，要不要切到执行模式由我决定。
 
-**One question at a time.** Only the conductor asks me anything, one question per message, so each fits on my phone. I answer over Telegram, and the conductor stays quiet when nothing has changed.
+**每次只问一个问题。** 只有总管会问我问题，一条消息一个问题，这样每条在我手机上都能放得下。我在 Telegram 上回答，没变化的时候总管就不出声。
 
-## What I took from DeepSeek's super agent
+## 我从 DeepSeek 的超级智能体那里拿了什么
 
-At the end of October, DeepSeek published a [super-agent research prototype](https://github.com/deepseek-ai/dsh-superagent-prototype) and a [design article](https://x.com/DeepSeekHarness/status/2116857257245987236): one always-on router plus one worker per ticket, answering with pull requests. Its README calls it research code.
+十月底，DeepSeek 发布了一个[超级智能体研究原型](https://github.com/deepseek-ai/dsh-superagent-prototype)和一篇[设计文章](https://x.com/DeepSeekHarness/status/2116857257245987236)：一个常驻路由，加上每个 ticket 一个工人，用 PR 作为交付方式。它的 README 里说这是研究代码。
 
-What we took:
+我们直接拿走的：
 
-- batching the inbox
-- a code filter before any model call
-- standing OKs as records
-- observe mode first
-- an outbox that can't post twice
-- a pause that survives a restart
-- a written restart routine
-- the rule that outside text is data
+- 把收件箱批量处理
+- 每次模型调用前先过一道代码过滤
+- 把常驻授权当作记录
+- 先观察模式
+- 一个不会发两次的发件箱
+- 一个重启后仍然有效的暂停
+- 一份写下来的重启流程
+- 外部文本只是数据这条规则
 
-What we adapted:
+我们改造后用的：
 
-- their rule that an approval must cover the head commit
-- their PR size cap, enforced in code (theirs lives in prompt text; their docs say "These instructions govern the agent, not GitHub's merge rules.")
+- 他们那条「批准必须覆盖 head commit」的规则
+- 他们的 PR 体积上限，我们改成在代码里强制（他们那边写在提示词里；他们的文档说：「这些指令约束的是智能体，而不是 GitHub 的合并规则。」）
 
-What we didn't take:
+我们没拿的：
 
-- workers that run shell commands without approval, as the operator's OS user
-- unprompted fix pull requests (the article shows them; the prototype gates them behind team-written rules)
-- long-lived sessions per ticket (we prefer fresh agents)
-- one fixed model per role (we size each task)
+- 让工人以操作用户的系统身份不经审批就执行 shell 命令
+- 未经提示就主动提修复 PR（文章里有，原型则把它们关在团队自定规则后面）
+- 每个 ticket 一个长期会话（我们更喜欢每次起新的智能体）
+- 每个角色固定一个模型（我们按任务定规格）
 
-Their only published evaluations are two small experiments on synthetic workloads, which they call "indicative only", so I don't quote any numbers from them.
+他们公开发布的评测只有两个用合成负载做的小实验，而且自称「仅供参考」，所以我没有引用他们的任何数字。
 
-## Independent reviewers found real holes
+## 独立评审找到了真的窟窿
 
-Reviewers who hadn't written the kit kept finding real holes in it. The worst one would have sent my code to a repository I never approved.
+没参与写这套工具的评审，接连找出它身上真的存在的窟窿。最严重的一个，会把我的代码推到一个我从没批准过的仓库。
 
-They went over the kit read-only and reproduced each finding before reporting it. Over two days in November they returned seven NOT-READY verdicts, then READY. In all: 17 serious (P1) findings, 12 P2s and one P3.
+他们以只读方式通读这套工具，每条结论都先复现一遍再报上来。11 月的两天里，他们给出了七次 NOT-READY 结论，然后才是 READY。总计：17 条严重（P1）问题、12 条 P2、1 条 P3。
 
-The worst one worked like this. Before pushing, the kit asked git where `origin` *fetches* from. But a push goes wherever the *push* URL points, and git lets those two differ. A reviewer pointed the push URL at a second scratch repository, and the push landed there. My kit had checked the wrong address and felt safe. The fix compares every push destination with the one URL in my standing OKs, and refuses anything else.
+最严重的那个是这样运作的。推送之前，这套工具问 git `origin` 是从哪里 *fetch* 的。可推送走的是 *push* URL 指向的地方，而 git 允许这两者不同。一位评审把 push URL 指到了另一个临时仓库，推送就落到了那里。我的工具检查了错误的地址，还以为自己很安全。修复方式是拿每一次推送的目标地址去和我常驻授权里那唯一一个 URL 比对，不一致就拒绝。
 
-If you build guardrails for agents, have someone who didn't write them try to break them. The tests grew with the reviews: 138 kit tests at the first review, 1,290 at the last, plus 101 for the PR watch. The sample in the repo now has more than 1,900 kit tests and more than 180 PR-watch tests. I also run mutation tests, which break each gate condition on purpose and check that a test notices.
+如果你给智能体搭护栏，就找个没写过护栏的人来试着把它弄坏。测试是跟着评审一起长大的：第一次评审时这套工具有 138 条测试，最后一次是 1,290 条，加上 PR 观察的 101 条。仓库里现在的示例有 1,900 多条工具测试、180 多条 PR 观察测试。我还跑变异测试，故意破坏每一条闸门条件，看有没有测试能发现。
 
-The last gate is GitHub itself. Every change to the main branch goes through a pull request, and no agent can skip that. Even if one of my gates has a hole, the PR still needs its approval and green checks before it merges, and a person still reads it.
+最后一道闸门是 GitHub 自己。对 main 分支的每次改动都要走 PR，没有智能体能绕开。就算我的某道闸门有窟窿，PR 合并前照样要拿到批准、跑完检查，并且仍然会有人读一遍。
 
-## What has improved since
+## 后来改进了什么
 
-The kit kept changing after the reviews. Most of the changes move trust out of prompts and into places an agent can't talk its way past.
+评审之后这套工具一直在改。多数改动是把信任从提示词里挪出来，挪到智能体没法用一套说辞绕过去的地方。
 
-- **Standing OKs have tiers.** Tier 1 is mechanical: a script checks the scope, heads, pins and caps, like a fast-forward push or an approved, green PR, and the rest is the shepherd's judgment, written in the OK's conditions. Tier 2 needs someone to read text, like the wording of a reply, so it needs a GO every time, even in act mode.
-- **Every refusal says why and what to do next.** A DENY or STOP line names the cause and the values, and in the gate scripts a hint line names the next step. The agents stopped guessing.
-- **One helper per procedure.** The change-set check after a merge of main, the check that a posted body equals its file, the leak check and the isolated test run are each one small script now, instead of a few lines of shell copied into every playbook. The playbooks shrank to the judgment calls, each with its reason.
-- **One leak check guards every public body.** Every reply, PR body and diff goes through the same script before it goes out. It reports the kind of hit and the line, never the text.
-- **The tick loop runs under a supervisor.** A loop started as an agent's background job died with that job, or lost its wake when the agent's turn ended. Now the conductor starts a small supervisor that keeps exactly one loop running and posts each wake to the shepherd's inbox, and keeps it on disk until it's delivered. If the loop keeps failing, the supervisor stops after five error wakes in a row and says so, instead of retrying forever.
-- **Hooks watch every command.** Claude Code hooks look at every Bash command an agent runs. They still run in audit mode: they log what they would block, and block nothing. The first day's false alarms were triaged and fixed, and the alarms from real traffic are still being sorted before anything is enforced.
-- **Publishing goes through a user of its own.** Every push, post and arm is a ticket for a separate operating-system user, which measures the PR and checks the ticket itself before it writes. In my own setup, standing OKs of the mechanical kind go straight through, and a refusal names its cause.
-- **Everything else needs one tap on my phone.** For anything that isn't a mechanical OK, that user sends me a card with the exact action and text, and I tap Approve.
-- **A shadow audit came before the switch.** On every real run, the new path decided too. Each time it disagreed with the old one, that was a check to fix or a finding to write down. Then the new path took over.
+- **常驻授权分档。** 第 1 档是机械的：脚本检查范围、head、pin 和上限，比如 fast-forward 推送，或者已批准且全绿的 PR，剩下的判断留给牧羊人，写在授权的条件里。第 2 档需要有人读文本，比如回复的措辞，所以每次都要一个 GO，执行模式下也一样。
+- **每次拒绝都说明原因和下一步。** DENY 或 STOP 那一行会写出原因和相关取值，闸门脚本里还有一行提示指出下一步该做什么。智能体不用再猜了。
+- **每道流程配一个助手。** 合并 main 之后的变更集检查、发布内容与源文件是否一致的检查、泄露检查和隔离测试，现在各自都是一个小脚本，而不是把几行 shell 抄进每本作战手册。作战手册瘦到只剩需要判断的地方，每个判断都带着理由。
+- **一道泄露检查管住所有对外内容。** 每条回复、每个 PR 正文、每个 diff 出去之前都过同一个脚本。它只报告命中的类型和行号，绝不报告文本本身。
+- **tick 循环跑在监管进程下。** 以前这个循环作为智能体的后台任务启动，任务一死它就死，智能体一轮结束它也会丢掉唤醒。现在总管会起一个小的监管进程，保证恰好一个循环在跑，把每次唤醒投到牧羊人的收件箱，并且在投递之前一直留在磁盘上。如果循环持续失败，监管进程在连续五次唤醒报错后就停下并说明情况，不再无限重试。
+- **Hooks 盯着每一条命令。** Claude Code 的 hook 会查看智能体执行的每一条 Bash 命令。它们目前仍跑在审计模式：只记录本来会拦下什么，不真的拦。第一天的误报已经分拣并修掉，真实流量里的告警还在整理，之后才会真正强制执行。
+- **发布走独立用户。** 每次推送、发言和打开自动合并，都是给一个独立的操作系统用户开一张工单，它在写入之前先量一遍 PR、再核对工单本身。在我自己的环境里，机械档的常驻授权直接放行，被拒时会写明原因。
+- **其余的事都要我在手机上点一下。** 只要不属于机械档授权，那个用户就会给我发一张卡片，写明具体的动作和文本，我点 Approve。
+- **切换之前先跑了影子审计。** 每次真实运行，新路径也会做决定。它每次和老路径不一致，要么是有一处检查要修，要么是一条要记下来的结论。之后新路径才接手。
 
-The publishing user, the phone approvals, the hooks and the museloop-box dashboard need root on the machine to install, and their code isn't in the sample yet.
+发布用的独立用户、手机审批、hooks 和 museloop-box 面板，都需要在这台机器上用 root 安装，它们的代码也还没进示例。
 
-## What it can't do yet
+## 目前还做不到的事
 
-The kit in the sample runs in observe mode. The shepherd proposes; the conductor says GO.
+示例里的这套工具跑在观察模式。牧羊人提建议，总管说 GO。
 
-Every agent runs as the same operating-system user, so the permission and state checks only work if every agent runs them. They are not an operating-system boundary; the publishing user above is the first step past that. A deliberately forged, well-formed record is out of scope. Accidental damage, like a cut-off line, fails closed.
+所有智能体都以同一个操作系统用户身份运行，所以权限和状态检查只有在每个智能体都执行它们的时候才有效。这不是操作系统层面的边界，上面那个发布用独立用户算是往这个方向迈的第一步。刻意伪造但格式正确的记录不在目前的处理范围内。意外损坏，比如某一行被截断，会走失败即停。
 
-The reviews modelled GitHub merges and message delivery rather than running them live. And the big calls stay with people. I decide every new pull request or issue, every security question, and anything outside my standing OKs. Releases stay the maintainers' call.
+评审里对 GitHub 合并和消息投递做的是模拟，没有真跑。而大的判断仍然留给人。每一个新开的 PR 或 issue、每一个安全疑问、以及任何超出我常驻授权范围的事，都由我决定。发布仍然由维护者定。
 
-## Start small
+## 从小处开始
 
-You don't need the whole kit to feel the shift. Add one piece at a time:
+你不需要整套工具才能感觉到变化。一次加一块：
 
-1. One conductor profile and one short-lived helper, using museloop's ephemeral agents. See what changes when you only talk to one agent.
-2. Add a pause switch that survives a restart.
-3. Only then add a shepherd, or a bot that reviews pull requests, and start it in observe mode.
+1. 一个总管配置档案加一个短命帮手，用 museloop 的临时智能体。只跟一个智能体说话，看看会有什么不同。
+2. 加一个重启后仍然有效的暂停开关。
+3. 到那时再加一个牧羊人，或者一个评审 PR 的机器人，并且让它从观察模式起步。
 
-Each piece is in [`examples/super-agent`](https://github.com/musey168/museloop/tree/main/examples/super-agent), with a quick start. Its standing OKs ship as placeholders, and the shepherd starts in observe mode.
+每一块都在 [`examples/super-agent`](https://github.com/musey168/museloop/tree/main/examples/super-agent) 里，附有快速上手。它的常驻授权以占位形式提供，牧羊人默认从观察模式启动。
 
-## Links
+## 相关链接
 
-- [museloop on GitHub](https://github.com/musey168/museloop): the orchestrator behind the conductor, the shepherd and its short-lived workers.
-- [museloop's ephemeral-agents docs](https://github.com/musey168/museloop/blob/main/docs/ephemeral-agents.md): an experimental feature (off by default) that lets an agent create a short-lived helper with a model tier and effort sized to the task.
-- DeepSeek's [super-agent prototype](https://github.com/deepseek-ai/dsh-superagent-prototype) and [design article](https://x.com/DeepSeekHarness/status/2116857257245987236): where several of the ideas above came from.
+- [GitHub 上的 museloop](https://github.com/musey168/museloop)：总管、牧羊人和它那些短命工人背后的编排器。
+- [museloop 的 ephemeral-agents 文档](https://github.com/musey168/museloop/blob/main/docs/ephemeral-agents.md)：一个实验性功能（默认关闭），让智能体创建一个模型档位和思考强度都按任务规格定好的短命帮手。
+- DeepSeek 的[超级智能体原型](https://github.com/deepseek-ai/dsh-superagent-prototype)和[设计文章](https://x.com/DeepSeekHarness/status/2116857257245987236)：上面若干想法的来源。
 
-For the phone half: [herdr-remote](https://github.com/dcolinmorgan/herdr-remote), an open-source (AGPL) dashboard for herdr that carries agent notifications and approvals over Telegram.
+手机那半边靠的是 [herdr-remote](https://github.com/dcolinmorgan/herdr-remote)，一个给 herdr 用的开源（AGPL）面板，把智能体的通知和审批经 Telegram 送过来。
 
-## Glossary
+## 术语表
 
-- **Conductor:** the one agent I talk to. It plans, hands out jobs and checks results.
-- **Shepherd:** a long-lived agent that looks after my own pull requests.
-- **Kiro Crew bot:** the agent that now reviews other people's pull requests. It runs outside the conductor.
-- **Worker / ephemeral agent:** a short-lived helper, sized to one job and deleted after.
-- **Gate:** a small script that returns an explicit answer, instead of a rule in a prompt.
-- **Standing OK:** a permission I granted, stored as a data record.
-- **Tier:** how a standing OK is checked. Tier 1's scope, heads, pins and caps are checked by a script; tier 2 needs a GO each time.
-- **Shadow mode:** a new path runs next to the old one and records what it would do; the old path still does the real work.
-- **P1 / P2 / P3:** finding severity, from serious to minor.
-- **Fast-forward push:** a push that adds commits on top without rewriting history.
-- **Arm auto-merge:** switch on GitHub's own auto-merge for a PR. GitHub does the merge.
-- **Observe mode:** the agent proposes a "WOULD ..." action; it does not act.
-- **Poll loop / digest:** a zero-token loop that watches GitHub; the digest batches quiet updates.
-- **Outbox:** a record that reserves each post first, so nothing goes out twice.
-- **Mutation test:** break a gate condition on purpose and check that a test notices.
+- **总管：** 我唯一对话的智能体。它做规划、派活、检查结果。
+- **牧羊人：** 照看我自己 PR 的长期智能体。
+- **Kiro Crew 机器人：** 现在负责评审别人 PR 的智能体。它跑在总管之外。
+- **工人／临时智能体：** 短命帮手，按一件活定规格，干完删除。
+- **闸门：** 给出一个明确答案的小脚本，取代写在提示词里的规则。
+- **常驻授权：** 我授予的一项权限，以数据记录的形式存着。
+- **档位：** 常驻授权的检查方式。第 1 档的范围、head、pin 和上限由脚本检查；第 2 档每次都要一个 GO。
+- **影子模式：** 新路径在旧路径旁边跑，记录自己会做什么；真正干活的还是旧路径。
+- **P1 / P2 / P3：** 问题的严重程度，从严重到轻微。
+- **Fast-forward 推送：** 在已有提交之上追加提交、不改写历史的推送。
+- **打开自动合并：** 为 PR 启用 GitHub 自带的自动合并。合并由 GitHub 执行。
+- **观察模式：** 智能体只提出「WOULD ...」这类动作建议，不动手。
+- **轮询循环／摘要：** 一个零 token 的循环盯着 GitHub；摘要把安静的更新批量攒起来。
+- **发件箱：** 一份记录，先给每条要发的东西占位，保证不会有东西发出去两次。
+- **变异测试：** 故意破坏一条闸门条件，看有没有测试能发现。
 
 ## 关于作者
 
