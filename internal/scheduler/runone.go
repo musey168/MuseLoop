@@ -48,6 +48,10 @@ type RunOneConfig struct {
 	// NewDriver 按私有 CODEX_HOME 与尝试次数造一个 harness driver；
 	// 生产用真 codex（见 CodexFactory），测试注入假 driver。
 	NewDriver func(codexHome string, attempt int) harness.Driver
+	// GateCommands 是项目级门禁命令默认值；票级 checks/gate 覆盖它（#77）。
+	GateCommands []string
+	// GateRetryLimit 是门禁失败后续跑重试次数上限；<=0 用默认值。
+	GateRetryLimit int
 }
 
 // Result 是一张票跑通的产出。
@@ -148,6 +152,48 @@ func RunOne(ctx context.Context, cfg RunOneConfig) (Result, error) {
 			return Result{}, fmt.Errorf("工单 %s：%s（追记失败态也失败：%v）", issueID, reason, ferr)
 		}
 		return Result{}, fmt.Errorf("工单 %s：%s", issueID, reason)
+	}
+
+	commands, err := resolveGateCommands(d, cfg.GateCommands)
+	if err != nil {
+		return Result{}, failIssue(ctx, cfg.Store, d.ID, "门禁配置有误："+err.Error())
+	}
+	limit := cfg.GateRetryLimit
+	if limit <= 0 {
+		limit = defaultGateRetryLimit
+	}
+	for attempt := 0; len(commands) > 0; attempt++ {
+		outcome, gerr := runGates(ctx, cfg.Store, d.ID, ws.Path, commands)
+		if gerr != nil {
+			return Result{}, fmt.Errorf("工单 %s：跑门禁失败：%w", issueID, gerr)
+		}
+		if outcome.Passed {
+			break
+		}
+		if attempt >= limit {
+			reason := fmt.Sprintf("门禁失败，已重试 %d 次仍未通过（%s，退出码 %d）：%s",
+				attempt, outcome.FailCommand, outcome.FailExit, clip(outcome.FailOutput, 2000))
+			return Result{}, failIssue(ctx, cfg.Store, d.ID, reason)
+		}
+		retryThread, rerr := drv.Resume(ctx, thread.ID)
+		if rerr != nil {
+			return Result{}, failIssue(ctx, cfg.Store, d.ID, "门禁失败后无法续跑（上下文丢失）："+rerr.Error())
+		}
+		retryTurn, rerr := drv.RunTurn(ctx, retryThread, harness.RunTurnParams{
+			Prompt:  buildGateRetryPrompt(outcome),
+			OnEvent: func(harness.Event) {},
+		})
+		if rerr != nil {
+			return Result{}, failIssue(ctx, cfg.Store, d.ID, "门禁失败后续跑回合出错："+rerr.Error())
+		}
+		if retryTurn.ExitReason != harness.ExitCompleted {
+			return Result{}, failIssue(ctx, cfg.Store, d.ID,
+				fmt.Sprintf("门禁失败后续跑回合未正常完成（%s）", retryTurn.ExitReason))
+		}
+		// shortcut: 续跑回合后不重读交接，依赖 agent 只在同分支上改代码、不动交接与分支；要支持换分支再补校验。
+		if err := workspace.AfterRun(ctx, params); err != nil {
+			return Result{}, err
+		}
 	}
 
 	if err := cfg.Store.MarkWaitingHuman(ctx, d.ID); err != nil {
@@ -302,4 +348,12 @@ func firstNonEmpty(vals ...string) string {
 		}
 	}
 	return ""
+}
+
+// failIssue 把票标失败并写原因，然后把同一原因作为运行错误返回；写失败态也失败时一并说明。
+func failIssue(ctx context.Context, st *store.Store, issueID, reason string) error {
+	if ferr := st.MarkFailed(ctx, issueID, reason); ferr != nil {
+		return fmt.Errorf("工单 %s：%s（追记失败态也失败：%v）", issueID, reason, ferr)
+	}
+	return fmt.Errorf("工单 %s：%s", issueID, reason)
 }

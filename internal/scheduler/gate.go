@@ -1,0 +1,126 @@
+// 本文件落地 #77「命令门禁」：回合跑完后在工作区内按顺序执行票级/项目级门禁命令，
+// 以真实退出码判定是否放行到待确认。判定语义参考 Sortie internal/orchestrator 的
+// 验证判定与 LoopForge 的门禁清单（只读形状，Apache-2.0 §4）。
+// 每条命令的退出码与输出都写进 run_events，作为产物快照接缝，成功失败都留痕。
+package scheduler
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os/exec"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/musey168/museloop/internal/store"
+)
+
+// defaultGateRetryLimit 是门禁失败后默认续跑重试的次数上限；超过即标失败，绝不无限重试。
+const defaultGateRetryLimit = 2
+
+// gateOutcome 是一轮门禁命令跑完的结果；Passed 为 false 时带上第一条失败命令的详情。
+type gateOutcome struct {
+	Passed      bool
+	FailCommand string
+	FailOutput  string
+	FailExit    int
+}
+
+// resolveGateCommands 取这张票要跑的门禁命令：票级 checks/gate 覆盖项目级默认。
+// 票级键存在但格式不对（如写成字符串而非列表）时报错，绝不静默当没配门禁放行。
+func resolveGateCommands(d store.IssueDetail, projectDefaults []string) ([]string, error) {
+	if cmds, present, err := extraStringList(d.Extra, "checks"); err != nil {
+		return nil, err
+	} else if present {
+		return cmds, nil
+	}
+	if cmds, present, err := extraStringList(d.Extra, "gate"); err != nil {
+		return nil, err
+	} else if present {
+		return cmds, nil
+	}
+	return projectDefaults, nil
+}
+
+// extraStringList 从票的 Extra 里取一个字符串列表；present 表示键是否存在。
+func extraStringList(extra map[string]any, key string) (list []string, present bool, err error) {
+	raw, ok := extra[key]
+	if !ok || raw == nil {
+		return nil, false, nil
+	}
+	items, ok := raw.([]any)
+	if !ok {
+		return nil, true, fmt.Errorf("门禁命令 %s 必须是字符串列表，实际是 %T", key, raw)
+	}
+	out := make([]string, 0, len(items))
+	for i, it := range items {
+		s, ok := it.(string)
+		if !ok {
+			return nil, true, fmt.Errorf("门禁命令 %s 第 %d 项必须是字符串，实际是 %T", key, i+1, it)
+		}
+		out = append(out, s)
+	}
+	return out, true, nil
+}
+
+// runGates 在工作区目录内按顺序执行门禁命令，一条命令跑完就落一条运行事件（成功与失败都进快照）。
+// 遇到第一条失败命令即返回该命令的退出码与输出，不再跑后面的命令。ctx 取消时直接返回错误。
+func runGates(ctx context.Context, st *store.Store, issueID, wsPath string, commands []string) (gateOutcome, error) {
+	for _, command := range commands {
+		if err := ctx.Err(); err != nil {
+			return gateOutcome{}, err
+		}
+		output, code := runGateCommand(ctx, wsPath, command)
+		data := map[string]any{"command": command, "exit_code": code, "output": output}
+		if code == 0 {
+			if err := st.AppendRunEvent(ctx, issueID, store.RunEventGatePass, "门禁通过："+command, data); err != nil {
+				return gateOutcome{}, err
+			}
+			continue
+		}
+		if err := st.AppendRunEvent(ctx, issueID, store.RunEventGateFail,
+			fmt.Sprintf("门禁失败：%s（退出码 %d）", command, code), data); err != nil {
+			return gateOutcome{}, err
+		}
+		return gateOutcome{Passed: false, FailCommand: command, FailOutput: output, FailExit: code}, nil
+	}
+	return gateOutcome{Passed: true}, nil
+}
+
+// runGateCommand 用真实 shell 在工作区目录执行一条命令，返回合并输出与真实退出码。
+// 命令无法启动（非 ExitError）时退出码记 -1，输出里带上错误原文，按失败处理。
+func runGateCommand(ctx context.Context, dir, command string) (output string, exitCode int) {
+	cmd := exec.CommandContext(ctx, "sh", "-c", command)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		return string(out), 0
+	}
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		return string(out), ee.ExitCode()
+	}
+	return string(out) + "\n" + err.Error(), -1
+}
+
+// buildGateRetryPrompt 把失败命令与输出拼成续跑回合的提示词，让 agent 就地修复。
+func buildGateRetryPrompt(o gateOutcome) string {
+	return fmt.Sprintf(`门禁命令未通过，请修复后重新提交。不要跳过或改动门禁命令本身。
+失败命令：%s
+退出码：%d
+失败输出：
+%s
+修好后用 git 提交改动，然后回复一句“已修复”。`, o.FailCommand, o.FailExit, o.FailOutput)
+}
+
+// clip 把过长文本截到 n 字节以内并加省略号，用于写失败原因这类摘要，避免整段输出撑爆一条事件。
+func clip(s string, n int) string {
+	s = strings.TrimSpace(s)
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) { // 回退到完整 rune 边界，别把中文多字节字符切坏
+		n--
+	}
+	return s[:n] + "…（已截断）"
+}
