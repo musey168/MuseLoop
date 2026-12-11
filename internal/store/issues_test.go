@@ -221,14 +221,7 @@ func TestGetIssueDetailAggregates(t *testing.T) {
 		t.Fatalf("缺表时应为空/0，得到 %+v", d)
 	}
 
-	// runs 已由迁移 009 建好（#91）；costs 由后续成本票建，先手建以验证聚合接缝。
-	for _, ddl := range []string{
-		`CREATE TABLE costs (id TEXT PRIMARY KEY, run_id TEXT, issue_id TEXT, project_id TEXT, model TEXT, tokens_in INTEGER, tokens_out INTEGER, cost_usd REAL, cost_cny REAL, pricing_version TEXT, created_at TEXT)`,
-	} {
-		if _, err := st.db.ExecContext(ctx, ddl); err != nil {
-			t.Fatalf("建表失败：%v", err)
-		}
-	}
+	// leases/costs/runs 均由迁移建好，无需手建表。
 	if _, err := st.db.ExecContext(ctx,
 		`INSERT INTO leases (issue_id,holder,attempt,acquired_at,expires_at) VALUES (?,?,?,?,?)`,
 		id, "agent:t1", 2, "2026-01-01T00:00:00Z", "2026-01-01T01:00:00Z"); err != nil {
@@ -240,7 +233,10 @@ func TestGetIssueDetailAggregates(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := st.db.ExecContext(ctx, `INSERT INTO costs (id,issue_id,cost_usd,cost_cny) VALUES ('c1',?,0.5,3.6),('c2',?,0.25,1.8)`, id, id); err != nil {
+	if _, err := st.db.ExecContext(ctx,
+		`INSERT INTO costs (id,issue_id,model,cost_usd,cost_cny,pricing_version,created_at)
+		 VALUES ('c1',?,'m',0.5,3.6,'v1','2026-01-01T00:00:00.000000000Z'),('c2',?,'m',0.25,1.8,'v1','2026-01-01T00:00:00.000000000Z')`,
+		id, id); err != nil {
 		t.Fatal(err)
 	}
 

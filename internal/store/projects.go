@@ -316,18 +316,17 @@ func (s *Store) countRunning(ctx context.Context, projectID string) (int, error)
 	return n, nil
 }
 
-// costToday 统计今日（UTC 窗口）成本：costs 表不存在时返回 0，等成本票建表后自动生效。
+// costToday 统计今日（UTC 窗口）成本：costs 表不存在时返回 0，建表后自动生效。
+// 复用 ProjectDailyCost，保证日窗口口径与成本账本一致。
 func (s *Store) costToday(ctx context.Context, projectID string) (usd, cny float64, err error) {
 	if !s.tableExists(ctx, "costs") {
 		return 0, 0, nil
 	}
-	start := time.Now().UTC().Truncate(24 * time.Hour).Format(time.RFC3339Nano)
-	if err := s.db.QueryRowContext(ctx,
-		"SELECT COALESCE(SUM(cost_usd),0), COALESCE(SUM(cost_cny),0) FROM costs WHERE project_id = ? AND created_at >= ?",
-		projectID, start).Scan(&usd, &cny); err != nil {
-		return 0, 0, fmt.Errorf("汇总项目今日成本失败：%w", err)
+	sum, err := s.ProjectDailyCost(ctx, projectID, time.Now().UTC())
+	if err != nil {
+		return 0, 0, err
 	}
-	return usd, cny, nil
+	return sum.USD, sum.CNY, nil
 }
 
 // budgetRemaining 算日预算余量：未设日预算（<=0）返回 0。

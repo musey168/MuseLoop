@@ -1,6 +1,8 @@
 {
   "version": "unset",
   "updated_at": "",
-  "note": "价格表由人工对照官方定价页整理，初始为空。填入前 museloop 不会计算成本。见 docs/adr/0015-定价表随仓库走.md",
+  "usd_cny_rate": 0,
+  "usd_cny_rate_source": "",
+  "note": "价格表由人工对照官方定价页整理，初始为空（models 为空即不计算成本）。每个模型填 input_usd_per_mtok / output_usd_per_mtok（美元/百万 token）；一旦填入模型，必须同时填 version、updated_at、usd_cny_rate 与 usd_cny_rate_source，否则拒绝计价。见 docs/adr/0015-定价表随仓库走.md",
   "models": {}
 }
