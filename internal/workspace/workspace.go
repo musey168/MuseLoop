@@ -1,0 +1,120 @@
+// Package workspace 给每张票一个独立目录与分支：workspace.root/<工单号> 是一个
+// git worktree，分支形如 feat-<工单号>-<slug>。引擎只借用本机已有的 checkout 建 worktree，
+// 不 clone、不装依赖、不切用户已有分支（ADR 0003 / ADR 0014；
+// 目录生命周期参考 Sortie internal/workspace/lifecycle.go，Apache-2.0）。
+package workspace
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/musey168/museloop/internal/store"
+)
+
+// Params 是建一个工作区所需的全部输入。
+type Params struct {
+	// Root 是工作区根目录（来自 config.Workspace.Root），每张票在其下建 <工单号> 子目录。
+	Root string
+	// IssueID 是工单号，用作目录名。
+	IssueID string
+	// Title 是工单标题，用来生成分支名的 slug。
+	Title string
+	// RepoPath 是本机已有的 git checkout 路径；只从这里建 worktree，不 clone。
+	RepoPath string
+	// BaseRef 是 worktree 的基点，空则用源 checkout 当前的 HEAD。
+	BaseRef string
+}
+
+// Create 在 Root 下为 IssueID 建一个 git worktree（分支 feat-<工单号>-<slug>），
+// 并把工作区状态/路径/源仓库/分支登记进库，返回登记行。
+func Create(ctx context.Context, st *store.Store, p Params) (store.Workspace, error) {
+	if err := validate(p); err != nil {
+		return store.Workspace{}, err
+	}
+	branch := BranchName(p.IssueID, p.Title)
+	wsPath := filepath.Join(p.Root, p.IssueID)
+
+	if err := os.MkdirAll(p.Root, 0o755); err != nil {
+		return store.Workspace{}, fmt.Errorf("创建工作区根目录 %q 失败：%w", p.Root, err)
+	}
+	base := p.BaseRef
+	if base == "" {
+		base = "HEAD"
+	}
+	if err := addWorktree(ctx, p.RepoPath, wsPath, branch, base); err != nil {
+		return store.Workspace{}, fmt.Errorf("为工单 %s 建 git worktree 失败（源仓库 %s）：%w", p.IssueID, p.RepoPath, err)
+	}
+
+	now := time.Now().UTC().Format(time.RFC3339)
+	w := store.Workspace{
+		IssueID:    p.IssueID,
+		Path:       wsPath,
+		RepoPath:   p.RepoPath,
+		Branch:     branch,
+		State:      "active",
+		CreatedAt:  now,
+		LastUsedAt: now,
+	}
+	if err := st.SaveWorkspace(ctx, w); err != nil {
+		return store.Workspace{}, fmt.Errorf("登记工单 %s 的工作区失败：%w", p.IssueID, err)
+	}
+	return w, nil
+}
+
+// BranchName 生成隔离分支名：feat-<工单号>-<slug>；标题没有可用 ASCII 时退化为 feat-<工单号>。
+func BranchName(issueID, title string) string {
+	if s := Slug(title); s != "" {
+		return "feat-" + issueID + "-" + s
+	}
+	return "feat-" + issueID
+}
+
+// Slug 把标题压成小写连字符 slug：只留 a-z0-9，其余折成单个 '-'，最长 40。
+func Slug(title string) string {
+	var b strings.Builder
+	prevDash := false
+	for _, r := range strings.ToLower(title) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+			prevDash = false
+		} else if !prevDash && b.Len() > 0 {
+			b.WriteByte('-')
+			prevDash = true
+		}
+		if b.Len() >= 40 {
+			break
+		}
+	}
+	return strings.Trim(b.String(), "-")
+}
+
+func validate(p Params) error {
+	if strings.TrimSpace(p.Root) == "" {
+		return fmt.Errorf("工作区根目录不能为空；请配置 workspace.root 或传 Params.Root")
+	}
+	if strings.TrimSpace(p.RepoPath) == "" {
+		return fmt.Errorf("源仓库路径不能为空；请先把票的仓库地址定位到本机 checkout")
+	}
+	if p.IssueID == "" || p.IssueID == "." || p.IssueID == ".." {
+		return fmt.Errorf("工单号 %q 不能用作目录名；工单号不能为空、不能是 . 或 ..", p.IssueID)
+	}
+	if strings.ContainsAny(p.IssueID, `/\`) {
+		return fmt.Errorf("工单号 %q 不能包含路径分隔符，否则会跳出工作区根目录", p.IssueID)
+	}
+	return nil
+}
+
+func addWorktree(ctx context.Context, repoPath, wsPath, branch, base string) error {
+	cmd := exec.CommandContext(ctx, "git", "-C", repoPath, "worktree", "add", "-b", branch, wsPath, base)
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%w：%s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
