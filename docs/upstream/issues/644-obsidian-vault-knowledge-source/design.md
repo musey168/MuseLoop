@@ -1,385 +1,242 @@
-# Design: Obsidian vault as a canonical museloop knowledge source
+# 设计：把 Obsidian vault 作为 museloop 的规范化知识源
 
-**Issue:** [#644](https://github.com/musey168/museloop/issues/644)
-**Status:** Specified, not implemented. No code, no migration, no schema change has been applied.
-**Revision:** 3, amended — folds in the revision-2 review's findings N1-N6, rulings R5-R13, and three self-identified weaknesses. See [Revision 3 changes](#revision-3-changes). Amended after the supervisor corrected the test-baseline premise: **CI on `main` at `6c890ca` is GREEN**; the 20 local failures are a local-environment artifact. This is the last design pass before implementation.
-**Companion records:** seven ADRs and three planning notes in this directory.
+> 本文为上游归档快照（#644 设计文档第 3 修订版），仅供追溯参考；当前实现以 docs/规格-v1.md 与 docs/功能规格-P0.md 为准，本方案尚未落地，没有任何代码、迁移或表结构变更。
 
----
-
-## Contents
-
-1. [Overview](#overview)
-2. [Revision 3 changes](#revision-3-changes)
-3. [Document set](#document-set)
-4. [What exists today](#what-exists-today)
-5. [Corrections to the issue](#corrections-to-the-issue)
-6. [The seam](#the-seam)
-7. [Module boundaries](#module-boundaries)
-8. [Derived state](#derived-state)
-9. [The candidate chokepoint](#the-candidate-chokepoint)
-10. [Read path](#read-path)
-11. [Write path](#write-path)
-12. [Injection path](#injection-path)
-13. [Reconcile status and rebuild](#reconcile-status-and-rebuild)
-14. [Where it plugs into each existing component](#where-it-plugs-into-each-existing-component)
-15. [Security posture](#security-posture)
-16. [Failure modes](#failure-modes)
-17. [Operational surface](#operational-surface)
-18. [Non-goals honored](#non-goals-honored)
-19. [Settled rulings](#settled-rulings)
-20. [Open questions for a human](#open-questions-for-a-human)
+**Issue：** [#644](https://github.com/musey168/museloop/issues/644)
+**状态：** 已定稿规格，未实现。没有代码、没有迁移、没有表结构变更被应用。
+**修订：** 第 3 版，已修正 —— 纳入第 2 版评审的发现 N1-N6、裁定 R5-R13，以及三处自己找出的薄弱点。见 [Revision 3 changes](#修订-3-的变更)。在主管纠正了测试基线前提之后再次修正：**`main` 在 `6c890ca` 上的 CI 是绿的**；本地的 20 个失败是本地环境造成的假象。这是实现前最后一次设计评审。
+**配套记录：** 本目录下七份 ADR 与三份规划笔记。
 
 ---
 
-## Overview
+## 目录
 
-museloop's memory subsystem owns three layers today: Markdown topic files hold content,
-SQLite holds metadata for filtered query, and an in-process BM25 pass ranks bodies.
-This design keeps all three and changes only **which files the content layer points
-at** for scopes the operator explicitly maps to an Obsidian vault.
+1. [概述](#概述)
+2. [修订 3 的变更](#修订-3-的变更)
+3. [文档集](#文档集)
+4. [今天已经存在的东西](#今天已经存在的东西)
+5. [对 issue 的更正](#对-issue-的更正)
+6. [接缝](#接缝)
+7. [模块边界](#模块边界)
+8. [派生状态](#派生状态)
+9. [候选收敛点](#候选收敛点)
+10. [读取路径](#读取路径)
+11. [写入路径](#写入路径)
+12. [注入路径](#注入路径)
+13. [对账、状态与重建](#对账状态与重建)
+14. [各现有组件的接入点](#各现有组件的接入点)
+15. [安全姿态](#安全姿态)
+16. [失效模式](#失效模式)
+17. [运维表面](#运维表面)
+18. [遵守的非目标](#遵守的非目标)
+19. [已定裁定](#已定裁定)
+20. [留待人类回答的开放问题](#留待人类回答的开放问题)
 
-The mechanism is a **vault source and reconciliation adapter** behind the existing
-`MemoryService` contract. It introduces two new authorities — a `ScopeBinding`
-resolver that answers whether a `(scope, scope_id)` pair is served by the native wiki
-or by a mapped vault folder, and a single **candidate chokepoint** through which every
-vault read must pass — and one new obligation: the vault is walked only by the
-reconciler, never by a query.
+---
 
-Four properties are load-bearing and every decision defers to them:
+## 概述
 
-- **Vault Markdown is canonical.** SQLite rows, BM25 corpora, graph projections,
-  access counters and caches are disposable projections that must rebuild
-  deterministically from the vault alone.
-- **Exactly one content backend per scope.** An unmapped scope keeps the native wiki;
-  a mapped scope is served by the vault. There is never a moment where both are
-  writable, and divergence is never silent.
-- **Two independent policies.** Whether a note may be *indexed* and whether a note may
-  be *injected into agent context* are separate and separately defaulted.
-- **One chokepoint per exposure class.** Every path that turns a key into vault bytes —
-  primary recall, BM25 readback, related-memory expansion, the curator's own recall,
-  the graph projection — goes through one function, so a gate cannot be bypassed by a
-  caller that forgot it.
+museloop 的记忆子系统今天有三层：Markdown 主题文件承载内容，SQLite 承载元数据用于带过滤的查询，进程内的 BM25 一遍打分给正文排序。本设计把这三层全部保留，只改变一件事：**对于运维显式映射到 Obsidian vault 的那些 scope，内容层指向哪些文件**。
 
-## Revision 3 changes
+机制是在既有的 `MemoryService` 契约之背后加一个 **vault 源与对账适配器**。它引入两个新的权威：一个 `ScopeBinding` 解析器，回答某一个 `(scope, scope_id)` 组合是由原生 wiki 服务、还是由映射的 vault 目录服务；以及一个**候选收敛点**，所有 vault 读取都必须经过它。它还引入一项新义务：vault 只由对账器遍历，查询永不遍历。
 
-The revision-2 review returned a verdict of **safe to build on, with fixes gated to
-specific units** — not a rethink. It could not break the candidate chokepoint from the
-recall side. What it did find was a set of read paths that never go through the chokepoint
-at all, and two migration details that would have made U2 misbehave forever.
+有四条性质是承重的，每个决定都服从它们：
 
-| Change | Driver |
+- **vault 里的 Markdown 是规范源。** SQLite 行、BM25 语料、图投影、访问计数与缓存都是可丢弃的投影，必须能仅凭 vault 确定性地重建。
+- **每个 scope 恰好一个内容后端。** 未映射的 scope 保留原生 wiki；映射的 scope 由 vault 服务。任何时刻都不存在两者同时可写的情况，分歧从不静默。
+- **两条彼此独立的策略。** 一条笔记**能否被索引**，与一条笔记**能否被注入 agent 上下文**，是分开的两件事，各有各的默认值。
+- **每类暴露面一个收敛点。** 把 key 变成 vault 字节的每条路径 —— 主召回、BM25 回读、相关记忆扩展、curator 自己的召回、图投影 —— 都走同一个函数，因此某个调用方忘了过闸也绕不过去。
+
+## 修订 3 的变更
+
+第 2 版评审给出的结论是「**可以在这个基础上开工，但修复要绑定到具体的单元**」，而不是推翻重来。它无法从召回这一侧突破候选收敛点。它真正找到的，是一批根本不经过收敛点的读取路径，以及两个会让 U2 永久性行为异常的迁移细节。
+
+| 变更 | 驱动 |
 | --- | --- |
-| **`promotion_service.plan()` gains `source_kind == 'native'`.** It filtered only on scope, scope_id, `memory_type` and `access_count`; took `file_path` straight off the row; read it with **no confinement**; and its section parser accepts **any** `## ` heading, so an ordinary Obsidian note parses cleanly rather than failing safe. Destination is a persistent system prompt on disk. Placed in **U5**, earlier than the review required — see the note below | N1 [HIGH] |
-| **A 16th predicate site: `memory_service.py:1388` `_candidate_keys_for_topic`.** Scope plus scope_id, no `source_kind`, `.limit(200)`, feeding `find_related` and the compiler's candidate set — so a native memory's compile can receive vault keys and write one into a native row's `related_keys`, and vice versa | N3 [MED] |
-| **The five-consumer enumeration is demoted to non-normative orientation and replaced, as the enforcement mechanism, by a static assertion**: no module outside `reader.py` may call `open`/`read_text` on a value originating from `memory_metadata.file_path` | reviewer framing, adopted |
-| **`ck_related_keys_length` is OMITTED from the rebuilt table**, so U2 changes uniqueness and nothing else | ruling R12 |
-| **The U2 idempotence gate is specified as a column-list comparison, not a name check.** A named table-level UNIQUE yields `sqlite_autoindex_<table>_1` and the constraint name is **discarded**, so a name-based gate can never match and would rebuild a shared table on every `init_db()` forever | N5 |
-| **Index-recreation ordering relative to `_migrate_memory_indexes` is stated** | N6 |
-| **The secret gate now runs at INDEX time (reconcile)**, quarantining a secret-bearing note with a reported finding code. This reverses my revision-2 recommendation | ruling R5 |
-| **`mappings[].secret_gate` governs both boundaries**, `reject` by default, `warn` a deliberate per-mapping election, finding reported in either mode; `warn` + `inject: true` warns at config load and is named in `status`. **Amended 2026-10-21 (#644 AC10):** under `warn` every model-bound read is redacted at the `load_candidate` chokepoint; raw bytes pass only via per-finding `museloop.secret_ok` acceptances; the `warn` + `inject` load warning is retired | ruling R14, amended |
-| **U5 gets a security review** — it carries the four maintenance-refusal guards that are the only thing preventing unattended de-indexing of a user's vault notes | ruling R13 |
-| **U9's `GraphView.meta` distinguishes three causes** for absent lint enrichment rather than conflating a design boundary with a live failure | self-identified |
-| **Each new refusal guard gets its own test that passes on the current tree**, because an assertion bolted into a test class that is red **on the implementer's machine** can appear covered while never executing | self-identified |
-| **U5's identity-diff becomes a gate, not advice**, with the baseline identities **and the exact invocation that produced them** recorded as a precondition — the local failure set is invocation-dependent (25 from four files in isolation versus 18 from the same files inside the full run), so comparing across invocations would manufacture phantom regressions | supervisor baseline, amended |
-| AC10 re-marked after N1; AC9's completeness assertion required to be a hard failure | rulings R5, R6 |
+| **`promotion_service.plan()` 增加 `source_kind == 'native'`。** 它原来只按 scope、scope_id、`memory_type` 和 `access_count` 过滤；直接从行里拿 `file_path`；**没有任何路径收敛**就读它；而且它的分节解析器接受**任意** `## ` 标题，所以一条普通 Obsidian 笔记会干净地解析成功，而不是安全失败。目的地是磁盘上一个持久化的 system prompt。放在 **U5**，比评审要求的更早 —— 见下面那段说明 | N1 [高] |
+| **第 16 个谓词位点：`memory_service.py:1388` 的 `_candidate_keys_for_topic`。** 只按 scope 加 scope_id，没有 `source_kind`，`.limit(200)`，供 `find_related` 与编译器的候选集使用 —— 于是一条原生记忆的编译可以收到 vault 的 key，并把它写进原生行的 `related_keys`，反过来也一样 | N3 [中] |
+| **五个消费者的枚举被降级为非规范性参考**，其作为强制机制的角色被一条**静态断言**取代：除 `reader.py` 之外，任何模块都不得对来自 `memory_metadata.file_path` 的值调用 `open`/`read_text` | 评审人的框架，采纳 |
+| **`ck_related_keys_length` 在重建后的表中被省略**，因此 U2 只改唯一性，别的一概不动 | 裁定 R12 |
+| **U2 的幂等判据被规定为列清单比对，而不是名字检查。** 具名的表级 UNIQUE 在 SQLite 中会生成 `sqlite_autoindex_<table>_1`，约束名被**丢弃**，所以基于名字的判据永远匹配不上，会永远在每次 `init_db()` 时重建一张共享表 | N5 |
+| **明确了索引重建相对于 `_migrate_memory_indexes` 的顺序** | N6 |
+| **secret 闸口现在在索引时（对账）运行**，把携带机密的笔记隔离，并报告一个发现码。这推翻了我第 2 版的建议 | 裁定 R5 |
+| **`mappings[].secret_gate` 管辖两个边界**，默认 `reject`，`warn` 是刻意的逐映射选择，两种模式下都报告发现；`warn` + `inject: true` 会在配置加载时告警，并在 `status` 中具名。**2026-10-21 修正（#644 AC10）：** 在 `warn` 下，每一次面向模型的读取都会在 `load_candidate` 收敛点被脱敏；只有通过逐发现的 `museloop.secret_ok` 接受项才会放行原始字节；`warn` + `inject` 的加载告警已撤销 | 裁定 R14，已修正 |
+| **U5 要做安全评审** —— 它承载的四道维护拒绝防线，是唯一阻止用户 vault 笔记被无人值守地去索引的东西 | 裁定 R13 |
+| **U9 的 `GraphView.meta` 区分三种原因**，说明 lint 增强为何缺席，而不是把一条设计边界与一次在线故障混为一谈 | 自查 |
+| **每个新加的拒绝防线都有自己的测试，且在当前树上就能通过**，因为一条被塞进在实现者机器上本来就是红的测试类里的断言，可以看起来「已覆盖」却从未执行 | 自查 |
+| **U5 的身份差异比对变成闸口而非建议**，并把基线身份**以及产出它们的准确调用命令**记录为前提 —— 本地失败集是调用相关的（单独跑四个文件得 25 个失败，同样的文件在全量运行中得 18 个），所以跨调用比对会凭空造出幻影回归 | 主管基线，已修正 |
+| AC10 在 N1 之后重新标记；AC9 的完备性断言被要求必须是硬失败 | 裁定 R5、R6 |
 
-**One placement correction, offered rather than assumed.** The review said "fix N1 before
-U7". N1 is placed in **U5** instead, which is strictly earlier, for two reasons. U5 is where
-vault `memory_metadata` rows first exist, so any later placement leaves a window in which
-`promotion_service` can see them. And the edit is the same class as U5's other four
-native-only predicates, so it belongs on the same reviewer checklist rather than in a
-different unit's diff. The *exploitable* window opens slightly later — `plan()` requires
-`access_count >= 3` (`DEFAULT_MIN_ACCESS_COUNT`), and a vault row cannot reach 3 until
-recall exists in U6 — so U5 placement closes the hole before it opens, with margin.
+**一处位置修正，作为提议而非既定。** 评审说「在 U7 之前修 N1」。我把 N1 放在 **U5**，这严格更早，理由有两条。U5 是 vault 的 `memory_metadata` 行第一次存在的地方，任何更晚的位置都会留一个窗口让 `promotion_service` 看见它们。而且这次编辑与 U5 的其他四个原生专属谓词属于同一类，所以它应当进同一份评审人的检查清单，而不是混进另一个单元的 diff。**可被利用**的窗口其实开得更晚一点 —— `plan()` 要求 `access_count >= 3`（`DEFAULT_MIN_ACCESS_COUNT`），而 vault 行要等到 U6 有了召回才可能到 3 —— 所以 U5 位置是在洞打开之前就把洞补上，还留有余量。
 
-**Mitigating factor on N1, stated because severity and likelihood are not the same
-thing.** The vault `Memory` builder defaults an absent `museloop.type` to `reference`, and
-`PROMOTABLE_TYPES` is `("feedback", "project")`, so an ordinary vault note is not
-promotable. Exploitation needs a note carrying an explicit `museloop.type: project` or
-`museloop.type: feedback`. That lowers likelihood and changes nothing about severity: the
-destination is a persistent agent system prompt, and `_lesson_text` reads the file with no
-confinement at all.
+**关于 N1 的缓解因素，之所以要说明，是因为严重性与可能性不是一回事。** vault 的 `Memory` 构造器把缺失的 `museloop.type` 默认为 `reference`，而 `PROMOTABLE_TYPES` 是 `("feedback", "project")`，所以一条普通 vault 笔记是不可提拔的。要利用它，需要一条显式带 `museloop.type: project` 或 `museloop.type: feedback` 的笔记。这降低的是可能性，不改变严重性：目的地是一个持久化的 agent system prompt，而 `_lesson_text` 读文件时完全没有做任何收敛。
 
-### Revision 2 changes
+### 修订 2 的变更
 
-An independent adversarial review returned five foundation-level defects. What changed:
+一次独立的对抗式评审返回了五个地基级缺陷。改了这些：
 
-| Change | Driver |
+| 变更 | 驱动 |
 | --- | --- |
-| The injection gate is enforced on the **curator's recall input**, not on the injected block. Revision 1 asserted the gate was total in three places; all three were wrong, because `get_curated_memory_context`'s success path returns the curator's raw block and only its fallback path reaches the gated builder | F1, ruling R1 |
-| U6 now names a **vault Memory builder** wired into both readback sites. `_parse_wiki_file` returns `None` for any note without a `## <ISO8601Z>` heading and both readbacks drop falsy results, so revision 1 would have ranked ordinary Obsidian notes and then discarded them — AC3 and AC4 were unreachable | F2 |
-| `uq_memory_key_scope` is **widened** with `source_kind`, and `source_kind` is **NOT NULL DEFAULT 'native'** rather than nullable. A nullable discriminator would have made the widened constraint inert for native rows, silently destroying native key uniqueness | F3, ruling R2, plus a new finding of my own |
-| Note-path confinement is **inline `realpath` + `startswith`** colocated with each sink, not `safe_join_under_base`, whose `[A-Za-z0-9._-]` charset rejects real folder names. `safe_join_under_base` is retained for the write path only | F4, directed fix D1 |
-| The determinism dump is **split** into byte-equal and structural column groups, and the fixture factory gains fixed mtimes | F5, directed fix D2 |
-| U9 joins the security-review list, must land after U7, and projects **only `status='indexed'`** notes. Revision 1's `quarantined` node attribute was itself the leak | F12, directed fix D3 |
-| Related-memory expansion is **gated**, not declared out of scope, by routing it through the chokepoint | F8 |
-| `wiki_lint`, `wiki_healer`, `cleanup_service` and OKF export are named as vault-scope interactions, three of them requiring refusal guards | F9 |
-| `forget()` returns a `ForgetResult` with `__bool__`, and both `skills/museloop-memory/SKILL.md` copies are named | F11, F10 |
-| `ScopeBinding` resolves through the project-alias table; divergence is reported, never silent | F13 |
-| Path-derived keys are mapping-relative with a stable path digest, eliminating truncation as a collision source | F14 |
-| Vault `Memory.content` has a body budget and populates `token_estimate` | F15 |
-| `reader.py` and `writer.py` own every taint-reachable filesystem sink, guard re-asserted inline, bare `str` across boundaries | F16 |
-| Hardlinks are refused with an escape hatch | T5-gap |
-| The BM25 vault arm reads each candidate once | T2-minor |
-| Rulings R3 (`forget()` de-indexes) and R4 (`session`/`federated` unmappable) are closed as settled | R3, R4 |
+| 注入闸口改为施加在**curator 的召回输入**上，而不是注入的块上。第 1 版在三处断言闸口是全量的；三处都错了，因为 `get_curated_memory_context` 的成功路径返回的是 curator 的原始块，只有它的回退路径才会到达带闸的构造器 | F1，裁定 R1 |
+| U6 现在规定一个**vault `Memory` 构造器**并接入两处回读点。`_parse_wiki_file` 对任何没有 `## <ISO8601Z>` 标题的笔记返回 `None`，两处回读都会丢弃假值结果，所以第 1 版会把普通 Obsidian 笔记排好序然后丢掉 —— AC3 与 AC4 都不可达 | F2 |
+| `uq_memory_key_scope` 用 `source_kind` **加宽**，且 `source_kind` 是 **NOT NULL DEFAULT 'native'** 而非可空。可空的判别列会让加宽后的约束对原生行失效，静默摧毁原生 key 的唯一性 | F3，裁定 R2，外加我自己的一处新发现 |
+| 笔记路径收敛改为**内联 `realpath` + `startswith`**，与每个 sink 共处一处，而不是用 `safe_join_under_base` —— 后者 `[A-Za-z0-9._-]` 的字符集拒绝真实的目录名。`safe_join_under_base` 只在写入路径保留 | F4，定向修复 D1 |
+| 确定性 dump **拆分**为字节相等列组与结构化列组，fixture 工厂增加固定 mtime | F5，定向修复 D2 |
+| U9 加入安全评审清单，必须在 U7 之后落地，并且只投影 **`status='indexed'`** 的笔记。第 1 版里 `quarantined` 这个节点属性本身就是泄漏 | F12，定向修复 D3 |
+| 相关记忆扩展被**加上闸口**（把它接到收敛点上），而不是宣布不在范围内 | F8 |
+| `wiki_lint`、`wiki_healer`、`cleanup_service` 与 OKF 导出被列为 vault scope 交互，其中三个需要拒绝防线 | F9 |
+| `forget()` 返回带 `__bool__` 的 `ForgetResult`，两份 `skills/museloop-memory/SKILL.md` 都被点名 | F11、F10 |
+| `ScopeBinding` 通过项目别名表解析；分歧被上报，从不静默 | F13 |
+| 路径派生的 key 相对映射生成并带稳定路径摘要，从源头消除截断这一碰撞来源 | F14 |
+| vault `Memory.content` 有正文预算，并填充 `token_estimate` | F15 |
+| `reader.py` 与 `writer.py` 拥有每一个受污染可达的文件系统 sink，防线内联重断言，跨边界一律用裸 `str` | F16 |
+| 硬链接被拒绝，并提供逃生阀 | T5-gap |
+| BM25 的 vault 分支对每个候选只读一次 | T2-minor |
+| 裁定 R3（`forget()` 只去索引）与 R4（`session`/`federated` 不可映射）作为已定事项关闭 | R3、R4 |
 
-## Document set
+## 文档集
 
-| File | Purpose |
+| 文件 | 用途 |
 | --- | --- |
-| `design.md` | This document — architecture, module boundaries, chokepoint, read/write/inject/reconcile paths. |
-| [adr-001-typed-relationship-representation.md](adr-001-typed-relationship-representation.md) | Canonical representation for typed edges, confidence, provenance, proposal status. |
-| [adr-002-vault-cardinality.md](adr-002-vault-cardinality.md) | One vault or many in release one. |
-| [adr-003-read-and-write-surface.md](adr-003-read-and-write-surface.md) | Whole-vault reads versus mapped-folder reads; managed-folder writes. |
-| [adr-004-supported-markdown-boundary.md](adr-004-supported-markdown-boundary.md) | Aliases, embeds, heading links, attachments, duplicate titles, plugin metadata. |
-| [adr-005-index-vs-injection-policies.md](adr-005-index-vs-injection-policies.md) | Index eligibility versus automatic context injection, including the curator. |
-| [adr-006-identity-and-change-detection.md](adr-006-identity-and-change-detection.md) | Stable identity across rename; deterministic rebuild. |
-| [adr-007-configuration-surface.md](adr-007-configuration-surface.md) | Where vault config lives and how it validates. |
-| [implementation-boundaries.md](implementation-boundaries.md) | Twelve independently shippable units, dependencies, security review flags. |
-| [test-strategy.md](test-strategy.md) | Fixture-vault design, per-criterion coverage, exact verification commands. |
-| [traceability.md](traceability.md) | Each of the issue's thirteen acceptance criteria mapped to a unit, honestly marked. |
+| `design.md` | 本文 —— 架构、模块边界、收敛点、读/写/注入/对账路径。 |
+| [adr-001-typed-relationship-representation.md](adr-001-typed-relationship-representation.md) | 类型化边的规范表示、置信度、来源、提议状态。 |
+| [adr-002-vault-cardinality.md](adr-002-vault-cardinality.md) | 第一版支持一个 vault 还是多个。 |
+| [adr-003-read-and-write-surface.md](adr-003-read-and-write-surface.md) | 全 vault 读取 vs 映射目录读取；托管目录写入。 |
+| [adr-004-supported-markdown-boundary.md](adr-004-supported-markdown-boundary.md) | 别名、嵌入、标题链接、附件、重复标题、插件元数据。 |
+| [adr-005-index-vs-injection-policies.md](adr-005-index-vs-injection-policies.md) | 索引资格 vs 自动上下文注入，包括 curator。 |
+| [adr-006-identity-and-change-detection.md](adr-006-identity-and-change-detection.md) | 跨重命名的稳定身份；确定性重建。 |
+| [adr-007-configuration-surface.md](adr-007-configuration-surface.md) | vault 配置存放位置与校验方式。 |
+| [implementation-boundaries.md](implementation-boundaries.md) | 十二个可独立交付的单元、依赖关系、安全评审标记。 |
+| [test-strategy.md](test-strategy.md) | fixture vault 设计、逐验收项覆盖、准确的验证命令。 |
+| [traceability.md](traceability.md) | issue 的十三条验收标准逐条映射到单元，诚实标注。 |
 
-## What exists today
+## 今天已经存在的东西
 
-Every claim below was read from source in this worktree, not inferred from the issue.
+下面每一条都是从这个工作树里读源码得到的，不是从 issue 里推断的。
 
-### Memory service, store and recall contract, scope model, authorization
+### 记忆服务、存储与召回契约、scope 模型、授权
 
-`src/museloop/services/memory_service.py` (3055 lines).
+`src/museloop/services/memory_service.py`（3055 行）。
 
-| Concern | Location |
+| 关注点 | 位置 |
 | --- | --- |
-| Master switch | `_is_memory_enabled()` line 76 |
-| Project identity resolver | `resolve_project_id()` line 210 — override, then normalized `git remote.origin.url`, then `sha256(realpath(cwd))[:12]` |
-| Service construction | `MemoryService.__init__` line 268 — `base_dir` and `db_engine` are the only injection points |
-| Metadata upsert / delete | `_upsert_metadata()` line 299, `_delete_metadata()` line 389 |
-| Caller scope | `resolve_caller_scope()` line 411 |
-| Scope id resolution | `resolve_scope_id()` line 438; `_sanitize_scope_id()` line 479 |
-| Key sanitization | `auto_generate_key()` line 536, `_sanitize_key()` line 548 — lowercase slug `[a-z0-9-]`, **truncated at 60** |
-| Path composition | `_get_project_dir()` line 570, `get_wiki_path()` line 591, `get_index_path()` line 633 |
-| Store | `store()` line 662 |
-| Human index rewrite | `_update_index()` line 1709 |
-| Related-keys lookup | `_related_keys_lookup()` line 1465 |
-| Related-memory load | `_load_related_memory()` line 1492 — native-only, re-confines against the native scope dir at line 1528 |
-| Recall | `recall()` line 1814; `_apply_sort_and_increment()` line 1952 |
-| Metadata recall | `_metadata_recall()` line 2156; readback drops falsy at line 2237 |
-| BM25 | `_bm25_tokenize()` 2261, `_bm25_relevance()` 2265 (sole caller is line 1997), `_bm25_search()` 2359; readback drops falsy at line 2470 |
-| Corpus discovery | `_get_search_dirs()` line 2474 — includes `cwd_hash` alias dirs at lines 2523-2546 |
-| Parsers | `_parse_index()` line 2553, `_parse_wiki_file()` line 2601 |
-| Forget | `forget()` line 2658 returning `bool`, `_purge_relationships()` line 2717 |
-| Context injection | `get_memory_context_for_terminal()` line 2744, related fan-out at line 2854, render at line 2863, over-cap `break` at line 2870 |
-| Curated injection | `get_curated_memory_context()` line 2906 — **success path returns the curator's raw block at line 2972; only the fallback at line 2976 reaches the gated builder** |
-| Archive delegators | `export_memories()` line 2982, `import_memories()` line 3002 |
+| 总开关 | `_is_memory_enabled()` 第 76 行 |
+| 项目身份解析 | `resolve_project_id()` 第 210 行 —— 先看 override，再看归一化后的 `git remote.origin.url`，最后 `sha256(realpath(cwd))[:12]` |
+| 服务构造 | `MemoryService.__init__` 第 268 行 —— `base_dir` 与 `db_engine` 是唯一的注入点 |
+| 元数据 upsert / 删除 | `_upsert_metadata()` 第 299 行，`_delete_metadata()` 第 389 行 |
+| 调用方 scope | `resolve_caller_scope()` 第 411 行 |
+| scope id 解析 | `resolve_scope_id()` 第 438 行；`_sanitize_scope_id()` 第 479 行 |
+| key 清洗 | `auto_generate_key()` 第 536 行，`_sanitize_key()` 第 548 行 —— 小写 slug `[a-z0-9-]`，**截断到 60** |
+| 路径拼装 | `_get_project_dir()` 第 570 行，`get_wiki_path()` 第 591 行，`get_index_path()` 第 633 行 |
+| 存储 | `store()` 第 662 行 |
+| 人类可读索引重写 | `_update_index()` 第 1709 行 |
+| 相关 key 查询 | `_related_keys_lookup()` 第 1465 行 |
+| 相关记忆加载 | `_load_related_memory()` 第 1492 行 —— 仅原生，第 1528 行再对原生 scope 目录做一次收敛 |
+| 召回 | `recall()` 第 1814 行；`_apply_sort_and_increment()` 第 1952 行 |
+| 元数据召回 | `_metadata_recall()` 第 2156 行；第 2237 行回读时丢弃假值 |
+| BM25 | `_bm25_tokenize()` 2261 行，`_bm25_relevance()` 2265 行（唯一调用方在第 1997 行），`_bm25_search()` 2359 行；第 2470 行回读时丢弃假值 |
+| 语料发现 | `_get_search_dirs()` 第 2474 行 —— 第 2523-2546 行包含 `cwd_hash` 别名目录 |
+| 解析器 | `_parse_index()` 第 2553 行，`_parse_wiki_file()` 第 2601 行 |
+| 遗忘 | `forget()` 第 2658 行返回 `bool`，`_purge_relationships()` 第 2717 行 |
+| 上下文注入 | `get_memory_context_for_terminal()` 第 2744 行，相关扩展在第 2854 行，渲染在第 2863 行，超上限 `break` 在第 2870 行 |
+| 编排式注入 | `get_curated_memory_context()` 第 2906 行 —— **成功路径在第 2972 行返回 curator 的原始块；只有第 2976 行的回退路径才到达带闸的构造器** |
+| 归档委托 | `export_memories()` 第 2982 行，`import_memories()` 第 3002 行 |
 
-`store()` runs, in order: enabled check, scope and type validation, secret gate for
-`federated` only, cross-scope write guard via
-`memory_scoring.scope_write_allowed(caller_scope, scope)`, scope-id resolution with a
-hard failure when a non-global scope cannot resolve one, key sanitization, tag
-normalization, a per-topic `fcntl.flock` on `.<stem>.lock` around the whole
-read-modify-write, a temp-file plus `os.replace` atomic publish, an optional deferred
-LLM compile, `_update_index()`, then `_upsert_metadata()`. A metadata failure after the
-durable writes raises `MemoryPartialWriteError`
-(`repair_command = "museloop memory repair --apply"`).
+`store()` 按顺序执行：启用检查、scope 与类型校验、仅对 `federated` 的 secret 闸口、经 `memory_scoring.scope_write_allowed(caller_scope, scope)` 的跨 scope 写保护、scope-id 解析（非全局 scope 无法解析时硬失败）、key 清洗、标签归一化、围绕整个读-改-写过程的按主题 `fcntl.flock`（锁文件 `.<stem>.lock`）、临时文件加 `os.replace` 原子发布、可选的延迟 LLM 编译、`_update_index()`，最后 `_upsert_metadata()`。持久写入之后的元数据失败会抛 `MemoryPartialWriteError`（`repair_command = "museloop memory repair --apply"`）。
 
-`_parse_wiki_file()` is the constraint that shapes the whole read path: it does
+`_parse_wiki_file()` 是塑造整条读取路径的约束：它执行
 `timestamps = re.findall(r"## (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)", file_content)`
-and then `if not timestamps: return None`. An ordinary Obsidian note has no such
-heading.
+然后 `if not timestamps: return None`。一条普通 Obsidian 笔记没有这种标题。
 
-`models/memory.py` defines `Memory`, `MemoryScope` (`global`, `project`, `session`,
-`agent`, `federated`), `MemoryType` (`user`, `feedback`, `project`, `reference`), and
-the reject-first constrained types `MemoryKey` (`^[a-z0-9-]{1,60}$`) and
-`MemoryScopeId` (`^[a-zA-Z0-9._-]{1,128}$`).
+`models/memory.py` 定义 `Memory`、`MemoryScope`（`global`、`project`、`session`、`agent`、`federated`）、`MemoryType`（`user`、`feedback`、`project`、`reference`），以及拒绝优先的受约束类型 `MemoryKey`（`^[a-z0-9-]{1,60}$`）与 `MemoryScopeId`（`^[a-zA-Z0-9._-]{1,128}$`）。
 
-`memory_scoring.py` holds `scope_write_allowed`, `SCOPE_PRECEDENCE`,
-`validate_sort_by`, `score_memory`, `normalise_bm25_scores`. `memory_format.py` holds
-`parse_index_entry`, `normalize_memory_tags`, `TOPIC_HEADER_RE`.
+`memory_scoring.py` 持有 `scope_write_allowed`、`SCOPE_PRECEDENCE`、`validate_sort_by`、`score_memory`、`normalise_bm25_scores`。`memory_format.py` 持有 `parse_index_entry`、`normalize_memory_tags`、`TOPIC_HEADER_RE`。
 
-### Terminal injection wiring
+### 终端注入的接线
 
-`services/terminal_service.py:118` `inject_memory_context(first_message, terminal_id)`
-calls `get_curated_memory_context(terminal_id,
-task_description=first_message[:200])` at line 135 and prepends the result; line 1233
-applies it to the outgoing message. This is the actual injection entry point, and it
-reaches the curator's raw output, not the gated builder.
+`services/terminal_service.py:118` 的 `inject_memory_context(first_message, terminal_id)` 在第 135 行调用 `get_curated_memory_context(terminal_id, task_description=first_message[:200])` 并把它前置；第 1233 行把它施加到外发消息上。这才是真正的注入入口，而它到达的是 curator 的原始输出，不是带闸的构造器。
 
-### SQLite metadata schema and migration mechanism
+### SQLite 元数据表结构与迁移机制
 
-`src/museloop/clients/database.py`.
+`src/museloop/clients/database.py`。
 
-- `MemoryMetadataModel` line 77 — `UniqueConstraint("key", "scope", "scope_id",
-  name="uq_memory_key_scope")` at **line 118**, plus `ck_related_keys_length`.
-- `MemoryRelationshipModel` line 141, with `RELATIONSHIP_SCOPE_ID_SENTINEL = ""` at
-  line 139 and a comment explaining why: SQLite treats `NULL != NULL` in a UNIQUE
-  index, so a nullable column makes the dedup index inert. **That comment is the
-  precedent this revision applies to `source_kind`.**
-- `access_count = Column(Integer, nullable=False, default=0, server_default="0")` is
-  the precedent for adding a NOT NULL column with a server default so existing rows
-  read correctly with no backfill.
-- There is **no `schema_version` table**. Migration is a series of zero-argument,
-  self-connecting, idempotent functions invoked from `init_db()` (line 296):
-  `PRAGMA table_info(<table>)` gate plus `ALTER TABLE ADD COLUMN`
-  (`_migrate_add_access_count` 398, `_migrate_add_last_compiled_at` 426,
-  `_migrate_add_related_keys` 448), `CREATE TABLE IF NOT EXISTS`
-  (`_migrate_memory_relationships` 472), `CREATE INDEX IF NOT EXISTS`
-  (`_migrate_memory_indexes` 377).
-- Verified: `memory_metadata` has **no** `_REQUIRED_*_COLUMNS` equality drift-guard
-  (that pattern exists only for `workflow_run` and `workflow_run_step` in
-  `services/workflow_journal.py`). The only mirrors of its column set are the model,
-  the three `PRAGMA table_info(memory_metadata)` gates in `database.py`, and
-  `docs/memory.md`.
-- SQLite cannot `ALTER` a constraint, so widening `uq_memory_key_scope` is a
-  table-rebuild migration, not an `ADD COLUMN`.
+- `MemoryMetadataModel` 第 77 行 —— 第 **118 行**的 `UniqueConstraint("key", "scope", "scope_id", name="uq_memory_key_scope")`，外加 `ck_related_keys_length`。
+- `MemoryRelationshipModel` 第 141 行，第 139 行有 `RELATIONSHIP_SCOPE_ID_SENTINEL = ""`，并附注释解释原因：SQLite 在 UNIQUE 索引中把 `NULL != NULL` 视为成立，所以可空列会让去重索引失效。**该注释正是本次修订应用到 `source_kind` 上的先例。**
+- `access_count = Column(Integer, nullable=False, default=0, server_default="0")` 就是「新增一个带 server 默认值的 NOT NULL 列、使既有行无需回填也读得正确」的先例。
+- **没有 `schema_version` 表**。迁移是一系列零参数、自连接、幂等的函数，由 `init_db()`（第 296 行）调用：`PRAGMA table_info(<table>)` 判据加 `ALTER TABLE ADD COLUMN`（`_migrate_add_access_count` 398 行、`_migrate_add_last_compiled_at` 426 行、`_migrate_add_related_keys` 448 行），`CREATE TABLE IF NOT EXISTS`（`_migrate_memory_relationships` 472 行），`CREATE INDEX IF NOT EXISTS`（`_migrate_memory_indexes` 377 行）。
+- 已核实：`memory_metadata` **没有** `_REQUIRED_*_COLUMNS` 相等性漂移防线（该模式只存在于 `services/workflow_journal.py` 里的 `workflow_run` 与 `workflow_run_step`）。它列集的镜像只有模型、`database.py` 里三处 `PRAGMA table_info(memory_metadata)` 判据，以及 `docs/memory.md`。
+- SQLite 不能 `ALTER` 约束，所以加宽 `uq_memory_key_scope` 是一次表重建迁移，而不是 `ADD COLUMN`。
 
-### BM25 index and ranking path
+### BM25 索引与排序路径
 
-There is **no persisted BM25 index**. `rank-bm25>=0.2.2` is a direct dependency and
-`_bm25_search()` constructs a `BM25Okapi` **per query** from documents discovered by
-`wiki_root.rglob("*.md")` under every directory `_get_search_dirs()` returned.
-`_bm25_relevance()` builds the same corpus a second way for `sort_by="score"`,
-deliberately over the full document population so IDF is correct; its sole caller is
-`_apply_sort_and_increment` at line 1997, which is itself called from four places in
-`recall()` (lines 1879, 1900, 1915, 1941). `_bm25_search` reads each candidate file
-**twice** — a `memory_type` header peek at line 2422 and the body read at line 2444.
+**没有持久化的 BM25 索引**。`rank-bm25>=0.2.2` 是直接依赖，`_bm25_search()` **每次查询**都构造一个 `BM25Okapi`，文档来自 `_get_search_dirs()` 返回的每个目录下 `wiki_root.rglob("*.md")`。`_bm25_relevance()` 用第二种方式为 `sort_by="score"` 构建同一份语料，并且是有意覆盖全部文档总体以保证 IDF 正确；它唯一的调用方是第 1997 行的 `_apply_sort_and_increment`，而后者本身在 `recall()` 中被四处调用（第 1879、1900、1915、1941 行）。`_bm25_search` 把每个候选文件**读两次** —— 第 2422 行偷看 `memory_type` 头，第 2444 行读正文。
 
-### Typed memory relationships, shipped via #511
+### 类型化记忆关系，随 #511 交付
 
-`memory_relationship_service.py` is the single authoritative boundary for the
-`memory_relationships` table. Closed taxonomies: `VALID_TYPES` line 47,
-`VALID_STATUSES` line 48, `CURATION_TERMINAL_STATUSES` line 54, `VALID_ORIGINS` line
-55. Bounds `MAX_EDGES_PER_MUTATION = 64`, `MAX_ATTRIBUTES_BYTES = 2048`. Audit event
-`relationship_mutation`. Both endpoints must resolve inside the same
-`(scope, scope_id)`; `_assert_endpoint_exists` queries `MemoryMetadataModel` at line
-286; `_source_updated_map` at line 805. `MemoryRelationshipModel.id` defaults to
-`str(uuid.uuid4())` — relationship rows are therefore **not** byte-deterministic, which
-constrains the rebuild proof.
+`memory_relationship_service.py` 是 `memory_relationships` 表的唯一权威边界。封闭的分类枚举：`VALID_TYPES` 第 47 行、`VALID_STATUSES` 第 48 行、`CURATION_TERMINAL_STATUSES` 第 54 行、`VALID_ORIGINS` 第 55 行。边界 `MAX_EDGES_PER_MUTATION = 64`、`MAX_ATTRIBUTES_BYTES = 2048`。审计事件 `relationship_mutation`。两个端点必须解析在同一个 `(scope, scope_id)` 内；`_assert_endpoint_exists` 在第 286 行查询 `MemoryMetadataModel`；`_source_updated_map` 在第 805 行。`MemoryRelationshipModel.id` 默认 `str(uuid.uuid4())` —— 所以关系行**不是**字节确定性的，这约束了重建证明能做到什么程度。
 
-### Read-only graph layer and Obsidian export sink, shipped via #348
+### 只读图层与 Obsidian 导出 sink，随 #348 交付
 
-- `graph/models.py` — `Node`, `Edge`, `GraphView`, `NodeStatus`, `EdgeType`. **`Node.label`
-  is the key**, and `GraphView` validates edge endpoints and node-id uniqueness.
-- `graph/providers/memory.py` — `MemoryGraphProvider`. Node set from
-  `MemoryService._parse_index()`; edges from
-  `MemoryRelationshipService.list_relationships(status="active", source_keys=keys)`,
-  read **after** `wiki_lint.run_lint`. Lines 82-95 already carry the
-  `lint_enabled: False` / `disabled_enrichments` meta precedent for reporting a
-  disabled enrichment.
-- `graph/cache.py` — `GraphViewCache`, `make_meta`, single-flight with a TTL.
-- `graph/sinks/` — `base.py` with `confine_under_export_root`; `obsidian.py`, `okf.py`,
-  `graphml.py`. `MUSELOOP_GRAPH_EXPORT_ROOT` in `constants.py` lines 308-324.
-- `museloop_mcp_apps/src/graph/types.ts` line 13 mirrors the edge-type union. This design
-  adds no edge type.
+- `graph/models.py` —— `Node`、`Edge`、`GraphView`、`NodeStatus`、`EdgeType`。**`Node.label` 就是 key**，`GraphView` 校验边的端点与节点 id 唯一性。
+- `graph/providers/memory.py` —— `MemoryGraphProvider`。节点集来自 `MemoryService._parse_index()`；边来自 `MemoryRelationshipService.list_relationships(status="active", source_keys=keys)`，在 `wiki_lint.run_lint` **之后**读取。第 82-95 行已有 `lint_enabled: False` / `disabled_enrichments` 的 meta 先例，用来报告被关闭的增强。
+- `graph/cache.py` —— `GraphViewCache`、`make_meta`，带 TTL 的单飞。
+- `graph/sinks/` —— `base.py` 里的 `confine_under_export_root`；`obsidian.py`、`okf.py`、`graphml.py`。`constants.py` 第 308-324 行的 `MUSELOOP_GRAPH_EXPORT_ROOT`。
+- `museloop_mcp_apps/src/graph/types.ts` 第 13 行镜像了边类型联合。本设计不新增边类型。
 
-### OKF export and import, shipped via #345
+### OKF 导出与导入，随 #345 交付
 
-`services/memory_archive/` — `base.py`, `okf.py`, `__init__.py` registry.
-`_collect_topics` at lines 537-560 enumerates topics through `get_wiki_path` (line
-343), i.e. native paths only. Frontmatter key order is fixed (`type`, `title`,
-`description`, `tags`, `timestamp`, `created`); `_RESERVED_FILES = {index.md,
-manifest.md}`; `history/` is frontmatter-free. `_strip_leading_h1` and
-`_escape_structural_markers` are reusable precedents. `okf.py:366` calls
-`MemoryService.forget()` on the replace conflict policy.
-`python-frontmatter>=1.1.0` and `pyyaml>=6.0` are already direct dependencies.
+`services/memory_archive/` —— `base.py`、`okf.py`、`__init__.py` 注册表。`_collect_topics` 在第 537-560 行通过 `get_wiki_path`（第 343 行）枚举主题，即只走原生路径。frontmatter 键顺序固定（`type`、`title`、`description`、`tags`、`timestamp`、`created`）；`_RESERVED_FILES = {index.md, manifest.md}`；`history/` 无 frontmatter。`_strip_leading_h1` 与 `_escape_structural_markers` 是可复用的先例。`okf.py:366` 在替换冲突策略下调用 `MemoryService.forget()`。`python-frontmatter>=1.1.0` 与 `pyyaml>=6.0` 已是直接依赖。
 
-### Native-only maintenance code that touches memory scopes
+### 触及记忆 scope 的原生专属维护代码
 
-Four modules assume the native layout and are reached by ordinary commands:
+四个模块假定原生布局，且被普通命令触达：
 
-- `services/wiki_lint.py` — `run_lint` loads metadata rows then reads bodies in the
-  loop at lines 1044-1056, where a `base_resolved` containment check
-  (`str(resolved).startswith(str(base_resolved) + os.sep)`) `continue`s on any
-  `file_path` outside `MEMORY_BASE_DIR`. A vault row is silently skipped, so every lint
-  detector sees an empty corpus for that scope.
-- `services/wiki_healer.py` — contradiction resolution at lines 502-511 resolves the
-  loser through `get_wiki_path`, unlinks it if it exists, rewrites `index.md`, then
-  calls `_delete_row(db, loser_key_s, scope, scope_id)` (line 306). For a vault-bound
-  scope the native path does not exist so **no file is unlinked**, but the metadata row
-  **is** deleted — a silent de-index of a user's vault note on an LLM's judgement.
-- `services/cleanup_service.py` — the retention sweep parses `index.md` (line 145
-  onward) and calls `forget()` through `_forget_sync` at line 195. For a scope that
-  *was* native and is now vault-mapped, the stale native `index.md` still lists the old
-  keys, so unattended 90-day retention would de-index vault-backed rows.
-- `services/memory_archive/okf.py` — `museloop memory export --scope project` on a
-  vault-bound scope walks native paths and silently produces an **empty bundle**.
+- `services/wiki_lint.py` —— `run_lint` 先加载元数据行，然后在第 1044-1056 行的循环里读正文，其中 `base_resolved` 的包含性检查（`str(resolved).startswith(str(base_resolved) + os.sep)`）对任何在 `MEMORY_BASE_DIR` 之外的 `file_path` 直接 `continue`。vault 行被静默跳过，于是对该 scope，所有 lint 检测器看到的是空语料。
+- `services/wiki_healer.py` —— 第 502-511 行的矛盾消解通过 `get_wiki_path` 解析败方路径，若存在则 unlink，重写 `index.md`，然后调用 `_delete_row(db, loser_key_s, scope, scope_id)`（第 306 行）。对 vault 绑定的 scope，原生路径不存在，所以**不会 unlink 任何文件**，但元数据行**确实**被删除了 —— 因一次 LLM 的判断而静默地去索引了用户的 vault 笔记。
+- `services/cleanup_service.py` —— 保留期清扫解析 `index.md`（第 145 行起），并在第 195 行通过 `_forget_sync` 调用 `forget()`。对一个**曾是**原生、现在被 vault 映射的 scope，陈旧的原生 `index.md` 仍列出旧 key，所以无人值守的 90 天保留策略会去索引由 vault 支撑的行。
+- `services/memory_archive/okf.py` —— 对 vault 绑定的 scope 执行 `museloop memory export --scope project` 会遍历原生路径并静默产出一个**空包**。
 
-### Base directory, confinement, symlinks, secrets, atomic writes, audit
+### 基础目录、收敛、符号链接、机密、原子写入、审计
 
-| Concern | Location and behavior |
+| 关注点 | 位置与行为 |
 | --- | --- |
-| Base directory | `constants.py:610` `MEMORY_BASE_DIR = MUSELOOP_HOME_DIR / "memory"`; `MUSELOOP_HOME_DIR` from the env var at import, chmod `0o700` |
-| Absolute-path policy | `resolve_and_validate_path` — expanduser, `realpath`, absolute guard, `BLOCKED_SYSTEM_DIRECTORIES`, existence policy |
-| Segment policy | `validate_path_component` — rejects empty, `.`, `..`, NUL, separators, and **anything outside `_SAFE_PATH_COMPONENT_RE = \A[A-Za-z0-9._-]+\Z` at line 138** |
-| Containment | `safe_join_under_base` — per-segment validation then `realpath` containment |
-| Read-time traversal guard | `_metadata_recall` line 2218 skips an index entry whose realpath is not under `wiki_resolved + os.sep` rather than raising. **This inline shape is the primitive the vault read path adopts** |
-| Symlink detection | `memory_reconciliation.py::_first_symlink_component` line 205, `_under` line 197 |
-| Secret gate | `services/secret_gate.py` — twelve ordered named patterns (`aws_access_key`, `aws_secret_access_key`, `pem_private_key`, `anthropic_api_key`, `openai_api_key`, `github_fine_grained_pat`, `github_pat`, `gitlab_pat`, `slack_token`, `jwt`, `bearer_token`, `secret_assignment`); `scan_for_secrets` returns a pattern **name**; `redact_secrets` for export; `redact_secrets_with_acceptances` for the vault read chokepoint (#644) |
-| Atomic write and locking | `utils/atomic_file.py` — `locked_atomic_write`, `locked_atomic_rewrite`, `_file_lock`, `LockTimeoutError`, umask-respecting mode, unique temp plus `os.replace` |
-| Audit | `services/audit_log.py` — append-only daily markdown, `O_NOFOLLOW`/`O_CLOEXEC`, `fstat` `0o600` check, day cap, injection sanitization. `AUDIT_EVENT_WHITELIST` is **closed**: an unlisted event is dropped silently |
-| CodeQL path-injection precedent | `services/workflow_spec_service.py:162-200` documents that `str.startswith` is a **flow-sensitive, function-local** barrier, so a checked path does not survive a `return`; alerts 166/167/168 were caused by exactly that. `_read_contained_spec_bytes` (line 198) is the fix shape: resolve, re-assert containment **inline**, then own the `isfile`/`open` sinks in the same function. Lines 238-243 add that the guard must be a **single positive** `startswith(base + os.sep)`, not a compound `!= base and not startswith(...)`, whose equal-to-base branch reaches the sink unguarded |
-| Reconciliation precedent | `services/memory_reconciliation.py` — `RepairAction` (including `MALFORMED`, `CONFLICT`, `UNSAFE_PATH`), frozen `RepairRecord`/`RepairReport` with stable counts, `discover_canonical_scope_dirs` line 220, dry-run-then-apply |
+| 基础目录 | `constants.py:610` `MEMORY_BASE_DIR = MUSELOOP_HOME_DIR / "memory"`；`MUSELOOP_HOME_DIR` 在 import 时从环境变量取得，chmod `0o700` |
+| 绝对路径策略 | `resolve_and_validate_path` —— expanduser、`realpath`、绝对路径守卫、`BLOCKED_SYSTEM_DIRECTORIES`、存在性策略 |
+| 路径段策略 | `validate_path_component` —— 拒绝空、`.`、`..`、NUL、分隔符，以及**任何不匹配第 138 行 `_SAFE_PATH_COMPONENT_RE = \A[A-Za-z0-9._-]+\Z` 的东西** |
+| 包含性 | `safe_join_under_base` —— 逐段校验后做 `realpath` 包含性检查 |
+| 读取期遍历守卫 | `_metadata_recall` 第 2218 行对 realpath 不在 `wiki_resolved + os.sep` 之下的索引项跳过而非抛错。**vault 读取路径采纳的正是这种内联写法** |
+| 符号链接检测 | `memory_reconciliation.py::_first_symlink_component` 第 205 行，`_under` 第 197 行 |
+| secret 闸口 | `services/secret_gate.py` —— 十二条有次序的具名模式（`aws_access_key`、`aws_secret_access_key`、`pem_private_key`、`anthropic_api_key`、`openai_api_key`、`github_fine_grained_pat`、`github_pat`、`gitlab_pat`、`slack_token`、`jwt`、`bearer_token`、`secret_assignment`）；`scan_for_secrets` 返回模式**名**；`redact_secrets` 用于导出；`redact_secrets_with_acceptances` 用于 vault 读取收敛点（#644） |
+| 原子写入与加锁 | `utils/atomic_file.py` —— `locked_atomic_write`、`locked_atomic_rewrite`、`_file_lock`、`LockTimeoutError`，尊重 umask 的模式，唯一临时文件加 `os.replace` |
+| 审计 | `services/audit_log.py` —— 仅追加的每日 Markdown，`O_NOFOLLOW`/`O_CLOEXEC`，`fstat` 的 `0o600` 检查，每日上限，注入内容净化。`AUDIT_EVENT_WHITELIST` 是**封闭**的：未列入的事件被静默丢弃 |
+| CodeQL 路径注入先例 | `services/workflow_spec_service.py:162-200` 记录：`str.startswith` 是**流敏感、函数局部**的屏障，所以一个检查过的路径无法跨越 `return` 存活；告警 166/167/168 正是这么来的。`_read_contained_spec_bytes`（第 198 行）就是修复形态：解析，**内联**重断言包含性，然后在同一函数里拥有 `isfile`/`open` 两个 sink。第 238-243 行补充：守卫必须是**单个正向**的 `startswith(base + os.sep)`，而不是复合的 `!= base and not startswith(...)`，后者「等于 base」的分支会无守卫地到达 sink |
+| 对账先例 | `services/memory_reconciliation.py` —— `RepairAction`（含 `MALFORMED`、`CONFLICT`、`UNSAFE_PATH`）、冻结的 `RepairRecord`/`RepairReport` 带稳定计数、`discover_canonical_scope_dirs` 第 220 行、先 dry-run 再 apply |
 
-### Configuration
+### 配置
 
-`~/.aws/museloop/settings.json` is the single file.
-`settings_service.get_memory_settings()` line 287 layers defaults, the persisted
-`memory` object and `MUSELOOP_MEMORY_*` env overlays, and does `result.update(saved)` so an
-unrecognized nested key passes through. `set_memory_setting()` line 520 has a closed key
-whitelist. `config_service.py` exposes `MUSELOOPConfig` with a `MemoryConfig` section, an
-`ENV_REGISTRY`, and the chain `CLI flag > MUSELOOP_* env var > config file > built-in
-default`. `docs/configuration.md` owns the Memory configuration surface and U1 updates that
-section. `docs/settings.md` is a three-line "this document has moved" stub, not a vault
-documentation target; U12 owns the full user-facing vault document.
+`~/.aws/museloop/settings.json` 是唯一文件。`settings_service.get_memory_settings()` 第 287 行叠加默认值、持久化的 `memory` 对象与 `MUSELOOP_MEMORY_*` 环境变量覆盖，并且执行 `result.update(saved)`，所以无法识别的嵌套键会原样穿过。`set_memory_setting()` 第 520 行有封闭的键白名单。`config_service.py` 暴露带 `MemoryConfig` 段的 `MUSELOOPConfig`、一个 `ENV_REGISTRY`，以及 `CLI flag > MUSELOOP_* env var > config file > built-in default` 的链条。`docs/configuration.md` 拥有记忆配置表面，由 U1 更新该节。`docs/settings.md` 只是一份三行的「本文档已迁移」存根，不是 vault 文档的落点；完整面向用户的 vault 文档由 U12 负责。
 
-### Enumerated sets that live outside Python
+### 活在 Python 之外的枚举集合
 
-`tui/src/catalog.rs` holds one row per CLI leaf, with `COMMAND_COUNT: usize = 69`, a
-`DISPLAY_ORDER` array whose length is the type, a closed `CommandId` enum, and
-exhaustive matches. `test/test_command_catalog_matches_click.py` asserts parity in
-**both** directions.
+`tui/src/catalog.rs` 每个 CLI 叶子一行，带 `COMMAND_COUNT: usize = 69`、长度即类型的 `DISPLAY_ORDER` 数组、封闭的 `CommandId` 枚举，以及穷尽匹配。`test/test_command_catalog_matches_click.py` 在**两个方向**上断言一致。
 
-**`skills/museloop-memory/SKILL.md` exists twice** — `./skills/museloop-memory/SKILL.md` and
-`./src/museloop/skills/museloop-memory/SKILL.md` — held byte-identical by
-`test/test_skill_packaging_parity.py` using `filecmp.cmp`, synced by
-`python scripts/sync_skills.py`. It is the **agent-facing memory contract**, and its
-Forget section states that `memory_forget` removes the topic file.
+**`skills/museloop-memory/SKILL.md` 存在两份** —— `./skills/museloop-memory/SKILL.md` 与 `./src/museloop/skills/museloop-memory/SKILL.md` —— 由 `test/test_skill_packaging_parity.py` 用 `filecmp.cmp` 保持字节相同，由 `python scripts/sync_skills.py` 同步。它是**面向 agent 的记忆契约**，其 Forget 一节声明 `memory_forget` 会删除主题文件。
 
-## Corrections to the issue
+## 对 issue 的更正
 
-**C-1 — "reuse SQLite and BM25 rather than filesystem scanning on every query"
-describes a change, not the status quo.** There is no persisted BM25 index;
-`_bm25_search()` globs and builds a fresh `BM25Okapi` per call, and `_metadata_recall()`
-reads every `index.md` and then every referenced topic file. Satisfying the intent
-requires new work: candidates from `memory_metadata`, and only those candidates' files
-opened.
+**C-1 —— 「复用 SQLite 与 BM25，而不是每次查询都扫文件系统」描述的是一项变更，不是现状。** 并没有持久化的 BM25 索引；`_bm25_search()` 每次调用都会 glob 并新建 `BM25Okapi`，而 `_metadata_recall()` 会读每一个 `index.md` 再读它引用的每一个主题文件。要满足这个意图，需要新工作：候选来自 `memory_metadata`，并且只打开这些候选的文件。
 
-**C-2 — the "whole-vault read with managed-folder writes" alternative contradicts
-AC2.** A whole-vault read must give a scope to a note in no mapped folder, which means
-either a default scope (silent exposure, which AC2 forbids) or no indexing (which is
-mapped-folder reads). See
-[adr-003-read-and-write-surface.md](adr-003-read-and-write-surface.md).
+**C-2 —— 「全 vault 读取 + 托管目录写入」这个备选与 AC2 冲突。** 全 vault 读取必须给不在任何映射目录里的笔记分配一个 scope，那意味着要么给一个默认 scope（静默暴露，AC2 禁止），要么不索引（那就是映射目录读取）。见 [adr-003-read-and-write-surface.md](adr-003-read-and-write-surface.md)。
 
-**C-3 — "typed relationships in museloop-namespaced frontmatter" cannot be symmetrical,**
-because museloop must never write an unmanaged note. An edge museloop derives between two
-unmanaged notes has no canonical home and stays derived. See
-[adr-001-typed-relationship-representation.md](adr-001-typed-relationship-representation.md).
+**C-3 —— 「museloop 命名空间 frontmatter 里的类型化关系」不可能对称**，因为 museloop 永远不能写非托管笔记。museloop 在两条非托管笔记之间推导出的边没有规范归宿，只能保持派生。见 [adr-001-typed-relationship-representation.md](adr-001-typed-relationship-representation.md)。
 
-**C-4 (revision 2) — an ordinary Obsidian note cannot become a `Memory` through the
-existing parser.** `_parse_wiki_file` requires a `## <ISO8601Z>` heading and returns
-`None` without one, and both readback sites drop falsy results at lines 2237 and 2470.
-Any design that reuses that parser for vault notes silently returns nothing: a note
-would be discovered, ranked, and then dropped. A dedicated vault Memory builder is
-mandatory, not an optimisation.
+**C-4（修订 2）—— 一条普通 Obsidian 笔记无法通过既有解析器变成一个 `Memory`。** `_parse_wiki_file` 要求 `## <ISO8601Z>` 标题，没有就返回 `None`，而两处回读点在第 2237 与 2470 行丢弃假值结果。任何复用该解析器处理 vault 笔记的设计都会静默返回空：笔记被发现了、被排序了，然后被丢掉。专用的 vault `Memory` 构造器是必须项，不是优化项。
 
-## The seam
+## 接缝
 
-The existing code offers one clean insertion point, and it is not `MEMORY_BASE_DIR`.
-`_get_search_dirs()` returns *project container directories*, and both read paths then
-assume `<container>/wiki/<scope>[/<scope_id>]/<key>.md` plus a sibling `index.md`. A
-vault has none of that structure.
+现有代码提供了一个干净的插入点，而它不是 `MEMORY_BASE_DIR`。`_get_search_dirs()` 返回的是*项目容器目录*，而两条读取路径随后都假定 `<container>/wiki/<scope>[/<scope_id>]/<key>.md` 外加一个同级的 `index.md`。vault 完全没有这种结构。
 
-The seam is a binding resolver consulted before any path is composed, plus a candidate
-chokepoint through which every vault read passes.
+接缝是一个在任何路径拼装之前被咨询的绑定解析器，加上一个所有 vault 读取都要经过的候选收敛点。
 
 ```
    memory_store / memory_recall / memory_forget    terminal_service.inject_memory_context
@@ -424,203 +281,108 @@ chokepoint through which every vault read passes.
           memory_relationships(origin='vault')     all derived, all rebuildable
 ```
 
-Three invariants follow, and all three are testable:
+由此得出三条不变量，三条都可测：
 
-- **Only `vault/scan.py`, called by `vault/reconcile.py`, enumerates vault
-  directories.** A test asserts no `rglob`, `glob`, `iterdir`, `walk` or `scandir`
-  appears in `reader.py`, `writer.py` or `binding.py`.
-- **Every vault read goes through `reader.py`.** A test asserts no module outside
-  `services/vault/` opens a path derived from `memory_metadata.file_path` for a
-  vault-backed row.
-- **`ScopeBinding` is resolved once per public call and threaded down**, so a mid-call
-  configuration change cannot split a store across two backends.
+- **只有 `vault/reconcile.py` 调用的 `vault/scan.py` 会枚举 vault 目录。** 一个测试断言 `reader.py`、`writer.py` 或 `binding.py` 中不出现 `rglob`、`glob`、`iterdir`、`walk` 或 `scandir`。
+- **每次 vault 读取都经过 `reader.py`。** 一个测试断言 `services/vault/` 之外没有任何模块会为 vault 支撑的行打开由 `memory_metadata.file_path` 派生的路径。
+- **`ScopeBinding` 每次公开调用解析一次并向下传递**，所以调用中途的配置变更无法把一次存储劈成两个后端。
 
-## Module boundaries
+## 模块边界
 
-New package `src/museloop/services/vault/`. Nothing lower imports
-anything higher.
+新包 `src/museloop/services/vault/`。低层不导入高层。
 
-| Module | Owns | Never |
+| 模块 | 拥有 | 永不 |
 | --- | --- | --- |
-| `config.py` | `VaultConfig`, `VaultSpec`, `FolderMapping`; load-time validation; `root` through `resolve_and_validate_path`; mapping overlap, scope allow-list, inject-requires-index rules | reads a note, touches SQLite, **hands a caller a path it will open** |
-| `findings.py` | The closed finding-code vocabulary, `VaultFinding`, and the supported-boundary table as data | I/O |
-| `identity.py` | `museloop_key` extraction, mapping-relative path-derived fallback with a stable digest, `note_uid` derivation, collision detection | filesystem, SQLite |
-| `parser.py` | Bounded frontmatter and body parse; `museloop:` validation against the imported taxonomies; user-key preservation region | filesystem, SQLite |
-| `links.py` | Wikilink extraction and resolution to `resolved`/`ambiguous`/`dangling`/`excluded`/`unsupported` | filesystem, SQLite |
-| `scan.py` | The vault walker: sorted traversal, exclusions, symlink and hardlink refusal, caps, stability check, hashing. **Owns its own `open()` sinks with the containment guard inline** | SQLite, any write |
-| `binding.py` | `ScopeBinding` resolution, alias-aware; the single authority on native versus vault | filesystem walk |
-| `reader.py` | **The candidate chokepoint.** `resolve_candidates()`, `load_candidate()`, the vault `Memory` builder, the body budget. **Owns every taint-reachable read sink, guard inline, returns bytes or a `Memory`, never a path** | directory enumeration |
-| `reconcile.py` | Plan and apply; rename absorption; the full-rebuild path; the report; audit emission | writing to the vault |
-| `writer.py` | Managed-folder writes: `safe_join_under_base` composition, frontmatter merge, secret gate, atomic publish, conflict detection, post-write refresh. **Owns every write sink, guard inline** | writing outside `managed_folder` |
-| `status.py` | The read-only status projection: counts, freshness, findings, injectable-mapping and orphaned-mapping warnings | any write |
-| `migrate.py` | Dry-run-first migration; representable-metadata mapping; lossy report | deleting the native source without an explicit second flag |
+| `config.py` | `VaultConfig`、`VaultSpec`、`FolderMapping`；加载期校验；`root` 经 `resolve_and_validate_path`；映射重叠、scope 白名单、inject 需先 index 的规则 | 读笔记、碰 SQLite、**把调用方将要打开的路径交给它** |
+| `findings.py` | 封闭的发现码词表、`VaultFinding`，以及作为数据的支持边界表 | 任何 I/O |
+| `identity.py` | `museloop_key` 提取、映射相对的路径派生回退（带稳定摘要）、`note_uid` 推导、碰撞检测 | 文件系统、SQLite |
+| `parser.py` | 有界的 frontmatter 与正文解析；`museloop:` 按导入的分类枚举校验；用户键保留区 | 文件系统、SQLite |
+| `links.py` | wikilink 提取与解析为 `resolved`/`ambiguous`/`dangling`/`excluded`/`unsupported` | 文件系统、SQLite |
+| `scan.py` | vault 遍历器：有序遍历、排除、符号链接与硬链接拒绝、上限、稳定性检查、哈希。**拥有自己的 `open()` sink，防线内联** | SQLite、任何写入 |
+| `binding.py` | `ScopeBinding` 解析，别名感知；原生与 vault 的唯一权威 | 文件系统遍历 |
+| `reader.py` | **候选收敛点。** `resolve_candidates()`、`load_candidate()`、vault `Memory` 构造器、正文预算。**拥有每一个受污染可达的读取 sink，防线内联，返回字节或 `Memory`，绝不返回路径** | 目录枚举 |
+| `reconcile.py` | 计划与应用；重命名吸收；全量重建路径；报告；审计发射 | 写入 vault |
+| `writer.py` | 托管目录写入：`safe_join_under_base` 拼装、frontmatter 合并、secret 闸口、原子发布、冲突检测、写后刷新。**拥有每一个写入 sink，防线内联** | 写到 `managed_folder` 之外 |
+| `status.py` | 只读状态投影：计数、新鲜度、发现、injectable 映射与孤儿映射告警 | 任何写入 |
+| `migrate.py` | dry-run 优先的迁移；可表示的元数据映射；有损报告 | 在没有显式第二个开关的情况下删除原生源 |
 
-**F16 rule, stated once and applied in three modules.** `config.py` validates and
-`binding.py` carries configuration, but neither hands a path to a caller that opens it.
-`scan.py`, `reader.py` and `writer.py` each own their filesystem sinks, re-assert
-`real_path.startswith(root + os.sep)` **inline immediately before the sink**, use the
-**single positive** form rather than a compound `!= root and not startswith(...)`, and
-pass **bare `str`** across module boundaries rather than `Path`, mirroring
-`_read_contained_spec_bytes`. This is not stylistic: `startswith` is a flow-sensitive,
-function-local CodeQL barrier and `Path(...)`-wrapping is unrecognised at the sink,
-which is precisely what produced alerts 166/167/168 in `workflow_spec_service.py`. The
-module split proposed here reproduces that exact shape unless the rule is followed.
+**F16 规则，只说一次，却在三个模块里适用。** `config.py` 做校验，`binding.py` 携带配置，但两者都不把一个路径交给会打开它的调用方。`scan.py`、`reader.py`、`writer.py` 各自拥有自己的文件系统 sink，在 sink 之前**内联**立即重断言 `real_path.startswith(root + os.sep)`，使用**单个正向**形式而非复合的 `!= root and not startswith(...)`，并且在跨模块边界时传**裸 `str`** 而不是 `Path`，与 `_read_contained_spec_bytes` 一致。这不是风格问题：`startswith` 是流敏感、函数局部的 CodeQL 屏障，而 `Path(...)` 包裹的值在 sink 处不被识别，这正是 `workflow_spec_service.py` 里告警 166/167/168 的成因。若不遵守这条规则，这里提议的模块切分将复现完全相同的形态。
 
-Modules outside the package that change: `memory_service.py`,
-`graph/providers/memory.py`, `wiki_lint.py`, `wiki_healer.py`, `cleanup_service.py`,
-`memory_archive/okf.py`, `clients/database.py`, `memory_relationship_service.py`,
-`memory_reconciliation.py`, `settings_service.py`, `config_service.py`,
-`cli/commands/memory.py`, `mcp_server/server.py`, `api/main.py`, `tui/src/catalog.rs`,
-and both `skills/museloop-memory/SKILL.md` copies.
+包外会改动的模块：`memory_service.py`、`graph/providers/memory.py`、`wiki_lint.py`、`wiki_healer.py`、`cleanup_service.py`、`memory_archive/okf.py`、`clients/database.py`、`memory_relationship_service.py`、`memory_reconciliation.py`、`settings_service.py`、`config_service.py`、`cli/commands/memory.py`、`mcp_server/server.py`、`api/main.py`、`tui/src/catalog.rs`，以及两份 `skills/museloop-memory/SKILL.md`。
 
-## Derived state
+## 派生状态
 
-Four new tables, one widened constraint and one new column, all through the existing
-idempotent migration idiom invoked from `init_db()`.
+四张新表、一个加宽约束和一个新列，全部沿用既有的幂等迁移惯用法，由 `init_db()` 调用。
 
-**`vault_note`** — one row per indexed or quarantined note.
+**`vault_note`** —— 每条被索引或被隔离的笔记一行。
 
-| Column | Notes |
+| 列 | 说明 |
 | --- | --- |
-| `note_uid` TEXT PK | Derived digest, not a uuid4 |
-| `vault_id` TEXT NOT NULL | Present from release one though only one vault is allowed |
-| `scope`, `scope_id` TEXT | Same nullable convention as `memory_metadata` |
-| `museloop_key` TEXT NOT NULL | The canonical museloop key |
-| `vault_relpath` TEXT NOT NULL | POSIX path relative to the vault root |
-| `managed` BOOLEAN NOT NULL | Inside `managed_folder` |
-| `content_sha256`, `frontmatter_sha256` TEXT | Change detection and rebuild determinism |
-| `size_bytes` INTEGER, `mtime_ns` INTEGER | Cheap change gate |
-| `status` TEXT NOT NULL | `indexed`, `quarantined`, `excluded`, `unsupported` |
-| `last_reconciled_at` DATETIME | The run's single captured timestamp |
-| Unique | `(vault_id, scope, scope_id, museloop_key)` and `(vault_id, vault_relpath)` |
+| `note_uid` TEXT PK | 派生摘要，不是 uuid4 |
+| `vault_id` TEXT NOT NULL | 第一版即存在，尽管只允许一个 vault |
+| `scope`、`scope_id` TEXT | 与 `memory_metadata` 相同的可空约定 |
+| `museloop_key` TEXT NOT NULL | 规范的 museloop key |
+| `vault_relpath` TEXT NOT NULL | 相对于 vault 根的 POSIX 路径 |
+| `managed` BOOLEAN NOT NULL | 是否在 `managed_folder` 内 |
+| `content_sha256`、`frontmatter_sha256` TEXT | 变更检测与重建确定性 |
+| `size_bytes` INTEGER、`mtime_ns` INTEGER | 便宜的变更判据 |
+| `status` TEXT NOT NULL | `indexed`、`quarantined`、`excluded`、`unsupported` |
+| `last_reconciled_at` DATETIME | 该轮次唯一捕获的时间戳 |
+| 唯一约束 | `(vault_id, scope, scope_id, museloop_key)` 与 `(vault_id, vault_relpath)` |
 
-**`vault_exclusion`** — one durable user-forget tombstone per
-`(vault_id, scope, scope_id, museloop_key)`. `last_known_relpath` and `content_sha256`
-are diagnostic only. Reconcile applies this identity-keyed authority after resolving
-the live scan, so rebuilds, malformed frontmatter, quarantine, and path reuse cannot
-erase or misapply a forgotten authored identity. Existing `vault_note.status =
-'excluded'` rows are backfilled idempotently.
+**`vault_exclusion`** —— 每个 `(vault_id, scope, scope_id, museloop_key)` 一条持久化的用户遗忘墓碑。`last_known_relpath` 与 `content_sha256` 仅作诊断。对账在解析完实时扫描之后应用这个以身份为键的权威，因此重建、畸形 frontmatter、隔离与路径复用都无法抹掉或误用一个被遗忘的作者身份。既有的 `vault_note.status = 'excluded'` 行会被幂等回填。
 
-**`vault_finding`** — `id`, `vault_id`, `vault_relpath`, `code`, `severity`
-(`info`/`warn`/`error`), bounded content-free `detail`, `reconcile_run_id`,
-`created_at`.
+**`vault_finding`** —— `id`、`vault_id`、`vault_relpath`、`code`、`severity`（`info`/`warn`/`error`）、有界且不含内容的 `detail`、`reconcile_run_id`、`created_at`。
 
-**`vault_note_alias`** — `vault_id`, `former_relpath` (PK with `vault_id`), `museloop_key`,
-`scope`, `scope_id`, `content_sha256`, `created_at`. Modelled on `ProjectAliasModel`.
+**`vault_note_alias`** —— `vault_id`、`former_relpath`（与 `vault_id` 组成主键）、`museloop_key`、`scope`、`scope_id`、`content_sha256`、`created_at`。仿照 `ProjectAliasModel`。
 
-### The source_kind column and the widened unique constraint
+### source_kind 列与加宽的唯一约束
 
-Ruling R2 widens `uq_memory_key_scope` to `(key, scope, scope_id, source_kind)` so a
-native row and a vault row may share a key. Two things this design must get right, the
-second of which the ruling did not state and which would otherwise be a silent
-regression:
+裁定 R2 把 `uq_memory_key_scope` 加宽为 `(key, scope, scope_id, source_kind)`，好让原生行与 vault 行可以共用一个 key。有两件事必须做对，其中第二件裁定里没说，而它否则会是一次静默回归：
 
-1. **`source_kind` is `TEXT NOT NULL DEFAULT 'native'`, not nullable.** SQLite treats
-   `NULL != NULL` inside a UNIQUE index, so a nullable discriminator would make the
-   widened constraint **inert for every native row** — native duplicate keys would
-   become insertable and an invariant that has held since Phase 2 would silently
-   disappear. This is exactly the hazard `RELATIONSHIP_SCOPE_ID_SENTINEL`
-   (`database.py:139`) was introduced to avoid, and `access_count`'s
-   `nullable=False, default=0, server_default="0"` is the precedent for adding such a
-   column without a backfill pass. Revision 1's "NULL or absent means native" was
-   wrong and is corrected here.
-2. **Widening a UNIQUE constraint in SQLite is a table rebuild.** There is no
-   `ALTER ... ADD CONSTRAINT`. The migration creates `memory_metadata_new` with the final
-   schema, `INSERT INTO ... SELECT ..., 'native'`, drops the old table, renames, and
-   recreates the indexes — inside one transaction. This is the most invasive change in
-   the plan, it runs against a table with **no drift guard**, and it is why U2 ships on
-   its own with no other content.
-3. **`ck_related_keys_length` is OMITTED from the rebuilt table** (ruling R12).
-   `database.py`'s own comment states that CHECK applies to **fresh** databases only and
-   that existing databases rely on the parse-side cap in `_parse_related_keys`. Omitting
-   it therefore makes the rebuilt table behave identically to the one it replaces, so U2
-   changes uniqueness and nothing else — which is what a constraint-widening migration
-   should do. Two alternatives were rejected: truncating over-long values via `substr`
-   (silently destroying data during a uniqueness migration is the one thing it must never
-   do) and pre-scanning then refusing (still blocks startup).
-4. **The idempotence gate is a column-list comparison, not a name check** (N5). A named
-   table-level `UNIQUE` in SQLite yields an index called `sqlite_autoindex_<table>_1` with
-   `origin='u'`, and **the constraint name `uq_memory_key_scope` is discarded** — it does
-   not survive into `PRAGMA index_list`. A name-based gate can therefore never match, and
-   the migration would rebuild a shared table on **every** `init_db()`, forever. The gate
-   must instead enumerate `PRAGMA index_list(memory_metadata)`, keep the rows with
-   `origin='u'`, and compare each one's `PRAGMA index_info` column list against
-   `('key', 'scope', 'scope_id', 'source_kind')`. Present and matching means already
-   migrated.
-5. **Index-recreation ordering must be stated** (N6). The three secondary indexes are
-   `idx_memory_scope`, `idx_memory_updated` and `idx_memory_type`, created at
-   `database.py:386`, `:389` and `:392` by the **separate** idempotent
-   `_migrate_memory_indexes()` using `CREATE INDEX IF NOT EXISTS`. Whether the rebuild
-   must recreate them depends on its position inside `init_db()`: if the rebuild runs
-   **before** `_migrate_memory_indexes()`, that function recreates them and the rebuild
-   need not; if it runs **after**, the rebuild must recreate all three itself or they are
-   silently lost until the next process start. U2 must pin the order explicitly and assert
-   the three indexes exist after the migration, on both a fresh and a pre-existing
-   database.
+1. **`source_kind` 是 `TEXT NOT NULL DEFAULT 'native'`，不是可空。** SQLite 在 UNIQUE 索引内把 `NULL != NULL` 视为成立，所以可空的判别列会让加宽后的约束**对每一条原生行都失效** —— 原生重复 key 变得可插入，一条自 Phase 2 起就成立的不变量会静默消失。这正是 `RELATIONSHIP_SCOPE_ID_SENTINEL`（`database.py:139`）被引入所要避免的危险，而 `access_count` 的 `nullable=False, default=0, server_default="0"` 就是「新增此类列而不做回填」的先例。第 1 版的「NULL 或缺失即表示原生」是错的，此处更正。
+2. **在 SQLite 中加宽 UNIQUE 约束就是表重建。** 没有 `ALTER ... ADD CONSTRAINT`。迁移在一个事务内创建带最终 schema 的 `memory_metadata_new`、`INSERT INTO ... SELECT ..., 'native'`、删除旧表、改名、重建索引。这是整个计划里侵入性最强的变更，它作用在一张**没有漂移防线**的表上，也正是 U2 单独交付、不夹带其他内容的原因。
+3. **`ck_related_keys_length` 在重建后的表中被省略**（裁定 R12）。`database.py` 自己的注释写明 CHECK 只对**新建**数据库生效，既有数据库依赖 `_parse_related_keys` 的解析侧上限。因此省略它使重建后的表行为与被替换的表完全一致，U2 只改唯一性，别的一概不动 —— 这正是约束加宽迁移该做的事。两个备选被否决：用 `substr` 截断超长值（在一次唯一性迁移中静默摧毁数据，是它唯一绝不能做的事），以及预扫描后拒绝（仍然阻塞启动）。
+4. **幂等判据是列清单比对，不是名字检查**（N5）。SQLite 中具名的表级 `UNIQUE` 会产生一个 `origin='u'` 的 `sqlite_autoindex_<table>_1` 索引，**约束名 `uq_memory_key_scope` 被丢弃** —— 它不会进入 `PRAGMA index_list`。因此基于名字的判据永远匹配不上，迁移会**永远**在每次 `init_db()` 时重建一张共享表。判据必须改为枚举 `PRAGMA index_list(memory_metadata)`，保留 `origin='u'` 的行，并把每行的 `PRAGMA index_info` 列清单与 `('key', 'scope', 'scope_id', 'source_kind')` 比对。存在且匹配即表示已迁移。
+5. **索引重建的顺序必须写明**（N6）。三个二级索引是 `idx_memory_scope`、`idx_memory_updated`、`idx_memory_type`，由**单独的**幂等 `_migrate_memory_indexes()` 在 `database.py:386`、`:389`、`:392` 用 `CREATE INDEX IF NOT EXISTS` 创建。重建是否必须自己重建它们，取决于它在 `init_db()` 中的位置：若重建在 `_migrate_memory_indexes()` **之前**运行，该函数会重建它们，重建本身无需重建；若在**之后**，重建必须自己重建全部三个，否则它们会静默丢失直到下次进程启动。U2 必须显式钉住顺序，并断言迁移后三个索引在全新库与既有库上都存在。
 
-**Every query that filters `memory_metadata` on key plus scope must gain the
-`source_kind` predicate**, or `.first()` will match an arbitrary one of two rows.
-Enumerated by path and line so none is missed:
+**每一条按 key 加 scope 过滤 `memory_metadata` 的查询都必须补上 `source_kind` 谓词**，否则 `.first()` 会命中两行中的任意一行。按路径与行号枚举，一个都不漏：
 
-| Site | What it does |
+| 位点 | 它在做什么 |
 | --- | --- |
-| `memory_service.py:341` (`_upsert_metadata`) | Existence probe before insert-or-update |
-| `memory_service.py:395` (`_delete_metadata`) | Row delete |
-| `memory_service.py:1271` (`compact`) | Scope filter. **Not 1275** — that line is only the optional `key ==` clause, so a revision-2 mis-citation would have left the real predicate unpatched |
-| `memory_service.py:1480` (`_related_keys_lookup`) | `key.in_(...)` related lookup |
-| `memory_service.py:2089` (`_enrich_access_counts`) | `key.in_(...)` usage enrichment |
-| `memory_service.py:2126` (`_increment_access_count`) | Per-key access bump |
-| `memory_reconciliation.py:948` (`_repair_metadata`) | Native repair upsert |
-| `memory_relationship_service.py:286` (`_assert_endpoint_exists`) | Endpoint existence check |
-| `memory_relationship_service.py:805` (`_source_updated_map`) | `key.in_(...)` staleness basis |
-| `wiki_healer.py:270` | Heal read |
-| `wiki_healer.py:317` | Heal read |
-| `wiki_healer.py:453` | `key == k` heal read |
-| `wiki_healer.py:681` | Heal read |
-| `memory_service.py:1388` (`_candidate_keys_for_topic`) | **N3.** Scope plus scope_id, no `source_kind`, `.limit(200)`. Feeds `find_related` and the LLM compiler's candidate set, so a **native** memory's compile can receive **vault** keys as related candidates and write a vault key into a native row's `related_keys` — and the reverse. That contamination then flows into `_expand_related`'s legacy fallback at `:1691-1693` |
-| `promotion_service.py:136` (`plan`) | **N1 [HIGH].** Filters only on `scope=='agent'`, `scope_id`, `memory_type.in_(PROMOTABLE_TYPES)` and `access_count >= min`. Takes `file_path` straight off the row; `_lesson_text` then does `wiki_path.read_text()` with **no confinement**; the section parser is `if line.startswith("## ")`, so **any** h2 matches and an ordinary Obsidian note parses cleanly instead of failing safe on the absent `## <ISO8601Z>` heading. Destination is `apply_deltas` into a profile's learned-patterns section — a **persistent system prompt on disk** |
-| `memory_reconciliation.py:608` (`_load_rows`) | `db.query(MemoryMetadataModel).all()` — **no filter at all**, feeding `museloop memory repair` |
-| `wiki_lint.py:1002-1004` | Metadata row load for every detector |
+| `memory_service.py:341`（`_upsert_metadata`） | 插入或更新之前的存在性探测 |
+| `memory_service.py:395`（`_delete_metadata`） | 行删除 |
+| `memory_service.py:1271`（`compact`） | scope 过滤。**不是 1275** —— 那行只是可选的 `key ==` 子句，所以第 2 版的一次误引会让真正的谓词漏改 |
+| `memory_service.py:1480`（`_related_keys_lookup`） | `key.in_(...)` 的相关查询 |
+| `memory_service.py:2089`（`_enrich_access_counts`） | `key.in_(...)` 的使用量增益 |
+| `memory_service.py:2126`（`_increment_access_count`） | 逐 key 访问计数递增 |
+| `memory_reconciliation.py:948`（`_repair_metadata`） | 原生修复 upsert |
+| `memory_relationship_service.py:286`（`_assert_endpoint_exists`） | 端点存在性检查 |
+| `memory_relationship_service.py:805`（`_source_updated_map`） | `key.in_(...)` 陈旧度基准 |
+| `wiki_healer.py:270` | heal 读取 |
+| `wiki_healer.py:317` | heal 读取 |
+| `wiki_healer.py:453` | `key == k` heal 读取 |
+| `wiki_healer.py:681` | heal 读取 |
+| `memory_service.py:1388`（`_candidate_keys_for_topic`） | **N3。** 只有 scope 与 scope_id，没有 `source_kind`，`.limit(200)`。供 `find_related` 与 LLM 编译器的候选集使用，于是一条**原生**记忆的编译可以把 **vault** key 当作相关候选并写进原生行的 `related_keys` —— 反之亦然。这种污染随后流向 `_expand_related` 在 `:1691-1693` 的遗留回退路径 |
+| `promotion_service.py:136`（`plan`） | **N1 [高]。** 只按 `scope=='agent'`、`scope_id`、`memory_type.in_(PROMOTABLE_TYPES)` 与 `access_count >= min` 过滤。直接从行里拿 `file_path`；`_lesson_text` 随后执行 `wiki_path.read_text()`，**完全没有收敛**；分节解析器是 `if line.startswith("## ")`，所以**任意** h2 都能匹配，一条普通 Obsidian 笔记会干净地解析成功，而不是在缺失 `## <ISO8601Z>` 标题时安全失败。目的地是 `apply_deltas` 写进某个 profile 的 learned-patterns 节 —— 一个**磁盘上的持久 system prompt** |
+| `memory_reconciliation.py:608`（`_load_rows`） | `db.query(MemoryMetadataModel).all()` —— **完全没有过滤**，供 `museloop memory repair` 使用 |
+| `wiki_lint.py:1002-1004` | 供每个检测器使用的元数据行加载 |
 
-**Sixteen sites, seventeen counting `wiki_lint`.** Revision 2 said thirteen and
-mis-cited one line; since U2's spec requires the list to be worked through mechanically, a
-wrong line number is a missed predicate.
+**十六个位点，算上 `wiki_lint` 是十七个。** 第 2 版说十三个，还误引了一行；由于 U2 的规格要求机械地逐一走过这份清单，一个错误的行号就是一个漏掉的谓词。
 
-Where the correct behavior is "this native-only code must not see vault rows at all" —
-`memory_reconciliation` (both sites), all four `wiki_healer` sites, `wiki_lint`'s row load
-and `promotion_service` — the predicate is `source_kind = 'native'`. **R15 assigns all
-seventeen predicates to U2**, including those overlapping the later U5 maintenance work.
-Where the caller is binding-aware, the predicate is the binding's kind.
-`_candidate_keys_for_topic` is the one site that is neither: it must filter to the **same**
-backend as the topic it is computing candidates for, because its purpose is intra-corpus
-relatedness.
+凡正确行为是「这段原生专属代码根本不该看见 vault 行」的地方 —— `memory_reconciliation`（两处）、`wiki_healer` 的全部四处、`wiki_lint` 的行加载，以及 `promotion_service` —— 谓词是 `source_kind = 'native'`。**R15 把十七个谓词全部划给 U2**，包括那些与后续 U5 维护工作重叠的。凡调用方是绑定感知的地方，谓词是绑定的 kind。`_candidate_keys_for_topic` 是唯一两者都不是的位点：它必须过滤到与它正在计算候选的主题**同一个**后端，因为它的用途是语料内相关性。
 
-**`promotion_service` is native-only by intent** — a learned lesson is museloop-authored, not
-user-authored — so `source_kind = 'native'` is the correct fix rather than a temporary
-guard. If vault-backed agent lessons are ever wanted, they must arrive through
-`resolve_candidates(require_injectable=True)` like every other vault read, and that is a
-deliberate future decision rather than something a missing predicate grants by accident.
+**`promotion_service` 在意图上就是原生专属** —— 学到的教训是 museloop 写的，不是用户写的 —— 所以 `source_kind = 'native'` 是正确修复而非临时守卫。若将来确实需要由 vault 支撑的 agent 教训，它们必须像其他所有 vault 读取那样，经 `resolve_candidates(require_injectable=True)` 到达，而那是一次刻意的未来决定，不是一条缺失的谓词顺手赋予的。
 
-**`memory_metadata` mirrors to update:** the model, a new migration function, and
-`docs/memory.md`. Verified there is no `_REQUIRED_*_COLUMNS` equality guard on this
-table, so nothing else fails loudly if a mirror is missed — which is why the list above
-is exhaustive rather than indicative.
+**要同步的 `memory_metadata` 镜像：** 模型、一个新的迁移函数，以及 `docs/memory.md`。已核实该表没有 `_REQUIRED_*_COLUMNS` 相等性守卫，所以漏掉一个镜像不会有任何东西大声失败 —— 这正是上面那份清单必须是穷尽的而非示意性的原因。
 
-`memory_relationships` gains no column and one **origin value** `vault` — added to
-`VALID_ORIGINS` (`memory_relationship_service.py:55`), the enumerating comment
-(`database.py:169`) and `docs/memory.md:301`, and **not** to
-`_backfill_legacy_related_keys`, whose source text is hashed by a drift guard at
-`test/clients/test_memory_relationships_migration.py:119`. No new `EdgeType`, so
-`museloop_mcp_apps/src/graph/types.ts` is untouched.
+`memory_relationships` 不加列，只增加一个**来源值** `vault` —— 加到 `VALID_ORIGINS`（`memory_relationship_service.py:55`）、枚举注释（`database.py:169`）与 `docs/memory.md:301`，而**不**加到 `_backfill_legacy_related_keys`，因为它的源文本被 `test/clients/test_memory_relationships_migration.py:119` 的漂移防线哈希。不新增 `EdgeType`，所以 `museloop_mcp_apps/src/graph/types.ts` 不动。
 
-## The candidate chokepoint
+## 候选收敛点
 
-Revision 1 spread vault reads across the primary recall arm, the BM25 readback, the
-related-expansion helper and the graph provider. Three separate gate-bypass findings
-(F1, F8, F12) were all instances of one structural problem: several paths turned a key
-into vault bytes, and only one had the gate.
+第 1 版把 vault 读取散布在主召回分支、BM25 回读、相关扩展辅助函数与图提供者里。三条独立的绕过闸口发现（F1、F8、F12）都是同一个结构问题的实例：有多条路径把 key 变成 vault 字节，而只有一条带了闸口。
 
-Revision 2 collapses them into one function in `reader.py`:
+第 2 版把它们收拢成 `reader.py` 里的一个函数：
 
 ```
 resolve_candidates(
@@ -630,506 +392,228 @@ resolve_candidates(
 ) -> list[VaultCandidate]
 ```
 
-Rules:
+规则：
 
-1. The query is always `memory_metadata` joined to `vault_note`, filtered on
-   `source_kind = 'vault'`, the binding's `(scope, scope_id)`, and
-   `vault_note.status = 'indexed'`. Quarantined, excluded and unsupported notes can
-   never be candidates, by construction.
-2. `require_injectable` is **derived from the caller's context, never optional**: it is
-   `True` for the deterministic injection builder, `True` for a recall whose terminal
-   context resolves to the injection curator, and `False` for an ordinary recall. It
-   has no default, so a call site cannot omit it.
-3. `load_candidate(candidate)` re-asserts `real_path.startswith(root + os.sep)` inline,
-   opens the file, and returns a built `Memory` — never a path.
-4. **The invariant is enforced statically, not by a list.** Revision 2 enumerated five
-   consumers — `_metadata_recall`'s vault arm, `_bm25_search`'s vault arm,
-   `_bm25_relevance`'s vault corpus, related-memory expansion in recall and injection, and
-   the graph provider's node set. That enumeration was the weak part of the claim: it is
-   only as good as the sweep behind it, and the revision-2 review found a sixth and
-   seventh read path (`promotion_service`, `_candidate_keys_for_topic`) the sweep had
-   missed. The list is therefore retained as **non-normative orientation only** — the
-   consumers that exist today — and enforcement moves to a static assertion:
+1. 查询永远是 `memory_metadata` 与 `vault_note` 的连接，按 `source_kind = 'vault'`、绑定的 `(scope, scope_id)`，以及 `vault_note.status = 'indexed'` 过滤。被隔离、被排除与不支持的笔记按构造就不可能成为候选。
+2. `require_injectable` 是**从调用方上下文推导出来的，永不可选**：对确定性注入构造器为 `True`，对终止上下文解析到注入 curator 的召回为 `True`，对普通召回为 `False`。它没有默认值，所以调用点无法省略它。
+3. `load_candidate(candidate)` 内联重断言 `real_path.startswith(root + os.sep)`，打开文件，返回一个构造好的 `Memory` —— 绝不返回路径。
+4. **不变量靠静态断言强制，而不是靠一份清单。** 第 2 版枚举了五个消费者 —— `_metadata_recall` 的 vault 分支、`_bm25_search` 的 vault 分支、`_bm25_relevance` 的 vault 语料、召回与注入中的相关记忆扩展，以及图提供者的节点集。那个枚举是这项主张里最薄弱的部分：它的可靠性只等于其背后那次扫查，而第 2 版评审找到了扫查漏掉的第六、第七条读取路径（`promotion_service`、`_candidate_keys_for_topic`）。因此清单被保留为**仅供参照的非规范性材料** —— 今天存在的那些消费者 —— 而强制机制移到一条静态断言上：
 
-   > No module outside `reader.py` may call `open` or `read_text` on a value originating
-   > from `memory_metadata.file_path`.
+   > 除 `reader.py` 之外，任何模块都不得对来自 `memory_metadata.file_path` 的值调用 `open` 或 `read_text`。
 
-   It sits beside the existing no-`rglob`/`glob`/`iterdir`/`walk`/`scandir` invariant in
-   `test_no_enumeration_outside_scan.py`. This is the form in which "provable rather than
-   asserted" is actually provable: a new read path added by a future author fails the
-   assertion instead of quietly joining an out-of-date list.
+   它与 `test_no_enumeration_outside_scan.py` 中既有的「无 `rglob`/`glob`/`iterdir`/`walk`/`scandir`」不变量并列。这才是「可证明而非断言」真正可证明的形态：未来的作者新增一条读取路径会撞上这条断言，而不是悄悄加入一份过时的清单。
 
-This is what makes the ADR-005 gate total rather than asserted, and it is why F8 is gated
-rather than declared out of scope. N1 and N3 are the evidence that the static form was
-necessary: both are pre-existing read paths, and neither would have been caught by
-re-reading the enumeration.
+这使 ADR-005 的闸口是全量的而非断言的，也正是 F8 被加上闸口而非被宣布不在范围的原因。N1 与 N3 是「静态形态是必要的」这一点的证据：两者都是既有的读取路径，重读那份枚举一个都抓不到。
 
-## Read path
+## 读取路径
 
-Native-bound scopes are byte-identical to today. For a vault-bound scope:
+原生绑定的 scope 与今天字节相同。对 vault 绑定的 scope：
 
-1. `recall()` resolves `ScopeBinding` once per scope in play.
-2. **Candidates come from SQLite through the chokepoint**, never the filesystem.
-3. **Each candidate is re-confined at its sink.** `reader.load_candidate` computes
-   `os.path.realpath` and applies the single positive
-   `startswith(vault_root_real + os.sep)` guard immediately before `open()` — the
-   `_metadata_recall:2218` shape, not `safe_join_under_base`. A row that fails is
-   skipped, a `warn` finding is recorded, and recall continues. `safe_join_under_base`
-   is **wrong for the read path**: `_SAFE_PATH_COMPONENT_RE` is `\A[A-Za-z0-9._-]+\Z`,
-   which rejects a folder named `museloop Design`, a note named `Don't Panic.md`, and
-   anything non-ASCII, so using it would fail at config load on any real vault. It
-   remains correct for the write path, where every segment is a config-validated
-   `managed_folder` component or a `[a-z0-9-]` key.
-4. **The vault `Memory` builder replaces `_parse_wiki_file` on the vault arms.** This is
-   C-4. Mapping:
+1. `recall()` 对涉及的每个 scope 解析一次 `ScopeBinding`。
+2. **候选来自 SQLite、经收敛点取得**，绝不来自文件系统。
+3. **每个候选在其 sink 处再收敛一次。** `reader.load_candidate` 计算 `os.path.realpath`，并在 `open()` 之前立即施加单个正向的 `startswith(vault_root_real + os.sep)` 守卫 —— 这是 `_metadata_recall:2218` 的形态，不是 `safe_join_under_base`。失败的行走跳过、记录一条 `warn` 发现，召回继续。`safe_join_under_base` 对读取路径是**错的**：`_SAFE_PATH_COMPONENT_RE` 是 `\A[A-Za-z0-9._-]+\Z`，它会拒绝名为 `museloop Design` 的目录、名为 `Don't Panic.md` 的笔记，以及任何非 ASCII 内容，所以用它会在任何真实 vault 上于配置加载阶段就失败。它在写入路径上仍然正确，因为那里每一段要么是配置校验过的 `managed_folder` 组件，要么是 `[a-z0-9-]` 的 key。
+4. **vault `Memory` 构造器取代 `_parse_wiki_file` 在 vault 分支上的角色。** 这就是 C-4。映射关系：
 
-   | `Memory` field | Vault source |
+   | `Memory` 字段 | vault 来源 |
    | --- | --- |
-   | `id` | The derived `note_uid` digest |
+   | `id` | 派生的 `note_uid` 摘要 |
    | `key` | `museloop_key` |
-   | `memory_type` | `museloop.type` if present, else `reference` |
-   | `scope`, `scope_id` | The mapping's, never parsed from the note |
-   | `file_path` | Absolute, internal only, never returned by the API |
-   | `tags` | Frontmatter `tags` through `normalize_memory_tags` |
-   | `created_at` | `museloop.created`, else frontmatter `created`, else the note's mtime — never `now()` |
-   | `updated_at` | The note's mtime |
-   | `content` | Body prose after the frontmatter, leading H1 stripped (the OKF `_strip_leading_h1` precedent), **capped per the body budget below** |
-   | `access_count` | From the metadata row, unchanged |
-   | `source_kind`, `source_path`, `indexed_at`, `index_freshness`, `content_truncated` | New fields |
+   | `memory_type` | 有 `museloop.type` 则用之，否则 `reference` |
+   | `scope`、`scope_id` | 映射的，永不从笔记解析 |
+   | `file_path` | 绝对路径，仅内部使用，绝不由 API 返回 |
+   | `tags` | frontmatter 的 `tags` 经 `normalize_memory_tags` |
+   | `created_at` | `museloop.created`，否则 frontmatter 的 `created`，否则笔记的 mtime —— 永不 `now()` |
+   | `updated_at` | 笔记的 mtime |
+   | `content` | frontmatter 之后的正文，剥掉前导 H1（OKF 的 `_strip_leading_h1` 先例），**按下面的正文预算截顶** |
+   | `access_count` | 来自元数据行，不变 |
+   | `source_kind`、`source_path`、`indexed_at`、`index_freshness`、`content_truncated` | 新字段 |
 
-   No `## <ISO8601Z>` heading is required or expected. The builder is wired into
-   **both** readback sites — `_metadata_recall`'s vault arm and `_bm25_search`'s vault
-   arm — so neither reaches the `if memory:` drop at lines 2237 and 2470 with a `None`.
-5. **Body budget (F15).** `memory.vault.max_recall_body_chars`, default 4096. A longer
-   body is truncated at a character boundary with a trailing marker and
-   `content_truncated=True`. `token_estimate` is populated as `len(content) // 4`,
-   matching `store()`'s convention. Without this, `max_note_bytes` of 262144 times a
-   `limit` of 10 is roughly 2.5 MB returned to an agent; and the injection renderer at
-   line 2863 formats `- [scope] key: content` and `break`s at line 2870 once over cap,
-   so one large note would silently truncate the entire scope's block. The cap is
-   applied in the builder so the renderer never sees an oversized line and the native
-   `break` semantics stay unchanged.
-6. **Freshness is compared, not assumed.** The note's `(size_bytes, mtime_ns)` is
-   stat-checked; a mismatch stamps `index_freshness = "stale"` and increments a counter
-   surfaced by `status`. No implicit reconcile — release one has no watcher.
-7. **Related-memory expansion is gated, not dropped (F8).** `_load_related_memory`
-   (line 1492) is native-only: it composes a native path through `get_wiki_path` and
-   re-confines against the native scope directory at line 1528, so for a vault scope it
-   always returns `None` — silently, and in contradiction to the issue's Query Behavior
-   item 2, which lists related-memory expansion as part of the retained contract. The
-   fix routes vault related-expansion through `resolve_candidates(keys=[...])`. Because
-   the chokepoint applies the same `status='indexed'` and `require_injectable`
-   predicates as the primary path, the injection-side fan-out at line 2854 — which
-   loads by key and would otherwise bypass the gate entirely — is closed by the same
-   change rather than by a second patch.
-8. **`_apply_sort_and_increment` does change (F6).** Revision 1 claimed it did not
-   while also parameterizing `_bm25_relevance`'s corpus discovery. Both cannot be true:
-   `_apply_sort_and_increment` (line 1952) is `_bm25_relevance`'s **only** caller, at
-   line 1997. It therefore gains a trailing keyword parameter carrying the resolved
-   sources, defaulted so the four call sites at lines 1879, 1900, 1915 and 1941 remain
-   valid unchanged, and forwards it. The **ranking mathematics** in `memory_scoring` is
-   untouched; that is the narrower and accurate claim.
-9. **The BM25 vault arm reads each file once (T2-minor).** The native arm reads twice —
-   a `memory_type` header peek at line 2422 and the body at line 2444. The vault arm
-   takes `memory_type` from the metadata row, so one read per candidate.
-10. **IDF correctness is preserved.** The vault corpus provider yields the whole indexed
-    scope, not just the matches, because a candidate-only corpus collapses IDF when
-    every candidate contains the query term — the property `_bm25_relevance`'s
-    docstring already calls out.
-11. `Memory`, `MemorySummary`, `MemoryDetail` and the MCP `memory_recall` mapping gain
-    `source_kind`, `source_path`, `indexed_at`, `index_freshness` and
-    `content_truncated`. `file_path` stays excluded from the API summary, so the
-    vault-relative path is what leaves the process.
+   不要求也不期待有任何 `## <ISO8601Z>` 标题。构造器接入**两处**回读点 —— `_metadata_recall` 的 vault 分支与 `_bm25_search` 的 vault 分支 —— 所以任何一处都不会带着 `None` 撞上第 2237 与 2470 行的 `if memory:` 丢弃。
+5. **正文预算（F15）。** `memory.vault.max_recall_body_chars`，默认 4096。更长的正文在字符边界处截断并带尾标记，`content_truncated=True`。`token_estimate` 按 `len(content) // 4` 填充，与 `store()` 的约定一致。没有这一条，`max_note_bytes` 的 262144 乘以 `limit` 10 就是大约 2.5 MB 返回给 agent；而第 2863 行的注入渲染器格式化 `- [scope] key: content`，在第 2870 行一旦超上限就 `break`，于是一条大笔记会静默截断整个 scope 的块。上限施加在构造器里，渲染器因此永远看不到超长行，原生 `break` 语义保持不变。
+6. **新鲜度是比较出来的，不是假定的。** 笔记的 `(size_bytes, mtime_ns)` 会被 stat 检查；不匹配就打上 `index_freshness = "stale"` 并递增一个由 `status` 呈现的计数器。没有隐式对账 —— 第一版没有 watcher。
+7. **相关记忆扩展是加上闸口，而非丢弃（F8）。** `_load_related_memory`（第 1492 行）是原生专属的：它通过 `get_wiki_path` 拼原生路径，并在第 1528 行对原生 scope 目录再收敛一次，所以对 vault scope 它永远返回 `None` —— 静默地，且与 issue 的 Query Behavior 第 2 条相矛盾，后者把相关记忆扩展列为保留契约的一部分。修复方案是把 vault 的相关扩展路由到 `resolve_candidates(keys=[...])`。由于收敛点施加与主路径相同的 `status='indexed'` 与 `require_injectable` 谓词，第 2854 行注入侧的分发 —— 它按 key 加载，否则会完全绕过闸口 —— 被同一处改动关掉，而不需要第二处补丁。
+8. **`_apply_sort_and_increment` 确实会变（F6）。** 第 1 版声称它不变，同时又把 `_bm25_relevance` 的语料发现参数化了。这两者不可能同时为真：`_apply_sort_and_increment`（第 1952 行）是 `_bm25_relevance` 的**唯一**调用方，在第 1997 行。因此它新增一个尾部关键字参数承载已解析的源，带默认值以让第 1879、1900、1915、1941 行的四个调用点无需改动即保持有效，并把它转发下去。`memory_scoring` 里的**排序数学**不动；这才是更窄也更准确的说法。
+9. **BM25 的 vault 分支对每个文件只读一次（T2-minor）。** 原生分支读两次 —— 第 2422 行偷看 `memory_type` 头，第 2444 行读正文。vault 分支从元数据行取 `memory_type`，所以每个候选只读一次。
+10. **IDF 正确性得到保持。** vault 语料提供者给出整个被索引的 scope，而不只是命中项，因为当每个候选都含查询词时，只给候选的语料会把 IDF 压塌 —— 这正是 `_bm25_relevance` 的 docstring 已经点出的性质。
+11. `Memory`、`MemorySummary`、`MemoryDetail` 与 MCP 的 `memory_recall` 映射新增 `source_kind`、`source_path`、`indexed_at`、`index_freshness` 与 `content_truncated`。`file_path` 仍被排除在 API 摘要之外，所以离开进程的是 vault 相对路径。
 
-**Honest statement of what stays byte-identical (F7).** Revision 1 said
-`_get_search_dirs` was "superseded", which is not what should happen.
-`_get_search_dirs` is **retained unchanged**; a new `_resolve_sources()` is added
-beside it and returns native container directories (by calling `_get_search_dirs`) plus
-vault candidate providers. Every new parameter on an existing method is a **trailing
-keyword argument with a native-preserving default**, and a call that does not use it
-keeps its current form rather than passing an explicit `None`. That is what keeps the
-existing recall tests passing unmodified, which is stronger evidence than an edited
-assertion. Before changing any injection-adjacent signature, grep for code that
-**replaces** the function rather than calling it: there is a module-level monkeypatch
-precedent in this test suite that assigns a two-parameter lambda over
-`terminal_service.inject_memory_context`.
+**诚实说明什么保持字节相同（F7）。** 第 1 版说 `_get_search_dirs` 被「取代」，那不是应该发生的事。`_get_search_dirs` **原样保留**；在它旁边新增 `_resolve_sources()`，返回原生容器目录（通过调用 `_get_search_dirs`）加上 vault 候选提供者。既有方法上每个新参数都是**带原生保持默认值的尾部关键字参数**，不使用它的调用保持现有形态，而不是显式传 `None`。这才是让既有召回测试无需改动即通过的原因，那比改过断言更有说服力。在改动任何靠近注入的签名之前，先 grep 有没有代码**替换**该函数而不是调用它：这套测试里有一个模块级 monkeypatch 先例，把双参数 lambda 赋给 `terminal_service.inject_memory_context`。
 
-## Write path
+## 写入路径
 
-`memory_store` for a vault-bound scope:
+对 vault 绑定的 scope，`memory_store`：
 
-1. Resolve `ScopeBinding`. If the mapping is not `writable`, **fail** naming the
-   mapping — never fall back to the native wiki, which would be the two-replicas
-   outcome the issue forbids.
-2. Run the existing checks unchanged and in order: enabled, scope and type validation,
-   `scope_write_allowed(caller_scope, scope)`, scope-id resolution, `_sanitize_key`.
-3. Run the secret gate. `mappings[].secret_gate` defaults to `reject`. The log carries
-   the pattern **name** only.
-4. Compose the target as
-   `safe_join_under_base(vault_root, *managed_folder_segments, f"{key}.md")`. This is
-   the one place `safe_join_under_base` is correct: `managed_folder` segments are
-   config-validated against its charset and the key is already `[a-z0-9-]`.
-5. Take the lock and publish through `locked_atomic_rewrite`, whose lock file lives in a
-   museloop-owned location — no `.lock` or `.tmp` debris in the user's vault for Obsidian to
-   display and cloud sync to replicate.
-6. **Frontmatter merge, not overwrite.** Every top-level key other than `museloop` is
-   re-emitted from the original frontmatter **text region** verbatim rather than
-   round-tripped through YAML, so comments, key order and plugin inline fields survive.
-   Body content is appended in the same `## <ISO8601Z>` section form `store()` already
-   uses, preserving the append-only ordering rule and `_occurred_at_would_clamp`.
-7. **Conflicts fail visibly.** The note's `content_sha256` is compared under the lock
-   against the `vault_note` row. A mismatch is refused with a distinct error naming the
-   path and `museloop memory vault reconcile`. Never resolved by overwriting.
-8. Refresh derived state for that one note in the same call — `vault_note`,
-   `memory_metadata`, and a `replace_set` of its `origin="vault"` edges. A refresh
-   failure after the durable write raises the existing `MemoryPartialWriteError` shape
-   so `museloop memory repair` and the MCP `partial_write` response keep working.
-9. Emit `memory_stored`; vault specifics ride as content-free fields.
+1. 解析 `ScopeBinding`。若映射不是 `writable`，**失败**并具名该映射 —— 绝不回退到原生 wiki，那正是 issue 禁止的双副本结果。
+2. 原样、按序执行既有检查：启用、scope 与类型校验、`scope_write_allowed(caller_scope, scope)`、scope-id 解析、`_sanitize_key`。
+3. 运行 secret 闸口。`mappings[].secret_gate` 默认 `reject`。日志只带模式**名**。
+4. 把目标拼成 `safe_join_under_base(vault_root, *managed_folder_segments, f"{key}.md")`。这是 `safe_join_under_base` 唯一正确的地方：`managed_folder` 的各段按它的字符集做过配置校验，而 key 已经是 `[a-z0-9-]`。
+5. 加锁并通过 `locked_atomic_rewrite` 发布，其锁文件位于 museloop 自己的位置 —— 用户 vault 里不会留下 `.lock` 或 `.tmp` 残渣让 Obsidian 显示、让云同步复制。
+6. **frontmatter 合并，而非覆盖。** 除 `museloop` 之外的每个顶层键都从原 frontmatter 的**文本区域**逐字重新发射，而不是经 YAML 往返，从而保住注释、键顺序与插件内联字段。正文内容按 `store()` 已在用的 `## <ISO8601Z>` 分节形式追加，保持只追加的顺序规则与 `_occurred_at_would_clamp`。
+7. **冲突可见地失败。** 笔记的 `content_sha256` 在锁内与 `vault_note` 行比对。不匹配则拒绝，并给出具名路径与 `museloop memory vault reconcile` 的独立错误。永不靠覆盖解决。
+8. 同一次调用里刷新那一条笔记的派生状态 —— `vault_note`、`memory_metadata`，以及其 `origin="vault"` 边的 `replace_set`。持久写入之后的刷新失败抛出既有的 `MemoryPartialWriteError` 形态，这样 `museloop memory repair` 与 MCP 的 `partial_write` 响应继续可用。
+9. 发射 `memory_stored`；vault 特有的信息以不含内容的字段承载。
 
-### forget() de-indexes, and says so
+### forget() 只去索引，并且如实说明
 
-Settled by ruling R3. `forget()` on a vault-bound scope **does not delete a vault
-file**. It records the identity in `vault_exclusion`, drops the `memory_metadata`
-row, reflects that authority as `vault_note.status = 'excluded'`, purges the note's
-`origin="vault"` edges, and reports the path the human may delete in Obsidian. The
-separate identity-keyed row is the durable intent; `vault_note.status` remains
-rebuildable projection state. A path is diagnostic, never authority: a new key at
-the same path does not inherit the tombstone, and the forgotten key remains excluded
-if it later appears at another path.
+由裁定 R3 定案。对 vault 绑定的 scope，`forget()` **不删除 vault 文件**。它把身份记入 `vault_exclusion`，删除 `memory_metadata` 行，把该权威反映为 `vault_note.status = 'excluded'`，清除该笔记的 `origin="vault"` 边，并报告人类可在 Obsidian 中删除的路径。那条独立的、以身份为键的行才是持久意图；`vault_note.status` 仍是可重建的投影状态。路径只是诊断，从不是权威：同一路径上的新 key 不继承墓碑，而被遗忘的 key 若日后出现在另一路径上仍保持被排除。
 
-Revision 1 claimed `forget()` "keeps its meaning", which was wrong in a way that
-matters (F11): it returns `bool` (line 2658) across seven call sites, so there was no
-channel to tell the caller what happened, and `mcp_server/server.py:2047-2076` returns
-`{"deleted": true}` under a docstring that says "Deletes the wiki topic file" — the
-agent would be told a file was deleted when it was not.
+第 1 版声称 `forget()`「保持其含义」，这在要紧的地方是错的（F11）：它在七个调用点之间返回 `bool`（第 2658 行），所以没有通道告诉调用方发生了什么，而 `mcp_server/server.py:2047-2076` 在 docstring 写着「Deletes the wiki topic file」的情况下返回 `{"deleted": true}` —— 于是 agent 会被告知一个文件被删了，而它并没有。
 
-The contract therefore changes, minimally:
+因此契约做最小改动：
 
-- `forget()` returns a frozen `ForgetResult` whose `__bool__` returns the previous
-  boolean, so all seven existing call sites — `cli/commands/memory.py:215` and `:256`,
-  `api/main.py:6849` and `:6904`, `mcp_server/server.py:2066`,
-  `cleanup_service.py:195`, `memory_archive/okf.py:366` — keep behaving identically
-  with no edit.
-- It adds `action` (`"deleted"` | `"deindexed"` | `"absent"`), `source_kind`, and
-  `path` (vault-relative for a vault note).
-- MCP `memory_forget` keeps `deleted` for compatibility, adds `action` and `path` as
-  authoritative, and **its docstring stops claiming the file is deleted**.
-- **Both `skills/museloop-memory/SKILL.md` copies** change their Forget section, edited via
-  `python scripts/sync_skills.py` so `test/test_skill_packaging_parity.py`'s
-  `filecmp.cmp` stays green. This file is the agent-facing contract; leaving it saying
-  the topic file is removed would make every agent's mental model wrong.
+- `forget()` 返回冻结的 `ForgetResult`，其 `__bool__` 返回原先的布尔值，所以现有七个调用点 —— `cli/commands/memory.py:215` 与 `:256`、`api/main.py:6849` 与 `:6904`、`mcp_server/server.py:2066`、`cleanup_service.py:195`、`memory_archive/okf.py:366` —— 无需改动即行为一致。
+- 它新增 `action`（`"deleted"` | `"deindexed"` | `"absent"`）、`source_kind`，以及 `path`（对 vault 笔记为 vault 相对路径）。
+- MCP 的 `memory_forget` 保留 `deleted` 以兼容，新增 `action` 与 `path` 作为权威信息，并且**它的 docstring 不再声称文件被删除**。
+- **两份 `skills/museloop-memory/SKILL.md`** 的 Forget 一节都要改，通过 `python scripts/sync_skills.py` 编辑，以保证 `test/test_skill_packaging_parity.py` 的 `filecmp.cmp` 仍是绿的。这份文件是面向 agent 的契约；让它继续写着主题文件被移除，会让每个 agent 的心智模型都是错的。
 
-## Injection path
+## 注入路径
 
-This is the section revision 1 got wrong, in three places. The correction is ruling R1.
+这一节正是第 1 版搞错的地方，共三处。更正即裁定 R1。
 
-**What revision 1 asserted:** that filtering inside `get_memory_context_for_terminal`
-made the injection gate total.
+**第 1 版断言的是：** 在 `get_memory_context_for_terminal` 内部过滤就使注入闸口成为全量。
 
-**What the code does.** `terminal_service.inject_memory_context` (line 118) calls
-`get_curated_memory_context` (line 135) and prepends its result. That function's
-**success** path — when a `memory_manager` curator terminal exists in the session and is
-idle — dispatches the task description to the curator and returns the curator's own
-`<museloop-memory>` block verbatim (line 2972). It reaches
-`get_memory_context_for_terminal` **only on its fallback path** (line 2976). So a gate
-placed in the builder is bypassed on every successful curated injection.
+**代码实际怎么走。** `terminal_service.inject_memory_context`（第 118 行）调用 `get_curated_memory_context`（第 135 行）并前置其结果。该函数的**成功**路径 —— 会话中存在 `memory_manager` curator 终端且空闲时 —— 把任务描述派发给 curator，并逐字返回 curator 自己的 `<museloop-memory>` 块（第 2972 行）。它**只在回退路径**（第 2976 行）才到达 `get_memory_context_for_terminal`。所以放在构造器里的闸口，在每一次成功的编排式注入中都被绕过。
 
-**The fix: gate the curator's recall input.** The curator, when producing an injection
-block, may only recall `inject:true` notes. Whatever it emits is then injectable by
-construction, regardless of how it paraphrases.
+**修复：给 curator 的召回输入加闸。** curator 在产出注入块时，只能召回 `inject:true` 的笔记。于是无论它如何改写，它输出的一切按构造就是可注入的。
 
-Mechanism, reusing existing discriminators:
+机制，复用既有的判别方式：
 
-1. `get_curated_memory_context` already locates the curator with
-   `_find_context_manager_terminal(session_name)`; a curator terminal is identified by
-   its `agent_profile`.
-2. A recall whose resolved terminal context is that curator passes
-   `require_injectable=True` into `resolve_candidates`. Because the flag has no default
-   and the chokepoint is the only way to reach vault bytes, the curator physically
-   cannot recall a non-injectable vault note.
-3. **Fail closed when the curator is unidentifiable.** If the curator terminal cannot be
-   resolved to a profile, the injection path does not dispatch to it and falls back to
-   the deterministic builder, which is gated.
-4. The deterministic builder keeps its own filter, including on the related fan-out at
-   line 2854, now via the chokepoint.
+1. `get_curated_memory_context` 已经用 `_find_context_manager_terminal(session_name)` 定位 curator；curator 终端由其 `agent_profile` 识别。
+2. 解析出的终止上下文是该 curator 的召回，会把 `require_injectable=True` 传进 `resolve_candidates`。由于该标志没有默认值，而收敛点是到达 vault 字节的唯一通路，curator 在物理上无法召回一条不可注入的 vault 笔记。
+3. **curator 无法识别时失败闭合。** 若 curator 终端无法解析到 profile，注入路径就不派发给它，而是回退到确定性的（带闸）构造器。
+4. 确定性构造器保留自己的过滤，包括第 2854 行的相关扩展，现在经收敛点实现。
 
-**Why not post-filter the curator's returned block.** Explicitly rejected: the curator
-is an LLM that paraphrases and synthesises. A key-based or path-based filter over
-generated text cannot catch confidential content restated in the model's own words, so
-it would look like a control while providing none. Gating the input is the only
-placement where the guarantee is structural.
+**为什么不事后过滤 curator 返回的块。** 明确否决：curator 是一个会改写与合成的 LLM。基于 key 或路径对生成文本做过滤，无法抓住用模型自己的话复述的机密内容，所以它看起来是一项控制，实际什么也没有。给输入加闸是唯一能让保证成为结构性的位置。
 
-**Forward risk, not on this base.** A frozen-memory injection arm designed elsewhere
-deliberately bypasses `MemoryService` for determinism. Any such arm must route through
-the same chokepoint with `require_injectable=True`, and must not skip
-`_is_memory_enabled()` — the first line of `get_curated_memory_context`. Recorded here
-so the next author of that arm inherits the constraint.
+**前向风险，不在当前基线上。** 别处设计的「冻结记忆」注入分支为了确定性刻意绕过 `MemoryService`。任何此类分支都必须以 `require_injectable=True` 走同一个收敛点，且不得跳过 `_is_memory_enabled()` —— `get_curated_memory_context` 的第一行。记在这里，好让那条分支的下一位作者继承此约束。
 
-## Reconcile status and rebuild
+## 对账、状态与重建
 
-Three explicit operations. No watcher; the only implicit refresh is the single note a
-store just wrote.
+三个显式操作。没有 watcher；唯一的隐式刷新是存储刚写入的那一条笔记。
 
-**`reconcile`** — dry-run by default, `--apply` to write, mirroring `museloop memory repair`.
+**`reconcile`** —— 默认 dry-run，`--apply` 才写，与 `museloop memory repair` 一致。
 
-1. Capture one `reconcile_run_id` and one `run_started_at`. Every timestamp the run
-   writes is that value or comes from the file.
-2. `scan.py` walks each mapping's folder in sorted relative-path order, applying
-   exclusions, refusing symlinked components and hardlinks, enforcing `max_note_bytes`
-   and `max_notes`, and running the two-stat stability check.
-3. `parser.py` and `identity.py` derive `museloop_key`, `note_uid` and the `museloop:` block.
-   Collisions quarantine **both** notes.
-4. **The secret gate runs here, at index time** (ruling R5). `scan_for_secrets` is applied
-   to the note body. Under the mapping's `secret_gate` setting: `reject` (the default)
-   quarantines the note with a `secret_detected` finding carrying the matched **pattern
-   name only**, never the matched bytes; `warn` indexes the note and records the same
-   finding without quarantining. This reverses my revision-2 recommendation that reads not
-   be gated at all. Index time is the right placement because the gate is a pure function
-   of content: it costs nothing per read, re-runs only when the content hash changes, and
-   stays deterministic under `rebuild`. My original objection — gating reads is invisible
-   data loss — is answered by the finding being reported in `status`, not by leaving the
-   note exposed.
-5. `links.py` resolves wikilinks within the scope only.
-6. Diff against `vault_note`: unchanged, created, updated, renamed, deleted,
-   quarantined, excluded, unstable-skipped.
-7. Apply: upsert `vault_note` and `memory_metadata` (`source_kind='vault'`), insert
-   `vault_finding` rows, `replace_set` the `origin="vault"` edges per source note, and
-   delete rows for notes that disappeared. **U5 also retracts a note's projection whenever
-   it leaves `indexed`**: delete its vault `memory_metadata` row and clear its
-   `origin="vault"` edges; the reverse transition restores both.
-8. Emit `vault_reconcile_completed`, `vault_note_quarantined` and
-   `vault_secret_quarantined`, all of which **must** be added to `NOWAIT_AUDIT_EVENTS` —
-   the whitelist is closed and an unlisted event is dropped silently, which would make a
-   content-free-audit assertion pass vacuously.
-9. Return a frozen report with stable counts, shaped like
-   `memory_reconciliation.RepairReport`, with a `has_unresolved` property.
+1. 捕获一个 `reconcile_run_id` 与一个 `run_started_at`。该轮次写入的每个时间戳都取这个值，或取自文件。
+2. `scan.py` 按相对路径排序遍历每个映射的目录，施加排除、拒绝符号链接组件与硬链接、执行 `max_note_bytes` 与 `max_notes`、运行两次 stat 的稳定性检查。
+3. `parser.py` 与 `identity.py` 推导 `museloop_key`、`note_uid` 与 `museloop:` 块。碰撞使**两条**笔记都被隔离。
+4. **secret 闸口在这里运行，在索引时**（裁定 R5）。`scan_for_secrets` 施加到笔记正文。按映射的 `secret_gate` 设置：`reject`（默认）隔离该笔记并给出 `secret_detected` 发现，只带匹配的**模式名**，永不带匹配到的字节；`warn` 索引该笔记并记录同样的发现而不隔离。这推翻了我第 2 版「读取完全不加闸」的建议。索引时是正确的落点，因为闸口是内容的纯函数：每次读取零成本，只在内容哈希变化时重跑，并且在 `rebuild` 下保持确定性。我原先的反对意见 —— 给读取加闸是隐形的数据丢失 —— 由「发现在 `status` 中被报告」来回答，而不是靠把笔记暴露在外。
+5. `links.py` 只在 scope 内解析 wikilink。
+6. 与 `vault_note` 做差异比对：未变、新建、更新、重命名、删除、被隔离、被排除、不稳定跳过。
+7. 应用：upsert `vault_note` 与 `memory_metadata`（`source_kind='vault'`），插入 `vault_finding` 行，按源笔记 `replace_set` 其 `origin="vault"` 边，并删除已消失笔记的行。**U5 还会在笔记离开 `indexed` 时收回其投影**：删除它的 vault `memory_metadata` 行并清除其 `origin="vault"` 边；反向转变会恢复两者。
+8. 发射 `vault_reconcile_completed`、`vault_note_quarantined` 与 `vault_secret_quarantined`，它们**必须**被加入 `NOWAIT_AUDIT_EVENTS` —— 白名单是封闭的，未列入的事件会被静默丢弃，那会让一条「审计不含内容」的断言空洞地通过。
+9. 返回冻结的报告，计数稳定，形态仿照 `memory_reconciliation.RepairReport`，带一个 `has_unresolved` 属性。
 
-**`status`** — pure read. Per mapping: note count by status, finding count by code,
-oldest and newest `last_reconciled_at`, count of rows whose stat no longer matches the
-recorded hash inputs, an explicit warning naming every mapping with `inject: true`, an
-**orphaned-mapping** warning for any mapping whose `scope_id` resolves to no known
-project id or alias, and a warning when a mapped `project` `scope_id` was resolved from
-a cwd hash rather than pinned or git-derived.
+**`status`** —— 纯读。按映射给出：按状态计数的笔记数、按发现码计数的发现数、最旧与最新的 `last_reconciled_at`、stat 已不再匹配所记录哈希输入的行数、一条具名列出每个 `inject: true` 映射的显式告警、对任何 `scope_id` 解析不到已知项目 id 或别名的映射给出**孤儿映射**告警，以及对一个被映射的 `project` scope_id 是由 cwd 哈希而非钉住值或 git 推导而来时给出告警。
 
-**`rebuild`** — the AC9 proof. Delete `vault_note`, `vault_finding`,
-`vault_note_alias`, `memory_metadata WHERE source_kind = 'vault'` and
-`memory_relationships WHERE origin = 'vault'`, then a full `reconcile --apply`. The
-deletes are scoped by `source_kind` and `origin` so native rows and other producers'
-edges cannot be touched. Rebuilding also resets `access_count` and `last_accessed_at`
-for vault rows — correct, they are derived — which is stated in the command's help.
+**`rebuild`** —— AC9 的证明。删除 `vault_note`、`vault_finding`、`vault_note_alias`、`memory_metadata WHERE source_kind = 'vault'` 与 `memory_relationships WHERE origin = 'vault'`，然后一次完整的 `reconcile --apply`。删除按 `source_kind` 与 `origin` 划定范围，所以原生行与其他生产者的边不会被碰到。重建还会重置 vault 行的 `access_count` 与 `last_accessed_at` —— 这是正确的，它们是派生值 —— 命令的帮助文本里写明了这一点。
 
-Determinism conditions are in
-[adr-006-identity-and-change-detection.md](adr-006-identity-and-change-detection.md);
-the proof, including which columns compare byte-equal and which compare structurally,
-is in [test-strategy.md](test-strategy.md).
+确定性条件在 [adr-006-identity-and-change-detection.md](adr-006-identity-and-change-detection.md)；证明（包括哪些列做字节相等比对、哪些做结构化比对）在 [test-strategy.md](test-strategy.md)。
 
-## Where it plugs into each existing component
+## 各现有组件的接入点
 
-| Existing component | Change |
+| 现有组件 | 变更 |
 | --- | --- |
-| `memory_service.store()` | Branch on `ScopeBinding` after `_sanitize_key`; vault branch delegates to `writer.py`. Native branch **byte-identical** |
-| `memory_service.recall()` | `_get_search_dirs()` **retained unchanged**; new `_resolve_sources()` added beside it |
-| `memory_service._metadata_recall()` | Vault arm iterates chokepoint candidates and uses the vault `Memory` builder. No `index.md` is written for vault scopes |
-| `memory_service._bm25_search()` | Vault arm takes its corpus from the chokepoint and reads each file once |
-| `memory_service._apply_sort_and_increment()` | **Does change** — gains a trailing keyword parameter carrying resolved sources and forwards it to `_bm25_relevance`, whose sole caller it is (line 1997) |
-| `memory_service._load_related_memory()` | Vault arm routes through the chokepoint; native arm unchanged |
-| `memory_service.forget()` | Vault arm de-indexes; returns `ForgetResult` with `__bool__` |
-| `memory_service.get_memory_context_for_terminal()` | Injection filter via the chokepoint with `require_injectable=True`, including the related fan-out at line 2854 |
-| `memory_service.get_curated_memory_context()` | **Changes.** Curator identification must be resolvable or the path falls back; the curator's own recalls are gated at the chokepoint. Its `_is_memory_enabled()` first line must not be bypassed |
-| `memory_service.export_memories()` | **Refuses** a vault-bound scope with a clear error. `okf.py`'s `_collect_topics` (lines 537-560) walks `get_wiki_path` natives, so today it would silently emit an **empty bundle**. The vault is already Markdown, so refusal with a pointer to the vault is the honest release-one behavior |
-| `clients/database.py` | Three tables, one NOT NULL column, one table-rebuild constraint widening, all wired into `init_db()` |
-| `memory_relationship_service.py` | One new `VALID_ORIGINS` value; `_assert_endpoint_exists` (286) and `_source_updated_map` (805) gain the `source_kind` predicate |
-| `graph/providers/memory.py` | Node set from the chokepoint (`status='indexed'` only); `is_vault` attr; **no path attribute and no `quarantined` node** — see below. Preserve the existing constraint that the relationship read happens **after** `run_lint` |
-| `wiki_lint.py` | U2's `source_kind = 'native'` metadata predicate makes the native-only boundary explicit; without it vault rows are dropped incidentally by `base_resolved` containment and every detector sees an empty corpus. U9 reports the boundary through `GraphView.meta` with **three distinguishable causes**, not one — see below |
-| `promotion_service.py` | U2's `source_kind = 'native'` predicate excludes vault rows. Without it, a vault note carrying an explicit `museloop.type: project` or `feedback` and three recalls is read with **no path confinement** and promoted into a profile's learned-patterns section — a persistent agent system prompt. Native-only by intent, so the predicate is the correct fix rather than a temporary guard |
-| `wiki_healer.py` | U2 owns its four `source_kind = 'native'` metadata predicates; U5 separately refuses vault-bound scopes early. Otherwise `museloop memory heal --apply` deletes the metadata row at `_delete_row` (line 306) for a note whose native path does not exist — a silent de-index of a user's vault note on an LLM's judgement |
-| `cleanup_service.py` | **Refuses** vault-bound scopes. Otherwise the retention sweep parses a stale native `index.md` and calls `forget()` at line 195, de-indexing vault rows unattended at 90-day retention for a scope that used to be native |
-| `memory_reconciliation.py` | `discover_canonical_scope_dirs` skips vault-bound scopes, and its metadata query (948) gains `source_kind = 'native'` |
-| `graph/sinks/obsidian.py` | Unchanged, plus one validation rule: an export `dest` resolving under a configured vault root is refused, so a projection can never be mistaken for a source |
-| `settings_service.py` / `config_service.py` | `get_vault_config()`, `MemoryConfig.vault`, one env var |
-| `cli/commands/memory.py` | New `vault` sub-group |
-| `tui/src/catalog.rs` | New `CommandId` variants, `COMMAND_COUNT` +5 (70 to 75 after merging `main`; 69 to 74 when this was written), `DISPLAY_ORDER`, both exhaustive matches, doc-comment counts |
-| `mcp_server/server.py` | `memory_recall` result gains the source fields; `memory_forget` gains `action`/`path` and its docstring is corrected. No new MCP tool |
-| `api/main.py` | `MemorySummary`/`MemoryDetail` gain the source fields; read-only `GET /memory/vault/status` |
-| `skills/museloop-memory/SKILL.md` **and** `src/museloop/skills/museloop-memory/SKILL.md` | Forget wording corrected; vault section added. Byte-identical via `python scripts/sync_skills.py` |
-| `docs/configuration.md`, `docs/memory.md`, new `docs/obsidian-vault.md` | U1 owns the `docs/configuration.md` Memory section, including the `MUSELOOP_MEMORY_VAULT_ENABLED` row and `memory.vault` block; U12 owns the full user-facing vault document; `docs/memory.md` records the `vault` origin. `docs/settings.md` is only a moved-document stub |
+| `memory_service.store()` | 在 `_sanitize_key` 之后按 `ScopeBinding` 分支；vault 分支委托给 `writer.py`。原生分支**字节相同** |
+| `memory_service.recall()` | `_get_search_dirs()` **原样保留**；在它旁边新增 `_resolve_sources()` |
+| `memory_service._metadata_recall()` | vault 分支遍历收敛点候选并使用 vault `Memory` 构造器。vault scope 不写 `index.md` |
+| `memory_service._bm25_search()` | vault 分支从收敛点取得语料，并每个文件只读一次 |
+| `memory_service._apply_sort_and_increment()` | **确实会变** —— 新增一个尾部关键字参数承载已解析的源，并转发给 `_bm25_relevance`，它是后者唯一的调用方（第 1997 行） |
+| `memory_service._load_related_memory()` | vault 分支经收敛点路由；原生分支不变 |
+| `memory_service.forget()` | vault 分支去索引；返回带 `__bool__` 的 `ForgetResult` |
+| `memory_service.get_memory_context_for_terminal()` | 注入过滤经收敛点并传 `require_injectable=True`，包括第 2854 行的相关扩展 |
+| `memory_service.get_curated_memory_context()` | **会变。** curator 识别必须可解析，否则该路径回退；curator 自己的召回在收敛点处加闸。它首行的 `_is_memory_enabled()` 不得被绕过 |
+| `memory_service.export_memories()` | 对 vault 绑定的 scope **拒绝**并给出清晰错误。`okf.py` 的 `_collect_topics`（第 537-560 行）遍历 `get_wiki_path` 原生路径，所以今天它会静默产出一个**空包**。vault 本身已经是 Markdown，所以拒绝并指向 vault 是第一版诚实的行为 |
+| `clients/database.py` | 三张表、一个 NOT NULL 列、一次表重建式约束加宽，全部接入 `init_db()` |
+| `memory_relationship_service.py` | 一个新的 `VALID_ORIGINS` 值；`_assert_endpoint_exists`（286）与 `_source_updated_map`（805）加上 `source_kind` 谓词 |
+| `graph/providers/memory.py` | 节点集来自收敛点（仅 `status='indexed'`）；`is_vault` 属性；**无路径属性、无 `quarantined` 节点** —— 见下文。保留「关系读取发生在 `run_lint` **之后**」这一既有约束 |
+| `wiki_lint.py` | U2 的 `source_kind = 'native'` 元数据谓词把原生专属边界显式化；没有它，vault 行会被 `base_resolved` 包含性检查顺带丢掉，每个检测器看到的都是空语料。U9 通过 `GraphView.meta` 报告该边界，区分**三种原因**而非一种 —— 见下文 |
+| `promotion_service.py` | U2 的 `source_kind = 'native'` 谓词排除 vault 行。没有它，一条显式携带 `museloop.type: project` 或 `feedback` 且被召回三次的 vault 笔记会被**毫无路径收敛**地读取，并被提拔进某个 profile 的 learned-patterns 节 —— 一个持久化的 agent system prompt。它意图上就是原生专属，所以该谓词是正确修复而非临时守卫 |
+| `wiki_healer.py` | U2 拥有它的四个 `source_kind = 'native'` 元数据谓词；U5 另行在入口处拒绝 vault 绑定的 scope。否则 `museloop memory heal --apply` 会在 `_delete_row`（第 306 行）删除一条原生路径根本不存在的笔记的元数据行 —— 因一次 LLM 的判断而静默地去索引用户的 vault 笔记 |
+| `cleanup_service.py` | **拒绝** vault 绑定的 scope。否则保留期清扫会解析一份陈旧的原生 `index.md`，在第 195 行调用 `forget()`，对一个曾经原生的 scope 在 90 天保留期里无人值守地去索引 vault 行 |
+| `memory_reconciliation.py` | `discover_canonical_scope_dirs` 跳过 vault 绑定的 scope，其元数据查询（948）加上 `source_kind = 'native'` |
+| `graph/sinks/obsidian.py` | 不变，另加一条校验规则：解析到某个已配置 vault 根之下的导出 `dest` 被拒绝，从而投影永远不会被误认成源 |
+| `settings_service.py` / `config_service.py` | `get_vault_config()`、`MemoryConfig.vault`、一个环境变量 |
+| `cli/commands/memory.py` | 新的 `vault` 子组 |
+| `tui/src/catalog.rs` | 新的 `CommandId` 变体，`COMMAND_COUNT` +5（合并 `main` 后从 70 到 75；本文件写作时为 69 到 74），`DISPLAY_ORDER`，两处穷尽匹配，文档注释里的计数 |
+| `mcp_server/server.py` | `memory_recall` 结果新增来源字段；`memory_forget` 新增 `action`/`path`，其 docstring 被修正。不新增 MCP 工具 |
+| `api/main.py` | `MemorySummary`/`MemoryDetail` 新增来源字段；只读 `GET /memory/vault/status` |
+| `skills/museloop-memory/SKILL.md` **与** `src/museloop/skills/museloop-memory/SKILL.md` | 更正 Forget 措辞；新增 vault 一节。经 `python scripts/sync_skills.py` 保持字节相同 |
+| `docs/configuration.md`、`docs/memory.md`、新的 `docs/obsidian-vault.md` | U1 拥有 `docs/configuration.md` 的记忆一节，包括 `MUSELOOP_MEMORY_VAULT_ENABLED` 那一行与 `memory.vault` 块；U12 拥有完整的面向用户 vault 文档；`docs/memory.md` 记录 `vault` 来源。`docs/settings.md` 只是迁移存根 |
 
-### Graph exposure equals recall exposure
+### 图暴露面等于召回暴露面
 
-Directed fix D3, and it found a defect of revision 1's own. Revision 1 said vault nodes
-would "gain `is_vault` and `quarantined`" attributes. **The `quarantined` attribute was
-the leak.** `Node.label` is the key, and a path-derived key encodes the folder path and
-filename, so projecting a quarantined note publishes the structure and title of a note
-that is deliberately **not** recallable — to `GraphView`, the MCP Apps `ui://museloop` views
-and the browser dashboard, with no policy gate in between.
+定向修复 D3，而它找到了第 1 版自己的一个缺陷。第 1 版说 vault 节点会「新增 `is_vault` 与 `quarantined`」属性。**`quarantined` 属性本身就是泄漏。** `Node.label` 就是 key，而路径派生的 key 编码了目录路径与文件名，所以投影一条被隔离的笔记，会把一条刻意**不可召回**的笔记的结构与标题发布出去 —— 发到 `GraphView`、MCP Apps 的 `ui://museloop` 视图与浏览器看板，中间没有任何策略闸口。
 
-The rule is therefore: **the graph projects exactly what recall can reach, and nothing
-more.** U9's node set comes from the same chokepoint with the same `status='indexed'`
-predicate, so graph exposure is provably equal to recall exposure rather than a
-superset. No `vault_relpath` or any path-shaped value appears in node or edge
-attributes. Quarantined notes are visible only in `museloop memory vault status`, an
-operator-invoked surface. U9 must land **after** U7 so the chokepoint and its gate exist
-before anything projects from it — the second hard ordering constraint in this plan.
+因此规则是：**图只投影召回能到达的东西，一件不多。** U9 的节点集来自同一个收敛点、带同一个 `status='indexed'` 谓词，所以图暴露面可证明等同于召回暴露面，而不是它的超集。节点或边属性里不出现 `vault_relpath` 或任何路径形态的值。被隔离的笔记只在 `museloop memory vault status` 这个由运维主动调用的表面可见。U9 必须在 U7 **之后**落地，好让收敛点及其闸口在任何投影出现之前就存在 —— 这是本计划里的第二条硬性顺序约束。
 
-### Absent lint enrichment has three causes and must report which
+### 缺席的 lint 增强有三种原因，并且必须说明是哪一种
 
-Revision 2 said U9 would report lint enrichment as "unavailable" for vault-bound scopes,
-reusing the `disabled_enrichments` precedent. That conflates a deliberate design boundary
-with a live failure, and a reader could not tell them apart. `GraphView.meta` must carry a
-discriminated reason:
+第 2 版说 U9 会把 vault 绑定 scope 的 lint 增强报为「不可用」，复用 `disabled_enrichments` 先例。那会把一条刻意的设计边界与一次在线故障混为一谈，读者无法区分。`GraphView.meta` 必须携带一个带区分的原因：
 
-| Cause | Meaning |
+| 原因 | 含义 |
 | --- | --- |
-| `disabled_by_setting` | `is_memory_lint_enabled()` is false — the existing, already-reported path |
-| `unavailable_vault` | This scope is vault-backed, so `wiki_lint`'s `MEMORY_BASE_DIR` containment check drops its rows by construction. A **design boundary**, permanent in release one |
-| `failed` | `run_lint` raised and was caught — the existing `meta["lint_error"]` path |
+| `disabled_by_setting` | `is_memory_lint_enabled()` 为假 —— 既有的、已在报告的路径 |
+| `unavailable_vault` | 该 scope 由 vault 支撑，所以 `wiki_lint` 的 `MEMORY_BASE_DIR` 包含性检查按构造丢弃其行。这是**设计边界**，在第一版里是永久性的 |
+| `failed` | `run_lint` 抛出并被捕获 —— 既有的 `meta["lint_error"]` 路径 |
 
-The distinction is not cosmetic. `graph/providers/memory.py::_build` wraps
-`await wiki_lint.run_lint(...)` in a broad `except Exception` that degrades to a lint-free
-graph, which is correct behavior in isolation; but if lint is failing for native scopes
-too, that same silence hides it. Reporting the cause means a vault user sees a boundary and
-a native user sees a fault, rather than both seeing the same blank.
+这个区分不是装饰性的。`graph/providers/memory.py::_build` 用一个宽泛的 `except Exception` 包住 `await wiki_lint.run_lint(...)`，退化成无 lint 的图，这在孤立看来是正确行为；但若 lint 对原生 scope 也在失败，同样的沉默会把它藏起来。报告原因意味着 vault 用户看到边界，原生用户看到故障，而不是两者都看到同一片空白。
 
-**Why this does not weaken correctness anywhere else.** The vault design never *depends*
-on lint being right: `wiki_lint`, `wiki_healer` and `cleanup_service` are handled by
-**refusal and exclusion**, not by graceful degradation. Correctness therefore depends only
-on the `source_kind` predicate being applied, never on the lint subsystem behaving. That is
-a deliberate architectural choice, and it is what makes this feature's correctness
-independent of lint's health in either direction: it depends only on the `source_kind`
-predicate being applied, never on lint being right. That reasoning is why the F9 finding was
-downgraded, and it holds whatever state the lint subsystem is in — which matters, because
-the premise that it was failing turned out to be false. **CI on `main` at `6c890ca` is
-green.** The architecture was not chosen to work around a broken subsystem and must not be
-justified that way.
+**为什么这不会在别处削弱正确性。** vault 设计从不*依赖* lint 正确：`wiki_lint`、`wiki_healer` 与 `cleanup_service` 是靠**拒绝与排除**处理的，不是靠优雅降级。因此正确性只依赖 `source_kind` 谓词被施加，从不依赖 lint 子系统的行为。这是一次刻意的架构选择，也正是它让本特性的正确性在任何一个方向上都独立于 lint 的健康状况：它只依赖 `source_kind` 谓词被施加，从不依赖 lint 是否正确。这个推理正是 F9 被降级的原因，而它无论 lint 子系统处于何种状态都成立 —— 这一点很重要，因为「它当时在失败」这个前提后来被证明是假的。**`main` 在 `6c890ca` 上的 CI 是绿的。** 这套架构不是为了绕开一个坏掉的子系统而选的，也不得用那种说法为它辩护。
 
-## Security posture
+## 安全姿态
 
-The vault boundary is a new trust boundary: files museloop did not write, in a directory it
-does not own, frequently replicated by a third-party sync service, sometimes shared with
-other people. Ten controls, each mapped to an existing primitive.
+vault 边界是一个新的信任边界：文件不是 museloop 写的，目录不属于它，常常由第三方同步服务复制，有时与他人共享。十项控制，每项映射到一个既有原语。
 
-1. **Opt-in and confined.** `memory.vault.enabled` defaults false. `root` passes
-   `resolve_and_validate_path`, so the blocked-system-directory policy applies.
-2. **Read-path confinement is inline at every sink.** `os.path.realpath` then a single
-   positive `startswith(root + os.sep)`, immediately before the `open()`, in the same
-   function — the `_metadata_recall:2218` shape and the `_read_contained_spec_bytes`
-   discipline. `safe_join_under_base` is deliberately **not** used here: its
-   `\A[A-Za-z0-9._-]+\Z` segment charset would reject the folder and note names real
-   vaults contain, so using it would trade a working feature for a false sense of
-   rigour. It is retained for the write path, where segments are config-validated or
-   `[a-z0-9-]`.
-3. **CodeQL discipline (F16).** `scan.py`, `reader.py` and `writer.py` own **every**
-   taint-reachable `open`/`isfile`/`write`; the guard is re-asserted inline beside each
-   sink in the single positive form; bare `str` crosses module boundaries. Without this
-   the module split reproduces exactly the shape behind alerts 166/167/168 — a guard in
-   `config.py` whose checked state CodeQL drops at the `return`, and a
-   `Path(...)`-wrapped value the query does not recognise at the sink.
-4. **Symlinks refused below the root.** `root` itself may be a symlink, resolved once at
-   load. Any symlinked component beneath it refuses the note with `symlink_refused`,
-   reusing `_first_symlink_component`.
-5. **Hardlinks refused, conservatively (T5-gap).** `_first_symlink_component` cannot see
-   a hardlink: a hardlink inside the vault to a file outside it is indistinguishable
-   from a regular file, and unlike a copy it **tracks future changes to the target**, so
-   a hardlink to a credentials file keeps leaking as that file is rotated. A candidate
-   whose `st_nlink > 1` is refused with `hardlink_refused` (warn). Residual, stated:
-   `st_nlink` says a second link exists, not where it is, so this is a conservative
-   refusal and legitimate in-vault hardlinks are refused too — hence the per-mapping
-   `allow_hardlinks` escape hatch, default false.
-6. **Scope isolation is unchanged and narrowed.** Mappings may not overlap, so a note
-   has exactly one scope. `federated` and `session` are not mappable (settled, R4).
-   Cross-scope edges are dropped by the existing relationship-service invariant.
-7. **Untrusted parsing is bounded.** Frontmatter is size-capped before parsing, parsed
-   with a safe loader, and refused if it uses YAML anchors or aliases. Link count,
-   `museloop.links` length and body size are capped. Over-bound notes are quarantined with a
-   code, never truncated silently.
-8. **Two independent exposure policies, one chokepoint.** Index eligibility and
-   injection eligibility are separate config keys, injection default-deny, and both are
-   enforced in `resolve_candidates` — including for the curator's own recall (R1) and
-   for related expansion (F8). See
-   [adr-005-index-vs-injection-policies.md](adr-005-index-vs-injection-policies.md).
-9. **Audit and content-free reporting.** Reconcile and quarantine emit whitelisted
-   events. Findings, audit fields and API responses carry codes, counts and relative
-   paths — never note bytes, never a secret-gate match. `_sanitize_for_log` is reused.
-10. **Secret scanning applies at index time** (ruling R5), so a credential-bearing note is
-    quarantined by default rather than becoming recallable. Two residuals, named rather
-    than papered over. First, the gate is a **heuristic deny-list** — one of its twelve
-    patterns (six when this was written; see the R14 amendment) is `(?i)(?:password|passwd|secret|pwd)\s*[:=]\s*\S{6,}`, which matches
-    ordinary vault prose such as a runbook quoting `password: hunter2` as an example — so
-    `secret_gate: "warn"` exists as a documented per-mapping election for an operator who
-    knows their corpus, with `reject` as the shipped default (ruling R14) and the finding
-    reported in **either** mode, so the election changes what is indexed and never what the
-    operator is told. Second, the gate is
-    **reconcile-time**, so a secret added to an already-indexed note is exposed until the
-    next reconcile. That window is a direct consequence of the no-continuous-watching
-    non-goal rather than an oversight, and `index_freshness` is what makes it visible: a
-    criterion cannot demand continuous enforcement while a non-goal forbids continuous
-    watching.
-    **Amended 2026-10-21 (#644 AC10):** both residuals are now bounded by read-time redaction.
-    Under `warn` the note is indexed but every match is redacted at `load_candidate` on the way
-    to any agent, and a secret added after reconcile is redacted the same way, so the
-    reconcile-time window exposes a `stale` label, not bytes. Raw bytes pass only through a
-    per-finding `museloop.secret_ok` acceptance. See the R14 amendment below.
+1. **显式开关且受收敛。** `memory.vault.enabled` 默认假。`root` 经过 `resolve_and_validate_path`，因此阻塞系统目录策略适用。
+2. **读取路径收敛在每个 sink 处内联。** `os.path.realpath` 然后单个正向的 `startswith(root + os.sep)`，紧接在 `open()` 之前、同一函数内 —— `_metadata_recall:2218` 的形态与 `_read_contained_spec_bytes` 的纪律。这里刻意**不**用 `safe_join_under_base`：它 `\A[A-Za-z0-9._-]+\Z` 的段字符集会拒绝真实 vault 里的目录名与笔记名，用它会用一个能用的特性换一种虚假的严谨感。它在写入路径上保留，那里各段要么是配置校验过的，要么是 `[a-z0-9-]`。
+3. **CodeQL 纪律（F16）。** `scan.py`、`reader.py` 与 `writer.py` 拥有**每一个**受污染可达的 `open`/`isfile`/`write`；防线在每个 sink 旁内联重断言，采用单个正向形式；裸 `str` 跨模块边界。没有这一条，模块切分会精确复现告警 166/167/168 背后的形态 —— 一个在 `config.py` 里做的检查，其检查状态被 CodeQL 在 `return` 处丢弃，以及一个在 sink 处查询不认识的 `Path(...)` 包裹值。
+4. **root 之下的符号链接被拒绝。** `root` 本身可以是符号链接，加载时解析一次。其下任何符号链接组件都以 `symlink_refused` 拒绝该笔记，复用 `_first_symlink_component`。
+5. **硬链接保守地拒绝（T5-gap）。** `_first_symlink_component` 看不见硬链接：vault 内指向外部文件的硬链接与普通文件无法区分，而且与副本不同，它**跟踪目标的后续变更**，所以指向凭证文件的硬链接会随着该文件轮换而持续泄漏。`st_nlink > 1` 的候选以 `hardlink_refused`（warn）拒绝。已知残留，明说：`st_nlink` 只说明存在第二个链接，不说明它在哪，所以这是保守拒绝，vault 内合法的硬链接也会被拒 —— 因此有逐映射的 `allow_hardlinks` 逃生阀，默认假。
+6. **scope 隔离不变且更窄。** 映射不得重叠，所以一条笔记恰好一个 scope。`federated` 与 `session` 不可映射（已定，R4）。跨 scope 的边被既有关系服务不变量丢弃。
+7. **不可信的解析是有界的。** frontmatter 在解析前先按大小截顶，用安全加载器解析，若使用 YAML 锚点或别名则拒绝。链接数、`museloop.links` 长度与正文大小都有上限。超界的笔记以发现码隔离，绝不静默截断。
+8. **两条独立的暴露策略，一个收敛点。** 索引资格与注入资格是分开的配置键，注入默认拒绝，两者都在 `resolve_candidates` 中强制 —— 包括对 curator 自己的召回（R1）与相关扩展（F8）。见 [adr-005-index-vs-injection-policies.md](adr-005-index-vs-injection-policies.md)。
+9. **审计与不含内容的报告。** 对账与隔离发射白名单内的事件。发现、审计字段与 API 响应只携带发现码、计数与相对路径 —— 永不带笔记字节，永不带 secret 闸口的匹配。复用 `_sanitize_for_log`。
+10. **机密扫描在索引时生效**（裁定 R5），所以携带凭证的笔记默认被隔离，而不是变得可召回。两项残留，写明而不粉饰。其一，闸口是一份**启发式拒绝清单** —— 它的十二个模式之一（写作时是六个；见 R14 修正）是 `(?i)(?:password|passwd|secret|pwd)\s*[:=]\s*\S{6,}`，它会匹配普通 vault 散文，比如一份 runbook 里把 `password: hunter2` 当例子引用 —— 所以 `secret_gate: "warn"` 作为有文档的逐映射选择而存在，供了解自己语料的运维使用，`reject` 是出货默认（裁定 R14），而发现在**两种**模式下都报告，所以该选择改变的是被索引什么，从不改变被告知什么。其二，闸口是**对账期**的，所以加进一条已索引笔记的机密会一直暴露到下一次对账。那个窗口是「不做持续监视」这一非目标的直接后果，不是疏漏，而 `index_freshness` 正是让它可见的东西：一条验收标准不能既要求持续强制，又有一条非目标禁止持续监视。
+    **2026-10-21 修正（#644 AC10）：** 两项残留现在都被读取期脱敏所界定。在 `warn` 下笔记仍被索引，但每一次匹配都在 `load_candidate` 处、在通往任何 agent 的路上被脱敏，对账之后才加入的机密同样被脱敏，所以对账期窗口暴露的是一个 `stale` 标签，而不是字节。只有通过逐发现的 `museloop.secret_ok` 接受项才放行原始字节。见下面的 R14 修正。
 
-**Divergence is never silent (F13).** `ScopeBinding` keyed on a raw `scope_id` was a
-hole: `resolve_project_id` (line 210) falls back to a cwd hash, and `_get_search_dirs`
-already compensates by including recorded `cwd_hash` alias directories (lines
-2523-2546). If a project id churned — a renamed or moved folder — `binding.resolve()`
-would silently return `NativeBinding` and `store()` would write to the native wiki with
-no error: two replicas for one logical scope, arrived at silently, which is a stated
-Non-Goal. Three changes close it:
+**分歧从不静默（F13）。** 以裸 `scope_id` 为键的 `ScopeBinding` 曾是一个洞：`resolve_project_id`（第 210 行）会回退到 cwd 哈希，而 `_get_search_dirs` 已经靠纳入记录的 `cwd_hash` 别名目录（第 2523-2546 行）来补偿。若项目 id 发生 churn —— 目录被改名或移动 —— `binding.resolve()` 会静默返回 `NativeBinding`，`store()` 会无错地写进原生 wiki：一个逻辑 scope 出现两个副本，且是静默到达的，而这正是明示的 Non-Goal。三处改动把它关掉：
 
-- `binding.resolve()` canonicalises `scope_id` through the project-alias table
-  (`get_project_id_by_alias`) before matching, which fixes the actual churn case.
-- `status` warns on any mapping whose `scope_id` matches no known project id or alias
-  (**orphaned mapping**), and on any mapped `project` scope_id resolved from a cwd hash
-  rather than pinned or git-derived. Note the division of labour: the alias
-  canonicalisation above carries the load, and these warnings cover only the irreducible
-  remainder — a mapping that has gone genuinely stale, or an identity that was never
-  aliased in the first place.
-- A native write to a `project` scope, when a vault mapping for `project` exists and the
-  resolved `scope_id` is not among the mapped ones, emits a named warning and increments
-  `unmapped_project_write`. It is **not** a hard error, because a second legitimately-native
-  project is indistinguishable from a churned id; removing the silence is what satisfies the
-  Non-Goal. The counter is process-local today, not a durable `status` value; U8 owns both
-  the `store()` call site and the durable-record decision. `docs/obsidian-vault.md` states
-  that a vault-mapped `project` scope should pin `memory.project_id` or rely on a git remote,
-  since cwd-hash identity breaks on folder rename.
+- `binding.resolve()` 在匹配之前通过项目别名表（`get_project_id_by_alias`）规范化 `scope_id`，这修掉了真正的 churn 场景。
+- `status` 对任何 `scope_id` 匹配不到已知项目 id 或别名的映射告警（**孤儿映射**），并对任何由 cwd 哈希而非钉住值或 git 推导而来的被映射 `project` scope_id 告警。注意分工：上面的别名规范化承担了主要负载，这些告警只覆盖不可约的余量 —— 一个真的已经陈旧了的映射，或一个从头就没被起过别名的身份。
+- 当 `project` 存在 vault 映射、而解析出的 `scope_id` 不在被映射之列时，对 `project` scope 的原生写入会发出具名告警并递增 `unmapped_project_write`。它**不是**硬错误，因为第二个合法的原生 project 与一个 churn 过的 id 无法区分；取消沉默本身才满足 Non-Goal。计数器今天是进程局部的，不是持久的 `status` 值；U8 同时拥有 `store()` 调用点与「是否持久记录」的决定。`docs/obsidian-vault.md` 会写明：vault 映射的 `project` scope 应钉住 `memory.project_id` 或依赖 git remote，因为 cwd 哈希身份在目录改名时就断了。
 
-**Compliance.** Nothing is read until a folder is mapped, nothing is injected until a
-mapping opts in, nothing is written outside the managed folder, and no note is ever
-deleted by museloop. `museloop memory vault scan --dry-run` produces the reviewable
-paths-and-scopes artifact before any row is written.
+**合规性。** 在目录被映射之前不读任何东西，在映射显式开启之前不注入任何东西，托管目录之外不写任何东西，museloop 永不删除任何笔记。`museloop memory vault scan --dry-run` 在任何行被写入之前产出一份可评审的「路径与 scope」清单。
 
-## Failure modes
+## 失效模式
 
-| Failure | Behavior | Rationale |
+| 失效 | 行为 | 理由 |
 | --- | --- | --- |
-| Vault root missing or unreadable at load | Config load fails with a named error; native scopes unaffected | Fail closed; never degrade a vault scope into the native wiki |
-| Vault root disappears at query time | Candidate `open()` fails; row skipped; `warn` finding; recall returns what it can | An unmounted sync folder must not 500 an agent call |
-| Note path contains characters outside the write-path charset | Read works (inline confinement, no charset rule); a **write** to such a path is impossible because keys are `[a-z0-9-]` | The read and write charsets are deliberately different |
-| Note changed since last reconcile | `index_freshness = "stale"`; write path refuses with a distinct error | Visible staleness beats invisible drift |
-| Note being written by Obsidian now | Two-stat stability check retries, then `unstable_skipped`; prior row untouched | Never index a torn file |
-| Cloud sync conflict copy | Filename patterns excluded before parsing | A conflict copy is not a note |
-| Hardlinked note | `hardlink_refused` unless `allow_hardlinks` | Conservative; a hardlink tracks a target outside the vault |
-| Malformed frontmatter | Quarantined, body not indexed | Metadata determines scope; untrusted scope means untrusted exposure |
-| Duplicate `museloop.key` in one scope | Both quarantined, `key_collision` | Picking one is the silent misresolution AC6 forbids |
-| Path-derived key would exceed 60 chars | Deterministic digest suffix keeps it in budget; only a digest collision quarantines | Truncation was an unnamed collision source |
-| Ambiguous `[[Basename]]` | No edge, `link_ambiguous` | Same reason |
-| Unmapped note referenced by a link | No edge, `link_excluded` | An exclusion that leaks through a link is not an exclusion |
-| Poisoned `memory_metadata.file_path` row | Inline sink guard skips it; `warn` finding | Defence in depth; the teeth test proves it |
-| Curator terminal unidentifiable | Injection falls back to the gated deterministic builder | Fail closed |
-| Note body matches a secret-gate pattern at reconcile | `reject` (default) quarantines with `secret_detected`, pattern **name** only; `warn` indexes and reports | Ruling R5. Index time is a pure function of content, so it is free per read and deterministic under rebuild |
-| Secret added to an already-indexed note | Exposed until the next reconcile; `index_freshness` reports staleness. At that reconcile U5 retracts the vault projection: it deletes `memory_metadata` and clears `origin="vault"` edges when the note leaves `indexed`; an indexed reverse transition restores both | Reconcile-time enforcement is a consequence of the no-watcher non-goal, named rather than hidden; a quarantined note is never projected |
-| A vault note carries `museloop.type: project` and reaches three recalls | `promotion_service.plan()`'s `source_kind = 'native'` predicate excludes it | Without it the note is read unconfined and promoted into a persistent agent system prompt (N1) |
-| A native memory's compile requests related candidates | `_candidate_keys_for_topic` filters to the same backend | Without it native and vault keys cross-contaminate each other's `related_keys` (N3) |
-| `museloop memory heal --apply` on a vault scope | Refused with a named error | It would otherwise de-index a vault note silently |
-| Retention sweep on a formerly-native, now-mapped scope | Refused | It would otherwise de-index vault rows unattended |
-| `museloop memory export --scope <vault-bound>` | Refused with a pointer to the vault | Today it would silently emit an empty bundle |
-| SQLite write fails after a durable vault write | `MemoryPartialWriteError`, existing repair affordance | Reuse the shipped contract |
-| Derived state deleted by the user | Next `reconcile --apply` or `rebuild` restores it | The AC9 guarantee |
-| Two vaults configured | Config load fails naming the release-one limit | Explicit refusal beats half-working |
+| vault 根在加载时缺失或不可读 | 配置加载失败并给出具名错误；原生 scope 不受影响 | 失败闭合；绝不把 vault scope 降级为原生 wiki |
+| vault 根在查询时消失 | 候选 `open()` 失败；行被跳过；`warn` 发现；召回返回它能返回的 | 一个未挂载的同步目录不该让 agent 的调用 500 |
+| 笔记路径含写入路径字符集之外的字符 | 读取可行（内联收敛，无字符集规则）；对此类路径的**写入**不可能，因为 key 是 `[a-z0-9-]` | 读与写的字符集是刻意不同的 |
+| 笔记自上次对账后变更 | `index_freshness = "stale"`；写入路径以独立错误拒绝 | 可见的陈旧胜过不可见的漂移 |
+| Obsidian 此刻正在写该笔记 | 两次 stat 稳定性检查重试，之后 `unstable_skipped`；先前行不动 | 永不索引撕裂的文件 |
+| 云同步冲突副本 | 文件名模式在解析前排除 | 冲突副本不是笔记 |
+| 硬链接笔记 | `hardlink_refused`，除非 `allow_hardlinks` | 保守；硬链接跟踪 vault 之外的目标 |
+| 畸形 frontmatter | 隔离，正文不索引 | 元数据决定 scope；不可信的 scope 意味着不可信的暴露 |
+| 同一 scope 内重复 `museloop.key` | 两者都隔离，`key_collision` | 挑一个正是 AC6 禁止的静默误解析 |
+| 路径派生的 key 将超过 60 字符 | 确定性摘要后缀让它留在预算内；只有摘要碰撞才会隔离 | 截断曾是一个未命名的碰撞来源 |
+| 歧义的 `[[Basename]]` | 无边，`link_ambiguous` | 同样的理由 |
+| 被链接引用的未映射笔记 | 无边，`link_excluded` | 一个能从链接漏过去的排除就不是排除 |
+| 被投毒的 `memory_metadata.file_path` 行 | 内联 sink 守卫跳过它；`warn` 发现 | 纵深防御；「牙齿测试」证明它 |
+| curator 终端无法识别 | 注入回退到带闸的确定性构造器 | 失败闭合 |
+| 笔记正文在对账时命中 secret 闸口模式 | `reject`（默认）以 `secret_detected` 隔离，只留模式**名**；`warn` 索引并报告 | 裁定 R5。索引时是内容的纯函数，所以每次读取零成本且在重建下确定 |
+| 机密被加进一条已索引的笔记 | 暴露到下一次对账；`index_freshness` 报告陈旧。在该次对账中 U5 收回 vault 投影：当笔记离开 `indexed` 时删除其 `memory_metadata` 并清除 `origin="vault"` 边；若反向转回 indexed 则恢复两者 | 对账期强制是无 watcher 这一非目标的后果，明说而非隐藏；被隔离的笔记永不投影 |
+| 一条 vault 笔记携带 `museloop.type: project` 并被召回三次 | `promotion_service.plan()` 的 `source_kind = 'native'` 谓词将其排除 | 没有它，该笔记会被无收敛读取并提拔进一个持久的 agent system prompt（N1） |
+| 一条原生记忆的编译请求相关候选 | `_candidate_keys_for_topic` 过滤到同一个后端 | 没有它，原生与 vault 的 key 会互相污染彼此的 `related_keys`（N3） |
+| 对 vault scope 执行 `museloop memory heal --apply` | 以具名错误拒绝 | 否则它会静默地去索引一条 vault 笔记 |
+| 对一个曾经原生、现被映射的 scope 做保留期清扫 | 拒绝 | 否则它会无人值守地去索引 vault 行 |
+| `museloop memory export --scope <vault-bound>` | 拒绝并指向 vault | 今天它会静默产出空包 |
+| 持久 vault 写入之后 SQLite 写入失败 | `MemoryPartialWriteError`，沿用既有修复手段 | 复用已出货的契约 |
+| 用户删掉派生状态 | 下一次 `reconcile --apply` 或 `rebuild` 恢复它 | AC9 的保证 |
+| 配置了两个 vault | 配置加载失败并具名第一版限制 | 显式拒绝胜过半可用 |
 
-## Operational surface
+## 运维表面
 
 ```
 museloop memory vault status    [--format table|json]
@@ -1139,72 +623,52 @@ museloop memory vault rebuild   --apply
 museloop memory vault migrate   --scope <s> [--scope-id <id>] [--apply] [--delete-source]
 ```
 
-`scan` and `reconcile` without `--apply` write nothing, matching `museloop memory repair`.
-`rebuild` requires `--apply` because its dry run is indistinguishable from
-`reconcile`'s. `migrate --delete-source` requires a second confirmation.
+`scan` 与 `reconcile` 不带 `--apply` 时什么都不写，与 `museloop memory repair` 一致。`rebuild` 要求 `--apply`，因为它的 dry run 与 `reconcile` 的无法区分。`migrate --delete-source` 需要第二次确认。
 
-Read-only HTTP: `GET /memory/vault/status`. No mutating route, no MCP tool.
+只读 HTTP：`GET /memory/vault/status`。没有变更路由，没有 MCP 工具。
 
-## Non-goals honored
+## 遵守的非目标
 
-| Non-goal | How |
+| 非目标 | 如何遵守 |
 | --- | --- |
-| No unrestricted writes to arbitrary vault notes | `writer.py` composes every path under `managed_folder`; a non-writable mapping fails rather than falling back; `forget()` never unlinks; `wiki_healer` and `cleanup_service` refuse vault scopes |
-| No bidirectional sync with the legacy museloop wiki | A mapped scope's native wiki is excluded from search and never written; migration is one-way and dry-run-first |
-| No two writable replicas per scope | One backend per `(scope, scope_id)`; overlapping mappings refused; alias-aware binding plus non-silent divergence reporting close the churn hole |
-| No Obsidian, plugin, or search daemon at runtime | Plain file reads with existing dependencies; no process, no port |
-| No continuous file watching in release one | Three explicit operations; the only implicit refresh is the note a store just wrote |
-| No cross-scope relationship semantics | Link resolution is scope-local; the relationship service already rejects cross-scope endpoints |
-| No replacement of the memory API, BM25 ranking, or the typed relationship service | Signatures keep their meaning apart from two documented changes — `forget()`'s richer return with an identical `__bool__`, and `_apply_sort_and_increment`'s trailing keyword; the ranking mathematics in `memory_scoring` is untouched; edges go through `MemoryRelationshipService` with one new origin |
+| 不对任意 vault 笔记做无限制写入 | `writer.py` 把每个路径都拼在 `managed_folder` 之下；不可写的映射失败而非回退；`forget()` 永不 unlink；`wiki_healer` 与 `cleanup_service` 拒绝 vault scope |
+| 不与遗留 museloop wiki 做双向同步 | 被映射 scope 的原生 wiki 从搜索中排除且永不写入；迁移是单向的、dry-run 优先的 |
+| 每个 scope 不允许两个可写副本 | 每个 `(scope, scope_id)` 一个后端；重叠映射被拒绝；别名感知绑定加非静默的分歧报告关掉了 churn 漏洞 |
+| 运行时不需要 Obsidian、插件或搜索守护进程 | 用既有依赖做纯文件读取；不起进程，不开端口 |
+| 第一版不做持续文件监视 | 三个显式操作；唯一的隐式刷新是存储刚写入的那条笔记 |
+| 不做跨 scope 的关系语义 | 链接解析是 scope 局部的；关系服务已拒绝跨 scope 端点 |
+| 不替换记忆 API、BM25 排序或类型化关系服务 | 签名保持其含义，仅有两处有文档的变更 —— `forget()` 更丰富的返回值（`__bool__` 相同），以及 `_apply_sort_and_increment` 的尾部关键字参数；`memory_scoring` 里的排序数学不动；边走 `MemoryRelationshipService`，只新增一个来源值 |
 
-## Settled rulings
+## 已定裁定
 
-Closed by human ruling. Not open, not to be revisited in review.
+由人类裁定关闭。不再开放，评审中不得重议。
 
-| # | Ruling |
+| # | 裁定 |
 | --- | --- |
-| R1 | The injection gate is enforced on the **curator's recall input**. Post-filtering the curator's returned block is rejected, because the curator paraphrases and a key-based filter over generated text misses confidential content restated in the model's own words |
-| R2 | `uq_memory_key_scope` is **widened** with `source_kind`. Refusing colliding keys was rejected because `migrate` without `--delete-source` keeps the key by design, so every migrated memory would collide, making the default migration mode unusable and weakening AC12 |
-| R3 | `forget()` on a vault note **de-indexes only** |
-| R4 | `session` and `federated` are **not mappable** |
-| R5 | The secret gate runs at **index time (reconcile)**, quarantining a secret-bearing note with a stable reported finding code. Not per-read (latency, plus re-running a heuristic over unchanged content), not a silent drop, not whole-folder refusal. This **reverses** my revision-2 recommendation |
-| R6 | AC9 is **Satisfied under semantic determinism** with the proof boundary named. The refusal to bypass `MemoryRelationshipService`'s FR-2.1 single-boundary invariant is endorsed and is not to be revisited |
-| R7 | `museloop memory vault adopt` is **deferred to release two**; AC5 stays honestly Partial |
-| R8 | `rebuild` resetting vault `access_count`/`last_accessed_at` is **accepted** and documented; a survivor table was rejected as trading one gap for a harder one |
-| R9 | **U2 ships alone**, its own pull request, no other content |
-| R10 | OKF export **refuses** vault-bound scopes with a clear error |
-| R11 | `allow_hardlinks` defaults **false** |
-| R12 | `ck_related_keys_length` is **omitted** from the rebuilt table, so U2 changes uniqueness and nothing else. `substr` truncation rejected outright — silently destroying data during a uniqueness migration is the one thing it must never do. Pre-scan-and-refuse rejected as still blocking startup |
-| R13 | **U5 gets a security review.** Its four maintenance-refusal guards are the only thing preventing unattended de-indexing of a user's vault notes |
-| R14 | `mappings[].secret_gate` — the same key and the same two values — **governs the index boundary as well as the write boundary**, with `reject` as the default. No third value, no second key. The finding is reported in **both** modes: the mode governs indexing, never disclosure. Rejected: always-quarantine-with-no-override (leaves a credential-documenting vault partly unrecallable with no remedy), `warn`-by-default (inverts the reason AC10 was flagged), and a per-pattern confidence policy (the natural future refinement, deferred because classifying six patterns by confidence becomes its own security-relevant review surface). **Amendment 2026-10-21 (maintainer ruling, #644 AC10).** R14 judged whether the configuration was *coherent*, not whether the data flow was *safe*: under `warn` the raw match left the machine and persisted in a model provider's request logs for the retention window, a shape no surveyed secret scanner offers (each blocks by default and overrides **per finding**, with the override recorded). `warn` now means **redact-and-inject**: the note is indexed and recallable, but every match is replaced by `[REDACTED:<pattern_name>]` at the single read chokepoint, `services/vault/reader.py::load_candidate`, which every model-bound path (automatic injection, explicit recall, related-key expansion, BM25 ranking) goes through. Raw bytes pass only when the note's own frontmatter carries a per-finding acceptance bound to the pattern name **and** the SHA-256 of the matched span, `museloop.secret_ok: [{pattern, sha256}]`; a boolean or pattern-only entry is an invalid `museloop` block and quarantines the note. Acceptances are reported as `secret_accepted` findings and in `museloop memory vault status` (`secret_acceptances`); an acceptance matching nothing, or on a `reject` mapping, is `secret_acceptance_unmatched`. `museloop memory vault scan --fingerprints` prints the pattern and hash an operator needs, to the terminal only. `reject` is unchanged. The pattern table is twelve, not six: `aws_access_key`, `aws_secret_access_key`, `pem_private_key`, `anthropic_api_key`, `openai_api_key`, `github_fine_grained_pat`, `github_pat`, `gitlab_pat`, `slack_token`, `jwt`, `bearer_token`, `secret_assignment`. |
+| R1 | 注入闸口施加在 **curator 的召回输入**上。事后过滤 curator 返回的块被否决，因为 curator 会改写，而基于 key 对生成文本做过滤会漏掉用模型自己话复述的机密内容 |
+| R2 | `uq_memory_key_scope` 用 `source_kind` **加宽**。拒绝碰撞 key 的方案被否决，因为不带 `--delete-source` 的 `migrate` 按设计保留 key，于是每条被迁移的记忆都会碰撞，使默认迁移模式不可用并削弱 AC12 |
+| R3 | 对 vault 笔记的 `forget()` **只去索引** |
+| R4 | `session` 与 `federated` **不可映射** |
+| R5 | secret 闸口在**索引时（对账时）**运行，隔离携带机密的笔记并给出稳定的报告发现码。不是逐读取（延迟，加上对未变内容反复跑启发式），不是静默丢弃，不是整目录拒绝。这**推翻**了我第 2 版的建议 |
+| R6 | AC9 在**语义确定性**下判定为满足，并具名证明边界。绕过 `MemoryRelationshipService` 的 FR-2.1 单边界不变量被认可，不得重议 |
+| R7 | `museloop memory vault adopt` **推迟到第二版**；AC5 诚实地保持部分满足 |
+| R8 | `rebuild` 重置 vault 的 `access_count`/`last_accessed_at` 被**接受**并记录在案；幸存者表方案被否决，那等于用一个缺口换一个更难的缺口 |
+| R9 | **U2 单独交付**，自己的 pull request，不夹带其他内容 |
+| R10 | OKF 导出对 vault 绑定的 scope **拒绝**并给出清晰错误 |
+| R11 | `allow_hardlinks` 默认**假** |
+| R12 | `ck_related_keys_length` 在重建表中**省略**，所以 U2 只改唯一性，别的一概不动。`substr` 截断被彻底否决 —— 在一次唯一性迁移中静默摧毁数据，是它唯一绝不能做的事。预扫描再拒绝被否决，因为仍然阻塞启动 |
+| R13 | **U5 要做安全评审。** 它那四道维护拒绝防线，是唯一阻止用户 vault 笔记被无人值守地去索引的东西 |
+| R14 | `mappings[].secret_gate` —— 同一个键、同样的两个值 —— **同时管辖索引边界与写入边界**，默认 `reject`。没有第三个值，没有第二个键。发现**两种**模式下都报告：模式管辖索引，从不管辖披露。被否决的方案：永远隔离且不许覆盖（会让一个记录凭证的 vault 部分不可召回且无补救）、默认 `warn`（把 AC10 被标出来的理由反过来）、逐模式置信度策略（自然的未来改进，推迟是因为把六个模式按置信度分类本身会变成一个与安全相关的评审面）。**2026-10-21 修正（维护者裁定，#644 AC10）。** R14 判断的是配置是否*自洽*，而不是数据流是否*安全*：在 `warn` 下原始匹配会离开本机，并在留存窗口内持久存在于某个模型供应商的请求日志中 —— 这是被调查过的机密扫描器都不提供的形态（每一个默认阻断，并且**逐发现**覆盖，覆盖动作被记录）。`warn` 现在意味着**脱敏并注入**：笔记被索引且可召回，但每一次匹配都在唯一的读取收敛点 `services/vault/reader.py::load_candidate` 处被替换为 `[REDACTED:<pattern_name>]`，而每一条面向模型的路径（自动注入、显式召回、相关 key 扩展、BM25 排序）都经过那里。只有笔记自己的 frontmatter 携带绑定了模式名**与**匹配片段 SHA-256 的逐发现接受项 `museloop.secret_ok: [{pattern, sha256}]` 时，原始字节才被放行；布尔值或仅含模式的条目是无效的 `museloop` 块，会使笔记被隔离。接受项作为 `secret_accepted` 发现上报，并出现在 `museloop memory vault status`（`secret_acceptances`）里；匹配不到任何东西的接受项、或在 `reject` 映射上的接受项，是 `secret_acceptance_unmatched`。`museloop memory vault scan --fingerprints` 把运维所需的模式与哈希打印到终端，仅终端。`reject` 不变。模式表是十二个，不是六个：`aws_access_key`、`aws_secret_access_key`、`pem_private_key`、`anthropic_api_key`、`openai_api_key`、`github_fine_grained_pat`、`github_pat`、`gitlab_pat`、`slack_token`、`jwt`、`bearer_token`、`secret_assignment`。 |
 
-## Open questions for a human
+## 留待人类回答的开放问题
 
-**None remain.** Revision 2's five open questions are closed by rulings R7-R13, and the one
-that survived into revision 3 — the mode of the index-time secret gate — is closed by ruling
-**R14**: `mappings[].secret_gate` governs both boundaries with `reject` as the default,
-`warn` as a deliberate per-mapping election, and the finding reported in either mode. The
-full reasoning and the three rejected alternatives are recorded in
-[adr-004-supported-markdown-boundary.md](adr-004-supported-markdown-boundary.md) rule 9,
-[adr-005-index-vs-injection-policies.md](adr-005-index-vs-injection-policies.md) and
-[adr-007-configuration-surface.md](adr-007-configuration-surface.md) rules 16 and 20.
+**没有剩余的。** 第 2 版的五个开放问题由裁定 R7-R13 关闭，唯一活到修订 3 的那个 —— 索引期 secret 闸口的模式 —— 由裁定 **R14** 关闭：`mappings[].secret_gate` 以 `reject` 为默认管辖两个边界，`warn` 是刻意的逐映射选择，发现在任一模式下都报告。完整推理与三个被否决的备选记录在 [adr-004-supported-markdown-boundary.md](adr-004-supported-markdown-boundary.md) 规则 9、[adr-005-index-vs-injection-policies.md](adr-005-index-vs-injection-policies.md) 以及 [adr-007-configuration-surface.md](adr-007-configuration-surface.md) 规则 16 与 20。
 
-One consequence of R14 is carried into the acceptance-criteria audit rather than left here:
-**AC10's mark is conditional on configuration**, because a mapping set to `warn`
-reintroduces the exposure the criterion describes. It is marked `Conditional` in
-[traceability.md](traceability.md) rather than Satisfied on the strength of the default
-alone.
+R14 的一个后果被带进验收标准审计而不是留在这里：**AC10 的判定取决于配置**，因为一个设为 `warn` 的映射会重新引入该标准所描述的暴露。它在 [traceability.md](traceability.md) 中被标为 `Conditional`，而不是仅凭默认值就判为满足。
 
-**Amended 2026-10-21:** with redact-and-inject under `warn` (#644 AC10 ruling, R14 amendment)
-the exposure no longer depends on the setting, and AC10 is marked **Satisfied** in
-[traceability.md](traceability.md) with the evidence listed there.
+**2026-10-21 修正：** 在 `warn` 下改为脱敏并注入之后（#644 AC10 裁定，R14 修正），暴露不再取决于设置，AC10 在 [traceability.md](traceability.md) 中标为**满足**，证据列在那里。
 
-Two interpretive positions are also recorded rather than left implicit, both endorsed by
-ruling R6 and the AC10 re-audit but both open to a reviewer disagreeing with the
-*interpretation* rather than discovering it:
+还有两个解释性立场也被记录而不是留作隐含，两者都由裁定 R6 与 AC10 复审背书，但两者都对「评审人不同意其*解释*（而不是发现它）」开放：
 
-- **AC9** is Satisfied under semantic determinism, Partial under strict per-column byte
-  determinism. See [traceability.md](traceability.md).
-- **AC10** is Satisfied on the reading that a protection whose coverage is bounded by an
-  explicitly mandated non-goal (no continuous watching) still "applies". The
-  secret-added-after-index window is named, not hidden.
+- **AC9** 在语义确定性下满足，在严格的逐列字节确定性下部分满足。见 [traceability.md](traceability.md)。
+- **AC10** 在这样一种读法下满足：一项保护的覆盖范围被一条明示的非目标（不做持续监视）所界定，它仍然「适用」。机密在索引之后才加入的那个窗口被具名，而非隐藏。

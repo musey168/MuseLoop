@@ -1,56 +1,38 @@
-# ADR-007: Configuration surface for the vault source
+# ADR-007：vault 源的配置界面
 
-**Issue:** [#644](https://github.com/musey168/museloop/issues/644)
-**Status:** Proposed. **Revision 3, amended 2026-10-21** (#644 AC10: rule 16 redact-and-inject with per-finding acceptances; rule 20 retired) — `secret_gate` governs index-time behaviour as well as writes (rulings R5 and R14). Revision 2 changed the path-validation rules and the binding's scope_id handling.
-**Decision owner:** the issue's Proposed Solution "configure one vault root, folder-to-scope mappings, exclusions, and a managed write folder"
-**Related:** [design.md](design.md), [adr-002-vault-cardinality.md](adr-002-vault-cardinality.md), [adr-003-read-and-write-surface.md](adr-003-read-and-write-surface.md), [adr-005-index-vs-injection-policies.md](adr-005-index-vs-injection-policies.md)
+> 本文为上游归档快照，仅供追溯参考；当前实现以 docs/规格-v1.md 与 docs/功能规格-P0.md 为准。
+
+**Issue：** [#644](https://github.com/musey168/museloop/issues/644)
+**状态：** 提议中。**第 3 版，2026-10-21 修订**（#644 AC10：规则 16 改为「脱敏并注入」并支持按发现项豁免；规则 20 废止）—— `secret_gate` 同时管辖索引期行为与写入（裁定 R5 与 R14）。第 2 版修改了路径校验规则以及 binding 的 scope_id 处理。
+**决策归属：** issue 的「Proposed Solution」——「配置一个 vault 根目录、文件夹到 scope 的映射、排除项，以及一个受管写入目录」
+**相关：** [design.md](design.md)、[adr-002-vault-cardinality.md](adr-002-vault-cardinality.md)、[adr-003-read-and-write-surface.md](adr-003-read-and-write-surface.md)、[adr-005-index-vs-injection-policies.md](adr-005-index-vs-injection-policies.md)
 
 ---
 
-## Context
+## 背景
 
-The configuration is the security boundary. The mapping folder, exclusions, and `index`
-setting define the notes the feature may currently read and index; `inject` routes eligible
-indexed content into automatic agent context, while explicit recall remains a separate
-access path. Everything the feature may write and which scope each note lands in are also
-decided here. A weak validation story makes every other control theoretical.
+配置就是安全边界。映射目录、排除项与 `index` 设置决定了该功能当前可以读取和索引哪些笔记；`inject` 把合格的已索引内容路由进 agent 的自动上下文，而显式召回仍是另一条独立的访问路径。该功能可以写入什么、每条笔记落在哪个 scope，也都在这里决定。校验一旦薄弱，其他所有控制就都只是理论上的。
 
-museloop has one configuration file and one precedence chain, established by issue #357 in
-`services/config_service.py`: `CLI flag > MUSELOOP_* env var > config file > built-in default`,
-over `~/.aws/museloop/settings.json`. `MUSELOOPConfig` is a typed pydantic schema
-with a section per concern; `MemoryConfig` is one of them. `settings_service.get_memory_settings()`
-(line 287) layers defaults, the persisted `memory` object and `MUSELOOP_MEMORY_*` env overlays,
-and `set_memory_setting()` (line 520) has a closed key whitelist.
+museloop 只有一个配置文件和一条优先级链，由 issue #357 在 `services/config_service.py` 中确立：`CLI flag > MUSELOOP_* env var > config file > built-in default`，作用在 `~/.aws/museloop/settings.json` 上。`MUSELOOPConfig` 是一个带类型的 pydantic schema，按关注点分节；`MemoryConfig` 是其中之一。`settings_service.get_memory_settings()`（第 287 行）叠加默认值、持久化的 `memory` 对象与 `MUSELOOP_MEMORY_*` 环境变量覆盖层，而 `set_memory_setting()`（第 520 行）有一份封闭的键白名单。
 
-Two existing conventions constrain the answer. First, `get_memory_settings()` does
-`result.update(saved)`, so an unrecognized nested key under `memory` passes through
-untouched — a nested object is addable without breaking the reader. Second,
-`_validate_project_id_override` (`memory_service.py:111`) sets the house style for
-user-supplied config: **reject, never sanitize**, because "silent sanitization of an
-explicit user-supplied config value hides typos and buries the contract."
+有两条既有惯例约束着答案。第一，`get_memory_settings()` 会做 `result.update(saved)`，因此 `memory` 下一个不认识的嵌套键会原样透传 —— 也就是说，加一个嵌套对象不会破坏读取方。第二，`_validate_project_id_override`（`memory_service.py:111`）确立了用户自供配置的本仓库风格：**拒绝，绝不静默清洗**，因为「对用户显式提供的配置值做静默清洗会掩盖拼写错误、埋掉契约」。
 
-`config_service.NetworkConfig` and `AuthConfig` both document that their `settings.json`
-values are not yet honored and only env vars are read. Vault config must not join that
-category — a path only an env var can set is a path an operator cannot review in a file.
+`config_service.NetworkConfig` 与 `AuthConfig` 都写明它们的 `settings.json` 取值尚未生效、只读环境变量。vault 配置绝不能加入这一类 —— 只有环境变量能设置的路径，就是运维人员无法在文件里复核的路径。
 
-## Revision 2 changes
+## 第 2 版的修改
 
-| Change | Driver |
+| 修改 | 驱动因素 |
 | --- | --- |
-| **Path validation splits by purpose.** A mapping's `folder` is validated for shape and containment but **not** against a character allowlist, because `validate_path_component`'s `_SAFE_PATH_COMPONENT_RE = \A[A-Za-z0-9._-]+\Z` (`path_validation.py:138`) rejects a folder named `museloop Design` or `Références`, which would make the feature fail at config load on real vaults. `managed_folder` **is** charset-validated, because it feeds `safe_join_under_base` on the write path | F4, directed fix D1 |
-| `ScopeBinding` resolves `scope_id` through the **project-alias table**, and configuration gains guidance plus `status` warnings so identity churn cannot silently produce two replicas | F13 |
-| New keys: `max_recall_body_chars` (F15), `allow_hardlinks` (T5-gap) | F15, T5-gap |
-| Documentation targets corrected: `docs/settings.md` and `docs/configuration.md` **already exist** and are edited, not created | F10 correction |
+| **路径校验按用途拆分。** 映射的 `folder` 会做形状与包含性校验，但**不**做字符白名单校验，因为 `validate_path_component` 的 `_SAFE_PATH_COMPONENT_RE = \A[A-Za-z0-9._-]+\Z`（`path_validation.py:138`）会拒绝名为 `museloop Design` 或 `Références` 的目录，那会让这个功能在真实 vault 上于配置加载时直接失败。`managed_folder` **是**做字符集校验的，因为它会喂给写入路径上的 `safe_join_under_base` | F4，定向修复 D1 |
+| `ScopeBinding` 通过**项目别名表**解析 `scope_id`，配置里也补上了指引与 `status` 警告，这样身份漂移就不会悄无声息地产生两份副本 | F13 |
+| 新增键：`max_recall_body_chars`（F15）、`allow_hardlinks`（T5-gap） | F15、T5-gap |
+| 修正文档目标：`docs/settings.md` 与 `docs/configuration.md` **已经存在**，是编辑而非新建 | F10 修正 |
 
-## Decision
+## 决策
 
-**Vault configuration lives in `~/.aws/museloop/settings.json` under
-`memory.vault`, is validated by a pydantic model in `services/vault/config.py`, is read
-through a new `settings_service.get_vault_config()`, and is surfaced as
-`config_service.MemoryConfig.vault` so `museloop config get memory.vault` works. Exactly one
-env var exists, `MUSELOOP_MEMORY_VAULT_ENABLED`, and it is honored only as a disable.**
+**vault 配置位于 `~/.aws/museloop/settings.json` 的 `memory.vault` 之下，由 `services/vault/config.py` 中的一个 pydantic 模型校验，通过新的 `settings_service.get_vault_config()` 读取，并以 `config_service.MemoryConfig.vault` 的形式暴露，使 `museloop config get memory.vault` 可用。只存在一个环境变量 `MUSELOOP_MEMORY_VAULT_ENABLED`，而且它只作为「禁用开关」被承认。**
 
-### Shape
+### 结构
 
 ```json
 {
@@ -94,340 +76,133 @@ env var exists, `MUSELOOP_MEMORY_VAULT_ENABLED`, and it is honored only as a dis
 }
 ```
 
-The example deliberately contains a folder with a space and a folder with a non-ASCII
-character. Under revision 1's rules both would have been rejected at config load.
+这个示例刻意包含一个带空格的目录和一个带非 ASCII 字符的目录。在第 1 版的规则下，这两者都会在配置加载时被拒绝。
 
-### Validation rules, all fail-closed at load
+### 校验规则，全部在加载时向关闭方向失败
 
-Every rule raises with a message naming the offending key. None sanitizes and continues.
+每条规则都会抛出带违规键名的错误。没有一条是清洗后继续。
 
-1. `enabled: true` with `vaults: []` is an error, not a silent no-op.
-2. `len(vaults) > 1` is an error naming the release-one limit
-   ([adr-002-vault-cardinality.md](adr-002-vault-cardinality.md)).
-3. `id` matches `^[a-z0-9][a-z0-9-]{0,31}$`. It is a namespace key, never a path segment.
-4. `root` goes through `resolve_and_validate_path(root, allow_create=False)`: `~`
-   expands, symlinks resolve once, `BLOCKED_SYSTEM_DIRECTORIES` applies, and a
-   non-directory or nonexistent root fails.
-5. `root` must not be, contain, or be contained by `MEMORY_BASE_DIR` or `MUSELOOP_HOME_DIR`.
-   Overlap would make the native store and the vault the same bytes — the
-   two-writable-replicas outcome the issue forbids — and would let a reconcile treat
-   museloop's own wiki as user notes. This check walks existing parent paths through
-   `_same_path`, comparing `(st_dev, st_ino)` when both paths can be statted and falling
-   back to NFC-normalized, casefolded text only when they cannot.
-6. `root` must not be the user's home directory itself, and must not resolve under
-   `graph_export_root()`. The latter closes the loop where the Obsidian graph sink's
-   output directory is also a read source, so a one-way projection cannot be mistaken for
-   canonical content. The home-directory prohibition is a direct comparison with the
-   resolved home path; graph-export overlap uses the rule-5 `_same_path` walk.
-7. **`mappings[].folder` — shape and containment, no charset allowlist.** Each is a
-   relative POSIX path. Rejected: absolute paths, any `..` segment, any NUL byte, any
-   empty segment, and a trailing separator. Accepted: spaces, apostrophes, commas,
-   parentheses, ampersands and non-ASCII — because real vault folders contain them.
-   Containment is proven at use time, not at config time: `scan.py` and `reader.py`
-   compute `os.path.realpath` and apply a single positive
-   `startswith(root_real + os.sep)` guard **inline beside each filesystem sink**, the
-   `_metadata_recall:2218` shape. This is the D1 correction: revision 1 specified
-   `safe_join_under_base(root, *segments)` here, whose per-segment
-   `\A[A-Za-z0-9._-]+\Z` check would have rejected the two mappings in the example
-   above, and there is no point having a rigorous primitive that forbids the input
-   domain.
-8. **`managed_folder` — shape, containment, *and* charset.** In addition to rule 7, every
-   segment must pass `validate_path_component`, because the write path composes targets
-   with `safe_join_under_base(root, *managed_folder_segments, f"{key}.md")` and that
-   primitive validates each segment against its charset. The asymmetry is deliberate and
-   narrow: museloop reads folders the user named, and writes only into a folder whose name museloop
-   constrains. A user who wants a managed folder called `museloop Notes` is told at config load
-   to pick a name from `[A-Za-z0-9._-]`, which is a one-time cost on a folder museloop creates,
-   not a restriction on their existing vault.
-9. **No mapping folder may be a prefix of another.** Overlap gives a note two scopes.
-   This is a mapping-relative textual comparison: both paths are normalized, then NFC
-   normalized and casefolded by `_is_path_prefix`; it does not use filesystem inode
-   identity.
-10. `managed_folder` must lie inside exactly one mapping, and that mapping must have
-    `writable: true`. In release one no other mapping may set `writable: true`.
-11. `mappings[].scope` is restricted to `global`, `project` and `agent`. `federated` and
-    `session` are rejected (settled, ruling R4) — see Security below.
-12. `scope_id` is required for `project` and `agent`, must match the shipped
-    `MemoryScopeId` pattern `^[a-zA-Z0-9._-]{1,128}$`, and must not consist solely of
-    dots. It is forbidden for `global`, which resolves to `None` by contract.
-13. Two mappings may not resolve to the same `(scope, scope_id)`.
-14. `exclude` patterns use casefolded `fnmatch` semantics against the vault-relative path,
-    rather than POSIX-glob semantics. A `**/`-prefixed pattern also matches at the vault
-    root (so `**/*.excalidraw.md` excludes both root-level and nested matches), where plain
-    `fnmatch` would require a separator. Casefolding is deliberate: over-exclusion fails
-    safe, while under-exclusion is a confidentiality failure. A pattern with an absolute
-    prefix, a backslash, a `.` path segment, or a `..` path segment is rejected. Character
-    content is otherwise unrestricted, for the same reason as rule 7.
-15. `index: false` with `inject: true` is an error
-    ([adr-005-index-vs-injection-policies.md](adr-005-index-vs-injection-policies.md)).
-16. `secret_gate` is **per mapping**, is `"reject"` (the default) or `"warn"`, and
-    **governs both the write path and index time** (rulings R5 and R14). `reject` refuses a
-    secret-bearing write and quarantines a secret-bearing note at reconcile; `warn` records
-    the `secret_detected` finding without refusing or quarantining. One key, one meaning,
-    two enforcement points — no third value and no second key, so the two boundaries cannot
-    drift apart.
-    An absent `secret_gate` resolves to `reject`, so **`warn` is only ever reached by a
-    deliberate operator act**: it must be written into that mapping, and it applies to that
-    mapping alone. There is no global override and no way to set it for the whole vault at
-    once, which is intentional — secret-handling risk is not uniform across a vault, and the
-    per-mapping shape matches the granularity at which the operator already chose the scope.
-    **The finding is reported in both modes.** The mode governs indexing, never disclosure.
-    `reject` is the shipped default so that the safe posture is what you get without reading
-    the documentation, and `warn` exists because one of the twelve patterns (six when this
-    was written) is
-    `(?i)(?:password|passwd|secret|pwd)\s*[:=]\s*\S{6,}` and notes **about** credential
-    handling are ordinary content in a knowledge vault.
-    **On the one pairing that deserves special handling: `secret_gate: "warn"` together with
-    `inject: true` is a config-load WARNING, not an error.** That combination is the
-    maximal-exposure configuration in this schema — a note the gate flagged as
-    credential-shaped, indexed anyway, and injected automatically into agent prompts. It is
-    permitted because it is *coherent*, unlike rule 15's `inject: true` with `index: false`
-    which is a contradiction and a hard error; and it is never silent, because the warning
-    fires at load and `status` names it for as long as it holds. Full reasoning in rule 20.
-    **Amended 2026-10-21 (#644 AC10):** `warn` now means redact-and-inject. The note is
-    indexed and recallable, but every match is replaced by `[REDACTED:<pattern_name>]` at the
-    read chokepoint (`reader.py::load_candidate`) before text reaches any agent, by injection
-    or by recall. Raw bytes pass only through a per-finding acceptance in the note's own
-    frontmatter, `museloop.secret_ok: [{pattern: <name>, sha256: <hex of the matched span>}]`;
-    a boolean or pattern-only entry is an invalid `museloop` block. `museloop.secret_ok` is validated
-    by the parser (list of at most 64 objects, exactly those two members, a known pattern
-    name, 64 lowercase hex) and is retained across managed rewrites like `museloop.links`.
-    Acceptances are reported as `secret_accepted` findings and in `status`; inert ones as
-    `secret_acceptance_unmatched`. `reject` is unchanged, and acceptances are not honoured
-    under it. The previous paragraph's warning is retired; see rule 20.
-17. `allow_hardlinks` is a bool, default `false`.
-18. `max_note_bytes`, `max_notes`, `max_frontmatter_bytes` and `max_recall_body_chars`
-    are positive integers with documented defaults and finite shipped ceilings:
-    `1,048,576`, `100,000`, `65,536`, and `65,536` respectively. A configuration cannot
-    disable the denial-of-service protections or the recall body budget.
-19. U1 ships always-excluded paths — `.obsidian/`, `.trash/`, `.git/`, `_museloop-*` — as
-    immutable configuration data; U4 applies that data during candidate traversal. They are
-    unconditional and are not expressible in, or removable by, `exclude`.
-20. **`secret_gate: "warn"` together with `inject: true` is a config-load WARNING, not an
-    error, and is named permanently in `status`.** That pairing is the maximal-exposure
-    combination in the schema: a note the gate flagged as credential-shaped, indexed anyway,
-    and injected automatically into agent prompts without a human reading it.
-    The reasoning for warning rather than refusing, since the choice could go either way.
-    Rule 15 already makes `inject: true` with `index: false` a hard **error**, so refusing a
-    combination is not unprecedented here — but that combination is **incoherent** (you
-    cannot inject what is not indexed), whereas this one is **coherent**: an operator may
-    legitimately want a curated `Reference/` folder that documents credential handling and is
-    meant to be in every prompt. Refusing it would be museloop overriding a documented,
-    deliberate, per-mapping election, which is a different act from refusing a contradiction.
-    So the design permits it and makes it impossible to reach by accident: a named warning at
-    config load, and a line in `museloop memory vault status` for as long as it holds.
-    One refinement the implementer should not miss: `status` already warns separately about
-    injectable mappings and about secret findings. For a mapping carrying both, those must be
-    emitted as **one combined line naming the mapping**, not two lines an operator has to
-    correlate. The whole value of the warning is that the pairing is visible as a single
-    fact.
-    **Retired 2026-10-21 (#644 AC10).** The warning fired because `warn` forwarded raw matches
-    to a model; it no longer does. Every model-bound read is redacted at the chokepoint, so the
-    pairing has no exposure of its own, and a standing warning for a safe configuration is the
-    click-through shape (70% of Chrome SSL warnings were clicked through; what helped was
-    opinionated design, not text). There is no load warning and no status line for
-    `warn` + `inject`. What *is* reported is the thing that now carries the exposure: each
-    per-finding acceptance, as a `secret_accepted` finding and in `status.secret_acceptances`.
-    `VaultConfig.warnings` remains as the channel for future config observations.
+1. `enabled: true` 配 `vaults: []` 是错误，不是静默的空操作。
+2. `len(vaults) > 1` 是错误，并点明首个版本的限制（[adr-002-vault-cardinality.md](adr-002-vault-cardinality.md)）。
+3. `id` 匹配 `^[a-z0-9][a-z0-9-]{0,31}$`。它是命名空间键，绝不是路径段。
+4. `root` 经过 `resolve_and_validate_path(root, allow_create=False)`：`~` 展开、符号链接解析一次、套用 `BLOCKED_SYSTEM_DIRECTORIES`，非目录或不存在的 root 会失败。
+5. `root` 不得等于、包含于、或被包含于 `MEMORY_BASE_DIR` 或 `MUSELOOP_HOME_DIR`。重叠会让原生存储与 vault 变成同一批字节 —— 也就是 issue 明令禁止的「两份可写副本」结果 —— 还会让 reconcile 把 museloop 自己的 wiki 当成用户笔记。这项检查沿已有父路径用 `_same_path` 遍历比较，在两条路径都能 stat 时比较 `(st_dev, st_ino)`，只有不能 stat 时才回退到 NFC 规范化并折叠大小写的文本比较。
+6. `root` 不得是用户主目录本身，也不得解析到 `graph_export_root()` 之下。后者堵住了「Obsidian 图导出的输出目录同时又是读取源」这个闭环，让单向投影不会被误当成权威内容。主目录禁令是与解析后的 home 路径直接比较；图导出重叠则使用规则 5 的 `_same_path` 遍历。
+7. **`mappings[].folder` —— 校验形状与包含性，不做字符白名单。** 每个都是相对 POSIX 路径。拒绝：绝对路径、任何 `..` 段、任何 NUL 字节、任何空段，以及结尾的分隔符。接受：空格、撇号、逗号、括号、与号和非 ASCII —— 因为真实 vault 目录里就有这些。包含性是在使用时证明的，而不是在配置时：`scan.py` 与 `reader.py` 计算 `os.path.realpath`，并在**每个文件系统落地点的紧邻处**内联施加一个正向的 `startswith(root_real + os.sep)` 守卫，也就是 `_metadata_recall:2218` 那种写法。这就是 D1 的修正：第 1 版在这里规定 `safe_join_under_base(root, *segments)`，而它逐段的 `\A[A-Za-z0-9._-]+\Z` 检查会拒绝上面示例里的两个映射；持有一个禁止合法输入域的严格原语毫无意义。
+8. **`managed_folder` —— 形状、包含性，*以及*字符集。** 除了规则 7 之外，每一段都必须通过 `validate_path_component`，因为写入路径会用 `safe_join_under_base(root, *managed_folder_segments, f"{key}.md")` 组装目标，而该原语会逐段按字符集校验。这种不对称是刻意且狭窄的：museloop 读取用户命名的目录，只写入一个 museloop 约束了名字的目录。想要一个叫 `museloop Notes` 的受管目录的用户，会在配置加载时被告知从 `[A-Za-z0-9._-]` 里挑一个名字 —— 这对一个由 museloop 创建的目录只是一次性代价，不是对他们既有 vault 的限制。
+9. **任何映射目录都不能是另一个的前缀。** 重叠会让一条笔记有两个 scope。这是相对映射的文本比较：两条路径先归一化，再由 `_is_path_prefix` 做 NFC 规范化并折叠大小写；它不使用文件系统 inode 身份。
+10. `managed_folder` 必须恰好落在某一个映射之内，且该映射必须是 `writable: true`。首个版本里，其他任何映射都不得设 `writable: true`。
+11. `mappings[].scope` 限定为 `global`、`project` 和 `agent`。`federated` 与 `session` 被拒绝（已裁定，裁定 R4）—— 见下面的安全性部分。
+12. `scope_id` 对 `project` 和 `agent` 是必填的，必须匹配随包发布的 `MemoryScopeId` 模式 `^[a-zA-Z0-9._-]{1,128}$`，且不能全部由点组成。它对 `global` 是禁止的，后者按契约解析为 `None`。
+13. 两个映射不得解析到同一个 `(scope, scope_id)`。
+14. `exclude` 模式使用大小写折叠的 `fnmatch` 语义匹配相对 vault 的路径，而不是 POSIX glob 语义。以 `**/` 开头的模式同样匹配 vault 根目录（所以 `**/*.excalidraw.md` 同时排除根层级和嵌套的匹配），而普通 `fnmatch` 在那里会要求一个分隔符。大小写折叠是刻意的：多排除是安全失败，少排除则是机密性失败。带绝对路径前缀、反斜杠、`.` 路径段或 `..` 路径段的模式被拒绝。字符内容除此之外不受限制，理由与规则 7 相同。
+15. `index: false` 配 `inject: true` 是错误（[adr-005-index-vs-injection-policies.md](adr-005-index-vs-injection-policies.md)）。
+16. `secret_gate` 是**逐 mapping** 的，取值为 `"reject"`（默认）或 `"warn"`，并且**同时管辖写入路径与索引期**（裁定 R5 与 R14）。`reject` 拒绝含密钥的写入，并在 reconcile 时隔离含密钥的笔记；`warn` 记录 `secret_detected` 发现项，不拒绝也不隔离。一个键、一个含义、两个执行点 —— 没有第三个取值也没有第二个键，因此两个边界不会各自漂移。
+    缺失的 `secret_gate` 解析为 `reject`，因此**`warn` 只能通过运维人员的刻意操作抵达**：它必须被写进那个映射，而且只作用于那个映射。没有全局覆盖，也没有办法一次性给整个 vault 设值，这是有意为之 —— 密钥处理风险在一个 vault 内部并不均一，而逐 mapping 的形状正好匹配运维人员当初选择 scope 时的粒度。
+    **两种模式下发现项都会被报告。** 模式决定是否索引，绝不决定是否披露。
+    `reject` 是随包发布的默认值，所以安全姿态是你不读文档也能得到的那一个；而 `warn` 之所以存在，是因为十二个模式（写下这段时是六个）之一是
+    `(?i)(?:password|passwd|secret|pwd)\s*[:=]\s*\S{6,}`，而**关于**凭据处理的笔记在知识 vault 里就是普通内容。
+    **关于那一对值得特别处理的组合：`secret_gate: "warn"` 搭配 `inject: true` 是配置加载时的警告，而不是错误。** 这个组合是本 schema 中暴露面最大的配置 —— 一条被闸门标记为凭据形态、却被照样索引、并被自动注入到 agent 提示词的笔记。它被允许是因为它*是自洽的*，不像规则 15 的 `inject: true` 配 `index: false` 那样是矛盾且硬错误；而它绝不静默，因为警告会在加载时触发，`status` 会在它持续存在期间一直点名它。完整推理见规则 20。
+    **2026-10-21 修订（#644 AC10）：** `warn` 现在意味着「脱敏并注入」。笔记照常索引、照常可召回，但每一处匹配都会在读取收口点（`reader.py::load_candidate`）被替换为 `[REDACTED:<pattern_name>]`，然后文本才会通过注入或召回抵达任何 agent。原始字节只有通过笔记自身 frontmatter 中一条按发现项的豁免才能放行，即 `museloop.secret_ok: [{pattern: <name>, sha256: <hex of the matched span>}]`；布尔值条目或仅写模式的条目属于无效 `museloop` 块。`museloop.secret_ok` 由解析器校验（最多 64 个对象的列表、恰好那两个成员、已知的模式名、64 位小写十六进制），并且像 `museloop.links` 一样在受管重写后保留。豁免以 `secret_accepted` 发现项以及 `status` 中的形式被报告；无效的豁免则为 `secret_acceptance_unmatched`。`reject` 保持不变，且在其之下不承认任何豁免。上一段的警告已废止，见规则 20。
+17. `allow_hardlinks` 是布尔值，默认 `false`。
+18. `max_note_bytes`、`max_notes`、`max_frontmatter_bytes` 和 `max_recall_body_chars` 是带文档默认值与有限发布上限的正整数：`1,048,576`、`100,000`、`65,536` 与 `65,536`。配置无法关闭拒绝服务防护或召回正文预算。
+19. U1 总是排除的路径 —— `.obsidian/`、`.trash/`、`.git/`、`_museloop-*` —— 是不可变的配置数据；U4 在候选遍历期间套用这份数据。它们是无条件的，既不能通过 `exclude` 表达，也不能被 `exclude` 移除。
+20. **`secret_gate: "warn"` 搭配 `inject: true` 是配置加载时的警告，而不是错误，并且在 `status` 中被永久点名。** 这一对是 schema 中暴露面最大的组合：一条被闸门标记为凭据形态、却被照样索引、并在无人阅读的情况下自动注入到 agent 提示词的笔记。
+    这里给出「警告而非拒绝」的理由，因为这个选择两个方向都说得通。规则 15 已经把 `inject: true` 配 `index: false` 定为硬**错误**，所以在这里拒绝某个组合并非没有先例 —— 但那个组合是**不连贯的**（你无法注入没有被索引的东西），而这一种是**连贯的**：运维人员完全可能合法地想要一个整理过的 `Reference/` 目录，它记录凭据处理方式，并且就该出现在每个提示词里。拒绝它会变成 museloop 推翻一次有文档、有意、逐 mapping 的选择，这与拒绝一个矛盾是不同的动作。因此本设计允许它，同时让它无法被误触达：配置加载时一条具名警告，以及在它持续存在期间 `museloop memory vault status` 里的一行。
+    实现者不该漏掉的一点细化：`status` 已经会分别警告「可注入的映射」和「密钥发现项」。对于同时具备两者的映射，这两者必须作为**一条点名该映射的合并行**发出，而不是两行需要运维人员自行关联的输出。这条警告的全部价值就在于这个组合是作为一个单一事实可见的。
+    **2026-10-21 废止（#644 AC10）。** 这条警告之所以触发，是因为 `warn` 会把原始匹配转发给模型；现在不会了。每一次面向模型的读取都在收口点被脱敏，因此这个组合本身不再带来暴露；而对一个安全配置常驻警告，正是那种「点掉就过」的形状（70% 的 Chrome SSL 警告被点掉了；真正有帮助的是有主见的设计，而不是文字）。`warn` + `inject` 不再有加载警告，也不再有 status 行。现在被报告的是那个真正承载暴露的东西：每一条按发现项的豁免，作为 `secret_accepted` 发现项以及 `status.secret_acceptances`。`VaultConfig.warnings` 保留，作为未来配置观察的通道。
 
-### Scope-id stability guidance (F13)
+### scope_id 稳定性指引（F13）
 
-`ScopeBinding` keying on a raw `scope_id` was a hole. `resolve_project_id`
-(`memory_service.py:210`) falls back to `sha256(realpath(cwd))[:12]`, and
-`_get_search_dirs` already compensates by including recorded `cwd_hash` alias directories
-(lines 2523-2546). If a project id churned — a renamed or moved folder — a naive binding
-would return `NativeBinding` and `store()` would write to the native wiki with no error:
-two replicas for one logical scope, arrived at silently, which is a stated Non-Goal.
+`ScopeBinding` 以原始 `scope_id` 作为键是个漏洞。`resolve_project_id`（`memory_service.py:210`）会回退到 `sha256(realpath(cwd))[:12]`，而 `_get_search_dirs` 已经通过把已记录的 `cwd_hash` 别名目录纳入考虑来补偿（第 2523-2546 行）。如果某个项目 id 发生漂移 —— 目录被改名或移动 —— 一个幼稚的 binding 会返回 `NativeBinding`，而 `store()` 会不报任何错地写入原生 wiki：一个逻辑 scope 出现两份副本，且是悄无声息抵达的 —— 这正是一条明文写出的非目标。
 
-Three changes, of which only the first is a code rule and the other two are surfaces:
+三处改动，其中只有第一处是代码规则，另两处是界面：
 
-1. `binding.resolve()` canonicalises `scope_id` through the project-alias table
-   (`get_project_id_by_alias`) **before** matching a mapping. This fixes the actual churn
-   case, because the alias is recorded by `resolve_project_id` itself.
-2. `status` warns on any mapping whose `scope_id` matches no known project id or alias
-   (**orphaned mapping**), and on any mapped `project` `scope_id` that was resolved from a
-   cwd hash rather than pinned or git-derived.
-3. A native write to a `project` scope, when a vault mapping for `project` exists and the
-   resolved `scope_id` is not among the mapped ones, emits a named warning and a
-   `status`-visible `unmapped_project_write` counter. It is **not** a hard error: a second,
-   legitimately-native project is indistinguishable from a churned id, so refusing would
-   break ordinary multi-project use. Removing the silence is what satisfies the Non-Goal.
-   The shipped counter is process-local only, so a separate CLI `status` process cannot
-   present it as a durable count. U8 owns both the write-path call site and the decision
-   about a durable record.
+1. `binding.resolve()` 在匹配映射**之前**，通过项目别名表（`get_project_id_by_alias`）把 `scope_id` 规范化。这修掉了真正的漂移场景，因为别名本身正是由 `resolve_project_id` 记录的。
+2. `status` 会对任何 `scope_id` 匹配不到已知项目 id 或别名的映射（**孤儿映射**）发出警告，也会对任何从 cwd 哈希而非从固定值或 git 推导出来的、已映射的 `project` `scope_id` 发出警告。
+3. 当存在某个 `project` scope 的 vault 映射、而解析出的 `scope_id` 不在被映射的那些之中时，对 `project` scope 的原生写入会发出具名警告，并产生一个 `status` 可见的 `unmapped_project_write` 计数器。它**不是**硬错误：第二个正当地原生的项目与漂移过的 id 无法区分，拒绝会破坏普通的多项目使用。消除沉默正是满足这条非目标的地方。随包发布的计数器只是进程内状态，因此另一个独立的 CLI `status` 进程无法把它作为持久计数呈现。U8 负责写入路径的调用点，以及是否要做持久记录的决定。
 
-**Documented recommendation, not a rule:** a mapping with `scope: project` should pin
-`memory.project_id` (or rely on a git remote), because cwd-hash identity breaks on folder
-rename. This goes in `docs/obsidian-vault.md` next to the mapping example.
+**这是文档建议，不是规则：** 带 `scope: project` 的映射应当固定 `memory.project_id`（或依赖一个 git remote），因为 cwd 哈希身份在目录改名后会失效。这一条要写进 `docs/obsidian-vault.md` 的映射示例旁边。
 
-### Env var policy
+### 环境变量策略
 
-`MUSELOOP_MEMORY_VAULT_ENABLED` is added to `config_service.ENV_REGISTRY` mapped to
-`memory.vault.enabled`. Registry precedence is env over file, so the var can in principle
-set `true` — but with no `vaults` entry in the file it is inert, and a `vaults` entry can
-only come from the file. The asymmetry is therefore real: the env var can turn the feature
-**off** where the file turns it on, and cannot turn it on where the file has configured
-nothing. Documented as intended behavior.
+`MUSELOOP_MEMORY_VAULT_ENABLED` 被加入 `config_service.ENV_REGISTRY`，映射到 `memory.vault.enabled`。注册表的优先级是环境变量高于文件，所以原则上这个变量可以把值设成 `true` —— 但文件里没有 `vaults` 条目时它是惰性的，而 `vaults` 条目只能来自文件。因此这个不对称是真实的：这个环境变量能在文件开启的地方把它**关掉**，却不能在文件什么都没配的地方把它打开。作为预期行为记录在案。
 
-**No path, mapping, exclusion or scope is settable by an env var.** An environment
-variable is process-local, unreviewable and settable by anything that can spawn museloop; a
-variable that could add a mapping could point museloop at an arbitrary directory and assign it
-a scope.
+**没有任何路径、映射、排除项或 scope 可以由环境变量设置。** 环境变量是进程内的、无法复核的，而且任何能启动 museloop 的东西都能设置它；一个能新增映射的变量，就能把 museloop 指向任意目录并给它指派一个 scope。
 
-### Writing configuration
+### 写配置
 
-`set_memory_setting()`'s closed whitelist gains no vault keys. `memory.vault` is a nested
-object with cross-field invariants (rules 9, 10, 13, 15), which a single-key setter cannot
-validate. Release one is file-edited, with `museloop memory vault status` as the validator: it
-loads the config, reports every validation error by key, and reports nothing else until
-the config is valid.
+`set_memory_setting()` 的封闭白名单不新增任何 vault 键。`memory.vault` 是一个带跨字段不变式的嵌套对象（规则 9、10、13、15），单键设置接口无法校验。首个版本采用直接编辑文件的方式，以 `museloop memory vault status` 作为校验器：它加载配置、按键报告每一个校验错误，在配置有效之前不报告任何其他内容。
 
-### Documentation targets
+### 文档目标
 
-All three files exist and are edited, not created — this corrects a claim in the review:
+三个文件都已存在，是编辑而非新建 —— 这修正了评审中的一处说法：
 
-- `docs/configuration.md` — a `MUSELOOP_MEMORY_VAULT_ENABLED` row in the env-var table at
-  lines 266-276.
-- `docs/settings.md` — the `memory.vault` block and every key above.
-- `docs/memory.md` — the `vault` relationship origin, and a pointer to the new
-  `docs/obsidian-vault.md`.
+- `docs/configuration.md` —— 环境变量表中第 266-276 行处加一行 `MUSELOOP_MEMORY_VAULT_ENABLED`。
+- `docs/settings.md` —— `memory.vault` 块以及上面每一个键。
+- `docs/memory.md` —— `vault` 关系的起点，以及指向新的 `docs/obsidian-vault.md` 的指针。
 
-## Consequences
+## 影响
 
-**Positive.**
+**正面。**
 
-- One file, one precedence chain, the conventions #357 established.
-- Every rule fails closed at load, so an invalid configuration means the feature is off,
-  not partly on.
-- Cross-field invariants are checked where all the fields are visible, so the properties
-  the other ADRs depend on — one scope per note, one write target, no
-  inject-without-index — hold before any note is read.
-- **The feature now works on real vaults.** Rules 7 and 8 are the difference between a
-  design that validates elegantly and one that can be configured against a directory a
-  human actually made.
-- Alias-aware binding plus non-silent divergence reporting close the churn hole without
-  breaking multi-project use.
+- 一个文件、一条优先级链，沿用 #357 确立的惯例。
+- 每条规则都在加载时向关闭方向失败，因此无效配置意味着该功能是关闭的，而不是部分开启。
+- 跨字段不变式在所有相关字段都可见的地方校验，因此其他 ADR 所依赖的性质 —— 一条笔记一个 scope、一个写入目标、不存在「注入但未索引」 —— 在任何笔记被读取之前就成立。
+- **这个功能现在能在真实 vault 上工作了。** 规则 7 与规则 8 是「一个校验得很优雅的设计」和「一个能被配置到真人真正建的目录上」之间的差别。
+- 别名感知的 binding 加上不再沉默的分歧报告，在不破坏多项目使用的前提下堵上了漂移这个漏洞。
 
-**Negative, and accepted.**
+**负面，但接受。**
 
-- **Two path-validation regimes in one config model** — charset-free for read mappings,
-  charset-checked for the managed folder. A reviewer will ask why. Rule 8 states the
-  reason inline, and the security section restates it: read confinement is proven by
-  realpath containment at the sink, which needs no charset assumption, while
-  `safe_join_under_base` needs one by construction.
-- **Containment for read paths is proven at use time, not load time**, so a mapping that
-  will fail confinement is only reported by `scan`/`status`, not by config load. Mitigated
-  by `museloop memory vault scan --dry-run` being the documented first step.
-- **Hand-editing JSON is a poor authoring experience**, and a trailing-comma typo disables
-  the feature. Mitigated by `status` reporting validation errors by key and by shipping a
-  complete annotated example.
-- **No CLI setter in release one**, so a scripted install must template the file.
-- **The env var's asymmetry is surprising** until read.
-- **Restricting mappable scopes will block someone.** Settled by R4.
-- **Rule 5 rejects a configuration some user will try** — putting the vault inside
-  `~/.aws/museloop/`. The error message must explain why, not just refuse.
-- **The `unmapped_project_write` warning is a warning, not a refusal**, so a determined
-  misconfiguration can still produce two stores for one logical project. The Non-Goal is
-  about silence, and the silence is removed; a refusal would break legitimate cases.
+- **一个配置模型里有两套路径校验制度** —— 读映射不查字符集，受管目录查字符集。评审者一定会问为什么。规则 8 就地把理由说清楚了，安全性部分又复述一遍：读路径的约束性是在落地点用 realpath 包含性证明的，不需要任何字符集假设，而 `safe_join_under_base` 按其构造就需要一个。
+- **读路径的包含性是在使用时证明的，而不是加载时**，所以一个最终会违反约束性的映射只会由 `scan`/`status` 报告，而不会在配置加载时报告。缓解手段是：`museloop memory vault scan --dry-run` 是文档规定的第一步。
+- **手工编辑 JSON 是个糟糕的编写体验**，一个多余的逗号就会让整个功能失效。缓解手段是：`status` 按键报告校验错误，并随包提供一份完整的带注释示例。
+- **首个版本没有 CLI 设置接口**，所以脚本化安装必须自行模板化该文件。
+- **这个环境变量的不对称在读到之前会让人意外。**
+- **限制可映射的 scope 会挡住某个人。** 已由 R4 裁定。
+- **规则 5 会拒绝某种用户会尝试的配置** —— 把 vault 放进 `~/.aws/museloop/` 里。错误信息必须解释为什么，而不只是拒绝。
+- **`unmapped_project_write` 是警告而不是拒绝**，所以一份执意写错的配置仍可能为一个逻辑项目产出两个存储。非目标针对的是沉默，而沉默已被消除；拒绝会破坏合法场景。
 
-## Alternatives rejected
+## 被否决的替代方案
 
-### A. A new top-level `knowledge` or `vault` section in `MUSELOOPConfig`
+### A. 在 `MUSELOOPConfig` 里新增一个顶层 `knowledge` 或 `vault` 节
 
-Rejected. The vault is a memory content backend: gated by `memory.enabled`, served through
-`MemoryService`, indexed into `memory_metadata`, subject to the memory scope model. A
-sibling section would separate it from the switch that governs it and invite a future
-reader to assume independence from `memory.enabled` — a real bug, since that check is the
-first line of both injection entry points.
+否决。vault 是一个记忆内容后端：受 `memory.enabled` 门控，由 `MemoryService` 提供服务，被索引进 `memory_metadata`，受记忆 scope 模型约束。设一个平级节会把它与管辖它的开关割裂开来，并诱使未来的读者假定它独立于 `memory.enabled` —— 那是一个真实的 bug，因为这个检查是两个注入入口的第一行。
 
-### B. A separate file, for example `vault.json`
+### B. 单独一个文件，例如 `vault.json`
 
-Rejected. Issue #357's purpose was collapsing two configuration surfaces into one;
-`LEGACY_CONFIG_FILE` is read once for migration then ignored. A third file also fragments
-the audit story.
+否决。issue #357 的目的就是把两个配置界面合并成一个；`LEGACY_CONFIG_FILE` 只在迁移时读一次然后就弃用了。再加第三个文件只会让审计链更碎。
 
-### C. Env-var-driven configuration, following `NetworkConfig` and `AuthConfig`
+### C. 走 `NetworkConfig` 与 `AuthConfig` 那套环境变量驱动的配置
 
-Rejected. Those document their env-only status as a limitation of an incremental
-migration, not a model to copy. For paths and scope mappings it is actively unsafe: a
-`MUSELOOP_MEMORY_VAULT_ROOT` would let anything that can launch museloop nominate a directory as a
-knowledge source. The single enabled-flag var is included only because a disable switch is
-operationally valuable and can only reduce exposure.
+否决。那两个把自己的「仅环境变量」状态描述为渐进迁移的限制，而不是值得照抄的模型。对路径和 scope 映射来说，它实际上是不安全的：一个 `MUSELOOP_MEMORY_VAULT_ROOT` 会让任何能启动 museloop 的东西提名一个目录作为知识源。之所以只收一个启用标志变量，正是因为禁用开关在运维上很有价值，而且只会减少暴露。
 
-### D. Per-project configuration in the repository, for example `.museloop/vault.json`
+### D. 在仓库里做逐项目配置，例如 `.museloop/vault.json`
 
-Rejected for release one. Attractive — the mapping is project knowledge and `scope_id` is
-already a project identity — and a privilege-escalation vector: a file inside a cloned
-repository would let that repository declare which of the user's vault folders museloop may
-read and inject, on the first agent run after checkout. If wanted later, the safe shape is
-a repository file that *requests* a mapping plus a one-time interactive approval recorded
-in user-level settings.
+首个版本否决。它很有吸引力 —— 映射是项目知识，而 `scope_id` 本来就是项目身份 —— 同时也是一条提权路径：克隆进来的仓库里的一个文件，能让那个仓库在 checkout 后的第一次 agent 运行时就声明 museloop 可以读取和注入用户 vault 的哪些目录。如果以后想要，安全的形态是一个*请求*映射的仓库文件，加上一次交互式审批并记录在用户级设置里。
 
-### E. Store vault configuration in SQLite alongside the derived state
+### E. 把 vault 配置与派生状态一起存在 SQLite 里
 
-Rejected. Configuration is not derived state, and `rebuild` deletes derived state.
-Configuration in a table a maintenance command clears is a footgun, and it would put the
-security boundary somewhere an operator cannot review with a text editor or track in
-version control.
+否决。配置不是派生状态，而 `rebuild` 会删除派生状态。把配置放在一张维护命令会清空的表里是个坑，而且它会把安全边界放到运维人员既不能用文本编辑器复核、也无法纳入版本控制的地方。
 
-### F. Keep `safe_join_under_base` for mapping folders and require users to rename their folders
+### F. 映射目录继续用 `safe_join_under_base`，并要求用户改目录名
 
-Rejected, and named because it was revision 1's implicit position. It would preserve one
-uniform primitive at the cost of telling a user to rename `Projects/museloop Design` and
-`Références` before museloop will read them — i.e. requiring a vault reorganisation as a
-precondition for a feature whose entire premise is "use the vault you already have". It
-also does not buy real security: realpath containment at the sink is the property that
-prevents escape, and a charset allowlist is a proxy for it, not a substitute.
+否决，这里点名是因为这正是第 1 版隐含的立场。它会以「要求用户先把 `Projects/museloop Design` 和 `Références` 改名」为代价，换取一个统一的原语 —— 也就是把 vault 重新组织一遍当成一个「前提是你已有那个 vault」的功能的先决条件。它也没有换来真正的安全性：防止越界的是落地点处的 realpath 包含性，字符白名单只是它的代理，不是替代品。
 
-### G. Normalise non-ASCII folder names to an ASCII form at load
+### G. 在加载时把非 ASCII 目录名规范化为 ASCII 形式
 
-Rejected. It would let `safe_join_under_base` stay in place, and it introduces a mapping
-between two names for the same directory — so every finding, every `status` line and every
-`vault_relpath` would have to choose one, and Unicode normalization form differences
-(macOS NFD versus Linux NFC) would make the transformation platform-dependent. That is a
-determinism hazard ([adr-006-identity-and-change-detection.md](adr-006-identity-and-change-detection.md))
-in exchange for no security gain.
+否决。它能让 `safe_join_under_base` 原地保留，同时引入了同一目录两个名字之间的映射 —— 于是每个发现项、每行 `status` 输出和每个 `vault_relpath` 都得挑一个，而 Unicode 规范化形式的差异（macOS 的 NFD 与 Linux 的 NFC）会让这个变换依赖平台。那是一个确定性隐患（[adr-006-identity-and-change-detection.md](adr-006-identity-and-change-detection.md)），却换不来任何安全性收益。
 
-## Security and compliance implications
+## 安全与合规影响
 
-- **The configuration is the boundary, so it fails closed at load**, following the house
-  style in `_validate_project_id_override`.
-- **Read confinement does not depend on a character allowlist.** The property that
-  prevents escape is `os.path.realpath` followed by a single positive
-  `startswith(root + os.sep)` immediately before the filesystem sink, in the same
-  function. That is strictly stronger than a charset check for the threat that matters
-  (escaping the root) and it does not constrain the input domain. The charset check is
-  retained exactly where the primitive that needs it is used — the write path.
-- **The write path is narrower than the read path by design.** museloop reads folders the user
-  named and writes only into a folder whose name museloop constrains, so the set of paths museloop
-  can ever create is a strict, charset-bounded subset of the paths it can read.
-- **`federated` is unmappable** because it is the machine-wide shared tier whose write
-  path already runs `scan_for_secrets` and rejects credentials (`store()`, line 702).
-  Mapping a cloud-synced folder onto it would make a shared-by-design tier readable from a
-  directory replicated to other devices and possibly other people.
-- **`session` is unmappable** because AC2 explicitly warns about short-lived scopes being
-  written to a broadly shared or synced folder, and a session scope is ephemeral by
-  definition.
-- **`root` overlap rules prevent authority confusion.** Rule 5 keeps the native store and
-  the vault distinct so neither can be reinterpreted as the other; rule 6 keeps the graph
-  export root distinct so a generated projection cannot become a canonical source.
-- **No path is env-settable**, so the set of directories museloop may read is fixed by a file an
-  operator can review, diff and version.
-- **Bounds cannot be disabled**, so the denial-of-service protections in
-  [adr-004-supported-markdown-boundary.md](adr-004-supported-markdown-boundary.md) and the
-  recall body budget are not configurable away.
-- **Non-overlapping mappings and one-scope-one-location keep the existing authorization
-  model sound**, because `scope_write_allowed` and the relationship service's same-scope
-  invariant both assume a note has exactly one scope.
-- **Alias-aware binding is a security fix, not an ergonomic one.** Silent divergence
-  between the configured scope_id and the resolved one produces two stores for one logical
-  scope, which means an operator who believes a scope is vault-backed — and therefore
-  subject to the mapping's `inject` and `secret_gate` settings — could be served by a
-  native store subject to neither.
-- **Compliance review has a single artifact.** "What may museloop read, where may it write, and
-  what may be routed into automatic agent context?" is answered by one JSON object, with
-  `museloop memory vault status` as the machine-checkable confirmation that the object is valid
-  and that only the intended mappings are injectable. Automatic injection is not a
-  confidentiality guarantee: explicit recall and direct vault access remain separate paths,
-  and provider-bound automatic injection may redact credential-shaped substrings without
-  rewriting the source.
+- **配置就是边界，因此它在加载时向关闭方向失败**，沿用 `_validate_project_id_override` 中的本仓库风格。
+- **读的约束性不依赖字符白名单。** 防止越界的性质是 `os.path.realpath` 之后、在同一个函数里、紧贴文件系统落地点施加的一个正向 `startswith(root + os.sep)`。对于真正要紧的威胁（逃出 root 而言），这严格强于字符集检查，而且它不限制输入域。字符集检查被原样保留在需要它的那个原语所在之处 —— 写入路径。
+- **写入路径按设计比读取路径更窄。** museloop 读取用户命名的目录，只写入一个 museloop 约束了名字的目录，因此 museloop 能够创建的路径集合，是它能够读取的路径集合的一个严格且有字符集边界的子集。
+- **`federated` 不可映射**，因为它是机器范围共享层，其写入路径已经会跑 `scan_for_secrets` 并拒绝凭据（`store()`，第 702 行）。把一个云同步的目录映射到它上面，会让一个「按设计就是共享」的层变成可以从一个会复制到其他设备、甚至可能复制到别人那里的目录读取。
+- **`session` 不可映射**，因为 AC2 明确警告过短生命周期 scope 被写入被广泛共享或同步的目录，而 session scope 按定义就是临时的。
+- **`root` 的重叠规则防止权限混淆。** 规则 5 让原生存储与 vault 保持彼此分明，谁也不能被重新解释成对方；规则 6 让图导出根目录保持分明，使生成的投影不会变成权威来源。
+- **没有任何路径可由环境变量设置**，因此 museloop 可读取的目录集合由一个运维人员能复核、能 diff、能纳入版本的文件固定下来。
+- **上限不可关闭**，因此 [adr-004-supported-markdown-boundary.md](adr-004-supported-markdown-boundary.md) 里的拒绝服务防护和召回正文预算无法被配置掉。
+- **互不重叠的映射与「一个 scope 一个位置」让既有的授权模型保持可靠**，因为 `scope_write_allowed` 与关系服务的同 scope 不变式都假定一条笔记恰好有一个 scope。
+- **别名感知的 binding 是一项安全修复，而不是易用性改进。** 配置的 scope_id 与解析出的 scope_id 之间若沉默地分叉，就会为一个逻辑 scope 产生两个存储，这意味着一个以为某 scope 由 vault 支撑 —— 因而受该映射的 `inject` 与 `secret_gate` 设置约束 —— 的运维人员，可能被一个两者都不受约束的原生存储服务。
+- **合规评审有单一凭据。** 「museloop 可以读什么、可以往哪写、什么可以被路由进 agent 的自动上下文？」由一个 JSON 对象回答，并以 `museloop memory vault status` 作为机器可校验的确认：该对象有效，且只有预期的映射是可注入的。自动注入并不构成机密性保证：显式召回与直接访问 vault 仍是独立路径，而面向 provider 的自动注入可能对凭据形态的子串做脱敏，却不会重写来源。

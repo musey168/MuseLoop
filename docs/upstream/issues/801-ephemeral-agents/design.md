@@ -55,19 +55,19 @@
 
 ## 目录
 
-- [执行摘要](#executive-summary)
-- [状态](#status)
-- [0. 基线事实](#0-baseline-facts)
-- [1. ADR](#1-adrs)
-- [2. 与 #810 契约的冲突](#2-conflicts-with-the-810-contract)
-- [3. 切片（按顺序，每个均可独立合并）](#3-slices-in-order-each-independently-mergeable)
-- [4. 验收标准（Given/When/Then）](#4-acceptance-criteria-givenwhenthen)
-- [5. 风险（按排序）](#5-risks-ranked)
-- [6. 面向维护者的待定问题（按排序）](#6-open-questions-for-the-maintainer-ranked)
-- [7. 假设](#7-assumptions)
-- [8. 与 #810 的接口（独立说明）](#8-interface-with-810-standalone)
-- [9. 待批决策（等待维护者确认）](#9-proposed-decisions-awaiting-maintainer-confirmation)
-- [附录 A](#appendix-a-historical-interface-proposals)
+- [执行摘要](#执行摘要)
+- [状态](#状态)
+- [0. 基线事实](#0-基线事实)
+- [1. ADR](#1-adr)
+- [2. 与 #810 契约的冲突](#2-与-810-契约的冲突)
+- [3. 切片（按顺序，每个均可独立合并）](#3-切片按顺序每个均可独立合并)
+- [4. 验收标准（Given/When/Then）](#4-验收标准givenwhenthen)
+- [5. 风险（按排序）](#5-风险按排序)
+- [6. 面向维护者的待定问题（按排序）](#6-面向维护者的待定问题按排序)
+- [7. 假设](#7-假设)
+- [8. 与 #810 的接口（独立说明）](#8-与-810-的接口独立说明)
+- [9. 待批决策（等待维护者确认）](#9-待批决策等待维护者确认)
+- [附录 A](#附录-a历史接口提案)
 
 ## 0. 基线事实
 
@@ -213,13 +213,13 @@ auto_requires_decision_platform。
 
 | 字段 | 类型 | 规则 | 默认值 |
 |---|---|---|---|
-| `purpose` | pattern | `^[a-z][a-z0-9_]{2,31}$` | required |
-| `brief` | free, capped | UTF-8，最大 `max_brief_bytes`（ADR-6） | required |
-| `description` | free, capped | 最多 280 字符（store 的上界是 1024，`utils/agent_profiles.py`） | derived from `purpose` |
-| `provider` | closed | v1 中为 `claude_code` 或 `codex`，且必须在 `allowed_providers` 内 | the creator's provider |
-| `tools` | closed atoms | `fs_read, fs_list, fs_write, execute_bash, web_fetch` 的子集；不得含 `*`、`@builtin`、`@<server>` | `[fs_read, fs_list]` |
-| `model_tier` | closed, ordered | `small < medium < large`，或 `auto` | omitted |
-| `effort` | closed, ordered | `low < medium < high`，或 `auto` | omitted |
+| `purpose` | 模式匹配 | `^[a-z][a-z0-9_]{2,31}$` | 必填 |
+| `brief` | 自由文本，有上限 | UTF-8，最大 `max_brief_bytes`（ADR-6） | 必填 |
+| `description` | 自由文本，有上限 | 最多 280 字符（store 的上界是 1024，`utils/agent_profiles.py`） | 由 `purpose` 派生 |
+| `provider` | 封闭集合 | v1 中为 `claude_code` 或 `codex`，且必须在 `allowed_providers` 内 | 创建者的 provider |
+| `tools` | 封闭原子 | `fs_read, fs_list, fs_write, execute_bash, web_fetch` 的子集；不得含 `*`、`@builtin`、`@<server>` | `[fs_read, fs_list]` |
+| `model_tier` | 封闭、有序 | `small < medium < large`，或 `auto` | 省略 |
+| `effort` | 封闭、有序 | `low < medium < high`，或 `auto` | 省略 |
 
 Effort 有序，以便上限可以与之比较（C10）。
 
@@ -1527,7 +1527,7 @@ tier/effort 需要 E2，清理需要 E3，workflow spec 需要 E4，auto 需要 
 
 ## 6. 面向维护者的待定问题（按排序）
 
-Q1–Q13 是[第 9 节](#9-proposed-decisions-awaiting-maintainer-confirmation)中的提议决策，
+Q1–Q13 是[第 9 节](#9-待批决策等待维护者确认)中的提议决策，
 不是已确认的裁定。按优先级：严格上限／默认 provider
 （Q1/Q2）、单次启动与回退（Q3–Q5）、命名／内存（Q6/Q7）、workflow
 请求／创建／审批（Q8–Q10），以及裁决器内容／策略／资格

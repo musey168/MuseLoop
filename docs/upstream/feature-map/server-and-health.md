@@ -1,39 +1,40 @@
-# server-and-health
+# server-and-health（服务器与健康检查）
 
-Code citations in this entry were checked against commit `5a417bb55c4c32a1c7cc0255d20d274252603283`.
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-Everything else in museloop goes through one local HTTP server. If it's down, on the wrong
-home, or on the wrong backend, every later check fails in confusing ways, so check it
-first.
+本条目中的代码引用已对照 commit `5a417bb55c4c32a1c7cc0255d20d274252603283` 核对过。
 
-## What exists
+museloop 里其他所有东西都走同一个本地 HTTP server。如果它挂了、home 指错了、或者后端不对，
+后续每一次检查都会以令人困惑的方式失败，所以要先检查它。
 
-- **`museloop-server`**: the FastAPI server (`src/museloop/api/main.py`). It
-  listens on `127.0.0.1:9889` by default (`MUSELOOP_API_HOST`, `MUSELOOP_API_PORT`;
-  `constants.py:519-520`).
-- **The museloop home**: `~/.aws/museloop`, or `MUSELOOP_HOME_DIR` if set
-  (`constants.py:153-158`). It holds the database (`db/`), the logs (`logs/`, with one
-  file per terminal under `logs/terminal/`), `settings.json` and the server lock.
-- **The server lock**: `server.lock` in the museloop home. One `museloop-server` per home
-  (`utils/server_lock.py:57`).
-- **`museloop init`**: creates the database, repairs memory and seeds the built-in skills
-  (`cli/commands/init.py:213-225`).
-- **`museloop info`**: prints the database path and, inside a museloop session, that session's
-  terminal count (`cli/commands/info.py:33-78`).
-- **`GET /health`**: the server's version, active terminal backend and a few
-  binary probes (`api/main.py:2350-2405`).
-- Settings and env vars: [configuration.md](../configuration.md). API reference:
-  [api.md](../api.md).
+## 现有内容
 
-## How a user reaches it
+- **`museloop-server`**：FastAPI server（`src/museloop/api/main.py`）。默认监听
+  `127.0.0.1:9889`（`MUSELOOP_API_HOST`、`MUSELOOP_API_PORT`；
+  `constants.py:519-520`）。
+- **museloop home**：`~/.aws/museloop`，若设置了 `MUSELOOP_HOME_DIR` 则用后者
+  （`constants.py:153-158`）。里面放着数据库（`db/`）、日志（`logs/`，每个终端一个文件，
+  放在 `logs/terminal/` 下）、`settings.json` 和 server 锁。
+- **server 锁**：museloop home 下的 `server.lock`。每个 home 只允许一个
+  `museloop-server`（`utils/server_lock.py:57`）。
+- **`museloop init`**：创建数据库、修复记忆并植入内置 skills
+  （`cli/commands/init.py:213-225`）。
+- **`museloop info`**：打印数据库路径；在 museloop 会话内部还会打印该会话的
+  终端数量（`cli/commands/info.py:33-78`）。
+- **`GET /health`**：server 的版本、当前终端后端，以及若干二进制探测结果
+  （`api/main.py:2350-2405`）。
+- 配置项与环境变量见 [configuration.md](../configuration.md)；接口参考见
+  [api.md](../api.md)。
 
-- `museloop-server` (flags: `--host`, `--port`, `--terminal tmux|herdr|herdr-app`,
-  `--agents-dir`, `--decision <point>=off|shadow|on`).
-- `museloop init`, `museloop info`, `museloop --version`.
-- `curl http://localhost:${MUSELOOP_API_PORT:-9889}/health`.
-- The web UI's server card reads `version` from `/health`.
+## 用户如何触达它
 
-## How to drive it
+- `museloop-server`（参数：`--host`、`--port`、`--terminal tmux|herdr|herdr-app`、
+  `--agents-dir`、`--decision <point>=off|shadow|on`）。
+- `museloop init`、`museloop info`、`museloop --version`。
+- `curl http://localhost:${MUSELOOP_API_PORT:-9889}/health`。
+- Web 界面的 server 卡片从 `/health` 读取 `version`。
+
+## 如何驱动它
 
 ```bash
 museloop --version
@@ -50,8 +51,8 @@ memory_repair mode=apply total=0 repaired=0 unchanged=0 skipped=0 failed=0
 museloop initialized successfully. Seeded 16 builtin skills.
 ```
 
-Export the scratch variables and run `museloop init` as in [the scratch setup](README.md#conventions),
-then start the server in its own terminal with `museloop-server --port 19889`:
+按 [scratch 环境准备](README.md#约定)导出临时变量并运行 `museloop init`，
+然后在单独的终端里用 `museloop-server --port 19889` 启动 server：
 
 ```bash
 curl -s "http://localhost:${MUSELOOP_API_PORT:-9889}/health" | python3 -m json.tool
@@ -74,8 +75,7 @@ curl -s "http://localhost:${MUSELOOP_API_PORT:-9889}/health" | python3 -m json.t
 }
 ```
 
-Expect `status: ok` and the backend you meant. The `version` should match
-`museloop --version`.
+预期看到 `status: ok` 以及你指定的后端。`version` 应当与 `museloop --version` 一致。
 
 ```bash
 museloop info
@@ -85,7 +85,7 @@ Database path: <scratch-home>/db/museloop.db
 Not currently in a museloop session.
 ```
 
-Check the one-server-per-home rule by starting a second server on another port:
+在另一个端口上启动第二个 server，验证「每个 home 只允许一个 server」这条规则：
 
 ```bash
 museloop-server --port 19890
@@ -99,36 +99,33 @@ museloop: another server (PID <server-pid>, port 19889, started <timestamp>) alr
 ERROR:    Application startup failed. Exiting.
 ```
 
-Tests: `test/api/`, `test/utils/test_server_lock.py`, `test/api/test_server_lock_lifespan.py`.
+测试：`test/api/`、`test/utils/test_server_lock.py`、`test/api/test_server_lock_lifespan.py`。
 
-## What usually lies
+## 哪些地方通常会骗人
 
-- **`components.claude: "ok"` doesn't mean Claude Code works.** Each component is
-  `shutil.which()` on the server's own `PATH`, nothing more: no login, no version
-  check (`api/main.py:2357-2358`, `api/main.py:2397-2404`). `claude` is the only provider probed
-  there. For every provider, use `GET /agents/providers` (see
-  [providers](providers.md)).
-- **`components.herdr: "ok"` doesn't mean a herdr server is running.** It only means the
-  `herdr` binary is on `PATH`. What decides the backend is `terminal_backend`
-  (`api/main.py:2362-2367`).
-- **A second server is refused even on a different port.** The lock is per museloop home, not
-  per port (`utils/server_lock.py:57`; `api/main.py:1812-1825`). For a scratch server,
-  set both `MUSELOOP_HOME_DIR` and `--port`.
-- **The refused server exits with status 3, not 1.** The lock code raises
-  `SystemExit(1)` (`utils/server_lock.py:223-226`), but it runs inside uvicorn's startup,
-  and uvicorn reports a failed startup as exit status 3. A script that checks for `1`
-  misses it. Seen on 2026-11-20 on museloop 2.5.5.
-- **Inside a museloop agent pane, `museloop-server` and `museloop` point at the parent server.** museloop
-  passes its own `MUSELOOP_API_HOST`, `MUSELOOP_API_PORT` and `MUSELOOP_HOME_DIR` to every pane
-  (`utils/mcp_resolution.py:43-59`), and the tmux allowlist lets any `MUSELOOP_*` variable
-  through ([tmux.md](../tmux.md#forwarding-env-vars-to-spawned-agents)). So a test or
-  scratch server started from an agent pane uses the parent's home, unless you set these
-  variables yourself.
-- **`museloop info` is not a health check.** It calls the server only when the current tmux
-  session (or `MUSELOOP_SESSION_NAME`) starts with `museloop-`. Anywhere else it prints "Not
-  currently in a museloop session." whether a server is running or not
-  (`cli/commands/info.py:43-78`).
-- **`museloop-server --host ::` can't be reached by its own agents.** The server listens
-  IPv6-only, and the address museloop passes to agents can't express an IPv6 host. Use
-  `0.0.0.0`; agents are then pointed at `127.0.0.1` (`api/main.py:12776-12790`).
-  Checked live on 2026-10-26.
+- **`components.claude: "ok"` 不代表 Claude Code 能用。** 每个组件只是对 server 自己的
+  `PATH` 做一次 `shutil.which()`，仅此而已：没有登录 shell，也没有版本检查
+  （`api/main.py:2357-2358`、`api/main.py:2397-2404`）。那里只探测了 `claude` 这一个
+  provider。所有 provider 都要用 `GET /agents/providers` 查（见
+  [providers](providers.md)）。
+- **`components.herdr: "ok"` 不代表 herdr server 在跑。** 它只说明 `herdr` 这个二进制
+  在 `PATH` 上。决定后端的是 `terminal_backend`
+  （`api/main.py:2362-2367`）。
+- **换端口启动的第二个 server 同样会被拒绝。** 锁是按 museloop home 而非按端口计的
+  （`utils/server_lock.py:57`；`api/main.py:1812-1825`）。要起一个 scratch server，
+  得同时设置 `MUSELOOP_HOME_DIR` 和 `--port`。
+- **被拒绝的 server 以状态码 3 退出，不是 1。** 锁代码抛的是
+  `SystemExit(1)`（`utils/server_lock.py:223-226`），但它跑在 uvicorn 的启动流程里，
+  而 uvicorn 把启动失败报告为退出码 3。只判断 `1` 的脚本会漏掉它。
+  2026-11-20 在 museloop 2.5.5 上观察到。
+- **在 museloop 的 agent 面板里，`museloop-server` 和 `museloop` 指向的是父级 server。**
+  museloop 会把自己的 `MUSELOOP_API_HOST`、`MUSELOOP_API_PORT` 和 `MUSELOOP_HOME_DIR`
+  传给每个面板（`utils/mcp_resolution.py:43-59`），而 tmux 允许名单放行任何 `MUSELOOP_*`
+  变量（见 [tmux.md](../tmux.md#forwarding-env-vars-to-spawned-agents)）。所以从 agent
+  面板里启动的测试或 scratch server 会用父级的 home，除非你自己设置这些变量。
+- **`museloop info` 不是健康检查。** 只有当当前 tmux 会话（或 `MUSELOOP_SESSION_NAME`）
+  以 `museloop-` 开头时它才会去调 server；在任何其他地方，不管 server 有没有在跑，
+  它都只打印 "Not currently in a museloop session."（`cli/commands/info.py:43-78`）。
+- **`museloop-server --host ::` 连不上自己的 agent。** server 只监听 IPv6，而 museloop
+  传给 agent 的地址无法表达 IPv6 主机。用 `0.0.0.0`；这样 agent 会被指向
+  `127.0.0.1`（`api/main.py:12776-12790`）。2026-10-26 实测。

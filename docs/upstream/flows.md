@@ -121,7 +121,7 @@ museloop schedule remove daily-standup
 
 ## 通过 API 管理流程
 
-`museloop-server` 提供了校验、创建、编辑流程的路由，因此你不必自己编写流程文件。[API 概览](api.md#flows)列出了每条流程路由及其作用域。以下三条是编写类路由。
+`museloop-server` 提供了校验、创建、编辑流程的路由，因此你不必自己编写流程文件。[API 概览](api.md#流程)列出了每条流程路由及其作用域。以下三条是编写类路由。
 
 **校验定义。** `POST /flows/validate` 校验一个定义且不写入任何内容。它接收 `name`、`schedule`、`agent_profile`、`provider`（默认 `kiro_cli`）和 `prompt_template`，需要 read、write 或 admin 作用域。
 

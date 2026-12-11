@@ -1,194 +1,144 @@
-# ADR-003: Mapped-folder reads with managed-folder writes
+# ADR-003：映射文件夹读取，受管文件夹写入
 
-**Issue:** [#644](https://github.com/musey168/museloop/issues/644)
-**Status:** Proposed. **Unchanged in revision 3** — no ruling touched it; ruling R5's index-time secret gate is a boundary-table matter and lives in ADR-004. Revision 2 added rule 8 on the read/write path-validation asymmetry.
-**Decision owner:** the issue's open question "validate that whole-vault reads with managed-folder writes match user expectations before allowing edits to arbitrary notes"
-**Related:** [design.md](design.md), [adr-005-index-vs-injection-policies.md](adr-005-index-vs-injection-policies.md), [adr-007-configuration-surface.md](adr-007-configuration-surface.md)
+> 本文为上游 issue 归档记录，仅供追溯参考；issue 编号与文件名保持原样。
+
+**Issue：** [#644](https://github.com/musey168/museloop/issues/644)
+**状态：** 提议中。**在修订 3 中未变**——没有任何裁决触及它；裁决 R5 的索引期密钥门控属于边界表的事，写在 ADR-004 里。修订 2 在读写路径校验的不对称性上新增了规则 8。
+**决策归属：** 该 issue 的开放问题「在允许编辑任意笔记之前，先验证「整库读取 + 受管文件夹写入」是否符合用户预期」
+**相关：**[design.md](design.md)、[adr-005-index-vs-injection-policies.md](adr-005-index-vs-injection-policies.md)、[adr-007-configuration-surface.md](adr-007-configuration-surface.md)
 
 ---
 
-## Context
+## 背景
 
-The issue lists two shapes for release one and flags that the first needs
-validating:
+该 issue 为第一个版本列出两种形态，并指出第一种需要验证：
 
-- **Managed folder for both reads and writes** — "safer, but does not make existing
-  vault knowledge recallable without moving or importing it."
-- **Whole-vault read and write** — "more seamless, but museloop cannot safely preserve
-  every user schema, plugin convention, attachment, or concurrent edit in a first
-  release."
+- **读写都用受管文件夹**——「更安全，但在不搬迁或导入的前提下，无法让已有的 vault 知识变得可召回。」
+- **整库读写**——「更顺滑，但 museloop 无法在第一个版本里安全地保留用户的每一种 schema、插件约定、附件或并发编辑。」
 
-And separately, in Risks and Open Questions: "Validate that whole-vault reads with
-managed-folder writes match user expectations before allowing edits to arbitrary
-notes."
+另外在「风险与开放问题」里还有一条：「在允许编辑任意笔记之前，先验证「整库读取 + 受管文件夹写入」是否符合用户预期。」
 
-The forcing constraint is the issue's own acceptance criteria. AC2 requires:
-"Folder-to-scope mappings are explicit; private and short-lived scopes are not
-silently written to a broadly shared or synced folder." AC1 requires vault access be
-"confined to a configured root with explicit include/exclude rules."
+真正的约束来自该 issue 自己的验收标准。AC2 要求：「文件夹到作用域的映射是显式的；私密和短生命周期的作用域不会被静默写进一个被广泛共享或同步的文件夹。」AC1 要求 vault 访问「限制在一个配置的根目录下，并有明确的包含/排除规则。」
 
-A whole-vault read has to answer: what scope does a note in no mapped folder get?
-There are only two answers. A default scope — which is a silent mapping, exactly
-what AC2 forbids. Or no scope, meaning the note is not indexed — which is
-mapped-folder reads described differently. **The issue's "whole-vault read"
-alternative is therefore incoherent with its own AC2**, and that is the finding this
-ADR records rather than a preference.
+整库读取必须回答一个问题：不在任何映射文件夹里的笔记属于哪个作用域？只有两种答案。一个默认作用域——那是一种静默映射，正是 AC2 禁止的。或者没有作用域，意味着该笔记不被索引——那就是换个说法描述的映射文件夹读取。**因此该 issue 的「整库读取」备选方案与它自己的 AC2 并不自洽**，这就是本 ADR 记录的结论，而不是一份偏好。
 
-The other half is genuine and stands: managed-folder-only reads would defeat the
-feature's stated purpose. The first user story is "recall knowledge from selected
-vault folders so that I do not maintain a separate agent-only knowledge base."
+另一半是真实成立的：只读受管文件夹会让这个功能失去它声明的目的。第一个用户故事是「从选定的 vault 文件夹里召回知识，好让我不必维护一套只给智能体用的知识库。」
 
-## Decision
+## 决策
 
-**Reads are confined to explicitly mapped folders, minus exclusions. Writes are
-confined to a single managed folder. A note in no mapped folder is invisible to museloop
-— no row, no BM25 candidacy, no edge, no injection.**
+**读取被限制在显式映射的文件夹里，并扣除排除项。写入被限制在单一的受管文件夹里。不在任何映射文件夹里的笔记对 museloop 不可见——没有行、没有 BM25 候选、没有边、没有注入。**
 
-1. `mappings[]` is the read surface. Each mapping names a `folder` relative to the
-   vault root and the `(scope, scope_id)` it maps to. A `.md` file is a candidate
-   only if it is under some mapping's folder.
-2. **Mappings may not overlap.** No mapping's folder may be a prefix of another's.
-   Overlap would give a note two scopes, which is the ambiguity AC2 forbids.
-   Overlap is a config-load error.
-3. `exclude[]` holds glob patterns matched against the POSIX relative path,
-   subtracting from the mapped set. `.obsidian/`, `.trash/`, `.git/` and museloop's own
-   `_museloop-*` prefix are always excluded and are not configurable.
-4. `managed_folder` is one path, and it must itself lie inside exactly one mapping
-   whose `writable` is true. This is what ties "where writes go" to "which scope
-   they land in" and makes AC2's short-lived-scope warning enforceable at config
-   load rather than at write time.
-5. `writable` is per mapping and defaults false. Only the mapping containing
-   `managed_folder` may set it true in release one; a second writable mapping is a
-   config error, since two writable folders in one scope is two write targets.
-6. **`museloop memory vault scan --dry-run` is the validation affordance the issue
-   asks for**, and it is the default form of the command. It prints exactly which
-   notes would become recallable, which would be quarantined, and with which
-   findings — before any row is written. The user's answer to "does this match my
-   expectations" is a diff they can read, not a leap of faith.
-7. A note outside every mapping is not merely unindexed; a wikilink *to* it
-   resolves to nothing and produces a `link_excluded` finding rather than an edge.
-   An exclusion that leaks through a link is not an exclusion.
-8. **The read surface and the write surface are validated differently, and the write
-   surface is the strict subset.** A mapping's `folder` is validated for shape and
-   containment but not against a character allowlist, because real vault folders
-   contain spaces, apostrophes and non-ASCII characters; containment is proven at use
-   time by `os.path.realpath` plus a single positive `startswith(root + os.sep)`
-   inline beside each filesystem sink. `managed_folder` is additionally
-   charset-validated, because the write path composes targets with
-   `safe_join_under_base`, which validates each segment against
-   `\A[A-Za-z0-9._-]+\Z`. The consequence worth stating plainly: **the set of paths
-   museloop can ever create is a charset-bounded subset of the paths it can read**, which
-   is the shape you want when reads are broad and writes are narrow. Full rules in
-   [adr-007-configuration-surface.md](adr-007-configuration-surface.md) rules 7 and 8.
+1. `mappings[]` 是读取面。每个映射指名一个相对于 vault 根的 `folder`，以及它映射到的
+   `(scope, scope_id)`。一个 `.md` 文件只有在位于某个映射的 folder 之下时才是候选。
+2. **映射之间不得重叠。** 任何映射的 folder 都不能是另一个的前缀。重叠会让一篇笔记
+   拥有两个作用域，这正是 AC2 禁止的歧义。重叠是配置加载错误。
+3. `exclude[]` 存放针对 POSIX 相对路径匹配的 glob 模式，从映射集合里减去。`.obsidian/`、
+   `.trash/`、`.git/` 以及 museloop 自己的 `_museloop-*` 前缀始终被排除，且不可配置。
+4. `managed_folder` 是单一路径，而且它自身必须位于恰好一个 `writable` 为 true 的映射
+   之内。这正是把「写入到哪里」与「它们落入哪个作用域」绑定起来的东西，也让 AC2 关于
+   短生命周期作用域的警告可以在配置加载时强制，而不是等到写入时。
+5. `writable` 按映射设置，默认 false。在第一个版本里只有包含 `managed_folder` 的那个
+   映射可以设为 true；第二个可写映射是配置错误，因为一个作用域里两个可写文件夹就是
+   两个写入目标。
+6. **`museloop memory vault scan --dry-run` 正是该 issue 所要求的验证工具**，也是这条
+   命令的默认形式。在写入任何一行之前，它会精确打印哪些笔记会变得可召回、哪些会被隔离、
+   以及带着哪些发现。用户对「这符合我的预期吗」的回答是一个可以读的 diff，而不是一次
+   信仰之跃。
+7. 不在所有映射之内的笔记不只是没被索引；指向它的 wikilink *解析不到任何东西*，并产生
+   一条 `link_excluded` 发现而不是一条边。一个能通过链接漏掉的排除项就不是排除项。
+8. **读取面与写入面的校验方式不同，而写入面是严格的子集。** 映射的 `folder` 会被校验
+   形状与包含关系，但不按字符允许名单校验，因为真实的 vault 文件夹里有空格、撇号和
+   非 ASCII 字符；包含关系在使用时由 `os.path.realpath` 加上紧挨每个文件系统 sink 的
+   一处正向 `startswith(root + os.sep)` 来证明。`managed_folder` 额外做字符集校验，
+   因为写入路径用 `safe_join_under_base` 组装目标，它会把每一段按
+   `\A[A-Za-z0-9._-]+\Z` 校验。有一点值得直说：**museloop 永远能创建的路径集合，是它
+   能读取的路径集合的一个字符集受限的子集**，当读取宽、写入窄时，这正是你想要的形态。
+   完整规则见 [adr-007-configuration-surface.md](adr-007-configuration-surface.md) 的
+   规则 7 与规则 8。
 
-## Consequences
+## 后果
 
-**Positive.**
+**正面。**
 
-- Satisfies AC2 and AC3 simultaneously, which neither of the issue's two listed
-  alternatives does: existing vault knowledge becomes recallable (AC3) and every
-  scope assignment is explicit (AC2).
-- The read surface is enumerable and auditable. An operator can answer "what can
-  museloop see?" by reading the mappings list, without reasoning about the whole vault's
-  contents.
-- Adoption is incremental. A user maps one folder, runs a dry-run scan, reads the
-  plan, and only then applies. Widening is adding a mapping.
-- Confidential material is excluded by *default* rather than by remembering to
-  exclude it. The default read surface is empty.
-- No note is ever moved or copied to become recallable, which is what
-  managed-folder-only reads would have required.
+- 同时满足 AC2 与 AC3，而该 issue 列出的两个备选方案都做不到：已有的 vault 知识变得
+  可召回（AC3），而每一次作用域分配都是显式的（AC2）。
+- 读取面可枚举、可审计。运维方可以通过读一遍 mappings 列表来回答「museloop 能看到
+  什么」，而不必推理整个 vault 的内容。
+- 采用是渐进的。用户映射一个文件夹，跑一次 dry-run 扫描，读一遍计划，然后才应用。
+  扩大范围就是加一条映射。
+- 机密材料是*默认*被排除的，而不是要记得去排除。默认读取面是空的。
+- 没有任何笔记需要搬迁或拷贝才能变得可召回，而这正是只读受管文件夹所要求的。
 
-**Negative, and accepted.**
+**负面，但接受。**
 
-- **Configuration burden.** A user with knowledge scattered across many folders
-  writes several mappings, or reorganizes. This is the direct cost of AC2, and the
-  dry-run scan plus a `status` view that names unmapped-but-linked targets makes
-  the gap visible instead of silent.
-- **New notes in unmapped folders stay invisible with no notification.** There is
-  no watcher and nothing scans outside the mappings, so museloop cannot report "you
-  wrote a note somewhere I cannot see". The only signal is a `link_excluded`
-  finding when a mapped note links to it. Documented as a known limitation.
-- **Not literally either listed alternative.** A reader of the issue may expect one
-  of the two. This ADR is the record of why, and the correction is carried in
-  `design.md` under Corrections to the issue.
-- **One managed folder means all agent-authored knowledge for a scope lands in one
-  directory**, which will grow large. Acceptable: it is a flat directory of
-  Markdown notes, which is exactly what Obsidian is built to browse, and the
-  alternative (per-type subfolders) adds path composition surface for no security
-  benefit.
+- **配置负担。** 知识散落在许多文件夹里的用户要写好几条映射，或者重新整理。这正是
+  AC2 的直接代价，而 dry-run 扫描加上一个会点名「未映射但被链接」目标的 `status` 视图，
+  让这个缺口变得可见而不是无声无息。
+- **未映射文件夹里的新笔记保持不可见且没有通知。** 没有 watcher，也没有任何东西扫描
+  映射之外，所以 museloop 无法报告「你在某个我看不见的地方写了笔记」。唯一的信号是
+  当一篇已映射的笔记链接到它时产生的 `link_excluded` 发现。这被记录为已知限制。
+- **严格来说不是列出的任何一个备选方案。** 读这个 issue 的人可能预期其中之一。本 ADR
+  记录的是原因，更正在 `design.md` 的「对 issue 的更正」一节里。
+- **一个受管文件夹意味着某个作用域下所有由智能体撰写的知识都落进一个目录**，它会变得
+  很大。可以接受：它是一个扁平的 Markdown 笔记目录，而这正是 Obsidian 被设计来浏览的
+  东西；另一个选择（按类型分子文件夹）只增加路径组装的表面积，却不带来任何安全收益。
 
-## Alternatives rejected
+## 被否决的备选方案
 
-### A. Whole-vault reads, managed-folder writes
+### A. 整库读取，受管文件夹写入
 
-Rejected as incoherent with AC2, as argued above: it requires either a default
-scope for unmapped notes (a silent mapping) or non-indexing of unmapped notes
-(which is this decision). Beyond the contradiction, it maximizes exposure of exactly
-the material most likely to be confidential — a personal vault's daily notes,
-journals and meeting minutes — by default rather than by choice, and it makes the
-supported-boundary problem unbounded, since every plugin format and attachment type
-anywhere in the vault becomes something the parser must classify.
+按上文所论，与 AC2 不自洽，因而被否决：它要求未映射的笔记要么有一个默认作用域（一种
+静默映射），要么不被索引（而那就是本决策）。除了这处矛盾之外，它默认（而非由用户选择）
+就把恰恰最可能是机密的那批材料——个人 vault 的每日笔记、日记和会议纪要——暴露面拉到
+最大，并且让「受支持的边界」问题变得没有上界，因为 vault 里任何位置的任何插件格式和
+附件类型都成了解析器必须分类的东西。
 
-### B. Managed-folder-only for both reads and writes
+### B. 读写都只用受管文件夹
 
-Rejected. It is the safest possible surface and it defeats the feature. The issue's
-Overview names the problem as "existing vault notes are not directly recallable",
-and its first user story asks for recall from selected vault folders. A
-managed-folder-only read surface means the user must move or import notes to make
-them recallable, which is what OKF export/import (#345) already offers — so this
-alternative ships no new capability. It is retained as the effective behavior for a
-user who maps only the managed folder, which is a legitimate conservative
-configuration rather than a separate mode.
+被否决。它是可能的最安全表面，也让它失去这个功能。该 issue 的「概述」把问题点名为
+「已有的 vault 笔记不能直接召回」，而它的第一个用户故事要求从选定的 vault 文件夹里
+召回。只读受管文件夹意味着用户必须搬迁或导入笔记才能让它们可召回，而那正是 OKF
+导出/导入（#345）已经提供的东西——所以这个备选方案不带来任何新能力。它被保留为
+「只映射了受管文件夹的用户」的有效行为，那是一种正当的保守配置，而不是一个独立模式。
 
-### C. Whole-vault reads with a mandatory explicit default-scope declaration
+### C. 整库读取，并强制声明一个显式的默认作用域
 
-Rejected. It is the honest version of alternative A — the default is declared, so
-it is not literally silent. It still fails AC2 in substance: every note the user has
-not thought about lands in a declared scope, so the exposure decision is made once,
-in advance, for material that does not exist yet. It also leaves the parser facing
-the whole vault, so the supported-boundary and quarantine surface is unbounded. If
-a future release wants a broader read surface, the right shape is an `include[]`
-glob list per mapping — additive to this decision, not a replacement for it.
+被否决。它是备选 A 的诚实版本——默认值被声明了，所以不算字面意义上的静默。但它在
+实质上仍然违反 AC2：用户没有想过的每一篇笔记都会落进一个声明过的作用域，所以这个暴露
+决定是对尚不存在的材料一次性提前做出的。它还让解析器面对整个 vault，于是受支持的
+边界与隔离表面都没有上界。如果未来的版本想要更宽的读取面，正确的形态是每个映射一个
+`include[]` glob 列表——是对本决策的补充，不是替换。
 
-### D. Writes to any mapping with `writable: true`, not a single managed folder
+### D. 写入任何 `writable: true` 的映射，而不只是单一受管文件夹
 
-Rejected for release one. It is a natural generalization and it removes the single
-audit point that makes AC7 and AC8 cheap to prove: today a test can assert that
-every write path composes its target under exactly one base. With several writable
-folders the assertion becomes "under one of N bases", which is a weaker property and
-a larger review. Deferred, not refused — the config schema already carries
-`writable` per mapping, so relaxing this is removing the "only the managed folder's
-mapping may be writable" validation.
+第一个版本否决。它是一个自然的推广，也去掉了那个让 AC7 与 AC8 易于证明的单一审计点：
+今天一个测试可以断言每条写入路径都把目标组装在恰好一个基目录之下。有了多个可写文件
+夹，这个断言就变成「在 N 个基目录之一之下」，那是一个更弱的属性和更大的评审面。
+这是推迟，不是拒绝——配置 schema 已经按映射带了 `writable`，所以放宽它就是去掉
+「只有受管文件夹所在的映射才可写」这项校验。
 
-## Security and compliance implications
+## 安全与合规影响
 
-- **Default-empty read surface.** Nothing in the vault is readable until a folder
-  is mapped. This is the strongest available posture for a directory that may hold
-  confidential material, and it is why `memory.vault.enabled` defaulting false is
-  not sufficient on its own — an enabled vault with no mappings still reads nothing.
-- **Non-overlapping mappings are a scope-isolation control.** Because a note
-  belongs to exactly one mapping, it has exactly one scope, so the existing
-  scope-based authorization and the relationship service's same-scope invariant
-  continue to mean what they mean for native memory.
-- **`managed_folder` inside a writable mapping is the AC2 enforcement point.** The
-  criterion is about not writing a private or short-lived scope into a broadly
-  shared folder. Because the managed folder's scope is fixed by the mapping that
-  contains it, and because `session` and `federated` are not mappable at all
-  ([ADR-007](adr-007-configuration-surface.md)), the dangerous combination is
-  rejected at config load rather than caught at write time.
-- **Exclusions are enforced before parsing, not after.** An excluded path is never
-  opened, so an excluded note cannot contribute a parse failure, a finding
-  containing its path fragments, or a timing signal. Always-excluded paths
-  (`.obsidian/`, `.trash/`, `.git/`) are not configurable, so a mis-edited config
-  cannot pull museloop into Obsidian's own configuration or a user's deleted notes.
-- **A permissive read charset is not a weaker boundary.** What prevents escape from
-  the vault root is realpath containment asserted immediately before the open, not a
-  character allowlist; an allowlist is a proxy for that property, not a substitute
-  for it. Insisting on the allowlist for read paths would have made this decision
-  unimplementable against any real vault while adding no defence against traversal —
-  see rule 8 and
-  [adr-007-configuration-surface.md](adr-007-configuration-surface.md) alternative F.
-- **Dry-run-first is the compliance review step.** For an organization that needs to
-  approve what an agent may read, `museloop memory vault scan --dry-run` produces the
-  reviewable artifact — a list of paths and scopes — before any state changes. The
-  approval is on evidence rather than on intent.
+- **默认为空的读取面。** 在有文件夹被映射之前，vault 里没有任何东西可读。对于一个可能
+  存放机密材料的目录，这是可得的最强姿态，也正因如此 `memory.vault.enabled` 默认
+  false 本身并不足够——一个启用但没有任何映射的 vault 仍然读不到任何东西。
+- **不重叠的映射是一种作用域隔离控制。** 因为一篇笔记恰好属于一个映射，它就恰好拥有
+  一个作用域，于是既有的基于作用域的授权以及关系服务的同作用域不变式，继续保有它们
+  对原生记忆所拥有的含义。
+- **位于可写映射之内的 `managed_folder` 是 AC2 的执行点。** 该判据针对的是不把私密或
+  短生命周期的作用域写进一个被广泛共享的文件夹。因为受管文件夹的作用域由包含它的
+  映射固定下来，又因为 `session` 与 `federated` 根本不可映射
+  （[ADR-007](adr-007-configuration-surface.md)），那个危险的组合会在配置加载时就被
+  拒绝，而不是等到写入时才被抓住。
+- **排除项在解析之前强制，而不是之后。** 被排除的路径永远不会被打开，所以被排除的
+  笔记无法贡献一个解析失败、一条含其路径片段的发现，或一个时序信号。始终排除的路径
+  （`.obsidian/`、`.trash/`、`.git/`）不可配置，所以一份编辑错的配置无法把 museloop
+  拽进 Obsidian 自己的配置或用户已删除的笔记里。
+- **宽松的读取字符集不是更弱的边界。** 阻止逃出 vault 根目录的，是在打开之前立即断言
+  的 realpath 包含关系，而不是字符允许名单；允许名单只是该属性的代理，不是它的替代。
+  如果坚持对读取路径也用允许名单，这个决策在任何真实 vault 面前都无法实现，同时对
+  路径穿越也没有增加任何防御——见规则 8 与
+  [adr-007-configuration-surface.md](adr-007-configuration-surface.md) 的备选 F。
+- **先 dry-run 是合规评审的那一步。** 对于需要审批「智能体可以读什么」的组织，
+  `museloop memory vault scan --dry-run` 会在任何状态变化之前产出可评审的产物——一份
+  路径与作用域的清单。审批是基于证据，而不是基于意图。

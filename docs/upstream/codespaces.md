@@ -1,25 +1,26 @@
-# Working in GitHub Codespaces
+# 在 GitHub Codespaces 中工作
 
-This project runs end-to-end inside a GitHub Codespace. The server, the Web UI,
-and the dev workflow are all pre-wired — you just need to start the server and
-forward the port.
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-## Prerequisites
+本项目整体跑在 GitHub Codespace 里。服务器、Web 界面与开发流程都已预先接好——你只
+需要启动服务器并转发端口。
 
-A GitHub account with Codespaces enabled. The default Codespace machine type
-(2 vCPU / 8 GB RAM) is enough for development and tests.
+## 前置条件
 
-The repository does not yet ship a custom `.devcontainer/devcontainer.json`, so
-Codespaces uses the default `universal` image. The first build installs:
+一个启用了 Codespaces 的 GitHub 账号。默认的 Codespace 机器类型（2 vCPU / 8 GB 内存）
+对开发和测试来说足够了。
 
-- Python 3.x and `uv` (via the default image)
-- tmux and a few CLI tools
+本仓库还没有自带定制的 `.devcontainer/devcontainer.json`，所以 Codespaces 使用默认的
+`universal` 镜像。首次构建会安装：
 
-No additional setup steps are required.
+- Python 3.x 与 `uv`（通过默认镜像）
+- tmux 与若干 CLI 工具
 
-## Start the server
+不需要额外的设置步骤。
 
-From the codespace terminal, in the repository root:
+## 启动服务器
+
+在 codespace 终端里，位于仓库根目录：
 
 ```bash
 pkill -9 -f "museloop-server" || true
@@ -32,74 +33,70 @@ MUSELOOP_WS_ALLOWED_CLIENTS="*" \
   uv run museloop-server --host 0.0.0.0 --port 9889
 ```
 
-What each variable does:
+各个变量分别做什么：
 
-| Variable                  | Why we set it                                                                                                          |
+| 变量                  | 为什么这样设                                                                                                          |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `MUSELOOP_API_HOST=0.0.0.0`    | Bind on all interfaces so the GitHub port-forward proxy can reach the server. `127.0.0.1` will not work through a forwarded URL. |
-| `MUSELOOP_API_PORT=9889`       | The port the forwarded URL maps to.                                                                                    |
-| `MUSELOOP_ALLOWED_HOSTS="*"`   | FastAPI's `TrustedHostMiddleware` accepts the `*.app.github.dev` forwarded hostname.                                   |
-| `MUSELOOP_WS_ALLOWED_CLIENTS="*"` | WebSocket connections whose peer IP is the forwarding proxy (not loopback) are accepted.                            |
+| `MUSELOOP_API_HOST=0.0.0.0`    | 绑定所有接口，好让 GitHub 的端口转发代理能访问到服务器。通过转发后的 URL 访问时 `127.0.0.1` 不管用。 |
+| `MUSELOOP_API_PORT=9889`       | 转发后的 URL 映射到的端口。                                                                                    |
+| `MUSELOOP_ALLOWED_HOSTS="*"`   | FastAPI 的 `TrustedHostMiddleware` 接受转发后的 `*.app.github.dev` 主机名。                                   |
+| `MUSELOOP_WS_ALLOWED_CLIENTS="*"` | 对端 IP 为转发代理（而非回环地址）的 WebSocket 连接会被接受。                            |
 
-The terminal WebSocket also enforces an `Origin` check to block cross-site
-WebSocket hijacking (CWE-1385). No extra variable is needed here: the viewer is
-served by museloop-server through the same forwarded hostname, so the handshake's
-`Origin` authority matches its `Host` and is accepted as same-origin. If you
-ever serve the viewer from a *different* origin than the museloop-server host, allow
-that origin explicitly with `MUSELOOP_WS_ALLOWED_ORIGINS="https://<that-origin>"`.
+终端 WebSocket 还会强制检查 `Origin`，以阻止跨站 WebSocket 劫持（CWE-1385）。这里不需要
+额外变量：查看器是由 museloop-server 通过同一个转发后的主机名提供的，所以握手中的
+`Origin` 主机与其 `Host` 一致，会被当作同源接受。如果你以后要从不属于
+museloop-server 主机名的*另一个*源提供查看器，就用
+`MUSELOOP_WS_ALLOWED_ORIGINS="https://<that-origin>"` 显式允许那个源。
 
-> **Prefer a scoped host over `"*"`.** `MUSELOOP_ALLOWED_HOSTS="*"` disables
-> `TrustedHostMiddleware`'s Host validation, which is what makes the WebSocket
-> same-origin check DNS-rebinding-safe. If you know your Codespace hostname, set
-> `MUSELOOP_ALLOWED_HOSTS="<name>-9889.app.github.dev"` instead of `"*"` to keep that
-> protection. Use `"*"` only when the exact hostname is not known ahead of time.
+> **优先用有范围的 host，而不是 `"*"`。** `MUSELOOP_ALLOWED_HOSTS="*"` 会关闭
+> `TrustedHostMiddleware` 的 Host 校验，而正是这项校验让 WebSocket 的同源检查能防住
+> DNS rebinding。如果你知道自己的 Codespace 主机名，就把
+> `MUSELOOP_ALLOWED_HOSTS="<name>-9889.app.github.dev"` 设成它而不是 `"*"`，以保留这层
+> 保护。只有在事先无法确定确切主机名时才用 `"*"`。
 
-You should see:
+你应当看到：
 
 ```
 INFO:     Uvicorn running on http://0.0.0.0:9889 (Press CTRL+C to quit)
 ```
 
-## Forward the port
+## 转发端口
 
-1. Open the **Ports** tab in the codespace.
-2. If port `9889` is not listed, add it (local port `9889`).
-3. Right-click the row and set visibility to **Public** if you want to open the
-   UI from a browser not signed into GitHub. **Private** works only inside
-   GitHub.com tabs authenticated to the codespace.
-4. Click the forwarded address — the URL has the form
-   `https://<codespace-name>-9889.app.github.dev/`.
+1. 打开 codespace 里的 **Ports** 标签页。
+2. 如果端口 `9889` 没被列出，就添加它（本地端口 `9889`）。
+3. 右键点击那一行，把可见性设为 **Public**，如果你想从没有登录 GitHub 的浏览器里打开
+   UI。**Private** 只在已对该 codespace 完成认证的 GitHub.com 标签页里有效。
+4. 点击转发后的地址——URL 形如
+   `https://<codespace-name>-9889.app.github.dev/`。
 
-Open the bare URL with no path. `museloop-server` serves the Web UI at `/`, and
-hitting any unknown path (including the codespace chrome's trailing
-`<environment_details>`) returns **HTTP 404** because the SPA only has a
-catch-all route for client-side navigation.
+打开不带任何路径的裸 URL。`museloop-server` 在 `/` 上提供 Web 界面，而访问任何未知
+路径（包括 codespace 外壳那个结尾的 `<environment_details>`）都会返回 **HTTP 404**，
+因为这个 SPA 只有一个用于客户端导航的 catch-all 路由。
 
-## Verify
+## 验证
 
-From inside the codespace terminal:
+在 codespace 终端内部：
 
 ```bash
 curl -sS -o /dev/null -w "%{http_code}\n" http://127.0.0.1:9889/health   # 200
 curl -sS -o /dev/null -w "%{http_code}\n" http://127.0.0.1:9889/         # 200
 ```
 
-If `/health` returns 200 inside the codespace but the forwarded URL returns
-404, the issue is the port forward, not the server. Re-check the **Ports** tab.
+如果 `/health` 在 codespace 内部返回 200，而转发后的 URL 返回 404，那问题出在端口转发
+而不是服务器。重新检查 **Ports** 标签页。
 
-## Troubleshooting
+## 排障
 
-| Symptom                                                                                  | Cause / Fix                                                                                                                                |
+| 症状                                                                                  | 原因 / 修复                                                                                                                                |
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Forwarded URL returns 404 immediately                                                    | Port `9889` is not forwarded, the codespace is suspended, or visibility is **Private** in an incognito tab. Open the **Ports** tab and wake / re-add the port. |
-| `curl http://127.0.0.1:9889/` works but the forwarded URL 404s                            | The codespace auto-suspended. Open the codespace in a GitHub.com tab to wake it, then retry.                                               |
-| `curl http://127.0.0.1:9889/health` fails with connection refused                         | The `museloop-server` process is not running. Restart it using the command in [Start the server](#start-the-server).                            |
-| `curl http://127.0.0.1:9889/some/path` 404s while `/` works                              | Expected — only `/`, `/health`, `/docs`, and the OpenAPI routes are registered. The Web UI handles other paths client-side.               |
-| WebSocket connection fails with 400/403                                                  | `MUSELOOP_WS_ALLOWED_CLIENTS` is too restrictive. Set it to `"*"` for local dev.                                                                |
-| Browser shows "No webpage was found" on the forwarded URL                                | Either the codespace is stopped or the port is not forwarded. See above.                                                                   |
+| 转发后的 URL 立刻返回 404                                                    | 端口 `9889` 没有被转发、codespace 处于挂起状态，或者在无痕标签页里可见性是 **Private**。打开 **Ports** 标签页并唤醒 / 重新添加该端口。 |
+| `curl http://127.0.0.1:9889/` 能通，但转发后的 URL 404s                            | codespace 自动挂起了。在 GitHub.com 标签页里打开该 codespace 唤醒它，然后重试。                                               |
+| `curl http://127.0.0.1:9889/health` 报连接被拒绝                         | `museloop-server` 进程没在运行。用[启动服务器](#启动服务器)里的命令重启它。                            |
+| `curl http://127.0.0.1:9889/some/path` 404 而 `/` 正常                              | 预期之内——只注册了 `/`、`/health`、`/docs` 以及 OpenAPI 路由。其他路径由 Web 界面在客户端处理。               |
+| WebSocket 连接失败并报 400/403                                                  | `MUSELOOP_WS_ALLOWED_CLIENTS` 限制得太严。本地开发时把它设成 `"*"`。                                                                |
+| 浏览器在转发后的 URL 上显示 "No webpage was found"                                | 要么 codespace 已停止，要么端口没有被转发。见上文。                                                                   |
 
-## Stopping the server
+## 停止服务器
 
-`Ctrl+C` in the terminal where `museloop-server` is running. The codespace will
-auto-suspend after the default idle timeout (30 minutes); the forwarded URL
-will start returning 404 once the codespace is suspended.
+在运行 `museloop-server` 的终端里按 `Ctrl+C`。codespace 会在默认的空闲超时（30 分钟）
+后自动挂起；一旦 codespace 挂起，转发后的 URL 就会开始返回 404。

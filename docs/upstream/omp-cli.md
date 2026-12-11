@@ -1,21 +1,21 @@
-# Oh My Pi Provider
+# Oh My Pi provider
 
-museloop supports [Oh My Pi (OMP)](https://github.com/can1357/oh-my-pi) through the
-public provider name `omp`. The integration starts the user's normal interactive
-OMP, then adds only museloop's role context and profile MCP servers.
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-## Prerequisites
+museloop 通过公开的 provider 名称 `omp` 支持 [Oh My Pi (OMP)](https://github.com/can1357/oh-my-pi)。
+该集成会启动用户平常使用的交互式 OMP，然后只追加 museloop 的角色上下文与 profile MCP 服务器。
 
-- OMP 17.2.10 or 18.x on `PATH` (`omp --version`); 18.x is verified on
-  18.20.0 and 18.20.2
-- An authenticated OMP model account; run `omp` directly and use its normal
-  authentication flow before launching through museloop
-- tmux, required by museloop's terminal backend
+## 前置条件
 
-museloop does not install OMP or modify its authentication, approval mode, tool
-policy, model catalog, rules, skills, or project configuration.
+- `PATH` 上有 OMP 17.2.10 或 18.x（`omp --version`）；18.x 已在 18.20.0 与 18.20.2 上验证
+- 已认证的 OMP 模型账号；通过 museloop 启动之前，先直接运行 `omp` 并走完它平常的
+  认证流程
+- tmux，museloop 的终端后端需要它
 
-## Quick start
+museloop 不会安装 OMP，也不会修改它的认证、审批模式、工具策略、模型目录、规则、
+skills 或项目配置。
+
+## 快速开始
 
 ```bash
 museloop install developer --provider omp
@@ -23,128 +23,119 @@ uv run museloop-server
 museloop launch --agents developer --provider omp
 ```
 
-`--auto-approve` skips museloop's workspace confirmation only. It does not change
-OMP's approval policy. Choose a model for one launch with:
+`--auto-approve` 只会跳过 museloop 的工作区确认，不会改变 OMP 的审批策略。
+可以为单次启动指定模型：
 
 ```bash
 museloop launch --agents developer --provider omp --model openai/gpt-5.6
 ```
 
-The explicit `--model` value wins over the profile's `model`; otherwise the
-profile value is used. With neither value, OMP chooses from its normal native
-configuration.
+显式的 `--model` 值优先于 profile 的 `model`；否则使用 profile 的值。两者都没有时，
+由 OMP 按其平常的原生配置自行选择。
 
-## Native configuration is preserved
+## 保留原生配置
 
-The launch command intentionally omits OMP flags that replace or narrow native
-behaviour: `--profile`, `--tools`, `--no-tools`, `--no-skills`, `--no-rules`,
-`--no-extensions`, `--auto-approve`, and `--approval-mode`.
+启动命令有意省略了那些会替换或收窄原生行为的 OMP 标志：`--profile`、`--tools`、
+`--no-tools`、`--no-skills`、`--no-rules`、`--no-extensions`、`--auto-approve`
+以及 `--approval-mode`。
 
-It adds one `--config $MUSELOOP_HOME_DIR/tmp/omp/<terminal-id>/museloop-input.yml`
-overlay (mode `0600`). OMP reads `--config` after the global and project
-settings, so they stay in effect; the overlay sets only
-`paste.largeMenuThreshold: 0`. From OMP 18.3.1 a paste of 100 lines or more
-otherwise opens a "Pasted N lines" menu, and the Enter that museloop sends to submit
-a task would pick the menu's first entry and leave the task in the composer.
-Large pastes still collapse to an attachment chip and submit normally.
+它只追加一个 `--config $MUSELOOP_HOME_DIR/tmp/omp/<terminal-id>/museloop-input.yml`
+覆盖层（权限 `0600`）。OMP 在全局设置与项目设置之后才读取 `--config`，因此它们仍然
+生效；该覆盖层只设置 `paste.largeMenuThreshold: 0`。从 OMP 18.3.1 起，粘贴 100 行
+或更多内容本会弹出「Pasted N lines」菜单，而 museloop 为提交任务而发送的回车会选中
+菜单第一项，让任务留在输入框里。改用覆盖层后，大段粘贴仍会折叠成附件标签并正常提交。
 
-OMP continues to discover its normal project and user configuration, including
-`.omp/` and `~/.omp/agent/` roots. museloop writes a per-terminal context file under
-`$MUSELOOP_HOME_DIR/tmp/omp/<terminal-id>/context.md` (mode `0600`) and passes it by
-`--append-system-prompt`; it never uses `--system-prompt`. OMP's default
-workflow, native tools, rules, and skills therefore remain present.
+OMP 继续照常发现它的项目级与用户级配置，包括 `.omp/` 与 `~/.omp/agent/` 根目录。
+museloop 在 `$MUSELOOP_HOME_DIR/tmp/omp/<terminal-id>/context.md` 下写入每终端一份的
+上下文文件（权限 `0600`），并通过 `--append-system-prompt` 传入；它从不使用
+`--system-prompt`。因此 OMP 的默认工作流、原生工具、规则与 skills 都得以保留。
 
-## MCP servers and terminal identity
+## MCP 服务器与终端标识
 
-If an installed museloop profile has `mcpServers`, museloop creates a private extension
-root under the same per-terminal directory:
+若已安装的 museloop profile 中带有 `mcpServers`，museloop 会在同一个每终端目录下创建
+一个私有扩展根目录：
 
-- `index.js` contains the minimal OMP extension entrypoint.
-- `.mcp.json` contains only that profile's MCP servers.
-- OMP receives `--extension <directory>`.
+- `index.js` 包含精简的 OMP 扩展入口点。
+- `.mcp.json` 只包含该 profile 的 MCP 服务器。
+- OMP 收到 `--extension <directory>`。
 
-OMP's extension-package discovery loads sibling `.mcp.json` at priority 90;
-normal user/project OMP configuration remains priority 100. Native definitions
-therefore stay active and win on a same-name conflict. museloop does not write to
-the working tree or `~/.omp`.
+OMP 的扩展包发现机制会以优先级 90 加载同级的 `.mcp.json`；正常的用户级/项目级 OMP
+配置仍是优先级 100。因此原生定义保持生效，并在同名冲突时胜出。museloop 不写入工作
+树，也不写入 `~/.omp`。
 
-For stdio MCP servers, museloop resolves the runtime command and adds
-`MUSELOOP_TERMINAL_ID` only when the server did not set it already. HTTP/SSE entries
-are preserved. Every generated directory is mode `0700`, generated files are
-mode `0600`, and terminal cleanup removes only its own directory.
+对于 stdio MCP 服务器，museloop 会解析运行时命令，并且仅在该服务器没有自行设置时才
+添加 `MUSELOOP_TERMINAL_ID`。HTTP/SSE 条目原样保留。所有生成的目录权限为 `0700`，
+生成的文件权限为 `0600`，终端清理只删除它自己那个目录。
 
-MCP servers declared by installed [agent plugins](agent-plugins.md) are merged
-into this `.mcp.json` at launch time, alongside the profile's own — recomputed on
-every terminal creation rather than persisted, so the paths never go stale. A
-server the profile already declares wins; all three transports are carried.
+已安装的[智能体插件](agent-plugins.md)所声明的 MCP 服务器，会在启动时与 profile 自身
+的服务器一起合并进这份 `.mcp.json`；每次创建终端都重新计算而不落盘，因此路径不会过期。
+profile 已声明的服务器优先；三种传输方式都会保留。
 
-### Agent-plugin MCP working directory
+### 智能体插件的 MCP 工作目录
 
-Its MCP config format has no working-directory key (checked against the vendor's own MCP documentation, 2026-09-16), so museloop carries an agent plugin's declared `cwd` by launching the server through `/bin/sh -c 'cd -- "$1" && shift && exec "$@"'`. `exec` replaces the shell, the environment passes through, and argument boundaries survive because each argument stays a separate argv element. On a host with no `/bin/sh` such a server is skipped with `mcp.cwd_unsupported` rather than started in the wrong directory.
-See [Agent Plugins](agent-plugins.md) for the full per-provider table.
+它的 MCP 配置格式没有工作目录键（已对照厂商自己的 MCP 文档核实，2026-09-16），因此
+museloop 通过 `/bin/sh -c 'cd -- "$1" && shift && exec "$@"'` 启动服务器，以携带智能体
+插件声明的 `cwd`。`exec` 会替换掉 shell，环境变量照常传递，参数边界也得以保留，因为
+每个参数仍是独立的 argv 元素。在没有 `/bin/sh` 的主机上，这类服务器会以
+`mcp.cwd_unsupported` 跳过，而不是在错误目录里启动。完整的各 provider 对照表见
+[Agent Plugins](agent-plugins.md)。
 
-## Tool restrictions and approvals
+## 工具限制与审批
 
-OMP's `--tools` only filters built-ins; it cannot fully restrict discovered
-custom, extension, or MCP tools. museloop restrictions are consequently **advisory**
-for `omp`, not hard enforcement. A restricted profile receives museloop's security
-prompt and its exact museloop tool list, while OMP's configured tool set,
-`tools.approvalMode`, and per-tool policy remain authoritative.
+OMP 的 `--tools` 只能过滤内置工具，无法完全限制被发现的自定义工具、扩展工具或 MCP
+工具。因此对 `omp` 而言，museloop 的限制是**建议性的**，而非强制执行。受限的 profile
+会收到 museloop 的安全提示与确切的 museloop 工具清单，而 OMP 自身配置的工具集合、
+`tools.approvalMode` 以及逐工具策略仍然是权威的。
 
-An OMP `Allow tool: <name>` dialog is surfaced as `WAITING_USER_ANSWER`. museloop
-holds orchestrated inbox delivery while that dialog is active. Respond in the
-OMP terminal using its normal approve/deny controls.
+OMP 的 `Allow tool: <name>` 对话框会呈现为 `WAITING_USER_ANSWER`。该对话框处于活动
+状态期间，museloop 会暂停编排式收件箱投递。请在 OMP 终端中用其平常的同意/拒绝控件
+作答。
 
-## Status and output
+## 状态与输出
 
-On OMP 18.x, museloop first reads OSC 7501 Program Status reports
-(`ESC ] 7501 ; state=… ST`). OMP writes one on every state change when stdout is
-a TTY, so the reports reach the tmux pipe. museloop reads them from each raw output
-chunk, before escape stripping, and keeps a sequence split across reads. The
-latest report wins over the screen markers below, except that a drawn
-`Allow tool:` dialog still reads as `WAITING_USER_ANSWER`:
+在 OMP 18.x 上，museloop 会先读取 OSC 7501 Program Status 上报
+（`ESC ] 7501 ; state=…ST`）。当 stdout 是 TTY 时，OMP 每次状态变化都会写一条，因此
+这些上报能到达 tmux 管道。museloop 在去除转义序列之前，从每个原始输出块中读取它们，
+并保留跨多次读取被拆分的序列。最新一条上报的效力高于下面的屏幕标记，但被绘制出来的
+`Allow tool:` 对话框仍然读作 `WAITING_USER_ANSWER`：
 
-| OSC 7501 `state` | museloop state |
+| OSC 7501 `state` | museloop 状态 |
 | --- | --- |
 | `working` | `PROCESSING` |
 | `blocked` | `WAITING_USER_ANSWER` |
 | `idle` / `done` | `IDLE` / `COMPLETED` |
 | `error` | `ERROR` |
-| `clear` or an unknown state | no verdict; the screen decides |
+| `clear` 或未知状态 | 不作判定；由屏幕内容决定 |
 
-After museloop dispatches a task, a ready verdict counts as that turn's completion
-only once the turn was seen running (a `working` report or a spinner status
-row). OMP reports `idle` once more as it accepts the paste, the tail of the
-previous screen can still look ready, and an earlier turn's `done` or `error`
-is no verdict for the new one.
+museloop 派发任务之后，「就绪」判定只有在该轮次曾被观察到处于运行中（一条 `working`
+上报或一个 spinner 状态行）之后，才算作该轮次的完成。OMP 在接受粘贴时会再次上报
+`idle`，此前屏幕的尾部仍可能看起来是就绪的，而更早轮次的 `done` 或 `error` 对新一轮
+不作判定。
 
-OMP writes these reports from 18.8.7, while `terminal.programStatus` is on (the
-default; museloop keeps the user's setting). Without them, museloop decides from the
-screen markers below. A spinner status row then stays live until a later `π`
-row or status line, because OMP 18 also draws `╰─` frames during a turn (the
-band frame and tool-box bottoms). The spinner must be a braille frame, as in
-the `unicode` and `nerd` symbol presets; the `ascii` preset's `- \ | /` frames
-are not read as turn activity, so keep `terminal.programStatus` on with that
-preset or a custom spinner theme.
+OMP 从 18.8.7 开始写这些上报，前提是 `terminal.programStatus` 处于开启状态（默认开启；
+museloop 保留用户设置）。没有这些上报时，museloop 依据下面的屏幕标记判断。此时 spinner
+状态行会一直保持活动，直到后面出现 `π` 行或状态行，因为 OMP 18 在一轮执行期间也会
+绘制 `╰─` 边框（band 边框与工具框底边）。spinner 必须是盲文帧，如 `unicode` 与 `nerd`
+符号预设那样；`ascii` 预设的 `- \ | /` 帧不会被读作轮次活动，因此使用该预设时需保持
+`terminal.programStatus` 开启，或改用自定义 spinner 主题。
 
-Screen markers, from OMP 17.2.10 and 18.x fixtures:
+屏幕标记，来自 OMP 17.2.10 与 18.x 的实测样本：
 
-| museloop state | OMP 17.2.10 | OMP 18.x |
+| museloop 状态 | OMP 17.2.10 | OMP 18.x |
 | --- | --- | --- |
-| `PROCESSING` | `Working… ⟨esc⟩` or a running-tool indicator | `⎋ Working…` / `⎋ <tool intent>` row, or a spinner status row (`╭── ⠹ 3s > …`, or ` ⠹ 3s > …` with the band composer) |
+| `PROCESSING` | `Working…⟨esc⟩` 或一个运行中的工具指示器 | `⎋ Working…` / `⎋ <tool intent>` 行，或一个 spinner 状态行（`╭── ⠹ 3s >…`，或带 band 输入框时的 ` ⠹ 3s >…`）|
 | `WAITING_USER_ANSWER` | `Allow tool: <name>` | `Allow tool: <name>` |
-| `ERROR` | active OMP runtime/provider error frame | same |
-| `IDLE` / `COMPLETED` | ready frame; museloop uses dispatch history to distinguish the first ready state from a finished turn | `π >` status row with a `╰─ … ─╯` (box) or bare `╰─` (band) ready frame |
+| `ERROR` | 活动的 OMP 运行时/provider 错误边框 | 同左 |
+| `IDLE` / `COMPLETED` | 就绪边框；museloop 用派发历史区分首次就绪状态与已完成的轮次 | 带 `╰─…─╯`（盒式）或裸 `╰─`（band 式）就绪边框的 `π >` 状态行 |
 
-A later OMP ready status line (`in: … out: … t: … tok/s: …`) makes an older
-waiting, error, or processing marker stale. Response extraction uses the final
-rendered assistant block before the ready frame and removes only OMP borders,
-tool cards, advisor chrome, and footer/status rows. Prose such as `Error:`,
-`working`, or `cancel` is retained.
+之后出现的 OMP 就绪状态行（`in:…out:…t:…tok/s:…`）会让更早的等待、错误或
+处理中标记失效。响应提取会取就绪边框之前最后一个渲染出的助手块，并且只移除 OMP 的
+边框、工具卡片、advisor 界面元素以及页脚/状态行。`Error:`、`working`、`cancel` 这类
+散文内容会被保留。
 
-## Supervisor and worker workflow
+## Supervisor 与 worker 工作流
 
-Install the three profiles, start museloop, then launch the supervisor:
+安装三个 profile，启动 museloop，然后拉起主管：
 
 ```bash
 museloop install examples/assign/data_analyst.md --provider omp
@@ -154,34 +145,28 @@ uv run museloop-server
 museloop launch --agents analysis_supervisor --provider omp --auto-approve
 ```
 
-Ask the supervisor to analyze three distinct datasets and create one report.
-The intended flow is parallel `assign` calls to data analysts; each analyst
-uses `send_message` for its callback; then the supervisor performs a sequential
-`handoff` to `report_generator`; finally it combines all worker outputs. The
-supervisor should delegate analysis and report drafting rather than doing either
-itself. The museloop MCP extension supplies those orchestration tools; OMP's native
-`task` tool is not the museloop workflow mechanism.
+让主管分析三个不同的数据集并生成一份报告。预期流程是并行调用 `assign` 把任务分给
+数据分析师；每位分析师用 `send_message` 回传结果；随后主管串行 `handoff` 给
+`report_generator`；最后汇总所有 worker 的产出。主管应当把分析与报告起草都委派出去，
+而不是自己动手。museloop 的 MCP 扩展提供这些编排工具；OMP 原生的 `task` 工具不是
+museloop 的工作流机制。
 
-## Troubleshooting
+## 故障排查
 
-**`Oh My Pi not found`** — install OMP so `omp` resolves in the shell inherited
-by tmux, then verify with `omp --version`.
+**`Oh My Pi not found`**——安装 OMP，使得 `omp` 能在 tmux 继承到的 shell 中解析到，
+然后用 `omp --version` 验证。
 
-**Launch reaches an OMP approval dialog** — answer the OMP dialog or use an
-operator-controlled test configuration. museloop intentionally does not pass an
-approval-bypass flag.
+**启动时弹出了 OMP 审批对话框**——回答该 OMP 对话框，或使用由运维方控制的测试配置。
+museloop 有意不传任何绕过审批的标志。
 
-**No museloop MCP tools** — reinstall the profile with its `mcpServers`, then inspect
-the generated per-terminal extension root before terminal cleanup. Do not add
-museloop entries to `.omp` or `~/.omp/agent/` manually.
+**没有 museloop MCP 工具**——带上其 `mcpServers` 重新安装 profile，然后在终端清理之前
+检查生成的每终端扩展根目录。不要手工往 `.omp` 或 `~/.omp/agent/` 里加 museloop 条目。
 
-**Status remains processing** — inspect the live terminal for an active
-`Working…` / tool frame or an approval dialog. On OMP 18.x the OSC 7501 report
-decides; a terminal that shows a ready frame but reads processing usually
-missed the last report. Captured fixtures and regexes target OMP 17.2.10 and
-18.20.0 (`test/providers/fixtures/OMP_FIXTURES.md`); recapture terminal
-fixtures before changing markers for a new OMP release.
+**状态一直停留在处理中**——查看实时终端里是否有活动的 `Working…` / 工具边框或审批
+对话框。在 OMP 18.x 上由 OSC 7501 上报决定；若终端显示就绪边框却读作处理中，通常是
+漏掉了最后一次上报。抓取的样本与正则针对的是 OMP 17.2.10 与 18.20.0
+（`test/providers/fixtures/OMP_FIXTURES.md`）；为新的 OMP 版本改动标记之前，先重新抓取
+终端样本。
 
-**A dispatched task stays in the composer as an attachment chip** — the OMP
-large-paste menu caught museloop's Enter. Check that the launch command carries the
-`--config …/museloop-input.yml` overlay.
+**已派发的任务以附件标签的形式留在输入框里**——OMP 的大段粘贴菜单截住了 museloop
+发送的回车。检查启动命令是否带了 `--config…/museloop-input.yml` 覆盖层。

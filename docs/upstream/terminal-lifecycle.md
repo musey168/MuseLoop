@@ -1,48 +1,48 @@
-# Terminal Lifecycle
+# 终端生命周期
 
-## Overview
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-Each terminal created by museloop (via `assign` or `handoff`) occupies a tmux window
-and a database record. In long-running sessions, terminals accumulate and can
-exhaust system resources. museloop provides automatic and manual cleanup paths.
+## 概述
 
-If you want finished agents to stay around so people can look at what they did,
-see [Keep finished agents](#keep-finished-agents-for-workshops-and-debugging).
+museloop 创建的每个终端（通过 `assign` 或 `handoff`）都占用一个 tmux 窗口和一条数据库
+记录。在长时间运行的会话里，终端会不断堆积，可能耗尽系统资源。museloop 提供了自动
+和手动两条清理路径。
 
-## Deletion paths
+如果你希望已完成的智能体保留下来、方便人们查看它们做过什么，见
+[保留已完成的智能体](#保留已完成的智能体用于工作坊与调试)。
 
-| How deleted | Snapshot saved? |
+## 删除路径
+
+| 删除方式 | 是否保存快照 |
 |-------------|----------------|
-| Handoff completes successfully (auto-delete) | Yes |
-| `delete_terminal` MCP tool | Yes |
-| `DELETE /terminals/{id}` API | Yes |
-| `museloop shutdown --session <name>` | Yes |
-| `museloop shutdown --all` | Yes |
-| A kept agent reaped after its idle window, or to make room ([below](#keep-finished-agents-for-workshops-and-debugging)) | Yes, taken *before* the exit command |
-| A flow's next run recycling the previous run's session | No |
-| Process crash | No |
+| 交接成功完成（自动删除） | 是 |
+| `delete_terminal` MCP 工具 | 是 |
+| `DELETE /terminals/{id}` API | 是 |
+| `museloop shutdown --session <name>` | 是 |
+| `museloop shutdown --all` | 是 |
+| 保留的智能体在空闲窗口期结束后被回收，或为腾位置被回收（[见下文](#保留已完成的智能体用于工作坊与调试)） | 是，在退出命令发出*之前*抓取 |
+| 某次流程的下一轮运行回收上一轮的会话 | 否 |
+| 进程崩溃 | 否 |
 
-Individual deletion snapshots via `terminal_service.delete_terminal`.
-Session-level shutdown (`delete_session`, which both `museloop shutdown` modes reach
-over `DELETE /sessions/{name}`) snapshots too: capturing each terminal's
-scrollback is an explicit step of the teardown, and it deliberately runs
-*before* the session kill, since scrollback only exists while the pane does. A
-crash bypasses both paths, so nothing is captured. Flow recycling kills the old
-session without a snapshot.
+单终端删除的快照来自 `terminal_service.delete_terminal`。会话级关闭
+（`delete_session`，两种 `museloop shutdown` 模式都通过 `DELETE /sessions/{name}`
+走到它）也会抓快照：采集每个终端的回滚缓冲是拆除流程里明确的一步，而且它刻意在
+杀会话*之前*执行，因为回滚缓冲只在面板还在时存在。崩溃会绕过这两条路径，所以什么都
+不会被采集。流程回收直接杀掉旧会话，不抓快照。
 
-Capture is best-effort everywhere, not just at session level: a snapshot whose
-write fails is logged and teardown continues regardless of which path took it.
-So "Yes" above means the path attempts a snapshot, not that one is guaranteed.
+采集在所有路径上都是尽力而为，不只是会话级：写失败的快照会被记录日志，拆除流程不管
+走哪条路径都会继续。所以上表里的「是」意思是这条路径会尝试抓快照，而不是保证一定
+成功。
 
-## Snapshot files
+## 快照文件
 
-On deletion, two files are written to `$MUSELOOP_HOME_DIR/logs/terminal/` (by default
-`~/.aws/museloop/logs/terminal/`), both readable only by you (0600):
+删除时，会向 `$MUSELOOP_HOME_DIR/logs/terminal/`（默认
+`~/.aws/museloop/logs/terminal/`）写入两个文件，都只有你自己能读（0600）：
 
-- `<terminal_id>.scrollback` — plain-text capture of the full pane scrollback
-- `<terminal_id>.snapshot.json` — metadata for restore
+- `<terminal_id>.scrollback` — 整个面板回滚缓冲的纯文本抓取
+- `<terminal_id>.snapshot.json` — 用于恢复的元数据
 
-Snapshot JSON schema:
+快照 JSON 结构：
 
 ```json
 {
@@ -57,93 +57,83 @@ Snapshot JSON schema:
 }
 ```
 
-All three file types (`.log`, `.scrollback`, `.snapshot.json`) are purged after
-`RETENTION_DAYS` (14 days) by the cleanup service, which runs when the server
-starts.
+三种文件（`.log`、`.scrollback`、`.snapshot.json`）都会在 `RETENTION_DAYS`（14 天）
+之后由清理服务清掉，该服务在服务器启动时运行。
 
-## Restore
+## 恢复
 
 ```bash
 museloop terminal restore <terminal_id>
 ```
 
-This creates a **plain shell window** in the original session at the original
-working directory, replaying the saved scrollback via `cat ... ; exec $SHELL -l`.
+这会在原会话里、原工作目录处创建一个**普通 shell 窗口**，通过
+`cat ... ; exec $SHELL -l` 重放保存下来的回滚缓冲。
 
-Constraints:
+限制：
 
-- The original session must still exist. If the session was shut down, restore
-  will fail. You can still read the scrollback directly:
+- 原会话必须还在。如果会话已被关闭，恢复会失败。你仍然可以直接读回滚缓冲：
   `cat ~/.aws/museloop/logs/terminal/<terminal_id>.scrollback`
-- Restore creates a shell window, not a re-launched agent. The window shows
-  the old output but is not connected to any provider.
+- 恢复创建的是 shell 窗口，不是重新启动的智能体。这个窗口显示旧的输出，但没有连接
+  到任何 provider。
 
-## Assign vs handoff cleanup
+## assign 与 handoff 的清理差异
 
-- **Handoff** terminals are deleted automatically on success. No action needed.
-- **Assign** terminals are not auto-deleted. Call `delete_terminal(terminal_id)`
-  when you no longer need the terminal, or wait for the 10-terminal nudge.
+- **handoff** 的终端在成功后自动删除。无需任何操作。
+- **assign** 的终端不会自动删除。不再需要该终端时调用 `delete_terminal(terminal_id)`，
+  或者等 10 个终端的提醒。
 
-Both change while [keeping finished agents](#keep-finished-agents-for-workshops-and-debugging)
-is turned on.
+打开[保留已完成的智能体](#保留已完成的智能体用于工作坊与调试)后，两者行为都会变化。
 
-## When a launch fails while it starts
+## 启动过程中失败时
 
-A terminal's window and database record exist before its CLI agent has finished
-starting. With `museloop launch` the supervisor's pane is already live while museloop is still
-waiting for it to be ready, so you can type into it, and it can `assign` workers into
-its own session. If that start then fails (for example, the CLI never reaches a ready
-state within `provider_init_timeout`), museloop undoes what the failed create built:
+终端的窗口和数据库记录在它的 CLI 智能体启动完成之前就已经存在。用 `museloop launch`
+时，主管的面板已经活着，而 museloop 仍在等它就绪，所以你可以往里面输入，它也可以把
+worker `assign` 到自己的会话里。如果随后启动失败（例如 CLI 在 `provider_init_timeout`
+内始终没到达就绪状态），museloop 会撤销这次失败创建所搭起来的东西：
 
-- **Other agents have joined the session**: only the failed terminal's window and
-  record are removed. The workers keep running and stay listed, and the session keeps
-  any environment forwarded with `museloop launch --env`. museloop logs a warning that names the
-  terminals it kept.
-- **The failed terminal is alone in the session it created**: the whole session is
-  removed and its forwarded environment is cleared.
+- **其他智能体已经加入了会话**：只移除失败终端的窗口和记录。worker 继续运行并保留在
+  列表里，会话也保留 `museloop launch --env` 转发的任何环境变量。museloop 会记一条
+  警告，写明它保留了哪些终端。
+- **失败终端是它所创建会话里唯一的一个**：整个会话被移除，转发的环境变量也被清除。
 
-Each launch record ends with a reason. A terminal removed because another terminal's
-failed create took its session down ends with `creator_rollback`, not `pane_closed`.
-That can only happen when a terminal joins the session between museloop's check for other
-terminals and the kill, so it is rare.
+每条启动记录都以一个原因收尾。因为另一个终端的创建失败而连带被移除的终端，收尾原因是
+`creator_rollback` 而不是 `pane_closed`。这只可能发生在 museloop 检查完其他终端、
+执行 kill 之前，有终端加入了会话的那种窗口里，所以很少见。
 
-Claude Code also treats a supervisor that is visibly working at the deadline as
-started, rather than failed. See
-[Claude Code: how museloop knows it has started](claude-code.md#how-museloop-knows-claude-code-has-started).
+Claude Code 同样把「在截止时刻明显还在干活」的主管视为已启动，而不是失败。见
+[Claude Code：museloop 如何知道它已经启动](claude-code.md#museloop-如何知道-claude-code-已经启动)。
 
-## Terminal count nudge
+## 终端数量提醒
 
-When a session reaches 10 terminals, `assign` and `handoff` responses include:
+当一个会话达到 10 个终端时，`assign` 和 `handoff` 的响应里会带上：
 
-> NOTE: This session has N terminals. Consider calling delete_terminal on
-> terminals you no longer need.
+> 注意：本会话有 N 个终端。可以考虑对你不再需要的终端调用 delete_terminal。
 
-Kept agents count toward those 10.
+被保留的智能体也算在这 10 个里。
 
-## Keep finished agents (for workshops and debugging)
+## 保留已完成的智能体（用于工作坊与调试）
 
-### Why
+### 为什么
 
-When one agent hands work to another, museloop normally ends the child as soon as it is
-done. That frees RAM and keeps sessions tidy, but it also throws away the one place
-you could see **what the child did and which tools it called**: its own pane. All
-that is left is the summary it sent back.
+当一个智能体把工作交接给另一个时，museloop 通常在子智能体一干完就结束它。这样能
+释放内存、保持会话整洁，但同时也丢掉了唯一能看到**子智能体做了什么、调用了哪些工具**
+的地方：它自己的面板。剩下的只有它回传的摘要。
 
-In a workshop or a demo, the trace is the point. Turn this setting on and finished
-children stay open, idle, so anyone can open a pane, scroll back, and follow exactly
-what happened. museloop still cleans them up later, on its own.
+在工作坊或演示里，过程记录才是重点。打开这个设置后，已完成的子智能体保持打开、
+保持空闲，任何人都可以打开面板、往上翻，完整追踪到底发生了什么。museloop 之后仍然会
+在它自己的节奏里清理它们。
 
-It is **off by default**. With it off, nothing on this page behaves any differently.
+它**默认关闭**。关闭时，本页上的任何行为都不会有变化。
 
-### Quick start
+### 快速开始
 
 ```bash
 museloop config set terminal.keep_finished.enabled true
 ```
 
-That's it: no restart needed. The defaults are meant for a workshop: each kept
-agent stays for an hour after it was last busy, and a session keeps at most 5. To
-tune them, edit `settings.json` (`museloop config path` prints where it is):
+就这些：不需要重启。默认值是按工作坊场景设计的：每个被保留的智能体在最后一次忙碌
+之后保留一小时，一个会话最多保留 5 个。要调整就编辑 `settings.json`
+（`museloop config path` 会打印它的位置）：
 
 ```json
 {
@@ -158,67 +148,63 @@ tune them, edit `settings.json` (`museloop config path` prints where it is):
 }
 ```
 
-| Key | What it does | Allowed | Default |
+| 键 | 作用 | 取值范围 | 默认值 |
 |---|---|---|---|
-| `enabled` | Turns keeping on for this machine | `true`, `false` | `false` |
-| `idle_window_minutes` | How long a kept agent stays after museloop last saw it working | 1 – 10080 (a week) | `60` |
-| `max_per_session` | How many kept agents one session may hold | 1 – 100 | `5` |
-| `on_cap` | What happens when a session is full: `teardown_oldest` frees the oldest *idle* kept agent to make room; `dont_keep` tears the new one down as usual | `teardown_oldest`, `dont_keep` | `teardown_oldest` |
+| `enabled` | 为这台机器开启保留 | `true`、`false` | `false` |
+| `idle_window_minutes` | 被保留的智能体在 museloop 最后一次看到它工作之后还保留多久 | 1 – 10080（一周） | `60` |
+| `max_per_session` | 一个会话最多保留多少个智能体 | 1 – 100 | `5` |
+| `on_cap` | 会话满了会怎样：`teardown_oldest` 释放最老的*空闲*保留智能体来腾位置；`dont_keep` 则照常把新的那个拆掉 | `teardown_oldest`、`dont_keep` | `teardown_oldest` |
 
-A bad value is refused: `museloop config set` prints why and writes nothing, and a bad
-value already in the file is logged at server start and treated as **off** until you
-fix it.
+非法值会被拒绝：`museloop config set` 会说明原因，什么都不写；文件里已经存在的非法值
+会在服务器启动时被记日志，并按**关闭**处理，直到你把它改对。
 
-To turn it off again:
+要再关掉：
 
 ```bash
 museloop config set terminal.keep_finished.enabled false
 ```
 
-Agents already kept stay until their window ends (they are never stranded). To free
-them now, delete them yourself (see [Operator deletes](#operator-deletes-still-delete-immediately)).
+已经被保留的智能体会一直留到它们的窗口期结束（绝不会被丢下不管）。想现在就腾出
+空间，自己删掉它们（见[操作者删除](#操作者删除仍然立即生效)）。
 
-### What is kept
+### 保留的是什么
 
-Only **children**: terminals another agent on this machine started with `assign` or
-`handoff`. While the setting is on:
+只有**子智能体**：这台机器上另一个智能体通过 `assign` 或 `handoff` 启动的终端。
+设置打开期间：
 
-- **A `handoff` that succeeds** leaves its worker open. museloop sends no exit command and
-  deletes nothing. Where the result would say "Worker terminal … was torn down", it
-  says until when the worker is kept instead, for example:
+- **成功的 `handoff`** 会把它的 worker 留在打开状态。museloop 不发退出命令，也不删除
+  任何东西。原来的结果里会写「Worker terminal … was torn down」，现在改为说明 worker
+  会保留到什么时候，例如：
 
-  > Successfully handed off to developer (claude_code) in 41.20s. Worker terminal
-  > 3f9a1c2e was kept until 2026-11-06 14:05 UTC. Keeping finished agents is on for
-  > this machine (terminal.keep_finished): …
+  > 已成功交接给 developer（claude_code），耗时 41.20s。Worker terminal
+  > 3f9a1c2e 被保留至 2026-11-06 14:05 UTC。这台机器开启了保留已完成智能体
+  > （terminal.keep_finished）：……
 
-  The run-step response reports `"torn_down": false` for a kept worker, because
-  nothing was deleted.
+  run-step 响应里，被保留的 worker 报告 `"torn_down": false`，因为什么都没被删除。
 
-  `museloop agent result 3f9a1c2e` still prints its last answer, and you can open its pane.
-  `museloop agent handoff` run from inside an agent's pane is kept the same way.
-- **An agent's `delete_terminal` call** on an idle worker (a supervisor cleaning up
-  after `assign`) keeps the worker instead, and the tool tells the agent so. There is
-  nothing more for the agent to do.
+  `museloop agent result 3f9a1c2e` 仍然会打印它最后一次的回答，你也可以打开它的面板。
+  在某个智能体面板内部执行的 `museloop agent handoff` 同样按这个方式保留。
+- **智能体对空闲 worker 调用 `delete_terminal`**（主管在 `assign` 之后做清理）时，
+  会保留这个 worker，工具也会把这一点告诉智能体。智能体不需要再做任何事。
 
-The setting wins: in this first phase no call can opt out.
+这个设置优先：在第一阶段，没有任何调用可以选择退出。
 
-Not kept, exactly as before:
+和以前一样不被保留的：
 
-- workflow steps (YAML and script workflows), and flows;
-- remote workers (`target_host`);
-- a worker that **timed out or failed**: these were never torn down, and still aren't;
-- a worker an agent deletes **while it is still working**: that's a cancellation, so
-  it is deleted, and the agent is told why it wasn't kept;
-- terminals no agent started, such as a session's own conductor, or a worker you
-  started with `museloop agent handoff` from your own shell;
-- a terminal whose pane is already gone, such as a failed create whose record museloop
-  kept so its cleanup can be retried. A handoff that fails that way names the
-  terminal so you can delete it, and that delete is never turned into a keep.
+- workflow 步骤（YAML 和脚本 workflow）以及 flows；
+- 远程 worker（`target_host`）；
+- **超时或失败**的 worker：它们本来就没被拆掉，现在也不会；
+- 智能体在 worker **仍在工作时**删除它：这是取消，所以会删掉，并且会告诉智能体为什么
+  没有被保留；
+- 不是任何智能体启动的终端，比如会话自己的 conductor，或者你从自己的 shell 里用
+  `museloop agent handoff` 启动的 worker；
+- 面板已经消失的终端，比如某次创建失败、museloop 保留了记录以便重试清理的那种。以这种
+  方式失败的交接会报出该终端的名字让你去删掉，而这次删除绝不会变成保留。
 
-When a worker isn't kept, the result says why (for example, the session is full),
-after the usual "was torn down" or "was not torn down".
+worker 没有被保留时，结果里会说明原因（例如会话已满），位置在原来那句「was torn
+down」或「was not torn down」之后。
 
-### Seeing kept agents
+### 查看被保留的智能体
 
 ```bash
 museloop session status <session> --workers
@@ -231,109 +217,100 @@ ID           AGENT                PROVIDER        MODEL                HONORED  
 20000000     developer            kiro_cli        unknown              unknown  idle            2026-11-06 14:05 UTC
 ```
 
-The `KEPT UNTIL` column only appears when something is kept; with nothing kept the
-table is exactly as before. `museloop agent status <id>` adds `kept_until` for a kept
-agent. The web UI does not show a badge yet.
+只有在确实有被保留对象时才出现 `KEPT UNTIL` 列；什么都没有保留时表格和以前完全一样。
+`museloop agent status <id>` 会为被保留的智能体加上 `kept_until`。Web 界面目前还没有
+这个徽标。
 
-Over the API, the terminal body (`GET /terminals/{id}`, and the body returned when a
-terminal is created) now always has two more fields, `"kept"` and `"kept_until"`, and
-each row of `GET /sessions/{name}/terminals` has `"kept_until"`. They are `false` and
-`null` unless the terminal is kept, including while the setting is off. They are
-additive: a client that ignores unknown fields sees no change. Handoff and agent-delete
-responses can also include `keep_note`, explaining the keep or eviction outcome.
+通过 API，终端主体（`GET /terminals/{id}`，以及创建终端时返回的主体）现在总会多两个
+字段 `"kept"` 和 `"kept_until"`，`GET /sessions/{name}/terminals` 的每一行也都有
+`kept_until`。除非终端被保留，它们就是 `false` 和 `null`，设置关闭时也是如此。这些是
+追加字段：忽略未知字段的客户端看不出任何变化。交接和智能体删除的响应里还可以带
+`keep_note`，说明保留或淘汰的结果。
 
-### The reaper: how kept agents go away
+### 回收器：被保留的智能体怎么消失
 
-Once a minute, museloop looks at every kept agent:
+museloop 每分钟检查一遍所有被保留的智能体：
 
-- **Working** (busy, or waiting on a prompt you have to answer): it is never torn
-  down, and its window starts again from now. So asking a kept agent a follow-up
-  question keeps it around. **A kept agent stuck busy, for example on a prompt nobody
-  answers, stays until you delete it**: there is no upper limit yet. Busy agents are
-  never evicted for the cap either.
-- **Idle past its window**: it is torn down the normal way. museloop saves its scrollback
-  and `snapshot.json` **first**, while the pane still shows everything, then sends the
-  exit command, closes the window, and records the end in its launch record
-  (`kept_expired`). An ephemeral helper's name is released, and a Kiro helper's
-  private home (with its transcripts) is removed only now, at this final teardown.
-- **Status read raises**: museloop leaves the child alone until one minute after the
-  stored `kept_until`, then tears it down as it does for readable `unknown`. There
-  may be no retry if that time has already passed, for example after server downtime
-  or a forward jump of the wall clock. This bounds a broken status reader even
-  across restarts; it can end work whose status museloop cannot read.
+- **正在工作**（忙碌，或者在等你回答某个提示）：它绝不会被拆掉，它的窗口期从当下
+  重新开始。所以给一个被保留的智能体追问一句，会让它继续留着。**卡在忙碌状态的保留
+  智能体——比如卡在没人回答的提示上——会一直留到你删掉它为止**：目前还没有上限。忙碌
+  的智能体也不会因为达到上限而被淘汰。
+- **空闲超过窗口期**：它会按常规方式被拆掉。museloop **先**保存它的回滚缓冲和
+  `snapshot.json`，趁面板还显示着全部内容，然后发出退出命令、关闭窗口，并在它的启动
+  记录里记下结束原因（`kept_expired`）。临时助手的名字在此释放，Kiro 助手的私有 home
+  （连同它的对话记录）也是直到这次最终拆除才被移除。
+- **状态读取失败**：museloop 会放着这个子智能体不动，直到存储的 `kept_until` 之后
+  一分钟，再按对待可读的 `unknown` 的方式拆掉它。如果那个时间点已经过去（例如服务器
+  停机期间，或系统时钟前跳），可能不会再重试。这即便跨重启也限制了状态读取器出错的
+  影响；它有可能终结掉状态读不到的活儿。
 
-When a session is full, `teardown_oldest` tears down the oldest idle kept agent the
-same way (`kept_evicted`), and the result says which one. If every kept agent in the
-session is still working, the new one is not kept. If the kept rows keep changing
-during status probes, museloop stops after three probe rounds, evicts nothing, and reports
-that the new agent was not kept. If the agent chosen for eviction
-starts working at that very moment, museloop leaves it running rather than kill live work;
-it is then **no longer kept, and stays until you delete it**, and the result says so.
-If eviction teardown fails or is deferred, the child is also no longer kept so the cap
-can hold. museloop warns with its terminal ID, and `keep_note` says an operator delete is
-required (`museloop agent cancel --delete <id>`); the reaper cannot retry an unmarked child.
+会话满了时，`teardown_oldest` 会用同样的方式拆掉最老的空闲保留智能体
+（`kept_evicted`），结果里会说明是哪一个。如果会话里所有被保留的智能体都还在工作，
+新的那个就不会被保留。如果在状态探测期间被保留的行不断变化，museloop 会在三轮探测后
+停下，不淘汰任何东西，并报告新智能体未被保留。如果被选中的淘汰对象恰好在那一刻开始
+工作，museloop 会让它继续跑，而不是杀掉正在进行的活；它于是**不再被保留，并会一直
+留到你删掉它为止**，结果里也会说明。如果淘汰拆除失败或被推迟，这个子智能体同样不再
+被保留，以保证上限成立。museloop 会带上它的终端 ID 发出警告，`keep_note` 说明需要
+操作者手动删除（`museloop agent cancel --delete <id>`）；回收器没法重试一个没被标记
+的子智能体。
 
-**After a server restart**, kept agents and their windows are remembered and the
-reaper carries on. If the server was down when a window ended, the agent is torn down
-when the server starts. One limit, on the **tmux** backend: after a restart museloop does
-not re-attach to existing panes' output, so it cannot see that a kept agent is
-working. Its status reads `unknown`, and museloop treats `unknown` as idle: the agent is
-torn down when its stored window ends even if someone is typing in its pane, it can be
-evicted for the cap, and an agent's `delete_terminal` on it is a keep, not a
-cancellation. The same applies whenever a status read comes back `unknown`. On herdr,
-museloop reads the status from herdr itself, so this restart limit doesn't apply.
+**服务器重启之后**，被保留的智能体和它们的窗口会被记住，回收器继续工作。如果服务器
+停机期间某个窗口期结束了，该智能体会在服务器启动时被拆掉。有个限制，在 **tmux**
+后端上：重启后 museloop 不会重新挂接到已有面板的输出，所以它看不到被保留的智能体
+是否在干活。它的状态读作 `unknown`，而 museloop 把 `unknown` 当作空闲：即使有人正在
+它的面板里输入，它也会在存储的窗口期结束时被拆掉，它也可能因为达到上限被淘汰，而
+智能体对它调用 `delete_terminal` 算保留、不算取消。任何状态读取返回 `unknown` 时同理。
+在 herdr 上，museloop 直接从 herdr 读取状态，所以这个重启限制不适用。
 
-### Operator deletes still delete immediately
+### 操作者删除仍然立即生效
 
-You stay in control. These always delete at once, kept or not:
+控制权一直在你手里。以下操作总是立即删除，无论是否被保留：
 
 - `museloop agent cancel --delete <id>`
-- `museloop shutdown --session <name>` and `museloop shutdown --all`
-- the web UI's close button
-- `DELETE /terminals/{id}` and `DELETE /sessions/{name}`, and any other API call
-  without the flag below
+- `museloop shutdown --session <name>` 和 `museloop shutdown --all`
+- Web 界面上的关闭按钮
+- `DELETE /terminals/{id}` 和 `DELETE /sessions/{name}`，以及任何不带下面那个标志的
+  其他 API 调用
 
-Only the agent side asks for a keep:
+只有智能体一侧会请求保留：
 
-- the `delete_terminal` tool, and `museloop agent handoff`'s own delete after a successful
-  handoff, send a flag on their request: `DELETE /terminals/{id}?keep_if_enabled=true`;
-- the `handoff` tool asks through the shape of its own run-step request.
+- `delete_terminal` 工具，以及 `museloop agent handoff` 在交接成功后自己发起的删除，
+  会在请求里带上一个标志：`DELETE /terminals/{id}?keep_if_enabled=true`；
+- `handoff` 工具通过它自己的 run-step 请求形状来表达这个请求。
 
-The flag is sent whether or not keeping is on; with it off, the server ignores it and
-deletes as before. The flag is a convenience, not a security boundary: an agent with a
-shell can still delete a worker with `museloop agent cancel --delete`. It can only turn a
-delete into a keep, never stop one.
+无论保留是否开启，这个标志都会发出去；关闭时服务器会忽略它并照旧删除。这个标志是
+便利措施，不是安全边界：一个有 shell 的智能体仍然可以用 `museloop agent cancel
+--delete` 删掉一个 worker。它只能把删除变成保留，永远无法阻止删除。
 
-### Limits, RAM and tokens
+### 限制、内存与 token
 
-- **RAM:** each kept agent is one idle CLI process. The window and `max_per_session`
-  bound how many there are. Kept agents also count toward `server.max_terminals`, and
-  a kept ephemeral helper toward `ephemeral.max_live_per_session`.
-- **Tokens:** an idle CLI spends none. Asking a kept agent more questions does.
-- **Nothing new is copied.** Keeping an agent archives nothing: its scrollback and
-  logs are the same 0600 files as always, written at the final teardown.
-- **A kept agent is still a live agent.** It keeps the tools it had (an ephemeral
-  helper keeps its sealed tool ceiling), and other agents in its session can still
-  message it.
+- **内存：** 每个被保留的智能体就是一个空闲的 CLI 进程。窗口和 `max_per_session`
+  限定了数量上限。被保留的智能体也计入 `server.max_terminals`，被保留的临时助手还
+  计入 `ephemeral.max_live_per_session`。
+- **Token：** 空闲的 CLI 不消耗 token。给被保留的智能体多问问题就会消耗。
+- **不会多复制任何东西。** 保留一个智能体不归档任何东西：它的回滚缓冲和日志仍是
+  一贯的 0600 文件，在最终拆除时才写入。
+- **被保留的智能体依然是活着的智能体。** 它保留原有的工具（临时助手保留它封顶的
+  工具上限），同一会话里的其他智能体仍然可以给它发消息。
 
-### Troubleshooting
+### 排障
 
-| What you see | Why | What to do |
+| 你看到什么 | 为什么 | 怎么办 |
 |---|---|---|
-| Handoff workers still disappear | The setting is off, or invalid | `museloop config get terminal.keep_finished.enabled`; check the server log for `terminal.keep_finished is invalid` |
-| `museloop config set` says "must be a whole number from 1 to 10080" | A value out of range, or not a whole number | Use a whole number in the range shown |
-| The result says "Not kept: this session already keeps 5" | The session is full and `on_cap` is `dont_keep`, or every kept agent is busy | Raise `max_per_session`, or delete kept agents you're done with |
-| A kept agent vanished before its time | It was the oldest idle one when the session was full, or the window ended while the server was down | Raise `max_per_session` or `idle_window_minutes` |
-| A worker deleted by an agent wasn't kept | It was still working, so the delete was a cancellation | Expected |
-| A kept agent never goes away | It is stuck busy (for example on a prompt), or it started working as it was evicted | Delete it: `museloop agent cancel --delete <id>` |
+| handoff 的 worker 还是消失了 | 设置是关的，或者值非法 | `museloop config get terminal.keep_finished.enabled`；在服务器日志里找 `terminal.keep_finished is invalid` |
+| `museloop config set` 提示「must be a whole number from 1 to 10080」 | 值超出范围，或者不是整数 | 用范围内的整数 |
+| 结果里说「Not kept: this session already keeps 5」 | 会话满了且 `on_cap` 是 `dont_keep`，或者所有被保留的智能体都在工作 | 调大 `max_per_session`，或者删掉已经用完的保留智能体 |
+| 被保留的智能体没到时间就消失了 | 会话满时它是最老的空闲那个，或者服务器停机期间窗口期结束了 | 调大 `max_per_session` 或 `idle_window_minutes` |
+| 智能体删掉的 worker 没有被保留 | 它当时还在工作，所以这次删除算取消 | 预期之内 |
+| 被保留的智能体一直不走 | 它卡在忙碌（比如卡在某个提示上），或者它在被淘汰的那一刻开始工作了 | 删掉它：`museloop agent cancel --delete <id>` |
 
-### FAQ
+### 常见问题
 
-**Does this change workflows?** No. YAML and script workflow steps and flows tear
-their terminals down exactly as before.
+**这会改变 workflow 吗？** 不会。YAML 和脚本 workflow 步骤以及 flows 拆掉终端的方式
+和以前完全一样。
 
-**Can a supervisor keep one particular child while the setting is off?** Not yet.
-A per-call `keep` on `handoff` and `assign` is the next phase.
+**设置关闭时，主管能保留某一个特定子智能体吗？** 还不能。`handoff` 和 `assign` 上
+按次调用的 `keep` 是下一阶段的事。
 
-**Where do I read a kept agent's history after it's gone?** In its scrollback file,
-`$MUSELOOP_HOME_DIR/logs/terminal/<terminal_id>.scrollback`, for 14 days.
+**被保留的智能体消失后，去哪里读它的历史？** 在它的回滚缓冲文件里，
+`$MUSELOOP_HOME_DIR/logs/terminal/<terminal_id>.scrollback`，保留 14 天。

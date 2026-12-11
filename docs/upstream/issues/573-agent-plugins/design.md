@@ -5,8 +5,8 @@
 > **归档议题：** [musey168/museloop#573](https://github.com/musey168/museloop/issues/573) — “【特性】Agent Plugins 1.0 支持 —— 把 museloop 生态打包成可移植插件，并提供插件安装/市场界面”（标签 `enhancement`、`feature`）。
 > **冻结为历史记录：** 本文描述的是 #573 设计时仓库的样子，之后并未持续更新。文中凡把 `museloop-contributing` 说成依赖 #448 或尚未存在之处，后续已经改变：#448 已合并，#1121 把该技能加进了 `museloop-contributor` 包。
 > **维护者决策：** **M1 已决定 —— 选项 A，Agent 插件使用 `museloop plugin`**
-> （记录于[命名与命名空间](#naming-and-namespacing)与
-> [决策表](#decisions-requiring-maintainer-sign-off)）。**M2**–**M4** 仍未决定；
+> （记录于[命名与命名空间](#命名与命名空间)与
+> [决策表](#需要维护者签字的决策)）。**M2**–**M4** 仍未决定；
 > 依赖它们的发布闸门会在相关处点明。决定 M1 满足了需求 16.5 的前置条件，但**并不**在本次
 > 变更中开放该界面：`MUSELOOP_AGENT_PLUGINS_ENABLED` 仍然默认关闭，因为翻转开关属于行为变更，
 > 应当放到独立可评审的提交里，而不是搭着命名决策一起走。
@@ -39,10 +39,10 @@
 | 插件之间的依赖解析 | 规范已推迟。v1 中不存在 `dependencies` 字段。 |
 | 为插件 MCP 服务器注入密钥 | 规范禁止在 `env`/`headers` 中放置密钥，也未定义可移植的凭据机制。museloop 既有的 `services/secret_gate.py` 与 `museloop env` 仍是唯一通路。 |
 | 企业级允许/阻断策略、插件生命周期的审计事件 schema | 规范已推迟。museloop 的 `services/audit_log.py` 可以记录安装，但未定义新的可移植 schema。 |
-| 改动、包装或弃用 museloop 既有的**事件插件**系统 | 明确不在范围内（决策 **D7**）。见[命名与命名空间](#naming-and-namespacing)。 |
+| 改动、包装或弃用 museloop 既有的**事件插件**系统 | 明确不在范围内（决策 **D7**）。见[命名与命名空间](#命名与命名空间)。 |
 | 技能与 MCP 服务器之外的组件类型（hooks、agents、commands、LSP） | 在 v1 格式之外（[§7](https://agent-plugins.org/specification)）。museloop 必须忽略它们，而不是解释它们。 |
 
-由于 museloop 在此没有信任模型，安全姿态在[安全考量](#security-considerations)中直白陈述：**安装一个 Agent Plugin 等同于运行来自该来源的不可信代码。**
+由于 museloop 在此没有信任模型，安全姿态在[安全考量](#安全考量)中直白陈述：**安装一个 Agent Plugin 等同于运行来自该来源的不可信代码。**
 
 ## 命名与命名空间
 
@@ -132,7 +132,7 @@ museloop 的内部观察者系统。
 ### 文档术语（**M3**）
 
 - `docs/plugins.md` 保留路径（入站链接、`scripts/validate_markdown_links.py`），H1 改为 **“Event Plugins”**，并加一条与 Agent 插件区分的横幅。拒绝重命名文件：断外部链接，而横幅已能提供同样的理解收益。
-- 新增 `docs/agent-plugins.md` 覆盖可移植特性。除不可信内容警告外，必须声明：**`uv`** 前置条件、**`museloop-server` 运行于 `http://127.0.0.1:9889`** 的前置条件、**仅本机（localhost-only）** 姿态，以及两包拆分（运维者要哪个包 vs. 贡献者要哪个包）。见[包的前置条件](#package-prerequisites-stated-in-the-manifest-and-the-docs)。
+- 新增 `docs/agent-plugins.md` 覆盖可移植特性。除不可信内容警告外，必须声明：**`uv`** 前置条件、**`museloop-server` 运行于 `http://127.0.0.1:9889`** 的前置条件、**仅本机（localhost-only）** 姿态，以及两包拆分（运维者要哪个包 vs. 贡献者要哪个包）。见[包的前置条件](#包的前置条件在-manifest-与文档中声明)。
 - `docs/skills.md` 增加一节讲插件提供的技能，并指向投射行为。
 - 全仓库术语规则，由评审执行：**“event plugin”** 与 **“agent plugin”** 永远带限定词；裸的 “plugin” 只允许出现在标题已限定范围的文档内。
 
@@ -175,7 +175,7 @@ graph LR
 
 边界的可观测测试：**增量 1 的测试套件中不包含任何启动插件子进程的测试**，且 museloop 自己的包在增量 2 之前不发布 `mcp.json`。
 
-该边界有一个不容错过的后果：**增量 1 合规且可发布，但它不能关闭 #573。** 因为 museloop 的包在增量 1 中不发布 `mcp.json`，要求 `museloop-ops` 工具在 ≥2 个客户端中可调用的验收标准在那里无法满足 —— 见[覆盖图中的 AC2](#coverage-of-573s-acceptance-criteria)。守住边界与关闭议题是两件不同的事。
+该边界有一个不容错过的后果：**增量 1 合规且可发布，但它不能关闭 #573。** 因为 museloop 的包在增量 1 中不发布 `mcp.json`，要求 `museloop-ops` 工具在 ≥2 个客户端中可调用的验收标准在那里无法满足 —— 见[覆盖图中的 AC2](#对-573-验收标准的覆盖)。守住边界与关闭议题是两件不同的事。
 
 ## 架构
 
@@ -219,7 +219,7 @@ graph TD
     EV -.->|"NO edge — untouched (D7)"| ST
 ```
 
-最具影响的架构选择是右侧那条从虚线到实线的路径：**插件技能被投射进既有的 `SKILLS_DIR`，而不是新开投递通路。** 该选择在[技能投递](#7-skill-delivery-the-critical-seam)中论证。
+最具影响的架构选择是右侧那条从虚线到实线的路径：**插件技能被投射进既有的 `SKILLS_DIR`，而不是新开投递通路。** 该选择在[技能投递](#7-技能投递关键接缝)中论证。
 
 ## 组件与接口
 
@@ -832,7 +832,7 @@ if before_winner is not None and after_winner != before_winner:
 
 **单元。** 逐组件，镜像 `test/` 下的既有布局（`test/utils/test_skills.py`、`test/services/test_install_service.py` 是范本）：`test/agent_plugins/test_validation.py`、`test_containment.py`、`test_resolver.py`、`test_installer.py`、`test_projection.py`、`test_mcp_mapping.py`（增量 2），以及 `test_mcp_delivery.py`（增量 2 —— 投递接缝，经由 `install_agent` 驱动而非绕过它）。
 
-**合规语料库。** 一个插件目录的夹具树 —— [故障隔离表](#failure-isolation-and-reporting)每行一个，各自断言确切的发现代码与 `spec_ref` 值。这是让合规性可评审而非口头断言的产物。上游 `agent-plugins-example` 包作为已知良好的正向夹具纳入。
+**合规语料库。** 一个插件目录的夹具树 —— [故障隔离表](#故障隔离与报告)每行一个，各自断言确切的发现代码与 `spec_ref` 值。这是让合规性可评审而非口头断言的产物。上游 `agent-plugins-example` 包作为已知良好的正向夹具纳入。
 
 **基于属性。** `hypothesis`，即上面的属性 P1–P11。P1 与 P3 需要自定义目录树策略（嵌套目录、指向内与外的符号链接、任意 manifest 字节）。
 
@@ -921,7 +921,7 @@ Makefile: agent-plugin / check-agent-plugin
 
 #573 提议顶层 `plugin/` 目录，或者 `plugins/museloop/`。**本设计改用 `agent-plugin/`，偏离是有意的：**
 
-- **`plugins/` 与未被触碰的事件插件系统正面冲突**（决策 **D7**）。`plugins/` 已经是 `src/museloop/plugins/**` 与 `examples/plugins/**` 的承载名；引入一个表示*Agent*插件的顶层 `plugins/`，等于在仓库根重新引入整个[命名与命名空间](#naming-and-namespacing)章节费力消除的歧义。
+- **`plugins/` 与未被触碰的事件插件系统正面冲突**（决策 **D7**）。`plugins/` 已经是 `src/museloop/plugins/**` 与 `examples/plugins/**` 的承载名；引入一个表示*Agent*插件的顶层 `plugins/`，等于在仓库根重新引入整个[命名与命名空间](#命名与命名空间)章节费力消除的歧义。
 - **父目录本来就必需。** 有两个包（见上），单个插件根 `plugin/` 装不进两者。总得有东西把它们嵌套起来。
 - **`agent-plugin/` 与模块位置决策一致。** 新代码住在 `agent_plugins/`，刻意*不*嵌套在 `plugins/` 下；包树出于同样理由使用同一个限定词。
 
@@ -965,7 +965,7 @@ Makefile: agent-plugin / check-agent-plugin
 
 | 前置条件 | 原因 | 验证于 |
 |---|---|---|
-| `PATH` 上有 `uv` | `mcp.json` 以 `uvx` 作为其唯一 `command` token 调用（§7.2.1 禁止更复杂的写法），而包无法自带启动器 | 见下文 [`mcp.json`](#mcpjson--increment-2) |
+| `PATH` 上有 `uv` | `mcp.json` 以 `uvx` 作为其唯一 `command` token 调用（§7.2.1 禁止更复杂的写法），而包无法自带启动器 | 见下文 [`mcp.json`](#mcpjson--增量-2) |
 | `http://127.0.0.1:9889` 上有 museloop API 服务器 | 每个 ops 工具都是对该服务器的 HTTP 调用；ops 服务器自身的 `FastMCP` instructions 写着 “Requires the museloop API server running at localhost:9889” | `constants.py` 第 349 行 `SERVER_PORT = int(os.environ.get("MUSELOOP_API_PORT", "9889"))`，第 353 行 `API_BASE_URL = f"http://{SERVER_HOST}:{SERVER_PORT}"`；`ops_mcp_server/server.py` 模块 docstring/instructions |
 
 两者都进入运维者包 manifest 的 `description`（见上）**以及** `docs/agent-plugins.md`，那里还会按 #573 最后一条验收标准重申**仅本机（localhost-only）** 姿态：`SERVER_HOST` 默认 `127.0.0.1`，插件永不访问远程端点，包中没有任何东西打开监听套接字。覆盖 `MUSELOOP_API_HOST`/`MUSELOOP_API_PORT` 的用户已经离开了包所记录的姿态，这一点会被点明为他们的决定。
@@ -980,7 +980,7 @@ Makefile: agent-plugin / check-agent-plugin
 |---|---|---|
 | `museloop-session-management` | 是 | 核心能力：启动会话、查状态、发指令、解阻塞、关闭。没有它这个包什么也做不了。 |
 | `museloop-agent-routing` | 是 | 派活前选对 profile；外部客户端要派得合理就必需。 |
-| `museloop-supervisor-protocols` | 是（**维护者可调**） | 见[下面的待定问题](#open-question-do-the-protocol-skills-belong-in-a-portable-package)。 |
+| `museloop-supervisor-protocols` | 是（**维护者可调**） | 见[下面的待定问题](#待定问题协议类技能是否属于可移植包)。 |
 | `museloop-worker-protocols` | 是（**维护者可调**） | 同一问题。 |
 | `museloop-provider` | **否 —— 已移出** | 其理由（扩展 museloop 新 provider 是一等 agent 任务）仍成立，但它服务*贡献者*故事，不是运维者故事。按 #573 的拆分，它移入 `museloop-contributor` 而非被丢弃。 |
 | `museloop-plugin` / `museloop-event-plugin` | **否 —— 已移出** | 同理：面向贡献者，因此移入 `museloop-contributor`。其名称仍未定（**M4**）。 |
@@ -1125,13 +1125,13 @@ W2、W4 与 W9 中与 schema 无关的脚手架可立即并行开始。W6 是增
 
 | # | 验收标准（#573） | 由什么满足 | 单元 | 关闭于 |
 |---|---|---|---|---|
-| **AC1** | 已发布的 `museloop` 插件的 `plugin.json` + `mcp.json` 在 CI 中**每个 PR** 都对照规范 1.0.0 schema 通过校验 | [Schema 固定](#3-schema-pinning)（随包内置 1.0.0 schema + `PIN.json`）；[CI](#testing-strategy) —— `make check-agent-plugins-schemas` 与 `make check-agent-plugin` 作为既有 `.github/workflows/ci.yml` `Unit Tests` 作业的步骤，该作业已在拉取请求上运行 | W2、W9 | **横跨两者。** `plugin.json` 一半在增量 1 关闭。`mcp.json` 一半不可能早于增量 2 关闭，因为 museloop 的包在此之前不发布 `mcp.json` —— 被断言校验的那个文件尚不存在。 |
-| **AC2** | `museloop` 插件在 **≥2 个兼容客户端**（Kiro powers + VS Code/Cursor/Copilot/Codex 之一）中端到端安装并工作：**`museloop-ops` 工具可调用**、**`museloop-session-management` 技能被发现** | 技能一半：[运维者包](#skill-allowlists)发布 `museloop-session-management`，由[投射](#7-skill-delivery-the-critical-seam)投递并由 **P10** 逐 provider 验证。工具一半：[`mcp.json`](#mcpjson--increment-2)，服务器键 `museloop-ops`，以锁定版本调用 `museloop-ops-mcp-server` | W9、W6 / W11 | ⚠️ **横跨两个增量 —— 单靠增量 1 并**不**关闭该 AC。**“`museloop-session-management` 技能被发现”在**增量 1**关闭。“`museloop-ops` 工具可调用”**需要增量 2**：增量 1 完全不发布 `mcp.json`，其检测路径记录 `mcp_present` 并给出“MCP 不支持”发现项，所以按构造，从该包调用不到任何工具。在增量 1 结束时报告 AC2 已满足是错的。 |
-| **AC3** | 贡献者插件（`museloop-provider` + `museloop-plugin`，加上 #448 落地后的 `museloop-contributing`）以同样方式校验并安装 | [两个包，而非一个](#two-packages-not-one) —— `agent-plugin/museloop-contributor/` 有自己的白名单，由同一多包脚本与同一 CI 步骤构建与漂移检查，由同一 `museloop plugin add` 安装 | W9 | **增量 1。** 贡献者包仅含技能，在任何增量中都不发布 `mcp.json`。`museloop-contributing` **有条件依赖 #448**，该 PR 开着且仍是草稿 —— 包已塑形好，让该技能以一行白名单加入，而本设计不主张它已存在。`museloop-plugin` 的打包名称取决于 **M4**。 |
-| **AC4** | `museloop plugin add` 安装规范示例插件：其技能被投递到某个 provider；故意无效的同级技能被跳过并报告（§7.1）；缺失 `skills/` 被容忍（§6.2）；致命的 `plugin.json` 违规在任何组件加载前拒绝插件（§5.2） | [校验器](#2-validator) + [故障隔离表](#failure-isolation-and-reporting)；**P7**（同级独立性）、**P6**（仅技能 / 位置缺失）、**P2**（致命性分类）、**P4**（拒绝时不发布任何东西）。上游 `agent-plugins-example` 包是[合规语料库](#testing-strategy)中的具名正向夹具 | W3、W5、W6 | **增量 1。** |
-| **AC5** | 已安装插件可通过 **CLI 与 Web UI** 列出/移除；**从 GitHub URL 安装可用** | [CLI](#8-cli)（`museloop plugin add/list/remove/validate`）与 [API + Web 面板](#9-http-api-and-web-panel)。GitHub URL 安装是[解析器](#4-resolver)的 `git` 类型 —— `git clone --depth 1 [--branch <ref>]`，带 `--subdir` 寻址并记录解析出的提交 SHA —— 在 CLI 上呈现为 `museloop plugin add <git-url> [--ref] [--subdir]`，在面板上呈现为**从 URL 添加**入口（以 `git` 源发 `POST /plugins`）。`--subdir` 由 museloop 自己的包演练，它们位于本仓库的 `agent-plugin/<name>/`，所以 GitHub URL 路径是被 dogfood 的，而不只是被测试。`git` 类型从不初始化子模块 —— 明示的非行为（见[解析器](#4-resolver)），不是疏漏 —— 因此子模块内容永不进入暂存区，也无须在包含性下被推理 | W4、W7、W8 | **增量 1。** |
-| **AC6** | 命名决策 —— 既有 museloop 事件插件 vs. Agent Plugins —— 被记录并在**任何公开界面发布之前**应用于文档 | **已满足。**[命名与命名空间](#naming-and-namespacing)记录 **M1 已决定 —— 选项 A，Agent 插件使用 `museloop plugin`**（@plauzy，2026-09-18），W10 应用它：`docs/plugins.md` 改题为 Event Plugins 并重写路线图承诺（+14/−4），`docs/agent-plugins.md` 与 `docs/skills.md` 使用带限定词的拼写，`test_naming_migration.py` 强制它，使文档无法回归。三处永久豁免以数据形式声明，用于裸 “plugin” 指称厂商自身产品之处。该条款是发布的前置条件，而它在界面仍受闸门约束的情况下被满足：尚无公开界面发布，将来发布时也以已决定的名称发布 | W10 | **增量 1**，且它**闸住** W7/W8 —— “在任何公开界面发布之前”意味着 M1 必须在 CLI 命令组或 Web 标签页合并之前解决，而不只是增量 1 结束前。 |
-| **AC7** | 默认姿态不变：**仅本机 `museloop-server`**、**包数据中无凭据**、**安装时强制包含性（`./` 为根的路径）** | 仅本机：`SERVER_HOST` 默认 `127.0.0.1`（`constants.py` 第 348 行），[前置条件章节](#package-prerequisites-stated-in-the-manifest-and-the-docs)在 `description` 与 `docs/agent-plugins.md` 中重申姿态；无自启动（[已解决问题](#resolved-behavior-when-museloop-server-is-not-running)）。无凭据：§7.2.1/§9.2 警告级发现项，`services/secret_gate.py` 仍是唯一通路（[安全考量](#security-considerations)）。包含性：[`containment.py`](#5-containment) 与 §4.1 阶梯，由 **P3** 断言 | W3、W9、W10 / W11 | **增量 1** 覆盖包含性、仅本机声明、以及包数据中无凭据的姿态。`env`/`headers` 的凭据形状警告属增量 2，因为增量 1 不读取任何 `mcp.json` 字段。 |
+| **AC1** | 已发布的 `museloop` 插件的 `plugin.json` + `mcp.json` 在 CI 中**每个 PR** 都对照规范 1.0.0 schema 通过校验 | [Schema 固定](#3-schema-固定)（随包内置 1.0.0 schema + `PIN.json`）；[CI](#测试策略) —— `make check-agent-plugins-schemas` 与 `make check-agent-plugin` 作为既有 `.github/workflows/ci.yml` `Unit Tests` 作业的步骤，该作业已在拉取请求上运行 | W2、W9 | **横跨两者。** `plugin.json` 一半在增量 1 关闭。`mcp.json` 一半不可能早于增量 2 关闭，因为 museloop 的包在此之前不发布 `mcp.json` —— 被断言校验的那个文件尚不存在。 |
+| **AC2** | `museloop` 插件在 **≥2 个兼容客户端**（Kiro powers + VS Code/Cursor/Copilot/Codex 之一）中端到端安装并工作：**`museloop-ops` 工具可调用**、**`museloop-session-management` 技能被发现** | 技能一半：[运维者包](#技能白名单)发布 `museloop-session-management`，由[投射](#7-技能投递关键接缝)投递并由 **P10** 逐 provider 验证。工具一半：[`mcp.json`](#mcpjson--增量-2)，服务器键 `museloop-ops`，以锁定版本调用 `museloop-ops-mcp-server` | W9、W6 / W11 | ⚠️ **横跨两个增量 —— 单靠增量 1 并**不**关闭该 AC。**“`museloop-session-management` 技能被发现”在**增量 1**关闭。“`museloop-ops` 工具可调用”**需要增量 2**：增量 1 完全不发布 `mcp.json`，其检测路径记录 `mcp_present` 并给出“MCP 不支持”发现项，所以按构造，从该包调用不到任何工具。在增量 1 结束时报告 AC2 已满足是错的。 |
+| **AC3** | 贡献者插件（`museloop-provider` + `museloop-plugin`，加上 #448 落地后的 `museloop-contributing`）以同样方式校验并安装 | [两个包，而非一个](#两个包而非一个) —— `agent-plugin/museloop-contributor/` 有自己的白名单，由同一多包脚本与同一 CI 步骤构建与漂移检查，由同一 `museloop plugin add` 安装 | W9 | **增量 1。** 贡献者包仅含技能，在任何增量中都不发布 `mcp.json`。`museloop-contributing` **有条件依赖 #448**，该 PR 开着且仍是草稿 —— 包已塑形好，让该技能以一行白名单加入，而本设计不主张它已存在。`museloop-plugin` 的打包名称取决于 **M4**。 |
+| **AC4** | `museloop plugin add` 安装规范示例插件：其技能被投递到某个 provider；故意无效的同级技能被跳过并报告（§7.1）；缺失 `skills/` 被容忍（§6.2）；致命的 `plugin.json` 违规在任何组件加载前拒绝插件（§5.2） | [校验器](#2-校验器) + [故障隔离表](#故障隔离与报告)；**P7**（同级独立性）、**P6**（仅技能 / 位置缺失）、**P2**（致命性分类）、**P4**（拒绝时不发布任何东西）。上游 `agent-plugins-example` 包是[合规语料库](#测试策略)中的具名正向夹具 | W3、W5、W6 | **增量 1。** |
+| **AC5** | 已安装插件可通过 **CLI 与 Web UI** 列出/移除；**从 GitHub URL 安装可用** | [CLI](#8-cli)（`museloop plugin add/list/remove/validate`）与 [API + Web 面板](#9-http-api-与-web-面板)。GitHub URL 安装是[解析器](#4-解析器)的 `git` 类型 —— `git clone --depth 1 [--branch <ref>]`，带 `--subdir` 寻址并记录解析出的提交 SHA —— 在 CLI 上呈现为 `museloop plugin add <git-url> [--ref] [--subdir]`，在面板上呈现为**从 URL 添加**入口（以 `git` 源发 `POST /plugins`）。`--subdir` 由 museloop 自己的包演练，它们位于本仓库的 `agent-plugin/<name>/`，所以 GitHub URL 路径是被 dogfood 的，而不只是被测试。`git` 类型从不初始化子模块 —— 明示的非行为（见[解析器](#4-解析器)），不是疏漏 —— 因此子模块内容永不进入暂存区，也无须在包含性下被推理 | W4、W7、W8 | **增量 1。** |
+| **AC6** | 命名决策 —— 既有 museloop 事件插件 vs. Agent Plugins —— 被记录并在**任何公开界面发布之前**应用于文档 | **已满足。**[命名与命名空间](#命名与命名空间)记录 **M1 已决定 —— 选项 A，Agent 插件使用 `museloop plugin`**（@plauzy，2026-09-18），W10 应用它：`docs/plugins.md` 改题为 Event Plugins 并重写路线图承诺（+14/−4），`docs/agent-plugins.md` 与 `docs/skills.md` 使用带限定词的拼写，`test_naming_migration.py` 强制它，使文档无法回归。三处永久豁免以数据形式声明，用于裸 “plugin” 指称厂商自身产品之处。该条款是发布的前置条件，而它在界面仍受闸门约束的情况下被满足：尚无公开界面发布，将来发布时也以已决定的名称发布 | W10 | **增量 1**，且它**闸住** W7/W8 —— “在任何公开界面发布之前”意味着 M1 必须在 CLI 命令组或 Web 标签页合并之前解决，而不只是增量 1 结束前。 |
+| **AC7** | 默认姿态不变：**仅本机 `museloop-server`**、**包数据中无凭据**、**安装时强制包含性（`./` 为根的路径）** | 仅本机：`SERVER_HOST` 默认 `127.0.0.1`（`constants.py` 第 348 行），[前置条件章节](#包的前置条件在-manifest-与文档中声明)在 `description` 与 `docs/agent-plugins.md` 中重申姿态；无自启动（[已解决问题](#已解决museloop-server-未运行时的行为)）。无凭据：§7.2.1/§9.2 警告级发现项，`services/secret_gate.py` 仍是唯一通路（[安全考量](#安全考量)）。包含性：[`containment.py`](#5-包含性校验) 与 §4.1 阶梯，由 **P3** 断言 | W3、W9、W10 / W11 | **增量 1** 覆盖包含性、仅本机声明、以及包数据中无凭据的姿态。`env`/`headers` 的凭据形状警告属增量 2，因为增量 1 不读取任何 `mcp.json` 字段。 |
 
 本表意在两件事上不容错过：
 
@@ -1208,7 +1208,7 @@ W2、W4 与 W9 中与 schema 无关的脚手架可立即并行开始。W6 是增
 
 | 项 | 问题 | 当前默认 | 反转成本 |
 |---|---|---|---|
-| 协议技能的可移植性 | `museloop-supervisor-protocols` / `museloop-worker-protocols` 属于可移植运维者包，还是留在运行时内部？（#573 待定问题） | **纳入**，正反论点都记录在[待定问题](#open-question-do-the-protocol-skills-belong-in-a-portable-package)中 | 一行白名单 + 一次构建 |
+| 协议技能的可移植性 | `museloop-supervisor-protocols` / `museloop-worker-protocols` 属于可移植运维者包，还是留在运行时内部？（#573 待定问题） | **纳入**，正反论点都记录在[待定问题](#待定问题协议类技能是否属于可移植包)中 | 一行白名单 + 一次构建 |
 | 可选运维者技能 | `museloop-memory`、`museloop-learning`、`museloop-workflow` 是否加入运维者包？ | **排除**，直到投递路径被证明 | 同上 |
 
-#573 的其余待定问题在本设计中**被解决**而非留白：仓库内 vs. 专用仓库（仓库内，位于 `agent-plugin/` —— 见[偏离说明](#directory-name-divergence-from-573-deliberate)），以及 `museloop-server` 未运行时的行为（已是清晰错误；自启动被否决 —— 见[解决方案](#resolved-behavior-when-museloop-server-is-not-running)）。
+#573 的其余待定问题在本设计中**被解决**而非留白：仓库内 vs. 专用仓库（仓库内，位于 `agent-plugin/` —— 见[偏离说明](#目录名与-573-的偏离有意为之)），以及 `museloop-server` 未运行时的行为（已是清晰错误；自启动被否决 —— 见[解决方案](#已解决museloop-server-未运行时的行为)）。

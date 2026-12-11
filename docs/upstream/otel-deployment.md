@@ -1,43 +1,38 @@
-# OpenTelemetry Collector Deployment Matrix
+# OpenTelemetry Collector 部署对照表
 
-museloop emits OTel spans + metrics from
-[`museloop.telemetry`](../src/museloop/telemetry/).
-Telemetry is **off by default**. Turning it on takes two things: the `otel`
-extra installed into `museloop-server`'s Python (see
-[Install the `otel` extra](#install-the-otel-extra)), and
-`OTEL_SDK_DISABLED=false` in the server's environment. Once on, the SDK honors
-the standard OTel environment variables, so any
-collector that speaks OTLP/gRPC or OTLP/HTTP (protobuf) works without code
-changes.
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-This page documents the supported transports + auth modes and gives
-copy-paste recipes for the common backends.
+museloop 从 [`museloop.telemetry`](../src/museloop/telemetry/) 发出 OTel span 和指标。
+遥测**默认关闭**。打开它需要两件事：把 `otel` extra 装进 `museloop-server` 的 Python
+（见[安装 `otel` extra](#安装-otel-extra)），以及在服务器环境里设置
+`OTEL_SDK_DISABLED=false`。一旦打开，SDK 会遵循标准的 OTel 环境变量，所以任何支持
+OTLP/gRPC 或 OTLP/HTTP（protobuf）的采集器都能用，不需要改代码。
+
+本页记录受支持的传输方式与鉴权模式，并给出常见后端的可复制粘贴配方。
 
 ---
 
-## Install the `otel` extra
+## 安装 `otel` extra
 
-A default install doesn't include the OpenTelemetry SDK. The `otel` extra in
-`pyproject.toml` adds `opentelemetry-api`, `opentelemetry-sdk`,
-`opentelemetry-exporter-otlp-proto-grpc` and
-`opentelemetry-exporter-otlp-proto-http`. Without it, setting
-`OTEL_SDK_DISABLED=false` changes nothing: `museloop-server` logs
+默认安装不包含 OpenTelemetry SDK。`pyproject.toml` 里的 `otel` extra 会加上
+`opentelemetry-api`、`opentelemetry-sdk`、
+`opentelemetry-exporter-otlp-proto-grpc` 和
+`opentelemetry-exporter-otlp-proto-http`。没有它的话，设置
+`OTEL_SDK_DISABLED=false` 不会有任何效果：`museloop-server` 会记录
 `OTEL_SDK_DISABLED=false but the OpenTelemetry SDK is not installed; telemetry stays off.`
-and runs without telemetry.
+并在无遥测的情况下运行。
 
-An install made before the HTTP exporter joined the extra has the first three
-packages only. gRPC export still works, but asking for `http/protobuf` makes
-`museloop-server` log a warning that the OTLP http/protobuf exporter
-(`opentelemetry-exporter-otlp-proto-http`) is not installed. If metrics ask for
-it, metrics stay off and tracing continues. If traces ask for it, telemetry
-stays off, gRPC metrics included. Reinstall the extra as below to fix it.
+在 HTTP exporter 加入 extra 之前做的安装，只有前面三个包。gRPC 导出仍然可用，但如果
+要求 `http/protobuf`，`museloop-server` 会记录一条警告，说 OTLP http/protobuf exporter
+（`opentelemetry-exporter-otlp-proto-http`）没有安装。如果指标要求它，指标保持关闭，
+链路追踪继续；如果链路追踪要求它，遥测整体保持关闭，连 gRPC 指标一起。按下面的方式
+重新安装 extra 即可修复。
 
-If `museloop-server` runs from museloop's uv tool environment (its Python's `sys.prefix`
-equals `$(uv tool dir)/museloop`), reinstall that tool with the
-extra, preserving the source and any version constraint or Git ref recorded in
-uv's install receipt at `$(uv tool dir)/museloop/uv-receipt.toml`.
-The commands below show unpinned examples; replace the source and add your
-recorded constraint or ref if pinned:
+如果 `museloop-server` 跑在 museloop 的 uv tool 环境里（它的 Python 的 `sys.prefix`
+等于 `$(uv tool dir)/museloop`），就要带着 extra 重新安装该 tool，同时保留 uv 安装
+收据 `$(uv tool dir)/museloop/uv-receipt.toml` 里记录的源和任何版本约束或 Git ref。
+下面的命令给的是未固定版本的示例；如果当初固定了版本，请替换成对应的源，并加上你
+记录的约束或 ref：
 
 ```bash
 # Git install (the README's install command):
@@ -47,71 +42,60 @@ uv tool install "museloop[otel] @ git+https://github.com/musey168/museloop.git@m
 uv tool install "museloop[otel]" --reinstall
 ```
 
-With a moving ref such as `@main` or an unpinned PyPI source, this reinstall
-can also upgrade museloop; use the commit or version recorded in the receipt to avoid that.
-After the reinstall, the receipt records the extra.
+用 `@main` 这种会移动的 ref 或未固定的 PyPI 源时，这次重装还可能顺带升级 museloop；
+用收据里记录的提交或版本来避免这一点。重装之后，收据里会记上这个 extra。
 
-1. This replaces what uv recorded for the install. Follow the
-   [receipt-to-uv table](ephemeral-agents-agent-setup.md#3-install-the-decider-into-the-servers-python)
-   to preserve the recorded museloop source (including a version constraint or Git
-   ref), and every `--with` package. The table says to **stop and ask the user**
-   if the museloop entry already lists extras; its source forms do not preserve them.
-   Do not pass a receipt's `?rev=` Git ref directly to uv; convert it to
-   `@<ref>` as shown in the table.
-2. If the receipt has index settings under `[tool.options]` (uv's recorded
-   package-index options), **stop**: these examples do not carry those settings.
-   Reinstall only after you can pass the matching uv index flags and confirm the
-   source of every `--with` package; otherwise a private package could resolve
-   from the default index.
-3. In the current `museloop update`, Git and unpinned PyPI tool upgrades reuse the
-   receipt; a version-pinned PyPI update carries recorded extras into its new
-   requirement, or stops before uv runs if it cannot preserve the install.
-   Check again after updating, especially from an older museloop version (see
-   [Updating museloop](updating.md)).
+1. 这会替换 uv 为该安装记录的内容。按
+   [收据到 uv 的对照表](ephemeral-agents-agent-setup.md#3-把决策器装进服务端的-python)
+   保留记录的 museloop 源（包括版本约束或 Git ref）以及每个 `--with` 包。该表说，
+   如果 museloop 那一条已经列了 extras，就**停下来问用户**；它的几种源形式都不保留
+   extras。不要把收据里的 `?rev=` Git ref 直接传给 uv；按表里那样转换成 `@<ref>`。
+2. 如果收据在 `[tool.options]` 下有索引设置（uv 记录的包索引选项），就**停下来**：
+   这些示例不携带那些设置。只有当你能够传上对应的 uv 索引参数、并确认每个 `--with`
+   包的来源之后才重装；否则一个私有包可能会从默认索引解析出来。
+3. 在当前的 `museloop update` 里，Git 和未固定版本的 PyPI tool 升级会复用收据；固定
+   版本的 PyPI 更新会把记录的 extras 带进它的新依赖，或者在无法保留安装时于 uv 运行
+   之前停下。更新之后再检查一遍，尤其是从较老的 museloop 版本升级上来时（见
+   [更新 museloop](updating.md)）。
 
-Check that the SDK imports in the uv tool's Python, then restart `museloop-server`:
+检查 SDK 能否在 uv tool 的 Python 里导入，然后重启 `museloop-server`：
 
 ```bash
 "$(uv tool dir)/museloop/bin/python" -c "import opentelemetry.sdk, opentelemetry.exporter.otlp.proto.grpc, opentelemetry.exporter.otlp.proto.http; print('ok')"
 ```
 
-This check does not test a server running from a different Python. For a pip
-install, run `pip install 'museloop[otel]'` in the server's Python
-environment; for a source checkout, add `--extra otel` to the flags you already
-sync with (for example, `--all-extras`), or run `uv sync --inexact --extra otel`
-to keep other installed packages. Verify the imports using that server's
-Python before restarting it.
+这项检查不覆盖用另一个 Python 运行的服务器。pip 安装的话，在服务器的 Python 环境里
+执行 `pip install 'museloop[otel]'`；源码检出的话，在你原本同步用的参数里加上
+`--extra otel`（比如 `--all-extras`），或者执行 `uv sync --inexact --extra otel`
+以保留其他已安装的包。重启前用该服务器的 Python 验证导入。
 
 ---
 
-## Transport × auth matrix
+## 传输方式 × 鉴权对照表
 
-|                   | gRPC (`:4317`)                    | HTTP/protobuf (`:4318`)               | HTTP/JSON                              |
+|                   | gRPC（`:4317`）                    | HTTP/protobuf（`:4318`）               | HTTP/JSON                              |
 |-------------------|-----------------------------------|---------------------------------------|----------------------------------------|
-| **mTLS**          | `OTEL_EXPORTER_OTLP_PROTOCOL=grpc` + `OTEL_EXPORTER_OTLP_CERTIFICATE` + `OTEL_EXPORTER_OTLP_CLIENT_KEY` + `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` | `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf` + cert env vars above | not supported (see below) |
-| **Bearer token**  | `OTEL_EXPORTER_OTLP_HEADERS=authorization=Bearer ...` | `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf` + same headers | not supported (see below) |
-| **No auth (dev)** | default — endpoint defaults to `http://localhost:4317` | `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf` + endpoint `http://localhost:4318` | not supported (see below) |
+| **mTLS**          | `OTEL_EXPORTER_OTLP_PROTOCOL=grpc` + `OTEL_EXPORTER_OTLP_CERTIFICATE` + `OTEL_EXPORTER_OTLP_CLIENT_KEY` + `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` | `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf` + 上面那些证书环境变量 | 不支持（见下文） |
+| **Bearer token**  | `OTEL_EXPORTER_OTLP_HEADERS=authorization=Bearer ...` | `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf` + 同样的 headers | 不支持（见下文） |
+| **无鉴权（开发）** | 默认——endpoint 默认为 `http://localhost:4317` | `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf` + endpoint `http://localhost:4318` | 不支持（见下文） |
 
-museloop's default exporter is gRPC (no auth) — what the FastAPI lifespan
-installs when `OTEL_SDK_DISABLED=false` and no other vars are set.
-Change transport, endpoint and auth settings via env vars only; no code changes
-needed.
+museloop 的默认 exporter 是 gRPC（无鉴权）——这是 `OTEL_SDK_DISABLED=false` 且没有设置
+其他变量时 FastAPI lifespan 装的。传输方式、endpoint 和鉴权设置都只通过环境变量来改；
+不需要改代码。
 
-`OTEL_EXPORTER_OTLP_PROTOCOL` sets the transport for spans and metrics. To set
-one signal on its own, use `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` or
-`OTEL_EXPORTER_OTLP_METRICS_PROTOCOL`; it wins over the general variable. When
-the two signals use different protocols, also set
-`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` and `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`,
-because gRPC and HTTP listen on different ports. An HTTP per-signal endpoint is
-used as given, so include `/v1/traces` or `/v1/metrics`. museloop
-accepts `grpc` and `http/protobuf`. The OTel Python SDK has no HTTP/JSON
-exporter, so museloop refuses `http/json` and any other value: `museloop-server` logs
-`OTel telemetry init failed; continuing` with an error that names the variable
-and the value, and runs without telemetry.
+`OTEL_EXPORTER_OTLP_PROTOCOL` 为 span 和指标设定传输方式。要单独设置某一种信号，用
+`OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` 或 `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL`；它
+优先于通用变量。两种信号用不同协议时，还要设置
+`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 和 `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`，因为
+gRPC 和 HTTP 监听不同端口。HTTP 的按信号 endpoint 会按原样使用，所以要带上
+`/v1/traces` 或 `/v1/metrics`。museloop 接受 `grpc` 和 `http/protobuf`。OTel Python SDK
+没有 HTTP/JSON exporter，所以 museloop 会拒绝 `http/json` 以及其他任何取值：
+`museloop-server` 会记录 `OTel telemetry init failed; continuing`，并附上指明变量名
+和取值的错误，然后在无遥测的情况下运行。
 
 ---
 
-## Backend recipes
+## 后端配方
 
 ### Datadog
 
@@ -122,9 +106,8 @@ export OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp.us5.datadoghq.com:4317
 export OTEL_EXPORTER_OTLP_HEADERS="dd-api-key=$DD_API_KEY"
 ```
 
-Datadog accepts OTLP/gRPC with `dd-api-key` as the auth header. The
-service name comes from museloop's resource attribute (`service.name=museloop`)
-which the SDK sets automatically.
+Datadog 接受 OTLP/gRPC，用 `dd-api-key` 作鉴权头。服务名来自 museloop 的资源属性
+（`service.name=museloop`），SDK 会自动设置。
 
 ### Honeycomb
 
@@ -135,11 +118,10 @@ export OTEL_EXPORTER_OTLP_ENDPOINT=https://api.honeycomb.io
 export OTEL_EXPORTER_OTLP_HEADERS="x-honeycomb-team=$HONEYCOMB_API_KEY"
 ```
 
-Honeycomb accepts both gRPC and HTTP/protobuf. Use `x-honeycomb-team`
-for the API key. For multi-environment setups, set
-`x-honeycomb-dataset` to a non-default dataset.
+Honeycomb 同时接受 gRPC 和 HTTP/protobuf。API key 用 `x-honeycomb-team`。多环境部署时，
+把 `x-honeycomb-dataset` 设成一个非默认数据集。
 
-### Grafana Cloud (Tempo / Mimir)
+### Grafana Cloud（Tempo / Mimir）
 
 ```bash
 export OTEL_SDK_DISABLED=false
@@ -148,15 +130,13 @@ export OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp-gateway-prod-us-central-0.grafan
 export OTEL_EXPORTER_OTLP_HEADERS="authorization=Basic $(printf '%s' "$GRAFANA_INSTANCE_ID:$GRAFANA_API_KEY" | base64 | tr -d '\n')"
 ```
 
-Grafana Cloud requires HTTP/protobuf in the standard signal pipeline.
-Auth is HTTP Basic with the instance id as username and API key as
-password. The `tr -d '\n'` matters on Linux: GNU `base64` breaks its output
-every 76 characters, and the SDK drops a header whose value holds a newline,
-logging a warning that quotes the header, credential included.
+Grafana Cloud 在标准信号管道里要求 HTTP/protobuf。鉴权是 HTTP Basic，用户名是实例
+ID，密码是 API key。`tr -d '\n'` 在 Linux 上很关键：GNU `base64` 每 76 个字符就断开
+输出，而 SDK 会丢弃值里含换行的头，并记录一条把该头（连同凭据）原文引用的警告。
 
-### Local OpenTelemetry Collector (sidecar)
+### 本地 OpenTelemetry Collector（sidecar）
 
-For local dev or operator-managed collectors:
+用于本地开发或由运维自管的采集器：
 
 ```bash
 # Run the collector locally (e.g. via docker):
@@ -169,7 +149,7 @@ export OTEL_SDK_DISABLED=false
 export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
 ```
 
-A minimal `otel-config.yaml` that fans museloop spans + metrics to stdout:
+一份把 museloop 的 span 和指标转到 stdout 的最小 `otel-config.yaml`：
 
 ```yaml
 receivers:
@@ -190,61 +170,57 @@ service:
       exporters: [debug]
 ```
 
-### Self-hosted Jaeger (traces only)
+### 自建 Jaeger（仅链路追踪）
 
 ```bash
 export OTEL_SDK_DISABLED=false
 export OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger-collector:4317
 ```
 
-Jaeger accepts OTLP natively since v1.35; no translation layer
-required. Metrics need a separate Prometheus / OpenTelemetry Collector
-pipeline since Jaeger ingests traces only.
+Jaeger 从 v1.35 起原生接受 OTLP；不需要转换层。指标需要单独的 Prometheus /
+OpenTelemetry Collector 管道，因为 Jaeger 只接收链路追踪。
 
 ---
 
-## Verifying the connection
+## 验证连接
 
-After setting the env vars, restart museloop and trigger one inter-agent dispatch.
-The send-message seam (`terminal_service.send_input`, which `handoff` /
-`assign` / `send_message` all route through) is instrumented. From outside a
-running session you can drive a dispatch with `museloop session send`:
+设好环境变量之后，重启 museloop 并触发一次智能体之间的派发。发消息这一处
+（`terminal_service.send_input`，`handoff` / `assign` / `send_message` 都走它）已被
+埋点。在正在运行的会话之外，可以用 `museloop session send` 驱动一次派发：
 
 ```bash
 # Send a task to a running supervisor session that performs a handoff:
 museloop session send museloop-my-session "hand off to the reviewer agent: verify"
 ```
 
-Then check the backend for:
+然后到后端检查：
 
-- an `execute_tool` span named `send_message:<orchestration_type>` carrying
-  `gen_ai.operation.name` and `gen_ai.conversation.id`, and
-- the `museloop.orchestration.dispatches` counter (tagged with
-  `museloop.orchestration.type`) incrementing per dispatch.
+- 一个名为 `send_message:<orchestration_type>` 的 `execute_tool` span，携带
+  `gen_ai.operation.name` 和 `gen_ai.conversation.id`；以及
+- `museloop.orchestration.dispatches` 计数器（按 `museloop.orchestration.type` 打标签）
+  随每次派发递增。
 
-The active trace context is also injected into the event dispatched to event plugins as a
-W3C `traceparent`, so a downstream consumer can continue the same trace.
+当前 trace 上下文也会以 W3C `traceparent` 的形式注入到派发给事件插件的事件里，
+所以下游消费者可以延续同一条 trace。
 
-The `invoke_agent` and `chat` span helpers (with `museloop.tier` / `gen_ai.request.model`
-attributes) ship as a library for instrumenting agent- and model-level calls;
-the dispatch seam above is the wiring included in this change.
+`invoke_agent` 和 `chat` 这两个 span 辅助函数（带 `museloop.tier` /
+`gen_ai.request.model` 属性）作为库发布，用于给智能体级和模型级调用做埋点；上面那处
+派发埋点是这次改动里自带的接线。
 
-If nothing arrives, check `museloop-server` stderr — the OTel SDK logs
-exporter retry attempts inline. The most common failures are:
+如果什么都没到，检查 `museloop-server` 的 stderr——OTel SDK 会就地记录 exporter 的
+重试尝试。最常见的失败是：
 
-- **Wrong endpoint protocol** — `localhost:4317` is gRPC, `localhost:4318`
-  is HTTP. The gRPC exporter aimed at the HTTP port logs
-  `StatusCode.UNAVAILABLE` errors. The `http/protobuf` exporter aimed at the
-  gRPC port logs `Connection aborted.` with `BadStatusLine`, then
-  `Failed to export spans batch due to timeout, max retries or shutdown`.
-- **Missing auth header** — Datadog / Honeycomb / Grafana refuse silently
-  on bad keys; check the backend's ingest log for 401/403.
-- **TLS cert validation** — set `OTEL_EXPORTER_OTLP_CERTIFICATE` to a CA
-  bundle when running against an internal collector with a self-signed
-  cert.
+- **endpoint 协议用错**——`localhost:4317` 是 gRPC，`localhost:4318` 是 HTTP。gRPC
+  exporter 指向 HTTP 端口会记录 `StatusCode.UNAVAILABLE` 错误。`http/protobuf`
+  exporter 指向 gRPC 端口会记录 `Connection aborted.` 和 `BadStatusLine`，接着是
+  `Failed to export spans batch due to timeout, max retries or shutdown`。
+- **缺少鉴权头**——Datadog / Honeycomb / Grafana 在 key 不对时会静默拒绝；到后端的
+  ingest 日志里找 401/403。
+- **TLS 证书校验**——对接带自签证书的内部采集器时，把 `OTEL_EXPORTER_OTLP_CERTIFICATE`
+  设成 CA bundle。
 
 ---
 
-## See also
+## 相关链接
 
-- [OTel SDK env vars](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/) — upstream spec.
+- [OTel SDK 环境变量](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/)——上游规范。

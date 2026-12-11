@@ -1,88 +1,62 @@
-# Set up ephemeral agents and a decider: a runbook an agent can follow
+# 配置临时 agent 与决策器：一份 agent 可照着走的操作手册
 
-This page is for the case where you ask your agent to "turn on ephemeral agents and set up the
-decider for me". It is written so the agent can follow it step by step. It is also plain enough
-for you to read along and follow what the agent is doing.
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-**Why a runbook.** Most of the ways this setup goes wrong are silent:
+本页针对的是你让 agent「打开临时 agent 并帮我把决策器配好」的场景。写法上让 agent 能一步步照做，同时也足够直白，你可以边读边看 agent 在干什么。
 
-- the decider gets installed into a different Python environment from `museloop-server`, so it never
-  loads;
-- a later museloop upgrade quietly removes the decider again;
-- one provider is missing one model tier, and then every helper is refused, for every provider;
-- the agent's own MCP connection is older than the change, so the new tool never shows up, and
-  nothing says why.
+**为什么要写手册。** 这套配置出错的方式大多是无声的：
 
-Each step below ends with a check, so a failure shows up at that step instead of three steps
-later.
+- 决策器被装进了与 `museloop-server` 不同的 Python 环境，于是它永远加载不上；
+- 之后某次 museloop 升级又悄悄把决策器去掉了；
+- 某个 provider 缺了某个模型档位，于是所有 helper 对所有 provider 都被拒绝；
+- agent 自己的 MCP 连接比这次改动更旧，于是新工具一直不出现，也没有任何提示说明原因。
 
-For what ephemeral agents and decisions are, see [Ephemeral agents](ephemeral-agents.md) and
-[Launch decisions](decisions.md). This page only covers getting them set up.
+下面每一步都以一次检查收尾，所以失败会暴露在那一步，而不是三步之后。
 
-## Before you start
+临时 agent 与决策分别是什么，见[临时 agent](ephemeral-agents.md)与[启动决策](decisions.md)。本页只讲怎么把它们配置起来。
 
-- **Ephemeral agents are experimental.** Read the current warning in
-  [Ephemeral agents](ephemeral-agents.md) to the user and get their explicit OK
-  before step 4.
-- **The worked example is Jev**, a hosted decider from TypeSafe. Its package is
-  `museloop-decider-jev`, and it registers the decider name `jev`. museloop doesn't bundle or endorse any
-  decider; any other decider package works the same way, with its own name, key and consent
-  steps.
-- **The package isn't published yet.** A published release is tracked in #1182. Until then, the
-  user must give you the source they already have: a git URL, a local checkout or a wheel. If
-  they have none, stop. Never guess a source, and never install a bare `jev` from PyPI: that
-  name belongs to an unrelated project.
-- **You need a museloop build with the decision commands this runbook uses.** A git install of
-  `main` has them. PyPI 2.5.4 has an early decision platform with `status`, `set`, `tier`,
-  `table`, `exclude`, `tune`, `list` and `purge`, but lacks `enable`, `disable`, `show`, `off`
-  and the `installed_deciders` status key. Step 2's probes stop that build, even though a git
-  install can print the same version number.
-- **macOS or Linux.** On Windows, stop and ask.
+## 开始之前
 
-### Rules for the agent
+- **临时 agent 是实验性功能。** 请把[临时 agent](ephemeral-agents.md)里当前的警告读给用户听，并在第 4 步之前拿到他们明确的同意。
+- **示例用的是 Jev**，一个来自 TypeSafe 的托管决策器。它的包名是 `museloop-decider-jev`，注册的决策器名是 `jev`。museloop 不捆绑也不背书任何决策器；其他任何决策器包都以同样的方式工作，只是各自有自己的名字、密钥和同意步骤。
+- **这个包还没发布。** 已发布版本的进展在 #1182 里跟踪。在那之前，用户必须给你他们手上已有的源码：一个 git URL、一个本地检出目录或一个 wheel。如果他们没有，就停下。绝不猜源码，也绝不要从 PyPI 装一个裸的 `jev`：那个名字属于另一个毫不相关的项目。
+- **你需要一个包含本手册所用决策命令的 museloop 构建。** 从 git 装 `main` 就有。PyPI 2.5.4 有一个早期的决策平台，含 `status`、`set`、`tier`、`table`、`exclude`、`tune`、`list` 和 `purge`，但缺 `enable`、`disable`、`show`、`off` 以及 `installed_deciders` 这个 status 键。第 2 步的探针会卡住那个构建，尽管 git 安装可能打印出同一个版本号。
+- **macOS 或 Linux。** 在 Windows 上，停下并询问。
 
-1. **Stop at the first failed check** and report it to the user. Don't guess past a refusal.
-2. **Ask for the user's explicit OK before** you install into museloop-server's environment (step 3),
-   write `settings.json` (steps 4, 7, 8 and 9) or restart the shared server (step 6). A restart
-   affects every live session, not only yours.
-3. **Consent is the user's, never yours.** Never run the consent command, type at its prompt, or
-   enter an API key. Hand the user the exact command (step 5).
-4. **Never print secrets.** Never run a bare `env` or `printenv`, never echo a value, and never
-   `cat` a file that holds a key. Report variable *names* only.
-5. Use the exact package name `museloop-decider-jev` from this page or from the user, never a short
-   name you heard.
+### 给 agent 的规则
 
-If your shell drops variables between commands, start each later command with
-`MUSELOOP_PY='<path from step 2>';`, or paste the literal path.
+1. **在第一个失败的检查处停下**，并报告给用户。不要越过一次拒绝去猜。
+2. **在下列动作之前必须拿到用户明确的同意**：往 museloop-server 的环境里安装（第 3 步）、写 `settings.json`（第 4、7、8、9 步）、重启共享服务端（第 6 步）。重启会影响每一个活着的会话，不只是你自己的。
+3. **同意权属于用户，不属于你。** 绝不代跑同意命令，绝不在它的提示里输入，绝不录入 API key。把确切的命令交给用户（第 5 步）。
+4. **绝不打印密钥。** 绝不裸跑 `env` 或 `printenv`，绝不 echo 某个值，绝不 `cat` 存着密钥的文件。只报告变量*名*。
+5. 只用本页或用户给出的确切包名 `museloop-decider-jev`，绝不用你听来的简称。
 
-## The steps at a glance
+如果你的 shell 在命令之间会丢变量，那么后续每条命令都以 `MUSELOOP_PY='<第 2 步得到的路径>';` 开头，或者直接粘贴字面路径。
 
-1. Back up `settings.json`.
-2. Preflight: find the server's Python, and check the build.
-3. Install the decider into that Python.
-4. Turn on helpers and fill the tier table.
-5. Hand the key and consent steps to the user.
-6. Restart the server and reconnect your MCP.
-7. Watch in shadow.
-8. Switch on and run a smoke test.
-9. Undo, if needed.
+## 步骤一览
 
-## 1. Back up `settings.json`
+1. 备份 `settings.json`。
+2. 前置检查：找到服务端用的 Python，并检查构建版本。
+3. 把决策器装进那个 Python。
+4. 打开 helper 并填好档位表。
+5. 把密钥与同意步骤交给用户。
+6. 重启服务端并重连你的 MCP。
+7. 以 shadow 模式观察。
+8. 打开开关并跑一次冒烟测试。
+9. 需要时回滚。
+
+## 1. 备份 `settings.json`
 
 ```bash
 SETTINGS="$(museloop config path)"
 if [ -f "$SETTINGS" ]; then cp "$SETTINGS" "$SETTINGS.bak.$(date +%s)"; else echo "no settings.json yet: nothing to back up"; fi
 ```
 
-Keep the backup path for step 9. On a fresh install there's no file, so "restore the backup"
-later means removing the `settings.json` this setup created. Once the user confirms the setup is
-done, delete the `.bak.*` copies: they are plain copies of an operator-only file.
+把备份路径留到第 9 步用。全新安装时没有这个文件，所以之后所谓「恢复备份」，实际是删除本次配置创建出来的 `settings.json`。等用户确认配置完成后，删掉 `.bak.*` 副本：它们只是一个仅运维可见文件的普通副本。
 
-## 2. Preflight
+## 2. 前置检查
 
-**Find the Python interpreter the running `museloop-server` really uses.** Every later check runs in
-it, not in a guessed path and not in your own virtual environment. Take it from the process
-listening on the museloop port. Read only the process's command line, never its environment:
+**找到正在运行的 `museloop-server` 真正使用的 Python 解释器。** 后面每一项检查都要在它里面跑，而不是在某条猜出来的路径里，也不是在你自己的虚拟环境里。从监听 museloop 端口的那个进程里取。只读它的命令行，绝不读它的环境：
 
 ```bash
 PORT="${MUSELOOP_API_PORT:-9889}"
@@ -102,13 +76,9 @@ fi
 readlink -f "$(command -v museloop)"; readlink -f "$(dirname "$MUSELOOP_PY")/museloop"
 ```
 
-What you should see: the import succeeds, and the last line prints the same path twice. That
-means the `museloop` on your `PATH` is that server's own CLI. If the paths differ, or a path has
-spaces (which `awk` cuts), stop and ask. If no server was running, tell the user the path is a
-guess until step 6 confirms it.
+你应当看到：导入成功，并且最后一行把同一个路径打印了两次。这意味着你 `PATH` 上的 `museloop` 就是那个服务端自带的 CLI。如果路径不同，或者某个路径里有空格（`awk` 会把它截断），就停下并询问。如果根本没有服务端在跑，就告诉用户：这条路径在第 6 步确认之前只是一个猜测。
 
-**Check the build has the decision platform.** The version number can't tell you, so probe the
-commands this runbook uses:
+**检查构建是否带决策平台。** 版本号说明不了问题，所以要探一探本手册用到的命令：
 
 ```bash
 museloop decisions --help            # exit 0; the list includes enable, disable and off
@@ -118,19 +88,13 @@ museloop decisions set --help        # exit 0; the usage names model.route and e
 museloop decisions status            # exit 0; JSON with an "installed_deciders" key
 ```
 
-If any of these fails, prints "No such command", or the JSON has no `installed_deciders` key, this
-build is too old. Report that and stop. The fix is the user's call, for example a git install of
-`main`.
+只要其中任何一条失败、打印「No such command」，或者 JSON 里没有 `installed_deciders` 键，这个构建就太旧了。报告并停下。怎么处理由用户决定，例如从 git 装 `main`。
 
-**Find out how the server is started:** a foreground terminal, a background process, `launchd`
-or a container. The `ps` line above helps. Step 6 restarts it, and museloop won't start one for you.
-Ask the user if it isn't obvious.
+**搞清楚服务端是怎么启动的：**前台终端、后台进程、`launchd` 还是容器。上面那行 `ps` 有帮助。第 6 步要重启它，而 museloop 不会替你启动一个。如果不明显，就问用户。
 
-## 3. Install the decider into the server's Python
+## 3. 把决策器装进服务端的 Python
 
-The package must land in the **same environment `museloop-server` runs from**. The two install
-patterns below only apply when that environment is museloop's `uv tool` environment, which is the
-common case:
+这个包必须落在 **`museloop-server` 所运行的同一个环境**里。下面两种安装方式只适用于该环境就是 museloop 的 `uv tool` 环境这一常见情形：
 
 ```bash
 [ "$("$MUSELOOP_PY" -c 'import sys; print(sys.prefix)')" = "$(uv tool dir)/museloop" ] \
@@ -145,49 +109,39 @@ for entry in requirements:  # print only the requirements, with any user:passwor
 EOF
 ```
 
-This prints one line per requirement in uv's install receipt, such as
-`{'name': 'museloop', 'git': 'https://github.com/musey168/museloop.git'}`.
-Don't `cat` the receipt: a source URL can carry a credential. If any line shows `<redacted>`,
-stop: the user must run the pattern A reinstall themselves, because you can't copy that source.
+这会打印 uv 安装收据里的每一行依赖，例如
+`{'name': 'museloop', 'git': 'https://github.com/musey168/museloop.git'}`。
+不要 `cat` 这份收据：源码 URL 里可能带着凭据。如果任何一行出现 `<redacted>`，就停下：用户必须自己执行方式 A 的重装，因为你没法复制那个源码。
 
-If it's another environment (a source checkout's `.venv`, pipx, a plain venv), ask the user how
-it's managed, and install only the way they say.
+如果是别的环境（源码检出目录的 `.venv`、pipx、普通 venv），就问用户它是怎么管理的，并且只按他们说的方式安装。
 
-**Always name the package together with its source**, as `"museloop-decider-jev @ <source>"`. uv then
-refuses the install if the source turns out to be a different package (`Package metadata name …
-does not match given name …`, or for a wheel, `Requested package name … does not match … in the
-distribution filename`). Examples:
-`"museloop-decider-jev @ git+https://<host>/<repo>.git"` or `"museloop-decider-jev @ /path/to/checkout"`.
-Once the package is on PyPI, plain `"museloop-decider-jev"` works.
+**永远把包名和它的源码一起写出来**，即 `"museloop-decider-jev @ <source>"`。这样一旦源码其实是另一个包，uv 就会拒绝安装（`Package metadata name … does not match given name …`；对 wheel 则是 `Requested package name … does not match … in the distribution filename`）。例如：
+`"museloop-decider-jev @ git+https://<host>/<repo>.git"` 或 `"museloop-decider-jev @ /path/to/checkout"`。
+等这个包上到 PyPI 之后，裸写 `"museloop-decider-jev"` 就行。
 
-Pick a pattern with the user:
+和用户一起挑一种方式：
 
-| Pattern | Command | Survives a museloop upgrade? | Touches museloop itself? |
+| 方式 | 命令 | 能扛住 museloop 升级吗？ | 会动到 museloop 本身吗？ |
 | --- | --- | --- | --- |
-| A: reinstall the tool with the decider added | `uv tool install <museloop source> <each existing extra> --with "museloop-decider-jev @ <source>" --reinstall` | For Git and unpinned PyPI installs, `museloop update` preserves recorded extras. Version-pinned PyPI installs keep them too, with the exceptions covered below, and local installs print reinstall guidance. | Yes: museloop is reinstalled and may move to a newer version |
-| B: add it to the tool's environment | `uv pip install --python "$MUSELOOP_PY" "museloop-decider-jev @ <source>"` | **No.** The receipt never records it, so any museloop upgrade silently drops it | Not museloop's own package, but it can change dependencies museloop shares (such as `httpx`). Run it with `--dry-run` first and show the user the changes |
+| A：把决策器一起装进这个工具 | `uv tool install <museloop source> <each existing extra> --with "museloop-decider-jev @ <source>" --reinstall` | 对 Git 安装和未固定版本的 PyPI 安装，`museloop update` 会保留已记录的 extra。固定版本的 PyPI 安装也会保留，除了下面列出的例外；本地安装则会打印重装指引。 | 会：museloop 被重装，可能因此跳到更新的版本 |
+| B：把它加进该工具的环境 | `uv pip install --python "$MUSELOOP_PY" "museloop-decider-jev @ <source>"` | **不能。** 收据从不记录它，于是任何 museloop 升级都会悄悄把它丢掉 | 不是 museloop 自己的包，但它可能改动 museloop 共用的依赖（比如 `httpx`）。先用 `--dry-run` 跑一遍，把变更展示给用户 |
 
-**For pattern A, copy the source and the extras from the receipt.** The `museloop`
-entry in `requirements` gives `<museloop source>`:
+**方式 A 要从收据里抄下源码和 extra。** `requirements` 里的 `museloop` 那一条给出 `<museloop source>`：
 
-| Receipt entry for `museloop` | `<museloop source>` |
+| 收据里 `museloop` 的条目 | `<museloop source>` |
 | --- | --- |
 | `git = "<url>"` | `"git+<url>"` |
-| `git = "<url>?rev=<ref>"` (uv records a pinned commit, tag or branch this way) | `"git+<url>@<ref>"`. **Don't pass `?rev=` back to uv:** it silently ignores it, installs the latest commit and drops the pin |
-| `git = "<url>?<anything else>"` | stop and ask the user |
-| `editable = "<path>"` | `--editable "<path>"`. Without `--editable`, uv makes a static copy, and later edits to the checkout stop reaching museloop |
-| `directory = "<path>"` or `path = "<path>"` | `"<path>"` |
+| `git = "<url>?rev=<ref>"`（uv 会用这种方式记录被固定的 commit、tag 或分支） | `"git+<url>@<ref>"`。**不要把 `?rev=` 再传回给 uv：** 它会悄悄忽略它，装上最新的 commit 并丢掉这个固定 |
+| `git = "<url>?<其他任何东西>"` | 停下并询问用户 |
+| `editable = "<path>"` | `--editable "<path>"`。不加 `--editable`，uv 会做一份静态拷贝，之后对检出目录的修改就不再能传导到 museloop |
+| `directory = "<path>"` 或 `path = "<path>"` | `"<path>"` |
 | `specifier = "<spec>"` | `"museloop<spec>"` |
-| only `name` | `museloop` |
-| anything else (extras, a marker, …) | stop and ask the user |
+| 只有 `name` | `museloop` |
+| 其他任何形式（extra、marker 等） | 停下并询问用户 |
 
-`--with` *replaces* the receipt's extra packages; it doesn't add to them. Repeat every other entry
-in its own form (`--with "<name><spec>"`, `--with "git+<url>"`, `--with "<path>"`, or
-`--with-editable "<path>"`), then add the decider. Afterwards, re-run the receipt block above. The museloop
-entry must keep the same field (`editable` stays `editable`), and every earlier entry must still
-be there.
+`--with` 是*替换*收据里的 extra 包，而不是追加。把其余每一条都按它自己的形式重复一遍（`--with "<name><spec>"`、`--with "git+<url>"`、`--with "<path>"` 或 `--with-editable "<path>"`），然后再加上决策器。之后重新跑一遍上面那段收据检查。museloop 那一条必须保持同样的字段（`editable` 还是 `editable`），而且之前每一条都还在。
 
-**Verify the decider loads in the server's Python:**
+**验证决策器在服务端的 Python 里能加载：**
 
 ```bash
 "$MUSELOOP_PY" -c "
@@ -198,39 +152,22 @@ grep -q '"museloop-decider-jev"' "$(uv tool dir)/museloop/uv-receipt.toml" \
   && echo "recorded" || echo "NOT recorded"
 ```
 
-What you should see: `['fixed_table', 'jev']`. `fixed_table` is museloop's built-in decider. Then
-`recorded` after pattern A, or `NOT recorded` after pattern B. If `jev` is missing, the package
-went into the wrong environment.
+你应当看到：`['fixed_table', 'jev']`。`fixed_table` 是 museloop 内置的决策器。然后，方式 A 之后是 `recorded`，方式 B 之后是 `NOT recorded`。如果 `jev` 不见了，说明包装进了错误的环境。
 
-**Tell the user about upgrades.** The check above shows that the decider loads *now*, and
-whether the receipt records it. Upgrade behavior depends on the source:
+**告诉用户升级方面的行为。** 上面这项检查说明决策器*现在*能加载，以及收据是否记录了它。升级行为取决于源码：
 
-- `museloop update` on a Git install runs `uv tool upgrade museloop --reinstall`.
-  It reuses the recorded Git ref and keeps deciders recorded by pattern A;
-- `museloop update` on a version-pinned PyPI install (a receipt entry with a `specifier`) runs
-  `uv tool install "museloop[<extras>]@latest" --upgrade` and passes every
-  recorded `name<spec>`, wheel `path` and `directory` entry back with `--with`, so a decider
-  recorded that way stays. It stops before changing anything, and prints the receipt path and
-  a command to finish by hand, when an entry is a git or URL source, editable, or has a marker
-  (the `"museloop-decider-jev @ git+…"` form above is recorded as git), when a recorded wheel or
-  directory no longer exists, or when the receipt sets an
-  index under `[tool.options]` and any decider is carried, since uv would resolve it, or the
-  packages a wheel or directory decider requires, without that index. An unpinned
-  PyPI install runs `uv tool upgrade`, which keeps recorded deciders;
-- on a local install, `museloop update` changes nothing and prints a reinstall command that has no
-  `--with`;
-- after pattern B, any upgrade removes it.
+- Git 安装上的 `museloop update` 会执行 `uv tool upgrade museloop --reinstall`。它复用已记录的 Git ref，并保留方式 A 记录的决策器；
+- 固定版本的 PyPI 安装上的 `museloop update`（收据里带 `specifier` 的条目）会执行 `uv tool install "museloop[<extras>]@latest" --upgrade`，并把每个已记录的 `name<spec>`、wheel `path` 与 `directory` 条目用 `--with` 传回去，因此这样记录的决策器会保留。当某条目是 git 或 URL 源码、是 editable、或带 marker（上面 `"museloop-decider-jev @ git+…"` 那种形式会被记成 git），或某个已记录的 wheel / directory 已不存在，或收据在 `[tool.options]` 下设置了某个 index 而又带着任何决策器时（因为 uv 会在没有那个 index 的情况下解析它或 wheel / directory 决策器所需的包），它会在改动任何东西之前停下，打印收据路径以及一条手动收尾的命令。未固定版本的 PyPI 安装会执行 `uv tool upgrade`，它会保留已记录的决策器；
+- 在本地安装上，`museloop update` 什么也不改，只打印一条不带 `--with` 的重装命令；
+- 走方式 B 之后，任何升级都会把它移除。
 
-So the user (or you, with their OK) must re-run the check above after **any** museloop upgrade or
-reinstall, reinstall the decider if `jev` is missing, and restart the server. Losing it on a
-local install or after pattern B is a current museloop limitation.
+所以用户（或经用户同意的你）必须在**任何** museloop 升级或重装之后重跑上面那项检查，若 `jev` 不见就重装决策器，然后重启服务端。在本地安装上或走方式 B 之后丢失它，是当前 museloop 的一个限制。
 
-## 4. Turn on helpers and fill the tier table
+## 4. 打开 helper 并填好档位表
 
-Both parts write `settings.json`, so get the user's OK first.
+两部分都要写 `settings.json`，所以先拿到用户同意。
 
-**The helper settings.** `museloop config set` writes keys in the `ephemeral` block and keeps the rest
-of the file:
+**helper 设置。** `museloop config set` 会写 `ephemeral` 块里的键，并保留文件的其余部分：
 
 ```bash
 museloop config set ephemeral.enabled true
@@ -240,12 +177,10 @@ museloop config set ephemeral.max_tier large
 museloop config set ephemeral.default_tier medium
 ```
 
-Each line prints the value it stored. Only list the providers the user actually wants. For every
-key and its default, see [Operator settings](ephemeral-agents.md#operator-settings).
-`museloop config set` doesn't validate these keys, and a misspelled key is stored and then ignored.
-The loader check below catches both problems.
+每行都会打印它存下的值。只列出用户真正想要的 provider。每个键及其默认值见[运维设置](ephemeral-agents.md#操作员设置)。
+`museloop config set` 不校验这些键，拼错的键会被存下来然后被忽略。下面的加载器检查能同时抓到这两个问题。
 
-**The tier table.** Each size, for each allowed provider, maps to one real model id:
+**档位表。** 每个尺寸、针对每个允许的 provider，都映射到一个真实的模型 id：
 
 ```bash
 museloop decisions tier claude_code small  <small-model-id>
@@ -256,17 +191,11 @@ museloop decisions tier codex medium <medium-model-id>
 museloop decisions tier codex large  <large-model-id>
 ```
 
-Ask the user for the model ids. They depend on the login this museloop uses, so never copy them from
-another account or from an example. Codex logins sometimes need a qualified id such as
-`global.openai.<name>`. `tier` refuses an unknown provider or a malformed model id with "invalid
-provider, tier or model", and an unknown tier with a usage error (`Invalid value`). A wrong id
-that looks valid only fails later, when a helper launches. To remove a
-mapping, use `museloop decisions tier <provider> <tier> --unset`.
+向用户要模型 id。它们取决于这个 museloop 用的登录身份，所以绝不要从别的账号或示例里照抄。Codex 的登录有时需要带限定的 id，例如 `global.openai.<name>`。`tier` 会用「invalid provider, tier or model」拒绝未知 provider 或格式错误的模型 id，用用法错误（`Invalid value`）拒绝未知档位。一个看起来合法但其实错的 id，只会在后面 helper 启动时才失败。要移除某个映射，用 `museloop decisions tier <provider> <tier> --unset`。
 
-**The trap.** Every tier from `min_tier` to `max_tier`, plus `default_tier`, must be mapped for
-**every** allowed provider. One gap refuses every helper for every provider.
+**陷阱。** 从 `min_tier` 到 `max_tier` 的每个档位，加上 `default_tier`，都必须为**每一个**允许的 provider 建好映射。缺一个，就会对每个 provider 都拒绝所有 helper。
 
-**Check both parts with museloop's own loader**, run in the server's Python:
+**用 museloop 自己的加载器检查两部分**，在服务端的 Python 里跑：
 
 ```bash
 "$MUSELOOP_PY" -c "
@@ -281,22 +210,20 @@ except EphemeralPolicyError as e:
 "
 ```
 
-What you should see: `OK`, then `unknown keys (ignored): []`.
+你应当看到：`OK`，接着 `unknown keys (ignored): []`。
 
-- `rule: policy_config_error:model_tiers | detail: model_tiers.codex.medium is not mapped (required
-  by policy)` names the exact gap. Map it, and run the check again.
-- A non-empty unknown-keys list, such as `['enabeld']`, is a misspelled key. Fix the name.
-- If you can't make the check pass, restore the step 1 backup rather than leave the file broken.
+- `rule: policy_config_error:model_tiers | detail: model_tiers.codex.medium is not mapped (required by policy)` 会点名确切的缺口。把它映射上，再跑一次检查。
+- 未知的键列表非空（比如 `['enabeld']`）说明键名拼错了。改对名字。
+- 如果怎么都过不了检查，就恢复第 1 步的备份，别把文件留在坏掉的状态。
 
-To review the whole table, run
-`museloop decisions status | "$MUSELOOP_PY" -c "import json,sys; print(json.dumps(json.load(sys.stdin)['model_tiers'], indent=2))"`.
+要看整张表，跑
+`museloop decisions status | "$MUSELOOP_PY" -c "import json,sys; print(json.dumps(json.load(sys.stdin)['model_tiers'], indent=2))"`。
 
-## 5. Hand the key and consent steps to the user
+## 5. 把密钥与同意步骤交给用户
 
-**These are the user's steps. Don't run them, and don't type into them.** The consent command
-needs an interactive terminal, so that no agent can drive it.
+**这些是用户的步骤。不要代跑，也不要往里输入。** 同意命令需要一个交互式终端，这样任何 agent 都无法代劳。
 
-Give the user this block to run in their own terminal:
+把下面这段交给用户，让他在自己的终端里跑：
 
 ```bash
 museloop-decider-jev key set          # hidden prompt: paste the TypeSafe API key there, never on a command line
@@ -304,50 +231,36 @@ museloop-decider-jev key check --auth # should end with {"status": 200, "alias_l
 museloop decisions enable jev         # shows what Jev sends and where; type api.typesafe.ai to agree
 ```
 
-For **both patterns A and B**, give the user the full path
-`"$(dirname "$MUSELOOP_PY")/museloop-decider-jev"` in place of each bare `museloop-decider-jev` in the block
-above. uv links only the main package's executables, so neither pattern puts the decider
-executable on `PATH`. `enable` ends with:
+**方式 A 和方式 B 都要**把上面代码块中每个裸的 `museloop-decider-jev` 换成完整路径
+`"$(dirname "$MUSELOOP_PY")/museloop-decider-jev"`。uv 只会为主包的可执行文件建链接，所以两种方式都不会把决策器的可执行文件放进 `PATH`。`enable` 的结尾是：
 
 ```text
 Consent granted; effective states:
 {"effort.route": "off", "model.route": "shadow", "provider.route": "off", "task.features": "off"}
 ```
 
-The exact list of points can grow with museloop versions; what matters is `"model.route": "shadow"`.
+具体的点位列表可能随 museloop 版本增长；关键在于 `"model.route": "shadow"`。
 
-**What you may check yourself.** These two commands read state without showing the key:
+**你可以自己检查的。** 这两条命令只读状态，不会显示密钥：
 
 ```bash
 "$(dirname "$MUSELOOP_PY")/museloop-decider-jev" key check   # shape only: present, length and so on; never the value
 museloop decisions show jev                              # Jev's disclosure and status, no secrets
 ```
 
-For another decider, use that package's own key-check and status commands. Don't guess an
-environment variable name, and don't use `museloop env list`: it prints values. Jev's own README is
-the authority for its key, consent and revoke commands.
+换成别的决策器，就用那个包自己的 key-check 与 status 命令。不要猜环境变量名，也不要用 `museloop env list`：它会打印值。Jev 自己的 README 才是其密钥、同意与吊销命令的权威。
 
-A decider's key may be stored once per OS user, and so shared by every museloop install on the
-machine; Jev's current version does this. The agent never runs `key set`, `key delete` or
-`key check --auth` — those are always the user's steps. On a second install, first run
-`"$(dirname "$MUSELOOP_PY")/museloop-decider-jev" key check` (the check above); if it reports the key
-present, tell the user they can skip `key set`. Check the decider's README for where it keeps
-its key.
+一个决策器的密钥可能按操作系统用户存一份，因而被这台机器上所有 museloop 安装共享；Jev 当前版本就是这样。agent 绝不执行 `key set`、`key delete` 或 `key check --auth` —— 这些永远是用户的步骤。遇到第二个安装时，先跑 `"$(dirname "$MUSELOOP_PY")/museloop-decider-jev" key check`（就是上面那个检查）；如果它报告密钥已存在，就告诉用户可以跳过 `key set`。查一下该决策器的 README，看它把密钥放在哪。
 
-## 6. Restart the server and reconnect your MCP
+## 6. 重启服务端并重连你的 MCP
 
-`museloop-server` only looks for deciders when it starts. Get the user's OK, then restart it the way
-step 2 found it running:
+`museloop-server` 只在启动时查找决策器。拿到用户同意后，按第 2 步找到的启动方式重启它：
 
-- a foreground terminal: Ctrl-C, then start it again;
-- a background process: stop it, then start it again;
-- `launchd`: `launchctl kickstart -k gui/$(id -u)/<label>`, with the job label from the user
-  (`-k` stops the running instance first; without it, kickstart leaves a running job alone).
+- 前台终端：Ctrl-C，然后重新启动；
+- 后台进程：停掉它，然后重新启动；
+- `launchd`：`launchctl kickstart -k gui/$(id -u)/<label>`，label 由用户提供（`-k` 会先停掉正在运行的实例；不加 `-k`，kickstart 会放着正在跑的作业不管）。
 
-Find the process by its port, never by matching command-line text: your own shell can match that
-text too. Then check the restart. The block waits for the server, trying once a second: about
-30 s if nothing listens, or up to about 90 s if a server accepts the connection but never
-answers.
+按端口找进程，绝不要靠匹配命令行文本：你自己的 shell 也可能匹配到那段文本。然后检查重启结果。下面的代码块会等服务端，每秒试一次：没有监听时大约 30 s；有服务端接受连接却始终不回答时，最多约 90 s。
 
 ```bash
 PORT="${MUSELOOP_API_PORT:-9889}"
@@ -367,170 +280,118 @@ else
 fi
 ```
 
-If it prints `no answer`, the restart failed: stop and report it to the user.
+如果打印 `no answer`，说明重启失败：停下并报告给用户。
 
-The `ps` line must be the same command as in step 2, so the server still runs the Python you
-installed into. Compare it with step 2's `ps` line, not with `"$MUSELOOP_PY"`: when step 2 used the
-shebang fallback, the two differ even after a correct restart. `jev` must be in the last list.
-The server log line `points=model.route=shadow:jev` isn't proof:
-it shows the binding, which reads the same whether or not the package loads. The real proof
-comes in step 7.
+那行 `ps` 必须与第 2 步的命令相同，也就是说服务端仍在跑你装进去的那个 Python。要拿它与第 2 步的 `ps` 行对比，而不是与 `"$MUSELOOP_PY"` 对比：当第 2 步走了 shebang 回退时，即使重启成功两者也不同。最后那个列表里必须有 `jev`。
+服务端日志里那行 `points=model.route=shadow:jev` 不是证据：它显示的是绑定关系，而无论包有没有加载，这行读起来都一样。真正的证据在第 7 步。
 
-**Your own MCP connection doesn't refresh on its own.** The museloop MCP server only offers
-`create_ephemeral_agent` if `ephemeral.enabled` was already true when the MCP process started.
-In Claude Code, run `/mcp` and reconnect the museloop server. In other providers, restart the agent's
-terminal. Confirm `create_ephemeral_agent` is in your tool list before you go on.
+**你自己的 MCP 连接不会自动刷新。** 只有当 MCP 进程启动时 `ephemeral.enabled` 已经是 true，museloop 的 MCP server 才会提供 `create_ephemeral_agent`。在 Claude Code 里执行 `/mcp` 并重连 museloop server。在其他 provider 里，重启 agent 的终端。继续之前先确认 `create_ephemeral_agent` 出现在你的工具列表里。
 
-## 7. Watch in shadow
+## 7. 以 shadow 模式观察
 
-In **shadow**, `model.route` asks the decider for every helper launched with `auto`, and every
-normal delegation to an installed profile that omits a model. Both send the redacted task
-message to the decider. museloop records the answer, but helpers still run on `default_tier` and
-installed profiles keep their existing model. Jev's consent already put `model.route` there.
-Use `museloop decisions exclude --add <profile>` to keep an installed profile on its own model and
-skip its `model.route` calls and records. This writes settings, so get the user's OK first.
-Bind effort routing too, if the user wants it (also a settings write):
+在 **shadow** 下，`model.route` 会为每个以 `auto` 启动的 helper、以及每次委派给未指定模型的已安装 profile，向决策器发问。两者都会把脱敏后的任务消息发给决策器。museloop 会记录回答，但 helper 仍跑在 `default_tier` 上，已安装的 profile 也保持原有模型。Jev 的同意已经把 `model.route` 放到那里了。
+用 `museloop decisions exclude --add <profile>` 可以让某个已安装 profile 保持自己的模型，并跳过它的 `model.route` 调用与记录。这会写设置，所以先拿到用户同意。如果用户想要，也把 effort 路由绑定上（同样是写设置）：
 
 ```bash
 museloop decisions set model.route shadow --decider jev
 museloop decisions set effort.route shadow --decider jev
 ```
 
-Let the user's work create a few helpers with `model_tier: "auto"` **and assign or hand off a
-task to each** (creating alone writes no record), then read the records:
+让用户的工作创建几个 `model_tier: "auto"` 的 helper，**并给每一个分派或移交一个任务**（仅仅创建不会留下记录），然后读取记录：
 
 ```bash
 museloop decisions list --point model.route --limit 10
 ```
 
-What you should see: each record has `outcome: "shadow"` and no `reason`. In shadow,
-assign and handoff results carry no note; that's normal.
+你应当看到：每条记录都有 `outcome: "shadow"` 且没有 `reason`。在 shadow 下，assign 与 handoff 的结果不带说明，这是正常的。
 
-- Even one `decider_unavailable` means the server couldn't load the decider. Go back to steps 3
-  and 6.
-- `timeout`, `error`, `invalid_answer` or `no_answer`, repeated on more than one task, needs a
-  look before you switch on. `museloop decisions show jev` names the cause, for example a missing key
-  or missing consent.
-- `fallback` with `out_of_scope` comes from script workflow steps, which deciders never size.
-  Ignore it here.
+- 只要出现一条 `decider_unavailable`，就说明服务端没能加载决策器。回到第 3 步和第 6 步。
+- `timeout`、`error`、`invalid_answer` 或 `no_answer` 在不止一个任务上重复出现，就需要先查一查再打开开关。`museloop decisions show jev` 会点名原因，例如缺少密钥或缺少同意。
+- 带 `out_of_scope` 的 `fallback` 来自脚本工作流步骤，决策器从不为这类步骤定档。这里忽略它。
 
-## 8. Switch on and run a smoke test
+## 8. 打开开关并跑一次冒烟测试
 
-In **on** mode, `model.route` covers every helper launched with `auto`, and every normal
-delegation to an installed profile that omits a model. Those delegations may run on a
-different model: the installed profile's model is a fallback and may be overridden. Tell the
-user this before switching on. Use `museloop decisions exclude --add <profile>` to keep a profile
-on its own model (a settings write, so get the user's OK).
+在 **on** 模式下，`model.route` 覆盖每个以 `auto` 启动的 helper，以及每次委派给未指定模型的已安装 profile。这些委派可能会跑在另一个模型上：已安装 profile 的模型只是兜底，可能被覆盖。打开之前要告诉用户这一点。用 `museloop decisions exclude --add <profile>` 可以让某个 profile 保持自己的模型（这是写设置，先拿到用户同意）。
 
-When the user agrees, switch on:
+用户同意后，打开开关：
 
 ```bash
 museloop decisions set model.route on --decider jev
 museloop decisions set effort.route on --decider jev   # only if they want effort routing
 ```
 
-Then create three helpers with `create_ephemeral_agent` (or `POST /ephemeral-agents`), all with
-`model_tier: "auto"` (and `effort: "auto"` if effort routing is on): one small, one medium and
-one large task. **Assign or hand off a real task to each one**, because the note lands on the
-assign or handoff, not on the create. Read the result in two places:
+然后用 `create_ephemeral_agent`（或 `POST /ephemeral-agents`）创建三个 helper，全都带 `model_tier: "auto"`（如果 effort 路由开着，也带 `effort: "auto"`）：一个小任务、一个中任务、一个大任务。**给每一个都分派或移交一个真实任务**，因为说明落在 assign 或 handoff 上，而不是 create 上。在两个地方读结果：
 
-1. **The note** in the delegation result, or the `X-museloop-Decision` response header. For example,
-   `ran on haiku (auto: small 1.00)` or `ran on model-default (auto: fallback, unsure)`. Every
-   shape is listed in [Delegation results](decisions.md#delegation-results).
-2. **The records**, with `museloop decisions list --point model.route --limit 10`. `outcome` should be
-   `applied`, `capped` or `fallback`; on a fallback, read `reason`.
+1. **委派结果里的说明**，或 `X-museloop-Decision` 响应头。例如
+   `ran on haiku (auto: small 1.00)` 或 `ran on model-default (auto: fallback, unsure)`。各种形态都列在[委派结果](decisions.md#委派结果)里。
+2. **记录**，用 `museloop decisions list --point model.route --limit 10`。`outcome` 应该是
+   `applied`、`capped` 或 `fallback`；如果是 fallback，就读 `reason`。
 
-A `fallback` with `low_confidence` on a borderline task is normal: the confidence was below the
-0.7 threshold. `timeout`, `error` or `decider_unavailable` on more than one task is not. Read
-both places before you call the setup done: a note can look right while the decider falls back
-every time.
+在边界任务上出现带 `low_confidence` 的 `fallback` 是正常的：置信度低于 0.7 阈值。不正常的是在不止一个任务上出现 `timeout`、`error` 或 `decider_unavailable`。在宣布配置完成之前两个地方都要读：说明可能看着没问题，而决策器却每次都回退。
 
-**Provider caveats to tell the user:**
+**要告诉用户的 provider 注意事项：**
 
-- **Codex** model ids depend on the login. Tool lists are advisory for Codex helpers (they run
-  with a shell), while Claude Code and Kiro v3 enforce them.
-- **Kiro v3** refuses unsupported `kiro-cli` versions with `kiro_v3_unsupported_version` and
-  pending, unverified versions with `kiro_v3_unverified_version`; the creating agent receives
-  the specific rule and its remedy. Use a supported version for an unsupported refusal, or a
-  verified version for an unverified refusal. Which versions are verified or pending is listed
-  only in [Supported kiro-cli versions](kiro-cli.md#supported-kiro-cli-versions). A pending
-  version is refused by default, and only the operator can admit it with
-  `kiro.v3_allow_unverified_versions`. Older
-  museloop builds returned a bare `unexpected_failure`, with the real reason only in the server log.
+- **Codex** 的模型 id 取决于登录身份。对 Codex helper 来说工具列表只是建议性的（它们带 shell 运行），而 Claude Code 与 Kiro v3 会强制执行。
+- **Kiro v3** 会用 `kiro_v3_unsupported_version` 拒绝不受支持的 `kiro-cli` 版本，用 `kiro_v3_unverified_version` 拒绝待定、未验证的版本；创建方 agent 会收到具体的规则和补救办法。遇到不支持的拒绝就换成受支持的版本，遇到未验证的拒绝就换成已验证的版本。哪些版本已验证或待定只在[受支持的 kiro-cli 版本](kiro-cli.md#支持的-kiro-cli-版本)里列出。待定版本默认被拒绝，只有运维人员能用 `kiro.v3_allow_unverified_versions` 放行。较旧的
+  museloop 构建只返回一个笼统的 `unexpected_failure`，真实原因只在服务端日志里。
 
-## 9. Undo
+## 9. 回滚
 
-Each of these writes settings or restarts the server, so get the user's OK.
+以下每一步都会写设置或重启服务端，所以先拿到用户同意。
 
-1. Stop every point at once. This waits for in-flight decider calls:
+1. 一次性停掉所有点位。这会等待在途的决策器调用：
    ```bash
    museloop decisions off
    ```
-   It stays in force until a point is set again.
-2. Put `settings.json` back the way it was. With the server stopped, restore the step 1 backup;
-   if step 1 found no file, delete the `settings.json` this setup created:
+   它会一直生效，直到某个点位被重新设置。
+2. 把 `settings.json` 恢复原状。在服务端停着的情况下，恢复第 1 步的备份；如果第 1 步没找到文件，就删掉本次配置创建出来的 `settings.json`：
    ```bash
    SETTINGS="$(museloop config path)"
    ls "$SETTINGS".bak.*                           # pick the one step 1 made
    cp "$SETTINGS.bak.<timestamp>" "$SETTINGS"     # or, if there was no backup: rm "$SETTINGS"
    ```
-   If the user wants to keep later, unrelated settings changes, undo only this setup's keys
-   instead: `museloop config set ephemeral.enabled false`, then
-   `museloop decisions tier <provider> <tier> --unset` for each mapping this setup added.
-3. Start the server again (step 6's checks), and tell other connected agents that they keep
-   seeing `create_ephemeral_agent` until they reconnect MCP.
+   如果用户想保留之后那些无关的设置改动，就只撤销本次配置涉及的键：
+   `museloop config set ephemeral.enabled false`，然后对本次添加的每个映射执行
+   `museloop decisions tier <provider> <tier> --unset`。
+3. 重新启动服务端（按第 6 步的检查），并告诉其他已连接的 agent：在他们重连 MCP 之前，他们仍会看到 `create_ephemeral_agent`。
 
-These are **the user's** steps:
+这些是**用户的**步骤：
 
-- revoke consent, with `museloop decisions disable jev`;
-- delete the key, with `museloop-decider-jev key delete` — tell the user first that this removes
-  the key for every museloop install on the machine (the key is shared per OS user), not just this
-  one;
-- uninstall the package: run pattern A again without the decider's `--with`, or
-  `uv pip uninstall --python "$MUSELOOP_PY" museloop-decider-jev` for pattern B.
+- 吊销同意，用 `museloop decisions disable jev`；
+- 删除密钥，用 `museloop-decider-jev key delete` —— 先告诉用户，这会移除这台机器上**每一个** museloop 安装的密钥（密钥按操作系统用户共享），而不只是这一个；
+- 卸载这个包：再跑一次方式 A 但不带决策器的 `--with`，或方式 B 用 `uv pip uninstall --python "$MUSELOOP_PY" museloop-decider-jev`。
 
-Delete the `settings.json.bak.*` files once the user no longer needs them.
+等用户不再需要时，删掉 `settings.json.bak.*` 文件。
 
-## Symptom → fix
+## 症状 → 处理办法
 
-| Symptom | Likely cause | Fix |
+| 症状 | 可能原因 | 处理办法 |
 | --- | --- | --- |
-| `museloop decisions` says "No such command", or `enable`/`off` are missing | The build lacks the commands this runbook needs; PyPI 2.5.4 has an early version without consent and stop commands | Stop. The user installs a build with these commands, such as a git install of `main` |
-| uv says `Package metadata name … does not match given name`, or `Requested package name … does not match … in the distribution filename` | The source isn't the package you named | Stop and ask the user for the right source |
-| `jev` is missing from the entry-point list | It was installed into a different Python | Re-run step 2, then reinstall with `--python "$MUSELOOP_PY"` |
-| It worked yesterday; now every launch falls back with `decider_unavailable` | A museloop upgrade rebuilt the tool and dropped the decider | Re-run step 3's check and reinstall, then restart |
-| Every create fails with `policy_config_error:model_tiers` | One allowed provider is missing a tier (the detail names it) | Map that tier, and re-run step 4's loader check |
-| An `ephemeral.*` change seems to do nothing | A misspelled key, which museloop ignores | Step 4's loader check lists unknown keys; fix the name |
-| `create_ephemeral_agent` is missing from your tools | Your MCP connection is older than `ephemeral.enabled: true` | `/mcp` → reconnect in Claude Code, or restart your terminal |
-| `museloop decisions enable jev` says it needs an interactive terminal | An agent ran it | Correct: hand the command to the user (step 5) |
-| Shadow records show `no_answer` | No consent or no key yet | `museloop decisions show jev` names which; the user fixes it (step 5) |
-| A Kiro helper launch is refused with `kiro_v3_unsupported_version` or `kiro_v3_unverified_version` | Its version is unsupported or pending operator verification | Follow the refusal's remedy; for pending versions, use a verified version or ask the operator to opt in (step 8) |
-| A medium task falls back with `low_confidence` | Confidence was below 0.7 | Normal. Investigate only if it keeps happening on clear-cut tasks |
+| `museloop decisions` 报「No such command」，或 `enable`/`off` 不存在 | 构建缺少本手册需要的命令；PyPI 2.5.4 那个早期版本没有同意与停止命令 | 停下。让用户装一个带这些命令的构建，例如从 git 装 `main` |
+| uv 报 `Package metadata name … does not match given name`，或 `Requested package name … does not match … in the distribution filename` | 源码不是你指名的那个包 | 停下，向用户要正确的源码 |
+| 入口点列表里没有 `jev` | 它被装进了另一个 Python | 重跑第 2 步，然后用 `--python "$MUSELOOP_PY"` 重装 |
+| 昨天还好好的，现在每次启动都以 `decider_unavailable` 回退 | 某次 museloop 升级重建了工具并丢掉了决策器 | 重跑第 3 步的检查并重装，然后重启 |
+| 每次创建都以 `policy_config_error:model_tiers` 失败 | 某个允许的 provider 缺了一个档位（detail 会点名） | 补上那个档位，再重跑第 4 步的加载器检查 |
+| 某项 `ephemeral.*` 改动似乎毫无作用 | 键名拼错了，而 museloop 会忽略它 | 第 4 步的加载器检查会列出未知键；改对名字 |
+| 你的工具里没有 `create_ephemeral_agent` | 你的 MCP 连接比 `ephemeral.enabled: true` 更旧 | 在 Claude Code 里 `/mcp` → 重连，或重启你的终端 |
+| `museloop decisions enable jev` 说需要交互式终端 | 是某个 agent 跑了它 | 正确做法：把命令交给用户（第 5 步） |
+| shadow 记录显示 `no_answer` | 还没有同意，或还没有密钥 | `museloop decisions show jev` 会点名是哪一样；由用户修复（第 5 步） |
+| Kiro helper 启动被 `kiro_v3_unsupported_version` 或 `kiro_v3_unverified_version` 拒绝 | 它的版本不受支持，或尚未通过运维验证 | 按拒绝信息里的补救办法办；对待定版本，改用已验证版本或请运维放行（第 8 步） |
+| 中等任务以 `low_confidence` 回退 | 置信度低于 0.7 | 正常。只在明确的任务上也反复出现时才去查 |
 
-## FAQ
+## 常见问题
 
-**Can the agent do the whole thing?** Everything except the key and consent (step 5), which the
-user does in their own terminal, and the OKs before installs, settings writes and restarts.
+**agent 能把整件事做完吗？** 除了密钥与同意（第 5 步，要用户在自己的终端里做），以及安装、写设置、重启之前的那些同意，其余都能。
 
-**Do I have to use Jev?** No. Any package that registers a `museloop.deciders` entry point works.
-Swap in its package name, decider name and its own key and consent commands.
+**我非要用 Jev 吗？** 不用。任何注册了 `museloop.deciders` 入口点的包都行。换成它自己的包名、决策器名以及它自己的密钥与同意命令即可。
 
-**Does shadow cost anything?** Yes: `model.route` asks the decider for every helper launched
-with `auto`, and every normal delegation to an installed profile that omits a model. Both
-send the redacted task message, even though the answer isn't applied. That's the price of
-seeing its picks first. Use `museloop decisions exclude --add <profile>` to keep an installed
-profile on its own model and skip those calls (a settings write, so get the user's OK).
+**shadow 有什么开销？** 有：`model.route` 会为每个以 `auto` 启动的 helper、以及每次委派给未指定模型的已安装 profile，向决策器发问。两者都会把脱敏后的任务消息发出去，哪怕答案并不会被应用。这就是先看一眼它选了什么的代价。用 `museloop decisions exclude --add <profile>` 可以让已安装的 profile 保持自己的模型并跳过这些调用（这是写设置，先拿到用户同意）。
 
-**What does Jev receive?** `museloop decisions show jev` prints the full disclosure, which is what
-the user agrees to. For each delegation, one request per point that is in shadow or on goes to
-TypeSafe (`api.typesafe.ai`, US-hosted). It carries:
+**Jev 会收到什么？** `museloop decisions show jev` 会打印完整的信息披露，那正是用户所同意的内容。每次委派，对每个处于 shadow 或 on 的点位，都会向 TypeSafe（`api.typesafe.ai`，美国托管）发一个请求。它携带：
 
-- the delegated task message, after museloop's secret redaction;
-- for a helper, its purpose and creator-written description (redacted); for a normal
-  delegation, the target profile's name and its description (redacted);
-- fixed question wording and the model alias;
-- the user's API key, their IP address, and a User-Agent naming the package.
+- 委派的任务消息，已经过 museloop 的密钥脱敏；
+- 对 helper 而言是它的用途和创建者写的描述（已脱敏）；对普通委派而言是目标 profile 的名字和它的描述（已脱敏）；
+- 固定的问题措辞和模型别名；
+- 用户的 API key、他们的 IP 地址，以及一个标明包名的 User-Agent。
 
-It doesn't send the helper's brief, the profile's role, the provider, working directories, file
-contents, terminal, session or request ids, or decision records. Redaction is a list of patterns,
-not a guarantee, and TypeSafe keeps the data unless the user has a zero-retention agreement.
+它不会发送 helper 的简报、profile 的角色、provider、工作目录、文件内容、终端 / 会话 / 请求 id，也不会发送决策记录。脱敏是一份模式清单，不是保证；除非用户有零留存协议，否则 TypeSafe 会保留这些数据。

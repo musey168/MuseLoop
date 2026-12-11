@@ -1,338 +1,165 @@
-# ADR-005: Index eligibility and injection eligibility are two policies
+# ADR-005：索引资格与注入资格是两套独立策略
 
-**Issue:** [#644](https://github.com/musey168/museloop/issues/644)
-**Status:** Proposed. **Revision 3, amended 2026-10-21** (#644 AC10: `warn` redacts every model-bound read; per-finding acceptances) — the secrets position is reversed by ruling R5, its mode settled by ruling R14, and the curator's single-input property is now stated as the reason R1 is total. Revision 2 changed the enforcement placement; see [Revision 2 correction](#revision-2-correction).
-**Decision owner:** the issue's risk "Index eligibility and automatic context injection must be separate, explicit policies"; enforcement placement settled by human ruling R1
-**Related:** [design.md](design.md), [adr-003-read-and-write-surface.md](adr-003-read-and-write-surface.md), [adr-007-configuration-surface.md](adr-007-configuration-surface.md)
+> 本文为上游 issue 归档记录，仅供追溯参考；issue 编号与文件名保持原样。
+
+**Issue：** [#644](https://github.com/musey168/museloop/issues/644)
+**状态：** 提议中。**第 3 版，2026-10-21 修订**（#644 AC10：`warn` 会脱敏每一次面向模型的读取；按发现项逐条接受）—— 密钥问题的立场由裁定 R5 反转，其模式由裁定 R14 敲定，而 curator 的单一输入属性现在被表述为 R1 之所以「完全」的原因。第 2 版改变了执行位置；见[第 2 版更正](#第-2-版更正)。
+**决策归属：** issue 中的风险条款「索引资格与自动上下文注入必须是彼此独立且显式的策略」；执行位置由人工裁定 R1 敲定
+**相关：** [design.md](design.md)、[adr-003-read-and-write-surface.md](adr-003-read-and-write-surface.md)、[adr-007-configuration-surface.md](adr-007-configuration-surface.md)
 
 ---
 
-## Context
+## 背景
 
-The issue is unusually direct: "Vault notes may contain secrets, private material,
-stale claims, or prompt injection. Index eligibility and automatic context injection
-must be separate, explicit policies."
+issue 的表述异常直接：「Vault 笔记可能包含密钥、私密材料、过时结论或提示注入。索引资格与自动上下文注入必须是彼此独立且显式的策略。」
 
-The two things are not the same act.
+这两件事不是同一个动作。
 
-**Recall** is deliberate and narrow. An agent, or a human at the CLI, issues a query
-with a scope and a limit; results are ranked, capped, access-counted, and returned as a
-tool result the agent then reasons about. One call, logged, with a query an operator
-could inspect.
+**召回**是刻意且狭窄的。agent（或 CLI 上的真人）发起一次带范围和上限的查询；结果经过排序、截断、访问计数，然后作为工具结果返回，由 agent 自行推理。一次调用、留有日志，查询语句可被运维人员审阅。
 
-**Injection** is automatic and broad. A `<museloop-memory>` block is assembled and prepended
-to a worker agent's prompt without anyone reading it. Nothing in that flow involves a
-human deciding that this particular note should influence this particular task.
+**注入**是自动且宽泛的。一个 `<museloop-memory>` 块被组装好、预置到 worker agent 的提示词前面，全程无人阅读。这条链路里没有任何人决定某条特定笔记是否应当影响某项特定任务。
 
-Three risks make the difference material for vault content:
+三个风险让这个区别对 vault 内容而言格外关键：
 
-- **Prompt injection.** A note is prose from outside museloop. A synced vault can receive a
-  note written by someone else. Text that reaches an agent's prompt automatically and
-  unread is the highest-value place to plant instructions.
-- **Confidentiality.** A note may be indexable-and-useful for a targeted query while
-  being wrong to broadcast into every agent's context in a session.
-- **Staleness.** A stale claim answers a query badly; a stale claim in every prompt
-  shapes every decision.
+- **提示注入。** 笔记是来自 museloop 之外的散文。一个同步进来的 vault 可能收到别人写的笔记。自动且未经阅读就进入 agent 提示词的文本，是植入指令性价比最高的位置。
+- **机密性。** 某条笔记可能对某个定向查询既可索引又有用，但把它广播进一次会话中每个 agent 的上下文却是错的。
+- **过时。** 过时的结论会让查询答得很糟；出现在每个提示词里的过时结论会塑造每一个决策。
 
-## Revision 2 correction
+## 第 2 版更正
 
-Revision 1 of this ADR asserted that placing a filter inside
-`get_memory_context_for_terminal` made the gate total. **That was wrong, and this ADR
-asserted it in three places.** The review's finding F1 is confirmed against source:
+本 ADR 的第 1 版断言，把过滤器放进 `get_memory_context_for_terminal` 就能让闸门变得「完全」。**这是错的，而本 ADR 在三处都断言了这一点。** 评审的发现 F1 已对照源码确认：
 
-- `services/terminal_service.py:118` `inject_memory_context(first_message,
-  terminal_id)` is the real injection entry point. It calls
-  `get_curated_memory_context(...)` at line 135 and prepends the result; line 1233
-  applies it to the outgoing message.
-- `get_curated_memory_context` (`memory_service.py:2906`) has two exits. Its **success**
-  path — a `memory_manager` curator terminal exists in the session and is idle —
-  dispatches the task description to that curator and returns the curator's own
-  `<museloop-memory>` block **verbatim** at line 2972. It reaches
-  `get_memory_context_for_terminal` **only on its fallback path** at line 2976.
+- `services/terminal_service.py:118` 的 `inject_memory_context(first_message, terminal_id)` 才是真正的注入入口。它在第 135 行调用 `get_curated_memory_context(...)` 并把结果前置；第 1233 行把它应用到待发出的消息上。
+- `get_curated_memory_context`（`memory_service.py:2906`）有两条出口。它的**成功**路径 —— 会话中存在一个 `memory_manager` curator 终端且处于空闲 —— 会把任务描述派发给该 curator，并在第 2972 行**原样**返回 curator 自己的 `<museloop-memory>` 块。它只有在第 2976 行的**回退**路径上才会到达 `get_memory_context_for_terminal`。
 
-So on every successful curated injection, the gate was bypassed entirely. Revision 1's
-own rejected-alternative E half-anticipated this by worrying about "a filter every caller
-can call with either value" — the worry was right, the conclusion was not.
+因此在每一次成功的 curated 注入中，闸门都被完全绕过了。第 1 版自己否决的替代方案 E 其实已经预演过这一点 —— 它担心的是「一个每个调用方都能传两个值之一的过滤器」；担忧是对的，结论是错的。
 
-Human ruling R1 settles the placement, and it reopens what revision 1 rejected as
-alternative E. The new arrangement is below; the previously-rejected alternative is now
-the accepted mechanism, and the newly-rejected alternative is post-filtering the
-curator's output.
+人工裁定 R1 敲定了位置，并重新启用了第 1 版否决掉的替代方案 E。新的安排见下；此前被否决的替代方案如今成了被接受的机制，而新被否决的替代方案则变成了对 curator 输出做事后过滤。
 
-## Decision
+## 决策
 
-**Two independent configuration keys. Injection default-deny. Enforcement happens
-inside a single candidate chokepoint, which the curator's own recall also passes
-through — so what the curator can emit is injectable by construction. A note may be
-indexed and not injectable; a note may not be injectable without being indexed.**
+**两个互相独立的配置键。注入默认拒绝。执行发生在唯一一个候选收口点（chokepoint）上，而 curator 自己的召回也要经过它 —— 因此 curator 能吐出的东西，在构造上就是可注入的。一条笔记可以被索引但不可注入；一条笔记不可能在被索引之前就不可注入。**
 
-### Gate 1 — index eligibility
+### 闸门 1 —— 索引资格
 
-- Key: `mappings[].index`, default `true` for a mapping that exists (mapping a folder is
-  itself the opt-in; see [adr-003-read-and-write-surface.md](adr-003-read-and-write-surface.md)).
-- Effect: whether a note gets a `memory_metadata` row, becomes a BM25 candidate, and is
-  reachable by `memory_recall`.
-- Enforced in `vault/scan.py` and `vault/reconcile.py` — a mapping with `index: false`
-  yields no rows at all.
+- 键：`mappings[].index`，对已存在的 mapping 默认 `true`（把一个目录映射进来本身就是那次显式选择；见 [adr-003-read-and-write-surface.md](adr-003-read-and-write-surface.md)）。
+- 效果：这条笔记是否获得一条 `memory_metadata` 行、是否成为 BM25 候选、是否可被 `memory_recall` 触达。
+- 在 `vault/scan.py` 与 `vault/reconcile.py` 中执行 —— 带 `index: false` 的 mapping 一行都不会产生。
 
-### Gate 2 — injection eligibility
+### 闸门 2 —— 注入资格
 
-- Key: `mappings[].inject`, default **`false`**, always and regardless of `index`.
-- Effect: whether a note may reach an agent's prompt through the injection path.
-- `inject: true` with `index: false` is a config-load error: you cannot inject what is
-  not indexed, and accepting the combination silently would leave an operator believing
-  injection was on.
+- 键：`mappings[].inject`，默认 **`false`**，始终如此，与 `index` 无关。
+- 效果：这条笔记是否可以通过注入路径抵达 agent 的提示词。
+- `inject: true` 搭配 `index: false` 是配置加载错误：你不能注入没有被索引的东西，而默默接受这种组合会让运维人员误以为注入已开启。
 
-### Where Gate 2 is enforced
+### 闸门 2 在哪里被执行
 
-In `vault/reader.py::resolve_candidates`, the **single** function through which every
-vault read passes:
+在 `vault/reader.py::resolve_candidates`，所有 vault 读取都要经过的**唯一**函数：
 
 ```
 resolve_candidates(binding, *, keys=None, scope, scope_id, require_injectable: bool)
 ```
 
-`require_injectable` has **no default**, so no call site can omit it. It is derived from
-the caller's context, not chosen freely:
+`require_injectable` **没有默认值**，因此没有调用点能省略它。它由调用方的上下文推导得出，而不是自由选择：
 
-| Caller | `require_injectable` |
+| 调用方 | `require_injectable` |
 | --- | --- |
-| Ordinary `memory_recall` / `recall()` | `False` |
-| The deterministic builder `get_memory_context_for_terminal`, including its related fan-out at line 2854 | `True` |
-| **A recall whose resolved terminal context is the injection curator** | `True` |
-| The graph provider (U9) | `False` — graph exposure equals recall exposure |
+| 普通的 `memory_recall` / `recall()` | `False` |
+| 确定性构建器 `get_memory_context_for_terminal`，含其第 2854 行的关联扇出 | `True` |
+| **解析出的终端上下文正是注入 curator 的那次召回** | `True` |
+| 图 provider（U9） | `False` —— 图暴露等于召回暴露 |
 
-The curator arm is the R1 mechanism. `get_curated_memory_context` already identifies the
-curator with `_find_context_manager_terminal(session_name)`, and a curator terminal is
-identified by its `agent_profile`. A recall arriving from that terminal is therefore gated
-at the chokepoint, so the curator **cannot see** a non-injectable vault note and cannot
-restate what it never read.
+curator 那一支就是 R1 的机制。`get_curated_memory_context` 已经用 `_find_context_manager_terminal(session_name)` 识别 curator，而 curator 终端是按其 `agent_profile` 标识的。因此来自该终端的召回在这个收口点被闸住，curator **看不到**不可注入的 vault 笔记，也无法复述它从未读过的内容。
 
-**Why gating that one door is total: `memory_recall` is the curator's only memory input.**
-The `memory_manager` profile instructs the curator to use `session_context`, and **no such
-MCP tool exists** — the only `session_context` in the tree is a provider-internal method at
-`providers/kimi_cli.py:1093`, not reachable as a tool. So the curator has exactly one door
-into the corpus, and gating it gates everything the curator can know. This is load-bearing
-for R1 rather than incidental, and it carries a standing obligation: **if a real
-`session_context` tool is ever added it becomes a second curator input and R1 silently
-degrades** — the gate would still hold on `memory_recall` while the new tool bypassed it
-entirely. Whoever adds such a tool must route it through the same chokepoint with
-`require_injectable` derived the same way. Recorded here because the failure would be
-invisible: injection would keep working, and would simply stop being gated.
+**为什么只闸住这一扇门就是「完全」的：`memory_recall` 是 curator 唯一的记忆输入。** `memory_manager` profile 指示 curator 使用 `session_context`，而**这样的 MCP 工具并不存在** —— 整个代码树里唯一的 `session_context` 是 `providers/kimi_cli.py:1093` 处一个 provider 内部方法，无法作为工具触达。所以 curator 通向语料库的门只有一扇，闸住它就闸住了 curator 所能知道的一切。这一点对 R1 是承重的，而非顺带提及，它也带来一项长期义务：**一旦将来真的新增了 `session_context` 工具，它就成为 curator 的第二个输入，R1 就会悄悄退化** —— 闸门在 `memory_recall` 上仍然成立，而新工具却会整个绕开它。新增此类工具的人必须把它也接入同一个收口点，并且以同样方式推导 `require_injectable`。之所以记录在此，是因为这种失败是看不见的：注入会继续工作，只是不再被闸住。
 
-**Fail closed when the curator is unidentifiable.** If the curator terminal cannot be
-resolved to a profile, the injection path does not dispatch to it and falls back to the
-deterministic builder, which is gated. Unknown provenance is never treated as
-injectable.
+**curator 无法识别时，向关闭方向失败。** 如果 curator 终端无法解析到一个 profile，注入路径就不会派发给它，而是回退到确定性构建器，而后者是被闸住的。来源不明的笔记绝不被当作可注入。
 
-### The full gate stack
+### 完整的闸门栈
 
-Four independent switches, all of which must permit an action. Enumerated so nobody
-assumes two is the whole story:
+四个互相独立的开关，全部都必须放行才生效。列出来是为了避免有人以为两个开关就是全部：
 
-1. `memory.enabled` — the shipped master switch (`_is_memory_enabled()`, line 76). Off
-   means no memory operation at all. The vault path must not bypass it; note that it is
-   the **first line** of `get_curated_memory_context`, so a new injection arm that skips
-   the service skips the check too.
-2. `memory.vault.enabled` — default false.
-3. `mappings[].index` — this note may be recalled.
-4. `mappings[].inject` — this note may be injected. Default false.
+1. `memory.enabled` —— 出厂自带的主开关（`_is_memory_enabled()`，第 76 行）。关掉意味着完全不做任何记忆操作。vault 路径不得绕过它；注意它是 `get_curated_memory_context` 的**第一行**，因此新增一条跳过该服务的注入分支也会连检查一起跳过。
+2. `memory.vault.enabled` —— 默认 false。
+3. `mappings[].index` —— 这条笔记可以被召回。
+4. `mappings[].inject` —— 这条笔记可以被注入。默认 false。
 
-### Observability
+### 可观测性
 
-`museloop memory vault status` prints an explicit warning line naming every mapping with
-`inject: true`, with its scope and note count. A default-deny switch that is easy to
-flip and invisible afterwards is default-deny in name only.
+`museloop memory vault status` 会打印一行显式警告，点名每一个 `inject: true` 的 mapping，并给出其范围与笔记数量。一个容易拨开、之后又看不见的默认拒绝开关，只是名义上的默认拒绝。
 
-## Consequences
+## 影响
 
-**Positive.**
+**正面。**
 
-- The safe-and-useful configuration is the default: a mapped folder is recallable
-  immediately and injected never.
-- The gate is **structural rather than asserted**. Because there is one function through
-  which vault bytes are reached and its gate parameter has no default, a future caller
-  cannot forget it. Revision 1's three separate bypasses (the curator, related-memory
-  expansion, the graph projection) were all instances of having several paths and one
-  gate; there is now one path.
-- Gating the curator's **input** rather than its output means the guarantee survives
-  paraphrase, which is the only way it can hold against an LLM intermediary.
-- Testable independently, and the tests are the proof the criterion asks for: an
-  `index: true, inject: false` note **is** returned by `recall()` and **is not** present
-  in either injection path; a teeth test removes the filter and asserts it appears.
-- The failure mode of a misconfiguration is reduced capability, not exposure.
+- 安全且好用的配置就是默认值：被映射的目录立刻可召回，而永不被注入。
+- 这个闸门是**结构性的，而不是靠声明的**。因为 vault 字节只有一条通路、且闸门参数没有默认值，将来新增的调用方不可能忘记它。第 1 版中的三处独立绕过（curator、关联记忆扩展、图投影）都是「多条路径配一个闸门」的实例；现在只有一条路径。
+- 闸住 curator 的**输入**而非输出，意味着这项保证能扛得住转述 —— 而面对一个 LLM 中介时，转述是它唯一可能成立的形态。
+- 可以独立测试，而这些测试正是该验收标准要求的证据：一条 `index: true, inject: false` 的笔记**会**被 `recall()` 返回，且**不**出现在任何一条注入路径中；一个「有牙齿」的测试会移除过滤器并断言它出现了。
+- 配置错误的失败模式是能力下降，而不是暴露。
 
-**Negative, and accepted.**
+**负面，但接受。**
 
-- **The curator loses recall breadth.** When producing an injection block, the curator
-  cannot see non-injectable vault notes, so its summary is drawn from a smaller corpus
-  than a human operator's `memory_recall` would reach. That is the intended trade: the
-  curator's output is unread prompt content, so its input must be injectable material
-  only.
-- **Curator identification becomes load-bearing.** The gate depends on resolving the
-  curator terminal to a profile. If that resolution is wrong in either direction the
-  consequence is asymmetric but bounded: a false positive over-restricts the curator's
-  recall, a false negative would under-restrict it — which is why the unidentifiable
-  case fails closed to the deterministic builder rather than dispatching ungated.
-- **Two switches to explain.** Documentation must teach the difference between
-  recallable and injected.
-- **A user who wants vault knowledge in every prompt must opt in per mapping.**
-- **Two gates are not three.** There is no per-note opt-out (for example
-  `museloop.inject: false` in frontmatter). Folder granularity was judged sufficient for
-  release one, and a per-note switch invites a false sense of control over notes the
-  user has not audited. Noted as a possible follow-up.
+- **curator 失去了召回广度。** 在生成注入块时，curator 看不到不可注入的 vault 笔记，因此它的摘要取材于一个比真人运维人员的 `memory_recall` 能触达的范围更小的语料库。这是有意为之的取舍：curator 的输出是没人读过的提示词内容，因此它的输入必须只包含可注入的材料。
+- **curator 身份识别成了承重项。** 闸门依赖于把 curator 终端解析到一个 profile。如果这个解析在任一方向出错，后果是不对称但有界的：误判为 curator 会过度收紧召回，漏判则会让闸门放松 —— 这正是「无法识别」的情形要向关闭方向失败、而不是派发到未受闸控的路径的原因。
+- **要解释两个开关。** 文档必须讲清「可召回」与「可注入」的区别。
+- **希望 vault 知识出现在每个提示词里的用户，必须逐个 mapping 显式开启。**
+- **两个闸门，不是三个。** 没有逐笔记的退出开关（例如 frontmatter 里的 `museloop.inject: false`）。目录粒度被认为对首个版本已经够用，而逐笔记开关会对用户从未审计过的笔记制造一种「控制感」的错觉。记为可能的后续项。
 
-## Alternatives rejected
+## 被否决的替代方案
 
-### A. One switch — indexed implies injectable
+### A. 一个开关 —— 可索引即意味着可注入
 
-Rejected. It is what the issue explicitly forbids, and the reason is the asymmetry of
-consequence: recall is a query the agent chose to make, injection is text the agent did
-not ask for. Collapsing them means the only way to keep a note out of every prompt is to
-make it unfindable, which throws away the feature for that note.
+否决。这正是 issue 明确禁止的，理由在于后果的不对称：召回是 agent 主动发起的查询，注入是 agent 没有索要的文本。把两者合并，意味着要让一条笔记不出现在任何提示词里，唯一的办法就是让它根本找不到，这等于对这条笔记放弃整个功能。
 
-### B. Two switches, both defaulting on
+### B. 两个开关，默认都开
 
-Rejected. Injection default-on makes the first `reconcile --apply` a bulk prompt-content
-change across every agent in every session, from a corpus the user has not audited
-note-by-note. For a directory that plausibly holds confidential material and possibly
-other people's writing, the default must be deny.
+否决。注入默认开启，意味着第一次 `reconcile --apply` 就会在每个会话的每个 agent 身上批量改动提示词内容，而素材来自用户尚未逐条审计过的语料库。对于一个很可能存有机密材料、甚至还有别人文章的目录，默认必须是拒绝。
 
-### C. Implement non-injectability by omitting the note from the index
+### C. 用「把笔记排除出索引」来实现不可注入性
 
-Rejected, and called out because it is the tempting shortcut — a one-line change in the
-scanner instead of a gate on a read path. It silently reunifies the two policies: the
-note becomes unrecallable, AC3 is violated for that folder, and the user cannot reach
-knowledge they explicitly mapped. A test asserting recall-yes-inject-no is what prevents
-a future refactor from taking this shortcut.
+否决，这里特别点出来是因为它是最诱人的捷径 —— 在扫描器里改一行，而不是在读取路径上加一道闸门。它会悄悄把两套策略重新合一：那条笔记变得不可召回，该目录违反 AC3，而用户再也够不到自己明确映射进来的知识。正是那条断言「可召回、不可注入」的测试，防止将来某次重构走这条捷径。
 
-### D. A global `memory.vault.inject_enabled` boolean instead of per-mapping
+### D. 用一个全局 `memory.vault.inject_enabled` 布尔量代替逐 mapping 配置
 
-Rejected. Injection risk is not uniform across a vault: a curated `Reference/` folder may
-be entirely appropriate to inject while `Meetings/` is not. A single global switch forces
-the most sensitive folder's answer onto every folder, which in practice means it stays
-off and the capability is unused, or it goes on and the sensitive folder is exposed.
+否决。注入风险在一个 vault 内部并不均一：一个精心整理过的 `Reference/` 目录可能完全适合注入，而 `Meetings/` 就不适合。单一全局开关会迫使「最敏感目录的答案」套用到每个目录，实践中就意味着它要么一直关着、功能闲置，要么被打开、敏感目录被暴露。
 
-### E. Post-filter the curator's returned block — REJECTED BY RULING R1
+### E. 对 curator 返回的块做事后过滤 —— 由裁定 R1 否决
 
-This is the alternative that looks like the natural fix once F1 is understood: let the
-curator recall whatever it likes, then strip non-injectable content from the
-`<museloop-memory>` block it returns before prepending it.
+这是理解 F1 之后看起来最自然的修法：让 curator 随便召回，然后在把 `<museloop-memory>` 块前置之前，从它返回的内容里剥掉不可注入的部分。
 
-Rejected, and the rationale is the whole reason the gate moved to the input side. **The
-curator is an LLM that paraphrases and synthesises.** It does not echo note bodies; it
-restates them. A filter over generated text can only match on keys, paths or literal
-substrings, none of which survive paraphrase — so confidential content restated in the
-model's own words passes straight through. The filter would present as a control while
-providing none, which is worse than no control at all, because it would end an audit
-conversation early.
+否决，理由正是闸门要挪到输入侧的全部原因。**curator 是一个会转述、会综合的 LLM。** 它不是复述笔记正文，而是重新表述。针对生成文本的过滤器只能匹配键、路径或字面子串，而这些在转述后都不复存在 —— 于是机密内容用模型自己的话重述一遍就直接穿了过去。这个过滤器会看起来像一个控制，却不提供任何控制，比没有控制更糟，因为它会让一场审计对话提前结束。
 
-Gating the input is the only placement where the property is structural: the curator
-cannot restate what it never read.
+闸住输入是唯一能让该属性成为结构性事实的位置：curator 无法复述它从未读过的东西。
 
-### F. Filter at the `recall()` layer with a caller-supplied `injectable_only` parameter
+### F. 在 `recall()` 层过滤，参数 `injectable_only` 由调用方传入
 
-This was revision 1's rejected alternative E, and revision 2 **partially adopts it** —
-which is why it is restated here rather than silently dropped. Revision 1's objection was
-sound: "it puts the security decision in a function every caller can call with either
-value, so the default becomes whatever each call site passes."
+这是第 1 版被否决的替代方案 E，第 2 版**部分采纳**了它 —— 这也是它在此被重述而非悄悄删掉的原因。第 1 版的反对意见是站得住的：「它把安全决策放进了一个每个调用方都能传两个值的函数，于是默认值就变成了各调用点各自传的那个。」
 
-What changed is not the objection but the design that answers it. The parameter now lives
-on `resolve_candidates`, not on `recall()`; it has **no default**, so omission is a type
-error rather than a silent `False`; and it is **derived from caller context** by the two
-injection entry points rather than chosen by arbitrary callers. The chokepoint is what
-converts a caller-optional flag into an enforced invariant.
+变的是回应它的设计，而不是反对意见本身。参数现在位于 `resolve_candidates` 而非 `recall()`；它**没有默认值**，因此遗漏是一个类型错误而不是一个静悄悄的 `False`；并且它由两个注入入口**从调用方上下文推导**得出，而不是由任意的调用方挑选。正是这个收口点，把「调用方可选的标志」转化成了「被强制的不变量」。
 
-## Security and compliance implications
+## 安全与合规影响
 
-- **Prompt injection is the primary threat.** Vault prose is untrusted content.
-  Default-deny injection means untrusted prose does not reach an agent's prompt
-  automatically. When an operator opts a folder in, they are making an explicit trust
-  statement about its contents and authorship, and `status` keeps that statement
-  visible.
-- **The LLM intermediary is part of the threat model.** The curator is not a trusted
-  filter; it is an untrusted transformer sitting between the corpus and the prompt.
-  Ruling R1's input-side gate is the only placement that accounts for that. Any future
-  component that summarises memory before injection inherits the same rule: gate its
-  input, never its output.
-- **Confidentiality is separable from utility.** An operator can make a
-  confidential-but-useful folder recallable — where a targeted query returns it to an
-  agent that asked — without broadcasting it into every prompt in every session,
-  including sessions whose transcripts may be retained elsewhere.
-- **One enforcement site bounds the security review.** The reviewer checks one function
-  and its callers' derivation of `require_injectable`, rather than auditing every path
-  that might reach a note.
-- **Fail-closed on missing binding or missing curator identity.** A candidate whose
-  binding cannot be resolved is excluded; a curator that cannot be identified is not
-  dispatched to.
-- **The gate stack is enumerated so it can be audited.** An operator answering "can this
-  note reach an agent's prompt?" checks four named switches in one settings file, three
-  of which default to the closed position for vault content.
-- **Secrets — position reversed by ruling R5.** Revision 2 of this ADR argued that index
-  eligibility should not run the secret gate, on the grounds that gating reads would
-  silently hide a note the user mapped on purpose. The ruling accepted that *argument* and
-  rejected the *conclusion*, and it is right: the argument was against **silence**, not
-  against **gating**, and index-time quarantine with a reported finding gives the
-  visibility I wanted while closing the exposure I had left open.
-  The gate now runs at **three** points: index time (reconcile), the write path, and
-  export. At index time `scan_for_secrets` is applied to the note body; under
-  `mappings[].secret_gate: "reject"` (the default) the note is quarantined with a
-  `secret_detected` finding, and under `"warn"` it is indexed with the same finding
-  recorded. The finding carries the matched **pattern name** only, never the bytes.
-  **Ruling R14 settles the mode**: `mappings[].secret_gate` — the same key, the same two
-  values — governs the index boundary as well as the write boundary, with `reject` as the
-  default. No third value, no second key. The reasoning is worth stating because it is a
-  confidentiality decision: `reject` by default keeps the AC10 exposure fix as the
-  out-of-the-box posture, while a vault owner who knows their own corpus gets a documented,
-  per-mapping way to say *these are examples, not credentials*. That escape hatch is
-  necessary rather than indulgent precisely because one of the twelve patterns (six when
-  this was written) is
-  `(?i)(?:password|passwd|secret|pwd)\s*[:=]\s*\S{6,}`, and notes **about** credential
-  handling — runbooks, design notes, incident write-ups — are ordinary content in a
-  knowledge vault.
+- **提示注入是首要威胁。** Vault 里的散文属于不可信内容。注入默认拒绝意味着不可信散文不会自动抵达 agent 的提示词。当运维人员把某个目录显式开启时，他们是在对其内容与作者身份作出明确的信任声明，而 `status` 让这份声明始终可见。
+- **LLM 中介是威胁模型的一部分。** curator 不是可信的过滤器；它是坐在语料库与提示词之间的一个不可信的变换器。裁定 R1 的输入侧闸门是唯一考虑了这件事的位置。将来任何在注入前先对记忆做摘要的组件都继承同一条规则：闸住它的输入，绝不闸它的输出。
+- **机密性可以与实用性分离。** 运维人员可以让一个「机密但有用」的目录可被召回 —— 在定向查询中返回给主动发问的 agent —— 而不必把它广播进每个会话的每个提示词，包括那些转录可能在别处被保留的会话。
+- **一个执行点限定了安全评审的范围。** 评审者只需检查一个函数，以及各调用方对 `require_injectable` 的推导，而不必审计每一条可能抵达笔记的路径。
+- **binding 缺失或 curator 身份缺失时向关闭方向失败。** binding 无法解析的候选会被排除；无法识别的 curator 不会被派发任务。
+- **闸门栈被列出来，以便审计。** 运维人员回答「这条笔记能抵达 agent 的提示词吗」时，只需在一个设置文件里核对四个具名开关，其中三个对 vault 内容默认处于关闭位。
+- **密钥 —— 立场由裁定 R5 反转。** 本 ADR 第 2 版主张索引资格不应走密钥闸门，理由是闸住读取会悄悄隐藏用户特意映射进来的笔记。该裁定接受了这一**论据**却否决了**结论**，而且这是对的：论据针对的是**沉默**，不是**闸控**；而带报告式发现项的索引期隔离，既给了我所要求的可见性，又关闭了我此前留下的暴露面。
+  这道闸门现在在**三**个位置运行：索引期（reconcile）、写入路径、以及导出。索引期对笔记正文应用 `scan_for_secrets`；在 `mappings[].secret_gate: "reject"`（默认）下，笔记会被隔离并产生一条 `secret_detected` 发现项；在 `"warn"` 下，笔记照常索引，但同样记录该发现项。发现项只携带匹配到的**模式名**，绝不带字节。
+  **裁定 R14 敲定了模式**：`mappings[].secret_gate` —— 同一个键、同两个取值 —— 同时管辖索引边界与写入边界，默认是 `reject`。没有第三个取值，没有第二个键。这个推理值得说清楚，因为它是一个机密性决策：默认 `reject` 让 AC10 的暴露修复成为开箱即用的姿态，而了解自己语料库的 vault 拥有者则获得一个有文档说明的、逐 mapping 的方式去声明*这些是示例，不是凭据*。这个逃生口之所以必要而非纵容，正是因为十二个模式（写下这段时是六个）之一是
+  `(?i)(?:password|passwd|secret|pwd)\s*[:=]\s*\S{6,}`，而**关于**凭据处理的笔记 —— 运行手册、设计笔记、故障复盘 —— 在知识 vault 里就是普通内容。
 
-  **The finding is reported in both modes.** The mode governs whether the note is indexed,
-  never whether the operator is told. A `warn` mapping that silently indexed a
-  secret-bearing note would be the worst of both designs.
+  **两种模式下发现项都会被报告。** 模式决定的是笔记是否被索引，绝不决定运维人员是否被告知。一个默默索引了含密钥笔记的 `warn` mapping 会是两种设计里最糟的组合。
 
-  Two residuals belong here rather than in a footnote. The gate is a **heuristic
-  deny-list**, so a false positive under `reject` makes a legitimate note unrecallable —
-  which is what `warn` exists to answer. And the gate is **reconcile-time**, so a secret
-  added to an already-indexed note is exposed until the next reconcile; that follows from
-  the no-continuous-watching non-goal and is surfaced through `index_freshness`.
+  有两处残留问题属于这里，而不是脚注。该闸门是**启发式拒绝清单**，所以 `reject` 下的误报会让一条合法笔记变得不可召回 —— `warn` 存在的意义正是回应这一点。而且该闸门在 **reconcile 时**运行，所以后来加进已索引笔记的密钥，在下一次 reconcile 之前都处于暴露状态；这源于「不做持续监听」这一非目标，并通过 `index_freshness` 暴露出来。
 
-  Three alternatives were rejected (R14). **Always quarantine with no override** is the
-  strongest guarantee and leaves a credential-documenting vault partly unrecallable with no
-  remedy short of editing the user's own notes. **`warn` by default** inverts the reason
-  AC10 was flagged — the insecure posture must not be the default. **A per-pattern
-  confidence policy** — quarantine on `aws_access_key`/`pem_private_key`, warn on the loose
-  `password:` regex — is the most precise answer and the natural future refinement, deferred
-  because classifying the patterns by confidence makes that classification its own
-  security-relevant review surface, better done with evidence about which patterns actually
-  misfire.
-  The injection policy remains a separate and stricter layer: even under `warn`, a
-  secret-bearing note at `inject: false` is recallable by a deliberate query and never
-  reaches an agent's prompt automatically. That layering is the point — index eligibility
-  and injection eligibility answer different questions, and a note can fail one while
-  passing the other.
-  **The one pairing worth naming is `secret_gate: "warn"` together with `inject: true`.**
-  That is the maximal-exposure combination in the whole schema: a note the gate flagged as
-  credential-shaped, indexed anyway, and injected automatically into agent prompts. It is
-  **coherent** — unlike `inject: true` with `index: false`, which is a contradiction and a
-  hard config error — so it is permitted, but never silently: ADR-007 rule 16 makes it a
-  config-load warning and a permanent line in `museloop memory vault status`. The distinction
-  this design draws is between refusing an *incoherent* configuration and refusing a
-  *risky* one; the second is the operator's call to make, and museloop's job is to make sure they
-  cannot make it by accident.
+  三个替代方案被否决（R14）。**永远隔离且不允许豁免**是最强的保证，但会让一个记录凭据的 vault 部分不可召回，且除了编辑用户自己的笔记之外没有补救办法。**默认 `warn`** 颠倒了 AC10 被提出的理由 —— 不安全的姿态绝不能是默认。**按模式区分置信度的策略** —— 对 `aws_access_key`/`pem_private_key` 隔离、对宽松的 `password:` 正则告警 —— 是最精确的答案，也是自然的未来改进方向，被推迟是因为按置信度给模式分类会让这份分类本身成为一个与安全相关的评审面，更适合在拿到「哪些模式确实会误报」的证据之后再做。
+  注入策略仍然是独立且更严格的一层：即便在 `warn` 下，一条含密钥的 `inject: false` 笔记仍可被刻意查询召回，并且绝不会自动抵达 agent 的提示词。这种分层正是要点 —— 索引资格与注入资格回答的是不同问题，一条笔记可以在其中一项上失败、而在另一项上通过。
+  **唯一值得点名的组合是 `secret_gate: "warn"` 搭配 `inject: true`。**
+  这是整个 schema 中暴露面最大的组合：一条被闸门标记为凭据形态、却被照样索引、并被自动注入到 agent 提示词的笔记。它是**自洽的** —— 与 `inject: true` 搭配 `index: false` 不同，后者是矛盾且属硬性配置错误 —— 因此它被允许，但绝不静默：ADR-007 规则 16 把它变成配置加载时的一条警告，以及 `museloop memory vault status` 中的一行常驻输出。本设计划出的区别是：拒绝一份*不连贯的*配置，与拒绝一份*有风险的*配置，是两回事；后者是运维人员自己的决定权，而 museloop 的职责是确保他们不会在无意间做出这个决定。
 
-  **Amendment 2026-10-21 (maintainer ruling, #644 AC10).** R14 judged whether the configuration was *coherent*, not whether the data flow was *safe*: under `warn` the raw match left the machine and persisted in a model provider's request logs for the retention window, a shape no surveyed secret scanner offers (each blocks by default and overrides **per finding**, with the override recorded). `warn` now means **redact-and-inject**: the note is indexed and recallable, but every match is replaced by `[REDACTED:<pattern_name>]` at the single read chokepoint, `services/vault/reader.py::load_candidate`, which every model-bound path (automatic injection, explicit recall, related-key expansion, BM25 ranking) goes through. Raw bytes pass only when the note's own frontmatter carries a per-finding acceptance bound to the pattern name **and** the SHA-256 of the matched span, `museloop.secret_ok: [{pattern, sha256}]`; a boolean or pattern-only entry is an invalid `museloop` block and quarantines the note. Acceptances are reported as `secret_accepted` findings and in `museloop memory vault status` (`secret_acceptances`); an acceptance matching nothing, or on a `reject` mapping, is `secret_acceptance_unmatched`. `museloop memory vault scan --fingerprints` prints the pattern and hash an operator needs, to the terminal only. `reject` is unchanged. The pattern table is twelve, not six: `aws_access_key`, `aws_secret_access_key`, `pem_private_key`, `anthropic_api_key`, `openai_api_key`, `github_fine_grained_pat`, `github_pat`, `gitlab_pat`, `slack_token`, `jwt`, `bearer_token`, `secret_assignment`.
-  The layering paragraph above still holds, with one correction: `inject: false` was never
-  the control that kept the bytes off the wire, because explicit recall is also
-  model-bound; redaction at the read chokepoint is. The `warn` + `inject: true` pairing is
-  therefore no longer the maximal-exposure configuration and no longer warns at load
-  (ADR-007 rule 20, retired); the acceptance, not the mapping, is the exposure, and the
-  acceptance is what status reports.
-- **Forward risk.** A frozen-memory injection arm designed elsewhere deliberately
-  bypasses `MemoryService` for determinism. It must route through the chokepoint with
-  `require_injectable=True` and must not skip `_is_memory_enabled()`. Recorded so the
-  next author inherits the constraint rather than rediscovering it.
+  **2026-10-21 修订（维护者裁定，#644 AC10）。** R14 判定的是配置是否*连贯*，而不是数据流是否*安全*：在 `warn` 下原始匹配内容会离开本机，并在一个模型 provider 的请求日志中保留其留存窗口，这是所调研的任何密钥扫描器都不提供的形态（它们都默认阻断，并且按**单个发现项**豁免，同时记录该豁免）。`warn` 现在意味着**脱敏并注入**：笔记照常索引、照常可召回，但每一处匹配都会在唯一的读取收口点 `services/vault/reader.py::load_candidate` 被替换为 `[REDACTED:<pattern_name>]`，所有面向模型的路径（自动注入、显式召回、关联键扩展、BM25 排序）都要经过这个点。只有当笔记自身的 frontmatter 携带了一条按发现项的豁免，且同时绑定模式名**和**所匹配片段的 SHA-256（`museloop.secret_ok: [{pattern, sha256}]`）时，原始字节才会放行；布尔值条目或仅写模式的条目属于无效 `museloop` 块，会导致该笔记被隔离。豁免会以 `secret_accepted` 发现项以及在 `museloop memory vault status` 中的 `secret_acceptances` 形式被报告；匹配不到任何内容的豁免、或位于 `reject` mapping 上的豁免，会被报告为 `secret_acceptance_unmatched`。`museloop memory vault scan --fingerprints` 只往终端打印运维人员所需的模式与哈希。`reject` 保持不变。模式表是十二项而非六项：`aws_access_key`、`aws_secret_access_key`、`pem_private_key`、`anthropic_api_key`、`openai_api_key`、`github_fine_grained_pat`、`github_pat`、`gitlab_pat`、`slack_token`、`jwt`、`bearer_token`、`secret_assignment`。
+  上面的分层段落依然成立，但有一处更正：`inject: false` 从来就不是把字节挡在网络之外的那个控制，因为显式召回同样是面向模型的；真正做到的是在读取收口点上的脱敏。因此 `warn` + `inject: true` 的组合不再是暴露面最大的配置，也不再在加载时告警（ADR-007 规则 20 已废止）；暴露面来自那次豁免而非那个 mapping，而豁免正是 status 所报告的内容。
+- **前瞻风险。** 某处在别处设计的「冻结记忆」注入分支为了确定性刻意绕开了 `MemoryService`。它必须接入收口点并带 `require_injectable=True`，且不得跳过 `_is_memory_enabled()`。记录在此，是为了让下一个作者继承这条约束，而不是重新发现它。

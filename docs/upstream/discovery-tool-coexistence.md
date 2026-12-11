@@ -1,26 +1,28 @@
-# Discovery Tool Coexistence (first-pass write-up)
+# 发现工具共存（第一版撰写稿）
 
-**Status: first-pass draft**, written per tedswinyar's request on [issue #432](https://github.com/musey168/museloop/issues/432) (comment, 2026-07-18T00:29:56Z). This documents where things landed between klabulan and tedswinyar on the two design questions tedswinyar raised; it has not yet been reviewed by @anilkmr-a2z, @call-me-ram, or @gutosantos82, who were explicitly asked for objections or alternatives before #433 revises in this direction. Treat this as the starting point for that review, not a settled contract.
+> 本文为上游归档快照，仅供追溯参考；当前实现以 docs/规格-v1.md 与 docs/功能规格-P0.md 为准。
 
-## The two topologies
+**状态：第一版草稿**，按 tedswinyar 在 [issue #432](https://github.com/musey168/museloop/issues/432)（评论，2026-07-18T00:29:56Z）中的要求撰写。本文记录了针对 tedswinyar 提出的两个设计问题，klabulan 与 tedswinyar 之间讨论后各自落到了什么位置；尚未经 @anilkmr-a2z、@call-me-ram 或 @gutosantos82 审阅——在 #433 按此方向修订之前，已明确请他们提出反对意见或替代方案。请把本文当作那次审阅的起点，而不是已敲定的契约。
 
-museloop now has two distinct ways for agents to reach each other:
+## 两种拓扑
 
-1. **Supervisor hierarchy** — `handoff`, `assign`, `send_message`. Structural: a worker's `caller_id` records who spawned it, and `send_message` uses that (or an explicit `receiver_id`/assign callback) to route replies. This is the shape museloop's `role`/`allowedTools` system, and the built-in `supervisor`/`developer`/`reviewer` roles, were designed around.
-2. **Flat peer layer** — `group`, `list_siblings`, `update_metadata` (issue #432). Non-hierarchical: any terminal with a `group` set can discover and message any OTHER terminal sharing a leading prefix of that group, with no supervisor in the loop.
+museloop 现在有两种不同的方式让 agent 相互触达：
 
-These are genuinely different capabilities with different risk profiles. A profile that should be able to orchestrate workers (topology 1) is not automatically a profile that should be able to see and message arbitrary peers (topology 2), and vice versa. That's the premise behind keeping them separately grantable.
+1. **主管层级**——`handoff`、`assign`、`send_message`。结构性的：worker 的 `caller_id` 记录了谁创建了它，`send_message` 用这个值（或显式的 `receiver_id`/assign 回调）来路由回复。这正是 museloop 的 `role`/`allowedTools` 体系以及内置的 `supervisor`/`developer`/`reviewer` 角色所围绕设计的形态。
+2. **扁平对等层**——`group`、`list_siblings`、`update_metadata`（issue #432）。非层级的：任何设置了 `group` 的终端都可以发现并给任意**其他**共享该 group 前缀的终端发消息，过程中不经过任何主管。
 
-**How the two topologies meet in `send_message`.** The terminal-targeting MCP tools are bound to the caller's place in the assign/handoff tree: a terminal identified by `MUSELOOP_TERMINAL_ID` may `delete_terminal` / `answer_user_prompt` itself or a terminal it created, and `send_message` with an explicit `receiver_id` may additionally name the caller's own creator. The peer flow stays available through the `discovery` grant: when the caller's resolved `allowedTools` carries `discovery` (or is unrestricted), `send_message` also accepts any receiver that `GET /terminals/{own}/siblings` returns for the caller, with the widest scope the caller may see (full own group, `cross_session=true`). The check is exact membership at send time, so a terminal that is not a sibling, or has since left the group, is refused. A profile with `@museloop-mcp-server` but without `discovery` cannot message peers it cannot discover, which is the separation this document argues for.
+这确实是能力不同、风险特征不同的两种能力。应该能够编排 worker 的配置（拓扑 1），并不自动意味着它应该能够看见并给任意对等终端发消息（拓扑 2），反之亦然。这正是把二者做成可分别授予的前提。
 
-## The opt-in marker
+**两种拓扑在 `send_message` 中如何相遇。** 这些面向终端的 MCP 工具绑定到调用者在 assign/handoff 树中的位置：由 `MUSELOOP_TERMINAL_ID` 标识的终端可以对自身或它创建的终端执行 `delete_terminal` / `answer_user_prompt`；带显式 `receiver_id` 的 `send_message` 还可以指定调用者自己的创建者。对等流程则通过 `discovery` 授权保持可用：当调用者解析出的 `allowedTools` 含 `discovery`（或不受限制）时，`send_message` 还接受 `GET /terminals/{own}/siblings` 为该调用者返回的任何接收者，且范围取调用者可见的最大范围（完整自有 group，`cross_session=true`）。检查是在发送时做的精确成员判定，因此非兄弟节点、或此后已离开该 group 的终端会被拒绝。拥有 `@museloop-mcp-server` 但没有 `discovery` 的配置，无法给那些它发现不了的终端发消息——这正是本文主张的隔离方式。
 
-`list_siblings` and `update_metadata` require a new museloop tool-vocabulary token, `discovery`, in the calling terminal's resolved `allowedTools` (or `*`/unrestricted). This is **layered under**, not instead of, the existing `@museloop-mcp-server` MCP-server-level gate:
+## 选择性开启的标记
 
-- `@museloop-mcp-server` still controls whether the `museloop-mcp-server` MCP process is wired into the provider's launch command at all (via the profile's own `mcpServers` frontmatter block). Without it, none of `museloop-mcp-server`'s tools — including `list_siblings`/`update_metadata` — are reachable, same as today.
-- `discovery` is a second, independent check specifically for the two discovery tools, evaluated when they're called (see "Enforcement mechanism" below). A profile can have `@museloop-mcp-server` without `discovery` (orchestration, no peer discovery — this is every existing built-in role's default) or, in principle, `discovery` without the rest of orchestration if some future profile shape wanted that.
+`list_siblings` 和 `update_metadata` 要求调用终端解析出的 `allowedTools`（或 `*`/不受限制）中含有一个新的 museloop 工具词汇 token：`discovery`。这是**叠加在其下**，而不是取代已有的 `@museloop-mcp-server` MCP 服务器级开关：
 
-None of the built-in roles (`supervisor`, `developer`, `reviewer`, `workflow_scout`) grant `discovery` by default. A profile author adds `"discovery"` to `allowedTools` explicitly:
+- `@museloop-mcp-server` 仍然控制 `museloop-mcp-server` 这个 MCP 进程是否会被接入 provider 的启动命令（通过配置自身的 `mcpServers` frontmatter 块）。没有它，`museloop-mcp-server` 的任何工具——包括 `list_siblings`/`update_metadata`——都无法触达，与今天一致。
+- `discovery` 是专门针对这两个发现工具的第二道独立检查，在调用它们时求值（见下文「执行机制」）。一个配置可以有 `@museloop-mcp-server` 而没有 `discovery`（可编排、无对等发现——现有所有内置角色都是这个默认值）；原则上也可以只有 `discovery` 而没有其余编排能力，如果将来某种配置形态需要这样的话。
+
+所有内置角色（`supervisor`、`developer`、`reviewer`、`workflow_scout`）默认都不授予 `discovery`。配置作者需显式把 `"discovery"` 加进 `allowedTools`：
 
 ```yaml
 ---
@@ -30,31 +32,31 @@ allowedTools: ["@builtin", "fs_*", "execute_bash", "web_fetch", "@museloop-mcp-s
 ---
 ```
 
-## Enforcement mechanism
+## 执行机制
 
-museloop's existing tool-restriction system has two enforcement paths:
+museloop 现有的工具限制系统有两条执行路径：
 
-- **Native, hard blocking** for provider built-in tools (`execute_bash`, `fs_read`, etc.) — `get_disallowed_tools` maps a museloop vocabulary token to concrete provider-native tool names (`Bash`, `Read`, ...) and passes them to the provider's own `--disallowedTools`-style flag. The tool is genuinely unavailable to the model.
-- **No existing per-MCP-tool mechanism.** `museloop-mcp-server` is one shared FastMCP process; every profile that wires it in gets the same static tool list (`handoff`, `assign`, `send_message`, `list_siblings`, `update_metadata`, `load_skill`, `answer_user_prompt`, ...). There is currently no per-caller filtering of which of *that* server's tools a given connection sees.
+- **原生、硬阻断**，用于 provider 内置工具（`execute_bash`、`fs_read` 等）——`get_disallowed_tools` 把 museloop 词汇 token 映射为具体的 provider 原生工具名（`Bash`、`Read` 等），再传给 provider 自己的 `--disallowedTools` 一类标志。该工具对模型而言确实不可用。
+- **目前没有按单个 MCP 工具细分的机制。** `museloop-mcp-server` 是一个共享的 FastMCP 进程；每个接入它的配置都拿到同一份静态工具列表（`handoff`、`assign`、`send_message`、`list_siblings`、`update_metadata`、`load_skill`、`answer_user_prompt` 等）。当前并无按调用者过滤「该服务器的哪些工具可见」的机制。
 
-Building genuine hard-blocking for `discovery` specifically — hiding `list_siblings`/`update_metadata` from the model entirely for a profile that lacks the marker — would need either splitting discovery into its own MCP server (a second `mcpServers` entry a profile opts into, mirroring how `@museloop-mcp-server` itself works) or teaching `get_disallowed_tools` about individual MCP tool names (e.g. Claude Code's `mcp__museloop-mcp-server__list_siblings` naming) on providers that support disallowing them. Both are real options for a follow-up; neither is done in this first pass.
+要为 `discovery` 真正做到硬阻断——对缺少该标记的配置彻底把 `list_siblings`/`update_metadata` 从模型眼前隐藏——要么把发现能力拆成独立的 MCP 服务器（一个新的 `mcpServers` 条目，由配置自行选择接入，参照 `@museloop-mcp-server` 自身的工作方式），要么让 `get_disallowed_tools` 认识单个 MCP 工具名（例如 Claude Code 的 `mcp__museloop-mcp-server__list_siblings` 命名方式），并仅在支持禁用 MCP 工具的 provider 上生效。两者都是后续可行的方案；本次首版都未实现。
 
-What's implemented instead: a **runtime authorization check inside the tool handler** (`_require_discovery_marker` in `mcp_server/server.py`). Both tools are still visible in the MCP tool list regardless of the marker, but calling either without it returns a structured `{"success": False, "error": "..."}` naming the missing `discovery` requirement, rather than performing the discovery/write. This is soft in the sense that the tool is still *offered*; it is hard in the sense that the call cannot succeed without the marker — the model cannot argue its way past it. The check fails closed: if the caller's own `allowed_tools` can't be resolved (network error, unexpected response shape), discovery is denied, not granted.
+实际实现的替代方案是：**在工具处理器内部做运行时授权检查**（`mcp_server/server.py` 中的 `_require_discovery_marker`）。无论有无该标记，两个工具在 MCP 工具列表中依然可见，但缺少标记时调用任意一个都会返回结构化的 `{"success": False, "error": "..."}`，指出缺少 `discovery` 要求，而不是真的执行发现/写入操作。它在「工具仍被提供」的意义上是软的；在「没有标记调用就不可能成功」的意义上是硬的——模型无法辩解说服它通过。检查采用失败即拒绝（fail closed）：如果调用者自身的 `allowed_tools` 无法解析（网络错误、响应结构异常），发现权限被拒绝而非授予。
 
-This mirrors museloop's own precedent for capability enforcement that a provider can't do natively (see `SOFT_ENFORCEMENT_PROVIDERS` for kimi_cli/codex/antigravity_cli, which rely on a prompt-level security constraint rather than provider-native blocking) — a documented, deliberate trade-off, not an oversight, made explicit here so it can be revisited alongside those.
+这与 museloop 自身在「provider 无法原生实现的能力约束」上的先例一致（见 kimi_cli/codex/antigravity_cli 的 `SOFT_ENFORCEMENT_PROVIDERS`，它们依赖提示词层面的安全约束而非 provider 原生阻断）——这是一个有记录、有意为之的取舍，不是疏忽；此处明确写出来，以便日后与那些机制一并重新评估。
 
-## `group` is organizational, not a security boundary
+## `group` 是组织手段，不是安全边界
 
-Independent of the marker discussion: `group`-prefix matching, `discovery`, and session-scoping (below) are all **organizational**, not isolation guarantees. On a default museloop install (auth disabled, localhost trust model), a worker already has local shell access to the museloop API — nothing about `group` or `discovery` changes that. A consumer building a real multi-tenant boundary on top of `group` would be building on an assumption museloop does not provide. See docs/api.md and docs/tool-restrictions.md, where this is now stated explicitly.
+与标记的讨论无关：`group` 前缀匹配、`discovery` 以及会话作用域（见下文）都是**组织性**手段，不是隔离性保证。在默认的 museloop 安装下（未启用鉴权、localhost 信任模型），worker 本来就有本地 shell 访问 museloop API 的能力——`group` 或 `discovery` 都不会改变这一点。想在 `group` 之上构建真正多租户边界的使用者，等于建立在一个 museloop 并不提供的假设之上。参见 docs/api.md 与 docs/tool-restrictions.md，那里已明确写出这一点。
 
-## Session scoping (the second design question)
+## 会话作用域（第二个设计问题）
 
-Not strictly a "coexistence" question, but resolved in the same discussion and worth summarizing here since it shapes the same feature surface: `list_siblings` is session-scoped by default (an implicit, non-bypassable filter on the caller's own `tmux_session`, layered on top of the group-prefix match), with server-wide/cross-session discovery available only via an explicit `cross_session=true` opt-in. This closes the failure mode where two unrelated museloop sessions reusing the same `group` prefix (naming collision, copy-pasted template, coincidentally-shared tenant/project id) would otherwise silently discover each other — see the issue #432 comment thread for the incident history that motivated treating this as a hard default rather than a documented caveat.
+严格说这不是「共存」问题，而是在同一次讨论中一并解决，且由于它塑造了同一块功能表面，值得在此概述：`list_siblings` 默认按会话作用域限定（叠加在 group 前缀匹配之上的一层隐式、不可绕过的过滤，基于调用者自身的 `tmux_session`），服务器范围/跨会话的发现只能通过显式开启 `cross_session=true` 获得。这堵住了这样一类失败模式：两个互不相关的 museloop 会话若复用了同一个 `group` 前缀（命名冲突、复制粘贴的模板、碰巧共用的租户/项目 id），否则就会悄无声息地互相发现——促使人们把它作为硬性默认而非文档注意事项来处理的事件经过，见 issue #432 的评论串。
 
-## Open questions for the wider maintainer review
+## 留给更广泛维护者审阅的开放问题
 
-- Is `discovery` the right vocabulary-token name, and is layering it under `@museloop-mcp-server` (rather than a fully separate MCP server) the right shape long-term, or should Phase 2 move to a second `mcpServers` entry for real hard-blocking?
-- Should `discovery` ever be part of a built-in role's defaults (e.g. a future `peer` role), or should it always require an explicit profile-level opt-in as implemented here?
-- Is a runtime-checked soft gate acceptable as the permanent mechanism, or is native per-MCP-tool blocking (where a provider supports it) worth building before this ships broadly?
+- `discovery` 是不是合适的词汇 token 名称？把它叠加在 `@museloop-mcp-server` 之下（而不是做成完全独立的 MCP 服务器）长期来看形态是否正确？还是说第二阶段应改为新增一个 `mcpServers` 条目以实现真正的硬阻断？
+- `discovery` 是否应当成为某个内置角色默认值的一部分（例如未来的 `peer` 角色），还是像当前实现这样始终需要配置级别显式开启？
+- 以运行时检查的软门禁作为永久机制是否可接受？还是说在广泛发布之前，值得先把原生的按单个 MCP 工具阻断（在 provider 支持的情况下）建起来？
 
-This write-up implements the two changes klabulan and tedswinyar converged on in the issue #432 thread. It has not been reviewed or agreed to by the other three tagged maintainers — their objections or alternatives are still open, and this document (and the code implementing it) should be read as a proposal for that review, not a final decision.
+本文实现了 klabulan 与 tedswinyar 在 issue #432 评论串中最终趋同的两项改动。它尚未获得另外三位被 @ 的维护者审阅或认可——他们的反对意见或替代方案仍然敞开，本文（以及实现它的代码）应被理解为提交给那次审阅的提案，而非最终决定。

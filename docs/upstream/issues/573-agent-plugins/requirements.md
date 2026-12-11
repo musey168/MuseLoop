@@ -1,455 +1,447 @@
-# Requirements Document
+# 需求文档
 
-> **Feature:** `museloop-agent-plugins`
-> **Issue of record:** [musey168/museloop#573](https://github.com/musey168/museloop/issues/573) — "[Feat] Agent Plugins 1.0 support — package the museloop ecosystem as portable plugins + a plugin install/marketplace surface" (labels `enhancement`, `feature`).
-> **Frozen as history:** this record describes the tree as it stood when #573 was designed and is not kept current. Where it calls `museloop-contributing` conditional on #448 or not present, that has since changed: #448 merged, and #1121 added the skill to the `museloop-contributor` package.
-> **Derived from:** `design.md`. Every requirement below traces to a specific design.md section, correctness property (P1–P11), or #573 acceptance criterion (AC1–AC7); none paraphrases the issue directly.
-> **Open maintainer decisions:** Maintainer input on **M1–M4** (see Requirement 21) may change decisions this document deliberately leaves open.
+> 本文为上游 issue 归档记录，仅供追溯参考；issue 编号与文件名保持原样。
 
-## Scope of this document
+> **功能：** `museloop-agent-plugins`
+> **Issue 归属：** [musey168/museloop#573](https://github.com/musey168/museloop/issues/573) —— 「[Feat] Agent Plugins 1.0 support —— 把 museloop 生态打包成可移植插件，并提供一个插件安装/市场界面」（标签 `enhancement`、`feature`）。
+> **冻结为历史：** 本记录描述的是 #573 被设计时的代码树状态，不再保持同步。凡是它以 #448 为条件提到 `museloop-contributing` 或说它尚不存在，这些情况此后都已改变：#448 已合并，#1121 也把该技能加入了 `museloop-contributor` 包。
+> **派生自：** `design.md`。下面每一条需求都可追溯到 design.md 的某个具体小节、某个正确性属性（P1–P11）或 #573 的某条验收标准（AC1–AC7）；没有一条是直接转述 issue 的。
+> **待维护者决策：** 维护者对 **M1–M4** 的意见（见需求 21）可能改变本文档有意留空的决定。
 
-**#573 is the canonical statement of intent.** This file is retained for one
-reason: the test suite cites its numbered criteria (`**Validates: Requirement
-13.2, 18.9**` and similar), so it is the traceability target that makes those
-citations checkable. The narrative rationale lives in `design.md` and the
-user-facing motivation in the issue; neither is restated here.
+## 本文档的范围
 
-Two increments are referenced throughout, matching `design.md`'s Increment
-Boundary:
+**#573 是意图的权威表述。** 保留这个文件只有一个原因：测试套件引用了它的编号标准（形如 `**Validates: Requirement 13.2, 18.9**`），因此它是让这些引用可被核对的追溯目标。叙述性的理由写在 `design.md` 里，面向用户的动机在 issue 里；两者在此都不复述。
 
-- **Increment 1** — skills-only; conformant and shippable on its own per Agent
-  Plugins §11.2, but does **not** close #573 by itself.
-- **Increment 2** — adds `mcp.json` support: PLUGIN_ROOT/PLUGIN_DATA expansion,
-  per-provider MCP mapping, and `mcp.json` in museloop's own operator package.
+全文多处提到两个增量，其划分与 `design.md` 的 Increment Boundary 一致：
 
-Where a #573 acceptance criterion spans both increments it is split and tagged by
-increment rather than flattened, because reporting such an AC as met at the end of
-Increment 1 would be incorrect.
+- **增量 1** —— 只含技能；按 Agent Plugins §11.2 本身即合规且可交付，但**单靠它不能**关闭 #573。
+- **增量 2** —— 增加 `mcp.json` 支持：PLUGIN_ROOT/PLUGIN_DATA 展开、逐 provider 的 MCP 映射，以及 museloop 自有运维包中的 `mcp.json`。
 
-## Requirements
+当一条 #573 验收标准跨越两个增量时，它被拆分并按增量标注，而不是被抹平 —— 因为在增量 1 结束时把这样一条 AC 报告为已达成是不正确的。
 
-### Requirement 1: Operator Package Content and Conformance
+## 需求
 
-**User Story:** As an operator driving museloop from a foreign Agent-Plugins-compatible client, I want to install a single conformant package that lets me launch and manage museloop sessions, so that I do not need museloop-specific integration code in my client.
+### 需求 1：运维包的内容与合规性
 
-#### Acceptance Criteria
+**用户故事：** 作为一名用兼容 Agent Plugins 的外部客户端驱动 museloop 的运维者，我希望安装一个合规的包，就能启动并管理 museloop 会话，这样我的客户端里就不需要 museloop 专有的集成代码。
 
-1. THE Operator_Package SHALL declare a `plugin.json` whose `$schema` value identifies the Agent Plugins 1.0.0 canonical schema and whose `name` field is a value distinct from the Event_Plugin_System's identifiers.
-2. THE Operator_Package SHALL include the `museloop-session-management` skill and the `museloop-agent-routing` skill.
-3. WHERE `museloop-supervisor-protocols` and `museloop-worker-protocols` are designated by maintainers as portable-package content (an item `design.md` records as maintainer-tunable, defaulting to inclusion), THE Operator_Package SHALL include both skills.
-4. THE Operator_Package SHALL NOT include `museloop-provider`, the event-plugin authoring skill (named `museloop-plugin` or `museloop-event-plugin` pending **M4**), or any skill under the vendored `skills/vendor/ext-apps/` tree.
-5. THE Operator_Package `plugin.json` `description` field SHALL state the `uv`-on-`PATH` prerequisite, the local museloop API server prerequisite, and the localhost-only communication posture.
-6. [Increment 1] WHEN the Operator_Package is validated by the Validator, THE Validator SHALL report `loadable=true` with zero `FATAL` findings and SHALL discover `museloop-session-management` among its skills.
-7. [Increment 2] THE Operator_Package SHALL include an `mcp.json` as specified in Requirement 19.
+#### 验收标准
 
-**Traceability:** design.md §"Two packages, not one", §"Skill allowlists", §"Package prerequisites"; validates AC2 (skill half), AC3, AC7 (prerequisite statement); exercised by Property P6, P10.
+1. Operator_Package 必须声明一个 `plugin.json`，其 `$schema` 取值标识 Agent Plugins 1.0.0 的规范 schema，且其 `name` 字段的取值与 Event_Plugin_System 的标识符不同。
+2. Operator_Package 必须包含 `museloop-session-management` 技能与 `museloop-agent-routing` 技能。
+3. 凡 `museloop-supervisor-protocols` 与 `museloop-worker-protocols` 被维护者指定为可移植包内容（design.md 把这一项记为可由维护者调整，默认包含），Operator_Package 必须同时包含这两个技能。
+4. Operator_Package 不得包含 `museloop-provider`、事件插件编写技能（依 **M4** 结论命名为 `museloop-plugin` 或 `museloop-event-plugin`），也不得包含 `skills/vendor/ext-apps/` 目录树下的任何技能。
+5. Operator_Package 的 `plugin.json` `description` 字段必须写明 `uv` 在 `PATH` 上的前置条件、本地 museloop API server 的前置条件，以及仅限 localhost 的通信姿态。
+6. [增量 1] 当 Operator_Package 被 Validator 校验时，Validator 必须报告 `loadable=true`、零条 `FATAL` 发现项，并且必须在其技能中发现 `museloop-session-management`。
+7. [增量 2] Operator_Package 必须按需求 19 的规定包含一个 `mcp.json`。
+
+**追溯：** design.md §「两个包，不是一个」、§「技能白名单」、§「包的前置条件」；验证 AC2（技能那一半）、AC3、AC7（前置条件声明）；由属性 P6、P10 检验。
 
 ---
 
-### Requirement 2: Contributor Package Content and Conformance
+### 需求 2：贡献者包的内容与合规性
 
-**User Story:** As a contributor extending museloop itself, I want to install a package of authoring skills scoped to development tasks, so that my authoring agent has the right context without museloop's operator-facing capabilities crowding its prompt.
+**用户故事：** 作为一名扩展 museloop 本身的贡献者，我希望安装一个以开发任务为范围的编写技能包，这样我的编写 agent 就有正确的上下文，而不会被 museloop 面向运维的能力挤占提示词。
 
-#### Acceptance Criteria
+#### 验收标准
 
-1. THE Contributor_Package SHALL declare a `plugin.json` whose `$schema` value identifies the Agent Plugins 1.0.0 canonical schema.
-2. THE Contributor_Package SHALL be a package distinct from the Operator_Package, satisfying AC3's requirement for a separate contributor plugin.
-3. THE Contributor_Package SHALL include the `museloop-provider` skill and the event-plugin authoring skill, packaged under whichever name **M4** settles (`museloop-plugin` or `museloop-event-plugin`).
-4. THE Contributor_Package SHALL NOT include `museloop-session-management`, `museloop-agent-routing`, or any other operator-facing skill.
-5. THE Contributor_Package SHALL NOT include an `mcp.json` in either Increment 1 or Increment 2.
-6. IF pull request #448 ("feat(skills): add museloop-contributing skill") is open and not yet merged, THEN THE Contributor_Package SHALL NOT include a `museloop-contributing` skill, and this omission SHALL NOT be treated as a validation failure.
-7. WHEN pull request #448 merges, THE Contributor_Package's skill allowlist SHALL be extended to include `museloop-contributing` without requiring a change to package structure, build tooling, or CI configuration.
-8. THE name of the Contributor_Package SHALL remain `museloop-contributor` unless and until **M4** determines otherwise; this document does not settle that name.
+1. Contributor_Package 必须声明一个 `plugin.json`，其 `$schema` 取值标识 Agent Plugins 1.0.0 的规范 schema。
+2. Contributor_Package 必须是一个与 Operator_Package 不同的包，满足 AC3 对独立贡献者插件的要求。
+3. Contributor_Package 必须包含 `museloop-provider` 技能与事件插件编写技能，后者按 **M4** 的结论打包（`museloop-plugin` 或 `museloop-event-plugin`）。
+4. Contributor_Package 不得包含 `museloop-session-management`、`museloop-agent-routing` 或任何其他面向运维的技能。
+5. 在增量 1 与增量 2 中，Contributor_Package 都不得包含 `mcp.json`。
+6. 如果 PR #448（"feat(skills): add museloop-contributing skill"）已开启但尚未合并，则 Contributor_Package 不得包含 `museloop-contributing` 技能，且这一省略不得被视为校验失败。
+7. 当 PR #448 合并后，Contributor_Package 的技能白名单必须扩展以包含 `museloop-contributing`，且不需要改动包结构、构建工具或 CI 配置。
+8. Contributor_Package 的名称必须保持为 `museloop-contributor`，除非且直到 **M4** 另有结论；本文档不敲定该名称。
 
-**Traceability:** design.md §"Two packages, not one", §"Skill allowlists", §"AC3" coverage row; validates AC3; references M4 without resolving it.
-
----
-
-### Requirement 3: Multi-Package Build, Versioning, and Drift Guard
-
-**User Story:** As a maintainer, I want both museloop packages built and version-synced from one source of truth with an automated drift check, so that the packages cannot silently diverge from the skills and version they claim to ship.
-
-#### Acceptance Criteria
-
-1. THE build process SHALL generate both the Operator_Package and the Contributor_Package from a single per-package configuration that specifies each package's name, manifest fields, and skill allowlist independently.
-2. THE `version` field in each package's `plugin.json` SHALL be synchronized from museloop's own package metadata such that the two values cannot diverge without a build failure.
-3. WHEN the build process runs in a drift-check mode, THE build process SHALL exit with a non-zero status if either package's generated tree diverges from its declared skill allowlist or source skills.
-4. WHEN the build process runs in a drift-check mode, THE build process SHALL exit with a non-zero status if either package fails Validator loading with a `FATAL` finding.
-5. THE drift-check mode SHALL evaluate both packages independently, such that a failure in one package's check does not suppress reporting of a failure in the other.
-
-**Traceability:** design.md §"Package layout", §"Skill allowlists"; validates AC1 (plugin.json half), AC3; supports W9 acceptance signal.
+**追溯：** design.md §「两个包，不是一个」、§「技能白名单」、§「AC3」覆盖行；验证 AC3；引用 M4 但不解决它。
 
 ---
 
-### Requirement 4: Schema Pinning and Offline Validation
+### 需求 3：多包构建、版本同步与漂移防护
 
-**User Story:** As a security-conscious operator, I want plugin validation to run entirely against schemas already committed to the museloop repository, so that no network compromise of a schema host can change what museloop considers valid.
+**用户故事：** 作为一名维护者，我希望两个 museloop 包都从唯一的事实来源构建出来、版本保持同步，并有自动化的漂移检查，这样这两个包就不会悄悄地与它们声称要交付的技能和版本分叉。
 
-#### Acceptance Criteria
+#### 验收标准
 
-1. THE Validator SHALL validate `plugin.json` and (Increment 2) `mcp.json` against schema files vendored inside museloop's own repository, never fetched over a network connection at validation time.
-2. THE vendored schema files SHALL be accompanied by a recorded source reference and a cryptographic hash of each file's bytes.
-3. WHEN a drift-check is run against the vendored schemas, THE drift-check SHALL exit with a non-zero status if any vendored schema file's bytes no longer match its recorded hash.
-4. WHILE all outbound socket operations are blocked, THE Validator SHALL still successfully complete validation of a valid plugin, demonstrating that no schema retrieval is required.
-5. IF a plugin's `plugin.json` declares a `$schema` value museloop does not recognize as a locally pinned schema version, THEN THE Validator SHALL reject the plugin and report the unrecognized schema version as a `FATAL` finding.
+1. 构建过程必须从单一的逐包配置生成 Operator_Package 与 Contributor_Package，该配置分别指定每个包的名称、manifest 字段与技能白名单。
+2. 每个包 `plugin.json` 中的 `version` 字段必须从 museloop 自身的包元数据同步而来，使得这两个值不可能在不导致构建失败的情况下分叉。
+3. 当构建过程以漂移检查模式运行时，若任一包生成的目录树与其声明的技能白名单或源技能发生分叉，构建过程必须以非零状态退出。
+4. 当构建过程以漂移检查模式运行时，若任一包因 `FATAL` 发现项而 Validator 加载失败，构建过程必须以非零状态退出。
+5. 漂移检查模式必须独立评估两个包，使得一个包的检查失败不会压制另一个包失败的报告。
 
-**Traceability:** design.md §"Schema pinning", Property **P11**; validates AC1 (plugin.json half, and gates the mcp.json half described in Requirement 19).
-
----
-
-### Requirement 5: Plugin Validation Totality
-
-**User Story:** As any caller of the Validator (CLI, API, web panel, installer, or CI), I want a structured, complete answer for any candidate directory, so that partial success can be reported instead of an unhandled exception.
-
-#### Acceptance Criteria
-
-1. WHEN the Validator is given any directory tree — including one containing arbitrary bytes in place of `plugin.json`, symlink loops, unreadable file modes, zero-byte files, or non-UTF-8 content — THE Validator SHALL return a validation report and SHALL NOT raise an exception.
-2. THE Validator SHALL terminate for every input within a bounded time proportional to the size of the candidate directory.
-3. THE validation report's `loadable` field SHALL equal `true` if and only if the report contains zero findings of `FATAL` severity.
-4. THE validation report's `loadable` field SHALL be a derived value computed from the findings, and SHALL NOT be set independently of them.
-
-**Traceability:** design.md §"Validator", §"Data Models" (`PluginValidationReport.loadable`); validates Property **P1**; validates AC4 (fatal violation before any component loads).
+**追溯：** design.md §「包布局」、§「技能白名单」；验证 AC1（plugin.json 那一半）、AC3；支撑 W9 验收信号。
 
 ---
 
-### Requirement 6: Manifest Fatality Classification
+### 需求 4：Schema 固定与离线校验
 
-**User Story:** As a plugin author, I want to know which manifest problems are tolerated and which reject my plugin outright, so that I can distinguish a warning from a blocking error.
+**用户故事：** 作为一名有安全意识的运维者，我希望插件校验完全针对已提交到 museloop 仓库中的 schema 运行，这样 schema 宿主的网络被攻陷也无法改变 museloop 认为什么是合法的。
 
-#### Acceptance Criteria
+#### 验收标准
 
-1. IF a manifest contains an unrecognized top-level field, THEN THE Validator SHALL report a `WARNING`-severity finding, ignore the field, and continue loading the plugin.
-2. IF a manifest's `extensions` member is present but is not a JSON object, THEN THE Validator SHALL report a `WARNING`-severity finding, ignore the member, and continue loading the plugin.
-3. IF a manifest's `extensions` member names a namespace museloop does not implement, THEN THE Validator SHALL ignore that namespace's contents entirely without validating them, and SHALL NOT report a finding for it.
-4. IF a manifest violates any requirement other than an unrecognized top-level field or a non-object `extensions` member (including a missing required field, invalid JSON, or a name violating the length or character constraints), THEN THE Validator SHALL set `loadable=false` and SHALL discover zero components for that plugin.
+1. Validator 必须针对内嵌在 museloop 自身仓库中的 schema 文件校验 `plugin.json` 与（增量 2 的）`mcp.json`，在校验时绝不通过网络获取。
+2. 内嵌的 schema 文件必须附带一份记录的来源引用，以及每个文件字节的密码学哈希。
+3. 当针对内嵌 schema 运行漂移检查时，若任一内嵌 schema 文件的字节不再匹配其记录的哈希，漂移检查必须以非零状态退出。
+4. 在所有出站 socket 操作都被阻断的情况下，Validator 仍必须成功完成对一个合法插件的校验，以证明不需要获取任何 schema。
+5. 如果某个插件的 `plugin.json` 声明了一个 museloop 不认识、也不认为是本地固定版本的 `$schema` 取值，则 Validator 必须拒绝该插件，并把无法识别的 schema 版本报告为一条 `FATAL` 发现项。
 
-**Traceability:** design.md §"Validator", §"Failure Isolation and Reporting" table; validates Property **P2**; validates AC4 (fatal manifest violation rejects the plugin before any component loads).
-
----
-
-### Requirement 7: Path Containment Enforcement
-
-**User Story:** As an operator installing a third-party plugin, I want every path a plugin references to be confined to that plugin's own root, so that a malicious or buggy plugin cannot read or write outside its boundary.
-
-#### Acceptance Criteria
-
-1. THE Installer SHALL resolve every discovered skill directory, every resolved MCP `command` path (Increment 2), and every resolved `cwd` (Increment 2) via realpath canonicalization rather than lexical path inspection before treating it as valid.
-2. IF a path's realpath-canonicalized location lies outside the realpath-canonicalized plugin root, THEN THE Installer SHALL apply the narrowest applicable failure boundary: reject the whole plugin if `plugin.json` itself is outside the root; invalidate only that component type if a fixed component location is outside the root; skip only that skill if a discovered `SKILL.md` is outside the root; invalidate only that MCP server entry if its `command` or `cwd` is outside the root.
-3. THE Installer SHALL permit a symlink whose target resolves within the plugin root and SHALL reject a symlink whose target resolves outside the plugin root, regardless of the lexical path used to reach it.
-4. THE Installer SHALL apply containment resolution to paths introduced via symlinks, not only to paths written literally in configuration values.
-
-**Traceability:** design.md §"Containment" (§4.1 ladder); validates Property **P3**; validates AC7 (containment enforced on install).
+**追溯：** design.md §「Schema 固定」、属性 **P11**；验证 AC1（plugin.json 那一半，并门控需求 19 所述的 mcp.json 那一半）。
 
 ---
 
-### Requirement 8: Plugin Source Resolution
+### 需求 5：插件校验的完备性
 
-**User Story:** As an operator, I want to install a plugin from either a local directory or a GitHub repository, so that I can use whichever source is convenient, including museloop's own in-repo packages.
+**用户故事：** 作为 Validator 的任何调用方（CLI、API、Web 面板、安装器或 CI），我希望对任何候选目录都能得到一个结构化、完整的答案，这样部分成功可以被报告出来，而不是变成一个未处理的异常。
 
-#### Acceptance Criteria
+#### 验收标准
 
-1. WHEN a plugin source is a local directory path, THE Resolver SHALL copy that directory's contents into a staging location rather than referencing the original location in place.
-2. WHEN a plugin source is a git repository reference, THE Resolver SHALL clone the repository into a staging location and SHALL record the resolved commit identifier in the resulting install record.
-3. WHERE a git plugin source specifies a subdirectory within the repository, THE Resolver SHALL address that subdirectory as the candidate plugin root rather than the repository root.
-4. IF a plugin source is unreachable (an invalid local path or a failed git operation), THEN THE Resolver SHALL report the failure with the underlying cause and SHALL leave the installed set unchanged.
-5. THE Resolver SHALL NOT perform plugin name resolution against any index, dependency solving, or signature verification as part of resolving a source.
+1. 当 Validator 收到任何目录树 —— 包括在 `plugin.json` 的位置放着任意字节、符号链接环、不可读的文件模式、零字节文件或非 UTF-8 内容 —— Validator 必须返回一份校验报告，且不得抛出异常。
+2. Validator 必须在与候选目录大小成正比的有界时间内终止。
+3. 校验报告的 `loadable` 字段当且仅当报告中不含任何 `FATAL` 级别的发现项时才等于 `true`。
+4. 校验报告的 `loadable` 字段必须是由发现项推导出来的派生值，不得独立于发现项被设置。
 
-**Traceability:** design.md §"Resolver"; validates AC5 (install from a GitHub URL); supports Requirement 3's use of `--subdir` for museloop's own packages.
-
----
-
-### Requirement 9: Atomic Installation and Isolation on Failure
-
-**User Story:** As an operator, I want a failed plugin install to leave my existing installation untouched, so that one bad install attempt cannot corrupt or destabilize plugins I already have working.
-
-#### Acceptance Criteria
-
-1. WHEN the Installer processes an install request, THE Installer SHALL resolve the source and validate the staged copy before publishing anything to the Store.
-2. IF the staged copy is not loadable, THEN THE Installer SHALL return the validation report and SHALL NOT publish the plugin, SHALL NOT modify the Store, and SHALL NOT modify the skill projection.
-3. WHEN a plugin is loadable, THE Installer SHALL publish it to the Store using a stage-then-rename operation such that a process interruption during publish leaves the Store byte-identical to its pre-install state.
-4. FOR ANY invalid plugin and any pre-existing installed set, an install attempt SHALL leave the installed set and the skill projection unchanged from their state immediately before the attempt.
-5. IF a plugin name already exists in the installed set and the `force` option is not supplied, THEN THE Installer SHALL refuse the install and SHALL suggest the `force` option.
-
-**Traceability:** design.md §"Installer" (ordering, stage-then-rename); validates Property **P4**; validates AC4 (fatal violation rejects the plugin, nothing published).
+**追溯：** design.md §「Validator」、§「数据模型」（`PluginValidationReport.loadable`）；验证属性 **P1**；验证 AC4（在任何组件加载之前就致命违规）。
 
 ---
 
-### Requirement 10: Install and Removal Idempotence
+### 需求 6：Manifest 致命性分类
 
-**User Story:** As an operator, I want repeated installs and a subsequent removal to behave predictably, so that re-running a command or cleaning up a plugin does not leave the system in an ambiguous state.
+**用户故事：** 作为一名插件作者，我希望知道哪些 manifest 问题被容忍、哪些会直接拒绝我的插件，这样我能区分警告与阻断性错误。
 
-#### Acceptance Criteria
+#### 验收标准
 
-1. WHEN a plugin is installed and then reinstalled with the `force` option, THE Store SHALL reach the same state as a single install of that plugin.
-2. WHEN a plugin is installed and then removed, THE Store SHALL be restored to its pre-install state, except that the plugin's Plugin_Data directory SHALL persist.
-3. WHEN a plugin is removed with the purge-data option supplied, THE Store SHALL also delete that plugin's Plugin_Data directory.
-4. WHEN a plugin is removed without the purge-data option supplied, THE Store SHALL retain that plugin's Plugin_Data directory.
+1. 如果某个 manifest 含有无法识别的顶层字段，则 Validator 必须报告一条 `WARNING` 级别的发现项、忽略该字段，并继续加载插件。
+2. 如果某个 manifest 的 `extensions` 成员存在但不是一个 JSON 对象，则 Validator 必须报告一条 `WARNING` 级别的发现项、忽略该成员，并继续加载插件。
+3. 如果某个 manifest 的 `extensions` 成员点名了一个 museloop 未实现的命名空间，则 Validator 必须完全忽略该命名空间的内容而不做校验，且不得为它报告发现项。
+4. 如果某个 manifest 违反了除「无法识别的顶层字段」或「非对象的 `extensions` 成员」之外的任何要求（包括缺少必填字段、JSON 非法，或名称违反长度或字符约束），则 Validator 必须设置 `loadable=false`，并且为该插件发现零个组件。
 
-**Traceability:** design.md §"Store and paths" (`unpublish(purge_data=False)` default); validates Property **P5**.
-
----
-
-### Requirement 11: Increment 1 Skills-Only Conformance Boundary
-
-**User Story:** As a maintainer shipping Increment 1 independently of Increment 2, I want museloop's client-side behavior to remain fully conformant and safe with `mcp.json` support entirely absent, so that Increment 1 can ship on its own schedule without half-built MCP handling.
-
-#### Acceptance Criteria
-
-1. FOR ANY plugin with a valid manifest, at least one valid skill, and no `mcp.json` present, THE Validator SHALL report `loadable=true`, SHALL discover and project every valid skill, SHALL report `mcp_present=false`, and SHALL report zero `FATAL`-severity findings.
-2. IF a plugin includes an `mcp.json` file, THEN, WHILE Increment 1 is the delivered scope, THE Validator SHALL record `mcp_present=true`, report an "MCP not supported in this museloop version" finding, and SHALL continue to deliver that plugin's skills unaffected.
-3. WHILE Increment 1 is the delivered scope, museloop's Increment-1 codebase SHALL contain no code path that expands `${PLUGIN_ROOT}` or `${PLUGIN_DATA}`, launches a subprocess on behalf of a plugin, or validates against the `mcp.schema.json` file.
-4. THE automated test suite exercised in Increment 1 SHALL contain zero tests that launch a plugin subprocess.
-5. WHILE Increment 1 is the delivered scope, THE Operator_Package SHALL ship with no `mcp.json` file.
-6. THIS requirement's satisfaction SHALL NOT, by itself, be reported as closing AC1 or AC2 of #573; those acceptance criteria additionally require Increment 2 behavior described in Requirements 18 and 19.
-
-**Traceability:** design.md §"Increment Boundary"; validates Property **P6**; makes explicit the increment-splitting called out in the coverage table for AC1 and AC2.
+**追溯：** design.md §「Validator」、§「失败隔离与报告」表；验证属性 **P2**；验证 AC4（致命的 manifest 违规在任何组件加载之前就拒绝该插件）。
 
 ---
 
-### Requirement 12: Sibling Skill Independence
+### 需求 7：路径包含性强制
 
-**User Story:** As a plugin author, I want one broken skill inside my plugin to be reported and skipped without disabling my plugin's other skills, so that a single mistake does not take down the whole package.
+**用户故事：** 作为一名安装第三方插件的运维者，我希望插件引用的每条路径都被限制在该插件自己的根目录内，这样恶意或有 bug 的插件就无法读写其边界之外。
 
-#### Acceptance Criteria
+#### 验收标准
 
-1. FOR a plugin with N skill directories among which k are invalid, THE Validator SHALL discover exactly N−k valid skills and SHALL report exactly k `SKIPPED` findings, one per invalid skill.
-2. THE set of skills discovered as valid SHALL be independent of the order in which the plugin's skill directories are enumerated on disk.
-3. IF the `skills/` location exists but is not a directory, THEN THE Validator SHALL invalidate only the skills component type and SHALL NOT invalidate MCP component discovery (Increment 2) for the same plugin.
-4. IF the `skills/` location does not exist at all, THEN THE Validator SHALL NOT treat this as an error and SHALL continue validating other component types.
+1. Installer 必须对每一个被发现的技能目录、每一个解析出的 MCP `command` 路径（增量 2）和每一个解析出的 `cwd`（增量 2）都采用 realpath 规范化，而不是靠词法路径检查，然后才将其视为有效。
+2. 如果某条路径经 realpath 规范化后的位置落在经 realpath 规范化的插件根目录之外，则 Installer 必须套用最窄的适用失败边界：如果 `plugin.json` 本身在根目录之外，则拒绝整个插件；如果某个固定组件位置在根目录之外，则只让该组件类型失效；如果某个被发现的 `SKILL.md` 在根目录之外，则只跳过该技能；如果某个 MCP server 条目的 `command` 或 `cwd` 在根目录之外，则只让该条目失效。
+3. Installer 必须允许目标解析到插件根目录之内的符号链接，并必须拒绝目标解析到插件根目录之外的符号链接，无论到达它用的是哪条词法路径。
+4. Installer 必须把包含性解析套用到经由符号链接引入的路径上，而不只是字面写在配置值里的路径。
 
-**Traceability:** design.md §"Validator", §"Failure Isolation and Reporting" table; validates Property **P7**; validates AC4 (invalid sibling skill skipped with a report; missing `skills/` tolerated).
+**追溯：** design.md §「包含性」（§4.1 阶梯）；验证属性 **P3**；验证 AC7（安装时强制包含性）。
 
 ---
 
-### Requirement 13: Cross-Provider Skill Projection and Delivery
+### 需求 8：插件来源解析
 
-**User Story:** As an operator using any museloop-supported provider, I want a plugin's skills to be discoverable by whichever provider I launch, so that installing a plugin once benefits every provider without per-provider configuration.
+**用户故事：** 作为一名运维者，我希望从本地目录或 GitHub 仓库安装插件，这样无论哪种来源方便我都能用上，包括 museloop 仓库内自带的包。
 
-#### Acceptance Criteria
+#### 验收标准
 
-1. WHEN a plugin skill is discovered as valid and does not collide with an existing skill name, THE Projection_Engine SHALL make that skill discoverable through the same skill-discovery mechanism museloop's existing built-in and user-added skills already use, without requiring provider-specific code changes.
-2. FOR EVERY museloop-supported provider (Claude Code, Codex, Kimi, Antigravity, Copilot, Kiro CLI, OpenCode), the set of skill names reachable by an agent launched under that provider SHALL include every built-in skill and every successfully projected valid plugin skill, and SHALL NOT include any skill that is neither built-in, nor supplied by a configured extra directory, nor a successfully projected valid plugin skill. The extra-directory term is provider-dependent and is specified by Criteria 6 and 7.
-3. WHEN a plugin is installed, updated, or removed, THE Projection_Engine SHALL rebuild the skill projection as a pure function of the currently installed set, rather than incrementally patching prior projection state.
-4. IF symlink creation is unsupported in the current environment, THEN THE Projection_Engine SHALL fall back to copying skill content instead of linking it, and SHALL report this fallback.
-5. THE terminal-launch path SHALL NOT perform any additional filesystem scan beyond the scan it already performs for built-in and user-added skills, so that skill projection introduces no new launch-time cost.
-6. WHERE a provider receives its skill catalog through museloop's skill-discovery scan (Claude Code, Codex, Kimi, Antigravity, Copilot), the reachable set SHALL additionally include user-configured extra-directory skills.
-7. WHERE a provider discovers skills by traversing the skill-store path directly (Kiro CLI via its `skill://` resource glob, OpenCode via its skill-directory symlink), user-configured extra-directory skills SHALL NOT be expected in the reachable set, because such a provider receives a path rooted at the skill store and extra directories lie outside it. THIS limitation SHALL be recorded as a known limitation in the skills documentation, and SHALL NOT be treated as a defect introduced by this feature.
+1. 当插件来源是本地目录路径时，Resolver 必须把该目录的内容复制到一个暂存位置，而不是就地引用原位置。
+2. 当插件来源是 git 仓库引用时，Resolver 必须把仓库克隆到一个暂存位置，并把解析出的 commit 标识记录到最终的安装记录中。
+3. 凡 git 插件来源在仓库内指定了子目录，Resolver 必须把该子目录当作候选插件根目录，而不是仓库根目录。
+4. 如果插件来源不可达（本地路径无效或 git 操作失败），则 Resolver 必须带着底层原因报告该失败，且必须保持已安装集合不变。
+5. Resolver 在解析来源时不得执行任何针对索引的插件名解析、依赖求解或签名校验。
 
-**Traceability:** design.md §"Skill Delivery (the critical seam)", §"Performance Considerations"; validates Property **P10**; validates AC2 (skill-discovery half) and AC4 (skill delivered to a provider).
+**追溯：** design.md §「Resolver」；验证 AC5（从 GitHub URL 安装）；支撑需求 3 对 `--subdir` 的使用（用于 museloop 自有的包）。
 
-> **Amendment note (W6 finding, maintainer-approved).** Criterion 2 originally required the reachable set to *equal* `built-in ∪ extra-directory ∪ projected` for **every** provider. Cross-provider verification (W6) demonstrated that this is not satisfiable by the current codebase and never was: `services/install_service.py` hands Kiro CLI a `skill://` glob rooted at `SKILLS_DIR` and OpenCode a single `OPENCODE_CONFIG_DIR/skills` symlink to the store, so skills registered through `skills.extra_dirs` — which live outside the store — are invisible to both. It was reproduced **with zero plugins installed**, confirming it predates agent plugins and is not a projection regression.
+---
+
+### 需求 9：原子安装与失败时的隔离
+
+**用户故事：** 作为一名运维者，我希望失败的插件安装不碰我已有的安装，这样一次糟糕的安装尝试不会损坏或搞乱我已经在正常运行的插件。
+
+#### 验收标准
+
+1. 当 Installer 处理一个安装请求时，Installer 必须先解析来源并校验暂存副本，然后才向 Store 发布任何内容。
+2. 如果暂存副本不可加载，则 Installer 必须返回该校验报告，并且不得发布该插件、不得修改 Store、不得修改技能投影。
+3. 当插件可加载时，Installer 必须用「先暂存再改名」的方式把它发布到 Store，使得发布过程中的进程中断会让 Store 与安装前状态逐字节相同。
+4. 对任何非法插件与任何既有的已安装集合，一次安装尝试都必须让已安装集合与技能投影保持与尝试前一刻相同的状态。
+5. 如果某个插件名已存在于已安装集合中且未提供 `force` 选项，则 Installer 必须拒绝安装，并建议使用 `force` 选项。
+
+**追溯：** design.md §「Installer」（顺序、先暂存再改名）；验证属性 **P4**；验证 AC4（致命违规拒绝该插件，不发布任何内容）。
+
+---
+
+### 需求 10：安装与卸载的幂等性
+
+**用户故事：** 作为一名运维者，我希望重复安装以及随后的卸载表现可预期，这样重跑一条命令或清理一个插件不会让系统处于含混状态。
+
+#### 验收标准
+
+1. 当一个插件被安装后又被带 `force` 选项重装时，Store 必须达到与只装一次该插件相同的状态。
+2. 当一个插件被安装后又被卸载时，Store 必须恢复到其安装前状态，只是该插件的 Plugin_Data 目录会保留下来。
+3. 当一个插件在提供清除数据选项的情况下被卸载时，Store 必须同时删除该插件的 Plugin_Data 目录。
+4. 当一个插件在没有提供清除数据选项的情况下被卸载时，Store 必须保留该插件的 Plugin_Data 目录。
+
+**追溯：** design.md §「Store 与路径」（`unpublish(purge_data=False)` 默认值）；验证属性 **P5**。
+
+---
+
+### 需求 11：增量 1 的「仅技能」合规边界
+
+**用户故事：** 作为一名独立于增量 2 交付增量 1 的维护者，我希望在完全没有 `mcp.json` 支持的情况下 museloop 的客户端行为仍然完全合规且安全，这样增量 1 就能按自己的节奏交付，而不会带着半成品的 MCP 处理。
+
+#### 验收标准
+
+1. 对任何具备合法 manifest、至少一个合法技能且不存在 `mcp.json` 的插件，Validator 必须报告 `loadable=true`、必须发现并投影每一个合法技能、必须报告 `mcp_present=false`，并且必须报告零条 `FATAL` 级别发现项。
+2. 如果某个插件包含 `mcp.json` 文件，则在增量 1 作为交付范围期间，Validator 必须记录 `mcp_present=true`、报告一条「此 museloop 版本不支持 MCP」的发现项，并继续不受影响地交付该插件的技能。
+3. 在增量 1 作为交付范围期间，museloop 的增量 1 代码库必须不包含任何展开 `${PLUGIN_ROOT}` 或 `${PLUGIN_DATA}`、代插件启动子进程、或针对 `mcp.schema.json` 文件做校验的代码路径。
+4. 增量 1 中演练的自动化测试套件必须不包含任何启动插件子进程的测试。
+5. 在增量 1 作为交付范围期间，Operator_Package 必须不带任何 `mcp.json` 文件发布。
+6. 本需求的满足不得仅凭自身就被报告为关闭了 #573 的 AC1 或 AC2；那两条验收标准还额外要求需求 18 与需求 19 所述的增量 2 行为。
+
+**追溯：** design.md §「Increment Boundary」；验证属性 **P6**；把 AC1 与 AC2 覆盖表中点明的增量拆分显式化。
+
+---
+
+### 需求 12：同级技能之间的独立性
+
+**用户故事：** 作为一名插件作者，我希望我插件里某个坏掉的技能被报告并跳过、而不会让我插件的其他技能失效，这样一个错误不会拖垮整个包。
+
+#### 验收标准
+
+1. 对一个含 N 个技能目录、其中 k 个非法的插件，Validator 必须恰好发现 N−k 个合法技能，并且必须恰好报告 k 条 `SKIPPED` 发现项，每个非法技能一条。
+2. 被发现为合法的技能集合必须与插件技能目录在磁盘上的枚举顺序无关。
+3. 如果 `skills/` 位置存在但不是目录，则 Validator 必须只让技能这一组件类型失效，且不得让同一插件的 MCP 组件发现（增量 2）失效。
+4. 如果 `skills/` 位置根本不存在，则 Validator 不得把这视为错误，且必须继续校验其他组件类型。
+
+**追溯：** design.md §「Validator」、§「失败隔离与报告」表；验证属性 **P7**；验证 AC4（非法的同级技能被跳过并有报告；缺失的 `skills/` 被容忍）。
+
+---
+
+### 需求 13：跨 provider 的技能投影与交付
+
+**用户故事：** 作为一名使用任何 museloop 支持的 provider 的运维者，我希望插件的技能能被我所启动的任意 provider 发现，这样装一次插件就让每个 provider 都受益，而无需逐 provider 配置。
+
+#### 验收标准
+
+1. 当一个插件技能被发现为合法且与既有技能名不冲突时，Projection_Engine 必须让该技能通过 museloop 既有的内置技能与用户自建技能所用的同一套技能发现机制变得可被发现，而不需要改动任何 provider 专属代码。
+2. 对 museloop 支持的每一个 provider（Claude Code、Codex、Kimi、Antigravity、Copilot、Kiro CLI、OpenCode），在该 provider 下启动的 agent 可触达的技能名集合必须包含每一个内置技能与每一个成功投影的合法插件技能，且不得包含任何既非内置、也非由配置的额外目录提供、也非成功投影的合法插件技能的技能。额外目录这一项依赖 provider，由标准 6 与 7 规定。
+3. 当一个插件被安装、更新或卸载时，Projection_Engine 必须把技能投影重建为「当前已安装集合」的纯函数，而不是增量地修补先前的投影状态。
+4. 如果当前环境不支持创建符号链接，则 Projection_Engine 必须退回到复制技能内容而不是链接它，并且必须报告这一回退。
+5. 终端启动路径不得执行任何超出它已为内置技能与用户自建技能所做扫描之外的额外文件系统扫描，这样技能投影不会引入新的启动期开销。
+6. 凡某 provider 通过 museloop 的技能发现扫描接收其技能目录（Claude Code、Codex、Kimi、Antigravity、Copilot），可触达集合还必须包含用户配置的额外目录技能。
+7. 凡某 provider 通过直接遍历技能存储路径来发现技能（Kiro CLI 经由其 `skill://` 资源 glob、OpenCode 经由其技能目录符号链接），用户配置的额外目录技能就不得被期望出现在可触达集合中，因为这类 provider 收到的是以技能存储为根的路径，而额外目录位于它之外。此限制必须作为已知限制记录在技能文档中，且不得被视为本功能引入的缺陷。
+
+**追溯：** design.md §「技能交付（关键接缝）」、§「性能考量」；验证属性 **P10**；验证 AC2（技能发现那一半）与 AC4（技能交付给 provider）。
+
+> **修订说明（W6 发现，维护者已批准）。** 标准 2 原本要求可触达集合对**每一个** provider *等于* `built-in ∪ extra-directory ∪ projected`。跨 provider 验证（W6）证明这在当前代码库上不可满足，而且从来就不可满足：`services/install_service.py` 给 Kiro CLI 的是一个以 `SKILLS_DIR` 为根的 `skill://` glob，给 OpenCode 的是一个指向存储的 `OPENCODE_CONFIG_DIR/skills` 符号链接，因此通过 `skills.extra_dirs` 注册的技能 —— 它们位于存储之外 —— 对两者都不可见。这个现象在**零插件安装**的情况下也能复现，确认它早于 agent 插件存在，不是投影回归。
 >
-> Criterion 2 has therefore been narrowed to the guarantee this feature is actually responsible for — built-in and projected plugin skills reach every provider, and nothing spurious appears — and the extra-directory term is split into the new provider-dependent Criteria 6 and 7. **Criteria 3–5 keep their original numbering and meaning**, so existing `13.3` / `13.4` / `13.5` references in `design.md` and the implementation remain correct; inserting the new criteria mid-list would have silently invalidated those cross-references.
+> 因此标准 2 被收窄为这个功能真正负责的保证 —— 内置技能与被投影的插件技能抵达每个 provider，且不出现多余项 —— 而额外目录这一项被拆成新的、依赖 provider 的标准 6 与 7。**标准 3–5 保留其原有编号与含义**，这样 `design.md` 与实现中已有的 `13.3` / `13.4` / `13.5` 引用仍然正确；在列表中间插入新标准会让那些交叉引用悄无声息地失效。
 >
-> Decision recorded: amend the requirement and document the limitation, rather than expand this feature's scope to modify provider paths the design deliberately froze. Asserted by `test_every_provider_reaches_the_full_union` in `test/agent_plugins/test_delivery_equivalence.py`, which excludes the extra-directory skill for exactly the two providers Criterion 7 names.
+> 已记录的决策：修订需求并记录该限制，而不是扩大本功能范围去改动设计刻意冻结的 provider 路径。由 `test/agent_plugins/test_delivery_equivalence.py` 中的 `test_every_provider_reaches_the_full_union` 断言，该测试恰好为标准 7 点名的那两个 provider 排除了额外目录技能。
 
 ---
 
-### Requirement 14: Projection Collision Resolution
+### 需求 14：投影冲突消解
 
-**User Story:** As an operator with multiple plugins and pre-existing skills, I want skill-name collisions resolved by a fixed, predictable rule, so that the outcome does not depend on install order or directory scan order.
+**用户故事：** 作为一名同时拥有多个插件与既有技能的运维者，我希望技能名冲突由一条固定、可预期的规则来解决，这样结果就不取决于安装顺序或目录扫描顺序。
 
-#### Acceptance Criteria
+#### 验收标准
 
-1. IF a plugin-provided skill name matches the name of a pre-existing built-in or user-added skill, THEN THE Projection_Engine SHALL skip projecting the plugin's skill, SHALL leave the pre-existing skill resolvable exactly as before, and SHALL report a `SKIPPED` finding naming the collision.
-2. IF two or more installed plugins provide a skill with the same name and no pre-existing built-in or user-added skill has that name, THEN THE Projection_Engine SHALL select the plugin whose manifest `name` is lexicographically smallest as the projected skill's source, and SHALL report a `SKIPPED` finding for every other claimant naming the winning plugin.
-3. WHEN the installed set is unchanged, repeated rebuilds of the skill projection SHALL select the same winning plugin for every colliding skill name.
-4. FOR ANY permutation of the order in which a fixed set of colliding plugins is installed, the resulting winning plugin for a given collision SHALL be identical across all permutations.
-5. THE collision-resolution rule SHALL NOT depend on plugin install timestamp, directory scan order, or any other value not derived from the plugin's persisted manifest `name`.
+1. 如果某个插件提供的技能名与既有的内置技能或用户自建技能同名，则 Projection_Engine 必须跳过投影该插件的技能、必须让既有技能照原样可解析，并且必须报告一条点明该冲突的 `SKIPPED` 发现项。
+2. 如果两个或更多已安装插件提供同名的技能，且既有的内置技能或用户自建技能都没有这个名字，则 Projection_Engine 必须选择 manifest `name` 按字典序最小的那个插件作为被投影技能的来源，并为其他每一个声明者报告一条点明获胜插件的 `SKIPPED` 发现项。
+3. 当已安装集合不变时，反复重建技能投影必须为每个冲突的技能名选出同一个获胜插件。
+4. 对固定的一组冲突插件安装顺序的任何排列，某个冲突最终选出的获胜插件必须在所有排列中保持一致。
+5. 冲突消解规则不得依赖插件安装时间戳、目录扫描顺序，或任何其他不是从插件持久化的 manifest `name` 推导出来的值。
 
-**Traceability:** design.md §"Skill Delivery" (collision rules), §"Failure Isolation and Reporting" table; validates Property **P8**; validates AC4 (invalid or colliding sibling skill isolation).
-
----
-
-### Requirement 15: Removal Safety During Live Sessions
-
-**User Story:** As an operator removing a plugin while a museloop session is running, I want to be warned if the removal could affect that session, so that I can make an informed choice rather than silently breaking a running agent.
-
-#### Acceptance Criteria
-
-1. WHEN a plugin removal is requested and at least one live session's profile references a skill projected by that plugin, THE CLI SHALL report which live sessions and which skill names are affected and SHALL require confirmation before proceeding.
-2. WHERE the confirmation-bypass option is supplied, THE CLI SHALL proceed with removal without requiring interactive confirmation.
-3. THE removal confirmation check described in Criterion 1 SHALL warn rather than refuse the removal outright, even when a live session is affected.
-4. WHEN the skill projection is rebuilt or swept for dangling links concurrently with a new terminal being created, THE sweep operation SHALL NOT raise an exception into terminal creation.
-5. IF a dangling projected skill link cannot be removed due to a filesystem permission error, THEN THE sweep operation SHALL log the failure at warning level and SHALL continue processing the remaining links without halting.
-
-**Traceability:** design.md §"Removal while a session is live"; validates the W5/W7 acceptance signals recorded in design.md's failure-isolation table.
+**追溯：** design.md §「技能交付」（冲突规则）、§「失败隔离与报告」表；验证属性 **P8**；验证 AC4（非法的或冲突的同级技能隔离）。
 
 ---
 
-### Requirement 16: CLI Management Surface for Agent Plugins
+### 需求 15：会话活跃期间的卸载安全
 
-**User Story:** As an operator, I want command-line capabilities to add, list, remove, and validate agent plugins, so that I can manage them without leaving the terminal.
+**用户故事：** 作为一名在 museloop 会话运行期间卸载插件的运维者，我希望在卸载可能影响该会话时收到警告，这样我能做出知情的选择，而不是悄悄弄坏一个正在运行的 agent。
 
-#### Acceptance Criteria
+#### 验收标准
 
-1. THE CLI SHALL provide a capability to install an agent plugin from a source, a capability to list installed agent plugins, a capability to remove an installed agent plugin, and a capability to validate a candidate plugin directory without installing it.
-2. WHERE the `--json` option is supplied to the list or validate capability, THE CLI SHALL emit a machine-readable report suitable for automated consumption.
-3. WHERE the `--json` option is not supplied, THE CLI SHALL emit a human-readable report.
-4. THE verb under which these capabilities are exposed SHALL be the verb maintainers approve under decision **M1** (design.md records `museloop plugin` as the recommended option and `museloop agent-plugin` as an alternative); this document does not itself select the verb.
-5. IF decision **M1** has not been resolved by maintainers, THEN museloop SHALL NOT ship this CLI surface to end users, consistent with AC6's requirement that the naming decision be recorded and applied before any public surface ships.
-6. WHEN a plugin removal would affect a live session as described in Requirement 15, THE CLI SHALL apply that same warning-and-confirmation behavior.
+1. 当请求卸载某个插件、且至少有一个活跃会话的 profile 引用了该插件投影出的技能时，CLI 必须报告哪些活跃会话、哪些技能名会受影响，并且必须在继续之前要求确认。
+2. 凡提供了跳过确认的选项，CLI 必须在不需要交互确认的情况下继续卸载。
+3. 标准 1 所述的卸载确认检查必须只警告而不直接拒绝卸载，即便有活跃会话受到影响。
+4. 当技能投影在新建终端的同时被重建或清扫悬空链接时，清扫操作不得把异常抛进终端创建流程。
+5. 如果某个悬空的投影技能链接因文件系统权限错误而无法移除，则清扫操作必须以警告级别记录该失败，并继续处理其余链接而不中止。
 
-**Traceability:** design.md §"CLI", §"CLI verb collision (M1 — blocking)"; validates AC5 (CLI list/remove) and AC6 (naming decision gates public surfaces); references M1 without resolving it.
-
----
-
-### Requirement 17: HTTP API and Web Panel for Agent Plugins
-
-**User Story:** As an operator using museloop's web UI, I want to view, install, and remove agent plugins visually, so that I do not need the CLI for routine plugin management.
-
-#### Acceptance Criteria
-
-1. THE API SHALL provide an endpoint to list installed plugins together with each plugin's findings and projected skill names, an endpoint to install a plugin from a source, an endpoint to validate a plugin without installing it, and an endpoint to uninstall a named plugin.
-2. THE Web_Panel SHALL render the installed set, each plugin's findings (including non-fatal ones), and the skills each plugin contributes.
-3. THE Web_Panel SHALL provide an affordance to install a plugin from a GitHub URL.
-4. WHEN a new tab is added to the web UI for the Web_Panel, THE web UI SHALL append that tab after all existing tabs so that existing tab positions and their keyboard shortcuts are unaffected.
-5. WHEN a plugin removal via the API would affect a live session as described in Requirement 15, THE API SHALL report the affected sessions and skill names in its response.
-
-**Traceability:** design.md §"HTTP API and web panel"; validates AC5 (CLI and Web UI list/remove, install from a GitHub URL).
+**追溯：** design.md §「会话活跃时卸载」；验证 design.md 失败隔离表中记录的 W5/W7 验收信号。
 
 ---
 
-### Requirement 18: MCP Configuration Mapping (Increment 2)
+### 需求 16：agent 插件的 CLI 管理界面
 
-**User Story:** As an operator on a client that supports MCP servers, I want a plugin's `mcp.json` translated correctly into museloop's internal MCP configuration, so that the declared server behaves exactly as the plugin author specified.
+**用户故事：** 作为一名运维者，我希望命令行能力能够添加、列出、移除和校验 agent 插件，这样我不必离开终端就能管理它们。
 
-#### Acceptance Criteria
+#### 验收标准
 
-1. [Increment 2] WHEN the MCP_Mapper processes an `mcp.json` entry, THE MCP_Mapper SHALL expand only the placeholders `${PLUGIN_ROOT}` and `${PLUGIN_DATA}`, only within `args` elements, `env` values, and `cwd` — never within `env` keys, `command`, `url`, or header names or values.
-2. [Increment 2] THE MCP_Mapper's placeholder expansion SHALL be single-pass: text introduced by a replacement SHALL NOT be rescanned for further placeholder expansion.
-3. [Increment 2] IF a value contains a `${...}` token that is not `${PLUGIN_ROOT}` or `${PLUGIN_DATA}`, THEN THE MCP_Mapper SHALL leave that token literal and unexpanded.
-4. [Increment 2] THE MCP_Mapper SHALL mark every mapped MCP entry as pre-expanded so that museloop's separate profile-level placeholder interpolation does not re-process it.
-5. [Increment 2] IF a plugin's `mcp.json` `env` block declares a key named `PLUGIN_ROOT` or `PLUGIN_DATA`, THEN THE MCP_Mapper SHALL invalidate that server entry and report a finding, rather than allowing the plugin-declared value to override museloop-supplied values.
-6. [Increment 2] IF an MCP server entry's resolved `command` or `cwd` fails path containment against the plugin root (or, for `cwd`, against `${PLUGIN_DATA}` when so rooted), THEN THE MCP_Mapper SHALL invalidate only that server entry, leaving sibling entries and the plugin's skills unaffected.
-7. [Increment 2] IF an MCP server entry declares a transport type unsupported by the target provider, THEN THE MCP_Mapper SHALL skip that entry with a report rather than substituting a different transport.
-8. [Increment 2] IF a value in an MCP server entry's `env` or `headers` block appears credential-shaped, THEN THE MCP_Mapper SHALL report a `WARNING`-severity finding and SHALL NOT block installation or reject the entry on that basis alone.
+1. CLI 必须提供从某个来源安装 agent 插件的能力、列出已安装 agent 插件的能力、移除已安装 agent 插件的能力，以及在不安装的前提下校验候选插件目录的能力。
+2. 凡给列出或校验能力提供 `--json` 选项，CLI 必须输出适合自动化消费的机器可读报告。
+3. 凡未提供 `--json` 选项，CLI 必须输出人类可读的报告。
+4. 这些能力所挂载的动词必须是维护者在决策 **M1** 下批准的那个动词（design.md 把 `museloop plugin` 记为推荐选项、`museloop agent-plugin` 记为备选）；本文档本身不选定动词。
+5. 如果决策 **M1** 尚未由维护者敲定，则 museloop 不得把这套 CLI 界面发布给终端用户，这与 AC6 要求「命名决策必须先被记录并落地，然后任何公开界面才能发布」一致。
+6. 当一次插件卸载会按需求 15 所述影响活跃会话时，CLI 必须套用同样的警告加确认行为。
 
-9. [Increment 2] WHEN an agent profile is installed for a provider, THE MCP_Mapper's output for every installed plugin SHALL be merged into that profile's MCP server configuration, so that a declared server is actually reachable by the provider rather than only reported.
-10. [Increment 2] WHERE a mapped server's name is already declared by the agent profile, THE system SHALL keep the profile's declaration and report the plugin's entry as skipped, and SHALL NOT rename, prefix, or merge the plugin's entry.
-11. [Increment 2] WHERE two installed plugins declare the same MCP server name, THE system SHALL deliver the entry from the lexicographically smallest plugin name and report the other as skipped.
-12. [Increment 2] WHEN a plugin is installed or removed, THE system SHALL re-materialize the MCP configuration of already-installed agents, so that a plugin's servers reach existing agents and do not outlive the plugin.
-
-**Traceability:** design.md §"MCP mapping — Increment 2 only" and §"10a. MCP delivery — the consumer this section presupposed"; validates Property **P9**; validates AC7 (credential-shape warning, Increment 2 portion) and the second half of AC1/AC2 as described in Requirement 11's increment-splitting note.
-
-> **Amendment note.** Criteria 1–8 specify the *mapper* and were implemented and tested, but nothing consumed the mapper's output: it reached the validation report and stopped, leaving `docs/agent-plugins.md` claiming servers were delivered when they were not, and leaving the pre-expanded marker of Criterion 4 unreachable in production. Criteria 9–12 were added to state the delivery obligation the mapper's design already presupposed — Criterion 4 is only meaningful if something puts a marked entry where museloop's interpolation pass will encounter it. Criteria 1–8 keep their numbering and meaning. Covered by `test/agent_plugins/test_mcp_delivery.py`, which drives `install_agent` and reads the emitted provider config rather than re-implementing the merge.
+**追溯：** design.md §「CLI」、§「CLI 动词冲突（M1 —— 阻断性）」；验证 AC5（CLI 列出/移除）与 AC6（命名决策门控公开界面）；引用 M1 但不解决它。
 
 ---
 
-### Requirement 19: Packaged MCP Server Selection and Version Pinning (Increment 2)
+### 需求 17：agent 插件的 HTTP API 与 Web 面板
 
-**User Story:** As an operator installing the Operator_Package, I want the packaged MCP server to be the one that actually works outside a museloop-managed session, at a version that matches what the plugin declares, so that tool calls do not fail on first use or drift from the declared plugin version.
+**用户故事：** 作为一名使用 museloop Web 界面的运维者，我希望以可视化方式查看、安装和移除 agent 插件，这样日常的插件管理我不需要用 CLI。
 
-#### Acceptance Criteria
+#### 验收标准
 
-1. [Increment 2] THE Operator_Package's `mcp.json` SHALL declare a server under the key `museloop-ops` whose invocation launches the `museloop-ops-mcp-server` console script, and SHALL NOT declare a server that launches the in-session `museloop-mcp-server` entry point.
-2. [Increment 2] THE `command` field of the `museloop-ops` server entry SHALL be the single token `uvx`, with all remaining invocation detail supplied via `args`.
-3. [Increment 2] THE `args` field of the `museloop-ops` server entry SHALL pin an exact, published version of the `museloop` package rather than resolving to the latest available release at invocation time.
-4. [Increment 2] THE pinned version in the `museloop-ops` server entry SHALL be produced by the same build step that synchronizes the `plugin.json` `version` field, such that the two values cannot diverge without a build failure.
-5. [Increment 2] WHEN the build process pins a version for the `museloop-ops` server entry, THE build process SHALL verify that the pinned version is already published before writing it, and SHALL fail if it is not.
-6. [Increment 2] THE `museloop-ops` server entry SHALL declare no `env` and no `headers` fields.
-7. [Increment 2] THE `$schema` value declared in `mcp.json` SHALL equal the `$schema` value declared in the same package's `plugin.json`.
+1. API 必须提供列出已安装插件（连同每个插件的发现项与被投影的技能名）的端点、从某个来源安装插件的端点、不安装即校验插件的端点，以及卸载指定插件的端点。
+2. Web_Panel 必须渲染已安装集合、每个插件的发现项（含非致命项），以及每个插件贡献的技能。
+3. Web_Panel 必须提供一个从 GitHub URL 安装插件的操作入口。
+4. 当为 Web_Panel 向 Web 界面新增一个标签页时，Web 界面必须把该标签页追加在所有既有标签页之后，这样既有的标签页位置及其键盘快捷键都不受影响。
+5. 当通过 API 进行的插件卸载会按需求 15 所述影响活跃会话时，API 必须在响应中报告受影响的会话与技能名。
 
-**Traceability:** design.md §"Why the *ops* server, not `museloop-mcp-server`", §"Version pinning"; validates AC2 (tools-callable half); corrects the earlier `museloop-mcp-server` packaging choice at the requirements level per instruction.
+**追溯：** design.md §「HTTP API 与 Web 面板」；验证 AC5（CLI 与 Web 界面的列出/移除、从 GitHub URL 安装）。
 
 ---
 
-### Requirement 20: museloop API Server Availability Behavior
+### 需求 18：MCP 配置映射（增量 2）
 
-**User Story:** As an operator whose museloop API server is not running, I want any Ops_MCP_Server tool call to fail with a clear, structured error rather than hanging or silently returning nothing, so that I know exactly what to do next.
+**用户故事：** 作为一名使用支持 MCP server 的客户端的运维者，我希望插件的 `mcp.json` 被正确翻译成 museloop 的内部 MCP 配置，这样声明出来的 server 的行为与插件作者所指定的完全一致。
 
-#### Acceptance Criteria
+#### 验收标准
 
-1. IF a tool call to the Ops_MCP_Server occurs while the museloop API server is unreachable, THEN THE Ops_MCP_Server SHALL return a structured tool-level error string naming the failed operation and the underlying cause.
-2. THE Ops_MCP_Server SHALL NOT hang indefinitely on a connection failure to the museloop API server.
-3. THE Ops_MCP_Server SHALL NOT return a silent empty result in place of an error when the museloop API server is unreachable.
-4. THE Ops_MCP_Server SHALL NOT attempt to self-start a museloop API server under any circumstance; starting the museloop API server remains an operator-initiated action.
+1. [增量 2] 当 MCP_Mapper 处理一个 `mcp.json` 条目时，MCP_Mapper 必须只展开 `${PLUGIN_ROOT}` 与 `${PLUGIN_DATA}` 这两个占位符，且只在 `args` 元素、`env` 取值与 `cwd` 内展开 —— 绝不在 `env` 的键、`command`、`url` 或 header 的名称与取值内展开。
+2. [增量 2] MCP_Mapper 的占位符展开必须是单遍的：替换引入的文本不得被再次扫描以做进一步的占位符展开。
+3. [增量 2] 如果某个值含有既不是 `${PLUGIN_ROOT}` 也不是 `${PLUGIN_DATA}` 的 `${...}` 记号，则 MCP_Mapper 必须把该记号原样留下、不做展开。
+4. [增量 2] MCP_Mapper 必须把每个已映射的 MCP 条目标记为「已预展开」，这样 museloop 单独在 profile 层面的占位符插值就不会重新处理它。
+5. [增量 2] 如果某个插件 `mcp.json` 的 `env` 块声明了名为 `PLUGIN_ROOT` 或 `PLUGIN_DATA` 的键，则 MCP_Mapper 必须让该 server 条目失效并报告一条发现项，而不允许插件声明的取值覆盖 museloop 提供的取值。
+6. [增量 2] 如果某个 MCP server 条目解析出的 `command` 或 `cwd` 未通过针对插件根目录的路径包含性检查（或对 `cwd` 而言，是针对 `${PLUGIN_DATA}`（若如此设根）），则 MCP_Mapper 必须只让该 server 条目失效，同级条目与该插件的技能不受影响。
+7. [增量 2] 如果某个 MCP server 条目声明了目标 provider 不支持的传输类型，则 MCP_Mapper 必须跳过该条目并给出报告，而不是替换成另一种传输。
+8. [增量 2] 如果某个 MCP server 条目的 `env` 或 `headers` 块中出现了形似凭据的取值，则 MCP_Mapper 必须报告一条 `WARNING` 级别的发现项，并且不得仅凭这一点就阻断安装或拒绝该条目。
+9. [增量 2] 当为某个 provider 安装 agent profile 时，每个已安装插件的 MCP_Mapper 输出必须被合并进该 profile 的 MCP server 配置，从而让声明出来的 server 真的能被 provider 触达，而不只是被报告一下。
+10. [增量 2] 凡某个已映射 server 的名称已被 agent profile 声明，系统必须保留 profile 的声明并把插件的该条目标记为跳过，且不得重命名、加前缀或合并插件的该条目。
+11. [增量 2] 凡两个已安装插件声明了同一个 MCP server 名称，系统必须交付插件名按字典序最小的那一个，并把另一个报告为跳过。
+12. [增量 2] 当一个插件被安装或卸载时，系统必须重新物化已安装 agent 的 MCP 配置，从而让插件的 server 抵达既有 agent，且不会比插件本身活得更久。
 
-**Traceability:** design.md §"Resolved: behavior when `museloop-server` is not running"; records the resolved open question as settled behavior per the given instruction, without re-opening it as a question.
+**追溯：** design.md §「MCP 映射 —— 仅增量 2」与 §「10a. MCP 交付 —— 本节预设的那个消费者」；验证属性 **P9**；验证 AC7（凭据形态警告，增量 2 那一部分）以及按需求 11 的增量拆分说明所述 AC1/AC2 的后一半。
 
----
-
-### Requirement 21: Naming and Namespace Decisions (M1–M4)
-
-**User Story:** As a maintainer reviewing this feature, I want the naming and namespace decisions this design leaves open to remain visibly open in the requirements, so that requirements.md does not become the place those decisions get settled by default.
-
-#### Acceptance Criteria
-
-1. THE requirements in this document that reference a CLI verb for agent-plugin management SHALL describe the underlying capability (add/list/remove/validate an agent plugin) and SHALL treat the exact verb text as unresolved pending decision **M1**, as described in Requirement 16.
-2. WHILE Increment 1 is the delivered scope, museloop SHALL implement no reverse-domain extension namespace under decision **M2**, and SHALL treat every namespace found in a manifest's `extensions` member as unimplemented per Requirement 6, Criterion 3 — regardless of whether **M2** has been decided.
-3. IF decision **M2** is later resolved, THEN museloop SHALL NOT read or document any `extensions` namespace data until that resolution is recorded.
-4. THE documentation covering event plugins and agent plugins SHALL consistently distinguish the two systems by name (never using an unqualified "plugin" outside a document whose title already scopes it), with the exact retitling and banner treatment of the existing event-plugin documentation page subject to decision **M3**.
-5. THE decision to rename the `museloop-plugin` authoring skill to `museloop-event-plugin`, and the retirement step required so an upgrade does not leave both the old and new skill directories installed simultaneously, SHALL remain gated on decision **M4**; no requirement in this document SHALL assume that rename has occurred.
-6. THE name of the Contributor_Package (`museloop-contributor`) SHALL be treated as provisional, contingent on decision **M4**, per Requirement 2, Criterion 8.
-7. WHERE `museloop-supervisor-protocols`, `museloop-worker-protocols`, `museloop-memory`, `museloop-learning`, or `museloop-workflow` are discussed as candidates for the Operator_Package, their inclusion or exclusion SHALL remain maintainer-tunable, and this document SHALL NOT assert a final answer beyond the current default recorded in Requirement 1, Criteria 3–4.
-
-**Traceability:** design.md §"Naming and Namespacing", §"Open Decisions Requiring Maintainer Sign-Off"; validates AC6 (decision recorded and applied before any public surface ships) while deliberately not resolving M1–M4 itself, per the given instruction.
+> **修订说明。** 标准 1–8 规定的是*映射器*，也已实现并测试，但没有任何东西消费映射器的输出：它一路走到校验报告就停下了，导致 `docs/agent-plugins.md` 声称 server 已被交付而实际没有，也让标准 4 的「已预展开」标记在生产中无从触达。标准 9–12 被补上，用以陈述映射器设计本就预设的那项交付义务 —— 只有当有东西把已标记的条目放到 museloop 的插值流程会碰到它的位置，标准 4 才有意义。标准 1–8 保留其编号与含义。由 `test/agent_plugins/test_mcp_delivery.py` 覆盖，该测试驱动 `install_agent` 并读取所发出的 provider 配置，而不是重新实现合并逻辑。
 
 ---
 
-### Requirement 22: Security and Trust Posture
+### 需求 19：打包的 MCP server 选择与版本固定（增量 2）
 
-**User Story:** As an operator, I want museloop to be explicit that installing an agent plugin runs untrusted content, and to enforce the containment and credential postures the specification allows without inventing new trust guarantees it cannot back, so that I understand exactly what protection I do and do not have.
+**用户故事：** 作为一名安装 Operator_Package 的运维者，我希望打包的 MCP server 是在 museloop 托管会话之外也真能用的那个，版本与插件声明的相匹配，这样工具调用不会一上手就失败、也不会与声明的插件版本漂移。
 
-#### Acceptance Criteria
+#### 验收标准
 
-1. THE CLI, API, and Web_Panel SHALL each present a clear statement, at or before the point of install, that installing an agent plugin is equivalent to running untrusted code and content from that plugin's source.
-2. museloop SHALL NOT implement a trust model, plugin signing, or provenance verification for agent plugins in this feature; where the specification defers these to a future revision, museloop SHALL inherit that deferral rather than implement its own mechanism.
-3. THE containment enforcement described in Requirement 7 SHALL apply uniformly to every plugin, regardless of its declared source or any future trust signal.
-4. THE Validator and the Installer SHALL perform no network request to fetch a validation schema at any point during validation, consistent with Requirement 4.
-5. IF a plugin's `mcp.json` `env` or `headers` values appear credential-shaped, THEN museloop SHALL warn as described in Requirement 18, Criterion 8, and SHALL NOT silently accept the value as a supported credential-injection mechanism, and SHALL NOT block installation solely on that basis.
-6. THE on-disk locations used to store installed plugins and their persistent data SHALL be created with permissions restricting access to the owning user, consistent with museloop's existing home-directory permission convention.
-7. THE default network posture for museloop's own API server and any packaged MCP server SHALL remain localhost-only; a user who reconfigures the server host or port to a non-loopback address SHALL be considered to have knowingly left that posture, not museloop to have silently changed it.
+1. [增量 2] Operator_Package 的 `mcp.json` 必须以键 `museloop-ops` 声明一个 server，其调用方式启动 `museloop-ops-mcp-server` 控制台脚本，并且不得声明一个启动会话内 `museloop-mcp-server` 入口点的 server。
+2. [增量 2] `museloop-ops` server 条目的 `command` 字段必须是单个记号 `uvx`，其余调用细节一律通过 `args` 提供。
+3. [增量 2] `museloop-ops` server 条目的 `args` 字段必须固定 `museloop` 包的某个确切已发布版本，而不是在调用时解析到最新可用发行版。
+4. [增量 2] `museloop-ops` server 条目中固定的版本必须由同步 `plugin.json` `version` 字段的同一个构建步骤产生，使得这两个值不可能在不导致构建失败的情况下分叉。
+5. [增量 2] 当构建过程为 `museloop-ops` server 条目固定版本时，构建过程必须在写入之前核实该固定版本确实已发布，若没有则必须失败。
+6. [增量 2] `museloop-ops` server 条目不得声明任何 `env` 与 `headers` 字段。
+7. [增量 2] `mcp.json` 中声明的 `$schema` 取值必须等于同一包 `plugin.json` 中声明的 `$schema` 取值。
 
-**Traceability:** design.md §"Security Considerations", §"Non-Goals" table; validates AC7 (no credentials in package data, localhost-only default posture) in full, combining both the Increment 1 and Increment 2 portions.
+**追溯：** design.md §「为什么用 *ops* server 而不是 `museloop-mcp-server`」、§「版本固定」；验证 AC2（工具可调用那一半）；按指示在需求层面更正此前选择 `museloop-mcp-server` 打包的做法。
 
 ---
 
-### Requirement 23: CI Conformance Gates and Canonical Fixture Validation
+### 需求 20：museloop API server 的可用性行为
 
-**User Story:** As a maintainer merging changes to this feature, I want CI to fail automatically whenever a schema drifts, a package drifts, or museloop's own packages fail conformance, so that regressions are caught before merge rather than discovered by an operator.
+**用户故事：** 作为一名 museloop API server 未在运行的运维者，我希望任何 Ops_MCP_Server 的工具调用都以一个清晰、结构化的错误失败，而不是挂住或悄悄返回空，这样我确切知道下一步该做什么。
 
-#### Acceptance Criteria
+#### 验收标准
 
-1. THE continuous integration workflow SHALL run, on every pull request, a step that fails if the vendored Agent Plugins schemas no longer match their recorded hashes, as described in Requirement 4, Criterion 3.
-2. THE continuous integration workflow SHALL run, on every pull request, a step that fails if either the Operator_Package or the Contributor_Package drifts from its declared skill allowlist or fails Validator loading with a `FATAL` finding, as described in Requirement 3.
-3. THE continuous integration workflow SHALL include a fixture-based conformance corpus containing at least one directory case per row of the failure-isolation behaviors described in Requirements 6, 9, 12, and 14, each asserting the exact expected finding and the specification clause it cites.
-4. THE conformance corpus SHALL include the upstream canonical example Agent Plugin as a known-good positive fixture.
-5. WHEN the canonical example Agent Plugin is installed via the CLI capability described in Requirement 16, THE Installer SHALL deliver its skill to at least one provider, and any intentionally invalid sibling skill within that fixture SHALL be skipped with a report rather than rejecting the whole fixture.
+1. 如果在 museloop API server 不可达时发生了对 Ops_MCP_Server 的工具调用，则 Ops_MCP_Server 必须返回一个结构化的工具级错误字符串，点明失败的操作与底层原因。
+2. Ops_MCP_Server 不得在连接 museloop API server 失败时无限期挂住。
+3. 在 museloop API server 不可达时，Ops_MCP_Server 不得用静默的空结果代替错误。
+4. 在任何情况下，Ops_MCP_Server 都不得尝试自行启动一个 museloop API server；启动 museloop API server 始终是运维人员发起的动作。
 
-**Traceability:** design.md §"Testing Strategy" (CI section, conformance corpus); validates AC1 (CI-on-every-PR requirement) and AC4 (canonical example plugin behavior) in full.
+**追溯：** design.md §「已解决：`museloop-server` 未运行时的行为」；按指示把已解决的开放问题记为已定行为，而不再把它重开为问题。
 
-## Traceability Matrix
+---
 
-The table below records, for inspection, which requirement(s) validate each correctness property and each #573 acceptance criterion. No property or acceptance criterion from `design.md` is omitted.
+### 需求 21：命名与命名空间决策（M1–M4）
 
-| Correctness Property | Validated by |
+**用户故事：** 作为一名评审这个功能的维护者，我希望本设计留下的命名与命名空间决策在需求中保持明显的未决状态，这样 requirements.md 就不会成为这些决策被默认敲定的地方。
+
+#### 验收标准
+
+1. 本文档中提到 agent 插件管理 CLI 动词的需求，必须描述底层能力（添加/列出/移除/校验一个 agent 插件），并必须把确切的动词文本视为在决策 **M1** 之前仍未解决，如需求 16 所述。
+2. 在增量 1 作为交付范围期间，museloop 不得在决策 **M2** 下实现任何反向域名扩展命名空间，并且必须按需求 6 标准 3 把 manifest `extensions` 成员中发现的每个命名空间都视为未实现 —— 无论 **M2** 是否已决策。
+3. 如果决策 **M2** 日后被解决，则 museloop 在该解决方案被记录之前不得读取或记录任何 `extensions` 命名空间数据。
+4. 覆盖事件插件与 agent 插件的文档必须始终按名称区分这两套系统（在标题未限定范围的文档之外，绝不使用不带限定的「插件」），而现有事件插件文档页面的确切改名与横幅处理方式取决于决策 **M3**。
+5. 把 `museloop-plugin` 编写技能改名为 `museloop-event-plugin`，以及为避免升级后新旧两个技能目录同时存在所需的退役步骤，必须继续以决策 **M4** 为门控；本文档中没有任何需求可以假定该改名已经发生。
+6. Contributor_Package 的名称（`museloop-contributor`）必须按需求 2 标准 8 视为暂定，取决于决策 **M4**。
+7. 凡把 `museloop-supervisor-protocols`、`museloop-worker-protocols`、`museloop-memory`、`museloop-learning` 或 `museloop-workflow` 作为 Operator_Package 候选来讨论，它们的纳入或排除必须继续可由维护者调整，且本文档不得断言超出需求 1 标准 3–4 中已记录的当前默认之外的最终结论。
+
+**追溯：** design.md §「命名与命名空间」、§「需要维护者签字的开放决策」；验证 AC6（命名决策在任何公开界面发布前必须先被记录并落地），同时按指示刻意不解决 M1–M4 本身。
+
+---
+
+### 需求 22：安全与信任姿态
+
+**用户故事：** 作为一名运维者，我希望 museloop 明确说明「安装一个 agent 插件等于运行不可信代码与内容」，并强制实施规格所允许的包含性与凭据姿态，而不发明它无法兑现的新信任保证，这样我确切知道自己有哪些保护、又有哪些没有。
+
+#### 验收标准
+
+1. CLI、API 与 Web_Panel 各自都必须在安装时或之前给出一条清晰的声明：安装一个 agent 插件等同于运行来自该插件来源的不可信代码与内容。
+2. museloop 在本功能中不得实现信任模型、插件签名或来源出处校验；规格把这些推迟到未来修订的地方，museloop 必须继承那种推迟，而不是实现自己的机制。
+3. 需求 7 所述的包含性强制必须一视同仁地适用于每一个插件，无论其声明的来源或任何未来的信任信号。
+4. Validator 与 Installer 在校验过程的任何时点都不得发起获取校验 schema 的网络请求，与需求 4 一致。
+5. 如果某个插件 `mcp.json` 的 `env` 或 `headers` 取值形似凭据，则 museloop 必须按需求 18 标准 8 发出警告，并且不得把这个取值默默当作受支持的凭据注入机制接受，也不得仅凭这一点就阻断安装。
+6. 用于存放已安装插件及其持久数据的磁盘位置，必须以限制只有属主用户可访问的权限创建，与 museloop 既有的主目录权限惯例一致。
+7. museloop 自身 API server 与任何打包的 MCP server 的默认网络姿态必须保持仅限 localhost；把 server 主机或端口改配到非回环地址的用户，应被视为知情地离开了这一姿态，而不是 museloop 悄悄改变了它。
+
+**追溯：** design.md §「安全考量」、§「非目标」表；完整验证 AC7（包数据中无凭据、默认仅限 localhost）。
+
+---
+
+### 需求 23：CI 合规闸门与规范固定数据校验
+
+**用户故事：** 作为一名合并这个功能变更的维护者，我希望只要 schema 漂移、包漂移，或 museloop 自有的包不合规，CI 就自动失败，这样回归在合并前就被抓住，而不是由运维人员去发现。
+
+#### 验收标准
+
+1. 持续集成工作流必须在每个 pull request 上运行一个步骤，若内嵌的 Agent Plugins schema 不再匹配其记录的哈希则失败，如需求 4 标准 3 所述。
+2. 持续集成工作流必须在每个 pull request 上运行一个步骤，若 Operator_Package 或 Contributor_Package 与其声明的技能白名单发生漂移，或因 `FATAL` 发现项而 Validator 加载失败则失败，如需求 3 所述。
+3. 持续集成工作流必须包含一个基于固定数据的合规语料库，其中对需求 6、9、12、14 所述的每一条失败隔离行为至少有一个目录用例，每个用例都断言确切的预期发现项以及它所引用的规格条款。
+4. 合规语料库必须把上游的规范示例 Agent Plugin 作为一个已知良好的正面固定数据纳入。
+5. 当通过需求 16 所述的 CLI 能力安装该规范示例 Agent Plugin 时，Installer 必须把它的技能交付给至少一个 provider，而该固定数据中任何有意做成非法的同级技能都必须被跳过并给出报告，而不是拒绝整个固定数据。
+
+**追溯：** design.md §「测试策略」（CI 一节、合规语料库）；完整验证 AC1（每个 PR 上都要跑 CI 的要求）与 AC4（规范示例插件的行为）。
+
+## 追溯矩阵
+
+下表为便于查阅，记录了每条正确性属性与每条 #573 验收标准分别由哪些需求验证。`design.md` 中没有任何属性或验收标准被遗漏。
+
+| 正确性属性 | 由谁验证 |
 |---|---|
-| P1 — Validation totality | Requirement 5 |
-| P2 — Fatality classification | Requirement 6 |
-| P3 — Containment | Requirement 7 |
-| P4 — Isolation | Requirement 9 |
-| P5 — Idempotence | Requirement 10 |
-| P6 — Skills-only conformance | Requirement 11 |
-| P7 — Sibling independence | Requirement 12 |
-| P8 — Projection non-shadowing / deterministic winner | Requirement 14 |
-| P9 — Expansion soundness (Increment 2) | Requirement 18 |
-| P10 — Cross-provider delivery equivalence | Requirement 13 |
-| P11 — Schema pin integrity and offline validation | Requirement 4 |
+| P1 —— 校验完备性 | 需求 5 |
+| P2 —— 致命性分类 | 需求 6 |
+| P3 —— 包含性 | 需求 7 |
+| P4 —— 隔离 | 需求 9 |
+| P5 —— 幂等性 | 需求 10 |
+| P6 —— 仅技能合规 | 需求 11 |
+| P7 —— 同级独立 | 需求 12 |
+| P8 —— 投影不遮蔽 / 确定性胜出者 | 需求 14 |
+| P9 —— 展开可靠性（增量 2） | 需求 18 |
+| P10 —— 跨 provider 交付等价性 | 需求 13 |
+| P11 —— Schema 固定完整性与离线校验 | 需求 4 |
 
-| #573 Acceptance Criterion | Validated by | Increment status |
+| #573 验收标准 | 由谁验证 | 增量状态 |
 |---|---|---|
-| AC1 — Schemas validate in CI on every PR | Requirements 3, 4, 23 | Spans both — `plugin.json` half closes in Increment 1 (Req. 4, 23); `mcp.json` half requires Increment 2 (Req. 18, 19) |
-| AC2 — Installs and works in ≥2 clients: skill discovered + tools callable | Requirements 1, 13 (skill half); 18, 19 (tools half) | Spans both — Increment 1 alone does NOT close this AC (see Requirement 11, Criterion 6) |
-| AC3 — Contributor plugin validates and installs the same way | Requirements 2, 3 | Increment 1 |
-| AC4 — `museloop plugin add` installs canonical example; failure isolation behaviors | Requirements 5, 6, 9, 12, 23 | Increment 1 |
-| AC5 — List/remove via CLI and Web UI; install from GitHub URL | Requirements 8, 16, 17 | Increment 1 |
-| AC6 — Naming decision recorded and applied before any public surface ships | Requirements 16, 21 | Increment 1; gates the CLI/API/web surfaces |
-| AC7 — Localhost-only, no credentials in package data, containment enforced | Requirements 7, 20, 22 | Increment 1 for containment/localhost/no-credentials-in-manifest; Increment 2 for the `env`/`headers` credential-shape warning (Requirement 18) |
+| AC1 —— schema 在每个 PR 的 CI 上完成校验 | 需求 3、4、23 | 跨两个增量 —— `plugin.json` 那一半在增量 1 关闭（需求 4、23）；`mcp.json` 那一半需要增量 2（需求 18、19） |
+| AC2 —— 在 ≥2 个客户端中安装并可用：技能被发现 + 工具可调用 | 需求 1、13（技能那一半）；18、19（工具那一半） | 跨两个增量 —— 仅靠增量 1 **不能**关闭这条 AC（见需求 11 标准 6） |
+| AC3 —— 贡献者插件以同样方式校验与安装 | 需求 2、3 | 增量 1 |
+| AC4 —— `museloop plugin add` 安装规范示例；失败隔离行为 | 需求 5、6、9、12、23 | 增量 1 |
+| AC5 —— 通过 CLI 与 Web 界面列出/移除；从 GitHub URL 安装 | 需求 8、16、17 | 增量 1 |
+| AC6 —— 命名决策在任何公开界面发布前被记录并落地 | 需求 16、21 | 增量 1；门控 CLI/API/Web 界面 |
+| AC7 —— 仅限 localhost、包数据中无凭据、强制包含性 | 需求 7、20、22 | 包含性/仅限 localhost/manifest 中无凭据属增量 1；`env`/`headers` 凭据形态警告属增量 2（需求 18） |
 
-| Maintainer Decision | Referenced by (not resolved by) |
+| 维护者决策 | 被引用方（并非由其解决） |
 |---|---|
-| M1 — CLI verb | Requirement 16 |
-| M2 — Extension namespace | Requirement 21 |
-| M3 — Docs vocabulary | Requirement 21 |
-| M4 — Skill rename + retirement, contributor package name | Requirements 2, 21 |
+| M1 —— CLI 动词 | 需求 16 |
+| M2 —— 扩展命名空间 | 需求 21 |
+| M3 —— 文档词汇 | 需求 21 |
+| M4 —— 技能改名与退役、贡献者包名 | 需求 2、21 |

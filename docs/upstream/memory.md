@@ -1,6 +1,6 @@
-> 本文为上游归档快照，仅供追溯参考；当前实现以 docs/规格-v1.md 与 docs/功能规格-P0.md 为准。
-
 # 记忆系统
+
+> 本文为上游归档快照，仅供追溯参考；当前实现以 docs/规格-v1.md 与 docs/功能规格-P0.md 为准。
 
 museloop 的记忆系统为 agent 提供持久化、跨会话的存储能力。agent 在会话期间存储事实、决策与偏好；当 agent 开始下一个会话时，museloop 会把相关记忆作为上下文重新注入。
 
@@ -605,3 +605,135 @@ museloop 不检视、创建、重写或清理 provider 记忆文件。
 当 agent 想持久化一个事实时，会通过 MCP 显式调用 `memory_store`；agent
 配置文件中包含关于何时存储的指引（见下文）。由 hook 与事件插件驱动的注入
 界面会把已存储的记忆自动重新呈现到后续会话中。
+
+## 存储布局
+
+```
+~/.aws/museloop/memory/
+├── global/
+│   └── wiki/
+│       ├── index.md              # index of all global/session/agent memories
+│       ├── global/
+│       │   └── {key}.md
+│       ├── session/
+│       │   └── {session_name}/
+│       │       └── {key}.md
+│       └── agent/
+│           └── {agent_profile}/
+│               └── {key}.md
+├── {project_id}/                 # e.g. 14ae6bda7bac (sha256(realpath(cwd))[:12])
+│   └── wiki/
+│       ├── index.md              # index of this project's memories
+│       └── project/
+│           └── {key}.md
+└── federated/                    # machine-wide shared tier
+    └── wiki/
+        └── federated/
+            └── {key}.md
+```
+
+注意 `session` 与 `agent` 如何位于 `global/` 容器*之内*（按
+`scope_id` 嵌套），而 `project` 与 `federated` 各自拥有独立的顶级容器。
+
+每个 wiki 文件都是带 YAML 风格注释头和带时间戳条目的 markdown 文档：
+
+```markdown
+# testing-framework
+<!-- id: abc123 | scope: project | type: feedback | tags: testing,pytest -->
+
+## 2026-04-16T10:30:00Z
+Always use pytest for testing in this project. Do not use unittest.
+```
+
+### 各作用域在磁盘上的样子
+
+**同一个 key**（`review-notes`）存储在不同作用域时会落到不同的文件——
+作用域是唯一能移动它的东西。头部的 `type:` 只是你作为 `memory_type`
+传入的标签。
+
+```markdown
+# global  →  memory/global/wiki/global/review-notes.md
+# review-notes
+<!-- id: g1 | scope: global | type: user | tags: style -->
+
+## 2026-07-01T09:00:00Z
+Prefer concise reviews; lead with the highest-severity finding.
+```
+
+```markdown
+# project →  memory/14ae6bda7bac/wiki/project/review-notes.md
+# review-notes
+<!-- id: p1 | scope: project | type: project | tags: style -->
+
+## 2026-07-01T09:00:00Z
+In this repo, flag any bare `except:` — it violates the project rules.
+```
+
+```markdown
+# session →  memory/global/wiki/session/refactor-auth/review-notes.md
+# review-notes
+<!-- id: s1 | scope: session | type: project | tags: style -->
+
+## 2026-07-01T09:00:00Z
+For this session only: skip nits, focus on the auth boundary.
+```
+
+```markdown
+# agent   →  memory/global/wiki/agent/reviewer/review-notes.md
+# review-notes
+<!-- id: a1 | scope: agent | type: project | tags: style -->
+
+## 2026-07-01T09:00:00Z
+As the reviewer role: always check error handling before naming.
+```
+
+```markdown
+# federated → memory/federated/wiki/federated/review-notes.md
+# review-notes
+<!-- id: f1 | scope: federated | type: reference | tags: style -->
+
+## 2026-07-01T09:00:00Z
+House review guide for this host: link at http://pkgs.corp.local/review.
+```
+
+## 保留
+
+保留策略以**作用域**为键，并针对记忆类型有一个覆盖：
+
+| 作用域 | 保留期限 |
+|---|---|
+| `global` | 永不过期 |
+| `project` | 自上次更新起 90 天 |
+| `session` | 14 天 |
+| `agent` | 永不过期 |
+| `federated` | 永不过期 |
+
+`memory_type` 为 `user` 或 `feedback` 的记忆属于操作员策展的知识，无论作用域如何都永不过期。
+
+当 `museloop-server` 启动时，清理会在后台自动运行。
+
+## 向 Agent 配置文件添加记忆指令
+
+向 agent 的系统提示中添加一个 `## Memory` 段：
+
+```markdown
+## Memory
+
+When you discover something worth remembering — user preferences, project conventions,
+important decisions, recurring corrections — store it immediately using the `memory_store`
+museloop tool. Keep each memory to 1–2 sentences. Store decisions and conclusions, not conversation.
+Use `memory_recall` to check if you already know something before asking the user.
+
+Note: `memory_store` and `memory_recall` are museloop's cross-provider memory tools, distinct from
+any provider-native memory system.
+```
+
+## 自学习（建立在记忆之上）
+
+选择加入的自学习循环使用 agent 作用域记忆作为其教训存储：
+agent 报告任务结果，一个 retrospector agent 将其提炼为带
+`Applies when:` 触发子句的 agent 作用域 `feedback` 记忆，
+经召回强化的教训可以被提升进 agent 配置文件。本页上的每一项
+记忆能力——注入、召回/`access_count`、lint、
+保留、审计日志——都原样适用于这些教训。见
+[自学习](self-learning.md)。

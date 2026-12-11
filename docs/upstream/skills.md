@@ -1,34 +1,36 @@
-# Skills
+# 技能（Skills）
 
-## Overview
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-Skills are reusable blocks of instructional content — domain knowledge, conventions, procedures, guidelines — that can be shared across agent profiles. Instead of duplicating the same instructions in every agent profile that needs them, you define the knowledge once as a skill and reference it from any profile.
+## 概述
 
-Skills are loaded lazily: only the skill name and description are injected into the agent's prompt at launch. The full content is retrieved on demand when the agent decides it needs it, preserving context window budget.
+技能（skill）是一段可复用的说明性内容——领域知识、约定、流程、规范——可以在多个 agent 配置之间共享。你不必在每个需要这些说明的 agent 配置里重复同一套指令，而是把知识定义为一个技能一次，再从任意配置引用它。
 
-The global skill store lives at `~/.aws/museloop/skills/`. There is no distinction between built-in and user-created skills — you can edit, replace, or remove any skill, including the defaults. In addition to the global store, museloop can discover skills from extra directories you register (for example a project's own skills folder) — see [Extra Skill Directories](#extra-skill-directories) below.
+技能是惰性加载的：启动时只把技能名与描述注入 agent 的提示词。完整内容在 agent 判断自己需要时再按需取回，从而保住上下文窗口预算。
 
-## When to Use Skills
+全局技能库位于 `~/.aws/museloop/skills/`。内置技能与用户创建的技能之间没有区别——你可以编辑、替换或删除任意技能，包括那些默认技能。除全局技能库之外，museloop 还能从你注册的额外目录中发现技能（例如某个项目自带的技能目录）——见下文的[附加技能目录](#附加技能目录)。
 
-Use skills when:
+## 何时使用技能
 
-- **Multiple agents need the same knowledge.** Testing conventions, coding standards, deployment procedures, or communication protocols that apply across agent profiles.
-- **You want to keep agent profiles focused.** Profiles should define *who* the agent is (role, tools, MCP servers). Skills define *what* the agent knows how to do.
-- **You want to save context window budget.** An agent working on a simple file rename doesn't need a 2,000-word database migration guide loaded upfront. With skills, the agent loads the full content only when it's relevant.
-- **You need organization-specific knowledge.** Custom skills for your team's internal tooling, review processes, or domain-specific workflows.
+在以下情形使用技能：
 
-## Skill File Structure
+- **多个 agent 需要同一份知识。** 跨 agent 配置通用的测试约定、编码标准、部署流程或通信协议。
+- **你想让 agent 配置保持聚焦。** 配置应当定义 agent *是谁*（角色、工具、MCP server）；技能定义 agent *会做什么*。
+- **你想节省上下文窗口预算。** 一个只做简单文件重命名的 agent，不需要在启动时就载入一份两千字的数据库迁移指南。有了技能，agent 只在相关时才加载完整内容。
+- **你需要组织内部的知识。** 为团队内部工具、评审流程或领域特定工作流准备的定制技能。
 
-A skill is a folder containing a `SKILL.md` file. The folder name must match the `name` field in the YAML frontmatter.
+## 技能文件结构
+
+技能是一个包含 `SKILL.md` 文件的目录。目录名必须与 YAML frontmatter 中的 `name` 字段一致。
 
 ```
 python-testing/
 └── SKILL.md
 ```
 
-A skill may also carry a `references/` folder of Markdown pages that `SKILL.md` links to, for detail the agent reads only when it needs it. `museloop-provider`, `museloop-event-plugin` and `museloop-contributing` are built-in skills that do this. `museloop skills add` copies the whole folder, so these pages install with the skill.
+技能还可以带一个 `references/` 目录，放置 `SKILL.md` 链接到的 Markdown 页面，供 agent 在需要时阅读细节。`museloop-provider`、`museloop-event-plugin` 与 `museloop-contributing` 就是这样做的内置技能。`museloop skills add` 会复制整个目录，因此这些页面会随技能一起安装。
 
-`SKILL.md` has two required frontmatter fields — `name` and `description` — followed by the skill content in Markdown:
+`SKILL.md` 有两个必填的 frontmatter 字段——`name` 与 `description`——之后是 Markdown 形式的技能正文：
 
 ```markdown
 ---
@@ -42,13 +44,13 @@ Use pytest for all test files. Place tests in a `test/` directory mirroring
 the `src/` structure...
 ```
 
-The `description` is what the agent sees at launch to decide whether to load the skill. Write it to be informative enough for the agent to make that judgment.
+`description` 是 agent 在启动时看到、并据此判断是否加载该技能的内容。把它写得足够有信息量，让 agent 能做出这个判断。
 
-## CLI Commands
+## CLI 命令
 
 ### `museloop skills list`
 
-Lists all installed skills with their name and description.
+列出所有已安装技能及其名称与描述。
 
 ```
 $ museloop skills list
@@ -59,175 +61,120 @@ museloop-worker-protocols        Worker-side callback and completion rules for a
 
 ### `museloop skills add <folder-path> [--force]`
 
-Installs a skill from a local folder into the skill store.
+从本地目录把一个技能安装进技能库。
 
 ```bash
-# Install a new skill
+# 安装一个新技能
 museloop skills add ./python-testing
 
-# Overwrite an existing skill
+# 覆盖已存在的技能
 museloop skills add ./python-testing --force
 ```
 
-Validation checks (in order):
-1. Path is a directory
-2. Directory contains a `SKILL.md` file
-3. Frontmatter has non-empty `name` and `description`
-4. Folder name matches the frontmatter `name`
-5. No path traversal characters in the name (`/`, `\`, `..`)
-6. Skill does not already exist (unless `--force` is passed)
+校验按顺序检查：
+1. 路径是目录
+2. 目录里有 `SKILL.md` 文件
+3. frontmatter 中 `name` 与 `description` 均非空
+4. 目录名与 frontmatter 的 `name` 一致
+5. 名称中没有路径穿越字符（`/`、`\`、`..`）
+6. 技能尚不存在（除非传了 `--force`）
 
-After installation, all providers pick up the new skill automatically — Copilot CLI agent files are refreshed immediately, and other providers pick up changes on the next terminal creation.
+安装完成后，所有 provider 都会自动感知新技能——Copilot CLI 的 agent 文件会立即刷新，其他 provider 则在下一次创建终端时感知变更。
 
 ### `museloop skills remove <name>`
 
-Removes an installed skill from the skill store.
+从技能库中删除一个已安装技能。
 
 ```bash
 museloop skills remove python-testing
 ```
 
-After removal, all providers pick up the change automatically — Copilot CLI agent files are refreshed immediately, and other providers pick up changes on the next terminal creation.
+删除后，所有 provider 都会自动感知变更——Copilot CLI 的 agent 文件会立即刷新，其他 provider 则在下一次创建终端时感知变更。
 
-### Builtin skill seeding
+### 内置技能播种
 
-Builtin skills are auto-seeded when `museloop-server` starts — no manual step required. If a skill with the same name already exists, it is skipped — preserving any edits you've made. After a museloop upgrade, restarting the server will seed any new builtin skills without overwriting your changes. You can also run `museloop init` to seed them manually.
+内置技能在 `museloop-server` 启动时自动播种——不需要手动操作。如果同名技能已经存在，就会跳过它——你做过的修改得以保留。museloop 升级后，重启服务器会把任何新增的内置技能播种进来，且不会覆盖你的改动。你也可以运行 `museloop init` 手动播种。
 
-**Renamed built-in skills.** The event-plugin authoring skill `museloop-plugin` is now `museloop-event-plugin`. On upgrade, `museloop init` (and a `museloop-server` start) removes the old `museloop-plugin` folder when nobody edited it: when it matches the current skill, or matches a copy that a release shipped, apart from its frontmatter `name:` line. Every install that v2.3.0 to v2.5.5 seeded holds such a copy, so the old folder goes away on upgrade. A folder that matches neither may hold local edits, so it is kept with a warning, and both folders then appear in the catalog until you remove the old one (`museloop skills remove museloop-plugin`). An agent profile that lists the skill by exact name (`skills: ["museloop-plugin"]`) must change to `museloop-event-plugin`; a glob such as `museloop-*` still matches.
+**内置技能改名。** 事件插件编写技能 `museloop-plugin` 现已更名为 `museloop-event-plugin`。升级时，若无人编辑过旧目录，`museloop init`（以及 `museloop-server` 启动）会删除旧的 `museloop-plugin` 目录：当它与当前技能一致时，或与某个发布版本附带的副本一致时（frontmatter 的 `name:` 行除外）。从 v2.3.0 到 v2.5.5 之间的每次安装都播种过这样一个副本，因此升级后旧目录会消失。若目录两者都不匹配，可能含有本地改动，于是会保留并给出警告，此后两个目录都会出现在目录列表里，直到你删掉旧的（`museloop skills remove museloop-plugin`）。以精确名称列出该技能的 agent 配置（`skills: ["museloop-plugin"]`）必须改为 `museloop-event-plugin`；像 `museloop-*` 这样的通配仍然匹配。
 
-**Refreshing a built-in skill you did not edit.** Seeding never overwrites an installed skill, so an installed copy keeps the text of the release that first seeded it. After the rename above, that text can still point agents at `museloop-plugin`. This affects `museloop-contributing` on any install that v2.3.0 to v2.5.5 seeded, and `museloop-agent-plugin-creator` and `museloop-agent-plugin-audit` on an install that v2.5.5 seeded. To take the current text of a skill you have not edited, remove it and seed it again:
+**刷新一个你没编辑过的内置技能。** 播种永不覆盖已安装的技能，因此已安装的副本会保留首次播种它的那一版文本。在上面那次改名之后，这段文本仍可能把 agent 指向 `museloop-plugin`。这会影响从 v2.3.0 到 v2.5.5 之间播种过的安装中的 `museloop-contributing`，以及从 v2.5.5 播种过的安装中的 `museloop-agent-plugin-creator` 与 `museloop-agent-plugin-audit`。要拿到某个你没编辑过的技能的当前文本，删掉它再重新播种：
 
 ```bash
 museloop skills remove museloop-contributing
 museloop init
 ```
 
-`museloop init` seeds only missing skills, so it restores the removed one with the current text and leaves every other skill as it is. Do not do this for a skill you edited: removing it deletes your edits.
+`museloop init` 只播种缺失的技能，因此它会用当前文本把删掉的那个恢复回来，其余技能原样不动。不要对你编辑过的技能这么做：删除它会连同你的编辑一起删掉。
 
-museloop ships with built-in skills including:
+museloop 自带的内置技能包括：
 
-| Skill | Description |
-|-------|-------------|
-| `museloop-agent-routing` | Finds the best installed profile for specialist work before delegation |
-| `museloop-supervisor-protocols` | Multi-agent orchestration patterns for supervisors: `assign`, `handoff`, idle-based message delivery |
-| `museloop-worker-protocols` | Worker-side callback and completion rules for assigned and handed-off tasks |
-| `museloop-agent-plugin-creator` | Authors a new Agent Plugins 1.0.0 package from an empty directory: the `plugin.json` manifest, `skills/`, and an optional `mcp.json` |
-| `museloop-agent-plugin-audit` | Audits an existing Agent Plugins 1.0.0 package against the vendored schemas and the Agent Skills limits that `museloop plugin validate` only warns about, using a bundled validator that needs no museloop install |
+| 技能 | 说明 |
+|---|---|
+| `museloop-agent-routing` | 在委派之前，为专业性工作找出最佳已安装配置 |
+| `museloop-supervisor-protocols` | 面向主管的多 agent 编排模式：`assign`、`handoff`、基于空闲的消息投递 |
+| `museloop-worker-protocols` | 面向 worker 的回调与完成规则，覆盖被分配与被交接的任务 |
+| `museloop-agent-plugin-creator` | 从空目录编写一个新的 Agent Plugins 1.0.0 包：`plugin.json` 清单、`skills/`，以及可选的 `mcp.json` |
+| `museloop-agent-plugin-audit` | 依据内置 schema 与 Agent Skills 限制审计既有的 Agent Plugins 1.0.0 包——这些限制 `museloop plugin validate` 只会告警；审计使用随包附带的校验器，无需安装 museloop |
 
-## Extra Skill Directories
+## 附加技能目录
 
-Beyond the global store, museloop can discover skills from extra directories you register via the `extra_skill_dirs` setting. This mirrors `extra_agent_dirs` for agent profiles.
+除全局技能库之外，museloop 还能从通过 `extra_skill_dirs` 设置注册的额外目录中发现技能。这与 agent 配置的 `extra_agent_dirs` 机制一致。
 
-Unlike `museloop skills add`, which **copies** a skill folder into the global store, an extra directory is **scanned in place** — nothing is copied. This lets you keep a project's skills in the project repo (e.g. `<repo>/.museloop/skills`) and register that directory, so the skills stay canonical in their source location: edits are picked up on the next terminal creation, there is no second copy to keep in sync, and the skills are version-controlled alongside the project rather than re-added after every change.
+与 `museloop skills add` 会把技能目录**复制**进全局技能库不同，额外目录是**原地扫描**的——什么都不会被复制。这让你可以把项目的技能留在项目仓库里（例如 `<repo>/.museloop/skills`）并注册该目录，于是技能始终以其源位置为准：编辑会在下一次创建终端时被感知，不存在第二份需要同步的副本，技能也随项目一起纳入版本控制，而不必在每次改动后重新添加。
 
-Each registered directory is scanned one level deep — every immediate subfolder that contains a `SKILL.md` is treated as a skill, and subfolders without one are ignored. A registered path may therefore be a broad project root; only its skill subfolders are picked up.
+每个注册的目录只扫描一层——每个含 `SKILL.md` 的直接子目录都被视为一个技能，没有 `SKILL.md` 的子目录被忽略。因此注册的路径可以是一个宽泛的项目根目录；只有其中的技能子目录会被取用。
 
-**Resolution order.** Directories are searched global store first, then `extra_skill_dirs` in the configured order. The first *valid* match for a given name wins, so a skill in the global store is never shadowed by a same-named skill in a later extra directory, and an invalid (unloadable) folder does not shadow a later valid one of the same name — `museloop skills list` and `load_skill` resolve a name to the same skill.
+**解析顺序。** 先搜索全局技能库，然后按配置的顺序搜索 `extra_skill_dirs`。某个名称的第一个*有效*匹配者胜出，因此全局技能库中的技能不会被后面某个额外目录中的同名技能遮蔽，而一个无效（无法加载）的目录也不会遮蔽后面同名的有效目录——`museloop skills list` 与 `load_skill` 会把一个名称解析到同一个技能。
 
-**Configuration.** Extra skill directories are stored under `skills.extra_dirs` in `~/.aws/museloop/settings.json` and managed through the `/settings/skill-dirs` API. See [configuration.md](./configuration.md#skills-skills) for the request/response format.
+**配置。** 附加技能目录存放在 `~/.aws/museloop/settings.json` 的 `skills.extra_dirs` 下，通过 `/settings/skill-dirs` API 管理。请求/响应格式见 [configuration.md](./configuration.md#技能skills)。
 
-## Agent-Plugin-Provided Skills
+## Agent 插件提供的技能
 
-A third source of skills, alongside the global store and extra directories, is
-an installed **agent plugin** — a portable package conforming to the open
-[Agent Plugins 1.0.0](https://agent-plugins.org/specification) specification.
-See [agent-plugins.md](./agent-plugins.md) for installing and managing them.
-(Not to be confused with museloop's [event plugins](./plugins.md), which react to
-server-side events and provide no skills.)
+除全局技能库与额外目录外，技能的第三个来源是已安装的 **agent 插件**——一个符合公开 [Agent Plugins 1.0.0](https://agent-plugins.org/specification) 规范的可移植包。安装与管理见 [agent-plugins.md](./agent-plugins.md)。（不要与 museloop 的[事件插件](./plugins.md)混淆，后者响应服务端事件，不提供任何技能。）
 
 ```bash
 museloop plugin add https://github.com/owner/repo
 ```
 
-**Agent-plugin skills are projected into the global store**, not scanned from a
-fourth location. Each valid skill in an installed agent plugin is materialized as
-a managed symlink inside `SKILLS_DIR`:
+**Agent 插件的技能是投影进全局技能库的**，而不是从第四个位置扫描的。已安装 agent 插件中的每个有效技能，都会在 `SKILLS_DIR` 内物化成一个受管的符号链接：
 
 ```text
 ~/.aws/museloop/skills/<skill-name>
     -> ~/.aws/museloop/agent-plugins/<plugin>/skills/<skill-name>
 ```
 
-That is deliberate rather than incidental. Registering agent-plugin roots as
-extra directories would cover the catalog-based providers and **miss Kiro CLI
-and OpenCode entirely**: Kiro receives only [`skill://` globs rooted at
-`SKILLS_DIR`](#kiro-cli) and OpenCode reads through one symlink to `SKILLS_DIR`,
-so a skill stored anywhere else is invisible to both — including museloop's own
-default provider. Projecting into the store means every mechanism described in
-[How Skills Work by Provider](#how-skills-work-by-provider) picks agent-plugin
-skills up with no per-provider change, and the launch path gains no new
-filesystem scan.
+这是刻意为之，而非巧合。若把 agent 插件的根目录注册为额外目录，那么它能覆盖基于目录列表的 provider，却会**完全漏掉 Kiro CLI 与 OpenCode**：Kiro 只收到以 `SKILLS_DIR` 为根的 [`skill://` 通配](#kiro-cli)，OpenCode 则通过一个指向 `SKILLS_DIR` 的符号链接读取——因此存放在别处的技能对两者都不可见，包括 museloop 自己的默认 provider。投影进技能库意味着[按 Provider 区分技能的工作方式](#各-provider-的技能工作方式)中描述的每种机制都能自动拾取 agent 插件技能，无需为每个 provider 单独改动，启动路径也不必新增文件系统扫描。
 
-**The link is named with the unprefixed skill name.** A skill folder's name must
-equal its frontmatter `name`, so no namespacing prefix is possible without
-rewriting the agent plugin's bytes — which museloop never does. Use
-`museloop plugin list` to see which agent plugin contributed a given skill.
+**链接以不带前缀的技能名命名。** 技能目录名必须等于其 frontmatter 的 `name`，因此不重写 agent 插件的字节就不可能加命名空间前缀——而 museloop 从不重写这些字节。用 `museloop plugin list` 查看某个技能由哪个 agent 插件提供。
 
-**Collisions are resolved by a fixed rule, never silently:**
+**冲突按固定规则解决，绝不静默处理：**
 
-1. **A built-in or user-added skill always wins.** If a name is already taken by
-   a seeded skill, a `museloop skills add` install, or an `extra_skill_dirs` skill,
-   the agent plugin's skill is not projected and a `SKIPPED` finding names the
-   collision. The pre-existing skill keeps resolving exactly as before.
-2. **Between two agent plugins, the lexicographically smallest manifest name
-   wins**, and every loser gets a finding naming the winner. The rule reads only
-   the persisted manifest name — never install order, timestamps, or directory
-   scan order — so the outcome depends on *which* agent plugins are installed,
-   not *how* they got there. Installing a lexicographically earlier agent plugin
-   can therefore reassign an existing projection; when that happens museloop emits an
-   additional warning naming both the previous and the new provider.
+1. **内置技能或用户添加的技能永远优先。** 如果某个名称已被播种的技能、`museloop skills add` 安装的技能，或某个 `extra_skill_dirs` 技能占用，那么该 agent 插件的技能不会被投影，并有一条 `SKIPPED` 结果指明这次冲突。原本的技能照旧解析。
+2. **在两个 agent 插件之间，字典序最小的清单名胜出**，其余每个都会收到一条指明胜出者的结果。该规则只读取持久化的清单名——绝不依据安装顺序、时间戳或目录扫描顺序——因此结果取决于*安装了哪些* agent 插件，而不是*它们如何*被安装。于是安装一个字典序更靠前的 agent 插件可能重新分配一个已有的投影；此时 museloop 会额外发出一条警告，指明原先的提供方与新的提供方。
 
-**Projection is derived state.** It is rebuilt from scratch on every install,
-update, and removal, and swept for dangling links on `museloop plugin list`. A
-projected link whose target has gone is simply not enumerated — the same
-`is_dir()` / `SKILL.md is_file()` gates that skip any invalid skill folder — so
-it can never break a terminal launch.
+**投影是派生状态。** 每次安装、更新与删除都会从头重建投影，并在 `museloop plugin list` 时清扫悬空链接。目标已消失的投影链接不会被枚举出来——这与跳过任何无效技能目录所用的 `is_dir()` / `SKILL.md is_file()` 判据完全相同——因此它永远不会让终端启动失败。
 
-On a system where symlink creation is unavailable (Windows without Developer
-Mode or elevation), museloop falls back to copying the skill content and reports the
-fallback. Set `"skills": {"projection_mode": "copy"}` in `settings.json` to make
-that explicit.
+在无法创建符号链接的系统上（未开启开发者模式或未提权的 Windows），museloop 会退回到复制技能内容并报告这次退化。在 `settings.json` 中设置 `"skills": {"projection_mode": "copy"}` 可以显式指定这一点。
 
-**A copied projection proves it is museloop's before museloop touches it again.** A symlink
-into the agent-plugin store is self-evidently museloop's; a copied directory is not, so each
-one carries a `.museloop-projection.json` holding a digest of the bytes museloop wrote. museloop
-replaces or removes a copied directory only when that digest still verifies —
-which has three consequences worth knowing:
+**一份复制出来的投影，在 museloop 再次触碰它之前就证明自己属于 museloop。** 指向 agent 插件技能库的符号链接显然就是 museloop 的；复制出来的目录则不是，因此每一份都带有一个 `.museloop-projection.json`，记录 museloop 所写字节的摘要。museloop 只在该摘要仍然校验通过时才替换或删除一个复制出来的目录——由此产生三条值得知晓的后果：
 
-- **A copy you edited in place is yours.** It is left alone rather than
-  overwritten or deleted, and always reported. Removing the agent plugin leaves
-  your edited directory behind; delete it by hand if you do not want it. Which
-  finding you see depends on what is in the directory: one that still has a
-  `SKILL.md` is recognised as your own skill and reported as
-  `projection.preexisting_collision`, *plus* a `projection.sweep_skipped_unmanaged`
-  recording that museloop gave up its claim on the name without deleting anything. A
-  directory with no `SKILL.md`, a regular file, or a symlink pointing outside the
-  agent-plugin store is reported as `projection.target_not_ours`.
-- **A regular file at a projected skill name is never removed.** museloop only ever
-  places symlinks and directories there, so a file is by definition not its own.
-- **A copy written before museloop recorded digests is adopted** on the next rebuild if
-  it is still byte-identical to the agent plugin's own skill, and re-marked. If it is
-  not identical, it is treated as yours. Note this cuts both ways: a copy *you*
-  made by hand that happens to be byte-identical to the agent plugin's skill is
-  indistinguishable from museloop's own, and is adopted as a managed projection.
+- **你原地编辑过的副本属于你。** 它会被原样留下，不会被覆盖或删除，并且始终会被报告。移除该 agent 插件后，你编辑过的目录会保留下来；若不想要，请手动删除。你看到的具体结果取决于目录里的内容：仍含 `SKILL.md` 的目录会被识别为你自己的技能，并报告为 `projection.preexisting_collision`，*同时*附带一条 `projection.sweep_skipped_unmanaged` 记录，说明 museloop 放弃了对该名称的主张而未删除任何东西。没有 `SKILL.md` 的目录、普通文件，或指向 agent 插件技能库之外的符号链接，都会被报告为 `projection.target_not_ours`。
+- **位于投影技能名称处的普通文件永不被删除。** museloop 只会在那里放符号链接与目录，因此文件按定义就不是它自己的。
+- **在 museloop 开始记录摘要之前写下的副本**，若仍与 agent 插件自身的技能逐字节相同，会在下一次重建时被接管并重新标记；若不相同，则视为你的。请注意这是双刃的：一份*你*手工复制出来、恰好与 agent 插件技能逐字节相同的副本，与 museloop 自己的副本无法区分，也会被当作受管投影接管。
 
-The marker is bound to the directory holding it — it records the skill name, and a
-marker naming a different name proves nothing — so copying a projected skill to
-another name does not carry ownership with it. It is a dot-file, so it is invisible
-to skill discovery and never becomes part of the skill. `museloop skills add` strips it,
-so a skill you build from a copied projection is unambiguously yours.
+该标记与持有它的目录绑定——它记录的是技能名，而标记一个不同名称说明不了任何问题——因此把一个投影出来的技能复制到另一个名字下并不会带走所有权。它是一个点文件，因此对技能发现不可见，也永远不会成为技能的一部分。`museloop skills add` 会把它剥掉，因此从复制出的投影构建出来的技能毫无疑问属于你。
 
-## How Agents Discover Skills
+## Agent 如何发现技能
 
-By default, every installed skill is available to every museloop agent. When an agent is launched, museloop appends a catalog block to the prompt listing each available skill's name and description, along with instructions to use the `load_skill` MCP tool to retrieve full content. The agent then decides when and whether to load each skill based on the task at hand.
+默认情况下，每个已安装的技能对每个 museloop agent 都可用。agent 启动时，museloop 会往提示词里追加一段目录清单，列出每个可用技能的名称与描述，并指示使用 `load_skill` MCP 工具取回完整内容。随后 agent 根据手头的任务自行决定何时、是否加载各个技能。
 
-### Scoping the catalog per agent (`skills`)
+### 按 agent 限定目录范围（`skills`）
 
-To advertise only a subset of skills to a given agent, set the `skills` field in its profile frontmatter — a list of skill-name patterns, each an exact name or a case-sensitive [`fnmatch`](https://docs.python.org/3/library/fnmatch.html) glob. Only matching skills appear in that agent's catalog; the rest are simply not advertised to it. A pattern that matches no installed skill is logged as a warning, to catch typos and stale names.
+若只想向某个 agent 宣传一部分技能，在它的配置 frontmatter 中设置 `skills` 字段——一个技能名模式的列表，每个模式要么是精确名称，要么是区分大小写的 [`fnmatch`](https://docs.python.org/3/library/fnmatch.html) 通配。只有匹配上的技能会出现在该 agent 的目录清单里，其余的干脆不会向它宣传。一个匹配不到任何已安装技能的模式会被记为警告，以便发现拼写错误与过期名称。
 
-This scopes the injected **catalog** only — it controls what an agent *sees* advertised, not what it can *load*. Skill resolution is unchanged: `load_skill` still resolves any installed skill by name, so this is a prompt-relevance / noise-reduction control, not an access boundary. (If you need a hard per-agent allowlist, that would have to be enforced in the `load_skill` path — out of scope here.)
+这只限定注入的**目录清单**——它控制的是 agent *看到*哪些技能被宣传，而不是它能*加载*哪些技能。技能解析不变：`load_skill` 仍能按名称解析任何已安装技能，因此这是一个提示词相关性/降噪控制，而不是访问边界。（如果你需要严格的按 agent 允许名单，那必须在 `load_skill` 路径中强制执行——此处不在范围内。）
 
-This applies only to the runtime-prompt providers that receive the injected catalog (Claude Code, Codex, Antigravity CLI, Kimi CLI, MiniMax Code). Providers that deliver skills natively (Kiro CLI, OpenCode, GitHub Copilot CLI) ignore the field.
+这只适用于会收到注入目录清单的运行时提示词 provider（Claude Code、Codex、Antigravity CLI、Kimi CLI、MiniMax Code）。原生投递技能的 provider（Kiro CLI、OpenCode、GitHub Copilot CLI）会忽略该字段。
 
 ```yaml
 ---
@@ -245,77 +192,77 @@ skills: ["ads-*", "museloop-*"]              # globs: this project's skills + mu
 ---
 ```
 
-Semantics:
+语义：
 
-- **field omitted** → the full catalog (backward-compatible default).
-- **list of patterns** → only skills matching at least one pattern.
-- **empty list `[]`** → no skill catalog is injected for this agent.
+- **省略该字段** → 完整目录清单（向后兼容的默认值）。
+- **模式列表** → 只有至少匹配一个模式的技能。
+- **空列表 `[]`** → 不为该 agent 注入任何技能目录清单。
 
-This keeps each agent's catalog focused — for example so one project's agents don't see another project's skills when both register their `skills/` directories under a shared `extra_skill_dirs`.
+这让每个 agent 的目录清单保持聚焦——例如当两个项目都在同一个共享的 `extra_skill_dirs` 下注册了各自的 `skills/` 目录时，一个项目的 agent 不会看到另一个项目的技能。
 
-You can also explicitly instruct the agent to load specific skills eagerly in the agent profile body:
+你也可以在 agent 配置正文中显式指示它主动加载特定技能：
 
 ```markdown
 Before starting any task, load the python-testing and code-style skills.
 ```
 
-## How Skills Work by Provider
+## 各 Provider 的技能工作方式
 
-Skills are delivered to agents differently depending on the provider. The table below summarizes the mechanism for each:
+技能投递给 agent 的方式随 provider 而异。下表汇总了各自的机制：
 
-| Provider | Injection Method | When Catalog Updates | Skill Retrieval |
+| Provider | 注入方式 | 目录清单何时更新 | 技能取回 |
 |----------|-----------------|---------------------|-----------------|
-| Claude Code | Runtime prompt | Every terminal creation | `load_skill` MCP tool |
-| Codex | Runtime prompt | Every terminal creation | `load_skill` MCP tool |
-| Antigravity CLI | Runtime prompt | Every terminal creation | `load_skill` MCP tool |
-| Kimi CLI | Runtime prompt | Every terminal creation | `load_skill` MCP tool |
-| MiniMax Code | Runtime bootstrap prompt | Every terminal creation | `load_skill` MCP tool |
-| Kiro CLI | Native `skill://` resources | Every terminal creation | Kiro progressive loading |
-| Copilot CLI | Baked into `.agent.md` at install | On `museloop skills add/remove` | `load_skill` MCP tool |
-| OpenCode CLI | Native `skill` tool via `OPENCODE_CONFIG_DIR/skills` symlink | Every terminal creation | OpenCode progressive loading (also via `load_skill` MCP tool) |
-| Cursor CLI | Runtime prompt (currently disabled — see [Cursor CLI provider docs](cursor-cli.md#agent-profile-integration)) | Not injected in v2026 | `load_skill` MCP tool |
-| Hermes | Not injected — configure skills in the selected Hermes profile | N/A | N/A |
+| Claude Code | 运行时提示词 | 每次创建终端 | `load_skill` MCP 工具 |
+| Codex | 运行时提示词 | 每次创建终端 | `load_skill` MCP 工具 |
+| Antigravity CLI | 运行时提示词 | 每次创建终端 | `load_skill` MCP 工具 |
+| Kimi CLI | 运行时提示词 | 每次创建终端 | `load_skill` MCP 工具 |
+| MiniMax Code | 运行时引导提示词 | 每次创建终端 | `load_skill` MCP 工具 |
+| Kiro CLI | 原生 `skill://` 资源 | 每次创建终端 | Kiro 渐进式加载 |
+| Copilot CLI | 安装时烘焙进 `.agent.md` | `museloop skills add/remove` 时 | `load_skill` MCP 工具 |
+| OpenCode CLI | 通过 `OPENCODE_CONFIG_DIR/skills` 符号链接使用原生 `skill` 工具 | 每次创建终端 | OpenCode 渐进式加载（也可经 `load_skill` MCP 工具） |
+| Cursor CLI | 运行时提示词（当前已停用——见 [Cursor CLI provider 文档](cursor-cli.md#与智能体-profile-的集成)） | v2026 中不注入 | `load_skill` MCP 工具 |
+| Hermes | 不注入——在选定的 Hermes 配置中设置技能 | 不适用 | 不适用 |
 
-### Runtime Prompt Providers (Claude Code, Codex, Antigravity CLI, Kimi CLI, MiniMax Code)
+### 运行时提示词 Provider（Claude Code、Codex、Antigravity CLI、Kimi CLI、MiniMax Code）
 
-For these providers, the skill catalog is built fresh each time a terminal is created. The catalog — a list of skill names and descriptions — is appended to the system prompt via the provider's native CLI flags.
+对这些 provider，技能目录清单在每次创建终端时重新构建。目录清单——一个技能名称与描述的列表——通过 provider 原生的 CLI 开关追加到系统提示词后面。
 
-The agent retrieves full skill content at runtime by calling the `load_skill` MCP tool, which fetches the skill body from the museloop server.
+agent 在运行时调用 `load_skill` MCP 工具取回完整技能内容，该工具从 museloop server 拉取技能正文。
 
-No action is needed after `museloop skills add` or `museloop skills remove` — the next terminal created will automatically reflect the current set of installed skills.
+`museloop skills add` 或 `museloop skills remove` 之后无需任何操作——下一次创建的终端会自动反映当前已安装技能集合。
 
 ### Kiro CLI
 
-Kiro has native support for `skill://` resources with progressive loading. At terminal creation, museloop includes two `skill://` glob patterns in the agent's `resources` field, both pointing at the skill store directory:
+Kiro 原生支持带渐进式加载的 `skill://` 资源。创建终端时，museloop 在 agent 的 `resources` 字段中放入两个 `skill://` 通配模式，都指向技能库目录：
 
 ```
 skill://~/.aws/museloop/skills/**/SKILL.md
 skill://~/.aws/museloop/skills/*/SKILL.md
 ```
 
-The second pattern is not redundant. Kiro expands these globs itself, and `**` has no single agreed meaning for directory symlinks — Python's `glob.glob(recursive=True)` descends into them while `pathlib.Path.glob` does not. [Agent-plugin](agent-plugins.md) skills are projected into the store as symlinks, so under the stricter reading they would be invisible to Kiro alone. A single-level `*/SKILL.md` has no recursive descent to opt out of, so it matches them either way, and it covers exactly the one-level-deep layout museloop guarantees. `**/SKILL.md` is kept because Kiro supports nested skill directories natively even though museloop's own catalog does not.
+第二个模式并非多余。Kiro 自己展开这些通配，而 `**` 对目录符号链接并无公认的唯一含义——Python 的 `glob.glob(recursive=True)` 会进入它们，`pathlib.Path.glob` 不会。[Agent 插件](agent-plugins.md)的技能是以符号链接投影进技能库的，因此在更严格的解读下，只有 Kiro 会看不见它们。单层的 `*/SKILL.md` 没有可退出的递归下钻，因此两种解读都能匹配到它们，且它恰好覆盖 museloop 所保证的一层深布局。保留 `**/SKILL.md` 是因为 Kiro 原生支持嵌套技能目录，尽管 museloop 自己的目录清单不支持。
 
-Kiro loads only skill metadata (name and description) at startup, then retrieves full content on demand through its own progressive loading mechanism — no MCP tool call needed.
+Kiro 启动时只加载技能元数据（名称与描述），随后通过自己的渐进式加载机制按需取回完整内容——无需 MCP 工具调用。
 
-Because Kiro reads directly from the skill store, changes from `museloop skills add` or `museloop skills remove` take effect the next time a terminal is created. No agent file refresh is needed.
+由于 Kiro 直接从技能库读取，`museloop skills add` 或 `museloop skills remove` 带来的变更会在下一次创建终端时生效。无需刷新 agent 文件。
 
 ### Copilot CLI
 
-The skill catalog is baked into the agent's `.agent.md` file (`~/.copilot/agents/{name}.agent.md`) at install time. The Markdown body of the file contains the agent's prompt with the skill catalog appended. The YAML frontmatter (`name`, `description`) is preserved during refreshes.
+技能目录清单在安装时烘焙进 agent 的 `.agent.md` 文件（`~/.copilot/agents/{name}.agent.md`）。该文件的 Markdown 正文包含 agent 的提示词，并追加了技能目录清单。YAML frontmatter（`name`、`description`）在刷新过程中保持不变。
 
-When you run `museloop skills add` or `museloop skills remove`, all museloop-managed Copilot agent files are automatically refreshed — their body content is rewritten with the updated skill catalog while preserving frontmatter.
+当你运行 `museloop skills add` 或 `museloop skills remove` 时，所有由 museloop 管理的 Copilot agent 文件都会自动刷新——它们的正文内容会用更新后的技能目录清单重写，同时保留 frontmatter。
 
-museloop identifies Copilot agents it manages by checking whether a matching agent context file exists in `~/.aws/museloop/agent-context/`.
+museloop 通过检查 `~/.aws/museloop/agent-context/` 中是否存在匹配的 agent 上下文文件来识别它所管理的 Copilot agent。
 
-## Creating a Custom Skill
+## 创建自定义技能
 
-1. Create a folder with your skill name:
+1. 创建一个以你的技能命名的目录：
 
 ```bash
 mkdir my-coding-standards
 ```
 
-2. Create a `SKILL.md` file inside it:
+2. 在其中创建一个 `SKILL.md` 文件：
 
 ```markdown
 ---
@@ -332,32 +279,32 @@ description: Team coding standards for Python services including naming, error h
 ...
 ```
 
-3. Install the skill:
+3. 安装该技能：
 
 ```bash
 museloop skills add ./my-coding-standards
 ```
 
-Once installed, the skill is automatically available to all museloop agents. Copilot CLI agent files are refreshed immediately by the `museloop skills add` command. All other providers pick up changes on the next terminal creation.
+安装后，该技能自动对所有 museloop agent 可用。Copilot CLI 的 agent 文件会被 `museloop skills add` 命令立即刷新；其余所有 provider 则在下一次创建终端时感知变更。
 
-## Updating a Skill
+## 更新技能
 
-You can edit a skill directly in the skill store:
+你可以直接在技能库中编辑技能：
 
 ```bash
 vim ~/.aws/museloop/skills/my-coding-standards/SKILL.md
 ```
 
-Or overwrite it with an updated version from a local folder:
+或者用本地目录中的新版覆盖它：
 
 ```bash
 museloop skills add ./my-coding-standards --force
 ```
 
-Running `museloop skills add --force` refreshes Copilot CLI agent files immediately. All other providers pick up the change on the next terminal creation. If you edited the skill file directly in the store instead of using `museloop skills add --force`, Copilot files won't be refreshed — run `museloop skills remove <name>` followed by `museloop skills add <folder>` to trigger the refresh, or reinstall the affected agents with `museloop install`.
+运行 `museloop skills add --force` 会立即刷新 Copilot CLI 的 agent 文件；其余所有 provider 则在下一次创建终端时感知变更。如果你是在技能库中直接编辑技能文件而没有用 `museloop skills add --force`，Copilot 文件不会被刷新——请运行 `museloop skills remove <name>` 再运行 `museloop skills add <folder>` 来触发刷新，或者用 `museloop install` 重新安装受影响的 agent。
 
-## Known Limitations
+## 已知限制
 
-- **No nested skill directories.** Skills must be immediate subdirectories of the skill store. Nested paths (e.g., `skills/team/python-testing/`) are not discovered by museloop's skill catalog. Kiro's `skill://` glob handles nested paths natively, but other providers do not.
-- **Extra-directory skills do not reach Kiro CLI or OpenCode CLI.** These two providers discover skills by traversing the skill store path directly — Kiro through the `skill://` resource globs baked into its agent JSON, OpenCode through the `OPENCODE_CONFIG_DIR/skills` symlink that points at the skill store. Both are rooted at the store, so skills registered via [extra skill directories](#extra-skill-directories), which live outside it, are invisible to them. The catalog-based providers (Claude Code, Codex, Antigravity CLI, Kimi CLI, Copilot CLI) are unaffected, because they receive a catalog built by museloop's own scan, which searches the store *and* every registered extra directory. To make a skill reachable by every provider, install it into the global store (`museloop skills add <folder>`) rather than registering its parent directory. The provider table above describes the injection mechanism, not extra-directory coverage.
-- **Catalog scoping is advertise-only.** The per-agent [`skills`](#scoping-the-catalog-per-agent-skills) field filters which skills appear in an agent's injected catalog, but it does not restrict resolution — `load_skill` still resolves any installed skill by name. It is a prompt-relevance control, not an access boundary; a hard per-agent allowlist would need enforcement in the `load_skill` path.
+- **不支持嵌套技能目录。** 技能必须是技能库的直接子目录。嵌套路径（例如 `skills/team/python-testing/`）不会被 museloop 的技能目录清单发现。Kiro 的 `skill://` 通配原生支持嵌套路径，但其他 provider 不支持。
+- **额外目录中的技能到不了 Kiro CLI 或 OpenCode CLI。** 这两个 provider 直接遍历技能库路径来发现技能——Kiro 靠烘焙进 agent JSON 的 `skill://` 资源通配，OpenCode 靠指向技能库的 `OPENCODE_CONFIG_DIR/skills` 符号链接。两者都以技能库为根，因此通过[附加技能目录](#附加技能目录)注册的技能（位于技能库之外）对它们不可见。基于目录清单的 provider（Claude Code、Codex、Antigravity CLI、Kimi CLI、Copilot CLI）不受影响，因为它们收到的是由 museloop 自己扫描构建的清单，而该扫描既搜技能库，也搜每一个已注册的额外目录。要让技能对每个 provider 都可达，请把它安装进全局技能库（`museloop skills add <folder>`），而不是注册它的父目录。上面的 provider 表格描述的是注入机制，不是额外目录的覆盖范围。
+- **目录清单限定只作用于宣传。** 按 agent 的 [`skills`](#按-agent-限定目录范围skills) 字段过滤的是哪些技能出现在 agent 注入的目录清单里，但不限制解析——`load_skill` 仍能按名称解析任何已安装技能。它是提示词相关性控制，不是访问边界；严格的按 agent 允许名单需要在 `load_skill` 路径中强制执行。
