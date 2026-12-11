@@ -314,7 +314,7 @@ def test_explain_reports_verdict_and_errors(seeded, registry):
 
 def test_vault_clip_counter_ignores_excluded(tmp_path, monkeypatch, isolated_memory_db, registry):
     service, factory, root, config = _injectable_renderer(tmp_path, monkeypatch)
-    note = root / "Projects" / "CAO Design" / "Design.md"
+    note = root / "Projects" / "museloop Design" / "Design.md"
     note.write_text("---\nmuseloop:\n  key: design\n---\n" + "x" * 4096)
     from museloop.services.vault.reconcile import reconcile
 

@@ -37,7 +37,7 @@ SOURCE_ROOT = Path(__file__).parents[3] / "src" / "museloop"
 _CURATOR_SCOPE_FILTERED_MEMORY_TOOLS = {"memory_recall"}
 
 
-def _indexed_non_injectable_binding(tmp_path, monkeypatch, *, mapping_folder="Projects/CAO Design"):
+def _indexed_non_injectable_binding(tmp_path, monkeypatch, *, mapping_folder="Projects/museloop Design"):
     from museloop.services.vault import reader
     from museloop.services.vault import reconcile as reconcile_module
 
@@ -441,7 +441,7 @@ def test_related_expansion_cannot_cross_injection_policy_because_it_shares_prima
     from museloop.services import memory_service
 
     service, session_factory, vault_root, config = _injectable_renderer(tmp_path, monkeypatch)
-    (vault_root / "Projects" / "CAO Design" / "Related.md").write_text(
+    (vault_root / "Projects" / "museloop Design" / "Related.md").write_text(
         "---\nmuseloop:\n  key: related\n---\nRelated vault body.\n",
         encoding="utf-8",
     )
@@ -636,7 +636,7 @@ def test_warn_mode_vault_secret_is_redacted_on_every_model_bound_path(tmp_path, 
     mappings = [
         (
             mapping.model_copy(update={"secret_gate": "warn"})
-            if mapping.folder == "Projects/CAO Design"
+            if mapping.folder == "Projects/museloop Design"
             else mapping
         )
         for mapping in config.vaults[0].mappings
@@ -645,7 +645,7 @@ def test_warn_mode_vault_secret_is_redacted_on_every_model_bound_path(tmp_path, 
     warn_config = VaultConfig(enabled=True, vaults=[vault])
     monkeypatch.setattr(settings_service, "get_vault_config", lambda: warn_config)
     secret_value = "hunter2sixteen"
-    note = vault_root / "Projects" / "CAO Design" / "Design.md"
+    note = vault_root / "Projects" / "museloop Design" / "Design.md"
     note.write_text(
         f"---\nmuseloop:\n  key: design\n---\npassword: {secret_value}",
         encoding="utf-8",
@@ -696,7 +696,7 @@ def test_automatic_injection_applies_new_exclude_without_reconcile(tmp_path, mon
 
     service, _Session, _vault_root, config = _injectable_renderer(tmp_path, monkeypatch)
     assert "- [project] design: Design" in service.get_memory_context_for_terminal("worker")
-    vault = config.vaults[0].model_copy(update={"exclude": ["Projects/CAO Design/Design.md"]})
+    vault = config.vaults[0].model_copy(update={"exclude": ["Projects/museloop Design/Design.md"]})
     current_config = VaultConfig(enabled=True, vaults=[vault])
     monkeypatch.setattr(settings_service, "get_vault_config", lambda: current_config)
 
@@ -715,7 +715,7 @@ def test_post_reconcile_secret_drift_is_redacted_from_automatic_injection(tmp_pa
 
     service, Session, vault_root, config = _injectable_renderer(tmp_path, monkeypatch)
     secret_value = "drifted-secret"
-    note = vault_root / "Projects" / "CAO Design" / "Design.md"
+    note = vault_root / "Projects" / "museloop Design" / "Design.md"
     note.write_text(
         f"---\nmuseloop:\n  key: design\n---\npassword: {secret_value}",
         encoding="utf-8",

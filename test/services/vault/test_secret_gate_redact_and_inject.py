@@ -55,7 +55,7 @@ from museloop.services.vault.reader import (
 from museloop.services.vault.reconcile import reconcile
 
 SOURCE_ROOT = Path(__file__).parents[3] / "src" / "museloop"
-NOTE_RELPATH = "Projects/CAO Design/Design.md"
+NOTE_RELPATH = "Projects/museloop Design/Design.md"
 
 _AWS_DOC_SAMPLE = "wJalrXUtn" + "FEMI/K7MD" + "ENG/bPxRf" + "iCYEXAMPL" + "EKEY"
 _JWT_SAMPLE = ".".join(
@@ -190,7 +190,7 @@ def _warn_renderer(tmp_path, monkeypatch):
     mappings = [
         (
             mapping.model_copy(update={"secret_gate": "warn"})
-            if mapping.folder == "Projects/CAO Design"
+            if mapping.folder == "Projects/museloop Design"
             else mapping
         )
         for mapping in config.vaults[0].mappings
@@ -202,7 +202,7 @@ def _warn_renderer(tmp_path, monkeypatch):
 
 
 def _write_note(vault_root, body: str, *, museloop_extra: str = "") -> Path:
-    note = vault_root / "Projects" / "CAO Design" / "Design.md"
+    note = vault_root / "Projects" / "museloop Design" / "Design.md"
     note.write_text(f"---\nmuseloop:\n  key: design\n{museloop_extra}---\n{body}", encoding="utf-8")
     return note
 

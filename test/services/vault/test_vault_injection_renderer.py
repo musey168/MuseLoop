@@ -37,14 +37,14 @@ def _injectable_renderer(tmp_path, monkeypatch):
     monkeypatch.setattr(memory_service, "_is_memory_enabled", lambda: True)
 
     fixture = build_vault_fixture(tmp_path)
-    project_dir = fixture.root / "Projects" / "CAO Design"
+    project_dir = fixture.root / "Projects" / "museloop Design"
     for path in project_dir.glob("*.md"):
         if path.name != "Design.md":
             path.unlink()
     mappings = [
         (
             mapping.model_copy(update={"inject": True})
-            if mapping.folder == "Projects/CAO Design"
+            if mapping.folder == "Projects/museloop Design"
             else mapping
         )
         for mapping in fixture.vault.mappings
@@ -117,7 +117,7 @@ def test_fitting_vault_injection_performs_no_counter_commit(tmp_path, monkeypatc
 def test_renderer_clips_real_vault_candidate_at_shipped_scope_budget(tmp_path, monkeypatch) -> None:
     """The 4096-char vault body is clipped by the 1000-char default scope cap."""
     service, session_factory, vault_root, _config = _injectable_renderer(tmp_path, monkeypatch)
-    note = vault_root / "Projects" / "CAO Design" / "Design.md"
+    note = vault_root / "Projects" / "museloop Design" / "Design.md"
     note.write_text("---\nmuseloop:\n  key: design\n---\n" + "x" * 4096, encoding="utf-8")
 
     # Reconcile the changed body so this is a fresh real candidate, not a
@@ -144,7 +144,7 @@ def test_renderer_clip_counter_excludes_related_entries_from_dropped_magnitude(
 ) -> None:
     """A primary break records only entries a clean render would emit."""
     service, session_factory, vault_root, _config = _injectable_renderer(tmp_path, monkeypatch)
-    (vault_root / "Projects" / "CAO Design" / "Other.md").write_text(
+    (vault_root / "Projects" / "museloop Design" / "Other.md").write_text(
         "---\nmuseloop:\n  key: other\n---\n" + "x" * 4096,
         encoding="utf-8",
     )

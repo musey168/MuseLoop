@@ -90,7 +90,7 @@ def test_ordinary_vault_note_builds_memory_without_native_timestamp_heading(tmp_
     assert memory.id
     assert memory.content == "Design"
     assert memory.source_kind == "vault"
-    assert memory.source_path == "Projects/CAO Design/Design.md"
+    assert memory.source_path == "Projects/museloop Design/Design.md"
     assert memory.index_freshness == "fresh"
     assert memory.content_truncated is False
 
@@ -185,8 +185,8 @@ def test_production_binding_carries_managed_folder_and_exclude(tmp_path):
 @pytest.mark.parametrize(
     ("mapping_folder", "exclude"),
     [
-        ("Projects/CAO Design/Notes", ()),
-        ("Projects/CAO Design", ("Projects/CAO Design/Design.md",)),
+        ("Projects/museloop Design/Notes", ()),
+        ("Projects/museloop Design", ("Projects/museloop Design/Design.md",)),
         ("Projects/MUSELOOP", ()),
     ],
     ids=["narrowed-folder", "new-exclude", "component-prefix"],
@@ -325,7 +325,7 @@ def test_public_recall_applies_live_exclude_without_reconcile(tmp_path, monkeypa
             search_mode="metadata",
         )
     )
-    excluded_vault = fixture.vault.model_copy(update={"exclude": ["Projects/CAO Design/Design.md"]})
+    excluded_vault = fixture.vault.model_copy(update={"exclude": ["Projects/museloop Design/Design.md"]})
     current[0] = VaultConfig(enabled=True, vaults=[excluded_vault])
     after = asyncio.run(
         service.recall(
@@ -485,7 +485,7 @@ def test_vault_memory_body_budget_marks_content_stale_and_truncated(tmp_path, mo
         )
         if item.metadata.key == "design"
     )
-    (fixture.root / "Projects" / "CAO Design" / "Design.md").write_text("x" * 200, encoding="utf-8")
+    (fixture.root / "Projects" / "museloop Design" / "Design.md").write_text("x" * 200, encoding="utf-8")
 
     memory = load_candidate(candidate, max_body_chars=64, require_injectable=False)
 
@@ -503,7 +503,7 @@ def test_recall_body_read_is_bounded_and_records_truncation(tmp_path, monkeypatc
     _reader, _Session, fixture, candidate = _indexed_reader_candidate(
         tmp_path, monkeypatch, run_id="bounded-read"
     )
-    note_path = fixture.root / "Projects" / "CAO Design" / "Design.md"
+    note_path = fixture.root / "Projects" / "museloop Design" / "Design.md"
     note_path.write_text("x" * 4096, encoding="utf-8")
     monkeypatch.setattr(reader, "MAX_FRONTMATTER_BYTES_LIMIT", 32)
     counters = []
@@ -527,7 +527,7 @@ def test_recall_budget_includes_bom_crlf_fences_and_multibyte_body_headroom(tmp_
     _reader, _Session, fixture, candidate = _indexed_reader_candidate(
         tmp_path, monkeypatch, run_id="bounded-frontmatter-framing"
     )
-    note_path = fixture.root / "Projects" / "CAO Design" / "Design.md"
+    note_path = fixture.root / "Projects" / "museloop Design" / "Design.md"
     note_path.write_bytes(b"\xef\xbb\xbf---\r\ntag: one\r\n---\r\nx")
     monkeypatch.setattr(reader, "MAX_FRONTMATTER_BYTES_LIMIT", 8)
 
@@ -602,7 +602,7 @@ def _indexed_reader_candidate(tmp_path, monkeypatch, *, run_id: str):
     [
         "Private/Secret.md",
         "Reference/Glossary.md",
-        "Projects/CAO Design/Don't Panic.md",
+        "Projects/museloop Design/Don't Panic.md",
     ],
     ids=["excluded-target", "unmapped-target", "non-injectable-target"],
 )
@@ -646,13 +646,13 @@ def test_load_candidate_reasserts_index_path_and_current_mapping_boundary(tmp_pa
     )
     indexed_relpath = candidate.metadata.file_path
     redirected = replace(candidate, binding=original_binding)
-    redirected.metadata.file_path = "Projects/CAO Design/Don't Panic.md"
+    redirected.metadata.file_path = "Projects/museloop Design/Don't Panic.md"
     narrowed = replace(
         candidate,
         binding=replace(
             original_binding,
             mapping=original_binding.mapping.model_copy(
-                update={"folder": "Projects/CAO Design/Notes"}
+                update={"folder": "Projects/museloop Design/Notes"}
             ),
         ),
     )
@@ -660,7 +660,7 @@ def test_load_candidate_reasserts_index_path_and_current_mapping_boundary(tmp_pa
         candidate,
         binding=replace(
             original_binding,
-            exclude=("Projects/CAO Design/Design.md",),
+            exclude=("Projects/museloop Design/Design.md",),
         ),
     )
     not_indexable = replace(
@@ -790,7 +790,7 @@ def test_reader_counts_a_final_symlink_swap_during_lexical_walk(tmp_path, monkey
     _reader, Session, fixture, candidate = _indexed_reader_candidate(
         tmp_path, monkeypatch, run_id="reader-final-symlink-race"
     )
-    target = fixture.root / "Projects" / "CAO Design" / "Swapped.md"
+    target = fixture.root / "Projects" / "museloop Design" / "Swapped.md"
     target.write_text("inside", encoding="utf-8")
     outside = tmp_path / "outside.md"
     outside.write_text("must not be read", encoding="utf-8")

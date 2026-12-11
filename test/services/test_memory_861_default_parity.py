@@ -320,7 +320,7 @@ class TestInjectionParity:
         monkeypatch.setattr(database, "SessionLocal", factory)
         monkeypatch.setattr(memory_relationship_service, "SessionLocal", factory)
         monkeypatch.setattr(reconcile_module, "_replace_vault_edges", replace)
-        source = root / "Projects" / "CAO Design" / "Replacement.md"
+        source = root / "Projects" / "museloop Design" / "Replacement.md"
         source.write_text(
             "---\nmuseloop:\n  key: replacement\n  links:\n    - type: supersedes\n      to: design\n---\nReplacement"
         )

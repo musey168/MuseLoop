@@ -116,7 +116,7 @@ def test_vault_frontmatter_supersedes_excludes_target_note(
     monkeypatch.setattr(memory_relationship_service, "SessionLocal", factory)
     monkeypatch.setattr(module, "_replace_vault_edges", replace)
     monkeypatch.setenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", "true")
-    note = root / "Projects" / "CAO Design" / "Replacement.md"
+    note = root / "Projects" / "museloop Design" / "Replacement.md"
     note.write_text(
         "---\nmuseloop:\n  key: replacement\n  links:\n    - type: supersedes\n      to: design\n---\nReplacement"
     )

@@ -488,7 +488,7 @@ def test_write_preserves_blank_line_after_museloop_block(tmp_path) -> None:
 
 def test_write_never_touches_an_unmanaged_note(tmp_path) -> None:
     fixture = build_vault_fixture(tmp_path)
-    unmanaged = fixture.root / "Projects" / "CAO Design" / "Don't Panic.md"
+    unmanaged = fixture.root / "Projects" / "museloop Design" / "Don't Panic.md"
     before = unmanaged.read_bytes()
 
     _write(fixture)

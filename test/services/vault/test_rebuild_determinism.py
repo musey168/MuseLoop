@@ -96,7 +96,7 @@ def deterministic_vaults(tmp_path):
     reverse = build_vault_fixture(tmp_path / "reverse", creation_order="reverse", fixed_mtimes=True)
     for fixture in (forward, reverse):
         _assert_fixed_mtimes(fixture)
-        linked = fixture.root / "Projects/CAO Design/Linked.md"
+        linked = fixture.root / "Projects/museloop Design/Linked.md"
         linked.write_text("[[Design]]", encoding="utf-8")
         os.utime(linked, ns=(1_700_000_000_999_999_999,) * 2)
     return forward, reverse
@@ -126,7 +126,7 @@ def test_rename_alias_is_retained_incrementally_but_rebuild_derives_current_path
     with sessionmaker(bind=engine)() as db:
         alias = db.query(VaultNoteAliasModel).one()
     assert (alias.former_relpath, alias.museloop_key, alias.created_at is not None) == (
-        "Projects/CAO Design/Don't Panic.md",
+        "Projects/museloop Design/Don't Panic.md",
         incremental_key,
         True,
     )
@@ -138,7 +138,7 @@ def test_rename_alias_is_retained_incrementally_but_rebuild_derives_current_path
         assert db.query(VaultNoteAliasModel).count() == 0
         rebuilt_key = (
             db.query(VaultNoteModel)
-            .filter_by(vault_relpath="Projects/CAO Design/Renamed.md")
+            .filter_by(vault_relpath="Projects/museloop Design/Renamed.md")
             .one()
             .museloop_key
         )
@@ -213,7 +213,7 @@ def test_reverse_creation_order_rebuild_matches_forward_byte_state(
 
     forward, reverse = deterministic_vaults
     for fixture in (forward, reverse):
-        old_path = fixture.root / "Projects/CAO Design/Don't Panic.md"
+        old_path = fixture.root / "Projects/museloop Design/Don't Panic.md"
         old_path.rename(old_path.with_name("Renamed.md"))
 
     first = _database(
@@ -245,14 +245,14 @@ def test_rebuild_leaves_native_rows_untouched(tmp_path, monkeypatch, determinist
 
 def _stage_incremental_rename(engine, fixture) -> str:
     reconcile(fixture.vault, apply=True, run_id="first-run")
-    old_path = fixture.root / "Projects/CAO Design/Don't Panic.md"
+    old_path = fixture.root / "Projects/museloop Design/Don't Panic.md"
     new_path = old_path.with_name("Renamed.md")
     old_path.rename(new_path)
     reconcile(fixture.vault, apply=True, run_id="rename-run")
     with sessionmaker(bind=engine)() as db:
         return (
             db.query(VaultNoteModel)
-            .filter_by(vault_relpath="Projects/CAO Design/Renamed.md")
+            .filter_by(vault_relpath="Projects/museloop Design/Renamed.md")
             .one()
             .museloop_key
         )
@@ -260,7 +260,7 @@ def _stage_incremental_rename(engine, fixture) -> str:
 
 def _assert_fixed_mtimes(fixture) -> None:
     expected_design_mtime = 1_700_000_000_000_000_009
-    assert (fixture.root / "Projects/CAO Design/Design.md").stat().st_mtime_ns == (
+    assert (fixture.root / "Projects/museloop Design/Design.md").stat().st_mtime_ns == (
         expected_design_mtime
     )
 

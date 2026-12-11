@@ -404,7 +404,7 @@ def test_default_vault_recall(
     monkeypatch.setattr(database, "SessionLocal", factory)
     monkeypatch.setattr(memory_relationship_service, "SessionLocal", factory)
     monkeypatch.setattr(rm, "_replace_vault_edges", replace)
-    folder = root / "Projects" / "CAO Design"
+    folder = root / "Projects" / "museloop Design"
     (folder / "Replacement.md").write_text(
         "---\nmuseloop:\n  key: replacement\n  links:\n    - type: supersedes\n      to: design\n    - type: relates_to\n      to: notes\n---\nReplacement kafka streams"
     )
@@ -442,7 +442,7 @@ def test_default_vault_recall(
         "project",
         "fixture-project",
         "vault",
-        "Projects/CAO Design/Replacement.md",
+        "Projects/museloop Design/Replacement.md",
         "Replacement kafka streams",
         "2026-01-02T00:00:00+00:00",
         False,
@@ -455,7 +455,7 @@ def test_default_vault_recall(
                 "project",
                 "fixture-project",
                 "vault",
-                "Projects/CAO Design/Notes.md",
+                "Projects/museloop Design/Notes.md",
                 "Notes kafka streams",
                 "2026-01-03T00:00:00+00:00",
                 True,
@@ -468,7 +468,7 @@ def test_default_vault_recall(
                 "project",
                 "fixture-project",
                 "vault",
-                "Projects/CAO Design/Notes.md",
+                "Projects/museloop Design/Notes.md",
                 "Notes kafka streams",
                 "2026-01-03T00:00:00+00:00",
                 False,
@@ -479,7 +479,7 @@ def test_default_vault_recall(
                 "project",
                 "fixture-project",
                 "vault",
-                "Projects/CAO Design/Design.md",
+                "Projects/museloop Design/Design.md",
                 "Design kafka streams",
                 "2026-01-01T00:00:00+00:00",
                 False,

@@ -86,9 +86,9 @@ def test_scan_prunes_unsupported_directory_and_indexes_healthy_sibling(tmp_path)
 def test_factory_refuses_nonempty_root_and_creates_realistic_names(tmp_path):
     fixture = build_vault_fixture(tmp_path)
 
-    assert (fixture.root / "Projects/CAO Design/Don't Panic.md").exists()
-    assert (fixture.root / "Projects/CAO Design/Notes, drafts (v2).md").exists()
-    assert (fixture.root / "Projects/CAO Design/Références.md").exists()
+    assert (fixture.root / "Projects/museloop Design/Don't Panic.md").exists()
+    assert (fixture.root / "Projects/museloop Design/Notes, drafts (v2).md").exists()
+    assert (fixture.root / "Projects/museloop Design/Références.md").exists()
     try:
         build_vault_fixture(tmp_path)
     except ValueError as exc:
@@ -134,14 +134,14 @@ def test_exclusions_are_applied_before_open_and_always_exclusions_are_unconditio
     assert all(".git" not in path for path in opened)
     assert all("_museloop-private" not in path for path in opened)
     assert "Private/Secret.md" not in {note.vault_relpath for note in report.notes}
-    assert "Projects/CAO Design/.obsidian/app.json" not in {
+    assert "Projects/museloop Design/.obsidian/app.json" not in {
         note.vault_relpath for note in report.notes
     }
-    assert "Projects/CAO Design/.trash/Deleted.md" not in {
+    assert "Projects/museloop Design/.trash/Deleted.md" not in {
         note.vault_relpath for note in report.notes
     }
-    assert "Projects/CAO Design/.git/config" not in {note.vault_relpath for note in report.notes}
-    assert "Projects/CAO Design/_museloop-private.md" not in {
+    assert "Projects/museloop Design/.git/config" not in {note.vault_relpath for note in report.notes}
+    assert "Projects/museloop Design/_museloop-private.md" not in {
         note.vault_relpath for note in report.notes
     }
 
@@ -270,10 +270,10 @@ def test_fixture_parser_and_sync_refusals_are_reported_with_their_specific_codes
     report = scan_vault(fixture.vault)
     by_path = {note.vault_relpath: note for note in report.notes}
 
-    assert by_path["Projects/CAO Design/Malformed.md"].findings[0].code == (
+    assert by_path["Projects/museloop Design/Malformed.md"].findings[0].code == (
         FindingCode.FRONTMATTER_MALFORMED
     )
-    assert by_path["Projects/CAO Design/Torn.sync-conflict-1.md"].findings[0].code == (
+    assert by_path["Projects/museloop Design/Torn.sync-conflict-1.md"].findings[0].code == (
         FindingCode.SYNC_ARTIFACT_SKIPPED
     )
 

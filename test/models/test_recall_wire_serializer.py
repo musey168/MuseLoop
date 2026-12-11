@@ -94,8 +94,8 @@ def _memory(**overrides: object) -> Memory:
 def _vault_memory(**overrides: object) -> Memory:
     return _memory(
         source_kind="vault",
-        source_path="Projects/CAO Design/Note.md",
-        file_path="/abs/vault/Projects/CAO Design/Note.md",
+        source_path="Projects/museloop Design/Note.md",
+        file_path="/abs/vault/Projects/museloop Design/Note.md",
         indexed_at=datetime(2026, 1, 3, 4, 5, 6, 789, tzinfo=timezone.utc),
         index_freshness="stale",
         **overrides,
@@ -149,7 +149,7 @@ def test_mcp_deviations_render_the_contract_values() -> None:
     proves they deviate to the *right* value -- the vault-relative path and the
     second-precision Zulu stamp, not merely something different."""
     vault = mcp_recall_wire_dict(_vault_memory())
-    assert vault["file_path"] == "Projects/CAO Design/Note.md"
+    assert vault["file_path"] == "Projects/museloop Design/Note.md"
     assert vault["indexed_at"] == "2026-01-03T04:05:06Z"
     assert vault["updated_at"] == "2026-01-02T03:04:05Z"
     native = mcp_recall_wire_dict(_memory())
