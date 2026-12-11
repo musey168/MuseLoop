@@ -37,6 +37,9 @@ var migration008SQL string
 //go:embed sql/009_runs.sql
 var migration009SQL string
 
+//go:embed sql/010_costs.sql
+var migration010SQL string
+
 // migrations 必须按 version 严格升序。
 var migrations = []migration{
 	{version: 1, description: "初始建表：settings 键值表", sql: migration001SQL},
@@ -48,4 +51,5 @@ var migrations = []migration{
 	{version: 7, description: "项目实体：projects + project_repos（#175）", sql: migration007SQL},
 	{version: 8, description: "codex 线程↔工单映射：sessions（#73）", sql: migration008SQL},
 	{version: 9, description: "运行历史表 runs + run_events.run_id（#91）", sql: migration009SQL},
+	{version: 10, description: "成本账本表 costs（#89）", sql: migration010SQL},
 }
