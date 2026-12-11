@@ -84,13 +84,17 @@ Full table: [docs/规格-接口.md](docs/规格-接口.md).
 
 ## Credits
 
-The feature design draws on two open-source projects; code and specifications are handled
+The feature design draws on three open-source projects; code and specifications are handled
 under their respective licenses:
 
 - [Sortie](https://github.com/sortie-ai/sortie) (Apache-2.0) — feedback reactions, Codex
   protocol integration, cost brakes
 - [LoopForge](https://github.com/Tencent/LoopForge) (MIT) — flow orchestration, roles,
   human gates, approval inbox
+- [OpenAI Symphony](https://github.com/openai/symphony) (Apache-2.0) — the orchestration loop
+  specification, the in-repo policy file (its `WORKFLOW.md` ↔ our repo-level `museloop.yaml`)
+  and its observability requirements. It ships an Elixir reference implementation; we adopt
+  it as a specification reference only, not as a feature source.
 
 Reference checkouts live at `~/Desktop/museloop-ref/` and are read-only. Attribute any
 reused specification or logic as their licenses require.

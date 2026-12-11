@@ -79,10 +79,13 @@ English version: [README.en.md](README.en.md)
 
 ## 借鉴来源
 
-功能设计参考了两个开源项目，代码与规格按各自许可证处理：
+功能设计参考了三个开源项目，代码与规格按各自许可证处理：
 
 - [Sortie](https://github.com/sortie-ai/sortie)（Apache-2.0）—— 反馈回灌、Codex 协议接入、成本刹车
 - [LoopForge](https://github.com/Tencent/LoopForge)（MIT）—— 流程编排、角色、人工门、审批收件箱
+- [OpenAI Symphony](https://github.com/openai/symphony)（Apache-2.0）—— 编排循环的规格、
+  仓库内策略文件（它的 `WORKFLOW.md` ↔ 我们的仓库层 `museloop.yaml`）、可观测性要求；
+  它是 Elixir 参考实现，功能层面我们没有直接采用，只作规格参照
 
 参考仓库在本机 `~/Desktop/museloop-ref/`，只读。抄用其规格或逻辑时按许可证要求注明来源。
 
