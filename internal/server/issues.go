@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -11,6 +12,61 @@ import (
 // issueListResponse 是工单列表响应体：始终给数组，空列表为 []。
 type issueListResponse struct {
 	Issues []store.Issue `json:"issues"`
+}
+
+// issueCreateRequest 是建票请求体：title 必填，body 可选。
+type issueCreateRequest struct {
+	Title string `json:"title"`
+	Body  string `json:"body"`
+}
+
+// handleIssues 处理 /api/v1/issues 集合：GET 列表、POST 往内建需求板建票。
+func (e *Engine) handleIssues(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		e.handleIssueList(w, r)
+	case http.MethodPost:
+		e.handleIssueCreate(w, r)
+	default:
+		w.Header().Set("Allow", "GET, POST")
+		WriteJSON(w, http.StatusMethodNotAllowed, errorResponse{errorDetail{
+			Code:    "method_not_allowed",
+			Message: "工单集合只支持 GET 或 POST，收到 " + r.Method,
+			Next:    "列表用 GET /api/v1/issues，建票用 POST /api/v1/issues",
+		}})
+	}
+}
+
+// handleIssueCreate 处理 POST /api/v1/issues：在内建需求板建一张票，成功返回 201 与工单详情。
+func (e *Engine) handleIssueCreate(w http.ResponseWriter, r *http.Request) {
+	if e.st == nil {
+		WriteError(w, NewAPIError(CatUnavailable, "engine_unavailable",
+			"状态库尚未就绪，暂时无法建票", "先运行 musey serve 启动引擎"))
+		return
+	}
+	var req issueCreateRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		WriteError(w, NewAPIError(CatBadRequest, "bad_request",
+			"建票请求体不是合法 JSON："+err.Error(),
+			`请求体形如 {"title":"一句话需求","body":"可选正文"}`))
+		return
+	}
+	if strings.TrimSpace(req.Title) == "" {
+		WriteError(w, NewAPIError(CatUnprocessable, "title_required",
+			"建票缺少标题", `请求体需带非空 title，形如 {"title":"一句话需求"}`))
+		return
+	}
+	id, err := e.st.CreateBoardIssue(r.Context(), req.Title, req.Body)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	d, err := e.st.GetIssue(r.Context(), id)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusCreated, d)
 }
 
 // handleIssueList 处理 GET /api/v1/issues，支持 ?project=&status=&source=&repo=&label=&q= 过滤。

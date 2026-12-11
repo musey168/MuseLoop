@@ -112,6 +112,13 @@ func (c *Client) GetIssue(ctx context.Context, id string) (IssueDetail, error) {
 	return d, err
 }
 
+// CreateIssue 调用 POST /api/v1/issues，往内建需求板建一张票，返回新建工单详情。
+func (c *Client) CreateIssue(ctx context.Context, title, body string) (IssueDetail, error) {
+	var d IssueDetail
+	err := c.post(ctx, "/api/v1/issues", map[string]string{"title": title, "body": body}, &d)
+	return d, err
+}
+
 // ClaimIssue 调用 POST /api/v1/issues/{id}/claim，holder 为认领者标识。
 func (c *Client) ClaimIssue(ctx context.Context, id, holder string) (IssueDetail, error) {
 	var d IssueDetail
