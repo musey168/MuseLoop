@@ -1,276 +1,156 @@
-# Contributing Guidelines
+# 参与贡献
 
-Thank you for your interest in contributing to our project. Whether it's a bug report, new feature, correction, or additional
-documentation, we greatly value feedback and contributions from our community.
+欢迎参与。无论是报 Bug、提需求、改代码还是补文档，都请先读完本文，再提 Issue 或 PR。
 
-Please read through this document before submitting any issues or pull requests to ensure we have all the necessary
-information to effectively respond to your bug report or contribution.
+## 报 Bug 与提需求
 
+用 GitHub Issue 反馈问题或提功能建议。提交前先搜一遍现有的、以及最近关闭的 Issue，避免重复。写清楚下面这些信息，能省掉一轮来回：
 
-## Reporting Bugs/Feature Requests
+- 可复现的最小例子或操作步骤
+- 你用的版本
+- 你为复现所做的改动
+- 环境或部署上任何异常之处
 
-We welcome you to use the GitHub issue tracker to report bugs or suggest features.
+## 通过 Pull Request 贡献
 
-When filing an issue, please check existing open, or recently closed, issues to make sure somebody else hasn't already
-reported the issue. Please try to include as much information as you can. Details like these are incredibly useful:
+提 PR 前，请确认：
 
-* A reproducible test case or series of steps
-* The version of our code being used
-* Any modifications you've made relevant to the bug
-* Anything unusual about your environment or deployment
+1. 代码基于最新的 `main`。
+2. 已经查过现有和刚合并的 PR，问题没有被别人处理。
+3. 较大的改动先开 Issue 讨论，别让工作白做。
 
+提交 PR 的流程：
 
-## Contributing via Pull Requests
-Contributions via pull requests are much appreciated. Before sending us a pull request, please ensure that:
+1. Fork 仓库。
+2. 只改你要改的地方。顺手把整个文件重新格式化会让人看不出你的实际改动。
+3. 本地测试通过。
+4. 对照 [`REVIEW.md`](REVIEW.md) 自查。那份文件是历史评审的教训沉淀，人工评审与 AI 评审都按它执行。
+5. 提交信息写清楚做了什么。
+6. 发 PR 并回答模板里的问题。
+7. CI 报错要跟进，别提完就消失。
 
-1. You are working against the latest source on the *main* branch.
-2. You check existing open, and recently merged, pull requests to make sure someone else hasn't addressed the problem already.
-3. You open an issue to discuss any significant work - we would hate for your time to be wasted.
+GitHub 上关于 [Fork 仓库](https://help.github.com/articles/fork-a-repo/) 和 [创建 PR](https://help.github.com/articles/creating-a-pull-request/) 的官方文档可供参考。
 
-To send us a pull request, please:
+## 属性测试
 
-1. Fork the repository.
-2. Modify the source; please focus on the specific change you are contributing. If you also reformat all the code, it will be hard for us to focus on your change.
-3. Ensure local tests pass.
-4. Check the change against [`REVIEW.md`](REVIEW.md). It holds the lessons from earlier reviews. Human reviewers and the AI review apply it.
-5. Commit to your fork using clear commit messages.
-6. Send us a pull request, answering any default questions in the pull request interface.
-7. Pay attention to any automated CI failures reported in the pull request, and stay involved in the conversation.
-
-GitHub provides additional document on [forking a repository](https://help.github.com/articles/fork-a-repo/) and
-[creating a pull request](https://help.github.com/articles/creating-a-pull-request/).
-
-
-## Property tests
-
-Add a Hypothesis property test when a change affects a stable invariant with a
-large input space (for example, status parsing, scope isolation or state
-transitions). State the invariant in the test docstring and exercise inputs
-beyond a handful of examples. Ordinary local pytest uses Hypothesis defaults;
-CI selects the deterministic `ci` profile automatically. Run an exploratory
-pass with `HYPOTHESIS_PROFILE=nightly uv run pytest <test-file>`.
-
-On failure, rerun the test with the printed `@reproduce_failure` blob pasted
-above it, or use the printed `--hypothesis-seed=<seed>` with the original pytest
-command. Retain the failing example as a regression test when appropriate.
-
-## Changelog entries
-
-For a notable change, add `changelog.d/<PR>.<type>.md` with the pull request number,
-one of `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, or `Security`, and a
-single Markdown bullet on one line. For example, `changelog.d/1469.Changed.md`
-could contain `- Collect pull-request changelog fragments at release time.`
-See [`changelog.d/README.md`](changelog.d/README.md) for the format. The release
-bump collects these fragments alongside any hand-written `[Unreleased]` notes;
-you do not need to edit `CHANGELOG.md` in your pull request.
-
-## Feature map
-
-[`docs/feature-map/`](docs/feature-map/README.md) describes each feature area for people and coding
-agents: what exists, how to reach it, how to run it, and what usually misleads. If your change alters
-how an area behaves, update that area's entry in the same PR.
-
-
-## Type checking: the mypy ratchet
-
-CI's **Code Quality** job runs `uv run python scripts/mypy_ratchet.py` instead of a bare
-`uv run mypy src/`, and that step is **blocking**.
-
-The repo carries a backlog of pre-existing type errors, recorded per file and per error code
-in [`mypy-baseline.json`](mypy-baseline.json). The ratchet compares a fresh `mypy src/` run
-against that baseline:
-
-- **New errors fail the job.** A new error code in a baselined file, more of an existing one,
-  or any error in a file absent from the baseline. Swapping a new error in one file for a
-  deleted one in another does *not* net out — the comparison is per file per code, not a
-  repo-wide total.
-- **Pre-existing errors pass.** You are not asked to fix someone else's module to land your
-  change.
-- **Fewer errors pass**, and the step prints the command to bank the improvement.
-
-Run it locally before pushing:
+改动涉及稳定的不变量、且输入空间很大时（比如状态解析、作用域隔离、状态机迁移），补一个 Hypothesis 属性测试。把不变量写在测试的 docstring 里，输入要超出几个手写样例。日常本地跑 pytest 用 Hypothesis 默认值，CI 会自动切到确定性的 `ci` profile。想跑一轮探索性测试：
 
 ```bash
-uv run python scripts/mypy_ratchet.py        # same check CI runs
-uv run mypy src/                             # the raw output, if you want to read it
+HYPOTHESIS_PROFILE=nightly uv run pytest <测试文件>
 ```
 
-**Lowering the baseline** (good, do this freely): fix the errors, then
+失败时，把打印出来的 `@reproduce_failure` 块贴回测试上方重跑，或用打印的 `--hypothesis-seed=<seed>` 配原命令重跑。合适的失败样例要留成回归测试。
+
+## 变更碎片
+
+有价值的改动请在 `changelog.d/<PR>.<type>.md` 里加一条，`<type>` 取 `Added`、`Changed`、`Deprecated`、`Removed`、`Fixed`、`Security` 之一，正文是一行 Markdown 列表项。例如 `changelog.d/1469.Changed.md` 内容是 `- 发布时汇总 PR 变更碎片。` 格式见 [`changelog.d/README.md`](changelog.d/README.md)。发版时会把碎片和 `CHANGELOG.md` 里手写的 `[Unreleased]` 条目一起汇总，因此 PR 里不用直接改 `CHANGELOG.md`。
+
+## mypy 棘轮
+
+CI 的**代码质量**任务跑的是 `uv run python scripts/mypy_ratchet.py`，不是裸的 `uv run mypy src/`，这一步**会阻塞合并**。
+
+仓库里存量类型错误按文件、按错误码记在 [`mypy-baseline.json`](mypy-baseline.json)。棘轮把新的 `mypy src/` 结果与基线比对：
+
+- **新增错误直接失败。** 已基线文件里出现新错误码、同类错误变多、或者错误出现在基线里没有的文件，都算新增。把 A 文件的新错误换成 B 文件删掉一条错误**不能**互相抵消——比对是按文件按错误码做的，不看全仓库总数。
+- **存量错误放行。** 不要求你顺手修别人的模块。
+- **错误变少放行**，这一步会打印把改进记进基线的命令。
+
+推之前本地先跑：
+
+```bash
+uv run python scripts/mypy_ratchet.py        # 与 CI 相同的检查
+uv run mypy src/                             # 想看原始输出就跑这个
+```
+
+**降低基线**（好事，随便做）：修完错误后
 
 ```bash
 uv run python scripts/mypy_ratchet.py --update
 ```
 
-and commit `mypy-baseline.json` alongside the fix.
+把 `mypy-baseline.json` 和修复一起提交。
 
-**Raising the baseline** needs a reviewer's explicit OK. `--update` will happily write a
-higher number, so the file itself cannot stop you — the review does. If your PR raises any
-count, say in the description which file and error code went up and why the error cannot
-reasonably be fixed or narrowly suppressed instead. A `# type: ignore[code]` with a comment
-on the offending line is almost always the better trade than a raised baseline, because it
-is visible at the site of the problem rather than in a JSON file nobody reads.
+**提高基线**要评审明确同意。`--update` 会老老实实写入更大的数字，文件本身拦不住你，拦的是评审。PR 里如果有任何计数上升，请在描述里写明是哪个文件、哪个错误码，以及为什么这个错误不能合理修复、也不能窄化屏蔽。在被报错的那一行加 `# type: ignore[code]` 加注释，绝大多数情况下都比提高基线好——问题现场可见，而不是埋在一个没人读的 JSON 里。
 
-> Note: `mypy.ini` at the repo root is the config mypy actually loads; the `[tool.mypy]`
-> section in `pyproject.toml` is shadowed by it and has no effect. Edit `mypy.ini`.
+> 注意：仓库根目录的 `mypy.ini` 才是 mypy 真正加载的配置；`pyproject.toml` 里的 `[tool.mypy]` 被它遮蔽，改那里没有效果。
 
+## 安全录制测试夹具
 
-## Developing in GitHub Codespaces
+不少编程助手的测试用**真实命令行输出**做的夹具（见 `test/providers/fixtures/`）。这类输出可能带着个人或敏感数据：登录横幅里的账号邮箱，藏在 ANSI 转义序列里、评审时肉眼容易漏掉的令牌。历史上就发生过真实事故，个人邮箱被这样合进仓库。
 
-The project runs end-to-end inside a Codespace. See [docs/codespaces.md](docs/codespaces.md)
-for how to start `cao-server`, forward port `9889`, and troubleshoot 404s on the
-forwarded URL.
+录制或更新实机夹具时：
 
+- 尽量用**一次性账号**录制，不要用个人或公司账号。
+- 提交前**清掉登录、横幅、身份相关的行**：真实邮箱换成 `user@example.com`，账号名换成占位符。
+- **看原始字节，而不是只看渲染结果**。密钥可能紧挨着 ANSI 转义码，正常终端渲染和 diff 里都看不见。
+- 优先使用扫描器认定为安全的保留占位符：`user@example.com`；AWS 场景用官方示例 `AKIAIOSFODNN7EXAMPLE`。
 
-## Recording test fixtures safely
+每个 PR 都会跑 gitleaks 密钥扫描，每周还会扫全历史（见 [SECURITY.md](SECURITY.md)）。本地可以这样跑：`scripts/security-scan.sh gitleaks`；也可以装上可选的 pre-commit 钩子（[`.pre-commit-config.yaml`](.pre-commit-config.yaml)，执行 `pre-commit install`），在密钥进提交之前拦住。万一真的泄漏了，先**轮换或吊销凭据**，再按 [SECURITY.md](SECURITY.md) 的泄漏处置流程决定是否需要重写历史。
 
-Many provider tests use fixtures captured from **live CLI output** (see
-`test/providers/fixtures/`). That output can embed personal or sensitive data —
-notably login/banner lines that print your account email, and tokens that hide
-inside ANSI escape sequences where they are easy to miss in review. A real
-incident (#436) merged personal emails this way.
+## 写文档
 
-When recording or updating a live-output fixture:
+假设读者是第一次打开这一页的人，而不是已经知道这次改动的人。照 [REVIEW.md 的 A10 检查](REVIEW.md) 执行：说清读者需要什么、怎么做、做完应该看到什么。
 
-- **Capture on a synthetic/throwaway account** where possible, not your personal
-  or corporate account.
-- **Scrub any login/banner/identity line before committing** — replace a real
-  email with `user@example.com`, an account name with a placeholder, etc.
-- **Skim the raw bytes, not just the rendered view.** A secret can sit next to
-  ANSI escape codes and not be visible in a normal terminal render or diff.
-- Prefer the reserved placeholders scanners already treat as safe:
-  `user@example.com`, and for AWS the documented `AKIAIOSFODNN7EXAMPLE`.
+## 写博客
 
-A gitleaks secret scan runs on every PR and weekly over full history (see
-[SECURITY.md](SECURITY.md#secret-scanning)); you can run it locally with
-`scripts/security-scan.sh gitleaks`, or enable the optional pre-commit hook
-([`.pre-commit-config.yaml`](.pre-commit-config.yaml)) with `pre-commit install`
-to catch secrets before they enter a commit. The same file installs two CAO
-Dojo trace hooks: the trace leak rule at commit time and the offline trace
-replay at push time (see
-[`examples/ag-ui/cao-dojo`](examples/ag-ui/cao-dojo/README.md#recorded-trace-and-drift-checks)).
-If a secret ever lands, follow the
-[Leak Response & Git-History Scrub Runbook](docs/security.md)
-— **rotate/revoke first**, rewrite history only if warranted by the runbook's
-severity triage table.
+文档站点有 `docusaurus/blog/` 用来放不适合塞进参考文档的内容：教程、设计深挖、真实项目里的使用记录。文章照常走 PR 评审。
 
+**适合写：** 教程与操作指南、某个子系统怎么工作的深挖、把编排模式组合成真实方案、编程助手或 MCP 集成记录、案例复盘——包括没走通的部分。
 
-## Writing documentation
+**不适合写：** 版本公告（`CHANGELOG.md` 和 GitHub Releases 已经覆盖）和产品营销。
 
-Write for a reader who is new to the page, not for someone who already knows
-the change. Use the plain-English and source checks in
-[check A10](REVIEW.md#a10-documentation-and-editorial-quality). For a procedure,
-state what the reader needs, what to do, and what success looks like.
+新增文章：
 
-## Writing a blog post
-
-The documentation site has a [blog](https://awslabs.github.io/cli-agent-orchestrator/blog)
-for content that doesn't fit the reference docs: tutorials, design deep dives,
-and accounts of using CAO on real work. Posts live in `docusaurus/blog/` and go
-through normal pull request review.
-
-**In scope:** tutorials and how-tos, deep dives on how a subsystem works,
-orchestration patterns composed into something real, provider or MCP integration
-write-ups, and case studies — including the parts that didn't work.
-
-**Out of scope:** release announcements (`CHANGELOG.md` and GitHub Releases
-already cover those, and we deliberately don't mirror them here) and product
-marketing.
-
-**Editorial review:** [@haofeif](https://github.com/haofeif) (Haofei Feng) owns
-editorial review for the blog — request their review on your PR. The build
-enforces structure, and [check A10](REVIEW.md#a10-documentation-and-editorial-quality)
-checks how a reader will use the post. Neither replaces the editor's decision.
-If you're unsure an idea fits, ask in a
-[discussion](https://github.com/awslabs/cli-agent-orchestrator/discussions)
-before you write; that's a cheaper conversation than a rejected draft.
-
-To add a post:
-
-1. Create `docusaurus/blog/YYYY-MM-DD-short-slug/index.md`. Use a *directory*
-   rather than a bare `.md` file so images sit next to the post and can be
-   referenced relatively (`![alt](./diagram.png)`).
-2. Add front matter — `title`, `authors`, and optionally `tags`, `slug`,
-   `description`, `image`:
+1. 建 `docusaurus/blog/YYYY-MM-DD-short-slug/index.md`。用**目录**而不是单个 `.md`，这样图片放在文章旁边，可以用相对路径引用（`![说明](./diagram.png)`）。
+2. 补 front matter：`title`、`authors`，可选 `tags`、`slug`、`description`、`image`。
 
    ```yaml
    ---
-   title: Orchestrating a three-agent review pipeline
+   title: 三智能体评审流水线怎么编排
    authors: [your-github-handle]
    tags: [tutorial, orchestration-patterns]
-   description: One sentence for search results and social previews.
+   description: 一句话，用于搜索结果与社交预览。
    ---
    ```
 
-3. Make sure you have an entry in [`docusaurus/blog/authors.yml`](docusaurus/blog/authors.yml)
-   — several contributors are already seeded there from public GitHub profile
-   data, so check before adding a duplicate, and correct your own name, title, or
-   avatar if the seeded values aren't what you'd want on a byline. The build
-   **fails** on an author with no entry, so this isn't optional. That file's
-   comments also cover the optional per-author listing page.
-4. Pick tags from [`docusaurus/blog/tags.yml`](docusaurus/blog/tags.yml). The
-   build **fails** on an unlisted tag; adding a new one is fine, just do it in
-   the same PR and say why. A post with no tags is also fine.
-5. Put `{/* truncate */}` after the first paragraph or two. Everything above it
-   becomes the summary on the blog index, and it must stand on its own. The build
-   **fails** without it. Use that MDX comment form, not the HTML `<!-- -->` one —
-   this site processes `.md` as MDX, where HTML comments are a syntax error.
-6. End with a takeaway or next step, then a short **About the author** or
-   **About the authors** section. Introduce the credited authors and explain
-   their connection to the work. Use details they have confirmed or already
-   published. Keep the front-matter byline too.
-7. Verify locally before pushing:
+3. 确认 [`docusaurus/blog/authors.yml`](docusaurus/blog/authors.yml) 里有你的条目。作者没有条目时构建**直接失败**，不是可选项。同名重复之前先查一遍；仓库里已有的条目信息不对就顺手改掉。
+4. 标签从 [`docusaurus/blog/tags.yml`](docusaurus/blog/tags.yml) 里挑。标签未登记时构建**失败**；新增标签可以，同一 PR 里加上并说明理由。不写标签也可以。
+5. 前一两段之后放 `{/* truncate */}`，它上面的内容会成为博客列表的摘要，必须能独立成段。缺了构建**失败**。要用这种 MDX 注释写法，不要用 HTML 的 `<!-- -->`——站点把 `.md` 当 MDX 处理，HTML 注释是语法错误。
+6. 结尾给结论或下一步，再写一小段**关于作者**，介绍署名作者与这项工作的关系，只用他们确认过或已经公开的信息。front matter 里的署名保留。
+7. 推送前本地验证：
 
    ```bash
    cd docusaurus
    npm install
-   npm run build   # onBrokenLinks: 'throw' — a dead link fails the build
-   npm run serve   # preview the built site
+   npm run build   # onBrokenLinks: 'throw'，死链会让构建失败
+   npm run serve   # 预览构建后的站点
    ```
 
-Style notes, mostly borrowed from how other AWS open source projects run their
-blogs:
+写法要求：
 
-* Use [Introducing conductor mode in Kiro Crew](https://kiro.dev/blog/conductor-mode/)
-  as a benchmark. It starts with a real coordination problem, explains how it
-  tested the design and what failed, and ends with limits and a next step.
-  Use the same standard of evidence, not the same article structure.
-* Start with a real task, incident, or decision. Show what happened and what it
-  taught you before giving background. For a tutorial, state what the reader
-  will be able to do and show the result they should expect.
-* Read the rendered post from the preview through the author introduction.
-  Remove repeated setup and keep details that explain a decision, establish a
-  claim, or help the reader act. Label mock data and illustrative media.
-* Write for a global audience — skip regional slang and idioms.
-* Avoid "easy" and "simple"; describe what a step actually involves instead.
-* Avoid absolute claims ("always", "never", "guarantees") and comparisons against
-  other products.
-* Run every command and code sample against a released version before you publish
-  it, and say which version you used.
-* Link to documentation pages by site route — `[handoff](/docs/patterns/handoff)`,
-  not a relative `../../docs/patterns/handoff.md` path, which Docusaurus can't
-  resolve from a blog post. `scripts/validate_markdown_links.py` skips
-  `docusaurus/blog/` for that reason; the site build is what checks these links.
-* Give images alt text, and don't include screenshots containing personal data —
-  the same scrubbing rules as test fixtures apply.
+- 从一个真实的任务、故障或决策写起，先讲发生了什么、学到什么，再补背景。教程类要先讲清读者做完能干什么、会看到什么结果。
+- 从预览里把正文连同作者介绍通读一遍，删掉重复的环境铺垫，留下能解释决策、支撑结论、帮读者动手的细节。示例数据与示意素材要标注清楚。
+- 面向全球读者，不用地域性俚语和俗语。
+- 少用「很简单」「轻松」，直接说这一步实际要做什么。
+- 少用绝对判断（「永远」「从不」「保证」），不拿别的产品做对比。
+- 命令和代码示例要对着已发布版本跑过，并写明用的哪个版本。
+- 站内文档用站点路由链接，例如 `[交接](/docs/patterns/handoff)`，不要写 `../../docs/patterns/handoff.md` 这种相对路径——Docusaurus 在博客里解析不出来。`scripts/validate_markdown_links.py` 因此跳过 `docusaurus/blog/`，这类链接靠站点构建检查。
+- 图片要写 alt 文本；不要放带个人数据的截图，清洗规则与测试夹具相同。
 
-Your post is contributed under the repository's Apache-2.0 license, like any
-other change.
+文章与其它改动一样，按仓库的 MIT 许可证贡献。
 
+## 从哪开始
 
-## Finding contributions to work on
-Looking at the existing issues is a great way to find something to contribute on. As our projects, by default, use the default GitHub issue labels (enhancement/bug/duplicate/help wanted/invalid/question/wontfix), looking at any 'help wanted' issues is a great place to start.
+翻现有 Issue 是最好的入口。标了「help wanted」的 Issue 通常可以直接上手。
 
+## 行为准则
 
-## Code of Conduct
-This project has adopted the [Amazon Open Source Code of Conduct](https://aws.github.io/code-of-conduct).
-For more information see the [Code of Conduct FAQ](https://aws.github.io/code-of-conduct-faq) or contact
-opensource-codeofconduct@amazon.com with any additional questions or comments.
+见 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。
 
+## 安全问题
 
-## Security issue notifications
-If you discover a potential security issue in this project we ask that you notify AWS/Amazon Security via our [vulnerability reporting page](http://aws.amazon.com/security/vulnerability-reporting/). Please do **not** create a public github issue.
+发现潜在安全问题**不要**开公开 Issue，按 [SECURITY.md](SECURITY.md) 的渠道私下报告。
 
+## 许可
 
-## Licensing
-
-See the [LICENSE](LICENSE) file for our project's licensing. We will ask you to confirm the licensing of your contribution.
+许可证见 [LICENSE](LICENSE)。合并前我们会与你确认贡献的许可归属。

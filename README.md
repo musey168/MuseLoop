@@ -4,8 +4,6 @@
 
 # museloop
 
-[简体中文](README.md) | [English](README.en.md)
-
 **museloop** 是一个本地优先的多智能体编排框架，面向 Codex CLI 等 AI 编程命令行工具。
 它把每个智能体运行在独立终端里，并通过 MCP（Model Context Protocol）以
 supervisor-worker 模式协调它们。一个 supervisor 智能体可以并行、串行，
@@ -61,6 +59,12 @@ museloop 位于你和常用 AI 编程命令行工具之间。你不再只能一�
 - **并行多智能体开发**：一个 supervisor 把前端、后端、测试分给不同专长的 worker
 - **代码评审流水线**：定义 YAML 工作流，自动跑提交、审查、汇总
 - **长任务交接**：把上下文交给下一个智能体接着做，不用从头讲
+
+## 环境要求
+
+- Python 3.11 或更高版本
+- [uv](https://docs.astral.sh/uv/)：Python 包管理与虚拟环境
+- Node.js 20+（只在自行构建 Web 界面时需要）
 
 ## 开发
 

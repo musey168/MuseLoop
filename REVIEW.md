@@ -1,376 +1,175 @@
-# Pull request review
+# PR 评审
 
-This is the review policy of this repository. People and the
-[PR Review workflow](.github/workflows/pr-review.yml) apply it; the
-[operator guide](.github/pr-review/README.md) owns the procedure. Keep the
-lessons here, not in prompts or agent profiles.
+本文是本仓库的评审口径。人和 [PR Review 流水线](.github/workflows/pr-review.yml) 都按它执行；流程步骤写在 [运维说明](.github/pr-review/README.md) 里。经验教训记在这里，不要散落到提示词或智能体配置里。
 
-An AI review is never an approval. People remain accountable for requirements,
-architecture, risk and merge decisions.
+AI 评审永远不算通过。需求、架构、风险与是否合并，责任在人。
 
-## General engineering rules
+## 通用工程规则
 
-All reviewers, people and agents, apply these rules.
+所有评审者——人和智能体——都执行下面这些。
 
-- **Fix the actual problem.** Trace the failing boundary and full data path.
-  Make only necessary changes; use existing capabilities before new architecture.
-- **Preserve approved architecture.** Check permission before necessity.
-  Platform limits or passing tests do not authorize a different boundary.
-- **Prevent overfitting.** No prompt-, entity-, source-, file- or fixture-specific
-  exceptions. Cover meaningfully different cases.
-- **Separate reasoning from validation.** Models handle semantic judgement.
-  Code handles authorization, schemas, exact membership, bounds, state,
-  idempotency, ownership and approved execution.
-- **Justify limits.** Defaults, caps, timeouts and fallbacks need a contract.
-  Never silently truncate or mistake a page, top-k result or sample for completeness.
-- **Keep responsibilities in their layer.** Avoid duplicate guidance,
-  unnecessary frameworks and executable wrappers for passive references.
-- **Preserve meaning.** Resolve canonical identities before joins. Keep
-  provenance, units and time zones.
-- **Represent outcomes honestly.** Distinguish missing, empty, partial,
-  unsupported, unauthorized, cancelled and failed. No silent source changes,
-  swallowed errors or success-shaped placeholders.
-- **Preserve security.** Maintain least privilege, approved networks,
-  authentication and actor/session ownership. Never expose secrets or governed
-  payloads.
-- **Check failure boundaries.** Trace retries, idempotency, races, atomicity,
-  continuation, cancellation and cleanup. Validate ownership before side effects.
-  Leave no uncontrolled children, resources or partial state.
-- **Keep surfaces consistent.** UI, API, events, artifacts and saved reports
-  must reflect the same authoritative outcome.
-- **Update coupled contracts.** Keep producers, consumers, tests, docs, prompts,
-  schemas and manifests consistent; preserve supported and mixed-version behavior.
-- **Test the requirement.** Use independent oracles, the reported case,
-  meaningfully different cases and relevant failure boundaries.
-- **Make accurate evidence claims.** Verify uncertain platform behavior from
-  authoritative sources. Attribute evidence to its revision and environment;
-  distinguish executed, skipped, failed, blocked and unavailable work.
-  Missing evidence is not a code defect; green CI is not architectural proof.
+- **修真正的问题。** 顺着出错的边界和完整数据路径追下去。只做必要的改动；有现成能力先用现成能力，不要先上新架构。
+- **守住已批准的架构。** 先确认有没有权限改，再讨论该不该改。平台限制或测试通过都不能作为越界改动的理由。
+- **防止过拟合。** 不许为某个提示词、实体、数据源、文件或夹具开特例。覆盖要有真正的差异。
+- **判断与校验分家。** 语义判断交给模型；鉴权、schema、精确成员关系、边界、状态、幂等、归属与已批准的执行交给代码。
+- **限制要有依据。** 默认值、上限、超时和降级都要有约定。不许悄悄截断，也不许把一页、top-k 的结果或采样当成全集。
+- **职责留在本层。** 避免重复的指导文本、不必要的框架，以及给被动引用包一层可执行外壳。
+- **保住语义。** 连接之前先归一身份。来源、单位、时区都要保留。
+- **如实表达结果。** 缺失、空、部分、不支持、无权、取消、失败要区分开。不许悄悄换数据源、吞异常，或用「看起来成功」的占位值。
+- **守住安全。** 维持最小权限、受控网络、认证与操作者/会话归属。绝不暴露密钥或受管控的数据。
+- **检查失败边界。** 追重试、幂等、竞态、原子性、续跑、取消与清理。有副作用之前先校验归属。不许留下失控的子进程、资源或半成品状态。
+- **界面口径一致。** 界面、接口、事件、产物与落盘报告必须反映同一个权威结果。
+- **同步耦合契约。** 生产者、消费者、测试、文档、提示词、schema 与清单要一起改；兼容版本与混合版本的行为要保住。
+- **测的是需求。** 用独立判据、上报过的用例、有真实差异的用例以及相关失败边界来验证。
+- **证据要说准。** 不确定的平台行为要查权威来源。证据要标明版本与环境；区分已执行、已跳过、已失败、被阻塞与拿不到。缺证据不等于代码有问题；CI 全绿也不是架构正确的证明。
 
-## Repository-specific rules
+## 本仓库的附加规则
 
-Apply these rules with the general rules.
+这些规则和通用规则一起用。
 
-- **Review against the contract, not the CI result.** The contract is the
-  linked issue, the docs and the existing interfaces. Do not invent
-  requirements; lint owns code style.
-- **Review one head and the whole PR.** CI on a head behind `main` tested an
-  older merge, and a retarget starts no CI run. So trace the head merged with
-  the current base: each conflict resolution keeps both sides, and the tests,
-  gates and generated copies of the base still pass. Each review covers the
-  full PR, not only the new commits. If you did not check an earlier finding
-  again at this head, say so; do not call it open.
-- **Trace, and say what you did not check.** The review agents only read: they
-  trace the code and do not run it. A risk that you name is a candidate
-  finding, not a note: trace its trigger, or mark the check not checked.
-- **Prove each finding.** Cite a failing input, a code path or a passage at the
-  head. For a passage, explain what a reader would misunderstand or be unable
-  to do. Check a suggested code fix against the same inputs, or say it is
-  untested.
-- **Check a claim at its source.** Take a claim about a tool or a control from
-  the vendor docs, the config that the tool reads, the ruleset or the run log,
-  not from another document. A control binds only the people who cannot
-  bypass it.
+- **对着契约评审，不是对着 CI 结果。** 契约是关联 Issue、文档与既有接口。不要自己发明需求；代码风格归 lint 管。
+- **审一个 head，也审整个 PR。** head 落后于 `main` 时，CI 测的是旧的合并结果；改 base 分支不会触发新的 CI。所以要审 head 与当前 base 合并后的结果：每次解冲突都要保住两边，base 的测试、门禁与生成副本仍然通过。每轮评审覆盖整个 PR，不只是新增的提交。如果上一轮的某个结论这一轮没再核，就明说没核，不要标成「仍未解决」。
+- **只追踪，并说清没查什么。** 评审智能体只读代码，不执行。你点出的风险只是候选发现，不是结论：要么把触发路径追出来，要么标成未检查。
+- **每个发现都要能证明。** 给出在 head 上失败的输入、代码路径或段落。对段落类问题，说明读者会误解什么、做不到什么。给出的改法要拿同样的输入核过，否则就说没验。
+- **结论查到源头。** 关于工具或某个管控的说法，去厂商文档、工具真正读的配置、规则集或运行日志里核，不要拿另一份文档当依据。一个管控只能约束无法绕过它的人。
 
-## Stage 1: justification
+## 第一阶段：该不该做
 
-A review has two stages. Stage 1 applies J1 and J2 to the whole PR: it decides
-if the PR should exist in its current form. If a check is not met, the review
-stops and reports the reason, and no line check runs. A stop is not a change
-request. The author can answer with evidence or change the approach, and a
-maintainer starts a new review.
+评审分两阶段。第一阶段用 J1、J2 判断整个 PR：它是否应该以现在的形态存在。任一不满足，评审就停下并给出理由，不再进入逐行检查。停下不是打回：作者可以拿证据回应或换方案，由维护者发起新一轮评审。
 
-Report `not_met` only with evidence: cite the PR description, the linked
-issue, or a path or a passage at the head. Doubt, taste or a short PR
-description is not a reason. If the evidence shows no problem, the check is
-met.
+只有拿到证据才能判 `not_met`：引用 PR 描述、关联 Issue，或 head 上的路径与段落。你的疑虑、口味、或者描述写得短，都不算理由。证据看不出问题的，就算满足。
 
-### J1. First principles
+### J1. First principles（第一性原理）
 
-The PR has a reason to exist, and each change serves it.
+这个 PR 有存在的理由，且每处改动都在服务这个理由。
 
-- **Intent.** State the intent in one sentence: a fix or an addition. List
-  each change that a user, a caller or an operator can see. In a fix, name
-  each change that the fix does not need.
-- **Should it exist.** For each change, ask what fails if you delete it. A
-  requirement that the PR copies from another project or an old design, and
-  that the contract does not ask for, is not a reason.
-- **Does it exist already.** Search this repository, the standard library and
-  the current dependencies. A second way to do the same thing needs a reason.
-- **Does it fix the cause.** A fix changes the cause, not only the symptom.
-  Find each sibling of the cause and give its path. A fix that leaves a
-  sibling open says why.
+- **意图。** 一句话说清意图：是修问题，还是加能力。列出用户、调用方或运维能感知到的每一处改动。修问题时，明确指出哪些改动这个修复并不需要。
+- **该不该有。** 对每处改动问一句：删掉它，什么会坏？从别的项目或旧设计里抄来、而契约并未要求的东西，不算理由。
+- **是不是已经有了。** 在本仓库、标准库和现有依赖里搜一遍。同样的功能再来一套，要有理由。
+- **是否修到了根因。** 修复要改原因，不能只压症状。找出根因的每个同类位置并给出路径；留了一个没修，要说明原因。
 
-### J2. Design
+### J2. Design（设计）
 
-The approach fits the problem and this repository.
+方案要贴合问题本身，也贴合本仓库。
 
-- **Solves the problem.** The approach solves the stated problem end to end,
-  from the trigger to the result that a user sees.
-- **Layer and owner.** The change is in the layer and the module that own the
-  behavior. It adds no second owner for the same state or rule.
-- **Proportion.** Name the strongest simpler alternative, such as a smaller
-  change or an existing capability. J2 is not met if that alternative meets
-  the same contract.
-- **One-way doors.** A change to a public API, a schema, a config key, saved
-  data or a default has a compatibility or rollback path. A5 owns the
-  compatibility details; J2 asks only if the change can be undone.
+- **能解决问题。** 方案从头到尾解决所声明的问题：从触发到用户看到的结果。
+- **层次与归属。** 改动落在拥有该行为的层和模块里，不为同一份状态或规则造出第二个归属方。
+- **成比例。** 说出最有力的更简方案，比如更小的改动或现有能力。如果那个方案同样满足契约，J2 即不成立。
+- **单向门。** 改公开接口、schema、配置键、落盘数据或默认值，必须有兼容或回滚路径。兼容细节归 A5；J2 只问能不能撤回来。
 
-## Stage 2: line checks
+## 第二阶段：逐行检查
 
-If stage 1 finds the PR justified, the same reviewers apply these checks to
-the changed lines.
+第一阶段认定 PR 站得住，同一批评审者再对改动行做下面这些检查。
 
-### A1. Correctness
+### A1. Correctness（正确性）
 
-The change does what its contract says, for each allowed input.
+改动在每种允许的输入下都符合契约。
 
-- **One rule for all providers.** Check each new rule, branch, constant and
-  prompt line on its own. Shared code, prompts and tests have no text for one
-  provider only.
-- **No pass without work.** A check that did no work fails, such as a scan
-  with no commit range, an empty input or a skipped job. A failed fan-out
-  never passes. Show that each new or affected check can fail, for example
-  that CI runs it and a stale copy cannot satisfy it, and that each valid
-  case still passes.
-- **Catch narrowly.** A broad catch must not turn a stop, such as a `409`
-  halt, into a partial result.
-- **Every sibling.** A fix or a new field reaches each call site, copy,
-  writer, reader, backend and transport path with the same role. Search for
-  the siblings; do not rely on a caller to check first.
-- **Status detection.** A status rule reads the structure of the output, not
-  words that a reply, a setting or a locale can change. Test it on real
-  captures of each layout, also wrapped and narrow panes. A running turn never
-  reads as finished, and a finished turn never stays busy. A state changes
-  only on a complete frame, and newer evidence, such as an exit, ends a
-  latched state.
+- **所有助手同一套规则。** 每条新规则、分支、常量、提示词行都要单独核一遍。共享代码、提示词与测试里不能出现只对某一个助手成立的文本。
+- **没干活不算通过。** 空转的检查算失败：没有提交范围的扫描、空输入、被跳过的任务。扇出失败也绝不能通过。要证明每个新增或受影响的检查**能**失败，比如 CI 真的会跑它、旧副本无法满足它，并且每个合法用例仍然通过。
+- **捕获要收窄。** 宽泛的 catch 不得把「停下」这类语义（例如 `409` 中止）变成部分结果。
+- **每个同类位置。** 修复或新增字段要覆盖每个同角色调用点、副本、写入方、读取方、后端与传输路径。自己去搜同类位置，不要指望调用方先检查。
+- **状态识别。** 状态规则读输出的结构，而不是读可能被回复内容、设置或语言环境改掉的词。用各布局的真实抓取结果测，包括折行和窄面板。运行中的回合不能读成结束，结束的回合不能卡在忙。状态只在完整帧到达时改变，更新的证据（比如进程退出）要能结束锁存状态。
 
-### A2. Regressions
+### A2. Regressions（回归）
 
-Behavior that the PR did not mean to change still works.
+PR 没打算改的行为仍然好使。
 
-- **Release path.** PR CI does not run the release path. For a release or
-  packaging change, check what a release publishes, such as the wheels and the
-  tag trees, and the state that earlier releases left. A release step is
-  atomic: if it fails, `CHANGELOG.md` and the fragments stay as they were.
-- **Existing state.** Test a change from the state that earlier runs,
-  restarts and releases left, built from released files, not from the head.
-  A later run keeps what an earlier run set.
+- **发布路径。** PR 的 CI 不跑发布路径。碰发布或打包的改动，要核发布到底产出了什么（wheel、tag 树），以及历史版本留下的状态。发布步骤要原子：中途失败时 `CHANGELOG.md` 与变更碎片保持原样。
+- **既有状态。** 从历史运行、重启与发布留下的状态出发测，用已发布的文件构造，而不是用 head。后一次运行要保住前一次运行设定的东西。
 
-### A3. Edge cases
+### A3. Edge cases（边界情况）
 
-Empty, missing, partial, stale, large, concurrent, cancelled and timed-out
-states.
+空、缺失、部分、过期、超大、并发、取消、超时。
 
-- **Each form of input.** A parser, a pattern or a fix for one bad input lists
-  each form of input in its class, valid, almost valid and bad, and tests each
-  one. Examples are a delimiter inside content, input split at any byte, a NUL
-  byte, a lone surrogate and bytes that are not valid UTF-8. Parse an external
-  format by its full grammar, or let the tool that owns it parse it.
+- **输入的每一种形态。** 解析器、模式或对某个坏输入的修复，要列出这一类输入的全部形态——合法、近似合法、坏——并逐个测。典型例子：内容里出现的分隔符、在任意字节处被切断的输入、NUL 字节、孤立代理项、非法 UTF-8 字节。解析外部格式就按它完整的语法来，或者交给拥有该格式的工具去解析。
 
-### A4. Security
+### A4. Security（安全）
 
-Trust boundaries, secrets, permissions, injection and the supply chain.
+信任边界、密钥、权限、注入与供应链。
 
-- **Exploit path.** A security finding names the trust boundary, the attacker
-  capability and the exploit path.
-- **Provider tool limits.** Check the
-  [provider enforcement](docs/tool-restrictions.md#provider-enforcement)
-  table: a soft provider limits tools only by prompt. `--yolo` and
-  `allowedTools: ["*"]` remove every limit. Without the `@cao-mcp-server`
-  grant, four CAO callback tools stay reachable. Each CLI also reads its own
-  user config, such as MCP servers and hooks.
-- **Workflow secrets.** A `pull_request` run uses the workflow file of the PR.
-  Keep a secret in an environment that only `main` can use. A job that holds a
-  secret never runs PR code, and a separate job without the secret writes to
-  the PR. PR artifacts, `workflow_run` data and comments are untrusted.
-  Install a tool that reviews or gates a PR from the base or a pinned release.
-- **Gates fail closed.** A summary gate runs with `if: always()`, fails on
-  `failure` or `cancelled`, and accepts a skip only from an allowlist, because
-  GitHub counts a skipped check as a pass. A required workflow has no path
-  filter and also runs on `merge_group`.
-- **Gate config.** A config file in any folder can weaken a gate, for Ruff,
-  mypy, black, isort, pytest, Trivy or gitleaks. `test/test_codeowners_risk.py`
-  pins the gate settings and their owners. Report a new or changed gate
-  setting, or a gate or trust-boundary file with no code owner, unless the
-  linked issue approves it.
-- **Ignore entries.** A scanner ignore entry has a reason and a scope. A
-  vulnerability exemption also has a reachability statement and an expiry of
-  at most 14 days, and a code owner reviews it.
-- **Test credentials.** A test builds a fake credential at run time. gitleaks
-  fails on a literal one anywhere in the PR history.
-- **Complete controls.** A guard, validator, approval binding or scan reads
-  every input that the protected action reads, with the same parser, config
-  sources and precedence. It covers each equivalent entry point and
-  transitive dependency, and it refuses when it cannot read its policy.
+- **利用路径。** 安全类发现要指明信任边界、攻击者能力和利用路径。
+- **助手侧的权限限制。** 软限制的助手只靠提示词约束工具；`--yolo` 和 `allowedTools: ["*"]` 会去掉全部限制；不给 `@museloop-mcp-server` 授权时，四个回调工具仍然可达。各家命令行还会读自己的用户配置，比如 MCP 服务与 hook。
+- **工作流密钥。** `pull_request` 触发时用的是 PR 里的工作流文件。密钥只能放在仅 `main` 能用的 environment 里：持有密钥的任务绝不跑 PR 代码，写回 PR 的事交给另一个不带密钥的任务。PR 产物、`workflow_run` 数据与评论一律视为不可信。给 PR 做评审或门禁的工具，要从 base 或已发布的固定版本安装。
+- **门禁必须失败闭合。** 汇总门禁用 `if: always()`，遇到 `failure` 或 `cancelled` 就失败，跳过只在白名单允许时才认，因为 GitHub 把跳过的检查算作通过。必需的工作流不要加路径过滤，并且也在 `merge_group` 上跑。
+- **门禁配置。** 任意目录下的配置文件都可能削弱门禁（Ruff、mypy、black、isort、pytest、Trivy、gitleaks）。`test/test_codeowners_risk.py` 钉住了门禁设置及其归属。门禁配置新增或变化、或者门禁/信任边界文件没有 code owner，都要报出来，除非关联 Issue 里明确批准。
+- **忽略项。** 扫描器的忽略项要有理由和范围。漏洞豁免还要有可达性说明、不超过 14 天的有效期，并由 code owner 复核。
+- **测试凭据。** 测试里的假凭据要在运行时构造。PR 历史里出现任何字面量凭据，gitleaks 都会失败。
+- **管控要完整。** 守卫、校验器、审批绑定或扫描，必须用同一套解析器、同一批配置来源与优先级，读到被保护动作会读的每一个输入。要覆盖每个等价入口和传递依赖，读不到策略时拒绝。
 
-### A5. Compatibility
+### A5. Compatibility（兼容性）
 
-Providers, Python versions, operating systems, configs, saved data and APIs.
+助手、Python 版本、操作系统、配置、落盘数据与接口。
 
-- **New provider.** The PR records one end-to-end run of
-  [`examples/assign`](examples/assign/README.md) at its head, with the new
-  provider for all five agents (step 9 of the
-  [provider guide](skills/cao-provider/SKILL.md)). The record gives the
-  commit, the CLI version, the model and the command, and shows that:
-  1. the supervisor assigns three tasks to three analysts in parallel;
-  2. it then waits on a `handoff` to `report_generator`;
-  3. the inbox shows a delivered `send_message` reply from each analyst;
-  4. the final report uses the template and all three results;
-  5. the tool calls of the supervisor show that it did no analysis itself.
+- **新助手。** 要为每个助手补一条端到端实跑记录（会话里派工、worker 回传、报告汇总）。只有 worker 单元测试、模拟回复或针对某一家的提示词，不足以证明流程成立。
+- **CI 没跑的东西。** PR CI 不会跑 `pyproject.toml` 支持的所有 Python 版本，也不覆盖所有操作系统、shell、助手命令行版本与文档里写的运行方式。这些地方行为有差异，要单独核，包括用户真实的 PATH、shell 配置、安装位置与子进程环境。
 
-  Worker tests, a simulated reply or a prompt for one provider do not prove
-  the flow. Without the record, A5 is not checked.
-- **What CI does not run.** PR CI does not run every Python version that
-  `pyproject.toml` supports, or every supported operating system, shell,
-  provider CLI version and documented run mode. Check the behavior that
-  differs there, also in the user's real PATH, shell config and install
-  location, and in child processes.
+### A6. Test quality（测试质量）
 
-### A6. Test quality
+测试要证明需求，而不只是证明代码当下的样子。
 
-The tests prove the requirement, not only the code as written.
+- **在 base 上会失败。** 新测试应当能在 base 上失败，或者明确说明它只是钉住既有行为。
+- **跑真代码。** 测试要调用 PR 改的那个真函数；给它打桩证明不了任何事。状态来自生产代码，假实现要符合真实依赖的返回，断言的信号只能来自被测路径。
+- **行为覆盖。** 生产代码新增、改变或删掉的每个行为（分支、条件、取值、结果、错误路径、副作用），都要有一个在行为出错时会失败的测试。一个测试可以覆盖同一行为的全部代码行；只因为变异体改坏了别的东西才失败的测试，不算覆盖。
+- **确定性。** 数工作量，不数秒；断言性质，不断言事件循环的 tick 次数。线程之间交接用屏障。共享状态要还原，并远离真实的 `HOME`、`~/.aws`、终端后端与 `MUSELOOP_*` 设置。不稳定的测试要修根因，不是加重试。
+- **覆盖率。** Codecov 的评论只是参考，棘轮才是门禁。
 
-- **Fails on the base.** A new test fails on the base, or says that it pins
-  existing behavior.
-- **Real code.** A test runs the real function that the PR changes. A stub of
-  that function proves nothing. Test state comes from production code, fakes
-  match what the real dependency returns, and the signal that a test checks
-  comes only from the path under test.
-- **Changed behavior.** For each behavior that the PR adds, changes or
-  removes in production code, name a test that fails if the behavior is
-  wrong. A behavior is a branch, a condition, a value, a result, an error path
-  or a side effect. One test can cover all the lines of one behavior. A test
-  that fails only because a mutant breaks something else does not cover the
-  behavior.
-- **Deterministic.** Count the work, not the seconds, and assert the property,
-  not a count of event-loop ticks. Use a barrier for a handoff between
-  threads. Restore shared state, and keep away from the real `HOME`, `~/.aws`,
-  tmux and `CAO_*` settings. Fix a flaky test at its cause, not with a retry.
-- **Coverage.** The Codecov comment is information; the coverage ratchet is
-  the gate.
+### A7. Performance（性能）
 
-### A7. Performance
+热路径、无上限的循环、阻塞调用与多余的接口调用。
 
-Hot paths, loops with no limit, blocking calls and extra API calls.
+- **CI 开销。** PR 工作流会取消被取代的运行，`main` 上不会。一次推送只跑一遍各测试套件。
+- **正则开销。** 跑在终端输出或其它不可信文本上的正则必须线性时间。新的助手模块要在 `test/test_status_pattern_redos_guard.py` 里登记，然后逐条处理它报出的模式（登记或豁免）。行内正则守卫查不到。
+- **隔离。** 一个慢的、失败的或等待中的事项，不能通过共享循环、锁、连接或队列拖住无关工作。
 
-- **CI cost.** A PR workflow cancels its superseded runs, but not on `main`.
-  One push runs each test suite once.
-- **Regex cost.** A regex on terminal output or other untrusted text runs in
-  linear time. List a new provider module in
-  `test/test_status_pattern_redos_guard.py`, then register or exempt each
-  pattern that it reports. The guard does not check an inline pattern.
-- **Isolation.** One slow, failed or waiting item does not block unrelated
-  work through a shared loop, lock, connection or queue.
+### A8. Operations（运维）
 
-### A8. Operations
+日志、错误、超时、重试、清理，以及出故障时运维看到什么。
 
-Logs, errors, timeouts, retries, cleanup and what an operator sees on failure.
+- **定时任务。** 定时任务要有负责人，也要有失败时自动开或更新 Issue 的步骤。GitHub 只通知最后改 cron 那一行的人。
+- **超时。** 每个任务和步骤的超时要能容纳最大的输入。起不来或跑不完的运行要落到失败或 neutral，不能一直挂着，也不能算通过。连接超时或空闲超时都不限制总时长。服务端的等待要短于每个客户端的超时；上限来自实际执行它的那个进程的配置。
 
-- **Scheduled jobs.** A scheduled job has an owner and a step that opens or
-  updates an issue when it fails. GitHub tells only the person who last edited
-  the cron line.
-- **Timeouts.** Each job and step has a timeout that fits the largest input. A
-  run that cannot start or finish ends as failed or neutral; it never hangs or
-  passes. A connect or idle timeout does not limit the total time. A server
-  wait stays below the timeout of each client, and a limit comes from the
-  settings of the process that applies it.
+### A9. Maintainability（可维护性）
 
-### A9. Maintainability
+新概念的名字、重复代码、需要同步的契约。
 
-The names of new concepts, duplicate code, and contracts kept in sync.
+- **说法要跟得上代码。** 代码注释和 PR 里的说法都要对着代码核；行为变了，PR 里要同步改文档、示例与 changelog。
 
-- **Keep claims current.** Check code comments and PR claims against the code.
-  Check that the PR also updates the docs, examples and changelog when behavior
-  changes.
+### A10. Documentation and editorial quality（文档与编辑质量）
 
-### A10. Documentation and editorial quality
+任何面向读者的改动都适用，包括 README、指南、参考页、发布说明与博客。要把每个改动页放到上下文里读，不只看 diff。博客要从标题、摘要一路读到最后一节，包括图注和作者署名。
 
-Apply this check to reader-facing changes in any format, including READMEs,
-guides, reference pages, release notes and blog posts. Read each changed page
-in context, not just the diff. For a blog post, read from the title and preview
-to the last section, including captions and author credit.
+- **以新人视角读。** 说明目标读者是谁、这一页帮他们理解或完成什么。先给结论。用主动语态、简单时态，一句话一个主意思。同一个东西用同一个词。术语先用后定义，条件写在依赖它的步骤之前。操作流程用编号步骤。填充话、重复铺垫、没解释的行话、无依据的断言，要点出原文位置并说明它怎么妨碍读者。不要猜是谁、用什么工具写的。
+- **核实内容。** 断言、命令与示例要追到实现、发布版本或来源。要核读者需要的前置条件、预期结果和限制。区分实跑与模拟/示意，区分提案与已上线行为。不要执行 PR 里的代码。
+- **把博客当文章读。** 标题和摘要要能独立成立。开头给出具体的问题、故障或任务，以及为什么重要。讲清发生了什么、学到什么、还剩哪些限制。结尾给结论或下一步。新增或大改的文章，结尾要有一小段经核实的作者介绍；署名本身不算介绍。标准可参考 [CONTRIBUTING.md 的博客一节](CONTRIBUTING.md#写博客)。
+- **报告覆盖范围与影响。** 检查记录里要写明读了哪些材料、核了什么，即使没有发现也要写。覆盖不全用 `not_checked`，确实不涉及读者可见内容才用 `not_applicable`。文字妨碍读者理解要点或完成受支持的操作、或者缺必需的作者介绍，用 P2。只是局部措辞问题、不影响读者往下读，用 P3。P1 只留给下方严重度表里那几类失败，不用于文风问题。构建通过不能替代这项检查，也不能替代博客编辑的评审。
 
-- **Read as a newcomer.** Identify the intended reader and what the page helps
-  them understand or do. Put the point first. Use active voice, simple tenses
-  and one main idea per sentence. Use the same term for the same thing.
-  Define terms before use and put conditions before the steps that depend on
-  them. Use numbered steps for a procedure. Flag filler, repeated framing,
-  unexplained jargon or unsupported claims by citing the passage and explaining
-  how it gets in the reader's way. Do not guess who or what wrote it.
-- **Verify the content.** Trace claims, commands and examples to the relevant
-  implementation, release or source. Check the prerequisites, expected
-  results, and limits a reader needs. Distinguish a real run from a mock or
-  illustration, and a proposal from shipped behavior. Do not run PR code.
-- **Read the blog as an article.** The title and preview stand on their own.
-  The opening gives a concrete problem, incident or task and why it matters.
-  Show what happened, what the team learned and what limits remain. End with
-  a takeaway or next step. A new or substantially rewritten post ends with a
-  short, verified introduction to its credited authors. A byline is not an
-  introduction. See [Writing a blog post](CONTRIBUTING.md#writing-a-blog-post)
-  for an example of the standard.
-- **Report coverage and impact.** In the check note, identify the material
-  reviewed and what you verified even if there are no findings. Use
-  `not_checked` for partial coverage and `not_applicable` only if no
-  reader-facing content is affected. Use P2 if the writing keeps readers from
-  understanding the main point or completing a supported task, or if a required
-  author introduction is missing. Use P3 for local wording problems that do
-  not stop a reader. Use P1 only for the failures in the severity table, not
-  for writing style. A passing build does not replace this check or the blog
-  editor's review.
+## 严重度
 
-## Severity
-
-| Label | Tier | Meaning | Blocks merge |
+| 标签 | 等级 | 含义 | 是否阻塞合并 |
 | --- | --- | --- | --- |
-| P1 | Must Fix | Breaks security, authorization, data integrity or the approved architecture; loses or corrupts data; or presents wrong results as correct. | Yes |
-| P2 | Should Fix | A defect on a supported path; a missing failure, empty or partial state; or a missing coupled test, document, prompt or schema. | Yes |
-| P3 | Good To Fix | A real problem that does not need a fix before the merge, such as a weak low-risk test or a minor writing problem. | No |
+| P1 | 必修 | 破坏安全、授权、数据完整性或已批准的架构；丢失或损坏数据；或把错误结果当成正确结果呈现 | 是 |
+| P2 | 应修 | 受支持路径上的缺陷；缺失失败/空/部分状态；或缺少配套的测试、文档、提示词、schema | 是 |
+| P3 | 可修 | 真实问题，但不必在合并前解决，比如偏弱的低风险测试或轻微措辞问题 | 否 |
 
-Severity follows the control and the impact, not the audience size or known
-exploits. An old defect counts only if this PR introduces it, newly exposes it
-or must fix it; set `pre_existing` for it. A red or missing CI result is not a
-finding by itself: find the defect in the code. A fix is not a severity
-downgrade.
+严重度看管控与影响，不看受众规模或已知的利用情况。老问题只有在本 PR 引入、新近暴露或必须顺手修时才算，并标 `pre_existing`。CI 红了或缺结果本身不算发现：要到代码里把缺陷找出来。修好了也不降级。
 
-## Risk level
+## 风险等级
 
-Give the risk of the whole PR, with one to five concrete reasons. Start from
-the changed paths:
+给出整个 PR 的风险等级，附一到五条具体理由。先从改动路径判断：
 
-- high: a path that `.github/CODEOWNERS` owns.
-- medium: provider status detection, tool permissions, the MCP or API surface,
-  a dependency manifest or lockfile, or another file in `scripts/`; or about
-  800 changed lines or 40 changed files, not counting lockfiles.
-- low: all other PRs.
+- 高：`.github/CODEOWNERS` 里指派了负责人的路径。
+- 中：助手状态识别、工具权限、MCP 或接口面、依赖清单或锁文件、`scripts/` 下的其它文件；或约 800 行改动、40 个改动文件（不算锁文件）。
+- 低：以上之外的 PR。
 
-Raise the level for a reason that the paths do not show, and say why. Never
-lower it. A maintainer can ask for a second, independent review of a
-high-risk PR.
+路径看不出来的理由可以上调等级，并说明原因；永远不要下调。高风险 PR，维护者可以要求再做一次独立评审。
 
-## Approval and merge
+## 通过与否决
 
-- **The workflow never approves a PR.** After its comment, it assigns the
-  maintainer who started it. If the result is No blocking findings, it also
-  approves the waiting CI runs of the reviewed head. If the review accepts a P1
-  or P2, it requests changes. Only a dismissal clears that request: by a later
-  complete review of the PR head that accepts no P1 or P2, or by a maintainer.
-- **A maintainer approves** at the head that merges. A push removes an
-  approval, also "Update branch", and a review posted as a comment does not
-  count. Do not approve from an AI report alone: read the change and say what
-  you checked. An AI post that says that the review did not run, for example
-  because of a quota or a timeout, is not a review.
-- **A bypass is break-glass.** A change request does not stop an admin merge.
-  Post the reason before a bypass merge. A status bypass skips CI on the
-  latest `main`; a review bypass skips a person.
+- **流水线永远不批 PR。** 评论之后，它把 PR 指派给触发它的维护者。结果是「无阻塞发现」时，它会顺带批准被评审 head 上排队中的 CI 运行；如果接受了 P1 或 P2，就请求改动。只有后一次覆盖 PR head、且不接受任何 P1/P2 的完整评审，或者维护者本人，才能解掉这个请求。
+- **由维护者批准**，批准的是最终合并的那个 head。推一次提交就会清掉批准（「Update branch」也一样），以评论形式发的评审不算。不要只凭 AI 报告就批准：自己读改动，并说明你核了什么。AI 说评审没跑成（比如额度或超时），等于没有评审。
+- **绕过是应急手段。** 请求改动并不阻止管理员合并。绕过合并前要先写下理由：绕过状态检查等于跳过最新 `main` 上的 CI，绕过评审等于跳过一个人。
 
-## Add a lesson
+## 加一条教训
 
-When a review misses a defect, add the lesson to the check that should have
-found it. Keep each rule short and generic, merge it with a rule that says the
-same thing, and give the source in the commit message. Only a check uses a
-`### A1. Title` heading, because the workflow reads the checks from these
-lines. A check with a `J` ID is a stage 1 check. The workflow needs J1, J2
-and at least one line check. The workflow reads this file from the dispatched
-ref; a copy in the PR is evidence only. `.github/CODEOWNERS` gives this file
-to `@awslabs/multiq`.
+评审漏掉缺陷时，把教训加进本该发现它的那条检查。规则要短、要通用；和已有的同类规则合并；来源写在提交信息里。只有检查项用 `### A1. Title（中文名）` 这种三级标题，因为流水线按这些行读取检查项。带 `J` 编号的是第一阶段检查。流水线需要 J1、J2 和至少一条逐行检查。流水线从被派发的 ref 上读这份文件，PR 里的副本只能当证据。本文件的负责人登记在 `.github/CODEOWNERS`。
