@@ -40,8 +40,8 @@ func TestFirstStartCreatesAndMigratesVersionQueryable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("查询迁移版本失败：%v", err)
 	}
-	if v != 5 {
-		t.Fatalf("首次迁移后版本应为 5，得到 %d", v)
+	if v != 6 {
+		t.Fatalf("首次迁移后版本应为 6，得到 %d", v)
 	}
 
 	// settings 表应已建好，可正常读写。
@@ -126,8 +126,8 @@ func TestMigrateIdempotentAndKeepsData(t *testing.T) {
 		t.Fatalf("重复迁移应幂等无错：%v", err)
 	}
 	v, _ := st.CurrentVersion(context.Background())
-	if v != 5 {
-		t.Fatalf("重复迁移后版本仍应为 5，得到 %d", v)
+	if v != 6 {
+		t.Fatalf("重复迁移后版本仍应为 6，得到 %d", v)
 	}
 	if got, ok, _ := st.GetSetting(context.Background(), "k"); !ok || got != "v1" {
 		t.Fatalf("重复迁移不应丢数据，得到 %q ok=%v", got, ok)
@@ -136,8 +136,8 @@ func TestMigrateIdempotentAndKeepsData(t *testing.T) {
 	// 关闭后用新 Store 重开（模拟进程重启），版本与数据应保留。
 	st.Close()
 	st2 := openMigrated(t, dbPath)
-	if v2, _ := st2.CurrentVersion(context.Background()); v2 != 5 {
-		t.Fatalf("重启后版本应仍为 4，得到 %d", v2)
+	if v2, _ := st2.CurrentVersion(context.Background()); v2 != 6 {
+		t.Fatalf("重启后版本应仍为 6，得到 %d", v2)
 	}
 	if got, ok, _ := st2.GetSetting(context.Background(), "k"); !ok || got != "v1" {
 		t.Fatalf("重启后数据应保留，得到 %q ok=%v", got, ok)
