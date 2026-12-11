@@ -1,10 +1,10 @@
-# museloop Documentation Site
+# museloop 文档站
 
-This directory contains the documentation website for museloop, built with [Docusaurus](https://docusaurus.io/).
+本目录是 museloop 的文档站，基于 [Docusaurus](https://docusaurus.io/) 构建。
 
-The site is deployed to https://musey168.github.io/museloop/ via GitHub Pages.
+站点通过 GitHub Pages 部署到 https://musey168.github.io/museloop/。
 
-## Local Development
+## 本地开发
 
 ```bash
 cd docusaurus
@@ -12,132 +12,115 @@ npm install
 npm run start
 ```
 
-This starts a local development server at `http://localhost:3000/museloop/` with hot reloading.
+这会在 `http://localhost:3000/museloop/` 启动本地开发服务器，支持热重载。
 
-## Build
+## 构建
 
 ```bash
 npm run build
 ```
 
-This generates static content into the `build` directory.
+这会把静态内容生成到 `build` 目录。
 
-## Dependency security
+## 依赖安全
 
-Use npm 10+ and `npm ci` to install the committed dependency graph and apply its local
-security patch. Do not disable install scripts: `postinstall` runs
-`patch-package --patch-dir ../patches --error-on-fail`. `npm run build` runs
-`npm run test:dependencies` before assembling the courses and site; the same
-checks can be run independently while updating dependencies.
+用 npm 10+ 和 `npm ci` 安装已提交的依赖图，并应用它的本地安全补丁。不要禁用安装脚本：
+`postinstall` 会执行 `patch-package --patch-dir ../patches --error-on-fail`。
+`npm run build` 在组装课程和站点之前会先跑 `npm run test:dependencies`；更新依赖时
+也可以单独跑同样的检查。
 
-Relevant dependency security controls include:
+相关的依赖安全控制包括：
 
-- **`braces`** resolves through the private local `braces-compat` adapter to the
-  canonical published third-party MIT fork
-  `@dieub/braces-depth-guard@3.0.3-pn.3`, shared with the web UI and
-  MCP Apps toolchains. The unchanged fork tarball is
-  [vendored in the repository](../vendor/README.md), so a cold install does not
-  depend on its registry availability. The adapter only re-exports the fork;
-  keep `.npmrc`'s `install-links=false` setting and include `braces-compat/`
-  and `../vendor/` when installing the project. It replaces the affected original while retaining
-  quoted/escaped pattern behavior, and bounds parsing and recursive AST depth
-  to 100 (or a lower `maxDepth`). Both `chokidar` and `micromatch` resolve the
-  fork under their existing `braces` import.
+- **`braces`** 通过私有本地 `braces-compat` 适配器解析到公开发布的第三方 MIT
+  分叉版本 `@dieub/braces-depth-guard@3.0.3-pn.3`，该分叉版本与 Web UI 和
+  MCP Apps 工具链共用。未改动的分叉版本 tarball
+  [已随仓库分发](../vendor/README.md)，因此全新安装不依赖它所在 registry 的可用性。
+  适配器只做重新导出；请保留 `.npmrc` 的 `install-links=false` 设置，并在安装项目时
+  包含 `braces-compat/` 和 `../vendor/`。它替换了受影响的原版实现，同时保留带引号和
+  转义模式的行为，并把解析与递归 AST 深度限制在 100（或更低的 `maxDepth`）。
+  `chokidar` 和 `micromatch` 都在现有的 `braces` 导入下解析到该分叉版本。
   [`../patches/@dieub+braces-depth-guard+3.0.3-pn.3.patch`](../patches/@dieub+braces-depth-guard+3.0.3-pn.3.patch)
-  retains our additional bound on acyclic ancestor traversal; the fork already
-  rejects parent cycles. This is not an official fixed upstream release or a
-  scanner exemption. See [SECURITY.md](../SECURITY.md#local-dependency-mitigations)
-  for source/provenance verification, the exact-version requirement, and
-  conditions for returning to an official release.
-- **`http-cache-semantics`** requires `^4.3.0`, outside the affected range
-  currently recorded for
-  [GHSA-ch52-4w7c-c8xp](https://github.com/advisories/GHSA-ch52-4w7c-c8xp).
-  The advisory's `max-stale` interpretation is
-  [disputed by the maintainer](https://github.com/kornelski/http-cache-semantics/issues/56#issuecomment-5975759591);
-  this upgrade does not claim to change that behavior. Checks preserve
-  non-storage of private/no-store responses and permitted reuse of stale
-  public responses, and cover the release's stricter wildcard `Vary` handling.
-- **`postcss-selector-parser`** requires `^7.1.6` for both the v6 and v7
-  consumer ranges. The v6 line has no fixed release for CVE-2026-104844.
-  Selector serialization/class traversal regressions and the full site build
-  check compatibility with the existing PostCSS plugins.
-- **`shell-quote`** requires `^1.11.0` to fix
+  保留了我们额外加的对无环祖先遍历的深度限制；该分叉版本本身已拒绝父级环。
+  这不是上游官方修复版，也不是扫描器豁免。来源与出处的核验、精确版本要求，
+  以及恢复到官方发布的条件，见 [SECURITY.md](../SECURITY.md#local-dependency-mitigations)。
+- **`http-cache-semantics`** 要求 `^4.3.0`，超出了目前记录的受影响范围
+  [GHSA-ch52-4w7c-c8xp](https://github.com/advisories/GHSA-ch52-4w7c-c8xp)。
+  该公告对 `max-stale` 的解读
+  [维护者有异议](https://github.com/kornelski/http-cache-semantics/issues/56#issuecomment-5975759591)；
+  本次升级并不声称改变这一行为。相关检查保留了 private/no-store 响应不落盘、
+  允许复用过期的 public 响应，并覆盖该版本更严格的通配符 `Vary` 处理。
+- **`postcss-selector-parser`** 在 v6 和 v7 两个消费方版本范围内都要求 `^7.1.6`。
+  v6 这条线没有针对 CVE-2026-104844 的修复版本。检查项覆盖选择器序列化与类遍历的
+  回归，以及与现有 PostCSS 插件的整站构建兼容性。
+- **`shell-quote`** 要求 `^1.11.0` 以修复
   [GHSA-pqg4-j6r4-53mv](https://github.com/advisories/GHSA-pqg4-j6r4-53mv)
-  (CVE-2026-102422). It rejects line terminators in arguments after a comment
-  token. Tests exercise the dependency resolved by `launch-editor`, including
-  parsed comments and non-adjacent arguments, while preserving ordinary quoting
-  and multiline arguments before a comment.
-- **`tinypool`** is pinned to `2.1.2`, which fixes CVE-2026-104848 and
-  CVE-2026-104849. Docusaurus still requests v1; v2 supports Node 20 and Node
-  22+, matching the tested site toolchains. The dependency suite
-  exercises worker creation, task execution, cleanup, and the worker-data/state
-  layout consumed by Docusaurus. Keep this override until Docusaurus selects a
-  fixed version itself.
-- **`websocket-driver`** is overridden to `^0.8.1` (it resolves to `0.8.3`),
-  which fixes CVE-2026-140001 through CVE-2026-140005. `sockjs` 0.3.24, its
-  latest release, still declares `^0.7.4`. `webpack-dev-server` loads `sockjs`
-  only when `webSocketServer: 'sockjs'` is set, so the default dev server uses
-  `ws` instead. A direct `sockjs` echo check (raw and SockJS-framed endpoints,
-  large, fragmented and empty frames) passes on `0.8.3` as it does on `0.7.5`.
-  Keep this override until `sockjs` allows `0.8.x`.
+  （CVE-2026-102422）。它在注释标记之后的参数中拒绝行终止符。测试覆盖
+  `launch-editor` 解析到的依赖，包括已解析的注释和不相邻的参数，同时保留注释之前的
+  普通引号与多行参数行为。
+- **`tinypool`** 固定为 `2.1.2`，该版本修复了 CVE-2026-104848 和
+  CVE-2026-104849。Docusaurus 仍然请求 v1；v2 支持 Node 20 和 Node 22+，
+  与经过测试的站点工具链一致。依赖测试套件覆盖 worker 创建、任务执行、清理，
+  以及 Docusaurus 消费的 worker 数据与状态布局。在 Docusaurus 自行选用修复版本之前，
+  请保留这个覆盖。
+- **`websocket-driver`** 被覆盖为 `^0.8.1`（实际解析到 `0.8.3`），
+  修复了 CVE-2026-140001 到 CVE-2026-140005。`sockjs` 的最新版本 0.3.24
+  仍然声明 `^0.7.4`。`webpack-dev-server` 只在设置 `webSocketServer: 'sockjs'`
+  时才加载 `sockjs`，因此默认开发服务器用的是 `ws`。直接针对 `sockjs` 的 echo 检查
+  （裸端点与 SockJS 帧端点、大帧、分片帧和空帧）在 `0.8.3` 上与在 `0.7.5` 上表现一致。
+  在 `sockjs` 允许 `0.8.x` 之前，请保留这个覆盖。
 
-The lockfile also includes upstream security releases for `source-map-js`
-(`1.2.2`), `compression` (`1.8.2`), `proxy-addr` (`2.0.8`), `joi`
-(`17.13.8`), `cross-spawn` (`7.1.2`), `http-proxy-middleware` (`2.0.12`) and
-`ws` (`7.5.14`, `8.23.1`). Source-map regressions cover ordinary mappings, invalid offsets,
-and direct/nested aggregate line limits. Update every affected toolchain rather
-than only the lockfile named by an individual Dependabot PR.
+lockfile 里还包含以下依赖的上游安全版本：`source-map-js`（`1.2.2`）、
+`compression`（`1.8.2`）、`proxy-addr`（`2.0.8`）、`joi`（`17.13.8`）、
+`cross-spawn`（`7.1.2`）、`http-proxy-middleware`（`2.0.12`）和
+`ws`（`7.5.14`、`8.23.1`）。Source-map 的回归检查覆盖常规映射、非法偏移，
+以及直接与嵌套聚合的行数上限。要更新所有受影响的工具链，而不是只更新某个
+Dependabot PR 里点名的 lockfile。
 
-These dependencies belong to the documentation build/development toolchain;
-GitHub Pages serves the resulting static site. No alert is suppressed.
+这些依赖属于文档站的构建/开发工具链；GitHub Pages 托管的是构建产物静态站点。
+这里没有屏蔽任何告警。
 
-The repository's [Dependency Security gate](../SECURITY.md#full-dependency-gate)
-audits the complete locked graphs on every PR/`main` CI run and weekly. It
-reports installed mitigation verification separately from open advisories.
-Changes to the vendored archive, shared patch, or brace tests also trigger the docs site build.
+仓库的 [Dependency Security 门禁](../SECURITY.md#full-dependency-gate)
+会在每次 PR/`main` 的 CI 运行以及每周对完整的锁定依赖图做审计。它把已安装缓解措施的
+验证结果与尚未处理的公告分开报告。改动随仓库分发的归档、共享补丁或 braces 测试，
+也会触发文档站构建。
 
-## Adding Documentation
+## 添加文档
 
-1. Add markdown files to `docs/` following the existing directory structure
-2. Update `sidebars.ts` if adding new pages
-3. Run `npm run build` to verify there are no broken links
-4. Submit a PR — the site auto-deploys when changes merge to `main`
+1. 按现有目录结构往 `docs/` 里添加 markdown 文件
+2. 新增页面时更新 `sidebars.ts`
+3. 运行 `npm run build` 验证没有断链
+4. 提交 PR —— 变更合并到 `main` 后站点会自动部署
 
-## Adding a blog post
+## 添加博客文章
 
-Posts live in `blog/`, one directory per post
-(`blog/YYYY-MM-DD-short-slug/index.md`). Authors and tags are registries rather
-than free-form front matter: the build fails on an author missing from
-`blog/authors.yml`, a tag missing from `blog/tags.yml`, or a post with no
-`{/* truncate */}` marker.
+文章放在 `blog/` 下，每篇文章一个目录（`blog/YYYY-MM-DD-short-slug/index.md`）。
+作者和标签来自注册表，而不是自由格式的 front matter：作者不在 `blog/authors.yml`、
+标签不在 `blog/tags.yml`，或文章缺少 `{/* truncate */}` 标记，构建都会失败。
 
-See [Writing a blog post](../CONTRIBUTING.md#writing-a-blog-post) for the full
-process and style rules.
+完整流程和风格规则见[写博客](../CONTRIBUTING.md#writing-a-blog-post)。
 
-## Deploying on a fork
+## 在 fork 上部署
 
-The `Docs site` workflow (`.github/workflows/gh-pages.yml`) always builds the
-site on pull requests and pushes to `main` so you get a build signal, but by
-default it only **deploys** to GitHub Pages on the upstream repo
-(`musey168/museloop`). On a fork, the `deploy` job is skipped —
-this avoids the workflow failing with `Error: Failed to create deployment
-... 404` (`actions/deploy-pages` errors because GitHub Pages isn't enabled on
-most forks).
+`Docs site` 工作流（`.github/workflows/gh-pages.yml`）在拉取请求时始终构建站点，
+并在推送到 `main` 时构建，以便你能拿到构建信号；但默认只有在上游仓库
+（`musey168/museloop`）上才会**部署**到 GitHub Pages。在 fork 上，`deploy` job
+会被跳过 —— 这样可以避免工作流因为 `Error: Failed to create deployment
+... 404` 而失败（`actions/deploy-pages` 报错是因为大多数 fork 没有启用
+GitHub Pages）。
 
-If you maintain a fork and want it to publish its own docs site, opt in
-explicitly:
+如果你维护着某个 fork，并希望它发布自己的文档站，需要显式开启：
 
-1. In your fork, go to **Settings → Pages** and set **Source** to **GitHub
-   Actions**.
-2. Go to **Settings → Secrets and variables → Actions → Variables** and add a
-   repository variable named `DEPLOY_DOCS_PAGES` with the value `true`.
-3. Push to `main` (or re-run the workflow). The `deploy` job will now run and
-   publish to `https://<your-username>.github.io/museloop/`.
+1. 在你的 fork 里进入 **Settings → Pages**，把 **Source** 设为 **GitHub
+   Actions**。
+2. 进入 **Settings → Secrets and variables → Actions → Variables**，添加一个
+   名为 `DEPLOY_DOCS_PAGES` 的仓库变量，值为 `true`。
+3. 推送到 `main`（或重新运行工作流）。此时 `deploy` job 会运行并发布到
+   `https://<your-username>.github.io/museloop/`。
 
-Without both of these steps, leave `DEPLOY_DOCS_PAGES` unset (or `false`) so
-the deploy job stays disabled and the workflow doesn't fail on your fork.
+不做上面两步，就让 `DEPLOY_DOCS_PAGES` 保持未设置（或 `false`），这样 deploy job
+保持禁用，工作流也不会在你的 fork 上失败。
 
-## Directory Structure
+## 目录结构
 
 ```
 docusaurus/
@@ -163,97 +146,83 @@ docusaurus/
 └── sidebars.ts            # Sidebar navigation structure
 ```
 
-## Interactive Courses
+## 交互式课程
 
-The two courses under `course-src/` are plain HTML assembled by
-`course-src/build.sh` into `static/course/`, `static/course-advanced/`, and
-`static/course-assets/`. That output is gitignored and rebuilt automatically by
-the `prebuild` and `prestart` npm scripts, so edit the sources in `course-src/`
-and never the assembled pages.
+`course-src/` 下的两门课程是纯 HTML，由 `course-src/build.sh` 组装成
+`static/course/`、`static/course-advanced/` 和 `static/course-assets/`。
+产物在 gitignore 中，并由 `prebuild` 和 `prestart` npm 脚本自动重建，所以要改
+`course-src/` 里的源文件，永远不要改组装出来的页面。
 
-To rebuild them without a full site build:
+不做整站构建、只想重建课程：
 
 ```bash
 npm run build-courses
 ```
 
-## Brand Assets
+## 品牌素材
 
-`static/img/` holds the logo. The mark is a small dinosaur whose tail curls into
-a ring: the ring is the loop in the name, the head is the agent running inside
-it. `museloop-mark.svg` is the canonical geometry.
+`static/img/` 里放的是 logo。这个标记是一只小恐龙，尾巴卷成一个环：环对应名字里的
+loop，头则是跑在环里的智能体。`museloop-mark.svg` 是标准几何图形。
 
-| File | Used by |
+| 文件 | 用途 |
 | --- | --- |
-| `museloop-mark.svg` | navbar in light mode |
-| `museloop-mark-dark.svg` | navbar in dark mode |
-| `favicon.svg` | source for `favicon.ico` |
-| `favicon.ico` | `favicon` in `docusaurus.config.ts`, and the web dashboard |
-| `museloop-social-card.svg` | source for the card below |
-| `museloop-social-card.png` | `themeConfig.image` and the GitHub repo social preview |
-| `museloop-lockup.svg` | source for the light lockup PNG |
-| `museloop-lockup-dark.svg` | source for the dark lockup PNG |
-| `museloop-lockup.png` / `museloop-lockup-dark.png` | the homepage hero heading in `src/pages/index.tsx`, swapped by `ThemedImage` |
+| `museloop-mark.svg` | 亮色模式下的导航栏 |
+| `museloop-mark-dark.svg` | 暗色模式下的导航栏 |
+| `favicon.svg` | `favicon.ico` 的源文件 |
+| `favicon.ico` | `docusaurus.config.ts` 里的 `favicon`，以及 Web 仪表盘 |
+| `museloop-social-card.svg` | 下方卡片的源文件 |
+| `museloop-social-card.png` | `themeConfig.image` 和 GitHub 仓库社交预览 |
+| `museloop-lockup.svg` | 亮色组合图的源文件 |
+| `museloop-lockup-dark.svg` | 暗色组合图的源文件 |
+| `museloop-lockup.png` / `museloop-lockup-dark.png` | `src/pages/index.tsx` 里首页的主视觉标题，由 `ThemedImage` 切换 |
 
-Three copies of the geometry carry it: `museloop-mark.svg` (canonical),
-`museloop-mark-dark.svg`, and `web/src/components/MuseloopMark.tsx`. The last
-one is inlined rather than loaded as an asset because at 32px the icon is
-smaller than the HTTP request that would fetch it, and the dashboard build
-output is the only thing that goes into the Python wheel
-(`src/museloop/web_ui/**` in pyproject.toml) — keeping the logo out of the
-asset pipeline means one less packaged file to lose.
+这套几何图形有三份拷贝：`museloop-mark.svg`（标准）、
+`museloop-mark-dark.svg` 和 `web/src/components/MuseloopMark.tsx`。最后一份是内联的，
+而不是作为资源加载，因为在 32px 下这个图标比加载它所需的 HTTP 请求还小，而进入
+Python wheel 的只有仪表盘的构建产物（pyproject.toml 里的 `src/museloop/web_ui/**`）
+—— 把 logo 排除在资源管线之外，就少一个需要随包分发、可能丢失的文件。
 
-The dark variant exists because dark mode paints the navbar pure black (see
-the navbar background override in `src/css/custom.css`) and the emerald of
-the light variant sits at 3.4:1 there, too close to the 3:1 WCAG floor for
-graphical objects to be comfortable at 32px. The dark file swaps in emerald
-400 (10.8:1 on black) and changes nothing else.
+之所以有暗色变体，是因为暗色模式下导航栏被画成纯黑（见 `src/css/custom.css`
+里的导航栏背景覆盖），而亮色变体的翠绿在那里只有 3.4:1，离 WCAG 对图形对象 3:1
+的下限太近，在 32px 下不够舒适。暗色文件换成 emerald 400（在黑底上是 10.8:1），
+其他一概不动。
 
-`favicon.svg` reuses the same geometry as the mark, minus the nostril and the
-mouth: at 16px neither detail survives, and leaving them in would make the
-file look more complicated than what it actually renders.
+`favicon.svg` 复用与标记相同的几何图形，只是去掉鼻孔和嘴：在 16px 下这两个细节都
+看不出来，保留只会让文件看起来比实际渲染的更复杂。
 
-The card is committed as a PNG because neither GitHub's social preview nor
-`og:image` consumers accept SVG. It carries the name and tagline only, not the
-repo URL: as a preview the URL would sit on the page it points at, and in an
-unfurl the link is already the thing being unfurled. Regenerate the card after
-editing the source — the text baselines are measured against the mark's ink box,
-so re-check the centering if you change the type sizes or the mark's transform:
+卡片以 PNG 提交，因为 GitHub 的社交预览和 `og:image` 的消费方都不接受 SVG。
+它只承载名称和标语，不带仓库 URL：作为预览时 URL 会出现在它所指向的页面上，
+而在展开（unfurl）时链接本身就是被展开的内容。改完源文件要重新生成卡片 —— 文字基线
+是按标记的墨水框量出来的，所以改动字号或标记的 transform 后要重新检查居中：
 
 ```bash
 cd static/img
 rsvg-convert -w 1280 -h 640 museloop-social-card.svg -o museloop-social-card.png
 ```
 
-`favicon.ico` is a three-size container (16/32/48) packed from `favicon.svg`,
-which `rsvg-convert` alone cannot write. Rebuild it from the repository root
-with:
+`favicon.ico` 是三种尺寸（16/32/48）的容器，由 `favicon.svg` 打包而成，光靠
+`rsvg-convert` 写不出来。在仓库根目录用下面的命令重建：
 
 ```bash
 python3 scripts/build_favicon.py
 ```
 
-That script also writes `web/public/favicon.ico` and `web/public/favicon.svg`.
-The web dashboard needs its own copies because Vite publishes only what is under
-`web/public/` and Docusaurus only what is under `docusaurus/static/`, so neither
-can point at the other's file. Run the script rather than editing either copy by
-hand, so the two cannot drift.
+该脚本还会写出 `web/public/favicon.ico` 和 `web/public/favicon.svg`。
+Web 仪表盘需要自己的副本，因为 Vite 只发布 `web/public/` 下的内容，Docusaurus 只发布
+`docusaurus/static/` 下的内容，两边都不能指向对方的文件。要跑脚本，不要手工改任何
+一份副本，这样两份就不会走样。
 
-The lockup pairs the mark with the wordmark and is the only asset that shows
-the logo in full. It ships as a PNG for the same reason the card does, but for
-a sharper reason: the wordmark is live `<text>`, so an SVG on the page would
-render in whatever font each *visitor* happens to have, and the logo would
-differ per machine. Rasterizing at author time pins it.
+组合图把标记和文字标志放在一起，是唯一完整展示 logo 的素材。它以 PNG 发布，原因
+和卡片一样，但还有一个更关键的理由：文字标志是活的 `<text>`，页面上放 SVG 会用每位
+*访问者*恰好装了的字体来渲染，logo 就会因机器而异。在作者侧栅格化能把它固定下来。
 
-### The brand typeface
+### 品牌字体
 
-The wordmark is **Inter Bold**, in both the lockup and the social card. Inter is
-not a system font on any platform, so it has to be installed before you can
-regenerate any asset containing text. Without it `rsvg-convert` silently falls
-back to Arial and writes a file that looks wrong in a way no error reports.
+文字标志用的是 **Inter Bold**，组合图和社交卡片都是。Inter 不是任何平台上的系统
+字体，所以必须先安装，才能重新生成任何含文字的素材。没有它，`rsvg-convert` 会静默
+回退到 Arial，写出一个看起来不对、却没有任何报错提示的文件。
 
-Inter is under the SIL Open Font License. Install it system-wide, or scope it to
-just the one command:
+Inter 采用 SIL Open Font License。可以系统级安装，也可以只作用于这一条命令：
 
 ```bash
 curl -sLo /tmp/inter.zip https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip
@@ -264,7 +233,7 @@ export XDG_DATA_HOME=/tmp/interfonts     # fontconfig reads $XDG_DATA_HOME/fonts
 fc-match Inter:bold                      # must print Inter-Bold.ttf, not a fallback
 ```
 
-Then regenerate both lockup variants together:
+然后把两个组合图变体一起重新生成：
 
 ```bash
 cd static/img
@@ -272,9 +241,7 @@ rsvg-convert -w 1800 museloop-lockup.svg -o museloop-lockup.png
 rsvg-convert -w 1800 museloop-lockup-dark.svg -o museloop-lockup-dark.png
 ```
 
-1800px wide covers the 600px display width at 3x. The viewBox is trimmed to the
-artwork's ink box so the hero can center it without phantom margin, and the
-height follows from the aspect ratio — 490px at this width. If you change the
-type sizes or the mark's scale, re-trim the viewBox rather than eyeballing it:
-render it, trim the result with ImageMagick, and convert the pixel box back
-into viewBox units.
+1800px 宽覆盖了 3x 下 600px 的展示宽度。viewBox 被裁到美术稿的墨水框，这样主视觉才能
+居中而不带多余的边距，高度则由宽高比推得 —— 在这个宽度下是 490px。如果改了字号或
+标记的缩放比例，要重新裁 viewBox，别靠肉眼估：先渲染出来，用 ImageMagick 裁掉多余
+部分，再把像素框换算回 viewBox 单位。
