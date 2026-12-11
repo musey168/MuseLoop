@@ -27,8 +27,8 @@ import (
 // fileSource 是文件型票在 issues 表里的来源标识。
 const fileSource = "file"
 
-// Handoff 是本票最小读取的交接字段：PR 号、仓库、分支。
-// 严格校验（按交付类型逐字段判定）归 #78，这里只把三样读出来。
+// Handoff 是代码票的交接字段：PR 号、仓库、分支。
+// 逐字段强校验见 validateHandoff（本票 #78）；research / ops 的按类型校验归 #176。
 type Handoff struct {
 	PRNumber any    `json:"pr_number"`
 	Repo     string `json:"repo"`
@@ -139,8 +139,15 @@ func RunOne(ctx context.Context, cfg RunOneConfig) (Result, error) {
 	}
 
 	handoff, err := readHandoff(ws.Path)
+	if err == nil {
+		err = validateHandoff(d.WorkType, handoff)
+	}
 	if err != nil {
-		return Result{}, fmt.Errorf("工单 %s：%w", issueID, err)
+		reason := "反馈接不上：" + err.Error()
+		if ferr := cfg.Store.MarkFailed(ctx, d.ID, reason); ferr != nil {
+			return Result{}, fmt.Errorf("工单 %s：%s（追记失败态也失败：%v）", issueID, reason, ferr)
+		}
+		return Result{}, fmt.Errorf("工单 %s：%s", issueID, reason)
 	}
 
 	if err := cfg.Store.MarkWaitingHuman(ctx, d.ID); err != nil {
@@ -192,6 +199,50 @@ func readHandoff(wsPath string) (Handoff, error) {
 		return Handoff{}, fmt.Errorf("交接文件 %s 不是合法 JSON：%w", path, err)
 	}
 	return h, nil
+}
+
+// validateHandoff 按交付类型校验交接字段，缺字段就点名缺哪个，绝不静默放过。
+// 本票只落地 code 票的硬校验（PR 号 / 仓库 / 分支必填）；workType 入参与 switch
+// 就是「按类型校验」的接缝，research / ops 的差异化校验归 #176。
+func validateHandoff(workType string, h Handoff) error {
+	switch workType {
+	case "", "code":
+		return validateCodeHandoff(h)
+	default:
+		return fmt.Errorf("交付类型 %q 的交接校验尚未实现（见 #176），不能放行", workType)
+	}
+}
+
+// validateCodeHandoff 强校验代码票必需字段：PR 号（正整数）、仓库、分支。
+func validateCodeHandoff(h Handoff) error {
+	var missing []string
+	if !hasPRNumber(h.PRNumber) {
+		missing = append(missing, "pr_number")
+	}
+	if strings.TrimSpace(h.Repo) == "" {
+		missing = append(missing, "repo")
+	}
+	if strings.TrimSpace(h.Branch) == "" {
+		missing = append(missing, "branch")
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("交接字段不全，缺：%s", strings.Join(missing, "、"))
+	}
+	return nil
+}
+
+// hasPRNumber 判定交接里的 PR 号是否有效：JSON 解码后数字是 float64，正整数值才算数。
+func hasPRNumber(v any) bool {
+	switch n := v.(type) {
+	case nil:
+		return false
+	case float64:
+		return n > 0 && n == float64(int64(n))
+	case int:
+		return n > 0
+	default:
+		return false
+	}
 }
 
 // buildPrompt 生成首回合提示词：给 agent 一个真实可完成的小任务——改点东西、git 提交、

@@ -5,6 +5,9 @@ import (
 	"fmt"
 )
 
+// RunEventFailed 是「运行失败」事件类型：交接校验不过等失败态写入 run_events 供运行历史回查。
+const RunEventFailed = "failed"
+
 // RunEvent 是一条运行事件。#91（运行历史）会把这里扩展成完整的工具轨迹与日志关联，
 // 本票只写"租约回收"一种，字段保持最小、只增不改。
 type RunEvent struct {
