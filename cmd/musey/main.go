@@ -1,15 +1,18 @@
 // 命令 musey 是 museloop 的命令行入口。
-// 本票只有 init / doctor / serve 三个子命令与健康探针，规格见 docs/规格-接口.md。
+// 业务能力一律经 HTTP 调引擎（status 已如此），init/doctor/serve 是启动前的本地命令。
+// 规格见 docs/规格-接口.md。
 package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"os"
 	"time"
 
+	"github.com/musey168/museloop/internal/client"
 	"github.com/musey168/museloop/internal/config"
 	"github.com/musey168/museloop/internal/doctor"
 	"github.com/musey168/museloop/internal/server"
@@ -33,6 +36,8 @@ func main() {
 		runDoctor()
 	case "serve":
 		runServe()
+	case "status":
+		runStatus(os.Args[2:])
 	case "help", "-h", "--help":
 		usage()
 	default:
@@ -49,6 +54,7 @@ func usage() {
   init     生成用户层与仓库层两份配置骨架
   doctor   体检：codex、git、配置、磁盘与内存
   serve    启动引擎（HTTP 只绑 127.0.0.1:7878）
+  status   查看引擎状态（经 HTTP 调 GET /api/v1/health）
   version  打印版本`)
 }
 
@@ -127,4 +133,31 @@ func runServe() {
 		fmt.Fprintln(os.Stderr, "服务异常退出："+err.Error())
 		os.Exit(1)
 	}
+}
+
+// runStatus 经 HTTP 读取引擎健康状态，是命令行走接口的最小示例。
+// 支持 --addr host:port 覆盖地址，默认与引擎监听地址一致。
+func runStatus(args []string) {
+	addr := server.ListenAddr
+	for i := 0; i < len(args); i++ {
+		if args[i] == "--addr" && i+1 < len(args) {
+			addr = args[i+1]
+			i++
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	h, err := client.New(addr).Health(ctx)
+	if err != nil {
+		var ae *client.APIError
+		if errors.As(err, &ae) {
+			fmt.Fprintf(os.Stderr, "引擎不可用：%s\n下一步：%s\n", ae.Message, ae.Next)
+		} else {
+			fmt.Fprintln(os.Stderr, err.Error())
+			fmt.Fprintf(os.Stderr, "下一步：先运行 musey serve 启动引擎（监听 %s）\n", addr)
+		}
+		os.Exit(1)
+	}
+	fmt.Printf("引擎状态：%s\n版本：%s\n最后心跳：%s\n", h.Status, h.Version, h.LastTick.Format(time.RFC3339))
 }
