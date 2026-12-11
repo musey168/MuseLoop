@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -105,5 +106,55 @@ func TestSessionsMigrationVersion(t *testing.T) {
 	}
 	if v < 8 {
 		t.Fatalf("sessions 迁移应使版本 ≥ 8，得到 %d", v)
+	}
+}
+
+// 上下文丢失必须同时落在会话状态与运行历史里：sessions.state=lost + 一条 context_lost 事件，
+// 且事件带明确原因与工单号，运行历史可查（#75 验收④）。
+func TestMarkSessionLostRecordsRunEvent(t *testing.T) {
+	st := newSessionStore(t)
+	ctx := context.Background()
+	const issue = "github:musey168/museloop#75"
+	if err := st.SaveSession(ctx, Session{ThreadID: "th-lost", IssueID: issue}); err != nil {
+		t.Fatalf("落库失败：%v", err)
+	}
+	if err := st.MarkSessionLost(ctx, "th-lost"); err != nil {
+		t.Fatalf("标记丢失失败：%v", err)
+	}
+
+	got, err := st.GetSession(ctx, "th-lost")
+	if err != nil {
+		t.Fatalf("查回失败：%v", err)
+	}
+	if got.State != SessionLost {
+		t.Fatalf("会话状态应为 lost，得到 %q", got.State)
+	}
+
+	events, err := st.ListRunEvents(ctx, issue)
+	if err != nil {
+		t.Fatalf("列运行事件失败：%v", err)
+	}
+	var found *RunEvent
+	for i := range events {
+		if events[i].Kind == RunEventContextLost {
+			found = &events[i]
+		}
+	}
+	if found == nil {
+		t.Fatalf("运行历史里应有一条 %s 事件，实际：%+v", RunEventContextLost, events)
+	}
+	if !strings.Contains(found.Message, "上下文丢失") {
+		t.Errorf("事件原因应写明上下文丢失，得到 %q", found.Message)
+	}
+	if !strings.Contains(found.Data, "th-lost") || !strings.Contains(found.Data, issue) {
+		t.Errorf("事件数据应含线程与工单，得到 %q", found.Data)
+	}
+}
+
+// 线程映射不存在时标记丢失要报 ErrSessionNotFound，不能静默当作已记录。
+func TestMarkSessionLostUnknownThread(t *testing.T) {
+	st := newSessionStore(t)
+	if err := st.MarkSessionLost(context.Background(), "ghost"); !errors.Is(err, ErrSessionNotFound) {
+		t.Fatalf("标记不存在线程应得 ErrSessionNotFound，得到 %v", err)
 	}
 }

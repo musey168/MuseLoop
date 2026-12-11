@@ -8,10 +8,16 @@ package codex
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/musey168/museloop/internal/harness"
 )
+
+// ErrContextLost 表示 thread/resume 证明上下文已不存在（无 rollout 或历史回合为空）。
+// 续跑这类线程按失败处理，绝不静默开新线程（ADR 0004 缺点 2）。引擎可用 errors.Is
+// 识别它并记为失败原因 resume_lost。
+var ErrContextLost = errors.New("上下文丢失")
 
 // AppServerClient 是 codex 与 app-server 子进程之间的接缝（接口）。
 // #73 用真实 JSON-RPC 客户端实现它；本包据此把引擎动作翻译成协议调用。
@@ -22,7 +28,8 @@ type AppServerClient interface {
 	ThreadStart(ctx context.Context, workspacePath string) (threadID string, err error)
 	// TurnStart 在线程上跑一回合，边跑边回事件，返回结果（对应 turn/start）。
 	TurnStart(ctx context.Context, threadID, prompt string, onEvent func(harness.Event)) (harness.TurnResult, error)
-	// ThreadResume 按线程 ID 接回上下文，返回该线程历史回合数；0 表示上下文已丢失（thread/resume）。
+	// ThreadResume 按线程 ID 接回上下文，返回该线程历史回合数（thread/resume）。
+	// 线程无 rollout（不存在 / 空历史）时返回包装 ErrContextLost 的错误；其它错误原样返回。
 	ThreadResume(ctx context.Context, threadID string) (turns int, err error)
 	// Close 关子进程。
 	Close(ctx context.Context) error
@@ -104,16 +111,33 @@ func (d *Driver) RunTurn(ctx context.Context, t harness.Thread, p harness.RunTur
 func (d *Driver) Resume(ctx context.Context, threadID string) (harness.Thread, error) {
 	turns, err := d.client.ThreadResume(ctx, threadID)
 	if err != nil {
+		if errors.Is(err, ErrContextLost) {
+			// app-server 对无 rollout 的线程返回 -32600（"no rollout found"），语义同为上下文丢失。
+			return harness.Thread{}, d.markContextLost(ctx, threadID, err)
+		}
 		return harness.Thread{}, fmt.Errorf("续跑线程 %s 失败：%w", threadID, err)
 	}
 	if turns == 0 {
 		// 续跑拿回的线程没有历史回合 = 上下文已丢失，按失败处理，绝不静默开新线程（ADR 0004）。
-		if d.opts.Sessions != nil {
-			_ = d.opts.Sessions.MarkSessionLost(ctx, threadID)
-		}
-		return harness.Thread{}, fmt.Errorf("线程 %s 上下文丢失（历史回合为空），不续跑", threadID)
+		return harness.Thread{}, d.markContextLost(ctx, threadID, nil)
 	}
 	return harness.Thread{ID: threadID}, nil
+}
+
+// markContextLost 把线程标 lost（含写运行历史），并返回可用 errors.Is 识别的丢失错误。
+// 标库失败不掩盖主因，但要把失败一并带出来，避免"以为记了其实没记"。
+func (d *Driver) markContextLost(ctx context.Context, threadID string, cause error) error {
+	var tail string
+	if d.opts.Sessions != nil {
+		if err := d.opts.Sessions.MarkSessionLost(ctx, threadID); err != nil {
+			tail = fmt.Sprintf("；且记录丢失状态失败：%v", err)
+		}
+	}
+	reason := "续跑未接回任何历史回合（回合为空）"
+	if cause != nil {
+		reason = fmt.Sprintf("续跑失败（%v）", cause)
+	}
+	return fmt.Errorf("%w：线程 %s %s，按失败处理，不续跑也不新开线程%s", ErrContextLost, threadID, reason, tail)
 }
 
 func (d *Driver) Close(ctx context.Context) error {

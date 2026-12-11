@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -18,6 +19,9 @@ const (
 	SessionLost   = "lost"
 	SessionClosed = "closed"
 )
+
+// RunEventContextLost 是"续跑发现上下文丢失"的运行事件类型，写入 run_events 供运行历史回查（#75）。
+const RunEventContextLost = "context_lost"
 
 // Session 是 sessions 表的一行：codex 线程与工单的映射，线程即会话身份。
 type Session struct {
@@ -101,7 +105,38 @@ func (s *Store) RecordSession(ctx context.Context, threadID, issueID string, att
 	return s.SaveSession(ctx, Session{ThreadID: threadID, IssueID: issueID, Attempt: attempt, CodexHome: codexHome})
 }
 
-// MarkSessionLost 把线程标记为上下文已丢，满足 harness/codex 的 SessionStore 接缝。
+// MarkSessionLost 把线程标为上下文已丢，并在同一事务里写一条 context_lost 运行事件，
+// 让"上下文丢失"在运行历史里看得见、可查（#75 验收④）。线程映射不存在返回 ErrSessionNotFound。
 func (s *Store) MarkSessionLost(ctx context.Context, threadID string) error {
-	return s.SetSessionState(ctx, threadID, SessionLost)
+	threadID = strings.TrimSpace(threadID)
+	if threadID == "" {
+		return fmt.Errorf("线程 ID 不能为空")
+	}
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	return s.Write(ctx, func(tx *sql.Tx) error {
+		var issueID string
+		err := tx.QueryRowContext(ctx, `SELECT issue_id FROM sessions WHERE thread_id = ?`, threadID).Scan(&issueID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrSessionNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("查询线程映射失败：%w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE sessions SET state = ? WHERE thread_id = ?`, SessionLost, threadID); err != nil {
+			return fmt.Errorf("改线程状态失败：%w", err)
+		}
+		data, _ := json.Marshal(map[string]string{
+			"thread_id": threadID,
+			"issue_id":  issueID,
+			"reason":    "resume_no_turns",
+		})
+		msg := fmt.Sprintf("线程 %s 上下文丢失：续跑未接回任何历史回合（无 rollout 或回合为空），按失败处理，不新开线程", threadID)
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO run_events (issue_id, kind, message, data, created_at) VALUES (?, ?, ?, ?, ?)`,
+			issueID, RunEventContextLost, msg, string(data), now,
+		); err != nil {
+			return fmt.Errorf("写上下文丢失事件失败：%w", err)
+		}
+		return nil
+	})
 }
