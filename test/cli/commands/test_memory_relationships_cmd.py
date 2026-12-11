@@ -1,4 +1,4 @@
-"""Tests for the `cao memory relationships` CLI subgroup (issue #511).
+"""Tests for the `museloop memory relationships` CLI subgroup (issue #511).
 
 The subgroup shipped with NO tests (human review, PR #524). These cover each
 subcommand's contract: what it passes to the service, what it renders, and how it
@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.memory import (
+from museloop.cli.commands.memory import (
     relationships_inspect,
     relationships_list,
     relationships_promote,
@@ -55,11 +55,11 @@ def _patched(rsvc, scope_id="proj1"):
     msvc = MagicMock()
     return (
         patch(
-            "cli_agent_orchestrator.cli.commands.memory._relationship_service", return_value=rsvc
+            "museloop.cli.commands.memory._relationship_service", return_value=rsvc
         ),
-        patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service", return_value=msvc),
+        patch("museloop.cli.commands.memory._get_memory_service", return_value=msvc),
         patch(
-            "cli_agent_orchestrator.cli.commands.memory._resolve_cli_scope_id",
+            "museloop.cli.commands.memory._resolve_cli_scope_id",
             return_value=scope_id,
         ),
     )

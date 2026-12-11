@@ -5,7 +5,7 @@ Tests the full skill pipeline — validates that:
    (verified by inspecting the tmux scrollback, not LLM output)
 2. The load_skill MCP tool / API endpoint returns installed skill content
 
-Requires: running CAO server, authenticated CLI tools, tmux, seeded skills.
+Requires: running MUSELOOP server, authenticated CLI tools, tmux, seeded skills.
 
 Run:
     uv run pytest -m e2e test/e2e/test_skills.py -v
@@ -28,8 +28,8 @@ import psutil
 import pytest
 import requests
 
-from cli_agent_orchestrator.cli.commands.init import seed_default_skills
-from cli_agent_orchestrator.constants import API_BASE_URL
+from museloop.cli.commands.init import seed_default_skills
+from museloop.constants import API_BASE_URL
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -167,15 +167,15 @@ def _run_skill_injection_test(provider: str, agent_profile: str):
             assert resp.status_code == 200
             window_name = resp.json()["name"]
             scrollback = _capture_full_scrollback(actual_session, window_name, join_wrapped=True)
-            m = re.search(r"cd (\S*/cao_kimi_\w+)", scrollback)
+            m = re.search(r"cd (\S*/museloop_kimi_\w+)", scrollback)
             assert m, (
-                "kimi launch command with cao_kimi_* temp dir not found in "
+                "kimi launch command with museloop_kimi_* temp dir not found in "
                 f"tmux scrollback. First 500 chars: {scrollback[:500]}"
             )
             payload = Path(m.group(1), "system.md").read_text(encoding="utf-8")
             source = f"kimi system.md ({m.group(1)})"
         elif provider == "omp":
-            # OMP receives CAO context from a private --append-system-prompt
+            # OMP receives MUSELOOP context from a private --append-system-prompt
             # file. The launch command exposes the path, while its contents do
             # not appear in TUI scrollback after startup.
             resp = requests.get(f"{API_BASE_URL}/terminals/{terminal_id}")
@@ -232,8 +232,8 @@ def _run_skill_injection_test(provider: str, agent_profile: str):
             f"Skill catalog heading 'Available Skills' not found in {source} "
             f"(provider={provider}). First 500 chars: {payload[:500]}"
         )
-        assert "cao-worker-protocols" in payload, (
-            f"Skill name 'cao-worker-protocols' not found in {source} "
+        assert "museloop-worker-protocols" in payload, (
+            f"Skill name 'museloop-worker-protocols' not found in {source} "
             f"(provider={provider}). First 500 chars: {payload[:500]}"
         )
 
@@ -293,7 +293,7 @@ class TestGrokCliSkills:
     """E2E runtime skill-catalog injection test for Grok Build CLI."""
 
     def test_skill_catalog_injected(self, require_grok):
-        """Grok's additive rules contain the CAO worker protocol catalog."""
+        """Grok's additive rules contain the MUSELOOP worker protocol catalog."""
         _run_skill_injection_test(provider="grok_cli", agent_profile="developer")
 
 
@@ -308,11 +308,11 @@ class TestSkillApi:
 
     def test_get_skill_returns_content(self):
         """GET /skills/{name} returns the full Markdown body of an installed skill."""
-        resp = requests.get(f"{API_BASE_URL}/skills/cao-worker-protocols")
+        resp = requests.get(f"{API_BASE_URL}/skills/museloop-worker-protocols")
         assert resp.status_code == 200, f"Unexpected status: {resp.status_code} {resp.text}"
 
         data = resp.json()
-        assert data["name"] == "cao-worker-protocols"
+        assert data["name"] == "museloop-worker-protocols"
         # The skill body should contain content about worker protocols
         assert (
             "send_message" in data["content"]

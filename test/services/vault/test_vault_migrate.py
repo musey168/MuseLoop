@@ -10,18 +10,18 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel, VaultNoteModel
-from cli_agent_orchestrator.services.memory_relationship_service import (
+from museloop.clients.database import Base, MemoryMetadataModel, VaultNoteModel
+from museloop.services.memory_relationship_service import (
     MemoryRelationshipService,
     RelationshipDTO,
 )
-from cli_agent_orchestrator.services.memory_service import MemoryService
-from cli_agent_orchestrator.services.vault import migrate
-from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
-from cli_agent_orchestrator.services.vault import vault_lock
-from cli_agent_orchestrator.services.vault.binding import VaultBinding
-from cli_agent_orchestrator.services.vault.parser import parse_note
-from cli_agent_orchestrator.utils import atomic_file
+from museloop.services.memory_service import MemoryService
+from museloop.services.vault import migrate
+from museloop.services.vault import reconcile as reconcile_module
+from museloop.services.vault import vault_lock
+from museloop.services.vault.binding import VaultBinding
+from museloop.services.vault.parser import parse_note
+from museloop.utils import atomic_file
 
 
 class _Relationships:
@@ -41,7 +41,7 @@ def svc(tmp_path, monkeypatch):
     Session = sessionmaker(bind=engine)
     monkeypatch.setattr(reconcile_module, "SessionLocal", Session)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.memory_relationship_service.SessionLocal",
+        "museloop.services.memory_relationship_service.SessionLocal",
         Session,
     )
     monkeypatch.setattr(reconcile_module, "_replace_vault_edges", lambda _notes, **_kwargs: None)
@@ -114,7 +114,7 @@ def test_dry_run_performs_no_write_row_change_or_commit(tmp_path, svc, monkeypat
     assert writes == []
     assert before == after == 1
     assert commits == []
-    assert not (fixture.root / "CAO" / "dry-run.md").exists()
+    assert not (fixture.root / "MUSELOOP" / "dry-run.md").exists()
 
 
 def test_delete_source_requires_apply_and_second_confirmation(tmp_path, svc) -> None:
@@ -143,17 +143,17 @@ def test_confirmed_delete_source_removes_native_only_after_a_successful_write(
     assert report.migrated == 1
     assert report.deleted_source == 1
     assert not svc.get_wiki_path("global", None, "delete-me").exists()
-    assert (fixture.root / "CAO" / "delete-me.md").exists()
+    assert (fixture.root / "MUSELOOP" / "delete-me.md").exists()
 
 
 def test_delete_source_targets_native_memory_not_the_new_vault_note(
     tmp_path, monkeypatch, svc
 ) -> None:
     """Migration must not deindex the vault destination it just published."""
-    from cli_agent_orchestrator.services import settings_service
-    from cli_agent_orchestrator.services.vault import reader
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
-    from cli_agent_orchestrator.services.vault.config import VaultConfig
+    from museloop.services import settings_service
+    from museloop.services.vault import reader
+    from museloop.services.vault import reconcile as reconcile_module
+    from museloop.services.vault.config import VaultConfig
 
     fixture = build_vault_fixture(tmp_path)
     engine = svc._db_engine
@@ -181,7 +181,7 @@ def test_delete_source_targets_native_memory_not_the_new_vault_note(
     assert report.deleted_source == 1
     assert not native_path.exists()
     with Session() as db:
-        note = db.query(VaultNoteModel).filter_by(cao_key="native-source").one()
+        note = db.query(VaultNoteModel).filter_by(museloop_key="native-source").one()
         assert note.status == "indexed"
 
 
@@ -217,7 +217,7 @@ def test_migration_reports_each_named_lossy_field(tmp_path, svc) -> None:
     }
 
 
-def test_typed_relationships_are_written_to_cao_links_and_round_trip(tmp_path, svc) -> None:
+def test_typed_relationships_are_written_to_museloop_links_and_round_trip(tmp_path, svc) -> None:
     fixture = build_vault_fixture(tmp_path)
     _store(svc, "linked", tags="one,two")
     _store(svc, "target")
@@ -241,14 +241,14 @@ def test_typed_relationships_are_written_to_cao_links_and_round_trip(tmp_path, s
 
     report = _migrate(svc, fixture, apply=True, relationship_service=relationships)
 
-    text = (fixture.root / "CAO" / "linked.md").read_text(encoding="utf-8")
+    text = (fixture.root / "MUSELOOP" / "linked.md").read_text(encoding="utf-8")
     parsed = parse_note(
         text,
         max_frontmatter_bytes=fixture.vault.max_frontmatter_bytes,
         secret_gate="reject",
     )
     assert report.migrated == 1
-    assert parsed.cao["links"] == [
+    assert parsed.museloop["links"] == [
         {
             "to": "target",
             "type": "relates_to",
@@ -260,7 +260,7 @@ def test_typed_relationships_are_written_to_cao_links_and_round_trip(tmp_path, s
     assert parsed.frontmatter["tags"] == ["one", "two"]
 
 
-def test_cao_links_reemit_authored_origin_instead_of_vault_ownership(tmp_path, svc) -> None:
+def test_museloop_links_reemit_authored_origin_instead_of_vault_ownership(tmp_path, svc) -> None:
     fixture = build_vault_fixture(tmp_path)
     _store(svc, "linked")
     _store(svc, "target")
@@ -285,11 +285,11 @@ def test_cao_links_reemit_authored_origin_instead_of_vault_ownership(tmp_path, s
     _migrate(svc, fixture, apply=True, relationship_service=relationships)
 
     parsed = parse_note(
-        (fixture.root / "CAO" / "linked.md").read_text(encoding="utf-8"),
+        (fixture.root / "MUSELOOP" / "linked.md").read_text(encoding="utf-8"),
         max_frontmatter_bytes=fixture.vault.max_frontmatter_bytes,
         secret_gate="reject",
     )
-    assert parsed.cao["links"][0]["origin"] == "compiler"
+    assert parsed.museloop["links"][0]["origin"] == "compiler"
 
 
 def test_default_apply_keeps_native_row_when_vault_projection_is_refreshed(tmp_path, svc) -> None:
@@ -334,8 +334,8 @@ def test_secret_bearing_item_is_reported_while_later_items_migrate(tmp_path, svc
     assert report.failed == 1
     assert "credential" in report.errors
     assert "note matched credential pattern" in report.errors["credential"]
-    assert (fixture.root / "CAO" / "ordinary.md").exists()
-    assert not (fixture.root / "CAO" / "credential.md").exists()
+    assert (fixture.root / "MUSELOOP" / "ordinary.md").exists()
+    assert not (fixture.root / "MUSELOOP" / "credential.md").exists()
 
 
 def test_more_than_maximum_links_is_reported_without_silent_truncation(tmp_path, svc) -> None:
@@ -363,7 +363,7 @@ def test_more_than_maximum_links_is_reported_without_silent_truncation(tmp_path,
 
     report = _migrate(svc, fixture, relationship_service=_Relationships(rows))
 
-    assert report.lossy_fields["many-links"]["cao.links"] == 1
+    assert report.lossy_fields["many-links"]["museloop.links"] == 1
 
 
 def test_native_source_guard_raises_its_own_error(tmp_path, svc, monkeypatch) -> None:

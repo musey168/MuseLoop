@@ -1,4 +1,4 @@
-"""Tests for the `cao config` CLI command group (issue #357)."""
+"""Tests for the `museloop config` CLI command group (issue #357)."""
 
 import json
 from pathlib import Path
@@ -6,26 +6,26 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.config import _coerce, config
-from cli_agent_orchestrator.services import config_service as cs
-from cli_agent_orchestrator.services.config_service import ConfigService
-from cli_agent_orchestrator.services.memory_injection_v2 import PROVIDER_BUDGETS
-from cli_agent_orchestrator.utils.atomic_file import LockTimeoutError
+from museloop.cli.commands.config import _coerce, config
+from museloop.services import config_service as cs
+from museloop.services.config_service import ConfigService
+from museloop.services.memory_injection_v2 import PROVIDER_BUDGETS
+from museloop.utils.atomic_file import LockTimeoutError
 
 
 @pytest.fixture(autouse=True)
 def _isolated_settings(tmp_path, monkeypatch):
     """Redirect the unified/legacy files to temp paths and clear known env vars.
 
-    Prevents a real dev/CI machine's ``~/.aws/cli-agent-orchestrator/*.json``
+    Prevents a real dev/CI machine's ``~/.museloop/*.json``
     from leaking into these tests.
     """
     fake_settings = tmp_path / "settings.json"
     fake_legacy = tmp_path / "config.json"
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.SETTINGS_FILE", fake_settings
+        "museloop.services.settings_service.SETTINGS_FILE", fake_settings
     )
-    monkeypatch.setattr("cli_agent_orchestrator.services.settings_service.CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr("museloop.services.settings_service.MUSELOOP_HOME_DIR", tmp_path)
     monkeypatch.setattr(cs, "LEGACY_CONFIG_FILE", fake_legacy)
     for env_name in cs.ENV_REGISTRY:
         monkeypatch.delenv(env_name, raising=False)
@@ -88,7 +88,7 @@ class TestConfigGet:
         assert json.loads(result.output) == "tmux"
 
     def test_get_reflects_env_override(self, runner, _isolated_settings, monkeypatch):
-        monkeypatch.setenv("CAO_TERMINAL_BACKEND", "herdr")
+        monkeypatch.setenv("MUSELOOP_TERMINAL_BACKEND", "herdr")
         result = runner.invoke(config, ["get", "terminal.backend"])
         assert result.exit_code == 0
         assert json.loads(result.output) == "herdr"
@@ -243,7 +243,7 @@ class TestConfigSet:
     ):
         path = f"memory.injection.{name}"
         ConfigService.set(path, file_value)
-        monkeypatch.setenv(f"CAO_MEMORY_INJECTION_{name.upper()}", env_value)
+        monkeypatch.setenv(f"MUSELOOP_MEMORY_INJECTION_{name.upper()}", env_value)
         expected = {**PROVIDER_BUDGETS, **file_value} if name == "budget_chars" else file_value
         result = runner.invoke(config, ["get", path])
         assert result.exit_code == 0
@@ -260,7 +260,7 @@ class TestConfigSet:
             "lessons": True,
         }[name]
         ConfigService.set(path, file_value)
-        monkeypatch.setenv(f"CAO_MEMORY_INJECTION_{name.upper()}", "not-json-or-valid")
+        monkeypatch.setenv(f"MUSELOOP_MEMORY_INJECTION_{name.upper()}", "not-json-or-valid")
         result = runner.invoke(config, ["get", path])
         assert result.exit_code == 0
         assert json.loads(result.output) == ConfigService.get(path)
@@ -289,10 +289,10 @@ class TestConfigSet:
     def test_set_network_key_succeeds_persists_and_warns(self, runner, _isolated_settings):
         """network.* is schema-only (no runtime effect yet) — set() still
         succeeds and persists, but must warn the operator on stderr."""
-        result = runner.invoke(config, ["set", "network.allowed_hosts", '["cao.internal"]'])
+        result = runner.invoke(config, ["set", "network.allowed_hosts", '["museloop.internal"]'])
         assert result.exit_code == 0
         on_disk = json.loads(_isolated_settings["settings"].read_text())
-        assert on_disk["network"]["allowed_hosts"] == ["cao.internal"]
+        assert on_disk["network"]["allowed_hosts"] == ["museloop.internal"]
         assert "no runtime effect yet" in result.stderr
         assert "network.allowed_hosts" in result.stderr
 

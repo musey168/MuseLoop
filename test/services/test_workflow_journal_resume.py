@@ -28,20 +28,20 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     _migrate_workflow_run,
     _migrate_workflow_run_step,
 )
-from cli_agent_orchestrator.models.terminal import AgentStepResult, TerminalStatus
-from cli_agent_orchestrator.models.workflow import (
+from museloop.models.terminal import AgentStepResult, TerminalStatus
+from museloop.models.workflow import (
     RunState,
     StepState,
     WorkflowSpec,
     WorkflowStep,
 )
-from cli_agent_orchestrator.models.workflow_runtime import StepOutputRecord
-from cli_agent_orchestrator.services import workflow_journal
-from cli_agent_orchestrator.services import workflow_service as ws
+from museloop.models.workflow_runtime import StepOutputRecord
+from museloop.services import workflow_journal
+from museloop.services import workflow_service as ws
 
 _SCHEMA = {"type": "object", "properties": {"answer": {"type": "string"}}, "required": ["answer"]}
 
@@ -50,7 +50,7 @@ _SCHEMA = {"type": "object", "properties": {"answer": {"type": "string"}}, "requ
 def _patched_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Point the journal at a temp DB, create the tables, clean the registry."""
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     ws.run_registry.clear()
@@ -140,7 +140,7 @@ async def test_write_through_persists_run_and_steps(monkeypatch, _patched_journa
 async def test_write_through_persists_output_for_validated_step(monkeypatch, _patched_journal):
     async def _side(**kwargs):
         _put_valid(
-            kwargs["env_vars"]["CAO_WORKFLOW_RUN_ID"], kwargs["env_vars"]["CAO_WORKFLOW_STEP_ID"]
+            kwargs["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"], kwargs["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"]
         )
         return _ok()
 
@@ -313,7 +313,7 @@ async def test_resume_kill_after_step2_demo(monkeypatch, _patched_journal):
     ran: List[str] = []
 
     async def _side(**kwargs):
-        ran.append(kwargs["env_vars"]["CAO_WORKFLOW_STEP_ID"])
+        ran.append(kwargs["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"])
         return _ok()
 
     mock = AsyncMock(side_effect=_side)
@@ -358,7 +358,7 @@ async def test_resume_failed_run_reruns_failed_step(monkeypatch, _patched_journa
     ran: List[str] = []
 
     async def _side(**kwargs):
-        ran.append(kwargs["env_vars"]["CAO_WORKFLOW_STEP_ID"])
+        ran.append(kwargs["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"])
         return _ok()
 
     monkeypatch.setattr(ws, "run_agent_step", AsyncMock(side_effect=_side))
@@ -431,7 +431,7 @@ async def test_concurrent_resumes_only_one_drives(monkeypatch, _patched_journal)
     ran: List[str] = []
 
     async def _side(**kwargs):
-        ran.append(kwargs["env_vars"]["CAO_WORKFLOW_STEP_ID"])
+        ran.append(kwargs["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"])
         await asyncio.sleep(0)  # yield so the concurrent resume interleaves
         return _ok()
 
@@ -478,7 +478,7 @@ async def test_status_then_resume_of_crash_remnant_succeeds(monkeypatch, _patche
     ran: List[str] = []
 
     async def _side(**kwargs):
-        ran.append(kwargs["env_vars"]["CAO_WORKFLOW_STEP_ID"])
+        ran.append(kwargs["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"])
         return _ok()
 
     monkeypatch.setattr(ws, "run_agent_step", AsyncMock(side_effect=_side))
@@ -760,7 +760,7 @@ async def test_resume_mixed_on_failure_continue_run(monkeypatch, _patched_journa
     ran: List[str] = []
 
     async def _side(**kwargs):
-        ran.append(kwargs["env_vars"]["CAO_WORKFLOW_STEP_ID"])
+        ran.append(kwargs["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"])
         return _ok()
 
     monkeypatch.setattr(ws, "run_agent_step", AsyncMock(side_effect=_side))
@@ -819,7 +819,7 @@ async def test_a_run_journaled_before_call_and_params_existed_rebuilds_and_resum
     sent: List[tuple] = []
 
     async def _side(**kwargs):
-        sent.append((kwargs["env_vars"]["CAO_WORKFLOW_STEP_ID"], kwargs["prompt"]))
+        sent.append((kwargs["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"], kwargs["prompt"]))
         return _ok()
 
     monkeypatch.setattr(ws, "run_agent_step", AsyncMock(side_effect=_side))

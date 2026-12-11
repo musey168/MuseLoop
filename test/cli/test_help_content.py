@@ -1,14 +1,14 @@
-"""Help text hygiene for AI agents reading `cao --help`."""
+"""Help text hygiene for AI agents reading `museloop --help`."""
 
 import re
 
 import click
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.main import cli
+from museloop.cli.main import cli
 
 # Help is read by agents without the repo, so repo doc paths are rejected on
-# purpose; point to `cao <cmd> --help` or `cao --skill` instead.
+# purpose; point to `museloop <cmd> --help` or `museloop --skill` instead.
 NOISE = re.compile(r"#\d{2,}\b|\b(?:N?FR|VR|SR)-\d|``|docs/[\w./-]+\.md|maintainer decision")
 
 
@@ -35,7 +35,7 @@ def test_short_help_is_not_truncated():
     groups = [[]] + [p for p, cmd in _walk(cli, []) if isinstance(cmd, click.Group)]
     for p in groups:
         listing = _help(p).split("Commands:")[-1]
-        assert "..." not in listing, " ".join(p) or "cao"
+        assert "..." not in listing, " ".join(p) or "museloop"
 
 
 def test_destructive_commands_warn():

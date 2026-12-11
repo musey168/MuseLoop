@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.plugins import PostCreateTerminalEvent
-from cli_agent_orchestrator.plugins.builtin.claude_code_memory import (
+from museloop.plugins import PostCreateTerminalEvent
+from museloop.plugins.builtin.claude_code_memory import (
     BEGIN_MARKER,
     END_MARKER,
     ClaudeCodeMemoryPlugin,
@@ -18,7 +18,7 @@ from cli_agent_orchestrator.plugins.builtin.claude_code_memory import (
 @pytest.fixture(autouse=True)
 def _enable_project_file_writes(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory."
+        "museloop.plugins.builtin.claude_code_memory."
         "memory_injection_write_project_files_enabled",
         lambda: True,
     )
@@ -29,7 +29,7 @@ def _event(provider: str = "claude_code", terminal_id: str = "t1") -> PostCreate
         terminal_id=terminal_id,
         agent_name="developer",
         provider=provider,
-        session_id="cao-test-session",
+        session_id="museloop-test-session",
     )
 
 
@@ -41,7 +41,7 @@ async def test_ignores_non_claude_code_providers(
 
     called: list[str] = []
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_terminal_metadata",
+        "museloop.plugins.builtin.claude_code_memory.get_terminal_metadata",
         lambda terminal_id: called.append(terminal_id) or None,
     )
 
@@ -60,15 +60,15 @@ async def test_writes_memory_block_on_post_create_terminal(
     """On a claude_code terminal, the plugin should write the memory block."""
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_terminal_metadata",
+        "museloop.plugins.builtin.claude_code_memory.get_terminal_metadata",
         lambda terminal_id: {
-            "tmux_session": "cao-test-session",
+            "tmux_session": "museloop-test-session",
             "tmux_window": "developer-abcd",
             "id": terminal_id,
         },
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_backend",
+        "museloop.plugins.builtin.claude_code_memory.get_backend",
         lambda: type(
             "FakeBackend", (), {"get_pane_working_directory": lambda self, s, w: str(tmp_path)}
         )(),
@@ -76,10 +76,10 @@ async def test_writes_memory_block_on_post_create_terminal(
 
     class FakeMemoryService:
         def get_memory_context_for_terminal(self, terminal_id: str) -> str:
-            return "<cao-memory>\n## Context\n- stan prefers pytest\n</cao-memory>"
+            return "<museloop-memory>\n## Context\n- stan prefers pytest\n</museloop-memory>"
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.MemoryService",
+        "museloop.plugins.builtin.claude_code_memory.MemoryService",
         lambda: FakeMemoryService(),
     )
 
@@ -94,7 +94,7 @@ async def test_writes_memory_block_on_post_create_terminal(
     assert BEGIN_MARKER in content
     assert END_MARKER in content
     assert "stan prefers pytest" in content
-    assert re.search(r'<cao-memory generated="\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z">', content)
+    assert re.search(r'<museloop-memory generated="\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z">', content)
 
 
 @pytest.mark.asyncio
@@ -102,25 +102,25 @@ async def test_same_memory_body_twice_does_not_call_write(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_terminal_metadata",
+        "museloop.plugins.builtin.claude_code_memory.get_terminal_metadata",
         lambda terminal_id: {
-            "tmux_session": "cao-test-session",
+            "tmux_session": "museloop-test-session",
             "tmux_window": "developer-abcd",
             "id": terminal_id,
         },
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_backend",
+        "museloop.plugins.builtin.claude_code_memory.get_backend",
         lambda: type(
             "FakeBackend", (), {"get_pane_working_directory": lambda self, s, w: str(tmp_path)}
         )(),
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.MemoryService",
+        "museloop.plugins.builtin.claude_code_memory.MemoryService",
         lambda: type(
             "F",
             (),
-            {"get_memory_context_for_terminal": lambda self, t: "<cao-memory>SAME</cao-memory>"},
+            {"get_memory_context_for_terminal": lambda self, t: "<museloop-memory>SAME</museloop-memory>"},
         )(),
     )
 
@@ -148,21 +148,21 @@ async def test_replaces_existing_memory_block_on_rerun(
     target = target_dir / "CLAUDE.md"
     target.write_text(
         "# Project Notes\n\nHand-written content.\n"
-        f'{BEGIN_MARKER}\n<cao-memory generated="2000-01-01T00:00:00Z">'
-        f"OLD</cao-memory>\n{END_MARKER}\n",
+        f'{BEGIN_MARKER}\n<museloop-memory generated="2000-01-01T00:00:00Z">'
+        f"OLD</museloop-memory>\n{END_MARKER}\n",
         encoding="utf-8",
     )
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_terminal_metadata",
+        "museloop.plugins.builtin.claude_code_memory.get_terminal_metadata",
         lambda terminal_id: {
-            "tmux_session": "cao-test-session",
+            "tmux_session": "museloop-test-session",
             "tmux_window": "developer-abcd",
             "id": terminal_id,
         },
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_backend",
+        "museloop.plugins.builtin.claude_code_memory.get_backend",
         lambda: type(
             "FakeBackend", (), {"get_pane_working_directory": lambda self, s, w: str(tmp_path)}
         )(),
@@ -170,10 +170,10 @@ async def test_replaces_existing_memory_block_on_rerun(
 
     class FakeMemoryService:
         def get_memory_context_for_terminal(self, terminal_id: str) -> str:
-            return "<cao-memory>NEW</cao-memory>"
+            return "<museloop-memory>NEW</museloop-memory>"
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.MemoryService",
+        "museloop.plugins.builtin.claude_code_memory.MemoryService",
         lambda: FakeMemoryService(),
     )
 
@@ -181,9 +181,9 @@ async def test_replaces_existing_memory_block_on_rerun(
     await plugin.on_post_create_terminal(_event())
 
     content = target.read_text(encoding="utf-8")
-    assert ">NEW</cao-memory>" in content
+    assert ">NEW</museloop-memory>" in content
     assert "2000-01-01T00:00:00Z" not in content
-    assert re.search(r'<cao-memory generated="\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z">', content)
+    assert re.search(r'<museloop-memory generated="\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z">', content)
     assert "Hand-written content." in content, "prior user content must be preserved"
     assert content.count(BEGIN_MARKER) == 1
     assert content.count(END_MARKER) == 1
@@ -196,21 +196,21 @@ async def test_skips_write_when_memory_context_empty(
     """Empty memory context must NOT create or modify CLAUDE.md."""
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_terminal_metadata",
+        "museloop.plugins.builtin.claude_code_memory.get_terminal_metadata",
         lambda terminal_id: {
-            "tmux_session": "cao-test-session",
+            "tmux_session": "museloop-test-session",
             "tmux_window": "developer-abcd",
             "id": terminal_id,
         },
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_backend",
+        "museloop.plugins.builtin.claude_code_memory.get_backend",
         lambda: type(
             "FakeBackend", (), {"get_pane_working_directory": lambda self, s, w: str(tmp_path)}
         )(),
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.MemoryService",
+        "museloop.plugins.builtin.claude_code_memory.MemoryService",
         lambda: type("F", (), {"get_memory_context_for_terminal": lambda self, t: ""})(),
     )
 
@@ -228,26 +228,26 @@ async def test_empty_context_replaces_stale_block_by_default(
     target.parent.mkdir()
     target.write_text(
         "# Project Notes\n"
-        f'{BEGIN_MARKER}\n<cao-memory generated="2000-01-01T00:00:00Z">'
-        f"STALE</cao-memory>\n{END_MARKER}\n",
+        f'{BEGIN_MARKER}\n<museloop-memory generated="2000-01-01T00:00:00Z">'
+        f"STALE</museloop-memory>\n{END_MARKER}\n",
         encoding="utf-8",
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_terminal_metadata",
+        "museloop.plugins.builtin.claude_code_memory.get_terminal_metadata",
         lambda terminal_id: {
-            "tmux_session": "cao-test-session",
+            "tmux_session": "museloop-test-session",
             "tmux_window": "developer-abcd",
             "id": terminal_id,
         },
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_backend",
+        "museloop.plugins.builtin.claude_code_memory.get_backend",
         lambda: type(
             "FakeBackend", (), {"get_pane_working_directory": lambda self, s, w: str(tmp_path)}
         )(),
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.MemoryService",
+        "museloop.plugins.builtin.claude_code_memory.MemoryService",
         lambda: type("F", (), {"get_memory_context_for_terminal": lambda self, t: ""})(),
     )
 
@@ -257,7 +257,7 @@ async def test_empty_context_replaces_stale_block_by_default(
     assert "STALE" not in content
     assert "2000-01-01T00:00:00Z" not in content
     assert "<!-- no memories selected -->" in content
-    assert re.search(r'<cao-memory generated="\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z">', content)
+    assert re.search(r'<museloop-memory generated="\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z">', content)
     assert "# Project Notes" in content
 
 
@@ -265,11 +265,11 @@ async def test_empty_context_replaces_stale_block_by_default(
 async def test_clear_on_empty_false_preserves_stale_block(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     target = tmp_path / ".claude" / "CLAUDE.md"
     target.parent.mkdir()
-    original = f"{BEGIN_MARKER}\n<cao-memory>STALE</cao-memory>\n{END_MARKER}\n"
+    original = f"{BEGIN_MARKER}\n<museloop-memory>STALE</museloop-memory>\n{END_MARKER}\n"
     target.write_text(original, encoding="utf-8")
     settings_path = tmp_path / "settings.json"
     settings_path.write_text(
@@ -278,21 +278,21 @@ async def test_clear_on_empty_false_preserves_stale_block(
     )
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", settings_path)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_terminal_metadata",
+        "museloop.plugins.builtin.claude_code_memory.get_terminal_metadata",
         lambda terminal_id: {
-            "tmux_session": "cao-test-session",
+            "tmux_session": "museloop-test-session",
             "tmux_window": "developer-abcd",
             "id": terminal_id,
         },
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_backend",
+        "museloop.plugins.builtin.claude_code_memory.get_backend",
         lambda: type(
             "FakeBackend", (), {"get_pane_working_directory": lambda self, s, w: str(tmp_path)}
         )(),
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.MemoryService",
+        "museloop.plugins.builtin.claude_code_memory.MemoryService",
         lambda: type("F", (), {"get_memory_context_for_terminal": lambda self, t: ""})(),
     )
 
@@ -312,21 +312,21 @@ async def test_disabled_memory_writes_nothing(
     """
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_terminal_metadata",
+        "museloop.plugins.builtin.claude_code_memory.get_terminal_metadata",
         lambda terminal_id: {
-            "tmux_session": "cao-test-session",
+            "tmux_session": "museloop-test-session",
             "tmux_window": "developer-abcd",
             "id": terminal_id,
         },
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_backend",
+        "museloop.plugins.builtin.claude_code_memory.get_backend",
         lambda: type(
             "FakeBackend", (), {"get_pane_working_directory": lambda self, s, w: str(tmp_path)}
         )(),
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.is_memory_enabled",
+        "museloop.services.settings_service.is_memory_enabled",
         lambda: False,
     )
 
@@ -346,23 +346,23 @@ async def test_remote_owner_is_never_called_with_the_switch_off(
     is stubbed to a real context so the switch — not a missing terminal — is what
     the test proves stops the call.
     """
-    from cli_agent_orchestrator.services import memory_gateway
+    from museloop.services import memory_gateway
 
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://memory-owner.invalid")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://memory-owner.invalid")
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.is_memory_enabled",
+        "museloop.services.settings_service.is_memory_enabled",
         lambda: False,
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_terminal_metadata",
+        "museloop.plugins.builtin.claude_code_memory.get_terminal_metadata",
         lambda terminal_id: {
-            "tmux_session": "cao-test-session",
+            "tmux_session": "museloop-test-session",
             "tmux_window": "developer-abcd",
             "id": terminal_id,
         },
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_backend",
+        "museloop.plugins.builtin.claude_code_memory.get_backend",
         lambda: type(
             "FakeBackend", (), {"get_pane_working_directory": lambda self, s, w: str(tmp_path)}
         )(),
@@ -391,15 +391,15 @@ async def test_memory_fetch_failure_is_logged_not_raised(
     """Memory-service exceptions must be caught and logged."""
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_terminal_metadata",
+        "museloop.plugins.builtin.claude_code_memory.get_terminal_metadata",
         lambda terminal_id: {
-            "tmux_session": "cao-test-session",
+            "tmux_session": "museloop-test-session",
             "tmux_window": "developer-abcd",
             "id": terminal_id,
         },
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_backend",
+        "museloop.plugins.builtin.claude_code_memory.get_backend",
         lambda: type(
             "FakeBackend", (), {"get_pane_working_directory": lambda self, s, w: str(tmp_path)}
         )(),
@@ -410,13 +410,13 @@ async def test_memory_fetch_failure_is_logged_not_raised(
             raise RuntimeError("db on fire")
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.MemoryService",
+        "museloop.plugins.builtin.claude_code_memory.MemoryService",
         lambda: ExplodingMemoryService(),
     )
 
     plugin = ClaudeCodeMemoryPlugin()
     with caplog.at_level(
-        "WARNING", logger="cli_agent_orchestrator.plugins.builtin.claude_code_memory"
+        "WARNING", logger="museloop.plugins.builtin.claude_code_memory"
     ):
         await plugin.on_post_create_terminal(_event())
 
@@ -430,22 +430,22 @@ async def test_terminal_lookup_failure_preserves_existing_block(
 ) -> None:
     from sqlalchemy.exc import OperationalError
 
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     target = tmp_path / ".claude" / "CLAUDE.md"
     target.parent.mkdir()
-    original = f"{BEGIN_MARKER}\n<cao-memory>GOOD</cao-memory>\n{END_MARKER}\n"
+    original = f"{BEGIN_MARKER}\n<museloop-memory>GOOD</museloop-memory>\n{END_MARKER}\n"
     target.write_text(original, encoding="utf-8")
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_terminal_metadata",
+        "museloop.plugins.builtin.claude_code_memory.get_terminal_metadata",
         lambda terminal_id: {
-            "tmux_session": "cao-test-session",
+            "tmux_session": "museloop-test-session",
             "tmux_window": "developer-abcd",
             "id": terminal_id,
         },
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_backend",
+        "museloop.plugins.builtin.claude_code_memory.get_backend",
         lambda: type(
             "FakeBackend", (), {"get_pane_working_directory": lambda self, s, w: str(tmp_path)}
         )(),
@@ -468,7 +468,7 @@ async def test_missing_terminal_metadata_short_circuits(
     """No metadata → no write, no crash."""
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_terminal_metadata",
+        "museloop.plugins.builtin.claude_code_memory.get_terminal_metadata",
         lambda terminal_id: None,
     )
 
@@ -477,7 +477,7 @@ async def test_missing_terminal_metadata_short_circuits(
         raise AssertionError("MemoryService must not be constructed when metadata missing")
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.MemoryService", _boom
+        "museloop.plugins.builtin.claude_code_memory.MemoryService", _boom
     )
 
     plugin = ClaudeCodeMemoryPlugin()
@@ -507,15 +507,15 @@ async def test_path_containment_guard_rejects_escape(
     (real_cwd / ".claude").symlink_to(sibling, target_is_directory=True)
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_terminal_metadata",
+        "museloop.plugins.builtin.claude_code_memory.get_terminal_metadata",
         lambda terminal_id: {
-            "tmux_session": "cao-test-session",
+            "tmux_session": "museloop-test-session",
             "tmux_window": "developer-abcd",
             "id": terminal_id,
         },
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_backend",
+        "museloop.plugins.builtin.claude_code_memory.get_backend",
         lambda: type(
             "FakeBackend", (), {"get_pane_working_directory": lambda self, s, w: str(real_cwd)}
         )(),
@@ -523,10 +523,10 @@ async def test_path_containment_guard_rejects_escape(
 
     class FakeMemoryService:
         def get_memory_context_for_terminal(self, terminal_id: str) -> str:
-            return "<cao-memory>NEW</cao-memory>"
+            return "<museloop-memory>NEW</museloop-memory>"
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.MemoryService",
+        "museloop.plugins.builtin.claude_code_memory.MemoryService",
         lambda: FakeMemoryService(),
     )
 
@@ -560,7 +560,7 @@ def test_validated_target_path_missing_dir_raises_valueerror() -> None:
 
     plugin = ClaudeCodeMemoryPlugin()
     with pytest.raises(ValueError, match="not resolvable"):
-        plugin._validated_target_path("/nonexistent-cao-dir-xyz123/sub")
+        plugin._validated_target_path("/nonexistent-museloop-dir-xyz123/sub")
 
 
 @pytest.mark.asyncio
@@ -575,27 +575,27 @@ async def test_missing_working_dir_does_not_escape_handler(
     """
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_terminal_metadata",
+        "museloop.plugins.builtin.claude_code_memory.get_terminal_metadata",
         lambda terminal_id: {
-            "tmux_session": "cao-test-session",
+            "tmux_session": "museloop-test-session",
             "tmux_window": "developer-abcd",
             "id": terminal_id,
         },
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_backend",
+        "museloop.plugins.builtin.claude_code_memory.get_backend",
         lambda: type(
             "FakeBackend",
             (),
-            {"get_pane_working_directory": lambda self, s, w: "/nonexistent-cao-dir-xyz123/sub"},
+            {"get_pane_working_directory": lambda self, s, w: "/nonexistent-museloop-dir-xyz123/sub"},
         )(),
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.MemoryService",
+        "museloop.plugins.builtin.claude_code_memory.MemoryService",
         lambda: type(
             "F",
             (),
-            {"get_memory_context_for_terminal": lambda self, t: "<cao-memory>X</cao-memory>"},
+            {"get_memory_context_for_terminal": lambda self, t: "<museloop-memory>X</museloop-memory>"},
         )(),
     )
 
@@ -668,18 +668,18 @@ def test_write_block_is_atomic_no_tmp_left_behind(tmp_path: Path) -> None:
     target = tmp_path / ".claude" / "CLAUDE.md"
     plugin = ClaudeCodeMemoryPlugin()
 
-    plugin._write_block(target, "<cao-memory>X</cao-memory>")
+    plugin._write_block(target, "<museloop-memory>X</museloop-memory>")
 
     assert target.exists()
-    assert "<cao-memory>X</cao-memory>" in target.read_text(encoding="utf-8")
+    assert "<museloop-memory>X</museloop-memory>" in target.read_text(encoding="utf-8")
     leftovers = [p for p in target.parent.iterdir() if p.suffix == ".tmp"]
     assert leftovers == []
 
 
 def test_write_block_two_concurrent_writers_neither_loses_the_other(tmp_path: Path) -> None:
     """Two concurrent ``_write_block`` calls for two different terminals'
-    memory context must both survive in CLAUDE.md (caom-47e defect B —
-    lost update) and neither may raise (caom-47e defect A — shared fixed
+    memory context must both survive in CLAUDE.md (museloopm-47e defect B —
+    lost update) and neither may raise (museloopm-47e defect A — shared fixed
     ``.tmp`` filename colliding / being unlinked out from under the other
     writer). A barrier forces both threads to start at the same instant.
     """
@@ -699,15 +699,15 @@ def test_write_block_two_concurrent_writers_neither_loses_the_other(tmp_path: Pa
         except BaseException as exc:  # noqa: BLE001
             errors.append(exc)
 
-    t1 = threading.Thread(target=write, args=("<cao-memory>from-agent-a</cao-memory>",))
-    t2 = threading.Thread(target=write, args=("<cao-memory>from-agent-b</cao-memory>",))
+    t1 = threading.Thread(target=write, args=("<museloop-memory>from-agent-a</museloop-memory>",))
+    t2 = threading.Thread(target=write, args=("<museloop-memory>from-agent-b</museloop-memory>",))
     t1.start()
     t2.start()
     t1.join(timeout=10)
     t2.join(timeout=10)
 
     assert errors == [], f"concurrent writers must not raise: {errors}"
-    # _write_block replaces the single cao-memory block by design, so only
+    # _write_block replaces the single museloop-memory block by design, so only
     # one writer's content survives inside the delimited block — that is
     # correct behavior. The bug under test is a crash or corruption; both
     # are ruled out below.
@@ -732,7 +732,7 @@ async def test_writes_via_configured_backend_not_tmux_directly(
     the write assertion below.
     """
 
-    from cli_agent_orchestrator.backends.registry import set_backend
+    from museloop.backends.registry import set_backend
 
     resolved_for: list[tuple[str, str]] = []
 
@@ -746,9 +746,9 @@ async def test_writes_via_configured_backend_not_tmux_directly(
     set_backend(RecordingBackend())
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.get_terminal_metadata",
+        "museloop.plugins.builtin.claude_code_memory.get_terminal_metadata",
         lambda terminal_id: {
-            "tmux_session": "cao-test-session",
+            "tmux_session": "museloop-test-session",
             "tmux_window": "developer-abcd",
             "id": terminal_id,
         },
@@ -756,10 +756,10 @@ async def test_writes_via_configured_backend_not_tmux_directly(
 
     class FakeMemoryService:
         def get_memory_context_for_terminal(self, terminal_id: str) -> str:
-            return "<cao-memory>\n## Context\n- routed via backend\n</cao-memory>"
+            return "<museloop-memory>\n## Context\n- routed via backend\n</museloop-memory>"
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.plugins.builtin.claude_code_memory.MemoryService",
+        "museloop.plugins.builtin.claude_code_memory.MemoryService",
         lambda: FakeMemoryService(),
     )
 
@@ -769,7 +769,7 @@ async def test_writes_via_configured_backend_not_tmux_directly(
     await plugin.teardown()
 
     # The configured backend was actually consulted, with the metadata identifiers.
-    assert resolved_for == [("cao-test-session", "developer-abcd")]
+    assert resolved_for == [("museloop-test-session", "developer-abcd")]
 
     # And CLAUDE.md landed under the cwd that backend reported.
     target = tmp_path / ".claude" / "CLAUDE.md"

@@ -12,10 +12,10 @@ from unittest.mock import Mock
 import frontmatter
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.decisions.policy import DecisionInputError, PolicyConfigError
-from cli_agent_orchestrator.services import settings_service
-from cli_agent_orchestrator.services.model_tiers import load_model_tiers
+from museloop.clients import database
+from museloop.decisions.policy import DecisionInputError, PolicyConfigError
+from museloop.services import settings_service
+from museloop.services.model_tiers import load_model_tiers
 
 
 def test_A_S1_one_snapshot(create_store, monkeypatch):
@@ -335,7 +335,7 @@ def test_A_R7_A_L3_remap_and_defaults_frozen(create_store, monkeypatch, claimles
 
 
 def test_A_I1_pure_import():
-    code = "import sys; import cli_agent_orchestrator.services.ephemeral_service; assert not any('cli_agent_orchestrator.decisions.'+x in sys.modules for x in ('engine','store'))"
+    code = "import sys; import museloop.services.ephemeral_service; assert not any('museloop.decisions.'+x in sys.modules for x in ('engine','store'))"
     subprocess.run([sys.executable, "-c", code], check=True)
 
 

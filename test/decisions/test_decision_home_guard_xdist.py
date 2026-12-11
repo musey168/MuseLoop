@@ -16,7 +16,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PROBES = "test/decisions/test_decision_home_probe.py"
-MESSAGE = "Decision state changed under startup CAO home"
+MESSAGE = "Decision state changed under startup MUSELOOP home"
 
 
 def _run_probe(
@@ -29,7 +29,7 @@ def _run_probe(
     env = {
         name: value
         for name, value in os.environ.items()
-        if not name.startswith(("CAO_", "_CAO_", "HERDR_", "PYTEST_XDIST_", "TMUX", "COV_CORE"))
+        if not name.startswith(("MUSELOOP_", "_MUSELOOP_", "HERDR_", "PYTEST_XDIST_", "TMUX", "COV_CORE"))
     }
     env.update(
         {
@@ -39,7 +39,7 @@ def _run_probe(
         }
     )
     if enabled:
-        env["CAO_TEST_DECISION_HOME_PROBE"] = "1"
+        env["MUSELOOP_TEST_DECISION_HOME_PROBE"] = "1"
     if pythonpath:
         env["PYTHONPATH"] = pythonpath
     return subprocess.run(

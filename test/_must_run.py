@@ -16,12 +16,12 @@ Enforcement is scoped on purpose. A test can be legitimately skipped in one job
 and load-bearing in another — ``test_gitleaks_config.py`` has no gitleaks binary
 in the pip-only Unit Tests job but is the whole point of the gitleaks job in
 ``secret-scan.yml``. So the marker names a gate, and a run enforces only the
-gates listed in the ``CAO_MUST_RUN`` environment variable (comma-separated).
-With ``CAO_MUST_RUN`` unset — every ordinary local run — a *well-formed*
+gates listed in the ``MUSELOOP_MUST_RUN`` environment variable (comma-separated).
+With ``MUSELOOP_MUST_RUN`` unset — every ordinary local run — a *well-formed*
 marker is a no-op; the gate only prints a note, so a developer without
 cargo/trivy/gitleaks installed is not blocked. A bare ``@pytest.mark.must_run``
 with no gate name is a misuse and still fails the session regardless of
-``CAO_MUST_RUN``, because that is broken code that should never reach main.
+``MUSELOOP_MUST_RUN``, because that is broken code that should never reach main.
 
 Under pytest-xdist (``-n``) collection and execution happen on the workers, so
 each worker runs this same gate against its own items and hands its findings
@@ -39,10 +39,10 @@ from typing import Any, Dict, Iterable, List, Sequence, Set, Tuple
 import pytest
 
 MARKER = "must_run"
-ENV_VAR = "CAO_MUST_RUN"
+ENV_VAR = "MUSELOOP_MUST_RUN"
 
 #: Key under ``config.workeroutput`` where an xdist worker reports its findings.
-WORKER_OUTPUT_KEY = "cao_must_run"
+WORKER_OUTPUT_KEY = "museloop_must_run"
 
 #: Registered via ``pytest_configure`` below -- the single source of truth for
 #: the marker's help text (``pytest --markers``).
@@ -53,7 +53,7 @@ MARKER_DESCRIPTION = (
 
 
 def active_gates(environ: "os._Environ[str] | dict[str, str] | None" = None) -> Set[str]:
-    """Gate names this session enforces, parsed from ``CAO_MUST_RUN``."""
+    """Gate names this session enforces, parsed from ``MUSELOOP_MUST_RUN``."""
     env = os.environ if environ is None else environ
     raw = env.get(ENV_VAR, "")
     return {part.strip() for part in raw.split(",") if part.strip()}
@@ -153,7 +153,7 @@ class MustRunGate:
 
         ``pytest_itemcollected`` has already fired for every collected item by
         the time this runs, so ``self._gates_by_nodeid`` is complete regardless
-        of any later deselection. A gate in ``CAO_MUST_RUN`` with no matching
+        of any later deselection. A gate in ``MUSELOOP_MUST_RUN`` with no matching
         marker anywhere asserts nothing — the exact silent-skip failure mode
         this module exists to prevent, just one step earlier.
         """
@@ -234,7 +234,7 @@ def pytest_configure(config: pytest.Config) -> None:
 
     Registered unconditionally so that an unenforced ``must_run`` misuse (a bare
     marker with no gate name) is still reported locally; only *enforcement* is
-    scoped to ``CAO_MUST_RUN``.
+    scoped to ``MUSELOOP_MUST_RUN``.
     """
     config.addinivalue_line("markers", MARKER_DESCRIPTION)
-    config.pluginmanager.register(MustRunGate(active_gates()), "cao-must-run")
+    config.pluginmanager.register(MustRunGate(active_gates()), "museloop-must-run")

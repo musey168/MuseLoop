@@ -10,8 +10,8 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.copilot_cli import CopilotCliProvider
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.copilot_cli import CopilotCliProvider
 
 
 class TestCopilotBoxedComposer:
@@ -305,7 +305,7 @@ class TestCopilotDownloadedUpdateFooter:
     @pytest.mark.parametrize("version", ["v1.0.94", "v1.0.96-2", "v1.0.95-0"])
     @pytest.mark.parametrize("shared_row", [True, False])
     @pytest.mark.parametrize("reply", ["", "❯ review the change\n● FINDINGS: NO\n"])
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_downloaded_update_footer_is_ready(self, mock_backend, shared_row, reply, version):
         hint = self.hint.replace("v1.0.94", version)
         footer = f"{hint}            {self.model}" if shared_row else f"{hint}\n{self.model}"
@@ -333,7 +333,7 @@ class TestCopilotDownloadedUpdateFooter:
             ("Queued", TerminalStatus.PROCESSING),
         ],
     )
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_downloaded_update_does_not_hide_blocking_rows(self, mock_backend, row, expected):
         output = f"❯ review\n● Partial reply\n❯\n{self.hint}\n{self.model}\n{row}\n"
         mock_backend.return_value.get_native_status.return_value = None
@@ -351,7 +351,7 @@ class TestCopilotDownloadedUpdateFooter:
             "unknown notification · ",
         ],
     )
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_unknown_update_notice_is_not_idle_chrome(self, mock_backend, prefix):
         hint = "← open sidebar · Autopilot · Allow All · / commands · tab next tab"
         output = f"❯\n{prefix}{hint}            {self.model}\n"
@@ -367,15 +367,15 @@ class TestCopilotDownloadedUpdateFooter:
 
 
 class TestCopilotCliProviderCommand:
-    @patch("cli_agent_orchestrator.providers.copilot_cli.CopilotCliProvider._supports_flag")
+    @patch("museloop.providers.copilot_cli.CopilotCliProvider._supports_flag")
     @patch(
-        "cli_agent_orchestrator.providers.copilot_cli.CopilotCliProvider._build_runtime_mcp_config"
+        "museloop.providers.copilot_cli.CopilotCliProvider._build_runtime_mcp_config"
     )
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     @patch.dict("os.environ", {}, clear=True)
     def test_command_builds_default(self, mock_tmux, mock_build_mcp, mock_supports_flag):
         mock_supports_flag.return_value = True
-        mock_build_mcp.return_value = '{"mcpServers":{"cao-mcp-server":{"command":"x"}}}'
+        mock_build_mcp.return_value = '{"mcpServers":{"museloop-mcp-server":{"command":"x"}}}'
         mock_tmux.return_value.get_pane_working_directory.return_value = "/tmp/project"
 
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
@@ -392,16 +392,16 @@ class TestCopilotCliProviderCommand:
         assert "--autopilot" in parts
         mock_build_mcp.assert_called_once_with()
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.CopilotCliProvider._supports_flag")
+    @patch("museloop.providers.copilot_cli.CopilotCliProvider._supports_flag")
     @patch(
-        "cli_agent_orchestrator.providers.copilot_cli.CopilotCliProvider._build_runtime_mcp_config"
+        "museloop.providers.copilot_cli.CopilotCliProvider._build_runtime_mcp_config"
     )
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     @patch.dict("os.environ", {}, clear=True)
     def test_empty_allowlist_emits_deny_tool(self, mock_tmux, mock_build_mcp, mock_supports_flag):
         """allowed_tools=[] must pass --deny-tool, not skip restrictions."""
         mock_supports_flag.return_value = True
-        mock_build_mcp.return_value = '{"mcpServers":{"cao-mcp-server":{"command":"x"}}}'
+        mock_build_mcp.return_value = '{"mcpServers":{"museloop-mcp-server":{"command":"x"}}}'
         mock_tmux.return_value.get_pane_working_directory.return_value = "/tmp/project"
 
         provider = CopilotCliProvider("test1234", "test-session", "window-0", allowed_tools=[])
@@ -414,20 +414,20 @@ class TestCopilotCliProviderCommand:
         ("allowed_tools", "gated", "shell"),
         [
             ([], True, False),
-            (["@builtin", "fs_read", "fs_list", "@cao-mcp-server"], True, False),
+            (["@builtin", "fs_read", "fs_list", "@museloop-mcp-server"], True, False),
             (["execute_bash", "fs_*"], True, True),
-            (["execute_bash", "fs_read", "@cao-mcp-server", "@github-mcp-server"], True, True),
-            (["fs_read", "web_fetch", "@cao-mcp-server"], False, False),
+            (["execute_bash", "fs_read", "@museloop-mcp-server", "@github-mcp-server"], True, True),
+            (["fs_read", "web_fetch", "@museloop-mcp-server"], False, False),
             (["execute_bash", "web_fetch"], False, True),
             (["*"], False, True),
             (None, False, True),
         ],
     )
-    @patch("cli_agent_orchestrator.providers.copilot_cli.CopilotCliProvider._supports_flag")
+    @patch("museloop.providers.copilot_cli.CopilotCliProvider._supports_flag")
     @patch(
-        "cli_agent_orchestrator.providers.copilot_cli.CopilotCliProvider._build_runtime_mcp_config"
+        "museloop.providers.copilot_cli.CopilotCliProvider._build_runtime_mcp_config"
     )
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     @patch.dict("os.environ", {}, clear=True)
     def test_grant_without_web_fetch_disables_builtin_mcp_servers(
         self, mock_tmux, mock_build_mcp, mock_supports_flag, allowed_tools, gated, shell
@@ -439,7 +439,7 @@ class TestCopilotCliProviderCommand:
         `url` rule blocks the fetch tool.
         """
         mock_supports_flag.return_value = True
-        mock_build_mcp.return_value = '{"mcpServers":{"cao-mcp-server":{"command":"x"}}}'
+        mock_build_mcp.return_value = '{"mcpServers":{"museloop-mcp-server":{"command":"x"}}}'
         mock_tmux.return_value.get_pane_working_directory.return_value = "/tmp/project"
 
         provider = CopilotCliProvider(
@@ -455,18 +455,18 @@ class TestCopilotCliProviderCommand:
         assert (("--deny-tool", "shell") in pairs) is not shell
         assert "--additional-mcp-config" in parts
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.CopilotCliProvider._supports_flag")
+    @patch("museloop.providers.copilot_cli.CopilotCliProvider._supports_flag")
     @patch(
-        "cli_agent_orchestrator.providers.copilot_cli.CopilotCliProvider._build_runtime_mcp_config"
+        "museloop.providers.copilot_cli.CopilotCliProvider._build_runtime_mcp_config"
     )
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     @patch.dict("os.environ", {}, clear=True)
     def test_command_does_not_use_model_env(self, mock_tmux, mock_build_mcp, mock_supports_flag):
         mock_supports_flag.return_value = True
-        mock_build_mcp.return_value = '{"mcpServers":{"cao-mcp-server":{"command":"x"}}}'
+        mock_build_mcp.return_value = '{"mcpServers":{"museloop-mcp-server":{"command":"x"}}}'
         mock_tmux.return_value.get_pane_working_directory.return_value = "/tmp/project"
 
-        with patch.dict("os.environ", {"CAO_COPILOT_MODEL": "gpt-4.1"}, clear=False):
+        with patch.dict("os.environ", {"MUSELOOP_COPILOT_MODEL": "gpt-4.1"}, clear=False):
             provider = CopilotCliProvider("test1234", "test-session", "window-0")
             parts = shlex.split(provider._command())
 
@@ -479,11 +479,11 @@ class TestCopilotCliProviderCommand:
         assert "--additional-mcp-config" in parts
         mock_build_mcp.assert_called_once_with()
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.CopilotCliProvider._supports_flag")
+    @patch("museloop.providers.copilot_cli.CopilotCliProvider._supports_flag")
     @patch(
-        "cli_agent_orchestrator.providers.copilot_cli.CopilotCliProvider._build_runtime_mcp_config"
+        "museloop.providers.copilot_cli.CopilotCliProvider._build_runtime_mcp_config"
     )
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     @patch.dict("os.environ", {}, clear=True)
     def test_command_passes_agent_name_directly(
         self,
@@ -492,7 +492,7 @@ class TestCopilotCliProviderCommand:
         mock_supports_flag,
     ):
         mock_supports_flag.return_value = True
-        mock_build_mcp.return_value = '{"mcpServers":{"cao-mcp-server":{"command":"x"}}}'
+        mock_build_mcp.return_value = '{"mcpServers":{"museloop-mcp-server":{"command":"x"}}}'
         mock_tmux.return_value.get_pane_working_directory.return_value = "/tmp/project"
 
         provider = CopilotCliProvider(
@@ -501,11 +501,11 @@ class TestCopilotCliProviderCommand:
         parts = shlex.split(provider._command())
         assert parts[parts.index("--agent") + 1] == "repo-agent"
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.CopilotCliProvider._supports_flag")
+    @patch("museloop.providers.copilot_cli.CopilotCliProvider._supports_flag")
     @patch(
-        "cli_agent_orchestrator.providers.copilot_cli.CopilotCliProvider._build_runtime_mcp_config"
+        "museloop.providers.copilot_cli.CopilotCliProvider._build_runtime_mcp_config"
     )
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     @patch.dict("os.environ", {}, clear=True)
     def test_command_skips_mcp_flag_if_unsupported(
         self,
@@ -520,11 +520,11 @@ class TestCopilotCliProviderCommand:
         assert "--additional-mcp-config" not in command
         mock_build_mcp.assert_not_called()
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.CopilotCliProvider._supports_flag")
+    @patch("museloop.providers.copilot_cli.CopilotCliProvider._supports_flag")
     @patch(
-        "cli_agent_orchestrator.providers.copilot_cli.CopilotCliProvider._build_runtime_mcp_config"
+        "museloop.providers.copilot_cli.CopilotCliProvider._build_runtime_mcp_config"
     )
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     @patch.dict("os.environ", {}, clear=True)
     def test_command_falls_back_to_process_cwd_when_pane_dir_missing(
         self,
@@ -533,7 +533,7 @@ class TestCopilotCliProviderCommand:
         mock_supports_flag,
     ):
         mock_supports_flag.return_value = True
-        mock_build_mcp.return_value = '{"mcpServers":{"cao-mcp-server":{"command":"x"}}}'
+        mock_build_mcp.return_value = '{"mcpServers":{"museloop-mcp-server":{"command":"x"}}}'
         mock_tmux.return_value.get_pane_working_directory.return_value = None
 
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
@@ -551,15 +551,15 @@ class TestCopilotCliProviderModelFlag:
     avoid re-loading the profile.
     """
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.CopilotCliProvider._supports_flag")
+    @patch("museloop.providers.copilot_cli.CopilotCliProvider._supports_flag")
     @patch(
-        "cli_agent_orchestrator.providers.copilot_cli.CopilotCliProvider._build_runtime_mcp_config"
+        "museloop.providers.copilot_cli.CopilotCliProvider._build_runtime_mcp_config"
     )
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     @patch.dict("os.environ", {}, clear=True)
     def test_command_appends_model_when_set(self, mock_tmux, mock_build_mcp, mock_supports_flag):
         mock_supports_flag.return_value = True
-        mock_build_mcp.return_value = '{"mcpServers":{"cao-mcp-server":{"command":"x"}}}'
+        mock_build_mcp.return_value = '{"mcpServers":{"museloop-mcp-server":{"command":"x"}}}'
         mock_tmux.return_value.get_pane_working_directory.return_value = "/tmp/project"
 
         provider = CopilotCliProvider(
@@ -574,15 +574,15 @@ class TestCopilotCliProviderModelFlag:
         assert "--model" in parts
         assert parts[parts.index("--model") + 1] == "claude-sonnet-4.5"
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.CopilotCliProvider._supports_flag")
+    @patch("museloop.providers.copilot_cli.CopilotCliProvider._supports_flag")
     @patch(
-        "cli_agent_orchestrator.providers.copilot_cli.CopilotCliProvider._build_runtime_mcp_config"
+        "museloop.providers.copilot_cli.CopilotCliProvider._build_runtime_mcp_config"
     )
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     @patch.dict("os.environ", {}, clear=True)
     def test_command_omits_model_when_unset(self, mock_tmux, mock_build_mcp, mock_supports_flag):
         mock_supports_flag.return_value = True
-        mock_build_mcp.return_value = '{"mcpServers":{"cao-mcp-server":{"command":"x"}}}'
+        mock_build_mcp.return_value = '{"mcpServers":{"museloop-mcp-server":{"command":"x"}}}'
         mock_tmux.return_value.get_pane_working_directory.return_value = "/tmp/project"
 
         provider = CopilotCliProvider(
@@ -592,11 +592,11 @@ class TestCopilotCliProviderModelFlag:
 
         assert "--model" not in parts
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.CopilotCliProvider._supports_flag")
+    @patch("museloop.providers.copilot_cli.CopilotCliProvider._supports_flag")
     @patch(
-        "cli_agent_orchestrator.providers.copilot_cli.CopilotCliProvider._build_runtime_mcp_config"
+        "museloop.providers.copilot_cli.CopilotCliProvider._build_runtime_mcp_config"
     )
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     @patch.dict("os.environ", {}, clear=True)
     def test_command_omits_model_when_no_agent_profile(
         self, mock_tmux, mock_build_mcp, mock_supports_flag
@@ -604,7 +604,7 @@ class TestCopilotCliProviderModelFlag:
         # --model is only meaningful alongside --agent; without an agent
         # profile the flag is not emitted even if a model is passed.
         mock_supports_flag.return_value = True
-        mock_build_mcp.return_value = '{"mcpServers":{"cao-mcp-server":{"command":"x"}}}'
+        mock_build_mcp.return_value = '{"mcpServers":{"museloop-mcp-server":{"command":"x"}}}'
         mock_tmux.return_value.get_pane_working_directory.return_value = "/tmp/project"
 
         provider = CopilotCliProvider(
@@ -617,7 +617,7 @@ class TestCopilotCliProviderModelFlag:
 
 class TestCopilotCliProviderInitialization:
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.copilot_cli.wait_for_shell")
+    @patch("museloop.providers.copilot_cli.wait_for_shell")
     async def test_initialize_shell_timeout(self, mock_wait_shell):
         mock_wait_shell.return_value = False
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
@@ -626,10 +626,10 @@ class TestCopilotCliProviderInitialization:
             await provider.initialize()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.status_monitor.status_monitor")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.services.status_monitor.status_monitor")
+    @patch("museloop.providers.copilot_cli.asyncio.sleep")
+    @patch("museloop.providers.copilot_cli.wait_for_shell")
+    @patch("museloop.providers.copilot_cli.get_backend")
     @patch.object(CopilotCliProvider, "_accept_trust_prompts")
     async def test_initialize_success(
         self,
@@ -654,10 +654,10 @@ class TestCopilotCliProviderInitialization:
         mock_accept.assert_called_once()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.status_monitor.status_monitor")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.services.status_monitor.status_monitor")
+    @patch("museloop.providers.copilot_cli.asyncio.sleep")
+    @patch("museloop.providers.copilot_cli.wait_for_shell")
+    @patch("museloop.providers.copilot_cli.get_backend")
     @patch.object(CopilotCliProvider, "_accept_trust_prompts")
     async def test_initialize_handles_trust_prompt_then_idle(
         self,
@@ -683,9 +683,9 @@ class TestCopilotCliProviderInitialization:
         assert mock_accept.call_count >= 2
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.status_monitor.status_monitor")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.services.status_monitor.status_monitor")
+    @patch("museloop.providers.copilot_cli.wait_for_shell")
+    @patch("museloop.providers.copilot_cli.get_backend")
     @patch.object(CopilotCliProvider, "_accept_trust_prompts")
     async def test_initialize_polls_get_status_via_to_thread(
         self,
@@ -706,7 +706,7 @@ class TestCopilotCliProviderInitialization:
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
 
         with patch(
-            "cli_agent_orchestrator.providers.copilot_cli.asyncio.to_thread",
+            "museloop.providers.copilot_cli.asyncio.to_thread",
             wraps=asyncio.to_thread,
         ) as mock_to_thread:
             result = await provider.initialize()
@@ -723,12 +723,12 @@ class TestCopilotCliProviderInitialization:
         assert all(c.args[1] == "test1234" for c in get_status_calls)
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.copilot_cli.logger")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.time.time")
-    @patch("cli_agent_orchestrator.services.status_monitor.status_monitor")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.logger")
+    @patch("museloop.providers.copilot_cli.time.time")
+    @patch("museloop.services.status_monitor.status_monitor")
+    @patch("museloop.providers.copilot_cli.asyncio.sleep")
+    @patch("museloop.providers.copilot_cli.wait_for_shell")
+    @patch("museloop.providers.copilot_cli.get_backend")
     @patch.object(CopilotCliProvider, "_accept_trust_prompts")
     async def test_initialize_timeout_logs_unrecognized_row(
         self,
@@ -757,12 +757,12 @@ class TestCopilotCliProviderInitialization:
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.copilot_cli.logger")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.time.time")
-    @patch("cli_agent_orchestrator.services.status_monitor.status_monitor")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.logger")
+    @patch("museloop.providers.copilot_cli.time.time")
+    @patch("museloop.services.status_monitor.status_monitor")
+    @patch("museloop.providers.copilot_cli.asyncio.sleep")
+    @patch("museloop.providers.copilot_cli.wait_for_shell")
+    @patch("museloop.providers.copilot_cli.get_backend")
     @patch.object(CopilotCliProvider, "_accept_trust_prompts")
     async def test_initialize_timeout_names_footer_fragment_from_narrow_pane(
         self,
@@ -797,12 +797,12 @@ class TestCopilotCliProviderInitialization:
 
     @pytest.mark.parametrize("screen", ["Loading environment...\n", "", "\n  \n"])
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.copilot_cli.logger")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.time.time")
-    @patch("cli_agent_orchestrator.services.status_monitor.status_monitor")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.logger")
+    @patch("museloop.providers.copilot_cli.time.time")
+    @patch("museloop.services.status_monitor.status_monitor")
+    @patch("museloop.providers.copilot_cli.asyncio.sleep")
+    @patch("museloop.providers.copilot_cli.wait_for_shell")
+    @patch("museloop.providers.copilot_cli.get_backend")
     @patch.object(CopilotCliProvider, "_accept_trust_prompts")
     async def test_initialize_timeout_logs_missing_prompt(
         self,
@@ -829,12 +829,12 @@ class TestCopilotCliProviderInitialization:
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.copilot_cli.logger")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.time.time")
-    @patch("cli_agent_orchestrator.services.status_monitor.status_monitor")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.logger")
+    @patch("museloop.providers.copilot_cli.time.time")
+    @patch("museloop.services.status_monitor.status_monitor")
+    @patch("museloop.providers.copilot_cli.asyncio.sleep")
+    @patch("museloop.providers.copilot_cli.wait_for_shell")
+    @patch("museloop.providers.copilot_cli.get_backend")
     @patch.object(CopilotCliProvider, "_accept_trust_prompts")
     async def test_initialize_timeout_logs_recognized_prompt_that_did_not_settle(
         self,
@@ -864,8 +864,8 @@ class TestCopilotCliProviderInitialization:
 
 class TestCopilotCliProviderTrustPrompts:
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.copilot_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.asyncio.sleep")
+    @patch("museloop.providers.copilot_cli.get_backend")
     async def test_accept_trust_prompts_answers_yes_then_returns(self, mock_tmux, _mock_sleep):
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
 
@@ -886,9 +886,9 @@ class TestCopilotCliProviderTrustPrompts:
         assert mock_enter.call_count >= 1
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.copilot_cli.logger")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.time.time")
+    @patch("museloop.providers.copilot_cli.logger")
+    @patch("museloop.providers.copilot_cli.asyncio.sleep")
+    @patch("museloop.providers.copilot_cli.time.time")
     async def test_accept_trust_prompts_logs_warning_on_timeout(
         self, mock_time, _mock_sleep, mock_logger
     ):
@@ -905,8 +905,8 @@ class TestCopilotCliProviderTrustPrompts:
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.copilot_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.asyncio.sleep")
+    @patch("museloop.providers.copilot_cli.get_backend")
     async def test_accept_trust_prompts_answers_yes_for_spaced_yes_no_prompt(
         self, mock_tmux, _mock_sleep
     ):
@@ -929,8 +929,8 @@ class TestCopilotCliProviderTrustPrompts:
         assert mock_enter.call_count >= 1
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.copilot_cli.logger")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.asyncio.sleep")
+    @patch("museloop.providers.copilot_cli.logger")
+    @patch("museloop.providers.copilot_cli.asyncio.sleep")
     async def test_accept_trust_prompts_returns_at_v1091_idle_prompt(
         self, _mock_sleep, mock_logger
     ):
@@ -966,7 +966,7 @@ class TestCopilotCliProviderStatusDetection:
     )
     @pytest.mark.parametrize("composer", ["❯", "❯ unsent text"])
     @pytest.mark.parametrize("submitted_prompt", ["", "❯ do the task\n"])
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_busy_above_composer_stays_processing(
         self, mock_tmux, busy_row, composer, submitted_prompt
     ):
@@ -984,7 +984,7 @@ class TestCopilotCliProviderStatusDetection:
         assert provider.commit_stale_processing_capture(output, TerminalStatus.IDLE) is False
         assert provider.commit_stale_processing_capture(output, TerminalStatus.COMPLETED) is False
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_assistant_prose_mentioning_cancel_remains_completed(self, mock_tmux):
         mock_tmux.return_value.get_native_status.return_value = None
         output = (
@@ -1000,7 +1000,7 @@ class TestCopilotCliProviderStatusDetection:
     @pytest.mark.parametrize(
         "busy_row", ["∙ Thinking (Esc to cancel)", "⠋ Working · esc interrupt · enqueue"]
     )
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_old_busy_row_before_completed_reply_does_not_block_readiness(
         self, mock_tmux, busy_row
     ):
@@ -1015,19 +1015,19 @@ class TestCopilotCliProviderStatusDetection:
         assert provider.get_status(output) == TerminalStatus.COMPLETED
         assert provider.probe_stale_processing_capture(output) == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_waiting_user_answer(self, mock_tmux):
         output = "confirm folder trust [y/n]"
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
         assert provider.get_status(output) == TerminalStatus.WAITING_USER_ANSWER
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_idle_with_no_user_message(self, mock_tmux):
         output = "GitHub Copilot v0.0.415\n❯ Type @ to mention files"
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
         assert provider.get_status(output) == TerminalStatus.IDLE
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_idle_with_wrapped_prompt_helper(self, mock_tmux):
         output = (
             "● Environment loaded: 2 MCP servers, 3 agents\n"
@@ -1040,25 +1040,25 @@ class TestCopilotCliProviderStatusDetection:
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
         assert provider.get_status(output) == TerminalStatus.IDLE
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_processing_when_no_idle_prompt(self, mock_tmux):
         output = "Working on edits..."
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
         assert provider.get_status(output) == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_error_while_processing_if_error_after_user(self, mock_tmux):
         output = "❯ refactor this\nError: failed to parse"
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
         assert provider.get_status(output) == TerminalStatus.ERROR
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_completed_when_response_present_and_idle(self, mock_tmux):
         output = "❯ refactor this\n● Edit file.py (+1 -1)\n❯ "
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
         assert provider.get_status(output) == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_processing_when_spinner_visible_with_idle_prompt(self, mock_tmux):
         output = (
             "❯ Analyze the dataset and calculate standard \n"
@@ -1072,13 +1072,13 @@ class TestCopilotCliProviderStatusDetection:
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
         assert provider.get_status(output) == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_error_when_idle_and_error_without_assistant_marker(self, mock_tmux):
         output = "❯ refactor this\nError: failed to parse\n❯ "
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
         assert provider.get_status(output) == TerminalStatus.ERROR
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_completed_when_idle_and_error_with_assistant_marker(self, mock_tmux):
         output = "❯ refactor this\nassistant: note\nError: sample\n❯ "
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
@@ -1088,7 +1088,7 @@ class TestCopilotCliProviderStatusDetection:
     # Copilot v1.0.31+ layout: bare ❯ followed by the status bar line
     # ------------------------------------------------------------------
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_idle_with_v1031_autopilot_status_bar(self, mock_tmux):
         """Bare ❯ + 'autopilot · / commands ...' status bar → IDLE (no prior user turn)."""
         output = (
@@ -1105,7 +1105,7 @@ class TestCopilotCliProviderStatusDetection:
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
         assert provider.get_status(output) == TerminalStatus.IDLE
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_idle_with_v1031_plan_status_bar(self, mock_tmux):
         """Bare ❯ + 'plan · / commands ...' status bar → IDLE."""
         output = (
@@ -1118,7 +1118,7 @@ class TestCopilotCliProviderStatusDetection:
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
         assert provider.get_status(output) == TerminalStatus.IDLE
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_idle_with_v1031_interactive_status_bar(self, mock_tmux):
         """Bare ❯ + 'interactive · / commands ...' status bar → IDLE."""
         output = (
@@ -1131,7 +1131,7 @@ class TestCopilotCliProviderStatusDetection:
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
         assert provider.get_status(output) == TerminalStatus.IDLE
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_completed_with_v1031_status_bar_after_user_turn(self, mock_tmux):
         """User turn + agent response + bare ❯ + status bar → COMPLETED."""
         output = (
@@ -1146,7 +1146,7 @@ class TestCopilotCliProviderStatusDetection:
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
         assert provider.get_status(output) == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_processing_with_spinner_and_v1031_status_bar(self, mock_tmux):
         """Spinner line present alongside status bar → still PROCESSING."""
         output = (
@@ -1161,7 +1161,7 @@ class TestCopilotCliProviderStatusDetection:
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
         assert provider.get_status(output) == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_idle_with_v1031_absolute_path_breadcrumb(self, mock_tmux):
         """Bare ❯ + absolute-path breadcrumb (CWD outside $HOME) → IDLE."""
         output = (
@@ -1178,7 +1178,7 @@ class TestCopilotCliProviderStatusDetection:
     # Copilot v1.0.91 layout: bare ❯ followed by hint bar and agent/model bar
     # ------------------------------------------------------------------
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_idle_with_v1091_footer(self, mock_tmux):
         """Bare ❯ + hint bar + agent/model bar → IDLE (no prior user turn)."""
         output = (
@@ -1198,7 +1198,7 @@ class TestCopilotCliProviderStatusDetection:
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
         assert provider.get_status(output) == TerminalStatus.IDLE
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_completed_with_v1091_footer_after_user_turn(self, mock_tmux):
         """User turn + agent response + bare ❯ + v1.0.91 footer → COMPLETED."""
         output = (
@@ -1217,7 +1217,7 @@ class TestCopilotCliProviderStatusDetection:
         "busy_row", ["∙ Thinking (Esc to cancel)", "⠋ Working · esc interrupt · enqueue"]
     )
     @pytest.mark.parametrize("reply", ["", "● Partial reply\n"])
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_processing_with_spinner_and_v1091_footer(self, mock_tmux, busy_row, reply):
         output = (
             "❯ refactor utils.py\n"
@@ -1319,7 +1319,7 @@ class TestCopilotCliProviderMisc:
         ],
     )
     @pytest.mark.parametrize("trailing_prompt", ["", "\n❯\n"])
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_model_like_reply_without_hint_context_is_preserved(
         self, mock_tmux, reply, trailing_prompt
     ):
@@ -1352,7 +1352,7 @@ class TestCopilotCliProviderMisc:
             ),
         ],
     )
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_unsent_composer_text_is_idle_without_response(self, mock_tmux, footer, prior_turn):
         mock_tmux.return_value.get_native_status.return_value = None
         rule = "─" * 100
@@ -1410,7 +1410,7 @@ class TestCopilotCliProviderMisc:
             "vscode · GitHub Copilot · AI assistant"
         )
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_idle_with_model_row_lacking_agent_prefix(self, mock_tmux):
         rule = "─" * 120
         output = (
@@ -1422,7 +1422,7 @@ class TestCopilotCliProviderMisc:
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
         assert provider.get_status(output) == TerminalStatus.IDLE
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_processing_when_hint_segments_wrap_in_narrow_pane(self, mock_tmux):
         """Below ~69 columns Copilot wraps each hint segment inside its own column, so
         the rows interleave. They are deliberately left unrecognized: not ready."""
@@ -1453,7 +1453,7 @@ class TestCopilotCliProviderMisc:
             "Autopilot · Allow All · / commands · tab next tab",
         ],
     )
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_idle_with_agent_model_row_below_hint_row(
         self, mock_tmux, hint_row, agent_model_row
     ):
@@ -1484,7 +1484,7 @@ class TestCopilotCliProviderMisc:
             ("Allow this tool to run? [y/n]", TerminalStatus.WAITING_USER_ANSWER),
         ],
     )
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_not_ready_with_busy_or_waiting_row_near_footer(
         self, mock_tmux, footer_rows, row, expected
     ):
@@ -1522,7 +1522,7 @@ class TestCopilotCliProviderMisc:
             pytest.param(["← Back to chat"], id="arrow-row-that-is-not-the-hint-row"),
         ],
     )
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_processing_with_unrecognized_row_near_footer(self, mock_tmux, footer_rows):
         rule = "─" * 120
         output = (
@@ -1533,7 +1533,7 @@ class TestCopilotCliProviderMisc:
         assert provider.get_status(output) == TerminalStatus.PROCESSING
 
     @pytest.mark.parametrize("row", ["Queued", "Waiting", "Compacting context"])
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_processing_with_versionless_row_below_hint_row(self, mock_tmux, row):
         hint = "← open sidebar · Autopilot · Allow All · / commands · tab next tab"
         rule = "─" * 100
@@ -1547,7 +1547,7 @@ class TestCopilotCliProviderMisc:
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
         assert provider.extract_last_message_from_script(output) == "● First point\nSecond line"
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_get_status_idle_on_v1091_capture_pane_with_shared_footer_row(self, mock_tmux):
         """Real 1.0.91 capture-pane shape: separator rules around ❯ and, in a wide
         pane, the hint bar and the agent/model bar rendered on one row."""
@@ -1565,7 +1565,7 @@ class TestCopilotCliProviderMisc:
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
         assert provider.get_status(output) == TerminalStatus.IDLE
 
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_backend")
+    @patch("museloop.providers.copilot_cli.get_backend")
     def test_send_enter_uses_tmux_client(self, mock_tmux):
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
         provider._send_enter()
@@ -1584,65 +1584,65 @@ class TestCopilotCliProviderMisc:
     def test_build_runtime_mcp_config_includes_terminal_id(self):
         provider = CopilotCliProvider("abc12345", "test-session", "window-0")
         runtime_cfg = json.loads(provider._build_runtime_mcp_config())
-        assert "cao-mcp-server" in runtime_cfg["mcpServers"]
-        assert runtime_cfg["mcpServers"]["cao-mcp-server"]["env"]["CAO_TERMINAL_ID"] == "abc12345"
+        assert "museloop-mcp-server" in runtime_cfg["mcpServers"]
+        assert runtime_cfg["mcpServers"]["museloop-mcp-server"]["env"]["MUSELOOP_TERMINAL_ID"] == "abc12345"
 
     def test_build_runtime_mcp_config_resolves_bundled_command(self):
-        """The bundled cao-mcp-server is resolved to a PATH-independent
+        """The bundled museloop-mcp-server is resolved to a PATH-independent
         invocation (wiring guard: a refactor that drops the
         resolve_mcp_server_config call must fail this test)."""
         provider = CopilotCliProvider("abc12345", "test-session", "window-0")
-        MOD = "cli_agent_orchestrator.utils.mcp_resolution"
+        MOD = "museloop.utils.mcp_resolution"
         with (
-            patch(f"{MOD}._sibling_script", return_value="/venv/bin/cao-mcp-server"),
+            patch(f"{MOD}._sibling_script", return_value="/venv/bin/museloop-mcp-server"),
             patch(f"{MOD}.shutil.which", return_value=None),
         ):
             runtime_cfg = json.loads(provider._build_runtime_mcp_config())
-        assert runtime_cfg["mcpServers"]["cao-mcp-server"]["command"] == "/venv/bin/cao-mcp-server"
+        assert runtime_cfg["mcpServers"]["museloop-mcp-server"]["command"] == "/venv/bin/museloop-mcp-server"
 
-    def test_build_runtime_mcp_config_forwards_this_cao_address_and_home(self, monkeypatch):
+    def test_build_runtime_mcp_config_forwards_this_museloop_address_and_home(self, monkeypatch):
         """Copilot CLI passes an MCP subprocess only the env a config entry sets
-        (just like Codex), so a CAO on a non-default port/home must carry its
+        (just like Codex), so a MUSELOOP on a non-default port/home must carry its
         address and home in that entry's env."""
-        monkeypatch.setenv("CAO_API_PORT", "9899")
-        monkeypatch.setenv("CAO_HOME_DIR", "/srv/cao-b")
+        monkeypatch.setenv("MUSELOOP_API_PORT", "9899")
+        monkeypatch.setenv("MUSELOOP_HOME_DIR", "/srv/museloop-b")
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.mcp_resolution.CAO_HOME_DIR", Path("/srv/cao-b")
+            "museloop.utils.mcp_resolution.MUSELOOP_HOME_DIR", Path("/srv/museloop-b")
         )
-        monkeypatch.delenv("CAO_API_HOST", raising=False)
+        monkeypatch.delenv("MUSELOOP_API_HOST", raising=False)
         provider = CopilotCliProvider("abc12345", "test-session", "window-0")
         runtime_cfg = json.loads(provider._build_runtime_mcp_config())
-        server_env = runtime_cfg["mcpServers"]["cao-mcp-server"]["env"]
-        assert server_env["CAO_API_PORT"] == "9899"
-        assert server_env["CAO_HOME_DIR"] == "/srv/cao-b"
-        assert "CAO_API_HOST" not in server_env
+        server_env = runtime_cfg["mcpServers"]["museloop-mcp-server"]["env"]
+        assert server_env["MUSELOOP_API_PORT"] == "9899"
+        assert server_env["MUSELOOP_HOME_DIR"] == "/srv/museloop-b"
+        assert "MUSELOOP_API_HOST" not in server_env
 
-    def test_build_runtime_mcp_config_adds_no_address_for_a_default_cao(self, monkeypatch):
-        """A default CAO (none of the three address vars set) adds no address or
+    def test_build_runtime_mcp_config_adds_no_address_for_a_default_museloop(self, monkeypatch):
+        """A default MUSELOOP (none of the three address vars set) adds no address or
         home to the env: only the terminal id and the workflow step identity."""
-        for key in ("CAO_API_HOST", "CAO_API_PORT", "CAO_HOME_DIR"):
+        for key in ("MUSELOOP_API_HOST", "MUSELOOP_API_PORT", "MUSELOOP_HOME_DIR"):
             monkeypatch.delenv(key, raising=False)
         provider = CopilotCliProvider("abc12345", "test-session", "window-0")
         runtime_cfg = json.loads(provider._build_runtime_mcp_config())
-        server_env = runtime_cfg["mcpServers"]["cao-mcp-server"]["env"]
+        server_env = runtime_cfg["mcpServers"]["museloop-mcp-server"]["env"]
         assert server_env == {
-            "CAO_TERMINAL_ID": "abc12345",
-            "CAO_WORKFLOW_RUN_ID": "${CAO_WORKFLOW_RUN_ID:-}",
-            "CAO_WORKFLOW_STEP_ID": "${CAO_WORKFLOW_STEP_ID:-}",
+            "MUSELOOP_TERMINAL_ID": "abc12345",
+            "MUSELOOP_WORKFLOW_RUN_ID": "${MUSELOOP_WORKFLOW_RUN_ID:-}",
+            "MUSELOOP_WORKFLOW_STEP_ID": "${MUSELOOP_WORKFLOW_STEP_ID:-}",
         }
 
     def test_build_runtime_mcp_config_forwards_the_workflow_step_identity(self, monkeypatch):
         """Copilot gives a stdio MCP server only PATH and a few platform variables,
-        so ``workflow_return`` could not see the step that CAO set on the window.
+        so ``workflow_return`` could not see the step that MUSELOOP set on the window.
         The entry asks Copilot to expand the identity from its own environment;
         the launch line keeps the placeholders literal for Copilot to expand."""
-        monkeypatch.setenv("CAO_WORKFLOW_RUN_ID", "run-in-cao-server")
+        monkeypatch.setenv("MUSELOOP_WORKFLOW_RUN_ID", "run-in-museloop-server")
         provider = CopilotCliProvider("abc12345", "test-session", "window-0")
         runtime_cfg = json.loads(provider._build_runtime_mcp_config())
-        server_env = runtime_cfg["mcpServers"]["cao-mcp-server"]["env"]
-        assert server_env["CAO_WORKFLOW_RUN_ID"] == "${CAO_WORKFLOW_RUN_ID:-}"
-        assert server_env["CAO_WORKFLOW_STEP_ID"] == "${CAO_WORKFLOW_STEP_ID:-}"
-        MOD = "cli_agent_orchestrator.providers.copilot_cli"
+        server_env = runtime_cfg["mcpServers"]["museloop-mcp-server"]["env"]
+        assert server_env["MUSELOOP_WORKFLOW_RUN_ID"] == "${MUSELOOP_WORKFLOW_RUN_ID:-}"
+        assert server_env["MUSELOOP_WORKFLOW_STEP_ID"] == "${MUSELOOP_WORKFLOW_STEP_ID:-}"
+        MOD = "museloop.providers.copilot_cli"
         with (
             patch(f"{MOD}.CopilotCliProvider._supports_flag", return_value=True),
             patch(f"{MOD}.get_backend") as backend,
@@ -1650,7 +1650,7 @@ class TestCopilotCliProviderMisc:
             backend.return_value.get_pane_working_directory.return_value = "/tmp/project"
             parts = shlex.split(provider._command())
         mcp_json = json.loads(parts[parts.index("--additional-mcp-config") + 1])
-        assert mcp_json["mcpServers"]["cao-mcp-server"]["env"] == server_env
+        assert mcp_json["mcpServers"]["museloop-mcp-server"]["env"] == server_env
 
     def test_cleanup_resets_initialized_state(self):
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
@@ -1661,8 +1661,8 @@ class TestCopilotCliProviderMisc:
 
 class TestCopilotCliServerSettings:
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.copilot_cli.get_server_settings")
-    @patch("cli_agent_orchestrator.providers.copilot_cli.wait_for_shell")
+    @patch("museloop.providers.copilot_cli.get_server_settings")
+    @patch("museloop.providers.copilot_cli.wait_for_shell")
     async def test_initialize_uses_provider_init_timeout(self, mock_wait_shell, mock_settings):
         """initialize() reads provider_init_timeout from server settings."""
         mock_settings.return_value = {
@@ -1687,7 +1687,7 @@ class TestCopilotInitializationAfterTrustRedraw:
         from types import SimpleNamespace
         from unittest.mock import AsyncMock, MagicMock
 
-        from cli_agent_orchestrator.services.status_monitor import StatusMonitor
+        from museloop.services.status_monitor import StatusMonitor
 
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
         sm = StatusMonitor()
@@ -1713,29 +1713,29 @@ class TestCopilotInitializationAfterTrustRedraw:
         backend.get_history.side_effect = lambda *args, **kwargs: pane["text"]
         backend.send_special_key.side_effect = accept_trust
         with (
-            patch("cli_agent_orchestrator.backends.registry.get_backend", return_value=backend),
-            patch("cli_agent_orchestrator.providers.copilot_cli.get_backend", return_value=backend),
+            patch("museloop.backends.registry.get_backend", return_value=backend),
+            patch("museloop.providers.copilot_cli.get_backend", return_value=backend),
             patch(
-                "cli_agent_orchestrator.services.status_monitor.provider_manager.get_provider",
+                "museloop.services.status_monitor.provider_manager.get_provider",
                 return_value=provider,
             ),
-            patch("cli_agent_orchestrator.services.status_monitor.status_monitor", sm),
+            patch("museloop.services.status_monitor.status_monitor", sm),
             patch(
-                "cli_agent_orchestrator.services.status_monitor.get_server_settings",
+                "museloop.services.status_monitor.get_server_settings",
                 return_value={"state_buffer_max": 32768},
             ),
             patch(
-                "cli_agent_orchestrator.providers.copilot_cli.wait_for_shell",
+                "museloop.providers.copilot_cli.wait_for_shell",
                 new=AsyncMock(return_value=True),
             ),
             patch(
-                "cli_agent_orchestrator.providers.copilot_cli.get_server_settings",
+                "museloop.providers.copilot_cli.get_server_settings",
                 return_value={"provider_init_timeout": 30},
             ),
-            patch("cli_agent_orchestrator.providers.copilot_cli.time", fake_time),
-            patch("cli_agent_orchestrator.services.status_monitor.time", fake_time),
+            patch("museloop.providers.copilot_cli.time", fake_time),
+            patch("museloop.services.status_monitor.time", fake_time),
             patch(
-                "cli_agent_orchestrator.providers.copilot_cli.asyncio.sleep",
+                "museloop.providers.copilot_cli.asyncio.sleep",
                 new=AsyncMock(side_effect=advance),
             ),
             patch.object(provider, "_command", return_value="copilot"),
@@ -1791,7 +1791,7 @@ class TestCopilotCompletionChromeExtraction:
     @pytest.mark.parametrize("wrapped", [False, True])
     @pytest.mark.parametrize("ansi", [False, True])
     def test_completion_summary_is_preserved_and_cwd_excluded(self, layout, cwd, wrapped, ansi):
-        reply = "● CAO_READY_V1095"
+        reply = "● MUSELOOP_READY_V1095"
         summary = " ● Task complete\n   └ Returned the readiness token.\n"
         if wrapped:
             summary += "     No other work was performed.\n"
@@ -1854,14 +1854,14 @@ class TestCopilotCompletionChromeExtraction:
 
     @pytest.mark.parametrize("layout", ["prompt", "box"])
     def test_leading_thought_heading_is_excluded_with_its_ui_block(self, layout):
-        reply = " ⌄ Thought for 1s\n │ Internal note.\n\n ● CAO_READY_V1095"
+        reply = " ⌄ Thought for 1s\n │ Internal note.\n\n ● MUSELOOP_READY_V1095"
         summary = " ● Task complete\n   └ Returned the readiness token.\n"
         provider = CopilotCliProvider("test1234", "test-session", "window-0")
         assert (
             provider.extract_last_message_from_script(
                 self.screen(reply, layout=layout, summary=summary)
             )
-            == "● CAO_READY_V1095\n" + summary.rstrip()
+            == "● MUSELOOP_READY_V1095\n" + summary.rstrip()
         )
 
     def test_thought_heading_mentioned_in_a_response_is_preserved(self):

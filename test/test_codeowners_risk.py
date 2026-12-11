@@ -11,7 +11,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-OWNER = "@awslabs/multiq"
+OWNER = "@musey168/multiq"
 BLOCK_HEADER = "# Gate policy, release scripts, and trust-boundary code (#1350)"
 OLD_ENTRIES = [
     "/.github/workflows/",
@@ -23,7 +23,7 @@ OLD_ENTRIES = [
     "/vendor/",
     "/docusaurus/braces-compat/",
     "/web/braces-compat/",
-    "/cao_mcp_apps/braces-compat/",
+    "/museloop_mcp_apps/braces-compat/",
 ]
 EXPECTED_PATHS = {
     "/.github/zizmor.yml",
@@ -45,15 +45,15 @@ EXPECTED_PATHS = {
     "/scripts/build_agent_plugin.py",
     "/scripts/hatch_build_tui_tag.py",
     "/scripts/mypy_ratchet.py",
-    "/cao_mcp_apps/scripts/coverage-ratchet.mjs",
+    "/museloop_mcp_apps/scripts/coverage-ratchet.mjs",
     "/scripts/test-shipped-packages.mjs",
     "/scripts/assert_no_ffi.py",
     "/test/_must_run.py",
     "/test/test_codeowners_risk.py",
-    "/src/cli_agent_orchestrator/security/",
-    "/src/cli_agent_orchestrator/services/secret_gate.py",
-    "/src/cli_agent_orchestrator/services/vault/",
-    "/src/cli_agent_orchestrator/decisions/",
+    "/src/museloop/security/",
+    "/src/museloop/services/secret_gate.py",
+    "/src/museloop/services/vault/",
+    "/src/museloop/decisions/",
     "/REVIEW.md",
     "/.github/pr-review/",
     "/.gitleaksignore",
@@ -123,12 +123,12 @@ def test_live_mypy_settings_are_pinned():
         "mypy-yaml.*": {"ignore_missing_imports": "True"},
         "mypy-jsonschema.*": {"ignore_missing_imports": "True"},
         "mypy-tomli.*": {"ignore_missing_imports": "True"},
-        "mypy-cli_agent_orchestrator.adapters.database": {"ignore_missing_imports": "True"},
-        "mypy-cli_agent_orchestrator.clients.database": {
+        "mypy-museloop.adapters.database": {"ignore_missing_imports": "True"},
+        "mypy-museloop.clients.database": {
             "disable_error_code": "misc,assignment,arg-type"
         },
-        "mypy-cli_agent_orchestrator.cli.commands.install": {"disable_error_code": "assignment"},
-        "mypy-cli_agent_orchestrator.mcp_server.server": {"disable_error_code": "no-any-return"},
+        "mypy-museloop.cli.commands.install": {"disable_error_code": "assignment"},
+        "mypy-museloop.mcp_server.server": {"disable_error_code": "no-any-return"},
     }
 
 
@@ -183,8 +183,8 @@ def test_codeowner_entries_resolve():
     ("extra", "expected"),
     [
         ("# A policy comment", []),
-        ("/mypy.ini @other/team @awslabs/multiq", [("/mypy.ini", ["@other/team", OWNER])]),
-        ("/scripts/*.py @awslabs/multiq # glob", [("/scripts/*.py", [OWNER])]),
+        ("/mypy.ini @other/team @musey168/multiq", [("/mypy.ini", ["@other/team", OWNER])]),
+        ("/scripts/*.py @musey168/multiq # glob", [("/scripts/*.py", [OWNER])]),
     ],
 )
 def test_parser_accepts_comments_multiple_owners_and_globs(extra, expected):

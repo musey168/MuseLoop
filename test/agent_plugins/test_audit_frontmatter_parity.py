@@ -1,11 +1,11 @@
-"""The audit validator and the creator's snippet find frontmatter as CAO does.
+"""The audit validator and the creator's snippet find frontmatter as MUSELOOP does.
 
-CAO reads SKILL.md with python-frontmatter (``utils/skills.py``): the text is
+MUSELOOP reads SKILL.md with python-frontmatter (``utils/skills.py``): the text is
 stripped, then split on ``^-{3,}\\s*$`` in multiline mode. The audit validator
-(``cao-agent-plugin-audit/scripts/validate_agent_plugin.py``) and the
-measurement snippet in ``cao-agent-plugin-creator/SKILL.md`` port that rule
+(``museloop-agent-plugin-audit/scripts/validate_agent_plugin.py``) and the
+measurement snippet in ``museloop-agent-plugin-creator/SKILL.md`` port that rule
 rather than importing the library. Each shape below is run through all three, so
-a verdict that disagrees with CAO's own ``validate_skill_folder`` fails here.
+a verdict that disagrees with MUSELOOP's own ``validate_skill_folder`` fails here.
 """
 
 from __future__ import annotations
@@ -18,16 +18,16 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.utils.skills import _load_skill_folder, validate_skill_folder
+from museloop.utils.skills import _load_skill_folder, validate_skill_folder
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 AUDIT_SCRIPT = (
-    REPO_ROOT / "skills" / "cao-agent-plugin-audit" / "scripts" / "validate_agent_plugin.py"
+    REPO_ROOT / "skills" / "museloop-agent-plugin-audit" / "scripts" / "validate_agent_plugin.py"
 )
-CREATOR_SKILL = REPO_ROOT / "skills" / "cao-agent-plugin-creator" / "SKILL.md"
+CREATOR_SKILL = REPO_ROOT / "skills" / "museloop-agent-plugin-creator" / "SKILL.md"
 DESCRIPTION_MAX = 1024
 
-# An indented '---' inside a block scalar is part of the value for CAO. The
+# An indented '---' inside a block scalar is part of the value for MUSELOOP. The
 # filler takes the description past the limit only if the audit reads past it.
 _FILLER = "\n".join(f"  Line {n:03d} of a long description that keeps going." for n in range(24))
 SHAPES = {
@@ -88,31 +88,31 @@ def _run_creator(skill: Path) -> subprocess.CompletedProcess:
     )
 
 
-def _cao(skill: Path):
-    """CAO's verdict: the metadata it loads, plus its body line count."""
+def _museloop(skill: Path):
+    """MUSELOOP's verdict: the metadata it loads, plus its body line count."""
     metadata = validate_skill_folder(skill)
     _, content = _load_skill_folder(skill)
     return metadata, len(content.splitlines())
 
 
 @pytest.mark.parametrize("name", sorted(SHAPES))
-def test_cao_loads_every_shape(tmp_path, name):
-    """The premise: CAO's own loader accepts all four, so none may be SKIPPED."""
-    metadata, _ = _cao(_skill_dir(tmp_path, name))
+def test_museloop_loads_every_shape(tmp_path, name):
+    """The premise: MUSELOOP's own loader accepts all four, so none may be SKIPPED."""
+    metadata, _ = _museloop(_skill_dir(tmp_path, name))
     assert metadata.name == name
 
 
 @pytest.mark.parametrize("name", sorted(SHAPES))
-def test_audit_measures_what_cao_loads(tmp_path, name):
+def test_audit_measures_what_museloop_loads(tmp_path, name):
     skill = _skill_dir(tmp_path, name)
-    metadata, cao_body_lines = _cao(skill)
+    metadata, museloop_body_lines = _museloop(skill)
 
     result = _run_audit(skill.parent)
 
     assert "skill.unparseable" not in result.stdout, result.stdout
     expected = (
         f"skill {name}: name {len(name)} chars, description {len(metadata.description)} "
-        f"chars, body {cao_body_lines} lines"
+        f"chars, body {museloop_body_lines} lines"
     )
     assert expected in result.stdout, result.stdout
     over_limit = len(metadata.description) > DESCRIPTION_MAX
@@ -123,7 +123,7 @@ def test_audit_measures_what_cao_loads(tmp_path, name):
 def test_the_indented_rule_is_a_limit_finding(tmp_path):
     """The false pass the review found: the description is over the limit."""
     skill = _skill_dir(tmp_path, "indented-rule")
-    metadata, _ = _cao(skill)
+    metadata, _ = _museloop(skill)
     assert len(metadata.description) > DESCRIPTION_MAX
 
     result = _run_audit(skill.parent)
@@ -133,13 +133,13 @@ def test_the_indented_rule_is_a_limit_finding(tmp_path):
 
 
 @pytest.mark.parametrize("name", sorted(SHAPES))
-def test_creator_snippet_measures_what_cao_loads(tmp_path, name):
+def test_creator_snippet_measures_what_museloop_loads(tmp_path, name):
     skill = _skill_dir(tmp_path, name)
-    metadata, cao_body_lines = _cao(skill)
+    metadata, museloop_body_lines = _museloop(skill)
 
     result = _run_creator(skill)
 
     assert result.stdout.strip() == (
-        f"name={name} description_chars={len(metadata.description)} " f"body_lines={cao_body_lines}"
+        f"name={name} description_chars={len(metadata.description)} " f"body_lines={museloop_body_lines}"
     ), (result.stdout + result.stderr)
     assert result.returncode == (1 if len(metadata.description) > DESCRIPTION_MAX else 0)

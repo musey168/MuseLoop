@@ -29,7 +29,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import cli_agent_orchestrator.api.main as api_main
+import museloop.api.main as api_main
 
 
 def _row(state: str, run_id: str = "r1", current_step_id: str | None = None):

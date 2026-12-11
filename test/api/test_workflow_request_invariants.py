@@ -12,7 +12,7 @@ def test_validate_spec_path_narrowing_is_a_400_under_optimization():
     program = textwrap.dedent("""
         import asyncio
         from fastapi import HTTPException
-        from cli_agent_orchestrator.api.main import validate_workflow_endpoint
+        from museloop.api.main import validate_workflow_endpoint
 
         class ChangingBody:
             source = None

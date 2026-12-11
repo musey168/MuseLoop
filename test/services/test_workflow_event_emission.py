@@ -34,21 +34,21 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     _migrate_workflow_run,
     _migrate_workflow_run_step,
 )
-from cli_agent_orchestrator.models.terminal import AgentStepResult, TerminalStatus
-from cli_agent_orchestrator.models.workflow import (
+from museloop.models.terminal import AgentStepResult, TerminalStatus
+from museloop.models.workflow import (
     RunState,
     StepState,
     WorkflowSpec,
     WorkflowStep,
 )
-from cli_agent_orchestrator.models.workflow_runtime import StepOutputRecord
-from cli_agent_orchestrator.services import workflow_journal
-from cli_agent_orchestrator.services import workflow_service as ws
-from cli_agent_orchestrator.services.agent_step import (
+from museloop.models.workflow_runtime import StepOutputRecord
+from museloop.services import workflow_journal
+from museloop.services import workflow_service as ws
+from museloop.services.agent_step import (
     StepCancelledError,
     StepExecutionError,
 )
@@ -64,7 +64,7 @@ def _patched_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     migration memo so the fresh temp DB self-migrates on first event write.
     """
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     workflow_journal._event_migrated_paths.clear()
@@ -197,8 +197,8 @@ async def test_happy_path_events_carry_fr12_fields(monkeypatch):
 async def test_validated_output_emits_step_output_received(monkeypatch):
     async def _side(**kwargs):
         _put_valid(
-            kwargs["env_vars"]["CAO_WORKFLOW_RUN_ID"],
-            kwargs["env_vars"]["CAO_WORKFLOW_STEP_ID"],
+            kwargs["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"],
+            kwargs["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"],
         )
         return _ok()
 
@@ -373,7 +373,7 @@ async def test_cancel_emits_skip_and_cancelled_not_failure(monkeypatch):
     # The worker cancels the run from inside the step (mirrors the real in-flight
     # cancel), then raises StepCancelledError exactly as run_agent_step would.
     async def _hang_until_cancelled(**kwargs):
-        run_id = kwargs["env_vars"]["CAO_WORKFLOW_RUN_ID"]
+        run_id = kwargs["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"]
         cancel_event = kwargs["cancel_event"]
         ws.cancel_run(run_id)
         await cancel_event.wait()
@@ -463,7 +463,7 @@ async def test_lost_event_append_is_logged_at_warning(monkeypatch, caplog):
     monkeypatch.setattr(workflow_journal, "append_event", _boom)
     monkeypatch.setattr(ws, "run_agent_step", AsyncMock(return_value=_ok()))
 
-    with caplog.at_level(logging.DEBUG, logger="cli_agent_orchestrator.services.workflow_service"):
+    with caplog.at_level(logging.DEBUG, logger="museloop.services.workflow_service"):
         await ws.start_run(_spec(), {}, "runSev")
 
     append_failures = [r for r in caplog.records if "append_event" in r.getMessage()]
@@ -488,7 +488,7 @@ async def test_losing_an_event_is_never_quieter_than_losing_the_high_water(monke
     monkeypatch.setattr(workflow_journal, "persist_high_water", _boom)
     monkeypatch.setattr(ws, "run_agent_step", AsyncMock(return_value=_ok()))
 
-    with caplog.at_level(logging.DEBUG, logger="cli_agent_orchestrator.services.workflow_service"):
+    with caplog.at_level(logging.DEBUG, logger="museloop.services.workflow_service"):
         await ws.start_run(_spec(), {}, "runSev2")
 
     append_levels = [r.levelno for r in caplog.records if "append_event" in r.getMessage()]

@@ -5,32 +5,32 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.constants import API_BASE_URL
-from cli_agent_orchestrator.mcp_server.server import _build_assign_description
-from cli_agent_orchestrator.utils.orchestration import _mcp_timeout
+from museloop.constants import API_BASE_URL
+from museloop.mcp_server.server import _build_assign_description
+from museloop.utils.orchestration import _mcp_timeout
 
 
 class TestCreateTerminalProviderResolution:
     """Tests for provider resolution used by dispatched worker terminals."""
 
     @patch(
-        "cli_agent_orchestrator.utils.orchestration._resolve_child_allowed_tools",
+        "museloop.utils.orchestration._resolve_child_allowed_tools",
         return_value=None,
     )
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.resolve_provider", return_value="claude_code"
+        "museloop.utils.orchestration.resolve_provider", return_value="claude_code"
     )
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.requests")
     def test_existing_session_respects_child_profile_provider(
         self, mock_requests, mock_resolve_provider, mock_allowed_tools
     ):
         """Worker profile provider should override the supervisor provider."""
-        from cli_agent_orchestrator.utils.orchestration import _create_terminal
+        from museloop.utils.orchestration import _create_terminal
 
         metadata_response = MagicMock()
         metadata_response.json.return_value = {
             "provider": "kiro_cli",
-            "session_name": "cao-session",
+            "session_name": "museloop-session",
             "allowed_tools": None,
         }
         metadata_response.raise_for_status.return_value = None
@@ -42,14 +42,14 @@ class TestCreateTerminalProviderResolution:
         mock_requests.get.return_value = metadata_response
         mock_requests.post.return_value = post_response
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "a1b2c3d4"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
             terminal_id, provider = _create_terminal("reviewer", "/repo")
 
         assert terminal_id == "worker-1"
         assert provider == "claude_code"
         mock_resolve_provider.assert_called_once_with("reviewer", fallback_provider="kiro_cli")
         mock_requests.post.assert_called_once_with(
-            f"{API_BASE_URL}/sessions/cao-session/terminals",
+            f"{API_BASE_URL}/sessions/museloop-session/terminals",
             params={
                 "provider": "claude_code",
                 "agent_profile": "reviewer",
@@ -62,21 +62,21 @@ class TestCreateTerminalProviderResolution:
         )
 
     @patch(
-        "cli_agent_orchestrator.utils.orchestration._resolve_child_allowed_tools",
+        "museloop.utils.orchestration._resolve_child_allowed_tools",
         return_value=None,
     )
-    @patch("cli_agent_orchestrator.utils.orchestration.resolve_provider", return_value="kiro_cli")
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.resolve_provider", return_value="kiro_cli")
+    @patch("museloop.utils.orchestration.requests")
     def test_existing_session_falls_back_to_supervisor_provider(
         self, mock_requests, mock_resolve_provider, mock_allowed_tools
     ):
         """Worker without a provider should inherit the supervisor provider."""
-        from cli_agent_orchestrator.utils.orchestration import _create_terminal
+        from museloop.utils.orchestration import _create_terminal
 
         metadata_response = MagicMock()
         metadata_response.json.return_value = {
             "provider": "kiro_cli",
-            "session_name": "cao-session",
+            "session_name": "museloop-session",
             "allowed_tools": None,
         }
         metadata_response.raise_for_status.return_value = None
@@ -88,14 +88,14 @@ class TestCreateTerminalProviderResolution:
         mock_requests.get.return_value = metadata_response
         mock_requests.post.return_value = post_response
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "a1b2c3d4"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
             terminal_id, provider = _create_terminal("reviewer", "/repo")
 
         assert terminal_id == "worker-2"
         assert provider == "kiro_cli"
         mock_resolve_provider.assert_called_once_with("reviewer", fallback_provider="kiro_cli")
         mock_requests.post.assert_called_once_with(
-            f"{API_BASE_URL}/sessions/cao-session/terminals",
+            f"{API_BASE_URL}/sessions/museloop-session/terminals",
             params={
                 "provider": "kiro_cli",
                 "agent_profile": "reviewer",
@@ -108,23 +108,23 @@ class TestCreateTerminalProviderResolution:
         )
 
     @patch(
-        "cli_agent_orchestrator.utils.orchestration._resolve_child_allowed_tools",
+        "museloop.utils.orchestration._resolve_child_allowed_tools",
         return_value=None,
     )
-    @patch("cli_agent_orchestrator.utils.orchestration.resolve_provider", return_value="mcode")
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.resolve_provider", return_value="mcode")
+    @patch("museloop.utils.orchestration.requests")
     def test_mcode_worker_omits_kiro_engine_and_forwards_model(
         self, mock_requests, mock_resolve_provider, mock_allowed_tools
     ):
         """MCode workers omit Kiro-only engine but receive a terminal-local model."""
-        from cli_agent_orchestrator.models.inbox import OrchestrationType
-        from cli_agent_orchestrator.utils.orchestration import _create_terminal
+        from museloop.models.inbox import OrchestrationType
+        from museloop.utils.orchestration import _create_terminal
 
         metadata_response = MagicMock()
         metadata_response.json.return_value = {
             "provider": "mcode",
             "engine": None,
-            "session_name": "cao-session",
+            "session_name": "museloop-session",
             "allowed_tools": None,
         }
         metadata_response.raise_for_status.return_value = None
@@ -134,7 +134,7 @@ class TestCreateTerminalProviderResolution:
         mock_requests.get.return_value = metadata_response
         mock_requests.post.return_value = post_response
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "a1b2c3d4"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
             _create_terminal(
                 "reviewer",
                 working_directory=None,
@@ -154,22 +154,22 @@ class TestCreateTerminalProviderResolution:
         assert kwargs["json"]["initial_message_orchestration_type"] == "assign"
 
     @patch(
-        "cli_agent_orchestrator.utils.orchestration._resolve_child_allowed_tools",
+        "museloop.utils.orchestration._resolve_child_allowed_tools",
         return_value=None,
     )
-    @patch("cli_agent_orchestrator.utils.orchestration.resolve_provider", return_value="kiro_cli")
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.resolve_provider", return_value="kiro_cli")
+    @patch("museloop.utils.orchestration.requests")
     def test_child_engine_is_explicit_not_inherited(
         self, mock_requests, _mock_resolve_provider, _mock_allowed_tools
     ):
         """A parent KAS value does not become an implicit child engine."""
-        from cli_agent_orchestrator.utils.orchestration import _create_terminal
+        from museloop.utils.orchestration import _create_terminal
 
         metadata_response = MagicMock()
         metadata_response.json.return_value = {
             "provider": "kiro_cli",
             "engine": "kas",
-            "session_name": "cao-session",
+            "session_name": "museloop-session",
             "allowed_tools": None,
         }
         metadata_response.raise_for_status.return_value = None
@@ -179,38 +179,38 @@ class TestCreateTerminalProviderResolution:
         mock_requests.get.return_value = metadata_response
         mock_requests.post.return_value = post_response
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "a1b2c3d4"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
             _create_terminal("reviewer", "/repo")
 
         assert "engine" not in mock_requests.post.call_args.kwargs["params"]
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "a1b2c3d4"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
             _create_terminal("reviewer", "/repo", engine="v2")
 
         assert mock_requests.post.call_args.kwargs["params"]["engine"] == "v2"
 
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.generate_session_name",
-        return_value="cao-new-session",
+        "museloop.utils.orchestration.generate_session_name",
+        return_value="museloop-new-session",
     )
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.resolve_provider",
+        "museloop.utils.orchestration.resolve_provider",
         return_value="codex",
     )
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.requests")
     def test_new_session_forwards_model_and_initial_message(
         self, mock_requests, mock_resolve_provider, mock_generate_session_name
     ):
         """The no-current-terminal branch no longer drops either launch field."""
-        from cli_agent_orchestrator.models.inbox import OrchestrationType
-        from cli_agent_orchestrator.utils.orchestration import _create_terminal
+        from museloop.models.inbox import OrchestrationType
+        from museloop.utils.orchestration import _create_terminal
 
         post_response = MagicMock()
         post_response.json.return_value = {"id": "worker-1", "provider": "codex"}
         post_response.raise_for_status.return_value = None
         mock_requests.post.return_value = post_response
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": ""}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": ""}):
             terminal_id, provider = _create_terminal(
                 "reviewer",
                 defer_init=True,
@@ -226,7 +226,7 @@ class TestCreateTerminalProviderResolution:
             params={
                 "provider": "codex",
                 "agent_profile": "reviewer",
-                "session_name": "cao-new-session",
+                "session_name": "museloop-new-session",
                 "model": "gpt-5.1-codex",
             },
             json={
@@ -239,26 +239,26 @@ class TestCreateTerminalProviderResolution:
         )
 
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.generate_session_name",
-        return_value="cao-new-session",
+        "museloop.utils.orchestration.generate_session_name",
+        return_value="museloop-new-session",
     )
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.resolve_provider",
+        "museloop.utils.orchestration.resolve_provider",
         return_value="codex",
     )
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.requests")
     def test_new_session_initial_message_is_forwarded_without_defer_flag(
         self, mock_requests, mock_resolve_provider, mock_generate_session_name
     ):
         """An initial message cannot be dropped when defer_init keeps its default."""
-        from cli_agent_orchestrator.utils.orchestration import _create_terminal
+        from museloop.utils.orchestration import _create_terminal
 
         post_response = MagicMock()
         post_response.json.return_value = {"id": "worker-1", "provider": "codex"}
         post_response.raise_for_status.return_value = None
         mock_requests.post.return_value = post_response
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": ""}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": ""}):
             _create_terminal(
                 "reviewer",
                 initial_message="Review the current change",
@@ -269,44 +269,44 @@ class TestCreateTerminalProviderResolution:
             params={
                 "provider": "codex",
                 "agent_profile": "reviewer",
-                "session_name": "cao-new-session",
+                "session_name": "museloop-new-session",
             },
             json={"description": None, "initial_message": "Review the current change"},
             headers=None,
             timeout=_mcp_timeout(),
         )
 
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.requests")
     def test_defer_init_without_message_on_new_session_raises(self, mock_requests):
         """A bare defer flag still fails rather than changing semantics silently."""
-        from cli_agent_orchestrator.utils.orchestration import _create_terminal
+        from museloop.utils.orchestration import _create_terminal
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": ""}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": ""}):
             with pytest.raises(ValueError, match="defer_init requires initial_message"):
                 _create_terminal("reviewer", defer_init=True)
 
         mock_requests.post.assert_not_called()
 
     @patch(
-        "cli_agent_orchestrator.utils.orchestration._resolve_child_allowed_tools",
+        "museloop.utils.orchestration._resolve_child_allowed_tools",
         return_value=None,
     )
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.resolve_provider", return_value="claude_code"
+        "museloop.utils.orchestration.resolve_provider", return_value="claude_code"
     )
-    @patch("cli_agent_orchestrator.utils.orchestration.get_local_bearer", return_value="tok")
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.get_local_bearer", return_value="tok")
+    @patch("museloop.utils.orchestration.requests")
     def test_attaches_bearer_when_auth_enabled(
         self, mock_requests, _bearer, mock_resolve_provider, mock_allowed_tools
     ):
         """Review on PR #634: both the metadata GET and the create POST carry
         the local bearer when configured -- covers the assign/handoff path."""
-        from cli_agent_orchestrator.utils.orchestration import _create_terminal
+        from museloop.utils.orchestration import _create_terminal
 
         metadata_response = MagicMock()
         metadata_response.json.return_value = {
             "provider": "claude_code",
-            "session_name": "cao-session",
+            "session_name": "museloop-session",
             "allowed_tools": None,
         }
         metadata_response.raise_for_status.return_value = None
@@ -316,7 +316,7 @@ class TestCreateTerminalProviderResolution:
         mock_requests.get.return_value = metadata_response
         mock_requests.post.return_value = post_response
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "a1b2c3d4"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
             _create_terminal("reviewer", "/repo")
 
         assert mock_requests.get.call_args.kwargs["headers"] == {"Authorization": "Bearer tok"}
@@ -330,22 +330,22 @@ class TestCreateTerminalModelOverride:
     how it wins over the profile's own static model field)."""
 
     @patch(
-        "cli_agent_orchestrator.utils.orchestration._resolve_child_allowed_tools",
+        "museloop.utils.orchestration._resolve_child_allowed_tools",
         return_value=None,
     )
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.resolve_provider", return_value="claude_code"
+        "museloop.utils.orchestration.resolve_provider", return_value="claude_code"
     )
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.requests")
     def test_model_is_forwarded_as_a_param(
         self, mock_requests, mock_resolve_provider, mock_allowed_tools
     ):
-        from cli_agent_orchestrator.utils.orchestration import _create_terminal
+        from museloop.utils.orchestration import _create_terminal
 
         metadata_response = MagicMock()
         metadata_response.json.return_value = {
             "provider": "kiro_cli",
-            "session_name": "cao-session",
+            "session_name": "museloop-session",
             "allowed_tools": None,
         }
         metadata_response.raise_for_status.return_value = None
@@ -355,31 +355,31 @@ class TestCreateTerminalModelOverride:
         mock_requests.get.return_value = metadata_response
         mock_requests.post.return_value = post_response
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "a1b2c3d4"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
             _create_terminal("reviewer", "/repo", model="fable-5")
 
         _, kwargs = mock_requests.post.call_args
         assert kwargs["params"]["model"] == "fable-5"
 
     @patch(
-        "cli_agent_orchestrator.utils.orchestration._resolve_child_allowed_tools",
+        "museloop.utils.orchestration._resolve_child_allowed_tools",
         return_value=None,
     )
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.resolve_provider", return_value="claude_code"
+        "museloop.utils.orchestration.resolve_provider", return_value="claude_code"
     )
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.requests")
     def test_omitted_model_leaves_params_unchanged(
         self, mock_requests, mock_resolve_provider, mock_allowed_tools
     ):
         """No model given -> params dict is byte-for-byte the pre-fix shape
         (no 'model' key at all) -- existing callers see zero behavior change."""
-        from cli_agent_orchestrator.utils.orchestration import _create_terminal
+        from museloop.utils.orchestration import _create_terminal
 
         metadata_response = MagicMock()
         metadata_response.json.return_value = {
             "provider": "kiro_cli",
-            "session_name": "cao-session",
+            "session_name": "museloop-session",
             "allowed_tools": None,
         }
         metadata_response.raise_for_status.return_value = None
@@ -389,7 +389,7 @@ class TestCreateTerminalModelOverride:
         mock_requests.get.return_value = metadata_response
         mock_requests.post.return_value = post_response
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "a1b2c3d4"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
             _create_terminal("reviewer", "/repo")
 
         _, kwargs = mock_requests.post.call_args
@@ -404,22 +404,22 @@ class TestCreateTerminalUseWorktree:
     natural way to distinguish 'absent' from 'false' anyway)."""
 
     @patch(
-        "cli_agent_orchestrator.utils.orchestration._resolve_child_allowed_tools",
+        "museloop.utils.orchestration._resolve_child_allowed_tools",
         return_value=None,
     )
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.resolve_provider", return_value="claude_code"
+        "museloop.utils.orchestration.resolve_provider", return_value="claude_code"
     )
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.requests")
     def test_use_worktree_true_is_included_in_params(
         self, mock_requests, mock_resolve_provider, mock_allowed_tools
     ):
-        from cli_agent_orchestrator.utils.orchestration import _create_terminal
+        from museloop.utils.orchestration import _create_terminal
 
         metadata_response = MagicMock()
         metadata_response.json.return_value = {
             "provider": "kiro_cli",
-            "session_name": "cao-session",
+            "session_name": "museloop-session",
             "allowed_tools": None,
         }
         metadata_response.raise_for_status.return_value = None
@@ -429,31 +429,31 @@ class TestCreateTerminalUseWorktree:
         mock_requests.get.return_value = metadata_response
         mock_requests.post.return_value = post_response
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "a1b2c3d4"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
             _create_terminal("reviewer", "/repo", use_worktree=True)
 
         _, kwargs = mock_requests.post.call_args
         assert kwargs["params"]["use_worktree"] == "true"
 
     @patch(
-        "cli_agent_orchestrator.utils.orchestration._resolve_child_allowed_tools",
+        "museloop.utils.orchestration._resolve_child_allowed_tools",
         return_value=None,
     )
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.resolve_provider", return_value="claude_code"
+        "museloop.utils.orchestration.resolve_provider", return_value="claude_code"
     )
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.requests")
     def test_use_worktree_false_is_omitted_from_params(
         self, mock_requests, mock_resolve_provider, mock_allowed_tools
     ):
         """Default False = today's exact behavior unchanged -- no new query
         param reaches the server for a caller that never mentions it."""
-        from cli_agent_orchestrator.utils.orchestration import _create_terminal
+        from museloop.utils.orchestration import _create_terminal
 
         metadata_response = MagicMock()
         metadata_response.json.return_value = {
             "provider": "kiro_cli",
-            "session_name": "cao-session",
+            "session_name": "museloop-session",
             "allowed_tools": None,
         }
         metadata_response.raise_for_status.return_value = None
@@ -463,88 +463,88 @@ class TestCreateTerminalUseWorktree:
         mock_requests.get.return_value = metadata_response
         mock_requests.post.return_value = post_response
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "a1b2c3d4"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
             _create_terminal("reviewer", "/repo")
 
         _, kwargs = mock_requests.post.call_args
         assert "use_worktree" not in kwargs["params"]
 
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.generate_session_name",
-        return_value="cao-new-session",
+        "museloop.utils.orchestration.generate_session_name",
+        return_value="museloop-new-session",
     )
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.resolve_provider",
+        "museloop.utils.orchestration.resolve_provider",
         return_value="claude_code",
     )
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.requests")
     def test_use_worktree_true_reaches_new_session_params_too(
         self, mock_requests, mock_resolve_provider, mock_generate_session_name
     ):
         """Regression (review on PR #634): a fresh-session caller (no
-        CAO_TERMINAL_ID -- e.g. `cao agent handoff --use-worktree` run outside
-        a CAO terminal) used to have use_worktree silently dropped, because
+        MUSELOOP_TERMINAL_ID -- e.g. `museloop agent handoff --use-worktree` run outside
+        a MUSELOOP terminal) used to have use_worktree silently dropped, because
         only the existing-session branch above forwarded it. POST /sessions
         itself needed the same parameter its /sessions/{name}/terminals
         sibling already had."""
-        from cli_agent_orchestrator.utils.orchestration import _create_terminal
+        from museloop.utils.orchestration import _create_terminal
 
         post_response = MagicMock()
         post_response.json.return_value = {"id": "worker-1", "provider": "claude_code"}
         post_response.raise_for_status.return_value = None
         mock_requests.post.return_value = post_response
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": ""}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": ""}):
             _create_terminal("reviewer", use_worktree=True)
 
         _, kwargs = mock_requests.post.call_args
         assert kwargs["params"]["use_worktree"] == "true"
 
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.generate_session_name",
-        return_value="cao-new-session",
+        "museloop.utils.orchestration.generate_session_name",
+        return_value="museloop-new-session",
     )
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.resolve_provider",
+        "museloop.utils.orchestration.resolve_provider",
         return_value="claude_code",
     )
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.requests")
     def test_use_worktree_false_omitted_from_new_session_params(
         self, mock_requests, mock_resolve_provider, mock_generate_session_name
     ):
         """Default False = today's exact behavior unchanged for the
         new-session branch too."""
-        from cli_agent_orchestrator.utils.orchestration import _create_terminal
+        from museloop.utils.orchestration import _create_terminal
 
         post_response = MagicMock()
         post_response.json.return_value = {"id": "worker-1", "provider": "claude_code"}
         post_response.raise_for_status.return_value = None
         mock_requests.post.return_value = post_response
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": ""}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": ""}):
             _create_terminal("reviewer")
 
         _, kwargs = mock_requests.post.call_args
         assert "use_worktree" not in kwargs["params"]
 
     @patch(
-        "cli_agent_orchestrator.utils.orchestration._resolve_child_allowed_tools",
+        "museloop.utils.orchestration._resolve_child_allowed_tools",
         return_value=None,
     )
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.resolve_provider", return_value="claude_code"
+        "museloop.utils.orchestration.resolve_provider", return_value="claude_code"
     )
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.requests")
     def test_idempotency_key_reaches_existing_session_params(
         self, mock_requests, mock_resolve_provider, mock_allowed_tools
     ):
         """Review on PR #634, issue #616."""
-        from cli_agent_orchestrator.utils.orchestration import _create_terminal
+        from museloop.utils.orchestration import _create_terminal
 
         metadata_response = MagicMock()
         metadata_response.json.return_value = {
             "provider": "claude_code",
-            "session_name": "cao-session",
+            "session_name": "museloop-session",
             "allowed_tools": None,
         }
         metadata_response.raise_for_status.return_value = None
@@ -554,47 +554,47 @@ class TestCreateTerminalUseWorktree:
         mock_requests.get.return_value = metadata_response
         mock_requests.post.return_value = post_response
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "a1b2c3d4"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
             _create_terminal("reviewer", "/repo", idempotency_key="retry-1")
 
         _, kwargs = mock_requests.post.call_args
         assert kwargs["params"]["idempotency_key"] == "retry-1"
 
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.generate_session_name",
-        return_value="cao-new-session",
+        "museloop.utils.orchestration.generate_session_name",
+        return_value="museloop-new-session",
     )
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.resolve_provider",
+        "museloop.utils.orchestration.resolve_provider",
         return_value="claude_code",
     )
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.requests")
     def test_idempotency_key_reaches_new_session_params(
         self, mock_requests, mock_resolve_provider, mock_generate_session_name
     ):
         """Review on PR #634, issue #616."""
-        from cli_agent_orchestrator.utils.orchestration import _create_terminal
+        from museloop.utils.orchestration import _create_terminal
 
         post_response = MagicMock()
         post_response.json.return_value = {"id": "worker-1", "provider": "claude_code"}
         post_response.raise_for_status.return_value = None
         mock_requests.post.return_value = post_response
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": ""}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": ""}):
             _create_terminal("reviewer", idempotency_key="retry-1")
 
         _, kwargs = mock_requests.post.call_args
         assert kwargs["params"]["idempotency_key"] == "retry-1"
 
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.resolve_provider",
+        "museloop.utils.orchestration.resolve_provider",
         return_value="claude_code",
     )
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.requests")
     def test_two_keyed_fresh_session_retries_send_the_same_session_name(
         self, mock_requests, mock_resolve_provider
     ):
-        """A keyed retry outside a CAO terminal must reattach, not 409.
+        """A keyed retry outside a MUSELOOP terminal must reattach, not 409.
 
         Review on PR #634. The test above pins ``generate_session_name`` to one
         value and calls once, so it cannot see this: the server fingerprints
@@ -606,7 +606,7 @@ class TestCreateTerminalUseWorktree:
         what hid the bug. Two real calls, and the session name they send must
         match.
         """
-        from cli_agent_orchestrator.utils.orchestration import _create_terminal
+        from museloop.utils.orchestration import _create_terminal
 
         post_response = MagicMock()
         post_response.json.return_value = {"id": "worker-1", "provider": "claude_code"}
@@ -614,7 +614,7 @@ class TestCreateTerminalUseWorktree:
         mock_requests.post.return_value = post_response
 
         sent = []
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": ""}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": ""}):
             for _ in range(2):
                 _create_terminal("reviewer", idempotency_key="retry-1")
                 sent.append(mock_requests.post.call_args.kwargs["params"]["session_name"])
@@ -623,15 +623,15 @@ class TestCreateTerminalUseWorktree:
 
         # A DIFFERENT key must still get its own session, or one key would
         # capture every fresh-session request on the node.
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": ""}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": ""}):
             _create_terminal("reviewer", idempotency_key="retry-2")
         assert mock_requests.post.call_args.kwargs["params"]["session_name"] != sent[0]
 
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.resolve_provider",
+        "museloop.utils.orchestration.resolve_provider",
         return_value="claude_code",
     )
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.requests")
     def test_unkeyed_fresh_sessions_still_get_unique_names(
         self, mock_requests, mock_resolve_provider
     ):
@@ -641,7 +641,7 @@ class TestCreateTerminalUseWorktree:
         default path: two unkeyed handoffs are unrelated requests and sharing a
         session name would collide them.
         """
-        from cli_agent_orchestrator.utils.orchestration import _create_terminal
+        from museloop.utils.orchestration import _create_terminal
 
         post_response = MagicMock()
         post_response.json.return_value = {"id": "worker-1", "provider": "claude_code"}
@@ -649,14 +649,14 @@ class TestCreateTerminalUseWorktree:
         mock_requests.post.return_value = post_response
 
         sent = []
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": ""}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": ""}):
             for _ in range(2):
                 _create_terminal("reviewer")
                 sent.append(mock_requests.post.call_args.kwargs["params"]["session_name"])
 
         assert sent[0] != sent[1]
 
-    @patch("cli_agent_orchestrator.mcp_server.server._assign_impl")
+    @patch("museloop.mcp_server.server._assign_impl")
     def test_assign_tool_forwards_use_worktree_to_impl(self, mock_impl):
         """The public `assign` MCP tool itself threads use_worktree through to
         _assign_impl -- both the workdir-enabled and disabled variants.
@@ -672,7 +672,7 @@ class TestCreateTerminalUseWorktree:
         _assign_impl`), so that is the reference that must be replaced for
         this call to observe the mock.
         """
-        from cli_agent_orchestrator.mcp_server import server as server_module
+        from museloop.mcp_server import server as server_module
 
         mock_impl.return_value = {"success": True, "terminal_id": "w1", "message": "ok"}
 
@@ -691,22 +691,22 @@ class TestAssignSenderIdInjection:
 
     _assign_impl now uses the deferred-init path: it composes the callback-
     instructions suffix on the MCP-server side and passes the full message
-    to ``_create_terminal`` via ``initial_message`` so cao-server can deliver
+    to ``_create_terminal`` via ``initial_message`` so museloop-server can deliver
     it in the background once the worker's provider finishes initializing.
     The tool-call itself returns as soon as the tmux window/DB row exist.
     """
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration.ENABLE_SENDER_ID_INJECTION", True)
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration.ENABLE_SENDER_ID_INJECTION", True)
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_assign_appends_sender_id_when_injection_enabled(self, mock_create, _nudge):
         """When injection is enabled, assign should pass a message with the
         sender ID suffix as ``initial_message`` to _create_terminal."""
-        from cli_agent_orchestrator.utils.orchestration import _assign_impl
+        from museloop.utils.orchestration import _assign_impl
 
         mock_create.return_value = ("worker-1", "claude_code")
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "a1b2c3d4"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
             result = _assign_impl("developer", "Analyze the logs")
 
         assert result["success"] is True
@@ -718,87 +718,87 @@ class TestAssignSenderIdInjection:
         assert "[Assigned by terminal a1b2c3d4" in sent_message
         assert "send results back to terminal a1b2c3d4 using send_message]" in sent_message
         # And the orchestration_type is ASSIGN so plugin events see it
-        from cli_agent_orchestrator.models.inbox import OrchestrationType
+        from museloop.models.inbox import OrchestrationType
 
         assert kwargs["initial_message_orchestration_type"] == OrchestrationType.ASSIGN
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration.ENABLE_SENDER_ID_INJECTION", False)
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration.ENABLE_SENDER_ID_INJECTION", False)
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_assign_no_suffix_when_injection_disabled(self, mock_create, _nudge):
         """When injection is disabled, assign should pass the message unchanged."""
-        from cli_agent_orchestrator.utils.orchestration import _assign_impl
+        from museloop.utils.orchestration import _assign_impl
 
         mock_create.return_value = ("worker-2", "claude_code")
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "a1b2c3d4"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
             result = _assign_impl("developer", "Analyze the logs")
 
         assert result["success"] is True
         _, kwargs = mock_create.call_args
         assert kwargs["initial_message"] == "Analyze the logs"
 
-    @patch("cli_agent_orchestrator.utils.orchestration.ENABLE_SENDER_ID_INJECTION", True)
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration.ENABLE_SENDER_ID_INJECTION", True)
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_assign_missing_terminal_id_errors_before_creating_terminal(self, mock_create):
-        """When CAO_TERMINAL_ID is not set, assign must fail fast (issue #284) —
+        """When MUSELOOP_TERMINAL_ID is not set, assign must fail fast (issue #284) —
         never tell a worker to reply to terminal 'unknown', and never leave an
         orphan worker terminal behind."""
-        from cli_agent_orchestrator.utils.orchestration import _assign_impl
+        from museloop.utils.orchestration import _assign_impl
 
         with patch.dict(os.environ, {}, clear=True):
             result = _assign_impl("developer", "Build feature X")
 
         assert result["success"] is False
         assert result["terminal_id"] is None
-        assert "CAO_TERMINAL_ID not set" in result["message"]
+        assert "MUSELOOP_TERMINAL_ID not set" in result["message"]
         mock_create.assert_not_called()
 
-    @patch("cli_agent_orchestrator.utils.orchestration.ENABLE_SENDER_ID_INJECTION", False)
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration.ENABLE_SENDER_ID_INJECTION", False)
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_assign_missing_terminal_id_fails_fast_even_with_injection_off(self, mock_create):
-        """PR #390 must-fix #2: the CAO_TERMINAL_ID fail-fast must be
+        """PR #390 must-fix #2: the MUSELOOP_TERMINAL_ID fail-fast must be
         UNCONDITIONAL (not gated on sender-ID injection). With injection off and
         no terminal id, the deferred path would otherwise take the new-session
         branch, which can't deliver the task — assign would create a worker,
         drop the task, and still return success. Guard fires regardless."""
-        from cli_agent_orchestrator.utils.orchestration import _assign_impl
+        from museloop.utils.orchestration import _assign_impl
 
         with patch.dict(os.environ, {}, clear=True):
             result = _assign_impl("developer", "Build feature X")
 
         assert result["success"] is False
         assert result["terminal_id"] is None
-        assert "CAO_TERMINAL_ID not set" in result["message"]
+        assert "MUSELOOP_TERMINAL_ID not set" in result["message"]
         mock_create.assert_not_called()
 
-    @patch("cli_agent_orchestrator.utils.orchestration.ENABLE_SENDER_ID_INJECTION", True)
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration.ENABLE_SENDER_ID_INJECTION", True)
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_assign_surfaces_terminal_id_when_create_fails(self, mock_create):
         """If _create_terminal fails, the returned dict should carry
         ``terminal_id=None`` and a failure message."""
-        from cli_agent_orchestrator.utils.orchestration import _assign_impl
+        from museloop.utils.orchestration import _assign_impl
 
         mock_create.side_effect = Exception("connection refused")
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "a1b2c3d4"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
             result = _assign_impl("developer", "Analyze the logs")
 
         assert result["success"] is False
         assert result["terminal_id"] is None
         assert "Assignment failed" in result["message"]
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration.ENABLE_SENDER_ID_INJECTION", True)
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration.ENABLE_SENDER_ID_INJECTION", True)
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_assign_suffix_is_appended_not_prepended(self, mock_create, _nudge):
         """The sender ID should be a suffix, not a prefix."""
-        from cli_agent_orchestrator.utils.orchestration import _assign_impl
+        from museloop.utils.orchestration import _assign_impl
 
         mock_create.return_value = ("worker-4", "claude_code")
         original = "Do the task described in /path/to/task.md"
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "deadbeef"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "deadbeef"}):
             _assign_impl("developer", original)
 
         _, kwargs = mock_create.call_args
@@ -806,28 +806,28 @@ class TestAssignSenderIdInjection:
         assert sent_message.startswith(original)
         assert sent_message.index("[Assigned by terminal") > len(original)
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration.ENABLE_SENDER_ID_INJECTION", True)
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration.ENABLE_SENDER_ID_INJECTION", True)
     @patch(
-        "cli_agent_orchestrator.utils.orchestration._resolve_child_allowed_tools",
+        "museloop.utils.orchestration._resolve_child_allowed_tools",
         return_value=None,
     )
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.resolve_provider",
+        "museloop.utils.orchestration.resolve_provider",
         return_value="kiro_cli",
     )
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.requests")
     def test_assign_returns_fast_success_message(
         self, mock_requests, _mock_resolve_provider, _mock_allowed_tools, _nudge
     ):
         """Regression: assign() should tell the LLM the worker is initializing
         in the background, not claim the message has been delivered."""
-        from cli_agent_orchestrator.utils.orchestration import _assign_impl
+        from museloop.utils.orchestration import _assign_impl
 
         metadata_response = MagicMock()
         metadata_response.json.return_value = {
             "provider": "kiro_cli",
-            "session_name": "cao-session",
+            "session_name": "museloop-session",
             "allowed_tools": None,
         }
         metadata_response.raise_for_status.return_value = None
@@ -842,7 +842,7 @@ class TestAssignSenderIdInjection:
         mock_requests.get.return_value = metadata_response
         mock_requests.post.return_value = create_response
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "a1b2c3d4"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
             result = _assign_impl("developer", "Do work")
 
         assert set(result) == {"success", "terminal_id", "message"}
@@ -854,31 +854,31 @@ class TestAssignSenderIdInjection:
         # falsely conclude the worker has already received the task.
         assert "initializing" in result["message"].lower()
 
-    @patch("cli_agent_orchestrator.utils.orchestration.ENABLE_SENDER_ID_INJECTION", True)
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration.ENABLE_SENDER_ID_INJECTION", True)
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_assign_forwards_model_to_create_terminal(self, mock_create):
-        from cli_agent_orchestrator.utils.orchestration import _assign_impl
+        from museloop.utils.orchestration import _assign_impl
 
         mock_create.return_value = ("worker-1", "claude_code")
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "a1b2c3d4"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
             result = _assign_impl("developer", "Do work", model="fable-5")
 
         assert result["success"] is True
         _, kwargs = mock_create.call_args
         assert kwargs["model"] == "fable-5"
 
-    @patch("cli_agent_orchestrator.utils.orchestration.ENABLE_SENDER_ID_INJECTION", True)
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration.ENABLE_SENDER_ID_INJECTION", True)
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_assign_omitted_model_passes_none(self, mock_create):
         """No model given -> _create_terminal's own model=None default kicks
         in (profile.model, if any, still applies) -- existing callers see
         zero behavior change."""
-        from cli_agent_orchestrator.utils.orchestration import _assign_impl
+        from museloop.utils.orchestration import _assign_impl
 
         mock_create.return_value = ("worker-1", "claude_code")
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "a1b2c3d4"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
             _assign_impl("developer", "Do work")
 
         _, kwargs = mock_create.call_args
@@ -929,15 +929,15 @@ class TestBuildAssignDescription:
         assert "automatically be appended" in desc
 
     def test_sender_id_enabled_omits_manual_callback_instructions(self):
-        """When injection is on, no manual CAO_TERMINAL_ID instructions are included."""
+        """When injection is on, no manual MUSELOOP_TERMINAL_ID instructions are included."""
         desc = _build_assign_description(enable_sender_id=True, enable_workdir=False)
-        assert "CAO_TERMINAL_ID" not in desc
+        assert "MUSELOOP_TERMINAL_ID" not in desc
         assert "send results back" not in desc
 
     def test_sender_id_disabled_includes_manual_callback_instructions(self):
         """When injection is off, the description instructs the caller to include callback info."""
         desc = _build_assign_description(enable_sender_id=False, enable_workdir=False)
-        assert "CAO_TERMINAL_ID" in desc
+        assert "MUSELOOP_TERMINAL_ID" in desc
         assert "send results back" in desc
         assert "Example message:" in desc
 
@@ -1009,7 +1009,7 @@ class TestBuildAssignDescription:
         assert "automatically be appended" in desc
         assert "## Working Directory" in desc
         assert "working_directory:" in desc
-        assert "CAO_TERMINAL_ID" not in desc
+        assert "MUSELOOP_TERMINAL_ID" not in desc
 
     def test_sender_id_true_workdir_false(self):
         """Injection on, workdir off: no Working Directory section."""
@@ -1021,14 +1021,14 @@ class TestBuildAssignDescription:
     def test_sender_id_false_workdir_true(self):
         """Injection off, workdir on: manual callback instructions + Working Directory."""
         desc = _build_assign_description(enable_sender_id=False, enable_workdir=True)
-        assert "CAO_TERMINAL_ID" in desc
+        assert "MUSELOOP_TERMINAL_ID" in desc
         assert "## Working Directory" in desc
         assert "working_directory:" in desc
 
     def test_sender_id_false_workdir_false(self):
         """Both flags off: manual callback instructions, no Working Directory section."""
         desc = _build_assign_description(enable_sender_id=False, enable_workdir=False)
-        assert "CAO_TERMINAL_ID" in desc
+        assert "MUSELOOP_TERMINAL_ID" in desc
         assert "## Working Directory" not in desc
         assert "working_directory:" not in desc
 

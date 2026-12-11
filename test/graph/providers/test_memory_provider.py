@@ -16,21 +16,21 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel
-from cli_agent_orchestrator.graph.cache import GraphViewCache
-from cli_agent_orchestrator.graph.models import EdgeType, GraphView, Node
-from cli_agent_orchestrator.graph.providers import get_provider
-from cli_agent_orchestrator.graph.providers import memory as memory_provider_module
-from cli_agent_orchestrator.graph.providers.memory import MemoryGraphProvider
-from cli_agent_orchestrator.services import settings_service, wiki_lint
-from cli_agent_orchestrator.services.memory_service import MemoryService
-from cli_agent_orchestrator.services.vault.binding import (
+from museloop.clients.database import Base, MemoryMetadataModel
+from museloop.graph.cache import GraphViewCache
+from museloop.graph.models import EdgeType, GraphView, Node
+from museloop.graph.providers import get_provider
+from museloop.graph.providers import memory as memory_provider_module
+from museloop.graph.providers.memory import MemoryGraphProvider
+from museloop.services import settings_service, wiki_lint
+from museloop.services.memory_service import MemoryService
+from museloop.services.vault.binding import (
     NativeBinding,
     VaultBinding,
     VaultConfigUnavailableError,
 )
-from cli_agent_orchestrator.services.vault.config import FolderMapping
-from cli_agent_orchestrator.services.wiki_lint import LintIssue
+from museloop.services.vault.config import FolderMapping
+from museloop.services.wiki_lint import LintIssue
 
 BODY = "A reasonably long article body so contradiction pairing engages." + " filler" * 10
 
@@ -101,7 +101,7 @@ def _insert_relationship(
     the global-scope sentinel used by the relationship table."""
     import uuid as _uuid
 
-    from cli_agent_orchestrator.clients.database import MemoryRelationshipModel
+    from museloop.clients.database import MemoryRelationshipModel
 
     Session = sessionmaker(bind=db_engine)
     session = Session()
@@ -144,9 +144,9 @@ def populated_scope(svc, db_engine, monkeypatch):
 
 
 def _patch_lint_env(monkeypatch, db_engine, svc) -> None:
-    from cli_agent_orchestrator.clients import database as db_mod
-    from cli_agent_orchestrator.services import memory_relationship_service as mrs_mod
-    from cli_agent_orchestrator.services import memory_service as ms_mod
+    from museloop.clients import database as db_mod
+    from museloop.services import memory_relationship_service as mrs_mod
+    from museloop.services import memory_service as ms_mod
 
     session_factory = sessionmaker(bind=db_engine)
     monkeypatch.setattr(db_mod, "SessionLocal", session_factory)
@@ -154,7 +154,7 @@ def _patch_lint_env(monkeypatch, db_engine, svc) -> None:
     monkeypatch.setattr(mrs_mod, "SessionLocal", session_factory)
     monkeypatch.setattr(ms_mod, "MEMORY_BASE_DIR", svc.base_dir)
     # Hermeticity: run_lint short-circuits on is_memory_enabled() — pin it so
-    # a CAO_MEMORY_ENABLED=0 environment can't fail these tests (N3).
+    # a MUSELOOP_MEMORY_ENABLED=0 environment can't fail these tests (N3).
     monkeypatch.setattr(settings_service, "is_memory_enabled", lambda: True)
 
 
@@ -361,7 +361,7 @@ class TestMemoryProviderEdgeCases:
         a different (already covered) claim; nothing else proved the provider
         actually uses it.
         """
-        from cli_agent_orchestrator.services import memory_relationship_service as _mrs
+        from museloop.services import memory_relationship_service as _mrs
 
         seen = {}
         real = _mrs.MemoryRelationshipService.list_relationships
@@ -598,7 +598,7 @@ class TestMemoryProviderEdgeCases:
                 vault_id="vault",
                 root=str(tmp_path),
                 mapping=mapping,
-                managed_folder="CAO",
+                managed_folder="MUSELOOP",
                 exclude=("Mapped/Private/**",),
             )
         }
@@ -641,7 +641,7 @@ class TestMemoryProviderEdgeCases:
             vault_id="vault",
             root=str(tmp_path),
             mapping=mapping.model_copy(update={"folder": "Mapped/Public"}),
-            managed_folder="CAO",
+            managed_folder="MUSELOOP",
             exclude=("Mapped/Private/**",),
         )
         fingerprints.append(memory_provider_module.binding_fingerprint(current["binding"]))
@@ -652,7 +652,7 @@ class TestMemoryProviderEdgeCases:
             vault_id="vault",
             root=str(tmp_path),
             mapping=mapping,
-            managed_folder="CAO",
+            managed_folder="MUSELOOP",
             exclude=("Mapped/**",),
         )
         fingerprints.append(memory_provider_module.binding_fingerprint(current["binding"]))
@@ -663,7 +663,7 @@ class TestMemoryProviderEdgeCases:
             vault_id="vault",
             root=str(tmp_path),
             mapping=mapping.model_copy(update={"index": False}),
-            managed_folder="CAO",
+            managed_folder="MUSELOOP",
             exclude=("Mapped/Private/**",),
         )
         fingerprints.append(memory_provider_module.binding_fingerprint(current["binding"]))

@@ -24,8 +24,8 @@ from typing import Any
 
 import pytest
 
-from cli_agent_orchestrator.services import memory_service as memory_service_module
-from cli_agent_orchestrator.services.memory_service import MemoryService
+from museloop.services import memory_service as memory_service_module
+from museloop.services.memory_service import MemoryService
 
 pytestmark = pytest.mark.usefixtures("isolated_memory_db")
 

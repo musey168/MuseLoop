@@ -1,7 +1,7 @@
 """Ownership transfer to a user-installed skill (finding F2).
 
 ``release_projection_claim`` returned ``None`` both for "no plugin held this name"
-and for "a plugin held it and the record write failed". ``cao skills add --force``
+and for "a plugin held it and the record write failed". ``museloop skills add --force``
 read the failure as the former, unlinked the projection, copied the user's directory
 into place, and left the plugin record still claiming the name; the next rebuild's
 sweep then removed that directory *by name only* — no symlink check, no containment
@@ -22,16 +22,16 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.agent_plugins import projection as projection_module
-from cli_agent_orchestrator.agent_plugins.installer import install
-from cli_agent_orchestrator.agent_plugins.models import PluginSource
-from cli_agent_orchestrator.agent_plugins.projection import (
+from museloop.agent_plugins import projection as projection_module
+from museloop.agent_plugins.installer import install
+from museloop.agent_plugins.models import PluginSource
+from museloop.agent_plugins.projection import (
     ProjectionClaimError,
     rebuild_projection,
     release_projection_claim,
 )
-from cli_agent_orchestrator.agent_plugins.store import InstalledPluginStore
-from cli_agent_orchestrator.cli.main import cli
+from museloop.agent_plugins.store import InstalledPluginStore
+from museloop.cli.main import cli
 
 from .conftest import build_plugin
 
@@ -57,18 +57,18 @@ def world(tmp_path, monkeypatch):
 
     # Patched on the store module too, so the default-constructed store the CLI
     # path builds for itself lands in the same tmp tree.
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGINS_DIR", plugins_dir)
+    monkeypatch.setattr("museloop.agent_plugins.store.AGENT_PLUGINS_DIR", plugins_dir)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGIN_DATA_DIR", data_dir
+        "museloop.agent_plugins.store.AGENT_PLUGIN_DATA_DIR", data_dir
     )
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.projection.SKILLS_DIR", skills_dir)
-    monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
-    monkeypatch.setattr("cli_agent_orchestrator.cli.commands.skills.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.agent_plugins.projection.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.cli.commands.skills.SKILLS_DIR", skills_dir)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.installer._refresh_agent_artifacts", lambda: None
+        "museloop.agent_plugins.installer._refresh_agent_artifacts", lambda: None
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.cli.commands.skills._refresh_installed_agents", lambda: None
+        "museloop.cli.commands.skills._refresh_installed_agents", lambda: None
     )
 
     return {
@@ -204,11 +204,11 @@ class TestSweepRefusesUnmanagedPaths:
 
         The old rule was "a regular file is never something the engine placed, so
         removing it by name is safe and keeps the store tidy". Both halves of that
-        are true and the conclusion does not follow: CAO never places a file at a
+        are true and the conclusion does not follow: MUSELOOP never places a file at a
         projected name, which means a file there is *by construction* somebody
         else's — a note, a downloaded archive, a stub the user left. Tidiness is
-        not a licence to delete data CAO can prove it did not write. The name claim
-        is the only thing linking CAO to it, and a name claim is exactly what this
+        not a licence to delete data MUSELOOP can prove it did not write. The name claim
+        is the only thing linking MUSELOOP to it, and a name claim is exactly what this
         review established cannot authorise a delete.
         """
         stray = world["skills_dir"] / "shared-skill"
@@ -230,9 +230,9 @@ class TestSweepRefusesUnmanagedPaths:
         assert "a regular file" in skipped[0].message
 
     def test_a_copy_mode_projection_is_still_swept(self, world, monkeypatch):
-        """The legitimate case the guard wraps: a copy CAO wrote carries its marker."""
+        """The legitimate case the guard wraps: a copy MUSELOOP wrote carries its marker."""
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_skill_projection_mode",
+            "museloop.services.settings_service.get_skill_projection_mode",
             lambda: "copy",
         )
         _install_donor(world, "shared-skill")
@@ -261,7 +261,7 @@ class TestMaterializeRefusesUnclaimedTargets:
 
     The rule is deliberately non-circular, and review 3 on #584 replaced *which*
     non-circular rule it is: "a name the previous projection owned" became "a path
-    CAO can structurally prove it wrote" (a store symlink, or a copy whose marker
+    MUSELOOP can structurally prove it wrote" (a store symlink, or a copy whose marker
     digest still verifies). A name we own but whose bytes changed is no longer
     replaceable; a plugin upgrade and a copy-to-symlink migration still are.
     """

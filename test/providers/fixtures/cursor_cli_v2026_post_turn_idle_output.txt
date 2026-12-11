@@ -12,4 +12,4 @@
 
 
   Composer 2.5 Fast                                             Run Everything
-  /workspaces/cli-agent-orchestrator · feat/cursor-cli-provider · #296
+  /workspaces/museloop · feat/cursor-cli-provider · #296

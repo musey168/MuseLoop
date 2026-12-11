@@ -12,9 +12,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from cli_agent_orchestrator.models.memory import Memory
-from cli_agent_orchestrator.services.memory_service import MemoryService
-from cli_agent_orchestrator.services.vault.config import (
+from museloop.models.memory import Memory
+from museloop.services.memory_service import MemoryService
+from museloop.services.vault.config import (
     FolderMapping,
     VaultConfig,
     VaultSpec,
@@ -377,11 +377,11 @@ class TestGetContextRespectsBudget:
         context = svc.get_memory_context_for_terminal("term-001", budget_chars=500)
 
         if context:
-            # Should contain cao-memory tags
-            assert "<cao-memory " in context
-            assert "</cao-memory>" in context
+            # Should contain museloop-memory tags
+            assert "<museloop-memory " in context
+            assert "</museloop-memory>" in context
             # Content between tags should be under budget
-            inner = context.split(">", 1)[1].split("</cao-memory>")[0]
+            inner = context.split(">", 1)[1].split("</museloop-memory>")[0]
             assert len(inner) <= 600  # some overhead for tags/headers is OK
 
 
@@ -409,8 +409,8 @@ class TestCleanupSession14Days:
         _backdate_memory(Path(mem.file_path), svc, "session", mem.scope_id, old_ts)
 
         # Patch MEMORY_BASE_DIR in both cleanup_service and memory_service
-        import cli_agent_orchestrator.services.cleanup_service as cs
-        import cli_agent_orchestrator.services.memory_service as ms
+        import museloop.services.cleanup_service as cs
+        import museloop.services.memory_service as ms
 
         monkeypatch.setattr(cs, "MEMORY_BASE_DIR", tmp_path)
         monkeypatch.setattr(ms, "MEMORY_BASE_DIR", tmp_path)
@@ -455,8 +455,8 @@ class TestCleanupPreservesUserFeedback:
         _backdate_memory(Path(feedback_mem.file_path), svc, "global", None, old_ts)
 
         # Patch MEMORY_BASE_DIR in both cleanup_service and memory_service
-        import cli_agent_orchestrator.services.cleanup_service as cs
-        import cli_agent_orchestrator.services.memory_service as ms
+        import museloop.services.cleanup_service as cs
+        import museloop.services.memory_service as ms
 
         monkeypatch.setattr(cs, "MEMORY_BASE_DIR", tmp_path)
         monkeypatch.setattr(ms, "MEMORY_BASE_DIR", tmp_path)
@@ -748,7 +748,7 @@ class TestNoSqlalchemyImports:
         """memory_service.py should not import SQLAlchemy (Phase 1 constraint)."""
         import inspect
 
-        from cli_agent_orchestrator.services import memory_service
+        from museloop.services import memory_service
 
         source = inspect.getsource(memory_service)
 
@@ -889,8 +889,8 @@ class TestCleanupSessionIntegration:
 
         assert Path(mem.file_path).exists()
 
-        import cli_agent_orchestrator.services.cleanup_service as cs
-        import cli_agent_orchestrator.services.memory_service as ms
+        import museloop.services.cleanup_service as cs
+        import museloop.services.memory_service as ms
 
         monkeypatch.setattr(cs, "MEMORY_BASE_DIR", tmp_path)
         monkeypatch.setattr(ms, "MEMORY_BASE_DIR", tmp_path)
@@ -916,8 +916,8 @@ class TestCleanupSessionIntegration:
 
         assert Path(mem.file_path).exists()
 
-        import cli_agent_orchestrator.services.cleanup_service as cs
-        import cli_agent_orchestrator.services.memory_service as ms
+        import museloop.services.cleanup_service as cs
+        import museloop.services.memory_service as ms
 
         monkeypatch.setattr(cs, "MEMORY_BASE_DIR", tmp_path)
         monkeypatch.setattr(ms, "MEMORY_BASE_DIR", tmp_path)
@@ -956,8 +956,8 @@ class TestCleanupSessionIntegration:
         _backdate_memory(Path(user_mem.file_path), svc, "global", None, old_ts)
         _backdate_memory(Path(feedback_mem.file_path), svc, "global", None, old_ts)
 
-        import cli_agent_orchestrator.services.cleanup_service as cs
-        import cli_agent_orchestrator.services.memory_service as ms
+        import museloop.services.cleanup_service as cs
+        import museloop.services.memory_service as ms
 
         monkeypatch.setattr(cs, "MEMORY_BASE_DIR", tmp_path)
         monkeypatch.setattr(ms, "MEMORY_BASE_DIR", tmp_path)
@@ -991,7 +991,7 @@ class TestTerminalContextResolution:
         # Stub the database query inside _get_terminal_context.
         class _FakeTerminal:
             id = "term-prod"
-            tmux_session = "cao-demo"
+            tmux_session = "museloop-demo"
             provider = "claude_code"
             agent_profile = "developer"
 
@@ -1012,12 +1012,12 @@ class TestTerminalContextResolution:
             def query(self, _model):
                 return _FakeQuery()
 
-        from cli_agent_orchestrator.clients import database as db_mod
+        from museloop.clients import database as db_mod
 
         monkeypatch.setattr(db_mod, "SessionLocal", lambda: _FakeSession())
 
         # Stub get_working_directory so we don't need a real tmux pane.
-        from cli_agent_orchestrator.services import terminal_service as ts_mod
+        from museloop.services import terminal_service as ts_mod
 
         monkeypatch.setattr(
             ts_mod,
@@ -1029,7 +1029,7 @@ class TestTerminalContextResolution:
 
         assert ctx is not None
         assert ctx["terminal_id"] == "term-prod"
-        assert ctx["session_name"] == "cao-demo"
+        assert ctx["session_name"] == "museloop-demo"
         assert ctx["provider"] == "claude_code"
         assert ctx["agent_profile"] == "developer"
         # The fix that this test guards: cwd MUST be the value the
@@ -1042,7 +1042,7 @@ class TestTerminalContextResolution:
 
         class _FakeTerminal:
             id = "term-broken"
-            tmux_session = "cao-demo"
+            tmux_session = "museloop-demo"
             provider = "claude_code"
             agent_profile = "developer"
 
@@ -1063,14 +1063,14 @@ class TestTerminalContextResolution:
             def query(self, _model):
                 return _FakeQuery()
 
-        from cli_agent_orchestrator.clients import database as db_mod
+        from museloop.clients import database as db_mod
 
         monkeypatch.setattr(db_mod, "SessionLocal", lambda: _FakeSession())
 
         def _broken(_terminal_id):
             raise RuntimeError("tmux unavailable")
 
-        from cli_agent_orchestrator.services import terminal_service as ts_mod
+        from museloop.services import terminal_service as ts_mod
 
         monkeypatch.setattr(ts_mod, "get_working_directory", _broken)
 
@@ -1271,8 +1271,8 @@ class TestReadExactKeyScopeId:
 
     @pytest.mark.asyncio
     async def test_native_project_alias_reads_legacy_folder(self, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.clients.database import record_project_alias
-        from cli_agent_orchestrator.services import memory_service, settings_service
+        from museloop.clients.database import record_project_alias
+        from museloop.services import memory_service, settings_service
 
         service = MemoryService(base_dir=tmp_path / "native")
         monkeypatch.setattr(memory_service, "_is_memory_enabled", lambda: True)
@@ -1306,7 +1306,7 @@ class TestReadExactKeyScopeId:
 
     @pytest.mark.asyncio
     async def test_native_project_exact_key_rejects_another_project(self, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.services import memory_service, settings_service
+        from museloop.services import memory_service, settings_service
 
         service = MemoryService(base_dir=tmp_path / "native")
         monkeypatch.setattr(memory_service, "_is_memory_enabled", lambda: True)
@@ -1334,7 +1334,7 @@ class TestReadExactKeyScopeId:
 
     @pytest.mark.asyncio
     async def test_native_session_exact_key_rejects_another_session(self, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.services import memory_service, settings_service
+        from museloop.services import memory_service, settings_service
 
         service = MemoryService(base_dir=tmp_path / "native")
         monkeypatch.setattr(memory_service, "_is_memory_enabled", lambda: True)
@@ -1368,7 +1368,7 @@ class TestReadExactKeyScopeOrder:
     async def test_unscoped_exact_key_prefers_session_over_newer_global(
         self, tmp_path, monkeypatch
     ):
-        from cli_agent_orchestrator.services import memory_service, settings_service
+        from museloop.services import memory_service, settings_service
 
         service = MemoryService(base_dir=tmp_path / "native")
         monkeypatch.setattr(memory_service, "_is_memory_enabled", lambda: True)
@@ -1415,7 +1415,7 @@ class TestVaultScopeAuthority:
     async def test_unscoped_recall_hides_native_replica_for_index_disabled_mapping(
         self, tmp_path, monkeypatch
     ):
-        from cli_agent_orchestrator.services import memory_service, settings_service
+        from museloop.services import memory_service, settings_service
 
         service = MemoryService(base_dir=tmp_path / "native")
         monkeypatch.setattr(memory_service, "_is_memory_enabled", lambda: True)
@@ -1440,11 +1440,11 @@ class TestVaultScopeAuthority:
                 VaultSpec(
                     id="scope-test",
                     root=str(vault_root),
-                    managed_folder="CAO",
+                    managed_folder="MUSELOOP",
                     mappings=[
                         FolderMapping(folder="Mapped", scope="global", index=False),
                         FolderMapping(
-                            folder="CAO", scope="agent", scope_id="writer", writable=True
+                            folder="MUSELOOP", scope="agent", scope_id="writer", writable=True
                         ),
                     ],
                 )
@@ -1458,7 +1458,7 @@ class TestVaultScopeAuthority:
     async def test_unscoped_exact_key_hides_native_replica_for_index_disabled_mapping(
         self, tmp_path, monkeypatch
     ):
-        from cli_agent_orchestrator.services import memory_service, settings_service
+        from museloop.services import memory_service, settings_service
 
         service = MemoryService(base_dir=tmp_path / "native")
         monkeypatch.setattr(memory_service, "_is_memory_enabled", lambda: True)
@@ -1480,11 +1480,11 @@ class TestVaultScopeAuthority:
                 VaultSpec(
                     id="scope-test",
                     root=str(vault_root),
-                    managed_folder="CAO",
+                    managed_folder="MUSELOOP",
                     mappings=[
                         FolderMapping(folder="Mapped", scope="global", index=False),
                         FolderMapping(
-                            folder="CAO", scope="agent", scope_id="writer", writable=True
+                            folder="MUSELOOP", scope="agent", scope_id="writer", writable=True
                         ),
                     ],
                 )
@@ -1498,7 +1498,7 @@ class TestVaultScopeAuthority:
     async def test_unscoped_exact_key_rejects_vault_global_for_other_scope_id(
         self, tmp_path, monkeypatch
     ):
-        from cli_agent_orchestrator.services import memory_service, settings_service
+        from museloop.services import memory_service, settings_service
 
         vault_root = tmp_path / "vault"
         vault_root.mkdir()
@@ -1508,11 +1508,11 @@ class TestVaultScopeAuthority:
                 VaultSpec(
                     id="scope-test",
                     root=str(vault_root),
-                    managed_folder="CAO",
+                    managed_folder="MUSELOOP",
                     mappings=[
                         FolderMapping(folder="Mapped", scope="global"),
                         FolderMapping(
-                            folder="CAO", scope="agent", scope_id="writer", writable=True
+                            folder="MUSELOOP", scope="agent", scope_id="writer", writable=True
                         ),
                     ],
                 )
@@ -1546,7 +1546,7 @@ class TestVaultScopeAuthority:
         self, tmp_path, monkeypatch
     ):
         """A project-A caller cannot enumerate project-B's configured vault."""
-        from cli_agent_orchestrator.services import memory_service, settings_service
+        from museloop.services import memory_service, settings_service
 
         vault_root = tmp_path / "vault"
         vault_root.mkdir()
@@ -1556,11 +1556,11 @@ class TestVaultScopeAuthority:
                 VaultSpec(
                     id="scope-test",
                     root=str(vault_root),
-                    managed_folder="CAO",
+                    managed_folder="MUSELOOP",
                     mappings=[
                         FolderMapping(folder="ProjectA", scope="project", scope_id="project-a"),
                         FolderMapping(folder="ProjectB", scope="project", scope_id="project-b"),
-                        FolderMapping(folder="CAO", scope="global", writable=True),
+                        FolderMapping(folder="MUSELOOP", scope="global", writable=True),
                     ],
                 )
             ],
@@ -1614,7 +1614,7 @@ class TestVaultScopeAuthority:
         self, tmp_path, monkeypatch
     ):
         """A mapped `inject=False` project suppresses both vault and native context."""
-        from cli_agent_orchestrator.services import memory_service, settings_service
+        from museloop.services import memory_service, settings_service
 
         service = MemoryService(base_dir=tmp_path / "native")
         terminal_context = _make_terminal_context(cwd=str(tmp_path / "project-a"))
@@ -1643,7 +1643,7 @@ class TestVaultScopeAuthority:
                 VaultSpec(
                     id="context-test",
                     root=str(vault_root),
-                    managed_folder="CAO",
+                    managed_folder="MUSELOOP",
                     mappings=[
                         FolderMapping(
                             folder="ProjectA",
@@ -1651,7 +1651,7 @@ class TestVaultScopeAuthority:
                             scope_id="project-a",
                             inject=False,
                         ),
-                        FolderMapping(folder="CAO", scope="global", writable=True),
+                        FolderMapping(folder="MUSELOOP", scope="global", writable=True),
                     ],
                 )
             ],
@@ -1668,7 +1668,7 @@ class TestVaultScopeAuthority:
     async def test_malformed_vault_config_fails_closed_for_recall_and_injection(
         self, tmp_path, monkeypatch
     ):
-        from cli_agent_orchestrator.services import memory_service, settings_service
+        from museloop.services import memory_service, settings_service
 
         service = MemoryService(base_dir=tmp_path / "native")
         terminal_context = _make_terminal_context(cwd=str(tmp_path / "project-a"))
@@ -1703,8 +1703,8 @@ class TestVaultScopeAuthority:
         assert service.get_memory_context(terminal_context) == ""
 
     def test_alias_lookup_failure_fails_closed_for_recall_sources(self, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.clients import database
-        from cli_agent_orchestrator.services import settings_service
+        from museloop.clients import database
+        from museloop.services import settings_service
 
         vault_root = tmp_path / "vault"
         vault_root.mkdir()
@@ -1714,14 +1714,14 @@ class TestVaultScopeAuthority:
                 VaultSpec(
                     id="scope-test",
                     root=str(vault_root),
-                    managed_folder="CAO",
+                    managed_folder="MUSELOOP",
                     mappings=[
                         FolderMapping(
                             folder="Project",
                             scope="project",
                             scope_id="project-a",
                         ),
-                        FolderMapping(folder="CAO", scope="global", writable=True),
+                        FolderMapping(folder="MUSELOOP", scope="global", writable=True),
                     ],
                 )
             ],
@@ -1755,7 +1755,7 @@ def _federated_engine(tmp_path: Path):
     """Build an isolated SQLite engine so DB-row assertions are deterministic."""
     from sqlalchemy import create_engine
 
-    from cli_agent_orchestrator.clients.database import Base
+    from museloop.clients.database import Base
 
     engine = create_engine(
         f"sqlite:///{tmp_path / 'fed.db'}",
@@ -1768,7 +1768,7 @@ def _federated_engine(tmp_path: Path):
 def _fed_row(engine, key: str):
     from sqlalchemy.orm import sessionmaker
 
-    from cli_agent_orchestrator.clients.database import MemoryMetadataModel
+    from museloop.clients.database import MemoryMetadataModel
 
     Session = sessionmaker(bind=engine)
     with Session() as db:
@@ -1932,10 +1932,10 @@ class TestFederatedScope:
         # named `secret` as a sensitive-data *source* and traces it into the
         # memory-wiki write (a documented by-design plaintext sink), producing
         # a false positive (code-scanning alert #142). The literal is the
-        # canonical AWS *documentation example* key, not a real credential; the
+        # canonical museloop *documentation example* key, not a real credential; the
         # value is unchanged so the secret-gate is still exercised exactly.
         gated_content = "deploy creds AKIAIOSFODNN7EXAMPLE here"
-        with caplog.at_level("WARNING", logger="cli_agent_orchestrator.services.memory_service"):
+        with caplog.at_level("WARNING", logger="museloop.services.memory_service"):
             with pytest.raises(ValueError) as exc_info:
                 _run(
                     svc.store(

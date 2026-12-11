@@ -50,8 +50,8 @@ from typing import List
 
 import pytest
 
-from cli_agent_orchestrator.services import manifest_freeze, settings_service
-from cli_agent_orchestrator.utils import agent_profiles
+from museloop.services import manifest_freeze, settings_service
+from museloop.utils import agent_profiles
 
 _PROFILE = "---\nname: {name}\ndescription: plan-identity guard fixture\n---\n{body}"
 
@@ -84,14 +84,14 @@ class _Root:
 
 
 def _pin_install_dirs(monkeypatch, tmp_path) -> None:
-    """Point every ``cao install`` sink at ``tmp_path``.
+    """Point every ``museloop install`` sink at ``tmp_path``.
 
-    ``read_profile_entry`` hashes the files ``cao install`` wrote for each listed name (the Kiro agent
+    ``read_profile_entry`` hashes the files ``museloop install`` wrote for each listed name (the Kiro agent
     JSON, the Copilot and OpenCode agent files, the installed context copy). Those default to real paths
     under the invoking user's home, so without pinning them a developer with ``reviewer`` installed for
     Kiro would digest a different set than CI does.
     """
-    from cli_agent_orchestrator.services import install_service
+    from museloop.services import install_service
 
     for attr in (
         "KIRO_AGENTS_DIR",
@@ -102,7 +102,7 @@ def _pin_install_dirs(monkeypatch, tmp_path) -> None:
         monkeypatch.setattr(install_service, attr, tmp_path / "install" / attr.lower())
     # The shared OpenCode config is an installed artifact too (PR #1000 round 2, P2-1); unpinned, the
     # digest would read, and the artifact tests would WRITE, ~/.aws/opencode/opencode.json.
-    from cli_agent_orchestrator.utils import opencode_config
+    from museloop.utils import opencode_config
 
     monkeypatch.setattr(
         opencode_config, "OPENCODE_CONFIG_FILE", tmp_path / "install" / "opencode.json"
@@ -234,7 +234,7 @@ def aliased_default_topology(tmp_path, monkeypatch) -> Path:
 def test_a_servable_profile_in_the_aliased_default_topology_is_covered_by_plan_identity(
     aliased_default_topology, tmp_path
 ):
-    """SERVABLE IMPLIES COVERED, in the topology CAO actually ships (issue #827, still-owed fix).
+    """SERVABLE IMPLIES COVERED, in the topology MUSELOOP actually ships (issue #827, still-owed fix).
 
     ``claude_code`` and ``codex`` default to the SAME directory as the local store. The local scan
     claims that path first and lists a nested ``<name>/agent.md`` entry ``loadable: False`` — but the
@@ -293,15 +293,15 @@ def test_the_launch_path_serves_nothing_the_identity_scan_does_not_list(roots):
 
 
 def test_every_installed_provider_artifact_is_covered_by_plan_identity(roots, tmp_path):
-    """SERVABLE IMPLIES COVERED, extended to the files the provider reads instead of the CAO profile.
+    """SERVABLE IMPLIES COVERED, extended to the files the provider reads instead of the MUSELOOP profile.
 
     The matrix is ``install_service.installed_artifact_paths`` — the installer's own sink list — so a
-    new per-agent sink is covered the day it is added. For the default provider (Kiro) the CAO profile
+    new per-agent sink is covered the day it is added. For the default provider (Kiro) the MUSELOOP profile
     is consulted at launch only for ``model``; ``tools``, ``allowedTools``, ``hooks`` and ``mcpServers``
     live in the JSON written at install, and before this guard an edit there moved nothing (PR #1000,
     P2-2).
     """
-    from cli_agent_orchestrator.services.install_service import installed_artifact_paths
+    from museloop.services.install_service import installed_artifact_paths
 
     root = roots[0]
     name = "guard-artifacts"
@@ -349,7 +349,7 @@ def _non_git_root(tmp_path) -> Path:
     A developer whose temp directory sits inside a checkout would otherwise exercise the Git branch,
     where no device/inode is recorded, and these tests would pass while testing nothing.
     """
-    from cli_agent_orchestrator.utils import git_baseline
+    from museloop.utils import git_baseline
 
     root = tmp_path / "work"
     root.mkdir()
@@ -401,7 +401,7 @@ def test_an_unbindable_root_is_recorded_in_the_identity_rather_than_skipped(root
     something weaker than one whose root identity is bound, and a silent skip would make the two
     indistinguishable.
     """
-    from cli_agent_orchestrator.utils import git_baseline
+    from museloop.utils import git_baseline
 
     root = _non_git_root(tmp_path)
     bound = _plan_id(root)
@@ -472,7 +472,7 @@ def test_every_value_the_admission_record_carries_is_compared_at_launch(roots, t
     """
     import pytest as _pytest
 
-    from cli_agent_orchestrator.services import launch_guard, settings_service
+    from museloop.services import launch_guard, settings_service
 
     root = _non_git_root(tmp_path)
     with _pytest.MonkeyPatch.context() as patch:

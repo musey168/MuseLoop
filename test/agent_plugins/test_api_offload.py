@@ -38,17 +38,17 @@ def offload_client(tmp_path, monkeypatch):
     skills_dir = tmp_path / "skills"
     skills_dir.mkdir()
 
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGINS_DIR", plugins_dir)
+    monkeypatch.setattr("museloop.agent_plugins.store.AGENT_PLUGINS_DIR", plugins_dir)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGIN_DATA_DIR", data_dir
+        "museloop.agent_plugins.store.AGENT_PLUGIN_DATA_DIR", data_dir
     )
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.projection.SKILLS_DIR", skills_dir)
-    monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.agent_plugins.projection.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.installer._refresh_agent_artifacts", lambda: None
+        "museloop.agent_plugins.installer._refresh_agent_artifacts", lambda: None
     )
 
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     return TestClient(app, base_url="http://localhost")
 
@@ -66,7 +66,7 @@ class TestBlockingWorkLeavesTheEventLoopThread:
         """
         seen: dict[str, int] = {}
         real_source = getattr(
-            __import__("cli_agent_orchestrator.api.main", fromlist=["_plugin_source"]),
+            __import__("museloop.api.main", fromlist=["_plugin_source"]),
             "_plugin_source",
         )
 
@@ -78,13 +78,13 @@ class TestBlockingWorkLeavesTheEventLoopThread:
             seen["work"] = threading.get_ident()
             raise RuntimeError("stop here — thread identity is all this test needs")
 
-        monkeypatch.setattr("cli_agent_orchestrator.api.main._plugin_source", probe_source)
+        monkeypatch.setattr("museloop.api.main._plugin_source", probe_source)
         monkeypatch.setattr(target, probe_target)
         return seen
 
     def test_install_runs_off_the_loop_thread(self, offload_client, monkeypatch, tmp_path):
         seen = self._thread_probe(
-            monkeypatch, "cli_agent_orchestrator.agent_plugins.installer.install"
+            monkeypatch, "museloop.agent_plugins.installer.install"
         )
         pkg = build_plugin(tmp_path / "pkg", name="demo", skills=("alpha",))
 
@@ -95,7 +95,7 @@ class TestBlockingWorkLeavesTheEventLoopThread:
 
     def test_validate_runs_off_the_loop_thread(self, offload_client, monkeypatch, tmp_path):
         seen = self._thread_probe(
-            monkeypatch, "cli_agent_orchestrator.agent_plugins.installer.validate_source"
+            monkeypatch, "museloop.agent_plugins.installer.validate_source"
         )
         pkg = build_plugin(tmp_path / "pkg2", name="demo", skills=("alpha",))
 
@@ -110,12 +110,12 @@ class TestBlockingWorkLeavesTheEventLoopThread:
             seen["work"] = threading.get_ident()
             raise RuntimeError("stop")
 
-        monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.installer.uninstall", probe)
+        monkeypatch.setattr("museloop.agent_plugins.installer.uninstall", probe)
 
         # The loop thread is sampled from a plain request that does no offloading.
         loop_probe: dict[str, int] = {}
         real_warn = getattr(
-            __import__("cli_agent_orchestrator.api.main", fromlist=["_with_untrusted_warning"]),
+            __import__("museloop.api.main", fromlist=["_with_untrusted_warning"]),
             "_with_untrusted_warning",
         )
 
@@ -123,7 +123,7 @@ class TestBlockingWorkLeavesTheEventLoopThread:
             loop_probe["loop"] = threading.get_ident()
             return real_warn(payload)
 
-        monkeypatch.setattr("cli_agent_orchestrator.api.main._with_untrusted_warning", probe_warn)
+        monkeypatch.setattr("museloop.api.main._with_untrusted_warning", probe_warn)
         offload_client.get("/plugins")
         offload_client.delete("/plugins/demo")
 
@@ -150,13 +150,13 @@ async def test_the_loop_still_serves_requests_during_a_slow_plugin_install(
     plugins_dir = tmp_path / "agent-plugins"
     skills_dir = tmp_path / "skills"
     skills_dir.mkdir()
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGINS_DIR", plugins_dir)
+    monkeypatch.setattr("museloop.agent_plugins.store.AGENT_PLUGINS_DIR", plugins_dir)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGIN_DATA_DIR",
+        "museloop.agent_plugins.store.AGENT_PLUGIN_DATA_DIR",
         tmp_path / "agent-plugin-data",
     )
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.projection.SKILLS_DIR", skills_dir)
-    monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.agent_plugins.projection.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
 
     BLOCK_SECONDS = 6.0
     released = threading.Event()
@@ -168,9 +168,9 @@ async def test_the_loop_still_serves_requests_during_a_slow_plugin_install(
         released.wait(timeout=BLOCK_SECONDS)
         raise RuntimeError("released")
 
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.installer.install", slow_install)
+    monkeypatch.setattr("museloop.agent_plugins.installer.install", slow_install)
 
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     pkg = build_plugin(tmp_path / "pkg", name="demo", skills=("alpha",))
     transport = httpx.ASGITransport(app=app)

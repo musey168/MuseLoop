@@ -12,21 +12,21 @@ from types import SimpleNamespace
 
 import pytest
 
-from cli_agent_orchestrator.constants import (
+from museloop.constants import (
     CALLBACK_TERMINAL_ID_ENV,
     CALLBACK_URL_ENV,
     ROLE_TOOL_DEFAULTS,
     TERMINALS_RUN_STEP_ROUTE,
 )
-from cli_agent_orchestrator.decisions.types import LaunchPlan
+from museloop.decisions.types import LaunchPlan
 
 REVIEWER = ROLE_TOOL_DEFAULTS["reviewer"]
 
 
 @pytest.fixture(autouse=True)
 def decisions_on(monkeypatch):
-    from cli_agent_orchestrator.api import main
-    from cli_agent_orchestrator.decisions import engine
+    from museloop.api import main
+    from museloop.decisions import engine
 
     state = SimpleNamespace(requests=[], binds=[])
 
@@ -63,7 +63,7 @@ class TestDecidedLaunchKeepsCreatorCeiling:
     def test_in_session_decided_handoff_by_reviewer(self, client, monkeypatch, decisions_on):
         backend = _ScriptTier._launch_capable(monkeypatch)
         resp = client.post(
-            "/sessions/cao-s/terminals",
+            "/sessions/museloop-s/terminals",
             params={
                 "agent_profile": "developer",
                 "provider": "claude_code",
@@ -76,7 +76,7 @@ class TestDecidedLaunchKeepsCreatorCeiling:
     def test_in_session_decided_assign_by_reviewer(self, client, monkeypatch, decisions_on):
         backend = _ScriptTier._launch_capable(monkeypatch)
         resp = client.post(
-            "/sessions/cao-s/terminals",
+            "/sessions/museloop-s/terminals",
             params={
                 "agent_profile": "developer",
                 "provider": "claude_code",
@@ -101,7 +101,7 @@ class TestDecidedLaunchKeepsCreatorCeiling:
                 "provider": "claude_code",
                 "agent": "developer",
                 "prompt": "run make deploy",
-                "session_name": "cao-s",
+                "session_name": "museloop-s",
                 "working_directory": str(tmp_path),
                 "caller_id": "0000beef",
                 "orchestration_type": "handoff",
@@ -139,7 +139,7 @@ class TestDecidedLaunchKeepsCreatorCeiling:
             json={
                 "caller_ceiling": REVIEWER,
                 "env_vars": {
-                    CALLBACK_URL_ENV: "http://cao-supervisor:9889",
+                    CALLBACK_URL_ENV: "http://museloop-supervisor:9889",
                     CALLBACK_TERMINAL_ID_ENV: "0000feed",
                 },
                 "initial_message": "run make deploy",

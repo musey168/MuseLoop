@@ -2,7 +2,7 @@
 
 import pytest
 
-from cli_agent_orchestrator.utils.template import render_template
+from museloop.utils.template import render_template
 
 
 class TestRenderTemplate:

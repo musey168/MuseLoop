@@ -17,10 +17,10 @@ from test._support.agui_stream_harness import LegacyFramingClient
 
 import pytest
 
-import cli_agent_orchestrator.api.main as main
-from cli_agent_orchestrator.api.main import app
+import museloop.api.main as main
+from museloop.api.main import app
 
-# These tests pin the deprecated legacy wire (?framing=cao-legacy); the conformant
+# These tests pin the deprecated legacy wire (?framing=museloop-legacy); the conformant
 # AG-UI 1.0 stream is covered by test_agui_stream_conformance.py.
 client = LegacyFramingClient(app, base_url="http://localhost")
 
@@ -44,7 +44,7 @@ class _FakeBus:
 
 @pytest.fixture(autouse=True)
 def _agui_on(monkeypatch):
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "true")
     monkeypatch.setattr(main, "is_auth_enabled", lambda: False)
 
 
@@ -74,9 +74,9 @@ def test_last_event_id_replays_missed(monkeypatch):
             calls["after_id"].append(event_id)
             return [missed] if event_id == "cursor-42" else []
 
-    monkeypatch.setattr("cli_agent_orchestrator.services.sse_bus.get_bus", lambda: _FakeBus([]))
+    monkeypatch.setattr("museloop.services.sse_bus.get_bus", lambda: _FakeBus([]))
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.event_log_service.get_event_log", lambda: _Log()
+        "museloop.services.event_log_service.get_event_log", lambda: _Log()
     )
 
     with client.stream("GET", "/agui/v1/stream", headers={"Last-Event-ID": "cursor-42"}) as resp:
@@ -105,9 +105,9 @@ def test_since_takes_precedence_over_last_event_id(monkeypatch):
             calls["after_id"] += 1
             return [_missed_event("evt-should-not-appear")]
 
-    monkeypatch.setattr("cli_agent_orchestrator.services.sse_bus.get_bus", lambda: _FakeBus([]))
+    monkeypatch.setattr("museloop.services.sse_bus.get_bus", lambda: _FakeBus([]))
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.event_log_service.get_event_log", lambda: _Log()
+        "museloop.services.event_log_service.get_event_log", lambda: _Log()
     )
 
     with client.stream(
@@ -138,9 +138,9 @@ def test_no_cursor_does_not_replay(monkeypatch):
             calls["after_id"] += 1
             return []
 
-    monkeypatch.setattr("cli_agent_orchestrator.services.sse_bus.get_bus", lambda: _FakeBus([]))
+    monkeypatch.setattr("museloop.services.sse_bus.get_bus", lambda: _FakeBus([]))
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.event_log_service.get_event_log", lambda: _Log()
+        "museloop.services.event_log_service.get_event_log", lambda: _Log()
     )
 
     with client.stream("GET", "/agui/v1/stream") as resp:

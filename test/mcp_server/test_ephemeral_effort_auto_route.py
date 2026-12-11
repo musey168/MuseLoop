@@ -42,9 +42,9 @@ from test.services.test_ephemeral_service import CALLER
 import frontmatter
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.providers import claude_code, codex
-from cli_agent_orchestrator.utils import orchestration
+from museloop.clients import database
+from museloop.providers import claude_code, codex
+from museloop.utils import orchestration
 
 AUTO = {"effort": "auto"}
 
@@ -52,8 +52,8 @@ AUTO = {"effort": "auto"}
 @pytest.fixture
 def rt(e5, monkeypatch):
     """#1068's route runtime, with each provider command built from the live profile at launch."""
-    monkeypatch.setattr(claude_code, "CAO_HOME_DIR", e5.env[2])
-    monkeypatch.setattr(codex, "CAO_HOME_DIR", e5.env[2])
+    monkeypatch.setattr(claude_code, "MUSELOOP_HOME_DIR", e5.env[2])
+    monkeypatch.setattr(codex, "MUSELOOP_HOME_DIR", e5.env[2])
     provider = e5.factory.return_value
     e5.commands, e5.profiles = [], []
 
@@ -131,8 +131,8 @@ async def test_AC1_off_asks_nothing_and_runs_the_stored_effort(rt, path):
 @pytest.mark.parametrize("path", ["assign", "default"])
 @pytest.mark.parametrize("case", [AUTO], indirect=True)
 async def test_AC6_decisions_off_sends_nothing(rt, monkeypatch, path, halted):
-    from cli_agent_orchestrator.decisions import egress
-    from cli_agent_orchestrator.decisions.settings import load_settings
+    from museloop.decisions import egress
+    from museloop.decisions.settings import load_settings
 
     rt.env[4]["decisions"] = {"points": {"effort.route": {"state": "on", "decider": "e5_test"}}}
     monkeypatch.setattr(egress, "is_halted", lambda: halted)
@@ -264,7 +264,7 @@ async def test_AC3_codex_launches_the_applied_effort_as_a_config_override(rt, mo
     name = create(rt.env, {**SPEC, "provider": "codex", "effort": "auto"})["name"]
     token = claim(rt.env, name)["claim_id"]
     response = rt.client.post(
-        "/sessions/cao-session/terminals",
+        "/sessions/museloop-session/terminals",
         params={"provider": "codex", "agent_profile": name, "caller_id": CALLER, "claim_id": token},
         json={"delegation_message": "inspect", "delegation_kind": "handoff"},
     )
@@ -582,7 +582,7 @@ async def test_a_block_broken_during_an_unrecorded_effort_decision_returns_the_n
     indirect=True,
 )
 async def test_an_effort_only_launch_runs_the_current_id_of_its_tier(rt, path, monkeypatch):
-    from cli_agent_orchestrator.api import main
+    from museloop.api import main
 
     remap = {"model_tiers": {"claude_code": {**TIERS["claude_code"], "small": "model-next"}}}
     original = main.prepare_launch
@@ -703,11 +703,11 @@ def test_a_raw_keyed_create_replays_without_deciding_or_finalizing(rt):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("case", [{**AUTO, "effort_answer": "high"}], indirect=True)
 async def test_a_claimless_launch_of_an_auto_effort_asks_nothing(rt):
-    from cli_agent_orchestrator.services import terminal_service
+    from museloop.services import terminal_service
 
     with record_decision_calls() as calls:
         terminal = await terminal_service.create_terminal(
-            "claude_code", rt.name, session_name="cao-session", caller_id=CALLER
+            "claude_code", rt.name, session_name="museloop-session", caller_id=CALLER
         )
     assert terminal.id == CHILD
     assert calls == [] and rt.decider.requests == [] and rt.store.list() == []
@@ -718,7 +718,7 @@ async def test_a_claimless_launch_of_an_auto_effort_asks_nothing(rt):
 @pytest.mark.parametrize("case", [{**AUTO, "effort_answer": "high"}], indirect=True)
 def test_a_claimless_delegation_through_the_route_asks_nothing(rt):
     response = rt.client.post(
-        "/sessions/cao-session/terminals",
+        "/sessions/museloop-session/terminals",
         params={"provider": "claude_code", "agent_profile": rt.name, "caller_id": CALLER},
         json={"delegation_message": "inspect", "delegation_kind": "handoff"},
     )
@@ -763,11 +763,11 @@ def _assert_only_stored_effort_survives(rt):
 
 
 async def _claimless(rt):
-    from cli_agent_orchestrator.services import terminal_service
+    from museloop.services import terminal_service
 
     rt.commands.clear()
     return await terminal_service.create_terminal(
-        "claude_code", rt.name, session_name="cao-session", caller_id=CALLER
+        "claude_code", rt.name, session_name="museloop-session", caller_id=CALLER
     )
 
 
@@ -777,7 +777,7 @@ async def _claimless(rt):
 async def test_a_terminal_limit_before_the_bind_leaves_only_the_stored_effort(
     rt, monkeypatch, path
 ):
-    from cli_agent_orchestrator.services import terminal_service
+    from museloop.services import terminal_service
 
     monkeypatch.setattr(terminal_service, "get_max_terminals", lambda: 0)
     result = await invoke(path, rt.name)
@@ -796,7 +796,7 @@ async def test_a_terminal_limit_before_the_bind_leaves_only_the_stored_effort(
 async def test_an_unresolvable_ceiling_before_the_bind_leaves_only_the_stored_effort(
     rt, monkeypatch, path
 ):
-    from cli_agent_orchestrator.utils import delegation
+    from museloop.utils import delegation
 
     original = delegation.ceiling_from_row
     monkeypatch.setattr(delegation, "ceiling_from_row", lambda row: None)
@@ -826,7 +826,7 @@ def test_an_owner_chosen_tool_mismatch_before_the_bind_leaves_only_the_stored_ef
     # Assertion 4, the raw HTTP claimless route (the other half of "both"; the other tests
     # above use the service call).
     response = rt.client.post(
-        "/sessions/cao-session/terminals",
+        "/sessions/museloop-session/terminals",
         params={"provider": "claude_code", "agent_profile": rt.name, "caller_id": CALLER},
     )
     assert response.status_code < 300, response.text
@@ -860,8 +860,8 @@ async def test_a_lapsed_lease_after_the_recheck_leaves_only_the_stored_effort(rt
 @pytest.mark.parametrize("sweep", [True, False])
 @pytest.mark.parametrize("case", [{**AUTO, "effort_answer": "high"}], indirect=True)
 async def test_a_crash_before_the_bind_leaves_only_the_stored_effort(rt, monkeypatch, sweep):
-    # No cleanup runs, as if the CAO process died between the recheck and the bind.
-    from cli_agent_orchestrator.services import terminal_service
+    # No cleanup runs, as if the MUSELOOP process died between the recheck and the bind.
+    from museloop.services import terminal_service
 
     service = rt.env[0]
     real_end_claim = service.end_claim
@@ -908,13 +908,13 @@ async def test_a_codex_launch_that_fails_before_the_bind_leaves_only_the_stored_
 ):
     from test.services.test_ephemeral_service import SPEC, create
 
-    from cli_agent_orchestrator.services import terminal_service
+    from museloop.services import terminal_service
 
     name = create(rt.env, {**SPEC, "provider": "codex", "effort": "auto"})["name"]
     monkeypatch.setattr(terminal_service, "get_max_terminals", lambda: 0)
     token = claim(rt.env, name)["claim_id"]
     response = rt.client.post(
-        "/sessions/cao-session/terminals",
+        "/sessions/museloop-session/terminals",
         params={"provider": "codex", "agent_profile": name, "caller_id": CALLER, "claim_id": token},
         json={"delegation_message": "inspect", "delegation_kind": "handoff"},
     )
@@ -925,7 +925,7 @@ async def test_a_codex_launch_that_fails_before_the_bind_leaves_only_the_stored_
     operator_edit(rt, {"max_effort": "medium"})
     rt.commands.clear()
     terminal = await terminal_service.create_terminal(
-        "codex", name, session_name="cao-session", caller_id=CALLER
+        "codex", name, session_name="museloop-session", caller_id=CALLER
     )
     (args,) = rt.commands
     assert args.count('model_reasoning_effort="medium"') == 1
@@ -936,7 +936,7 @@ async def test_a_codex_launch_that_fails_before_the_bind_leaves_only_the_stored_
 @pytest.mark.asyncio
 @pytest.mark.parametrize("case", [{**AUTO, "effort_answer": "high"}], indirect=True)
 async def test_a_floor_tightened_after_a_failed_launch_refuses_the_claimless_bind(rt, monkeypatch):
-    from cli_agent_orchestrator.services import terminal_service
+    from museloop.services import terminal_service
 
     monkeypatch.setattr(terminal_service, "get_max_terminals", lambda: 0)
     result = await invoke("assign", rt.name)

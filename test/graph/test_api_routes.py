@@ -17,15 +17,15 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api import main as api_main
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.graph.models import GraphView, Node
-from cli_agent_orchestrator.graph.providers import base as providers_base
-from cli_agent_orchestrator.graph.providers.base import GraphProvider
-from cli_agent_orchestrator.graph.sinks import base as sinks_base
-from cli_agent_orchestrator.graph.sinks.base import GraphSink
-from cli_agent_orchestrator.plugins import PluginRegistry
-from cli_agent_orchestrator.security import auth
+from museloop.api import main as api_main
+from museloop.api.main import app
+from museloop.graph.models import GraphView, Node
+from museloop.graph.providers import base as providers_base
+from museloop.graph.providers.base import GraphProvider
+from museloop.graph.sinks import base as sinks_base
+from museloop.graph.sinks.base import GraphSink
+from museloop.plugins import PluginRegistry
+from museloop.security import auth
 
 
 class _TestClientWithHost(TestClient):
@@ -71,7 +71,7 @@ def stub_test_sink():
 @pytest.fixture
 def auth_on(monkeypatch):
     """Enable the auth enforcement layer for scope-gating tests."""
-    monkeypatch.setenv("CAO_AUTH_JWKS_URI", "https://idp.example/jwks")
+    monkeypatch.setenv("MUSELOOP_AUTH_JWKS_URI", "https://idp.example/jwks")
 
 
 @pytest.fixture(autouse=True)
@@ -121,7 +121,7 @@ def test_get_graph_no_token_401(client, auth_on):
 
 
 def test_get_graph_read_scope_admitted(client, auth_on):
-    """A cao:read token passes the GET scope gate for a public scope (200)."""
+    """A museloop:read token passes the GET scope gate for a public scope (200)."""
     app.dependency_overrides[auth.get_current_scopes] = _override_scopes([auth.SCOPE_READ])
     resp = client.get("/graph/stub?scope=project")
     assert resp.status_code == 200
@@ -292,7 +292,7 @@ def test_post_export_no_token_401(client, stub_test_sink, auth_on):
 
 
 def test_post_export_read_only_scope_403(client, stub_test_sink, auth_on):
-    """A cao:read-only token is 403 on the write-gated export route."""
+    """A museloop:read-only token is 403 on the write-gated export route."""
     app.dependency_overrides[auth.get_current_scopes] = _override_scopes([auth.SCOPE_READ])
     resp = client.post(
         "/graph/stub/export",
@@ -301,9 +301,9 @@ def test_post_export_read_only_scope_403(client, stub_test_sink, auth_on):
     assert resp.status_code == 403
 
 
-@pytest.mark.parametrize("scope", ["cao:write", "cao:admin"])
+@pytest.mark.parametrize("scope", ["museloop:write", "museloop:admin"])
 def test_post_export_write_or_admin_scope_admitted(client, stub_test_sink, auth_on, scope):
-    """A cao:write or cao:admin token passes the scope gate (200)."""
+    """A museloop:write or museloop:admin token passes the scope gate (200)."""
     app.dependency_overrides[auth.get_current_scopes] = _override_scopes([scope])
     resp = client.post(
         "/graph/stub/export",
@@ -319,8 +319,8 @@ def test_post_export_secret_gate_422_and_sink_not_called(client, monkeypatch):
     422 fires before any write and the response body does not echo the
     matched substring.
     """
-    from cli_agent_orchestrator.graph.providers import base as providers_base
-    from cli_agent_orchestrator.graph.providers.base import GraphProvider
+    from museloop.graph.providers import base as providers_base
+    from museloop.graph.providers.base import GraphProvider
 
     secret_value = "AKIA" + "A" * 16  # matches secret_gate's aws_access_key pattern
 
@@ -430,7 +430,7 @@ def test_post_export_oserror_maps_to_400(client, monkeypatch, tmp_path):
     """
     # Point the export root at a tmp dir, then make dest an existing directory
     # UNDER the root so confinement passes and the OSError fires at write time.
-    monkeypatch.setenv("CAO_GRAPH_EXPORT_ROOT", str(tmp_path))
+    monkeypatch.setenv("MUSELOOP_GRAPH_EXPORT_ROOT", str(tmp_path))
     existing_dir = tmp_path / "already-a-dir"
     existing_dir.mkdir()
 
@@ -454,8 +454,8 @@ def test_post_export_oserror_maps_to_400(client, monkeypatch, tmp_path):
 @pytest.fixture
 def value_error_provider():
     """Register a provider whose project(**filters) always raises ValueError."""
-    from cli_agent_orchestrator.graph.providers import base as providers_base
-    from cli_agent_orchestrator.graph.providers.base import GraphProvider
+    from museloop.graph.providers import base as providers_base
+    from museloop.graph.providers.base import GraphProvider
 
     @providers_base.register_provider("boom-provider")
     class _BoomProvider(GraphProvider):
@@ -519,7 +519,7 @@ def test_routes_have_no_name_branching():
     allowed are try/except on resolution outcome — assert no `== "<name>"`
     style comparison appears in either handler source.
     """
-    from cli_agent_orchestrator.api import main as api_main
+    from museloop.api import main as api_main
 
     for fn in (api_main.get_graph_endpoint, api_main.export_graph_endpoint):
         src = inspect.getsource(fn)

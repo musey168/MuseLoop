@@ -32,9 +32,9 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Dict, Iterator, List, Set, Tuple, Union
 
-import cli_agent_orchestrator
+import museloop
 
-_PACKAGE_ROOT = Path(cli_agent_orchestrator.__file__).parent
+_PACKAGE_ROOT = Path(museloop.__file__).parent
 _REPO_ROOT = _PACKAGE_ROOT.parents[1]
 _TEST_ROOT = _REPO_ROOT / "test"
 

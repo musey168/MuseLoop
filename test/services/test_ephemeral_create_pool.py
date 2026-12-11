@@ -9,9 +9,9 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import QueuePool
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.services import ephemeral_service, settings_service
-from cli_agent_orchestrator.utils import agent_profiles
+from museloop.clients import database
+from museloop.services import ephemeral_service, settings_service
+from museloop.utils import agent_profiles
 
 CALLER = "abcd1234"
 
@@ -41,7 +41,7 @@ def pooled_create(tmp_path, monkeypatch):
                     tmux_window="window",
                     provider="claude_code",
                     agent_profile="reviewer",
-                    allowed_tools=json.dumps(["fs_read", "@cao-mcp-server"]),
+                    allowed_tools=json.dumps(["fs_read", "@museloop-mcp-server"]),
                 )
             )
             db.commit()

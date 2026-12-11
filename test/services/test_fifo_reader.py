@@ -16,8 +16,8 @@ from unittest.mock import patch
 import pyte
 import pytest
 
-from cli_agent_orchestrator.services import fifo_reader as fr
-from cli_agent_orchestrator.services.fifo_reader import FifoManager, _open_fifo
+from museloop.services import fifo_reader as fr
+from museloop.services.fifo_reader import FifoManager, _open_fifo
 
 
 def _open_writer(fifo_path, timeout: float = 5.0) -> int:
@@ -63,7 +63,7 @@ class TestStopReader:
         terminals after a server restart, when ``_readers`` is empty. The old
         early-return skipped the unlink, leaking ``*.fifo`` files unbounded.
         """
-        monkeypatch.setattr("cli_agent_orchestrator.services.fifo_reader.FIFO_DIR", tmp_path)
+        monkeypatch.setattr("museloop.services.fifo_reader.FIFO_DIR", tmp_path)
         manager = FifoManager()
 
         fifo_path = tmp_path / "term-stale.fifo"
@@ -78,7 +78,7 @@ class TestStopReader:
     def test_is_noop_when_nothing_to_clean(self, tmp_path, monkeypatch):
         """stop_reader is safe when there is neither a tracked reader nor a
         FIFO file on disk."""
-        monkeypatch.setattr("cli_agent_orchestrator.services.fifo_reader.FIFO_DIR", tmp_path)
+        monkeypatch.setattr("museloop.services.fifo_reader.FIFO_DIR", tmp_path)
         manager = FifoManager()
 
         # Must not raise even though there is nothing to stop or unlink.
@@ -236,7 +236,7 @@ class TestReaderThreadLifecycle:
     accumulated across create/delete cycles until the server wedged."""
 
     def _manager(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("cli_agent_orchestrator.services.fifo_reader.FIFO_DIR", tmp_path)
+        monkeypatch.setattr("museloop.services.fifo_reader.FIFO_DIR", tmp_path)
         return FifoManager()
 
     def _thread(self, manager, terminal_id):
@@ -397,7 +397,7 @@ class TestReaderLoopCoalescing:
         each spinner frame was a separate publish, dropping worker completion
         events on the floor.
         """
-        monkeypatch.setattr("cli_agent_orchestrator.services.fifo_reader.FIFO_DIR", tmp_path)
+        monkeypatch.setattr("museloop.services.fifo_reader.FIFO_DIR", tmp_path)
 
         fifo_path = tmp_path / "term-coalesce.fifo"
         os.mkfifo(fifo_path)
@@ -413,7 +413,7 @@ class TestReaderLoopCoalescing:
         manager = FifoManager()
         stop_flag = threading.Event()
         with patch(
-            "cli_agent_orchestrator.services.fifo_reader.bus.publish",
+            "museloop.services.fifo_reader.bus.publish",
             side_effect=fake_publish,
         ):
             reader = threading.Thread(
@@ -458,7 +458,7 @@ class TestReaderLoopCoalescing:
         LLM response would strand bytes in the pending buffer, leaving the
         status monitor with a stale view.
         """
-        monkeypatch.setattr("cli_agent_orchestrator.services.fifo_reader.FIFO_DIR", tmp_path)
+        monkeypatch.setattr("museloop.services.fifo_reader.FIFO_DIR", tmp_path)
 
         fifo_path = tmp_path / "term-flush.fifo"
         os.mkfifo(fifo_path)
@@ -474,7 +474,7 @@ class TestReaderLoopCoalescing:
         manager = FifoManager()
         stop_flag = threading.Event()
         with patch(
-            "cli_agent_orchestrator.services.fifo_reader.bus.publish",
+            "museloop.services.fifo_reader.bus.publish",
             side_effect=fake_publish,
         ):
             reader = threading.Thread(
@@ -562,7 +562,7 @@ class TestPipeLivenessWatchdog:
     """
 
     def _manager(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("cli_agent_orchestrator.services.fifo_reader.FIFO_DIR", tmp_path)
+        monkeypatch.setattr("museloop.services.fifo_reader.FIFO_DIR", tmp_path)
         return FifoManager()
 
     def _enroll(
@@ -686,7 +686,7 @@ class TestPipeLivenessWatchdog:
         with a bare "\\n" (clients/tmux.py's get_history), which pyte treats as
         linefeed-without-carriage-return (LNM off by default) — replaying that
         verbatim staircases the composited screen, so status detection for
-        CAO_PYTE_STATUS providers (claude_code, #388's own repro target) can
+        MUSELOOP_PYTE_STATUS providers (claude_code, #388's own repro target) can
         stay broken after the very re-arm meant to fix it. The replay must
         convert each bare "\\n" to "\\r\\n" so pyte renders it as a real newline."""
         monkeypatch.setattr(fr, "PIPE_LIVENESS_STALL_CHECKS", 1)
@@ -999,7 +999,7 @@ class TestColdStartStallDetection:
     """
 
     def _manager(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("cli_agent_orchestrator.services.fifo_reader.FIFO_DIR", tmp_path)
+        monkeypatch.setattr("museloop.services.fifo_reader.FIFO_DIR", tmp_path)
         return FifoManager()
 
     def _enroll_cold(self, manager, terminal_id, pane_holder, rearm_calls, registered_at):
@@ -1252,7 +1252,7 @@ class TestConcurrencyRaces:
         during that window — a mechanical proof the two sections share a
         critical section, not just a probabilistic absence of the bug.
         """
-        monkeypatch.setattr("cli_agent_orchestrator.services.fifo_reader.FIFO_DIR", tmp_path)
+        monkeypatch.setattr("museloop.services.fifo_reader.FIFO_DIR", tmp_path)
         fifo_path = tmp_path / "term-race.fifo"
         os.mkfifo(fifo_path)
 
@@ -1273,9 +1273,9 @@ class TestConcurrencyRaces:
             return real_monotonic()
 
         with (
-            patch("cli_agent_orchestrator.services.fifo_reader.bus.publish"),
+            patch("museloop.services.fifo_reader.bus.publish"),
             patch(
-                "cli_agent_orchestrator.services.fifo_reader.time.monotonic",
+                "museloop.services.fifo_reader.time.monotonic",
                 side_effect=blocking_monotonic,
             ),
         ):
@@ -1340,7 +1340,7 @@ class TestConcurrencyRaces:
         import sys
 
         monkeypatch.setattr(fr, "PIPE_LIVENESS_CHECK_INTERVAL_S", 0.005)
-        monkeypatch.setattr("cli_agent_orchestrator.services.fifo_reader.FIFO_DIR", tmp_path)
+        monkeypatch.setattr("museloop.services.fifo_reader.FIFO_DIR", tmp_path)
         manager = FifoManager()
         # Keep _check_pipe_liveness cheap and side-effect-free: this test is
         # about the snapshot line racing churn, not probe/rearm behavior
@@ -1395,7 +1395,7 @@ class TestFifoPathHardening:
     """The per-terminal FIFO path is predictable; only a real FIFO may live there."""
 
     def _manager(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("cli_agent_orchestrator.services.fifo_reader.FIFO_DIR", tmp_path)
+        monkeypatch.setattr("museloop.services.fifo_reader.FIFO_DIR", tmp_path)
         return FifoManager()
 
     def test_symlink_at_fifo_path_is_refused_and_target_untouched(self, tmp_path, monkeypatch):

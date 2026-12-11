@@ -8,8 +8,8 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients import database as db_mod
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel
+from museloop.clients import database as db_mod
+from museloop.clients.database import Base, MemoryMetadataModel
 
 
 @pytest.fixture
@@ -17,11 +17,11 @@ def fresh_db(tmp_path, monkeypatch):
     """A fresh sqlite file wired as both DATABASE_FILE (for the migrator's raw
     sqlite3 connect) and SessionLocal/engine (for ORM inserts)."""
     db_path = tmp_path / "test.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=False)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=False)
     # database.py imports DATABASE_FILE lazily inside migrators via
-    # `from cli_agent_orchestrator.constants import DATABASE_FILE`, so patch the
+    # `from museloop.constants import DATABASE_FILE`, so patch the
     # constants module attribute.
-    import cli_agent_orchestrator.constants as consts
+    import museloop.constants as consts
 
     monkeypatch.setattr(consts, "DATABASE_FILE", db_path, raising=False)
     engine = create_engine(f"sqlite:///{db_path}", connect_args={"check_same_thread": False})

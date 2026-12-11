@@ -22,7 +22,7 @@ def test_request_models_keep_a_nonempty_openapi_description():
     (which broke on any copy-edit to these docstrings) with the property
     that actually matters here: the description is still there.
     """
-    from cli_agent_orchestrator.api import main as api
+    from museloop.api import main as api
 
     schemas = api.app.openapi()["components"]["schemas"]
     for name in ("CreateTerminalBody", "CreateSessionBody", "RunStepRequest"):
@@ -41,7 +41,7 @@ def test_failed_unlaunched_bind_keeps_successful_response(handler_path, monkeypa
 
 @pytest.mark.asyncio
 async def test_failed_service_bind_keeps_launched_terminal(terminal_path, monkeypatch, caplog):
-    from cli_agent_orchestrator.decisions import engine as module
+    from museloop.decisions import engine as module
 
     service, engine, req, provider, backend, providers, store, events = terminal_path
     plan = await engine.prepare_launch(req)
@@ -82,7 +82,7 @@ async def test_failed_response_header_read_keeps_assignment(tmp_path, monkeypatc
     def intercepted(url, **kwargs):
         return Response(post(url, **kwargs))
 
-    from cli_agent_orchestrator.utils import orchestration
+    from museloop.utils import orchestration
 
     monkeypatch.setattr(orchestration.requests, "post", intercepted)
     observation = await adapter.delegate(message="task")
@@ -102,7 +102,7 @@ def test_new_session_handoff_without_delivery_is_routed(handler_path):
     assert response.status_code == 201, response.text
     assert calls[0]["initial_message"] is None and calls[0]["launch_plan"].model == "model-x"
     assert store.list()[0]["kind"] == decider.requests[0].facts.kind == "handoff"
-    assert response.headers["X-CAO-Decision"] == "ran on model-x (auto: small 0.91)"
+    assert response.headers["X-MUSELOOP-Decision"] == "ran on model-x (auto: small 0.91)"
 
 
 @pytest.mark.asyncio
@@ -120,12 +120,12 @@ def test_new_session_handoff_without_delivery_is_routed(handler_path):
 async def test_rejected_record_reason_belongs_to_exported_set(setup_engine, reason):
     from dataclasses import replace
 
-    from cli_agent_orchestrator.decisions.policy import (
+    from museloop.decisions.policy import (
         POLICY_REJECTION_REASONS,
         DecisionInputError,
         PolicyBounds,
     )
-    from cli_agent_orchestrator.decisions.targets import TargetKind
+    from museloop.decisions.targets import TargetKind
 
     engine, req, decider, store, events, settings = setup_engine
     request = replace(req, field_states={"model.route": "auto"})
@@ -164,8 +164,8 @@ def test_policy_rejection_set_matches_all_error_subclasses():
     import importlib
     import pkgutil
 
-    import cli_agent_orchestrator.decisions as package
-    from cli_agent_orchestrator.decisions.policy import (
+    import museloop.decisions as package
+    from museloop.decisions.policy import (
         POLICY_REJECTION_REASONS,
         DecisionInputError,
         UnmappedTierError,
@@ -221,7 +221,7 @@ def test_policy_rejection_set_matches_all_error_subclasses():
 async def test_missing_allowed_provider_is_rejected_before_decider(setup_engine):
     from dataclasses import replace
 
-    from cli_agent_orchestrator.decisions.policy import PolicyBounds, PolicyConfigError
+    from museloop.decisions.policy import PolicyBounds, PolicyConfigError
 
     engine, req, decider, store, events, settings = setup_engine
     engine.settings_loader = lambda: replace(
@@ -248,7 +248,7 @@ async def test_missing_allowed_provider_is_rejected_before_decider(setup_engine)
 
 @pytest.mark.parametrize("provider_order", [("codex", "claude_code"), ("claude_code", "codex")])
 def test_missing_allowed_providers_are_reported_in_sorted_order(provider_order):
-    from cli_agent_orchestrator.decisions.policy import PolicyBounds, PolicyConfigError
+    from museloop.decisions.policy import PolicyBounds, PolicyConfigError
 
     class OrderedProviders(frozenset):
         """Keep the supplied iteration order instead of hash-dependent order."""
@@ -331,7 +331,7 @@ async def test_insecure_key_still_launches_without_records(setup_engine, tmp_pat
     import os
     from unittest.mock import Mock
 
-    from cli_agent_orchestrator.decisions.hashing import KeyCache
+    from museloop.decisions.hashing import KeyCache
 
     engine, req, decider, store, events, settings = setup_engine
     path = tmp_path / "loose.key"

@@ -22,7 +22,7 @@ import json
 
 import pytest
 
-from cli_agent_orchestrator.services import (
+from museloop.services import (
     approval_gate,
     approval_store,
     execution_manifest,
@@ -36,10 +36,10 @@ PLAN_ID = "plan-v1:integration"
 @pytest.fixture(autouse=True)
 def enforcement_on(tmp_path, monkeypatch):
     """A temp database, and approval enforcement switched on through the REAL setting."""
-    from cli_agent_orchestrator import constants
-    from cli_agent_orchestrator.clients import database as database_client
+    from museloop import constants
+    from museloop.clients import database as database_client
 
-    path = tmp_path / "cao.db"
+    path = tmp_path / "museloop.db"
     monkeypatch.setattr(constants, "DATABASE_FILE", path)
     monkeypatch.setattr(database_client, "DATABASE_FILE", path, raising=False)
     monkeypatch.setattr(workflow_journal, "DATABASE_FILE", path, raising=False)
@@ -49,7 +49,7 @@ def enforcement_on(tmp_path, monkeypatch):
     settings_file = tmp_path / "settings.json"
     settings_file.write_text(json.dumps({"workflow": {"require_approval": True}}))
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", settings_file)
-    monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
     return path
 
 
@@ -109,7 +109,7 @@ def test_malformed_settings_do_not_admit_an_unapproved_plan(contents, tmp_path, 
     settings_file = tmp_path / "malformed-settings.json"
     settings_file.write_text(contents)
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", settings_file)
-    monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
 
     with pytest.raises(approval_gate.PlanApprovalRequiredError):
         approval_gate.ensure_plan_approved(tier="script", manifest_json=_manifest())
@@ -130,7 +130,7 @@ async def test_a_refused_resume_does_not_bump_the_generation():
     possibly-healthy run on behalf of a resume that was itself rejected. This test is the only thing
     that would notice the gate being moved after the bump by a later refactor.
     """
-    from cli_agent_orchestrator.services import script_runner
+    from museloop.services import script_runner
 
     _insert_failed_script_run("run-refused-resume")
     before = workflow_journal.get_run("run-refused-resume").generation
@@ -149,7 +149,7 @@ async def test_a_refused_resume_does_not_bump_the_generation():
 @pytest.mark.asyncio
 async def test_an_approved_resume_is_admitted_past_the_gate():
     """The converse, so the test above cannot pass by the gate refusing everything."""
-    from cli_agent_orchestrator.services import script_runner
+    from museloop.services import script_runner
 
     _insert_failed_script_run("run-approved-resume")
     approval_store.grant(PLAN_ID, "test-account")
@@ -179,7 +179,7 @@ def test_the_resume_endpoint_answers_403_and_not_400_or_409():
     """
     from fastapi.testclient import TestClient
 
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     _insert_failed_script_run("run-403")
     client = TestClient(app, base_url="http://localhost")
@@ -198,16 +198,16 @@ def test_the_resume_endpoint_answers_403_and_not_400_or_409():
     # because a refused START writes no run row and the structured reader has nothing to query there.
     detail = response.json()["detail"]
     assert detail["kind"] == "approval_required"
-    assert detail["plan_id"] == PLAN_ID, "byte-identical: the next act is `cao workflow approve`"
+    assert detail["plan_id"] == PLAN_ID, "byte-identical: the next act is `museloop workflow approve`"
     assert set(detail) == {"kind", "plan_id", "message"}
     assert "\n" not in detail["message"]
     first_sentence = detail["message"].split(". ", 1)[0]
     assert "needs human approval" in first_sentence
-    assert f"an operator approves it with `cao workflow approve {PLAN_ID}`" in first_sentence
+    assert f"an operator approves it with `museloop workflow approve {PLAN_ID}`" in first_sentence
 
 
 def test_the_resume_endpoint_answers_503_when_the_manifest_carries_no_identity():
-    """Issue #583 Bolt 3: a CAO-side freeze failure is not the caller's fault.
+    """Issue #583 Bolt 3: a MUSELOOP-side freeze failure is not the caller's fault.
 
     Driven over HTTP rather than by asserting on the raise, because the status code is the whole
     deliverable here — the exception was already distinguishable in Python before this unit, and what
@@ -216,7 +216,7 @@ def test_the_resume_endpoint_answers_503_when_the_manifest_carries_no_identity()
     """
     from fastapi.testclient import TestClient
 
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     workflow_journal.insert_run(
         "run-503",
@@ -256,7 +256,7 @@ def test_the_two_causes_do_not_share_a_status_on_the_resume_arm():
     """
     from fastapi.testclient import TestClient
 
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     _insert_failed_script_run("run-pair-403")
     workflow_journal.insert_run(
@@ -289,7 +289,7 @@ def test_the_resume_endpoint_answers_503_when_the_approval_store_is_unreadable(m
 
     from fastapi.testclient import TestClient
 
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     _insert_failed_script_run("run-503")  # inserted while the store is healthy
     before = workflow_journal.get_run("run-503")
@@ -332,8 +332,8 @@ def test_both_start_arms_reach_the_same_verdict_on_the_same_inputs():
     import ast
     import inspect
 
-    from cli_agent_orchestrator.api import main as api_main
-    from cli_agent_orchestrator.services import script_runner
+    from museloop.api import main as api_main
+    from museloop.services import script_runner
 
     async_arm = inspect.getsource(api_main)
     blocking_arm = inspect.getsource(script_runner)
@@ -374,9 +374,9 @@ def test_store_fault_refuses_start_before_writing_a_run(endpoint, monkeypatch):
 
     from fastapi.testclient import TestClient
 
-    from cli_agent_orchestrator.api.main import app
-    from cli_agent_orchestrator.models.workflow import ScriptSpec
-    from cli_agent_orchestrator.services import manifest_freeze, workflow_spec_service
+    from museloop.api.main import app
+    from museloop.models.workflow import ScriptSpec
+    from museloop.services import manifest_freeze, workflow_spec_service
 
     spec = ScriptSpec(
         name="store-fault",

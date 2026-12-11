@@ -10,9 +10,9 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients import database as db_mod
-from cli_agent_orchestrator.clients.database import Base
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.clients import database as db_mod
+from museloop.clients.database import Base
+from museloop.utils.sqlite_connection import closing_transaction
 
 CANARY = "synthetic-canary-9f3c1e"
 T0 = datetime(2026, 10, 1, 12, 0, 0, tzinfo=timezone.utc)
@@ -142,7 +142,7 @@ def test_init_db_creates_tables_on_an_existing_database(tmp_path, monkeypatch):
             "INSERT INTO terminals (id, tmux_session, tmux_window, provider) "
             "VALUES ('pre00001', 's', 'w', 'kiro_cli')"
         )
-    import cli_agent_orchestrator.constants as consts
+    import museloop.constants as consts
 
     monkeypatch.setattr(consts, "DATABASE_FILE", db_path, raising=False)
     monkeypatch.setattr(db_mod, "engine", engine)
@@ -163,7 +163,7 @@ def test_init_db_creates_tables_on_an_existing_database(tmp_path, monkeypatch):
 def test_create_and_get_launch_record(fresh_db):
     _launch(
         "t1",
-        session_name="cao-session",
+        session_name="museloop-session",
         provider="claude_code",
         launched_model="claude-sonnet",
         model_honored=True,
@@ -174,7 +174,7 @@ def test_create_and_get_launch_record(fresh_db):
     record = db_mod.get_launch_record("t1")
     assert isinstance(record["id"], int)
     assert record["terminal_id"] == "t1"
-    assert record["session_name"] == "cao-session"
+    assert record["session_name"] == "museloop-session"
     assert record["provider"] == "claude_code"
     assert record["target_name"] == "developer"
     assert record["target_kind"] == "installed"
@@ -246,7 +246,7 @@ def test_create_launch_record_returns_the_new_row_id(fresh_db):
 def test_finalize_if_terminal_gone_stamps_only_an_open_record_without_a_row(fresh_db, clock):
     """The create's re-read: a live row keeps its record open, a gone row's
     open record is stamped, and an already-closed record keeps its reason."""
-    from cli_agent_orchestrator.clients.database import TerminalModel
+    from museloop.clients.database import TerminalModel
 
     with db_mod.SessionLocal() as db:
         db.add(TerminalModel(id="live0001", tmux_session="s", tmux_window="w", provider="codex"))
@@ -331,7 +331,7 @@ def test_teardown_functions_require_an_end_reason(fresh_db, fn, args):
 def test_delete_terminals_by_ids_finalizes(fresh_db):
     """The only teardown path for flow recycling and the session-teardown
     sweep: if it stopped finalizing, those records would stay open forever."""
-    from cli_agent_orchestrator.clients.database import TerminalModel
+    from museloop.clients.database import TerminalModel
 
     with db_mod.SessionLocal() as db:
         for tid in ("ids00001", "ids00002"):
@@ -349,7 +349,7 @@ def test_delete_terminals_by_ids_finalizes(fresh_db):
 def test_delete_terminals_by_session_finalizes_the_ids_it_collected(fresh_db):
     """A defensive path with no caller in src/ today: it still stamps each
     deleted row's launch, and only that session's."""
-    from cli_agent_orchestrator.clients.database import TerminalModel
+    from museloop.clients.database import TerminalModel
 
     with db_mod.SessionLocal() as db:
         for tid, session in (("ses00001", "s-a"), ("ses00002", "s-a"), ("ses00003", "s-b")):
@@ -369,7 +369,7 @@ def test_delete_terminals_by_ids_finalizes_only_the_rows_it_deleted(fresh_db):
     """An id whose row another teardown already removed is not finalized
     again: with the newest-open-row rule, a second stamp would close an older
     launch left open under the same id."""
-    from cli_agent_orchestrator.clients.database import TerminalModel
+    from museloop.clients.database import TerminalModel
 
     with db_mod.SessionLocal() as db:
         db.add(TerminalModel(id="ids00003", tmux_session="s", tmux_window="w", provider="kiro_cli"))

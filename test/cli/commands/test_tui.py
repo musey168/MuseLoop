@@ -1,4 +1,4 @@
-"""Tests for `cao tui` — the bundled Rust TUI launcher (issue #321).
+"""Tests for `museloop tui` — the bundled Rust TUI launcher (issue #321).
 
 PLACEMENT IS DELIBERATE. These live under ``test/cli/commands/`` and carry NO
 ``@pytest.mark.e2e`` marker. Every pytest invocation across all 8 CI workflows applies
@@ -9,7 +9,7 @@ because it reads as coverage.
 
 Three properties are asserted:
 
-1. the command is registered and ``cao tui --help`` works (it did not exist before);
+1. the command is registered and ``museloop tui --help`` works (it did not exist before);
 2. a missing binary produces the STATED error — cause and remedy — not a traceback;
 3. the child is invoked with an argv VECTOR and no shell, which is the mechanism T-10
    actually requires. Asserting only "it launched" would pass with ``shell=True``.
@@ -21,28 +21,28 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands import tui as tui_module
-from cli_agent_orchestrator.cli.commands.tui import tui
-from cli_agent_orchestrator.cli.main import cli
+from museloop.cli.commands import tui as tui_module
+from museloop.cli.commands.tui import tui
+from museloop.cli.main import cli
 
 
 class TestTuiCommandRegistered:
     """Test 1 — the command exists and its help renders."""
 
     def test_tui_is_registered_on_the_cli_group(self):
-        """`cao tui` must be reachable from the top-level group, not just importable."""
+        """`museloop tui` must be reachable from the top-level group, not just importable."""
         assert "tui" in cli.list_commands(None)
         assert cli.get_command(None, "tui") is tui
 
     def test_tui_help_exits_zero(self):
-        """`cao tui --help` works. This command did not exist before issue #321."""
+        """`museloop tui --help` works. This command did not exist before issue #321."""
         result = CliRunner().invoke(cli, ["tui", "--help"])
 
         assert result.exit_code == 0, result.output
         assert "terminal ui" in result.output.lower()
 
     def test_tui_appears_in_top_level_help(self):
-        """The command is discoverable from `cao --help`, not hidden."""
+        """The command is discoverable from `museloop --help`, not hidden."""
         result = CliRunner().invoke(cli, ["--help"])
 
         assert result.exit_code == 0, result.output
@@ -75,7 +75,7 @@ class TestMissingBinaryError:
         not the wheel. Pointing someone at a file they do not have is a dead end, so the
         message must name the toolchain-and-reinstall route too.
         """
-        message = tui_module._missing_binary_message(Path("/somewhere/cao-tui"))
+        message = tui_module._missing_binary_message(Path("/somewhere/museloop-tui"))
 
         assert "rustup.rs" in message, "the operator needs the toolchain link"
         assert "reinstall" in message.lower(), (
@@ -204,7 +204,7 @@ class TestBinaryLookupUsesImportlibResources:
     def test_locate_binary_resolves_under_the_installed_package(self):
         from importlib.resources import files as pkg_files
 
-        expected = Path(str(pkg_files("cli_agent_orchestrator") / tui_module._binary_filename()))
+        expected = Path(str(pkg_files("museloop") / tui_module._binary_filename()))
         found = tui_module._locate_binary()
 
         # In a source checkout with no built binary this is None; when it IS present it
@@ -214,7 +214,7 @@ class TestBinaryLookupUsesImportlibResources:
     def test_binary_filename_is_platform_correct(self):
         name = tui_module._binary_filename()
 
-        assert name == ("cao-tui.exe" if os.name == "nt" else "cao-tui")
+        assert name == ("museloop-tui.exe" if os.name == "nt" else "museloop-tui")
 
 
 class TestWheelPackagingDeclaration:
@@ -239,14 +239,14 @@ class TestWheelPackagingDeclaration:
 
     def test_tui_binary_glob_is_declared(self):
         """Without this glob hatchling silently excludes the binary from the wheel."""
-        assert "src/cli_agent_orchestrator/cao-tui*" in self._artifacts()
+        assert "src/museloop/museloop-tui*" in self._artifacts()
 
     def test_glob_matches_the_filename_the_command_looks_for(self):
         """The glob and the runtime lookup must agree, or the wheel ships an unreachable file."""
         import fnmatch
 
-        glob = "src/cli_agent_orchestrator/cao-tui*"
-        staged = f"src/cli_agent_orchestrator/{tui_module._binary_filename()}"
+        glob = "src/museloop/museloop-tui*"
+        staged = f"src/museloop/{tui_module._binary_filename()}"
 
         assert fnmatch.fnmatch(staged, glob), (
             f"artifacts glob {glob!r} does not match {staged!r}, the path "

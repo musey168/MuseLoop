@@ -2,8 +2,8 @@
 # ABOUTME: Skips when the gitleaks binary is absent (e.g. the pip-only CI test job).
 """Lock in the behaviour of the hand-written gitleaks rules (issue #457).
 
-The two custom rules in ``.gitleaks.toml`` (AWS secret access keys; GitHub
-fine-grained PATs) and the AWS-example allowlist were tuned by hand against
+The two custom rules in ``.gitleaks.toml`` (museloop secret access keys; GitHub
+fine-grained PATs) and the museloop-example allowlist were tuned by hand against
 gitleaks 8.30.1 during review — closing real gaps in the default ruleset while
 avoiding false positives on placeholders, hashes, and the repo's live-TUI
 fixtures. These tests pin that boundary so a later config edit can't silently
@@ -93,7 +93,7 @@ def test_aws_secret_access_key_caught():
 
 
 def test_aws_secret_caught_with_base64_chars():
-    # Real AWS secrets use the full base64 alphabet (A-Z, a-z, 0-9, +, /).
+    # Real museloop secrets use the full base64 alphabet (A-Z, a-z, 0-9, +, /).
     # Ensure +/ in the 40-char body don't break detection.
     body = _rand(30) + "+/+" + _rand(7)  # 40 chars total with +/
     assert _caught(f'aws_secret_access_key = "{body}"')
@@ -106,11 +106,11 @@ def test_aws_secret_caught_when_terminated_by_punctuation_or_eof():
     for term in (";", ",", ")", "&", ""):  # "" = key sits at EOF
         content = f"aws_secret_access_key={secret}{term}"
         label = repr(term) if term else "EOF"
-        assert _caught(content), f"missed AWS secret terminated by {label}"
+        assert _caught(content), f"missed museloop secret terminated by {label}"
 
 
 def test_aws_secret_rule_requires_exactly_40_chars():
-    # The custom aws-secret rule is length-anchored to 40 (real AWS secret
+    # The custom aws-secret rule is length-anchored to 40 (real museloop secret
     # length). Verify the RULE's boundary in isolation so a config edit that
     # loosens {40} is caught. (Note: the full repo config also runs gitleaks'
     # default generic-api-key rule, which independently flags long high-entropy
@@ -150,7 +150,7 @@ def test_placeholders_not_flagged():
     assert not _caught(
         'API_KEY = "your-api-key-here"\n'
         'password = "changeme"\n'
-        'token = os.environ["CAO_TOKEN"]\n'
+        'token = os.environ["MUSELOOP_TOKEN"]\n'
     )
 
 
@@ -179,9 +179,9 @@ def test_aws_example_key_allowlisted():
 
 
 def test_allowlist_does_not_exempt_other_secrets():
-    # The AWS-example allowlist must be scoped to that exact string only — it
+    # The museloop-example allowlist must be scoped to that exact string only — it
     # must not blanket-exempt other credentials appearing on the same line or
-    # file. A real AWS secret alongside the example key is still caught.
+    # file. A real museloop secret alongside the example key is still caught.
     secret = _rand(40)
     assert _caught(
         'aws_key = "AKIAIOSFODNN7EXAMPLE"  # allowlisted example\n'

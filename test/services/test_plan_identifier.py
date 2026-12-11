@@ -13,8 +13,8 @@ The properties here are the unit's contract. Two of them are load-bearing beyond
 import dataclasses
 from pathlib import Path
 
-from cli_agent_orchestrator.services import plan_identifier as pi
-from cli_agent_orchestrator.services.plan_identifier import PlanFields, compute, scheme_of
+from museloop.services import plan_identifier as pi
+from museloop.services.plan_identifier import PlanFields, compute, scheme_of
 
 
 def _fields(**overrides) -> PlanFields:
@@ -210,4 +210,4 @@ def test_the_module_imports_only_the_four_permitted_names():
         "from typing import Any, Literal, Optional",
     ]
     # No import from elsewhere in this codebase: the module must stay a leaf.
-    assert "cli_agent_orchestrator" not in "".join(imports)
+    assert "museloop" not in "".join(imports)

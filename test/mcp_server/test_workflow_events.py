@@ -22,7 +22,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 
-from cli_agent_orchestrator.mcp_server.server import workflow_events
+from museloop.mcp_server.server import workflow_events
 
 pytestmark = pytest.mark.integration
 
@@ -72,7 +72,7 @@ class TestWorkflowEventsSuccess:
             _event_frame(2, "run.completed", None, "completed"),
         )
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get", return_value=stream
+            "museloop.mcp_server.server.requests.get", return_value=stream
         ) as get:
             out = asyncio.run(workflow_events("run1"))
         assert out["ok"] is True
@@ -94,7 +94,7 @@ class TestWorkflowEventsSuccess:
             _gap_frame(after_seq=19, before_seq=23, missing_count=3),
             _event_frame(23, "run.completed", None, "completed"),
         )
-        with patch("cli_agent_orchestrator.mcp_server.server.requests.get", return_value=stream):
+        with patch("museloop.mcp_server.server.requests.get", return_value=stream):
             out = asyncio.run(workflow_events("run1"))
         assert out["ok"] is True
         assert out["gaps"] == [
@@ -111,7 +111,7 @@ class TestWorkflowEventsSuccess:
             _event_frame(19, "step.completed", "s1", "completed"),
             _event_frame(23, "run.completed", None, "completed"),
         )
-        with patch("cli_agent_orchestrator.mcp_server.server.requests.get", return_value=stream):
+        with patch("museloop.mcp_server.server.requests.get", return_value=stream):
             out = asyncio.run(workflow_events("run1"))
         assert out["ok"] is True
         assert out["gaps"] == []
@@ -125,7 +125,7 @@ class TestWorkflowEventsSuccess:
             _event_frame(3, "step.completed", "s3", "completed"),
             _event_frame(4, "run.completed", None, "completed"),
         )
-        with patch("cli_agent_orchestrator.mcp_server.server.requests.get", return_value=stream):
+        with patch("museloop.mcp_server.server.requests.get", return_value=stream):
             out = asyncio.run(workflow_events("run1", max_events=2))
         assert out["ok"] is True
         assert len(out["events"]) == 2
@@ -138,7 +138,7 @@ class TestWorkflowEventsSuccess:
             _event_frame(1, "step.completed", "s1", "completed"),
             _event_frame(2, "run.failed", None, "failed"),
         )
-        with patch("cli_agent_orchestrator.mcp_server.server.requests.get", return_value=stream):
+        with patch("museloop.mcp_server.server.requests.get", return_value=stream):
             out = asyncio.run(workflow_events("run1", max_events=100))
         assert out["ok"] is True
         assert out["state"] == "failed"
@@ -149,7 +149,7 @@ class TestWorkflowEventsSuccess:
         resume."""
         stream = _stream_resp(_event_frame(6, "run.completed", None, "completed"))
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get", return_value=stream
+            "museloop.mcp_server.server.requests.get", return_value=stream
         ) as get:
             out = asyncio.run(workflow_events("run1", after_seq=5))
         assert out["ok"] is True
@@ -159,7 +159,7 @@ class TestWorkflowEventsSuccess:
         """With no ``after_seq`` the params carry no cursor (read from the start)."""
         stream = _stream_resp(_event_frame(1, "run.completed", None, "completed"))
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get", return_value=stream
+            "museloop.mcp_server.server.requests.get", return_value=stream
         ) as get:
             asyncio.run(workflow_events("run1"))
         assert "after_seq" not in get.call_args.kwargs["params"]
@@ -169,19 +169,19 @@ class TestWorkflowEventsNeverRaises:
     def test_server_error_envelope_no_raise(self):
         stream = _stream_resp(status_code=404)
         stream.json.return_value = {"detail": "unknown run 'ghost'"}
-        with patch("cli_agent_orchestrator.mcp_server.server.requests.get", return_value=stream):
+        with patch("museloop.mcp_server.server.requests.get", return_value=stream):
             out = asyncio.run(workflow_events("ghost"))
         assert out["ok"] is False
         assert "unknown run" in out["error"]
 
     def test_transport_error_on_open_envelope_no_raise(self):
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             side_effect=requests.ConnectionError("down"),
         ):
             out = asyncio.run(workflow_events("run1"))
         assert out["ok"] is False
-        assert "could not reach cao-server" in out["error"]
+        assert "could not reach museloop-server" in out["error"]
 
     def test_mid_stream_read_error_envelope_no_raise_keeps_partial(self):
         """A read failure MID-stream returns an envelope (never raises) and keeps the
@@ -195,7 +195,7 @@ class TestWorkflowEventsNeverRaises:
             raise requests.exceptions.ChunkedEncodingError("truncated")
 
         resp.iter_lines.return_value = _raise_after_one()
-        with patch("cli_agent_orchestrator.mcp_server.server.requests.get", return_value=resp):
+        with patch("museloop.mcp_server.server.requests.get", return_value=resp):
             out = asyncio.run(workflow_events("run1"))
         assert out["ok"] is False
         assert "stream read failed" in out["error"]
@@ -220,7 +220,7 @@ class TestWorkflowEventsBounds:
         """
         stream = _stream_resp(status_code=503)
         stream.json.return_value = {"detail": "unavailable"}
-        with patch("cli_agent_orchestrator.mcp_server.server.requests.get", return_value=stream):
+        with patch("museloop.mcp_server.server.requests.get", return_value=stream):
             out = asyncio.run(workflow_events("run1"))
         assert out["ok"] is False
         stream.close.assert_called_once()
@@ -231,7 +231,7 @@ class TestWorkflowEventsBounds:
         stream = _stream_resp(status_code=500)
         stream.json.side_effect = ValueError("not json")
         stream.text = "boom"
-        with patch("cli_agent_orchestrator.mcp_server.server.requests.get", return_value=stream):
+        with patch("museloop.mcp_server.server.requests.get", return_value=stream):
             out = asyncio.run(workflow_events("run1"))
         assert out["ok"] is False
         stream.close.assert_called_once()
@@ -282,8 +282,8 @@ class TestWorkflowEventsBounds:
                 yield ":keep-alive"
 
         resp.iter_lines.return_value = _bounded_heartbeats()
-        with patch("cli_agent_orchestrator.mcp_server.server.WORKFLOW_EVENTS_MCP_MAX_SECONDS", 0.0):
-            with patch("cli_agent_orchestrator.mcp_server.server.requests.get", return_value=resp):
+        with patch("museloop.mcp_server.server.WORKFLOW_EVENTS_MCP_MAX_SECONDS", 0.0):
+            with patch("museloop.mcp_server.server.requests.get", return_value=resp):
                 out = asyncio.run(workflow_events("run1"))
         # It RETURNED (the property under test) with an explicit timed_out marker.
         assert out["ok"] is True
@@ -307,7 +307,7 @@ class TestWorkflowEventsBounds:
             _event_frame(1, "step.completed", "s1", "completed"),
             _event_frame(2, "run.completed", None, "completed"),
         )
-        with patch("cli_agent_orchestrator.mcp_server.server.requests.get", return_value=stream):
+        with patch("museloop.mcp_server.server.requests.get", return_value=stream):
             out = asyncio.run(workflow_events("run1"))
         assert out["ok"] is True
         assert out["timed_out"] is False
@@ -332,7 +332,7 @@ class TestWorkflowEventsAbsentRoute:
         snapshot.json.return_value = {"run_id": "live-1", "state": "running"}
 
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             side_effect=[stream, snapshot],
         ):
             out = asyncio.run(workflow_events("live-1"))
@@ -353,7 +353,7 @@ class TestWorkflowEventsAbsentRoute:
         snapshot.json.return_value = {"detail": "unknown run 'ghost'"}
 
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             side_effect=[stream, snapshot],
         ):
             out = asyncio.run(workflow_events("ghost"))
@@ -368,7 +368,7 @@ class TestWorkflowEventsAbsentRoute:
         stream.json.return_value = {"detail": "unknown run 'maybe'"}
 
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             side_effect=[stream, requests.ConnectionError("probe down")],
         ):
             out = asyncio.run(workflow_events("maybe"))
@@ -382,7 +382,7 @@ def test_mcp_server_stays_http_only_boundary():
     import #504's event read DAL. The dedicated AST guard
     (test_http_only_boundary) enforces clients.database/tmux repo-wide; here we
     assert the tool's own source references no engine/journal/DAL symbol."""
-    import cli_agent_orchestrator.mcp_server.server as mod
+    import museloop.mcp_server.server as mod
 
     src = __import__("inspect").getsource(mod.workflow_events)
     for forbidden in ("workflow_journal", "workflow_service", "event_log", "clients.database"):

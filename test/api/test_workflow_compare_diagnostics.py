@@ -37,8 +37,8 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.models.workflow import WorkflowSpec, WorkflowStep
-from cli_agent_orchestrator.services import (
+from museloop.models.workflow import WorkflowSpec, WorkflowStep
+from museloop.services import (
     audit_log,
     workflow_journal,
     workflow_retention,
@@ -56,7 +56,7 @@ _SPEC = WorkflowSpec(
 def _isolated_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Fresh temp journal DB + clean registry/migration memo for each test."""
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     workflow_journal._event_migrated_paths.clear()
     # The registry is a process-global cache; start each test with it empty so a
     # prior test's live record never masks the journal-authoritative read path.

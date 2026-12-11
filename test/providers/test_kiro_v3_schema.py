@@ -1,6 +1,6 @@
 """The pinned Kiro v3 engine schema and the kiro-cli version allow-list (#1167 Phase 1).
 
-Each allow-listed kiro-cli version maps to one pinned engine schema, CAO's
+Each allow-listed kiro-cli version maps to one pinned engine schema, MUSELOOP's
 reading of that engine's agent-file keys, rules, capabilities and tool tags.
 Any other version refuses v3. The six allow-list rows span two engines:
 2.35.1, 2.36.0, 2.37.0, 2.37.1 and 3.0.0 ship 0.66.70; 3.1.0 ships 0.66.91.
@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import pytest
 
-from cli_agent_orchestrator.providers.kiro_v3_schema import (
+from museloop.providers.kiro_v3_schema import (
     KAS_0_66_70,
     SUPPORTED_KIRO_CLI_VERSIONS,
     KiroV3Refusal,
@@ -146,7 +146,7 @@ def test_the_unsupported_version_refusal_names_the_supported_versions_and_v2():
         ("knowledge", frozenset({"knowledge"})),
         ("use_aws", frozenset()),
         ("goal", frozenset()),
-        ("@cao-mcp-server", frozenset()),
+        ("@museloop-mcp-server", frozenset()),
         ("@other/tool", frozenset()),
     ],
 )
@@ -213,7 +213,7 @@ def test_new_pending_versions_lookup_refuse_by_default_and_admit_only_with_opt_i
     assert "pending operator verification" in entry.basis
 
 
-def test_0_66_91_records_tools_outside_caos_select_model():
+def test_0_66_91_records_tools_outside_museloops_select_model():
     schema = kiro_v3_schema_for_cli_version("3.1.0")
     assert schema.unmodelled_tools == {
         "control_bash_process": (frozenset({"shell", "@builtin"}), "shell"),
@@ -259,16 +259,16 @@ def test_0_66_91_records_tools_outside_caos_select_model():
 def test_new_schema_keeps_every_grant_render_byte_identical(mask, mcp):
     from unittest.mock import patch
 
-    from cli_agent_orchestrator.providers.kiro_attest import granted_tags
-    from cli_agent_orchestrator.services import install_service
-    from cli_agent_orchestrator.services.install_service import kiro_universal_agent_config
-    from cli_agent_orchestrator.utils import tool_mapping
+    from museloop.providers.kiro_attest import granted_tags
+    from museloop.services import install_service
+    from museloop.services.install_service import kiro_universal_agent_config
+    from museloop.utils import tool_mapping
 
     schema = kiro_v3_schema_for_cli_version("3.1.0")
     atoms = ("fs_read", "fs_list", "fs_write", "execute_bash", "web_fetch", "fs_*", "@builtin")
     grant = [atom for i, atom in enumerate(atoms) if mask & (1 << i)]
     if mcp:
-        grant += ["@cao-mcp-server", "@other/tool"]
+        grant += ["@museloop-mcp-server", "@other/tool"]
 
     def render(schemas):
         with patch.object(install_service, "pinned_kiro_v3_schemas", return_value=schemas):
@@ -278,7 +278,7 @@ def test_new_schema_keeps_every_grant_render_byte_identical(mask, mcp):
                 prompt="Review.",
                 allowed_tools=grant,
                 mcp_servers={
-                    "cao-mcp-server": {"command": "/fixture/cao-mcp-server"},
+                    "museloop-mcp-server": {"command": "/fixture/museloop-mcp-server"},
                     "other": {"command": "/fixture/other"},
                 },
                 resources=[],

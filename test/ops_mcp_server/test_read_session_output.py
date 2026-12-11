@@ -4,13 +4,13 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.ops_mcp_server.server import (
+from museloop.ops_mcp_server.server import (
     _HTTP_TIMEOUT,
     _read_session_output_impl,
     read_session_output,
 )
 
-REQUEST = "cli_agent_orchestrator.ops_mcp_server.server.requests.request"
+REQUEST = "museloop.ops_mcp_server.server.requests.request"
 
 
 def _response(*, status_code: int = 200, json_data=None, text: str = ""):
@@ -71,27 +71,27 @@ class TestReadSessionOutputImpl:
     def test_resolves_session_with_single_terminal(self) -> None:
         """A session_name with exactly one terminal resolves to that terminal."""
         responses = [
-            _response(json_data={"name": "cao-x", "terminals": [{"id": "term-9"}]}),
+            _response(json_data={"name": "museloop-x", "terminals": [{"id": "term-9"}]}),
             _response(json_data={"output": "abc", "mode": "full"}),
         ]
         with patch(REQUEST, side_effect=responses):
-            result = _read_session_output_impl(None, "cao-x", "full", None)
+            result = _read_session_output_impl(None, "museloop-x", "full", None)
 
         assert result["success"] is True
         assert result["terminal_id"] == "term-9"
         assert result["output"] == "abc"
 
     def test_resolves_session_by_bare_name_against_the_canonical_name(self) -> None:
-        """A bare session_name (not yet "cao-"-prefixed) must still resolve,
+        """A bare session_name (not yet "museloop-"-prefixed) must still resolve,
         since sessions are stored with SESSION_PREFIX applied.
 
-        The lookup addresses ``cao-<name>`` only. The literal name is never
-        read: it cannot be a CAO session (both creation paths enforce the
+        The lookup addresses ``museloop-<name>`` only. The literal name is never
+        read: it cannot be a MUSELOOP session (both creation paths enforce the
         prefix), so an unrelated native tmux session answering that GET would
         hand back the wrong session's terminals.
         """
         responses = [
-            _response(json_data={"name": "cao-acc-agy", "terminals": [{"id": "term-9"}]}),
+            _response(json_data={"name": "museloop-acc-agy", "terminals": [{"id": "term-9"}]}),
             _response(json_data={"output": "abc", "mode": "full"}),
         ]
         with patch(REQUEST, side_effect=responses) as mock_request:
@@ -102,7 +102,7 @@ class TestReadSessionOutputImpl:
         assert result["output"] == "abc"
         assert mock_request.call_args_list[0].args[:2] == (
             "get",
-            "http://127.0.0.1:9889/sessions/cao-acc-agy",
+            "http://127.0.0.1:9889/sessions/museloop-acc-agy",
         )
 
     def test_session_resolve_error_is_returned(self) -> None:
@@ -111,13 +111,13 @@ class TestReadSessionOutputImpl:
             REQUEST,
             return_value=_response(status_code=503, json_data={"detail": "Session unavailable"}),
         ) as mock_request:
-            result = _read_session_output_impl(None, "cao-x", "full", None)
+            result = _read_session_output_impl(None, "museloop-x", "full", None)
 
         assert result["success"] is False
         assert "Session unavailable" in result["message"]
         mock_request.assert_called_once_with(
             "get",
-            "http://127.0.0.1:9889/sessions/cao-x",
+            "http://127.0.0.1:9889/sessions/museloop-x",
             params=None,
             json=None,
             timeout=_HTTP_TIMEOUT,
@@ -128,13 +128,13 @@ class TestReadSessionOutputImpl:
         """A resolved terminal without an id returns a clear error before output read."""
         with patch(
             REQUEST,
-            return_value=_response(json_data={"name": "cao-x", "terminals": [{}]}),
+            return_value=_response(json_data={"name": "museloop-x", "terminals": [{}]}),
         ) as mock_request:
-            result = _read_session_output_impl(None, "cao-x", "full", None)
+            result = _read_session_output_impl(None, "museloop-x", "full", None)
 
         assert result == {
             "success": False,
-            "message": "Session 'cao-x' returned a terminal without an id",
+            "message": "Session 'museloop-x' returned a terminal without an id",
         }
         mock_request.assert_called_once()
 
@@ -143,32 +143,32 @@ class TestReadSessionOutputImpl:
         """Malformed terminal collections return a structured error."""
         with patch(
             REQUEST,
-            return_value=_response(json_data={"name": "cao-x", "terminals": terminals}),
+            return_value=_response(json_data={"name": "museloop-x", "terminals": terminals}),
         ) as mock_request:
-            result = _read_session_output_impl(None, "cao-x", "full", None)
+            result = _read_session_output_impl(None, "museloop-x", "full", None)
 
         assert result == {
             "success": False,
-            "message": "Session 'cao-x' returned an invalid terminals payload",
+            "message": "Session 'museloop-x' returned an invalid terminals payload",
         }
         mock_request.assert_called_once()
 
     def test_invalid_session_payload_is_rejected(self) -> None:
         """A non-object session response returns a structured error."""
         with patch(REQUEST, return_value=_response(json_data=[])) as mock_request:
-            result = _read_session_output_impl(None, "cao-x", "full", None)
+            result = _read_session_output_impl(None, "museloop-x", "full", None)
 
         assert result == {
             "success": False,
-            "message": "Session 'cao-x' returned an invalid response payload",
+            "message": "Session 'museloop-x' returned an invalid response payload",
         }
         mock_request.assert_called_once()
 
     def test_ambiguous_session_returns_terminal_list(self) -> None:
         """A session with more than one terminal returns the list and requires terminal_id."""
-        payload = {"name": "cao-x", "terminals": [{"id": "term-1"}, {"id": "term-2"}]}
+        payload = {"name": "museloop-x", "terminals": [{"id": "term-1"}, {"id": "term-2"}]}
         with patch(REQUEST, return_value=_response(json_data=payload)) as mock_request:
-            result = _read_session_output_impl(None, "cao-x", "full", None)
+            result = _read_session_output_impl(None, "museloop-x", "full", None)
 
         assert result["success"] is False
         assert "2 terminals" in result["message"]
@@ -177,10 +177,10 @@ class TestReadSessionOutputImpl:
 
     def test_session_with_no_terminals_errors(self) -> None:
         """A session with no terminals returns a clear error."""
-        with patch(REQUEST, return_value=_response(json_data={"name": "cao-x", "terminals": []})):
-            result = _read_session_output_impl(None, "cao-x", "full", None)
+        with patch(REQUEST, return_value=_response(json_data={"name": "museloop-x", "terminals": []})):
+            result = _read_session_output_impl(None, "museloop-x", "full", None)
 
-        assert result == {"success": False, "message": "Session 'cao-x' has no terminals"}
+        assert result == {"success": False, "message": "Session 'museloop-x' has no terminals"}
 
     def test_invalid_mode_short_circuits(self) -> None:
         """An invalid mode is rejected before any API call."""

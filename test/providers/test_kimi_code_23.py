@@ -12,13 +12,13 @@ from unittest.mock import Mock
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers import kimi_cli as kimi_module
-from cli_agent_orchestrator.providers import kimi_transcript as kt
-from cli_agent_orchestrator.providers.base import OutputExtractionError, OutputExtractionRejected
-from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider, ProviderError
-from cli_agent_orchestrator.services import terminal_service
-from cli_agent_orchestrator.services.status_monitor import StatusMonitor
+from museloop.models.terminal import TerminalStatus
+from museloop.providers import kimi_cli as kimi_module
+from museloop.providers import kimi_transcript as kt
+from museloop.providers.base import OutputExtractionError, OutputExtractionRejected
+from museloop.providers.kimi_cli import KimiCliProvider, ProviderError
+from museloop.services import terminal_service
+from museloop.services.status_monitor import StatusMonitor
 
 ECHO = " \x1b[38;5;222m❯ Read example.txt.\x1b[39m\n"
 ANSWER = " \x1b[38;5;253m● \x1b[39mThe value is green.\n"
@@ -92,7 +92,7 @@ def test_new_trust_labels_are_normalized():
 
 @pytest.mark.asyncio
 async def test_new_trust_dialog_still_requires_explicit_opt_in(provider, monkeypatch):
-    monkeypatch.delenv("CAO_KIMI_CODE_TRUST_WORKSPACE", raising=False)
+    monkeypatch.delenv("MUSELOOP_KIMI_CODE_TRUST_WORKSPACE", raising=False)
     backend = Mock()
     monkeypatch.setattr(kimi_module, "get_backend", lambda: backend)
     with pytest.raises(ProviderError, match="will not answer it"):
@@ -587,7 +587,7 @@ def test_monitor_releases_answerless_turn_without_new_output(
 ):
     now, backend = completion_probe
     backend.supports_event_inbox.return_value = False
-    monkeypatch.setattr("cli_agent_orchestrator.backends.registry.get_backend", lambda: backend)
+    monkeypatch.setattr("museloop.backends.registry.get_backend", lambda: backend)
     monkeypatch.setattr(terminal_service.provider_manager, "get_provider", lambda _: provider)
     monitor = StatusMonitor()
     monitor._last_status[provider.terminal_id] = TerminalStatus.PROCESSING

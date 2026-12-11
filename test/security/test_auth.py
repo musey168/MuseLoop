@@ -15,9 +15,9 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import HTTPException
 
-from cli_agent_orchestrator.security import auth
+from museloop.security import auth
 
-AUDIENCE = "cao-api"
+AUDIENCE = "museloop-api"
 ISSUER = "https://example.auth0.com/"
 
 
@@ -47,11 +47,11 @@ class _FakeClient:
 def _clear_env(monkeypatch):
     for var in (
         "AUTH0_DOMAIN",
-        "CAO_AUTH_JWKS_URI",
-        "CAO_AUTH_AUDIENCE",
+        "MUSELOOP_AUTH_JWKS_URI",
+        "MUSELOOP_AUTH_AUDIENCE",
         "AUTH0_AUDIENCE",
-        "CAO_AUTH_LOCAL_TOKEN",
-        "CAO_AUTH_ISSUER",
+        "MUSELOOP_AUTH_LOCAL_TOKEN",
+        "MUSELOOP_AUTH_ISSUER",
     ):
         monkeypatch.delenv(var, raising=False)
     auth.get_jwks_cache().clear()
@@ -60,7 +60,7 @@ def _clear_env(monkeypatch):
 def _enable_auth(monkeypatch, rsa_key):
     """Enable auth and route the JWKS cache to a fake client for rsa_key."""
     monkeypatch.setenv("AUTH0_DOMAIN", "example.auth0.com")
-    monkeypatch.setenv("CAO_AUTH_AUDIENCE", AUDIENCE)
+    monkeypatch.setenv("MUSELOOP_AUTH_AUDIENCE", AUDIENCE)
     fake = _FakeClient(rsa_key.public_key())
     monkeypatch.setattr(auth.get_jwks_cache(), "get_client", lambda uri: fake)
 
@@ -78,7 +78,7 @@ def test_jwks_uri_resolution(monkeypatch):
     assert auth.get_jwks_uri() is None
     monkeypatch.setenv("AUTH0_DOMAIN", "tenant.auth0.com")
     assert auth.get_jwks_uri() == "https://tenant.auth0.com/.well-known/jwks.json"
-    monkeypatch.setenv("CAO_AUTH_JWKS_URI", "https://idp.example/jwks")
+    monkeypatch.setenv("MUSELOOP_AUTH_JWKS_URI", "https://idp.example/jwks")
     # generic URI takes precedence
     assert auth.get_jwks_uri() == "https://idp.example/jwks"
 
@@ -95,20 +95,20 @@ def _base_claims(extra: dict) -> dict:
 
 def test_scope_claim_space_delimited(monkeypatch, rsa_key):
     _enable_auth(monkeypatch, rsa_key)
-    token = _make_token(rsa_key, _base_claims({"scope": "cao:read cao:write"}))
-    assert auth.extract_scopes_from_token(token) == ["cao:read", "cao:write"]
+    token = _make_token(rsa_key, _base_claims({"scope": "museloop:read museloop:write"}))
+    assert auth.extract_scopes_from_token(token) == ["museloop:read", "museloop:write"]
 
 
 def test_permissions_list_claim(monkeypatch, rsa_key):
     _enable_auth(monkeypatch, rsa_key)
-    token = _make_token(rsa_key, _base_claims({"permissions": ["cao:admin"]}))
-    assert auth.extract_scopes_from_token(token) == ["cao:admin"]
+    token = _make_token(rsa_key, _base_claims({"permissions": ["museloop:admin"]}))
+    assert auth.extract_scopes_from_token(token) == ["museloop:admin"]
 
 
 def test_scp_claim_variant(monkeypatch, rsa_key):
     _enable_auth(monkeypatch, rsa_key)
-    token = _make_token(rsa_key, _base_claims({"scp": ["cao:read", "cao:admin"]}))
-    assert auth.extract_scopes_from_token(token) == ["cao:read", "cao:admin"]
+    token = _make_token(rsa_key, _base_claims({"scp": ["museloop:read", "museloop:admin"]}))
+    assert auth.extract_scopes_from_token(token) == ["museloop:read", "museloop:admin"]
 
 
 # --- invalid / expired tokens -> raise (mapped to 401 by get_current_scopes) --
@@ -127,7 +127,7 @@ def test_expired_token_raises(monkeypatch, rsa_key):
 
 def test_wrong_audience_raises(monkeypatch, rsa_key):
     _enable_auth(monkeypatch, rsa_key)
-    token = _make_token(rsa_key, _base_claims({"aud": "someone-else", "scope": "cao:read"}))
+    token = _make_token(rsa_key, _base_claims({"aud": "someone-else", "scope": "museloop:read"}))
     with pytest.raises(jwt.PyJWTError):
         auth.extract_scopes_from_token(token)
 
@@ -141,7 +141,7 @@ def test_missing_issuer_raises(monkeypatch, rsa_key):
     now = datetime.now(timezone.utc)
     token = _make_token(
         rsa_key,
-        {"aud": AUDIENCE, "exp": now + timedelta(hours=1), "iat": now, "scope": "cao:read"},
+        {"aud": AUDIENCE, "exp": now + timedelta(hours=1), "iat": now, "scope": "museloop:read"},
     )
     with pytest.raises(jwt.PyJWTError):
         auth.extract_scopes_from_token(token)
@@ -151,7 +151,7 @@ def test_wrong_issuer_raises(monkeypatch, rsa_key):
     """A token minted by a different issuer is rejected even if signed/aud-valid."""
     _enable_auth(monkeypatch, rsa_key)
     token = _make_token(
-        rsa_key, _base_claims({"iss": "https://evil.example/", "scope": "cao:read"})
+        rsa_key, _base_claims({"iss": "https://evil.example/", "scope": "museloop:read"})
     )
     with pytest.raises(jwt.PyJWTError):
         auth.extract_scopes_from_token(token)
@@ -166,7 +166,7 @@ def test_expected_audience_none_when_disabled():
 
 def test_expected_audience_defaults_to_api_base_url_when_enabled(monkeypatch):
     """When auth is enabled but no audience env is set, the resource id is used."""
-    from cli_agent_orchestrator.constants import API_BASE_URL
+    from museloop.constants import API_BASE_URL
 
     monkeypatch.setenv("AUTH0_DOMAIN", "tenant.auth0.com")
     assert auth.get_expected_audience() == API_BASE_URL
@@ -174,7 +174,7 @@ def test_expected_audience_defaults_to_api_base_url_when_enabled(monkeypatch):
 
 def test_audience_fallback_enforced_in_validation(monkeypatch, rsa_key):
     """Enabling via AUTH0_DOMAIN alone still verifies audience (no silent-off)."""
-    from cli_agent_orchestrator.constants import API_BASE_URL
+    from museloop.constants import API_BASE_URL
 
     monkeypatch.setenv("AUTH0_DOMAIN", "example.auth0.com")  # no audience env
     fake = _FakeClient(rsa_key.public_key())
@@ -188,10 +188,10 @@ def test_audience_fallback_enforced_in_validation(monkeypatch, rsa_key):
             "iss": ISSUER,
             "exp": now + timedelta(hours=1),
             "iat": now,
-            "scope": "cao:read",
+            "scope": "museloop:read",
         },
     )
-    assert auth.extract_scopes_from_token(good) == ["cao:read"]
+    assert auth.extract_scopes_from_token(good) == ["museloop:read"]
 
     bad = _make_token(
         rsa_key,
@@ -200,7 +200,7 @@ def test_audience_fallback_enforced_in_validation(monkeypatch, rsa_key):
             "iss": ISSUER,
             "exp": now + timedelta(hours=1),
             "iat": now,
-            "scope": "cao:read",
+            "scope": "museloop:read",
         },
     )
     with pytest.raises(jwt.PyJWTError):
@@ -228,9 +228,9 @@ async def test_get_current_scopes_missing_token_401(monkeypatch, rsa_key):
 @pytest.mark.asyncio
 async def test_get_current_scopes_valid_bearer(monkeypatch, rsa_key):
     _enable_auth(monkeypatch, rsa_key)
-    token = _make_token(rsa_key, _base_claims({"scope": "cao:read cao:write"}))
+    token = _make_token(rsa_key, _base_claims({"scope": "museloop:read museloop:write"}))
     scopes = await auth.get_current_scopes(authorization=f"Bearer {token}")
-    assert scopes == ["cao:read", "cao:write"]
+    assert scopes == ["museloop:read", "museloop:write"]
 
 
 @pytest.mark.asyncio
@@ -324,7 +324,7 @@ async def test_require_any_scope_noop_when_auth_disabled():
 
 @pytest.mark.asyncio
 async def test_require_any_scope_blocks_read_only_on_write(monkeypatch):
-    monkeypatch.setenv("CAO_AUTH_JWKS_URI", "https://idp.example/jwks")
+    monkeypatch.setenv("MUSELOOP_AUTH_JWKS_URI", "https://idp.example/jwks")
     dep = auth.require_any_scope(auth.SCOPE_WRITE, auth.SCOPE_ADMIN)
     with pytest.raises(HTTPException) as ei:
         await dep([auth.SCOPE_READ])
@@ -333,14 +333,14 @@ async def test_require_any_scope_blocks_read_only_on_write(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_require_any_scope_allows_write_token(monkeypatch):
-    monkeypatch.setenv("CAO_AUTH_JWKS_URI", "https://idp.example/jwks")
+    monkeypatch.setenv("MUSELOOP_AUTH_JWKS_URI", "https://idp.example/jwks")
     dep = auth.require_any_scope(auth.SCOPE_WRITE, auth.SCOPE_ADMIN)
     assert await dep([auth.SCOPE_WRITE]) == [auth.SCOPE_WRITE]
 
 
 @pytest.mark.asyncio
 async def test_require_any_scope_admin_required_for_delete(monkeypatch):
-    monkeypatch.setenv("CAO_AUTH_JWKS_URI", "https://idp.example/jwks")
+    monkeypatch.setenv("MUSELOOP_AUTH_JWKS_URI", "https://idp.example/jwks")
     dep = auth.require_any_scope(auth.SCOPE_ADMIN)
     with pytest.raises(HTTPException) as ei:
         await dep([auth.SCOPE_WRITE])
@@ -352,13 +352,13 @@ async def test_require_any_scope_admin_required_for_delete(monkeypatch):
 
 
 def test_get_authorization_servers_issuer_precedence(monkeypatch):
-    monkeypatch.setenv("CAO_AUTH_ISSUER", "https://issuer.example/")
+    monkeypatch.setenv("MUSELOOP_AUTH_ISSUER", "https://issuer.example/")
     monkeypatch.setenv("AUTH0_DOMAIN", "tenant.auth0.com")
     assert auth.get_authorization_servers() == ["https://issuer.example/"]
 
 
 def test_get_authorization_servers_from_jwks_uri(monkeypatch):
-    monkeypatch.setenv("CAO_AUTH_JWKS_URI", "https://idp.example/.well-known/jwks.json")
+    monkeypatch.setenv("MUSELOOP_AUTH_JWKS_URI", "https://idp.example/.well-known/jwks.json")
     assert auth.get_authorization_servers() == ["https://idp.example"]
 
 
@@ -367,8 +367,8 @@ def test_get_authorization_servers_empty_when_disabled():
 
 
 def test_get_scopes_for_local_token_invalid_falls_back(monkeypatch):
-    monkeypatch.setenv("CAO_AUTH_JWKS_URI", "https://idp.example/jwks")
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", "not-a-jwt")
+    monkeypatch.setenv("MUSELOOP_AUTH_JWKS_URI", "https://idp.example/jwks")
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", "not-a-jwt")
 
     def _boom(uri):  # noqa: ANN001
         raise ConnectionError("unreachable")
@@ -396,15 +396,15 @@ def test_get_local_bearer_none_when_disabled():
 
 
 def test_get_local_bearer_none_when_enabled_without_token(monkeypatch):
-    """Auth on but no CAO_AUTH_LOCAL_TOKEN -> no bearer (caller surfaces error)."""
-    monkeypatch.setenv("CAO_AUTH_JWKS_URI", "https://idp.example/jwks")
+    """Auth on but no MUSELOOP_AUTH_LOCAL_TOKEN -> no bearer (caller surfaces error)."""
+    monkeypatch.setenv("MUSELOOP_AUTH_JWKS_URI", "https://idp.example/jwks")
     assert auth.get_local_bearer() is None
 
 
 def test_get_local_bearer_returns_token_when_configured(monkeypatch):
     """Auth on with a local token -> that token is returned for forwarding."""
-    monkeypatch.setenv("CAO_AUTH_JWKS_URI", "https://idp.example/jwks")
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", "  machine-token  ")
+    monkeypatch.setenv("MUSELOOP_AUTH_JWKS_URI", "https://idp.example/jwks")
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", "  machine-token  ")
     assert auth.get_local_bearer() == "machine-token"
 
 
@@ -414,18 +414,18 @@ def test_local_auth_misconfig_error_none_when_disabled():
 
 
 def test_local_auth_misconfig_error_none_when_token_present(monkeypatch):
-    monkeypatch.setenv("CAO_AUTH_JWKS_URI", "https://idp.example/jwks")
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", "machine-token")
+    monkeypatch.setenv("MUSELOOP_AUTH_JWKS_URI", "https://idp.example/jwks")
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", "machine-token")
     assert auth.local_auth_misconfig_error() is None
 
 
 def test_local_auth_misconfig_error_set_when_enabled_without_token(monkeypatch):
     """Auth on with no local token -> an actionable error string is returned."""
-    monkeypatch.setenv("CAO_AUTH_JWKS_URI", "https://idp.example/jwks")
-    monkeypatch.delenv("CAO_AUTH_LOCAL_TOKEN", raising=False)
+    monkeypatch.setenv("MUSELOOP_AUTH_JWKS_URI", "https://idp.example/jwks")
+    monkeypatch.delenv("MUSELOOP_AUTH_LOCAL_TOKEN", raising=False)
     msg = auth.local_auth_misconfig_error()
     assert msg is not None
-    assert "CAO_AUTH_LOCAL_TOKEN" in msg
+    assert "MUSELOOP_AUTH_LOCAL_TOKEN" in msg
 
 
 # --- JWKS robustness: unknown-kid forced refresh + staleness bound --------
@@ -434,7 +434,7 @@ def test_local_auth_misconfig_error_set_when_enabled_without_token(monkeypatch):
 def test_extract_scopes_refreshes_on_unknown_kid(monkeypatch, rsa_key):
     """An unknown ``kid`` forces a single JWKS refresh + retry (key rotation)."""
     monkeypatch.setenv("AUTH0_DOMAIN", "example.auth0.com")
-    monkeypatch.setenv("CAO_AUTH_AUDIENCE", AUDIENCE)
+    monkeypatch.setenv("MUSELOOP_AUTH_AUDIENCE", AUDIENCE)
 
     calls = {"n": 0}
 
@@ -449,8 +449,8 @@ def test_extract_scopes_refreshes_on_unknown_kid(monkeypatch, rsa_key):
     fake = _RotatingClient()
     monkeypatch.setattr(auth.get_jwks_cache(), "get_client", lambda uri: fake)
 
-    token = _make_token(rsa_key, _base_claims({"scope": "cao:read"}))
-    assert auth.extract_scopes_from_token(token) == ["cao:read"]
+    token = _make_token(rsa_key, _base_claims({"scope": "museloop:read"}))
+    assert auth.extract_scopes_from_token(token) == ["museloop:read"]
     # The signing-key lookup was retried exactly once after the forced refresh.
     assert calls["n"] == 2
 
@@ -458,14 +458,14 @@ def test_extract_scopes_refreshes_on_unknown_kid(monkeypatch, rsa_key):
 def test_extract_scopes_unknown_kid_still_raises_after_refresh(monkeypatch, rsa_key):
     """A genuinely unknown key still raises (mapped to 401) after the retry."""
     monkeypatch.setenv("AUTH0_DOMAIN", "example.auth0.com")
-    monkeypatch.setenv("CAO_AUTH_AUDIENCE", AUDIENCE)
+    monkeypatch.setenv("MUSELOOP_AUTH_AUDIENCE", AUDIENCE)
 
     class _AlwaysMissing:
         def get_signing_key_from_jwt(self, token):  # noqa: ANN001
             raise jwt.PyJWKClientError("no matching key for kid")
 
     monkeypatch.setattr(auth.get_jwks_cache(), "get_client", lambda uri: _AlwaysMissing())
-    token = _make_token(rsa_key, _base_claims({"scope": "cao:read"}))
+    token = _make_token(rsa_key, _base_claims({"scope": "museloop:read"}))
     with pytest.raises(jwt.PyJWKClientError):
         auth.extract_scopes_from_token(token)
 
@@ -519,13 +519,13 @@ LOCAL_TOKEN = "s3cret-local-token"
 
 
 def test_local_token_alone_enables_auth(monkeypatch):
-    """``CAO_AUTH_LOCAL_TOKEN`` with no IdP switches enforcement on (issue #706).
+    """``MUSELOOP_AUTH_LOCAL_TOKEN`` with no IdP switches enforcement on (issue #706).
 
     Before this the variable was read only once an IdP was configured, so on a
     default install it did nothing while the reference docs described it as a
     working local bearer token.
     """
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
     assert auth.is_auth_enabled() is True
     assert auth.is_local_token_mode() is True
     assert auth.is_idp_configured() is False
@@ -538,14 +538,14 @@ def test_local_token_alone_enables_auth(monkeypatch):
 
 def test_local_token_whitespace_only_stays_disabled(monkeypatch):
     """A blank value is 'unset': the default-off posture must not flip on a stray space."""
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", "   ")
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", "   ")
     assert auth.is_auth_enabled() is False
     assert auth.is_local_token_mode() is False
     assert auth.extract_scopes_from_token("anything") == auth.FULL_SCOPE_SET
 
 
 def test_local_token_mode_matching_token_grants_full_scopes(monkeypatch):
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
     assert auth.extract_scopes_from_token(LOCAL_TOKEN) == auth.FULL_SCOPE_SET
 
 
@@ -555,14 +555,14 @@ def test_local_token_mode_matching_token_grants_full_scopes(monkeypatch):
 )
 def test_local_token_mode_mismatch_fails_closed(monkeypatch, presented):
     """Anything but the exact configured value raises (mapped to 401 by callers)."""
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
     with pytest.raises(jwt.InvalidTokenError):
         auth.extract_scopes_from_token(presented)
 
 
 def test_local_token_mode_never_consults_jwks(monkeypatch):
     """Local-token mode is a shared-secret compare; the JWKS cache must stay untouched."""
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
 
     def _boom(uri):  # noqa: ANN001
         raise AssertionError("JWKS must not be consulted in local-token mode")
@@ -575,7 +575,7 @@ def test_local_token_mode_never_consults_jwks(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_get_current_scopes_local_token_missing_header_is_401(monkeypatch):
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
     with pytest.raises(HTTPException) as exc:
         await auth.get_current_scopes(authorization=None)
     assert exc.value.status_code == 401
@@ -584,7 +584,7 @@ async def test_get_current_scopes_local_token_missing_header_is_401(monkeypatch)
 
 @pytest.mark.asyncio
 async def test_get_current_scopes_local_token_wrong_is_401(monkeypatch):
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
     with pytest.raises(HTTPException) as exc:
         await auth.get_current_scopes(authorization="Bearer wrong")
     assert exc.value.status_code == 401
@@ -594,7 +594,7 @@ async def test_get_current_scopes_local_token_wrong_is_401(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_get_current_scopes_local_token_match_grants_full(monkeypatch):
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
     scopes = await auth.get_current_scopes(authorization=f"Bearer {LOCAL_TOKEN}")
     assert scopes == auth.FULL_SCOPE_SET
 
@@ -606,14 +606,14 @@ async def test_require_any_scope_enforces_in_local_token_mode(monkeypatch):
     still runs -- a requirement outside the granted set is 403 even for the
     operator's own token. (Removing the scope check survived the first version
     of this test; found by the #706 review.)"""
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
     dep = auth.require_any_scope(auth.SCOPE_ADMIN)
     granted = await auth.get_current_scopes(authorization=f"Bearer {LOCAL_TOKEN}")
     assert await dep(scopes=granted) == auth.FULL_SCOPE_SET
     with pytest.raises(HTTPException) as exc:
         await auth.get_current_scopes(authorization=None)
     assert exc.value.status_code == 401
-    unsatisfiable = auth.require_any_scope("cao:not-a-real-scope")
+    unsatisfiable = auth.require_any_scope("museloop:not-a-real-scope")
     with pytest.raises(HTTPException) as exc:
         await unsatisfiable(scopes=granted)
     assert exc.value.status_code == 403
@@ -623,7 +623,7 @@ def test_local_token_compare_is_constant_time(monkeypatch):
     """Pin the comparator, not just the verdict: ``==`` on two strings gives the
     same answers as ``hmac.compare_digest`` and would pass every other test here
     while leaking the token byte by byte through response timing."""
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
     spy = MagicMock(wraps=hmac.compare_digest)
     monkeypatch.setattr(auth.hmac, "compare_digest", spy)
     assert auth.extract_scopes_from_token(LOCAL_TOKEN) == list(auth.FULL_SCOPE_SET)
@@ -637,20 +637,20 @@ def test_local_token_with_idp_is_idp_mode(monkeypatch, rsa_key):
     """When an IdP is configured the local token is a forwarded JWT, not a shared
     secret: the IdP wins and the raw string is NOT accepted as a bearer."""
     _enable_auth(monkeypatch, rsa_key)
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
     assert auth.is_idp_configured() is True
     assert auth.is_local_token_mode() is False
     assert auth.is_auth_enabled() is True
     with pytest.raises(jwt.PyJWTError):
         auth.extract_scopes_from_token(LOCAL_TOKEN)
-    token = _make_token(rsa_key, _base_claims({"scope": "cao:read"}))
-    assert auth.extract_scopes_from_token(token) == ["cao:read"]
+    token = _make_token(rsa_key, _base_claims({"scope": "museloop:read"}))
+    assert auth.extract_scopes_from_token(token) == ["museloop:read"]
 
 
 def test_local_token_mode_internal_hop_helpers(monkeypatch):
-    """CAO's own clients forward the token and see no misconfiguration: the one
+    """MUSELOOP's own clients forward the token and see no misconfiguration: the one
     variable is both the enable switch and the credential."""
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
     assert auth.get_local_bearer() == LOCAL_TOKEN
     assert auth.local_auth_misconfig_error() is None
     assert auth.get_scopes_for_local_token() == auth.FULL_SCOPE_SET

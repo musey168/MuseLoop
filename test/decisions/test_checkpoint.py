@@ -16,17 +16,17 @@ from click.testing import CliRunner
 
 @pytest.fixture(autouse=True)
 def isolated_settings(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("CAO_HOME_DIR", str(tmp_path / "cao"))
-    monkeypatch.setattr(settings_service, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setenv("MUSELOOP_HOME_DIR", str(tmp_path / "museloop"))
+    monkeypatch.setattr(settings_service, "MUSELOOP_HOME_DIR", tmp_path)
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", tmp_path / "settings.json")
     for key in (
-        "CAO_DECISION_MODEL_ROUTE",
-        "CAO_DECISION_EFFORT_ROUTE",
-        "CAO_DECISION_ON_TIMEOUT_MS",
-        "CAO_DECISION_CONFIDENCE_THRESHOLD",
+        "MUSELOOP_DECISION_MODEL_ROUTE",
+        "MUSELOOP_DECISION_EFFORT_ROUTE",
+        "MUSELOOP_DECISION_ON_TIMEOUT_MS",
+        "MUSELOOP_DECISION_CONFIDENCE_THRESHOLD",
     ):
         monkeypatch.delenv(key, raising=False)
 
@@ -51,13 +51,13 @@ def row_values(state="on", decision_status="done"):
     ],
 )
 def test_effort_uses_policy_not_provider_config(provider, config):
-    from cli_agent_orchestrator.decisions.policy import (
+    from museloop.decisions.policy import (
         IDENTITY_POLICY,
         PolicyBounds,
         resolve_fallback,
     )
-    from cli_agent_orchestrator.decisions.types import Fallback
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.decisions.types import Fallback
+    from museloop.models.agent_profile import AgentProfile
 
     profile = AgentProfile(name="worker", description="worker", **config)
     assert resolve_fallback(
@@ -110,7 +110,7 @@ def test_sweep_emits_once_per_changed_row(setup_engine):
 def test_key_cache_refresh_has_one_key_open(tmp_path, monkeypatch):
     from pathlib import Path
 
-    from cli_agent_orchestrator.decisions.hashing import KeyCache, load_key
+    from museloop.decisions.hashing import KeyCache, load_key
 
     path = tmp_path / "decision-hash.key"
     load_key(path)
@@ -132,7 +132,7 @@ def test_key_cache_refresh_has_one_key_open(tmp_path, monkeypatch):
 def test_loose_key_file_is_restricted_on_read(tmp_path):
     import stat
 
-    from cli_agent_orchestrator.decisions.hashing import KeyCache
+    from museloop.decisions.hashing import KeyCache
 
     path = tmp_path / "decision-hash.key"
     path.write_bytes(b"k" * 32)
@@ -143,7 +143,7 @@ def test_loose_key_file_is_restricted_on_read(tmp_path):
 
 
 def test_owner_only_key_file_is_not_rechmodded(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.decisions.hashing import KeyCache, load_key
+    from museloop.decisions.hashing import KeyCache, load_key
 
     path = tmp_path / "decision-hash.key"
     load_key(path)
@@ -154,7 +154,7 @@ def test_owner_only_key_file_is_not_rechmodded(tmp_path, monkeypatch):
 def test_key_file_that_cannot_be_restricted_is_not_used(
     setup_engine, tmp_path, monkeypatch, caplog
 ):
-    from cli_agent_orchestrator.decisions.hashing import InsecureKeyError, KeyCache
+    from museloop.decisions.hashing import InsecureKeyError, KeyCache
 
     path = tmp_path / "loose.key"
     path.write_bytes(b"k" * 32)
@@ -170,7 +170,7 @@ def test_key_file_that_cannot_be_restricted_is_not_used(
 
 
 def test_key_cleanup_ignores_active_temp(tmp_path):
-    from cli_agent_orchestrator.decisions.hashing import cleanup_temps
+    from museloop.decisions.hashing import cleanup_temps
 
     key = tmp_path / "decision-hash.key"
     fresh = tmp_path / ".decision-hash-fresh"
@@ -184,7 +184,7 @@ def test_key_cleanup_ignores_active_temp(tmp_path):
 
 
 def test_key_publication_retries_disappeared_temp(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.decisions.hashing import load_key
+    from museloop.decisions.hashing import load_key
 
     original = os.link
     calls = []
@@ -222,8 +222,8 @@ def test_record_hash_and_utf8_bytes(setup_engine):
 
 
 def test_empty_provider_validation_and_unset():
-    from cli_agent_orchestrator.decisions.policy import PolicyBounds
-    from cli_agent_orchestrator.decisions.settings import load_settings, set_tier
+    from museloop.decisions.policy import PolicyBounds
+    from museloop.decisions.settings import load_settings, set_tier
 
     policy = PolicyBounds(default_tier="small", max_tier="medium")
     policy.validate({"codex": {}})
@@ -244,10 +244,10 @@ def test_empty_provider_validation_and_unset():
 async def test_malformed_explicit_precedes_policy_without_record(
     setup_engine, state, point, value, options
 ):
-    from cli_agent_orchestrator.decisions.policy import DecisionInputError, PolicyBounds
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.targets import TargetKind
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.policy import DecisionInputError, PolicyBounds
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.targets import TargetKind
+    from museloop.decisions.types import PointState
 
     engine, req, decider, store, events, settings = setup_engine
     engine.settings_loader = lambda: replace(
@@ -271,13 +271,13 @@ def test_full_same_user_definition():
 
     It used to read "not settable through MCP or any agent-facing API", which was
     never true of ``decisions_set_point`` on the operations MCP server and is now
-    replaced by the two rules that are: the ``@cao-ops-mcp-server`` grant, and
+    replaced by the two rules that are: the ``@museloop-ops-mcp-server`` grant, and
     halt-lifting refused for any bound terminal even with it.
     """
-    from cli_agent_orchestrator.decisions.settings import SAME_USER
+    from museloop.decisions.settings import SAME_USER
 
     assert "'Operator only' means an operator context" in SAME_USER
-    assert "@cao-ops-mcp-server" in SAME_USER
+    assert "@museloop-ops-mcp-server" in SAME_USER
     assert "lifting a halt is refused there even with it" in SAME_USER
     assert "not a privilege boundary" in SAME_USER
     assert "not settable through MCP" not in SAME_USER
@@ -286,8 +286,8 @@ def test_full_same_user_definition():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("value", [7, None, []])
 async def test_invalid_binding_never_uses_builtin(setup_engine, value, caplog):
-    from cli_agent_orchestrator.decisions.settings import load_settings
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.decisions.settings import load_settings
+    from museloop.services import settings_service
 
     engine, req, decider, store, _, _ = setup_engine
     settings_service.SETTINGS_FILE.write_text(
@@ -314,8 +314,8 @@ async def test_invalid_binding_never_uses_builtin(setup_engine, value, caplog):
     ],
 )
 def test_malformed_setters_preserve_file(data, action, label):
-    from cli_agent_orchestrator.decisions import settings
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.decisions import settings
+    from museloop.services import settings_service
 
     settings_service.SETTINGS_FILE.write_text(json.dumps(data))
     original = settings_service.SETTINGS_FILE.read_bytes()
@@ -332,9 +332,9 @@ def test_malformed_setters_preserve_file(data, action, label):
 
 
 def test_malformed_block_cli_and_ops_errors():
-    from cli_agent_orchestrator.cli.commands.decisions import decisions
-    from cli_agent_orchestrator.ops_mcp_server.decision_tools import register_decision_tools
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.cli.commands.decisions import decisions
+    from museloop.ops_mcp_server.decision_tools import register_decision_tools
+    from museloop.services import settings_service
 
     settings_service.SETTINGS_FILE.write_text('{"model_tiers": []}')
     result = CliRunner().invoke(decisions, ["tier", "codex", "small", "x"])
@@ -360,8 +360,8 @@ def test_malformed_block_cli_and_ops_errors():
 
 @pytest.mark.parametrize("value", [True, False, float("nan"), "bad", None])
 def test_invalid_numeric_uses_defaults(value, caplog):
-    from cli_agent_orchestrator.decisions.settings import load_settings
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.decisions.settings import load_settings
+    from museloop.services import settings_service
 
     settings_service.SETTINGS_FILE.write_text(
         json.dumps(
@@ -411,7 +411,7 @@ def test_store_emission_orders(setup_engine, order):
 
 
 def test_policy_checked_set_and_lower_tiers():
-    from cli_agent_orchestrator.decisions.policy import (
+    from museloop.decisions.policy import (
         IDENTITY_POLICY,
         PolicyBounds,
         PolicyConfigError,
@@ -429,7 +429,7 @@ def test_policy_checked_set_and_lower_tiers():
 
 @pytest.mark.parametrize("empty_target", [None, {}], ids=["absent", "empty"])
 def test_explicit_allowed_provider_requires_a_mapping(empty_target):
-    from cli_agent_orchestrator.decisions.policy import PolicyBounds, PolicyConfigError
+    from museloop.decisions.policy import PolicyBounds, PolicyConfigError
 
     tiers = {"claude_code": {"small": "model-c"}}
     if empty_target is not None:
@@ -446,7 +446,7 @@ def test_explicit_allowed_provider_requires_a_mapping(empty_target):
 
 @pytest.mark.parametrize("empty_target", [None, {}], ids=["absent", "empty"])
 def test_unrestricted_provider_validation_keeps_empty_maps_unchanged(empty_target):
-    from cli_agent_orchestrator.decisions.policy import IDENTITY_POLICY, PolicyBounds
+    from museloop.decisions.policy import IDENTITY_POLICY, PolicyBounds
 
     tiers = {"claude_code": {"small": "model-c"}}
     if empty_target is not None:
@@ -457,7 +457,7 @@ def test_unrestricted_provider_validation_keeps_empty_maps_unchanged(empty_targe
 
 
 def test_exact_input_error_texts():
-    from cli_agent_orchestrator.decisions.policy import (
+    from museloop.decisions.policy import (
         PolicyBounds,
         PolicyViolation,
         ProviderNotAllowedError,
@@ -479,13 +479,13 @@ def test_exact_input_error_texts():
 
 
 def test_cap_controls_and_fallback_sources():
-    from cli_agent_orchestrator.decisions.policy import (
+    from museloop.decisions.policy import (
         IDENTITY_POLICY,
         PolicyBounds,
         resolve_fallback,
     )
-    from cli_agent_orchestrator.decisions.types import Fallback
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.decisions.types import Fallback
+    from museloop.models.agent_profile import AgentProfile
 
     policy = PolicyBounds(default_tier="small", max_tier="medium")
     assert policy.cap("model.route", "small") == ("small", False)
@@ -501,8 +501,8 @@ def test_cap_controls_and_fallback_sources():
 
 
 def test_settings_layers_limits_and_flags(monkeypatch):
-    from cli_agent_orchestrator.decisions.settings import apply_flags, load_settings, tune
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.decisions.settings import apply_flags, load_settings, tune
+    from museloop.services import settings_service
 
     settings = load_settings()
     assert settings.on_timeout_ms == 1000 and settings.retention_days == 90
@@ -523,16 +523,16 @@ def test_settings_layers_limits_and_flags(monkeypatch):
     assert settings.points["model.route"].state.value == "off"
     assert settings.on_timeout_ms == 5000 and settings.confidence_threshold == 0
     assert (settings.max_concurrent, settings.max_pending, settings.shadow_timeout_ms) == (1, 0, 50)
-    monkeypatch.setenv("CAO_DECISION_MODEL_ROUTE", "on")
+    monkeypatch.setenv("MUSELOOP_DECISION_MODEL_ROUTE", "on")
     assert (
-        load_settings(environment={"CAO_DECISION_MODEL_ROUTE": "invalid"})
+        load_settings(environment={"MUSELOOP_DECISION_MODEL_ROUTE": "invalid"})
         .points["model.route"]
         .state.value
         == "off"
     )
-    monkeypatch.setenv("CAO_DECISION_ON_TIMEOUT_MS", "123")
-    monkeypatch.setenv("CAO_DECISION_CONFIDENCE_THRESHOLD", ".83")
-    monkeypatch.setenv("CAO_DECISION_EFFORT_ROUTE", "shadow")
+    monkeypatch.setenv("MUSELOOP_DECISION_ON_TIMEOUT_MS", "123")
+    monkeypatch.setenv("MUSELOOP_DECISION_CONFIDENCE_THRESHOLD", ".83")
+    monkeypatch.setenv("MUSELOOP_DECISION_EFFORT_ROUTE", "shadow")
     settings = load_settings()
     assert settings.on_timeout_ms == 123 and settings.confidence_threshold == 0.83
     assert settings.points["effort.route"].state.value == "shadow"
@@ -563,8 +563,8 @@ def test_settings_layers_limits_and_flags(monkeypatch):
     ],
 )
 def test_tune_refuses_out_of_range_and_keeps_file(kwargs):
-    from cli_agent_orchestrator.decisions.settings import load_settings, tune
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.decisions.settings import load_settings, tune
+    from museloop.services import settings_service
 
     settings_service.SETTINGS_FILE.write_text('{"decisions": {"retention_days": 30}}')
     before = settings_service.SETTINGS_FILE.read_bytes()
@@ -575,8 +575,8 @@ def test_tune_refuses_out_of_range_and_keeps_file(kwargs):
 
 
 def test_tune_accepts_range_bounds():
-    from cli_agent_orchestrator.decisions.settings import load_settings, tune
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.decisions.settings import load_settings, tune
+    from museloop.services import settings_service
 
     settings_service.SETTINGS_FILE.write_text("{}")
     tune(on_timeout_ms=50, threshold=0, retention_days=1)
@@ -606,8 +606,8 @@ def test_tune_accepts_range_bounds():
     ],
 )
 def test_cli_tune_refuses_out_of_range(args, message):
-    from cli_agent_orchestrator.cli.commands.decisions import decisions
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.cli.commands.decisions import decisions
+    from museloop.services import settings_service
 
     result = CliRunner().invoke(decisions, ["tune", *args])
     assert result.exit_code == 2 and message in result.output
@@ -615,8 +615,8 @@ def test_cli_tune_refuses_out_of_range(args, message):
 
 
 def test_cli_tune_refuses_non_finite_threshold():
-    from cli_agent_orchestrator.cli.commands.decisions import decisions
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.cli.commands.decisions import decisions
+    from museloop.services import settings_service
 
     result = CliRunner().invoke(decisions, ["tune", "--threshold", "nan"])
     assert result.exit_code == 1 and "threshold must be between 0 and 1" in result.output
@@ -633,8 +633,8 @@ def test_cli_tune_refuses_non_finite_threshold():
     ],
 )
 def test_hand_edited_out_of_range_is_clamped_with_warning(key, value, attribute, expected, caplog):
-    from cli_agent_orchestrator.decisions.settings import load_settings
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.decisions.settings import load_settings
+    from museloop.services import settings_service
 
     settings_service.SETTINGS_FILE.write_text(json.dumps({"decisions": {key: value}}))
     assert getattr(load_settings(), attribute) == expected
@@ -642,8 +642,8 @@ def test_hand_edited_out_of_range_is_clamped_with_warning(key, value, attribute,
 
 
 def test_in_range_settings_do_not_warn(caplog):
-    from cli_agent_orchestrator.decisions.settings import load_settings
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.decisions.settings import load_settings
+    from museloop.services import settings_service
 
     settings_service.SETTINGS_FILE.write_text(
         json.dumps({"decisions": {"retention_days": 1, "on_timeout_ms": 5000}})
@@ -662,7 +662,7 @@ def test_in_range_settings_do_not_warn(caplog):
     ],
 )
 def test_decision_flag_refuses_unknown_state_before_applying(values, monkeypatch):
-    from cli_agent_orchestrator.decisions.settings import STATE_ENV, apply_flags
+    from museloop.decisions.settings import STATE_ENV, apply_flags
 
     with pytest.raises(ValueError, match=r"decision flag must be <point>=off\|shadow\|on"):
         apply_flags(values)
@@ -670,18 +670,18 @@ def test_decision_flag_refuses_unknown_state_before_applying(values, monkeypatch
 
 
 def test_server_rejects_invalid_decision_flag(monkeypatch, capsys):
-    from cli_agent_orchestrator.api import main as api_main
+    from museloop.api import main as api_main
 
-    monkeypatch.setattr(sys, "argv", ["cao-server", "--decision", "model.route=onn"])
+    monkeypatch.setattr(sys, "argv", ["museloop-server", "--decision", "model.route=onn"])
     with pytest.raises(SystemExit) as raised:
         api_main.main()
     assert raised.value.code == 2
     assert "decision flag must be <point>=off|shadow|on" in capsys.readouterr().err
-    assert "CAO_DECISION_MODEL_ROUTE" not in os.environ
+    assert "MUSELOOP_DECISION_MODEL_ROUTE" not in os.environ
 
 
 def test_model_tier_malformed_and_empty_maps(caplog):
-    from cli_agent_orchestrator.services.model_tiers import load_model_tiers
+    from museloop.services.model_tiers import load_model_tiers
 
     assert load_model_tiers({"model_tiers": {"codex": []}}) == {}
     assert load_model_tiers({"model_tiers": {"codex": {"small": "bad model"}}}) == {"codex": {}}
@@ -693,7 +693,7 @@ def test_model_tier_malformed_and_empty_maps(caplog):
 async def test_registry_declarations_are_cached(defect, caplog):
     from test.fixtures.decision_conformance import ConfidentDecider
 
-    from cli_agent_orchestrator.decisions.registry import DeciderRegistry
+    from museloop.decisions.registry import DeciderRegistry
 
     decider = ConfidentDecider()
     decider.name = "wrong" if defect == "name" else "fixture"
@@ -714,8 +714,8 @@ async def test_registry_declarations_are_cached(defect, caplog):
 
 @pytest.mark.asyncio
 async def test_registry_metadata_lazy_duplicate_warning(monkeypatch, caplog):
-    from cli_agent_orchestrator.decisions import registry as module
-    from cli_agent_orchestrator.decisions.fixed_table import FixedTableDecider
+    from museloop.decisions import registry as module
+    from museloop.decisions.fixed_table import FixedTableDecider
 
     first = Mock(return_value=FixedTableDecider)
     second = Mock(return_value=FixedTableDecider)
@@ -737,8 +737,8 @@ async def test_registry_metadata_lazy_duplicate_warning(monkeypatch, caplog):
 
 @pytest.mark.asyncio
 async def test_fixed_table_role_and_unsure():
-    from cli_agent_orchestrator.decisions.fixed_table import FixedTableDecider
-    from cli_agent_orchestrator.decisions.types import DecisionFacts, DecisionRequest
+    from museloop.decisions.fixed_table import FixedTableDecider
+    from museloop.decisions.types import DecisionFacts, DecisionRequest
 
     decider = FixedTableDecider()
     request = DecisionRequest(
@@ -756,8 +756,8 @@ async def test_fixed_table_role_and_unsure():
 
 
 def test_shadow_upper_limits():
-    from cli_agent_orchestrator.decisions.settings import load_settings
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.decisions.settings import load_settings
+    from museloop.services import settings_service
 
     settings_service.SETTINGS_FILE.write_text(
         json.dumps(
@@ -777,7 +777,7 @@ def test_shadow_upper_limits():
 
 
 def test_telemetry_uses_explicit_attribute_allowlist(monkeypatch):
-    from cli_agent_orchestrator.decisions import telemetry
+    from museloop.decisions import telemetry
 
     tracer = Mock()
     meter = Mock()
@@ -797,9 +797,9 @@ def test_telemetry_uses_explicit_attribute_allowlist(monkeypatch):
         }
     )
     attributes = tracer.start_as_current_span.call_args.kwargs["attributes"]
-    assert set(attributes) == {"cao.decision.point", "cao.decision.state", "cao.decision.outcome"}
+    assert set(attributes) == {"museloop.decision.point", "museloop.decision.state", "museloop.decision.outcome"}
     labels = meter.create_counter.return_value.add.call_args.args[1]
-    assert set(labels) == {"cao.decision.point", "cao.decision.state", "cao.decision.outcome"}
+    assert set(labels) == {"museloop.decision.point", "museloop.decision.state", "museloop.decision.outcome"}
 
 
 def test_completed_shadow_recovery_must_not_export_twice(setup_engine):
@@ -856,8 +856,8 @@ async def test_failed_shadow_task_is_not_reexported_by_launch_sweep(setup_engine
     "fields", [{"effort.route": "max"}, {"model.route": "xlarge"}, {"other.route": "auto"}]
 )
 async def test_installed_off_malformed_fields_are_untouched(setup_engine, fields):
-    from cli_agent_orchestrator.decisions.settings import DecisionSettings
-    from cli_agent_orchestrator.decisions.targets import TargetKind
+    from museloop.decisions.settings import DecisionSettings
+    from museloop.decisions.targets import TargetKind
 
     engine, req, decider, store, events, settings = setup_engine
     engine.settings_loader = DecisionSettings
@@ -875,10 +875,10 @@ async def test_installed_off_malformed_fields_are_untouched(setup_engine, fields
 @pytest.mark.asyncio
 @pytest.mark.parametrize("state", ["off", "shadow", "on"])
 async def test_unknown_point_refused_before_policy_when_checks_run(setup_engine, state):
-    from cli_agent_orchestrator.decisions.policy import DecisionInputError, PolicyBounds
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.targets import TargetKind
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.policy import DecisionInputError, PolicyBounds
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.targets import TargetKind
+    from museloop.decisions.types import PointState
 
     engine, req, decider, store, events, settings = setup_engine
     engine.settings_loader = lambda: replace(

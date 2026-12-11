@@ -41,7 +41,7 @@ bv = _load("bump_version")
 arv = _load("assert_release_version")
 release_commit = _load("release_commit")
 
-FEATURE = Path(".devcontainer") / "features" / "cao" / "devcontainer-feature.json"
+FEATURE = Path(".devcontainer") / "features" / "museloop" / "devcontainer-feature.json"
 RELEASE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "release.yml"
 
 
@@ -92,7 +92,7 @@ def tree(tmp_path: Path, monkeypatch) -> Path:
 
 def _set_root_version(text: str, version: str) -> str:
     return re.sub(
-        r'(\[\[package\]\]\nname = "cli-agent-orchestrator"\nversion = )"[^"]+"',
+        r'(\[\[package\]\]\nname = "museloop"\nversion = )"[^"]+"',
         rf'\1"{version}"',
         text,
         count=1,
@@ -220,7 +220,7 @@ class TestUpdateUvLock:
         old = _current(tree)
         uv = FakeUv(tree / "uv.lock", _moves_version("9.9.9"))
         bv.update_uv_lock(old, "9.9.9", run=uv)
-        assert arv.lock_version("cli-agent-orchestrator", tree / "uv.lock") == "9.9.9"
+        assert arv.lock_version("museloop", tree / "uv.lock") == "9.9.9"
         assert uv.calls == [["uv", "lock"], ["uv", "lock", "--locked"]]
 
     def test_the_relock_runs_without_the_workflow_lock_flags(self, tree, monkeypatch):

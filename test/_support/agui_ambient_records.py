@@ -1,4 +1,4 @@
-"""Deterministic CAO event records for the ambient AG-UI stream tests.
+"""Deterministic MUSELOOP event records for the ambient AG-UI stream tests.
 
 One record per primitive (and the generative-UI and legacy-envelope shapes), in
 the bus/EventLog record format ``agui_stream.to_agui_event`` consumes. Shared by
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-SESSION = "cao-fleet-demo"
+SESSION = "museloop-fleet-demo"
 
 
 def _rec(rid: str, kind: str, ts: str, terminal_id: Any, detail: Dict[str, Any]) -> Dict[str, Any]:

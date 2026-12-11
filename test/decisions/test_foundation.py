@@ -10,27 +10,27 @@ from sqlalchemy.orm import sessionmaker
 @pytest.fixture(autouse=True)
 def isolated(monkeypatch, tmp_path):
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("CAO_HOME_DIR", str(tmp_path / "cao"))
-    from cli_agent_orchestrator.services import settings_service
+    monkeypatch.setenv("MUSELOOP_HOME_DIR", str(tmp_path / "museloop"))
+    from museloop.services import settings_service
 
-    monkeypatch.setattr(settings_service, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr(settings_service, "MUSELOOP_HOME_DIR", tmp_path)
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", tmp_path / "settings.json")
     for key in (
-        "CAO_DECISION_MODEL_ROUTE",
-        "CAO_DECISION_EFFORT_ROUTE",
-        "CAO_DECISION_ON_TIMEOUT_MS",
-        "CAO_DECISION_CONFIDENCE_THRESHOLD",
+        "MUSELOOP_DECISION_MODEL_ROUTE",
+        "MUSELOOP_DECISION_EFFORT_ROUTE",
+        "MUSELOOP_DECISION_ON_TIMEOUT_MS",
+        "MUSELOOP_DECISION_CONFIDENCE_THRESHOLD",
     ):
         monkeypatch.delenv(key, raising=False)
 
 
 def test_ordered_options_and_typed_fallback():
-    from cli_agent_orchestrator.decisions.policy import (
+    from museloop.decisions.policy import (
         IDENTITY_POLICY,
         PolicyBounds,
         resolve_fallback,
     )
-    from cli_agent_orchestrator.decisions.types import (
+    from museloop.decisions.types import (
         EFFORT_ROUTE,
         MODEL_ROUTE,
         Fallback,
@@ -66,14 +66,14 @@ def test_ordered_options_and_typed_fallback():
     ],
 )
 def test_policy_invalid(kwargs, expected):
-    from cli_agent_orchestrator.decisions.policy import PolicyBounds, PolicyConfigError
+    from museloop.decisions.policy import PolicyBounds, PolicyConfigError
 
     with pytest.raises(PolicyConfigError, match=expected):
         PolicyBounds(**kwargs).validate({})
 
 
 def test_policy_mapping_and_cap():
-    from cli_agent_orchestrator.decisions.policy import (
+    from museloop.decisions.policy import (
         PolicyBounds,
         PolicyConfigError,
         PolicyViolation,
@@ -95,7 +95,7 @@ def test_policy_mapping_and_cap():
 
 
 def test_settings_precedence_clamps_and_invalid(monkeypatch):
-    from cli_agent_orchestrator.decisions.settings import (
+    from museloop.decisions.settings import (
         load_settings,
         set_exclusions,
         set_point,
@@ -105,11 +105,11 @@ def test_settings_precedence_clamps_and_invalid(monkeypatch):
     )
 
     set_point("model.route", "shadow")
-    monkeypatch.setenv("CAO_DECISION_MODEL_ROUTE", "on")
+    monkeypatch.setenv("MUSELOOP_DECISION_MODEL_ROUTE", "on")
     assert load_settings().points["model.route"].state.value == "on"
-    off = load_settings(environment={"CAO_DECISION_MODEL_ROUTE": "off"})
+    off = load_settings(environment={"MUSELOOP_DECISION_MODEL_ROUTE": "off"})
     assert off.points["model.route"].state.value == "off"
-    monkeypatch.setenv("CAO_DECISION_MODEL_ROUTE", "invalid")
+    monkeypatch.setenv("MUSELOOP_DECISION_MODEL_ROUTE", "invalid")
     assert load_settings().points["model.route"].state.value == "off"
     tune(on_timeout_ms=50, threshold=1, retention_days=30)
     assert load_settings().on_timeout_ms == 50
@@ -124,17 +124,17 @@ def test_settings_precedence_clamps_and_invalid(monkeypatch):
     assert load_settings().points["model.route"].exclude_profiles == ()
     with pytest.raises(ValueError):
         set_table("model.route", "simple", role="worker")
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     settings_service.SETTINGS_FILE.write_text("broken")
     assert all(
         p.state.value == "off"
-        for p in load_settings(environment={"CAO_DECISION_MODEL_ROUTE": "on"}).points.values()
+        for p in load_settings(environment={"MUSELOOP_DECISION_MODEL_ROUTE": "on"}).points.values()
     )
 
 
 def test_model_tiers_invalid_entries(caplog):
-    from cli_agent_orchestrator.services.model_tiers import load_model_tiers
+    from museloop.services.model_tiers import load_model_tiers
 
     assert load_model_tiers(
         {
@@ -149,9 +149,9 @@ def test_model_tiers_invalid_entries(caplog):
 
 @pytest.mark.asyncio
 async def test_registry_lazy_cached_and_fixed_table():
-    from cli_agent_orchestrator.decisions.fixed_table import FixedTableDecider
-    from cli_agent_orchestrator.decisions.registry import DeciderRegistry
-    from cli_agent_orchestrator.decisions.types import DecisionFacts, DecisionRequest
+    from museloop.decisions.fixed_table import FixedTableDecider
+    from museloop.decisions.registry import DeciderRegistry
+    from museloop.decisions.types import DecisionFacts, DecisionRequest
 
     calls = []
 
@@ -186,7 +186,7 @@ async def test_registry_lazy_cached_and_fixed_table():
 
 @pytest.mark.asyncio
 async def test_registry_failure_cached(caplog):
-    from cli_agent_orchestrator.decisions.registry import DeciderRegistry
+    from museloop.decisions.registry import DeciderRegistry
 
     calls = []
 
@@ -203,7 +203,7 @@ async def test_registry_failure_cached(caplog):
 
 
 def test_key_rotation_race_and_short_key(tmp_path):
-    from cli_agent_orchestrator.decisions.hashing import (
+    from museloop.decisions.hashing import (
         KeyCache,
         cleanup_temps,
         load_key,
@@ -233,8 +233,8 @@ def test_key_rotation_race_and_short_key(tmp_path):
 
 
 def test_store_migration_bind_sweep_purge_retention(tmp_path):
-    from cli_agent_orchestrator.clients import database
-    from cli_agent_orchestrator.decisions.store import DecisionStore
+    from museloop.clients import database
+    from museloop.decisions.store import DecisionStore
 
     engine = create_engine("sqlite:///" + str(tmp_path / "state.db"))
     database.DecisionRecordModel.__table__.create(engine)
@@ -282,7 +282,7 @@ def test_key_two_process_publish_race(tmp_path):
 
     code = """import os, sys
 from pathlib import Path
-from cli_agent_orchestrator.decisions.hashing import load_key
+from museloop.decisions.hashing import load_key
 link = os.link
 def synchronized_link(source, target):
     print('ready', flush=True)
@@ -298,7 +298,7 @@ print(load_key(Path(sys.argv[1])).hex(), flush=True)
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
-            env={**os.environ, "HOME": str(tmp_path), "CAO_HOME_DIR": str(tmp_path / "cao")},
+            env={**os.environ, "HOME": str(tmp_path), "MUSELOOP_HOME_DIR": str(tmp_path / "museloop")},
         )
         for _ in range(2)
     ]
@@ -320,8 +320,8 @@ print(load_key(Path(sys.argv[1])).hex(), flush=True)
 
 
 def test_tier_reader_unreadable_and_invalid_root():
-    from cli_agent_orchestrator.services import settings_service
-    from cli_agent_orchestrator.services.model_tiers import load_model_tiers
+    from museloop.services import settings_service
+    from museloop.services.model_tiers import load_model_tiers
 
     assert load_model_tiers() == {}
     settings_service.SETTINGS_FILE.write_text("broken")
@@ -332,7 +332,7 @@ def test_tier_reader_unreadable_and_invalid_root():
 def test_create_all_adds_decision_table_to_existing_database(tmp_path):
     from sqlalchemy import text
 
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     # init_db's create_all creates the table on old databases; no separate migrator is needed.
     assert database.DecisionRecordModel.__table__ in database.Base.metadata.sorted_tables
@@ -349,9 +349,9 @@ def test_create_all_adds_decision_table_to_existing_database(tmp_path):
 
 
 def test_cleanup_uses_decision_retention_window(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.clients import database
-    from cli_agent_orchestrator.decisions.store import DecisionStore
-    from cli_agent_orchestrator.services import cleanup_service, settings_service
+    from museloop.clients import database
+    from museloop.decisions.store import DecisionStore
+    from museloop.services import cleanup_service, settings_service
 
     db = create_engine("sqlite:///" + str(tmp_path / "cleanup.db"))
     database.Base.metadata.create_all(db)

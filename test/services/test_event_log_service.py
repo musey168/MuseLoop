@@ -10,12 +10,12 @@ from datetime import datetime, timedelta, timezone
 from hypothesis import given
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.services.event_log_service import (
+from museloop.services.event_log_service import (
     RING_CAPACITY,
     EventLog,
     get_event_log,
 )
-from cli_agent_orchestrator.services.event_primitives import PRIMITIVES
+from museloop.services.event_primitives import PRIMITIVES
 
 
 def _fill(log: EventLog, count: int) -> None:
@@ -248,7 +248,7 @@ class TestEventLogEdgeCases:
         assert ev["id"] in ids  # naive-but-recent row is retained
 
     def test_reset_event_log_drops_singleton(self) -> None:
-        from cli_agent_orchestrator.services.event_log_service import reset_event_log
+        from museloop.services.event_log_service import reset_event_log
 
         first = get_event_log()
         reset_event_log()

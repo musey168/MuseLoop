@@ -2,11 +2,11 @@
 
 ``clients/database.py`` binds ``SessionLocal`` to a module-global engine at
 import but only ``init_db()`` creates the tables, and ``test/conftest.py``'s
-``_hermetic_cao_env`` deliberately leaves ``CAO_HOME_DIR`` alone so tests see
-the documented default home layout. Before the ``_cao_home_schema`` fixture,
+``_hermetic_museloop_env`` deliberately leaves ``MUSELOOP_HOME_DIR`` alone so tests see
+the documented default home layout. Before the ``_museloop_home_schema`` fixture,
 that combination meant a throwaway home had tables only if some earlier test in
 the same process happened to call ``init_db()`` itself -- so
-``CAO_HOME_DIR=$(mktemp -d) uv run pytest test/services/vault`` reported 50
+``MUSELOOP_HOME_DIR=$(mktemp -d) uv run pytest test/services/vault`` reported 50
 ``no such table: project_aliases`` failures dressed up as
 ``VaultConfigUnavailableError`` security refusals, and
 ``test_session_service.py`` reported 29. Both passed inside a warm home.
@@ -35,7 +35,7 @@ from typing import Any
 import pytest
 from sqlalchemy import inspect as sa_inspect
 
-from cli_agent_orchestrator.clients import database
+from museloop.clients import database
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -72,10 +72,10 @@ import sys
 import time
 
 from sqlalchemy import inspect as sa_inspect
-from test.conftest import SCHEMA_INIT_LOCK_NAME, ensure_cao_home_schema
+from test.conftest import SCHEMA_INIT_LOCK_NAME, ensure_museloop_home_schema
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.constants import DB_DIR
+from museloop.clients import database
+from museloop.constants import DB_DIR
 
 barrier_dir = pathlib.Path(sys.argv[1])
 go = barrier_dir / "go"
@@ -88,7 +88,7 @@ while not go.exists():
     if spins % 10000 == 0 and time.monotonic() > deadline:
         raise SystemExit("barrier timed out waiting for the parent's release")
 
-ensure_cao_home_schema()
+ensure_museloop_home_schema()
 
 # Prove this process can actually use the schema, not merely that it survived.
 present = set(sa_inspect(database.engine).get_table_names())
@@ -117,13 +117,13 @@ def _fixture_marker(fixture: Any) -> Any:
 
 
 def test_root_conftest_schema_fixture_is_session_scoped_and_autouse():
-    marker = _fixture_marker(root_conftest._cao_home_schema)
+    marker = _fixture_marker(root_conftest._museloop_home_schema)
     assert marker.autouse is True, (
-        "_cao_home_schema must be autouse: a fixture tests have to request by "
+        "_museloop_home_schema must be autouse: a fixture tests have to request by "
         "name is exactly the ordering dependence it exists to remove"
     )
     assert marker.scope == "session", (
-        f"_cao_home_schema must be session-scoped, got {marker.scope!r}; it runs "
+        f"_museloop_home_schema must be session-scoped, got {marker.scope!r}; it runs "
         "init_db() against the real configured home and must do so once, before "
         "the first test"
     )
@@ -143,15 +143,15 @@ def test_schema_exists_without_requesting_a_database_fixture():
 @pytest.mark.slow
 def test_canary_file_passes_alone_in_a_never_initialized_home(tmp_path: Path):
     """Run one real test file, alone, in a home with no schema at all."""
-    home = tmp_path / "cao-home"
+    home = tmp_path / "museloop-home"
     home.mkdir()
 
     env = {k: v for k, v in os.environ.items() if not k.startswith("COV_CORE")}
-    env["CAO_HOME_DIR"] = str(home)
+    env["MUSELOOP_HOME_DIR"] = str(home)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     # The outer session's assurance gates do not apply to this nested one, and an
     # unmet gate name would fail it for an unrelated reason.
-    env.pop("CAO_MUST_RUN", None)
+    env.pop("MUSELOOP_MUST_RUN", None)
 
     result = subprocess.run(
         [
@@ -178,7 +178,7 @@ def test_canary_file_passes_alone_in_a_never_initialized_home(tmp_path: Path):
         f"--- stdout ---\n{result.stdout[-4000:]}\n--- stderr ---\n{result.stderr[-2000:]}"
     )
     # The home really was fresh: the subprocess had to build the schema itself.
-    assert (home / "db" / "cli-agent-orchestrator.db").exists()
+    assert (home / "db" / "museloop.db").exists()
 
 
 def test_concurrent_processes_can_build_one_fresh_home(tmp_path: Path):
@@ -186,7 +186,7 @@ def test_concurrent_processes_can_build_one_fresh_home(tmp_path: Path):
 
     The fixture is per-session, and an xdist worker is a separate process with
     its own session, so N workers do the check-and-build N times against one
-    ``CAO_HOME_DIR``. Before the lock in ``ensure_cao_home_schema()``, all of
+    ``MUSELOOP_HOME_DIR``. Before the lock in ``ensure_museloop_home_schema()``, all of
     them saw no tables, all of them called ``init_db()``, and the losers died in
     ``Base.metadata.create_all()`` with ``table session_incarnations already
     exists`` -- which, for a session-scoped autouse fixture, is a setup error on
@@ -195,16 +195,16 @@ def test_concurrent_processes_can_build_one_fresh_home(tmp_path: Path):
     10587987).
 
     So: 8 processes, one fresh home, released together by a barrier, each
-    calling the real ``ensure_cao_home_schema()``. All 8 must exit clean and all
+    calling the real ``ensure_museloop_home_schema()``. All 8 must exit clean and all
     8 must see the schema.
     """
-    home = tmp_path / "cao-home"
+    home = tmp_path / "museloop-home"
     home.mkdir()
     barrier_dir = tmp_path / "barrier"
     barrier_dir.mkdir()
 
     env = {k: v for k, v in os.environ.items() if not k.startswith("COV_CORE")}
-    env["CAO_HOME_DIR"] = str(home)
+    env["MUSELOOP_HOME_DIR"] = str(home)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
 
     procs = [
@@ -250,5 +250,5 @@ def test_concurrent_processes_can_build_one_fresh_home(tmp_path: Path):
     )
     # One home, one database, one lock file -- the schema was built once and the
     # other seven observed it rather than rebuilding it.
-    assert (home / "db" / "cli-agent-orchestrator.db").exists()
+    assert (home / "db" / "museloop.db").exists()
     assert (home / "db" / root_conftest.SCHEMA_INIT_LOCK_NAME).exists()

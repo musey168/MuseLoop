@@ -45,12 +45,12 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers import kimi_cli as kimi_cli_module
-from cli_agent_orchestrator.providers import kimi_runtime_home as kimi_runtime_home_module
-from cli_agent_orchestrator.providers import kimi_transcript as kt
-from cli_agent_orchestrator.providers.base import OutputExtractionError
-from cli_agent_orchestrator.providers.kimi_cli import (
+from museloop.models.terminal import TerminalStatus
+from museloop.providers import kimi_cli as kimi_cli_module
+from museloop.providers import kimi_runtime_home as kimi_runtime_home_module
+from museloop.providers import kimi_transcript as kt
+from museloop.providers.base import OutputExtractionError
+from museloop.providers.kimi_cli import (
     CODE_CAPABILITY_FLAGS,
     KIMI_MCP_STARTUP_TIMEOUT_MS,
     KIMI_MCP_TOOL_TIMEOUT_MS,
@@ -67,7 +67,7 @@ from cli_agent_orchestrator.providers.kimi_cli import (
     kimi_trust_opt_in,
     reset_dialect_cache,
 )
-from cli_agent_orchestrator.providers.kimi_runtime_home import (
+from museloop.providers.kimi_runtime_home import (
     MAX_TRUST_ENTRIES,
     NEVER_COPY,
     PRESERVE_DIRS,
@@ -121,7 +121,7 @@ Options:
 
 # Reconstructed legacy `kimi-cli` surface: the MCP mechanism is a CLI flag and
 # neither `--auto` nor `--output-format` exists. `--agent-file` is deliberately
-# included because legacy CAO already passes it (a YAML agent file), which is
+# included because legacy MUSELOOP already passes it (a YAML agent file), which is
 # exactly why the CODE signature is an AND over three flags rather than a
 # single-flag test.
 LEGACY_HELP = """\
@@ -579,7 +579,7 @@ class TestKimiFixturePrivacyGuard:
     ``user@host`` prompts, and live Kimi session UUIDs.
 
     The family's scrub placeholders (``<HOME>``, ``<USER>@<HOST>``,
-    ``session_<UUID>``, ``<A0DIR>``, ``<CAOTMP>``) deliberately do not match
+    ``session_<UUID>``, ``<A0DIR>``, ``<MUSELOOPTMP>``) deliberately do not match
     the shapes below, so a re-capture that forgets to scrub fails here.
     """
 
@@ -678,7 +678,7 @@ class TestKimiTrustHandler:
     async def test_no_dialog_sends_nothing(self, provider):
         with pytest.MonkeyPatch.context() as mp:
             backend = MagicMock()
-            mp.setattr("cli_agent_orchestrator.providers.kimi_cli.get_backend", lambda: backend)
+            mp.setattr("museloop.providers.kimi_cli.get_backend", lambda: backend)
             handled = await provider._handle_trust_dialog("just a normal pane\n")
         assert handled is False
         backend.send_special_key.assert_not_called()
@@ -689,9 +689,9 @@ class TestKimiTrustHandler:
         with pytest.MonkeyPatch.context() as mp:
             backend = MagicMock()
             backend.get_pane_working_directory.return_value = dialog.workspace
-            mp.setattr("cli_agent_orchestrator.providers.kimi_cli.get_backend", lambda: backend)
+            mp.setattr("museloop.providers.kimi_cli.get_backend", lambda: backend)
             mp.setattr(
-                "cli_agent_orchestrator.services.status_monitor.status_monitor.notify_input_sent",
+                "museloop.services.status_monitor.status_monitor.notify_input_sent",
                 lambda *a, **k: None,
             )
             handled = await provider._handle_trust_dialog(pane)
@@ -706,7 +706,7 @@ class TestKimiTrustHandler:
         with pytest.MonkeyPatch.context() as mp:
             backend = MagicMock()
             backend.get_pane_working_directory.return_value = "/somewhere/else"
-            mp.setattr("cli_agent_orchestrator.providers.kimi_cli.get_backend", lambda: backend)
+            mp.setattr("museloop.providers.kimi_cli.get_backend", lambda: backend)
             with pytest.raises(Exception, match="other than this terminal"):
                 await provider._handle_trust_dialog(pane)
         backend.send_special_key.assert_not_called()
@@ -717,7 +717,7 @@ class TestKimiTrustHandler:
         with pytest.MonkeyPatch.context() as mp:
             backend = MagicMock()
             backend.get_pane_working_directory.return_value = None
-            mp.setattr("cli_agent_orchestrator.providers.kimi_cli.get_backend", lambda: backend)
+            mp.setattr("museloop.providers.kimi_cli.get_backend", lambda: backend)
             with pytest.raises(Exception, match="could not be verified"):
                 await provider._handle_trust_dialog(pane)
         backend.send_special_key.assert_not_called()
@@ -729,7 +729,7 @@ class TestKimiTrustHandler:
         with pytest.MonkeyPatch.context() as mp:
             backend = MagicMock()
             backend.get_pane_working_directory.return_value = dialog.workspace
-            mp.setattr("cli_agent_orchestrator.providers.kimi_cli.get_backend", lambda: backend)
+            mp.setattr("museloop.providers.kimi_cli.get_backend", lambda: backend)
             handled = await provider._handle_trust_dialog(pane)
         assert handled is False
         backend.send_special_key.assert_not_called()
@@ -754,7 +754,7 @@ class TestKimiTrustOptInKnob:
         assert kimi_trust_opt_in({}) is False
 
     def test_opt_in_is_not_exported_to_kimi(self, tmp_path):
-        """It is CAO's policy knob; Kimi has no corresponding setting.
+        """It is MUSELOOP's policy knob; Kimi has no corresponding setting.
 
         ``_kimi_source_home`` is redirected so building the launch command never
         reads the real ``~/.kimi-code``.
@@ -767,7 +767,7 @@ class TestKimiTrustOptInKnob:
 
 
 class TestKimiTrustOptInGate:
-    """A3-5 — CAO must not grant project trust on its own initiative.
+    """A3-5 — MUSELOOP must not grant project trust on its own initiative.
 
     The A3-5 probe against Kimi Code 0.43.1 established that choosing
     *Don't trust* exits the process, so trust is not optional for a working
@@ -792,8 +792,8 @@ class TestKimiTrustOptInGate:
         monkeypatch.delenv(KIMI_TRUST_OPT_IN_ENV, raising=False)
         backend = MagicMock()
         with pytest.MonkeyPatch.context() as mp:
-            mp.setattr("cli_agent_orchestrator.providers.kimi_cli.get_backend", lambda: backend)
-            with pytest.raises(Exception, match="CAO will not answer it"):
+            mp.setattr("museloop.providers.kimi_cli.get_backend", lambda: backend)
+            with pytest.raises(Exception, match="MUSELOOP will not answer it"):
                 await provider._handle_trust_dialog(dialog_pane)
 
         backend.send_special_key.assert_not_called()
@@ -805,8 +805,8 @@ class TestKimiTrustOptInGate:
         monkeypatch.setenv(KIMI_TRUST_OPT_IN_ENV, raw)
         backend = MagicMock()
         with pytest.MonkeyPatch.context() as mp:
-            mp.setattr("cli_agent_orchestrator.providers.kimi_cli.get_backend", lambda: backend)
-            with pytest.raises(Exception, match="CAO will not answer it"):
+            mp.setattr("museloop.providers.kimi_cli.get_backend", lambda: backend)
+            with pytest.raises(Exception, match="MUSELOOP will not answer it"):
                 await provider._handle_trust_dialog(dialog_pane)
 
         backend.send_special_key.assert_not_called()
@@ -819,7 +819,7 @@ class TestKimiTrustOptInGate:
         dialog = kt.detect_trust_dialog(dialog_pane.split("\n"))
         backend = MagicMock()
         with pytest.MonkeyPatch.context() as mp:
-            mp.setattr("cli_agent_orchestrator.providers.kimi_cli.get_backend", lambda: backend)
+            mp.setattr("museloop.providers.kimi_cli.get_backend", lambda: backend)
             with pytest.raises(Exception) as excinfo:
                 await provider._handle_trust_dialog(dialog_pane)
 
@@ -840,7 +840,7 @@ class TestKimiTrustOptInGate:
         monkeypatch.delenv(KIMI_TRUST_OPT_IN_ENV, raising=False)
         backend = MagicMock()
         with pytest.MonkeyPatch.context() as mp:
-            mp.setattr("cli_agent_orchestrator.providers.kimi_cli.get_backend", lambda: backend)
+            mp.setattr("museloop.providers.kimi_cli.get_backend", lambda: backend)
             with pytest.raises(Exception) as excinfo:
                 await provider._handle_trust_dialog(dialog_pane)
 
@@ -864,7 +864,7 @@ class TestKimiTrustOptInGate:
         monkeypatch.delenv(KIMI_TRUST_OPT_IN_ENV, raising=False)
         backend = MagicMock()
         with pytest.MonkeyPatch.context() as mp:
-            mp.setattr("cli_agent_orchestrator.providers.kimi_cli.get_backend", lambda: backend)
+            mp.setattr("museloop.providers.kimi_cli.get_backend", lambda: backend)
             handled = await provider._handle_trust_dialog("just a normal pane\n")
 
         assert handled is False
@@ -878,9 +878,9 @@ class TestKimiTrustOptInGate:
         backend = MagicMock()
         backend.get_pane_working_directory.return_value = dialog.workspace
         with pytest.MonkeyPatch.context() as mp:
-            mp.setattr("cli_agent_orchestrator.providers.kimi_cli.get_backend", lambda: backend)
+            mp.setattr("museloop.providers.kimi_cli.get_backend", lambda: backend)
             mp.setattr(
-                "cli_agent_orchestrator.services.status_monitor.status_monitor.notify_input_sent",
+                "museloop.services.status_monitor.status_monitor.notify_input_sent",
                 lambda *a, **k: None,
             )
             handled = await provider._handle_trust_dialog(dialog_pane)
@@ -924,7 +924,7 @@ class TestKimiCodeLaunchCommand:
         provider = _code_provider("term-abc")
         provider._kimi_source_home = tmp_path / "src"
         command = provider._build_kimi_code_command()
-        assert "CAO_TERMINAL_ID=term-abc" in command
+        assert "MUSELOOP_TERMINAL_ID=term-abc" in command
 
     def test_exports_term_override(self, tmp_path):
         provider = _code_provider()
@@ -1001,18 +1001,18 @@ class TestKimiCodeMarkdownAgent:
         profile.tools = None
         return provider, profile
 
-    def test_base_prompt_interpolated_before_cao_text(self):
-        provider, profile = self._provider_with_prompt("CAO INSTRUCTIONS")
+    def test_base_prompt_interpolated_before_museloop_text(self):
+        provider, profile = self._provider_with_prompt("MUSELOOP INSTRUCTIONS")
         rendered = provider._render_markdown_agent(profile)
         assert "${base_prompt}" in rendered
-        assert rendered.index("${base_prompt}") < rendered.index("CAO INSTRUCTIONS")
+        assert rendered.index("${base_prompt}") < rendered.index("MUSELOOP INSTRUCTIONS")
 
     def test_frontmatter_has_kebab_name(self):
         provider, profile = self._provider_with_prompt("hello")
         rendered = provider._render_markdown_agent(profile)
         assert rendered.startswith("---\n")
         assert f"name: {kimi_agent_name('term-md')}" in rendered
-        assert "cao-kimi-term-md" in rendered
+        assert "museloop-kimi-term-md" in rendered
 
     def test_empty_prompt_returns_none(self):
         provider, profile = self._provider_with_prompt("   ")
@@ -1034,13 +1034,13 @@ class TestKimiCodeMarkdownAgent:
             "Read",
             "Grep",
             "Glob",
-            "mcp__cao-bridge-worker-mcp__complete_turn",
+            "mcp__museloop-bridge-worker-mcp__complete_turn",
         ]
 
         rendered = provider._render_markdown_agent(profile)
 
         assert (
-            'tools: ["Read", "Grep", "Glob", ' '"mcp__cao-bridge-worker-mcp__complete_turn"]'
+            'tools: ["Read", "Grep", "Glob", ' '"mcp__museloop-bridge-worker-mcp__complete_turn"]'
         ) in rendered
         assert rendered.index("tools:") < rendered.index("---\n\n${base_prompt}")
 
@@ -1054,9 +1054,9 @@ class TestKimiCodeMarkdownAgent:
         assert "${base_prompt}" in rendered
 
     def test_agent_name_slugifies_and_defaults(self):
-        assert kimi_agent_name("Term 1/Abc") == "cao-kimi-term-1-abc"
-        assert kimi_agent_name("") == "cao-kimi-terminal"
-        assert len(kimi_agent_name("x" * 200)) <= len("cao-kimi-") + 48
+        assert kimi_agent_name("Term 1/Abc") == "museloop-kimi-term-1-abc"
+        assert kimi_agent_name("") == "museloop-kimi-terminal"
+        assert len(kimi_agent_name("x" * 200)) <= len("museloop-kimi-") + 48
 
 
 class TestKimiCodeRuntimeToolPolicy:
@@ -1360,7 +1360,7 @@ class TestKimiCodeRuntimeToolPolicy:
                 if name == "tomllib" or name.startswith("tomllib."):
                     del sys.modules[name]
 
-            import cli_agent_orchestrator.providers.kimi_runtime_home as krh
+            import museloop.providers.kimi_runtime_home as krh
 
             assert krh.tomllib is real, "fallback did not bind tomli"
             print("fallback-ok")
@@ -1503,11 +1503,11 @@ class TestKimiRuntimeHomeBuilder:
 
         a = KimiCodeRuntimeHomeBuilder(source, tmp_path / "temp-a")
         b = KimiCodeRuntimeHomeBuilder(source, tmp_path / "temp-b")
-        ra = a.build({"cao-mcp-server": {"command": "a-server"}})
+        ra = a.build({"museloop-mcp-server": {"command": "a-server"}})
         rb = b.build({"other-server": {"command": "b-server"}})
 
         assert ra.home != rb.home
-        assert set(ra.mcp_server_names) == {"user-only", "cao-mcp-server"}
+        assert set(ra.mcp_server_names) == {"user-only", "museloop-mcp-server"}
         assert set(rb.mcp_server_names) == {"user-only", "other-server"}
         assert "b-server" not in ra.mcp_path.read_text()
         assert "a-server" not in rb.mcp_path.read_text()
@@ -1738,10 +1738,10 @@ class TestA4WorkspaceTrustSnapshot:
     """A4 — preserve the operator's existing workspace-trust decisions.
 
     Kimi raises its trust dialog for any cwd with no record in the home it runs
-    against. Because every CAO worker gets a fresh, disposable
+    against. Because every MUSELOOP worker gets a fresh, disposable
     ``KIMI_CODE_HOME``, discarding the source trust store re-asked a question the
     operator had already answered — for every terminal — which left the
-    server-wide ``CAO_KIMI_CODE_TRUST_WORKSPACE`` override as the only unattended
+    server-wide ``MUSELOOP_KIMI_CODE_TRUST_WORKSPACE`` override as the only unattended
     path. A4 snapshots the store instead.
 
     The security properties these tests pin are the point of the change, not an
@@ -2364,14 +2364,14 @@ class TestKimiMcpMerge:
         """CODE reaches MCP children via inherited env, not per-server env."""
 
         merged = merge_mcp_servers({}, {"s": {"command": "npx"}})
-        assert "CAO_TERMINAL_ID" not in merged["s"].get("env", {})
+        assert "MUSELOOP_TERMINAL_ID" not in merged["s"].get("env", {})
 
     def test_explicit_env_preserved(self):
         merged = merge_mcp_servers({}, {"s": {"command": "npx", "env": {"K": "V"}}})
         assert merged["s"]["env"] == {"K": "V"}
 
     def test_timeout_becomes_both_mcp_timeouts(self):
-        """CAO's single knob maps onto Kimi's per-server pair (A1.4 rule 5)."""
+        """MUSELOOP's single knob maps onto Kimi's per-server pair (A1.4 rule 5)."""
 
         merged = merge_mcp_servers({}, {"s": {"command": "npx", "timeout": 120}})
         assert merged["s"]["startupTimeoutMs"] == 120
@@ -2396,25 +2396,25 @@ class TestKimiMcpMerge:
     def test_profile_none_yields_user_servers(self):
         assert set(merge_mcp_servers({"u": {"command": "x"}}, None)) == {"u"}
 
-    def test_bundled_server_gains_this_cao_address(self, monkeypatch):
+    def test_bundled_server_gains_this_museloop_address(self, monkeypatch):
         """P3-2: Kimi runtime-home is resolver-routed (``merge_mcp_servers``
         calls ``resolve_mcp_server_config``) but was only covered through the
         resolver's own unit tests, not at the provider level."""
-        monkeypatch.setenv("CAO_API_PORT", "9899")
-        monkeypatch.delenv("CAO_API_HOST", raising=False)
-        monkeypatch.delenv("CAO_HOME_DIR", raising=False)
+        monkeypatch.setenv("MUSELOOP_API_PORT", "9899")
+        monkeypatch.delenv("MUSELOOP_API_HOST", raising=False)
+        monkeypatch.delenv("MUSELOOP_HOME_DIR", raising=False)
         merged = merge_mcp_servers(
-            {}, {"cao-mcp-server": {"command": "cao-mcp-server", "args": []}}
+            {}, {"museloop-mcp-server": {"command": "museloop-mcp-server", "args": []}}
         )
-        assert merged["cao-mcp-server"]["env"]["CAO_API_PORT"] == "9899"
+        assert merged["museloop-mcp-server"]["env"]["MUSELOOP_API_PORT"] == "9899"
 
-    def test_default_cao_gains_nothing(self, monkeypatch):
-        for key in ("CAO_API_HOST", "CAO_API_PORT", "CAO_HOME_DIR"):
+    def test_default_museloop_gains_nothing(self, monkeypatch):
+        for key in ("MUSELOOP_API_HOST", "MUSELOOP_API_PORT", "MUSELOOP_HOME_DIR"):
             monkeypatch.delenv(key, raising=False)
         merged = merge_mcp_servers(
-            {}, {"cao-mcp-server": {"command": "cao-mcp-server", "args": []}}
+            {}, {"museloop-mcp-server": {"command": "museloop-mcp-server", "args": []}}
         )
-        assert "env" not in merged["cao-mcp-server"]
+        assert "env" not in merged["museloop-mcp-server"]
 
 
 class TestResolveSourceHome:
@@ -2909,7 +2909,7 @@ class TestKimiCodeResponseRegion:
     def test_mid_turn_pane_returns_partial_answer_without_chrome(self):
         """A processing pane legitimately yields partial output — but no chrome.
 
-        CAO extracts mid-turn during PROCESSING, so partial text is expected.
+        MUSELOOP extracts mid-turn during PROCESSING, so partial text is expected.
         What must never appear is the spinner row, the status footer, or the
         thinking/tool rows that surround the partial answer.
         """
@@ -2956,7 +2956,7 @@ class TestKimiCodePatterns:
     def test_welcome_banner_accepts_both_variants(self):
         import re
 
-        from cli_agent_orchestrator.providers.kimi_cli import WELCOME_BANNER_PATTERN
+        from museloop.providers.kimi_cli import WELCOME_BANNER_PATTERN
 
         assert re.search(WELCOME_BANNER_PATTERN, "Welcome to Kimi Code CLI!")
         assert re.search(WELCOME_BANNER_PATTERN, "Welcome to Kimi Code!")
@@ -2964,26 +2964,26 @@ class TestKimiCodePatterns:
     def test_response_bullet_pattern_accepts_both_glyphs(self):
         import re
 
-        from cli_agent_orchestrator.providers.kimi_cli import RESPONSE_BULLET_PATTERN
+        from museloop.providers.kimi_cli import RESPONSE_BULLET_PATTERN
 
         assert re.search(RESPONSE_BULLET_PATTERN, "● answer")
         assert re.search(RESPONSE_BULLET_PATTERN, "• answer")
         assert not re.search(RESPONSE_BULLET_PATTERN, "  • indented")
 
     def test_moon_is_not_a_spinner(self):
-        from cli_agent_orchestrator.providers.kimi_cli import _is_live_turn_spinner_line
+        from museloop.providers.kimi_cli import _is_live_turn_spinner_line
 
         assert not _is_live_turn_spinner_line(
             "\U0001f315\x1b[38;5;244m · Tip: ctrl-s to add guidance"
         )
 
     def test_braille_is_a_spinner(self):
-        from cli_agent_orchestrator.providers.kimi_cli import _is_live_turn_spinner_line
+        from museloop.providers.kimi_cli import _is_live_turn_spinner_line
 
         assert _is_live_turn_spinner_line("\x1b[38;5;111m⠙\x1b[39m working…")
 
     def test_boot_chrome_braille_is_not_a_spinner(self):
-        from cli_agent_orchestrator.providers.kimi_cli import _is_live_turn_spinner_line
+        from museloop.providers.kimi_cli import _is_live_turn_spinner_line
 
         assert not _is_live_turn_spinner_line("⠧ MCP Servers: 0/1")
 
@@ -3015,7 +3015,7 @@ class TestKimiLegacyUnchanged:
         profile.model = None
         profile.mcpServers = None
         monkeypatch.setattr(
-            "cli_agent_orchestrator.providers.kimi_cli.load_agent_profile",
+            "museloop.providers.kimi_cli.load_agent_profile",
             lambda _name: profile,
         )
         command = provider._build_kimi_command()
@@ -3029,15 +3029,15 @@ class TestKimiLegacyUnchanged:
         profile = MagicMock()
         profile.system_prompt = None
         profile.model = None
-        profile.mcpServers = {"cao-mcp-server": {"command": "npx", "args": ["-y", "x"]}}
+        profile.mcpServers = {"museloop-mcp-server": {"command": "npx", "args": ["-y", "x"]}}
         monkeypatch.setattr(
-            "cli_agent_orchestrator.providers.kimi_cli.load_agent_profile",
+            "museloop.providers.kimi_cli.load_agent_profile",
             lambda _name: profile,
         )
         monkeypatch.setattr(KimiCliProvider, "_ensure_mcp_timeout", classmethod(lambda cls: None))
         command = provider._build_kimi_command()
         assert "--mcp-config" in command
-        assert "CAO_TERMINAL_ID" in command
+        assert "MUSELOOP_TERMINAL_ID" in command
 
     def test_legacy_mock_profile_tools_seam_stays_soft(self, tmp_path, monkeypatch):
         """A pre-``tools`` mock profile must not become a hard tool policy.
@@ -3060,7 +3060,7 @@ class TestKimiLegacyUnchanged:
         profile.mcpServers = None
         # Deliberately not assigning ``profile.tools``: the legacy mock shape.
         monkeypatch.setattr(
-            "cli_agent_orchestrator.providers.kimi_cli.load_agent_profile",
+            "museloop.providers.kimi_cli.load_agent_profile",
             lambda _name: profile,
         )
 
@@ -3163,7 +3163,7 @@ class TestA3WrappedBulletStatus:
     def test_provider_and_classifier_share_one_bullet_rule(self):
         """A3-1 — no second, narrower bullet definition may reappear."""
 
-        from cli_agent_orchestrator.providers import kimi_cli
+        from museloop.providers import kimi_cli
 
         assert kimi_cli.BULLET_LINE_PATTERN is kt.BULLET_ANY_RE
         assert not hasattr(kimi_cli, "ANY_BULLET_PATTERN")
@@ -3275,7 +3275,7 @@ class TestA3ContentChromeCollision:
             "│  ▐█▛█▛█▌  Welcome to Kimi Code!",
             "│  ▐█▛█▛█▌  Welcome to Kimi Code!                                                                     ",
             "⠧ MCP Servers: 0/1",
-            'MCP server "cao-sentinel" connected · 0 tools (stdio)',
+            'MCP server "museloop-sentinel" connected · 0 tools (stdio)',
         )
         for row in real_chrome:
             assert kt.is_boot_chrome_line(row, row) is True, row
@@ -3471,7 +3471,7 @@ class TestA3DialectSpinner:
         assert kt.is_live_spinner_line("🌕") is True
 
     def test_provider_forwards_its_dialect_semantics(self):
-        from cli_agent_orchestrator.providers.kimi_cli import _is_live_turn_spinner_line
+        from museloop.providers.kimi_cli import _is_live_turn_spinner_line
 
         assert _is_live_turn_spinner_line("🌕", kt.SpinnerSemantics.LEGACY) is True
         assert _is_live_turn_spinner_line("🌕", kt.SpinnerSemantics.CODE) is False
@@ -3539,7 +3539,7 @@ class TestA3TruecolorThinking:
 
         Both of Kimi's own styles are greyscale (reasoning 244, answer 253), so
         channel spread cannot separate them — the measured answer colour is what
-        does. For a truecolor row CAO therefore errs toward reasoning: a misread
+        does. For a truecolor row MUSELOOP therefore errs toward reasoning: a misread
         *answer* bullet raises OutputExtractionError (loud), whereas a misread
         *reasoning* bullet would silently publish private reasoning as the
         agent's message.
@@ -3622,18 +3622,18 @@ class TestA3McpTimeoutUnits:
     * the values bind to ``[mcp] startup_timeout_ms`` / ``[mcp] tool_timeout_ms``,
       and per-server ``startupTimeoutMs`` / ``toolTimeoutMs`` override them.
 
-    So CAO's constants are already correct in unit; these tests pin that and
+    So MUSELOOP's constants are already correct in unit; these tests pin that and
     stop a future "convert to seconds" change from silently shortening them.
     """
 
     def test_timeout_constants_are_milliseconds(self):
         assert KIMI_MCP_STARTUP_TIMEOUT_MS == 60_000
         assert KIMI_MCP_TOOL_TIMEOUT_MS == 600_000
-        # 600 s: CAO's handoff budget, preserved from the legacy path.
+        # 600 s: MUSELOOP's handoff budget, preserved from the legacy path.
         assert KIMI_MCP_TOOL_TIMEOUT_MS // 1000 == 600
 
     def test_timeout_constants_are_within_kimis_range(self):
-        from cli_agent_orchestrator.providers.kimi_runtime_home import (
+        from museloop.providers.kimi_runtime_home import (
             MAX_MCP_TIMEOUT_MS,
             MIN_MCP_TIMEOUT_MS,
         )
@@ -3675,12 +3675,12 @@ class TestA3McpTimeoutUnits:
 # =============================================================================
 #
 # The D6 production smoke installed the frozen branch, launched a real
-# CAO-managed Kimi Code worker in a pre-trusted repository, and asked it to call
-# the CAO MCP tool `find_profiles`. `GET /terminals/{id}/output?mode=last` — the
-# string CAO hands to handoff/assign callers and to the memory layer — returned:
+# MUSELOOP-managed Kimi Code worker in a pre-trusted repository, and asked it to call
+# the MUSELOOP MCP tool `find_profiles`. `GET /terminals/{id}/output?mode=last` — the
+# string MUSELOOP hands to handoff/assign callers and to the memory layer — returned:
 #
 #     hand off, message, or delete anything.
-#     ● Used find_profiles · MCP/cao-mcp-server (kimi)
+#     ● Used find_profiles · MCP/museloop-mcp-server (kimi)
 #     [{"name":"kimi-installed-deploy-smoke", …}] …
 #     ● MCP-OK=1
 #
@@ -3691,7 +3691,7 @@ class TestA3McpTimeoutUnits:
 #          echo (only the sparkle row was), so its continuation stayed inside
 #          the response region;
 #   D6-F2  the completed tool row was not recognised as a tool row, because the
-#          rule required a **capitalised** tool name and CAO's own MCP tools are
+#          rule required a **capitalised** tool name and MUSELOOP's own MCP tools are
 #          snake_case (`find_profiles`, `send_message`, …);
 #   D6-F3  the tool payload that follows a header carries no marker of its own,
 #          so a row-by-row classifier cannot tell it from an indented prose
@@ -3703,13 +3703,13 @@ class TestA3McpTimeoutUnits:
 #: The submitted message as Kimi Code renders it: row 1 carries the sparkle and
 #: colour 222 in the SPLIT SGR form, the wrapped continuation carries colour 222
 #: in the COMBINED form and no sparkle at all.
-_D6_PROMPT_FIRST = "\x1b[1m\x1b[38;5;222m✨ Use the CAO MCP tool find_profiles exactly once.\x1b[0m"
+_D6_PROMPT_FIRST = "\x1b[1m\x1b[38;5;222m✨ Use the MUSELOOP MCP tool find_profiles exactly once.\x1b[0m"
 _D6_PROMPT_CONT = "    \x1b[1;38;5;222mhand off, message, or delete anything.\x1b[22m\x1b[39m"
 #: The completed tool row, exactly as measured live: colour-114 bullet, plain
 #: `Used `, bold colour-111 snake_case tool name, dim `· MCP/<server> (arg)`.
 _D6_TOOL_ROW = (
     " \x1b[38;5;114m● \x1b[39mUsed \x1b[38;5;111m\x1b[1mfind_profiles\x1b[22m\x1b[39m"
-    "\x1b[2m · MCP/cao-mcp-server\x1b[22m\x1b[2m (\x1b[22m\x1b[2mkimi\x1b[22m\x1b[2m)\x1b[22m\x1b[0m"
+    "\x1b[2m · MCP/museloop-mcp-server\x1b[22m\x1b[2m (\x1b[22m\x1b[2mkimi\x1b[22m\x1b[2m)\x1b[22m\x1b[0m"
 )
 #: The payload row: dim-only and indented, no bullet.
 _D6_PAYLOAD_ROW = '   \x1b[2m[{"name":"d6-probe"}]\x1b[22m\x1b[2m …\x1b[22m\x1b[0m'
@@ -3792,17 +3792,17 @@ class TestD6UserInputContinuation:
 class TestD6McpToolRows:
     """D6-F2 — tool rows are recognised by shape, never by capitalisation.
 
-    CAO's own MCP tools are snake_case. The pre-D6 clean-form rule required
-    `Used [A-Z]...`, so every CAO MCP tool row fell through to the bullet branch
+    MUSELOOP's own MCP tools are snake_case. The pre-D6 clean-form rule required
+    `Used [A-Z]...`, so every MUSELOOP MCP tool row fell through to the bullet branch
     and was published as the agent's answer.
     """
 
     TOOL_ROWS = (
-        "● Used find_profiles · MCP/cao-mcp-server (kimi)",
-        "● Using find_profiles · MCP/cao-mcp-server",
-        "● Used send_message · MCP/cao-mcp-server",
-        "● Used memory_recall · MCP/cao-mcp-server",
-        "● Used load_skill · MCP/cao-mcp-server",
+        "● Used find_profiles · MCP/museloop-mcp-server (kimi)",
+        "● Using find_profiles · MCP/museloop-mcp-server",
+        "● Used send_message · MCP/museloop-mcp-server",
+        "● Used memory_recall · MCP/museloop-mcp-server",
+        "● Used load_skill · MCP/museloop-mcp-server",
         "● Used Read (FILE) · 10 lines",
         "● Used Bash · 3 lines",
         "● Used Bash (ls -la) · 3 lines",
@@ -3837,7 +3837,7 @@ class TestD6McpToolRows:
         )
 
     def test_styled_mcp_row_with_reversed_sgr_order_is_a_tool_call(self):
-        row = " \x1b[38;5;253m● \x1b[39mUsing \x1b[38;5;111m\x1b[1mfind_profiles\x1b[22m\x1b[39m\x1b[2m · MCP/cao-mcp-server\x1b[22m"
+        row = " \x1b[38;5;253m● \x1b[39mUsing \x1b[38;5;111m\x1b[1mfind_profiles\x1b[22m\x1b[39m\x1b[2m · MCP/museloop-mcp-server\x1b[22m"
         assert kt.classify_line(row, kt.strip_sgr(row)) is kt.KimiLineKind.TOOL_CALL
 
     def test_snake_case_row_does_not_reach_the_answer(self):
@@ -3855,8 +3855,8 @@ class TestD6ToolOutputBlock:
     to be sequence-level and can only start on a real `TOOL_CALL`.
     """
 
-    HEADER = "● Used find_profiles · MCP/cao-mcp-server (kimi)"
-    HEADER_2 = "● Using send_message · MCP/cao-mcp-server"
+    HEADER = "● Used find_profiles · MCP/museloop-mcp-server (kimi)"
+    HEADER_2 = "● Using send_message · MCP/museloop-mcp-server"
     PAYLOAD_1 = '[{"name":"a",'
     PAYLOAD_2 = ' "role":"developer"}]'
     FINAL = _answer("FINAL")
@@ -4107,10 +4107,10 @@ class TestD6ProductionExtraction:
 
         pane = "\n".join(
             [
-                "✨ Use the CAO MCP tool find_profiles exactly once. Do not create, assign,",
+                "✨ Use the MUSELOOP MCP tool find_profiles exactly once. Do not create, assign,",
                 "hand off, message, or delete anything.",
                 "",
-                "● Used find_profiles · MCP/cao-mcp-server (kimi)",
+                "● Used find_profiles · MCP/museloop-mcp-server (kimi)",
                 '[{"name":"kimi-installed-deploy-smoke"}] …',
                 "",
                 _answer("MCP-OK=1"),
@@ -4124,10 +4124,10 @@ class TestD6ProductionExtraction:
     def test_reproduction_negative_assertions(self):
         pane = "\n".join(
             [
-                "✨ Use the CAO MCP tool find_profiles exactly once. Do not create, assign,",
+                "✨ Use the MUSELOOP MCP tool find_profiles exactly once. Do not create, assign,",
                 "hand off, message, or delete anything.",
                 "",
-                "● Used find_profiles · MCP/cao-mcp-server (kimi)",
+                "● Used find_profiles · MCP/museloop-mcp-server (kimi)",
                 '[{"name":"kimi-installed-deploy-smoke"}] …',
                 "",
                 _answer("MCP-OK=1"),
@@ -4149,10 +4149,10 @@ class TestD6ProductionExtraction:
 
         pane = "\n".join(
             [
-                "✨ Use the CAO MCP tool find_profiles exactly once. Do not create, assign,",
+                "✨ Use the MUSELOOP MCP tool find_profiles exactly once. Do not create, assign,",
                 "hand off, message, or delete anything.",
                 "",
-                "● Used find_profiles · MCP/cao-mcp-server (kimi)",
+                "● Used find_profiles · MCP/museloop-mcp-server (kimi)",
                 '[{"name":"kimi-installed-deploy-smoke"}] …',
                 "",
                 _answer("MCP-OK=1"),
@@ -4176,7 +4176,7 @@ class TestD6SequenceClassifierIsShared:
         pane = "\n".join(
             [
                 "✨ go",
-                "● Used find_profiles · MCP/cao-mcp-server",
+                "● Used find_profiles · MCP/museloop-mcp-server",
                 '[{"a":1}]',
                 _answer("answer"),
             ]
@@ -4204,7 +4204,7 @@ class TestD6SequenceClassifierIsShared:
         """`classify_line` keeps its context-free contract for other consumers."""
 
         assert (
-            kt.classify_line("● Used find_profiles · MCP/cao-mcp-server")
+            kt.classify_line("● Used find_profiles · MCP/museloop-mcp-server")
             is kt.KimiLineKind.TOOL_CALL
         )
         assert kt.classify_line('[{"a":1}]') is kt.KimiLineKind.CONTENT
@@ -4213,8 +4213,8 @@ class TestD6SequenceClassifierIsShared:
 class TestD6RealSourceSideTurn:
     """D6 — the shape a real source-side Kimi turn produced end to end.
 
-    Captured from an isolated source-side cao-server driving real Kimi Code
-    0.43.1 through the CAO MCP server (`find_profiles`). Two measured rows here
+    Captured from an isolated source-side museloop-server driving real Kimi Code
+    0.43.1 through the MUSELOOP MCP server (`find_profiles`). Two measured rows here
     are not in the production rollback capture and are pinned deliberately:
 
     * the MCP result arrives wrapped in a multi-line ``<mcp-result-extras>``
@@ -4233,10 +4233,10 @@ class TestD6RealSourceSideTurn:
     def _pane(self):
         return "\n".join(
             [
-                '✨ Use the CAO MCP tool `find_profiles` exactly once with query "kimi" and limit 3.',
+                '✨ Use the MUSELOOP MCP tool `find_profiles` exactly once with query "kimi" and limit 3.',
                 "hand off, message, or delete anything.",
                 "",
-                "● Used find_profiles · MCP/cao-mcp-server (kimi)",
+                "● Used find_profiles · MCP/museloop-mcp-server (kimi)",
                 "<mcp-result-extras>",
                 '{"structuredContent":{"result":[]},"_meta":{"fastmcp":{"wrap_result":true}}}',
                 "</mcp-result-extras>",
@@ -4314,7 +4314,7 @@ class TestD6SourceSideRealCapture:
 
     ``kimi_code_0431_11_mcp_tool_turn_source_e2e.txt`` is a scrubbed
     ``tmux capture-pane -p -e`` dump taken from an isolated source-side
-    cao-server driving real Kimi Code 0.43.1 through the CAO MCP server. It is
+    museloop-server driving real Kimi Code 0.43.1 through the MUSELOOP MCP server. It is
     the rendered history the ``mode=last`` path actually consumes — launch-shell
     echo, probe command, boot chrome, the wrapped submitted message, the MCP
     tool block, an intermediate reasoning bullet, the answer, composer, footer.
@@ -4337,7 +4337,7 @@ class TestD6SourceSideRealCapture:
         assert "Zero profiles returned" not in result
         assert "context:" not in result
         assert "Never Ask" not in result
-        assert "CAO_KIMI_BIN" not in result
+        assert "MUSELOOP_KIMI_BIN" not in result
         assert "KIMI_CODE_HOME" not in result
 
     def test_launch_command_in_the_capture_carries_auto_and_a_private_home(self):
@@ -4346,8 +4346,8 @@ class TestD6SourceSideRealCapture:
         cleaned = kt.strip_sgr(_fixture(self.FIXTURE))
         assert "--auto" in cleaned
         assert "--yolo" not in cleaned
-        assert "KIMI_CODE_HOME=<CAOTMP>/kimi-home" in cleaned
-        assert "CAO_TERMINAL_ID=<TID>" in cleaned
+        assert "KIMI_CODE_HOME=<MUSELOOPTMP>/kimi-home" in cleaned
+        assert "MUSELOOP_TERMINAL_ID=<TID>" in cleaned
 
     def test_status_on_the_real_capture_is_completed(self):
         provider = _code_provider("d6-src-status")
@@ -4432,7 +4432,7 @@ class TestD6ReasoningBeforeToolCall:
 
         rows = [
             "\x1b[38;5;244m● \x1b[3mI need to call find_profiles.\x1b[0m",
-            "● Used find_profiles · MCP/cao-mcp-server (kimi)",
+            "● Used find_profiles · MCP/museloop-mcp-server (kimi)",
             '[{"name":"a"}]',
             _answer("MCP-OK=2"),
         ]
@@ -4479,7 +4479,7 @@ class TestP2ReviewProbeShellBoundary:
     string fish rejects ("Unexpected end of string", exit 127).
 
     The command is therefore built only from :data:`SHELL_SAFE_CHARS`, with the
-    POSIX program in a CAO-owned script and the probe file passed as a positional
+    POSIX program in a MUSELOOP-owned script and the probe file passed as a positional
     parameter. There is nothing for any shell to quote, split or expand.
     """
 
@@ -4502,9 +4502,9 @@ class TestP2ReviewProbeShellBoundary:
             def fake_send_keys(session_name, window_name, keys):
                 captured["command"] = keys
                 probe_path.write_text(
-                    "CAO_KIMI_BIN=/usr/bin/kimi\n"
-                    "CAO_KIMI_HOME=/home/u/.kimi-code\n" + KIMI_CODE_HELP + "\n"
-                    "CAO-KIMI-PROBE-END\n",
+                    "MUSELOOP_KIMI_BIN=/usr/bin/kimi\n"
+                    "MUSELOOP_KIMI_HOME=/home/u/.kimi-code\n" + KIMI_CODE_HELP + "\n"
+                    "MUSELOOP-KIMI-PROBE-END\n",
                     encoding="utf-8",
                 )
 
@@ -4569,12 +4569,12 @@ class TestP2ReviewProbeShellBoundary:
         assert result.returncode == 0, result.stderr
 
         written = Path(shlex.split(command)[2]).read_text(encoding="utf-8")
-        assert written.startswith("CAO_KIMI_BIN=")
-        assert "CAO_KIMI_HOME=" in written
+        assert written.startswith("MUSELOOP_KIMI_BIN=")
+        assert "MUSELOOP_KIMI_HOME=" in written
         assert KIMI_PROBE_END_MARKER in written
 
     def test_inner_shell_sees_the_pane_environment(self, probe_command_for, tmp_path):
-        """PATH / HOME / KIMI_CODE_HOME must be the pane's, not cao-server's."""
+        """PATH / HOME / KIMI_CODE_HOME must be the pane's, not museloop-server's."""
 
         fish = shutil.which("fish")
         if fish is None:
@@ -4602,8 +4602,8 @@ class TestP2ReviewProbeShellBoundary:
         written = Path(shlex.split(command)[2]).read_text(encoding="utf-8")
         # The binary the inner shell resolves is the pane's, and the resolved
         # absolute path is what the launch reuses.
-        assert f"CAO_KIMI_BIN={pane_kimi}\n" in written
-        assert "CAO_KIMI_HOME=/tmp/pane home\n" in written
+        assert f"MUSELOOP_KIMI_BIN={pane_kimi}\n" in written
+        assert "MUSELOOP_KIMI_HOME=/tmp/pane home\n" in written
         assert "Usage: kimi" in written
 
     @pytest.mark.parametrize(
@@ -4636,7 +4636,7 @@ class TestP2ReviewProbeShellBoundary:
             assert kimi_cli_module.is_shell_safe_token(token), token
         # The relocated artifacts are real and reachable.
         probe_path = Path(argv[2])
-        assert probe_path.parent.parent.name.startswith("cao_kimi_")
+        assert probe_path.parent.parent.name.startswith("museloop_kimi_")
         assert KIMI_PROBE_END_MARKER in probe_path.read_text(encoding="utf-8")
 
     def test_hostile_temp_dir_round_trips_under_fish(self, probe_command_for, tmp_path):
@@ -4690,8 +4690,8 @@ class TestP2ReviewProseIsNotAToolCall:
         [
             "● Running a command · $ uname -a",
             "● Used Read (ANSWER_SPEC.md) · 10 lines",
-            "● Used find_profiles · MCP/cao-mcp-server (kimi)",
-            "● Using find_profiles · MCP/cao-mcp-server",
+            "● Used find_profiles · MCP/museloop-mcp-server (kimi)",
+            "● Using find_profiles · MCP/museloop-mcp-server",
         ],
     )
     def test_measured_tool_headers_stay_tool_calls(self, row):
@@ -4922,7 +4922,7 @@ class TestP2ReviewTrustWorkspaceWithSpaces:
         backend.get_pane_working_directory.return_value = "/tmp/my project"
         monkeypatch.setattr(kimi_cli_module, "get_backend", lambda: backend)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.status_monitor.status_monitor.notify_input_sent",
+            "museloop.services.status_monitor.status_monitor.notify_input_sent",
             lambda *a, **k: None,
         )
 
@@ -4939,7 +4939,7 @@ class TestP2ReviewPublicOutputPath:
     """
 
     def _get_last(self, monkeypatch, pane: str) -> str:
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         provider = KimiCliProvider("term-p2-public", "session-1", "window-1")
         backend = MagicMock()

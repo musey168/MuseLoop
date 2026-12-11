@@ -10,18 +10,18 @@ from __future__ import annotations
 
 import pytest
 
-from cli_agent_orchestrator.services.agui.base import (
+from museloop.services.agui.base import (
     _SEEN_CAP,
     BoundedSeen,
     RecordingUiEmitter,
 )
-from cli_agent_orchestrator.services.agui.session_timeline import (
+from museloop.services.agui.session_timeline import (
     MultiAgentSessionTimeline,
 )
-from cli_agent_orchestrator.services.agui.supervisor_dashboard import (
+from museloop.services.agui.supervisor_dashboard import (
     SupervisorDashboardStream,
 )
-from cli_agent_orchestrator.services.agui_stream import (
+from museloop.services.agui_stream import (
     AGUI_STEP_STARTED,
     AGUI_TOOL_CALL_START,
 )

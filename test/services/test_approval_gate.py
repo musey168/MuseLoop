@@ -22,8 +22,8 @@ import json
 
 import pytest
 
-from cli_agent_orchestrator.services import approval_gate, approval_store, settings_service
-from cli_agent_orchestrator.services.approval_gate import (
+from museloop.services import approval_gate, approval_store, settings_service
+from museloop.services.approval_gate import (
     PlanApprovalRequiredError,
     PlanIdentityUnavailableError,
     ensure_plan_approved,
@@ -95,7 +95,7 @@ def test_the_env_var_cannot_turn_the_gate_off(monkeypatch, tmp_path):
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", settings_file)
 
     for disabling_value in ("0", "false", "no", ""):
-        monkeypatch.setenv("CAO_WORKFLOW_REQUIRE_APPROVAL", disabling_value)
+        monkeypatch.setenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", disabling_value)
         assert settings_service.is_workflow_approval_required() is True, (
             f"env value {disabling_value!r} must NOT be able to disable the gate — a control the "
             "environment can switch off is not a control"
@@ -119,7 +119,7 @@ def test_an_unapproved_plan_is_refused_and_the_refusal_carries_the_plan_id(
     assert "\n" not in message
     first_sentence = message.split(". ", 1)[0]
     assert first_sentence.startswith(f"Plan '{PLAN}' needs human approval before it can run:")
-    assert f"an operator approves it with `cao workflow approve {PLAN}`" in first_sentence
+    assert f"an operator approves it with `museloop workflow approve {PLAN}`" in first_sentence
     assert "then runs it again" in first_sentence
 
 
@@ -280,7 +280,7 @@ def test_the_narrow_handler_must_precede_the_broad_one_in_the_api():
     import ast
     from pathlib import Path
 
-    import cli_agent_orchestrator.api.main as api_main
+    import museloop.api.main as api_main
 
     source = Path(api_main.__file__).read_text()
 
@@ -325,7 +325,7 @@ def test_the_refusal_is_not_a_valueerror():
 
 
 def test_the_refusal_is_distinct_from_the_resume_ladders_other_outcomes():
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     assert not issubclass(PlanApprovalRequiredError, workflow_service.ResumeNotAllowedError)
     assert not issubclass(PlanApprovalRequiredError, workflow_service.ResumeCorruptError)
@@ -353,10 +353,10 @@ def test_plan_id_extraction_is_total():
 
 
 def test_the_env_var_can_turn_the_gate_on(monkeypatch, tmp_path):
-    """The environment belongs to the CAO server process that resolves this setting."""
+    """The environment belongs to the MUSELOOP server process that resolves this setting."""
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", tmp_path / "absent.json")
     for enabling_value in ("1", "true", "yes", "TRUE", " 1 "):
-        monkeypatch.setenv("CAO_WORKFLOW_REQUIRE_APPROVAL", enabling_value)
+        monkeypatch.setenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", enabling_value)
         assert settings_service.is_workflow_approval_required() is True
 
 
@@ -370,7 +370,7 @@ def test_the_setting_defaults_to_enabled_with_no_settings_file_at_all(monkeypatc
     every fresh installation while every OTHER test in this file — each of which supplies a settings
     file — still passed.
     """
-    monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", tmp_path / "absent.json")
 
     posture = settings_service.resolve_workflow_approval_posture()
@@ -383,7 +383,7 @@ def test_the_setting_defaults_to_enabled_with_no_settings_file_at_all(monkeypatc
 
 
 def test_settings_json_can_enable_and_disable(monkeypatch, tmp_path):
-    monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
     settings_file = tmp_path / "settings.json"
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", settings_file)
 
@@ -398,7 +398,7 @@ def test_an_unreadable_setting_resolves_to_enabled(monkeypatch, tmp_path, caplog
     """A read/decode failure keeps the default-on control enforced."""
     import logging
 
-    monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
     settings_file = tmp_path / "settings.json"
     settings_file.write_text("{not valid json")
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", settings_file)
@@ -419,7 +419,7 @@ def test_a_non_dict_workflow_section_resolves_to_enabled_with_invalid_settings_s
 ):
     import logging
 
-    monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
     settings_file = tmp_path / "settings.json"
     settings_file.write_text(json.dumps({"workflow": "not a dict"}))
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", settings_file)
@@ -434,7 +434,7 @@ def test_a_non_dict_workflow_section_resolves_to_enabled_with_invalid_settings_s
 
 @pytest.mark.parametrize("value", [None, "false", 0, 1])
 def test_only_an_explicit_json_boolean_can_configure_approval(monkeypatch, tmp_path, value):
-    monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
     settings_file = tmp_path / "settings.json"
     settings_file.write_text(json.dumps({"workflow": {"require_approval": value}}))
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", settings_file)
@@ -452,7 +452,7 @@ def test_an_empty_but_readable_settings_file_resolves_to_the_default(monkeypatch
     ``default`` — not ``read-failure-fallback``. Paired with the unreadable-file test above, this pins
     both directions of the distinction that ``_load()`` alone cannot make.
     """
-    monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
     settings_file = tmp_path / "settings.json"
     settings_file.write_text("{}")
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", settings_file)
@@ -464,7 +464,7 @@ def test_an_empty_but_readable_settings_file_resolves_to_the_default(monkeypatch
 
 def test_an_explicit_setting_reports_the_file_as_its_source(monkeypatch, tmp_path):
     """A deliberate opt-out must be distinguishable from a read failure in the startup line."""
-    monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
     settings_file = tmp_path / "settings.json"
     settings_file.write_text(json.dumps({"workflow": {"require_approval": False}}))
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", settings_file)
@@ -479,7 +479,7 @@ def test_an_explicit_setting_reports_the_file_as_its_source(monkeypatch, tmp_pat
 
 def test_the_enabling_env_var_reports_itself_as_the_source(monkeypatch, tmp_path):
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", tmp_path / "absent.json")
-    monkeypatch.setenv("CAO_WORKFLOW_REQUIRE_APPROVAL", "1")
+    monkeypatch.setenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", "1")
 
     posture = settings_service.resolve_workflow_approval_posture()
     assert posture.required is True
@@ -514,7 +514,7 @@ def test_a_vanished_settings_file_reads_as_absent_not_as_a_read_failure(monkeypa
     ABSENT rather than as a failure. Both cases preserve enabled enforcement, but their distinct
     sources keep startup reporting truthful and actionable.
     """
-    monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", tmp_path / "never-created.json")
 
     data, ok = settings_service._load_result()
@@ -532,7 +532,7 @@ def test_the_run_row_exposes_manifest_json():
     The resume gate is the first reader, so this unit added the field and the SELECT. Without it,
     ``row.manifest_json`` is an AttributeError at resume admission — a crash, not a refusal.
     """
-    from cli_agent_orchestrator.services.workflow_journal import RunRow
+    from museloop.services.workflow_journal import RunRow
 
     assert "manifest_json" in RunRow.__dataclass_fields__
     row = RunRow(

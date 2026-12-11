@@ -11,9 +11,9 @@ from unittest.mock import patch
 import pytest
 import yaml
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.minimax_code import (
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.minimax_code import (
     MINIMAX_CODE_DEFAULT_MODEL,
     MiniMaxCodeProvider,
     ProviderError,
@@ -48,13 +48,13 @@ def test_prepare_runtime_isolates_auth_and_generates_private_mcp_plugin(
     (source / "plugins" / "personal" / "plugin.json").write_text("not copied")
     monkeypatch.setenv("MINIMAX_DATA_DIR", str(source))
 
-    cao_home = tmp_path / "cao"
+    museloop_home = tmp_path / "museloop"
     profile = AgentProfile(
         name="developer",
         description="Developer",
         mcpServers={
-            "cao-orchestrator": {
-                "command": "/opt/cao/bin/cao-mcp-server",
+            "museloop-orchestrator": {
+                "command": "/opt/museloop/bin/museloop-mcp-server",
                 "args": ["--stdio"],
                 "env": {"EXISTING": "value"},
             },
@@ -68,16 +68,16 @@ def test_prepare_runtime_isolates_auth_and_generates_private_mcp_plugin(
     provider = make_provider()
 
     with (
-        patch("cli_agent_orchestrator.providers.minimax_code.CAO_HOME_DIR", cao_home),
+        patch("museloop.providers.minimax_code.MUSELOOP_HOME_DIR", museloop_home),
         patch(
-            "cli_agent_orchestrator.providers.minimax_code.load_agent_profile",
+            "museloop.providers.minimax_code.load_agent_profile",
             return_value=profile,
         ),
     ):
         data_dir, _ = provider._prepare_runtime()
 
     digest = hashlib.sha256(b"deadbeef").hexdigest()
-    assert data_dir == cao_home / "providers" / "minimax_code" / digest
+    assert data_dir == museloop_home / "providers" / "minimax_code" / digest
     assert yaml.safe_load((data_dir / "config.yaml").read_text()) == {
         "modelSource": "managed",
         "defaultModel": MINIMAX_CODE_DEFAULT_MODEL,
@@ -86,23 +86,23 @@ def test_prepare_runtime_isolates_auth_and_generates_private_mcp_plugin(
     assert (data_dir / "cli-auth" / "nested" / "session.json").read_text() == "secret-session"
     assert not (data_dir / "plugins" / "personal").exists()
 
-    plugin = data_dir / "plugins" / "cao-orchestrator"
+    plugin = data_dir / "plugins" / "museloop-orchestrator"
     manifest = json.loads((plugin / ".minimax-plugin" / "plugin.json").read_text())
     config = json.loads((plugin / "servers.mcp.json").read_text())
-    server = config["mcpServers"]["cao-orchestrator"]
+    server = config["mcpServers"]["museloop-orchestrator"]
     remote = config["mcpServers"]["remote-tools"]
     assert manifest["mcpServers"] == ["servers.mcp.json"]
-    assert server["command"] == "cao-mcp-server"
+    assert server["command"] == "museloop-mcp-server"
     assert server["args"] == ["--stdio"]
-    assert server["env"]["CAO_TERMINAL_ID"] == "deadbeef"
+    assert server["env"]["MUSELOOP_TERMINAL_ID"] == "deadbeef"
     assert server["env"]["EXISTING"] == "value"
-    assert server["env"]["PATH"].split(os.pathsep)[0] == "/opt/cao/bin"
+    assert server["env"]["PATH"].split(os.pathsep)[0] == "/opt/museloop/bin"
     assert server["timeout"] == 600_000
     assert remote == {
         "type": "streamable-http",
         "url": "https://mcp.example.test/api",
         "headers": {"Authorization": "Bearer placeholder"},
-        "description": "CAO-managed MCP server remote-tools",
+        "description": "MUSELOOP-managed MCP server remote-tools",
         "timeout": 600_000,
     }
     assert (plugin / "icon.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
@@ -124,13 +124,13 @@ def test_build_command_bootstraps_profile_skills_and_soft_tool_policy(tmp_path: 
     )
 
     with (
-        patch("cli_agent_orchestrator.providers.minimax_code.CAO_HOME_DIR", tmp_path),
+        patch("museloop.providers.minimax_code.MUSELOOP_HOME_DIR", tmp_path),
         patch(
-            "cli_agent_orchestrator.providers.minimax_code.load_agent_profile",
+            "museloop.providers.minimax_code.load_agent_profile",
             return_value=profile,
         ),
         patch(
-            "cli_agent_orchestrator.providers.minimax_code.shutil.which",
+            "museloop.providers.minimax_code.shutil.which",
             return_value="/usr/local/bin/mcode",
         ),
     ):
@@ -147,7 +147,7 @@ def test_build_command_bootstraps_profile_skills_and_soft_tool_policy(tmp_path: 
     assert "Review changes carefully." in bootstrap
     assert "## Available Skills" in bootstrap
     assert "fs_read, fs_list" in bootstrap
-    assert "Reply exactly CAO_MCODE_READY" in bootstrap
+    assert "Reply exactly MUSELOOP_MCODE_READY" in bootstrap
 
 
 @pytest.mark.parametrize(
@@ -169,9 +169,9 @@ def test_prepare_runtime_applies_model_to_terminal_local_config(
     provider = make_provider(model=launch_model)
 
     with (
-        patch("cli_agent_orchestrator.providers.minimax_code.CAO_HOME_DIR", tmp_path / "cao"),
+        patch("museloop.providers.minimax_code.MUSELOOP_HOME_DIR", tmp_path / "museloop"),
         patch(
-            "cli_agent_orchestrator.providers.minimax_code.load_agent_profile",
+            "museloop.providers.minimax_code.load_agent_profile",
             return_value=profile,
         ),
     ):
@@ -238,22 +238,22 @@ async def test_initialize_serializes_model_at_cli_boundary(
         assert config == {**original, "defaultModel": expected_model}
         if saved_model and not profile_model and not launch_model:
             assert (data_dir / "config.yaml").read_text() == original_text
-        assert "Reply exactly CAO_MCODE_READY" in argv[4]
+        assert "Reply exactly MUSELOOP_MCODE_READY" in argv[4]
         delivered.append(config)
 
     with (
-        patch("cli_agent_orchestrator.providers.minimax_code.CAO_HOME_DIR", tmp_path / "cao"),
+        patch("museloop.providers.minimax_code.MUSELOOP_HOME_DIR", tmp_path / "museloop"),
         patch(
-            "cli_agent_orchestrator.providers.minimax_code.load_agent_profile", return_value=profile
+            "museloop.providers.minimax_code.load_agent_profile", return_value=profile
         ),
         patch(
-            "cli_agent_orchestrator.providers.minimax_code.shutil.which",
+            "museloop.providers.minimax_code.shutil.which",
             return_value="/usr/local/bin/mcode",
         ),
-        patch("cli_agent_orchestrator.providers.minimax_code.wait_for_shell", return_value=True),
-        patch("cli_agent_orchestrator.providers.minimax_code.get_backend") as backend,
+        patch("museloop.providers.minimax_code.wait_for_shell", return_value=True),
+        patch("museloop.providers.minimax_code.get_backend") as backend,
         patch.object(provider, "_wait_for_bootstrap_ready", return_value=True),
-        patch("cli_agent_orchestrator.services.status_monitor.status_monitor.notify_input_sent"),
+        patch("museloop.services.status_monitor.status_monitor.notify_input_sent"),
     ):
         backend.return_value.send_keys.side_effect = capture_command
         assert await provider.initialize()
@@ -419,18 +419,18 @@ def test_extract_last_message_rejects_missing_or_empty_response(output: str):
 @pytest.mark.asyncio
 async def test_initialize_launches_mcode_and_waits_for_bootstrap_completion():
     provider = make_provider(agent_profile=None)
-    backend = patch("cli_agent_orchestrator.providers.minimax_code.get_backend").start()
+    backend = patch("museloop.providers.minimax_code.get_backend").start()
     backend.return_value.send_keys.return_value = None
     try:
         with (
             patch.object(provider, "_build_command", return_value="mcode bootstrap"),
             patch(
-                "cli_agent_orchestrator.providers.minimax_code.wait_for_shell",
+                "museloop.providers.minimax_code.wait_for_shell",
                 return_value=True,
             ) as wait_shell,
             patch.object(provider, "_wait_for_bootstrap_ready", return_value=True) as wait_status,
             patch(
-                "cli_agent_orchestrator.services.status_monitor.status_monitor.notify_input_sent"
+                "museloop.services.status_monitor.status_monitor.notify_input_sent"
             ) as notify,
         ):
             assert await provider.initialize() is True
@@ -450,10 +450,10 @@ async def test_initialize_times_out_when_bootstrap_never_becomes_ready():
     with (
         patch.object(provider, "_build_command", return_value="mcode bootstrap"),
         patch(
-            "cli_agent_orchestrator.providers.minimax_code.wait_for_shell",
+            "museloop.providers.minimax_code.wait_for_shell",
             return_value=True,
         ),
-        patch("cli_agent_orchestrator.providers.minimax_code.get_backend"),
+        patch("museloop.providers.minimax_code.get_backend"),
         patch.object(provider, "_wait_for_bootstrap_ready", return_value=False),
         patch.object(provider, "cleanup") as cleanup,
     ):
@@ -466,15 +466,15 @@ async def test_initialize_times_out_when_bootstrap_never_becomes_ready():
 @pytest.mark.asyncio
 async def test_initialize_failure_removes_private_runtime(tmp_path: Path):
     provider = make_provider(agent_profile=None)
-    cao_home = tmp_path / "cao"
-    with patch("cli_agent_orchestrator.providers.minimax_code.CAO_HOME_DIR", cao_home):
+    museloop_home = tmp_path / "museloop"
+    with patch("museloop.providers.minimax_code.MUSELOOP_HOME_DIR", museloop_home):
         private_dir = provider._data_dir_path()
         private_dir.mkdir(parents=True)
         (private_dir / "token").write_text("secret")
         provider._data_dir = private_dir
 
         with patch(
-            "cli_agent_orchestrator.providers.minimax_code.wait_for_shell", return_value=False
+            "museloop.providers.minimax_code.wait_for_shell", return_value=False
         ):
             with pytest.raises(TimeoutError, match="Shell initialization timed out"):
                 await provider.initialize()
@@ -483,35 +483,35 @@ async def test_initialize_failure_removes_private_runtime(tmp_path: Path):
 
 
 def test_cleanup_refuses_symlinked_managed_ancestor(tmp_path: Path):
-    cao_home = tmp_path / "cao"
-    managed_parent = cao_home / "providers"
+    museloop_home = tmp_path / "museloop"
+    managed_parent = museloop_home / "providers"
     managed_parent.mkdir(parents=True)
     external = tmp_path / "external"
     digest = hashlib.sha256(b"deadbeef").hexdigest()
     escaped_data_dir = external / digest
     escaped_data_dir.mkdir(parents=True)
     victim = escaped_data_dir / "must-survive.txt"
-    victim.write_text("outside CAO")
+    victim.write_text("outside MUSELOOP")
     (managed_parent / "minimax_code").symlink_to(external, target_is_directory=True)
 
     provider = make_provider(agent_profile=None)
-    with patch("cli_agent_orchestrator.providers.minimax_code.CAO_HOME_DIR", cao_home):
+    with patch("museloop.providers.minimax_code.MUSELOOP_HOME_DIR", museloop_home):
         with pytest.raises(ProviderError, match="managed MiniMax Code data directory"):
             provider.cleanup()
 
-    assert victim.read_text() == "outside CAO"
+    assert victim.read_text() == "outside MUSELOOP"
 
 
 def test_prepare_runtime_refuses_symlinked_managed_ancestor(tmp_path: Path):
-    cao_home = tmp_path / "cao"
-    managed_parent = cao_home / "providers"
+    museloop_home = tmp_path / "museloop"
+    managed_parent = museloop_home / "providers"
     managed_parent.mkdir(parents=True)
     external = tmp_path / "external"
     external.mkdir()
     (managed_parent / "minimax_code").symlink_to(external, target_is_directory=True)
 
     provider = make_provider(agent_profile=None)
-    with patch("cli_agent_orchestrator.providers.minimax_code.CAO_HOME_DIR", cao_home):
+    with patch("museloop.providers.minimax_code.MUSELOOP_HOME_DIR", museloop_home):
         with pytest.raises(ProviderError, match="managed MiniMax Code data directory"):
             provider._prepare_runtime()
 
@@ -526,7 +526,7 @@ def test_the_profile_load_is_wrapped_in_plugin_delivery(tmp_path: Path, monkeypa
     ``PROVIDER_TRANSPORTS`` row and silently inherit the stdio-only default,
     dropping every HTTP server this provider can in fact carry.
     """
-    from cli_agent_orchestrator.models.provider import ProviderType
+    from museloop.models.provider import ProviderType
 
     calls = []
 
@@ -540,14 +540,14 @@ def test_the_profile_load_is_wrapped_in_plugin_delivery(tmp_path: Path, monkeypa
     provider = make_provider(agent_profile="reviewer")
 
     with (
-        patch("cli_agent_orchestrator.providers.minimax_code.CAO_HOME_DIR", tmp_path),
-        patch("cli_agent_orchestrator.providers.minimax_code._with_plugin_mcp", spy),
+        patch("museloop.providers.minimax_code.MUSELOOP_HOME_DIR", tmp_path),
+        patch("museloop.providers.minimax_code._with_plugin_mcp", spy),
         patch(
-            "cli_agent_orchestrator.providers.minimax_code.load_agent_profile",
+            "museloop.providers.minimax_code.load_agent_profile",
             return_value=profile,
         ),
         patch(
-            "cli_agent_orchestrator.providers.minimax_code.shutil.which",
+            "museloop.providers.minimax_code.shutil.which",
             return_value="/usr/local/bin/mcode",
         ),
     ):
@@ -558,26 +558,26 @@ def test_the_profile_load_is_wrapped_in_plugin_delivery(tmp_path: Path, monkeypa
     assert all(key == "mcode" for _, key in calls), "the enum value is 'mcode', not 'minimax_code'"
 
 
-def test_serialize_server_bundled_entry_gains_this_cao_address(monkeypatch):
+def test_serialize_server_bundled_entry_gains_this_museloop_address(monkeypatch):
     """P3-2: MiniMax is resolver-routed (``_serialize_server`` calls
     ``resolve_mcp_server_config``) but was only covered through the resolver's
     own unit tests, not at the provider level."""
-    monkeypatch.setenv("CAO_API_PORT", "9899")
-    monkeypatch.delenv("CAO_API_HOST", raising=False)
-    monkeypatch.delenv("CAO_HOME_DIR", raising=False)
+    monkeypatch.setenv("MUSELOOP_API_PORT", "9899")
+    monkeypatch.delenv("MUSELOOP_API_HOST", raising=False)
+    monkeypatch.delenv("MUSELOOP_HOME_DIR", raising=False)
     serialized = MiniMaxCodeProvider._serialize_server(
-        "cao-mcp-server", {"command": "cao-mcp-server", "args": []}
+        "museloop-mcp-server", {"command": "museloop-mcp-server", "args": []}
     )
-    assert serialized["env"]["CAO_API_PORT"] == "9899"
+    assert serialized["env"]["MUSELOOP_API_PORT"] == "9899"
 
 
-def test_serialize_server_default_cao_is_unchanged(monkeypatch):
-    for key in ("CAO_API_HOST", "CAO_API_PORT", "CAO_HOME_DIR"):
+def test_serialize_server_default_museloop_is_unchanged(monkeypatch):
+    for key in ("MUSELOOP_API_HOST", "MUSELOOP_API_PORT", "MUSELOOP_HOME_DIR"):
         monkeypatch.delenv(key, raising=False)
     serialized = MiniMaxCodeProvider._serialize_server(
-        "cao-mcp-server", {"command": "cao-mcp-server", "args": []}
+        "museloop-mcp-server", {"command": "museloop-mcp-server", "args": []}
     )
-    assert not any(key.startswith("CAO_") for key in serialized["env"])
+    assert not any(key.startswith("MUSELOOP_") for key in serialized["env"])
 
 
 def test_serialize_server_list_command_still_raises_provider_error():

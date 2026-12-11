@@ -14,22 +14,22 @@ import subprocess
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins import installer as installer_mod
-from cli_agent_orchestrator.agent_plugins import resolver as resolver_mod
-from cli_agent_orchestrator.agent_plugins.installer import (
+from museloop.agent_plugins import installer as installer_mod
+from museloop.agent_plugins import resolver as resolver_mod
+from museloop.agent_plugins.installer import (
     PluginInstallError,
     has_fatal,
     install,
     installed_findings,
     uninstall,
 )
-from cli_agent_orchestrator.agent_plugins.models import (
+from museloop.agent_plugins.models import (
     Finding,
     PluginSource,
     Severity,
 )
-from cli_agent_orchestrator.agent_plugins.resolver import ResolverError, resolve
-from cli_agent_orchestrator.agent_plugins.store import PluginStoreError
+from museloop.agent_plugins.resolver import ResolverError, resolve
+from museloop.agent_plugins.store import PluginStoreError
 
 from .conftest import build_plugin
 from .test_store import make_record
@@ -63,11 +63,11 @@ class TestStoreFailuresBecomeInstallErrors:
 
 class TestBestEffortRefreshesNeverFailAnInstall:
     def test_a_failing_prompt_refresh_only_warns(self, monkeypatch, caplog):
-        import cli_agent_orchestrator.utils.skill_injection as si
+        import museloop.utils.skill_injection as si
 
         monkeypatch.setattr(
             si,
-            "refresh_all_cao_managed_agents",
+            "refresh_all_museloop_managed_agents",
             lambda: (_ for _ in ()).throw(RuntimeError("profile store unreadable")),
         )
         with caplog.at_level(logging.WARNING):
@@ -78,7 +78,7 @@ class TestBestEffortRefreshesNeverFailAnInstall:
         )
 
     def test_a_failing_mcp_refresh_only_warns(self, monkeypatch, caplog):
-        import cli_agent_orchestrator.services.install_service as isvc
+        import museloop.services.install_service as isvc
 
         monkeypatch.setattr(
             isvc,

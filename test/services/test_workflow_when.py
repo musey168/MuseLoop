@@ -15,7 +15,7 @@ the step output store, as a worker's ``workflow_return`` would:
 - resume makes the same decisions: a kept answer decides again, and a kept
   ``completed_unvalidated`` answer still fails the step, although resume rebuilds every
   kept answer as validated (``_record_from_json``);
-- ``cao workflow step`` (``replay_single_step``) runs a conditional step regardless;
+- ``museloop workflow step`` (``replay_single_step``) runs a conditional step regardless;
 - a loop field is refused at start and on resume (it validates but does not run).
 """
 
@@ -26,22 +26,22 @@ from typing import Any, Dict, List, Optional
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     _migrate_workflow_run,
     _migrate_workflow_run_step,
 )
-from cli_agent_orchestrator.models.terminal import AgentStepResult, TerminalStatus
-from cli_agent_orchestrator.models.workflow import (
+from museloop.models.terminal import AgentStepResult, TerminalStatus
+from museloop.models.workflow import (
     NotBuiltYetError,
     RunState,
     StepState,
     WorkflowSpec,
     WorkflowStep,
 )
-from cli_agent_orchestrator.models.workflow_runtime import StepOutputRecord
-from cli_agent_orchestrator.services import workflow_journal
-from cli_agent_orchestrator.services import workflow_service as ws
-from cli_agent_orchestrator.services.agent_step import StepExecutionError
+from museloop.models.workflow_runtime import StepOutputRecord
+from museloop.services import workflow_journal
+from museloop.services import workflow_service as ws
+from museloop.services.agent_step import StepExecutionError
 
 _VERDICT = {
     "type": "object",
@@ -57,7 +57,7 @@ _SENT = {
 
 @pytest.fixture(autouse=True)
 def _journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", tmp_path / "wf.db")
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", tmp_path / "wf.db")
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     workflow_journal._event_migrated_paths.clear()
@@ -127,7 +127,7 @@ class _Agent:
 
     async def __call__(self, **kwargs: Any) -> AgentStepResult:
         step_id = kwargs["prompt"].split()[1]
-        run_id = (kwargs.get("env_vars") or {})["CAO_WORKFLOW_RUN_ID"]
+        run_id = (kwargs.get("env_vars") or {})["MUSELOOP_WORKFLOW_RUN_ID"]
         self.calls.append(step_id)
         self.prompts[step_id] = kwargs["prompt"]
         if step_id in self.crash:

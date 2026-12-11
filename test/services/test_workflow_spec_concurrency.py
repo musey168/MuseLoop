@@ -14,8 +14,8 @@ from typing import Any
 
 import pytest
 
-from cli_agent_orchestrator.services import workflow_spec_service as svc
-from cli_agent_orchestrator.utils import atomic_file
+from museloop.services import workflow_spec_service as svc
+from museloop.utils import atomic_file
 
 BASE = "INPUTS = {}\nVALUE = 'base'\n"
 UNICODE_PARENT_ALIASES = [
@@ -39,7 +39,7 @@ def _create_worker(
     start: Any,
     results: Any,
 ) -> None:
-    from cli_agent_orchestrator.services import workflow_spec_service
+    from museloop.services import workflow_spec_service
 
     start.wait(timeout=10)
     try:
@@ -58,7 +58,7 @@ def _update_worker(
     start: Any,
     results: Any,
 ) -> None:
-    from cli_agent_orchestrator.services import workflow_spec_service
+    from museloop.services import workflow_spec_service
 
     start.wait(timeout=10)
     try:
@@ -81,7 +81,7 @@ def _named_update_worker(
     start: Any,
     results: Any,
 ) -> None:
-    from cli_agent_orchestrator.services import workflow_spec_service
+    from museloop.services import workflow_spec_service
 
     start.wait(timeout=10)
     try:
@@ -117,7 +117,7 @@ def _cross_tier_create_worker(
     start: Any,
     results: Any,
 ) -> None:
-    from cli_agent_orchestrator.services import workflow_spec_service
+    from museloop.services import workflow_spec_service
 
     start.wait(timeout=10)
     try:
@@ -527,8 +527,8 @@ def _paused_writer(
     release: Any,
     results: Any,
 ) -> None:
-    from cli_agent_orchestrator import constants
-    from cli_agent_orchestrator.services import workflow_spec_service
+    from museloop import constants
+    from museloop.services import workflow_spec_service
 
     constants.DATABASE_FILE = Path(db_path)
     persist = workflow_spec_service._persist_spec
@@ -559,8 +559,8 @@ def _delete_worker(
     done: Any,
     results: Any,
 ) -> None:
-    from cli_agent_orchestrator import constants
-    from cli_agent_orchestrator.services import workflow_spec_service
+    from museloop import constants
+    from museloop.services import workflow_spec_service
 
     constants.DATABASE_FILE = Path(db_path)
     started.set()
@@ -577,10 +577,10 @@ def _delete_worker(
 def test_delete_waits_for_same_name_writer_process(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operation: str
 ) -> None:
-    from cli_agent_orchestrator.clients.database import _migrate_workflow_index
+    from museloop.clients.database import _migrate_workflow_index
 
     db_path = tmp_path / "index.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path)
     _migrate_workflow_index()
     expected_hash = ""
     if operation == "update":

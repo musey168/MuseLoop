@@ -23,10 +23,10 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.constants import SCRIPT_LINT_MAX_SOURCE_CHARS, WORKFLOW_NAME_RE
-from cli_agent_orchestrator.models.workflow import LintFinding, ScriptValidationResult
-from cli_agent_orchestrator.services import script_lint as script_lint_module
-from cli_agent_orchestrator.services.script_lint import lint_script
+from museloop.constants import SCRIPT_LINT_MAX_SOURCE_CHARS, WORKFLOW_NAME_RE
+from museloop.models.workflow import LintFinding, ScriptValidationResult
+from museloop.services import script_lint as script_lint_module
+from museloop.services.script_lint import lint_script
 
 
 def _findings_by_rule(result: ScriptValidationResult, rule_id: str) -> list:
@@ -35,21 +35,21 @@ def _findings_by_rule(result: ScriptValidationResult, rule_id: str) -> list:
 
 class TestHappyPath:
     def test_clean_script_passes(self):
-        source = "import json\nimport cao_workflow\n\nprint(json.dumps({}))\n"
+        source = "import json\nimport museloop_workflow\n\nprint(json.dumps({}))\n"
         result = lint_script(source, "clean.py")
         assert result.status == "pass"
         assert result.findings == []
         assert result.errors == []
         assert result.tier == "script"
 
-    def test_cao_workflow_shim_is_allowed(self):
+    def test_museloop_workflow_shim_is_allowed(self):
         # BR-3: the shim is the sanctioned import surface, never flagged.
-        result = lint_script("from cao_workflow import run_step\n", "shim.py")
+        result = lint_script("from museloop_workflow import run_step\n", "shim.py")
         assert result.status == "pass"
         assert result.findings == []
 
     def test_relative_import_is_skipped(self):
-        # level>0 cannot name an absolute CAO path.
+        # level>0 cannot name an absolute MUSELOOP path.
         result = lint_script("from . import helpers\n", "rel.py")
         assert result.status == "pass"
         assert result.findings == []
@@ -68,7 +68,7 @@ class TestSyntaxRule:
     def test_syntax_error_short_circuits_walk(self):
         # The disallowed import after the syntax error is never reported —
         # an unparsable tree cannot be walked.
-        source = "def broken(:\nimport cli_agent_orchestrator\n"
+        source = "def broken(:\nimport museloop\n"
         result = lint_script(source, "broken.py")
         assert [f.rule_id for f in result.findings] == ["syntax"]
 
@@ -163,7 +163,7 @@ class TestOversizeSourceGuard:
         # The cap must not swallow a large-but-legitimate script: the repo's
         # own biggest workflow example is ~58 KB, well inside this.
         padding = "# pad\n" * 2_000
-        source = padding + "import cli_agent_orchestrator\n"
+        source = padding + "import museloop\n"
         assert len(source) <= SCRIPT_LINT_MAX_SOURCE_CHARS
         result = lint_script(source, "large_but_fine.py")
         assert result.status == "fail"
@@ -189,25 +189,25 @@ class TestOversizeSourceGuard:
 
 class TestDisallowedImportRule:
     def test_static_import_is_error(self):
-        result = lint_script("import cli_agent_orchestrator\n", "bad.py")
+        result = lint_script("import museloop\n", "bad.py")
         assert result.status == "fail"
         f = result.findings[0]
         assert f.rule_id == "disallowed-import"
         assert f.severity == "error"
         assert f.line == 1
-        assert "cli_agent_orchestrator" in f.message
+        assert "museloop" in f.message
 
     def test_submodule_from_import_is_error(self):
         # Q2=A: prefix match on the first dotted segment catches submodules.
-        source = "from cli_agent_orchestrator.services import agent_step\n"
+        source = "from museloop.services import agent_step\n"
         result = lint_script(source, "bad.py")
         assert result.status == "fail"
         f = result.findings[0]
         assert f.rule_id == "disallowed-import"
-        assert "cli_agent_orchestrator.services" in f.message
+        assert "museloop.services" in f.message
 
     def test_literal_importlib_is_error(self):
-        source = "import importlib\nimportlib.import_module('cli_agent_orchestrator.clients')\n"
+        source = "import importlib\nimportlib.import_module('museloop.clients')\n"
         result = lint_script(source, "dyn.py")
         assert result.status == "fail"
         errors = _findings_by_rule(result, "disallowed-import")
@@ -215,12 +215,12 @@ class TestDisallowedImportRule:
         assert errors[0].line == 2
 
     def test_literal_dunder_import_is_error(self):
-        result = lint_script("__import__('cli_agent_orchestrator')\n", "dyn.py")
+        result = lint_script("__import__('museloop')\n", "dyn.py")
         assert result.status == "fail"
         assert _findings_by_rule(result, "disallowed-import")
 
     def test_literal_from_imported_import_module_is_error(self):
-        source = "from importlib import import_module\nimport_module('cli_agent_orchestrator')\n"
+        source = "from importlib import import_module\nimport_module('museloop')\n"
         result = lint_script(source, "dyn.py")
         assert result.status == "fail"
         errors = _findings_by_rule(result, "disallowed-import")
@@ -267,7 +267,7 @@ class TestDynamicImportRule:
         # positional args, so it falls through to the dynamic-import WARNING —
         # a deliberate downgrade, not an ERROR, even for a disallowed prefix.
         source = (
-            "import importlib\n" "importlib.import_module(name='cli_agent_orchestrator.clients')\n"
+            "import importlib\n" "importlib.import_module(name='museloop.clients')\n"
         )
         result = lint_script(source, "dyn.py")
         assert result.status == "pass"
@@ -279,7 +279,7 @@ class TestDynamicImportRule:
 class TestResultAssembly:
     def test_errors_field_mirrors_only_errors(self):
         # Q5=A: "line N: [rule_id] message" per ERROR; warnings only in findings.
-        source = "import random\nimport cli_agent_orchestrator\n"
+        source = "import random\nimport museloop\n"
         result = lint_script(source, "mixed.py")
         assert result.status == "fail"
         assert len(result.errors) == 1
@@ -287,18 +287,18 @@ class TestResultAssembly:
         assert len(result.findings) == 2
 
     def test_findings_ordered_by_walk(self):
-        source = "import cli_agent_orchestrator\nimport random\n"
+        source = "import museloop\nimport random\n"
         result = lint_script(source, "order.py")
         assert [f.line for f in result.findings] == [1, 2]
 
     def test_never_pass_reserved_and_reserved_notes_empty(self):
-        for source in ("", "import random\n", "import cli_agent_orchestrator\n", "bad(:\n"):
+        for source in ("", "import random\n", "import museloop\n", "bad(:\n"):
             result = lint_script(source, "any.py")
             assert result.status in ("pass", "fail")
             assert result.reserved_notes == []
 
     def test_finding_fields_are_complete(self):
-        result = lint_script("import cli_agent_orchestrator\n", "f.py")
+        result = lint_script("import museloop\n", "f.py")
         f = result.findings[0]
         assert isinstance(f, LintFinding)
         assert f.rule_id and f.severity and f.message
@@ -322,7 +322,7 @@ class TestTotalityProperty:
         assert result.status in ("pass", "fail")
 
 
-SHIM_IMPORT = "from cao_workflow import run_step, step\n\n"
+SHIM_IMPORT = "from museloop_workflow import run_step, step\n\n"
 
 
 class TestLiteralStepIdRule:
@@ -331,12 +331,12 @@ class TestLiteralStepIdRule:
         [
             "step('p', 'a', 'x', step_id='t006:makefile', recovery='idempotent')",
             "run_step('p', 'a', 'x', step_id='t006:makefile')",
-            "cao_workflow.step('p', 'a', 'x', step_id='t006:makefile', recovery='manual')",
-            "cao_workflow.run_step('p', 'a', 'x', step_id='t006:makefile')",
+            "museloop_workflow.step('p', 'a', 'x', step_id='t006:makefile', recovery='manual')",
+            "museloop_workflow.run_step('p', 'a', 'x', step_id='t006:makefile')",
         ],
     )
     def test_invalid_literal_step_id_is_a_blocking_error(self, call):
-        source = "import cao_workflow\n" + SHIM_IMPORT + call + "\n"
+        source = "import museloop_workflow\n" + SHIM_IMPORT + call + "\n"
         result = lint_script(source, "s.py")
 
         findings = _findings_by_rule(result, "invalid-step-id")
@@ -407,7 +407,7 @@ class TestLiteralStepIdRule:
         assert result.status == "pass"
 
     def test_unrelated_run_step_method_is_not_blocked(self):
-        source = "runner.run_step('p', 'a', 'x', step_id='not:a:cao:id')\n"
+        source = "runner.run_step('p', 'a', 'x', step_id='not:a:museloop:id')\n"
         result = lint_script(source, "s.py")
 
         assert _findings_by_rule(result, "invalid-step-id") == []
@@ -418,12 +418,12 @@ class TestLiteralStepIdRule:
         [
             (
                 "from domain_workflow import run_step\n"
-                "run_step('p', 'a', 'x', step_id='not:a:cao:id')\n"
+                "run_step('p', 'a', 'x', step_id='not:a:museloop:id')\n"
             ),
             (
                 "def step(*args, **kwargs):\n"
                 "    return None\n"
-                "step('p', 'a', 'x', step_id='not:a:cao:id', recovery='manual')\n"
+                "step('p', 'a', 'x', step_id='not:a:museloop:id', recovery='manual')\n"
             ),
         ],
     )
@@ -437,13 +437,13 @@ class TestLiteralStepIdRule:
         "source",
         [
             (
-                "from cao_workflow import step as cao_step\n"
-                "cao_step('p', 'a', 'x', step_id='t006:makefile', recovery='manual')\n"
+                "from museloop_workflow import step as museloop_step\n"
+                "museloop_step('p', 'a', 'x', step_id='t006:makefile', recovery='manual')\n"
             ),
-            ("import cao_workflow as cw\n" "cw.run_step('p', 'a', 'x', step_id='t006:makefile')\n"),
+            ("import museloop_workflow as cw\n" "cw.run_step('p', 'a', 'x', step_id='t006:makefile')\n"),
         ],
     )
-    def test_cao_import_alias_is_checked(self, source):
+    def test_museloop_import_alias_is_checked(self, source):
         result = lint_script(source, "s.py")
 
         assert result.status == "fail"
@@ -453,28 +453,28 @@ class TestLiteralStepIdRule:
         "source",
         [
             (
-                "from cao_workflow import step\n"
+                "from museloop_workflow import step\n"
                 "def step(*args, **kwargs):\n"
                 "    return None\n"
-                "step('p', 'a', 'x', step_id='not:a:cao:id', recovery='manual')\n"
+                "step('p', 'a', 'x', step_id='not:a:museloop:id', recovery='manual')\n"
             ),
             (
-                "from cao_workflow import step as cao_step\n"
-                "cao_step = domain_step\n"
-                "cao_step('p', 'a', 'x', step_id='not:a:cao:id', recovery='manual')\n"
+                "from museloop_workflow import step as museloop_step\n"
+                "museloop_step = domain_step\n"
+                "museloop_step('p', 'a', 'x', step_id='not:a:museloop:id', recovery='manual')\n"
             ),
             (
-                "import cao_workflow as cw\n"
+                "import museloop_workflow as cw\n"
                 "import domain_workflow as cw\n"
-                "cw.run_step('p', 'a', 'x', step_id='not:a:cao:id')\n"
+                "cw.run_step('p', 'a', 'x', step_id='not:a:museloop:id')\n"
             ),
             (
-                "import cao_workflow as workflow, domain_workflow as workflow\n"
-                "workflow.run_step('p', 'a', 'x', step_id='not:a:cao:id')\n"
+                "import museloop_workflow as workflow, domain_workflow as workflow\n"
+                "workflow.run_step('p', 'a', 'x', step_id='not:a:museloop:id')\n"
             ),
         ],
     )
-    def test_shadowed_cao_import_is_left_to_runtime(self, source):
+    def test_shadowed_museloop_import_is_left_to_runtime(self, source):
         result = lint_script(source, "s.py")
 
         assert _findings_by_rule(result, "invalid-step-id") == []
@@ -484,8 +484,8 @@ class TestLiteralStepIdRule:
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 # (file, name of the step-id helper its fan-out example defines)
 _FANOUT_EXAMPLES = [
-    ("skills/cao-workflow/SKILL.md", "summary_step_id"),
-    ("src/cli_agent_orchestrator/skills/cao-workflow/SKILL.md", "summary_step_id"),
+    ("skills/museloop-workflow/SKILL.md", "summary_step_id"),
+    ("src/museloop/skills/museloop-workflow/SKILL.md", "summary_step_id"),
     ("docs/workflows.md", "step_id_for"),
 ]
 
@@ -542,8 +542,8 @@ class TestMissingRecoveryPolicyRule:
         # Q5=A mirror: the ERROR reaches the legacy ``errors`` list verbatim.
         assert result.errors == [f"line 3: [missing-recovery-policy] {f.message}"]
 
-    def test_qualified_cao_workflow_step_without_recovery_is_error(self):
-        source = "import cao_workflow\n\ncao_workflow.step('p', 'a', 'x')\n"
+    def test_qualified_museloop_workflow_step_without_recovery_is_error(self):
+        source = "import museloop_workflow\n\nmuseloop_workflow.step('p', 'a', 'x')\n"
         result = lint_script(source, "s.py")
         assert result.status == "fail"
         f = _findings_by_rule(result, "missing-recovery-policy")[0]
@@ -696,7 +696,7 @@ class TestStepReceiverFalsePositives:
     """BR-3/INV-3/SR-3 — the false-positive class must be EMPTY, not small.
 
     ``optimizer.step()`` is the identical ``ast.Attribute(attr="step")`` shape as
-    ``cao_workflow.step()``, and this rule is an ERROR, so an unqualified match
+    ``museloop_workflow.step()``, and this rule is an ERROR, so an unqualified match
     would not warn about these scripts — it would stop them running.
     """
 

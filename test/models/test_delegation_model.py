@@ -1,6 +1,6 @@
 """Tests for delegation edge enums."""
 
-from cli_agent_orchestrator.models.delegation import EdgeReason, EdgeSource, EdgeState
+from museloop.models.delegation import EdgeReason, EdgeSource, EdgeState
 
 
 def test_enum_values_are_stable():

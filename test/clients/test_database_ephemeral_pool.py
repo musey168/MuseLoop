@@ -11,7 +11,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import QueuePool
 
-from cli_agent_orchestrator.clients import database
+from museloop.clients import database
 
 
 @pytest.fixture

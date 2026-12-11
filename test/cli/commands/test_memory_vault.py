@@ -7,11 +7,11 @@ from unittest.mock import MagicMock
 
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.memory import memory
-from cli_agent_orchestrator.services.vault.binding import VaultBinding
-from cli_agent_orchestrator.services.vault.migrate import MigrationReport
-from cli_agent_orchestrator.services.vault.reconcile import ReconcileReport
-from cli_agent_orchestrator.services.vault.status import VaultStatus
+from museloop.cli.commands.memory import memory
+from museloop.services.vault.binding import VaultBinding
+from museloop.services.vault.migrate import MigrationReport
+from museloop.services.vault.reconcile import ReconcileReport
+from museloop.services.vault.status import VaultStatus
 
 
 def _config(vault: object) -> SimpleNamespace:
@@ -30,8 +30,8 @@ def _binding(vault: object) -> VaultBinding:
 
 
 def test_vault_status_labels_unmapped_writes_as_process_local(monkeypatch) -> None:
-    from cli_agent_orchestrator.services import settings_service
-    from cli_agent_orchestrator.services.vault import status
+    from museloop.services import settings_service
+    from museloop.services.vault import status
 
     configured_vault = SimpleNamespace(id="vault")
     monkeypatch.setattr(settings_service, "get_vault_config", lambda: _config(configured_vault))
@@ -79,8 +79,8 @@ def test_vault_status_labels_unmapped_writes_as_process_local(monkeypatch) -> No
 
 
 def test_vault_scan_is_read_only_and_accepts_dry_run(monkeypatch) -> None:
-    from cli_agent_orchestrator.services import settings_service
-    from cli_agent_orchestrator.services.vault import scan
+    from museloop.services import settings_service
+    from museloop.services.vault import scan
 
     configured_vault = SimpleNamespace(id="vault")
     scanned = []
@@ -100,8 +100,8 @@ def test_vault_scan_is_read_only_and_accepts_dry_run(monkeypatch) -> None:
 
 
 def test_vault_reconcile_defaults_to_dry_run_and_forwards_apply(monkeypatch) -> None:
-    from cli_agent_orchestrator.services import settings_service
-    from cli_agent_orchestrator.services.vault import reconcile
+    from museloop.services import settings_service
+    from museloop.services.vault import reconcile
 
     configured_vault = SimpleNamespace(id="vault")
     calls = []
@@ -122,8 +122,8 @@ def test_vault_reconcile_defaults_to_dry_run_and_forwards_apply(monkeypatch) -> 
 
 
 def test_vault_rebuild_requires_apply_and_names_access_count_reset(monkeypatch) -> None:
-    from cli_agent_orchestrator.services import settings_service
-    from cli_agent_orchestrator.services.vault import reconcile
+    from museloop.services import settings_service
+    from museloop.services.vault import reconcile
 
     configured_vault = SimpleNamespace(id="vault")
     rebuilt = []
@@ -146,8 +146,8 @@ def test_vault_rebuild_requires_apply_and_names_access_count_reset(monkeypatch) 
 
 
 def test_vault_migrate_forwards_dry_run_apply_and_confirmed_delete(monkeypatch) -> None:
-    from cli_agent_orchestrator.services import settings_service
-    from cli_agent_orchestrator.services.vault import binding, migrate
+    from museloop.services import settings_service
+    from museloop.services.vault import binding, migrate
 
     configured_vault = SimpleNamespace(id="vault")
     bound = _binding(configured_vault)
@@ -162,7 +162,7 @@ def test_vault_migrate_forwards_dry_run_apply_and_confirmed_delete(monkeypatch) 
         or MigrationReport(dry_run=not kwargs["apply"]),
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.cli.commands.memory._get_memory_service",
+        "museloop.cli.commands.memory._get_memory_service",
         lambda: service,
     )
 

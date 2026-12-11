@@ -13,18 +13,18 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.backends import base
-from cli_agent_orchestrator.backends.base import TerminalBackendError, TerminalNotFoundError
-from cli_agent_orchestrator.models.terminal import (
+from museloop.backends import base
+from museloop.backends.base import TerminalBackendError, TerminalNotFoundError
+from museloop.models.terminal import (
     ProviderExitedInputBlockedError,
     TerminalInputBlockedError,
     TerminalInputBlockedReason,
     TerminalStatus,
 )
-from cli_agent_orchestrator.services import terminal_service
+from museloop.services import terminal_service
 
-MOD = "cli_agent_orchestrator.services.terminal_service"
-META = {"tmux_session": "cao-s", "tmux_window": "w1", "provider": "claude_code"}
+MOD = "museloop.services.terminal_service"
+META = {"tmux_session": "museloop-s", "tmux_window": "w1", "provider": "claude_code"}
 
 
 def _not_sent() -> type:
@@ -229,7 +229,7 @@ def test_bare_shell_refusal_keeps_its_type(seams):
 @pytest.mark.parametrize("where", ["before_send", "in_send"])
 def test_unresolved_pane_keeps_terminal_not_found(seams, where):
     """inbox_service resets TerminalNotFoundError to PENDING; that branch must still see it."""
-    missing = TerminalNotFoundError("cao-s:w1", "no live pane")
+    missing = TerminalNotFoundError("museloop-s:w1", "no live pane")
     if where == "before_send":
         seams.status_monitor.clear_rolling_buffer.side_effect = missing
     else:

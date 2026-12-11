@@ -27,7 +27,7 @@ Two levels, because the class has two shapes:
    tool to a knowingly-ungated surface fails this test instead of shipping
    quietly.
 
-``UNGATED_SURFACES`` is EMPTY since #1062. It held ``cao-ops-mcp-server``, which
+``UNGATED_SURFACES`` is EMPTY since #1062. It held ``museloop-ops-mcp-server``, which
 #972 recorded as knowingly ungated and left for #671's follow-up: a bound terminal
 whose profile listed that server reached ``launch_session`` / ``install_profile``
 / ``shutdown_session`` and the ``decisions_*`` controls with its ``tools:``
@@ -50,16 +50,16 @@ from unittest.mock import patch
 import pytest
 from fastmcp.exceptions import ToolError
 
-from cli_agent_orchestrator.mcp_server import server
-from cli_agent_orchestrator.ops_mcp_server import gate as ops_gate
-from cli_agent_orchestrator.ops_mcp_server import server as ops_server
-from cli_agent_orchestrator.utils import caller_tools
+from museloop.mcp_server import server
+from museloop.ops_mcp_server import gate as ops_gate
+from museloop.ops_mcp_server import server as ops_server
+from museloop.utils import caller_tools
 
-_SRC = Path(__file__).resolve().parents[2] / "src" / "cli_agent_orchestrator"
+_SRC = Path(__file__).resolve().parents[2] / "src" / "museloop"
 
-BOUND = {"CAO_TERMINAL_ID": "a1b2c3d4"}
+BOUND = {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}
 
-#: Tools on the CAO surface that a restricted bound caller may still reach.
+#: Tools on the MUSELOOP surface that a restricted bound caller may still reach.
 #: Pinned literally: widening it is a diff reviewers can see, which is the whole
 #: point. See ``server.CALLBACK_EXEMPT_TOOLS`` for why these four must stay open.
 REVIEWED_UNGATED = frozenset(
@@ -79,7 +79,7 @@ REVIEWED_UNGATED = frozenset(
 OPS_REVIEWED_UNGATED = frozenset({"decisions_off"})
 
 #: MCP surfaces in this package that carry NO allowlist gate, with the tools they
-#: expose. EMPTY since #1062 gated ``cao-ops-mcp-server``; a new ``FastMCP`` server
+#: expose. EMPTY since #1062 gated ``museloop-ops-mcp-server``; a new ``FastMCP`` server
 #: either installs the gate or is declared here, with its tool names pinned and the
 #: reason it needs none, so adding a tool to a knowingly-ungated surface fails this
 #: file instead of shipping quietly.
@@ -89,12 +89,12 @@ UNGATED_SURFACES: dict = {}
 #: gate requires, its reviewed exempt set, and where its caller-context resolver is
 #: patched. The per-tool tests below are parametrized from the live registries, so a
 #: tool added to either surface is covered without anyone editing a list.
-_CAO = "cao-mcp-server"
-_OPS = "cao-ops-mcp-server"
+_MUSELOOP = "museloop-mcp-server"
+_OPS = "museloop-ops-mcp-server"
 SURFACES = {
-    _CAO: {
+    _MUSELOOP: {
         "mcp": server.mcp,
-        "selector": "@cao-mcp-server",
+        "selector": "@museloop-mcp-server",
         "exempt": REVIEWED_UNGATED,
         # ``_tool_denied_reason`` reads this module global, so this is the seam.
         "context_patch": (server, "_get_terminal_context_from_env"),
@@ -102,7 +102,7 @@ SURFACES = {
     },
     _OPS: {
         "mcp": ops_server.mcp,
-        "selector": "@cao-ops-mcp-server",
+        "selector": "@museloop-ops-mcp-server",
         "exempt": OPS_REVIEWED_UNGATED,
         # ``ops_tool_denied_reason`` resolves through the module, for this reason.
         "context_patch": (caller_tools, "caller_terminal_context"),
@@ -139,7 +139,7 @@ def _decide(surface, tool_name, allowed_tools):
 
     ctx = {
         "terminal_id": "a1b2c3d4",
-        "session_name": "cao-session",
+        "session_name": "museloop-session",
         "provider": "codex",
         "agent_profile": "worker",
         "allowed_tools": allowed_tools,
@@ -250,6 +250,6 @@ def test_the_fail_safe_decisions_off_stays_argument_free():
     tools = {tool.name: tool for tool in asyncio.run(ops_server.mcp._list_tools())}
     assert not tools["decisions_off"].parameters.get("properties"), (
         "decisions_off gained parameters while it is exempt from the "
-        "cao-ops-mcp-server allowlist gate; re-justify "
+        "museloop-ops-mcp-server allowlist gate; re-justify "
         "ops_gate.FAIL_SAFE_EXEMPT_TOOLS."
     )

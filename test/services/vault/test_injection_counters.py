@@ -10,12 +10,12 @@ from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base, VaultRecallCounterModel
-from cli_agent_orchestrator.constants import MEMORY_SCOPE_BUDGET_CHARS
-from cli_agent_orchestrator.models.memory import Memory
-from cli_agent_orchestrator.services.memory_service import MemoryService
-from cli_agent_orchestrator.services.vault.binding import VaultBinding
-from cli_agent_orchestrator.services.vault.config import FolderMapping
+from museloop.clients.database import Base, VaultRecallCounterModel
+from museloop.constants import MEMORY_SCOPE_BUDGET_CHARS
+from museloop.models.memory import Memory
+from museloop.services.memory_service import MemoryService
+from museloop.services.vault.binding import VaultBinding
+from museloop.services.vault.config import FolderMapping
 
 
 def _vault_memory(key: str, *, source_kind: str = "vault") -> Memory:
@@ -35,15 +35,15 @@ def _vault_memory(key: str, *, source_kind: str = "vault") -> Memory:
 
 def test_vault_clip_records_scope_and_exact_dropped_memory_magnitudes(monkeypatch) -> None:
     """A clip writes the two content-free counters, not a process-local global."""
-    from cli_agent_orchestrator.services import memory_service, settings_service
-    from cli_agent_orchestrator.services.vault import binding
+    from museloop.services import memory_service, settings_service
+    from museloop.services.vault import binding
 
     vault_binding = VaultBinding(
         scope="global",
         scope_id=None,
         vault_id="fixture",
         root="/vault",
-        mapping=FolderMapping(folder="CAO", scope="global"),
+        mapping=FolderMapping(folder="MUSELOOP", scope="global"),
     )
     calls: list[tuple[str, str, int]] = []
     monkeypatch.setattr(settings_service, "get_vault_config", lambda: object())
@@ -66,8 +66,8 @@ def test_vault_clip_records_scope_and_exact_dropped_memory_magnitudes(monkeypatc
 
 def test_native_clip_performs_no_vault_counter_write(monkeypatch) -> None:
     """A clean native injection and native clip never mutate vault counters."""
-    from cli_agent_orchestrator.services import memory_service, settings_service
-    from cli_agent_orchestrator.services.vault import binding
+    from museloop.services import memory_service, settings_service
+    from museloop.services.vault import binding
 
     calls: list[tuple[str, str, int]] = []
     config_reads: list[object] = []
@@ -76,7 +76,7 @@ def test_native_clip_performs_no_vault_counter_write(monkeypatch) -> None:
         scope_id=None,
         vault_id="fixture",
         root="/vault",
-        mapping=FolderMapping(folder="CAO", scope="global"),
+        mapping=FolderMapping(folder="MUSELOOP", scope="global"),
     )
     monkeypatch.setattr(
         settings_service, "get_vault_config", lambda: config_reads.append(object()) or object()
@@ -97,15 +97,15 @@ def test_native_clip_performs_no_vault_counter_write(monkeypatch) -> None:
 
 def test_related_vault_budget_skip_records_a_distinct_counter(monkeypatch) -> None:
     """A related skip is visible without inflating the primary-drop magnitude."""
-    from cli_agent_orchestrator.services import memory_service, settings_service
-    from cli_agent_orchestrator.services.vault import binding
+    from museloop.services import memory_service, settings_service
+    from museloop.services.vault import binding
 
     vault_binding = VaultBinding(
         scope="global",
         scope_id=None,
         vault_id="fixture",
         root="/vault",
-        mapping=FolderMapping(folder="CAO", scope="global"),
+        mapping=FolderMapping(folder="MUSELOOP", scope="global"),
     )
     calls: list[tuple[str, str, int]] = []
     monkeypatch.setattr(settings_service, "get_vault_config", lambda: object())
@@ -125,7 +125,7 @@ def test_related_vault_budget_skip_records_a_distinct_counter(monkeypatch) -> No
 
 def test_empty_dropped_list_performs_no_counter_write(monkeypatch) -> None:
     """The helper reaches neither config nor a committing counter session."""
-    from cli_agent_orchestrator.services import memory_service, settings_service
+    from museloop.services import memory_service, settings_service
 
     calls: list[tuple[str, str, int]] = []
     config_reads: list[object] = []
@@ -146,7 +146,7 @@ def test_empty_dropped_list_performs_no_counter_write(monkeypatch) -> None:
 
 def test_zero_counter_amount_writes_no_row(tmp_path, monkeypatch) -> None:
     """A future computed counter amount of zero remains a write-free no-op."""
-    from cli_agent_orchestrator.services.vault import reader
+    from museloop.services.vault import reader
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)
@@ -162,28 +162,28 @@ def test_zero_counter_amount_writes_no_row(tmp_path, monkeypatch) -> None:
 def test_status_reads_recall_counters_written_in_another_process(tmp_path) -> None:
     """Status reads the durable table, not a server-process module global."""
     repository_root = Path(__file__).parents[3]
-    home = tmp_path / "cao-home"
+    home = tmp_path / "museloop-home"
     vault_root = tmp_path / "vault"
     vault_root.mkdir()
-    (vault_root / "CAO").mkdir()
+    (vault_root / "MUSELOOP").mkdir()
     env = {
         **os.environ,
-        "CAO_HOME_DIR": str(home),
+        "MUSELOOP_HOME_DIR": str(home),
         "PYTHONPATH": str(repository_root / "src"),
     }
     config_source = (
-        "from cli_agent_orchestrator.services.vault.config import "
+        "from museloop.services.vault.config import "
         "FolderMapping, VaultConfig, VaultSpec; "
         f"config = VaultConfig(enabled=True, vaults=[VaultSpec(id='fixture', root={str(vault_root)!r}, "
-        "managed_folder='CAO', mappings=[FolderMapping(folder='CAO', scope='global', writable=True)])]); "
+        "managed_folder='MUSELOOP', mappings=[FolderMapping(folder='MUSELOOP', scope='global', writable=True)])]); "
     )
     writer = subprocess.run(
         [
             sys.executable,
             "-c",
             (
-                "from cli_agent_orchestrator.clients.database import init_db; "
-                "from cli_agent_orchestrator.services.vault.reader import increment_counter; "
+                "from museloop.clients.database import init_db; "
+                "from museloop.services.vault.reader import increment_counter; "
                 "init_db(); "
                 "increment_counter('fixture', 'injection_budget_exceeded.scopes_clipped', 1); "
                 "increment_counter('fixture', 'injection_budget_exceeded.memories_dropped', 3)"
@@ -202,7 +202,7 @@ def test_status_reads_recall_counters_written_in_another_process(tmp_path) -> No
             (
                 "import json; "
                 + config_source
-                + "from cli_agent_orchestrator.services.vault.status import get_vault_status; "
+                + "from museloop.services.vault.status import get_vault_status; "
                 + "print(json.dumps(dict(get_vault_status(config)[0].recall_counters), sort_keys=True))"
             ),
         ],

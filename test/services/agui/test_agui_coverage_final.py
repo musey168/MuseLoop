@@ -15,8 +15,8 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.services.agui import run_plane as rp
-from cli_agent_orchestrator.services.agui.base import (
+from museloop.services.agui import run_plane as rp
+from museloop.services.agui.base import (
     HttpUiEmitter,
     RecordingUiEmitter,
     apply_json_patch_strict,
@@ -43,7 +43,7 @@ async def _collect(gen):
 
 
 def _construct():
-    from cli_agent_orchestrator.services.agui.handoff_approval import AgentHandoffWithApproval
+    from museloop.services.agui.handoff_approval import AgentHandoffWithApproval
 
     return AgentHandoffWithApproval(emitter=RecordingUiEmitter(), answer_delivery=None)
 
@@ -128,11 +128,11 @@ async def test_run_plane_keepalive_on_idle():
 
 @pytest.mark.asyncio
 async def test_bridge_run_loop_dispatches(monkeypatch):
-    from cli_agent_orchestrator.models.terminal import TerminalStatus
-    from cli_agent_orchestrator.services import event_bus as eb
-    from cli_agent_orchestrator.services.agui.approval_bridge import ApprovalBridge
+    from museloop.models.terminal import TerminalStatus
+    from museloop.services import event_bus as eb
+    from museloop.services.agui.approval_bridge import ApprovalBridge
 
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "1")
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "1")
     q: asyncio.Queue = asyncio.Queue()
     q.put_nowait(
         {
@@ -164,10 +164,10 @@ async def test_bridge_run_loop_dispatches(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_bridge_start_stop_cancels_live_task(monkeypatch):
-    from cli_agent_orchestrator.services import event_bus as eb
-    from cli_agent_orchestrator.services.agui.approval_bridge import ApprovalBridge
+    from museloop.services import event_bus as eb
+    from museloop.services.agui.approval_bridge import ApprovalBridge
 
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "1")
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "1")
     q: asyncio.Queue = asyncio.Queue()  # empty → run() blocks on get → live task
     monkeypatch.setattr(eb.bus, "subscribe", lambda pattern: q)
     bridge = ApprovalBridge(construct=_construct())
@@ -179,7 +179,7 @@ async def test_bridge_start_stop_cancels_live_task(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_bridge_on_waiting_truncates_and_isolates_fn_errors():
-    from cli_agent_orchestrator.services.agui.approval_bridge import ApprovalBridge
+    from museloop.services.agui.approval_bridge import ApprovalBridge
 
     construct = _construct()
 
@@ -217,7 +217,7 @@ class _RaisingDelivery:
 
 @pytest.mark.asyncio
 async def test_handoff_resume_isolates_delivery_failure():
-    from cli_agent_orchestrator.services.agui.handoff_approval import (
+    from museloop.services.agui.handoff_approval import (
         AgentHandoffWithApproval,
         ApprovalDecision,
         DeliveryError,
@@ -235,7 +235,7 @@ async def test_handoff_resume_isolates_delivery_failure():
 
 @pytest.mark.asyncio
 async def test_handoff_double_resume_idempotent():
-    from cli_agent_orchestrator.services.agui.handoff_approval import (
+    from museloop.services.agui.handoff_approval import (
         AgentHandoffWithApproval,
         ApprovalDecision,
     )
@@ -255,8 +255,8 @@ async def test_handoff_double_resume_idempotent():
 
 
 def test_dashboard_hierarchy_orphan_session():
-    from cli_agent_orchestrator.services.agui.supervisor_dashboard import SupervisorDashboardStream
-    from cli_agent_orchestrator.services.agui_stream import AGUI_STATE_SNAPSHOT
+    from museloop.services.agui.supervisor_dashboard import SupervisorDashboardStream
+    from museloop.services.agui_stream import AGUI_STATE_SNAPSHOT
 
     d = SupervisorDashboardStream(emitter=RecordingUiEmitter())
     fleet = {"sessions": [], "terminals": [{"id": "t1", "session_name": "orphan"}]}
@@ -271,8 +271,8 @@ def test_dashboard_hierarchy_orphan_session():
 
 
 def test_timeline_guard_branches():
-    from cli_agent_orchestrator.services.agui.session_timeline import MultiAgentSessionTimeline
-    from cli_agent_orchestrator.services.agui_stream import AGUI_TOOL_CALL_END, AGUI_TOOL_CALL_START
+    from museloop.services.agui.session_timeline import MultiAgentSessionTimeline
+    from museloop.services.agui_stream import AGUI_TOOL_CALL_END, AGUI_TOOL_CALL_START
 
     tl = MultiAgentSessionTimeline(emitter=RecordingUiEmitter())
     tl.handle_frame(AGUI_TOOL_CALL_START, {}, event_id=None)  # no tool_call_id → no-op
@@ -300,10 +300,10 @@ class _FakeResponse:
 
 
 def _frames(lines):
-    from cli_agent_orchestrator.services.agui.stream_reader import AguiStreamReader
+    from museloop.services.agui.stream_reader import AguiStreamReader
 
     reader = AguiStreamReader("http://localhost:8420")
-    with patch("cli_agent_orchestrator.services.agui.stream_reader.requests.get") as mock_get:
+    with patch("museloop.services.agui.stream_reader.requests.get") as mock_get:
         mock_get.return_value = _FakeResponse(lines)
         return list(reader.frames())
 
@@ -331,7 +331,7 @@ def test_stream_reader_non_dict_payload_wrapped():
 
 @pytest.mark.asyncio
 async def test_bridge_on_waiting_output_fn_error_isolated():
-    from cli_agent_orchestrator.services.agui.approval_bridge import ApprovalBridge
+    from museloop.services.agui.approval_bridge import ApprovalBridge
 
     def _raise(_t):
         raise RuntimeError("out boom")
@@ -347,7 +347,7 @@ async def test_bridge_on_waiting_output_fn_error_isolated():
 
 @pytest.mark.asyncio
 async def test_handoff_generic_provider_deny():
-    from cli_agent_orchestrator.services.agui.handoff_approval import (
+    from museloop.services.agui.handoff_approval import (
         AgentHandoffWithApproval,
         ApprovalDecision,
     )
@@ -365,7 +365,7 @@ async def test_handoff_generic_provider_deny():
 
 
 def test_handoff_expire_stale_mapping():
-    from cli_agent_orchestrator.services.agui.handoff_approval import AgentHandoffWithApproval
+    from museloop.services.agui.handoff_approval import AgentHandoffWithApproval
 
     c = AgentHandoffWithApproval(emitter=RecordingUiEmitter(), answer_delivery=None)
     # Terminal maps to an interrupt id that is not in the registry → stale cleanup.
@@ -374,7 +374,7 @@ def test_handoff_expire_stale_mapping():
 
 
 def test_handoff_expire_emit_failure_isolated():
-    from cli_agent_orchestrator.services.agui.handoff_approval import AgentHandoffWithApproval
+    from museloop.services.agui.handoff_approval import AgentHandoffWithApproval
 
     c = AgentHandoffWithApproval(emitter=RecordingUiEmitter(), answer_delivery=None)
     c.on_provider_waiting("t1", "claude_code", "\u2191/\u2193 to navigate", session_name="s")
@@ -406,8 +406,8 @@ async def test_run_plane_close_all_synthesizes_closer():
 
 
 def test_lifecycle_open_without_receiver_and_unknown_close():
-    from cli_agent_orchestrator.services.agui.lifecycle_tracker import ToolCallLifecycleTracker
-    from cli_agent_orchestrator.services.agui_stream import to_agui_event
+    from museloop.services.agui.lifecycle_tracker import ToolCallLifecycleTracker
+    from museloop.services.agui_stream import to_agui_event
 
     tr = ToolCallLifecycleTracker()
     # orchestration_type handoff but NO receiver → open handler returns [] early.
@@ -434,7 +434,7 @@ def test_lifecycle_open_without_receiver_and_unknown_close():
 def test_handoff_evict_ttl():
     import time
 
-    from cli_agent_orchestrator.services.agui.handoff_approval import AgentHandoffWithApproval
+    from museloop.services.agui.handoff_approval import AgentHandoffWithApproval
 
     c = AgentHandoffWithApproval(emitter=RecordingUiEmitter(), answer_delivery=None)
     it = c.on_provider_waiting("t1", "kiro_cli", "Allow? (y/n)", session_name="s")
@@ -445,7 +445,7 @@ def test_handoff_evict_ttl():
 
 
 def test_handoff_evict_cap_with_no_resolved():
-    from cli_agent_orchestrator.services.agui.handoff_approval import (
+    from museloop.services.agui.handoff_approval import (
         _REGISTRY_CAP,
         AgentHandoffWithApproval,
     )

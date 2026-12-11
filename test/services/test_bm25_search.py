@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.services.memory_service import MemoryService
+from museloop.services.memory_service import MemoryService
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -75,7 +75,7 @@ def svc(tmp_path):
     """MemoryService with tmp_path as base_dir and test DB engine."""
     from sqlalchemy import create_engine
 
-    from cli_agent_orchestrator.clients.database import Base
+    from museloop.clients.database import Base
 
     eng = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
     Base.metadata.create_all(eng)
@@ -343,10 +343,10 @@ class TestBm25GracefulFallback:
 
 
 class TestMcpRecallSearchMode:
-    @patch("cli_agent_orchestrator.mcp_server.server._get_terminal_context_from_env")
-    @patch("cli_agent_orchestrator.services.memory_service.MemoryService")
+    @patch("museloop.mcp_server.server._get_terminal_context_from_env")
+    @patch("museloop.services.memory_service.MemoryService")
     def test_mcp_recall_passes_search_mode(self, MockService, mock_ctx):
-        from cli_agent_orchestrator.mcp_server.server import memory_recall
+        from museloop.mcp_server.server import memory_recall
 
         mock_ctx.return_value = None
         instance = MockService.return_value
@@ -357,10 +357,10 @@ class TestMcpRecallSearchMode:
         call_kwargs = instance.recall.call_args.kwargs
         assert call_kwargs["search_mode"] == "bm25"
 
-    @patch("cli_agent_orchestrator.mcp_server.server._get_terminal_context_from_env")
-    @patch("cli_agent_orchestrator.services.memory_service.MemoryService")
+    @patch("museloop.mcp_server.server._get_terminal_context_from_env")
+    @patch("museloop.services.memory_service.MemoryService")
     def test_mcp_recall_leaves_default_search_mode_for_service(self, MockService, mock_ctx):
-        from cli_agent_orchestrator.mcp_server.server import memory_recall
+        from museloop.mcp_server.server import memory_recall
 
         mock_ctx.return_value = None
         instance = MockService.return_value

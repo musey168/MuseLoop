@@ -1,14 +1,14 @@
-"""Filesystem invariants at CAO's predictable paths.
+"""Filesystem invariants at MUSELOOP's predictable paths.
 
 Derived from the ``fs_invariants`` security harness written by Augusto Santos
-(@gutosantos82) while reviewing CAO's CI security gates. The probes it carried
+(@gutosantos82) while reviewing MUSELOOP's CI security gates. The probes it carried
 that are already pinned next to their fixes are not repeated here
 (``test/services/test_fifo_reader.py::TestFifoPathHardening`` for the FIFO path,
 ``test/utils/test_atomic_file.py`` for the umask rule). These are the two angles
 that were not:
 
 * a symlink planted at the per-terminal FIFO path that points at a *genuine* FIFO
-  outside CAO's directory is still refused by ``FifoManager.create_reader``: the
+  outside MUSELOOP's directory is still refused by ``FifoManager.create_reader``: the
   check must be on the link itself (``lstat``, not ``stat``), and the outside FIFO
   is left untouched (#823);
 * with two threads creating files through the atomic-file primitives under
@@ -23,14 +23,14 @@ import threading
 
 import pytest
 
-from cli_agent_orchestrator.services.fifo_reader import FifoManager
-from cli_agent_orchestrator.utils.atomic_file import locked_atomic_write
+from museloop.services.fifo_reader import FifoManager
+from museloop.utils.atomic_file import locked_atomic_write
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="POSIX FIFOs and file modes")
 
 
 class TestFifoPathIsNeverFollowed:
-    def test_symlink_to_a_real_fifo_outside_cao_home_is_refused(self, tmp_path, monkeypatch):
+    def test_symlink_to_a_real_fifo_outside_museloop_home_is_refused(self, tmp_path, monkeypatch):
         fifo_dir = tmp_path / "fifos"
         fifo_dir.mkdir(mode=0o700)
         outside = tmp_path / "outside"
@@ -41,7 +41,7 @@ class TestFifoPathIsNeverFollowed:
         planted_before = os.lstat(planted)
         link = fifo_dir / "cafebabe.fifo"
         link.symlink_to(planted)
-        monkeypatch.setattr("cli_agent_orchestrator.services.fifo_reader.FIFO_DIR", fifo_dir)
+        monkeypatch.setattr("museloop.services.fifo_reader.FIFO_DIR", fifo_dir)
         manager = FifoManager()
 
         with pytest.raises(OSError, match="not a FIFO"):
@@ -63,7 +63,7 @@ class TestNoFileIsBornGroupOrWorldWritable:
     WRITES_PER_THREAD = 40
 
     def test_concurrent_atomic_writers_under_umask_022(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("cli_agent_orchestrator.utils.atomic_file.LOCK_DIR", tmp_path / "locks")
+        monkeypatch.setattr("museloop.utils.atomic_file.LOCK_DIR", tmp_path / "locks")
         born: list = []
         failures: list = []
 

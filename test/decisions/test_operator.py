@@ -14,13 +14,13 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def test_cli_controls(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("CAO_HOME_DIR", str(tmp_path / "cao"))
-    from cli_agent_orchestrator.services import settings_service
+    monkeypatch.setenv("MUSELOOP_HOME_DIR", str(tmp_path / "museloop"))
+    from museloop.services import settings_service
 
-    monkeypatch.setattr(settings_service, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr(settings_service, "MUSELOOP_HOME_DIR", tmp_path)
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", tmp_path / "settings.json")
-    from cli_agent_orchestrator.cli.commands.decisions import decisions
-    from cli_agent_orchestrator.decisions import operator
+    from museloop.cli.commands.decisions import decisions
+    from museloop.decisions import operator
 
     monkeypatch.setattr(operator, "records", lambda **kwargs: [])
     monkeypatch.setattr(operator, "purge", lambda **kwargs: 3)
@@ -53,7 +53,7 @@ def test_cli_controls(tmp_path, monkeypatch):
 
 def test_boundary_with_installed_plugin(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    from cli_agent_orchestrator.decisions.targets import TargetKind, profile_source
+    from museloop.decisions.targets import TargetKind, profile_source
 
     assert profile_source("reserved-looking-name") == TargetKind.INSTALLED
     assert profile_source(None) == TargetKind.INSTALLED
@@ -62,16 +62,16 @@ def test_boundary_with_installed_plugin(tmp_path, monkeypatch):
     distribution.mkdir()
     (distribution / "METADATA").write_text("Name: boundary_fixture\nVersion: 1.0\n")
     (distribution / "entry_points.txt").write_text(
-        "[cao.plugins]\nboundary_fixture = boundary_fixture:FixturePlugin\n"
+        "[museloop.plugins]\nboundary_fixture = boundary_fixture:FixturePlugin\n"
     )
     (tmp_path / "boundary_fixture.py").write_text(
-        'from cli_agent_orchestrator.plugins.base import CaoPlugin\nclass FixturePlugin(CaoPlugin):\n    name = "boundary_fixture"\n    def on_mcp_server(self, mcp):\n        @mcp.tool\n        def fixture_ping() -> str:\n            return "ok"\n'
+        'from museloop.plugins.base import MuseloopPlugin\nclass FixturePlugin(MuseloopPlugin):\n    name = "boundary_fixture"\n    def on_mcp_server(self, mcp):\n        @mcp.tool\n        def fixture_ping() -> str:\n            return "ok"\n'
     )
     code = """import asyncio, json, sys
 from pathlib import Path
-from cli_agent_orchestrator.mcp_server.server import mcp
+from museloop.mcp_server.server import mcp
 from test.fixtures.decision_boundary import assert_agent_boundary
-assert not any(name.startswith('cli_agent_orchestrator.decisions') for name in sys.modules)
+assert not any(name.startswith('museloop.decisions') for name in sys.modules)
 async def inspect():
     tools = await mcp.list_tools()
     assert any(t.name == 'fixture_ping' for t in tools)
@@ -99,7 +99,7 @@ asyncio.run(inspect())
     env = {
         **os.environ,
         "HOME": str(tmp_path),
-        "CAO_HOME_DIR": str(tmp_path / "cao"),
+        "MUSELOOP_HOME_DIR": str(tmp_path / "museloop"),
         "PYTHONPATH": str(tmp_path) + os.pathsep + str(ROOT / "src") + os.pathsep + str(ROOT),
     }
     result = subprocess.run(
@@ -107,16 +107,16 @@ asyncio.run(inspect())
     )
     assert result.returncode == 0, result.stderr
     paths = (
-        list((ROOT / "src/cli_agent_orchestrator/mcp_server").glob("*.py"))
-        + [ROOT / "src/cli_agent_orchestrator/utils/orchestration.py"]
-        + list((ROOT / "src/cli_agent_orchestrator/plugins/builtin").glob("*.py"))
+        list((ROOT / "src/museloop/mcp_server").glob("*.py"))
+        + [ROOT / "src/museloop/utils/orchestration.py"]
+        + list((ROOT / "src/museloop/plugins/builtin").glob("*.py"))
     )
     for path in paths:
         from test.fixtures.decision_boundary import assert_no_decision_imports
 
         package = ".".join(path.relative_to(ROOT / "src").parts[:-1])
         assert_no_decision_imports(path.read_text(), package)
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     assert not any("decision" in getattr(route, "path", "") for route in app.routes)
 
@@ -151,14 +151,14 @@ def test_source_tokens_are_neutral():
 
 def test_server_flag(monkeypatch, tmp_path):
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("CAO_HOME_DIR", str(tmp_path / "cao"))
-    from cli_agent_orchestrator.api import main
+    monkeypatch.setenv("MUSELOOP_HOME_DIR", str(tmp_path / "museloop"))
+    from museloop.api import main
 
-    monkeypatch.setenv("CAO_DECISION_MODEL_ROUTE", "off")
-    monkeypatch.setattr(sys, "argv", ["cao-server", "--decision", "model.route=shadow"])
+    monkeypatch.setenv("MUSELOOP_DECISION_MODEL_ROUTE", "off")
+    monkeypatch.setattr(sys, "argv", ["museloop-server", "--decision", "model.route=shadow"])
     monkeypatch.setattr("uvicorn.run", lambda *args, **kwargs: None)
     main.main()
-    assert os.environ["CAO_DECISION_MODEL_ROUTE"] == "shadow"
+    assert os.environ["MUSELOOP_DECISION_MODEL_ROUTE"] == "shadow"
 
 
 @pytest.mark.parametrize(
@@ -218,7 +218,7 @@ def test_decisions_status_tool_docstring_mentions_last_outcome_and_counts():
     """#1076 note 3: an agent sees only the tool's own docstring when it
     selects a tool, so it must say that decisions_status also returns each
     decider's last outcome and 24-hour counts, not just settings."""
-    from cli_agent_orchestrator.ops_mcp_server.decision_tools import register_decision_tools
+    from museloop.ops_mcp_server.decision_tools import register_decision_tools
 
     class Surface:
         def __init__(self):
@@ -240,15 +240,15 @@ async def test_ops_controls_and_local_record_queries(tmp_path, monkeypatch):
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
-    from cli_agent_orchestrator.clients.database import DecisionRecordModel
-    from cli_agent_orchestrator.decisions import operator
-    from cli_agent_orchestrator.decisions.store import DecisionStore
-    from cli_agent_orchestrator.ops_mcp_server.decision_tools import register_decision_tools
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.clients.database import DecisionRecordModel
+    from museloop.decisions import operator
+    from museloop.decisions.store import DecisionStore
+    from museloop.ops_mcp_server.decision_tools import register_decision_tools
+    from museloop.services import settings_service
 
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("CAO_HOME_DIR", str(tmp_path / "cao"))
-    monkeypatch.setattr(settings_service, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setenv("MUSELOOP_HOME_DIR", str(tmp_path / "museloop"))
+    monkeypatch.setattr(settings_service, "MUSELOOP_HOME_DIR", tmp_path)
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", tmp_path / "settings.json")
     db = create_engine("sqlite:///" + str(tmp_path / "state.db"))
     DecisionRecordModel.__table__.create(db)
@@ -289,7 +289,7 @@ async def test_ops_controls_and_local_record_queries(tmp_path, monkeypatch):
     )
     assert tools["decisions_purge"](before="2020-01-01")["data"] == 0
     assert tools["decisions_purge"](all_records=True, rotate_key=True)["data"] == 1
-    from cli_agent_orchestrator.ops_mcp_server.server import mcp
+    from museloop.ops_mcp_server.server import mcp
 
     assert set(tools) <= {tool.name for tool in await mcp.list_tools()}
 
@@ -297,18 +297,18 @@ async def test_ops_controls_and_local_record_queries(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     "source",
     [
-        "import cli_agent_orchestrator.decisions.store",
-        "from cli_agent_orchestrator import decisions",
+        "import museloop.decisions.store",
+        "from museloop import decisions",
         "from ..decisions.engine import X",
         "from .. import decisions",
-        "importlib.import_module('cli_agent_orchestrator.decisions.engine')",
-        "import_module('cli_agent_orchestrator.decisions')",
-        "__import__('cli_agent_orchestrator.decisions.settings')",
+        "importlib.import_module('museloop.decisions.engine')",
+        "import_module('museloop.decisions')",
+        "__import__('museloop.decisions.settings')",
         "importlib.import_module('..decisions.engine', __package__)",
-        "importlib.import_module('.decisions', package='cli_agent_orchestrator')",
-        "importlib.import_module(name='cli_agent_orchestrator.decisions')",
-        "__import__('cli_agent_orchestrator', fromlist=['decisions'])",
-        "__import__('cli_agent_orchestrator', None, None, ('decisions',))",
+        "importlib.import_module('.decisions', package='museloop')",
+        "importlib.import_module(name='museloop.decisions')",
+        "__import__('museloop', fromlist=['decisions'])",
+        "__import__('museloop', None, None, ('decisions',))",
     ],
 )
 def test_ast_guard_catches_all_decision_import_forms(source):
@@ -316,37 +316,37 @@ def test_ast_guard_catches_all_decision_import_forms(source):
 
     with pytest.raises(AssertionError, match="decision import"):
         assert_no_decision_imports(
-            "def lazy():\n    " + source + "\n", "cli_agent_orchestrator.mcp_server"
+            "def lazy():\n    " + source + "\n", "museloop.mcp_server"
         )
 
 
 @pytest.mark.parametrize(
     "source",
     [
-        "importlib.import_module('cli_agent_orchestrator.services.terminal_service')",
+        "importlib.import_module('museloop.services.terminal_service')",
         "importlib.import_module(name)",
         "__import__('json')",
         "registry.import_module",
         "importlib.import_module('..services.terminal_service', __package__)",
-        "__import__('cli_agent_orchestrator', fromlist=['services'])",
+        "__import__('museloop', fromlist=['services'])",
     ],
 )
 def test_ast_guard_allows_other_dynamic_imports(source):
     from test.fixtures.decision_boundary import assert_no_decision_imports
 
     assert_no_decision_imports(
-        "def lazy():\n    " + source + "\n", "cli_agent_orchestrator.mcp_server"
+        "def lazy():\n    " + source + "\n", "museloop.mcp_server"
     )
 
 
 def test_decision_catalog_help_and_group_order():
     import re
 
-    from cli_agent_orchestrator.cli.commands.decisions import decisions
+    from museloop.cli.commands.decisions import decisions
 
     text = (ROOT / "tui/src/catalog.rs").read_text()
     rows = re.findall(r"CommandId::Decisions\w+ => Command \{(.*?)\n        \},", text, re.S)
-    # Twelve `cao decisions` leaves, and #1199's three `cao decisions match` leaves.
+    # Twelve `museloop decisions` leaves, and #1199's three `museloop decisions match` leaves.
     assert len(rows) == 15
     for row in rows:
         parent = re.search(r'parent: Some\("([^"]+)"\)', row).group(1)

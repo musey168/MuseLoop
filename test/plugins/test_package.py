@@ -1,8 +1,8 @@
-"""Smoke tests for the public CAO plugin package API."""
+"""Smoke tests for the public MUSELOOP plugin package API."""
 
-from cli_agent_orchestrator.plugins import (
-    CaoEvent,
-    CaoPlugin,
+from museloop.plugins import (
+    MuseloopEvent,
+    MuseloopPlugin,
     PluginRegistry,
     PostCreateSessionEvent,
     PostCreateTerminalEvent,
@@ -12,19 +12,19 @@ from cli_agent_orchestrator.plugins import (
     __all__,
     hook,
 )
-from cli_agent_orchestrator.plugins.base import CaoPlugin as BaseCaoPlugin
-from cli_agent_orchestrator.plugins.base import hook as base_hook
-from cli_agent_orchestrator.plugins.events import CaoEvent as BaseCaoEvent
-from cli_agent_orchestrator.plugins.events import (
+from museloop.plugins.base import MuseloopPlugin as BaseMuseloopPlugin
+from museloop.plugins.base import hook as base_hook
+from museloop.plugins.events import MuseloopEvent as BaseMuseloopEvent
+from museloop.plugins.events import (
     PostCreateSessionEvent as BasePostCreateSessionEvent,
 )
-from cli_agent_orchestrator.plugins.events import (
+from museloop.plugins.events import (
     PostCreateTerminalEvent as BasePostCreateTerminalEvent,
 )
-from cli_agent_orchestrator.plugins.events import PostKillSessionEvent as BasePostKillSessionEvent
-from cli_agent_orchestrator.plugins.events import PostKillTerminalEvent as BasePostKillTerminalEvent
-from cli_agent_orchestrator.plugins.events import PostSendMessageEvent as BasePostSendMessageEvent
-from cli_agent_orchestrator.plugins.registry import PluginRegistry as BasePluginRegistry
+from museloop.plugins.events import PostKillSessionEvent as BasePostKillSessionEvent
+from museloop.plugins.events import PostKillTerminalEvent as BasePostKillTerminalEvent
+from museloop.plugins.events import PostSendMessageEvent as BasePostSendMessageEvent
+from museloop.plugins.registry import PluginRegistry as BasePluginRegistry
 
 
 class TestPluginPackageAPI:
@@ -33,9 +33,9 @@ class TestPluginPackageAPI:
     def test_public_imports_resolve_to_expected_symbols(self) -> None:
         """Importing from the package should resolve to the concrete implementation objects."""
 
-        assert CaoPlugin is BaseCaoPlugin
+        assert MuseloopPlugin is BaseMuseloopPlugin
         assert hook is base_hook
-        assert CaoEvent is BaseCaoEvent
+        assert MuseloopEvent is BaseMuseloopEvent
         assert PostSendMessageEvent is BasePostSendMessageEvent
         assert PostCreateSessionEvent is BasePostCreateSessionEvent
         assert PostKillSessionEvent is BasePostKillSessionEvent
@@ -47,9 +47,9 @@ class TestPluginPackageAPI:
         """The package __all__ should expose exactly the documented public symbols."""
 
         assert __all__ == [
-            "CaoPlugin",
+            "MuseloopPlugin",
             "hook",
-            "CaoEvent",
+            "MuseloopEvent",
             "PostSendMessageEvent",
             "PostCreateSessionEvent",
             "PostKillSessionEvent",

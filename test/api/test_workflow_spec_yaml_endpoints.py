@@ -20,9 +20,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.constants import WORKFLOW_MAX_SPEC_BYTES
-from cli_agent_orchestrator.models.workflow import ScriptSpec, WorkflowSpec
+from museloop.api.main import app
+from museloop.constants import WORKFLOW_MAX_SPEC_BYTES
+from museloop.models.workflow import ScriptSpec, WorkflowSpec
 
 PYTHON_GOOD = 'def main():\n    """A spec that lints clean."""\n    return {"ok": True}\n'
 
@@ -56,10 +56,10 @@ _PYTHON_WRITE_KEYS = {"name", "path", "content_hash", "findings"}
 @pytest.fixture()
 def spec_dir(monkeypatch: pytest.MonkeyPatch):
     """Isolate ``WORKFLOW_SPEC_DIR``; the routes take no caller-supplied destination."""
-    base = Path.home() / ".cao-test-wf-yaml-api" / uuid.uuid4().hex
+    base = Path.home() / ".museloop-test-wf-yaml-api" / uuid.uuid4().hex
     base.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.WORKFLOW_SPEC_DIR",
+        "museloop.services.workflow_spec_service.WORKFLOW_SPEC_DIR",
         base,
         raising=True,
     )

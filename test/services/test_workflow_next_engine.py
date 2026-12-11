@@ -30,22 +30,22 @@ from typing import Any, Dict, List, Optional
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     _migrate_workflow_run,
     _migrate_workflow_run_step,
 )
-from cli_agent_orchestrator.models.terminal import AgentStepResult, TerminalStatus
-from cli_agent_orchestrator.models.workflow import (
+from museloop.models.terminal import AgentStepResult, TerminalStatus
+from museloop.models.workflow import (
     NextCase,
     RunState,
     StepState,
     WorkflowSpec,
     WorkflowStep,
 )
-from cli_agent_orchestrator.models.workflow_runtime import StepOutputRecord
-from cli_agent_orchestrator.services import workflow_journal
-from cli_agent_orchestrator.services import workflow_service as ws
-from cli_agent_orchestrator.services.agent_step import StepExecutionError
+from museloop.models.workflow_runtime import StepOutputRecord
+from museloop.services import workflow_journal
+from museloop.services import workflow_service as ws
+from museloop.services.agent_step import StepExecutionError
 
 _VERDICT = {
     "type": "object",
@@ -74,7 +74,7 @@ _COUNT_AND_VERDICT = {
 
 @pytest.fixture(autouse=True)
 def _journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", tmp_path / "wf.db")
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", tmp_path / "wf.db")
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     workflow_journal._event_migrated_paths.clear()
@@ -133,7 +133,7 @@ class _Agent:
 
     async def __call__(self, **kwargs: Any) -> AgentStepResult:
         step_id = kwargs["prompt"].split()[1]
-        run_id = (kwargs.get("env_vars") or {})["CAO_WORKFLOW_RUN_ID"]
+        run_id = (kwargs.get("env_vars") or {})["MUSELOOP_WORKFLOW_RUN_ID"]
         self.calls.append(step_id)
         self.prompts[step_id] = kwargs["prompt"]
         if step_id in self.crash:
@@ -574,10 +574,10 @@ async def test_a_cancel_while_a_no_else_decision_runs_ends_the_run_cancelled(mon
     """The interrupted step settles SKIPPED with no answer. Its case list has no else, so
     deciding it would find no case and fail the run. The engine never decides the next of
     a cancelled step: the run ends CANCELLED, with no ``step.failed``."""
-    from cli_agent_orchestrator.services.agent_step import StepCancelledError
+    from museloop.services.agent_step import StepCancelledError
 
     async def _cancelled(**kwargs: Any) -> AgentStepResult:
-        ws.cancel_run(kwargs["env_vars"]["CAO_WORKFLOW_RUN_ID"])
+        ws.cancel_run(kwargs["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"])
         await kwargs["cancel_event"].wait()
         raise StepCancelledError(terminal_id="c0ffee00")
 
@@ -636,7 +636,7 @@ async def test_an_upgraded_format_1_when_keeps_every_step_running(monkeypatch, w
     a run snapshot, notify still runs, and the when is listed as removed."""
     import yaml
 
-    from cli_agent_orchestrator.models.workflow import spec_from_snapshot, validate_spec_text
+    from museloop.models.workflow import spec_from_snapshot, validate_spec_text
 
     data = json.loads(json.dumps(_FORMAT_1_WITH_WHEN))
     data["steps"][1]["when"] = when

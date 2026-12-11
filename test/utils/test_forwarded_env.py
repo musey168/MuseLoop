@@ -2,7 +2,7 @@
 
 import pytest
 
-from cli_agent_orchestrator.utils.forwarded_env import (
+from museloop.utils.forwarded_env import (
     FORWARDED_ENV_MAX_ENTRIES,
     FORWARDED_ENV_MAX_KEY_BYTES,
     FORWARDED_ENV_MAX_TOTAL_BYTES,
@@ -200,7 +200,7 @@ def test_aggregate_argv_budget_just_under_allowed():
         "PYTHONUSERBASE",
         "PERLLIB",
         "NODE_PATH",
-        # the AWS SDK reads these when the provider authenticates at startup;
+        # the museloop SDK reads these when the provider authenticates at startup;
         # a profile's credential_process runs the command the file names
         "AWS_CONFIG_FILE",
         "AWS_SHARED_CREDENTIALS_FILE",

@@ -62,10 +62,10 @@ class TestGenerate:
 
     def test_custom_domain_and_audience(self):
         factory = JWTFactory.generate(
-            domain="custom.local", audience="cao://custom", kid="custom-kid"
+            domain="custom.local", audience="museloop://custom", kid="custom-kid"
         )
         assert factory.domain == "custom.local"
-        assert factory.audience == "cao://custom"
+        assert factory.audience == "museloop://custom"
         assert factory.kid == "custom-kid"
 
     def test_private_and_public_pem_are_bytes(self):
@@ -118,9 +118,9 @@ class TestMint:
         assert payload["scope"] == DEFAULT_SCOPES
 
     def test_payload_scope_custom(self):
-        token = self.factory.mint(scopes="cao:read")
+        token = self.factory.mint(scopes="museloop:read")
         payload = _decode_jwt_payload(token)
-        assert payload["scope"] == "cao:read"
+        assert payload["scope"] == "museloop:read"
 
     def test_payload_exp_is_in_the_future(self):
         now = int(time.time())
@@ -147,9 +147,9 @@ class TestMint:
         assert payload["iat"] <= now - 98  # allow 2s clock slack
 
     def test_audience_override(self):
-        token = self.factory.mint(audience="cao://other")
+        token = self.factory.mint(audience="museloop://other")
         payload = _decode_jwt_payload(token)
-        assert payload["aud"] == "cao://other"
+        assert payload["aud"] == "museloop://other"
 
     def test_extra_claims_are_merged(self):
         token = self.factory.mint(extra_claims={"sub": "testuser", "custom": 42})
@@ -169,15 +169,15 @@ class TestConvenienceMintMethods:
 
     def test_mint_admin_scopes(self):
         payload = _decode_jwt_payload(self.factory.mint_admin())
-        assert payload["scope"] == "cao:read cao:write cao:admin"
+        assert payload["scope"] == "museloop:read museloop:write museloop:admin"
 
     def test_mint_operator_scopes(self):
         payload = _decode_jwt_payload(self.factory.mint_operator())
-        assert payload["scope"] == "cao:read cao:write"
+        assert payload["scope"] == "museloop:read museloop:write"
 
     def test_mint_viewer_scopes(self):
         payload = _decode_jwt_payload(self.factory.mint_viewer())
-        assert payload["scope"] == "cao:read"
+        assert payload["scope"] == "museloop:read"
 
     def test_mint_expired_is_in_the_past(self):
         token = self.factory.mint_expired()

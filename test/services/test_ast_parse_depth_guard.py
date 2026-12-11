@@ -42,12 +42,12 @@ from typing import Dict, List, NamedTuple, Tuple
 
 import pytest
 
-import cli_agent_orchestrator
-from cli_agent_orchestrator.constants import SCRIPT_LINT_MAX_SOURCE_CHARS
-from cli_agent_orchestrator.services import workflow_spec_service as wss
-from cli_agent_orchestrator.services.script_lint import lint_script
+import museloop
+from museloop.constants import SCRIPT_LINT_MAX_SOURCE_CHARS
+from museloop.services import workflow_spec_service as wss
+from museloop.services.script_lint import lint_script
 
-_SRC_ROOT = Path(cli_agent_orchestrator.__file__).parent.parent
+_SRC_ROOT = Path(museloop.__file__).parent.parent
 _REPO_ROOT = _SRC_ROOT.parent
 
 # Call targets that recurse natively over their input. ``ast.parse``/``compile`` build an
@@ -63,7 +63,7 @@ _PARSER_CALLS = frozenset({"ast.parse", "ast.literal_eval", "compile", "exec", "
 # with no length bound in front of it -- add the bound first, then the row.
 _ALLOWED_PARSER_CALLS: Dict[Tuple[str, str, str], Tuple[str, str]] = {
     (
-        "cli_agent_orchestrator/services/script_lint.py",
+        "museloop/services/script_lint.py",
         "lint_script",
         "ast.parse",
     ): (
@@ -71,7 +71,7 @@ _ALLOWED_PARSER_CALLS: Dict[Tuple[str, str, str], Tuple[str, str]] = {
         "checked before the parse in the same function; the verdict is a syntax finding",
     ),
     (
-        "cli_agent_orchestrator/services/workflow_spec_service.py",
+        "museloop/services/workflow_spec_service.py",
         "_extract_inputs",
         "ast.parse",
     ): (
@@ -81,7 +81,7 @@ _ALLOWED_PARSER_CALLS: Dict[Tuple[str, str, str], Tuple[str, str]] = {
         "ordering, and 256 KiB of a.b.b... reached ast.parse and segfaulted CPython 3.10.",
     ),
     (
-        "cli_agent_orchestrator/services/workflow_spec_service.py",
+        "museloop/services/workflow_spec_service.py",
         "_extract_inputs",
         "ast.literal_eval",
     ): (
@@ -217,13 +217,13 @@ def test_every_ast_parse_site_is_allowlisted_with_a_length_bound() -> None:
 
 
 # Driven in a CHILD interpreter on purpose: if the guard regresses this segfaults, and a
-# segfault in the test process reports nothing at all. ``cao_home`` keeps the import chain
+# segfault in the test process reports nothing at all. ``museloop_home`` keeps the import chain
 # off the live database.
 _CRASH_PROBE = """
 import sys
-from cli_agent_orchestrator.constants import SCRIPT_LINT_MAX_SOURCE_CHARS, WORKFLOW_MAX_SPEC_BYTES
-from cli_agent_orchestrator.services.script_lint import lint_script
-from cli_agent_orchestrator.services import workflow_spec_service as wss
+from museloop.constants import SCRIPT_LINT_MAX_SOURCE_CHARS, WORKFLOW_MAX_SPEC_BYTES
+from museloop.services.script_lint import lint_script
+from museloop.services import workflow_spec_service as wss
 
 # 1. The exact #969 input, through the linter's own cap.
 source = "a" + ".b" * 200_000 + "\\n"
@@ -273,7 +273,7 @@ def test_pathological_nesting_crashes_no_child_interpreter(tmp_path: Path) -> No
     """The #969 input and the deepest in-cap source, through BOTH parser entry points,
     must return control."""
 
-    env = {**os.environ, "CAO_HOME_DIR": str(tmp_path), "PYTHONFAULTHANDLER": "1"}
+    env = {**os.environ, "MUSELOOP_HOME_DIR": str(tmp_path), "PYTHONFAULTHANDLER": "1"}
     proc = subprocess.run(
         [sys.executable, "-c", _CRASH_PROBE],
         cwd=_REPO_ROOT,

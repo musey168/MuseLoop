@@ -1,4 +1,4 @@
-"""Tests for the experimental, read-only Remote CAO CLI."""
+"""Tests for the experimental, read-only Remote MUSELOOP CLI."""
 
 from __future__ import annotations
 
@@ -12,17 +12,17 @@ from typing import Sequence
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.main import cli
-from cli_agent_orchestrator.services.remote import registry
-from cli_agent_orchestrator.services.remote.checks import Check, check_box
-from cli_agent_orchestrator.services.remote.registry import (
+from museloop.cli.main import cli
+from museloop.services.remote import registry
+from museloop.services.remote.checks import Check, check_box
+from museloop.services.remote.registry import (
     RemoteBox,
     RemoteConfigError,
     load,
     remove,
     save,
 )
-from cli_agent_orchestrator.services.remote.runner import Runner, RunResult
+from museloop.services.remote.runner import Runner, RunResult
 
 
 class FakeRunner:
@@ -46,7 +46,7 @@ def box() -> RemoteBox:
 
 def command_responses(box: RemoteBox) -> dict[tuple[str, ...], RunResult]:
     """Responses that satisfy every check, including SSH."""
-    host = f"cao-{box.name}"
+    host = f"museloop-{box.name}"
     return {
         ("aws", "--version"): RunResult(0, "aws-cli/2.17.1 Python/3"),
         ("session-manager-plugin", "--version"): RunResult(0, "1.2.0"),
@@ -86,7 +86,7 @@ def command_responses(box: RemoteBox) -> dict[tuple[str, ...], RunResult]:
         ): RunResult(0, "Online\n"),
         ("ssh", "-o", "ForwardAgent=no", "-G", host): RunResult(
             0,
-            f"hostname {box.instance_id}\nidentityfile ~/.ssh/cao-{box.name}_ed25519\n",
+            f"hostname {box.instance_id}\nidentityfile ~/.ssh/museloop-{box.name}_ed25519\n",
         ),
         ("ssh", "-o", "BatchMode=yes", "-o", "ForwardAgent=no", host, "true"): RunResult(0),
         (
@@ -115,8 +115,8 @@ def command_responses(box: RemoteBox) -> dict[tuple[str, ...], RunResult]:
 def ready_home(tmp_path: Path, box: RemoteBox) -> Path:
     ssh = tmp_path / ".ssh"
     ssh.mkdir()
-    (ssh / f"cao-{box.name}_ed25519").touch()
-    (ssh / "config").write_text(f"Host cao-{box.name}\n", encoding="utf-8")
+    (ssh / f"museloop-{box.name}_ed25519").touch()
+    (ssh / "config").write_text(f"Host museloop-{box.name}\n", encoding="utf-8")
     return tmp_path
 
 
@@ -141,7 +141,7 @@ def test_every_check_ok_path(box, tmp_path):
         "ssh-config",
         "ssh",
         "herdr-version",
-        "cao-server /health",
+        "museloop-server /health",
     ]
 
 
@@ -198,26 +198,26 @@ def test_laptop_and_aws_fix_paths_skip_ssh(box, tmp_path, command, expected_name
     results = check_box(box, FakeRunner(responses), ready_home(tmp_path, box))
     checks = checks_by_name(results)
     assert any(check.name == expected_name and check.status == "FIX" for check in results)
-    assert checks["cao-server /health"].status == "SKIP"
+    assert checks["museloop-server /health"].status == "SKIP"
 
 
 @pytest.mark.parametrize("missing", ["key", "config"])
 def test_local_ssh_fix_paths_skip_ssh_stage(box, tmp_path, missing):
     home = ready_home(tmp_path, box)
     if missing == "key":
-        (home / ".ssh" / f"cao-{box.name}_ed25519").unlink()
+        (home / ".ssh" / f"museloop-{box.name}_ed25519").unlink()
         expected = "ssh-key"
     else:
         (home / ".ssh" / "config").unlink()
         expected = "ssh-config"
     runner = FakeRunner(command_responses(box))
     if missing == "config":
-        runner.responses[("ssh", "-o", "ForwardAgent=no", "-G", "cao-box-1")] = RunResult(
-            0, "hostname cao-box-1\n"
+        runner.responses[("ssh", "-o", "ForwardAgent=no", "-G", "museloop-box-1")] = RunResult(
+            0, "hostname museloop-box-1\n"
         )
     checks = checks_by_name(check_box(box, runner, home))
     assert checks[expected].status == "FIX"
-    assert checks["cao-server /health"].status == "SKIP"
+    assert checks["museloop-server /health"].status == "SKIP"
     assert all("BatchMode=yes" not in argv for argv in runner.argv)
 
 
@@ -225,11 +225,11 @@ def test_long_lived_key_is_fix_and_canary_never_reaches_text_or_json(box, tmp_pa
     home = ready_home(tmp_path, box)
     aws = home / ".aws"
     aws.mkdir()
-    canary = "CANARY-AWS-SECRET-MUST-NOT-LEAK"
+    canary = "CANARY-museloop-SECRET-MUST-NOT-LEAK"
     (aws / "credentials").write_text(f"[work]\naws_access_key_id = {canary}\n", encoding="utf-8")
-    monkeypatch.setattr("cli_agent_orchestrator.cli.commands.remote.load", lambda _: box)
+    monkeypatch.setattr("museloop.cli.commands.remote.load", lambda _: box)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.cli.commands.remote.check_box",
+        "museloop.cli.commands.remote.check_box",
         lambda _: check_box(box, FakeRunner(command_responses(box)), home),
     )
     runner = CliRunner()
@@ -248,7 +248,7 @@ def test_long_lived_key_is_fix_and_canary_never_reaches_text_or_json(box, tmp_pa
 @pytest.mark.parametrize(
     ("remote_command", "expected_name"),
     [
-        (("ssh", "-o", "BatchMode=yes", "-o", "ForwardAgent=no", "cao-box-1", "true"), "ssh"),
+        (("ssh", "-o", "BatchMode=yes", "-o", "ForwardAgent=no", "museloop-box-1", "true"), "ssh"),
         (
             (
                 "ssh",
@@ -256,7 +256,7 @@ def test_long_lived_key_is_fix_and_canary_never_reaches_text_or_json(box, tmp_pa
                 "BatchMode=yes",
                 "-o",
                 "ForwardAgent=no",
-                "cao-box-1",
+                "museloop-box-1",
                 "bash -lc 'herdr --version'",
             ),
             "herdr-version",
@@ -268,12 +268,12 @@ def test_long_lived_key_is_fix_and_canary_never_reaches_text_or_json(box, tmp_pa
                 "BatchMode=yes",
                 "-o",
                 "ForwardAgent=no",
-                "cao-box-1",
+                "museloop-box-1",
                 "curl",
                 "-fsS",
                 "http://127.0.0.1:9889/health",
             ),
-            "cao-server /health",
+            "museloop-server /health",
         ),
     ],
 )
@@ -283,7 +283,7 @@ def test_remote_fix_paths(box, tmp_path, remote_command, expected_name):
     checks = checks_by_name(check_box(box, FakeRunner(responses), ready_home(tmp_path, box)))
     assert checks[expected_name].status == "FIX"
     if expected_name == "ssh":
-        assert checks["cao-server /health"].status == "SKIP"
+        assert checks["museloop-server /health"].status == "SKIP"
 
 
 def test_ssh_stage_skips_when_any_earlier_check_fails(box, tmp_path):
@@ -292,7 +292,7 @@ def test_ssh_stage_skips_when_any_earlier_check_fails(box, tmp_path):
     runner = FakeRunner(responses)
     checks = checks_by_name(check_box(box, runner, ready_home(tmp_path, box)))
     assert checks["ssh"].status == "SKIP"
-    assert checks["cao-server /health"].status == "SKIP"
+    assert checks["museloop-server /health"].status == "SKIP"
     assert all("BatchMode=yes" not in argv for argv in runner.argv)
 
 
@@ -328,12 +328,12 @@ def test_tmux_mode_uses_tmux_version_check(box, tmp_path):
             "BatchMode=yes",
             "-o",
             "ForwardAgent=no",
-            "cao-box-1",
+            "museloop-box-1",
             "bash -lc 'herdr --version'",
         )
     )
     responses[
-        ("ssh", "-o", "BatchMode=yes", "-o", "ForwardAgent=no", "cao-box-1", "tmux", "-V")
+        ("ssh", "-o", "BatchMode=yes", "-o", "ForwardAgent=no", "museloop-box-1", "tmux", "-V")
     ] = RunResult(0, "tmux 3.4")
     checks = checks_by_name(check_box(tmux_box, FakeRunner(responses), ready_home(tmp_path, box)))
     assert checks["tmux"].status == "OK"
@@ -344,7 +344,7 @@ def test_runner_missing_binary_and_timeout_are_fix_without_traceback(box, tmp_pa
     def missing(*_args, **_kwargs):
         raise FileNotFoundError()
 
-    monkeypatch.setattr("cli_agent_orchestrator.services.remote.runner.subprocess.run", missing)
+    monkeypatch.setattr("museloop.services.remote.runner.subprocess.run", missing)
     result = Runner().run(["not-installed"])
     assert result.returncode == 1
     checks = check_box(
@@ -395,7 +395,7 @@ def test_runner_drops_ambient_aws_credentials_but_keeps_required_environment(tmp
 
 
 def test_remote_add_list_remove_and_private_file(tmp_path, monkeypatch):
-    monkeypatch.setattr(registry, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr(registry, "MUSELOOP_HOME_DIR", tmp_path)
     runner = CliRunner()
     added = runner.invoke(
         cli,
@@ -419,7 +419,7 @@ def test_remote_add_list_remove_and_private_file(tmp_path, monkeypatch):
 
 
 def test_registry_atomic_write_uses_temporary_file_and_rename(tmp_path, monkeypatch, box):
-    monkeypatch.setattr(registry, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr(registry, "MUSELOOP_HOME_DIR", tmp_path)
     calls: list[tuple[Path, Path]] = []
     original_replace = os.replace
 
@@ -437,7 +437,7 @@ def test_registry_atomic_write_uses_temporary_file_and_rename(tmp_path, monkeypa
 
 
 def test_duplicate_add_replaces_registration(tmp_path, monkeypatch):
-    monkeypatch.setattr(registry, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr(registry, "MUSELOOP_HOME_DIR", tmp_path)
     runner = CliRunner()
     base = [
         "remote",
@@ -454,7 +454,7 @@ def test_duplicate_add_replaces_registration(tmp_path, monkeypatch):
 
 
 def test_corrupt_registry_and_remove_missing_are_usage_errors(tmp_path, monkeypatch):
-    monkeypatch.setattr(registry, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr(registry, "MUSELOOP_HOME_DIR", tmp_path)
     directory = tmp_path / "remote"
     directory.mkdir()
     (directory / "box-1.json").write_text("{broken", encoding="utf-8")
@@ -468,7 +468,7 @@ def test_corrupt_registry_and_remove_missing_are_usage_errors(tmp_path, monkeypa
 
 
 def test_remote_add_validates_arguments(tmp_path, monkeypatch):
-    monkeypatch.setattr(registry, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr(registry, "MUSELOOP_HOME_DIR", tmp_path)
     result = CliRunner().invoke(
         cli,
         [
@@ -488,7 +488,7 @@ def test_remote_add_validates_arguments(tmp_path, monkeypatch):
 
 
 def test_remote_add_rejects_control_characters_in_user_and_profile(tmp_path, monkeypatch, box):
-    monkeypatch.setattr(registry, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr(registry, "MUSELOOP_HOME_DIR", tmp_path)
     for user, profile in (
         ("bad\nuser", "work"),
         ("user", "bad\tprofile"),
@@ -521,14 +521,14 @@ def test_ssh_checks_use_ssh_config_resolution_and_its_identity_file(box, tmp_pat
     key.touch()
     (ssh / "config").write_text("Include config.d/*\n", encoding="utf-8")
     responses = command_responses(box)
-    responses[("ssh", "-o", "ForwardAgent=no", "-G", "cao-box-1")] = RunResult(
+    responses[("ssh", "-o", "ForwardAgent=no", "-G", "museloop-box-1")] = RunResult(
         0, f"hostname {box.instance_id}\nidentityfile {key}\n"
     )
     runner = FakeRunner(responses)
     checks = checks_by_name(check_box(box, runner, home))
     assert checks["ssh-key"].status == "OK"
     assert checks["ssh-config"].status == "OK"
-    assert ("ssh", "-o", "ForwardAgent=no", "-G", "cao-box-1") in runner.argv
+    assert ("ssh", "-o", "ForwardAgent=no", "-G", "museloop-box-1") in runner.argv
 
 
 def test_malformed_configured_aws_files_are_fix_not_traceback(box, tmp_path, monkeypatch):
@@ -565,12 +565,12 @@ def test_tmux_version_accepts_3_3_or_newer(box, tmp_path):
                 "BatchMode=yes",
                 "-o",
                 "ForwardAgent=no",
-                "cao-box-1",
+                "museloop-box-1",
                 "bash -lc 'herdr --version'",
             )
         )
         responses[
-            ("ssh", "-o", "BatchMode=yes", "-o", "ForwardAgent=no", "cao-box-1", "tmux", "-V")
+            ("ssh", "-o", "BatchMode=yes", "-o", "ForwardAgent=no", "museloop-box-1", "tmux", "-V")
         ] = RunResult(0, version)
         checks = checks_by_name(check_box(tmux_box, FakeRunner(responses), home))
         assert checks["tmux"].status == "OK"
@@ -580,7 +580,7 @@ def test_tmux_version_below_3_3_is_fix(box, tmp_path):
     tmux_box = RemoteBox(box.name, box.instance_id, box.region, box.aws_profile, mode="tmux")
     responses = command_responses(box)
     responses[
-        ("ssh", "-o", "BatchMode=yes", "-o", "ForwardAgent=no", "cao-box-1", "tmux", "-V")
+        ("ssh", "-o", "BatchMode=yes", "-o", "ForwardAgent=no", "museloop-box-1", "tmux", "-V")
     ] = RunResult(0, "tmux 3.2a")
     checks = checks_by_name(check_box(tmux_box, FakeRunner(responses), ready_home(tmp_path, box)))
     assert checks["tmux"].status == "FIX"
@@ -596,7 +596,7 @@ def test_remote_herdr_version_must_match_laptop(box, tmp_path):
             "BatchMode=yes",
             "-o",
             "ForwardAgent=no",
-            "cao-box-1",
+            "museloop-box-1",
             "bash -lc 'herdr --version'",
         )
     ] = RunResult(0, "herdr 0.9.4")
@@ -613,10 +613,10 @@ def test_remote_docs_describe_ssh_sessions_and_no_setup_commands():
 
 def test_remote_changelog_line_is_under_bracketed_unreleased_heading():
     changelog = (Path(__file__).parents[3] / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert "## Unreleased\n\n- Add experimental `cao remote`" not in changelog
+    assert "## Unreleased\n\n- Add experimental `museloop remote`" not in changelog
     unreleased = changelog.split("## [Unreleased]\n", maxsplit=1)[1]
     assert (
-        "- Add experimental `cao remote` local box registry and read-only prerequisite checks."
+        "- Add experimental `museloop remote` local box registry and read-only prerequisite checks."
         in unreleased
     )
 
@@ -627,10 +627,10 @@ def test_remote_changelog_line_is_under_bracketed_unreleased_heading():
 )
 def test_remote_check_text_json_shape_and_exit_codes(monkeypatch, checks, expected_exit):
     monkeypatch.setattr(
-        "cli_agent_orchestrator.cli.commands.remote.load",
+        "museloop.cli.commands.remote.load",
         lambda _: RemoteBox("box", "i-0123456789abcdef", "us-east-1", "p"),
     )
-    monkeypatch.setattr("cli_agent_orchestrator.cli.commands.remote.check_box", lambda _: checks)
+    monkeypatch.setattr("museloop.cli.commands.remote.check_box", lambda _: checks)
     runner = CliRunner()
     text = runner.invoke(cli, ["remote", "check", "box"])
     result = runner.invoke(cli, ["remote", "check", "box", "--json"])
@@ -648,7 +648,7 @@ def test_remote_help_is_registered():
 
 
 def test_load_and_remove_missing_raise_clear_error(tmp_path, monkeypatch):
-    monkeypatch.setattr(registry, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr(registry, "MUSELOOP_HOME_DIR", tmp_path)
     with pytest.raises(RemoteConfigError, match="not registered"):
         load("box-1")
     with pytest.raises(RemoteConfigError, match="not registered"):
@@ -656,7 +656,7 @@ def test_load_and_remove_missing_raise_clear_error(tmp_path, monkeypatch):
 
 
 def test_bad_registration_is_usage_error_and_list_keeps_others(tmp_path, monkeypatch, box):
-    monkeypatch.setattr(registry, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr(registry, "MUSELOOP_HOME_DIR", tmp_path)
     for content in (
         json.dumps({"instance_id": box.instance_id, "name": box.name, "region": box.region}),
         "null",
@@ -719,7 +719,7 @@ def test_bad_registration_is_usage_error_and_list_keeps_others(tmp_path, monkeyp
     ],
 )
 def test_remote_check_reports_read_system_error(tmp_path, monkeypatch, error):
-    monkeypatch.setattr(registry, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr(registry, "MUSELOOP_HOME_DIR", tmp_path)
 
     def fail_read(_path: Path, *, encoding: str) -> str:
         raise error
@@ -735,7 +735,7 @@ def test_remote_check_reports_read_system_error(tmp_path, monkeypatch, error):
 
 
 def test_remote_check_non_directory_parent_is_invalid_configuration(tmp_path, monkeypatch):
-    monkeypatch.setattr(registry, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr(registry, "MUSELOOP_HOME_DIR", tmp_path)
 
     def fail_read(_path: Path, *, encoding: str) -> str:
         raise NotADirectoryError()
@@ -751,7 +751,7 @@ def test_remote_check_non_directory_parent_is_invalid_configuration(tmp_path, mo
 def test_remote_remove_permission_error_distinguishes_directory(
     tmp_path, monkeypatch, is_directory
 ):
-    monkeypatch.setattr(registry, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr(registry, "MUSELOOP_HOME_DIR", tmp_path)
     target = tmp_path / "remote" / "box-1.json"
     target.parent.mkdir()
     if is_directory:
@@ -783,7 +783,7 @@ def test_remote_remove_permission_error_distinguishes_directory(
     ],
 )
 def test_remote_remove_reports_unlink_system_error(tmp_path, monkeypatch, error):
-    monkeypatch.setattr(registry, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr(registry, "MUSELOOP_HOME_DIR", tmp_path)
 
     def fail_unlink(_path: Path) -> None:
         raise error
@@ -802,7 +802,7 @@ def test_remote_remove_reports_unlink_system_error(tmp_path, monkeypatch, error)
 
 def test_remote_remove_non_directory_parent_is_invalid_configuration(tmp_path, monkeypatch):
     """Pin the existing ENOTDIR mapping and guard the new exception tuple."""
-    monkeypatch.setattr(registry, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr(registry, "MUSELOOP_HOME_DIR", tmp_path)
 
     def fail_unlink(_path: Path) -> None:
         raise NotADirectoryError()
@@ -845,7 +845,7 @@ def test_empty_aws_env_vars_skip_default_files_and_expand_tilde_and_vars(
     (aws / "credentials").write_text("[work]\naws_access_key_id = canary\n", encoding="utf-8")
     (aws / "config").write_text("[profile work]\naws_access_key_id = canary\n", encoding="utf-8")
 
-    # Match AWS CLI / botocore: explicit empty or whitespace env vars disable the default file.
+    # Match museloop CLI / botocore: explicit empty or whitespace env vars disable the default file.
     for empty_value in ("", "   "):
         monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", empty_value)
         monkeypatch.setenv("AWS_CONFIG_FILE", empty_value)
@@ -883,10 +883,10 @@ def test_empty_herdr_version_is_fix_not_ok(box, tmp_path):
             "BatchMode=yes",
             "-o",
             "ForwardAgent=no",
-            "cao-box-1",
+            "museloop-box-1",
             "bash -lc 'herdr --version'",
         )
     ] = RunResult(0, "")
     checks = checks_by_name(check_box(box, FakeRunner(responses), home))
     assert checks["herdr"].status == "FIX"
-    assert checks["cao-server /health"].status == "SKIP"
+    assert checks["museloop-server /health"].status == "SKIP"

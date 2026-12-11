@@ -33,10 +33,10 @@ from sqlalchemy import create_engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel
-from cli_agent_orchestrator.services import wiki_compiler
-from cli_agent_orchestrator.services.memory_service import MemoryService
-from cli_agent_orchestrator.services.wiki_compiler import (
+from museloop.clients.database import Base, MemoryMetadataModel
+from museloop.services import wiki_compiler
+from museloop.services.memory_service import MemoryService
+from museloop.services.wiki_compiler import (
     SEE_ALSO_LINK_RE,
     RelatedResult,
     find_related,
@@ -183,7 +183,7 @@ class TestAcceptanceSeeAlso:
             )
             # Second store enters the is_update branch and schedules the
             # deferred compile on this running loop.
-            monkeypatch.setenv("CAO_MEMORY_COMPILE_MODE", "llm")
+            monkeypatch.setenv("MUSELOOP_MEMORY_COMPILE_MODE", "llm")
             await svc.store(
                 content="add coverage for retry logic",
                 scope="global",
@@ -242,7 +242,7 @@ class TestAcceptanceSeeAlso:
                 tags="t",
                 terminal_context=ctx,
             )
-            monkeypatch.setenv("CAO_MEMORY_COMPILE_MODE", "llm")
+            monkeypatch.setenv("MUSELOOP_MEMORY_COMPILE_MODE", "llm")
             await svc.store(
                 content="second body",
                 scope="global",
@@ -304,7 +304,7 @@ class TestPathTraversal:
         round-trip ``canonical != p`` check fires and the entry is dropped.
         """
         with caplog.at_level(
-            logging.WARNING, logger="cli_agent_orchestrator.services.memory_service"
+            logging.WARNING, logger="museloop.services.memory_service"
         ):
             out = MemoryService._parse_related_keys("good-key,../../evil", scope="project")
         assert out == ["good-key"]
@@ -577,7 +577,7 @@ class TestLengthCap:
         """Raw of ~100 KiB → returns ≤ 3 keys, no exception, WARNING with len."""
         raw = ",".join([f"k-{i}" for i in range(20_000)])
         with caplog.at_level(
-            logging.WARNING, logger="cli_agent_orchestrator.services.memory_service"
+            logging.WARNING, logger="museloop.services.memory_service"
         ):
             out = MemoryService._parse_related_keys(raw, scope="global")
         assert len(out) <= 3
@@ -589,7 +589,7 @@ class TestLengthCap:
         """WARNING log contains scope + length only — never the raw bytes."""
         raw = "EVIL-LITERAL-DO-NOT-LOG," + ("k," * 20_000)
         with caplog.at_level(
-            logging.WARNING, logger="cli_agent_orchestrator.services.memory_service"
+            logging.WARNING, logger="museloop.services.memory_service"
         ):
             MemoryService._parse_related_keys(raw, scope="project")
         for rec in caplog.records:
@@ -644,7 +644,7 @@ class TestMarkdownSmuggling:
     def test_see_also_drops_unsanitisable_key(self, svc, caplog):
         """A key the sanitiser rejects (empty) is skipped with a WARNING."""
         with caplog.at_level(
-            logging.WARNING, logger="cli_agent_orchestrator.services.memory_service"
+            logging.WARNING, logger="museloop.services.memory_service"
         ):
             out = svc._render_see_also(["ok-key", ""], topic_scope="global", topic_scope_id=None)
         link_lines = [ln for ln in out.splitlines() if ln.startswith("- [")]
@@ -722,7 +722,7 @@ class TestJsonParse:
 
     def test_find_related_drops_non_string_elements(self, stubbed_llm, caplog):
         stubbed_llm["response"] = '["good", 42, null, {"x":1}]'
-        with caplog.at_level(logging.DEBUG, logger="cli_agent_orchestrator.services.wiki_compiler"):
+        with caplog.at_level(logging.DEBUG, logger="museloop.services.wiki_compiler"):
             result = _run(
                 find_related(
                     "body",
@@ -760,7 +760,7 @@ class TestLogInjection:
     def test_oversize_warning_no_value_bytes(self, caplog):
         raw = ("EVIL-LITERAL-1," * 200) + ("k," * 20_000)
         with caplog.at_level(
-            logging.WARNING, logger="cli_agent_orchestrator.services.memory_service"
+            logging.WARNING, logger="museloop.services.memory_service"
         ):
             MemoryService._parse_related_keys(raw, scope="global")
         for rec in caplog.records:
@@ -771,7 +771,7 @@ class TestLogInjection:
         contains a raw (unescaped) newline inside the key field.
         """
         stubbed_llm["response"] = '["bad\\nkey"]'  # JSON-escaped newline
-        with caplog.at_level(logging.DEBUG, logger="cli_agent_orchestrator.services.wiki_compiler"):
+        with caplog.at_level(logging.DEBUG, logger="museloop.services.wiki_compiler"):
             _run(
                 find_related(
                     "body",
@@ -809,7 +809,7 @@ class TestLogInjection:
             )
         )
         _set_related_keys(db_engine, "primary", "global", "related-target")
-        with caplog.at_level(logging.INFO, logger="cli_agent_orchestrator.services.memory_service"):
+        with caplog.at_level(logging.INFO, logger="museloop.services.memory_service"):
             _run(
                 svc.recall(
                     query="primary",
@@ -930,7 +930,7 @@ class TestTransientFlagFreshness:
 class TestCompileModeBypass:
     def test_append_mode_skips_find_related(self, svc, db_engine, monkeypatch):
         """compile_mode=append → find_related call count = 0; SQL stays NULL."""
-        monkeypatch.setenv("CAO_MEMORY_COMPILE_MODE", "append")
+        monkeypatch.setenv("MUSELOOP_MEMORY_COMPILE_MODE", "append")
         called = {"n": 0}
 
         async def _tracker(*a, **kw):
@@ -973,7 +973,7 @@ class TestCompileModeBypass:
         """compile_mode=llm but compile fell back to append → find_related not
         called; SQL stays NULL.
         """
-        monkeypatch.setenv("CAO_MEMORY_COMPILE_MODE", "llm")
+        monkeypatch.setenv("MUSELOOP_MEMORY_COMPILE_MODE", "llm")
         # Force compile to fall back (no CLI available → "disabled").
         monkeypatch.setattr(wiki_compiler, "_build_llm_client", lambda *a, **k: None)
 

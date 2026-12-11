@@ -47,7 +47,7 @@ from pathlib import Path
 from typing import Dict, Optional, Set, Tuple
 
 SRC = Path(__file__).resolve().parents[1] / "src"
-PACKAGES = (SRC / "cli_agent_orchestrator", SRC / "cao_workflow")
+PACKAGES = (SRC / "museloop", SRC / "museloop_workflow")
 
 LAUNCH_FUNCTIONS = {"create_terminal", "run_agent_step", "create_session"}
 CEILING_KEYS = {"caller_id", "delegating_terminal_id", "caller_ceiling"}
@@ -69,34 +69,34 @@ NOT_A_LAUNCHER = re.compile(r"(backend|client|tmux|database|db|server)$", re.IGN
 #: Key = ``<path under src/>::<enclosing function>``. Keep the justification to
 #: one line; the test asserts every key is still a real launch site.
 OPERATOR_PATHS: Dict[str, str] = {
-    "cli_agent_orchestrator/services/flow_service.py::execute_flow": (
+    "museloop/services/flow_service.py::execute_flow": (
         "scheduled flows are operator-authored and started only through /flows "
         "(HTTP or cron); no MCP tool reaches them"
     ),
-    "cli_agent_orchestrator/cli/commands/launch.py::launch": (
-        "`cao launch` is the operator's shell; no CAO_TERMINAL_ID, the profile's "
+    "museloop/cli/commands/launch.py::launch": (
+        "`museloop launch` is the operator's shell; no MUSELOOP_TERMINAL_ID, the profile's "
         "declared ceiling is what the new terminal records"
     ),
-    "cli_agent_orchestrator/ops_mcp_server/server.py::_launch_session_impl": (
-        "ops MCP runs in the operator's own assistant outside any CAO terminal "
-        "(docs: manage sessions from outside a CAO session)"
+    "museloop/ops_mcp_server/server.py::_launch_session_impl": (
+        "ops MCP runs in the operator's own assistant outside any MUSELOOP terminal "
+        "(docs: manage sessions from outside a MUSELOOP session)"
     ),
-    "cli_agent_orchestrator/mcp_server/app_tools.py::_route_command": (
+    "museloop/mcp_server/app_tools.py::_route_command": (
         "MCP Apps launch action is driven from the operator-facing widget; it "
         "posts an operator-shaped POST /sessions"
     ),
-    "cli_agent_orchestrator/api/main.py::create_terminal_in_session_as_operator": (
+    "museloop/api/main.py::create_terminal_in_session_as_operator": (
         "the operator form of the in-session create (Web UI Add Agent): a distinct "
         "sub-path that refuses any caller identity (400) and records the profile's "
         "declared ceiling like POST /sessions; the sibling route keeps requiring "
         "caller_id (test_delegation_api.py pins both)"
     ),
-    "cli_agent_orchestrator/utils/orchestration.py::_run_step_and_build_result": (
+    "museloop/utils/orchestration.py::_run_step_and_build_result": (
         "posts the payload _handoff_impl builds, which carries caller_id locally "
         "and caller_ceiling for target_host (test_handoff.py, test_remote_target.py, "
         "test_delegation_remote.py pin both)"
     ),
-    "cao_workflow/__init__.py::_execute_step": (
+    "museloop_workflow/__init__.py::_execute_step": (
         "script SDK: the server binds the step by the generation-fenced "
         "ScriptRunRecord (step_delegating_terminal_id) and refuses an orphan; "
         "the script asserts nothing (test_delegation_script_tier.py)"
@@ -105,11 +105,11 @@ OPERATOR_PATHS: Dict[str, str] = {
 
 #: Sites that MUST be found, so a broken walker cannot pass vacuously.
 SENTINELS = {
-    "cli_agent_orchestrator/services/agent_step.py::run_agent_step",
-    "cli_agent_orchestrator/api/main.py::create_terminal_in_session",
-    "cli_agent_orchestrator/api/main.py::create_terminal_in_session_as_operator",
-    "cli_agent_orchestrator/services/workflow_service.py::_run_step",
-    "cli_agent_orchestrator/utils/orchestration.py::_assign_remote",
+    "museloop/services/agent_step.py::run_agent_step",
+    "museloop/api/main.py::create_terminal_in_session",
+    "museloop/api/main.py::create_terminal_in_session_as_operator",
+    "museloop/services/workflow_service.py::_run_step",
+    "museloop/utils/orchestration.py::_assign_remote",
 }
 
 
@@ -139,7 +139,7 @@ def _render_url(node: ast.AST, consts: Dict[str, object]) -> str:
     """Flatten a URL expression to text, keeping ``{...}`` for interpolations.
 
     ``consts`` holds module-level string constants and, for the function being
-    examined, local ``name = "..."``/f-string assignments (``cao launch`` builds
+    examined, local ``name = "..."``/f-string assignments (``museloop launch`` builds
     its URL into a local first), so a URL passed by name still renders.
     """
     if isinstance(node, ast.Constant) and isinstance(node.value, str):

@@ -14,13 +14,13 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 
-from cli_agent_orchestrator.constants import TMUX_HISTORY_LIMIT
+from museloop.constants import TMUX_HISTORY_LIMIT
 
 
 @pytest.fixture
 def tmux():
     """Create a TmuxClient with a mocked libtmux.Server."""
-    with patch("cli_agent_orchestrator.clients.tmux.libtmux") as mock_libtmux:
+    with patch("museloop.clients.tmux.libtmux") as mock_libtmux:
         mock_server = MagicMock()
         # Sane default for server.cmd(): a successful tmux_cmd-shaped result.
         # A bare MagicMock() has a non-zero-comparing .returncode and a
@@ -32,7 +32,7 @@ def tmux():
         mock_server.cmd.return_value = MagicMock(returncode=0, stdout=[], stderr=[])
         mock_libtmux.Server.return_value = mock_server
 
-        from cli_agent_orchestrator.clients.tmux import TmuxClient
+        from museloop.clients.tmux import TmuxClient
 
         client = TmuxClient()
         client.server = mock_server
@@ -182,7 +182,7 @@ class TestCreateSession:
             MagicMock(returncode=0, stdout=[], stderr=[]),  # history-limit set (#728)
         ]
 
-        with patch("cli_agent_orchestrator.clients.tmux.time.sleep") as mock_sleep:
+        with patch("museloop.clients.tmux.time.sleep") as mock_sleep:
             tmux.create_session("ses", "my-window", "tid1", str(tmp_path))
 
         exit_empty = call("start-server", ";", "set-option", "-s", "exit-empty", "off")
@@ -325,14 +325,14 @@ class TestCreateSessionEnvironmentFiltering:
         assert env["CLAUDE_CODE_USE_BEDROCK"] == "1"
         assert env["CLAUDE_CODE_SKIP_FOUNDRY_AUTH"] == "1"
 
-    def test_cao_kiro_mise_aws_prefixes_pass(self, tmux, tmp_path):
+    def test_museloop_kiro_mise_aws_prefixes_pass(self, tmux, tmp_path):
         env = self._get_passed_environment(
             tmux,
             tmp_path,
             {
                 "HOME": "/home/user",
-                "CAO_TERMINAL_ID": "old",  # will be overwritten
-                "CAO_SERVER_PORT": "9889",
+                "MUSELOOP_TERMINAL_ID": "old",  # will be overwritten
+                "MUSELOOP_SERVER_PORT": "9889",
                 "KIRO_MODEL": "sonnet",
                 "MISE_ENV": "dev",
                 "AWS_PROFILE": "prod",
@@ -340,13 +340,13 @@ class TestCreateSessionEnvironmentFiltering:
                 "AWS_SESSION_TOKEN": "tok",
             },
         )
-        assert env["CAO_SERVER_PORT"] == "9889"
+        assert env["MUSELOOP_SERVER_PORT"] == "9889"
         assert env["KIRO_MODEL"] == "sonnet"
         assert env["MISE_ENV"] == "dev"
         assert env["AWS_PROFILE"] == "prod"
         assert env["AWS_SESSION_TOKEN"] == "tok"
-        # CAO_TERMINAL_ID is always overwritten
-        assert env["CAO_TERMINAL_ID"] == "tid1"
+        # MUSELOOP_TERMINAL_ID is always overwritten
+        assert env["MUSELOOP_TERMINAL_ID"] == "tid1"
 
     def test_histfile_points_at_dev_null_over_inherited_and_forwarded(self, tmux, tmp_path):
         """The pane shell must not write agent launch commands to the user's history."""
@@ -373,10 +373,10 @@ class TestCreateSessionEnvironmentFiltering:
             tmp_path,
             {
                 "HOME": "/home/user",
-                "CAO_BIG_VAR": large_value,
+                "MUSELOOP_BIG_VAR": large_value,
             },
         )
-        assert "CAO_BIG_VAR" not in env
+        assert "MUSELOOP_BIG_VAR" not in env
 
     def test_prefix_var_under_limit_passes(self, tmux, tmp_path):
         env = self._get_passed_environment(
@@ -384,10 +384,10 @@ class TestCreateSessionEnvironmentFiltering:
             tmp_path,
             {
                 "HOME": "/home/user",
-                "CAO_SMALL": "x" * 2047,
+                "MUSELOOP_SMALL": "x" * 2047,
             },
         )
-        assert "CAO_SMALL" in env
+        assert "MUSELOOP_SMALL" in env
 
     def test_unrecognized_vars_excluded(self, tmux, tmp_path):
         env = self._get_passed_environment(
@@ -435,8 +435,8 @@ def _server_reporting(history_limit, *, then=None):
 
 
 class TestSetServerHistoryLimit:
-    """CAO shares the operator's tmux server. The scrollback raise is a FLOOR:
-    a global at or above CAO's value is left alone, a lower one is raised, and
+    """MUSELOOP shares the operator's tmux server. The scrollback raise is a FLOOR:
+    a global at or above MUSELOOP's value is left alone, a lower one is raised, and
     a value that cannot be read is never overwritten."""
 
     def test_the_read_starts_the_server_in_the_same_invocation(self, tmux):
@@ -451,7 +451,7 @@ class TestSetServerHistoryLimit:
         assert tmux.server.cmd.call_args_list[0] == _READ_HISTORY_LIMIT
 
     def test_higher_existing_limit_is_left_alone(self, tmux):
-        """An operator-set 100000 must survive a CAO session launch untouched:
+        """An operator-set 100000 must survive a MUSELOOP session launch untouched:
         no ``set-option`` at all, not a set to the same value."""
         tmux.server.cmd.side_effect = _server_reporting(100000)
 
@@ -466,8 +466,8 @@ class TestSetServerHistoryLimit:
 
         assert tmux.server.cmd.call_args_list == [_READ_HISTORY_LIMIT]
 
-    def test_default_limit_is_raised_to_cao_floor(self, tmux):
-        """tmux's own 2000 default is below CAO's floor and gets raised."""
+    def test_default_limit_is_raised_to_museloop_floor(self, tmux):
+        """tmux's own 2000 default is below MUSELOOP's floor and gets raised."""
         tmux.server.cmd.side_effect = _server_reporting(2000)
 
         tmux._set_server_history_limit()
@@ -476,8 +476,8 @@ class TestSetServerHistoryLimit:
 
     def test_an_operators_lower_limit_is_raised_too(self, tmux):
         """This is a floor, not a preservation of whatever is there: an
-        operator who set 1000 gets CAO's value on this server. The override
-        for that operator is ``CAO_TMUX_HISTORY_LIMIT`` (docs/tmux.md)."""
+        operator who set 1000 gets MUSELOOP's value on this server. The override
+        for that operator is ``MUSELOOP_TMUX_HISTORY_LIMIT`` (docs/tmux.md)."""
         tmux.server.cmd.side_effect = _server_reporting(1000)
 
         tmux._set_server_history_limit()
@@ -519,7 +519,7 @@ class TestSetServerHistoryLimit:
             ],
         )
 
-        with patch("cli_agent_orchestrator.clients.tmux.time.sleep") as mock_sleep:
+        with patch("museloop.clients.tmux.time.sleep") as mock_sleep:
             tmux._set_server_history_limit()
 
         assert tmux.server.cmd.call_args_list == [
@@ -578,7 +578,7 @@ class TestCreateWindow:
 
         env = mock_session.new_window.call_args.kwargs["environment"]
         assert env["HISTFILE"] == "/dev/null"
-        assert env["CAO_TERMINAL_ID"] == "tid2"
+        assert env["MUSELOOP_TERMINAL_ID"] == "tid2"
 
     def test_create_window_session_not_found(self, tmux, tmp_path):
         tmux.server.sessions.get.return_value = None
@@ -616,8 +616,8 @@ class TestCreateWindow:
 
 
 class TestSendKeys:
-    @patch("cli_agent_orchestrator.clients.tmux.time")
-    @patch("cli_agent_orchestrator.clients.tmux.subprocess")
+    @patch("museloop.clients.tmux.time")
+    @patch("museloop.clients.tmux.subprocess")
     def test_send_keys_success(self, mock_subprocess, mock_time, tmux):
         mock_subprocess.run.return_value = MagicMock(returncode=0)
         tmux.send_keys("ses", "win", "hello", enter_count=1)
@@ -626,8 +626,8 @@ class TestSendKeys:
         # send-keys Enter, delete-buffer
         assert mock_subprocess.run.call_count == 6
 
-    @patch("cli_agent_orchestrator.clients.tmux.time")
-    @patch("cli_agent_orchestrator.clients.tmux.subprocess")
+    @patch("museloop.clients.tmux.time")
+    @patch("museloop.clients.tmux.subprocess")
     def test_send_keys_multiple_enters(self, mock_subprocess, mock_time, tmux):
         mock_subprocess.run.return_value = MagicMock(returncode=0)
         tmux.send_keys("ses", "win", "hello", enter_count=3)
@@ -636,8 +636,8 @@ class TestSendKeys:
         # + 3 x (pre-Enter cancel + send-keys Enter) + delete-buffer = 10
         assert mock_subprocess.run.call_count == 10
 
-    @patch("cli_agent_orchestrator.clients.tmux.time")
-    @patch("cli_agent_orchestrator.clients.tmux.subprocess")
+    @patch("museloop.clients.tmux.time")
+    @patch("museloop.clients.tmux.subprocess")
     def test_send_keys_cancels_copy_mode_before_paste(self, mock_subprocess, mock_time, tmux):
         """A pane in copy mode consumes send-keys through the mode's key
         table instead of delivering them to the application, so the
@@ -651,8 +651,8 @@ class TestSendKeys:
         assert first.args[0] == ["tmux", "send-keys", "-t", "ses:win", "-X", "cancel"]
         assert first.kwargs.get("check") is False
 
-    @patch("cli_agent_orchestrator.clients.tmux.time")
-    @patch("cli_agent_orchestrator.clients.tmux.subprocess")
+    @patch("museloop.clients.tmux.time")
+    @patch("museloop.clients.tmux.subprocess")
     def test_send_keys_cancels_copy_mode_before_each_enter(self, mock_subprocess, mock_time, tmux):
         """The leading cancel alone is not enough: submit_delay is up to 2s
         (claude_code's paste_submit_delay), and a wheel scroll inside that
@@ -671,8 +671,8 @@ class TestSendKeys:
             assert calls[i - 1].args[0] == cancel_argv
             assert calls[i - 1].kwargs.get("check") is False
 
-    @patch("cli_agent_orchestrator.clients.tmux.time")
-    @patch("cli_agent_orchestrator.clients.tmux.subprocess")
+    @patch("museloop.clients.tmux.time")
+    @patch("museloop.clients.tmux.subprocess")
     def test_send_keys_raises_on_failure(self, mock_subprocess, mock_time, tmux):
         mock_subprocess.run.side_effect = Exception("tmux send failed")
 
@@ -684,7 +684,7 @@ class TestSendKeys:
 
 
 class TestSendKeysViaPaste:
-    @patch("cli_agent_orchestrator.clients.tmux.time")
+    @patch("museloop.clients.tmux.time")
     def test_send_keys_via_paste_success(self, mock_time, tmux):
         mock_pane = MagicMock()
         mock_window = MagicMock()
@@ -695,23 +695,23 @@ class TestSendKeysViaPaste:
 
         tmux.send_keys_via_paste("ses", "win", "hello")
 
-        tmux.server.cmd.assert_any_call("set-buffer", "-b", "cao_paste", "hello")
+        tmux.server.cmd.assert_any_call("set-buffer", "-b", "museloop_paste", "hello")
         # Copy-mode cancel (#654) must precede the paste, and again right
         # before the submitting C-m -- a wheel scroll during the 0.3s
         # post-paste sleep would re-enter copy mode and eat the submission.
         assert mock_pane.cmd.call_args_list[0] == call("send-keys", "-X", "cancel")
-        assert mock_pane.cmd.call_args_list[1] == call("paste-buffer", "-p", "-b", "cao_paste")
+        assert mock_pane.cmd.call_args_list[1] == call("paste-buffer", "-p", "-b", "museloop_paste")
         assert mock_pane.cmd.call_args_list[2] == call("send-keys", "-X", "cancel")
         mock_pane.send_keys.assert_called_once_with("C-m", enter=False)
 
-    @patch("cli_agent_orchestrator.clients.tmux.time")
+    @patch("museloop.clients.tmux.time")
     def test_send_keys_via_paste_session_not_found(self, mock_time, tmux):
         tmux.server.sessions.get.return_value = None
 
         with pytest.raises(ValueError, match="not found"):
             tmux.send_keys_via_paste("nonexistent", "win", "hello")
 
-    @patch("cli_agent_orchestrator.clients.tmux.time")
+    @patch("museloop.clients.tmux.time")
     def test_send_keys_via_paste_window_not_found(self, mock_time, tmux):
         mock_session = MagicMock()
         mock_session.windows.get.return_value = None
@@ -875,19 +875,19 @@ class TestGetHistory:
 class TestListSessions:
     def test_list_sessions_success(self, tmux):
         mock_session = MagicMock()
-        mock_session.name = "cao-test"
+        mock_session.name = "museloop-test"
         mock_session.attached_sessions = []
         tmux.server.sessions = [mock_session]
 
         result = tmux.list_sessions()
 
         assert len(result) == 1
-        assert result[0]["name"] == "cao-test"
+        assert result[0]["name"] == "museloop-test"
         assert result[0]["status"] == "detached"
 
     def test_list_sessions_attached(self, tmux):
         mock_session = MagicMock()
-        mock_session.name = "cao-test"
+        mock_session.name = "museloop-test"
         mock_session.attached_sessions = [MagicMock()]
         tmux.server.sessions = [mock_session]
 
@@ -957,11 +957,11 @@ class TestKillSession:
     def test_kill_session_success(self, tmux):
         mock_session = MagicMock()
         tmux.server.sessions.get.return_value = mock_session
-        # The strict verify runs list-sessions: exit 0 with "cao-ses" absent from the
+        # The strict verify runs list-sessions: exit 0 with "museloop-ses" absent from the
         # name list is an authoritative "gone" (#498).
         tmux.server.cmd.return_value = _cmd_result(0, stdout=["other"])
 
-        result = tmux.kill_session("cao-ses")
+        result = tmux.kill_session("museloop-ses")
 
         assert result is True
         mock_session.kill.assert_called_once()
@@ -982,15 +982,15 @@ class TestKillSession:
         # listed -> must sleep and retry. 2nd: gone -> True.
         tmux.server.cmd.side_effect = [
             _cmd_result(0, stdout=[]),
-            _cmd_result(0, stdout=["cao-ses"]),
+            _cmd_result(0, stdout=["museloop-ses"]),
             _cmd_result(0, stdout=[]),
         ]
         sleeps: list[float] = []
         monkeypatch.setattr(
-            "cli_agent_orchestrator.clients.tmux.time.sleep", lambda s: sleeps.append(s)
+            "museloop.clients.tmux.time.sleep", lambda s: sleeps.append(s)
         )
 
-        result = tmux.kill_session("cao-ses")
+        result = tmux.kill_session("museloop-ses")
 
         assert result is True
         mock_session.kill.assert_called_once()
@@ -1013,7 +1013,7 @@ class TestKillSession:
         )
         monkeypatch.setattr(tmux, "_KILL_SESSION_VERIFY_TIMEOUT_SECONDS", 0)
 
-        result = tmux.kill_session("cao-ses")
+        result = tmux.kill_session("museloop-ses")
 
         assert result is False
         mock_session.kill.assert_called_once()
@@ -1021,14 +1021,14 @@ class TestKillSession:
     def test_kill_session_not_found(self, tmux):
         tmux.server.sessions.get.return_value = None
 
-        result = tmux.kill_session("cao-nonexistent")
+        result = tmux.kill_session("museloop-nonexistent")
 
         assert result is False
 
     def test_kill_session_error(self, tmux):
         tmux.server.sessions.get.side_effect = Exception("tmux error")
 
-        result = tmux.kill_session("cao-ses")
+        result = tmux.kill_session("museloop-ses")
 
         assert result is False
 
@@ -1037,10 +1037,10 @@ class TestKillSession:
         tmux.server.sessions.get.return_value = mock_session
         # Every verify authoritatively still lists the session, so the bounded
         # poll expires without confirmation.
-        tmux.server.cmd.return_value = _cmd_result(0, stdout=["cao-ses"])
+        tmux.server.cmd.return_value = _cmd_result(0, stdout=["museloop-ses"])
         monkeypatch.setattr(tmux, "_KILL_SESSION_VERIFY_TIMEOUT_SECONDS", 0)
 
-        result = tmux.kill_session("cao-ses")
+        result = tmux.kill_session("museloop-ses")
 
         assert result is False
         mock_session.kill.assert_called_once()
@@ -1056,7 +1056,7 @@ class TestKillWindow:
         mock_session.windows.get.return_value = mock_window
         tmux.server.sessions.get.return_value = mock_session
 
-        result = tmux.kill_window("cao-ses", "win")
+        result = tmux.kill_window("museloop-ses", "win")
 
         assert result is True
         mock_window.kill.assert_called_once()
@@ -1064,7 +1064,7 @@ class TestKillWindow:
     def test_kill_window_session_not_found(self, tmux):
         tmux.server.sessions.get.return_value = None
 
-        result = tmux.kill_window("cao-ses", "win")
+        result = tmux.kill_window("museloop-ses", "win")
 
         assert result is False
 
@@ -1073,14 +1073,14 @@ class TestKillWindow:
         mock_session.windows.get.return_value = None
         tmux.server.sessions.get.return_value = mock_session
 
-        result = tmux.kill_window("cao-ses", "cao-nonexistent")
+        result = tmux.kill_window("museloop-ses", "museloop-nonexistent")
 
         assert result is False
 
     def test_kill_window_error(self, tmux):
         tmux.server.sessions.get.side_effect = Exception("tmux error")
 
-        result = tmux.kill_window("cao-ses", "win")
+        result = tmux.kill_window("museloop-ses", "win")
 
         assert result is False
 
@@ -1167,7 +1167,7 @@ class TestPipePane:
         import shlex
         import sys
 
-        from cli_agent_orchestrator.utils import fifo_writer
+        from museloop.utils import fifo_writer
 
         mock_pane.cmd.assert_called_once_with(
             "pipe-pane",
@@ -1241,7 +1241,7 @@ class TestGetPaneCurrentCommand:
     def test_get_pane_current_command_success(self, tmux):
         mock_pane = self._pane_reports(tmux, "node\t4242")
 
-        with patch("cli_agent_orchestrator.clients.tmux._command_inside_pty_proxy") as inside:
+        with patch("museloop.clients.tmux._command_inside_pty_proxy") as inside:
             result = tmux.get_pane_current_command("ses", "win")
 
         assert result == "node"
@@ -1254,7 +1254,7 @@ class TestGetPaneCurrentCommand:
         self._pane_reports(tmux, "bash\t4242")
 
         with patch(
-            "cli_agent_orchestrator.clients.tmux._command_inside_pty_proxy", return_value=None
+            "museloop.clients.tmux._command_inside_pty_proxy", return_value=None
         ) as inside:
             result = tmux.get_pane_current_command("ses", "win")
 
@@ -1267,7 +1267,7 @@ class TestGetPaneCurrentCommand:
         self._pane_reports(tmux, "zsh\t4242")
 
         with patch(
-            "cli_agent_orchestrator.clients.tmux._command_inside_pty_proxy",
+            "museloop.clients.tmux._command_inside_pty_proxy",
             return_value="kiro-cli",
         ):
             assert tmux.get_pane_current_command("ses", "win") == "kiro-cli"
@@ -1275,7 +1275,7 @@ class TestGetPaneCurrentCommand:
     def test_shell_without_a_pane_pid_keeps_the_tmux_name(self, tmux):
         self._pane_reports(tmux, "zsh")
 
-        with patch("cli_agent_orchestrator.clients.tmux._command_inside_pty_proxy") as inside:
+        with patch("museloop.clients.tmux._command_inside_pty_proxy") as inside:
             assert tmux.get_pane_current_command("ses", "win") == "zsh"
 
         inside.assert_not_called()
@@ -1319,7 +1319,7 @@ class TestCommandInsidePtyProxy:
     """The process tree under the pane process, read with psutil."""
 
     def _inside(self, pane_pid, processes, foreground=None):
-        from cli_agent_orchestrator.clients.tmux import _command_inside_pty_proxy
+        from museloop.clients.tmux import _command_inside_pty_proxy
 
         by_pid = {p.pid: p for p in processes}
         pane = MagicMock()
@@ -1328,13 +1328,13 @@ class TestCommandInsidePtyProxy:
         groups = {p.pid: p.group for p in processes}
         assert pane_pid in by_pid
         with (
-            patch("cli_agent_orchestrator.clients.tmux.psutil.Process", return_value=pane),
+            patch("museloop.clients.tmux.psutil.Process", return_value=pane),
             patch(
-                "cli_agent_orchestrator.clients.tmux.os.getsid", side_effect=sessions.__getitem__
+                "museloop.clients.tmux.os.getsid", side_effect=sessions.__getitem__
             ),
-            patch("cli_agent_orchestrator.clients.tmux.os.getpgid", side_effect=groups.__getitem__),
+            patch("museloop.clients.tmux.os.getpgid", side_effect=groups.__getitem__),
             patch(
-                "cli_agent_orchestrator.clients.tmux._foreground_process_group",
+                "museloop.clients.tmux._foreground_process_group",
                 return_value=foreground,
             ),
         ):
@@ -1391,10 +1391,10 @@ class TestCommandInsidePtyProxy:
     def test_an_unreadable_process_table_returns_none(self):
         import psutil
 
-        from cli_agent_orchestrator.clients.tmux import _command_inside_pty_proxy
+        from museloop.clients.tmux import _command_inside_pty_proxy
 
         with patch(
-            "cli_agent_orchestrator.clients.tmux.psutil.Process",
+            "museloop.clients.tmux.psutil.Process",
             side_effect=psutil.NoSuchProcess(4242),
         ):
             assert _command_inside_pty_proxy(4242) is None
@@ -1408,7 +1408,7 @@ class TestCommandInsidePtyProxy:
 
         import psutil
 
-        from cli_agent_orchestrator.clients.tmux import _command_inside_pty_proxy
+        from museloop.clients.tmux import _command_inside_pty_proxy
 
         proxy = subprocess.Popen(
             [
@@ -1449,7 +1449,7 @@ class TestCommandInsidePtyProxy:
         assert self._run_real_proxy("set -m; sleep 30; :") == "sleep"
 
     def test_a_real_pty_proxy_with_a_background_job_reports_the_shell(self):
-        from cli_agent_orchestrator.constants import BRACKETED_PASTE_INCOMPATIBLE_SHELLS
+        from museloop.constants import BRACKETED_PASTE_INCOMPATIBLE_SHELLS
 
         # /bin/sh is dash on Debian and bash on macOS.
         assert self._run_real_proxy("set -m; sleep 30 & wait") in (
@@ -1503,7 +1503,7 @@ class TestRealTmuxExitEmpty:
     ``-m 'not integration'`` on top (DEVELOPMENT.md) to skip it. tmux itself
     is a project prerequisite, not an optional provider CLI (DEVELOPMENT.md:
     "tmux 3.2+ (for running the orchestrator and integration tests)"), so
-    this is the correct tier — lighter than ``e2e`` (no CAO server, no
+    this is the correct tier — lighter than ``e2e`` (no MUSELOOP server, no
     provider CLI, no auth), but still a real subprocess/real-tmux test that
     the fast unit loop is allowed to skip.
 
@@ -1539,9 +1539,9 @@ class TestRealTmuxExitEmpty:
 
         import libtmux
 
-        from cli_agent_orchestrator.clients.tmux import TmuxClient
+        from museloop.clients.tmux import TmuxClient
 
-        socket_name = f"cao-test-exit-empty-{uuid.uuid4().hex[:12]}"
+        socket_name = f"museloop-test-exit-empty-{uuid.uuid4().hex[:12]}"
         subprocess.run(["tmux", "-L", socket_name, "kill-server"], capture_output=True)
 
         client = TmuxClient()
@@ -1573,9 +1573,9 @@ class TestRealTmuxExitEmpty:
 
         import libtmux
 
-        from cli_agent_orchestrator.clients.tmux import TmuxClient
+        from museloop.clients.tmux import TmuxClient
 
-        socket_name = f"cao-test-exit-empty-restart-{uuid.uuid4().hex[:12]}"
+        socket_name = f"museloop-test-exit-empty-restart-{uuid.uuid4().hex[:12]}"
         subprocess.run(["tmux", "-L", socket_name, "kill-server"], capture_output=True)
 
         client = TmuxClient()
@@ -1615,10 +1615,10 @@ class TestRealTmuxExitEmpty:
 
         import libtmux
 
-        from cli_agent_orchestrator.clients.tmux import TmuxClient
+        from museloop.clients.tmux import TmuxClient
 
         # Short directory: tmp_path can exceed the ~108-byte AF_UNIX path limit.
-        socket_dir = tempfile.mkdtemp(prefix="cao-tmux-")
+        socket_dir = tempfile.mkdtemp(prefix="museloop-tmux-")
         socket_path = os.path.join(socket_dir, "s")
         listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         listener.bind(socket_path)
@@ -1657,7 +1657,7 @@ class TestRealTmuxExitEmpty:
 
 @pytest.mark.integration
 class TestRealTmuxHistoryLimit:
-    """A CAO pane must keep enough scrollback to hold a worker's whole reply (#728).
+    """A MUSELOOP pane must keep enough scrollback to hold a worker's whole reply (#728).
 
     Real tmux, isolated socket, same tier and lifecycle discipline as
     ``TestRealTmuxExitEmpty`` above — and for the same reason: the bug being
@@ -1680,9 +1680,9 @@ class TestRealTmuxHistoryLimit:
     another process), and lines a pane has already discarded at 2000 do not
     come back when the option is raised later.
 
-    tmux versions. Every assertion about a pane CAO creates holds on every
+    tmux versions. Every assertion about a pane MUSELOOP creates holds on every
     tmux this project supports (3.2+; CI runs Ubuntu 24.04's 3.4, developers
-    tend to run 3.8). What happens to a pane that ALREADY existed when CAO
+    tend to run 3.8). What happens to a pane that ALREADY existed when MUSELOOP
     raised the global changed in tmux 3.7 ("When history-limit is changed,
     apply to existing panes, not just new ones", CHANGES, issue 4705): before
     3.7 that pane reports the 2000 it was created with for the rest of its
@@ -1738,7 +1738,7 @@ class TestRealTmuxHistoryLimit:
     def _client(self, socket_name: str, pane_mode: bool = False):
         import libtmux
 
-        from cli_agent_orchestrator.clients.tmux import TmuxClient
+        from museloop.clients.tmux import TmuxClient
 
         client = TmuxClient(pane_mode=pane_mode)
         # ``config_file`` puts ``-f /dev/null`` on every libtmux invocation
@@ -1768,17 +1768,17 @@ class TestRealTmuxHistoryLimit:
         extraction rung could not reach further than the middle rungs and a
         long reply was silently lost from scrollback (#728).
 
-        Holds on every supported tmux (3.2+): only a pane CAO created is in view.
+        Holds on every supported tmux (3.2+): only a pane MUSELOOP created is in view.
         """
         self._require_tmux()
-        socket_name = f"cao-test-history-limit-{uuid.uuid4().hex[:12]}"
+        socket_name = f"museloop-test-history-limit-{uuid.uuid4().hex[:12]}"
         self._tmux(socket_name, "kill-server")
         client = self._client(socket_name)
         try:
             client.create_session("history-probe", "win1", "term-hist-1", str(tmp_path))
 
             assert self._pane_limits(socket_name, "history-probe:win1") == [TMUX_HISTORY_LIMIT], (
-                "the first pane of a CAO session must keep CAO's configured "
+                "the first pane of a MUSELOOP session must keep MUSELOOP's configured "
                 "scrollback, not tmux's 2000-line default"
             )
         finally:
@@ -1794,7 +1794,7 @@ class TestRealTmuxHistoryLimit:
         what it reports is version-dependent (class docstring).
         """
         self._require_tmux()
-        socket_name = f"cao-test-history-window-{uuid.uuid4().hex[:12]}"
+        socket_name = f"museloop-test-history-window-{uuid.uuid4().hex[:12]}"
         self._tmux(socket_name, "kill-server")
         try:
             self._pre_existing_session(socket_name, "pre", "win1", str(tmp_path))
@@ -1803,7 +1803,7 @@ class TestRealTmuxHistoryLimit:
             client.create_window("pre", "win2", "term-hist-2", str(tmp_path))
 
             assert self._pane_limits(socket_name, "pre:win2") == [TMUX_HISTORY_LIMIT], (
-                "a worker window added to a pre-existing session must get CAO's "
+                "a worker window added to a pre-existing session must get MUSELOOP's "
                 "scrollback floor; it inherited the stale global instead"
             )
         finally:
@@ -1821,25 +1821,25 @@ class TestRealTmuxHistoryLimit:
         are asserted; CI's 3.4 and a developer's 3.8 take different ones.
         """
         self._require_tmux()
-        socket_name = f"cao-test-history-split-{uuid.uuid4().hex[:12]}"
+        socket_name = f"museloop-test-history-split-{uuid.uuid4().hex[:12]}"
         self._tmux(socket_name, "kill-server")
         try:
-            self._pre_existing_session(socket_name, "pre", "cao-agents", str(tmp_path))
-            before = self._pane_limits_by_id(socket_name, "pre:cao-agents")
+            self._pre_existing_session(socket_name, "pre", "museloop-agents", str(tmp_path))
+            before = self._pane_limits_by_id(socket_name, "pre:museloop-agents")
             assert len(before) == 1
             (original_id,) = before
             client = self._client(socket_name, pane_mode=True)
 
-            client.create_pane("pre", "cao-agents", "coder-1", "term-hist-3", str(tmp_path))
+            client.create_pane("pre", "museloop-agents", "coder-1", "term-hist-3", str(tmp_path))
 
-            after = self._pane_limits_by_id(socket_name, "pre:cao-agents")
+            after = self._pane_limits_by_id(socket_name, "pre:museloop-agents")
             new_ids = set(after) - {original_id}
             assert (
                 len(new_ids) == 1
             ), f"expected exactly one split pane, panes went {before} -> {after}"
             (new_id,) = new_ids
             assert after[new_id] == TMUX_HISTORY_LIMIT, (
-                "the split pane must get CAO's scrollback floor; the window was at "
+                "the split pane must get MUSELOOP's scrollback floor; the window was at "
                 f"2000 before create_pane ran and the new pane reports {after[new_id]}"
             )
 
@@ -1865,16 +1865,16 @@ class TestRealTmuxHistoryLimit:
         asserted.
         """
         self._require_tmux()
-        socket_name = f"cao-test-history-host-{uuid.uuid4().hex[:12]}"
+        socket_name = f"museloop-test-history-host-{uuid.uuid4().hex[:12]}"
         self._tmux(socket_name, "kill-server")
         try:
             self._pre_existing_session(socket_name, "pre", "win1", str(tmp_path))
             client = self._client(socket_name, pane_mode=True)
 
-            client.create_pane("pre", "cao-agents", "coder-1", "term-hist-4", str(tmp_path))
+            client.create_pane("pre", "museloop-agents", "coder-1", "term-hist-4", str(tmp_path))
 
-            assert self._pane_limits(socket_name, "pre:cao-agents") == [TMUX_HISTORY_LIMIT], (
-                "the host window a pane-mode terminal opens must get CAO's "
+            assert self._pane_limits(socket_name, "pre:museloop-agents") == [TMUX_HISTORY_LIMIT], (
+                "the host window a pane-mode terminal opens must get MUSELOOP's "
                 "scrollback floor; it inherited the stale global instead"
             )
         finally:
@@ -1884,13 +1884,13 @@ class TestRealTmuxHistoryLimit:
         """The ladder must be monotonic on real tmux: with the default 2000-line
         limit, ``-S -5000`` and ``-S -`` both return ~2004 lines on a pane that
         printed 3000 (measured, tmux 3.2a) and the earliest ~1000 lines are
-        gone. With CAO's limit in force the deepest rung sees all of them.
+        gone. With MUSELOOP's limit in force the deepest rung sees all of them.
 
-        Holds on every supported tmux (3.2+): the pane is created by CAO after
+        Holds on every supported tmux (3.2+): the pane is created by MUSELOOP after
         the raise, so its limit does not depend on the 3.7 change.
         """
         self._require_tmux()
-        socket_name = f"cao-test-history-depth-{uuid.uuid4().hex[:12]}"
+        socket_name = f"museloop-test-history-depth-{uuid.uuid4().hex[:12]}"
         self._tmux(socket_name, "kill-server")
         client = self._client(socket_name)
         try:
@@ -1905,7 +1905,7 @@ class TestRealTmuxHistoryLimit:
                 "send-keys",
                 "-t",
                 "depth-probe:win1",
-                'for i in $(seq 1 3000); do echo "cao-line-$i"; done',
+                'for i in $(seq 1 3000); do echo "museloop-line-$i"; done',
                 "Enter",
             )
             assert fill.returncode == 0, f"could not drive the probe pane: {fill.stderr}"
@@ -1915,7 +1915,7 @@ class TestRealTmuxHistoryLimit:
                 out = client.get_history(
                     "depth-probe", "win1", strip_escapes=True, visible_only=True
                 )
-                if "cao-line-3000" in out:
+                if "museloop-line-3000" in out:
                     break
                 time.sleep(0.5)
             else:
@@ -1928,21 +1928,21 @@ class TestRealTmuxHistoryLimit:
                 "the full_history rung must read deeper than a 1000-line tail, "
                 "not get clamped to the same scrollback cap (#728)"
             )
-            # Exact line, not a substring: "cao-line-1" also matches
-            # "cao-line-1000" and would pass against a 2000-line buffer.
+            # Exact line, not a substring: "museloop-line-1" also matches
+            # "museloop-line-1000" and would pass against a 2000-line buffer.
             printed = deep.splitlines()
-            assert "cao-line-1" in printed, (
+            assert "museloop-line-1" in printed, (
                 "the earliest line must still be in scrollback: with tmux's "
                 "2000-line default the first ~1000 lines have already been "
                 "discarded, which is how a long worker reply is lost (#728)"
             )
-            assert "cao-line-3000" in printed
+            assert "museloop-line-3000" in printed
         finally:
             self._tmux(socket_name, "kill-server")
 
 
 class TestKillRefusesForeignSessions:
-    """CAO shares the operator's tmux server; kills stay inside the cao- namespace."""
+    """MUSELOOP shares the operator's tmux server; kills stay inside the museloop- namespace."""
 
     def test_kill_session_refuses_unprefixed_name_before_any_lookup(self, tmux):
         with pytest.raises(ValueError, match="only acts on sessions it created"):
@@ -1951,7 +1951,7 @@ class TestKillRefusesForeignSessions:
         tmux.server.cmd.assert_not_called()
 
     def test_kill_session_cli_fallback_is_never_reached_for_a_foreign_name(self, tmux):
-        with patch("cli_agent_orchestrator.clients.tmux.subprocess") as mock_subprocess:
+        with patch("museloop.clients.tmux.subprocess") as mock_subprocess:
             with pytest.raises(ValueError):
                 tmux.kill_session("dev")
         mock_subprocess.run.assert_not_called()
@@ -1963,5 +1963,5 @@ class TestKillRefusesForeignSessions:
 
     def test_prefixed_name_proceeds_to_the_normal_path(self, tmux):
         tmux.server.sessions.get.return_value = None
-        assert tmux.kill_session("cao-dev") is False  # absent, not refused
+        assert tmux.kill_session("museloop-dev") is False  # absent, not refused
         tmux.server.sessions.get.assert_called_once()

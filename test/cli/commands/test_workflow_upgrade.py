@@ -1,4 +1,4 @@
-"""Tests for ``cao workflow upgrade`` as a thin HTTP client.
+"""Tests for ``museloop workflow upgrade`` as a thin HTTP client.
 
 The verb previews over ``GET /workflows/{name}/upgrade``, prints the diff, asks before
 writing, then confirms over ``POST /workflows/{name}/upgrade`` with the preview's hash.
@@ -18,7 +18,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.workflow import workflow
+from museloop.cli.commands.workflow import workflow
 
 
 @pytest.fixture
@@ -116,7 +116,7 @@ def _posted_names(mock_req):
 # NAME and --all are exclusive, and one of them is required
 # ---------------------------------------------------------------------------
 def test_a_name_together_with_all_is_an_error(runner):
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         result = runner.invoke(workflow, ["upgrade", "old", "--all"])
 
     assert result.exit_code != 0
@@ -126,7 +126,7 @@ def test_a_name_together_with_all_is_an_error(runner):
 
 
 def test_neither_a_name_nor_all_is_an_error(runner):
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         result = runner.invoke(workflow, ["upgrade"])
 
     assert result.exit_code != 0
@@ -141,7 +141,7 @@ def test_neither_a_name_nor_all_is_an_error(runner):
 def test_yes_confirms_the_upgrade_with_the_previews_hash(runner):
     """The hash the POST carries comes from the preview, so a file edited in between is
     refused by the server rather than upgraded unseen."""
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.get.side_effect = _route_get(previews={"old": _preview()})
         mock_req.post.return_value = _resp(200, _written())
         result = runner.invoke(workflow, ["upgrade", "old", "--yes"])
@@ -155,7 +155,7 @@ def test_yes_confirms_the_upgrade_with_the_previews_hash(runner):
 
 
 def test_the_preview_prints_the_versions_the_removed_keys_and_the_diff(runner):
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.get.side_effect = _route_get(
             previews={"old": _preview(removed_keys=["retry", "step 'first': timeout"])}
         )
@@ -169,7 +169,7 @@ def test_the_preview_prints_the_versions_the_removed_keys_and_the_diff(runner):
 
 
 def test_a_file_with_comments_says_they_cannot_be_kept(runner):
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.get.side_effect = _route_get(previews={"old": _preview(has_comments=True)})
         mock_req.post.return_value = _resp(200, _written())
         result = runner.invoke(workflow, ["upgrade", "old", "--yes"])
@@ -179,7 +179,7 @@ def test_a_file_with_comments_says_they_cannot_be_kept(runner):
 
 
 def test_answering_no_at_the_prompt_writes_nothing(runner):
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.get.side_effect = _route_get(previews={"old": _preview()})
         result = runner.invoke(workflow, ["upgrade", "old"], input="n\n")
 
@@ -189,7 +189,7 @@ def test_answering_no_at_the_prompt_writes_nothing(runner):
 
 
 def test_answering_yes_at_the_prompt_writes(runner):
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.get.side_effect = _route_get(previews={"old": _preview()})
         mock_req.post.return_value = _resp(200, _written())
         result = runner.invoke(workflow, ["upgrade", "old"], input="y\n")
@@ -200,7 +200,7 @@ def test_answering_yes_at_the_prompt_writes(runner):
 
 
 def test_an_already_current_workflow_says_so_and_writes_nothing(runner):
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.get.side_effect = _route_get(
             previews={"current": _preview("current", needs_upgrade=False)}
         )
@@ -217,7 +217,7 @@ def test_an_already_current_workflow_says_so_and_writes_nothing(runner):
 def test_all_upgrades_only_the_rows_whose_format_is_a_number_other_than_2(runner):
     """``format_version`` null is a Python workflow, which has no YAML format to upgrade,
     and 2 is already current. Everything else is a target."""
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.get.side_effect = _route_get(
             rows=[
                 _row("old", 1),
@@ -237,7 +237,7 @@ def test_all_upgrades_only_the_rows_whose_format_is_a_number_other_than_2(runner
 
 
 def test_all_with_nothing_to_upgrade_says_so_without_previewing(runner):
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.get.side_effect = _route_get(rows=[_row("current", 2), _row("scripted", None)])
         result = runner.invoke(workflow, ["upgrade", "--all", "--yes"])
 
@@ -248,7 +248,7 @@ def test_all_with_nothing_to_upgrade_says_so_without_previewing(runner):
 
 
 def test_all_json_with_nothing_to_upgrade_emits_an_empty_result(runner):
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.get.side_effect = _route_get(rows=[_row("scripted", None)])
         result = runner.invoke(workflow, ["upgrade", "--all", "--json", "--yes"])
 
@@ -260,7 +260,7 @@ def test_all_json_with_nothing_to_upgrade_emits_an_empty_result(runner):
 # --json
 # ---------------------------------------------------------------------------
 def test_json_reports_one_entry_per_target_with_its_outcome(runner):
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.get.side_effect = _route_get(
             rows=[_row("old", 1), _row("stale", 1)],
             previews={
@@ -296,7 +296,7 @@ def test_json_never_prompts_and_prints_no_diff(runner):
     """``--json --yes`` is the machine surface: it writes without asking, and the only
     thing on stdout is the JSON object a caller parses. That object says what the rewrite
     dropped, since the diff and the comment note are not printed."""
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.get.side_effect = _route_get(
             previews={"old": _preview(removed_keys=["step 'first': when"], has_comments=True)}
         )
@@ -322,7 +322,7 @@ def test_json_never_prompts_and_prints_no_diff(runner):
 def test_json_without_yes_is_refused_before_any_request(runner, target):
     """``--json`` cannot ask, and the rewrite drops comments with no backup, so it writes
     only when ``--yes`` says so. The refusal is the authoring verbs' JSON envelope."""
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         result = runner.invoke(workflow, ["upgrade", *target, "--json"])
 
     assert result.exit_code == 1
@@ -338,7 +338,7 @@ def test_json_without_yes_is_refused_before_any_request(runner, target):
 def test_json_errors_use_the_authoring_envelope(runner):
     """``create``, ``update`` and ``validate`` report a refusal under ``--json`` as one JSON
     document; ``upgrade`` does the same, for the preview and for the write."""
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.get.side_effect = _route_get(previews={})
         missing = runner.invoke(workflow, ["upgrade", "missing", "--json", "--yes"])
     assert missing.exit_code == 1
@@ -350,7 +350,7 @@ def test_json_errors_use_the_authoring_envelope(runner):
     }
 
     detail = "workflow 'old' has changed on disk since it was read"
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.get.side_effect = _route_get(previews={"old": _preview()})
         mock_req.post.return_value = _resp(409, {"detail": detail})
         stale = runner.invoke(workflow, ["upgrade", "old", "--json", "--yes"])
@@ -367,7 +367,7 @@ def test_json_errors_carry_the_kind_of_an_upgrade_409(runner):
     """The upgrade routes say which 409 it is. Only ``stale_hash`` is fixed by running
     again, so a same-stem ``.py`` file must not be reported as a stale file."""
     collision = {"message": "old.py and old.yaml both exist", "kind": "tier_collision"}
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.get.side_effect = _route_get(previews={"old": _preview()})
         mock_req.post.return_value = _resp(409, {"detail": collision})
         result = runner.invoke(workflow, ["upgrade", "old", "--json", "--yes"])
@@ -399,7 +399,7 @@ def _all_with_one_failure(mock_req):
 
 
 def test_all_carries_on_past_a_failed_target_and_exits_1(runner):
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         _all_with_one_failure(mock_req)
         result = runner.invoke(workflow, ["upgrade", "--all", "--yes"])
 
@@ -411,7 +411,7 @@ def test_all_carries_on_past_a_failed_target_and_exits_1(runner):
 
 
 def test_all_json_reports_every_result_after_a_failed_target(runner):
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         _all_with_one_failure(mock_req)
         result = runner.invoke(workflow, ["upgrade", "--all", "--json", "--yes"])
 
@@ -446,7 +446,7 @@ def test_a_409_from_the_write_surfaces_the_servers_detail(runner):
     """The stale-hash refusal: the detail is what tells the operator to re-run the
     preview, so it has to reach them rather than a bare status number."""
     detail = "workflow 'old' changed since it was read; re-read it and retry"
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.get.side_effect = _route_get(previews={"old": _preview()})
         mock_req.post.return_value = _resp(409, {"detail": detail})
         result = runner.invoke(workflow, ["upgrade", "old", "--yes"])
@@ -458,7 +458,7 @@ def test_a_409_from_the_write_surfaces_the_servers_detail(runner):
 
 def test_a_400_from_the_write_surfaces_the_servers_detail(runner):
     detail = "workflow 'old' already uses YAML format 2; there is nothing to upgrade"
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.get.side_effect = _route_get(previews={"old": _preview()})
         mock_req.post.return_value = _resp(400, {"detail": detail})
         result = runner.invoke(workflow, ["upgrade", "old", "--yes"])
@@ -468,7 +468,7 @@ def test_a_400_from_the_write_surfaces_the_servers_detail(runner):
 
 
 def test_a_write_status_with_no_detail_falls_back_to_the_status_number(runner):
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.get.side_effect = _route_get(previews={"old": _preview()})
         mock_req.post.return_value = _resp(503, {})
         result = runner.invoke(workflow, ["upgrade", "old", "--yes"])
@@ -478,7 +478,7 @@ def test_a_write_status_with_no_detail_falls_back_to_the_status_number(runner):
 
 
 def test_an_unknown_name_is_a_404_the_preview_reports_by_name(runner):
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.get.side_effect = _route_get(previews={})
         result = runner.invoke(workflow, ["upgrade", "never", "--yes"])
 
@@ -490,7 +490,7 @@ def test_an_unknown_name_is_a_404_the_preview_reports_by_name(runner):
 def test_a_400_from_the_preview_surfaces_the_servers_detail(runner):
     """A Python workflow has no YAML format: the preview is where that is refused."""
     detail = "workflow 'scripted' is a Python workflow, which has no YAML format"
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.get.return_value = _resp(400, {"detail": detail})
         result = runner.invoke(workflow, ["upgrade", "scripted", "--yes"])
 
@@ -500,7 +500,7 @@ def test_a_400_from_the_preview_surfaces_the_servers_detail(runner):
 
 
 # ---------------------------------------------------------------------------
-# cao workflow validate on a file that needs an upgrade
+# museloop workflow validate on a file that needs an upgrade
 # ---------------------------------------------------------------------------
 _UPGRADE_REQUIRED = {
     "status": "upgrade_required",
@@ -513,19 +513,19 @@ _UPGRADE_REQUIRED = {
 
 def test_validate_exits_1_for_a_file_that_needs_an_upgrade(runner):
     """A run from this file is refused with 409, so a CI gate on validate must fail too."""
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.post.return_value = _resp(200, _UPGRADE_REQUIRED)
         result = runner.invoke(workflow, ["validate", "old.yaml"])
 
     assert result.exit_code == 1
     assert "needs upgrade: this file uses YAML format 1." in result.output
-    assert "cao workflow upgrade <name>" in result.output
+    assert "museloop workflow upgrade <name>" in result.output
     assert "the upgrade removes: step 'notify': when" in result.output
     assert "invalid" not in result.output
 
 
 def test_validate_json_exits_1_for_a_file_that_needs_an_upgrade(runner):
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.post.return_value = _resp(200, _UPGRADE_REQUIRED)
         result = runner.invoke(workflow, ["validate", "old.yaml", "--json"])
 
@@ -535,7 +535,7 @@ def test_validate_json_exits_1_for_a_file_that_needs_an_upgrade(runner):
 
 @pytest.mark.parametrize("status", ["pass", "pass_reserved"])
 def test_validate_still_exits_0_for_a_valid_file(runner, status):
-    with patch("cli_agent_orchestrator.cli.commands.workflow.api_http") as mock_req:
+    with patch("museloop.cli.commands.workflow.api_http") as mock_req:
         mock_req.post.return_value = _resp(200, {"status": status, "reserved_notes": []})
         result = runner.invoke(workflow, ["validate", "new.yaml"])
 

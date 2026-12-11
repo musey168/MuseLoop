@@ -1,8 +1,8 @@
 {
   "name": "workflow_scout",
-  "description": "Read-only locator for existing CAO workflow specs",
+  "description": "Read-only locator for existing MUSELOOP workflow specs",
   "tools": [
-    "@cao-mcp-server",
+    "@museloop-mcp-server",
     "execute_bash",
     "fs_read",
     "goal",
@@ -18,7 +18,7 @@
     "@builtin",
     "fs_read",
     "execute_bash",
-    "@cao-mcp-server"
+    "@museloop-mcp-server"
   ],
   "includeMcpJson": false,
   "resources": [
@@ -27,9 +27,9 @@
     "skill://<ROOT>/skills/*/SKILL.md"
   ],
   "mcpServers": {
-    "cao-mcp-server": {
+    "museloop-mcp-server": {
       "type": "stdio",
-      "command": "/fixture/bin/cao-mcp-server",
+      "command": "/fixture/bin/museloop-mcp-server",
       "args": [],
       "timeout": 1200000
     }

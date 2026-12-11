@@ -4,18 +4,18 @@ import threading
 
 import pytest
 
-from cli_agent_orchestrator.decisions import settings
-from cli_agent_orchestrator.services import settings_service
+from museloop.decisions import settings
+from museloop.services import settings_service
 
 
 @pytest.fixture
 def egress(monkeypatch, tmp_path):
-    from cli_agent_orchestrator.decisions import egress
+    from museloop.decisions import egress
 
     monkeypatch.setattr(egress, "HALT_FILE", tmp_path / "decisions.halt")
     monkeypatch.setattr(egress, "EGRESS_LOCK_FILE", tmp_path / "decisions-egress.lock")
     monkeypatch.setattr(egress, "_settings_loader", settings.load_settings)
-    monkeypatch.setattr(settings_service, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr(settings_service, "MUSELOOP_HOME_DIR", tmp_path)
     for key in settings.STATE_ENV.values():
         monkeypatch.delenv(key, raising=False)
     return egress
@@ -24,12 +24,12 @@ def egress(monkeypatch, tmp_path):
 def test_halt_beats_flags_and_environment(egress, monkeypatch):
     settings.set_point("model.route", "shadow", "external")
     egress.HALT_FILE.touch()
-    monkeypatch.setenv("CAO_DECISION_MODEL_ROUTE", "on")
-    # `cao-server --decision` writes the same variables into the server's startup snapshot.
+    monkeypatch.setenv("MUSELOOP_DECISION_MODEL_ROUTE", "on")
+    # `museloop-server --decision` writes the same variables into the server's startup snapshot.
     for snapshot in (
         settings.load_settings(),
         settings.load_settings(
-            environment={"CAO_DECISION_MODEL_ROUTE": "on", "CAO_DECISION_EFFORT_ROUTE": "on"}
+            environment={"MUSELOOP_DECISION_MODEL_ROUTE": "on", "MUSELOOP_DECISION_EFFORT_ROUTE": "on"}
         ),
     ):
         assert all(point.state.value == "off" for point in snapshot.points.values())
@@ -103,10 +103,10 @@ async def test_permit_refused_during_exclusive_drain(egress):
 @pytest.mark.asyncio
 async def test_permit_uses_startup_snapshot_and_fresh_file(egress, monkeypatch):
     settings.set_point("model.route", "off", "external")
-    startup = {"CAO_DECISION_MODEL_ROUTE": "shadow"}
+    startup = {"MUSELOOP_DECISION_MODEL_ROUTE": "shadow"}
     loader = lambda: settings.load_settings(environment=startup)
     egress.set_settings_loader(loader)
-    monkeypatch.setenv("CAO_DECISION_MODEL_ROUTE", "off")
+    monkeypatch.setenv("MUSELOOP_DECISION_MODEL_ROUTE", "off")
     async with egress.egress_permit("model.route", "external") as allowed:
         assert allowed
         assert loader().points["model.route"].state.value == "shadow"
@@ -191,13 +191,13 @@ def test_drain_waits_for_real_shared_lock(egress):
 
 
 def test_new_home_files_are_redirected(monkeypatch, tmp_path):
-    from cli_agent_orchestrator.decisions import egress
+    from museloop.decisions import egress
 
     assert egress.HALT_FILE == tmp_path / "decisions.halt"
     assert egress.EGRESS_LOCK_FILE == tmp_path / "decisions-egress.lock"
-    from cli_agent_orchestrator.constants import CAO_HOME_DIR
+    from museloop.constants import MUSELOOP_HOME_DIR
 
-    originals = {CAO_HOME_DIR / "decisions.halt", CAO_HOME_DIR / "decisions-egress.lock"}
+    originals = {MUSELOOP_HOME_DIR / "decisions.halt", MUSELOOP_HOME_DIR / "decisions-egress.lock"}
     assert egress.HALT_FILE not in originals
     assert egress.EGRESS_LOCK_FILE not in originals
     # Fail before an open can create either unredirected file; no real-home I/O.
@@ -221,11 +221,11 @@ async def test_server_and_permit_share_startup_loader(egress, monkeypatch):
     from test.api.test_lifespan_inbox import _patched_lifespan
     from unittest.mock import AsyncMock, MagicMock
 
-    from cli_agent_orchestrator.api import main
-    from cli_agent_orchestrator.decisions.store import DecisionStore
+    from museloop.api import main
+    from museloop.decisions.store import DecisionStore
 
     settings.set_point("model.route", "off", "external")
-    monkeypatch.setenv("CAO_DECISION_MODEL_ROUTE", "shadow")
+    monkeypatch.setenv("MUSELOOP_DECISION_MODEL_ROUTE", "shadow")
     monkeypatch.setattr(DecisionStore, "sweep", lambda self: None)
     monkeypatch.setattr(
         main.terminal_service,
@@ -236,7 +236,7 @@ async def test_server_and_permit_share_startup_loader(egress, monkeypatch):
     monkeypatch.setattr(main, "_reconcile_memory_at_startup", lambda: None)
     with _patched_lifespan(MagicMock(), []):
         async with main.lifespan(main.app):
-            monkeypatch.setenv("CAO_DECISION_MODEL_ROUTE", "off")
+            monkeypatch.setenv("MUSELOOP_DECISION_MODEL_ROUTE", "off")
             assert (
                 main.app.state.decision_engine.settings_loader().points["model.route"].state.value
                 == "shadow"

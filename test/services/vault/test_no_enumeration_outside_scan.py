@@ -3,7 +3,7 @@
 import ast
 from pathlib import Path
 
-SOURCE_ROOT = Path(__file__).parents[3] / "src" / "cli_agent_orchestrator"
+SOURCE_ROOT = Path(__file__).parents[3] / "src" / "museloop"
 
 
 def _is_memory_metadata_file_path(node: ast.AST) -> bool:
@@ -78,7 +78,7 @@ def test_reviewed_vault_files_own_every_nonempty_read_sink_set():
     under its lock for conflict checks and frontmatter preservation, and
     ``migrate.py`` reads native memories under ``MEMORY_BASE_DIR`` only, never
     a vault note. The sole reviewed exception is
-    ``vault_lock._open_registered_fd`` opening its CAO-owned hashed lock path
+    ``vault_lock._open_registered_fd`` opening its MUSELOOP-owned hashed lock path
     with caller-supplied write/create flags; it does not read vault-note bytes.
     """
     vault_root = SOURCE_ROOT / "services" / "vault"
@@ -394,7 +394,7 @@ def _is_reviewed_lock_file_open(
     node: ast.Call,
     parents: dict[ast.AST, ast.AST],
 ) -> bool:
-    """Recognise only the reviewed CAO lock-file os.open wrapper."""
+    """Recognise only the reviewed MUSELOOP lock-file os.open wrapper."""
     if not (
         isinstance(node.func, ast.Attribute)
         and isinstance(node.func.value, ast.Name)

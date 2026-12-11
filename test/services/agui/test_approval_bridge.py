@@ -13,13 +13,13 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.services.agui.approval_bridge import ApprovalBridge
-from cli_agent_orchestrator.services.agui.base import RecordingUiEmitter
-from cli_agent_orchestrator.services.agui.handoff_approval import (
+from museloop.models.terminal import TerminalStatus
+from museloop.services.agui.approval_bridge import ApprovalBridge
+from museloop.services.agui.base import RecordingUiEmitter
+from museloop.services.agui.handoff_approval import (
     AgentHandoffWithApproval,
 )
-from cli_agent_orchestrator.services.event_bus import EventBus
+from museloop.services.event_bus import EventBus
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -74,9 +74,9 @@ class TestBridgeOnWaiting:
         test_bus.set_loop(loop)
 
         with (
-            patch("cli_agent_orchestrator.services.agui.approval_bridge.bus", test_bus),
+            patch("museloop.services.agui.approval_bridge.bus", test_bus),
             patch(
-                "cli_agent_orchestrator.services.agui_enablement.agui_surface_enabled",
+                "museloop.services.agui_enablement.agui_surface_enabled",
                 return_value=True,
             ),
         ):
@@ -114,9 +114,9 @@ class TestBridgeOnWaiting:
         test_bus.set_loop(loop)
 
         with (
-            patch("cli_agent_orchestrator.services.agui.approval_bridge.bus", test_bus),
+            patch("museloop.services.agui.approval_bridge.bus", test_bus),
             patch(
-                "cli_agent_orchestrator.services.agui_enablement.agui_surface_enabled",
+                "museloop.services.agui_enablement.agui_surface_enabled",
                 return_value=True,
             ),
         ):
@@ -165,9 +165,9 @@ class TestBridgeOnLeaveWaiting:
         test_bus.set_loop(loop)
 
         with (
-            patch("cli_agent_orchestrator.services.agui.approval_bridge.bus", test_bus),
+            patch("museloop.services.agui.approval_bridge.bus", test_bus),
             patch(
-                "cli_agent_orchestrator.services.agui_enablement.agui_surface_enabled",
+                "museloop.services.agui_enablement.agui_surface_enabled",
                 return_value=True,
             ),
         ):
@@ -212,7 +212,7 @@ class TestBridgeDisabled:
         bridge = _make_bridge(construct)
 
         with patch(
-            "cli_agent_orchestrator.services.agui_enablement.agui_surface_enabled",
+            "museloop.services.agui_enablement.agui_surface_enabled",
             return_value=False,
         ):
             # run() should return quickly without blocking

@@ -25,11 +25,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.constants import WORKFLOW_FORMAT_VERSION
-from cli_agent_orchestrator.models.workflow import WorkflowSpec, validate_spec_text
-from cli_agent_orchestrator.plugins import PluginRegistry
-from cli_agent_orchestrator.services import workflow_journal
+from museloop.api.main import app
+from museloop.constants import WORKFLOW_FORMAT_VERSION
+from museloop.models.workflow import WorkflowSpec, validate_spec_text
+from museloop.plugins import PluginRegistry
+from museloop.services import workflow_journal
 
 PYTHON_GOOD = 'def main():\n    """A spec that lints clean."""\n    return {"ok": True}\n'
 
@@ -97,10 +97,10 @@ def spec_dir(monkeypatch: pytest.MonkeyPatch):
     shared working-directory validator, which refuses the blocked system paths that a
     macOS ``tmp_path`` resolves under.
     """
-    base = Path.home() / ".cao-test-wf-upgrade-api" / uuid.uuid4().hex
+    base = Path.home() / ".museloop-test-wf-upgrade-api" / uuid.uuid4().hex
     base.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.WORKFLOW_SPEC_DIR",
+        "museloop.services.workflow_spec_service.WORKFLOW_SPEC_DIR",
         base,
         raising=True,
     )
@@ -447,8 +447,8 @@ def test_a_run_of_a_stored_format_1_file_is_409_naming_the_upgrade(client, spec_
     assert resp.status_code == 409, resp.text
     detail = resp.json()["detail"]
     assert "uses YAML format 1" in detail
-    assert f"this CAO runs format {WORKFLOW_FORMAT_VERSION}" in detail
-    assert "cao workflow upgrade old" in detail
+    assert f"this MUSELOOP runs format {WORKFLOW_FORMAT_VERSION}" in detail
+    assert "museloop workflow upgrade old" in detail
     assert "Upgrade button" in detail
     assert path.read_text() == source, "a refused run never rewrites the spec"
 
@@ -488,7 +488,7 @@ def test_the_blocking_route_reaches_the_engine_once_the_file_is_upgraded(
     so the drive stops at the one line that matters, and the captured spec is the proof
     the format gate let the run through.
     """
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     _write(spec_dir, "old.yaml", _format_1_yaml("old"))
     _upgrade_in_place(client, "old")
@@ -514,8 +514,8 @@ def test_the_submit_route_accepts_the_upgraded_file_and_journals_the_run(
 ):
     """The other half of the gate: the async spine acks the upgraded file with a 202 and
     a durable row, where the format-1 file was refused with nothing journaled."""
-    from cli_agent_orchestrator.models.workflow import RunState
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.models.workflow import RunState
+    from museloop.services import workflow_service
 
     _write(spec_dir, "old.yaml", _format_1_yaml("old"))
     _upgrade_in_place(client, "old")

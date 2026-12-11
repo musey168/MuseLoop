@@ -1,6 +1,6 @@
 """The local API bearer is paired only with URLs built on ``API_BASE_URL`` (#822).
 
-``CAO_AUTH_LOCAL_TOKEN`` authenticates the client->API hop on THIS node. There
+``MUSELOOP_AUTH_LOCAL_TOKEN`` authenticates the client->API hop on THIS node. There
 are several ``_auth_headers()`` helpers (one per module, so each module's tests
 patch its own ``get_local_bearer``) and one shared decision, ``_is_local_api``,
 behind the ``_auth_headers_for(base_url)`` companions. That is a convention,
@@ -20,7 +20,7 @@ that do not come from a bearer helper.
 import ast
 from pathlib import Path
 
-SRC = Path(__file__).resolve().parents[1] / "src" / "cli_agent_orchestrator"
+SRC = Path(__file__).resolve().parents[1] / "src" / "museloop"
 VERBS = {"get", "post", "put", "patch", "delete", "head", "request"}
 UNSCOPED = {"_auth_headers"}
 SCOPED = {"_auth_headers_for", "_inbox_headers"}

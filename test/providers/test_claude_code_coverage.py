@@ -13,8 +13,8 @@ import pytest
 @pytest.fixture
 def provider():
     """Create a ClaudeCodeProvider with mocked dependencies."""
-    with patch("cli_agent_orchestrator.backends.registry._backend"):
-        from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
+    with patch("museloop.backends.registry._backend"):
+        from museloop.providers.claude_code import ClaudeCodeProvider
 
         p = ClaudeCodeProvider("tid1", "ses", "win", "test-agent")
         yield p
@@ -23,7 +23,7 @@ def provider():
 class TestBuildCommandMcpServerModelDump:
     """Test the model_dump branch in _build_claude_command (line 93)."""
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_mcp_server_with_model_dump(self, mock_load, provider):
         """When mcpServers contains a Pydantic model (not dict), model_dump is called."""
         mock_mcp = MagicMock()
@@ -51,8 +51,8 @@ class TestHandleStartupPromptsBranches:
     """Test _handle_startup_prompts branches."""
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.claude_code.asyncio.sleep")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.asyncio.sleep")
+    @patch("museloop.backends.registry._backend")
     async def test_bypass_permissions_prompt(self, mock_backend, mock_sleep, provider):
         """Detects bypass permissions prompt and sends Down arrow + Enter via backend."""
         mock_backend.get_history.return_value = (
@@ -67,8 +67,8 @@ class TestHandleStartupPromptsBranches:
         ]
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.claude_code.asyncio.sleep")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.asyncio.sleep")
+    @patch("museloop.backends.registry._backend")
     async def test_echoed_prompt_does_not_short_circuit_trust(
         self, mock_backend, mock_sleep, provider
     ):
@@ -86,7 +86,7 @@ class TestHandleStartupPromptsBranches:
         echoed_launch_cmd = (
             "user@host:/tmp/proj$ claude --dangerously-skip-permissions "
             "--append-system-prompt '## Memory\n"
-            "> `memory_store` and `memory_recall` are CAO's memory tools'"
+            "> `memory_store` and `memory_recall` are MUSELOOP's memory tools'"
         )
         trust_frame = (
             "Quick safety check: Is this a project you created or one you trust?\n"
@@ -112,8 +112,8 @@ class TestHandleStartupPromptsBranches:
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.claude_code.asyncio.sleep")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.asyncio.sleep")
+    @patch("museloop.backends.registry._backend")
     async def test_welcome_banner_detected_early_return(self, mock_backend, mock_sleep, provider):
         """When welcome banner is visible, returns immediately."""
         mock_backend.get_history.return_value = "Welcome to Claude Code v2.5.0"
@@ -121,8 +121,8 @@ class TestHandleStartupPromptsBranches:
         await provider._handle_startup_prompts(idle_gap=1.0)
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.claude_code.asyncio.sleep")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.asyncio.sleep")
+    @patch("museloop.backends.registry._backend")
     async def test_trust_prompt_detected(self, mock_backend, mock_sleep, provider):
         """Trust prompt sends Enter to accept via backend send_special_key."""
         mock_backend.get_history.return_value = (
@@ -139,9 +139,9 @@ class TestHandleStartupPromptsBranches:
 class TestDatabaseListAllTerminals:
     """Test list_all_terminals database function (lines 149-151)."""
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_list_all_terminals(self, mock_session_class):
-        from cli_agent_orchestrator.clients.database import list_all_terminals
+        from museloop.clients.database import list_all_terminals
 
         mock_terminal = MagicMock()
         mock_terminal.id = "tid1"

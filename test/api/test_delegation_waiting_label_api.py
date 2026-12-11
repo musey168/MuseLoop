@@ -1,4 +1,4 @@
-"""``assign`` publishes its caller's wait: the edge it opens refreshes ``cao.waiting``.
+"""``assign`` publishes its caller's wait: the edge it opens refreshes ``museloop.waiting``.
 
 Design D38. The refresh itself is tested in ``test/services/test_delegation_waiting_labels.py``;
 here only the wiring in ``POST /sessions/{s}/terminals`` is checked, with the same fixtures as
@@ -9,22 +9,22 @@ import threading
 import time
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from cli_agent_orchestrator.backends import registry
-from cli_agent_orchestrator.models.terminal import Terminal
-from cli_agent_orchestrator.services import delegation_callback_service
+from museloop.backends import registry
+from museloop.models.terminal import Terminal
+from museloop.services import delegation_callback_service
 
-MAIN = "cli_agent_orchestrator.api.main"
+MAIN = "museloop.api.main"
 CALLER = "a1b2c3d4"
 WORKER = "aa11bb22"
 
 
 def _terminal() -> Terminal:
-    return Terminal(id=WORKER, name="developer", provider="claude_code", session_name="cao-s")
+    return Terminal(id=WORKER, name="developer", provider="claude_code", session_name="museloop-s")
 
 
 def _post(client, **extra):
     return client.post(
-        "/sessions/cao-s/terminals",
+        "/sessions/museloop-s/terminals",
         params={
             "agent_profile": "developer",
             "provider": "claude_code",
@@ -88,7 +88,7 @@ def test_assign_does_not_wait_for_a_hung_label_write(client):
             patch(f"{MAIN}.create_delegation_edge"),
             patch(f"{MAIN}.find_any_edge", return_value=None),
             patch(
-                "cli_agent_orchestrator.services.delegation_callback_service.list_open_edges_out_of",
+                "museloop.services.delegation_callback_service.list_open_edges_out_of",
                 return_value=[],
             ),
         ):

@@ -1,8 +1,8 @@
 """The builtin memory plugins must not touch the database at IMPORT time.
 
-All three are discovered through ``cao.plugins`` entry points, and that discovery
+All three are discovered through ``museloop.plugins`` entry points, and that discovery
 runs when the MCP server imports — inside every agent process. A module-level
-``from cli_agent_orchestrator.clients.database import ...`` therefore executed
+``from museloop.clients.database import ...`` therefore executed
 that module's import-time ``_ensure_db_dir()`` -> ``DB_DIR.mkdir()`` in agents,
 which fails outright wherever the data directory is unreadable (the sandboxed
 ``~/.aws`` case this change exists for). The import is now function-local.
@@ -23,9 +23,9 @@ import textwrap
 import pytest
 
 _PLUGIN_MODULES = [
-    "cli_agent_orchestrator.plugins.builtin.claude_code_memory",
-    "cli_agent_orchestrator.plugins.builtin.codex_memory",
-    "cli_agent_orchestrator.plugins.builtin.kiro_cli_memory",
+    "museloop.plugins.builtin.claude_code_memory",
+    "museloop.plugins.builtin.codex_memory",
+    "museloop.plugins.builtin.kiro_cli_memory",
 ]
 
 
@@ -34,7 +34,7 @@ def test_importing_a_memory_plugin_does_not_import_clients_database(module, tmp_
     probe = textwrap.dedent(f"""
         import importlib, sys
         importlib.import_module({module!r})
-        leaked = "cli_agent_orchestrator.clients.database" in sys.modules
+        leaked = "museloop.clients.database" in sys.modules
         print("LEAKED" if leaked else "CLEAN")
         """)
     result = subprocess.run(
@@ -42,11 +42,11 @@ def test_importing_a_memory_plugin_does_not_import_clients_database(module, tmp_
         capture_output=True,
         text=True,
         timeout=120,
-        # A writable CAO_HOME_DIR so a REGRESSION shows up as the assertion below
+        # A writable MUSELOOP_HOME_DIR so a REGRESSION shows up as the assertion below
         # rather than as an unrelated mkdir crash on the real data dir.
         env={
             "PATH": "/usr/bin:/bin",
-            "CAO_HOME_DIR": str(tmp_path),
+            "MUSELOOP_HOME_DIR": str(tmp_path),
             "PYTHONPATH": ":".join(sys.path),
         },
     )
@@ -81,7 +81,7 @@ def test_the_lazy_wrapper_delegates_to_clients_database(module, monkeypatch):
 
     # Patch the SOURCE, so the wrapper's own import + call still run.
     monkeypatch.setattr(
-        "cli_agent_orchestrator.clients.database.get_terminal_metadata",
+        "museloop.clients.database.get_terminal_metadata",
         fake_get_terminal_metadata,
     )
 

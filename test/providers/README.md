@@ -54,7 +54,7 @@ Integration tests exercise a real Kiro CLI binary against tmux:
 
 **Requirements:**
 - Kiro CLI must be installed (`kiro` command available)
-- Kiro CLI must be authenticated (AWS credentials configured)
+- Kiro CLI must be authenticated (museloop credentials configured)
 - tmux 3.3+ must be installed
 
 ## Running Tests
@@ -66,7 +66,7 @@ uv run pytest test/providers/test_kiro_cli_unit.py -v
 
 ### Run Unit Tests with Coverage
 ```bash
-uv run pytest test/providers/test_kiro_cli_unit.py --cov=src/cli_agent_orchestrator/providers/kiro_cli.py --cov-report=term-missing -v
+uv run pytest test/providers/test_kiro_cli_unit.py --cov=src/museloop/providers/kiro_cli.py --cov-report=term-missing -v
 ```
 
 ### Run Integration Tests (Requires Kiro CLI)
@@ -145,7 +145,7 @@ Each includes unit tests (Python 3.11/3.12) and blocking black/isort checks; myp
 ### Unit Test Template
 
 ```python
-@patch("cli_agent_orchestrator.providers.kiro_cli.tmux_client")
+@patch("museloop.providers.kiro_cli.tmux_client")
 def test_new_feature(self, mock_tmux):
     """Test description."""
     # Setup mock
@@ -191,13 +191,13 @@ uv sync
 
 ### Integration Tests Skip
 - Ensure Kiro CLI is installed: `which kiro`
-- Ensure Kiro CLI is authenticated (AWS credentials configured)
+- Ensure Kiro CLI is authenticated (museloop credentials configured)
 - Check that tmux is installed: `which tmux`
 
 ### Coverage Not 100%
 Run with missing lines report:
 ```bash
-uv run pytest test/providers/test_kiro_cli_unit.py --cov=src/cli_agent_orchestrator/providers/kiro_cli.py --cov-report=term-missing
+uv run pytest test/providers/test_kiro_cli_unit.py --cov=src/museloop/providers/kiro_cli.py --cov-report=term-missing
 ```
 
 ## Maintenance
@@ -313,7 +313,7 @@ uv run pytest test/providers/test_kiro_cli_unit.py::TestKiroCliProviderHandoffSc
 uv run pytest test/providers/test_claude_code_unit.py -v
 
 # Run with coverage
-uv run pytest test/providers/test_claude_code_unit.py --cov=src/cli_agent_orchestrator/providers/claude_code.py --cov-report=term-missing -v
+uv run pytest test/providers/test_claude_code_unit.py --cov=src/museloop/providers/claude_code.py --cov-report=term-missing -v
 
 # Run specific test class
 uv run pytest test/providers/test_claude_code_unit.py::TestClaudeCodeProviderInitialization -v
@@ -388,7 +388,7 @@ uv run pytest test/providers/test_claude_code_unit.py::TestClaudeCodeProviderIni
 uv run pytest test/providers/test_codex_provider_unit.py -v
 
 # Run with coverage
-uv run pytest test/providers/test_codex_provider_unit.py --cov=src/cli_agent_orchestrator/providers/codex.py --cov-report=term-missing -v
+uv run pytest test/providers/test_codex_provider_unit.py --cov=src/museloop/providers/codex.py --cov-report=term-missing -v
 
 # Run specific test class
 uv run pytest test/providers/test_codex_provider_unit.py::TestCodexBuildCommand -v
@@ -403,7 +403,7 @@ uv run pytest test/providers/test_codex_provider_unit.py::TestCodexBuildCommand 
 uv run pytest test/providers/test_kiro_cli_unit.py -v
 
 # Run with coverage
-uv run pytest test/providers/test_kiro_cli_unit.py --cov=src/cli_agent_orchestrator/providers/kiro_cli.py --cov-report=term-missing -v
+uv run pytest test/providers/test_kiro_cli_unit.py --cov=src/museloop/providers/kiro_cli.py --cov-report=term-missing -v
 
 # Run specific test class
 uv run pytest test/providers/test_kiro_cli_unit.py::TestKiroCliProviderStatusDetection -v

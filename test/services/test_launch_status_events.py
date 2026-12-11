@@ -16,10 +16,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.services import herdr_inbox_service, status_monitor
-from cli_agent_orchestrator.services.herdr_inbox_service import HerdrInboxService
-from cli_agent_orchestrator.services.status_monitor import StatusMonitor
+from museloop.models.terminal import TerminalStatus
+from museloop.services import herdr_inbox_service, status_monitor
+from museloop.services.herdr_inbox_service import HerdrInboxService
+from museloop.services.status_monitor import StatusMonitor
 
 pytestmark = pytest.mark.usefixtures("isolated_memory_db")
 
@@ -33,7 +33,7 @@ def _backend(event_inbox):
 
 
 def _rows(terminal_id):
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     with database.SessionLocal() as db:
         return (
@@ -90,7 +90,7 @@ def _service(callback=None):
 
 
 class TestTmuxBusyTimeRecording:
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.backends.registry.get_backend")
     def test_status_change_persists_a_transition(self, mock_get_backend):
         mock_get_backend.return_value = _backend(event_inbox=False)
         sm = StatusMonitor()
@@ -99,7 +99,7 @@ class TestTmuxBusyTimeRecording:
 
         assert [r.status for r in _rows("t1")] == ["processing"]
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.backends.registry.get_backend")
     def test_unchanged_status_records_nothing_new(self, mock_get_backend):
         """Mutation guard: recording must be gated on `changed`, not fire on
         every detection call regardless of whether the latch actually moved."""
@@ -110,8 +110,8 @@ class TestTmuxBusyTimeRecording:
 
         assert len(_rows("t2")) == 1
 
-    @patch("cli_agent_orchestrator.services.status_monitor.bus")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.bus")
+    @patch("museloop.backends.registry.get_backend")
     def test_recording_failure_never_changes_the_detection_result(self, mock_get_backend, mock_bus):
         """AC: a failure writing the record must never fail or alter a launch
         (here: the status-change detection result the caller observes)."""
@@ -119,7 +119,7 @@ class TestTmuxBusyTimeRecording:
         sm = StatusMonitor()
 
         with patch(
-            "cli_agent_orchestrator.clients.database.record_launch_status_event",
+            "museloop.clients.database.record_launch_status_event",
             side_effect=RuntimeError("db is down"),
         ):
             changed = sm._apply_detection("t3", TerminalStatus.PROCESSING)
@@ -127,11 +127,11 @@ class TestTmuxBusyTimeRecording:
         assert changed is True
         mock_bus.publish.assert_called_once()  # the real side effect still ran
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.backends.registry.get_backend")
     def test_status_write_never_runs_on_the_event_loop(self, mock_get_backend, monkeypatch):
         """A transition detected on the loop is written by another thread:
         the commit can wait on the SQLite lock, and the loop must not."""
-        from cli_agent_orchestrator.clients import database
+        from museloop.clients import database
 
         mock_get_backend.return_value = _backend(event_inbox=False)
         real_write = database.record_launch_status_event
@@ -154,13 +154,13 @@ class TestTmuxBusyTimeRecording:
         assert loop_thread not in writer_threads
         assert [r.status for r in _rows("t5")] == ["processing"]
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.backends.registry.get_backend")
     def test_status_event_is_stamped_at_the_transition_not_the_write(
         self, mock_get_backend, monkeypatch
     ):
         """The writer is held busy while the clock moves on 60 s: the row
         still carries the moment the transition was detected."""
-        from cli_agent_orchestrator.clients import database
+        from museloop.clients import database
 
         mock_get_backend.return_value = _backend(event_inbox=False)
         clock = {"now": T0}
@@ -179,12 +179,12 @@ class TestTmuxBusyTimeRecording:
 
         assert [(r.status, r.created_at) for r in _rows("t6")] == [("processing", T0)]
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.backends.registry.get_backend")
     def test_status_events_keep_the_transition_order(self, mock_get_backend, monkeypatch):
         """Transitions from the loop and from a worker thread are written in
         the order they happened, even when the first write is slow; busy
         time reads the rows by id."""
-        from cli_agent_orchestrator.clients import database
+        from museloop.clients import database
 
         mock_get_backend.return_value = _backend(event_inbox=False)
         real_write = database.record_launch_status_event
@@ -213,8 +213,8 @@ class TestTmuxBusyTimeRecording:
         assert [r.status for r in rows] == ["processing", "completed", "processing"]
         assert [r.created_at for r in rows] == sorted(r.created_at for r in rows)
 
-    @patch("cli_agent_orchestrator.services.status_monitor.bus")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.bus")
+    @patch("museloop.backends.registry.get_backend")
     def test_failed_status_write_on_the_loop_is_logged_and_swallowed(
         self, mock_get_backend, mock_bus, caplog
     ):
@@ -225,7 +225,7 @@ class TestTmuxBusyTimeRecording:
 
         with caplog.at_level(logging.DEBUG, logger=status_monitor.__name__):
             with patch(
-                "cli_agent_orchestrator.clients.database.record_launch_status_event",
+                "museloop.clients.database.record_launch_status_event",
                 side_effect=RuntimeError("db is down"),
             ):
                 changed, _ = _on_loop(lambda: sm._apply_detection("t8", TerminalStatus.PROCESSING))
@@ -298,34 +298,34 @@ class TestGetStatusTransitionsAreRecorded:
     def _published(mock_bus):
         return [c.args[1]["status"] for c in mock_bus.publish.call_args_list]
 
-    @patch("cli_agent_orchestrator.services.status_monitor.bus")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.bus")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
     def test_native_swarm_revoke_is_published(self, mock_get_backend, mock_pm, mock_bus):
         mock_get_backend.return_value = _backend(event_inbox=False)
         assert self._swarm_revoke(mock_pm, "t10") == TerminalStatus.PROCESSING
         assert self._published(mock_bus) == ["completed", "processing"]
 
-    @patch("cli_agent_orchestrator.services.status_monitor.bus")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.bus")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
     def test_native_swarm_revoke_is_recorded(self, mock_get_backend, mock_pm, mock_bus):
         mock_get_backend.return_value = _backend(event_inbox=False)
         self._swarm_revoke(mock_pm, "t11")
         assert [r.status for r in _rows("t11")] == ["completed", "processing"]
 
-    @patch("cli_agent_orchestrator.services.status_monitor.bus")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.bus")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
     def test_stale_capture_recovery_is_published(self, mock_get_backend, mock_pm, mock_bus):
         mock_get_backend.return_value = _backend(event_inbox=False)
         status = self._stale_capture_recovery(mock_pm, mock_get_backend, "t12")
         assert status == TerminalStatus.IDLE
         assert self._published(mock_bus) == ["processing", "idle"]
 
-    @patch("cli_agent_orchestrator.services.status_monitor.bus")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.bus")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
     def test_stale_capture_recovery_is_recorded(self, mock_get_backend, mock_pm, mock_bus):
         mock_get_backend.return_value = _backend(event_inbox=False)
         self._stale_capture_recovery(mock_pm, mock_get_backend, "t13")
@@ -333,7 +333,7 @@ class TestGetStatusTransitionsAreRecorded:
 
     @staticmethod
     def _stopped_clock(monkeypatch):
-        from cli_agent_orchestrator.clients import database
+        from museloop.clients import database
 
         clock = {"now": T0 - timedelta(seconds=30)}
         monkeypatch.setattr(status_monitor, "_utcnow", lambda: clock["now"])
@@ -358,9 +358,9 @@ class TestGetStatusTransitionsAreRecorded:
 
         return final_read
 
-    @patch("cli_agent_orchestrator.services.status_monitor.bus")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.bus")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
     def test_native_swarm_revoke_is_stamped_at_the_transition(
         self, mock_get_backend, mock_pm, mock_bus, monkeypatch
     ):
@@ -374,9 +374,9 @@ class TestGetStatusTransitionsAreRecorded:
             ("processing", T0),
         ]
 
-    @patch("cli_agent_orchestrator.services.status_monitor.bus")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.bus")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
     def test_stale_capture_recovery_is_stamped_at_the_transition(
         self, mock_get_backend, mock_pm, mock_bus, monkeypatch
     ):
@@ -391,15 +391,15 @@ class TestGetStatusTransitionsAreRecorded:
             ("idle", T0),
         ]
 
-    @patch("cli_agent_orchestrator.services.status_monitor.bus")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.bus")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
     def test_revoke_row_keeps_the_transition_order_with_apply_detection(
         self, mock_get_backend, mock_pm, mock_bus, monkeypatch
     ):
         """The revoke's row lands between the ``_apply_detection`` rows on
         either side of it, even when the first write is slow."""
-        from cli_agent_orchestrator.clients import database
+        from museloop.clients import database
 
         mock_get_backend.return_value = _backend(event_inbox=False)
         real_write = database.record_launch_status_event
@@ -429,7 +429,7 @@ class TestGetStatusTransitionsAreRecorded:
 
     @staticmethod
     def _slow_writes(monkeypatch):
-        from cli_agent_orchestrator.clients import database
+        from museloop.clients import database
 
         real_write = database.record_launch_status_event
 
@@ -439,9 +439,9 @@ class TestGetStatusTransitionsAreRecorded:
 
         monkeypatch.setattr(database, "record_launch_status_event", slow_write)
 
-    @patch("cli_agent_orchestrator.services.status_monitor.bus")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.bus")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
     def test_native_swarm_revoke_waits_for_its_row_off_the_loop(
         self, mock_get_backend, mock_pm, mock_bus, monkeypatch
     ):
@@ -451,9 +451,9 @@ class TestGetStatusTransitionsAreRecorded:
         self._swarm_revoke(mock_pm, "t17", drain=False)
         assert [r.status for r in _rows("t17")] == ["completed", "processing"]
 
-    @patch("cli_agent_orchestrator.services.status_monitor.bus")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.bus")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
     def test_stale_capture_recovery_waits_for_its_row_off_the_loop(
         self, mock_get_backend, mock_pm, mock_bus, monkeypatch
     ):
@@ -495,9 +495,9 @@ class TestGetStatusTransitionsAreRecorded:
         assert not racers[0].is_alive()
         _drain_tmux_status_writes()
 
-    @patch("cli_agent_orchestrator.services.status_monitor.bus")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.bus")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
     def test_revoke_row_is_queued_inside_the_lock(
         self, mock_get_backend, mock_pm, mock_bus, monkeypatch
     ):
@@ -512,9 +512,9 @@ class TestGetStatusTransitionsAreRecorded:
         self._finish_racer(racers)
         assert [r.status for r in _rows("t19")] == ["completed", "processing", "completed"]
 
-    @patch("cli_agent_orchestrator.services.status_monitor.bus")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.bus")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
     def test_capture_recovery_row_is_queued_inside_the_lock(
         self, mock_get_backend, mock_pm, mock_bus, monkeypatch
     ):
@@ -580,7 +580,7 @@ class TestHerdrBusyTimeFromEvents:
         for the pane: delivery still fires and later events still process."""
         callback = MagicMock()
         with patch(
-            "cli_agent_orchestrator.clients.database.record_launch_status_event",
+            "museloop.clients.database.record_launch_status_event",
             side_effect=RuntimeError("db is down"),
         ):
             _feed(
@@ -615,7 +615,7 @@ class TestHerdrBusyTimeFromEvents:
             seen_threads.append(threading.current_thread())
 
         with patch(
-            "cli_agent_orchestrator.clients.database.record_launch_status_event",
+            "museloop.clients.database.record_launch_status_event",
             side_effect=_spy,
         ):
             _feed(_service(), [_pane_event("pane-1", "working")])
@@ -623,8 +623,8 @@ class TestHerdrBusyTimeFromEvents:
         assert seen_threads, "no write observed"
         assert all(t is not main_thread for t in seen_threads)
 
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
     def test_get_status_poll_records_nothing_on_herdr(self, mock_get_backend, mock_pm):
         """One source per backend: polling get_status() on herdr writes no
         transition, so a poll sample can never reopen a finished turn."""
@@ -636,8 +636,8 @@ class TestHerdrBusyTimeFromEvents:
         assert StatusMonitor().get_status("h9") == TerminalStatus.PROCESSING
         assert _rows("h9") == []
 
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
     def test_finished_turn_is_not_counted_until_teardown(
         self, mock_get_backend, mock_pm, monkeypatch
     ):
@@ -645,7 +645,7 @@ class TestHerdrBusyTimeFromEvents:
         processing, the worker finishes 60 s later with nobody polling it, and
         it is torn down an hour after that. Busy time is the 60 s turn, not
         3600 s (poll-sampled), and not 0 (no poll during the work)."""
-        from cli_agent_orchestrator.clients import database
+        from museloop.clients import database
 
         monkeypatch.setattr(database, "_utcnow", lambda: T0)
         database.create_launch_record(

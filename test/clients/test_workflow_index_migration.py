@@ -9,14 +9,14 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import _migrate_workflow_index
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.clients.database import _migrate_workflow_index
+from museloop.utils.sqlite_connection import closing_transaction
 
 
 @pytest.fixture
 def patched_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     return db_path
 
 
@@ -133,7 +133,7 @@ def test_widen_migration_logs_when_it_fires(patched_db, caplog):
         )
         conn.commit()
 
-    with caplog.at_level("INFO", logger="cli_agent_orchestrator.clients.database"):
+    with caplog.at_level("INFO", logger="museloop.clients.database"):
         _migrate_workflow_index()
 
     assert any("rebuilt workflow_index" in record.message for record in caplog.records)

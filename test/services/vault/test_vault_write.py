@@ -16,15 +16,15 @@ from test.fixtures.vault_factory import build_vault_fixture
 import pytest
 import yaml
 
-from cli_agent_orchestrator.services.memory_append import (
+from museloop.services.memory_append import (
     MemoryAppendEntry,
     append_section,
 )
-from cli_agent_orchestrator.services.memory_service import MemoryPartialWriteError
-from cli_agent_orchestrator.services.vault import vault_lock, writer
-from cli_agent_orchestrator.services.vault.binding import VaultBinding
-from cli_agent_orchestrator.services.vault.parser import parse_note, split_frontmatter
-from cli_agent_orchestrator.utils import atomic_file
+from museloop.services.memory_service import MemoryPartialWriteError
+from museloop.services.vault import vault_lock, writer
+from museloop.services.vault.binding import VaultBinding
+from museloop.services.vault.parser import parse_note, split_frontmatter
+from museloop.utils import atomic_file
 
 
 @pytest.fixture(autouse=True)
@@ -55,29 +55,29 @@ def _write(fixture, **kwargs):
         "binding": _binding(fixture),
         "key": "managed-note",
         "body": "new body\n",
-        "cao": {"type": "reference"},
+        "museloop": {"type": "reference"},
         "expected_content_sha256": None,
     }
     defaults.update(kwargs)
     return writer.write_managed_note(**defaults)
 
 
-def test_write_preserves_user_frontmatter_bytes_except_cao_block(tmp_path) -> None:
+def test_write_preserves_user_frontmatter_bytes_except_museloop_block(tmp_path) -> None:
     fixture = build_vault_fixture(tmp_path)
-    target = fixture.root / "CAO" / "managed-note.md"
+    target = fixture.root / "MUSELOOP" / "managed-note.md"
     user_frontmatter = (
         'title: "Keep # quoting"\n'
         "aliases: ['One', \"Two\"] # preserve comment\n"
         "custom_field: value\n"
     )
-    original = "---\n" + user_frontmatter + "cao:\n  key: old-key\n  type: project\n---\nold body\n"
+    original = "---\n" + user_frontmatter + "museloop:\n  key: old-key\n  type: project\n---\nold body\n"
     target.write_text(original, encoding="utf-8")
 
     _write(fixture, expected_content_sha256=_sha256(original))
 
     written = target.read_text(encoding="utf-8")
     assert user_frontmatter in written
-    assert "cao:\n  type: reference\n  key: managed-note\n  managed: true\n" in written
+    assert "museloop:\n  type: reference\n  key: managed-note\n  managed: true\n" in written
     assert "old-key" not in written
     assert written.endswith("new body\n")
 
@@ -93,7 +93,7 @@ def test_write_seeds_standard_top_level_frontmatter_on_a_new_note(tmp_path) -> N
         },
     )
 
-    written = (fixture.root / "CAO" / "managed-note.md").read_text(encoding="utf-8")
+    written = (fixture.root / "MUSELOOP" / "managed-note.md").read_text(encoding="utf-8")
     assert "tags:\n- migration\n- native\n" in written
     assert "created: 2025-01-02 03:04:05+00:00\n" in written
     assert result.ignored_frontmatter_keys == ()
@@ -101,7 +101,7 @@ def test_write_seeds_standard_top_level_frontmatter_on_a_new_note(tmp_path) -> N
 
 def test_write_preserves_existing_standard_frontmatter_and_reports_ignored_seed(tmp_path) -> None:
     fixture = build_vault_fixture(tmp_path)
-    target = fixture.root / "CAO" / "managed-note.md"
+    target = fixture.root / "MUSELOOP" / "managed-note.md"
     original = "---\ntags: user-value\n---\nold body\n"
     target.write_text(original, encoding="utf-8")
 
@@ -130,7 +130,7 @@ def test_write_rejects_unsupported_top_level_frontmatter_key_by_name(tmp_path) -
 
 def test_write_preserves_bom_crlf_and_unusual_user_frontmatter_bytes(tmp_path) -> None:
     fixture = build_vault_fixture(tmp_path)
-    target = fixture.root / "CAO" / "managed-note.md"
+    target = fixture.root / "MUSELOOP" / "managed-note.md"
     user_frontmatter = (
         "# user comment\r\n"
         'title: "quoted value"\r\n'
@@ -143,7 +143,7 @@ def test_write_preserves_bom_crlf_and_unusual_user_frontmatter_bytes(tmp_path) -
     original = (
         "\ufeff---\r\n"
         + user_frontmatter
-        + "cao:\r\n  key: old-key\r\n  type: project\r\n---\r\nold body\r\n"
+        + "museloop:\r\n  key: old-key\r\n  type: project\r\n---\r\nold body\r\n"
     )
     target.write_bytes(original.encode("utf-8"))
 
@@ -156,7 +156,7 @@ def test_write_preserves_bom_crlf_and_unusual_user_frontmatter_bytes(tmp_path) -
     written = target.read_bytes().decode("utf-8")
     assert written.startswith("\ufeff---\r\n")
     assert user_frontmatter in written
-    assert "cao:\r\n  type: reference\r\n  key: managed-note\r\n  managed: true\r\n" in written
+    assert "museloop:\r\n  type: reference\r\n  key: managed-note\r\n  managed: true\r\n" in written
     assert "old-key" not in written
     assert written.endswith("new body\r\n")
     assert "\n" not in written.replace("\r\n", "")
@@ -167,7 +167,7 @@ def test_write_preserves_bom_crlf_and_unusual_user_frontmatter_bytes(tmp_path) -
         "bom",
         "newline",
         "user_frontmatter",
-        "cao_block",
+        "museloop_block",
         "retained",
         "body",
         "valid_yaml",
@@ -177,7 +177,7 @@ def test_write_preserves_bom_crlf_and_unusual_user_frontmatter_bytes(tmp_path) -
             "",
             "\n",
             "title: keep\n",
-            "cao:\n  key: old-key\n\n",
+            "museloop:\n  key: old-key\n\n",
             "title: keep\n\n",
             "new body\n",
             True,
@@ -186,7 +186,7 @@ def test_write_preserves_bom_crlf_and_unusual_user_frontmatter_bytes(tmp_path) -
             "",
             "\n",
             "tag: one\ntag: two\ndescription: |-\n  first line\n  second: line # text\n",
-            "cao:\n  key: old-key\n",
+            "museloop:\n  key: old-key\n",
             "tag: one\ntag: two\ndescription: |-\n  first line\n  second: line # text\n",
             "new body\n",
             True,
@@ -195,7 +195,7 @@ def test_write_preserves_bom_crlf_and_unusual_user_frontmatter_bytes(tmp_path) -
             "\ufeff",
             "\n",
             "title: BOM LF\n",
-            "cao:\n  key: old-key\n",
+            "museloop:\n  key: old-key\n",
             "title: BOM LF\n",
             "new body\n",
             True,
@@ -204,7 +204,7 @@ def test_write_preserves_bom_crlf_and_unusual_user_frontmatter_bytes(tmp_path) -
             "\ufeff",
             "\r\n",
             "title: BOM CRLF\r\n",
-            "cao:\r\n  key: old-key\r\n",
+            "museloop:\r\n  key: old-key\r\n",
             "title: BOM CRLF\r\n",
             "new body\r\n",
             True,
@@ -212,18 +212,18 @@ def test_write_preserves_bom_crlf_and_unusual_user_frontmatter_bytes(tmp_path) -
         (
             "",
             "\n",
-            "title: duplicate cao keys\n",
-            "cao:\n  key: first\ncao:\n  key: second\n",
-            "title: duplicate cao keys\n",
+            "title: duplicate museloop keys\n",
+            "museloop:\n  key: first\nmuseloop:\n  key: second\n",
+            "title: duplicate museloop keys\n",
             "new body\n",
             True,
         ),
         (
             "",
             "\n",
-            "title: quoted cao key\n",
-            '"cao":\n  key: quoted\n',
-            "title: quoted cao key\n",
+            "title: quoted museloop key\n",
+            '"museloop":\n  key: quoted\n',
+            "title: quoted museloop key\n",
             "new body\n",
             True,
         ),
@@ -231,7 +231,7 @@ def test_write_preserves_bom_crlf_and_unusual_user_frontmatter_bytes(tmp_path) -
             "",
             "\n",
             "title: LF frontmatter\n",
-            "cao:\n  key: old-key\n",
+            "museloop:\n  key: old-key\n",
             "title: LF frontmatter\n",
             "new body\r\n",
             True,
@@ -239,11 +239,11 @@ def test_write_preserves_bom_crlf_and_unusual_user_frontmatter_bytes(tmp_path) -
     ],
 )
 def test_writer_output_round_trips_through_shared_frontmatter_boundary(
-    tmp_path, bom, newline, user_frontmatter, cao_block, retained, body, valid_yaml
+    tmp_path, bom, newline, user_frontmatter, museloop_block, retained, body, valid_yaml
 ) -> None:
     fixture = build_vault_fixture(tmp_path)
-    target = fixture.root / "CAO" / "managed-note.md"
-    original = bom + "---" + newline + user_frontmatter + cao_block + "---" + newline + "old body"
+    target = fixture.root / "MUSELOOP" / "managed-note.md"
+    original = bom + "---" + newline + user_frontmatter + museloop_block + "---" + newline + "old body"
     target.write_bytes(original.encode("utf-8"))
 
     _write(
@@ -254,16 +254,16 @@ def test_writer_output_round_trips_through_shared_frontmatter_boundary(
 
     written = target.read_bytes().decode("utf-8")
     region = split_frontmatter(written, 8192)
-    expected_cao = writer._render_cao("managed-note", {"type": "reference"}, newline)
+    expected_museloop = writer._render_museloop("managed-note", {"type": "reference"}, newline)
 
     assert written[: region.start] == bom
-    assert region.raw == (retained + expected_cao).removesuffix(newline)
+    assert region.raw == (retained + expected_museloop).removesuffix(newline)
     assert retained in region.raw
     assert region.body == body
     assert written.startswith(bom)
-    assert len(re.findall(r"""(?m)^(?:"cao"|'cao'|cao)\s*:""", region.raw)) == 1
+    assert len(re.findall(r"""(?m)^(?:"museloop"|'museloop'|museloop)\s*:""", region.raw)) == 1
     if valid_yaml:
-        assert yaml.safe_load(region.raw)["cao"]["key"] == "managed-note"
+        assert yaml.safe_load(region.raw)["museloop"]["key"] == "managed-note"
 
     _write(
         fixture,
@@ -276,25 +276,25 @@ def test_writer_output_round_trips_through_shared_frontmatter_boundary(
 @pytest.mark.parametrize(
     "user_frontmatter",
     [
-        'desc: "one\\ncao: fake\\nend"\ntitle: keep\n',
-        "items: [\ncao: not-really,\nother]\ntitle: keep\n",
-        "m: {\ncao: inner,\nz: 1,\n}\ntitle: keep\n",
-        "  cao:\n    key: stale\n  title: keep\n",
-        'desc: "one\x85cao: fake\x85end"\ntitle: keep\n',
-        'desc: "one\u2028cao: fake\u2028end"\ntitle: keep\n',
-        'desc: "one\u2029cao: fake\u2029end"\ntitle: keep\n',
-        "? cao\n: \n  key: stale\ntitle: keep\n",
-        "!!str cao:\n  key: stale\ntitle: keep\n",
+        'desc: "one\\nmuseloop: fake\\nend"\ntitle: keep\n',
+        "items: [\nmuseloop: not-really,\nother]\ntitle: keep\n",
+        "m: {\nmuseloop: inner,\nz: 1,\n}\ntitle: keep\n",
+        "  museloop:\n    key: stale\n  title: keep\n",
+        'desc: "one\x85museloop: fake\x85end"\ntitle: keep\n',
+        'desc: "one\u2028museloop: fake\u2028end"\ntitle: keep\n',
+        'desc: "one\u2029museloop: fake\u2029end"\ntitle: keep\n',
+        "? museloop\n: \n  key: stale\ntitle: keep\n",
+        "!!str museloop:\n  key: stale\ntitle: keep\n",
     ],
 )
-def test_write_preserves_every_non_cao_frontmatter_value(tmp_path, user_frontmatter) -> None:
+def test_write_preserves_every_non_museloop_frontmatter_value(tmp_path, user_frontmatter) -> None:
     fixture = build_vault_fixture(tmp_path)
-    target = fixture.root / "CAO" / "managed-note.md"
+    target = fixture.root / "MUSELOOP" / "managed-note.md"
     original = f"---\n{user_frontmatter}---\nold body\n"
     parsed_before = parse_note(original, max_frontmatter_bytes=8192, secret_gate="reject")
     assert parsed_before.finding_code is None
     user_values_before = dict(parsed_before.frontmatter)
-    user_values_before.pop("cao", None)
+    user_values_before.pop("museloop", None)
     target.write_text(original, encoding="utf-8")
 
     _write(fixture, expected_content_sha256=writer._sha256(original))
@@ -303,7 +303,7 @@ def test_write_preserves_every_non_cao_frontmatter_value(tmp_path, user_frontmat
     parsed_after = parse_note(written, max_frontmatter_bytes=8192, secret_gate="reject")
     assert parsed_after.finding_code is None
     user_values_after = dict(parsed_after.frontmatter)
-    user_values_after.pop("cao", None)
+    user_values_after.pop("museloop", None)
     assert user_values_after == user_values_before
 
 
@@ -317,7 +317,7 @@ def test_write_uses_frontmatter_newline_when_body_has_a_different_ending(
     tmp_path,
 ) -> None:
     fixture = build_vault_fixture(tmp_path)
-    target = fixture.root / "CAO" / "managed-note.md"
+    target = fixture.root / "MUSELOOP" / "managed-note.md"
     original = "---\ntitle: keep\nother: still here\n---\nbody touched on Windows\r\n"
     target.write_bytes(original.encode("utf-8"))
 
@@ -332,7 +332,7 @@ def test_write_refuses_existing_non_frontmatter_note_without_changing_it(
     tmp_path,
 ) -> None:
     fixture = build_vault_fixture(tmp_path)
-    target = fixture.root / "CAO" / "managed-note.md"
+    target = fixture.root / "MUSELOOP" / "managed-note.md"
     original = "A user-owned note without YAML frontmatter.\n"
     target.write_text(original, encoding="utf-8")
 
@@ -341,19 +341,19 @@ def test_write_refuses_existing_non_frontmatter_note_without_changing_it(
 
     assert str(caught.value) == (
         f"vault note changed at {str(target)!r}; "
-        "run `cao memory vault reconcile --apply` before writing"
+        "run `museloop memory vault reconcile --apply` before writing"
     )
     assert target.read_text(encoding="utf-8") == original
 
 
 def test_write_creates_a_brand_new_managed_note(tmp_path) -> None:
     fixture = build_vault_fixture(tmp_path)
-    target = fixture.root / "CAO" / "managed-note.md"
+    target = fixture.root / "MUSELOOP" / "managed-note.md"
 
     _write(fixture)
 
     assert target.read_text(encoding="utf-8") == (
-        "---\ncao:\n  type: reference\n  key: managed-note\n  managed: true\n---\nnew body\n"
+        "---\nmuseloop:\n  type: reference\n  key: managed-note\n  managed: true\n---\nnew body\n"
     )
 
 
@@ -372,10 +372,10 @@ def test_append_mode_creates_exactly_one_nonempty_iso_section(tmp_path) -> None:
         ),
     )
 
-    written = (fixture.root / "CAO" / "managed-note.md").read_text(encoding="utf-8")
+    written = (fixture.root / "MUSELOOP" / "managed-note.md").read_text(encoding="utf-8")
     assert written == (
         "---\n"
-        "cao:\n"
+        "museloop:\n"
         "  type: reference\n"
         "  key: managed-note\n"
         "  managed: true\n"
@@ -391,9 +391,9 @@ def test_append_mode_creates_exactly_one_nonempty_iso_section(tmp_path) -> None:
 
 def test_append_mode_keeps_explicit_cas_conflict_behavior(tmp_path) -> None:
     fixture = build_vault_fixture(tmp_path)
-    target = fixture.root / "CAO" / "managed-note.md"
+    target = fixture.root / "MUSELOOP" / "managed-note.md"
     original = (
-        "---\ncao:\n  key: managed-note\n  managed: true\n---\n## 2025-01-01T00:00:00Z\nold\n"
+        "---\nmuseloop:\n  key: managed-note\n  managed: true\n---\n## 2025-01-01T00:00:00Z\nold\n"
     )
     target.write_text(original, encoding="utf-8")
     expected = writer._sha256(original)
@@ -447,9 +447,9 @@ def test_shared_append_preserves_native_section_bytes_and_clamp_order() -> None:
 
 def test_write_uses_complete_line_frontmatter_fence(tmp_path) -> None:
     fixture = build_vault_fixture(tmp_path)
-    target = fixture.root / "CAO" / "managed-note.md"
+    target = fixture.root / "MUSELOOP" / "managed-note.md"
     user_frontmatter = "title: keep\n---suffix\nmore: also mine\n"
-    original = "---\n" + user_frontmatter + "cao:\n  key: old-key\n---\nbody\n"
+    original = "---\n" + user_frontmatter + "museloop:\n  key: old-key\n---\nbody\n"
     target.write_text(original, encoding="utf-8")
 
     with pytest.raises(writer.VaultWriteConflictError) as caught:
@@ -457,28 +457,28 @@ def test_write_uses_complete_line_frontmatter_fence(tmp_path) -> None:
 
     assert str(caught.value) == (
         f"vault note changed at {str(target)!r}; "
-        "run `cao memory vault reconcile --apply` before writing"
+        "run `museloop memory vault reconcile --apply` before writing"
     )
     assert target.read_text(encoding="utf-8") == original
 
 
-def test_write_rejects_secret_rendered_in_cao_frontmatter(tmp_path) -> None:
+def test_write_rejects_secret_rendered_in_museloop_frontmatter(tmp_path) -> None:
     fixture = build_vault_fixture(tmp_path)
 
     with pytest.raises(writer.VaultSecretWriteError) as caught:
-        _write(fixture, cao={"note": "Authorization: Bearer " + "a" * 16})
+        _write(fixture, museloop={"note": "Authorization: Bearer " + "a" * 16})
 
     assert (
         str(caught.value) == "vault write rejected: note matched credential pattern 'bearer_token'"
     )
-    assert not (fixture.root / "CAO" / "managed-note.md").exists()
+    assert not (fixture.root / "MUSELOOP" / "managed-note.md").exists()
 
 
-def test_write_preserves_blank_line_after_cao_block(tmp_path) -> None:
+def test_write_preserves_blank_line_after_museloop_block(tmp_path) -> None:
     fixture = build_vault_fixture(tmp_path)
-    target = fixture.root / "CAO" / "managed-note.md"
+    target = fixture.root / "MUSELOOP" / "managed-note.md"
     user_frontmatter = "title: keep\n"
-    original = "---\n" + user_frontmatter + "cao:\n  key: old-key\n\nother: retained\n---\nbody\n"
+    original = "---\n" + user_frontmatter + "museloop:\n  key: old-key\n\nother: retained\n---\nbody\n"
     target.write_text(original, encoding="utf-8")
 
     _write(fixture, expected_content_sha256=writer._sha256(original))
@@ -498,7 +498,7 @@ def test_write_never_touches_an_unmanaged_note(tmp_path) -> None:
 
 def test_write_detects_modification_after_lock_acquisition(tmp_path, monkeypatch) -> None:
     fixture = build_vault_fixture(tmp_path)
-    target = fixture.root / "CAO" / "managed-note.md"
+    target = fixture.root / "MUSELOOP" / "managed-note.md"
     original = "---\ntitle: before\n---\nbody\n"
     target.write_text(original, encoding="utf-8")
 
@@ -515,7 +515,7 @@ def test_write_detects_modification_after_lock_acquisition(tmp_path, monkeypatch
 
     assert str(caught.value) == (
         f"vault note changed at {str(target)!r}; "
-        "run `cao memory vault reconcile --apply` before writing"
+        "run `museloop memory vault reconcile --apply` before writing"
     )
     assert target.read_text(encoding="utf-8") == "---\ntitle: concurrent\n---\nbody\n"
 
@@ -523,7 +523,7 @@ def test_write_detects_modification_after_lock_acquisition(tmp_path, monkeypatch
 def test_reject_secret_gate_refuses_without_creating_note(tmp_path) -> None:
     fixture = build_vault_fixture(tmp_path)
     secret_body = "Authorization: Bearer " + "a" * 16
-    from cli_agent_orchestrator.services.vault import binding
+    from museloop.services.vault import binding
 
     binding._reset_unmapped_project_write_count()
 
@@ -533,7 +533,7 @@ def test_reject_secret_gate_refuses_without_creating_note(tmp_path) -> None:
     assert (
         str(caught.value) == "vault write rejected: note matched credential pattern 'bearer_token'"
     )
-    assert not (fixture.root / "CAO" / "managed-note.md").exists()
+    assert not (fixture.root / "MUSELOOP" / "managed-note.md").exists()
     assert binding.secret_gate_write_refusal_count(fixture.vault.id) == 1
 
 
@@ -543,18 +543,18 @@ def test_write_refuses_note_that_reconcile_would_skip_for_size(tmp_path) -> None
     with pytest.raises(ValueError, match="exceeds max_note_bytes"):
         _write(fixture, body="x" * (fixture.vault.max_note_bytes + 1))
 
-    assert not (fixture.root / "CAO" / "managed-note.md").exists()
+    assert not (fixture.root / "MUSELOOP" / "managed-note.md").exists()
 
 
 def test_write_refuses_retained_frontmatter_that_exceeds_index_cap(tmp_path) -> None:
     fixture = build_vault_fixture(tmp_path)
-    target = fixture.root / "CAO" / "managed-note.md"
+    target = fixture.root / "MUSELOOP" / "managed-note.md"
     original = (
         "---\n"
         + "title: "
         + "x" * fixture.vault.max_frontmatter_bytes
         + "\n"
-        + "cao:\n  key: old-key\n---\nold body\n"
+        + "museloop:\n  key: old-key\n---\nold body\n"
     )
     target.write_text(original, encoding="utf-8")
 
@@ -566,11 +566,11 @@ def test_write_refuses_retained_frontmatter_that_exceeds_index_cap(tmp_path) -> 
 
 def test_write_preserves_secret_shaped_retained_frontmatter(tmp_path) -> None:
     fixture = build_vault_fixture(tmp_path)
-    target = fixture.root / "CAO" / "managed-note.md"
+    target = fixture.root / "MUSELOOP" / "managed-note.md"
     original = (
         "---\n"
         "notes: 'see password: hunter2sixteen in the runbook'\n"
-        "cao:\n  key: old-key\n"
+        "museloop:\n  key: old-key\n"
         "---\n"
         "old body\n"
     )
@@ -599,7 +599,7 @@ def test_warn_secret_gate_logs_final_note_scan(tmp_path, caplog) -> None:
             fixture,
             binding=warn_binding,
             body="Authorization: Bearer " + "a" * 16,
-            cao={"note": "password: hunter2sixteen"},
+            museloop={"note": "password: hunter2sixteen"},
         )
 
     secret_messages = [
@@ -624,7 +624,7 @@ def test_write_refuses_read_only_mapping(tmp_path) -> None:
     with pytest.raises(ValueError) as caught:
         _write(fixture, binding=read_only_binding)
 
-    assert str(caught.value) == "vault mapping 'CAO' is not writable"
+    assert str(caught.value) == "vault mapping 'MUSELOOP' is not writable"
 
 
 @pytest.mark.parametrize(
@@ -658,14 +658,14 @@ def test_managed_target_preserves_ordinary_key_path_bytes(tmp_path) -> None:
     )
 
     assert root_real == os.path.realpath(fixture.vault.root)
-    assert managed_folder == "CAO"
+    assert managed_folder == "MUSELOOP"
     assert os.fsencode(target_name) == b"ordinary-key.md"
     assert os.fsencode(target) == os.fsencode(os.path.join(managed_base, target_name))
 
 
 def test_write_refuses_symlinked_managed_folder(tmp_path) -> None:
     fixture = build_vault_fixture(tmp_path)
-    managed = fixture.root / "CAO"
+    managed = fixture.root / "MUSELOOP"
     outside = tmp_path / "outside"
     outside.mkdir()
     (managed / ".keep").unlink()
@@ -681,7 +681,7 @@ def test_write_refuses_symlinked_managed_folder(tmp_path) -> None:
 
 def test_write_refuses_symlinked_note_inside_managed_folder(tmp_path) -> None:
     fixture = build_vault_fixture(tmp_path)
-    target = fixture.root / "CAO" / "managed-note.md"
+    target = fixture.root / "MUSELOOP" / "managed-note.md"
     outside = tmp_path / "outside.md"
     outside.write_text("must remain unchanged", encoding="utf-8")
     target.symlink_to(outside)
@@ -698,7 +698,7 @@ def test_write_refuses_in_vault_symlinked_managed_folder_to_excluded_mapping(
 ) -> None:
     fixture = build_vault_fixture(tmp_path)
     refusals_before = writer.boundary_write_refusal_count(fixture.vault.id)
-    managed = fixture.root / "CAO"
+    managed = fixture.root / "MUSELOOP"
     excluded = fixture.root / "Private"
     unmanaged = excluded / "unmanaged.md"
     unmanaged.write_text("must remain unchanged", encoding="utf-8")
@@ -717,7 +717,7 @@ def test_write_refuses_in_vault_symlinked_managed_folder_to_excluded_mapping(
 def test_write_refuses_in_vault_symlinked_managed_folder_ancestor(tmp_path) -> None:
     fixture = build_vault_fixture(tmp_path)
     excluded = fixture.root / "Private"
-    redirected_managed = excluded / "CAO"
+    redirected_managed = excluded / "MUSELOOP"
     redirected_managed.mkdir()
     unmanaged = redirected_managed / "unmanaged.md"
     unmanaged.write_text("must remain unchanged", encoding="utf-8")
@@ -727,7 +727,7 @@ def test_write_refuses_in_vault_symlinked_managed_folder_ancestor(tmp_path) -> N
     with pytest.raises(ValueError, match="symlink"):
         _write(
             fixture,
-            vault=fixture.vault.model_copy(update={"managed_folder": "managed-link/CAO"}),
+            vault=fixture.vault.model_copy(update={"managed_folder": "managed-link/MUSELOOP"}),
         )
 
     assert not (redirected_managed / "managed-note.md").exists()
@@ -744,7 +744,7 @@ def test_write_refuses_symlinked_managed_folder_ancestor(tmp_path) -> None:
     with pytest.raises(ValueError) as caught:
         _write(
             fixture,
-            vault=fixture.vault.model_copy(update={"managed_folder": "managed-link/CAO"}),
+            vault=fixture.vault.model_copy(update={"managed_folder": "managed-link/MUSELOOP"}),
         )
 
     assert "symlinked component" in str(caught.value)
@@ -755,9 +755,9 @@ def test_read_sink_guard_raises_writer_containment_error(tmp_path) -> None:
     fixture = build_vault_fixture(tmp_path)
     outside = tmp_path / "outside.md"
     outside.write_text("outside", encoding="utf-8")
-    target = fixture.root / "CAO" / "managed-note.md"
+    target = fixture.root / "MUSELOOP" / "managed-note.md"
     target.symlink_to(outside)
-    managed_fd = os.open(fixture.root / "CAO", os.O_RDONLY | os.O_DIRECTORY)
+    managed_fd = os.open(fixture.root / "MUSELOOP", os.O_RDONLY | os.O_DIRECTORY)
 
     try:
         with pytest.raises(writer.VaultWriteBoundaryError, match="symlink"):
@@ -768,7 +768,7 @@ def test_read_sink_guard_raises_writer_containment_error(tmp_path) -> None:
 
 def test_read_rejects_target_name_escape_before_open(tmp_path, monkeypatch) -> None:
     fixture = build_vault_fixture(tmp_path)
-    managed_fd = os.open(fixture.root / "CAO", os.O_RDONLY | os.O_DIRECTORY)
+    managed_fd = os.open(fixture.root / "MUSELOOP", os.O_RDONLY | os.O_DIRECTORY)
 
     def unexpected_open(*_args, **_kwargs):
         pytest.fail("unsafe target name reached os.open")
@@ -784,7 +784,7 @@ def test_read_rejects_target_name_escape_before_open(tmp_path, monkeypatch) -> N
 
 def test_publish_rejects_target_name_escape_before_replace(tmp_path, monkeypatch) -> None:
     fixture = build_vault_fixture(tmp_path)
-    managed_fd = os.open(fixture.root / "CAO", os.O_RDONLY | os.O_DIRECTORY)
+    managed_fd = os.open(fixture.root / "MUSELOOP", os.O_RDONLY | os.O_DIRECTORY)
 
     def unexpected_replace(*_args, **_kwargs):
         pytest.fail("unsafe target name reached os.replace")
@@ -800,7 +800,7 @@ def test_publish_rejects_target_name_escape_before_replace(tmp_path, monkeypatch
 
 def test_target_mode_rejects_target_name_escape_before_stat(tmp_path, monkeypatch) -> None:
     fixture = build_vault_fixture(tmp_path)
-    managed_fd = os.open(fixture.root / "CAO", os.O_RDONLY | os.O_DIRECTORY)
+    managed_fd = os.open(fixture.root / "MUSELOOP", os.O_RDONLY | os.O_DIRECTORY)
 
     def unexpected_stat(*_args, **_kwargs):
         pytest.fail("unsafe target name reached os.stat")
@@ -816,7 +816,7 @@ def test_target_mode_rejects_target_name_escape_before_stat(tmp_path, monkeypatc
 
 def test_target_mode_refuses_symlink_via_regular_file_backstop(tmp_path) -> None:
     fixture = build_vault_fixture(tmp_path)
-    managed = fixture.root / "CAO"
+    managed = fixture.root / "MUSELOOP"
     outside = tmp_path / "outside.md"
     outside.write_text("outside", encoding="utf-8")
     (managed / "managed-note.md").symlink_to(outside)
@@ -833,12 +833,12 @@ def test_publish_temp_creation_is_exclusive_nofollow_and_descriptor_relative(
     tmp_path, monkeypatch
 ) -> None:
     fixture = build_vault_fixture(tmp_path)
-    managed_fd = os.open(fixture.root / "CAO", os.O_RDONLY | os.O_DIRECTORY)
+    managed_fd = os.open(fixture.root / "MUSELOOP", os.O_RDONLY | os.O_DIRECTORY)
     observed: list[tuple[int, int | None]] = []
     real_open = writer.os.open
 
     def inspect_open(path, flags, *args, **kwargs):
-        if str(path).startswith("_cao-"):
+        if str(path).startswith("_museloop-"):
             observed.append((flags, kwargs.get("dir_fd")))
         return real_open(path, flags, *args, **kwargs)
 
@@ -858,7 +858,7 @@ def test_publish_temp_creation_is_exclusive_nofollow_and_descriptor_relative(
 
 def test_publish_replace_uses_the_same_managed_descriptor(tmp_path, monkeypatch) -> None:
     fixture = build_vault_fixture(tmp_path)
-    managed_fd = os.open(fixture.root / "CAO", os.O_RDONLY | os.O_DIRECTORY)
+    managed_fd = os.open(fixture.root / "MUSELOOP", os.O_RDONLY | os.O_DIRECTORY)
     real_replace = writer.os.replace
     observed = []
 
@@ -879,7 +879,7 @@ def test_publish_replace_uses_the_same_managed_descriptor(tmp_path, monkeypatch)
 
 def test_write_component_swap_cannot_redirect_descriptor_publish(tmp_path, monkeypatch) -> None:
     fixture = build_vault_fixture(tmp_path)
-    managed = fixture.root / "CAO"
+    managed = fixture.root / "MUSELOOP"
     held_directory = fixture.root / "original-managed"
     excluded = fixture.root / "Private"
     unmanaged = excluded / "unmanaged.md"
@@ -912,9 +912,9 @@ def test_write_leaves_no_vault_debris_and_only_transient_reserved_temp(
         current = {path.relative_to(fixture.root) for path in fixture.root.rglob("*")}
         observed.update(current - before)
         assert Path(destination).name == "managed-note.md"
-        transient = {path for path in current - before if path.name.startswith("_cao-")}
+        transient = {path for path in current - before if path.name.startswith("_museloop-")}
         assert len(transient) == 1
-        assert all(path.parent == Path("CAO") for path in transient)
+        assert all(path.parent == Path("MUSELOOP") for path in transient)
         real_replace(source, destination, **kwargs)
 
     monkeypatch.setattr(writer.os, "replace", inspect_then_replace)
@@ -923,8 +923,8 @@ def test_write_leaves_no_vault_debris_and_only_transient_reserved_temp(
 
     after = {path.relative_to(fixture.root) for path in fixture.root.rglob("*")}
     assert observed
-    assert after - before == {Path("CAO/managed-note.md")}
-    assert not [path for path in (fixture.root / "CAO").glob("_cao-*")]
+    assert after - before == {Path("MUSELOOP/managed-note.md")}
+    assert not [path for path in (fixture.root / "MUSELOOP").glob("_museloop-*")]
 
 
 def test_write_cleans_reserved_temp_when_publish_raises(tmp_path, monkeypatch) -> None:
@@ -938,8 +938,8 @@ def test_write_cleans_reserved_temp_when_publish_raises(tmp_path, monkeypatch) -
     with pytest.raises(OSError, match="^injected publish failure$"):
         _write(fixture)
 
-    assert not list((fixture.root / "CAO").glob("_cao-*"))
-    assert not (fixture.root / "CAO" / "managed-note.md").exists()
+    assert not list((fixture.root / "MUSELOOP").glob("_museloop-*"))
+    assert not (fixture.root / "MUSELOOP" / "managed-note.md").exists()
 
 
 def test_write_cleanup_does_not_mask_publish_failure(tmp_path, monkeypatch) -> None:
@@ -985,10 +985,10 @@ def test_write_raises_partial_write_after_durable_publish(tmp_path) -> None:
 
     assert str(caught.value) == (
         "Memory content and index were saved, but SQLite metadata could not be updated. "
-        "Run `cao memory repair --apply`."
+        "Run `museloop memory repair --apply`."
     )
     assert (
-        (fixture.root / "CAO" / "managed-note.md")
+        (fixture.root / "MUSELOOP" / "managed-note.md")
         .read_text(encoding="utf-8")
         .endswith("new body\n")
     )
@@ -996,7 +996,7 @@ def test_write_raises_partial_write_after_durable_publish(tmp_path) -> None:
 
 def test_write_preserves_existing_mode_and_uses_umask_for_new_note(tmp_path) -> None:
     fixture = build_vault_fixture(tmp_path)
-    target = fixture.root / "CAO" / "managed-note.md"
+    target = fixture.root / "MUSELOOP" / "managed-note.md"
     original = "---\ntitle: before\n---\nbody\n"
     target.write_text(original, encoding="utf-8")
     target.chmod(0o640)
@@ -1014,12 +1014,12 @@ def test_write_preserves_existing_mode_and_uses_umask_for_new_note(tmp_path) -> 
 
 
 def test_write_never_touches_the_process_umask(tmp_path, monkeypatch) -> None:
-    """The umask is process-global and cao-server is threaded: reading it via
+    """The umask is process-global and museloop-server is threaded: reading it via
     os.umask(0) + restore left a window in which another thread's new file was
     born 0666. Neither a new note nor a rewrite may call os.umask; the kernel
     applies the umask to the 0666 temp on its own."""
     fixture = build_vault_fixture(tmp_path)
-    target = fixture.root / "CAO" / "managed-note.md"
+    target = fixture.root / "MUSELOOP" / "managed-note.md"
 
     def forbidden(*_args, **_kwargs):
         raise AssertionError("os.umask must not be called by the vault writer")
@@ -1109,7 +1109,7 @@ def test_managed_target_has_query_recognized_normalization_and_containment_contr
 
 def test_vault_writer_owns_nonempty_vault_write_sink_set() -> None:
     source_root = (
-        Path(__file__).parents[3] / "src" / "cli_agent_orchestrator" / "services" / "vault"
+        Path(__file__).parents[3] / "src" / "museloop" / "services" / "vault"
     )
     violations: list[str] = []
     writer_sinks: list[str] = []

@@ -34,7 +34,7 @@ if os.environ.get("HYPOTHESIS_PROFILE"):
 elif os.environ.get("CI"):
     settings.load_profile("ci")
 
-TEST_SHUFFLE_SEED_ENV_VAR = "CAO_TEST_SHUFFLE_SEED"
+TEST_SHUFFLE_SEED_ENV_VAR = "MUSELOOP_TEST_SHUFFLE_SEED"
 
 
 def _test_shuffle_seed(environ: Dict[str, str]) -> int | None:
@@ -53,14 +53,14 @@ def _test_shuffle_seed(environ: Dict[str, str]) -> int | None:
 @pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """Shuffle collected tests only when the reproducible canary opts in."""
-    seed = getattr(config, "_cao_test_shuffle_seed", None)
+    seed = getattr(config, "_museloop_test_shuffle_seed", None)
     if seed is not None:
         random.Random(seed).shuffle(items)
 
 
 def pytest_report_header(config: pytest.Config) -> str | None:
     """Make an opted-in order reproducible from the first test output."""
-    seed = getattr(config, "_cao_test_shuffle_seed", None)
+    seed = getattr(config, "_museloop_test_shuffle_seed", None)
     if seed is not None:
         return f"{TEST_SHUFFLE_SEED_ENV_VAR}: {seed}"
     return None
@@ -68,7 +68,7 @@ def pytest_report_header(config: pytest.Config) -> str | None:
 
 def pytest_terminal_summary(terminalreporter, exitstatus, config) -> None:
     """Repeat the shuffle seed where failed-job logs end."""
-    seed = getattr(config, "_cao_test_shuffle_seed", None)
+    seed = getattr(config, "_museloop_test_shuffle_seed", None)
     if seed is not None:
         terminalreporter.write_line(f"{TEST_SHUFFLE_SEED_ENV_VAR}: {seed}")
 
@@ -82,8 +82,8 @@ if str(_MOCK_CLI_BIN_DIR) not in os.environ.get("PATH", "").split(os.pathsep):
     os.environ["PATH"] = f"{_MOCK_CLI_BIN_DIR}{os.pathsep}{os.environ.get('PATH', '')}"
 
 
-# Expose the managed-subprocess fixtures (cao_server, cao_server_with_auth,
-# cao_terminal) and the shared infra fixtures (jwt_factory, jwks_server,
+# Expose the managed-subprocess fixtures (museloop_server, museloop_server_with_auth,
+# museloop_terminal) and the shared infra fixtures (jwt_factory, jwks_server,
 # terminal_factory) to every test under test/ without per-conftest imports.
 #
 # ``test._must_run`` is the must_run assurance gate (see that module): it turns a
@@ -91,7 +91,7 @@ if str(_MOCK_CLI_BIN_DIR) not in os.environ.get("PATH", "").split(os.pathsep):
 # owns the gate.
 pytest_plugins = (
     "test._must_run",
-    "test.fixtures.cao_server",
+    "test.fixtures.museloop_server",
     "test.fixtures.jwt_factory",
     "test.fixtures.jwks_server",
     "test.fixtures.terminal_factory",
@@ -104,25 +104,25 @@ pytest_plugins = (
 #
 # The suite must never read or write the developer's real home. Run with the
 # real HOME, it used to: Antigravity tests merged the developer's installed agent
-# plugins (from the real ``~/.aws/cli-agent-orchestrator/agent-plugins``) into a
+# plugins (from the real ``~/.museloop/agent-plugins``) into a
 # profile and wrote the result into the real ``~/.gemini/config/mcp_config.json``;
-# memory tests left ``vault-projection-*.lock`` files in the real CAO home; and
+# memory tests left ``vault-projection-*.lock`` files in the real MUSELOOP home; and
 # about thirty tests failed because they saw the live fleet, installed plugins
 # and Kiro agents instead of an empty home.
 #
-# Most of CAO's home-derived paths are module constants evaluated at import
-# (``constants.CAO_HOME_DIR`` and everything built on it, ``KIRO_AGENTS_DIR``,
+# Most of MUSELOOP's home-derived paths are module constants evaluated at import
+# (``constants.MUSELOOP_HOME_DIR`` and everything built on it, ``KIRO_AGENTS_DIR``,
 # ``COPILOT_AGENTS_DIR``, ``OPENCODE_CONFIG_DIR``, ``settings_service._DEFAULTS``),
-# and the DB engine binds to ``CAO_HOME_DIR`` at import too. Monkeypatching each
+# and the DB engine binds to ``MUSELOOP_HOME_DIR`` at import too. Monkeypatching each
 # copy per test would miss every ``from constants import X`` binding. So HOME is
 # redirected when this conftest is imported, before any other conftest or test
-# module (and therefore any ``cli_agent_orchestrator`` module) is imported. The
+# module (and therefore any ``museloop`` module) is imported. The
 # provider config-root variables that point inside the real home are removed so
 # every root derives from the fake HOME; one already under the system temp dir is
 # kept, and the Rust toolchain dirs keep pointing at the real ones. The
 # home is one per session, as a CI runner's HOME is: a fresh HOME per test would make a
-# subprocess re-resolve ``CAO_HOME_DIR`` differently from this process (see
-# ``_hermetic_cao_env``) and leave a herdr server per test (see ``_empty_home``).
+# subprocess re-resolve ``MUSELOOP_HOME_DIR`` differently from this process (see
+# ``_hermetic_museloop_env``) and leave a herdr server per test (see ``_empty_home``).
 #
 # Opting out, smallest scope first:
 # - ``@pytest.mark.real_home``: the test runs with the real HOME and the
@@ -131,21 +131,21 @@ pytest_plugins = (
 # - A session that selects e2e tests or the Kiro integration test keeps the real
 #   HOME for the whole session: those drive authenticated provider CLIs, and
 #   their session-scoped fixtures read provider logins under HOME before any
-#   function-scoped opt-out could apply. CAO_HOME_DIR is still redirected to a
+#   function-scoped opt-out could apply. MUSELOOP_HOME_DIR is still redirected to a
 #   per-session temp directory so those tests cannot reach real-home memory.
-# - ``CAO_TEST_REAL_HOME=1`` keeps the real HOME for the whole session, and
-#   ``CAO_TEST_REAL_HOME=0`` forces isolation.
+# - ``MUSELOOP_TEST_REAL_HOME=1`` keeps the real HOME for the whole session, and
+#   ``MUSELOOP_TEST_REAL_HOME=0`` forces isolation.
 #
 # The decision is made when this module is imported, which pytest does before
-# any other conftest and so before anything imports ``cli_agent_orchestrator``.
+# any other conftest and so before anything imports ``museloop``.
 
-#: Variables that relocate a provider's or CAO's config root. Removed so each
+#: Variables that relocate a provider's or MUSELOOP's config root. Removed so each
 #: root falls back to its default under the fake HOME.
 HOME_ROOT_ENV_VARS = (
-    "CAO_HOME_DIR",
-    "CAO_AGENTS_DIR",
-    "CAO_GRAPH_EXPORT_ROOT",
-    "CAO_TMP_DIR",
+    "MUSELOOP_HOME_DIR",
+    "MUSELOOP_AGENTS_DIR",
+    "MUSELOOP_GRAPH_EXPORT_ROOT",
+    "MUSELOOP_TMP_DIR",
     "CODEX_HOME",
     "CLAUDE_CONFIG_DIR",
     "GROK_HOME",
@@ -171,13 +171,13 @@ _ISOLATED_MEMORY_HOME: Dict[str, str] = {}
 _PINNED_ROOT_ENV: Dict[str, str] = {}
 #: Hands the controller's isolation to pytest-xdist workers, whose argv is not
 #: the command line (see ``_decide_at_import``).
-_ISOLATION_HANDOFF_VAR = "_CAO_TEST_HOME_ISOLATION"
+_ISOLATION_HANDOFF_VAR = "_MUSELOOP_TEST_HOME_ISOLATION"
 
 
 def _needs_real_home(args, markexpr: str) -> bool:
     """True when the invocation selects tests that drive real provider logins."""
-    if os.environ.get("CAO_TEST_REAL_HOME") in ("0", "1"):
-        return os.environ["CAO_TEST_REAL_HOME"] == "1"
+    if os.environ.get("MUSELOOP_TEST_REAL_HOME") in ("0", "1"):
+        return os.environ["MUSELOOP_TEST_REAL_HOME"] == "1"
     if "e2e" in (markexpr or "").replace("not e2e", ""):
         return True
     for arg in args:
@@ -227,7 +227,7 @@ def _argv_selection(argv):
     """The test paths and ``-m`` expression on the command line, best effort.
 
     Read here because this module is imported before any other conftest, and so
-    before anything imports ``cli_agent_orchestrator``; ``pytest_configure``
+    before anything imports ``museloop``; ``pytest_configure``
     re-checks the decision against pytest's own parse of the same options.
     """
     args, markexpr, skip_next = [], "", False
@@ -255,12 +255,12 @@ def _isolate_home() -> None:
     for name in ("HOME", *HOME_ROOT_ENV_VARS):
         if name in os.environ:
             _REAL_HOME_ENV[name] = os.environ[name]
-    if "cli_agent_orchestrator.constants" in sys.modules:
+    if "museloop.constants" in sys.modules:
         # Recorded, then reported by pytest_configure as a usage error.
         _ISOLATED_HOME["too_late"] = "1"
         return
     real_home = os.path.realpath(os.path.expanduser("~"))
-    home = os.path.realpath(tempfile.mkdtemp(prefix="cao-test-home-"))
+    home = os.path.realpath(tempfile.mkdtemp(prefix="museloop-test-home-"))
     _ISOLATED_HOME["path"] = home
     os.environ["HOME"] = home
     tmp_roots = _throwaway_roots()
@@ -270,7 +270,7 @@ def _isolate_home() -> None:
             _PINNED_ROOT_ENV[name] = value
         else:
             os.environ.pop(name, None)
-    # The Rust toolchain is a build tool, not CAO or provider state: keep using
+    # The Rust toolchain is a build tool, not MUSELOOP or provider state: keep using
     # the developer's rustup toolchains and cargo cache, or test_no_ffi_guard's
     # ``cargo metadata`` finds no default toolchain and would otherwise have to
     # download the whole crate index into the fake home on every session. cargo
@@ -288,14 +288,14 @@ def _isolate_home() -> None:
 
 
 def _isolate_memory_home() -> None:
-    """Keep live-provider sessions' CAO memory outside the real HOME."""
+    """Keep live-provider sessions' MUSELOOP memory outside the real HOME."""
     import atexit
     import shutil
     import tempfile
 
-    memory_home = os.path.realpath(tempfile.mkdtemp(prefix="cao-test-memory-"))
+    memory_home = os.path.realpath(tempfile.mkdtemp(prefix="museloop-test-memory-"))
     _ISOLATED_MEMORY_HOME["path"] = memory_home
-    os.environ["CAO_HOME_DIR"] = memory_home
+    os.environ["MUSELOOP_HOME_DIR"] = memory_home
     atexit.register(shutil.rmtree, memory_home, True)
 
 
@@ -313,11 +313,11 @@ def _keeps_root(value: str, real_home: str, tmp_roots: tuple) -> bool:
     """Keep a root variable only when it already points at a throwaway location.
 
     A root under the system temp dir is a deliberate relocation:
-    ``CAO_HOME_DIR=$(mktemp -d) uv run pytest ...``, or a nested pytest that a
-    test starts with its own ``CAO_HOME_DIR`` (whose "real" home is the parent
+    ``MUSELOOP_HOME_DIR=$(mktemp -d) uv run pytest ...``, or a nested pytest that a
+    test starts with its own ``MUSELOOP_HOME_DIR`` (whose "real" home is the parent
     session's fake home, itself under the temp dir). Anything else is removed:
     being outside the real home is not the same as being disposable, and a live
-    ``CAO_HOME_DIR=/Volumes/...`` must not be written to. A temp dir that is
+    ``MUSELOOP_HOME_DIR=/Volumes/...`` must not be written to. A temp dir that is
     inside the real home does not count.
     """
     value = (value or "").strip()
@@ -357,12 +357,12 @@ def _adopt_controller_isolation() -> None:
 def _own_worker_home() -> str:
     """Give this xdist worker a fake home of its own, and point HOME at it.
 
-    Workers used to share the controller's fake home. Everything CAO keeps under
-    ``~/.aws/cli-agent-orchestrator`` (the SQLite database, ``tmp/term-*.mcp.json``,
+    Workers used to share the controller's fake home. Everything MUSELOOP keeps under
+    ``~/.museloop`` (the SQLite database, ``tmp/term-*.mcp.json``,
     the workflow and ephemeral stores) was then shared by every worker, so tests
     that are independent in a serial run collided across processes: one worker's
     cleanup deleted another's ``term-*.mcp.json``, and two workers reused the
-    session name ``cao-test-session`` in one database (#1408). A home per worker
+    session name ``museloop-test-session`` in one database (#1408). A home per worker
     keeps each worker serial inside its own state, which is what a serial run is.
     """
     import atexit
@@ -370,7 +370,7 @@ def _own_worker_home() -> str:
     import tempfile
 
     worker = os.environ.get("PYTEST_XDIST_WORKER", "worker")
-    home = os.path.realpath(tempfile.mkdtemp(prefix=f"cao-test-home-{worker}-"))
+    home = os.path.realpath(tempfile.mkdtemp(prefix=f"museloop-test-home-{worker}-"))
     os.environ["HOME"] = home
     atexit.register(shutil.rmtree, home, True)
     return home
@@ -380,7 +380,7 @@ def _own_worker_home() -> str:
 # tmux isolation
 # --------------------------------------------------------------------------- #
 #
-# The suite must never reach a tmux server it did not start. CAO's own agents run
+# The suite must never reach a tmux server it did not start. MUSELOOP's own agents run
 # inside tmux, so a contributor's pytest is often started from a tmux pane, and
 # then ``TMUX`` names that pane's server. tmux gives ``TMUX`` priority over
 # ``TMUX_TMPDIR``, so a test that only sets ``TMUX_TMPDIR`` still talks to the
@@ -403,7 +403,7 @@ def _own_worker_home() -> str:
 #
 # A session that keeps the real HOME (E2E and the Kiro integration test, see
 # above) keeps the real tmux environment too, because those tests read the panes
-# of a ``cao-server`` you started yourself.
+# of a ``museloop-server`` you started yourself.
 
 #: Variables that name the tmux server a client talks to. ``TMUX_TMPDIR`` is
 #: replaced rather than removed.
@@ -418,7 +418,7 @@ def _isolate_tmux() -> None:
 
     for name in TMUX_SERVER_ENV_VARS:
         os.environ.pop(name, None)
-    tmpdir = tempfile.mkdtemp(prefix="cao-tmux-", dir="/tmp" if os.path.isdir("/tmp") else None)
+    tmpdir = tempfile.mkdtemp(prefix="museloop-tmux-", dir="/tmp" if os.path.isdir("/tmp") else None)
     _ISOLATED_TMUX["tmpdir"] = tmpdir
     os.environ["TMUX_TMPDIR"] = tmpdir
     atexit.register(_remove_tmux_dir, tmpdir)
@@ -475,7 +475,7 @@ def _decide_at_import() -> None:
 # set, and then every `git init` / `git config` / `git commit` a test runs in a temp
 # directory acts on that repository (or config file) instead. Dropped once, at import, so
 # the suite is safe however it is launched (also in xdist workers, which import this module
-# too). Same source as cao_mcp_apps/.husky/pre-push: `git rev-parse --local-env-vars`,
+# too). Same source as museloop_mcp_apps/.husky/pre-push: `git rev-parse --local-env-vars`,
 # with this tuple as the fallback when git is missing or fails.
 GIT_REPO_ENV_VARS = (
     "GIT_DIR",
@@ -532,7 +532,7 @@ _decide_at_import()
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_configure(config):
-    config._cao_test_shuffle_seed = _test_shuffle_seed(os.environ)
+    config._museloop_test_shuffle_seed = _test_shuffle_seed(os.environ)
     config.addinivalue_line(
         "markers",
         "real_home: run with the developer's real HOME and provider config roots "
@@ -545,9 +545,9 @@ def pytest_configure(config):
     )
     if _ISOLATED_HOME.get("too_late"):
         raise pytest.UsageError(
-            "cli_agent_orchestrator was imported before test/conftest.py could isolate "
+            "museloop was imported before test/conftest.py could isolate "
             "HOME, so its home-derived paths would point at the real home. Set "
-            "CAO_TEST_REAL_HOME=1 to run against the real home deliberately."
+            "MUSELOOP_TEST_REAL_HOME=1 to run against the real home deliberately."
         )
     isolated = "path" in _ISOLATED_HOME
     if os.environ.get("PYTEST_XDIST_WORKER"):
@@ -556,7 +556,7 @@ def pytest_configure(config):
         raise pytest.UsageError(
             "test/conftest.py could not tell from the command line whether this session "
             "needs the real HOME (e2e and Kiro integration tests do). Set "
-            "CAO_TEST_REAL_HOME=1 to use the real home, or CAO_TEST_REAL_HOME=0 to isolate."
+            "MUSELOOP_TEST_REAL_HOME=1 to use the real home, or MUSELOOP_TEST_REAL_HOME=0 to isolate."
         )
 
 
@@ -626,17 +626,17 @@ def _decision_home_file_state(path: pathlib.Path) -> object:
 
 def pytest_sessionstart(session):
     # Resolve the startup home before any per-test redirects; inspect metadata only.
-    from cli_agent_orchestrator.constants import CAO_HOME_DIR
+    from museloop.constants import MUSELOOP_HOME_DIR
 
     session.stash[_DECISION_HOME_SNAPSHOT] = {
-        CAO_HOME_DIR / name: _decision_home_file_state(CAO_HOME_DIR / name)
+        MUSELOOP_HOME_DIR / name: _decision_home_file_state(MUSELOOP_HOME_DIR / name)
         for name in ("decisions.halt", "decisions-egress.lock")
     }
 
 
 #: Key under an xdist worker's ``config.workeroutput`` carrying the decision-state
 #: files that changed in that worker's startup home (#1408).
-_DECISION_HOME_WORKER_OUTPUT_KEY = "cao_decision_home_changed"
+_DECISION_HOME_WORKER_OUTPUT_KEY = "museloop_decision_home_changed"
 _DECISION_HOME_WORKER_CHANGES = pytest.StashKey[list[tuple[str, list[str]]]]()
 #: [workers that went down, workers among them that reported], on the controller.
 _DECISION_HOME_WORKER_COUNTS = pytest.StashKey[list[int]]()
@@ -679,12 +679,12 @@ def pytest_sessionfinish(session, exitstatus):
         return
     lines = []
     if changed:
-        lines.append("Decision state changed under startup CAO home: " + ", ".join(changed))
+        lines.append("Decision state changed under startup MUSELOOP home: " + ", ".join(changed))
     stash = getattr(session.config, "stash", None)
     from_workers = stash.get(_DECISION_HOME_WORKER_CHANGES, []) if stash is not None else []
     for worker, names in from_workers:
         lines.append(
-            "Decision state changed under startup CAO home: "
+            "Decision state changed under startup MUSELOOP home: "
             + ", ".join(names)
             + f" (pytest-xdist worker {worker})"
         )
@@ -708,12 +708,12 @@ def pytest_sessionfinish(session, exitstatus):
 
 # The cross-process mutex for the one-time schema build below. Lives beside the
 # database it guards, so it is scoped to exactly what it protects: one
-# ``CAO_HOME_DIR``. Named with a leading dot and a ``.lock`` suffix to read as
+# ``MUSELOOP_HOME_DIR``. Named with a leading dot and a ``.lock`` suffix to read as
 # harness state, not as a database file, to anyone who lists the directory.
 SCHEMA_INIT_LOCK_NAME = ".test-schema-init.lock"
 
 
-def ensure_cao_home_schema() -> None:
+def ensure_museloop_home_schema() -> None:
     """Build the configured home's ORM schema if, and only if, it has none.
 
     Factored out of the fixture so the concurrency guard in
@@ -722,7 +722,7 @@ def ensure_cao_home_schema() -> None:
     after someone dropped the lock from the real body.
 
     The check and ``init_db()`` both happen under an exclusive ``flock`` on
-    ``$CAO_HOME_DIR/db/.test-schema-init.lock``, and THE CHECK IS INSIDE THE
+    ``$MUSELOOP_HOME_DIR/db/.test-schema-init.lock``, and THE CHECK IS INSIDE THE
     LOCK, not before it. Each pytest-xdist worker is its own process with its
     own session, so each one runs this. Read the table names outside the lock
     and every worker on a home with no schema sees no tables, every worker
@@ -733,7 +733,7 @@ def ensure_cao_home_schema() -> None:
     test on every losing worker, not just the database tests:
     ``pytest -n 4 test/services/vault`` on a fresh home reported 336-448 errors
     (haofeif, #1049 review at 10587987). ``DEVELOPMENT.md`` documents
-    ``uv run pytest -n auto``, and a machine that has never run CAO reaches the
+    ``uv run pytest -n auto``, and a machine that has never run MUSELOOP reaches the
     same state with the default home.
 
     ``flock`` rather than a marker file for the same reasons as
@@ -745,8 +745,8 @@ def ensure_cao_home_schema() -> None:
     """
     from sqlalchemy import inspect as sa_inspect
 
-    from cli_agent_orchestrator.clients import database
-    from cli_agent_orchestrator.constants import DB_DIR
+    from museloop.clients import database
+    from museloop.constants import DB_DIR
 
     # A never-initialized home has no db/ yet. ``database``'s import-time
     # ``_ensure_db_dir()`` has in fact just created it, but the lock must not
@@ -772,7 +772,7 @@ def ensure_cao_home_schema() -> None:
 @pytest.fixture(scope="session", autouse=True)
 def _memory_home_guard(request) -> None:
     """Refuse a session whose unmarked tests could reach real-home memory."""
-    from cli_agent_orchestrator.constants import MEMORY_BASE_DIR
+    from museloop.constants import MEMORY_BASE_DIR
 
     isolated_roots = (
         _ISOLATED_HOME.get("path"),
@@ -796,14 +796,14 @@ def _memory_home_guard(request) -> None:
 
 
 @pytest.fixture(scope="session", autouse=True)
-def _cao_home_schema(_memory_home_guard) -> None:
+def _museloop_home_schema(_memory_home_guard) -> None:
     """Make the configured home's DB schema exist before any test runs.
 
     ``clients/database.py`` binds ``SessionLocal`` to a module-global engine at
-    import, but only ``init_db()`` creates the tables, and ``_hermetic_cao_env``
-    below deliberately leaves ``CAO_HOME_DIR`` pointing at the real configured
+    import, but only ``init_db()`` creates the tables, and ``_hermetic_museloop_env``
+    below deliberately leaves ``MUSELOOP_HOME_DIR`` pointing at the real configured
     home. So an isolated run against a throwaway home --
-    ``CAO_HOME_DIR=$(mktemp -d) uv run pytest test/services/vault`` -- had tables
+    ``MUSELOOP_HOME_DIR=$(mktemp -d) uv run pytest test/services/vault`` -- had tables
     only if some earlier test in the same process happened to call ``init_db()``
     itself. That made a test's database depend on which tests ran before it: the
     vault suite reported 50 failures alone and 0 inside a warm home, and
@@ -814,22 +814,22 @@ def _cao_home_schema(_memory_home_guard) -> None:
 
     Conditional on the *whole* schema being absent, not on one table. An
     un-initialized home gets the full ``init_db()``; a home that already holds
-    any CAO table is left exactly as it is. Calling ``init_db()`` unconditionally
+    any MUSELOOP table is left exactly as it is. Calling ``init_db()`` unconditionally
     would re-run all of its migrators -- several of which rebuild tables -- over
     a developer's live home on every pytest invocation, and would silently
     repair a half-migrated home mid-session, masking the migration gaps that
     ``test/clients/test_*_migration.py`` exists to catch. A stale home should
-    still fail loudly and be fixed with ``cao init``.
+    still fail loudly and be fixed with ``museloop init``.
 
     Runs once per pytest session, which under ``pytest -n`` means once in each
-    xdist worker process. ``ensure_cao_home_schema()`` takes a cross-process
+    xdist worker process. ``ensure_museloop_home_schema()`` takes a cross-process
     lock so that is safe; see its docstring.
     """
-    ensure_cao_home_schema()
+    ensure_museloop_home_schema()
 
 
 _AUTH_TEST_DOMAIN = "test.local"
-_AUTH_TEST_AUDIENCE = "cao://test"
+_AUTH_TEST_AUDIENCE = "museloop://test"
 
 
 @pytest.fixture
@@ -862,7 +862,7 @@ def rsa_keys():
 def mint_test_token(
     private_pem: bytes,
     *,
-    scopes: str = "cao:read cao:write cao:admin",
+    scopes: str = "museloop:read museloop:write museloop:admin",
     audience: str = _AUTH_TEST_AUDIENCE,
     exp_offset: int = 300,
     iat_offset: int = 0,
@@ -887,7 +887,7 @@ def mint_test_token(
 @pytest.fixture
 def auth_enabled_env(monkeypatch):
     """Switch on Auth0 enforcement (AUTH0_DOMAIN + AUTH0_AUDIENCE)."""
-    from cli_agent_orchestrator.security import auth as _auth_mod
+    from museloop.security import auth as _auth_mod
 
     monkeypatch.setenv("AUTH0_DOMAIN", _AUTH_TEST_DOMAIN)
     monkeypatch.setenv("AUTH0_AUDIENCE", _AUTH_TEST_AUDIENCE)
@@ -911,7 +911,7 @@ def mock_jwks(rsa_keys):
         def json(self):
             return jwks
 
-    with patch("cli_agent_orchestrator.security.auth.requests.get", return_value=_Resp()):
+    with patch("museloop.security.auth.requests.get", return_value=_Resp()):
         yield
 
 
@@ -925,13 +925,13 @@ def _no_llm_compile_in_tests(monkeypatch):
     slow and non-hermetic. Tests that exercise the LLM path override this env
     var themselves or stub the ``wiki_compiler`` seams.
     """
-    monkeypatch.setenv("CAO_MEMORY_COMPILE_MODE", "append")
+    monkeypatch.setenv("MUSELOOP_MEMORY_COMPILE_MODE", "append")
     # Append mode does not cover every LLM caller: wiki_lint's contradiction
     # pass and a test that switches to llm mode still ask _build_llm_client,
     # which picks the first coding-agent CLI on PATH and runs it headless (a
     # real, possibly billable call). Default it to "no CLI" everywhere it is
     # bound; tests that exercise the LLM path install their own stubs.
-    from cli_agent_orchestrator.services import wiki_compiler, wiki_lint
+    from museloop.services import wiki_compiler, wiki_lint
 
     _ORIGINAL_LLM_CLIENT.setdefault("fn", wiki_compiler._build_llm_client)
     monkeypatch.setattr(wiki_compiler, "_build_llm_client", lambda *a, **k: None)
@@ -948,7 +948,7 @@ def real_llm_client_selection(monkeypatch):
     Only for a test that puts its own fake CLI first on a PATH it built, so the
     real selection logic runs without reaching a real coding-agent CLI.
     """
-    from cli_agent_orchestrator.services import wiki_compiler, wiki_lint
+    from museloop.services import wiki_compiler, wiki_lint
 
     monkeypatch.setattr(wiki_compiler, "_build_llm_client", _ORIGINAL_LLM_CLIENT["fn"])
     monkeypatch.setattr(wiki_lint, "_build_llm_client", _ORIGINAL_LLM_CLIENT["fn"])
@@ -964,7 +964,7 @@ def _drain_launch_status_writes() -> None:
     """
     import sys
 
-    status_monitor = sys.modules.get("cli_agent_orchestrator.services.status_monitor")
+    status_monitor = sys.modules.get("museloop.services.status_monitor")
     writer = getattr(status_monitor, "_status_event_writer", None)
     if writer is not None:
         writer.submit(lambda: None).result(timeout=30)
@@ -981,7 +981,7 @@ def _drain_launch_status_writer():
 @pytest.fixture(autouse=True)
 def _reset_backend_registry():
     """Prevent leaked backend singletons from crossing test boundaries (fixes #522)."""
-    from cli_agent_orchestrator.backends import registry
+    from museloop.backends import registry
 
     original = registry._backend
     registry._backend = None
@@ -1006,7 +1006,7 @@ def _restore_cors_origins():
     Restored in place, not rebound, for the same reason the production code
     mutates in place: the middleware and ``api.main`` hold the list object.
     """
-    from cli_agent_orchestrator import constants
+    from museloop import constants
 
     before = list(constants.CORS_ORIGINS)
     yield
@@ -1014,19 +1014,19 @@ def _restore_cors_origins():
 
 
 @pytest.fixture(autouse=True)
-def _hermetic_cao_env(monkeypatch, tmp_path):
-    """Keep tests independent of CAO runtime identity and persisted settings.
+def _hermetic_museloop_env(monkeypatch, tmp_path):
+    """Keep tests independent of MUSELOOP runtime identity and persisted settings.
 
-    Settings reads use a fresh per-test file while ``CAO_HOME_DIR`` stays
+    Settings reads use a fresh per-test file while ``MUSELOOP_HOME_DIR`` stays
     unchanged, so tests see documented defaults without invalidating assertions
     about the default home layout. Runtime env vars are removed before each test;
     tests can still set them explicitly after fixture setup. In particular,
-    stripping ``CAO_TERMINAL_ID`` is load-bearing for vault-recall exclusion
+    stripping ``MUSELOOP_TERMINAL_ID`` is load-bearing for vault-recall exclusion
     tests as well as sender-id defaults.
     """
-    from cli_agent_orchestrator.decisions import egress
-    from cli_agent_orchestrator.decisions.settings import load_settings
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.decisions import egress
+    from museloop.decisions.settings import load_settings
+    from museloop.services import settings_service
 
     monkeypatch.setattr(egress, "HALT_FILE", tmp_path / "decisions.halt")
     monkeypatch.setattr(egress, "EGRESS_LOCK_FILE", tmp_path / "decisions-egress.lock")
@@ -1035,35 +1035,35 @@ def _hermetic_cao_env(monkeypatch, tmp_path):
     monkeypatch.setattr(settings_service, "_server_settings_cache", None)
     monkeypatch.setattr(settings_service, "_server_settings_mtime_ns", -1)
     # The server lock (#406) lives beside settings.json in the real home. Every
-    # in-process ``lifespan`` run would otherwise contend with a cao-server the
+    # in-process ``lifespan`` run would otherwise contend with a museloop-server the
     # developer has running, so each test locks its own file.
-    from cli_agent_orchestrator.utils import server_lock
+    from museloop.utils import server_lock
 
     monkeypatch.setattr(server_lock, "SERVER_LOCK_FILE", tmp_path / "server.lock")
 
     # server.py defaults sender_id to "supervisor" when unset
-    monkeypatch.delenv("CAO_TERMINAL_ID", raising=False)
+    monkeypatch.delenv("MUSELOOP_TERMINAL_ID", raising=False)
     # server.py reads these for workflow_return context detection
-    monkeypatch.delenv("CAO_WORKFLOW_RUN_ID", raising=False)
-    monkeypatch.delenv("CAO_WORKFLOW_STEP_ID", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_RUN_ID", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_STEP_ID", raising=False)
     # cli/commands/info.py uses this for session detection
-    monkeypatch.delenv("CAO_SESSION_NAME", raising=False)
-    # utils/mcp_resolution.cao_server_env() reads these directly; an inherited
+    monkeypatch.delenv("MUSELOOP_SESSION_NAME", raising=False)
+    # utils/mcp_resolution.museloop_server_env() reads these directly; an inherited
     # value (e.g. a developer's pane on a non-default port) would otherwise
     # leak into any test asserting an exact bundled-server `env`. Tests can
     # still set them explicitly after fixture setup.
     #
-    # CAO_HOME_DIR is deliberately NOT stripped here: constants.CAO_HOME_DIR is
+    # MUSELOOP_HOME_DIR is deliberately NOT stripped here: constants.MUSELOOP_HOME_DIR is
     # resolved once at interpreter import, before this fixture ever runs, so
     # delenv'ing the raw env var would not change it for this process -- but it
     # WOULD change it for any test that spawns a real subprocess (e.g.
     # test/utils/test_atomic_file.py's multiprocess lock test), which
-    # re-resolves CAO_HOME_DIR from its own (now-stripped) inherited env and
+    # re-resolves MUSELOOP_HOME_DIR from its own (now-stripped) inherited env and
     # disagrees with the already-imported value here. A test asserting an
-    # exact forwarded CAO_HOME_DIR must still set/patch it itself (see
+    # exact forwarded MUSELOOP_HOME_DIR must still set/patch it itself (see
     # test/utils/test_mcp_resolution.py's TestServerEnv for the pattern).
-    monkeypatch.delenv("CAO_API_HOST", raising=False)
-    monkeypatch.delenv("CAO_API_PORT", raising=False)
+    monkeypatch.delenv("MUSELOOP_API_HOST", raising=False)
+    monkeypatch.delenv("MUSELOOP_API_PORT", raising=False)
 
 
 @pytest.fixture(scope="session")
@@ -1071,7 +1071,7 @@ def _empty_home(tmp_path_factory):
     """The HOME and cwd ``hermetic_kiro_agent_store`` gives every test of a session.
 
     One per session, not per test: a test that reaches a real herdr backend (an
-    inherited ``CAO_TERMINAL_BACKEND=herdr``, say) starts a herdr server under
+    inherited ``MUSELOOP_TERMINAL_BACKEND=herdr``, say) starts a herdr server under
     HOME, and a fresh HOME per test would leave one server behind per such test.
     """
     return tmp_path_factory.mktemp("home")
@@ -1083,11 +1083,11 @@ def hermetic_kiro_agent_store(_empty_home, tmp_path_factory, monkeypatch):
 
     ``create_terminal`` refuses a Kiro launch whose agent no agent directory
     defines, and it searches ``~/.kiro/agents``, ``$KIRO_HOME/agents``, the
-    ``cao install`` directory (fixed from the real home at import) and the launch
+    ``museloop install`` directory (fixed from the real home at import) and the launch
     cwd's ``.kiro/agents``. All four are empty here, so a contributor who ran
-    ``cao install developer`` for Kiro sees what CI sees. HOME and the cwd are an
+    ``museloop install developer`` for Kiro sees what CI sees. HOME and the cwd are an
     empty directory shared by the session (see ``_empty_home``); a test that
-    writes under ``~`` sets its own HOME. Returns the ``cao install`` directory,
+    writes under ``~`` sets its own HOME. Returns the ``museloop install`` directory,
     fresh and empty per test, for a test that needs an agent installed.
 
     Autouse for ``test/services`` (its conftest); opt in elsewhere. It moves the
@@ -1101,7 +1101,7 @@ def hermetic_kiro_agent_store(_empty_home, tmp_path_factory, monkeypatch):
     agents.mkdir()
     monkeypatch.setenv("HOME", str(_empty_home))
     monkeypatch.delenv("KIRO_HOME", raising=False)
-    monkeypatch.setattr("cli_agent_orchestrator.services.install_service.KIRO_AGENTS_DIR", agents)
+    monkeypatch.setattr("museloop.services.install_service.KIRO_AGENTS_DIR", agents)
     # A create with no working_directory launches from the process cwd.
     monkeypatch.chdir(_empty_home)
     return agents
@@ -1109,7 +1109,7 @@ def hermetic_kiro_agent_store(_empty_home, tmp_path_factory, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _hermetic_ephemeral_store(monkeypatch, tmp_path_factory):
-    """Keep the ephemeral store and CAO's lock dir out of the startup CAO home.
+    """Keep the ephemeral store and MUSELOOP's lock dir out of the startup MUSELOOP home.
 
     Every in-process ``lifespan`` runs the ephemeral startup sweep (#1079), which
     deletes rowless live files and prunes aged records. Against a developer's real
@@ -1118,10 +1118,10 @@ def _hermetic_ephemeral_store(monkeypatch, tmp_path_factory):
     directory sits outside ``tmp_path`` because some tests assert its exact contents.
     Tests that build their own store still patch these paths themselves.
     """
-    from cli_agent_orchestrator.services import ephemeral_service
-    from cli_agent_orchestrator.utils import agent_profiles, atomic_file
+    from museloop.services import ephemeral_service
+    from museloop.utils import agent_profiles, atomic_file
 
-    home = tmp_path_factory.getbasetemp() / "cao-homes" / uuid.uuid4().hex
+    home = tmp_path_factory.getbasetemp() / "museloop-homes" / uuid.uuid4().hex
     home.mkdir(parents=True)
     monkeypatch.setattr(ephemeral_service, "EPHEMERAL_DIR", home / "ephemeral")
     monkeypatch.setattr(agent_profiles, "EPHEMERAL_LIVE_DIR", home / "ephemeral" / "live")
@@ -1134,7 +1134,7 @@ def isolated_memory_db(tmp_path, monkeypatch):
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     engine = create_engine(
         f"sqlite:///{tmp_path / 'memory-metadata.db'}",
@@ -1165,7 +1165,7 @@ def fire_time_scans(monkeypatch):
     """
     from types import SimpleNamespace
 
-    from cli_agent_orchestrator.services import flow_service
+    from museloop.services import flow_service
 
     scans = SimpleNamespace(parsed=[], spans=[])
     real_parse = flow_service.CronTrigger.from_crontab

@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins import resolver
-from cli_agent_orchestrator.agent_plugins.models import PluginSource
-from cli_agent_orchestrator.agent_plugins.resolver import ResolverError, resolve
+from museloop.agent_plugins import resolver
+from museloop.agent_plugins.models import PluginSource
+from museloop.agent_plugins.resolver import ResolverError, resolve
 
 from .conftest import build_plugin
 

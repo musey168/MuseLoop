@@ -77,7 +77,7 @@ class TestReadsStayOpen:
 
     def test_get_with_cross_site_origin(self, client):
         """A cross-site read is still served."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.list_flows.return_value = []
             response = client.get("/flows", headers={"Origin": CROSS_SITE_ORIGIN})
 

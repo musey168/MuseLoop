@@ -15,20 +15,20 @@ from unittest.mock import ANY, AsyncMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.constants import TERMINALS_RUN_STEP_ROUTE
-from cli_agent_orchestrator.models.terminal import AgentStepResult, TerminalStatus
-from cli_agent_orchestrator.services import keep_service
+from museloop.constants import TERMINALS_RUN_STEP_ROUTE
+from museloop.models.terminal import AgentStepResult, TerminalStatus
+from museloop.services import keep_service
 
 UNTIL = datetime(2026, 11, 6, 4, 0, tzinfo=timezone.utc)
 KEPT = keep_service.KeepOutcome(kept=True, kept_until=UNTIL, note="It is kept until later.")
 NOT_KEPT = keep_service.KeepOutcome(kept=False, note="Not kept: cap.")
-_MAIN = "cli_agent_orchestrator.api.main"
+_MAIN = "museloop.api.main"
 
 HANDOFF = {
     "provider": "claude_code",
     "agent": "developer",
     "prompt": "do it",
-    "session_name": "cao-session",
+    "session_name": "museloop-session",
     "caller_id": "aaaaaaaa",
     "orchestration_type": "handoff",
     "delegation_message": "do it",
@@ -126,9 +126,9 @@ class TestRunStep:
                     "delegation_message": None,
                     "session_name": None,
                     "env_vars": {
-                        "CAO_WORKFLOW_RUN_ID": "run-1",
-                        "CAO_WORKFLOW_GENERATION": "g1",
-                        "CAO_WORKFLOW_STEP_ID": "s1",
+                        "MUSELOOP_WORKFLOW_RUN_ID": "run-1",
+                        "MUSELOOP_WORKFLOW_GENERATION": "g1",
+                        "MUSELOOP_WORKFLOW_STEP_ID": "s1",
                     },
                 },
                 id="workflow-step",
@@ -137,9 +137,9 @@ class TestRunStep:
                 {
                     "session_name": None,
                     "env_vars": {
-                        "CAO_WORKFLOW_RUN_ID": "run-1",
-                        "CAO_WORKFLOW_GENERATION": "g1",
-                        "CAO_WORKFLOW_STEP_ID": "s1",
+                        "MUSELOOP_WORKFLOW_RUN_ID": "run-1",
+                        "MUSELOOP_WORKFLOW_GENERATION": "g1",
+                        "MUSELOOP_WORKFLOW_STEP_ID": "s1",
                     },
                 },
                 # A script step that also sends the handoff fields through its opts
@@ -152,8 +152,8 @@ class TestRunStep:
         with (
             patch.object(keep_service, "keep_finished", return_value=KEPT) as keep,
             # The workflow-step body passes the generation fence and live-run check.
-            patch("cli_agent_orchestrator.services.workflow_service.check_generation"),
-            patch("cli_agent_orchestrator.services.script_runner.require_live_script_run"),
+            patch("museloop.services.workflow_service.check_generation"),
+            patch("museloop.services.script_runner.require_live_script_run"),
         ):
             response = _post(client, **changes)
         assert response.status_code == 200, response.text
@@ -249,7 +249,7 @@ def test_the_terminal_detail_shows_kept_and_its_expiry(client):
         "id": "abcd1234",
         "name": "w",
         "provider": "claude_code",
-        "session_name": "cao-session",
+        "session_name": "museloop-session",
         "agent_profile": "developer",
         "status": "idle",
         "kept": True,
@@ -266,7 +266,7 @@ def test_a_terminal_that_is_not_kept_reads_kept_false(client):
         "id": "abcd1234",
         "name": "w",
         "provider": "claude_code",
-        "session_name": "cao-session",
+        "session_name": "museloop-session",
         "status": "idle",
         "last_active": None,
     }

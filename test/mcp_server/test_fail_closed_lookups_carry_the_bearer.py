@@ -21,9 +21,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.constants import API_BASE_URL
+from museloop.constants import API_BASE_URL
 
-_SRV = "cli_agent_orchestrator.mcp_server.server"
+_SRV = "museloop.mcp_server.server"
 TOKEN = "local-machine-token"
 
 
@@ -31,18 +31,18 @@ TOKEN = "local-machine-token"
 def auth_enabled():
     """Enable the auth layer with a provisioned local token.
 
-    ``get_local_bearer`` is default-off and reads ``CAO_AUTH_LOCAL_TOKEN``, so
+    ``get_local_bearer`` is default-off and reads ``MUSELOOP_AUTH_LOCAL_TOKEN``, so
     that is the whole switch -- no server needs to be running for a header
     assertion.
     """
     with patch.dict(
         os.environ,
-        {"CAO_AUTH_LOCAL_TOKEN": TOKEN},
+        {"MUSELOOP_AUTH_LOCAL_TOKEN": TOKEN},
     ):
-        from cli_agent_orchestrator.security.auth import get_local_bearer
+        from museloop.security.auth import get_local_bearer
 
         if get_local_bearer() != TOKEN:
-            pytest.skip("auth layer did not accept CAO_AUTH_LOCAL_TOKEN in this environment")
+            pytest.skip("auth layer did not accept MUSELOOP_AUTH_LOCAL_TOKEN in this environment")
         yield
 
 
@@ -71,7 +71,7 @@ class TestDiscoveryMarkerLookup:
 
     @patch(f"{_SRV}.requests.get")
     def test_lookup_sends_the_bearer(self, mock_get, auth_enabled):
-        from cli_agent_orchestrator.mcp_server.server import _require_discovery_marker
+        from museloop.mcp_server.server import _require_discovery_marker
 
         mock_get.return_value = _ok({"allowed_tools": "*"})
 
@@ -88,7 +88,7 @@ class TestDiscoveryMarkerLookup:
         transport problem -- it reports the caller as ungranted. That is the
         whole reason these two sites were called out separately in #990.
         """
-        from cli_agent_orchestrator.mcp_server.server import _require_discovery_marker
+        from museloop.mcp_server.server import _require_discovery_marker
 
         mock_get.return_value = _unauthorized()
 
@@ -101,11 +101,11 @@ class TestDiscoveryMarkerLookup:
     @patch(f"{_SRV}.requests.get")
     def test_list_siblings_sends_the_bearer_on_both_hops(self, mock_get, auth_enabled):
         """The marker lookup AND the /siblings fetch -- both routes are scope-guarded."""
-        from cli_agent_orchestrator.mcp_server.server import _list_siblings_impl
+        from museloop.mcp_server.server import _list_siblings_impl
 
         mock_get.side_effect = [_ok({"allowed_tools": "*"}), _ok([])]
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "caller-abc"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "caller-abc"}):
             result = _list_siblings_impl(None)
 
         assert result["success"] is True
@@ -119,12 +119,12 @@ class TestDiscoveryMarkerLookup:
     def test_update_metadata_sends_the_bearer_on_both_hops(
         self, mock_get, mock_patch, auth_enabled
     ):
-        from cli_agent_orchestrator.mcp_server.server import _update_metadata_impl
+        from museloop.mcp_server.server import _update_metadata_impl
 
         mock_get.return_value = _ok({"allowed_tools": "*"})
         mock_patch.return_value = _ok({"metadata": {"task": "reviewing"}})
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "caller-abc"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "caller-abc"}):
             result = _update_metadata_impl({"task": "reviewing"})
 
         assert result["success"] is True
@@ -142,8 +142,8 @@ class TestAnswerUserPromptLookup:
     @patch(f"{_SRV}.requests.post")
     @patch(f"{_SRV}.requests.get")
     def test_status_fetch_and_input_post_send_the_bearer(self, mock_get, mock_post, auth_enabled):
-        from cli_agent_orchestrator.mcp_server.server import _send_user_prompt_answer
-        from cli_agent_orchestrator.models.terminal import TerminalStatus
+        from museloop.mcp_server.server import _send_user_prompt_answer
+        from museloop.models.terminal import TerminalStatus
 
         mock_get.return_value = _ok(
             {
@@ -155,7 +155,7 @@ class TestAnswerUserPromptLookup:
         )
         mock_post.return_value = _ok({})
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": self.SUPERVISOR}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": self.SUPERVISOR}):
             result = _send_user_prompt_answer(self.WORKER, "yes")
 
         assert result["success"] is True, result
@@ -169,7 +169,7 @@ class TestLoadSkill:
 
     @patch(f"{_SRV}.requests.get")
     def test_sends_the_bearer(self, mock_get, auth_enabled):
-        from cli_agent_orchestrator.mcp_server.server import _load_skill_impl
+        from museloop.mcp_server.server import _load_skill_impl
 
         mock_get.return_value = _ok({"content": "# skill"})
 
@@ -180,21 +180,21 @@ class TestLoadSkill:
 class TestRemoteSitesDoNotLeakTheLocalBearer:
     """The orchestration sites take ``_auth_headers_for``, not ``_auth_headers`` (#822)."""
 
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.requests")
     def test_remote_profile_lookup_sends_no_local_bearer(self, mock_requests, auth_enabled):
-        from cli_agent_orchestrator.utils.orchestration import _resolve_remote_provider
+        from museloop.utils.orchestration import _resolve_remote_provider
 
         mock_requests.get.return_value = _ok({"provider": "mock_cli"})
         mock_requests.get.return_value.status_code = 200
 
-        _resolve_remote_provider("http://cao-worker-0:9889", "developer")
+        _resolve_remote_provider("http://museloop-worker-0:9889", "developer")
 
         assert mock_requests.get.call_args.kwargs["headers"] is None
 
-    @patch("cli_agent_orchestrator.utils.orchestration.requests")
+    @patch("museloop.utils.orchestration.requests")
     def test_local_profile_lookup_does_send_the_bearer(self, mock_requests, auth_enabled):
         """Same call site, local base URL -- ``_auth_headers_for`` must still attach it."""
-        from cli_agent_orchestrator.utils.orchestration import _resolve_remote_provider
+        from museloop.utils.orchestration import _resolve_remote_provider
 
         mock_requests.get.return_value = _ok({"provider": "mock_cli"})
         mock_requests.get.return_value.status_code = 200

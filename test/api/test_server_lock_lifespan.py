@@ -1,10 +1,10 @@
 """The FastAPI lifespan takes the one-server-per-home lock first and releases it last (#406, #709).
 
-The refusal test holds the lock the way a foreign ``cao-server`` would (raw
+The refusal test holds the lock the way a foreign ``museloop-server`` would (raw
 ``flock`` on a second descriptor; ``flock`` contends per open file description,
 so this is the cross-process case without a second process) and asserts the
-lifespan exits before ``init_db`` runs. ``test/fixtures/test_cao_server.py``
-repeats the refusal against a real ``cao-server`` subprocess.
+lifespan exits before ``init_db`` runs. ``test/fixtures/test_museloop_server.py``
+repeats the refusal against a real ``museloop-server`` subprocess.
 """
 
 from __future__ import annotations
@@ -19,10 +19,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.api.main import app, lifespan
-from cli_agent_orchestrator.plugins import PluginRegistry
-from cli_agent_orchestrator.utils import server_lock
-from cli_agent_orchestrator.utils.server_lock import ServerLockHeldError, acquire_server_lock
+from museloop.api.main import app, lifespan
+from museloop.plugins import PluginRegistry
+from museloop.utils import server_lock
+from museloop.utils.server_lock import ServerLockHeldError, acquire_server_lock
 
 
 async def _fake_flow_daemon() -> None:
@@ -37,13 +37,13 @@ def _patch_startup_side_effects(stack: ExitStack) -> MagicMock:
     """No-op everything the lifespan touches after the lock. Returns the init_db mock."""
 
     def patch_main(name: str, **kwargs):
-        return stack.enter_context(patch(f"cli_agent_orchestrator.api.main.{name}", **kwargs))
+        return stack.enter_context(patch(f"museloop.api.main.{name}", **kwargs))
 
     patch_main("setup_logging")
     init_db = patch_main("init_db")
     stack.enter_context(
         patch(
-            "cli_agent_orchestrator.services.memory_reconciliation.reconcile_memory_startup",
+            "museloop.services.memory_reconciliation.reconcile_memory_startup",
             return_value=None,
         )
     )
@@ -85,10 +85,10 @@ async def test_lifespan_refuses_before_init_db_when_another_server_owns_the_home
         init_db.assert_not_called()
         err = capsys.readouterr().err
         assert err.splitlines()[:2] == [
-            "cao: another server (PID 4242, port 9889, started 2026-10-21T14:03Z) already owns",
+            "museloop: another server (PID 4242, port 9889, started 2026-10-21T14:03Z) already owns",
             f"     {lock_path.parent}",
         ]
-        assert "different CAO_HOME_DIR and --port" in err
+        assert "different MUSELOOP_HOME_DIR and --port" in err
     finally:
         os.close(foreign_fd)
 
@@ -119,8 +119,8 @@ async def test_lifespan_holds_the_lock_while_running_and_releases_on_shutdown(
 async def test_lifespan_falls_back_to_configured_port_without_main(
     tmp_path: Path, monkeypatch
 ) -> None:
-    """``uvicorn cli_agent_orchestrator.api.main:app`` never runs ``main()``."""
-    from cli_agent_orchestrator.api import main as api_main
+    """``uvicorn museloop.api.main:app`` never runs ``main()``."""
+    from museloop.api import main as api_main
 
     lock_path = tmp_path / "home" / "server.lock"
     monkeypatch.setattr(server_lock, "SERVER_LOCK_FILE", lock_path)

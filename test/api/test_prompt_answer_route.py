@@ -4,8 +4,8 @@ from unittest.mock import call, patch
 
 import pytest
 
-from cli_agent_orchestrator.api.main import _answered_generations
-from cli_agent_orchestrator.services.prompt_answer_service import prompt_chip_answers
+from museloop.api.main import _answered_generations
+from museloop.services.prompt_answer_service import prompt_chip_answers
 
 TERMINAL_ID = "abcd" + "1234"
 
@@ -28,7 +28,7 @@ def test_hermes_numbered_clarify_has_no_answer_chips():
 
 def test_stale_prompt_binding_refuses_new_prompt_with_same_generation(client):
     terminal_id = "abcd" + "1234"
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -63,7 +63,7 @@ def test_arrow_repaint_requires_rebinding_before_enter(client):
         "status_generation": 7,
         "output_generation": 11,
     }
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.side_effect = lambda _: terminal.copy()
         service.get_output.return_value = "Hermes needs your input\n1. One\n2. Two"
         initial = client.get(f"/terminals/{terminal_id}/answer-options").json()
@@ -112,7 +112,7 @@ def test_prompt_binding_refuses_same_text_replayed_or_server_restart(client):
         "status_generation": 7,
         "output_generation": 11,
     }
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.side_effect = lambda _: terminal.copy()
         service.get_output.return_value = "Choice [o/s/a/D]:"
         options = client.get(f"/terminals/{terminal_id}/answer-options").json()
@@ -142,7 +142,7 @@ def test_prompt_binding_refuses_same_text_replayed_or_server_restart(client):
 
 def test_server_run_id_refuses_unchanged_output_and_generation(client):
     terminal_id = "abcd" + "1234"
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -175,7 +175,7 @@ def test_server_run_id_refuses_unchanged_output_and_generation(client):
 )
 def test_missing_or_partial_binding_refused_before_send(client, binding):
     terminal_id = "abcd" + "1234"
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -198,7 +198,7 @@ def test_missing_or_partial_binding_refused_before_send(client, binding):
 
 def test_chip_mapping_uses_the_same_output_read_as_its_digest(client):
     terminal_id = "abcd" + "1234"
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -228,7 +228,7 @@ def test_stale_hermes_approval_does_not_offer_once_for_live_yes_no(client):
     )
     assert prompt_chip_answers("hermes", output) == []
     assert prompt_chip_answers("hermes", output + "\nChoice [o/s/a/D]:") == ["o"]
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -247,7 +247,7 @@ def test_stale_hermes_approval_does_not_offer_once_for_live_yes_no(client):
 
 def test_recent_answered_hermes_approval_does_not_answer_live_yes_no(client):
     terminal_id = "abcd" + "1234"
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -272,7 +272,7 @@ def test_recent_answered_hermes_approval_does_not_answer_live_yes_no(client):
 
 def test_recent_hermes_approval_does_not_override_other_yes_no_questions(client):
     terminal_id = "abcd" + "1234"
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -297,7 +297,7 @@ def test_recent_hermes_approval_does_not_override_other_yes_no_questions(client)
 
 def test_hermes_approval_does_not_override_later_yes_no_with_suffix(client):
     terminal_id = "abcd" + "1234"
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -327,7 +327,7 @@ def test_hermes_approval_does_not_override_later_yes_no_with_suffix(client):
 
 def test_later_yes_no_blocks_once_even_without_answered_approval(client):
     terminal_id = "abcd" + "1234"
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -355,7 +355,7 @@ def test_later_yes_no_blocks_once_even_without_answered_approval(client):
 def test_answered_hermes_approval_alone_never_offers_once(client):
     output = "Choice [o/s/a/D]: o\n✓ Allowed once"
     assert prompt_chip_answers("hermes", output) == []
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -380,7 +380,7 @@ def test_old_hermes_approval_cannot_authorize_new_unmarked_prompt(client):
         + "\nAllow once   Allow always   Reject"
     )
     assert prompt_chip_answers("hermes", output) == []
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -414,7 +414,7 @@ def test_codex_approval_with_terminal_escapes_has_chips():
 @pytest.mark.parametrize("answer", ["1", "2", "3", "4"])
 def test_hermes_numbered_digit_refuses_without_spending_generation(client, answer):
     terminal_id = "abcd" + "1234"
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -444,7 +444,7 @@ def test_hermes_numbered_digit_refuses_without_spending_generation(client, answe
 
 def test_old_hermes_clarify_does_not_mislabel_live_approval_digit(client):
     terminal_id = "abcd" + "1234"
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -464,7 +464,7 @@ def test_old_hermes_clarify_does_not_mislabel_live_approval_digit(client):
 
 def test_old_hermes_clarify_outside_window_does_not_mislabel_digit(client):
     terminal_id = "abcd" + "1234"
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -488,7 +488,7 @@ def test_old_hermes_clarify_outside_window_does_not_mislabel_digit(client):
 
 def test_hermes_numbered_marker_split_by_sgr_still_refuses_digit(client):
     terminal_id = "abcd" + "1234"
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -543,7 +543,7 @@ def clear_answered_generations():
     ],
 )
 def test_answer_provider_mapping(client, provider, answer, output, keys, inputs):
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": provider,
@@ -561,7 +561,7 @@ def test_answer_provider_mapping(client, provider, answer, output, keys, inputs)
 
 
 def test_answer_refuses_stale_or_changed_prompt(client):
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         for status, generation in (("idle", 7), ("waiting_user_answer", 8)):
             service.get_terminal.return_value = {
                 "status": status,
@@ -579,7 +579,7 @@ def test_answer_refuses_stale_or_changed_prompt(client):
 
 
 def test_unknown_provider_never_pastes_an_answer(client):
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "unknown",
@@ -599,7 +599,7 @@ def test_no_chip_on_real_codex_approval_modal_sends_escape_only(client):
     output = (
         Path(__file__).resolve().parents[1] / "providers/fixtures/codex_approval_modal_raw.txt"
     ).read_text(encoding="utf-8")
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "codex",
@@ -618,7 +618,7 @@ def test_historical_codex_modal_is_not_an_active_chip(client):
     output = (
         Path(__file__).resolve().parents[1] / "providers/fixtures/codex_approval_modal_raw.txt"
     ).read_text(encoding="utf-8")
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "codex",
@@ -637,7 +637,7 @@ def test_real_claude_permission_menu_refuses_number_instead_of_entering_first_ro
         Path(__file__).resolve().parents[1]
         / "providers/fixtures/claude_code_2332_write_permission_prompt_raw.txt"
     ).read_text(encoding="utf-8")
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "claude_code",
@@ -670,7 +670,7 @@ def test_real_claude_permission_menu_refuses_number_instead_of_entering_first_ro
     ],
 )
 def test_answer_options_are_from_the_server_mapping(client, provider, output, expected):
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": provider,
@@ -686,7 +686,7 @@ def test_answer_options_are_from_the_server_mapping(client, provider, output, ex
 
 def test_stale_clarify_does_not_override_new_approval(client):
     output = "Hermes needs your input\n1. Alpha\n2. Beta\nOther (type below)\nChoice [o/s/a/D]:"
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -698,7 +698,7 @@ def test_stale_clarify_does_not_override_new_approval(client):
 
 
 def test_answer_options_require_waiting_status(client):
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "processing",
             "provider": "hermes",
@@ -711,7 +711,7 @@ def test_answer_options_require_waiting_status(client):
 
 
 def test_web_chip_labels_equal_server_answer_vocabulary():
-    from cli_agent_orchestrator.services.prompt_answer_service import prompt_chip_answers
+    from museloop.services.prompt_answer_service import prompt_chip_answers
 
     source = (
         Path(__file__).resolve().parents[2] / "web/src/components/mobile/MessageBar.tsx"
@@ -742,7 +742,7 @@ def test_real_claude_menu_refuses_typed_answer_without_any_send(client, answer):
         .read_bytes()
         .decode("utf-8")
     )
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "claude_code",
@@ -760,9 +760,9 @@ def test_real_claude_menu_refuses_typed_answer_without_any_send(client, answer):
 
 
 def test_blocked_key_does_not_spend_generation(client):
-    from cli_agent_orchestrator.services.terminal_service import TerminalInputBlockedError
+    from museloop.services.terminal_service import TerminalInputBlockedError
 
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -784,7 +784,7 @@ def test_blocked_key_does_not_spend_generation(client):
 
 
 def test_navigation_does_not_spend_generation(client):
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -808,7 +808,7 @@ def test_navigation_does_not_spend_generation(client):
 
 
 def test_refusal_before_send_does_not_spend_generation(client):
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -829,8 +829,8 @@ def test_refusal_before_send_does_not_spend_generation(client):
 
 def test_registry_failure_before_dispatch_does_not_spend_generation(client):
     with (
-        patch("cli_agent_orchestrator.api.main.terminal_service") as service,
-        patch("cli_agent_orchestrator.api.main.get_plugin_registry") as registry,
+        patch("museloop.api.main.terminal_service") as service,
+        patch("museloop.api.main.get_plugin_registry") as registry,
     ):
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
@@ -850,7 +850,7 @@ def test_registry_failure_before_dispatch_does_not_spend_generation(client):
 
 
 def test_possible_partial_send_is_typed_500_and_spends_generation(client):
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -870,7 +870,7 @@ def test_possible_partial_send_is_typed_500_and_spends_generation(client):
 
 
 def test_answer_double_tap_is_refused(client):
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "codex",
@@ -889,7 +889,7 @@ def test_answer_double_tap_is_refused(client):
 
 
 def test_prompt_keys_are_bound_to_generation(client):
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "codex",
@@ -918,7 +918,7 @@ def test_prompt_keys_are_bound_to_generation(client):
     ],
 )
 def test_unmapped_dialog_answer_is_refused(client, answer, provider, output):
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": provider,
@@ -937,7 +937,7 @@ def test_unmapped_dialog_answer_is_refused(client, answer, provider, output):
 
 
 def test_keys_allowlist_and_mutual_exclusivity(client):
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",
@@ -960,7 +960,7 @@ def test_concurrent_double_tap_sends_only_once(client):
     from contextlib import contextmanager
     from threading import Event
 
-    from cli_agent_orchestrator.api.main import _hold_prompt_answer_lock
+    from museloop.api.main import _hold_prompt_answer_lock
 
     started = Event()
     second_acquiring = Event()
@@ -977,8 +977,8 @@ def test_concurrent_double_tap_sends_only_once(client):
             yield
 
     with (
-        patch("cli_agent_orchestrator.api.main.terminal_service") as service,
-        patch("cli_agent_orchestrator.api.main._hold_prompt_answer_lock", observed_lock),
+        patch("museloop.api.main.terminal_service") as service,
+        patch("museloop.api.main._hold_prompt_answer_lock", observed_lock),
     ):
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
@@ -1027,7 +1027,7 @@ def test_answers_to_different_terminals_do_not_wait_for_each_other(client):
     release_first = Event()
     first_id = "abcd" + "1234"
     second_id = "beef" + "1234"
-    with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+    with patch("museloop.api.main.terminal_service") as service:
         service.get_terminal.return_value = {
             "status": "waiting_user_answer",
             "provider": "hermes",

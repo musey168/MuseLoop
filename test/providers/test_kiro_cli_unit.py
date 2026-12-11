@@ -8,9 +8,9 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.kiro_cli import TUI_CREDITS_PATTERN, KiroCliProvider
-from cli_agent_orchestrator.providers.kiro_identity import KiroAgentIdentityError
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.kiro_cli import TUI_CREDITS_PATTERN, KiroCliProvider
+from museloop.providers.kiro_identity import KiroAgentIdentityError
 
 # Test fixtures directory
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
@@ -42,10 +42,10 @@ class TestKiroCliProviderInitialization:
     """Test Kiro CLI provider initialization."""
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kiro_cli.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.load_agent_profile")
+    @patch("museloop.providers.kiro_cli.wait_for_shell")
+    @patch("museloop.providers.kiro_cli.wait_until_status")
+    @patch("museloop.providers.kiro_cli.get_backend")
     async def test_initialize_success(
         self, mock_tmux, mock_wait_status, mock_wait_shell, mock_load_profile
     ):
@@ -68,8 +68,8 @@ class TestKiroCliProviderInitialization:
         mock_wait_status.assert_called_once()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.wait_for_shell")
+    @patch("museloop.providers.kiro_cli.get_backend")
     async def test_initialize_shell_timeout(self, mock_tmux, mock_wait_shell):
         """Test initialization with shell timeout."""
         mock_wait_shell.return_value = False
@@ -80,10 +80,10 @@ class TestKiroCliProviderInitialization:
             await provider.initialize()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kiro_cli.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.load_agent_profile")
+    @patch("museloop.providers.kiro_cli.wait_for_shell")
+    @patch("museloop.providers.kiro_cli.wait_until_status")
+    @patch("museloop.providers.kiro_cli.get_backend")
     async def test_initialize_kiro_cli_timeout(
         self, mock_tmux, mock_wait_status, mock_wait_shell, mock_load_profile
     ):
@@ -107,10 +107,10 @@ class TestKiroCliProviderInitialization:
         assert mock_tmux.return_value.send_keys.call_count == 1
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kiro_cli.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.load_agent_profile")
+    @patch("museloop.providers.kiro_cli.wait_for_shell")
+    @patch("museloop.providers.kiro_cli.wait_until_status")
+    @patch("museloop.providers.kiro_cli.get_backend")
     async def test_initialize_never_retries_with_legacy_ui(
         self, mock_tmux, mock_wait_status, mock_wait_shell, mock_load_profile
     ):
@@ -142,10 +142,10 @@ class TestKiroCliProviderInitialization:
         assert not any("--legacy-ui" in str(c.args) for c in calls)
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kiro_cli.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.load_agent_profile")
+    @patch("museloop.providers.kiro_cli.wait_for_shell")
+    @patch("museloop.providers.kiro_cli.wait_until_status")
+    @patch("museloop.providers.kiro_cli.get_backend")
     async def test_initialize_yolo_launches_without_legacy_ui(
         self, mock_tmux, mock_wait_status, mock_wait_shell, mock_load_profile
     ):
@@ -173,10 +173,10 @@ class TestKiroCliProviderInitialization:
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kiro_cli.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.load_agent_profile")
+    @patch("museloop.providers.kiro_cli.wait_for_shell")
+    @patch("museloop.providers.kiro_cli.wait_until_status")
+    @patch("museloop.providers.kiro_cli.get_backend")
     async def test_initialize_passes_profile_model(
         self, mock_tmux, mock_wait_status, mock_wait_shell, mock_load_profile
     ):
@@ -198,7 +198,7 @@ class TestKiroCliProviderInitialization:
             "--model claude-opus-4-6 --agent developer",
         )
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.load_agent_profile")
+    @patch("museloop.providers.kiro_cli.load_agent_profile")
     def test_get_profile_model_explicit_override_wins_over_profile_model(self, mock_load_profile):
         profile = Mock()
         profile.model = "claude-opus-4-6"
@@ -212,22 +212,22 @@ class TestKiroCliProviderInitialization:
 
     def test_get_profile_model_explicit_override_applies_without_loading_profile(self):
         """An explicit override short-circuits before even attempting to
-        load the CAO agent profile from disk."""
+        load the MUSELOOP agent profile from disk."""
         provider = KiroCliProvider(
             "test1234", "test-session", "window-0", "developer", model="fable-5"
         )
 
-        with patch("cli_agent_orchestrator.providers.kiro_cli.load_agent_profile") as mock_load:
+        with patch("museloop.providers.kiro_cli.load_agent_profile") as mock_load:
             result = provider._get_profile_model()
 
         assert result == "fable-5"
         mock_load.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kiro_cli.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.load_agent_profile")
+    @patch("museloop.providers.kiro_cli.wait_for_shell")
+    @patch("museloop.providers.kiro_cli.wait_until_status")
+    @patch("museloop.providers.kiro_cli.get_backend")
     async def test_initialize_yolo_and_model_combine(
         self, mock_tmux, mock_wait_status, mock_wait_shell, mock_load_profile
     ):
@@ -252,10 +252,10 @@ class TestKiroCliProviderInitialization:
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kiro_cli.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.load_agent_profile")
+    @patch("museloop.providers.kiro_cli.wait_for_shell")
+    @patch("museloop.providers.kiro_cli.wait_until_status")
+    @patch("museloop.providers.kiro_cli.get_backend")
     async def test_initialize_yolo_no_fallback_on_timeout(
         self, mock_tmux, mock_wait_status, mock_wait_shell, mock_load_profile
     ):
@@ -281,10 +281,10 @@ class TestKiroCliProviderInitialization:
         assert mock_tmux.return_value.send_keys.call_count == 1
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kiro_cli.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.load_agent_profile")
+    @patch("museloop.providers.kiro_cli.wait_for_shell")
+    @patch("museloop.providers.kiro_cli.wait_until_status")
+    @patch("museloop.providers.kiro_cli.get_backend")
     async def test_initialize_non_yolo_timeout_does_not_retry_and_keeps_model(
         self, mock_tmux, mock_wait_status, mock_wait_shell, mock_load_profile
     ):
@@ -310,11 +310,11 @@ class TestKiroCliProviderInitialization:
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.status_monitor.status_monitor")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.services.status_monitor.status_monitor")
+    @patch("museloop.providers.kiro_cli.load_agent_profile")
+    @patch("museloop.providers.kiro_cli.wait_for_shell")
+    @patch("museloop.providers.kiro_cli.wait_until_status")
+    @patch("museloop.providers.kiro_cli.get_backend")
     async def test_initialize_answers_trust_all_tools_dialog(
         self, mock_tmux, mock_wait_status, mock_wait_shell, mock_load_profile, mock_status_monitor
     ):
@@ -348,9 +348,9 @@ class TestKiroCliProviderInitialization:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("width", [130, 80])
-    @patch("cli_agent_orchestrator.services.status_monitor.status_monitor")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.services.status_monitor.status_monitor")
+    @patch("museloop.providers.kiro_cli.wait_until_status")
+    @patch("museloop.providers.kiro_cli.get_backend")
     async def test_wrapped_trust_dialog_is_verified(
         self, mock_tmux, mock_wait_status, mock_status_monitor, width
     ):
@@ -389,9 +389,9 @@ class TestKiroCliProviderInitialization:
             "cursor_above_body",
         ],
     )
-    @patch("cli_agent_orchestrator.services.status_monitor.status_monitor")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.services.status_monitor.status_monitor")
+    @patch("museloop.providers.kiro_cli.wait_until_status")
+    @patch("museloop.providers.kiro_cli.get_backend")
     async def test_old_consent_above_current_selector_is_not_answered(
         self, mock_tmux, mock_wait_status, mock_status_monitor, variation
     ):
@@ -444,11 +444,11 @@ class TestKiroCliProviderInitialization:
         mock_tmux.return_value.send_special_key.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.status_monitor.status_monitor")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.services.status_monitor.status_monitor")
+    @patch("museloop.providers.kiro_cli.load_agent_profile")
+    @patch("museloop.providers.kiro_cli.wait_for_shell")
+    @patch("museloop.providers.kiro_cli.wait_until_status")
+    @patch("museloop.providers.kiro_cli.get_backend")
     async def test_initialize_waiting_but_not_consent_dialog_fails_closed(
         self, mock_tmux, mock_wait_status, mock_wait_shell, mock_load_profile, mock_status_monitor
     ):
@@ -477,11 +477,11 @@ class TestKiroCliProviderInitialization:
         mock_tmux.return_value.send_special_key.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.status_monitor.status_monitor")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.services.status_monitor.status_monitor")
+    @patch("museloop.providers.kiro_cli.load_agent_profile")
+    @patch("museloop.providers.kiro_cli.wait_for_shell")
+    @patch("museloop.providers.kiro_cli.wait_until_status")
+    @patch("museloop.providers.kiro_cli.get_backend")
     async def test_initialize_dialog_answered_but_prompt_times_out_raises(
         self, mock_tmux, mock_wait_status, mock_wait_shell, mock_load_profile, mock_status_monitor
     ):
@@ -514,11 +514,11 @@ class TestKiroCliProviderInitialization:
         assert not any("--legacy-ui" in c for c in commands)
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.status_monitor.status_monitor")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.services.status_monitor.status_monitor")
+    @patch("museloop.providers.kiro_cli.load_agent_profile")
+    @patch("museloop.providers.kiro_cli.wait_for_shell")
+    @patch("museloop.providers.kiro_cli.wait_until_status")
+    @patch("museloop.providers.kiro_cli.get_backend")
     async def test_initialize_no_dialog_sends_no_special_keys(
         self, mock_tmux, mock_wait_status, mock_wait_shell, mock_load_profile, mock_status_monitor
     ):
@@ -582,17 +582,17 @@ class TestKiroCliAgentIdentityGuard:
     @pytest.fixture
     def launch(self, monkeypatch):
         monkeypatch.setattr(
-            "cli_agent_orchestrator.providers.kiro_cli.IDENTITY_HEADER_READ_INTERVAL_S", 0
+            "museloop.providers.kiro_cli.IDENTITY_HEADER_READ_INTERVAL_S", 0
         )
         with (
-            patch("cli_agent_orchestrator.providers.kiro_cli.get_backend") as backend,
-            patch("cli_agent_orchestrator.providers.kiro_cli.wait_for_shell", return_value=True),
-            patch("cli_agent_orchestrator.providers.kiro_cli.wait_until_status", return_value=True),
+            patch("museloop.providers.kiro_cli.get_backend") as backend,
+            patch("museloop.providers.kiro_cli.wait_for_shell", return_value=True),
+            patch("museloop.providers.kiro_cli.wait_until_status", return_value=True),
             patch(
-                "cli_agent_orchestrator.providers.kiro_cli.load_agent_profile",
+                "museloop.providers.kiro_cli.load_agent_profile",
                 side_effect=FileNotFoundError("no profile"),
             ),
-            patch("cli_agent_orchestrator.services.status_monitor.status_monitor") as monitor,
+            patch("museloop.services.status_monitor.status_monitor") as monitor,
         ):
             monitor.get_status.return_value = TerminalStatus.IDLE
             yield backend.return_value
@@ -621,7 +621,7 @@ class TestKiroCliAgentIdentityGuard:
         assert provider.identity_verified is True
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("running", ["kiro_default", "cao-null", "reviewer"])
+    @pytest.mark.parametrize("running", ["kiro_default", "museloop-null", "reviewer"])
     async def test_another_agent_is_refused_and_nothing_is_typed(self, launch, running):
         launch.get_history.return_value = _launch_screen(f"{running} · auto · ◔ 4% · Midway: 1h")
         provider = KiroCliProvider("test1234", "test-session", "window-0", "developer")
@@ -671,7 +671,7 @@ class TestKiroCliAgentIdentityGuard:
 
     @pytest.mark.asyncio
     async def test_a_screen_without_a_header_is_reread_then_refused(self, launch):
-        from cli_agent_orchestrator.providers.kiro_cli import IDENTITY_HEADER_READS
+        from museloop.providers.kiro_cli import IDENTITY_HEADER_READS
 
         launch.get_history.return_value = _launch_screen("")
         provider = KiroCliProvider("test1234", "test-session", "window-0", "developer")
@@ -694,7 +694,7 @@ class TestKiroCliAgentIdentityGuard:
 
         with (
             patch(
-                "cli_agent_orchestrator.providers.kiro_cli.wait_until_status", return_value=False
+                "museloop.providers.kiro_cli.wait_until_status", return_value=False
             ),
             pytest.raises(TimeoutError),
         ):
@@ -727,7 +727,7 @@ class TestKiroCliAgentIdentityGuard:
     @pytest.mark.asyncio
     async def test_the_consent_dialog_answer_is_the_only_input_before_a_refusal(self, launch):
         """The trust dialog's Down+Enter still happens; nothing follows a wrong header."""
-        from cli_agent_orchestrator.services.status_monitor import status_monitor
+        from museloop.services.status_monitor import status_monitor
 
         status_monitor.get_status.return_value = TerminalStatus.WAITING_USER_ANSWER
         launch.get_history.side_effect = _screens(
@@ -1205,7 +1205,7 @@ class TestKiroCliProviderRegexPatterns:
 
     def test_green_arrow_pattern(self):
         """Test green arrow pattern detection."""
-        from cli_agent_orchestrator.providers.kiro_cli import GREEN_ARROW_PATTERN
+        from museloop.providers.kiro_cli import GREEN_ARROW_PATTERN
 
         # Should match (test with ANSI-cleaned input)
         assert re.search(GREEN_ARROW_PATTERN, "> ")
@@ -1259,7 +1259,7 @@ class TestKiroCliProviderRegexPatterns:
 
     def test_permission_prompt_pattern(self):
         """Test permission prompt detection (a linear scan since the ReDoS fix)."""
-        from cli_agent_orchestrator.providers.kiro_cli import _legacy_permission_prompt_spans
+        from museloop.providers.kiro_cli import _legacy_permission_prompt_spans
 
         permission_text = "Allow this action? [y/n/t]: [developer]>"
         assert _legacy_permission_prompt_spans(permission_text) == [
@@ -1282,7 +1282,7 @@ class TestKiroCliProviderRegexPatterns:
 
     def test_ansi_code_cleaning(self):
         """Test ANSI code pattern cleaning."""
-        from cli_agent_orchestrator.utils.text import strip_terminal_escapes
+        from museloop.utils.text import strip_terminal_escapes
 
         text = "\x1b[36mColored text\x1b[39m normal text"
         cleaned = strip_terminal_escapes(text)
@@ -1425,7 +1425,7 @@ class TestKiroCliProviderEdgeCases:
         provider = KiroCliProvider("test1234", "test-session", "window-0", "developer")
         pattern = provider.get_idle_pattern_for_log()
 
-        from cli_agent_orchestrator.providers.kiro_cli import (
+        from museloop.providers.kiro_cli import (
             IDLE_PROMPT_PATTERN_LOG,
             NEW_TUI_IDLE_PATTERN_LOG,
         )
@@ -1526,7 +1526,7 @@ class TestKiroCliProviderEdgeCases:
 class TestKiroCliNewTuiSupport:
     """Test new Kiro CLI TUI format detection (without --legacy-ui)."""
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_new_tui_idle_detection(self, mock_tmux):
         """Test IDLE detection with new TUI prompt format."""
         output = (
@@ -1538,7 +1538,7 @@ class TestKiroCliNewTuiSupport:
 
         assert status == TerminalStatus.IDLE
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_new_tui_completed_detection(self, mock_tmux):
         """Test COMPLETED detection with new TUI: green arrow + new idle prompt."""
         output = (
@@ -1553,7 +1553,7 @@ class TestKiroCliNewTuiSupport:
 
         assert status == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_new_tui_processing_detection(self, mock_tmux):
         """Test PROCESSING when new TUI idle prompt is absent."""
         output = "code_supervisor · claude-opus-4.6-1m · ◔ 1%\n" "Generating response..."
@@ -1580,7 +1580,7 @@ class TestKiroCliNewTuiSupport:
             "A network failure occurred during the response stream:",
         ],
     )
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_new_tui_kiro_error_text_is_error(self, mock_tmux, error_text):
         """A Kiro error text above the idle prompt is ERROR, not a completed answer."""
         output = (
@@ -1593,7 +1593,7 @@ class TestKiroCliNewTuiSupport:
 
         assert provider.get_status(output) == TerminalStatus.ERROR
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_new_tui_answer_about_rate_limits_is_completed(self, mock_tmux):
         """An answer that only talks about rate limits is not an error text."""
         output = (
@@ -1606,7 +1606,7 @@ class TestKiroCliNewTuiSupport:
 
         assert provider.get_status(output) == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_new_tui_extraction(self, mock_tmux):
         """Test message extraction with new TUI idle prompt as boundary."""
         output = (
@@ -1622,7 +1622,7 @@ class TestKiroCliNewTuiSupport:
         assert "Complete response here" in message
         assert "multiple lines" in message
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_new_tui_permission_prompt(self, mock_tmux):
         """Test WAITING_USER_ANSWER with new TUI and permission prompt."""
         output = (
@@ -1662,7 +1662,7 @@ class TestKiroCliTuiMode:
     separator-based message extraction used in Kiro CLI's new TUI.
     """
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_tui_idle_detection(self, mock_tmux):
         """Test IDLE detection with pure TUI output."""
         output = load_fixture("kiro_cli_tui_idle_output.txt")
@@ -1672,7 +1672,7 @@ class TestKiroCliTuiMode:
 
         assert status == TerminalStatus.IDLE
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_tui_completed_detection(self, mock_tmux):
         """Test COMPLETED detection with Credits marker + idle prompt."""
         output = load_fixture("kiro_cli_tui_completed_output.txt")
@@ -1682,7 +1682,7 @@ class TestKiroCliTuiMode:
 
         assert status == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_tui_processing_detection(self, mock_tmux):
         """Test PROCESSING when TUI idle prompt is absent."""
         output = load_fixture("kiro_cli_tui_processing_output.txt")
@@ -1723,7 +1723,7 @@ class TestKiroCliTuiMode:
         # Should NOT contain user message
         assert "Show me Python and JavaScript examples" not in message
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_tui_extraction_no_credits(self, mock_tmux):
         """Test extraction fails when no Credits marker or green arrow present."""
         output = (
@@ -1739,7 +1739,7 @@ class TestKiroCliTuiMode:
         with pytest.raises(ValueError, match="no Credits marker"):
             provider.extract_last_message_from_script(output)
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_tui_extraction_no_separator(self, mock_tmux):
         """Test extraction fails when Credits present but no separator."""
         output = (
@@ -1754,7 +1754,7 @@ class TestKiroCliTuiMode:
         with pytest.raises(ValueError, match="no separator found near Credits"):
             provider.extract_last_message_from_script(output)
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_tui_extraction_kiro2_forward_scan(self, mock_tmux):
         """Test extraction exercises the Kiro 2.0 forward scan path.
 
@@ -1782,7 +1782,7 @@ class TestKiroCliTuiMode:
 
     def test_tui_credits_pattern(self):
         """Test TUI Credits pattern matches expected formats."""
-        from cli_agent_orchestrator.providers.kiro_cli import TUI_CREDITS_PATTERN
+        from museloop.providers.kiro_cli import TUI_CREDITS_PATTERN
 
         assert re.search(TUI_CREDITS_PATTERN, "▸ Credits: 0.24 • Time: 3s")
         assert re.search(TUI_CREDITS_PATTERN, "▸ Credits: 12.5 • Time: 45s")
@@ -1791,7 +1791,7 @@ class TestKiroCliTuiMode:
 
     def test_tui_separator_pattern(self):
         """Test TUI separator pattern matches expected formats."""
-        from cli_agent_orchestrator.providers.kiro_cli import TUI_SEPARATOR_PATTERN
+        from museloop.providers.kiro_cli import TUI_SEPARATOR_PATTERN
 
         assert re.search(
             TUI_SEPARATOR_PATTERN, "────────────────────────────────────────────────────"
@@ -1802,7 +1802,7 @@ class TestKiroCliTuiMode:
         assert not re.search(TUI_SEPARATOR_PATTERN, "---")  # Wrong character
         assert not re.search(TUI_SEPARATOR_PATTERN, "────────")  # 8 chars — could be markdown, skip
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_tui_status_extraction_synchronization(self, mock_tmux):
         """Test that COMPLETED status guarantees extraction succeeds for TUI output."""
         output = load_fixture("kiro_cli_tui_completed_output.txt")
@@ -1818,7 +1818,7 @@ class TestKiroCliTuiMode:
         assert len(message) > 0
         assert "comprehensive response" in message
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_tui_credits_without_idle_is_processing(self, mock_tmux):
         """Test that Credits marker without idle prompt after it = PROCESSING."""
         output = (
@@ -1836,7 +1836,7 @@ class TestKiroCliTuiMode:
         # Credits present but no idle prompt after → still processing (TUI redrawing)
         assert status == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_tui_kiro_is_working_processing(self, mock_tmux):
         """Test PROCESSING detected via 'Kiro is working' ghost text."""
         output = (
@@ -1851,7 +1851,7 @@ class TestKiroCliTuiMode:
 
         assert status == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_tui_kiro_is_working_takes_priority(self, mock_tmux):
         """Test 'Kiro is working' after idle prompt still returns PROCESSING.
 
@@ -1871,7 +1871,7 @@ class TestKiroCliTuiMode:
         # idle prompt is BEFORE "Kiro is working" → no idle after last working → PROCESSING
         assert status == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_tui_stale_kiro_is_working_before_idle_yields_idle(self, mock_tmux):
         """Test that a stale 'Kiro is working' line does not block IDLE detection.
 
@@ -1893,7 +1893,7 @@ class TestKiroCliTuiMode:
 
         assert status == TerminalStatus.IDLE
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_tui_stale_kiro_is_working_with_credits_yields_completed(self, mock_tmux):
         """Test COMPLETED when stale 'Kiro is working' precedes credits + idle prompt.
 
@@ -1918,7 +1918,7 @@ class TestKiroCliTuiMode:
 
         assert status == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_tui_multiple_stale_kiro_is_working_lines_yield_idle(self, mock_tmux):
         """Test that multiple stale 'Kiro is working' lines all before the idle
         prompt still resolve to IDLE (uses the *last* working-line position)."""
@@ -1934,7 +1934,7 @@ class TestKiroCliTuiMode:
 
         assert status == TerminalStatus.IDLE
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_tui_permission_prompt_detection(self, mock_tmux):
         """Test WAITING_USER_ANSWER with TUI permission prompt (Yes/No/Always Allow)."""
         output = (
@@ -1952,13 +1952,13 @@ class TestKiroCliTuiMode:
 
     def test_tui_processing_pattern(self):
         """Test TUI processing pattern matches expected format."""
-        from cli_agent_orchestrator.providers.kiro_cli import TUI_PROCESSING_PATTERN
+        from museloop.providers.kiro_cli import TUI_PROCESSING_PATTERN
 
         assert re.search(TUI_PROCESSING_PATTERN, "Kiro is working")
         assert re.search(TUI_PROCESSING_PATTERN, " Kiro is working ")
         assert not re.search(TUI_PROCESSING_PATTERN, "Kiro is idle")
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_tui_initializing_without_idle_yields_processing(self, mock_backend):
         """Spinner visible without idle prompt means still initializing."""
         output = (
@@ -1972,7 +1972,7 @@ class TestKiroCliTuiMode:
 
         assert status == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_tui_initializing_with_idle_after_yields_idle(self, mock_backend):
         """Idle prompt appearing after init text means TUI finished booting.
 
@@ -1992,7 +1992,7 @@ class TestKiroCliTuiMode:
 
         assert status == TerminalStatus.IDLE
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_tui_initializing_cleared_allows_idle(self, mock_tmux):
         """After init completes, Kiro clears 'Initializing...' and IDLE resolves."""
         output = (
@@ -2008,7 +2008,7 @@ class TestKiroCliTuiMode:
 
     def test_tui_initializing_pattern(self):
         """Test TUI initializing pattern matches expected format."""
-        from cli_agent_orchestrator.providers.kiro_cli import TUI_INITIALIZING_PATTERN
+        from museloop.providers.kiro_cli import TUI_INITIALIZING_PATTERN
 
         assert re.search(TUI_INITIALIZING_PATTERN, "● Initializing...")
         assert re.search(TUI_INITIALIZING_PATTERN, "Initializing...")
@@ -2027,7 +2027,7 @@ class TestKiroCliTuiMode:
             "2 of 5 mcp servers initialized. ctrl-c to start chatting now",
         )
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_kiro_28x_initializing_without_idle_yields_processing(self, mock_backend):
         """kiro 2.8.x boot text without idle prompt means still loading."""
         output = (
@@ -2038,7 +2038,7 @@ class TestKiroCliTuiMode:
         provider = KiroCliProvider("test1234", "test-session", "window-0", "developer")
         assert provider.get_status(output) == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_mcp_server_init_without_idle_yields_processing(self, mock_backend):
         """MCP boot line visible without idle prompt means still loading."""
         output = (
@@ -2049,7 +2049,7 @@ class TestKiroCliTuiMode:
         provider = KiroCliProvider("test1234", "test-session", "window-0", "developer")
         assert provider.get_status(output) == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_mcp_server_init_with_idle_after_yields_idle(self, mock_backend):
         """MCP boot line in buffer history with idle prompt after = ready.
 
@@ -2066,7 +2066,7 @@ class TestKiroCliTuiMode:
         provider = KiroCliProvider("test1234", "test-session", "window-0", "developer")
         assert provider.get_status(output) == TerminalStatus.IDLE
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_mcp_server_init_with_post_init_prompt_yields_idle(self, mock_backend):
         """Stale ``M of N mcp servers initialized`` line + real interactive
         prompt below means init has finished and we're idle.
@@ -2092,7 +2092,7 @@ class TestKiroCliTuiMode:
 
     def test_tui_permission_pattern(self):
         """Test TUI permission pattern matches expected formats."""
-        from cli_agent_orchestrator.providers.kiro_cli import TUI_PERMISSION_PATTERN
+        from museloop.providers.kiro_cli import TUI_PERMISSION_PATTERN
 
         assert re.search(TUI_PERMISSION_PATTERN, "Yes  No  Always Allow for this session")
         assert re.search(TUI_PERMISSION_PATTERN, "Yes No Always allow")
@@ -2100,7 +2100,7 @@ class TestKiroCliTuiMode:
         assert not re.search(TUI_PERMISSION_PATTERN, "Yes, I can help")
         assert not re.search(TUI_PERMISSION_PATTERN, "No problem")
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_tui_extraction_with_separator_in_agent_output(self, mock_tmux):
         """Test extraction works when agent output itself contains separator chars."""
         output = (
@@ -2124,7 +2124,7 @@ class TestKiroCliTuiMode:
         assert "box drawing character" in message
         assert "That line above" in message
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_tui_extraction_multi_turn(self, mock_tmux):
         """Test extraction picks latest turn when multiple Credits lines exist."""
         output = (
@@ -2156,7 +2156,7 @@ class TestKiroCliTuiMode:
 class TestKiroCliCheck3ShellBaseline:
     """Tests for Check 3: shell-baseline IDLE detection."""
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_check3_shell_match_returns_idle(self, mock_tmux):
         """No idle prompt + current command matches shell_baseline → IDLE.
 
@@ -2178,7 +2178,7 @@ class TestKiroCliCheck3ShellBaseline:
             "test-session", "window-0"
         )
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_check3_pre_init_shell_match_returns_processing(self, mock_backend):
         """Pre-init (`_initialized=False`) + current command matches shell_baseline → PROCESSING.
 
@@ -2197,7 +2197,7 @@ class TestKiroCliCheck3ShellBaseline:
         assert status == TerminalStatus.PROCESSING
         mock_backend.return_value.get_pane_current_command.assert_not_called()
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_check3_shell_mismatch_returns_processing(self, mock_tmux):
         """No idle prompt + current command differs from shell_baseline → PROCESSING."""
         output = "Some processing output without idle prompt"
@@ -2209,7 +2209,7 @@ class TestKiroCliCheck3ShellBaseline:
 
         assert status == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_check3_no_baseline_returns_processing_without_pane_query(self, mock_tmux):
         """No idle prompt + shell_baseline is None → PROCESSING, no pane command query."""
         output = "Some processing output without idle prompt"
@@ -2250,7 +2250,7 @@ class TestKiroCliCheck6NoCredits:
     # Check 6 — get_status()
     # -------------------------------------------------------------------------
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_check6_completed_after_input_received(self, mock_tmux):
         """Check 6 returns COMPLETED when idle prompt present and input was sent."""
         output = self._tui_output("validate this", "All checks pass.")
@@ -2261,7 +2261,7 @@ class TestKiroCliCheck6NoCredits:
 
         assert status == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_check6_idle_before_input_received(self, mock_tmux):
         """Check 6 must NOT fire during startup before any input is sent.
 
@@ -2281,7 +2281,7 @@ class TestKiroCliCheck6NoCredits:
 
         assert status == TerminalStatus.IDLE
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_check6_not_triggered_while_processing(self, mock_tmux):
         """Check 6 must not fire when 'Kiro is working' appears after idle prompt."""
         output = (
@@ -2381,7 +2381,7 @@ class TestKiroCliCheck6NoCredits:
 class TestKiroCli211Regressions:
     """Regression tests for kiro-cli 2.11+ TUI compatibility.
 
-    kiro-cli 2.11 changed three things that broke CAO's handoff flow:
+    kiro-cli 2.11 changed three things that broke MUSELOOP's handoff flow:
     1. Bracketed paste needs 2 Enters (not 1) to submit
     2. Processing indicator renamed from "Kiro is working" to "Thinking..."
     3. "ask a question or describe a task" placeholder stays visible in the
@@ -2394,7 +2394,7 @@ class TestKiroCli211Regressions:
 
     def test_thinking_pattern_treated_as_processing(self):
         """kiro 2.11's 'Thinking...' indicator must match TUI_PROCESSING_PATTERN."""
-        from cli_agent_orchestrator.providers.kiro_cli import TUI_PROCESSING_PATTERN
+        from museloop.providers.kiro_cli import TUI_PROCESSING_PATTERN
 
         assert re.search(TUI_PROCESSING_PATTERN, "⠹ Thinking... (esc to cancel)")
         # Old form still matches for pre-2.11 kiro
@@ -2407,7 +2407,7 @@ class TestKiroCli211Regressions:
             TUI_PROCESSING_PATTERN, "Kiro is working · 12s · Type to steer · Ctrl+S to queue"
         )
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_stale_idle_placeholder_does_not_trigger_completed(self, mock_backend):
         """kiro 2.11 renders the idle placeholder even during processing.
 
@@ -2433,7 +2433,7 @@ class TestKiroCli211Regressions:
             "(would tear down worker before it processes the task)"
         )
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_response_box_with_two_separators_yields_completed(self, mock_backend):
         """A real completion frame has two separators bracketing the response."""
         output = (
@@ -2450,7 +2450,7 @@ class TestKiroCli211Regressions:
         provider.mark_input_received()
         assert provider.get_status(output) == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_single_separator_alone_does_not_yield_completed(self, mock_backend):
         """A single separator (no bordered response box) is not enough for COMPLETED.
 
@@ -2483,14 +2483,14 @@ class TestKiroCli225Tui:
     allowed-tools cases timed out on exactly that.
     """
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_idle_after_init_is_idle(self, mock_tmux):
         provider = KiroCliProvider("test1234", "test-session", "window-0", "developer")
         assert provider.get_status(load_fixture("kiro_cli_tui_2_25_idle_output.txt")) == (
             TerminalStatus.IDLE
         )
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_working_frame_is_processing(self, mock_tmux):
         """``›  Kiro is working · 10s · Type to steer · Ctrl+S to queue`` replaces
         the idle placeholder while a tool runs."""
@@ -2499,7 +2499,7 @@ class TestKiroCli225Tui:
             TerminalStatus.PROCESSING
         )
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_finished_frame_is_completed(self, mock_tmux):
         provider = KiroCliProvider("test1234", "test-session", "window-0", "developer")
         assert provider.get_status(load_fixture("kiro_cli_tui_2_25_completed_output.txt")) == (
@@ -2708,7 +2708,7 @@ class TestKiroExitCheckInterval:
         provider.shell_baseline = "zsh"
         return provider
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_busy_reads_look_up_the_pane_once_per_interval(self, mock_backend):
         provider = self._provider(mock_backend, "kiro-cli")
 
@@ -2717,10 +2717,10 @@ class TestKiroExitCheckInterval:
 
         assert mock_backend.return_value.get_pane_current_command.call_count == 1
 
-    @patch("cli_agent_orchestrator.providers.kiro_cli.time")
-    @patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+    @patch("museloop.providers.kiro_cli.time")
+    @patch("museloop.providers.kiro_cli.get_backend")
     def test_exit_is_seen_after_the_interval(self, mock_backend, mock_time):
-        from cli_agent_orchestrator.providers.kiro_cli import EXIT_CHECK_INTERVAL_S
+        from museloop.providers.kiro_cli import EXIT_CHECK_INTERVAL_S
 
         provider = self._provider(mock_backend, "kiro-cli")
         mock_time.monotonic.side_effect = [100.0, 100.0 + EXIT_CHECK_INTERVAL_S]

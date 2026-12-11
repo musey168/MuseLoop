@@ -2,15 +2,15 @@
 
 **Review C regression.** A worker's ``KIMI_CODE_HOME`` is a snapshot of the
 operator's ``credentials/``, MCP configuration and Kimi state. It used to be
-built under a random ``/tmp/cao_kimi_<random>/kimi-home`` whose path existed only
-in the live provider instance (``self._temp_dir``). After a cao-server restart the
+built under a random ``/tmp/museloop_kimi_<random>/kimi-home`` whose path existed only
+in the live provider instance (``self._temp_dir``). After a museloop-server restart the
 provider is reconstructed from terminal metadata, where ``provider_variant`` is
 the only persisted Kimi state, so ``_temp_dir`` was ``None``, ``cleanup()`` was a
 no-op, and ``ProviderManager.cleanup_provider()`` returned ``True`` while the
 copied credentials stayed on disk forever.
 
 The home is now named deterministically from the terminal id
-(``CAO_HOME_DIR/providers/kimi_code/<sha256(terminal_id)>/kimi-home``), mirroring
+(``MUSELOOP_HOME_DIR/providers/kimi_code/<sha256(terminal_id)>/kimi-home``), mirroring
 ``minimax_code`` and ``grok_cli``, so cleanup recovers it with neither a database
 column nor a persisted free-form path.
 
@@ -19,7 +19,7 @@ carries no path state at all, it is the one worth attacking: every managed
 ancestor is validated as a real directory, the terminal directory must be the
 exact deterministic child of the managed root, and no symlink is ever followed.
 
-Every test writes only under ``tmp_path``; the operator's real ``CAO_HOME_DIR``,
+Every test writes only under ``tmp_path``; the operator's real ``MUSELOOP_HOME_DIR``,
 ``KIMI_CODE_HOME`` and ``~/.kimi-code`` are never read or written.
 """
 
@@ -34,10 +34,10 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.models.provider import ProviderType
-from cli_agent_orchestrator.providers import kimi_cli as kimi_cli_module
-from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider, ProviderError
-from cli_agent_orchestrator.providers.manager import ProviderManager
+from museloop.models.provider import ProviderType
+from museloop.providers import kimi_cli as kimi_cli_module
+from museloop.providers.kimi_cli import KimiCliProvider, ProviderError
+from museloop.providers.manager import ProviderManager
 
 
 def _code_provider(terminal_id: str, source_home: Path) -> KimiCliProvider:
@@ -60,11 +60,11 @@ def _source_home(root: Path, token: str = "source-secret") -> Path:
     return source
 
 
-def _expected_home(cao_home: Path, terminal_id: str) -> Path:
+def _expected_home(museloop_home: Path, terminal_id: str) -> Path:
     """The managed home path, derived independently of the provider."""
 
     digest = hashlib.sha256(terminal_id.encode("utf-8")).hexdigest()
-    return cao_home / "providers" / "kimi_code" / digest / "kimi-home"
+    return museloop_home / "providers" / "kimi_code" / digest / "kimi-home"
 
 
 def _metadata(terminal_id: str, variant: str | None) -> dict:
@@ -85,14 +85,14 @@ class TestReviewCRestartCleanup:
     """Review C — terminal deletion after a restart must not leak credentials."""
 
     def test_restart_cleanup_removes_the_managed_home(self, tmp_path, monkeypatch):
-        cao_home = tmp_path / "cao"
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", cao_home)
+        museloop_home = tmp_path / "museloop"
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", museloop_home)
         source = _source_home(tmp_path)
 
         provider = _code_provider("term-restart", source)
         provider._build_kimi_code_command()
 
-        home = _expected_home(cao_home, "term-restart")
+        home = _expected_home(museloop_home, "term-restart")
         assert home.is_dir(), "the launch must build the deterministic managed home"
         copied = home / "credentials" / "auth.json"
         copied.write_text('{"token": "copied-secret"}', encoding="utf-8")
@@ -101,7 +101,7 @@ class TestReviewCRestartCleanup:
         # row records only the launch variant.
         manager = ProviderManager()
         with patch(
-            "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+            "museloop.providers.manager.get_terminal_metadata",
             return_value=_metadata("term-restart", kimi_cli_module.KimiDialect.CODE.value),
         ):
             assert manager.cleanup_provider("term-restart") is True
@@ -119,16 +119,16 @@ class TestReviewCRestartCleanup:
         here would mean the copied credentials were left on disk.
         """
 
-        cao_home = tmp_path / "cao"
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", cao_home)
-        home = _expected_home(cao_home, "term-prebuilt")
+        museloop_home = tmp_path / "museloop"
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", museloop_home)
+        home = _expected_home(museloop_home, "term-prebuilt")
         (home / "credentials").mkdir(parents=True)
         copied = home / "credentials" / "auth.json"
         copied.write_text('{"token": "copied-secret"}', encoding="utf-8")
 
         manager = ProviderManager()
         with patch(
-            "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+            "museloop.providers.manager.get_terminal_metadata",
             return_value=_metadata("term-prebuilt", kimi_cli_module.KimiDialect.CODE.value),
         ):
             assert manager.cleanup_provider("term-prebuilt") is True
@@ -156,16 +156,16 @@ class TestReviewCRestartCleanup:
         (`get_provider` refuses a NULL variant) is untouched.
         """
 
-        cao_home = tmp_path / "cao"
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", cao_home)
-        home = _expected_home(cao_home, "term-ambiguous")
+        museloop_home = tmp_path / "museloop"
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", museloop_home)
+        home = _expected_home(museloop_home, "term-ambiguous")
         (home / "credentials").mkdir(parents=True)
         copied = home / "credentials" / "auth.json"
         copied.write_text('{"token": "copied-secret"}', encoding="utf-8")
 
         manager = ProviderManager()
         with patch(
-            "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+            "museloop.providers.manager.get_terminal_metadata",
             return_value=_metadata("term-ambiguous", variant),
         ):
             assert manager.cleanup_provider("term-ambiguous") is True
@@ -178,8 +178,8 @@ class TestReviewCRestartCleanup:
     ):
         """The review reproduction: home on disk, variant never persisted."""
 
-        cao_home = tmp_path / "cao"
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", cao_home)
+        museloop_home = tmp_path / "museloop"
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", museloop_home)
 
         # A CODE launch materialised the credential home ...
         provider = KimiCliProvider("term-crash", "session-1", "window-1")
@@ -188,10 +188,10 @@ class TestReviewCRestartCleanup:
         copied = home / "credentials" / "auth.json"
         copied.write_text('{"token": "copied-secret"}', encoding="utf-8")
 
-        # ... and cao-server died before the service wrote `provider_variant`.
+        # ... and museloop-server died before the service wrote `provider_variant`.
         manager = ProviderManager()
         with patch(
-            "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+            "museloop.providers.manager.get_terminal_metadata",
             return_value=_metadata("term-crash", None),
         ):
             assert manager.cleanup_provider("term-crash") is True
@@ -202,29 +202,29 @@ class TestReviewCRestartCleanup:
     def test_no_managed_home_is_a_successful_no_op(self, tmp_path, monkeypatch):
         """The ordinary legacy case: nothing was ever built, so cleanup succeeds."""
 
-        cao_home = tmp_path / "cao"
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", cao_home)
+        museloop_home = tmp_path / "museloop"
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", museloop_home)
 
         manager = ProviderManager()
         with patch(
-            "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+            "museloop.providers.manager.get_terminal_metadata",
             return_value=_metadata("term-none", kimi_cli_module.KimiDialect.LEGACY.value),
         ):
             assert manager.cleanup_provider("term-none") is True
-        assert not _expected_home(cao_home, "term-none").exists()
+        assert not _expected_home(museloop_home, "term-none").exists()
 
 
 class TestCleanupFailureIsRetryable:
     """A cleanup that cannot prove removal must report ``False``, not success."""
 
     def test_deferred_removal_keeps_the_home_and_a_retry_finishes_it(self, tmp_path, monkeypatch):
-        cao_home = tmp_path / "cao"
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", cao_home)
+        museloop_home = tmp_path / "museloop"
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", museloop_home)
         source = _source_home(tmp_path)
 
         provider = _code_provider("term-retry", source)
         provider._build_kimi_code_command()
-        home = _expected_home(cao_home, "term-retry")
+        home = _expected_home(museloop_home, "term-retry")
         assert home.is_dir()
 
         manager = ProviderManager()
@@ -254,13 +254,13 @@ class TestCleanupFailureIsRetryable:
         assert "term-retry" not in manager._providers
 
     def test_restart_cleanup_reports_false_when_removal_fails(self, tmp_path, monkeypatch):
-        cao_home = tmp_path / "cao"
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", cao_home)
+        museloop_home = tmp_path / "museloop"
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", museloop_home)
         source = _source_home(tmp_path)
 
         provider = _code_provider("term-restart-fail", source)
         provider._build_kimi_code_command()
-        home = _expected_home(cao_home, "term-restart-fail")
+        home = _expected_home(museloop_home, "term-restart-fail")
         assert home.is_dir()
 
         real_rmtree = shutil.rmtree
@@ -276,7 +276,7 @@ class TestCleanupFailureIsRetryable:
         manager = ProviderManager()
         metadata = _metadata("term-restart-fail", kimi_cli_module.KimiDialect.CODE.value)
         with patch(
-            "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+            "museloop.providers.manager.get_terminal_metadata",
             return_value=metadata,
         ):
             assert manager.cleanup_provider("term-restart-fail") is False
@@ -292,11 +292,11 @@ class TestManagedHomeBuildPath:
     """The launch builds into the managed directory and resets stale state."""
 
     def test_build_resets_a_stale_home_from_an_interrupted_lifecycle(self, tmp_path, monkeypatch):
-        cao_home = tmp_path / "cao"
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", cao_home)
+        museloop_home = tmp_path / "museloop"
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", museloop_home)
         source = _source_home(tmp_path, token="fresh")
 
-        home = _expected_home(cao_home, "term-stale")
+        home = _expected_home(museloop_home, "term-stale")
         (home / "credentials").mkdir(parents=True)
         (home / "credentials" / "auth.json").write_text('{"token": "stale-secret"}')
         (home / "mcp.json").write_text('{"mcpServers": {"stale": {"command": "x"}}}')
@@ -309,12 +309,12 @@ class TestManagedHomeBuildPath:
     def test_build_refuses_a_symlinked_managed_root(self, tmp_path, monkeypatch):
         """A redirected managed root must fail the launch, never write through it."""
 
-        cao_home = tmp_path / "cao"
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", cao_home)
+        museloop_home = tmp_path / "museloop"
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", museloop_home)
         attacker_root = tmp_path / "attacker"
         (attacker_root / "providers").mkdir(parents=True)
-        (cao_home / "providers").mkdir(parents=True)
-        (cao_home / "providers" / "kimi_code").symlink_to(
+        (museloop_home / "providers").mkdir(parents=True)
+        (museloop_home / "providers" / "kimi_code").symlink_to(
             attacker_root / "providers" / "kimi_code", target_is_directory=True
         )
 
@@ -327,8 +327,8 @@ class TestManagedPathSafety:
     """``cleanup()`` must never become a general recursive-delete primitive."""
 
     def test_terminal_a_cleanup_leaves_terminal_b_intact(self, tmp_path, monkeypatch):
-        cao_home = tmp_path / "cao"
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", cao_home)
+        museloop_home = tmp_path / "museloop"
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", museloop_home)
         source = _source_home(tmp_path)
 
         provider_a = _code_provider("term-a", source)
@@ -336,8 +336,8 @@ class TestManagedPathSafety:
         provider_b = _code_provider("term-b", source)
         provider_b._build_kimi_code_command()
 
-        home_a = _expected_home(cao_home, "term-a")
-        home_b = _expected_home(cao_home, "term-b")
+        home_a = _expected_home(museloop_home, "term-a")
+        home_b = _expected_home(museloop_home, "term-b")
         assert home_a.is_dir() and home_b.is_dir()
 
         assert provider_a.cleanup() is True
@@ -347,8 +347,8 @@ class TestManagedPathSafety:
         assert (home_b / "credentials" / "auth.json").is_file()
 
     def test_source_home_is_never_removed(self, tmp_path, monkeypatch):
-        cao_home = tmp_path / "cao"
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", cao_home)
+        museloop_home = tmp_path / "museloop"
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", museloop_home)
         source = _source_home(tmp_path)
 
         provider = _code_provider("term-source", source)
@@ -366,9 +366,9 @@ class TestManagedPathSafety:
         legacy. The removal is this terminal's own validated path, not a guess.
         """
 
-        cao_home = tmp_path / "cao"
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", cao_home)
-        home = _expected_home(cao_home, "term-legacy")
+        museloop_home = tmp_path / "museloop"
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", museloop_home)
+        home = _expected_home(museloop_home, "term-legacy")
         (home / "credentials").mkdir(parents=True)
         copied = home / "credentials" / "auth.json"
         copied.write_text('{"token": "copied-secret"}')
@@ -381,16 +381,16 @@ class TestManagedPathSafety:
         assert not home.exists()
 
     def test_symlinked_managed_root_component_is_refused(self, tmp_path, monkeypatch):
-        cao_home = tmp_path / "cao"
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", cao_home)
+        museloop_home = tmp_path / "museloop"
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", museloop_home)
 
         attacker_root = tmp_path / "attacker"
         linked_home = _expected_home(attacker_root, "term-symlink-root")
         (linked_home / "credentials").mkdir(parents=True)
         (linked_home / "credentials" / "auth.json").write_text('{"token": "elsewhere"}')
 
-        (cao_home / "providers").mkdir(parents=True)
-        (cao_home / "providers" / "kimi_code").symlink_to(
+        (museloop_home / "providers").mkdir(parents=True)
+        (museloop_home / "providers" / "kimi_code").symlink_to(
             attacker_root / "providers" / "kimi_code", target_is_directory=True
         )
 
@@ -400,14 +400,14 @@ class TestManagedPathSafety:
         assert (linked_home / "credentials" / "auth.json").is_file()
 
     def test_symlinked_terminal_directory_is_refused(self, tmp_path, monkeypatch):
-        cao_home = tmp_path / "cao"
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", cao_home)
+        museloop_home = tmp_path / "museloop"
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", museloop_home)
 
         target = tmp_path / "attacker-terminal"
         (target / "kimi-home" / "credentials").mkdir(parents=True)
         (target / "kimi-home" / "credentials" / "auth.json").write_text('{"token": "elsewhere"}')
 
-        root = cao_home / "providers" / "kimi_code"
+        root = museloop_home / "providers" / "kimi_code"
         root.mkdir(parents=True)
         digest = hashlib.sha256(b"term-symlink-dir").hexdigest()
         (root / digest).symlink_to(target, target_is_directory=True)
@@ -421,11 +421,11 @@ class TestManagedPathSafety:
     def test_symlinked_runtime_home_is_unlinked_without_following_its_target(
         self, tmp_path, monkeypatch
     ):
-        cao_home = tmp_path / "cao"
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", cao_home)
+        museloop_home = tmp_path / "museloop"
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", museloop_home)
 
         terminal_dir = (
-            cao_home / "providers" / "kimi_code" / hashlib.sha256(b"term-link-home").hexdigest()
+            museloop_home / "providers" / "kimi_code" / hashlib.sha256(b"term-link-home").hexdigest()
         )
         terminal_dir.mkdir(parents=True)
         target = tmp_path / "shared-home"
@@ -445,12 +445,12 @@ class TestManagedPathSafety:
     def test_tmpdir_change_across_a_restart_does_not_affect_recovery(self, tmp_path, monkeypatch):
         """The managed path never derives from ``TMPDIR``, so a new one cannot hide it."""
 
-        cao_home = tmp_path / "cao"
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", cao_home)
+        museloop_home = tmp_path / "museloop"
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", museloop_home)
         source = _source_home(tmp_path)
 
         _code_provider("term-tmpdir", source)._build_kimi_code_command()
-        home = _expected_home(cao_home, "term-tmpdir")
+        home = _expected_home(museloop_home, "term-tmpdir")
         assert home.is_dir()
 
         other_tmp = tmp_path / "other-tmp"
@@ -464,28 +464,28 @@ class TestManagedPathSafety:
         assert not home.exists()
 
     def test_path_is_derived_from_the_terminal_id(self, tmp_path, monkeypatch):
-        cao_home = tmp_path / "cao"
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", cao_home)
+        museloop_home = tmp_path / "museloop"
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", museloop_home)
 
         first = _code_provider("term-stable", tmp_path / "src")._managed_runtime_home()
         second = _code_provider("term-stable", tmp_path / "src")._managed_runtime_home()
         other = _code_provider("term-distinct", tmp_path / "src")._managed_runtime_home()
 
-        assert first == second == _expected_home(cao_home, "term-stable")
-        assert first.is_relative_to(cao_home / "providers" / "kimi_code")
+        assert first == second == _expected_home(museloop_home, "term-stable")
+        assert first.is_relative_to(museloop_home / "providers" / "kimi_code")
         assert other != first
 
     def test_nested_or_foreign_paths_are_refused(self, tmp_path, monkeypatch):
         """Lexical equality, not "somewhere below the managed root"."""
 
-        cao_home = tmp_path / "cao"
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", cao_home)
+        museloop_home = tmp_path / "museloop"
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", museloop_home)
         provider = _code_provider("term-exact", tmp_path / "src")
         terminal_dir = provider._managed_terminal_dir()
 
         assert provider._is_managed_terminal_dir(terminal_dir) is True
         assert provider._is_managed_terminal_dir(terminal_dir / "nested") is False
         assert provider._is_managed_terminal_dir(terminal_dir.parent) is False
-        assert provider._is_managed_terminal_dir(cao_home / "providers" / "kimi_code") is False
+        assert provider._is_managed_terminal_dir(museloop_home / "providers" / "kimi_code") is False
         assert provider._is_managed_terminal_dir(tmp_path / "elsewhere") is False
         assert provider._is_managed_runtime_home(terminal_dir / "other-home") is False

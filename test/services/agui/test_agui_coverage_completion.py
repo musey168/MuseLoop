@@ -12,8 +12,8 @@ import asyncio
 
 import pytest
 
-from cli_agent_orchestrator.services.agui import run_plane as rp
-from cli_agent_orchestrator.services.agui.base import (
+from museloop.services.agui import run_plane as rp
+from museloop.services.agui.base import (
     HttpUiEmitter,
     InProcessUiEmitter,
     RecordingUiEmitter,
@@ -44,7 +44,7 @@ def _encoder():
             rp._AGUI_CUSTOM,
             {
                 "type": "CUSTOM",
-                "name": "cao.generative_ui",
+                "name": "museloop.generative_ui",
                 "value": {"component": "approval_card", "props": {}},
             },
         ),
@@ -92,14 +92,14 @@ def test_map_resume_payload(payload, expected):
 
 
 def test_inprocess_emitter_refuses_when_surface_disabled(monkeypatch):
-    monkeypatch.delenv("CAO_AGUI_ENABLED", raising=False)
-    monkeypatch.delenv("CAO_MCP_APPS_ENABLED", raising=False)
+    monkeypatch.delenv("MUSELOOP_AGUI_ENABLED", raising=False)
+    monkeypatch.delenv("MUSELOOP_MCP_APPS_ENABLED", raising=False)
     with pytest.raises(RuntimeError):
         InProcessUiEmitter().emit_intent("approval_card", {"title": "x"})
 
 
 def test_inprocess_emitter_publishes_when_enabled(monkeypatch):
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "1")
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "1")
     published = []
 
     class _Log:
@@ -111,9 +111,9 @@ def test_inprocess_emitter_publishes_when_enabled(monkeypatch):
             published.append(event)
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.event_log_service.get_event_log", lambda: _Log()
+        "museloop.services.event_log_service.get_event_log", lambda: _Log()
     )
-    monkeypatch.setattr("cli_agent_orchestrator.services.sse_bus.get_bus", lambda: _Bus())
+    monkeypatch.setattr("museloop.services.sse_bus.get_bus", lambda: _Bus())
     InProcessUiEmitter().emit_intent("approval_card", {"title": "x"}, terminal_id="t1")
     assert published
 
@@ -159,24 +159,24 @@ def test_apply_json_patch_edge_cases():
 
 
 def _construct():
-    from cli_agent_orchestrator.services.agui.handoff_approval import AgentHandoffWithApproval
+    from museloop.services.agui.handoff_approval import AgentHandoffWithApproval
 
     return AgentHandoffWithApproval(emitter=RecordingUiEmitter(), answer_delivery=None)
 
 
 @pytest.mark.asyncio
 async def test_bridge_run_returns_when_surface_disabled(monkeypatch):
-    from cli_agent_orchestrator.services.agui.approval_bridge import ApprovalBridge
+    from museloop.services.agui.approval_bridge import ApprovalBridge
 
-    monkeypatch.delenv("CAO_AGUI_ENABLED", raising=False)
-    monkeypatch.delenv("CAO_MCP_APPS_ENABLED", raising=False)
+    monkeypatch.delenv("MUSELOOP_AGUI_ENABLED", raising=False)
+    monkeypatch.delenv("MUSELOOP_MCP_APPS_ENABLED", raising=False)
     # Returns immediately (disabled) rather than subscribing/looping forever.
     await asyncio.wait_for(ApprovalBridge(construct=_construct()).run(), timeout=1.0)
 
 
 @pytest.mark.asyncio
 async def test_bridge_on_waiting_with_injected_fns():
-    from cli_agent_orchestrator.services.agui.approval_bridge import ApprovalBridge
+    from museloop.services.agui.approval_bridge import ApprovalBridge
 
     construct = _construct()
     bridge = ApprovalBridge(
@@ -191,13 +191,13 @@ async def test_bridge_on_waiting_with_injected_fns():
 
 @pytest.mark.asyncio
 async def test_bridge_on_waiting_swallows_default_lookup_failures(monkeypatch):
-    from cli_agent_orchestrator.services.agui.approval_bridge import ApprovalBridge
+    from museloop.services.agui.approval_bridge import ApprovalBridge
 
     construct = _construct()
     # No injected fns → default terminal_service/provider_manager paths; make them
     # raise so the except branches run and empty provider/prompt is used.
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.terminal_service.get_output",
+        "museloop.services.terminal_service.get_output",
         lambda t: (_ for _ in ()).throw(RuntimeError("no output")),
         raising=False,
     )
@@ -208,7 +208,7 @@ async def test_bridge_on_waiting_swallows_default_lookup_failures(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_bridge_on_waiting_maps_provider_class_name(monkeypatch):
-    from cli_agent_orchestrator.services.agui.approval_bridge import ApprovalBridge
+    from museloop.services.agui.approval_bridge import ApprovalBridge
 
     class ClaudeCodeProvider:
         pass
@@ -217,13 +217,13 @@ async def test_bridge_on_waiting_maps_provider_class_name(monkeypatch):
         def get_provider(self, tid):
             return ClaudeCodeProvider()
 
-    monkeypatch.setattr("cli_agent_orchestrator.providers.manager.provider_manager", _Mgr())
+    monkeypatch.setattr("museloop.providers.manager.provider_manager", _Mgr())
     bridge = ApprovalBridge(construct=_construct())
     await bridge._on_waiting("t1")
 
 
 def test_bridge_on_leave_expires(monkeypatch):
-    from cli_agent_orchestrator.services.agui.approval_bridge import ApprovalBridge
+    from museloop.services.agui.approval_bridge import ApprovalBridge
 
     construct = _construct()
     construct.on_provider_waiting("t1", "claude_code", "\u2191/\u2193 to navigate")
@@ -239,7 +239,7 @@ def test_bridge_on_leave_expires(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_handoff_edit_too_long_rejected():
-    from cli_agent_orchestrator.services.agui.handoff_approval import (
+    from museloop.services.agui.handoff_approval import (
         AgentHandoffWithApproval,
         ApprovalDecision,
     )
@@ -252,7 +252,7 @@ async def test_handoff_edit_too_long_rejected():
 
 @pytest.mark.asyncio
 async def test_handoff_resume_unknown_interrupt_returns_none_or_raises():
-    from cli_agent_orchestrator.services.agui.handoff_approval import (
+    from museloop.services.agui.handoff_approval import (
         AgentHandoffWithApproval,
         ApprovalDecision,
     )
@@ -266,7 +266,7 @@ async def test_handoff_resume_unknown_interrupt_returns_none_or_raises():
 
 
 def test_handoff_expire_unknown_terminal_is_noop():
-    from cli_agent_orchestrator.services.agui.handoff_approval import AgentHandoffWithApproval
+    from museloop.services.agui.handoff_approval import AgentHandoffWithApproval
 
     c = AgentHandoffWithApproval(emitter=RecordingUiEmitter(), answer_delivery=None)
     assert c.expire("no-such-terminal") is None
@@ -298,7 +298,7 @@ async def _collect(gen):
 
 @pytest.mark.asyncio
 async def test_run_plane_open_interrupt_emits_interrupt_outcome():
-    from cli_agent_orchestrator.services.agui.handoff_approval import AgentHandoffWithApproval
+    from museloop.services.agui.handoff_approval import AgentHandoffWithApproval
 
     c = AgentHandoffWithApproval(emitter=RecordingUiEmitter(), answer_delivery=None)
     c.on_provider_waiting("t1", "claude_code", "\u2191/\u2193 to navigate", session_name="s")
@@ -313,7 +313,7 @@ async def test_run_plane_open_interrupt_emits_interrupt_outcome():
 
 @pytest.mark.asyncio
 async def test_run_plane_open_interrupt_snapshot_failure_isolated():
-    from cli_agent_orchestrator.services.agui.handoff_approval import AgentHandoffWithApproval
+    from museloop.services.agui.handoff_approval import AgentHandoffWithApproval
 
     c = AgentHandoffWithApproval(emitter=RecordingUiEmitter(), answer_delivery=None)
     c.on_provider_waiting("t1", "claude_code", "\u2191/\u2193 to navigate")
@@ -329,7 +329,7 @@ async def test_run_plane_open_interrupt_snapshot_failure_isolated():
 
 @pytest.mark.asyncio
 async def test_run_plane_resume_failure_emits_run_error():
-    from cli_agent_orchestrator.services.agui.handoff_approval import AgentHandoffWithApproval
+    from museloop.services.agui.handoff_approval import AgentHandoffWithApproval
 
     c = AgentHandoffWithApproval(emitter=RecordingUiEmitter(), answer_delivery=None)
     it = c.on_provider_waiting("t1", "kiro_cli", "Allow this action? [y/n/t]:", session_name="s")
@@ -374,7 +374,7 @@ class _Delivery:
     ],
 )
 async def test_handoff_resume_delivers_answer(provider, prompt, decision):
-    from cli_agent_orchestrator.services.agui.handoff_approval import (
+    from museloop.services.agui.handoff_approval import (
         AgentHandoffWithApproval,
         ApprovalDecision,
     )
@@ -387,7 +387,7 @@ async def test_handoff_resume_delivers_answer(provider, prompt, decision):
 
 
 def test_handoff_expire_emits_resolution():
-    from cli_agent_orchestrator.services.agui.handoff_approval import AgentHandoffWithApproval
+    from museloop.services.agui.handoff_approval import AgentHandoffWithApproval
 
     emitter = RecordingUiEmitter()
     c = AgentHandoffWithApproval(emitter=emitter, answer_delivery=None)
@@ -405,11 +405,11 @@ def test_handoff_expire_emits_resolution():
 
 @pytest.mark.asyncio
 async def test_bridge_run_loop_processes_status_events(monkeypatch):
-    from cli_agent_orchestrator.models.terminal import TerminalStatus
-    from cli_agent_orchestrator.services.agui.approval_bridge import ApprovalBridge
-    from cli_agent_orchestrator.services.event_bus import bus
+    from museloop.models.terminal import TerminalStatus
+    from museloop.services.agui.approval_bridge import ApprovalBridge
+    from museloop.services.event_bus import bus
 
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "1")
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "1")
     construct = _construct()
     bridge = ApprovalBridge(
         construct=construct,
@@ -455,7 +455,7 @@ def test_apply_json_patch_list_ops():
 
 
 def test_inprocess_emitter_without_terminal_id(monkeypatch):
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "1")
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "1")
 
     class _Log:
         def append(self, *a, **k):
@@ -466,9 +466,9 @@ def test_inprocess_emitter_without_terminal_id(monkeypatch):
             pass
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.event_log_service.get_event_log", lambda: _Log()
+        "museloop.services.event_log_service.get_event_log", lambda: _Log()
     )
-    monkeypatch.setattr("cli_agent_orchestrator.services.sse_bus.get_bus", lambda: _Bus())
+    monkeypatch.setattr("museloop.services.sse_bus.get_bus", lambda: _Bus())
     InProcessUiEmitter().emit_intent("approval_card", {"title": "x"})
 
 
@@ -482,7 +482,7 @@ class _RaisingEmitter:
 
 @pytest.mark.asyncio
 async def test_handoff_resume_and_expire_isolate_emit_failure():
-    from cli_agent_orchestrator.services.agui.handoff_approval import (
+    from museloop.services.agui.handoff_approval import (
         AgentHandoffWithApproval,
         ApprovalDecision,
     )

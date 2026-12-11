@@ -14,8 +14,8 @@ from sqlalchemy.dialects import sqlite
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.schema import CreateTable
 
-from cli_agent_orchestrator.clients import database as db_mod
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.clients import database as db_mod
+from museloop.utils.sqlite_connection import closing_transaction
 
 
 def _base_schema_db(path):
@@ -38,16 +38,16 @@ def _base_schema_db(path):
             "INSERT INTO terminals (id, tmux_session, tmux_window, provider, agent_profile, "
             "deferred_init_failure) VALUES (?, ?, ?, ?, ?, ?)",
             [
-                ("aaaa1111", "cao-s", "developer-0", "kiro_cli", "developer", None),
+                ("aaaa1111", "museloop-s", "developer-0", "kiro_cli", "developer", None),
                 (
                     "bbbb2222",
-                    "cao-s",
+                    "museloop-s",
                     "developer-1",
                     "kiro_cli",
                     "developer",
                     '{"phase": "deferred_init", "kind": "interrupted_init"}',
                 ),
-                ("cccc3333", "cao-s", "reviewer-0", "claude_code", "reviewer", None),
+                ("cccc3333", "museloop-s", "reviewer-0", "claude_code", "reviewer", None),
             ],
         )
 
@@ -60,7 +60,7 @@ def base_schema_home(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
     monkeypatch.setattr(db_mod, "engine", engine)
     monkeypatch.setattr(db_mod, "SessionLocal", sessionmaker(bind=engine))
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path, raising=False)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", path, raising=False)
     try:
         yield path
     finally:
@@ -96,8 +96,8 @@ def test_existing_rows_read_none_and_keep_their_failures(base_schema_home):
 def test_new_rows_store_what_the_create_passes_and_only_true_is_ever_marked(base_schema_home):
     db_mod.init_db()
 
-    kiro = db_mod.create_terminal("dddd4444", "cao-s", "w-4", "kiro_cli", identity_verified=False)
-    other = db_mod.create_terminal("eeee5555", "cao-s", "w-5", "claude_code")
+    kiro = db_mod.create_terminal("dddd4444", "museloop-s", "w-4", "kiro_cli", identity_verified=False)
+    other = db_mod.create_terminal("eeee5555", "museloop-s", "w-5", "claude_code")
 
     assert kiro["identity_verified"] is False
     assert other["identity_verified"] is None

@@ -43,7 +43,7 @@ from typing import Optional, Union
 
 import pytest
 
-#: Module (under cli_agent_orchestrator) -> the provider class to instantiate, and its
+#: Module (under museloop) -> the provider class to instantiate, and its
 #: arguments, so its per-instance patterns are discovered too (None: module level only).
 MODULES: dict[str, Optional[tuple[str, tuple[str, ...]]]] = {
     "providers.claude_code": ("ClaudeCodeProvider", ("t", "s", "w")),
@@ -186,7 +186,7 @@ def _discover() -> dict[str, Regex]:
                     found[f"{name}[{key!r}]"] = item  # type: ignore[assignment]
 
     for module_path, instance_spec in MODULES.items():
-        module = importlib.import_module(f"cli_agent_orchestrator.{module_path}")
+        module = importlib.import_module(f"museloop.{module_path}")
         module_name = module_path.rsplit(".", 1)[-1]
         for name, value in vars(module).items():
             if inspect.isclass(value) and value.__module__ == module.__name__:

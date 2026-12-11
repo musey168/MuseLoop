@@ -4,7 +4,7 @@
     "failure-isolation table. Each case names the exact finding codes and the",
     "specification clause each finding must cite, so a change in behaviour shows",
     "up here as a data diff rather than buried in assertion code. This file is",
-    "the artifact that makes CAO's Agent Plugins conformance reviewable rather",
+    "the artifact that makes MUSELOOP's Agent Plugins conformance reviewable rather",
     "than merely asserted.",
     "",
     "Fields: loadable, skills (exact discovered names, sorted), mcp_present, and",
@@ -81,7 +81,7 @@
     }
   },
   "extensions-unimplemented-namespace": {
-    "row": "extensions namespace CAO does not implement \u2192 ignored WITHOUT validating contents, no finding at all",
+    "row": "extensions namespace MUSELOOP does not implement \u2192 ignored WITHOUT validating contents, no finding at all",
     "loadable": true,
     "skills": [
       "alpha"

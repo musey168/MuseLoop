@@ -15,14 +15,14 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import event
 
-from cli_agent_orchestrator.api import main
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.plugins.registry import PluginRegistry
-from cli_agent_orchestrator.providers.kiro_capabilities import KiroCapabilityError
-from cli_agent_orchestrator.providers.kiro_v3_schema import SUPPORTED_KIRO_CLI_VERSIONS
-from cli_agent_orchestrator.services import terminal_service
-from cli_agent_orchestrator.utils import orchestration
+from museloop.api import main
+from museloop.clients import database
+from museloop.models.kiro_engine import KiroEngine
+from museloop.plugins.registry import PluginRegistry
+from museloop.providers.kiro_capabilities import KiroCapabilityError
+from museloop.providers.kiro_v3_schema import SUPPORTED_KIRO_CLI_VERSIONS
+from museloop.services import terminal_service
+from museloop.utils import orchestration
 
 # TestClient's lifespan and HTTP workers need independent connections.
 # StaticPool's single in-memory connection lets a background session's
@@ -32,7 +32,7 @@ pytestmark = pytest.mark.parametrize("create_store", ["file"], indirect=True)
 
 @pytest.fixture
 def helper_http(kiro, monkeypatch):
-    monkeypatch.setenv("CAO_TERMINAL_ID", CALLER)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", CALLER)
     monkeypatch.setattr(kiro.service.secrets, "token_hex", lambda n: "c" * (2 * n))
     monkeypatch.setitem(app_state_items(main.app), "plugin_registry", PluginRegistry())
     with TestClient(main.app, base_url="http://localhost") as client:
@@ -103,7 +103,7 @@ async def test_helper_probe_refusal_reaches_creator_and_archive(
         assert result["message"] == (
             "ephemeral policy: kiro_v3_unsupported_version "
             "Kiro engine 'v3' is not supported on kiro-cli 3.2.0. "
-            f"CAO supports v3 only on kiro-cli {supported}, "
+            f"MUSELOOP supports v3 only on kiro-cli {supported}, "
             "each with a pinned engine schema. Use a supported kiro-cli version: a Kiro helper runs only on engine 'v3'."
         )
     if refusal != "field":
@@ -115,7 +115,7 @@ async def test_helper_probe_refusal_reaches_creator_and_archive(
 
 
 def test_installed_probe_refusal_keeps_plain_string_400(helper_http, monkeypatch):
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     message = "kiro_v3_unsupported_version: original installed remedy; retry with engine 'v2'."
     monkeypatch.setattr(
@@ -131,7 +131,7 @@ def test_installed_probe_refusal_keeps_plain_string_400(helper_http, monkeypatch
 
     monkeypatch.setattr(terminal_service, "probe_kiro_capabilities", reject)
     response = orchestration.requests.post(
-        f"{orchestration.API_BASE_URL}/sessions/cao-session/terminals",
+        f"{orchestration.API_BASE_URL}/sessions/museloop-session/terminals",
         params={
             "provider": "kiro_cli",
             "agent_profile": "installed",

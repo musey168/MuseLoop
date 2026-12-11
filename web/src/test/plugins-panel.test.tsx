@@ -36,7 +36,7 @@ const PLUGIN_WITH_SESSIONS = {
   affected_sessions: [
     {
       terminal_id: 'abcd1234',
-      session_name: 'cao-live',
+      session_name: 'museloop-live',
       profile_name: 'worker',
       skill_names: ['alpha'],
     },
@@ -133,13 +133,13 @@ describe('PluginsPanel', () => {
       })
       fireEvent.change(screen.getByLabelText('Git ref'), { target: { value: 'main' } })
       fireEvent.change(screen.getByLabelText('Subdirectory'), {
-        target: { value: 'agent-plugin/cao' },
+        target: { value: 'agent-plugin/museloop' },
       })
       fireEvent.click(screen.getByRole('button', { name: /install/i }))
 
       await waitFor(() =>
         expect(install).toHaveBeenCalledWith(
-          expect.objectContaining({ ref: 'main', subdir: 'agent-plugin/cao' }),
+          expect.objectContaining({ ref: 'main', subdir: 'agent-plugin/museloop' }),
         ),
       )
     })
@@ -200,7 +200,7 @@ describe('PluginsPanel', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Remove demo' }))
 
       const dialog = await screen.findByRole('dialog')
-      expect(dialog).toHaveTextContent('cao-live')
+      expect(dialog).toHaveTextContent('museloop-live')
       expect(dialog).toHaveTextContent('abcd1234')
       expect(dialog).toHaveTextContent('worker')
       expect(dialog).toHaveTextContent('alpha')

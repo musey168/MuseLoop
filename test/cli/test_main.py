@@ -5,7 +5,7 @@ from importlib.metadata import PackageNotFoundError, version
 
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.main import cli
+from museloop.cli.main import cli
 
 
 class TestCliMain:
@@ -17,7 +17,7 @@ class TestCliMain:
         result = runner.invoke(cli, ["--help"])
 
         assert result.exit_code == 0
-        assert "CLI Agent Orchestrator" in result.output
+        assert "museloop" in result.output
 
     def test_cli_has_launch_command(self):
         """Test CLI has launch command."""
@@ -96,7 +96,7 @@ class TestCliMain:
         result = runner.invoke(cli, ["update", "--help"])
 
         assert result.exit_code == 0
-        assert "Update CAO" in result.output
+        assert "Update MUSELOOP" in result.output
 
     def test_cli_unknown_command(self):
         """Test CLI with unknown command."""
@@ -111,8 +111,8 @@ class TestCliMain:
         result = runner.invoke(cli, ["--version"])
 
         assert result.exit_code == 0
-        assert "cao" in result.output
-        assert version("cli-agent-orchestrator") in result.output
+        assert "museloop" in result.output
+        assert version("museloop") in result.output
 
     def test_cli_version_short_flag(self):
         """Test -V prints the installed package version and exits 0."""
@@ -120,15 +120,15 @@ class TestCliMain:
         result = runner.invoke(cli, ["-V"])
 
         assert result.exit_code == 0
-        assert "cao" in result.output
-        assert version("cli-agent-orchestrator") in result.output
+        assert "museloop" in result.output
+        assert version("museloop") in result.output
 
     def test_cli_version_fallback_when_package_not_found(self, mocker):
         """Test that a missing package metadata falls back gracefully instead of crashing."""
-        main_module = importlib.import_module("cli_agent_orchestrator.cli.main")
+        main_module = importlib.import_module("museloop.cli.main")
         with mocker.patch(
             "importlib.metadata.version",
-            side_effect=PackageNotFoundError("cli-agent-orchestrator"),
+            side_effect=PackageNotFoundError("museloop"),
         ):
             importlib.reload(main_module)
             assert main_module.__version__ == "unknown"

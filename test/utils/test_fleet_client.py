@@ -1,4 +1,4 @@
-"""Tests for the broker client behind `cao fleet` and `cao worker`.
+"""Tests for the broker client behind `museloop fleet` and `museloop worker`.
 
 ``utils/fleet.py`` is the whole distance between two command groups and a remote
 cluster, and every property pinned here is one where a wrong answer costs an
@@ -7,7 +7,7 @@ operator time rather than merely returning the wrong value:
 - **The token rides one header name.** The broker answers `Authorization:
   Bearer` with a 401, so renaming the header reads at the other end as "my
   token is wrong" and sends the reader to the wrong problem entirely.
-- **`release` is idempotent.** `cao fleet shutdown` walks a list the broker's
+- **`release` is idempotent.** `museloop fleet shutdown` walks a list the broker's
   own reaper is concurrently settling, so a 404 part-way through the walk is
   the ordinary case, not a failure.
 - **The broker's `detail` survives.** Its 409 names which lease settled and
@@ -33,12 +33,12 @@ import click
 import pytest
 import requests
 
-from cli_agent_orchestrator.constants import (
+from museloop.constants import (
     ELASTIC_BROKER_TOKEN_ENV,
     ELASTIC_BROKER_TOKEN_HEADER,
     ELASTIC_BROKER_URL_ENV,
 )
-from cli_agent_orchestrator.utils.fleet import BrokerRequestError, FleetClient
+from museloop.utils.fleet import BrokerRequestError, FleetClient
 
 
 @pytest.fixture(autouse=True)
@@ -118,7 +118,7 @@ class TestFromEnv:
 class TestTransport:
     def test_the_token_travels_in_the_broker_header_and_nowhere_else(self, client):
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.request",
+            "museloop.utils.fleet.requests.request",
             return_value=_response(payload=[]),
         ) as request:
             client.workers()
@@ -131,7 +131,7 @@ class TestTransport:
 
     def test_url_method_and_split_timeouts(self, client):
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.request",
+            "museloop.utils.fleet.requests.request",
             return_value=_response(payload=[]),
         ) as request:
             client.workers()
@@ -144,7 +144,7 @@ class TestTransport:
 
     def test_a_connection_error_names_the_broker_it_could_not_reach(self, client):
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.request",
+            "museloop.utils.fleet.requests.request",
             side_effect=requests.ConnectionError("refused"),
         ):
             with pytest.raises(click.ClickException) as exc:
@@ -156,7 +156,7 @@ class TestTransport:
 
     def test_logs_passes_the_tail_through(self, client):
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.request",
+            "museloop.utils.fleet.requests.request",
             return_value=_response(text="line\n"),
         ) as request:
             assert client.logs("w1", tail_lines=6) == "line\n"
@@ -166,7 +166,7 @@ class TestTransport:
 
     def test_workers_rejects_a_lease_only_broker_response(self, client):
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.request",
+            "museloop.utils.fleet.requests.request",
             return_value=_response(payload=[{"worker_id": "w1", "state": "leased"}]),
         ):
             with pytest.raises(click.ClickException) as exc:
@@ -179,14 +179,14 @@ class TestRelease:
     def test_a_404_counts_as_released(self, client):
         """The reaper settles leases while `shutdown` is walking the list."""
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.request",
+            "museloop.utils.fleet.requests.request",
             return_value=_response(status=404, payload={"detail": "no such worker"}),
         ):
             assert client.release("gone") is True
 
     def test_success_returns_true(self, client):
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.request",
+            "museloop.utils.fleet.requests.request",
             return_value=_response(
                 status=200,
                 payload={"released": True, "workload_present": False},
@@ -196,7 +196,7 @@ class TestRelease:
 
     def test_success_without_absence_confirmation_fails_closed(self, client):
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.request",
+            "museloop.utils.fleet.requests.request",
             return_value=_response(status=200, payload={"released": True}),
         ):
             with pytest.raises(click.ClickException) as exc:
@@ -206,7 +206,7 @@ class TestRelease:
 
     def test_any_other_error_still_raises(self, client):
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.request",
+            "museloop.utils.fleet.requests.request",
             return_value=_response(status=500, payload={"detail": "broker is unwell"}),
         ):
             with pytest.raises(click.ClickException) as exc:
@@ -219,7 +219,7 @@ class TestErrorsKeepTheBrokersSentence:
     def test_detail_is_surfaced_verbatim(self, client):
         detail = "lease 76372746 already settled: expired (no completion within 900s)"
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.request",
+            "museloop.utils.fleet.requests.request",
             return_value=_response(status=409, payload={"detail": detail}),
         ):
             with pytest.raises(click.ClickException) as exc:
@@ -229,7 +229,7 @@ class TestErrorsKeepTheBrokersSentence:
 
     def test_401_without_a_body_points_at_the_token_variable(self, client):
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.request",
+            "museloop.utils.fleet.requests.request",
             return_value=_response(status=401, payload={}),
         ):
             with pytest.raises(click.ClickException) as exc:
@@ -239,7 +239,7 @@ class TestErrorsKeepTheBrokersSentence:
 
     def test_a_non_json_body_falls_back_to_its_text(self, client):
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.request",
+            "museloop.utils.fleet.requests.request",
             return_value=_response(
                 status=502, text="  <html>bad gateway</html>  ", json_error=True
             ),
@@ -251,7 +251,7 @@ class TestErrorsKeepTheBrokersSentence:
 
     def test_an_empty_body_falls_back_to_the_status_code(self, client):
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.request",
+            "museloop.utils.fleet.requests.request",
             return_value=_response(status=503, text="", json_error=True),
         ):
             with pytest.raises(click.ClickException) as exc:
@@ -261,7 +261,7 @@ class TestErrorsKeepTheBrokersSentence:
 
     def test_a_json_body_that_is_not_an_object_is_shown_as_json(self, client):
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.request",
+            "museloop.utils.fleet.requests.request",
             return_value=_response(status=422, payload=[{"loc": ["body"], "msg": "bad"}]),
         ):
             with pytest.raises(click.ClickException) as exc:
@@ -271,11 +271,11 @@ class TestErrorsKeepTheBrokersSentence:
 
 
 class TestProxiedRoutes:
-    """The `/workers/{id}/api/{path}` hop is the only way to a worker's cao-server."""
+    """The `/workers/{id}/api/{path}` hop is the only way to a worker's museloop-server."""
 
     def _capture(self, client, call):
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.request",
+            "museloop.utils.fleet.requests.request",
             return_value=_response(payload=[]),
         ) as request:
             call(client)
@@ -291,9 +291,9 @@ class TestProxiedRoutes:
 
     def test_a_session_name_is_quoted_into_the_path(self, client):
         """The name comes from the worker, so it is not the caller's to trust."""
-        args = self._capture(client, lambda c: c.terminals("w1", "cao/worker 1"))
+        args = self._capture(client, lambda c: c.terminals("w1", "museloop/worker 1"))
         assert args.args[1] == (
-            "http://broker:9890/workers/w1/api/sessions/cao%2Fworker%201/terminals"
+            "http://broker:9890/workers/w1/api/sessions/museloop%2Fworker%201/terminals"
         )
 
     def test_send_input_puts_the_message_in_the_query_string(self, client):
@@ -310,7 +310,7 @@ class TestProxiedRoutes:
 
     def test_node_post_returns_none_when_the_body_is_not_json(self, client):
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.request",
+            "museloop.utils.fleet.requests.request",
             return_value=_response(status=204, json_error=True),
         ):
             assert client.node_post("w1", "terminals/t1/input") is None
@@ -321,14 +321,14 @@ class TestProxiedRoutes:
 
     def test_terminal_output_is_none_when_the_payload_is_not_an_object(self, client):
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.request",
+            "museloop.utils.fleet.requests.request",
             return_value=_response(payload=["not", "a", "dict"]),
         ):
             assert client.terminal_output("w1", "t1") is None
 
     def test_terminal_status_reads_the_status_field(self, client):
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.request",
+            "museloop.utils.fleet.requests.request",
             return_value=_response(payload={"id": "t1", "status": "completed"}),
         ) as mock_request:
             assert client.terminal_status("w1", "t1") == "completed"
@@ -337,7 +337,7 @@ class TestProxiedRoutes:
 
     def test_terminal_status_allows_custom_read_timeout(self, client):
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.request",
+            "museloop.utils.fleet.requests.request",
             return_value=_response(payload={"id": "t1", "status": "idle"}),
         ) as mock_request:
             assert client.terminal_status("w1", "t1", read_timeout=2.5) == "idle"
@@ -346,7 +346,7 @@ class TestProxiedRoutes:
 
     def test_terminal_status_read_timeout_surfaces_as_broker_request_error(self, client):
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.request",
+            "museloop.utils.fleet.requests.request",
             side_effect=requests.ReadTimeout("read timed out"),
         ):
             with pytest.raises(BrokerRequestError) as exc:
@@ -357,28 +357,28 @@ class TestProxiedRoutes:
 
 class TestSoleTerminal:
     def test_returns_the_workers_one_terminal(self, client):
-        with patch.object(client, "sessions", return_value=[{"name": "cao-worker-w1"}]):
+        with patch.object(client, "sessions", return_value=[{"name": "museloop-worker-w1"}]):
             with patch.object(client, "terminals", return_value=[{"id": "t1"}]):
                 assert client.sole_terminal("w1") == {"id": "t1"}
 
     def test_no_terminal_yet_sends_the_reader_to_the_log(self, client):
         """A booting worker is the common case here, and `logs` is the answer."""
-        with patch.object(client, "sessions", return_value=[{"name": "cao-worker-w1"}]):
+        with patch.object(client, "sessions", return_value=[{"name": "museloop-worker-w1"}]):
             with patch.object(client, "terminals", return_value=[]):
                 with pytest.raises(click.ClickException) as exc:
                     client.sole_terminal("w1")
 
-        assert "cao worker logs w1" in exc.value.format_message()
+        assert "museloop worker logs w1" in exc.value.format_message()
 
     def test_no_session_at_all_is_the_same_answer(self, client):
         with patch.object(client, "sessions", return_value=[]):
             with pytest.raises(click.ClickException) as exc:
                 client.sole_terminal("w1")
 
-        assert "cao worker logs w1" in exc.value.format_message()
+        assert "museloop worker logs w1" in exc.value.format_message()
 
     def test_multiple_terminals_surface_the_topology_error(self, client):
-        with patch.object(client, "sessions", return_value=[{"name": "cao-worker-w1"}]):
+        with patch.object(client, "sessions", return_value=[{"name": "museloop-worker-w1"}]):
             with patch.object(
                 client,
                 "terminals",
@@ -396,7 +396,7 @@ class TestFollowLogs:
     def test_no_read_timeout_because_a_quiet_log_is_not_a_stalled_one(self, client):
         response = _response(text="")
         response.iter_lines.return_value = iter(["a", "b"])
-        with patch("cli_agent_orchestrator.utils.fleet.requests.get", return_value=response) as get:
+        with patch("museloop.utils.fleet.requests.get", return_value=response) as get:
             assert list(client.follow_logs("w1", tail_lines=5)) == ["a", "b"]
 
         connect, read = get.call_args.kwargs["timeout"]
@@ -407,7 +407,7 @@ class TestFollowLogs:
 
     def test_an_unreachable_broker_is_reported_before_streaming(self, client):
         with patch(
-            "cli_agent_orchestrator.utils.fleet.requests.get",
+            "museloop.utils.fleet.requests.get",
             side_effect=requests.ConnectionError("refused"),
         ):
             with pytest.raises(click.ClickException) as exc:
@@ -417,7 +417,7 @@ class TestFollowLogs:
 
     def test_an_error_status_is_raised_rather_than_streamed(self, client):
         response = _response(status=404, payload={"detail": "no such worker"})
-        with patch("cli_agent_orchestrator.utils.fleet.requests.get", return_value=response):
+        with patch("museloop.utils.fleet.requests.get", return_value=response):
             with pytest.raises(click.ClickException) as exc:
                 client.follow_logs("w1")
 

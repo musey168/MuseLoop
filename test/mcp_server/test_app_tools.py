@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.mcp_server import app_tools
+from museloop.mcp_server import app_tools
 
 
 class _FakeMCP:
@@ -50,27 +50,27 @@ def _fake_get_factory(sessions: List[Dict], terminals_by_session: Dict[str, List
 def test_render_dashboard_builds_snapshot_from_http() -> None:
     """render_dashboard aggregates /sessions + per-session terminals into a snapshot."""
 
-    sessions = [{"id": "cao-foo", "name": "cao-foo", "status": "active"}]
-    terminals = {"cao-foo": [{"id": "abcd1234", "tmux_session": "cao-foo", "provider": "kiro_cli"}]}
+    sessions = [{"id": "museloop-foo", "name": "museloop-foo", "status": "active"}]
+    terminals = {"museloop-foo": [{"id": "abcd1234", "tmux_session": "museloop-foo", "provider": "kiro_cli"}]}
 
     with patch.object(app_tools.requests, "get", _fake_get_factory(sessions, terminals)):
         snap = app_tools._render_dashboard_impl()
 
     assert snap["counts"] == {"sessions": 1, "terminals": 1}
-    assert snap["terminals"][0]["session_name"] == "cao-foo"
+    assert snap["terminals"][0]["session_name"] == "museloop-foo"
     # default-off => full scope set surfaced to the UI
-    assert snap["scopes"] == ["cao:read", "cao:write", "cao:admin"]
+    assert snap["scopes"] == ["museloop:read", "museloop:write", "museloop:admin"]
 
 
-def test_cao_fetch_history_returns_normalized_events() -> None:
+def test_museloop_fetch_history_returns_normalized_events() -> None:
     """History replay returns events with a kind in the closed vocabulary."""
 
-    from cli_agent_orchestrator.services.event_log_service import EventLog
+    from museloop.services.event_log_service import EventLog
 
     log = EventLog()
-    log.append("launch", "abcd1234", "cao-foo", {"event_type": "post_create_terminal"})
+    log.append("launch", "abcd1234", "museloop-foo", {"event_type": "post_create_terminal"})
     with patch.object(app_tools, "get_event_log", return_value=log):
-        result = app_tools._cao_fetch_history_impl(limit=10)
+        result = app_tools._museloop_fetch_history_impl(limit=10)
 
     assert len(result["events"]) == 1
     assert result["events"][0]["kind"] == "launch"
@@ -79,12 +79,12 @@ def test_cao_fetch_history_returns_normalized_events() -> None:
 def test_subscribe_events_descriptor(monkeypatch: pytest.MonkeyPatch) -> None:
     """subscribe_events returns the SSE descriptor the iframe connects to."""
 
-    # API_BASE_URL is fixed at import from CAO_API_HOST, so pin it here.
+    # API_BASE_URL is fixed at import from MUSELOOP_API_HOST, so pin it here.
     monkeypatch.setattr(app_tools, "API_BASE_URL", "http://127.0.0.1:9889")
     desc = app_tools._subscribe_events_impl()
     assert desc["sse_url"] == "/events"
     assert desc["base_url"] == "http://127.0.0.1:9889"
-    assert desc["history_tool"] == "cao_fetch_history"
+    assert desc["history_tool"] == "museloop_fetch_history"
     assert desc["ring_capacity"] == 500
 
 
@@ -94,19 +94,19 @@ def test_subscribe_events_descriptor(monkeypatch: pytest.MonkeyPatch) -> None:
         ("http://127.0.0.1:9889", "http://127.0.0.1:9889"),
         ("http://0.0.0.0:9889", "http://127.0.0.1:9889"),
         ("http://0.0.0.0:9999", "http://127.0.0.1:9999"),
-        ("http://cao.internal:9889", "http://cao.internal:9889"),
+        ("http://museloop.internal:9889", "http://museloop.internal:9889"),
     ],
 )
 def test_subscribe_events_base_url_maps_the_ipv4_wildcard_to_loopback(
     monkeypatch, api_base, expected
 ) -> None:
-    """A wildcard bind (``CAO_API_HOST=0.0.0.0``) is not a usable client address.
+    """A wildcard bind (``MUSELOOP_API_HOST=0.0.0.0``) is not a usable client address.
 
     The view would stream from ``http://0.0.0.0:<port>``, which the view's own CSP
-    does not list, so the descriptor points it at loopback, as ``cao-server`` does
+    does not list, so the descriptor points it at loopback, as ``museloop-server`` does
     for agents (api/main.py, utils/mcp_resolution.py).
     """
-    from cli_agent_orchestrator.ext_apps.apps import DEFAULT_CSP
+    from museloop.ext_apps.apps import DEFAULT_CSP
 
     monkeypatch.setattr(app_tools, "API_BASE_URL", api_base)
     desc = app_tools._subscribe_events_impl()
@@ -162,7 +162,7 @@ def _capture_post(recorder: List[Dict[str, Any]]):
         recorder.append({"url": url, "params": params, "timeout": timeout})
         resp = MagicMock()
         resp.raise_for_status.return_value = None
-        resp.json.return_value = {"success": True, "id": "newterm1", "session_name": "cao-x"}
+        resp.json.return_value = {"success": True, "id": "newterm1", "session_name": "museloop-x"}
         return resp
 
     return _fake_post
@@ -198,21 +198,21 @@ def test_create_session_gesture_allows_for_synchronous_provider_init() -> None:
     """Issue #710: ``POST /sessions`` here is answered only AFTER init.
 
     The gesture carries no ``initial_message``, and ``POST /sessions`` defers
-    initialization only when one is present -- so cao-server holds the response
+    initialization only when one is present -- so museloop-server holds the response
     until ``provider.initialize()`` returns. On ``_mcp_timeout()`` (30s by
     default, against a 60s-and-up init budget) a successful create came back as
     a transport timeout while the server went on to finish the session, so the
     operator was told a session that exists had failed to be created.
 
     The budget must be derived from ``provider_init_timeout`` and must widen only
-    the READ half, so an unreachable cao-server still reports promptly.
+    the READ half, so an unreachable museloop-server still reports promptly.
     """
 
     calls: List[Dict[str, Any]] = []
     with (
         patch.object(app_tools.requests, "post", _capture_post(calls)),
         patch(
-            "cli_agent_orchestrator.services.settings_service.get_server_settings",
+            "museloop.services.settings_service.get_server_settings",
             return_value={"provider_init_timeout": 60, "mcp_request_timeout": 30},
         ),
     ):
@@ -239,7 +239,7 @@ def test_create_session_gesture_timeout_follows_provider_init_timeout() -> None:
         with (
             patch.object(app_tools.requests, "post", _capture_post(calls)),
             patch(
-                "cli_agent_orchestrator.services.settings_service.get_server_settings",
+                "museloop.services.settings_service.get_server_settings",
                 return_value={
                     "provider_init_timeout": init_timeout,
                     "mcp_request_timeout": 30,
@@ -266,7 +266,7 @@ def test_non_creating_gestures_stay_on_the_ordinary_mcp_timeout() -> None:
         with (
             patch.object(app_tools.requests, "post", _capture_post(calls)),
             patch(
-                "cli_agent_orchestrator.utils.orchestration.get_server_settings",
+                "museloop.utils.orchestration.get_server_settings",
                 return_value={"provider_init_timeout": 60, "mcp_request_timeout": 30},
             ),
         ):
@@ -317,9 +317,9 @@ def test_submit_command_routes_shutdown_session_to_delete() -> None:
 
     calls: List[Dict[str, Any]] = []
     with patch.object(app_tools.requests, "delete", _capture_delete(calls)):
-        result = app_tools._submit_command_impl("shutdown_session", {"session_name": "cao-x"})
+        result = app_tools._submit_command_impl("shutdown_session", {"session_name": "museloop-x"})
     assert result["success"] is True
-    assert calls[0]["url"].endswith("/sessions/cao-x")
+    assert calls[0]["url"].endswith("/sessions/museloop-x")
 
 
 def test_submit_command_pause_resume_unsupported() -> None:
@@ -335,17 +335,17 @@ def test_submit_command_scope_deny_per_kind() -> None:
     """A granted set missing the required scope blocks the matching kind."""
 
     # read-only token: write kinds and admin kinds both blocked.
-    with patch.object(app_tools, "get_scopes_for_local_token", return_value=["cao:read"]):
-        assert app_tools._submit_command_impl("assign", {})["error"] == "scope cao:write required"
+    with patch.object(app_tools, "get_scopes_for_local_token", return_value=["museloop:read"]):
+        assert app_tools._submit_command_impl("assign", {})["error"] == "scope museloop:write required"
         assert (
             app_tools._submit_command_impl("shutdown_session", {})["error"]
-            == "scope cao:admin required"
+            == "scope museloop:admin required"
         )
     # write token: write kinds allowed (reach routing/validation) but admin denied.
-    with patch.object(app_tools, "get_scopes_for_local_token", return_value=["cao:write"]):
+    with patch.object(app_tools, "get_scopes_for_local_token", return_value=["museloop:write"]):
         assert (
             app_tools._submit_command_impl("shutdown_session", {})["error"]
-            == "scope cao:admin required"
+            == "scope museloop:admin required"
         )
         assign_res = app_tools._submit_command_impl("assign", {})
         assert "missing required field" in assign_res["error"]  # passed scope, hit validation
@@ -354,16 +354,16 @@ def test_submit_command_scope_deny_per_kind() -> None:
 def test_submit_command_denies_when_scope_missing() -> None:
     """A non-empty granted set missing the required scope blocks the command."""
 
-    with patch.object(app_tools, "get_scopes_for_local_token", return_value=["cao:read"]):
+    with patch.object(app_tools, "get_scopes_for_local_token", return_value=["museloop:read"]):
         result = app_tools._submit_command_impl("shutdown_session", {})
     assert result["success"] is False
-    assert "cao:admin" in result["error"]
+    assert "museloop:admin" in result["error"]
 
 
 def test_register_app_tools_disabled_returns_false(monkeypatch: pytest.MonkeyPatch) -> None:
-    """With CAO_MCP_APPS_ENABLED unset, registration is a no-op returning False."""
+    """With MUSELOOP_MCP_APPS_ENABLED unset, registration is a no-op returning False."""
 
-    monkeypatch.delenv("CAO_MCP_APPS_ENABLED", raising=False)
+    monkeypatch.delenv("MUSELOOP_MCP_APPS_ENABLED", raising=False)
     fake = _FakeMCP()
     assert app_tools.register_app_tools(fake) is False
     assert fake.registered == {}
@@ -372,29 +372,29 @@ def test_register_app_tools_disabled_returns_false(monkeypatch: pytest.MonkeyPat
 def test_register_app_tools_enabled_sets_visibility(monkeypatch: pytest.MonkeyPatch) -> None:
     """When enabled, the five tools register with correct visibility annotations."""
 
-    monkeypatch.setenv("CAO_MCP_APPS_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_MCP_APPS_ENABLED", "true")
     fake = _FakeMCP()
     assert app_tools.register_app_tools(fake) is True
 
     assert set(fake.registered) == {
         "render_dashboard",
         "render_agent_view",
-        "cao_fetch_history",
+        "museloop_fetch_history",
         "subscribe_events",
         "render_graph_view",
         "submit_command",
     }
     assert fake.registered["render_dashboard"]["meta"]["ui"]["visibility"] == ["model", "app"]
     assert fake.registered["render_agent_view"]["meta"]["ui"]["visibility"] == ["model", "app"]
-    assert fake.registered["cao_fetch_history"]["meta"]["ui"]["visibility"] == ["app"]
+    assert fake.registered["museloop_fetch_history"]["meta"]["ui"]["visibility"] == ["app"]
     assert fake.registered["subscribe_events"]["meta"]["ui"]["visibility"] == ["app"]
     assert fake.registered["submit_command"]["meta"]["ui"]["visibility"] == ["app"]
     # read tools carry a ui:// resource reference in their _meta.ui.resourceUri
-    assert fake.registered["render_dashboard"]["meta"]["ui"]["resourceUri"] == "ui://cao/dashboard"
+    assert fake.registered["render_dashboard"]["meta"]["ui"]["resourceUri"] == "ui://museloop/dashboard"
     # submit_command advertises its required scopes via _meta.ui
     assert fake.registered["submit_command"]["meta"]["ui"]["requiredScopes"] == [
-        "cao:write",
-        "cao:admin",
+        "museloop:write",
+        "museloop:admin",
     ]
 
 
@@ -405,7 +405,7 @@ async def test_real_server_hides_app_only_tools(monkeypatch: pytest.MonkeyPatch)
     from fastmcp import Client, FastMCP
     from fastmcp.exceptions import ToolError
 
-    monkeypatch.setenv("CAO_MCP_APPS_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_MCP_APPS_ENABLED", "true")
     fake = _FakeMCP()
     assert app_tools.register_app_tools(fake) is True
     app_only = {
@@ -524,7 +524,7 @@ def test_extract_error_detail_non_dict_or_empty_returns_fallback() -> None:
 async def test_async_tool_wrappers_delegate_to_impls(monkeypatch: pytest.MonkeyPatch) -> None:
     """The registered async tools are thin wrappers over the tested _impl funcs."""
 
-    monkeypatch.setenv("CAO_MCP_APPS_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_MCP_APPS_ENABLED", "true")
     fake = _FakeMCP()
     assert app_tools.register_app_tools(fake) is True
     reg = {name: entry["fn"] for name, entry in fake.registered.items()}
@@ -534,8 +534,8 @@ async def test_async_tool_wrappers_delegate_to_impls(monkeypatch: pytest.MonkeyP
     with patch.object(app_tools, "_render_agent_view_impl", return_value={"v": "agent"}) as m:
         assert await reg["render_agent_view"]("t1") == {"v": "agent"}
         m.assert_called_once_with("t1")
-    with patch.object(app_tools, "_cao_fetch_history_impl", return_value={"events": []}):
-        assert await reg["cao_fetch_history"](limit=5) == {"events": []}
+    with patch.object(app_tools, "_museloop_fetch_history_impl", return_value={"events": []}):
+        assert await reg["museloop_fetch_history"](limit=5) == {"events": []}
     with patch.object(app_tools, "_subscribe_events_impl", return_value={"sse_url": "/events"}):
         assert await reg["subscribe_events"]() == {"sse_url": "/events"}
     with patch.object(app_tools, "_submit_command_impl", return_value={"success": True}) as m:
@@ -620,7 +620,7 @@ def test_get_json_and_delete_json_forward_bearer(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(app_tools.requests, "get", _fake_get)
     monkeypatch.setattr(app_tools.requests, "delete", _fake_delete)
     app_tools._get_json("/sessions")
-    app_tools._delete_json("/sessions/cao-x")
+    app_tools._delete_json("/sessions/museloop-x")
     assert seen["get"] == {"Authorization": "Bearer tok"}
     assert seen["delete"] == {"Authorization": "Bearer tok"}
 
@@ -629,11 +629,11 @@ def test_submit_command_auth_enabled_without_local_token(monkeypatch: pytest.Mon
     """Auth on + no local token -> structured misconfig error, never routed."""
 
     monkeypatch.setenv("AUTH0_DOMAIN", "example.auth0.com")
-    monkeypatch.delenv("CAO_AUTH_LOCAL_TOKEN", raising=False)
+    monkeypatch.delenv("MUSELOOP_AUTH_LOCAL_TOKEN", raising=False)
     # The scope pre-check must PASS (full set) so the misconfig check is what
     # blocks; patch it explicitly to avoid touching a real JWKS.
     monkeypatch.setattr(
-        app_tools, "get_scopes_for_local_token", lambda: ["cao:read", "cao:write", "cao:admin"]
+        app_tools, "get_scopes_for_local_token", lambda: ["museloop:read", "museloop:write", "museloop:admin"]
     )
 
     def _boom(*args: Any, **kwargs: Any):  # pragma: no cover - must not run
@@ -643,7 +643,7 @@ def test_submit_command_auth_enabled_without_local_token(monkeypatch: pytest.Mon
     result = app_tools._submit_command_impl("create_session", {"agent_profile": "dev"})
     assert result["success"] is False
     assert result["kind"] == "create_session"
-    assert "CAO_AUTH_LOCAL_TOKEN" in result["error"]
+    assert "MUSELOOP_AUTH_LOCAL_TOKEN" in result["error"]
 
 
 # ---------------------------------------------------------------------------
@@ -682,14 +682,14 @@ def test_render_graph_view_propagates_http_error() -> None:
 def test_register_app_tools_registers_render_graph_view(monkeypatch: pytest.MonkeyPatch) -> None:
     """render_graph_view registers with model+app visibility and the graph resource URI."""
 
-    monkeypatch.setenv("CAO_MCP_APPS_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_MCP_APPS_ENABLED", "true")
     fake = _FakeMCP()
     assert app_tools.register_app_tools(fake) is True
 
     assert "render_graph_view" in fake.registered
     meta = fake.registered["render_graph_view"]["meta"]["ui"]
     assert meta["visibility"] == ["model", "app"]
-    assert meta["resourceUri"] == "ui://cao/graph"
+    assert meta["resourceUri"] == "ui://museloop/graph"
     assert meta["requiredScopes"] == []
 
 
@@ -697,7 +697,7 @@ def test_register_app_tools_registers_render_graph_view(monkeypatch: pytest.Monk
 async def test_render_graph_view_tool_delegates_to_impl(monkeypatch: pytest.MonkeyPatch) -> None:
     """The registered async render_graph_view tool is a thin wrapper over the _impl."""
 
-    monkeypatch.setenv("CAO_MCP_APPS_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_MCP_APPS_ENABLED", "true")
     fake = _FakeMCP()
     assert app_tools.register_app_tools(fake) is True
     reg = {name: entry["fn"] for name, entry in fake.registered.items()}
@@ -713,10 +713,10 @@ def test_submit_command_forwards_bearer_when_token_present(
     """Auth on + local token -> command routes and carries the bearer header."""
 
     monkeypatch.setenv("AUTH0_DOMAIN", "example.auth0.com")
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", "local-machine-token")
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", "local-machine-token")
     # Avoid a real JWKS round-trip during the UX scope pre-check.
     monkeypatch.setattr(
-        app_tools, "get_scopes_for_local_token", lambda: ["cao:read", "cao:write", "cao:admin"]
+        app_tools, "get_scopes_for_local_token", lambda: ["museloop:read", "museloop:write", "museloop:admin"]
     )
 
     captured: Dict[str, Any] = {}
@@ -725,7 +725,7 @@ def test_submit_command_forwards_bearer_when_token_present(
         captured["headers"] = headers
         resp = MagicMock()
         resp.raise_for_status.return_value = None
-        resp.json.return_value = {"id": "t1", "session_name": "cao-x"}
+        resp.json.return_value = {"id": "t1", "session_name": "museloop-x"}
         return resp
 
     monkeypatch.setattr(app_tools.requests, "post", _fake_post)
@@ -748,7 +748,7 @@ def _post_answering(body: Dict[str, Any], recorder: List[Dict[str, Any]]):
 @pytest.mark.parametrize("mcp_timeout", [30, 1000], ids=["mcp-shorter", "mcp-longer"])
 def test_operator_send_message_waits_past_the_outcome_bound(mcp_timeout) -> None:
     """F6: the inbox POST can wait INBOX_DELIVERY_OUTCOME_WAIT for its outcome."""
-    from cli_agent_orchestrator.constants import INBOX_DELIVERY_OUTCOME_WAIT
+    from museloop.constants import INBOX_DELIVERY_OUTCOME_WAIT
 
     calls: List[Dict[str, Any]] = []
     with (
@@ -758,7 +758,7 @@ def test_operator_send_message_waits_past_the_outcome_bound(mcp_timeout) -> None
             _post_answering({"success": True, "delivery": "delivered"}, calls),
         ),
         patch(
-            "cli_agent_orchestrator.utils.orchestration.get_server_settings",
+            "museloop.utils.orchestration.get_server_settings",
             return_value={"provider_init_timeout": 60, "mcp_request_timeout": mcp_timeout},
         ),
     ):

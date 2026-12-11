@@ -47,10 +47,10 @@ from test.services.test_ephemeral_service import CALLER
 
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.decisions.catalog import load_catalog
-from cli_agent_orchestrator.decisions.settings import PointSettings
-from cli_agent_orchestrator.decisions.types import FEATURE_POINTS, PointState
+from museloop.clients import database
+from museloop.decisions.catalog import load_catalog
+from museloop.decisions.settings import PointSettings
+from museloop.decisions.types import FEATURE_POINTS, PointState
 
 CATALOG = {
     "version": 1,
@@ -157,8 +157,8 @@ async def test_AC13_recheck_refuses_a_matched_cli_removed_from_allowed_providers
 @pytest.mark.parametrize("halted", [True, False])
 @pytest.mark.parametrize("case", [C(tier="auto")], indirect=True)
 async def test_AC14_decisions_off_asks_nothing_and_runs_the_fallback(tf, monkeypatch, halted):
-    from cli_agent_orchestrator.decisions import egress
-    from cli_agent_orchestrator.decisions.settings import load_settings
+    from museloop.decisions import egress
+    from museloop.decisions.settings import load_settings
 
     tf.env[4]["decisions"] = {
         "points": {

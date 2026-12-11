@@ -2,8 +2,8 @@
 
 from unittest.mock import patch
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.services.install_service import InstallResult
+from museloop.models.agent_profile import AgentProfile
+from museloop.services.install_service import InstallResult
 
 
 class TestGetAgentProfileEndpoint:
@@ -16,11 +16,11 @@ class TestGetAgentProfileEndpoint:
             description="Developer agent",
             role="developer",
             system_prompt="Implement the task.",
-            mcpServers={"cao": {"command": "cao-mcp-server"}},
+            mcpServers={"museloop": {"command": "museloop-mcp-server"}},
         )
 
         with patch(
-            "cli_agent_orchestrator.api.main.load_agent_profile",
+            "museloop.api.main.load_agent_profile",
             return_value=profile,
         ) as mock_load:
             response = client.get("/agents/profiles/developer")
@@ -31,14 +31,14 @@ class TestGetAgentProfileEndpoint:
             "description": "Developer agent",
             "role": "developer",
             "system_prompt": "Implement the task.",
-            "mcpServers": {"cao": {"command": "cao-mcp-server"}},
+            "mcpServers": {"museloop": {"command": "museloop-mcp-server"}},
         }
         mock_load.assert_called_once_with("developer")
 
     def test_returns_404_for_missing_profile(self, client) -> None:
         """Missing profiles should return 404 with the underlying error message."""
         with patch(
-            "cli_agent_orchestrator.api.main.load_agent_profile",
+            "museloop.api.main.load_agent_profile",
             side_effect=FileNotFoundError("Agent profile not found: missing"),
         ):
             response = client.get("/agents/profiles/missing")
@@ -56,7 +56,7 @@ class TestGetAgentProfileEndpoint:
         )
 
         with patch(
-            "cli_agent_orchestrator.api.main.load_agent_profile",
+            "museloop.api.main.load_agent_profile",
             return_value=profile,
         ):
             response = client.get("/agents/profiles/grok-native")
@@ -68,13 +68,13 @@ class TestGetAgentProfileEndpoint:
         """An explicit false is distinct from an omitted backward-compatible field."""
         profile = AgentProfile(
             name="grok-controlled",
-            description="Grok agent managed by CAO",
+            description="Grok agent managed by MUSELOOP",
             provider="grok_cli",
             grokNativeWorkflows=False,
         )
 
         with patch(
-            "cli_agent_orchestrator.api.main.load_agent_profile",
+            "museloop.api.main.load_agent_profile",
             return_value=profile,
         ):
             response = client.get("/agents/profiles/grok-controlled")
@@ -85,7 +85,7 @@ class TestGetAgentProfileEndpoint:
     def test_returns_500_for_parse_failure(self, client) -> None:
         """Malformed profiles should return 500."""
         with patch(
-            "cli_agent_orchestrator.api.main.load_agent_profile",
+            "museloop.api.main.load_agent_profile",
             side_effect=RuntimeError("Failed to load agent profile 'bad': malformed frontmatter"),
         ):
             response = client.get("/agents/profiles/bad")
@@ -116,7 +116,7 @@ class TestInstallAgentProfileEndpoint:
         )
 
         with patch(
-            "cli_agent_orchestrator.api.main.install_agent",
+            "museloop.api.main.install_agent",
             return_value=service_result,
         ) as mock_install:
             response = client.post(
@@ -154,7 +154,7 @@ class TestInstallAgentProfileEndpoint:
         )
 
         with patch(
-            "cli_agent_orchestrator.api.main.install_agent",
+            "museloop.api.main.install_agent",
             return_value=service_result,
         ) as mock_install:
             response = client.post(
@@ -173,7 +173,7 @@ class TestInstallAgentProfileEndpoint:
     def test_returns_400_for_invalid_source(self, client) -> None:
         """Structured service failures should be surfaced as 400s."""
         with patch(
-            "cli_agent_orchestrator.api.main.install_agent",
+            "museloop.api.main.install_agent",
             return_value=InstallResult(success=False, message="Agent profile not found: missing"),
         ):
             response = client.post(

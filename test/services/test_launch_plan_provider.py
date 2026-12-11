@@ -17,15 +17,15 @@ from unittest.mock import AsyncMock, Mock, patch
 import frontmatter
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.decisions.types import LaunchPlan
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.ephemeral import TOOL_ATOMS
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers import claude_code, codex
-from cli_agent_orchestrator.services import agent_step, terminal_service
-from cli_agent_orchestrator.utils import ephemeral_capabilities as caps
-from cli_agent_orchestrator.utils import orchestration
+from museloop.clients import database
+from museloop.decisions.types import LaunchPlan
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.ephemeral import TOOL_ATOMS
+from museloop.models.terminal import TerminalStatus
+from museloop.providers import claude_code, codex
+from museloop.services import agent_step, terminal_service
+from museloop.utils import ephemeral_capabilities as caps
+from museloop.utils import orchestration
 
 ROUTED = LaunchPlan(model="codex-medium", provider="codex")
 RETRY = "replay-1"
@@ -43,7 +43,7 @@ async def launch(env, name, plan, *, claimed=None, **kwargs):
     return await terminal_service.create_terminal(
         "claude_code",
         name,
-        session_name="cao-session",
+        session_name="museloop-session",
         caller_id=CALLER,
         claim_id=claimed,
         launch_plan=plan,
@@ -126,11 +126,11 @@ HELPER_CUT = (
 
 @pytest.fixture
 def real_providers(runtime_store, monkeypatch):
-    from cli_agent_orchestrator.providers.manager import ProviderManager
+    from museloop.providers.manager import ProviderManager
 
     env, name, backend, _ = runtime_store
-    monkeypatch.setattr(claude_code, "CAO_HOME_DIR", env[2])
-    monkeypatch.setattr(codex, "CAO_HOME_DIR", env[2])
+    monkeypatch.setattr(claude_code, "MUSELOOP_HOME_DIR", env[2])
+    monkeypatch.setattr(codex, "MUSELOOP_HOME_DIR", env[2])
     built = {}
 
     async def claude_init(self):
@@ -153,7 +153,7 @@ def _blocked(command):
 
 @pytest.mark.asyncio
 async def test_a_codex_helper_routed_to_claude_code_gets_the_helper_cut(real_providers):
-    from cli_agent_orchestrator.utils.tool_mapping import get_launch_disallowed_tools
+    from museloop.utils.tool_mapping import get_launch_disallowed_tools
 
     env, _, manager, built = real_providers
     env[4]["ephemeral"]["allowed_providers"] = ["claude_code", "codex"]
@@ -162,7 +162,7 @@ async def test_a_codex_helper_routed_to_claude_code_gets_the_helper_cut(real_pro
     terminal = await terminal_service.create_terminal(
         "codex",
         name,
-        session_name="cao-session",
+        session_name="museloop-session",
         caller_id=CALLER,
         claim_id=claimed,
         launch_plan=LaunchPlan(model="claude_code-medium", provider="claude_code"),
@@ -219,7 +219,7 @@ async def test_a_claimless_launch_whose_plan_names_a_provider_refuses_before_all
 async def test_an_installed_launch_whose_plan_names_a_provider_refuses_before_allocation(
     runtime_store, monkeypatch
 ):
-    from cli_agent_orchestrator.utils import agent_profiles
+    from museloop.utils import agent_profiles
 
     env, name, backend, factory = runtime_store
     installed = AgentProfile(name="developer", description="d")
@@ -232,7 +232,7 @@ async def test_an_installed_launch_whose_plan_names_a_provider_refuses_before_al
         await terminal_service.create_terminal(
             "claude_code",
             "developer",
-            session_name="cao-session",
+            session_name="museloop-session",
             caller_id=CALLER,
             claim_id="a" * 32,
             launch_plan=ROUTED,
@@ -313,7 +313,7 @@ def test_a_step_classifies_with_the_launched_provider():
 
 
 def test_create_terminal_returns_the_created_terminals_provider(monkeypatch):
-    monkeypatch.setenv("CAO_TERMINAL_ID", CALLER)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", CALLER)
     responses = {
         "get": Mock(
             status_code=200,
@@ -323,8 +323,8 @@ def test_create_terminal_returns_the_created_terminals_provider(monkeypatch):
     }
     monkeypatch.setattr(orchestration.requests, "get", lambda *a, **kw: responses["get"])
     monkeypatch.setattr(orchestration.requests, "post", lambda *a, **kw: responses["post"])
-    claim = orchestration.EphemeralClaim("claude_code", ["fs_read", "@cao-mcp-server"], "b" * 32)
-    from cli_agent_orchestrator.utils import agent_profiles
+    claim = orchestration.EphemeralClaim("claude_code", ["fs_read", "@museloop-mcp-server"], "b" * 32)
+    from museloop.utils import agent_profiles
 
     monkeypatch.setattr(agent_profiles, "routes_to_ephemeral_store", lambda _: True)
     terminal_id, provider = orchestration._create_terminal(
@@ -342,10 +342,10 @@ def _command(provider, terminal_id, name, model, effort):
     cls = claude_code.ClaudeCodeProvider if provider == "claude_code" else codex.CodexProvider
     instance = cls(
         terminal_id,
-        "cao-session",
+        "museloop-session",
         "child",
         name,
-        allowed_tools=["fs_read", "@cao-mcp-server"],
+        allowed_tools=["fs_read", "@museloop-mcp-server"],
         model=model,
         effort=effort,
     )
@@ -367,8 +367,8 @@ def _effort_flags(args):
 def test_the_decided_providers_command_ignores_the_fallbacks_rendered_section(
     create_store, monkeypatch, fallback, decided
 ):
-    monkeypatch.setattr(claude_code, "CAO_HOME_DIR", create_store[2])
-    monkeypatch.setattr(codex, "CAO_HOME_DIR", create_store[2])
+    monkeypatch.setattr(claude_code, "MUSELOOP_HOME_DIR", create_store[2])
+    monkeypatch.setattr(codex, "MUSELOOP_HOME_DIR", create_store[2])
     monkeypatch.setitem(
         caps.CAPABILITIES,
         "codex",
@@ -448,9 +448,9 @@ def test_a_claim_without_provider_auto_keeps_its_provider_for_the_suffix_check()
     ],
 )
 def test_the_claim_response_flag_is_read_only_as_json_true(monkeypatch, body, expected):
-    from cli_agent_orchestrator.utils import agent_profiles
+    from museloop.utils import agent_profiles
 
-    monkeypatch.setenv("CAO_TERMINAL_ID", CALLER)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", CALLER)
     monkeypatch.setattr(agent_profiles, "routes_to_ephemeral_store", lambda _: True)
     data = {"claim_id": "c" * 32, "provider": "claude_code", "effective_tools": ["fs_read"]}
     response = Mock(status_code=200, json=lambda: {**data, "replayed": False, **body})

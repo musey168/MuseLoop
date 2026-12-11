@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     Base,
     create_delegation_edge,
     create_terminal,
@@ -21,11 +21,11 @@ from cli_agent_orchestrator.clients.database import (
     list_open_edges_out_of,
     mark_assign_edges_delivered,
 )
-from cli_agent_orchestrator.models.delegation import EdgeSource
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.services import terminal_service
+from museloop.models.delegation import EdgeSource
+from museloop.models.terminal import TerminalStatus
+from museloop.services import terminal_service
 
-SVC = "cli_agent_orchestrator.services.delegation_callback_service"
+SVC = "museloop.services.delegation_callback_service"
 WORKER = "1e293d67"
 CALLER = "a1b2c3d4"
 TASK = "do the thing"
@@ -35,7 +35,7 @@ TASK = "do the thing"
 def edge_db():
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(bind=engine)
-    with patch("cli_agent_orchestrator.clients.database.SessionLocal", sessionmaker(bind=engine)):
+    with patch("museloop.clients.database.SessionLocal", sessionmaker(bind=engine)):
         yield
 
 
@@ -96,7 +96,7 @@ class TestDeferredFailureClosesEdges:
             patch.object(
                 terminal_service,
                 "get_terminal_metadata",
-                return_value={"caller_id": CALLER, "tmux_session": "cao-s"},
+                return_value={"caller_id": CALLER, "tmux_session": "museloop-s"},
             ),
             patch.object(terminal_service, "create_inbox_message") as create_msg,
             patch.object(terminal_service, "ephemeral_service"),
@@ -113,7 +113,7 @@ class TestDeleteNotifiesWaitingCaller:
     def test_delete_notifies_caller_before_teardown(self):
         with (
             patch(
-                "cli_agent_orchestrator.services.delegation_callback_service.handle_worker_ended"
+                "museloop.services.delegation_callback_service.handle_worker_ended"
             ) as ended,
             patch.object(terminal_service, "capture_terminal_snapshot", return_value={}),
             patch.object(
@@ -129,7 +129,7 @@ class TestDeleteNotifiesWaitingCaller:
     def test_notice_failure_does_not_block_deletion(self):
         with (
             patch(
-                "cli_agent_orchestrator.services.delegation_callback_service.handle_worker_ended",
+                "museloop.services.delegation_callback_service.handle_worker_ended",
                 side_effect=RuntimeError("database unavailable"),
             ),
             patch.object(terminal_service, "capture_terminal_snapshot", return_value={}),
@@ -180,7 +180,7 @@ class TestRowDeletionClosesEdges:
             assert terminal_service.delete_terminal_row(WORKER, None, end_reason="deleted")
 
     def test_delete_terminal_still_notifies_before_the_row_goes(self, row_deletion):
-        create_terminal(CALLER, "cao-s", "sup", "claude_code")
+        create_terminal(CALLER, "museloop-s", "sup", "claude_code")
         create_delegation_edge(CALLER, WORKER, EdgeSource.ASSIGN)
         with (
             patch(f"{SVC}.terminal_service") as worker_pane,
@@ -192,7 +192,7 @@ class TestRowDeletionClosesEdges:
             terminal_service.delete_terminal(WORKER, end_reason="deleted")
 
         (notice,) = get_inbox_messages(CALLER)
-        assert notice.message.startswith(f"[CAO worker ended] Worker {WORKER}")
+        assert notice.message.startswith(f"[MUSELOOP worker ended] Worker {WORKER}")
         assert notice.message.endswith("---\nhalf done")
         assert list_open_edges_into(WORKER) == []
 
@@ -204,9 +204,9 @@ class TestDeleteDoesNotWaitForPickup:
         Uses the file-backed test database: the notice is delivered on another
         thread, which an in-memory SQLite database would not be shared with.
         """
-        from cli_agent_orchestrator.services.inbox_service import InboxService
+        from museloop.services.inbox_service import InboxService
 
-        create_terminal(CALLER, "cao-s", "sup", "claude_code")
+        create_terminal(CALLER, "museloop-s", "sup", "claude_code")
         create_delegation_edge(CALLER, WORKER, EdgeSource.ASSIGN)
         confirming, release, confirmed = threading.Event(), threading.Event(), threading.Event()
 
@@ -220,10 +220,10 @@ class TestDeleteDoesNotWaitForPickup:
         with (
             patch(f"{SVC}.inbox_service", service),
             patch(f"{SVC}.terminal_service") as worker_pane,
-            patch("cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", True),
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor") as monitor,
-            patch("cli_agent_orchestrator.services.inbox_service.terminal_service"),
-            patch("cli_agent_orchestrator.services.inbox_service.get_backend") as backend,
+            patch("museloop.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", True),
+            patch("museloop.services.inbox_service.status_monitor") as monitor,
+            patch("museloop.services.inbox_service.terminal_service"),
+            patch("museloop.services.inbox_service.get_backend") as backend,
             patch.object(InboxService, "_confirm_submitted", side_effect=confirm),
             patch.object(terminal_service, "capture_terminal_snapshot", return_value={}),
             patch.object(terminal_service, "dismantle_terminal_runtime", return_value=True),
@@ -241,14 +241,14 @@ class TestDeleteDoesNotWaitForPickup:
                 release.set()
 
         (notice,) = get_inbox_messages(CALLER)
-        assert notice.message.startswith(f"[CAO worker ended] Worker {WORKER}")
+        assert notice.message.startswith(f"[MUSELOOP worker ended] Worker {WORKER}")
 
 
 def test_delete_passes_its_plugin_registry_to_the_notice():
     registry = MagicMock()
     with (
         patch(
-            "cli_agent_orchestrator.services.delegation_callback_service.handle_worker_ended"
+            "museloop.services.delegation_callback_service.handle_worker_ended"
         ) as ended,
         patch.object(terminal_service, "capture_terminal_snapshot", return_value={}),
         patch.object(terminal_service, "dismantle_terminal_runtime", return_value=False),

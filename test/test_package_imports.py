@@ -20,7 +20,7 @@ ruff is per-file and cannot):
    ``[tool.ruff.lint] select``; dropping one fails here before CI's lint step.
 2. ``test_every_module_under_src_imports_in_a_fresh_interpreter`` -- every ``.py`` file
    under ``src/`` imports as a module, in a subprocess with a scratch ``HOME`` and
-   ``CAO_HOME_DIR``. Scope: anything that runs at import time, so a MODULE-LEVEL
+   ``MUSELOOP_HOME_DIR``. Scope: anything that runs at import time, so a MODULE-LEVEL
    ``from a import X`` where ``X`` was removed from ``a``, and any import-time error in
    a module no test happens to import. The subprocess is deliberate: in-process, a
    module ``conftest.py`` already imported would pass without being exercised here.
@@ -72,9 +72,9 @@ SRC_ROOT = REPO_ROOT / "src"
 #   - services.agui.run_plane, clients.database: live in directories WITHOUT an
 #     __init__.py, which pkgutil.walk_packages never enters (P3-1 of the re-review).
 SENTINEL_MODULES = (
-    "cli_agent_orchestrator.utils.agent_profiles",
-    "cli_agent_orchestrator.services.agui.run_plane",
-    "cli_agent_orchestrator.clients.database",
+    "museloop.utils.agent_profiles",
+    "museloop.services.agui.run_plane",
+    "museloop.clients.database",
 )
 
 
@@ -197,7 +197,7 @@ def test_every_module_under_src_imports_in_a_fresh_interpreter(tmp_path: Path) -
 
     env = dict(os.environ)
     env["HOME"] = str(tmp_path)
-    env["CAO_HOME_DIR"] = str(tmp_path / ".cao")
+    env["MUSELOOP_HOME_DIR"] = str(tmp_path / ".museloop")
     result = subprocess.run(
         [sys.executable, "-c", _IMPORT_ALL, str(SRC_ROOT)],
         cwd=REPO_ROOT,

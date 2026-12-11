@@ -1,6 +1,6 @@
 """End-to-end inbox delivery tests (send_message API simulation).
 
-Tests the inbox delivery plumbing via the CAO API:
+Tests the inbox delivery plumbing via the MUSELOOP API:
 1. Create two terminals (sender and receiver) in the same session
 2. Wait for both to reach IDLE
 3. Send message from sender to receiver's inbox via API
@@ -8,11 +8,11 @@ Tests the inbox delivery plumbing via the CAO API:
 5. Verify receiver processes the message (status transitions)
 6. Cleanup
 
-NOTE: These tests send messages via the CAO API, not via an agent calling
+NOTE: These tests send messages via the MUSELOOP API, not via an agent calling
 the send_message() MCP tool. For real agent-to-agent communication via
 MCP tools, see test_supervisor_orchestration.py.
 
-Requires: running CAO server, authenticated CLI tools (codex, claude, kiro-cli, copilot), tmux.
+Requires: running MUSELOOP server, authenticated CLI tools (codex, claude, kiro-cli, copilot), tmux.
 
 Run:
     uv run pytest -m e2e test/e2e/test_send_message.py -v
@@ -33,7 +33,7 @@ from test.e2e.conftest import (
 import pytest
 import requests
 
-from cli_agent_orchestrator.constants import API_BASE_URL
+from museloop.constants import API_BASE_URL
 
 
 def _create_terminal_in_session(session_name: str, provider: str, agent_profile: str):

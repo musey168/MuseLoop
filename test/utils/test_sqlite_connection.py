@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.utils.sqlite_connection import closing_transaction
 
 pytestmark = [
     pytest.mark.skipif(
@@ -44,10 +44,10 @@ def gc_disabled():
 @pytest.fixture
 def private_db(tmp_path, monkeypatch):
     """Point every module that reads ``DATABASE_FILE`` at one temporary database."""
-    from cli_agent_orchestrator.services import approval_store
+    from museloop.services import approval_store
 
-    path = tmp_path / "cao.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path, raising=True)
+    path = tmp_path / "museloop.db"
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", path, raising=True)
     monkeypatch.setattr(approval_store, "DATABASE_FILE", path, raising=True)
     return path
 
@@ -117,8 +117,8 @@ class TestClosingTransaction:
 
 def _exercise_db_paths(i: int, scan_dir: str) -> None:
     """One pass over the journal, event log, approval store, spec index and migrators."""
-    from cli_agent_orchestrator.clients import database
-    from cli_agent_orchestrator.services import (
+    from museloop.clients import database
+    from museloop.services import (
         approval_store,
         workflow_journal,
         workflow_spec_service,

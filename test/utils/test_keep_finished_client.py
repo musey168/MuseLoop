@@ -1,8 +1,8 @@
 """The client side of keeping finished children (#1225 phase 1).
 
-The agent-side entry points (the ``delete_terminal`` MCP tool, ``cao agent
+The agent-side entry points (the ``delete_terminal`` MCP tool, ``museloop agent
 handoff``'s own post-success teardown) send ``keep_if_enabled``; the operator ones
-(``cao agent cancel --delete``) never do, and with nothing kept every request and
+(``museloop agent cancel --delete``) never do, and with nothing kept every request and
 message is the one sent before.
 """
 
@@ -18,14 +18,14 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.utils import orchestration
-from cli_agent_orchestrator.utils.orchestration import (
+from museloop.utils import orchestration
+from museloop.utils.orchestration import (
     _cancel_impl,
     _delete_terminal_impl,
     _run_step_and_build_result,
 )
 
-_ORCH = "cli_agent_orchestrator.utils.orchestration"
+_ORCH = "museloop.utils.orchestration"
 
 
 def _response(payload, status_code=200):
@@ -77,25 +77,25 @@ class TestDeleteTerminalImpl:
 
 class TestEntryPoints:
     def test_the_mcp_tool_asks_for_a_keep_on_a_local_delete(self):
-        from cli_agent_orchestrator.mcp_server import server
+        from museloop.mcp_server import server
 
         with patch.object(server, "_delete_terminal_impl", return_value={"success": True}) as impl:
             server.delete_terminal("abcd1234")
         impl.assert_called_once_with("abcd1234", target_host=None, keep_if_enabled=True)
 
     def test_the_mcp_tool_never_asks_for_a_remote_delete(self):
-        from cli_agent_orchestrator.mcp_server import server
+        from museloop.mcp_server import server
 
         with patch.object(server, "_delete_terminal_impl", return_value={"success": True}) as impl:
             server.delete_terminal("abcd1234", target_host="worker-1:9889")
         impl.assert_called_once_with("abcd1234", target_host="worker-1:9889", keep_if_enabled=False)
 
-    def test_cao_agent_cancel_delete_is_an_operator_delete(self):
+    def test_museloop_agent_cancel_delete_is_an_operator_delete(self):
         with patch(f"{_ORCH}._delete_terminal_impl", return_value={"success": True}) as impl:
             _cancel_impl("abcd1234", delete=True)
         impl.assert_called_once_with("abcd1234")
 
-    def test_cao_agent_cancel_delete_sends_no_flag_on_the_wire(self):
+    def test_museloop_agent_cancel_delete_sends_no_flag_on_the_wire(self):
         with (
             patch(f"{_ORCH}._target_binding_denial", return_value=None),
             patch(f"{_ORCH}.requests.delete", return_value=_response({"success": True})) as d,
@@ -132,7 +132,7 @@ class TestHandoffResult:
         assert result.output == "done"
         assert result.message.endswith(
             "s. Worker terminal bbbbbbbb was kept until 2026-11-06 04:00 UTC. Keeping finished "
-            "agents is on for this machine. Read its last answer with `cao agent result "
+            "agents is on for this machine. Read its last answer with `museloop agent result "
             "bbbbbbbb`, or open its pane to see what it did."
         )
         assert "torn down" not in result.message
@@ -193,7 +193,7 @@ class TestHandoffResult:
         delete.assert_called_once_with("dev-t1", check_binding=False, keep_if_enabled=True)
         return result
 
-    def test_cao_agent_handoff_reports_a_kept_worker_as_kept_not_torn_down(self):
+    def test_museloop_agent_handoff_reports_a_kept_worker_as_kept_not_torn_down(self):
         result = self._cli_handoff(
             {
                 "success": True,
@@ -209,11 +209,11 @@ class TestHandoffResult:
         # Still there, so #1215's nudge still applies.
         assert result.message.endswith(" NUDGE")
 
-    def test_cao_agent_handoff_with_nothing_kept_is_1215s(self):
+    def test_museloop_agent_handoff_with_nothing_kept_is_1215s(self):
         result = self._cli_handoff({"success": True, "message": "deleted"})
         assert result.message.endswith("s. Worker terminal dev-t1 was torn down.")
 
-    def test_cao_agent_handoff_not_kept_says_the_teardown_then_why(self):
+    def test_museloop_agent_handoff_not_kept_says_the_teardown_then_why(self):
         result = self._cli_handoff(
             {"success": True, "message": "deleted", "keep_note": "Not kept: it was still working."}
         )
@@ -245,11 +245,11 @@ class TestHandoffResult:
 
 @pytest.fixture
 def status_cli(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.api.main import app
-    from cli_agent_orchestrator.clients import database
-    from cli_agent_orchestrator.models.terminal import TerminalStatus
-    from cli_agent_orchestrator.services import session_service, terminal_service
-    from cli_agent_orchestrator.utils import api_http
+    from museloop.api.main import app
+    from museloop.clients import database
+    from museloop.models.terminal import TerminalStatus
+    from museloop.services import session_service, terminal_service
+    from museloop.utils import api_http
 
     engine = create_engine(f"sqlite:///{tmp_path / 'terminals.db'}")
     database.Base.metadata.create_all(engine)
@@ -268,7 +268,7 @@ def status_cli(tmp_path, monkeypatch):
     ):
         database.create_terminal(
             terminal_id,
-            "cao-test",
+            "museloop-test",
             terminal_id,
             "kiro_cli",
             agent_profile="developer",
@@ -280,14 +280,14 @@ def status_cli(tmp_path, monkeypatch):
 
 
 def _status(*extra):
-    from cli_agent_orchestrator.cli.commands.session import session
+    from museloop.cli.commands.session import session
 
-    result = CliRunner().invoke(session, ["status", "cao-test", "--workers", *extra])
+    result = CliRunner().invoke(session, ["status", "museloop-test", "--workers", *extra])
     assert result.exit_code == 0, result.output
     return result.output
 
 
-def test_cao_session_status_shows_no_kept_column_when_nothing_is_kept(status_cli):
+def test_museloop_session_status_shows_no_kept_column_when_nothing_is_kept(status_cli):
     output = _status()
     header = next(line for line in output.splitlines() if line.startswith("ID"))
     assert header == (
@@ -297,9 +297,9 @@ def test_cao_session_status_shows_no_kept_column_when_nothing_is_kept(status_cli
     assert all("kept_until" not in row for row in json.loads(_status("--json"))["workers"])
 
 
-def test_cao_session_status_shows_kept_workers_and_their_expiry(status_cli):
+def test_museloop_session_status_shows_kept_workers_and_their_expiry(status_cli):
     until = datetime(2026, 11, 6, 4, 0, tzinfo=timezone.utc)
-    assert status_cli.mark_terminal_kept("20000000", "cao-test", kept_until=until, reason="handoff")
+    assert status_cli.mark_terminal_kept("20000000", "museloop-test", kept_until=until, reason="handoff")
     output = _status()
     assert "KEPT UNTIL" in output
     kept_row = next(line for line in output.splitlines() if line.startswith("20000000"))

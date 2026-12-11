@@ -17,15 +17,15 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.services import flow_service
+from museloop.clients import database
+from museloop.services import flow_service
 
 POSIX_ZONES = ["AEST-10", "UTC0"]
 
 
 def run_python(code: str, tz: str, home: Path) -> subprocess.CompletedProcess:
-    """Run ``code`` in a fresh interpreter with ``TZ`` set and a private CAO home."""
-    env = {**os.environ, "TZ": tz, "CAO_HOME_DIR": str(home)}
+    """Run ``code`` in a fresh interpreter with ``TZ`` set and a private MUSELOOP home."""
+    env = {**os.environ, "TZ": tz, "MUSELOOP_HOME_DIR": str(home)}
     return subprocess.run(
         [sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=180
     )
@@ -39,7 +39,7 @@ def _local_offset() -> timedelta:
 
 @pytest.mark.parametrize("tz", POSIX_ZONES)
 def test_the_server_module_imports_under_a_posix_tz(tz, tmp_path):
-    result = run_python("import cli_agent_orchestrator.api.main", tz, tmp_path)
+    result = run_python("import museloop.api.main", tz, tmp_path)
 
     assert result.returncode == 0, result.stderr
 
@@ -48,7 +48,7 @@ def test_the_server_module_imports_under_a_posix_tz(tz, tmp_path):
 def test_schedule_list_runs_under_a_posix_tz(tz, tmp_path):
     code = (
         "from click.testing import CliRunner\n"
-        "from cli_agent_orchestrator.cli.main import cli\n"
+        "from museloop.cli.main import cli\n"
         "result = CliRunner().invoke(cli, ['schedule', 'list'])\n"
         "print(result.exit_code, result.output.strip())\n"
     )
@@ -66,7 +66,7 @@ def test_a_weekday_schedule_is_valid_and_fires_under_a_posix_tz(tz, offset, tmp_
     code = (
         "import json\n"
         "from datetime import datetime\n"
-        "from cli_agent_orchestrator.services import flow_service\n"
+        "from museloop.services import flow_service\n"
         "definition = {'name': 'daily', 'schedule': '0 9 * * mon-fri',\n"
         "              'agent_profile': 'developer', 'provider': 'claude_code'}\n"
         "errors = flow_service.validate_flow_definition(definition, must_be_new=False)\n"

@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from cli_agent_orchestrator.constants import WORKFLOW_DEFAULT_STEP_RETRIES
+from museloop.constants import WORKFLOW_DEFAULT_STEP_RETRIES
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RUN_PAGE_TS = REPO_ROOT / "web" / "src" / "components" / "workflow" / "runPage.ts"

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.services.learned_patterns import (
+from museloop.services.learned_patterns import (
     BEGIN_MARKER,
     END_MARKER,
     MAX_LESSON_CHARS,
@@ -221,7 +221,7 @@ class TestEdgeCases:
 
     def test_bullet_without_space_parses(self, tmp_path: Path) -> None:
         """A '-text' bullet (no space) still round-trips through the parser."""
-        from cli_agent_orchestrator.services.learned_patterns import parse_profile
+        from museloop.services.learned_patterns import parse_profile
 
         p = tmp_path / "b.md"
         p.write_text(

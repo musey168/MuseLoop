@@ -3,7 +3,7 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients import database as db_mod
+from museloop.clients import database as db_mod
 
 
 def test_engine_round_trip_and_legacy_kiro_default(tmp_path, monkeypatch):
@@ -13,7 +13,7 @@ def test_engine_round_trip_and_legacy_kiro_default(tmp_path, monkeypatch):
 
     created = db_mod.create_terminal(
         "newkiro1",
-        "cao-session",
+        "museloop-session",
         "window",
         "kiro_cli",
         "developer",
@@ -22,7 +22,7 @@ def test_engine_round_trip_and_legacy_kiro_default(tmp_path, monkeypatch):
     assert created["engine"] == "v3"
     assert db_mod.get_terminal_metadata("newkiro1")["engine"] == "v3"
 
-    db_mod.create_terminal("legacy01", "cao-session", "old", "kiro_cli", "developer")
+    db_mod.create_terminal("legacy01", "museloop-session", "old", "kiro_cli", "developer")
     assert db_mod.get_terminal_metadata("legacy01")["engine"] == "v2"
 
 
@@ -31,5 +31,5 @@ def test_non_kiro_terminal_has_no_engine(tmp_path, monkeypatch):
     db_mod.Base.metadata.create_all(bind=engine)
     monkeypatch.setattr(db_mod, "SessionLocal", sessionmaker(bind=engine))
 
-    db_mod.create_terminal("other001", "cao-session", "window", "codex", "developer")
+    db_mod.create_terminal("other001", "museloop-session", "window", "codex", "developer")
     assert db_mod.get_terminal_metadata("other001")["engine"] is None

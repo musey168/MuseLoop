@@ -12,12 +12,12 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.terminal import TerminalLimitError
-from cli_agent_orchestrator.services.terminal_service import create_terminal
-from cli_agent_orchestrator.utils.paths import WorkingDirectoryError
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.terminal import TerminalLimitError
+from museloop.services.terminal_service import create_terminal
+from museloop.utils.paths import WorkingDirectoryError
 
-_TS = "cli_agent_orchestrator.services.terminal_service"
+_TS = "museloop.services.terminal_service"
 
 # ``kiro_cli`` is a stand-in provider here and "developer" is not an installed
 # Kiro agent; the agent-store check main added (#1074) runs after the path is
@@ -34,9 +34,9 @@ class _StopAtBackendCreate(Exception):
 def harness(tmp_path):
     with (
         patch(f"{_TS}.db_delete_terminal"),
-        patch("cli_agent_orchestrator.backends.registry._backend") as backend,
+        patch("museloop.backends.registry._backend") as backend,
         patch(f"{_TS}.generate_window_name", return_value="developer-abcd"),
-        patch(f"{_TS}.generate_session_name", return_value="cao-session"),
+        patch(f"{_TS}.generate_session_name", return_value="museloop-session"),
         patch(f"{_TS}.generate_terminal_id", return_value="test1234"),
         patch(f"{_TS}.agent_profiles.load_agent_profile") as load_profile,
     ):
@@ -52,7 +52,7 @@ async def test_duplicate_session_name_creates_no_directory(harness, tmp_path):
         await create_terminal(
             "kiro_cli",
             "developer",
-            session_name="cao-dupe",
+            session_name="museloop-dupe",
             new_session=True,
             working_directory=str(target),
             create_working_directory=True,
@@ -69,7 +69,7 @@ async def test_session_not_found_creates_no_directory(harness, tmp_path):
         await create_terminal(
             "kiro_cli",
             "developer",
-            session_name="cao-ghost",
+            session_name="museloop-ghost",
             new_session=False,
             working_directory=str(target),
             create_working_directory=True,
@@ -89,7 +89,7 @@ async def test_terminal_cap_creates_no_directory(harness, tmp_path):
             await create_terminal(
                 "kiro_cli",
                 "developer",
-                session_name="cao-full",
+                session_name="museloop-full",
                 new_session=True,
                 working_directory=str(target),
                 create_working_directory=True,
@@ -105,14 +105,14 @@ async def test_blocked_path_is_refused_before_the_lock_and_never_created(harness
     import uuid
     from pathlib import Path
 
-    target = Path("/tmp") / f"cao-724-{uuid.uuid4().hex}"
+    target = Path("/tmp") / f"museloop-724-{uuid.uuid4().hex}"
     harness.session_exists.return_value = False
     try:
         with pytest.raises(WorkingDirectoryError, match="nearest existing ancestor"):
             await create_terminal(
                 "kiro_cli",
                 "developer",
-                session_name="cao-blocked",
+                session_name="museloop-blocked",
                 new_session=True,
                 working_directory=str(target),
                 create_working_directory=True,
@@ -145,7 +145,7 @@ async def test_directory_exists_by_the_time_the_backend_is_asked_to_create(
         await create_terminal(
             "kiro_cli",
             "developer",
-            session_name="cao-happy",
+            session_name="museloop-happy",
             new_session=new_session,
             working_directory=str(target),
             create_working_directory=True,
@@ -172,7 +172,7 @@ async def test_without_the_flag_a_missing_directory_is_still_refused(
         await create_terminal(
             "kiro_cli",
             "developer",
-            session_name="cao-mcp",
+            session_name="museloop-mcp",
             new_session=new_session,
             working_directory=str(target),
         )
@@ -198,7 +198,7 @@ async def test_the_servers_own_cwd_being_unusable_is_not_a_client_error(
             await create_terminal(
                 "kiro_cli",
                 "developer",
-                session_name="cao-cwd",
+                session_name="museloop-cwd",
                 new_session=True,
                 create_working_directory=create_working_directory,
             )

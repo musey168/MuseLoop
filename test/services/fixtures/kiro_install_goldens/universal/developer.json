@@ -2,7 +2,7 @@
   "name": "developer",
   "description": "Developer Agent in a multi-agent system",
   "tools": [
-    "@cao-mcp-server",
+    "@museloop-mcp-server",
     "code",
     "delete_file",
     "execute_bash",
@@ -34,7 +34,7 @@
     "fs_*",
     "execute_bash",
     "web_fetch",
-    "@cao-mcp-server"
+    "@museloop-mcp-server"
   ],
   "excludedTools": [
     "knowledge"
@@ -46,9 +46,9 @@
     "skill://<ROOT>/skills/*/SKILL.md"
   ],
   "mcpServers": {
-    "cao-mcp-server": {
+    "museloop-mcp-server": {
       "type": "stdio",
-      "command": "/fixture/bin/cao-mcp-server",
+      "command": "/fixture/bin/museloop-mcp-server",
       "args": [],
       "timeout": 1200000
     }
@@ -74,7 +74,7 @@
       {
         "capability": "mcp",
         "match": [
-          "cao-mcp-server/*"
+          "museloop-mcp-server/*"
         ],
         "effect": "allow"
       },
@@ -104,7 +104,7 @@
           "*"
         ],
         "exclude": [
-          "cao-mcp-server/*"
+          "museloop-mcp-server/*"
         ],
         "effect": "deny"
       },

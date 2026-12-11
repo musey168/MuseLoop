@@ -28,12 +28,12 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.api import main as api_main
+from museloop.api import main as api_main
 
 REPO = Path(__file__).resolve().parents[1]
 SKILL_COPIES = (
-    REPO / "skills" / "cao-workflow" / "SKILL.md",
-    REPO / "src" / "cli_agent_orchestrator" / "skills" / "cao-workflow" / "SKILL.md",
+    REPO / "skills" / "museloop-workflow" / "SKILL.md",
+    REPO / "src" / "museloop" / "skills" / "museloop-workflow" / "SKILL.md",
 )
 
 
@@ -88,7 +88,7 @@ def test_the_example_imports_what_it_calls(skill):
         alias.name
         for block in blocks
         for node in ast.walk(ast.parse(block))
-        if isinstance(node, ast.ImportFrom) and node.module == "cao_workflow"
+        if isinstance(node, ast.ImportFrom) and node.module == "museloop_workflow"
         for alias in node.names
     }
     assert "step" in imported
@@ -127,7 +127,7 @@ def test_the_approve_pause_is_documented_as_correct_rather_than_left_to_be_read_
 
 
 def test_the_approve_step_names_the_command_and_says_no_tool_can_do_it(skill):
-    assert "cao workflow approve" in skill
+    assert "museloop workflow approve" in skill
     lowered = skill.lower()
     assert "deliberately isn't one" in lowered or "deliberately is not one" in lowered, (
         "the absence of a grant tool must be stated as deliberate; an agent that reads it as an "
@@ -168,7 +168,7 @@ def test_author_routes_through_create_rather_than_a_raw_file_write(skill):
     """A raw write bypasses the pre-write tier-collision check, and the result is a spec that is
     unreachable the moment it lands: writing ``<name>.py`` beside an existing ``<name>.yaml`` succeeds,
     then every ``get_workflow("<name>")`` raises."""
-    assert "cao workflow create" in skill
+    assert "museloop workflow create" in skill
     assert "workflow_create(" in skill
     assert "collision" in skill.lower()
 
@@ -219,9 +219,9 @@ def test_no_surface_retries_an_approval_refusal():
     "every workflow call", which no single behavioural test would catch.
     """
     sources = {
-        "cli": (REPO / "src/cli_agent_orchestrator/cli/commands/workflow.py").read_text(),
-        "mcp": (REPO / "src/cli_agent_orchestrator/mcp_server/server.py").read_text(),
-        "api": (REPO / "src/cli_agent_orchestrator/api/main.py").read_text(),
+        "cli": (REPO / "src/museloop/cli/commands/workflow.py").read_text(),
+        "mcp": (REPO / "src/museloop/mcp_server/server.py").read_text(),
+        "api": (REPO / "src/museloop/api/main.py").read_text(),
     }
     for name, source in sources.items():
         tree = ast.parse(source)

@@ -2,14 +2,14 @@
 
 import pytest
 
-from cli_agent_orchestrator.graph.models import GraphView, Node
-from cli_agent_orchestrator.graph.providers.base import (
+from museloop.graph.models import GraphView, Node
+from museloop.graph.providers.base import (
     GraphProvider,
     get_provider,
     list_providers,
     register_provider,
 )
-from cli_agent_orchestrator.graph.sinks.base import GraphSink, get_sink, list_sinks, register_sink
+from museloop.graph.sinks.base import GraphSink, get_sink, list_sinks, register_sink
 
 
 class TestProviderRegistry:

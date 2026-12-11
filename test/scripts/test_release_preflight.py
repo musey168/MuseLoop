@@ -235,8 +235,8 @@ E2E6318_SHAPE = """feat(workflow): async run submit, discovery, and live event f
 
 Records both breaking changes in the CHANGELOG.
 
-BREAKING CHANGE: `cao workflow run --json` emits `{run_id, state}` rather
-than the full WorkflowRunResult. Use `cao workflow result <id>`
+BREAKING CHANGE: `museloop workflow run --json` emits `{run_id, state}` rather
+than the full WorkflowRunResult. Use `museloop workflow result <id>`
 for full detail; per-step outputs are unaffected.
 
 Co-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>
@@ -247,9 +247,9 @@ Co-authored-by: Claude Opus 5 (1M context) <noreply@anthropic.com>
 """
 
 #: The shape of 4f1b8f16 on main (#634): a squashed commit's `!` subject inside the body.
-SQUASHED_BANG = """feat(cli): add cao agent CLI commands for in-session orchestration (#616) (#634)
+SQUASHED_BANG = """feat(cli): add museloop agent CLI commands for in-session orchestration (#616) (#634)
 
-* feat(cli): add cao agent CLI commands
+* feat(cli): add museloop agent CLI commands
 
 * feat(cli)!: drop --idempotency-key; keep the substrate for the run record
 
@@ -677,7 +677,7 @@ class TestLiveProbeAsksGitHubReadOnly:
         seen: List[str] = []
         probe = rp.LiveProbe(repo="o/n", repo_root=Path("."), fetch=lambda u: seen.append(u) or 200)
         probe.pypi_has("2.5.4")
-        assert seen == ["https://pypi.org/pypi/cli-agent-orchestrator/2.5.4/json"]
+        assert seen == ["https://pypi.org/pypi/museloop/2.5.4/json"]
 
 
 # --------------------------------------------------------------------------------------
@@ -790,7 +790,7 @@ class TestReleaseWorkflow:
 
     def test_every_job_is_guarded_to_the_upstream_repository(self):
         for name, job in _workflow()["jobs"].items():
-            assert "github.repository == 'awslabs/cli-agent-orchestrator'" in job["if"], name
+            assert "github.repository == 'musey168/museloop'" in job["if"], name
 
     def test_the_preflight_step_runs_the_script_with_inputs_from_the_environment(self):
         steps = _workflow()["jobs"]["preflight"]["steps"]
@@ -860,7 +860,7 @@ class TestTheReleaseJobCannotTagAVersionPublishWouldRefuse:
             "pyproject.toml",
             "uv.lock",
             "CHANGELOG.md",
-            ".devcontainer/features/cao/devcontainer-feature.json",
+            ".devcontainer/features/museloop/devcontainer-feature.json",
         }
 
     def test_uv_runs_locked_everywhere_else(self):
@@ -945,7 +945,7 @@ class TestABreakingCommitIsReportedOnce:
 
 BOT = ("github-actions[bot]", "41898282+github-actions[bot]@users.noreply.github.com")
 REPIN_SHA = "5" * 40
-PLUGIN_FILES = ("agent-plugin/cao/mcp.json", "agent-plugin/cao/plugin.json")
+PLUGIN_FILES = ("agent-plugin/museloop/mcp.json", "agent-plugin/museloop/plugin.json")
 
 
 def repin(tag: str = "v2.5.4", sha: str = REPIN_SHA) -> Any:
@@ -990,7 +990,7 @@ class TestTheBotsRepinIsNotARelease:
             ([repin()], ("Some Maintainer", "someone@example.invalid", PLUGIN_FILES)),
             ([repin()], (BOT[0], "github-actions[bot]@users.noreply.github.com", PLUGIN_FILES)),
             ([repin()], (BOT[0], BOT[1], PLUGIN_FILES + ("README.md",))),
-            ([repin()], (BOT[0], BOT[1], ("agent-pluginX/cao/mcp.json",))),
+            ([repin()], (BOT[0], BOT[1], ("agent-pluginX/museloop/mcp.json",))),
             ([repin()], (BOT[0], BOT[1], ())),
         ],
         ids=[
@@ -1049,10 +1049,10 @@ class TestTheRepinFilterOnRealGit:
         sha = self._bot_commit(
             repo,
             "chore(agent-plugin): repin packages to v1.0.1",
-            {"agent-plugin/cao/mcp.json": '{"pin": "1.0.1"}\n'},
+            {"agent-plugin/museloop/mcp.json": '{"pin": "1.0.1"}\n'},
         )
         live = repo.probe()
-        assert live.commit_origin(sha) == (BOT[0], BOT[1], ("agent-plugin/cao/mcp.json",))
+        assert live.commit_origin(sha) == (BOT[0], BOT[1], ("agent-plugin/museloop/mcp.json",))
         decision = rp.decide("schedule", sha, self._world(repo, live))
         assert not decision.should_release and not decision.refused and decision.count == 0
 
@@ -1062,10 +1062,10 @@ class TestTheRepinFilterOnRealGit:
         sha = self._bot_commit(
             repo,
             "chore(agent-plugin): repin packages to v1.0.1",
-            {"agent-plugin/cao/mcp.json": "{}\n", "pyproject.toml": "tampered\n"},
+            {"agent-plugin/museloop/mcp.json": "{}\n", "pyproject.toml": "tampered\n"},
         )
         live = repo.probe()
-        assert set(live.commit_origin(sha)[2]) == {"agent-plugin/cao/mcp.json", "pyproject.toml"}
+        assert set(live.commit_origin(sha)[2]) == {"agent-plugin/museloop/mcp.json", "pyproject.toml"}
         decision = rp.decide("schedule", sha, self._world(repo, live))
         assert decision.should_release and decision.count == 1
 

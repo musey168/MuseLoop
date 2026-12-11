@@ -1,4 +1,4 @@
-"""``cao workflow create`` / ``update``, and the ``Hash:`` line (issue #583 Bolt 3).
+"""``museloop workflow create`` / ``update``, and the ``Hash:`` line (issue #583 Bolt 3).
 
 Three carry the unit's load:
 
@@ -21,10 +21,10 @@ from types import SimpleNamespace
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands import workflow as workflow_module
-from cli_agent_orchestrator.cli.commands.workflow import workflow
-from cli_agent_orchestrator.mcp_server import server as mcp_server
-from cli_agent_orchestrator.models.workflow import ScriptSpec
+from museloop.cli.commands import workflow as workflow_module
+from museloop.cli.commands.workflow import workflow
+from museloop.mcp_server import server as mcp_server
+from museloop.models.workflow import ScriptSpec
 
 GOOD = 'def main():\n    return {"ok": True}\n'
 SECRET_ISH = 'TOKEN = "hunter2-do-not-echo"\n\n\ndef main():\n    return {"ok": True}\n'
@@ -61,7 +61,7 @@ def test_create_posts_the_source_text_and_reports_the_hash(monkeypatch, source_f
             201, {"name": "authored", "path": "/x/authored.py", "content_hash": "sha256:aa"}
         )
 
-    monkeypatch.setattr("cli_agent_orchestrator.cli.commands.workflow.api_http.post", fake_post)
+    monkeypatch.setattr("museloop.cli.commands.workflow.api_http.post", fake_post)
 
     result = CliRunner().invoke(workflow, ["create", "authored", "--from-file", str(source_file)])
 
@@ -77,7 +77,7 @@ def test_create_posts_the_source_text_and_reports_the_hash(monkeypatch, source_f
 def test_authoring_json_success_envelopes_include_ok(monkeypatch, source_file, verb):
     response = _resp(201 if verb == "create" else 200, {"name": "wf", "content_hash": "sha256:new"})
     monkeypatch.setattr(
-        "cli_agent_orchestrator.cli.commands.workflow.api_http."
+        "museloop.cli.commands.workflow.api_http."
         + ("post" if verb == "create" else "put"),
         lambda *args, **kwargs: response,
     )
@@ -105,7 +105,7 @@ def test_create_requires_from_file(monkeypatch):
     def unreachable(*a, **k):  # pragma: no cover - must not be called
         raise AssertionError("no request may be issued when a required option is missing")
 
-    monkeypatch.setattr("cli_agent_orchestrator.cli.commands.workflow.api_http.post", unreachable)
+    monkeypatch.setattr("museloop.cli.commands.workflow.api_http.post", unreachable)
 
     result = CliRunner().invoke(workflow, ["create", "authored"])
 
@@ -119,7 +119,7 @@ def test_update_requires_expected_hash(monkeypatch, source_file):
     def unreachable(*a, **k):  # pragma: no cover
         raise AssertionError("no request may be issued without an asserted hash")
 
-    monkeypatch.setattr("cli_agent_orchestrator.cli.commands.workflow.api_http.put", unreachable)
+    monkeypatch.setattr("museloop.cli.commands.workflow.api_http.put", unreachable)
 
     result = CliRunner().invoke(workflow, ["update", "wf", "--from-file", str(source_file)])
 
@@ -137,7 +137,7 @@ def test_update_passes_the_hash_through_verbatim(monkeypatch, source_file):
         captured["json"] = json
         return _resp(200, {"name": "wf", "path": "/x/wf.py", "content_hash": "sha256:new"})
 
-    monkeypatch.setattr("cli_agent_orchestrator.cli.commands.workflow.api_http.put", fake_put)
+    monkeypatch.setattr("museloop.cli.commands.workflow.api_http.put", fake_put)
 
     result = CliRunner().invoke(
         workflow,
@@ -197,7 +197,7 @@ def test_write_verbs_forward_the_local_bearer(monkeypatch, source_file, verb):
         )
 
     monkeypatch.setenv("AUTH0_DOMAIN", "auth.test")
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", "test-token")
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", "test-token")
     monkeypatch.setattr(
         workflow_module.api_http.requests, "post" if verb == "create" else "put", capture
     )
@@ -233,8 +233,8 @@ def test_write_verbs_omit_authorization_without_a_local_bearer(monkeypatch, sour
         )
 
     monkeypatch.delenv("AUTH0_DOMAIN", raising=False)
-    monkeypatch.delenv("CAO_AUTH_JWKS_URI", raising=False)
-    monkeypatch.delenv("CAO_AUTH_LOCAL_TOKEN", raising=False)
+    monkeypatch.delenv("MUSELOOP_AUTH_JWKS_URI", raising=False)
+    monkeypatch.delenv("MUSELOOP_AUTH_LOCAL_TOKEN", raising=False)
     monkeypatch.setattr(
         workflow_module.api_http.requests, "post" if verb == "create" else "put", capture
     )
@@ -271,7 +271,7 @@ def test_each_refusal_carries_its_class_in_json_mode(
     monkeypatch, source_file, verb, status, expected_class
 ):
     monkeypatch.setattr(
-        "cli_agent_orchestrator.cli.commands.workflow.api_http."
+        "museloop.cli.commands.workflow.api_http."
         + ("post" if verb == "create" else "put"),
         lambda url, json=None, headers=None, timeout=None: _resp(
             status, {"detail": "the server's own words"}
@@ -309,7 +309,7 @@ def test_a_transport_failure_is_not_a_refusal(monkeypatch, source_file):
     def boom(*a, **k):
         raise _requests.exceptions.ConnectionError("connection refused")
 
-    monkeypatch.setattr("cli_agent_orchestrator.cli.commands.workflow.api_http.post", boom)
+    monkeypatch.setattr("museloop.cli.commands.workflow.api_http.post", boom)
 
     result = CliRunner().invoke(
         workflow, ["create", "authored", "--from-file", str(source_file), "--json"]
@@ -326,7 +326,7 @@ def test_the_source_is_never_echoed(monkeypatch, tmp_path):
     src = tmp_path / "secretish.py"
     src.write_text(SECRET_ISH)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.cli.commands.workflow.api_http.post",
+        "museloop.cli.commands.workflow.api_http.post",
         lambda url, json=None, headers=None, timeout=None: _resp(
             201, {"name": "s", "path": "/x/s.py", "content_hash": "sha256:bb"}
         ),
@@ -403,7 +403,7 @@ def test_validate_json_transport_failure_uses_the_authoring_envelope(monkeypatch
     assert _json.loads(result.output) == {
         "ok": False,
         "class": "unreachable",
-        "message": "could not reach cao-server: connection refused",
+        "message": "could not reach museloop-server: connection refused",
     }
 
 
@@ -415,7 +415,7 @@ def test_get_shows_the_hash_for_a_script_spec(monkeypatch):
         content_hash="sha256:cc",
     ).model_dump()
     monkeypatch.setattr(
-        "cli_agent_orchestrator.cli.commands.workflow.api_http.get",
+        "museloop.cli.commands.workflow.api_http.get",
         lambda url, headers=None, timeout=None: _resp(200, script),
     )
 
@@ -435,7 +435,7 @@ def test_get_omits_the_hash_for_yaml(monkeypatch):
     body that lacks one (an older server), not a claim that YAML specs have no hash.
     """
     monkeypatch.setattr(
-        "cli_agent_orchestrator.cli.commands.workflow.api_http.get",
+        "museloop.cli.commands.workflow.api_http.get",
         lambda url, headers=None, timeout=None: _resp(
             200, {"name": "y", "mode": "sequential", "steps": []}
         ),
@@ -452,7 +452,7 @@ def test_get_omits_the_hash_for_yaml(monkeypatch):
 def test_get_shows_the_hash_of_a_yaml_spec(monkeypatch):
     """A YAML body now carries ``content_hash``, which a YAML ``PUT`` needs as ``expected_hash``."""
     monkeypatch.setattr(
-        "cli_agent_orchestrator.cli.commands.workflow.api_http.get",
+        "museloop.cli.commands.workflow.api_http.get",
         lambda url, headers=None, timeout=None: _resp(
             200,
             {
@@ -518,7 +518,7 @@ def test_mcp_authoring_converts_non_mapping_success_bodies_to_refusals(monkeypat
     assert result == {
         "ok": False,
         "class": "error",
-        "error": "cao-server returned an unexpected success response",
+        "error": "museloop-server returned an unexpected success response",
     }
 
 
@@ -552,7 +552,7 @@ def test_json_approval_refusals_keep_mcp_envelope_keys_and_human_guidance(
         },
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.cli.commands.workflow.api_http.post",
+        "museloop.cli.commands.workflow.api_http.post",
         lambda *args, **kwargs: response,
     )
 
@@ -565,7 +565,7 @@ def test_json_approval_refusals_keep_mcp_envelope_keys_and_human_guidance(
         "plan_id": plan_id,
         "error": (
             f"Plan '{plan_id}' needs human approval before it can run: "
-            + f"an operator approves it with `cao workflow approve {plan_id}`, then runs it again.\n"
+            + f"an operator approves it with `museloop workflow approve {plan_id}`, then runs it again.\n"
             + "Approval is a human decision; an agent must not grant it."
         ),
     }

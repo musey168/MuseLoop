@@ -34,10 +34,10 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel
-from cli_agent_orchestrator.services import wiki_lint
-from cli_agent_orchestrator.services.memory_service import MemoryService
-from cli_agent_orchestrator.services.wiki_lint import (
+from museloop.clients.database import Base, MemoryMetadataModel
+from museloop.services import wiki_lint
+from museloop.services.memory_service import MemoryService
+from museloop.services.wiki_lint import (
     DESCRIPTION_MAX_CHARS,
     ISSUE_CAPS,
     SYMBOL_RE,
@@ -202,7 +202,7 @@ class TestU72PlanCases:
         """
         # MemoryService() constructed inside run_lint → patch the module-level
         # SessionLocal to use our test engine.
-        from cli_agent_orchestrator.clients import database as db_mod
+        from museloop.clients import database as db_mod
 
         engine = create_engine(
             f"sqlite:///{tmp_path}/clean.db",
@@ -215,7 +215,7 @@ class TestU72PlanCases:
         # constants. Easiest: patch MemoryService construction in run_lint
         # directly to return our svc (whose base_dir = tmp_path).
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.memory_service.MemoryService",
+            "museloop.services.memory_service.MemoryService",
             lambda *a, **kw: svc,
         )
         # Disable LLM so contradiction is a no-op.
@@ -540,7 +540,7 @@ class TestT2SemaphoreAndTimeouts:
         """Same key + same tag in two project containers MUST NOT pair.
 
         Regression for cross-project corruption: a cross-container pair stamps a
-        contradiction finding with one container's scope_id, which `cao memory
+        contradiction finding with one container's scope_id, which `museloop memory
         heal --scope project --apply` would then apply (and delete) in that
         container on evidence sourced from the other container.
         """
@@ -594,10 +594,10 @@ class TestT3DetectedAtVisible:
         """CLI table output includes a ``DETECTED`` column header."""
         from click.testing import CliRunner
 
-        from cli_agent_orchestrator.cli.commands.memory import lint_cmd
+        from museloop.cli.commands.memory import lint_cmd
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.cli.commands.memory._get_memory_service",
+            "museloop.cli.commands.memory._get_memory_service",
             lambda: svc,
         )
 
@@ -624,10 +624,10 @@ class TestT3DetectedAtVisible:
         """JSON output emits ``YYYY-MM-DDTHH:MM:SSZ`` per Phase 2.5 U3 invariant."""
         from click.testing import CliRunner
 
-        from cli_agent_orchestrator.cli.commands.memory import lint_cmd
+        from museloop.cli.commands.memory import lint_cmd
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.cli.commands.memory._get_memory_service",
+            "museloop.cli.commands.memory._get_memory_service",
             lambda: svc,
         )
 
@@ -845,13 +845,13 @@ class TestT5ExitCodeIntegrity:
         assert compute_exit_code(issues) == 0
 
     def test_no_exit_code_flag_in_argparse(self, svc, monkeypatch):
-        """`cao memory lint --exit-code 0` should fail at the click parser."""
+        """`museloop memory lint --exit-code 0` should fail at the click parser."""
         from click.testing import CliRunner
 
-        from cli_agent_orchestrator.cli.commands.memory import lint_cmd
+        from museloop.cli.commands.memory import lint_cmd
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.cli.commands.memory._get_memory_service",
+            "museloop.cli.commands.memory._get_memory_service",
             lambda: svc,
         )
 
@@ -860,15 +860,15 @@ class TestT5ExitCodeIntegrity:
         assert result.exit_code == 2  # click's default for unrecognised option
 
     def test_no_env_var_override_for_exit_code(self, svc, monkeypatch):
-        """Setting `CAO_LINT_EXIT_CODE_OVERRIDE=0` does NOT mask an error-severity
+        """Setting `MUSELOOP_LINT_EXIT_CODE_OVERRIDE=0` does NOT mask an error-severity
         issue. Exit code stays 1.
         """
         from click.testing import CliRunner
 
-        from cli_agent_orchestrator.cli.commands.memory import lint_cmd
+        from museloop.cli.commands.memory import lint_cmd
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.cli.commands.memory._get_memory_service",
+            "museloop.cli.commands.memory._get_memory_service",
             lambda: svc,
         )
 
@@ -884,7 +884,7 @@ class TestT5ExitCodeIntegrity:
             ]
 
         monkeypatch.setattr(wiki_lint, "run_lint", _fake_run)
-        monkeypatch.setenv("CAO_LINT_EXIT_CODE_OVERRIDE", "0")
+        monkeypatch.setenv("MUSELOOP_LINT_EXIT_CODE_OVERRIDE", "0")
 
         runner = CliRunner()
         result = runner.invoke(lint_cmd, ["--format", "table"])
@@ -1030,7 +1030,7 @@ class TestT8DetectorCaps:
 class TestT9PureRead:
     def test_open_readonly_session_aborts_on_flush(self, monkeypatch, tmp_path):
         """Attempting to flush a write-bearing session raises ``_ReadOnlyViolation``."""
-        from cli_agent_orchestrator.clients import database as db_mod
+        from museloop.clients import database as db_mod
 
         engine = create_engine(
             f"sqlite:///{tmp_path}/ro.db",
@@ -1057,7 +1057,7 @@ class TestT9PureRead:
 
     def test_run_lint_does_not_call_store(self, svc, tmp_path, monkeypatch):
         """Drive run_lint and assert no `store()`/`forget()` is invoked."""
-        from cli_agent_orchestrator.clients import database as db_mod
+        from museloop.clients import database as db_mod
 
         engine = create_engine(
             f"sqlite:///{tmp_path}/no-write.db",
@@ -1067,7 +1067,7 @@ class TestT9PureRead:
         Session = sessionmaker(bind=engine)
         monkeypatch.setattr(db_mod, "SessionLocal", Session)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.memory_service.MemoryService",
+            "museloop.services.memory_service.MemoryService",
             lambda *a, **kw: svc,
         )
         monkeypatch.setattr(wiki_lint, "_build_llm_client", lambda: None)
@@ -1101,7 +1101,7 @@ class TestT9PureRead:
 class TestT10PartialRunSummary:
     def test_completion_summary_present_on_clean_run(self, svc, tmp_path, monkeypatch):
         """All 5 detectors complete → summary `5/5` present."""
-        from cli_agent_orchestrator.clients import database as db_mod
+        from museloop.clients import database as db_mod
 
         engine = create_engine(
             f"sqlite:///{tmp_path}/clean.db",
@@ -1111,7 +1111,7 @@ class TestT10PartialRunSummary:
         Session = sessionmaker(bind=engine)
         monkeypatch.setattr(db_mod, "SessionLocal", Session)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.memory_service.MemoryService",
+            "museloop.services.memory_service.MemoryService",
             lambda *a, **kw: svc,
         )
         monkeypatch.setattr(wiki_lint, "_build_llm_client", lambda: None)
@@ -1130,7 +1130,7 @@ class TestT10PartialRunSummary:
 
     def test_completion_summary_partial_on_detector_failure(self, svc, tmp_path, monkeypatch):
         """Force one detector to raise → summary shows N/5 with N<5."""
-        from cli_agent_orchestrator.clients import database as db_mod
+        from museloop.clients import database as db_mod
 
         engine = create_engine(
             f"sqlite:///{tmp_path}/partial.db",
@@ -1140,7 +1140,7 @@ class TestT10PartialRunSummary:
         Session = sessionmaker(bind=engine)
         monkeypatch.setattr(db_mod, "SessionLocal", Session)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.memory_service.MemoryService",
+            "museloop.services.memory_service.MemoryService",
             lambda *a, **kw: svc,
         )
         monkeypatch.setattr(wiki_lint, "_build_llm_client", lambda: None)
@@ -1194,8 +1194,8 @@ class TestContradictionRetraction:
     """
 
     def _bind(self, db_engine, monkeypatch):
-        from cli_agent_orchestrator.clients import database as db_mod
-        from cli_agent_orchestrator.services import memory_relationship_service as mrs_mod
+        from museloop.clients import database as db_mod
+        from museloop.services import memory_relationship_service as mrs_mod
 
         Session = sessionmaker(bind=db_engine)
         monkeypatch.setattr(db_mod, "SessionLocal", Session)
@@ -1353,15 +1353,15 @@ class TestContradictionRetraction:
         NO LLM provider. The edge must survive: an unadjudicated pass is not
         evidence the contradiction was resolved.
         """
-        from cli_agent_orchestrator.clients import database as db_mod
-        from cli_agent_orchestrator.services import memory_relationship_service as mrs_mod
-        from cli_agent_orchestrator.services import settings_service
+        from museloop.clients import database as db_mod
+        from museloop.services import memory_relationship_service as mrs_mod
+        from museloop.services import settings_service
 
         Session = sessionmaker(bind=db_engine)
         monkeypatch.setattr(db_mod, "SessionLocal", Session)
         monkeypatch.setattr(mrs_mod, "SessionLocal", Session)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.memory_service.MemoryService",
+            "museloop.services.memory_service.MemoryService",
             lambda *a, **kw: svc,
         )
         monkeypatch.setattr(settings_service, "is_memory_enabled", lambda: True)

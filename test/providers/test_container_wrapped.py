@@ -27,18 +27,18 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import (
+from museloop.models.agent_profile import (
     AgentProfile,
     ContainerConfig,
     ContainerPathMap,
 )
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.claude_code import ClaudeCodeProvider
 
 # time.time() lives in base.py; pin it here to make the staleness window deterministic.
-_BASE_TIME = "cli_agent_orchestrator.providers.base.time.time"
+_BASE_TIME = "museloop.providers.base.time.time"
 # The backend singleton every provider resolves via backends.registry.get_backend().
-_BACKEND = "cli_agent_orchestrator.backends.registry._backend"
+_BACKEND = "museloop.backends.registry._backend"
 
 
 def test_path_translation_unit():
@@ -68,11 +68,11 @@ def test_path_translation_unit():
     assert provider._translate_path("/unmapped/x.txt", profile) == "/unmapped/x.txt"
 
 
-@patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+@patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
 def test_build_command_with_container_profile(mock_load, tmp_path):
     """Task 2: with a ContainerConfig, the built command carries GUEST paths.
 
-    The temp prompt-file and MCP-config paths (rooted at CAO_HOME_DIR) must be
+    The temp prompt-file and MCP-config paths (rooted at MUSELOOP_HOME_DIR) must be
     translated to the container's guest paths in the emitted
     --append-system-prompt-file and --mcp-config arguments — the containerized
     CLI cannot see the host paths.
@@ -89,7 +89,7 @@ def test_build_command_with_container_profile(mock_load, tmp_path):
 
     provider = ClaudeCodeProvider("test-container", "sess", "win", "test-agent")
     # tmp_path is the host prefix; files are written under it and auto-cleaned by pytest.
-    with patch("cli_agent_orchestrator.providers.claude_code.CAO_HOME_DIR", tmp_path):
+    with patch("museloop.providers.claude_code.MUSELOOP_HOME_DIR", tmp_path):
         command = provider._build_claude_command()
 
     args = shlex.split(command)
@@ -185,8 +185,8 @@ def test_status_dead_launch_reports_unknown_not_false_idle(mock_backend):
 
 
 @pytest.mark.asyncio
-@patch("cli_agent_orchestrator.providers.claude_code.asyncio.sleep")
-@patch("cli_agent_orchestrator.providers.claude_code.time")
+@patch("museloop.providers.claude_code.asyncio.sleep")
+@patch("museloop.providers.claude_code.time")
 @patch(_BACKEND)
 async def test_idle_timeout_prompt_handler(mock_backend, mock_time, mock_sleep):
     """Tasks 3 + 4: the idle gap keeps polling for a LATE dialog inside the outer cap.
@@ -230,9 +230,9 @@ async def test_idle_timeout_prompt_handler(mock_backend, mock_time, mock_sleep):
 @pytest.mark.asyncio
 @patch.object(ClaudeCodeProvider, "_ensure_skip_bypass_prompt_setting")
 @patch.object(ClaudeCodeProvider, "_build_claude_command", return_value="claude")
-@patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
-@patch("cli_agent_orchestrator.providers.claude_code.wait_for_shell")
-@patch("cli_agent_orchestrator.providers.claude_code.wait_until_status")
+@patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
+@patch("museloop.providers.claude_code.wait_for_shell")
+@patch("museloop.providers.claude_code.wait_until_status")
 @patch(_BACKEND)
 async def test_wrapped_provider_lifecycle(
     mock_backend, mock_wait_status, mock_wait_shell, mock_load, mock_build, mock_ensure

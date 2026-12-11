@@ -8,7 +8,7 @@ Usage:
     pytest test/providers/test_kiro_cli_integration.py -v -o "addopts="
 
     # Watch mode (opens Terminal.app for each test)
-    CAO_TEST_WATCH=1 pytest test/providers/test_kiro_cli_integration.py -v -o "addopts="
+    MUSELOOP_TEST_WATCH=1 pytest test/providers/test_kiro_cli_integration.py -v -o "addopts="
 """
 
 import asyncio
@@ -23,14 +23,14 @@ from pathlib import Path
 import pytest
 import pytest_asyncio
 
-from cli_agent_orchestrator.backends import registry
-from cli_agent_orchestrator.backends.registry import set_backend
-from cli_agent_orchestrator.backends.tmux_backend import TmuxBackend
-from cli_agent_orchestrator.clients.tmux import tmux_client
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.manager import provider_manager
-from cli_agent_orchestrator.services.status_monitor import status_monitor
-from cli_agent_orchestrator.services.terminal_service import (
+from museloop.backends import registry
+from museloop.backends.registry import set_backend
+from museloop.backends.tmux_backend import TmuxBackend
+from museloop.clients.tmux import tmux_client
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.manager import provider_manager
+from museloop.services.status_monitor import status_monitor
+from museloop.services.terminal_service import (
     create_terminal,
     delete_terminal,
     send_input,
@@ -38,19 +38,19 @@ from cli_agent_orchestrator.services.terminal_service import (
 
 # Collected by default (pyproject.toml addopts only deselects e2e); the
 # skipif below, not the marker, is what keeps this skipped by default.
-# Run with: CAO_RUN_LIVE_PROVIDER_TESTS=1 pytest test/providers/test_kiro_cli_integration.py
+# Run with: MUSELOOP_RUN_LIVE_PROVIDER_TESTS=1 pytest test/providers/test_kiro_cli_integration.py
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.slow,
     pytest.mark.skipif(
-        os.environ.get("CAO_RUN_LIVE_PROVIDER_TESTS", "") != "1",
-        reason="Live provider tests disabled. Set CAO_RUN_LIVE_PROVIDER_TESTS=1 to enable.",
+        os.environ.get("MUSELOOP_RUN_LIVE_PROVIDER_TESTS", "") != "1",
+        reason="Live provider tests disabled. Set MUSELOOP_RUN_LIVE_PROVIDER_TESTS=1 to enable.",
     ),
 ]
 
 KIRO_AGENTS_DIR = Path.home() / ".kiro" / "agents"
 TEST_AGENT_NAME = "agent-kiro-cli-integration-test"
-WATCH_MODE = os.environ.get("CAO_TEST_WATCH", "") == "1"
+WATCH_MODE = os.environ.get("MUSELOOP_TEST_WATCH", "") == "1"
 
 
 @pytest.fixture(scope="session")
@@ -145,7 +145,7 @@ def pytest_runtest_makereport(item, call):
 
 @pytest.fixture(autouse=True)
 def watch_session(request, terminal):
-    """Open Terminal.app attached to test tmux session. Opt-in: CAO_TEST_WATCH=1"""
+    """Open Terminal.app attached to test tmux session. Opt-in: MUSELOOP_TEST_WATCH=1"""
     if not WATCH_MODE:
         yield
         return

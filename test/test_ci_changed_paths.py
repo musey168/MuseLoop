@@ -14,25 +14,25 @@ from scripts.ci_changed_paths import FILTERS, changed_revisions, matching_filter
 WORKFLOWS = Path(__file__).resolve().parents[1] / ".github" / "workflows"
 PROVIDER_PATHS = {
     "antigravity": {
-        "src/cli_agent_orchestrator/providers/antigravity_cli.py",
+        "src/museloop/providers/antigravity_cli.py",
         "test/providers/test_antigravity_cli_*.py",
         "test/providers/fixtures/agy_*.txt",
         "pyproject.toml",
     },
     "claude": {
-        "src/cli_agent_orchestrator/providers/claude_code.py",
+        "src/museloop/providers/claude_code.py",
         "test/providers/test_claude_code_*.py",
         "test/providers/test_busy_pattern_settled_output_guard.py",
         "pyproject.toml",
     },
     "codex": {
-        "src/cli_agent_orchestrator/providers/codex.py",
+        "src/museloop/providers/codex.py",
         "test/providers/test_codex_*.py",
         "test/providers/fixtures/codex_*.txt",
         "pyproject.toml",
     },
     "kiro": {
-        "src/cli_agent_orchestrator/providers/kiro_cli.py",
+        "src/museloop/providers/kiro_cli.py",
         "test/providers/test_kiro_cli_*.py",
         "test/providers/fixtures/kiro_cli_*.txt",
         "pyproject.toml",
@@ -74,9 +74,9 @@ def test_robotics_filters_cover_example_and_shared_sources(name: str):
     example = "cross-zone-transport" if name == "transport" else "hierarchical-factory"
     assert {
         f"examples/robotics/{example}/**",
-        "src/cli_agent_orchestrator/models/provider.py",
-        "src/cli_agent_orchestrator/schemas/agent_profile.schema.json",
-        "src/cli_agent_orchestrator/utils/enforcement.py",
+        "src/museloop/models/provider.py",
+        "src/museloop/schemas/agent_profile.schema.json",
+        "src/museloop/utils/enforcement.py",
     } <= set(FILTERS[name])
 
 
@@ -90,8 +90,8 @@ def test_changed_paths_detector_requires_workflow_code_owner_review():
         line.split("#", 1)[0].split()
         for line in (WORKFLOWS.parent / "CODEOWNERS").read_text().splitlines()
     ]
-    assert ["/.github/workflows/", "@awslabs/multiq"] in entries
-    assert ["/scripts/ci_changed_paths.py", "@awslabs/multiq"] in entries
+    assert ["/.github/workflows/", "@musey168/multiq"] in entries
+    assert ["/scripts/ci_changed_paths.py", "@musey168/multiq"] in entries
 
 
 def test_docs_pr_build_does_not_share_production_deploy_concurrency_group():
@@ -194,7 +194,7 @@ def test_deleted_file_selects_provider(tmp_path: Path, monkeypatch: pytest.Monke
     monkeypatch.setattr(
         ci_changed_paths.subprocess,
         "check_output",
-        lambda *args, **kwargs: b"src/cli_agent_orchestrator/providers/kiro_cli.py\0",
+        lambda *args, **kwargs: b"src/museloop/providers/kiro_cli.py\0",
     )
     ci_changed_paths.main()
     assert "kiro=true\n" in output.read_text()
@@ -202,7 +202,7 @@ def test_deleted_file_selects_provider(tmp_path: Path, monkeypatch: pytest.Monke
 
 
 def _required_workflow_files() -> set[str]:
-    skill = WORKFLOWS.parents[1] / "skills/cao-contributing/references/pr-gating-workflows.md"
+    skill = WORKFLOWS.parents[1] / "skills/museloop-contributing/references/pr-gating-workflows.md"
     rows = dict(
         re.findall(
             r"^\| \*\*(Secret Scan|cargo-deny|Actions Security)\*\* \(`([^`]+)`\)",
@@ -271,7 +271,7 @@ def test_renamed_away_provider_file_still_selects_provider(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True)
-    original = tmp_path / "src/cli_agent_orchestrator/providers/codex.py"
+    original = tmp_path / "src/museloop/providers/codex.py"
     original.parent.mkdir(parents=True)
     original.write_text("original provider contents\n")
     subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)

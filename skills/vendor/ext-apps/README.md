@@ -21,7 +21,7 @@ upstream content; pick based on whether the machine has network access.
 ### Online path (default, no vendoring needed)
 
 When the machine can reach the internet, use the **`mcp-apps-builder`** bridge
-skill (shipped with CAO). It equips an agent with the upstream builder skills
+skill (shipped with MUSELOOP). It equips an agent with the upstream builder skills
 on demand via the upstream distribution channel (`npx skills add` / the plugin
 marketplace). Nothing in this directory is required for the online path — it
 fetches the latest published skills directly from upstream.
@@ -30,19 +30,19 @@ fetches the latest published skills directly from upstream.
 
 When the machine is **air-gapped** or cannot fetch from the upstream channel at
 runtime, use the vendored copy committed here. The skills are plain folders, so
-you add them with the normal CAO skill-add flow:
+you add them with the normal MUSELOOP skill-add flow:
 
 ```bash
-cao skills add skills/vendor/ext-apps/create-mcp-app
-cao skills add skills/vendor/ext-apps/add-app-to-server
-cao skills add skills/vendor/ext-apps/migrate-oai-app
-cao skills add skills/vendor/ext-apps/convert-web-app
+museloop skills add skills/vendor/ext-apps/create-mcp-app
+museloop skills add skills/vendor/ext-apps/add-app-to-server
+museloop skills add skills/vendor/ext-apps/migrate-oai-app
+museloop skills add skills/vendor/ext-apps/convert-web-app
 ```
 
-> **Opt-in by design.** These vendored skills are **not** part of CAO's default
+> **Opt-in by design.** These vendored skills are **not** part of MUSELOOP's default
 > seed set (`seed_default_skills()` only reads the *package* skills under
-> `src/cli_agent_orchestrator/skills/`, not this repo-root `skills/vendor/`
-> tree). So `cao init` does **not** install them and the default footprint is
+> `src/museloop/skills/`, not this repo-root `skills/vendor/`
+> tree). So `museloop init` does **not** install them and the default footprint is
 > unchanged — you add them explicitly only when you need the offline path.
 
 ## How the vendoring works
@@ -91,7 +91,7 @@ environment).
 
    ```bash
    uv run python -c "from pathlib import Path; \
-   from cli_agent_orchestrator.utils.skills import validate_skill_folder; \
+   from museloop.utils.skills import validate_skill_folder; \
    [validate_skill_folder(Path('skills/vendor/ext-apps')/s) for s in \
    ['create-mcp-app','add-app-to-server','migrate-oai-app','convert-web-app']]"
    ```

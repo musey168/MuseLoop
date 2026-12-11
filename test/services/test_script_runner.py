@@ -43,15 +43,15 @@ from typing import Iterator, List, Optional, Tuple
 
 import pytest
 
-from cli_agent_orchestrator.backends.base import TerminalCleanupOutcome, TerminalCleanupResult
-from cli_agent_orchestrator.clients.database import (
+from museloop.backends.base import TerminalCleanupOutcome, TerminalCleanupResult
+from museloop.clients.database import (
     _migrate_workflow_run,
     _migrate_workflow_run_step,
 )
-from cli_agent_orchestrator.models.workflow import StepState
-from cli_agent_orchestrator.models.workflow_runtime import RunState, WorkflowRunResult
-from cli_agent_orchestrator.services import script_runner, workflow_journal
-from cli_agent_orchestrator.services.script_runner import (
+from museloop.models.workflow import StepState
+from museloop.models.workflow_runtime import RunState, WorkflowRunResult
+from museloop.services import script_runner, workflow_journal
+from museloop.services.script_runner import (
     ScriptLintError,
     ScriptRunRecord,
     TimeoutBound,
@@ -66,8 +66,8 @@ from cli_agent_orchestrator.services.script_runner import (
     run_script_workflow,
     run_script_workflow_prepared,
 )
-from cli_agent_orchestrator.services.session_lock import session_lifecycle_lock
-from cli_agent_orchestrator.services.workflow_service import (
+from museloop.services.session_lock import session_lifecycle_lock
+from museloop.services.workflow_service import (
     ResumeCorruptError,
     ResumeNotAllowedError,
     StepRunState,
@@ -81,7 +81,7 @@ from cli_agent_orchestrator.services.workflow_service import (
 def _patched_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Temp DB + tables; reset the shared registry/active-drives around each test."""
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     monkeypatch.setattr(script_runner, "WORKFLOW_SCRIPT_SCRATCH_DIR", tmp_path / "scratch")
@@ -93,14 +93,14 @@ def _patched_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     # ``ensure_plan_approved`` out means the gate's disabled path stays genuinely exercised.
     import json as _json
 
-    from cli_agent_orchestrator.services import settings_service as _settings
+    from museloop.services import settings_service as _settings
 
     _gate_off = tmp_path / "settings.json"
     _gate_off.write_text(_json.dumps({"workflow": {"require_approval": False}}))
     monkeypatch.setattr(_settings, "SETTINGS_FILE", _gate_off)
-    monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
     # Isolate the process-local registry between tests.
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     workflow_service.run_registry.clear()
     workflow_service._active_drives.clear()
@@ -275,7 +275,7 @@ def _install_fake_spawn(monkeypatch: pytest.MonkeyPatch, process: object) -> dic
         return process
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.script_runner.asyncio.create_subprocess_exec",
+        "museloop.services.script_runner.asyncio.create_subprocess_exec",
         _fake_exec,
     )
     return captured
@@ -289,14 +289,14 @@ def test_scan_sentinel_absent_returns_null():
 
 
 def test_scan_sentinel_last_match_wins():
-    text = 'CAO_WORKFLOW_OUTPUT:{"n": 1}\nprogress\nCAO_WORKFLOW_OUTPUT:{"n": 2}'
+    text = 'MUSELOOP_WORKFLOW_OUTPUT:{"n": 1}\nprogress\nMUSELOOP_WORKFLOW_OUTPUT:{"n": 2}'
     output, warnings = _scan_sentinel(text)
     assert output == {"n": 2}
     assert warnings == []
 
 
 def test_scan_sentinel_malformed_payload_warns_output_null():
-    output, warnings = _scan_sentinel("CAO_WORKFLOW_OUTPUT:{not json}")
+    output, warnings = _scan_sentinel("MUSELOOP_WORKFLOW_OUTPUT:{not json}")
     assert output is None
     assert len(warnings) == 1 and "malformed sentinel payload" in warnings[0]
 
@@ -328,33 +328,33 @@ def test_bump_non_integer_anchors_to_two():
 
 
 # ---------------------------------------------------------------------------
-# Unit A — _build_env delivers CAO_WORKFLOW_INPUTS (FR-A3, BR-A5)
+# Unit A — _build_env delivers MUSELOOP_WORKFLOW_INPUTS (FR-A3, BR-A5)
 # ---------------------------------------------------------------------------
 def test_build_env_exact_six_keys_with_inputs():
     env = script_runner._build_env("run-x", "1", {"topic": "birds", "count": 3})
     assert set(env) == {
-        "CAO_WORKFLOW_RUN_ID",
-        "CAO_WORKFLOW_GENERATION",
-        "CAO_API_BASE_URL",
-        "CAO_WORKFLOW_INPUTS",
+        "MUSELOOP_WORKFLOW_RUN_ID",
+        "MUSELOOP_WORKFLOW_GENERATION",
+        "MUSELOOP_API_BASE_URL",
+        "MUSELOOP_WORKFLOW_INPUTS",
         "PATH",
         "HOME",
     }
     # Compact JSON, deterministic separators.
-    assert env["CAO_WORKFLOW_INPUTS"] == '{"topic":"birds","count":3}'
+    assert env["MUSELOOP_WORKFLOW_INPUTS"] == '{"topic":"birds","count":3}'
 
 
 def test_build_env_two_arg_call_defaults_empty_inputs():
     """The legacy 2-arg call site still works; inputs default to ``{}``."""
     env = script_runner._build_env("run-x", "1")
-    assert env["CAO_WORKFLOW_INPUTS"] == "{}"
-    assert "CAO_WORKFLOW_RESUME" not in env
+    assert env["MUSELOOP_WORKFLOW_INPUTS"] == "{}"
+    assert "MUSELOOP_WORKFLOW_RESUME" not in env
 
 
 def test_build_env_resume_adds_flag_and_keeps_inputs():
     env = script_runner._build_env("run-x", "4", {"a": 1}, resume=True)
-    assert env["CAO_WORKFLOW_RESUME"] == "1"
-    assert env["CAO_WORKFLOW_INPUTS"] == '{"a":1}'
+    assert env["MUSELOOP_WORKFLOW_RESUME"] == "1"
+    assert env["MUSELOOP_WORKFLOW_INPUTS"] == '{"a":1}'
 
 
 # ---------------------------------------------------------------------------
@@ -370,10 +370,10 @@ async def test_lint_fail_raises_before_any_spawn(monkeypatch: pytest.MonkeyPatch
         raise AssertionError("spawn must not happen on lint fail")
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.script_runner.asyncio.create_subprocess_exec", _boom
+        "museloop.services.script_runner.asyncio.create_subprocess_exec", _boom
     )
-    # A CAO-internal import is a hard disallowed-import ERROR -> status "fail".
-    spec = _FakeScriptSpec(source="import cli_agent_orchestrator\n")
+    # A MUSELOOP-internal import is a hard disallowed-import ERROR -> status "fail".
+    spec = _FakeScriptSpec(source="import museloop\n")
     with pytest.raises(ScriptLintError) as ei:
         await run_script_workflow(spec, {}, "run-lint-fail")
     assert ei.value.findings  # carries U1 findings for U5's 422 body
@@ -386,7 +386,7 @@ async def test_happy_completed_result_shape_and_sentinel(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ):
     """M1 + A6: exit 0 -> COMPLETED, tier-neutral shape, sentinel output parsed."""
-    proc = _FakeProcess(exit_rc=0, stdout=b'log line\nCAO_WORKFLOW_OUTPUT:{"answer": 42}\n')
+    proc = _FakeProcess(exit_rc=0, stdout=b'log line\nMUSELOOP_WORKFLOW_OUTPUT:{"answer": 42}\n')
     captured = _install_fake_spawn(monkeypatch, proc)
     manifest_cwds = []
     monkeypatch.setattr(
@@ -424,15 +424,15 @@ async def test_happy_completed_result_shape_and_sentinel(
     # Constructed env is the exact 6-key allowlist (INV-2 + BR-A5), no resume flag.
     env = captured["env"]
     assert set(env) == {
-        "CAO_WORKFLOW_RUN_ID",
-        "CAO_WORKFLOW_GENERATION",
-        "CAO_API_BASE_URL",
-        "CAO_WORKFLOW_INPUTS",
+        "MUSELOOP_WORKFLOW_RUN_ID",
+        "MUSELOOP_WORKFLOW_GENERATION",
+        "MUSELOOP_API_BASE_URL",
+        "MUSELOOP_WORKFLOW_INPUTS",
         "PATH",
         "HOME",
     }
-    assert env["CAO_WORKFLOW_RUN_ID"] == "run-ok"
-    assert env["CAO_WORKFLOW_GENERATION"] == "1"
+    assert env["MUSELOOP_WORKFLOW_RUN_ID"] == "run-ok"
+    assert env["MUSELOOP_WORKFLOW_GENERATION"] == "1"
 
 
 @pytest.mark.asyncio
@@ -501,7 +501,7 @@ async def test_crash_skips_sentinel_scan_br9a(monkeypatch: pytest.MonkeyPatch):
     """BR-9a: a sentinel printed then nonzero exit yields output=null (scan skipped)."""
     monkeypatch.setattr(script_runner, "_reconcile_orphans", _noop_sweep)
     proc = _FakeProcess(
-        exit_rc=2, stdout=b'CAO_WORKFLOW_OUTPUT:{"leaked": true}\n', stderr=b"then crash"
+        exit_rc=2, stdout=b'MUSELOOP_WORKFLOW_OUTPUT:{"leaked": true}\n', stderr=b"then crash"
     )
     _install_fake_spawn(monkeypatch, proc)
     result = await run_script_workflow(_FakeScriptSpec(), {}, "run-crash-sentinel")
@@ -631,7 +631,7 @@ async def test_spawn_failure_returns_failed_never_raises(monkeypatch: pytest.Mon
         raise FileNotFoundError("no such file: python3")
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.script_runner.asyncio.create_subprocess_exec",
+        "museloop.services.script_runner.asyncio.create_subprocess_exec",
         _boom_exec,
     )
     result = await run_script_workflow(_FakeScriptSpec(), {}, "run-spawn-fail")
@@ -643,7 +643,7 @@ async def test_spawn_failure_returns_failed_never_raises(monkeypatch: pytest.Mon
 @pytest.mark.asyncio
 async def test_chatty_child_no_deadlock(monkeypatch: pytest.MonkeyPatch):
     """M2: a child writing > 1 MiB to stdout drains concurrently without deadlock."""
-    big = b"x" * (1024 * 1024 + 500) + b'\nCAO_WORKFLOW_OUTPUT:{"done": true}\n'
+    big = b"x" * (1024 * 1024 + 500) + b'\nMUSELOOP_WORKFLOW_OUTPUT:{"done": true}\n'
     proc = _FakeProcess(exit_rc=0, stdout=big)
     _install_fake_spawn(monkeypatch, proc)
     result = await asyncio.wait_for(
@@ -671,7 +671,7 @@ async def test_exit_with_pipes_held_open_completes(
     monkeypatch.setattr(script_runner, "WORKFLOW_SCRIPT_TIMEOUT", 1.0)
     monkeypatch.setattr(script_runner, "WORKFLOW_SCRIPT_TERM_GRACE", 0.05)
     proc = _HeldPipesProcess(
-        stdout=b'CAO_WORKFLOW_OUTPUT:{"ok": true}\n', wait_holds_for_pipes=wait_holds_for_pipes
+        stdout=b'MUSELOOP_WORKFLOW_OUTPUT:{"ok": true}\n', wait_holds_for_pipes=wait_holds_for_pipes
     )
     _install_fake_spawn(monkeypatch, proc)
 
@@ -720,7 +720,7 @@ async def test_missing_transport_is_logged_and_not_reported_as_closed(
     monkeypatch.setattr(script_runner, "WORKFLOW_SCRIPT_TIMEOUT", 1.0)
     monkeypatch.setattr(script_runner, "WORKFLOW_SCRIPT_TERM_GRACE", 0.05)
     proc = _HeldPipesProcess(
-        stdout=b'CAO_WORKFLOW_OUTPUT:{"ok": true}\n', wait_holds_for_pipes=True
+        stdout=b'MUSELOOP_WORKFLOW_OUTPUT:{"ok": true}\n', wait_holds_for_pipes=True
     )
     del proc._transport
     _install_fake_spawn(monkeypatch, proc)
@@ -839,7 +839,7 @@ async def test_cancel_drive_race_drive_yields_to_cancelled(monkeypatch: pytest.M
 
     _seed_script_run("run-race", generation="1")
     record = _make_record("run-race", process=None, generation="1")
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     workflow_service.run_registry["run-race"] = record
     env = script_runner._build_env("run-race", "1")
@@ -928,7 +928,7 @@ async def test_resume_live_run_raises_not_allowed(monkeypatch: pytest.MonkeyPatc
     concurrent resume and assert the 409. Finally we release the process so the
     drive task settles and clears the liveness mark.
     """
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     monkeypatch.setattr(script_runner, "_reconcile_orphans", _noop_sweep)
     # Admission freezing is covered separately; avoid timing this liveness proof
@@ -975,8 +975,8 @@ async def test_resume_toctou_second_concurrent_resume_rejected(monkeypatch: pyte
     """
     import threading
 
-    from cli_agent_orchestrator.services import workflow_service
-    from cli_agent_orchestrator.services.workflow_service import update_run_generation
+    from museloop.services import workflow_service
+    from museloop.services.workflow_service import update_run_generation
 
     _seed_script_run("run-toctou", state="failed", generation="1")
 
@@ -989,7 +989,7 @@ async def test_resume_toctou_second_concurrent_resume_rejected(monkeypatch: pyte
         return update_run_generation(run_id, generation)
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_service.update_run_generation",
+        "museloop.services.workflow_service.update_run_generation",
         _blocking_update_run_generation,
     )
 
@@ -1033,7 +1033,7 @@ async def test_resume_traversal_run_id_rejected_no_file_written(
         raise AssertionError("spawn must not happen on a traversal run_id")
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.script_runner.asyncio.create_subprocess_exec",
+        "museloop.services.script_runner.asyncio.create_subprocess_exec",
         _boom_spawn,
     )
 
@@ -1091,7 +1091,7 @@ async def test_resume_happy_materializes_and_deletes_temp(monkeypatch: pytest.Mo
         tier="script",
         generation="3",
     )
-    proc = _FakeProcess(exit_rc=0, stdout=b"CAO_WORKFLOW_OUTPUT:null\n")
+    proc = _FakeProcess(exit_rc=0, stdout=b"MUSELOOP_WORKFLOW_OUTPUT:null\n")
     captured = _install_fake_spawn(monkeypatch, proc)
 
     result = await resume_script_run("run-resume")
@@ -1099,10 +1099,10 @@ async def test_resume_happy_materializes_and_deletes_temp(monkeypatch: pytest.Mo
     # Generation bumped BEFORE spawn and persisted (INV-6): 3 -> 4.
     row = workflow_journal.get_run("run-resume")
     assert row is not None and row.generation == "4"
-    # Resume env carries CAO_WORKFLOW_RESUME=1 + the bumped generation.
+    # Resume env carries MUSELOOP_WORKFLOW_RESUME=1 + the bumped generation.
     env = captured["env"]
-    assert env["CAO_WORKFLOW_RESUME"] == "1"
-    assert env["CAO_WORKFLOW_GENERATION"] == "4"
+    assert env["MUSELOOP_WORKFLOW_RESUME"] == "1"
+    assert env["MUSELOOP_WORKFLOW_GENERATION"] == "4"
     assert captured["cwd"] == "/recorded/root"
     assert script_runner.run_registry["run-resume"].working_directory == "/recorded/root"
     # The exec'd path is the engine-owned materialized temp file, NOT the on-disk
@@ -1129,16 +1129,16 @@ async def test_resume_reads_inputs_json_and_delivers_verbatim(monkeypatch: pytes
         tier="script",
         generation="1",
     )
-    proc = _FakeProcess(exit_rc=0, stdout=b"CAO_WORKFLOW_OUTPUT:null\n")
+    proc = _FakeProcess(exit_rc=0, stdout=b"MUSELOOP_WORKFLOW_OUTPUT:null\n")
     captured = _install_fake_spawn(monkeypatch, proc)
 
     result = await resume_script_run("run-inputs")
     assert result.state == RunState.COMPLETED
-    # The re-delivered CAO_WORKFLOW_INPUTS is the SAME bytes _build_env would emit
+    # The re-delivered MUSELOOP_WORKFLOW_INPUTS is the SAME bytes _build_env would emit
     # for the journaled map — deterministic replay (compact json.dumps).
     env = captured["env"]
-    assert env["CAO_WORKFLOW_INPUTS"] == json.dumps(journaled, separators=(",", ":"))
-    assert env["CAO_WORKFLOW_RESUME"] == "1"
+    assert env["MUSELOOP_WORKFLOW_INPUTS"] == json.dumps(journaled, separators=(",", ":"))
+    assert env["MUSELOOP_WORKFLOW_RESUME"] == "1"
 
 
 @pytest.mark.asyncio
@@ -1156,12 +1156,12 @@ async def test_resume_malformed_inputs_json_degrades_to_empty(monkeypatch: pytes
         tier="script",
         generation="1",
     )
-    proc = _FakeProcess(exit_rc=0, stdout=b"CAO_WORKFLOW_OUTPUT:null\n")
+    proc = _FakeProcess(exit_rc=0, stdout=b"MUSELOOP_WORKFLOW_OUTPUT:null\n")
     captured = _install_fake_spawn(monkeypatch, proc)
 
     result = await resume_script_run("run-badinputs")
     assert result.state == RunState.COMPLETED
-    assert captured["env"]["CAO_WORKFLOW_INPUTS"] == "{}"
+    assert captured["env"]["MUSELOOP_WORKFLOW_INPUTS"] == "{}"
 
 
 # ---------------------------------------------------------------------------
@@ -1177,13 +1177,13 @@ def _resumable_run_bound_to(monkeypatch, tmp_path, run_id: str, root) -> None:
     gate 7 only applies while it is on -- and it is turned on through the real setting, so the
     predicate under test is the production one.
     """
-    from cli_agent_orchestrator.services import (
+    from museloop.services import (
         approval_store,
         launch_guard,
         manifest_freeze,
         settings_service,
     )
-    from cli_agent_orchestrator.utils import git_baseline
+    from museloop.utils import git_baseline
 
     assert git_baseline.derive_baseline(str(root)).get("repository") is False, (
         "fixture assumption broken: this root must be outside Git so its recorded identity is the "
@@ -1244,7 +1244,7 @@ async def test_resume_with_a_replaced_root_is_refused_before_anything_is_bumped(
     root.rename(tmp_path / "moved-away")
     (tmp_path / "work").mkdir()
 
-    from cli_agent_orchestrator.services.launch_guard import PlanInputsChangedError
+    from museloop.services.launch_guard import PlanInputsChangedError
 
     with pytest.raises(PlanInputsChangedError, match="path is unchanged"):
         await resume_script_run("run-root-swapped")
@@ -1270,7 +1270,7 @@ async def test_resume_with_the_root_intact_is_unchanged(monkeypatch, tmp_path):
     root = tmp_path / "work"
     root.mkdir()
     _resumable_run_bound_to(monkeypatch, tmp_path, "run-root-intact", root)
-    proc = _FakeProcess(exit_rc=0, stdout=b"CAO_WORKFLOW_OUTPUT:null\n")
+    proc = _FakeProcess(exit_rc=0, stdout=b"MUSELOOP_WORKFLOW_OUTPUT:null\n")
     captured = _install_fake_spawn(monkeypatch, proc)
 
     result = await resume_script_run("run-root-intact")
@@ -1279,7 +1279,7 @@ async def test_resume_with_the_root_intact_is_unchanged(monkeypatch, tmp_path):
     row = workflow_journal.get_run("run-root-intact")
     assert row is not None and row.generation == "4"
     assert captured["cwd"] == str(root)
-    assert captured["env"]["CAO_WORKFLOW_RESUME"] == "1"
+    assert captured["env"]["MUSELOOP_WORKFLOW_RESUME"] == "1"
 
 
 @pytest.mark.asyncio
@@ -1313,7 +1313,7 @@ async def test_resume_of_a_record_written_before_the_root_binding_is_not_refused
         generation="3",
         manifest_json=row.manifest_json,
     )
-    proc = _FakeProcess(exit_rc=0, stdout=b"CAO_WORKFLOW_OUTPUT:null\n")
+    proc = _FakeProcess(exit_rc=0, stdout=b"MUSELOOP_WORKFLOW_OUTPUT:null\n")
     _install_fake_spawn(monkeypatch, proc)
 
     root.rename(tmp_path / "moved-away")
@@ -1338,7 +1338,7 @@ async def test_orphan_sweep_tears_down_in_flight_terminals(monkeypatch: pytest.M
         return True
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.terminal_service.delete_terminal", _fake_delete
+        "museloop.services.terminal_service.delete_terminal", _fake_delete
     )
     record = _make_record("run-sweep", process=None, generation="1")
     record.step_states = {
@@ -1346,7 +1346,7 @@ async def test_orphan_sweep_tears_down_in_flight_terminals(monkeypatch: pytest.M
         "s2": StepRunState(step_id="s2", state=StepState.COMPLETED, terminal_id="term-2"),
         "s3": StepRunState(step_id="s3", state=StepState.RUNNING, terminal_id=None),
     }
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     workflow_service.run_registry["run-sweep"] = record
 
@@ -1373,13 +1373,13 @@ async def test_orphan_sweep_runs_the_blocking_teardown_off_the_event_loop(
         return True
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.terminal_service.delete_terminal", _fake_delete
+        "museloop.services.terminal_service.delete_terminal", _fake_delete
     )
     record = _make_record("run-sweep-thread", process=None, generation="1")
     record.step_states = {
         "s1": StepRunState(step_id="s1", state=StepState.RUNNING, terminal_id="term-1"),
     }
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     workflow_service.run_registry["run-sweep-thread"] = record
 
@@ -1395,13 +1395,13 @@ async def test_orphan_sweep_teardown_failure_never_raises(monkeypatch: pytest.Mo
         raise RuntimeError("terminal already gone")
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.terminal_service.delete_terminal", _boom_delete
+        "museloop.services.terminal_service.delete_terminal", _boom_delete
     )
     record = _make_record("run-sweep-fail", process=None, generation="1")
     record.step_states = {
         "s1": StepRunState(step_id="s1", state=StepState.RUNNING, terminal_id="term-x"),
     }
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     workflow_service.run_registry["run-sweep-fail"] = record
     # Must not raise.
@@ -1430,7 +1430,7 @@ async def test_journal_fallback_tears_down_only_a_proven_live_terminal(
         return True
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.terminal_service._delete_terminal_locked", _fake_delete
+        "museloop.services.terminal_service._delete_terminal_locked", _fake_delete
     )
     in_flight = ("term-live", "term-replaced", "term-unknown", "term-raises", "term-no-row")
     rows = [SimpleNamespace(terminal_id=tid, state="running") for tid in in_flight]
@@ -1440,7 +1440,7 @@ async def test_journal_fallback_tears_down_only_a_proven_live_terminal(
         script_runner,
         "get_terminal_metadata",
         lambda tid: (
-            None if tid == "term-no-row" else {"tmux_session": "cao-s", "tmux_window": f"w-{tid}"}
+            None if tid == "term-no-row" else {"tmux_session": "museloop-s", "tmux_window": f"w-{tid}"}
         ),
     )
     outcomes = {
@@ -1460,7 +1460,7 @@ async def test_journal_fallback_tears_down_only_a_proven_live_terminal(
             return TerminalCleanupResult(outcomes[terminal_id], "test")
 
     monkeypatch.setattr(script_runner, "get_backend", lambda: _Backend())
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     workflow_service.run_registry.pop("run-journal-sweep", None)
 
@@ -1469,7 +1469,7 @@ async def test_journal_fallback_tears_down_only_a_proven_live_terminal(
     assert deleted == ["term-live"]
     # Only in-flight rows with a registry row are probed, and a probe never closes.
     assert probes == [
-        (tid, "cao-s", f"w-{tid}", False) for tid in in_flight if tid != "term-no-row"
+        (tid, "museloop-s", f"w-{tid}", False) for tid in in_flight if tid != "term-no-row"
     ]
 
 
@@ -1510,10 +1510,10 @@ async def test_journal_fallback_probes_and_closes_under_one_session_lock(
 
     monkeypatch.setattr(script_runner, "session_lifecycle_lock", _recording_lock)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.terminal_service._delete_terminal_locked", _close
+        "museloop.services.terminal_service._delete_terminal_locked", _close
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.terminal_service.delete_terminal",
+        "museloop.services.terminal_service.delete_terminal",
         _close_that_takes_the_lock_again,
     )
     rows = [SimpleNamespace(terminal_id="term-live", state="running")]
@@ -1521,20 +1521,20 @@ async def test_journal_fallback_probes_and_closes_under_one_session_lock(
     monkeypatch.setattr(
         script_runner,
         "get_terminal_metadata",
-        lambda tid: {"tmux_session": "cao-s", "tmux_window": "w-term-live"},
+        lambda tid: {"tmux_session": "museloop-s", "tmux_window": "w-term-live"},
     )
     monkeypatch.setattr(script_runner, "get_backend", lambda: _Backend())
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     workflow_service.run_registry.pop("run-journal-lock", None)
 
     await script_runner._reconcile_orphans("run-journal-lock")
 
     assert events == [
-        ("acquire", "cao-s"),
+        ("acquire", "museloop-s"),
         ("probe", "term-live"),
         ("close", "term-live"),
-        ("release", "cao-s"),
+        ("release", "museloop-s"),
     ]
 
 
@@ -1544,10 +1544,10 @@ async def test_journal_fallback_probes_and_closes_under_one_session_lock(
 def test_terminal_recorder_none_without_script_record():
     """No live ScriptRunRecord -> no recorder (YAML/handoff callers unaffected)."""
     assert make_step_terminal_recorder(None) is None
-    assert make_step_terminal_recorder({"CAO_WORKFLOW_RUN_ID": "x"}) is None  # no step id
+    assert make_step_terminal_recorder({"MUSELOOP_WORKFLOW_RUN_ID": "x"}) is None  # no step id
     # run/step present but no record in the registry.
     assert (
-        make_step_terminal_recorder({"CAO_WORKFLOW_RUN_ID": "ghost", "CAO_WORKFLOW_STEP_ID": "s1"})
+        make_step_terminal_recorder({"MUSELOOP_WORKFLOW_RUN_ID": "ghost", "MUSELOOP_WORKFLOW_STEP_ID": "s1"})
         is None
     )
 
@@ -1559,11 +1559,11 @@ def test_terminal_recorder_records_into_step_states():
     so the recorder creates one (RUNNING) before writing ``terminal_id``.
     """
     record = _make_record("run-rec", process=None, generation="1")
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     workflow_service.run_registry["run-rec"] = record
     recorder = make_step_terminal_recorder(
-        {"CAO_WORKFLOW_RUN_ID": "run-rec", "CAO_WORKFLOW_STEP_ID": "s1"}
+        {"MUSELOOP_WORKFLOW_RUN_ID": "run-rec", "MUSELOOP_WORKFLOW_STEP_ID": "s1"}
     )
     assert recorder is not None
     recorder("term-created", "v2:" + "0" * 64)
@@ -1578,11 +1578,11 @@ def test_terminal_recorder_updates_already_present_step_state():
     record.step_states["s1"] = StepRunState(
         step_id="s1", state=StepState.RUNNING, attempts=2, terminal_id="term-old"
     )
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     workflow_service.run_registry["run-rec2"] = record
     recorder = make_step_terminal_recorder(
-        {"CAO_WORKFLOW_RUN_ID": "run-rec2", "CAO_WORKFLOW_STEP_ID": "s1"}
+        {"MUSELOOP_WORKFLOW_RUN_ID": "run-rec2", "MUSELOOP_WORKFLOW_STEP_ID": "s1"}
     )
     assert recorder is not None
     recorder("term-new", "v2:" + "0" * 64)
@@ -1592,9 +1592,9 @@ def test_terminal_recorder_updates_already_present_step_state():
 
 def test_terminal_recorder_none_for_non_script_record():
     """F9(c) a live but non-``ScriptRunRecord`` (YAML tier) registry entry -> None."""
-    from cli_agent_orchestrator.models.workflow import WorkflowSpec
-    from cli_agent_orchestrator.services import workflow_service
-    from cli_agent_orchestrator.services.workflow_service import RunRecord
+    from museloop.models.workflow import WorkflowSpec
+    from museloop.services import workflow_service
+    from museloop.services.workflow_service import RunRecord
 
     yaml_record = RunRecord(
         run_id="run-yaml",
@@ -1626,7 +1626,7 @@ def test_terminal_recorder_none_for_non_script_record():
     workflow_service.run_registry["run-yaml"] = yaml_record
     assert (
         make_step_terminal_recorder(
-            {"CAO_WORKFLOW_RUN_ID": "run-yaml", "CAO_WORKFLOW_STEP_ID": "s1"}
+            {"MUSELOOP_WORKFLOW_RUN_ID": "run-yaml", "MUSELOOP_WORKFLOW_STEP_ID": "s1"}
         )
         is None
     )
@@ -1637,7 +1637,7 @@ def test_terminal_recorder_none_for_non_script_record():
 # ---------------------------------------------------------------------------
 def _kw(run_id: str, step_id: str) -> dict:
     """The run/step env a genuine script run-step call carries."""
-    return {"CAO_WORKFLOW_RUN_ID": run_id, "CAO_WORKFLOW_STEP_ID": step_id}
+    return {"MUSELOOP_WORKFLOW_RUN_ID": run_id, "MUSELOOP_WORKFLOW_STEP_ID": step_id}
 
 
 # ``test_step_call_fingerprint_stable_and_field_separated`` lived here until issue #583's
@@ -1652,7 +1652,7 @@ def test_completion_guard_none_without_script_record():
     """Same BR-31 guard as the recorder: no run/step env or no live script
     record -> None (YAML/handoff callers untouched)."""
     assert record_step_completion(None) is None
-    assert record_step_completion({"CAO_WORKFLOW_RUN_ID": "x"}) is None
+    assert record_step_completion({"MUSELOOP_WORKFLOW_RUN_ID": "x"}) is None
     # run/step present but no record in the registry.
     assert record_step_completion(_kw("ghost", "s1")) is None
 
@@ -1660,7 +1660,7 @@ def test_completion_guard_none_without_script_record():
 def test_completion_transitions_running_to_completed(_patched_journal):
     """Happy path: a settle with no error flips a seeded RUNNING step to COMPLETED,
     bumps attempts, and journals the completed row (so resume can replay it)."""
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     record = _make_record("run-c", process=None, generation="1")
     record.step_states["s1"] = StepRunState(
@@ -1694,8 +1694,8 @@ def test_completion_transitions_running_to_completed(_patched_journal):
 def test_completion_adopts_validated_structured_output(_patched_journal):
     """A worker that returned schema-valid output via workflow_return has that
     output copied onto the step state and settles COMPLETED."""
-    from cli_agent_orchestrator.services import workflow_service
-    from cli_agent_orchestrator.services.step_output_store import record_step_output
+    from museloop.services import workflow_service
+    from museloop.services.step_output_store import record_step_output
 
     record = _make_record("run-out", process=None, generation="1")
     record.step_states["s1"] = StepRunState(step_id="s1", state=StepState.RUNNING)
@@ -1719,8 +1719,8 @@ def test_completion_adopts_validated_structured_output(_patched_journal):
 def test_completion_unvalidated_output_settles_completed_unvalidated(_patched_journal):
     """Edge case: a present-but-schema-invalid output settles
     COMPLETED_UNVALIDATED (missing==invalid), mirroring the YAML tier."""
-    from cli_agent_orchestrator.services import workflow_service
-    from cli_agent_orchestrator.services.step_output_store import record_step_output
+    from museloop.services import workflow_service
+    from museloop.services.step_output_store import record_step_output
 
     record = _make_record("run-inv", process=None, generation="1")
     record.step_states["s1"] = StepRunState(step_id="s1", state=StepState.RUNNING)
@@ -1744,7 +1744,7 @@ def test_completion_unvalidated_output_settles_completed_unvalidated(_patched_jo
 def test_completion_error_transitions_running_to_failed(_patched_journal):
     """Edge case: a settle carrying an error flips the step to FAILED, records the
     error string, and journals FAILED."""
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     record = _make_record("run-f", process=None, generation="1")
     record.step_states["s1"] = StepRunState(step_id="s1", state=StepState.RUNNING)
@@ -1766,7 +1766,7 @@ def test_completion_error_transitions_running_to_failed(_patched_journal):
 def test_completion_creates_step_state_when_missing(_patched_journal):
     """Edge case: if no prior RUNNING seed exists (the terminal-created callback
     never fired), the settle still records the transition rather than KeyError-ing."""
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     record = _make_record("run-m", process=None, generation="1")  # empty step_states
     workflow_service.run_registry["run-m"] = record
@@ -1796,8 +1796,8 @@ async def test_caught_step_kind_does_not_override_unrelated_run_failure(
     result must retain that run-level verdict even though the durable step still
     carries the kind it caught as diagnostic data.
     """
-    from cli_agent_orchestrator.api.main import _resolve_error_kind
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.api.main import _resolve_error_kind
+    from museloop.services import workflow_service
 
     run_id = f"run-caught-{caught_kind}"
     workflow_journal.insert_run(
@@ -1835,7 +1835,7 @@ async def test_caught_step_kind_does_not_override_unrelated_run_failure(
 @pytest.mark.asyncio
 async def test_script_result_preserves_provider_error_kind(_patched_journal):
     """The final script ``WorkflowRunResult`` carries the settled structured kind."""
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     run_id = "run-provider-result"
     workflow_journal.insert_run(
@@ -1868,7 +1868,7 @@ async def test_script_result_preserves_provider_error_kind(_patched_journal):
 def test_completion_journal_failure_never_raises(monkeypatch, _patched_journal):
     """INV-4: a journal write failure during settle is swallowed — the in-memory
     transition still lands, the call never raises."""
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     record = _make_record("run-j", process=None, generation="1")
     record.step_states["s1"] = StepRunState(step_id="s1", state=StepState.RUNNING)
@@ -1889,7 +1889,7 @@ def test_get_run_status_script_cold_miss_uses_journal_row_without_yaml_rebuild(
     monkeypatch: pytest.MonkeyPatch,
 ):
     """A journal-only script run returns its row state and no reconstructed steps."""
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     _seed_script_run("run-cold", state="failed", generation="3")
 
@@ -1958,17 +1958,17 @@ def test_public_build_env_exact_six_keys_and_resume_flag():
     7th (guards the rename did not change behavior)."""
     env = build_env("run-x", "1", {"a": 1})
     assert set(env) == {
-        "CAO_WORKFLOW_RUN_ID",
-        "CAO_WORKFLOW_GENERATION",
-        "CAO_API_BASE_URL",
-        "CAO_WORKFLOW_INPUTS",
+        "MUSELOOP_WORKFLOW_RUN_ID",
+        "MUSELOOP_WORKFLOW_GENERATION",
+        "MUSELOOP_API_BASE_URL",
+        "MUSELOOP_WORKFLOW_INPUTS",
         "PATH",
         "HOME",
     }
-    assert env["CAO_WORKFLOW_INPUTS"] == '{"a":1}'
-    assert "CAO_WORKFLOW_RESUME" not in env
+    assert env["MUSELOOP_WORKFLOW_INPUTS"] == '{"a":1}'
+    assert "MUSELOOP_WORKFLOW_RESUME" not in env
     resumed = build_env("run-x", "4", {"a": 1}, resume=True)
-    assert resumed["CAO_WORKFLOW_RESUME"] == "1"
+    assert resumed["MUSELOOP_WORKFLOW_RESUME"] == "1"
 
 
 @pytest.mark.asyncio
@@ -1978,7 +1978,7 @@ async def test_run_script_workflow_prepared_drives_without_reinsert(
     """DR-1/DR-2 + CR-2: the script prepared entry drives an already-journaled,
     already-registered record via ``_drive_process`` WITHOUT re-linting or
     re-inserting the run row. It must not call ``lint_script`` or ``insert_run``."""
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     # C1 already journaled + registered the run before scheduling the drive — seed
     # the real row FIRST, then wire the "must not be called again" guards.
@@ -1993,7 +1993,7 @@ async def test_run_script_workflow_prepared_drives_without_reinsert(
     monkeypatch.setattr(script_runner, "lint_script", _fail_lint)
     monkeypatch.setattr(workflow_journal, "insert_run", _fail_insert)
 
-    proc = _FakeProcess(exit_rc=0, stdout=b'CAO_WORKFLOW_OUTPUT:{"ok": true}\n')
+    proc = _FakeProcess(exit_rc=0, stdout=b'MUSELOOP_WORKFLOW_OUTPUT:{"ok": true}\n')
     captured = _install_fake_spawn(monkeypatch, proc)
 
     record = _make_record("run-prep-script", process=None, generation="1")
@@ -2017,7 +2017,7 @@ async def test_run_script_workflow_prepared_marks_then_clears_active_drive(
 ):
     """The run is live in ``_active_drives`` while ``_drive_process`` runs and
     absent after (finally discard) — the liveness truth crash-remnant logic uses."""
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     observed = {"live": None}
 
@@ -2045,8 +2045,8 @@ async def test_fresh_run_executes_approved_bytes_after_mid_start_update(monkeypa
     """Admission, the journal and the interpreter must all use the approved source."""
     import hashlib
 
-    from cli_agent_orchestrator.clients.database import _migrate_workflow_index
-    from cli_agent_orchestrator.services import (
+    from museloop.clients.database import _migrate_workflow_index
+    from museloop.services import (
         approval_gate,
         approval_store,
         launch_guard,
@@ -2061,8 +2061,8 @@ async def test_fresh_run_executes_approved_bytes_after_mid_start_update(monkeypa
     monkeypatch.setattr(launch_guard.settings_service, "is_memory_enabled", lambda: False)
     spec_dir = tmp_path / "specs"
     spec_dir.mkdir()
-    source_a = 'print(\'CAO_WORKFLOW_OUTPUT:{"ran": "A-approved-é"}\')\r\n'
-    source_b = 'print(\'CAO_WORKFLOW_OUTPUT:{"ran": "B-never-approved"}\')\n'
+    source_a = 'print(\'MUSELOOP_WORKFLOW_OUTPUT:{"ran": "A-approved-é"}\')\r\n'
+    source_b = 'print(\'MUSELOOP_WORKFLOW_OUTPUT:{"ran": "B-never-approved"}\')\n'
     spec = workflow_spec_service.create_workflow("fresh", source_a, scan_dir=str(spec_dir))
     with pytest.raises(approval_gate.PlanApprovalRequiredError) as refusal:
         await run_script_workflow(spec, {}, "fresh-refused", working_directory=str(tmp_path))
@@ -2249,7 +2249,7 @@ async def test_partial_start_snapshot_deleted_on_materialize_error(monkeypatch, 
 async def test_insert_failure_stops_enforced_script_before_spawn(
     monkeypatch, tmp_path, enforced, caplog
 ):
-    from cli_agent_orchestrator.services import approval_store, settings_service
+    from museloop.services import approval_store, settings_service
 
     settings_service.SETTINGS_FILE.write_text(
         json.dumps({"workflow": {"require_approval": enforced}})
@@ -2298,7 +2298,7 @@ async def test_insert_failure_stops_enforced_script_before_spawn(
 @pytest.mark.parametrize("enforced", [True, False], ids=["enforced", "opt-out"])
 async def test_duplicate_insert_preserves_winning_live_run(monkeypatch, tmp_path, enforced):
     """A loser at the INSERT boundary must not settle or replace the winner."""
-    from cli_agent_orchestrator.services import approval_store, settings_service
+    from museloop.services import approval_store, settings_service
 
     settings_service.SETTINGS_FILE.write_text(
         json.dumps({"workflow": {"require_approval": enforced}})
@@ -2344,7 +2344,7 @@ async def test_duplicate_insert_preserves_winning_live_run(monkeypatch, tmp_path
 async def test_insert_failure_refuses_when_enforcement_turns_on_after_capture(
     monkeypatch, tmp_path
 ):
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     settings_service.SETTINGS_FILE.write_text('{"workflow":{"require_approval":false}}')
     real_capture = script_runner.launch_guard.capture
@@ -2382,8 +2382,8 @@ async def test_cancel_during_insert_is_honoured_before_spawn(
     """Cancel on the real loop while INSERT's worker has not returned to it."""
     from fastapi import HTTPException
 
-    from cli_agent_orchestrator.api import main as api_main
-    from cli_agent_orchestrator.services import approval_store, settings_service
+    from museloop.api import main as api_main
+    from museloop.services import approval_store, settings_service
 
     settings_service.SETTINGS_FILE.write_text(
         json.dumps({"workflow": {"require_approval": enforced}})

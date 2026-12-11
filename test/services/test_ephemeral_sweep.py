@@ -22,13 +22,13 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.services import settings_service
-from cli_agent_orchestrator.services.settings_service import (
+from museloop.clients import database
+from museloop.services import settings_service
+from museloop.services.settings_service import (
     EPHEMERAL_DEFAULTS,
     SettingsUnreadableError,
 )
-from cli_agent_orchestrator.utils import atomic_file
+from museloop.utils import atomic_file
 
 CHILD = "eeeeeeee"
 OTHER = "bbbbbbbb"
@@ -71,7 +71,7 @@ def file_store(store, monkeypatch, tmp_path):
     )
     database.Base.metadata.create_all(engine)
     monkeypatch.setattr(database, "SessionLocal", sessionmaker(bind=engine))
-    database.create_terminal(CALLER, "cao-session", "owner", "claude_code", allowed_tools=["*"])
+    database.create_terminal(CALLER, "museloop-session", "owner", "claude_code", allowed_tools=["*"])
     yield store
     engine.dispose()
 
@@ -108,7 +108,7 @@ def launch(s, name, terminal=CHILD, with_row=True):
     token = claim(s, name)
     s.service.bind_ephemeral_agent(name, terminal, CALLER, "claude_code", token, None)
     if with_row:
-        database.create_terminal(terminal, "cao-session", "child", "claude_code")
+        database.create_terminal(terminal, "museloop-session", "child", "claude_code")
 
 
 def sweep(s, startup=False):
@@ -448,7 +448,7 @@ def test_a_terminal_inserted_after_the_candidate_read_wins(file_store, monkeypat
         running = pool.submit(sweep, s)
         try:
             assert picked.wait(timeout=10)
-            database.create_terminal(CHILD, "cao-session", "child", "claude_code")
+            database.create_terminal(CHILD, "museloop-session", "child", "claude_code")
         finally:
             go.set()
         assert running.result(timeout=10) == {}
@@ -596,7 +596,7 @@ def test_cap_does_not_count_an_expired_pending_name(store):
 def test_cap_is_per_session(store):
     store.config["max_live_per_session"] = 1
     make(store)
-    tools = ["@cao-mcp-server", "fs_read", "fs_list"]
+    tools = ["@museloop-mcp-server", "fs_read", "fs_list"]
     database.create_terminal(OTHER, "other-session", "w", "claude_code", allowed_tools=tools)
     assert outcome(store) == "max_live_exceeded"
     assert row(make(store, caller=OTHER))["session_name"] == "other-session"
@@ -779,12 +779,12 @@ def test_retention_keeps_what_it_cannot_prove_is_this_stores(store, tmp_path, va
     if variant == "linked_session_dir":
         # The session dir is a link out of the store; the archive behind it isn't ours.
         outside = tmp_path / "outside-session"
-        (audit / "cao-session").rename(outside)
-        (audit / "cao-session").symlink_to(outside, target_is_directory=True)
+        (audit / "museloop-session").rename(outside)
+        (audit / "museloop-session").symlink_to(outside, target_is_directory=True)
         victim = outside / path.name
     elif variant == "foreign_audit_path":
         # Provisional (#1079): a row recorded under another home, such as a moved one.
-        other = tmp_path / "old-home" / "ephemeral" / "audit" / "cao-session" / path.name
+        other = tmp_path / "old-home" / "ephemeral" / "audit" / "museloop-session" / path.name
         repoint(name, audit_path=str(other))
         victim = path
     else:
@@ -887,7 +887,7 @@ def test_sweeps_touch_only_live_files_and_eligible_archives(store, tmp_path):
     s.config["pending_ttl_seconds"] = LONG
     s.config["claim_lease_seconds"] = LONG
     s.clock.at(days=20)
-    tools = ["@cao-mcp-server", "fs_read", "fs_list"]
+    tools = ["@museloop-mcp-server", "fs_read", "fs_list"]
     database.create_terminal(OTHER, "other-session", "w", "claude_code", allowed_tools=tools)
     orphan = make(s, purpose="orphan", caller=OTHER)
     database.delete_terminal(OTHER, end_reason="deleted")
@@ -905,7 +905,7 @@ def test_sweeps_touch_only_live_files_and_eligible_archives(store, tmp_path):
     age(folder / "notes.md", NOW)
     (folder / "Linked-log_triage-cafe.md").symlink_to(outside / "keep.txt")
     os.utime(folder / "Linked-log_triage-cafe.md", (NOW.timestamp(),) * 2, follow_symlinks=False)
-    audit = s.home / "ephemeral" / "audit" / "cao-session"
+    audit = s.home / "ephemeral" / "audit" / "museloop-session"
     (audit / "foreign.json").write_bytes(b"{}")
     (audit / "Crashed-log_triage-beef.json").write_bytes(b"{}")  # A rowless archive stays.
     for name in (pending, claimed, running):
@@ -961,7 +961,7 @@ def test_sweep_interval_keeps_the_default_when_settings_are_unreadable(store, mo
 
 def test_sweep_interval_keeps_the_default_for_errors_the_loader_does_not_wrap():
     """Deeply nested JSON raises RecursionError; the daemon's interval read must not."""
-    from cli_agent_orchestrator.services import ephemeral_service
+    from museloop.services import ephemeral_service
 
     settings_service.SETTINGS_FILE.write_text("[" * 100_000 + "]" * 100_000)
     expected = EPHEMERAL_DEFAULTS["sweep_interval_seconds"]
@@ -973,7 +973,7 @@ def test_sweep_interval_keeps_the_default_for_errors_the_loader_does_not_wrap():
 
 @pytest.fixture
 def kiro_store(store, monkeypatch, tmp_path):
-    from cli_agent_orchestrator.providers import kiro_launch_home
+    from museloop.providers import kiro_launch_home
 
     store.config["allowed_providers"] = ["claude_code", "kiro_cli"]
     owners = SimpleNamespace(stoppable=True, calls=[])
@@ -1001,7 +1001,7 @@ def kiro_store(store, monkeypatch, tmp_path):
 
 def kiro_launch(s, with_row=True, prepared=True, recorded_home=None):
     """Bind a kiro_cli name and prepare its home as stage B does; no kiro-cli runs."""
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     spec = {**SPEC, "provider": "kiro_cli"}
     name = s.service.create_ephemeral_agent(spec, CALLER)["name"]
@@ -1026,7 +1026,7 @@ def kiro_launch(s, with_row=True, prepared=True, recorded_home=None):
         # As after a restart: only the archive remembers the home.
         s.kiro.discard_launch_home(CHILD)
     if with_row:
-        database.create_terminal(CHILD, "cao-session", "child", "kiro_cli")
+        database.create_terminal(CHILD, "museloop-session", "child", "kiro_cli")
     return name
 
 
@@ -1054,13 +1054,13 @@ def test_the_sweep_removes_a_kiro_home_whose_terminal_row_is_gone(kiro_store):
 
 
 def test_an_archive_record_proves_only_this_homes_path(kiro_store, tmp_path):
-    """A record for the same terminal id under another CAO home is no proof for this one."""
+    """A record for the same terminal id under another MUSELOOP home is no proof for this one."""
     s = kiro_store
-    other = tmp_path / "other-cao" / "ephemeral" / "kiro" / CHILD
+    other = tmp_path / "other-museloop" / "ephemeral" / "kiro" / CHILD
     kiro_launch(s, with_row=False, recorded_home=str(other))
     home = s.kiro.kiro_home_path(CHILD)
     assert str(home) != str(other) and s.service.kiro_home_record(CHILD) is None
-    assert s.service.remove_kiro_home(CHILD) is True  # not CAO's: nothing to retry
+    assert s.service.remove_kiro_home(CHILD) is True  # not MUSELOOP's: nothing to retry
     assert home.is_dir() and s.owners.calls == []
 
 
@@ -1095,7 +1095,7 @@ def test_the_sweep_retries_a_kiro_home_while_an_owner_may_remain(kiro_store):
     assert sweep(s).get("kiro_homes") == 1
 
 
-def test_the_sweep_never_removes_a_kiro_entry_cao_did_not_prepare(kiro_store):
+def test_the_sweep_never_removes_a_kiro_entry_museloop_did_not_prepare(kiro_store):
     s = kiro_store
     kiro_launch(s, with_row=False, prepared=False)
     s.service.release(CHILD, "launch_failed")

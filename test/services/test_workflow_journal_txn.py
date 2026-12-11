@@ -21,19 +21,19 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     _migrate_workflow_run,
     _migrate_workflow_run_step,
 )
-from cli_agent_orchestrator.services import workflow_journal
-from cli_agent_orchestrator.services.workflow_journal import insert_run_with_steps
+from museloop.services import workflow_journal
+from museloop.services.workflow_journal import insert_run_with_steps
 
 
 @pytest.fixture(autouse=True)
 def _patched_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Point the journal at a temp DB and create the run tables (real SQLite)."""
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     yield db_path

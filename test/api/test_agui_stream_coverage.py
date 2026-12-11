@@ -22,10 +22,10 @@ from test._support.agui_stream_harness import LegacyFramingClient
 
 import pytest
 
-import cli_agent_orchestrator.api.main as main
-from cli_agent_orchestrator.api.main import app
+import museloop.api.main as main
+from museloop.api.main import app
 
-# These tests pin the deprecated legacy wire (?framing=cao-legacy); the conformant
+# These tests pin the deprecated legacy wire (?framing=museloop-legacy); the conformant
 # AG-UI 1.0 stream is covered by test_agui_stream_conformance.py.
 client = LegacyFramingClient(app, base_url="http://localhost")
 
@@ -49,18 +49,18 @@ class _FakeBus:
 
 @pytest.fixture(autouse=True)
 def _agui_on(monkeypatch):
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "true")
 
 
 def _install_bus(monkeypatch, events, log=None):
-    monkeypatch.setattr("cli_agent_orchestrator.services.sse_bus.get_bus", lambda: _FakeBus(events))
+    monkeypatch.setattr("museloop.services.sse_bus.get_bus", lambda: _FakeBus(events))
 
     class _Log:
         def history(self, **kwargs):
             return []
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.event_log_service.get_event_log",
+        "museloop.services.event_log_service.get_event_log",
         lambda: (log if log is not None else _Log()),
     )
 
@@ -100,7 +100,7 @@ def test_fleet_snapshot_isolates_terminal_listing_failure(monkeypatch):
     emits (with that session contributing no terminals) and the stream lives."""
     monkeypatch.setattr(main, "is_auth_enabled", lambda: False)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.session_service.list_sessions",
+        "museloop.services.session_service.list_sessions",
         lambda: [{"id": "sess-1", "name": "sess-1"}],
     )
 
@@ -108,7 +108,7 @@ def test_fleet_snapshot_isolates_terminal_listing_failure(monkeypatch):
         raise RuntimeError("backend down")
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.session_service.list_current_session_terminals",
+        "museloop.services.session_service.list_current_session_terminals",
         _boom,
     )
     _install_bus(monkeypatch, [])
@@ -156,7 +156,7 @@ def test_snapshot_and_delta_failures_are_isolated(monkeypatch):
         raise RuntimeError("session backend down")
 
     # list_sessions raises inside _fleet_snapshot -> both snapshot & delta except.
-    monkeypatch.setattr("cli_agent_orchestrator.services.session_service.list_sessions", _boom)
+    monkeypatch.setattr("museloop.services.session_service.list_sessions", _boom)
 
     live_event = {
         "id": "ev-live",
@@ -227,10 +227,10 @@ def test_emit_ui_rejects_non_serializable_props():
 
     from fastapi import HTTPException
 
-    from cli_agent_orchestrator.api.main import EmitUIRequest, agui_emit_ui
+    from museloop.api.main import EmitUIRequest, agui_emit_ui
 
     body = EmitUIRequest(component="metric", props={"bad": {1, 2, 3}})
     with pytest.raises(HTTPException) as excinfo:
-        asyncio.run(agui_emit_ui(body, _scopes=["cao:write"]))
+        asyncio.run(agui_emit_ui(body, _scopes=["museloop:write"]))
     assert excinfo.value.status_code == 400
     assert "JSON-serializable" in str(excinfo.value.detail)

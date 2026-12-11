@@ -10,7 +10,7 @@ Three themes, all stated guarantees rather than incidental branches:
   an unsafe recorded name degrades to a finding, because the alternative is a
   launch that fails.
 * **The CLI turns library errors into `ClickException`.** A raw traceback out of
-  `cao plugin ...` is a bug regardless of the cause.
+  `museloop plugin ...` is a bug regardless of the cause.
 """
 
 from __future__ import annotations
@@ -20,15 +20,15 @@ import shutil
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.agent_plugins import projection as projection_mod
-from cli_agent_orchestrator.agent_plugins import validation as validation_mod
-from cli_agent_orchestrator.agent_plugins.projection import (
+from museloop.agent_plugins import projection as projection_mod
+from museloop.agent_plugins import validation as validation_mod
+from museloop.agent_plugins.projection import (
     ProjectionClaimError,
     rebuild_projection,
     release_projection_claim,
 )
-from cli_agent_orchestrator.agent_plugins.store import PluginStoreError, _validate_plugin_dirname
-from cli_agent_orchestrator.agent_plugins.validation import (
+from museloop.agent_plugins.store import PluginStoreError, _validate_plugin_dirname
+from museloop.agent_plugins.validation import (
     SchemaUnavailableError,
     load_pinned_schema,
     supported_schema_id,
@@ -163,7 +163,7 @@ class TestProjectionDegradesRatherThanRaising:
     def test_a_failed_materialization_is_reported(self, store, skills_dir, tmp_path, monkeypatch):
         source = build_plugin(tmp_path / "src", "demo", skills=["alpha"])
         store.publish(source, make_record("demo", skill_names=("alpha",)))
-        from cli_agent_orchestrator.agent_plugins.models import Finding, Severity
+        from museloop.agent_plugins.models import Finding, Severity
 
         monkeypatch.setattr(
             projection_mod,
@@ -191,7 +191,7 @@ class TestProjectionDegradesRatherThanRaising:
 
         This test used to assert ``is None`` — the same value returned when no
         plugin claimed the name. That indistinguishability is the defect: the only
-        caller, ``cao skills add --force``, read it as "nothing to release" and
+        caller, ``museloop skills add --force``, read it as "nothing to release" and
         went on to replace the projection with the user's own directory while the
         record still claimed the name, which the next sweep then deleted. An
         unreadable state directory must surface as the failure state.
@@ -212,7 +212,7 @@ class TestStoreNameValidation:
             _validate_plugin_dirname(name)
 
     def test_a_safe_name_is_returned_unchanged(self):
-        assert _validate_plugin_dirname("cao-contributor") == "cao-contributor"
+        assert _validate_plugin_dirname("museloop-contributor") == "museloop-contributor"
 
     def test_is_installed_is_false_for_an_unsafe_name(self, store):
         """The read API must answer, not raise, for a name it would reject."""
@@ -241,14 +241,14 @@ class TestStoreNameValidation:
 
 class TestCliTurnsLibraryErrorsIntoClickExceptions:
     def _invoke(self, args, monkeypatch, **patches):
-        from cli_agent_orchestrator.cli.commands import agent_plugin as mod
+        from museloop.cli.commands import agent_plugin as mod
 
         for name, value in patches.items():
             monkeypatch.setattr(mod, name, value, raising=False)
         return CliRunner().invoke(mod.agent_plugin, args)
 
     def test_add_reports_an_install_error_cleanly(self, monkeypatch, tmp_path):
-        from cli_agent_orchestrator.agent_plugins.installer import PluginInstallError
+        from museloop.agent_plugins.installer import PluginInstallError
 
         result = self._invoke(
             ["add", str(tmp_path)],
@@ -279,7 +279,7 @@ class TestCliTurnsLibraryErrorsIntoClickExceptions:
         assert "unreadable" in result.output
 
     def test_remove_reports_an_install_error_cleanly(self, monkeypatch):
-        from cli_agent_orchestrator.agent_plugins.installer import PluginInstallError
+        from museloop.agent_plugins.installer import PluginInstallError
 
         result = self._invoke(
             ["remove", "demo", "--yes"],

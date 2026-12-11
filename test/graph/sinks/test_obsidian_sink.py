@@ -5,16 +5,16 @@ import os
 import pytest
 import yaml
 
-from cli_agent_orchestrator.graph.models import Edge, EdgeType, GraphView, Node
-from cli_agent_orchestrator.graph.sinks.obsidian import ObsidianGraphSink
+from museloop.graph.models import Edge, EdgeType, GraphView, Node
+from museloop.graph.sinks.obsidian import ObsidianGraphSink
 
 
 @pytest.fixture
 def export_root(tmp_path, monkeypatch):
-    """Point CAO_GRAPH_EXPORT_ROOT at a tmp dir; return its realpath."""
+    """Point MUSELOOP_GRAPH_EXPORT_ROOT at a tmp dir; return its realpath."""
     root = tmp_path / "export-root"
     root.mkdir()
-    monkeypatch.setenv("CAO_GRAPH_EXPORT_ROOT", str(root))
+    monkeypatch.setenv("MUSELOOP_GRAPH_EXPORT_ROOT", str(root))
     return os.path.realpath(str(root))
 
 
@@ -62,7 +62,7 @@ def test_obsidian_export_vault(export_root):
 def test_obsidian_relative_traversal_escape_rejected(export_root):
     """A relative dest escaping the export root is rejected; nothing written."""
     with pytest.raises(ValueError):
-        ObsidianGraphSink().export(_view(), os.path.join("..", "..", "etc", "cao-obs-escape"))
+        ObsidianGraphSink().export(_view(), os.path.join("..", "..", "etc", "museloop-obs-escape"))
     assert list(_all_files(export_root)) == []
 
 

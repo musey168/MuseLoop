@@ -6,7 +6,7 @@ from typing import List, Optional
 
 import pytest
 
-from cli_agent_orchestrator.providers.kiro_capabilities import KiroCapabilities
+from museloop.providers.kiro_capabilities import KiroCapabilities
 
 
 @pytest.fixture(autouse=True)
@@ -30,7 +30,7 @@ def mock_kiro_capability_probe(monkeypatch):
         )
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.terminal_service.probe_kiro_capabilities",
+        "museloop.services.terminal_service.probe_kiro_capabilities",
         probe,
     )
 
@@ -56,7 +56,7 @@ def kiro_agent_store_not_under_test(monkeypatch):
     ``test_delegation_ceiling`` cover the check itself.
     """
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.terminal_service.require_kiro_agent_resolves",
+        "museloop.services.terminal_service.require_kiro_agent_resolves",
         lambda *args, **kwargs: None,
     )
     # These modules also mock the registry row (``db_create_terminal``), so a
@@ -64,7 +64,7 @@ def kiro_agent_store_not_under_test(monkeypatch):
     # The record is still written to a real row when there is one, and the
     # provider double must still report ``identity_verified = True``: only the
     # missing row is forgiven (#1074).
-    from cli_agent_orchestrator.services import terminal_service
+    from museloop.services import terminal_service
 
     real_mark = terminal_service.mark_terminal_identity_verified
     monkeypatch.setattr(

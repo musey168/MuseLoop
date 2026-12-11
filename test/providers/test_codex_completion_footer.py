@@ -16,8 +16,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.codex import (
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.codex import (
     COMPLETION_FOOTER_PATTERN,
     EXIT_CHECK_INTERVAL_S,
     CodexProvider,
@@ -290,7 +290,7 @@ _BLOCK = (
 def _attributed(baseline_frame: list[str], message: str = _MESSAGE) -> CodexProvider:
     """A footer-mode provider that recorded ``message`` over ``baseline_frame``."""
     provider = footer_provider()
-    with patch("cli_agent_orchestrator.providers.codex.get_backend") as get_backend:
+    with patch("museloop.providers.codex.get_backend") as get_backend:
         get_backend.return_value.get_history.return_value = "\n".join(baseline_frame)
         provider.notify_status_buffer_reset(1)
         provider.mark_input_received()
@@ -468,7 +468,7 @@ class TestStatusWithCompletionFooter:
             "  Apply for Daybreak: https://openai.com/form/enterprise-trusted-access-for-cyber/",
         )
         provider = footer_provider()
-        with patch("cli_agent_orchestrator.providers.codex.get_backend") as get_backend:
+        with patch("museloop.providers.codex.get_backend") as get_backend:
             get_backend.return_value.get_history.return_value = "\n".join(stale_frame)
             provider.notify_status_buffer_reset(1)
             provider.mark_input_received()
@@ -487,7 +487,7 @@ class TestStatusWithCompletionFooter:
             screen(*refusal),
         ):
             provider = footer_provider()
-            with patch("cli_agent_orchestrator.providers.codex.get_backend") as get_backend:
+            with patch("museloop.providers.codex.get_backend") as get_backend:
                 get_backend.return_value.get_history.return_value = "\n".join(baseline_frame)
                 provider.notify_status_buffer_reset(1)
                 provider.mark_input_received()
@@ -543,7 +543,7 @@ class TestStatusWithCompletionFooter:
         ]
         for msg, baseline_frame, frame in cases:
             provider = footer_provider()
-            with patch("cli_agent_orchestrator.providers.codex.get_backend") as get_backend:
+            with patch("museloop.providers.codex.get_backend") as get_backend:
                 get_backend.return_value.get_history.return_value = "\n".join(baseline_frame)
                 provider.notify_status_buffer_reset(1)
                 provider.mark_input_received()
@@ -552,7 +552,7 @@ class TestStatusWithCompletionFooter:
 
     def test_daybreak_disabled_picker_is_waiting_user_answer(self):
         """Notice::Disabled renders the refusal cell and opens an interactive enable picker;
-        CAO must report WAITING_USER_ANSWER so queued inbox text is never typed into it."""
+        MUSELOOP must report WAITING_USER_ANSWER so queued inbox text is never typed into it."""
         disabled_refusal = DISABLED_REFUSAL
         picker = [
             "  Turn on Daybreak for your next request?",
@@ -593,7 +593,7 @@ class TestStatusWithCompletionFooter:
 
         # With dispatch attribution active
         provider = footer_provider()
-        with patch("cli_agent_orchestrator.providers.codex.get_backend") as get_backend:
+        with patch("museloop.providers.codex.get_backend") as get_backend:
             get_backend.return_value.get_history.return_value = "\n".join(
                 screen("› prev", "• ok", "  Worked for 1s • 4:18 PM")
             )
@@ -682,10 +682,10 @@ class TestStatusWithCompletionFooter:
     @pytest.mark.parametrize("capture", [RuntimeError("tmux gone"), ""], ids=["failed", "empty"])
     def test_refusal_waits_without_a_pre_dispatch_read(self, capture):
         """Without that read the old refusal on screen can't be told from a new
-        one, so the turn waits. A pane CAO never sent to ends on a refusal."""
+        one, so the turn waits. A pane MUSELOOP never sent to ends on a refusal."""
         frame = screen(*_HISTORY, *_BLOCK)
         provider = footer_provider()
-        with patch("cli_agent_orchestrator.providers.codex.get_backend") as get_backend:
+        with patch("museloop.providers.codex.get_backend") as get_backend:
             get_backend.return_value.get_history.side_effect = [capture]
             provider.notify_status_buffer_reset(1)
             provider.mark_input_received()
@@ -704,7 +704,7 @@ class TestStatusWithCompletionFooter:
             during.append(provider.get_status_from_screen(frame))
             return "\n".join(frame)
 
-        with patch("cli_agent_orchestrator.providers.codex.get_backend") as get_backend:
+        with patch("museloop.providers.codex.get_backend") as get_backend:
             get_backend.return_value.get_history.side_effect = get_history
             provider.notify_status_buffer_reset(1)
             provider.mark_input_received()
@@ -794,7 +794,7 @@ class TestStatusWithCompletionFooter:
         # Even if the user literally submitted text matching a built-in suggestion placeholder,
         # dispatch attribution preserves it as a submitted prompt rather than returning the stale refusal
         dispatched_suggestion = footer_provider()
-        with patch("cli_agent_orchestrator.providers.codex.get_backend") as get_backend:
+        with patch("museloop.providers.codex.get_backend") as get_backend:
             get_backend.return_value.get_history.return_value = "\n".join(screen(*TASK, *daybreak))
             dispatched_suggestion.notify_status_buffer_reset(1)
             dispatched_suggestion.mark_input_received()
@@ -833,7 +833,7 @@ class TestStatusWithCompletionFooter:
             "  enterprise-trusted-access-for-cyber/",
         )
         provider_resize = footer_provider()
-        with patch("cli_agent_orchestrator.providers.codex.get_backend") as get_backend:
+        with patch("museloop.providers.codex.get_backend") as get_backend:
             get_backend.return_value.get_history.return_value = "\n".join(baseline_wide)
             provider_resize.notify_status_buffer_reset(1)
             provider_resize.mark_input_received()
@@ -845,7 +845,7 @@ class TestStatusWithCompletionFooter:
         clipped_baseline = screen("  └ 4 passed", "", *apply_refusal)
         expanded_stale = screen("• Ran pytest test/a.py", "  └ 4 passed", "", *apply_refusal)
         provider_expand = footer_provider()
-        with patch("cli_agent_orchestrator.providers.codex.get_backend") as get_backend:
+        with patch("museloop.providers.codex.get_backend") as get_backend:
             get_backend.return_value.get_history.return_value = "\n".join(clipped_baseline)
             provider_expand.notify_status_buffer_reset(1)
             provider_expand.mark_input_received()
@@ -853,7 +853,7 @@ class TestStatusWithCompletionFooter:
         assert provider_expand.get_status_from_screen(expanded_stale) == TerminalStatus.PROCESSING
 
     def test_raw_stream_keeps_the_older_rules(self):
-        """With CAO_PYTE_STATUS=false the raw stream is parsed. It keeps every
+        """With MUSELOOP_PYTE_STATUS=false the raw stream is parsed. It keeps every
         redraw, so a stale status bar or footer can follow the live rows."""
         frame = "\n".join(screen(*TASK, "• Mean 3, median 3."))
         assert footer_provider().get_status(frame) == TerminalStatus.COMPLETED
@@ -878,7 +878,7 @@ class TestEmptyDispatchedTurn:
         baseline="› Earlier task.\n" + COMPOSER + "\n" + STATUS_BAR,
     ):
         provider = footer_provider()
-        with patch("cli_agent_orchestrator.providers.codex.get_backend") as get_backend:
+        with patch("museloop.providers.codex.get_backend") as get_backend:
             get_backend.return_value.get_history.return_value = baseline
             provider.notify_status_buffer_reset(1)
             provider.mark_input_received()
@@ -1225,7 +1225,7 @@ class TestSpinnerQuotedByAToolResult:
         delivered."""
         frame = screen(
             *TASK,
-            "• Called cao-mcp-server.handoff({...})",
+            "• Called museloop-mcp-server.handoff({...})",
             '    {"success": true, "output": "• Working (12s • esc to interrupt)"}',
             "• I've assigned the analyses and requested the report template.",
             "  Worked for 1m 36s • 4:10 PM",
@@ -1255,7 +1255,7 @@ class TestExitCheck:
         provider.shell_baseline = "zsh"
         return provider
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_busy_frames_read_the_pane_at_most_once_per_interval(self, mock_backend):
         """The lookup costs about 0.1 s of tmux calls on StatusMonitor's one
         consumer; reading it for every frame put the status of five Codex
@@ -1268,7 +1268,7 @@ class TestExitCheck:
 
         assert mock_backend.return_value.get_pane_current_command.call_count == 1
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_a_ready_verdict_always_reads_the_pane(self, mock_backend):
         provider = self._provider(mock_backend, "codex")
         ready = screen(*TASK, "• Mean 3.", "  Worked for 2s • 4:19 PM")
@@ -1278,8 +1278,8 @@ class TestExitCheck:
 
         assert mock_backend.return_value.get_pane_current_command.call_count == 3
 
-    @patch("cli_agent_orchestrator.providers.codex.time")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.time")
+    @patch("museloop.providers.codex.get_backend")
     def test_busy_frames_read_the_pane_again_after_the_interval(self, mock_backend, mock_time):
         provider = self._provider(mock_backend, "codex")
         busy = screen(*TASK, "• Working (5s • esc to interrupt)")
@@ -1290,7 +1290,7 @@ class TestExitCheck:
 
         assert mock_backend.return_value.get_pane_current_command.call_count == 2
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_a_shell_prompt_under_a_stale_codex_footer_is_error(self, mock_backend):
         """Codex killed without cleanup leaves its status bar on the screen,
         and a "❯" prompt can take the composer row."""
@@ -1299,7 +1299,7 @@ class TestExitCheck:
 
         assert provider.get_status_from_screen(frame) == TerminalStatus.ERROR
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_exit_to_the_shell_is_error(self, mock_backend):
         provider = self._provider(mock_backend, "zsh")
         frame = [*TASK, "To continue this session, run: codex resume 01a1", "me · ~/project %"]
@@ -1354,10 +1354,10 @@ class TestFooterReleaseDetection:
             pane_commands, "codex"
         )
         with (
-            patch("cli_agent_orchestrator.providers.codex.get_backend", return_value=backend),
-            patch("cli_agent_orchestrator.providers.codex.wait_for_shell", return_value=True),
-            patch("cli_agent_orchestrator.providers.codex.wait_until_status", return_value=True),
-            patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock),
+            patch("museloop.providers.codex.get_backend", return_value=backend),
+            patch("museloop.providers.codex.wait_for_shell", return_value=True),
+            patch("museloop.providers.codex.wait_until_status", return_value=True),
+            patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock),
             patch.object(provider, "_build_codex_command", return_value="codex"),
             patch.object(provider, "_handle_trust_prompt", new_callable=AsyncMock),
             patch.object(provider, "_current_startup_state", new_callable=AsyncMock),
@@ -1389,16 +1389,16 @@ class TestFooterReleaseDetection:
         assert provider._ends_turns_with_footer is False
 
 
-class TestCaoToolsAreNotDeferred:
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
-    def test_only_the_cao_server_skips_tool_search(self, mock_load_profile):
+class TestMuseloopToolsAreNotDeferred:
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
+    def test_only_the_museloop_server_skips_tool_search(self, mock_load_profile):
         profile = MagicMock()
         profile.model = None
         profile.system_prompt = ""
         profile.codexProfile = None
         profile.codexConfig = None
         profile.mcpServers = {
-            "cao-mcp-server": {"type": "stdio", "command": "cao-mcp-server", "args": []},
+            "museloop-mcp-server": {"type": "stdio", "command": "museloop-mcp-server", "args": []},
             "other": {"type": "stdio", "command": "other-server", "args": []},
         }
         mock_load_profile.return_value = profile
@@ -1407,7 +1407,7 @@ class TestCaoToolsAreNotDeferred:
             "test1234", "test-session", "window-0", "supervisor"
         )._build_codex_command()
 
-        assert 'mcp_servers.cao-mcp-server.omit_tools_from=["deferred"]' in command
+        assert 'mcp_servers.museloop-mcp-server.omit_tools_from=["deferred"]' in command
         assert "mcp_servers.other.omit_tools_from" not in command
 
     def test_poller_recheck_reads_the_screen(self):
@@ -1698,7 +1698,7 @@ def test_bordered_idle_composer_excluded_from_transcript():
         border,
         "› Ask Codex to do anything",
         border,
-        "  GPT-6.1 Terra low · ~/Repos/cao-test · User task",
+        "  GPT-6.1 Terra low · ~/Repos/museloop-test · User task",
         "  ← for agents · ? for shortcuts",
     ]
 
@@ -1717,7 +1717,7 @@ def test_bordered_user_message_preserved_in_transcript():
         border,
     ]
     frame = body + [
-        "  GPT-6.1 Terra low · ~/Repos/cao-test",
+        "  GPT-6.1 Terra low · ~/Repos/museloop-test",
         "  ← for agents · ? for shortcuts",
     ]
 
@@ -1741,7 +1741,7 @@ def test_captured_bordered_completed_status_and_extraction():
     expected = (
         "• I’ve read the task context and am waiting for the "
         "developer proposal. I’ll send the review to terminal "
-        "supervisor1 through CAO\n"
+        "supervisor1 through MUSELOOP\n"
         "  and\n"
         "  remain available for revisions.\n"
         "\n"

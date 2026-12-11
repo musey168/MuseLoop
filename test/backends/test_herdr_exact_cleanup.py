@@ -13,8 +13,8 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 
-from cli_agent_orchestrator.backends.base import TerminalCleanupOutcome
-from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
+from museloop.backends.base import TerminalCleanupOutcome
+from museloop.backends.herdr_backend import HerdrBackend
 
 
 @pytest.fixture

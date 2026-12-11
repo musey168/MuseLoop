@@ -2,7 +2,7 @@
 
 from unittest.mock import AsyncMock, patch
 
-from cli_agent_orchestrator.utils.delegation import REMOTE_FEATURE, DelegationCeilingError
+from museloop.utils.delegation import REMOTE_FEATURE, DelegationCeilingError
 
 _REFUSAL = DelegationCeilingError(
     "Delegation refused: terminal a1b2c3d4 (profile 'reviewer') may not launch 'developer' "
@@ -19,11 +19,11 @@ class TestCreateTerminalInSession:
         The service now refuses; the route must surface that as 403 with the
         message, never as the generic ValueError 'not found' arm."""
         with patch(
-            "cli_agent_orchestrator.api.main.terminal_service.create_terminal",
+            "museloop.api.main.terminal_service.create_terminal",
             new=AsyncMock(side_effect=_REFUSAL),
         ) as mock_create:
             response = client.post(
-                "/sessions/cao-sess/terminals",
+                "/sessions/museloop-sess/terminals",
                 params={
                     "agent_profile": "developer",
                     "caller_id": "a1b2c3d4",
@@ -41,7 +41,7 @@ class TestCreateTerminalInSession:
 class TestCreateSession:
     def test_refusal_is_403(self, client):
         with patch(
-            "cli_agent_orchestrator.api.main.session_service.create_session",
+            "museloop.api.main.session_service.create_session",
             new=AsyncMock(side_effect=_REFUSAL),
         ):
             response = client.post(
@@ -54,21 +54,21 @@ class TestCreateSession:
 
     def test_caller_ceiling_body_reaches_the_service(self, client):
         with patch(
-            "cli_agent_orchestrator.api.main.session_service.create_session",
+            "museloop.api.main.session_service.create_session",
             new=AsyncMock(side_effect=_REFUSAL),
         ) as mock_create:
             client.post(
                 "/sessions",
                 params={"agent_profile": "developer"},
-                json={"caller_ceiling": ["fs_read", "@cao-mcp-server"]},
+                json={"caller_ceiling": ["fs_read", "@museloop-mcp-server"]},
             )
-        assert mock_create.call_args.kwargs["caller_ceiling"] == ["fs_read", "@cao-mcp-server"]
+        assert mock_create.call_args.kwargs["caller_ceiling"] == ["fs_read", "@museloop-mcp-server"]
 
 
 class TestRunStep:
     def test_refusal_is_403(self, client):
         with patch(
-            "cli_agent_orchestrator.api.main.run_agent_step",
+            "museloop.api.main.run_agent_step",
             new=AsyncMock(side_effect=_REFUSAL),
         ) as mock_step:
             response = client.post(
@@ -97,11 +97,11 @@ class TestWorkflowCaller:
         spec = object()
         with (
             patch(
-                "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+                "museloop.services.workflow_spec_service.get_workflow",
                 return_value=spec,
             ),
             patch(
-                "cli_agent_orchestrator.services.workflow_service.start_run",
+                "museloop.services.workflow_service.start_run",
                 new=AsyncMock(side_effect=ValueError("stop here")),
             ) as mock_start,
         ):
@@ -116,11 +116,11 @@ class TestWorkflowCaller:
         spec = object()
         with (
             patch(
-                "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+                "museloop.services.workflow_spec_service.get_workflow",
                 return_value=spec,
             ),
             patch(
-                "cli_agent_orchestrator.services.workflow_service.start_run",
+                "museloop.services.workflow_service.start_run",
                 new=AsyncMock(side_effect=ValueError("stop here")),
             ) as mock_start,
         ):
@@ -139,11 +139,11 @@ class TestWorkflowCaller:
 
         with (
             patch(
-                "cli_agent_orchestrator.services.workflow_journal.get_run",
+                "museloop.services.workflow_journal.get_run",
                 return_value=SimpleNamespace(tier="yaml"),
             ),
             patch(
-                "cli_agent_orchestrator.services.workflow_service.resume_from_last_completed",
+                "museloop.services.workflow_service.resume_from_last_completed",
                 new=AsyncMock(side_effect=KeyError("unknown run_id 'r1'")),
             ) as mock_resume,
         ):
@@ -157,11 +157,11 @@ class TestReviewBIdentityAndSidecar:
         """Review B F3(a): omission used to take the operator branch (201,
         unbounded). An in-session create must name its delegating terminal."""
         with patch(
-            "cli_agent_orchestrator.api.main.terminal_service.create_terminal",
+            "museloop.api.main.terminal_service.create_terminal",
             new=AsyncMock(),
         ) as mock_create:
             response = client.post(
-                "/sessions/cao-sess/terminals",
+                "/sessions/museloop-sess/terminals",
                 params={"agent_profile": "developer", "provider": "claude_code"},
             )
         assert response.status_code == 403
@@ -171,7 +171,7 @@ class TestReviewBIdentityAndSidecar:
     def test_memory_sidecar_is_bounded_by_the_primary_row(self, client, hermetic_kiro_agent_store):
         """Review B F2: the sidecar create carries delegating_terminal_id=primary.id
         so its ceiling is capped by the primary's recorded ceiling."""
-        from cli_agent_orchestrator.models.terminal import Terminal, TerminalStatus
+        from museloop.models.terminal import Terminal, TerminalStatus
 
         # The sidecar launches on the default provider, kiro_cli (#1074).
         (hermetic_kiro_agent_store / "memory_manager.json").write_text("{}")
@@ -180,19 +180,19 @@ class TestReviewBIdentityAndSidecar:
             id="0000a1b2",
             name="w",
             provider="claude_code",
-            session_name="cao-sess",
+            session_name="museloop-sess",
             agent_profile="reviewer",
             status=TerminalStatus.IDLE,
             last_active="2026-01-01T00:00:00Z",
         )
         with (
             patch(
-                "cli_agent_orchestrator.api.main.session_service.create_session",
+                "museloop.api.main.session_service.create_session",
                 new=AsyncMock(return_value=primary),
             ),
-            patch("cli_agent_orchestrator.api.main.resolve_provider", return_value="claude_code"),
+            patch("museloop.api.main.resolve_provider", return_value="claude_code"),
             patch(
-                "cli_agent_orchestrator.services.terminal_service.create_terminal",
+                "museloop.services.terminal_service.create_terminal",
                 new=AsyncMock(),
             ) as sidecar_create,
         ):
@@ -211,13 +211,13 @@ class TestReviewBIdentityAndSidecar:
 # ---------------------------------------------------------------------------
 import pytest  # noqa: E402
 
-from cli_agent_orchestrator.clients.database import get_terminal_metadata  # noqa: E402
-from cli_agent_orchestrator.constants import ROLE_TOOL_DEFAULTS  # noqa: E402
-from cli_agent_orchestrator.models.agent_profile import AgentProfile  # noqa: E402
-from cli_agent_orchestrator.models.terminal import Terminal, TerminalStatus  # noqa: E402
+from museloop.clients.database import get_terminal_metadata  # noqa: E402
+from museloop.constants import ROLE_TOOL_DEFAULTS  # noqa: E402
+from museloop.models.agent_profile import AgentProfile  # noqa: E402
+from museloop.models.terminal import Terminal, TerminalStatus  # noqa: E402
 
-_TS = "cli_agent_orchestrator.services.terminal_service"
-_OPERATOR_ROUTE = "/sessions/cao-sess/terminals:operator"
+_TS = "museloop.services.terminal_service"
+_OPERATOR_ROUTE = "/sessions/museloop-sess/terminals:operator"
 _PROFILES = {
     "developer": AgentProfile(name="developer", description="d", role="developer"),
     "sup": AgentProfile(name="sup", description="s", role="supervisor"),
@@ -247,7 +247,7 @@ def real_create(monkeypatch, isolated_memory_db):
     backend.session_exists.return_value = True
     backend.create_window.return_value = "win"
     backend.supports_event_inbox.return_value = True
-    monkeypatch.setattr("cli_agent_orchestrator.backends.registry._backend", backend)
+    monkeypatch.setattr("museloop.backends.registry._backend", backend)
 
 
 class TestOperatorFormOfInSessionCreate:
@@ -276,7 +276,7 @@ class TestOperatorFormOfInSessionCreate:
         assert get_terminal_metadata(response.json()["id"])["delegate_tools"] == ["*"]
 
     def test_operator_form_never_forwards_a_caller(self, client):
-        created = Terminal(id="c0ffee01", name="w", provider="claude_code", session_name="cao-sess")
+        created = Terminal(id="c0ffee01", name="w", provider="claude_code", session_name="museloop-sess")
         with patch(f"{_TS}.create_terminal", new=AsyncMock(return_value=created)) as mock_create:
             client.post(
                 _OPERATOR_ROUTE,
@@ -286,7 +286,7 @@ class TestOperatorFormOfInSessionCreate:
         kwargs = mock_create.call_args.kwargs
         assert not {"caller_id", "delegating_terminal_id", "caller_ceiling"} & set(kwargs)
         assert kwargs["new_session"] is False
-        assert kwargs["session_name"] == "cao-sess"
+        assert kwargs["session_name"] == "museloop-sess"
         assert kwargs["description"] == "added from the UI"
 
     @pytest.mark.parametrize(
@@ -298,8 +298,8 @@ class TestOperatorFormOfInSessionCreate:
             ({}, {"caller_id": "a1b2c3d4"}, "caller_id"),
             (
                 {},
-                {"env_vars": {"CAO_CALLBACK_TERMINAL_ID": "a1b2c3d4"}},
-                "env_vars.CAO_CALLBACK_TERMINAL_ID",
+                {"env_vars": {"MUSELOOP_CALLBACK_TERMINAL_ID": "a1b2c3d4"}},
+                "env_vars.MUSELOOP_CALLBACK_TERMINAL_ID",
             ),
         ],
     )
@@ -322,7 +322,7 @@ class TestOperatorFormOfInSessionCreate:
         """The operator form does not loosen the agents' route: omission stays 403."""
         with patch(f"{_TS}.create_terminal", new=AsyncMock()) as mock_create:
             response = client.post(
-                "/sessions/cao-sess/terminals",
+                "/sessions/museloop-sess/terminals",
                 params={"agent_profile": "developer", "provider": "claude_code"},
             )
         assert response.status_code == 403
@@ -333,7 +333,7 @@ class TestOperatorFormOfInSessionCreate:
         test_scope_coverage.py and test/security/test_authz_matrix.py (which
         enumerate app.routes); this only pins that the route exists under the
         documented sub-path and method, so a rename shows up here by name."""
-        from cli_agent_orchestrator.api.main import app
+        from museloop.api.main import app
 
         paths = {(m, r.path) for r in app.routes for m in getattr(r, "methods", ())}
         assert ("POST", "/sessions/{session_name}/terminals:operator") in paths
@@ -345,7 +345,7 @@ def _primary(profile, tools):
         id="0000a1b2",
         name="w",
         provider="claude_code",
-        session_name="cao-sess",
+        session_name="museloop-sess",
         agent_profile=profile,
         allowed_tools=tools,
         delegate_tools=tools,
@@ -370,7 +370,7 @@ class TestMemorySidecarVisibility:
             (
                 "tool_restrictions_custom_restricted",
                 ["fs_read", "fs_list", "execute_bash"],
-                "@cao-mcp-server",
+                "@museloop-mcp-server",
             ),
         ],
     )
@@ -379,10 +379,10 @@ class TestMemorySidecarVisibility:
     ):
         with (
             patch(
-                "cli_agent_orchestrator.api.main.session_service.create_session",
+                "museloop.api.main.session_service.create_session",
                 new=AsyncMock(return_value=_primary(profile, tools)),
             ),
-            patch("cli_agent_orchestrator.api.main.resolve_provider", return_value="claude_code"),
+            patch("museloop.api.main.resolve_provider", return_value="claude_code"),
             patch(f"{_TS}.create_terminal", new=AsyncMock()) as sidecar_create,
         ):
             response = client.post(
@@ -393,17 +393,17 @@ class TestMemorySidecarVisibility:
         assert outcome["state"] == "refused"
         assert missing in outcome["detail"]
         assert "memory_manager" in outcome["detail"]
-        assert "cao launch --memory" in outcome["detail"]
+        assert "museloop launch --memory" in outcome["detail"]
         sidecar_create.assert_not_called()
 
     def test_covering_primary_schedules_the_sidecar(self, client, kiro_store):
         (kiro_store / "memory_manager.json").write_text("{}")
         with (
             patch(
-                "cli_agent_orchestrator.api.main.session_service.create_session",
+                "museloop.api.main.session_service.create_session",
                 new=AsyncMock(return_value=_primary("reviewer", ROLE_TOOL_DEFAULTS["reviewer"])),
             ),
-            patch("cli_agent_orchestrator.api.main.resolve_provider", return_value="claude_code"),
+            patch("museloop.api.main.resolve_provider", return_value="claude_code"),
             patch(f"{_TS}.create_terminal", new=AsyncMock()) as sidecar_create,
         ):
             response = client.post(
@@ -420,10 +420,10 @@ class TestMemorySidecarVisibility:
         the response says so, with the remedy, instead of ``scheduled``."""
         with (
             patch(
-                "cli_agent_orchestrator.api.main.session_service.create_session",
+                "museloop.api.main.session_service.create_session",
                 new=AsyncMock(return_value=_primary("reviewer", ROLE_TOOL_DEFAULTS["reviewer"])),
             ),
-            patch("cli_agent_orchestrator.api.main.resolve_provider", return_value="kiro_cli"),
+            patch("museloop.api.main.resolve_provider", return_value="kiro_cli"),
             patch(f"{_TS}.create_terminal", new=AsyncMock()) as sidecar_create,
         ):
             response = client.post(
@@ -433,17 +433,17 @@ class TestMemorySidecarVisibility:
         assert response.status_code == 201, response.text
         outcome = response.json()["memory_manager"]
         assert outcome["state"] == "refused"
-        assert "cao install memory_manager --provider kiro_cli" in outcome["detail"]
-        assert "cao launch --memory" in outcome["detail"]
+        assert "museloop install memory_manager --provider kiro_cli" in outcome["detail"]
+        assert "museloop launch --memory" in outcome["detail"]
         sidecar_create.assert_not_called()
 
     def test_a_sidecar_on_another_provider_is_not_asked_the_kiro_check(self, client, kiro_store):
         with (
             patch(
-                "cli_agent_orchestrator.api.main.session_service.create_session",
+                "museloop.api.main.session_service.create_session",
                 new=AsyncMock(return_value=_primary("reviewer", ROLE_TOOL_DEFAULTS["reviewer"])),
             ),
-            patch("cli_agent_orchestrator.api.main.resolve_provider", return_value="claude_code"),
+            patch("museloop.api.main.resolve_provider", return_value="claude_code"),
             patch(f"{_TS}.create_terminal", new=AsyncMock()),
         ):
             response = client.post(
@@ -459,7 +459,7 @@ class TestMemorySidecarVisibility:
 
     def test_no_sidecar_requested_reports_nothing(self, client):
         with patch(
-            "cli_agent_orchestrator.api.main.session_service.create_session",
+            "museloop.api.main.session_service.create_session",
             new=AsyncMock(return_value=_primary("reviewer", ROLE_TOOL_DEFAULTS["reviewer"])),
         ):
             response = client.post("/sessions", params={"agent_profile": "reviewer"})
@@ -472,16 +472,16 @@ class TestYamlSubmitJournalsTheCaller:
 
     @pytest.fixture
     def yaml_submit(self, client, monkeypatch, tmp_path):
-        from cli_agent_orchestrator.clients.database import (
+        from museloop.clients.database import (
             _migrate_workflow_run,
             _migrate_workflow_run_step,
         )
-        from cli_agent_orchestrator.models.workflow import RunState, WorkflowSpec, WorkflowStep
-        from cli_agent_orchestrator.models.workflow_runtime import WorkflowRunResult
-        from cli_agent_orchestrator.services import workflow_journal, workflow_service
+        from museloop.models.workflow import RunState, WorkflowSpec, WorkflowStep
+        from museloop.models.workflow_runtime import WorkflowRunResult
+        from museloop.services import workflow_journal, workflow_service
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.constants.DATABASE_FILE", tmp_path / "wf.db", raising=True
+            "museloop.constants.DATABASE_FILE", tmp_path / "wf.db", raising=True
         )
         _migrate_workflow_run()
         _migrate_workflow_run_step()
@@ -495,7 +495,7 @@ class TestYamlSubmitJournalsTheCaller:
             ],
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+            "museloop.services.workflow_spec_service.get_workflow",
             lambda name_or_path, scan_dir=None: spec,
         )
 

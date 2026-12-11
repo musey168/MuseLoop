@@ -25,10 +25,10 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import Terminal
+from museloop.models.terminal import Terminal
 
 API_TS = Path(__file__).resolve().parents[2] / "web" / "src" / "api.ts"
-_TS = "cli_agent_orchestrator.services.terminal_service"
+_TS = "museloop.services.terminal_service"
 
 
 def _template_literal(src: str, start: int) -> Tuple[str, int]:
@@ -130,7 +130,7 @@ def _evaluate(expr: str, values: Dict[str, object]) -> str:
 
 
 def _created() -> Terminal:
-    return Terminal(id="c0ffee01", name="w", provider="claude_code", session_name="cao-sess")
+    return Terminal(id="c0ffee01", name="w", provider="claude_code", session_name="museloop-sess")
 
 
 class TestAddAgentButton:
@@ -148,7 +148,7 @@ class TestAddAgentButton:
         url = render(
             template,
             {
-                "sessionName": "cao-sess",
+                "sessionName": "museloop-sess",
                 "provider": "claude_code",
                 "agentProfile": "developer",
                 **({"workingDirectory": working_directory} if working_directory else {}),
@@ -158,7 +158,7 @@ class TestAddAgentButton:
             response = client.request(method, url)
         assert response.status_code == 201, (url, response.text)
         kwargs = create.call_args.kwargs
-        assert kwargs["session_name"] == "cao-sess"
+        assert kwargs["session_name"] == "museloop-sess"
         assert kwargs["agent_profile"] == "developer"
         assert kwargs["provider"] == "claude_code"
         assert kwargs["working_directory"] == working_directory
@@ -187,7 +187,7 @@ class TestNewSessionForm:
         )
         assert method == "POST"
         with patch(
-            "cli_agent_orchestrator.api.main.session_service.create_session",
+            "museloop.api.main.session_service.create_session",
             new=AsyncMock(return_value=_created()),
         ) as create:
             response = client.request(method, url)
@@ -231,7 +231,7 @@ class TestPhoneAnswerBarKeys:
 
     @pytest.fixture(autouse=True)
     def isolate_answered_generation(self):
-        from cli_agent_orchestrator.api.main import _answered_generations
+        from museloop.api.main import _answered_generations
 
         terminal_id = "c0ffee" + "01"
         _answered_generations.pop(terminal_id, None)
@@ -254,7 +254,7 @@ class TestPhoneAnswerBarKeys:
         method, template = client_request("getPromptOptions")
         assert (method, template) == ("GET", "/terminals/${encodeURIComponent(id)}/answer-options")
         assert "api.getPromptOptions(terminalId)" in MESSAGE_BAR_TSX.read_text(encoding="utf-8")
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+        with patch("museloop.api.main.terminal_service") as service:
             service.get_terminal.return_value = {
                 "status": "waiting_user_answer",
                 "provider": "unknown",
@@ -276,7 +276,7 @@ class TestPhoneAnswerBarKeys:
     def test_the_shipped_request_is_accepted_by_the_real_route(self, client, key):
         method, template = client_request("answerPrompt")
         url = render(template, {"id": "c0ffee01"})
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+        with patch("museloop.api.main.terminal_service") as service:
             service.get_terminal.return_value = {
                 "status": "waiting_user_answer",
                 "provider": "hermes",
@@ -299,14 +299,14 @@ class TestPhoneAnswerBarKeys:
         service.send_special_key.assert_called_once_with("c0ffee01", key)
 
     def test_answered_generation_does_not_leak_between_cases(self):
-        from cli_agent_orchestrator.api.main import _answered_generations
+        from museloop.api.main import _answered_generations
 
         assert "c0ffee" + "01" not in _answered_generations
 
     def test_missing_binding_is_a_stale_prompt_conflict(self, client):
         method, template = client_request("answerPrompt")
         url = render(template, {"id": "c0ffee" + "01"})
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+        with patch("museloop.api.main.terminal_service") as service:
             service.get_terminal.return_value = {
                 "status": "waiting_user_answer",
                 "provider": "hermes",
@@ -322,7 +322,7 @@ class TestPhoneAnswerBarKeys:
         # tmux key names only and refuses anything else before touching tmux.
         method, template = client_request("answerPrompt")
         url = render(template, {"id": "c0ffee01"})
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+        with patch("museloop.api.main.terminal_service") as service:
             response = client.request(method, url, json={"key": "Esc", "status_generation": 7})
         assert response.status_code == 400, response.text
         service.send_special_key.assert_not_called()

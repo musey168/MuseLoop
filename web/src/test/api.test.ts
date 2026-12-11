@@ -49,10 +49,10 @@ describe('API wrapper', () => {
   it('revalidates a session response that started before a successful description PATCH', async () => {
     let finish!: (response: unknown) => void
     mockFetch.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
-    const reading = api.getSession('cao-demo')
+    const reading = api.getSession('museloop-demo')
     mockResponse({ id: 'abcd1234', description: 'New' })
     await api.updateTerminalDescription('abcd1234', 'New')
-    const fresh = { session: { name: 'cao-demo' }, terminals: [{ id: 'abcd1234', description: 'New' }] }
+    const fresh = { session: { name: 'museloop-demo' }, terminals: [{ id: 'abcd1234', description: 'New' }] }
     mockResponse(fresh)
     finish({ ok: true, text: async () => JSON.stringify({ terminals: [{ id: 'abcd1234', description: 'Old' }] }) })
     expect(await reading).toEqual(fresh)
@@ -78,8 +78,8 @@ describe('API wrapper', () => {
         return JSON.stringify({ id: 'abcd1234', description: 'New' })
       },
     }))
-    await expect(api.getSession('cao-demo')).rejects.toThrow('Session descriptions kept changing')
-    expect(mockFetch.mock.calls.filter(([url]) => url === '/sessions/cao-demo')).toHaveLength(3)
+    await expect(api.getSession('museloop-demo')).rejects.toThrow('Session descriptions kept changing')
+    expect(mockFetch.mock.calls.filter(([url]) => url === '/sessions/museloop-demo')).toHaveLength(3)
   })
 
   it('listProviders fetches /agents/providers', async () => {

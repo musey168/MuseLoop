@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # mock_cli — deterministic stand-in for a coding-CLI agent.
 #
-# Implements the minimum REPL surface CAO's terminal-state detection
+# Implements the minimum REPL surface MUSELOOP's terminal-state detection
 # needs (IDLE / PROCESSING / COMPLETED / ERROR) without any model API,
 # auth, or network call. Used by MockCliProvider for credential-free
 # orchestration tests in fork CI.
@@ -32,12 +32,12 @@ while [[ $# -gt 0 ]]; do
         --version)  echo "mock_cli 0.1.0"; exit 0 ;;
         --help)
             cat <<'EOF'
-mock_cli — deterministic CLI agent stub for CAO tests.
+mock_cli — deterministic CLI agent stub for MUSELOOP tests.
 
 Usage: mock_cli [--delay-ms N] [--version] [--help]
 
 This binary is intentionally minimal. See docs/mock-cli-provider.md
-in the cli-agent-orchestrator repo for the full protocol.
+in the museloop repo for the full protocol.
 EOF
             exit 0 ;;
         *) shift ;;   # ignore unknown flags so future providers can pass extras
@@ -51,7 +51,7 @@ echo "MockCli ready."
 printf '%s' "$PROMPT"
 
 while IFS= read -r line; do
-    # Strip bracketed paste markers so magic strings survive the CAO send_input path
+    # Strip bracketed paste markers so magic strings survive the MUSELOOP send_input path
     # (which wraps all input in \x1b[200~...\x1b[201~).
     clean_line="${line#$'\x1b[200~'}"
     clean_line="${clean_line%$'\x1b[201~'}"
@@ -73,7 +73,7 @@ while IFS= read -r line; do
             text="${text# }"
             printf 'APPROVAL_REQUIRED: %s\n' "$text"
             answer=""
-            # CAO's bracketed paste can deliver an empty line first; skip blanks.
+            # MUSELOOP's bracketed paste can deliver an empty line first; skip blanks.
             while IFS= read -r answer_line; do
                 answer_line="${answer_line#$'\x1b[200~'}"
                 answer_line="${answer_line%$'\x1b[201~'}"

@@ -18,8 +18,8 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.services import profile_store
-from cli_agent_orchestrator.services.profile_store import (
+from museloop.services import profile_store
+from museloop.services.profile_store import (
     InvalidProfileNameError,
     ProfileExistsError,
     ProfileNotFoundError,
@@ -139,7 +139,7 @@ def test_write_profile_can_replace_a_corrupt_store_file(store: Path) -> None:
 
 def test_write_profile_leaves_no_temp_debris(store: Path) -> None:
     """The helper writes via mkstemp + os.replace; a leaked temp file would
-    show up in `cao profile list` as a bogus entry."""
+    show up in `museloop profile list` as a bogus entry."""
     write_profile("gamma", "content")
     assert [p.name for p in store.iterdir()] == ["gamma.md"]
 
@@ -275,7 +275,7 @@ def test_replace_profile_refuses_to_create_a_missing_profile(store: Path) -> Non
 def test_replace_profile_will_not_shadow_a_built_in(store: Path) -> None:
     """A built-in's name is not in the local store, so PUT must reject it.
 
-    ``code_supervisor`` ships in ``cli_agent_orchestrator/agent_store``. An upsert
+    ``code_supervisor`` ships in ``museloop/agent_store``. An upsert
     would create a *local* file of the same name that wins on load, silently
     shadowing the built-in. That is precisely the condition ``duplicated_in``
     exists to report, so it must not be manufacturable through the write path.
@@ -367,7 +367,7 @@ def test_delete_profile_cannot_unlink_while_a_replace_holds_the_lock(
     window deterministic rather than hoping the scheduler lands in it: the
     deleter must still be blocked on the lock while the replace holds it.
     """
-    from cli_agent_orchestrator.utils import atomic_file
+    from museloop.utils import atomic_file
 
     profile_store.write_profile("agent", "original\n")
     target = store / "agent.md"

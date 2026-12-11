@@ -1,4 +1,4 @@
-"""#1199: `cao decisions match show`, `check` and `explain`, read-only views of decisions.match."""
+"""#1199: `museloop decisions match show`, `check` and `explain`, read-only views of decisions.match."""
 
 import asyncio
 import json
@@ -10,9 +10,9 @@ from click.testing import CliRunner
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.cli.commands.decisions import decisions
-from cli_agent_orchestrator.decisions.types import FEATURE_POINTS, DecisionAnswer
-from cli_agent_orchestrator.services import settings_service
+from museloop.cli.commands.decisions import decisions
+from museloop.decisions.types import FEATURE_POINTS, DecisionAnswer
+from museloop.services import settings_service
 
 TIERS = {
     "claude_code": {
@@ -45,7 +45,7 @@ EPHEMERAL = {"min_tier": "small", "default_tier": "medium", "max_tier": "large"}
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    from cli_agent_orchestrator import constants
+    from museloop import constants
 
     monkeypatch.setattr(constants, "DB_DIR", tmp_path / "db")
     (tmp_path / "db").mkdir()
@@ -72,8 +72,8 @@ def test_show_prints_the_catalog_and_says_when_there_is_no_key_yet(home):
 
 
 def test_show_json_carries_the_records_hash_once_the_key_exists(home):
-    from cli_agent_orchestrator.decisions.catalog import load_catalog
-    from cli_agent_orchestrator.decisions.hashing import KeyCache
+    from museloop.decisions.catalog import load_catalog
+    from museloop.decisions.hashing import KeyCache
 
     expected = KeyCache(home / "db" / "decision-hash.key").digest(
         load_catalog({"decisions": {"match": CATALOG}}).canonical()
@@ -144,7 +144,7 @@ def test_check_fails_an_invalid_catalog(home):
 
 
 def test_show_and_check_print_each_catalog_problem_once(home, caplog, monkeypatch):
-    from cli_agent_orchestrator.decisions import catalog as cat
+    from museloop.decisions import catalog as cat
 
     bad = json.loads(json.dumps(CATALOG))
     bad["models"]["codex"]["gpt-5.5"]["cost"] = "cheap"
@@ -184,7 +184,7 @@ def test_show_and_check_print_each_catalog_problem_once(home, caplog, monkeypatc
     assert result.exit_code == 0 and len(logged) == 2
     assert all(dropped not in line for line in result.stdout.splitlines())
     # A quiet load doesn't count as reported: the next load still warns.
-    from cli_agent_orchestrator.decisions import settings as decision_settings
+    from museloop.decisions import settings as decision_settings
 
     monkeypatch.setattr(cat, "_last_problems", frozenset())
     run("check")
@@ -209,8 +209,8 @@ def test_the_quick_start_settings_cover_long_context_at_large(home):
     assert result.output.splitlines()[-1] == (
         "rule: covered (long_context) · tie-break: only · pick: claude_code/large"
     )
-    assert f"`cao decisions match {' '.join(args)} --tier-auto`" in section
-    from cli_agent_orchestrator.services import ephemeral_service
+    assert f"`museloop decisions match {' '.join(args)} --tier-auto`" in section
+    from museloop.services import ephemeral_service
 
     ephemeral_service.validate_block(settings_service.get_ephemeral_settings())
 
@@ -317,17 +317,17 @@ class Decider:
 def test_AC16_explain_prints_the_records_pick_rule_tiebreak_and_hash(home, monkeypatch, options):
     from dataclasses import replace
 
-    from cli_agent_orchestrator.clients.database import DecisionRecordModel
-    from cli_agent_orchestrator.decisions.engine import DecisionEngine, DelegationRequest
-    from cli_agent_orchestrator.decisions.match import MATCH_DECIDER
-    from cli_agent_orchestrator.decisions.policy import PolicyBounds
-    from cli_agent_orchestrator.decisions.registry import DeciderRegistry
-    from cli_agent_orchestrator.decisions.settings import PointSettings, load_settings
-    from cli_agent_orchestrator.decisions.shadow import ShadowRunner
-    from cli_agent_orchestrator.decisions.store import DecisionStore
-    from cli_agent_orchestrator.decisions.targets import TargetKind
-    from cli_agent_orchestrator.decisions.types import PointState, ProviderOptions
-    from cli_agent_orchestrator.utils import ephemeral_capabilities as caps
+    from museloop.clients.database import DecisionRecordModel
+    from museloop.decisions.engine import DecisionEngine, DelegationRequest
+    from museloop.decisions.match import MATCH_DECIDER
+    from museloop.decisions.policy import PolicyBounds
+    from museloop.decisions.registry import DeciderRegistry
+    from museloop.decisions.settings import PointSettings, load_settings
+    from museloop.decisions.shadow import ShadowRunner
+    from museloop.decisions.store import DecisionStore
+    from museloop.decisions.targets import TargetKind
+    from museloop.decisions.types import PointState, ProviderOptions
+    from museloop.utils import ephemeral_capabilities as caps
 
     # As #1174's tests do: the contained Codex launch's class, so the two can share a set.
     monkeypatch.setitem(

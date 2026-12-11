@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from cli_agent_orchestrator.services.ephemeral_service import BAND_NAMES
-from cli_agent_orchestrator.utils.ephemeral_names import routes_to_ephemeral_store
+from museloop.services.ephemeral_service import BAND_NAMES
+from museloop.utils.ephemeral_names import routes_to_ephemeral_store
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -24,7 +24,7 @@ def test_band_names_match_included_table():
 
 def test_built_in_profiles_do_not_clash_with_ephemeral_names():
     band_names = {name.casefold() for name in BAND_NAMES}
-    profiles = ROOT / "src/cli_agent_orchestrator/agent_store"
+    profiles = ROOT / "src/museloop/agent_store"
     names = [profile.stem for profile in profiles.glob("*.md")]
     assert names
     assert "developer" in names

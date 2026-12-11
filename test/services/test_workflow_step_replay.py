@@ -37,24 +37,24 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     _migrate_workflow_run,
     _migrate_workflow_run_step,
 )
-from cli_agent_orchestrator.models.terminal import AgentStepResult, TerminalStatus
-from cli_agent_orchestrator.models.workflow import (
+from museloop.models.terminal import AgentStepResult, TerminalStatus
+from museloop.models.workflow import (
     InputDecl,
     RunState,
     StepState,
     WorkflowSpec,
     WorkflowStep,
 )
-from cli_agent_orchestrator.models.workflow_runtime import StepOutputRecord
-from cli_agent_orchestrator.providers.base import OutputExtractionError
-from cli_agent_orchestrator.services import workflow_journal
-from cli_agent_orchestrator.services import workflow_service as ws
-from cli_agent_orchestrator.services.agent_step import StepExecutionError
-from cli_agent_orchestrator.services.step_output_store import record_step_output
+from museloop.models.workflow_runtime import StepOutputRecord
+from museloop.providers.base import OutputExtractionError
+from museloop.services import workflow_journal
+from museloop.services import workflow_service as ws
+from museloop.services.agent_step import StepExecutionError
+from museloop.services.step_output_store import record_step_output
 
 _SCHEMA = {"type": "object", "properties": {"answer": {"type": "string"}}, "required": ["answer"]}
 _RUN_ID = "runReplay"
@@ -64,15 +64,15 @@ _DERIVED_KEY_RE = re.compile(rf"^{_RUN_ID}-replay-[0-9a-f]{{16}}$")
 
 
 def _derived_key(step_mock: AsyncMock) -> str:
-    """The ``CAO_WORKFLOW_RUN_ID`` the service handed the (mocked) step."""
-    return step_mock.await_args.kwargs["env_vars"]["CAO_WORKFLOW_RUN_ID"]
+    """The ``MUSELOOP_WORKFLOW_RUN_ID`` the service handed the (mocked) step."""
+    return step_mock.await_args.kwargs["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"]
 
 
 @pytest.fixture(autouse=True)
 def _patched_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Point the journal at a temp DB, create the tables, clean the registry/store."""
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     ws.run_registry.clear()
@@ -164,14 +164,14 @@ def _emitting_step(output: Dict[str, Any], *, step_id: str = "s2"):
     """An AsyncMock side effect standing in for a worker that calls ``workflow_return``.
 
     The real worker POSTs its structured return, which lands in ``step_output_store``
-    under the ``CAO_WORKFLOW_RUN_ID`` it was HANDED — so the fake reads that key out
+    under the ``MUSELOOP_WORKFLOW_RUN_ID`` it was HANDED — so the fake reads that key out
     of its own kwargs rather than being told it. That is not just convenience now that
     the key carries a nonce: a fake writing a key the service did not choose would
     pass even if the service read back a different slot than it handed out.
     """
 
     async def _side_effect(*_args, **kwargs):
-        run_key = kwargs["env_vars"]["CAO_WORKFLOW_RUN_ID"]
+        run_key = kwargs["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"]
         ws.step_output_store.put(
             run_key,
             step_id,
@@ -222,9 +222,9 @@ async def test_replay_resolves_prompt_from_journaled_predecessor(monkeypatch):
     assert kwargs["prompt"] == "write about 42 for cats"
     assert kwargs["agent"] == "reviewer"
     # The step is handed the DERIVED run key, never the source run's id.
-    assert set(kwargs["env_vars"]) == {"CAO_WORKFLOW_RUN_ID", "CAO_WORKFLOW_STEP_ID"}
-    assert kwargs["env_vars"]["CAO_WORKFLOW_STEP_ID"] == "s2"
-    derived = kwargs["env_vars"]["CAO_WORKFLOW_RUN_ID"]
+    assert set(kwargs["env_vars"]) == {"MUSELOOP_WORKFLOW_RUN_ID", "MUSELOOP_WORKFLOW_STEP_ID"}
+    assert kwargs["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"] == "s2"
+    derived = kwargs["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"]
     assert derived != _RUN_ID
     assert _DERIVED_KEY_RE.match(derived), derived
     # The internal key is NOT leaked to the caller: it names nothing they can act on.
@@ -322,7 +322,7 @@ async def test_concurrent_replays_of_one_step_do_not_cross_read(monkeypatch):
 
     async def _side_effect(*_args, **kwargs):
         nonlocal started
-        run_key = kwargs["env_vars"]["CAO_WORKFLOW_RUN_ID"]
+        run_key = kwargs["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"]
         # The override IS the prompt here, so it doubles as the caller's identity.
         mine = kwargs["prompt"]
         started += 1
@@ -606,7 +606,7 @@ async def test_step_failure_is_reported_not_raised(monkeypatch):
 #
 # ``run_agent_step`` does NOT delete the terminal when it raises
 # ``StepExecutionError`` — it hands the live terminal to its caller. The drive loop
-# wants that (the run's registry entry, journal row and ``cao workflow cancel`` all
+# wants that (the run's registry entry, journal row and ``museloop workflow cancel`` all
 # still reach the worker); a replay has none of those, so for a replay it means the
 # request ends and the worker does not.
 # ---------------------------------------------------------------------------

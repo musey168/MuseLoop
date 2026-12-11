@@ -7,10 +7,10 @@ mappings, and replay determinism.
 
 from __future__ import annotations
 
-from cli_agent_orchestrator.services.agui.lifecycle_tracker import (
+from museloop.services.agui.lifecycle_tracker import (
     ToolCallLifecycleTracker,
 )
-from cli_agent_orchestrator.services.agui_stream import (
+from museloop.services.agui_stream import (
     AGUI_STEP_FINISHED,
     AGUI_TEXT_MESSAGE_CONTENT,
     AGUI_TOOL_CALL_END,

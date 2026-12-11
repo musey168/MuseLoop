@@ -11,13 +11,13 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel
-from cli_agent_orchestrator.graph.cache import DEFAULT_TTL_S, GraphViewCache, make_meta
-from cli_agent_orchestrator.graph.models import GraphView, Node
-from cli_agent_orchestrator.graph.providers import memory as memory_provider
-from cli_agent_orchestrator.graph.providers.memory import MemoryGraphProvider
-from cli_agent_orchestrator.services import settings_service, wiki_lint
-from cli_agent_orchestrator.services.memory_service import MemoryService
+from museloop.clients.database import Base, MemoryMetadataModel
+from museloop.graph.cache import DEFAULT_TTL_S, GraphViewCache, make_meta
+from museloop.graph.models import GraphView, Node
+from museloop.graph.providers import memory as memory_provider
+from museloop.graph.providers.memory import MemoryGraphProvider
+from museloop.services import settings_service, wiki_lint
+from museloop.services.memory_service import MemoryService
 
 BODY = "A reasonably long article body so contradiction pairing engages." + " filler" * 10
 
@@ -483,8 +483,8 @@ def _insert_row(db_engine, key: str, file_path: str):
 
 
 def _patch_lint_env(monkeypatch, db_engine, svc) -> None:
-    from cli_agent_orchestrator.clients import database as db_mod
-    from cli_agent_orchestrator.services import memory_service as ms_mod
+    from museloop.clients import database as db_mod
+    from museloop.services import memory_service as ms_mod
 
     monkeypatch.setattr(db_mod, "SessionLocal", sessionmaker(bind=db_engine))
     monkeypatch.setattr(ms_mod, "MEMORY_BASE_DIR", svc.base_dir)

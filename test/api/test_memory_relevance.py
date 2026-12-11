@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock
 
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api import main
+from museloop.api import main
 
 
 def test_internal_recall_passes_relevance(svc, hybrid_starvation_corpus, monkeypatch):

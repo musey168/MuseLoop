@@ -1,12 +1,12 @@
 """Regression for #710: every MCP->API HTTP call honours server.mcp_request_timeout.
 
 ``server.mcp_request_timeout`` is documented (docs/configuration.md) as the number
-of seconds to wait for HTTP calls between the MCP server process and the CAO API,
+of seconds to wait for HTTP calls between the MCP server process and the MUSELOOP API,
 and #318 made it configurable by routing ``mcp_server/server.py`` through
 ``_mcp_timeout()``. The sibling helper modules in the same package kept the
 hard-coded ``MCP_REQUEST_TIMEOUT`` default, so raising the setting left them at 30s.
 
-The setting is written to the per-test settings file the ``_hermetic_cao_env``
+The setting is written to the per-test settings file the ``_hermetic_museloop_env``
 fixture installs, so these exercise the real settings.json -> get_server_settings
 -> call-site chain rather than a patched helper.
 """
@@ -16,9 +16,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.mcp_server import app_tools
-from cli_agent_orchestrator.mcp_server import utils as mcp_utils
-from cli_agent_orchestrator.services import settings_service
+from museloop.mcp_server import app_tools
+from museloop.mcp_server import utils as mcp_utils
+from museloop.services import settings_service
 
 # Deliberately not 30: the whole point is that the default is what the broken
 # call sites returned, so a test asserting 30 would pass against the defect.

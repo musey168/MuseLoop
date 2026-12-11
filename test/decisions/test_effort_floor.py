@@ -13,18 +13,18 @@ from test.decisions.test_engine import (  # noqa: F401  # pytest fixture, inject
 
 import pytest
 
-from cli_agent_orchestrator.decisions.policy import (
+from museloop.decisions.policy import (
     POLICY_REJECTION_REASONS,
     BelowFloorError,
     PolicyBounds,
     PolicyConfigError,
     PolicyViolation,
 )
-from cli_agent_orchestrator.decisions.registry import DeciderRegistry
-from cli_agent_orchestrator.decisions.settings import PointSettings
-from cli_agent_orchestrator.decisions.targets import TargetKind
-from cli_agent_orchestrator.decisions.types import POINTS, DecisionAnswer, LaunchPlan, PointState
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
+from museloop.decisions.registry import DeciderRegistry
+from museloop.decisions.settings import PointSettings
+from museloop.decisions.targets import TargetKind
+from museloop.decisions.types import POINTS, DecisionAnswer, LaunchPlan, PointState
+from museloop.models.agent_profile import AgentProfile
 
 EFFORTS = POINTS["effort.route"].options
 TIERS = POINTS["model.route"].options

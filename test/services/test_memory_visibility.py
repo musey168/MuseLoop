@@ -14,18 +14,18 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel
-from cli_agent_orchestrator.services import (
+from museloop.clients.database import Base, MemoryMetadataModel
+from museloop.services import (
     memory_reconciliation,
     memory_service,
     settings_service,
     wiki_compiler,
 )
-from cli_agent_orchestrator.services.memory_reconciliation import (
+from museloop.services.memory_reconciliation import (
     MemoryReconciliationService,
     RepairAction,
 )
-from cli_agent_orchestrator.services.memory_service import MemoryService
+from museloop.services.memory_service import MemoryService
 
 
 @pytest.fixture
@@ -252,7 +252,7 @@ def test_stored_body_heading_does_not_change_topic(
 
 
 @pytest.mark.parametrize("lenient", [True, False])
-def test_compiled_topic_uses_cao_owned_dates(
+def test_compiled_topic_uses_museloop_owned_dates(
     tmp_path: Path,
     engine: Any,
     monkeypatch: pytest.MonkeyPatch,
@@ -326,7 +326,7 @@ def test_recall_returns_previously_invisible_topic(tmp_path: Path, engine: Any) 
     path = _topic(tmp_path, "visible-now", "The rarevisibilitytoken is searchable.")
     index = tmp_path / "global" / "wiki" / "index.md"
     index.write_text(
-        "# CAO Memory Index\n"
+        "# MUSELOOP Memory Index\n"
         "<!-- Updated: 2026-11-14T05:54:00Z -->\n\n"
         "## global\n"
         "- [visible-now](global/visible-now.md) — type:reference "
@@ -463,7 +463,7 @@ def test_add_headings_backs_up_before_write_and_is_idempotent(
 
 
 def test_parser_lenient_setting_defaults_true_and_round_trips() -> None:
-    from cli_agent_orchestrator.services.config_service import ConfigService
+    from museloop.services.config_service import ConfigService
 
     assert settings_service.is_memory_parser_lenient() is True
     assert ConfigService.get("memory.parser.lenient") is True

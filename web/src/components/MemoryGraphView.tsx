@@ -5,7 +5,7 @@
 // memory bodies are untrusted agent output), and export the loaded scope to an
 // Obsidian vault. All I/O goes through api.ts; this component never fetch()es.
 //
-// Visual constants mirror cao_mcp_apps/src/graph/GraphView.tsx exactly.
+// Visual constants mirror museloop_mcp_apps/src/graph/GraphView.tsx exactly.
 
 import { useEffect, useRef, useState } from 'react'
 import Graph from 'graphology'
@@ -304,7 +304,7 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
       const err = e as ApiError
       let message: string
       if (err.status === 401 || err.status === 403) {
-        message = 'Export not authorized (needs cao:write). With auth off this should not happen.'
+        message = 'Export not authorized (needs museloop:write). With auth off this should not happen.'
       } else if (err.status === 422) {
         // Secret gate: err.detail names only the matched PATTERN, never the
         // content. Surface it verbatim; nothing was written.

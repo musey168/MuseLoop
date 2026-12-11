@@ -8,14 +8,14 @@ from unittest.mock import Mock
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.mcp_server import server
-from cli_agent_orchestrator.services import settings_service
-from cli_agent_orchestrator.utils import orchestration
+from museloop.clients import database
+from museloop.mcp_server import server
+from museloop.services import settings_service
+from museloop.utils import orchestration
 
 
 def client():
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     return TestClient(app, base_url="http://localhost")
 
@@ -23,7 +23,7 @@ def client():
 def test_post_success(create_store):
     response = client().post("/ephemeral-agents", params={"caller_id": CALLER}, json=SPEC)
     assert response.status_code == 201
-    assert response.json()["effective_tools"] == ["fs_read", "@cao-mcp-server"]
+    assert response.json()["effective_tools"] == ["fs_read", "@museloop-mcp-server"]
 
 
 @pytest.mark.asyncio
@@ -39,12 +39,12 @@ async def test_workflow_runtime_refusal_reaches_http_and_mcp(create_store, monke
         "get_json",
         lambda *a, **k: {
             "id": CALLER,
-            "session_name": "cao-session",
+            "session_name": "museloop-session",
             "provider": "claude_code",
-            "allowed_tools": ["@cao-mcp-server"],
+            "allowed_tools": ["@museloop-mcp-server"],
         },
     )
-    monkeypatch.setenv("CAO_TERMINAL_ID", CALLER)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", CALLER)
     monkeypatch.setattr(
         server.requests, "post", lambda url, **kwargs: client().post("/ephemeral-agents", **kwargs)
     )
@@ -118,16 +118,16 @@ def test_ephemeral_creator_always_refused(create_store, monkeypatch, state, may_
         db.commit()
     response = client().post("/ephemeral-agents", params={"caller_id": CALLER}, json=SPEC)
     assert response.status_code == 400 and response.json()["detail"]["rule"] == "max_depth_exceeded"
-    monkeypatch.setenv("CAO_TERMINAL_ID", CALLER)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", CALLER)
     monkeypatch.setattr(
         server.mcp_utils,
         "get_json",
         lambda *a, **k: {
             "id": CALLER,
-            "session_name": "cao-session",
+            "session_name": "museloop-session",
             "provider": "claude_code",
             "ephemeral": True,
-            "allowed_tools": ["@cao-mcp-server"],
+            "allowed_tools": ["@museloop-mcp-server"],
         },
     )
     monkeypatch.setattr(server.requests, "get", Mock(return_value=Mock(status_code=404)))
@@ -157,7 +157,7 @@ async def test_mcp_registration_is_strict_and_factored(create_store, value):
 
 @pytest.mark.asyncio
 async def test_mcp_forwarding_and_server_toggle(create_store, monkeypatch):
-    monkeypatch.setenv("CAO_TERMINAL_ID", CALLER)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", CALLER)
     monkeypatch.setattr(server, "_tool_denied_reason", lambda _: None)
     reply = {"name": "Ramones-log_triage-3f9a", "notes": ["launch unavailable"]}
     post = Mock(return_value=Mock(status_code=201, json=lambda: reply))
@@ -195,7 +195,7 @@ async def test_mcp_forwarding_and_server_toggle(create_store, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_mcp_requires_bound_caller(create_store, monkeypatch):
-    monkeypatch.delenv("CAO_TERMINAL_ID", raising=False)
+    monkeypatch.delenv("MUSELOOP_TERMINAL_ID", raising=False)
     post = Mock(side_effect=AssertionError("must not forward"))
     monkeypatch.setattr(server.requests, "post", post)
     result = await server.create_ephemeral_agent("log_triage", "Inspect logs.")
@@ -207,7 +207,7 @@ async def test_mcp_requires_bound_caller(create_store, monkeypatch):
 @pytest.mark.asyncio
 async def test_remote_reserved_name_refused_before_placement(create_store, monkeypatch, path):
     name = "Ramones-log_triage-3f9a"
-    monkeypatch.setenv("CAO_TERMINAL_ID", CALLER)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", CALLER)
     monkeypatch.setattr(server, "_tool_denied_reason", lambda _: None)
     remote = Mock(side_effect=AssertionError("must not place remotely"))
     monkeypatch.setattr(orchestration, "_assign_remote", remote)
@@ -245,7 +245,7 @@ def test_non_json_invalid_spec(create_store):
 
 
 @pytest.mark.parametrize("grants,status", [(["fs_read"], 400), (["*"], 201)])
-def test_raw_post_requires_cao_server_or_wildcard(create_store, grants, status):
+def test_raw_post_requires_museloop_server_or_wildcard(create_store, grants, status):
     with create_store[1]() as db:
         db.get(database.TerminalModel, CALLER).allowed_tools = json.dumps(grants)
         db.commit()
@@ -263,7 +263,7 @@ async def test_registered_tool_refused_by_real_server_after_toggle(create_store,
     server._register_ephemeral_tool(target, server._ephemeral_enabled_at_startup())
     assert "create_ephemeral_agent" in {tool.name for tool in await target.list_tools()}
     create_store[4]["ephemeral"]["enabled"] = False
-    monkeypatch.setenv("CAO_TERMINAL_ID", CALLER)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", CALLER)
     monkeypatch.setattr(server, "_tool_denied_reason", lambda _: None)
     monkeypatch.setattr(
         server.requests,
@@ -287,7 +287,7 @@ def test_invalid_caller_never_injects_refusal_log(create_store, caplog):
     "denied,rule",
     [
         ("cannot authorize missing caller", "creator_unresolved"),
-        ("@cao-mcp-server is denied", "tool_exceeds_creator"),
+        ("@museloop-mcp-server is denied", "tool_exceeds_creator"),
         ("max_depth_exceeded", "max_depth_exceeded"),
     ],
 )
@@ -295,7 +295,7 @@ def test_invalid_caller_never_injects_refusal_log(create_store, caplog):
 async def test_mcp_gate_denials_redacted_and_never_forward(
     create_store, monkeypatch, denied, rule, caplog
 ):
-    monkeypatch.setenv("CAO_TERMINAL_ID", CALLER)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", CALLER)
     monkeypatch.setattr(server, "_tool_denied_reason", lambda _: denied)
     post = Mock(side_effect=AssertionError("no POST"))
     monkeypatch.setattr(server.requests, "post", post)
@@ -311,7 +311,7 @@ async def test_mcp_gate_denials_redacted_and_never_forward(
 
 @pytest.mark.asyncio
 async def test_mcp_connection_failure_is_redacted(create_store, monkeypatch):
-    monkeypatch.setenv("CAO_TERMINAL_ID", CALLER)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", CALLER)
     monkeypatch.setattr(server, "_tool_denied_reason", lambda _: None)
     monkeypatch.setattr(
         server.requests, "post", Mock(side_effect=server.requests.ConnectionError("private-brief"))
@@ -326,7 +326,7 @@ async def test_mcp_connection_failure_is_redacted(create_store, monkeypatch):
 async def test_mcp_unstructured_server_error_fails_redacted(
     create_store, monkeypatch, body, caplog
 ):
-    monkeypatch.setenv("CAO_TERMINAL_ID", CALLER)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", CALLER)
     monkeypatch.setattr(server, "_tool_denied_reason", lambda _: None)
     monkeypatch.setattr(
         server.requests, "post", Mock(return_value=Mock(status_code=403, json=lambda: body))
@@ -376,7 +376,7 @@ async def test_real_fastmcp_invalid_values_are_server_redacted(create_store, mon
     roots = [logging.getLogger("fastmcp"), logging.getLogger()]
     for logger in roots:
         logger.addHandler(capture)
-    monkeypatch.setenv("CAO_TERMINAL_ID", CALLER)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", CALLER)
     monkeypatch.setattr(server, "_tool_denied_reason", lambda _: None)
     post = Mock(
         side_effect=lambda url, **kw: client().post(
@@ -410,7 +410,7 @@ async def test_real_fastmcp_invalid_values_are_server_redacted(create_store, mon
 async def test_non_json_server_reply_is_unexpected_and_redacted(
     create_store, monkeypatch, caplog, status
 ):
-    monkeypatch.setenv("CAO_TERMINAL_ID", CALLER)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", CALLER)
     monkeypatch.setattr(server, "_tool_denied_reason", lambda _: None)
     response = server.requests.models.Response()
     response.status_code = status
@@ -432,7 +432,7 @@ async def test_non_json_server_reply_is_unexpected_and_redacted(
 @pytest.mark.asyncio
 async def test_remote_refusal_uses_shared_redacted_logger(create_store, monkeypatch, caplog, path):
     caller = "private-caller\nforged-warning"
-    monkeypatch.setenv("CAO_TERMINAL_ID", caller)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", caller)
     if path == "assign":
         result = orchestration._assign_impl(
             "Ramones-log_triage-3f9a", "Inspect logs.", target_host="remote"
@@ -482,7 +482,7 @@ async def test_real_fastmcp_arity_is_server_redacted(create_store, monkeypatch, 
     roots = [logging.getLogger("fastmcp"), logging.getLogger()]
     for logger in roots:
         logger.addHandler(capture)
-    monkeypatch.setenv("CAO_TERMINAL_ID", CALLER)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", CALLER)
     monkeypatch.setattr(server, "_tool_denied_reason", lambda _: None)
     post = Mock(
         side_effect=lambda url, **kw: client().post(
@@ -539,7 +539,7 @@ async def test_other_tool_keeps_argument_binding(create_store):
     "denial,rule",
     [
         (None, "creator_unresolved"),
-        ("@cao-mcp-server is denied", "tool_exceeds_creator"),
+        ("@museloop-mcp-server is denied", "tool_exceeds_creator"),
         ("max_depth_exceeded", "max_depth_exceeded"),
     ],
 )
@@ -548,9 +548,9 @@ async def test_real_raw_tool_gate_precedes_body_validation(create_store, monkeyp
     from fastmcp import FastMCP
 
     if denial is None:
-        monkeypatch.delenv("CAO_TERMINAL_ID", raising=False)
+        monkeypatch.delenv("MUSELOOP_TERMINAL_ID", raising=False)
     else:
-        monkeypatch.setenv("CAO_TERMINAL_ID", CALLER)
+        monkeypatch.setenv("MUSELOOP_TERMINAL_ID", CALLER)
         monkeypatch.setattr(server, "_tool_denied_reason", lambda _: denial)
     post = Mock(side_effect=AssertionError("gate must not forward"))
     monkeypatch.setattr(server.requests, "post", post)
@@ -605,12 +605,12 @@ async def test_A_M1_real_create_rule_relay(create_store, monkeypatch, fault, rul
         "get_json",
         lambda *a, **k: {
             "id": CALLER,
-            "session_name": "cao-session",
+            "session_name": "museloop-session",
             "provider": "claude_code",
-            "allowed_tools": ["@cao-mcp-server"],
+            "allowed_tools": ["@museloop-mcp-server"],
         },
     )
-    monkeypatch.setenv("CAO_TERMINAL_ID", CALLER)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", CALLER)
     monkeypatch.setattr(
         server.requests, "post", lambda url, **kwargs: client().post("/ephemeral-agents", **kwargs)
     )

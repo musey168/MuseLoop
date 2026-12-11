@@ -2,14 +2,14 @@
 
 ``report_outcome`` and ``list_outcomes`` used to instantiate ``OutcomeService()``
 and open SQLite in the agent's own process, so they failed for any agent that did
-not share a filesystem with cao-server — and the memory gateway
-(``CAO_MEMORY_API_URL``) does not cover outcomes, so configuration could not work
+not share a filesystem with museloop-server — and the memory gateway
+(``MUSELOOP_MEMORY_API_URL``) does not cover outcomes, so configuration could not work
 around it. They now call the existing ``POST``/``GET /outcomes`` routes.
 
 Two response translations carry most of the weight:
 
 * a 404 (the route's learning gate) becomes ``disabled: True``, which
-  ``skills/cao-learning`` tells agents to skip SILENTLY;
+  ``skills/museloop-learning`` tells agents to skip SILENTLY;
 * a 503 (settings unreadable) and a transport failure must therefore NEVER become
   ``disabled`` — that is what let an unreadable config present itself as a
   deliberate opt-out.
@@ -31,10 +31,10 @@ import requests
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base
-from cli_agent_orchestrator.mcp_server.server import list_outcomes, report_outcome
+from museloop.clients.database import Base
+from museloop.mcp_server.server import list_outcomes, report_outcome
 
-LEARNING_TARGET = "cli_agent_orchestrator.services.settings_service.is_learning_enabled"
+LEARNING_TARGET = "museloop.services.settings_service.is_learning_enabled"
 
 
 @pytest.fixture
@@ -45,7 +45,7 @@ def isolated_db(tmp_path):
     )
     Base.metadata.create_all(bind=engine)
     factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-    with patch("cli_agent_orchestrator.clients.database.SessionLocal", factory):
+    with patch("museloop.clients.database.SessionLocal", factory):
         yield engine
 
 
@@ -98,7 +98,7 @@ class TestReportOutcome:
     def test_no_terminal_context_is_error_and_issues_no_request(
         self, mcp_over_testclient, isolated_db, monkeypatch
     ):
-        monkeypatch.delenv("CAO_TERMINAL_ID", raising=False)
+        monkeypatch.delenv("MUSELOOP_TERMINAL_ID", raising=False)
         with patch(LEARNING_TARGET, return_value=True):
             result = _run(_report())
         assert result["success"] is False
@@ -123,7 +123,7 @@ class TestReportOutcome:
 
 class TestListOutcomes:
     def test_defaults_to_the_caller_session(self, mcp_over_testclient, isolated_db):
-        from cli_agent_orchestrator.services.outcome_service import OutcomeService
+        from museloop.services.outcome_service import OutcomeService
 
         with patch(LEARNING_TARGET, return_value=True):
             OutcomeService().record_outcome(
@@ -138,7 +138,7 @@ class TestListOutcomes:
         assert result["outcomes"][0]["task_label"] == "in-session"
 
     def test_explicit_session_wins(self, mcp_over_testclient, isolated_db):
-        from cli_agent_orchestrator.services.outcome_service import OutcomeService
+        from museloop.services.outcome_service import OutcomeService
 
         with patch(LEARNING_TARGET, return_value=True):
             OutcomeService().record_outcome(
@@ -173,7 +173,7 @@ class TestListOutcomesFailClosed:
     def test_context_lookup_failure_issues_no_request(
         self, mcp_over_testclient, isolated_db, monkeypatch
     ):
-        monkeypatch.delenv("CAO_TERMINAL_ID", raising=False)
+        monkeypatch.delenv("MUSELOOP_TERMINAL_ID", raising=False)
         with patch(LEARNING_TARGET, return_value=True):
             result = _run(_list())
         assert result["success"] is False
@@ -196,7 +196,7 @@ class TestListOutcomesFailClosed:
         assert [r for r in seam.requests if r.path == "/outcomes"] == []
 
     def test_explicit_session_still_works(self, mcp_over_testclient, isolated_db):
-        from cli_agent_orchestrator.services.outcome_service import OutcomeService
+        from museloop.services.outcome_service import OutcomeService
 
         with patch(LEARNING_TARGET, return_value=True):
             OutcomeService().record_outcome(
@@ -212,7 +212,7 @@ class TestFailureTranslation:
 
     @pytest.fixture
     def _transport_failure(self, monkeypatch):
-        from cli_agent_orchestrator.mcp_server import utils as mcp_utils
+        from museloop.mcp_server import utils as mcp_utils
 
         def boom(*_a, **_kw):
             raise requests.ConnectionError("connection refused")
@@ -222,13 +222,13 @@ class TestFailureTranslation:
 
     @pytest.fixture
     def _unreadable_settings(self, monkeypatch):
-        from cli_agent_orchestrator.mcp_server import utils as mcp_utils
+        from museloop.mcp_server import utils as mcp_utils
 
         class _Resp:
             status_code = 503
 
             def json(self):
-                return {"detail": "CAO settings.json could not be read (PermissionError)"}
+                return {"detail": "MUSELOOP settings.json could not be read (PermissionError)"}
 
         def unavailable(*_a, **_kw):
             raise requests.HTTPError("503", response=_Resp())
@@ -242,7 +242,7 @@ class TestFailureTranslation:
         result = _run(_report())
         assert result["success"] is False
         assert "disabled" not in result, result
-        assert "connect to cao-server" in result["error"]
+        assert "connect to museloop-server" in result["error"]
 
     def test_list_outcomes_unreachable_server(
         self, mcp_over_testclient, isolated_db, _transport_failure
@@ -272,10 +272,10 @@ class TestFailureTranslation:
 class TestOnlyTheGates404ReadsAsDisabled:
     """A 404 is not by itself evidence that the feature is off.
 
-    ``/outcomes`` missing from an older cao-server, or a proxy that does not know
+    ``/outcomes`` missing from an older museloop-server, or a proxy that does not know
     the path, answers an ordinary ``{"detail": "Not Found"}`` 404. Inferring
     ``disabled: true`` from the status alone made that indistinguishable from the
-    gate — and ``skills/cao-learning`` tells agents to skip a disabled payload
+    gate — and ``skills/museloop-learning`` tells agents to skip a disabled payload
     SILENTLY, so the outcome vanished with no error anywhere. The gate therefore
     marks its own 404 with ``LEARNING_DISABLED_CODE`` and the translation
     requires it.
@@ -290,7 +290,7 @@ class TestOnlyTheGates404ReadsAsDisabled:
         "could not resolve terminal context" and never reach the translation
         under test — so the substitution is scoped by URL.
         """
-        from cli_agent_orchestrator.mcp_server import utils as mcp_utils
+        from museloop.mcp_server import utils as mcp_utils
 
         class _Resp:
             status_code = 404
@@ -316,7 +316,7 @@ class TestOnlyTheGates404ReadsAsDisabled:
     @pytest.fixture
     def _gate_404(self, monkeypatch):
         """The learning gate's own 404, carrying LEARNING_DISABLED_CODE."""
-        from cli_agent_orchestrator.services.outcome_service import LEARNING_DISABLED_MESSAGE
+        from museloop.services.outcome_service import LEARNING_DISABLED_MESSAGE
 
         self._patch_outcomes_404(monkeypatch, LEARNING_DISABLED_MESSAGE)
 
@@ -337,7 +337,7 @@ class TestOnlyTheGates404ReadsAsDisabled:
         assert result["outcomes"] == []
 
     def test_gate_404_still_reads_as_disabled(self, mcp_over_testclient, isolated_db, _gate_404):
-        from cli_agent_orchestrator.services.outcome_service import LEARNING_DISABLED_CODE
+        from museloop.services.outcome_service import LEARNING_DISABLED_CODE
 
         result = _run(_report())
         assert result["success"] is False
@@ -346,7 +346,7 @@ class TestOnlyTheGates404ReadsAsDisabled:
 
     def test_gate_message_carries_the_discriminator(self):
         """Pins the contract the translation matches on — the two must stay in step."""
-        from cli_agent_orchestrator.services.outcome_service import (
+        from museloop.services.outcome_service import (
             LEARNING_DISABLED_CODE,
             LEARNING_DISABLED_MESSAGE,
         )
@@ -357,7 +357,7 @@ class TestOnlyTheGates404ReadsAsDisabled:
 class TestErrorDetailExtractionTolerance:
     """A valid-JSON error body is not necessarily a JSON *object*.
 
-    A gateway between the agent and cao-server can answer with ``[]`` or a bare
+    A gateway between the agent and museloop-server can answer with ``[]`` or a bare
     string; both parse, neither has ``.get``. Assuming a mapping raised
     ``AttributeError`` out of the error path, so a transport fault crashed the
     tool instead of returning the typed ``success: False`` envelope.
@@ -369,7 +369,7 @@ class TestErrorDetailExtractionTolerance:
         ids=["list", "bare-string", "number", "null"],
     )
     def test_non_object_json_falls_back_instead_of_raising(self, body):
-        from cli_agent_orchestrator.utils.orchestration import _extract_error_detail
+        from museloop.utils.orchestration import _extract_error_detail
 
         class _Resp:
             status_code = 502
@@ -386,7 +386,7 @@ class TestErrorDetailExtractionTolerance:
         to inspect — so it must fall through to the fallback text rather than
         touching ``.status_code`` on None, and must never read as ``disabled``.
         """
-        from cli_agent_orchestrator.mcp_server.server import _outcome_tool_error
+        from museloop.mcp_server.server import _outcome_tool_error
 
         result = _outcome_tool_error(requests.HTTPError("bare"), "fallback-text")
         assert result["success"] is False
@@ -394,7 +394,7 @@ class TestErrorDetailExtractionTolerance:
         assert "fallback-text" in result["error"]
 
     def test_object_without_detail_falls_back(self):
-        from cli_agent_orchestrator.utils.orchestration import _extract_error_detail
+        from museloop.utils.orchestration import _extract_error_detail
 
         class _Resp:
             status_code = 502

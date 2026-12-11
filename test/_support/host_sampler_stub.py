@@ -31,7 +31,7 @@ def no_real_host_sampler(request, monkeypatch):
     if request.module.__name__.rsplit(".", 1)[-1] in REAL_SAMPLER_MODULES:
         yield
         return
-    from cli_agent_orchestrator.services import host_resources
+    from museloop.services import host_resources
 
     monkeypatch.setattr(host_resources, "_sampler", NoThreadHostSampler())
     yield

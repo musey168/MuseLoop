@@ -16,14 +16,14 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     _migrate_workflow_index,
     _migrate_workflow_run,
 )
-from cli_agent_orchestrator.clients.tmux import tmux_client
-from cli_agent_orchestrator.models.workflow import ScriptSpec, TierCollisionError
-from cli_agent_orchestrator.models.workflow_runtime import RunState
-from cli_agent_orchestrator.services import script_runner, workflow_journal, workflow_service
+from museloop.clients.tmux import tmux_client
+from museloop.models.workflow import ScriptSpec, TierCollisionError
+from museloop.models.workflow_runtime import RunState
+from museloop.services import script_runner, workflow_journal, workflow_service
 
 _GOOD_SCRIPT = "def main():\n    pass\n"
 _BAD_SCRIPT = "def main(:\n"  # syntax error -> lint fail
@@ -32,7 +32,7 @@ _BAD_SCRIPT = "def main(:\n"  # syntax error -> lint fail
 @pytest.fixture
 def isolated_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_index()
     _migrate_workflow_run()
     # issue #583 Bolt 3 (``approval-enforcement-default``): enforcement defaults ON, so a script-tier
@@ -40,22 +40,22 @@ def isolated_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     # through the real setting, since the env var may only turn the gate on.
     import json as _json
 
-    from cli_agent_orchestrator.services import settings_service as _settings
+    from museloop.services import settings_service as _settings
 
     gate_off = tmp_path / "settings.json"
     gate_off.write_text(_json.dumps({"workflow": {"require_approval": False}}))
     monkeypatch.setattr(_settings, "SETTINGS_FILE", gate_off)
-    monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
     return db_path
 
 
 @pytest.fixture
 def spec_dir(monkeypatch: pytest.MonkeyPatch):
-    base = Path.home() / ".cao-test-wf-tier-api" / uuid.uuid4().hex
+    base = Path.home() / ".museloop-test-wf-tier-api" / uuid.uuid4().hex
     base.mkdir(parents=True, exist_ok=True)
     tmux_client._resolve_and_validate_working_directory(str(base))
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.WORKFLOW_SPEC_DIR",
+        "museloop.services.workflow_spec_service.WORKFLOW_SPEC_DIR",
         base,
         raising=True,
     )
@@ -106,7 +106,7 @@ class TestValidateTierDispatch:
         path = _write_script(
             spec_dir,
             "bad_step_id",
-            "from cao_workflow import run_step\n"
+            "from museloop_workflow import run_step\n"
             "run_step('p', 'a', 'x', step_id='t006:makefile')\n",
         )
 
@@ -142,7 +142,7 @@ class TestValidateTierDispatch:
         """The ``.py`` validate arm enforces the same ``WORKFLOW_MAX_SPEC_BYTES``
         byte cap as ``workflow_spec_service.validate_only``/``load_and_validate`` —
         it must not read an unbounded file into memory before linting it."""
-        from cli_agent_orchestrator.constants import WORKFLOW_MAX_SPEC_BYTES
+        from museloop.constants import WORKFLOW_MAX_SPEC_BYTES
 
         oversized = "# " + ("x" * (WORKFLOW_MAX_SPEC_BYTES + 1)) + "\ndef main():\n    pass\n"
         path = _write_script(spec_dir, "huge", oversized)
@@ -161,7 +161,7 @@ class TestValidateTierDispatch:
         still only ever have MAX+1 bytes pulled off disk."""
         import os as _os
 
-        from cli_agent_orchestrator.constants import WORKFLOW_MAX_SPEC_BYTES
+        from museloop.constants import WORKFLOW_MAX_SPEC_BYTES
 
         oversized = "x" * (WORKFLOW_MAX_SPEC_BYTES * 4)
         path = _write_script(spec_dir, "reallyhuge", oversized)
@@ -204,13 +204,13 @@ class TestRunTierDispatch:
     def test_script_happy_path_dispatches_to_run_script_workflow(self, client, monkeypatch):
         spec = self._script_spec()
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+            "museloop.services.workflow_spec_service.get_workflow",
             lambda name_or_path, scan_dir=None: spec,
         )
         monkeypatch.setattr(workflow_service, "_check_run_id_available", lambda rid: None)
 
         async def _fake_run(spec_arg, inputs, run_id, *, working_directory=None):
-            from cli_agent_orchestrator.models.workflow_runtime import (
+            from museloop.models.workflow_runtime import (
                 RunState,
                 WorkflowRunResult,
             )
@@ -234,7 +234,7 @@ class TestRunTierDispatch:
             raise TierCollisionError("dup")
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.workflow_spec_service.get_workflow", _raise
+            "museloop.services.workflow_spec_service.get_workflow", _raise
         )
         resp = client.post("/workflows/runs", json={"name_or_path": "dup", "inputs": {}})
         assert resp.status_code == 409
@@ -242,7 +242,7 @@ class TestRunTierDispatch:
     def test_duplicate_run_id_precheck_409_and_engine_never_called(self, client, monkeypatch):
         spec = self._script_spec()
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+            "museloop.services.workflow_spec_service.get_workflow",
             lambda name_or_path, scan_dir=None: spec,
         )
 
@@ -269,12 +269,12 @@ class TestRunTierDispatch:
     ):
         spec = self._script_spec()
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+            "museloop.services.workflow_spec_service.get_workflow",
             lambda name_or_path, scan_dir=None: spec,
         )
         monkeypatch.setattr(workflow_service, "_check_run_id_available", lambda rid: None)
 
-        from cli_agent_orchestrator.models.workflow import LintFinding
+        from museloop.models.workflow import LintFinding
 
         finding = LintFinding(rule_id="syntax", severity="error", line=1, message="bad")
 
@@ -295,7 +295,7 @@ class TestRunTierDispatch:
     def test_script_post_dispatch_key_error_maps_to_409(self, client, monkeypatch):
         spec = self._script_spec()
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+            "museloop.services.workflow_spec_service.get_workflow",
             lambda name_or_path, scan_dir=None: spec,
         )
         monkeypatch.setattr(workflow_service, "_check_run_id_available", lambda rid: None)
@@ -313,7 +313,7 @@ class TestRunTierDispatch:
     def test_script_post_dispatch_value_error_maps_to_400(self, client, monkeypatch):
         spec = self._script_spec()
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+            "museloop.services.workflow_spec_service.get_workflow",
             lambda name_or_path, scan_dir=None: spec,
         )
         monkeypatch.setattr(workflow_service, "_check_run_id_available", lambda rid: None)
@@ -344,7 +344,7 @@ class TestSubmitTierDispatch:
     ):
         spec = self._script_spec()
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+            "museloop.services.workflow_spec_service.get_workflow",
             lambda name_or_path, scan_dir=None: spec,
         )
         workflow_service.run_registry.clear()
@@ -354,7 +354,7 @@ class TestSubmitTierDispatch:
         async def _prepared(record, *, source, env, working_directory=None):
             called["hit"] = True
             workflow_journal.update_run_state(record.run_id, RunState.COMPLETED.value, "t")
-            from cli_agent_orchestrator.models.workflow_runtime import WorkflowRunResult
+            from museloop.models.workflow_runtime import WorkflowRunResult
 
             return WorkflowRunResult(
                 run_id=record.run_id,
@@ -404,7 +404,7 @@ class TestResumeTierDispatch:
         self._seed_row(monkeypatch, "script")
 
         async def _ok(run_id):
-            from cli_agent_orchestrator.models.workflow_runtime import (
+            from museloop.models.workflow_runtime import (
                 RunState,
                 WorkflowRunResult,
             )
@@ -465,7 +465,7 @@ class TestResumeTierDispatch:
 
         async def _yaml_ok(run_id):
             called["yaml"] = True
-            from cli_agent_orchestrator.models.workflow_runtime import (
+            from museloop.models.workflow_runtime import (
                 RunState,
                 WorkflowRunResult,
             )
@@ -620,25 +620,25 @@ class TestCancellationLifecycle:
         ``_connect`` auto-migrates both run tables on first use, so pointing
         ``DATABASE_FILE`` at a temp path is enough."""
         db_path = tmp_path / "wf.db"
-        monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+        monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
         monkeypatch.setattr(workflow_service, "run_registry", {})
         # issue #583 Bolt 3 (``approval-enforcement-default``): enforcement defaults ON, so a
         # script-tier submit is refused with 403 before it reaches the tier dispatch these tests
         # assert. Turned off through the real setting, since the env var may only turn it on.
         import json as _json
 
-        from cli_agent_orchestrator.services import settings_service as _settings
+        from museloop.services import settings_service as _settings
 
         gate_off = tmp_path / "settings.json"
         gate_off.write_text(_json.dumps({"workflow": {"require_approval": False}}))
         monkeypatch.setattr(_settings, "SETTINGS_FILE", gate_off)
-        monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+        monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
         return db_path
 
     def _live_yaml_record(self, run_id, state):
         """A real RunRecord (not a mock) so the live-registry YAML arm and the real
         ``cancel_run`` are exercised end to end."""
-        from cli_agent_orchestrator.models.workflow import WorkflowSpec, WorkflowStep
+        from museloop.models.workflow import WorkflowSpec, WorkflowStep
 
         spec = WorkflowSpec(
             version=2,
@@ -755,7 +755,7 @@ class TestCancellationLifecycle:
 
     # --- LW-1: the 202 submit body's links.cancel round-trips to the live route ---
     def test_202_cancel_link_resolves_to_live_cancel_route(self, client, journal_db, monkeypatch):
-        from cli_agent_orchestrator.models.workflow import WorkflowSpec, WorkflowStep
+        from museloop.models.workflow import WorkflowSpec, WorkflowStep
 
         spec = WorkflowSpec(
             version=2,
@@ -765,7 +765,7 @@ class TestCancellationLifecycle:
             ],
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+            "museloop.services.workflow_spec_service.get_workflow",
             lambda name_or_path, scan_dir=None: spec,
         )
 

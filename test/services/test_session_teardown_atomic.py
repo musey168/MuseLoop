@@ -35,9 +35,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.backends.registry import set_backend
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.services import (
+from museloop.backends.registry import set_backend
+from museloop.clients import database
+from museloop.services import (
     session_env,
     session_lock,
     session_service,
@@ -297,7 +297,7 @@ def runtime(monkeypatch):
 def real_db(tmp_path, monkeypatch):
     """Point ``clients.database`` at a fresh per-test SQLite registry."""
     engine = create_engine(
-        f"sqlite:///{tmp_path / 'cao.db'}",
+        f"sqlite:///{tmp_path / 'museloop.db'}",
         connect_args={"check_same_thread": False},
     )
     database.Base.metadata.create_all(bind=engine)
@@ -344,13 +344,13 @@ def test_success_leaves_no_orphan_in_either_store(real_db, runtime):
     """Happy path: after delete_session, tmux session gone AND no DB rows."""
     backend = FakeTmuxBackend()
     set_backend(backend)
-    _seed(backend, "cao-happy", [("t1", "w1"), ("t2", "w2")], runtime)
+    _seed(backend, "museloop-happy", [("t1", "w1"), ("t2", "w2")], runtime)
 
-    result = session_service.delete_session("cao-happy")
+    result = session_service.delete_session("museloop-happy")
 
-    assert result == {"deleted": ["cao-happy"], "errors": []}
-    assert backend.session_exists("cao-happy") is False
-    assert database.list_terminals_by_session("cao-happy") == []
+    assert result == {"deleted": ["museloop-happy"], "errors": []}
+    assert backend.session_exists("museloop-happy") is False
+    assert database.list_terminals_by_session("museloop-happy") == []
     # The runtime is dismantled too — no half-state left behind.
     assert runtime.is_fully_gone("t1")
     assert runtime.is_fully_gone("t2")
@@ -365,14 +365,14 @@ def test_kill_session_lag_is_confirmed_before_returning_success(real_db, runtime
     """
     backend = FakeTmuxBackend(kill_lag=3)
     set_backend(backend)
-    _seed(backend, "cao-lag", [("t1", "w1")], runtime)
+    _seed(backend, "museloop-lag", [("t1", "w1")], runtime)
 
-    result = session_service.delete_session("cao-lag")
+    result = session_service.delete_session("museloop-lag")
 
-    assert result == {"deleted": ["cao-lag"], "errors": []}
+    assert result == {"deleted": ["museloop-lag"], "errors": []}
     # Provably gone at return time — not "eventually".
-    assert backend.session_exists("cao-lag") is False
-    assert database.list_terminals_by_session("cao-lag") == []
+    assert backend.session_exists("museloop-lag") is False
+    assert database.list_terminals_by_session("museloop-lag") == []
     assert backend.kill_session_calls == 1
 
 
@@ -385,13 +385,13 @@ def test_silent_kill_session_failure_is_surfaced_not_swallowed(real_db, runtime)
     """
     backend = FakeTmuxBackend(kill_fails=True)
     set_backend(backend)
-    _seed(backend, "cao-broken", [("t1", "w1")], runtime)
+    _seed(backend, "museloop-broken", [("t1", "w1")], runtime)
 
     with pytest.raises(RuntimeError, match="still exists after kill_session"):
-        session_service.delete_session("cao-broken")
+        session_service.delete_session("museloop-broken")
 
     # The tmux session survives (the failure was real) ...
-    assert backend.session_exists("cao-broken") is True
+    assert backend.session_exists("museloop-broken") is True
 
 
 def test_failed_kill_leaves_session_whole_not_a_zombie(real_db, runtime):
@@ -406,14 +406,14 @@ def test_failed_kill_leaves_session_whole_not_a_zombie(real_db, runtime):
     """
     backend = FakeTmuxBackend(kill_fails=True)
     set_backend(backend)
-    _seed(backend, "cao-zombie", [("t1", "w1"), ("t2", "w2")], runtime)
+    _seed(backend, "museloop-zombie", [("t1", "w1"), ("t2", "w2")], runtime)
 
     with pytest.raises(RuntimeError, match="still exists after kill_session"):
-        session_service.delete_session("cao-zombie")
+        session_service.delete_session("museloop-zombie")
 
     # Session alive => rows present ...
-    assert backend.session_exists("cao-zombie") is True
-    assert {r["id"] for r in database.list_terminals_by_session("cao-zombie")} == {"t1", "t2"}
+    assert backend.session_exists("museloop-zombie") is True
+    assert {r["id"] for r in database.list_terminals_by_session("museloop-zombie")} == {"t1", "t2"}
     # ... AND the runtime behind those rows is still there. This is what the
     # snapshot/restore approach could not deliver.
     assert runtime.is_fully_live("t1")
@@ -430,12 +430,12 @@ def test_failed_kill_preserves_last_active(real_db, runtime):
     """
     backend = FakeTmuxBackend(kill_fails=True)
     set_backend(backend)
-    _seed(backend, "cao-lossy", [("t1", "w1")], runtime)
+    _seed(backend, "museloop-lossy", [("t1", "w1")], runtime)
     before = database.get_terminal_metadata("t1")
     assert before is not None and before["last_active"] is not None
 
     with pytest.raises(RuntimeError):
-        session_service.delete_session("cao-lossy")
+        session_service.delete_session("museloop-lossy")
 
     after = database.get_terminal_metadata("t1")
     assert after is not None
@@ -454,20 +454,20 @@ def test_rerun_reconciles_half_torn_down_session(real_db, runtime):
     """
     backend = FakeTmuxBackend(kill_fails=True)
     set_backend(backend)
-    _seed(backend, "cao-recover", [("t1", "w1")], runtime)
+    _seed(backend, "museloop-recover", [("t1", "w1")], runtime)
 
     with pytest.raises(RuntimeError):
-        session_service.delete_session("cao-recover")
-    assert backend.session_exists("cao-recover") is True
+        session_service.delete_session("museloop-recover")
+    assert backend.session_exists("museloop-recover") is True
 
     # Repair the backend (kill now succeeds) and re-run — must reconcile.
     backend._kill_fails = False
 
-    result = session_service.delete_session("cao-recover")
+    result = session_service.delete_session("museloop-recover")
 
-    assert result == {"deleted": ["cao-recover"], "errors": []}
-    assert backend.session_exists("cao-recover") is False
-    assert database.list_terminals_by_session("cao-recover") == []
+    assert result == {"deleted": ["museloop-recover"], "errors": []}
+    assert backend.session_exists("museloop-recover") is False
+    assert database.list_terminals_by_session("museloop-recover") == []
     assert runtime.is_fully_gone("t1")
 
 
@@ -481,7 +481,7 @@ def test_rerun_after_partial_runtime_teardown_is_idempotent(real_db, runtime):
     """
     backend = FakeTmuxBackend()
     set_backend(backend)
-    _seed(backend, "cao-partial", [("t1", "w1"), ("t2", "w2")], runtime)
+    _seed(backend, "museloop-partial", [("t1", "w1"), ("t2", "w2")], runtime)
     # Simulate the half-done state.
     terminal_service.dismantle_terminal_runtime(
         "t1", database.get_terminal_metadata("t1"), kill_window=False
@@ -489,11 +489,11 @@ def test_rerun_after_partial_runtime_teardown_is_idempotent(real_db, runtime):
     database.delete_terminal("t1", end_reason="deleted")
     assert runtime.is_fully_gone("t1")
 
-    result = session_service.delete_session("cao-partial")
+    result = session_service.delete_session("museloop-partial")
 
-    assert result == {"deleted": ["cao-partial"], "errors": []}
-    assert backend.session_exists("cao-partial") is False
-    assert database.list_terminals_by_session("cao-partial") == []
+    assert result == {"deleted": ["museloop-partial"], "errors": []}
+    assert backend.session_exists("museloop-partial") is False
+    assert database.list_terminals_by_session("museloop-partial") == []
     assert runtime.is_fully_gone("t2")
 
 
@@ -506,7 +506,7 @@ def test_leftover_row_from_failed_row_delete_is_reconciled(real_db, runtime, mon
     """
     backend = FakeTmuxBackend()
     set_backend(backend)
-    _seed(backend, "cao-leak", [("t1", "w1"), ("t2", "w2")], runtime)
+    _seed(backend, "museloop-leak", [("t1", "w1"), ("t2", "w2")], runtime)
 
     real_delete_row = terminal_service.delete_terminal_row
 
@@ -517,13 +517,13 @@ def test_leftover_row_from_failed_row_delete_is_reconciled(real_db, runtime, mon
 
     monkeypatch.setattr(terminal_service, "delete_terminal_row", _flaky)
 
-    result = session_service.delete_session("cao-leak")
+    result = session_service.delete_session("museloop-leak")
 
-    assert result == {"deleted": ["cao-leak"], "errors": []}
-    assert backend.session_exists("cao-leak") is False
+    assert result == {"deleted": ["museloop-leak"], "errors": []}
+    assert backend.session_exists("museloop-leak") is False
     # t1's row survived its failed delete; the reconciliation sweep guarantees
     # no registry row outlives the dead session.
-    assert database.list_terminals_by_session("cao-leak") == []
+    assert database.list_terminals_by_session("museloop-leak") == []
 
 
 def test_already_dead_session_is_safe_noop(real_db, runtime):
@@ -534,18 +534,18 @@ def test_already_dead_session_is_safe_noop(real_db, runtime):
     # DB row exists but the tmux session does NOT (died externally).
     database.create_terminal(
         terminal_id="t1",
-        tmux_session="cao-ghost",
+        tmux_session="museloop-ghost",
         tmux_window="w1",
         provider="claude_code",
         agent_profile="developer",
     )
     runtime.register("t1")
 
-    result = session_service.delete_session("cao-ghost")
+    result = session_service.delete_session("museloop-ghost")
 
-    assert result == {"deleted": ["cao-ghost"], "errors": []}
+    assert result == {"deleted": ["museloop-ghost"], "errors": []}
     assert backend.kill_session_calls == 0
-    assert database.list_terminals_by_session("cao-ghost") == []
+    assert database.list_terminals_by_session("museloop-ghost") == []
     assert runtime.is_fully_gone("t1")
 
 
@@ -576,13 +576,13 @@ def test_lookup_error_in_liveness_check_does_not_report_false_success(real_db, r
     """
     backend = PostLoopLookupErrorBackend()
     set_backend(backend)
-    _seed(backend, "cao-flaky", [("t1", "w1")], runtime)
+    _seed(backend, "museloop-flaky", [("t1", "w1")], runtime)
 
     with pytest.raises(RuntimeError, match="could not verify tmux session"):
-        session_service.delete_session("cao-flaky")
+        session_service.delete_session("museloop-flaky")
 
     # The session may still be alive, so it must be left entirely alone.
-    assert {r["id"] for r in database.list_terminals_by_session("cao-flaky")} == {"t1"}
+    assert {r["id"] for r in database.list_terminals_by_session("museloop-flaky")} == {"t1"}
     assert runtime.is_fully_live("t1")
 
 
@@ -597,7 +597,7 @@ class VerifyPollLookupErrorClient:
     """
 
     def __init__(self) -> None:
-        from cli_agent_orchestrator.clients.tmux import TmuxClient
+        from museloop.clients.tmux import TmuxClient
 
         self._client = TmuxClient.__new__(TmuxClient)  # bypass libtmux.Server()
         self._client.server = self  # we stand in for .server.sessions.get
@@ -625,7 +625,7 @@ def test_kill_session_verify_poll_lookup_error_returns_false():
     (#498 finding 1)."""
     stub = VerifyPollLookupErrorClient()
 
-    assert stub.kill_session("cao-x") is False
+    assert stub.kill_session("museloop-x") is False
     stub.killed.assert_called_once()
 
 
@@ -683,7 +683,7 @@ def test_disappearance_between_check_and_kill_is_success_and_cleans_up(
     # Two terminals; the second's row delete raises, leaving a residual row that
     # only the post-kill sweep can clear — proving cleanup ran and was NOT
     # skipped by a spurious failure.
-    _seed(backend, "cao-vanish", [("t1", "w1"), ("t-leak", "w2")], runtime)
+    _seed(backend, "museloop-vanish", [("t1", "w1"), ("t-leak", "w2")], runtime)
 
     real_delete_row = terminal_service.delete_terminal_row
 
@@ -694,12 +694,12 @@ def test_disappearance_between_check_and_kill_is_success_and_cleans_up(
 
     monkeypatch.setattr(terminal_service, "delete_terminal_row", _flaky)
 
-    result = session_service.delete_session("cao-vanish")
+    result = session_service.delete_session("museloop-vanish")
 
-    assert result == {"deleted": ["cao-vanish"], "errors": []}
+    assert result == {"deleted": ["museloop-vanish"], "errors": []}
     # Residual incarnation rows are cleaned up (cleanup not skipped by a
     # spurious "still exists" failure on the already-gone kill).
-    assert database.list_terminals_by_session("cao-vanish") == []
+    assert database.list_terminals_by_session("museloop-vanish") == []
 
 
 # ── Finding 3: real concurrency — the lifecycle lock, driven by real threads ──
@@ -814,19 +814,19 @@ def test_create_blocked_by_in_flight_teardown_same_name(real_db, runtime):
     """
     backend = TeardownEntryGateBackend()
     set_backend(backend)
-    _seed(backend, "cao-race-a", [("t-old", "w-old")], runtime)
+    _seed(backend, "museloop-race-a", [("t-old", "w-old")], runtime)
 
     create_started = threading.Event()
     create_finished = threading.Event()
 
     def _teardown():
-        return session_service.delete_session("cao-race-a")
+        return session_service.delete_session("museloop-race-a")
 
     def _create():
         assert backend.entered.wait(DEADLOCK_TIMEOUT), "teardown never entered its section"
         create_started.set()
         try:
-            return _create_in_thread("cao-race-a")
+            return _create_in_thread("museloop-race-a")
         finally:
             create_finished.set()
 
@@ -837,7 +837,7 @@ def test_create_blocked_by_in_flight_teardown_same_name(real_db, runtime):
         # reach its critical section until the teardown's ``with`` block exits.
         try:
             assert create_started.wait(DEADLOCK_TIMEOUT), "create thread never started"
-            _wait_until_lock_contended("cao-race-a")
+            _wait_until_lock_contended("museloop-race-a")
             assert (
                 not create_finished.is_set()
             ), "create completed while the teardown still held the lifecycle lock"
@@ -867,8 +867,8 @@ def test_create_blocked_by_in_flight_teardown_same_name(real_db, runtime):
 
     new_id = create_result[1].id
     # Stores agree: the new incarnation is live in tmux and is the ONLY row.
-    assert backend.session_exists("cao-race-a") is True
-    assert {r["id"] for r in database.list_terminals_by_session("cao-race-a")} == {new_id}
+    assert backend.session_exists("museloop-race-a") is True
+    assert {r["id"] for r in database.list_terminals_by_session("museloop-race-a")} == {new_id}
     assert runtime.is_fully_live(new_id)
     # The old incarnation is gone from both stores.
     assert database.get_terminal_metadata("t-old") is None
@@ -915,13 +915,13 @@ def test_teardown_blocked_by_in_flight_create_same_name(real_db, runtime):
     teardown_finished = threading.Event()
 
     def _create():
-        return _create_in_thread("cao-race-b")
+        return _create_in_thread("museloop-race-b")
 
     def _teardown():
         assert backend.entered.wait(DEADLOCK_TIMEOUT), "create never entered its section"
         teardown_started.set()
         try:
-            return session_service.delete_session("cao-race-b")
+            return session_service.delete_session("museloop-race-b")
         finally:
             teardown_finished.set()
 
@@ -930,7 +930,7 @@ def test_teardown_blocked_by_in_flight_create_same_name(real_db, runtime):
         # once the teardown is provably parked on the lock the create holds.
         try:
             assert teardown_started.wait(DEADLOCK_TIMEOUT), "teardown thread never started"
-            _wait_until_lock_contended("cao-race-b")
+            _wait_until_lock_contended("museloop-race-b")
             assert (
                 not teardown_finished.is_set()
             ), "teardown completed while the create still held the lifecycle lock"
@@ -950,8 +950,8 @@ def test_teardown_blocked_by_in_flight_create_same_name(real_db, runtime):
     new_id = create_result[1].id
     # The teardown saw the new row (it could not have run before the row was
     # written) and tore the incarnation down completely — neither store retains it.
-    assert backend.session_exists("cao-race-b") is False
-    assert database.list_terminals_by_session("cao-race-b") == []
+    assert backend.session_exists("museloop-race-b") is False
+    assert database.list_terminals_by_session("museloop-race-b") == []
     assert database.get_terminal_metadata(new_id) is None
     assert runtime.is_fully_gone(new_id)
 
@@ -998,13 +998,13 @@ def test_teardown_cannot_slip_between_create_lock_release_and_runtime_registrati
         return 0 if entry is None else entry[1]
 
     def _create():
-        return _create_in_thread("cao-race-1458")
+        return _create_in_thread("museloop-race-1458")
 
     def _teardown():
         assert reader_reached.wait(DEADLOCK_TIMEOUT), "create never reached registration"
         teardown_started.set()
         try:
-            return session_service.delete_session("cao-race-1458")
+            return session_service.delete_session("museloop-race-1458")
         finally:
             teardown_finished.set()
 
@@ -1015,7 +1015,7 @@ def test_teardown_cannot_slip_between_create_lock_release_and_runtime_registrati
             # The create holds the lock when the fix is in (one holder, one
             # waiter = 2), so "finished or contended" is reached either way.
             while not teardown_finished.wait(0.005):
-                if _waiters("cao-race-1458") >= 2:
+                if _waiters("museloop-race-1458") >= 2:
                     break
                 assert time.monotonic() < deadline, "teardown neither finished nor blocked"
         finally:
@@ -1029,8 +1029,8 @@ def test_teardown_cannot_slip_between_create_lock_release_and_runtime_registrati
     assert teardown_result[0] == "ok", f"teardown failed: {teardown_result[1]!r}"
 
     new_id = create_result[1].id
-    assert backend.session_exists("cao-race-1458") is False
-    assert database.list_terminals_by_session("cao-race-1458") == []
+    assert backend.session_exists("museloop-race-1458") is False
+    assert database.list_terminals_by_session("museloop-race-1458") == []
     assert database.get_terminal_metadata(new_id) is None
     assert runtime.is_fully_gone(
         new_id
@@ -1061,7 +1061,7 @@ def test_a_pipe_pane_failure_under_the_lock_rolls_the_create_back(
 
     backend = PipePaneFailsBackend()
     set_backend(backend)
-    name = "cao-pipe-fail"
+    name = "museloop-pipe-fail"
     if not new_session:
         _seed(backend, name, [("t-peer", "w-peer")], runtime)
 
@@ -1121,7 +1121,7 @@ def test_cancelled_create_rollback_survives_a_failing_reader_stop(real_db, runti
     released and the row dropped."""
     backend = FakeTmuxBackend()
     set_backend(backend)
-    name = "cao-cancel-stop-raises"
+    name = "museloop-cancel-stop-raises"
     tid, window = _seed_cancelled_creator(backend, runtime, name)
 
     def _boom(terminal_id):
@@ -1146,7 +1146,7 @@ def test_cancelled_create_rollback_survives_a_failing_status_buffer_clear(
     provider released and the row dropped."""
     backend = FakeTmuxBackend()
     set_backend(backend)
-    name = "cao-cancel-clear-raises"
+    name = "museloop-cancel-clear-raises"
     tid, window = _seed_cancelled_creator(backend, runtime, name)
 
     def _boom(terminal_id):
@@ -1173,7 +1173,7 @@ def test_cancelled_create_rollback_keeps_the_row_when_the_reader_does_not_stop(
     buffer and the provider are still undone."""
     backend = FakeTmuxBackend()
     set_backend(backend)
-    name = "cao-cancel-reader-stuck"
+    name = "museloop-cancel-reader-stuck"
     tid, window = _seed_cancelled_creator(backend, runtime, name)
     monkeypatch.setattr(terminal_service.fifo_manager, "stop_reader", lambda terminal_id: False)
 
@@ -1195,7 +1195,7 @@ def test_cancelled_create_rollback_drops_the_row_when_provider_cleanup_raises(
     row is dropped, as ``_roll_back_failed_create`` does."""
     backend = FakeTmuxBackend()
     set_backend(backend)
-    name = "cao-cancel-cleanup-raises"
+    name = "museloop-cancel-cleanup-raises"
     tid, window = _seed_cancelled_creator(backend, runtime, name)
 
     def _boom(terminal_id):
@@ -1219,7 +1219,7 @@ def test_cancelled_create_rollback_keeps_the_row_when_provider_cleanup_is_deferr
     and the deferral is logged. The backend and the reader are still undone."""
     backend = FakeTmuxBackend()
     set_backend(backend)
-    name = "cao-cancel-cleanup-deferred"
+    name = "museloop-cancel-cleanup-deferred"
     tid, window = _seed_cancelled_creator(backend, runtime, name)
     cleanup = MagicMock(return_value=False)
     monkeypatch.setattr(terminal_service.provider_manager, "cleanup_provider", cleanup)
@@ -1252,7 +1252,7 @@ def test_single_terminal_delete_cannot_slip_between_create_row_and_registration(
     """
     backend = FakeTmuxBackend()
     set_backend(backend)
-    name = "cao-race-1468"
+    name = "museloop-race-1468"
 
     reader_reached = threading.Event()
     reader_release = threading.Event()
@@ -1313,11 +1313,11 @@ class TestDeleteTerminalTakesTheLifecycleLock:
 
     @pytest.fixture
     def seam(self, monkeypatch):
-        rows = {"dt000001": {"id": "dt000001", "tmux_session": "cao-dt"}}
+        rows = {"dt000001": {"id": "dt000001", "tmux_session": "museloop-dt"}}
         inner_calls = []
 
         def _inner(terminal_id, registry=None, *, end_reason):
-            entry = session_lock._session_locks.get("cao-dt")
+            entry = session_lock._session_locks.get("museloop-dt")
             inner_calls.append((terminal_id, end_reason, entry is not None and entry[0].locked()))
             rows.pop(terminal_id, None)
             return True, None
@@ -1339,7 +1339,7 @@ class TestDeleteTerminalTakesTheLifecycleLock:
         make them retry), and do not run a second teardown."""
         rows, inner_calls = seam
         result = {}
-        with session_lock.session_lifecycle_lock("cao-dt"):
+        with session_lock.session_lifecycle_lock("museloop-dt"):
             worker = threading.Thread(
                 target=lambda: result.setdefault(
                     "r", terminal_service.delete_terminal("dt000001", end_reason="deleted")
@@ -1347,7 +1347,7 @@ class TestDeleteTerminalTakesTheLifecycleLock:
                 daemon=True,
             )
             worker.start()
-            _wait_until_lock_contended("cao-dt")
+            _wait_until_lock_contended("museloop-dt")
             rows.clear()  # the holder removes the row, then releases
         worker.join(DEADLOCK_TIMEOUT)
         assert not worker.is_alive()
@@ -1429,7 +1429,7 @@ def test_two_concurrent_teardowns_same_name_do_not_overlap(real_db, runtime, mon
     """
     backend = OverlapDetectingBackend()
     set_backend(backend)
-    _seed(backend, "cao-double", [("t1", "w1"), ("t2", "w2")], runtime)
+    _seed(backend, "museloop-double", [("t1", "w1"), ("t2", "w2")], runtime)
 
     # What each teardown enumerated at the TOP of its critical section. This is
     # the timing-free proof that the two serialized: row enumeration and row
@@ -1442,7 +1442,7 @@ def test_two_concurrent_teardowns_same_name_do_not_overlap(real_db, runtime, mon
 
     def _recording_list_terminals(session_name):
         rows = real_list_terminals(session_name)
-        if session_name == "cao-double":
+        if session_name == "museloop-double":
             with enumerated_lock:
                 enumerated.append(len(rows))
         return rows
@@ -1453,13 +1453,13 @@ def test_two_concurrent_teardowns_same_name_do_not_overlap(real_db, runtime, mon
 
     def _teardown():
         start.wait()
-        return session_service.delete_session("cao-double")
+        return session_service.delete_session("museloop-double")
 
     results = _run_threads([_teardown, _teardown])
 
     for status, value in results:
         assert status == "ok", f"a teardown raised: {value!r}"
-        assert value == {"deleted": ["cao-double"], "errors": []}
+        assert value == {"deleted": ["museloop-double"], "errors": []}
     assert backend.overlaps == [], (
         "two teardowns of the same session name were inside their critical "
         f"sections simultaneously: {backend.overlaps}"
@@ -1473,8 +1473,8 @@ def test_two_concurrent_teardowns_same_name_do_not_overlap(real_db, runtime, mon
     )
     # Exactly one kill reached the backend: the loser saw the session already gone.
     assert backend.kill_session_calls == 1
-    assert backend.session_exists("cao-double") is False
-    assert database.list_terminals_by_session("cao-double") == []
+    assert backend.session_exists("museloop-double") is False
+    assert database.list_terminals_by_session("museloop-double") == []
     assert runtime.is_fully_gone("t1")
     assert runtime.is_fully_gone("t2")
 
@@ -1503,22 +1503,22 @@ def test_teardowns_of_different_names_run_concurrently(real_db, runtime):
 
     backend = RendezvousBackend()
     set_backend(backend)
-    _seed(backend, "cao-a", [("ta", "wa")], runtime)
-    _seed(backend, "cao-b", [("tb", "wb")], runtime)
+    _seed(backend, "museloop-a", [("ta", "wa")], runtime)
+    _seed(backend, "museloop-b", [("tb", "wb")], runtime)
 
     results = _run_threads(
         [
-            lambda: session_service.delete_session("cao-a"),
-            lambda: session_service.delete_session("cao-b"),
+            lambda: session_service.delete_session("museloop-a"),
+            lambda: session_service.delete_session("museloop-b"),
         ]
     )
 
     for status, value in results:
         assert status == "ok", f"a teardown raised: {value!r}"
-    assert backend.session_exists("cao-a") is False
-    assert backend.session_exists("cao-b") is False
-    assert database.list_terminals_by_session("cao-a") == []
-    assert database.list_terminals_by_session("cao-b") == []
+    assert backend.session_exists("museloop-a") is False
+    assert backend.session_exists("museloop-b") is False
+    assert database.list_terminals_by_session("museloop-a") == []
+    assert database.list_terminals_by_session("museloop-b") == []
 
 
 class RecreateOnKillBackend(FakeTmuxBackend):
@@ -1564,15 +1564,15 @@ def test_sweep_is_scoped_to_the_enumerated_incarnation(real_db, runtime):
     """
     backend = RecreateOnKillBackend()
     set_backend(backend)
-    _seed(backend, "cao-reuse", [("t-old", "w-old")], runtime)
+    _seed(backend, "museloop-reuse", [("t-old", "w-old")], runtime)
 
-    result = session_service.delete_session("cao-reuse")
+    result = session_service.delete_session("museloop-reuse")
 
-    assert result == {"deleted": ["cao-reuse"], "errors": []}
+    assert result == {"deleted": ["museloop-reuse"], "errors": []}
     # The newcomer's row and tmux session both survive; only the enumerated
     # incarnation was removed.
-    assert backend.session_exists("cao-reuse") is True
-    assert {r["id"] for r in database.list_terminals_by_session("cao-reuse")} == {"t-new"}
+    assert backend.session_exists("museloop-reuse") is True
+    assert {r["id"] for r in database.list_terminals_by_session("museloop-reuse")} == {"t-new"}
 
 
 def test_teardown_does_not_self_deadlock_on_the_lifecycle_lock(real_db, runtime):
@@ -1587,10 +1587,10 @@ def test_teardown_does_not_self_deadlock_on_the_lifecycle_lock(real_db, runtime)
     backend = FakeTmuxBackend()
     set_backend(backend)
     for i in range(5):
-        _seed(backend, f"cao-nd{i}", [(f"t{i}", f"w{i}")], runtime)
+        _seed(backend, f"museloop-nd{i}", [(f"t{i}", f"w{i}")], runtime)
 
     results = _run_threads(
-        [(lambda n=f"cao-nd{i}": session_service.delete_session(n)) for i in range(5)]
+        [(lambda n=f"museloop-nd{i}": session_service.delete_session(n)) for i in range(5)]
     )
     for status, value in results:
         assert status == "ok", f"teardown raised: {value!r}"
@@ -1602,7 +1602,7 @@ def test_teardown_does_not_self_deadlock_on_the_lifecycle_lock(real_db, runtime)
     # held would block here until the timeout).
     acquired = []
     for i in range(5):
-        with session_lock.session_lifecycle_lock(f"cao-nd{i}"):
+        with session_lock.session_lifecycle_lock(f"museloop-nd{i}"):
             acquired.append(i)
     assert acquired == [0, 1, 2, 3, 4]
     assert session_lock._session_locks == {}
@@ -1628,7 +1628,7 @@ def test_no_plugin_code_runs_inside_the_lifecycle_lock(real_db, runtime):
     """
     backend = FakeTmuxBackend()
     set_backend(backend)
-    _seed(backend, "cao-plug", [("t1", "w1"), ("t2", "w2")], runtime)
+    _seed(backend, "museloop-plug", [("t1", "w1"), ("t2", "w2")], runtime)
 
     observed: List[tuple] = []
 
@@ -1638,7 +1638,7 @@ def test_no_plugin_code_runs_inside_the_lifecycle_lock(real_db, runtime):
         async def dispatch(self, event_type, event):
             # The registry guard is only ever held for dict bookkeeping, so
             # reading the entry here is safe and non-blocking.
-            entry = session_lock._session_locks.get("cao-plug")
+            entry = session_lock._session_locks.get("museloop-plug")
             if entry is None:
                 # Refcount drained to zero and the entry was evicted, which only
                 # happens after the holder released: definitively free.
@@ -1650,7 +1650,7 @@ def test_no_plugin_code_runs_inside_the_lifecycle_lock(real_db, runtime):
             if free:
                 lock.release()
 
-    session_service.delete_session("cao-plug", registry=ProbingRegistry())
+    session_service.delete_session("museloop-plug", registry=ProbingRegistry())
 
     kinds = [kind for kind, _ in observed]
     # Every terminal's event fired, plus the session one, and nothing was
@@ -1659,11 +1659,11 @@ def test_no_plugin_code_runs_inside_the_lifecycle_lock(real_db, runtime):
     still_locked = [kind for kind, was_free in observed if not was_free]
     assert still_locked == [], (
         "these plugin events were dispatched while the lifecycle lock for "
-        f"'cao-plug' was still held: {still_locked}"
+        f"'museloop-plug' was still held: {still_locked}"
     )
     # The teardown itself still did its job.
-    assert backend.session_exists("cao-plug") is False
-    assert database.list_terminals_by_session("cao-plug") == []
+    assert backend.session_exists("museloop-plug") is False
+    assert database.list_terminals_by_session("museloop-plug") == []
 
 
 def test_no_plugin_code_runs_inside_the_lifecycle_lock_on_a_single_terminal_delete(
@@ -1680,7 +1680,7 @@ def test_no_plugin_code_runs_inside_the_lifecycle_lock_on_a_single_terminal_dele
     """
     backend = FakeTmuxBackend()
     set_backend(backend)
-    _seed(backend, "cao-single", [("t1", "w1"), ("t2", "w2")], runtime)
+    _seed(backend, "museloop-single", [("t1", "w1"), ("t2", "w2")], runtime)
 
     observed: List[tuple] = []
     second: Dict[str, object] = {}
@@ -1690,7 +1690,7 @@ def test_no_plugin_code_runs_inside_the_lifecycle_lock_on_a_single_terminal_dele
 
     class ProbingRegistry:
         async def dispatch(self, event_type, event):
-            entry = session_lock._session_locks.get("cao-single")
+            entry = session_lock._session_locks.get("museloop-single")
             free = True
             if entry is not None:
                 lock, _holders = entry
@@ -1714,14 +1714,14 @@ def test_no_plugin_code_runs_inside_the_lifecycle_lock_on_a_single_terminal_dele
     blocked = [entry for entry in observed if not entry[3]]
     assert blocked == [], f"a delete in the same session waited for the hook: {blocked}"
     assert second.get("result") is True
-    assert database.list_terminals_by_session("cao-single") == []
+    assert database.list_terminals_by_session("museloop-single") == []
 
 
 def test_a_second_delete_of_the_same_terminal_emits_no_second_post_kill_terminal(real_db, runtime):
     """Only the call that deleted the row dispatches ``post_kill_terminal``."""
     backend = FakeTmuxBackend()
     set_backend(backend)
-    _seed(backend, "cao-once", [("t1", "w1")], runtime)
+    _seed(backend, "museloop-once", [("t1", "w1")], runtime)
     events: List[tuple] = []
 
     class Recorder:
@@ -1732,14 +1732,14 @@ def test_a_second_delete_of_the_same_terminal_emits_no_second_post_kill_terminal
     # The row is gone: nothing is deleted again, so nothing is announced again.
     assert terminal_service.delete_terminal("t1", Recorder(), end_reason="stale_cleanup") is False
     # The payload comes from the snapshot taken under the lock.
-    assert events == [("post_kill_terminal", "cao-once", "t1", "developer")]
+    assert events == [("post_kill_terminal", "museloop-once", "t1", "developer")]
 
 
 def test_a_deferred_cleanup_emits_no_post_kill_terminal(real_db, runtime, monkeypatch):
     """The row stays for a retry, so the terminal is not announced as killed."""
     backend = FakeTmuxBackend()
     set_backend(backend)
-    _seed(backend, "cao-defer", [("t1", "w1")], runtime)
+    _seed(backend, "museloop-defer", [("t1", "w1")], runtime)
     monkeypatch.setattr(terminal_service, "dismantle_terminal_runtime", lambda *_a, **_k: False)
     events: List[str] = []
 
@@ -1756,7 +1756,7 @@ def test_a_row_another_owner_already_deleted_is_not_announced_again(real_db, run
     """``delete_terminal_row`` returning False (the row was already gone) emits nothing."""
     backend = FakeTmuxBackend()
     set_backend(backend)
-    _seed(backend, "cao-gone", [("t1", "w1")], runtime)
+    _seed(backend, "museloop-gone", [("t1", "w1")], runtime)
     monkeypatch.setattr(terminal_service, "delete_terminal_row", lambda *_a, **_k: False)
     events: List[str] = []
 
@@ -1772,7 +1772,7 @@ def test_a_row_removed_while_the_delete_waited_emits_nothing(real_db, runtime):
     """The remover did the whole teardown; this delete returns True and announces nothing."""
     backend = FakeTmuxBackend()
     set_backend(backend)
-    _seed(backend, "cao-waited", [("t1", "w1")], runtime)
+    _seed(backend, "museloop-waited", [("t1", "w1")], runtime)
     events: List[str] = []
     result: Dict[str, object] = {}
 
@@ -1780,7 +1780,7 @@ def test_a_row_removed_while_the_delete_waited_emits_nothing(real_db, runtime):
         async def dispatch(self, event_type, event):
             events.append(event_type)
 
-    with session_lock.session_lifecycle_lock("cao-waited"):
+    with session_lock.session_lifecycle_lock("museloop-waited"):
         worker = threading.Thread(
             target=lambda: result.setdefault(
                 "r", terminal_service.delete_terminal("t1", Recorder(), end_reason="stale_cleanup")
@@ -1788,7 +1788,7 @@ def test_a_row_removed_while_the_delete_waited_emits_nothing(real_db, runtime):
             daemon=True,
         )
         worker.start()
-        _wait_until_lock_contended("cao-waited")
+        _wait_until_lock_contended("museloop-waited")
         database.delete_terminal("t1", end_reason="stale_cleanup")  # the holder removes the row
     worker.join(DEADLOCK_TIMEOUT)
     assert not worker.is_alive()
@@ -1802,7 +1802,7 @@ def test_an_event_that_cannot_be_built_does_not_fail_a_completed_delete(
     """The row and runtime are gone by then, so the delete still reports success."""
     backend = FakeTmuxBackend()
     set_backend(backend)
-    _seed(backend, "cao-unbuildable", [("t1", "w1")], runtime)
+    _seed(backend, "museloop-unbuildable", [("t1", "w1")], runtime)
 
     def _cannot_build(*_args, **_kwargs):
         raise KeyError("tmux_session")
@@ -1811,7 +1811,7 @@ def test_an_event_that_cannot_be_built_does_not_fail_a_completed_delete(
     monkeypatch.setattr(terminal_service, "PostKillTerminalEvent", _cannot_build)
 
     assert terminal_service.delete_terminal("t1", object(), end_reason="stale_cleanup") is True
-    assert database.list_terminals_by_session("cao-unbuildable") == []
+    assert database.list_terminals_by_session("museloop-unbuildable") == []
 
 
 def test_delete_terminal_row_emits_only_when_given_a_registry(real_db, runtime):
@@ -1819,7 +1819,7 @@ def test_delete_terminal_row_emits_only_when_given_a_registry(real_db, runtime):
     the lock-holding teardowns pass None and emit nothing from inside the row delete."""
     backend = FakeTmuxBackend()
     set_backend(backend)
-    _seed(backend, "cao-row", [("t1", "w1"), ("t2", "w2")], runtime)
+    _seed(backend, "museloop-row", [("t1", "w1"), ("t2", "w2")], runtime)
     events: List[tuple] = []
 
     class Recorder:
@@ -1848,7 +1848,7 @@ def test_the_inner_teardown_the_herdr_callers_use_emits_no_plugin_event(real_db,
     """
     backend = FakeTmuxBackend()
     set_backend(backend)
-    _seed(backend, "cao-inner", [("t1", "w1")], runtime)
+    _seed(backend, "museloop-inner", [("t1", "w1")], runtime)
     events: List[str] = []
 
     class Recorder:
@@ -1859,7 +1859,7 @@ def test_the_inner_teardown_the_herdr_callers_use_emits_no_plugin_event(real_db,
         terminal_service._delete_terminal_locked("t1", Recorder(), end_reason="pane_closed") is True
     )
     assert events == []
-    assert database.list_terminals_by_session("cao-inner") == []
+    assert database.list_terminals_by_session("museloop-inner") == []
 
 
 # ── A raise in the TAIL of the critical section must not destroy the events ───
@@ -1903,18 +1903,18 @@ def test_tail_sweep_failure_does_not_lose_the_plugin_events(real_db, runtime, mo
     """
     backend = FakeTmuxBackend()
     set_backend(backend)
-    _seed(backend, "cao-tail", [("t1", "w1"), ("t2", "w2")], runtime)
+    _seed(backend, "museloop-tail", [("t1", "w1"), ("t2", "w2")], runtime)
     monkeypatch.setattr(session_service, "delete_terminals_by_ids", _db_locked)
 
     registry = RecordingRegistry()
-    result = session_service.delete_session("cao-tail", registry=registry)
+    result = session_service.delete_session("museloop-tail", registry=registry)
 
     # Every event the completed work is entitled to, in order.
     assert registry.events == ["post_kill_terminal", "post_kill_terminal", "post_kill_session"]
     # The teardown DID complete, so it must not be reported as a total failure.
-    assert result["deleted"] == ["cao-tail"]
-    assert backend.session_exists("cao-tail") is False
-    assert database.list_terminals_by_session("cao-tail") == []
+    assert result["deleted"] == ["museloop-tail"]
+    assert backend.session_exists("museloop-tail") is False
+    assert database.list_terminals_by_session("museloop-tail") == []
     assert runtime.is_fully_gone("t1")
     assert runtime.is_fully_gone("t2")
     # ... but the tail error is not swallowed silently either.
@@ -1930,7 +1930,7 @@ def test_clear_session_env_failure_does_not_lose_the_plugin_events(real_db, runt
     """
     backend = FakeTmuxBackend()
     set_backend(backend)
-    _seed(backend, "cao-envfail", [("t1", "w1")], runtime)
+    _seed(backend, "museloop-envfail", [("t1", "w1")], runtime)
 
     def _boom(session_name):
         raise RuntimeError("session env store unreadable")
@@ -1938,12 +1938,12 @@ def test_clear_session_env_failure_does_not_lose_the_plugin_events(real_db, runt
     monkeypatch.setattr(session_service, "clear_session_env", _boom)
 
     registry = RecordingRegistry()
-    result = session_service.delete_session("cao-envfail", registry=registry)
+    result = session_service.delete_session("museloop-envfail", registry=registry)
 
     assert registry.events == ["post_kill_terminal", "post_kill_session"]
-    assert result["deleted"] == ["cao-envfail"]
+    assert result["deleted"] == ["museloop-envfail"]
     assert [e["step"] for e in result["errors"]] == ["clear_session_env"]
-    assert database.list_terminals_by_session("cao-envfail") == []
+    assert database.list_terminals_by_session("museloop-envfail") == []
 
 
 def test_tail_guard_does_not_mask_an_unconfirmed_kill(real_db, runtime, monkeypatch):
@@ -1955,7 +1955,7 @@ def test_tail_guard_does_not_mask_an_unconfirmed_kill(real_db, runtime, monkeypa
     """
     backend = FakeTmuxBackend(kill_fails=True)
     set_backend(backend)
-    _seed(backend, "cao-tailsafe", [("t1", "w1")], runtime)
+    _seed(backend, "museloop-tailsafe", [("t1", "w1")], runtime)
     swept: List[List[str]] = []
     monkeypatch.setattr(
         session_service,
@@ -1965,12 +1965,12 @@ def test_tail_guard_does_not_mask_an_unconfirmed_kill(real_db, runtime, monkeypa
 
     registry = RecordingRegistry()
     with pytest.raises(RuntimeError, match="still exists after kill_session"):
-        session_service.delete_session("cao-tailsafe", registry=registry)
+        session_service.delete_session("museloop-tailsafe", registry=registry)
 
     assert registry.events == []
     assert swept == []
-    assert backend.session_exists("cao-tailsafe") is True
-    assert {r["id"] for r in database.list_terminals_by_session("cao-tailsafe")} == {"t1"}
+    assert backend.session_exists("museloop-tailsafe") is True
+    assert {r["id"] for r in database.list_terminals_by_session("museloop-tailsafe")} == {"t1"}
     assert runtime.is_fully_live("t1")
 
 
@@ -2022,20 +2022,20 @@ def test_row_write_failure_kills_the_session_it_just_created(real_db, runtime, m
 
     with pytest.raises(OperationalError, match="database is locked"):
         _create_in_thread_kw(
-            session_name="cao-rollback",
+            session_name="museloop-rollback",
             new_session=True,
             env_vars={"SECRET": "s3cret"},
         )
 
     # The session this call created is GONE — not left running behind a failed
     # create, and not waiting on an out-of-band reconciliation to notice it.
-    assert backend.session_exists("cao-rollback") is False
+    assert backend.session_exists("museloop-rollback") is False
     assert backend.kill_session_calls == 1
     # Neither store holds anything for the name: no orphan in EITHER direction.
-    assert database.list_terminals_by_session("cao-rollback") == []
+    assert database.list_terminals_by_session("museloop-rollback") == []
     # Forwarded env is dropped with the session, so the secret cannot linger in
     # memory or bleed into a future reuse of the name.
-    assert session_env.get_session_env("cao-rollback") == {}
+    assert session_env.get_session_env("museloop-rollback") == {}
 
 
 def test_row_write_failure_kills_only_the_window_it_added(real_db, runtime, monkeypatch):
@@ -2053,20 +2053,20 @@ def test_row_write_failure_kills_only_the_window_it_added(real_db, runtime, monk
     """
     backend = FakeTmuxBackend()
     set_backend(backend)
-    _seed(backend, "cao-existing", [("t-peer", "w-peer")], runtime)
+    _seed(backend, "museloop-existing", [("t-peer", "w-peer")], runtime)
     monkeypatch.setattr(terminal_service, "db_create_terminal", _db_locked)
 
     with pytest.raises(OperationalError, match="database is locked"):
-        _create_in_thread_kw(session_name="cao-existing", new_session=False)
+        _create_in_thread_kw(session_name="museloop-existing", new_session=False)
 
     # The added window is gone...
     assert backend.kill_window_calls == 1
     # ...and the pre-existing session survived with its own window untouched.
-    assert backend.session_exists("cao-existing") is True
-    assert backend.windows("cao-existing") == {"w-peer"}
+    assert backend.session_exists("museloop-existing") is True
+    assert backend.windows("museloop-existing") == {"w-peer"}
     assert backend.kill_session_calls == 0
     # The peer terminal is untouched in both stores.
-    assert {r["id"] for r in database.list_terminals_by_session("cao-existing")} == {"t-peer"}
+    assert {r["id"] for r in database.list_terminals_by_session("museloop-existing")} == {"t-peer"}
     assert runtime.is_fully_live("t-peer")
 
 
@@ -2092,7 +2092,7 @@ def test_rollback_clears_forwarded_env_even_when_the_kill_raises_base_exception(
     ``finally``, not as a following statement, for exactly this case: with two
     sequential ``try/except Exception`` blocks a ``KeyboardInterrupt``/
     ``SystemExit`` from the kill skips the clear entirely, leaving an operator's
-    forwarded secret (``cao launch --env``) in the process-global map keyed to a
+    forwarded secret (``museloop launch --env``) in the process-global map keyed to a
     session name that no longer has a live session — and which a later launch can
     reuse and silently inherit. ``finally`` still lets the BaseException
     propagate, which is required: a Ctrl-C must not be swallowed here.
@@ -2106,7 +2106,7 @@ def test_rollback_clears_forwarded_env_even_when_the_kill_raises_base_exception(
     # `except Exception` cannot catch a BaseException either.
     with pytest.raises(KeyboardInterrupt):
         _create_in_thread_kw(
-            session_name="cao-ctrl-c",
+            session_name="museloop-ctrl-c",
             new_session=True,
             env_vars={"SECRET": "s3cret"},
         )
@@ -2115,9 +2115,9 @@ def test_rollback_clears_forwarded_env_even_when_the_kill_raises_base_exception(
     # rollback that never ran) ...
     assert backend.kill_session_calls == 1
     # ... and the secret is gone regardless of how that attempt ended.
-    assert session_env.get_session_env("cao-ctrl-c") == {}
+    assert session_env.get_session_env("museloop-ctrl-c") == {}
     # The row write is what failed, so neither store should hold a row.
-    assert database.list_terminals_by_session("cao-ctrl-c") == []
+    assert database.list_terminals_by_session("museloop-ctrl-c") == []
     # The lifecycle lock is released on the BaseException path too — a leaked
     # lock would deadlock every later create/teardown of this name, so prove a
     # subsequent acquire of the SAME name still succeeds promptly.
@@ -2125,7 +2125,7 @@ def test_rollback_clears_forwarded_env_even_when_the_kill_raises_base_exception(
     acquired = threading.Event()
 
     def _reacquire():
-        with session_lock.session_lifecycle_lock("cao-ctrl-c"):
+        with session_lock.session_lifecycle_lock("museloop-ctrl-c"):
             acquired.set()
 
     t = threading.Thread(target=_reacquire, daemon=True)
@@ -2230,8 +2230,8 @@ def test_cancelled_create_rolls_back_worker_blocked_on_lifecycle_lock(
     _signalling_row_delete(monkeypatch, rolled_back)
 
     def _hold_lock():
-        with session_lock.session_lifecycle_lock("cao-cancel-lock"):
-            _wait_until_lock_contended("cao-cancel-lock")
+        with session_lock.session_lifecycle_lock("museloop-cancel-lock"):
+            _wait_until_lock_contended("museloop-cancel-lock")
             worker_blocked.set()
             assert release_worker.wait(DEADLOCK_TIMEOUT), "scenario never released the holder"
 
@@ -2239,7 +2239,7 @@ def test_cancelled_create_rolls_back_worker_blocked_on_lifecycle_lock(
     holder.start()
     try:
         raised = _cancel_create_scenario(
-            "cao-cancel-lock", worker_blocked, release_worker, rolled_back
+            "museloop-cancel-lock", worker_blocked, release_worker, rolled_back
         )
     finally:
         release_worker.set()
@@ -2247,8 +2247,8 @@ def test_cancelled_create_rolls_back_worker_blocked_on_lifecycle_lock(
 
     assert isinstance(raised, asyncio.CancelledError), f"expected CancelledError, got {raised!r}"
     # Both stores empty: the void-created session and its row were compensated.
-    assert backend.session_exists("cao-cancel-lock") is False
-    assert database.list_terminals_by_session("cao-cancel-lock") == []
+    assert backend.session_exists("museloop-cancel-lock") is False
+    assert database.list_terminals_by_session("museloop-cancel-lock") == []
     # The name is reusable: no lock entry leaked.
     assert session_lock._session_locks == {}
 
@@ -2300,7 +2300,7 @@ def test_cancelled_create_compensation_holds_the_lifecycle_lock(real_db, runtime
     def _contend():
         try:
             assert backend.in_kill.wait(DEADLOCK_TIMEOUT), "compensator never reached its kill"
-            with session_lock.session_lifecycle_lock("cao-cancel-lockheld"):
+            with session_lock.session_lifecycle_lock("museloop-cancel-lockheld"):
                 contender_acquired.set()
         except BaseException as exc:  # noqa: BLE001 — recorded for the main thread
             thread_errors["contender"] = exc
@@ -2311,7 +2311,7 @@ def test_cancelled_create_compensation_holds_the_lifecycle_lock(real_db, runtime
             # Holder (the compensator) + contender both registered: the
             # contender is committed to lock.acquire() and provably cannot be
             # inside its critical section while the compensator's kill is gated.
-            _wait_until_lock_contended("cao-cancel-lockheld")
+            _wait_until_lock_contended("museloop-cancel-lockheld")
             assert (
                 not contender_acquired.is_set()
             ), "compensation ran without holding the lifecycle lock"
@@ -2329,7 +2329,7 @@ def test_cancelled_create_compensation_holds_the_lifecycle_lock(real_db, runtime
     referee.start()
     try:
         raised = _cancel_create_scenario(
-            "cao-cancel-lockheld", worker_blocked, release_worker, rolled_back
+            "museloop-cancel-lockheld", worker_blocked, release_worker, rolled_back
         )
     finally:
         backend.kill_release.set()
@@ -2340,8 +2340,8 @@ def test_cancelled_create_compensation_holds_the_lifecycle_lock(real_db, runtime
     assert isinstance(raised, asyncio.CancelledError), f"expected CancelledError, got {raised!r}"
     # The contender got the name once compensation finished — nothing leaked.
     assert contender_acquired.is_set(), "contender never acquired after compensation"
-    assert backend.session_exists("cao-cancel-lockheld") is False
-    assert database.list_terminals_by_session("cao-cancel-lockheld") == []
+    assert backend.session_exists("museloop-cancel-lockheld") is False
+    assert database.list_terminals_by_session("museloop-cancel-lockheld") == []
     assert session_lock._session_locks == {}
 
 
@@ -2368,14 +2368,14 @@ def test_cancelled_create_rolls_back_worker_blocked_in_row_write(real_db, runtim
 
     monkeypatch.setattr(terminal_service, "db_create_terminal", gated_create)
 
-    raised = _cancel_create_scenario("cao-cancel-row", worker_blocked, release_worker, rolled_back)
+    raised = _cancel_create_scenario("museloop-cancel-row", worker_blocked, release_worker, rolled_back)
 
     assert isinstance(raised, asyncio.CancelledError), f"expected CancelledError, got {raised!r}"
     # The session provably existed when the worker was parked in the row write
     # (create_session precedes db_create_terminal under the lock), so an empty
     # backend here is the compensator's doing, not a create that never ran.
-    assert backend.session_exists("cao-cancel-row") is False
-    assert database.list_terminals_by_session("cao-cancel-row") == []
+    assert backend.session_exists("museloop-cancel-row") is False
+    assert database.list_terminals_by_session("museloop-cancel-row") == []
     assert session_lock._session_locks == {}
     # #1458: the worker registers the FIFO reader and the provider before it
     # returns, so the compensator must also undo those, or a cancelled create
@@ -2410,11 +2410,11 @@ def test_post_commit_failure_rollback_kills_the_session_it_created(real_db, runt
     _fail_in_provider_init(monkeypatch)
 
     with pytest.raises(RuntimeError, match="provider init boom"):
-        _create_in_thread_kw(session_name="cao-lonely", new_session=True)
+        _create_in_thread_kw(session_name="museloop-lonely", new_session=True)
 
     assert backend.kill_session_calls == 1
-    assert backend.session_exists("cao-lonely") is False
-    assert database.list_terminals_by_session("cao-lonely") == []
+    assert backend.session_exists("museloop-lonely") is False
+    assert database.list_terminals_by_session("museloop-lonely") == []
 
 
 def test_post_commit_failure_rollback_leaves_a_newer_incarnation_alone(
@@ -2425,7 +2425,7 @@ def test_post_commit_failure_rollback_leaves_a_newer_incarnation_alone(
     backend = FakeTmuxBackend()
     set_backend(backend)
     _fail_in_provider_init(monkeypatch)
-    name = "cao-rebuilt"
+    name = "museloop-rebuilt"
 
     def _teardown_and_rebuild_between_failure_and_rollback(tid):
         # Runs inside the outer failure handler, BEFORE the backend rollback:
@@ -2468,7 +2468,7 @@ def test_post_commit_window_rollback_leaves_a_window_it_no_longer_owns_alone(
     untouched throughout."""
     backend = FakeTmuxBackend()
     set_backend(backend)
-    _seed(backend, "cao-existing", [("t-peer", "w-peer")], runtime)
+    _seed(backend, "museloop-existing", [("t-peer", "w-peer")], runtime)
     _fail_in_provider_init(monkeypatch)
 
     def _someone_else_took_over_the_window(tid):
@@ -2483,14 +2483,14 @@ def test_post_commit_window_rollback_leaves_a_window_it_no_longer_owns_alone(
     )
 
     with pytest.raises(RuntimeError, match="provider init boom"):
-        _create_in_thread_kw(session_name="cao-existing", new_session=False)
+        _create_in_thread_kw(session_name="museloop-existing", new_session=False)
 
     # Row gone -> the rollback did not kill anything, window or session.
     assert backend.kill_window_calls == 0
     assert backend.kill_session_calls == 0
-    assert backend.session_exists("cao-existing") is True
-    assert "w-peer" in backend.windows("cao-existing")
-    assert {r["id"] for r in database.list_terminals_by_session("cao-existing")} == {"t-peer"}
+    assert backend.session_exists("museloop-existing") is True
+    assert "w-peer" in backend.windows("museloop-existing")
+    assert {r["id"] for r in database.list_terminals_by_session("museloop-existing")} == {"t-peer"}
     assert runtime.is_fully_live("t-peer")
 
 
@@ -2501,7 +2501,7 @@ def test_failure_rollback_does_not_treat_a_retained_row_as_current_ownership(
     """A retained row from the old generation cannot authorize killing its replacement."""
     backend = FakeTmuxBackend()
     set_backend(backend)
-    name = "cao-retained-rebuilt"
+    name = "museloop-retained-rebuilt"
     if not new_session:
         _seed(backend, name, [("t-peer", "w-peer")], runtime)
     _fail_in_provider_init(monkeypatch)
@@ -2551,7 +2551,7 @@ def test_cancelled_failure_rollback_clears_external_owner_and_retains_cleanup_re
 
     backend = FakeTmuxBackend()
     set_backend(backend)
-    name = "cao-owner-cleanup-retry"
+    name = "museloop-owner-cleanup-retry"
     if not new_session:
         _seed(backend, name, [("t-peer", "w-peer")], runtime)
     lock_held = threading.Event()
@@ -2639,7 +2639,7 @@ def test_post_commit_failure_rollback_waits_for_the_lock_off_the_event_loop(
 
     backend = FakeTmuxBackend()
     set_backend(backend)
-    name = "cao-loop-free"
+    name = "museloop-loop-free"
 
     lock_held = threading.Event()
     release_lock = threading.Event()
@@ -2733,7 +2733,7 @@ def test_cancelled_create_compensation_leaves_a_replacement_alone(real_db, runti
 
     backend = FakeTmuxBackend()
     set_backend(backend)
-    name = "cao-cancel-replaced"
+    name = "museloop-cancel-replaced"
 
     worker_blocked = threading.Event()
     release_worker = threading.Event()
@@ -2791,7 +2791,7 @@ def test_cancelled_create_compensation_reclaims_only_its_retained_pending_row(
     """The old pending row is ours to delete, but its replacement runtime is not."""
     backend = FakeTmuxBackend()
     set_backend(backend)
-    name = "cao-cancel-retained"
+    name = "museloop-cancel-retained"
     for tid, incarnation in (("t-old", "inc-old"), ("t-new", "inc-new")):
         database.create_terminal(
             terminal_id=tid,
@@ -2825,7 +2825,7 @@ def test_failure_rollback_does_not_kill_without_a_durable_ownership_witness(
 ):
     backend = FakeTmuxBackend()
     set_backend(backend)
-    name = "cao-unknown-incarnation"
+    name = "museloop-unknown-incarnation"
     database.create_terminal(
         terminal_id="t-old",
         tmux_session=name,
@@ -2924,7 +2924,7 @@ def test_failure_rollback_completes_even_if_cancelled_at_the_lock(
 
     backend = FakeTmuxBackend()
     set_backend(backend)
-    name = "cao-cancel-at-rollback"
+    name = "museloop-cancel-at-rollback"
     if not new_session:
         _seed(backend, name, [("t-peer", "w-peer")], runtime)
 
@@ -3001,12 +3001,12 @@ def test_failure_before_the_worker_runs_raises_the_cause_and_touches_nothing(
     monkeypatch.setattr(terminal_service, "generate_window_name", _boom)
 
     with pytest.raises(RuntimeError, match="pre-worker boom"):
-        _create_in_thread_kw(session_name="cao-never-built", new_session=True)
+        _create_in_thread_kw(session_name="museloop-never-built", new_session=True)
 
     assert backend.kill_session_calls == 0
     assert backend.kill_window_calls == 0
-    assert backend.session_exists("cao-never-built") is False
-    assert database.list_terminals_by_session("cao-never-built") == []
+    assert backend.session_exists("museloop-never-built") is False
+    assert database.list_terminals_by_session("museloop-never-built") == []
     assert session_lock._session_locks == {}
 
 
@@ -3030,7 +3030,7 @@ def test_runner_shutdown_during_failed_create_rollback_terminates(real_db, runti
         session_lock._session_locks.clear()
         backend = FakeTmuxBackend()
         set_backend(backend)
-        name = f"cao-shutdown-{'s' if new_session else 'w'}"
+        name = f"museloop-shutdown-{'s' if new_session else 'w'}"
         if not new_session:
             _seed(backend, name, [("t-peer", "w-peer")], runtime)
         captured: Dict[str, str] = {}

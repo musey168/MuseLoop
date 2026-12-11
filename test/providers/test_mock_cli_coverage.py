@@ -11,8 +11,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-import cli_agent_orchestrator.providers.mock_cli as mock_cli_mod
-from cli_agent_orchestrator.providers.mock_cli import MockCliProvider
+import museloop.providers.mock_cli as mock_cli_mod
+from museloop.providers.mock_cli import MockCliProvider
 
 
 @pytest.mark.asyncio

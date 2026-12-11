@@ -2,7 +2,7 @@
 
 Covers:
 - Route gating (404 when disabled)
-- Scope requirements (cao:read floor, cao:write for resume[])
+- Scope requirements (museloop:read floor, museloop:write for resume[])
 - Lifecycle-legality assertions over recorded streams
 - 501 when ag-ui-protocol extra is missing
 - Full interrupt/resume round-trip through the HTTP layer
@@ -16,10 +16,10 @@ from typing import Any, Dict, List
 import pytest
 from fastapi.testclient import TestClient
 
-import cli_agent_orchestrator.api.main as main
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.services.agui.base import RecordingUiEmitter
-from cli_agent_orchestrator.services.agui.handoff_approval import AgentHandoffWithApproval
+import museloop.api.main as main
+from museloop.api.main import app
+from museloop.services.agui.base import RecordingUiEmitter
+from museloop.services.agui.handoff_approval import AgentHandoffWithApproval
 
 client = TestClient(app, base_url="http://localhost")
 
@@ -85,21 +85,21 @@ class _FakeBus:
 @pytest.fixture(autouse=True)
 def _agui_on(monkeypatch):
     """Enable the AG-UI surface for all tests in this module."""
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "true")
 
 
 @pytest.fixture(autouse=True)
 def _auth_off(monkeypatch):
     """Disable auth by default (tests that need auth override this)."""
     monkeypatch.setattr(main, "is_auth_enabled", lambda: False)
-    monkeypatch.setattr("cli_agent_orchestrator.security.auth.is_auth_enabled", lambda: False)
+    monkeypatch.setattr("museloop.security.auth.is_auth_enabled", lambda: False)
 
 
 @pytest.fixture(autouse=True)
 def _stub_bus(monkeypatch):
     """Replace the SseBus so streaming tests finish immediately."""
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.sse_bus.get_bus",
+        "museloop.services.sse_bus.get_bus",
         lambda: _FakeBus(),
     )
 
@@ -118,8 +118,8 @@ class _FakeBridge:
 
 def test_run_404_when_agui_disabled(monkeypatch):
     """POST /agui/v1/run returns 404 when AG-UI surface is disabled."""
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "false")
-    monkeypatch.delenv("CAO_MCP_APPS_ENABLED", raising=False)
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "false")
+    monkeypatch.delenv("MUSELOOP_MCP_APPS_ENABLED", raising=False)
 
     resp = client.post("/agui/v1/run", json=_minimal_body())
     assert resp.status_code == 404
@@ -127,7 +127,7 @@ def test_run_404_when_agui_disabled(monkeypatch):
 
 def test_run_501_without_agui_extra(monkeypatch):
     """POST /agui/v1/run returns 501 when ag-ui-protocol is not installed."""
-    import cli_agent_orchestrator.services.agui.run_plane as run_plane_mod
+    import museloop.services.agui.run_plane as run_plane_mod
 
     original = run_plane_mod.AG_UI_AVAILABLE
     try:
@@ -147,11 +147,11 @@ def test_run_501_without_agui_extra(monkeypatch):
 
 
 def test_run_requires_read_scope(monkeypatch):
-    """POST /agui/v1/run requires at least cao:read scope when auth is enabled."""
+    """POST /agui/v1/run requires at least museloop:read scope when auth is enabled."""
     monkeypatch.setattr(main, "is_auth_enabled", lambda: True)
-    monkeypatch.setattr("cli_agent_orchestrator.security.auth.is_auth_enabled", lambda: True)
+    monkeypatch.setattr("museloop.security.auth.is_auth_enabled", lambda: True)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.security.auth.extract_scopes_from_token", lambda tok: []
+        "museloop.security.auth.extract_scopes_from_token", lambda tok: []
     )
 
     resp = client.post(
@@ -163,12 +163,12 @@ def test_run_requires_read_scope(monkeypatch):
 
 
 def test_run_read_scope_sufficient_without_resume(monkeypatch):
-    """cao:read is sufficient when resume[] is empty."""
+    """museloop:read is sufficient when resume[] is empty."""
     monkeypatch.setattr(main, "is_auth_enabled", lambda: True)
-    monkeypatch.setattr("cli_agent_orchestrator.security.auth.is_auth_enabled", lambda: True)
+    monkeypatch.setattr("museloop.security.auth.is_auth_enabled", lambda: True)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.security.auth.extract_scopes_from_token",
-        lambda tok: ["cao:read"],
+        "museloop.security.auth.extract_scopes_from_token",
+        lambda tok: ["museloop:read"],
     )
 
     resp = client.post(
@@ -181,12 +181,12 @@ def test_run_read_scope_sufficient_without_resume(monkeypatch):
 
 
 def test_run_write_required_for_resume(monkeypatch):
-    """cao:write is required when resume[] is non-empty."""
+    """museloop:write is required when resume[] is non-empty."""
     monkeypatch.setattr(main, "is_auth_enabled", lambda: True)
-    monkeypatch.setattr("cli_agent_orchestrator.security.auth.is_auth_enabled", lambda: True)
+    monkeypatch.setattr("museloop.security.auth.is_auth_enabled", lambda: True)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.security.auth.extract_scopes_from_token",
-        lambda tok: ["cao:read"],
+        "museloop.security.auth.extract_scopes_from_token",
+        lambda tok: ["museloop:read"],
     )
 
     body = _minimal_body(
@@ -205,16 +205,16 @@ def test_run_write_required_for_resume(monkeypatch):
         headers={"Authorization": "Bearer test-token"},
     )
     assert resp.status_code == 403
-    assert "cao:write" in resp.json()["detail"]
+    assert "museloop:write" in resp.json()["detail"]
 
 
 def test_run_write_scope_allows_resume(monkeypatch):
-    """cao:write permits resume[] entries."""
+    """museloop:write permits resume[] entries."""
     monkeypatch.setattr(main, "is_auth_enabled", lambda: True)
-    monkeypatch.setattr("cli_agent_orchestrator.security.auth.is_auth_enabled", lambda: True)
+    monkeypatch.setattr("museloop.security.auth.is_auth_enabled", lambda: True)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.security.auth.extract_scopes_from_token",
-        lambda tok: ["cao:read", "cao:write"],
+        "museloop.security.auth.extract_scopes_from_token",
+        lambda tok: ["museloop:read", "museloop:write"],
     )
 
     # Even though the interrupt doesn't exist, we should get past the auth gate
@@ -426,7 +426,7 @@ def test_run_resume_delivery_failure_emits_run_error(monkeypatch):
     """A delivery failure during run-plane resume ends with RUN_ERROR, and the
     interrupt is left unresolved (retryable) rather than finishing as success."""
     monkeypatch.setattr(main, "is_auth_enabled", lambda: False)
-    monkeypatch.setattr("cli_agent_orchestrator.security.auth.is_auth_enabled", lambda: False)
+    monkeypatch.setattr("museloop.security.auth.is_auth_enabled", lambda: False)
 
     construct = AgentHandoffWithApproval(
         emitter=RecordingUiEmitter(), answer_delivery=_FailingDelivery()
@@ -467,7 +467,7 @@ def test_run_resume_retry_reachable_after_delivery_failure(monkeypatch):
     """After a delivery-failure RUN_ERROR, the interrupt is still open and a
     FRESH run carrying the same resume[] can retry and succeed (A's core value)."""
     monkeypatch.setattr(main, "is_auth_enabled", lambda: False)
-    monkeypatch.setattr("cli_agent_orchestrator.security.auth.is_auth_enabled", lambda: False)
+    monkeypatch.setattr("museloop.security.auth.is_auth_enabled", lambda: False)
 
     construct = AgentHandoffWithApproval(
         emitter=RecordingUiEmitter(), answer_delivery=_FailingDelivery()
@@ -504,7 +504,7 @@ def test_run_resume_retry_reachable_after_delivery_failure(monkeypatch):
 def test_accept_text_event_stream_content_type(client, monkeypatch):
     """Accept: text/event-stream returns negotiated content type from encoder."""
     monkeypatch.setattr(main, "is_auth_enabled", lambda: False)
-    monkeypatch.setattr("cli_agent_orchestrator.security.auth.is_auth_enabled", lambda: False)
+    monkeypatch.setattr("museloop.security.auth.is_auth_enabled", lambda: False)
 
     body = _minimal_body()
     resp = client.post(
@@ -520,7 +520,7 @@ def test_accept_text_event_stream_content_type(client, monkeypatch):
 def test_absent_accept_header_defaults_to_sse(client, monkeypatch):
     """Absent Accept header defaults to text/event-stream (unchanged from today)."""
     monkeypatch.setattr(main, "is_auth_enabled", lambda: False)
-    monkeypatch.setattr("cli_agent_orchestrator.security.auth.is_auth_enabled", lambda: False)
+    monkeypatch.setattr("museloop.security.auth.is_auth_enabled", lambda: False)
 
     body = _minimal_body()
     resp = client.post("/agui/v1/run", json=body)

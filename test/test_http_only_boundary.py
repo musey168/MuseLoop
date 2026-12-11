@@ -1,6 +1,6 @@
 """Guard test: the MCP boundary must stay HTTP-only.
 
-Every module under ``src/cli_agent_orchestrator/mcp_server/`` reaches Backplane
+Every module under ``src/museloop/mcp_server/`` reaches Backplane
 state exclusively through the FastAPI REST/SSE surface over HTTP (or through
 process-local read-only services). It must never import the state clients
 ``clients.tmux`` or ``clients.database`` directly. This test AST-scans every
@@ -55,13 +55,13 @@ from typing import (
 
 import pytest
 
-import cli_agent_orchestrator
+import museloop
 
 # Forbidden import targets. Both the dotted module path and any submodule of it
 # (e.g. ``clients.database.terminals``) are rejected.
 FORBIDDEN_MODULES = (
-    "cli_agent_orchestrator.clients.tmux",
-    "cli_agent_orchestrator.clients.database",
+    "museloop.clients.tmux",
+    "museloop.clients.database",
 )
 
 # Bare suffixes used to also catch relative or partially-qualified imports such
@@ -89,23 +89,23 @@ _KNOWN_STATE_MODULE_REASONS: Dict[str, str] = {
     # Writes memory metadata rows and wiki files: SessionLocal,
     # MemoryMetadataModel, record_project_alias (memory_service.py:299, :391,
     # :433, :493, :1150).
-    "cli_agent_orchestrator.services.memory_service": (
+    "museloop.services.memory_service": (
         "opens clients.database (SessionLocal, MemoryMetadataModel) to read and "
         "write memory rows"
     ),
     # Reads/writes WorkflowOutcomeModel rows (outcome_service.py:89, :131, :175).
-    "cli_agent_orchestrator.services.outcome_service": (
+    "museloop.services.outcome_service": (
         "opens clients.database (SessionLocal, WorkflowOutcomeModel) for workflow " "outcome rows"
     ),
-    # Module-scope ``from cli_agent_orchestrator.clients import database``
+    # Module-scope ``from museloop.clients import database``
     # (ephemeral_service.py:22), so merely importing it binds the state client
     # into the MCP process.
-    "cli_agent_orchestrator.services.ephemeral_service": (
+    "museloop.services.ephemeral_service": (
         "imports clients.database at module scope (ephemeral_service.py:22)"
     ),
     # Module-scope import of MemoryMetadataModel, SessionLocal, TerminalModel,
     # VaultNoteModel, VaultRecallCounterModel (vault/reader.py:15-21).
-    "cli_agent_orchestrator.services.vault.reader": (
+    "museloop.services.vault.reader": (
         "imports clients.database models at module scope (vault/reader.py:15-21)"
     ),
 }
@@ -165,7 +165,7 @@ DUAL_MODE_ALLOWLIST: Dict[PinKey, Pin] = {
     (
         "mcp_server/server.py",
         MODULE_SCOPE,
-        "cli_agent_orchestrator.services.memory_service",
+        "museloop.services.memory_service",
     ): Pin(
         ("MEMORY_DISABLED_MESSAGE", "MemoryDisabledError", "MemoryPartialWriteError"),
         "a message constant and two exception types -- no client is used "
@@ -175,7 +175,7 @@ DUAL_MODE_ALLOWLIST: Dict[PinKey, Pin] = {
     (
         "mcp_server/server.py",
         MODULE_SCOPE,
-        "cli_agent_orchestrator.services.outcome_service",
+        "museloop.services.outcome_service",
     ): Pin(
         ("LEARNING_DISABLED_CODE",),
         "one constant only; the report_outcome and store_lesson write paths are "
@@ -184,7 +184,7 @@ DUAL_MODE_ALLOWLIST: Dict[PinKey, Pin] = {
     (
         "mcp_server/server.py",
         "memory_store",
-        "cli_agent_orchestrator.services.memory_service",
+        "museloop.services.memory_service",
     ): Pin(
         ("MemoryService",),
         "dual-mode: remote fallback is memory_gateway.store_memory "
@@ -193,7 +193,7 @@ DUAL_MODE_ALLOWLIST: Dict[PinKey, Pin] = {
     (
         "mcp_server/server.py",
         "memory_recall",
-        "cli_agent_orchestrator.services.memory_service",
+        "museloop.services.memory_service",
     ): Pin(
         ("MemoryService",),
         "dual-mode: remote fallback is memory_gateway.recall_memory "
@@ -202,7 +202,7 @@ DUAL_MODE_ALLOWLIST: Dict[PinKey, Pin] = {
     (
         "mcp_server/server.py",
         "memory_related",
-        "cli_agent_orchestrator.services.memory_service",
+        "museloop.services.memory_service",
     ): Pin(
         ("MemoryService",),
         "dual-mode: remote fallback is memory_gateway.related_memory "
@@ -211,7 +211,7 @@ DUAL_MODE_ALLOWLIST: Dict[PinKey, Pin] = {
     (
         "mcp_server/server.py",
         "memory_restore",
-        "cli_agent_orchestrator.services.memory_service",
+        "museloop.services.memory_service",
     ): Pin(
         ("MemoryService",),
         "dual-mode: remote fallback is memory_gateway.restore_memory "
@@ -220,7 +220,7 @@ DUAL_MODE_ALLOWLIST: Dict[PinKey, Pin] = {
     (
         "mcp_server/server.py",
         "memory_forget",
-        "cli_agent_orchestrator.services.memory_service",
+        "museloop.services.memory_service",
     ): Pin(
         ("MemoryService",),
         "dual-mode: remote fallback is memory_gateway.forget_memory "
@@ -229,7 +229,7 @@ DUAL_MODE_ALLOWLIST: Dict[PinKey, Pin] = {
     (
         "mcp_server/server.py",
         "memory_recall",
-        "cli_agent_orchestrator.services.vault.reader",
+        "museloop.services.vault.reader",
     ): Pin(
         ("MEMORY_MANAGER_PROFILE",),
         "a str constant (vault/reader.py:37) -- no client is used",
@@ -237,7 +237,7 @@ DUAL_MODE_ALLOWLIST: Dict[PinKey, Pin] = {
     (
         "mcp_server/server.py",
         "assign_elastic",
-        "cli_agent_orchestrator.services.ephemeral_service",
+        "museloop.services.ephemeral_service",
     ): Pin(
         ("log_refusal",),
         "a logger.warning with no state access (ephemeral_service.py:152)",
@@ -245,7 +245,7 @@ DUAL_MODE_ALLOWLIST: Dict[PinKey, Pin] = {
     (
         "mcp_server/server.py",
         "_create_ephemeral_from_arguments",
-        "cli_agent_orchestrator.services.ephemeral_service",
+        "museloop.services.ephemeral_service",
     ): Pin(
         ("log_refusal",),
         "a logger.warning with no state access (ephemeral_service.py:152)",
@@ -267,7 +267,7 @@ KNOWN_GAP_ALLOWLIST: Dict[PinKey, Pin] = {}
 
 ALLOWLIST: Dict[PinKey, Pin] = {**DUAL_MODE_ALLOWLIST, **KNOWN_GAP_ALLOWLIST}
 
-_PACKAGE_ROOT = Path(cli_agent_orchestrator.__file__).parent
+_PACKAGE_ROOT = Path(museloop.__file__).parent
 _MCP_SERVER_DIR = _PACKAGE_ROOT / "mcp_server"
 
 # Top-level package directories the derivation does not scan: ``clients`` is
@@ -628,9 +628,9 @@ def test_walker_sees_function_scoped_imports() -> None:
         "import os\n"
         "\n"
         "async def store_lesson():\n"
-        "    from cli_agent_orchestrator.services.memory_service import MemoryService\n"
+        "    from museloop.services.memory_service import MemoryService\n"
         "    if True:\n"
-        "        from cli_agent_orchestrator.clients import database\n"
+        "        from museloop.clients import database\n"
         "    return MemoryService(), database\n"
     )
     seen = {(site.scope, site.module, site.names) for site in _scoped_imports(tree)}
@@ -638,13 +638,13 @@ def test_walker_sees_function_scoped_imports() -> None:
     assert (MODULE_SCOPE, "os", (WHOLE_MODULE,)) in seen
     assert (
         "store_lesson",
-        "cli_agent_orchestrator.services.memory_service",
+        "museloop.services.memory_service",
         ("MemoryService",),
     ) in seen
     # Nested inside an `if` inside the function: still attributed to the tool.
-    assert ("store_lesson", "cli_agent_orchestrator.clients", ("database",)) in seen
-    assert _forbidden_root("cli_agent_orchestrator.services.memory_service.MemoryService") == (
-        "cli_agent_orchestrator.services.memory_service"
+    assert ("store_lesson", "museloop.clients", ("database",)) in seen
+    assert _forbidden_root("museloop.services.memory_service.MemoryService") == (
+        "museloop.services.memory_service"
     )
 
 
@@ -655,12 +655,12 @@ def test_walker_sees_function_scoped_imports() -> None:
 
 # The module-scope block server.py has today, which the first two pins cover.
 _PINNED_MODULE_BLOCK = (
-    "from cli_agent_orchestrator.services.memory_service import (\n"
+    "from museloop.services.memory_service import (\n"
     "    MEMORY_DISABLED_MESSAGE,\n"
     "    MemoryDisabledError,\n"
     "    MemoryPartialWriteError,\n"
     ")\n"
-    "from cli_agent_orchestrator.services.outcome_service import LEARNING_DISABLED_CODE\n"
+    "from museloop.services.outcome_service import LEARNING_DISABLED_CODE\n"
 )
 
 _SERVER_REL = "mcp_server/server.py"
@@ -689,22 +689,22 @@ _SERVER_MUTATIONS: List[Tuple[str, str, str]] = [
         )
         + "\nasync def zz_probe(content):\n    return MemoryService().store(content)\n",
         "imports ['MemoryService'] from state module "
-        "'cli_agent_orchestrator.services.memory_service' but the pin allows only",
+        "'museloop.services.memory_service' but the pin allows only",
     ),
     (
         "P2-2: a second module-scope from-import of the same module",
         _PINNED_MODULE_BLOCK
-        + "from cli_agent_orchestrator.services.memory_service import MemoryService\n",
+        + "from museloop.services.memory_service import MemoryService\n",
         "imports ['MemoryService']",
     ),
     (
         "P2-2: plain import binds the whole module at module scope",
-        _PINNED_MODULE_BLOCK + "import cli_agent_orchestrator.services.memory_service as ms\n",
+        _PINNED_MODULE_BLOCK + "import museloop.services.memory_service as ms\n",
         "binds the whole module from state module",
     ),
     (
         "P2-2: from-package import binds the whole module at module scope",
-        _PINNED_MODULE_BLOCK + "from cli_agent_orchestrator.services import memory_service\n",
+        _PINNED_MODULE_BLOCK + "from museloop.services import memory_service\n",
         "binds the whole module from state module",
     ),
     (
@@ -714,32 +714,32 @@ _SERVER_MUTATIONS: List[Tuple[str, str, str]] = [
             "import LEARNING_DISABLED_CODE, record_outcome\n",
         ),
         "imports ['record_outcome'] from state module "
-        "'cli_agent_orchestrator.services.outcome_service'",
+        "'museloop.services.outcome_service'",
     ),
     (
         "#744 shape: MemoryService imported inside an unpinned tool",
         _PINNED_MODULE_BLOCK + "\nasync def store_lesson(content):\n"
-        "    from cli_agent_orchestrator.services.memory_service import MemoryService\n"
+        "    from museloop.services.memory_service import MemoryService\n"
         "    return MemoryService().store(content)\n",
-        "(store_lesson) imports state module 'cli_agent_orchestrator.services.memory_service'",
+        "(store_lesson) imports state module 'museloop.services.memory_service'",
     ),
     (
         "P3-2: state module outside services/ imported inside a tool",
         _PINNED_MODULE_BLOCK + "\nasync def zz_probe():\n"
-        "    from cli_agent_orchestrator.decisions.store import DecisionStore\n"
+        "    from museloop.decisions.store import DecisionStore\n"
         "    return DecisionStore\n",
-        "(zz_probe) imports state module 'cli_agent_orchestrator.decisions.store'",
+        "(zz_probe) imports state module 'museloop.decisions.store'",
     ),
     (
         "P3-2: provider manager imported at module scope",
         _PINNED_MODULE_BLOCK
-        + "from cli_agent_orchestrator.providers.manager import provider_manager\n",
-        "(<module>) imports state module 'cli_agent_orchestrator.providers.manager'",
+        + "from museloop.providers.manager import provider_manager\n",
+        "(<module>) imports state module 'museloop.providers.manager'",
     ),
     (
         "pinned tool reaching for a name its pin does not allow",
         _PINNED_MODULE_BLOCK + "\nasync def memory_store(content):\n"
-        "    from cli_agent_orchestrator.services.memory_service import (\n"
+        "    from museloop.services.memory_service import (\n"
         "        MemoryService,\n"
         "        record_project_alias,\n"
         "    )\n"
@@ -777,7 +777,7 @@ def test_over_broad_pin_is_reported_stale() -> None:
     """
 
     over_broad: Dict[PinKey, Pin] = {
-        (_SERVER_REL, MODULE_SCOPE, "cli_agent_orchestrator.services.memory_service"): Pin(
+        (_SERVER_REL, MODULE_SCOPE, "museloop.services.memory_service"): Pin(
             (
                 "MEMORY_DISABLED_MESSAGE",
                 "MemoryDisabledError",
@@ -786,7 +786,7 @@ def test_over_broad_pin_is_reported_stale() -> None:
             ),
             "too wide",
         ),
-        (_SERVER_REL, "store_lesson", "cli_agent_orchestrator.services.memory_service"): Pin(
+        (_SERVER_REL, "store_lesson", "museloop.services.memory_service"): Pin(
             ("MemoryService",), "gone"
         ),
     }
@@ -827,14 +827,14 @@ def test_forbidden_state_modules_cover_modules_not_imported_by_mcp_server() -> N
     """
 
     bypass_candidates = (
-        "cli_agent_orchestrator.services.session_service",
-        "cli_agent_orchestrator.services.terminal_service",
-        "cli_agent_orchestrator.services.inbox_service",
-        "cli_agent_orchestrator.services.approval_store",
+        "museloop.services.session_service",
+        "museloop.services.terminal_service",
+        "museloop.services.inbox_service",
+        "museloop.services.approval_store",
         # Outside services/: state modules a services/-only scan missed (P3-2).
-        "cli_agent_orchestrator.decisions.store",
-        "cli_agent_orchestrator.providers.manager",
-        "cli_agent_orchestrator.backends.factory",
+        "museloop.decisions.store",
+        "museloop.providers.manager",
+        "museloop.backends.factory",
     )
     missing = [name for name in bypass_candidates if name not in FORBIDDEN_STATE_MODULES]
     assert not missing, f"derived FORBIDDEN_STATE_MODULES is missing: {missing}"
@@ -863,11 +863,11 @@ def test_derivation_finds_exactly_the_modules_that_name_a_client(tmp_path: Path)
     services.mkdir(parents=True)
     (services / "opens_db_in_function.py").write_text(
         "def store(x):\n"
-        "    from cli_agent_orchestrator.clients.database import SessionLocal\n"
+        "    from museloop.clients.database import SessionLocal\n"
         "    return SessionLocal\n"
     )
     (services / "opens_tmux_at_module.py").write_text(
-        "from cli_agent_orchestrator.clients import tmux\n"
+        "from museloop.clients import tmux\n"
     )
     (services / "opens_db_relative.py").write_text("from ..clients.database import SessionLocal\n")
     (services / "pure.py").write_text("import os\nfrom fakepkg.utils import helper\n")
@@ -876,11 +876,11 @@ def test_derivation_finds_exactly_the_modules_that_name_a_client(tmp_path: Path)
     )
     decisions = pkg / "decisions"
     decisions.mkdir()
-    (decisions / "store.py").write_text("from cli_agent_orchestrator.clients.database import x\n")
+    (decisions / "store.py").write_text("from museloop.clients.database import x\n")
     for excluded in _UNSCANNED_TOP_LEVEL:
         (pkg / excluded).mkdir()
         (pkg / excluded / "inner.py").write_text(
-            "from cli_agent_orchestrator.clients.database import SessionLocal\n"
+            "from museloop.clients.database import SessionLocal\n"
         )
 
     derived = _derive_forbidden_state_modules(package_root=pkg)

@@ -41,21 +41,21 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     _migrate_workflow_run,
     _migrate_workflow_run_step,
 )
-from cli_agent_orchestrator.constants import WORKFLOW_JOURNAL_RESULT_MAX_BYTES as CAP
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.models.workflow_runtime import RunState, StepState
-from cli_agent_orchestrator.services import (
+from museloop.constants import WORKFLOW_JOURNAL_RESULT_MAX_BYTES as CAP
+from museloop.models.terminal import TerminalStatus
+from museloop.models.workflow_runtime import RunState, StepState
+from museloop.services import (
     agent_step,
     script_runner,
     workflow_journal,
     workflow_service,
 )
-from cli_agent_orchestrator.services.agent_step import run_agent_step
-from cli_agent_orchestrator.services.script_runner import (
+from museloop.services.agent_step import run_agent_step
+from museloop.services.script_runner import (
     _ERROR_TRUNCATION_MARKER,
     ScriptRunRecord,
     _sanitise_error,
@@ -63,16 +63,16 @@ from cli_agent_orchestrator.services.script_runner import (
     make_step_terminal_recorder,
     record_step_completion,
 )
-from cli_agent_orchestrator.services.secret_gate import redact_secrets
-from cli_agent_orchestrator.services.step_fingerprint import (
+from museloop.services.secret_gate import redact_secrets
+from museloop.services.step_fingerprint import (
     CREATION_ONLY,
     StepCallFields,
     compute,
     scheme_of,
 )
-from cli_agent_orchestrator.services.workflow_service import RunRecord, StepRunState
+from museloop.services.workflow_service import RunRecord, StepRunState
 
-_AGENT_STEP = "cli_agent_orchestrator.services.agent_step"
+_AGENT_STEP = "museloop.services.agent_step"
 
 # Synthetic credential fixture — shaped to match ``secret_gate``'s ``aws_access_key``, never
 # real. It is the pattern of choice for the boundary tests because its match is FIXED-LENGTH
@@ -89,7 +89,7 @@ _FAKE_AWS_KEY = "AKIA" + "IOSFODNN7EXAMPLE"  # 20 chars
 def _journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Temp SQLite journal + an isolated process-local registry around each test."""
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     workflow_service.run_registry.clear()
@@ -119,7 +119,7 @@ def _script_record(run_id: str) -> ScriptRunRecord:
 
 def _env(run_id: str, step_id: str) -> Dict[str, str]:
     """The run/step env a genuine script run-step call carries."""
-    return {"CAO_WORKFLOW_RUN_ID": run_id, "CAO_WORKFLOW_STEP_ID": step_id}
+    return {"MUSELOOP_WORKFLOW_RUN_ID": run_id, "MUSELOOP_WORKFLOW_STEP_ID": step_id}
 
 
 def _fake_terminal(terminal_id: str = "term-new"):
@@ -361,7 +361,7 @@ def test_a_rerun_that_fails_before_its_terminal_exists_does_not_keep_the_old_ter
     attempt's only write. The row must not keep the earlier attempt's terminal, because the
     run view would show it for an attempt that had no terminal.
     """
-    from cli_agent_orchestrator.services.step_result import parse_envelope
+    from museloop.services.step_result import parse_envelope
 
     _script_record("run-rerun")
     hook = make_step_terminal_recorder(_env("run-rerun", "s1"))
@@ -671,7 +671,7 @@ def test_a_settle_with_no_prior_row_logs_the_exact_observation(caplog: pytest.Lo
     """
     _script_record("run-nobegin")
     settle = record_step_completion(_env("run-nobegin", "s1"))
-    with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.services.script_runner"):
+    with caplog.at_level(logging.WARNING, logger="museloop.services.script_runner"):
         settle("term-1", None, "done")
 
     hits = [r for r in caplog.records if "no prior row observed at settle" in r.getMessage()]
@@ -689,7 +689,7 @@ def test_a_settle_after_a_begin_logs_no_such_warning(caplog: pytest.LogCaptureFi
     hook = make_step_terminal_recorder(_env("run-withbegin", "s1"))
     _drive(hook, provider="kiro_cli", agent="dev", prompt="go")
     settle = record_step_completion(_env("run-withbegin", "s1"))
-    with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.services.script_runner"):
+    with caplog.at_level(logging.WARNING, logger="museloop.services.script_runner"):
         settle(record.step_states["s1"].terminal_id, None, "the answer")
 
     assert [r for r in caplog.records if "no prior row observed" in r.getMessage()] == []
@@ -767,7 +767,7 @@ def test_error_keeps_the_suffix_where_the_envelope_keeps_the_prefix():
     Same input, two columns, opposite ends kept — because a message's meaning is front-loaded
     and a traceback's is back-loaded.
     """
-    from cli_agent_orchestrator.services.step_result import build_envelope
+    from museloop.services.step_result import build_envelope
 
     text = "HEAD-MARKER" + ("m" * (CAP + 5000)) + "TAIL-MARKER"
     envelope = build_envelope(text, "failed", None)
@@ -879,7 +879,7 @@ def test_an_unparseable_output_becomes_the_placeholder_rather_than_a_guess():
     stored = _sanitise_output_json("{not json at all")
     assert stored is not None
     parsed = json.loads(stored)
-    assert parsed["cao_output_dropped"] == "unparseable"
+    assert parsed["museloop_output_dropped"] == "unparseable"
     assert _sanitise_output_json(None) is None
 
 
@@ -893,7 +893,7 @@ def test_an_over_large_output_becomes_a_valid_placeholder_that_records_the_drop(
     assert stored is not None
 
     parsed = json.loads(stored)  # must parse — the whole point
-    assert parsed["cao_output_dropped"] == "oversize"
+    assert parsed["museloop_output_dropped"] == "oversize"
     assert parsed["original_bytes"] > CAP
     # NOT a truncation: a prefix of the original would be an invalid document.
     assert not raw.startswith(stored)
@@ -928,7 +928,7 @@ def test_a_ten_megabyte_error_still_settles():
 
 def test_a_ten_megabyte_structured_output_still_settles():
     """The same posture for the structured column, which is replaced rather than truncated."""
-    from cli_agent_orchestrator.services.step_output_store import record_step_output
+    from museloop.services.step_output_store import record_step_output
 
     record = _script_record("run-huge-o")
     record.step_states["s1"] = StepRunState(step_id="s1", state=StepState.RUNNING)
@@ -939,7 +939,7 @@ def test_a_ten_megabyte_structured_output_still_settles():
     row = workflow_journal.get_step("run-huge-o", "s1")
     assert row is not None and row.state == "completed"
     assert row.output_json is not None
-    assert json.loads(row.output_json)["cao_output_dropped"] == "oversize"
+    assert json.loads(row.output_json)["museloop_output_dropped"] == "oversize"
 
 
 # ---------------------------------------------------------------------------
@@ -976,15 +976,15 @@ def test_both_factories_stay_none_without_a_live_script_record():
     """No run/step env, a partial env, or a run absent from the registry -> no callback."""
     assert make_step_terminal_recorder(None) is None
     assert record_step_completion(None) is None
-    assert make_step_terminal_recorder({"CAO_WORKFLOW_RUN_ID": "x"}) is None
-    assert record_step_completion({"CAO_WORKFLOW_STEP_ID": "s1"}) is None
+    assert make_step_terminal_recorder({"MUSELOOP_WORKFLOW_RUN_ID": "x"}) is None
+    assert record_step_completion({"MUSELOOP_WORKFLOW_STEP_ID": "s1"}) is None
     assert make_step_terminal_recorder(_env("ghost", "s1")) is None
     assert record_step_completion(_env("ghost", "s1")) is None
 
 
 def test_a_yaml_tier_record_reaches_neither_callback():
     """A live but non-``ScriptRunRecord`` registry entry is the YAML tier — wholly unaffected."""
-    from cli_agent_orchestrator.models.workflow import WorkflowSpec
+    from museloop.models.workflow import WorkflowSpec
 
     workflow_service.run_registry["run-yaml"] = RunRecord(
         run_id="run-yaml",
@@ -1056,7 +1056,7 @@ def test_a_begin_step_failure_is_swallowed_and_logged(
     monkeypatch.setattr(workflow_journal, "begin_step", _boom)
     hook = make_step_terminal_recorder(_env("run-beginboom", "s1"))
     assert hook is not None
-    with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.services.script_runner"):
+    with caplog.at_level(logging.WARNING, logger="museloop.services.script_runner"):
         hook("term-1", "v2:" + "a" * 64)  # must not raise
 
     assert record.step_states["s1"].terminal_id == "term-1"
@@ -1079,7 +1079,7 @@ def test_a_settle_step_failure_is_swallowed_and_logged(
 
     monkeypatch.setattr(workflow_journal, "settle_step", _boom)
     settle = record_step_completion(_env("run-settleboom", "s1"))
-    with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.services.script_runner"):
+    with caplog.at_level(logging.WARNING, logger="museloop.services.script_runner"):
         settle("term-1", None, "done")  # must not raise
 
     assert record.step_states["s1"].state == StepState.COMPLETED
@@ -1112,7 +1112,7 @@ def test_a_full_drive_settles_completed_with_a_readable_envelope():
     ``begin_step`` recorded survives the settle (unit 6 BR-9 — ``settle_step`` never writes
     that column).
     """
-    from cli_agent_orchestrator.services.step_result import parse_envelope
+    from museloop.services.step_result import parse_envelope
 
     record = _script_record("run-e2e")
     hook = make_step_terminal_recorder(_env("run-e2e", "s1"))

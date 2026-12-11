@@ -11,19 +11,19 @@ import os
 
 import pytest
 
-from cli_agent_orchestrator.services import settings_service
-from cli_agent_orchestrator.utils import agent_profiles
+from museloop.services import settings_service
+from museloop.utils import agent_profiles
 
 
 def _pin_install_dirs(monkeypatch, tmp_path) -> None:
-    """Point every ``cao install`` sink at ``tmp_path``.
+    """Point every ``museloop install`` sink at ``tmp_path``.
 
-    ``read_profile_entry`` hashes the files ``cao install`` wrote for each listed name (the Kiro agent
+    ``read_profile_entry`` hashes the files ``museloop install`` wrote for each listed name (the Kiro agent
     JSON, the Copilot and OpenCode agent files, the installed context copy). Those default to real paths
     under the invoking user's home, so without pinning them a developer with ``reviewer`` installed for
     Kiro would digest a different set than CI does.
     """
-    from cli_agent_orchestrator.services import install_service
+    from museloop.services import install_service
 
     for attr in (
         "KIRO_AGENTS_DIR",
@@ -34,7 +34,7 @@ def _pin_install_dirs(monkeypatch, tmp_path) -> None:
         monkeypatch.setattr(install_service, attr, tmp_path / "install" / attr.lower())
     # The shared OpenCode config is an installed artifact too (PR #1000 round 2, P2-1); unpinned, the
     # digest would read, and the artifact tests would WRITE, ~/.aws/opencode/opencode.json.
-    from cli_agent_orchestrator.utils import opencode_config
+    from museloop.utils import opencode_config
 
     monkeypatch.setattr(
         opencode_config, "OPENCODE_CONFIG_FILE", tmp_path / "install" / "opencode.json"
@@ -185,7 +185,7 @@ def test_an_entry_that_cannot_be_read_raises_the_os_error(store, monkeypatch):
     """A fault READING the store is not a verdict about an entry, and must not be laundered into one.
 
     ``FileNotFoundError`` and ``ValueError`` are the reader's own refusals and classify the entry.
-    ``PermissionError`` means CAO cannot know what the set is, so the digest cannot be computed at all;
+    ``PermissionError`` means MUSELOOP cannot know what the set is, so the digest cannot be computed at all;
     ``manifest_freeze`` turns this into the closed ``profiles_unreadable`` reason rather than ``internal``.
     """
     store(reviewer="---\nname: reviewer\n---\nA.")
@@ -253,7 +253,7 @@ def adversarial_store(tmp_path, monkeypatch):
     outside their root, and a file whose name contains ``..``.
 
     Before the fix each of these NULLed every manifest (``FileNotFoundError`` or ``ValueError`` escaping
-    ``profile_set_digest``), so CAO refused every script run as ``internal`` while
+    ``profile_set_digest``), so MUSELOOP refused every script run as ``internal`` while
     ``load_agent_profile("reviewer")`` kept working.
     """
     root = tmp_path / "agent-store"
@@ -344,21 +344,21 @@ def test_an_unreadable_file_raises_permission_error_rather_than_classifying(adve
 def test_the_digest_does_not_expand_managed_env_placeholders(store, monkeypatch, tmp_path):
     """``resolve_env_vars`` is deliberately not applied to the raw source.
 
-    It substitutes ``${VAR}`` from the managed CAO ``.env`` file (``cao env set``), which is where
+    It substitutes ``${VAR}`` from the managed MUSELOOP ``.env`` file (``museloop env set``), which is where
     credentials live; a digest of the substituted text would carry a hash of each credential into an
     identifier that is logged, displayed and stored. The documented cost is that a changed managed
     value does not move ``plan_id`` (see ``docs/workflows.md``, "What an approval does not cover").
     """
-    from cli_agent_orchestrator.utils import env
+    from museloop.utils import env
 
-    env_file = tmp_path / "cao.env"
-    monkeypatch.setattr(env, "CAO_ENV_FILE", env_file)
-    env_file.write_text("CAO_827_PROBE=first\n", encoding="utf-8")
-    a = store(reviewer="---\nname: reviewer\n---\nUses ${CAO_827_PROBE}.")
-    env_file.write_text("CAO_827_PROBE=second\n", encoding="utf-8")
+    env_file = tmp_path / "museloop.env"
+    monkeypatch.setattr(env, "MUSELOOP_ENV_FILE", env_file)
+    env_file.write_text("MUSELOOP_827_PROBE=first\n", encoding="utf-8")
+    a = store(reviewer="---\nname: reviewer\n---\nUses ${MUSELOOP_827_PROBE}.")
+    env_file.write_text("MUSELOOP_827_PROBE=second\n", encoding="utf-8")
     b = agent_profiles.profile_set_digest()
     assert a == b
-    assert env.resolve_env_vars("${CAO_827_PROBE}") == "second", "fixture: the managed .env is live"
+    assert env.resolve_env_vars("${MUSELOOP_827_PROBE}") == "second", "fixture: the managed .env is live"
 
 
 # ---------------------------------------------------------------------------
@@ -367,7 +367,7 @@ def test_the_digest_does_not_expand_managed_env_placeholders(store, monkeypatch,
 
 
 def _artifact_labels(name: str):
-    from cli_agent_orchestrator.services.install_service import installed_artifact_paths
+    from museloop.services.install_service import installed_artifact_paths
 
     return installed_artifact_paths(name)
 
@@ -380,9 +380,9 @@ def test_the_installer_has_per_agent_sinks_for_this_test_to_cover():
 
 
 def test_every_installed_artifact_is_in_the_digest_by_presence_content_and_absence(store):
-    """THE CLASS: a file ``cao install`` wrote for a profile that the identity cannot see.
+    """THE CLASS: a file ``museloop install`` wrote for a profile that the identity cannot see.
 
-    For the default provider the CAO profile is consulted at launch only for ``model``; the tool policy
+    For the default provider the MUSELOOP profile is consulted at launch only for ``model``; the tool policy
     and the prompt Kiro actually runs come from ``~/.kiro/agents/<name>.json`` and the context copy it
     references. Keyed on ``installed_artifact_paths`` so a sink the installer gains later is covered
     without editing this test.
@@ -408,7 +408,7 @@ def test_every_installed_artifact_is_in_the_digest_by_presence_content_and_absen
 
 
 def test_an_artifact_for_an_unlisted_name_is_not_in_the_digest(store):
-    """Only names the launch path can be asked for carry artifacts; an orphan Kiro JSON with no CAO
+    """Only names the launch path can be asked for carry artifacts; an orphan Kiro JSON with no MUSELOOP
     profile cannot launch under enforcement (``launch_guard.check`` refuses an unrecorded name)."""
     before = store(reviewer="---\nname: reviewer\n---\nHello.")
     orphan = _artifact_labels("nobody")["kiro_cli"]

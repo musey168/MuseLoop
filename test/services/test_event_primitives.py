@@ -7,7 +7,7 @@ unit tests for each lifecycle mapping rule.
 from hypothesis import given
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.services.event_primitives import (
+from museloop.services.event_primitives import (
     KINDS,
     PRIMITIVES,
     normalize_kind,

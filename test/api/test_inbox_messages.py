@@ -7,8 +7,8 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.models.inbox import InboxMessage, MessageStatus
+from museloop.api.main import app
+from museloop.models.inbox import InboxMessage, MessageStatus
 
 
 @pytest.fixture
@@ -47,7 +47,7 @@ class TestGetInboxMessagesEndpoint:
 
     def test_get_all_messages_success(self, client, sample_inbox_messages):
         """Test getting all messages without status filter."""
-        with patch("cli_agent_orchestrator.api.main.get_inbox_messages") as mock_get:
+        with patch("museloop.api.main.get_inbox_messages") as mock_get:
             mock_get.return_value = sample_inbox_messages
 
             response = client.get("/terminals/abcdef12/inbox/messages")
@@ -71,7 +71,7 @@ class TestGetInboxMessagesEndpoint:
             msg for msg in sample_inbox_messages if msg.status == MessageStatus.PENDING
         ]
 
-        with patch("cli_agent_orchestrator.api.main.get_inbox_messages") as mock_get:
+        with patch("museloop.api.main.get_inbox_messages") as mock_get:
             mock_get.return_value = pending_messages
 
             response = client.get("/terminals/abcdef12/inbox/messages?status=pending")
@@ -84,7 +84,7 @@ class TestGetInboxMessagesEndpoint:
 
     def test_get_messages_with_limit(self, client, sample_inbox_messages):
         """Test getting messages with limit parameter."""
-        with patch("cli_agent_orchestrator.api.main.get_inbox_messages") as mock_get:
+        with patch("museloop.api.main.get_inbox_messages") as mock_get:
             mock_get.return_value = sample_inbox_messages[:2]
 
             response = client.get("/terminals/abcdef12/inbox/messages?limit=2")
@@ -98,7 +98,7 @@ class TestGetInboxMessagesEndpoint:
 
     def test_get_messages_with_status_and_limit(self, client, sample_inbox_messages):
         """Test getting messages with both status and limit parameters."""
-        with patch("cli_agent_orchestrator.api.main.get_inbox_messages") as mock_get:
+        with patch("museloop.api.main.get_inbox_messages") as mock_get:
             mock_get.return_value = sample_inbox_messages[:1]
 
             response = client.get("/terminals/abcdef12/inbox/messages?status=pending&limit=5")
@@ -116,7 +116,7 @@ class TestGetInboxMessagesEndpoint:
 
     def test_default_order_is_oldest_first(self, client, sample_inbox_messages):
         """Omitting order keeps the historical oldest-first query."""
-        with patch("cli_agent_orchestrator.api.main.get_inbox_messages") as mock_get:
+        with patch("museloop.api.main.get_inbox_messages") as mock_get:
             mock_get.return_value = sample_inbox_messages
 
             response = client.get("/terminals/abcdef12/inbox/messages")
@@ -128,7 +128,7 @@ class TestGetInboxMessagesEndpoint:
 
     def test_order_desc_requests_newest_first(self, client, sample_inbox_messages):
         """order=desc asks the database for newest-first, then applies limit."""
-        with patch("cli_agent_orchestrator.api.main.get_inbox_messages") as mock_get:
+        with patch("museloop.api.main.get_inbox_messages") as mock_get:
             mock_get.return_value = list(reversed(sample_inbox_messages))[:1]
 
             response = client.get("/terminals/abcdef12/inbox/messages?order=desc&limit=1")
@@ -143,7 +143,7 @@ class TestGetInboxMessagesEndpoint:
 
     def test_order_asc_is_explicit_oldest_first(self, client, sample_inbox_messages):
         """order=asc is the same oldest-first query as omitting order."""
-        with patch("cli_agent_orchestrator.api.main.get_inbox_messages") as mock_get:
+        with patch("museloop.api.main.get_inbox_messages") as mock_get:
             mock_get.return_value = sample_inbox_messages
 
             response = client.get("/terminals/abcdef12/inbox/messages?order=asc")
@@ -157,7 +157,7 @@ class TestGetInboxMessagesEndpoint:
         """sender_id is passed through and only that sender's messages are returned."""
         matching = [msg for msg in sample_inbox_messages if msg.sender_id == "sender1"]
 
-        with patch("cli_agent_orchestrator.api.main.get_inbox_messages") as mock_get:
+        with patch("museloop.api.main.get_inbox_messages") as mock_get:
             mock_get.return_value = matching
 
             response = client.get("/terminals/abcdef12/inbox/messages?sender_id=sender1")
@@ -172,7 +172,7 @@ class TestGetInboxMessagesEndpoint:
 
     def test_sender_id_combines_with_status_order_and_limit(self, client, sample_inbox_messages):
         """sender_id combines with status, order, and limit."""
-        with patch("cli_agent_orchestrator.api.main.get_inbox_messages") as mock_get:
+        with patch("museloop.api.main.get_inbox_messages") as mock_get:
             mock_get.return_value = sample_inbox_messages[:1]
 
             response = client.get(
@@ -193,7 +193,7 @@ class TestGetInboxMessagesEndpoint:
 
     def test_invalid_order_parameter(self, client):
         """An invalid order value returns 400, the same way an invalid status does."""
-        with patch("cli_agent_orchestrator.api.main.get_inbox_messages") as mock_get:
+        with patch("museloop.api.main.get_inbox_messages") as mock_get:
             response = client.get("/terminals/abcdef12/inbox/messages?order=newest")
 
             assert response.status_code == 400
@@ -216,7 +216,7 @@ class TestGetInboxMessagesEndpoint:
     def test_limit_exceeds_maximum(self, client):
         """Test that limit parameter is properly validated."""
         # FastAPI Query with le=100 should handle this automatically
-        with patch("cli_agent_orchestrator.api.main.get_inbox_messages") as mock_get:
+        with patch("museloop.api.main.get_inbox_messages") as mock_get:
             mock_get.return_value = []
 
             response = client.get("/terminals/abcdef12/inbox/messages?limit=150")
@@ -226,7 +226,7 @@ class TestGetInboxMessagesEndpoint:
 
     def test_database_error_handling(self, client):
         """Test error handling for database errors."""
-        with patch("cli_agent_orchestrator.api.main.get_inbox_messages") as mock_get:
+        with patch("museloop.api.main.get_inbox_messages") as mock_get:
             mock_get.side_effect = Exception("Database connection failed")
 
             response = client.get("/terminals/abcdef12/inbox/messages")
@@ -238,7 +238,7 @@ class TestGetInboxMessagesEndpoint:
 
     def test_terminal_not_found_error(self, client):
         """Test error handling when terminal is not found."""
-        with patch("cli_agent_orchestrator.api.main.get_inbox_messages") as mock_get:
+        with patch("museloop.api.main.get_inbox_messages") as mock_get:
             mock_get.side_effect = ValueError("Terminal not found")
 
             response = client.get("/terminals/deadbeef/inbox/messages")
@@ -250,7 +250,7 @@ class TestGetInboxMessagesEndpoint:
 
     def test_empty_message_list(self, client):
         """Test getting messages when no messages exist."""
-        with patch("cli_agent_orchestrator.api.main.get_inbox_messages") as mock_get:
+        with patch("museloop.api.main.get_inbox_messages") as mock_get:
             mock_get.return_value = []
 
             response = client.get("/terminals/abcdef12/inbox/messages")
@@ -262,7 +262,7 @@ class TestGetInboxMessagesEndpoint:
 
     def test_message_datetime_formatting(self, client, sample_inbox_messages):
         """Test that datetime is properly formatted in response."""
-        with patch("cli_agent_orchestrator.api.main.get_inbox_messages") as mock_get:
+        with patch("museloop.api.main.get_inbox_messages") as mock_get:
             mock_get.return_value = sample_inbox_messages[:1]
 
             response = client.get("/terminals/abcdef12/inbox/messages")
@@ -285,7 +285,7 @@ class TestGetInboxMessagesEndpoint:
                 msg for msg in sample_inbox_messages if msg.status.value == status_value
             ]
 
-            with patch("cli_agent_orchestrator.api.main.get_inbox_messages") as mock_get:
+            with patch("museloop.api.main.get_inbox_messages") as mock_get:
                 mock_get.return_value = filtered_messages
 
                 response = client.get(f"/terminals/abcdef12/inbox/messages?status={status_value}")
@@ -303,22 +303,22 @@ class TestDatabaseFunctionCompatibility:
 
     def test_get_inbox_messages_function_exists(self):
         """Test that the new get_inbox_messages function is properly imported."""
-        from cli_agent_orchestrator.clients.database import get_inbox_messages
+        from museloop.clients.database import get_inbox_messages
 
         assert callable(get_inbox_messages)
 
     def test_get_pending_messages_backward_compatibility(self):
         """Test that get_pending_messages still works as before."""
-        from cli_agent_orchestrator.clients.database import get_inbox_messages, get_pending_messages
+        from museloop.clients.database import get_inbox_messages, get_pending_messages
 
         # Both functions should be callable
         assert callable(get_pending_messages)
         assert callable(get_inbox_messages)
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_get_pending_messages_calls_get_inbox_messages(self, mock_session):
         """Test that get_pending_messages properly calls get_inbox_messages with correct parameters."""
-        from cli_agent_orchestrator.clients.database import get_pending_messages
+        from museloop.clients.database import get_pending_messages
 
         # Mock the database session and query
         mock_db = Mock()
@@ -385,7 +385,7 @@ class TestCreateInboxMessageResponseTiming:
     def _request():
         from starlette.requests import Request
 
-        from cli_agent_orchestrator.plugins import PluginRegistry
+        from museloop.plugins import PluginRegistry
 
         app.state.plugin_registry = PluginRegistry()
         return Request({"type": "http", "method": "POST", "path": "/", "headers": [], "app": app})
@@ -398,18 +398,18 @@ class TestCreateInboxMessageResponseTiming:
 
     async def _post(self, deliver, **patches):
         """POST message 7 with ``deliver_pending`` replaced by ``deliver``; return the body."""
-        from cli_agent_orchestrator.api.main import create_inbox_message_endpoint
+        from museloop.api.main import create_inbox_message_endpoint
 
         with (
             patch(
-                "cli_agent_orchestrator.api.main.create_inbox_message",
+                "museloop.api.main.create_inbox_message",
                 return_value=self._stored_message(),
             ),
             patch(
-                "cli_agent_orchestrator.api.main.inbox_service.deliver_pending",
+                "museloop.api.main.inbox_service.deliver_pending",
                 side_effect=deliver,
             ) as mock_deliver,
-            patch("cli_agent_orchestrator.api.main.delegation_callback_service.on_send_message"),
+            patch("museloop.api.main.delegation_callback_service.on_send_message"),
         ):
             body = await create_inbox_message_endpoint(
                 self._request(), "abcdef12", "sender01", "hello", _scopes=[]
@@ -420,7 +420,7 @@ class TestCreateInboxMessageResponseTiming:
 
     @staticmethod
     def _outcome():
-        from cli_agent_orchestrator.models.inbox import DeliveryOutcome
+        from museloop.models.inbox import DeliveryOutcome
 
         return DeliveryOutcome
 
@@ -429,7 +429,7 @@ class TestCreateInboxMessageResponseTiming:
         """Spec scenario "Immediate delivery succeeds"; the confirmation is not waited for."""
         import threading
 
-        from cli_agent_orchestrator.api.main import create_inbox_message_endpoint
+        from museloop.api.main import create_inbox_message_endpoint
 
         release = threading.Event()  # the confirmation; only the test ends it
         finished = threading.Event()
@@ -444,11 +444,11 @@ class TestCreateInboxMessageResponseTiming:
 
         with (
             patch(
-                "cli_agent_orchestrator.api.main.create_inbox_message",
+                "museloop.api.main.create_inbox_message",
                 return_value=self._stored_message(),
             ),
             patch(
-                "cli_agent_orchestrator.api.main.inbox_service.deliver_pending",
+                "museloop.api.main.inbox_service.deliver_pending",
                 side_effect=deliver,
             ),
         ):
@@ -538,7 +538,7 @@ class TestCreateInboxMessageResponseTiming:
     async def test_bound_reached_is_in_progress(self):
         import threading
 
-        from cli_agent_orchestrator.api.main import create_inbox_message_endpoint
+        from museloop.api.main import create_inbox_message_endpoint
 
         release = threading.Event()
         reported = threading.Event()
@@ -551,14 +551,14 @@ class TestCreateInboxMessageResponseTiming:
 
         with (
             patch(
-                "cli_agent_orchestrator.api.main.create_inbox_message",
+                "museloop.api.main.create_inbox_message",
                 return_value=self._stored_message(),
             ),
             patch(
-                "cli_agent_orchestrator.api.main.inbox_service.deliver_pending",
+                "museloop.api.main.inbox_service.deliver_pending",
                 side_effect=deliver,
             ),
-            patch("cli_agent_orchestrator.api.main.INBOX_DELIVERY_OUTCOME_WAIT", 0.05),
+            patch("museloop.api.main.INBOX_DELIVERY_OUTCOME_WAIT", 0.05),
         ):
             try:
                 body = await create_inbox_message_endpoint(
@@ -587,7 +587,7 @@ class TestCreateInboxMessageResponseTiming:
         def deliver(receiver_id, **kwargs):
             raise RuntimeError("pane gone")
 
-        with patch("cli_agent_orchestrator.api.main.logger") as mock_logger:
+        with patch("museloop.api.main.logger") as mock_logger:
             body = await self._post(deliver)
         assert (body["success"], body["delivery"], body["error"]) == (True, "queued", None)
         assert any(
@@ -598,20 +598,20 @@ class TestCreateInboxMessageResponseTiming:
     @pytest.mark.asyncio
     async def test_edge_rules_run_before_the_delivery_starts(self):
         """The reply mark must exist when the delivery settles reply edges."""
-        from cli_agent_orchestrator.api.main import create_inbox_message_endpoint
+        from museloop.api.main import create_inbox_message_endpoint
 
         order = []
         with (
             patch(
-                "cli_agent_orchestrator.api.main.create_inbox_message",
+                "museloop.api.main.create_inbox_message",
                 return_value=self._stored_message(),
             ),
             patch(
-                "cli_agent_orchestrator.api.main.delegation_callback_service.on_send_message",
+                "museloop.api.main.delegation_callback_service.on_send_message",
                 side_effect=lambda **_kw: order.append("edges"),
             ),
             patch(
-                "cli_agent_orchestrator.api.main.inbox_service.deliver_pending",
+                "museloop.api.main.inbox_service.deliver_pending",
                 side_effect=lambda *_a, **_kw: order.append("deliver"),
             ),
         ):
@@ -631,14 +631,14 @@ def live(isolated_memory_db, monkeypatch):
     """C -> S -> W with real rows, the real inbox POST, delivery and edge rules; pane mocked."""
     from unittest.mock import MagicMock
 
-    from cli_agent_orchestrator.clients.database import create_terminal
-    from cli_agent_orchestrator.models.terminal import TerminalStatus
-    from cli_agent_orchestrator.services import delegation_callback_service as svc
-    from cli_agent_orchestrator.services import inbox_service as inbox_module
+    from museloop.clients.database import create_terminal
+    from museloop.models.terminal import TerminalStatus
+    from museloop.services import delegation_callback_service as svc
+    from museloop.services import inbox_service as inbox_module
 
-    create_terminal(C, "cao-s", "c", "claude_code", "conductor")
-    create_terminal(S, "cao-s", "s", "claude_code", "supervisor", caller_id=C)
-    create_terminal(W, "cao-s", "w", "claude_code", "forge", caller_id=S)
+    create_terminal(C, "museloop-s", "c", "claude_code", "conductor")
+    create_terminal(S, "museloop-s", "s", "claude_code", "supervisor", caller_id=C)
+    create_terminal(W, "museloop-s", "w", "claude_code", "forge", caller_id=S)
 
     monitor = MagicMock()
     monitor.get_status.return_value = TerminalStatus.IDLE
@@ -659,11 +659,11 @@ def live(isolated_memory_db, monkeypatch):
 
 
 def _edge(caller, worker, armed=True):
-    from cli_agent_orchestrator.clients.database import (
+    from museloop.clients.database import (
         create_delegation_edge,
         mark_assign_edges_delivered,
     )
-    from cli_agent_orchestrator.models.delegation import EdgeSource
+    from museloop.models.delegation import EdgeSource
 
     create_delegation_edge(caller, worker, EdgeSource.ASSIGN)
     if armed:
@@ -671,13 +671,13 @@ def _edge(caller, worker, armed=True):
 
 
 def _inbox(receiver_id):
-    from cli_agent_orchestrator.clients.database import get_inbox_messages
+    from museloop.clients.database import get_inbox_messages
 
     return get_inbox_messages(receiver_id, limit=50)
 
 
 def _not_sent(text):
-    from cli_agent_orchestrator.backends import base
+    from museloop.backends import base
 
     return base.InputNotSentError(text)
 
@@ -686,7 +686,7 @@ class TestInboxPostOverRealDelivery:
     """send_message's immediate outcome over a real database and the real deliver_pending."""
 
     async def _post(self, sender_id, receiver_id, text):
-        from cli_agent_orchestrator.api.main import create_inbox_message_endpoint
+        from museloop.api.main import create_inbox_message_endpoint
 
         body = await create_inbox_message_endpoint(
             TestCreateInboxMessageResponseTiming._request(),
@@ -700,8 +700,8 @@ class TestInboxPostOverRealDelivery:
 
     @pytest.mark.asyncio
     async def test_reply_delivered_by_the_post_closes_its_edge_as_replied(self, live):
-        from cli_agent_orchestrator.clients.database import find_any_edge
-        from cli_agent_orchestrator.models.delegation import EdgeState
+        from museloop.clients.database import find_any_edge
+        from museloop.models.delegation import EdgeState
 
         _edge(S, W)
         body = await self._post(W, S, "final reply")
@@ -710,7 +710,7 @@ class TestInboxPostOverRealDelivery:
 
     @pytest.mark.asyncio
     async def test_busy_receiver_is_queued_without_typing(self, live):
-        from cli_agent_orchestrator.models.terminal import TerminalStatus
+        from museloop.models.terminal import TerminalStatus
 
         live.monitor.get_status.return_value = TerminalStatus.PROCESSING
         body = await self._post(W, C, "status")
@@ -720,7 +720,7 @@ class TestInboxPostOverRealDelivery:
 
     @pytest.mark.asyncio
     async def test_older_pending_message_goes_first_and_this_one_is_queued(self, live):
-        from cli_agent_orchestrator.clients.database import create_inbox_message
+        from museloop.clients.database import create_inbox_message
 
         older = create_inbox_message(S, C, "older")
         body = await self._post(W, C, "newer")
@@ -733,7 +733,7 @@ class TestInboxPostOverRealDelivery:
     @pytest.mark.asyncio
     async def test_failed_message_is_not_retried_and_its_sender_gets_no_notice(self, live):
         """Spec: a message reported failed is marked failed and never retried by the server."""
-        from cli_agent_orchestrator.services.inbox_service import inbox_service
+        from museloop.services.inbox_service import inbox_service
 
         live.paste.dispatch_input.side_effect = [_not_sent("lost terminal.read"), 0, 0]
 
@@ -749,7 +749,7 @@ class TestInboxPostOverRealDelivery:
 
     @pytest.mark.asyncio
     async def test_failure_while_sending_is_uncertain_and_not_retried(self, live):
-        from cli_agent_orchestrator.services.inbox_service import inbox_service
+        from museloop.services.inbox_service import inbox_service
 
         live.paste.dispatch_input.side_effect = [RuntimeError("lost terminal.send"), 0]
         body = await self._post(W, C, "status")
@@ -765,7 +765,7 @@ class TestIncident20261117OverThePost:
 
     @pytest.mark.asyncio
     async def test_failed_reply_post_returns_the_error_and_keeps_s_waiting(self, live, monkeypatch):
-        from cli_agent_orchestrator.clients.database import find_open_edge
+        from museloop.clients.database import find_open_edge
 
         # Arrange
         _edge(C, S)
@@ -803,21 +803,21 @@ def _stored(receiver_id):
 
 
 def _failure_notices(receiver_id):
-    return [m for m in _inbox(receiver_id) if m.message.startswith("[CAO delivery failed]")]
+    return [m for m in _inbox(receiver_id) if m.message.startswith("[MUSELOOP delivery failed]")]
 
 
 class TestInboxPostWaitSelection:
     """The POST keeps the 5 s wait of earlier versions unless the client asks for the outcome.
 
     Clients of this route time out after 8 to 30 s (the web UI, the shelf and
-    fleet examples, the cross-node notice, the EKS broker, older CAO MCP
+    fleet examples, the cross-node notice, the EKS broker, older MUSELOOP MCP
     clients). Only a client that sets ``wait_for_outcome`` and has an HTTP
     timeout past INBOX_DELIVERY_OUTCOME_WAIT gets the long wait.
     """
 
     @staticmethod
     def _delivered_at_once(receiver_id, **kwargs):
-        from cli_agent_orchestrator.models.inbox import DeliveryOutcome
+        from museloop.models.inbox import DeliveryOutcome
 
         kwargs["on_outcome"](kwargs["report_to_sender"], DeliveryOutcome.DELIVERED, None)
 
@@ -840,17 +840,17 @@ class TestInboxPostWaitSelection:
 
         with (
             patch(
-                "cli_agent_orchestrator.api.main.create_inbox_message",
+                "museloop.api.main.create_inbox_message",
                 return_value=TestCreateInboxMessageResponseTiming._stored_message(),
             ),
-            patch("cli_agent_orchestrator.api.main.delegation_callback_service.on_send_message"),
+            patch("museloop.api.main.delegation_callback_service.on_send_message"),
             patch(
-                "cli_agent_orchestrator.api.main.inbox_service.deliver_pending",
+                "museloop.api.main.inbox_service.deliver_pending",
                 side_effect=self._delivered_at_once,
             ),
-            patch("cli_agent_orchestrator.api.main.INBOX_IMMEDIATE_DELIVERY_WAIT", 7.0),
-            patch("cli_agent_orchestrator.api.main.INBOX_DELIVERY_OUTCOME_WAIT", 31.0),
-            patch("cli_agent_orchestrator.api.main.asyncio.wait", spy),
+            patch("museloop.api.main.INBOX_IMMEDIATE_DELIVERY_WAIT", 7.0),
+            patch("museloop.api.main.INBOX_DELIVERY_OUTCOME_WAIT", 31.0),
+            patch("museloop.api.main.asyncio.wait", spy),
         ):
             response = client.post(
                 f"/terminals/abcdef12/inbox/messages?sender_id=sender01&message=hello{query}"
@@ -864,12 +864,12 @@ class TestInboxPostWaitSelection:
     async def test_without_the_parameter_a_held_receiver_lock_gets_in_progress_at_the_short_wait(
         self, live
     ):
-        from cli_agent_orchestrator.api.main import create_inbox_message_endpoint
-        from cli_agent_orchestrator.services.inbox_service import inbox_service
+        from museloop.api.main import create_inbox_message_endpoint
+        from museloop.services.inbox_service import inbox_service
 
         with (
-            patch("cli_agent_orchestrator.api.main.INBOX_IMMEDIATE_DELIVERY_WAIT", 0.05),
-            patch("cli_agent_orchestrator.api.main.INBOX_DELIVERY_OUTCOME_WAIT", 600.0),
+            patch("museloop.api.main.INBOX_IMMEDIATE_DELIVERY_WAIT", 0.05),
+            patch("museloop.api.main.INBOX_DELIVERY_OUTCOME_WAIT", 600.0),
             inbox_service._delivery_lock(C),  # another delivery holds the receiver
         ):
             # A wrong choice of the long wait would block here; fail fast instead.
@@ -888,16 +888,16 @@ class TestInboxPostWaitSelection:
     async def test_with_the_parameter_the_post_waits_past_the_short_wait_for_the_outcome(
         self, live
     ):
-        from cli_agent_orchestrator.api.main import create_inbox_message_endpoint
-        from cli_agent_orchestrator.services.inbox_service import inbox_service
+        from museloop.api.main import create_inbox_message_endpoint
+        from museloop.services.inbox_service import inbox_service
 
         live.paste.dispatch_input.side_effect = _not_sent("herdr-core lost terminal.read")
         lock = inbox_service._delivery_lock(C)
         lock.acquire()
         asyncio.get_running_loop().call_later(0.3, lock.release)  # well past the short wait
         with (
-            patch("cli_agent_orchestrator.api.main.INBOX_IMMEDIATE_DELIVERY_WAIT", 0.01),
-            patch("cli_agent_orchestrator.api.main.INBOX_DELIVERY_OUTCOME_WAIT", 600.0),
+            patch("museloop.api.main.INBOX_IMMEDIATE_DELIVERY_WAIT", 0.01),
+            patch("museloop.api.main.INBOX_DELIVERY_OUTCOME_WAIT", 600.0),
         ):
             body = await asyncio.wait_for(
                 create_inbox_message_endpoint(
@@ -934,9 +934,9 @@ class TestPostHandOffAfterTheBound:
     BOUND = 0.05
 
     async def _post_with(self, dispatch):
-        from cli_agent_orchestrator.api.main import create_inbox_message_endpoint
+        from museloop.api.main import create_inbox_message_endpoint
 
-        with patch("cli_agent_orchestrator.api.main.INBOX_DELIVERY_OUTCOME_WAIT", self.BOUND):
+        with patch("museloop.api.main.INBOX_DELIVERY_OUTCOME_WAIT", self.BOUND):
             body = await create_inbox_message_endpoint(
                 TestCreateInboxMessageResponseTiming._request(),
                 C,
@@ -996,7 +996,7 @@ class TestPostHandOffAfterTheBound:
     @pytest.mark.asyncio
     async def test_outcome_before_the_bound_is_reported_by_the_post_only(self, live, kind):
         live.paste.dispatch_input.side_effect = self._failure(kind)
-        from cli_agent_orchestrator.api.main import create_inbox_message_endpoint
+        from museloop.api.main import create_inbox_message_endpoint
 
         body = await create_inbox_message_endpoint(
             TestCreateInboxMessageResponseTiming._request(), C, W, "status", _scopes=[]
@@ -1024,7 +1024,7 @@ class TestPostHandOffAfterTheBound:
         """
         import threading
 
-        from cli_agent_orchestrator.services.inbox_service import DeliveryHandOff
+        from museloop.services.inbox_service import DeliveryHandOff
 
         answered = threading.Event()
         offered = threading.Event()

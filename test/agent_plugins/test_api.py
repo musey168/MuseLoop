@@ -14,7 +14,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.agent_plugins.store import InstalledPluginStore
+from museloop.agent_plugins.store import InstalledPluginStore
 
 from .conftest import CANONICAL_EXAMPLE_DIR, build_plugin, write_skill
 
@@ -27,17 +27,17 @@ def client(tmp_path, monkeypatch):
     skills_dir = tmp_path / "skills"
     skills_dir.mkdir()
 
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGINS_DIR", plugins_dir)
+    monkeypatch.setattr("museloop.agent_plugins.store.AGENT_PLUGINS_DIR", plugins_dir)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGIN_DATA_DIR", data_dir
+        "museloop.agent_plugins.store.AGENT_PLUGIN_DATA_DIR", data_dir
     )
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.projection.SKILLS_DIR", skills_dir)
-    monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.agent_plugins.projection.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.installer._refresh_agent_artifacts", lambda: None
+        "museloop.agent_plugins.installer._refresh_agent_artifacts", lambda: None
     )
 
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     # `base_url` is not decorative: the app's host guard rejects the
     # TestClient's default `testserver` host with a 400, so every existing API
@@ -157,13 +157,13 @@ class TestInstall:
 
     def test_the_source_kind_is_inferred_the_same_way_the_cli_infers_it(self, client, tmp_path):
         """A source that installs from the CLI must install from the panel."""
-        from cli_agent_orchestrator.api.main import PluginInstallRequest, _plugin_source
+        from museloop.api.main import PluginInstallRequest, _plugin_source
 
         assert _plugin_source(PluginInstallRequest(source="/tmp/x")).kind == "path"
         assert _plugin_source(PluginInstallRequest(source="https://github.com/o/r")).kind == "git"
 
     def test_an_explicit_kind_overrides_inference(self, client):
-        from cli_agent_orchestrator.api.main import PluginInstallRequest, _plugin_source
+        from museloop.api.main import PluginInstallRequest, _plugin_source
 
         source = _plugin_source(PluginInstallRequest(source="/tmp/x", kind="git"))
         assert source.kind == "git"
@@ -178,10 +178,10 @@ class TestInstall:
     def test_source_inference_does_not_probe_before_the_resolver(
         self, client, monkeypatch, endpoint, target, source, expected_kind
     ):
-        from cli_agent_orchestrator.agent_plugins.installer import PluginInstallError
+        from museloop.agent_plugins.installer import PluginInstallError
 
         resolver = MagicMock(side_effect=PluginInstallError("resolver boundary"))
-        monkeypatch.setattr(f"cli_agent_orchestrator.agent_plugins.installer.{target}", resolver)
+        monkeypatch.setattr(f"museloop.agent_plugins.installer.{target}", resolver)
         with patch.object(
             Path, "exists", side_effect=AssertionError("unexpected filesystem probe")
         ):
@@ -254,15 +254,15 @@ class TestUninstall:
         client.post("/plugins", json={"source": str(source)})
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.session_service.list_sessions",
-            lambda: [{"id": "cao-live"}],
+            "museloop.services.session_service.list_sessions",
+            lambda: [{"id": "museloop-live"}],
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.session_service.list_current_session_terminals",
+            "museloop.services.session_service.list_current_session_terminals",
             lambda name, **_kwargs: [{"id": "abcd1234", "agent_profile": "worker"}],
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.load_agent_profile",
+            "museloop.utils.agent_profiles.load_agent_profile",
             lambda name: type("P", (), {"skills": ["alpha"]})(),
         )
 
@@ -279,25 +279,25 @@ class TestUninstall:
         client.post("/plugins", json={"source": str(source)})
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.session_service.list_sessions",
-            lambda: [{"id": "cao-live"}],
+            "museloop.services.session_service.list_sessions",
+            lambda: [{"id": "museloop-live"}],
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.session_service.list_current_session_terminals",
+            "museloop.services.session_service.list_current_session_terminals",
             lambda name, **_kwargs: [{"id": "abcd1234", "agent_profile": "worker"}],
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.load_agent_profile",
+            "museloop.utils.agent_profiles.load_agent_profile",
             lambda name: type("P", (), {"skills": ["alpha"]})(),
         )
 
         entry = client.get("/plugins").json()["plugins"][0]
-        assert entry["affected_sessions"][0]["session_name"] == "cao-live"
+        assert entry["affected_sessions"][0]["session_name"] == "museloop-live"
 
 
 class TestRoutesRegistered:
     def test_all_four_endpoints_exist(self):
-        from cli_agent_orchestrator.api.main import app
+        from museloop.api.main import app
 
         paths = {(r.path, tuple(sorted(r.methods))) for r in app.routes if hasattr(r, "methods")}
         assert ("/plugins", ("GET",)) in paths
@@ -326,20 +326,20 @@ class TestScopeEnforcement:
 
     @pytest.fixture
     def auth_on(self, monkeypatch):
-        monkeypatch.setenv("CAO_AUTH_JWKS_URI", "https://idp.example/jwks")
+        monkeypatch.setenv("MUSELOOP_AUTH_JWKS_URI", "https://idp.example/jwks")
 
     @pytest.fixture(autouse=True)
     def _clear_overrides(self):
-        from cli_agent_orchestrator.api.main import app
-        from cli_agent_orchestrator.security import auth
+        from museloop.api.main import app
+        from museloop.security import auth
 
         yield
         app.dependency_overrides.pop(auth.get_current_scopes, None)
 
     @staticmethod
     def _as(scopes):
-        from cli_agent_orchestrator.api.main import app
-        from cli_agent_orchestrator.security import auth
+        from museloop.api.main import app
+        from museloop.security import auth
 
         async def _dep():
             return list(scopes)
@@ -376,7 +376,7 @@ class TestScopeEnforcement:
         adding a scope dependency to ``GET /plugins`` would be worthless if the
         write routes had been widened to READ at the same time.
         """
-        from cli_agent_orchestrator.security import auth
+        from museloop.security import auth
 
         self._as([auth.SCOPE_READ])
 
@@ -392,7 +392,7 @@ class TestScopeEnforcement:
         Gating the list on write/admin only would lock out the read-only callers
         the endpoint exists for — the web panel and status scripts.
         """
-        from cli_agent_orchestrator.security import auth
+        from museloop.security import auth
 
         self._as([getattr(auth, scope_name)])
 
@@ -402,7 +402,7 @@ class TestScopeEnforcement:
     def test_write_and_admin_are_both_admitted_on_the_mutating_routes(
         self, client, auth_on, scope_name
     ):
-        from cli_agent_orchestrator.security import auth
+        from museloop.security import auth
 
         self._as([getattr(auth, scope_name)])
 
@@ -421,7 +421,7 @@ class TestListDoesOneLiveStateWalk:
         3-plugin store would be noise, while the call count states the actual
         invariant and fails the moment someone reintroduces the per-record call.
         """
-        from cli_agent_orchestrator.agent_plugins import installer
+        from museloop.agent_plugins import installer
 
         for name in ("alpha", "beta", "gamma"):
             source = build_plugin(tmp_path / "src" / name, name, skills=[f"skill-{name}"])
@@ -511,7 +511,7 @@ class TestEveryPluginResponseCarriesTheWarning:
         An operator who reads the warning in the panel and then reads a different
         one in the terminal has been given two different security stories.
         """
-        from cli_agent_orchestrator.cli.commands.agent_plugin import UNTRUSTED_CONTENT_WARNING
+        from museloop.cli.commands.agent_plugin import UNTRUSTED_CONTENT_WARNING
 
         assert self._warning(client.get("/plugins").json()) == UNTRUSTED_CONTENT_WARNING
 
@@ -529,13 +529,13 @@ class TestEveryPluginResponseCarriesTheWarning:
 class TestPackagingFailuresAreNotBlamedOnThePlugin:
     """WP4.5 — the ``SchemaUnavailableError`` diagnostic distinction.
 
-    When CAO cannot load its own pinned schema, *every* plugin fails validation.
+    When MUSELOOP cannot load its own pinned schema, *every* plugin fails validation.
     Reporting that as a plugin defect sends the operator to fix something that is
     fine, so the report says whose fault it is.
     """
 
-    def test_a_broken_schema_marks_the_report_as_cao_blocked(self, client, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.agent_plugins import validation
+    def test_a_broken_schema_marks_the_report_as_museloop_blocked(self, client, tmp_path, monkeypatch):
+        from museloop.agent_plugins import validation
 
         source = build_plugin(tmp_path / "src", "demo", skills=["alpha"])
 
@@ -549,10 +549,10 @@ class TestPackagingFailuresAreNotBlamedOnThePlugin:
 
         assert response.status_code == 200
         assert body["loadable"] is False
-        assert body["blocked_by_cao"] is True
+        assert body["blocked_by_museloop"] is True
 
-    def test_the_finding_says_it_is_cao_and_how_to_fix_it(self, client, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.agent_plugins import validation
+    def test_the_finding_says_it_is_museloop_and_how_to_fix_it(self, client, tmp_path, monkeypatch):
+        from museloop.agent_plugins import validation
 
         source = build_plugin(tmp_path / "src", "demo", skills=["alpha"])
         monkeypatch.setattr(
@@ -565,15 +565,15 @@ class TestPackagingFailuresAreNotBlamedOnThePlugin:
         codes = [finding["code"] for finding in body["findings"]]
         messages = " ".join(finding["message"] for finding in body["findings"])
 
-        assert validation.CAO_SCHEMA_UNAVAILABLE in codes
+        assert validation.MUSELOOP_SCHEMA_UNAVAILABLE in codes
         assert "not with the plugin" in messages
-        assert "Reinstall CAO" in messages or "refresh-agent-plugins-schemas" in messages
+        assert "Reinstall MUSELOOP" in messages or "refresh-agent-plugins-schemas" in messages
 
-    def test_an_ordinary_invalid_plugin_is_not_marked_cao_blocked(self, client, tmp_path):
+    def test_an_ordinary_invalid_plugin_is_not_marked_museloop_blocked(self, client, tmp_path):
         """The distinction has to discriminate, not just exist.
 
-        Without this, ``blocked_by_cao`` could be hardcoded true and the test above
-        would still pass — and every real plugin defect would be excused as CAO's
+        Without this, ``blocked_by_museloop`` could be hardcoded true and the test above
+        would still pass — and every real plugin defect would be excused as MUSELOOP's
         fault, which is the same conflation in the opposite direction.
         """
         source = build_plugin(tmp_path / "src", "broken", skills=["alpha"], schema_id=None)
@@ -581,4 +581,4 @@ class TestPackagingFailuresAreNotBlamedOnThePlugin:
         body = client.post("/plugins/validate", json={"source": str(source)}).json()
 
         assert body["loadable"] is False
-        assert body["blocked_by_cao"] is False
+        assert body["blocked_by_museloop"] is False

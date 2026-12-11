@@ -10,19 +10,19 @@ from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     IdempotencyRecord,
 )
-from cli_agent_orchestrator.clients.database import create_terminal as db_create_terminal
-from cli_agent_orchestrator.clients.database import delete_terminal as db_delete_terminal
-from cli_agent_orchestrator.clients.database import get_idempotency_record
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.inbox import OrchestrationType
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.base import OutputExtractionError
-from cli_agent_orchestrator.providers.codex import CodexProvider
-from cli_agent_orchestrator.services import terminal_service
-from cli_agent_orchestrator.services.terminal_service import (
+from museloop.clients.database import create_terminal as db_create_terminal
+from museloop.clients.database import delete_terminal as db_delete_terminal
+from museloop.clients.database import get_idempotency_record
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.inbox import OrchestrationType
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.base import OutputExtractionError
+from museloop.providers.codex import CodexProvider
+from museloop.services import terminal_service
+from museloop.services.terminal_service import (
     IdempotencyKeyNotFound,
     OutputMode,
     TerminalInputBlockedError,
@@ -46,17 +46,17 @@ class TestCreateTerminal:
     @pytest.mark.parametrize("registry_bound", [False, True])
     @pytest.mark.parametrize("description", [None, "", "  ", "Review\ncode", "x" * 64, "😀" * 65])
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_create_terminal_new_session(
         self,
         mock_load_profile,
@@ -76,7 +76,7 @@ class TestCreateTerminal:
     ):
         """Test creating terminal with new session."""
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(name="developer", description="Developer")
@@ -102,7 +102,7 @@ class TestCreateTerminal:
             if "Created terminal:" in record.getMessage()
         ]
         assert created == [
-            "Created terminal: test1234 in session: cao-session (new_session=True)"
+            "Created terminal: test1234 in session: museloop-session (new_session=True)"
             + (" ephemeral=true" if registry_bound else "")
         ]
         for record in caplog.records:
@@ -111,7 +111,7 @@ class TestCreateTerminal:
             if description:
                 assert description not in record.getMessage()
             assert "Developer" not in record.getMessage()
-        from cli_agent_orchestrator.utils.description import normalize_description
+        from museloop.utils.description import normalize_description
 
         expected_description = normalize_description(description, truncate=True)
         assert result.description == expected_description
@@ -128,18 +128,18 @@ class TestCreateTerminal:
         mock_provider.initialize.assert_called_once()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service._schedule_deferred_init")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service._schedule_deferred_init")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_create_terminal_forwards_deferred_launch_payload(
         self,
         mock_load_profile,
@@ -157,10 +157,10 @@ class TestCreateTerminal:
     ):
         """The real terminal layer sends the model to provider construction and
         the first task to the established deferred-init scheduler."""
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(
@@ -212,17 +212,17 @@ class TestCreateTerminal:
         assert not terminal_service._is_identity_check_in_flight("test1234")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service._schedule_deferred_init")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_session_env")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service._schedule_deferred_init")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_session_env")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_deferred_existing_session_inherits_callback_ownership(
         self,
         mock_load_profile,
@@ -237,9 +237,9 @@ class TestCreateTerminal:
         mock_status_monitor,
         mock_schedule,
     ):
-        """Inherited callback env makes deferred failure CAO-owned even without explicit env_vars."""
+        """Inherited callback env makes deferred failure MUSELOOP-owned even without explicit env_vars."""
 
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         mock_gen_id.return_value = "test1234"
         mock_gen_window.return_value = "developer-abcd"
@@ -258,7 +258,7 @@ class TestCreateTerminal:
         result = await create_terminal(
             "codex",
             "developer",
-            session_name="cao-existing",
+            session_name="museloop-existing",
             new_session=False,
             defer_init=True,
             initial_message="Review the current change",
@@ -272,18 +272,18 @@ class TestCreateTerminal:
         mock_backend.create_window.assert_called_once()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service._schedule_deferred_init")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service._schedule_deferred_init")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_create_terminal_records_ignored_model_for_mock_provider(
         self,
         mock_load_profile,
@@ -300,7 +300,7 @@ class TestCreateTerminal:
         mock_delete_terminals_by_session,
     ):
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(
@@ -345,25 +345,25 @@ class TestCreateTerminal:
     def test_resolve_launch_effort_reads_only_the_launch_plan(self):
         # #1068 C, #1083 ruling: effort has no per-call override and no profile-level
         # default read here; a provider falls back to its own profile config when None.
-        from cli_agent_orchestrator.decisions.types import LaunchPlan
+        from museloop.decisions.types import LaunchPlan
 
         assert terminal_service.resolve_launch_effort(LaunchPlan(effort="high")) == "high"
         assert terminal_service.resolve_launch_effort(LaunchPlan()) is None
         assert terminal_service.resolve_launch_effort(None) is None
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.utils.tool_mapping.resolve_allowed_tools")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.utils.tool_mapping.resolve_allowed_tools")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_create_terminal_persists_resolved_allowed_tools(
         self,
         mock_load_profile,
@@ -381,7 +381,7 @@ class TestCreateTerminal:
     ):
         """Profile-derived restrictions should be persisted and used at launch."""
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(
@@ -401,7 +401,7 @@ class TestCreateTerminal:
         assert result.allowed_tools == ["fs_read"]
         mock_db_create.assert_called_once_with(
             "test1234",
-            "cao-session",
+            "museloop-session",
             "developer-abcd",
             "kiro_cli",
             "developer",
@@ -428,17 +428,17 @@ class TestCreateTerminal:
         assert mock_provider_manager.create_provider.call_args.args[5] == ["fs_read"]
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_create_terminal_explicit_model_overrides_profile_model(
         self,
         mock_load_profile,
@@ -464,7 +464,7 @@ class TestCreateTerminal:
         revert to the pre-PR `model=profile.model if profile else None`
         would fail this test even though the rest of the suite stays green."""
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(
@@ -485,17 +485,17 @@ class TestCreateTerminal:
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_create_terminal_falls_back_to_profile_model_when_no_override(
         self,
         mock_load_profile,
@@ -514,7 +514,7 @@ class TestCreateTerminal:
         override, the profile's own model still reaches provider creation
         (unchanged pre-PR behavior)."""
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(
@@ -534,18 +534,18 @@ class TestCreateTerminal:
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     async def test_create_terminal_persists_caller_id(
         self,
         mock_caller_row,
@@ -566,7 +566,7 @@ class TestCreateTerminal:
         # keeps this test about persistence (test_delegation_ceiling.py covers the rule).
         mock_caller_row.return_value = {"agent_profile": "supervisor", "delegate_tools": ["*"]}
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(name="developer", description="Developer")
@@ -584,16 +584,16 @@ class TestCreateTerminal:
         assert mock_db_create.call_args.kwargs.get("caller_id") == "deadbeef"
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_create_terminal_existing_session(
         self,
         mock_load_profile,
@@ -609,7 +609,7 @@ class TestCreateTerminal:
     ):
         """Test creating terminal in existing session."""
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = True
         mock_tmux.create_window.return_value = "developer-abcd"
@@ -620,7 +620,7 @@ class TestCreateTerminal:
         mock_provider_manager.create_provider.return_value = mock_provider
         mock_fifo_dir.__truediv__ = MagicMock(return_value="fake.fifo")
 
-        result = await create_terminal("kiro_cli", "developer", session_name="cao-existing")
+        result = await create_terminal("kiro_cli", "developer", session_name="museloop-existing")
 
         assert result.id == "test1234"
         assert result.session_incarnation_id
@@ -633,7 +633,7 @@ class TestCreateTerminal:
     def test_existing_session_incarnation_reuses_live_generation_and_ignores_old_tombstone(
         self, monkeypatch
     ):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         monkeypatch.setattr(
             terminal_service,
@@ -667,13 +667,13 @@ class TestCreateTerminal:
         update = MagicMock(return_value=True)
         monkeypatch.setattr(terminal_service, "update_terminals_session_incarnation", update)
 
-        incarnation = terminal_service._resolve_existing_session_incarnation_locked("cao-reused")
+        incarnation = terminal_service._resolve_existing_session_incarnation_locked("museloop-reused")
 
         assert incarnation == "inc-current"
-        update.assert_called_once_with([], incarnation, session_name="cao-reused")
+        update.assert_called_once_with([], incarnation, session_name="museloop-reused")
 
     def test_existing_session_incarnation_backfills_legacy_live_rows(self, monkeypatch):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         monkeypatch.setattr(
             terminal_service,
@@ -701,15 +701,15 @@ class TestCreateTerminal:
         update = MagicMock(return_value=True)
         monkeypatch.setattr(terminal_service, "update_terminals_session_incarnation", update)
 
-        incarnation = terminal_service._resolve_existing_session_incarnation_locked("cao-legacy")
+        incarnation = terminal_service._resolve_existing_session_incarnation_locked("museloop-legacy")
 
         assert incarnation
         update.assert_called_once_with(
-            ["legacy-live-a", "legacy-live-b"], incarnation, session_name="cao-legacy"
+            ["legacy-live-a", "legacy-live-b"], incarnation, session_name="museloop-legacy"
         )
 
     def test_existing_session_incarnation_conflict_fails_closed(self, monkeypatch):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         monkeypatch.setattr(
             terminal_service,
@@ -736,18 +736,18 @@ class TestCreateTerminal:
         )
 
         with pytest.raises(TerminalRecordCorruptError, match="multiple live incarnation"):
-            terminal_service._resolve_existing_session_incarnation_locked("cao-corrupt")
+            terminal_service._resolve_existing_session_incarnation_locked("museloop-corrupt")
 
     @pytest.mark.asyncio
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.get_deferred_init_failure",
+        "museloop.services.terminal_service.get_deferred_init_failure",
         return_value=None,
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.list_terminals_by_session")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.list_terminals_by_session")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_existing_session_incarnation_conflict_prevents_window_creation(
         self,
         mock_load_profile,
@@ -780,19 +780,19 @@ class TestCreateTerminal:
             await create_terminal(
                 "kiro_cli",
                 "developer",
-                session_name="cao-corrupt",
+                session_name="museloop-corrupt",
                 new_session=False,
             )
 
         mock_backend.create_window.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_create_terminal_session_not_found(
         self,
         mock_load_profile,
@@ -804,21 +804,21 @@ class TestCreateTerminal:
     ):
         """Test creating terminal when session not found."""
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(name="developer", description="Developer")
 
         with pytest.raises(ValueError, match="not found"):
-            await create_terminal("kiro_cli", "developer", session_name="cao-nonexistent")
+            await create_terminal("kiro_cli", "developer", session_name="museloop-nonexistent")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_create_terminal_session_already_exists(
         self,
         mock_load_profile,
@@ -830,31 +830,31 @@ class TestCreateTerminal:
     ):
         """Test creating terminal when session already exists."""
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = True
         mock_load_profile.return_value = AgentProfile(name="developer", description="Developer")
 
         with pytest.raises(ValueError, match="already exists"):
             await create_terminal(
-                "kiro_cli", "developer", session_name="cao-existing", new_session=True
+                "kiro_cli", "developer", session_name="museloop-existing", new_session=True
             )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.TERMINAL_LOG_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
     @pytest.mark.parametrize("provider_name", ["claude_code", "codex"])
-    @patch("cli_agent_orchestrator.services.terminal_service.build_skill_catalog")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.build_skill_catalog")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_create_terminal_appends_skill_catalog(
         self,
         mock_load_profile,
@@ -875,7 +875,7 @@ class TestCreateTerminal:
     ):
         """Interactive prompt providers receive memory and the global skill catalog once."""
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(
@@ -885,11 +885,11 @@ class TestCreateTerminal:
         )
         mock_build_skill_catalog.return_value = (
             "## Available Skills\n\n"
-            "The following skills are available exclusively in this CAO orchestration context. "
+            "The following skills are available exclusively in this MUSELOOP orchestration context. "
             "To load a skill's full content, use the `load_skill` MCP tool provided by the "
-            "CAO MCP server. These skills are not accessible through provider-native skill "
+            "MUSELOOP MCP server. These skills are not accessible through provider-native skill "
             "commands or directories.\n\n"
-            "- **cao-worker-protocols**: Worker communication\n"
+            "- **museloop-worker-protocols**: Worker communication\n"
             "- **python-testing**: Pytest conventions"
         )
         mock_provider = AsyncMock()
@@ -914,7 +914,7 @@ class TestCreateTerminal:
             time.sleep(0.1)
             ticks_during_lookup.append(heartbeat_ticks - before)
             memory_calls.append((terminal_id, task_description))
-            return "<cao-memory>start memory</cao-memory>"
+            return "<museloop-memory>start memory</museloop-memory>"
 
         monkeypatch.setattr(
             terminal_service,
@@ -936,13 +936,13 @@ class TestCreateTerminal:
 
             skill_prompt = mock_provider._skill_prompt
             assert skill_prompt == (
-                "<cao-memory>start memory</cao-memory>\n\n"
+                "<museloop-memory>start memory</museloop-memory>\n\n"
                 "## Available Skills\n\n"
-                "The following skills are available exclusively in this CAO orchestration "
+                "The following skills are available exclusively in this MUSELOOP orchestration "
                 "context. To load a skill's full content, use the `load_skill` MCP tool "
-                "provided by the CAO MCP server. These skills are not accessible through "
+                "provided by the MUSELOOP MCP server. These skills are not accessible through "
                 "provider-native skill commands or directories.\n\n"
-                "- **cao-worker-protocols**: Worker communication\n"
+                "- **museloop-worker-protocols**: Worker communication\n"
                 "- **python-testing**: Pytest conventions"
             )
             assert memory_calls == [("test1234", "")]
@@ -956,24 +956,24 @@ class TestCreateTerminal:
             terminal_service._memory_injected_terminals.discard("test1234")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.build_skill_catalog")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.TERMINAL_LOG_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.build_skill_catalog")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     @pytest.mark.parametrize("provider_name", ["claude_code", "codex"])
     @pytest.mark.parametrize(
         ("frozen_memory", "expected"),
         [
-            ("<cao-memory>FROZEN</cao-memory>", "<cao-memory>FROZEN</cao-memory>\n\ntask"),
+            ("<museloop-memory>FROZEN</museloop-memory>", "<museloop-memory>FROZEN</museloop-memory>\n\ntask"),
             ("", "task"),
         ],
     )
@@ -999,7 +999,7 @@ class TestCreateTerminal:
     ):
         """Workflow and handoff creates keep memory on the frozen first-message route."""
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(
@@ -1022,7 +1022,7 @@ class TestCreateTerminal:
             lambda terminal_id, task_description="": memory_calls.append(
                 (terminal_id, task_description)
             )
-            or "<cao-memory>LIVE</cao-memory>",
+            or "<museloop-memory>LIVE</museloop-memory>",
         )
         terminal_service._memory_injected_terminals.discard("test1234")
 
@@ -1052,19 +1052,19 @@ class TestCreateTerminal:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("provider_name", ["kiro_cli", "copilot_cli"])
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.build_skill_catalog")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.TERMINAL_LOG_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.build_skill_catalog")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_create_terminal_does_not_pass_skill_prompt_to_non_runtime_provider(
         self,
         mock_load_profile,
@@ -1084,7 +1084,7 @@ class TestCreateTerminal:
     ):
         """Kiro, Q, and Copilot should receive skill_prompt=None."""
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(
@@ -1094,9 +1094,9 @@ class TestCreateTerminal:
         )
         mock_build_skill_catalog.return_value = (
             "## Available Skills\n\n"
-            "The following skills are available exclusively in this CAO orchestration context. "
+            "The following skills are available exclusively in this MUSELOOP orchestration context. "
             "To load a skill's full content, use the `load_skill` MCP tool provided by the "
-            "CAO MCP server. These skills are not accessible through provider-native skill "
+            "MUSELOOP MCP server. These skills are not accessible through provider-native skill "
             "commands or directories.\n\n"
             "- **python-testing**: Pytest conventions"
         )
@@ -1113,19 +1113,19 @@ class TestCreateTerminal:
         assert mock_provider_manager.create_provider.call_args.kwargs["skill_prompt"] is None
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.build_skill_catalog")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.TERMINAL_LOG_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.build_skill_catalog")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_build_skill_catalog_called_for_runtime_prompt_provider(
         self,
         mock_load_profile,
@@ -1144,7 +1144,7 @@ class TestCreateTerminal:
     ):
         """build_skill_catalog() is called exactly once for runtime-prompt providers."""
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(
@@ -1167,19 +1167,19 @@ class TestCreateTerminal:
         mock_build_skill_catalog.assert_called_once_with(["ads-*"])
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.build_skill_catalog")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.TERMINAL_LOG_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.build_skill_catalog")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_build_skill_catalog_called_with_empty_filter_for_deny_all(
         self,
         mock_load_profile,
@@ -1200,7 +1200,7 @@ class TestCreateTerminal:
         It must NOT be coerced to None — that would leak the full catalog to an
         agent meant to advertise no skills."""
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(
@@ -1223,19 +1223,19 @@ class TestCreateTerminal:
         mock_build_skill_catalog.assert_called_once_with([])
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.build_skill_catalog")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.TERMINAL_LOG_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.build_skill_catalog")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_build_skill_catalog_called_with_none_for_missing_profile_runtime_provider(
         self,
         mock_load_profile,
@@ -1252,11 +1252,11 @@ class TestCreateTerminal:
         mock_status_monitor,
         mock_delete_terminals_by_session,
     ):
-        """A runtime-prompt provider with no profile in the CAO store builds the
+        """A runtime-prompt provider with no profile in the MUSELOOP store builds the
         catalog unfiltered (None). The `profile is None` guard must hold — no
         AttributeError on `profile.skills`."""
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.side_effect = FileNotFoundError("Agent profile not found: developer")
@@ -1275,19 +1275,19 @@ class TestCreateTerminal:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("provider_name", ["opencode_cli", "kiro_cli", "copilot_cli"])
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.build_skill_catalog")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.TERMINAL_LOG_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.build_skill_catalog")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_build_skill_catalog_not_called_for_native_or_baked_provider(
         self,
         mock_load_profile,
@@ -1308,7 +1308,7 @@ class TestCreateTerminal:
         """build_skill_catalog() is never called for providers that deliver skills natively or
         at install time — OpenCode (symlink), Kiro (skill:// resources), Q, Copilot."""
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(
@@ -1326,18 +1326,18 @@ class TestCreateTerminal:
         mock_build_skill_catalog.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.TERMINAL_LOG_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_create_terminal_profile_not_found(
         self,
         mock_load_profile,
@@ -1353,9 +1353,9 @@ class TestCreateTerminal:
         mock_status_monitor,
         mock_delete_terminals_by_session,
     ):
-        """Terminal creation succeeds when agent profile is not in CAO store (e.g. JSON-only profiles)."""
+        """Terminal creation succeeds when agent profile is not in MUSELOOP store (e.g. JSON-only profiles)."""
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "my-agent-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.side_effect = FileNotFoundError("Agent profile not found: my-agent")
@@ -1381,11 +1381,11 @@ class TestCreateTerminalIdempotencyKey:
     tmux window / provider process, not just a second DB row."""
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_idempotency_record")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal")
+    @patch("museloop.services.terminal_service.get_idempotency_record")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
     async def test_existing_key_returns_prior_terminal_without_any_real_work(
         self,
         mock_tmux,
@@ -1399,7 +1399,7 @@ class TestCreateTerminalIdempotencyKey:
             "id": "prior-terminal",
             "name": "developer-abcd",
             "provider": "kiro_cli",
-            "session_name": "cao-session",
+            "session_name": "museloop-session",
             "agent_profile": "developer",
             "caller_id": None,
             "allowed_tools": None,
@@ -1426,17 +1426,17 @@ class TestCreateTerminalIdempotencyKey:
         mock_db_create.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_idempotency_record")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.get_idempotency_record")
     async def test_unseen_key_creates_normally_and_forwards_to_db(
         self,
         mock_lookup,
@@ -1456,7 +1456,7 @@ class TestCreateTerminalIdempotencyKey:
         THIS attempt becomes the one a future retry finds."""
         mock_lookup.return_value = None
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(name="developer", description="Developer")
@@ -1477,18 +1477,18 @@ class TestCreateTerminalIdempotencyKey:
         assert mock_db_create.call_args.kwargs["idempotency_key"] == fresh_key
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_idempotency_record")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.get_terminal")
+    @patch("museloop.services.terminal_service.get_idempotency_record")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.status_monitor")
     async def test_stale_mapping_falls_through_to_a_fresh_create(
         self,
         mock_status_monitor,
@@ -1511,7 +1511,7 @@ class TestCreateTerminalIdempotencyKey:
         mock_lookup.return_value = _record(terminal_id="long-gone-terminal")
         mock_get_terminal.side_effect = ValueError("Terminal 'long-gone-terminal' not found")
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(name="developer", description="Developer")
@@ -1529,15 +1529,15 @@ class TestCreateTerminalIdempotencyKey:
         mock_db_create.assert_called_once()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_stale_mapping_fresh_create_survives_the_real_insert(
         self,
         mock_load_profile,
@@ -1568,7 +1568,7 @@ class TestCreateTerminalIdempotencyKey:
         stale_storage_key = _scoped_idempotency_key("stale-key", _record().request_fingerprint)
         db_create_terminal(
             "long-gone-terminal",
-            "cao-session",
+            "museloop-session",
             "window-0",
             "kiro_cli",
             "developer",
@@ -1579,7 +1579,7 @@ class TestCreateTerminalIdempotencyKey:
         assert db_delete_terminal("long-gone-terminal", end_reason="deleted") is True
 
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(name="developer", description="Developer")
@@ -1600,12 +1600,12 @@ class TestCreateTerminalIdempotencyKey:
         assert get_idempotency_record(stale_storage_key).terminal_id == "test1234"
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_idempotency_key")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_idempotency_record")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.services.terminal_service.delete_idempotency_key")
+    @patch("museloop.services.terminal_service.get_terminal")
+    @patch("museloop.services.terminal_service.get_idempotency_record")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
     async def test_unvalidatable_row_raises_instead_of_duplicating_the_job(
         self,
         mock_tmux,
@@ -1633,7 +1633,7 @@ class TestCreateTerminalIdempotencyKey:
         mock_lookup.return_value = _record(terminal_id="live-terminal")
         mock_get_terminal.return_value = {
             "id": "live-terminal",
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
             "working_directory": "/repo",
             "provider": "kiro_cli",
@@ -1671,18 +1671,18 @@ class TestReplayDuringInitializationBehaviour:
         terminal_service._pending_sync_inits.clear()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_idempotency_record")
+    @patch("museloop.services.terminal_service.get_terminal")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.get_idempotency_record")
     async def test_replay_does_not_return_before_original_initialization_finishes(
         self,
         mock_lookup,
@@ -1699,7 +1699,7 @@ class TestReplayDuringInitializationBehaviour:
         mock_get_terminal,
     ):
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(name="developer", description="Developer")
@@ -1761,18 +1761,18 @@ class TestReplayDuringInitializationBehaviour:
         mock_provider_manager.create_provider.assert_called_once()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_idempotency_record")
+    @patch("museloop.services.terminal_service.get_terminal")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.get_idempotency_record")
     async def test_replay_reports_an_original_that_fails_after_the_replay_started(
         self,
         mock_lookup,
@@ -1789,7 +1789,7 @@ class TestReplayDuringInitializationBehaviour:
         mock_get_terminal,
     ):
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(name="developer", description="Developer")
@@ -1855,19 +1855,19 @@ class TestReplayDuringInitializationBehaviour:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("cleanup_deferred", [True, False])
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_idempotency_record")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.get_terminal")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.get_idempotency_record")
     async def test_replay_names_the_terminal_a_deferred_cleanup_retained(
         self,
         mock_lookup,
@@ -1891,7 +1891,7 @@ class TestReplayDuringInitializationBehaviour:
         row, and the replay names nothing: the replay only reads the row once
         the rollback has finished."""
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(name="developer", description="Developer")
@@ -1968,7 +1968,7 @@ _PRIOR_ROW = {
     "id": "prior-terminal",
     "name": "developer-abcd",
     "provider": "kiro_cli",
-    "session_name": "cao-session",
+    "session_name": "museloop-session",
     "agent_profile": "developer",
     "caller_id": None,
     "allowed_tools": None,
@@ -1994,15 +1994,15 @@ class TestIdempotentReplayWaitsForInitialization:
         terminal_service._pending_sync_inits.clear()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.session_service.dispatch_plugin_event")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_idempotency_record")
+    @patch("museloop.services.session_service.dispatch_plugin_event")
+    @patch("museloop.services.terminal_service.get_terminal")
+    @patch("museloop.services.terminal_service.get_idempotency_record")
     async def test_session_replay_through_real_create_publishes_no_creation_event(
         self, mock_lookup, mock_get_terminal, mock_dispatch
     ):
         """Review on PR #773: the replay flag set by the real create_terminal
         reaches session_service, so a replayed session is not announced twice."""
-        from cli_agent_orchestrator.services import session_service
+        from museloop.services import session_service
 
         mock_lookup.return_value = _record(terminal_id="prior-terminal")
         mock_get_terminal.return_value = dict(_PRIOR_ROW)
@@ -2016,8 +2016,8 @@ class TestIdempotentReplayWaitsForInitialization:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("replay_defer_init", [False, True])
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_idempotency_record")
+    @patch("museloop.services.terminal_service.get_terminal")
+    @patch("museloop.services.terminal_service.get_idempotency_record")
     async def test_replay_waits_until_original_initialization_settles(
         self, mock_lookup, mock_get_terminal, replay_defer_init
     ):
@@ -2046,8 +2046,8 @@ class TestIdempotentReplayWaitsForInitialization:
         assert result.id == "prior-terminal"
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_idempotency_record")
+    @patch("museloop.services.terminal_service.get_terminal")
+    @patch("museloop.services.terminal_service.get_idempotency_record")
     async def test_replay_surfaces_the_original_initialization_failure(
         self, mock_lookup, mock_get_terminal
     ):
@@ -2061,9 +2061,9 @@ class TestIdempotentReplayWaitsForInitialization:
             await create_terminal("kiro_cli", "developer", new_session=True, idempotency_key="k")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_idempotency_key")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_idempotency_record")
+    @patch("museloop.services.terminal_service.delete_idempotency_key")
+    @patch("museloop.services.terminal_service.get_terminal")
+    @patch("museloop.services.terminal_service.get_idempotency_record")
     async def test_replay_during_the_rollback_of_a_failed_original_reports_the_failure(
         self, mock_lookup, mock_get_terminal, mock_delete_key
     ):
@@ -2083,8 +2083,8 @@ class TestIdempotentReplayWaitsForInitialization:
         mock_delete_key.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_idempotency_record")
+    @patch("museloop.services.terminal_service.get_terminal")
+    @patch("museloop.services.terminal_service.get_idempotency_record")
     async def test_lookup_only_returns_the_committed_terminal_without_waiting(
         self, mock_lookup, mock_get_terminal
     ):
@@ -2106,8 +2106,8 @@ class TestIdempotentReplayWaitsForInitialization:
         assert not waiter.settled.is_set()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_idempotency_record")
+    @patch("museloop.services.terminal_service.get_terminal")
+    @patch("museloop.services.terminal_service.get_idempotency_record")
     async def test_lookup_only_with_another_requests_key_is_not_found(
         self, mock_lookup, mock_get_terminal
     ):
@@ -2127,10 +2127,10 @@ class TestIdempotentReplayWaitsForInitialization:
         mock_get_terminal.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_idempotency_record")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_idempotency_record")
     async def test_lookup_only_never_allocates_for_an_unknown_key(
         self, mock_lookup, mock_tmux, mock_db_create, mock_provider_manager
     ):
@@ -2151,17 +2151,17 @@ class TestIdempotentReplayWaitsForInitialization:
             await create_terminal("kiro_cli", "developer", new_session=True, lookup_only=True)
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_idempotency_record")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.get_idempotency_record")
     @pytest.mark.parametrize("init_fails", [False, True])
     async def test_synchronous_create_registers_waiter_during_init_and_settles_it(
         self,
@@ -2180,7 +2180,7 @@ class TestIdempotentReplayWaitsForInitialization:
     ):
         mock_lookup.return_value = None
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(name="developer", description="Developer")
@@ -2252,7 +2252,7 @@ def _valid_row(terminal_id="prior-terminal"):
         "id": terminal_id,
         "name": "developer-abcd",
         "provider": "kiro_cli",
-        "session_name": "cao-session",
+        "session_name": "museloop-session",
         "agent_profile": "developer",
         "caller_id": None,
         "allowed_tools": None,
@@ -2275,11 +2275,11 @@ class TestIdempotencyKeyRequestFingerprint:
     """
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_idempotency_record")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal")
+    @patch("museloop.services.terminal_service.get_idempotency_record")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
     async def test_identical_request_still_returns_the_same_terminal(
         self, mock_tmux, mock_provider_manager, mock_db_create, mock_lookup, mock_get_terminal
     ):
@@ -2306,7 +2306,7 @@ class TestIdempotencyKeyRequestFingerprint:
         [
             ("provider", "claude_code"),
             ("agent_profile", "reviewer"),
-            ("session_name", "cao-other"),
+            ("session_name", "museloop-other"),
             ("working_directory", "/somewhere/else"),
             ("caller_id", "supervisor-A"),
             ("model", "fable-5"),
@@ -2322,7 +2322,7 @@ class TestIdempotencyKeyRequestFingerprint:
             # RUN_ID/GENERATION fence token is the quiet identity failure
             # NFR-SEC-4 exists to prevent -- unhashed, a caller asking for one
             # workflow run was handed a terminal carrying another run's tokens.
-            ("env_vars", {"CAO_WORKFLOW_RUN_ID": "run-BBB"}),
+            ("env_vars", {"MUSELOOP_WORKFLOW_RUN_ID": "run-BBB"}),
             ("resume_session_id", "01234567-89ab-cdef-0123-456789abcdef"),
             # Review on PR #634: create_terminal DELIVERS initial_message, and a
             # key hit returns above that scheduling -- so unhashed, a retry
@@ -2334,11 +2334,11 @@ class TestIdempotencyKeyRequestFingerprint:
         ],
     )
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_idempotency_record")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal")
+    @patch("museloop.services.terminal_service.get_idempotency_record")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
     async def test_any_differing_field_gets_its_own_slot(
         self,
         mock_tmux,
@@ -2384,12 +2384,12 @@ class TestIdempotencyKeyRequestFingerprint:
         mock_db_create.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service._schedule_deferred_init")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_idempotency_record")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.services.terminal_service._schedule_deferred_init")
+    @patch("museloop.services.terminal_service.get_terminal")
+    @patch("museloop.services.terminal_service.get_idempotency_record")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
     async def test_second_task_under_one_key_is_not_resolved_to_the_first(
         self,
         mock_tmux,
@@ -2458,11 +2458,11 @@ class TestIdempotencyKeyRequestFingerprint:
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_idempotency_record")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal")
+    @patch("museloop.services.terminal_service.get_idempotency_record")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
     async def test_two_anonymous_callers_with_identical_requests_reuse(
         self, mock_tmux, mock_provider_manager, mock_db_create, mock_lookup, mock_get_terminal
     ):
@@ -2485,19 +2485,19 @@ class TestIdempotencyKeyRequestFingerprint:
         mock_db_create.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_idempotency_key")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_idempotency_record")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.delete_idempotency_key")
+    @patch("museloop.services.terminal_service.get_terminal")
+    @patch("museloop.services.terminal_service.get_idempotency_record")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_stale_key_with_a_different_request_does_not_conflict(
         self,
         mock_load_profile,
@@ -2523,7 +2523,7 @@ class TestIdempotencyKeyRequestFingerprint:
         mock_lookup.return_value = _record(terminal_id="long-gone")
         mock_get_terminal.side_effect = ValueError("Terminal 'long-gone' not found")
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(name="reviewer", description="Reviewer")
@@ -2559,7 +2559,7 @@ class TestIdempotencyKeyRequestFingerprint:
         )
         # The replacement stores the fingerprint of the request that actually
         # created it, so a later retry of THAT request matches. Note
-        # session_name is None, not the generated "cao-session": the
+        # session_name is None, not the generated "museloop-session": the
         # fingerprint is taken from the REQUEST, and the request did not name a
         # session. A retry re-sends the same None and matches; fingerprinting
         # the generated name would never match anything.
@@ -2581,15 +2581,15 @@ class TestIdempotencyKeyRequestFingerprint:
 
 
 _REAL_CREATE_PATCHES = (
-    "cli_agent_orchestrator.services.terminal_service.status_monitor",
-    "cli_agent_orchestrator.services.terminal_service.fifo_manager",
-    "cli_agent_orchestrator.services.terminal_service.FIFO_DIR",
-    "cli_agent_orchestrator.services.terminal_service.provider_manager",
-    "cli_agent_orchestrator.backends.registry._backend",
-    "cli_agent_orchestrator.services.terminal_service.generate_window_name",
-    "cli_agent_orchestrator.services.terminal_service.generate_session_name",
-    "cli_agent_orchestrator.services.terminal_service.generate_terminal_id",
-    "cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile",
+    "museloop.services.terminal_service.status_monitor",
+    "museloop.services.terminal_service.fifo_manager",
+    "museloop.services.terminal_service.FIFO_DIR",
+    "museloop.services.terminal_service.provider_manager",
+    "museloop.backends.registry._backend",
+    "museloop.services.terminal_service.generate_window_name",
+    "museloop.services.terminal_service.generate_session_name",
+    "museloop.services.terminal_service.generate_terminal_id",
+    "museloop.services.terminal_service.agent_profiles.load_agent_profile",
 )
 
 
@@ -2627,7 +2627,7 @@ class TestKeyedRequestsDoNotRevealKeyUse:
         mocks["status"].status_observation.return_value = MagicMock(
             status=TerminalStatus.IDLE, output_generation=None
         )
-        mocks["session"].side_effect = ["cao-first", "cao-second", "cao-third"]
+        mocks["session"].side_effect = ["museloop-first", "museloop-second", "museloop-third"]
         mocks["terminal_id"].side_effect = ["aaaa1111", "bbbb2222", "cccc3333"]
         mocks["tmux"].session_exists.return_value = False
         mocks["profile"].side_effect = lambda name: AgentProfile(name=name, description=name)
@@ -2705,17 +2705,17 @@ class TestCreateTerminalWorktree:
     """
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.services.terminal_service.worktree_service")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.worktree_service")
     async def test_use_worktree_overrides_working_directory_for_the_new_window(
         self,
         mock_worktree_service,
@@ -2732,7 +2732,7 @@ class TestCreateTerminalWorktree:
         tmp_path,
     ):
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = True
         mock_tmux.create_window.return_value = "developer-abcd"
@@ -2758,7 +2758,7 @@ class TestCreateTerminalWorktree:
         result = await create_terminal(
             "kiro_cli",
             "developer",
-            session_name="cao-existing",
+            session_name="museloop-existing",
             working_directory=str(source_dir),
             use_worktree=True,
         )
@@ -2777,17 +2777,17 @@ class TestCreateTerminalWorktree:
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.services.terminal_service.worktree_service")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.worktree_service")
     async def test_use_worktree_false_never_touches_worktree_service(
         self,
         mock_worktree_service,
@@ -2804,7 +2804,7 @@ class TestCreateTerminalWorktree:
     ):
         """Default False = today's exact behavior, unchanged."""
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = True
         mock_tmux.create_window.return_value = "developer-abcd"
@@ -2815,16 +2815,16 @@ class TestCreateTerminalWorktree:
         mock_provider_manager.create_provider.return_value = mock_provider
         mock_fifo_dir.__truediv__ = MagicMock(return_value="fake.fifo")
 
-        await create_terminal("kiro_cli", "developer", session_name="cao-existing")
+        await create_terminal("kiro_cli", "developer", session_name="museloop-existing")
 
         mock_worktree_service.find_repo_root.assert_not_called()
         mock_worktree_service.create_worktree.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.worktree_service")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.worktree_service")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
     async def test_use_worktree_propagates_a_repo_resolution_failure(
         self,
         mock_gen_id,
@@ -2835,10 +2835,10 @@ class TestCreateTerminalWorktree:
         """A non-git working_directory must fail fast, before any tmux session/
         window is touched -- not silently fall back to shared-directory
         behavior, which would defeat the isolation use_worktree promises."""
-        from cli_agent_orchestrator.services.worktree_service import WorktreeError
+        from museloop.services.worktree_service import WorktreeError
 
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_worktree_service.WorktreeError = WorktreeError
         mock_worktree_service.find_repo_root.side_effect = WorktreeError("not a git repo")
@@ -2847,17 +2847,17 @@ class TestCreateTerminalWorktree:
             await create_terminal("kiro_cli", "developer", new_session=True, use_worktree=True)
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.services.terminal_service.worktree_service")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.worktree_service")
     async def test_use_worktree_rolls_back_the_worktree_on_a_later_failure(
         self,
         mock_worktree_service,
@@ -2876,9 +2876,9 @@ class TestCreateTerminalWorktree:
         """The worktree WAS created before provider.initialize() failed later --
         the failure-cleanup path must roll it back too, or a provider-init
         timeout on a worktree-backed terminal leaves an orphan worktree/branch
-        with no CAO-side record pointing at it."""
+        with no MUSELOOP-side record pointing at it."""
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = True
         mock_tmux.create_window.return_value = "developer-abcd"
@@ -2899,7 +2899,7 @@ class TestCreateTerminalWorktree:
             await create_terminal(
                 "kiro_cli",
                 "developer",
-                session_name="cao-existing",
+                session_name="museloop-existing",
                 use_worktree=True,
             )
 
@@ -2912,7 +2912,7 @@ class TestCreateTerminalEnvVars:
     #408 regression: the new_session=False branch previously passed only the
     persisted session env to create_window and silently DROPPED the explicit
     env_vars argument, so per-step workflow routing ids
-    (CAO_WORKFLOW_RUN_ID/STEP_ID) never reached the terminal.
+    (MUSELOOP_WORKFLOW_RUN_ID/STEP_ID) never reached the terminal.
     """
 
     def _wire_happy_mocks(
@@ -2927,7 +2927,7 @@ class TestCreateTerminalEnvVars:
         session_exists,
     ):
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_tmux.session_exists.return_value = session_exists
         mock_tmux.create_window.return_value = "developer-abcd"
@@ -2938,17 +2938,17 @@ class TestCreateTerminalEnvVars:
         mock_fifo_dir.__truediv__ = MagicMock(return_value="fake.fifo")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.get_session_env")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.get_session_env")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_env_vars_reach_window_in_existing_session(
         self,
         mock_load_profile,
@@ -2980,31 +2980,31 @@ class TestCreateTerminalEnvVars:
         await create_terminal(
             "kiro_cli",
             "developer",
-            session_name="cao-existing",
+            session_name="museloop-existing",
             new_session=False,
-            env_vars={"CAO_WORKFLOW_RUN_ID": "run-1", "CAO_WORKFLOW_STEP_ID": "s1"},
+            env_vars={"MUSELOOP_WORKFLOW_RUN_ID": "run-1", "MUSELOOP_WORKFLOW_STEP_ID": "s1"},
         )
 
         extra_env = mock_tmux.create_window.call_args.kwargs["extra_env"]
         # Both the persisted session env AND the per-step vars are present.
         assert extra_env == {
             "SESSION_VAR": "from-session",
-            "CAO_WORKFLOW_RUN_ID": "run-1",
-            "CAO_WORKFLOW_STEP_ID": "s1",
+            "MUSELOOP_WORKFLOW_RUN_ID": "run-1",
+            "MUSELOOP_WORKFLOW_STEP_ID": "s1",
         }
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.get_session_env")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.get_session_env")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_per_step_env_var_wins_over_persisted_session_var(
         self,
         mock_load_profile,
@@ -3036,7 +3036,7 @@ class TestCreateTerminalEnvVars:
         await create_terminal(
             "kiro_cli",
             "developer",
-            session_name="cao-existing",
+            session_name="museloop-existing",
             new_session=False,
             env_vars={"SHARED_KEY": "per-step-value"},
         )
@@ -3046,17 +3046,17 @@ class TestCreateTerminalEnvVars:
         assert extra_env["KEEP"] == "kept"  # non-conflicting session var kept
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.get_session_env")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.get_session_env")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_no_env_vars_existing_session_uses_session_env_only(
         self,
         mock_load_profile,
@@ -3086,25 +3086,25 @@ class TestCreateTerminalEnvVars:
         mock_get_session_env.return_value = {"SESSION_VAR": "from-session"}
 
         await create_terminal(
-            "kiro_cli", "developer", session_name="cao-existing", new_session=False
+            "kiro_cli", "developer", session_name="museloop-existing", new_session=False
         )
 
         extra_env = mock_tmux.create_window.call_args.kwargs["extra_env"]
         assert extra_env == {"SESSION_VAR": "from-session"}
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service.set_session_env")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service.set_session_env")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_new_session_true_path_unchanged(
         self,
         mock_load_profile,
@@ -3141,24 +3141,24 @@ class TestCreateTerminalEnvVars:
         )
 
         assert mock_tmux.create_session.call_args.kwargs["extra_env"] == {"FOO": "bar"}
-        mock_set_session_env.assert_called_once_with("cao-session", {"FOO": "bar"})
+        mock_set_session_env.assert_called_once_with("museloop-session", {"FOO": "bar"})
         mock_tmux.create_window.assert_not_called()
 
 
 class TestGetTerminal:
     """Tests for get_terminal function."""
 
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_terminal_success(self, mock_get_metadata, mock_status_monitor):
         """Test getting terminal successfully."""
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
+        from museloop.services.status_monitor import StatusObservation
 
         mock_get_metadata.return_value = {
             "id": "test1234",
             "tmux_window": "developer-abcd",
             "provider": "kiro_cli",
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "agent_profile": "developer",
             "session_incarnation_id": "inc-current",
             "last_active": datetime.now(),
@@ -3173,41 +3173,41 @@ class TestGetTerminal:
         assert result["status"] == TerminalStatus.IDLE.value
         assert result["session_incarnation_id"] == "inc-current"
 
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_terminal_publishes_cross_node_creator_from_session_env(
         self, mock_get_metadata, mock_status_monitor
     ):
         """A worker placed here from another node has caller_id None; its
-        creator is the CAO_CALLBACK_TERMINAL_ID the supervisor injected (#912)."""
+        creator is the MUSELOOP_CALLBACK_TERMINAL_ID the supervisor injected (#912)."""
         mock_get_metadata.return_value = {
             "id": "test1234",
             "tmux_window": "developer-abcd",
             "provider": "kiro_cli",
-            "tmux_session": "cao-remote-ses",
+            "tmux_session": "museloop-remote-ses",
             "agent_profile": "developer",
             "caller_id": None,
             "last_active": datetime.now(),
         }
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
+        from museloop.services.status_monitor import StatusObservation
 
         mock_status_monitor.status_observation.return_value = StatusObservation(
             TerminalStatus.IDLE, 1
         )
         with patch(
-            "cli_agent_orchestrator.services.terminal_service.get_session_env",
+            "museloop.services.terminal_service.get_session_env",
             return_value={
-                "CAO_CALLBACK_URL": "http://supervisor:9889",
-                "CAO_CALLBACK_TERMINAL_ID": "0badf00d",
+                "MUSELOOP_CALLBACK_URL": "http://supervisor:9889",
+                "MUSELOOP_CALLBACK_TERMINAL_ID": "0badf00d",
             },
         ) as mock_env:
             result = get_terminal("test1234")
-        mock_env.assert_called_once_with("cao-remote-ses")
+        mock_env.assert_called_once_with("museloop-remote-ses")
         assert result["caller_id"] is None
         assert result["callback_terminal_id"] == "0badf00d"
 
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_terminal_callback_creator_is_none_for_local_rows(
         self, mock_get_metadata, mock_status_monitor
     ):
@@ -3215,24 +3215,24 @@ class TestGetTerminal:
             "id": "test1234",
             "tmux_window": "developer-abcd",
             "provider": "kiro_cli",
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "agent_profile": "developer",
             "caller_id": "abcd1234",
             "last_active": datetime.now(),
         }
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
+        from museloop.services.status_monitor import StatusObservation
 
         mock_status_monitor.status_observation.return_value = StatusObservation(
             TerminalStatus.IDLE, 1
         )
         with patch(
-            "cli_agent_orchestrator.services.terminal_service.get_session_env",
+            "museloop.services.terminal_service.get_session_env",
             return_value={"FOO": "bar"},
         ):
             result = get_terminal("test1234")
         assert result["callback_terminal_id"] is None
 
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_terminal_not_found(self, mock_get_metadata):
         """Test getting non-existent terminal."""
         mock_get_metadata.return_value = None
@@ -3240,17 +3240,17 @@ class TestGetTerminal:
         with pytest.raises(ValueError, match="not found"):
             get_terminal("nonexistent")
 
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_terminal_no_provider(self, mock_get_metadata, mock_status_monitor):
         """Test getting terminal returns status from status_monitor."""
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
+        from museloop.services.status_monitor import StatusObservation
 
         mock_get_metadata.return_value = {
             "id": "test1234",
             "tmux_window": "developer-abcd",
             "provider": "kiro_cli",
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "agent_profile": "developer",
             "last_active": datetime.now(),
         }
@@ -3266,12 +3266,12 @@ class TestGetTerminal:
 class TestGetWorkingDirectory:
     """Tests for get_working_directory function."""
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_working_directory_success(self, mock_get_metadata, mock_tmux):
         """Test getting working directory successfully."""
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_tmux.get_pane_working_directory.return_value = "/home/user/project"
@@ -3280,7 +3280,7 @@ class TestGetWorkingDirectory:
 
         assert result == "/home/user/project"
 
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_working_directory_not_found(self, mock_get_metadata):
         """Test getting working directory for non-existent terminal."""
         mock_get_metadata.return_value = None
@@ -3292,12 +3292,12 @@ class TestGetWorkingDirectory:
 class TestSendInput:
     """Tests for send_input function."""
 
-    @patch("cli_agent_orchestrator.services.terminal_service.MemoryService")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.update_last_active")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.MemoryService")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.update_last_active")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_send_input_success(
         self,
         mock_get_metadata,
@@ -3310,7 +3310,7 @@ class TestSendInput:
         """Test sending input successfully."""
         mock_memory_service.return_value.get_curated_memory_context.return_value = ""
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_provider = mock_pm.get_provider.return_value
@@ -3321,7 +3321,7 @@ class TestSendInput:
 
         assert result is True
         mock_tmux.send_keys.assert_called_once_with(
-            "cao-session",
+            "museloop-session",
             "developer-abcd",
             "test message",
             enter_count=2,
@@ -3330,12 +3330,12 @@ class TestSendInput:
         )
         mock_update.assert_called_once_with("test1234")
 
-    @patch("cli_agent_orchestrator.services.terminal_service.MemoryService")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.update_last_active")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.MemoryService")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.update_last_active")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_send_input_clears_rolling_buffer_preserving_arm(
         self,
         mock_get_metadata,
@@ -3361,7 +3361,7 @@ class TestSendInput:
         """
         mock_memory_service.return_value.get_curated_memory_context.return_value = ""
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_provider = mock_pm.get_provider.return_value
@@ -3409,17 +3409,17 @@ class TestSendInput:
             < ordered.index("send_keys")
         ), f"clear and mark_input must precede send_keys; got order {ordered}"
 
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.update_last_active")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.update_last_active")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_send_input_blocks_assign_when_provider_waits_for_user_answer(
         self, mock_get_metadata, mock_tmux, mock_pm, mock_update, mock_status_monitor
     ):
         """Orchestrated task text must not answer an active provider prompt."""
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_provider = mock_pm.get_provider.return_value
@@ -3432,17 +3432,17 @@ class TestSendInput:
         mock_tmux.send_keys.assert_not_called()
         mock_update.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.update_last_active")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.update_last_active")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_send_input_blocked_message_uses_enum_value(
         self, mock_get_metadata, mock_tmux, mock_pm, mock_update, mock_status_monitor
     ):
         """Conflict text should say 'assign', not 'OrchestrationType.ASSIGN'."""
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_provider = mock_pm.get_provider.return_value
@@ -3457,11 +3457,11 @@ class TestSendInput:
         mock_tmux.send_keys.assert_not_called()
         mock_update.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.update_last_active")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.update_last_active")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_send_input_blocks_send_message_when_provider_waits_for_user_answer(
         self, mock_get_metadata, mock_tmux, mock_pm, mock_update, mock_status_monitor
     ):
@@ -3473,7 +3473,7 @@ class TestSendInput:
         highlighted, while the message was marked DELIVERED.
         """
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_provider = mock_pm.get_provider.return_value
@@ -3491,12 +3491,12 @@ class TestSendInput:
         mock_tmux.send_keys.assert_not_called()
         mock_update.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.terminal_service.MemoryService")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.update_last_active")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.MemoryService")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.update_last_active")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_send_input_allows_manual_answer_when_provider_waits_for_user_answer(
         self,
         mock_get_metadata,
@@ -3509,7 +3509,7 @@ class TestSendInput:
         """Manual input can still answer clarify/approval prompts."""
         mock_memory_service.return_value.get_curated_memory_context.return_value = ""
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_provider = mock_pm.get_provider.return_value
@@ -3522,7 +3522,7 @@ class TestSendInput:
 
         assert result is True
         mock_tmux.send_keys.assert_called_once_with(
-            "cao-session",
+            "museloop-session",
             "developer-abcd",
             "1",
             enter_count=1,
@@ -3531,17 +3531,17 @@ class TestSendInput:
         )
         mock_update.assert_called_once_with("test1234")
 
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.update_last_active")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.update_last_active")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_send_input_blocks_delivery_into_error_terminal(
         self, mock_get_metadata, mock_tmux, mock_pm, mock_update, mock_status_monitor
     ):
         """Delivery into a terminal in ERROR state must be refused (dead-terminal guard)."""
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "codex-abcd",
         }
         mock_provider = mock_pm.get_provider.return_value
@@ -3554,7 +3554,7 @@ class TestSendInput:
         mock_tmux.send_keys.assert_not_called()
         mock_update.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_send_input_not_found(self, mock_get_metadata):
         """Test sending input to non-existent terminal."""
         mock_get_metadata.return_value = None
@@ -3566,13 +3566,13 @@ class TestSendInput:
 class TestGetOutput:
     """Tests for get_output function."""
 
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_output_full(self, mock_get_metadata, mock_tmux, mock_status_monitor):
         """Test getting full output."""
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_status_monitor.get_buffer.return_value = "full terminal output"
@@ -3581,14 +3581,14 @@ class TestGetOutput:
 
         assert result == "full terminal output"
 
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_output_last(self, mock_get_metadata, mock_tmux, mock_status_monitor, mock_pm):
         """Test getting last message."""
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_status_monitor.get_buffer.return_value = "full terminal output"
@@ -3600,10 +3600,10 @@ class TestGetOutput:
 
         assert result == "last message"
 
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_output_last_returns_empty_without_escalating(
         self, mock_get_metadata, mock_backend, mock_status_monitor, mock_pm
     ):
@@ -3611,7 +3611,7 @@ class TestGetOutput:
         from pathlib import Path
 
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_status_monitor.get_buffer.return_value = "older non-empty output"
@@ -3622,10 +3622,10 @@ class TestGetOutput:
         backend.get_history.return_value = "› Previous message\n› Ask Codex to do anything\n"
         mock_backend.get_history.return_value = capture
 
-        provider = CodexProvider("test1234", "cao-session", "developer-abcd")
+        provider = CodexProvider("test1234", "museloop-session", "developer-abcd")
         provider._ends_turns_with_footer = True
         provider._codex_version = (0, 162, 1)
-        with patch("cli_agent_orchestrator.providers.codex.get_backend", return_value=backend):
+        with patch("museloop.providers.codex.get_backend", return_value=backend):
             provider.notify_status_buffer_reset(1)
             provider.mark_input_received()
             provider.record_dispatched_message(
@@ -3638,10 +3638,10 @@ class TestGetOutput:
 
         assert get_output("test1234", OutputMode.LAST) == ""
         mock_backend.get_history.assert_called_once_with(
-            "cao-session", "developer-abcd", tail_lines=200
+            "museloop-session", "developer-abcd", tail_lines=200
         )
 
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_output_not_found(self, mock_get_metadata):
         """Test getting output from non-existent terminal."""
         mock_get_metadata.return_value = None
@@ -3649,16 +3649,16 @@ class TestGetOutput:
         with pytest.raises(ValueError, match="not found"):
             get_output("nonexistent")
 
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_output_last_no_provider(
         self, mock_get_metadata, mock_tmux, mock_status_monitor, mock_pm
     ):
         """Test getting last message when provider not found."""
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_status_monitor.get_buffer.return_value = "full output"
@@ -3667,10 +3667,10 @@ class TestGetOutput:
         with pytest.raises(ValueError, match="Provider not found"):
             get_output("test1234", OutputMode.LAST)
 
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_pinned_depth_extraction_failure_raises_output_extraction_error(
         self, mock_get_metadata, mock_tmux, mock_status_monitor, mock_pm
     ):
@@ -3682,7 +3682,7 @@ class TestGetOutput:
         apart from an unknown-terminal ValueError and stop returning 404.
         """
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_status_monitor.get_buffer.return_value = "full output"
@@ -3697,16 +3697,16 @@ class TestGetOutput:
         with pytest.raises(OutputExtractionError, match="No completion marker"):
             get_output("test1234", OutputMode.LAST)
 
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_extraction_error_is_still_a_value_error(
         self, mock_get_metadata, mock_tmux, mock_status_monitor, mock_pm
     ):
         """Callers that catch ValueError keep working (issue #570)."""
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_status_monitor.get_buffer.return_value = "full output"
@@ -3719,16 +3719,16 @@ class TestGetOutput:
         with pytest.raises(ValueError):
             get_output("test1234", OutputMode.LAST)
 
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_output_last_escalates_and_finds_marker(
         self, mock_get_metadata, mock_tmux, mock_status_monitor, mock_provider_manager
     ):
         """Escalating fetch: marker not found at 200 lines, found at 500."""
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_status_monitor.get_buffer.return_value = "buffered output"
@@ -3750,16 +3750,16 @@ class TestGetOutput:
         assert result == "found at 500"
         assert mock_tmux.get_history.call_count == 2
 
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_output_last_escalates_all_steps_then_no_response(
         self, mock_get_metadata, mock_tmux, mock_status_monitor, mock_provider_manager
     ):
         """Escalating fetch: marker never found, sparse buffer — returns NO RESPONSE prefix."""
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_status_monitor.get_buffer.return_value = "buffered output"
@@ -3785,16 +3785,16 @@ class TestGetOutput:
         _, last_kwargs = mock_tmux.get_history.call_args
         assert last_kwargs.get("full_history") is True
 
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_output_last_escalates_all_steps_then_partial_overflow(
         self, mock_get_metadata, mock_tmux, mock_status_monitor, mock_provider_manager
     ):
         """Escalating fetch: marker never found, buffer near-full — returns PARTIAL RESPONSE (overflow)."""
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_status_monitor.get_buffer.return_value = "buffered output"
@@ -3818,10 +3818,10 @@ class TestGetOutput:
         # 4 escalation steps + 1 full_history attempt = 5 total
         assert mock_tmux.get_history.call_count == 5
 
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_output_last_clips_the_ladder_and_threshold_to_the_backends_read_cap(
         self, mock_get_metadata, mock_tmux, mock_status_monitor, mock_provider_manager
     ):
@@ -3835,7 +3835,7 @@ class TestGetOutput:
         supervisor re-delegated a task the worker had finished.
         """
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_status_monitor.get_buffer.return_value = "buffered output"
@@ -3871,10 +3871,10 @@ class TestGetOutput:
         _, last_kwargs = mock_tmux.get_history.call_args
         assert last_kwargs.get("full_history") is True
 
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_output_last_sparse_pane_under_the_read_cap_is_still_no_response(
         self, mock_get_metadata, mock_tmux, mock_status_monitor, mock_provider_manager
     ):
@@ -3888,7 +3888,7 @@ class TestGetOutput:
         herdr half of #728 is tracked as its own defect, not claimed here.
         """
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_status_monitor.get_buffer.return_value = "buffered output"
@@ -3917,10 +3917,10 @@ class TestGetOutput:
         # Everything the pane held is handed back, not a screenful of it.
         assert "worker line 0" in result and "worker line 603" in result
 
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_output_last_keeps_the_deepest_capture_when_the_ladder_is_not_monotonic(
         self, mock_get_metadata, mock_tmux, mock_status_monitor, mock_provider_manager
     ):
@@ -3934,7 +3934,7 @@ class TestGetOutput:
         filled the whole readable depth.
         """
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_status_monitor.get_buffer.return_value = "buffered output"
@@ -3970,16 +3970,16 @@ class TestGetOutput:
         assert "worker line 999" in result
         assert "tail line 0" not in result
 
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_output_last_full_history_fallback_finds_marker(
         self, mock_get_metadata, mock_tmux, mock_status_monitor, mock_provider_manager
     ):
         """After all escalation steps fail, full_history=True recovers the marker."""
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_status_monitor.get_buffer.return_value = "buffered output"
@@ -4013,16 +4013,16 @@ class TestGetOutput:
         _, last_kwargs = mock_tmux.get_history.call_args
         assert last_kwargs.get("full_history") is True
 
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_output_last_fixed_extraction_tail_lines_skips_escalation(
         self, mock_get_metadata, mock_tmux, mock_status_monitor, mock_provider_manager
     ):
         """Providers that declare extraction_tail_lines bypass escalation entirely."""
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_status_monitor.get_buffer.return_value = "buffered output"
@@ -4039,19 +4039,19 @@ class TestGetOutput:
         # Only one history call at the fixed depth, no escalation steps
         assert mock_tmux.get_history.call_count == 1
         mock_tmux.get_history.assert_called_once_with(
-            "cao-session", "developer-abcd", tail_lines=2000
+            "museloop-session", "developer-abcd", tail_lines=2000
         )
 
 
 class TestDeleteTerminal:
     """Tests for delete_terminal function."""
 
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_delete_terminal_success(
         self,
         mock_get_metadata,
@@ -4063,7 +4063,7 @@ class TestDeleteTerminal:
     ):
         """Test deleting terminal successfully."""
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_db_delete.return_value = True
@@ -4074,12 +4074,12 @@ class TestDeleteTerminal:
         mock_tmux.stop_pipe_pane.assert_called_once()
         mock_provider_manager.cleanup_provider.assert_called_once_with("test1234")
 
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_delete_terminal_pipe_pane_error(
         self,
         mock_get_metadata,
@@ -4091,7 +4091,7 @@ class TestDeleteTerminal:
     ):
         """Test deleting terminal when stop_pipe_pane fails."""
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_tmux.stop_pipe_pane.side_effect = Exception("Pipe error")
@@ -4102,12 +4102,12 @@ class TestDeleteTerminal:
 
         assert result is True
 
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_delete_terminal_retains_metadata_when_grok_cleanup_is_deferred(
         self,
         mock_get_metadata,
@@ -4120,7 +4120,7 @@ class TestDeleteTerminal:
         """A retryable Grok cleanup must not be reported as a successful delete."""
 
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_provider_manager.cleanup_provider.return_value = False
@@ -4129,11 +4129,11 @@ class TestDeleteTerminal:
         mock_db_delete.assert_not_called()
         mock_provider_manager.cleanup_provider.assert_called_once_with("test1234")
 
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_delete_terminal_no_metadata(
         self,
         mock_get_metadata,
@@ -4154,15 +4154,15 @@ class TestDeleteTerminal:
 class TestDeleteTerminalWorktree:
     """issue #100 Phase 1: delete_terminal recognizes and removes a
     worktree-backed terminal's worktree from its own live pane cwd -- there
-    is no separate CAO-side record of which terminals are worktree-backed."""
+    is no separate MUSELOOP-side record of which terminals are worktree-backed."""
 
-    @patch("cli_agent_orchestrator.services.terminal_service.worktree_service")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.worktree_service")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_removes_the_worktree_when_the_live_cwd_matches_the_worktree_shape(
         self,
         mock_get_metadata,
@@ -4173,15 +4173,15 @@ class TestDeleteTerminalWorktree:
         mock_status_monitor,
         mock_worktree_service,
     ):
-        from cli_agent_orchestrator.services.worktree_service import (
+        from museloop.services.worktree_service import (
             parse_worktree_path as real_parse_worktree_path,
         )
 
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
-        mock_tmux.get_pane_working_directory.return_value = "/repo/.cao/worktrees/test1234"
+        mock_tmux.get_pane_working_directory.return_value = "/repo/.museloop/worktrees/test1234"
         mock_worktree_service.parse_worktree_path.side_effect = real_parse_worktree_path
         mock_db_delete.return_value = True
 
@@ -4190,13 +4190,13 @@ class TestDeleteTerminalWorktree:
         assert result is True
         mock_worktree_service.remove_worktree.assert_called_once_with("/repo", "test1234")
 
-    @patch("cli_agent_orchestrator.services.terminal_service.worktree_service")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.worktree_service")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_does_not_remove_another_terminals_worktree(
         self,
         mock_get_metadata,
@@ -4208,23 +4208,23 @@ class TestDeleteTerminalWorktree:
         mock_worktree_service,
     ):
         """Regression: worktree-backed terminal A (cwd
-        .../.cao/worktrees/A) spawns non-worktree terminal B with
+        .../.museloop/worktrees/A) spawns non-worktree terminal B with
         working_directory explicitly set to A's cwd -- a common choice
         (handoff/assign both accept an explicit working_directory, and "here"
         is A's own directory). Deleting B must NOT force-remove A's
         still-running worktree just because B's pane cwd happens to
         path-match it; the parsed terminal_id must match the terminal
         actually being deleted (B), not A."""
-        from cli_agent_orchestrator.services.worktree_service import (
+        from museloop.services.worktree_service import (
             parse_worktree_path as real_parse_worktree_path,
         )
 
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-bbbb",
         }
         # B's pane cwd is A's worktree root -- NOT B's own terminal_id.
-        mock_tmux.get_pane_working_directory.return_value = "/repo/.cao/worktrees/terminalA"
+        mock_tmux.get_pane_working_directory.return_value = "/repo/.museloop/worktrees/terminalA"
         mock_worktree_service.parse_worktree_path.side_effect = real_parse_worktree_path
         mock_db_delete.return_value = True
 
@@ -4233,13 +4233,13 @@ class TestDeleteTerminalWorktree:
         assert result is True
         mock_worktree_service.remove_worktree.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.terminal_service.worktree_service")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.worktree_service")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_does_not_touch_worktree_service_for_an_ordinary_shared_directory(
         self,
         mock_get_metadata,
@@ -4250,12 +4250,12 @@ class TestDeleteTerminalWorktree:
         mock_status_monitor,
         mock_worktree_service,
     ):
-        from cli_agent_orchestrator.services.worktree_service import (
+        from museloop.services.worktree_service import (
             parse_worktree_path as real_parse_worktree_path,
         )
 
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_tmux.get_pane_working_directory.return_value = "/home/user/some/ordinary/project"
@@ -4267,13 +4267,13 @@ class TestDeleteTerminalWorktree:
         assert result is True
         mock_worktree_service.remove_worktree.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.terminal_service.worktree_service")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.worktree_service")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_a_non_string_live_cwd_from_the_backend_does_not_raise(
         self,
         mock_get_metadata,
@@ -4291,12 +4291,12 @@ class TestDeleteTerminalWorktree:
         steps downstream. This is exactly the shape every OTHER
         TestDeleteTerminal test above relies on implicitly (they never
         configure get_pane_working_directory)."""
-        from cli_agent_orchestrator.services.worktree_service import (
+        from museloop.services.worktree_service import (
             parse_worktree_path as real_parse_worktree_path,
         )
 
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         # Deliberately NOT a string -- mock_tmux.get_pane_working_directory()
@@ -4314,7 +4314,7 @@ class TestDeferredInitFailureNotification:
     def test_recreate_purge_preserves_deferred_tombstone_and_deletes_only_stale_rows(
         self, monkeypatch
     ):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         monkeypatch.setattr(
             terminal_service,
@@ -4346,7 +4346,7 @@ class TestDeferredInitFailureNotification:
         monkeypatch.setattr(terminal_service, "should_retain_deferred_failure_tombstone", retain)
         monkeypatch.setattr(terminal_service, "delete_terminal_row", delete_row)
 
-        terminal_service._purge_stale_session_rows_for_recreate("cao-reused")
+        terminal_service._purge_stale_session_rows_for_recreate("museloop-reused")
 
         assert delete_row.call_args_list == [
             call("stale001", metadata["stale001"], registry=None, end_reason="stale_cleanup")
@@ -4358,13 +4358,13 @@ class TestDeferredInitFailureNotification:
     must NOT delete the worker.
     """
 
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.create_inbox_message")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.delete_terminal")
+    @patch("museloop.services.terminal_service.create_inbox_message")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_notify_enqueues_inbox_to_caller_and_deletes_with_registry(
         self, mock_meta, mock_create_inbox, mock_delete
     ):
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _notify_caller_of_deferred_failure,
         )
 
@@ -4386,22 +4386,22 @@ class TestDeferredInitFailureNotification:
             "worker99", registry=registry, end_reason="launch_failed"
         )
 
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.create_inbox_message")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.delete_terminal")
+    @patch("museloop.services.terminal_service.create_inbox_message")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_notify_without_delete_leaves_worker_alive(
         self, mock_meta, mock_create_inbox, mock_delete
     ):
         """delete_worker=False (the WAITING_USER_ANSWER case) must notify but
         NOT tear the worker down."""
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _notify_caller_of_deferred_failure,
         )
 
         mock_meta.return_value = {"caller_id": "super123"}
 
         with patch(
-            "cli_agent_orchestrator.services.terminal_service._notify_elastic_terminal_ended"
+            "museloop.services.terminal_service._notify_elastic_terminal_ended"
         ) as mock_terminal_ended:
             _notify_caller_of_deferred_failure(
                 "worker99", "waiting on prompt", None, delete_worker=False
@@ -4411,15 +4411,15 @@ class TestDeferredInitFailureNotification:
         mock_delete.assert_not_called()
         mock_terminal_ended.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.create_inbox_message")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.delete_terminal")
+    @patch("museloop.services.terminal_service.create_inbox_message")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_notify_inbox_failure_does_not_block_teardown(
         self, mock_meta, mock_create_inbox, mock_delete
     ):
         """If the inbox enqueue fails, teardown must still happen (independent
         best-effort steps)."""
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _notify_caller_of_deferred_failure,
         )
 
@@ -4430,13 +4430,13 @@ class TestDeferredInitFailureNotification:
 
         mock_delete.assert_called_once()
 
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.create_inbox_message")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.delete_terminal")
+    @patch("museloop.services.terminal_service.create_inbox_message")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_notify_no_caller_id_is_log_only(self, mock_meta, mock_create_inbox, mock_delete):
         """No caller_id (e.g. operator-launched) → no inbox attempt, still tears
         down."""
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _notify_caller_of_deferred_failure,
         )
 
@@ -4448,11 +4448,11 @@ class TestDeferredInitFailureNotification:
         mock_delete.assert_called_once()
 
     def test_broker_notification_failure_does_not_block_local_teardown(self, monkeypatch):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
-        monkeypatch.setenv("CAO_ELASTIC_WORKER_ID", "deadbeef")
-        monkeypatch.setenv("CAO_ELASTIC_BROKER_URL", "http://broker:9890")
-        monkeypatch.setenv("CAO_ELASTIC_RELEASE_TOKEN", "release-token")
+        monkeypatch.setenv("MUSELOOP_ELASTIC_WORKER_ID", "deadbeef")
+        monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_URL", "http://broker:9890")
+        monkeypatch.setenv("MUSELOOP_ELASTIC_RELEASE_TOKEN", "release-token")
 
         with (
             patch.object(
@@ -4475,10 +4475,10 @@ class TestDeferredInitFailureNotification:
         mock_delete.assert_called_once_with("worker99", registry=None, end_reason="launch_failed")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service._notify_elastic_terminal_ended")
-    @patch("cli_agent_orchestrator.services.terminal_service.create_inbox_message")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.delete_terminal")
+    @patch("museloop.services.terminal_service._notify_elastic_terminal_ended")
+    @patch("museloop.services.terminal_service.create_inbox_message")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     async def test_deferred_session_failure_reports_terminal_ended(
         self,
         mock_meta,
@@ -4488,7 +4488,7 @@ class TestDeferredInitFailureNotification:
         monkeypatch,
     ):
         """The POST /sessions deferred-init path must release its elastic lease."""
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         async def inline_to_thread(func, *args, **kwargs):
             return func(*args, **kwargs)
@@ -4519,11 +4519,11 @@ class TestDeferredInitFailureNotification:
         mock_terminal_ended.assert_called_once_with("worker99")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service._surface_deferred_init_failure")
-    @patch("cli_agent_orchestrator.services.terminal_service._confirm_worker_started_or_resubmit")
-    @patch("cli_agent_orchestrator.services.terminal_service.dispatch_input")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service._surface_deferred_init_failure")
+    @patch("museloop.services.terminal_service._confirm_worker_started_or_resubmit")
+    @patch("museloop.services.terminal_service.dispatch_input")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
     async def test_deferred_kimi_provider_error_notifies_caller_and_tears_down(
         self, mock_monitor, mock_meta, mock_send, mock_confirm, mock_notify
     ):
@@ -4532,11 +4532,11 @@ class TestDeferredInitFailureNotification:
         Kimi's strict execution-evidence path may reach ERROR without ever
         showing a processing spinner (for example an invalid model alias on the
         first turn). The retry loop must stop, the assign caller must be told,
-        and a stock CAO assign caller must be notified before the ordinary
+        and a stock MUSELOOP assign caller must be notified before the ordinary
         failed-worker teardown contract runs.
         """
 
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         provider_instance = AsyncMock()
         provider_instance.initialize.return_value = True
@@ -4567,15 +4567,15 @@ class TestDeferredInitFailureNotification:
         assert "entered ERROR" in mock_notify.call_args.kwargs["message"]
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service._surface_deferred_init_failure")
-    @patch("cli_agent_orchestrator.services.terminal_service._confirm_worker_started_or_resubmit")
-    @patch("cli_agent_orchestrator.services.terminal_service.dispatch_input")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service._surface_deferred_init_failure")
+    @patch("museloop.services.terminal_service._confirm_worker_started_or_resubmit")
+    @patch("museloop.services.terminal_service.dispatch_input")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
     async def test_deferred_kimi_provider_error_without_caller_stays_inspectable(
         self, mock_monitor, mock_meta, mock_send, mock_confirm, mock_surface, monkeypatch
     ):
-        """Bridge/operator sessions have no CAO caller to receive a failure inbox.
+        """Bridge/operator sessions have no MUSELOOP caller to receive a failure inbox.
 
         Keep the ERROR terminal alive so their external observer sees the
         provider failure instead of only a post-teardown 404. This exception is
@@ -4583,9 +4583,9 @@ class TestDeferredInitFailureNotification:
         lease.
         """
 
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
-        monkeypatch.delenv("CAO_ELASTIC_WORKER_ID", raising=False)
+        monkeypatch.delenv("MUSELOOP_ELASTIC_WORKER_ID", raising=False)
         provider_instance = AsyncMock()
         provider_instance.initialize.return_value = True
         provider_instance.shell_baseline = None
@@ -4617,7 +4617,7 @@ class TestDeferredInitFailureNotification:
 
     @pytest.mark.asyncio
     async def test_deferred_failure_surface_retains_external_observer_terminal(self, monkeypatch):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         persist = MagicMock(return_value={"message": "workspace trust required"})
         notify = MagicMock()
@@ -4641,9 +4641,9 @@ class TestDeferredInitFailureNotification:
         assert "retained for its external lifecycle owner" in notify.call_args.args[1]
 
     def test_deferred_failure_delete_policy_local_cross_node_elastic_vs_external(self, monkeypatch):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
-        monkeypatch.delenv("CAO_ELASTIC_WORKER_ID", raising=False)
+        monkeypatch.delenv("MUSELOOP_ELASTIC_WORKER_ID", raising=False)
         monkeypatch.setattr(
             terminal_service,
             "get_terminal_metadata",
@@ -4669,13 +4669,13 @@ class TestDeferredInitFailureNotification:
         assert terminal_service._deferred_failure_delete_worker("worker99") is True
 
         terminal_service.get_session_env.return_value = {}
-        monkeypatch.setenv("CAO_ELASTIC_WORKER_ID", "elastic1")
+        monkeypatch.setenv("MUSELOOP_ELASTIC_WORKER_ID", "elastic1")
         assert terminal_service._deferred_failure_delete_worker("worker99") is True
 
     def test_creation_time_deferred_failure_ownership_is_db_independent(self, monkeypatch):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
-        monkeypatch.delenv("CAO_ELASTIC_WORKER_ID", raising=False)
+        monkeypatch.delenv("MUSELOOP_ELASTIC_WORKER_ID", raising=False)
         assert terminal_service._deferred_failure_delete_from_creation(None, None) is False
         assert terminal_service._deferred_failure_delete_from_creation("super123", None) is True
         assert (
@@ -4688,12 +4688,12 @@ class TestDeferredInitFailureNotification:
             )
             is True
         )
-        monkeypatch.setenv("CAO_ELASTIC_WORKER_ID", "elastic1")
+        monkeypatch.setenv("MUSELOOP_ELASTIC_WORKER_ID", "elastic1")
         assert terminal_service._deferred_failure_delete_from_creation(None, None) is True
 
     @pytest.mark.asyncio
     async def test_frozen_ownership_survives_database_read_failure(self, monkeypatch):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         persist = MagicMock(side_effect=RuntimeError("database is locked"))
         notify = MagicMock()
@@ -4719,7 +4719,7 @@ class TestDeferredInitFailureNotification:
         assert notify.call_args.args[3] is True
 
     def test_persist_deferred_failure_uses_server_owned_state(self, monkeypatch):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         update = MagicMock(return_value=True)
         monkeypatch.setattr(terminal_service, "update_terminal_deferred_init_failure", update)
@@ -4743,7 +4743,7 @@ class TestDeferredInitFailureNotification:
 
     @pytest.mark.asyncio
     async def test_persistence_error_does_not_block_notification_or_teardown(self, monkeypatch):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         persist = MagicMock(side_effect=RuntimeError("database is locked"))
         notify = MagicMock()
@@ -4770,7 +4770,7 @@ class TestDeferredInitFailureNotification:
     async def test_external_failure_persistence_outage_uses_sidecar_and_get_recovers_error(
         self, monkeypatch, tmp_path
     ):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         failure_message = "Kimi Code workspace trust is required for /tmp/untrusted"
         persist = MagicMock(side_effect=RuntimeError("database is locked"))
@@ -4808,7 +4808,7 @@ class TestDeferredInitFailureNotification:
             "allowed_tools": None,
             "engine": None,
             "group": None,
-            "metadata": {"origin": "cao-devspace-bridge"},
+            "metadata": {"origin": "museloop-devspace-bridge"},
             "deferred_init_failure": None,
             "last_active": None,
         }
@@ -4820,7 +4820,7 @@ class TestDeferredInitFailureNotification:
 
     @pytest.mark.asyncio
     async def test_successful_deferred_init_clears_external_owner(self, monkeypatch):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         update = MagicMock(return_value=True)
         monkeypatch.setattr(
@@ -4835,7 +4835,7 @@ class TestDeferredInitFailureNotification:
     async def test_restart_pending_external_owner_becomes_interrupted_init_failure(
         self, monkeypatch
     ):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         monkeypatch.setattr(
             terminal_service,
@@ -4868,7 +4868,7 @@ class TestDeferredInitFailureNotification:
 
     @pytest.mark.asyncio
     async def test_restart_recovery_reports_incomplete_scan_for_retry(self, monkeypatch):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         pending = MagicMock(side_effect=RuntimeError("database is locked"))
         monkeypatch.setattr(
@@ -4883,7 +4883,7 @@ class TestDeferredInitFailureNotification:
 
     @pytest.mark.asyncio
     async def test_restart_recovery_skips_current_process_deferred_init(self, monkeypatch):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         monkeypatch.setattr(
             terminal_service,
@@ -4913,7 +4913,7 @@ class TestDeferredInitFailureNotification:
 
     @pytest.mark.asyncio
     async def test_restart_recovery_retry_loop_retries_until_scan_succeeds(self, monkeypatch):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         recover = AsyncMock(side_effect=[False, False, True])
         sleep = AsyncMock()
@@ -4936,7 +4936,7 @@ class TestDeferredInitFailureNotification:
     async def test_successful_init_missing_row_does_not_create_completion_sidecar(
         self, monkeypatch
     ):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         update = MagicMock(return_value=False)
         write = MagicMock(return_value=True)
@@ -4952,7 +4952,7 @@ class TestDeferredInitFailureNotification:
 
     @pytest.mark.asyncio
     async def test_missing_row_failure_does_not_publish_orphan_sidecar(self, monkeypatch):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         persist = MagicMock(return_value=None)
         fallback = MagicMock(return_value=True)
@@ -4973,7 +4973,7 @@ class TestDeferredInitFailureNotification:
         fallback.assert_not_called()
 
     def test_sidecar_writers_fsync_parent_directory(self, monkeypatch, tmp_path):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         fsync_parent = MagicMock()
         monkeypatch.setattr(terminal_service, "TERMINAL_LOG_DIR", tmp_path)
@@ -4990,7 +4990,7 @@ class TestDeferredInitFailureNotification:
     async def test_successful_init_clear_outage_uses_complete_sidecar_and_repairs_owner(
         self, monkeypatch, tmp_path
     ):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         failing_update = MagicMock(side_effect=RuntimeError("database is locked"))
         monkeypatch.setattr(terminal_service, "TERMINAL_LOG_DIR", tmp_path)
@@ -5025,7 +5025,7 @@ class TestDeferredInitFailureNotification:
         assert not complete.exists()
 
     def test_complete_sidecar_never_masks_real_deferred_failure(self, monkeypatch, tmp_path):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         monkeypatch.setattr(terminal_service, "TERMINAL_LOG_DIR", tmp_path)
         terminal_service._write_deferred_init_complete_fallback("worker99")
@@ -5056,11 +5056,11 @@ class TestDeferredInitFailureNotification:
     async def test_public_error_honors_success_sidecar_after_ownership_clear_outage(
         self, monkeypatch, tmp_path, db_recovers
     ):
-        from cli_agent_orchestrator.clients import database
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.clients import database
+        from museloop.services import terminal_service
 
         database.create_terminal(
-            "worker99", "cao-success", "w", "kimi_cli", deferred_init_external_owner=True
+            "worker99", "museloop-success", "w", "kimi_cli", deferred_init_external_owner=True
         )
         monkeypatch.setattr(terminal_service, "TERMINAL_LOG_DIR", tmp_path)
         failed_write = MagicMock(side_effect=RuntimeError("database is locked"))
@@ -5078,7 +5078,7 @@ class TestDeferredInitFailureNotification:
                 "update_terminal_deferred_init_external_owner",
                 database.update_terminal_deferred_init_external_owner,
             )
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
+        from museloop.services.status_monitor import StatusObservation
 
         monkeypatch.setattr(
             terminal_service.status_monitor, "get_status", lambda tid: TerminalStatus.ERROR
@@ -5102,7 +5102,7 @@ class TestDeferredInitFailureNotification:
     def test_get_terminal_deferred_failure_is_durable_error_without_status_monitor(
         self, monkeypatch
     ):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         failure = {
             "phase": "deferred_init",
@@ -5126,7 +5126,7 @@ class TestDeferredInitFailureNotification:
                     "allowed_tools": None,
                     "engine": None,
                     "group": None,
-                    "metadata": {"origin": "cao-devspace-bridge"},
+                    "metadata": {"origin": "museloop-devspace-bridge"},
                     "deferred_init_failure": failure,
                     "last_active": None,
                 }
@@ -5137,12 +5137,12 @@ class TestDeferredInitFailureNotification:
 
         assert terminal["status"] == "error"
         assert terminal["deferred_init_failure"] == failure
-        assert terminal["metadata"]["origin"] == "cao-devspace-bridge"
+        assert terminal["metadata"]["origin"] == "museloop-devspace-bridge"
         monitor.get_status.assert_not_called()
 
     def test_get_terminal_defers_external_error_until_failure_is_durable(self, monkeypatch):
-        from cli_agent_orchestrator.services import terminal_service
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
+        from museloop.services import terminal_service
+        from museloop.services.status_monitor import StatusObservation
 
         metadata = {
             "id": "worker99",
@@ -5154,7 +5154,7 @@ class TestDeferredInitFailureNotification:
             "allowed_tools": None,
             "engine": None,
             "group": None,
-            "metadata": {"origin": "cao-devspace-bridge"},
+            "metadata": {"origin": "museloop-devspace-bridge"},
             "deferred_init_external_owner": True,
             "deferred_init_failure": None,
             "last_active": None,
@@ -5181,16 +5181,16 @@ class TestDeferredInitFailureNotification:
         assert "bad-model" in after_persist["deferred_init_failure"]["message"]
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service._surface_deferred_init_failure")
-    @patch("cli_agent_orchestrator.services.terminal_service._confirm_worker_started_or_resubmit")
-    @patch("cli_agent_orchestrator.services.terminal_service.dispatch_input")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service._surface_deferred_init_failure")
+    @patch("museloop.services.terminal_service._confirm_worker_started_or_resubmit")
+    @patch("museloop.services.terminal_service.dispatch_input")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
     async def test_deferred_kimi_provider_error_persists_exact_provider_detail(
         self, mock_monitor, mock_meta, mock_send, mock_confirm, mock_surface, monkeypatch
     ):
-        from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.providers.kimi_cli import KimiCliProvider
+        from museloop.services import terminal_service
 
         provider_instance = KimiCliProvider("worker99", "s", "w")
         provider_instance.initialize = AsyncMock(return_value=True)
@@ -5225,12 +5225,12 @@ class TestDeferredInitFailureNotification:
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service._notify_caller_of_deferred_failure")
-    @patch("cli_agent_orchestrator.services.terminal_service._confirm_worker_started_or_resubmit")
-    @patch("cli_agent_orchestrator.services.terminal_service.dispatch_input")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_session_env")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service._notify_caller_of_deferred_failure")
+    @patch("museloop.services.terminal_service._confirm_worker_started_or_resubmit")
+    @patch("museloop.services.terminal_service.dispatch_input")
+    @patch("museloop.services.terminal_service.get_session_env")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
     async def test_deferred_kimi_cross_node_error_preserves_remote_failure_contract(
         self,
         mock_monitor,
@@ -5243,15 +5243,15 @@ class TestDeferredInitFailureNotification:
     ):
         """A remote target has no local caller row but does have callback ownership."""
 
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
-        monkeypatch.delenv("CAO_ELASTIC_WORKER_ID", raising=False)
+        monkeypatch.delenv("MUSELOOP_ELASTIC_WORKER_ID", raising=False)
         provider_instance = AsyncMock()
         provider_instance.initialize.return_value = True
         provider_instance.shell_baseline = None
         provider_instance.runtime_variant = None
         provider_instance.requires_execution_evidence = True
-        mock_meta.return_value = {"caller_id": None, "tmux_session": "cao-remote"}
+        mock_meta.return_value = {"caller_id": None, "tmux_session": "museloop-remote"}
         mock_session_env.return_value = {
             terminal_service.CALLBACK_URL_ENV: "http://supervisor:9889",
             terminal_service.CALLBACK_TERMINAL_ID_ENV: "sup-remote",
@@ -5287,14 +5287,14 @@ class TestDeferredInitWaitingUserAnswerSurvival:
     """
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service._notify_caller_of_deferred_failure")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service._notify_caller_of_deferred_failure")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     async def test_initialize_raising_it_directly_leaves_worker_alive(self, mock_meta, mock_notify):
         """Baseline: initialize() itself raising TerminalInputBlockedError (the
         outer init-timeout fallback in providers/claude_code.py's initialize())
         must not tear the worker down — it is alive and answerable via
         answer_user_prompt."""
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _deferred_init_tasks,
             _schedule_deferred_init,
         )
@@ -5316,11 +5316,11 @@ class TestDeferredInitWaitingUserAnswerSurvival:
         assert mock_notify.call_args.kwargs["delete_worker"] is False
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service._notify_caller_of_deferred_failure")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.services.terminal_service._notify_caller_of_deferred_failure")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
     async def test_waiting_user_answer_on_send_input_leaves_worker_alive_undelivered(
         self, mock_tmux, mock_pm, mock_status_monitor, mock_meta, mock_notify
     ):
@@ -5345,22 +5345,22 @@ class TestDeferredInitWaitingUserAnswerSurvival:
         invoked at all -- proving this test is a genuine regression check for
         the fix, not just a restatement of already-existing behavior.
         """
-        from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.providers.claude_code import ClaudeCodeProvider
+        from museloop.services.terminal_service import (
             _deferred_init_tasks,
             _schedule_deferred_init,
         )
 
         mock_meta.return_value = {
             "caller_id": "super123",
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_status_monitor.get_status.return_value = TerminalStatus.WAITING_USER_ANSWER
         # The real provider (not a generic mock) so its actual
         # blocks_orchestrated_input_while_waiting_user_answer property value is
         # what's exercised -- this is the thing under test.
-        real_provider = ClaudeCodeProvider("worker99", "cao-session", "developer-abcd")
+        real_provider = ClaudeCodeProvider("worker99", "museloop-session", "developer-abcd")
         mock_pm.get_provider.return_value = real_provider
 
         provider_instance = AsyncMock()
@@ -5382,11 +5382,11 @@ class TestDeferredInitWaitingUserAnswerSurvival:
         assert mock_notify.call_args.kwargs["delete_worker"] is False
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service._notify_caller_of_deferred_failure")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.services.terminal_service._notify_caller_of_deferred_failure")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
     async def test_no_orchestration_type_still_blocked_post_sessions_bypass(
         self, mock_tmux, mock_pm, mock_status_monitor, mock_meta, mock_notify
     ):
@@ -5409,19 +5409,19 @@ class TestDeferredInitWaitingUserAnswerSurvival:
         send_keys IS called, and _notify_caller_of_deferred_failure is never invoked -- same
         failure shape as the round-2 bug this test's sibling proves.
         """
-        from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.providers.claude_code import ClaudeCodeProvider
+        from museloop.services.terminal_service import (
             _deferred_init_tasks,
             _schedule_deferred_init,
         )
 
         mock_meta.return_value = {
             "caller_id": None,  # POST /sessions has no supervisor caller
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_status_monitor.get_status.return_value = TerminalStatus.WAITING_USER_ANSWER
-        real_provider = ClaudeCodeProvider("worker99", "cao-session", "developer-abcd")
+        real_provider = ClaudeCodeProvider("worker99", "museloop-session", "developer-abcd")
         mock_pm.get_provider.return_value = real_provider
 
         provider_instance = AsyncMock()
@@ -5442,7 +5442,7 @@ class TestDeferredInitWaitingUserAnswerSurvival:
 
 class TestDeferredDeliveryNotCompletableBeforeDispatch:
     """PR #566 review (haofeif), BLOCKING P1: the synchronous headless
-    ``cao launch`` path must not be able to return before the initial message
+    ``museloop launch`` path must not be able to return before the initial message
     has actually been dispatched.
 
     ``launch``'s ``poll_until_done`` starts the moment the deferred
@@ -5463,15 +5463,15 @@ class TestDeferredDeliveryNotCompletableBeforeDispatch:
     """
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service._notify_caller_of_deferred_failure")
-    @patch("cli_agent_orchestrator.services.terminal_service.update_terminal_shell_command")
+    @patch("museloop.services.terminal_service._notify_caller_of_deferred_failure")
+    @patch("museloop.services.terminal_service.update_terminal_shell_command")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service._confirm_worker_started_or_resubmit",
+        "museloop.services.terminal_service._confirm_worker_started_or_resubmit",
         new_callable=AsyncMock,
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.dispatch_input")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.dispatch_input")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     async def test_poll_until_done_cannot_return_before_initial_send_is_issued(
         self,
         mock_meta,
@@ -5499,12 +5499,12 @@ class TestDeferredDeliveryNotCompletableBeforeDispatch:
         import threading
         import time as _time
 
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _deferred_init_tasks,
             _schedule_deferred_init,
             get_terminal,
         )
-        from cli_agent_orchestrator.utils.terminal import poll_until_done
+        from museloop.utils.terminal import poll_until_done
 
         TERMINAL_ID = "abcd1234"
         INIT_SECONDS = 0.10
@@ -5515,7 +5515,7 @@ class TestDeferredDeliveryNotCompletableBeforeDispatch:
         mock_meta.return_value = {
             "id": TERMINAL_ID,
             "tmux_window": "developer-abcd",
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "provider": "kiro_cli",
             "agent_profile": "developer",
             "caller_id": None,
@@ -5548,7 +5548,7 @@ class TestDeferredDeliveryNotCompletableBeforeDispatch:
         mock_status_monitor.get_status.side_effect = fake_get_status
 
         def fake_observation(terminal_id):
-            from cli_agent_orchestrator.services.status_monitor import StatusObservation
+            from museloop.services.status_monitor import StatusObservation
 
             return StatusObservation(fake_get_status(terminal_id), 1)
 
@@ -5592,7 +5592,7 @@ class TestDeferredDeliveryNotCompletableBeforeDispatch:
         dispatched_when_poll_returned = {}
 
         def run_poll():
-            with patch("cli_agent_orchestrator.utils.terminal.api_http.get", fake_requests_get):
+            with patch("museloop.utils.terminal.api_http.get", fake_requests_get):
                 poll_until_done(
                     TERMINAL_ID,
                     timeout=30.0,
@@ -5606,16 +5606,16 @@ class TestDeferredDeliveryNotCompletableBeforeDispatch:
         assert dispatched.is_set(), "fixture bug: the initial send never ran"
         assert dispatched_when_poll_returned["value"] is True, (
             "poll_until_done returned before the initial message was dispatched — "
-            "the synchronous `cao launch` would print empty output and exit 0 "
+            "the synchronous `museloop launch` would print empty output and exit 0 "
             "with the task never delivered"
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service._notify_caller_of_deferred_failure")
-    @patch("cli_agent_orchestrator.services.terminal_service.update_terminal_shell_command")
-    @patch("cli_agent_orchestrator.services.terminal_service.redeliver_dropped_message")
-    @patch("cli_agent_orchestrator.services.terminal_service.dispatch_input")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service._notify_caller_of_deferred_failure")
+    @patch("museloop.services.terminal_service.update_terminal_shell_command")
+    @patch("museloop.services.terminal_service.redeliver_dropped_message")
+    @patch("museloop.services.terminal_service.dispatch_input")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     async def test_poll_cannot_complete_on_the_stale_post_dispatch_idle(
         self, mock_meta, mock_send_input, mock_redeliver, mock_update_shell, mock_notify
     ):
@@ -5639,12 +5639,12 @@ class TestDeferredDeliveryNotCompletableBeforeDispatch:
         import threading
         import time as _time
 
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _deferred_init_tasks,
             _schedule_deferred_init,
             get_terminal,
         )
-        from cli_agent_orchestrator.utils.terminal import poll_until_done
+        from museloop.utils.terminal import poll_until_done
 
         TERMINAL_ID = "abcd1234"
         INIT_SECONDS = 0.10
@@ -5656,7 +5656,7 @@ class TestDeferredDeliveryNotCompletableBeforeDispatch:
         mock_meta.return_value = {
             "id": TERMINAL_ID,
             "tmux_window": "developer-abcd",
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "provider": "kiro_cli",
             "agent_profile": "developer",
             "caller_id": None,
@@ -5694,7 +5694,7 @@ class TestDeferredDeliveryNotCompletableBeforeDispatch:
         # worker EARNED after dispatch; the stale pre-send IDLE keeps stamp 0, the
         # same shape the real monitor produces.
         def fake_observation(terminal_id):
-            from cli_agent_orchestrator.services.status_monitor import StatusObservation
+            from museloop.services.status_monitor import StatusObservation
 
             status = fake_get_status(terminal_id)
             earned = dispatched.is_set() and status in (
@@ -5736,15 +5736,15 @@ class TestDeferredDeliveryNotCompletableBeforeDispatch:
         poll_returned_at = {}
 
         def run_poll():
-            with patch("cli_agent_orchestrator.utils.terminal.api_http.get", fake_requests_get):
+            with patch("museloop.utils.terminal.api_http.get", fake_requests_get):
                 poll_until_done(TERMINAL_ID, timeout=30.0, polling_interval=POLL_INTERVAL)
             poll_returned_at["t"] = _time.monotonic()
 
         # wait_until_status imports the singleton at call time, so patching
         # terminal_service.status_monitor alone would not reach the confirm loop.
         with (
-            patch("cli_agent_orchestrator.services.status_monitor.status_monitor", fake_monitor),
-            patch("cli_agent_orchestrator.services.terminal_service.status_monitor", fake_monitor),
+            patch("museloop.services.status_monitor.status_monitor", fake_monitor),
+            patch("museloop.services.terminal_service.status_monitor", fake_monitor),
         ):
             before_tasks = set(_deferred_init_tasks)
             _schedule_deferred_init(
@@ -5760,17 +5760,17 @@ class TestDeferredDeliveryNotCompletableBeforeDispatch:
         assert poll_returned_at["t"] > first_processing_at["t"], (
             "poll_until_done returned before the first post-dispatch PROCESSING signal — "
             "it completed on the stale pre-send IDLE that survives send_input()'s return, "
-            "so `cao launch` exits 0 with empty output while the agent is about to start"
+            "so `museloop launch` exits 0 with empty output while the agent is about to start"
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service._notify_caller_of_deferred_failure")
-    @patch("cli_agent_orchestrator.services.terminal_service.update_terminal_shell_command")
+    @patch("museloop.services.terminal_service._notify_caller_of_deferred_failure")
+    @patch("museloop.services.terminal_service.update_terminal_shell_command")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.redeliver_dropped_message_with_boundary"
+        "museloop.services.terminal_service.redeliver_dropped_message_with_boundary"
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.dispatch_input")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.dispatch_input")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     async def test_a_genuine_early_completion_is_not_hidden_by_the_mask(
         self,
         mock_meta,
@@ -5803,12 +5803,12 @@ class TestDeferredDeliveryNotCompletableBeforeDispatch:
         import threading
         import time as _time
 
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _deferred_init_tasks,
             _schedule_deferred_init,
             get_terminal,
         )
-        from cli_agent_orchestrator.utils.terminal import poll_until_done
+        from museloop.utils.terminal import poll_until_done
 
         TERMINAL_ID = "beef5678"
         INIT_SECONDS = 0.10
@@ -5818,7 +5818,7 @@ class TestDeferredDeliveryNotCompletableBeforeDispatch:
         mock_meta.return_value = {
             "id": TERMINAL_ID,
             "tmux_window": "developer-beef",
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "provider": "kiro_cli",
             "agent_profile": "developer",
             "caller_id": None,
@@ -5854,7 +5854,7 @@ class TestDeferredDeliveryNotCompletableBeforeDispatch:
         # worker EARNED after dispatch; the stale pre-send IDLE keeps stamp 0, the
         # same shape the real monitor produces.
         def fake_observation(terminal_id):
-            from cli_agent_orchestrator.services.status_monitor import StatusObservation
+            from museloop.services.status_monitor import StatusObservation
 
             status = fake_get_status(terminal_id)
             earned = dispatched.is_set() and status in (
@@ -5898,13 +5898,13 @@ class TestDeferredDeliveryNotCompletableBeforeDispatch:
         poll_returned_after_completion = {}
 
         def run_poll():
-            with patch("cli_agent_orchestrator.utils.terminal.api_http.get", fake_requests_get):
+            with patch("museloop.utils.terminal.api_http.get", fake_requests_get):
                 poll_until_done(TERMINAL_ID, timeout=30.0, polling_interval=POLL_INTERVAL)
             poll_returned_after_completion["value"] = completion_observed.is_set()
 
         with (
-            patch("cli_agent_orchestrator.services.status_monitor.status_monitor", fake_monitor),
-            patch("cli_agent_orchestrator.services.terminal_service.status_monitor", fake_monitor),
+            patch("museloop.services.status_monitor.status_monitor", fake_monitor),
+            patch("museloop.services.terminal_service.status_monitor", fake_monitor),
         ):
             before_tasks = set(_deferred_init_tasks)
             _schedule_deferred_init(
@@ -5936,13 +5936,13 @@ class TestListSiblingsMasksPendingDelivery:
     IDLE there invites a caller to treat an undelivered worker as done.
     """
 
-    @patch("cli_agent_orchestrator.services.terminal_service.list_siblings_by_group_prefix")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.list_siblings_by_group_prefix")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_pending_delivery_is_masked_for_siblings(self, mock_meta, mock_by_prefix):
-        from cli_agent_orchestrator.services import terminal_service
-        from cli_agent_orchestrator.services.terminal_service import list_siblings
+        from museloop.services import terminal_service
+        from museloop.services.terminal_service import list_siblings
 
-        mock_meta.return_value = {"group": ["root", "child"], "tmux_session": "cao-session"}
+        mock_meta.return_value = {"group": ["root", "child"], "tmux_session": "museloop-session"}
         mock_by_prefix.return_value = [
             {"id": "pend1234", "group": ["root", "child"], "metadata": None},
             {"id": "free5678", "group": ["root", "child"], "metadata": None},
@@ -5986,7 +5986,7 @@ class TestConfirmationRequiresPostDispatchEvidence:
 
     @staticmethod
     def _monitor(status, earned_at):
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
+        from museloop.services.status_monitor import StatusObservation
 
         fake_monitor = MagicMock()
         fake_monitor.status_observation.return_value = StatusObservation(status, earned_at)
@@ -5996,12 +5996,12 @@ class TestConfirmationRequiresPostDispatchEvidence:
     @pytest.mark.asyncio
     async def test_pre_dispatch_completed_does_not_confirm_the_send(self):
         """The reviewer's case: COMPLETED earned before dispatch, no new output."""
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _wait_for_post_dispatch_start,
         )
 
         fake_monitor = self._monitor(TerminalStatus.COMPLETED, earned_at=7)
-        with patch("cli_agent_orchestrator.services.terminal_service.status_monitor", fake_monitor):
+        with patch("museloop.services.terminal_service.status_monitor", fake_monitor):
             confirmed = await _wait_for_post_dispatch_start(
                 "abcd1234", dispatch_generation=7, timeout=0.25, polling_interval=0.05
             )
@@ -6014,8 +6014,8 @@ class TestConfirmationRequiresPostDispatchEvidence:
     @pytest.mark.asyncio
     async def test_unrelated_post_boundary_output_does_not_launder_a_stale_completed(self):
         """Round-9 P1 exactly: the counter moved, the COMPLETED's own stamp did not."""
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.status_monitor import StatusObservation
+        from museloop.services.terminal_service import (
             _wait_for_post_dispatch_start,
         )
 
@@ -6028,7 +6028,7 @@ class TestConfirmationRequiresPostDispatchEvidence:
         fake_monitor.get_status.return_value = TerminalStatus.COMPLETED
         fake_monitor.output_generation.return_value = 9
 
-        with patch("cli_agent_orchestrator.services.terminal_service.status_monitor", fake_monitor):
+        with patch("museloop.services.terminal_service.status_monitor", fake_monitor):
             confirmed = await _wait_for_post_dispatch_start(
                 "abcd1234", dispatch_generation=7, timeout=0.25, polling_interval=0.05
             )
@@ -6043,12 +6043,12 @@ class TestConfirmationRequiresPostDispatchEvidence:
     @pytest.mark.asyncio
     async def test_post_dispatch_output_does_confirm(self):
         """The discriminating half: the status itself was earned after the boundary."""
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _wait_for_post_dispatch_start,
         )
 
         fake_monitor = self._monitor(TerminalStatus.COMPLETED, earned_at=8)
-        with patch("cli_agent_orchestrator.services.terminal_service.status_monitor", fake_monitor):
+        with patch("museloop.services.terminal_service.status_monitor", fake_monitor):
             confirmed = await _wait_for_post_dispatch_start(
                 "abcd1234", dispatch_generation=7, timeout=0.25, polling_interval=0.05
             )
@@ -6070,13 +6070,13 @@ class TestConfirmationRequiresPostDispatchEvidence:
         so the recency check for them is a transition from the status sampled
         immediately before dispatch.
         """
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _wait_for_post_dispatch_start,
         )
 
         # Pre-dispatch IDLE, now COMPLETED: a transition, confirmed.
         fake_monitor = self._monitor(TerminalStatus.COMPLETED, earned_at=None)
-        with patch("cli_agent_orchestrator.services.terminal_service.status_monitor", fake_monitor):
+        with patch("museloop.services.terminal_service.status_monitor", fake_monitor):
             confirmed = await _wait_for_post_dispatch_start(
                 "abcd1234",
                 dispatch_generation=None,
@@ -6091,12 +6091,12 @@ class TestConfirmationRequiresPostDispatchEvidence:
     @pytest.mark.asyncio
     async def test_event_inbox_stale_completed_from_the_previous_turn_does_not_confirm(self):
         """Round-9 P1, herdr half: the same COMPLETED before and after dispatch is not evidence."""
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _wait_for_post_dispatch_start,
         )
 
         fake_monitor = self._monitor(TerminalStatus.COMPLETED, earned_at=None)
-        with patch("cli_agent_orchestrator.services.terminal_service.status_monitor", fake_monitor):
+        with patch("museloop.services.terminal_service.status_monitor", fake_monitor):
             confirmed = await _wait_for_post_dispatch_start(
                 "abcd1234",
                 dispatch_generation=None,
@@ -6112,12 +6112,12 @@ class TestConfirmationRequiresPostDispatchEvidence:
     @pytest.mark.asyncio
     async def test_event_inbox_processing_is_always_live_evidence(self):
         """herdr's ``working`` is a live state, never a retained verdict."""
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _wait_for_post_dispatch_start,
         )
 
         fake_monitor = self._monitor(TerminalStatus.PROCESSING, earned_at=None)
-        with patch("cli_agent_orchestrator.services.terminal_service.status_monitor", fake_monitor):
+        with patch("museloop.services.terminal_service.status_monitor", fake_monitor):
             confirmed = await _wait_for_post_dispatch_start(
                 "abcd1234",
                 dispatch_generation=None,
@@ -6139,7 +6139,7 @@ class TestConfirmationIsCausalOnTheRealMonitor:
     """
 
     def _monitor_with_sticky_startup_completed(self, provider):
-        from cli_agent_orchestrator.services.status_monitor import StatusMonitor
+        from museloop.services.status_monitor import StatusMonitor
 
         sm = StatusMonitor()
         provider.get_status.return_value = TerminalStatus.COMPLETED
@@ -6159,9 +6159,9 @@ class TestConfirmationIsCausalOnTheRealMonitor:
         backend.supports_event_inbox.return_value = False
         return backend
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_stale_completed_plus_unrelated_output_is_not_confirmed(
         self, mock_pm, mock_settings, mock_backend
     ):
@@ -6182,11 +6182,11 @@ class TestConfirmationIsCausalOnTheRealMonitor:
             observation.output_generation == 1
         ), "an unchanged re-detection re-stamped a ready status"
 
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _wait_for_post_dispatch_start,
         )
 
-        with patch("cli_agent_orchestrator.services.terminal_service.status_monitor", sm):
+        with patch("museloop.services.terminal_service.status_monitor", sm):
             confirmed = asyncio.run(
                 _wait_for_post_dispatch_start("t1", boundary, timeout=0.2, polling_interval=0.05)
             )
@@ -6195,9 +6195,9 @@ class TestConfirmationIsCausalOnTheRealMonitor:
             "starting because an unrelated frame advanced the output generation"
         )
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_completable_flap_after_dispatch_does_not_restamp_the_completed(
         self, mock_pm, mock_settings, mock_backend
     ):
@@ -6236,19 +6236,19 @@ class TestConfirmationIsCausalOnTheRealMonitor:
             "dispatch boundary; a swallowed Enter would now be confirmed as delivered"
         )
 
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _wait_for_post_dispatch_start,
         )
 
-        with patch("cli_agent_orchestrator.services.terminal_service.status_monitor", sm):
+        with patch("museloop.services.terminal_service.status_monitor", sm):
             confirmed = asyncio.run(
                 _wait_for_post_dispatch_start("t1", boundary, timeout=0.2, polling_interval=0.05)
             )
         assert confirmed is False
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_completable_flap_is_still_refused_after_a_full_redelivery(
         self, mock_pm, mock_settings, mock_backend
     ):
@@ -6276,11 +6276,11 @@ class TestConfirmationIsCausalOnTheRealMonitor:
         sm._process_chunk("t1", "> do the task")
         assert sm.get_status("t1") == TerminalStatus.IDLE
 
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _wait_for_post_dispatch_start,
         )
 
-        with patch("cli_agent_orchestrator.services.terminal_service.status_monitor", sm):
+        with patch("museloop.services.terminal_service.status_monitor", sm):
             assert (
                 asyncio.run(
                     _wait_for_post_dispatch_start(
@@ -6308,7 +6308,7 @@ class TestConfirmationIsCausalOnTheRealMonitor:
             "confirm a task that never ran"
         )
 
-        with patch("cli_agent_orchestrator.services.terminal_service.status_monitor", sm):
+        with patch("museloop.services.terminal_service.status_monitor", sm):
             confirmed = asyncio.run(
                 _wait_for_post_dispatch_start(
                     "t1", redelivery_boundary, timeout=0.2, polling_interval=0.05
@@ -6318,7 +6318,7 @@ class TestConfirmationIsCausalOnTheRealMonitor:
 
     def _monitor_with_post_init_idle(self, provider):
         """A fresh worker: init output parses IDLE and that is the pre-dispatch status."""
-        from cli_agent_orchestrator.services.status_monitor import StatusMonitor
+        from museloop.services.status_monitor import StatusMonitor
 
         sm = StatusMonitor()
         provider.get_status.return_value = TerminalStatus.IDLE
@@ -6331,9 +6331,9 @@ class TestConfirmationIsCausalOnTheRealMonitor:
         assert boundary == 1
         return sm, boundary
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_first_completion_from_post_init_idle_is_earned(
         self, mock_pm, mock_settings, mock_backend
     ):
@@ -6361,19 +6361,19 @@ class TestConfirmationIsCausalOnTheRealMonitor:
             "stamp; the fast worker would be resubmitted to and failed"
         )
 
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _wait_for_post_dispatch_start,
         )
 
-        with patch("cli_agent_orchestrator.services.terminal_service.status_monitor", sm):
+        with patch("museloop.services.terminal_service.status_monitor", sm):
             confirmed = asyncio.run(
                 _wait_for_post_dispatch_start("t1", boundary, timeout=0.2, polling_interval=0.05)
             )
         assert confirmed is True
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_pre_dispatch_eviction_to_idle_fails_toward_resubmission(
         self, mock_pm, mock_settings, mock_backend
     ):
@@ -6413,11 +6413,11 @@ class TestConfirmationIsCausalOnTheRealMonitor:
         assert observation.status == TerminalStatus.COMPLETED
         assert observation.output_generation == 1
 
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _wait_for_post_dispatch_start,
         )
 
-        with patch("cli_agent_orchestrator.services.terminal_service.status_monitor", sm):
+        with patch("museloop.services.terminal_service.status_monitor", sm):
             confirmed = asyncio.run(
                 _wait_for_post_dispatch_start("t1", boundary, timeout=0.2, polling_interval=0.05)
             )
@@ -6431,9 +6431,9 @@ class TestConfirmationIsCausalOnTheRealMonitor:
         sm._process_chunk("t1", "(answer) ✓ Done\n> ")
         assert sm.status_observation("t1").output_generation > boundary
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_completable_status_reached_from_processing_is_still_earned(
         self, mock_pm, mock_settings, mock_backend
     ):
@@ -6455,9 +6455,9 @@ class TestConfirmationIsCausalOnTheRealMonitor:
         assert observation.status == TerminalStatus.COMPLETED
         assert observation.output_generation == boundary + 2
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_status_earned_from_post_boundary_output_is_confirmed(
         self, mock_pm, mock_settings, mock_backend
     ):
@@ -6474,19 +6474,19 @@ class TestConfirmationIsCausalOnTheRealMonitor:
         assert observation.status == TerminalStatus.PROCESSING
         assert observation.output_generation == boundary + 1
 
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _wait_for_post_dispatch_start,
         )
 
-        with patch("cli_agent_orchestrator.services.terminal_service.status_monitor", sm):
+        with patch("museloop.services.terminal_service.status_monitor", sm):
             confirmed = asyncio.run(
                 _wait_for_post_dispatch_start("t1", boundary, timeout=0.2, polling_interval=0.05)
             )
         assert confirmed is True
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_optimistic_dispatch_latch_is_not_evidence_but_real_processing_is(
         self, mock_pm, mock_settings, mock_backend
     ):
@@ -6535,11 +6535,11 @@ class TestPendingMarkNeverLeaks:
     loop-teardown only, and this is module state that dies with the process.
     """
 
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_create_task_raising_does_not_leak_the_mark(self, mock_meta):
         import asyncio
 
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _schedule_deferred_init,
             initial_delivery_pending,
         )
@@ -6602,7 +6602,7 @@ class TestReportedStatusMasking:
     """
 
     def _pending(self, terminal_id):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         return patch.object(terminal_service, "_pending_initial_delivery", {terminal_id})
 
@@ -6611,7 +6611,7 @@ class TestReportedStatusMasking:
         [TerminalStatus.IDLE, TerminalStatus.COMPLETED],
     )
     def test_completable_statuses_are_masked_while_delivery_pending(self, raw):
-        from cli_agent_orchestrator.services.terminal_service import reported_status
+        from museloop.services.terminal_service import reported_status
 
         with self._pending("aaaa1111"):
             assert reported_status("aaaa1111", raw) is TerminalStatus.UNKNOWN
@@ -6629,7 +6629,7 @@ class TestReportedStatusMasking:
         """WAITING_USER_ANSWER in particular: masking it would hide the one state
         an operator must see to unblock the pane, and send_input's own guard
         converts it into a TerminalInputBlockedError that releases the mark."""
-        from cli_agent_orchestrator.services.terminal_service import reported_status
+        from museloop.services.terminal_service import reported_status
 
         with self._pending("aaaa1111"):
             assert reported_status("aaaa1111", raw) is raw
@@ -6648,13 +6648,13 @@ class TestReportedStatusMasking:
     def test_nothing_is_masked_once_no_delivery_is_pending(self, raw):
         """The mask is scoped to the pending window only — the ordinary steady
         state of every terminal must be reported verbatim."""
-        from cli_agent_orchestrator.services.terminal_service import reported_status
+        from museloop.services.terminal_service import reported_status
 
         assert reported_status("aaaa1111", raw) is raw
 
     def test_mask_is_per_terminal_not_global(self):
         """A pending delivery on one terminal must not mask a sibling's IDLE."""
-        from cli_agent_orchestrator.services.terminal_service import reported_status
+        from museloop.services.terminal_service import reported_status
 
         with self._pending("aaaa1111"):
             assert reported_status("aaaa1111", TerminalStatus.IDLE) is TerminalStatus.UNKNOWN
@@ -6673,14 +6673,14 @@ class TestDispatchBoundaryIsSampledBeforeKeys:
     """
 
     def _metadata(self):
-        return {"tmux_session": "cao-session", "tmux_window": "developer-abcd"}
+        return {"tmux_session": "museloop-session", "tmux_window": "developer-abcd"}
 
-    @patch("cli_agent_orchestrator.services.terminal_service.MemoryService")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.update_last_active")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.MemoryService")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.update_last_active")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_output_emitted_during_send_keys_is_not_inside_the_boundary(
         self,
         mock_get_metadata,
@@ -6690,7 +6690,7 @@ class TestDispatchBoundaryIsSampledBeforeKeys:
         mock_status_monitor,
         mock_memory_service,
     ):
-        from cli_agent_orchestrator.services.terminal_service import dispatch_input
+        from museloop.services.terminal_service import dispatch_input
 
         mock_memory_service.return_value.get_curated_memory_context.return_value = ""
         mock_get_metadata.return_value = self._metadata()
@@ -6730,8 +6730,8 @@ class TestDispatchBoundaryIsSampledBeforeKeys:
     @pytest.mark.asyncio
     async def test_fast_completion_during_send_confirms_with_the_inner_boundary(self):
         """The reviewer's schedule, end to end through the confirmation gate."""
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.status_monitor import StatusObservation
+        from museloop.services.terminal_service import (
             _wait_for_post_dispatch_start,
         )
 
@@ -6746,7 +6746,7 @@ class TestDispatchBoundaryIsSampledBeforeKeys:
         inner_boundary = 3  # what dispatch_input returned
         post_send_sample = 4  # what the caller used to sample after send_input
 
-        with patch("cli_agent_orchestrator.services.terminal_service.status_monitor", fake_monitor):
+        with patch("museloop.services.terminal_service.status_monitor", fake_monitor):
             with_inner = await _wait_for_post_dispatch_start(
                 "abcd1234", dispatch_generation=inner_boundary, timeout=0.25, polling_interval=0.05
             )
@@ -6767,12 +6767,12 @@ class TestDispatchBoundaryIsSampledBeforeKeys:
             "own output and can never be exceeded by a worker that emits nothing more"
         )
 
-    @patch("cli_agent_orchestrator.services.terminal_service.MemoryService")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.update_last_active")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.MemoryService")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.update_last_active")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_send_input_keeps_its_bool_contract(
         self,
         mock_get_metadata,
@@ -6805,20 +6805,20 @@ class TestEventInboxWiringInTheDeferredRun:
     """
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service._persist_initial_delivery")
-    @patch("cli_agent_orchestrator.services.terminal_service.update_terminal_shell_command")
+    @patch("museloop.services.terminal_service._persist_initial_delivery")
+    @patch("museloop.services.terminal_service.update_terminal_shell_command")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service._clear_deferred_init_external_owner",
+        "museloop.services.terminal_service._clear_deferred_init_external_owner",
         new_callable=AsyncMock,
     )
     @patch(
-        "cli_agent_orchestrator.services.terminal_service._confirm_worker_started_or_resubmit",
+        "museloop.services.terminal_service._confirm_worker_started_or_resubmit",
         new_callable=AsyncMock,
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.dispatch_input")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.dispatch_input")
+    @patch("museloop.services.terminal_service.get_backend")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     async def test_event_inbox_backend_confirms_by_transition_from_the_pre_dispatch_status(
         self,
         mock_meta,
@@ -6830,7 +6830,7 @@ class TestEventInboxWiringInTheDeferredRun:
         mock_update_shell,
         mock_persist,
     ):
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _deferred_init_tasks,
             _schedule_deferred_init,
         )
@@ -6864,20 +6864,20 @@ class TestEventInboxWiringInTheDeferredRun:
         mock_persist.assert_any_call("herd1234", "delivered")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service._persist_initial_delivery")
-    @patch("cli_agent_orchestrator.services.terminal_service.update_terminal_shell_command")
+    @patch("museloop.services.terminal_service._persist_initial_delivery")
+    @patch("museloop.services.terminal_service.update_terminal_shell_command")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service._clear_deferred_init_external_owner",
+        "museloop.services.terminal_service._clear_deferred_init_external_owner",
         new_callable=AsyncMock,
     )
     @patch(
-        "cli_agent_orchestrator.services.terminal_service._confirm_worker_started_or_resubmit",
+        "museloop.services.terminal_service._confirm_worker_started_or_resubmit",
         new_callable=AsyncMock,
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.dispatch_input")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.dispatch_input")
+    @patch("museloop.services.terminal_service.get_backend")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     async def test_pipe_pane_backend_passes_the_inner_boundary_and_no_pre_status(
         self,
         mock_meta,
@@ -6889,7 +6889,7 @@ class TestEventInboxWiringInTheDeferredRun:
         mock_update_shell,
         mock_persist,
     ):
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _deferred_init_tasks,
             _schedule_deferred_init,
         )
@@ -6921,15 +6921,15 @@ class TestGetTerminalMasksPendingDelivery:
     had no dedicated wiring test mirroring get_session/list_siblings."""
 
     @pytest.mark.parametrize("raw", [TerminalStatus.IDLE, TerminalStatus.COMPLETED])
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_completable_status_reads_unknown_while_delivery_is_pending(self, mock_meta, raw):
-        from cli_agent_orchestrator.services import terminal_service
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
+        from museloop.services import terminal_service
+        from museloop.services.status_monitor import StatusObservation
 
         mock_meta.return_value = {
             "id": "pend5678",
             "tmux_window": "developer-pend",
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "provider": "kiro_cli",
             "agent_profile": "developer",
             "metadata": None,
@@ -6948,15 +6948,15 @@ class TestGetTerminalMasksPendingDelivery:
         assert payload["status"] == TerminalStatus.UNKNOWN.value
         assert payload["initial_delivery"] == {"state": "pending"}
 
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_status_is_unmasked_once_delivery_is_settled(self, mock_meta):
-        from cli_agent_orchestrator.services import terminal_service
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
+        from museloop.services import terminal_service
+        from museloop.services.status_monitor import StatusObservation
 
         mock_meta.return_value = {
             "id": "done5678",
             "tmux_window": "developer-done",
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "provider": "kiro_cli",
             "agent_profile": "developer",
             "metadata": None,
@@ -6991,19 +6991,19 @@ class TestInitialDeliveryIsDurable:
         return provider_instance
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service._persist_initial_delivery")
-    @patch("cli_agent_orchestrator.services.terminal_service.update_terminal_shell_command")
+    @patch("museloop.services.terminal_service._persist_initial_delivery")
+    @patch("museloop.services.terminal_service.update_terminal_shell_command")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service._clear_deferred_init_external_owner",
+        "museloop.services.terminal_service._clear_deferred_init_external_owner",
         new_callable=AsyncMock,
     )
     @patch(
-        "cli_agent_orchestrator.services.terminal_service._confirm_worker_started_or_resubmit",
+        "museloop.services.terminal_service._confirm_worker_started_or_resubmit",
         new_callable=AsyncMock,
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.dispatch_input")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.dispatch_input")
+    @patch("museloop.services.terminal_service.get_backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     async def test_delivered_is_persisted_before_the_mask_lifts(
         self,
         mock_meta,
@@ -7014,8 +7014,8 @@ class TestInitialDeliveryIsDurable:
         mock_shell,
         mock_persist,
     ):
-        from cli_agent_orchestrator.services import terminal_service
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services import terminal_service
+        from museloop.services.terminal_service import (
             _deferred_init_tasks,
             _schedule_deferred_init,
         )
@@ -7045,16 +7045,16 @@ class TestInitialDeliveryIsDurable:
         assert terminal_service.initial_delivery_pending("dur1234") is False
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service._notify_caller_of_deferred_failure")
-    @patch("cli_agent_orchestrator.services.terminal_service._persist_initial_delivery")
-    @patch("cli_agent_orchestrator.services.terminal_service.update_terminal_shell_command")
+    @patch("museloop.services.terminal_service._notify_caller_of_deferred_failure")
+    @patch("museloop.services.terminal_service._persist_initial_delivery")
+    @patch("museloop.services.terminal_service.update_terminal_shell_command")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service._clear_deferred_init_external_owner",
+        "museloop.services.terminal_service._clear_deferred_init_external_owner",
         new_callable=AsyncMock,
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.dispatch_input")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.dispatch_input")
+    @patch("museloop.services.terminal_service.get_backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     async def test_startup_prompt_settles_failed_waiting_user_answer_without_teardown(
         self,
         mock_meta,
@@ -7065,8 +7065,8 @@ class TestInitialDeliveryIsDurable:
         mock_persist,
         mock_notify,
     ):
-        from cli_agent_orchestrator.models.terminal import TerminalInputBlockedError
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.models.terminal import TerminalInputBlockedError
+        from museloop.services.terminal_service import (
             _deferred_init_tasks,
             _schedule_deferred_init,
         )
@@ -7088,13 +7088,13 @@ class TestInitialDeliveryIsDurable:
         assert mock_notify.call_args.kwargs.get("delete_worker") is False
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service._notify_caller_of_deferred_failure")
-    @patch("cli_agent_orchestrator.services.terminal_service._persist_initial_delivery")
-    @patch("cli_agent_orchestrator.services.terminal_service._persist_deferred_init_failure")
+    @patch("museloop.services.terminal_service._notify_caller_of_deferred_failure")
+    @patch("museloop.services.terminal_service._persist_initial_delivery")
+    @patch("museloop.services.terminal_service._persist_deferred_init_failure")
     async def test_surfacing_a_deferred_failure_settles_the_delivery_too(
         self, mock_persist_failure, mock_persist_delivery, mock_notify
     ):
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _surface_deferred_init_failure,
         )
 
@@ -7111,17 +7111,17 @@ class TestInitialDeliveryIsDurable:
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service._persist_deferred_init_failure")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
-    @patch("cli_agent_orchestrator.services.terminal_service._persist_initial_delivery")
+    @patch("museloop.services.terminal_service._persist_deferred_init_failure")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service._persist_initial_delivery")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.list_pending_initial_delivery_terminal_ids"
+        "museloop.services.terminal_service.list_pending_initial_delivery_terminal_ids"
     )
     async def test_restart_sweep_settles_stranded_pending_rows_as_interrupted(
         self, mock_list, mock_persist_delivery, mock_meta, mock_persist_failure
     ):
         """A restart loses the in-memory task; the row must not stay pending forever."""
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         mock_list.return_value = ["old1234", "live5678"]
         mock_persist_delivery.return_value = True
@@ -7141,16 +7141,16 @@ class TestInitialDeliveryIsDurable:
         assert mock_persist_failure.call_args.kwargs["kind"] == "interrupted_init"
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service._persist_deferred_init_failure")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
-    @patch("cli_agent_orchestrator.services.terminal_service._persist_initial_delivery")
+    @patch("museloop.services.terminal_service._persist_deferred_init_failure")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service._persist_initial_delivery")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.list_pending_initial_delivery_terminal_ids"
+        "museloop.services.terminal_service.list_pending_initial_delivery_terminal_ids"
     )
     async def test_restart_sweep_keeps_an_existing_failure_marker(
         self, mock_list, mock_persist_delivery, mock_meta, mock_persist_failure
     ):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         mock_list.return_value = ["old1234"]
         mock_persist_delivery.return_value = True
@@ -7162,7 +7162,7 @@ class TestInitialDeliveryIsDurable:
         mock_persist_failure.assert_not_called()
 
     def test_persist_helper_only_settles_a_pending_row(self):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         with patch.object(
             terminal_service, "update_terminal_initial_delivery", return_value=False
@@ -7191,13 +7191,13 @@ class TestDispatchLatchDeclaredOnAProvider:
     class _LatchingCodex(CodexProvider):
         assume_processing_on_dispatch = True
 
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.MemoryService")
-    @patch("cli_agent_orchestrator.services.terminal_service.update_last_active")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.services.terminal_service.MemoryService")
+    @patch("museloop.services.terminal_service.update_last_active")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_declared_flag_reaches_the_monitor_and_the_probe_still_runs(
         self,
         mock_get_metadata,
@@ -7208,19 +7208,19 @@ class TestDispatchLatchDeclaredOnAProvider:
         mock_sm_pm,
         mock_settings,
     ):
-        from cli_agent_orchestrator.services.status_monitor import StatusMonitor
-        from cli_agent_orchestrator.services.terminal_service import dispatch_input
+        from museloop.services.status_monitor import StatusMonitor
+        from museloop.services.terminal_service import dispatch_input
 
         mock_memory_service.return_value.get_curated_memory_context.return_value = ""
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_tmux.supports_event_inbox.return_value = False
         mock_tmux.get_native_status.return_value = None  # tmux: no native status
         mock_settings.return_value = {"state_buffer_max": 32768}
         provider = self._LatchingCodex(
-            terminal_id="t1", session_name="cao-session", window_name="developer-abcd"
+            terminal_id="t1", session_name="museloop-session", window_name="developer-abcd"
         )
         assert provider.assume_processing_on_dispatch is True
         provider.probe_processing_from_screen = MagicMock(
@@ -7236,7 +7236,7 @@ class TestDispatchLatchDeclaredOnAProvider:
         sm._detect_screen = lambda tid, prov: TerminalStatus.UNKNOWN  # torn rising edge
         sm._last_status["t1"] = TerminalStatus.COMPLETED  # the previous turn
 
-        with patch("cli_agent_orchestrator.services.terminal_service.status_monitor", sm):
+        with patch("museloop.services.terminal_service.status_monitor", sm):
             dispatch_input("t1", "next task")
 
         # The declared flag took the ``is True`` branch: PROCESSING is published

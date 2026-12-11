@@ -12,8 +12,8 @@ import itertools
 
 import pytest
 
-from cli_agent_orchestrator.providers.kiro_v3_schema import pinned_kiro_v3_schemas
-from cli_agent_orchestrator.utils.tool_mapping import (
+from museloop.providers.kiro_v3_schema import pinned_kiro_v3_schemas
+from museloop.utils.tool_mapping import (
     KIRO_V3_FORBIDDEN_SELECTORS,
     granted_mcp_servers,
     kiro_agent_tools,
@@ -26,8 +26,8 @@ from cli_agent_orchestrator.utils.tool_mapping import (
 )
 
 ATOMS = ("fs_read", "fs_list", "fs_write", "execute_bash", "web_fetch")
-MCP_VARIANTS = ((), ("@cao-mcp-server",), ("@other/tool",))
-SERVERS = ["cao-mcp-server", "other"]
+MCP_VARIANTS = ((), ("@museloop-mcp-server",), ("@other/tool",))
+SERVERS = ["museloop-mcp-server", "other"]
 
 
 def _grants():
@@ -36,7 +36,7 @@ def _grants():
             for mcp in MCP_VARIANTS:
                 yield list(atoms) + list(mcp)
     yield ["fs_*"]
-    yield ["fs_*", "@builtin", "@cao-mcp-server"]
+    yield ["fs_*", "@builtin", "@museloop-mcp-server"]
     yield ["@builtin"]
     yield ["@builtin", "execute_bash"]
 
@@ -175,9 +175,9 @@ def test_g2_allows_come_first_and_each_half_is_sorted(grant):
 
 def test_d6_example_supervisor_like_grant_renders_exactly():
     """The Phase 1 design's worked example (a supervisor-like grant), frozen."""
-    grant = ["fs_read", "fs_list", "@cao-mcp-server"]
+    grant = ["fs_read", "fs_list", "@museloop-mcp-server"]
     assert kiro_universal_tools(grant) == [
-        "@cao-mcp-server",
+        "@museloop-mcp-server",
         "file_search",
         "fs_read",
         "glob",
@@ -188,17 +188,17 @@ def test_d6_example_supervisor_like_grant_renders_exactly():
         "read_file",
     ]
     assert kiro_v3_excluded_tools(grant, SCHEMAS) == ["code", "introspect", "knowledge"]
-    assert kiro_v3_rules(grant, ["cao-mcp-server"]) == [
+    assert kiro_v3_rules(grant, ["museloop-mcp-server"]) == [
         {"capability": "context", "effect": "allow"},
         {"capability": "diagnostics", "effect": "allow"},
         {"capability": "fs_read", "effect": "allow"},
-        {"capability": "mcp", "match": ["cao-mcp-server/*"], "effect": "allow"},
+        {"capability": "mcp", "match": ["museloop-mcp-server/*"], "effect": "allow"},
         {"capability": "skill", "effect": "allow"},
         {"capability": "fs_write", "effect": "deny"},
         {
             "capability": "mcp",
             "match": ["*"],
-            "exclude": ["cao-mcp-server/*"],
+            "exclude": ["museloop-mcp-server/*"],
             "effect": "deny",
         },
         {"capability": "power", "effect": "deny"},
@@ -258,16 +258,16 @@ def test_the_shared_server_grant_is_unchanged_for_other_providers():
 
 
 def test_a_per_tool_grant_keeps_its_per_tool_allow_and_the_deny():
-    grant = ["@factory-sim", "@cao-mcp-server/send_message"]
-    servers = kiro_v3_granted_mcp_servers(grant, ["factory-sim", "cao-mcp-server"])
+    grant = ["@factory-sim", "@museloop-mcp-server/send_message"]
+    servers = kiro_v3_granted_mcp_servers(grant, ["factory-sim", "museloop-mcp-server"])
     mcp = [rule for rule in kiro_v3_rules(grant, servers) if rule["capability"] == "mcp"]
     assert mcp == [
-        {"capability": "mcp", "match": ["cao-mcp-server/send_message"], "effect": "allow"},
+        {"capability": "mcp", "match": ["museloop-mcp-server/send_message"], "effect": "allow"},
         {"capability": "mcp", "match": ["factory-sim/*"], "effect": "allow"},
         {
             "capability": "mcp",
             "match": ["*"],
-            "exclude": ["cao-mcp-server/send_message", "factory-sim/*"],
+            "exclude": ["museloop-mcp-server/send_message", "factory-sim/*"],
             "effect": "deny",
         },
     ]

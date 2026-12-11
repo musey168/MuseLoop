@@ -17,7 +17,7 @@ and reads each provider's real artifact. ``test_invalid_plugin_skills_reach_no_p
 concrete parametrized tests in that same file (the last two as Criteria 13.6/13.7).
 
 The one genuinely irreplaceable test in this file is
-``TestTheRejectedAlternativeWouldNotHaveWorked``. It is not a test of CAO's
+``TestTheRejectedAlternativeWouldNotHaveWorked``. It is not a test of MUSELOOP's
 behaviour at all — it is a test of the *counterfactual* the design rests on. The
 design's single most consequential choice is projecting into ``SKILLS_DIR``
 instead of registering plugin roots as extra skill directories, and the stated
@@ -36,13 +36,13 @@ from typing import List, Set
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.agent_plugins.installer import install
-from cli_agent_orchestrator.agent_plugins.mcp_delivery import (
+from museloop.agent_plugins.installer import install
+from museloop.agent_plugins.mcp_delivery import (
     collect_plugin_mcp_servers,
     merge_plugin_mcp_servers,
 )
-from cli_agent_orchestrator.agent_plugins.models import PluginSource
-from cli_agent_orchestrator.agent_plugins.store import InstalledPluginStore
+from museloop.agent_plugins.models import PluginSource
+from museloop.agent_plugins.store import InstalledPluginStore
 
 from .conftest import MCP_SCHEMA_ID, build_plugin, write_skill
 
@@ -249,7 +249,7 @@ class TestTheRejectedAlternativeWouldNotHaveWorked:
     path rooted at ``SKILLS_DIR``. If that were wrong, the whole projection
     mechanism would be unnecessary complexity — so the claim is worth a test.
 
-    These tests assert a property of the *alternative*, not of CAO. They pass by
+    These tests assert a property of the *alternative*, not of MUSELOOP. They pass by
     demonstrating that a skill placed outside ``SKILLS_DIR`` is invisible to a
     ``SKILLS_DIR``-rooted glob no matter how it was registered.
     """
@@ -262,7 +262,7 @@ class TestTheRejectedAlternativeWouldNotHaveWorked:
         """Whatever an extra-directory registration did, the glob cannot see it.
 
         Kiro receives patterns rooted at ``SKILLS_DIR``; expansion happens inside
-        Kiro. So registering a directory elsewhere in CAO's settings changes
+        Kiro. So registering a directory elsewhere in MUSELOOP's settings changes
         nothing about what those patterns match — which is precisely why extra-dirs
         registration was rejected and Requirement 13.7 records the limitation.
         """
@@ -317,13 +317,13 @@ class TestTheRejectedAlternativeWouldNotHaveWorked:
 
         with (
             mock.patch(
-                "cli_agent_orchestrator.utils.opencode_config.OPENCODE_CONFIG_DIR", opencode_dir
+                "museloop.utils.opencode_config.OPENCODE_CONFIG_DIR", opencode_dir
             ),
             mock.patch(
-                "cli_agent_orchestrator.utils.opencode_config.SKILLS_DIR", world["skills_dir"]
+                "museloop.utils.opencode_config.SKILLS_DIR", world["skills_dir"]
             ),
         ):
-            from cli_agent_orchestrator.utils.opencode_config import ensure_skills_symlink
+            from museloop.utils.opencode_config import ensure_skills_symlink
 
             ensure_skills_symlink()
 

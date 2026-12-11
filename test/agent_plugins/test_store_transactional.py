@@ -18,7 +18,7 @@ import threading
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins.store import PluginStoreError
+from museloop.agent_plugins.store import PluginStoreError
 
 from .conftest import build_plugin
 from .test_store import make_record

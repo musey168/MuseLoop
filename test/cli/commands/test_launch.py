@@ -7,15 +7,15 @@ from unittest.mock import MagicMock, patch
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.launch import (
+from museloop.cli.commands.launch import (
     _HEADLESS_TASK_TIMEOUT,
     _READINESS_WAIT_TIMEOUT,
     _is_waiting_on_user,
     _parse_env_pairs,
     launch,
 )
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.utils.agent_profiles import ProfileSource
+from museloop.models.terminal import TerminalStatus
+from museloop.utils.agent_profiles import ProfileSource
 
 # ── Backend auto-detection (issue #308) ──────────────────────────────
 
@@ -23,7 +23,7 @@ from cli_agent_orchestrator.utils.agent_profiles import ProfileSource
 def test_launch_syncs_backend_from_server_before_attach():
     """Non-headless launch calls sync_backend_from_server() before get_backend().
 
-    Regression guard for #308: when ``cao-server --terminal herdr`` is used
+    Regression guard for #308: when ``museloop-server --terminal herdr`` is used
     without config.json, the CLI must auto-detect the server's backend via
     /health rather than defaulting to tmux.
     """
@@ -31,10 +31,10 @@ def test_launch_syncs_backend_from_server_before_attach():
     call_order = []
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend") as mock_get_backend,
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
-        patch("cli_agent_orchestrator.cli.commands.launch.sync_backend_from_server") as mock_sync,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend") as mock_get_backend,
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch.sync_backend_from_server") as mock_sync,
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -65,8 +65,8 @@ def test_launch_headless_does_not_sync_backend():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.sync_backend_from_server") as mock_sync,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.sync_backend_from_server") as mock_sync,
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -86,9 +86,9 @@ def test_launch_passes_cwd_by_default():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend") as mock_get_backend,
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend") as mock_get_backend,
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
     ):
         mock_get_backend.return_value.attach_session.return_value = None
 
@@ -114,9 +114,9 @@ def test_launch_passes_explicit_working_directory():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend") as mock_get_backend,
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend") as mock_get_backend,
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
     ):
         mock_get_backend.return_value.attach_session.return_value = None
 
@@ -148,7 +148,7 @@ def test_launch_passes_explicit_kiro_engine():
     """The direct CLI surface forwards engine selection without changing provider selection."""
     runner = CliRunner()
 
-    with patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post:
+    with patch("museloop.cli.commands.launch.api_http.post") as mock_post:
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
             "id": "test-terminal-id",
@@ -167,7 +167,7 @@ def test_launch_passes_explicit_kiro_engine():
 def test_launch_headless_message_sends_to_terminal():
     """Headless+message hands MESSAGE to the server in the create body, then polls.
 
-    Regression guard for caom-7it: the CLI used to create the session and then
+    Regression guard for museloopm-7it: the CLI used to create the session and then
     issue a SEPARATE ``POST /terminals/{id}/input``. When provider init outlived
     the client's read timeout on ``POST /sessions``, that second request never
     happened and MESSAGE was silently dropped. There must be exactly ONE POST,
@@ -176,9 +176,9 @@ def test_launch_headless_message_sends_to_terminal():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.get") as mock_get,
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.api_http.get") as mock_get,
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -237,9 +237,9 @@ def test_launch_with_session_name():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend") as mock_get_backend,
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend") as mock_get_backend,
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
     ):
         mock_get_backend.return_value.attach_session.return_value = None
         mock_post.return_value.json.return_value = {
@@ -265,7 +265,7 @@ def test_launch_request_exception():
     """Test launch handles RequestException."""
     runner = CliRunner()
 
-    with patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post:
+    with patch("museloop.cli.commands.launch.api_http.post") as mock_post:
         import requests
 
         mock_post.side_effect = requests.exceptions.RequestException("Connection refused")
@@ -273,14 +273,14 @@ def test_launch_request_exception():
         result = runner.invoke(launch, ["--agents", "test-agent", "--yolo"])
 
         assert result.exit_code != 0
-        assert "Failed to connect to cao-server" in result.output
+        assert "Failed to connect to museloop-server" in result.output
 
 
 def test_launch_generic_exception():
     """Test launch handles generic exception."""
     runner = CliRunner()
 
-    with patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post:
+    with patch("museloop.cli.commands.launch.api_http.post") as mock_post:
         mock_post.side_effect = Exception("Unexpected error")
 
         result = runner.invoke(launch, ["--agents", "test-agent", "--yolo"])
@@ -294,8 +294,8 @@ def test_launch_headless_mode():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend") as mock_get_backend,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend") as mock_get_backend,
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -322,9 +322,9 @@ def test_launch_non_headless_waits_for_idle_before_attach():
     call_order = []
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend") as mock_get_backend,
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend") as mock_get_backend,
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -361,9 +361,9 @@ def test_launch_non_headless_attaches_even_if_wait_times_out():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend") as mock_get_backend,
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend") as mock_get_backend,
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -401,10 +401,10 @@ def test_readiness_poll_accepts_waiting_user_answer():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend") as mock_get_backend,
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
-        patch("cli_agent_orchestrator.cli.commands.launch._is_waiting_on_user") as mock_waiting,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend") as mock_get_backend,
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch._is_waiting_on_user") as mock_waiting,
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -437,10 +437,10 @@ def test_launch_tells_the_operator_when_the_pane_awaits_an_answer():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend") as mock_get_backend,
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
-        patch("cli_agent_orchestrator.cli.commands.launch._is_waiting_on_user") as mock_waiting,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend") as mock_get_backend,
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch._is_waiting_on_user") as mock_waiting,
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -465,10 +465,10 @@ def test_launch_stays_quiet_when_the_terminal_settles_idle():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend") as mock_get_backend,
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
-        patch("cli_agent_orchestrator.cli.commands.launch._is_waiting_on_user") as mock_waiting,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend") as mock_get_backend,
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch._is_waiting_on_user") as mock_waiting,
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -489,7 +489,7 @@ def test_launch_stays_quiet_when_the_terminal_settles_idle():
 
 def test_is_waiting_on_user_reads_the_live_status():
     """True only for WAITING_USER_ANSWER."""
-    with patch("cli_agent_orchestrator.cli.commands.launch.api_http.get") as mock_get:
+    with patch("museloop.cli.commands.launch.api_http.get") as mock_get:
         mock_get.return_value.status_code = 200
         mock_get.return_value.json.return_value = {
             "status": TerminalStatus.WAITING_USER_ANSWER.value
@@ -501,7 +501,7 @@ def test_is_waiting_on_user_reads_the_live_status():
 
 
 def test_is_waiting_on_user_swallows_transport_errors():
-    """A blip must not turn a successful launch into "Failed to connect to cao-server".
+    """A blip must not turn a successful launch into "Failed to connect to museloop-server".
 
     This helper only decides which advisory line to print, and it runs inside the
     command's ``RequestException`` handler — so letting one escape would report a
@@ -509,7 +509,7 @@ def test_is_waiting_on_user_swallows_transport_errors():
     """
     import requests as _requests
 
-    with patch("cli_agent_orchestrator.cli.commands.launch.api_http.get") as mock_get:
+    with patch("museloop.cli.commands.launch.api_http.get") as mock_get:
         mock_get.side_effect = _requests.exceptions.ConnectionError("boom")
         assert _is_waiting_on_user("t1") is False
 
@@ -522,7 +522,7 @@ def test_is_waiting_on_user_ignores_a_non_200_even_with_a_waiting_body(status_co
     isinstance guard alone, so deleting the status check would not fail any test.
     A concrete waiting body is what makes the status check the thing under test.
     """
-    with patch("cli_agent_orchestrator.cli.commands.launch.api_http.get") as mock_get:
+    with patch("museloop.cli.commands.launch.api_http.get") as mock_get:
         mock_get.return_value.status_code = status_code
         mock_get.return_value.json.return_value = {
             "status": TerminalStatus.WAITING_USER_ANSWER.value
@@ -541,7 +541,7 @@ def test_is_waiting_on_user_survives_a_200_that_is_not_a_json_object(payload):
     except exists to prevent. Parametrized because each JSON scalar type reaches
     ``.get`` by a different route.
     """
-    with patch("cli_agent_orchestrator.cli.commands.launch.api_http.get") as mock_get:
+    with patch("museloop.cli.commands.launch.api_http.get") as mock_get:
         mock_get.return_value.status_code = 200
         mock_get.return_value.json.return_value = payload
         assert _is_waiting_on_user("t1") is False
@@ -552,8 +552,8 @@ def test_launch_workspace_confirmation_accepted():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend"),
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend"),
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -594,8 +594,8 @@ def test_launch_workspace_confirmation_skipped_with_yolo_flag():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend"),
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend"),
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -619,8 +619,8 @@ def test_launch_workspace_confirmation_for_default_provider():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend"),
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend"),
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -641,9 +641,9 @@ def test_launch_yolo_sets_unrestricted_allowed_tools():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend"),
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend"),
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -666,8 +666,8 @@ def test_launch_allowed_tools_override():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend"),
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend"),
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -681,7 +681,7 @@ def test_launch_allowed_tools_override():
                 "--agents",
                 "test-agent",
                 "--allowed-tools",
-                "@cao-mcp-server",
+                "@museloop-mcp-server",
                 "--allowed-tools",
                 "fs_read",
                 "--headless",
@@ -692,7 +692,7 @@ def test_launch_allowed_tools_override():
         assert result.exit_code == 0
         call_args = mock_post.call_args
         params = call_args.kwargs["params"]
-        assert params["allowed_tools"] == "@cao-mcp-server,fs_read"
+        assert params["allowed_tools"] == "@museloop-mcp-server,fs_read"
 
 
 def test_launch_builtin_profile_resolves_role_defaults():
@@ -700,8 +700,8 @@ def test_launch_builtin_profile_resolves_role_defaults():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend"),
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend"),
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -720,7 +720,7 @@ def test_launch_builtin_profile_resolves_role_defaults():
         call_args = mock_post.call_args
         params = call_args.kwargs["params"]
         # Supervisor should only have MCP server tools
-        assert "@cao-mcp-server" in params["allowed_tools"]
+        assert "@museloop-mcp-server" in params["allowed_tools"]
 
 
 def test_launch_headless_message_does_not_gate_delivery_on_client_readiness():
@@ -735,9 +735,9 @@ def test_launch_headless_message_does_not_gate_delivery_on_client_readiness():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.get") as mock_get,
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.api_http.get") as mock_get,
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -776,9 +776,9 @@ def test_launch_headless_message_poll_error_status():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.get") as mock_get,
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.api_http.get") as mock_get,
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -813,9 +813,9 @@ def test_launch_headless_message_poll_processing_then_completed():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.get") as mock_get,
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.api_http.get") as mock_get,
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -859,10 +859,10 @@ def test_launch_honors_profile_provider_when_flag_not_given():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend"),
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend"),
         patch(
-            "cli_agent_orchestrator.utils.agent_profiles.resolve_provider",
+            "museloop.utils.agent_profiles.resolve_provider",
             return_value="claude_code",
         ) as mock_resolve,
     ):
@@ -896,11 +896,11 @@ def test_launch_yolo_still_resolves_profile_provider():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend"),
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend"),
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
         patch(
-            "cli_agent_orchestrator.utils.agent_profiles.resolve_provider",
+            "museloop.utils.agent_profiles.resolve_provider",
             return_value="claude_code",
         ) as mock_resolve,
     ):
@@ -927,10 +927,10 @@ def test_launch_allowed_tools_still_resolves_profile_provider():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend"),
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend"),
         patch(
-            "cli_agent_orchestrator.utils.agent_profiles.resolve_provider",
+            "museloop.utils.agent_profiles.resolve_provider",
             return_value="copilot_cli",
         ) as mock_resolve,
     ):
@@ -967,10 +967,10 @@ def test_launch_explicit_provider_skips_profile_resolution():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend"),
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
-        patch("cli_agent_orchestrator.utils.agent_profiles.resolve_provider") as mock_resolve,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend"),
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.utils.agent_profiles.resolve_provider") as mock_resolve,
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -999,11 +999,11 @@ def test_launch_yolo_falls_back_to_default_when_profile_lacks_provider():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend"),
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend"),
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
         patch(
-            "cli_agent_orchestrator.utils.agent_profiles.resolve_provider",
+            "museloop.utils.agent_profiles.resolve_provider",
             return_value="kiro_cli",  # fallback returned because profile has no provider
         ),
     ):
@@ -1103,13 +1103,13 @@ class TestParseEnvPairs:
 
 def test_launch_forwards_env_in_json_body_not_url():
     """``--env`` values travel in the request body so secrets do not leak
-    into cao-server's HTTP access log. Issue #248."""
+    into museloop-server's HTTP access log. Issue #248."""
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend"),
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend"),
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -1152,9 +1152,9 @@ def test_interactive_launch_without_env_sends_only_start_memory_signal():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend"),
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend"),
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -1176,7 +1176,7 @@ def test_launch_rejects_blocked_env_prefix_before_calling_api():
     silent server-side drop."""
     runner = CliRunner()
 
-    with patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post:
+    with patch("museloop.cli.commands.launch.api_http.post") as mock_post:
         result = runner.invoke(
             launch,
             ["--agents", "test-agent", "--yolo", "--env", "CLAUDE_SESSION_ID=abc"],
@@ -1190,8 +1190,8 @@ def test_launch_rejects_blocked_env_prefix_before_calling_api():
 def test_launch_omp_requires_workspace_confirmation():
     runner = CliRunner()
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend"),
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend"),
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -1212,7 +1212,7 @@ def test_launch_omp_requires_workspace_confirmation():
 
 
 def test_grok_cli_requires_workspace_access_confirmation():
-    from cli_agent_orchestrator.cli.commands.launch import (
+    from museloop.cli.commands.launch import (
         PROVIDERS_REQUIRING_WORKSPACE_ACCESS,
     )
 
@@ -1220,14 +1220,14 @@ def test_grok_cli_requires_workspace_access_confirmation():
 
 
 def test_minimax_code_requires_workspace_access_confirmation():
-    from cli_agent_orchestrator.cli.commands.launch import (
+    from museloop.cli.commands.launch import (
         PROVIDERS_REQUIRING_WORKSPACE_ACCESS,
     )
 
     assert "mcode" in PROVIDERS_REQUIRING_WORKSPACE_ACCESS
 
 
-# ── Server-side initial_message delivery (caom-7it) ────────────────────
+# ── Server-side initial_message delivery (museloopm-7it) ────────────────────
 
 
 def _delivered_response(status="processing"):
@@ -1279,9 +1279,9 @@ def test_launch_create_call_keeps_mcp_request_timeout():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.get") as mock_get,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_server_settings") as mock_settings,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.api_http.get") as mock_get,
+        patch("museloop.cli.commands.launch.get_server_settings") as mock_settings,
     ):
         mock_settings.return_value = {"mcp_request_timeout": 30, "provider_init_timeout": 60}
         mock_post.return_value = _create_session_response()
@@ -1312,7 +1312,7 @@ def test_launch_non_headless_create_covers_synchronous_provider_init():
     ``POST /sessions`` defers initialization only when one is present -- so this
     POST does not come back until ``provider.initialize()`` returns. At 30s
     against a 60s-and-up init budget a successful launch surfaced as a
-    ReadTimeout while cao-server went on building the session; the Codex
+    ReadTimeout while museloop-server went on building the session; the Codex
     first-run login menu is the case that forced a provider-side workaround for
     it (see ``providers/codex.py``).
 
@@ -1324,10 +1324,10 @@ def test_launch_non_headless_create_covers_synchronous_provider_init():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend") as mock_get_backend,
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_server_settings") as mock_settings,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend") as mock_get_backend,
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch.get_server_settings") as mock_settings,
     ):
         mock_settings.return_value = {"mcp_request_timeout": 30, "provider_init_timeout": 60}
         mock_post.return_value = _create_session_response()
@@ -1357,13 +1357,13 @@ def test_launch_non_headless_create_timeout_follows_provider_init_timeout():
     reads = []
     for init_timeout in (60, 240):
         with (
-            patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-            patch("cli_agent_orchestrator.cli.commands.launch.get_backend") as mock_get_backend,
+            patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+            patch("museloop.cli.commands.launch.get_backend") as mock_get_backend,
             patch(
-                "cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status"
+                "museloop.cli.commands.launch.wait_until_terminal_status"
             ) as mock_wait,
             patch(
-                "cli_agent_orchestrator.cli.commands.launch.get_server_settings"
+                "museloop.cli.commands.launch.get_server_settings"
             ) as mock_settings,
         ):
             mock_settings.return_value = {
@@ -1388,8 +1388,8 @@ def test_launch_headless_message_travels_in_body_not_query_string():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.get") as mock_get,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.api_http.get") as mock_get,
     ):
         mock_post.return_value = _create_session_response()
 
@@ -1417,8 +1417,8 @@ def test_launch_headless_message_shares_body_with_forwarded_env():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.get") as mock_get,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.api_http.get") as mock_get,
     ):
         mock_post.return_value = _create_session_response()
 
@@ -1456,10 +1456,10 @@ def test_launch_async_returns_without_sending_input():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.get") as mock_get,
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
-        patch("cli_agent_orchestrator.cli.commands.launch.poll_until_done") as mock_poll,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.api_http.get") as mock_get,
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch.poll_until_done") as mock_poll,
     ):
         mock_post.return_value = _create_session_response()
         mock_get.return_value = _delivered_response()
@@ -1495,10 +1495,10 @@ class TestAsyncLaunchWaitsForADurableDeliveryOutcome:
     def _invoke(self, mock_get_sequence, extra_args=()):
         runner = CliRunner()
         with (
-            patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-            patch("cli_agent_orchestrator.cli.commands.launch.api_http.get") as mock_get,
-            patch("cli_agent_orchestrator.cli.commands.launch.poll_until_done") as mock_poll,
-            patch("cli_agent_orchestrator.utils.terminal.time.sleep"),
+            patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+            patch("museloop.cli.commands.launch.api_http.get") as mock_get,
+            patch("museloop.cli.commands.launch.poll_until_done") as mock_poll,
+            patch("museloop.utils.terminal.time.sleep"),
         ):
             mock_post.return_value = _create_session_response()
             mock_get.side_effect = mock_get_sequence
@@ -1573,7 +1573,7 @@ def test_launch_headless_no_message_omits_initial_message():
     ask the server for launch-time memory because there will be no first message."""
     runner = CliRunner()
 
-    with patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post:
+    with patch("museloop.cli.commands.launch.api_http.post") as mock_post:
         mock_post.return_value = _create_session_response()
 
         result = runner.invoke(launch, ["--agents", "test-agent", "--headless", "--yolo"])
@@ -1595,10 +1595,10 @@ def test_launch_non_headless_does_not_defer_init():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend"),
-        patch("cli_agent_orchestrator.cli.commands.launch.sync_backend_from_server"),
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_until_terminal_status") as mock_wait,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend"),
+        patch("museloop.cli.commands.launch.sync_backend_from_server"),
+        patch("museloop.cli.commands.launch.wait_until_terminal_status") as mock_wait,
     ):
         mock_post.return_value = _create_session_response()
         mock_wait.return_value = True
@@ -1626,11 +1626,11 @@ def test_launch_headless_task_budget_starts_at_confirmed_delivery():
     runner = CliRunner()
 
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.get") as mock_get,
-        patch("cli_agent_orchestrator.cli.commands.launch.wait_for_initial_delivery") as mock_wait,
-        patch("cli_agent_orchestrator.cli.commands.launch.poll_until_done") as mock_poll,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_server_settings") as mock_settings,
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.api_http.get") as mock_get,
+        patch("museloop.cli.commands.launch.wait_for_initial_delivery") as mock_wait,
+        patch("museloop.cli.commands.launch.poll_until_done") as mock_poll,
+        patch("museloop.cli.commands.launch.get_server_settings") as mock_settings,
     ):
         mock_settings.return_value = {"mcp_request_timeout": 30, "provider_init_timeout": 60}
         mock_post.return_value = _create_session_response()
@@ -1658,8 +1658,8 @@ def test_launch_headless_task_budget_starts_at_confirmed_delivery():
 def _restricted_launch(provider: str):
     runner = CliRunner()
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend"),
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend"),
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -1690,7 +1690,7 @@ def test_launch_gate_names_native_enforcement():
 
 _DOCS = Path(__file__).resolve().parents[3] / "docs" / "tool-restrictions.md"
 
-# The Blocked line `cao launch` prints for the developer default on Claude Code:
+# The Blocked line `museloop launch` prints for the developer default on Claude Code:
 # only Claude Code's own messaging and agent tools, which every restricted grant
 # loses. It used to read "(none)" while the argv still cut these.
 _DEVELOPER_BLOCKED = (
@@ -1703,8 +1703,8 @@ _DEVELOPER_BLOCKED = (
 def _launch_with_tools(provider: str, tools):
     runner = CliRunner()
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend"),
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend"),
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -1731,7 +1731,7 @@ def _docs_blocked_line(allowed_line: str) -> str:
 
 
 def test_launch_gate_blocked_line_for_the_claude_code_developer_default():
-    tools = ["@builtin", "fs_*", "execute_bash", "web_fetch", "@cao-mcp-server"]
+    tools = ["@builtin", "fs_*", "execute_bash", "web_fetch", "@museloop-mcp-server"]
     result = _launch_with_tools("claude_code", tools)
     assert result.exit_code == 0, result.output
     assert _blocked_line(result.output) == _DEVELOPER_BLOCKED
@@ -1740,8 +1740,8 @@ def test_launch_gate_blocked_line_for_the_claude_code_developer_default():
 @pytest.mark.parametrize(
     "tools",
     [
-        ["@cao-mcp-server", "fs_read", "fs_list"],
-        ["@builtin", "fs_*", "execute_bash", "web_fetch", "@cao-mcp-server"],
+        ["@museloop-mcp-server", "fs_read", "fs_list"],
+        ["@builtin", "fs_*", "execute_bash", "web_fetch", "@museloop-mcp-server"],
     ],
 )
 def test_launch_gate_blocked_line_matches_the_docs_example(tools):
@@ -1756,11 +1756,11 @@ def test_launch_gate_blocked_line_matches_the_docs_example(tools):
     [
         # A shell grant keeps URL access from the shell, so only web_fetch is hidden.
         (
-            ["@cao-mcp-server", "fs_read", "execute_bash"],
+            ["@museloop-mcp-server", "fs_read", "execute_bash"],
             "grep, list, web_fetch, write, built-in MCP servers",
         ),
-        (["@cao-mcp-server", "fs_read"], "grep, list, shell, url, write, built-in MCP servers"),
-        (["@cao-mcp-server", "fs_read", "execute_bash", "web_fetch"], "grep, list, write"),
+        (["@museloop-mcp-server", "fs_read"], "grep, list, shell, url, write, built-in MCP servers"),
+        (["@museloop-mcp-server", "fs_read", "execute_bash", "web_fetch"], "grep, list, write"),
     ],
 )
 def test_launch_gate_blocked_line_names_the_copilot_rules_that_apply(tools, blocked):
@@ -1783,7 +1783,7 @@ def test_launch_gate_warns_when_the_provider_cannot_enforce():
 
 
 def test_launch_gate_qualifies_opencode_install_time_enforcement():
-    """opencode enforces the permission block `cao install` wrote and ignores the
+    """opencode enforces the permission block `museloop install` wrote and ignores the
     list resolved at launch, and it has no TOOL_MAPPING, so the deny list is
     always empty. The gate must not attach the native promise to the requested
     list or print an empty Blocked list as `(none)`."""
@@ -1801,8 +1801,8 @@ def test_launch_gate_on_unrestricted_opencode_still_names_the_installed_policy()
     installed agent's permission block, so the gate says so for ["*"] too."""
     runner = CliRunner()
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend"),
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend"),
     ):
         mock_post.return_value.json.return_value = {"session_name": "s", "name": "t"}
         mock_post.return_value.raise_for_status.return_value = None
@@ -1817,7 +1817,7 @@ def test_launch_gate_on_unrestricted_opencode_still_names_the_installed_policy()
 
 
 def test_describe_enforcement_distinguishes_install_time_from_runtime_native():
-    from cli_agent_orchestrator.utils.enforcement import describe_enforcement, is_install_time
+    from museloop.utils.enforcement import describe_enforcement, is_install_time
 
     assert is_install_time("opencode_cli") is True
     assert is_install_time("claude_code") is False
@@ -1846,11 +1846,11 @@ def test_auto_approve_help_does_not_claim_enforcement():
 
 
 def test_launch_gate_names_kiro_install_time_enforcement():
-    """Kiro enforces the installed agent JSON's `tools`, written by `cao install`
+    """Kiro enforces the installed agent JSON's `tools`, written by `museloop install`
     from the profile; the list resolved at launch does not change it. The gate
     says so and prints no "does not enforce" warning for a restricted profile."""
     with patch(
-        "cli_agent_orchestrator.cli.commands.launch.kiro_install_predates_native_enforcement",
+        "museloop.cli.commands.launch.kiro_install_predates_native_enforcement",
         return_value=False,
     ):
         result = _restricted_launch("kiro_cli")
@@ -1862,18 +1862,18 @@ def test_launch_gate_names_kiro_install_time_enforcement():
 
 
 def test_launch_gate_warns_when_the_installed_kiro_agent_predates_native_enforcement():
-    """An agent JSON with tools ["*"] was written before CAO put the policy into
+    """An agent JSON with tools ["*"] was written before MUSELOOP put the policy into
     `tools`; the restriction the gate prints is not what the agent runs with, so
     the gate must say so and name the reinstall command."""
     with patch(
-        "cli_agent_orchestrator.cli.commands.launch.kiro_install_predates_native_enforcement",
+        "museloop.cli.commands.launch.kiro_install_predates_native_enforcement",
         return_value=True,
     ) as stale:
         result = _restricted_launch("kiro_cli")
     assert result.exit_code == 0
     stale.assert_called_once_with("test-agent", ["fs_read"])
     assert "WARNING: the installed Kiro agent 'test-agent' has tools" in result.output
-    assert "cao install test-agent --provider kiro_cli" in result.output
+    assert "museloop install test-agent --provider kiro_cli" in result.output
 
 
 def test_launch_reports_an_escaping_kiro_policy_path(tmp_path, monkeypatch):
@@ -1882,7 +1882,7 @@ def test_launch_reports_an_escaping_kiro_policy_path(tmp_path, monkeypatch):
     outside = tmp_path / "outside.json"
     outside.write_text('{"tools": ["*"]}')
     (kiro_dir / "test-agent.json").symlink_to(outside)
-    monkeypatch.setattr("cli_agent_orchestrator.services.install_service.KIRO_AGENTS_DIR", kiro_dir)
+    monkeypatch.setattr("museloop.services.install_service.KIRO_AGENTS_DIR", kiro_dir)
 
     result = _restricted_launch("kiro_cli")
 
@@ -1894,8 +1894,8 @@ def test_launch_reports_an_escaping_kiro_policy_path(tmp_path, monkeypatch):
 def test_launch_yolo_on_kiro_says_it_does_not_widen_the_tool_set():
     runner = CliRunner()
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.get_backend"),
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.get_backend"),
     ):
         mock_post.return_value.json.return_value = {"session_name": "s", "name": "t"}
         mock_post.return_value.raise_for_status.return_value = None
@@ -1905,25 +1905,25 @@ def test_launch_yolo_on_kiro_says_it_does_not_widen_the_tool_set():
         )
     assert result.exit_code == 0, result.output
     assert "--yolo does not widen kiro_cli's tool set" in result.output
-    assert "re-run 'cao install'" in result.output
+    assert "re-run 'museloop install'" in result.output
 
 
 def test_launch_init_allowance_follows_the_profile_init_timeout():
     """A profile that declares ``provider_init_timeout`` sizes the client wait,
     exactly as ``BaseProvider.get_init_timeout`` sizes the server's."""
-    from cli_agent_orchestrator.cli.commands.launch import _init_allowance
+    from museloop.cli.commands.launch import _init_allowance
 
     profile = MagicMock()
     profile.provider_init_timeout = 180
     with patch(
-        "cli_agent_orchestrator.utils.agent_profiles.load_launch_profile",
+        "museloop.utils.agent_profiles.load_launch_profile",
         return_value=(profile, ProfileSource.INSTALLED),
     ):
         assert _init_allowance("slow-agent", {"provider_init_timeout": 60}) == 4 * 180 + 60
 
     profile.provider_init_timeout = None
     with patch(
-        "cli_agent_orchestrator.utils.agent_profiles.load_launch_profile",
+        "museloop.utils.agent_profiles.load_launch_profile",
         return_value=(profile, ProfileSource.INSTALLED),
     ):
         # 90 < 180, so the Antigravity-shaped floor (10 + 2*max(180, T)) wins
@@ -1931,7 +1931,7 @@ def test_launch_init_allowance_follows_the_profile_init_timeout():
         assert _init_allowance("plain-agent", {"provider_init_timeout": 90}) == 10 + 2 * 180 + 60
 
     with patch(
-        "cli_agent_orchestrator.utils.agent_profiles.load_launch_profile",
+        "museloop.utils.agent_profiles.load_launch_profile",
         side_effect=FileNotFoundError("no such profile"),
     ):
         # An unloadable profile sizes the wait from the server default rather
@@ -1950,8 +1950,8 @@ def test_launch_prints_a_refused_memory_sidecar():
         "'memory_manager' with tools it cannot delegate: fs_list."
     )
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.sync_backend_from_server"),
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.sync_backend_from_server"),
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -1967,7 +1967,7 @@ def test_launch_prints_a_refused_memory_sidecar():
     assert mock_post.call_args.kwargs["params"]["memory_manager"] == "true"
     assert "memory_manager sidecar was NOT launched" in result.output
     assert "fs_list" in result.output
-    assert "cao launch --memory" in result.output
+    assert "museloop launch --memory" in result.output
 
 
 @pytest.mark.parametrize(
@@ -1983,8 +1983,8 @@ def test_launch_prints_each_launch_note_as_a_warning(notes, shown):
     carries a note (#1167, provisional); the CLI says it where the operator is."""
     runner = CliRunner()
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.sync_backend_from_server"),
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.sync_backend_from_server"),
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",
@@ -2002,8 +2002,8 @@ def test_launch_prints_each_launch_note_as_a_warning(notes, shown):
 def test_launch_is_quiet_about_a_scheduled_memory_sidecar():
     runner = CliRunner()
     with (
-        patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post,
-        patch("cli_agent_orchestrator.cli.commands.launch.sync_backend_from_server"),
+        patch("museloop.cli.commands.launch.api_http.post") as mock_post,
+        patch("museloop.cli.commands.launch.sync_backend_from_server"),
     ):
         mock_post.return_value.json.return_value = {
             "session_name": "test-session",

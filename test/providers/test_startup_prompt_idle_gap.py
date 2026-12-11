@@ -12,10 +12,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.antigravity_cli import AntigravityCliProvider
-from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
-from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.antigravity_cli import AntigravityCliProvider
+from museloop.providers.claude_code import ClaudeCodeProvider
+from museloop.providers.kimi_cli import KimiCliProvider
 
 # ---------------------------------------------------------------------------
 # Shared mock settings
@@ -54,11 +54,11 @@ class TestClaudeCodeIdleGap:
     def _make(self):
         return ClaudeCodeProvider("t1", "sess", "win")
 
-    @patch("cli_agent_orchestrator.providers.claude_code.get_server_settings", _settings)
+    @patch("museloop.providers.claude_code.get_server_settings", _settings)
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.claude_code.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.claude_code.time")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.asyncio.sleep")
+    @patch("museloop.providers.claude_code.time")
+    @patch("museloop.backends.registry._backend")
     async def test_late_prompt_handled(self, mock_backend, mock_time, mock_sleep):
         """A prompt at t=35s (past the old 20s window) is still handled.
 
@@ -95,11 +95,11 @@ class TestClaudeCodeIdleGap:
         assert mock_backend.send_keys.call_count == 0
         assert mock_backend.send_special_key.call_count == 3  # bypass Down/Enter + trust Enter
 
-    @patch("cli_agent_orchestrator.providers.claude_code.get_server_settings", _settings)
+    @patch("museloop.providers.claude_code.get_server_settings", _settings)
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.claude_code.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.claude_code.time")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.asyncio.sleep")
+    @patch("museloop.providers.claude_code.time")
+    @patch("museloop.backends.registry._backend")
     async def test_no_prompt_exits_at_outer_cap_not_idle_gap(
         self, mock_backend, mock_time, mock_sleep
     ):
@@ -126,11 +126,11 @@ class TestClaudeCodeIdleGap:
         mock_backend.send_special_key.assert_not_called()
         mock_backend.send_keys.assert_not_called()
 
-    @patch("cli_agent_orchestrator.providers.claude_code.get_server_settings", _settings)
+    @patch("museloop.providers.claude_code.get_server_settings", _settings)
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.claude_code.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.claude_code.time")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.asyncio.sleep")
+    @patch("museloop.providers.claude_code.time")
+    @patch("museloop.backends.registry._backend")
     async def test_first_prompt_later_than_idle_gap_still_handled(
         self, mock_backend, mock_time, mock_sleep
     ):
@@ -163,11 +163,11 @@ class TestClaudeCodeIdleGap:
 
         mock_backend.send_special_key.assert_called_once_with("sess", "win", "Enter")
 
-    @patch("cli_agent_orchestrator.providers.claude_code.get_server_settings", _outer_cap_settings)
+    @patch("museloop.providers.claude_code.get_server_settings", _outer_cap_settings)
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.claude_code.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.claude_code.time")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.asyncio.sleep")
+    @patch("museloop.providers.claude_code.time")
+    @patch("museloop.backends.registry._backend")
     async def test_outer_cap_respected(self, mock_backend, mock_time, mock_sleep):
         """Loop exits at provider_init_timeout, NOT via the idle gap.
 
@@ -197,11 +197,11 @@ class TestClaudeCodeIdleGap:
         mock_backend.send_keys.assert_not_called()
         assert mock_backend.send_special_key.call_count == 2
 
-    @patch("cli_agent_orchestrator.providers.claude_code.get_server_settings", _settings)
+    @patch("museloop.providers.claude_code.get_server_settings", _settings)
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.claude_code.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.claude_code.time")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.asyncio.sleep")
+    @patch("museloop.providers.claude_code.time")
+    @patch("museloop.backends.registry._backend")
     async def test_cascading_prompts_all_handled(self, mock_backend, mock_time, mock_sleep):
         """Multiple prompts in sequence — bypass then trust, both handled."""
         mock_time.monotonic.side_effect = [
@@ -227,11 +227,11 @@ class TestClaudeCodeIdleGap:
         assert mock_backend.send_keys.call_count == 0
         assert mock_backend.send_special_key.call_count == 3
 
-    @patch("cli_agent_orchestrator.providers.claude_code.get_server_settings", _settings)
+    @patch("museloop.providers.claude_code.get_server_settings", _settings)
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.claude_code.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.claude_code.time")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.asyncio.sleep")
+    @patch("museloop.providers.claude_code.time")
+    @patch("museloop.backends.registry._backend")
     async def test_idle_gap_resets_on_each_prompt(self, mock_backend, mock_time, mock_sleep):
         """First prompt at t=5s resets timer; second at t=22s still within gap of first."""
         # idle_gap=20. First prompt at t=5, resets last_prompt_time to 5.
@@ -273,10 +273,10 @@ class TestKimiCliIdleGap:
         return KimiCliProvider("t1", "sess", "win")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_server_settings", _settings)
-    @patch("cli_agent_orchestrator.providers.kimi_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.time")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_server_settings", _settings)
+    @patch("museloop.providers.kimi_cli.asyncio.sleep")
+    @patch("museloop.providers.kimi_cli.time")
+    @patch("museloop.providers.kimi_cli.get_backend")
     async def test_late_prompt_handled(self, mock_get_backend, mock_time, mock_sleep):
         """Upgrade at t=18 resets the timer; loop survives to detect ready at t=35.
 
@@ -310,10 +310,10 @@ class TestKimiCliIdleGap:
         mock_backend.send_keys.assert_called_once_with("sess", "win", "s", enter_count=0)
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_server_settings", _settings)
-    @patch("cli_agent_orchestrator.providers.kimi_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.time")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_server_settings", _settings)
+    @patch("museloop.providers.kimi_cli.asyncio.sleep")
+    @patch("museloop.providers.kimi_cli.time")
+    @patch("museloop.providers.kimi_cli.get_backend")
     async def test_no_prompt_exits_at_outer_cap_not_idle_gap(
         self, mock_get_backend, mock_time, mock_sleep
     ):
@@ -341,10 +341,10 @@ class TestKimiCliIdleGap:
         mock_backend.send_keys.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_server_settings", _settings)
-    @patch("cli_agent_orchestrator.providers.kimi_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.time")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_server_settings", _settings)
+    @patch("museloop.providers.kimi_cli.asyncio.sleep")
+    @patch("museloop.providers.kimi_cli.time")
+    @patch("museloop.providers.kimi_cli.get_backend")
     async def test_first_dialog_later_than_idle_gap_still_handled(
         self, mock_get_backend, mock_time, mock_sleep
     ):
@@ -378,10 +378,10 @@ class TestKimiCliIdleGap:
         mock_backend.send_keys.assert_called_once_with("sess", "win", "s", enter_count=0)
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_server_settings", _outer_cap_settings)
-    @patch("cli_agent_orchestrator.providers.kimi_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.time")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_server_settings", _outer_cap_settings)
+    @patch("museloop.providers.kimi_cli.asyncio.sleep")
+    @patch("museloop.providers.kimi_cli.time")
+    @patch("museloop.providers.kimi_cli.get_backend")
     async def test_outer_cap_respected(self, mock_get_backend, mock_time, mock_sleep):
         """Loop exits at provider_init_timeout, NOT via the idle gap.
 
@@ -412,10 +412,10 @@ class TestKimiCliIdleGap:
         mock_backend.send_keys.assert_called_once()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_server_settings", _settings)
-    @patch("cli_agent_orchestrator.providers.kimi_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.time")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_server_settings", _settings)
+    @patch("museloop.providers.kimi_cli.asyncio.sleep")
+    @patch("museloop.providers.kimi_cli.time")
+    @patch("museloop.providers.kimi_cli.get_backend")
     async def test_cascading_prompts_all_handled(self, mock_get_backend, mock_time, mock_sleep):
         """Upgrade dialog handled, then ready state detected → exits cleanly.
 
@@ -445,10 +445,10 @@ class TestKimiCliIdleGap:
         mock_backend.send_keys.assert_called_once()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_server_settings", _settings)
-    @patch("cli_agent_orchestrator.providers.kimi_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.time")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_server_settings", _settings)
+    @patch("museloop.providers.kimi_cli.asyncio.sleep")
+    @patch("museloop.providers.kimi_cli.time")
+    @patch("museloop.providers.kimi_cli.get_backend")
     async def test_idle_gap_resets_on_prompt(self, mock_get_backend, mock_time, mock_sleep):
         """Upgrade at t=5 resets timer; at t=22 (gap=17<20) still within window."""
         mock_backend = MagicMock()
@@ -488,10 +488,10 @@ class TestAntigravityCliIdleGap:
         return AntigravityCliProvider("t1", "sess", "win")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.get_server_settings", _settings)
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.time")
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.get_backend")
+    @patch("museloop.providers.antigravity_cli.get_server_settings", _settings)
+    @patch("museloop.providers.antigravity_cli.asyncio.sleep")
+    @patch("museloop.providers.antigravity_cli.time")
+    @patch("museloop.providers.antigravity_cli.get_backend")
     async def test_late_prompt_handled(self, mock_get_backend, mock_time, mock_sleep):
         """A survey at t=35s (past the old 20s window) is still handled.
 
@@ -529,10 +529,10 @@ class TestAntigravityCliIdleGap:
         assert mock_backend.send_keys.call_count == 1  # survey "0"
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.get_server_settings", _settings)
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.time")
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.get_backend")
+    @patch("museloop.providers.antigravity_cli.get_server_settings", _settings)
+    @patch("museloop.providers.antigravity_cli.asyncio.sleep")
+    @patch("museloop.providers.antigravity_cli.time")
+    @patch("museloop.providers.antigravity_cli.get_backend")
     async def test_no_prompt_exits_at_outer_cap_not_idle_gap(
         self, mock_get_backend, mock_time, mock_sleep
     ):
@@ -559,10 +559,10 @@ class TestAntigravityCliIdleGap:
         mock_backend.send_keys.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.get_server_settings", _settings)
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.time")
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.get_backend")
+    @patch("museloop.providers.antigravity_cli.get_server_settings", _settings)
+    @patch("museloop.providers.antigravity_cli.asyncio.sleep")
+    @patch("museloop.providers.antigravity_cli.time")
+    @patch("museloop.providers.antigravity_cli.get_backend")
     async def test_first_dialog_later_than_idle_gap_still_handled(
         self, mock_get_backend, mock_time, mock_sleep
     ):
@@ -595,11 +595,11 @@ class TestAntigravityCliIdleGap:
 
     @pytest.mark.asyncio
     @patch(
-        "cli_agent_orchestrator.providers.antigravity_cli.get_server_settings", _outer_cap_settings
+        "museloop.providers.antigravity_cli.get_server_settings", _outer_cap_settings
     )
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.time")
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.get_backend")
+    @patch("museloop.providers.antigravity_cli.asyncio.sleep")
+    @patch("museloop.providers.antigravity_cli.time")
+    @patch("museloop.providers.antigravity_cli.get_backend")
     async def test_outer_cap_respected(self, mock_get_backend, mock_time, mock_sleep):
         """Loop exits at provider_init_timeout, NOT via the idle gap.
 
@@ -630,10 +630,10 @@ class TestAntigravityCliIdleGap:
         assert mock_backend.send_special_key.call_count == 1
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.get_server_settings", _settings)
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.time")
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.get_backend")
+    @patch("museloop.providers.antigravity_cli.get_server_settings", _settings)
+    @patch("museloop.providers.antigravity_cli.asyncio.sleep")
+    @patch("museloop.providers.antigravity_cli.time")
+    @patch("museloop.providers.antigravity_cli.get_backend")
     async def test_cascading_prompts_all_handled(self, mock_get_backend, mock_time, mock_sleep):
         """Trust dialog then survey — both handled in sequence."""
         mock_backend = MagicMock()
@@ -664,10 +664,10 @@ class TestAntigravityCliIdleGap:
         assert mock_backend.send_keys.call_count == 1
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.get_server_settings", _settings)
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.time")
-    @patch("cli_agent_orchestrator.providers.antigravity_cli.get_backend")
+    @patch("museloop.providers.antigravity_cli.get_server_settings", _settings)
+    @patch("museloop.providers.antigravity_cli.asyncio.sleep")
+    @patch("museloop.providers.antigravity_cli.time")
+    @patch("museloop.providers.antigravity_cli.get_backend")
     async def test_idle_gap_resets_on_each_prompt(self, mock_get_backend, mock_time, mock_sleep):
         """Trust at t=5 resets timer; survey at t=22 (gap=17<20) still within window."""
         mock_backend = MagicMock()

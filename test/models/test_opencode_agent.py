@@ -2,7 +2,7 @@
 
 import frontmatter
 
-from cli_agent_orchestrator.models.opencode_agent import OpenCodeAgentConfig
+from museloop.models.opencode_agent import OpenCodeAgentConfig
 
 
 class TestOpenCodeAgentConfig:

@@ -31,7 +31,7 @@ from test.security.redos_analysis import (
     structural_issues,
 )
 
-from cli_agent_orchestrator.providers import codex
+from museloop.providers import codex
 
 OLD_IDLE_PROMPT_STRICT = r"^\s*(?:❯|›|»|codex>)\s*$"
 OLD_TUI_PROGRESS = r"[•◦][^\n]*\((?:(?:\d+h\s+)?\d+m\s+)?\d+s\s*•\s*esc to interrupt\)"

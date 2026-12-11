@@ -3,7 +3,7 @@
 Not collected by the suite (the name does not match ``test_*.py``).
 ``test/test_tmux_isolation.py`` runs some of these in a child pytest and checks
 the result from outside. Each does nothing unless that test sets
-``CAO_TEST_TMUX_PROBE`` to its name, so running this file by hand is a skip.
+``MUSELOOP_TEST_TMUX_PROBE`` to its name, so running this file by hand is a skip.
 """
 
 import json
@@ -18,7 +18,7 @@ PANE_COMMAND = "exec sleep 600"
 
 
 def _selected(name: str) -> bool:
-    return os.environ.get("CAO_TEST_TMUX_PROBE") == name
+    return os.environ.get("MUSELOOP_TEST_TMUX_PROBE") == name
 
 
 def _require(name: str) -> None:
@@ -27,7 +27,7 @@ def _require(name: str) -> None:
 
 
 def _report(data: dict) -> None:
-    with open(os.environ["CAO_TEST_TMUX_PROBE_REPORT"], "w", encoding="utf-8") as report:
+    with open(os.environ["MUSELOOP_TEST_TMUX_PROBE_REPORT"], "w", encoding="utf-8") as report:
         json.dump(data, report)
 
 

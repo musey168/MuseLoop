@@ -28,7 +28,7 @@ from unittest.mock import patch
 
 import pytest
 
-_ORCHESTRATION = "cli_agent_orchestrator.utils.orchestration"
+_ORCHESTRATION = "museloop.utils.orchestration"
 
 
 @pytest.fixture
@@ -109,9 +109,9 @@ def mcp_over_testclient(monkeypatch):
     """
     from fastapi.testclient import TestClient
 
-    from cli_agent_orchestrator.api.main import app
-    from cli_agent_orchestrator.mcp_server import utils as mcp_utils
-    from cli_agent_orchestrator.plugins import PluginRegistry
+    from museloop.api.main import app
+    from museloop.mcp_server import utils as mcp_utils
+    from museloop.plugins import PluginRegistry
 
     app.state.plugin_registry = PluginRegistry()
     client = TestClient(app, headers={"Host": "localhost"})
@@ -124,7 +124,7 @@ def mcp_over_testclient(monkeypatch):
             "agent_profile": "developer",
         }
     )
-    monkeypatch.setenv("CAO_TERMINAL_ID", "abc12345")
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", "abc12345")
 
     def _strip(url: str) -> str:
         # helpers build f"{API_BASE_URL}{path}"; TestClient wants just the path

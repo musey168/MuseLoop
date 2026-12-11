@@ -10,7 +10,7 @@ import re
 
 import pytest
 
-from cli_agent_orchestrator.models.workflow import (
+from museloop.models.workflow import (
     NotBuiltYetError,
     ValidationResult,
     WorkflowSpec,
@@ -401,7 +401,7 @@ class TestServiceSurfaceNeverRaises:
         'depth' reason — never raises out of validate_only (FR-1.3)."""
         import yaml
 
-        from cli_agent_orchestrator.constants import WORKFLOW_OUTPUT_SCHEMA_MAX_DEPTH
+        from museloop.constants import WORKFLOW_OUTPUT_SCHEMA_MAX_DEPTH
 
         nested: dict = {}
         cur = nested
@@ -435,7 +435,7 @@ class TestServiceSurfaceNeverRaises:
         RecursionError (the bug behind the validate_only never-raise breach)."""
         import sys
 
-        from cli_agent_orchestrator.models.workflow import _schema_depth
+        from museloop.models.workflow import _schema_depth
 
         nested: dict = {}
         cur = nested
@@ -453,7 +453,7 @@ class TestServiceSurfaceNeverRaises:
 
 class TestSizeCaps:
     def test_too_many_steps_fails(self):
-        from cli_agent_orchestrator.constants import WORKFLOW_MAX_STEPS
+        from museloop.constants import WORKFLOW_MAX_STEPS
 
         steps = _chain(
             [
@@ -539,7 +539,7 @@ class TestBolt3AdditiveModelChanges:
             )
 
     def test_run_state_cancelled_is_purely_additive(self):
-        from cli_agent_orchestrator.models.workflow import RunState
+        from museloop.models.workflow import RunState
 
         # Existing values are unchanged; CANCELLED is the only new member.
         assert RunState.RUNNING.value == "running"
@@ -692,7 +692,7 @@ class TestStepParams:
         )
 
     def test_a_value_may_be_512_characters_but_not_513(self):
-        from cli_agent_orchestrator.constants import WORKFLOW_STEP_PARAM_VALUE_MAX_CHARS
+        from museloop.constants import WORKFLOW_STEP_PARAM_VALUE_MAX_CHARS
 
         at_cap = validate_only(
             _step_yaml(_params_yaml({"k": "x" * WORKFLOW_STEP_PARAM_VALUE_MAX_CHARS}))
@@ -734,7 +734,7 @@ class TestStepParams:
         import re
         import sys
 
-        from cli_agent_orchestrator.constants import WORKFLOW_STEP_PARAM_LINE_BREAK_RE
+        from museloop.constants import WORKFLOW_STEP_PARAM_LINE_BREAK_RE
 
         pattern = re.compile(WORKFLOW_STEP_PARAM_LINE_BREAK_RE)
         mismatched = [
@@ -745,7 +745,7 @@ class TestStepParams:
         assert mismatched == []
 
     def test_a_step_may_have_32_params_but_not_33(self):
-        from cli_agent_orchestrator.constants import WORKFLOW_MAX_STEP_PARAMS
+        from museloop.constants import WORKFLOW_MAX_STEP_PARAMS
 
         at_cap = validate_only(_step_yaml(_params_yaml({f"k{i}": "v" for i in range(32)})))
         over = validate_only(_step_yaml(_params_yaml({f"k{i}": "v" for i in range(33)})))

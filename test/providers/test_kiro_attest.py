@@ -16,7 +16,7 @@ from types import MappingProxyType
 
 import pytest
 
-from cli_agent_orchestrator.providers.kiro_attest import (
+from museloop.providers.kiro_attest import (
     KiroAttestationError,
     McpServerRow,
     ToolsPage,
@@ -30,10 +30,10 @@ from cli_agent_orchestrator.providers.kiro_attest import (
     parse_tools_page,
     parse_tools_panel,
 )
-from cli_agent_orchestrator.providers.kiro_v3_schema import KAS_0_66_70
+from museloop.providers.kiro_v3_schema import KAS_0_66_70
 
 FIXTURES = Path(__file__).parent / "fixtures"
-READ_ONLY_MCP = ["fs_read", "fs_list", "@cao-mcp-server"]
+READ_ONLY_MCP = ["fs_read", "fs_list", "@museloop-mcp-server"]
 READ_ONLY = ["fs_read", "fs_list"]
 
 
@@ -90,12 +90,12 @@ def test_a_clipped_tools_list_refuses():
 def test_a_per_tool_grant_covers_only_its_tool():
     panel = parse_tools_panel(_screen("tools_readonly_mcp"))
     with pytest.raises(KiroAttestationError, match="is not granted"):
-        check_tools_panel(panel, ["fs_read", "@cao-mcp-server/send_message"])
+        check_tools_panel(panel, ["fs_read", "@museloop-mcp-server/send_message"])
 
 
 @pytest.mark.parametrize(
     ("fixture", "expected"),
-    [("mcp_running", ["cao-mcp-server"]), ("mcp_decoys_hidden", ["cao-mcp-server"])],
+    [("mcp_running", ["museloop-mcp-server"]), ("mcp_decoys_hidden", ["museloop-mcp-server"])],
 )
 def test_matching_mcp_panels_pass(fixture, expected):
     assert check_mcp_panel(parse_mcp_panel(_screen(fixture)), expected) == ()
@@ -103,9 +103,9 @@ def test_matching_mcp_panels_pass(fixture, expected):
 
 def test_decoy_servers_shown_refuse():
     servers = parse_mcp_panel(_screen("mcp_decoys_shown"))
-    assert set(servers) == {"kv3-user-decoy", "kv3-ws-decoy", "cao-mcp-server"}
+    assert set(servers) == {"kv3-user-decoy", "kv3-ws-decoy", "museloop-mcp-server"}
     with pytest.raises(KiroAttestationError) as excinfo:
-        check_mcp_panel(servers, ["cao-mcp-server"])
+        check_mcp_panel(servers, ["museloop-mcp-server"])
     assert excinfo.value.code == "kiro_v3_mcp_not_ready"
     assert "extra" in str(excinfo.value)
 
@@ -122,12 +122,12 @@ def test_unrecognized_mcp_layouts_refuse(fixture):
 @pytest.mark.parametrize(
     ("row", "outcome"),
     [
-        (McpServerRow("cao-mcp-server", "● running", 34), ()),
+        (McpServerRow("museloop-mcp-server", "● running", 34), ()),
         # Kiro's bundled TUI draws ◌ (o with icons off); only the word is relied on.
-        (McpServerRow("cao-mcp-server", "◌ loading", 0), ("cao-mcp-server",)),
-        (McpServerRow("cao-mcp-server", "o loading", 0), ("cao-mcp-server",)),
-        (McpServerRow("cao-mcp-server", "✗ failed", 0), "failed"),
-        (McpServerRow("cao-mcp-server", "● running", 0), "0 tools"),
+        (McpServerRow("museloop-mcp-server", "◌ loading", 0), ("museloop-mcp-server",)),
+        (McpServerRow("museloop-mcp-server", "o loading", 0), ("museloop-mcp-server",)),
+        (McpServerRow("museloop-mcp-server", "✗ failed", 0), "failed"),
+        (McpServerRow("museloop-mcp-server", "● running", 0), "0 tools"),
     ],
 )
 def test_server_states(row, outcome):
@@ -141,14 +141,14 @@ def test_server_states(row, outcome):
 
 def test_a_missing_expected_server_refuses():
     with pytest.raises(KiroAttestationError, match="missing"):
-        check_mcp_panel(parse_mcp_panel(_screen("mcp_running")), ["cao-mcp-server", "other"])
+        check_mcp_panel(parse_mcp_panel(_screen("mcp_running")), ["museloop-mcp-server", "other"])
 
 
 @pytest.mark.parametrize(
     ("grant", "tags"),
     [
         (READ_ONLY_MCP, {"read"}),
-        (["@cao-mcp-server"], {"read"}),
+        (["@museloop-mcp-server"], {"read"}),
         # ``code`` comes with fs_write and carries read as well as write.
         (["fs_write"], {"read", "write"}),
         (["fs_write", "execute_bash"], {"read", "write", "shell", "subagent"}),
@@ -218,8 +218,8 @@ def test_a_palette_with_a_selected_row_is_refused_on_its_own(selected):
 
 # A /tools list longer than the pane (kiro-cli 3.0.0's TUI) ---------------------
 
-#: A helper with ``fs_read`` and ``@cao-mcp-server``, as on the live 3.0.0 run.
-HELPER = ["fs_read", "@cao-mcp-server"]
+#: A helper with ``fs_read`` and ``@museloop-mcp-server``, as on the live 3.0.0 run.
+HELPER = ["fs_read", "@museloop-mcp-server"]
 
 
 def _pages(rows=LIVE_ROWS, *, height=24, **drawn):
@@ -251,7 +251,7 @@ def test_the_scroll_rows_are_read_only_where_kiro_draws_them():
     assert (middle.more_above, middle.more_below) == (True, True)
     assert (last.more_above, last.more_below) == (True, False)
     assert first.rows[0] == ("read", "builtin")
-    assert last.rows[-1] == ("@cao-mcp-server/workflow_wait", "mcp")
+    assert last.rows[-1] == ("@museloop-mcp-server/workflow_wait", "mcp")
     assert all(page.declared == 36 for page in (first, middle, last))
 
 
@@ -288,7 +288,7 @@ def test_other_scroll_rows_refuse(old, new):
 @pytest.mark.parametrize("row", ["   ↓ more", "   ↑ more"])
 def test_a_scroll_row_among_the_tool_rows_refuses(row):
     lines = render(LIVE_ROWS, height=24, offset=7).splitlines()
-    at = next(i for i, line in enumerate(lines) if "@cao-mcp-server/handoff " in line)
+    at = next(i for i, line in enumerate(lines) if "@museloop-mcp-server/handoff " in line)
     lines.insert(at, row)
     with pytest.raises(KiroAttestationError, match="unrecognized row"):
         parse_tools_page("\n".join(lines))

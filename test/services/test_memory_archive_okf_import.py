@@ -12,9 +12,9 @@ from datetime import datetime, timezone
 import pytest
 from sqlalchemy import create_engine
 
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel
-from cli_agent_orchestrator.services.memory_archive.okf import OkfArchiveBackend
-from cli_agent_orchestrator.services.memory_service import MemoryService
+from museloop.clients.database import Base, MemoryMetadataModel
+from museloop.services.memory_archive.okf import OkfArchiveBackend
+from museloop.services.memory_service import MemoryService
 
 
 def _run(coro):

@@ -31,14 +31,14 @@ async def _collect(gen) -> List[str]:
 
 def test_production_default_heartbeat_is_15s() -> None:
     # F-SL6: assert the production default via config inspection (not a sleep).
-    from cli_agent_orchestrator.services.agui import run_plane
+    from museloop.services.agui import run_plane
 
     assert run_plane.RUN_PLANE_HEARTBEAT_SECONDS == 15.0
 
 
 @pytest.mark.asyncio
 async def test_run_plane_emits_keepalive_when_idle() -> None:
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     async def idle_then_stop() -> AsyncGenerator[Any, None]:
         # Idle long enough to trip at least one heartbeat, then end.
@@ -64,7 +64,7 @@ async def test_run_plane_emits_keepalive_when_idle() -> None:
 async def test_keepalive_does_not_corrupt_pending_read() -> None:
     """A heartbeat timeout must not cancel the in-flight bus read: the delayed
     event still arrives after the keep-alive(s)."""
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     async def one_delayed_event() -> AsyncGenerator[Any, None]:
         await asyncio.sleep(0.1)

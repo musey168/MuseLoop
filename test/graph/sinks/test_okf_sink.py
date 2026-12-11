@@ -4,21 +4,21 @@ import os
 
 import pytest
 
-from cli_agent_orchestrator.graph.models import Edge, EdgeType, GraphView, Node
-from cli_agent_orchestrator.graph.providers.stub import StubGraphProvider
-from cli_agent_orchestrator.graph.sinks.okf import OkfGraphSink
+from museloop.graph.models import Edge, EdgeType, GraphView, Node
+from museloop.graph.providers.stub import StubGraphProvider
+from museloop.graph.sinks.okf import OkfGraphSink
 
 
 @pytest.fixture
 def export_root(tmp_path, monkeypatch):
-    """Point CAO_GRAPH_EXPORT_ROOT at a tmp dir; return its realpath.
+    """Point MUSELOOP_GRAPH_EXPORT_ROOT at a tmp dir; return its realpath.
 
     Every sink now confines dest under this root, so tests must configure it
-    (default lives under ~/.aws/... which we never touch in tests).
+    (default lives under ~/.museloop/... which we never touch in tests).
     """
     root = tmp_path / "export-root"
     root.mkdir()
-    monkeypatch.setenv("CAO_GRAPH_EXPORT_ROOT", str(root))
+    monkeypatch.setenv("MUSELOOP_GRAPH_EXPORT_ROOT", str(root))
     return os.path.realpath(str(root))
 
 
@@ -74,7 +74,7 @@ def test_okf_relative_traversal_escape_rejected(export_root):
     view = GraphView(nodes=[Node(id="n1", kind="stub", label="N1")], edges=[])
 
     with pytest.raises(ValueError):
-        OkfGraphSink().export(view, os.path.join("..", "..", "etc", "cao-okf-escape"))
+        OkfGraphSink().export(view, os.path.join("..", "..", "etc", "museloop-okf-escape"))
 
     # Nothing landed under the root.
     assert list(_all_files(export_root)) == []

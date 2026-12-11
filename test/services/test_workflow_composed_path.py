@@ -74,17 +74,17 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi.testclient import TestClient
 
-import cli_agent_orchestrator.clients.database as dbmod
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.clients.database import (
+import museloop.clients.database as dbmod
+from museloop.api.main import app
+from museloop.clients.database import (
     _migrate_workflow_run,
     _migrate_workflow_run_step,
 )
-from cli_agent_orchestrator.models.terminal import AgentStepResult, TerminalStatus
-from cli_agent_orchestrator.models.workflow import RunState, WorkflowSpec, WorkflowStep
-from cli_agent_orchestrator.plugins import PluginRegistry
-from cli_agent_orchestrator.services import workflow_journal
-from cli_agent_orchestrator.services import workflow_service as ws
+from museloop.models.terminal import AgentStepResult, TerminalStatus
+from museloop.models.workflow import RunState, WorkflowSpec, WorkflowStep
+from museloop.plugins import PluginRegistry
+from museloop.services import workflow_journal
+from museloop.services import workflow_service as ws
 
 # The FR-1.4 taxonomy a clean composed run must emit (business-rules U2 / U9 BR-1).
 _TAXONOMY_MIN = frozenset(
@@ -115,7 +115,7 @@ def _patched_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     is cleared so the fresh temp DB self-migrates on first event write (BR-6).
     """
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     workflow_journal._event_migrated_paths.clear()

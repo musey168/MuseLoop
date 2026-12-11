@@ -2,7 +2,7 @@
 
 import pytest
 
-from cli_agent_orchestrator.services.vault import binding
+from museloop.services.vault import binding
 
 
 @pytest.fixture(autouse=True)

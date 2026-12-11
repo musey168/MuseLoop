@@ -11,7 +11,7 @@ The same file covers the second half of #1292: the wire tool-call name is the pl
 orchestration value (``assign``), not the enum's repr (``OrchestrationType.ASSIGN``).
 
 Every conformant stream a test produces is checked by the Python pre-check and,
-when ``CAO_AGUI_CAPTURE_DIR`` is set, written there so the pinned ``@ag-ui/client``
+when ``MUSELOOP_AGUI_CAPTURE_DIR`` is set, written there so the pinned ``@ag-ui/client``
 ``verifyEvents`` (``verify-ambient.mjs``) gets the final word.
 """
 
@@ -32,7 +32,7 @@ from typing import Any, Dict, List
 
 import pytest
 
-from cli_agent_orchestrator.models.inbox import OrchestrationType
+from museloop.models.inbox import OrchestrationType
 
 S = R.SESSION
 T_SENDER = "aaaa1111"
@@ -74,11 +74,11 @@ def test_a_completion_in_the_gap_closes_the_call_on_a_since_reconnect(
         "call-1",
         kind,
     )
-    assert start["metadata"]["cao"]["orchestrationType"] == kind
-    assert start["metadata"]["cao"]["sender"] == T_SENDER
-    assert start["metadata"]["cao"]["receiver"] == T_RECEIVER
+    assert start["metadata"]["museloop"]["orchestrationType"] == kind
+    assert start["metadata"]["museloop"]["sender"] == T_SENDER
+    assert start["metadata"]["museloop"]["receiver"] == T_RECEIVER
     assert (end["type"], end["toolCallId"]) == ("TOOL_CALL_END", "call-1")
-    assert end["metadata"]["cao"]["closedBy"] == "completion"
+    assert end["metadata"]["museloop"]["closedBy"] == "completion"
     # The call closes before the receiver's invocation does, and both frames carry
     # the owner the live path would have given them.
     types = [e["type"] for e in events]
@@ -96,7 +96,7 @@ def test_a_completion_in_the_gap_closes_the_call_on_a_last_event_id_reconnect(
     events = _conformant("1292-last-event-id-gap", body)
     start, end = _calls(events)
     assert (start["toolCallId"], end["toolCallId"]) == ("call-1", "call-1")
-    assert end["metadata"]["cao"]["closedBy"] == "completion"
+    assert end["metadata"]["museloop"]["closedBy"] == "completion"
 
 
 def test_the_synthesized_frames_belong_to_the_completion_record(
@@ -137,7 +137,7 @@ def test_control_a_replay_that_holds_the_assign_starts_and_ends_the_call_once(
         return
     start, end = _calls(events)
     assert [start["type"], end["type"]] == ["TOOL_CALL_START", "TOOL_CALL_END"]
-    assert end["metadata"]["cao"]["closedBy"] == "completion"
+    assert end["metadata"]["museloop"]["closedBy"] == "completion"
 
 
 def test_a_call_to_another_terminal_is_not_closed_by_this_completion(
@@ -193,14 +193,14 @@ def test_a_failing_history_lookup_still_ends_the_call_the_replay_opened(
             return []
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.event_log_service.get_event_log", lambda: Broken()
+        "museloop.services.event_log_service.get_event_log", lambda: Broken()
     )
     _, body = _get({"since": BEFORE_ASSIGN})
     events = _conformant("1292-lookup-failure", body)
     assert seen["whole"] >= 1  # the lookup was tried, and failed
     ends = [e for e in events if e["type"] == "TOOL_CALL_END"]
     assert [e["toolCallId"] for e in ends] == ["call-1"]  # the real END survived
-    assert ends[0]["metadata"]["cao"]["closedBy"] == "completion"
+    assert ends[0]["metadata"]["museloop"]["closedBy"] == "completion"
     assert events[-1]["type"] == "RUN_FINISHED"
 
 
@@ -221,7 +221,7 @@ def test_a_live_completion_on_a_run_that_never_saw_the_call_closes_it_too(
     start, end = _calls(events)
     assert (start["type"], start["toolCallId"]) == ("TOOL_CALL_START", "call-1")
     assert (end["type"], end["toolCallId"]) == ("TOOL_CALL_END", "call-1")
-    assert end["metadata"]["cao"]["closedBy"] == "completion"
+    assert end["metadata"]["museloop"]["closedBy"] == "completion"
 
 
 @pytest.mark.parametrize("closing", ["completion", "error"])
@@ -276,7 +276,7 @@ def test_a_second_call_to_the_worker_ends_the_first_one_the_replay_skipped(
     _, body = _get({"since": AFTER_ASSIGN_BEFORE_SECOND})
     events = _conformant("1292-reassigned-worker", body)
     shape = [
-        (e["type"], e["toolCallId"], e["metadata"]["cao"].get("closedBy")) for e in _calls(events)
+        (e["type"], e["toolCallId"], e["metadata"]["museloop"].get("closedBy")) for e in _calls(events)
     ]
     assert shape == [
         ("TOOL_CALL_START", "call-1", None),
@@ -307,13 +307,13 @@ def test_an_error_or_completion_both_close_the_call_on_a_reconnect(
     assert [e["type"] for e in _calls(events)] == ["TOOL_CALL_START", "TOOL_CALL_END"]
 
 
-def test_the_cao_legacy_framing_is_the_same_bytes_for_a_member_and_a_string(
+def test_the_museloop_legacy_framing_is_the_same_bytes_for_a_member_and_a_string(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def body_for(kind: Any) -> str:
         member = dict(ASSIGN, id="leg-1", detail=dict(ASSIGN["detail"], orchestration_type=kind))
         install(monkeypatch, history=[member])
-        _, text = _get({"since": "2026-11-04T09:59:59Z", "framing": "cao-legacy"})
+        _, text = _get({"since": "2026-11-04T09:59:59Z", "framing": "museloop-legacy"})
         return text
 
     as_member = body_for(OrchestrationType.ASSIGN)
@@ -351,4 +351,4 @@ def test_the_wire_name_is_the_plain_value_for_an_enum_member_and_a_string(
     events = _conformant(f"1292-name-{member.value}", body)
     starts = [e for e in events if e["type"] == "TOOL_CALL_START"]
     assert [s["toolCallName"] for s in starts] == [member.value, member.value]
-    assert [s["metadata"]["cao"]["orchestrationType"] for s in starts] == [member.value] * 2
+    assert [s["metadata"]["museloop"]["orchestrationType"] for s in starts] == [member.value] * 2

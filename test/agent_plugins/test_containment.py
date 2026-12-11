@@ -16,7 +16,7 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.agent_plugins.containment import (
+from museloop.agent_plugins.containment import (
     canonical_root,
     is_within_root,
     resolve_within_root,

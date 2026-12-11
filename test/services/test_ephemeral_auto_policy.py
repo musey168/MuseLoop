@@ -9,9 +9,9 @@ from test.services.test_ephemeral_tier_policy import assert_no_create, mapped
 import frontmatter
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.models.ephemeral import EphemeralSpec
-from cli_agent_orchestrator.utils import ephemeral_capabilities as caps
+from museloop.clients import database
+from museloop.models.ephemeral import EphemeralSpec
+from museloop.utils import ephemeral_capabilities as caps
 
 AUTO = {**SPEC, "model_tier": "auto"}
 BOUNDS = {"min_tier": "small", "default_tier": "medium", "max_tier": "large"}
@@ -110,7 +110,7 @@ def test_A15_lease_floor_uses_the_effective_timeout(auto_store, monkeypatch):
     raw = auto_store[4]
     raw["ephemeral"]["claim_lease_seconds"] = 34
     raw["decisions"] = {"on_timeout_ms": 50}
-    monkeypatch.setenv("CAO_DECISION_ON_TIMEOUT_MS", "5000")
+    monkeypatch.setenv("MUSELOOP_DECISION_ON_TIMEOUT_MS", "5000")
     assert_no_create(auto_store, AUTO, "policy_config_error:claim_lease_seconds")
 
 

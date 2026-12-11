@@ -36,7 +36,7 @@ Two invariants guard the class:
 Known limit, stated on purpose: the census credits a call site on keyword
 *presence*. ``api/main.py``'s ``/terminals/{id}/input`` route passes
 ``orchestration_type=orchestration_type`` and so reads as tagged even when the
-request body carried none, which is how ``cao worker send`` reaches the seam
+request body carried none, which is how ``museloop worker send`` reaches the seam
 unclassified. That is operator input by design today and belongs with the
 sibling issue, not here.
 """
@@ -52,15 +52,15 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.models.inbox import OrchestrationType
-from cli_agent_orchestrator.models.terminal import (
+from museloop.models.inbox import OrchestrationType
+from museloop.models.terminal import (
     TerminalInputBlockedError,
     TerminalInputBlockedReason,
     TerminalStatus,
 )
-from cli_agent_orchestrator.services.terminal_service import send_input
+from museloop.services.terminal_service import send_input
 
-_TS = "cli_agent_orchestrator.services.terminal_service"
+_TS = "museloop.services.terminal_service"
 
 
 # --------------------------------------------------------------------------
@@ -80,13 +80,13 @@ def test_every_orchestration_type_is_refused_while_waiting_user_answer(
     """
     with (
         patch(f"{_TS}.get_terminal_metadata") as mock_meta,
-        patch("cli_agent_orchestrator.backends.registry._backend") as mock_backend,
+        patch("museloop.backends.registry._backend") as mock_backend,
         patch(f"{_TS}.provider_manager") as mock_pm,
         patch(f"{_TS}.update_last_active") as mock_update,
         patch(f"{_TS}.status_monitor") as mock_status_monitor,
     ):
         mock_meta.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         provider = mock_pm.get_provider.return_value
@@ -119,28 +119,28 @@ _SEAM_MODULE = "terminal_service"
 # already has a one-occurrence row is a new obligation, not a free pass, and a
 # row that no longer matches anything fails so the table can only shrink.
 _ALLOWED_UNTAGGED: Dict[Tuple[str, ...], cl.AllowlistRow] = {
-    ("cli_agent_orchestrator/api/main.py", "dispatch_input"): (
+    ("museloop/api/main.py", "dispatch_input"): (
         "User-triggered /answer path; the route verifies WAITING_USER_ANSWER and "
         "the exact prompt generation under a lock before dispatch. A machine "
         "orchestration tag would block the intended human approval."
     ),
-    ("cli_agent_orchestrator/services/terminal_service.py", "send_input"): (
+    ("museloop/services/terminal_service.py", "send_input"): (
         "teardown exit command: the terminal is being killed, so answering a "
         "dialog with it is moot; dispatch_input's own recursion is tagged"
     ),
-    ("cli_agent_orchestrator/services/agent_step.py", "send_input"): (
+    ("museloop/services/agent_step.py", "send_input"): (
         2,
         "run_step prompt, once without and once with a frozen-memory block "
         "(api/main.py's run_step comment names this gap) -- LIVE #896 SIBLING, "
         "flagged for its own issue, not fixed here",
     ),
-    ("cli_agent_orchestrator/services/memory_service.py", "send_input"): (
+    ("museloop/services/memory_service.py", "send_input"): (
         "curator task dispatch -- LIVE #896 SIBLING, separate issue"
     ),
-    ("cli_agent_orchestrator/services/flow_service.py", "send_input"): (
+    ("museloop/services/flow_service.py", "send_input"): (
         "flow launch prompt -- LIVE #896 SIBLING, separate issue"
     ),
-    ("cli_agent_orchestrator/services/agui/handoff_approval.py", "send_input"): (
+    ("museloop/services/agui/handoff_approval.py", "send_input"): (
         "ANSWER PATH, not a #896 sibling: TerminalServiceAnswerDelivery types the "
         "operator's approval decision into the waiting prompt (y/n text for codex, "
         "kiro_cli and the fallback, or the edited text). Like answer_user_prompt it "
@@ -165,7 +165,7 @@ class _SeamNames:
     ``from ...terminal_service import send_input as deliver`` followed by
     ``deliver(...)`` all resolve to the seam. The bare names ``send_input`` and
     ``dispatch_input`` always count, as does the fully dotted
-    ``cli_agent_orchestrator.services.terminal_service.send_input``.
+    ``museloop.services.terminal_service.send_input``.
     """
 
     def __init__(self, tree: ast.AST) -> None:
@@ -265,7 +265,7 @@ def test_input_seam_census_still_sees_the_seam() -> None:
     """
     sites = _input_call_sites()
     assert any(
-        site.relpath == "cli_agent_orchestrator/services/inbox_service.py" and tagged
+        site.relpath == "museloop/services/inbox_service.py" and tagged
         for site, tagged in sites
     ), "matcher no longer recognises inbox_service's tagged send_input calls"
     assert any(not tagged for _, tagged in sites), "matcher found no untagged call at all"
@@ -304,10 +304,10 @@ def test_census_resolves_module_and_function_aliases(tmp_path: Path) -> None:
         tmp_path,
         aliased="""
         import asyncio
-        import cli_agent_orchestrator.services.terminal_service
-        import cli_agent_orchestrator.services.terminal_service as tsmod
-        from cli_agent_orchestrator.services import terminal_service as ts
-        from cli_agent_orchestrator.services.terminal_service import send_input as deliver
+        import museloop.services.terminal_service
+        import museloop.services.terminal_service as tsmod
+        from museloop.services import terminal_service as ts
+        from museloop.services.terminal_service import send_input as deliver
 
 
         def a(t):
@@ -323,7 +323,7 @@ def test_census_resolves_module_and_function_aliases(tmp_path: Path) -> None:
 
 
         def d(t):
-            cli_agent_orchestrator.services.terminal_service.send_input(t, "x")
+            museloop.services.terminal_service.send_input(t, "x")
 
 
         async def e(t):
@@ -349,7 +349,7 @@ def test_census_flags_a_laundered_alias(tmp_path: Path) -> None:
         tmp_path,
         laundered="""
         import functools
-        from cli_agent_orchestrator.services.terminal_service import send_input as deliver
+        from museloop.services.terminal_service import send_input as deliver
 
 
         def a(t):
@@ -370,7 +370,7 @@ def test_census_row_count_is_a_ratchet(tmp_path: Path) -> None:
     root = _package(
         tmp_path,
         twice="""
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
 
         def a(t):

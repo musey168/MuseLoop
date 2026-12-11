@@ -6,11 +6,11 @@ disposition, cap eviction boundary, delta never stored, seen_set_dedup.
 
 from __future__ import annotations
 
-from cli_agent_orchestrator.services.agui.base import RecordingUiEmitter
-from cli_agent_orchestrator.services.agui.session_timeline import (
+from museloop.services.agui.base import RecordingUiEmitter
+from museloop.services.agui.session_timeline import (
     MultiAgentSessionTimeline,
 )
-from cli_agent_orchestrator.services.agui_stream import (
+from museloop.services.agui_stream import (
     AGUI_TEXT_MESSAGE_CONTENT,
     AGUI_TOOL_CALL_END,
     AGUI_TOOL_CALL_RESULT,

@@ -24,7 +24,7 @@ site is fixed.
 import ast
 import pathlib
 
-SRC = pathlib.Path(__file__).resolve().parents[1] / "src" / "cli_agent_orchestrator"
+SRC = pathlib.Path(__file__).resolve().parents[1] / "src" / "museloop"
 
 # A call that opens or hands over a live event subscription. Matched as whole
 # ``_``-delimited tokens so ``stop_watchdog`` is not mistaken for a watcher.

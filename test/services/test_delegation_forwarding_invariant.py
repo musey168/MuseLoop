@@ -18,16 +18,16 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.clients.database import create_terminal as db_create_terminal
-from cli_agent_orchestrator.constants import ROLE_TOOL_DEFAULTS
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.terminal import Terminal, TerminalStatus
-from cli_agent_orchestrator.services import agent_step, terminal_service
-from cli_agent_orchestrator.utils.delegation import DelegationCeilingError
+from museloop.clients import database
+from museloop.clients.database import create_terminal as db_create_terminal
+from museloop.constants import ROLE_TOOL_DEFAULTS
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.terminal import Terminal, TerminalStatus
+from museloop.services import agent_step, terminal_service
+from museloop.utils.delegation import DelegationCeilingError
 
 pytestmark = pytest.mark.usefixtures("isolated_memory_db")
-_TS = "cli_agent_orchestrator.services.terminal_service"
+_TS = "museloop.services.terminal_service"
 REVIEWER = ROLE_TOOL_DEFAULTS["reviewer"]
 
 
@@ -51,13 +51,13 @@ def launch_capable(monkeypatch):
     backend.session_exists.return_value = True
     backend.create_window.return_value = "developer-win"
     backend.supports_event_inbox.return_value = True
-    monkeypatch.setattr("cli_agent_orchestrator.backends.registry._backend", backend)
+    monkeypatch.setattr("museloop.backends.registry._backend", backend)
     monkeypatch.setattr(agent_step, "wait_until_status", AsyncMock(return_value=True))
     monkeypatch.setattr(agent_step, "_wait_for_completion", AsyncMock())
     monkeypatch.setattr(terminal_service, "send_input", MagicMock())
     monkeypatch.setattr(terminal_service, "get_output", lambda *a, **kw: "done")
     db_create_terminal(
-        "0000beef", "cao-s", "rev", "claude_code", "reviewer", REVIEWER, delegate_tools=REVIEWER
+        "0000beef", "museloop-s", "rev", "claude_code", "reviewer", REVIEWER, delegate_tools=REVIEWER
     )
     return backend
 
@@ -75,7 +75,7 @@ async def test_run_agent_step_forwards_every_ceiling_argument(monkeypatch):
             id="abcd1234",
             name="w",
             provider="claude_code",
-            session_name="cao-s",
+            session_name="museloop-s",
             agent_profile="developer",
             status=TerminalStatus.IDLE,
             last_active="2026-01-01T00:00:00Z",
@@ -92,7 +92,7 @@ async def test_run_agent_step_forwards_every_ceiling_argument(monkeypatch):
         "claude_code",
         "developer",
         "go",
-        session_name="cao-s",
+        session_name="museloop-s",
         caller_id="0000beef",
         delegating_terminal_id="0000cafe",
         caller_ceiling=["fs_read"],
@@ -112,7 +112,7 @@ async def test_bounded_step_is_refused_end_to_end(launch_capable):
             "claude_code",
             "developer",
             "go",
-            session_name="cao-s",
+            session_name="museloop-s",
             delegating_terminal_id="0000beef",
             teardown=False,
         )
@@ -127,7 +127,7 @@ async def test_the_same_step_without_the_bound_launches(launch_capable):
     This is what the forwarding line prevents; with it present (previous test) the
     identical fixtures refuse."""
     result = await agent_step.run_agent_step(
-        "claude_code", "developer", "go", session_name="cao-s", teardown=False
+        "claude_code", "developer", "go", session_name="museloop-s", teardown=False
     )
     assert result.status == TerminalStatus.COMPLETED
     assert _developer_rows() == 1

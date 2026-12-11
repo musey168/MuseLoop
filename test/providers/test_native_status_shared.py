@@ -24,20 +24,20 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.antigravity_cli import AntigravityCliProvider
-from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
-from cli_agent_orchestrator.providers.codex import CodexProvider
-from cli_agent_orchestrator.providers.copilot_cli import CopilotCliProvider
-from cli_agent_orchestrator.providers.cursor_cli import CursorCliProvider
-from cli_agent_orchestrator.providers.grok_cli import GrokCliProvider
-from cli_agent_orchestrator.providers.hermes import HermesProvider
-from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider
-from cli_agent_orchestrator.providers.kiro_cli import KiroCliProvider
-from cli_agent_orchestrator.providers.minimax_code import MiniMaxCodeProvider
-from cli_agent_orchestrator.providers.mock_cli import MockCliProvider
-from cli_agent_orchestrator.providers.omp import OmpProvider
-from cli_agent_orchestrator.providers.opencode_cli import OpenCodeCliProvider
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.antigravity_cli import AntigravityCliProvider
+from museloop.providers.claude_code import ClaudeCodeProvider
+from museloop.providers.codex import CodexProvider
+from museloop.providers.copilot_cli import CopilotCliProvider
+from museloop.providers.cursor_cli import CursorCliProvider
+from museloop.providers.grok_cli import GrokCliProvider
+from museloop.providers.hermes import HermesProvider
+from museloop.providers.kimi_cli import KimiCliProvider
+from museloop.providers.kiro_cli import KiroCliProvider
+from museloop.providers.minimax_code import MiniMaxCodeProvider
+from museloop.providers.mock_cli import MockCliProvider
+from museloop.providers.omp import OmpProvider
+from museloop.providers.opencode_cli import OpenCodeCliProvider
 
 
 def _make(provider_cls):
@@ -70,13 +70,13 @@ PROVIDERS = [
 class TestSharedNativeStatus:
     """Native-status mapping shared by every herdr-capable provider."""
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_processing(self, mock_backend, provider_cls, _flag):
         mock_backend.get_native_status.return_value = TerminalStatus.PROCESSING
         provider = _make(provider_cls)
         assert provider.get_status("") == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_processing_resets_flush_timers(self, mock_backend, provider_cls, _flag):
         mock_backend.get_native_status.return_value = TerminalStatus.PROCESSING
         provider = _make(provider_cls)
@@ -87,19 +87,19 @@ class TestSharedNativeStatus:
         assert provider._done_first_detected == 0.0
         assert provider._idle_first_detected == 0.0
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_waiting_user_answer(self, mock_backend, provider_cls, _flag):
         mock_backend.get_native_status.return_value = TerminalStatus.WAITING_USER_ANSWER
         provider = _make(provider_cls)
         assert provider.get_status("") == TerminalStatus.WAITING_USER_ANSWER
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_error(self, mock_backend, provider_cls, _flag):
         mock_backend.get_native_status.return_value = TerminalStatus.ERROR
         provider = _make(provider_cls)
         assert provider.get_status("") == TerminalStatus.ERROR
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_idle_not_dispatched_is_idle(self, mock_backend, provider_cls, _flag):
         """herdr 'idle' before any task dispatched -> IDLE (unblocks init)."""
         mock_backend.get_native_status.return_value = TerminalStatus.IDLE
@@ -107,13 +107,13 @@ class TestSharedNativeStatus:
         # _task_dispatched defaults to False
         assert provider.get_status("") == TerminalStatus.IDLE
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_completed_not_dispatched_is_completed(self, mock_backend, provider_cls, _flag):
         mock_backend.get_native_status.return_value = TerminalStatus.COMPLETED
         provider = _make(provider_cls)
         assert provider.get_status("") == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_idle_dispatched_flushes_then_completed(self, mock_backend, provider_cls, _flag):
         """herdr 'idle' after dispatch: PROCESSING within 10s flush, COMPLETED after."""
         mock_backend.get_native_status.return_value = TerminalStatus.IDLE
@@ -129,7 +129,7 @@ class TestSharedNativeStatus:
         provider._idle_first_detected = time.time() - 11.0
         assert provider.get_status("") == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_done_dispatched_flushes_then_completed(self, mock_backend, provider_cls, _flag):
         """herdr 'done' after dispatch: PROCESSING within 10s flush, COMPLETED after."""
         mock_backend.get_native_status.return_value = TerminalStatus.COMPLETED
@@ -146,7 +146,7 @@ class TestSharedNativeStatus:
         """Each provider's own no-output default (unaffected by this fix)."""
         return TerminalStatus.ERROR if provider_cls is HermesProvider else TerminalStatus.UNKNOWN
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_none_falls_through_to_live_buffer_default(
         self, mock_backend, provider_cls, _flag
     ):
@@ -170,7 +170,7 @@ class TestSharedNativeStatus:
         # _task_dispatched defaults to False
         assert provider.get_status("") == self._empty_output_default(provider_cls)
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_none_dispatch_state_no_longer_affects_outcome(
         self, mock_backend, provider_cls, _flag
     ):
@@ -190,7 +190,7 @@ class TestSharedNativeStatus:
         provider._last_dispatch_time = time.time() - 300.0  # would have been "stale" pre-fix
         assert provider.get_status("") == self._empty_output_default(provider_cls)
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_mark_input_received_sets_dispatch_flags(self, mock_backend, provider_cls, _flag):
         """mark_input_received() sets shared _task_dispatched AND the provider's own flag."""
         mock_backend.get_history.return_value = ""

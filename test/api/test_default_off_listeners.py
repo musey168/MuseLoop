@@ -1,4 +1,4 @@
-"""Regression: `cao-server` with no flags opens no listener beyond :9889.
+"""Regression: `museloop-server` with no flags opens no listener beyond :9889.
 
 The A2A / Agent Card transport is a separate, additive surface that must not
 exist on this branch at all — no module, no lifespan wiring, no ``/a2a`` routes. This
@@ -11,17 +11,17 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api.main import app
+from museloop.api.main import app
 
 
 @pytest.fixture(autouse=True)
 def _no_surface_env(monkeypatch):
     # Ensure a clean env: no AG-UI / MCP Apps / legacy agent-card flags set.
     for var in (
-        "CAO_AGENT_CARD_ENABLED",
-        "CAO_AGENT_CARD_DISABLED",
-        "CAO_AGUI_ENABLED",
-        "CAO_MCP_APPS_ENABLED",
+        "MUSELOOP_AGENT_CARD_ENABLED",
+        "MUSELOOP_AGENT_CARD_DISABLED",
+        "MUSELOOP_AGUI_ENABLED",
+        "MUSELOOP_MCP_APPS_ENABLED",
     ):
         monkeypatch.delenv(var, raising=False)
 
@@ -29,9 +29,9 @@ def _no_surface_env(monkeypatch):
 def test_a2a_surface_absent_from_this_build():
     """The A2A/Agent Card transport is not part of this branch."""
     with pytest.raises(ImportError):
-        import cli_agent_orchestrator.a2a  # noqa: F401
+        import museloop.a2a  # noqa: F401
     with pytest.raises(ImportError):
-        import cli_agent_orchestrator.agent_card  # noqa: F401
+        import museloop.agent_card  # noqa: F401
 
 
 def test_no_agent_card_listener_state_without_flag():
@@ -55,7 +55,7 @@ def test_agui_surface_defaults_off():
             "threadId": "t",
             "runId": "r",
             "messages": [],
-            "forwardedProps": {"cao": {"maxSeconds": 1}},
+            "forwardedProps": {"museloop": {"maxSeconds": 1}},
         }
         assert client.post("/agui/v1/stream", json=run_input).status_code == 404
         resp = client.post("/agui/v1/emit_ui", json={"component": "progress", "props": {}})

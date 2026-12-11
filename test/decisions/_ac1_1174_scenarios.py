@@ -68,7 +68,7 @@ class Decider:
         self.requests: list[Any] = []
 
     async def decide(self, request: Any, config: Any) -> Any:
-        from cli_agent_orchestrator.decisions.types import DecisionAnswer
+        from museloop.decisions.types import DecisionAnswer
 
         self.requests.append(request)
         return {
@@ -121,15 +121,15 @@ def run(directory: Path, *, with_new_columns: bool = False) -> dict[str, Any]:
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
-    from cli_agent_orchestrator.clients.database import DecisionRecordModel
-    from cli_agent_orchestrator.decisions.engine import DecisionEngine, DelegationRequest
-    from cli_agent_orchestrator.decisions.policy import PolicyBounds
-    from cli_agent_orchestrator.decisions.registry import DeciderRegistry
-    from cli_agent_orchestrator.decisions.settings import DecisionSettings, PointSettings
-    from cli_agent_orchestrator.decisions.shadow import ShadowRunner
-    from cli_agent_orchestrator.decisions.store import DecisionStore
-    from cli_agent_orchestrator.decisions.targets import TargetKind
-    from cli_agent_orchestrator.decisions.types import PointState, ProviderOptions
+    from museloop.clients.database import DecisionRecordModel
+    from museloop.decisions.engine import DecisionEngine, DelegationRequest
+    from museloop.decisions.policy import PolicyBounds
+    from museloop.decisions.registry import DeciderRegistry
+    from museloop.decisions.settings import DecisionSettings, PointSettings
+    from museloop.decisions.shadow import ShadowRunner
+    from museloop.decisions.store import DecisionStore
+    from museloop.decisions.targets import TargetKind
+    from museloop.decisions.types import PointState, ProviderOptions
 
     result: dict[str, Any] = {}
     for name, (states, fields, options) in SCENARIOS.items():
@@ -226,7 +226,7 @@ def run(directory: Path, *, with_new_columns: bool = False) -> dict[str, Any]:
 
 def new_columns(directory: Path) -> set[str]:
     """Columns this checkout's model has beyond #1174's (empty on the base)."""
-    from cli_agent_orchestrator.clients.database import DecisionRecordModel
+    from museloop.clients.database import DecisionRecordModel
 
     names = {column.name for column in DecisionRecordModel.__table__.columns}
     return names - set(COLUMNS_1174) - set(VOLATILE)

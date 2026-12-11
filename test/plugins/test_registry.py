@@ -6,8 +6,8 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.plugins import CaoPlugin, PluginRegistry, hook
-from cli_agent_orchestrator.plugins.events import PostSendMessageEvent
+from museloop.plugins import MuseloopPlugin, PluginRegistry, hook
+from museloop.plugins.events import PostSendMessageEvent
 
 
 @dataclass
@@ -41,12 +41,12 @@ class TestPluginRegistryLoad:
         registry = PluginRegistry()
 
         with patch("importlib.metadata.entry_points", return_value=[]):
-            with caplog.at_level(logging.INFO, logger="cli_agent_orchestrator.plugins.registry"):
+            with caplog.at_level(logging.INFO, logger="museloop.plugins.registry"):
                 await registry.load()
 
         assert registry._plugins == []
         assert registry._dispatch == {}
-        assert "No CAO plugins registered" in caplog.text
+        assert "No MUSELOOP plugins registered" in caplog.text
 
     @pytest.mark.asyncio
     async def test_load_single_plugin_with_one_hook_dispatches_matching_event(
@@ -56,7 +56,7 @@ class TestPluginRegistryLoad:
 
         received: list[str] = []
 
-        class SingleHookPlugin(CaoPlugin):
+        class SingleHookPlugin(MuseloopPlugin):
             @hook("post_send_message")
             async def on_message(self, event: PostSendMessageEvent) -> None:
                 received.append(event.message)
@@ -67,7 +67,7 @@ class TestPluginRegistryLoad:
             "importlib.metadata.entry_points",
             return_value=[make_entry_point("single-hook", SingleHookPlugin)],
         ):
-            with caplog.at_level(logging.INFO, logger="cli_agent_orchestrator.plugins.registry"):
+            with caplog.at_level(logging.INFO, logger="museloop.plugins.registry"):
                 await registry.load()
 
         await registry.dispatch("post_send_message", PostSendMessageEvent(message="hello"))
@@ -75,7 +75,7 @@ class TestPluginRegistryLoad:
         assert received == ["hello"]
         assert len(registry._plugins) == 1
         assert len(registry._dispatch["post_send_message"]) == 1
-        assert "Loaded CAO plugin: single-hook" in caplog.text
+        assert "Loaded MUSELOOP plugin: single-hook" in caplog.text
 
     @pytest.mark.asyncio
     async def test_load_single_plugin_with_two_hooks_for_same_event_invokes_both(self) -> None:
@@ -83,7 +83,7 @@ class TestPluginRegistryLoad:
 
         received: list[str] = []
 
-        class DoubleHookPlugin(CaoPlugin):
+        class DoubleHookPlugin(MuseloopPlugin):
             @hook("post_send_message")
             async def first(self, event: PostSendMessageEvent) -> None:
                 received.append(f"first:{event.message}")
@@ -112,12 +112,12 @@ class TestPluginRegistryLoad:
 
         received: list[str] = []
 
-        class FirstPlugin(CaoPlugin):
+        class FirstPlugin(MuseloopPlugin):
             @hook("post_send_message")
             async def on_message(self, event: PostSendMessageEvent) -> None:
                 received.append(f"first:{event.message}")
 
-        class SecondPlugin(CaoPlugin):
+        class SecondPlugin(MuseloopPlugin):
             @hook("post_send_message")
             async def on_message(self, event: PostSendMessageEvent) -> None:
                 received.append(f"second:{event.message}")
@@ -147,7 +147,7 @@ class TestPluginRegistryLoad:
 
         received: list[str] = []
 
-        class FailingSetupPlugin(CaoPlugin):
+        class FailingSetupPlugin(MuseloopPlugin):
             async def setup(self) -> None:
                 raise RuntimeError("setup failed")
 
@@ -155,7 +155,7 @@ class TestPluginRegistryLoad:
             async def on_message(self, event: PostSendMessageEvent) -> None:
                 received.append(f"failing:{event.message}")
 
-        class HealthyPlugin(CaoPlugin):
+        class HealthyPlugin(MuseloopPlugin):
             @hook("post_send_message")
             async def on_message(self, event: PostSendMessageEvent) -> None:
                 received.append(f"healthy:{event.message}")
@@ -169,7 +169,7 @@ class TestPluginRegistryLoad:
                 make_entry_point("healthy", HealthyPlugin),
             ],
         ):
-            with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.plugins.registry"):
+            with caplog.at_level(logging.WARNING, logger="museloop.plugins.registry"):
                 await registry.load()
 
         await registry.dispatch("post_send_message", PostSendMessageEvent(message="hello"))
@@ -183,7 +183,7 @@ class TestPluginRegistryLoad:
     async def test_load_skips_non_plugin_entry_point_with_warning(
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
-        """A non-CaoPlugin entry point should be skipped and logged."""
+        """A non-MuseloopPlugin entry point should be skipped and logged."""
 
         class NotAPlugin:
             pass
@@ -194,12 +194,12 @@ class TestPluginRegistryLoad:
             "importlib.metadata.entry_points",
             return_value=[make_entry_point("not-a-plugin", NotAPlugin)],
         ):
-            with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.plugins.registry"):
+            with caplog.at_level(logging.WARNING, logger="museloop.plugins.registry"):
                 await registry.load()
 
         assert registry._plugins == []
         assert registry._dispatch == {}
-        assert "not a CaoPlugin subclass, skipping" in caplog.text
+        assert "not a MuseloopPlugin subclass, skipping" in caplog.text
 
 
 class TestPluginRegistryDispatch:
@@ -213,7 +213,7 @@ class TestPluginRegistryDispatch:
 
         received: list[str] = []
 
-        class FailingHookPlugin(CaoPlugin):
+        class FailingHookPlugin(MuseloopPlugin):
             @hook("post_send_message")
             async def broken(self, event: PostSendMessageEvent) -> None:
                 received.append("broken")
@@ -231,7 +231,7 @@ class TestPluginRegistryDispatch:
         ):
             await registry.load()
 
-        with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.plugins.registry"):
+        with caplog.at_level(logging.WARNING, logger="museloop.plugins.registry"):
             await registry.dispatch("post_send_message", PostSendMessageEvent(message="hello"))
 
         assert set(received) == {"broken", "healthy"}
@@ -246,7 +246,7 @@ class TestPluginRegistryDispatch:
 
         registry = PluginRegistry()
 
-        with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.plugins.registry"):
+        with caplog.at_level(logging.WARNING, logger="museloop.plugins.registry"):
             await registry.dispatch("post_send_message", PostSendMessageEvent(message="hello"))
 
         assert registry._dispatch == {}
@@ -264,12 +264,12 @@ class TestPluginRegistryTeardown:
 
         torn_down: list[str] = []
 
-        class FailingTeardownPlugin(CaoPlugin):
+        class FailingTeardownPlugin(MuseloopPlugin):
             async def teardown(self) -> None:
                 torn_down.append("failing")
                 raise RuntimeError("teardown failed")
 
-        class HealthyTeardownPlugin(CaoPlugin):
+        class HealthyTeardownPlugin(MuseloopPlugin):
             async def teardown(self) -> None:
                 torn_down.append("healthy")
 
@@ -284,7 +284,7 @@ class TestPluginRegistryTeardown:
         ):
             await registry.load()
 
-        with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.plugins.registry"):
+        with caplog.at_level(logging.WARNING, logger="museloop.plugins.registry"):
             await registry.teardown()
 
         assert set(torn_down) == {"failing", "healthy"}

@@ -13,9 +13,9 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.kiro_cli import KiroCliProvider, kiro_v3_dialog
+from museloop.models.kiro_engine import KiroEngine
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.kiro_cli import KiroCliProvider, kiro_v3_dialog
 
 FIXTURES = Path(__file__).parent / "fixtures"
 W = TerminalStatus.WAITING_USER_ANSWER
@@ -67,7 +67,7 @@ def test_exit_to_the_shell_is_detected(fixture):
     provider = _provider()
     provider._initialized = True
     provider.shell_baseline = "zsh"
-    with patch("cli_agent_orchestrator.providers.kiro_cli.get_backend") as backend:
+    with patch("museloop.providers.kiro_cli.get_backend") as backend:
         backend.return_value.get_pane_current_command.return_value = "zsh"
         assert provider.get_status(_screen(fixture)) == TerminalStatus.IDLE
 
@@ -155,7 +155,7 @@ def test_program_status_exit_to_shell_ends_permission_block(engine):
     provider._initialized = True
     provider.shell_baseline = "zsh"
     history = "\x1b]7501;state=blocked:kind=permission:app=kiro-cli\x07\n"
-    with patch("cli_agent_orchestrator.providers.kiro_cli.get_backend") as backend:
+    with patch("museloop.providers.kiro_cli.get_backend") as backend:
         backend.return_value.get_pane_current_command.return_value = "zsh"
         assert provider.get_status(history + _screen("exit_after")) == TerminalStatus.IDLE
 
@@ -194,8 +194,8 @@ def test_program_status_permission_app_is_exact(engine, app):
 @pytest.mark.parametrize(
     "fixture,agent",
     [
-        ("kiro_cli_permission_stale_answered.txt", "cao-workspace-expert"),
-        ("kiro_cli_permission_stale_long_response.txt", "cao-query-decomposer-supervisor"),
+        ("kiro_cli_permission_stale_answered.txt", "museloop-workspace-expert"),
+        ("kiro_cli_permission_stale_long_response.txt", "museloop-query-decomposer-supervisor"),
     ],
 )
 def test_program_status_legacy_answered_permission_preserves_existing_verdict(

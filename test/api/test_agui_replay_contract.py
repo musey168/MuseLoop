@@ -12,10 +12,10 @@ from test._support.agui_stream_harness import LegacyFramingClient
 
 import pytest
 
-import cli_agent_orchestrator.api.main as main
-from cli_agent_orchestrator.api.main import app
+import museloop.api.main as main
+from museloop.api.main import app
 
-# These tests pin the deprecated legacy wire (?framing=cao-legacy); the conformant
+# These tests pin the deprecated legacy wire (?framing=museloop-legacy); the conformant
 # AG-UI 1.0 stream is covered by test_agui_stream_conformance.py.
 client = LegacyFramingClient(app, base_url="http://localhost")
 
@@ -39,7 +39,7 @@ class _FakeBus:
 
 @pytest.fixture(autouse=True)
 def _agui_on(monkeypatch):
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "true")
     monkeypatch.setattr(main, "is_auth_enabled", lambda: False)
 
 
@@ -63,7 +63,7 @@ class TestMalformedSince:
         if not bad_since:
             return
 
-        monkeypatch.setattr("cli_agent_orchestrator.services.sse_bus.get_bus", lambda: _FakeBus())
+        monkeypatch.setattr("museloop.services.sse_bus.get_bus", lambda: _FakeBus())
 
         resp = client.get("/agui/v1/stream", params={"since": bad_since})
         assert resp.status_code == 400
@@ -79,9 +79,9 @@ class TestMalformedSince:
             def after_id(self, event_id, **kwargs):
                 return []
 
-        monkeypatch.setattr("cli_agent_orchestrator.services.sse_bus.get_bus", lambda: _FakeBus())
+        monkeypatch.setattr("museloop.services.sse_bus.get_bus", lambda: _FakeBus())
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.event_log_service.get_event_log", lambda: _Log()
+            "museloop.services.event_log_service.get_event_log", lambda: _Log()
         )
 
         with client.stream(
@@ -105,9 +105,9 @@ class TestSincePrecedence:
                 calls["after_id"] += 1
                 return []
 
-        monkeypatch.setattr("cli_agent_orchestrator.services.sse_bus.get_bus", lambda: _FakeBus())
+        monkeypatch.setattr("museloop.services.sse_bus.get_bus", lambda: _FakeBus())
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.event_log_service.get_event_log", lambda: _Log()
+            "museloop.services.event_log_service.get_event_log", lambda: _Log()
         )
 
         with client.stream(
@@ -148,11 +148,11 @@ class TestSnapshotBeforeDelta:
                 return []
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.sse_bus.get_bus",
+            "museloop.services.sse_bus.get_bus",
             lambda: _FakeBus([launch_event]),
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.event_log_service.get_event_log", lambda: _Log()
+            "museloop.services.event_log_service.get_event_log", lambda: _Log()
         )
 
         with client.stream(
@@ -226,11 +226,11 @@ class TestMultiFramePerRecordIds:
                 return []
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.sse_bus.get_bus",
+            "museloop.services.sse_bus.get_bus",
             lambda: _FakeBus([open_event, done_event]),
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.event_log_service.get_event_log", lambda: _Log()
+            "museloop.services.event_log_service.get_event_log", lambda: _Log()
         )
 
         with client.stream(
@@ -274,11 +274,11 @@ class TestMultiFramePerRecordIds:
                 return []
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.sse_bus.get_bus",
+            "museloop.services.sse_bus.get_bus",
             lambda: _FakeBus([no_id_event]),
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.event_log_service.get_event_log", lambda: _Log()
+            "museloop.services.event_log_service.get_event_log", lambda: _Log()
         )
 
         with client.stream(

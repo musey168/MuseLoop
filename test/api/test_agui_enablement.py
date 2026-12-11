@@ -1,7 +1,7 @@
 """Both AG-UI enablement paths are contractual — pin them.
 
-``_agui_enabled()`` is true under the dedicated ``CAO_AGUI_ENABLED`` flag OR
-the pre-existing ``CAO_MCP_APPS_ENABLED`` flag (the surfaces share one event
+``_agui_enabled()`` is true under the dedicated ``MUSELOOP_AGUI_ENABLED`` flag OR
+the pre-existing ``MUSELOOP_MCP_APPS_ENABLED`` flag (the surfaces share one event
 source and privacy boundary; see the docstring in api/main.py and
 docs/agui.md). This interaction is contractual rather than incidental —
 these tests pin it.
@@ -12,11 +12,11 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api.main import app
+from museloop.api.main import app
 
 client = TestClient(app, base_url="http://localhost")
 
-_FLAGS = ("CAO_AGUI_ENABLED", "CAO_MCP_APPS_ENABLED")
+_FLAGS = ("MUSELOOP_AGUI_ENABLED", "MUSELOOP_MCP_APPS_ENABLED")
 
 
 @pytest.fixture(autouse=True)
@@ -46,11 +46,11 @@ def _terminating_stream(monkeypatch):
             yield  # pragma: no cover
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.event_log_service.get_event_log",
+        "museloop.services.event_log_service.get_event_log",
         lambda: _EmptyLog(),
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.sse_bus.get_bus",
+        "museloop.services.sse_bus.get_bus",
         lambda: _EmptyBus(),
     )
 
@@ -71,5 +71,5 @@ def test_no_flags_means_no_surface():
 
 @pytest.mark.parametrize("value", ["0", "false", "no", "off", ""])
 def test_agui_flag_falsey_values_do_not_enable(monkeypatch, value):
-    monkeypatch.setenv("CAO_AGUI_ENABLED", value)
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", value)
     assert client.get("/agui/v1/stream").status_code == 404

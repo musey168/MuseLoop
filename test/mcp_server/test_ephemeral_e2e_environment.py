@@ -1,28 +1,28 @@
 """The live probe's allowlist must also reach the isolated server unchanged."""
 
-from test.fixtures.cao_server import _subprocess_env
+from test.fixtures.museloop_server import _subprocess_env
 
 import pytest
 
 
 def test_explicit_environment_drops_parent_state(tmp_path, monkeypatch):
-    monkeypatch.setenv("CAO_TERMINAL_ID", "abcd1234")
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", "abcd1234")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "parent-must-not-be-inherited")
     env = {
         "PATH": "/usr/bin",
         "LANG": "en_US.UTF-8",
         "TERM": "xterm",
         "HOME": str(tmp_path),
-        "CAO_HOME_DIR": str(tmp_path / "cao"),
+        "MUSELOOP_HOME_DIR": str(tmp_path / "museloop"),
         "TMUX_TMPDIR": str(tmp_path / "tmux"),
-        "CAO_API_PORT": "54321",
+        "MUSELOOP_API_PORT": "54321",
     }
     assert _subprocess_env(tmp_path, 54321, base_env=env) == env
 
 
 def test_explicit_environment_cannot_merge_extra_overrides(tmp_path):
     with pytest.raises(ValueError, match="cannot be combined"):
-        _subprocess_env(tmp_path, 54321, base_env={}, extra={"CAO_TERMINAL_ID": "abcd1234"})
+        _subprocess_env(tmp_path, 54321, base_env={}, extra={"MUSELOOP_TERMINAL_ID": "abcd1234"})
 
 
 @pytest.mark.parametrize("inside", [False, True])
@@ -58,9 +58,9 @@ def test_creator_checks_owned_socket_before_yield(tmp_path, monkeypatch, inside)
         "LANG",
         "TERM",
         "HOME",
-        "CAO_HOME_DIR",
+        "MUSELOOP_HOME_DIR",
         "TMUX_TMPDIR",
-        "CAO_API_PORT",
+        "MUSELOOP_API_PORT",
     }
     assert env["HOME"] == str(home)
     assert env["TMUX_TMPDIR"] == str(handle / "tmux")

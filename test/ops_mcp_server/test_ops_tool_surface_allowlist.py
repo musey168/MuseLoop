@@ -1,9 +1,9 @@
 """The ops control plane is gated on the caller's tools allowlist (#1062).
 
-#972 gated ``cao-mcp-server`` and recorded THIS surface as knowingly ungated, in
-``UNGATED_SURFACES``, for its own issue. The gap it recorded: ``CAO_TERMINAL_ID``
+#972 gated ``museloop-mcp-server`` and recorded THIS surface as knowingly ungated, in
+``UNGATED_SURFACES``, for its own issue. The gap it recorded: ``MUSELOOP_TERMINAL_ID``
 is forwarded into every server in a profile's ``mcpServers`` map, so a bound
-terminal whose profile listed ``cao-ops-mcp-server`` reached all 18 ops tools --
+terminal whose profile listed ``museloop-ops-mcp-server`` reached all 18 ops tools --
 ``launch_session``, ``install_profile``, ``shutdown_session``,
 ``send_session_message`` and the seven ``decisions_*`` tools -- with its
 ``tools:`` allowlist unconsulted.
@@ -14,7 +14,7 @@ meets it, not a stand-in. Two things are faked, and neither is the gate:
 
 * the terminal row, at the HTTP boundary ``mcp_utils.get_json`` -- a real
   ``allowed_tools`` list, resolved by the real ``caller_terminal_context``;
-* each tool's effect, so an ALLOWED call neither reaches cao-server nor rewrites
+* each tool's effect, so an ALLOWED call neither reaches museloop-server nor rewrites
   the operator's decision settings. Recording those boundaries is also how an
   allowed call is proved allowed: dispatch reached the body.
 
@@ -34,15 +34,15 @@ import requests
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 
-from cli_agent_orchestrator.decisions import egress
-from cli_agent_orchestrator.decisions import operator as decision_operator
-from cli_agent_orchestrator.decisions import settings as decision_settings
-from cli_agent_orchestrator.mcp_server import utils as mcp_utils
-from cli_agent_orchestrator.ops_mcp_server import gate as ops_gate
-from cli_agent_orchestrator.ops_mcp_server import server as ops_server
+from museloop.decisions import egress
+from museloop.decisions import operator as decision_operator
+from museloop.decisions import settings as decision_settings
+from museloop.mcp_server import utils as mcp_utils
+from museloop.ops_mcp_server import gate as ops_gate
+from museloop.ops_mcp_server import server as ops_server
 
-GRANT = "@cao-ops-mcp-server"
-BOUND = {"CAO_TERMINAL_ID": "a1b2c3d4"}
+GRANT = "@museloop-ops-mcp-server"
+BOUND = {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}
 
 #: Minimal valid arguments per ops tool. Hand-written -- there is no introspecting
 #: a meaningful ``point`` -- but pinned against the live registry by
@@ -61,7 +61,7 @@ ARGS: Dict[str, Dict[str, Any]] = {
     "decisions_set_tier": {"provider": "codex", "tier": "small"},
     "decisions_status": {},
     "get_profile_details": {"name": "worker"},
-    "get_session_info": {"session_name": "cao-session"},
+    "get_session_info": {"session_name": "museloop-session"},
     "get_terminal_output": {"terminal_id": "a1b2c3d4"},
     "get_terminal_status": {"terminal_id": "a1b2c3d4"},
     "install_profile": {"source": "worker"},
@@ -70,7 +70,7 @@ ARGS: Dict[str, Dict[str, Any]] = {
     "list_sessions": {},
     "read_session_output": {"terminal_id": "a1b2c3d4"},
     "send_session_message": {"terminal_id": "a1b2c3d4", "message": "hi"},
-    "shutdown_session": {"session_name": "cao-session"},
+    "shutdown_session": {"session_name": "museloop-session"},
 }
 
 OPS_TOOLS = sorted(tool.name for tool in asyncio.run(ops_server.mcp._list_tools()))
@@ -85,7 +85,7 @@ def _terminal_row(allowed_tools: List[str]) -> Dict[str, Any]:
     """
     return {
         "id": "a1b2c3d4",
-        "session_name": "cao-session",
+        "session_name": "museloop-session",
         "provider": "codex",
         "agent_profile": "worker",
         "allowed_tools": allowed_tools,
@@ -99,7 +99,7 @@ def _as_bound(allowed_tools: List[str]):
 
 
 def _unbound_env() -> Dict[str, str]:
-    return {k: v for k, v in os.environ.items() if k != "CAO_TERMINAL_ID"}
+    return {k: v for k, v in os.environ.items() if k != "MUSELOOP_TERMINAL_ID"}
 
 
 def _not_found() -> requests.HTTPError:
@@ -127,7 +127,7 @@ def _dispatch(tool: str, arguments: Mapping[str, Any]):
 def reached(monkeypatch) -> List[str]:
     """Neutralize every ops tool's effect; return the boundaries dispatch reached.
 
-    An allowed call must not reach cao-server or rewrite the operator's decision
+    An allowed call must not reach museloop-server or rewrite the operator's decision
     settings, and "did the gate allow it?" is answered by whether dispatch got
     this far -- not by a return value, which differs per tool.
     """
@@ -172,14 +172,14 @@ class TestBoundCallerWithoutTheGrant:
 
     @pytest.mark.parametrize("tool", OPS_TOOLS)
     def test_every_ops_tool_is_refused(self, tool, reached):
-        with patch.dict(os.environ, BOUND), _as_bound(["fs_read", "@cao-mcp-server"]):
+        with patch.dict(os.environ, BOUND), _as_bound(["fs_read", "@museloop-mcp-server"]):
             error = _dispatch(tool, ARGS[tool])
         if tool in ops_gate.FAIL_SAFE_EXEMPT_TOOLS:
             assert error is None, f"{tool} is the fail-safe but the gate refused it"
             assert reached == ["decision:off"]
             return
         assert error is not None, (
-            f"{tool} is registered on cao-ops-mcp-server and reachable by a bound "
+            f"{tool} is registered on museloop-ops-mcp-server and reachable by a bound "
             f"terminal whose allowlist omits '{GRANT}'. Gate it, or add it to "
             f"ops_gate.FAIL_SAFE_EXEMPT_TOOLS with a reason."
         )
@@ -188,8 +188,8 @@ class TestBoundCallerWithoutTheGrant:
         assert reached == [], f"{tool} ran its body despite being refused"
 
     def test_the_agent_facing_grant_does_not_carry_the_control_plane(self, reached):
-        """``@cao-mcp-server`` is delegation; this surface acts on the node."""
-        with patch.dict(os.environ, BOUND), _as_bound(["@cao-mcp-server", "discovery"]):
+        """``@museloop-mcp-server`` is delegation; this surface acts on the node."""
+        with patch.dict(os.environ, BOUND), _as_bound(["@museloop-mcp-server", "discovery"]):
             error = _dispatch("launch_session", ARGS["launch_session"])
         assert error is not None and GRANT in error
         assert reached == []
@@ -216,7 +216,7 @@ class TestBoundCallerWithTheGrant:
             assert _dispatch("launch_session", ARGS["launch_session"]) is None
         assert reached
 
-    @pytest.mark.parametrize("entry", ["@cao-*", "@*"])
+    @pytest.mark.parametrize("entry", ["@museloop-*", "@*"])
     def test_a_documented_glob_grant_is_honoured(self, entry, reached):
         """The spelling rule is ``tool_mapping``'s, not a second exact-match one.
 
@@ -242,7 +242,7 @@ class TestLiftingAHaltIsOperatorOnly:
     #955 made ``decisions_off`` the operator's kill switch, and
     ``settings.set_point(point, "shadow"|"on")`` unlinks the halt marker. Without
     this rule a caller holding the grant could undo an operator's
-    ``cao decisions off`` over the same surface it was halted from.
+    ``museloop decisions off`` over the same surface it was halted from.
     """
 
     @pytest.fixture
@@ -313,7 +313,7 @@ class TestLiftingAHaltIsOperatorOnly:
 
 
 class TestOperatorContextIsUnchanged:
-    """AC3: no ``CAO_TERMINAL_ID`` is the supported operator context."""
+    """AC3: no ``MUSELOOP_TERMINAL_ID`` is the supported operator context."""
 
     @pytest.mark.parametrize("tool", OPS_TOOLS)
     def test_every_ops_tool_is_allowed_and_no_identity_is_looked_up(self, tool, reached):
@@ -326,7 +326,7 @@ class TestOperatorContextIsUnchanged:
 
 
 class TestFailsClosed:
-    """A claimed identity that cannot be resolved denies, as on the CAO surface."""
+    """A claimed identity that cannot be resolved denies, as on the MUSELOOP surface."""
 
     def test_an_unregistered_bound_caller_is_denied(self, reached):
         with patch.dict(os.environ, BOUND):
@@ -338,14 +338,14 @@ class TestFailsClosed:
     def test_a_lookup_failure_is_denied(self, reached):
         with patch.dict(os.environ, BOUND):
             with patch.object(
-                mcp_utils, "get_json", side_effect=RuntimeError("cao-server unreachable")
+                mcp_utils, "get_json", side_effect=RuntimeError("museloop-server unreachable")
             ):
                 error = _dispatch("launch_session", ARGS["launch_session"])
         assert error is not None and "cannot authorize" in error
         assert reached == []
 
     def test_a_malformed_terminal_id_is_denied(self, reached):
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "not-a-terminal"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "not-a-terminal"}):
             error = _dispatch("launch_session", ARGS["launch_session"])
         assert error is not None and "could not be resolved" in error
         assert reached == []
@@ -354,7 +354,7 @@ class TestFailsClosed:
         """The point of a fail-safe: it must not need a working lookup either."""
         with patch.dict(os.environ, BOUND):
             with patch.object(
-                mcp_utils, "get_json", side_effect=RuntimeError("cao-server unreachable")
+                mcp_utils, "get_json", side_effect=RuntimeError("museloop-server unreachable")
             ):
                 assert _dispatch("decisions_off", {}) is None
         assert reached == ["decision:off"]
@@ -369,7 +369,7 @@ class TestTheFailSafeLeavesAnAuditRecord:
     and ``operator.off()`` does not log its caller (review of #1069).
     """
 
-    GATE_LOGGER = "cli_agent_orchestrator.security.mcp_tool_gate"
+    GATE_LOGGER = "museloop.security.mcp_tool_gate"
 
     def _audit_lines(self, caplog) -> List[str]:
         return [
@@ -380,14 +380,14 @@ class TestTheFailSafeLeavesAnAuditRecord:
 
     def test_a_bound_caller_without_the_grant_is_named(self, reached, caplog):
         with caplog.at_level("WARNING", logger=self.GATE_LOGGER):
-            with patch.dict(os.environ, BOUND), _as_bound(["@cao-mcp-server"]):
+            with patch.dict(os.environ, BOUND), _as_bound(["@museloop-mcp-server"]):
                 assert _dispatch("decisions_off", {}) is None
         assert reached == ["decision:off"]
         lines = self._audit_lines(caplog)
         assert len(lines) == 1, lines
-        assert "cao-ops-mcp-server" in lines[0]
+        assert "museloop-ops-mcp-server" in lines[0]
         assert "'decisions_off'" in lines[0]
-        assert f"CAO_TERMINAL_ID {BOUND['CAO_TERMINAL_ID']!r}" in lines[0]
+        assert f"MUSELOOP_TERMINAL_ID {BOUND['MUSELOOP_TERMINAL_ID']!r}" in lines[0]
         assert caplog.records[-1].levelname == "WARNING"
 
     @pytest.mark.parametrize("claimed", ["", "not-a-terminal", "a1b2c3d4\nforged line"])
@@ -396,7 +396,7 @@ class TestTheFailSafeLeavesAnAuditRecord:
     ):
         """The id is logged, never resolved: a fail-safe must not need a lookup."""
         with caplog.at_level("WARNING", logger=self.GATE_LOGGER):
-            with patch.dict(os.environ, {"CAO_TERMINAL_ID": claimed}):
+            with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": claimed}):
                 with patch.object(
                     mcp_utils, "get_json", side_effect=AssertionError("must not look up")
                 ):
@@ -404,7 +404,7 @@ class TestTheFailSafeLeavesAnAuditRecord:
         assert reached == ["decision:off"]
         lines = self._audit_lines(caplog)
         assert len(lines) == 1, lines
-        assert f"CAO_TERMINAL_ID {claimed!r}" in lines[0]
+        assert f"MUSELOOP_TERMINAL_ID {claimed!r}" in lines[0]
         assert "\n" not in lines[0], "a claimed id must not be able to start a log line"
 
     def test_an_operator_context_is_not_logged(self, reached, caplog):
@@ -416,7 +416,7 @@ class TestTheFailSafeLeavesAnAuditRecord:
 
     def test_a_gated_tool_does_not_produce_the_exempt_line(self, reached, caplog):
         with caplog.at_level("WARNING", logger=self.GATE_LOGGER):
-            with patch.dict(os.environ, BOUND), _as_bound(["@cao-ops-mcp-server"]):
+            with patch.dict(os.environ, BOUND), _as_bound(["@museloop-ops-mcp-server"]):
                 assert _dispatch("list_sessions", {}) is None
         assert self._audit_lines(caplog) == []
 
@@ -429,7 +429,7 @@ class TestTheFailSafeLeavesAnAuditRecord:
         import ast
         import inspect
 
-        from cli_agent_orchestrator.mcp_server import server as agent_server
+        from museloop.mcp_server import server as agent_server
 
         def audit_flag(function) -> Any:
             tree = ast.parse(inspect.getsource(function).lstrip())
@@ -505,15 +505,15 @@ class TestTheHaltLiftRuleIsEnforcedInsideTheMutation:
 
 
 class TestAnEmptyIdentityIsNotAnOperatorContext:
-    """An explicitly empty ``CAO_TERMINAL_ID`` is a bound caller, and refused.
+    """An explicitly empty ``MUSELOOP_TERMINAL_ID`` is a bound caller, and refused.
 
     Found by independent review of #1062: boundness was
-    ``bool(os.environ.get("CAO_TERMINAL_ID"))``, so a PRESENT-but-empty value
+    ``bool(os.environ.get("MUSELOOP_TERMINAL_ID"))``, so a PRESENT-but-empty value
     took the unbound branch and every non-exempt ops tool dispatched as an
     operator call with no row lookup (probe: ``EMPTY_ID outcome=allowed
     lookup_calls=0``). Reachable from a profile: until the companion provider fix
-    a profile could list this server with ``env: {CAO_TERMINAL_ID: ""}``, omit
-    ``@cao-ops-mcp-server``, and hold the whole control plane.
+    a profile could list this server with ``env: {MUSELOOP_TERMINAL_ID: ""}``, omit
+    ``@museloop-ops-mcp-server``, and hold the whole control plane.
 
     The truth table for ``caller_is_bound`` itself is
     ``test/security/test_mcp_tool_gate_boundness.py``.
@@ -522,7 +522,7 @@ class TestAnEmptyIdentityIsNotAnOperatorContext:
     @pytest.mark.parametrize("value", ["", " ", "\t"])
     @pytest.mark.parametrize("tool", OPS_TOOLS)
     def test_every_ops_tool_is_refused_without_a_lookup(self, tool, value, reached):
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": value}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": value}):
             with patch.object(mcp_utils, "get_json", side_effect=AssertionError) as lookup:
                 error = _dispatch(tool, ARGS[tool])
         lookup.assert_not_called()
@@ -531,7 +531,7 @@ class TestAnEmptyIdentityIsNotAnOperatorContext:
             assert reached == ["decision:off"]
             return
         assert error is not None, (
-            f"{tool} dispatched for a caller whose CAO_TERMINAL_ID is {value!r}. An "
+            f"{tool} dispatched for a caller whose MUSELOOP_TERMINAL_ID is {value!r}. An "
             "empty or whitespace value is a caller claiming an identity that cannot "
             "be resolved, not the operator context."
         )
@@ -544,7 +544,7 @@ class TestAnEmptyIdentityIsNotAnOperatorContext:
         marker = tmp_path / "decisions.halt"
         marker.touch()
         monkeypatch.setattr(egress, "HALT_FILE", marker)
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": ""}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": ""}):
             error = _dispatch("decisions_set_point", {"point": "model.route", "state": state})
         assert error is not None and "could not be resolved" in error
         assert reached == []

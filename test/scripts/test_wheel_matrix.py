@@ -3,7 +3,7 @@
 These lock in the fix for a defect verified in a REAL artifact: a wheel tagged
 ``py3-none-any`` that carried a ``Mach-O 64-bit arm64`` executable. ``py3-none-any`` means
 "pure Python, runs anywhere", so pip installed it on Linux and Windows where the binary
-cannot execute, and the operator only found out at ``cao tui`` time.
+cannot execute, and the operator only found out at ``museloop tui`` time.
 
 Every test here either (a) exercises the tag-selection logic that produces the platform tag,
 or (b) asserts a guard actually FAILS on the bad input it exists to catch. The second kind
@@ -67,7 +67,7 @@ def _load_script(name: str) -> Any:
     invokes them — rather than forcing them into a package layout just to be testable.
     """
     path = SCRIPTS_DIR / f"{name}.py"
-    spec = importlib.util.spec_from_file_location(f"_cao_script_{name}", path)
+    spec = importlib.util.spec_from_file_location(f"_museloop_script_{name}", path)
     assert spec is not None and spec.loader is not None, f"cannot load {path}"
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
@@ -106,7 +106,7 @@ def _load_hook_logic() -> Any:
             f"{required} is no longer defined BEFORE the hatchling import — the tag decision "
             "must stay importable without the build backend so its tests always run"
         )
-    module: Dict[str, Any] = {"__name__": "_cao_hook_logic", "__file__": str(SCRIPTS_DIR)}
+    module: Dict[str, Any] = {"__name__": "_museloop_hook_logic", "__file__": str(SCRIPTS_DIR)}
     exec(compile(head, str(SCRIPTS_DIR / "hatch_build_tui_tag.py"), "exec"), module)
     return SimpleNamespace(**module)
 
@@ -125,14 +125,14 @@ def _make_wheel(path: Path, members: dict[str, bytes]) -> Path:
 
 def _wheel_with_tag(tmp_path: Path, tag: str, binary_size: int = 1024) -> Path:
     """A wheel whose WHEEL metadata declares ``tag`` and which bundles a fake TUI binary."""
-    filename = f"cli_agent_orchestrator-2.3.0-{tag}.whl"
+    filename = f"museloop-2.3.0-{tag}.whl"
     return _make_wheel(
         tmp_path / filename,
         {
-            "cli_agent_orchestrator-2.3.0.dist-info/WHEEL": (
+            "museloop-2.3.0.dist-info/WHEEL": (
                 f"Wheel-Version: 1.0\nGenerator: test\nRoot-Is-Purelib: false\nTag: {tag}\n"
             ).encode(),
-            "cli_agent_orchestrator/cao-tui": b"\x00" * binary_size,
+            "museloop/museloop-tui": b"\x00" * binary_size,
         },
     )
 
@@ -142,9 +142,9 @@ def _wheel_with_tag(tmp_path: Path, tag: str, binary_size: int = 1024) -> Path:
 # ---------------------------------------------------------------------------------------
 
 
-def _stage_binary(tmp_path: Path, name: str = "cao-tui") -> Path:
+def _stage_binary(tmp_path: Path, name: str = "museloop-tui") -> Path:
     """Create the package dir with a staged fake TUI binary, as build_tui.py would."""
-    pkg = tmp_path / "src" / "cli_agent_orchestrator"
+    pkg = tmp_path / "src" / "museloop"
     pkg.mkdir(parents=True, exist_ok=True)
     binary = pkg / name
     binary.write_bytes(b"\x7fELF fake binary")
@@ -178,7 +178,7 @@ class TestPlatformTagSelection:
 
     def test_windows_exe_is_detected_by_the_same_path(self, tmp_path, monkeypatch):
         """The artifacts glob ends in `*` to cover `.exe`; the hook must agree."""
-        _stage_binary(tmp_path, name="cao-tui.exe")
+        _stage_binary(tmp_path, name="museloop-tui.exe")
         monkeypatch.setenv(hatch_hook.FORCE_ENV, "1")
 
         build_data = _resolve(tmp_path, "cp310-cp310-win_amd64")
@@ -234,7 +234,7 @@ class TestPlatformTagSelection:
 
     def test_is_inert_when_no_binary_is_staged(self, tmp_path, monkeypatch):
         """A contributor with no Rust toolchain must still get an installable pure wheel."""
-        (tmp_path / "src" / "cli_agent_orchestrator").mkdir(parents=True)
+        (tmp_path / "src" / "museloop").mkdir(parents=True)
         monkeypatch.delenv(hatch_hook.FORCE_ENV, raising=False)
         monkeypatch.delenv(hatch_hook.CIBUILDWHEEL_ENV, raising=False)
 
@@ -253,11 +253,11 @@ class TestPlatformTagSelection:
 
     def test_refuses_a_platform_wheel_with_no_binary_in_it(self, tmp_path, monkeypatch):
         """Under cibuildwheel a missing binary means before-build did not stage."""
-        (tmp_path / "src" / "cli_agent_orchestrator").mkdir(parents=True)
+        (tmp_path / "src" / "museloop").mkdir(parents=True)
         monkeypatch.setenv(hatch_hook.CIBUILDWHEEL_ENV, "1")
         monkeypatch.delenv(hatch_hook.FORCE_ENV, raising=False)
 
-        with pytest.raises(ValueError, match=r"no cao-tui\* binary is staged"):
+        with pytest.raises(ValueError, match=r"no museloop-tui\* binary is staged"):
             _resolve(tmp_path, "cp312-cp312-macosx_26_0_arm64")
 
     def test_refuses_when_hatchling_resolves_an_any_platform(self, tmp_path, monkeypatch):
@@ -299,12 +299,12 @@ class TestPlatformTagSelection:
 
 
 # ---------------------------------------------------------------------------------------
-# Build-time auto-staging: what makes `cao tui` work from a SOURCE install (#560)
+# Build-time auto-staging: what makes `museloop tui` work from a SOURCE install (#560)
 #
 # The defect these lock in was measured on a clean clone of main: `uv build --wheel` produced
-# `py3-none-any` with no `cao-tui` member, because the binary was only ever staged by
+# `py3-none-any` with no `museloop-tui` member, because the binary was only ever staged by
 # cibuildwheel's `before-build` at RELEASE time. An operator's `uv tool install <git-url>`
-# therefore installed a `cao tui` that could not run.
+# therefore installed a `museloop tui` that could not run.
 #
 # The graceful-degradation tests matter as much as the happy path: a missing Rust toolchain
 # must never fail an install, or this fix trades one broken install for a worse one.
@@ -325,8 +325,8 @@ class TestAutobuildStagesTheBinary:
           tests own is the hook's contract with ``build_tui.py`` (is it invoked, is its exit
           code honoured, is its output adopted or discarded) — never whether the host can
           compile Rust. A case that needs the ABSENT-cargo path overrides this explicitly.
-        * All THREE controlling env vars are cleared. ``CAO_TUI_AUTOBUILD`` gates the build,
-          and ``CAO_TUI_PLATFORM_WHEEL`` / ``CIBUILDWHEEL`` change ``resolve_build_data``'s
+        * All THREE controlling env vars are cleared. ``MUSELOOP_TUI_AUTOBUILD`` gates the build,
+          and ``MUSELOOP_TUI_PLATFORM_WHEEL`` / ``CIBUILDWHEEL`` change ``resolve_build_data``'s
           decision — a runner exporting any of them (cibuildwheel exports ``CIBUILDWHEEL=1``
           for every build it drives) would rewrite these tests' meaning. A test whose verdict
           depends on the shell that launched pytest is not a guard.
@@ -361,15 +361,15 @@ class TestAutobuildStagesTheBinary:
             tmp_path,
             "import pathlib, sys\n"
             "pkg = pathlib.Path(sys.argv[0]).resolve().parents[1] / 'src' / "
-            "'cli_agent_orchestrator'\n"
+            "'museloop'\n"
             "pkg.mkdir(parents=True, exist_ok=True)\n"
-            "(pkg / 'cao-tui').write_bytes(b'\\x7fELF staged by the hook')\n",
+            "(pkg / 'museloop-tui').write_bytes(b'\\x7fELF staged by the hook')\n",
         )
 
         staged = hatch_hook.autobuild_binary(str(tmp_path))
 
         assert staged is not None, "the hook did not stage a binary the build script produced"
-        assert staged.name == "cao-tui"
+        assert staged.name == "museloop-tui"
         assert staged.read_bytes() == b"\x7fELF staged by the hook"
 
     def test_resolve_build_data_autobuilds_and_then_tags_for_the_platform(self, tmp_path):
@@ -384,9 +384,9 @@ class TestAutobuildStagesTheBinary:
             tmp_path,
             "import pathlib, sys\n"
             "pkg = pathlib.Path(sys.argv[0]).resolve().parents[1] / 'src' / "
-            "'cli_agent_orchestrator'\n"
+            "'museloop'\n"
             "pkg.mkdir(parents=True, exist_ok=True)\n"
-            "(pkg / 'cao-tui').write_bytes(b'\\x7fELF')\n",
+            "(pkg / 'museloop-tui').write_bytes(b'\\x7fELF')\n",
         )
 
         build_data = _resolve(tmp_path, "cp312-cp312-macosx_26_0_arm64")
@@ -396,14 +396,14 @@ class TestAutobuildStagesTheBinary:
             "left as py3-none-any"
         )
         assert build_data["pure_python"] is False
-        assert (tmp_path / "src" / "cli_agent_orchestrator" / "cao-tui").is_file()
+        assert (tmp_path / "src" / "museloop" / "museloop-tui").is_file()
 
     def test_install_still_succeeds_when_cargo_is_absent(self, tmp_path, monkeypatch):
         """The non-negotiable one: no Rust toolchain must NOT fail the build.
 
-        `cao` is a Python tool whose TUI is one subcommand. Raising here would break every
+        `museloop` is a Python tool whose TUI is one subcommand. Raising here would break every
         contributor and CI job that builds without Rust — a far wider outage than the missing
-        TUI. `cao tui` already prints an actionable message when the binary is absent.
+        TUI. `museloop tui` already prints an actionable message when the binary is absent.
         """
         self._fake_build_script(tmp_path, "raise SystemExit('cargo should never be reached')\n")
         monkeypatch.setattr(hatch_hook.shutil, "which", lambda _name: None)
@@ -438,16 +438,16 @@ class TestAutobuildStagesTheBinary:
             tmp_path,
             "import pathlib, sys\n"
             "pkg = pathlib.Path(sys.argv[0]).resolve().parents[1] / 'src' / "
-            "'cli_agent_orchestrator'\n"
+            "'museloop'\n"
             "pkg.mkdir(parents=True, exist_ok=True)\n"
-            "(pkg / 'cao-tui').write_bytes(b'REJECTED BY THE BUILD SCRIPT')\n"
+            "(pkg / 'museloop-tui').write_bytes(b'REJECTED BY THE BUILD SCRIPT')\n"
             "sys.exit(101)\n",
         )
 
         assert (
             hatch_hook.autobuild_binary(str(tmp_path)) is None
         ), "a build that exited non-zero must not have its leftover binary adopted"
-        assert not (tmp_path / "src" / "cli_agent_orchestrator" / "cao-tui").exists(), (
+        assert not (tmp_path / "src" / "museloop" / "museloop-tui").exists(), (
             "the rejected binary is still on disk — hatchling's artifacts glob would package "
             "it into the wheel regardless of what this hook returned"
         )
@@ -456,7 +456,7 @@ class TestAutobuildStagesTheBinary:
         """The same defect one level up, where it actually reaches the wheel.
 
         ``resolve_build_data`` RESCANS the staging directory after autobuilding, so before the
-        discard existed a build that staged ``cao-tui`` and then exited 101 produced
+        discard existed a build that staged ``museloop-tui`` and then exited 101 produced
         ``py3-none-<platform>`` with ``pure_python`` false — a platform wheel built around a
         payload the build had refused. Asserting the pure-wheel outcome (not just that the file
         is gone) is what ties the cleanup to the tag decision it exists to protect.
@@ -465,9 +465,9 @@ class TestAutobuildStagesTheBinary:
             tmp_path,
             "import pathlib, sys\n"
             "pkg = pathlib.Path(sys.argv[0]).resolve().parents[1] / 'src' / "
-            "'cli_agent_orchestrator'\n"
+            "'museloop'\n"
             "pkg.mkdir(parents=True, exist_ok=True)\n"
-            "(pkg / 'cao-tui').write_bytes(b'OVER THE SIZE CEILING')\n"
+            "(pkg / 'museloop-tui').write_bytes(b'OVER THE SIZE CEILING')\n"
             "sys.exit(101)\n",
         )
 
@@ -475,7 +475,7 @@ class TestAutobuildStagesTheBinary:
 
         assert "tag" not in build_data, "a rejected build must leave hatchling's default tag"
         assert build_data["pure_python"] is True
-        assert not (tmp_path / "src" / "cli_agent_orchestrator" / "cao-tui").exists()
+        assert not (tmp_path / "src" / "museloop" / "museloop-tui").exists()
 
     def test_a_preexisting_binary_survives_a_failed_build(self, tmp_path):
         """The discard must unwind only what THIS invocation staged.
@@ -487,13 +487,13 @@ class TestAutobuildStagesTheBinary:
         passed through untouched even though the build it triggered failed.
         """
         _stage_binary(tmp_path)
-        original = (tmp_path / "src" / "cli_agent_orchestrator" / "cao-tui").read_bytes()
+        original = (tmp_path / "src" / "museloop" / "museloop-tui").read_bytes()
         self._fake_build_script(
             tmp_path,
             "import pathlib, sys\n"
             "pkg = pathlib.Path(sys.argv[0]).resolve().parents[1] / 'src' / "
-            "'cli_agent_orchestrator'\n"
-            "(pkg / 'cao-tui.exe').write_bytes(b'REJECTED')\n"
+            "'museloop'\n"
+            "(pkg / 'museloop-tui.exe').write_bytes(b'REJECTED')\n"
             "sys.exit(101)\n",
         )
 
@@ -501,11 +501,11 @@ class TestAutobuildStagesTheBinary:
         # already staged), which is a different guard — tested separately above.
         assert hatch_hook.autobuild_binary(str(tmp_path)) is None
 
-        staged_dir = tmp_path / "src" / "cli_agent_orchestrator"
+        staged_dir = tmp_path / "src" / "museloop"
         assert (
-            staged_dir.joinpath("cao-tui").read_bytes() == original
+            staged_dir.joinpath("museloop-tui").read_bytes() == original
         ), "the cleanup deleted a binary it did not stage"
-        assert not staged_dir.joinpath("cao-tui.exe").exists(), "the rejected leftover survived"
+        assert not staged_dir.joinpath("museloop-tui.exe").exists(), "the rejected leftover survived"
 
     def test_a_hung_build_is_bounded_and_degrades(self, tmp_path, monkeypatch):
         """A wedged cargo must not hang `pip install` forever.
@@ -517,7 +517,7 @@ class TestAutobuildStagesTheBinary:
         discarding anything the killed build had already staged.
         """
         self._fake_build_script(tmp_path, "pass\n")
-        pkg = tmp_path / "src" / "cli_agent_orchestrator"
+        pkg = tmp_path / "src" / "museloop"
         pkg.mkdir(parents=True, exist_ok=True)
 
         def _hang(*args, **kwargs):
@@ -526,13 +526,13 @@ class TestAutobuildStagesTheBinary:
                 "the install indefinitely"
             )
             # A build killed mid-flight can leave a partial copy behind.
-            (pkg / "cao-tui").write_bytes(b"PARTIAL")
+            (pkg / "museloop-tui").write_bytes(b"PARTIAL")
             raise subprocess.TimeoutExpired(cmd=args[0], timeout=kwargs["timeout"])
 
         monkeypatch.setattr(hatch_hook.subprocess, "run", _hang)
 
         assert hatch_hook.autobuild_binary(str(tmp_path)) is None
-        assert not (pkg / "cao-tui").exists(), "a timed-out build's partial output was kept"
+        assert not (pkg / "museloop-tui").exists(), "a timed-out build's partial output was kept"
 
     def test_install_still_succeeds_when_the_cargo_build_fails(self, tmp_path):
         """A compile error in the crate must not make `pip install` impossible either.
@@ -561,40 +561,40 @@ class TestAutobuildStagesTheBinary:
         the bytes is what proves the skip — not merely that a tag came out right.
         """
         _stage_binary(tmp_path)
-        original = (tmp_path / "src" / "cli_agent_orchestrator" / "cao-tui").read_bytes()
+        original = (tmp_path / "src" / "museloop" / "museloop-tui").read_bytes()
         self._fake_build_script(
             tmp_path,
             "import pathlib, sys\n"
             "pkg = pathlib.Path(sys.argv[0]).resolve().parents[1] / 'src' / "
-            "'cli_agent_orchestrator'\n"
-            "(pkg / 'cao-tui').write_bytes(b'REBUILT OVER THE STAGED BINARY')\n",
+            "'museloop'\n"
+            "(pkg / 'museloop-tui').write_bytes(b'REBUILT OVER THE STAGED BINARY')\n",
         )
 
         _resolve(tmp_path, "cp312-cp312-macosx_26_0_arm64")
 
         assert (
-            tmp_path / "src" / "cli_agent_orchestrator" / "cao-tui"
+            tmp_path / "src" / "museloop" / "museloop-tui"
         ).read_bytes() == original, "the hook rebuilt over an already-staged binary"
 
     def test_autobuild_env_opt_out_prevents_the_build(self, tmp_path, monkeypatch):
-        """`CAO_TUI_AUTOBUILD=0` restores the pre-#560 explicit-staging-only behaviour."""
+        """`MUSELOOP_TUI_AUTOBUILD=0` restores the pre-#560 explicit-staging-only behaviour."""
         self._fake_build_script(
             tmp_path,
             "import pathlib, sys\n"
             "pkg = pathlib.Path(sys.argv[0]).resolve().parents[1] / 'src' / "
-            "'cli_agent_orchestrator'\n"
+            "'museloop'\n"
             "pkg.mkdir(parents=True, exist_ok=True)\n"
-            "(pkg / 'cao-tui').write_bytes(b'\\x7fELF')\n",
+            "(pkg / 'museloop-tui').write_bytes(b'\\x7fELF')\n",
         )
         monkeypatch.setenv(hatch_hook.AUTOBUILD_ENV, "0")
 
         assert hatch_hook.autobuild_binary(str(tmp_path)) is None
-        assert not (tmp_path / "src" / "cli_agent_orchestrator" / "cao-tui").exists()
+        assert not (tmp_path / "src" / "museloop" / "museloop-tui").exists()
 
     def test_an_explicit_pure_wheel_request_does_not_trigger_a_cargo_build(
         self, tmp_path, monkeypatch
     ):
-        """`CAO_TUI_PLATFORM_WHEEL=0` asks for a pure wheel, so building would be wasted work.
+        """`MUSELOOP_TUI_PLATFORM_WHEEL=0` asks for a pure wheel, so building would be wasted work.
 
         Worse than wasted: the staged binary would then hit the contradiction guard and raise,
         turning an explicit, legitimate request into a failed build.
@@ -603,9 +603,9 @@ class TestAutobuildStagesTheBinary:
             tmp_path,
             "import pathlib, sys\n"
             "pkg = pathlib.Path(sys.argv[0]).resolve().parents[1] / 'src' / "
-            "'cli_agent_orchestrator'\n"
+            "'museloop'\n"
             "pkg.mkdir(parents=True, exist_ok=True)\n"
-            "(pkg / 'cao-tui').write_bytes(b'\\x7fELF')\n",
+            "(pkg / 'museloop-tui').write_bytes(b'\\x7fELF')\n",
         )
         monkeypatch.setenv(hatch_hook.FORCE_ENV, "0")
         monkeypatch.delenv(hatch_hook.CIBUILDWHEEL_ENV, raising=False)
@@ -613,7 +613,7 @@ class TestAutobuildStagesTheBinary:
         build_data = _resolve(tmp_path, "cp312-cp312-macosx_26_0_arm64")
 
         assert build_data["pure_python"] is True
-        assert not (tmp_path / "src" / "cli_agent_orchestrator" / "cao-tui").exists()
+        assert not (tmp_path / "src" / "museloop" / "museloop-tui").exists()
 
     def test_the_sdist_target_never_autobuilds(self, tmp_path):
         """An sdist carries source. Compiling a binary for it would be pure wasted time."""
@@ -621,14 +621,14 @@ class TestAutobuildStagesTheBinary:
             tmp_path,
             "import pathlib, sys\n"
             "pkg = pathlib.Path(sys.argv[0]).resolve().parents[1] / 'src' / "
-            "'cli_agent_orchestrator'\n"
+            "'museloop'\n"
             "pkg.mkdir(parents=True, exist_ok=True)\n"
-            "(pkg / 'cao-tui').write_bytes(b'\\x7fELF')\n",
+            "(pkg / 'museloop-tui').write_bytes(b'\\x7fELF')\n",
         )
 
         _resolve(tmp_path, "cp312-cp312-macosx_26_0_arm64", target_name="sdist")
 
-        assert not (tmp_path / "src" / "cli_agent_orchestrator" / "cao-tui").exists()
+        assert not (tmp_path / "src" / "museloop" / "museloop-tui").exists()
 
 
 # ---------------------------------------------------------------------------------------
@@ -761,10 +761,10 @@ class TestBinarySizeCeiling:
 
     def test_wheel_with_no_binary_fails_rather_than_passing_quietly(self, tmp_path):
         wheel = _make_wheel(
-            tmp_path / "cli_agent_orchestrator-2.3.0-py3-none-macosx_26_0_arm64.whl",
-            {"cli_agent_orchestrator/__init__.py": b""},
+            tmp_path / "museloop-2.3.0-py3-none-macosx_26_0_arm64.whl",
+            {"museloop/__init__.py": b""},
         )
-        with pytest.raises(build_tui.BuildError, match="no cao-tui\\* binary found"):
+        with pytest.raises(build_tui.BuildError, match="no museloop-tui\\* binary found"):
             build_tui._assert_binary_size(wheel, max_bytes=10485760)
 
 
@@ -956,25 +956,25 @@ class TestConfigurationInvariants:
         """Five copies of one name. A drift makes the artifacts glob match nothing —
         and hatchling treats that as a SILENT no-op (defect D1's failure mode)."""
         cargo = (REPO_ROOT / "tui" / "Cargo.toml").read_text(encoding="utf-8")
-        assert 'name = "cao-tui"' in cargo
+        assert 'name = "museloop-tui"' in cargo
 
-        assert build_tui.BINARY_STEM == "cao-tui"
-        assert smoke_test_wheel.BINARY_STEM == "cao-tui"
+        assert build_tui.BINARY_STEM == "museloop-tui"
+        assert smoke_test_wheel.BINARY_STEM == "museloop-tui"
 
         # The hook's copy is read as TEXT rather than imported, so this invariant holds in
         # environments without hatchling — the drift it guards against is the whole point.
         hook_source = (SCRIPTS_DIR / "hatch_build_tui_tag.py").read_text(encoding="utf-8")
-        assert 'BINARY_STEM = "cao-tui"' in hook_source
+        assert 'BINARY_STEM = "museloop-tui"' in hook_source
 
-        # cli/commands/tui.py locates the binary at runtime; a drift here means `cao tui`
+        # cli/commands/tui.py locates the binary at runtime; a drift here means `museloop tui`
         # cannot find a binary the wheel does in fact contain.
         cli_source = (
-            REPO_ROOT / "src" / "cli_agent_orchestrator" / "cli" / "commands" / "tui.py"
+            REPO_ROOT / "src" / "museloop" / "cli" / "commands" / "tui.py"
         ).read_text(encoding="utf-8")
-        assert '_BINARY_STEM = "cao-tui"' in cli_source
+        assert '_BINARY_STEM = "museloop-tui"' in cli_source
 
         globs = self._pyproject()["tool"]["hatch"]["build"]["artifacts"]
-        assert "src/cli_agent_orchestrator/cao-tui*" in globs
+        assert "src/museloop/museloop-tui*" in globs
 
     def test_build_hook_is_registered_for_the_wheel_target(self):
         """Without the registration the tag stays py3-none-any and the defect returns."""
@@ -987,7 +987,7 @@ class TestConfigurationInvariants:
         assert "scripts/build_tui.py build" in cibw["before-build"]
 
     def test_cibuildwheel_test_command_executes_the_binary(self):
-        """SR-1: `cao --help` passes with NO binary in the wheel. Only an exec proves it."""
+        """SR-1: `museloop --help` passes with NO binary in the wheel. Only an exec proves it."""
         cibw = self._pyproject()["tool"]["cibuildwheel"]
         assert "smoke_test_wheel.py" in cibw["test-command"]
         assert "--max-binary-bytes" in cibw["test-command"]
@@ -1061,7 +1061,7 @@ class TestConfigurationInvariants:
     def test_no_windows_leg_is_built_or_smoke_tested(self):
         """Windows cannot import this package, so a wheel for it must not be produced.
 
-        v2.5.0 shipped a matrix that built one. `cao-tui.exe` was fine; the Python package
+        v2.5.0 shipped a matrix that built one. `museloop-tui.exe` was fine; the Python package
         died on `ModuleNotFoundError: No module named 'fcntl'` in the smoke test. Pinned in
         FOUR places because a leg restored in any one of them alone would either publish a
         broken wheel or deadlock the publish gate on an artifact nobody builds.
@@ -1114,7 +1114,7 @@ class TestConfigurationInvariants:
         """The v2.5.0 macOS x86_64 failure, in delocate:
 
             DelocationError: Library dependencies do not satisfy target MacOS version 10.9:
-              .../cao-tui has a minimum target of 10.12
+              .../museloop-tui has a minimum target of 10.12
 
         delocate compares the bundled binary's minimum-OS against the wheel's platform tag, so
         each leg's MACOSX_DEPLOYMENT_TARGET has to clear its own binary's floor. It is declared
@@ -1186,7 +1186,7 @@ class TestWindowsIsRefusedAtImport:
     No installer enforces an ``Operating System`` classifier, and metadata cannot express an
     OS constraint. Without a wheel, pip falls back to the sdist, which builds and installs
     fine — the Rust hook is inert without cargo. So the guard in
-    ``cli_agent_orchestrator/__init__.py`` is the only thing standing between a Windows
+    ``museloop/__init__.py`` is the only thing standing between a Windows
     operator and ``ModuleNotFoundError: No module named 'fcntl'`` from whichever submodule
     happened to be imported first.
 
@@ -1194,12 +1194,12 @@ class TestWindowsIsRefusedAtImport:
     already imported by the time these tests run, so a plain ``import`` cannot re-trigger it.
     """
 
-    SOURCE = REPO_ROOT / "src" / "cli_agent_orchestrator" / "__init__.py"
+    SOURCE = REPO_ROOT / "src" / "museloop" / "__init__.py"
 
     def _exec(self) -> None:
         exec(  # noqa: S102 - executing our own source under a patched platform is the test
             compile(self.SOURCE.read_text(encoding="utf-8"), str(self.SOURCE), "exec"),
-            {"__name__": "cli_agent_orchestrator"},
+            {"__name__": "museloop"},
         )
 
     def test_import_on_win32_raises_and_says_why(self, monkeypatch):

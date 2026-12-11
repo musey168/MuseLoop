@@ -24,8 +24,8 @@ import stat
 from pathlib import Path
 from typing import Any, Dict
 
-from cli_agent_orchestrator.providers import kimi_runtime_home as mod
-from cli_agent_orchestrator.providers.kimi_runtime_home import (
+from museloop.providers import kimi_runtime_home as mod
+from museloop.providers.kimi_runtime_home import (
     MAX_TRUST_ENTRIES,
     TRUST_DIR_NAME,
     KimiCodeRuntimeHomeBuilder,

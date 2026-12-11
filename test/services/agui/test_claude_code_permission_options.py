@@ -1,6 +1,6 @@
 """Claude Code permission prompts offer approve and deny only.
 
-Claude Code's permission dialog is a selector. CAO's ``edit`` answer types free
+Claude Code's permission dialog is a selector. MUSELOOP's ``edit`` answer types free
 text into the pane, and the dialog has no text field to receive it, so an edit
 cannot carry the operator's text to the agent. These tests pin that the option
 is not offered for ``claude-code:permission_request``, that an edit decision is
@@ -16,10 +16,10 @@ from typing import Any, List, Tuple
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.services.agui.approval_bridge import ApprovalBridge
-from cli_agent_orchestrator.services.agui.base import RecordingUiEmitter
-from cli_agent_orchestrator.services.agui.handoff_approval import (
+from museloop.api.main import app
+from museloop.services.agui.approval_bridge import ApprovalBridge
+from museloop.services.agui.base import RecordingUiEmitter
+from museloop.services.agui.handoff_approval import (
     AgentHandoffWithApproval,
     ApprovalDecision,
 )
@@ -59,9 +59,9 @@ def construct(emitter, delivery) -> AgentHandoffWithApproval:
 
 @pytest.fixture
 def bridge(construct, monkeypatch):
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "true")
     monkeypatch.delenv("AUTH0_DOMAIN", raising=False)
-    monkeypatch.delenv("CAO_AUTH_JWKS_URI", raising=False)
+    monkeypatch.delenv("MUSELOOP_AUTH_JWKS_URI", raising=False)
     app.state.approval_bridge = ApprovalBridge(construct=construct)
     yield app.state.approval_bridge
     del app.state.approval_bridge
@@ -113,7 +113,7 @@ def test_claude_code_permission_request_edit_via_rest_is_4xx_without_delivery(
 @pytest.mark.asyncio
 async def test_claude_code_permission_request_edit_via_run_plane_is_run_error(construct, delivery):
     pytest.importorskip("ag_ui")
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     interrupt = construct.on_provider_waiting("t-1", "claude_code", _CLAUDE_PERMISSION_PROMPT)
     body = {

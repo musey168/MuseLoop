@@ -1,4 +1,4 @@
-"""#1099: provider.route through the decision engine, asked first and within CAO's options."""
+"""#1099: provider.route through the decision engine, asked first and within MUSELOOP's options."""
 
 import asyncio
 import logging
@@ -8,8 +8,8 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.decisions.types import DecisionAnswer
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.decisions.types import DecisionAnswer
+from museloop.utils.sqlite_connection import closing_transaction
 
 TIERS = {
     provider: {t: f"{provider}-{t}" for t in ("small", "medium", "large")}
@@ -41,16 +41,16 @@ class Decider:
 def route(tmp_path, monkeypatch):
     """An engine whose only target is a claimed ephemeral launch declaring every point auto."""
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("CAO_HOME_DIR", str(tmp_path / "cao"))
-    from cli_agent_orchestrator.clients.database import DecisionRecordModel
-    from cli_agent_orchestrator.decisions.engine import DecisionEngine, DelegationRequest
-    from cli_agent_orchestrator.decisions.policy import PolicyBounds
-    from cli_agent_orchestrator.decisions.registry import DeciderRegistry
-    from cli_agent_orchestrator.decisions.settings import DecisionSettings, PointSettings
-    from cli_agent_orchestrator.decisions.shadow import ShadowRunner
-    from cli_agent_orchestrator.decisions.store import DecisionStore
-    from cli_agent_orchestrator.decisions.targets import TargetKind
-    from cli_agent_orchestrator.decisions.types import PointState, ProviderOptions
+    monkeypatch.setenv("MUSELOOP_HOME_DIR", str(tmp_path / "museloop"))
+    from museloop.clients.database import DecisionRecordModel
+    from museloop.decisions.engine import DecisionEngine, DelegationRequest
+    from museloop.decisions.policy import PolicyBounds
+    from museloop.decisions.registry import DeciderRegistry
+    from museloop.decisions.settings import DecisionSettings, PointSettings
+    from museloop.decisions.shadow import ShadowRunner
+    from museloop.decisions.store import DecisionStore
+    from museloop.decisions.targets import TargetKind
+    from museloop.decisions.types import PointState, ProviderOptions
 
     db = create_engine("sqlite:///" + str(tmp_path / "state.db"))
     DecisionRecordModel.__table__.create(db)
@@ -133,20 +133,20 @@ def only(route, point):
 
 
 def test_the_point_is_declared_with_every_provider_id_as_its_static_options():
-    from cli_agent_orchestrator.decisions.settings import STATE_ENV
-    from cli_agent_orchestrator.decisions.types import (
+    from museloop.decisions.settings import STATE_ENV
+    from museloop.decisions.types import (
         POINTS,
         DecisionFacts,
         DecisionRequest,
         Fallback,
         LaunchPlan,
     )
-    from cli_agent_orchestrator.models.provider import ProviderType
+    from museloop.models.provider import ProviderType
 
     point = POINTS["provider.route"]
     assert point.question == "Which CLI should run this task?"
     assert set(point.options) == {p.value for p in ProviderType}
-    assert STATE_ENV["provider.route"] == "CAO_DECISION_PROVIDER_ROUTE"
+    assert STATE_ENV["provider.route"] == "MUSELOOP_DECISION_PROVIDER_ROUTE"
     facts = DecisionFacts("codex", "assign", None, None, 1, False)
     request = DecisionRequest(1, "id", ("model.route",), "m", None, facts=facts)
     assert request.options is None
@@ -157,8 +157,8 @@ def test_the_point_is_declared_with_every_provider_id_as_its_static_options():
 
 
 def test_policy_has_no_bound_or_default_for_the_provider_point():
-    from cli_agent_orchestrator.decisions.policy import PolicyBounds, resolve_fallback
-    from cli_agent_orchestrator.decisions.types import Fallback
+    from museloop.decisions.policy import PolicyBounds, resolve_fallback
+    from museloop.decisions.types import Fallback
 
     bounds = PolicyBounds(
         min_tier="small",
@@ -266,8 +266,8 @@ async def test_AC4_anything_but_a_confident_in_set_answer_runs_the_fallback(
 
 
 def test_a_provider_answer_is_valid_only_within_the_request_options():
-    from cli_agent_orchestrator.decisions.engine import DecisionEngine
-    from cli_agent_orchestrator.decisions.types import DecisionFacts, DecisionRequest
+    from museloop.decisions.engine import DecisionEngine
+    from museloop.decisions.types import DecisionFacts, DecisionRequest
 
     facts = DecisionFacts("claude_code", "assign", None, None, 1, False)
     request = DecisionRequest(1, "id", ("provider.route",), "m", None, facts=facts)
@@ -310,7 +310,7 @@ async def test_AC5_one_option_asks_nothing_and_records_single_option(route, stat
 
 @pytest.mark.asyncio
 async def test_single_option_neither_warns_nor_resets_a_failure_streak(route, caplog):
-    from cli_agent_orchestrator.decisions.engine import _FailureStreak
+    from museloop.decisions.engine import _FailureStreak
 
     route.engine._streaks[(route.decider.name, "provider.route")] = _FailureStreak("timeout")
     req = replace(
@@ -318,7 +318,7 @@ async def test_single_option_neither_warns_nor_resets_a_failure_streak(route, ca
         field_states={"provider.route": "auto"},
         provider_options=route.options(("claude_code",), {"claude_code": "hard"}),
     )
-    with caplog.at_level(logging.INFO, logger="cli_agent_orchestrator.decisions.engine"):
+    with caplog.at_level(logging.INFO, logger="museloop.decisions.engine"):
         await route.engine.prepare_launch(req)
     assert (route.decider.name, "provider.route") in route.engine._streaks
     assert not [r for r in caplog.records if "decider" in r.getMessage()]
@@ -355,7 +355,7 @@ async def test_off_writes_no_provider_record(route):
 
 @pytest.mark.asyncio
 async def test_a_workflow_step_owner_records_out_of_scope(route):
-    from cli_agent_orchestrator.decisions.owner import WORKFLOW_STEP
+    from museloop.decisions.owner import WORKFLOW_STEP
 
     plan = await route.engine.prepare_launch(replace(route.req, owner=WORKFLOW_STEP))
     assert route.decider.requests == [] and plan.provider is None
@@ -373,10 +373,10 @@ async def test_a_decider_that_does_not_declare_the_point_is_unavailable(route):
 
 @pytest.mark.asyncio
 async def test_the_fixed_table_never_answers_an_ephemeral_provider_ask(route, caplog):
-    from cli_agent_orchestrator.decisions.fixed_table import FixedTableDecider
-    from cli_agent_orchestrator.decisions.registry import DeciderRegistry
-    from cli_agent_orchestrator.decisions.settings import DecisionSettings, PointSettings
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.fixed_table import FixedTableDecider
+    from museloop.decisions.registry import DeciderRegistry
+    from museloop.decisions.settings import DecisionSettings, PointSettings
+    from museloop.decisions.types import PointState
 
     route.engine.registry = DeciderRegistry({"fixed_table": FixedTableDecider})
     route.engine.settings_loader = lambda: DecisionSettings(
@@ -384,14 +384,14 @@ async def test_the_fixed_table_never_answers_an_ephemeral_provider_ask(route, ca
         model_tiers=TIERS,
         deciders={"fixed_table": {"provider.route": {"roles": {"reviewer": "codex"}}}},
     )
-    with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.decisions.engine"):
+    with caplog.at_level(logging.WARNING, logger="museloop.decisions.engine"):
         plan = await route.engine.prepare_launch(route.req)
     assert plan.provider is None
     assert only(route, "provider.route")["reason"] == "no_answer"
     assert not [r for r in caplog.records if "failing" in r.getMessage()]
 
 
-# The invariant: only decision_inputs asks provider.route, with CAO's own options.
+# The invariant: only decision_inputs asks provider.route, with MUSELOOP's own options.
 
 
 @pytest.mark.asyncio
@@ -407,9 +407,9 @@ async def test_the_fixed_table_never_answers_an_ephemeral_provider_ask(route, ca
         {"options": (("claude_code",), {"claude_code": "hard", "codex": "sandboxed"})},
     ],
 )
-async def test_provider_route_without_cao_options_is_an_input_error(route, change):
-    from cli_agent_orchestrator.decisions.policy import DecisionInputError
-    from cli_agent_orchestrator.decisions.targets import TargetKind
+async def test_provider_route_without_museloop_options_is_an_input_error(route, change):
+    from museloop.decisions.policy import DecisionInputError
+    from museloop.decisions.targets import TargetKind
 
     req = route.req
     if "options" in change:
@@ -425,7 +425,7 @@ async def test_provider_route_without_cao_options_is_an_input_error(route, chang
 
 @pytest.mark.asyncio
 async def test_a_decided_provider_outside_allowed_providers_rejects_and_binds_its_record(route):
-    from cli_agent_orchestrator.decisions.policy import ProviderNotAllowedError
+    from museloop.decisions.policy import ProviderNotAllowedError
 
     req = replace(
         route.req,
@@ -440,8 +440,8 @@ async def test_a_decided_provider_outside_allowed_providers_rejects_and_binds_it
 
 @pytest.mark.asyncio
 async def test_a_decided_provider_without_the_default_tier_rejects_and_binds_its_record(route):
-    from cli_agent_orchestrator.decisions.policy import DecisionInputError
-    from cli_agent_orchestrator.decisions.settings import DecisionSettings
+    from museloop.decisions.policy import DecisionInputError
+    from museloop.decisions.settings import DecisionSettings
 
     # Codex has no table at all, so the snapshot validates and only the decided provider's
     # default tier is unmapped.
@@ -537,8 +537,8 @@ async def test_a_cancel_during_the_model_ask_binds_the_applied_provider_record(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("shadow", [False, True])
 async def test_a_provider_decider_timeout_cleans_up_before_recording(route, monkeypatch, shadow):
-    from cli_agent_orchestrator.decisions.settings import DecisionSettings, PointSettings
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.settings import DecisionSettings, PointSettings
+    from museloop.decisions.types import PointState
 
     cleaned = asyncio.Event()
 
@@ -630,8 +630,8 @@ async def test_launches_without_provider_route_share_the_same_request_object(rou
 
 
 def test_the_options_column_round_trips_as_a_list(tmp_path):
-    from cli_agent_orchestrator.clients.database import DecisionRecordModel
-    from cli_agent_orchestrator.decisions.store import DecisionStore
+    from museloop.clients.database import DecisionRecordModel
+    from museloop.decisions.store import DecisionStore
 
     db = create_engine("sqlite:///" + str(tmp_path / "state.db"))
     DecisionRecordModel.__table__.create(db)
@@ -680,11 +680,11 @@ COLUMNS = ("options", "fallback_enforcement", "applied_enforcement")
 def test_the_migration_is_additive_nullable_idempotent_and_leaves_rows(tmp_path, monkeypatch):
     import sqlite3
 
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     path = tmp_path / "legacy.db"
     rows = _legacy_decision_table(path)
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", path)
     database._migrate_decision_records_provider_route()
     database._migrate_decision_records_provider_route()
     with closing_transaction(sqlite3.connect(path)) as db:
@@ -701,13 +701,13 @@ def test_the_migration_is_additive_nullable_idempotent_and_leaves_rows(tmp_path,
 def test_the_migration_adds_only_the_missing_columns(tmp_path, monkeypatch):
     import sqlite3
 
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     path = tmp_path / "partial.db"
     _legacy_decision_table(path)
     with closing_transaction(sqlite3.connect(path)) as db:
         db.execute("ALTER TABLE decision_records ADD COLUMN options TEXT")
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", path)
     database._migrate_decision_records_provider_route()
     with closing_transaction(sqlite3.connect(path)) as db:
         names = [row[1] for row in db.execute("PRAGMA table_info(decision_records)")]
@@ -717,11 +717,11 @@ def test_the_migration_adds_only_the_missing_columns(tmp_path, monkeypatch):
 def test_the_migration_creates_nothing_without_the_table(tmp_path, monkeypatch):
     import sqlite3
 
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     path = tmp_path / "other.db"
     sqlite3.connect(path).close()
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", path)
     database._migrate_decision_records_provider_route()
     with closing_transaction(sqlite3.connect(path)) as db:
         assert db.execute("SELECT name FROM sqlite_master").fetchall() == []
@@ -731,11 +731,11 @@ def test_init_db_adds_the_columns_to_an_existing_database(tmp_path, monkeypatch)
     import sqlite3
     from unittest.mock import patch
 
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     path = tmp_path / "legacy.db"
     _legacy_decision_table(path)
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", path)
     with patch.object(database, "Base"):
         database.init_db()
     with closing_transaction(sqlite3.connect(path)) as db:
@@ -744,7 +744,7 @@ def test_init_db_adds_the_columns_to_an_existing_database(tmp_path, monkeypatch)
 
 
 def test_a_fresh_database_has_the_columns():
-    from cli_agent_orchestrator.clients.database import DecisionRecordModel
+    from museloop.clients.database import DecisionRecordModel
 
     columns = DecisionRecordModel.__table__.columns
     assert all(columns[column].nullable for column in COLUMNS)

@@ -5,15 +5,15 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from cli_agent_orchestrator.plugins import PostSendMessageEvent
-from cli_agent_orchestrator.services.plugin_dispatch import dispatch_plugin_event
+from museloop.plugins import PostSendMessageEvent
+from museloop.services.plugin_dispatch import dispatch_plugin_event
 
 
 def test_dispatch_plugin_event_noops_when_registry_missing():
     """Missing registry should be a silent no-op."""
 
     event = PostSendMessageEvent(
-        session_id="cao-demo",
+        session_id="museloop-demo",
         sender="supervisor-1",
         receiver="worker-1",
         message="Hello",
@@ -29,7 +29,7 @@ def test_dispatch_plugin_event_logs_and_swallows_registry_errors(caplog):
     registry = MagicMock()
     registry.dispatch = AsyncMock(side_effect=RuntimeError("dispatch failed"))
     event = PostSendMessageEvent(
-        session_id="cao-demo",
+        session_id="museloop-demo",
         sender="supervisor-1",
         receiver="worker-1",
         message="Hello",
@@ -51,7 +51,7 @@ async def test_dispatch_plugin_event_schedules_dispatch_in_running_loop():
     registry = MagicMock()
     registry.dispatch = AsyncMock()
     event = PostSendMessageEvent(
-        session_id="cao-demo",
+        session_id="museloop-demo",
         sender="supervisor-1",
         receiver="worker-1",
         message="Hello",

@@ -15,9 +15,9 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.providers.kiro_capabilities import (
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.kiro_engine import KiroEngine
+from museloop.providers.kiro_capabilities import (
     KIRO_V3_UNSET_ENV,
     KiroCapabilityError,
     build_kiro_command,
@@ -241,9 +241,9 @@ def test_a_kiro_effort_that_could_be_another_flag_is_refused(bad):
 
 @pytest.mark.asyncio
 async def test_create_refuses_an_unsupported_version_before_allocation():
-    from cli_agent_orchestrator.services import terminal_service
+    from museloop.services import terminal_service
 
-    _TS = "cli_agent_orchestrator.services.terminal_service"
+    _TS = "museloop.services.terminal_service"
 
     def probe(engine, requested):
         return probe_kiro_capabilities(
@@ -284,10 +284,10 @@ async def test_a_pending_version_refuses_v3_before_allocation(version):
     Each runs through the real probe on its own captured help, so that help passes
     the probe and the refusal comes from the pending entry, not a missing flag.
     """
-    from cli_agent_orchestrator.providers.kiro_v3_schema import KiroV3UnverifiedVersionError
-    from cli_agent_orchestrator.services import terminal_service
+    from museloop.providers.kiro_v3_schema import KiroV3UnverifiedVersionError
+    from museloop.services import terminal_service
 
-    _TS = "cli_agent_orchestrator.services.terminal_service"
+    _TS = "museloop.services.terminal_service"
 
     def probe(engine, requested):
         return probe_kiro_capabilities(engine, requested, runner=_runner(version))

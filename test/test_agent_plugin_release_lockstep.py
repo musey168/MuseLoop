@@ -1,4 +1,4 @@
-"""The Agent Plugins packages follow the CAO release (#1384).
+"""The Agent Plugins packages follow the MUSELOOP release (#1384).
 
 ``agent-plugin/*/plugin.json`` carried 2.5.3 while ``pyproject.toml`` was at 2.5.4. Two
 separate things can cause that, and each has its own test here:
@@ -47,7 +47,7 @@ def _mcp_pin(package: Path) -> str:
 
 
 def _versions_by_surface() -> Dict[str, str]:
-    """Every place a committed package states the CAO version it was built at."""
+    """Every place a committed package states the MUSELOOP version it was built at."""
     found: Dict[str, str] = {}
     for config in bap.PACKAGES:
         package = bap.PACKAGES_DIR / config.name

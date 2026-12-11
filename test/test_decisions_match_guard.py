@@ -33,37 +33,37 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
-PACKAGE = "cli_agent_orchestrator"
+PACKAGE = "museloop"
 CATALOG = PACKAGE + ".decisions.catalog"
 MATCHER = PACKAGE + ".decisions.match"
 # The readers: the matcher, its validator and hash, and the CLI.
 READERS = {
-    "cli_agent_orchestrator/decisions/catalog.py",
-    "cli_agent_orchestrator/decisions/match.py",
-    "cli_agent_orchestrator/cli/commands/decisions.py",
+    "museloop/decisions/catalog.py",
+    "museloop/decisions/match.py",
+    "museloop/cli/commands/decisions.py",
 }
 # Who may import each module. settings.py builds the validated snapshot and operator.py its
 # status summary, both by calling the catalog module; the engine calls the matcher.
 IMPORTERS = {
     CATALOG: READERS
     | {
-        "cli_agent_orchestrator/decisions/settings.py",
-        "cli_agent_orchestrator/decisions/operator.py",
+        "museloop/decisions/settings.py",
+        "museloop/decisions/operator.py",
     },
-    MATCHER: READERS | {"cli_agent_orchestrator/decisions/engine.py"},
+    MATCHER: READERS | {"museloop/decisions/engine.py"},
 }
 BARE = "match"
 BARE_KEY = "names 'match'"
 # Where a bare "match" can only be the settings key: the decisions package.
-DECISIONS_PACKAGE = "cli_agent_orchestrator/decisions/"
+DECISIONS_PACKAGE = "museloop/decisions/"
 # The settings key of the decisions block, and settings_service's copy of it.
 DECISIONS_KEYS = ("decisions", "_decisions")
 # The modules whose bare "match" is something else today, so the structural rule must pass
 # them; the guard's own test checks it still sees their literals.
 UNRELATED_MATCH = (
-    "cli_agent_orchestrator/providers/kiro_v3_schema.py",
-    "cli_agent_orchestrator/services/kiro_v3_validate.py",
-    "cli_agent_orchestrator/utils/tool_mapping.py",
+    "museloop/providers/kiro_v3_schema.py",
+    "museloop/services/kiro_v3_validate.py",
+    "museloop/utils/tool_mapping.py",
 )
 DECIDER_NAMES = ("jev", "jevk5")
 
@@ -246,7 +246,7 @@ def test_AC19_a_bare_match_fails_only_where_it_can_be_the_settings_key():
     # An unrelated "match" outside the decisions package passes, with no list to keep.
     assert scan(unrelated, OUTSIDE)["reads"] == []
     # The same source fails in the decisions package, and in a module naming the block's key.
-    assert len(scan(unrelated, "cli_agent_orchestrator/decisions/x.py")["reads"]) == 3
+    assert len(scan(unrelated, "museloop/decisions/x.py")["reads"]) == 3
     for key in ("'decisions'", "'_decisions'"):
         named = unrelated + f"K = {key}\n"
         assert len(scan(named, OUTSIDE)["reads"]) == 3, key
@@ -295,7 +295,7 @@ def test_AC20_no_src_module_names_jev_or_jevk5():
     assert _scan_src()["names"] == []
 
 
-OUTSIDE = "cli_agent_orchestrator/services/elsewhere.py"
+OUTSIDE = "museloop/services/elsewhere.py"
 
 
 def test_AC19_guard_catches_aliased_and_relative_reads():
@@ -305,29 +305,29 @@ def test_AC19_guard_catches_aliased_and_relative_reads():
         "dotted": "PATH = 'decisions.match.models'\n",
         "getattr": "def f(s):\n    return getattr(s, 'match_catalog')\n",
         "attribute": "def f(s):\n    return s.match_catalog.models\n",
-        "import_as": "import cli_agent_orchestrator.decisions.catalog as c\n",
-        "from_as": "from cli_agent_orchestrator.decisions.catalog import load_catalog as lc\n",
-        "from_module_as": "from cli_agent_orchestrator.decisions import catalog as cat\n",
-        "matcher_as": "from cli_agent_orchestrator.decisions import match as m\n",
+        "import_as": "import museloop.decisions.catalog as c\n",
+        "from_as": "from museloop.decisions.catalog import load_catalog as lc\n",
+        "from_module_as": "from museloop.decisions import catalog as cat\n",
+        "matcher_as": "from museloop.decisions import match as m\n",
         "relative": "from ..decisions import catalog\n",
         "relative_name": "from ..decisions.catalog import load_catalog\n",
         "package_alias": (
-            "from cli_agent_orchestrator import decisions as d\n"
+            "from museloop import decisions as d\n"
             "def f(raw):\n    return d.catalog.load_catalog(raw)\n"
         ),
         "plain_chain": (
-            "import cli_agent_orchestrator\n"
-            "def f(raw):\n    return cli_agent_orchestrator.decisions.match.match_launch\n"
+            "import museloop\n"
+            "def f(raw):\n    return museloop.decisions.match.match_launch\n"
         ),
         "import_module": (
             "import importlib\n"
-            "m = importlib.import_module('cli_agent_orchestrator.decisions.catalog')\n"
+            "m = importlib.import_module('museloop.decisions.catalog')\n"
         ),
         "relative_import_module": (
             "import importlib\nm = importlib.import_module('..decisions.match', __package__)\n"
         ),
         "dunder_import": (
-            "m = __import__('cli_agent_orchestrator.decisions', None, None, ['catalog'])\n"
+            "m = __import__('museloop.decisions', None, None, ['catalog'])\n"
         ),
     }
     for name, source in cases.items():
@@ -343,13 +343,13 @@ def test_AC19_guard_allows_docstrings_unrelated_words_and_the_allowed_importers(
         "    return text.startswith('matched') or 'match_rule' in text\n"
     )
     assert scan(clean, OUTSIDE) == {"reads": [], "imports": [], "names": []}
-    engine = "from cli_agent_orchestrator.decisions.match import MATCH_DECIDER\n"
-    assert scan(engine, "cli_agent_orchestrator/decisions/engine.py")["imports"] == []
+    engine = "from museloop.decisions.match import MATCH_DECIDER\n"
+    assert scan(engine, "museloop/decisions/engine.py")["imports"] == []
     assert scan(engine, OUTSIDE)["imports"]
-    settings = "from cli_agent_orchestrator.decisions.catalog import load_catalog\n"
-    assert scan(settings, "cli_agent_orchestrator/decisions/settings.py")["imports"] == []
+    settings = "from museloop.decisions.catalog import load_catalog\n"
+    assert scan(settings, "museloop/decisions/settings.py")["imports"] == []
     # The engine may call the matcher, never the catalog.
-    assert scan(settings, "cli_agent_orchestrator/decisions/engine.py")["imports"]
+    assert scan(settings, "museloop/decisions/engine.py")["imports"]
 
 
 def test_AC20_guard_catches_decider_names_in_any_position():

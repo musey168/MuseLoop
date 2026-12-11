@@ -20,8 +20,8 @@ import pytest
 def test_delegation_keeps_sidecar_provider(
     handler_path, state, monkeypatch, hermetic_kiro_agent_store
 ):
-    from cli_agent_orchestrator.constants import DEFAULT_PROVIDER
-    from cli_agent_orchestrator.decisions.settings import PointSettings
+    from museloop.constants import DEFAULT_PROVIDER
+    from museloop.decisions.settings import PointSettings
 
     api, client, engine, decider, store, events, calls = handler_path
     # The sidecar launches on the default provider, kiro_cli, and is refused up
@@ -54,7 +54,7 @@ def test_delegation_keeps_sidecar_provider(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("failure", ["initialize", "not_started", "cancelled", "input_blocked"])
 async def test_deferred_start_through_creation_binds_once(terminal_path, failure, monkeypatch):
-    from cli_agent_orchestrator.services.terminal_service import TerminalInputBlockedError
+    from museloop.services.terminal_service import TerminalInputBlockedError
 
     service, engine, req, provider, backend, providers, store, events = terminal_path
     plan = await engine.prepare_launch(req)
@@ -109,8 +109,8 @@ async def test_deferred_start_through_creation_binds_once(terminal_path, failure
 @pytest.mark.asyncio
 @pytest.mark.parametrize("variant", ["explicit", "empty_plan", "no_plan"])
 async def test_probe_refusal_never_replaces_explicit_or_fallback(terminal_path, variant):
-    from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-    from cli_agent_orchestrator.providers.kiro_capabilities import KiroCapabilityError
+    from museloop.models.kiro_engine import KiroEngine
+    from museloop.providers.kiro_capabilities import KiroCapabilityError
 
     service, engine, req, provider, backend, providers, store, events = terminal_path
     plan = await engine.prepare_launch(req) if variant == "empty_plan" else None
@@ -133,8 +133,8 @@ async def test_probe_refusal_never_replaces_explicit_or_fallback(terminal_path, 
 
 @pytest.mark.asyncio
 async def test_both_probe_failures_leave_decision_unchanged(terminal_path):
-    from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-    from cli_agent_orchestrator.providers.kiro_capabilities import KiroCapabilityError
+    from museloop.models.kiro_engine import KiroEngine
+    from museloop.providers.kiro_capabilities import KiroCapabilityError
 
     service, engine, req, provider, backend, providers, store, events = terminal_path
     plan = await engine.prepare_launch(req)
@@ -219,7 +219,7 @@ def test_existing_request_fields_stay_a_prefix_and_new_fields_are_optional(model
     optional field doesn't have to be added to this test's literal list to
     keep it green.
     """
-    from cli_agent_orchestrator.api import main as api
+    from museloop.api import main as api
 
     model = getattr(api, model_name)
     fields = list(model.model_fields)

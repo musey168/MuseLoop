@@ -6,11 +6,11 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from cli_agent_orchestrator.graph.providers.memory import MemoryGraphProvider
-from cli_agent_orchestrator.services import wiki_lint
-from cli_agent_orchestrator.services.vault.binding import NativeBinding, VaultBinding
-from cli_agent_orchestrator.services.vault.config import FolderMapping
-from cli_agent_orchestrator.services.vault.reader import VaultCandidateResolution
+from museloop.graph.providers.memory import MemoryGraphProvider
+from museloop.services import wiki_lint
+from museloop.services.vault.binding import NativeBinding, VaultBinding
+from museloop.services.vault.config import FolderMapping
+from museloop.services.vault.reader import VaultCandidateResolution
 
 
 class _IndexService:
@@ -60,7 +60,7 @@ async def test_lint_enrichment_cause_unavailable_vault(tmp_path, monkeypatch) ->
     run_lint = AsyncMock(return_value=[])
     monkeypatch.setattr(wiki_lint, "run_lint", run_lint)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.graph.providers.memory.resolve_candidates",
+        "museloop.graph.providers.memory.resolve_candidates",
         lambda *_args, **_kwargs: VaultCandidateResolution((), "explicit_recall", "candidates"),
     )
     provider = MemoryGraphProvider(
@@ -112,7 +112,7 @@ async def test_vault_nodes_use_candidates_without_reading_note_content(
         binding_resolver=lambda _scope, _scope_id: binding,
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.graph.providers.memory.resolve_candidates",
+        "museloop.graph.providers.memory.resolve_candidates",
         lambda *_args, **_kwargs: VaultCandidateResolution(
             (_graph_candidate("design"),),
             "explicit_recall",
@@ -149,7 +149,7 @@ async def test_agent_scope_omission_is_visible_in_graph_metadata(tmp_path, monke
         binding_resolver=lambda _scope, _scope_id: binding,
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.graph.providers.memory.resolve_candidates",
+        "museloop.graph.providers.memory.resolve_candidates",
         lambda *_args, **_kwargs: VaultCandidateResolution(
             (),
             "memory_manager",

@@ -1,7 +1,7 @@
 """The suite runs against a throwaway HOME, never the developer's real one.
 
 See "HOME isolation" in ``test/conftest.py``. These tests are skipped when the
-session deliberately keeps the real HOME (``CAO_TEST_REAL_HOME=1``, or an e2e
+session deliberately keeps the real HOME (``MUSELOOP_TEST_REAL_HOME=1``, or an e2e
 selection), because there is then nothing to assert.
 """
 
@@ -27,12 +27,12 @@ def test_home_is_the_session_fake_home():
         assert os.path.realpath(real) != str(fake)
 
 
-def test_import_time_cao_paths_derive_from_the_fake_home():
-    from cli_agent_orchestrator import constants
-    from cli_agent_orchestrator.services import settings_service
+def test_import_time_museloop_paths_derive_from_the_fake_home():
+    from museloop import constants
+    from museloop.services import settings_service
 
     fake = Path(conftest._ISOLATED_HOME["path"])
-    assert constants.CAO_HOME_DIR == fake / ".aws" / "cli-agent-orchestrator"
+    assert constants.MUSELOOP_HOME_DIR == fake / ".museloop"
     for path in (
         constants.AGENT_PLUGINS_DIR,
         constants.KIRO_AGENTS_DIR,
@@ -57,7 +57,7 @@ def test_provider_root_variables_are_unset_or_outside_the_real_home():
 def test_is_within_rule(tmp_path):
     real = str(tmp_path / "real-home")
     os.makedirs(real)
-    assert conftest._is_within(os.path.join(real, ".aws", "cli-agent-orchestrator"), real)
+    assert conftest._is_within(os.path.join(real, ".museloop"), real)
     assert conftest._is_within(real, real)
     assert not conftest._is_within(str(tmp_path / "real-home-sibling"), real)
     assert not conftest._is_within(str(tmp_path / "elsewhere"), real)
@@ -66,21 +66,21 @@ def test_is_within_rule(tmp_path):
 @pytest.mark.parametrize(
     "where, kept",
     [
-        ("under-tmp", True),  # CAO_HOME_DIR=$(mktemp -d), or a nested pytest's own home
+        ("under-tmp", True),  # MUSELOOP_HOME_DIR=$(mktemp -d), or a nested pytest's own home
         ("inside-real-home", False),  # the developer's live config
-        ("outside-home-not-tmp", False),  # e.g. a live CAO_HOME_DIR=/Volumes/...
+        ("outside-home-not-tmp", False),  # e.g. a live MUSELOOP_HOME_DIR=/Volumes/...
         ("empty", False),
     ],
 )
 def test_keep_rule_keeps_only_throwaway_roots(tmp_path, where, kept):
     tmp_root = str(tmp_path / "tmp")
     real = str(tmp_path / "home")
-    elsewhere = str(tmp_path / "volumes" / "work" / "cao-home")
+    elsewhere = str(tmp_path / "volumes" / "work" / "museloop-home")
     for d in (tmp_root, real, elsewhere):
         os.makedirs(d)
     value = {
-        "under-tmp": os.path.join(tmp_root, "cao-home"),
-        "inside-real-home": os.path.join(real, ".aws", "cli-agent-orchestrator"),
+        "under-tmp": os.path.join(tmp_root, "museloop-home"),
+        "inside-real-home": os.path.join(real, ".museloop"),
         "outside-home-not-tmp": elsewhere,
         "empty": "  ",
     }[where]
@@ -93,11 +93,11 @@ def test_a_temp_dir_inside_the_real_home_does_not_make_a_root_throwaway(tmp_path
     real = os.path.realpath(str(tmp_path / "home"))
     tmp_root = os.path.join(real, "tmp")
     os.makedirs(tmp_root)
-    assert not conftest._keeps_root(os.path.join(tmp_root, "cao"), real, (tmp_root,))
+    assert not conftest._keeps_root(os.path.join(tmp_root, "museloop"), real, (tmp_root,))
 
 
 def test_no_test_reaches_a_real_llm_cli_by_default():
-    from cli_agent_orchestrator.services import wiki_compiler, wiki_lint
+    from museloop.services import wiki_compiler, wiki_lint
 
     assert wiki_compiler._build_llm_client() is None
     assert wiki_compiler._build_llm_client("claude_code") is None
@@ -105,7 +105,7 @@ def test_no_test_reaches_a_real_llm_cli_by_default():
 
 
 def test_antigravity_mcp_config_lives_under_the_fake_home():
-    from cli_agent_orchestrator.providers.antigravity_cli import AntigravityCliProvider
+    from museloop.providers.antigravity_cli import AntigravityCliProvider
 
     provider = AntigravityCliProvider("t1", "s", "w")
     assert provider._mcp_config_path().is_relative_to(Path(conftest._ISOLATED_HOME["path"]))
@@ -142,7 +142,7 @@ def _run_memory_guard_probe(
     env = {
         name: value
         for name, value in os.environ.items()
-        if not name.startswith(("CAO_", "_CAO_", "HERDR_", "PYTEST_XDIST_", "TMUX"))
+        if not name.startswith(("MUSELOOP_", "_MUSELOOP_", "HERDR_", "PYTEST_XDIST_", "TMUX"))
     }
     env.update(
         {
@@ -154,8 +154,8 @@ def _run_memory_guard_probe(
     if not isolate_home:
         env.update(
             {
-                "CAO_HOME_DIR": str(real_home / ".aws" / "cli-agent-orchestrator"),
-                "CAO_TEST_REAL_HOME": "1",
+                "MUSELOOP_HOME_DIR": str(real_home / ".museloop"),
+                "MUSELOOP_TEST_REAL_HOME": "1",
             }
         )
     for name in tuple(env):
@@ -231,7 +231,7 @@ def test_own_worker_home_is_a_fresh_directory_named_for_the_worker(monkeypatch):
     try:
         assert first != second
         assert first.is_dir() and second.is_dir()
-        assert first.name.startswith("cao-test-home-gw7-")
+        assert first.name.startswith("museloop-test-home-gw7-")
         assert Path(os.environ["HOME"]) == second
     finally:
         import shutil
@@ -244,5 +244,5 @@ def test_own_worker_home_is_a_fresh_directory_named_for_the_worker(monkeypatch):
     not os.environ.get("PYTEST_XDIST_WORKER"), reason="only meaningful on an xdist worker"
 )
 def test_this_xdist_worker_runs_in_its_own_fake_home():
-    assert f"cao-test-home-{os.environ['PYTEST_XDIST_WORKER']}-" in conftest._ISOLATED_HOME["path"]
+    assert f"museloop-test-home-{os.environ['PYTEST_XDIST_WORKER']}-" in conftest._ISOLATED_HOME["path"]
     assert Path.home() == Path(conftest._ISOLATED_HOME["path"])

@@ -2,7 +2,7 @@
 
 A retained deferred-init tombstone shares its session (and often its window)
 name with whatever replaced it. These tests pin the property that makes teardown
-safe: the target is chosen by the ``@cao_terminal_id`` stamped at creation, so a
+safe: the target is chosen by the ``@museloop_terminal_id`` stamped at creation, so a
 replacement that reuses the old name -- or the old pane mark -- is never touched,
 and every uncertain answer stays UNKNOWN rather than reading as "already gone".
 """
@@ -11,20 +11,20 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 
-from cli_agent_orchestrator.backends.base import TerminalCleanupOutcome
-from cli_agent_orchestrator.clients.tmux import TERMINAL_ID_OPTION, TERMINAL_MARK_OPTION
+from museloop.backends.base import TerminalCleanupOutcome
+from museloop.clients.tmux import TERMINAL_ID_OPTION, TERMINAL_MARK_OPTION
 
-SESSION = "cao-x"
+SESSION = "museloop-x"
 WINDOW = "coder-3"
 
 
 @pytest.fixture
 def tmux():
-    with patch("cli_agent_orchestrator.clients.tmux.libtmux") as mock_libtmux:
+    with patch("museloop.clients.tmux.libtmux") as mock_libtmux:
         mock_server = MagicMock()
         mock_libtmux.Server.return_value = mock_server
 
-        from cli_agent_orchestrator.clients.tmux import TmuxClient
+        from museloop.clients.tmux import TmuxClient
 
         client = TmuxClient()
         client.server = mock_server
@@ -131,7 +131,7 @@ class TestReplacementIsNeverTouched:
 
     def test_a_replacement_reusing_the_pane_mark_is_not_closed(self, tmux):
         replacement_pane = pane("%5", terminal_id="tid-new", mark=WINDOW)
-        host = window(name="cao-agents", panes=[replacement_pane])
+        host = window(name="museloop-agents", panes=[replacement_pane])
         use(tmux, session(windows=[host]))
 
         result = tmux.cleanup_terminal_exact("tid-old", SESSION, WINDOW)
@@ -176,7 +176,7 @@ class TestUnknown:
     def test_unknown_when_more_than_one_object_carries_the_id(self, tmux):
         first = pane("%1", terminal_id="tid-1", mark=WINDOW)
         second = pane("%2", terminal_id="tid-1", mark="coder-4")
-        host = window(name="cao-agents", panes=[first, second])
+        host = window(name="museloop-agents", panes=[first, second])
         use(tmux, session(windows=[host]))
 
         result = tmux.cleanup_terminal_exact("tid-1", SESSION, WINDOW)
@@ -197,7 +197,7 @@ class TestUnknown:
 
     def test_unknown_when_the_close_cannot_be_confirmed(self, tmux):
         target = pane("%5", terminal_id="tid-1", mark=WINDOW)
-        host = window(name="cao-agents", panes=[target])
+        host = window(name="museloop-agents", panes=[target])
         sess = SwitchableSession(windows=[host])
         use(tmux, sess)
 
@@ -216,7 +216,7 @@ class TestUnknown:
 class TestClose:
     def test_closes_and_confirms_the_exact_pane(self, tmux):
         target = pane("%5", terminal_id="tid-1", mark=WINDOW)
-        host = window(name="cao-agents", panes=[target])
+        host = window(name="museloop-agents", panes=[target])
         sess = session(windows=[host])
         use(tmux, sess)
         target.kill.side_effect = lambda: sess.windows[0].panes.remove(target)
@@ -239,7 +239,7 @@ class TestClose:
 
     def test_reports_still_present_when_the_post_close_scan_still_sees_it(self, tmux):
         target = pane("%5", terminal_id="tid-1", mark=WINDOW)
-        host = window(name="cao-agents", panes=[target])
+        host = window(name="museloop-agents", panes=[target])
         use(tmux, session(windows=[host]))
 
         result = tmux.cleanup_terminal_exact("tid-1", SESSION, WINDOW)
@@ -249,7 +249,7 @@ class TestClose:
 
     def test_proof_only_reports_still_present_without_closing(self, tmux):
         target = pane("%5", terminal_id="tid-1", mark=WINDOW)
-        host = window(name="cao-agents", panes=[target])
+        host = window(name="museloop-agents", panes=[target])
         use(tmux, session(windows=[host]))
 
         result = tmux.cleanup_terminal_exact("tid-1", SESSION, WINDOW, close=False)

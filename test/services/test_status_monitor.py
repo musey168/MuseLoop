@@ -15,8 +15,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.services.status_monitor import (
+from museloop.models.terminal import TerminalStatus
+from museloop.services.status_monitor import (
     STALE_PROCESSING_BUFFER_QUIET_S,
     STALE_PROCESSING_CAPTURE_INTERVAL_S,
     STALE_PROCESSING_CONFIRM_TTL_S,
@@ -33,7 +33,7 @@ def _backend(event_inbox):
 class TestGetStatusTmux:
     """Pipe-pane backend: get_status returns the pushed _last_status, unchanged."""
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.backends.registry.get_backend")
     def test_returns_pushed_status(self, mock_get_backend):
         mock_get_backend.return_value = _backend(event_inbox=False)
         sm = StatusMonitor()
@@ -41,7 +41,7 @@ class TestGetStatusTmux:
 
         assert sm.get_status("t1") == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.backends.registry.get_backend")
     def test_unknown_when_never_seen(self, mock_get_backend):
         mock_get_backend.return_value = _backend(event_inbox=False)
         sm = StatusMonitor()
@@ -77,8 +77,8 @@ class TestPollerRecheckInput:
             sm._feed_screen_locked("t1", "• Working (3s • esc to interrupt)")
         return sm
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_opted_in_provider_rechecks_the_screen(self, mock_pm, mock_get_backend):
         mock_get_backend.return_value = _backend(event_inbox=False)
         provider = self._provider(screen_recheck=True)
@@ -88,8 +88,8 @@ class TestPollerRecheckInput:
         assert sm.get_status("t1") == TerminalStatus.PROCESSING
         provider.get_status.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_polls_on_unchanged_output_reuse_the_verdict(self, mock_pm, mock_get_backend):
         """The render holds the lock that the output consumer needs."""
         mock_get_backend.return_value = _backend(event_inbox=False)
@@ -105,13 +105,13 @@ class TestPollerRecheckInput:
         sm.get_status("t1")
         assert provider.get_status_from_screen.call_count == 2
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.providers.codex.get_backend")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_codex_recheck_reads_its_screen(self, mock_pm, mock_get_backend, mock_codex_backend):
         """A real Codex provider: its raw buffer parses IDLE, its screen shows
         a reply that is still streaming."""
-        from cli_agent_orchestrator.providers.codex import CodexProvider
+        from museloop.providers.codex import CodexProvider
 
         provider = CodexProvider("t1", "s", "w")
         provider._codex_version = (0, 160, 0)
@@ -140,12 +140,12 @@ class TestPollerRecheckInput:
 
         assert sm.get_status("t1") == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_codex_empty_dispatched_turn_transitions_processing_to_completed(
         self, mock_codex_backend
     ):
         """A real Codex screen verdict is applied and published by the monitor."""
-        from cli_agent_orchestrator.providers.codex import CodexProvider
+        from museloop.providers.codex import CodexProvider
 
         fixture = (
             Path(__file__).parents[1] / "providers/fixtures/codex_empty_turn_completed.txt"
@@ -167,7 +167,7 @@ class TestPollerRecheckInput:
 
         sm = StatusMonitor()
         sm._last_status["t1"] = TerminalStatus.PROCESSING
-        with patch("cli_agent_orchestrator.services.status_monitor.bus") as bus:
+        with patch("museloop.services.status_monitor.bus") as bus:
             assert sm._apply_detection("t1", detected)
 
         assert sm._last_status["t1"] == TerminalStatus.COMPLETED
@@ -175,9 +175,9 @@ class TestPollerRecheckInput:
             "terminal.t1.status", {"status": TerminalStatus.COMPLETED.value}
         )
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_codex_background_turns_transition_in_monitor(self, mock_codex_backend):
-        from cli_agent_orchestrator.providers.codex import CodexProvider
+        from museloop.providers.codex import CodexProvider
 
         chrome = [
             "",
@@ -202,7 +202,7 @@ class TestPollerRecheckInput:
         monitor._last_status["t1"] = TerminalStatus.PROCESSING
 
         first = [*previous, "› 1+1", "• 2", "Worked for 1s • 3:43 AM"]
-        with patch("cli_agent_orchestrator.services.status_monitor.bus"):
+        with patch("museloop.services.status_monitor.bus"):
             assert monitor._apply_detection(
                 "t1", provider.get_status_from_screen([*first, *chrome])
             )
@@ -220,12 +220,12 @@ class TestPollerRecheckInput:
             assert monitor._apply_detection("t1", provider.get_status_from_screen(completed))
             assert monitor._last_status["t1"] == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_codex_old_reply_and_footer_without_bar_do_not_complete_new_dispatch(
         self, mock_codex_backend
     ):
         """A historical completion keeps PROCESSING latched until new output ends."""
-        from cli_agent_orchestrator.providers.codex import CodexProvider
+        from museloop.providers.codex import CodexProvider
 
         status_bar = "  gpt-6 max · /tmp/project                       ⚠ 1 warning · f2 to view"
         composer = "› Ask Codex to do anything"
@@ -250,7 +250,7 @@ class TestPollerRecheckInput:
         monitor._last_status["t1"] = TerminalStatus.PROCESSING
         old_frame = previous[:-1]
         old_verdict = provider.get_status_from_screen(old_frame)
-        with patch("cli_agent_orchestrator.services.status_monitor.bus") as bus:
+        with patch("museloop.services.status_monitor.bus") as bus:
             assert old_verdict == TerminalStatus.UNKNOWN
             assert monitor._apply_detection("t1", old_verdict)
             assert monitor._last_status["t1"] == TerminalStatus.PROCESSING
@@ -272,8 +272,8 @@ class TestPollerRecheckInput:
             "terminal.t1.status", {"status": TerminalStatus.COMPLETED.value}
         )
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_ready_verdict_from_output_that_changed_during_the_read_is_not_applied(
         self, mock_pm, mock_get_backend
     ):
@@ -295,8 +295,8 @@ class TestPollerRecheckInput:
         assert sm._last_status["t1"] == TerminalStatus.PROCESSING
         assert "t1" not in sm._recheck_cache
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_ready_verdict_is_not_applied_after_newer_output(self, mock_pm, mock_get_backend):
         """Output can also land between the read and the apply."""
         mock_get_backend.return_value = _backend(event_inbox=False)
@@ -317,8 +317,8 @@ class TestPollerRecheckInput:
         )
         assert sm._last_status["t1"] == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_other_providers_keep_the_raw_recheck(self, mock_pm, mock_get_backend):
         mock_get_backend.return_value = _backend(event_inbox=False)
         provider = self._provider(screen_recheck=False)
@@ -332,8 +332,8 @@ class TestPollerRecheckInput:
 class TestGetStatusEventInbox:
     """Event-inbox backend (herdr): derive status on demand from the provider."""
 
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
     def test_derives_from_provider_native_status(self, mock_get_backend, mock_pm):
         mock_get_backend.return_value = _backend(event_inbox=True)
         provider = MagicMock()
@@ -346,8 +346,8 @@ class TestGetStatusEventInbox:
         assert sm.get_status("t1") == TerminalStatus.IDLE
         provider.get_status.assert_called_once()
 
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
     def test_unknown_when_no_provider(self, mock_get_backend, mock_pm):
         mock_get_backend.return_value = _backend(event_inbox=True)
         mock_pm.get_provider.return_value = None
@@ -355,8 +355,8 @@ class TestGetStatusEventInbox:
         sm = StatusMonitor()
         assert sm.get_status("t1") == TerminalStatus.UNKNOWN
 
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
     def test_unknown_when_provider_lookup_raises(self, mock_get_backend, mock_pm):
         mock_get_backend.return_value = _backend(event_inbox=True)
         mock_pm.get_provider.side_effect = ValueError("terminal not in db")
@@ -364,8 +364,8 @@ class TestGetStatusEventInbox:
         sm = StatusMonitor()
         assert sm.get_status("t1") == TerminalStatus.UNKNOWN
 
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
     def test_unknown_when_provider_get_status_raises(self, mock_get_backend, mock_pm):
         mock_get_backend.return_value = _backend(event_inbox=True)
         provider = MagicMock()
@@ -417,8 +417,8 @@ class TestStaleProcessingCapturePane:
         provider.get_status.return_value = status
         return provider
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_stale_processing_self_heals_via_capture_pane_after_two_confirming_reads(
         self, mock_pm, mock_get_backend
     ):
@@ -454,8 +454,8 @@ class TestStaleProcessingCapturePane:
         # path.
         assert sm._last_status["t1"] == TerminalStatus.IDLE
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_capture_is_viewport_only_and_escape_free(self, mock_pm, mock_get_backend):
         """The pane read must be exactly the rendered viewport, escape-free -- the input
         shape the routed detectors are calibrated for. A tail_lines read is NOT that:
@@ -480,8 +480,8 @@ class TestStaleProcessingCapturePane:
             "s1", "w1", strip_escapes=True, visible_only=True
         )
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_differing_second_read_never_confirms(self, mock_pm, mock_get_backend):
         """Two DIFFERENT ready candidates in a row must never be honored -- only two
         IDENTICAL consecutive reads count as confirmed."""
@@ -512,8 +512,8 @@ class TestStaleProcessingCapturePane:
         assert sm.get_status("t1") == TerminalStatus.COMPLETED
         assert sm._last_status["t1"] == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_capture_pane_still_processing_stays_processing_no_crash(
         self, mock_pm, mock_get_backend
     ):
@@ -530,8 +530,8 @@ class TestStaleProcessingCapturePane:
 
         assert sm.get_status("t1") == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_capture_pane_read_failure_stays_processing_no_crash(self, mock_pm, mock_get_backend):
         provider = self._probe_provider()
         mock_pm.get_provider.return_value = provider
@@ -547,8 +547,8 @@ class TestStaleProcessingCapturePane:
         assert sm.get_status("t1") == TerminalStatus.PROCESSING
         provider.get_status.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_no_provider_stays_processing_and_skips_capture_pane_entirely(
         self, mock_pm, mock_get_backend
     ):
@@ -564,8 +564,8 @@ class TestStaleProcessingCapturePane:
         assert sm.get_status("t1") == TerminalStatus.PROCESSING
         backend.get_history.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_get_provider_raising_stays_processing_no_crash(self, mock_pm, mock_get_backend):
         # get_provider() raises (not returns None) for a terminal it no longer recognizes
         # -- matches get_status()'s own event-inbox branch, which already defends against
@@ -582,8 +582,8 @@ class TestStaleProcessingCapturePane:
         assert sm.get_status("t1") == TerminalStatus.PROCESSING
         backend.get_history.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_capture_pane_fallback_is_rate_limited(self, mock_pm, mock_get_backend):
         # get_status() is a hot path (every poll, across the whole fleet) -- the
         # capture-pane fallback is a real tmux subprocess call and must not fire on every
@@ -605,8 +605,8 @@ class TestStaleProcessingCapturePane:
 
         backend.get_history.assert_called_once()
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_capture_pane_fallback_retried_after_rate_limit_window(self, mock_pm, mock_get_backend):
         provider = self._probe_provider(TerminalStatus.PROCESSING)
         mock_pm.get_provider.return_value = provider
@@ -626,8 +626,8 @@ class TestStaleProcessingCapturePane:
 
         assert backend.get_history.call_count == 2
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_buffer_recheck_resolving_skips_capture_pane_entirely(self, mock_pm, mock_get_backend):
         # When the existing cheap buffer re-check already resolves the status, the (more
         # expensive) capture-pane fallback must not run at all -- no regression in the
@@ -644,8 +644,8 @@ class TestStaleProcessingCapturePane:
         assert sm.get_status("t1") == TerminalStatus.COMPLETED
         backend.get_history.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_recently_changed_buffer_skips_capture_pane_entirely(self, mock_pm, mock_get_backend):
         """A terminal mid-burst -- new chunks still actively arriving -- is not the stuck
         case this fallback exists for. Without the buffer-quiet gate, every ordinary busy
@@ -665,8 +665,8 @@ class TestStaleProcessingCapturePane:
         assert sm.get_status("t1") == TerminalStatus.PROCESSING
         backend.get_history.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_no_buffer_changed_at_recorded_skips_capture_pane_entirely(
         self, mock_pm, mock_get_backend
     ):
@@ -686,9 +686,9 @@ class TestStaleProcessingCapturePane:
         assert sm.get_status("t1") == TerminalStatus.PROCESSING
         backend.get_history.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_quiet_gate_tracks_real_chunk_arrivals(self, mock_pm, mock_get_backend, mock_settings):
         """The quiet gate must be driven by _process_chunk's own timestamp bump -- its
         real write site -- not by state the tests hand-set. Chunks streaming in keep the
@@ -721,9 +721,9 @@ class TestStaleProcessingCapturePane:
         assert sm.get_status("t1") == TerminalStatus.PROCESSING
         assert backend.get_history.call_count == 1
 
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_real_chunk_between_reads_invalidates_the_candidate(
         self, mock_pm, mock_get_backend, mock_settings
     ):
@@ -765,8 +765,8 @@ class TestStaleProcessingCapturePane:
         assert sm.get_status("t1") == TerminalStatus.PROCESSING
         assert sm._last_status["t1"] == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_new_turn_during_the_confirming_read_discards_the_verdict(
         self, mock_pm, mock_get_backend
     ):
@@ -811,8 +811,8 @@ class TestStaleProcessingCapturePane:
         # The arm set by notify_input_sent must survive untouched for the new turn.
         assert sm._allow_processing_revert["t1"] is True
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_new_turn_during_the_seeding_read_rejects_the_candidate(
         self, mock_pm, mock_get_backend
     ):
@@ -856,9 +856,9 @@ class TestStaleProcessingCapturePane:
         assert sm._last_status["t1"] == TerminalStatus.PROCESSING
         assert sm._allow_processing_revert["t1"] is True
 
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_real_chunk_during_the_seeding_read_rejects_the_candidate(
         self, mock_pm, mock_get_backend, mock_settings
     ):
@@ -900,8 +900,8 @@ class TestStaleProcessingCapturePane:
         assert sm.get_status("t1") == TerminalStatus.PROCESSING
         assert sm._last_status["t1"] == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_screen_provider_routes_through_get_status_from_screen(self, mock_pm, mock_get_backend):
         """A supports_screen_detection provider owns a detector calibrated for rendered
         viewport lines -- the fallback must feed the capture to THAT, never to the
@@ -928,8 +928,8 @@ class TestStaleProcessingCapturePane:
         provider.get_status_from_screen.assert_called_with(["line one", "line two", "line three"])
         provider.get_status.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_unroutable_provider_fails_closed_busy_kiro_frame_never_latches_completed(
         self, mock_pm, mock_get_backend
     ):
@@ -943,7 +943,7 @@ class TestStaleProcessingCapturePane:
         _allow_processing_revert, and block the agent's genuine PROCESSING for the rest
         of the turn. The fallback must therefore not consult a capture for this provider
         at all."""
-        from cli_agent_orchestrator.providers.kiro_cli import KiroCliProvider
+        from museloop.providers.kiro_cli import KiroCliProvider
 
         # A plausible rendered pane of a BUSY kiro: finished previous turn (credits) with
         # the live working indicator, and the composer placeholder drawn at the bottom as
@@ -994,8 +994,8 @@ class TestStaleProcessingCapturePane:
         # pipeline is still free to land.
         assert sm._allow_processing_revert.get("t1") is None
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_stale_pending_candidate_expires_instead_of_confirming(self, mock_pm, mock_get_backend):
         """A pending candidate must be confirmed within STALE_PROCESSING_CONFIRM_TTL_S or
         dropped. Without the expiry, a candidate recorded long ago -- e.g. during a
@@ -1033,8 +1033,8 @@ class TestStaleProcessingCapturePane:
         sm._last_stale_capture_check["t1"] = None
         assert sm.get_status("t1") == TerminalStatus.IDLE
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_notify_input_sent_invalidates_pending_candidate(self, mock_pm, mock_get_backend):
         """A new turn invalidates whatever the pane showed before it: after
         notify_input_sent, one lone ready read must NOT be honored off the pre-turn
@@ -1060,8 +1060,8 @@ class TestStaleProcessingCapturePane:
         assert sm.get_status("t1") == TerminalStatus.PROCESSING
         assert sm._last_status["t1"] == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_toctou_stale_capture_discarded_if_status_changed_meanwhile(
         self, mock_pm, mock_get_backend
     ):
@@ -1105,8 +1105,8 @@ class TestStaleProcessingCapturePane:
 class TestScreenDetection:
     """Rendered-screen detection should fail soft and keep monitoring alive."""
 
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_kimi_private_dsr_invalid_model_frame_latches_error(self, mock_pm, mock_settings):
         """Regression for the live Kimi Code 2.1.1 invalid-model incident.
 
@@ -1118,7 +1118,7 @@ class TestScreenDetection:
         StatusMonitor ingestion path and pin the required terminal verdict.
         """
 
-        from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider, KimiDialect
+        from museloop.providers.kimi_cli import KimiCliProvider, KimiDialect
 
         provider = KimiCliProvider("t1", "s", "w")
         provider._dialect = KimiDialect.CODE
@@ -1146,7 +1146,7 @@ class TestScreenDetection:
         Kimi Code 2.1.x emits ``CSI ? 6 n`` during ordinary TUI redraws. The
         stock ``pyte.Screen.report_device_status(mode)`` rejects that keyword,
         which used to abort the output chunk before StatusMonitor could
-        schedule rendered-screen detection. CAO only needs a passive
+        schedule rendered-screen detection. MUSELOOP only needs a passive
         compositor, so the private query is ignored and the rest of the frame
         must still render.
         """
@@ -1296,7 +1296,7 @@ class TestScreenDetection:
         assert rendered is not None
         assert rendered[1].rstrip() == "  XY"
 
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_render_error_falls_back_to_raw_buffer_detection(self, mock_pm):
         class BrokenScreen:
             @property
@@ -1333,14 +1333,14 @@ class _SequencedMonitor:
         provider.get_status.return_value = status
         # These tests exercise the RAW detection path's latch logic. Pin
         # supports_screen_detection False so they are independent of the
-        # CAO_PYTE_STATUS default (a bare MagicMock would be truthy and route
+        # MUSELOOP_PYTE_STATUS default (a bare MagicMock would be truthy and route
         # through the pyte screen path).
         provider.supports_screen_detection = False
         bus = MagicMock()
         bus.publish.side_effect = lambda topic, data: self.published.append(data["status"])
         with (
-            patch("cli_agent_orchestrator.services.status_monitor.provider_manager") as mock_pm,
-            patch("cli_agent_orchestrator.services.status_monitor.bus", bus),
+            patch("museloop.services.status_monitor.provider_manager") as mock_pm,
+            patch("museloop.services.status_monitor.bus", bus),
         ):
             mock_pm.get_provider.return_value = provider
             self.sm._process_chunk("t1", "x")
@@ -1589,8 +1589,8 @@ class TestQuiescenceTimerCancel:
 class TestRawDebounceArmedDetection:
     """Regression: raw debounce must detect PROCESSING on later chunks while armed."""
 
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
     def test_armed_ready_detects_processing_on_second_chunk(self, mock_get_backend, mock_pm):
         """When terminal is IDLE (armed), chunk 1 is UNKNOWN, chunk 2 has PROCESSING
         marker — PROCESSING must be detected immediately, not deferred to quiescence."""
@@ -1621,8 +1621,8 @@ class TestRawDetectionGeneration:
         "detected", [TerminalStatus.PROCESSING, TerminalStatus.WAITING_USER_ANSWER]
     )
     @pytest.mark.parametrize("has_loop", [False, True])
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_pre_input_verdict_does_not_stamp_new_generation(
         self, mock_pm, mock_settings, has_loop, detected
     ):
@@ -1662,9 +1662,9 @@ class TestProcessChunkBufferTruncation:
     """_process_chunk truncates the rolling buffer to the live
     state_buffer_max server setting, not a fixed constant."""
 
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
     def test_truncates_to_configured_state_buffer_max(
         self, mock_get_backend, mock_pm, mock_get_settings
     ):
@@ -1681,9 +1681,9 @@ class TestProcessChunkBufferTruncation:
 
         assert sm.get_buffer("t1") == "6789ABCDEF"
 
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
     def test_marker_evicted_at_small_cap_survives_at_larger_cap(
         self, mock_get_backend, mock_pm, mock_get_settings
     ):
@@ -1755,7 +1755,7 @@ class TestMidBurstProcessingProbe:
         # third call probed again. Widen the module's own constant so "within
         # the window" holds by construction, not by scheduling.
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.status_monitor.PYTE_MIDBURST_PROBE_S", 3600.0
+            "museloop.services.status_monitor.PYTE_MIDBURST_PROBE_S", 3600.0
         )
         sm = self._bursting_monitor()
         # False == "this half-drawn frame does not show work", e.g. a frame
@@ -1815,7 +1815,7 @@ class TestMidBurstProcessingProbe:
         """
         from pathlib import Path
 
-        from cli_agent_orchestrator.providers.minimax_code import MiniMaxCodeProvider
+        from museloop.providers.minimax_code import MiniMaxCodeProvider
 
         fixture = (
             Path(__file__).resolve().parents[1]
@@ -1849,7 +1849,7 @@ class TestMidBurstProcessingProbe:
 
     def test_codex_spinner_frame_probes_processing_without_mutating(self):
         """The regression this fix exists for, through the real provider."""
-        from cli_agent_orchestrator.providers.codex import CodexProvider
+        from museloop.providers.codex import CodexProvider
 
         provider = CodexProvider(
             terminal_id="t1", session_name="s", window_name="w", agent_profile=None
@@ -1889,7 +1889,7 @@ class TestMidBurstProcessingProbe:
         then latches, and the genuine spinner that follows is refused by the
         sticky-ready rule — the terminal reads COMPLETED for the whole new turn.
         """
-        from cli_agent_orchestrator.providers.codex import CodexProvider
+        from museloop.providers.codex import CodexProvider
 
         provider = CodexProvider(
             terminal_id="t1", session_name="s", window_name="w", agent_profile=None
@@ -2094,12 +2094,12 @@ class TestLatchSkipsThroughProcessChunk:
     @staticmethod
     def _chunk(sm, provider, text):
         with (
-            patch("cli_agent_orchestrator.services.status_monitor.provider_manager") as mock_pm,
+            patch("museloop.services.status_monitor.provider_manager") as mock_pm,
             patch(
-                "cli_agent_orchestrator.services.status_monitor.get_server_settings",
+                "museloop.services.status_monitor.get_server_settings",
                 return_value={"state_buffer_max": 50000},
             ),
-            patch("cli_agent_orchestrator.services.status_monitor.bus", MagicMock()),
+            patch("museloop.services.status_monitor.bus", MagicMock()),
         ):
             mock_pm.get_provider.return_value = provider
             sm._process_chunk("t1", text)
@@ -2194,8 +2194,8 @@ class TestOutputGenerationIsOutputOnly:
         # The capture generation, by contrast, MUST have moved -- that is its job.
         assert sm._capture_generation["t1"] == 2
 
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_each_real_chunk_advances_it_by_one(self, mock_pm, mock_settings):
         mock_settings.return_value = {"state_buffer_max": 32768}
         provider = MagicMock()
@@ -2214,8 +2214,8 @@ class TestOutputGenerationIsOutputOnly:
         sm.notify_input_sent("t1")
         assert sm.output_generation("t1") == boundary + 3
 
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_forgetting_a_terminal_resets_it(self, mock_pm, mock_settings):
         mock_settings.return_value = {"state_buffer_max": 32768}
         provider = MagicMock()
@@ -2248,7 +2248,7 @@ class TestStatusObservationIsStampedWhenEarned:
 
     def test_unknown_terminal_observes_unknown_at_generation_zero(self):
         with patch(
-            "cli_agent_orchestrator.backends.registry.get_backend",
+            "museloop.backends.registry.get_backend",
             return_value=self._tmux_backend(),
         ):
             observation = StatusMonitor().status_observation("never-seen")
@@ -2263,7 +2263,7 @@ class TestStatusObservationIsStampedWhenEarned:
         get_status to status_observation and this case fell through to the
         UNKNOWN default instead)."""
         with patch(
-            "cli_agent_orchestrator.backends.registry.get_backend",
+            "museloop.backends.registry.get_backend",
             return_value=self._tmux_backend(),
         ):
             sm = StatusMonitor()
@@ -2272,9 +2272,9 @@ class TestStatusObservationIsStampedWhenEarned:
         assert observation.status == TerminalStatus.ERROR
         assert observation.output_generation == 0
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_a_changed_status_is_stamped_with_the_output_that_produced_it(
         self, mock_pm, mock_settings, mock_backend
     ):
@@ -2299,9 +2299,9 @@ class TestStatusObservationIsStampedWhenEarned:
         sm._process_chunk("t1", "✓ done\n> ")  # generation 4
         assert sm.status_observation("t1") == (TerminalStatus.COMPLETED, 4)
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_an_unchanged_ready_status_keeps_its_old_stamp(
         self, mock_pm, mock_settings, mock_backend
     ):
@@ -2323,7 +2323,7 @@ class TestStatusObservationIsStampedWhenEarned:
         assert sm.output_generation("t1") == 4
         assert sm.status_observation("t1") == (TerminalStatus.COMPLETED, 1)
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.backends.registry.get_backend")
     def test_optimistic_processing_latch_is_stamped_at_the_pre_send_generation(self, mock_backend):
         mock_backend.return_value = self._tmux_backend()
         sm = StatusMonitor()
@@ -2337,7 +2337,7 @@ class TestStatusObservationIsStampedWhenEarned:
             observation.output_generation == 6 == boundary
         ), "a guessed PROCESSING must never read as newer than the dispatch it was guessed at"
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.backends.registry.get_backend")
     def test_event_inbox_backends_report_no_generation(self, mock_backend):
         backend = MagicMock()
         backend.supports_event_inbox.return_value = True
@@ -2380,9 +2380,9 @@ class TestPollRederivesOnRegisteredDetector:
         sm._screens["t1"] = (self._Screen(rows), MagicMock())
         return sm
 
-    @patch("cli_agent_orchestrator.services.status_monitor.CAO_PYTE_STATUS", True)
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.services.status_monitor.MUSELOOP_PYTE_STATUS", True)
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_screen_provider_ready_verdict_from_the_composite_is_applied(
         self, mock_pm, mock_get_backend
     ):
@@ -2399,9 +2399,9 @@ class TestPollRederivesOnRegisteredDetector:
         assert sm._last_status["t1"] == TerminalStatus.COMPLETED
         provider.get_status.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.status_monitor.CAO_PYTE_STATUS", True)
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.services.status_monitor.MUSELOOP_PYTE_STATUS", True)
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_raw_provider_keeps_the_raw_rederivation(self, mock_pm, mock_get_backend):
         provider = MagicMock()
         provider.supports_screen_detection = False
@@ -2416,10 +2416,10 @@ class TestPollRederivesOnRegisteredDetector:
         provider.get_status.assert_called_once_with(sm._buffers["t1"])
         provider.get_status_from_screen.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.status_monitor.CAO_PYTE_STATUS", True)
-    @patch("cli_agent_orchestrator.providers.claude_code.get_backend")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.services.status_monitor.MUSELOOP_PYTE_STATUS", True)
+    @patch("museloop.providers.claude_code.get_backend")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_claude_valve_fires_through_the_stale_pane_recheck(
         self, mock_pm, mock_get_backend, mock_claude_backend
     ):
@@ -2432,7 +2432,7 @@ class TestPollRederivesOnRegisteredDetector:
         fallback lands at the first capture read after it and is applied on the
         confirming read. The composite keeps a hint row the pane has cleared, so
         the two views are different frames (the P2 of the review)."""
-        from cli_agent_orchestrator.providers.claude_code import (
+        from museloop.providers.claude_code import (
             TURN_END_GRACE_S,
             ClaudeCodeProvider,
         )
@@ -2508,12 +2508,12 @@ class TestCopilotBoxedComposerRecovery:
             "   └──────┴────────────────────────────────┘",
         ],
     )
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_reported_choice_in_completed_reply_does_not_block_recovery(
         self, mock_pm, mock_backend, layout, answer
     ):
-        from cli_agent_orchestrator.providers.copilot_cli import CopilotCliProvider
+        from museloop.providers.copilot_cli import CopilotCliProvider
 
         provider = CopilotCliProvider("t1", "s", "w")
         mock_pm.get_provider.return_value = provider
@@ -2547,7 +2547,7 @@ class TestCopilotBoxedComposerRecovery:
         sm._capture_generation["t1"] = 3
         candidate = (TerminalStatus.IDLE, 100.0, 3)
         sm._pending_stale_capture["t1"] = candidate
-        with patch("cli_agent_orchestrator.services.status_monitor.bus.publish") as publish:
+        with patch("museloop.services.status_monitor.bus.publish") as publish:
             sm._schedule_stale_capture_confirmation("t1", 3)
         assert sm._last_status["t1"] == TerminalStatus.PROCESSING
         assert sm._pending_stale_capture["t1"] == candidate
@@ -2568,7 +2568,7 @@ class TestCopilotBoxedComposerRecovery:
         sm._stale_capture_handle["t1"] = handle
         with (
             patch.object(sm, "get_status") as capture,
-            patch("cli_agent_orchestrator.services.status_monitor.bus.publish") as publish,
+            patch("museloop.services.status_monitor.bus.publish") as publish,
         ):
             sm._on_stale_capture_confirmation("t1", 3, handle)
             # Invalidate after the timer fires but before its coroutine runs.
@@ -2596,8 +2596,8 @@ class TestCopilotBoxedComposerRecovery:
         with (
             patch.object(sm, "get_status", side_effect=RuntimeError("capture unavailable")),
             patch.object(sm, "_schedule_stale_capture_confirmation") as reschedule,
-            patch("cli_agent_orchestrator.services.status_monitor.logger") as logger,
-            patch("cli_agent_orchestrator.services.status_monitor.bus.publish") as publish,
+            patch("museloop.services.status_monitor.logger") as logger,
+            patch("museloop.services.status_monitor.bus.publish") as publish,
         ):
             sm._on_stale_capture_confirmation("t1", 3, handle)
             await asyncio.gather(*list(sm._detect_tasks))
@@ -2621,10 +2621,10 @@ class TestCopilotBoxedComposerRecovery:
     @pytest.mark.parametrize(
         "cached", [TerminalStatus.PROCESSING, TerminalStatus.WAITING_USER_ANSWER]
     )
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_unearned_new_turn_never_schedules_a_capture(self, mock_pm, mock_backend, cached):
-        from cli_agent_orchestrator.providers.copilot_cli import CopilotCliProvider
+        from museloop.providers.copilot_cli import CopilotCliProvider
 
         provider = CopilotCliProvider("t1", "s", "w")
         mock_pm.get_provider.return_value = provider
@@ -2642,12 +2642,12 @@ class TestCopilotBoxedComposerRecovery:
         schedule.assert_not_called()
 
     @pytest.mark.parametrize("layout", ["prompt", "box"])
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_ready_box_requires_two_reads_and_busy_read_resets_candidate(
         self, mock_pm, mock_backend, layout
     ):
-        from cli_agent_orchestrator.providers.copilot_cli import CopilotCliProvider
+        from museloop.providers.copilot_cli import CopilotCliProvider
 
         provider = CopilotCliProvider("t1", "s", "w")
         mock_pm.get_provider.return_value = provider
@@ -2682,10 +2682,10 @@ class TestCopilotStaleWaitingCapture:
     hint = "← open sidebar · Autopilot · Allow All · / commands · tab next tab"
 
     @pytest.mark.parametrize("source", ["raw", "pane"])
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_framed_trust_is_waiting(self, mock_pm, mock_backend, source):
-        from cli_agent_orchestrator.providers.copilot_cli import CopilotCliProvider
+        from museloop.providers.copilot_cli import CopilotCliProvider
 
         provider = CopilotCliProvider("t1", "s", "w")
         mock_pm.get_provider.return_value = provider
@@ -2728,7 +2728,7 @@ class TestCopilotStaleWaitingCapture:
             return TerminalStatus.WAITING_USER_ANSWER
 
         with patch(
-            "cli_agent_orchestrator.services.status_monitor.asyncio.to_thread", deferred_detection
+            "museloop.services.status_monitor.asyncio.to_thread", deferred_detection
         ):
             sm._on_raw_quiescent("t1")
             await started.wait()
@@ -2750,13 +2750,13 @@ class TestCopilotStaleWaitingCapture:
 
     @pytest.mark.parametrize("layout", ["prompt", "box"])
     @pytest.mark.parametrize("redraw", ["lost", "cursor", "evicted"])
-    @patch("cli_agent_orchestrator.services.status_monitor.get_server_settings")
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+    @patch("museloop.services.status_monitor.get_server_settings")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.status_monitor.provider_manager")
     def test_dismissed_trust_recovers_after_two_current_pane_reads(
         self, mock_pm, mock_backend, mock_settings, layout, redraw
     ):
-        from cli_agent_orchestrator.providers.copilot_cli import CopilotCliProvider
+        from museloop.providers.copilot_cli import CopilotCliProvider
 
         provider = CopilotCliProvider("t1", "s", "w")
         mock_pm.get_provider.return_value = provider
@@ -2789,7 +2789,7 @@ class TestCopilotStaleWaitingCapture:
 
     @pytest.fixture
     def waiting_monitor(self):
-        from cli_agent_orchestrator.providers.copilot_cli import CopilotCliProvider
+        from museloop.providers.copilot_cli import CopilotCliProvider
 
         provider = CopilotCliProvider("t1", "s", "w")
         backend = _backend(event_inbox=False)
@@ -2797,12 +2797,12 @@ class TestCopilotStaleWaitingCapture:
         sm = StatusMonitor()
         with (
             patch(
-                "cli_agent_orchestrator.services.status_monitor.provider_manager.get_provider",
+                "museloop.services.status_monitor.provider_manager.get_provider",
                 return_value=provider,
             ),
-            patch("cli_agent_orchestrator.backends.registry.get_backend", return_value=backend),
+            patch("museloop.backends.registry.get_backend", return_value=backend),
             patch(
-                "cli_agent_orchestrator.services.status_monitor.get_server_settings",
+                "museloop.services.status_monitor.get_server_settings",
                 return_value={"state_buffer_max": 32768},
             ),
             patch.object(sm, "_running_loop", return_value=None),
@@ -2934,12 +2934,12 @@ class TestStartedOnLastInput:
         no_provider.get_provider.return_value = None
         with (
             patch(
-                "cli_agent_orchestrator.backends.registry.get_backend",
+                "museloop.backends.registry.get_backend",
                 return_value=_backend(event_inbox=False),
             ),
-            patch("cli_agent_orchestrator.services.status_monitor.provider_manager", no_provider),
-            patch("cli_agent_orchestrator.services.status_monitor._queue_status_transition"),
-            patch("cli_agent_orchestrator.services.status_monitor.bus"),
+            patch("museloop.services.status_monitor.provider_manager", no_provider),
+            patch("museloop.services.status_monitor._queue_status_transition"),
+            patch("museloop.services.status_monitor.bus"),
         ):
             yield StatusMonitor()
 
@@ -3027,7 +3027,7 @@ class TestStartedOnLastInput:
 
         assert first is not None and tmux.last_input_at("t1") >= first
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
+    @patch("museloop.backends.registry.get_backend")
     def test_herdr_counts_native_activity_after_the_input(self, mock_get_backend):
         mock_get_backend.return_value = _backend(event_inbox=True)
         sm = StatusMonitor()

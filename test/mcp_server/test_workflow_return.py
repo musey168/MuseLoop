@@ -13,9 +13,9 @@ from unittest.mock import MagicMock, patch
 
 import requests
 
-from cli_agent_orchestrator.mcp_server.server import workflow_return
+from museloop.mcp_server.server import workflow_return
 
-_ENV = {"CAO_WORKFLOW_RUN_ID": "run1", "CAO_WORKFLOW_STEP_ID": "stepA"}
+_ENV = {"MUSELOOP_WORKFLOW_RUN_ID": "run1", "MUSELOOP_WORKFLOW_STEP_ID": "stepA"}
 
 
 def _resp(status_code, json_body):
@@ -30,7 +30,7 @@ class TestWorkflowReturn:
         resp = _resp(200, {"validated": True, "errors": [], "state": "completed"})
         with (
             patch.dict(os.environ, _ENV),
-            patch("cli_agent_orchestrator.mcp_server.server.requests.post", return_value=resp),
+            patch("museloop.mcp_server.server.requests.post", return_value=resp),
         ):
             ack = asyncio.run(workflow_return({"value": 1}, output_schema=None))
         assert ack["ok"] is True
@@ -48,7 +48,7 @@ class TestWorkflowReturn:
         )
         with (
             patch.dict(os.environ, _ENV),
-            patch("cli_agent_orchestrator.mcp_server.server.requests.post", return_value=resp),
+            patch("museloop.mcp_server.server.requests.post", return_value=resp),
         ):
             ack = asyncio.run(workflow_return({"value": "x"}, output_schema={"type": "object"}))
         # ok=True (the endpoint accepted/stored it) but validated=False.
@@ -57,7 +57,7 @@ class TestWorkflowReturn:
         assert ack["errors"]
 
     def test_missing_env_returns_error_envelope_no_raise(self):
-        # No CAO_WORKFLOW_* env -> structured error ack, never an exception.
+        # No MUSELOOP_WORKFLOW_* env -> structured error ack, never an exception.
         with patch.dict(os.environ, {}, clear=True):
             ack = asyncio.run(workflow_return({"value": 1}))
         assert ack["ok"] is False
@@ -68,7 +68,7 @@ class TestWorkflowReturn:
         with (
             patch.dict(os.environ, _ENV),
             patch(
-                "cli_agent_orchestrator.mcp_server.server.requests.post",
+                "museloop.mcp_server.server.requests.post",
                 side_effect=requests.ConnectionError("no server"),
             ),
         ):
@@ -82,7 +82,7 @@ class TestWorkflowReturn:
         # _extract_error_detail reads .json(); ensure it surfaces the detail.
         with (
             patch.dict(os.environ, _ENV),
-            patch("cli_agent_orchestrator.mcp_server.server.requests.post", return_value=resp),
+            patch("museloop.mcp_server.server.requests.post", return_value=resp),
         ):
             ack = asyncio.run(workflow_return({"value": 1}))
         assert ack["ok"] is False

@@ -1,4 +1,4 @@
-"""Tests for the shared locked-atomic-rewrite helper (caom-47e).
+"""Tests for the shared locked-atomic-rewrite helper (museloopm-47e).
 
 Covers the two defects reported against the memory plugins'
 read-modify-write + "atomic" replace idiom:
@@ -26,8 +26,8 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.utils import atomic_file
-from cli_agent_orchestrator.utils.atomic_file import (
+from museloop.utils import atomic_file
+from museloop.utils.atomic_file import (
     LockTimeoutError,
     LockUnavailableError,
     _file_lock,
@@ -85,7 +85,7 @@ def test_no_lock_file_pollutes_target_directory(tmp_path: Path) -> None:
     assert not (target.with_name(target.name + ".lock")).exists()
     assert list(tmp_path.glob("*.lock")) == []
 
-    # And the lock file that WAS used lives under the CAO-owned LOCK_DIR, keyed
+    # And the lock file that WAS used lives under the MUSELOOP-owned LOCK_DIR, keyed
     # by the target's resolved absolute path.
     lock_path = _lock_path_for(target)
     assert atomic_file.LOCK_DIR in lock_path.parents
@@ -116,7 +116,7 @@ def test_lock_path_stable_and_distinct(tmp_path: Path) -> None:
 def test_strict_lock_refuses_to_run_without_fcntl(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import cli_agent_orchestrator.utils.atomic_file as atomic_file_module
+    import museloop.utils.atomic_file as atomic_file_module
 
     target = tmp_path / "workflow.py"
     monkeypatch.setattr(atomic_file_module, "_FCNTL_AVAILABLE", False)
@@ -144,7 +144,7 @@ def test_strict_lock_keeps_one_permanent_lock_inode(tmp_path: Path) -> None:
 def test_strict_lock_open_failure_never_yields(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import cli_agent_orchestrator.utils.atomic_file as atomic_file_module
+    import museloop.utils.atomic_file as atomic_file_module
 
     target = tmp_path / "workflow.py"
     real_open = atomic_file_module.os.open
@@ -362,7 +362,7 @@ def test_temp_files_are_unique_per_call_not_fixed_name(tmp_path: Path) -> None:
     target = tmp_path / "AGENTS.md"
     seen_names: list[str] = []
 
-    import cli_agent_orchestrator.utils.atomic_file as atomic_file_module
+    import museloop.utils.atomic_file as atomic_file_module
 
     # Spy on the helper that names the temp file: the first call creates a
     # NEW target (O_EXCL create with the umask applied), the second rewrites
@@ -432,12 +432,12 @@ def _hold_lock_in_subprocess(
     test proves two independent processes derive the SAME lock file for the
     same target (the cross-process correctness invariant). Only the lock
     directory is handed over: a spawned child re-imports ``LOCK_DIR`` from its
-    CAO home, while the parent's tests use a per-test one.
+    MUSELOOP home, while the parent's tests use a per-test one.
     """
     import fcntl
 
-    from cli_agent_orchestrator.utils import atomic_file
-    from cli_agent_orchestrator.utils.atomic_file import _lock_path_for
+    from museloop.utils import atomic_file
+    from museloop.utils.atomic_file import _lock_path_for
 
     atomic_file.LOCK_DIR = Path(lock_dir_str)
     lock_path = _lock_path_for(Path(target_str))
@@ -453,11 +453,11 @@ def _hold_lock_in_subprocess(
 @pytest.mark.skipif(os.name != "posix", reason="fcntl.flock is POSIX-only")
 def test_second_writer_blocked_by_subprocess_holding_lock(tmp_path: Path) -> None:
     """Multi-process coverage of the lock: a real OS subprocess acquires and
-    holds the CAO-owned lockfile via flock (the same mechanism
+    holds the MUSELOOP-owned lockfile via flock (the same mechanism
     locked_atomic_rewrite uses), and a second, in-process attempt to acquire
     the SAME lock must either block until released or time out clearly —
     never silently proceed. This is the process-level guarantee threading
-    locks alone cannot provide (CLI process vs cao-server process).
+    locks alone cannot provide (CLI process vs museloop-server process).
 
     Both the child (via ``_hold_lock_in_subprocess``) and this process derive
     the lock path from the target with ``_lock_path_for``, so the test also
@@ -930,7 +930,7 @@ def test_delete_does_not_disturb_the_lock_file_itself(tmp_path: Path) -> None:
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
 def test_umask_is_never_touched(tmp_path: Path, monkeypatch) -> None:
-    """The umask is process-global and cao-server is threaded: reading it via
+    """The umask is process-global and museloop-server is threaded: reading it via
     os.umask(0) + restore leaves a window in which another thread's new file is
     born 0666. Neither the new-file nor the rewrite path may call os.umask."""
     calls: list[int] = []
@@ -950,7 +950,7 @@ def test_umask_is_never_touched(tmp_path: Path, monkeypatch) -> None:
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
 def test_new_file_mode_follows_a_restrictive_umask_too(tmp_path: Path) -> None:
-    """The kernel, not CAO, applies the umask: a 0o077 umask yields 0600."""
+    """The kernel, not MUSELOOP, applies the umask: a 0o077 umask yields 0600."""
     target = tmp_path / "private.md"
     old_umask = os.umask(0o077)
     try:

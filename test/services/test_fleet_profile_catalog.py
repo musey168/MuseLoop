@@ -17,9 +17,9 @@ from typing import Any, Dict, List
 import pytest
 from fastapi.testclient import TestClient
 
-import cli_agent_orchestrator.api.main as main
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.services.agui_stream import GENERATIVE_UI_COMPONENTS
+import museloop.api.main as main
+from museloop.api.main import app
+from museloop.services.agui_stream import GENERATIVE_UI_COMPONENTS
 
 client = TestClient(app, base_url="http://localhost")
 
@@ -73,7 +73,7 @@ def scans(monkeypatch: pytest.MonkeyPatch) -> List[int]:
         calls.append(1)
         return [dict(p) for p in RAW_PROFILES]
 
-    monkeypatch.setattr("cli_agent_orchestrator.utils.agent_profiles.list_agent_profiles", _list)
+    monkeypatch.setattr("museloop.utils.agent_profiles.list_agent_profiles", _list)
     return calls
 
 
@@ -85,7 +85,7 @@ def _first_snapshot(body: str) -> Dict[str, Any]:
 
 
 def test_build_profile_catalog_is_an_allow_list() -> None:
-    from cli_agent_orchestrator.services.ui_state_service import build_profile_catalog
+    from museloop.services.ui_state_service import build_profile_catalog
 
     catalog = build_profile_catalog(RAW_PROFILES)
     assert [p["name"] for p in catalog] == ["dev", "sup"]
@@ -96,7 +96,7 @@ def test_build_profile_catalog_is_an_allow_list() -> None:
 
 
 def test_build_profile_catalog_tolerates_junk_rows() -> None:
-    from cli_agent_orchestrator.services.ui_state_service import build_profile_catalog
+    from museloop.services.ui_state_service import build_profile_catalog
 
     assert build_profile_catalog([]) == []
     assert build_profile_catalog([{}, "x", None]) == []  # type: ignore[list-item]
@@ -145,10 +145,10 @@ def test_run_plane_snapshot_has_no_catalog_and_never_scans(
 def test_legacy_framing_never_gains_the_catalog(
     monkeypatch: pytest.MonkeyPatch, scans: List[int]
 ) -> None:
-    """``?framing=cao-legacy`` is the deprecated wire: same schema, its terminal rows gain
+    """``?framing=museloop-legacy`` is the deprecated wire: same schema, its terminal rows gain
     ``runner_id`` and a live ``status``, and it never gains the catalog."""
     install(monkeypatch)
-    with client.stream("GET", "/agui/v1/stream", params={"framing": "cao-legacy"}) as resp:
+    with client.stream("GET", "/agui/v1/stream", params={"framing": "museloop-legacy"}) as resp:
         assert resp.status_code == 200
         text = "".join(resp.iter_text())
     assert "profiles" not in _first_snapshot(text)
@@ -208,14 +208,14 @@ def test_a_ttl_refresh_with_identical_content_emits_no_delta(
     monkeypatch: pytest.MonkeyPatch, scans: List[int]
 ) -> None:
     """The cache expiring and the scan returning the same catalog is not a change."""
-    from cli_agent_orchestrator.services.ui_state_service import diff_snapshot
+    from museloop.services.ui_state_service import diff_snapshot
 
     now = [1000.0]
     monkeypatch.setattr(main.time, "monotonic", lambda: now[0])
     install(monkeypatch)
-    before = main._agui_fleet_snapshot(["cao:read"])
+    before = main._agui_fleet_snapshot(["museloop:read"])
     now[0] += main._AGUI_PROFILE_CATALOG_TTL_SECONDS + 1
-    after = main._agui_fleet_snapshot(["cao:read"])
+    after = main._agui_fleet_snapshot(["museloop:read"])
     assert len(scans) == 2, "the refresh really rescanned"
     assert diff_snapshot(before, after) == []
 
@@ -229,9 +229,9 @@ def test_a_failing_terminal_listing_degrades_to_a_smaller_snapshot(
         raise RuntimeError("backend down")
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.session_service.list_current_session_terminals", _boom
+        "museloop.services.session_service.list_current_session_terminals", _boom
     )
-    snapshot = main._agui_fleet_snapshot(["cao:read"])
+    snapshot = main._agui_fleet_snapshot(["museloop:read"])
     assert snapshot["terminals"] == []
     assert [s["id"] for s in snapshot["sessions"]] == ["a"]
     assert [p["name"] for p in snapshot["profiles"]] == ["dev", "sup"]
@@ -243,7 +243,7 @@ def test_catalog_failure_degrades_to_empty_and_keeps_the_stream(
     def _boom() -> List[Dict[str, Any]]:
         raise RuntimeError("scan failed")
 
-    monkeypatch.setattr("cli_agent_orchestrator.utils.agent_profiles.list_agent_profiles", _boom)
+    monkeypatch.setattr("museloop.utils.agent_profiles.list_agent_profiles", _boom)
     install(monkeypatch)
     with client.stream("GET", "/agui/v1/stream") as resp:
         assert resp.status_code == 200
@@ -270,7 +270,7 @@ def test_catalog_absent_for_a_token_without_read_scope(
 ) -> None:
     install(monkeypatch)
     monkeypatch.setattr(main, "is_auth_enabled", lambda: True)
-    monkeypatch.setattr(main, "extract_scopes_from_token", lambda tok: ["cao:other"])
+    monkeypatch.setattr(main, "extract_scopes_from_token", lambda tok: ["museloop:other"])
     resp = client.get("/agui/v1/stream", params={"access_token": "x.y.z"})
     assert resp.status_code == 403
     assert "profiles" not in resp.text and scans == []
@@ -281,7 +281,7 @@ def test_catalog_present_for_a_read_scope_token(
 ) -> None:
     install(monkeypatch)
     monkeypatch.setattr(main, "is_auth_enabled", lambda: True)
-    monkeypatch.setattr(main, "extract_scopes_from_token", lambda tok: ["cao:read"])
+    monkeypatch.setattr(main, "extract_scopes_from_token", lambda tok: ["museloop:read"])
     with client.stream("GET", "/agui/v1/stream", params={"access_token": "x.y.z"}) as resp:
         assert resp.status_code == 200
         assert _first_snapshot("".join(resp.iter_text()))["profiles"]
@@ -293,8 +293,8 @@ def test_catalog_present_for_a_read_scope_token(
 def test_flag_unset_means_404_and_the_catalog_is_never_built(
     monkeypatch: pytest.MonkeyPatch, scans: List[int]
 ) -> None:
-    monkeypatch.delenv("CAO_AGUI_ENABLED", raising=False)
-    monkeypatch.delenv("CAO_MCP_APPS_ENABLED", raising=False)
+    monkeypatch.delenv("MUSELOOP_AGUI_ENABLED", raising=False)
+    monkeypatch.delenv("MUSELOOP_MCP_APPS_ENABLED", raising=False)
     assert client.get("/agui/v1/stream").status_code == 404
     assert client.post("/agui/v1/run", json={}).status_code == 404
     assert scans == []

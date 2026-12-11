@@ -24,7 +24,7 @@ below. It was excluded when PR #451 (which converts it) was still open; #451 has
 since merged and the conversion is at head, so adding it here is a follow-up.
 
 ``CodexProvider._handle_trust_prompt`` and ``CodexProvider.initialize`` were
-added later (caom-7it), for the same reason and against the same property. Codex
+added later (museloopm-7it), for the same reason and against the same property. Codex
 is not the last remaining gap — kiro_cli, opencode_cli and cursor_cli still make
 loop-side backend calls in ``initialize()`` — but it has the slowest init of the
 group, so its stall was the one that showed up under a concurrent fan-out.
@@ -40,11 +40,11 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.antigravity_cli import AntigravityCliProvider
-from cli_agent_orchestrator.providers.codex import CodexProvider
-from cli_agent_orchestrator.providers.copilot_cli import CopilotCliProvider
-from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.antigravity_cli import AntigravityCliProvider
+from museloop.providers.codex import CodexProvider
+from museloop.providers.copilot_cli import CopilotCliProvider
+from museloop.providers.kimi_cli import KimiCliProvider
 
 # Simulated blocking backend latency per poll -- long enough that several
 # ticker increments fit inside it if (and only if) the call is truly
@@ -178,7 +178,7 @@ async def _kimi_handler_run() -> int:
     mock_backend = MagicMock()
     mock_backend.get_history.side_effect = _blocking_history("Welcome to Kimi!\n💫")
     with (
-        patch("cli_agent_orchestrator.providers.kimi_cli.get_backend", return_value=mock_backend),
+        patch("museloop.providers.kimi_cli.get_backend", return_value=mock_backend),
         patch.object(provider, "get_status", return_value=TerminalStatus.IDLE),
     ):
         return await _run_with_heartbeat_probe(
@@ -192,7 +192,7 @@ async def _antigravity_handler_run() -> int:
     mock_backend = MagicMock()
     mock_backend.get_history.side_effect = _blocking_history("? for shortcuts\n> ")
     with patch(
-        "cli_agent_orchestrator.providers.antigravity_cli.get_backend",
+        "museloop.providers.antigravity_cli.get_backend",
         return_value=mock_backend,
     ):
         return await _run_with_heartbeat_probe(
@@ -229,7 +229,7 @@ async def _codex_trust_prompt_run() -> int:
     provider = CodexProvider("t1", "sess", "win")
     mock_backend = MagicMock()
     mock_backend.get_history.side_effect = _blocking_history(_CODEX_READY_FRAME)
-    with patch("cli_agent_orchestrator.providers.codex.get_backend", return_value=mock_backend):
+    with patch("museloop.providers.codex.get_backend", return_value=mock_backend):
         return await _run_with_heartbeat_probe(provider._handle_trust_prompt(outer_timeout=5.0))
 
 
@@ -263,13 +263,13 @@ async def _codex_initialize_run() -> tuple[int, float]:
 
     provider = CodexProvider("t1", "sess", "win")
     with (
-        patch("cli_agent_orchestrator.providers.codex.get_backend", return_value=mock_backend),
+        patch("museloop.providers.codex.get_backend", return_value=mock_backend),
         patch(
-            "cli_agent_orchestrator.providers.codex.get_server_settings",
+            "museloop.providers.codex.get_server_settings",
             return_value={"provider_init_timeout": 60, "startup_prompt_handler_timeout": 20},
         ),
-        patch("cli_agent_orchestrator.providers.codex.wait_for_shell", return_value=True),
-        patch("cli_agent_orchestrator.providers.codex.wait_until_status", return_value=True),
+        patch("museloop.providers.codex.wait_for_shell", return_value=True),
+        patch("museloop.providers.codex.wait_until_status", return_value=True),
     ):
         return await _run_with_max_gap_probe(provider.initialize())
 
@@ -353,9 +353,9 @@ async def test_antigravity_cleanup_does_not_block_event_loop(tmp_path):
     import json
 
     cfg = tmp_path / "mcp_config.json"
-    cfg.write_text(json.dumps({"mcpServers": {"cao-mcp-server": {"command": "x"}}}))
+    cfg.write_text(json.dumps({"mcpServers": {"museloop-mcp-server": {"command": "x"}}}))
     provider = AntigravityCliProvider("t1", "sess", "win")
-    provider._mcp_server_names = ["cao-mcp-server"]
+    provider._mcp_server_names = ["museloop-mcp-server"]
 
     # Make _unregister_mcp_servers block long enough for heartbeat detection.
     original_unregister = provider._unregister_mcp_servers

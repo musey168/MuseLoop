@@ -21,14 +21,14 @@ import stat
 
 import pytest
 
-from cli_agent_orchestrator.services import install_service
+from museloop.services import install_service
 
 
 @pytest.fixture
 def context_dir(tmp_path, monkeypatch):
     d = tmp_path / "agent-context"
     d.mkdir()
-    monkeypatch.setattr("cli_agent_orchestrator.services.install_service.AGENT_CONTEXT_DIR", d)
+    monkeypatch.setattr("museloop.services.install_service.AGENT_CONTEXT_DIR", d)
     return d
 
 
@@ -159,23 +159,23 @@ def install_env(tmp_path, monkeypatch):
     ):
         d = tmp_path / key
         provider_dirs[key] = d
-        monkeypatch.setattr(f"cli_agent_orchestrator.services.install_service.{attr}", d)
+        monkeypatch.setattr(f"museloop.services.install_service.{attr}", d)
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.profile_store.LOCAL_AGENT_STORE_DIR", store
+        "museloop.services.profile_store.LOCAL_AGENT_STORE_DIR", store
     )
-    monkeypatch.setattr("cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", store)
+    monkeypatch.setattr("museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", store)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.install_service.AGENT_CONTEXT_DIR", context
-    )
-    monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_agent_dirs", lambda: {}
+        "museloop.services.install_service.AGENT_CONTEXT_DIR", context
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", lambda: []
+        "museloop.services.settings_service.get_agent_dirs", lambda: {}
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.install_service.ensure_skills_symlink", lambda: None
+        "museloop.services.settings_service.get_extra_agent_dirs", lambda: []
+    )
+    monkeypatch.setattr(
+        "museloop.services.install_service.ensure_skills_symlink", lambda: None
     )
     return {"store": store, "context": context, "providers": provider_dirs, "root": tmp_path}
 
@@ -184,7 +184,7 @@ class TestInstallAgentRefusesHostileResolvedName:
     """End-to-end: the ACTUAL attack path, through the public entry point.
 
     The tests above exercise `_write_context_file` directly. These drive
-    `install_agent`, which is what `cao install` and the
+    `install_agent`, which is what `museloop install` and the
     `POST /agents/profiles/install` endpoint call, so they pin the property that
     matters: a profile whose *source handle* is perfectly valid but whose
     frontmatter `name:` is hostile fails the install and writes nothing. This is

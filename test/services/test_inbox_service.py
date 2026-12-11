@@ -9,23 +9,23 @@ from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 
-from cli_agent_orchestrator.backends.base import InputNotSentError, TerminalNotFoundError
-from cli_agent_orchestrator.constants import (
+from museloop.backends.base import InputNotSentError, TerminalNotFoundError
+from museloop.constants import (
     INBOX_MAX_DELIVERY_ATTEMPTS,
     INBOX_RECONCILE_GRACE_SECONDS,
     INBOX_RECONCILE_INTERVAL,
     INBOX_SWEEP_FANOUT,
 )
-from cli_agent_orchestrator.models.inbox import InboxMessage, MessageStatus, OrchestrationType
-from cli_agent_orchestrator.models.provider import ProviderType
-from cli_agent_orchestrator.models.terminal import (
+from museloop.models.inbox import InboxMessage, MessageStatus, OrchestrationType
+from museloop.models.provider import ProviderType
+from museloop.models.terminal import (
     TerminalInputBlockedError,
     TerminalInputBlockedReason,
     TerminalStatus,
 )
-from cli_agent_orchestrator.services.event_bus import EventBus
-from cli_agent_orchestrator.services.inbox_service import DELIVERY_DEFERRED, InboxService
-from cli_agent_orchestrator.services.status_monitor import (
+from museloop.services.event_bus import EventBus
+from museloop.services.inbox_service import DELIVERY_DEFERRED, InboxService
+from museloop.services.status_monitor import (
     STALE_PROCESSING_CAPTURE_INTERVAL_S,
     StatusMonitor,
 )
@@ -36,7 +36,7 @@ class TestCopilotQuietInboxRecovery:
     async def test_scheduled_confirmation_reaches_inbox_subscriber(self):
         from types import SimpleNamespace
 
-        from cli_agent_orchestrator.providers.copilot_cli import CopilotCliProvider
+        from museloop.providers.copilot_cli import CopilotCliProvider
 
         loop = asyncio.get_running_loop()
         clock = {"now": 100.0}
@@ -65,34 +65,34 @@ class TestCopilotQuietInboxRecovery:
 
         with (
             patch(
-                "cli_agent_orchestrator.services.status_monitor.time",
+                "museloop.services.status_monitor.time",
                 SimpleNamespace(monotonic=lambda: clock["now"]),
             ),
-            patch("cli_agent_orchestrator.backends.registry.get_backend", return_value=backend),
+            patch("museloop.backends.registry.get_backend", return_value=backend),
             patch(
-                "cli_agent_orchestrator.services.status_monitor.provider_manager.get_provider",
+                "museloop.services.status_monitor.provider_manager.get_provider",
                 return_value=provider,
             ),
-            patch("cli_agent_orchestrator.services.status_monitor.bus", event_bus),
-            patch("cli_agent_orchestrator.services.inbox_service.bus", event_bus),
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor", sm),
+            patch("museloop.services.status_monitor.bus", event_bus),
+            patch("museloop.services.inbox_service.bus", event_bus),
+            patch("museloop.services.inbox_service.status_monitor", sm),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.get_pending_messages",
+                "museloop.services.inbox_service.get_pending_messages",
                 return_value=[message],
             ),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.list_pending_receiver_ids_older_than",
+                "museloop.services.inbox_service.list_pending_receiver_ids_older_than",
                 return_value=["term-1"],
             ),
-            patch("cli_agent_orchestrator.services.inbox_service.update_message_status") as update,
+            patch("museloop.services.inbox_service.update_message_status") as update,
             patch(
-                "cli_agent_orchestrator.services.inbox_service.terminal_service.dispatch_input"
+                "museloop.services.inbox_service.terminal_service.dispatch_input"
             ) as send,
             # This test is about the quiet-ready scheduling mechanism in
             # StatusMonitor, not inbox submit confirmation (#78): the mocked
             # StatusMonitor here never earns a real post-dispatch output
             # generation, so confirmation would always burn the full timeout.
-            patch("cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False),
+            patch("museloop.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False),
         ):
             send.side_effect = lambda *args, **kwargs: loop.call_soon_threadsafe(delivered.set)
             svc = InboxService()
@@ -138,7 +138,7 @@ class TestCopilotQuietInboxRecovery:
     ):
         from types import SimpleNamespace
 
-        from cli_agent_orchestrator.providers.copilot_cli import CopilotCliProvider
+        from museloop.providers.copilot_cli import CopilotCliProvider
 
         clock = {"now": 100.0}
         timers = []
@@ -162,33 +162,33 @@ class TestCopilotQuietInboxRecovery:
         message = _make_message()
         with (
             patch(
-                "cli_agent_orchestrator.services.status_monitor.time",
+                "museloop.services.status_monitor.time",
                 SimpleNamespace(monotonic=lambda: clock["now"]),
             ),
-            patch("cli_agent_orchestrator.backends.registry.get_backend", return_value=backend),
+            patch("museloop.backends.registry.get_backend", return_value=backend),
             patch(
-                "cli_agent_orchestrator.services.status_monitor.provider_manager.get_provider",
+                "museloop.services.status_monitor.provider_manager.get_provider",
                 return_value=provider,
             ),
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor", sm),
+            patch("museloop.services.inbox_service.status_monitor", sm),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.get_pending_messages",
+                "museloop.services.inbox_service.get_pending_messages",
                 return_value=[message],
             ),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.list_pending_receiver_ids_older_than",
+                "museloop.services.inbox_service.list_pending_receiver_ids_older_than",
                 return_value=["term-1"],
             ),
-            patch("cli_agent_orchestrator.services.inbox_service.update_message_status") as update,
+            patch("museloop.services.inbox_service.update_message_status") as update,
             patch(
-                "cli_agent_orchestrator.services.inbox_service.terminal_service.dispatch_input"
+                "museloop.services.inbox_service.terminal_service.dispatch_input"
             ) as send,
-            patch("cli_agent_orchestrator.services.status_monitor.bus.publish") as publish,
+            patch("museloop.services.status_monitor.bus.publish") as publish,
             # This test is about the quiet-ready scheduling mechanism in
             # StatusMonitor, not inbox submit confirmation (#78): the mocked
             # StatusMonitor here never earns a real post-dispatch output
             # generation, so confirmation would always burn the full timeout.
-            patch("cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False),
+            patch("museloop.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False),
         ):
             svc = InboxService()
             # Reconciliation polls arrive after the confirmation TTL expires.
@@ -277,17 +277,17 @@ class TestInboxSubmitConfirmation:
         """Shrink the confirmation budget so these tests don't sleep for real."""
         return (
             patch(
-                "cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_CONFIRM_TIMEOUT", 0.0
+                "museloop.services.inbox_service.INBOX_SUBMIT_CONFIRM_TIMEOUT", 0.0
             ),
-            patch("cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_MAX_RESUBMITS", 1),
+            patch("museloop.services.inbox_service.INBOX_SUBMIT_MAX_RESUBMITS", 1),
         )
 
     def test_swallowed_enter_is_recovered_with_a_bare_enter(self):
         """No pickup after the send → the real recovery path sends a bare Enter."""
         from types import SimpleNamespace
 
-        from cli_agent_orchestrator.services import terminal_service
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
+        from museloop.services import terminal_service
+        from museloop.services.status_monitor import StatusObservation
 
         # The receiver never leaves IDLE and never earns a post-boundary stamp:
         # exactly what a swallowed Enter looks like from the monitor's side.
@@ -301,14 +301,14 @@ class TestInboxSubmitConfirmation:
         with (
             timeout_patch,
             resubmit_patch,
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor", sm),
+            patch("museloop.services.inbox_service.status_monitor", sm),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.get_pending_messages",
+                "museloop.services.inbox_service.get_pending_messages",
                 return_value=[_make_message()],
             ),
-            patch("cli_agent_orchestrator.services.inbox_service.update_message_status"),
+            patch("museloop.services.inbox_service.update_message_status"),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.terminal_service.dispatch_input",
+                "museloop.services.inbox_service.terminal_service.dispatch_input",
                 return_value=7,
             ),
             # Exercise the real decision helper, stubbing only its two sinks: the
@@ -332,7 +332,7 @@ class TestInboxSubmitConfirmation:
 
     def test_confirmed_pickup_sends_no_recovery(self):
         """A receiver that picks the message up must not be poked again."""
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
+        from museloop.services.status_monitor import StatusObservation
 
         sm = MagicMock()
         sm.get_status.return_value = TerminalStatus.IDLE
@@ -345,18 +345,18 @@ class TestInboxSubmitConfirmation:
         with (
             timeout_patch,
             resubmit_patch,
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor", sm),
+            patch("museloop.services.inbox_service.status_monitor", sm),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.get_pending_messages",
+                "museloop.services.inbox_service.get_pending_messages",
                 return_value=[_make_message()],
             ),
-            patch("cli_agent_orchestrator.services.inbox_service.update_message_status"),
+            patch("museloop.services.inbox_service.update_message_status"),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.terminal_service.dispatch_input",
+                "museloop.services.inbox_service.terminal_service.dispatch_input",
                 return_value=7,
             ),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.terminal_service"
+                "museloop.services.inbox_service.terminal_service"
                 ".redeliver_dropped_message_with_boundary"
             ) as redeliver,
         ):
@@ -366,7 +366,7 @@ class TestInboxSubmitConfirmation:
 
     def test_stale_completed_from_a_previous_turn_is_not_pickup_evidence(self):
         """A COMPLETED latched before the send must not confirm this delivery."""
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
+        from museloop.services.status_monitor import StatusObservation
 
         sm = MagicMock()
         sm.get_status.return_value = TerminalStatus.COMPLETED
@@ -378,18 +378,18 @@ class TestInboxSubmitConfirmation:
         with (
             timeout_patch,
             resubmit_patch,
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor", sm),
+            patch("museloop.services.inbox_service.status_monitor", sm),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.get_pending_messages",
+                "museloop.services.inbox_service.get_pending_messages",
                 return_value=[_make_message()],
             ),
-            patch("cli_agent_orchestrator.services.inbox_service.update_message_status"),
+            patch("museloop.services.inbox_service.update_message_status"),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.terminal_service.dispatch_input",
+                "museloop.services.inbox_service.terminal_service.dispatch_input",
                 return_value=7,
             ),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.terminal_service"
+                "museloop.services.inbox_service.terminal_service"
                 ".redeliver_dropped_message_with_boundary",
                 return_value=(False, None),
             ) as redeliver,
@@ -410,20 +410,20 @@ class TestInboxSubmitConfirmation:
         with (
             timeout_patch,
             resubmit_patch,
-            patch("cli_agent_orchestrator.services.inbox_service.EAGER_INBOX_DELIVERY", True),
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor", sm),
+            patch("museloop.services.inbox_service.EAGER_INBOX_DELIVERY", True),
+            patch("museloop.services.inbox_service.status_monitor", sm),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.provider_manager.get_provider",
+                "museloop.services.inbox_service.provider_manager.get_provider",
                 return_value=SimpleNamespace(accepts_input_while_processing=True),
             ),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.get_pending_messages",
+                "museloop.services.inbox_service.get_pending_messages",
                 return_value=[_make_message()],
             ),
-            patch("cli_agent_orchestrator.services.inbox_service.update_message_status"),
-            patch("cli_agent_orchestrator.services.inbox_service.terminal_service.dispatch_input"),
+            patch("museloop.services.inbox_service.update_message_status"),
+            patch("museloop.services.inbox_service.terminal_service.dispatch_input"),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.terminal_service"
+                "museloop.services.inbox_service.terminal_service"
                 ".redeliver_dropped_message_with_boundary"
             ) as redeliver,
         ):
@@ -440,7 +440,7 @@ class TestInboxSubmitConfirmation:
         falsely confirming a swallowed Enter. The boundary must instead come
         from dispatch_input's return value, sampled after the arm and clear.
         """
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
+        from museloop.services.status_monitor import StatusObservation
 
         sm = MagicMock()
         sm.get_status.return_value = TerminalStatus.IDLE
@@ -456,18 +456,18 @@ class TestInboxSubmitConfirmation:
         with (
             timeout_patch,
             resubmit_patch,
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor", sm),
+            patch("museloop.services.inbox_service.status_monitor", sm),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.get_pending_messages",
+                "museloop.services.inbox_service.get_pending_messages",
                 return_value=[_make_message()],
             ),
-            patch("cli_agent_orchestrator.services.inbox_service.update_message_status"),
+            patch("museloop.services.inbox_service.update_message_status"),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.terminal_service.dispatch_input",
+                "museloop.services.inbox_service.terminal_service.dispatch_input",
                 return_value=8,
             ),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.terminal_service"
+                "museloop.services.inbox_service.terminal_service"
                 ".redeliver_dropped_message_with_boundary",
                 return_value=(False, None),
             ) as redeliver,
@@ -489,7 +489,7 @@ class TestInboxSubmitConfirmation:
         for up to the confirm timeout on every delivery. Confirmation must be
         skipped entirely for these backends until that offload exists.
         """
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
+        from museloop.services.status_monitor import StatusObservation
 
         sm = MagicMock()
         sm.get_status.return_value = TerminalStatus.IDLE
@@ -501,21 +501,21 @@ class TestInboxSubmitConfirmation:
         backend.supports_event_inbox.return_value = True
 
         with (
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor", sm),
+            patch("museloop.services.inbox_service.status_monitor", sm),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.get_backend", return_value=backend
+                "museloop.services.inbox_service.get_backend", return_value=backend
             ),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.get_pending_messages",
+                "museloop.services.inbox_service.get_pending_messages",
                 return_value=[_make_message()],
             ),
-            patch("cli_agent_orchestrator.services.inbox_service.update_message_status"),
+            patch("museloop.services.inbox_service.update_message_status"),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.terminal_service.dispatch_input",
+                "museloop.services.inbox_service.terminal_service.dispatch_input",
                 return_value=0,
             ),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.terminal_service"
+                "museloop.services.inbox_service.terminal_service"
                 ".redeliver_dropped_message_with_boundary"
             ) as redeliver,
         ):
@@ -529,7 +529,7 @@ class TestHerdrAppInboxSubmitConfirmation:
     """herdr-app: herdr-core submits 200 ms after the paste, whatever the provider asks.
 
     herdr-core's terminal.send waits a fixed PASTE_GAP (200 ms; a template's
-    paste_gap_ms is the only override, input.rs) before Enter, and CAO cannot
+    paste_gap_ms is the only override, input.rs) before Enter, and MUSELOOP cannot
     ask for more per send. Claude Code asks for 2.0 s because a too-early
     Enter is swallowed. Inbox deliveries on herdr-app run off the event loop
     (HerdrAppInboxService uses asyncio.to_thread), so they run the submit
@@ -540,15 +540,15 @@ class TestHerdrAppInboxSubmitConfirmation:
     def herdr_app(self, monkeypatch):
         from test.backends.fake_hc import FakeHc
 
-        from cli_agent_orchestrator.backends.herdr_app_backend import HerdrAppBackend
+        from museloop.backends.herdr_app_backend import HerdrAppBackend
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.mcp_resolution.cao_server_env", lambda: {}
+            "museloop.utils.mcp_resolution.museloop_server_env", lambda: {}
         )
-        return HerdrAppBackend("cao", client=FakeHc())
+        return HerdrAppBackend("museloop", client=FakeHc())
 
     def _deliver(self, backend, sm, provider, order=None):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         enters = []
         boundary = MagicMock(return_value=0)
@@ -557,20 +557,20 @@ class TestHerdrAppInboxSubmitConfirmation:
             boundary.side_effect = lambda *a, **k: order.append("dispatch") or 0
         with (
             patch(
-                "cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_CONFIRM_TIMEOUT", 0.0
+                "museloop.services.inbox_service.INBOX_SUBMIT_CONFIRM_TIMEOUT", 0.0
             ),
-            patch("cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_MAX_RESUBMITS", 1),
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor", sm),
+            patch("museloop.services.inbox_service.INBOX_SUBMIT_MAX_RESUBMITS", 1),
+            patch("museloop.services.inbox_service.status_monitor", sm),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.get_backend", return_value=backend
+                "museloop.services.inbox_service.get_backend", return_value=backend
             ),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.get_pending_messages",
+                "museloop.services.inbox_service.get_pending_messages",
                 return_value=[_make_message()],
             ),
-            patch("cli_agent_orchestrator.services.inbox_service.update_message_status"),
+            patch("museloop.services.inbox_service.update_message_status"),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.terminal_service.dispatch_input",
+                "museloop.services.inbox_service.terminal_service.dispatch_input",
                 boundary,
             ),
             # The real recovery helper; only the composer read and the key sink are stubbed.
@@ -588,7 +588,7 @@ class TestHerdrAppInboxSubmitConfirmation:
 
     @staticmethod
     def _monitor(status, started=False):
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
+        from museloop.services.status_monitor import StatusObservation
 
         sm = MagicMock()
         sm._status = status
@@ -601,15 +601,15 @@ class TestHerdrAppInboxSubmitConfirmation:
 
     @staticmethod
     def _claude_code():
-        from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
+        from museloop.providers.claude_code import ClaudeCodeProvider
 
-        provider = ClaudeCodeProvider("term-1", "cao-a", "w1")
+        provider = ClaudeCodeProvider("term-1", "museloop-a", "w1")
         assert provider.paste_submit_delay == 2.0  # herdr-core gives it 0.2 s
         return provider
 
     def test_swallowed_enter_is_resent_for_claude_code(self, herdr_app):
         """COMPLETED before the send, COMPLETED after, no native activity: Enter again."""
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         assert herdr_app.supports_event_inbox() and herdr_app.event_inbox_confirms_submit()
         sm = self._monitor(TerminalStatus.COMPLETED)
@@ -646,9 +646,9 @@ class TestHerdrAppInboxSubmitConfirmation:
         assert enters == []
 
     def test_herdr_tui_keeps_skipping_confirmation(self):
-        from cli_agent_orchestrator.backends.base import TerminalBackend
-        from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
-        from cli_agent_orchestrator.backends.tmux_backend import TmuxBackend
+        from museloop.backends.base import TerminalBackend
+        from museloop.backends.herdr_backend import HerdrBackend
+        from museloop.backends.tmux_backend import TmuxBackend
 
         # Its inbox service delivers on the event loop, where the wait would block.
         assert (
@@ -667,7 +667,7 @@ class TestCodexEmptyTurnInboxIntegration:
         self, word_wrapped
     ):
         """A real Codex completion verdict wakes inbox delivery for each notice."""
-        from cli_agent_orchestrator.providers.codex import CodexProvider
+        from museloop.providers.codex import CodexProvider
 
         loop = asyncio.get_running_loop()
         event_bus = EventBus()
@@ -732,29 +732,29 @@ class TestCodexEmptyTurnInboxIntegration:
             # (#78). Its StatusMonitor runs on a frozen fake clock and produces no
             # output chunks, so no post-boundary status stamp can ever be earned
             # and every delivery would pay the full confirmation timeout.
-            patch("cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False),
-            patch("cli_agent_orchestrator.services.inbox_service.bus", event_bus),
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor", status_monitor),
+            patch("museloop.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False),
+            patch("museloop.services.inbox_service.bus", event_bus),
+            patch("museloop.services.inbox_service.status_monitor", status_monitor),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.get_pending_messages",
+                "museloop.services.inbox_service.get_pending_messages",
                 side_effect=pending,
             ),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.update_message_status",
+                "museloop.services.inbox_service.update_message_status",
                 side_effect=update,
             ),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.terminal_service.dispatch_input",
+                "museloop.services.inbox_service.terminal_service.dispatch_input",
                 side_effect=dispatch_input,
             ),
-            patch("cli_agent_orchestrator.services.status_monitor.bus", event_bus),
+            patch("museloop.services.status_monitor.bus", event_bus),
             patch(
-                "cli_agent_orchestrator.services.status_monitor.provider_manager.get_provider",
+                "museloop.services.status_monitor.provider_manager.get_provider",
                 return_value=provider,
             ),
-            patch("cli_agent_orchestrator.providers.codex.get_backend", return_value=backend),
+            patch("museloop.providers.codex.get_backend", return_value=backend),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.list_pending_receiver_ids_older_than"
+                "museloop.services.inbox_service.list_pending_receiver_ids_older_than"
             ) as recovery_poll,
         ):
             subscriber = asyncio.create_task(service.run())
@@ -803,14 +803,14 @@ class TestDeliverPending:
         test here. None of these tests are about that confirmation path.
         """
         with patch(
-            "cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False
+            "museloop.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False
         ):
             yield
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_empty_inbox_returns_zero(self, mock_get, mock_monitor, mock_term_svc, mock_update):
         mock_get.return_value = []
         assert InboxService().deliver_pending("term-1") == 0
@@ -829,10 +829,10 @@ class TestDeliverPending:
             (TerminalInputBlockedReason.PROVIDER_ERROR, MessageStatus.FAILED, 0),
         ],
     )
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_refused_send_return_contract(
         self,
         mock_get,
@@ -854,10 +854,10 @@ class TestDeliverPending:
             call(1, expected_status),
         ]
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_delivered_count_survives_transient_refusal(
         self, mock_get, mock_monitor, mock_term_svc, mock_update
     ):
@@ -875,11 +875,11 @@ class TestDeliverPending:
             call(2, MessageStatus.PENDING),
         ]
 
-    @patch("cli_agent_orchestrator.services.inbox_service.EAGER_INBOX_DELIVERY", False)
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.EAGER_INBOX_DELIVERY", False)
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_locked_delivery_returns_deferred_when_gate_closed(
         self, mock_get, mock_monitor, mock_term_svc, mock_update
     ):
@@ -891,10 +891,10 @@ class TestDeliverPending:
         mock_term_svc.dispatch_input.assert_not_called()
         mock_update.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_delivers_message_when_idle(self, mock_get, mock_monitor, mock_term_svc, mock_update):
         mock_get.return_value = [_make_message()]
         mock_monitor.get_status.return_value = TerminalStatus.IDLE
@@ -909,10 +909,10 @@ class TestDeliverPending:
             1, MessageStatus.DELIVERED, expected_status=MessageStatus.PENDING
         )
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_delivers_message_when_completed(
         self, mock_get, mock_monitor, mock_term_svc, mock_update
     ):
@@ -929,14 +929,14 @@ class TestDeliverPending:
             1, MessageStatus.DELIVERED, expected_status=MessageStatus.PENDING
         )
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_codex_background_completion_releases_pending_message(
         self, mock_get, mock_monitor, mock_term_svc, mock_update
     ):
-        from cli_agent_orchestrator.providers.codex import CodexProvider
+        from museloop.providers.codex import CodexProvider
 
         provider = CodexProvider("term-1", "session", "window")
         provider._codex_version = (0, 169, 0)
@@ -971,10 +971,10 @@ class TestDeliverPending:
             1, MessageStatus.DELIVERED, expected_status=MessageStatus.PENDING
         )
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_skips_when_no_pending_messages(
         self, mock_get, mock_monitor, mock_term_svc, mock_update
     ):
@@ -986,10 +986,10 @@ class TestDeliverPending:
         mock_term_svc.dispatch_input.assert_not_called()
         mock_update.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_skips_when_processing(self, mock_get, mock_monitor, mock_term_svc, mock_update):
         mock_get.return_value = [_make_message()]
         mock_monitor.get_status.return_value = TerminalStatus.PROCESSING
@@ -1000,10 +1000,10 @@ class TestDeliverPending:
         mock_term_svc.dispatch_input.assert_not_called()
         mock_update.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_skips_when_unknown(self, mock_get, mock_monitor, mock_term_svc, mock_update):
         mock_get.return_value = [_make_message()]
         mock_monitor.get_status.return_value = TerminalStatus.UNKNOWN
@@ -1014,10 +1014,10 @@ class TestDeliverPending:
         mock_term_svc.dispatch_input.assert_not_called()
         mock_update.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_delivers_multiple_messages_concatenated(
         self, mock_get, mock_monitor, mock_term_svc, mock_update
     ):
@@ -1034,10 +1034,10 @@ class TestDeliverPending:
         )
         assert mock_update.call_count == 2
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_delivers_all_when_num_messages_zero(
         self, mock_get, mock_monitor, mock_term_svc, mock_update
     ):
@@ -1054,21 +1054,21 @@ class TestDeliverPending:
         )
         assert mock_update.call_count == 3
 
-    @patch("cli_agent_orchestrator.services.inbox_service.record_delivery_failure", return_value=1)
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.record_delivery_failure", return_value=1)
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_a_value_error_before_the_send_fails_the_message_as_not_sent_at_once(
         self, mock_get, mock_monitor, mock_update, _record
     ):
         """The ValueError dispatch_input keeps for its 404 is still "nothing typed", not "may have"."""
-        from cli_agent_orchestrator.models.inbox import DeliveryOutcome
+        from museloop.models.inbox import DeliveryOutcome
 
-        meta = {"tmux_session": "cao-s", "tmux_window": "w1", "provider": "claude_code"}
+        meta = {"tmux_session": "museloop-s", "tmux_window": "w1", "provider": "claude_code"}
         mock_get.return_value = [_make_message()]
         mock_monitor.get_status.return_value = TerminalStatus.IDLE
         outcomes = []
-        ts = "cli_agent_orchestrator.services.terminal_service"
+        ts = "museloop.services.terminal_service"
         with (
             patch(f"{ts}.get_terminal_metadata", return_value=meta),
             patch(f"{ts}.terminal_input_refusal", return_value=None),
@@ -1138,11 +1138,11 @@ class TestDeliverPending:
             "uncertain-run-then-delivered-run",
         ],
     )
-    @patch("cli_agent_orchestrator.services.inbox_service.record_delivery_failure")
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.record_delivery_failure")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_returns_what_the_caller_needs_to_know_about_the_queue(
         self,
         mock_get,
@@ -1175,10 +1175,10 @@ class TestDeliverPending:
 
         assert delivered == expected
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_marks_failed_on_send_error(self, mock_get, mock_monitor, mock_term_svc, mock_update):
         mock_get.return_value = [_make_message()]
         mock_monitor.get_status.return_value = TerminalStatus.IDLE
@@ -1194,10 +1194,10 @@ class TestDeliverPending:
             call(1, MessageStatus.FAILED),
         ]
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_marks_delivered_before_send_input(
         self, mock_get, mock_monitor, mock_term_svc, mock_update
     ):
@@ -1223,10 +1223,10 @@ class TestDeliverPending:
         assert order[0] == ("update", (1, MessageStatus.DELIVERED))
         assert order[1][0] == "send"
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_resolution_failure_leaves_message_pending(
         self, mock_get, mock_monitor, mock_term_svc, mock_update
     ):
@@ -1248,10 +1248,10 @@ class TestDeliverPending:
         assert mock_update.call_args_list[-1] == call(1, MessageStatus.PENDING)
         assert call(1, MessageStatus.FAILED) not in mock_update.call_args_list
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_concurrent_delivery_for_one_terminal_sends_exactly_once(
         self, mock_get, mock_monitor, mock_term_svc, mock_update
     ):
@@ -1313,13 +1313,13 @@ class TestClaimAcrossLockDomains:
     """
 
     def test_two_services_that_both_read_one_pending_row_send_it_once(self, isolated_memory_db):
-        from cli_agent_orchestrator.clients.database import (
+        from museloop.clients.database import (
             create_inbox_message,
             create_terminal,
             get_inbox_messages,
         )
 
-        create_terminal("term-1", "cao-s", "sup", "claude_code")
+        create_terminal("term-1", "museloop-s", "sup", "claude_code")
         create_inbox_message("sender-1", "term-1", "run this once")
 
         # deliver_pending reads the status once, between reading the row and
@@ -1342,9 +1342,9 @@ class TestClaimAcrossLockDomains:
                 both_have_read.abort()
 
         with (
-            patch("cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False),
-            patch("cli_agent_orchestrator.services.inbox_service.terminal_service") as term,
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor") as monitor,
+            patch("museloop.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False),
+            patch("museloop.services.inbox_service.terminal_service") as term,
+            patch("museloop.services.inbox_service.status_monitor") as monitor,
         ):
             monitor.get_status.side_effect = status_after_read
             term.dispatch_input.return_value = 0
@@ -1368,7 +1368,7 @@ class TestClaimAcrossLockDomains:
 
 
 class TestEagerInboxDelivery:
-    """Tests for eager inbox delivery (CAO_EAGER_INBOX_DELIVERY).
+    """Tests for eager inbox delivery (MUSELOOP_EAGER_INBOX_DELIVERY).
 
     Covers the relaxed status gate in deliver_pending() that allows PROCESSING
     and WAITING_USER_ANSWER delivery when the env var is enabled and the
@@ -1382,15 +1382,15 @@ class TestEagerInboxDelivery:
         the real 8s timeout. See TestDeliverPending's fixture of the same name.
         """
         with patch(
-            "cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False
+            "museloop.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False
         ):
             yield
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.provider_manager")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_delivery_idle_status_always_works(
         self, mock_get, mock_monitor, mock_pm, mock_term_svc, mock_update
     ):
@@ -1401,17 +1401,17 @@ class TestEagerInboxDelivery:
         provider.accepts_input_while_processing = False
         mock_pm.get_provider.return_value = provider
 
-        with patch("cli_agent_orchestrator.services.inbox_service.EAGER_INBOX_DELIVERY", False):
+        with patch("museloop.services.inbox_service.EAGER_INBOX_DELIVERY", False):
             svc = InboxService()
             svc.deliver_pending("t1")
 
         mock_term_svc.dispatch_input.assert_called_once()
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.provider_manager")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_delivery_completed_status_always_works(
         self, mock_get, mock_monitor, mock_pm, mock_term_svc, mock_update
     ):
@@ -1422,17 +1422,17 @@ class TestEagerInboxDelivery:
         provider.accepts_input_while_processing = False
         mock_pm.get_provider.return_value = provider
 
-        with patch("cli_agent_orchestrator.services.inbox_service.EAGER_INBOX_DELIVERY", False):
+        with patch("museloop.services.inbox_service.EAGER_INBOX_DELIVERY", False):
             svc = InboxService()
             svc.deliver_pending("t1")
 
         mock_term_svc.dispatch_input.assert_called_once()
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.provider_manager")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_delivery_processing_with_eager_enabled_and_capable_provider(
         self, mock_get, mock_monitor, mock_pm, mock_term_svc, mock_update
     ):
@@ -1443,17 +1443,17 @@ class TestEagerInboxDelivery:
         provider.accepts_input_while_processing = True
         mock_pm.get_provider.return_value = provider
 
-        with patch("cli_agent_orchestrator.services.inbox_service.EAGER_INBOX_DELIVERY", True):
+        with patch("museloop.services.inbox_service.EAGER_INBOX_DELIVERY", True):
             svc = InboxService()
             svc.deliver_pending("t1")
 
         mock_term_svc.dispatch_input.assert_called_once()
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.provider_manager")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_delivery_processing_with_eager_enabled_and_non_capable_provider(
         self, mock_get, mock_monitor, mock_pm, mock_term_svc, mock_update
     ):
@@ -1464,17 +1464,17 @@ class TestEagerInboxDelivery:
         provider.accepts_input_while_processing = False
         mock_pm.get_provider.return_value = provider
 
-        with patch("cli_agent_orchestrator.services.inbox_service.EAGER_INBOX_DELIVERY", True):
+        with patch("museloop.services.inbox_service.EAGER_INBOX_DELIVERY", True):
             svc = InboxService()
             svc.deliver_pending("t1")
 
         mock_term_svc.dispatch_input.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.provider_manager")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_delivery_processing_with_eager_disabled(
         self, mock_get, mock_monitor, mock_pm, mock_term_svc, mock_update
     ):
@@ -1485,17 +1485,17 @@ class TestEagerInboxDelivery:
         provider.accepts_input_while_processing = True
         mock_pm.get_provider.return_value = provider
 
-        with patch("cli_agent_orchestrator.services.inbox_service.EAGER_INBOX_DELIVERY", False):
+        with patch("museloop.services.inbox_service.EAGER_INBOX_DELIVERY", False):
             svc = InboxService()
             svc.deliver_pending("t1")
 
         mock_term_svc.dispatch_input.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.provider_manager")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_delivery_waiting_user_answer_holds_for_dialog_blocking_provider(
         self, mock_get, mock_monitor, mock_pm, mock_term_svc, mock_update
     ):
@@ -1515,7 +1515,7 @@ class TestEagerInboxDelivery:
         provider.blocks_orchestrated_input_while_waiting_user_answer = True
         mock_pm.get_provider.return_value = provider
 
-        with patch("cli_agent_orchestrator.services.inbox_service.EAGER_INBOX_DELIVERY", True):
+        with patch("museloop.services.inbox_service.EAGER_INBOX_DELIVERY", True):
             svc = InboxService()
             svc.deliver_pending("t1")
 
@@ -1523,11 +1523,11 @@ class TestEagerInboxDelivery:
         # Held, not consumed: the optimistic DELIVERED mark must not be written.
         mock_update.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.provider_manager")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_delivery_waiting_user_answer_delivers_for_non_blocking_provider(
         self, mock_get, mock_monitor, mock_pm, mock_term_svc, mock_update
     ):
@@ -1545,17 +1545,17 @@ class TestEagerInboxDelivery:
         provider.blocks_orchestrated_input_while_waiting_user_answer = False
         mock_pm.get_provider.return_value = provider
 
-        with patch("cli_agent_orchestrator.services.inbox_service.EAGER_INBOX_DELIVERY", True):
+        with patch("museloop.services.inbox_service.EAGER_INBOX_DELIVERY", True):
             svc = InboxService()
             svc.deliver_pending("t1")
 
         mock_term_svc.dispatch_input.assert_called_once()
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.provider_manager")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_held_dialog_message_delivers_once_the_terminal_is_idle(
         self, mock_get, mock_monitor, mock_pm, mock_term_svc, mock_update
     ):
@@ -1566,7 +1566,7 @@ class TestEagerInboxDelivery:
         provider.blocks_orchestrated_input_while_waiting_user_answer = True
         mock_pm.get_provider.return_value = provider
 
-        with patch("cli_agent_orchestrator.services.inbox_service.EAGER_INBOX_DELIVERY", True):
+        with patch("museloop.services.inbox_service.EAGER_INBOX_DELIVERY", True):
             svc = InboxService()
             mock_monitor.get_status.return_value = TerminalStatus.WAITING_USER_ANSWER
             svc.deliver_pending("t1")
@@ -1578,11 +1578,11 @@ class TestEagerInboxDelivery:
 
         mock_term_svc.dispatch_input.assert_called_once()
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.provider_manager")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_delivery_error_status_never_delivers(
         self, mock_get, mock_monitor, mock_pm, mock_term_svc, mock_update
     ):
@@ -1593,17 +1593,17 @@ class TestEagerInboxDelivery:
         provider.accepts_input_while_processing = True
         mock_pm.get_provider.return_value = provider
 
-        with patch("cli_agent_orchestrator.services.inbox_service.EAGER_INBOX_DELIVERY", True):
+        with patch("museloop.services.inbox_service.EAGER_INBOX_DELIVERY", True):
             svc = InboxService()
             svc.deliver_pending("t1")
 
         mock_term_svc.dispatch_input.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.provider_manager")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_dispatch_input_blocked_dialog_refusal_stays_pending_without_resampling_status(
         self, mock_get, mock_monitor, mock_pm, mock_term_svc, mock_update
     ):
@@ -1632,11 +1632,11 @@ class TestEagerInboxDelivery:
         assert mock_monitor.get_status.call_count == 1
         mock_update.assert_called_with(1, MessageStatus.PENDING)
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.provider_manager")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_dispatch_input_blocked_provider_error_refusal_still_fails(
         self, mock_get, mock_monitor, mock_pm, mock_term_svc, mock_update
     ):
@@ -1658,7 +1658,7 @@ class TestEagerInboxDelivery:
 class TestPollOpenCodePendingMessages:
     """Tests for the OpenCode inbox poller."""
 
-    @patch("cli_agent_orchestrator.services.inbox_service.list_pending_receiver_ids_by_provider")
+    @patch("museloop.services.inbox_service.list_pending_receiver_ids_by_provider")
     def test_polls_pending_opencode_receivers(self, mock_list_receivers):
         """Test poller attempts delivery for each pending OpenCode receiver."""
         mock_list_receivers.return_value = ["receiver-1", "receiver-2"]
@@ -1673,7 +1673,7 @@ class TestPollOpenCodePendingMessages:
             call("receiver-2", registry=None, source="opencode-poll"),
         ]
 
-    @patch("cli_agent_orchestrator.services.inbox_service.list_pending_receiver_ids_by_provider")
+    @patch("museloop.services.inbox_service.list_pending_receiver_ids_by_provider")
     def test_survives_per_receiver_failure(self, mock_list_receivers):
         """Test one failed receiver does not stop the poll loop."""
         mock_list_receivers.return_value = ["receiver-1", "receiver-2"]
@@ -1688,8 +1688,8 @@ class TestPollOpenCodePendingMessages:
 class TestReconcileOrphanedMessages:
     """Tests for the provider-agnostic inbox reconciliation sweep (issue #131)."""
 
-    @patch("cli_agent_orchestrator.services.inbox_service.fail_orphaned_pending_messages")
-    @patch("cli_agent_orchestrator.services.inbox_service.list_pending_receiver_ids_older_than")
+    @patch("museloop.services.inbox_service.fail_orphaned_pending_messages")
+    @patch("museloop.services.inbox_service.list_pending_receiver_ids_older_than")
     def test_sweep_fails_and_logs_messages_whose_receiver_row_is_gone(
         self, mock_list_receivers, mock_fail_orphans, caplog
     ):
@@ -1699,7 +1699,7 @@ class TestReconcileOrphanedMessages:
 
         svc = InboxService()
         svc.deliver_pending = MagicMock()
-        with caplog.at_level("WARNING", logger="cli_agent_orchestrator.services.inbox_service"):
+        with caplog.at_level("WARNING", logger="museloop.services.inbox_service"):
             svc.reconcile_orphaned_messages()
 
         mock_fail_orphans.assert_called_once_with(INBOX_RECONCILE_GRACE_SECONDS)
@@ -1707,8 +1707,8 @@ class TestReconcileOrphanedMessages:
         assert "msg-1, msg-2" in caplog.text
         assert "receiver terminal no longer exists" in caplog.text
 
-    @patch("cli_agent_orchestrator.services.inbox_service.fail_orphaned_pending_messages")
-    @patch("cli_agent_orchestrator.services.inbox_service.list_pending_receiver_ids_older_than")
+    @patch("museloop.services.inbox_service.fail_orphaned_pending_messages")
+    @patch("museloop.services.inbox_service.list_pending_receiver_ids_older_than")
     def test_sweep_still_delivers_when_the_orphan_pass_fails(
         self, mock_list_receivers, mock_fail_orphans
     ):
@@ -1725,10 +1725,10 @@ class TestReconcileOrphanedMessages:
         )
 
     @patch(
-        "cli_agent_orchestrator.services.inbox_service.fail_orphaned_pending_messages",
+        "museloop.services.inbox_service.fail_orphaned_pending_messages",
         return_value=[],
     )
-    @patch("cli_agent_orchestrator.services.inbox_service.list_pending_receiver_ids_older_than")
+    @patch("museloop.services.inbox_service.list_pending_receiver_ids_older_than")
     def test_reconciles_stale_receivers(self, mock_list_receivers, mock_fail_orphans):
         """Sweep attempts delivery for each receiver with an orphaned message."""
         mock_list_receivers.return_value = ["receiver-1", "receiver-2"]
@@ -1744,10 +1744,10 @@ class TestReconcileOrphanedMessages:
         ]
 
     @patch(
-        "cli_agent_orchestrator.services.inbox_service.fail_orphaned_pending_messages",
+        "museloop.services.inbox_service.fail_orphaned_pending_messages",
         return_value=[],
     )
-    @patch("cli_agent_orchestrator.services.inbox_service.list_pending_receiver_ids_older_than")
+    @patch("museloop.services.inbox_service.list_pending_receiver_ids_older_than")
     def test_survives_per_receiver_failure(self, mock_list_receivers, mock_fail_orphans):
         """One failed receiver does not stop the sweep."""
         mock_list_receivers.return_value = ["receiver-1", "receiver-2"]
@@ -1775,7 +1775,7 @@ class TestRun:
             }
         )
 
-        with patch("cli_agent_orchestrator.services.inbox_service.bus") as mock_bus:
+        with patch("museloop.services.inbox_service.bus") as mock_bus:
             mock_bus.subscribe.return_value = queue
 
             # Run one iteration then cancel
@@ -1805,7 +1805,7 @@ class TestRun:
             }
         )
 
-        with patch("cli_agent_orchestrator.services.inbox_service.bus") as mock_bus:
+        with patch("museloop.services.inbox_service.bus") as mock_bus:
             mock_bus.subscribe.return_value = queue
 
             task = asyncio.create_task(svc.run())
@@ -1831,7 +1831,7 @@ class TestRun:
             }
         )
 
-        with patch("cli_agent_orchestrator.services.inbox_service.bus") as mock_bus:
+        with patch("museloop.services.inbox_service.bus") as mock_bus:
             mock_bus.subscribe.return_value = queue
 
             task = asyncio.create_task(svc.run())
@@ -1862,7 +1862,7 @@ class TestRun:
             }
         )
 
-        with patch("cli_agent_orchestrator.services.inbox_service.bus") as mock_bus:
+        with patch("museloop.services.inbox_service.bus") as mock_bus:
             mock_bus.subscribe.return_value = queue
 
             task = asyncio.create_task(svc.run(registry))
@@ -1894,9 +1894,9 @@ class TestRun:
         )
 
         with (
-            patch("cli_agent_orchestrator.services.inbox_service.bus") as mock_bus,
+            patch("museloop.services.inbox_service.bus") as mock_bus,
             patch(
-                "cli_agent_orchestrator.services.inbox_service.asyncio.to_thread",
+                "museloop.services.inbox_service.asyncio.to_thread",
                 new_callable=AsyncMock,
             ) as mock_to_thread,
         ):
@@ -1946,7 +1946,7 @@ class TestDeliveryIsolation:
         await queue.put(self._idle_event("term-A"))
         await queue.put(self._idle_event("term-B"))
 
-        with patch("cli_agent_orchestrator.services.inbox_service.bus") as mock_bus:
+        with patch("museloop.services.inbox_service.bus") as mock_bus:
             mock_bus.subscribe.return_value = queue
             task = asyncio.create_task(svc.run())
             try:
@@ -1985,7 +1985,7 @@ class TestDeliveryIsolation:
         queue = asyncio.Queue()
         await queue.put(self._idle_event("term-A"))
 
-        with patch("cli_agent_orchestrator.services.inbox_service.bus") as mock_bus:
+        with patch("museloop.services.inbox_service.bus") as mock_bus:
             mock_bus.subscribe.return_value = queue
             task = asyncio.create_task(svc.run())
             try:
@@ -2014,8 +2014,8 @@ class TestDeliveryIsolation:
         await queue.put(self._idle_event("term-B"))
 
         with (
-            patch("cli_agent_orchestrator.services.inbox_service.bus") as mock_bus,
-            patch("cli_agent_orchestrator.services.inbox_service.logger") as mock_logger,
+            patch("museloop.services.inbox_service.bus") as mock_bus,
+            patch("museloop.services.inbox_service.logger") as mock_logger,
         ):
             mock_bus.subscribe.return_value = queue
             task = asyncio.create_task(svc.run())
@@ -2033,17 +2033,17 @@ class TestDeliveryIsolation:
 
         svc = InboxService()
         with (
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor", sm),
+            patch("museloop.services.inbox_service.status_monitor", sm),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.get_pending_messages",
+                "museloop.services.inbox_service.get_pending_messages",
                 return_value=[_make_message()],
             ),
-            patch("cli_agent_orchestrator.services.inbox_service.update_message_status"),
+            patch("museloop.services.inbox_service.update_message_status"),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.terminal_service.dispatch_input",
+                "museloop.services.inbox_service.terminal_service.dispatch_input",
                 side_effect=lambda *a, **k: order.append("paste") or 7,
             ),
-            patch("cli_agent_orchestrator.services.inbox_service.get_backend") as backend,
+            patch("museloop.services.inbox_service.get_backend") as backend,
             patch.object(
                 svc, "_confirm_submitted", side_effect=lambda *a, **k: order.append("confirm")
             ),
@@ -2056,7 +2056,7 @@ class TestDeliveryIsolation:
     def test_after_dispatch_fires_once_even_when_nothing_is_pending(self):
         fired = []
         with patch(
-            "cli_agent_orchestrator.services.inbox_service.get_pending_messages", return_value=[]
+            "museloop.services.inbox_service.get_pending_messages", return_value=[]
         ):
             InboxService().deliver_pending("term-1", after_dispatch=lambda: fired.append(1))
         assert fired == [1]
@@ -2064,7 +2064,7 @@ class TestDeliveryIsolation:
     def test_after_dispatch_fires_once_when_delivery_raises(self):
         fired = []
         with patch(
-            "cli_agent_orchestrator.services.inbox_service.get_pending_messages",
+            "museloop.services.inbox_service.get_pending_messages",
             side_effect=RuntimeError("db down"),
         ):
             with pytest.raises(RuntimeError):
@@ -2076,11 +2076,11 @@ class TestDeliveryIsolation:
         [
             (
                 "reconcile_orphaned_messages",
-                "cli_agent_orchestrator.services.inbox_service.list_pending_receiver_ids_older_than",
+                "museloop.services.inbox_service.list_pending_receiver_ids_older_than",
             ),
             (
                 "poll_opencode_pending_messages",
-                "cli_agent_orchestrator.services.inbox_service.list_pending_receiver_ids_by_provider",
+                "museloop.services.inbox_service.list_pending_receiver_ids_by_provider",
             ),
         ],
     )
@@ -2104,7 +2104,7 @@ class TestDeliveryIsolation:
             with (
                 patch(lister, return_value=["term-A", "term-B"]),
                 patch(
-                    "cli_agent_orchestrator.services.inbox_service.fail_orphaned_pending_messages",
+                    "museloop.services.inbox_service.fail_orphaned_pending_messages",
                     return_value=[],
                 ),
             ):
@@ -2128,11 +2128,11 @@ class TestDeliveryIsolation:
         svc.deliver_pending = MagicMock(side_effect=[RuntimeError("boom"), None])
         with (
             patch(
-                "cli_agent_orchestrator.services.inbox_service.list_pending_receiver_ids_older_than",
+                "museloop.services.inbox_service.list_pending_receiver_ids_older_than",
                 return_value=["term-A", "term-B"],
             ),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.fail_orphaned_pending_messages",
+                "museloop.services.inbox_service.fail_orphaned_pending_messages",
                 return_value=[],
             ),
         ):
@@ -2192,8 +2192,8 @@ class TestInboxRecoveryNeverDuplicates:
     def _deliver(self, provider, provider_type, screen, caplog=None):
         import sys
 
-        from cli_agent_orchestrator.services import terminal_service as ts
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
+        from museloop.services import terminal_service as ts
+        from museloop.services.status_monitor import StatusObservation
 
         pane = self._Pane(screen)
         message = _make_message(message=self.MESSAGE)
@@ -2212,15 +2212,15 @@ class TestInboxRecoveryNeverDuplicates:
         provider_module = sys.modules[type(provider).__module__]
         with (
             patch(
-                "cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_CONFIRM_TIMEOUT", 0.0
+                "museloop.services.inbox_service.INBOX_SUBMIT_CONFIRM_TIMEOUT", 0.0
             ),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.get_pending_messages",
+                "museloop.services.inbox_service.get_pending_messages",
                 return_value=[message],
             ),
-            patch("cli_agent_orchestrator.services.inbox_service.update_message_status"),
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor", sm),
-            patch("cli_agent_orchestrator.services.inbox_service.get_backend", return_value=pane),
+            patch("museloop.services.inbox_service.update_message_status"),
+            patch("museloop.services.inbox_service.status_monitor", sm),
+            patch("museloop.services.inbox_service.get_backend", return_value=pane),
             patch.object(ts, "status_monitor", sm),
             patch.object(ts, "get_backend", return_value=pane),
             patch.object(
@@ -2257,7 +2257,7 @@ class TestInboxRecoveryNeverDuplicates:
         whole message on top of the first copy."""
         import logging
 
-        from cli_agent_orchestrator.providers.manager import ProviderManager
+        from museloop.providers.manager import ProviderManager
 
         provider = self._make_provider(ProviderManager.provider_class(provider_type))
         screen = (self.FIXTURES / fixture).read_text()
@@ -2274,7 +2274,7 @@ class TestInboxRecoveryNeverDuplicates:
         """The class, enumerated: for every registered provider, a swallowed
         Enter followed by the recovery never yields two copies of the message
         in one submission and never fires post_send_message twice."""
-        from cli_agent_orchestrator.providers.manager import ProviderManager
+        from museloop.providers.manager import ProviderManager
 
         provider = self._make_provider(ProviderManager.provider_class(provider_type))
         pane, events = self._deliver(provider, provider_type, "")
@@ -2289,7 +2289,7 @@ class TestInboxRecoveryNeverDuplicates:
         probe reads COMPLETED, but that completion is not this delivery's."""
         import logging
 
-        from cli_agent_orchestrator.providers.opencode_cli import OpenCodeCliProvider
+        from museloop.providers.opencode_cli import OpenCodeCliProvider
 
         provider = OpenCodeCliProvider("term-1", "s", "w")
         screen = (self.FIXTURES / "opencode_cli_completed.txt").read_text()
@@ -2358,10 +2358,10 @@ class TestSwallowedEnterRecoveryOnRealComposers:
     ):
         import sys
 
-        from cli_agent_orchestrator.providers.manager import ProviderManager
-        from cli_agent_orchestrator.services import terminal_service as ts
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
-        from cli_agent_orchestrator.utils.text import strip_terminal_escapes
+        from museloop.providers.manager import ProviderManager
+        from museloop.services import terminal_service as ts
+        from museloop.services.status_monitor import StatusObservation
+        from museloop.utils.text import strip_terminal_escapes
 
         provider = TestInboxRecoveryNeverDuplicates._make_provider(
             ProviderManager.provider_class(provider_type)
@@ -2393,18 +2393,18 @@ class TestSwallowedEnterRecoveryOnRealComposers:
         provider_module = sys.modules[type(provider).__module__]
         with (
             patch(
-                "cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_CONFIRM_TIMEOUT", 0.0
+                "museloop.services.inbox_service.INBOX_SUBMIT_CONFIRM_TIMEOUT", 0.0
             ),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.get_pending_messages",
+                "museloop.services.inbox_service.get_pending_messages",
                 side_effect=pending,
             ),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.update_message_status",
+                "museloop.services.inbox_service.update_message_status",
                 side_effect=mark,
             ),
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor", sm),
-            patch("cli_agent_orchestrator.services.inbox_service.get_backend", return_value=pane),
+            patch("museloop.services.inbox_service.status_monitor", sm),
+            patch("museloop.services.inbox_service.get_backend", return_value=pane),
             patch.object(ts, "status_monitor", sm),
             patch.object(ts, "get_backend", return_value=pane),
             patch.object(
@@ -2436,8 +2436,8 @@ class TestSwallowedEnterRecoveryOnRealComposers:
 
 class TestCodexNoStatusSubmitRecovery:
     def test_contiguous_status_path_does_not_submit_unrelated_draft(self):
-        from cli_agent_orchestrator.providers.codex import CodexProvider
-        from cli_agent_orchestrator.services import terminal_service as ts
+        from museloop.providers.codex import CodexProvider
+        from museloop.services import terminal_service as ts
 
         message = "/tmp/project"
         provider = CodexProvider("term-1", "s", "w")
@@ -2476,8 +2476,8 @@ class TestCodexNoStatusSubmitRecovery:
         ],
     )
     def test_match_only_in_certain_composer_text(self, message, expected):
-        from cli_agent_orchestrator.providers.codex import CodexProvider
-        from cli_agent_orchestrator.services import terminal_service as ts
+        from museloop.providers.codex import CodexProvider
+        from museloop.services import terminal_service as ts
 
         pane = MagicMock()
         pane.get_history.return_value = (
@@ -2501,9 +2501,9 @@ class TestCodexNoStatusSubmitRecovery:
     def test_swallowed_enter_recovers_without_repeating_paste(
         self, path, execution_observed, multiline, prefix
     ):
-        from cli_agent_orchestrator.providers.codex import CodexProvider
-        from cli_agent_orchestrator.services import terminal_service as ts
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
+        from museloop.providers.codex import CodexProvider
+        from museloop.services import terminal_service as ts
+        from museloop.services.status_monitor import StatusObservation
 
         message = f"check foo\n  {prefix} {path}" if multiline else f"check foo · {path} and report"
         screen = (
@@ -2527,10 +2527,10 @@ class TestCodexNoStatusSubmitRecovery:
         )
         with (
             patch(
-                "cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_CONFIRM_TIMEOUT", 0.0
+                "museloop.services.inbox_service.INBOX_SUBMIT_CONFIRM_TIMEOUT", 0.0
             ),
-            patch("cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_MAX_RESUBMITS", 1),
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor", sm),
+            patch("museloop.services.inbox_service.INBOX_SUBMIT_MAX_RESUBMITS", 1),
+            patch("museloop.services.inbox_service.status_monitor", sm),
             patch.object(ts, "status_monitor", sm),
             patch.object(ts, "get_backend", return_value=pane),
             patch.object(
@@ -2554,8 +2554,8 @@ class TestCodexNoStatusSubmitRecovery:
         assert confirmed is execution_observed
 
     def test_previous_message_in_history_is_not_in_empty_composer(self):
-        from cli_agent_orchestrator.providers.codex import CodexProvider
-        from cli_agent_orchestrator.services import terminal_service as ts
+        from museloop.providers.codex import CodexProvider
+        from museloop.services import terminal_service as ts
 
         message = "check foo · /tmp/x and report"
         pane = MagicMock()
@@ -2608,8 +2608,8 @@ class TestInboxRecoveryCoverageByProvider:
     }
 
     def test_every_provider_either_reads_its_composer_or_is_listed(self):
-        from cli_agent_orchestrator.providers.base import BaseProvider
-        from cli_agent_orchestrator.providers.manager import ProviderManager
+        from museloop.providers.base import BaseProvider
+        from museloop.providers.manager import ProviderManager
 
         without_reader = set()
         for provider_type in ProviderType:
@@ -2656,8 +2656,8 @@ class TestDialogGuardCoversSubmitRecovery:
 
     def test_overlap_matches_providers_with_dialog_block_and_reader(self):
         """Enumerated, not assumed: which providers both features apply to."""
-        from cli_agent_orchestrator.providers.base import BaseProvider
-        from cli_agent_orchestrator.providers.manager import ProviderManager
+        from museloop.providers.base import BaseProvider
+        from museloop.providers.manager import ProviderManager
 
         overlap = set()
         for provider_type in ProviderType:
@@ -2687,7 +2687,7 @@ class TestDialogGuardCoversSubmitRecovery:
         reach on these captures. The separate guard tests also cover a dialog
         that leaves the composer visible.
         """
-        from cli_agent_orchestrator.providers.manager import ProviderManager
+        from museloop.providers.manager import ProviderManager
 
         provider = TestInboxRecoveryNeverDuplicates._make_provider(
             ProviderManager.provider_class(provider_type)
@@ -2715,8 +2715,8 @@ class TestDialogGuardCoversSubmitRecovery:
         forward-looking shape the real extractors do not produce today. That is
         #1004's bare-Enter case landing on #896's forbidden state.
         """
-        from cli_agent_orchestrator.services import terminal_service as ts
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
+        from museloop.services import terminal_service as ts
+        from museloop.services.status_monitor import StatusObservation
 
         statuses = [TerminalStatus.IDLE]
         enters: list[str] = []
@@ -2748,16 +2748,16 @@ class TestDialogGuardCoversSubmitRecovery:
 
         with (
             patch(
-                "cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_CONFIRM_TIMEOUT", 0.0
+                "museloop.services.inbox_service.INBOX_SUBMIT_CONFIRM_TIMEOUT", 0.0
             ),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.get_pending_messages",
+                "museloop.services.inbox_service.get_pending_messages",
                 return_value=[_make_message(message=self.MESSAGE)],
             ),
-            patch("cli_agent_orchestrator.services.inbox_service.update_message_status"),
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor", sm),
+            patch("museloop.services.inbox_service.update_message_status"),
+            patch("museloop.services.inbox_service.status_monitor", sm),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.get_backend",
+                "museloop.services.inbox_service.get_backend",
                 return_value=backend,
             ),
             patch.object(ts, "get_backend", return_value=backend),
@@ -2818,15 +2818,15 @@ class TestDelegationEdgeArming:
     @pytest.fixture(autouse=True)
     def _no_submit_confirmation(self):
         with patch(
-            "cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False
+            "museloop.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False
         ):
             yield
 
-    @patch("cli_agent_orchestrator.services.inbox_service.mark_message_edges_delivered")
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.mark_message_edges_delivered")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_successful_delivery_arms_message_edges(
         self, mock_get, mock_monitor, mock_term_svc, mock_update, mock_arm
     ):
@@ -2837,11 +2837,11 @@ class TestDelegationEdgeArming:
 
         mock_arm.assert_called_once_with([5, 6])
 
-    @patch("cli_agent_orchestrator.services.inbox_service.mark_message_edges_delivered")
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.mark_message_edges_delivered")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_failed_delivery_does_not_arm_edges(
         self, mock_get, mock_monitor, mock_term_svc, mock_update, mock_arm
     ):
@@ -2854,13 +2854,13 @@ class TestDelegationEdgeArming:
         mock_arm.assert_not_called()
 
     @patch(
-        "cli_agent_orchestrator.services.inbox_service.mark_message_edges_delivered",
+        "museloop.services.inbox_service.mark_message_edges_delivered",
         side_effect=RuntimeError("database unavailable"),
     )
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_arming_failure_leaves_delivered_batch_delivered(
         self, mock_get, mock_monitor, mock_term_svc, mock_update, _mock_arm
     ):
@@ -2881,17 +2881,17 @@ class TestDelegationEdgeArmingAfterConfirmation:
     def delivery(self):
         order = []
         with (
-            patch("cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", True),
+            patch("museloop.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", True),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.mark_message_edges_delivered",
+                "museloop.services.inbox_service.mark_message_edges_delivered",
                 side_effect=lambda ids: order.append(("arm", ids)),
             ),
-            patch("cli_agent_orchestrator.services.inbox_service.update_message_status"),
-            patch("cli_agent_orchestrator.services.inbox_service.terminal_service"),
-            patch("cli_agent_orchestrator.services.inbox_service.get_backend") as backend,
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor") as monitor,
+            patch("museloop.services.inbox_service.update_message_status"),
+            patch("museloop.services.inbox_service.terminal_service"),
+            patch("museloop.services.inbox_service.get_backend") as backend,
+            patch("museloop.services.inbox_service.status_monitor") as monitor,
             patch(
-                "cli_agent_orchestrator.services.inbox_service.get_pending_messages",
+                "museloop.services.inbox_service.get_pending_messages",
                 return_value=[_make_message(id=5)],
             ),
         ):
@@ -2929,13 +2929,13 @@ class TestHoldDeliveryIfIdle:
             return 0
 
         with (
-            patch("cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False),
-            patch("cli_agent_orchestrator.services.inbox_service.mark_message_edges_delivered"),
-            patch("cli_agent_orchestrator.services.inbox_service.update_message_status"),
-            patch("cli_agent_orchestrator.services.inbox_service.terminal_service") as ts,
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor") as monitor,
+            patch("museloop.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False),
+            patch("museloop.services.inbox_service.mark_message_edges_delivered"),
+            patch("museloop.services.inbox_service.update_message_status"),
+            patch("museloop.services.inbox_service.terminal_service") as ts,
+            patch("museloop.services.inbox_service.status_monitor") as monitor,
             patch(
-                "cli_agent_orchestrator.services.inbox_service.get_pending_messages",
+                "museloop.services.inbox_service.get_pending_messages",
                 return_value=[_make_message(id=5)],
             ),
         ):
@@ -2961,7 +2961,7 @@ class TestDeliverPendingInBackground:
             service.deliver_pending_in_background("term-2").result(5)
 
         assert [(t, r) for t, r, _ in seen] == [("term-1", registry), ("term-2", None)]
-        assert all(name.startswith("cao-deliver") for _, _, name in seen)
+        assert all(name.startswith("museloop-deliver") for _, _, name in seen)
         assert service._background_pool._max_workers == INBOX_SWEEP_FANOUT
 
     def test_failure_is_logged_not_raised(self, caplog):
@@ -2974,13 +2974,13 @@ class TestDeliverPendingInBackground:
 
 class TestShortReason:
     def test_names_the_exception_on_one_line(self):
-        from cli_agent_orchestrator.services.inbox_service import _short_reason
+        from museloop.services.inbox_service import _short_reason
 
         assert _short_reason(RuntimeError("tmux\n  error")) == "RuntimeError: tmux error"
         assert _short_reason(RuntimeError()) == "RuntimeError"
 
     def test_long_reasons_are_cut(self):
-        from cli_agent_orchestrator.services.inbox_service import _short_reason
+        from museloop.services.inbox_service import _short_reason
 
         reason = _short_reason(RuntimeError("x" * 500))
         assert len(reason) == 200 and reason.endswith("...")
@@ -2998,27 +2998,27 @@ class TestDeliveryOutcome:
     @pytest.fixture(autouse=True)
     def _seams(self):
         with (
-            patch("cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False),
-            patch("cli_agent_orchestrator.services.inbox_service.mark_message_edges_delivered"),
+            patch("museloop.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False),
+            patch("museloop.services.inbox_service.mark_message_edges_delivered"),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.close_edges_replied_by",
+                "museloop.services.inbox_service.close_edges_replied_by",
                 create=True,
             ) as settle,
-            patch("cli_agent_orchestrator.services.inbox_service.update_message_status") as update,
+            patch("museloop.services.inbox_service.update_message_status") as update,
             patch(
-                "cli_agent_orchestrator.services.inbox_service.record_delivery_failure",
+                "museloop.services.inbox_service.record_delivery_failure",
                 create=True,
                 return_value=1,
             ) as record,
-            patch("cli_agent_orchestrator.services.inbox_service.terminal_service") as term,
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor") as monitor,
-            patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages") as pending,
+            patch("museloop.services.inbox_service.terminal_service") as term,
+            patch("museloop.services.inbox_service.status_monitor") as monitor,
+            patch("museloop.services.inbox_service.get_pending_messages") as pending,
             patch(
-                "cli_agent_orchestrator.services.delegation_callback_service.handle_messages_failed",
+                "museloop.services.delegation_callback_service.handle_messages_failed",
                 create=True,  # defined in plan Task 4
             ) as failed,
             patch(
-                "cli_agent_orchestrator.services.delegation_callback_service.handle_delivery_failed"
+                "museloop.services.delegation_callback_service.handle_delivery_failed"
             ),
         ):
             monitor.get_status.return_value = TerminalStatus.IDLE
@@ -3037,13 +3037,13 @@ class TestDeliveryOutcome:
 
     @staticmethod
     def _outcome():
-        from cli_agent_orchestrator.models.inbox import DeliveryOutcome
+        from museloop.models.inbox import DeliveryOutcome
 
         return DeliveryOutcome
 
     @staticmethod
     def _not_sent(text):
-        from cli_agent_orchestrator.backends import base
+        from museloop.backends import base
 
         return base.InputNotSentError(text)
 
@@ -3067,8 +3067,8 @@ class TestDeliveryOutcome:
     def test_exception_after_the_paste_keeps_the_message_delivered(self, step):
         """F4: the text was typed, so a failure in the confirmation fails nothing."""
         with (
-            patch("cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", True),
-            patch("cli_agent_orchestrator.services.inbox_service.get_backend") as backend,
+            patch("museloop.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", True),
+            patch("museloop.services.inbox_service.get_backend") as backend,
             patch.object(InboxService, step, side_effect=RuntimeError("monitor gone")),
         ):
             backend.return_value.supports_event_inbox.return_value = False
@@ -3128,7 +3128,7 @@ class TestDeliveryOutcome:
         Taken from the real dispatch_input, so the test follows whatever type
         it uses to keep POST /terminals/{id}/input answering 404.
         """
-        from cli_agent_orchestrator.services import terminal_service as real
+        from museloop.services import terminal_service as real
 
         with patch.object(real, "get_terminal_metadata", return_value=None):
             try:
@@ -3166,7 +3166,7 @@ class TestDeliveryOutcome:
 
     def test_permanent_refusal_is_failed_without_retry(self):
         """Plan note 9: a provider in ERROR can never take the message."""
-        from cli_agent_orchestrator.models.terminal import ProviderExitedInputBlockedError
+        from museloop.models.terminal import ProviderExitedInputBlockedError
 
         self.term.dispatch_input.side_effect = ProviderExitedInputBlockedError(
             "provider exited", reason=TerminalInputBlockedReason.PROVIDER_ERROR
@@ -3181,25 +3181,25 @@ class TestDeliveryOutcome:
     def test_receiver_not_ready_reports_nothing(self):
         """Spec scenario "Receiver busy": the POST answers queued."""
         self.monitor.get_status.return_value = TerminalStatus.PROCESSING
-        with patch("cli_agent_orchestrator.services.inbox_service.EAGER_INBOX_DELIVERY", False):
+        with patch("museloop.services.inbox_service.EAGER_INBOX_DELIVERY", False):
             assert self._deliver(report_to_sender=7) == []
         self.term.dispatch_input.assert_not_called()
 
     def test_busy_claude_receiver_restored_after_restart_gets_the_message_eagerly(self):
-        """A Claude Code terminal that was running when cao-server restarted has
+        """A Claude Code terminal that was running when museloop-server restarted has
         its provider rebuilt on demand. With eager delivery on, a message to it
         while PROCESSING is pasted at once rather than left queued."""
-        from cli_agent_orchestrator.providers.manager import ProviderManager
+        from museloop.providers.manager import ProviderManager
 
         self.monitor.get_status.return_value = TerminalStatus.PROCESSING
         with (
-            patch("cli_agent_orchestrator.services.inbox_service.EAGER_INBOX_DELIVERY", True),
+            patch("museloop.services.inbox_service.EAGER_INBOX_DELIVERY", True),
             patch(
-                "cli_agent_orchestrator.services.inbox_service.provider_manager",
+                "museloop.services.inbox_service.provider_manager",
                 ProviderManager(),
             ),
             patch(
-                "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+                "museloop.providers.manager.get_terminal_metadata",
                 return_value={
                     "provider": ProviderType.CLAUDE_CODE.value,
                     "tmux_session": "s1",
@@ -3248,7 +3248,7 @@ class TestQueuedRetry:
         from sqlalchemy import create_engine
         from sqlalchemy.orm import sessionmaker
 
-        from cli_agent_orchestrator.clients.database import (
+        from museloop.clients.database import (
             Base,
             create_inbox_message,
             create_terminal,
@@ -3257,21 +3257,21 @@ class TestQueuedRetry:
         engine = create_engine("sqlite:///:memory:")
         Base.metadata.create_all(bind=engine)
         with (
-            patch("cli_agent_orchestrator.clients.database.SessionLocal", sessionmaker(engine)),
-            patch("cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False),
-            patch("cli_agent_orchestrator.services.inbox_service.terminal_service") as term,
-            patch("cli_agent_orchestrator.services.inbox_service.status_monitor") as monitor,
+            patch("museloop.clients.database.SessionLocal", sessionmaker(engine)),
+            patch("museloop.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False),
+            patch("museloop.services.inbox_service.terminal_service") as term,
+            patch("museloop.services.inbox_service.status_monitor") as monitor,
             patch(
-                "cli_agent_orchestrator.services.delegation_callback_service.handle_messages_failed",
+                "museloop.services.delegation_callback_service.handle_messages_failed",
                 create=True,  # defined in plan Task 4
             ),
             patch(
-                "cli_agent_orchestrator.services.delegation_callback_service.handle_delivery_failed"
+                "museloop.services.delegation_callback_service.handle_delivery_failed"
             ),
         ):
             monitor.get_status.return_value = TerminalStatus.IDLE
             term.dispatch_input.return_value = 0
-            create_terminal("term-1", "cao-s", "sup", "claude_code")
+            create_terminal("term-1", "museloop-s", "sup", "claude_code")
             self.message_id = create_inbox_message("sender-1", "term-1", "queued reply").id
             self.term = term
             yield
@@ -3279,19 +3279,19 @@ class TestQueuedRetry:
 
     @staticmethod
     def _outcome():
-        from cli_agent_orchestrator.models.inbox import DeliveryOutcome
+        from museloop.models.inbox import DeliveryOutcome
 
         return DeliveryOutcome
 
     @staticmethod
     def _max_attempts():
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         return constants.INBOX_MAX_DELIVERY_ATTEMPTS
 
     @staticmethod
     def _not_sent(text):
-        from cli_agent_orchestrator.backends import base
+        from museloop.backends import base
 
         return base.InputNotSentError(text)
 
@@ -3302,7 +3302,7 @@ class TestQueuedRetry:
         return outcomes
 
     def _stored(self):
-        from cli_agent_orchestrator.clients.database import get_inbox_messages
+        from museloop.clients.database import get_inbox_messages
 
         [message] = get_inbox_messages("term-1", limit=10)
         return message

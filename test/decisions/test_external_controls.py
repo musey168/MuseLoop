@@ -9,14 +9,14 @@ from unittest.mock import Mock
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.decisions import decisions
-from cli_agent_orchestrator.decisions import egress, operator, settings
-from cli_agent_orchestrator.services import settings_service
+from museloop.cli.commands.decisions import decisions
+from museloop.decisions import egress, operator, settings
+from museloop.services import settings_service
 
 
 @pytest.fixture(autouse=True)
 def isolated(monkeypatch, tmp_path):
-    monkeypatch.setattr(settings_service, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr(settings_service, "MUSELOOP_HOME_DIR", tmp_path)
     for key in settings.STATE_ENV.values():
         monkeypatch.delenv(key, raising=False)
 
@@ -24,22 +24,22 @@ def isolated(monkeypatch, tmp_path):
 def package(name="external", distribution="external-decider", script=True, code=7):
     main = Mock(return_value=code)
     command = SimpleNamespace(
-        name="cao-decider-" + name, group="console_scripts", load=lambda: main
+        name="museloop-decider-" + name, group="console_scripts", load=lambda: main
     )
     dist = SimpleNamespace(
         metadata={"Name": distribution, "Version": "1.2.3"},
         version="1.2.3",
         entry_points=[command] if script else [],
     )
-    entry = EntryPoint(name=name, value="unused:Decider", group="cao.deciders")
+    entry = EntryPoint(name=name, value="unused:Decider", group="museloop.deciders")
     entry = entry._for(dist)
     return entry, main
 
 
 def test_status_lists_metadata_without_importing(monkeypatch):
-    from cli_agent_orchestrator.decisions import packages
+    from museloop.decisions import packages
 
-    builtin, _ = package("fixed_table", "cli_agent_orchestrator", False)
+    builtin, _ = package("fixed_table", "museloop", False)
     external, _ = package()
     monkeypatch.setattr(packages, "entry_points", lambda **kwargs: [external, builtin])
     monkeypatch.setattr(EntryPoint, "load", lambda self: pytest.fail("decider imported"))
@@ -55,7 +55,7 @@ def test_status_lists_metadata_without_importing(monkeypatch):
         },
         {
             "name": "fixed_table",
-            "distribution": "cli_agent_orchestrator",
+            "distribution": "museloop",
             "version": "1.2.3",
             "kind": "builtin",
         },
@@ -69,7 +69,7 @@ def test_status_lists_metadata_without_importing(monkeypatch):
 )
 @pytest.mark.parametrize("code", [0, 7])
 def test_dispatch_console_script_from_matching_distribution(monkeypatch, command, action, code):
-    from cli_agent_orchestrator.decisions import packages
+    from museloop.decisions import packages
 
     entry, main = package(code=code)
     monkeypatch.setattr(packages, "entry_points", lambda **kwargs: [entry])
@@ -82,7 +82,7 @@ def test_dispatch_console_script_from_matching_distribution(monkeypatch, command
     "case", ["missing", "no_script", "duplicate", "wrong_group", "no_distribution"]
 )
 def test_dispatch_refuses_missing_or_ambiguous_metadata(monkeypatch, case):
-    from cli_agent_orchestrator.decisions import packages
+    from museloop.decisions import packages
 
     entry, main = package(script=case != "no_script")
     entries = [entry]
@@ -91,9 +91,9 @@ def test_dispatch_refuses_missing_or_ambiguous_metadata(monkeypatch, case):
     elif case == "duplicate":
         entries.append(package(distribution="other")[0])
     elif case == "wrong_group":
-        entry.dist.entry_points[0].group = "cao.deciders"
+        entry.dist.entry_points[0].group = "museloop.deciders"
     elif case == "no_distribution":
-        entries = [EntryPoint(name="external", value="unused:Decider", group="cao.deciders")]
+        entries = [EntryPoint(name="external", value="unused:Decider", group="museloop.deciders")]
     monkeypatch.setattr(packages, "entry_points", lambda **kwargs: entries)
     result = CliRunner().invoke(decisions, ["enable", "external"])
     assert result.exit_code == 2
@@ -113,7 +113,7 @@ def test_off_overrides_environment_and_preserves_unrelated_settings(monkeypatch)
     raw = settings_service._load_or_raise()
     raw["unrelated"] = {"keep": True}
     settings_service._save(raw)
-    monkeypatch.setenv("CAO_DECISION_MODEL_ROUTE", "on")
+    monkeypatch.setenv("MUSELOOP_DECISION_MODEL_ROUTE", "on")
     result = CliRunner().invoke(decisions, ["off"])
     assert result.exit_code == 0, result.output
     data = json.loads(result.output)
@@ -187,7 +187,7 @@ async def test_cli_off_waits_for_permit_and_refuses_later_sends():
 
 
 def test_ops_off_shares_control_and_cannot_grant_consent(monkeypatch):
-    from cli_agent_orchestrator.ops_mcp_server.decision_tools import register_decision_tools
+    from museloop.ops_mcp_server.decision_tools import register_decision_tools
 
     tools = {}
     register_decision_tools(SimpleNamespace(tool=lambda fn: tools.setdefault(fn.__name__, fn)))
@@ -274,7 +274,7 @@ class TestTheHaltLiftRuleLivesInTheMutation:
         assert self._recorded_state() is None
 
     def test_the_refusal_does_not_claim_the_caller_is_on_mcp(self):
-        """It said "not available over MCP to a bound CAO terminal" -- but since
+        """It said "not available over MCP to a bound MUSELOOP terminal" -- but since
         ``posture`` defaults to ``BOUND``, a plain in-process caller that states
         no posture receives it too, and would have gone looking for an MCP
         setting that has nothing to do with its problem. Reported by independent
@@ -286,10 +286,10 @@ class TestTheHaltLiftRuleLivesInTheMutation:
             settings.set_point("model.route", "on")  # no posture: the default
         text = str(refusal.value)
         assert "over MCP" not in text
-        assert "bound CAO terminal" in text
+        assert "bound MUSELOOP terminal" in text
         assert "operator context" in text
-        assert "CAO_TERMINAL_ID" in text
-        assert "cao decisions set <point> <state>" in text
+        assert "MUSELOOP_TERMINAL_ID" in text
+        assert "museloop decisions set <point> <state>" in text
 
     @pytest.mark.parametrize("state", ["shadow", "on"])
     def test_a_bound_caller_may_set_a_lifting_state_with_no_halt_in_place(self, state):
@@ -404,7 +404,7 @@ def test_lifts_halt_is_false_with_no_halt_and_for_a_non_string():
     "case", ["missing_metadata", "duplicate_script", "not_callable", "raises", "bad_exit"]
 )
 def test_metadata_and_script_errors_fail_closed(monkeypatch, case):
-    from cli_agent_orchestrator.decisions import packages
+    from museloop.decisions import packages
 
     entry, main = package()
     if case == "missing_metadata":
@@ -452,9 +452,9 @@ def test_off_never_opens_unredirected_home_files(monkeypatch, tmp_path):
     import os
     from pathlib import Path
 
-    from cli_agent_orchestrator.constants import CAO_HOME_DIR
+    from museloop.constants import MUSELOOP_HOME_DIR
 
-    protected = {CAO_HOME_DIR / "decisions.halt", CAO_HOME_DIR / "decisions-egress.lock"}
+    protected = {MUSELOOP_HOME_DIR / "decisions.halt", MUSELOOP_HOME_DIR / "decisions-egress.lock"}
     original_os_open, original_io_open = os.open, io.open
 
     def guard(original):
@@ -475,7 +475,7 @@ def test_off_never_opens_unredirected_home_files(monkeypatch, tmp_path):
 
 @pytest.mark.parametrize("reenable", [False, True])
 def test_off_reports_concurrent_reenable_on_cli_and_ops(monkeypatch, reenable):
-    from cli_agent_orchestrator.ops_mcp_server.decision_tools import register_decision_tools
+    from museloop.ops_mcp_server.decision_tools import register_decision_tools
 
     def drain(timeout):
         egress.HALT_FILE.unlink()
@@ -484,7 +484,7 @@ def test_off_reports_concurrent_reenable_on_cli_and_ops(monkeypatch, reenable):
         return True
 
     monkeypatch.setattr(egress, "drain", drain)
-    message = "A concurrent change re-enabled decisions during off; re-run cao decisions off."
+    message = "A concurrent change re-enabled decisions during off; re-run museloop decisions off."
     result = CliRunner().invoke(decisions, ["off"])
     assert result.exit_code == 1
     assert result.stderr.strip() == message
@@ -505,8 +505,8 @@ def test_off_reports_concurrent_reenable_on_cli_and_ops(monkeypatch, reenable):
 def test_off_checks_returned_point_states_even_if_halted(monkeypatch):
     from dataclasses import replace
 
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.types import PointState
 
     actual = operator.load_settings
 
@@ -537,7 +537,7 @@ def test_off_publishes_halt_before_saving(monkeypatch):
 
 @pytest.mark.parametrize("code,expected", [(256, 1), (-1, 1), (255, 255)])
 def test_dispatch_normalizes_out_of_range_exit_codes(monkeypatch, code, expected):
-    from cli_agent_orchestrator.decisions import packages
+    from museloop.decisions import packages
 
     entry, main = package(code=code)
     monkeypatch.setattr(packages, "entry_points", lambda **kwargs: [entry])
@@ -546,7 +546,7 @@ def test_dispatch_normalizes_out_of_range_exit_codes(monkeypatch, code, expected
 
 
 def test_status_tolerates_missing_distribution_version(monkeypatch):
-    from cli_agent_orchestrator.decisions import packages
+    from museloop.decisions import packages
 
     class Distribution:
         metadata = {"Name": "external-decider"}
@@ -555,7 +555,7 @@ def test_status_tolerates_missing_distribution_version(monkeypatch):
         def version(self):
             pytest.fail("missing Version accessed through distribution.version")
 
-    entry = EntryPoint(name="external", value="unused:Decider", group="cao.deciders")._for(
+    entry = EntryPoint(name="external", value="unused:Decider", group="museloop.deciders")._for(
         Distribution()
     )
     monkeypatch.setattr(packages, "entry_points", lambda **kwargs: [entry])
@@ -563,7 +563,7 @@ def test_status_tolerates_missing_distribution_version(monkeypatch):
 
 
 def test_off_rejects_replaced_halt_on_cli_and_ops(monkeypatch, tmp_path):
-    from cli_agent_orchestrator.ops_mcp_server.decision_tools import register_decision_tools
+    from museloop.ops_mcp_server.decision_tools import register_decision_tools
 
     replacement_identity = []
 

@@ -14,17 +14,17 @@ import json
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.services.agui.base import RecordingUiEmitter
-from cli_agent_orchestrator.services.agui.cross_provider_sync import (
+from museloop.services.agui.base import RecordingUiEmitter
+from museloop.services.agui.cross_provider_sync import (
     CrossProviderStateSync,
 )
-from cli_agent_orchestrator.services.agui.session_timeline import (
+from museloop.services.agui.session_timeline import (
     MultiAgentSessionTimeline,
 )
-from cli_agent_orchestrator.services.agui.supervisor_dashboard import (
+from museloop.services.agui.supervisor_dashboard import (
     SupervisorDashboardStream,
 )
-from cli_agent_orchestrator.services.agui_stream import (
+from museloop.services.agui_stream import (
     AGUI_STATE_DELTA,
     AGUI_STATE_SNAPSHOT,
     AGUI_STEP_FINISHED,
@@ -33,7 +33,7 @@ from cli_agent_orchestrator.services.agui_stream import (
     AGUI_TOOL_CALL_END,
     AGUI_TOOL_CALL_START,
 )
-from cli_agent_orchestrator.services.ui_state_service import (
+from museloop.services.ui_state_service import (
     build_dashboard_snapshot,
     diff_snapshot,
 )

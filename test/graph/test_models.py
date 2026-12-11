@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from cli_agent_orchestrator.graph.models import Edge, EdgeType, GraphView, Node, NodeStatus
+from museloop.graph.models import Edge, EdgeType, GraphView, Node, NodeStatus
 
 
 class TestNode:

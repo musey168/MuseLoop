@@ -40,7 +40,7 @@ import ast
 from pathlib import Path
 from typing import Dict, List, Set, Tuple
 
-import cli_agent_orchestrator
+import museloop
 
 # The open-loop primitives. Both live in ``services/terminal_service`` and both
 # end in paste -> sleep -> Enter with no proof the Enter landed.
@@ -73,7 +73,7 @@ ALLOWED_UNCONFIRMED: Dict[Tuple[str, str], str] = {
     ),
     ("api/main.py", "send_terminal_input"): (
         "KNOWN GAP, tracked separately: POST /terminals/{id}/input returns success "
-        "when the paste was sent, with no proof the Enter landed. Nothing in CAO "
+        "when the paste was sent, with no proof the Enter landed. Nothing in MUSELOOP "
         "retries it; a caller that does not watch the pane loses the message (#78 "
         "shape). Confirming inline would block the API worker, so the fix is the "
         "inbox path's shape: answer after the paste, confirm in the background."
@@ -94,7 +94,7 @@ ALLOWED_UNCONFIRMED: Dict[Tuple[str, str], str] = {
     ),
 }
 
-_PACKAGE_ROOT = Path(cli_agent_orchestrator.__file__).parent
+_PACKAGE_ROOT = Path(museloop.__file__).parent
 
 
 def _dispatch_references(tree: ast.Module) -> List[ast.AST]:

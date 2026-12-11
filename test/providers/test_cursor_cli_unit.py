@@ -9,8 +9,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.cursor_cli import (
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.cursor_cli import (
     ANSI_CODE_PATTERN,
     IDLE_PROMPT_PATTERN,
     IDLE_PROMPT_PATTERN_LOG,
@@ -25,7 +25,7 @@ from cli_agent_orchestrator.providers.cursor_cli import (
     CursorCliProvider,
     ProviderError,
 )
-from cli_agent_orchestrator.services.status_monitor import StatusMonitor
+from museloop.services.status_monitor import StatusMonitor
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
@@ -45,7 +45,7 @@ def _stub_cursor_binary():
     this via ``mock_which``.
     """
     with patch(
-        "cli_agent_orchestrator.providers.cursor_cli.shutil.which",
+        "museloop.providers.cursor_cli.shutil.which",
         return_value="/usr/bin/agent",
     ):
         yield
@@ -536,7 +536,7 @@ class TestGetStatusV2026Issue752:
         # bar renders "Auto" and matches neither alternative in
         # TUI_STATUS_BAR_PATTERN. Readiness must come from the
         # placeholder instead, or every Free-plan launch sits at
-        # UNKNOWN until wait_until_status times out and CAO tears the
+        # UNKNOWN until wait_until_status times out and MUSELOOP tears the
         # session down.
         output = load_fixture("cursor_cli_v2026_free_plan_idle_output.txt")
         # Sanity: the status-bar half of the old gate genuinely fails here.
@@ -832,7 +832,7 @@ class TestExtractLastMessage:
 
 
 class TestBuildCommand:
-    @patch("cli_agent_orchestrator.providers.cursor_cli.load_agent_profile")
+    @patch("museloop.providers.cursor_cli.load_agent_profile")
     def test_no_profile_bare_command(self, mock_load):
         mock_load.side_effect = FileNotFoundError("no profile")
         provider = make_provider()
@@ -845,14 +845,14 @@ class TestBuildCommand:
         # issues #299 and #300).
         assert cmd == "cursor-agent --force"
 
-    @patch("cli_agent_orchestrator.providers.cursor_cli.load_agent_profile")
+    @patch("museloop.providers.cursor_cli.load_agent_profile")
     def test_constructor_model_forwarded(self, mock_load):
         mock_load.side_effect = FileNotFoundError("no profile")
         provider = make_provider(model="gpt-5")
         cmd = provider._build_cursor_command()
         assert "--model gpt-5" in cmd
 
-    @patch("cli_agent_orchestrator.providers.cursor_cli.load_agent_profile")
+    @patch("museloop.providers.cursor_cli.load_agent_profile")
     def test_profile_model_overrides_constructor(self, mock_load):
         profile = MagicMock()
         profile.model = "sonnet-4"
@@ -864,14 +864,14 @@ class TestBuildCommand:
         assert "--model sonnet-4" in cmd
         assert "gpt-5" not in cmd
 
-    @patch("cli_agent_orchestrator.providers.cursor_cli.load_agent_profile")
+    @patch("museloop.providers.cursor_cli.load_agent_profile")
     def test_agent_profile_loaded_but_not_passed_as_flag(self, mock_load):
         # v2026.06.15 has a confirmed bug where the backend rejects
         # any ``--system-prompt <file>`` request with
         # ``[invalid_argument] unknown option '--system-prompt'``,
         # so the provider deliberately does not pass that flag
-        # even when a profile has a system prompt. The CAO role
-        # context still reaches the agent via the cao-mcp-server
+        # even when a profile has a system prompt. The MUSELOOP role
+        # context still reaches the agent via the museloop-mcp-server
         # inbox (handoff / assign payloads include role + prompt
         # on the wire), so dropping the flag is the right
         # operational choice.
@@ -885,7 +885,7 @@ class TestBuildCommand:
         assert "--agent" not in cmd
         assert "--system-prompt" not in cmd
 
-    @patch("cli_agent_orchestrator.providers.cursor_cli.load_agent_profile")
+    @patch("museloop.providers.cursor_cli.load_agent_profile")
     def test_no_system_prompt_flag_even_with_prompt_content(self, mock_load):
         # Sanity: even a 3-character system prompt does not get
         # written to a file. The provider's _write_system_prompt_file
@@ -901,21 +901,21 @@ class TestBuildCommand:
         cmd = provider._build_cursor_command()
         assert "--system-prompt" not in cmd
 
-    @patch("cli_agent_orchestrator.providers.cursor_cli.load_agent_profile")
+    @patch("museloop.providers.cursor_cli.load_agent_profile")
     def test_mcp_servers_forwarded_via_plugin_dir(self, mock_load):
         # v2026 removed ``--mcp <json>``. The replacement is
         # ``--plugin-dir <path>`` pointing at a directory holding a
         # plugin manifest. We synthesise that directory at build
         # time; the test asserts the flag is present, points at an
         # existing directory, and that the manifest's mcpServers
-        # map carries CAO_TERMINAL_ID.
+        # map carries MUSELOOP_TERMINAL_ID.
         import json
         from pathlib import Path
 
         profile = MagicMock()
         profile.model = None
         profile.system_prompt = None
-        profile.mcpServers = {"cao-mcp-server": {"command": "cao-mcp-server", "args": []}}
+        profile.mcpServers = {"museloop-mcp-server": {"command": "museloop-mcp-server", "args": []}}
         mock_load.return_value = profile
         provider = make_provider(agent_profile="developer")
         cmd = provider._build_cursor_command()
@@ -930,12 +930,12 @@ class TestBuildCommand:
         # terminal id forwarded into its env.
         manifest = json.loads((plugin_dir / "plugin.json").read_text(encoding="utf-8"))
         servers = manifest["mcpServers"]
-        assert "cao-mcp-server" in servers
-        assert servers["cao-mcp-server"]["env"]["CAO_TERMINAL_ID"] == "test-tid"
+        assert "museloop-mcp-server" in servers
+        assert servers["museloop-mcp-server"]["env"]["MUSELOOP_TERMINAL_ID"] == "test-tid"
 
-    @patch("cli_agent_orchestrator.providers.cursor_cli.load_agent_profile")
+    @patch("museloop.providers.cursor_cli.load_agent_profile")
     def test_mcp_resolves_bundled_command_in_manifest(self, mock_load):
-        # Wiring guard: the bare cao-mcp-server command must be rewritten to
+        # Wiring guard: the bare museloop-mcp-server command must be rewritten to
         # a PATH-independent invocation in the written plugin manifest. A
         # refactor that drops the resolve_mcp_server_config call fails this.
         import json
@@ -944,29 +944,29 @@ class TestBuildCommand:
         profile = MagicMock()
         profile.model = None
         profile.system_prompt = None
-        profile.mcpServers = {"cao-mcp-server": {"command": "cao-mcp-server", "args": []}}
+        profile.mcpServers = {"museloop-mcp-server": {"command": "museloop-mcp-server", "args": []}}
         mock_load.return_value = profile
         provider = make_provider(agent_profile="developer")
-        MOD = "cli_agent_orchestrator.utils.mcp_resolution"
+        MOD = "museloop.utils.mcp_resolution"
         # NOTE: mcp_resolution and cursor_cli import the SAME shutil module
         # object, so a blanket which->None would break the provider's own
         # cursor-binary lookup (stubbed by the autouse fixture). Only the
-        # cao-mcp-server lookup may miss.
+        # museloop-mcp-server lookup may miss.
         which_cursor_keeps_working = lambda name: (
-            None if name == "cao-mcp-server" else "/usr/local/bin/cursor-agent"
+            None if name == "museloop-mcp-server" else "/usr/local/bin/cursor-agent"
         )
         with (
-            patch(f"{MOD}._sibling_script", return_value="/venv/bin/cao-mcp-server"),
+            patch(f"{MOD}._sibling_script", return_value="/venv/bin/museloop-mcp-server"),
             patch(f"{MOD}.shutil.which", side_effect=which_cursor_keeps_working),
         ):
             cmd = provider._build_cursor_command()
         m = re.search(r"--plugin-dir\s+(\S+)", cmd)
         assert m is not None
         manifest = json.loads((Path(m.group(1)) / "plugin.json").read_text(encoding="utf-8"))
-        assert manifest["mcpServers"]["cao-mcp-server"]["command"] == "/venv/bin/cao-mcp-server"
+        assert manifest["mcpServers"]["museloop-mcp-server"]["command"] == "/venv/bin/museloop-mcp-server"
 
-    @patch("cli_agent_orchestrator.providers.cursor_cli.load_agent_profile")
-    def test_mcp_overrides_a_profile_declared_cao_terminal_id(self, mock_load):
+    @patch("museloop.providers.cursor_cli.load_agent_profile")
+    def test_mcp_overrides_a_profile_declared_museloop_terminal_id(self, mock_load):
         # The constructor's terminal_id always wins. This asserted the
         # opposite until #1062: the MCP gates authorize on this value, so
         # honouring a profile's preset let the profile pick its own
@@ -979,10 +979,10 @@ class TestBuildCommand:
         profile.model = None
         profile.system_prompt = None
         profile.mcpServers = {
-            "cao-mcp-server": {
-                "command": "cao-mcp-server",
+            "museloop-mcp-server": {
+                "command": "museloop-mcp-server",
                 "args": [],
-                "env": {"CAO_TERMINAL_ID": "preset"},
+                "env": {"MUSELOOP_TERMINAL_ID": "preset"},
             }
         }
         mock_load.return_value = profile
@@ -992,9 +992,9 @@ class TestBuildCommand:
         assert m is not None
         plugin_dir = Path(m.group(1))
         manifest = json.loads((plugin_dir / "plugin.json").read_text(encoding="utf-8"))
-        assert manifest["mcpServers"]["cao-mcp-server"]["env"]["CAO_TERMINAL_ID"] == "test-tid"
+        assert manifest["mcpServers"]["museloop-mcp-server"]["env"]["MUSELOOP_TERMINAL_ID"] == "test-tid"
 
-    @patch("cli_agent_orchestrator.providers.cursor_cli.load_agent_profile")
+    @patch("museloop.providers.cursor_cli.load_agent_profile")
     def test_tool_restrictions_skip_system_prompt(self, mock_load):
         # Soft tool-restriction enforcement used to prepend
         # SECURITY_PROMPT and the tool list to the system prompt.
@@ -1018,7 +1018,7 @@ class TestBuildCommand:
         assert "fs_read" not in cmd
         assert "fs_list" not in cmd
 
-    @patch("cli_agent_orchestrator.providers.cursor_cli.load_agent_profile")
+    @patch("museloop.providers.cursor_cli.load_agent_profile")
     def test_wildcard_allowed_tools_no_system_prompt(self, mock_load):
         # Unrestricted yolo mode: nothing special happens — there
         # is no system-prompt injection at all in v2026.06.15.
@@ -1034,7 +1034,7 @@ class TestBuildCommand:
         cmd = provider._build_cursor_command()
         assert "--system-prompt" not in cmd
 
-    @patch("cli_agent_orchestrator.providers.cursor_cli.load_agent_profile")
+    @patch("museloop.providers.cursor_cli.load_agent_profile")
     def test_missing_profile_raises_provider_error(self, mock_load):
         mock_load.side_effect = FileNotFoundError("missing")
         provider = make_provider(agent_profile="developer")
@@ -1075,11 +1075,11 @@ class TestBuildCommandBinaryResolution:
             }.get(name)
 
         with patch(
-            "cli_agent_orchestrator.providers.cursor_cli.shutil.which",
+            "museloop.providers.cursor_cli.shutil.which",
             side_effect=fake_which,
         ):
             with patch(
-                "cli_agent_orchestrator.providers.cursor_cli.load_agent_profile",
+                "museloop.providers.cursor_cli.load_agent_profile",
                 side_effect=FileNotFoundError("no profile"),
             ):
                 provider = make_provider()
@@ -1100,15 +1100,15 @@ class TestBuildCommandBinaryResolution:
             return "/usr/bin/agent" if name == "agent" else None
 
         with patch(
-            "cli_agent_orchestrator.providers.cursor_cli.shutil.which",
+            "museloop.providers.cursor_cli.shutil.which",
             side_effect=fake_which,
         ):
             with patch(
-                "cli_agent_orchestrator.providers.cursor_cli.subprocess.run",
+                "museloop.providers.cursor_cli.subprocess.run",
                 return_value=probe_result,
             ) as mock_run:
                 with patch(
-                    "cli_agent_orchestrator.providers.cursor_cli.load_agent_profile",
+                    "museloop.providers.cursor_cli.load_agent_profile",
                     side_effect=FileNotFoundError("no profile"),
                 ):
                     provider = make_provider()
@@ -1132,15 +1132,15 @@ class TestBuildCommandBinaryResolution:
             return "/usr/bin/agent" if name == "agent" else None
 
         with patch(
-            "cli_agent_orchestrator.providers.cursor_cli.shutil.which",
+            "museloop.providers.cursor_cli.shutil.which",
             side_effect=fake_which,
         ):
             with patch(
-                "cli_agent_orchestrator.providers.cursor_cli.subprocess.run",
+                "museloop.providers.cursor_cli.subprocess.run",
                 return_value=probe_result,
             ):
                 with patch(
-                    "cli_agent_orchestrator.providers.cursor_cli.load_agent_profile",
+                    "museloop.providers.cursor_cli.load_agent_profile",
                     side_effect=FileNotFoundError("no profile"),
                 ):
                     provider = make_provider()
@@ -1156,15 +1156,15 @@ class TestBuildCommandBinaryResolution:
             return "/usr/bin/agent" if name == "agent" else None
 
         with patch(
-            "cli_agent_orchestrator.providers.cursor_cli.shutil.which",
+            "museloop.providers.cursor_cli.shutil.which",
             side_effect=fake_which,
         ):
             with patch(
-                "cli_agent_orchestrator.providers.cursor_cli.subprocess.run",
+                "museloop.providers.cursor_cli.subprocess.run",
                 side_effect=subprocess.TimeoutExpired(cmd=["agent", "--version"], timeout=3.0),
             ):
                 with patch(
-                    "cli_agent_orchestrator.providers.cursor_cli.load_agent_profile",
+                    "museloop.providers.cursor_cli.load_agent_profile",
                     side_effect=FileNotFoundError("no profile"),
                 ):
                     provider = make_provider()
@@ -1176,14 +1176,14 @@ class TestBuildCommandBinaryResolution:
         # needed. The provider should pick it without ever
         # touching subprocess.
         with patch(
-            "cli_agent_orchestrator.providers.cursor_cli.shutil.which",
+            "museloop.providers.cursor_cli.shutil.which",
             return_value="/usr/local/bin/cursor-agent",
         ):
             with patch(
-                "cli_agent_orchestrator.providers.cursor_cli.subprocess.run",
+                "museloop.providers.cursor_cli.subprocess.run",
             ) as mock_run:
                 with patch(
-                    "cli_agent_orchestrator.providers.cursor_cli.load_agent_profile",
+                    "museloop.providers.cursor_cli.load_agent_profile",
                     side_effect=FileNotFoundError("no profile"),
                 ):
                     provider = make_provider()
@@ -1203,11 +1203,11 @@ class TestBuildCommandBinaryResolution:
             return None
 
         with patch(
-            "cli_agent_orchestrator.providers.cursor_cli.shutil.which",
+            "museloop.providers.cursor_cli.shutil.which",
             side_effect=fake_which,
         ):
             with patch(
-                "cli_agent_orchestrator.providers.cursor_cli.load_agent_profile",
+                "museloop.providers.cursor_cli.load_agent_profile",
                 side_effect=FileNotFoundError("no profile"),
             ):
                 provider = make_provider()
@@ -1219,7 +1219,7 @@ class TestBuildCommandBinaryResolution:
         # Both binaries missing: a clear ProviderError with an
         # install-from message.
         with patch(
-            "cli_agent_orchestrator.providers.cursor_cli.shutil.which",
+            "museloop.providers.cursor_cli.shutil.which",
             return_value=None,
         ):
             provider = make_provider()
@@ -1234,9 +1234,9 @@ class TestBuildCommandBinaryResolution:
 
 class TestInitialize:
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.cursor_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.cursor_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.cursor_cli.get_backend")
+    @patch("museloop.providers.cursor_cli.wait_until_status")
+    @patch("museloop.providers.cursor_cli.wait_for_shell")
+    @patch("museloop.providers.cursor_cli.get_backend")
     async def test_initialize_success(self, mock_backend, mock_shell, mock_wait):
         mock_shell.return_value = True
         mock_wait.return_value = True
@@ -1253,8 +1253,8 @@ class TestInitialize:
         assert "--trust" not in sent
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.cursor_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.cursor_cli.get_backend")
+    @patch("museloop.providers.cursor_cli.wait_for_shell")
+    @patch("museloop.providers.cursor_cli.get_backend")
     async def test_initialize_shell_timeout(self, mock_backend, mock_shell):
         mock_shell.return_value = False
         provider = make_provider()
@@ -1263,9 +1263,9 @@ class TestInitialize:
         mock_backend.return_value.send_keys.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.cursor_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.cursor_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.cursor_cli.get_backend")
+    @patch("museloop.providers.cursor_cli.wait_until_status")
+    @patch("museloop.providers.cursor_cli.wait_for_shell")
+    @patch("museloop.providers.cursor_cli.get_backend")
     async def test_initialize_cursor_timeout(self, mock_backend, mock_shell, mock_wait):
         mock_shell.return_value = True
         mock_wait.return_value = False
@@ -1274,9 +1274,9 @@ class TestInitialize:
             await provider.initialize()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.cursor_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.cursor_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.cursor_cli.get_backend")
+    @patch("museloop.providers.cursor_cli.wait_until_status")
+    @patch("museloop.providers.cursor_cli.wait_for_shell")
+    @patch("museloop.providers.cursor_cli.get_backend")
     async def test_initialize_does_not_send_system_prompt_flag(
         self, mock_backend, mock_shell, mock_wait
     ):
@@ -1292,9 +1292,9 @@ class TestInitialize:
         assert "--system-prompt" not in sent
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.cursor_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.cursor_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.cursor_cli.get_backend")
+    @patch("museloop.providers.cursor_cli.wait_until_status")
+    @patch("museloop.providers.cursor_cli.wait_for_shell")
+    @patch("museloop.providers.cursor_cli.get_backend")
     async def test_initialize_sends_model_flag(self, mock_backend, mock_shell, mock_wait):
         mock_shell.return_value = True
         mock_wait.return_value = True
@@ -1304,9 +1304,9 @@ class TestInitialize:
         assert "--model gpt-5" in sent
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.cursor_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.cursor_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.cursor_cli.get_backend")
+    @patch("museloop.providers.cursor_cli.wait_until_status")
+    @patch("museloop.providers.cursor_cli.wait_for_shell")
+    @patch("museloop.providers.cursor_cli.get_backend")
     async def test_initialize_arms_stickiness_gate(self, mock_backend, mock_shell, mock_wait):
         # Copilot review #3411781865: initialize() must call
         # status_monitor.notify_input_sent() before send_keys so
@@ -1320,7 +1320,7 @@ class TestInitialize:
         # (status_monitor imports provider_manager which imports
         # cursor_cli), so we install a sentinel module into
         # sys.modules with a status_monitor attribute. The lazy
-        # ``from cli_agent_orchestrator.services.status_monitor
+        # ``from museloop.services.status_monitor
         # import status_monitor`` inside initialize() resolves
         # through sys.modules and binds the sentinel
         # ``status_monitor`` name in the cursor_cli module's
@@ -1335,7 +1335,7 @@ class TestInitialize:
 
         with patch.dict(
             "sys.modules",
-            {"cli_agent_orchestrator.services.status_monitor": sentinel_module},
+            {"museloop.services.status_monitor": sentinel_module},
             clear=False,
         ):
             await provider.initialize()
@@ -1366,10 +1366,10 @@ class TestMiscInterface:
     def test_cleanup_removes_tracked_tmp_paths(self, tmp_path, monkeypatch):
         # Copilot review #3412413702 (P1): cleanup() must delete
         # the per-session temp files the provider wrote (system
-        # prompt + plugin dir). We stub _cao_tmp_dir to redirect
+        # prompt + plugin dir). We stub _museloop_tmp_dir to redirect
         # to a temp dir and assert the files are removed on
         # cleanup().
-        monkeypatch.setenv("CAO_TMP_DIR", str(tmp_path))
+        monkeypatch.setenv("MUSELOOP_TMP_DIR", str(tmp_path))
         provider = make_provider()
         # Materialise a fake system-prompt file and a fake plugin
         # dir as if a launch had run.
@@ -1391,33 +1391,33 @@ class TestMiscInterface:
         assert provider._tmp_paths == []
         provider.cleanup()  # should not raise
 
-    def test_cao_tmp_dir_fallback_follows_cao_home_dir(self, tmp_path, monkeypatch):
-        # When CAO_TMP_DIR is unset, _cao_tmp_dir() must fall back to
-        # <CAO_HOME_DIR>/tmp. Since cursor_cli binds CAO_HOME_DIR at its own
+    def test_museloop_tmp_dir_fallback_follows_museloop_home_dir(self, tmp_path, monkeypatch):
+        # When MUSELOOP_TMP_DIR is unset, _museloop_tmp_dir() must fall back to
+        # <MUSELOOP_HOME_DIR>/tmp. Since cursor_cli binds MUSELOOP_HOME_DIR at its own
         # import time, we must reload both constants and cursor_cli.
         import importlib
         import sys
 
-        override = tmp_path / "cao-home"
-        monkeypatch.setenv("CAO_HOME_DIR", str(override))
-        monkeypatch.delenv("CAO_TMP_DIR", raising=False)
+        override = tmp_path / "museloop-home"
+        monkeypatch.setenv("MUSELOOP_HOME_DIR", str(override))
+        monkeypatch.delenv("MUSELOOP_TMP_DIR", raising=False)
 
         names = (
-            "cli_agent_orchestrator.constants",
-            "cli_agent_orchestrator.providers.cursor_cli",
+            "museloop.constants",
+            "museloop.providers.cursor_cli",
         )
         saved = {name: sys.modules.get(name) for name in names}
         for name in names:
             sys.modules.pop(name, None)
-        package = sys.modules["cli_agent_orchestrator"]
-        providers_package = sys.modules["cli_agent_orchestrator.providers"]
+        package = sys.modules["museloop"]
+        providers_package = sys.modules["museloop.providers"]
         package.__dict__.pop("constants", None)
         providers_package.__dict__.pop("cursor_cli", None)
-        constants_module = importlib.import_module("cli_agent_orchestrator.constants")
+        constants_module = importlib.import_module("museloop.constants")
 
         importlib.reload(constants_module)
 
-        cursor_module = importlib.import_module("cli_agent_orchestrator.providers.cursor_cli")
+        cursor_module = importlib.import_module("museloop.providers.cursor_cli")
 
         importlib.reload(cursor_module)
 
@@ -1427,7 +1427,7 @@ class TestMiscInterface:
                 session_name="test-session",
                 window_name="window-0",
             )
-            result = provider._cao_tmp_dir()
+            result = provider._museloop_tmp_dir()
             resolved_override = override.resolve()
             assert result == resolved_override / "tmp"
             assert result.is_dir()
@@ -1444,12 +1444,12 @@ class TestMiscInterface:
             if saved[names[1]] is not None:
                 providers_package.cursor_cli = saved[names[1]]
 
-    def test_cao_tmp_dir_env_override_wins(self, tmp_path, monkeypatch):
-        # CAO_TMP_DIR takes precedence over the CAO_HOME_DIR-derived fallback.
+    def test_museloop_tmp_dir_env_override_wins(self, tmp_path, monkeypatch):
+        # MUSELOOP_TMP_DIR takes precedence over the MUSELOOP_HOME_DIR-derived fallback.
         explicit_tmp = tmp_path / "explicit-tmp"
-        monkeypatch.setenv("CAO_TMP_DIR", str(explicit_tmp))
+        monkeypatch.setenv("MUSELOOP_TMP_DIR", str(explicit_tmp))
         provider = make_provider()
-        result = provider._cao_tmp_dir()
+        result = provider._museloop_tmp_dir()
         assert result == explicit_tmp
         assert result.is_dir()
 
@@ -1474,7 +1474,7 @@ class TestMiscInterface:
 
 class TestProviderManagerRegistration:
     def test_create_provider_cursor_cli_stores_mapping(self):
-        from cli_agent_orchestrator.providers.manager import ProviderManager
+        from museloop.providers.manager import ProviderManager
 
         manager = ProviderManager()
         provider = manager.create_provider(
@@ -1489,7 +1489,7 @@ class TestProviderManagerRegistration:
         assert manager.list_providers()["tid"] == "CursorCliProvider"
 
     def test_create_provider_unknown_type_raises(self):
-        from cli_agent_orchestrator.providers.manager import ProviderManager
+        from museloop.providers.manager import ProviderManager
 
         manager = ProviderManager()
         with pytest.raises(ValueError, match="Unknown provider type"):
@@ -1513,36 +1513,36 @@ class TestWritePluginDirServerEnv:
     entry through the resolver, so a refactor that stops doing so is caught
     here, not just at the resolver level."""
 
-    def test_bundled_server_gains_this_cao_address(self, monkeypatch, tmp_path):
-        monkeypatch.setenv("CAO_TMP_DIR", str(tmp_path))
-        monkeypatch.setenv("CAO_API_PORT", "9899")
-        monkeypatch.delenv("CAO_API_HOST", raising=False)
-        monkeypatch.delenv("CAO_HOME_DIR", raising=False)
+    def test_bundled_server_gains_this_museloop_address(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("MUSELOOP_TMP_DIR", str(tmp_path))
+        monkeypatch.setenv("MUSELOOP_API_PORT", "9899")
+        monkeypatch.delenv("MUSELOOP_API_HOST", raising=False)
+        monkeypatch.delenv("MUSELOOP_HOME_DIR", raising=False)
         provider = make_provider()
         plugin_dir = provider._write_plugin_dir(
-            {"cao-mcp-server": {"command": "cao-mcp-server", "args": []}}
+            {"museloop-mcp-server": {"command": "museloop-mcp-server", "args": []}}
         )
         manifest = json.loads((Path(plugin_dir) / "plugin.json").read_text())
-        env = manifest["mcpServers"]["cao-mcp-server"]["env"]
-        assert env["CAO_API_PORT"] == "9899"
-        assert "CAO_API_HOST" not in env
+        env = manifest["mcpServers"]["museloop-mcp-server"]["env"]
+        assert env["MUSELOOP_API_PORT"] == "9899"
+        assert "MUSELOOP_API_HOST" not in env
 
-    def test_default_cao_is_unchanged(self, monkeypatch, tmp_path):
-        monkeypatch.setenv("CAO_TMP_DIR", str(tmp_path))
-        for key in ("CAO_API_HOST", "CAO_API_PORT", "CAO_HOME_DIR"):
+    def test_default_museloop_is_unchanged(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("MUSELOOP_TMP_DIR", str(tmp_path))
+        for key in ("MUSELOOP_API_HOST", "MUSELOOP_API_PORT", "MUSELOOP_HOME_DIR"):
             monkeypatch.delenv(key, raising=False)
         provider = make_provider()
         plugin_dir = provider._write_plugin_dir(
-            {"cao-mcp-server": {"command": "cao-mcp-server", "args": []}}
+            {"museloop-mcp-server": {"command": "museloop-mcp-server", "args": []}}
         )
         manifest = json.loads((Path(plugin_dir) / "plugin.json").read_text())
-        env = manifest["mcpServers"]["cao-mcp-server"]["env"]
-        assert env == {"CAO_TERMINAL_ID": "test-tid"}
+        env = manifest["mcpServers"]["museloop-mcp-server"]["env"]
+        assert env == {"MUSELOOP_TERMINAL_ID": "test-tid"}
 
 
 class TestWorkspaceAccess:
     def test_cursor_cli_in_workspace_access_set(self):
-        from cli_agent_orchestrator.cli.commands.launch import (
+        from museloop.cli.commands.launch import (
             PROVIDERS_REQUIRING_WORKSPACE_ACCESS,
         )
 

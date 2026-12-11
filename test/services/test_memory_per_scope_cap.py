@@ -18,11 +18,11 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.constants import (
+from museloop.constants import (
     MEMORY_MAX_PER_SCOPE,
     MEMORY_SCOPE_BUDGET_CHARS,
 )
-from cli_agent_orchestrator.services.memory_service import MemoryService
+from museloop.services.memory_service import MemoryService
 
 pytestmark = pytest.mark.usefixtures("isolated_memory_db")
 
@@ -49,8 +49,8 @@ def _make_svc(tmp_path: Path) -> MemoryService:
 
 
 def _inner(block: str) -> str:
-    """Return the content between the cao-memory tags."""
-    return block.split(">", 1)[1].split("</cao-memory>")[0]
+    """Return the content between the museloop-memory tags."""
+    return block.split(">", 1)[1].split("</museloop-memory>")[0]
 
 
 def _count_scope_lines(block: str, scope: str) -> int:
@@ -336,7 +336,7 @@ def test_oversized_first_memory_is_clipped_and_later_memory_is_considered(
 def test_v1_fixes_false_retains_break_on_oversized_first_memory(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     svc = _make_svc(tmp_path)
     ctx = _ctx()

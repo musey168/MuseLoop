@@ -23,7 +23,7 @@ from starlette.applications import Starlette
 from starlette.responses import PlainTextResponse
 from starlette.routing import Route, WebSocketRoute
 
-from cli_agent_orchestrator.utils.logging import REDACTED, install_access_log_redaction
+from museloop.utils.logging import REDACTED, install_access_log_redaction
 
 
 async def _ws(websocket):

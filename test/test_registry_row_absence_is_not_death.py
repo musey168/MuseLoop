@@ -33,18 +33,18 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.backends.base import TerminalCleanupOutcome, TerminalCleanupResult
-from cli_agent_orchestrator.clients.database import (
+from museloop.backends.base import TerminalCleanupOutcome, TerminalCleanupResult
+from museloop.clients.database import (
     Base,
     InboxModel,
     TerminalModel,
     fail_orphaned_pending_messages,
     list_pending_receiver_ids_older_than,
 )
-from cli_agent_orchestrator.models.inbox import MessageStatus
-from cli_agent_orchestrator.services.cleanup_service import stale_terminal_runtime_is_live
+from museloop.models.inbox import MessageStatus
+from museloop.services.cleanup_service import stale_terminal_runtime_is_live
 
-SRC = Path(__file__).resolve().parents[1] / "src" / "cli_agent_orchestrator"
+SRC = Path(__file__).resolve().parents[1] / "src" / "museloop"
 GRACE = 30
 
 #: Every ``clients/database.py`` helper whose PENDING-message behaviour depends
@@ -123,7 +123,7 @@ def test_no_aged_pending_message_is_owned_by_nothing(test_db):
     with test_db() as seed:
         seed.add(
             TerminalModel(
-                id="term-alive", tmux_session="cao-s", tmux_window="w", provider="kiro_cli"
+                id="term-alive", tmux_session="museloop-s", tmux_window="w", provider="kiro_cli"
             )
         )
         # The whole reachable state space for an aged PENDING message: the
@@ -145,7 +145,7 @@ def test_no_aged_pending_message_is_owned_by_nothing(test_db):
         )
         seed.commit()
 
-    with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+    with patch("museloop.clients.database.SessionLocal", test_db):
         retryable_receivers = set(list_pending_receiver_ids_older_than(GRACE))
         failed_ids = set(fail_orphaned_pending_messages(GRACE))
 
@@ -221,10 +221,10 @@ def test_deleting_an_aged_terminal_row_is_gated_on_a_runtime_probe():
 def _gate_says_dead(outcome: TerminalCleanupOutcome) -> bool:
     backend = MagicMock()
     backend.cleanup_terminal_exact.return_value = TerminalCleanupResult(outcome=outcome)
-    terminal = TerminalModel(id="t", tmux_session="cao-s", tmux_window="w", provider="kiro_cli")
-    with patch("cli_agent_orchestrator.services.cleanup_service.get_backend", return_value=backend):
+    terminal = TerminalModel(id="t", tmux_session="museloop-s", tmux_window="w", provider="kiro_cli")
+    with patch("museloop.services.cleanup_service.get_backend", return_value=backend):
         is_live = stale_terminal_runtime_is_live(terminal)
-    backend.cleanup_terminal_exact.assert_called_once_with("t", "cao-s", "w", close=False)
+    backend.cleanup_terminal_exact.assert_called_once_with("t", "museloop-s", "w", close=False)
     return not is_live
 
 
@@ -254,7 +254,7 @@ def test_liveness_gate_dead_set_is_exactly_absent():
 def test_liveness_gate_fails_closed_when_the_probe_raises():
     backend = MagicMock()
     backend.cleanup_terminal_exact.side_effect = RuntimeError("tmux unreachable")
-    terminal = TerminalModel(id="t", tmux_session="cao-s", tmux_window="w", provider="kiro_cli")
+    terminal = TerminalModel(id="t", tmux_session="museloop-s", tmux_window="w", provider="kiro_cli")
 
-    with patch("cli_agent_orchestrator.services.cleanup_service.get_backend", return_value=backend):
+    with patch("museloop.services.cleanup_service.get_backend", return_value=backend):
         assert stale_terminal_runtime_is_live(terminal) is True

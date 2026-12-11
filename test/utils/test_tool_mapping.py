@@ -2,7 +2,7 @@
 
 import pytest
 
-from cli_agent_orchestrator.utils.tool_mapping import (
+from museloop.utils.tool_mapping import (
     ALL_NATIVE_TOOLS,
     EPHEMERAL_ALWAYS_DISALLOWED,
     KIRO_BUILTIN_CHROME,
@@ -42,13 +42,13 @@ class TestResolveAllowedTools:
 
     def test_explicit_profile_tools_used(self):
         """Profile's explicit allowedTools take precedence."""
-        result = resolve_allowed_tools(["fs_read", "@cao-mcp-server"], "developer")
-        assert result == ["fs_read", "@cao-mcp-server"]
+        result = resolve_allowed_tools(["fs_read", "@museloop-mcp-server"], "developer")
+        assert result == ["fs_read", "@museloop-mcp-server"]
 
     def test_role_defaults_when_no_profile_tools(self):
         """Role-based defaults used when profile has no allowedTools."""
         result = resolve_allowed_tools(None, "supervisor")
-        assert result == ["@cao-mcp-server", "fs_read", "fs_list"]
+        assert result == ["@museloop-mcp-server", "fs_read", "fs_list"]
 
     def test_reviewer_role_defaults(self):
         result = resolve_allowed_tools(None, "reviewer")
@@ -64,9 +64,9 @@ class TestResolveAllowedTools:
         assert "web_fetch" in result
 
     def test_workflow_scout_role_defaults(self):
-        """Shipped scout role: read + cao workflow list/get, not developer."""
+        """Shipped scout role: read + museloop workflow list/get, not developer."""
         result = resolve_allowed_tools(None, "workflow_scout")
-        assert result == ["@builtin", "fs_read", "execute_bash", "@cao-mcp-server"]
+        assert result == ["@builtin", "fs_read", "execute_bash", "@museloop-mcp-server"]
         assert "fs_*" not in result
         assert "fs_write" not in result
         assert "web_fetch" not in result
@@ -77,19 +77,19 @@ class TestResolveAllowedTools:
         result = resolve_allowed_tools(None, None)
         assert "execute_bash" in result
         assert "fs_*" in result
-        assert "@cao-mcp-server" in result
+        assert "@museloop-mcp-server" in result
         assert "*" not in result
 
     def test_mcp_servers_appended(self):
         """MCP server names appended as @server_name."""
         result = resolve_allowed_tools(None, "supervisor", ["my-server"])
-        assert "@cao-mcp-server" in result
+        assert "@museloop-mcp-server" in result
         assert "@my-server" in result
 
     def test_mcp_servers_not_duplicated(self):
         """Already present MCP server refs not duplicated."""
-        result = resolve_allowed_tools(["@cao-mcp-server"], "supervisor", ["cao-mcp-server"])
-        assert result.count("@cao-mcp-server") == 1
+        result = resolve_allowed_tools(["@museloop-mcp-server"], "supervisor", ["museloop-mcp-server"])
+        assert result.count("@museloop-mcp-server") == 1
 
     def test_wildcard_preserved(self):
         """Wildcard '*' in profile tools is preserved."""
@@ -118,22 +118,22 @@ class TestExplicitAllowedToolsIsTheWholeList:
     """
 
     def test_a_declared_server_is_not_added_to_an_explicit_list(self):
-        result = resolve_allowed_tools(["fs_read"], None, ["cao-mcp-server"])
+        result = resolve_allowed_tools(["fs_read"], None, ["museloop-mcp-server"])
         assert result == ["fs_read"]
 
     def test_the_same_holds_when_a_role_is_also_set(self):
         """``allowedTools`` outranks ``role``, so the role must not reintroduce it."""
-        result = resolve_allowed_tools(["fs_read"], "developer", ["cao-mcp-server"])
+        result = resolve_allowed_tools(["fs_read"], "developer", ["museloop-mcp-server"])
         assert result == ["fs_read"]
 
     def test_naming_the_server_still_grants_it(self):
         """The supported way to keep the grant is to write it in the list."""
-        result = resolve_allowed_tools(["fs_read", "@cao-mcp-server"], None, ["cao-mcp-server"])
-        assert result == ["fs_read", "@cao-mcp-server"]
+        result = resolve_allowed_tools(["fs_read", "@museloop-mcp-server"], None, ["museloop-mcp-server"])
+        assert result == ["fs_read", "@museloop-mcp-server"]
 
     def test_an_empty_list_denies_everything(self):
         """``allowedTools: []`` is a deny-all and used to resolve to one grant."""
-        assert resolve_allowed_tools([], None, ["cao-mcp-server"]) == []
+        assert resolve_allowed_tools([], None, ["museloop-mcp-server"]) == []
 
     def test_the_cli_and_the_profile_agree_on_the_same_list(self):
         """The disagreement in #772.
@@ -145,11 +145,11 @@ class TestExplicitAllowedToolsIsTheWholeList:
         """
         written_by_the_operator = ["fs_read", "execute_bash"]
         via_cli = list(written_by_the_operator)
-        via_profile = resolve_allowed_tools(written_by_the_operator, None, ["cao-mcp-server"])
+        via_profile = resolve_allowed_tools(written_by_the_operator, None, ["museloop-mcp-server"])
         assert via_profile == via_cli
 
     def test_the_role_branch_still_appends(self):
-        """Unchanged: a role default is CAO's list, not the operator's."""
+        """Unchanged: a role default is MUSELOOP's list, not the operator's."""
         result = resolve_allowed_tools(None, "supervisor", ["my-server"])
         assert "@my-server" in result
 
@@ -158,7 +158,7 @@ class TestExplicitAllowedToolsIsTheWholeList:
         assert "@my-server" in result
 
     def test_an_explicit_wildcard_is_still_untouched(self):
-        assert resolve_allowed_tools(["*"], None, ["cao-mcp-server"]) == ["*"]
+        assert resolve_allowed_tools(["*"], None, ["museloop-mcp-server"]) == ["*"]
 
 
 class TestToolConstraintInstruction:
@@ -194,8 +194,8 @@ class TestGetDisallowedTools:
         assert result == []
 
     def test_claude_code_supervisor_blocks_bash(self):
-        """Supervisor with only @cao-mcp-server should block all native tools."""
-        result = get_disallowed_tools("claude_code", ["@cao-mcp-server"])
+        """Supervisor with only @museloop-mcp-server should block all native tools."""
+        result = get_disallowed_tools("claude_code", ["@museloop-mcp-server"])
         assert "Bash" in result
         assert "Read" in result
         assert "Edit" in result
@@ -208,14 +208,14 @@ class TestGetDisallowedTools:
         built-ins, which every restricted Claude Code grant loses.
         """
         result = get_disallowed_tools(
-            "claude_code", ["@builtin", "fs_*", "execute_bash", "web_fetch", "@cao-mcp-server"]
+            "claude_code", ["@builtin", "fs_*", "execute_bash", "web_fetch", "@museloop-mcp-server"]
         )
         assert result == sorted(CLAUDE_CODE_ALWAYS_CUT)
 
     def test_claude_code_reviewer_blocks_write(self):
         """Reviewer with fs_read and fs_list should block Edit, Write, Bash."""
         result = get_disallowed_tools(
-            "claude_code", ["@builtin", "fs_read", "fs_list", "@cao-mcp-server"]
+            "claude_code", ["@builtin", "fs_read", "fs_list", "@museloop-mcp-server"]
         )
         assert "Bash" in result
         assert "Edit" in result
@@ -224,7 +224,7 @@ class TestGetDisallowedTools:
 
     def test_copilot_cli_supervisor(self):
         """Copilot supervisor blocks all tools."""
-        result = get_disallowed_tools("copilot_cli", ["@cao-mcp-server"])
+        result = get_disallowed_tools("copilot_cli", ["@museloop-mcp-server"])
         assert "shell" in result
         assert "read" in result
         assert "write" in result
@@ -238,8 +238,8 @@ class TestGetDisallowedTools:
 
     def test_mcp_refs_ignored(self):
         """@-prefixed MCP refs don't map to native tools."""
-        result = get_disallowed_tools("claude_code", ["@cao-mcp-server", "@custom"])
-        # Should block all native tools since no CAO tool categories are allowed
+        result = get_disallowed_tools("claude_code", ["@museloop-mcp-server", "@custom"])
+        # Should block all native tools since no MUSELOOP tool categories are allowed
         assert len(result) > 0
 
 
@@ -260,14 +260,14 @@ class TestClaudeCodeWebFetch:
 
     def test_supervisor_blocks_network_tools(self):
         """Supervisor (no web_fetch) blocks both network tools."""
-        disallowed = get_disallowed_tools("claude_code", ["@cao-mcp-server", "fs_read", "fs_list"])
+        disallowed = get_disallowed_tools("claude_code", ["@museloop-mcp-server", "fs_read", "fs_list"])
         assert "WebFetch" in disallowed
         assert "WebSearch" in disallowed
 
     def test_reviewer_blocks_network_tools(self):
         """Reviewer (no web_fetch) blocks both network tools."""
         disallowed = get_disallowed_tools(
-            "claude_code", ["@builtin", "fs_read", "fs_list", "@cao-mcp-server"]
+            "claude_code", ["@builtin", "fs_read", "fs_list", "@museloop-mcp-server"]
         )
         assert "WebFetch" in disallowed
         assert "WebSearch" in disallowed
@@ -295,7 +295,7 @@ class TestClaudeCodeWebFetch:
     def test_copilot_web_fetch_gates_url_access(self):
         """Copilot keeps URL access only with web_fetch, like the other providers."""
         assert get_disallowed_tools(
-            "copilot_cli", ["@builtin", "fs_read", "fs_list", "@cao-mcp-server"]
+            "copilot_cli", ["@builtin", "fs_read", "fs_list", "@museloop-mcp-server"]
         ) == sorted({"shell", "write", "url"})
         assert get_disallowed_tools("copilot_cli", ["web_fetch", "fs_read"]) == sorted(
             {"shell", "write", "list", "grep"}
@@ -306,7 +306,7 @@ class TestGrokCliToolMapping:
     """Grok restrictions use native deny rules, not prompt enforcement."""
 
     def test_supervisor_blocks_execution_write_and_network(self):
-        disallowed = get_disallowed_tools("grok_cli", ["@cao-mcp-server", "fs_read", "fs_list"])
+        disallowed = get_disallowed_tools("grok_cli", ["@museloop-mcp-server", "fs_read", "fs_list"])
 
         assert "Bash" in disallowed
         assert "Edit" in disallowed
@@ -320,7 +320,7 @@ class TestGrokCliToolMapping:
 
     def test_reviewer_keeps_read_and_search_only(self):
         disallowed = get_disallowed_tools(
-            "grok_cli", ["@builtin", "fs_read", "fs_list", "@cao-mcp-server"]
+            "grok_cli", ["@builtin", "fs_read", "fs_list", "@museloop-mcp-server"]
         )
 
         assert "Read" not in disallowed
@@ -333,7 +333,7 @@ class TestGrokCliToolMapping:
         assert (
             get_disallowed_tools(
                 "grok_cli",
-                ["@builtin", "fs_*", "execute_bash", "web_fetch", "@cao-mcp-server"],
+                ["@builtin", "fs_*", "execute_bash", "web_fetch", "@museloop-mcp-server"],
             )
             == []
         )
@@ -342,14 +342,14 @@ class TestGrokCliToolMapping:
         assert get_disallowed_tools("grok_cli", ["*"]) == []
 
     def test_restricted_allowlist_returns_only_explicit_native_capabilities(self):
-        assert get_allowed_tools("grok_cli", ["@cao-mcp-server", "fs_read", "fs_list"]) == [
+        assert get_allowed_tools("grok_cli", ["@museloop-mcp-server", "fs_read", "fs_list"]) == [
             "Glob",
             "Grep",
             "NotebookRead",
             "Read",
         ]
         assert "Bash" not in get_allowed_tools(
-            "grok_cli", ["@cao-mcp-server", "fs_read", "fs_list"]
+            "grok_cli", ["@museloop-mcp-server", "fs_read", "fs_list"]
         )
 
     def test_wildcard_allowlist_returns_all_native_capabilities(self):
@@ -375,8 +375,8 @@ class TestFormatToolSummary:
         assert format_tool_summary(["*"]) == "ALL TOOLS (unrestricted)"
 
     def test_normal_tools(self):
-        result = format_tool_summary(["fs_read", "@cao-mcp-server"])
-        assert result == "fs_read, @cao-mcp-server"
+        result = format_tool_summary(["fs_read", "@museloop-mcp-server"])
+        assert result == "fs_read, @museloop-mcp-server"
 
     def test_empty_list(self):
         assert format_tool_summary([]) == ""
@@ -393,7 +393,7 @@ class TestClaudeCodeSubagentEscape:
     """
 
     def test_restricted_supervisor_blocks_task(self):
-        disallowed = get_disallowed_tools("claude_code", ["@cao-mcp-server"])
+        disallowed = get_disallowed_tools("claude_code", ["@museloop-mcp-server"])
         # Both the legacy (`Task`) and current (`Agent`) subagent tool names
         # must be blocked — current Claude Code exposes only `Agent`.
         assert "Task" in disallowed
@@ -412,7 +412,7 @@ class TestClaudeCodeSubagentEscape:
 
     def test_developer_with_bash_keeps_task(self):
         disallowed = get_disallowed_tools(
-            "claude_code", ["@builtin", "fs_*", "execute_bash", "web_fetch", "@cao-mcp-server"]
+            "claude_code", ["@builtin", "fs_*", "execute_bash", "web_fetch", "@museloop-mcp-server"]
         )
         assert "Task" not in disallowed
         assert "Agent" not in disallowed
@@ -477,7 +477,7 @@ _OTHER_PROVIDER_MAPPINGS_BEFORE = {
     },
 }
 
-# Newly mapped Claude Code 2.1.318 built-ins and the CAO tools that keep them.
+# Newly mapped Claude Code 2.1.318 built-ins and the MUSELOOP tools that keep them.
 _NEWLY_MAPPED = {
     "TaskStop": {"execute_bash"},
     "GetTask": {"execute_bash"},
@@ -487,23 +487,23 @@ _NEWLY_MAPPED = {
 
 _RESTRICTED_GRANTS = [
     [],
-    ["@cao-mcp-server"],
-    ["fs_read", "@cao-mcp-server"],
-    ["@cao-mcp-server", "fs_read", "fs_list"],
-    ["@builtin", "fs_read", "fs_list", "@cao-mcp-server"],
-    ["@builtin", "fs_read", "execute_bash", "@cao-mcp-server"],
-    ["@builtin", "fs_*", "execute_bash", "web_fetch", "@cao-mcp-server"],
+    ["@museloop-mcp-server"],
+    ["fs_read", "@museloop-mcp-server"],
+    ["@museloop-mcp-server", "fs_read", "fs_list"],
+    ["@builtin", "fs_read", "fs_list", "@museloop-mcp-server"],
+    ["@builtin", "fs_read", "execute_bash", "@museloop-mcp-server"],
+    ["@builtin", "fs_*", "execute_bash", "web_fetch", "@museloop-mcp-server"],
     ["fs_write", "web_fetch"],
     ["execute_bash"],
-    ["@cao-mcp-server", "@other-server", "discovery"],
+    ["@museloop-mcp-server", "@other-server", "discovery"],
 ]
 
 
 def _cut_before(allowed):
     every = {tool for tools in _CLAUDE_CODE_MAPPING_BEFORE.values() for tool in tools}
     kept = set()
-    for cao_tool in allowed:
-        kept.update(_CLAUDE_CODE_MAPPING_BEFORE.get(cao_tool, []))
+    for museloop_tool in allowed:
+        kept.update(_CLAUDE_CODE_MAPPING_BEFORE.get(museloop_tool, []))
     return every - kept
 
 
@@ -511,10 +511,10 @@ class TestClaudeCodeBuiltinAgentToolsCut:
     """Claude Code's own agent-messaging and agent-spawning built-ins.
 
     Found live: a Claude Code helper granted ``fs_read`` and
-    ``@cao-mcp-server`` sent its answer with Claude Code's built-in
-    ``SendMessage`` instead of CAO's ``send_message``, got "Not sent — no
+    ``@museloop-mcp-server`` sent its answer with Claude Code's built-in
+    ``SendMessage`` instead of MUSELOOP's ``send_message``, got "Not sent — no
     agent named '<supervisor id>' is reachable", and its answer never
-    arrived. No CAO grant maps to these tools, so the cut never named them.
+    arrived. No MUSELOOP grant maps to these tools, so the cut never named them.
     """
 
     @pytest.mark.parametrize("allowed", _RESTRICTED_GRANTS)
@@ -522,31 +522,31 @@ class TestClaudeCodeBuiltinAgentToolsCut:
         disallowed = get_disallowed_tools("claude_code", allowed)
         assert set(CLAUDE_CODE_ALWAYS_CUT) <= set(disallowed)
 
-    @pytest.mark.parametrize("allowed", [["*"], ["fs_read", "*", "@cao-mcp-server"]])
+    @pytest.mark.parametrize("allowed", [["*"], ["fs_read", "*", "@museloop-mcp-server"]])
     def test_unrestricted_keeps_them(self, allowed):
         assert get_disallowed_tools("claude_code", allowed) == []
 
     @pytest.mark.parametrize("allowed", _RESTRICTED_GRANTS)
-    def test_cao_mcp_tools_are_never_named(self, allowed):
-        """CAO's send_message stays reachable whatever the grant.
+    def test_museloop_mcp_tools_are_never_named(self, allowed):
+        """MUSELOOP's send_message stays reachable whatever the grant.
 
         A Claude Code 2.1.318 deny matches by exact name, a legacy alias, a
         ``*`` glob or an ``mcp__<server>`` prefix, and treats a name with ``_``
         as an MCP name. Every cut name is a bare built-in name, so none can
-        reach ``mcp__cao-mcp-server__send_message``.
+        reach ``mcp__museloop-mcp-server__send_message``.
         """
         disallowed = get_disallowed_tools("claude_code", allowed)
-        assert "mcp__cao-mcp-server__send_message" not in disallowed
-        assert "mcp__cao-mcp-server" not in disallowed
+        assert "mcp__museloop-mcp-server__send_message" not in disallowed
+        assert "mcp__museloop-mcp-server" not in disallowed
         assert [
             tool
             for tool in disallowed
-            if not tool.isalpha() or not tool[0].isupper() or "cao" in tool.lower()
+            if not tool.isalpha() or not tool[0].isupper() or "museloop" in tool.lower()
         ] == []
 
     def test_mt_j_cc2_helper_grant(self):
         """The helper grant from the live run keeps Read and LSP only."""
-        disallowed = get_disallowed_tools("claude_code", ["fs_read", "@cao-mcp-server"])
+        disallowed = get_disallowed_tools("claude_code", ["fs_read", "@museloop-mcp-server"])
         assert "SendMessage" in disallowed
         assert "ListAgents" in disallowed
         assert "Read" not in disallowed
@@ -576,7 +576,7 @@ class TestClaudeCodeBuiltinAgentToolsCut:
 
     @pytest.mark.parametrize("allowed", _RESTRICTED_GRANTS)
     def test_tool_search_is_never_cut(self, allowed):
-        """MCP tools, CAO's included, load through ToolSearch when deferred."""
+        """MCP tools, MUSELOOP's included, load through ToolSearch when deferred."""
         assert "ToolSearch" not in get_disallowed_tools("claude_code", allowed)
 
     def test_the_subagent_tool_still_follows_execute_bash(self):
@@ -597,8 +597,8 @@ class TestClaudeCodeBuiltinAgentToolsCut:
         mapping = _OTHER_PROVIDER_MAPPINGS_BEFORE[provider]
         every = {tool for tools in mapping.values() for tool in tools}
         kept = set()
-        for cao_tool in allowed:
-            kept.update(mapping.get(cao_tool, []))
+        for museloop_tool in allowed:
+            kept.update(mapping.get(museloop_tool, []))
         assert ALL_NATIVE_TOOLS[provider] == every
         result = get_disallowed_tools(provider, allowed)
         assert result == sorted(every - kept)
@@ -620,9 +620,9 @@ EPHEMERAL_HELPER_CUT = (
 
 _HELPER_ATOMS = ["fs_read", "fs_list", "fs_write", "execute_bash", "web_fetch"]
 _HELPER_GRANTS = (
-    [[atom, "@cao-mcp-server"] for atom in _HELPER_ATOMS]
+    [[atom, "@museloop-mcp-server"] for atom in _HELPER_ATOMS]
     + [[atom] for atom in _HELPER_ATOMS]
-    + [_HELPER_ATOMS + ["@cao-mcp-server"], ["@cao-mcp-server"], []]
+    + [_HELPER_ATOMS + ["@museloop-mcp-server"], ["@museloop-mcp-server"], []]
 )
 
 
@@ -652,7 +652,7 @@ class TestEphemeralClaudeCodeHelperCut:
         )
 
     def test_installed_developer_default_and_star_are_unchanged(self):
-        developer = ["@builtin", "fs_*", "execute_bash", "web_fetch", "@cao-mcp-server"]
+        developer = ["@builtin", "fs_*", "execute_bash", "web_fetch", "@museloop-mcp-server"]
         assert get_launch_disallowed_tools("claude_code", developer) == sorted(
             CLAUDE_CODE_ALWAYS_CUT
         )
@@ -681,13 +681,13 @@ class TestGrantedMcpServers:
     and ``test/providers/test_grok_cli_unit.py`` (Grok's launch command).
     """
 
-    SERVERS = ["plugin-tools", "other-tools", "cao-mcp-server"]
+    SERVERS = ["plugin-tools", "other-tools", "museloop-mcp-server"]
 
     def test_a_glob_selects_the_matching_servers(self):
         assert granted_mcp_servers(["fs_read", "@plugin-*"], self.SERVERS) == ["plugin-tools"]
 
     def test_an_exact_reference_still_works(self):
-        assert granted_mcp_servers(["@cao-mcp-server"], self.SERVERS) == ["cao-mcp-server"]
+        assert granted_mcp_servers(["@museloop-mcp-server"], self.SERVERS) == ["museloop-mcp-server"]
 
     def test_star_grants_every_delivered_server(self):
         assert granted_mcp_servers(["*"], self.SERVERS) == sorted(self.SERVERS)
@@ -708,7 +708,7 @@ class TestGrantedMcpServers:
         assert granted_mcp_servers(["@plugin-*"], []) == []
         assert granted_mcp_servers(["@*"], None) == []
 
-    def test_builtin_is_cao_vocabulary_not_a_server_reference(self):
+    def test_builtin_is_museloop_vocabulary_not_a_server_reference(self):
         """``@builtin`` names a provider's own tool set, so it matches nothing."""
         assert granted_mcp_servers(["@builtin"], ["builtin", "plugin-tools"]) == []
 
@@ -733,11 +733,11 @@ class TestGrantedMcpServers:
 
 
 class TestKiroAgentTools:
-    """``kiro_agent_tools`` writes the resolved CAO policy into Kiro's ``tools``.
+    """``kiro_agent_tools`` writes the resolved MUSELOOP policy into Kiro's ``tools``.
 
     On Kiro ``tools`` is availability: a tool not listed does not exist for the
-    agent. ``allowedTools`` (which CAO also writes) only names what runs without
-    a prompt, and CAO launches ``--trust-all-tools``, so ``tools`` is the only
+    agent. ``allowedTools`` (which MUSELOOP also writes) only names what runs without
+    a prompt, and MUSELOOP launches ``--trust-all-tools``, so ``tools`` is the only
     field that restricts anything. Measured on kiro-cli 2.25.0 (2026-09-29):
     the inventory under ``tools: ["*"]`` is the 14 names in
     ``KIRO_NATIVE_INVENTORY_2_25`` below, the older ``fs_read``/``execute_bash``
@@ -746,7 +746,7 @@ class TestKiroAgentTools:
     """
 
     # What `tools: ["*"]` exposes on kiro-cli 2.25.0. If Kiro adds a tool, this
-    # test fails until someone decides which CAO capability gates it; until
+    # test fails until someone decides which MUSELOOP capability gates it; until
     # then the new tool is simply unavailable to restricted profiles, which is
     # the safe direction.
     KIRO_NATIVE_INVENTORY_2_25 = {
@@ -776,8 +776,8 @@ class TestKiroAgentTools:
         assert kiro_agent_tools([]) == []
 
     def test_supervisor_default_has_no_shell_write_or_network(self):
-        tools = set(kiro_agent_tools(resolve_allowed_tools(None, "supervisor", ["cao-mcp-server"])))
-        assert "@cao-mcp-server" in tools
+        tools = set(kiro_agent_tools(resolve_allowed_tools(None, "supervisor", ["museloop-mcp-server"])))
+        assert "@museloop-mcp-server" in tools
         assert {"read", "fs_read", "glob", "grep", "knowledge"} <= tools
         assert not (tools & self.SHELL_CLASS), tools
         assert not (tools & self.WRITE_CLASS), tools
@@ -791,7 +791,7 @@ class TestKiroAgentTools:
         """
         assert set(kiro_agent_tools(["@builtin"])) == set(KIRO_BUILTIN_CHROME)
         reviewer = set(
-            kiro_agent_tools(resolve_allowed_tools(None, "reviewer", ["cao-mcp-server"]))
+            kiro_agent_tools(resolve_allowed_tools(None, "reviewer", ["museloop-mcp-server"]))
         )
         assert "@builtin" not in reviewer
         assert not (reviewer & self.SHELL_CLASS), reviewer
@@ -801,12 +801,12 @@ class TestKiroAgentTools:
     def test_developer_default_covers_every_measured_builtin(self):
         """The unrestricted role must lose nothing: every 2.25.0 built-in is granted."""
         developer = set(
-            kiro_agent_tools(resolve_allowed_tools(None, "developer", ["cao-mcp-server"]))
+            kiro_agent_tools(resolve_allowed_tools(None, "developer", ["museloop-mcp-server"]))
         )
         assert self.KIRO_NATIVE_INVENTORY_2_25 <= developer, (
             self.KIRO_NATIVE_INVENTORY_2_25 - developer
         )
-        assert "@cao-mcp-server" in developer
+        assert "@museloop-mcp-server" in developer
 
     def test_mapping_knows_exactly_the_measured_inventory(self):
         """Every native name the mapping grants is a real 2.25.0 tool (or its alias),

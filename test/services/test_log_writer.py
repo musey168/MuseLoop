@@ -12,7 +12,7 @@ def isolated_log_dir(monkeypatch, tmp_path):
     log_dir = tmp_path / "terminal"
     log_dir.mkdir()
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.log_writer.TERMINAL_LOG_DIR",
+        "museloop.services.log_writer.TERMINAL_LOG_DIR",
         log_dir,
     )
     return log_dir
@@ -20,7 +20,7 @@ def isolated_log_dir(monkeypatch, tmp_path):
 
 @pytest.fixture
 def mock_settings():
-    with patch("cli_agent_orchestrator.services.event_bus.get_server_settings") as m:
+    with patch("museloop.services.event_bus.get_server_settings") as m:
         m.return_value = {
             "mcp_request_timeout": 30,
             "event_bus_max_queue_size": 4096,
@@ -40,15 +40,15 @@ class TestLogWriterBatching:
         events before flushing and groups by file so each unique log is
         opened once per batch, not once per event.
         """
-        from cli_agent_orchestrator.services.event_bus import EventBus
-        from cli_agent_orchestrator.services.log_writer import LogWriter
+        from museloop.services.event_bus import EventBus
+        from museloop.services.log_writer import LogWriter
 
         # Fresh bus so consumers only see events published in this test
         bus = EventBus()
         bus.set_loop(asyncio.get_running_loop())
 
         # Point log_writer at our fresh bus
-        with patch("cli_agent_orchestrator.services.log_writer.bus", bus):
+        with patch("museloop.services.log_writer.bus", bus):
             writer = LogWriter()
             open_calls = {"n": 0}
 
@@ -90,13 +90,13 @@ class TestLogWriterBatching:
     async def test_ordering_preserved_within_terminal(self, isolated_log_dir, mock_settings):
         """Batched writes must preserve chunk order or interleaved output would
         become unreadable."""
-        from cli_agent_orchestrator.services.event_bus import EventBus
-        from cli_agent_orchestrator.services.log_writer import LogWriter
+        from museloop.services.event_bus import EventBus
+        from museloop.services.log_writer import LogWriter
 
         bus = EventBus()
         bus.set_loop(asyncio.get_running_loop())
 
-        with patch("cli_agent_orchestrator.services.log_writer.bus", bus):
+        with patch("museloop.services.log_writer.bus", bus):
             writer = LogWriter()
             task = asyncio.create_task(writer.run())
 
@@ -122,13 +122,13 @@ class TestLogWriterBatching:
     ):
         """A batch may contain events for multiple terminals; each must land
         in its own log file."""
-        from cli_agent_orchestrator.services.event_bus import EventBus
-        from cli_agent_orchestrator.services.log_writer import LogWriter
+        from museloop.services.event_bus import EventBus
+        from museloop.services.log_writer import LogWriter
 
         bus = EventBus()
         bus.set_loop(asyncio.get_running_loop())
 
-        with patch("cli_agent_orchestrator.services.log_writer.bus", bus):
+        with patch("museloop.services.log_writer.bus", bus):
             writer = LogWriter()
             task = asyncio.create_task(writer.run())
 
@@ -156,7 +156,7 @@ class TestLogWriterPrivateFiles:
     """Terminal logs hold raw PTY bytes: created 0600, never appended through a symlink."""
 
     def test_write_creates_log_private(self, tmp_path):
-        from cli_agent_orchestrator.services.log_writer import LogWriter
+        from museloop.services.log_writer import LogWriter
 
         path = tmp_path / "abcd1234.log"
         LogWriter._write(path, "hello\n")
@@ -168,7 +168,7 @@ class TestLogWriterPrivateFiles:
         """O_CREAT's mode only applies on create: a 0644 log left by a terminal
         that was running across the upgrade must be tightened by the next write,
         and the write must still append rather than truncate."""
-        from cli_agent_orchestrator.services.log_writer import LogWriter
+        from museloop.services.log_writer import LogWriter
 
         path = tmp_path / "abcd1234.log"
         path.write_text("old\n")
@@ -181,7 +181,7 @@ class TestLogWriterPrivateFiles:
     def test_write_refuses_a_symlinked_log_path(self, tmp_path):
         import pytest
 
-        from cli_agent_orchestrator.services.log_writer import LogWriter
+        from museloop.services.log_writer import LogWriter
 
         victim = tmp_path / "victim.txt"
         victim.write_text("do not touch")

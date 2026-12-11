@@ -5,7 +5,7 @@ returned name list is ordered (``_SECRET_PATTERNS`` order) and deduped.
 ``scan_for_secrets`` stays untouched — a smoke check locks that.
 """
 
-from cli_agent_orchestrator.services.secret_gate import redact_secrets, scan_for_secrets
+from museloop.services.secret_gate import redact_secrets, scan_for_secrets
 
 AWS_KEY = "AKIAIOSFODNN7EXAMPLE"
 AWS_KEY_2 = "ASIAIOSFODNN7EXAMPLE"
@@ -31,7 +31,7 @@ class TestRedactSecretsHappyPath:
 
 class TestRedactSecretsEdgeCases:
     def test_every_occurrence_replaced_and_names_deduped(self):
-        # Two AWS keys (long-lived + STS) → both replaced, name fires once.
+        # Two museloop keys (long-lived + STS) → both replaced, name fires once.
         redacted, fired = redact_secrets(f"a={AWS_KEY} b={AWS_KEY_2}")
         assert AWS_KEY not in redacted
         assert AWS_KEY_2 not in redacted
@@ -69,7 +69,7 @@ class TestRedactJsonLeavesKeepsKeyContext:
     """``redact_json_leaves`` scans keys and values apart; the key IS the context."""
 
     def test_secret_access_key_value_is_redacted_whole(self):
-        from cli_agent_orchestrator.services.secret_gate import redact_json_leaves
+        from museloop.services.secret_gate import redact_json_leaves
 
         out = redact_json_leaves(
             {"Credentials": {"SecretAccessKey": _AWS_40_CHAR_SAMPLE, "Expiration": "t"}}
@@ -82,13 +82,13 @@ class TestRedactJsonLeavesKeepsKeyContext:
         }
 
     def test_snake_case_key_counts_too(self):
-        from cli_agent_orchestrator.services.secret_gate import redact_json_leaves
+        from museloop.services.secret_gate import redact_json_leaves
 
         out = redact_json_leaves({"aws_secret_access_key": _AWS_40_CHAR_SAMPLE})
         assert out == {"aws_secret_access_key": "[REDACTED:aws_secret_access_key]"}
 
     def test_environment_entry_value_is_redacted_and_name_kept(self):
-        from cli_agent_orchestrator.services.secret_gate import redact_json_leaves
+        from museloop.services.secret_gate import redact_json_leaves
 
         entries = [
             {"name": "AWS_REGION", "value": "us-east-1"},
@@ -100,7 +100,7 @@ class TestRedactJsonLeavesKeepsKeyContext:
         ]
 
     def test_generic_credential_keys_redact_their_values(self):
-        from cli_agent_orchestrator.services.secret_gate import redact_json_leaves
+        from museloop.services.secret_gate import redact_json_leaves
 
         out = redact_json_leaves(
             {
@@ -116,7 +116,7 @@ class TestRedactJsonLeavesKeepsKeyContext:
         }
 
     def test_forty_character_run_under_another_key_is_left_alone(self):
-        from cli_agent_orchestrator.services.secret_gate import redact_json_leaves
+        from museloop.services.secret_gate import redact_json_leaves
 
         doc = {
             "commit": "a" * 40,
@@ -128,7 +128,7 @@ class TestRedactJsonLeavesKeepsKeyContext:
     def test_step_output_sanitiser_uses_the_key_context(self):
         import json
 
-        from cli_agent_orchestrator.services.script_runner import _sanitise_output_json
+        from museloop.services.script_runner import _sanitise_output_json
 
         raw = json.dumps({"sts": {"SecretAccessKey": _AWS_40_CHAR_SAMPLE}}, separators=(",", ":"))
         cleaned = _sanitise_output_json(raw)

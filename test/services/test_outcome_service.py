@@ -17,8 +17,8 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy import create_engine
 
-from cli_agent_orchestrator.clients.database import Base, WorkflowOutcomeModel
-from cli_agent_orchestrator.services.outcome_service import (
+from museloop.clients.database import Base, WorkflowOutcomeModel
+from museloop.services.outcome_service import (
     MAX_NOTES_CHARS,
     LearningDisabledError,
     OutcomeService,
@@ -34,7 +34,7 @@ def _make_svc(db_path: Path) -> OutcomeService:
 @pytest.fixture
 def enabled() -> Any:
     with patch(
-        "cli_agent_orchestrator.services.outcome_service._is_learning_enabled",
+        "museloop.services.outcome_service._is_learning_enabled",
         return_value=True,
     ):
         yield
@@ -43,7 +43,7 @@ def enabled() -> Any:
 @pytest.fixture
 def disabled() -> Any:
     with patch(
-        "cli_agent_orchestrator.services.outcome_service._is_learning_enabled",
+        "museloop.services.outcome_service._is_learning_enabled",
         return_value=False,
     ):
         yield
@@ -202,16 +202,16 @@ class TestListing:
 
 class TestGuardFallback:
     def test_is_learning_enabled_fails_closed_on_error(self) -> None:
-        from cli_agent_orchestrator.services import outcome_service
+        from museloop.services import outcome_service
 
         with patch(
-            "cli_agent_orchestrator.services.settings_service.is_learning_enabled",
+            "museloop.services.settings_service.is_learning_enabled",
             side_effect=RuntimeError("settings unreadable"),
         ):
             assert outcome_service._is_learning_enabled() is False
 
     def test_task_label_truncated(self, tmp_path: Path, enabled: Any) -> None:
-        from cli_agent_orchestrator.services.outcome_service import MAX_TASK_LABEL_CHARS
+        from museloop.services.outcome_service import MAX_TASK_LABEL_CHARS
 
         svc = _make_svc(tmp_path / "o.db")
         rec = svc.record_outcome(

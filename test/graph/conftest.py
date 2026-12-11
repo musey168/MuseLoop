@@ -2,9 +2,9 @@
 
 import pytest
 
-from cli_agent_orchestrator.graph.providers import base as providers_base
-from cli_agent_orchestrator.graph.providers import memory as memory_provider
-from cli_agent_orchestrator.graph.sinks import base as sinks_base
+from museloop.graph.providers import base as providers_base
+from museloop.graph.providers import memory as memory_provider
+from museloop.graph.sinks import base as sinks_base
 
 
 @pytest.fixture(autouse=True)

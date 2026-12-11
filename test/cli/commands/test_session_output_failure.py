@@ -5,7 +5,7 @@ from unittest.mock import Mock
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands import session
+from museloop.cli.commands import session
 
 
 @pytest.mark.parametrize("interrupted", [False, True])
@@ -21,7 +21,7 @@ def test_output_request_failure_is_not_success(monkeypatch, interrupted):
     monkeypatch.setattr(session.api_http, "post", Mock(return_value=sent))
     poll = Mock(side_effect=KeyboardInterrupt if interrupted else None)
     monkeypatch.setattr(session, "poll_until_done", poll)
-    result = CliRunner().invoke(session.send, ["cao-test", "Question"])
+    result = CliRunner().invoke(session.send, ["museloop-test", "Question"])
     assert result.exit_code == (130 if interrupted else 1)
     if not interrupted:
         assert "Failed to retrieve the agent response" in result.output

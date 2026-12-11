@@ -1,7 +1,7 @@
 // Tests for the Memory panel's List⇄Graph toggle and the graph sub-view.
 //
 // Sigma needs a real WebGL2 context which jsdom lacks, so `sigma` is mocked
-// (mirroring cao_mcp_apps/src/graph/GraphView.test.tsx): the fake records the
+// (mirroring museloop_mcp_apps/src/graph/GraphView.test.tsx): the fake records the
 // graphology graph it was constructed with and lets tests simulate clickNode.
 // Assertions target the graph data + wired handlers + api calls, not canvas
 // pixels.

@@ -28,17 +28,17 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     _migrate_workflow_run,
     _migrate_workflow_run_step,
 )
-from cli_agent_orchestrator.models.terminal import AgentStepResult, TerminalStatus
-from cli_agent_orchestrator.models.workflow import StepState, WorkflowSpec, WorkflowStep
-from cli_agent_orchestrator.models.workflow_runtime import StepOutputRecord
-from cli_agent_orchestrator.services import audit_log, workflow_journal, workflow_retention
-from cli_agent_orchestrator.services import workflow_service as ws
-from cli_agent_orchestrator.services.step_result import build_envelope, parse_envelope
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.models.terminal import AgentStepResult, TerminalStatus
+from museloop.models.workflow import StepState, WorkflowSpec, WorkflowStep
+from museloop.models.workflow_runtime import StepOutputRecord
+from museloop.services import audit_log, workflow_journal, workflow_retention
+from museloop.services import workflow_service as ws
+from museloop.services.step_result import build_envelope, parse_envelope
+from museloop.utils.sqlite_connection import closing_transaction
 
 
 # ---------------------------------------------------------------------------
@@ -48,7 +48,7 @@ from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
 def _patched_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Point the journal at a temp DB, create the tables, clean the registry."""
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     workflow_journal._event_migrated_paths.clear()
@@ -117,7 +117,7 @@ def _iso(days_ago: int) -> str:
 
 def workflow_journal_db() -> Path:
     """Resolve the (monkeypatched) temp DB path for a direct sentinel scan."""
-    from cli_agent_orchestrator import constants
+    from museloop import constants
 
     return constants.DATABASE_FILE
 
@@ -342,8 +342,8 @@ def _seed_output_side_effect(output: dict):
     """
 
     async def _side(**kwargs):
-        run_id = kwargs["env_vars"]["CAO_WORKFLOW_RUN_ID"]
-        step_id = kwargs["env_vars"]["CAO_WORKFLOW_STEP_ID"]
+        run_id = kwargs["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"]
+        step_id = kwargs["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"]
         ws.step_output_store.put(
             run_id,
             step_id,
@@ -657,7 +657,7 @@ def test_sweep_has_a_production_caller_in_the_api_module():
     """
     import inspect
 
-    from cli_agent_orchestrator.api import main as api_main
+    from museloop.api import main as api_main
 
     # The startup helper exists and calls the sweep.
     assert hasattr(api_main, "_sweep_workflow_runs_at_startup")
@@ -668,7 +668,7 @@ def test_sweep_has_a_production_caller_in_the_api_module():
 
 def test_startup_sweep_helper_invokes_sweep_runs(monkeypatch):
     """Behavioral: the helper delegates to workflow_retention.sweep_runs."""
-    from cli_agent_orchestrator.api import main as api_main
+    from museloop.api import main as api_main
 
     calls: List[int] = []
     monkeypatch.setattr(workflow_retention, "sweep_runs", lambda: calls.append(1) or 3)
@@ -678,7 +678,7 @@ def test_startup_sweep_helper_invokes_sweep_runs(monkeypatch):
 
 def test_startup_sweep_never_raises_into_startup(monkeypatch):
     """A maintenance sweep must never prevent the server from starting."""
-    from cli_agent_orchestrator.api import main as api_main
+    from museloop.api import main as api_main
 
     def _boom():
         raise RuntimeError("sweep exploded")
@@ -695,7 +695,7 @@ def test_startup_sweep_actually_prunes_over_the_real_journal(settings, monkeypat
     _seed_run("fresh", started_at=_iso(1))
     assert workflow_journal.get_run("old") is not None
 
-    from cli_agent_orchestrator.api import main as api_main
+    from museloop.api import main as api_main
 
     api_main._sweep_workflow_runs_at_startup()
 
@@ -779,7 +779,7 @@ def test_startup_sweep_with_persisted_zeroes_does_not_wipe_the_journal(settings)
     _seed_run("ancient", started_at=_iso(365))
     _seed_run("fresh", started_at=_iso(1))
 
-    from cli_agent_orchestrator.api import main as api_main
+    from museloop.api import main as api_main
 
     api_main._sweep_workflow_runs_at_startup()
 

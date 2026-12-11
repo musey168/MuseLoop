@@ -8,7 +8,7 @@ from unittest.mock import patch
 import pytest
 import requests
 
-from cli_agent_orchestrator.mcp_server import server
+from museloop.mcp_server import server
 
 _REQUIRED_WORKFLOW_PARAMETERS = (
     ("workflow_return", "output"),
@@ -45,7 +45,7 @@ def test_direct_workflow_run_call_uses_json_safe_omitted_optional_defaults():
         payloads.append(json)
         raise requests.ConnectionError("down")
 
-    with patch("cli_agent_orchestrator.mcp_server.server.requests.post", side_effect=post):
+    with patch("museloop.mcp_server.server.requests.post", side_effect=post):
         result = asyncio.run(server.workflow_run("demo"))
 
     assert inspect.signature(server.workflow_run).parameters["inputs"].default is None
@@ -57,8 +57,8 @@ def test_direct_workflow_return_call_uses_json_safe_omitted_optional_defaults(
     monkeypatch,
 ):
     """A required-only direct call must not send a FieldInfo schema sentinel."""
-    monkeypatch.setenv("CAO_WORKFLOW_RUN_ID", "run1")
-    monkeypatch.setenv("CAO_WORKFLOW_STEP_ID", "step1")
+    monkeypatch.setenv("MUSELOOP_WORKFLOW_RUN_ID", "run1")
+    monkeypatch.setenv("MUSELOOP_WORKFLOW_STEP_ID", "step1")
     payloads = []
 
     def post(_url, *, json, **_kwargs):
@@ -67,7 +67,7 @@ def test_direct_workflow_return_call_uses_json_safe_omitted_optional_defaults(
         payloads.append(json)
         raise requests.ConnectionError("down")
 
-    with patch("cli_agent_orchestrator.mcp_server.server.requests.post", side_effect=post):
+    with patch("museloop.mcp_server.server.requests.post", side_effect=post):
         result = asyncio.run(server.workflow_return({"answer": 42}))
 
     assert inspect.signature(server.workflow_return).parameters["output_schema"].default is None

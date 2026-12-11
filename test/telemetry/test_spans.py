@@ -13,7 +13,7 @@ pytest.importorskip("opentelemetry.sdk")
 
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from cli_agent_orchestrator.telemetry import (
+from museloop.telemetry import (
     chat_span,
     execute_tool_span,
     invoke_agent_span,
@@ -27,16 +27,16 @@ def _spans(exporter: InMemorySpanExporter):
 
 class TestInvokeAgentSpan:
     def test_emits_invoke_agent_with_required_attributes(self, exporter):
-        with invoke_agent_span("cao-mayor", conversation_id="conv-1", tier=1):
+        with invoke_agent_span("museloop-mayor", conversation_id="conv-1", tier=1):
             pass
         finished = _spans(exporter)
         assert len(finished) == 1
         s = finished[0]
-        assert s.name == "invoke_agent cao-mayor"
+        assert s.name == "invoke_agent museloop-mayor"
         assert s.attributes[semconv.GEN_AI_OPERATION_NAME] == semconv.OPERATION_INVOKE_AGENT
-        assert s.attributes[semconv.GEN_AI_AGENT_ID] == "cao-mayor"
+        assert s.attributes[semconv.GEN_AI_AGENT_ID] == "museloop-mayor"
         assert s.attributes[semconv.GEN_AI_CONVERSATION_ID] == "conv-1"
-        assert s.attributes[semconv.CAO_TIER] == 1
+        assert s.attributes[semconv.MUSELOOP_TIER] == 1
 
 
 class TestExecuteToolSpan:
@@ -69,7 +69,7 @@ class TestNoopWhenTelemetryDisabled:
         # verifies the helpers compose cleanly. The "no-op" path is exercised
         # implicitly by the rest of the test suite which never installs a
         # provider — so this case is mostly a structural smoke test.
-        with invoke_agent_span("cao-mayor"):
+        with invoke_agent_span("museloop-mayor"):
             with execute_tool_span("noop"):
                 with chat_span("model"):
                     pass

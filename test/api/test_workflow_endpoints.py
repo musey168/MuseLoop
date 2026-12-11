@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import _migrate_workflow_index
-from cli_agent_orchestrator.clients.tmux import tmux_client
+from museloop.clients.database import _migrate_workflow_index
+from museloop.clients.tmux import tmux_client
 
 _GOOD_SPEC = """\
 version: 2
@@ -31,20 +31,20 @@ steps:
 @pytest.fixture
 def isolated_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_index()
     return db_path
 
 
 @pytest.fixture
 def spec_dir(monkeypatch: pytest.MonkeyPatch):
-    base = Path.home() / ".cao-test-wf-api" / uuid.uuid4().hex
+    base = Path.home() / ".museloop-test-wf-api" / uuid.uuid4().hex
     base.mkdir(parents=True, exist_ok=True)
     tmux_client._resolve_and_validate_working_directory(str(base))  # NB-F1 guard
     # Make this dir the service's DEFAULT scan dir so name-based endpoints (get,
     # delete — which take no ?dir) resolve against it.
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.WORKFLOW_SPEC_DIR",
+        "museloop.services.workflow_spec_service.WORKFLOW_SPEC_DIR",
         base,
         raising=True,
     )
@@ -192,7 +192,7 @@ class TestResumeEndpoint:
         the journal's tier column) routes into the (mocked)
         ``resume_from_last_completed`` — the same call the pre-U5 route made
         unconditionally."""
-        from cli_agent_orchestrator.services import workflow_journal
+        from museloop.services import workflow_journal
 
         row = workflow_journal.RunRow(
             run_id=run_id,
@@ -208,7 +208,7 @@ class TestResumeEndpoint:
         monkeypatch.setattr(workflow_journal, "get_run", lambda rid: row)
 
     def test_unknown_run_maps_to_404(self, client, monkeypatch):
-        from cli_agent_orchestrator.services import workflow_journal
+        from museloop.services import workflow_journal
 
         # No journal row at all -> 404 before any tier dispatch (BR-11).
         monkeypatch.setattr(workflow_journal, "get_run", lambda rid: None)
@@ -216,7 +216,7 @@ class TestResumeEndpoint:
         assert resp.status_code == 404
 
     def test_terminal_or_live_run_maps_to_409(self, client, monkeypatch):
-        from cli_agent_orchestrator.services import workflow_service as ws
+        from museloop.services import workflow_service as ws
 
         self._seed_yaml_row(monkeypatch)
 
@@ -228,7 +228,7 @@ class TestResumeEndpoint:
         assert resp.status_code == 409
 
     def test_corrupt_snapshot_maps_to_422(self, client, monkeypatch):
-        from cli_agent_orchestrator.services import workflow_service as ws
+        from museloop.services import workflow_service as ws
 
         self._seed_yaml_row(monkeypatch)
 
@@ -240,7 +240,7 @@ class TestResumeEndpoint:
         assert resp.status_code == 422
 
     def test_bad_run_id_maps_to_400(self, client, monkeypatch):
-        from cli_agent_orchestrator.services import workflow_service as ws
+        from museloop.services import workflow_service as ws
 
         self._seed_yaml_row(monkeypatch)
 
@@ -252,7 +252,7 @@ class TestResumeEndpoint:
         assert resp.status_code == 400
 
     def test_engine_error_maps_to_500(self, client, monkeypatch):
-        from cli_agent_orchestrator.services import workflow_service as ws
+        from museloop.services import workflow_service as ws
 
         self._seed_yaml_row(monkeypatch)
 
@@ -272,8 +272,8 @@ class TestResumeEndpoint:
         kind-less 500. The code and the ``kind`` must match what ``/terminals/run-step`` already
         returns for the same refusal about the same record, so a client needs no new branch.
         """
-        from cli_agent_orchestrator.services import script_runner, workflow_journal
-        from cli_agent_orchestrator.services.launch_guard import PlanInputsChangedError
+        from museloop.services import script_runner, workflow_journal
+        from museloop.services.launch_guard import PlanInputsChangedError
 
         row = workflow_journal.RunRow(
             run_id="runX",
@@ -303,13 +303,13 @@ class TestResumeEndpoint:
         assert "has been replaced" in detail["message"]
 
     def test_success_returns_result(self, client, monkeypatch):
-        from cli_agent_orchestrator.models.workflow_runtime import (
+        from museloop.models.workflow_runtime import (
             RunState,
             StepResult,
             StepState,
             WorkflowRunResult,
         )
-        from cli_agent_orchestrator.services import workflow_service as ws
+        from museloop.services import workflow_service as ws
 
         self._seed_yaml_row(monkeypatch)
 
@@ -342,7 +342,7 @@ class TestStepReplayEndpoint:
     _PATH = "/workflows/runs/runX/steps/s2:replay"
 
     def test_unknown_run_maps_to_404(self, client, monkeypatch):
-        from cli_agent_orchestrator.services import workflow_service as ws
+        from museloop.services import workflow_service as ws
 
         async def _raise(run_id, step_id, prompt_override=None):
             raise KeyError(f"unknown run '{run_id}'")
@@ -353,7 +353,7 @@ class TestStepReplayEndpoint:
         assert resp.json()["detail"] == "unknown run 'runX'"
 
     def test_unknown_step_maps_to_404_naming_the_step(self, client, monkeypatch):
-        from cli_agent_orchestrator.services import workflow_service as ws
+        from museloop.services import workflow_service as ws
 
         async def _raise(run_id, step_id, prompt_override=None):
             raise KeyError(f"run '{run_id}' has no step '{step_id}'")
@@ -364,7 +364,7 @@ class TestStepReplayEndpoint:
         assert resp.json()["detail"] == "run 'runX' has no step 's2'"
 
     def test_corrupt_snapshot_maps_to_422(self, client, monkeypatch):
-        from cli_agent_orchestrator.services import workflow_service as ws
+        from museloop.services import workflow_service as ws
 
         async def _raise(run_id, step_id, prompt_override=None):
             raise ws.ResumeCorruptError("no usable spec snapshot")
@@ -374,7 +374,7 @@ class TestStepReplayEndpoint:
         assert resp.status_code == 422
 
     def test_unresolvable_prompt_maps_to_400(self, client, monkeypatch):
-        from cli_agent_orchestrator.services import workflow_service as ws
+        from museloop.services import workflow_service as ws
 
         async def _raise(run_id, step_id, prompt_override=None):
             raise ValueError("cannot resolve the prompt")
@@ -384,7 +384,7 @@ class TestStepReplayEndpoint:
         assert resp.status_code == 400
 
     def test_success_returns_payload_and_forwards_the_override(self, client, monkeypatch):
-        from cli_agent_orchestrator.services import workflow_service as ws
+        from museloop.services import workflow_service as ws
 
         seen = {}
 
@@ -400,7 +400,7 @@ class TestStepReplayEndpoint:
 
     def test_body_is_optional(self, client, monkeypatch):
         """A replay with no body reuses the snapshotted prompt (override None)."""
-        from cli_agent_orchestrator.services import workflow_service as ws
+        from museloop.services import workflow_service as ws
 
         seen = {}
 

@@ -24,9 +24,9 @@ import asyncio
 
 import pytest
 
-from cli_agent_orchestrator.services import sse_bus as sse_bus_module
-from cli_agent_orchestrator.services.event_log_service import EventLog
-from cli_agent_orchestrator.services.sse_bus import OVERFLOW_SENTINEL, SseBus
+from museloop.services import sse_bus as sse_bus_module
+from museloop.services.event_log_service import EventLog
+from museloop.services.sse_bus import OVERFLOW_SENTINEL, SseBus
 
 
 async def _settle() -> None:

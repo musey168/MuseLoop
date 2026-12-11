@@ -1,12 +1,12 @@
 """Route-by-scope authorization matrix with the auth layer enabled.
 
 Derived from the ``authz_matrix`` security harness written by Augusto Santos
-(@gutosantos82) while reviewing CAO's CI security gates, converted to pytest and
+(@gutosantos82) while reviewing MUSELOOP's CI security gates, converted to pytest and
 pinned to the behaviour the scope tiers are meant to produce.
 
 Every HTTP route in the live FastAPI table is requested four times with auth
-enabled: with no token, and with tokens granting exactly ``cao:read``,
-``cao:write`` and ``cao:admin``. Every route handler is stubbed, so only the
+enabled: with no token, and with tokens granting exactly ``museloop:read``,
+``museloop:write`` and ``museloop:admin``. Every route handler is stubbed, so only the
 dependency tree (feature gates, authentication, scope check) and request
 validation execute; nothing touches tmux, the database or the filesystem. A cell
 is DENIED on 401/403 and ADMITTED on anything else: the stub's 200, or a 422 from
@@ -34,9 +34,9 @@ from fastapi.testclient import TestClient
 from starlette.responses import Response
 from starlette.websockets import WebSocketDisconnect
 
-from cli_agent_orchestrator.api import main as api_main
-from cli_agent_orchestrator.plugins import PluginRegistry
-from cli_agent_orchestrator.security import auth
+from museloop.api import main as api_main
+from museloop.plugins import PluginRegistry
+from museloop.security import auth
 
 SERVER = "localhost:9889"
 WS_PATH = "/terminals/deadbeef/ws"
@@ -54,7 +54,7 @@ STUB_STATUS = 200
 WS_UNAUTHORIZED = 4401
 WS_TERMINAL_NOT_FOUND = 4004  # after accept, from the stubbed lookup: every gate passed
 
-# Routes gated by ``require_any_scope(SCOPE_ADMIN)`` alone: a ``cao:write`` token
+# Routes gated by ``require_any_scope(SCOPE_ADMIN)`` alone: a ``museloop:write`` token
 # is refused. Pinned as literals so moving a route in or out of the admin tier is
 # a visible diff here, not a silent change. ``/workflows/plans/approve`` is
 # deliberately narrower than its sibling workflow routes (see the comment on the
@@ -69,11 +69,11 @@ ADMIN_ONLY = {
     ("POST", "/workflows/plans/approve"),
 }
 
-# Mutating verbs that admit ``cao:read``: POST-with-body *reads*. The validate /
+# Mutating verbs that admit ``museloop:read``: POST-with-body *reads*. The validate /
 # preview routes are the stateless validators ``test_scope_coverage`` exempts from
 # scope gating; the internal memory routes are recall/context lookups whose query
 # travels in a JSON body; ``/agui/v1/run`` serves a dashboard snapshot at the read
-# floor and escalates to ``cao:write`` inside the handler only when ``resume[]`` is
+# floor and escalates to ``museloop:write`` inside the handler only when ``resume[]`` is
 # non-empty, which a stubbed handler cannot observe (``test_agui_run_endpoint``
 # pins that escalation). ``POST /agui/v1/stream`` is the AG-UI binding of the
 # ambient fleet stream: a read whose ``RunAgentInput`` travels in the body, and it
@@ -122,7 +122,7 @@ class Cell:
 def _fill(path: str) -> str:
     return re.sub(
         r"\{([^}:]+)(:[^}]+)?\}",
-        lambda m: "cao-x" if m.group(1) in _NAME_PARAMS else "deadbeef",
+        lambda m: "museloop-x" if m.group(1) in _NAME_PARAMS else "deadbeef",
         path,
     )
 
@@ -180,8 +180,8 @@ def auth_on(monkeypatch):
     "admitted" in the matrix. Overriding them lets the scope tier be observed on
     those routes too; the gates themselves are pinned by their own suites.
     """
-    monkeypatch.setenv("CAO_AUTH_JWKS_URI", "https://idp.example/jwks")
-    monkeypatch.delenv("CAO_AUTH_LOCAL_TOKEN", raising=False)
+    monkeypatch.setenv("MUSELOOP_AUTH_JWKS_URI", "https://idp.example/jwks")
+    monkeypatch.delenv("MUSELOOP_AUTH_LOCAL_TOKEN", raising=False)
     monkeypatch.setattr(auth, "extract_scopes_from_token", _fake_extract_scopes)
     monkeypatch.setattr(api_main, "extract_scopes_from_token", _fake_extract_scopes)
     monkeypatch.setattr(api_main, "WS_ALLOWED_CLIENTS", ["*"])
@@ -287,7 +287,7 @@ def test_no_token_is_denied_on_every_mutating_route_outside_the_ungated_validato
 
 
 def test_read_token_is_denied_on_every_mutating_route_outside_the_read_tier(matrix):
-    """``cao:read`` is refused (403) on every mutating route except the pinned
+    """``museloop:read`` is refused (403) on every mutating route except the pinned
     POST-with-body reads, which must keep admitting it."""
     bad = _offending(
         matrix,
@@ -365,7 +365,7 @@ def test_read_token_is_admitted_on_every_get(matrix):
 
 
 def test_terminal_websocket_requires_write_or_admin(ws_matrix):
-    """Keystroke injection is code execution: ``cao:read`` is not enough for the PTY."""
+    """Keystroke injection is code execution: ``museloop:read`` is not enough for the PTY."""
     assert ws_matrix["none"] == WS_UNAUTHORIZED
     assert ws_matrix["read"] == WS_UNAUTHORIZED
     assert ws_matrix["write"] == ("accepted", WS_TERMINAL_NOT_FOUND)

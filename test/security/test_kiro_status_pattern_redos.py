@@ -44,7 +44,7 @@ from test.security.redos_analysis import (
 
 import pytest
 
-from cli_agent_orchestrator.providers import kiro_cli
+from museloop.providers import kiro_cli
 
 OLD_PERMISSION_PROMPT = r"Allow this action\?.*?\[.*?y.*?/.*?n.*?/.*?t.*?\]:"
 OLD_TUI_INITIALIZING = (
@@ -261,7 +261,7 @@ class TestSingleLinePermissionPrompt:
         ],
     )
     def test_classifier_reads_the_same(self, text, expected):
-        from cli_agent_orchestrator.services.agui.handoff_approval import classify_reason
+        from museloop.services.agui.handoff_approval import classify_reason
 
         assert classify_reason("kiro_cli", text) == expected
 

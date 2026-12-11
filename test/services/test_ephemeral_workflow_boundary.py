@@ -7,10 +7,10 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.models.workflow_runtime import RunState, StepState
-from cli_agent_orchestrator.services import script_runner, workflow_service
-from cli_agent_orchestrator.services.workflow_service import RunRecord, StepRunState
+from museloop.clients import database
+from museloop.models.workflow_runtime import RunState, StepState
+from museloop.services import script_runner, workflow_service
+from museloop.services.workflow_service import RunRecord, StepRunState
 
 
 def record_step(monkeypatch, state=StepState.RUNNING, tier="script", terminal_id=CALLER):
@@ -63,7 +63,7 @@ def test_script_recorder_seeds_runtime_refusal(create_store, monkeypatch):
     record.step_states.clear()
     monkeypatch.setattr(script_runner.workflow_journal, "begin_step", Mock())
     recorder = script_runner.make_step_terminal_recorder(
-        {"CAO_WORKFLOW_RUN_ID": "run-one", "CAO_WORKFLOW_STEP_ID": "step-one"}
+        {"MUSELOOP_WORKFLOW_RUN_ID": "run-one", "MUSELOOP_WORKFLOW_STEP_ID": "step-one"}
     )
     assert recorder is not None
     recorder(CALLER, "v2:" + "0" * 64)
@@ -118,15 +118,15 @@ def test_delegated_child_env_is_not_evidence(create_store, monkeypatch):
     child = "".join(("1234", "abcd"))
     database.create_terminal(
         child,
-        "cao-session",
+        "museloop-session",
         "child",
         "claude_code",
         agent_profile="reviewer",
-        allowed_tools=["@cao-mcp-server", "fs_read"],
+        allowed_tools=["@museloop-mcp-server", "fs_read"],
         caller_id=CALLER,
     )
-    monkeypatch.setenv("CAO_WORKFLOW_RUN_ID", "run-one")
-    monkeypatch.setenv("CAO_WORKFLOW_STEP_ID", "step-one")
+    monkeypatch.setenv("MUSELOOP_WORKFLOW_RUN_ID", "run-one")
+    monkeypatch.setenv("MUSELOOP_WORKFLOW_STEP_ID", "step-one")
     result = service.create_ephemeral_agent(SPEC, child)
     archive = json.loads(
         Path(database.get_ephemeral_agent(result["name"])["audit_path"]).read_text()

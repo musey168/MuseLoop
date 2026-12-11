@@ -54,39 +54,39 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-import cli_agent_orchestrator.constants as constants
-from cli_agent_orchestrator.clients.database import (
+import museloop.constants as constants
+from museloop.clients.database import (
     _migrate_workflow_run,
     _migrate_workflow_run_step,
 )
-from cli_agent_orchestrator.constants import TERMINALS_RUN_STEP_ROUTE
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.models.workflow import (
+from museloop.constants import TERMINALS_RUN_STEP_ROUTE
+from museloop.models.terminal import TerminalStatus
+from museloop.models.workflow import (
     StepResultEnvelope,
     WorkflowSpec,
     WorkflowStep,
 )
-from cli_agent_orchestrator.models.workflow_runtime import RunState, StepState
-from cli_agent_orchestrator.services import (
+from museloop.models.workflow_runtime import RunState, StepState
+from museloop.services import (
     launch_guard,
     settings_service,
     step_replay,
     workflow_journal,
     workflow_service,
 )
-from cli_agent_orchestrator.services.script_runner import ScriptRunRecord
-from cli_agent_orchestrator.services.step_fingerprint import StepCallFields, compute
-from cli_agent_orchestrator.services.step_result import (
+from museloop.services.script_runner import ScriptRunRecord
+from museloop.services.step_fingerprint import StepCallFields, compute
+from museloop.services.step_result import (
     build_envelope,
     parse_envelope,
     serialise_envelope,
 )
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.utils.sqlite_connection import closing_transaction
 
 # Captured at import, before any fixture can patch it — see the services file's rationale.
 _PRODUCTION_DATABASE_FILE = Path(constants.DATABASE_FILE)
 
-_AGENT_STEP = "cli_agent_orchestrator.services.agent_step"
+_AGENT_STEP = "museloop.services.agent_step"
 
 TS = "2026-08-17T00:00:00Z"
 
@@ -102,7 +102,7 @@ FP_LEGACY = "a1b2c3d4" * 8
 def _isolated_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Temp SQLite journal + both #583-era tables + an isolated process-local registry."""
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     before = dict(workflow_service.run_registry)
@@ -118,7 +118,7 @@ def _isolated_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
 def _assert_tmp_db(db_path: Path) -> None:
     """Assert this test is operating on the ``tmp_path`` database (SR-1). One line per test."""
-    from cli_agent_orchestrator.constants import DATABASE_FILE as live
+    from museloop.constants import DATABASE_FILE as live
 
     assert Path(live) == db_path, f"journal points at {live}, not the tmp_path database"
     assert (
@@ -244,9 +244,9 @@ def _body(step_id: str, run_id: str, *, prompt: str, **overrides) -> dict:
         "agent": "developer",
         "prompt": prompt,
         "env_vars": {
-            "CAO_WORKFLOW_RUN_ID": run_id,
-            "CAO_WORKFLOW_STEP_ID": step_id,
-            "CAO_WORKFLOW_GENERATION": "1",
+            "MUSELOOP_WORKFLOW_RUN_ID": run_id,
+            "MUSELOOP_WORKFLOW_STEP_ID": step_id,
+            "MUSELOOP_WORKFLOW_GENERATION": "1",
         },
     }
     body.update(overrides)
@@ -286,7 +286,7 @@ def _envelope(last_message: str, terminal_id: str) -> StepResultEnvelope:
 
 def _seed_replayable(run_id: str, body: dict, envelope: StepResultEnvelope) -> None:
     """Settle a step through the REAL journal writers so it will replay for ``body``."""
-    step_id = body["env_vars"]["CAO_WORKFLOW_STEP_ID"]
+    step_id = body["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"]
     workflow_journal.begin_step(run_id, step_id, TS, _route_fingerprint(body))
     workflow_journal.settle_step(
         run_id=run_id,
@@ -305,7 +305,7 @@ def _manufacture_legacy_row(run_id: str, step_id: str, envelope: StepResultEnvel
     A settled row carrying a pre-``v2`` fingerprint is not what any production writer
     produces, so the upgrade window has to be constructed rather than driven.
     """
-    from cli_agent_orchestrator.constants import DATABASE_FILE
+    from museloop.constants import DATABASE_FILE
 
     with closing_transaction(sqlite3.connect(str(DATABASE_FILE))) as conn:
         conn.execute(
@@ -319,7 +319,7 @@ def _manufacture_legacy_row(run_id: str, step_id: str, envelope: StepResultEnvel
 
 def _raw_row(run_id: str, step_id: str) -> Optional[tuple]:
     """The row as stored bytes — the unchanged-across-the-run comparison."""
-    from cli_agent_orchestrator.constants import DATABASE_FILE
+    from museloop.constants import DATABASE_FILE
 
     conn = sqlite3.connect(str(DATABASE_FILE))
     try:

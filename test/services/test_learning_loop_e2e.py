@@ -26,11 +26,11 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy import create_engine
 
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel
-from cli_agent_orchestrator.services.learned_patterns import read_lessons
-from cli_agent_orchestrator.services.memory_service import MemoryService
-from cli_agent_orchestrator.services.outcome_service import OutcomeService
-from cli_agent_orchestrator.services.promotion_service import PromotionService
+from museloop.clients.database import Base, MemoryMetadataModel
+from museloop.services.learned_patterns import read_lessons
+from museloop.services.memory_service import MemoryService
+from museloop.services.outcome_service import OutcomeService
+from museloop.services.promotion_service import PromotionService
 
 TRANSFORMER_PROFILE = """---
 name: transformer
@@ -74,15 +74,15 @@ def stack(tmp_path: Path) -> Any:
 
 
 LEARNING_ON = patch(
-    "cli_agent_orchestrator.services.outcome_service._is_learning_enabled",
+    "museloop.services.outcome_service._is_learning_enabled",
     return_value=True,
 )
 MEMORY_ON = patch(
-    "cli_agent_orchestrator.services.memory_service._is_memory_enabled",
+    "museloop.services.memory_service._is_memory_enabled",
     return_value=True,
 )
 PROMOTION_ON = patch(
-    "cli_agent_orchestrator.services.promotion_service._is_promotion_enabled",
+    "museloop.services.promotion_service._is_promotion_enabled",
     return_value=True,
 )
 
@@ -129,7 +129,7 @@ def test_full_learning_loop(stack: Any) -> None:
     # test keeps its "no server required" property; the store_lesson tool's
     # HTTP hop and its status translation are covered in
     # test/mcp_server/test_lesson_tool.py.
-    from cli_agent_orchestrator.api.main import LessonCreateBody, create_lesson_endpoint
+    from museloop.api.main import LessonCreateBody, create_lesson_endpoint
 
     # The CALLER is the retrospector; only its terminal ID crosses the wire.
     retro_record = {
@@ -141,15 +141,15 @@ def test_full_learning_loop(stack: Any) -> None:
     with (
         MEMORY_ON,
         patch(
-            "cli_agent_orchestrator.services.settings_service.is_learning_enabled",
+            "museloop.services.settings_service.is_learning_enabled",
             return_value=True,
         ),
-        patch("cli_agent_orchestrator.api.main.get_terminal_metadata", return_value=retro_record),
+        patch("museloop.api.main.get_terminal_metadata", return_value=retro_record),
         patch(
-            "cli_agent_orchestrator.utils.agent_profiles.profile_declares_capability",
+            "museloop.utils.agent_profiles.profile_declares_capability",
             return_value=True,
         ),
-        patch("cli_agent_orchestrator.api.main._get_memory_service", return_value=mem),
+        patch("museloop.api.main._get_memory_service", return_value=mem),
     ):
         result = asyncio.run(
             create_lesson_endpoint(
@@ -215,10 +215,10 @@ def test_loop_stops_at_disabled_gates(stack: Any) -> None:
     mem, outcomes, promo, profile = stack
 
     # Learning off → outcome writes rejected, reads empty.
-    from cli_agent_orchestrator.services.outcome_service import LearningDisabledError
+    from museloop.services.outcome_service import LearningDisabledError
 
     with patch(
-        "cli_agent_orchestrator.services.outcome_service._is_learning_enabled",
+        "museloop.services.outcome_service._is_learning_enabled",
         return_value=False,
     ):
         with pytest.raises(LearningDisabledError):
@@ -242,13 +242,13 @@ def test_loop_stops_at_disabled_gates(stack: Any) -> None:
         row.access_count = 10
         db.commit()
 
-    from cli_agent_orchestrator.services.promotion_service import PromotionDisabledError
+    from museloop.services.promotion_service import PromotionDisabledError
 
     plan = promo.plan(agent_profile="transformer", profile_path=profile)
     assert not plan.empty
     before = profile.read_text()
     with patch(
-        "cli_agent_orchestrator.services.promotion_service._is_promotion_enabled",
+        "museloop.services.promotion_service._is_promotion_enabled",
         return_value=False,
     ):
         with pytest.raises(PromotionDisabledError):

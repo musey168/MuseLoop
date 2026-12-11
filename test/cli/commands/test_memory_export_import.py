@@ -1,4 +1,4 @@
-"""Tests for `cao memory export` / `cao memory import` (#345 Unit 3, D6).
+"""Tests for `museloop memory export` / `museloop memory import` (#345 Unit 3, D6).
 
 Follows test/cli/commands/test_memory.py: mock MemoryService via the
 _get_memory_service factory to isolate command logic; a couple of tests
@@ -15,12 +15,12 @@ import pytest
 from click.testing import CliRunner
 from sqlalchemy import create_engine
 
-from cli_agent_orchestrator.cli.commands.memory import export_cmd, import_cmd
-from cli_agent_orchestrator.clients.database import Base
-from cli_agent_orchestrator.services.memory_archive.base import ExportReport, ImportReport
-from cli_agent_orchestrator.services.memory_service import MemoryDisabledError, MemoryService
+from museloop.cli.commands.memory import export_cmd, import_cmd
+from museloop.clients.database import Base
+from museloop.services.memory_archive.base import ExportReport, ImportReport
+from museloop.services.memory_service import MemoryDisabledError, MemoryService
 
-FACTORY = "cli_agent_orchestrator.cli.commands.memory._get_memory_service"
+FACTORY = "museloop.cli.commands.memory._get_memory_service"
 
 
 @pytest.fixture
@@ -240,7 +240,7 @@ class TestImportErrorMapping:
         bundle.mkdir()
         (bundle / "topic.md").write_text("---\ntype: project\n---\nbody\n", encoding="utf-8")
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.is_memory_enabled",
+            "museloop.services.settings_service.is_memory_enabled",
             lambda: False,
         )
         svc = _real_svc(tmp_path)

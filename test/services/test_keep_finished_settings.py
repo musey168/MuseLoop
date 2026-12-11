@@ -1,14 +1,14 @@
-"""``terminal.keep_finished`` settings: defaults, validation, and ``cao config`` (#1225)."""
+"""``terminal.keep_finished`` settings: defaults, validation, and ``museloop config`` (#1225)."""
 
 import json
 
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.config import config as config_cli
-from cli_agent_orchestrator.services import keep_service, settings_service
-from cli_agent_orchestrator.services.config_service import ConfigService
-from cli_agent_orchestrator.services.settings_service import (
+from museloop.cli.commands.config import config as config_cli
+from museloop.services import keep_service, settings_service
+from museloop.services.config_service import ConfigService
+from museloop.services.settings_service import (
     KeepFinishedSettings,
     KeepFinishedSettingsError,
     get_keep_finished_settings,
@@ -123,7 +123,7 @@ def test_startup_posture_is_silent_when_off_and_reports_when_on(settings_file, c
     assert "keeping finished agents: ON" in caplog.text
 
 
-class TestCaoConfig:
+class TestMuseloopConfig:
     def test_set_writes_a_valid_value(self, settings_file):
         result = CliRunner().invoke(config_cli, ["set", "terminal.keep_finished.enabled", "true"])
         assert result.exit_code == 0, result.output

@@ -8,20 +8,20 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers import kimi_cli as kimi_module
-from cli_agent_orchestrator.providers import kimi_transcript as kt
-from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider, KimiDialect, ProviderError
-from cli_agent_orchestrator.services.status_monitor import StatusMonitor
-from cli_agent_orchestrator.utils.agent_profiles import parse_agent_profile_text
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.terminal import TerminalStatus
+from museloop.providers import kimi_cli as kimi_module
+from museloop.providers import kimi_transcript as kt
+from museloop.providers.kimi_cli import KimiCliProvider, KimiDialect, ProviderError
+from museloop.services.status_monitor import StatusMonitor
+from museloop.utils.agent_profiles import parse_agent_profile_text
 
 
 @pytest.fixture
 def native_provider(tmp_path, monkeypatch):
     monkeypatch.delenv(kimi_module.KIMI_SWARM_DEFAULT_ENV, raising=False)
     monkeypatch.delenv(kimi_module.KIMI_SWARM_CAP_SHA256_ENV, raising=False)
-    monkeypatch.setattr(kimi_module, "CAO_HOME_DIR", tmp_path / "cao")
+    monkeypatch.setattr(kimi_module, "MUSELOOP_HOME_DIR", tmp_path / "museloop")
     binary = tmp_path / "kimi"
     binary.write_bytes(b"verified native scheduler fixture")
     provider = KimiCliProvider("swarm-fixture", "session", "window")
@@ -266,10 +266,10 @@ def test_evicted_swarm_header_and_failed_probe_cannot_complete_poll(native_provi
     backend.get_native_status.return_value = None
     backend.get_history.side_effect = RuntimeError("temporary pane read failure")
     monkeypatch.setattr(kimi_module, "get_backend", lambda: backend)
-    monkeypatch.setattr("cli_agent_orchestrator.backends.registry.get_backend", lambda: backend)
+    monkeypatch.setattr("museloop.backends.registry.get_backend", lambda: backend)
     manager = MagicMock()
     manager.get_provider.return_value = native_provider
-    monkeypatch.setattr("cli_agent_orchestrator.services.status_monitor.provider_manager", manager)
+    monkeypatch.setattr("museloop.services.status_monitor.provider_manager", manager)
     monitor = StatusMonitor()
     terminal_id = native_provider.terminal_id
     monitor._apply_detection(terminal_id, TerminalStatus.PROCESSING)

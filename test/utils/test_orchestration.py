@@ -5,7 +5,7 @@
 (moved here from ``mcp_server/server.py``) keep their existing coverage under
 ``test/mcp_server/`` -- those tests were retargeted to this module's namespace
 rather than duplicated. This file covers the three primitives added for the
-``cao agent`` CLI (status/result/cancel) that have no pre-existing MCP tool
+``museloop agent`` CLI (status/result/cancel) that have no pre-existing MCP tool
 or test.
 """
 
@@ -15,10 +15,10 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 
-from cli_agent_orchestrator.constants import API_BASE_URL
-from cli_agent_orchestrator.utils import orchestration as orch
-from cli_agent_orchestrator.utils.description import normalize_description
-from cli_agent_orchestrator.utils.orchestration import (
+from museloop.constants import API_BASE_URL
+from museloop.utils import orchestration as orch
+from museloop.utils.description import normalize_description
+from museloop.utils.orchestration import (
     _auth_headers,
     _cancel_impl,
     _result_impl,
@@ -30,22 +30,22 @@ class TestAuthHeaders:
     """Tests for the local-auth bearer helper (review on PR #634).
 
     ``_auth_headers()`` is what every ``requests`` call in this module passes as
-    ``headers=_auth_headers() or None`` -- without it, an auth-enabled cao-server
+    ``headers=_auth_headers() or None`` -- without it, an auth-enabled museloop-server
     rejects every orchestration call with a 401.
     """
 
-    @patch("cli_agent_orchestrator.utils.orchestration.get_local_bearer", return_value="tok")
+    @patch("museloop.utils.orchestration.get_local_bearer", return_value="tok")
     def test_returns_bearer_header_when_token_configured(self, _bearer):
         assert _auth_headers() == {"Authorization": "Bearer tok"}
 
-    @patch("cli_agent_orchestrator.utils.orchestration.get_local_bearer", return_value=None)
+    @patch("museloop.utils.orchestration.get_local_bearer", return_value=None)
     def test_returns_empty_dict_when_no_token(self, _bearer):
         """Default-off: no Authorization header -- byte-for-byte unchanged."""
         assert _auth_headers() == {}
 
 
 class TestStatusImpl:
-    @patch("cli_agent_orchestrator.utils.orchestration.requests.get")
+    @patch("museloop.utils.orchestration.requests.get")
     def test_success_returns_terminal_metadata(self, mock_get):
         resp = MagicMock()
         resp.status_code = 200
@@ -54,7 +54,7 @@ class TestStatusImpl:
             "status": "idle",
             "agent_profile": "developer",
             "provider": "kiro_cli",
-            "session_name": "cao-test",
+            "session_name": "museloop-test",
         }
         resp.raise_for_status.return_value = None
         mock_get.return_value = resp
@@ -69,10 +69,10 @@ class TestStatusImpl:
             "status": "idle",
             "agent_profile": "developer",
             "provider": "kiro_cli",
-            "session_name": "cao-test",
+            "session_name": "museloop-test",
         }
 
-    @patch("cli_agent_orchestrator.utils.orchestration.requests.get")
+    @patch("museloop.utils.orchestration.requests.get")
     def test_not_found_returns_clear_error(self, mock_get):
         resp = MagicMock()
         resp.status_code = 404
@@ -84,7 +84,7 @@ class TestStatusImpl:
         assert result["terminal_id"] == "deadbeef"
         assert "not found" in result["error"]
 
-    @patch("cli_agent_orchestrator.utils.orchestration.requests.get")
+    @patch("museloop.utils.orchestration.requests.get")
     def test_http_error_surfaces_detail(self, mock_get):
         resp = MagicMock()
         resp.status_code = 500
@@ -100,7 +100,7 @@ class TestStatusImpl:
         assert result["error"] == "boom on the server"
 
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.requests.get",
+        "museloop.utils.orchestration.requests.get",
         side_effect=requests.ConnectionError("refused"),
     )
     def test_connection_error_reports_server_down(self, mock_get):
@@ -109,17 +109,17 @@ class TestStatusImpl:
         assert result == {
             "success": False,
             "terminal_id": "a1b2c3d4",
-            "error": "Failed to connect to cao-server. The server may not be running.",
+            "error": "Failed to connect to museloop-server. The server may not be running.",
         }
 
-    @patch("cli_agent_orchestrator.utils.orchestration.requests.get", side_effect=Exception("boom"))
+    @patch("museloop.utils.orchestration.requests.get", side_effect=Exception("boom"))
     def test_generic_exception_is_caught(self, mock_get):
         result = _status_impl("a1b2c3d4")
 
         assert result == {"success": False, "terminal_id": "a1b2c3d4", "error": "boom"}
 
-    @patch("cli_agent_orchestrator.utils.orchestration.get_local_bearer", return_value="tok")
-    @patch("cli_agent_orchestrator.utils.orchestration.requests.get")
+    @patch("museloop.utils.orchestration.get_local_bearer", return_value="tok")
+    @patch("museloop.utils.orchestration.requests.get")
     def test_attaches_bearer_when_auth_enabled(self, mock_get, _bearer):
         """Review on PR #634: the outgoing GET carries the local bearer when configured."""
         resp = MagicMock()
@@ -135,7 +135,7 @@ class TestStatusImpl:
 
 
 class TestResultImpl:
-    @patch("cli_agent_orchestrator.utils.orchestration.requests.get")
+    @patch("museloop.utils.orchestration.requests.get")
     def test_success_returns_last_output(self, mock_get):
         resp = MagicMock()
         resp.status_code = 200
@@ -150,7 +150,7 @@ class TestResultImpl:
         assert kwargs["params"] == {"mode": "last"}
         assert result == {"success": True, "terminal_id": "a1b2c3d4", "output": "task complete"}
 
-    @patch("cli_agent_orchestrator.utils.orchestration.requests.get")
+    @patch("museloop.utils.orchestration.requests.get")
     def test_not_found_returns_clear_error(self, mock_get):
         resp = MagicMock()
         resp.status_code = 404
@@ -162,7 +162,7 @@ class TestResultImpl:
         assert "not found" in result["error"]
 
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.requests.get",
+        "museloop.utils.orchestration.requests.get",
         side_effect=requests.ConnectionError("refused"),
     )
     def test_connection_error_reports_server_down(self, mock_get):
@@ -171,14 +171,14 @@ class TestResultImpl:
         assert result["success"] is False
         assert "Failed to connect" in result["error"]
 
-    @patch("cli_agent_orchestrator.utils.orchestration.requests.get", side_effect=Exception("boom"))
+    @patch("museloop.utils.orchestration.requests.get", side_effect=Exception("boom"))
     def test_generic_exception_is_caught(self, mock_get):
         result = _result_impl("a1b2c3d4")
 
         assert result == {"success": False, "terminal_id": "a1b2c3d4", "error": "boom"}
 
-    @patch("cli_agent_orchestrator.utils.orchestration.get_local_bearer", return_value="tok")
-    @patch("cli_agent_orchestrator.utils.orchestration.requests.get")
+    @patch("museloop.utils.orchestration.get_local_bearer", return_value="tok")
+    @patch("museloop.utils.orchestration.requests.get")
     def test_attaches_bearer_when_auth_enabled(self, mock_get, _bearer):
         """Review on PR #634: the outgoing GET carries the local bearer when configured."""
         resp = MagicMock()
@@ -194,7 +194,7 @@ class TestResultImpl:
 
 
 class TestCancelImpl:
-    @patch("cli_agent_orchestrator.utils.orchestration.requests.post")
+    @patch("museloop.utils.orchestration.requests.post")
     def test_default_sends_interrupt_key(self, mock_post):
         resp = MagicMock()
         resp.status_code = 200
@@ -209,7 +209,7 @@ class TestCancelImpl:
         assert result["success"] is True
         assert result["terminal_id"] == "a1b2c3d4"
 
-    @patch("cli_agent_orchestrator.utils.orchestration.requests.post")
+    @patch("museloop.utils.orchestration.requests.post")
     def test_not_found_returns_clear_error(self, mock_post):
         resp = MagicMock()
         resp.status_code = 404
@@ -221,7 +221,7 @@ class TestCancelImpl:
         assert "not found" in result["error"]
 
     @patch(
-        "cli_agent_orchestrator.utils.orchestration.requests.post",
+        "museloop.utils.orchestration.requests.post",
         side_effect=requests.ConnectionError("refused"),
     )
     def test_connection_error_reports_server_down(self, mock_post):
@@ -230,26 +230,26 @@ class TestCancelImpl:
         assert result["success"] is False
         assert "Failed to connect" in result["error"]
 
-    @patch("cli_agent_orchestrator.utils.orchestration.requests.post")
-    @patch("cli_agent_orchestrator.utils.orchestration.requests.get")
+    @patch("museloop.utils.orchestration.requests.post")
+    @patch("museloop.utils.orchestration.requests.get")
     def test_interrupt_is_bound_to_the_callers_tree(self, mock_get, mock_post):
         """Review on PR #912 (P3): the interrupt path is bound like --delete.
-        A shell inside a CAO pane may not C-c a terminal it did not create."""
+        A shell inside a MUSELOOP pane may not C-c a terminal it did not create."""
         target = MagicMock()
         target.status_code = 200
         target.raise_for_status.return_value = None
         target.json.return_value = {"id": "deadbeef", "caller_id": "0badf00d"}
         mock_get.return_value = target
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "abcd1234"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "abcd1234"}):
             result = _cancel_impl("deadbeef")
 
         assert result["success"] is False
         assert "may only act on" in result["error"]
         mock_post.assert_not_called()
 
-    @patch("cli_agent_orchestrator.utils.orchestration.requests.post")
-    @patch("cli_agent_orchestrator.utils.orchestration.requests.get")
+    @patch("museloop.utils.orchestration.requests.post")
+    @patch("museloop.utils.orchestration.requests.get")
     def test_interrupt_of_own_worker_is_allowed(self, mock_get, mock_post):
         target = MagicMock()
         target.status_code = 200
@@ -261,14 +261,14 @@ class TestCancelImpl:
         resp.raise_for_status.return_value = None
         mock_post.return_value = resp
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "abcd1234"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "abcd1234"}):
             result = _cancel_impl("c0ffee01")
 
         assert result["success"] is True
         assert mock_post.call_args[0][0] == f"{API_BASE_URL}/terminals/c0ffee01/key"
 
-    @patch("cli_agent_orchestrator.utils.orchestration._delete_terminal_impl")
-    @patch("cli_agent_orchestrator.utils.orchestration.requests.post")
+    @patch("museloop.utils.orchestration._delete_terminal_impl")
+    @patch("museloop.utils.orchestration.requests.post")
     def test_delete_true_delegates_to_delete_terminal_impl(self, mock_post, mock_delete):
         """delete=True skips the interrupt entirely and defers to the same
         path delete_terminal (MCP tool) uses -- no POST .../key call."""
@@ -283,8 +283,8 @@ class TestCancelImpl:
         mock_post.assert_not_called()
         assert result == {"success": True, "message": "Terminal a1b2c3d4 deleted successfully"}
 
-    @patch("cli_agent_orchestrator.utils.orchestration.get_local_bearer", return_value="tok")
-    @patch("cli_agent_orchestrator.utils.orchestration.requests.post")
+    @patch("museloop.utils.orchestration.get_local_bearer", return_value="tok")
+    @patch("museloop.utils.orchestration.requests.post")
     def test_attaches_bearer_when_auth_enabled(self, mock_post, _bearer):
         """Review on PR #634: the outgoing POST carries the local bearer when configured."""
         resp = MagicMock()
@@ -320,7 +320,7 @@ def test_worker_creation_description_payload(description, existing):
             orch.requests,
             "get",
             return_value=_description_response(
-                {"provider": "kiro_cli", "session_name": "cao-parent"}
+                {"provider": "kiro_cli", "session_name": "museloop-parent"}
             ),
         ),
         patch.object(
@@ -341,7 +341,7 @@ def test_worker_creation_description_payload(description, existing):
 @pytest.mark.parametrize("description", _DESCRIPTION_VALUES)
 def test_remote_assignment_description_payload(description):
     with (
-        patch.dict(os.environ, {"CAO_ADVERTISED_URL": "http://supervisor:9889"}),
+        patch.dict(os.environ, {"MUSELOOP_ADVERTISED_URL": "http://supervisor:9889"}),
         patch.object(orch, "_resolve_target_base_url", return_value="http://remote:9889"),
         patch.object(orch, "_wait_remote_ready"),
         # Remote placement first probes the target's /health for the delegation
@@ -353,7 +353,7 @@ def test_remote_assignment_description_payload(description):
             orch.requests,
             "post",
             return_value=_description_response(
-                {"id": "feed1234", "session_name": "cao-broker-name"}
+                {"id": "feed1234", "session_name": "museloop-broker-name"}
             ),
         ) as post,
     ):
@@ -366,7 +366,7 @@ def test_remote_assignment_description_payload(description):
             engine=None,
             model=None,
             use_worktree=False,
-            remote_session_name="cao-broker-name",
+            remote_session_name="museloop-broker-name",
             description=description,
         )
     assert result["success"]
@@ -384,7 +384,7 @@ async def test_handoff_description_run_step_payload(description, remote):
         patch.object(
             orch,
             "_resolve_handoff_provider",
-            return_value=orch.HandoffContext("kiro_cli", "cao-parent", None, None),
+            return_value=orch.HandoffContext("kiro_cli", "museloop-parent", None, None),
         ),
         patch.object(orch, "_resolve_target_base_url", return_value="http://remote:9889"),
         patch.object(orch, "_resolve_remote_provider", return_value="kiro_cli"),
@@ -417,7 +417,7 @@ async def test_handoff_early_creation_receives_description():
         patch.object(
             orch,
             "_resolve_handoff_provider",
-            return_value=orch.HandoffContext("kiro_cli", "cao-parent", None, None),
+            return_value=orch.HandoffContext("kiro_cli", "museloop-parent", None, None),
         ),
         patch.object(orch, "_create_terminal", return_value=("feed1234", "kiro_cli")) as create,
         patch.object(orch, "_send_direct_input_handoff") as send,

@@ -27,20 +27,20 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     _migrate_workflow_run,
     _migrate_workflow_run_step,
 )
-from cli_agent_orchestrator.services import workflow_journal
-from cli_agent_orchestrator.services.workflow_journal import RunSummaryRow, list_runs
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.services import workflow_journal
+from museloop.services.workflow_journal import RunSummaryRow, list_runs
+from museloop.utils.sqlite_connection import closing_transaction
 
 
 @pytest.fixture(autouse=True)
 def _patched_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Point the journal at a temp DB and create the run tables."""
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     yield db_path
@@ -186,7 +186,7 @@ def test_list_runs_state_metacharacters_bind_as_literal():
     # The metacharacters bind as one literal state value -> no match -> [].
     assert list_runs(state=injection) == []
     # And the table still exists (the injection did not execute).
-    from cli_agent_orchestrator.constants import DATABASE_FILE
+    from museloop.constants import DATABASE_FILE
 
     with closing_transaction(sqlite3.connect(str(DATABASE_FILE))) as conn:
         row = conn.execute(

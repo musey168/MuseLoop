@@ -22,19 +22,19 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers import kiro_launch_home as k
-from cli_agent_orchestrator.providers.kiro_attest import KiroAttestationError
-from cli_agent_orchestrator.providers.kiro_capabilities import KiroV3LaunchError
-from cli_agent_orchestrator.providers.kiro_cli import KiroAttestation, KiroCliProvider
-from cli_agent_orchestrator.providers.kiro_identity import KiroAgentIdentityError
-from cli_agent_orchestrator.providers.kiro_workspace import KiroWorkspaceError
-from cli_agent_orchestrator.services import ephemeral_service
+from museloop.clients import database
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.kiro_engine import KiroEngine
+from museloop.models.terminal import TerminalStatus
+from museloop.providers import kiro_launch_home as k
+from museloop.providers.kiro_attest import KiroAttestationError
+from museloop.providers.kiro_capabilities import KiroV3LaunchError
+from museloop.providers.kiro_cli import KiroAttestation, KiroCliProvider
+from museloop.providers.kiro_identity import KiroAgentIdentityError
+from museloop.providers.kiro_workspace import KiroWorkspaceError
+from museloop.services import ephemeral_service
 
-_KC = "cli_agent_orchestrator.providers.kiro_cli"
+_KC = "museloop.providers.kiro_cli"
 TID = "0a1b2c3d"
 AGENT = "v3ro"  # the agent the captured screens' header names
 KIRO = "/opt/kiro/bin/kiro-cli"
@@ -42,7 +42,7 @@ KIRO = "/opt/kiro/bin/kiro-cli"
 
 @pytest.fixture
 def helper(tmp_path, monkeypatch, operator_home):  # noqa: F811
-    ephemeral = tmp_path / "cao" / "ephemeral"
+    ephemeral = tmp_path / "museloop" / "ephemeral"
     ephemeral.mkdir(parents=True, mode=0o700)
     monkeypatch.setattr(ephemeral_service, "EPHEMERAL_DIR", ephemeral)
     repo = tmp_path / "repo"
@@ -88,8 +88,8 @@ async def _launch(pane, provider, *, installed=None):
         patch(f"{_KC}.wait_until_status", return_value=True),
         patch(f"{_KC}.load_agent_profile", side_effect=AssertionError("profile was loaded")),
         patch(f"{_KC}.asyncio.sleep", return_value=None),
-        patch("cli_agent_orchestrator.services.status_monitor.status_monitor") as monitor,
-        patch("cli_agent_orchestrator.services.install_service.installed_kiro_v3_grant", installed),
+        patch("museloop.services.status_monitor.status_monitor") as monitor,
+        patch("museloop.services.install_service.installed_kiro_v3_grant", installed),
     ):
         monitor.get_status.return_value = TerminalStatus.IDLE
         await provider.initialize()
@@ -145,7 +145,7 @@ async def test_a_helper_launch_types_its_command_and_attests_the_per_launch_gran
     assert pane.keys == [*"/mcp", "Enter", "Escape", *"/tools", "Enter", "Escape"]
     installed.assert_not_called()
     assert provider.attestation == KiroAttestation(
-        tags=("read",), mcp_tools=(("cao-mcp-server", 34),), model="auto"
+        tags=("read",), mcp_tools=(("museloop-mcp-server", 34),), model="auto"
     )
 
 
@@ -335,7 +335,7 @@ async def test_a_startup_dialog_refuses_on_the_helper_path_and_no_key_is_sent(
         patch(f"{_KC}.get_backend", return_value=pane),
         patch(f"{_KC}.wait_for_shell", return_value=True),
         patch(f"{_KC}.get_server_settings", return_value={"provider_init_timeout": 30}),
-        patch("cli_agent_orchestrator.services.status_monitor.status_monitor") as monitor,
+        patch("museloop.services.status_monitor.status_monitor") as monitor,
     ):
         monitor.get_status.return_value = status
         with pytest.raises(KiroV3LaunchError) as err:
@@ -394,7 +394,7 @@ def test_a_rebuilt_provider_removes_a_home_only_with_row_proof(
     monkeypatch.setattr(k, "stop_kiro_home_processes", lambda path: stopped.append(path) or True)
     monkeypatch.setattr(database, "is_ephemeral_terminal", lambda tid: ephemeral_row)
     rebuilt = KiroCliProvider(TID, "s", "w", AGENT, None, engine=KiroEngine.V3)
-    assert rebuilt.cleanup() is True  # nothing of CAO's is left to retry, either way
+    assert rebuilt.cleanup() is True  # nothing of MUSELOOP's is left to retry, either way
     if ephemeral_row:
         assert not os.path.lexists(home) and stopped == [home]
     else:
@@ -407,7 +407,7 @@ def test_a_helper_rebuilt_after_a_restart_still_removes_its_home(helper, monkeyp
     removed = Mock(return_value=True)
     monkeypatch.setattr(ephemeral_service, "remove_kiro_home", removed)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.clients.database.is_ephemeral_terminal", lambda tid: True
+        "museloop.clients.database.is_ephemeral_terminal", lambda tid: True
     )
     rebuilt = KiroCliProvider(TID, "s", "w", AGENT, None, engine=KiroEngine.V3)
     assert rebuilt.cleanup() is True

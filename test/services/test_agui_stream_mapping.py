@@ -1,15 +1,15 @@
-"""Tests for the CAO→AG-UI event mapping.
+"""Tests for the MUSELOOP→AG-UI event mapping.
 
 
 Privacy boundary asserted: message bodies are never carried on the
-wire, even when the CAO event's payload includes them.
+wire, even when the MUSELOOP event's payload includes them.
 """
 
 from __future__ import annotations
 
 import pytest
 
-from cli_agent_orchestrator.services.agui_stream import (
+from museloop.services.agui_stream import (
     AGUI_RAW,
     AGUI_RUN_FINISHED,
     AGUI_RUN_STARTED,
@@ -25,18 +25,18 @@ class TestRunStartedFinished:
         agui_type, data = to_agui_event(
             {
                 "type": "session.created",
-                "payload": {"session_name": "cao-foo"},
+                "payload": {"session_name": "museloop-foo"},
                 "traceparent": "tp",
             }
         )
         assert agui_type == AGUI_RUN_STARTED
-        assert data["thread_id"] == "cao-foo"
-        assert data["run_id"] == "cao-foo"
+        assert data["thread_id"] == "museloop-foo"
+        assert data["run_id"] == "museloop-foo"
         assert data["traceparent"] == "tp"
 
     def test_session_killed_maps_to_run_finished(self) -> None:
         agui_type, data = to_agui_event(
-            {"type": "session.killed", "payload": {"session_name": "cao-foo"}}
+            {"type": "session.killed", "payload": {"session_name": "museloop-foo"}}
         )
         assert agui_type == AGUI_RUN_FINISHED
         assert data["status"] == "terminated"
@@ -120,8 +120,8 @@ class TestRaw:
         agui_type, data = to_agui_event({"type": kind, "payload": {"terminal_id": "abc12345"}})
         assert agui_type == AGUI_RAW
         # RAW preserves the original semantics so the PWA's reducer
-        # can dispatch on the cao_type field.
-        assert data["cao_type"] == kind
+        # can dispatch on the museloop_type field.
+        assert data["museloop_type"] == kind
         assert data["payload"]["terminal_id"] == "abc12345"
 
 
@@ -129,7 +129,7 @@ class TestNullSafety:
     def test_empty_event(self) -> None:
         agui_type, data = to_agui_event({})
         assert agui_type == AGUI_RAW
-        assert data["cao_type"] == ""
+        assert data["museloop_type"] == ""
 
 
 # ---------------------------------------------------------------------------
@@ -137,7 +137,7 @@ class TestNullSafety:
 # records (the SseBus / EventLog shape) onto AG-UI typed events.
 # ---------------------------------------------------------------------------
 
-from cli_agent_orchestrator.services.agui_stream import (  # noqa: E402
+from museloop.services.agui_stream import (  # noqa: E402
     AGUI_RUN_ERROR,
     AGUI_STATE_DELTA,
     AGUI_TOOL_CALL_START,
@@ -159,11 +159,11 @@ def _record(kind: str, *, terminal_id=None, session_name=None, detail=None) -> d
 class TestPrimitivePath:
     def test_launch_session_maps_to_run_started(self) -> None:
         agui_type, data = to_agui_event(
-            _record("launch", session_name="cao-foo", detail={"event_type": "post_create_session"})
+            _record("launch", session_name="museloop-foo", detail={"event_type": "post_create_session"})
         )
         assert agui_type == AGUI_RUN_STARTED
-        assert data["thread_id"] == "cao-foo"
-        assert data["run_id"] == "cao-foo"
+        assert data["thread_id"] == "museloop-foo"
+        assert data["run_id"] == "museloop-foo"
         assert data["event_id"] == "evt-1"
 
     def test_launch_terminal_maps_to_step_started(self) -> None:
@@ -171,7 +171,7 @@ class TestPrimitivePath:
             _record(
                 "launch",
                 terminal_id="abc12345",
-                session_name="cao-foo",
+                session_name="museloop-foo",
                 detail={
                     "event_type": "post_create_terminal",
                     "agent_name": "developer",
@@ -187,7 +187,7 @@ class TestPrimitivePath:
     def test_completion_session_maps_to_run_finished(self) -> None:
         agui_type, data = to_agui_event(
             _record(
-                "completion", session_name="cao-foo", detail={"event_type": "post_kill_session"}
+                "completion", session_name="museloop-foo", detail={"event_type": "post_kill_session"}
             )
         )
         assert agui_type == AGUI_RUN_FINISHED
@@ -276,8 +276,8 @@ class TestPrimitivePath:
             _record("other", detail={"event_type": "post_pause_terminal"})
         )
         assert agui_type == AGUI_RAW
-        assert data["cao_kind"] == "other"
-        assert data["cao_type"] == "post_pause_terminal"
+        assert data["museloop_kind"] == "other"
+        assert data["museloop_type"] == "post_pause_terminal"
 
     def test_handoff_never_leaks_body_even_if_detail_has_one(self) -> None:
         # The publisher never puts bodies in detail, but assert defensively.
@@ -301,12 +301,12 @@ class TestPrimitivePath:
 # Shared-state channel: STATE_SNAPSHOT on connect + STATE_DELTA on change.
 # ---------------------------------------------------------------------------
 
-from cli_agent_orchestrator.services.agui_stream import (  # noqa: E402
+from museloop.services.agui_stream import (  # noqa: E402
     AGUI_STATE_SNAPSHOT,
     state_delta_frame,
     state_snapshot_frame,
 )
-from cli_agent_orchestrator.services.ui_state_service import (  # noqa: E402
+from museloop.services.ui_state_service import (  # noqa: E402
     build_dashboard_snapshot,
 )
 
@@ -314,14 +314,14 @@ from cli_agent_orchestrator.services.ui_state_service import (  # noqa: E402
 class TestStateChannel:
     def test_snapshot_frame_wraps_dashboard_snapshot(self) -> None:
         snap = build_dashboard_snapshot(
-            sessions=[{"id": "cao-foo", "name": "cao-foo", "status": "running"}],
-            terminals=[{"id": "t1", "tmux_session": "cao-foo", "provider": "claude_code"}],
-            scopes=["cao:read"],
+            sessions=[{"id": "museloop-foo", "name": "museloop-foo", "status": "running"}],
+            terminals=[{"id": "t1", "tmux_session": "museloop-foo", "provider": "claude_code"}],
+            scopes=["museloop:read"],
         )
         agui_type, data = state_snapshot_frame(snap)
         assert agui_type == AGUI_STATE_SNAPSHOT
         assert data["snapshot"]["counts"] == {"sessions": 1, "terminals": 1}
-        assert data["snapshot"]["scopes"] == ["cao:read"]
+        assert data["snapshot"]["scopes"] == ["museloop:read"]
 
     def test_delta_frame_none_when_unchanged(self) -> None:
         snap = build_dashboard_snapshot(sessions=[], terminals=[], scopes=None)
@@ -330,7 +330,7 @@ class TestStateChannel:
     def test_delta_frame_emits_rfc6902_ops_on_change(self) -> None:
         prev = build_dashboard_snapshot(sessions=[], terminals=[], scopes=None)
         curr = build_dashboard_snapshot(
-            sessions=[{"id": "cao-foo", "name": "cao-foo", "status": "running"}],
+            sessions=[{"id": "museloop-foo", "name": "museloop-foo", "status": "running"}],
             terminals=[],
             scopes=None,
         )
@@ -348,18 +348,18 @@ class TestStateChannel:
 # rendered uniformly across heterogeneous CLI providers.
 # ---------------------------------------------------------------------------
 
-from cli_agent_orchestrator.services.agui_stream import (  # noqa: E402
+from museloop.services.agui_stream import (  # noqa: E402
     AGUI_CUSTOM,
-    CAO_GENERATIVE_UI_EVENT_NAME,
+    MUSELOOP_GENERATIVE_UI_EVENT_NAME,
     GENERATIVE_UI_COMPONENTS,
 )
 
 
 def _ui_value(agui_type, data):
-    """Assert the frame is ``CUSTOM cao.generative_ui`` and return its value."""
+    """Assert the frame is ``CUSTOM museloop.generative_ui`` and return its value."""
     assert agui_type == AGUI_CUSTOM
     assert data["type"] == AGUI_CUSTOM
-    assert data["name"] == CAO_GENERATIVE_UI_EVENT_NAME
+    assert data["name"] == MUSELOOP_GENERATIVE_UI_EVENT_NAME
     return data["value"]
 
 
@@ -398,7 +398,7 @@ class TestGenerativeUI:
         )
         assert agui_type == AGUI_RAW
         assert data["rejected_component"] == "iframe"
-        assert data["cao_kind"] == "generative_ui"
+        assert data["museloop_kind"] == "generative_ui"
 
     def test_every_allow_listed_component_round_trips(self) -> None:
         for comp in GENERATIVE_UI_COMPONENTS:

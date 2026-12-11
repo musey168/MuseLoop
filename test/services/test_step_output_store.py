@@ -7,8 +7,8 @@ raises), and the synthetic-key round-trip.
 
 import pytest
 
-from cli_agent_orchestrator.models.workflow import StepOutputRecord, StepState
-from cli_agent_orchestrator.services.step_output_store import (
+from museloop.models.workflow import StepOutputRecord, StepState
+from museloop.services.step_output_store import (
     StepOutputStore,
     record_step_output,
     step_output_store,

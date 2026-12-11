@@ -17,9 +17,9 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins import projection as projection_mod
-from cli_agent_orchestrator.agent_plugins.projection import rebuild_projection
-from cli_agent_orchestrator.agent_plugins.validation import validate_plugin
+from museloop.agent_plugins import projection as projection_mod
+from museloop.agent_plugins.projection import rebuild_projection
+from museloop.agent_plugins.validation import validate_plugin
 
 from .conftest import build_plugin, write_skill
 from .test_store import make_record
@@ -131,7 +131,7 @@ class TestAFailedCopyLeavesNothingBehind:
         written by an ``os.rename`` of a complete tree.
         """
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_skill_projection_mode",
+            "museloop.services.settings_service.get_skill_projection_mode",
             lambda: "copy",
         )
         source = build_plugin(tmp_path / "src", "demo", skills=["alpha"])
@@ -164,7 +164,7 @@ class TestAFailedCopyLeavesNothingBehind:
     ):
         """The consequence that actually matters to an operator."""
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_skill_projection_mode",
+            "museloop.services.settings_service.get_skill_projection_mode",
             lambda: "copy",
         )
         source = build_plugin(tmp_path / "src", "demo", skills=["alpha"])
@@ -200,7 +200,7 @@ class TestAFailedCopyLeavesNothingBehind:
         reasoning about it, and costs nothing: ``os.rename`` needs the same
         *filesystem*, not the same directory.
         """
-        from cli_agent_orchestrator.constants import SKILLS_DIR
+        from museloop.constants import SKILLS_DIR
 
         assert projection_mod.STAGING_DIRNAME.startswith(".")
 
@@ -228,10 +228,10 @@ class TestAFailedCopyLeavesNothingBehind:
         Without this, a suite that patched only the skills directory still created
         a staging directory in the operator's real home -- which is what happened.
         """
-        from cli_agent_orchestrator.constants import CAO_HOME_DIR
+        from museloop.constants import MUSELOOP_HOME_DIR
 
         staging = projection_mod._staging_root(skills_dir)
-        assert not staging.is_relative_to(CAO_HOME_DIR)
+        assert not staging.is_relative_to(MUSELOOP_HOME_DIR)
         assert staging.is_relative_to(skills_dir.parent)
 
     def test_a_leftover_staging_tree_is_cleared_by_the_next_rebuild(

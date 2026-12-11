@@ -1,7 +1,7 @@
 """Authoring behaviour of the flow routes: validate, create and update (flow-authoring-api).
 
 These tests run the real ``flow_service`` and database (``isolated_memory_db``) against a scratch
-CAO home, so a route that writes the wrong file, or writes at all, shows up on disk.
+MUSELOOP home, so a route that writes the wrong file, or writes at all, shows up on disk.
 """
 
 import os
@@ -12,10 +12,10 @@ from pathlib import Path
 import frontmatter  # type: ignore
 import pytest
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.security import auth
-from cli_agent_orchestrator.services import flow_service
+from museloop.api.main import app
+from museloop.clients import database
+from museloop.security import auth
+from museloop.services import flow_service
 
 # The scan bound docs/flows.md states (41 years), written out so that raising the constant in
 # flow_service does not raise the limit the tests hold it to.
@@ -32,15 +32,15 @@ GOOD = {
 
 @pytest.fixture
 def flows_home(tmp_path, monkeypatch, isolated_memory_db):
-    """A scratch CAO home and an isolated database; the routes write only here."""
-    monkeypatch.setattr("cli_agent_orchestrator.api.main.CAO_HOME_DIR", tmp_path)
+    """A scratch MUSELOOP home and an isolated database; the routes write only here."""
+    monkeypatch.setattr("museloop.api.main.MUSELOOP_HOME_DIR", tmp_path)
     return tmp_path
 
 
 @pytest.fixture
 def scoped(client, monkeypatch):
-    """Turn auth on; ``scoped(["cao:read"])`` returns the client holding exactly those scopes."""
-    monkeypatch.setenv("CAO_AUTH_JWKS_URI", "https://idp.example/jwks")
+    """Turn auth on; ``scoped(["museloop:read"])`` returns the client holding exactly those scopes."""
+    monkeypatch.setenv("MUSELOOP_AUTH_JWKS_URI", "https://idp.example/jwks")
 
     def use(scopes):
         async def dependency():
@@ -58,7 +58,7 @@ def flow_file(home, name="daily-report"):
 
 
 def files_under(home):
-    """Files the routes left in the CAO home (the per-test database sits there too)."""
+    """Files the routes left in the MUSELOOP home (the per-test database sits there too)."""
     return sorted(
         str(p.relative_to(home))
         for p in home.rglob("*")
@@ -95,7 +95,7 @@ def edited(client, name, body):
 
 
 def register_flow(home, name="daily-report", enabled=True, subdir="flows", extra=""):
-    """Register a flow the way ``cao schedule add`` does, without using the create route."""
+    """Register a flow the way ``museloop schedule add`` does, without using the create route."""
     path = home / subdir / f"{name}.flow.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
@@ -347,7 +347,7 @@ class TestValidateRoute:
         assert database.get_flow("daily-report") == row
 
     def test_it_takes_no_script_field(self, client, flows_home):
-        from cli_agent_orchestrator.api import main as api_main
+        from museloop.api import main as api_main
 
         assert "script" not in api_main.FlowDefinitionInput.model_fields
 
@@ -1079,7 +1079,7 @@ class TestExceptionTextStaysOutOfResponses:
 
         monkeypatch.setattr(flow_service, "add_flow", refuse)
 
-        with caplog.at_level("WARNING", logger="cli_agent_orchestrator.api.main"):
+        with caplog.at_level("WARNING", logger="museloop.api.main"):
             response = client.post("/flows", json=GOOD)
 
         assert response.status_code == 422
@@ -1094,7 +1094,7 @@ class TestExceptionTextStaysOutOfResponses:
 
         monkeypatch.setattr(flow_service, "add_flow", fail)
 
-        with caplog.at_level("ERROR", logger="cli_agent_orchestrator.api.main"):
+        with caplog.at_level("ERROR", logger="museloop.api.main"):
             response = client.post("/flows", json=GOOD)
 
         assert response.status_code == 500
@@ -1111,7 +1111,7 @@ class TestExceptionTextStaysOutOfResponses:
 
         monkeypatch.setattr(flow_service, "update_flow", fail)
 
-        with caplog.at_level("ERROR", logger="cli_agent_orchestrator.api.main"):
+        with caplog.at_level("ERROR", logger="museloop.api.main"):
             response = client.put("/flows/daily-report", json={"schedule": "5 4 * * *"})
 
         assert response.status_code == 500

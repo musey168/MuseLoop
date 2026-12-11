@@ -1,7 +1,7 @@
 """E2E tests for cross-provider orchestration (PR #101).
 
 Verifies that agent profiles with a ``provider`` key in their frontmatter
-cause CAO to launch the worker on the declared provider, even when the
+cause MUSELOOP to launch the worker on the declared provider, even when the
 session was started on a different provider.
 
 Flow:
@@ -13,10 +13,10 @@ Flow:
 5. Send a data-analysis task and confirm COMPLETED + valid output.
 
 Requires:
-- Running CAO server
+- Running MUSELOOP server
 - Agent profiles installed:
-    cao install examples/cross-provider/data_analyst_claude_code.md
-    cao install examples/cross-provider/data_analyst_kiro_cli.md
+    museloop install examples/cross-provider/data_analyst_claude_code.md
+    museloop install examples/cross-provider/data_analyst_kiro_cli.md
 - Authenticated CLI tools for each provider used in the test
 - tmux
 
@@ -36,7 +36,7 @@ from test.e2e.conftest import (
 import pytest
 import requests
 
-from cli_agent_orchestrator.constants import API_BASE_URL
+from museloop.constants import API_BASE_URL
 
 COMPLETION_TIMEOUT = 180
 
@@ -56,7 +56,7 @@ DATA_ANALYST_KEYWORDS = [
     "analysis",
     "calculate",
     "send_message",
-    "CAO_TERMINAL_ID",
+    "MUSELOOP_TERMINAL_ID",
 ]
 
 

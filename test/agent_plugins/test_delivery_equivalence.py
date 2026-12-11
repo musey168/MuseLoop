@@ -31,10 +31,10 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.agent_plugins.installer import install
-from cli_agent_orchestrator.agent_plugins.models import PluginSource
-from cli_agent_orchestrator.agent_plugins.store import InstalledPluginStore
-from cli_agent_orchestrator.models.provider import ProviderType
+from museloop.agent_plugins.installer import install
+from museloop.agent_plugins.models import PluginSource
+from museloop.agent_plugins.store import InstalledPluginStore
+from museloop.models.provider import ProviderType
 
 from .conftest import build_plugin, write_skill
 
@@ -69,13 +69,13 @@ def reachable_skill_names(provider: str, skills_dir: Path, opencode_dir: Path) -
         ProviderType.ANTIGRAVITY_CLI.value,
         ProviderType.QWEN_CLI.value,
     }:
-        from cli_agent_orchestrator.utils.skills import build_skill_catalog
+        from museloop.utils.skills import build_skill_catalog
 
         return {m.group("name") for m in _CATALOG_LINE.finditer(build_skill_catalog())}
 
     if provider == ProviderType.COPILOT_CLI.value:
-        from cli_agent_orchestrator.models.agent_profile import AgentProfile
-        from cli_agent_orchestrator.utils.skill_injection import compose_agent_prompt
+        from museloop.models.agent_profile import AgentProfile
+        from museloop.utils.skill_injection import compose_agent_prompt
 
         composed = compose_agent_prompt(AgentProfile(name="w", description="d", prompt="p")) or ""
         return {m.group("name") for m in _CATALOG_LINE.finditer(composed)}
@@ -120,21 +120,21 @@ def delivery_sandbox(base: Path):
 
     with ExitStack() as stack:
         stack.enter_context(
-            mock.patch("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
+            mock.patch("museloop.utils.skills.SKILLS_DIR", skills_dir)
         )
         stack.enter_context(
             mock.patch(
-                "cli_agent_orchestrator.services.settings_service.get_extra_skill_dirs",
+                "museloop.services.settings_service.get_extra_skill_dirs",
                 lambda: [str(extra_dir)],
             )
         )
         stack.enter_context(
             mock.patch(
-                "cli_agent_orchestrator.utils.opencode_config.OPENCODE_CONFIG_DIR", opencode_dir
+                "museloop.utils.opencode_config.OPENCODE_CONFIG_DIR", opencode_dir
             )
         )
         stack.enter_context(
-            mock.patch("cli_agent_orchestrator.utils.opencode_config.SKILLS_DIR", skills_dir)
+            mock.patch("museloop.utils.opencode_config.SKILLS_DIR", skills_dir)
         )
         yield {
             "skills_dir": skills_dir,
@@ -155,7 +155,7 @@ def delivery_world(tmp_path):
 @pytest.mark.parametrize("provider", ALL_PROVIDERS)
 def test_every_provider_reaches_the_full_union(delivery_world, provider):
     """The named, concrete case for every listed provider."""
-    from cli_agent_orchestrator.utils.opencode_config import ensure_skills_symlink
+    from museloop.utils.opencode_config import ensure_skills_symlink
 
     world = delivery_world
     write_skill(world["skills_dir"] / "builtin-skill", "builtin-skill")
@@ -176,7 +176,7 @@ def test_every_provider_reaches_the_full_union(delivery_world, provider):
     if provider not in (ProviderType.KIRO_CLI.value, ProviderType.OPENCODE_CLI.value):
         # Requirement 13.6: the catalog-scan providers include extra_dirs.
         # Requirement 13.7 excludes exactly Kiro and OpenCode, whose glob and
-        # symlink are both rooted at SKILLS_DIR — pre-existing CAO behaviour for
+        # symlink are both rooted at SKILLS_DIR — pre-existing MUSELOOP behaviour for
         # every skill, plugin-provided or not, and not something projection
         # changes. This branch is the assertion Criterion 7 points back to.
         expected |= {"extra-skill"}
@@ -187,7 +187,7 @@ def test_every_provider_reaches_the_full_union(delivery_world, provider):
 @pytest.mark.parametrize("provider", ALL_PROVIDERS)
 def test_invalid_plugin_skills_reach_no_provider(delivery_world, provider):
     """The union is over *valid* plugin skills; a skipped one reaches nobody."""
-    from cli_agent_orchestrator.utils.opencode_config import ensure_skills_symlink
+    from museloop.utils.opencode_config import ensure_skills_symlink
 
     world = delivery_world
     source = build_plugin(world["tmp_path"] / "src", "delivery", skills=["good-skill"])
@@ -213,8 +213,8 @@ def test_invalid_plugin_skills_reach_no_provider(delivery_world, provider):
 
 @pytest.mark.parametrize("provider", ALL_PROVIDERS)
 def test_removal_withdraws_the_skill_from_every_provider(delivery_world, provider):
-    from cli_agent_orchestrator.agent_plugins.installer import uninstall
-    from cli_agent_orchestrator.utils.opencode_config import ensure_skills_symlink
+    from museloop.agent_plugins.installer import uninstall
+    from museloop.utils.opencode_config import ensure_skills_symlink
 
     world = delivery_world
     source = build_plugin(world["tmp_path"] / "src", "delivery", skills=["temporary-skill"])
@@ -257,11 +257,11 @@ def test_property_delivery_equivalence_across_providers(
     Note the `extra_dirs` term of the union is exercised by the concrete test
     above rather than here, because Requirements 13.6 and 13.7 make it
     provider-dependent: Kiro's glob and OpenCode's symlink are both rooted at
-    ``SKILLS_DIR`` and so never see extra dirs — pre-existing CAO behaviour for
+    ``SKILLS_DIR`` and so never see extra dirs — pre-existing MUSELOOP behaviour for
     every skill, not something projection changes. This property is about the
     term Criterion 13.2 makes universal, which is the term projection controls.
     """
-    from cli_agent_orchestrator.utils.opencode_config import ensure_skills_symlink
+    from museloop.utils.opencode_config import ensure_skills_symlink
 
     base = tmp_path_factory.mktemp("equivalence")
     with delivery_sandbox(base / "world") as world:
@@ -318,7 +318,7 @@ def delivered_server_names(provider: str, store) -> Set[str]:
     uses, so this cannot drift from what a provider config actually receives the
     way a re-implemented merge would.
     """
-    from cli_agent_orchestrator.agent_plugins.mcp_delivery import collect_plugin_mcp_servers
+    from museloop.agent_plugins.mcp_delivery import collect_plugin_mcp_servers
 
     return set(collect_plugin_mcp_servers(provider=provider, store=store).servers)
 
@@ -326,7 +326,7 @@ def delivered_server_names(provider: str, store) -> Set[str]:
 STDIO_SERVER = {"type": "stdio", "command": "demo-server"}
 HTTP_SERVER = {"type": "streamable-http", "url": "https://example.test/mcp"}
 
-#: The providers whose CAO agent-plugin delivery is stdio-only, audited against
+#: The providers whose MUSELOOP agent-plugin delivery is stdio-only, audited against
 #: each adapter rather than assumed (review on #584 caught the
 #: original single-entry set as wrong):
 #:
@@ -341,7 +341,7 @@ HTTP_SERVER = {"type": "streamable-http", "url": "https://example.test/mcp"}
 #: worse than absent, because it would look configured.
 #: * ``qwen_cli`` — the adapter declares only stdio agent-plugin delivery.
 #:   Its native ``--mcp-config`` retains server fields, but remote transport
-#:   delivery through CAO has not been validated and is not advertised.
+#:   delivery through MUSELOOP has not been validated and is not advertised.
 STDIO_ONLY_PROVIDERS = {
     ProviderType.OPENCODE_CLI.value,
     ProviderType.CODEX.value,
@@ -362,7 +362,7 @@ def test_the_audited_stdio_only_set_matches_the_delivery_table():
     all, which is a different claim from "stdio only", and this file's
     ``ALL_PROVIDERS`` does not enumerate them.
     """
-    from cli_agent_orchestrator.agent_plugins.mcp_mapping import PROVIDER_TRANSPORTS
+    from museloop.agent_plugins.mcp_mapping import PROVIDER_TRANSPORTS
 
     derived = {
         provider
@@ -421,7 +421,7 @@ def test_an_http_server_reaches_exactly_the_providers_that_can_carry_it(delivery
 @pytest.mark.parametrize("provider", ALL_PROVIDERS)
 def test_an_unusable_mcp_json_delivers_nothing_to_any_provider(delivery_world, provider):
     """§7.2.2.2 — MCP off for that plugin, uniformly, and skills unaffected."""
-    from cli_agent_orchestrator.utils.opencode_config import ensure_skills_symlink
+    from museloop.utils.opencode_config import ensure_skills_symlink
 
     world = delivery_world
     source = build_plugin(
@@ -451,7 +451,7 @@ def test_an_unusable_mcp_json_delivers_nothing_to_any_provider(delivery_world, p
 @pytest.mark.parametrize("provider", ALL_PROVIDERS)
 def test_removal_withdraws_the_server_from_every_provider(delivery_world, provider):
     """The MCP mirror of ``test_removal_withdraws_the_skill_from_every_provider``."""
-    from cli_agent_orchestrator.agent_plugins.installer import uninstall
+    from museloop.agent_plugins.installer import uninstall
 
     world = delivery_world
     source = build_plugin(

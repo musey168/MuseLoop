@@ -10,12 +10,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.cli.commands.session import session
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.services import session_service, terminal_service
-from cli_agent_orchestrator.utils import api_http
+from museloop.api.main import app
+from museloop.cli.commands.session import session
+from museloop.clients import database
+from museloop.models.terminal import TerminalStatus
+from museloop.services import session_service, terminal_service
+from museloop.utils import api_http
 
 
 @pytest.mark.parametrize("as_json", [False, True])
@@ -36,7 +36,7 @@ def test_status_reads_worker_details(tmp_path, monkeypatch, as_json, selection):
     ids = list(states)[:1] if selection == "empty" else list(states)
     for terminal_id in ids:
         database.create_terminal(
-            terminal_id, "cao-test", terminal_id, "kiro_cli", agent_profile="developer"
+            terminal_id, "museloop-test", terminal_id, "kiro_cli", agent_profile="developer"
         )
     monkeypatch.setattr(terminal_service.status_monitor, "get_status", states.__getitem__)
     # LAST extraction is provider-specific; the regression concerns status reads.
@@ -50,9 +50,9 @@ def test_status_reads_worker_details(tmp_path, monkeypatch, as_json, selection):
         return client.get(path, **kwargs)
 
     monkeypatch.setattr(api_http, "get", get)
-    before = database.list_terminals_by_session("cao-test")
+    before = database.list_terminals_by_session("museloop-test")
     assert all("status" not in row for row in before)
-    args = ["status", "cao-test"]
+    args = ["status", "museloop-test"]
     if selection != "conductor":
         args.append("--workers")
     if selection == "terminal":
@@ -87,9 +87,9 @@ def test_status_reads_worker_details(tmp_path, monkeypatch, as_json, selection):
             assert "/terminals/10000000" not in reads
         elif selection == "terminal":
             assert reads == ["/terminals/20000000", "/terminals/20000000/output"]
-        assert database.list_terminals_by_session("cao-test") == before
+        assert database.list_terminals_by_session("museloop-test") == before
         assert backend.method_calls == (
-            [] if selection == "terminal" else [("session_exists_strict", ("cao-test",), {})]
+            [] if selection == "terminal" else [("session_exists_strict", ("museloop-test",), {})]
         )
     finally:
         client.close()

@@ -26,18 +26,18 @@ from typing import Any, Dict, List
 import pytest
 from starlette.routing import Match
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.backends import TerminalNotFoundError
-from cli_agent_orchestrator.constants import (
+from museloop.api.main import app
+from museloop.backends import TerminalNotFoundError
+from museloop.constants import (
     WORKFLOW_STEP_SCREEN_MAX_BYTES,
     WORKFLOW_STEP_SCREEN_MAX_LINES,
     WORKFLOW_STEP_TRANSCRIPT_MARGIN_BYTES,
     WORKFLOW_STEP_TRANSCRIPT_MAX_BYTES,
 )
-from cli_agent_orchestrator.models.workflow import WorkflowSpec, WorkflowStep
-from cli_agent_orchestrator.security import auth
-from cli_agent_orchestrator.services import workflow_journal, workflow_service, workflow_step_view
-from cli_agent_orchestrator.services.step_result import build_envelope, serialise_envelope
+from museloop.models.workflow import WorkflowSpec, WorkflowStep
+from museloop.security import auth
+from museloop.services import workflow_journal, workflow_service, workflow_step_view
+from museloop.services.step_result import build_envelope, serialise_envelope
 
 _SPEC = WorkflowSpec(
     version=2,
@@ -57,7 +57,7 @@ _RUN = "run-view-1"
 _TERMINAL = "0badcafe"
 # A credential shape ``secret_gate`` redacts (GitHub classic PAT: ``ghp_`` + 36 chars).
 _TOKEN = "ghp_" + "Q1w2E3r4T5" * 3 + "Y6u7I8"
-# AWS's documented example key id: the one AWS key the repo's .gitleaks.toml allowlists.
+# museloop's documented example key id: the one museloop key the repo's .gitleaks.toml allowlists.
 _AWS_KEY = "AKIAIOSFODNN7EXAMPLE"
 _ISO_UTC = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
@@ -65,7 +65,7 @@ _ISO_UTC = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 @pytest.fixture(autouse=True)
 def _isolated_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(
-        "cli_agent_orchestrator.constants.DATABASE_FILE", tmp_path / "wf.db", raising=True
+        "museloop.constants.DATABASE_FILE", tmp_path / "wf.db", raising=True
     )
     workflow_journal._event_migrated_paths.clear()
     monkeypatch.setattr(workflow_service, "run_registry", {})
@@ -137,7 +137,7 @@ def _live_terminal(monkeypatch, backend: _ReadOnlyBackend, metadata: Any = "defa
     def _metadata(terminal_id: str):
         looked_up.append(terminal_id)
         if metadata == "default":
-            return {"tmux_session": "cao-nightly", "tmux_window": "check-orders-1"}
+            return {"tmux_session": "museloop-nightly", "tmux_window": "check-orders-1"}
         return metadata
 
     monkeypatch.setattr(workflow_step_view, "get_terminal_metadata", _metadata)
@@ -226,7 +226,7 @@ def test_screen_returns_a_read_only_plain_text_capture(client, monkeypatch):
     assert looked_up == [_TERMINAL]
     assert backend.calls == [
         {
-            "session": "cao-nightly",
+            "session": "museloop-nightly",
             "window": "check-orders-1",
             "tail_lines": 250,
             "strip_escapes": True,
@@ -356,7 +356,7 @@ def test_screen_410s_when_the_terminal_has_ended(client, monkeypatch):
 
 @pytest.mark.parametrize(
     "error",
-    [ValueError("Session 'cao-nightly' not found"), TerminalNotFoundError(_TERMINAL)],
+    [ValueError("Session 'museloop-nightly' not found"), TerminalNotFoundError(_TERMINAL)],
 )
 def test_screen_410s_when_the_pane_is_already_gone(client, monkeypatch, error):
     _seed()
@@ -522,7 +522,7 @@ def _scopes(scopes):
 
 @pytest.mark.parametrize("suffix", ["screen", "transcript"])
 def test_both_routes_are_scope_gated(client, monkeypatch, suffix):
-    monkeypatch.setenv("CAO_AUTH_JWKS_URI", "https://idp.example/jwks")
+    monkeypatch.setenv("MUSELOOP_AUTH_JWKS_URI", "https://idp.example/jwks")
     url = f"/workflows/runs/{_RUN}/steps/check-orders/{suffix}"
     app.dependency_overrides[auth.get_current_scopes] = _scopes([])
     assert client.get(url).status_code == 403

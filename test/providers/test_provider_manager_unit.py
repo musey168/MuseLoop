@@ -4,14 +4,14 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.models.provider import ProviderType
-from cli_agent_orchestrator.providers.codex import CodexProvider
-from cli_agent_orchestrator.providers.copilot_cli import CopilotCliProvider
-from cli_agent_orchestrator.providers.hermes import HermesProvider
-from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider, KimiDialect
-from cli_agent_orchestrator.providers.manager import ProviderManager
-from cli_agent_orchestrator.providers.omp import OmpProvider
+from museloop.models.kiro_engine import KiroEngine
+from museloop.models.provider import ProviderType
+from museloop.providers.codex import CodexProvider
+from museloop.providers.copilot_cli import CopilotCliProvider
+from museloop.providers.hermes import HermesProvider
+from museloop.providers.kimi_cli import KimiCliProvider, KimiDialect
+from museloop.providers.manager import ProviderManager
+from museloop.providers.omp import OmpProvider
 
 
 def test_create_provider_codex_stores_mapping():
@@ -61,7 +61,7 @@ def test_create_provider_grok_forwards_launch_configuration():
     provider = MagicMock()
 
     with patch(
-        "cli_agent_orchestrator.providers.manager.GrokCliProvider", return_value=provider
+        "museloop.providers.manager.GrokCliProvider", return_value=provider
     ) as provider_cls:
         result = manager.create_provider(
             ProviderType.GROK_CLI.value,
@@ -88,7 +88,7 @@ def test_create_provider_grok_forwards_launch_configuration():
 
 
 def test_create_provider_minimax_code_forwards_launch_configuration():
-    from cli_agent_orchestrator.providers.minimax_code import MiniMaxCodeProvider
+    from museloop.providers.minimax_code import MiniMaxCodeProvider
 
     manager = ProviderManager()
     provider = manager.create_provider(
@@ -107,7 +107,7 @@ def test_create_provider_minimax_code_forwards_launch_configuration():
 
 def test_create_provider_claude_code_passes_the_ephemeral_flag():
     """Only the caller's flag marks a Claude Code helper's launch."""
-    from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
+    from museloop.providers.claude_code import ClaudeCodeProvider
 
     manager = ProviderManager()
     helper = manager.create_provider(
@@ -132,13 +132,13 @@ def test_create_provider_refuses_the_ephemeral_flag_for_other_providers(provider
 
 
 @pytest.mark.parametrize("role", ["supervisor", "reviewer", "developer"])
-@patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+@patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
 def test_installed_claude_code_role_grants_through_the_manager_get_no_helper_cut(mock_load, role):
     """An installed restricted grant, built by the real manager, keeps its own deny list."""
     import shlex
 
-    from cli_agent_orchestrator.constants import ROLE_TOOL_DEFAULTS
-    from cli_agent_orchestrator.utils.tool_mapping import get_disallowed_tools
+    from museloop.constants import ROLE_TOOL_DEFAULTS
+    from museloop.utils.tool_mapping import get_disallowed_tools
 
     profile = MagicMock()
     profile.model = None
@@ -180,7 +180,7 @@ def test_get_provider_creates_on_demand_from_metadata():
     manager = ProviderManager()
 
     with patch(
-        "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+        "museloop.providers.manager.get_terminal_metadata",
         return_value={
             "provider": ProviderType.CODEX.value,
             "tmux_session": "s1",
@@ -198,7 +198,7 @@ def test_get_provider_creates_copilot_on_demand_from_metadata():
     manager = ProviderManager()
 
     with patch(
-        "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+        "museloop.providers.manager.get_terminal_metadata",
         return_value={
             "provider": ProviderType.COPILOT_CLI.value,
             "tmux_session": "s1",
@@ -217,7 +217,7 @@ def test_get_provider_restores_kimi_runtime_variant_after_restart():
 
     manager = ProviderManager()
     with patch(
-        "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+        "museloop.providers.manager.get_terminal_metadata",
         return_value={
             "provider": ProviderType.KIMI_CLI.value,
             "tmux_session": "s1",
@@ -240,7 +240,7 @@ def test_get_provider_fails_closed_for_pre_variant_kimi_row():
 
     manager = ProviderManager()
     with patch(
-        "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+        "museloop.providers.manager.get_terminal_metadata",
         return_value={
             "provider": ProviderType.KIMI_CLI.value,
             "tmux_session": "s1",
@@ -293,7 +293,7 @@ def test_create_provider_kiro_cli_without_agent_profile_raises():
 
 def test_create_provider_claude_code():
     """Test creating Claude Code provider."""
-    from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
+    from museloop.providers.claude_code import ClaudeCodeProvider
 
     manager = ProviderManager()
     provider = manager.create_provider(
@@ -313,7 +313,7 @@ def test_get_provider_not_in_database_raises():
     manager = ProviderManager()
 
     with patch(
-        "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+        "museloop.providers.manager.get_terminal_metadata",
         return_value=None,
     ):
         with pytest.raises(ValueError, match="Terminal t1 not found in database"):
@@ -363,7 +363,7 @@ def test_cleanup_provider_recovers_grok_home_after_restart():
     cleanup_only_provider = MagicMock()
     with (
         patch(
-            "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+            "museloop.providers.manager.get_terminal_metadata",
             return_value={
                 "provider": ProviderType.GROK_CLI.value,
                 "tmux_session": "s1",
@@ -372,7 +372,7 @@ def test_cleanup_provider_recovers_grok_home_after_restart():
             },
         ),
         patch(
-            "cli_agent_orchestrator.providers.manager.GrokCliProvider",
+            "museloop.providers.manager.GrokCliProvider",
             return_value=cleanup_only_provider,
         ) as provider_cls,
     ):
@@ -387,7 +387,7 @@ def test_cleanup_provider_recovers_minimax_code_data_after_restart():
     cleanup_only_provider = MagicMock()
     with (
         patch(
-            "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+            "museloop.providers.manager.get_terminal_metadata",
             return_value={
                 "provider": ProviderType.MINIMAX_CODE.value,
                 "tmux_session": "s1",
@@ -396,7 +396,7 @@ def test_cleanup_provider_recovers_minimax_code_data_after_restart():
             },
         ),
         patch(
-            "cli_agent_orchestrator.providers.manager.MiniMaxCodeProvider",
+            "museloop.providers.manager.MiniMaxCodeProvider",
             return_value=cleanup_only_provider,
         ) as provider_cls,
     ):
@@ -414,7 +414,7 @@ def test_cleanup_provider_retains_restored_grok_metadata_when_cleanup_is_deferre
     cleanup_only_provider.cleanup.return_value = False
     with (
         patch(
-            "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+            "museloop.providers.manager.get_terminal_metadata",
             return_value={
                 "provider": ProviderType.GROK_CLI.value,
                 "tmux_session": "s1",
@@ -423,7 +423,7 @@ def test_cleanup_provider_retains_restored_grok_metadata_when_cleanup_is_deferre
             },
         ),
         patch(
-            "cli_agent_orchestrator.providers.manager.GrokCliProvider",
+            "museloop.providers.manager.GrokCliProvider",
             return_value=cleanup_only_provider,
         ),
     ):
@@ -462,7 +462,7 @@ def test_get_provider_restores_shell_baseline_from_metadata():
     manager = ProviderManager()
 
     with patch(
-        "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+        "museloop.providers.manager.get_terminal_metadata",
         return_value={
             "provider": ProviderType.KIRO_CLI.value,
             "tmux_session": "s1",
@@ -480,14 +480,14 @@ def test_get_provider_marks_kiro_initialized_on_restore():
     """Restoration path must set _initialized=True so KiroCliProvider's
     post-launch shell-baseline IDLE check trusts the restored baseline.
 
-    Without this, a terminal restored from the DB after cao-server restart
+    Without this, a terminal restored from the DB after museloop-server restart
     would have shell_baseline set but _initialized=False, and get_status()
     would report PROCESSING indefinitely once kiro exited back to the shell.
     """
     manager = ProviderManager()
 
     with patch(
-        "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+        "museloop.providers.manager.get_terminal_metadata",
         return_value={
             "provider": ProviderType.KIRO_CLI.value,
             "tmux_session": "s1",
@@ -509,7 +509,7 @@ def test_get_provider_restores_a_persisted_v3_terminal(stored):
 
     with (
         patch(
-            "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+            "museloop.providers.manager.get_terminal_metadata",
             return_value={
                 "provider": ProviderType.KIRO_CLI.value,
                 "tmux_session": "s1",
@@ -530,7 +530,7 @@ def test_get_provider_no_shell_baseline_when_metadata_missing_shell_command():
     manager = ProviderManager()
 
     with patch(
-        "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+        "museloop.providers.manager.get_terminal_metadata",
         return_value={
             "provider": ProviderType.KIRO_CLI.value,
             "tmux_session": "s1",
@@ -545,15 +545,15 @@ def test_get_provider_no_shell_baseline_when_metadata_missing_shell_command():
 
 def test_get_provider_marks_a_restored_claude_code_provider_initialized():
     """A Claude Code row has no shell_command, and a terminal that outlived a
-    cao-server restart is taken to have finished startup. The rebuilt provider
+    museloop-server restart is taken to have finished startup. The rebuilt provider
     must accept input while processing, or eager inbox delivery is refused for
     that terminal. A restart during initialize() is a known, accepted gap."""
-    from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
+    from museloop.providers.claude_code import ClaudeCodeProvider
 
     manager = ProviderManager()
 
     with patch(
-        "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+        "museloop.providers.manager.get_terminal_metadata",
         return_value={
             "provider": ProviderType.CLAUDE_CODE.value,
             "tmux_session": "s1",
@@ -591,7 +591,7 @@ def test_get_provider_leaves_a_restored_kiro_provider_without_shell_command_unin
     manager = ProviderManager()
 
     with patch(
-        "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+        "museloop.providers.manager.get_terminal_metadata",
         return_value={
             "provider": ProviderType.KIRO_CLI.value,
             "tmux_session": "s1",
@@ -609,7 +609,7 @@ def test_get_provider_leaves_a_restored_kiro_provider_without_shell_command_unin
 def test_create_provider_mock_cli_stores_mapping():
     """The credentials-free mock_cli provider branch (test/CI infra) is wired
     through create_provider and stored in the terminal->provider mapping."""
-    from cli_agent_orchestrator.providers.mock_cli import MockCliProvider
+    from museloop.providers.mock_cli import MockCliProvider
 
     manager = ProviderManager()
     provider = manager.create_provider(
@@ -640,7 +640,7 @@ def test_create_provider_omp_stores_mapping():
 
 
 def test_create_provider_resume_session_id_reaches_claude_code():
-    from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
+    from museloop.providers.claude_code import ClaudeCodeProvider
 
     manager = ProviderManager()
     provider = manager.create_provider(
@@ -673,7 +673,7 @@ def test_create_provider_resume_session_id_rejected_for_other_providers():
 
 def test_create_provider_session_id_reaches_claude_code():
     """Issue #1082: a fresh-launch session_id reaches ClaudeCodeProvider."""
-    from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
+    from museloop.providers.claude_code import ClaudeCodeProvider
 
     manager = ProviderManager()
     provider = manager.create_provider(
@@ -708,7 +708,7 @@ def test_create_provider_session_id_rejected_for_other_providers():
 
 
 def test_create_provider_effort_reaches_claude_code():
-    from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
+    from museloop.providers.claude_code import ClaudeCodeProvider
 
     manager = ProviderManager()
     provider = manager.create_provider(
@@ -764,7 +764,7 @@ def test_create_provider_effort_is_ignored_by_other_providers(provider_type):
 
 
 def test_create_provider_qwen_cli_stores_mapping():
-    from cli_agent_orchestrator.providers.qwen_cli import QwenCliProvider
+    from museloop.providers.qwen_cli import QwenCliProvider
 
     manager = ProviderManager()
     provider = manager.create_provider(

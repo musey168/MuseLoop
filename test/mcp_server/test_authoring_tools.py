@@ -28,7 +28,7 @@ from types import SimpleNamespace
 import pytest
 import requests
 
-from cli_agent_orchestrator.mcp_server import server as S
+from museloop.mcp_server import server as S
 
 _TOOLS = ("workflow_create", "workflow_update", "workflow_get", "workflow_validate")
 
@@ -68,7 +68,7 @@ def test_no_mcp_tool_grants_an_approval():
     """A PERMANENT ABSENCE, enforced rather than remembered.
 
     An MCP grant tool would let an agent approve the plan it just wrote, collapsing the human
-    authorisation FR-8 exists to preserve. Approval stays a human act through ``cao workflow approve``.
+    authorisation FR-8 exists to preserve. Approval stays a human act through ``museloop workflow approve``.
     ``workflow_plan_approval`` is deliberately READ-ONLY and is therefore allowed here.
     """
     granting = []
@@ -84,7 +84,7 @@ def test_no_mcp_tool_grants_an_approval():
     assert not granting, (
         f"these look like approval-granting MCP tools: {granting}. There must be no grant tool on this "
         "surface, permanently: an agent that can approve the plan it just wrote collapses the human "
-        "authorisation FR-8 exists to preserve. Approval is a human act via `cao workflow approve`."
+        "authorisation FR-8 exists to preserve. Approval is a human act via `museloop workflow approve`."
     )
 
 
@@ -140,7 +140,7 @@ async def test_every_tool_reports_an_unreachable_server_as_such(name, monkeypatc
     assert (
         out["class"] == "unreachable"
     ), f"{name} must not fold a transport failure into a content class"
-    assert "cao-server" in out["error"]
+    assert "museloop-server" in out["error"]
 
 
 @pytest.mark.parametrize("name", _TOOLS)

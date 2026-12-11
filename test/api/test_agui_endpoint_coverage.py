@@ -3,7 +3,7 @@ construct tests (they exercise the underlying functions directly rather than the
 HTTP handlers + app lifespan wiring).
 
 Covers:
-- Lifespan wiring: the ApprovalBridge is started under CAO_AGUI_ENABLED and
+- Lifespan wiring: the ApprovalBridge is started under MUSELOOP_AGUI_ENABLED and
   cancelled on shutdown.
 - Resume route: the ``except ValueError`` → HTTP 422 branch.
 - Run route: ``snapshot_fn`` iterating real sessions/terminals, and the run
@@ -15,15 +15,15 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-import cli_agent_orchestrator.api.main as main
+import museloop.api.main as main
 
 
 @pytest.fixture(autouse=True)
 def _only_agui(monkeypatch):
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "1")
-    monkeypatch.delenv("CAO_MCP_APPS_ENABLED", raising=False)
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "1")
+    monkeypatch.delenv("MUSELOOP_MCP_APPS_ENABLED", raising=False)
     monkeypatch.setattr(main, "is_auth_enabled", lambda: False)
-    monkeypatch.setattr("cli_agent_orchestrator.security.auth.is_auth_enabled", lambda: False)
+    monkeypatch.setattr("museloop.security.auth.is_auth_enabled", lambda: False)
 
 
 class _TerminatingBus:
@@ -40,15 +40,15 @@ class _TerminatingBus:
             "id": "e1",
             "kind": "agent_started",
             "terminal_id": "t1",
-            "session_name": "cao-x",
+            "session_name": "museloop-x",
             "detail": {},
         }
 
 
 def test_lifespan_starts_and_stops_approval_bridge():
     # Entering the context runs lifespan startup (wires the ApprovalBridge under
-    # CAO_AGUI_ENABLED); exiting runs shutdown (cancels the bridge task).
-    from cli_agent_orchestrator.services.agui.handoff_approval import (
+    # MUSELOOP_AGUI_ENABLED); exiting runs shutdown (cancels the bridge task).
+    from museloop.services.agui.handoff_approval import (
         TerminalServiceAnswerDelivery,
     )
 
@@ -63,9 +63,9 @@ def test_lifespan_starts_and_stops_approval_bridge():
 
 
 def test_resume_returns_422_on_edit_validation_error():
-    from cli_agent_orchestrator.services.agui.approval_bridge import ApprovalBridge
-    from cli_agent_orchestrator.services.agui.base import RecordingUiEmitter
-    from cli_agent_orchestrator.services.agui.handoff_approval import AgentHandoffWithApproval
+    from museloop.services.agui.approval_bridge import ApprovalBridge
+    from museloop.services.agui.base import RecordingUiEmitter
+    from museloop.services.agui.handoff_approval import AgentHandoffWithApproval
 
     construct = AgentHandoffWithApproval(emitter=RecordingUiEmitter(), answer_delivery=None)
     main.app.state.approval_bridge = ApprovalBridge(construct=construct)
@@ -90,16 +90,16 @@ class _UnusableBus(_TerminatingBus):
 
 
 def test_run_endpoint_stream_builds_snapshot_without_the_fleet_bus(monkeypatch):
-    monkeypatch.setattr("cli_agent_orchestrator.services.sse_bus.get_bus", lambda: _UnusableBus())
+    monkeypatch.setattr("museloop.services.sse_bus.get_bus", lambda: _UnusableBus())
     # Sessions + terminals so snapshot_fn's loop body executes.
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.session_service.list_sessions",
-        lambda: [{"id": "s1", "name": "cao-x", "status": "active"}],
+        "museloop.services.session_service.list_sessions",
+        lambda: [{"id": "s1", "name": "museloop-x", "status": "active"}],
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.clients.database.list_terminals_by_session",
+        "museloop.clients.database.list_terminals_by_session",
         lambda sid: [
-            {"id": "t1", "session_name": "cao-x", "provider": "mock_cli", "status": "idle"}
+            {"id": "t1", "session_name": "museloop-x", "provider": "mock_cli", "status": "idle"}
         ],
     )
     client = TestClient(main.app, base_url="http://localhost")
@@ -131,16 +131,16 @@ def test_run_endpoint_snapshot_tolerates_terminal_lookup_failure(monkeypatch):
             return
             yield  # pragma: no cover
 
-    monkeypatch.setattr("cli_agent_orchestrator.services.sse_bus.get_bus", lambda: _EmptyBus())
+    monkeypatch.setattr("museloop.services.sse_bus.get_bus", lambda: _EmptyBus())
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.session_service.list_sessions",
-        lambda: [{"id": "s1", "name": "cao-x", "status": "active"}],
+        "museloop.services.session_service.list_sessions",
+        lambda: [{"id": "s1", "name": "museloop-x", "status": "active"}],
     )
 
     def _boom(sid):
         raise RuntimeError("terminal lookup failed")
 
-    monkeypatch.setattr("cli_agent_orchestrator.clients.database.list_terminals_by_session", _boom)
+    monkeypatch.setattr("museloop.clients.database.list_terminals_by_session", _boom)
     client = TestClient(main.app, base_url="http://localhost")
     body = {
         "threadId": "t",

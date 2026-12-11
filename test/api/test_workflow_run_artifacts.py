@@ -16,19 +16,19 @@ import threading
 
 import pytest
 
-import cli_agent_orchestrator.api.main as api_main
-from cli_agent_orchestrator.services import workflow_journal
+import museloop.api.main as api_main
+from museloop.services import workflow_journal
 
 
 @pytest.fixture(autouse=True)
 def journal_db(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.clients.database import (
+    from museloop.clients.database import (
         _migrate_workflow_run,
         _migrate_workflow_run_step,
     )
 
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     return db_path

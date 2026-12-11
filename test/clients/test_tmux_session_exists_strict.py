@@ -45,8 +45,8 @@ from unittest import mock
 
 import pytest
 
-from cli_agent_orchestrator.clients import tmux as tmux_module
-from cli_agent_orchestrator.clients.tmux import TmuxClient, TmuxLookupError
+from museloop.clients import tmux as tmux_module
+from museloop.clients.tmux import TmuxClient, TmuxLookupError
 
 pytestmark = pytest.mark.skipif(shutil.which("tmux") is None, reason="tmux not installed")
 
@@ -54,7 +54,7 @@ _LSOF_AVAILABLE = shutil.which("lsof") is not None
 requires_lsof = pytest.mark.skipif(not _LSOF_AVAILABLE, reason="lsof not installed")
 
 # A binary name that cannot exist, for making a detector tier unavailable.
-_MISSING_BINARY = "cao-no-such-binary-abc123"
+_MISSING_BINARY = "museloop-no-such-binary-abc123"
 
 
 def _hide_kernel_socket_table(monkeypatch):
@@ -106,7 +106,7 @@ def short_tmpdir():
     ``sockaddr_un`` limit — tmux then fails every command with "File name too
     long" and the tests measure that instead of what they mean to.
     """
-    directory = Path(tempfile.mkdtemp(prefix="cao-t4-", dir="/tmp"))
+    directory = Path(tempfile.mkdtemp(prefix="museloop-t4-", dir="/tmp"))
     try:
         yield directory
     finally:
@@ -118,7 +118,7 @@ def tmux_socket(short_tmpdir):
     """A private tmux socket path, with the server killed on the way out.
 
     Private socket: these tests must never see — or reap — the developer's own
-    tmux sessions, and CAO's real sessions live on the default socket.
+    tmux sessions, and MUSELOOP's real sessions live on the default socket.
     """
     socket_path = short_tmpdir / f"s-{uuid.uuid4().hex[:6]}.sock"
     try:
@@ -144,7 +144,7 @@ def unrelated_tmux_server(short_tmpdir):
     """
     socket_path = short_tmpdir / f"other-{uuid.uuid4().hex[:6]}.sock"
     subprocess.run(
-        ["tmux", "-S", str(socket_path), "new-session", "-d", "-s", "cao-unrelated"],
+        ["tmux", "-S", str(socket_path), "new-session", "-d", "-s", "museloop-unrelated"],
         capture_output=True,
         check=True,
     )
@@ -214,29 +214,29 @@ class TestConfirmedAnswers:
     """The two cases the check is allowed to answer."""
 
     def test_live_session_is_true(self, tmux_socket):
-        _start_session(tmux_socket, "cao-alive")
+        _start_session(tmux_socket, "museloop-alive")
 
-        assert _client_on(tmux_socket).session_exists_strict("cao-alive") is True
+        assert _client_on(tmux_socket).session_exists_strict("museloop-alive") is True
 
     def test_absent_session_on_a_running_server_is_false(self, tmux_socket):
-        _start_session(tmux_socket, "cao-alive")
+        _start_session(tmux_socket, "museloop-alive")
 
-        assert _client_on(tmux_socket).session_exists_strict("cao-absent") is False
+        assert _client_on(tmux_socket).session_exists_strict("museloop-absent") is False
 
     def test_match_is_exact_not_a_prefix(self, tmux_socket):
-        """``cao-demo`` must not answer for ``cao-demo-2`` or vice versa.
+        """``museloop-demo`` must not answer for ``museloop-demo-2`` or vice versa.
 
         tmux's own target syntax prefix-matches by default (``-t foo`` finds
         ``foobar``), so a check built on it could report a DIFFERENT session's
         liveness — and a teardown would then refuse to dismantle a genuinely dead
         session, or worse, act on the wrong one.
         """
-        _start_session(tmux_socket, "cao-demo-2")
+        _start_session(tmux_socket, "museloop-demo-2")
         client = _client_on(tmux_socket)
 
-        assert client.session_exists_strict("cao-demo-2") is True
-        assert client.session_exists_strict("cao-demo") is False
-        assert client.session_exists_strict("cao-demo-22") is False
+        assert client.session_exists_strict("museloop-demo-2") is True
+        assert client.session_exists_strict("museloop-demo") is False
+        assert client.session_exists_strict("museloop-demo-22") is False
 
     def test_no_server_at_all_is_a_confirmed_absence(self, tmux_socket):
         """A socket nothing is listening on: False, NOT an error.
@@ -248,19 +248,19 @@ class TestConfirmedAnswers:
         """
         assert not os.path.exists(tmux_socket)
 
-        assert _client_on(tmux_socket).session_exists_strict("cao-anything") is False
+        assert _client_on(tmux_socket).session_exists_strict("museloop-anything") is False
 
     def test_server_shut_down_under_us_is_a_confirmed_absence(self, tmux_socket):
         """Same, via the other message tmux uses ("no server running on ...").
 
         Reached when the socket FILE outlives its server, which is what a
-        ``kill-server`` leaves behind — the ordinary end state of a CAO session,
+        ``kill-server`` leaves behind — the ordinary end state of a MUSELOOP session,
         so this must not be an error either.
         """
-        _start_session(tmux_socket, "cao-alive")
+        _start_session(tmux_socket, "museloop-alive")
         client = _client_on(tmux_socket)
         server_pid = _server_pid(tmux_socket)
-        assert client.session_exists_strict("cao-alive") is True
+        assert client.session_exists_strict("museloop-alive") is True
 
         subprocess.run(
             ["tmux", "-S", str(tmux_socket), "kill-server"], capture_output=True, check=True
@@ -272,7 +272,7 @@ class TestConfirmedAnswers:
         # test flakes. Wait for the process the way every other kill here does.
         assert _wait_until(lambda: not _process_is_alive(server_pid))
 
-        assert client.session_exists_strict("cao-alive") is False
+        assert client.session_exists_strict("museloop-alive") is False
 
 
 class TestUnanswerableLookupsFailClosed:
@@ -286,7 +286,7 @@ class TestUnanswerableLookupsFailClosed:
     def test_socket_path_cannot_be_resolved(self, short_tmpdir):
         """tmux: "error connecting to ... (Not a directory)" — cannot tell, raise."""
         with pytest.raises(TmuxLookupError, match="could not determine whether"):
-            _client_on(_unreachable(short_tmpdir)).session_exists_strict("cao-demo")
+            _client_on(_unreachable(short_tmpdir)).session_exists_strict("museloop-demo")
 
     @pytest.mark.skipif(
         os.geteuid() == 0, reason="root is not stopped by mode 000, so this vector cannot inject"
@@ -303,17 +303,17 @@ class TestUnanswerableLookupsFailClosed:
         os.chmod(locked, 0o000)
         try:
             with pytest.raises(TmuxLookupError, match="could not determine whether"):
-                _client_on(locked / "s.sock").session_exists_strict("cao-demo")
+                _client_on(locked / "s.sock").session_exists_strict("museloop-demo")
         finally:
             os.chmod(locked, 0o755)
 
     def test_error_message_names_the_session_and_the_cause(self, short_tmpdir):
         """The raise has to be diagnosable — it surfaces as an HTTP 500 body."""
         with pytest.raises(TmuxLookupError) as excinfo:
-            _client_on(_unreachable(short_tmpdir)).session_exists_strict("cao-demo")
+            _client_on(_unreachable(short_tmpdir)).session_exists_strict("museloop-demo")
 
         message = str(excinfo.value)
-        assert "cao-demo" in message
+        assert "museloop-demo" in message
         assert "not a directory" in message.lower()
 
     def test_a_live_session_is_never_reported_gone_when_the_lookup_fails(self, tmux_socket):
@@ -323,15 +323,15 @@ class TestUnanswerableLookupsFailClosed:
         the check says True; asked over a broken one it must RAISE rather than say
         False — because a False here is what authorises dismantling it.
         """
-        _start_session(tmux_socket, "cao-still-running")
-        assert _client_on(tmux_socket).session_exists_strict("cao-still-running") is True
+        _start_session(tmux_socket, "museloop-still-running")
+        assert _client_on(tmux_socket).session_exists_strict("museloop-still-running") is True
 
         # Same session, unreachable socket path.
         with pytest.raises(TmuxLookupError):
-            _client_on(_unreachable(tmux_socket.parent)).session_exists_strict("cao-still-running")
+            _client_on(_unreachable(tmux_socket.parent)).session_exists_strict("museloop-still-running")
 
         # Still there — nothing about the failed lookup touched it.
-        assert _client_on(tmux_socket).session_exists_strict("cao-still-running") is True
+        assert _client_on(tmux_socket).session_exists_strict("museloop-still-running") is True
 
 
 class TestUnlinkedSocketUnderALiveServer:
@@ -351,9 +351,9 @@ class TestUnlinkedSocketUnderALiveServer:
     """
 
     def test_unlinked_socket_with_a_live_server_raises(self, tmux_socket):
-        _start_session(tmux_socket, "cao-unlinked")
+        _start_session(tmux_socket, "museloop-unlinked")
         client = _client_on(tmux_socket)
-        assert client.session_exists_strict("cao-unlinked") is True
+        assert client.session_exists_strict("museloop-unlinked") is True
         server_pid = _server_pid(tmux_socket)
 
         os.unlink(tmux_socket)  # exactly what a tmp-cleaner does
@@ -362,13 +362,13 @@ class TestUnlinkedSocketUnderALiveServer:
             assert _process_is_alive(server_pid), "server died — test would prove nothing"
 
             with pytest.raises(TmuxLookupError, match="could not determine whether"):
-                client.session_exists_strict("cao-unlinked")
+                client.session_exists_strict("museloop-unlinked")
 
             # And the session really was alive throughout: SIGUSR1 makes the
             # server recreate the socket, and it is simply there again.
             os.kill(server_pid, signal.SIGUSR1)
             assert _wait_until(lambda: os.path.exists(tmux_socket))
-            assert client.session_exists_strict("cao-unlinked") is True
+            assert client.session_exists_strict("museloop-unlinked") is True
         finally:
             # Never leave a server behind: the fixture's kill-server cannot reach
             # one whose socket path is gone.
@@ -383,7 +383,7 @@ class TestUnlinkedSocketUnderALiveServer:
         left by a server that is long gone could never be reconciled — which is
         why the fix disambiguates rather than just failing closed on the message.
         """
-        _start_session(tmux_socket, "cao-doomed")
+        _start_session(tmux_socket, "museloop-doomed")
         client = _client_on(tmux_socket)
         server_pid = _server_pid(tmux_socket)
 
@@ -391,7 +391,7 @@ class TestUnlinkedSocketUnderALiveServer:
         os.kill(server_pid, signal.SIGKILL)
         assert _wait_until(lambda: not _process_is_alive(server_pid))
 
-        assert client.session_exists_strict("cao-doomed") is False
+        assert client.session_exists_strict("museloop-doomed") is False
 
     def test_liveness_falls_back_to_the_process_table(self, tmux_socket, monkeypatch):
         """Last resort: no socket table at all, so ``ps`` must still say ALIVE.
@@ -399,19 +399,19 @@ class TestUnlinkedSocketUnderALiveServer:
         Pins the bottom tier for real (not with a stubbed probe): this server was
         started with an explicit ``-S``, so the socket path is in its argv. That
         is exactly the tier's blind spot too — a server started WITHOUT ``-S``
-        (every real CAO server) does not name its socket, which is why this tier
+        (every real MUSELOOP server) does not name its socket, which is why this tier
         can only ever answer ALIVE or UNKNOWN here, never ABSENT.
         """
         _hide_kernel_socket_table(monkeypatch)
         _hide_lsof(monkeypatch)
-        _start_session(tmux_socket, "cao-fallback")
+        _start_session(tmux_socket, "museloop-fallback")
         client = _client_on(tmux_socket)
         server_pid = _server_pid(tmux_socket)
 
         os.unlink(tmux_socket)
         try:
             with pytest.raises(TmuxLookupError, match="still bound to it"):
-                client.session_exists_strict("cao-fallback")
+                client.session_exists_strict("museloop-fallback")
         finally:
             with contextlib.suppress(ProcessLookupError):
                 os.kill(server_pid, signal.SIGKILL)
@@ -434,7 +434,7 @@ class TestUnlinkedSocketUnderALiveServer:
         assert not os.path.exists(tmux_socket)
 
         with pytest.raises(TmuxLookupError, match="cannot be determined on this host"):
-            _client_on(tmux_socket).session_exists_strict("cao-anything")
+            _client_on(tmux_socket).session_exists_strict("museloop-anything")
 
 
 class TestPortableServerDetection:
@@ -488,7 +488,7 @@ class TestPortableServerDetection:
         a container, the post-kill listing is empty and the detector answers
         ``None``, so the final ``not in`` below raises instead of evaluating.
         """
-        _start_session(tmux_socket, "cao-lsof")
+        _start_session(tmux_socket, "museloop-lsof")
         server_pid = _server_pid(tmux_socket)
         try:
             assert str(tmux_socket) in tmux_module._bound_unix_socket_paths_via_lsof()
@@ -519,7 +519,7 @@ class TestPortableServerDetection:
         _hide_kernel_socket_table(monkeypatch)
         assert not os.path.exists(tmux_socket)
 
-        assert _client_on(tmux_socket).session_exists_strict("cao-anything") is False
+        assert _client_on(tmux_socket).session_exists_strict("museloop-anything") is False
 
     @requires_lsof
     def test_dead_server_behind_an_unlinked_socket_is_confirmed_without_the_kernel_table(
@@ -532,7 +532,7 @@ class TestPortableServerDetection:
         every retry forever.
         """
         _hide_kernel_socket_table(monkeypatch)
-        _start_session(tmux_socket, "cao-doomed")
+        _start_session(tmux_socket, "museloop-doomed")
         client = _client_on(tmux_socket)
         server_pid = _server_pid(tmux_socket)
 
@@ -540,7 +540,7 @@ class TestPortableServerDetection:
         os.kill(server_pid, signal.SIGKILL)
         assert _wait_until(lambda: not _process_is_alive(server_pid))
 
-        assert client.session_exists_strict("cao-doomed") is False
+        assert client.session_exists_strict("museloop-doomed") is False
 
     @requires_lsof
     def test_the_macos_ladder_reaches_a_verdict(
@@ -556,7 +556,7 @@ class TestPortableServerDetection:
         _pretend_to_be_macos(monkeypatch)
         assert not os.path.exists(tmux_socket)
 
-        assert _client_on(tmux_socket).session_exists_strict("cao-anything") is False
+        assert _client_on(tmux_socket).session_exists_strict("museloop-anything") is False
 
     @requires_lsof
     def test_live_server_behind_an_unlinked_socket_still_raises_without_the_kernel_table(
@@ -568,7 +568,7 @@ class TestPortableServerDetection:
         a server still serving an unlinked socket has to raise, not return False.
         """
         _hide_kernel_socket_table(monkeypatch)
-        _start_session(tmux_socket, "cao-unlinked-mac")
+        _start_session(tmux_socket, "museloop-unlinked-mac")
         client = _client_on(tmux_socket)
         server_pid = _server_pid(tmux_socket)
 
@@ -577,7 +577,7 @@ class TestPortableServerDetection:
             assert _process_is_alive(server_pid), "server died — test would prove nothing"
 
             with pytest.raises(TmuxLookupError, match="still bound to it"):
-                client.session_exists_strict("cao-unlinked-mac")
+                client.session_exists_strict("museloop-unlinked-mac")
         finally:
             with contextlib.suppress(ProcessLookupError):
                 os.kill(server_pid, signal.SIGKILL)
@@ -655,7 +655,7 @@ class TestOnlyTmuxLookupErrorEscapes:
 
         with mock.patch.object(client.server, "cmd", side_effect=OSError("tmux binary gone")):
             with pytest.raises(TmuxLookupError, match="could not determine whether"):
-                client.session_exists_strict("cao-demo")
+                client.session_exists_strict("museloop-demo")
 
     def test_the_original_cause_is_preserved(self, tmux_socket):
         client = _client_on(tmux_socket)
@@ -663,7 +663,7 @@ class TestOnlyTmuxLookupErrorEscapes:
 
         with mock.patch.object(client.server, "cmd", side_effect=cause):
             with pytest.raises(TmuxLookupError) as excinfo:
-                client.session_exists_strict("cao-demo")
+                client.session_exists_strict("museloop-demo")
 
         assert excinfo.value.__cause__ is cause
         assert "tmux binary gone" in str(excinfo.value)
@@ -679,9 +679,9 @@ class TestLenientCheckIsUnchanged:
     """
 
     def test_lenient_check_swallows_an_unanswerable_lookup(self, short_tmpdir):
-        assert _client_on(_unreachable(short_tmpdir)).session_exists("cao-demo") is False
+        assert _client_on(_unreachable(short_tmpdir)).session_exists("museloop-demo") is False
 
     def test_lenient_check_still_finds_a_live_session(self, tmux_socket):
-        _start_session(tmux_socket, "cao-alive")
+        _start_session(tmux_socket, "museloop-alive")
 
-        assert _client_on(tmux_socket).session_exists("cao-alive") is True
+        assert _client_on(tmux_socket).session_exists("museloop-alive") is True

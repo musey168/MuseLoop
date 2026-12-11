@@ -5,19 +5,19 @@ import os
 
 import pytest
 
-from cli_agent_orchestrator.graph.models import Edge, EdgeType, GraphView, Node
-from cli_agent_orchestrator.graph.sinks import graphml as graphml_module
-from cli_agent_orchestrator.graph.sinks.graphml import GraphMLGraphSink
+from museloop.graph.models import Edge, EdgeType, GraphView, Node
+from museloop.graph.sinks import graphml as graphml_module
+from museloop.graph.sinks.graphml import GraphMLGraphSink
 
 networkx = pytest.importorskip("networkx", reason="networkx needed for GraphML round-trip")
 
 
 @pytest.fixture
 def export_root(tmp_path, monkeypatch):
-    """Point CAO_GRAPH_EXPORT_ROOT at a tmp dir; return its realpath."""
+    """Point MUSELOOP_GRAPH_EXPORT_ROOT at a tmp dir; return its realpath."""
     root = tmp_path / "export-root"
     root.mkdir()
-    monkeypatch.setenv("CAO_GRAPH_EXPORT_ROOT", str(root))
+    monkeypatch.setenv("MUSELOOP_GRAPH_EXPORT_ROOT", str(root))
     return os.path.realpath(str(root))
 
 
@@ -79,7 +79,7 @@ def test_graphml_relative_traversal_escape_rejected(export_root):
     """A relative dest escaping the export root is rejected before any write."""
     with pytest.raises(ValueError):
         GraphMLGraphSink().export(
-            _view(), os.path.join("..", "..", "etc", "cao-graphml-escape.graphml")
+            _view(), os.path.join("..", "..", "etc", "museloop-graphml-escape.graphml")
         )
     assert list(_all_files(export_root)) == []
 

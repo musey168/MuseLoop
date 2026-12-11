@@ -9,10 +9,10 @@ from unittest.mock import AsyncMock, Mock, PropertyMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.base import OutputExtractionRejected, ProviderExitedError
-from cli_agent_orchestrator.providers.opencode_cli import EXIT_CHECK_INTERVAL_S, OpenCodeCliProvider
-from cli_agent_orchestrator.utils.opencode_cli import detect_opencode_major
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.base import OutputExtractionRejected, ProviderExitedError
+from museloop.providers.opencode_cli import EXIT_CHECK_INTERVAL_S, OpenCodeCliProvider
+from museloop.utils.opencode_cli import detect_opencode_major
 
 
 def provider(major=2):
@@ -27,7 +27,7 @@ def provider(major=2):
     "version,major", [("1.4.2", 1), ("opencode v2.2.3", 2), ("2.3.0-beta.1", 2)]
 )
 def test_detect_generation_and_capabilities(version, major):
-    with patch("cli_agent_orchestrator.utils.opencode_cli.subprocess.run") as run:
+    with patch("museloop.utils.opencode_cli.subprocess.run") as run:
         run.side_effect = [
             Mock(returncode=0, stdout=version, stderr=""),
             Mock(returncode=0, stdout="--agent --model --standalone", stderr=""),
@@ -39,7 +39,7 @@ def test_detect_generation_and_capabilities(version, major):
 @pytest.mark.parametrize("version", ["", "3.0.0", "0.9.0", "help output", "2.2"])
 def test_reject_unknown_version(version):
     with patch(
-        "cli_agent_orchestrator.utils.opencode_cli.subprocess.run",
+        "museloop.utils.opencode_cli.subprocess.run",
         return_value=Mock(returncode=0, stdout=version, stderr=""),
     ):
         with pytest.raises(RuntimeError, match="Unsupported OpenCode"):
@@ -51,7 +51,7 @@ def test_reject_unknown_version(version):
 )
 def test_reject_missing_mini_capabilities(help_text):
     with patch(
-        "cli_agent_orchestrator.utils.opencode_cli.subprocess.run",
+        "museloop.utils.opencode_cli.subprocess.run",
         side_effect=[
             Mock(returncode=0, stdout="2.2.3", stderr=""),
             Mock(returncode=0, stdout=help_text, stderr=""),
@@ -63,14 +63,14 @@ def test_reject_missing_mini_capabilities(help_text):
 
 @pytest.mark.parametrize("error", [FileNotFoundError(), subprocess.TimeoutExpired("opencode", 15)])
 def test_probe_failure_is_actionable(error):
-    with patch("cli_agent_orchestrator.utils.opencode_cli.subprocess.run", side_effect=error):
+    with patch("museloop.utils.opencode_cli.subprocess.run", side_effect=error):
         with pytest.raises(RuntimeError, match="Cannot probe OpenCode"):
             detect_opencode_major()
 
 
 def test_nonzero_probe_fails():
     with patch(
-        "cli_agent_orchestrator.utils.opencode_cli.subprocess.run",
+        "museloop.utils.opencode_cli.subprocess.run",
         return_value=Mock(returncode=1, stdout="", stderr="bad executable"),
     ):
         with pytest.raises(RuntimeError, match="bad executable"):
@@ -145,8 +145,8 @@ def test_real_v223_completed_capture():
     p = provider()
     assert p.get_status(capture) == TerminalStatus.COMPLETED
     assert p.get_status_from_screen(capture.splitlines()) == TerminalStatus.COMPLETED
-    p.record_dispatched_message("Reply with exactly CAO_V2_PROBE_OK. Do not use tools.")
-    assert p.extract_last_message_from_script(capture) == "CAO_V2_PROBE_OK"
+    p.record_dispatched_message("Reply with exactly MUSELOOP_V2_PROBE_OK. Do not use tools.")
+    assert p.extract_last_message_from_script(capture) == "MUSELOOP_V2_PROBE_OK"
 
 
 @pytest.mark.parametrize(
@@ -161,16 +161,16 @@ def test_extraction_fails_closed(text):
 async def test_initialization_probes_v2_and_vetoes_exited_ready_frame():
     p = provider()
     with (
-        patch("cli_agent_orchestrator.providers.opencode_cli.get_backend") as backend,
+        patch("museloop.providers.opencode_cli.get_backend") as backend,
         patch(
-            "cli_agent_orchestrator.providers.opencode_cli.wait_for_shell",
+            "museloop.providers.opencode_cli.wait_for_shell",
             new=AsyncMock(return_value=True),
         ),
         patch(
-            "cli_agent_orchestrator.providers.opencode_cli.detect_opencode_major", return_value=2
+            "museloop.providers.opencode_cli.detect_opencode_major", return_value=2
         ),
         patch(
-            "cli_agent_orchestrator.providers.opencode_cli.wait_until_status",
+            "museloop.providers.opencode_cli.wait_until_status",
             new=AsyncMock(return_value=True),
         ),
     ):
@@ -189,7 +189,7 @@ def test_exited_worker_is_never_ready():
     p = provider()
     p._initialized = True
     p._shell_baseline = "bash"
-    with patch("cli_agent_orchestrator.providers.opencode_cli.get_backend") as backend:
+    with patch("museloop.providers.opencode_cli.get_backend") as backend:
         backend.return_value.get_pane_current_command.return_value = "bash"
         assert p.get_status("ctrl+p menu") == TerminalStatus.ERROR
         assert p.get_status_from_screen(["ctrl+p menu"]) == TerminalStatus.ERROR
@@ -212,7 +212,7 @@ def test_wrong_dispatch_cannot_return_previous_result():
 
 
 def test_launch_quotes_agent_model_and_config_paths(monkeypatch):
-    from cli_agent_orchestrator.providers import opencode_cli
+    from museloop.providers import opencode_cli
 
     monkeypatch.setattr(
         opencode_cli, "OPENCODE_CONFIG_FILE", Path("/tmp/config space/opencode.json")
@@ -230,13 +230,13 @@ def test_launch_quotes_agent_model_and_config_paths(monkeypatch):
 async def test_unknown_cli_never_launches_worker():
     p = provider()
     with (
-        patch("cli_agent_orchestrator.providers.opencode_cli.get_backend") as backend,
+        patch("museloop.providers.opencode_cli.get_backend") as backend,
         patch(
-            "cli_agent_orchestrator.providers.opencode_cli.wait_for_shell",
+            "museloop.providers.opencode_cli.wait_for_shell",
             new=AsyncMock(return_value=True),
         ),
         patch(
-            "cli_agent_orchestrator.providers.opencode_cli.detect_opencode_major",
+            "museloop.providers.opencode_cli.detect_opencode_major",
             side_effect=RuntimeError("Unsupported OpenCode version"),
         ),
     ):
@@ -259,7 +259,7 @@ def test_help_and_launch_errors_are_never_ready(major, output):
 async def test_running_cli_showing_help_aborts_initialization():
     p = provider()
     p._shell_baseline = "bash"
-    with patch("cli_agent_orchestrator.providers.opencode_cli.get_backend") as backend:
+    with patch("museloop.providers.opencode_cli.get_backend") as backend:
         backend.return_value.get_pane_current_command.return_value = "opencode"
         backend.return_value.get_history.return_value = "USAGE\nopencode mini [flags]"
         with pytest.raises(ProviderExitedError, match="initialization"):
@@ -284,7 +284,7 @@ def test_mini_permission_and_question_dialogs(dialog):
 
 @pytest.mark.parametrize("major", [1, 2])
 def test_manager_restores_persisted_generation_without_probing_installed_cli(major):
-    from cli_agent_orchestrator.providers.manager import ProviderManager
+    from museloop.providers.manager import ProviderManager
 
     original = provider(major)
     metadata = {
@@ -296,10 +296,10 @@ def test_manager_restores_persisted_generation_without_probing_installed_cli(maj
     }
     with (
         patch(
-            "cli_agent_orchestrator.providers.manager.get_terminal_metadata", return_value=metadata
+            "museloop.providers.manager.get_terminal_metadata", return_value=metadata
         ),
         patch(
-            "cli_agent_orchestrator.providers.opencode_cli.detect_opencode_major",
+            "museloop.providers.opencode_cli.detect_opencode_major",
             side_effect=AssertionError("must not probe installed CLI"),
         ),
     ):
@@ -317,7 +317,7 @@ def test_manager_restores_persisted_generation_without_probing_installed_cli(maj
 
 @pytest.mark.parametrize("footer,major", [("ctrl+p commands", 1), ("ctrl+p menu", 2)])
 def test_upgrade_era_terminal_recovered_from_live_pane(footer, major):
-    from cli_agent_orchestrator.providers.manager import ProviderManager
+    from museloop.providers.manager import ProviderManager
 
     metadata = {
         "provider": "opencode_cli",
@@ -327,9 +327,9 @@ def test_upgrade_era_terminal_recovered_from_live_pane(footer, major):
     }
     with (
         patch(
-            "cli_agent_orchestrator.providers.manager.get_terminal_metadata", return_value=metadata
+            "museloop.providers.manager.get_terminal_metadata", return_value=metadata
         ),
-        patch("cli_agent_orchestrator.providers.opencode_cli.get_backend") as backend,
+        patch("museloop.providers.opencode_cli.get_backend") as backend,
     ):
         backend.return_value.get_history.return_value = footer
         restored = ProviderManager().get_provider("worker")
@@ -344,7 +344,7 @@ def test_upgrade_era_terminal_recovered_from_live_pane(footer, major):
     [(None, ""), (None, "ctrl+p menu\nctrl+p commands"), ("opencode-v3", "ctrl+p menu")],
 )
 def test_unknown_restored_generation_fails_closed_without_caching(variant, screen):
-    from cli_agent_orchestrator.providers.manager import ProviderManager
+    from museloop.providers.manager import ProviderManager
 
     metadata = {
         "provider": "opencode_cli",
@@ -356,9 +356,9 @@ def test_unknown_restored_generation_fails_closed_without_caching(variant, scree
     manager = ProviderManager()
     with (
         patch(
-            "cli_agent_orchestrator.providers.manager.get_terminal_metadata", return_value=metadata
+            "museloop.providers.manager.get_terminal_metadata", return_value=metadata
         ),
-        patch("cli_agent_orchestrator.providers.opencode_cli.get_backend") as backend,
+        patch("museloop.providers.opencode_cli.get_backend") as backend,
     ):
         backend.return_value.get_history.return_value = screen
         with pytest.raises((ValueError, RuntimeError)):
@@ -376,7 +376,7 @@ def test_missing_dispatch_rejects_multiline_prompt_instead_of_guessing_boundary(
 @pytest.mark.parametrize("tail_lines", [2000, None])
 @pytest.mark.parametrize("failure", ["missing_dispatch", "missing_summary", "wrong_echo"])
 def test_get_output_never_falls_back_to_unvalidated_mini_transcript(tail_lines, failure):
-    from cli_agent_orchestrator.services import terminal_service
+    from museloop.services import terminal_service
 
     p = provider()
     capture = "› PRIVATE USER PROMPT\n\nUNVALIDATED CONTENT\ndeveloper · Model · 2s"
@@ -427,7 +427,7 @@ def test_restored_uninitialized_answer_error_is_not_startup_error(major, footer)
 async def test_startup_ignores_history_before_launch():
     p = provider()
     p._startup_history = "error: failed to refresh shell completions cache\n"
-    with patch("cli_agent_orchestrator.providers.opencode_cli.get_backend") as backend:
+    with patch("museloop.providers.opencode_cli.get_backend") as backend:
         backend.return_value.get_history.return_value = p._startup_history + "ctrl+p menu"
         await p._check_startup()
         backend.return_value.get_history.return_value += "\nError: invalid credentials"
@@ -442,9 +442,9 @@ def test_busy_exit_checks_cached_but_ready_checks_fresh(screen):
     p._shell_baseline = "bash"
     detect = (lambda text: p.get_status_from_screen(text.splitlines())) if screen else p.get_status
     with (
-        patch("cli_agent_orchestrator.providers.opencode_cli.get_backend") as backend,
+        patch("museloop.providers.opencode_cli.get_backend") as backend,
         patch(
-            "cli_agent_orchestrator.providers.opencode_cli.time.monotonic", return_value=10
+            "museloop.providers.opencode_cli.time.monotonic", return_value=10
         ) as clock,
     ):
         command = backend.return_value.get_pane_current_command
@@ -475,9 +475,9 @@ def test_exit_after_ready_read_bypasses_busy_cache(screen, completed, keep_foote
     if completed:
         frame = "› task\n\nDone\ndeveloper · Model · 2s\n" + frame
     with (
-        patch("cli_agent_orchestrator.providers.opencode_cli.get_backend") as backend,
+        patch("museloop.providers.opencode_cli.get_backend") as backend,
         patch(
-            "cli_agent_orchestrator.providers.opencode_cli.time.monotonic", return_value=100
+            "museloop.providers.opencode_cli.time.monotonic", return_value=100
         ) as clock,
     ):
         command = backend.return_value.get_pane_current_command
@@ -519,17 +519,17 @@ async def test_initialize_captures_history_before_launch_off_event_loop(major, f
         return True
 
     with (
-        patch("cli_agent_orchestrator.providers.opencode_cli.get_backend") as backend,
+        patch("museloop.providers.opencode_cli.get_backend") as backend,
         patch(
-            "cli_agent_orchestrator.providers.opencode_cli.wait_for_shell",
+            "museloop.providers.opencode_cli.wait_for_shell",
             new=AsyncMock(return_value=True),
         ),
         patch(
-            "cli_agent_orchestrator.providers.opencode_cli.detect_opencode_major",
+            "museloop.providers.opencode_cli.detect_opencode_major",
             return_value=major,
         ),
         patch(
-            "cli_agent_orchestrator.providers.opencode_cli.wait_until_status",
+            "museloop.providers.opencode_cli.wait_until_status",
             side_effect=wait_ready,
         ),
     ):
@@ -551,8 +551,8 @@ async def test_initialize_captures_history_before_launch_off_event_loop(major, f
 
 @pytest.mark.parametrize("ansi", [False, True])
 def test_manager_restores_legacy_permission_dialog(ansi):
-    from cli_agent_orchestrator.providers.manager import ProviderManager
-    from cli_agent_orchestrator.utils.text import strip_terminal_escapes
+    from museloop.providers.manager import ProviderManager
+    from museloop.utils.text import strip_terminal_escapes
 
     frame = (Path(__file__).parent / "fixtures/opencode_cli_permission.ansi.txt").read_text()
     if not ansi:
@@ -565,9 +565,9 @@ def test_manager_restores_legacy_permission_dialog(ansi):
     }
     with (
         patch(
-            "cli_agent_orchestrator.providers.manager.get_terminal_metadata", return_value=metadata
+            "museloop.providers.manager.get_terminal_metadata", return_value=metadata
         ),
-        patch("cli_agent_orchestrator.providers.opencode_cli.get_backend") as backend,
+        patch("museloop.providers.opencode_cli.get_backend") as backend,
     ):
         backend.return_value.get_history.return_value = frame
         restored = ProviderManager().get_provider("worker")
@@ -597,7 +597,7 @@ def test_mini_rejects_unverifiable_response_boundaries(task, body, error):
 
 def test_v2_footer_takes_precedence_over_old_permission_heading_on_restore():
     p = provider()
-    with patch("cli_agent_orchestrator.providers.opencode_cli.get_backend") as backend:
+    with patch("museloop.providers.opencode_cli.get_backend") as backend:
         backend.return_value.get_history.return_value = "△ Permission required\nctrl+p menu"
         p.restore_runtime_variant(None)
     assert p.runtime_variant == "opencode-v2"

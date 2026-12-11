@@ -1,6 +1,6 @@
 """Tests for MCP server models."""
 
-from cli_agent_orchestrator.mcp_server.models import HandoffResult
+from museloop.mcp_server.models import HandoffResult
 
 
 class TestHandoffResult:

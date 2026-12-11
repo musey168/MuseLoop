@@ -12,9 +12,9 @@ from __future__ import annotations
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins.installer import install
-from cli_agent_orchestrator.agent_plugins.models import PluginSource
-from cli_agent_orchestrator.agent_plugins.store import InstalledPluginStore
+from museloop.agent_plugins.installer import install
+from museloop.agent_plugins.models import PluginSource
+from museloop.agent_plugins.store import InstalledPluginStore
 
 from .conftest import build_plugin
 
@@ -26,7 +26,7 @@ def env(tmp_path, monkeypatch):
     skills_dir = tmp_path / "skills"
     skills_dir.mkdir()
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.installer._refresh_agent_artifacts", lambda: None
+        "museloop.agent_plugins.installer._refresh_agent_artifacts", lambda: None
     )
     return {
         "store": InstalledPluginStore(plugins_dir, data_dir),

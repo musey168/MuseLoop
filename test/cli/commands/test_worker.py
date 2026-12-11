@@ -1,6 +1,6 @@
-"""Tests for the `cao worker` command group.
+"""Tests for the `museloop worker` command group.
 
-`cao worker` is `cao session` aimed at an agent in another cluster, and the
+`museloop worker` is `museloop session` aimed at an agent in another cluster, and the
 interesting behaviour is all in the seams where the two sources of truth
 disagree:
 
@@ -9,7 +9,7 @@ disagree:
   agent inside it is working. `status` has to show both, because the case worth
   catching is a live pod whose agent finished minutes ago without saying so.
 - **A settled lease means the worker is gone.** `status` must not then try to
-  reach its cao-server: the Service was deleted with the Deployment, so the
+  reach its museloop-server: the Service was deleted with the Deployment, so the
   call cannot succeed and its failure would mask the lease row that is the
   actual answer.
 - **A missing lease does not mean a missing worker.** Leases live in the
@@ -33,7 +33,7 @@ import click
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.worker import worker
+from museloop.cli.commands.worker import worker
 
 
 @pytest.fixture
@@ -46,16 +46,16 @@ def broker():
     client = MagicMock()
     client.url = "http://broker:9890"
     with patch(
-        "cli_agent_orchestrator.cli.commands.worker.FleetClient.from_env", return_value=client
+        "museloop.cli.commands.worker.FleetClient.from_env", return_value=client
     ):
         # No real waiting: `send` and `attach` both sleep 3s before polling.
-        with patch("cli_agent_orchestrator.cli.commands.worker.time.sleep"):
+        with patch("museloop.cli.commands.worker.time.sleep"):
             yield client
 
 
 @pytest.fixture
 def poll():
-    with patch("cli_agent_orchestrator.cli.commands.worker.poll_until_done") as poll_until_done:
+    with patch("museloop.cli.commands.worker.poll_until_done") as poll_until_done:
         yield poll_until_done
 
 
@@ -253,19 +253,19 @@ class TestStatus:
         assert result.exit_code == 0
         assert "Lease:    creating (12s)" in result.output
         assert "not answering yet" in result.output
-        assert "cao worker logs w1" in result.output
+        assert "museloop worker logs w1" in result.output
 
     def test_the_booting_hint_is_not_printed_twice(self, runner, broker):
         broker.sole_terminal.side_effect = click.ClickException(
             "Worker w1 has no terminal yet. It may still be booting; "
-            "`cao worker logs w1` shows how far it got."
+            "`museloop worker logs w1` shows how far it got."
         )
         broker.workers.return_value = [_lease("w1", "leased")]
 
         result = runner.invoke(worker, ["status", "w1"])
 
         assert result.exit_code == 0
-        assert result.output.count("cao worker logs w1") == 1
+        assert result.output.count("museloop worker logs w1") == 1
 
     def test_no_inventory_row_and_no_terminal_is_an_error(self, runner, broker):
         broker.workers.return_value = []
@@ -302,7 +302,7 @@ class TestSend:
 
     def test_sync_waits_then_prints_the_reply(self, runner, broker, poll):
         broker.sole_terminal.return_value = _terminal("t1")
-        broker.terminal_output.return_value = "Hostname: cao-worker-w1-abc-def, CPUs: 4."
+        broker.terminal_output.return_value = "Hostname: museloop-worker-w1-abc-def, CPUs: 4."
 
         result = runner.invoke(worker, ["send", "w1", "hostname?"])
 
@@ -354,14 +354,14 @@ class TestSend:
 class TestSessions:
     def test_each_terminal_is_fetched_by_id_so_status_is_real(self, runner, broker):
         """The listing route omits `status`, and an always-N/A column is worse."""
-        broker.sessions.return_value = [{"name": "cao-worker-76372746"}]
+        broker.sessions.return_value = [{"name": "museloop-worker-76372746"}]
         broker.terminals.return_value = [{"id": "3d3224ce"}]
         broker.terminal.return_value = _terminal("3d3224ce", status="completed")
 
         result = runner.invoke(worker, ["sessions", "76372746"])
 
         assert result.exit_code == 0
-        assert "cao-worker-76372746" in result.output
+        assert "museloop-worker-76372746" in result.output
         assert "3d3224ce" in result.output
         assert "completed" in result.output
         broker.terminal.assert_called_once_with("76372746", "3d3224ce")
@@ -374,7 +374,7 @@ class TestSessions:
         assert "Worker w1 has no sessions" in result.output
 
     def test_json_nests_terminals_under_their_session(self, runner, broker):
-        broker.sessions.return_value = [{"name": "cao-worker-w1"}]
+        broker.sessions.return_value = [{"name": "museloop-worker-w1"}]
         broker.terminals.return_value = [{"id": "t1"}]
         broker.terminal.return_value = _terminal("t1")
 
@@ -382,7 +382,7 @@ class TestSessions:
 
         assert payload == [
             {
-                "session": "cao-worker-w1",
+                "session": "museloop-worker-w1",
                 "terminals": [_terminal("t1")],
             }
         ]

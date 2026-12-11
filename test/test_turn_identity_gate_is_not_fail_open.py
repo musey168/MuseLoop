@@ -6,7 +6,7 @@
 
 1. A dispatch-then-wait site that never asks for the boundary gets the pre-#566
    contract and is called done by the previous turn's latched COMPLETED. That was
-   #735 on ``cao session send``, and before it #407. The call-site half is owned
+   #735 on ``museloop session send``, and before it #407. The call-site half is owned
    by rule 3 of ``test/test_callsite_lint_rules.py`` (the staleness gate, #1011):
    every ``poll_until_done`` call passes ``min_generation=`` or carries a
    ``# staleness-ok: <reason>`` marker at the site. PR #999 briefly carried a
@@ -19,7 +19,7 @@
    inline ``for _ in range(30)`` loop and is bounded (not fixed) by the
    ``output_before`` watermark above it.
 2. The gate degrades deliberately to the old frame-based wait when the reading
-   carries no generation (older cao-server, event-inbox backends). So if any link
+   carries no generation (older museloop-server, event-inbox backends). So if any link
    in ``get_terminal`` -> ``Terminal`` -> ``GET /terminals/{id}`` ->
    ``poll_until_done`` stops carrying the field, the gate silently switches off
    and every per-side test keeps passing: each asserts its own literal key name.
@@ -36,7 +36,7 @@ from unittest.mock import MagicMock, patch
 import click
 import pytest
 
-from cli_agent_orchestrator.models.terminal import Terminal, TerminalStatus
+from museloop.models.terminal import Terminal, TerminalStatus
 
 
 @pytest.fixture
@@ -65,8 +65,8 @@ def test_the_status_a_client_reads_still_carries_which_turn_earned_it(_finished_
     the gate degrade to the pre-#735 wait and fails here, where the per-side tests
     (each asserting its own literal key) all still pass.
     """
-    from cli_agent_orchestrator.services import terminal_service
-    from cli_agent_orchestrator.utils.terminal import poll_until_done
+    from museloop.services import terminal_service
+    from museloop.utils.terminal import poll_until_done
 
     with (
         patch.object(terminal_service, "status_monitor", _finished_turn),
@@ -109,7 +109,7 @@ def test_the_status_a_client_reads_still_carries_which_turn_earned_it(_finished_
     # the body above, must refuse it for the whole (short) timeout instead: that
     # raise IS the assertion, so it is spelled out rather than left to
     # ``pytest.raises`` with a read count beside it (review P3-1).
-    with patch("cli_agent_orchestrator.utils.terminal.api_http.get", side_effect=get):
+    with patch("museloop.utils.terminal.api_http.get", side_effect=get):
         try:
             poll_until_done("term735", timeout=0.05, polling_interval=0.01, min_generation=8)
         except click.ClickException as exc:

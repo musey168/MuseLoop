@@ -33,25 +33,25 @@ from unittest.mock import AsyncMock, Mock
 import psutil
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.providers import kiro_launch_home
-from cli_agent_orchestrator.providers.kiro_capabilities import (
+from museloop.clients import database
+from museloop.models.kiro_engine import KiroEngine
+from museloop.providers import kiro_launch_home
+from museloop.providers.kiro_capabilities import (
     MISSING_FLAG_REMEDY,
     KiroCapabilityError,
     KiroV3LaunchError,
     missing_flag_message,
     probe_kiro_capabilities,
 )
-from cli_agent_orchestrator.providers.kiro_launch_home import KiroLaunchRefusal
-from cli_agent_orchestrator.providers.kiro_v3_schema import (
+from museloop.providers.kiro_launch_home import KiroLaunchRefusal
+from museloop.providers.kiro_v3_schema import (
     UNSUPPORTED_VERSION_REMEDY,
     UNVERIFIED_VERSION_REMEDY,
     KiroV3UnsupportedVersionError,
     KiroV3UnverifiedVersionError,
 )
-from cli_agent_orchestrator.services import kiro_v3_launch, session_env, terminal_service
-from cli_agent_orchestrator.utils import private_home
+from museloop.services import kiro_v3_launch, session_env, terminal_service
+from museloop.utils import private_home
 
 CHILD = "eeeeeeee"
 FIXTURES = Path(__file__).parents[1] / "providers" / "fixtures"
@@ -108,13 +108,13 @@ def test_kiro_process_filter_keeps_psutil_platform_fallback_unpatched(kiro, monk
 
     monkeypatch.delattr(psutil._psplatform, "ppid_map", raising=False)
     monkeypatch.setattr(psutil, "_ppid_map", fallback_ppid_map)
-    assert private_home.pids_using_home(kiro.cao_home, lambda pid, home: False, "kiro") == set()
+    assert private_home.pids_using_home(kiro.museloop_home, lambda pid, home: False, "kiro") == set()
 
 
 @pytest.fixture
 def kiro(create_store, operator_home, tmp_path, monkeypatch):  # noqa: F811
     env = create_store
-    service, _, cao_home, _, config = env
+    service, _, museloop_home, _, config = env
     config["ephemeral"]["allowed_providers"] = ["claude_code", "kiro_cli"]
     name = create(env, {**SPEC, "provider": "kiro_cli", "tools": ["fs_read", "fs_list"]})["name"]
 
@@ -165,12 +165,12 @@ def kiro(create_store, operator_home, tmp_path, monkeypatch):  # noqa: F811
     monkeypatch.setattr(
         private_home, "psutil", SimpleNamespace(**{**vars(psutil), "pids": _own_descendant_pids})
     )
-    session_env.clear_session_env("cao-session")
+    session_env.clear_session_env("museloop-session")
     probe = Mock(wraps=probe_kiro_capabilities)
     yield SimpleEnv(
         env=env,
         service=service,
-        cao_home=cao_home,
+        museloop_home=museloop_home,
         name=name,
         repo=repo,
         fake=fake,
@@ -183,14 +183,14 @@ def kiro(create_store, operator_home, tmp_path, monkeypatch):  # noqa: F811
         operator=operator_home,
     )
     kiro_launch_home.discard_launch_home(CHILD)
-    session_env.clear_session_env("cao-fresh")
-    session_env.clear_session_env("cao-session")
-    _unseal_tree(cao_home)
+    session_env.clear_session_env("museloop-fresh")
+    session_env.clear_session_env("museloop-session")
+    _unseal_tree(museloop_home)
 
 
 async def launch(kiro, **kwargs):
     args = dict(
-        session_name="cao-session",
+        session_name="museloop-session",
         caller_id=CALLER,
         working_directory=str(kiro.repo),
         kiro_capability_probe=kiro.probe,
@@ -242,16 +242,16 @@ async def test_an_unreadable_process_elsewhere_on_the_host_does_not_keep_the_hom
 
 @pytest.fixture
 def prior_session_home():
-    session_env.set_session_env("cao-session", {"KIRO_HOME": "stale-home"})
+    session_env.set_session_env("museloop-session", {"KIRO_HOME": "stale-home"})
     yield
-    session_env.clear_session_env("cao-session")
+    session_env.clear_session_env("museloop-session")
 
 
 @pytest.mark.asyncio
 async def test_a_prior_session_home_does_not_change_helper_launch(prior_session_home, kiro):
     terminal = await launch(kiro)
     assert terminal.id == CHILD
-    assert "KIRO_HOME" not in session_env.get_session_env("cao-session")
+    assert "KIRO_HOME" not in session_env.get_session_env("museloop-session")
 
 
 def assert_refused_before_bind(kiro):
@@ -298,14 +298,14 @@ async def test_a_helper_launches_on_v3_from_its_sealed_home_before_the_window(ki
     assert terminal.id == CHILD and terminal.ephemeral is True
     assert kiro.seen["home_existed"] is True
     assert kiro.seen["window_env"]["KIRO_HOME"] == str(home())
-    assert "KIRO_HOME" not in session_env.get_session_env("cao-session")
+    assert "KIRO_HOME" not in session_env.get_session_env("museloop-session")
     assert stat.S_IMODE(os.lstat(home() / "agents").st_mode) == 0o500
     assert stat.S_IMODE(os.lstat(home() / "powers").st_mode) == 0
     agent = json.loads((home() / "agents" / f"{kiro.name}.json").read_text())
-    assert agent["allowedTools"] == ["@cao-mcp-server", "fs_list", "fs_read"]
+    assert agent["allowedTools"] == ["@museloop-mcp-server", "fs_list", "fs_read"]
     assert "permissions" in agent and "excludedTools" in agent
-    assert set(agent["mcpServers"]) == {"cao-mcp-server"}
-    assert agent["mcpServers"]["cao-mcp-server"]["env"]["CAO_TERMINAL_ID"] == CHILD
+    assert set(agent["mcpServers"]) == {"museloop-mcp-server"}
+    assert agent["mcpServers"]["museloop-mcp-server"]["env"]["MUSELOOP_TERMINAL_ID"] == CHILD
 
     kwargs = kiro.factory.call_args.kwargs
     assert kwargs["engine"] == KiroEngine.V3
@@ -316,7 +316,7 @@ async def test_a_helper_launches_on_v3_from_its_sealed_home_before_the_window(ki
     assert "disallowed_tools" not in bound
     launch_object = kwargs["kiro_launch"]
     assert launch_object.home.home == home()
-    assert launch_object.grant == ("@cao-mcp-server", "fs_list", "fs_read")
+    assert launch_object.grant == ("@museloop-mcp-server", "fs_list", "fs_read")
     assert launch_object.version == "2.35.1" and launch_object.schema
     assert database.get_terminal_metadata(CHILD)["engine"] == "v3"
 
@@ -336,7 +336,7 @@ async def test_a_helper_launches_on_v3_from_its_sealed_home_before_the_window(ki
     assert prepared["home"] == str(home()) and prepared["kiro_cli"] == str(kiro.script)
     assert set(prepared["hashes"]) == {
         "settings/cli.json",
-        "agents/cao-null.json",
+        "agents/museloop-null.json",
         f"agents/{kiro.name}.json",
         "secrets.json",
     }
@@ -425,7 +425,7 @@ async def test_a_server_without_a_home_refuses_before_the_probe(kiro, monkeypatc
 
 
 @pytest.mark.asyncio
-async def test_a_cao_home_kiro_would_ignore_refuses_before_the_probe(kiro, monkeypatch):
+async def test_a_museloop_home_kiro_would_ignore_refuses_before_the_probe(kiro, monkeypatch):
     user_home = str(kiro_launch_home.kiro_probe_home() / "operator")
     monkeypatch.setenv("HOME", user_home)
     with pytest.raises(kiro.service.EphemeralPolicyError) as err:
@@ -433,8 +433,8 @@ async def test_a_cao_home_kiro_would_ignore_refuses_before_the_probe(kiro, monke
     assert err.value.rule == "kiro_home_invalid:ignored"
     # The cause and the fix, and no server path: this is the 400 body.
     detail = err.value.detail
-    assert detail.endswith("so that HOME is not under $CAO_HOME_DIR/ephemeral/")
-    for path in {str(kiro.cao_home), os.path.realpath(kiro.cao_home), user_home}:
+    assert detail.endswith("so that HOME is not under $MUSELOOP_HOME_DIR/ephemeral/")
+    for path in {str(kiro.museloop_home), os.path.realpath(kiro.museloop_home), user_home}:
         assert path not in detail
     assert_refused_before_the_probe(kiro)
 
@@ -460,9 +460,9 @@ async def test_a_forwarded_kiro_home_refuses_before_bind(kiro, tmp_path):
 
 @pytest.mark.asyncio
 async def test_on_herdr_a_home_path_it_cannot_pass_refuses_before_bind(kiro, tmp_path, monkeypatch):
-    from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
+    from museloop.backends.herdr_backend import HerdrBackend
 
-    unsafe = tmp_path / "cao$home" / "ephemeral" / "kiro"
+    unsafe = tmp_path / "museloop$home" / "ephemeral" / "kiro"
     unsafe.parent.parent.mkdir()
     monkeypatch.setattr(kiro_launch_home, "kiro_homes_root", lambda: unsafe)
     herdr = Mock(spec=HerdrBackend)
@@ -632,11 +632,11 @@ async def test_a_restricted_creator_never_reads_the_installed_store(kiro, monkey
     monkeypatch.setattr(terminal_service, "require_kiro_v3_launchable", launchable)
     resolves = Mock()
     monkeypatch.setattr(terminal_service, "require_kiro_agent_resolves", resolves)
-    await launch(kiro, allowed_tools=["fs_read", "@cao-mcp-server"])
+    await launch(kiro, allowed_tools=["fs_read", "@museloop-mcp-server"])
     for check in (installed, predates, launchable, resolves):
         check.assert_not_called()
     agent = json.loads((home() / "agents" / f"{kiro.name}.json").read_text())
-    assert agent["allowedTools"] == ["@cao-mcp-server", "fs_read"]
+    assert agent["allowedTools"] == ["@museloop-mcp-server", "fs_read"]
 
 
 @pytest.mark.asyncio
@@ -677,7 +677,7 @@ async def test_a_deferred_kiro_refusal_keeps_its_rule(kiro, monkeypatch):
 
 
 def test_the_persisted_failure_carries_the_rule(kiro):
-    database.create_terminal(CHILD, "cao-session", "child", "kiro_cli")
+    database.create_terminal(CHILD, "museloop-session", "child", "kiro_cli")
     failure = terminal_service._persist_deferred_init_failure(
         CHILD,
         kind="provider_init_error",
@@ -715,7 +715,7 @@ async def test_a_tier_and_an_effort_are_probed_and_reach_the_launch(kiro):
 async def test_a_planned_effort_reaches_the_launch_before_kiro_config(kiro):
     """A launch plan's effort wins over the live profile's kiroConfig.effort, as for every
     provider, so nothing between the plan and --effort can drop it."""
-    from cli_agent_orchestrator.decisions.types import LaunchPlan
+    from museloop.decisions.types import LaunchPlan
 
     spec = {**SPEC, "purpose": "planned_triage", "provider": "kiro_cli", "effort": "medium"}
     kiro.name = create(kiro.env, spec)["name"]
@@ -729,7 +729,7 @@ async def test_a_planned_effort_reaches_the_launch_before_kiro_config(kiro):
 async def test_a_planned_effort_alone_is_probed_and_reaches_the_launch(kiro):
     """With no stored effort, only the plan carries one: the probe must still ask for
     --effort, so the wrapper is never launched with a flag it was not probed for."""
-    from cli_agent_orchestrator.decisions.types import LaunchPlan
+    from museloop.decisions.types import LaunchPlan
 
     spec = {**SPEC, "purpose": "plan_only_triage", "provider": "kiro_cli"}
     created = create(kiro.env, spec)
@@ -756,7 +756,7 @@ class EffortDecider:
         self.requests: list = []
 
     async def decide(self, request, config):
-        from cli_agent_orchestrator.decisions.types import DecisionAnswer
+        from museloop.decisions.types import DecisionAnswer
 
         self.requests.append(request)
         if self.failure == "error":
@@ -777,13 +777,13 @@ def decided(kiro, tmp_path, monkeypatch):
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
-    from cli_agent_orchestrator.api import main
-    from cli_agent_orchestrator.decisions.engine import DecisionEngine, DelegationRequest
-    from cli_agent_orchestrator.decisions.registry import DeciderRegistry
-    from cli_agent_orchestrator.decisions.settings import DecisionSettings, PointSettings
-    from cli_agent_orchestrator.decisions.shadow import ShadowRunner
-    from cli_agent_orchestrator.decisions.store import DecisionStore
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.api import main
+    from museloop.decisions.engine import DecisionEngine, DelegationRequest
+    from museloop.decisions.registry import DeciderRegistry
+    from museloop.decisions.settings import DecisionSettings, PointSettings
+    from museloop.decisions.shadow import ShadowRunner
+    from museloop.decisions.store import DecisionStore
+    from museloop.decisions.types import PointState
 
     kiro.env[4]["ephemeral"].update(min_effort="low", default_effort="medium", max_effort="high")
     spec = {**SPEC, "purpose": "auto_effort_triage", "provider": "kiro_cli", "effort": "auto"}
@@ -830,12 +830,12 @@ def effort_record(decided):
 
 def launched_argv(kiro):
     """The helper's v3 command, built by its provider from the launch object it got."""
-    from cli_agent_orchestrator.providers.kiro_capabilities import build_kiro_command
-    from cli_agent_orchestrator.providers.kiro_cli import KiroCliProvider
+    from museloop.providers.kiro_capabilities import build_kiro_command
+    from museloop.providers.kiro_cli import KiroCliProvider
 
     launch_object = kiro.factory.call_args.kwargs["kiro_launch"]
     provider = KiroCliProvider(
-        CHILD, "cao-session", "child", kiro.name, engine=KiroEngine.V3, launch=launch_object
+        CHILD, "museloop-session", "child", kiro.name, engine=KiroEngine.V3, launch=launch_object
     )
     return build_kiro_command(
         KiroEngine.V3,
@@ -1013,21 +1013,21 @@ async def test_a_window_in_an_existing_session_never_touches_its_environment(kir
 @pytest.mark.asyncio
 async def test_a_new_session_never_persists_the_home(kiro):
     kiro.backend.session_exists.return_value = False
-    await launch(kiro, session_name="cao-fresh", new_session=True, env_vars={"MARK": "1"})
+    await launch(kiro, session_name="museloop-fresh", new_session=True, env_vars={"MARK": "1"})
     assert kiro.seen["window_env"]["KIRO_HOME"] == str(home())
-    assert session_env.get_session_env("cao-fresh") == {"MARK": "1"}
-    kiro.backend.restore_session_env.assert_called_once_with("cao-fresh", "KIRO_HOME", str(home()))
+    assert session_env.get_session_env("museloop-fresh") == {"MARK": "1"}
+    kiro.backend.restore_session_env.assert_called_once_with("museloop-fresh", "KIRO_HOME", str(home()))
 
 
 @pytest.mark.asyncio
 async def test_a_new_session_that_keeps_the_home_is_torn_down_and_the_launch_fails(kiro):
-    from cli_agent_orchestrator.backends.base import TerminalBackendError
+    from museloop.backends.base import TerminalBackendError
 
     kiro.backend.session_exists.return_value = False
     kiro.backend.restore_session_env.side_effect = TerminalBackendError("still there")
     with pytest.raises(TerminalBackendError):
-        await launch(kiro, session_name="cao-fresh", new_session=True)
-    kiro.backend.kill_session.assert_called_once_with("cao-fresh")
+        await launch(kiro, session_name="museloop-fresh", new_session=True)
+    kiro.backend.kill_session.assert_called_once_with("museloop-fresh")
     row = database.get_ephemeral_agent(kiro.name)
     assert row["state"] == "gc" and row["gc_reason"] == "launch_failed"
     assert database.get_terminal_metadata(CHILD) is None
@@ -1036,7 +1036,7 @@ async def test_a_new_session_that_keeps_the_home_is_torn_down_and_the_launch_fai
 
 
 _PANE_ENV_PROBE = """import json, os, sys
-keys = ("KIRO_HOME", "CAO_TERMINAL_ID")
+keys = ("KIRO_HOME", "MUSELOOP_TERMINAL_ID")
 with open(sys.argv[1] + ".tmp", "w") as out:
     json.dump({key: os.environ.get(key) for key in keys}, out)
 os.replace(sys.argv[1] + ".tmp", sys.argv[1])
@@ -1047,7 +1047,7 @@ os.replace(sys.argv[1] + ".tmp", sys.argv[1])
 def private_tmux(kiro, monkeypatch):
     """A real TmuxBackend on a private tmux server, under a scratch HOME and TMUX_TMPDIR.
 
-    Its default socket, so CAO's plain ``tmux`` calls reach this server too;
+    Its default socket, so MUSELOOP's plain ``tmux`` calls reach this server too;
     /bin/sh panes, so no rc file of the user's runs. The server is killed by
     its own socket, and the scratch directory removed by its exact path.
     """
@@ -1055,11 +1055,11 @@ def private_tmux(kiro, monkeypatch):
         pytest.skip("tmux is not installed")
     import libtmux
 
-    from cli_agent_orchestrator.backends.tmux_backend import TmuxBackend
-    from cli_agent_orchestrator.clients.tmux import TmuxClient
+    from museloop.backends.tmux_backend import TmuxBackend
+    from museloop.clients.tmux import TmuxClient
 
     # Short: pytest's tmp_path can exceed the AF_UNIX socket path limit on macOS.
-    scratch = Path(tempfile.mkdtemp(prefix="cao-p2-", dir="/tmp"))
+    scratch = Path(tempfile.mkdtemp(prefix="museloop-p2-", dir="/tmp"))
     (scratch / "tmux").mkdir(mode=0o700)
     (scratch / "home").mkdir()
     config = scratch / "tmux.conf"
@@ -1104,28 +1104,28 @@ def private_tmux(kiro, monkeypatch):
 async def test_a_new_tmux_session_keeps_the_home_out_of_its_environment(kiro, private_tmux):
     """Real tmux: only the first window has the helper's KIRO_HOME (#1167 Phase 2)."""
     terminal = await launch(
-        kiro, session_name="cao-fresh", new_session=True, env_vars={"MARK": "1"}
+        kiro, session_name="museloop-fresh", new_session=True, env_vars={"MARK": "1"}
     )
     assert terminal.id == CHILD
 
-    session_env_lines = private_tmux.tmux("show-environment", "-t", "cao-fresh").splitlines()
+    session_env_lines = private_tmux.tmux("show-environment", "-t", "museloop-fresh").splitlines()
     # The read is real: the forwarded env and the terminal id are session state.
-    assert "MARK=1" in session_env_lines and f"CAO_TERMINAL_ID={CHILD}" in session_env_lines
+    assert "MARK=1" in session_env_lines and f"MUSELOOP_TERMINAL_ID={CHILD}" in session_env_lines
     assert not [line for line in session_env_lines if line.lstrip("-").startswith("KIRO_HOME")]
 
-    first = private_tmux.pane_env(f"cao-fresh:{terminal.name}", "first")
-    assert first == {"KIRO_HOME": str(home()), "CAO_TERMINAL_ID": CHILD}
+    first = private_tmux.pane_env(f"museloop-fresh:{terminal.name}", "first")
+    assert first == {"KIRO_HOME": str(home()), "MUSELOOP_TERMINAL_ID": CHILD}
 
     # A later window, created the way create_terminal adds one to the session.
     window = private_tmux.backend.create_window(
-        "cao-fresh",
+        "museloop-fresh",
         "sibling",
         "bbbbbbbb",
         str(kiro.repo),
-        extra_env=session_env.get_session_env("cao-fresh"),
+        extra_env=session_env.get_session_env("museloop-fresh"),
     )
-    later = private_tmux.pane_env(f"cao-fresh:{window}", "later")
-    assert later == {"KIRO_HOME": None, "CAO_TERMINAL_ID": "bbbbbbbb"}
+    later = private_tmux.pane_env(f"museloop-fresh:{window}", "later")
+    assert later == {"KIRO_HOME": None, "MUSELOOP_TERMINAL_ID": "bbbbbbbb"}
 
 
 @pytest.mark.integration
@@ -1135,7 +1135,7 @@ async def test_a_new_tmux_session_gives_later_windows_the_servers_own_home(
 ):
     """Real tmux: later windows keep the server's KIRO_HOME, never the helper's (#1167)."""
     # The tmux server starts without KIRO_HOME, as an operator's server started
-    # apart from CAO would; then the CAO process gets its own.
+    # apart from MUSELOOP would; then the MUSELOOP process gets its own.
     private_tmux.backend.create_session("keep", "w", "cccccccc", str(kiro.repo))
     global_env = private_tmux.tmux("show-environment", "-g").splitlines()
     assert not [line for line in global_env if line.lstrip("-").startswith("KIRO_HOME")]
@@ -1148,22 +1148,22 @@ async def test_a_new_tmux_session_gives_later_windows_the_servers_own_home(
     window = private_tmux.backend.create_window("ctl", "sib", "dddddd01", str(kiro.repo))
     assert private_tmux.pane_env(f"ctl:{window}", "control")["KIRO_HOME"] == str(server_home)
 
-    terminal = await launch(kiro, session_name="cao-fresh", new_session=True)
-    session_env_lines = private_tmux.tmux("show-environment", "-t", "cao-fresh").splitlines()
+    terminal = await launch(kiro, session_name="museloop-fresh", new_session=True)
+    session_env_lines = private_tmux.tmux("show-environment", "-t", "museloop-fresh").splitlines()
     assert f"KIRO_HOME={server_home}" in session_env_lines
     assert not [line for line in session_env_lines if str(home()) in line]
-    first = private_tmux.pane_env(f"cao-fresh:{terminal.name}", "first")
+    first = private_tmux.pane_env(f"museloop-fresh:{terminal.name}", "first")
     assert first["KIRO_HOME"] == str(home())
 
     window = private_tmux.backend.create_window(
-        "cao-fresh",
+        "museloop-fresh",
         "sibling",
         "bbbbbbbb",
         str(kiro.repo),
-        extra_env=session_env.get_session_env("cao-fresh"),
+        extra_env=session_env.get_session_env("museloop-fresh"),
     )
-    later = private_tmux.pane_env(f"cao-fresh:{window}", "later")
-    assert later == {"KIRO_HOME": str(server_home), "CAO_TERMINAL_ID": "bbbbbbbb"}
+    later = private_tmux.pane_env(f"museloop-fresh:{window}", "later")
+    assert later == {"KIRO_HOME": str(server_home), "MUSELOOP_TERMINAL_ID": "bbbbbbbb"}
 
 
 @pytest.fixture
@@ -1177,9 +1177,9 @@ def private_herdr(kiro, monkeypatch):
     """
     if shutil.which("herdr") is None:
         pytest.skip("herdr is not installed")
-    from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
+    from museloop.backends.herdr_backend import HerdrBackend
 
-    scratch = Path(tempfile.mkdtemp(prefix="cao-p2h-", dir="/tmp"))
+    scratch = Path(tempfile.mkdtemp(prefix="museloop-p2h-", dir="/tmp"))
     config = scratch / "home" / ".config" / "herdr"
     config.mkdir(parents=True)
     (config / "config.toml").write_text(
@@ -1246,21 +1246,21 @@ async def test_on_herdr_only_the_launched_pane_has_the_home(kiro, private_herdr)
     fails.
     """
     terminal = await launch(
-        kiro, session_name="cao-fresh", new_session=True, env_vars={"MARK": "1"}
+        kiro, session_name="museloop-fresh", new_session=True, env_vars={"MARK": "1"}
     )
     assert terminal.id == CHILD
     first = private_herdr.pane_env(CHILD, "first")
-    assert first == {"KIRO_HOME": str(home()), "CAO_TERMINAL_ID": CHILD}
+    assert first == {"KIRO_HOME": str(home()), "MUSELOOP_TERMINAL_ID": CHILD}
 
     private_herdr.backend.create_window(
-        "cao-fresh",
+        "museloop-fresh",
         "sibling",
         "bbbbbbbb",
         str(kiro.repo),
-        extra_env=session_env.get_session_env("cao-fresh"),
+        extra_env=session_env.get_session_env("museloop-fresh"),
     )
     later = private_herdr.pane_env("bbbbbbbb", "later")
-    assert later == {"KIRO_HOME": None, "CAO_TERMINAL_ID": "bbbbbbbb"}
+    assert later == {"KIRO_HOME": None, "MUSELOOP_TERMINAL_ID": "bbbbbbbb"}
 
 
 # --- release ----------------------------------------------------------------------
@@ -1269,15 +1269,15 @@ async def test_on_herdr_only_the_launched_pane_has_the_home(kiro, private_herdr)
 @pytest.fixture
 def real_provider(kiro, monkeypatch):
     """The real KiroCliProvider in the real manager map; its initialize is a stand-in."""
-    from cli_agent_orchestrator.providers.kiro_cli import KiroAttestation, KiroCliProvider
-    from cli_agent_orchestrator.providers.manager import ProviderManager
+    from museloop.providers.kiro_cli import KiroAttestation, KiroCliProvider
+    from museloop.providers.manager import ProviderManager
 
     manager = terminal_service.provider_manager
     kiro.factory.side_effect = lambda *a, **kw: ProviderManager.create_provider(manager, *a, **kw)
 
     async def initialize(self):
         self.identity_verified = True
-        self.attestation = KiroAttestation(("read",), (("cao-mcp-server", 34),), "auto")
+        self.attestation = KiroAttestation(("read",), (("museloop-mcp-server", 34),), "auto")
         return True
 
     monkeypatch.setattr(KiroCliProvider, "initialize", initialize)
@@ -1298,7 +1298,7 @@ async def test_the_launch_is_audited_and_delete_removes_the_home_after_its_owner
     kiro = real_provider
     await launch(kiro)
     attested = kiro_events(kiro)["kiro_attested"]
-    assert attested["tags"] == ["read"] and attested["mcp_tools"] == {"cao-mcp-server": 34}
+    assert attested["tags"] == ["read"] and attested["mcp_tools"] == {"museloop-mcp-server": 34}
     assert attested["kiro_version"] == "2.35.1" and attested["schema"]
     assert terminal_service.delete_terminal(CHILD, end_reason="deleted") is True
     assert kiro.owners.calls == [home()]
@@ -1307,7 +1307,7 @@ async def test_the_launch_is_audited_and_delete_removes_the_home_after_its_owner
     assert removed["agent_modified"] is False and removed["settings_modified"] is False
     assert removed["secrets_store_changed"] is False and removed["global_home_changed"] is False
     assert database.get_ephemeral_agent(kiro.name)["gc_reason"] == "terminal_deleted"
-    # The launch cwd is untouched: the home lives under the CAO home only.
+    # The launch cwd is untouched: the home lives under the MUSELOOP home only.
     assert list(kiro.repo.iterdir()) == []
 
 
@@ -1359,10 +1359,10 @@ def test_every_helper_refusal_code_is_in_the_kiro_docs():
 
     root = Path(__file__).parents[2]
     sources = [
-        root / "src/cli_agent_orchestrator/providers/kiro_capabilities.py",
-        root / "src/cli_agent_orchestrator/providers/kiro_launch_home.py",
-        root / "src/cli_agent_orchestrator/providers/kiro_workspace.py",
-        root / "src/cli_agent_orchestrator/services/terminal_service.py",
+        root / "src/museloop/providers/kiro_capabilities.py",
+        root / "src/museloop/providers/kiro_launch_home.py",
+        root / "src/museloop/providers/kiro_workspace.py",
+        root / "src/museloop/services/terminal_service.py",
     ]
     codes = set()
     for source in sources:
@@ -1392,8 +1392,8 @@ def test_every_helper_refusal_code_is_in_the_kiro_docs():
 async def test_helper_decided_model_probe_falls_back_before_reporting(
     kiro, monkeypatch, final_failure
 ):
-    from cli_agent_orchestrator.decisions import engine
-    from cli_agent_orchestrator.decisions.types import LaunchPlan
+    from museloop.decisions import engine
+    from museloop.decisions.types import LaunchPlan
 
     bound = {}
     monkeypatch.setattr(engine, "bind_launch", lambda plan, **values: bound.update(values))

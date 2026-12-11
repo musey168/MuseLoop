@@ -3,7 +3,7 @@
 Coverage:
   * the static bundle exists and references the JS/CSS sidecars
   * mount_widget_static serves /widgets/topology/ when enabled, is idempotent,
-    and is a no-op by default (CAO_MCP_APPS_ENABLED unset)
+    and is a no-op by default (MUSELOOP_MCP_APPS_ENABLED unset)
   * register_widget(mcp) is best-effort + default-off: returns False when
     disabled, when fastmcp lacks @mcp.resource, or when the decorator raises;
     returns True with a stubbed decorator — and never raises.
@@ -15,24 +15,24 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.ext_apps import (
+from museloop.ext_apps import (
     WIDGET_HTML_PATH,
     mount_widget_static,
     register_widget,
 )
-from cli_agent_orchestrator.ext_apps.widget import WIDGET_MOUNT_PATH, WIDGET_RESOURCE_URI
+from museloop.ext_apps.widget import WIDGET_MOUNT_PATH, WIDGET_RESOURCE_URI
 
 _STATIC_DIR = WIDGET_HTML_PATH.parent
 
 
 @pytest.fixture
 def enabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("CAO_MCP_APPS_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_MCP_APPS_ENABLED", "true")
 
 
 @pytest.fixture
 def disabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("CAO_MCP_APPS_ENABLED", raising=False)
+    monkeypatch.delenv("MUSELOOP_MCP_APPS_ENABLED", raising=False)
 
 
 class TestStaticBundle:
@@ -73,7 +73,7 @@ class TestMountWidgetStatic:
         client = TestClient(app)
         resp = client.get("/widgets/topology/topology.html")
         assert resp.status_code == 200
-        assert "<title>CAO Topology</title>" in resp.text
+        assert "<title>MUSELOOP Topology</title>" in resp.text
 
     def test_mount_is_idempotent(self, enabled: None) -> None:
         app = FastAPI()
@@ -121,7 +121,7 @@ class TestRegisterWidget:
         assert len(registered) == 1
         uri, fn = registered[0]
         assert uri == WIDGET_RESOURCE_URI
-        assert "<title>CAO Topology</title>" in fn()  # type: ignore[operator]
+        assert "<title>MUSELOOP Topology</title>" in fn()  # type: ignore[operator]
 
     def test_does_not_raise_when_decorator_fails(self, enabled: None) -> None:
         class BrokenMCP:

@@ -16,8 +16,8 @@ import subprocess
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.mock_cli import MockCliProvider
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.mock_cli import MockCliProvider
 
 _PROMPT = "❯ "
 

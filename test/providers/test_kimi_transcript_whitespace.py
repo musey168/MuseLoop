@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from cli_agent_orchestrator.providers import kimi_transcript as kt
+from museloop.providers import kimi_transcript as kt
 
 
 @pytest.mark.parametrize(
@@ -100,7 +100,7 @@ def test_long_footer_color_segments_remain_bounded():
             sys.executable,
             "-c",
             r"""
-from cli_agent_orchestrator.providers import kimi_transcript as kt
+from museloop.providers import kimi_transcript as kt
 
 tip = "ctrl-o to hide or reveal tool output"
 color = "\x1b[38;5;242m"
@@ -131,7 +131,7 @@ def test_long_swarm_progress_details_remain_bounded(state, repeated):
             "-c",
             r"""
 import sys
-from cli_agent_orchestrator.providers import kimi_transcript as kt
+from museloop.providers import kimi_transcript as kt
 
 header = "\x1b[38;5;111m\u2500 Agent Swarm \u2500\x1b[39m"
 for length in (32768, 131072):
@@ -187,7 +187,7 @@ def test_long_matching_and_nonmatching_whitespace_remains_bounded(
             "-c",
             """
 import sys
-from cli_agent_orchestrator.providers import kimi_transcript as kt
+from museloop.providers import kimi_transcript as kt
 
 pattern = getattr(kt, sys.argv[1])
 for length in (32768, 131072):

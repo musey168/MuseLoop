@@ -1,7 +1,7 @@
-"""The delegation service keeps ``cao.waiting`` current (design D38).
+"""The delegation service keeps ``museloop.waiting`` current (design D38).
 
 Spec ``herdr-app-role-labels``, "A terminal that waits on workers carries
-``cao.waiting``": every edge that opens or closes refreshes its caller's label
+``museloop.waiting``": every edge that opens or closes refreshes its caller's label
 through the backend, the sweep repairs every managed terminal, and a failed or
 absent backend never changes what the edge change does.
 """
@@ -18,9 +18,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from cli_agent_orchestrator.backends import registry
-from cli_agent_orchestrator.backends.tmux_backend import TmuxBackend
-from cli_agent_orchestrator.clients.database import (
+from museloop.backends import registry
+from museloop.backends.tmux_backend import TmuxBackend
+from museloop.clients.database import (
     Base,
     close_delegation_edge,
     count_open_edges_by_caller,
@@ -30,14 +30,14 @@ from cli_agent_orchestrator.clients.database import (
     mark_assign_edges_delivered,
     mark_reply_in_flight,
 )
-from cli_agent_orchestrator.models.delegation import EdgeSource, EdgeState
-from cli_agent_orchestrator.models.inbox import MessageStatus
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.services import delegation_callback_service as svc
-from cli_agent_orchestrator.services import terminal_service
-from cli_agent_orchestrator.services.inbox_service import InboxService
+from museloop.models.delegation import EdgeSource, EdgeState
+from museloop.models.inbox import MessageStatus
+from museloop.models.terminal import TerminalStatus
+from museloop.services import delegation_callback_service as svc
+from museloop.services import terminal_service
+from museloop.services.inbox_service import InboxService
 
-MOD = "cli_agent_orchestrator.services.delegation_callback_service"
+MOD = "museloop.services.delegation_callback_service"
 
 
 class RecordingBackend:
@@ -79,7 +79,7 @@ def db():
     )
     Base.metadata.create_all(bind=engine)
     session = sessionmaker(bind=engine)
-    with patch("cli_agent_orchestrator.clients.database.SessionLocal", session):
+    with patch("museloop.clients.database.SessionLocal", session):
         yield
 
 
@@ -374,7 +374,7 @@ class TestTerminalServiceEdgeCloses:
             patch.object(
                 terminal_service,
                 "get_terminal_metadata",
-                return_value={"caller_id": "sup", "tmux_session": "cao-s"},
+                return_value={"caller_id": "sup", "tmux_session": "museloop-s"},
             ),
             patch.object(terminal_service, "create_inbox_message"),
             patch.object(terminal_service, "ephemeral_service"),

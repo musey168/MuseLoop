@@ -16,10 +16,10 @@ from typing import Any, Dict, Iterable, List, Optional
 
 import pytest
 
-from cli_agent_orchestrator.models.inbox import OrchestrationType
-from cli_agent_orchestrator.services.agui import ambient_run
-from cli_agent_orchestrator.services.agui.base import BoundedSeen
-from cli_agent_orchestrator.services.agui_stream import to_agui_event
+from museloop.models.inbox import OrchestrationType
+from museloop.services.agui import ambient_run
+from museloop.services.agui.base import BoundedSeen
+from museloop.services.agui_stream import to_agui_event
 
 A, B, C = "aaaa1111", "bbbb2222", "cccc3333"
 
@@ -68,7 +68,7 @@ def _calls(events: List[Dict[str, Any]]) -> List[tuple]:
         if e["type"] == "TOOL_CALL_START":
             out.append(("START", e["toolCallId"]))
         elif e["type"] == "TOOL_CALL_END":
-            out.append(("END", e["toolCallId"], e["metadata"]["cao"]["closedBy"]))
+            out.append(("END", e["toolCallId"], e["metadata"]["museloop"]["closedBy"]))
     return out
 
 
@@ -366,7 +366,7 @@ def test_the_wire_name_of_an_enum_member_is_its_value(member: OrchestrationType)
     run = _run(None)
     (start,) = [e for e in _events(run, record) if e["type"] == "TOOL_CALL_START"]
     assert start["toolCallName"] == member.value
-    assert start["metadata"]["cao"]["orchestrationType"] == member.value
+    assert start["metadata"]["museloop"]["orchestrationType"] == member.value
     assert type(start["toolCallName"]) is str
 
 
@@ -378,5 +378,5 @@ def test_the_mapper_hands_on_the_plain_value_not_the_member(member: Orchestratio
     assert data["tool_call_name"] == member.value
     assert type(data["tool_call_name"]) is str
     assert str(data["tool_call_name"]) == member.value
-    # What the cao-legacy framing serializes is byte-for-byte what a plain string gives.
+    # What the museloop-legacy framing serializes is byte-for-byte what a plain string gives.
     assert json.dumps(data, sort_keys=True) == json.dumps(to_agui_event(plain)[1], sort_keys=True)

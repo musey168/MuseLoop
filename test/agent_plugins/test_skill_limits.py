@@ -1,7 +1,7 @@
-"""``validate_plugin`` reports the Agent Skills limits CAO's loader does not enforce (#1154).
+"""``validate_plugin`` reports the Agent Skills limits MUSELOOP's loader does not enforce (#1154).
 
 A skill that breaks the name pattern, the 64-character name bound, the
-1024-character description bound or the 500-line body bound still loads in CAO,
+1024-character description bound or the 500-line body bound still loads in MUSELOOP,
 and may be rejected by another client. Each limit is reported as a WARNING with
 the same code the audit skill's validator uses, and the skill is still
 discovered. The boundary values are tested on both sides.
@@ -15,11 +15,11 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.agent_plugins.installer import install
-from cli_agent_orchestrator.agent_plugins.models import PluginSource, Severity
-from cli_agent_orchestrator.agent_plugins.validation import validate_plugin
-from cli_agent_orchestrator.cli.commands.agent_plugin import agent_plugin
-from cli_agent_orchestrator.utils.skills import (
+from museloop.agent_plugins.installer import install
+from museloop.agent_plugins.models import PluginSource, Severity
+from museloop.agent_plugins.validation import validate_plugin
+from museloop.cli.commands.agent_plugin import agent_plugin
+from museloop.utils.skills import (
     AGENT_SKILLS_BODY_MAX_LINES,
     AGENT_SKILLS_DESCRIPTION_MAX,
     AGENT_SKILLS_LIMIT_CODES,
@@ -31,7 +31,7 @@ from .conftest import build_plugin, write_skill
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 AUDIT_SCRIPT = (
-    REPO_ROOT / "skills" / "cao-agent-plugin-audit" / "scripts" / "validate_agent_plugin.py"
+    REPO_ROOT / "skills" / "museloop-agent-plugin-audit" / "scripts" / "validate_agent_plugin.py"
 )
 LIMIT_CODES = AGENT_SKILLS_LIMIT_CODES
 
@@ -110,7 +110,7 @@ class TestEachLimit:
         assert [f.code for f in found] == ["skill.name_pattern"]
 
     def test_an_invalid_skill_reports_its_own_reason_not_a_limit(self, tmp_path):
-        """A skill CAO skips is not also measured against the limits."""
+        """A skill MUSELOOP skips is not also measured against the limits."""
         root = build_plugin(tmp_path / "p", "demo")
         (root / "skills" / "Bad_Name").mkdir(parents=True)
         (root / "skills" / "Bad_Name" / "SKILL.md").write_text(
@@ -125,7 +125,7 @@ class TestEachLimit:
 
 class TestInstall:
     def test_an_over_limit_skill_is_installed_and_projected(self, tmp_path, store, skills_dir):
-        """The WARNING is not a gate: `cao plugin add` still delivers the skill."""
+        """The WARNING is not a gate: `museloop plugin add` still delivers the skill."""
         root = _plugin_with(
             tmp_path, "long-skill", body="\n".join(["x"] * (AGENT_SKILLS_BODY_MAX_LINES + 1))
         )

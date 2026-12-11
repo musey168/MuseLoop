@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.services.memory_service import MemoryService
+from museloop.services.memory_service import MemoryService
 
 
 @pytest.fixture

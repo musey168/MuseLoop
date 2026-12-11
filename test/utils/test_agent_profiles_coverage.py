@@ -15,7 +15,7 @@ class TestScanDirectory:
     """Test _scan_directory for .md files and subdirectories."""
 
     def test_scan_md_files(self, tmp_path):
-        from cli_agent_orchestrator.utils.agent_profiles import _scan_directory
+        from museloop.utils.agent_profiles import _scan_directory
 
         # Create .md file with frontmatter
         md_file = tmp_path / "my-agent.md"
@@ -29,7 +29,7 @@ class TestScanDirectory:
         assert profiles["my-agent"]["source"] == "test"
 
     def test_scan_subdirectory_with_agent_md(self, tmp_path):
-        from cli_agent_orchestrator.utils.agent_profiles import _scan_directory
+        from museloop.utils.agent_profiles import _scan_directory
 
         # Create subdirectory with agent.md
         agent_dir = tmp_path / "sub-agent"
@@ -43,7 +43,7 @@ class TestScanDirectory:
         assert profiles["sub-agent"]["description"] == "Sub agent"
 
     def test_scan_subdirectory_without_agent_md(self, tmp_path):
-        from cli_agent_orchestrator.utils.agent_profiles import _scan_directory
+        from museloop.utils.agent_profiles import _scan_directory
 
         # Create subdirectory without agent.md
         (tmp_path / "bare-agent").mkdir()
@@ -55,7 +55,7 @@ class TestScanDirectory:
         assert profiles["bare-agent"]["description"] == ""
 
     def test_scan_md_file_with_bad_frontmatter(self, tmp_path):
-        from cli_agent_orchestrator.utils.agent_profiles import _scan_directory
+        from museloop.utils.agent_profiles import _scan_directory
 
         # Create .md file with invalid frontmatter
         md_file = tmp_path / "broken.md"
@@ -69,7 +69,7 @@ class TestScanDirectory:
         assert profiles["broken"]["description"] == ""
 
     def test_scan_subdirectory_with_bad_agent_md(self, tmp_path):
-        from cli_agent_orchestrator.utils.agent_profiles import _scan_directory
+        from museloop.utils.agent_profiles import _scan_directory
 
         agent_dir = tmp_path / "bad-sub"
         agent_dir.mkdir()
@@ -83,7 +83,7 @@ class TestScanDirectory:
         assert profiles["bad-sub"]["description"] == ""
 
     def test_scan_nonexistent_directory(self, tmp_path):
-        from cli_agent_orchestrator.utils.agent_profiles import _scan_directory
+        from museloop.utils.agent_profiles import _scan_directory
 
         profiles = {}
         _scan_directory(tmp_path / "nonexistent", "test", profiles)
@@ -91,7 +91,7 @@ class TestScanDirectory:
         assert profiles == {}
 
     def test_scan_deduplicates(self, tmp_path):
-        from cli_agent_orchestrator.utils.agent_profiles import _scan_directory
+        from museloop.utils.agent_profiles import _scan_directory
 
         (tmp_path / "agent.md").write_text("---\ndescription: First\n---\n")
 
@@ -115,12 +115,12 @@ class TestLoadAgentProfileFromProviderDirs:
     @staticmethod
     def _empty_local(tmp_path, monkeypatch):
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR",
+            "museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR",
             tmp_path / "empty-local",
         )
 
     def test_load_from_provider_flat_file(self, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.utils.agent_profiles import load_agent_profile
+        from museloop.utils.agent_profiles import load_agent_profile
 
         self._empty_local(tmp_path, monkeypatch)
         provider_dir = tmp_path / "provider"
@@ -129,11 +129,11 @@ class TestLoadAgentProfileFromProviderDirs:
             "---\nname: my-agent\ndescription: Provider agent\n---\nPrompt"
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
+            "museloop.services.settings_service.get_agent_dirs",
             lambda: {"kiro_cli": str(provider_dir)},
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", lambda: []
+            "museloop.services.settings_service.get_extra_agent_dirs", lambda: []
         )
 
         result = load_agent_profile("my-agent")
@@ -142,7 +142,7 @@ class TestLoadAgentProfileFromProviderDirs:
         assert result.description == "Provider agent"
 
     def test_load_from_provider_directory_style(self, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.utils.agent_profiles import load_agent_profile
+        from museloop.utils.agent_profiles import load_agent_profile
 
         self._empty_local(tmp_path, monkeypatch)
         provider_dir = tmp_path / "provider"
@@ -151,11 +151,11 @@ class TestLoadAgentProfileFromProviderDirs:
             "---\ndescription: Dir agent\n---\nPrompt"
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
+            "museloop.services.settings_service.get_agent_dirs",
             lambda: {"kiro_cli": str(provider_dir)},
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", lambda: []
+            "museloop.services.settings_service.get_extra_agent_dirs", lambda: []
         )
 
         result = load_agent_profile("my-agent")
@@ -164,7 +164,7 @@ class TestLoadAgentProfileFromProviderDirs:
         assert result.description == "Dir agent"
 
     def test_load_from_extra_dirs_flat(self, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.utils.agent_profiles import load_agent_profile
+        from museloop.utils.agent_profiles import load_agent_profile
 
         self._empty_local(tmp_path, monkeypatch)
         extra = tmp_path / "extra"
@@ -173,10 +173,10 @@ class TestLoadAgentProfileFromProviderDirs:
             "---\nname: custom-agent\ndescription: Custom\n---\nPrompt"
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs", lambda: {}
+            "museloop.services.settings_service.get_agent_dirs", lambda: {}
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs",
+            "museloop.services.settings_service.get_extra_agent_dirs",
             lambda: [str(extra)],
         )
 
@@ -185,17 +185,17 @@ class TestLoadAgentProfileFromProviderDirs:
         assert result.name == "custom-agent"
 
     def test_load_from_extra_dirs_directory_style(self, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.utils.agent_profiles import load_agent_profile
+        from museloop.utils.agent_profiles import load_agent_profile
 
         self._empty_local(tmp_path, monkeypatch)
         extra = tmp_path / "extra"
         (extra / "dir-agent").mkdir(parents=True)
         (extra / "dir-agent" / "agent.md").write_text("---\ndescription: Dir style\n---\nPrompt")
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs", lambda: {}
+            "museloop.services.settings_service.get_agent_dirs", lambda: {}
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs",
+            "museloop.services.settings_service.get_extra_agent_dirs",
             lambda: [str(extra)],
         )
 
@@ -204,21 +204,21 @@ class TestLoadAgentProfileFromProviderDirs:
         assert result.name == "dir-agent"
 
     def test_skips_nonexistent_provider_dir(self, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.utils.agent_profiles import load_agent_profile
+        from museloop.utils.agent_profiles import load_agent_profile
 
         self._empty_local(tmp_path, monkeypatch)
         empty_builtin = tmp_path / "builtin"
         empty_builtin.mkdir()
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.resources.files",
+            "museloop.utils.agent_profiles.resources.files",
             lambda _pkg: empty_builtin,
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
+            "museloop.services.settings_service.get_agent_dirs",
             lambda: {"kiro_cli": str(tmp_path / "does-not-exist")},
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs",
+            "museloop.services.settings_service.get_extra_agent_dirs",
             lambda: [str(tmp_path / "also-missing")],
         )
 
@@ -226,21 +226,21 @@ class TestLoadAgentProfileFromProviderDirs:
             load_agent_profile("missing-agent")
 
     def test_builtin_fills_missing_name_and_description(self, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.utils.agent_profiles import load_agent_profile
+        from museloop.utils.agent_profiles import load_agent_profile
 
         self._empty_local(tmp_path, monkeypatch)
         builtin = tmp_path / "builtin"
         builtin.mkdir()
         (builtin / "bare-agent.md").write_text("---\n---\nJust a prompt")
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.resources.files",
+            "museloop.utils.agent_profiles.resources.files",
             lambda _pkg: builtin,
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs", lambda: {}
+            "museloop.services.settings_service.get_agent_dirs", lambda: {}
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", lambda: []
+            "museloop.services.settings_service.get_extra_agent_dirs", lambda: []
         )
 
         result = load_agent_profile("bare-agent")
@@ -250,14 +250,14 @@ class TestLoadAgentProfileFromProviderDirs:
 
     def test_safe_join_rejects_traversal_segment(self, tmp_path, monkeypatch):
         """_validate_agent_name rejects '..'; _safe_join is the second line of defence."""
-        from cli_agent_orchestrator.utils.agent_profiles import load_agent_profile
+        from museloop.utils.agent_profiles import load_agent_profile
 
         self._empty_local(tmp_path, monkeypatch)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs", lambda: {}
+            "museloop.services.settings_service.get_agent_dirs", lambda: {}
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", lambda: []
+            "museloop.services.settings_service.get_extra_agent_dirs", lambda: []
         )
 
         # ValueError comes from _validate_agent_name; traversal never reaches the filesystem.
@@ -268,16 +268,16 @@ class TestLoadAgentProfileFromProviderDirs:
 class TestListAgentProfilesEdgeCases:
     """Test list_agent_profiles edge cases for coverage."""
 
-    @patch("cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", return_value=[])
-    @patch("cli_agent_orchestrator.services.settings_service.get_agent_dirs", return_value={})
-    @patch("cli_agent_orchestrator.utils.agent_profiles._scan_directory")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.resources")
+    @patch("museloop.services.settings_service.get_extra_agent_dirs", return_value=[])
+    @patch("museloop.services.settings_service.get_agent_dirs", return_value={})
+    @patch("museloop.utils.agent_profiles._scan_directory")
+    @patch("museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
+    @patch("museloop.utils.agent_profiles.resources")
     def test_builtin_profile_with_parse_error_still_added(
         self, mock_resources, mock_local_dir, mock_scan, mock_get_dirs, mock_get_extra
     ):
         """Built-in profile with bad frontmatter should still be added with empty description."""
-        from cli_agent_orchestrator.utils.agent_profiles import list_agent_profiles
+        from museloop.utils.agent_profiles import list_agent_profiles
 
         mock_file = MagicMock()
         mock_file.name = "broken.md"
@@ -296,16 +296,16 @@ class TestListAgentProfilesEdgeCases:
         assert broken_profile["description"] == ""
         assert broken_profile["source"] == "built-in"
 
-    @patch("cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", return_value=[])
-    @patch("cli_agent_orchestrator.services.settings_service.get_agent_dirs", return_value={})
-    @patch("cli_agent_orchestrator.utils.agent_profiles._scan_directory")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.resources")
+    @patch("museloop.services.settings_service.get_extra_agent_dirs", return_value=[])
+    @patch("museloop.services.settings_service.get_agent_dirs", return_value={})
+    @patch("museloop.utils.agent_profiles._scan_directory")
+    @patch("museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
+    @patch("museloop.utils.agent_profiles.resources")
     def test_builtin_store_exception_handled(
         self, mock_resources, mock_local_dir, mock_scan, mock_get_dirs, mock_get_extra
     ):
         """Exception scanning built-in store should be caught, not crash."""
-        from cli_agent_orchestrator.utils.agent_profiles import list_agent_profiles
+        from museloop.utils.agent_profiles import list_agent_profiles
 
         mock_resources.files.side_effect = Exception("No built-in store")
         mock_local_dir.exists.return_value = False
@@ -314,16 +314,16 @@ class TestListAgentProfilesEdgeCases:
 
         assert result == []
 
-    @patch("cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", return_value=[])
-    @patch("cli_agent_orchestrator.services.settings_service.get_agent_dirs")
-    @patch("cli_agent_orchestrator.utils.agent_profiles._scan_directory")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.resources")
+    @patch("museloop.services.settings_service.get_extra_agent_dirs", return_value=[])
+    @patch("museloop.services.settings_service.get_agent_dirs")
+    @patch("museloop.utils.agent_profiles._scan_directory")
+    @patch("museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
+    @patch("museloop.utils.agent_profiles.resources")
     def test_skips_provider_dir_same_as_local(
         self, mock_resources, mock_local_dir, mock_scan, mock_get_dirs, mock_get_extra
     ):
         """Provider directory that matches local store should be skipped."""
-        from cli_agent_orchestrator.utils.agent_profiles import list_agent_profiles
+        from museloop.utils.agent_profiles import list_agent_profiles
 
         mock_resources.files.return_value = MagicMock(iterdir=MagicMock(return_value=[]))
 
@@ -347,16 +347,16 @@ class TestListAgentProfilesEdgeCases:
         assert "local" in scan_calls
         assert "kiro" not in scan_calls
 
-    @patch("cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs")
-    @patch("cli_agent_orchestrator.services.settings_service.get_agent_dirs", return_value={})
-    @patch("cli_agent_orchestrator.utils.agent_profiles._scan_directory")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.resources")
+    @patch("museloop.services.settings_service.get_extra_agent_dirs")
+    @patch("museloop.services.settings_service.get_agent_dirs", return_value={})
+    @patch("museloop.utils.agent_profiles._scan_directory")
+    @patch("museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
+    @patch("museloop.utils.agent_profiles.resources")
     def test_extra_dirs_scanned(
         self, mock_resources, mock_local_dir, mock_scan, mock_get_dirs, mock_get_extra
     ):
         """Extra user directories should be scanned with 'custom' label."""
-        from cli_agent_orchestrator.utils.agent_profiles import list_agent_profiles
+        from museloop.utils.agent_profiles import list_agent_profiles
 
         mock_resources.files.return_value = MagicMock(iterdir=MagicMock(return_value=[]))
         mock_local_dir.exists.return_value = False
@@ -367,16 +367,16 @@ class TestListAgentProfilesEdgeCases:
         custom_calls = [c for c in mock_scan.call_args_list if c[0][1] == "custom"]
         assert len(custom_calls) == 2
 
-    @patch("cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", return_value=[])
-    @patch("cli_agent_orchestrator.services.settings_service.get_agent_dirs", return_value={})
-    @patch("cli_agent_orchestrator.utils.agent_profiles._scan_directory")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.resources")
+    @patch("museloop.services.settings_service.get_extra_agent_dirs", return_value=[])
+    @patch("museloop.services.settings_service.get_agent_dirs", return_value={})
+    @patch("museloop.utils.agent_profiles._scan_directory")
+    @patch("museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
+    @patch("museloop.utils.agent_profiles.resources")
     def test_non_md_builtin_files_skipped(
         self, mock_resources, mock_local_dir, mock_scan, mock_get_dirs, mock_get_extra
     ):
         """Non-md files in built-in store should be ignored."""
-        from cli_agent_orchestrator.utils.agent_profiles import list_agent_profiles
+        from museloop.utils.agent_profiles import list_agent_profiles
 
         mock_py_file = MagicMock()
         mock_py_file.name = "__init__.py"

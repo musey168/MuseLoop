@@ -1,6 +1,6 @@
 """``?framing=`` on ``GET /agui/v1/stream``: the legacy opt-in and its guards.
 
-``framing=cao-legacy`` must stay as the stream was at ``8bf6e8f0`` (#1193's ``off``
+``framing=museloop-legacy`` must stay as the stream was at ``8bf6e8f0`` (#1193's ``off``
 mode): the golden was captured from that code for a fixed fake-bus input (an empty fleet,
 so it does not exercise the terminal rows, which have since gained ``runner_id`` and a live
 ``status``). The legacy framing is deprecated, so its responses carry
@@ -19,7 +19,7 @@ from test._support.agui_stream_harness import install
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api.main import app
+from museloop.api.main import app
 
 client = TestClient(app, base_url="http://localhost")
 
@@ -38,14 +38,14 @@ def _legacy_body(monkeypatch: pytest.MonkeyPatch, params: dict) -> tuple:
         return resp.status_code, dict(resp.headers), body
 
 
-def test_cao_legacy_framing_is_byte_identical(monkeypatch: pytest.MonkeyPatch) -> None:
-    if os.environ.get("CAO_REGEN_GOLDEN") == "1":
+def test_museloop_legacy_framing_is_byte_identical(monkeypatch: pytest.MonkeyPatch) -> None:
+    if os.environ.get("MUSELOOP_REGEN_GOLDEN") == "1":
         # Only valid on the pre-change code, where the route ignores ?framing=.
         code, _, body = _legacy_body(monkeypatch, {"since": SINCE})
         assert code == 200
         GOLDEN.parent.mkdir(parents=True, exist_ok=True)
         GOLDEN.write_text(body, encoding="utf-8")
-    code, headers, body = _legacy_body(monkeypatch, {"since": SINCE, "framing": "cao-legacy"})
+    code, headers, body = _legacy_body(monkeypatch, {"since": SINCE, "framing": "museloop-legacy"})
     assert code == 200
     assert body == GOLDEN.read_text(encoding="utf-8")
     assert re.fullmatch(r"@\d+", headers.get("deprecation", "")), headers.get("deprecation")
@@ -63,7 +63,7 @@ def test_unknown_framing_is_400(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize("bad", ["", "has space", "x" * 129, "semi;colon", "slash/no"])
 def test_get_thread_id_validated(monkeypatch: pytest.MonkeyPatch, bad: str) -> None:
     install(monkeypatch)
-    resp = client.get("/agui/v1/stream", params={"threadId": bad, "framing": "cao-legacy"})
+    resp = client.get("/agui/v1/stream", params={"threadId": bad, "framing": "museloop-legacy"})
     assert resp.status_code == 400
     assert "threadId" in resp.text
 
@@ -71,12 +71,12 @@ def test_get_thread_id_validated(monkeypatch: pytest.MonkeyPatch, bad: str) -> N
 def test_get_thread_id_accepts_a_valid_value(monkeypatch: pytest.MonkeyPatch) -> None:
     install(monkeypatch)
     with client.stream(
-        "GET", "/agui/v1/stream", params={"threadId": "app.thread:1-A_b", "framing": "cao-legacy"}
+        "GET", "/agui/v1/stream", params={"threadId": "app.thread:1-A_b", "framing": "museloop-legacy"}
     ) as resp:
         assert resp.status_code == 200
 
 
-def test_cao_legacy_framing_strips_the_session_subagent_run_id_stamp(
+def test_museloop_legacy_framing_strips_the_session_subagent_run_id_stamp(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # New records carry ``detail.session_subagent_run_id`` (stamped by the
@@ -102,7 +102,7 @@ def test_cao_legacy_framing_strips_the_session_subagent_run_id_stamp(
     assert any(r.get("session_name") for r in HISTORY + LIVE)  # premise: something gets stamped
     install(monkeypatch, history=stamped(HISTORY), live=stamped(LIVE))
     with client.stream(
-        "GET", "/agui/v1/stream", params={"since": SINCE, "framing": "cao-legacy"}
+        "GET", "/agui/v1/stream", params={"since": SINCE, "framing": "museloop-legacy"}
     ) as resp:
         body = "".join(resp.iter_text())
     assert "session_subagent_run_id" not in body

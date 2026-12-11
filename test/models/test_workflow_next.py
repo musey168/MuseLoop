@@ -10,7 +10,7 @@ old spec a ``next`` it never wrote:
   that lets a list with no ``else`` always find a path;
 - what a step may read: only steps on every path to it, plus, in a case, its own answer;
 - the ``version`` rules: no ``version`` is format 1, ``next`` needs format 2, a newer
-  format needs a newer CAO, and a version that is not a whole number fails;
+  format needs a newer MUSELOOP, and a version that is not a whole number fails;
 - ``upgrade_spec_data`` and the keys it removes, ``spec_from_snapshot`` for a run
   journaled under either format, and ``dump_spec_yaml`` writing an empty ``next:``.
 
@@ -23,7 +23,7 @@ import json
 import pytest
 import yaml
 
-from cli_agent_orchestrator.models.workflow import (
+from museloop.models.workflow import (
     WorkflowSpec,
     dump_spec_yaml,
     spec_from_snapshot,
@@ -482,10 +482,10 @@ class TestVersion:
         result = validate_spec_text(text)[0]
         assert (result.status, result.format_version) == ("upgrade_required", 1)
 
-    def test_a_newer_format_needs_a_newer_cao(self):
+    def test_a_newer_format_needs_a_newer_museloop(self):
         text = _spec_text([_step("s1", None)], version=3)
         assert _errors(text) == [
-            "this workflow uses YAML format 3, which needs a newer CAO (this CAO reads format 2)"
+            "this workflow uses YAML format 3, which needs a newer MUSELOOP (this MUSELOOP reads format 2)"
         ]
 
     @pytest.mark.parametrize("version", ["2", 2.5, True, 0, -1, None, [2]])

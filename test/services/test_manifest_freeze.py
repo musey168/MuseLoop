@@ -18,14 +18,14 @@ import subprocess
 
 import pytest
 
-from cli_agent_orchestrator.services import (
+from museloop.services import (
     approval_gate,
     approval_store,
     execution_manifest,
     manifest_freeze,
     settings_service,
 )
-from cli_agent_orchestrator.utils import agent_profiles
+from museloop.utils import agent_profiles
 
 SECRET = "AKIAIOSFODNN7EXAMPLE"  # matches secret_gate's ``aws_access_key`` pattern
 
@@ -334,7 +334,7 @@ def test_an_unbindable_non_git_root_logs_its_reason_at_warning_and_no_path(
     """fanhongy's P3-4(b) on PR #1051: the promise that the server SAYS so was not pinned.
 
     ``CHANGELOG.md`` and ``docs/workflows.md`` both promise that where the filesystem supplies no
-    usable inode, CAO records the fallback instead of skipping it and "the server logs that reason
+    usable inode, MUSELOOP records the fallback instead of skipping it and "the server logs that reason
     with no path". fanhongy downgraded this ``logger.warning`` to ``debug`` and all 422 focused tests
     passed, so the promise was documentation only.
 
@@ -390,7 +390,7 @@ def test_the_freeze_hands_the_guard_the_one_stat_it_took_for_either_root_kind(
     else:
         root = tmp_path / "root"
         root.mkdir()
-        from cli_agent_orchestrator.utils import git_baseline
+        from museloop.utils import git_baseline
 
         assert git_baseline.derive_baseline(str(root)).get("repository") is False, (
             "fixture assumption broken: this root must be outside Git for the non-Git case to mean "
@@ -449,7 +449,7 @@ def _store(tmp_path, monkeypatch, **profiles) -> None:
     monkeypatch.setattr(settings_service, "get_extra_agent_dirs", lambda: [])
     monkeypatch.setattr(settings_service, "get_disabled_agent_dirs", lambda: [])
     # The installed-artifact sinks default to real paths under the user's home (PR #1000, P2-2).
-    from cli_agent_orchestrator.services import install_service
+    from museloop.services import install_service
 
     for attr in (
         "KIRO_AGENTS_DIR",
@@ -460,7 +460,7 @@ def _store(tmp_path, monkeypatch, **profiles) -> None:
         monkeypatch.setattr(install_service, attr, tmp_path / "install" / attr.lower())
     # The shared OpenCode config is an installed artifact too (PR #1000 round 2, P2-1); unpinned, the
     # digest would read, and the artifact tests would WRITE, ~/.aws/opencode/opencode.json.
-    from cli_agent_orchestrator.utils import opencode_config
+    from museloop.utils import opencode_config
 
     monkeypatch.setattr(
         opencode_config, "OPENCODE_CONFIG_FILE", tmp_path / "install" / "opencode.json"
@@ -539,10 +539,10 @@ def test_an_unchanged_profile_set_leaves_the_plan_id_stable(tmp_path, monkeypatc
 def test_an_unreadable_profile_set_fails_the_freeze_closed_as_profiles_unreadable(
     monkeypatch, caplog
 ):
-    """A store CAO cannot READ is refused under its own closed reason, not ``internal``.
+    """A store MUSELOOP cannot READ is refused under its own closed reason, not ``internal``.
 
-    ``internal`` tells the operator "this is a CAO-side failure, retry"; a ``PermissionError`` on a profile
-    entry does not go away on retry and is not CAO's fault. ``profiles_unreadable`` already exists in the
+    ``internal`` tells the operator "this is a MUSELOOP-side failure, retry"; a ``PermissionError`` on a profile
+    entry does not go away on retry and is not MUSELOOP's fault. ``profiles_unreadable`` already exists in the
     closed vocabulary and its message names the profile set (PR #1000, P2-1).
     """
 

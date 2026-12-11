@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
+from museloop.providers.claude_code import ClaudeCodeProvider
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -56,7 +56,7 @@ def test_reads_the_unsubmitted_paste_from_a_real_capture(provider, fixture, expe
     ],
 )
 def test_an_empty_box_reads_as_an_empty_composer(provider, fixture):
-    from cli_agent_orchestrator.utils.text import strip_terminal_escapes
+    from museloop.utils.text import strip_terminal_escapes
 
     pane = strip_terminal_escapes((FIXTURES / fixture).read_text())
     assert provider.extract_current_composer(pane) == ""

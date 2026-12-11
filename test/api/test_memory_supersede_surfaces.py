@@ -11,11 +11,11 @@ from unittest.mock import patch
 import pytest
 import requests
 
-from cli_agent_orchestrator.mcp_server import server
-from cli_agent_orchestrator.services import audit_log, memory_gateway
-from cli_agent_orchestrator.services import memory_service as memory_service_module
-from cli_agent_orchestrator.services import settings_service
-from cli_agent_orchestrator.services.memory_service import MemoryService
+from museloop.mcp_server import server
+from museloop.services import audit_log, memory_gateway
+from museloop.services import memory_service as memory_service_module
+from museloop.services import settings_service
+from museloop.services.memory_service import MemoryService
 
 
 def run(coroutine):
@@ -30,12 +30,12 @@ def tool(name):
 @pytest.mark.parametrize("enabled", [False, True])
 def test_restore_registration_uses_startup_setting(enabled):
     environment = os.environ.copy()
-    environment["CAO_MEMORY_SUPERSEDE_AUTO"] = "1" if enabled else "0"
+    environment["MUSELOOP_MEMORY_SUPERSEDE_AUTO"] = "1" if enabled else "0"
     result = subprocess.run(
         [
             sys.executable,
             "-c",
-            "import asyncio; from cli_agent_orchestrator.mcp_server import server; print('memory_restore' in {tool.name for tool in asyncio.run(server.mcp._list_tools())})",
+            "import asyncio; from museloop.mcp_server import server; print('memory_restore' in {tool.name for tool in asyncio.run(server.mcp._list_tools())})",
         ],
         env=environment,
         capture_output=True,
@@ -89,7 +89,7 @@ def test_partial_store_exposes_restore_hint_on_mcp_and_http(service, client, mon
         )
     )
     assert "version=" in mcp_result["partial_write"]["superseded"][0]["undo"]
-    with patch("cli_agent_orchestrator.api.main._get_memory_service", return_value=service):
+    with patch("museloop.api.main._get_memory_service", return_value=service):
         response = client.post(
             "/internal/memory/store", json={"content": "C.", "key": "relay", "scope": "global"}
         )
@@ -115,7 +115,7 @@ def test_partial_restore_is_typed_on_mcp_and_http(service, client, monkeypatch):
     monkeypatch.setattr(MemoryService, "_upsert_metadata", broken_upsert)
     mcp_result = run(tool("memory_restore")(key="relay", scope="global", version=version))
     assert mcp_result["error_kind"] == "memory_metadata_partial_write"
-    assert mcp_result["partial_write"]["repair_command"] == "cao memory repair --apply"
+    assert mcp_result["partial_write"]["repair_command"] == "museloop memory repair --apply"
     assert "version=" in mcp_result["partial_write"]["reverse_undo"]
     assert (
         run(tool("memory_restore")(key="relay", scope="global", version=version))["restored"]
@@ -126,7 +126,7 @@ def test_partial_restore_is_typed_on_mcp_and_http(service, client, monkeypatch):
     newer = run(service.store("C.", key="relay", scope="global"))
     monkeypatch.setattr(MemoryService, "_upsert_metadata", broken_upsert)
     next_version = re.search(r"version='([^']+)'", newer.superseded[0].undo).group(1)
-    with patch("cli_agent_orchestrator.api.main._get_memory_service", return_value=service):
+    with patch("museloop.api.main._get_memory_service", return_value=service):
         response = client.post(
             "/internal/memory/restore",
             json={"key": "relay", "scope": "global", "version": next_version},
@@ -159,7 +159,7 @@ def test_remote_mcp_partial_write_preserves_owner_phases(monkeypatch):
 
 
 def test_gateway_forwards_version(service, client, monkeypatch):
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://memory-owner:9889")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://memory-owner:9889")
 
     def post(path, body):
         response = client.post(path, json=body)
@@ -174,7 +174,7 @@ def test_gateway_forwards_version(service, client, monkeypatch):
     run(service.store("Original.", key="relay", scope="global"))
     revised = run(service.store("Revised.", key="relay", scope="global"))
     version = re.search(r"version='([^']+)'", revised.superseded[0].undo).group(1)
-    with patch("cli_agent_orchestrator.api.main._get_memory_service", return_value=service):
+    with patch("museloop.api.main._get_memory_service", return_value=service):
         result = run(
             memory_gateway.restore_memory(
                 key="relay", scope="global", terminal_context=None, version=version
@@ -184,7 +184,7 @@ def test_gateway_forwards_version(service, client, monkeypatch):
 
 
 def test_gateway_store_receives_http_undo_hint(service, client, monkeypatch):
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://memory-owner:9889")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://memory-owner:9889")
 
     def post(path, body):
         response = client.post(path, json=body)
@@ -196,7 +196,7 @@ def test_gateway_store_receives_http_undo_hint(service, client, monkeypatch):
 
     monkeypatch.setattr(memory_gateway, "_post", post)
     monkeypatch.setattr(memory_gateway.asyncio, "to_thread", inline)
-    with patch("cli_agent_orchestrator.api.main._get_memory_service", return_value=service):
+    with patch("museloop.api.main._get_memory_service", return_value=service):
         run(
             memory_gateway.store_memory(
                 content="Original.",
@@ -229,7 +229,7 @@ def test_http_restore_forbidden_scope_returns_403(service, client, monkeypatch):
         raise PermissionError("scope write denied")
 
     monkeypatch.setattr(service, "restore", forbidden)
-    with patch("cli_agent_orchestrator.api.main._get_memory_service", return_value=service):
+    with patch("museloop.api.main._get_memory_service", return_value=service):
         response = client.post(
             "/internal/memory/restore", json={"key": "relay", "scope": "global", "version": "v1"}
         )
@@ -238,7 +238,7 @@ def test_http_restore_forbidden_scope_returns_403(service, client, monkeypatch):
 
 
 def test_http_restore_rejects_overlong_version(service, client):
-    with patch("cli_agent_orchestrator.api.main._get_memory_service", return_value=service):
+    with patch("museloop.api.main._get_memory_service", return_value=service):
         response = client.post(
             "/internal/memory/restore",
             json={"key": "relay", "scope": "global", "version": "v#" + "9" * 5000},
@@ -247,7 +247,7 @@ def test_http_restore_rejects_overlong_version(service, client):
 
 
 def test_mcp_restore_uses_remote_gateway(service, monkeypatch):
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://memory-owner:9889")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://memory-owner:9889")
     calls = []
 
     async def remote_restore(**kwargs):
@@ -263,7 +263,7 @@ def test_mcp_restore_uses_remote_gateway(service, monkeypatch):
 def test_http_clear_removes_all_visible_topics(service, client):
     run(service.store("Original.", key="old", scope="global"))
     run(service.store("New.", key="new", scope="global"))
-    with patch("cli_agent_orchestrator.api.main._get_memory_service", return_value=service):
+    with patch("museloop.api.main._get_memory_service", return_value=service):
         listed = client.get("/memory", params={"scope": "global"})
         assert listed.status_code == 200, listed.text
         assert {memory["key"] for memory in listed.json()} == {"new", "old"}
@@ -277,7 +277,7 @@ def test_default_off_operator_list_has_main_wire_shape(service, client, monkeypa
     monkeypatch.setattr(settings_service, "is_memory_auto_supersede_enabled", lambda: False)
     monkeypatch.setattr(settings_service, "is_memory_lifecycle_enabled", lambda: True)
     run(service.store("Original.", key="relay", scope="global"))
-    with patch("cli_agent_orchestrator.api.main._get_memory_service", return_value=service):
+    with patch("museloop.api.main._get_memory_service", return_value=service):
         response = client.get("/memory", params={"scope": "global"})
     assert response.status_code == 200, response.text
     assert len(response.json()) == 1
@@ -352,15 +352,15 @@ def test_off_operator_list_with_lifecycle_edge_has_no_added_fields(service, clie
     monkeypatch.setattr(settings_service, "is_memory_lifecycle_enabled", lambda: True)
     run(service.store("Old.", key="old", scope="global"))
     run(service.store("New.", key="new", scope="global"))
-    from cli_agent_orchestrator.clients.database import SessionLocal
-    from cli_agent_orchestrator.services.memory_relationship_service import (
+    from museloop.clients.database import SessionLocal
+    from museloop.services.memory_relationship_service import (
         MemoryRelationshipService,
     )
 
     MemoryRelationshipService(service._db_session_factory or SessionLocal).create(
         "global", None, "new", "old", "supersedes", "human"
     )
-    with patch("cli_agent_orchestrator.api.main._get_memory_service", return_value=service):
+    with patch("museloop.api.main._get_memory_service", return_value=service):
         response = client.get("/memory", params={"scope": "global"})
     assert response.status_code == 200
     assert {row["key"] for row in response.json()} == {"old", "new"}

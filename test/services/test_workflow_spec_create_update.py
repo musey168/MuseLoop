@@ -23,19 +23,19 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import _migrate_workflow_index
-from cli_agent_orchestrator.constants import SCRIPT_LINT_MAX_SOURCE_CHARS, WORKFLOW_MAX_SPEC_BYTES
-from cli_agent_orchestrator.models.workflow import TierCollisionError
-from cli_agent_orchestrator.services import workflow_spec_service as svc
+from museloop.clients.database import _migrate_workflow_index
+from museloop.constants import SCRIPT_LINT_MAX_SOURCE_CHARS, WORKFLOW_MAX_SPEC_BYTES
+from museloop.models.workflow import TierCollisionError
+from museloop.services import workflow_spec_service as svc
 
 
 @pytest.fixture(autouse=True)
 def isolated_index(
     tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Exercise the real index against a fresh DB, independent of the CAO install."""
+    """Exercise the real index against a fresh DB, independent of the MUSELOOP install."""
     db_path = tmp_path_factory.mktemp("wf-index") / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path)
     _migrate_workflow_index()
 
 
@@ -230,7 +230,7 @@ def test_refuses_a_cross_tier_collision_before_writing(tmp_path: Path) -> None:
 # The lint gate (BR-3A3-5, SR-3A3-3)
 # ---------------------------------------------------------------------------
 def test_refuses_a_spec_with_a_lint_error_and_says_which_rule(tmp_path: Path) -> None:
-    """CAO must not write a spec it would refuse to run.
+    """MUSELOOP must not write a spec it would refuse to run.
 
     A syntax error is an ERROR finding, so the gate refuses before
     ``_extract_inputs`` is ever reached — which is why this unit does not need the
@@ -250,7 +250,7 @@ def test_lint_refusal_carries_each_finding_message(tmp_path: Path) -> None:
     reach create and update too.
     """
     body = "".join(f"STEP_{i} = 'value {i}'\n" for i in range(9000))
-    source = "from cao_workflow import step\n" + body
+    source = "from museloop_workflow import step\n" + body
     compile(source, "big.py", "exec")  # valid Python; only the size is wrong
     assert SCRIPT_LINT_MAX_SOURCE_CHARS < len(source) <= WORKFLOW_MAX_SPEC_BYTES
     with pytest.raises(ValueError) as excinfo:
@@ -284,7 +284,7 @@ def test_a_warning_level_finding_does_not_block_the_write(
     the trap the project rule learned at ``nfr-requirements:c1`` records — a field
     constrained in another module, invisible from this file alone.
     """
-    from cli_agent_orchestrator.models.workflow import (
+    from museloop.models.workflow import (
         LintFinding,
         ScriptValidationResult,
     )

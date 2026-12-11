@@ -88,14 +88,14 @@ class TestRebuildsAtTheCommittedVersion:
     def test_a_skill_edit_changes_only_that_skills_copies(self, staged):
         packages, skills, pin = staged
         before = _relative_bytes(packages)
-        skill_md = skills / "cao-contributing" / "SKILL.md"
+        skill_md = skills / "museloop-contributing" / "SKILL.md"
         skill_md.write_text(skill_md.read_text(encoding="utf-8") + "\nEdited.\n", encoding="utf-8")
 
         assert builder.main(["--keep-committed-pin"]) == 0
 
         after = _relative_bytes(packages)
         changed = {rel for rel in after if after[rel] != before.get(rel)}
-        assert changed == {Path("cao-contributor/skills/cao-contributing/SKILL.md")}
+        assert changed == {Path("museloop-contributor/skills/museloop-contributing/SKILL.md")}
         assert set(after) == set(before)
         for config in builder.PACKAGES:
             assert (
@@ -109,7 +109,7 @@ class TestRefusesAnUnknowablePin:
 
     def test_disagreeing_packages_are_each_named_with_their_version(self, staged, capsys):
         packages, _, pin = staged
-        _set_version(packages, "cao-contributor", OTHER)
+        _set_version(packages, "museloop-contributor", OTHER)
         before = _relative_bytes(packages)
 
         assert builder.main(["--keep-committed-pin"]) == 1
@@ -117,49 +117,49 @@ class TestRefusesAnUnknowablePin:
         error = capsys.readouterr().err
         assert "disagree" in error
         for config in builder.PACKAGES:
-            expected = OTHER if config.name == "cao-contributor" else pin
+            expected = OTHER if config.name == "museloop-contributor" else pin
             assert f"{config.name}={expected}" in error
         assert _relative_bytes(packages) == before
 
     def test_a_missing_manifest_names_its_package(self, staged, capsys):
         packages, _, _ = staged
-        (packages / "cao-agent-plugin-lifecycle" / "plugin.json").unlink()
+        (packages / "museloop-agent-plugin-lifecycle" / "plugin.json").unlink()
 
         assert builder.main(["--keep-committed-pin"]) == 1
 
         error = capsys.readouterr().err
-        assert "cao-agent-plugin-lifecycle" in error
+        assert "museloop-agent-plugin-lifecycle" in error
         assert "plugin.json" in error
 
     def test_a_disagreement_is_reported_beside_a_missing_manifest(self, staged, capsys):
         packages, _, pin = staged
-        _set_version(packages, "cao-contributor", OTHER)
-        (packages / "cao-agent-plugin-lifecycle" / "plugin.json").unlink()
+        _set_version(packages, "museloop-contributor", OTHER)
+        (packages / "museloop-agent-plugin-lifecycle" / "plugin.json").unlink()
 
         assert builder.main(["--keep-committed-pin"]) == 1
 
         error = capsys.readouterr().err
-        assert "cao-agent-plugin-lifecycle/plugin.json is missing" in error
-        assert f"cao={pin}" in error and f"cao-contributor={OTHER}" in error
+        assert "museloop-agent-plugin-lifecycle/plugin.json is missing" in error
+        assert f"museloop={pin}" in error and f"museloop-contributor={OTHER}" in error
 
     def test_a_non_string_version_names_its_package(self, staged, capsys):
         packages, _, _ = staged
-        _set_version(packages, "cao", 253)
+        _set_version(packages, "museloop", 253)
 
         assert builder.main(["--keep-committed-pin"]) == 1
 
         error = capsys.readouterr().err
-        assert "cao:" in error
+        assert "museloop:" in error
         assert "253" in error
         assert "not a non-empty string" in error
 
     def test_a_manifest_that_is_not_an_object_names_its_package(self, staged, capsys):
         packages, _, _ = staged
-        (packages / "cao" / "plugin.json").write_text("[]\n", encoding="utf-8")
+        (packages / "museloop" / "plugin.json").write_text("[]\n", encoding="utf-8")
 
         assert builder.main(["--keep-committed-pin"]) == 1
 
-        assert "cao:" in capsys.readouterr().err
+        assert "museloop:" in capsys.readouterr().err
 
 
 class TestNeverContactsPypi:
@@ -183,24 +183,24 @@ class TestCheckNamesTheDisagreement:
 
     def test_check_reports_disagreeing_versions_directly(self, staged, capsys):
         packages, _, pin = staged
-        _set_version(packages, "cao-contributor", OTHER)
+        _set_version(packages, "museloop-contributor", OTHER)
 
         assert builder.main(["--check"]) == 1
 
         error = capsys.readouterr().err
         assert "committed packages disagree" in error
-        assert f"cao-contributor={OTHER}" in error
-        assert f"cao={pin}" in error
+        assert f"museloop-contributor={OTHER}" in error
+        assert f"museloop={pin}" in error
 
     def test_check_reports_a_missing_manifest_directly(self, staged, capsys):
         packages, _, _ = staged
-        shutil.rmtree(packages / "cao-agent-plugin-lifecycle")
+        shutil.rmtree(packages / "museloop-agent-plugin-lifecycle")
 
         assert builder.main(["--check"]) == 1
 
         error = capsys.readouterr().err
         assert "committed pin unknown" in error
-        assert "cao-agent-plugin-lifecycle" in error
+        assert "museloop-agent-plugin-lifecycle" in error
 
 
 class TestTheReportBehindCommittedPackageVersion:
@@ -218,7 +218,7 @@ class TestTheReportBehindCommittedPackageVersion:
 
     def test_a_problem_makes_the_version_none(self, staged):
         packages, _, _ = staged
-        _set_version(packages, "cao", "")
+        _set_version(packages, "museloop", "")
         version, problems = builder.committed_pin_report()
         assert version is None and problems
         assert builder.committed_package_version() is None
@@ -241,7 +241,7 @@ class TestCheckHintFitsTheFailure:
 
     def test_plain_drift_at_a_known_pin_gets_the_keep_pin_hint(self, staged, capsys):
         _, skills, _ = staged
-        skill_md = skills / "cao-contributing" / "SKILL.md"
+        skill_md = skills / "museloop-contributing" / "SKILL.md"
         skill_md.write_text(skill_md.read_text(encoding="utf-8") + "\nEdited.\n", encoding="utf-8")
 
         assert builder.main(["--check"]) == 1

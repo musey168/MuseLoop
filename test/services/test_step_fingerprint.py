@@ -32,9 +32,9 @@ import re
 from dataclasses import fields as dataclass_fields
 from pathlib import Path
 
-from cli_agent_orchestrator.constants import WORKFLOW_ENV_ALLOWLIST
-from cli_agent_orchestrator.services import script_runner, step_fingerprint
-from cli_agent_orchestrator.services.step_fingerprint import (
+from museloop.constants import WORKFLOW_ENV_ALLOWLIST
+from museloop.services import script_runner, step_fingerprint
+from museloop.services.step_fingerprint import (
     CREATION_ONLY,
     StepCallFields,
     compute,
@@ -502,9 +502,9 @@ def test_workflow_env_allowlist_is_exactly_the_three_run_scoped_keys():
     assertion.
     """
     assert WORKFLOW_ENV_ALLOWLIST == {
-        "CAO_WORKFLOW_RUN_ID",
-        "CAO_WORKFLOW_STEP_ID",
-        "CAO_WORKFLOW_GENERATION",
+        "MUSELOOP_WORKFLOW_RUN_ID",
+        "MUSELOOP_WORKFLOW_STEP_ID",
+        "MUSELOOP_WORKFLOW_GENERATION",
     }
 
 

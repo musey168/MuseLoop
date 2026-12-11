@@ -14,11 +14,11 @@ from test._support.agui_stream_harness import LegacyFramingClient
 
 import pytest
 
-import cli_agent_orchestrator.api.main as main
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.services.agui import run_plane
+import museloop.api.main as main
+from museloop.api.main import app
+from museloop.services.agui import run_plane
 
-# These tests pin the deprecated legacy wire (?framing=cao-legacy); the conformant
+# These tests pin the deprecated legacy wire (?framing=museloop-legacy); the conformant
 # AG-UI 1.0 stream is covered by test_agui_stream_conformance.py.
 client = LegacyFramingClient(app, base_url="http://localhost")
 
@@ -60,15 +60,15 @@ class _Log:
 
 @pytest.fixture(autouse=True)
 def _agui_on(monkeypatch):
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "true")
     monkeypatch.setattr(main, "is_auth_enabled", lambda: False)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.event_log_service.get_event_log", lambda: _Log()
+        "museloop.services.event_log_service.get_event_log", lambda: _Log()
     )
 
 
 def _stream_body(monkeypatch, bus) -> str:
-    monkeypatch.setattr("cli_agent_orchestrator.services.sse_bus.get_bus", lambda: bus)
+    monkeypatch.setattr("museloop.services.sse_bus.get_bus", lambda: bus)
     with client.stream("GET", "/agui/v1/stream") as resp:
         assert resp.status_code == 200
         return "".join(resp.iter_text())

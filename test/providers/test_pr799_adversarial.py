@@ -31,13 +31,13 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from cli_agent_orchestrator.providers import base as provider_base
-from cli_agent_orchestrator.providers import kimi_cli as kimi_cli_module
-from cli_agent_orchestrator.providers import kimi_runtime_home as krh
-from cli_agent_orchestrator.providers import kimi_transcript as kt
-from cli_agent_orchestrator.providers.base import OutputExtractionError
-from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider
-from cli_agent_orchestrator.providers.kimi_runtime_home import KimiCodeRuntimeHomeBuilder
+from museloop.providers import base as provider_base
+from museloop.providers import kimi_cli as kimi_cli_module
+from museloop.providers import kimi_runtime_home as krh
+from museloop.providers import kimi_transcript as kt
+from museloop.providers.base import OutputExtractionError
+from museloop.providers.kimi_cli import KimiCliProvider
+from museloop.providers.kimi_runtime_home import KimiCodeRuntimeHomeBuilder
 
 
 def _rejected():
@@ -86,7 +86,7 @@ def _fixture(name: str) -> str:
 def _last(monkeypatch, pane: str, dialect=None):
     """Run the public ``get_output(mode=LAST)`` path against ``pane``."""
 
-    from cli_agent_orchestrator.services import terminal_service
+    from museloop.services import terminal_service
 
     provider = KimiCliProvider("term-adv", "session-1", "window-1")
     if dialect is not None:
@@ -139,7 +139,7 @@ class TestPR799AdversarialReasoningRejection:
     def test_public_last_does_not_escalate(self, monkeypatch, reasoning_only_pane):
         """A refusal is not retryable, so no wider capture is fetched."""
 
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         provider = KimiCliProvider("term-adv-esc", "session-1", "window-1")
         backend = MagicMock()
@@ -469,7 +469,7 @@ class TestPR799AdversarialMultilineReasoning:
         rows = [
             _thinking("Heading"),
             _reasoning_continuation("private"),
-            "● Used find_profiles · MCP/cao-mcp-server (kimi)",
+            "● Used find_profiles · MCP/museloop-mcp-server (kimi)",
             "● Public answer",
         ]
         kinds = kt.classify_rows(rows, semantics=kt.SpinnerSemantics.CODE)
@@ -516,13 +516,13 @@ class TestPR799AdversarialToolRowCollision:
         [
             "● Running a command · $ uname -a",
             "● Used Read (ANSWER_SPEC.md) · 10 lines",
-            "● Used find_profiles · MCP/cao-mcp-server (kimi)",
-            "● Using find_profiles · MCP/cao-mcp-server",
-            "● Used search-docs · MCP/cao-mcp-server",
+            "● Used find_profiles · MCP/museloop-mcp-server (kimi)",
+            "● Using find_profiles · MCP/museloop-mcp-server",
+            "● Used search-docs · MCP/museloop-mcp-server",
             "● Used docs.search · MCP/docs",
             "● Used snake_case · MCP/x",
             " \x1b[38;5;114m● \x1b[39mUsed \x1b[1m\x1b[38;5;111mfind_profiles\x1b[0;2m"
-            " · MCP/cao-mcp-server (kimi)\x1b[0m",
+            " · MCP/museloop-mcp-server (kimi)\x1b[0m",
         ],
     )
     def test_measured_tool_headers_stay_tool_calls(self, row):
@@ -547,7 +547,7 @@ class TestPR799AdversarialToolRowCollision:
             pane = "\n".join(
                 [
                     "💫 Search.",
-                    f"● Used {name} · MCP/cao-mcp-server",
+                    f"● Used {name} · MCP/museloop-mcp-server",
                     '[{"hit":"private"}]\x1b[2m …\x1b[22m',
                     _answer("Found 1 hit."),
                     "",
@@ -845,7 +845,7 @@ class TestPR799AdversarialShellTransport:
     ``shlex.quote`` emits ``'\\''`` for an embedded apostrophe, which fish ends
     early when a backslash precedes it, and ``\\\\`` means one backslash in fish
     but two in POSIX sh. Every token typed at the pane is therefore drawn from
-    :data:`SHELL_SAFE_CHARS`, with POSIX text in a CAO-owned script.
+    :data:`SHELL_SAFE_CHARS`, with POSIX text in a MUSELOOP-owned script.
     """
 
     HOSTILE_NAMES = [
@@ -1388,7 +1388,7 @@ class TestPR799AdversarialRound2Residuals:
         assert "[NO RESPONSE" not in message
 
     def test_reasoning_beside_chrome_does_not_escalate(self, monkeypatch):
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         pane = "\n".join([_thinking(PRIVATE_REASONING), _footer()])
         provider = KimiCliProvider("term-r21", "s", "w")
@@ -1577,7 +1577,7 @@ class TestPR799AdversarialRound2Residuals:
         rows[index + 1 : index + 1] = ["Continuation of the public answer."] * 220
         pane = "\n".join(rows)
 
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         provider = KimiCliProvider("term-r25", "s", "w")
         provider._dialect = kimi_cli_module.KimiDialect.CODE
@@ -1771,7 +1771,7 @@ class TestPR799AdversarialThirdRound:
 
         for row in [
             "● Used Read (ANSWER_SPEC.md) · 10 lines",
-            "● Used find_profiles · MCP/cao-mcp-server (kimi)",
+            "● Used find_profiles · MCP/museloop-mcp-server (kimi)",
             "● Used Read (report.txt) · 3 lines",
             "● Used memory.recall (query=x) · 2 lines",
             "● Running a command · $ uname -a",
@@ -1928,7 +1928,7 @@ class TestPR799AdversarialThirdRound:
         Streamable HTTP.
         """
 
-        from cli_agent_orchestrator.providers.kimi_runtime_home import merge_mcp_servers
+        from museloop.providers.kimi_runtime_home import merge_mcp_servers
 
         merged = merge_mcp_servers({}, {"events": {"type": "sse", "url": "https://x/events"}})
         assert merged["events"] == {"transport": "sse", "url": "https://x/events"}
@@ -1940,7 +1940,7 @@ class TestPR799AdversarialThirdRound:
     def test_a_typed_entry_is_left_alone(self):
         """An unrecognised/absent portable `type` invents nothing."""
 
-        from cli_agent_orchestrator.providers.kimi_runtime_home import merge_mcp_servers
+        from museloop.providers.kimi_runtime_home import merge_mcp_servers
 
         merged = merge_mcp_servers({}, {"hand": {"url": "https://x/y"}})
         assert "transport" not in merged["hand"]
@@ -2104,7 +2104,7 @@ class TestPR799AdversarialThirdRound:
     def test_dimmed_payload_cannot_close_its_own_tool_block(self, monkeypatch):
         """A8-F1 (P1): payload is dimmed, so "any SGR" is not spinner evidence."""
 
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         rows = _fixture("kimi_code_0431_10_mcp_tool_turn.txt").split("\n")
         index = next(i for i, row in enumerate(rows) if '[{"name"' in row)
@@ -2182,7 +2182,7 @@ class TestPR799StructuralChannelOwnership:
     def _get_last_code(monkeypatch, captures):
         """Drive public LAST with a real CODE provider and controlled captures."""
 
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         provider = KimiCliProvider("term-structural-review", "s", "w")
         provider._dialect = kimi_cli_module.KimiDialect.CODE
@@ -2300,7 +2300,7 @@ class TestPR799StructuralChannelOwnership:
         pinned a settled terminal at PROCESSING.
         """
 
-        from cli_agent_orchestrator.models.terminal import TerminalStatus
+        from museloop.models.terminal import TerminalStatus
 
         pane = self._pane(
             _answer("Braille alphabet:"),
@@ -2395,7 +2395,7 @@ class TestPR799StructuralChannelOwnership:
         assert "PRIVATE_" not in result
 
     def test_exhausted_kimi_last_never_returns_raw_submitted_input(self, monkeypatch):
-        from cli_agent_orchestrator.providers.base import OutputExtractionError
+        from museloop.providers.base import OutputExtractionError
 
         pane = "\n".join([_user("✨ PRIVATE USER TEXT"), *self._composer(), _footer()])
 
@@ -2481,7 +2481,7 @@ class TestPR799StructuralChannelOwnership:
         PROCESSING, which is what the inbox keys delivery off.
         """
 
-        from cli_agent_orchestrator.models.terminal import TerminalStatus
+        from museloop.models.terminal import TerminalStatus
 
         provider = KimiCliProvider("term-structural-braille", "s", "w")
         provider._dialect = kimi_cli_module.KimiDialect.CODE
@@ -2500,7 +2500,7 @@ class TestPR799StructuralChannelOwnership:
     def test_measured_spinner_frame_is_still_processing(self):
         """The control: the frames the renderer actually animates stay work."""
 
-        from cli_agent_orchestrator.models.terminal import TerminalStatus
+        from museloop.models.terminal import TerminalStatus
 
         provider = KimiCliProvider("term-structural-spinner", "s", "w")
         provider._dialect = kimi_cli_module.KimiDialect.CODE
@@ -2669,7 +2669,7 @@ class TestPR799FinalOwnershipClosure:
 
         pane = "\n".join([self._PAYLOAD, self._BOX_DIM, self._PAYLOAD, "── input ──", _footer()])
 
-        from cli_agent_orchestrator.providers.base import OutputExtractionError
+        from museloop.providers.base import OutputExtractionError
 
         with pytest.raises(OutputExtractionError):
             self._get_last_code(monkeypatch, pane)
@@ -2773,7 +2773,7 @@ class TestPR799CurrentMaintainerReview:
     def test_dropped_initial_paste_is_not_started(self, monkeypatch, dialect, elapsed):
         import time
 
-        from cli_agent_orchestrator.services import terminal_service as ts
+        from museloop.services import terminal_service as ts
 
         pane = _fixture(
             "kimi_code_0431_01_fresh_startup_idle.txt"
@@ -2804,7 +2804,7 @@ class TestPR799CurrentMaintainerReview:
     )
     @pytest.mark.parametrize("example", [False, True])
     def test_public_last_preserves_answer_owned_tool_examples(self, monkeypatch, dialect, example):
-        from cli_agent_orchestrator.services import terminal_service as ts
+        from museloop.services import terminal_service as ts
 
         provider = KimiCliProvider("review-prose", "s", "w")
         provider._dialect = dialect
@@ -2841,7 +2841,7 @@ class TestPR799CurrentMaintainerReview:
     def test_public_last_preserves_fence_on_first_answer_bullet(self, monkeypatch, dialect, fence):
         """Reviewer round 4: the renderer prefix must not hide a leading fence."""
 
-        from cli_agent_orchestrator.services import terminal_service as ts
+        from museloop.services import terminal_service as ts
 
         provider = KimiCliProvider("review-leading-fence", "s", "w")
         provider._dialect = dialect
@@ -2874,10 +2874,10 @@ class TestPR799CurrentMaintainerReview:
         assert ts.get_output("review-leading-fence", ts.OutputMode.LAST) == expected
 
     def test_restart_removes_legacy_launch_script(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", tmp_path / "cao")
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", tmp_path / "museloop")
         monkeypatch.setattr(kimi_cli_module, "shell_safe_temp_root", lambda: str(tmp_path))
-        from cli_agent_orchestrator.providers import manager as manager_module
-        from cli_agent_orchestrator.providers.manager import ProviderManager
+        from museloop.providers import manager as manager_module
+        from museloop.providers.manager import ProviderManager
 
         profile = MagicMock(model=None, system_prompt=None)
         profile.mcpServers = {
@@ -2922,8 +2922,8 @@ class TestPR799CurrentMaintainerReview:
         ],
     )
     def test_genuine_execution_prevents_resend(self, monkeypatch, fixture, dialect):
-        from cli_agent_orchestrator.services import status_monitor as sm
-        from cli_agent_orchestrator.services import terminal_service as ts
+        from museloop.services import status_monitor as sm
+        from museloop.services import terminal_service as ts
 
         provider = KimiCliProvider("review-real", "s", "w")
         provider._dialect = dialect
@@ -3029,7 +3029,7 @@ class TestPR799CurrentMaintainerReview:
         monkeypatch.setattr(
             KimiCliProvider,
             "_managed_scratch_root",
-            staticmethod(lambda: tmp_path / f"cao_kimi_{os.getuid()}"),
+            staticmethod(lambda: tmp_path / f"museloop_kimi_{os.getuid()}"),
         )
         provider = KimiCliProvider("review-safety", "s", "w")
         directory = Path(provider._ensure_temp_dir())
@@ -3057,7 +3057,7 @@ class TestPR799CurrentMaintainerReview:
         monkeypatch.setattr(
             KimiCliProvider,
             "_managed_scratch_root",
-            staticmethod(lambda: tmp_path / f"cao_kimi_{os.getuid()}"),
+            staticmethod(lambda: tmp_path / f"museloop_kimi_{os.getuid()}"),
         )
         first = KimiCliProvider("review-one", "s", "w")
         second = KimiCliProvider("review-two", "s", "w")
@@ -3082,7 +3082,7 @@ class TestPR799CurrentMaintainerReview:
         monkeypatch.setattr(
             KimiCliProvider,
             "_managed_scratch_root",
-            staticmethod(lambda: tmp_path / f"cao_kimi_{os.getuid()}"),
+            staticmethod(lambda: tmp_path / f"museloop_kimi_{os.getuid()}"),
         )
         provider = KimiCliProvider("review-retry", "s", "w")
         directory = Path(provider._ensure_temp_dir())
@@ -3098,7 +3098,7 @@ class TestPR799CurrentMaintainerReview:
         monkeypatch.setattr(
             KimiCliProvider,
             "_managed_scratch_root",
-            staticmethod(lambda: tmp_path / f"cao_kimi_{os.getuid()}"),
+            staticmethod(lambda: tmp_path / f"museloop_kimi_{os.getuid()}"),
         )
         provider = KimiCliProvider("review-script-link", "s", "w")
         directory = Path(provider._ensure_shell_safe_dir())
@@ -3114,7 +3114,7 @@ class TestPR799CurrentMaintainerReview:
     def test_hostile_stale_history_cannot_confirm_new_dispatch(
         self, monkeypatch, current, status_probe
     ):
-        from cli_agent_orchestrator.services import terminal_service as ts
+        from museloop.services import terminal_service as ts
 
         idle = _fixture("kimi_code_0431_01_fresh_startup_idle.txt")
         history = _fixture("kimi_code_0431_04_post_answer_idle.txt") + "\n" + idle
@@ -3164,20 +3164,20 @@ class TestPR799CurrentMaintainerReview:
         self, tmp_path, monkeypatch
     ):
         first_home, second_home = tmp_path / "install-a", tmp_path / "install-b"
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", first_home)
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", first_home)
         first = KimiCliProvider("same-terminal", "s", "w")
         neighbor = KimiCliProvider("other-terminal", "s", "w")
         first_path = Path(first._ensure_temp_dir())
         neighbor_path = Path(neighbor._ensure_temp_dir())
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", second_home)
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", second_home)
         other_install = KimiCliProvider("same-terminal", "s", "w")
         other_path = Path(other_install._ensure_temp_dir())
         assert first_path.parent == neighbor_path.parent == other_path.parent
-        assert first_path.parent == Path("/tmp").resolve() / f"cao_kimi_{os.getuid()}"
+        assert first_path.parent == Path("/tmp").resolve() / f"museloop_kimi_{os.getuid()}"
         assert len({first_path, neighbor_path, other_path}) == 3
         assert other_install.cleanup() is True
         assert first_path.exists() and neighbor_path.exists()
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", first_home)
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", first_home)
         assert first.cleanup() is True
         assert neighbor_path.exists()
         assert neighbor.cleanup() is True
@@ -3189,8 +3189,8 @@ class TestPR799CurrentMaintainerReview:
     def test_post_clear_settled_redraw_requires_new_activity(
         self, monkeypatch, dialect, new_activity
     ):
-        from cli_agent_orchestrator.services import terminal_service as ts
-        from cli_agent_orchestrator.services.status_monitor import StatusMonitor
+        from museloop.services import terminal_service as ts
+        from museloop.services.status_monitor import StatusMonitor
 
         provider = KimiCliProvider("review-redraw", "s", "w")
         provider._dialect = dialect
@@ -3370,7 +3370,7 @@ class TestPR799CurrentMaintainerReview:
         assert _last(monkeypatch, pane, dialect)[0] == "● Done."
 
     def test_review2_partial_quoted_spinner_cannot_latch(self, monkeypatch):
-        from cli_agent_orchestrator.services import terminal_service as ts
+        from museloop.services import terminal_service as ts
 
         provider = KimiCliProvider("review-partial-fence", "s", "w")
         provider._dialect = kimi_cli_module.KimiDialect.CODE
@@ -3400,8 +3400,8 @@ class TestPR799CurrentMaintainerReview:
     def test_review2_real_monitor_observes_activity_before_eviction(
         self, monkeypatch, dialect, delivery
     ):
-        from cli_agent_orchestrator.services import status_monitor as sm
-        from cli_agent_orchestrator.services import terminal_service as ts
+        from museloop.services import status_monitor as sm
+        from museloop.services import terminal_service as ts
 
         provider = KimiCliProvider("review-monitor-eviction", "s", "w")
         provider._dialect = dialect
@@ -3484,7 +3484,7 @@ class TestPR799CurrentMaintainerReview:
     def test_review2_real_monitor_chunk_boundaries_do_not_change_ownership(
         self, monkeypatch, quoted
     ):
-        from cli_agent_orchestrator.services import status_monitor as sm
+        from museloop.services import status_monitor as sm
 
         provider = KimiCliProvider("review-chunk-boundaries", "s", "w")
         provider._dialect = kimi_cli_module.KimiDialect.CODE
@@ -3512,8 +3512,8 @@ class TestPR799CurrentMaintainerReview:
     def test_review2_evicted_ownership_is_ambiguous_and_cannot_authorize_resend(
         self, monkeypatch, private
     ):
-        from cli_agent_orchestrator.services import status_monitor as sm
-        from cli_agent_orchestrator.services import terminal_service as ts
+        from museloop.services import status_monitor as sm
+        from museloop.services import terminal_service as ts
 
         provider = KimiCliProvider("review-evicted-ownership", "s", "w")
         provider._dialect = kimi_cli_module.KimiDialect.CODE
@@ -3563,8 +3563,8 @@ class TestPR799CurrentMaintainerReview:
     def test_review3_real_monitor_split_boot_cannot_certify_execution(
         self, monkeypatch, dialect, row, delivery
     ):
-        from cli_agent_orchestrator.services import status_monitor as sm
-        from cli_agent_orchestrator.services import terminal_service as ts
+        from museloop.services import status_monitor as sm
+        from museloop.services import terminal_service as ts
 
         provider = KimiCliProvider("review-split-boot", "s", "w")
         provider._dialect = dialect
@@ -3612,8 +3612,8 @@ class TestPR799CurrentMaintainerReview:
     def test_review3_real_monitor_split_processing_waits_for_row_boundary(
         self, monkeypatch, dialect, row, boundary
     ):
-        from cli_agent_orchestrator.services import status_monitor as sm
-        from cli_agent_orchestrator.services import terminal_service as ts
+        from museloop.services import status_monitor as sm
+        from museloop.services import terminal_service as ts
 
         provider = KimiCliProvider("review-split-processing", "s", "w")
         provider._dialect = dialect

@@ -29,16 +29,16 @@ from unittest.mock import Mock
 import psutil
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.ephemeral import TOOL_ATOMS
-from cli_agent_orchestrator.providers import kiro_launch_home as k
-from cli_agent_orchestrator.providers.kiro_v3_schema import (
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.ephemeral import TOOL_ATOMS
+from museloop.providers import kiro_launch_home as k
+from museloop.providers.kiro_v3_schema import (
     SUPPORTED_KIRO_CLI_VERSIONS,
     pinned_kiro_v3_schemas,
 )
-from cli_agent_orchestrator.services import ephemeral_service, install_service
-from cli_agent_orchestrator.services.kiro_v3_validate import validate_kiro_v3_agent_bytes
-from cli_agent_orchestrator.utils import private_home
+from museloop.services import ephemeral_service, install_service
+from museloop.services.kiro_v3_validate import validate_kiro_v3_agent_bytes
+from museloop.utils import private_home
 
 TID = "0a1b2c3d"
 AGENT = "Heart-log_triage-3f9a"
@@ -104,8 +104,8 @@ def home_tree(root: Path) -> dict[str, tuple]:
 
 @pytest.fixture
 def store(tmp_path, monkeypatch, operator_home):  # noqa: F811
-    """A CAO ephemeral store under tmp_path; the Kiro root is its realpath."""
-    ephemeral = tmp_path / "cao" / "ephemeral"
+    """A MUSELOOP ephemeral store under tmp_path; the Kiro root is its realpath."""
+    ephemeral = tmp_path / "museloop" / "ephemeral"
     ephemeral.mkdir(parents=True, mode=0o700)
     monkeypatch.setattr(ephemeral_service, "EPHEMERAL_DIR", ephemeral)
     yield ephemeral
@@ -200,9 +200,9 @@ class TestResolveKiroCli:
 
 class TestGrant:
     @pytest.mark.parametrize("atoms", ALL_ATOM_SETS, ids=lambda a: "+".join(a) or "none")
-    def test_every_atom_set_gains_cao_mcp_server_and_nothing_else(self, atoms):
-        assert k.kiro_helper_grant(atoms) == sorted(set(atoms) | {"@cao-mcp-server"})
-        assert k.kiro_helper_grant(atoms + ["@cao-mcp-server"]) == k.kiro_helper_grant(atoms)
+    def test_every_atom_set_gains_museloop_mcp_server_and_nothing_else(self, atoms):
+        assert k.kiro_helper_grant(atoms) == sorted(set(atoms) | {"@museloop-mcp-server"})
+        assert k.kiro_helper_grant(atoms + ["@museloop-mcp-server"]) == k.kiro_helper_grant(atoms)
 
     @pytest.mark.parametrize("bad", [["*"], ["fs_read", "fs_*"], ["@other"], ["read"], ["shell"]])
     def test_a_wildcard_or_non_atom_refuses(self, bad):
@@ -210,20 +210,20 @@ class TestGrant:
 
 
 class TestRender:
-    """G16: Phase 1's universal file, from the core ``cao install`` uses."""
+    """G16: Phase 1's universal file, from the core ``museloop install`` uses."""
 
     @pytest.mark.parametrize("atoms", ALL_ATOM_SETS, ids=lambda a: "+".join(a) or "none")
-    def test_the_helper_file_is_cao_installs_render_for_the_same_grant(self, store, atoms):
+    def test_the_helper_file_is_museloop_installs_render_for_the_same_grant(self, store, atoms):
         grant = grant_of(atoms)
         raw = k.render_helper_agent(AGENT, PROFILE, grant, TID)
         data = json.loads(raw)
-        server = data["mcpServers"]["cao-mcp-server"]
+        server = data["mcpServers"]["museloop-mcp-server"]
         installed = json.loads(
             install_service._render_kiro_universal_agent(
                 AgentProfile(
                     name=AGENT,
                     description="Log triage",
-                    mcpServers={"cao-mcp-server": dict(server)},
+                    mcpServers={"museloop-mcp-server": dict(server)},
                 ),
                 grant,
                 [],
@@ -242,10 +242,10 @@ class TestRender:
                 == []
             )
 
-    def test_the_helper_file_names_only_cao_mcp_server_and_carries_no_extras(
+    def test_the_helper_file_names_only_museloop_mcp_server_and_carries_no_extras(
         self, store, monkeypatch
     ):
-        monkeypatch.setenv("CAO_API_PORT", "50123")
+        monkeypatch.setenv("MUSELOOP_API_PORT", "50123")
         data = json.loads(k.render_helper_agent(AGENT, PROFILE, grant_of(), TID))
         assert data["name"] == AGENT and data["prompt"] == PROFILE.system_prompt
         assert data["description"] == PROFILE.description
@@ -260,17 +260,17 @@ class TestRender:
             "kiroUpgrade",
         } & set(data)
         (name, server), *rest = data["mcpServers"].items()
-        assert name == "cao-mcp-server" and not rest
+        assert name == "museloop-mcp-server" and not rest
         assert os.path.isabs(server["command"])
-        assert server["env"]["CAO_TERMINAL_ID"] == TID
-        assert server["env"]["CAO_API_PORT"] == "50123"
+        assert server["env"]["MUSELOOP_TERMINAL_ID"] == TID
+        assert server["env"]["MUSELOOP_API_PORT"] == "50123"
         assert server["timeout"] >= 1_200_000
 
     def test_the_sentinel_has_no_tool_and_denies_every_capability(self):
         raw = k.render_sentinel_agent()
         data = json.loads(raw)
         assert (data["name"], data["description"], data["prompt"]) == (
-            "cao-null",
+            "museloop-null",
             k.SENTINEL_DESCRIPTION,
             k.SENTINEL_PROMPT,
         )
@@ -286,27 +286,27 @@ class TestRender:
                 validate_kiro_v3_agent_bytes(
                     raw,
                     schema,
-                    expected_name="cao-null",
+                    expected_name="museloop-null",
                     launch_allowlist=[],
                     fallback_sentinel=True,
                 )
                 == []
             )
 
-    def test_the_sentinel_option_admits_only_cao_null_with_the_empty_grant(self, store):
+    def test_the_sentinel_option_admits_only_museloop_null_with_the_empty_grant(self, store):
         sentinel = k.render_sentinel_agent()
-        # Without it, cao-null is a fallback name like any other.
+        # Without it, museloop-null is a fallback name like any other.
         assert [
             f.code
             for f in validate_kiro_v3_agent_bytes(
-                sentinel, SCHEMA, expected_name="cao-null", launch_allowlist=[]
+                sentinel, SCHEMA, expected_name="museloop-null", launch_allowlist=[]
             )
         ] == ["fallback_name"]
         helper = k.render_helper_agent(AGENT, PROFILE, grant_of(), TID)
         for raw, name, allowlist in (
             (helper, AGENT, grant_of()),
-            (helper, "cao-null", []),
-            (sentinel, "cao-null", ["fs_read"]),
+            (helper, "museloop-null", []),
+            (sentinel, "museloop-null", ["fs_read"]),
             (sentinel, AGENT, []),
         ):
             findings = validate_kiro_v3_agent_bytes(
@@ -318,7 +318,7 @@ class TestRender:
         monkeypatch.setattr(
             k,
             "resolve_mcp_server_config",
-            lambda *a, **kw: {"command": "cao-mcp-server", "args": []},
+            lambda *a, **kw: {"command": "museloop-mcp-server", "args": []},
         )
         assert (
             refusal(k.render_helper_agent, AGENT, PROFILE, grant_of(), TID)
@@ -332,7 +332,7 @@ class TestCreate:
         home = prepared.home
         assert stat.S_IMODE(os.lstat(home).st_mode) == 0o700
         assert sorted(os.listdir(home)) == ["agents", "powers", "secrets.json", "settings"]
-        assert sorted(os.listdir(home / "agents")) == [f"{AGENT}.json", "cao-null.json"]
+        assert sorted(os.listdir(home / "agents")) == [f"{AGENT}.json", "museloop-null.json"]
         assert os.listdir(home / "settings") == ["cli.json"]
         for entry in (*prepared.files, prepared.secrets):
             path = home / entry.name
@@ -342,7 +342,7 @@ class TestCreate:
             assert hashlib.sha256(path.read_bytes()).hexdigest() == entry.sha256
         assert set(prepared.hashes()) == {
             "settings/cli.json",
-            "agents/cao-null.json",
+            "agents/museloop-null.json",
             f"agents/{AGENT}.json",
             "secrets.json",
         }
@@ -355,7 +355,7 @@ class TestCreate:
             "chat.enableAutoAgentUpgrade": False,
             "chat.disableTrustAllConfirmation": True,
             "chat.greeting.enabled": False,
-            "chat.defaultAgent": "cao-null",
+            "chat.defaultAgent": "museloop-null",
         }
         raw = (prepared.home / "settings" / "cli.json").read_bytes()
         assert raw == (json.dumps(k.SETTINGS_SEED, indent=2) + "\n").encode()
@@ -454,7 +454,7 @@ class TestKiroHomeRule:
             ("/Users/op", "/Users/op", "contains-home"),
             ("/Users", "/Users/op", "contains-home"),
             ("/Users/op/../op", "/Users/op", "contains-home"),
-            ("/Users/op/.aws/cao/ephemeral/kiro/0a1b2c3d", "/Users/op", None),
+            ("/Users/op/.museloop/ephemeral/kiro/0a1b2c3d", "/Users/op", None),
             ("/Users/other/kiro", "/Users/op", None),
             ("/Users/op-kiro", "/Users/op", None),
         ],
@@ -471,7 +471,7 @@ class TestKiroHomeRule:
         )
         assert k.kiro_home_ignored_reason(str(tmp_path / "link" / "x"), str(user_home)) is None
 
-    def test_a_cao_home_that_contains_home_refuses_before_anything_is_made(
+    def test_a_museloop_home_that_contains_home_refuses_before_anything_is_made(
         self, store, monkeypatch
     ):
         monkeypatch.setenv("HOME", str(k.kiro_home_path(TID) / "operator"))
@@ -485,7 +485,7 @@ class TestKiroHomeRule:
         self, store, operator_home  # noqa: F811
     ):
         # The link names an ancestor of HOME: followed, Kiro's rule would call
-        # it "contains-home". Judged on the path CAO creates, it is "exists".
+        # it "contains-home". Judged on the path MUSELOOP creates, it is "exists".
         home = k.kiro_home_path(TID)
         home.parent.mkdir(parents=True, mode=0o700)
         home.symlink_to(operator_home.home.parent)
@@ -543,9 +543,9 @@ class TestVerifyAndSeal:
             path.write_text("{}")
             path.chmod(0o400)
         elif change == "sentinel":
-            path = agents / "cao-null.json"
+            path = agents / "museloop-null.json"
             path.chmod(0o600)
-            path.write_text('{"name": "cao-null", "tools": ["*"]}')
+            path.write_text('{"name": "museloop-null", "tools": ["*"]}')
             path.chmod(0o400)
         elif change == "extra":
             (agents / f"{AGENT}.json.bak").write_text("{}")
@@ -577,7 +577,7 @@ class TestVerifyAndSeal:
         prepared = prepare()
         replace_with_same_bytes(prepared.agent_file)
         assert refusal(k.seal_launch_home, prepared) == "kiro_home_invalid:seal"
-        # The replacement is not sealed on CAO's behalf.
+        # The replacement is not sealed on MUSELOOP's behalf.
         assert stat.S_IMODE(os.lstat(prepared.agent_file).st_mode) != 0o400
 
     @pytest.mark.parametrize(
@@ -653,7 +653,7 @@ class TestHelperFiles:
             (lambda d: d.update(model="claude-x"), "kiro_agent_invalid:shape"),
             (lambda d: d.update(mcpServers={}), "kiro_agent_invalid:mcp"),
             (
-                lambda d: d["mcpServers"]["cao-mcp-server"].update(command="cao-mcp-server"),
+                lambda d: d["mcpServers"]["museloop-mcp-server"].update(command="museloop-mcp-server"),
                 "kiro_agent_invalid:mcp",
             ),
         ],
@@ -698,7 +698,7 @@ class TestHelperFiles:
 
     def test_the_grant_attested_is_the_per_launch_files_and_must_be_unchanged(self, store):
         prepared = prepare()
-        assert k.launch_agent_grant(prepared) == (grant_of(), ["cao-mcp-server"])
+        assert k.launch_agent_grant(prepared) == (grant_of(), ["museloop-mcp-server"])
         self._edit(prepared.agent_file, lambda d: d["allowedTools"].append("execute_bash"))
         assert refusal(k.launch_agent_grant, prepared) == "kiro_home_invalid:modified"
 
@@ -731,7 +731,7 @@ class TestProbeHome:
             ("powers", "populated"),
         ],
     )
-    def test_an_entry_that_is_not_cao_s_refuses(self, store, tmp_path, entry, kind):
+    def test_an_entry_that_is_not_museloop_s_refuses(self, store, tmp_path, entry, kind):
         probe = k.kiro_probe_home()
         (probe / "settings").mkdir(parents=True, mode=0o700)
         path = probe / entry
@@ -942,7 +942,7 @@ class TestGlobalHomeGuardLogsNoPath:
         monkeypatch.setattr(k, "placeholder_is_listable", lambda path: True)
         probe = k.ensure_probe_home()
         with caplog.at_level(
-            logging.WARNING, logger="cli_agent_orchestrator.providers.kiro_launch_home"
+            logging.WARNING, logger="museloop.providers.kiro_launch_home"
         ):
             assert refusal(k.check_kiro_global_home, probe) == "kiro_v3_global_home:powers"
         messages = [r.getMessage() for r in caplog.records]
@@ -962,7 +962,7 @@ class TestGlobalHomeGuardLogsNoPath:
         _arrange(operator_home, ".secrets-migrated", "absent")
         probe = k.ensure_probe_home()
         with caplog.at_level(
-            logging.WARNING, logger="cli_agent_orchestrator.providers.kiro_launch_home"
+            logging.WARNING, logger="museloop.providers.kiro_launch_home"
         ):
             assert refusal(k.check_kiro_global_home, probe) == "kiro_v3_global_home:secrets"
         messages = [r.getMessage() for r in caplog.records]
@@ -1123,14 +1123,14 @@ class TestOwnerStop:
     def test_a_process_of_another_terminal_is_never_an_owner(self, processes, tmp_path):
         """A sibling window that inherited this home keeps its processes (#1074)."""
         home = tmp_path / TID
-        own = {"KIRO_HOME": str(home), "CAO_TERMINAL_ID": TID}
-        sibling = {"KIRO_HOME": str(home), "CAO_TERMINAL_ID": "bbbbbbbb"}
+        own = {"KIRO_HOME": str(home), "MUSELOOP_TERMINAL_ID": TID}
+        sibling = {"KIRO_HOME": str(home), "MUSELOOP_TERMINAL_ID": "bbbbbbbb"}
         processes[41] = _Proc(41, "kiro-cli-chat", own)
-        processes[42] = _Proc(42, "cao-mcp-server", {"KIRO_HOME": str(home)})  # no terminal id
+        processes[42] = _Proc(42, "museloop-mcp-server", {"KIRO_HOME": str(home)})  # no terminal id
         processes[43] = _Proc(43, "python3.12", sibling)
         processes[44] = _Proc(44, "kiro-cli-chat", sibling)
         processes[45] = _Proc(
-            45, "python3.12", {**sibling, "CAO_TERMINAL_ID": ""}
+            45, "python3.12", {**sibling, "MUSELOOP_TERMINAL_ID": ""}
         )  # present, empty
         assert k.stop_kiro_home_processes(home) is True
         assert processes[41].signals == [signal.SIGTERM]
@@ -1159,7 +1159,7 @@ def test_a_real_sibling_carrying_the_home_is_not_its_owner(tmp_path):
     sleepers = {}
     try:
         for label, terminal_id in (("own", TID), ("sibling", "bbbbbbbb")):
-            env = {"KIRO_HOME": str(home), "CAO_TERMINAL_ID": terminal_id}
+            env = {"KIRO_HOME": str(home), "MUSELOOP_TERMINAL_ID": terminal_id}
             sleepers[label] = _sleeper(tmp_path, label, env)
         sibling, own = sleepers["sibling"].pid, sleepers["own"].pid
         # Without the terminal id the sibling would count: the home alone is not enough.
@@ -1338,7 +1338,7 @@ class TestRemove:
         assert rmtree_calls == []
         assert removals == []
         assert k.prepared_launch_home(TID) is prepared
-        # With chmod working again, the next removal finds every CAO file as it was made.
+        # With chmod working again, the next removal finds every MUSELOOP file as it was made.
         assert remove() is True
         assert not os.path.lexists(prepared.home)
         assert removals == [
@@ -1400,7 +1400,7 @@ class TestRemove:
         assert not os.path.lexists(prepared.home)
 
     @pytest.mark.parametrize("kind", ["directory", "symlink"])
-    def test_an_entry_cao_has_no_record_of_is_left_alone(self, store, tmp_path, kind):
+    def test_an_entry_museloop_has_no_record_of_is_left_alone(self, store, tmp_path, kind):
         home = k.kiro_home_path(TID)
         home.parent.mkdir(parents=True, exist_ok=True)
         if kind == "directory":

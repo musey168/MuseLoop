@@ -8,7 +8,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.services.agui.handoff_approval import classify_reason
+from museloop.services.agui.handoff_approval import classify_reason
 
 # ---------------------------------------------------------------------------
 # Format validation helpers

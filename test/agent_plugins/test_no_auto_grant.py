@@ -7,7 +7,7 @@ Issue #573 AC7, raised as a P2 by gutosantos82 in review 5074181308 on #584:
     silently widening deliberately-restricted roles (reviewer/supervisor) to
     include arbitrary plugin code.
 
-The mechanism predates the plugin work -- it is how ``@cao-mcp-server`` reaches a
+The mechanism predates the plugin work -- it is how ``@museloop-mcp-server`` reaches a
 profile -- but its INPUT is new: ``apply_plugin_mcp_servers`` merges plugin servers
 into ``profile.mcpServers`` before the grant site reads it.
 
@@ -25,25 +25,25 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins.installer import install as install_plugin
-from cli_agent_orchestrator.agent_plugins.mcp_delivery import (
+from museloop.agent_plugins.installer import install as install_plugin
+from museloop.agent_plugins.mcp_delivery import (
     apply_plugin_mcp_servers,
     grantable_server_names,
 )
-from cli_agent_orchestrator.agent_plugins.mcp_mapping import PRE_EXPANDED_KEY
-from cli_agent_orchestrator.agent_plugins.models import PluginSource
-from cli_agent_orchestrator.agent_plugins.store import InstalledPluginStore
-from cli_agent_orchestrator.models.provider import ProviderType
-from cli_agent_orchestrator.utils.tool_mapping import resolve_allowed_tools
+from museloop.agent_plugins.mcp_mapping import PRE_EXPANDED_KEY
+from museloop.agent_plugins.models import PluginSource
+from museloop.agent_plugins.store import InstalledPluginStore
+from museloop.models.provider import ProviderType
+from museloop.utils.tool_mapping import resolve_allowed_tools
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SRC = REPO_ROOT / "src" / "cli_agent_orchestrator"
+SRC = REPO_ROOT / "src" / "museloop"
 
-#: CAO's own operator package, whose ``mcp.json`` declares exactly one server.
+#: MUSELOOP's own operator package, whose ``mcp.json`` declares exactly one server.
 #: Used rather than a synthetic fixture because the defect is about what the
 #: *real* install path does with a *real* plugin's servers.
-OPERATOR_PACKAGE = REPO_ROOT / "agent-plugin" / "cao"
-PLUGIN_SERVER = "cao-ops"
+OPERATOR_PACKAGE = REPO_ROOT / "agent-plugin" / "museloop"
+PLUGIN_SERVER = "museloop-ops"
 
 
 class _Profile:
@@ -88,7 +88,7 @@ class TestPluginServersAreNeverAutoGranted:
         Its whole purpose is that the seat cannot do the work itself and must
         delegate; a plugin tool would invert that.
         """
-        from cli_agent_orchestrator.constants import ROLE_TOOL_DEFAULTS
+        from museloop.constants import ROLE_TOOL_DEFAULTS
 
         for role in ("supervisor", "reviewer"):
             profile = _Profile({"plugin-tools": _plugin_entry()}, allowed=None, role=role)
@@ -103,14 +103,14 @@ class TestPluginServersAreNeverAutoGranted:
         A profile that enumerated its tools stated exactly what it permits.
         """
         profile = _Profile(
-            {"plugin-tools": _plugin_entry()}, allowed=["fs_read", "@cao-mcp-server"], role=None
+            {"plugin-tools": _plugin_entry()}, allowed=["fs_read", "@museloop-mcp-server"], role=None
         )
 
         granted = resolve_allowed_tools(
             profile.allowedTools, profile.role, grantable_server_names(profile)
         )
 
-        assert granted == ["fs_read", "@cao-mcp-server"]
+        assert granted == ["fs_read", "@museloop-mcp-server"]
 
 
 class TestNamingItExplicitlyStillWorks:
@@ -212,7 +212,7 @@ class TestEveryGrantSiteUsesTheHelper:
         """Both, because calling without importing is a latent ``NameError``.
 
         A substring check for the call alone passed while one site had the call and
-        no import -- caught here rather than at runtime on ``cao launch``. The
+        no import -- caught here rather than at runtime on ``museloop launch``. The
         import is verified through the AST so a name in a comment or docstring
         cannot satisfy it.
         """
@@ -321,13 +321,13 @@ class _Installer:
         return json.loads(self.opencode_config_file.read_text(encoding="utf-8"))
 
     def opencode_sidecar(self) -> dict:
-        path = self.opencode_config_file.with_name("cao-grants.json")
+        path = self.opencode_config_file.with_name("museloop-grants.json")
         return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
 @pytest.fixture
 def plugin_in_default_store(skills_dir) -> InstalledPluginStore:
-    """Install the real ``cao`` package into the **default** store.
+    """Install the real ``museloop`` package into the **default** store.
 
     ``install_agent`` calls ``apply_plugin_mcp_servers`` with no ``store=``
     override, so the default-constructed store is the only one on the real path —
@@ -352,7 +352,7 @@ def installer(plugin_in_default_store, skills_dir, tmp_path, monkeypatch):
     """Run a real ``install_agent`` against fully redirected paths.
 
     Every sink ``install_agent`` writes to is relocated under ``tmp_path``:
-    without this the call reaches the operator's real ``~/.aws`` (the local
+    without this the call reaches the operator's real ``~/.museloop`` (the local
     profile store, the Kiro agent dir, and OpenCode's shared ``opencode.json``
     plus its grant sidecar).
     """
@@ -364,37 +364,37 @@ def installer(plugin_in_default_store, skills_dir, tmp_path, monkeypatch):
         directory.mkdir(parents=True, exist_ok=True)
 
     for target, value in (
-        ("cli_agent_orchestrator.services.profile_store.LOCAL_AGENT_STORE_DIR", local_store),
-        ("cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", local_store),
-        ("cli_agent_orchestrator.services.install_service.AGENT_CONTEXT_DIR", context_dir),
-        ("cli_agent_orchestrator.services.install_service.KIRO_AGENTS_DIR", kiro_dir),
-        ("cli_agent_orchestrator.services.install_service.SKILLS_DIR", skills_dir),
+        ("museloop.services.profile_store.LOCAL_AGENT_STORE_DIR", local_store),
+        ("museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", local_store),
+        ("museloop.services.install_service.AGENT_CONTEXT_DIR", context_dir),
+        ("museloop.services.install_service.KIRO_AGENTS_DIR", kiro_dir),
+        ("museloop.services.install_service.SKILLS_DIR", skills_dir),
         (
-            "cli_agent_orchestrator.services.install_service.OPENCODE_AGENTS_DIR",
+            "museloop.services.install_service.OPENCODE_AGENTS_DIR",
             opencode_dir / "agents",
         ),
         (
-            "cli_agent_orchestrator.utils.opencode_config.OPENCODE_CONFIG_FILE",
+            "museloop.utils.opencode_config.OPENCODE_CONFIG_FILE",
             opencode_dir / "opencode.json",
         ),
     ):
         monkeypatch.setattr(target, value)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.install_service.ensure_skills_symlink", lambda: None
+        "museloop.services.install_service.ensure_skills_symlink", lambda: None
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_agent_dirs", lambda: {}
+        "museloop.services.settings_service.get_agent_dirs", lambda: {}
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", lambda: []
+        "museloop.services.settings_service.get_extra_agent_dirs", lambda: []
     )
 
-    from cli_agent_orchestrator.services.install_service import install_agent
+    from museloop.services.install_service import install_agent
 
     def _install(name: str, provider: str, *, allowed=None, role="developer"):
         allowed_block = ""
         if allowed is not None:
-            # ``@cao-ops`` must be quoted: ``@`` cannot start a YAML token.
+            # ``@museloop-ops`` must be quoted: ``@`` cannot start a YAML token.
             allowed_block = "allowedTools:\n" + "".join(
                 f"  - {json.dumps(tool)}\n" for tool in allowed
             )
@@ -454,7 +454,7 @@ class TestTheInstallPathActuallyExcludesThem:
         """The same rule on the provider that persists what it granted.
 
         OpenCode's per-agent ``tools`` map is its ``@<server>`` equivalent, and
-        ``cao-grants.json`` is CAO's record of the keys it wrote there. A rule
+        ``museloop-grants.json`` is MUSELOOP's record of the keys it wrote there. A rule
         that holds for Kiro and not for OpenCode is not a rule.
         """
         installer.run("unnamed-agent", ProviderType.OPENCODE_CLI.value)
@@ -465,7 +465,7 @@ class TestTheInstallPathActuallyExcludesThem:
         assert PLUGIN_SERVER in config["mcp"], "the server must still be DELIVERED"
         recorded = sidecar.get("agents", {}).get("unnamed-agent", [])
         assert f"{PLUGIN_SERVER}*" not in recorded, (
-            f"cao-grants.json records {recorded} for an agent that never named "
+            f"museloop-grants.json records {recorded} for an agent that never named "
             f"{PLUGIN_SERVER} — the plugin tool was granted through OpenCode's "
             f"agent.<id>.tools map."
         )
@@ -508,7 +508,7 @@ class TestADocumentedGlobGrantIsHonored:
         installer.run(
             "glob-agent",
             ProviderType.OPENCODE_CLI.value,
-            allowed=["fs_read", "@cao-op*"],
+            allowed=["fs_read", "@museloop-op*"],
         )
 
         config = installer.opencode_json()
@@ -517,7 +517,7 @@ class TestADocumentedGlobGrantIsHonored:
         assert PLUGIN_SERVER in config["mcp"]
         agent_tools = config.get("agent", {}).get("glob-agent", {}).get("tools", {})
         assert agent_tools.get(f"{PLUGIN_SERVER}*") is True, (
-            f"the documented @cao-op* grant authorized nothing: agent.glob-agent.tools is "
+            f"the documented @museloop-op* grant authorized nothing: agent.glob-agent.tools is "
             f"{agent_tools} while {PLUGIN_SERVER} was written and enabled "
             f"(docs/agent-plugins.md:207)"
         )
@@ -534,13 +534,13 @@ class TestADocumentedGlobGrantIsHonored:
         installer.run(
             "glob-agent-kiro",
             ProviderType.KIRO_CLI.value,
-            allowed=["fs_read", "@cao-op*"],
+            allowed=["fs_read", "@museloop-op*"],
         )
 
         emitted = installer.kiro_json("glob-agent-kiro")
 
         assert PLUGIN_SERVER in emitted["mcpServers"]
-        assert "@cao-op*" in emitted["allowedTools"]
+        assert "@museloop-op*" in emitted["allowedTools"]
 
     def test_a_non_matching_glob_still_denies(self, installer):
         """The control that keeps the fix from being "grant on any pattern"."""
@@ -560,7 +560,7 @@ class TestADocumentedGlobGrantIsHonored:
         )
 
     def test_the_glob_grant_is_case_sensitive(self, installer):
-        """``@CAO-OP*`` must not match ``cao-ops`` on any platform.
+        """``@MUSELOOP-OP*`` must not match ``museloop-ops`` on any platform.
 
         ``fnmatch.fnmatch`` case-folds wherever ``os.path.normcase`` does, so a
         case-insensitive host would widen this grant. The rule uses
@@ -569,7 +569,7 @@ class TestADocumentedGlobGrantIsHonored:
         installer.run(
             "shouty-agent",
             ProviderType.OPENCODE_CLI.value,
-            allowed=["fs_read", "@CAO-OP*"],
+            allowed=["fs_read", "@MUSELOOP-OP*"],
         )
 
         config = installer.opencode_json()

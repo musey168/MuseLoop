@@ -9,9 +9,9 @@ import dataclasses
 
 import pytest
 
-from cli_agent_orchestrator.constants import MEMORY_ARCHIVE_DEFAULT_FORMAT
-from cli_agent_orchestrator.services import memory_archive
-from cli_agent_orchestrator.services.memory_archive import (
+from museloop.constants import MEMORY_ARCHIVE_DEFAULT_FORMAT
+from museloop.services import memory_archive
+from museloop.services.memory_archive import (
     ExportReport,
     ImportReport,
     MemoryArchiveBackend,

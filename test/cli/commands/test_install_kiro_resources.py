@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from cli_agent_orchestrator.cli.commands.install import install
+from museloop.cli.commands.install import install
 
 
 @pytest.mark.parametrize("source_kind", ["file", "name"])

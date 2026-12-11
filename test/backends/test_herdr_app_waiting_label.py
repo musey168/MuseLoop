@@ -1,7 +1,7 @@
-"""``cao.waiting``: the herdr-app backend publishes how many workers a terminal waits on.
+"""``museloop.waiting``: the herdr-app backend publishes how many workers a terminal waits on.
 
 Spec ``herdr-app-role-labels``: "A terminal that waits on workers carries
-``cao.waiting``" and "``cao.waiting`` is reserved" (design D38).
+``museloop.waiting``" and "``museloop.waiting`` is reserved" (design D38).
 """
 
 import logging
@@ -9,20 +9,20 @@ from test.backends.fake_hc import FakeHc
 
 import pytest
 
-from cli_agent_orchestrator.backends.base import TerminalBackend, TerminalBackendError
-from cli_agent_orchestrator.backends.herdr_app_backend import HerdrAppBackend
-from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
-from cli_agent_orchestrator.backends.tmux_backend import TmuxBackend
-from cli_agent_orchestrator.clients import hc_rpc
-from cli_agent_orchestrator.clients.hc_rpc import (
+from museloop.backends.base import TerminalBackend, TerminalBackendError
+from museloop.backends.herdr_app_backend import HerdrAppBackend
+from museloop.backends.herdr_backend import HerdrBackend
+from museloop.backends.tmux_backend import TmuxBackend
+from museloop.clients import hc_rpc
+from museloop.clients.hc_rpc import (
     REQUIRED_METHODS,
     HcNotSentError,
     HcRpcClient,
     HcRpcError,
 )
 
-APP_LOGGER = "cli_agent_orchestrator.backends.herdr_app_backend"
-WAITING = "cao.waiting"
+APP_LOGGER = "museloop.backends.herdr_app_backend"
+WAITING = "museloop.waiting"
 
 
 @pytest.fixture
@@ -33,15 +33,15 @@ def hc():
 @pytest.fixture
 def backend(hc, monkeypatch):
     monkeypatch.setattr(
-        "cli_agent_orchestrator.utils.mcp_resolution.cao_server_env",
-        lambda: {"CAO_API": "http://x"},
+        "museloop.utils.mcp_resolution.museloop_server_env",
+        lambda: {"MUSELOOP_API": "http://x"},
     )
-    return HerdrAppBackend(herdr_app_session="cao", client=hc)
+    return HerdrAppBackend(herdr_app_session="museloop", client=hc)
 
 
 def _terminal(backend, hc, terminal_id, **extra):
-    """A live CAO terminal of this server, as the core lists it."""
-    labels = {**backend._managed, "cao.terminal_id": terminal_id, "cao.session": "cao-a"}
+    """A live MUSELOOP terminal of this server, as the core lists it."""
+    labels = {**backend._managed, "museloop.terminal_id": terminal_id, "museloop.session": "museloop-a"}
     return hc.add_terminal({**labels, **extra})
 
 
@@ -162,14 +162,14 @@ def test_a_partial_pass_leaves_other_labels_alone(backend, hc):
     assert other["labels"][WAITING] == "1"
 
 
-def test_a_complete_pass_never_touches_a_terminal_of_another_cao_home(backend, hc):
+def test_a_complete_pass_never_touches_a_terminal_of_another_museloop_home(backend, hc):
     mine = _terminal(backend, hc, "c1c1c1c1", **{WAITING: "2"})
     foreign = hc.add_terminal(
         {
-            "cao.managed": "1",
-            "cao.home": "someoneelse00000",
-            "cao.terminal_id": "e3e3e3e3",
-            "cao.session": "cao-a",
+            "museloop.managed": "1",
+            "museloop.home": "someoneelse00000",
+            "museloop.terminal_id": "e3e3e3e3",
+            "museloop.session": "museloop-a",
             WAITING: "4",
         }
     )
@@ -180,8 +180,8 @@ def test_a_complete_pass_never_touches_a_terminal_of_another_cao_home(backend, h
     assert WAITING not in mine["labels"]
 
 
-def test_a_terminal_that_is_not_cao_managed_is_never_touched(backend, hc):
-    bystander = hc.add_terminal({WAITING: "7", "cao.terminal_id": "f4f4f4f4"})
+def test_a_terminal_that_is_not_museloop_managed_is_never_touched(backend, hc):
+    bystander = hc.add_terminal({WAITING: "7", "museloop.terminal_id": "f4f4f4f4"})
 
     backend.set_waiting_counts({"f4f4f4f4": 0}, complete=True)
 
@@ -233,14 +233,14 @@ def test_a_core_that_stops_answering_ends_the_pass_after_one_failure(backend, hc
 
     hc.call = hung
     with caplog.at_level(logging.DEBUG, logger=APP_LOGGER):
-        backend.set_waiting_counts({t["labels"]["cao.terminal_id"]: 1 for t in terminals})
+        backend.set_waiting_counts({t["labels"]["museloop.terminal_id"]: 1 for t in terminals})
 
     assert len(attempts) == 1
     assert len(_warnings(caplog)) == 1, _warnings(caplog)
     assert "next sweep" in _warnings(caplog)[0]
 
     hc.call = real_call  # the core answers again: the next pass writes every label
-    backend.set_waiting_counts({t["labels"]["cao.terminal_id"]: 1 for t in terminals})
+    backend.set_waiting_counts({t["labels"]["museloop.terminal_id"]: 1 for t in terminals})
 
     assert [t["labels"][WAITING] for t in terminals] == ["1"] * 4
 
@@ -295,23 +295,23 @@ class _SilentOnLabel:
 def test_the_real_client_losing_a_write_to_a_silent_core_ends_the_pass(monkeypatch):
     """Ties the stop to what ``HcRpcClient`` raises, not to a hand-made error."""
     monkeypatch.setattr(
-        "cli_agent_orchestrator.utils.mcp_resolution.cao_server_env",
-        lambda: {"CAO_API": "http://x"},
+        "museloop.utils.mcp_resolution.museloop_server_env",
+        lambda: {"MUSELOOP_API": "http://x"},
     )
-    probe = HerdrAppBackend(herdr_app_session="cao", client=FakeHc())
+    probe = HerdrAppBackend(herdr_app_session="museloop", client=FakeHc())
     terminals = [
         {
             "address": f"t{n}",
             "state": "live",
-            "labels": {**probe._managed, "cao.terminal_id": f"{n}{n}{n}{n}{n}{n}{n}{n}"},
+            "labels": {**probe._managed, "museloop.terminal_id": f"{n}{n}{n}{n}{n}{n}{n}{n}"},
         }
         for n in "abcd"
     ]
     _SilentOnLabel.labels_written = 0
     monkeypatch.setattr(hc_rpc, "_Connection", lambda _session: _SilentOnLabel(terminals))
-    backend = HerdrAppBackend(herdr_app_session="cao", client=HcRpcClient("cao"))
+    backend = HerdrAppBackend(herdr_app_session="museloop", client=HcRpcClient("museloop"))
 
-    backend.set_waiting_counts({t["labels"]["cao.terminal_id"]: 1 for t in terminals})
+    backend.set_waiting_counts({t["labels"]["museloop.terminal_id"]: 1 for t in terminals})
 
     assert _SilentOnLabel.labels_written == 1
 
@@ -384,16 +384,16 @@ def test_a_label_already_at_999_is_not_rewritten_for_a_larger_count(backend, hc)
 def test_a_caller_cannot_set_waiting_through_extra_labels(backend, hc, tmp_path, caplog, method):
     with caplog.at_level(logging.WARNING, logger=APP_LOGGER):
         getattr(backend, method)(
-            "cao-a",
+            "museloop-a",
             "w1",
             "aaaa0001",
             str(tmp_path),
-            extra_labels={WAITING: "3", "cao.profile": "developer"},
+            extra_labels={WAITING: "3", "museloop.profile": "developer"},
         )
 
     labels = hc.calls_to("terminal.run")[-1]["labels"]
     assert WAITING not in labels
-    assert labels["cao.profile"] == "developer"
+    assert labels["museloop.profile"] == "developer"
     assert any(WAITING in w for w in _warnings(caplog)), _warnings(caplog)
 
 

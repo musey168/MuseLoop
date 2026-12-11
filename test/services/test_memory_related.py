@@ -9,14 +9,14 @@ from pathlib import Path
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.api import main as api_main
-from cli_agent_orchestrator.mcp_server import server
-from cli_agent_orchestrator.services import memory_eligibility
-from cli_agent_orchestrator.services.memory_relationship_service import (
+from museloop.api import main as api_main
+from museloop.mcp_server import server
+from museloop.services import memory_eligibility
+from museloop.services.memory_relationship_service import (
     MemoryRelationshipService,
 )
-from cli_agent_orchestrator.services.memory_service import InvalidRelatedArgument, MemoryService
-from cli_agent_orchestrator.services.vault.reader import MEMORY_MANAGER_PROFILE
+from museloop.services.memory_service import InvalidRelatedArgument, MemoryService
+from museloop.services.vault.reader import MEMORY_MANAGER_PROFILE
 
 
 def _run(coro):
@@ -45,7 +45,7 @@ class _ExcludeHidden:
 
 @pytest.fixture
 def service(tmp_path: Path, isolated_memory_db, monkeypatch) -> MemoryService:
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     monkeypatch.setattr(memory_eligibility, "_SOURCES", {})
     monkeypatch.setattr(settings_service, "is_memory_content_links_enabled", lambda: True)
@@ -128,7 +128,7 @@ def test_memory_related_tool_calls_local_service(monkeypatch) -> None:
 
 
 def test_memory_related_tool_uses_remote_gateway(monkeypatch) -> None:
-    from cli_agent_orchestrator.services import memory_gateway
+    from museloop.services import memory_gateway
 
     expected = {"success": True, "key": "remote", "edges": [], "neighbours": []}
     monkeypatch.setattr(memory_gateway, "remote_memory_url", lambda: "http://localhost")
@@ -144,7 +144,7 @@ def test_memory_related_tool_uses_remote_gateway(monkeypatch) -> None:
 
 
 def test_related_does_not_record_access(service, isolated_memory_db) -> None:
-    from cli_agent_orchestrator.clients.database import MemoryMetadataModel
+    from museloop.clients.database import MemoryMetadataModel
 
     _run(service.store("target", scope="global", key="target"))
     _run(service.store("source", scope="global", key="source"))
@@ -245,7 +245,7 @@ def test_memory_manager_cannot_read_private_scope_related_via_internal_route(
 def test_related_keeps_superseded_memories_visible_for_explicit_callers(
     service, isolated_memory_db, monkeypatch
 ) -> None:
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     monkeypatch.setattr(settings_service, "is_memory_lifecycle_enabled", lambda: True)
     _run(service.store("old hook", scope="global", key="old-fact"))
@@ -416,14 +416,14 @@ def test_remote_related_end_to_end_through_the_gateway_and_the_route(service, mo
     """The gateway's _post talks to the real route: success, 404, 409 and 422 keep their reasons."""
     from fastapi.testclient import TestClient
 
-    from cli_agent_orchestrator.services import memory_gateway
+    from museloop.services import memory_gateway
 
     _run(service.store("target body", scope="global", key="target"))
     _run(service.store("Source hook. [[target]]", scope="global", key="source"))
     _run(service.store("first copy", scope="global", key="dup"))
     _run(service.store("second copy", scope="federated", key="dup"))
     client = TestClient(api_main.app, base_url="http://localhost")
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://localhost")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://localhost")
     monkeypatch.setattr(api_main, "_get_memory_service", lambda: service)
     monkeypatch.setattr(
         memory_gateway.requests,

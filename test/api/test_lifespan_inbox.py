@@ -29,10 +29,10 @@ from unittest.mock import ANY, AsyncMock, MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.api.main import app, lifespan
-from cli_agent_orchestrator.backends.herdr_app_backend import HerdrAppBackend
-from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
-from cli_agent_orchestrator.plugins import PluginRegistry
+from museloop.api.main import app, lifespan
+from museloop.backends.herdr_app_backend import HerdrAppBackend
+from museloop.backends.herdr_backend import HerdrBackend
+from museloop.plugins import PluginRegistry
 
 # --- Test doubles -------------------------------------------------------
 
@@ -98,7 +98,7 @@ def _patched_lifespan(backend: object, tasks: list):
     with ExitStack() as stack:
 
         def patch_main(name: str, **kwargs):
-            return stack.enter_context(patch(f"cli_agent_orchestrator.api.main.{name}", **kwargs))
+            return stack.enter_context(patch(f"museloop.api.main.{name}", **kwargs))
 
         # Intercept task creation so no real background tasks run.
         stack.enter_context(patch("asyncio.create_task", _make_fake_create_task(tasks)))
@@ -108,7 +108,7 @@ def _patched_lifespan(backend: object, tasks: list):
         patch_main("init_db")
         stack.enter_context(
             patch(
-                "cli_agent_orchestrator.services.memory_reconciliation.reconcile_memory_startup",
+                "museloop.services.memory_reconciliation.reconcile_memory_startup",
                 return_value=None,
             )
         )
@@ -138,14 +138,14 @@ class TestLifespanInboxWiring:
         # Arrange
         tasks: list = []
         backend = MagicMock(spec=HerdrBackend)
-        backend.herdr_session = "cao"
+        backend.herdr_session = "museloop"
 
         # Act
         with _patched_lifespan(backend, tasks) as mocks:
             async with lifespan(app):
                 # Assert (startup)
                 mocks.herdr_cls.assert_called_once_with(
-                    herdr_session="cao",
+                    herdr_session="museloop",
                     delivery_callback=ANY,
                 )
                 # The delivery callback must be a callable closure.
@@ -166,12 +166,12 @@ class TestLifespanInboxWiring:
         the logs, and the live smoke's verdict reads that tag."""
         tasks: list = []
         backend = MagicMock(spec=HerdrBackend)
-        backend.herdr_session = "cao"
+        backend.herdr_session = "museloop"
         with _patched_lifespan(backend, tasks) as mocks:
             async with lifespan(app):
                 callback = mocks.herdr_cls.call_args.kwargs["delivery_callback"]
                 with patch(
-                    "cli_agent_orchestrator.api.main.inbox_service.deliver_pending",
+                    "museloop.api.main.inbox_service.deliver_pending",
                     return_value=1,
                 ) as deliver:
                     assert callback("tid1", "herdr-event") == 1
@@ -201,7 +201,7 @@ class TestLifespanInboxWiring:
         # Arrange
         tasks: list = []
         backend = MagicMock(spec=HerdrBackend)
-        backend.herdr_session = "cao"
+        backend.herdr_session = "museloop"
 
         # Act
         with _patched_lifespan(backend, tasks) as mocks:
@@ -250,13 +250,13 @@ class TestLifespanInboxWiring:
 
         with (
             patch(
-                "cli_agent_orchestrator.api.main.terminal_service."
+                "museloop.api.main.terminal_service."
                 "recover_interrupted_deferred_init_external_owners",
                 new_callable=AsyncMock,
                 return_value=False,
             ) as recover,
             patch(
-                "cli_agent_orchestrator.api.main.terminal_service."
+                "museloop.api.main.terminal_service."
                 "retry_interrupted_deferred_init_external_owners",
                 new=retry_mock,
             ),
@@ -302,7 +302,7 @@ class TestLifespanHerdrAppWiring:
         backend = MagicMock(spec=HerdrAppBackend)
         with (
             _patched_lifespan(backend, tasks) as mocks,
-            patch("cli_agent_orchestrator.api.main.inbox_service") as inbox,
+            patch("museloop.api.main.inbox_service") as inbox,
         ):
             async with lifespan(app):
                 callback = mocks.herdr_app_cls.call_args.args[1]
@@ -313,7 +313,7 @@ class TestLifespanHerdrAppWiring:
     async def test_tmux_and_herdr_backends_skip_herdr_app_service(self) -> None:
         for backend in (MagicMock(), MagicMock(spec=HerdrBackend)):
             if isinstance(backend, HerdrBackend):
-                backend.herdr_session = "cao"
+                backend.herdr_session = "museloop"
             tasks: list = []
             with _patched_lifespan(backend, tasks) as mocks:
                 async with lifespan(app):

@@ -9,8 +9,8 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.decisions.catalog import MatchCatalog, ModelFacts, load_catalog
-from cli_agent_orchestrator.decisions.match import (
+from museloop.decisions.catalog import MatchCatalog, ModelFacts, load_catalog
+from museloop.decisions.match import (
     MATCH_RULES,
     TIEBREAKS,
     MatchInputs,
@@ -19,7 +19,7 @@ from cli_agent_orchestrator.decisions.match import (
     match,
     routing_needs,
 )
-from cli_agent_orchestrator.services.model_tiers import TIERS
+from museloop.services.model_tiers import TIERS
 
 HARD = {"claude_code": "hard", "codex": "hard", "kiro_cli": "hard"}
 MODEL_TIERS = {
@@ -469,7 +469,7 @@ def test_never_widens(drawn):
 
 
 # #810, as amended on 2026-11-05: a decider can never raise a helper's tier, providers or tools.
-# CAO's own match may raise the tier, only to a model the operator declared and only up to
+# MUSELOOP's own match may raise the tier, only to a model the operator declared and only up to
 # ephemeral.max_tier (the band's ceiling), and never raises providers or tools.
 
 
@@ -510,8 +510,8 @@ def test_810_a_raise_needs_a_declaration_even_when_model_tiers_maps_the_model():
 def test_810_the_match_has_no_tool_input_or_output():
     from dataclasses import fields
 
-    from cli_agent_orchestrator.decisions.match import MatchResult
-    from cli_agent_orchestrator.decisions.types import LaunchPlan
+    from museloop.decisions.match import MatchResult
+    from museloop.decisions.types import LaunchPlan
 
     # Structural: nothing the match reads or returns, and nothing a plan carries, is a tool.
     for kind in (MatchInputs, MatchResult, LaunchPlan):
@@ -556,8 +556,8 @@ def test_an_empty_catalog_is_valid_and_covers_nothing():
 # The order tie-break must not depend on hash order: a set-based pick would vary by seed.
 _PROBE = r"""
 import json
-from cli_agent_orchestrator.decisions.catalog import load_catalog
-from cli_agent_orchestrator.decisions.match import MatchInputs, match
+from museloop.decisions.catalog import load_catalog
+from museloop.decisions.match import MatchInputs, match
 tiers = {p: {"large": p + "-l", "medium": p + "-m"} for p in ("claude_code", "codex", "kiro_cli", "mock_cli")}
 models = {p: {p + "-l": {"context_tokens": 1000000, "cost": "medium", "good_for": ["read_only"]}}
           for p in ("mock_cli", "kiro_cli", "codex")}

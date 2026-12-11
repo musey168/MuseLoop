@@ -4,14 +4,14 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.constants import API_BASE_URL
-from cli_agent_orchestrator.utils import orchestration as orch
+from museloop.constants import API_BASE_URL
+from museloop.utils import orchestration as orch
 
 _TARGETS = [
-    pytest.param("http://cao-worker-1:9889", None, id="remote"),
+    pytest.param("http://museloop-worker-1:9889", None, id="remote"),
     pytest.param(API_BASE_URL, {"Authorization": "Bearer local-machine-token"}, id="local"),
 ]
-_SRV = "cli_agent_orchestrator.utils.orchestration"
+_SRV = "museloop.utils.orchestration"
 
 
 @pytest.mark.parametrize("base_url, expected_headers", _TARGETS)
@@ -28,7 +28,7 @@ def test_assign_bearer_is_scoped_to_target(
     expected_headers: dict[str, str] | None,
 ) -> None:
     mock_post.return_value.status_code = 200
-    mock_post.return_value.json.return_value = {"id": "beef0002", "session_name": "cao-worker"}
+    mock_post.return_value.json.return_value = {"id": "beef0002", "session_name": "museloop-worker"}
 
     result = orch._assign_remote(
         agent_profile="developer",
@@ -39,7 +39,7 @@ def test_assign_bearer_is_scoped_to_target(
         engine=None,
         model=None,
         use_worktree=False,
-        callback_url="http://cao-supervisor:9889",
+        callback_url="http://museloop-supervisor:9889",
     )
 
     assert result["success"] is True

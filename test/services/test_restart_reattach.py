@@ -17,21 +17,21 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.api import main
-from cli_agent_orchestrator.api.main import app, lifespan
-from cli_agent_orchestrator.backends.base import TerminalCleanupOutcome, TerminalCleanupResult
-from cli_agent_orchestrator.clients import database as db
-from cli_agent_orchestrator.constants import (
+from museloop.api import main
+from museloop.api.main import app, lifespan
+from museloop.backends.base import TerminalCleanupOutcome, TerminalCleanupResult
+from museloop.clients import database as db
+from museloop.constants import (
     PIPE_LIVENESS_MAX_COLD_START_ATTEMPTS,
     PIPE_LIVENESS_STALL_CHECKS,
     PIPE_LIVENESS_TAIL_LINES,
 )
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.services import ephemeral_service, fifo_reader
-from cli_agent_orchestrator.services import terminal_service as ts
-from cli_agent_orchestrator.services.event_bus import bus
-from cli_agent_orchestrator.services.fifo_reader import FifoManager
-from cli_agent_orchestrator.services.status_monitor import StatusMonitor
+from museloop.models.terminal import TerminalStatus
+from museloop.services import ephemeral_service, fifo_reader
+from museloop.services import terminal_service as ts
+from museloop.services.event_bus import bus
+from museloop.services.fifo_reader import FifoManager
+from museloop.services.status_monitor import StatusMonitor
 
 
 def _make_pipe_backend(*, live_ids=None, viewport=""):
@@ -58,7 +58,7 @@ def _insert_ephemeral_row(
     terminal_id: str,
     *,
     state: str,
-    session_name: str = "cao-sess",
+    session_name: str = "museloop-sess",
 ) -> None:
     now = datetime.now(timezone.utc)
     with db.SessionLocal() as session:
@@ -118,24 +118,24 @@ class TestAttachOutputPipeline:
         backend.pipe_pane.side_effect = lambda s, w, p: events.append(f"pipe:{s}:{w}:{p}")
         monkeypatch.setattr(ts, "get_backend", lambda: backend)
 
-        ts.attach_output_pipeline("term-1", "cao-s", "win-1", replace_existing=True)
+        ts.attach_output_pipeline("term-1", "museloop-s", "win-1", replace_existing=True)
 
         assert events == [
             "create_reader",
-            "stop:cao-s:win-1",
-            f"pipe:cao-s:win-1:{fifo_dir / 'term-1.fifo'}",
+            "stop:museloop-s:win-1",
+            f"pipe:museloop-s:win-1:{fifo_dir / 'term-1.fifo'}",
         ]
         # Verify watchdog callbacks use the same probe and stop-then-start re-arm.
         kwargs = fake_fifo.create_reader.call_args.kwargs
         kwargs["pane_probe"]()
         backend.get_history.assert_called_once_with(
-            "cao-s", "win-1", tail_lines=PIPE_LIVENESS_TAIL_LINES
+            "museloop-s", "win-1", tail_lines=PIPE_LIVENESS_TAIL_LINES
         )
         backend.stop_pipe_pane.reset_mock()
         backend.pipe_pane.reset_mock()
         kwargs["rearm"]()
-        backend.stop_pipe_pane.assert_called_once_with("cao-s", "win-1")
-        backend.pipe_pane.assert_called_once_with("cao-s", "win-1", str(fifo_dir / "term-1.fifo"))
+        backend.stop_pipe_pane.assert_called_once_with("museloop-s", "win-1")
+        backend.pipe_pane.assert_called_once_with("museloop-s", "win-1", str(fifo_dir / "term-1.fifo"))
 
     def test_create_path_skips_stop_pipe_pane(self, monkeypatch, tmp_path):
         fifo_dir = tmp_path / "fifos"
@@ -148,11 +148,11 @@ class TestAttachOutputPipeline:
         backend = MagicMock()
         monkeypatch.setattr(ts, "get_backend", lambda: backend)
 
-        ts.attach_output_pipeline("term-2", "cao-s", "win-2", replace_existing=False)
+        ts.attach_output_pipeline("term-2", "museloop-s", "win-2", replace_existing=False)
 
         fake_fifo.create_reader.assert_called_once()
         backend.stop_pipe_pane.assert_not_called()
-        backend.pipe_pane.assert_called_once_with("cao-s", "win-2", str(fifo_dir / "term-2.fifo"))
+        backend.pipe_pane.assert_called_once_with("museloop-s", "win-2", str(fifo_dir / "term-2.fifo"))
 
     def test_failure_during_pipe_pane_stops_reader_and_reraises(self, monkeypatch, tmp_path):
         fifo_dir = tmp_path / "fifos"
@@ -167,11 +167,11 @@ class TestAttachOutputPipeline:
         monkeypatch.setattr(ts, "get_backend", lambda: backend)
 
         with pytest.raises(RuntimeError, match="pane gone"):
-            ts.attach_output_pipeline("term-3", "cao-s", "win-3", replace_existing=True)
+            ts.attach_output_pipeline("term-3", "museloop-s", "win-3", replace_existing=True)
 
         fake_fifo.create_reader.assert_called_once()
         assert fake_fifo.create_reader.call_args.kwargs["cold_start_check"] is False
-        backend.stop_pipe_pane.assert_called_once_with("cao-s", "win-3")
+        backend.stop_pipe_pane.assert_called_once_with("museloop-s", "win-3")
         fake_fifo.stop_reader.assert_called_once_with("term-3")
 
     def test_replace_existing_disables_cold_start_check_and_create_enables_it(
@@ -185,11 +185,11 @@ class TestAttachOutputPipeline:
         monkeypatch.setattr(ts, "fifo_manager", fake_fifo)
         monkeypatch.setattr(ts, "get_backend", lambda: MagicMock())
 
-        ts.attach_output_pipeline("term-new", "cao-s", "win-1", replace_existing=False)
+        ts.attach_output_pipeline("term-new", "museloop-s", "win-1", replace_existing=False)
         assert fake_fifo.create_reader.call_args.kwargs["cold_start_check"] is True
 
         fake_fifo.create_reader.reset_mock()
-        ts.attach_output_pipeline("term-surv", "cao-s", "win-2", replace_existing=True)
+        ts.attach_output_pipeline("term-surv", "museloop-s", "win-2", replace_existing=True)
         assert fake_fifo.create_reader.call_args.kwargs["cold_start_check"] is False
 
     def test_redundant_attach_does_not_toggle_pipe_or_stop_existing_reader(
@@ -209,7 +209,7 @@ class TestAttachOutputPipeline:
 
         try:
             # First attach creates the reader and opens pipe-pane once.
-            ts.attach_output_pipeline("term-dup", "cao-s", "win-dup", replace_existing=False)
+            ts.attach_output_pipeline("term-dup", "museloop-s", "win-dup", replace_existing=False)
             assert backend.pipe_pane.call_count == 1
             assert "term-dup" in fresh_fifo._readers
 
@@ -219,8 +219,8 @@ class TestAttachOutputPipeline:
             backend.stop_pipe_pane.reset_mock()
             backend.pipe_pane.side_effect = RuntimeError("must not be called")
 
-            ts.attach_output_pipeline("term-dup", "cao-s", "win-dup", replace_existing=False)
-            ts.attach_output_pipeline("term-dup", "cao-s", "win-dup", replace_existing=True)
+            ts.attach_output_pipeline("term-dup", "museloop-s", "win-dup", replace_existing=False)
+            ts.attach_output_pipeline("term-dup", "museloop-s", "win-dup", replace_existing=True)
 
             backend.pipe_pane.assert_not_called()
             backend.stop_pipe_pane.assert_not_called()
@@ -246,7 +246,7 @@ class TestAttachOutputPipeline:
         monkeypatch.setattr(ts, "get_backend", lambda: backend)
 
         with pytest.raises(RuntimeError, match="original attach error"):
-            ts.attach_output_pipeline("term-err", "cao-s", "win-err")
+            ts.attach_output_pipeline("term-err", "museloop-s", "win-err")
 
 
 class TestReattachSurvivingTerminals:
@@ -259,7 +259,7 @@ class TestReattachSurvivingTerminals:
         (tmp_path / "fifos").mkdir()
 
     def test_skips_event_inbox_backend(self, monkeypatch):
-        db.create_terminal("term-live", "cao-s", "win-live", "kiro_cli")
+        db.create_terminal("term-live", "museloop-s", "win-live", "kiro_cli")
         backend = MagicMock()
         backend.supports_event_inbox.return_value = True
         monkeypatch.setattr(ts, "get_backend", lambda: backend)
@@ -273,44 +273,44 @@ class TestReattachSurvivingTerminals:
 
     def test_skips_error_kept_ephemeral_residue_and_dead_but_reattaches_live(self, monkeypatch):
         # 1. Live surviving non-ephemeral terminal -> RE-ATTACH
-        db.create_terminal("term-live", "cao-s", "win-live", "kiro_cli")
+        db.create_terminal("term-live", "museloop-s", "win-live", "kiro_cli")
         # 2. Live ephemeral helper (state == "launched") -> RE-ATTACH
-        db.create_terminal("term-eph-live", "cao-s", "win-eph-live", "kiro_cli")
+        db.create_terminal("term-eph-live", "museloop-s", "win-eph-live", "kiro_cli")
         _insert_ephemeral_row("ACDC-live-1111", "term-eph-live", state="launched")
         # 3. Ephemeral residue (state == "gc") -> SKIP
-        db.create_terminal("term-eph-gc", "cao-s", "win-eph-gc", "kiro_cli")
+        db.create_terminal("term-eph-gc", "museloop-s", "win-eph-gc", "kiro_cli")
         _insert_ephemeral_row("Queen-gc-2222", "term-eph-gc", state="gc")
         # 4. ERROR row (deferred_init_failure) -> SKIP
-        db.create_terminal("term-err-fail", "cao-s", "win-err-fail", "kiro_cli")
+        db.create_terminal("term-err-fail", "museloop-s", "win-err-fail", "kiro_cli")
         db.update_terminal_deferred_init_failure(
             "term-err-fail", {"kind": "interrupted_init", "message": "failed"}
         )
         # 5. Deferred-init external owner still pending retry -> SKIP
         db.create_terminal(
             "term-err-ext",
-            "cao-s",
+            "museloop-s",
             "win-err-ext",
             "kiro_cli",
             deferred_init_external_owner=True,
         )
         # 6. Runtime already reclaimed -> SKIP
-        db.create_terminal("term-err-reclaimed", "cao-s", "win-err-reclaimed", "kiro_cli")
+        db.create_terminal("term-err-reclaimed", "museloop-s", "win-err-reclaimed", "kiro_cli")
         db.update_terminal_deferred_init_runtime_reclaimed("term-err-reclaimed", True)
         # 7. Failure fallback sidecar on disk -> SKIP
-        db.create_terminal("term-err-sidecar", "cao-s", "win-err-sidecar", "kiro_cli")
+        db.create_terminal("term-err-sidecar", "museloop-s", "win-err-sidecar", "kiro_cli")
         assert ts._publish_deferred_failure_fallback(
             "term-err-sidecar", {"kind": "interrupted_init", "message": "sidecar"}
         )
         # 8. Kept child -> SKIP
-        db.create_terminal("term-kept", "cao-s", "win-kept", "kiro_cli", caller_id="term-live")
+        db.create_terminal("term-kept", "museloop-s", "win-kept", "kiro_cli", caller_id="term-live")
         db.mark_terminal_kept(
             "term-kept",
-            "cao-s",
+            "museloop-s",
             kept_until=datetime.now(timezone.utc) + timedelta(minutes=15),
             reason="handoff",
         )
         # 9. Dead pane (not STILL_PRESENT in backend) -> SKIP
-        db.create_terminal("term-dead", "cao-s", "win-dead", "kiro_cli")
+        db.create_terminal("term-dead", "museloop-s", "win-dead", "kiro_cli")
 
         # Mark all of them as "present" in backend EXCEPT term-dead, so only our
         # policy filters decide which ones are skipped vs attached.
@@ -344,17 +344,17 @@ class TestReattachSurvivingTerminals:
 
         assert count == 2
         assert attached == [
-            ("term-live", "cao-s", "win-live", True),
-            ("term-eph-live", "cao-s", "win-eph-live", True),
+            ("term-live", "museloop-s", "win-live", True),
+            ("term-eph-live", "museloop-s", "win-eph-live", True),
         ]
         assert seeded == ["term-live", "term-eph-live"]
         backend.cleanup_terminal_exact.assert_any_call(
-            "term-dead", "cao-s", "win-dead", close=False
+            "term-dead", "museloop-s", "win-dead", close=False
         )
 
     def test_reattach_failure_is_isolated_and_logged(self, monkeypatch, caplog):
-        db.create_terminal("term-bad", "cao-s", "win-bad", "kiro_cli")
-        db.create_terminal("term-good", "cao-s", "win-good", "kiro_cli")
+        db.create_terminal("term-bad", "museloop-s", "win-bad", "kiro_cli")
+        db.create_terminal("term-good", "museloop-s", "win-good", "kiro_cli")
 
         backend = _make_pipe_backend(live_ids={"term-bad", "term-good"})
         monkeypatch.setattr(ts, "get_backend", lambda: backend)
@@ -375,7 +375,7 @@ class TestReattachSurvivingTerminals:
 
         assert count == 1
         assert attached == ["term-good"]
-        fake_sm.seed_from_viewport.assert_called_once_with("term-good", "cao-s", "win-good")
+        fake_sm.seed_from_viewport.assert_called_once_with("term-good", "museloop-s", "win-good")
         assert "term-bad" in caplog.text
         assert "pipe-pane boom" in caplog.text
 
@@ -435,16 +435,16 @@ class TestViewportSeeding:
         provider.get_status_from_screen.return_value = TerminalStatus.WAITING_USER_ANSWER
 
         with (
-            patch("cli_agent_orchestrator.backends.registry.get_backend", return_value=backend),
-            patch("cli_agent_orchestrator.services.status_monitor.provider_manager") as mock_pm,
+            patch("museloop.backends.registry.get_backend", return_value=backend),
+            patch("museloop.services.status_monitor.provider_manager") as mock_pm,
         ):
             mock_pm.get_provider.return_value = provider
-            seeded = sm.seed_from_viewport("t1", "cao-s", "win-1")
+            seeded = sm.seed_from_viewport("t1", "museloop-s", "win-1")
 
         assert seeded == TerminalStatus.WAITING_USER_ANSWER
         assert sm.get_status("t1") == TerminalStatus.WAITING_USER_ANSWER
         backend.get_history.assert_called_once_with(
-            "cao-s", "win-1", strip_escapes=True, visible_only=True
+            "museloop-s", "win-1", strip_escapes=True, visible_only=True
         )
         provider.get_status_from_screen.assert_called_once()
         provider.get_status.assert_not_called()
@@ -453,11 +453,11 @@ class TestViewportSeeding:
         provider.get_status_from_screen.return_value = TerminalStatus.PROCESSING
         provider.get_status.return_value = TerminalStatus.PROCESSING
         sm.notify_input_sent("t1")
-        with patch("cli_agent_orchestrator.services.status_monitor.provider_manager") as mock_pm:
+        with patch("museloop.services.status_monitor.provider_manager") as mock_pm:
             mock_pm.get_provider.return_value = provider
             sm._process_chunk("t1", "working...\n")
             with patch(
-                "cli_agent_orchestrator.backends.registry.get_backend", return_value=backend
+                "museloop.backends.registry.get_backend", return_value=backend
             ):
                 assert sm.get_status("t1") == TerminalStatus.PROCESSING
 
@@ -466,16 +466,16 @@ class TestViewportSeeding:
             sm._process_chunk("t1", "done\n")
             sm._apply_detection("t1", TerminalStatus.COMPLETED)
             with patch(
-                "cli_agent_orchestrator.backends.registry.get_backend", return_value=backend
+                "museloop.backends.registry.get_backend", return_value=backend
             ):
                 assert sm.get_status("t1") == TerminalStatus.COMPLETED
 
     def test_open_kiro_dialog_seeds_waiting_user_answer_for_raw_stream_provider(self):
-        from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-        from cli_agent_orchestrator.providers.kiro_cli import KiroCliProvider
+        from museloop.models.kiro_engine import KiroEngine
+        from museloop.providers.kiro_cli import KiroCliProvider
 
         sm = StatusMonitor()
-        kiro = KiroCliProvider("t-kiro", "cao-s", "win-kiro", "developer", engine=KiroEngine.V2)
+        kiro = KiroCliProvider("t-kiro", "museloop-s", "win-kiro", "developer", engine=KiroEngine.V2)
         viewport = (
             "↓ Shell make test SUITE=unit\n"
             "    ╰ working_dir=/work/repo\n\n"
@@ -490,11 +490,11 @@ class TestViewportSeeding:
         backend = _make_pipe_backend(viewport=viewport)
 
         with (
-            patch("cli_agent_orchestrator.backends.registry.get_backend", return_value=backend),
-            patch("cli_agent_orchestrator.services.status_monitor.provider_manager") as mock_pm,
+            patch("museloop.backends.registry.get_backend", return_value=backend),
+            patch("museloop.services.status_monitor.provider_manager") as mock_pm,
         ):
             mock_pm.get_provider.return_value = kiro
-            seeded = sm.seed_from_viewport("t-kiro", "cao-s", "win-kiro")
+            seeded = sm.seed_from_viewport("t-kiro", "museloop-s", "win-kiro")
 
         assert seeded == TerminalStatus.WAITING_USER_ANSWER
         assert sm.get_status("t-kiro") == TerminalStatus.WAITING_USER_ANSWER
@@ -518,11 +518,11 @@ class TestViewportSeeding:
         provider.get_status.return_value = verdict
 
         with (
-            patch("cli_agent_orchestrator.backends.registry.get_backend", return_value=backend),
-            patch("cli_agent_orchestrator.services.status_monitor.provider_manager") as mock_pm,
+            patch("museloop.backends.registry.get_backend", return_value=backend),
+            patch("museloop.services.status_monitor.provider_manager") as mock_pm,
         ):
             mock_pm.get_provider.return_value = provider
-            seeded = sm.seed_from_viewport("t2", "cao-s", "win-2")
+            seeded = sm.seed_from_viewport("t2", "museloop-s", "win-2")
             assert seeded is None
             assert sm.get_status("t2") == TerminalStatus.UNKNOWN
 
@@ -533,11 +533,11 @@ class TestViewportSeeding:
         provider = MagicMock()
 
         with (
-            patch("cli_agent_orchestrator.backends.registry.get_backend", return_value=backend),
-            patch("cli_agent_orchestrator.services.status_monitor.provider_manager") as mock_pm,
+            patch("museloop.backends.registry.get_backend", return_value=backend),
+            patch("museloop.services.status_monitor.provider_manager") as mock_pm,
         ):
             mock_pm.get_provider.return_value = provider
-            assert sm.seed_from_viewport("t3", "cao-s", "win-3") is None
+            assert sm.seed_from_viewport("t3", "museloop-s", "win-3") is None
             assert sm.get_status("t3") == TerminalStatus.UNKNOWN
 
     def test_concurrent_stream_output_is_not_overwritten_by_stale_viewport_seed(self):
@@ -558,38 +558,38 @@ class TestViewportSeeding:
         backend.get_history.side_effect = get_history_while_stream_advances
 
         with (
-            patch("cli_agent_orchestrator.backends.registry.get_backend", return_value=backend),
-            patch("cli_agent_orchestrator.services.status_monitor.provider_manager") as mock_pm,
+            patch("museloop.backends.registry.get_backend", return_value=backend),
+            patch("museloop.services.status_monitor.provider_manager") as mock_pm,
         ):
             mock_pm.get_provider.return_value = provider
-            assert sm.seed_from_viewport("t4", "cao-s", "win-4") is None
+            assert sm.seed_from_viewport("t4", "museloop-s", "win-4") is None
             assert sm.get_status("t4") == TerminalStatus.COMPLETED
 
     def test_seed_from_viewport_skips_when_status_already_known(self):
         sm = StatusMonitor()
         sm._last_status["t-known"] = TerminalStatus.IDLE
-        with patch("cli_agent_orchestrator.services.status_monitor.provider_manager") as mock_pm:
-            assert sm.seed_from_viewport("t-known", "cao-s", "win") is None
+        with patch("museloop.services.status_monitor.provider_manager") as mock_pm:
+            assert sm.seed_from_viewport("t-known", "museloop-s", "win") is None
             mock_pm.get_provider.assert_not_called()
 
     def test_seed_from_viewport_handles_missing_or_failing_provider_and_empty_viewport(self):
         sm = StatusMonitor()
         backend = _make_pipe_backend(viewport="")
 
-        with patch("cli_agent_orchestrator.services.status_monitor.provider_manager") as mock_pm:
+        with patch("museloop.services.status_monitor.provider_manager") as mock_pm:
             mock_pm.get_provider.side_effect = RuntimeError("no provider")
-            assert sm.seed_from_viewport("t-p1", "cao-s", "win") is None
+            assert sm.seed_from_viewport("t-p1", "museloop-s", "win") is None
 
             mock_pm.get_provider.side_effect = None
             mock_pm.get_provider.return_value = None
-            assert sm.seed_from_viewport("t-p2", "cao-s", "win") is None
+            assert sm.seed_from_viewport("t-p2", "museloop-s", "win") is None
 
             provider = MagicMock()
             mock_pm.get_provider.return_value = provider
             with patch(
-                "cli_agent_orchestrator.backends.registry.get_backend", return_value=backend
+                "museloop.backends.registry.get_backend", return_value=backend
             ):
-                assert sm.seed_from_viewport("t-empty", "cao-s", "win") is None
+                assert sm.seed_from_viewport("t-empty", "museloop-s", "win") is None
                 provider.get_status.assert_not_called()
 
     def test_seed_from_viewport_uses_probe_and_handles_detection_error(self):
@@ -602,12 +602,12 @@ class TestViewportSeeding:
             return_value=TerminalStatus.WAITING_USER_ANSWER
         )
         with (
-            patch("cli_agent_orchestrator.backends.registry.get_backend", return_value=backend),
-            patch("cli_agent_orchestrator.services.status_monitor.provider_manager") as mock_pm,
+            patch("museloop.backends.registry.get_backend", return_value=backend),
+            patch("museloop.services.status_monitor.provider_manager") as mock_pm,
         ):
             mock_pm.get_provider.return_value = provider
             assert (
-                sm.seed_from_viewport("t-probe", "cao-s", "win")
+                sm.seed_from_viewport("t-probe", "museloop-s", "win")
                 == TerminalStatus.WAITING_USER_ANSWER
             )
             provider.probe_stale_processing_capture.assert_called_once_with("approval prompt")
@@ -618,11 +618,11 @@ class TestViewportSeeding:
         provider_err.probe_stale_processing_capture = None
         provider_err.get_status.side_effect = ValueError("parse boom")
         with (
-            patch("cli_agent_orchestrator.backends.registry.get_backend", return_value=backend),
-            patch("cli_agent_orchestrator.services.status_monitor.provider_manager") as mock_pm,
+            patch("museloop.backends.registry.get_backend", return_value=backend),
+            patch("museloop.services.status_monitor.provider_manager") as mock_pm,
         ):
             mock_pm.get_provider.return_value = provider_err
-            assert sm.seed_from_viewport("t-det-err", "cao-s", "win") is None
+            assert sm.seed_from_viewport("t-det-err", "museloop-s", "win") is None
             assert sm.get_status("t-det-err") == TerminalStatus.UNKNOWN
 
 
@@ -640,10 +640,10 @@ class TestRestartPipelineReproduction:
         monkeypatch.setattr(ts, "FIFO_DIR", fifo_dir)
         monkeypatch.setattr(ts, "TERMINAL_LOG_DIR", tmp_path / "logs")
 
-        db.create_terminal("term-e2e", "cao-s", "win-e2e", "mock_cli")
+        db.create_terminal("term-e2e", "museloop-s", "win-e2e", "mock_cli")
         backend = _make_pipe_backend(live_ids={"term-e2e"}, viewport="> idle\n")
 
-        # Fresh post-restart managers (simulating a brand new cao-server process).
+        # Fresh post-restart managers (simulating a brand new museloop-server process).
         fresh_fifo = FifoManager()
         fresh_sm = StatusMonitor()
         monkeypatch.setattr(ts, "fifo_manager", fresh_fifo)
@@ -666,10 +666,10 @@ class TestRestartPipelineReproduction:
         try:
             with (
                 patch(
-                    "cli_agent_orchestrator.backends.registry.get_backend",
+                    "museloop.backends.registry.get_backend",
                     return_value=backend,
                 ),
-                patch("cli_agent_orchestrator.services.status_monitor.provider_manager") as mock_pm,
+                patch("museloop.services.status_monitor.provider_manager") as mock_pm,
             ):
                 mock_pm.get_provider.return_value = provider
 
@@ -677,13 +677,13 @@ class TestRestartPipelineReproduction:
                 assert fresh_sm.get_status("term-e2e") == TerminalStatus.UNKNOWN
                 assert not (fifo_dir / "term-e2e.fifo").exists()
 
-                # Re-attach surviving terminals (as cao-server startup now does).
+                # Re-attach surviving terminals (as museloop-server startup now does).
                 count = await asyncio.to_thread(ts.reattach_surviving_terminals)
                 assert count == 1
                 assert (fifo_dir / "term-e2e.fifo").exists()
-                backend.stop_pipe_pane.assert_called_once_with("cao-s", "win-e2e")
+                backend.stop_pipe_pane.assert_called_once_with("museloop-s", "win-e2e")
                 backend.pipe_pane.assert_called_once_with(
-                    "cao-s", "win-e2e", str(fifo_dir / "term-e2e.fifo")
+                    "museloop-s", "win-e2e", str(fifo_dir / "term-e2e.fifo")
                 )
 
                 # Write completion output through the FIFO as pipe-pane's fifo_writer does.
@@ -814,7 +814,7 @@ class TestIdleSurvivorWatchdog:
 
         try:
             with caplog.at_level(logging.WARNING, logger=fifo_reader.__name__):
-                ts.attach_output_pipeline("term-idle", "cao-s", "win-idle", replace_existing=True)
+                ts.attach_output_pipeline("term-idle", "museloop-s", "win-idle", replace_existing=True)
 
                 # Reset mocks after the initial replace_existing stop+pipe setup.
                 backend.stop_pipe_pane.reset_mock()
@@ -835,9 +835,9 @@ class TestIdleSurvivorWatchdog:
                 for _ in range(PIPE_LIVENESS_STALL_CHECKS):
                     fresh_fifo._check_pipe_liveness("term-idle")
 
-                backend.stop_pipe_pane.assert_called_once_with("cao-s", "win-idle")
+                backend.stop_pipe_pane.assert_called_once_with("museloop-s", "win-idle")
                 backend.pipe_pane.assert_called_once_with(
-                    "cao-s", "win-idle", str(fifo_dir / "term-idle.fifo")
+                    "museloop-s", "win-idle", str(fifo_dir / "term-idle.fifo")
                 )
                 assert published == [{"data": "> working on new task\r\n"}]
                 assert "term-idle" in fresh_fifo._pane_probe
@@ -857,10 +857,10 @@ class TestRealTmuxReattach:
 
         import libtmux
 
-        from cli_agent_orchestrator.backends.tmux_backend import TmuxBackend
-        from cli_agent_orchestrator.clients.tmux import TmuxClient
+        from museloop.backends.tmux_backend import TmuxBackend
+        from museloop.clients.tmux import TmuxClient
 
-        socket_name = f"cao-test-reattach-{uuid.uuid4().hex[:12]}"
+        socket_name = f"museloop-test-reattach-{uuid.uuid4().hex[:12]}"
         subprocess.run(["tmux", "-L", socket_name, "kill-server"], capture_output=True)
 
         fifo_dir = tmp_path / "fifos"
@@ -886,7 +886,7 @@ class TestRealTmuxReattach:
         )
 
         tid = "term-real-reattach"
-        sess = "cao-reattach-test"
+        sess = "museloop-reattach-test"
         try:
             win = client.create_session(sess, "win1", tid, str(tmp_path))
             # Produce pre-restart content in the pane and wait for it to settle idle.
@@ -910,7 +910,7 @@ class TestRealTmuxReattach:
                 time.sleep(0.05)
             time.sleep(0.2)
 
-            # Re-attach survivor pipeline (as cao-server startup does).
+            # Re-attach survivor pipeline (as museloop-server startup does).
             with caplog.at_level(logging.WARNING, logger=fifo_reader.__name__):
                 ts.attach_output_pipeline(tid, sess, win, replace_existing=True)
 

@@ -18,9 +18,9 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.services import terminal_service
-from cli_agent_orchestrator.utils.tool_mapping import get_launch_disallowed_tools
+from museloop.clients import database
+from museloop.services import terminal_service
+from museloop.utils.tool_mapping import get_launch_disallowed_tools
 
 EPHEMERAL_HELPER_CUT = (
     "Agent",
@@ -61,10 +61,10 @@ async def test_owner_launch_is_bound_and_marked_ephemeral(runtime_store, with_cl
     env, name, backend, factory = runtime_store
     token = claim(env, name)["claim_id"] if with_claim else None
     terminal = await terminal_service.create_terminal(
-        "claude_code", name, session_name="cao-session", caller_id=CALLER, claim_id=token
+        "claude_code", name, session_name="museloop-session", caller_id=CALLER, claim_id=token
     )
     assert terminal.id == CHILD and terminal.ephemeral is True
-    assert terminal.allowed_tools == ["fs_read", "@cao-mcp-server"]
+    assert terminal.allowed_tools == ["fs_read", "@museloop-mcp-server"]
     row = database.get_ephemeral_agent(name)
     assert (
         row["state"] == "launched"
@@ -87,28 +87,28 @@ async def test_owner_launch_is_bound_and_marked_ephemeral(runtime_store, with_cl
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("allowed_tools", [None, ["fs_read", "@cao-mcp-server"]])
+@pytest.mark.parametrize("allowed_tools", [None, ["fs_read", "@museloop-mcp-server"]])
 async def test_an_installed_profile_that_reads_like_a_helper_is_not_a_helper(
     runtime_store, allowed_tools
 ):
     """The flag comes from the bind, never from the profile text."""
-    from cli_agent_orchestrator.services.ephemeral_service import FENCE_SENTENCE
+    from museloop.services.ephemeral_service import FENCE_SENTENCE
 
     env, name, backend, factory = runtime_store
-    tools_line = "allowedTools:\n  - fs_read\n  - '@cao-mcp-server'\n" if allowed_tools else ""
-    # Shaped like a helper's generated profile: no skills, only the CAO MCP server, a
+    tools_line = "allowedTools:\n  - fs_read\n  - '@museloop-mcp-server'\n" if allowed_tools else ""
+    # Shaped like a helper's generated profile: no skills, only the MUSELOOP MCP server, a
     # reserved-looking description and the helper fence. It is still an installed profile.
     (env[3] / "ordinary.md").write_text(
         "---\nname: ordinary\ndescription: Ramones-log_triage-3f9a ephemeral helper\n"
         "provider: claude_code\nskills: []\n"
-        "mcpServers:\n  cao-mcp-server:\n    command: cao-mcp-server\n    args: []\n"
+        "mcpServers:\n  museloop-mcp-server:\n    command: museloop-mcp-server\n    args: []\n"
         + tools_line
         + "---\n"
         + FENCE_SENTENCE
         + "\nTask.\n"
     )
     terminal = await terminal_service.create_terminal(
-        "claude_code", "ordinary", session_name="cao-session"
+        "claude_code", "ordinary", session_name="museloop-session"
     )
     assert terminal.ephemeral is False
     assert "ephemeral" not in factory.call_args.kwargs
@@ -125,7 +125,7 @@ async def test_a_deferred_helper_launch_still_gets_the_flag(runtime_store, monke
     terminal = await terminal_service.create_terminal(
         "claude_code",
         name,
-        session_name="cao-session",
+        session_name="museloop-session",
         caller_id=CALLER,
         claim_id=token,
         initial_message="inspect",
@@ -160,7 +160,7 @@ def test_bind_classifies_every_zero_row(claimed_store, state, token, caller, pro
         row_update(env, name, state=state)
     with pytest.raises(env[0].EphemeralPolicyError) as e:
         env[0].bind_ephemeral_agent(
-            name, CHILD, caller, provider, token, ["fs_read", "@cao-mcp-server"]
+            name, CHILD, caller, provider, token, ["fs_read", "@museloop-mcp-server"]
         )
     assert e.value.rule == rule
     assert e.value.status_code == (
@@ -211,7 +211,7 @@ async def test_prebind_failure_ends_claim_and_allows_new_claim(runtime_store, mo
     env, name, backend, factory = runtime_store
     token = claim(env, name)["claim_id"]
     args = dict(
-        session_name="cao-session",
+        session_name="museloop-session",
         caller_id=CALLER,
         claim_id=token,
         initial_message="inspect",
@@ -268,7 +268,7 @@ async def test_cancel_after_bind_calls_release_at_once(runtime_store, monkeypatc
     monkeypatch.setattr(env[0], "release", release)
     with pytest.raises(asyncio.CancelledError):
         await terminal_service.create_terminal(
-            "claude_code", name, session_name="cao-session", caller_id=CALLER, claim_id=token
+            "claude_code", name, session_name="museloop-session", caller_id=CALLER, claim_id=token
         )
     release.assert_called_once_with(CHILD, "launch_failed")
 
@@ -288,7 +288,7 @@ def fingerprint(**overrides):
     args = dict(
         provider="claude_code",
         agent_profile="reviewer",
-        session_name="cao-session",
+        session_name="museloop-session",
         working_directory=None,
         caller_id=CALLER,
         model=None,
@@ -320,7 +320,7 @@ async def test_different_claim_is_not_an_idempotent_replay(runtime_store):
     first = await terminal_service.create_terminal(
         "claude_code",
         name,
-        session_name="cao-session",
+        session_name="museloop-session",
         caller_id=CALLER,
         claim_id=token,
         idempotency_key="key",
@@ -332,7 +332,7 @@ async def test_different_claim_is_not_an_idempotent_replay(runtime_store):
         await terminal_service.create_terminal(
             "claude_code",
             name,
-            session_name="cao-session",
+            session_name="museloop-session",
             caller_id=CALLER,
             claim_id="b" * 32,
             idempotency_key="key",
@@ -343,11 +343,11 @@ async def test_different_claim_is_not_an_idempotent_replay(runtime_store):
 
 @pytest.mark.parametrize("extra", [{}, {"claim_id": "a" * 32}])
 def test_fresh_session_still_has_no_owner_and_ignores_claim_query(runtime_store, extra):
-    from cli_agent_orchestrator.api import main
+    from museloop.api import main
 
     env, name, backend, factory = runtime_store
     monkey = pytest.MonkeyPatch()
-    from cli_agent_orchestrator.plugins.registry import PluginRegistry
+    from museloop.plugins.registry import PluginRegistry
 
     monkey.setitem(app_state_items(main.app), "plugin_registry", PluginRegistry())
     try:
@@ -367,8 +367,8 @@ def test_fresh_session_still_has_no_owner_and_ignores_claim_query(runtime_store,
 
 @pytest.mark.parametrize("route", ["terminal", "run_step"])
 def test_api_claim_is_forwarded_and_refusals_structured(runtime_store, monkeypatch, route):
-    from cli_agent_orchestrator.api import main
-    from cli_agent_orchestrator.plugins.registry import PluginRegistry
+    from museloop.api import main
+    from museloop.plugins.registry import PluginRegistry
 
     env, name, _, _ = runtime_store
     token = claim(env, name)["claim_id"]
@@ -384,7 +384,7 @@ def test_api_claim_is_forwarded_and_refusals_structured(runtime_store, monkeypat
     client = TestClient(main.app, base_url="http://localhost")
     if route == "terminal":
         response = client.post(
-            "/sessions/cao-session/terminals",
+            "/sessions/museloop-session/terminals",
             params=dict(
                 agent_profile=name, provider="claude_code", caller_id=CALLER, claim_id=token
             ),
@@ -406,13 +406,13 @@ def test_api_claim_is_forwarded_and_refusals_structured(runtime_store, monkeypat
 
 @pytest.mark.parametrize("bad", ["", "A" * 32, "a" * 31, "a" * 33])
 def test_claim_id_route_shape_and_reuse_rejection(runtime_store, bad):
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     env, name, _, _ = runtime_store
     client = TestClient(app, base_url="http://localhost")
     assert (
         client.post(
-            "/sessions/cao-session/terminals", params=dict(agent_profile=name, claim_id=bad)
+            "/sessions/museloop-session/terminals", params=dict(agent_profile=name, claim_id=bad)
         ).status_code
         == 422
     )
@@ -424,7 +424,7 @@ def test_claim_id_route_shape_and_reuse_rejection(runtime_store, bad):
 
 def test_tool_excess_is_sorted_and_secret_atoms_redacted(claimed_store, caplog):
     env, name = claimed_store
-    row_update(env, name, effective_tools=json.dumps(["@cao-mcp-server"]))
+    row_update(env, name, effective_tools=json.dumps(["@museloop-mcp-server"]))
     with pytest.raises(env[0].EphemeralPolicyError) as e:
         env[0].prepare_ephemeral_launch(
             name, None, ["fs_write", "web_fetch", "fs_list", "execute_bash", "fs_read"]
@@ -455,7 +455,7 @@ async def test_lease_expires_during_load_without_runtime_allocation(runtime_stor
     monkeypatch.setattr(terminal_service.agent_profiles, "load_launch_profile", slow)
     with pytest.raises(env[0].EphemeralPolicyError, match="claim_expired"):
         await terminal_service.create_terminal(
-            "claude_code", name, session_name="cao-session", caller_id=CALLER, claim_id=token
+            "claude_code", name, session_name="museloop-session", caller_id=CALLER, claim_id=token
         )
     assert database.get_ephemeral_agent(name)["state"] == "pending"
     backend.create_window.assert_not_called()
@@ -465,8 +465,8 @@ async def test_lease_expires_during_load_without_runtime_allocation(runtime_stor
 
 @pytest.fixture
 def release_runtime(runtime_store, monkeypatch):
-    from cli_agent_orchestrator.backends import registry
-    from cli_agent_orchestrator.services import session_service
+    from museloop.backends import registry
+    from museloop.services import session_service
 
     env, name, backend, factory = runtime_store
     backend.get_history.return_value = ""
@@ -483,7 +483,7 @@ def release_runtime(runtime_store, monkeypatch):
 async def launch_runtime(runtime):
     env, name, _, _ = runtime
     return await terminal_service.create_terminal(
-        "claude_code", name, session_name="cao-session", caller_id=CALLER
+        "claude_code", name, session_name="museloop-session", caller_id=CALLER
     )
 
 
@@ -500,14 +500,14 @@ def assert_released(env, name, reason):
 
 @pytest.mark.asyncio
 async def test_raw_api_launch_and_delete_releases(release_runtime, monkeypatch):
-    from cli_agent_orchestrator.api import main
-    from cli_agent_orchestrator.plugins.registry import PluginRegistry
+    from museloop.api import main
+    from museloop.plugins.registry import PluginRegistry
 
     env, name, _, _ = release_runtime
     monkeypatch.setitem(app_state_items(main.app), "plugin_registry", PluginRegistry())
     client = TestClient(main.app, base_url="http://localhost")
     response = client.post(
-        "/sessions/cao-session/terminals",
+        "/sessions/museloop-session/terminals",
         params=dict(provider="claude_code", agent_profile=name, caller_id=CALLER),
     )
     assert response.status_code == 201 and response.json()["ephemeral"] is True
@@ -519,12 +519,12 @@ async def test_raw_api_launch_and_delete_releases(release_runtime, monkeypatch):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("path", ["session", "herdr"])
 async def test_session_delete_and_herdr_exit_release(release_runtime, monkeypatch, path):
-    from cli_agent_orchestrator.services import herdr_inbox_service, session_service
+    from museloop.services import herdr_inbox_service, session_service
 
     env, name, _, _ = release_runtime
     await launch_runtime(release_runtime)
     if path == "session":
-        assert "cao-session" in session_service.delete_session("cao-session")["deleted"]
+        assert "museloop-session" in session_service.delete_session("museloop-session")["deleted"]
     else:
         service = herdr_inbox_service.HerdrInboxService(socket_path=str(env[2] / "fake.sock"))
         service._pane_to_terminal = {"child": CHILD, "parent": CALLER}
@@ -538,7 +538,7 @@ async def test_session_delete_and_herdr_exit_release(release_runtime, monkeypatc
 async def test_retention_and_stale_row_delete_release(release_runtime, monkeypatch):
     from sqlalchemy import update
 
-    from cli_agent_orchestrator.services import cleanup_service
+    from museloop.services import cleanup_service
 
     env, name, _, _ = release_runtime
     await launch_runtime(release_runtime)
@@ -559,15 +559,15 @@ async def test_retention_and_stale_row_delete_release(release_runtime, monkeypat
 async def test_stale_session_purge_releases(release_runtime):
     env, name, _, _ = release_runtime
     await launch_runtime(release_runtime)
-    terminal_service._purge_stale_session_rows_for_recreate("cao-session")
+    terminal_service._purge_stale_session_rows_for_recreate("museloop-session")
     assert_released(env, name, "terminal_gone")
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("outcome", ["success", "cancel", "extraction", "timeout"])
 async def test_run_step_release_and_timeout_residue(release_runtime, monkeypatch, outcome):
-    from cli_agent_orchestrator.providers.base import OutputExtractionError
-    from cli_agent_orchestrator.services import agent_step
+    from museloop.providers.base import OutputExtractionError
+    from museloop.services import agent_step
 
     env, name, _, _ = release_runtime
     token = claim(env, name)["claim_id"]
@@ -592,7 +592,7 @@ async def test_run_step_release_and_timeout_residue(release_runtime, monkeypatch
 
     monkeypatch.setattr(terminal_service, "get_output", extract)
     call = agent_step.run_agent_step(
-        "claude_code", name, "inspect", session_name="cao-session", caller_id=CALLER, claim_id=token
+        "claude_code", name, "inspect", session_name="museloop-session", caller_id=CALLER, claim_id=token
     )
     if outcome == "success":
         assert (await call).last_message == "done"
@@ -623,7 +623,7 @@ async def test_postbind_failure_collects_immediately(release_runtime, failure):
         await terminal_service.create_terminal(
             "claude_code",
             name,
-            session_name="cao-session",
+            session_name="museloop-session",
             caller_id=CALLER,
             claim_id=token,
             initial_message="inspect",
@@ -650,7 +650,7 @@ async def test_deferred_provider_cleanup_waits_for_delete(release_runtime, monke
     monkeypatch.setattr(terminal_service.provider_manager, "cleanup_provider", lambda _: False)
     terminal_service._roll_back_failed_create(
         CHILD,
-        "cao-session",
+        "museloop-session",
         None,
         session_created=False,
         window_created=False,
@@ -706,9 +706,9 @@ def test_crash_after_bind_leaves_launched_registry_without_terminal(claimed_stor
 async def test_claim_does_not_enter_step_fingerprint(release_runtime, monkeypatch):
     from dataclasses import fields
 
-    from cli_agent_orchestrator.models.terminal import Terminal, TerminalStatus
-    from cli_agent_orchestrator.services import agent_step
-    from cli_agent_orchestrator.services.step_fingerprint import StepCallFields
+    from museloop.models.terminal import Terminal, TerminalStatus
+    from museloop.services import agent_step
+    from museloop.services.step_fingerprint import StepCallFields
 
     assert "claim_id" not in [f.name for f in fields(StepCallFields)]
     env, name, _, _ = release_runtime
@@ -716,7 +716,7 @@ async def test_claim_does_not_enter_step_fingerprint(release_runtime, monkeypatc
         id=CHILD,
         name="child",
         provider="claude_code",
-        session_name="cao-session",
+        session_name="museloop-session",
         status=TerminalStatus.IDLE,
         last_active=NOW,
     )
@@ -733,7 +733,7 @@ async def test_claim_does_not_enter_step_fingerprint(release_runtime, monkeypatc
             "claude_code",
             name,
             "inspect",
-            session_name="cao-session",
+            session_name="museloop-session",
             working_directory=str(env[2]),
             claim_id=token,
             teardown=False,
@@ -747,12 +747,12 @@ async def test_claim_does_not_enter_step_fingerprint(release_runtime, monkeypatc
 async def test_bound_child_denied_by_real_mcp_gate_before_and_after_release(
     release_runtime, monkeypatch
 ):
-    from cli_agent_orchestrator.mcp_server import server
-    from cli_agent_orchestrator.models.terminal import TerminalStatus
+    from museloop.mcp_server import server
+    from museloop.models.terminal import TerminalStatus
 
     env, name, _, _ = release_runtime
     await launch_runtime(release_runtime)
-    monkeypatch.setenv("CAO_TERMINAL_ID", CHILD)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", CHILD)
     monkeypatch.setattr(
         terminal_service.status_monitor, "get_status", lambda _: TerminalStatus.IDLE
     )
@@ -778,7 +778,7 @@ async def test_bound_child_denied_by_real_mcp_gate_before_and_after_release(
 
 
 def test_no_claim_handler_text_still_refuses(runtime_store):
-    from cli_agent_orchestrator.utils import orchestration
+    from museloop.utils import orchestration
 
     _, name, backend, factory = runtime_store
     with pytest.raises(ValueError) as exc:
@@ -796,7 +796,7 @@ async def test_mismatched_provider_refuses_before_kiro_probe(runtime_store, monk
     monkeypatch.setattr(terminal_service, "probe_kiro_capabilities", probe)
     with pytest.raises(env[0].EphemeralPolicyError, match="provider_mismatch"):
         await terminal_service.create_terminal(
-            "kiro_cli", name, session_name="cao-session", caller_id=CALLER, claim_id=token
+            "kiro_cli", name, session_name="museloop-session", caller_id=CALLER, claim_id=token
         )
     probe.assert_not_called()
     backend.create_window.assert_not_called()
@@ -814,7 +814,7 @@ async def test_model_override_refuses_before_any_runtime(runtime_store, with_cla
         await terminal_service.create_terminal(
             "claude_code",
             name,
-            session_name="cao-session",
+            session_name="museloop-session",
             caller_id=CALLER,
             claim_id=token,
             model="per-call-model",
@@ -878,32 +878,32 @@ def test_release_refuses_symlink_live_directory(claimed_store, tmp_path):
 
 
 def test_collected_name_relaunch_is_structured(release_runtime, monkeypatch):
-    from cli_agent_orchestrator.api import main
-    from cli_agent_orchestrator.plugins.registry import PluginRegistry
+    from museloop.api import main
+    from museloop.plugins.registry import PluginRegistry
 
     env, name, _, _ = release_runtime
     monkeypatch.setitem(app_state_items(main.app), "plugin_registry", PluginRegistry())
     client = TestClient(main.app, base_url="http://localhost")
     params = dict(provider="claude_code", agent_profile=name, caller_id=CALLER)
-    response = client.post("/sessions/cao-session/terminals", params=params)
+    response = client.post("/sessions/museloop-session/terminals", params=params)
     assert response.status_code == 201
     assert client.delete("/terminals/" + CHILD).status_code == 200
-    response = client.post("/sessions/cao-session/terminals", params=params)
+    response = client.post("/sessions/museloop-session/terminals", params=params)
     assert response.status_code == 409
     assert response.json()["detail"]["rule"] == "ephemeral_expired"
 
 
 @pytest.mark.parametrize("route", ["terminal", "session"])
 def test_never_created_name_launch_is_structured(runtime_store, monkeypatch, route):
-    from cli_agent_orchestrator.api import main
-    from cli_agent_orchestrator.plugins.registry import PluginRegistry
+    from museloop.api import main
+    from museloop.plugins.registry import PluginRegistry
 
     monkeypatch.setitem(app_state_items(main.app), "plugin_registry", PluginRegistry())
     params = dict(provider="claude_code", agent_profile="Ramones-unknown_name-abcd")
     if route == "terminal":
         params["caller_id"] = CALLER
     response = TestClient(main.app, base_url="http://localhost").post(
-        "/sessions/cao-session/terminals" if route == "terminal" else "/sessions", params=params
+        "/sessions/museloop-session/terminals" if route == "terminal" else "/sessions", params=params
     )
     assert response.status_code == 404
     assert response.json()["detail"]["rule"] == "unknown_ephemeral"
@@ -915,7 +915,7 @@ async def test_missing_live_profile_is_structured(runtime_store):
     (env[2] / "ephemeral/live" / (name + ".md")).unlink()
     with pytest.raises(env[0].EphemeralPolicyError) as exc:
         await terminal_service.create_terminal(
-            "claude_code", name, session_name="cao-session", caller_id=CALLER
+            "claude_code", name, session_name="museloop-session", caller_id=CALLER
         )
     assert exc.value.rule == "spec_unavailable" and exc.value.status_code == 409
     assert exc.value.detail == "live profile unavailable; re-create the ephemeral agent"
@@ -924,7 +924,7 @@ async def test_missing_live_profile_is_structured(runtime_store):
 
 @pytest.mark.parametrize("field", ["job_id", "claim_id"])
 def test_run_step_validation_names_the_invalid_field(runtime_store, field):
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     _, name, _, _ = runtime_store
     response = TestClient(app, base_url="http://localhost").post(
@@ -967,8 +967,8 @@ def test_release_ignores_live_swapped_after_open(claimed_store, tmp_path, monkey
 
 @pytest.mark.parametrize("unknown", [False, True])
 def test_fresh_session_initial_message_refuses_before_delivery(runtime_store, monkeypatch, unknown):
-    from cli_agent_orchestrator.api import main
-    from cli_agent_orchestrator.plugins.registry import PluginRegistry
+    from museloop.api import main
+    from museloop.plugins.registry import PluginRegistry
 
     env, name, backend, factory = runtime_store
     if unknown:
@@ -1006,7 +1006,7 @@ async def test_postbind_initial_message_failure_leaves_no_pending_delivery(
         await terminal_service.create_terminal(
             "claude_code",
             name,
-            session_name="cao-session",
+            session_name="museloop-session",
             caller_id=CALLER,
             claim_id=token,
             initial_message="inspect",
@@ -1034,7 +1034,7 @@ async def test_deferred_ephemeral_failure_settles_initial_delivery(release_runti
     await terminal_service.create_terminal(
         "claude_code",
         name,
-        session_name="cao-session",
+        session_name="museloop-session",
         caller_id=CALLER,
         initial_message="inspect",
         defer_init=True,
@@ -1052,12 +1052,12 @@ async def test_deferred_ephemeral_failure_settles_initial_delivery(release_runti
 async def test_flow_recycling_releases_ephemeral_rows(claimed_store, monkeypatch, backend_exists):
     from types import SimpleNamespace
 
-    from cli_agent_orchestrator.services import flow_service
+    from museloop.services import flow_service
 
     env, name = claimed_store
     token = claim(env, name)["claim_id"]
     env[0].bind_ephemeral_agent(name, CHILD, CALLER, "claude_code", token, None)
-    session = "cao-flow-test"
+    session = "museloop-flow-test"
     database.create_terminal(CHILD, session, "child", "claude_code", agent_profile=name)
     database.create_terminal("dddddddd", session, "ordinary", "claude_code")
     rows = database.list_terminals_by_session(session)
@@ -1095,13 +1095,13 @@ async def test_flow_recycling_releases_ephemeral_rows(claimed_store, monkeypatch
 
 
 def test_session_bulk_fallback_releases_ephemeral_rows(release_runtime, monkeypatch):
-    from cli_agent_orchestrator.services import session_service
+    from museloop.services import session_service
 
     env, name, backend, _ = release_runtime
     token = claim(env, name)["claim_id"]
     env[0].bind_ephemeral_agent(name, CHILD, CALLER, "claude_code", token, None)
-    database.create_terminal(CHILD, "cao-session", "child", "claude_code", agent_profile=name)
-    database.create_terminal("dddddddd", "cao-session", "ordinary", "claude_code")
+    database.create_terminal(CHILD, "museloop-session", "child", "claude_code", agent_profile=name)
+    database.create_terminal("dddddddd", "museloop-session", "ordinary", "claude_code")
     rows = [database.get_terminal_metadata(t) for t in [CHILD, "dddddddd"]]
     monkeypatch.setattr(session_service, "list_terminals_by_session", lambda _: rows)
     monkeypatch.setattr(
@@ -1114,8 +1114,8 @@ def test_session_bulk_fallback_releases_ephemeral_rows(release_runtime, monkeypa
         Mock(side_effect=RuntimeError("first delete failed")),
     )
     monkeypatch.setattr(session_service, "dispatch_plugin_event", Mock())
-    result = session_service.delete_session("cao-session")
-    assert result["deleted"] == ["cao-session"]
+    result = session_service.delete_session("museloop-session")
+    assert result["deleted"] == ["museloop-session"]
     assert database.get_terminal_metadata(CHILD) is None
     assert database.get_terminal_metadata("dddddddd") is None
     assert_released(env, name, "terminal_gone")
@@ -1144,7 +1144,7 @@ def test_release_failure_warning_is_redacted(claimed_store, monkeypatch, caplog)
 def test_ordinary_delete_never_opens_ephemeral_write_transaction(release_runtime, monkeypatch):
     env, _, _, _ = release_runtime
     ordinary = "dddddddd"
-    database.create_terminal(ordinary, "cao-session", "ordinary", "claude_code")
+    database.create_terminal(ordinary, "museloop-session", "ordinary", "claude_code")
     transaction = Mock(side_effect=AssertionError("ordinary deletion must not take write lock"))
     monkeypatch.setattr(env[0], "_transaction", transaction)
     assert terminal_service.delete_terminal_row(ordinary, None, end_reason="deleted") is True
@@ -1160,7 +1160,7 @@ async def test_modified_profile_refused_before_allocation(runtime_store, with_cl
     path.write_bytes(path.read_bytes() + b"\nUnverified instructions.\n")
     with pytest.raises(env[0].EphemeralPolicyError) as exc:
         await terminal_service.create_terminal(
-            "claude_code", name, session_name="cao-session", caller_id=CALLER, claim_id=token
+            "claude_code", name, session_name="museloop-session", caller_id=CALLER, claim_id=token
         )
     assert exc.value.rule == "spec_unavailable"
     assert database.get_ephemeral_agent(name)["state"] == "pending"
@@ -1174,8 +1174,8 @@ async def test_modified_profile_refused_before_allocation(runtime_store, with_cl
 async def test_launch_omits_catalog_but_named_skill_load_remains(
     runtime_store, monkeypatch, tmp_path, provider_name
 ):
-    from cli_agent_orchestrator.mcp_server import server
-    from cli_agent_orchestrator.utils import skills
+    from museloop.mcp_server import server
+    from museloop.utils import skills
 
     env, name, backend, factory = runtime_store
     env[4]["ephemeral"]["allowed_providers"] = ["claude_code", "codex"]
@@ -1191,21 +1191,21 @@ async def test_launch_omits_catalog_but_named_skill_load_remains(
     assert "## Available Skills" in skills.build_skill_catalog()
     monkeypatch.setattr(terminal_service, "build_skill_catalog", skills.build_skill_catalog)
     await terminal_service.create_terminal(
-        provider_name, name, session_name="cao-session", caller_id=CALLER
+        provider_name, name, session_name="museloop-session", caller_id=CALLER
     )
     assert not factory.call_args.kwargs["skill_prompt"]
     # Exercise the MCP client and real API handler without a socket or server.
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     client = TestClient(app, base_url="http://localhost")
     monkeypatch.setattr(
         server.requests, "get", lambda *args, **kwargs: client.get("/skills/example")
     )
-    monkeypatch.setenv("CAO_TERMINAL_ID", CHILD)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", CHILD)
     monkeypatch.setattr(
         server,
         "_get_terminal_context_from_env",
-        lambda: {"ephemeral": True, "allowed_tools": ["@cao-mcp-server"]},
+        lambda: {"ephemeral": True, "allowed_tools": ["@museloop-mcp-server"]},
     )
     assert server._tool_denied_reason("load_skill") is None
     assert await server.load_skill("example") == "Named skill content."

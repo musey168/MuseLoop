@@ -1,7 +1,7 @@
 """Hermetic retrieval measurements for the synthetic memory fixture corpus.
 
 The harness deliberately uses the public MemoryService store/recall path.  It
-never reads a configured CAO home and accepts only a home below the platform
+never reads a configured MUSELOOP home and accepts only a home below the platform
 temporary directory.
 """
 
@@ -24,7 +24,7 @@ from unittest.mock import patch
 from sqlalchemy import create_engine
 
 if TYPE_CHECKING:
-    from cli_agent_orchestrator.services.memory_service import MemoryService
+    from museloop.services.memory_service import MemoryService
 
 FIXTURE_DIR = Path(__file__).parent / "fixtures"
 _TEMP_ROOT = Path(tempfile.gettempdir()).resolve()
@@ -147,10 +147,10 @@ def _rewrite_fixture_shape(service: MemoryService, note: dict[str, Any], home: P
 async def build_memory_home(home: Path, settings: dict[str, Any]) -> MemoryService:
     """Build the entire fixture corpus through the real in-process service."""
     resolved = assert_temporary_home(home)
-    os.environ["CAO_HOME_DIR"] = str(resolved)
+    os.environ["MUSELOOP_HOME_DIR"] = str(resolved)
 
-    from cli_agent_orchestrator.clients.database import Base
-    from cli_agent_orchestrator.services.memory_service import MemoryService
+    from museloop.clients.database import Base
+    from museloop.services.memory_service import MemoryService
 
     resolved.mkdir(parents=True, exist_ok=True)
     (resolved / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
@@ -310,9 +310,9 @@ async def _evaluate_arm(home: Path, arm: dict[str, Any]) -> dict[str, Any]:
 
 
 def _evaluate_arm_in_child(home: Path, name: str, arm: dict[str, Any]) -> dict[str, Any]:
-    """Evaluate one arm where CAO_HOME_DIR is resolved before service imports."""
+    """Evaluate one arm where MUSELOOP_HOME_DIR is resolved before service imports."""
     child_env = os.environ.copy()
-    child_env["CAO_HOME_DIR"] = str(home)
+    child_env["MUSELOOP_HOME_DIR"] = str(home)
     completed = subprocess.run(
         [
             sys.executable,
@@ -357,7 +357,7 @@ def main() -> None:
     parser.add_argument("--arm-config", help="JSON configuration for --arm")
     args = parser.parse_args()
     home = assert_temporary_home(args.home)
-    os.environ["CAO_HOME_DIR"] = str(home)
+    os.environ["MUSELOOP_HOME_DIR"] = str(home)
     if args.arm:
         arm = json.loads(args.arm_config) if args.arm_config else ARMS[args.arm]
         report = asyncio.run(_evaluate_arm(home, arm))

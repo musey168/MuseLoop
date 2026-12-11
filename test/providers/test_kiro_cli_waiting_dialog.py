@@ -2,7 +2,7 @@
 
 The traces are scrubbed from two live captures of a Kiro 2.x TUI terminal whose "shell requires approval"
 dialog was open: ``GET /terminals/{id}/output?mode=full`` and ``tmux capture-pane -p -e`` of the viewport.
-CAO reported ``idle`` while the dialog was open. The full buffer held no OSC 7501 report and no idle prompt
+MUSELOOP reported ``idle`` while the dialog was open. The full buffer held no OSC 7501 report and no idle prompt
 below the working text: the agent's own transcript quoted the footer phrase "Kiro is working", and Check 2
 of ``get_status`` returned PROCESSING for it before it ever looked at the dialog. The status monitor's
 sticky latch then refused PROCESSING over the latched IDLE, so the terminal kept reading idle.
@@ -15,8 +15,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.kiro_cli import KiroCliProvider
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.kiro_cli import KiroCliProvider
 
 RULE = "\x1b[38;2;238;238;238m" + "─" * 40 + "\n\x1b[39m"
 DIALOG = (
@@ -54,10 +54,10 @@ def footer_line(text: str) -> str:
 
 
 def provider() -> KiroCliProvider:
-    return KiroCliProvider("dialog0", "cao-dialog", "window-0", "supervisor")
+    return KiroCliProvider("dialog0", "museloop-dialog", "window-0", "supervisor")
 
 
-@patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+@patch("museloop.providers.kiro_cli.get_backend")
 class TestDialogWinsOverWorkingText:
     @pytest.mark.parametrize("quote", ["Kiro is working", "Thinking..."])
     def test_quoted_working_text_above_the_dialog_is_waiting(self, mock_backend, quote):
@@ -95,7 +95,7 @@ class TestDialogWinsOverWorkingText:
         assert provider().get_status(output) == TerminalStatus.PROCESSING
 
 
-@patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+@patch("museloop.providers.kiro_cli.get_backend")
 class TestAnsweredDialogStillReleases:
     @pytest.mark.parametrize("footer", [STEER, QUEUE], ids=["steer", "queue"])
     def test_working_footer_after_the_dialog_is_processing(self, mock_backend, footer):
@@ -117,20 +117,20 @@ class TestAnsweredDialogStillReleases:
         assert provider().get_status(output) in {TerminalStatus.IDLE, TerminalStatus.COMPLETED}
 
 
-@patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+@patch("museloop.providers.kiro_cli.get_backend")
 class TestMonitorWithTheCapturedBuffer:
     """The latched IDLE must give way to the dialog."""
 
     def test_idle_then_dialog_is_waiting(self, mock_backend):
-        from cli_agent_orchestrator.services.status_monitor import StatusMonitor
+        from museloop.services.status_monitor import StatusMonitor
 
         p = provider()
         p.supports_screen_detection = False
         sm = StatusMonitor()
         with (
-            patch("cli_agent_orchestrator.services.status_monitor.provider_manager") as pm,
-            patch("cli_agent_orchestrator.services.status_monitor.bus", MagicMock()),
-            patch("cli_agent_orchestrator.services.status_monitor.get_server_settings") as settings,
+            patch("museloop.services.status_monitor.provider_manager") as pm,
+            patch("museloop.services.status_monitor.bus", MagicMock()),
+            patch("museloop.services.status_monitor.get_server_settings") as settings,
         ):
             settings.return_value = {"state_buffer_max": 32768}
             pm.get_provider.return_value = p

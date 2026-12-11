@@ -1,12 +1,12 @@
-"""Tests for CAO plugin base primitives."""
+"""Tests for MUSELOOP plugin base primitives."""
 
 import pytest
 
-from cli_agent_orchestrator.plugins.base import _HOOK_EVENT_ATTR, CaoPlugin, hook
-from cli_agent_orchestrator.plugins.events import PostCreateSessionEvent, PostSendMessageEvent
+from museloop.plugins.base import _HOOK_EVENT_ATTR, MuseloopPlugin, hook
+from museloop.plugins.events import PostCreateSessionEvent, PostSendMessageEvent
 
 
-class ExamplePlugin(CaoPlugin):
+class ExamplePlugin(MuseloopPlugin):
     """Simple plugin used to verify hook registration."""
 
     @hook("post_send_message")
@@ -18,14 +18,14 @@ class ExamplePlugin(CaoPlugin):
         """Handle a session creation event."""
 
 
-class TestCaoPlugin:
-    """Tests for the CaoPlugin base class."""
+class TestMuseloopPlugin:
+    """Tests for the MuseloopPlugin base class."""
 
     @pytest.mark.asyncio
     async def test_setup_is_awaitable_no_op(self) -> None:
         """Default setup() is awaitable and returns None."""
 
-        plugin = CaoPlugin()
+        plugin = MuseloopPlugin()
 
         result = await plugin.setup()
 
@@ -35,7 +35,7 @@ class TestCaoPlugin:
     async def test_teardown_is_awaitable_no_op(self) -> None:
         """Default teardown() is awaitable and returns None."""
 
-        plugin = CaoPlugin()
+        plugin = MuseloopPlugin()
 
         result = await plugin.teardown()
 

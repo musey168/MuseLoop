@@ -19,8 +19,8 @@ import inspect
 
 import pytest
 
-from cli_agent_orchestrator.services import terminal_service
-from cli_agent_orchestrator.services.terminal_service import inject_memory_context
+from museloop.services import terminal_service
+from museloop.services.terminal_service import inject_memory_context
 
 
 @pytest.fixture(autouse=True)
@@ -45,7 +45,7 @@ def spy(monkeypatch):
         def get_curated_memory_context(self, terminal_id, task_description=None):
             calls["terminal_id"] = terminal_id
             calls["task_description"] = task_description
-            return "<cao-memory>LIVE</cao-memory>"
+            return "<museloop-memory>LIVE</museloop-memory>"
 
     monkeypatch.setattr(terminal_service, "MemoryService", _Spy)
     return calls
@@ -54,7 +54,7 @@ def spy(monkeypatch):
 @pytest.fixture()
 def memory_disabled(monkeypatch):
     """Turn the operator's kill switch off at the module the frozen arm imports from."""
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     monkeypatch.setattr(settings_service, "is_memory_enabled", lambda: False)
 
@@ -78,7 +78,7 @@ def test_an_empty_frozen_block_prepends_nothing_and_never_consults_memoryservice
 def test_the_kill_switch_binds_the_frozen_path_too(spy, memory_disabled):
     """Skipping MemoryService skips its is_memory_enabled() check. That must not become a bypass."""
     result = inject_memory_context(
-        "do the thing", "term-disabled", frozen_memory="<cao-memory>FROZEN</cao-memory>"
+        "do the thing", "term-disabled", frozen_memory="<museloop-memory>FROZEN</museloop-memory>"
     )
 
     assert result == "do the thing", (
@@ -94,7 +94,7 @@ def test_the_kill_switch_binds_the_frozen_path_too(spy, memory_disabled):
 
 
 def test_a_frozen_block_is_injected_verbatim_with_the_live_separator(spy):
-    block = "<cao-memory>FROZEN</cao-memory>"
+    block = "<museloop-memory>FROZEN</museloop-memory>"
     result = inject_memory_context("do the thing", "term-verbatim", frozen_memory=block)
 
     assert result == block + "\n\n" + "do the thing"
@@ -103,12 +103,12 @@ def test_a_frozen_block_is_injected_verbatim_with_the_live_separator(spy):
 
 def test_a_supplied_block_does_not_construct_memoryservice_on_a_first_message(spy):
     """Asserted on a FIRST message to a FRESH id, so the first-message guard cannot be the cause."""
-    inject_memory_context("do the thing", "term-fresh", frozen_memory="<cao-memory>F</cao-memory>")
+    inject_memory_context("do the thing", "term-fresh", frozen_memory="<museloop-memory>F</museloop-memory>")
     assert spy["constructed"] == 0, "the frozen arm must not consult the live store"
 
 
 def test_the_first_message_guard_still_fires_once_per_terminal_on_the_frozen_path(spy):
-    block = "<cao-memory>FROZEN</cao-memory>"
+    block = "<museloop-memory>FROZEN</museloop-memory>"
     first = inject_memory_context("one", "term-guard", frozen_memory=block)
     second = inject_memory_context("two", "term-guard", frozen_memory=block)
 
@@ -125,7 +125,7 @@ def test_an_absent_block_uses_the_live_path_unchanged(spy):
     long_message = "x" * 500
     result = inject_memory_context(long_message, "term-live")
 
-    assert result == "<cao-memory>LIVE</cao-memory>" + "\n\n" + long_message
+    assert result == "<museloop-memory>LIVE</museloop-memory>" + "\n\n" + long_message
     assert spy["constructed"] == 1
     assert spy["terminal_id"] == "term-live"
     assert spy["task_description"] == long_message[:200], "the 200-char slice must be unchanged"
@@ -135,7 +135,7 @@ def test_the_live_path_is_unaffected_when_memory_is_disabled(spy, memory_disable
     """With no frozen block the switch is MemoryService's business, exactly as before this unit."""
     result = inject_memory_context("do the thing", "term-live-off")
 
-    assert result == "<cao-memory>LIVE</cao-memory>" + "\n\n" + "do the thing"
+    assert result == "<museloop-memory>LIVE</museloop-memory>" + "\n\n" + "do the thing"
     assert spy["constructed"] == 1, (
         "the frozen arm's switch check must sit inside that arm — the live path must reach "
         "MemoryService and let it apply its own check"
@@ -176,12 +176,12 @@ def test_send_input_forwards_the_block_unchanged(monkeypatch):
         terminal_service.provider_manager, "get_provider", lambda _tid: None, raising=False
     )
 
-    block = "<cao-memory>FROZEN</cao-memory>"
+    block = "<museloop-memory>FROZEN</museloop-memory>"
     # The sentinel stops execution immediately after forwarding — which is all this
     # test needs to observe, and it avoids mocking the tmux paste path that follows.
     # It fails before anything is typed, so it surfaces as InputNotSentError with the
     # sentinel as its cause (reply-delivery-failure D4).
-    from cli_agent_orchestrator.backends import base
+    from museloop.backends import base
 
     with pytest.raises(base.InputNotSentError) as raised:
         terminal_service.send_input("term-fwd", "hello", frozen_memory=block)
@@ -196,7 +196,7 @@ def test_script_journal_read_fault_never_injects_live_memory(monkeypatch, spy):
     """An empty result must reach injection; None would fall back to today's store."""
     from types import SimpleNamespace
 
-    from cli_agent_orchestrator.services import (
+    from museloop.services import (
         frozen_run_memory,
         workflow_journal,
         workflow_service,
@@ -223,7 +223,7 @@ def test_script_journal_read_fault_never_injects_live_memory(monkeypatch, spy):
 @pytest.fixture()
 def remote_owner(monkeypatch):
     """Point the live path at a remote memory owner."""
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://memory-owner.invalid")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://memory-owner.invalid")
 
 
 def test_remote_owner_is_never_called_with_the_switch_off(remote_owner, memory_disabled, mocker):
@@ -236,7 +236,7 @@ def test_remote_owner_is_never_called_with_the_switch_off(remote_owner, memory_d
     ``memory_context_for_terminal`` return early on its own and the test would pass for the
     wrong reason even with the switch check deleted.
     """
-    from cli_agent_orchestrator.services import memory_gateway
+    from museloop.services import memory_gateway
 
     context = {"terminal_id": "term-remote-off", "cwd": "/workspace"}
     mocker.patch.object(memory_gateway.MemoryService, "_get_terminal_context", return_value=context)
@@ -251,17 +251,17 @@ def test_remote_owner_is_never_called_with_the_switch_off(remote_owner, memory_d
 def test_remote_owner_is_called_with_the_switch_on(remote_owner, mocker):
     """With the switch on and a remote owner configured, the owner is POSTed to and its
     block is injected — unchanged from before #1071."""
-    from cli_agent_orchestrator.services import memory_gateway
+    from museloop.services import memory_gateway
 
     context = {"terminal_id": "term-remote-on", "cwd": "/workspace"}
     mocker.patch.object(memory_gateway.MemoryService, "_get_terminal_context", return_value=context)
     post = mocker.patch.object(
-        memory_gateway, "_post", return_value={"context": "<cao-memory>OWNER</cao-memory>"}
+        memory_gateway, "_post", return_value={"context": "<museloop-memory>OWNER</museloop-memory>"}
     )
 
     result = inject_memory_context("do the thing", "term-remote-on")
 
-    assert result == "<cao-memory>OWNER</cao-memory>" + "\n\n" + "do the thing"
+    assert result == "<museloop-memory>OWNER</museloop-memory>" + "\n\n" + "do the thing"
     post.assert_called_once_with(
         "/internal/memory/context", {"terminal_context": context, "budget_chars": 3000}
     )
@@ -275,21 +275,21 @@ def test_with_no_remote_owner_the_switch_check_is_unaffected(
     ``test_the_live_path_is_unaffected_when_memory_is_disabled`` already covers for the
     non-remote arm.
 
-    Hermetic: ``CAO_MEMORY_API_URL`` is explicitly unset, so this exercises the local
+    Hermetic: ``MUSELOOP_MEMORY_API_URL`` is explicitly unset, so this exercises the local
     arm even on a worker-node pane where that variable happens to be exported (the
-    fixture that strips runtime env vars, ``_hermetic_cao_env``, does not touch it).
+    fixture that strips runtime env vars, ``_hermetic_museloop_env``, does not touch it).
     Non-vacuous: ``spy["constructed"] == 1`` can fail (e.g. if an empty/falsy
-    ``CAO_MEMORY_API_URL`` were ever treated as configured and routed into the
+    ``MUSELOOP_MEMORY_API_URL`` were ever treated as configured and routed into the
     gateway's remote branch instead), which the previous `post.assert_not_called()`-only
     version could not.
     """
-    from cli_agent_orchestrator.services import memory_gateway
+    from museloop.services import memory_gateway
 
-    monkeypatch.delenv("CAO_MEMORY_API_URL", raising=False)
+    monkeypatch.delenv("MUSELOOP_MEMORY_API_URL", raising=False)
     post = mocker.patch.object(memory_gateway, "_post")
 
     result = inject_memory_context("do the thing", "term-no-owner-off")
 
-    assert result == "<cao-memory>LIVE</cao-memory>" + "\n\n" + "do the thing"
+    assert result == "<museloop-memory>LIVE</museloop-memory>" + "\n\n" + "do the thing"
     assert spy["constructed"] == 1, "the local arm, not the gateway, must be reached"
     post.assert_not_called()

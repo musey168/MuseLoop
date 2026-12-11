@@ -18,15 +18,15 @@ import subprocess
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins import resolver
-from cli_agent_orchestrator.agent_plugins.git_source import (
+from museloop.agent_plugins import resolver
+from museloop.agent_plugins.git_source import (
     ALLOWED_HOSTS_ENV,
     DEFAULT_ALLOWED_HOSTS,
     UnsupportedGitSourceError,
     allowed_hosts,
     git_clone_target,
 )
-from cli_agent_orchestrator.agent_plugins.models import PluginSource
+from museloop.agent_plugins.models import PluginSource
 
 
 @pytest.fixture(autouse=True)

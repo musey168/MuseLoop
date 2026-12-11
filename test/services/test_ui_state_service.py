@@ -9,7 +9,7 @@ round-tripping the produced patch back onto the previous snapshot
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
-from cli_agent_orchestrator.services.ui_state_service import (
+from museloop.services.ui_state_service import (
     build_agent_detail_snapshot,
     build_dashboard_snapshot,
     diff_snapshot,
@@ -46,11 +46,11 @@ def apply_patch(doc: Dict[str, Any], ops: List[Dict[str, Any]]) -> Dict[str, Any
 def test_build_dashboard_snapshot_maps_real_fields() -> None:
     """Sessions/terminals project into the stable snapshot shape."""
 
-    sessions = [{"id": "cao-foo", "name": "cao-foo", "status": "active"}]
+    sessions = [{"id": "museloop-foo", "name": "museloop-foo", "status": "active"}]
     terminals = [
         {
             "id": "abcd1234",
-            "tmux_session": "cao-foo",
+            "tmux_session": "museloop-foo",
             "tmux_window": "developer",
             "provider": "kiro_cli",
             "agent_profile": "developer",
@@ -58,16 +58,16 @@ def test_build_dashboard_snapshot_maps_real_fields() -> None:
         }
     ]
 
-    snap = build_dashboard_snapshot(sessions, terminals, scopes=["cao:read"])
+    snap = build_dashboard_snapshot(sessions, terminals, scopes=["museloop:read"])
 
     assert snap["counts"] == {"sessions": 1, "terminals": 1}
-    assert snap["sessions"][0]["id"] == "cao-foo"
+    assert snap["sessions"][0]["id"] == "museloop-foo"
     term = snap["terminals"][0]
-    assert term["session_name"] == "cao-foo"
+    assert term["session_name"] == "museloop-foo"
     assert term["provider"] == "kiro_cli"
     assert term["window"] == "developer"
     assert term["last_active"] == "2024-01-01T00:00:00+00:00"
-    assert snap["scopes"] == ["cao:read"]
+    assert snap["scopes"] == ["museloop:read"]
 
 
 def test_build_dashboard_snapshot_empty_is_well_formed() -> None:
@@ -85,14 +85,14 @@ def test_build_agent_detail_snapshot() -> None:
 
     terminal = {
         "id": "abcd1234",
-        "session_name": "cao-foo",
+        "session_name": "museloop-foo",
         "provider": "claude_code",
         "agent_profile": "reviewer",
         "status": "idle",
     }
-    snap = build_agent_detail_snapshot(terminal, scopes=["cao:read"], output_tail="hello")
+    snap = build_agent_detail_snapshot(terminal, scopes=["museloop:read"], output_tail="hello")
     assert snap["terminal_id"] == "abcd1234"
-    assert snap["session_name"] == "cao-foo"
+    assert snap["session_name"] == "museloop-foo"
     assert snap["status"] == "idle"
     assert snap["output_tail"] == "hello"
 
@@ -102,7 +102,7 @@ def test_diff_snapshot_scalar_change_is_per_key() -> None:
 
     prev = build_dashboard_snapshot([], [], scopes=[])
     curr = build_dashboard_snapshot(
-        [{"id": "cao-a", "name": "cao-a", "status": "active"}], [], scopes=[]
+        [{"id": "museloop-a", "name": "museloop-a", "status": "active"}], [], scopes=[]
     )
     ops = diff_snapshot(prev, curr)
 
@@ -116,11 +116,11 @@ def test_diff_snapshot_collection_change_is_whole_key() -> None:
     """A terminals change emits exactly one whole-key replace at /terminals."""
 
     prev = build_dashboard_snapshot(
-        [{"id": "cao-a", "name": "cao-a", "status": "active"}], [], scopes=[]
+        [{"id": "museloop-a", "name": "museloop-a", "status": "active"}], [], scopes=[]
     )
     curr = build_dashboard_snapshot(
-        [{"id": "cao-a", "name": "cao-a", "status": "active"}],
-        [{"id": "11112222", "tmux_session": "cao-a", "provider": "kiro_cli"}],
+        [{"id": "museloop-a", "name": "museloop-a", "status": "active"}],
+        [{"id": "11112222", "tmux_session": "museloop-a", "provider": "kiro_cli"}],
         scopes=[],
     )
     ops = diff_snapshot(prev, curr)
@@ -135,7 +135,7 @@ def test_diff_snapshot_no_change_is_empty() -> None:
     """Identical snapshots produce an empty patch."""
 
     snap = build_dashboard_snapshot(
-        [{"id": "cao-a", "name": "cao-a", "status": "active"}], [], scopes=["cao:read"]
+        [{"id": "museloop-a", "name": "museloop-a", "status": "active"}], [], scopes=["museloop:read"]
     )
     assert diff_snapshot(snap, dict(snap)) == []
 

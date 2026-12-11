@@ -1,9 +1,9 @@
-"""CAO's own Agent Plugins packages — conformance, allowlists, and the drift guard.
+"""MUSELOOP's own Agent Plugins packages — conformance, allowlists, and the drift guard.
 
 **Validates: Requirements 1.1–1.6, 2.1–2.8, 3.1–3.5, 23.2**
 
 Every package must validate as loadable with zero fatal findings, each
-allowlist must be enforced *independently*, and ``cao-contributing`` ships in
+allowlist must be enforced *independently*, and ``museloop-contributing`` ships in
 the contributor package now that PR #448 has merged (#1120).
 """
 
@@ -20,10 +20,10 @@ from pathlib import Path
 import frontmatter
 import pytest
 
-from cli_agent_orchestrator.agent_plugins.installer import install
-from cli_agent_orchestrator.agent_plugins.models import PluginSource, Severity
-from cli_agent_orchestrator.agent_plugins.validation import validate_plugin
-from cli_agent_orchestrator.utils.skills import AGENT_SKILLS_LIMIT_CODES
+from museloop.agent_plugins.installer import install
+from museloop.agent_plugins.models import PluginSource, Severity
+from museloop.agent_plugins.validation import validate_plugin
+from museloop.utils.skills import AGENT_SKILLS_LIMIT_CODES
 
 from .conftest import PLUGIN_SCHEMA_ID
 
@@ -34,19 +34,19 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import build_agent_plugin as builder  # noqa: E402
 
-OPERATOR_DIR = PACKAGES_DIR / "cao"
-CONTRIBUTOR_DIR = PACKAGES_DIR / "cao-contributor"
-LIFECYCLE_DIR = PACKAGES_DIR / "cao-agent-plugin-lifecycle"
-AG_UI_BUILDER_DIR = PACKAGES_DIR / "cao-ag-ui-builder"
+OPERATOR_DIR = PACKAGES_DIR / "museloop"
+CONTRIBUTOR_DIR = PACKAGES_DIR / "museloop-contributor"
+LIFECYCLE_DIR = PACKAGES_DIR / "museloop-agent-plugin-lifecycle"
+AG_UI_BUILDER_DIR = PACKAGES_DIR / "museloop-ag-ui-builder"
 ALL_PACKAGE_DIRS = [OPERATOR_DIR, CONTRIBUTOR_DIR, LIFECYCLE_DIR, AG_UI_BUILDER_DIR]
 ALL_CONFIGS = [builder.OPERATOR, builder.CONTRIBUTOR, builder.LIFECYCLE, builder.AG_UI_BUILDER]
 AUDIT_SCRIPT = (
-    REPO_ROOT / "skills" / "cao-agent-plugin-audit" / "scripts" / "validate_agent_plugin.py"
+    REPO_ROOT / "skills" / "museloop-agent-plugin-audit" / "scripts" / "validate_agent_plugin.py"
 )
 PIN_JSON = (
     REPO_ROOT
     / "src"
-    / "cli_agent_orchestrator"
+    / "museloop"
     / "schemas"
     / "agent_plugins"
     / "1.0.0"
@@ -70,7 +70,7 @@ class TestEveryPackageIsConformant:
 
     @pytest.mark.parametrize("package_dir", ALL_PACKAGE_DIRS)
     def test_package_skills_are_within_the_agent_skills_limits(self, package_dir):
-        """A CAO package another Agent Skills client would reject is a regression (#1154)."""
+        """A MUSELOOP package another Agent Skills client would reject is a regression (#1154)."""
         report = validate_plugin(package_dir)
         limits = [f for f in report.findings if f.code in AGENT_SKILLS_LIMIT_CODES]
         assert limits == [], [f"{f.code}: {f.message}" for f in limits]
@@ -100,7 +100,7 @@ class TestEveryPackageIsConformant:
         assert manifest_of(package_dir)["$schema"] == PLUGIN_SCHEMA_ID
 
     @pytest.mark.parametrize("package_dir", ALL_PACKAGE_DIRS)
-    def test_version_is_synced_from_cao_package_metadata(self, package_dir):
+    def test_version_is_synced_from_museloop_package_metadata(self, package_dir):
         """Requirement 3.2 — packages agree and may lag, but never lead, metadata."""
         committed = builder.committed_package_version()
         assert committed is not None, "the committed packages must agree on a version"
@@ -153,22 +153,22 @@ class TestEveryPackageIsConformant:
 
 
 class TestOperatorPackage:
-    def test_name_is_cao(self):
-        assert manifest_of(OPERATOR_DIR)["name"] == "cao"
+    def test_name_is_museloop(self):
+        assert manifest_of(OPERATOR_DIR)["name"] == "museloop"
 
     def test_it_ships_the_operator_skills(self):
         """Requirements 1.2, 1.3."""
         names = set(validate_plugin(OPERATOR_DIR).skill_names)
-        assert {"cao-session-management", "cao-agent-routing"} <= names
+        assert {"museloop-session-management", "museloop-agent-routing"} <= names
         # Maintainer-tunable, currently included.
-        assert {"cao-supervisor-protocols", "cao-worker-protocols"} <= names
+        assert {"museloop-supervisor-protocols", "museloop-worker-protocols"} <= names
 
     def test_it_excludes_contributor_and_vendored_skills(self):
         """Requirement 1.4."""
         names = set(validate_plugin(OPERATOR_DIR).skill_names)
-        assert "cao-provider" not in names
-        assert "cao-plugin" not in names
-        assert "cao-event-plugin" not in names
+        assert "museloop-provider" not in names
+        assert "museloop-plugin" not in names
+        assert "museloop-event-plugin" not in names
         assert not any(name.startswith("ext-apps") for name in names)
         for vendored in ("create-mcp-app", "add-app-to-server", "migrate-oai-app"):
             assert vendored not in names
@@ -186,7 +186,7 @@ class TestOperatorPackage:
         assert (OPERATOR_DIR / "mcp.json").is_file()
         report = validate_plugin(OPERATOR_DIR)
         assert report.mcp_present is True
-        assert [server.name for server in report.mcp_servers] == ["cao-ops"]
+        assert [server.name for server in report.mcp_servers] == ["museloop-ops"]
 
     def test_the_mcp_overlay_is_byte_identical_to_the_standard_file(self):
         """One server list, two filenames.
@@ -199,43 +199,43 @@ class TestOperatorPackage:
 
     def test_the_session_management_skill_is_discovered(self):
         """Requirement 1.6."""
-        assert "cao-session-management" in validate_plugin(OPERATOR_DIR).skill_names
+        assert "museloop-session-management" in validate_plugin(OPERATOR_DIR).skill_names
 
 
 class TestContributorPackage:
     def test_it_is_a_distinct_package(self):
         """Requirement 2.2 — AC3 calls for two packages, not one."""
         assert OPERATOR_DIR != CONTRIBUTOR_DIR
-        assert manifest_of(CONTRIBUTOR_DIR)["name"] == "cao-contributor"
+        assert manifest_of(CONTRIBUTOR_DIR)["name"] == "museloop-contributor"
 
     def test_it_ships_the_authoring_skills(self):
         """Requirement 2.3."""
         names = set(validate_plugin(CONTRIBUTOR_DIR).skill_names)
-        assert "cao-provider" in names
-        assert "cao-event-plugin" in names
+        assert "museloop-provider" in names
+        assert "museloop-event-plugin" in names
 
     def test_it_excludes_operator_skills(self):
         """Requirement 2.4."""
         names = set(validate_plugin(CONTRIBUTOR_DIR).skill_names)
-        assert "cao-session-management" not in names
-        assert "cao-agent-routing" not in names
-        assert "cao-supervisor-protocols" not in names
+        assert "museloop-session-management" not in names
+        assert "museloop-agent-routing" not in names
+        assert "museloop-supervisor-protocols" not in names
 
     def test_it_never_ships_an_mcp_json(self):
         """Requirement 2.5 — in *either* increment.
 
         Authoring skills read and write repo files through the host agent's own
-        tools and need no CAO runtime, so the uv/cao-server prerequisites do not
+        tools and need no MUSELOOP runtime, so the uv/museloop-server prerequisites do not
         apply to this package at all.
         """
         assert not (CONTRIBUTOR_DIR / "mcp.json").exists()
         assert not (CONTRIBUTOR_DIR / ".mcp.json").exists()
 
-    def test_cao_contributing_ships_in_the_contributor_package(self):
+    def test_museloop_contributing_ships_in_the_contributor_package(self):
         """Requirement 2.6 — PR #448 merged, so the skill ships (#1120)."""
         report = validate_plugin(CONTRIBUTOR_DIR)
 
-        assert "cao-contributing" in report.skill_names
+        assert "museloop-contributing" in report.skill_names
         assert report.loadable
         assert [f for f in report.findings if f.severity is Severity.FATAL] == []
 
@@ -243,13 +243,13 @@ class TestContributorPackage:
         """Requirement 2.7 — no change to structure, tooling, or CI.
 
         Simulated by building with an extended allowlist against a stub skill,
-        which is exactly the edit adding ``cao-contributing`` took (#1120).
+        which is exactly the edit adding ``museloop-contributing`` took (#1120).
         """
         from dataclasses import replace
 
         stub_skills = tmp_path / "skills"
         stub_skills.mkdir()
-        for skill in [*builder.CONTRIBUTOR.skills, "cao-future-skill"]:
+        for skill in [*builder.CONTRIBUTOR.skills, "museloop-future-skill"]:
             folder = stub_skills / skill
             folder.mkdir()
             (folder / "SKILL.md").write_text(
@@ -257,7 +257,7 @@ class TestContributorPackage:
             )
 
         extended = replace(
-            builder.CONTRIBUTOR, skills=[*builder.CONTRIBUTOR.skills, "cao-future-skill"]
+            builder.CONTRIBUTOR, skills=[*builder.CONTRIBUTOR.skills, "museloop-future-skill"]
         )
 
         original = builder.CANONICAL_SKILLS_DIR
@@ -269,7 +269,7 @@ class TestContributorPackage:
 
         report = validate_plugin(built)
         assert report.loadable
-        assert "cao-future-skill" in report.skill_names
+        assert "museloop-future-skill" in report.skill_names
 
 
 def pinned_sha256_in(script: Path) -> dict:
@@ -294,12 +294,12 @@ class TestLifecyclePackage:
         }
         assert pinned_sha256_in(AUDIT_SCRIPT) == recorded
 
-    def test_name_is_cao_agent_plugin_lifecycle(self):
-        assert manifest_of(LIFECYCLE_DIR)["name"] == "cao-agent-plugin-lifecycle"
+    def test_name_is_museloop_agent_plugin_lifecycle(self):
+        assert manifest_of(LIFECYCLE_DIR)["name"] == "museloop-agent-plugin-lifecycle"
 
     def test_it_ships_exactly_the_creator_and_audit_skills(self):
         report = validate_plugin(LIFECYCLE_DIR)
-        assert set(report.skill_names) == {"cao-agent-plugin-creator", "cao-agent-plugin-audit"}
+        assert set(report.skill_names) == {"museloop-agent-plugin-creator", "museloop-agent-plugin-audit"}
         assert report.loadable
         assert report.findings == ()
 
@@ -310,9 +310,9 @@ class TestLifecyclePackage:
 
     def test_the_audit_skill_carries_its_bundled_schema_bytes(self):
         """The validator refuses to run without them, so the copy is not drift."""
-        bundled = LIFECYCLE_DIR / "skills" / "cao-agent-plugin-audit" / "schemas" / "1.0.0"
+        bundled = LIFECYCLE_DIR / "skills" / "museloop-agent-plugin-audit" / "schemas" / "1.0.0"
         vendored = (
-            REPO_ROOT / "src" / "cli_agent_orchestrator" / "schemas" / "agent_plugins" / "1.0.0"
+            REPO_ROOT / "src" / "museloop" / "schemas" / "agent_plugins" / "1.0.0"
         )
         for name in ("plugin.schema.json", "mcp.schema.json"):
             assert (bundled / name).read_bytes() == (vendored / name).read_bytes(), name
@@ -335,7 +335,7 @@ class TestAgUiBuilderPackage:
         assert report.findings == ()
 
     def test_it_never_ships_an_mcp_json(self):
-        """The skill teaches emit-side vocabulary; it needs no CAO MCP server."""
+        """The skill teaches emit-side vocabulary; it needs no MUSELOOP MCP server."""
         assert builder.AG_UI_BUILDER.ships_mcp is False
         assert not (AG_UI_BUILDER_DIR / "mcp.json").exists()
         assert not (AG_UI_BUILDER_DIR / ".mcp.json").exists()
@@ -347,7 +347,7 @@ class TestAgUiBuilderPackage:
 
     def test_its_description_says_it_describes_main(self):
         description = manifest_of(AG_UI_BUILDER_DIR)["description"]
-        assert "cao.generative_ui" in description
+        assert "museloop.generative_ui" in description
         assert "main" in description
 
     def test_it_is_pinned_with_its_siblings(self):
@@ -390,10 +390,10 @@ class TestAllowlistsAreEnforcedIndependently:
         assert builder.main(["--check"]) == 1
 
         error = capsys.readouterr().err
-        assert "cao:" in error
-        assert "cao-contributor:" in error
-        assert "cao-agent-plugin-lifecycle:" in error
-        assert "cao-ag-ui-builder:" in error
+        assert "museloop:" in error
+        assert "museloop-contributor:" in error
+        assert "museloop-agent-plugin-lifecycle:" in error
+        assert "museloop-ag-ui-builder:" in error
 
     def test_check_reports_the_second_package_when_only_it_drifts(
         self, tmp_path, monkeypatch, capsys
@@ -409,7 +409,7 @@ class TestAllowlistsAreEnforcedIndependently:
         assert builder.main(["--check"]) == 1
 
         error = capsys.readouterr().err
-        assert "cao-contributor" in error
+        assert "museloop-contributor" in error
 
 
 class TestDriftGuard:
@@ -424,7 +424,7 @@ class TestDriftGuard:
         for config in builder.PACKAGES:
             builder.build_package(config, version, staging)
 
-        manifest = staging / "cao" / "plugin.json"
+        manifest = staging / "museloop" / "plugin.json"
         data = json.loads(manifest.read_text(encoding="utf-8"))
         data["description"] = "hand edited"
         manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -440,7 +440,7 @@ class TestDriftGuard:
         for config in builder.PACKAGES:
             builder.build_package(config, version, staging)
 
-        rogue = staging / "cao" / "skills" / "rogue-skill"
+        rogue = staging / "museloop" / "skills" / "rogue-skill"
         rogue.mkdir()
         (rogue / "SKILL.md").write_text(
             "---\nname: rogue-skill\ndescription: d\n---\n\nx\n", encoding="utf-8"
@@ -496,10 +496,10 @@ class TestPackagesInstallThroughTheRealPipeline:
             )
 
         assert {record.name for record in store.list_installed()} == {
-            "cao",
-            "cao-contributor",
-            "cao-agent-plugin-lifecycle",
-            "cao-ag-ui-builder",
+            "museloop",
+            "museloop-contributor",
+            "museloop-agent-plugin-lifecycle",
+            "museloop-ag-ui-builder",
         }
         collisions = [
             f for record in store.list_installed() for f in record.findings if "collision" in f.code
@@ -507,12 +507,12 @@ class TestPackagesInstallThroughTheRealPipeline:
         assert collisions == []
 
     def test_subdir_addressing_works_against_this_repository(self, store, skills_dir):
-        """Requirement 8.3, dogfooded: CAO's packages live in a subdirectory."""
+        """Requirement 8.3, dogfooded: MUSELOOP's packages live in a subdirectory."""
         outcome = install(
-            PluginSource(kind="path", location=str(REPO_ROOT), subdir="agent-plugin/cao"),
+            PluginSource(kind="path", location=str(REPO_ROOT), subdir="agent-plugin/museloop"),
             store=store,
             skills_dir=skills_dir,
             refresh_agents=False,
         )
         assert outcome.installed
-        assert outcome.record.name == "cao"
+        assert outcome.record.name == "museloop"

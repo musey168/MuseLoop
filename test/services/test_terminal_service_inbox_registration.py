@@ -21,9 +21,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.provider import ProviderType
-from cli_agent_orchestrator.models.terminal import Terminal
-from cli_agent_orchestrator.services.terminal_service import (
+from museloop.models.provider import ProviderType
+from museloop.models.terminal import Terminal
+from museloop.services.terminal_service import (
     create_terminal,
     delete_terminal,
 )
@@ -32,13 +32,13 @@ pytestmark = pytest.mark.usefixtures("kiro_agent_store_not_under_test")
 
 # Fixed identifiers used across the tests so assertions can be exact.
 TERMINAL_ID = "term-abc123"
-SESSION_NAME = "cao-test-session"
+SESSION_NAME = "museloop-test-session"
 WINDOW_NAME = "developer-wxyz"
 PANE_ID = "%42"
 
 # Module path prefix for patch targets (all dependencies are imported into the
 # terminal_service namespace, so they are patched there, not at their origin).
-_TS = "cli_agent_orchestrator.services.terminal_service."
+_TS = "museloop.services.terminal_service."
 
 
 @pytest.fixture

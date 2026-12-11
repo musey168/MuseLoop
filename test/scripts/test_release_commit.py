@@ -102,7 +102,7 @@ class World:
         for rel in (
             "pyproject.toml",
             "uv.lock",
-            ".devcontainer/features/cao/devcontainer-feature.json",
+            ".devcontainer/features/museloop/devcontainer-feature.json",
         ):
             (self.clone / rel).write_text(f"{to}\n", encoding="utf-8")
 
@@ -186,7 +186,7 @@ class TestTheAtomicPush:
 class TestWhatTheReleaseCommitMayCarry:
     def test_real_bump_and_release_commit_push_fragment_deletion(self, world, monkeypatch, capsys):
         bump_version = _load_bump()
-        feature = Path(".devcontainer/features/cao/devcontainer-feature.json")
+        feature = Path(".devcontainer/features/museloop/devcontainer-feature.json")
         for relative in (Path("pyproject.toml"), Path("uv.lock"), feature):
             shutil.copyfile(REPO_ROOT / relative, world.clone / relative)
         changelog = world.clone / "CHANGELOG.md"
@@ -335,7 +335,7 @@ class TestWhatTheReleaseCommitMayCarry:
         assert committed == {
             "pyproject.toml",
             "uv.lock",
-            ".devcontainer/features/cao/devcontainer-feature.json",
+            ".devcontainer/features/museloop/devcontainer-feature.json",
         }
         assert "untracked.txt" not in committed
         assert world.git("status", "--porcelain").strip() == "?? untracked.txt"

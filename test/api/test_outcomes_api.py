@@ -11,9 +11,9 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base
+from museloop.clients.database import Base
 
-LEARNING_TARGET = "cli_agent_orchestrator.services.settings_service.is_learning_enabled"
+LEARNING_TARGET = "museloop.services.settings_service.is_learning_enabled"
 
 
 @pytest.fixture
@@ -24,7 +24,7 @@ def isolated_db(tmp_path):
     )
     Base.metadata.create_all(bind=engine)
     factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-    with patch("cli_agent_orchestrator.clients.database.SessionLocal", factory):
+    with patch("museloop.clients.database.SessionLocal", factory):
         yield engine
 
 
@@ -101,12 +101,12 @@ class TestReportOutcomeErrorPaths:
 
     def test_post_learning_disabled_error_from_service_is_404(self, client, isolated_db):
         """Race: gate passes but service raises LearningDisabledError."""
-        from cli_agent_orchestrator.services.outcome_service import LearningDisabledError
+        from museloop.services.outcome_service import LearningDisabledError
 
         with (
             patch(LEARNING_TARGET, return_value=True),
             patch(
-                "cli_agent_orchestrator.services.outcome_service.OutcomeService.record_outcome",
+                "museloop.services.outcome_service.OutcomeService.record_outcome",
                 side_effect=LearningDisabledError("disabled"),
             ),
         ):
@@ -123,7 +123,7 @@ class TestOutcomesAuth:
     """
 
     def test_get_outcomes_has_scope_dependency(self):
-        from cli_agent_orchestrator.api.main import app
+        from museloop.api.main import app
 
         route = next(
             r for r in app.routes if getattr(r, "path", None) == "/outcomes" and "GET" in r.methods
@@ -142,7 +142,7 @@ class TestOutcomesAuth:
     def test_get_outcomes_missing_token_is_401_when_auth_enabled(
         self, client, isolated_db, monkeypatch
     ):
-        monkeypatch.setenv("CAO_AUTH_JWKS_URI", "https://idp.example/jwks")
+        monkeypatch.setenv("MUSELOOP_AUTH_JWKS_URI", "https://idp.example/jwks")
         with patch(LEARNING_TARGET, return_value=True):
             response = client.get("/outcomes")
         assert response.status_code == 401

@@ -10,7 +10,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     Base,
     InboxModel,
     TerminalModel,
@@ -20,9 +20,9 @@ from cli_agent_orchestrator.clients.database import (
     list_terminals_by_session,
     update_last_active,
 )
-from cli_agent_orchestrator.models.inbox import InboxMessage, MessageStatus
-from cli_agent_orchestrator.models.terminal import Terminal
-from cli_agent_orchestrator.services.ui_state_service import _isoformat
+from museloop.models.inbox import InboxMessage, MessageStatus
+from museloop.models.terminal import Terminal
+from museloop.services.ui_state_service import _isoformat
 
 
 @pytest.fixture(autouse=True)
@@ -40,11 +40,11 @@ def db():
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(bind=engine)
     session = sessionmaker(bind=engine)
-    with patch("cli_agent_orchestrator.clients.database.SessionLocal", session):
+    with patch("museloop.clients.database.SessionLocal", session):
         yield session
 
 
-def seed_terminal(db, terminal_id="t1", session_name="cao-s", last_active=None):
+def seed_terminal(db, terminal_id="t1", session_name="museloop-s", last_active=None):
     with db() as session:
         session.add(
             TerminalModel(
@@ -70,10 +70,10 @@ def test_database_timestamps_are_aware_utc(db):
     assert update_last_active("t1")
     assert_utc_now(get_terminal_metadata("t1")["last_active"])
 
-    [terminal] = list_terminals_by_session("cao-s")
+    [terminal] = list_terminals_by_session("museloop-s")
     assert jsonable_encoder(terminal)["last_active"].endswith("+00:00")
 
-    seed_terminal(db, "rx", "cao-rx")
+    seed_terminal(db, "rx", "museloop-rx")
     message = create_inbox_message("tx", "rx", "hello")
     assert_utc_now(message.created_at)
 
@@ -84,7 +84,7 @@ def test_models_serialize_naive_server_times_as_utc():
         id="abcdef12",
         name="w",
         provider="claude_code",
-        session_name="cao-s",
+        session_name="museloop-s",
         last_active=value,
     )
     message = InboxMessage(
@@ -121,13 +121,13 @@ def test_reconciliation_cutoff_uses_utc(db):
     assert list_pending_receiver_ids_older_than(30) == ["old"]
 
 
-@patch("cli_agent_orchestrator.services.cleanup_service.RETENTION_DAYS", 7)
-@patch("cli_agent_orchestrator.services.cleanup_service.TERMINAL_LOG_DIR")
-@patch("cli_agent_orchestrator.services.cleanup_service.LOG_DIR")
-@patch("cli_agent_orchestrator.services.cleanup_service.status_monitor")
-@patch("cli_agent_orchestrator.services.cleanup_service.fifo_manager")
+@patch("museloop.services.cleanup_service.RETENTION_DAYS", 7)
+@patch("museloop.services.cleanup_service.TERMINAL_LOG_DIR")
+@patch("museloop.services.cleanup_service.LOG_DIR")
+@patch("museloop.services.cleanup_service.status_monitor")
+@patch("museloop.services.cleanup_service.fifo_manager")
 def test_retention_cutoff_uses_utc(_fifo, _status, log_dir, terminal_log_dir, db):
-    from cli_agent_orchestrator.services import cleanup_service
+    from museloop.services import cleanup_service
 
     log_dir.exists.return_value = False
     terminal_log_dir.exists.return_value = False

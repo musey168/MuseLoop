@@ -14,9 +14,9 @@ import pytest
 from click.testing import CliRunner
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.clients.database import MemoryMetadataModel
-from cli_agent_orchestrator.services import memory_relationship_service, settings_service
+from museloop.clients import database
+from museloop.clients.database import MemoryMetadataModel
+from museloop.services import memory_relationship_service, settings_service
 
 
 @pytest.fixture
@@ -48,13 +48,13 @@ def test_recall_record_access_false_leaves_counts(inspection, db_engine):
 @pytest.mark.parametrize("enabled", [None, True, False])
 @pytest.mark.parametrize("surface", ["list", "show"])
 def test_cli_inspection_access_counts(inspection, monkeypatch, db_engine, enabled, surface):
-    from cli_agent_orchestrator.cli.commands import memory
+    from museloop.cli.commands import memory
 
     service, _, ctx = inspection
     if enabled is None:
-        monkeypatch.delenv("CAO_MEMORY_NON_ACCESSING_INSPECTION", raising=False)
+        monkeypatch.delenv("MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION", raising=False)
     else:
-        monkeypatch.setenv("CAO_MEMORY_NON_ACCESSING_INSPECTION", str(enabled).lower())
+        monkeypatch.setenv("MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION", str(enabled).lower())
     monkeypatch.setattr(memory, "_get_memory_service", lambda: service)
     command, args = (
         (memory.list_memories, ["--scope", "global"])
@@ -76,13 +76,13 @@ def test_get_memory_routes_non_accessing_when_on(
 ):
     from fastapi.testclient import TestClient
 
-    from cli_agent_orchestrator.api import main
+    from museloop.api import main
 
     service, _, _ = inspection
     if enabled is None:
-        monkeypatch.delenv("CAO_MEMORY_NON_ACCESSING_INSPECTION", raising=False)
+        monkeypatch.delenv("MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION", raising=False)
     else:
-        monkeypatch.setenv("CAO_MEMORY_NON_ACCESSING_INSPECTION", str(enabled).lower())
+        monkeypatch.setenv("MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION", str(enabled).lower())
     monkeypatch.setattr(main, "_get_memory_service", lambda: service)
     response = TestClient(main.app, base_url="http://localhost").get(
         "/memory" if surface == "list" else "/memory/inspect-note", params={"scope": "global"}
@@ -95,12 +95,12 @@ def test_get_memory_routes_non_accessing_when_on(
 
 
 def test_mcp_recall_still_counts_when_on(inspection, monkeypatch, db_engine):
-    from cli_agent_orchestrator.mcp_server import server
+    from museloop.mcp_server import server
 
     service, _, _ = inspection
-    monkeypatch.setenv("CAO_MEMORY_NON_ACCESSING_INSPECTION", "true")
+    monkeypatch.setenv("MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION", "true")
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.memory_service.MemoryService", lambda *a, **kw: service
+        "museloop.services.memory_service.MemoryService", lambda *a, **kw: service
     )
     tool = getattr(server.memory_recall, "fn", server.memory_recall)
     result = _run(
@@ -123,10 +123,10 @@ def test_internal_recall_record_access_control(
 ):
     from fastapi.testclient import TestClient
 
-    from cli_agent_orchestrator.api import main
+    from museloop.api import main
 
     service, _, _ = inspection
-    monkeypatch.setenv("CAO_MEMORY_NON_ACCESSING_INSPECTION", "true")
+    monkeypatch.setenv("MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION", "true")
     monkeypatch.setattr(main, "_get_memory_service", lambda: service)
     body = {"query": "inspect-note", "scope": "global"}
     if record_access is not None:
@@ -141,8 +141,8 @@ def test_internal_recall_record_access_control(
 def test_promotion_plan_unchanged_by_inspection_when_on(
     inspection, monkeypatch, tmp_path, db_engine
 ):
-    from cli_agent_orchestrator.cli.commands import memory
-    from cli_agent_orchestrator.services.promotion_service import PromotionService
+    from museloop.cli.commands import memory
+    from museloop.services.promotion_service import PromotionService
 
     service, factory, ctx = inspection
     _run(
@@ -157,7 +157,7 @@ def test_promotion_plan_unchanged_by_inspection_when_on(
     profile = tmp_path / "developer.md"
     profile.write_text("---\nname: developer\n---\n# Developer\n")
     promotion = PromotionService(memory_base_dir=service.base_dir, db_engine=db_engine)
-    monkeypatch.setenv("CAO_MEMORY_NON_ACCESSING_INSPECTION", "true")
+    monkeypatch.setenv("MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION", "true")
     monkeypatch.setattr(memory, "_get_memory_service", lambda: service)
     before = promotion.plan(agent_profile="developer", profile_path=profile)
     assert before.candidates == []
@@ -177,16 +177,16 @@ def test_promotion_plan_unchanged_by_inspection_when_on(
 
 
 def test_non_accessing_inspection_setting_precedence(monkeypatch):
-    from cli_agent_orchestrator.services.config_service import ConfigService, MemoryConfig
+    from museloop.services.config_service import ConfigService, MemoryConfig
 
-    monkeypatch.delenv("CAO_MEMORY_NON_ACCESSING_INSPECTION", raising=False)
+    monkeypatch.delenv("MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION", raising=False)
     assert settings_service.is_non_accessing_inspection_enabled() is True
     assert MemoryConfig().non_accessing_inspection is True
     ConfigService.set("memory.non_accessing_inspection", True)
     assert ConfigService.get("memory.non_accessing_inspection") is True
-    monkeypatch.setenv("CAO_MEMORY_NON_ACCESSING_INSPECTION", "false")
+    monkeypatch.setenv("MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION", "false")
     assert settings_service.is_non_accessing_inspection_enabled() is False
-    monkeypatch.setenv("CAO_MEMORY_NON_ACCESSING_INSPECTION", "true")
+    monkeypatch.setenv("MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION", "true")
     ConfigService.set("memory.non_accessing_inspection", False)
     assert ConfigService.get("memory.non_accessing_inspection") is True
 

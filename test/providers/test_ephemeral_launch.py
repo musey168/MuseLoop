@@ -8,8 +8,8 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from cli_agent_orchestrator.providers import claude_code, codex
-from cli_agent_orchestrator.utils import agent_profiles as profiles
+from museloop.providers import claude_code, codex
+from museloop.utils import agent_profiles as profiles
 
 
 @pytest.mark.parametrize(
@@ -29,7 +29,7 @@ def test_missing_ephemeral_provider_fails_closed(stores, module, cls):
 @pytest.mark.parametrize("provider", ["claude_code", "copilot_cli"])
 @pytest.mark.asyncio
 async def test_server_refuses_before_provider_init(stores, monkeypatch, provider):
-    from cli_agent_orchestrator.services import terminal_service as service
+    from museloop.services import terminal_service as service
 
     backend = Mock()
     backend.session_exists.return_value = True
@@ -38,8 +38,8 @@ async def test_server_refuses_before_provider_init(stores, monkeypatch, provider
     init = AsyncMock()
     factory = Mock(return_value=Mock(initialize=init))
     monkeypatch.setattr(service.ProviderManager, "create_provider", factory)
-    from cli_agent_orchestrator.clients import database
-    from cli_agent_orchestrator.services.ephemeral_service import EphemeralPolicyError
+    from museloop.clients import database
+    from museloop.services.ephemeral_service import EphemeralPolicyError
 
     monkeypatch.setattr(database, "get_ephemeral_agent", lambda _: None)
     with pytest.raises(EphemeralPolicyError, match="unknown_ephemeral"):
@@ -53,29 +53,29 @@ async def test_server_refuses_before_provider_init(stores, monkeypatch, provider
     "module, cls", [(claude_code, claude_code.ClaudeCodeProvider), (codex, codex.CodexProvider)]
 )
 def test_ephemeral_skips_installed_plugin_mcp(stores, monkeypatch, tmp_path, module, cls):
-    from cli_agent_orchestrator.agent_plugins import mcp_delivery
+    from museloop.agent_plugins import mcp_delivery
 
     _, live = stores
     doc = DOCUMENT.replace(
         "provider: claude_code",
-        "provider: claude_code\nmcpServers:\n  cao-mcp-server:\n    command: cao-mcp-server\n    args: []",
+        "provider: claude_code\nmcpServers:\n  museloop-mcp-server:\n    command: museloop-mcp-server\n    args: []",
     )
     (live / f"{NAME}.md").write_text(doc)
     from test.agent_plugins.conftest import build_plugin
 
-    from cli_agent_orchestrator.agent_plugins.installer import install
-    from cli_agent_orchestrator.agent_plugins.models import PluginSource
-    from cli_agent_orchestrator.agent_plugins.store import InstalledPluginStore
+    from museloop.agent_plugins.installer import install
+    from museloop.agent_plugins.models import PluginSource
+    from museloop.agent_plugins.store import InstalledPluginStore
 
     plugin_store = InstalledPluginStore(
         plugins_dir=tmp_path / "plugins", data_dir=tmp_path / "data"
     )
     skills_dir = tmp_path / "skills"
     skills_dir.mkdir()
-    monkeypatch.setenv("CAO_AGENT_PLUGINS_ENABLED", "1")
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.projection.SKILLS_DIR", skills_dir)
-    monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGINS_DIR", tmp_path)
+    monkeypatch.setenv("MUSELOOP_AGENT_PLUGINS_ENABLED", "1")
+    monkeypatch.setattr("museloop.agent_plugins.projection.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.agent_plugins.store.AGENT_PLUGINS_DIR", tmp_path)
     source = build_plugin(
         tmp_path / "plugin-src",
         "mcpdonor",
@@ -101,25 +101,25 @@ def test_ephemeral_skips_installed_plugin_mcp(stores, monkeypatch, tmp_path, mod
     )
     merge = Mock(wraps=module._with_plugin_mcp)
     monkeypatch.setattr(module, "_with_plugin_mcp", merge)
-    monkeypatch.setattr(module, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr(module, "MUSELOOP_HOME_DIR", tmp_path)
     provider = cls("abcd1234", "session", "window", NAME)
     if module is claude_code:
         command = provider._build_claude_command()
         config = json.loads((tmp_path / "tmp" / "abcd1234.mcp.json").read_text())
-        assert set(config["mcpServers"]) == {"cao-mcp-server"}
+        assert set(config["mcpServers"]) == {"museloop-mcp-server"}
         assert "--strict-mcp-config" in command
     else:
         assert provider._try_load_profile().name == NAME
         command = provider._build_codex_command()
         assert "plugin-server" not in command
-        assert "mcp_servers.cao-mcp-server" in command
+        assert "mcp_servers.museloop-mcp-server" in command
     merge.assert_not_called()
 
 
 @pytest.mark.parametrize("provider", ["claude_code", "codex", "copilot_cli", "kiro_cli"])
 @pytest.mark.asyncio
 async def test_stored_ephemeral_never_allocates_runtime(stores, monkeypatch, provider):
-    from cli_agent_orchestrator.services import terminal_service as service
+    from museloop.services import terminal_service as service
 
     (stores[1] / f"{NAME}.md").write_text(DOCUMENT)
     monkeypatch.setattr(service, "get_max_terminals", lambda: None)
@@ -131,12 +131,12 @@ async def test_stored_ephemeral_never_allocates_runtime(stores, monkeypatch, pro
     monkeypatch.setattr(service, "generate_terminal_id", id_generator)
     monkeypatch.setattr(service, "db_create_terminal", insert)
     monkeypatch.setattr(service.provider_manager, "create_provider", factory)
-    from cli_agent_orchestrator.clients import database
-    from cli_agent_orchestrator.services.ephemeral_service import EphemeralPolicyError
+    from museloop.clients import database
+    from museloop.services.ephemeral_service import EphemeralPolicyError
 
     monkeypatch.setattr(database, "get_ephemeral_agent", lambda _: None)
     with pytest.raises(EphemeralPolicyError, match="unknown_ephemeral"):
-        await service.create_terminal(provider, NAME, session_name="cao-session")
+        await service.create_terminal(provider, NAME, session_name="museloop-session")
     id_generator.assert_not_called()
     insert.assert_not_called()
     factory.assert_not_called()
@@ -147,22 +147,22 @@ async def test_stored_ephemeral_never_allocates_runtime(stores, monkeypatch, pro
 def test_launch_routes_map_ephemeral_policy_refusals(stores, monkeypatch, route, status):
     from fastapi.testclient import TestClient
 
-    from cli_agent_orchestrator.api import main
-    from cli_agent_orchestrator.services import terminal_service as service
+    from museloop.api import main
+    from museloop.services import terminal_service as service
 
     (stores[1] / f"{NAME}.md").write_text(DOCUMENT)
     monkeypatch.setattr(service, "get_max_terminals", lambda: None)
     monkeypatch.setattr(service, "get_backend", lambda: Mock())
 
     async def launch(*args, **kwargs):
-        return await service.create_terminal("claude_code", NAME, session_name="cao-session")
+        return await service.create_terminal("claude_code", NAME, session_name="museloop-session")
 
-    from cli_agent_orchestrator.plugins.registry import PluginRegistry
+    from museloop.plugins.registry import PluginRegistry
 
     monkeypatch.setitem(app_state_items(main.app), "plugin_registry", PluginRegistry())
     monkeypatch.setattr(main.session_service, "create_session", launch)
     monkeypatch.setattr(main, "run_agent_step", launch)
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     monkeypatch.setattr(database, "get_ephemeral_agent", lambda _: None)
     client = TestClient(main.app, base_url="http://localhost")
@@ -173,7 +173,7 @@ def test_launch_routes_map_ephemeral_policy_refusals(stores, monkeypatch, route,
         # An in-session create names its creating terminal; the ephemeral
         # refusal fires before that caller's row is consulted.
         response = client.post(
-            "/sessions/cao-session/terminals", params={**params, "caller_id": "0000beef"}
+            "/sessions/museloop-session/terminals", params={**params, "caller_id": "0000beef"}
         )
     else:
         response = client.post(
@@ -188,7 +188,7 @@ def test_launch_routes_map_ephemeral_policy_refusals(stores, monkeypatch, route,
 @pytest.mark.asyncio
 async def test_installed_profile_passes_launch_refusal(stores, monkeypatch):
     monkeypatch.setattr(profiles, "resolve_env_vars", lambda text: text)
-    from cli_agent_orchestrator.services import terminal_service as service
+    from museloop.services import terminal_service as service
 
     (stores[0] / "ordinary.md").write_text(DOCUMENT.replace(NAME, "ordinary"))
     monkeypatch.setattr(service, "get_max_terminals", lambda: None)
@@ -197,7 +197,7 @@ async def test_installed_profile_passes_launch_refusal(stores, monkeypatch):
     reached = Mock(side_effect=RuntimeError("installed launch reached allocation"))
     monkeypatch.setattr(service, "generate_terminal_id", reached)
     with pytest.raises(RuntimeError, match="installed launch reached allocation"):
-        await service.create_terminal("claude_code", "ordinary", session_name="cao-session")
+        await service.create_terminal("claude_code", "ordinary", session_name="museloop-session")
     reached.assert_called_once()
 
 
@@ -206,8 +206,8 @@ def test_recorded_profile_prompt_tools_and_cleanup(create_store, monkeypatch, pr
     import shlex
     from test.services.test_ephemeral_service import CALLER, SPEC, create
 
-    from cli_agent_orchestrator.services import ephemeral_service
-    from cli_agent_orchestrator.utils.tool_mapping import (
+    from museloop.services import ephemeral_service
+    from museloop.utils.tool_mapping import (
         get_disallowed_tools,
         get_launch_disallowed_tools,
     )
@@ -215,12 +215,12 @@ def test_recorded_profile_prompt_tools_and_cleanup(create_store, monkeypatch, pr
     env = create_store
     env[4]["ephemeral"]["allowed_providers"] = ["claude_code", "codex"]
     name = create(env, {**SPEC, "provider": provider_name})["name"]
-    tools = ["fs_read", "@cao-mcp-server"]
+    tools = ["fs_read", "@museloop-mcp-server"]
     module = claude_code if provider_name == "claude_code" else codex
     cls = module.ClaudeCodeProvider if provider_name == "claude_code" else module.CodexProvider
-    monkeypatch.setattr(module, "CAO_HOME_DIR", env[2])
+    monkeypatch.setattr(module, "MUSELOOP_HOME_DIR", env[2])
     helper = {"ephemeral": True} if provider_name == "claude_code" else {}
-    provider = cls("eeeeeeee", "cao-session", "child", name, allowed_tools=tools, **helper)
+    provider = cls("eeeeeeee", "museloop-session", "child", name, allowed_tools=tools, **helper)
     profile = (
         provider._load_profile() if provider_name == "claude_code" else provider._try_load_profile()
     )
@@ -235,14 +235,14 @@ def test_recorded_profile_prompt_tools_and_cleanup(create_store, monkeypatch, pr
         assert set(get_disallowed_tools("claude_code", tools)) < set(blocked)
         for tool in _EPHEMERAL_HELPER_CUT:
             assert blocked.count(tool) == 1, tool
-        # Claude Code's own messaging tool is cut; CAO's send_message is not.
+        # Claude Code's own messaging tool is cut; MUSELOOP's send_message is not.
         assert "SendMessage" in blocked and "ListAgents" in blocked
         assert [tool for tool in blocked if tool.startswith(("mcp__", "@"))] == []
         prompt_file = env[2] / "tmp" / "eeeeeeee.prompt"
         assert prompt_file.read_text() == profile.system_prompt
         config = json.loads((env[2] / "tmp" / "eeeeeeee.mcp.json").read_text())
-        assert set(config["mcpServers"]) == {"cao-mcp-server"}
-        assert config["mcpServers"]["cao-mcp-server"]["env"]["CAO_TERMINAL_ID"] == "eeeeeeee"
+        assert set(config["mcpServers"]) == {"museloop-mcp-server"}
+        assert config["mcpServers"]["museloop-mcp-server"]["env"]["MUSELOOP_TERMINAL_ID"] == "eeeeeeee"
     else:
         command = provider._build_codex_command()
         assert "--yolo" in command
@@ -271,7 +271,7 @@ _EPHEMERAL_HELPER_CUT = (
         ("claude_code", ["fs_read"], None),
         ("codex", ["fs_read"], None),
         # A launch may narrow the stored grant; the archive records the narrowed list.
-        ("claude_code", ["fs_read", "fs_list"], ["fs_read", "@cao-mcp-server"]),
+        ("claude_code", ["fs_read", "fs_list"], ["fs_read", "@museloop-mcp-server"]),
     ],
 )
 async def test_a_helper_launch_carries_the_helper_cut_and_records_it(
@@ -283,15 +283,15 @@ async def test_a_helper_launch_carries_the_helper_cut_and_records_it(
     from test.services.test_ephemeral_claim import audit
     from test.services.test_ephemeral_service import CALLER, SPEC, create
 
-    from cli_agent_orchestrator.services import terminal_service as service
-    from cli_agent_orchestrator.utils.tool_mapping import get_launch_disallowed_tools
+    from museloop.services import terminal_service as service
+    from museloop.utils.tool_mapping import get_launch_disallowed_tools
 
     env = create_store
     env[4]["ephemeral"]["allowed_providers"] = ["claude_code", "codex"]
     name = create(env, {**SPEC, "provider": provider_name, "tools": stored})["name"]
     token = env[0].claim_ephemeral_agent(name, {}, CALLER)["claim_id"]
     module = claude_code if provider_name == "claude_code" else codex
-    monkeypatch.setattr(module, "CAO_HOME_DIR", env[2])
+    monkeypatch.setattr(module, "MUSELOOP_HOME_DIR", env[2])
     backend = Mock()
     backend.session_exists.return_value = True
     backend.create_window.return_value = "child"
@@ -331,7 +331,7 @@ async def test_a_helper_launch_carries_the_helper_cut_and_records_it(
     terminal = await service.create_terminal(
         provider_name,
         name,
-        session_name="cao-session",
+        session_name="museloop-session",
         caller_id=CALLER,
         claim_id=token,
         **({"allowed_tools": launched} if launched is not None else {}),
@@ -369,8 +369,8 @@ async def test_A_L1_A_L2_mapped_model_launch(
     from test.services.test_ephemeral_service import CALLER, SPEC, create
     from test.services.test_ephemeral_tier_policy import mapped
 
-    from cli_agent_orchestrator.clients import database
-    from cli_agent_orchestrator.services import terminal_service as service
+    from museloop.clients import database
+    from museloop.services import terminal_service as service
 
     env = create_store
     mapped(env[4])
@@ -383,7 +383,7 @@ async def test_A_L1_A_L2_mapped_model_launch(
     token = env[0].claim_ephemeral_agent(name, {}, CALLER)["claim_id"]
     module = claude_code if provider_name == "claude_code" else codex
     cls = module.ClaudeCodeProvider if provider_name == "claude_code" else module.CodexProvider
-    monkeypatch.setattr(module, "CAO_HOME_DIR", env[2])
+    monkeypatch.setattr(module, "MUSELOOP_HOME_DIR", env[2])
     backend = Mock()
     backend.session_exists.return_value = True
     backend.create_window.return_value = "child"
@@ -416,7 +416,7 @@ async def test_A_L1_A_L2_mapped_model_launch(
 
     monkeypatch.setattr(service.provider_manager, "create_provider", factory)
     terminal = await service.create_terminal(
-        provider_name, name, session_name="cao-session", caller_id=CALLER, claim_id=token
+        provider_name, name, session_name="museloop-session", caller_id=CALLER, claim_id=token
     )
     args = shlex.split(commands[0].split("; ")[-1])
     model = env[4]["model_tiers"][provider_name][tier] if tier else None
@@ -437,7 +437,7 @@ async def test_A_L1_A_L2_mapped_model_launch(
             assert pos > next(
                 i
                 for i, arg in enumerate(args)
-                if arg.startswith("mcp_servers.cao-mcp-server.command=")
+                if arg.startswith("mcp_servers.museloop-mcp-server.command=")
             )
     row = database.get_terminal_metadata(terminal.id)
     assert row["model"] == model and row["model_honored"] is True
@@ -457,8 +457,8 @@ def test_provider_reload_verifies_finalized_bytes(create_store, monkeypatch, loa
         path.write_bytes(path.read_bytes() + b"\nChanged after finalize.\n")
     module = claude_code if load == "claude" else codex
     cls = module.ClaudeCodeProvider if load == "claude" else module.CodexProvider
-    monkeypatch.setattr(module, "CAO_HOME_DIR", env[2])
-    provider = cls("eeeeeeee", "cao-session", "child", name)
+    monkeypatch.setattr(module, "MUSELOOP_HOME_DIR", env[2])
+    provider = cls("eeeeeeee", "museloop-session", "child", name)
     if load == "codex_timeout":
         profile = provider._try_load_profile()
         assert (profile is None) == tampered

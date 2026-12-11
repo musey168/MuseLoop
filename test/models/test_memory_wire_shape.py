@@ -26,7 +26,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from cli_agent_orchestrator.models.memory import Memory
+from museloop.models.memory import Memory
 
 # Every field ``Memory`` puts on the wire, in serialization order. This is the
 # shape #968 pinned at ``/internal/memory/recall``. Adding a name here is a

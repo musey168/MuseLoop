@@ -17,8 +17,8 @@ from typing import Any, Dict, List, Optional
 
 import pytest
 
-from cli_agent_orchestrator.services.agui.base import RecordingUiEmitter
-from cli_agent_orchestrator.services.agui.handoff_approval import (
+from museloop.services.agui.base import RecordingUiEmitter
+from museloop.services.agui.handoff_approval import (
     AgentHandoffWithApproval,
     ApprovalDecision,
 )
@@ -76,7 +76,7 @@ def _parse_frames(raw_frames: List[str]) -> List[Dict[str, Any]]:
 @pytest.mark.asyncio
 async def test_run_plane_emits_run_started_first():
     """RUN_STARTED is the first frame emitted."""
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     input_data = _minimal_run_input()
     frames = await _collect_stream(run_plane_stream(input_data=input_data))
@@ -91,7 +91,7 @@ async def test_run_plane_emits_run_started_first():
 @pytest.mark.asyncio
 async def test_run_plane_emits_run_finished_last():
     """RUN_FINISHED with success outcome is the last frame."""
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     input_data = _minimal_run_input()
     frames = await _collect_stream(run_plane_stream(input_data=input_data))
@@ -105,7 +105,7 @@ async def test_run_plane_emits_run_finished_last():
 @pytest.mark.asyncio
 async def test_run_plane_state_snapshot_after_started():
     """STATE_SNAPSHOT is emitted after RUN_STARTED when snapshot_fn provided."""
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     snapshot = {"sessions": [], "terminals": [], "counts": {"sessions": 0, "terminals": 0}}
 
@@ -123,7 +123,7 @@ async def test_run_plane_state_snapshot_after_started():
 @pytest.mark.asyncio
 async def test_run_plane_no_snapshot_fn():
     """Without snapshot_fn, only RUN_STARTED and RUN_FINISHED are emitted."""
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     input_data = _minimal_run_input()
     frames = await _collect_stream(run_plane_stream(input_data=input_data, snapshot_fn=None))
@@ -142,7 +142,7 @@ async def test_run_plane_no_snapshot_fn():
 @pytest.mark.asyncio
 async def test_run_plane_interrupt_outcome():
     """Open interrupts produce STATE_SNAPSHOT + RUN_FINISHED with interrupt outcome."""
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     emitter = RecordingUiEmitter()
     construct = AgentHandoffWithApproval(emitter=emitter, answer_delivery=None)
@@ -185,7 +185,7 @@ async def test_run_plane_interrupt_outcome():
 @pytest.mark.asyncio
 async def test_run_plane_interrupt_no_snapshot_fn():
     """Open interrupts with no snapshot_fn still emit RUN_FINISHED interrupt."""
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     emitter = RecordingUiEmitter()
     construct = AgentHandoffWithApproval(emitter=emitter, answer_delivery=None)
@@ -221,7 +221,7 @@ async def test_run_plane_interrupt_no_snapshot_fn():
 @pytest.mark.asyncio
 async def test_run_plane_resume_approve():
     """resume[] with approved payload resolves the interrupt."""
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     emitter = RecordingUiEmitter()
     construct = AgentHandoffWithApproval(emitter=emitter, answer_delivery=None)
@@ -264,7 +264,7 @@ async def test_run_plane_resume_approve():
 @pytest.mark.asyncio
 async def test_run_plane_resume_deny():
     """resume[] with approved=false maps to deny."""
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     emitter = RecordingUiEmitter()
     construct = AgentHandoffWithApproval(emitter=emitter, answer_delivery=None)
@@ -303,7 +303,7 @@ async def test_run_plane_resume_deny():
 @pytest.mark.asyncio
 async def test_run_plane_resume_edit():
     """resume[] with editedArgs maps to edit decision."""
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     emitter = RecordingUiEmitter()
     construct = AgentHandoffWithApproval(emitter=emitter, answer_delivery=None)
@@ -344,7 +344,7 @@ async def test_run_plane_resume_edit():
 @pytest.mark.asyncio
 async def test_run_plane_resume_cancelled_maps_to_deny():
     """resume[] with status 'cancelled' maps to deny decision."""
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     emitter = RecordingUiEmitter()
     construct = AgentHandoffWithApproval(emitter=emitter, answer_delivery=None)
@@ -386,7 +386,7 @@ async def test_run_plane_resume_cancelled_maps_to_deny():
 @pytest.mark.asyncio
 async def test_run_plane_resume_unknown_interrupt():
     """resume[] referencing an unknown interrupt is skipped; the run finishes (#1191)."""
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     emitter = RecordingUiEmitter()
     construct = AgentHandoffWithApproval(emitter=emitter, answer_delivery=None)
@@ -416,7 +416,7 @@ async def test_run_plane_resume_unknown_interrupt():
 @pytest.mark.asyncio
 async def test_run_plane_resume_already_resolved_is_idempotent():
     """resume[] on already-resolved interrupt is idempotent (no error)."""
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     emitter = RecordingUiEmitter()
     construct = AgentHandoffWithApproval(emitter=emitter, answer_delivery=None)
@@ -464,7 +464,7 @@ async def test_run_plane_resume_already_resolved_is_idempotent():
 @pytest.mark.asyncio
 async def test_run_plane_live_projection():
     """Live events from bus are translated to stock AG-UI frames."""
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     # Simulate bus events
     live_events = [
@@ -519,7 +519,7 @@ async def test_run_plane_live_projection():
 @pytest.mark.asyncio
 async def test_encoder_produces_data_only_camel_case():
     """Every frame is data:-only (no event: line) with camelCase keys."""
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     input_data = _minimal_run_input()
     frames = await _collect_stream(run_plane_stream(input_data=input_data))
@@ -546,7 +546,7 @@ async def test_encoder_produces_data_only_camel_case():
 @pytest.mark.asyncio
 async def test_run_plane_501_without_extra():
     """When AG_UI_AVAILABLE is False, stream yields an error frame."""
-    import cli_agent_orchestrator.services.agui.run_plane as run_plane_mod
+    import museloop.services.agui.run_plane as run_plane_mod
 
     original = run_plane_mod.AG_UI_AVAILABLE
     try:
@@ -567,7 +567,7 @@ async def test_run_plane_501_without_extra():
 
 
 def test_map_resume_payload_approved():
-    from cli_agent_orchestrator.services.agui.run_plane import _map_resume_payload
+    from museloop.services.agui.run_plane import _map_resume_payload
 
     assert _map_resume_payload({"approved": True}) == "approve"
     assert _map_resume_payload({"approved": False}) == "deny"
@@ -584,7 +584,7 @@ def test_map_resume_payload_approved():
 
 
 def test_extract_edited_text():
-    from cli_agent_orchestrator.services.agui.run_plane import _extract_edited_text
+    from museloop.services.agui.run_plane import _extract_edited_text
 
     assert _extract_edited_text({"editedArgs": "hello"}) == "hello"
     assert _extract_edited_text({"edited_args": "world"}) == "world"
@@ -601,7 +601,7 @@ def test_extract_edited_text():
 @pytest.mark.asyncio
 async def test_run_plane_resume_empty_payload_produces_error():
     """resume[] with empty dict payload (no explicit approved) produces RUN_ERROR."""
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     emitter = RecordingUiEmitter()
     construct = AgentHandoffWithApproval(emitter=emitter, answer_delivery=None)
@@ -641,7 +641,7 @@ async def test_run_plane_resume_empty_payload_produces_error():
 @pytest.mark.asyncio
 async def test_run_plane_resume_non_dict_payload_produces_error():
     """resume[] with non-dict payload (e.g. None or string) produces RUN_ERROR."""
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     emitter = RecordingUiEmitter()
     construct = AgentHandoffWithApproval(emitter=emitter, answer_delivery=None)
@@ -680,7 +680,7 @@ async def test_run_plane_resume_non_dict_payload_produces_error():
 @pytest.mark.asyncio
 async def test_run_plane_resume_non_boolean_approved_produces_error():
     """resume[] with non-boolean 'approved' (e.g. string 'yes') produces RUN_ERROR."""
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     emitter = RecordingUiEmitter()
     construct = AgentHandoffWithApproval(emitter=emitter, answer_delivery=None)
@@ -719,7 +719,7 @@ async def test_run_plane_resume_non_boolean_approved_produces_error():
 @pytest.mark.asyncio
 async def test_run_plane_resume_cancelled_status_still_works_with_empty_payload():
     """resume[] with status='cancelled' overrides to deny even with empty payload."""
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+    from museloop.services.agui.run_plane import run_plane_stream
 
     emitter = RecordingUiEmitter()
     construct = AgentHandoffWithApproval(emitter=emitter, answer_delivery=None)
@@ -767,7 +767,7 @@ class TestAcceptNegotiation:
     @pytest.mark.asyncio
     async def test_accept_text_event_stream_unchanged(self):
         """Accept: text/event-stream produces the same frames as today."""
-        from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+        from museloop.services.agui.run_plane import run_plane_stream
 
         input_data = _minimal_run_input()
         frames_with_accept = await _collect_stream(
@@ -782,7 +782,7 @@ class TestAcceptNegotiation:
     @pytest.mark.asyncio
     async def test_absent_accept_identical_to_today(self):
         """Absent Accept header (None) produces standard SSE frames."""
-        from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+        from museloop.services.agui.run_plane import run_plane_stream
 
         input_data = _minimal_run_input()
         frames = await _collect_stream(run_plane_stream(input_data=input_data, accept=None))
@@ -793,19 +793,19 @@ class TestAcceptNegotiation:
 
     def test_get_content_type_with_sse_accept(self):
         """get_run_plane_content_type returns text/event-stream for SSE accept."""
-        from cli_agent_orchestrator.services.agui.run_plane import get_run_plane_content_type
+        from museloop.services.agui.run_plane import get_run_plane_content_type
 
         assert get_run_plane_content_type("text/event-stream") == "text/event-stream"
 
     def test_get_content_type_with_none(self):
         """get_run_plane_content_type returns text/event-stream for None."""
-        from cli_agent_orchestrator.services.agui.run_plane import get_run_plane_content_type
+        from museloop.services.agui.run_plane import get_run_plane_content_type
 
         assert get_run_plane_content_type(None) == "text/event-stream"
 
     def test_get_content_type_fallback(self):
         """get_run_plane_content_type always returns a valid content type."""
-        from cli_agent_orchestrator.services.agui.run_plane import get_run_plane_content_type
+        from museloop.services.agui.run_plane import get_run_plane_content_type
 
         result = get_run_plane_content_type("application/json")
         assert result  # non-empty
@@ -813,7 +813,7 @@ class TestAcceptNegotiation:
 
     def test_get_content_type_without_agui_extra(self):
         """get_run_plane_content_type returns text/event-stream when AG_UI_AVAILABLE is False."""
-        import cli_agent_orchestrator.services.agui.run_plane as run_plane_mod
+        import museloop.services.agui.run_plane as run_plane_mod
 
         original = run_plane_mod.AG_UI_AVAILABLE
         try:

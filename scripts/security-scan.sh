@@ -42,7 +42,7 @@ run_trivy() {
         return 0
     fi
     # `--frozen` is load-bearing: a plain `uv export` REWRITES the tracked
-    # uv.lock as a side effect (it reverts the cli-agent-orchestrator version to
+    # uv.lock as a side effect (it reverts the museloop version to
     # the last locked one), leaving a dirty tree that a contributor running this
     # script before committing can easily sweep into an unrelated commit. With
     # --frozen the export reads the lockfile and never rewrites it (#568).

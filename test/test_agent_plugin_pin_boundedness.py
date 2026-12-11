@@ -2,8 +2,8 @@
 that advances the pin.
 
 Reported by review 5222539218 on #584 (item 8): the committed
-``agent-plugin/cao/mcp.json`` pins a published release, and that release's
-``cao-ops-mcp-server`` issues HTTP requests with no timeout. A foreign client
+``agent-plugin/museloop/mcp.json`` pins a published release, and that release's
+``museloop-ops-mcp-server`` issues HTTP requests with no timeout. A foreign client
 installing the package therefore runs an unbounded client.
 
 The check is deliberately CONDITIONAL. A pin that has not changed must still
@@ -133,7 +133,7 @@ class TestTheCheckIsConditional:
 class TestPinChangeDetection:
     def test_it_compares_against_the_committed_bytes(self):
         """Read from disk, not recomputed, or it could never differ."""
-        mcp_path = bap.PACKAGES_DIR / "cao" / "mcp.json"
+        mcp_path = bap.PACKAGES_DIR / "museloop" / "mcp.json"
         committed = json.loads(mcp_path.read_text(encoding="utf-8"))
         args = committed["mcpServers"][bap.OPS_SERVER_KEY]["args"]
         pinned = next(a for a in args if a.startswith(f"{bap.PYPI_DISTRIBUTION}=="))
@@ -273,7 +273,7 @@ class TestArtifactInspection:
         serves, so the member lookup is tested against the real shape rather than a
         stubbed return value.
         """
-        member_path = f"cli_agent_orchestrator-9.9.9/{bap.OPS_SERVER_SDIST_SUFFIX}"
+        member_path = f"museloop-9.9.9/{bap.OPS_SERVER_SDIST_SUFFIX}"
         archive = tmp_path / "sdist.tar.gz"
         payload = BOUNDED_SOURCE.encode("utf-8")
         with tarfile.open(archive, mode="w:gz") as tar:
@@ -294,7 +294,7 @@ class TestAnUninspectableArtifactSaysSo:
     def test_a_missing_module_in_the_sdist_is_an_inspection_failure(self, monkeypatch, tmp_path):
         archive = tmp_path / "sdist.tar.gz"
         with tarfile.open(archive, mode="w:gz") as tar:
-            info = tarfile.TarInfo("cli_agent_orchestrator-9.9.9/README.md")
+            info = tarfile.TarInfo("museloop-9.9.9/README.md")
             info.size = 0
             tar.addfile(info, io.BytesIO(b""))
 
@@ -473,7 +473,7 @@ class TestCommittedPackageVersion:
 
     def test_it_reads_the_committed_manifests(self):
         manifest = json.loads(
-            (bap.PACKAGES_DIR / "cao" / "plugin.json").read_text(encoding="utf-8")
+            (bap.PACKAGES_DIR / "museloop" / "plugin.json").read_text(encoding="utf-8")
         )
         assert bap.committed_package_version() == manifest["version"]
 

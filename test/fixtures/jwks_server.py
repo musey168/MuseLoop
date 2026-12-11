@@ -1,21 +1,21 @@
-"""JWKSServer — standalone JWKS HTTP fixture for the CAO test suite.
+"""JWKSServer — standalone JWKS HTTP fixture for the MUSELOOP test suite.
 
 Why this module exists
 ----------------------
 The JWKS server was previously embedded as a private ``_JWKSServer`` class
-inside ``test/fixtures/cao_server.py``. That class was only reachable through
-the ``cao_server_with_auth`` fixture, which meant any test that needed to
+inside ``test/fixtures/museloop_server.py``. That class was only reachable through
+the ``museloop_server_with_auth`` fixture, which meant any test that needed to
 verify JWT validation logic *without* a full subprocess had to either:
 
 (a) Monkey-patch ``requests.get`` (the ``mock_jwks`` fixture in
     ``test/conftest.py`` — invisible to subprocesses), or
-(b) Spin up the entire ``cao-server`` subprocess unnecessarily.
+(b) Spin up the entire ``museloop-server`` subprocess unnecessarily.
 
 ``JWKSServer`` is now a first-class public fixture:
 
 - Usable standalone (``jwks_server`` pytest fixture) — binds a random port,
   serves one JWKS document, tears down on fixture finalisation.
-- Still used by ``cao_server_with_auth`` in ``cao_server.py`` (which imports
+- Still used by ``museloop_server_with_auth`` in ``museloop_server.py`` (which imports
   this module instead of duplicating the implementation).
 - Accepts a ``JWTFactory`` directly, so there is no extra key-generation step.
 
@@ -27,7 +27,7 @@ Wire contract
 
 All other paths return 404. The server listens on ``127.0.0.1`` and a
 kernel-allocated free port. ``JWKSServer.url`` returns the full URI including
-the path component, ready for use as ``CAO_AUTH_JWKS_URI``.
+the path component, ready for use as ``MUSELOOP_AUTH_JWKS_URI``.
 """
 
 from __future__ import annotations
@@ -44,8 +44,8 @@ import pytest
 class JWKSServer:
     """Tiny stdlib HTTP server that serves one JWKS document.
 
-    Designed to let a real cao-server subprocess verify JWTs minted by
-    ``JWTFactory``. The subprocess fetches via ``CAO_AUTH_JWKS_URI``; this
+    Designed to let a real museloop-server subprocess verify JWTs minted by
+    ``JWTFactory``. The subprocess fetches via ``MUSELOOP_AUTH_JWKS_URI``; this
     class binds a daemon thread to a fresh free port and serves the document.
 
     Usage::
@@ -53,16 +53,16 @@ class JWKSServer:
         factory = JWTFactory.generate()
         server = JWKSServer(factory.jwks())
         server.start()
-        # Point cao-server subprocess at server.url
-        token = factory.mint(scopes="cao:read")
+        # Point museloop-server subprocess at server.url
+        token = factory.mint(scopes="museloop:read")
         ...
         server.stop()
 
     Or use the ``jwks_server`` pytest fixture which handles lifecycle::
 
         def test_something(jwks_server, jwt_factory):
-            # jwks_server.url is already live; pass it as CAO_AUTH_JWKS_URI
-            token = jwt_factory.mint(scopes="cao:read")
+            # jwks_server.url is already live; pass it as MUSELOOP_AUTH_JWKS_URI
+            token = jwt_factory.mint(scopes="museloop:read")
     """
 
     _JWKS_PATH = "/.well-known/jwks.json"
@@ -158,7 +158,7 @@ def jwks_server(jwt_factory: Any) -> "JWKSServer":  # type: ignore[return]
 
     Binds a random free port on ``127.0.0.1`` and serves the JWKS document
     for the session-scoped ``JWTFactory``. Use ``jwks_server.url`` as
-    ``CAO_AUTH_JWKS_URI`` when pointing a subprocess at the test JWKS.
+    ``MUSELOOP_AUTH_JWKS_URI`` when pointing a subprocess at the test JWKS.
 
     Requires the ``jwt_factory`` session fixture (loaded via
     ``pytest_plugins = ("test.fixtures.jwt_factory",)``).

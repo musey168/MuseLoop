@@ -6,7 +6,7 @@ through; every case below failed on ``db57df34`` and passes with the guard
 reading the destination path itself and running for every provider.
 
 The ``workspace`` fixture (``conftest.py``) points ``AGENT_CONTEXT_DIR`` and the
-default ``cao_installed`` mapping at the same temp context dir, exactly as in
+default ``museloop_installed`` mapping at the same temp context dir, exactly as in
 production; the install helpers come from ``install_helpers.py``.
 """
 
@@ -22,19 +22,19 @@ import frontmatter
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.install import install
-from cli_agent_orchestrator.services import install_service, settings_service
-from cli_agent_orchestrator.services.install_service import (
+from museloop.cli.commands.install import install
+from museloop.services import install_service, settings_service
+from museloop.services.install_service import (
     _CONTEXT_SOURCE_STEM_KEY,
     _write_context_file,
 )
-from cli_agent_orchestrator.utils import skill_injection
+from museloop.utils import skill_injection
 
 
 @pytest.fixture(autouse=True)
 def no_managed_env(monkeypatch):
     """Ownership tests use supplied values, never the operator environment file."""
-    monkeypatch.setattr("cli_agent_orchestrator.utils.env.load_env_vars", lambda: {})
+    monkeypatch.setattr("museloop.utils.env.load_env_vars", lambda: {})
     monkeypatch.setattr(install_service, "load_env_vars", lambda: {})
 
 
@@ -76,7 +76,7 @@ class TestOccupancyIsReadFromTheDestination:
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """``cao_installed: ~/agent-context`` names the same directory the copies
+        """``museloop_installed: ~/agent-context`` names the same directory the copies
         are in. Discovery scanned the unexpanded string and found nothing there;
         the guard now expands the setting and probes the directory itself."""
         store = workspace["local_store"]
@@ -86,8 +86,8 @@ class TestOccupancyIsReadFromTheDestination:
         # workspace["context_dir"] is tmp_path / "agent-context"
         monkeypatch.setenv("HOME", str(tmp_path))
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
-            lambda: {"cao_installed": "~/agent-context"},
+            "museloop.services.settings_service.get_agent_dirs",
+            lambda: {"museloop_installed": "~/agent-context"},
         )
         _write_profile(store / "beta.md", name="shared", body="BETA")
         r2 = _install(runner, "beta")
@@ -107,7 +107,7 @@ class TestOccupancyIsReadFromTheDestination:
             raise RuntimeError("discovery is down")
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.list_agent_profiles", _broken
+            "museloop.utils.agent_profiles.list_agent_profiles", _broken
         )
         _write_profile(store / "beta.md", name="shared", body="BETA")
         r2 = _install(runner, "beta")
@@ -118,14 +118,14 @@ class TestOccupancyIsReadFromTheDestination:
     def test_disabled_context_directory_does_not_hide_the_owner(
         self, runner: CliRunner, workspace: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Disabling ``cao_installed`` in Settings hides its profiles from listing
+        """Disabling ``museloop_installed`` in Settings hides its profiles from listing
         and loading; it must not hide who owns an id from the guard."""
         store = workspace["local_store"]
         _write_profile(store / "alpha.md", name="shared", body="ALPHA")
         _ok(_install(runner, "alpha"))
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_disabled_agent_dirs",
+            "museloop.services.settings_service.get_disabled_agent_dirs",
             lambda: [str(workspace["context_dir"])],
         )
         _write_profile(store / "beta.md", name="shared", body="BETA")
@@ -146,7 +146,7 @@ class TestGuardRunsForEveryProvider:
         self, runner: CliRunner, workspace: Dict[str, Any]
     ) -> None:
         """On ``db57df34`` the kiro install of ``beta`` rewrote ``shared.md`` with
-        ``x-cao-source-stem: beta``, after which an OpenCode install of ``beta``
+        ``x-museloop-source-stem: beta``, after which an OpenCode install of ``beta``
         read the copy as its own and replaced ``alpha``'s agent file."""
         store = workspace["local_store"]
         context_copy = workspace["context_dir"] / "shared.md"
@@ -228,7 +228,7 @@ class TestInstalledIdIsTheFilenameNotTheParsedName:
 
 
 # ---------------------------------------------------------------------------
-# Finding 4: a blank or relative ``cao_installed`` is not a directory.
+# Finding 4: a blank or relative ``museloop_installed`` is not a directory.
 # ---------------------------------------------------------------------------
 
 
@@ -241,34 +241,34 @@ class TestOverrideMustBeAnAbsoluteDirectory:
         become the trusted write root, and a profile named ``README`` or
         ``AGENTS`` would have landed on a repository file."""
         monkeypatch.setattr(
-            settings_service, "get_agent_dirs", lambda: {"cao_installed": configured}
+            settings_service, "get_agent_dirs", lambda: {"museloop_installed": configured}
         )
         with caplog.at_level(logging.WARNING, logger=settings_service.__name__):
             assert settings_service.installed_context_dir_override() is None
-        assert any("cao_installed" in record.getMessage() for record in caplog.records)
+        assert any("museloop_installed" in record.getMessage() for record in caplog.records)
 
     def test_tilde_spelling_is_expanded_not_rejected(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setenv("HOME", str(tmp_path))
-        monkeypatch.setattr(settings_service, "get_agent_dirs", lambda: {"cao_installed": "~/ctx"})
+        monkeypatch.setattr(settings_service, "get_agent_dirs", lambda: {"museloop_installed": "~/ctx"})
         assert settings_service.installed_context_dir_override() == tmp_path / "ctx"
 
     def test_blank_setting_does_not_make_the_working_directory_a_profile_source(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """The same raw value reached discovery and the lookup behind
-        ``cao install <name>``: with ``cao_installed: ""`` a ``README.md`` in the
+        ``museloop install <name>``: with ``museloop_installed: ""`` a ``README.md`` in the
         server's working directory was listed as an installed profile and served
-        as the content of ``cao install README``."""
-        from cli_agent_orchestrator.utils import agent_profiles
+        as the content of ``museloop install README``."""
+        from museloop.utils import agent_profiles
 
         workdir = tmp_path / "repo"
         workdir.mkdir()
         (workdir / "README.md").write_text("# not a profile\n", encoding="utf-8")
         monkeypatch.chdir(workdir)
         monkeypatch.setattr(agent_profiles, "LOCAL_AGENT_STORE_DIR", tmp_path / "no-store")
-        monkeypatch.setattr(settings_service, "get_agent_dirs", lambda: {"cao_installed": ""})
+        monkeypatch.setattr(settings_service, "get_agent_dirs", lambda: {"museloop_installed": ""})
         monkeypatch.setattr(settings_service, "get_extra_agent_dirs", lambda: [])
         monkeypatch.setattr(settings_service, "get_disabled_agent_dirs", lambda: [])
 
@@ -282,14 +282,14 @@ class TestOverrideMustBeAnAbsoluteDirectory:
     ) -> None:
         """Discovery used to scan the literal ``~/...`` string, which exists nowhere,
         so a profile installed under a ``~``-spelled directory was never listed."""
-        from cli_agent_orchestrator.utils import agent_profiles
+        from museloop.utils import agent_profiles
 
         home = tmp_path / "home"
         (home / "ctx").mkdir(parents=True)
         _write_profile(home / "ctx" / "shared.md", name="shared")
         monkeypatch.setenv("HOME", str(home))
         monkeypatch.setattr(agent_profiles, "LOCAL_AGENT_STORE_DIR", tmp_path / "no-store")
-        monkeypatch.setattr(settings_service, "get_agent_dirs", lambda: {"cao_installed": "~/ctx"})
+        monkeypatch.setattr(settings_service, "get_agent_dirs", lambda: {"museloop_installed": "~/ctx"})
         monkeypatch.setattr(settings_service, "get_extra_agent_dirs", lambda: [])
         monkeypatch.setattr(settings_service, "get_disabled_agent_dirs", lambda: [])
 
@@ -334,8 +334,8 @@ class TestLegacyDefaultDirectoryStaysInForce:
         override_dir = tmp_path / "configured-elsewhere"
         override_dir.mkdir()
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
-            lambda: {"cao_installed": str(override_dir)},
+            "museloop.services.settings_service.get_agent_dirs",
+            lambda: {"museloop_installed": str(override_dir)},
         )
 
         _write_profile(store / "beta.md", name="shared", body="BETA")
@@ -361,12 +361,12 @@ class TestLegacyDefaultDirectoryStaysInForce:
         override_dir.mkdir()
         monkeypatch.setattr(skill_injection, "AGENT_CONTEXT_DIR", constant_dir)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
-            lambda: {"cao_installed": str(override_dir)},
+            "museloop.services.settings_service.get_agent_dirs",
+            lambda: {"museloop_installed": str(override_dir)},
         )
 
-        assert skill_injection._is_cao_managed_copilot_agent("developer") is True
-        assert skill_injection._is_cao_managed_copilot_agent("nobody") is False
+        assert skill_injection._is_museloop_managed_copilot_agent("developer") is True
+        assert skill_injection._is_museloop_managed_copilot_agent("nobody") is False
 
 
 # ---------------------------------------------------------------------------
@@ -464,8 +464,8 @@ class TestSourceDeclaredMarkerIsReplacedNotRefused:
     def test_plain_declaration_is_restamped_with_the_real_stem(
         self, runner: CliRunner, workspace: Dict[str, Any]
     ) -> None:
-        """What the docs now say: a column-0 ``x-cao-source-stem`` in the source is
-        replaced by CAO's own line; only a spelling that reads back differently is
+        """What the docs now say: a column-0 ``x-museloop-source-stem`` in the source is
+        replaced by MUSELOOP's own line; only a spelling that reads back differently is
         refused (see TestProvenanceMarkerSpoofRefused)."""
         store = workspace["local_store"]
         (store / "alpha.md").write_text(
@@ -624,7 +624,7 @@ class TestOrphanedProviderArtifact:
         r2 = _install(runner, "beta")
 
         _refused(r2)
-        assert "no installed profile CAO knows of" in r2.output, r2.output
+        assert "no installed profile MUSELOOP knows of" in r2.output, r2.output
         assert "delete it and reinstall" in r2.output
         assert "ALPHA-BODY" in (workspace["agents_dir"] / "shared.md").read_text()
 
@@ -870,7 +870,7 @@ class TestRecreatedContextRecordDoesNotAdoptOrphans:
 
         _refused(r2)
         assert str(artifact) in r2.output, r2.output
-        assert "no installed profile CAO knows of" in r2.output
+        assert "no installed profile MUSELOOP knows of" in r2.output
         assert "delete it and reinstall" in r2.output
         # No record was created for beta, so nothing can later vouch for it.
         assert not (workspace["context_dir"] / "shared.md").exists()
@@ -991,7 +991,7 @@ class TestRefusedImportPreservesTheStoredProfile:
         response.raise_for_status.return_value = None
 
         with patch(
-            "cli_agent_orchestrator.services.install_service.requests.get",
+            "museloop.services.install_service.requests.get",
             return_value=response,
         ):
             r = runner.invoke(
@@ -1029,7 +1029,7 @@ class TestRefusedImportPreservesTheStoredProfile:
         response.is_redirect = False
         response.raise_for_status.return_value = None
         with patch(
-            "cli_agent_orchestrator.services.install_service.requests.get",
+            "museloop.services.install_service.requests.get",
             return_value=response,
         ):
             r = runner.invoke(
@@ -1054,7 +1054,7 @@ class TestRefusedImportPreservesTheStoredProfile:
         And a refused install persists nothing to the managed .env file."""
         persisted: list = []
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.install_service.set_env_var",
+            "museloop.services.install_service.set_env_var",
             lambda k, v: persisted.append((k, v)),
         )
         before = self._seed(runner, workspace, "opencode_cli")
@@ -1175,7 +1175,7 @@ class TestRefusedImportPreservesTheStoreForWriterRefusals:
         response.raise_for_status.return_value = None
 
         with patch(
-            "cli_agent_orchestrator.services.install_service.requests.get",
+            "museloop.services.install_service.requests.get",
             return_value=response,
         ):
             r = runner.invoke(
@@ -1195,7 +1195,7 @@ class TestRefusedImportPreservesTheStoreForWriterRefusals:
 class TestPluginRefreshFollowsTheConfiguredContextDirectory:
     """Round 7 (gutosantos82): ``refresh_installed_agents_for_plugin_mcp`` still
     enumerated the hard-coded ``AGENT_CONTEXT_DIR``, so with an active
-    ``agents.dirs.cao_installed`` override a plugin install or uninstall
+    ``agents.dirs.museloop_installed`` override a plugin install or uninstall
     refreshed the default directory and found nothing."""
 
     def _install_then_override(
@@ -1211,8 +1211,8 @@ class TestPluginRefreshFollowsTheConfiguredContextDirectory:
         override_dir = tmp_path / "configured-elsewhere"
         override_dir.mkdir()
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
-            lambda: {"cao_installed": str(override_dir)},
+            "museloop.services.settings_service.get_agent_dirs",
+            lambda: {"museloop_installed": str(override_dir)},
         )
         _ok(_install_for(runner, "alpha", "kiro_cli"))
         assert (override_dir / "shared.md").exists()
@@ -1272,13 +1272,13 @@ class TestPlanIdentityCoversEveryFileTheInstallWrites:
     #: Files an install writes that are NOT launch inputs, with the reason each is outside identity.
     #: A new entry here needs the same one-sentence case; anything written and not listed fails.
     def _not_launch_inputs(self, workspace: Dict[str, Any], stem: str) -> Dict[Path, str]:
-        from cli_agent_orchestrator.utils import opencode_config
+        from museloop.utils import opencode_config
 
         return {
             workspace["local_store"]
-            / f"{stem}.md": "the CAO profile itself; bound as ProfileEntry.source, not as an artifact",
+            / f"{stem}.md": "the MUSELOOP profile itself; bound as ProfileEntry.source, not as an artifact",
             opencode_config._grant_record_path(): (
-                "CAO's record of which opencode.json grants it owns; OpenCode never reads it, it "
+                "MUSELOOP's record of which opencode.json grants it owns; OpenCode never reads it, it "
                 "only decides what a later install withdraws"
             ),
         }
@@ -1336,8 +1336,8 @@ class TestPlanIdentityCoversEveryFileTheInstallWrites:
         were unchanged, so the edited server command ran under the approved ``plan_id``."""
         import json
 
-        from cli_agent_orchestrator.services import launch_guard
-        from cli_agent_orchestrator.utils import agent_profiles
+        from museloop.services import launch_guard
+        from museloop.utils import agent_profiles
 
         monkeypatch.setattr(
             launch_guard.settings_service, "is_workflow_approval_required", lambda: True

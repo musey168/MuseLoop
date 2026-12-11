@@ -30,8 +30,8 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-PROVIDERS_DIR = REPO_ROOT / "src/cli_agent_orchestrator/providers"
-STATUS_MONITOR = REPO_ROOT / "src/cli_agent_orchestrator/services/status_monitor.py"
+PROVIDERS_DIR = REPO_ROOT / "src/museloop/providers"
+STATUS_MONITOR = REPO_ROOT / "src/museloop/services/status_monitor.py"
 
 # Statuses a terminal can hold *without* having earned them this turn, because
 # notify_input_sent can publish them optimistically.

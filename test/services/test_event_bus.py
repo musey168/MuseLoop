@@ -6,13 +6,13 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.services.event_bus import EventBus
+from museloop.services.event_bus import EventBus
 
 
 @pytest.fixture
 def small_queue_settings():
     """Force a tiny queue so we can trigger drops deterministically."""
-    with patch("cli_agent_orchestrator.services.event_bus.get_server_settings") as m:
+    with patch("museloop.services.event_bus.get_server_settings") as m:
         m.return_value = {
             "mcp_request_timeout": 30,
             "event_bus_max_queue_size": 4,
@@ -23,7 +23,7 @@ def small_queue_settings():
 
 
 class TestEventBusSubscribe:
-    @patch("cli_agent_orchestrator.services.event_bus.get_server_settings")
+    @patch("museloop.services.event_bus.get_server_settings")
     def test_subscribe_uses_configured_queue_size(self, mock_settings):
         """subscribe() creates queue with size from server settings."""
         mock_settings.return_value = {
@@ -55,7 +55,7 @@ class TestQueueFullRateLimit:
         # Subscribe with a queue that fills after 4 events
         queue = bus.subscribe("terminal.aaa.output")
 
-        with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.services.event_bus"):
+        with caplog.at_level(logging.WARNING, logger="museloop.services.event_bus"):
             # Publish 1000 events without draining — first 4 fill the queue,
             # the remaining 996 all fail with QueueFull.
             for i in range(1000):
@@ -85,7 +85,7 @@ class TestQueueFullRateLimit:
         bus.set_loop(asyncio.get_running_loop())
         bus.subscribe("terminal.bbb.output")
 
-        with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.services.event_bus"):
+        with caplog.at_level(logging.WARNING, logger="museloop.services.event_bus"):
             for i in range(200):
                 bus.publish("terminal.bbb.output", {"data": "x"})
             await asyncio.sleep(0.05)
@@ -113,7 +113,7 @@ class TestQueueFullRateLimit:
         bus.set_loop(asyncio.get_running_loop())
         bus.subscribe("terminal.ccc.output")
 
-        with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.services.event_bus"):
+        with caplog.at_level(logging.WARNING, logger="museloop.services.event_bus"):
             # 5 events with queue size 4 — 1 will drop
             for i in range(5):
                 bus.publish("terminal.ccc.output", {"data": "x"})
@@ -133,7 +133,7 @@ class TestQueueFullRateLimit:
         bus.subscribe("terminal.ddd.output")
         bus.subscribe("terminal.eee.output")
 
-        with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.services.event_bus"):
+        with caplog.at_level(logging.WARNING, logger="museloop.services.event_bus"):
             for i in range(10):
                 bus.publish("terminal.ddd.output", {"data": "x"})
                 bus.publish("terminal.eee.output", {"data": "x"})
@@ -154,7 +154,7 @@ class TestDropStatePruning:
     def test_stale_topics_are_evicted_once_over_cap(self):
         """Once the map exceeds the cap, a new topic triggers eviction of
         entries older than the TTL; fresh entries are retained."""
-        import cli_agent_orchestrator.services.event_bus as eb
+        import museloop.services.event_bus as eb
 
         bus = EventBus()
         # Seed the map past the cap. Pin the clock so the seeded last-logged
@@ -172,7 +172,7 @@ class TestDropStatePruning:
         # A brand-new topic dropping well past the TTL: every seeded entry is
         # stale and gets evicted before the new one registers.
         now = seeded_at + eb._DROP_STATE_TTL_SECS + 1.0
-        with patch("cli_agent_orchestrator.services.event_bus.time.monotonic", return_value=now):
+        with patch("museloop.services.event_bus.time.monotonic", return_value=now):
             bus._record_drop("terminal.fresh.output")
 
         # All stale entries gone; only the fresh first-drop remains (its count
@@ -184,7 +184,7 @@ class TestDropStatePruning:
     def test_fresh_entries_survive_pruning(self):
         """Eviction only removes entries idle past the TTL — entries touched
         recently are kept even when the map is over the cap."""
-        import cli_agent_orchestrator.services.event_bus as eb
+        import museloop.services.event_bus as eb
 
         bus = EventBus()
         now = 1000.0
@@ -197,7 +197,7 @@ class TestDropStatePruning:
             bus._drop_last_logged[f"terminal.fresh-{i}.output"] = now
             bus._drop_counts[f"terminal.fresh-{i}.output"] = 1
 
-        with patch("cli_agent_orchestrator.services.event_bus.time.monotonic", return_value=now):
+        with patch("museloop.services.event_bus.time.monotonic", return_value=now):
             bus._record_drop("terminal.new.output")
 
         # Stale evicted, fresh retained.

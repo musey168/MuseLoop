@@ -8,8 +8,8 @@ is skipped during scanning.
 
 import pytest
 
-from cli_agent_orchestrator.services import settings_service as svc
-from cli_agent_orchestrator.utils import agent_profiles
+from museloop.services import settings_service as svc
+from museloop.utils import agent_profiles
 
 
 @pytest.fixture
@@ -231,7 +231,7 @@ class TestNormalizationVariants:
     def test_tilde_and_trailing_slash_normalize(self, isolated_settings):
         from pathlib import Path
 
-        from cli_agent_orchestrator.utils.paths import normalized_path
+        from museloop.utils.paths import normalized_path
 
         assert normalized_path("~") == str(Path.home().resolve())
         d = isolated_settings / "slash"
@@ -273,7 +273,7 @@ class TestNestedSchemaStorage:
     def test_get_prefers_nested_falls_back_to_flat(self, isolated_settings):
         import json
 
-        # Legacy flat-only file (written by an older CAO) still reads.
+        # Legacy flat-only file (written by an older MUSELOOP) still reads.
         svc.SETTINGS_FILE.write_text(json.dumps({"disabled_agent_dirs": ["/flat"]}))
         assert svc.get_disabled_agent_dirs() == ["/flat"]
         # Nested wins when both exist.
@@ -288,7 +288,7 @@ class TestNestedSchemaStorage:
         assert svc.get_disabled_agent_dirs() == ["/nested"]
 
     def test_config_service_routes_agents_disabled_dirs(self, isolated_settings):
-        from cli_agent_orchestrator.services.config_service import ConfigService
+        from museloop.services.config_service import ConfigService
 
         d = isolated_settings / "extra"
         d.mkdir()

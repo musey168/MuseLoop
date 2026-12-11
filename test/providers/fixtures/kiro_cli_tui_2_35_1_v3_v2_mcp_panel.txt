@@ -5,7 +5,7 @@
  search:   type to filter
 
  Name            Status          Details
- cao-mcp-server  ● running       34 tools
+ museloop-mcp-server  ● running       34 tools
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  esc to close                                                                                                                                      ^J/K navigate · ^A auth · ^X abort · ^R remove creds
 

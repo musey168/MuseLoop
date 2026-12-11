@@ -4,7 +4,7 @@ Why this module exists
 ----------------------
 Terminal creation was duplicated in two places:
 
-- ``test/fixtures/cao_server.py`` — the ``cao_terminal`` fixture (no-auth path)
+- ``test/fixtures/museloop_server.py`` — the ``museloop_terminal`` fixture (no-auth path)
 - the authenticated e2e path — terminal creation with an ``Authorization``
   header plus matching teardown
 
@@ -15,7 +15,7 @@ Both patterns share the same shape:
 
 ``TerminalFactory`` is the single implementation for both paths. It is
 intentionally *not* a pytest fixture itself — it is a helper class that the
-``cao_terminal`` and ``cao_terminal_authed`` fixtures below wrap. Direct
+``museloop_terminal`` and ``museloop_terminal_authed`` fixtures below wrap. Direct
 instantiation is also fine for tests that need fine-grained control.
 
 Provider skip contract
@@ -34,7 +34,7 @@ import contextlib
 import time
 import uuid
 from dataclasses import dataclass
-from test.fixtures.cao_server import CaoServer
+from test.fixtures.museloop_server import MuseloopServer
 from typing import Any, Optional
 
 import pytest
@@ -58,11 +58,11 @@ class TerminalHandle:
     terminal_id : str
         Opaque terminal ID returned by POST /sessions.
     session_name : str
-        The ``cao-`` prefixed session name used for cleanup.
+        The ``museloop-`` prefixed session name used for cleanup.
     window_name : str
         tmux window name; used for pane-width introspection in tests.
     server_url : str
-        Base HTTP URL of the ``cao_server`` that owns this terminal.
+        Base HTTP URL of the ``museloop_server`` that owns this terminal.
     auth_token : str or None
         The token used to create the terminal (if any). Passed to the cleanup
         calls so auth-gated servers don't reject DELETE /sessions.
@@ -95,7 +95,7 @@ class TerminalHandle:
 
 
 class TerminalFactory:
-    """Creates terminals on a cao-server, with or without auth.
+    """Creates terminals on a museloop-server, with or without auth.
 
     Usage — no-auth server::
 
@@ -108,23 +108,23 @@ class TerminalFactory:
     Provider-boot failures are surfaced as ``pytest.skip`` (with a diagnostic
     message) rather than fixture errors, matching the existing contract.
 
-    All created terminals get a unique ``caotest-<hex>`` session name prefix so
+    All created terminals get a unique ``muselooptest-<hex>`` session name prefix so
     parallel test runs don't collide.
     """
 
     @staticmethod
     def create(
-        server: CaoServer,
+        server: MuseloopServer,
         *,
         provider: str = _DEFAULT_PROVIDER,
         agent_profile: str = _DEFAULT_PROFILE,
         token: Optional[str] = None,
-        session_prefix: str = "caotest",
+        session_prefix: str = "muselooptest",
     ) -> TerminalHandle:
         """POST /sessions and return a ``TerminalHandle``.
 
         Args:
-            server: The ``CaoServer`` to create the terminal on.
+            server: The ``MuseloopServer`` to create the terminal on.
             provider: CLI provider name (default ``mock_cli``).
             agent_profile: Agent profile name (default ``developer``).
             token: If supplied, sent as ``Authorization: Bearer <token>``.
@@ -206,38 +206,38 @@ class TerminalFactory:
 
 
 @pytest.fixture
-def cao_terminal_mock(cao_server: CaoServer) -> TerminalHandle:  # type: ignore[return]
-    """Function-scoped terminal on ``cao_server`` using the ``mock_cli`` provider.
+def museloop_terminal_mock(museloop_server: MuseloopServer) -> TerminalHandle:  # type: ignore[return]
+    """Function-scoped terminal on ``museloop_server`` using the ``mock_cli`` provider.
 
-    Requires: ``cao_server`` session fixture (from ``test.fixtures.cao_server``).
+    Requires: ``museloop_server`` session fixture (from ``test.fixtures.museloop_server``).
     Provider: ``mock_cli`` (Tier 2 — no external auth needed).
 
-    Cleaner alternative to ``cao_terminal`` when the test only needs the mock
+    Cleaner alternative to ``museloop_terminal`` when the test only needs the mock
     provider and doesn't need parametrisation.
     """
-    handle = TerminalFactory.create(cao_server, provider="mock_cli")
+    handle = TerminalFactory.create(museloop_server, provider="mock_cli")
     yield handle
     handle.cleanup()
 
 
 @pytest.fixture
-def cao_terminal_authed(
-    cao_server_with_auth: Any,
+def museloop_terminal_authed(
+    museloop_server_with_auth: Any,
     jwt_factory: Any,
 ) -> TerminalHandle:  # type: ignore[return]
-    """Function-scoped terminal on ``cao_server_with_auth`` using ``mock_cli``.
+    """Function-scoped terminal on ``museloop_server_with_auth`` using ``mock_cli``.
 
     Mints an admin JWT via the session ``jwt_factory`` to satisfy the auth
     gate. The terminal handle carries the same token for cleanup calls.
 
     Requires:
-    - ``cao_server_with_auth`` session fixture (from ``test.fixtures.cao_server``).
+    - ``museloop_server_with_auth`` session fixture (from ``test.fixtures.museloop_server``).
     - ``jwt_factory`` session fixture (from ``test.fixtures.jwt_factory``).
     """
-    from test.fixtures.cao_server import AuthCaoServer  # noqa: PLC0415
+    from test.fixtures.museloop_server import AuthMuseloopServer  # noqa: PLC0415
 
-    auth: AuthCaoServer = cao_server_with_auth  # type: ignore[assignment]
-    token = jwt_factory.mint(scopes="cao:read cao:write cao:admin")
+    auth: AuthMuseloopServer = museloop_server_with_auth  # type: ignore[assignment]
+    token = jwt_factory.mint(scopes="museloop:read museloop:write museloop:admin")
     handle = TerminalFactory.create(auth.server, token=token, provider="mock_cli")
     yield handle
     handle.cleanup()
@@ -246,6 +246,6 @@ def cao_terminal_authed(
 __all__ = [
     "TerminalHandle",
     "TerminalFactory",
-    "cao_terminal_mock",
-    "cao_terminal_authed",
+    "museloop_terminal_mock",
+    "museloop_terminal_authed",
 ]

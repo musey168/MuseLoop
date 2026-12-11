@@ -21,11 +21,11 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.mcp_server import server
-from cli_agent_orchestrator.services import agent_step, inbox_service, terminal_service
-from cli_agent_orchestrator.services.terminal_service import get_output as _real_get_output
-from cli_agent_orchestrator.utils import orchestration
+from museloop.clients import database
+from museloop.mcp_server import server
+from museloop.services import agent_step, inbox_service, terminal_service
+from museloop.services.terminal_service import get_output as _real_get_output
+from museloop.utils import orchestration
 
 
 class CallCounter:
@@ -76,15 +76,15 @@ def create_store(_create_store, request, monkeypatch):
 
 @pytest.fixture
 def launch_http(release_runtime, monkeypatch):
-    from cli_agent_orchestrator.api import main
-    from cli_agent_orchestrator.plugins.registry import PluginRegistry
+    from museloop.api import main
+    from museloop.plugins.registry import PluginRegistry
 
-    monkeypatch.setenv("CAO_TERMINAL_ID", CALLER)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", CALLER)
     monkeypatch.setitem(app_state_items(main.app), "plugin_registry", PluginRegistry())
     monkeypatch.setattr(agent_step, "wait_until_status", AsyncMock(return_value=True))
     monkeypatch.setattr(agent_step, "_wait_for_completion", AsyncMock())
     monkeypatch.setattr(agent_step.frozen_run_memory, "frozen_memory_for", lambda *a: None)
-    from cli_agent_orchestrator.models.terminal import TerminalStatus
+    from museloop.models.terminal import TerminalStatus
 
     monkeypatch.setattr(
         terminal_service.status_monitor, "get_status", lambda _: TerminalStatus.IDLE
@@ -168,7 +168,7 @@ async def invoke(path, name, **kwargs):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("creator_tools", [["@cao-mcp-server", "fs_read", "fs_list"], ["*"]])
+@pytest.mark.parametrize("creator_tools", [["@museloop-mcp-server", "fs_read", "fs_list"], ["*"]])
 @pytest.mark.parametrize("path", ["assign", "default", "nowait", "early"])
 async def test_recorded_tools_launch_and_teardown(launch_http, creator_tools, path):
     runtime, client, calls, inherit, resolve = launch_http
@@ -184,9 +184,9 @@ async def test_recorded_tools_launch_and_teardown(launch_http, creator_tools, pa
     fresh = launches[0]
     payload = fresh[2]["json"] if path == "default" else fresh[2]["params"]
     tools = payload["allowed_tools"]
-    assert (tools.split(",") if isinstance(tools, str) else tools) == ["fs_read", "@cao-mcp-server"]
+    assert (tools.split(",") if isinstance(tools, str) else tools) == ["fs_read", "@museloop-mcp-server"]
     assert payload["claim_id"]
-    assert factory.call_args_list[0].args[5] == ["fs_read", "@cao-mcp-server"]
+    assert factory.call_args_list[0].args[5] == ["fs_read", "@museloop-mcp-server"]
     assert backend.create_window.call_count == 1
     if path in ["assign", "nowait"]:
         assert database.get_ephemeral_agent(name)["state"] == "launched"
@@ -216,7 +216,7 @@ async def test_r2_precedes_claim(launch_http, monkeypatch, tool):
     monkeypatch.setattr(
         server,
         "_get_terminal_context_from_env",
-        lambda: {"terminal_id": CALLER, "ephemeral": True, "allowed_tools": ["@cao-mcp-server"]},
+        lambda: {"terminal_id": CALLER, "ephemeral": True, "allowed_tools": ["@museloop-mcp-server"]},
     )
     result = await getattr(server, tool)(
         runtime[1], "inspect", engine=None, model=None, use_worktree=False, target_host=None
@@ -259,7 +259,7 @@ async def test_keyed_replay_reattaches_without_new_terminal(launch_http):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("path", ["assign", "default"])
 async def test_missing_caller_is_not_owner(launch_http, monkeypatch, path):
-    monkeypatch.delenv("CAO_TERMINAL_ID")
+    monkeypatch.delenv("MUSELOOP_TERMINAL_ID")
     result = await invoke(path, launch_http[0][1])
     assert not result["success"] and result["rule"] == "not_owner"
     assert not launch_http[2]
@@ -368,7 +368,7 @@ def record_decision_calls():
         if event == "call":
             module = frame.f_globals.get("__name__", "")
             function = frame.f_code.co_name
-            if module.startswith("cli_agent_orchestrator.decisions.") and (
+            if module.startswith("museloop.decisions.") and (
                 function in ("prepare_launch", "_ask") or function.startswith("decide")
             ):
                 calls.append(f"{module}.{function}")
@@ -384,29 +384,29 @@ def record_decision_calls():
 
 @pytest.fixture
 def askable_decisions(launch_http, tmp_path, monkeypatch):
-    targets = Path(__file__).parents[2] / "src/cli_agent_orchestrator/decisions/targets.py"
+    targets = Path(__file__).parents[2] / "src/museloop/decisions/targets.py"
     if not targets.exists():
         pytest.skip("decision module absent: delegation decision sites have not landed")
 
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
-    from cli_agent_orchestrator.api.main import app
-    from cli_agent_orchestrator.clients.database import DecisionRecordModel
-    from cli_agent_orchestrator.decisions.engine import DecisionEngine, DelegationRequest
-    from cli_agent_orchestrator.decisions.fixed_table import FixedTableDecider
-    from cli_agent_orchestrator.decisions.registry import DeciderRegistry
-    from cli_agent_orchestrator.decisions.settings import (
+    from museloop.api.main import app
+    from museloop.clients.database import DecisionRecordModel
+    from museloop.decisions.engine import DecisionEngine, DelegationRequest
+    from museloop.decisions.fixed_table import FixedTableDecider
+    from museloop.decisions.registry import DeciderRegistry
+    from museloop.decisions.settings import (
         load_settings,
         set_point,
         set_table,
         set_tier,
     )
-    from cli_agent_orchestrator.decisions.shadow import ShadowRunner
-    from cli_agent_orchestrator.decisions.store import DecisionStore
-    from cli_agent_orchestrator.decisions.types import PointState
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.decisions.shadow import ShadowRunner
+    from museloop.decisions.store import DecisionStore
+    from museloop.decisions.types import PointState
+    from museloop.models.agent_profile import AgentProfile
+    from museloop.services import settings_service
 
     db = create_engine("sqlite:///" + str(tmp_path / "decisions.db"))
     DecisionRecordModel.__table__.create(db)
@@ -422,7 +422,7 @@ def askable_decisions(launch_http, tmp_path, monkeypatch):
         honors_model=lambda *args: True,
     )
     req = DelegationRequest("assign", "codex", "worker", None, "sentinel-body")
-    for key in ("CAO_DECISION_MODEL_ROUTE", "CAO_DECISION_EFFORT_ROUTE"):
+    for key in ("MUSELOOP_DECISION_MODEL_ROUTE", "MUSELOOP_DECISION_EFFORT_ROUTE"):
         monkeypatch.delenv(key, raising=False)
     set_point("model.route", "on", "fixed_table")
     set_tier("codex", "small", "model-x")
@@ -446,7 +446,7 @@ def askable_decisions(launch_http, tmp_path, monkeypatch):
 async def test_ephemeral_launch_does_not_ask_decider(
     launch_http, askable_decisions, path, monkeypatch
 ):
-    from cli_agent_orchestrator.api import main
+    from museloop.api import main
 
     guard_calls, launches = [], []
     original_guard = main._claimed_ephemeral
@@ -484,15 +484,15 @@ async def test_ephemeral_launch_does_not_ask_decider(
 
 @pytest.mark.asyncio
 async def test_no_decider_recorder_captures_real_fixed_table_launch(askable_decisions):
-    from cli_agent_orchestrator.decisions.engine import prepare_launch
+    from museloop.decisions.engine import prepare_launch
 
     req, store = askable_decisions
     with record_decision_calls() as calls:
         plan = await prepare_launch(req)
     assert {
-        "cli_agent_orchestrator.decisions.engine.prepare_launch",
-        "cli_agent_orchestrator.decisions.engine._ask",
-        "cli_agent_orchestrator.decisions.fixed_table.decide",
+        "museloop.decisions.engine.prepare_launch",
+        "museloop.decisions.engine._ask",
+        "museloop.decisions.fixed_table.decide",
     } <= set(calls), calls
     assert plan.model == "model-x"
     assert store.list()[0]["outcome"] == "applied"
@@ -812,7 +812,7 @@ async def test_replay_lookup_distinguishes_http_response_from_transport(
         result = await invoke("nowait", runtime[1], idempotency_key="replay-error")
         assert not result["success"] and result["rule"] == rule
         assert result["message"] == (
-            "ephemeral policy: creator_unresolved cao-server could not be reached"
+            "ephemeral policy: creator_unresolved museloop-server could not be reached"
             if failure == "transport"
             else "ephemeral policy: unexpected_failure"
         )
@@ -829,7 +829,7 @@ async def test_replay_lookup_distinguishes_http_response_from_transport(
 async def test_real_extraction_failure_identifies_worker_and_cleanup_state(
     launch_http, monkeypatch, fixed_tail, delete_fails
 ):
-    from cli_agent_orchestrator.providers.base import OutputExtractionError
+    from museloop.providers.base import OutputExtractionError
 
     runtime, _, calls, _, _ = launch_http
     env, name, backend, factory = runtime
@@ -1258,7 +1258,7 @@ async def test_worktree_error_after_claim_hides_path_and_git_stderr(
 ):
     import subprocess
 
-    from cli_agent_orchestrator.services import worktree_service
+    from museloop.services import worktree_service
 
     stderr = "fatal: detected dubious ownership in repository at '/private/fake-repo'"
 

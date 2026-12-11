@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 
-from cli_agent_orchestrator.utils.workflow_events import (
+from museloop.utils.workflow_events import (
     GAP_EVENT_TYPE,
     SseFrame,
     parse_sse_frames,

@@ -1,7 +1,7 @@
 """Local-only AC-1.1/AC-1.2 evidence after the isolated sign-in probe passes.
 
 Run only after B4 checks 1-4 pass, under its env -i allowlist, with
-CAO_EPHEMERAL_E2E=1 added to the test harness (never the server environment).
+MUSELOOP_EPHEMERAL_E2E=1 added to the test harness (never the server environment).
 No provider state is copied from the developer's HOME.
 """
 
@@ -12,47 +12,47 @@ import sqlite3
 import subprocess
 import time
 from pathlib import Path
-from test.fixtures.cao_server import _pick_free_port, _start_cao_server
+from test.fixtures.museloop_server import _pick_free_port, _start_museloop_server
 
 import pytest
 import requests
 
-from cli_agent_orchestrator.utils import orchestration
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.utils import orchestration
+from museloop.utils.sqlite_connection import closing_transaction
 
 pytestmark = [
     pytest.mark.e2e,
     pytest.mark.skipif(
-        os.environ.get("CAO_EPHEMERAL_E2E") != "1",
+        os.environ.get("MUSELOOP_EPHEMERAL_E2E") != "1",
         reason="local evidence only: isolated 60-second sign-in probe must pass first",
     ),
 ]
 
 
 @pytest.fixture(scope="session")
-def cao_server():
+def museloop_server():
     """Override the general fixture: strict allowlist and no real-HOME seeding."""
     handle = Path(
         subprocess.check_output(
             ["mktemp", "-d", "/private/tmp/ephem-e2e.XXXXXX"], text=True
         ).strip()
     )
-    for directory in ["home", "cao-home", "tmux"]:
+    for directory in ["home", "museloop-home", "tmux"]:
         (handle / directory).mkdir()
     port = _pick_free_port()
     assert port != 9889
     env = {k: os.environ[k] for k in ["PATH", "LANG", "TERM"] if k in os.environ}
     env.update(
         HOME=str(handle / "home"),
-        CAO_HOME_DIR=str(handle / "cao-home"),
+        MUSELOOP_HOME_DIR=str(handle / "museloop-home"),
         TMUX_TMPDIR=str(handle / "tmux"),
-        CAO_API_PORT=str(port),
+        MUSELOOP_API_PORT=str(port),
     )
-    for key in ["HOME", "CAO_HOME_DIR", "TMUX_TMPDIR"]:
+    for key in ["HOME", "MUSELOOP_HOME_DIR", "TMUX_TMPDIR"]:
         assert Path(env[key]).is_relative_to(handle)
-    cao_home = handle / "cao-home"
-    (cao_home / "settings.json").write_text(json.dumps({"ephemeral": {"enabled": True}}))
-    store = cao_home / "agent-store"
+    museloop_home = handle / "museloop-home"
+    (museloop_home / "settings.json").write_text(json.dumps({"ephemeral": {"enabled": True}}))
+    store = museloop_home / "agent-store"
     store.mkdir()
     (store / "ephemeral_e2e_creator.md").write_text(
         "---\nname: ephemeral_e2e_creator\nprovider: claude_code\nallowedTools: ['*']\n---\n"
@@ -60,7 +60,7 @@ def cao_server():
     )
     server = None
     try:
-        server = _start_cao_server(handle / "home", port, base_env=env, deadline=20)
+        server = _start_museloop_server(handle / "home", port, base_env=env, deadline=20)
         yield server
     finally:
         if server is not None:
@@ -78,9 +78,9 @@ def cao_server():
 
 
 @pytest.fixture
-def creator(cao_server, monkeypatch):
+def creator(museloop_server, monkeypatch):
     response = requests.post(
-        cao_server.url + "/sessions",
+        museloop_server.url + "/sessions",
         params={
             "provider": "claude_code",
             "agent_profile": "ephemeral_e2e_creator",
@@ -89,13 +89,13 @@ def creator(cao_server, monkeypatch):
         timeout=90,
     )
     response.raise_for_status()
-    handle = cao_server.home_dir.parent
+    handle = museloop_server.home_dir.parent
     env = {k: os.environ[k] for k in ["PATH", "LANG", "TERM"] if k in os.environ}
     env.update(
-        HOME=str(cao_server.home_dir),
-        CAO_HOME_DIR=str(handle / "cao-home"),
+        HOME=str(museloop_server.home_dir),
+        MUSELOOP_HOME_DIR=str(handle / "museloop-home"),
         TMUX_TMPDIR=str(handle / "tmux"),
-        CAO_API_PORT=str(cao_server.port),
+        MUSELOOP_API_PORT=str(museloop_server.port),
     )
     socket_path = Path(
         subprocess.check_output(
@@ -105,14 +105,14 @@ def creator(cao_server, monkeypatch):
     assert socket_path.is_relative_to(handle.resolve())
     body = response.json()
     terminal = body["id"]
-    monkeypatch.setenv("CAO_TERMINAL_ID", terminal)
-    monkeypatch.setattr(orchestration, "API_BASE_URL", cao_server.url)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", terminal)
+    monkeypatch.setattr(orchestration, "API_BASE_URL", museloop_server.url)
     try:
         yield terminal
     finally:
-        requests.delete(cao_server.url + "/terminals/" + terminal, timeout=30).raise_for_status()
+        requests.delete(museloop_server.url + "/terminals/" + terminal, timeout=30).raise_for_status()
         requests.delete(
-            cao_server.url + "/sessions/" + body["session_name"], timeout=30
+            museloop_server.url + "/sessions/" + body["session_name"], timeout=30
         ).raise_for_status()
 
 
@@ -137,9 +137,9 @@ def assert_collected(server, name):
     assert not (live / (name + ".spec.json")).exists()
 
 
-def test_assign_round_trip_and_delete(cao_server, creator):
+def test_assign_round_trip_and_delete(museloop_server, creator):
     name = create_name(
-        cao_server, creator, "Send your creator the exact message EPHEMERAL_ACK using send_message."
+        museloop_server, creator, "Send your creator the exact message EPHEMERAL_ACK using send_message."
     )
     result = orchestration._assign_impl(name, "Perform the brief, then wait.")
     assert result["success"], result
@@ -147,7 +147,7 @@ def test_assign_round_trip_and_delete(cao_server, creator):
         deadline = time.monotonic() + 120
         while time.monotonic() < deadline:
             response = requests.get(
-                cao_server.url + f"/terminals/{creator}/inbox/messages", timeout=10
+                museloop_server.url + f"/terminals/{creator}/inbox/messages", timeout=10
             )
             response.raise_for_status()
             if any("EPHEMERAL_ACK" in item["message"] for item in response.json()):
@@ -157,14 +157,14 @@ def test_assign_round_trip_and_delete(cao_server, creator):
             pytest.fail("no send_message round trip within 120 seconds")
     finally:
         assert orchestration._delete_terminal_impl(result["terminal_id"])["success"]
-    assert_collected(cao_server, name)
+    assert_collected(museloop_server, name)
 
 
 @pytest.mark.asyncio
-async def test_handoff_success_releases(cao_server, creator):
-    name = create_name(cao_server, creator, "Answer the requested task directly.")
+async def test_handoff_success_releases(museloop_server, creator):
+    name = create_name(museloop_server, creator, "Answer the requested task directly.")
     result = await orchestration._handoff_impl(
         name, "Return exactly EPHEMERAL_HANDOFF_OK.", timeout=120
     )
     assert result.success and "EPHEMERAL_HANDOFF_OK" in result.output
-    assert_collected(cao_server, name)
+    assert_collected(museloop_server, name)

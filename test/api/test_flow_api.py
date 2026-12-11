@@ -7,7 +7,7 @@ import frontmatter
 import pytest
 import yaml
 
-from cli_agent_orchestrator.models.flow import Flow
+from museloop.models.flow import Flow
 
 
 @pytest.fixture
@@ -50,7 +50,7 @@ class TestListFlows:
 
     def test_list_flows_returns_all(self, client, sample_flows):
         """GET /flows returns a list of all flows."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.list_flows.return_value = sample_flows
 
             response = client.get("/flows")
@@ -63,7 +63,7 @@ class TestListFlows:
 
     def test_list_flows_empty(self, client):
         """GET /flows returns empty list when no flows exist."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.list_flows.return_value = []
 
             response = client.get("/flows")
@@ -73,7 +73,7 @@ class TestListFlows:
 
     def test_list_flows_server_error(self, client):
         """GET /flows returns 500 on internal error."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.list_flows.side_effect = Exception("DB connection failed")
 
             response = client.get("/flows")
@@ -87,7 +87,7 @@ class TestGetFlow:
 
     def test_get_flow_found(self, client, sample_flow):
         """GET /flows/{name} returns the specified flow."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.get_flow.return_value = sample_flow
 
             response = client.get("/flows/test-flow")
@@ -101,7 +101,7 @@ class TestGetFlow:
 
     def test_get_flow_not_found(self, client):
         """GET /flows/{name} returns 404 for nonexistent flow."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.get_flow.side_effect = ValueError("Flow 'nonexistent' not found")
 
             response = client.get("/flows/nonexistent")
@@ -111,7 +111,7 @@ class TestGetFlow:
 
     def test_get_flow_server_error(self, client):
         """GET /flows/{name} returns 500 on internal error."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.get_flow.side_effect = Exception("Unexpected error")
 
             response = client.get("/flows/test-flow")
@@ -126,9 +126,9 @@ class TestCreateFlow:
     def test_create_flow_returns_201(self, client, sample_flow):
         """POST /flows creates a flow and returns 201."""
         with (
-            patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc,
-            patch("cli_agent_orchestrator.api.main.CAO_HOME_DIR") as mock_home,
-            patch("cli_agent_orchestrator.api.main.unlocked_atomic_write"),
+            patch("museloop.api.main.flow_service") as mock_svc,
+            patch("museloop.api.main.MUSELOOP_HOME_DIR") as mock_home,
+            patch("museloop.api.main.unlocked_atomic_write"),
         ):
             mock_home.__truediv__ = lambda self, x: mock_home
             mock_home.mkdir = lambda **kwargs: None
@@ -166,13 +166,13 @@ class TestCreateFlow:
 
     def test_create_flow_server_error(self, client):
         """POST /flows returns 500 on internal error."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.validate_flow_definition.return_value = []
             mock_svc.find_create_conflict.return_value = None
             mock_svc.add_flow.side_effect = Exception("DB error")
 
-            # The endpoint writes a file first, so patch CAO_HOME_DIR too
-            with patch("cli_agent_orchestrator.api.main.CAO_HOME_DIR") as mock_home:
+            # The endpoint writes a file first, so patch MUSELOOP_HOME_DIR too
+            with patch("museloop.api.main.MUSELOOP_HOME_DIR") as mock_home:
                 mock_home.__truediv__ = lambda self, x: mock_home
                 mock_home.mkdir = lambda **kwargs: None
                 mock_home.__truediv__ = lambda self, x: type(
@@ -218,8 +218,8 @@ class TestCreateFlow:
 
     def test_create_flow_definition_error_is_422(self, client, sample_flow, tmp_path, monkeypatch):
         """A definition that fails validation answers 422 with detail.errors and writes nothing."""
-        monkeypatch.setattr("cli_agent_orchestrator.api.main.CAO_HOME_DIR", tmp_path)
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        monkeypatch.setattr("museloop.api.main.MUSELOOP_HOME_DIR", tmp_path)
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.validate_flow_definition.return_value = [
                 {"field": "schedule", "message": "bad cron"}
             ]
@@ -249,8 +249,8 @@ class TestCreateFlow:
         """The route reads the registered flows only through flow_service, so a test that
         replaces flow_service never touches a real flows table, and a conflict it reports
         answers 409 before anything is written."""
-        monkeypatch.setattr("cli_agent_orchestrator.api.main.CAO_HOME_DIR", tmp_path)
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        monkeypatch.setattr("museloop.api.main.MUSELOOP_HOME_DIR", tmp_path)
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.validate_flow_definition.return_value = []
             mock_svc.find_create_conflict.return_value = "Flow 'taken-flow' already exists"
             mock_svc.add_flow.return_value = sample_flow
@@ -274,8 +274,8 @@ class TestCreateFlow:
     def test_create_flow_rejects_schedule_with_newline(self, client, tmp_path, monkeypatch):
         """A schedule embedding a newline and script key is rejected with 422 and
         writes nothing, so no script key can be persisted."""
-        monkeypatch.setattr("cli_agent_orchestrator.api.main.CAO_HOME_DIR", tmp_path)
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        monkeypatch.setattr("museloop.api.main.MUSELOOP_HOME_DIR", tmp_path)
+        with patch("museloop.api.main.flow_service") as mock_svc:
             response = client.post(
                 "/flows",
                 json={
@@ -297,8 +297,8 @@ class TestCreateFlow:
     ):
         """A valid POST writes a flow file whose frontmatter round-trips through
         frontmatter.load with a single-line schedule and no script key."""
-        monkeypatch.setattr("cli_agent_orchestrator.api.main.CAO_HOME_DIR", tmp_path)
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        monkeypatch.setattr("museloop.api.main.MUSELOOP_HOME_DIR", tmp_path)
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.validate_flow_definition.return_value = []
             mock_svc.find_create_conflict.return_value = None
             mock_svc.add_flow.return_value = sample_flow
@@ -369,7 +369,7 @@ class TestDeleteFlow:
 
     def test_delete_flow_success(self, client):
         """DELETE /flows/{name} removes a flow and returns success."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.remove_flow.return_value = True
 
             response = client.delete("/flows/test-flow")
@@ -380,7 +380,7 @@ class TestDeleteFlow:
 
     def test_delete_flow_not_found(self, client):
         """DELETE /flows/{name} returns 404 for nonexistent flow."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.remove_flow.side_effect = ValueError("Flow 'nonexistent' not found")
 
             response = client.delete("/flows/nonexistent")
@@ -390,7 +390,7 @@ class TestDeleteFlow:
 
     def test_delete_flow_server_error(self, client):
         """DELETE /flows/{name} returns 500 on internal error."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.remove_flow.side_effect = Exception("DB error")
 
             response = client.delete("/flows/test-flow")
@@ -404,7 +404,7 @@ class TestEnableFlow:
 
     def test_enable_flow_success(self, client):
         """POST /flows/{name}/enable enables a flow and returns success."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.enable_flow.return_value = True
 
             response = client.post("/flows/test-flow/enable")
@@ -415,7 +415,7 @@ class TestEnableFlow:
 
     def test_enable_flow_not_found(self, client):
         """POST /flows/{name}/enable returns 404 for nonexistent flow."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.enable_flow.side_effect = ValueError("Flow 'nonexistent' not found")
 
             response = client.post("/flows/nonexistent/enable")
@@ -425,7 +425,7 @@ class TestEnableFlow:
 
     def test_enable_flow_server_error(self, client):
         """POST /flows/{name}/enable returns 500 on internal error."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.enable_flow.side_effect = Exception("Internal error")
 
             response = client.post("/flows/test-flow/enable")
@@ -439,7 +439,7 @@ class TestDisableFlow:
 
     def test_disable_flow_success(self, client):
         """POST /flows/{name}/disable disables a flow and returns success."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.disable_flow.return_value = True
 
             response = client.post("/flows/test-flow/disable")
@@ -450,7 +450,7 @@ class TestDisableFlow:
 
     def test_disable_flow_not_found(self, client):
         """POST /flows/{name}/disable returns 404 for nonexistent flow."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.disable_flow.side_effect = ValueError("Flow 'nonexistent' not found")
 
             response = client.post("/flows/nonexistent/disable")
@@ -460,7 +460,7 @@ class TestDisableFlow:
 
     def test_disable_flow_server_error(self, client):
         """POST /flows/{name}/disable returns 500 on internal error."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.disable_flow.side_effect = Exception("Internal error")
 
             response = client.post("/flows/test-flow/disable")
@@ -474,7 +474,7 @@ class TestRunFlow:
 
     def test_run_flow_success(self, client):
         """POST /flows/{name}/run executes a flow and returns result."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             # Endpoint awaits flow_service.execute_flow, so it must be an AsyncMock.
             mock_svc.execute_flow = AsyncMock(return_value=True)
 
@@ -486,7 +486,7 @@ class TestRunFlow:
 
     def test_run_flow_skipped(self, client):
         """POST /flows/{name}/run returns executed=false when script says no."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             # Endpoint awaits flow_service.execute_flow, so it must be an AsyncMock.
             mock_svc.execute_flow = AsyncMock(return_value=False)
 
@@ -497,7 +497,7 @@ class TestRunFlow:
 
     def test_run_flow_not_found(self, client):
         """POST /flows/{name}/run returns 404 for nonexistent flow."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.execute_flow.side_effect = ValueError("Flow 'nonexistent' not found")
 
             response = client.post("/flows/nonexistent/run")
@@ -507,7 +507,7 @@ class TestRunFlow:
 
     def test_run_flow_server_error(self, client):
         """POST /flows/{name}/run returns 500 on internal error."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.execute_flow.side_effect = Exception("Execution failed")
 
             response = client.post("/flows/test-flow/run")

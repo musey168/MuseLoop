@@ -15,9 +15,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from cli_agent_orchestrator.services.vault import scan
-from cli_agent_orchestrator.services.vault.findings import FindingCode
-from cli_agent_orchestrator.services.vault.scan import (
+from museloop.services.vault import scan
+from museloop.services.vault.findings import FindingCode
+from museloop.services.vault.scan import (
     MAX_UNSTABLE_REREADS,
     UNSTABLE_REREAD_DELAY_SECONDS,
     scan_vault,
@@ -26,7 +26,7 @@ from cli_agent_orchestrator.services.vault.scan import (
 
 def _mapped_note(tmp_path, text: str = "stable body"):
     root = tmp_path / "vault"
-    (root / "CAO").mkdir(parents=True)
+    (root / "MUSELOOP").mkdir(parents=True)
     mapped = root / "Mapped"
     mapped.mkdir()
     target = mapped / "Changing.md"

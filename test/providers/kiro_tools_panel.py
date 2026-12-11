@@ -2,7 +2,7 @@
 
 No live capture of a scrolling ``/tools`` panel exists. A live 3.0.0 helper run
 kept only herdr's history at teardown, whose top rows were the top of the open
-panel's frame (its title among them) and CAO's refusal of the ``↓ more`` row.
+panel's frame (its title among them) and MUSELOOP's refusal of the ``↓ more`` row.
 So this draws the panel from the TUI's own layout code, which is the same in
 2.37.0 and 3.0.0, with the rows, columns and spacing of the 2.35.1 captures in
 ``fixtures/``:
@@ -20,12 +20,12 @@ So this draws the panel from the TUI's own layout code, which is the same in
   rows taller than the pane even before the chrome, and its top rows, the
   title among them, go above the pane's top row (``KiroPane``);
 * Kiro's default renderer keeps the scrollback (``chat.preserveScrollback``
-  is on unless set, and CAO's helper home leaves it alone). It repaints only
+  is on unless set, and MUSELOOP's helper home leaves it alone). It repaints only
   the pane's own rows, so rows above the pane keep the text they had when
   they left it (``KiroPane``'s ``viewport_tail`` mode).
 
 ``LIVE_ROWS`` are the 36 tags of that live run's helper (``fs_read`` and
-``@cao-mcp-server``): the 2.35.1 capture's ``read`` and 34 ``cao-mcp-server``
+``@museloop-mcp-server``): the 2.35.1 capture's ``read`` and 34 ``museloop-mcp-server``
 tools, plus ``create_ephemeral_agent``, for the 35 tools the live run's
 ``/mcp`` showed.
 """
@@ -44,7 +44,7 @@ _CAPTURE = Path(__file__).parent / "fixtures" / "kiro_cli_tui_2_35_1_v3_tools_re
 _CAPTURED_ROW = re.compile(r"^ (\S+)\s{2,}(builtin|mcp)\s{2,}(.*?)\s*$")
 #: The live frame's rows above the panel, as the live 3.0.0 history shows them.
 CHROME: Tuple[str, ...] = (
-    "• cao-helper: MCP tools: V2 allowed every tool on its trusted servers; V3 blocks all but 1",
+    "• museloop-helper: MCP tools: V2 allowed every tool on its trusted servers; V3 blocks all but 1",
     "  allowlisted tool. Edit its permissions rules, or ask its owner to. Back to V2: kiro-cli "
     "settings chat.agentEngine v2,",
     "  or kiro-cli --v2 for one session.",
@@ -73,11 +73,11 @@ def _captured_rows() -> List[Row]:
 
 def _live_rows() -> List[Row]:
     rows = _captured_rows()
-    after = [name for name, _, _ in rows].index("@cao-mcp-server/complete_assignment")
+    after = [name for name, _, _ in rows].index("@museloop-mcp-server/complete_assignment")
     rows.insert(
         after + 1,
         (
-            "@cao-mcp-server/create_ephemeral_agent",
+            "@museloop-mcp-server/create_ephemeral_agent",
             "mcp",
             "Create and store a bounded agent profile for its creator to launch once.",
         ),

@@ -14,7 +14,7 @@ import json
 
 import pytest
 
-from cli_agent_orchestrator.services import settings_service
+from museloop.services import settings_service
 
 
 @pytest.fixture

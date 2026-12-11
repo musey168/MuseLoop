@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.services import workflow_spec_service as svc
+from museloop.services import workflow_spec_service as svc
 
 
 def _calls(function: object) -> list[ast.Call]:

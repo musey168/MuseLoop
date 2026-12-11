@@ -6,8 +6,8 @@ import pytest
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.services import install_service, profile_store
-from cli_agent_orchestrator.utils import agent_profiles, env, skill_injection
+from museloop.services import install_service, profile_store
+from museloop.utils import agent_profiles, env, skill_injection
 
 RESERVED = "ACDC-log_triage-3f9a"
 SURFACES = ["name", "content", "cli-file", "cli-url", "api-name", "api-url"]
@@ -20,7 +20,7 @@ def document(name):
 
 @pytest.fixture
 def paths(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     paths = {key: tmp_path / key for key in ("store", "context", "kiro", "copilot", "opencode")}
     for path in paths.values():
@@ -49,8 +49,8 @@ def paths(tmp_path, monkeypatch):
 
 
 def invoke(surface, name, provider, tmp_path, monkeypatch, content=None):
-    from cli_agent_orchestrator.api.main import app
-    from cli_agent_orchestrator.cli.commands.install import install
+    from museloop.api.main import app
+    from museloop.cli.commands.install import install
 
     content = document(name) if content is None else content
     url = f"https://raw.githubusercontent.com/example/repo/main/{name}.md"
@@ -162,7 +162,7 @@ def test_profile_store_writers_refuse_reserved_names(writer, reserved, paths):
 
 @pytest.mark.parametrize("reserved", [True, False])
 def test_copilot_refresh_refuses_reserved_profiles(reserved, paths):
-    from cli_agent_orchestrator.utils.agent_profiles import parse_agent_profile_text
+    from museloop.utils.agent_profiles import parse_agent_profile_text
 
     stores, _, _ = paths
     name = RESERVED if reserved else "ordinary"
@@ -259,8 +259,8 @@ def flow_document(name, shape, provider="kiro_cli"):
 def test_flow_placeholders_resolve_before_parsed_name_refusal(
     paths, tmp_path, monkeypatch, surface, shape, reserved
 ):
-    from cli_agent_orchestrator.api.main import app
-    from cli_agent_orchestrator.cli.commands.install import install
+    from museloop.api.main import app
+    from museloop.cli.commands.install import install
 
     stores, seam, _ = paths
     content = flow_document(RESERVED if reserved else "ordinary", shape)

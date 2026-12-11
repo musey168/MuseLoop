@@ -5,8 +5,8 @@ import json
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.decisions import settings
-from cli_agent_orchestrator.decisions.types import (
+from museloop.decisions import settings
+from museloop.decisions.types import (
     FEATURE_POINTS,
     FEATURES_SWITCH,
     POINTS,
@@ -16,7 +16,7 @@ from cli_agent_orchestrator.decisions.types import (
     DecisionAnswer,
     LaunchPlan,
 )
-from cli_agent_orchestrator.services import settings_service
+from museloop.services import settings_service
 
 # The names and wire order the VT1 packages declare (jev e2202cc6, jevk5 eb1c60d3, mapping.py).
 VT1_FEATURE_POINTS = (
@@ -29,12 +29,12 @@ VT1_FEATURE_POINTS = (
 
 @pytest.fixture
 def egress(monkeypatch, tmp_path):
-    from cli_agent_orchestrator.decisions import egress
+    from museloop.decisions import egress
 
     monkeypatch.setattr(egress, "HALT_FILE", tmp_path / "decisions.halt")
     monkeypatch.setattr(egress, "EGRESS_LOCK_FILE", tmp_path / "decisions-egress.lock")
     monkeypatch.setattr(egress, "_settings_loader", settings.load_settings)
-    monkeypatch.setattr(settings_service, "CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr(settings_service, "MUSELOOP_HOME_DIR", tmp_path)
     for key in settings.STATE_ENV.values():
         monkeypatch.delenv(key, raising=False)
     return egress
@@ -54,7 +54,7 @@ def test_one_switch_controls_the_features_and_no_feature_point_is_a_switch():
     assert SWITCHES == ("model.route", "effort.route", "provider.route", "task.features")
     assert not set(FEATURE_POINTS) & set(SWITCHES)
     assert set(settings.STATE_ENV) == set(SWITCHES)
-    assert settings.STATE_ENV["task.features"] == "CAO_DECISION_TASK_FEATURES"
+    assert settings.STATE_ENV["task.features"] == "MUSELOOP_DECISION_TASK_FEATURES"
     assert set(settings.DecisionSettings().points) == set(SWITCHES)
 
 
@@ -71,7 +71,7 @@ def test_the_switch_is_off_by_default_and_loads_its_state_and_decider(egress):
 
 
 def test_the_switch_reads_its_environment_override(egress, monkeypatch):
-    monkeypatch.setenv("CAO_DECISION_TASK_FEATURES", "on")
+    monkeypatch.setenv("MUSELOOP_DECISION_TASK_FEATURES", "on")
     assert settings.load_settings().points["task.features"].state.value == "on"
     settings.apply_flags(["task.features=shadow"])
     assert settings.load_settings().points["task.features"].state.value == "shadow"
@@ -112,10 +112,10 @@ async def test_the_egress_permit_honours_the_switch(egress, state, binding, poin
 
 
 def test_off_turns_the_switch_off_too(egress, monkeypatch):
-    from cli_agent_orchestrator.cli.commands.decisions import decisions
+    from museloop.cli.commands.decisions import decisions
 
     settings.set_point("task.features", "on", "jev")
-    monkeypatch.setenv("CAO_DECISION_TASK_FEATURES", "on")
+    monkeypatch.setenv("MUSELOOP_DECISION_TASK_FEATURES", "on")
     result = CliRunner().invoke(decisions, ["off"])
     assert result.exit_code == 0, result.output
     data = json.loads(result.output)
@@ -125,8 +125,8 @@ def test_off_turns_the_switch_off_too(egress, monkeypatch):
 
 
 def test_the_cli_sets_the_switch_and_lists_feature_records(egress, monkeypatch):
-    from cli_agent_orchestrator.cli.commands.decisions import decisions
-    from cli_agent_orchestrator.decisions import operator
+    from museloop.cli.commands.decisions import decisions
+    from museloop.decisions import operator
 
     seen = []
     monkeypatch.setattr(operator, "records", lambda **kwargs: seen.append(kwargs) or [])
@@ -144,7 +144,7 @@ def test_the_cli_sets_the_switch_and_lists_feature_records(egress, monkeypatch):
 
 
 def test_the_fixed_table_never_declares_a_feature():
-    from cli_agent_orchestrator.decisions.fixed_table import FixedTableDecider
+    from museloop.decisions.fixed_table import FixedTableDecider
 
     assert FixedTableDecider.points == frozenset(ROUTE_POINTS)
 
@@ -160,7 +160,7 @@ class _Declares:
 
 
 def test_the_registry_serves_a_group_only_to_a_decider_declaring_all_of_it():
-    from cli_agent_orchestrator.decisions.registry import DeciderRegistry
+    from museloop.decisions.registry import DeciderRegistry
 
     full = _Declares("full", ("model.route",) + VT1_FEATURE_POINTS)
     three = _Declares("three", ("model.route",) + VT1_FEATURE_POINTS[:3])
@@ -178,15 +178,15 @@ def test_the_registry_serves_a_group_only_to_a_decider_declaring_all_of_it():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("point", VT1_FEATURE_POINTS)
 async def test_a_feature_point_is_never_a_launch_field(point):
-    from cli_agent_orchestrator.decisions.engine import DecisionEngine, DelegationRequest
-    from cli_agent_orchestrator.decisions.policy import DecisionInputError
-    from cli_agent_orchestrator.decisions.registry import DeciderRegistry
-    from cli_agent_orchestrator.decisions.settings import DecisionSettings
+    from museloop.decisions.engine import DecisionEngine, DelegationRequest
+    from museloop.decisions.policy import DecisionInputError
+    from museloop.decisions.registry import DeciderRegistry
+    from museloop.decisions.settings import DecisionSettings
 
     engine = DecisionEngine(
         DeciderRegistry({}), None, None, settings_loader=lambda: DecisionSettings()
     )
-    from cli_agent_orchestrator.decisions.targets import TargetKind
+    from museloop.decisions.targets import TargetKind
 
     req = DelegationRequest(
         "assign",

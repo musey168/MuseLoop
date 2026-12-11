@@ -23,9 +23,9 @@ from test.services.vault.test_vault_injection_renderer import _injectable_render
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.clients.database import MemoryMetadataModel, MemoryRelationshipModel
-from cli_agent_orchestrator.services import memory_relationship_service
+from museloop.clients import database
+from museloop.clients.database import MemoryMetadataModel, MemoryRelationshipModel
+from museloop.services import memory_relationship_service
 
 
 @pytest.fixture
@@ -342,10 +342,10 @@ INTERNAL_PIN = {
 def test_default_serialized_dict_and_json(extended, monkeypatch, surface):
     service, engine, _ = extended
     if surface == "mcp":
-        from cli_agent_orchestrator.mcp_server import server
+        from museloop.mcp_server import server
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.memory_service.MemoryService", lambda *a, **kw: service
+            "museloop.services.memory_service.MemoryService", lambda *a, **kw: service
         )
         monkeypatch.setattr(server, "_get_terminal_context_from_env", lambda: CTX)
         tool = getattr(server.memory_recall, "fn", server.memory_recall)
@@ -363,7 +363,7 @@ def test_default_serialized_dict_and_json(extended, monkeypatch, surface):
         serialized = json.dumps(actual)
         expected = MCP_PIN
     else:
-        from cli_agent_orchestrator.api import main
+        from museloop.api import main
 
         monkeypatch.setattr(main, "_get_memory_service", lambda: service)
         response = TestClient(main.app, base_url="http://localhost").post(
@@ -397,7 +397,7 @@ def test_default_serialized_dict_and_json(extended, monkeypatch, surface):
 def test_default_vault_recall(
     tmp_path, monkeypatch, defaults, isolated_memory_db, profile, related
 ):
-    from cli_agent_orchestrator.services.vault import reconcile as rm
+    from museloop.services.vault import reconcile as rm
 
     replace = rm._replace_vault_edges
     service, factory, root, config = _injectable_renderer(tmp_path, monkeypatch)
@@ -406,10 +406,10 @@ def test_default_vault_recall(
     monkeypatch.setattr(rm, "_replace_vault_edges", replace)
     folder = root / "Projects" / "CAO Design"
     (folder / "Replacement.md").write_text(
-        "---\ncao:\n  key: replacement\n  links:\n    - type: supersedes\n      to: design\n    - type: relates_to\n      to: notes\n---\nReplacement kafka streams"
+        "---\nmuseloop:\n  key: replacement\n  links:\n    - type: supersedes\n      to: design\n    - type: relates_to\n      to: notes\n---\nReplacement kafka streams"
     )
-    (folder / "Notes.md").write_text("---\ncao:\n  key: notes\n---\nNotes kafka streams")
-    (folder / "Design.md").write_text("---\ncao:\n  key: design\n---\nDesign kafka streams")
+    (folder / "Notes.md").write_text("---\nmuseloop:\n  key: notes\n---\nNotes kafka streams")
+    (folder / "Design.md").write_text("---\nmuseloop:\n  key: design\n---\nDesign kafka streams")
     for i, name in enumerate(["Design.md", "Replacement.md", "Notes.md"]):
         os.utime(folder / name, (1767225600 + i * 86400, 1767225600 + i * 86400))
     rm.reconcile(config.vaults[0], apply=True, run_id="extended-pin")

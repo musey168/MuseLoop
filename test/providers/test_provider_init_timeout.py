@@ -24,15 +24,15 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.providers.antigravity_cli import AntigravityCliProvider
-from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
-from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider, ProviderError
+from museloop.models.agent_profile import AgentProfile
+from museloop.providers.antigravity_cli import AntigravityCliProvider
+from museloop.providers.claude_code import ClaudeCodeProvider
+from museloop.providers.kimi_cli import KimiCliProvider, ProviderError
 
 # claude_code module namespace (module-level imports patched here).
-_CC = "cli_agent_orchestrator.providers.claude_code"
+_CC = "museloop.providers.claude_code"
 # get_init_timeout reads the server default from settings_service (lazy import).
-_SETTINGS = "cli_agent_orchestrator.services.settings_service.get_server_settings"
+_SETTINGS = "museloop.services.settings_service.get_server_settings"
 
 # A rendered pane that satisfies NEW_TUI_BOX_PATTERN, returned by the mocked
 # backend's get_history so initialize()'s final wait_until_input_ready() settle
@@ -65,7 +65,7 @@ class TestInitializePassesResolvedInitTimeout:
     @patch(f"{_CC}.agent_profiles.load_agent_profile")
     @patch(f"{_CC}.wait_for_shell")
     @patch(f"{_CC}.wait_until_status")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_profile_override_flows_to_every_wait(
         self,
         mock_backend,
@@ -98,7 +98,7 @@ class TestInitializePassesResolvedInitTimeout:
     @patch(f"{_CC}.agent_profiles.load_agent_profile")
     @patch(f"{_CC}.wait_for_shell")
     @patch(f"{_CC}.wait_until_status")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_profile_without_override_uses_server_default(
         self,
         mock_backend,
@@ -131,7 +131,7 @@ class TestInitializePassesResolvedInitTimeout:
     @patch.object(ClaudeCodeProvider, "_handle_startup_prompts")
     @patch(f"{_CC}.wait_for_shell")
     @patch(f"{_CC}.wait_until_status")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_no_profile_uses_server_default(
         self,
         mock_backend,
@@ -162,7 +162,7 @@ class TestInitializePassesResolvedInitTimeout:
     @patch(f"{_CC}.agent_profiles.load_agent_profile")
     @patch(f"{_CC}.wait_for_shell")
     @patch(f"{_CC}.wait_until_status")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_outer_timeout_passed_as_keyword_not_positional(
         self,
         mock_backend,
@@ -242,7 +242,7 @@ class TestStartupPromptHandlerHonorsOuterTimeout:
     @pytest.mark.asyncio
     @patch(f"{_CC}.asyncio.sleep")
     @patch(f"{_CC}.time")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_passed_outer_timeout_extends_deadline_past_settings_default(
         self, mock_backend, mock_time, mock_sleep
     ):
@@ -280,7 +280,7 @@ class TestStartupPromptHandlerHonorsOuterTimeout:
     @pytest.mark.asyncio
     @patch(f"{_CC}.asyncio.sleep")
     @patch(f"{_CC}.time")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_passed_outer_timeout_caps_a_wedged_start(
         self, mock_backend, mock_time, mock_sleep
     ):
@@ -308,7 +308,7 @@ class TestStartupPromptHandlerHonorsOuterTimeout:
 
 
 # Kimi CLI module namespace (module-level imports patched here).
-_KIMI = "cli_agent_orchestrator.providers.kimi_cli"
+_KIMI = "museloop.providers.kimi_cli"
 
 
 class TestKimiInitTimeoutWiring:
@@ -332,7 +332,7 @@ class TestKimiInitTimeoutWiring:
         # sentinel never arrives -- without this stub every test here would
         # spend 20s and then fail with UnsupportedKimiError. The probe has its
         # own coverage in test_kimi_code_compat.py::TestKimiDialectDetection.
-        from cli_agent_orchestrator.providers.kimi_cli import (
+        from museloop.providers.kimi_cli import (
             KimiDialect,
             KimiProbeResult,
         )
@@ -350,7 +350,7 @@ class TestKimiInitTimeoutWiring:
     @patch(f"{_KIMI}.load_agent_profile")
     @patch(f"{_KIMI}.wait_for_shell")
     @patch(f"{_KIMI}.wait_until_status")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_profile_override_flows_to_startup_dialog_outer_timeout(
         self, mock_backend, mock_wait_status, mock_wait_shell, mock_load, mock_handle
     ):
@@ -373,7 +373,7 @@ class TestKimiInitTimeoutWiring:
     @patch.object(KimiCliProvider, "_handle_startup_dialog")
     @patch(f"{_KIMI}.wait_for_shell")
     @patch(f"{_KIMI}.wait_until_status")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_no_profile_uses_120s_floor_not_server_default(
         self, mock_backend, mock_wait_status, mock_wait_shell, mock_handle, mock_settings
     ):
@@ -399,7 +399,7 @@ class TestKimiInitTimeoutWiring:
     @patch(f"{_KIMI}.load_agent_profile")
     @patch(f"{_KIMI}.wait_for_shell")
     @patch(f"{_KIMI}.wait_until_status")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_broken_profile_falls_back_to_default_not_raise(
         self, mock_backend, mock_wait_status, mock_wait_shell, mock_load, mock_handle
     ):
@@ -425,7 +425,7 @@ class TestKimiInitTimeoutWiring:
 
 
 # Antigravity CLI module namespace (module-level imports patched here).
-_AGY = "cli_agent_orchestrator.providers.antigravity_cli"
+_AGY = "museloop.providers.antigravity_cli"
 
 
 class TestAntigravityInitTimeoutWiring:

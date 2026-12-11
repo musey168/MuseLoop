@@ -11,12 +11,12 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.models.terminal import Terminal
-from cli_agent_orchestrator.providers.kiro_attest import KiroAttestationError
-from cli_agent_orchestrator.providers.kiro_capabilities import KiroV3LaunchError
-from cli_agent_orchestrator.providers.kiro_v3_schema import KiroV3UnverifiedVersionError
-from cli_agent_orchestrator.providers.kiro_workspace import KiroWorkspaceError
+from museloop.models.kiro_engine import KiroEngine
+from museloop.models.terminal import Terminal
+from museloop.providers.kiro_attest import KiroAttestationError
+from museloop.providers.kiro_capabilities import KiroV3LaunchError
+from museloop.providers.kiro_v3_schema import KiroV3UnverifiedVersionError
+from museloop.providers.kiro_workspace import KiroWorkspaceError
 
 # ---------------------------------------------------------------------------
 # API: query parameters, OpenAPI
@@ -33,7 +33,7 @@ def test_post_sessions_accepts_kas_and_v3_and_returns_v3(client, spelling):
         agent_profile="developer",
         engine=spelling,
     )
-    with patch("cli_agent_orchestrator.api.main.session_service") as svc:
+    with patch("museloop.api.main.session_service") as svc:
         svc.create_session = AsyncMock(return_value=terminal)
         response = client.post(
             "/sessions",
@@ -62,7 +62,7 @@ def test_post_sessions_returns_the_launch_note_of_an_opted_in_pending_version(cl
         engine="v3",
         launch_notes=[note],
     )
-    with patch("cli_agent_orchestrator.api.main.session_service") as svc:
+    with patch("museloop.api.main.session_service") as svc:
         svc.create_session = AsyncMock(return_value=terminal)
         response = client.post(
             "/sessions",
@@ -74,7 +74,7 @@ def test_post_sessions_returns_the_launch_note_of_an_opted_in_pending_version(cl
 
 
 def test_post_sessions_rejects_an_unknown_engine_with_422(client):
-    with patch("cli_agent_orchestrator.api.main.session_service") as svc:
+    with patch("museloop.api.main.session_service") as svc:
         svc.create_session = AsyncMock()
         response = client.post(
             "/sessions",
@@ -98,7 +98,7 @@ def test_post_sessions_rejects_an_unknown_engine_with_422(client):
     ],
 )
 def test_post_sessions_maps_each_v3_refusal_to_400_with_its_code(client, refusal, code):
-    with patch("cli_agent_orchestrator.api.main.session_service") as svc:
+    with patch("museloop.api.main.session_service") as svc:
         svc.create_session = AsyncMock(side_effect=refusal)
         response = client.post(
             "/sessions",
@@ -110,7 +110,7 @@ def test_post_sessions_maps_each_v3_refusal_to_400_with_its_code(client, refusal
 
 
 def test_openapi_lists_v2_and_v3_once_and_never_kas():
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     schema = app.openapi()
     enums = [
@@ -134,14 +134,14 @@ def _walk(node):
 
 @pytest.mark.parametrize("spelling", ["v3", "kas"])
 def test_run_step_body_accepts_kas_and_forwards_the_v3_member(client, spelling):
-    from cli_agent_orchestrator.constants import TERMINALS_RUN_STEP_ROUTE
-    from cli_agent_orchestrator.models.terminal import AgentStepResult, TerminalStatus
+    from museloop.constants import TERMINALS_RUN_STEP_ROUTE
+    from museloop.models.terminal import AgentStepResult, TerminalStatus
 
     result = AgentStepResult(
         terminal_id="abc12345", last_message="done", status=TerminalStatus.COMPLETED
     )
     with patch(
-        "cli_agent_orchestrator.api.main.run_agent_step", new=AsyncMock(return_value=result)
+        "museloop.api.main.run_agent_step", new=AsyncMock(return_value=result)
     ) as run_step:
         response = client.post(
             TERMINALS_RUN_STEP_ROUTE,
@@ -154,7 +154,7 @@ def test_run_step_body_accepts_kas_and_forwards_the_v3_member(client, spelling):
 
 def test_an_unknown_engine_422_lists_each_value_once(client):
     """``kas`` is an alias of ``v3``: the 422 names ``v3`` once, in ``msg`` and ``ctx`` (#1167)."""
-    with patch("cli_agent_orchestrator.api.main.session_service") as svc:
+    with patch("museloop.api.main.session_service") as svc:
         svc.create_session = AsyncMock()
         response = client.post(
             "/sessions",

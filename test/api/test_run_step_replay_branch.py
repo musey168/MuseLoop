@@ -68,21 +68,21 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-import cao_workflow
-from cli_agent_orchestrator.clients.database import (
+import museloop_workflow
+from museloop.clients.database import (
     _migrate_workflow_run,
     _migrate_workflow_run_step,
 )
-from cli_agent_orchestrator.constants import TERMINALS_RUN_STEP_ROUTE
-from cli_agent_orchestrator.models.terminal import (
+from museloop.constants import TERMINALS_RUN_STEP_ROUTE
+from museloop.models.terminal import (
     AgentStepResult,
     TerminalLimitError,
     TerminalStatus,
 )
-from cli_agent_orchestrator.models.workflow import RecoveryPolicy, StepResultEnvelope
-from cli_agent_orchestrator.models.workflow_runtime import RunState, WorkflowRunResult
-from cli_agent_orchestrator.providers.base import OutputExtractionError
-from cli_agent_orchestrator.services import (
+from museloop.models.workflow import RecoveryPolicy, StepResultEnvelope
+from museloop.models.workflow_runtime import RunState, WorkflowRunResult
+from museloop.providers.base import OutputExtractionError
+from museloop.services import (
     launch_guard,
     script_runner,
     settings_service,
@@ -90,16 +90,16 @@ from cli_agent_orchestrator.services import (
     workflow_journal,
     workflow_service,
 )
-from cli_agent_orchestrator.services.script_runner import ScriptRunRecord
-from cli_agent_orchestrator.services.step_fingerprint import StepCallFields, compute
-from cli_agent_orchestrator.services.step_replay import ReplayDecision, ReplayVerdict
-from cli_agent_orchestrator.services.step_result import parse_envelope, serialise_envelope
-from cli_agent_orchestrator.services.workflow_errors import HaltRule
+from museloop.services.script_runner import ScriptRunRecord
+from museloop.services.step_fingerprint import StepCallFields, compute
+from museloop.services.step_replay import ReplayDecision, ReplayVerdict
+from museloop.services.step_result import parse_envelope, serialise_envelope
+from museloop.services.workflow_errors import HaltRule
 
-_AGENT_STEP = "cli_agent_orchestrator.services.agent_step"
-_RUN_STEP = "cli_agent_orchestrator.api.main.run_agent_step"
-_DECIDE = "cli_agent_orchestrator.services.step_replay.decide"
-_GET_STEP = "cli_agent_orchestrator.services.step_replay.get_step"
+_AGENT_STEP = "museloop.services.agent_step"
+_RUN_STEP = "museloop.api.main.run_agent_step"
+_DECIDE = "museloop.services.step_replay.decide"
+_GET_STEP = "museloop.services.step_replay.get_step"
 _GET_WD = f"{_AGENT_STEP}.terminal_service.get_working_directory"
 
 TS = "2026-08-17T00:00:00Z"
@@ -125,7 +125,7 @@ def _isolated_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     depend on which ones ran before it.
     """
     monkeypatch.setattr(
-        "cli_agent_orchestrator.constants.DATABASE_FILE", tmp_path / "wf.db", raising=True
+        "museloop.constants.DATABASE_FILE", tmp_path / "wf.db", raising=True
     )
     _migrate_workflow_run()
     _migrate_workflow_run_step()
@@ -139,9 +139,9 @@ def _body(**overrides) -> dict:
 
 
 def _env(run_id: str, step_id: Optional[str] = "s1", generation: str = "1") -> dict:
-    env = {"CAO_WORKFLOW_RUN_ID": run_id, "CAO_WORKFLOW_GENERATION": generation}
+    env = {"MUSELOOP_WORKFLOW_RUN_ID": run_id, "MUSELOOP_WORKFLOW_GENERATION": generation}
     if step_id is not None:
-        env["CAO_WORKFLOW_STEP_ID"] = step_id
+        env["MUSELOOP_WORKFLOW_STEP_ID"] = step_id
     return env
 
 
@@ -316,7 +316,7 @@ def _raw_row(run_id: str, step_id: str = "s1") -> Optional[tuple]:
 
     Every column, so a write to any of them (``terminal_id`` included) fails the
     comparison, and a column added later is covered without a change here."""
-    from cli_agent_orchestrator.constants import DATABASE_FILE
+    from museloop.constants import DATABASE_FILE
 
     conn = sqlite3.connect(str(DATABASE_FILE))
     try:
@@ -485,7 +485,7 @@ class TestDivergedArm:
         detail = resp.json()["detail"]
         assert detail["kind"] == "diverged"
         assert detail["step_id"] == "s1"
-        assert "(diverged)" in str(cao_workflow.ShimHTTPError(resp.status_code, resp.text))
+        assert "(diverged)" in str(museloop_workflow.ShimHTTPError(resp.status_code, resp.text))
         # BR-7: no ``rule`` key AT ALL — divergence is always the same condition,
         # and a constant attribute is the inert-field trap.
         assert "rule" not in detail
@@ -507,7 +507,7 @@ class TestDecisionRequiredArm:
         assert detail["kind"] == "decision_required"
         assert detail["step_id"] == "s1"
         assert detail["rule"] == HaltRule.INTERRUPTED_NO_POLICY.value
-        assert "(decision_required)" in str(cao_workflow.ShimHTTPError(resp.status_code, resp.text))
+        assert "(decision_required)" in str(museloop_workflow.ShimHTTPError(resp.status_code, resp.text))
         m_run.assert_not_awaited()
 
     def test_the_two_kinds_are_distinguishable_from_the_fence_and_each_other(self, client):
@@ -536,7 +536,7 @@ class TestDecisionRequiredArm:
         # either structured kind.
         assert isinstance(r_fence.json()["detail"], str)
         assert (
-            str(cao_workflow.ShimHTTPError(r_fence.status_code, r_fence.text))
+            str(museloop_workflow.ShimHTTPError(r_fence.status_code, r_fence.text))
             == "run-step returned HTTP 409"
         )
 
@@ -814,7 +814,7 @@ class TestTheHoist:
             status_p,
             patch(_GET_WD, return_value="/cwd/one") as m_get_wd,
             patch(
-                "cli_agent_orchestrator.services.launch_guard.settings_service."
+                "museloop.services.launch_guard.settings_service."
                 "resolve_workflow_approval_posture",
                 return_value=settings_service.WorkflowApprovalPosture(
                     False, settings_service.GATE_SOURCE_FILE
@@ -995,7 +995,7 @@ class TestTheScriptTierGuard:
         response = observed["response"]
         assert response.status_code == 409, response.text
         assert response.json()["detail"]["kind"] == "plan_inputs_changed"
-        assert str(cao_workflow.ShimHTTPError(response.status_code, response.text)) == (
+        assert str(museloop_workflow.ShimHTTPError(response.status_code, response.text)) == (
             "run-step returned HTTP 409 (plan_inputs_changed): "
             + response.json()["detail"]["message"]
         )
@@ -1012,7 +1012,7 @@ class TestTheScriptTierGuard:
 
         with (
             patch(
-                "cli_agent_orchestrator.services.launch_guard.settings_service."
+                "museloop.services.launch_guard.settings_service."
                 "resolve_workflow_approval_posture",
                 return_value=settings_service.WorkflowApprovalPosture(
                     False, settings_service.GATE_SOURCE_FILE
@@ -1061,7 +1061,7 @@ class TestTheScriptTierGuard:
 
         with (
             patch(
-                "cli_agent_orchestrator.services.launch_guard.settings_service."
+                "museloop.services.launch_guard.settings_service."
                 "resolve_workflow_approval_posture",
                 return_value=settings_service.WorkflowApprovalPosture(
                     True, settings_service.GATE_SOURCE_FILE
@@ -1080,7 +1080,7 @@ class TestTheScriptTierGuard:
 
         assert response.status_code == 409, response.text
         assert response.json()["detail"]["kind"] == "plan_inputs_changed"
-        assert str(cao_workflow.ShimHTTPError(response.status_code, response.text)) == (
+        assert str(museloop_workflow.ShimHTTPError(response.status_code, response.text)) == (
             "run-step returned HTTP 409 (plan_inputs_changed): "
             + response.json()["detail"]["message"]
         )
@@ -1107,15 +1107,15 @@ class TestTheScriptTierGuard:
 
         with (
             patch(
-                "cli_agent_orchestrator.services.launch_guard._profile_digest",
+                "museloop.services.launch_guard._profile_digest",
                 return_value=current_digest,
             ),
             patch(
-                "cli_agent_orchestrator.services.launch_guard.settings_service.is_memory_enabled",
+                "museloop.services.launch_guard.settings_service.is_memory_enabled",
                 return_value=current_memory,
             ),
             patch(
-                "cli_agent_orchestrator.api.main._record_job_state",
+                "museloop.api.main._record_job_state",
                 new=AsyncMock(),
             ) as record_job,
             create as m_create,
@@ -1131,7 +1131,7 @@ class TestTheScriptTierGuard:
 
         assert response.status_code == 409, response.text
         assert response.json()["detail"]["kind"] == "plan_inputs_changed"
-        assert str(cao_workflow.ShimHTTPError(response.status_code, response.text)) == (
+        assert str(museloop_workflow.ShimHTTPError(response.status_code, response.text)) == (
             "run-step returned HTTP 409 (plan_inputs_changed): "
             + response.json()["detail"]["message"]
         )
@@ -1224,10 +1224,10 @@ class TestRecoveryField:
         re-worded to match a broken route; the route alone could be correct while the message
         lied about it, which is exactly what shipped.
         """
-        from cli_agent_orchestrator.services.script_lint import lint_script
+        from museloop.services.script_lint import lint_script
 
         source = (
-            "from cao_workflow import run_step\n"
+            "from museloop_workflow import run_step\n"
             "run_step('kiro_cli', 'developer', 'x', recovery='idempotant')\n"
         )
         findings = [
@@ -1370,7 +1370,7 @@ class TestEnvelopeReturnedVerbatim:
         """Scoped to ``run_step``'s own source, not the module: ``api/main.py``
         imports ``secret_gate`` for the graph-export endpoint, which is unrelated
         to this route and must not make the check vacuous."""
-        from cli_agent_orchestrator.api.main import run_step
+        from museloop.api.main import run_step
 
         source = inspect.getsource(run_step)
         # Strip comments/docstring prose, which legitimately DISCUSS these names.
@@ -1394,7 +1394,7 @@ class TestTheRouteDecidesNothing:
         copy of it appears, so the absence is asserted rather than trusted."""
         import re
 
-        from cli_agent_orchestrator.api.main import run_step
+        from museloop.api.main import run_step
 
         code = _code_of(run_step)
         # No scheme classification, no policy comparison, no fingerprint comparison.
@@ -1422,7 +1422,7 @@ class TestTheRouteDecidesNothing:
         """
         import re
 
-        from cli_agent_orchestrator.api.main import run_step
+        from museloop.api.main import run_step
 
         code = _code_of(run_step)
         calls = re.findall(r"logger\.\w+", code)
@@ -1477,7 +1477,7 @@ class TestCompatibility:
     def test_the_scope_dependency_is_unchanged(self):
         """SR-1: this unit adds fields to an already-guarded route. It must not
         weaken or duplicate the authorisation path."""
-        from cli_agent_orchestrator.api.main import run_step
+        from museloop.api.main import run_step
 
         signature = inspect.signature(run_step)
         assert "_scopes" in signature.parameters
@@ -1493,7 +1493,7 @@ class TestReplayPreservesOriginalResponseStatus:
         """A schema-invalid structured output is a journal-quality distinction, not a changed
         run-step response: live and replay must both answer ``completed`` while the durable
         row remains ``completed_unvalidated`` for the YAML-tier-compatible state machine."""
-        from cli_agent_orchestrator.services.step_output_store import record_step_output
+        from museloop.services.step_output_store import record_step_output
 
         run_id = "run-unvalidated-status"
         body = _body(env_vars=_env(run_id))
@@ -1631,8 +1631,8 @@ class TestAReplayedStepIsVisibleInTheRunResult:
         before = _raw_row(run_id, "s1")
 
         with (
-            patch("cli_agent_orchestrator.services.workflow_journal.begin_step") as m_begin,
-            patch("cli_agent_orchestrator.services.workflow_journal.settle_step") as m_settle,
+            patch("museloop.services.workflow_journal.begin_step") as m_begin,
+            patch("museloop.services.workflow_journal.settle_step") as m_settle,
             patch(_RUN_STEP, new=AsyncMock(return_value=_ok_result())),
         ):
             resp = client.post(TERMINALS_RUN_STEP_ROUTE, json=body)
@@ -1660,7 +1660,7 @@ class TestAReplayedStepIsVisibleInTheRunResult:
 
 
 def test_preterminal_drift_and_ephemeral_handlers_precede_value_error():
-    from cli_agent_orchestrator.api import main as api_main
+    from museloop.api import main as api_main
 
     tree = ast.parse(inspect.getsource(api_main.run_step))
     ladders = [
@@ -1726,7 +1726,7 @@ class TestEachRequestSettlesItsOwnTerminal:
             settle = script_runner.record_step_completion(env)
             assert settle is not None
             settle("terminal-a", None, "the answer", None, None)
-            raise TerminalLimitError("node is at CAO_MAX_TERMINALS")
+            raise TerminalLimitError("node is at MUSELOOP_MAX_TERMINALS")
 
         with patch(_RUN_STEP, new=AsyncMock(side_effect=_run)):
             resp = client.post(TERMINALS_RUN_STEP_ROUTE, json=body)
@@ -1753,7 +1753,7 @@ class TestEachRequestSettlesItsOwnTerminal:
             settle = script_runner.record_step_completion(env)
             assert settle is not None
             settle("terminal-a", None, "the answer", None, None)
-            raise TerminalLimitError("node is at CAO_MAX_TERMINALS")
+            raise TerminalLimitError("node is at MUSELOOP_MAX_TERMINALS")
 
         with patch(_RUN_STEP, new=AsyncMock(side_effect=_run)):
             assert client.post(TERMINALS_RUN_STEP_ROUTE, json=body).status_code == 429

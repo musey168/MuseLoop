@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.backends import herdr_web_view as view
+from museloop.backends import herdr_web_view as view
 
 ESC = "\x1b"
 
@@ -39,8 +39,8 @@ class TestResolvePane:
     SNAPSHOT = {
         "snapshot": {
             "workspaces": [
-                {"workspace_id": "w1", "label": "cao-a", "focused": False},
-                {"workspace_id": "w2", "label": "cao-b", "focused": True},
+                {"workspace_id": "w1", "label": "museloop-a", "focused": False},
+                {"workspace_id": "w2", "label": "museloop-b", "focused": True},
             ],
             "tabs": [
                 {"tab_id": "w1:t1", "workspace_id": "w1", "label": "dev-1", "focused": True},
@@ -62,20 +62,20 @@ class TestResolvePane:
 
     def test_matches_workspace_and_tab_labels(self):
         with patch.object(view, "herdr_call", return_value=self.SNAPSHOT):
-            pane = view.resolve_pane("/sock", "cao-b", "dev-1")
+            pane = view.resolve_pane("/sock", "museloop-b", "dev-1")
         assert pane.pane_id == "w2:p1" and pane.tab_id == "w2:t1"
         assert (pane.area_rows, pane.area_cols) == (20, 70)
 
     def test_focused_needs_both_the_tab_and_its_workspace(self):
         with patch.object(view, "herdr_call", return_value=self.SNAPSHOT):
-            assert view.resolve_pane("/sock", "cao-b", "dev-1").focused is True
-            assert view.resolve_pane("/sock", "cao-b", "dev-2").focused is False
+            assert view.resolve_pane("/sock", "museloop-b", "dev-1").focused is True
+            assert view.resolve_pane("/sock", "museloop-b", "dev-2").focused is False
             # Focused within its workspace, but the workspace is not.
-            assert view.resolve_pane("/sock", "cao-a", "dev-1").focused is False
+            assert view.resolve_pane("/sock", "museloop-a", "dev-1").focused is False
 
     def test_none_when_the_tab_is_gone(self):
         with patch.object(view, "herdr_call", return_value=self.SNAPSHOT):
-            assert view.resolve_pane("/sock", "cao-a", "dev-9") is None
+            assert view.resolve_pane("/sock", "museloop-a", "dev-9") is None
 
 
 def test_focus_tab_asks_herdr_to_focus_it():
@@ -319,23 +319,23 @@ class TestReadScreen:
 class TestSessionStateDir:
     def test_creates_a_private_directory(self, tmp_path):
         with patch.object(view.tempfile, "gettempdir", return_value=str(tmp_path)):
-            path = view.session_state_dir("cao")
+            path = view.session_state_dir("museloop")
         assert path is not None
         assert oct(os.stat(path).st_mode & 0o777) == oct(0o700)
 
     def test_refuses_a_directory_others_can_write(self, tmp_path):
-        root = tmp_path / f"cao-herdr-web-view-{os.getuid()}"
+        root = tmp_path / f"museloop-herdr-web-view-{os.getuid()}"
         root.mkdir()
         root.chmod(0o777)
         with patch.object(view.tempfile, "gettempdir", return_value=str(tmp_path)):
-            assert view.session_state_dir("cao") is None
+            assert view.session_state_dir("museloop") is None
 
     def test_refuses_a_symlink(self, tmp_path):
         target = tmp_path / "elsewhere"
         target.mkdir(mode=0o700)
-        (tmp_path / f"cao-herdr-web-view-{os.getuid()}").symlink_to(target)
+        (tmp_path / f"museloop-herdr-web-view-{os.getuid()}").symlink_to(target)
         with patch.object(view.tempfile, "gettempdir", return_value=str(tmp_path)):
-            assert view.session_state_dir("cao") is None
+            assert view.session_state_dir("museloop") is None
 
 
 def test_herdr_call_raises_on_an_error_answer(tmp_path):
@@ -386,7 +386,7 @@ class _FakeHerdr:
             panes = [{"pane_id": "w1:p1", "tab_id": "w1:t1"}]
         return {
             "snapshot": {
-                "workspaces": [{"workspace_id": "w1", "label": "cao-a", "focused": True}],
+                "workspaces": [{"workspace_id": "w1", "label": "museloop-a", "focused": True}],
                 "tabs": tabs,
                 "panes": panes,
                 "layouts": [{"tab_id": "w1:t1", "area": {"width": self.cols, "height": self.rows}}],
@@ -491,7 +491,7 @@ class TestRun:
 
             closer = threading.Thread(target=_close_tab_once_sized, daemon=True)
             closer.start()
-            result["code"] = view.run("cao", herdr.path, "cao-a", "dev-1")
+            result["code"] = view.run("museloop", herdr.path, "museloop-a", "dev-1")
             closer.join(timeout=5)
 
         assert result["code"] == 0
@@ -500,7 +500,7 @@ class TestRun:
         assert ("tab.focus", {"tab_id": "w1:t1"}) in herdr.methods
         assert view.FOCUS_REPORT in env.client_input.read_bytes()
         # The resize finished and let the focus lock go.
-        lock = view.focus_lock_path("cao")
+        lock = view.focus_lock_path("museloop")
         fd = view.try_lock(lock)
         assert fd is not None
         view.unlock(fd)
@@ -524,7 +524,7 @@ class TestRun:
 
             typist = threading.Thread(target=_type_then_close, daemon=True)
             typist.start()
-            assert view.run("cao", herdr.path, "cao-a", "dev-1") == 0
+            assert view.run("museloop", herdr.path, "museloop-a", "dev-1") == 0
             typist.join(timeout=5)
 
         assert b"typed\r" in env.client_input.read_bytes()
@@ -532,9 +532,9 @@ class TestRun:
     def test_with_no_usable_state_directory_it_paints_but_leaves_the_focus(self, env, monkeypatch):
         self._on_the_pty(env, monkeypatch)
         # Another user's directory, say: not 0700, so the view has no lock.
-        (env.tmp_path / f"cao-herdr-web-view-{os.getuid()}").mkdir(mode=0o755)
-        os.chmod(env.tmp_path / f"cao-herdr-web-view-{os.getuid()}", 0o755)
-        assert view.focus_lock_path("cao") is None
+        (env.tmp_path / f"museloop-herdr-web-view-{os.getuid()}").mkdir(mode=0o755)
+        os.chmod(env.tmp_path / f"museloop-herdr-web-view-{os.getuid()}", 0o755)
+        assert view.focus_lock_path("museloop") is None
         with _FakeHerdr(str(env.tmp_path / "h.sock"), self.ROWS, self.COLS) as herdr:
 
             def _close_once_painted():
@@ -544,7 +544,7 @@ class TestRun:
 
             closer = threading.Thread(target=_close_once_painted, daemon=True)
             closer.start()
-            assert view.run("cao", herdr.path, "cao-a", "dev-1") == 0
+            assert view.run("museloop", herdr.path, "museloop-a", "dev-1") == 0
             closer.join(timeout=5)
 
         assert b"hello from the agent" in env.out
@@ -555,6 +555,6 @@ class TestRun:
 
     def test_an_unreachable_socket_is_one_line_not_a_traceback(self, env, monkeypatch):
         self._on_the_pty(env, monkeypatch)
-        assert view.run("cao", str(env.tmp_path / "missing.sock"), "cao-a", "dev-1") == 1
-        assert self._until(lambda: b"Cannot reach herdr session 'cao'" in env.out)
+        assert view.run("museloop", str(env.tmp_path / "missing.sock"), "museloop-a", "dev-1") == 1
+        assert self._until(lambda: b"Cannot reach herdr session 'museloop'" in env.out)
         assert b"Traceback" not in env.out

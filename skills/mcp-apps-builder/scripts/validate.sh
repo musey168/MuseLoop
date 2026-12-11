@@ -35,16 +35,16 @@ else
     echo "  Install with: npm install @modelcontextprotocol/ext-apps"
 fi
 
-# Check CAO-specific build system (if in CAO repo)
-if [ -d "cao_mcp_apps" ]; then
-    echo "INFO: CAO MCP Apps build system detected"
-    if [ -f "cao_mcp_apps/package.json" ]; then
-        echo "PASS: cao_mcp_apps/package.json exists"
+# Check MUSELOOP-specific build system (if in MUSELOOP repo)
+if [ -d "museloop_mcp_apps" ]; then
+    echo "INFO: MUSELOOP MCP Apps build system detected"
+    if [ -f "museloop_mcp_apps/package.json" ]; then
+        echo "PASS: museloop_mcp_apps/package.json exists"
     fi
-    if [ -d "cao_mcp_apps/node_modules" ]; then
+    if [ -d "museloop_mcp_apps/node_modules" ]; then
         echo "PASS: dependencies installed"
     else
-        echo "WARN: run 'cd cao_mcp_apps && npm ci' to install dependencies"
+        echo "WARN: run 'cd museloop_mcp_apps && npm ci' to install dependencies"
     fi
 fi
 

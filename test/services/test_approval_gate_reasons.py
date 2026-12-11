@@ -2,8 +2,8 @@
 
 import pytest
 
-from cli_agent_orchestrator.services import approval_gate, manifest_freeze
-from cli_agent_orchestrator.utils import git_baseline
+from museloop.services import approval_gate, manifest_freeze
+from museloop.utils import git_baseline
 
 REASONS = (
     "untracked_too_large",
@@ -21,7 +21,7 @@ RETRY = {"git_timeout", "changed_during_snapshot", "internal"}
 
 @pytest.mark.parametrize("reason", REASONS)
 def test_identity_reason_selects_fixed_three_key_message(monkeypatch, tmp_path, reason):
-    from cli_agent_orchestrator.api.main import _approval_refusal_detail
+    from museloop.api.main import _approval_refusal_detail
 
     monkeypatch.setattr(approval_gate, "is_workflow_approval_required", lambda: True)
     with pytest.raises(approval_gate.PlanIdentityUnavailableError) as refused:
@@ -37,7 +37,7 @@ def test_identity_reason_selects_fixed_three_key_message(monkeypatch, tmp_path, 
     assert ("Retry" in detail["message"]) == (reason in RETRY)
     assert str(tmp_path) not in detail["message"]
     assert "require_approval" not in detail["message"]
-    assert "CAO_WORKFLOW" not in detail["message"]
+    assert "MUSELOOP_WORKFLOW" not in detail["message"]
     if reason == "untracked_too_large":
         assert "64 MiB" in detail["message"] and "gitignore" in detail["message"].lower()
     if reason == "no_recorded_identity":
@@ -72,7 +72,7 @@ def test_unknown_reason_is_not_echoed(monkeypatch, tmp_path):
 
 
 def test_profile_capture_reason_keeps_path_free_message(monkeypatch, tmp_path):
-    from cli_agent_orchestrator.services import launch_guard
+    from museloop.services import launch_guard
 
     monkeypatch.setattr(
         launch_guard.settings_service, "is_workflow_approval_required", lambda: True

@@ -1,1 +1,1 @@
-"""Tests for the CAO operations MCP server package."""
+"""Tests for the MUSELOOP operations MCP server package."""

@@ -4,13 +4,13 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import (
+from museloop.models.agent_profile import (
     AgentProfile,
     ContainerConfig,
     ContainerPathMap,
 )
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.base import BaseProvider
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.base import BaseProvider
 
 
 class ConcreteProvider(BaseProvider):
@@ -176,7 +176,7 @@ class TestResolveNativeStatus:
             "nonempty_buffer",
         ],
     )
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_none_always_falls_through(self, mock_backend, buffer, dispatched):
         """native=None -> always None, regardless of buffer content or dispatch state.
 
@@ -188,7 +188,7 @@ class TestResolveNativeStatus:
         provider._task_dispatched = dispatched
         assert provider._resolve_native_status(buffer) is None
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_none_default_buffer_arg_falls_through(self, mock_backend):
         """buffer defaults to None when omitted -- still falls through, not a guess."""
         mock_backend.get_native_status.return_value = None
@@ -210,14 +210,14 @@ class TestResolveBuffer:
     def _provider(self):
         return ConcreteProvider("term-123", "session-1", "window-0")
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_nonempty_buffer_passthrough(self, mock_backend):
         """A non-empty buffer is returned unchanged -- no backend read at all."""
         provider = self._provider()
         assert provider._resolve_buffer("some content") == "some content"
         mock_backend.get_history.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_empty_buffer_tmux_passthrough(self, mock_backend):
         """tmux (supports_event_inbox=False): empty buffer stays empty, no live read."""
         mock_backend.supports_event_inbox.return_value = False
@@ -225,14 +225,14 @@ class TestResolveBuffer:
         assert provider._resolve_buffer("") == ""
         mock_backend.get_history.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_none_buffer_tmux_returns_empty_string(self, mock_backend):
         """tmux: a None buffer resolves to "" (never leaks None to callers)."""
         mock_backend.supports_event_inbox.return_value = False
         provider = self._provider()
         assert provider._resolve_buffer(None) == ""
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_empty_buffer_herdr_reads_live_history(self, mock_backend):
         """herdr (supports_event_inbox=True): empty pushed buffer -> live get_history() read."""
         mock_backend.supports_event_inbox.return_value = True
@@ -241,7 +241,7 @@ class TestResolveBuffer:
         assert provider._resolve_buffer("") == "live pane content"
         mock_backend.get_history.assert_called_once_with("session-1", "window-0")
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_none_buffer_herdr_reads_live_history(self, mock_backend):
         """herdr: a None pushed buffer also triggers the live read."""
         mock_backend.supports_event_inbox.return_value = True
@@ -249,7 +249,7 @@ class TestResolveBuffer:
         provider = self._provider()
         assert provider._resolve_buffer(None) == "live pane content"
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_herdr_live_read_failure_falls_back_to_empty(self, mock_backend):
         """A live read failure (backend hiccup) falls back to the pushed buffer, not a raise."""
         mock_backend.supports_event_inbox.return_value = True
@@ -259,7 +259,7 @@ class TestResolveBuffer:
 
 
 # Where get_init_timeout reads the server default from.
-_SETTINGS_FN = "cli_agent_orchestrator.services.settings_service.get_server_settings"
+_SETTINGS_FN = "museloop.services.settings_service.get_server_settings"
 
 
 class TestGetInitTimeout:

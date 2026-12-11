@@ -1,6 +1,6 @@
 """FR-9's Pass criterion, as one scenario (issue #583 Bolt 2, unit ``frozen-context-proof``).
 
-FR-9 says: *altering CAO memory after a failure does not change what a resumed run sees; the resolved
+FR-9 says: *altering MUSELOOP memory after a failure does not change what a resumed run sees; the resolved
 memory content, source and hash used by the run are recorded.* That is a claim about a SEQUENCE — a run
 resolves memory, fails, the memory is edited, the run resumes — and every other test in this Bolt
 verifies one link of it. Each of them can pass while the sequence is broken: a resume that reads the
@@ -35,7 +35,7 @@ import json
 
 import pytest
 
-from cli_agent_orchestrator.services import (
+from museloop.services import (
     approval_gate,
     approval_store,
     execution_manifest,
@@ -48,14 +48,14 @@ from cli_agent_orchestrator.services import (
 RUN_ID = "run-frozen-proof"
 
 #: The block the ORIGINAL run resolves and the manifest records.
-BLOCK_ORIGINAL = "<cao-memory>ORIGINAL-BLOCK-FROZEN-AT-FIRST-TERMINAL</cao-memory>"
+BLOCK_ORIGINAL = "<museloop-memory>ORIGINAL-BLOCK-FROZEN-AT-FIRST-TERMINAL</museloop-memory>"
 
 #: What resolution would return AFTER the edit. The resumed run must NEVER see this.
 #: Deliberately unmistakable in a failure message: the whole diagnosis of this test is "which block
 #: arrived?", so the two must not look alike.
-BLOCK_AFTER_EDIT = "<cao-memory>EDITED-AFTER-THE-FAILURE-MUST-NOT-APPEAR</cao-memory>"
+BLOCK_AFTER_EDIT = "<museloop-memory>EDITED-AFTER-THE-FAILURE-MUST-NOT-APPEAR</museloop-memory>"
 
-#: The CANONICAL published AWS example key, not an invented secret-shaped string. An invented one
+#: The CANONICAL published museloop example key, not an invented secret-shaped string. An invented one
 #: matches none of ``secret_gate._SECRET_PATTERNS``, so a redaction assertion built on it passes while
 #: demonstrating nothing — a mistake made earlier in this same Bolt and caught only because a different
 #: assertion in the same test disagreed.
@@ -72,10 +72,10 @@ def isolated_state(tmp_path, monkeypatch):
     mid-process. The suite also runs with random ordering, so nothing here may depend on another test
     having left a clean process behind.
     """
-    from cli_agent_orchestrator import constants
-    from cli_agent_orchestrator.clients import database as database_client
+    from museloop import constants
+    from museloop.clients import database as database_client
 
-    path = tmp_path / "cao.db"
+    path = tmp_path / "museloop.db"
     monkeypatch.setattr(constants, "DATABASE_FILE", path)
     monkeypatch.setattr(database_client, "DATABASE_FILE", path, raising=False)
     monkeypatch.setattr(workflow_journal, "DATABASE_FILE", path, raising=False)
@@ -159,7 +159,7 @@ def test_editing_memory_after_a_failure_does_not_change_what_the_resumed_run_see
     # Nothing to do, and that is the point of persist-before-use: the record was durable BEFORE the
     # block was ever handed over, so a failure at any moment after phase 1 leaves the record intact.
 
-    # ---- PHASE 3: CAO memory is edited ---------------------------------------------------------
+    # ---- PHASE 3: MUSELOOP memory is edited ---------------------------------------------------------
     def _resolve_after_edit(terminal_id, task_description):
         resolutions.append(terminal_id)
         return BLOCK_AFTER_EDIT
@@ -218,7 +218,7 @@ def test_the_agent_sees_the_redacted_copy_not_the_raw_resolution(monkeypatch):
     notice that word changing.
     """
     _freeze_a_run()
-    block_with_secret = f"<cao-memory>token={EXAMPLE_SECRET}</cao-memory>"
+    block_with_secret = f"<museloop-memory>token={EXAMPLE_SECRET}</museloop-memory>"
     monkeypatch.setattr(frozen_run_memory, "_resolve_live", lambda tid, task: block_with_secret)
 
     frozen = frozen_run_memory.frozen_memory_for(RUN_ID, "term-1", "task")
@@ -228,7 +228,7 @@ def test_the_agent_sees_the_redacted_copy_not_the_raw_resolution(monkeypatch):
         "the agent must receive the REDACTED stored copy. Seeing the raw key here means the raw "
         "resolution was injected instead of what the manifest recorded"
     )
-    assert "<cao-memory>" in injected, "the block itself must still arrive"
+    assert "<museloop-memory>" in injected, "the block itself must still arrive"
 
     recorded = execution_manifest.parse(workflow_journal.get_run(RUN_ID).manifest_json)
     assert recorded is not None and EXAMPLE_SECRET not in recorded.memory.content
@@ -240,10 +240,10 @@ def test_the_agent_sees_the_redacted_copy_not_the_raw_resolution(monkeypatch):
 
 def test_an_oversized_block_is_injected_truncated_and_says_so(monkeypatch):
     """The other half of "what was stored": when the bound bites, the agent sees less."""
-    from cli_agent_orchestrator.constants import WORKFLOW_MANIFEST_MAX_BYTES
+    from museloop.constants import WORKFLOW_MANIFEST_MAX_BYTES
 
     _freeze_a_run()
-    huge = "<cao-memory>" + ("m" * WORKFLOW_MANIFEST_MAX_BYTES) + "</cao-memory>"
+    huge = "<museloop-memory>" + ("m" * WORKFLOW_MANIFEST_MAX_BYTES) + "</museloop-memory>"
     monkeypatch.setattr(frozen_run_memory, "_resolve_live", lambda tid, task: huge)
 
     frozen = frozen_run_memory.frozen_memory_for(RUN_ID, "term-1", "task")
@@ -277,7 +277,7 @@ def test_the_gate_dependency_is_real_when_enforcement_is_on(tmp_path, monkeypatc
     settings_file = tmp_path / "settings.json"
     settings_file.write_text(json.dumps({"workflow": {"require_approval": True}}))
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", settings_file)
-    monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
 
     with pytest.raises(approval_gate.PlanApprovalRequiredError) as excinfo:
         approval_gate.ensure_plan_approved(tier="script", manifest_json=manifest_json)
@@ -300,7 +300,7 @@ def test_enforcement_is_the_default_so_the_scenario_above_now_does_need_an_appro
     reader of ``test_the_gate_dependency_is_real_when_enforcement_is_on`` above why that test writes a
     settings file, and now the answer is "for explicitness, not necessity".
     """
-    monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", tmp_path / "absent.json")
     _freeze_a_run()
     manifest_json = workflow_journal.get_run(RUN_ID).manifest_json

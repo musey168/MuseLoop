@@ -6,8 +6,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.api import main
-from cli_agent_orchestrator.services import keep_service
+from museloop.api import main
+from museloop.services import keep_service
 
 
 @pytest.mark.asyncio

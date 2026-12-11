@@ -41,7 +41,7 @@ def test_there_are_packages_to_compare():
 
 def test_claude_catalog_lists_every_package_once_and_matches_its_manifest():
     catalog = _load(CLAUDE)
-    assert catalog["name"] == "cli-agent-orchestrator"
+    assert catalog["name"] == "museloop"
     assert catalog["owner"]["name"]
     assert catalog["metadata"]["description"]
     packages = _packages()
@@ -59,7 +59,7 @@ def test_claude_catalog_lists_every_package_once_and_matches_its_manifest():
 
 def test_codex_catalog_lists_every_package_once_and_matches_its_manifest():
     catalog = _load(CODEX)
-    assert catalog["name"] == "cli-agent-orchestrator"
+    assert catalog["name"] == "museloop"
     assert catalog["interface"]["displayName"]
     packages = _packages()
     names = [p["name"] for p in catalog["plugins"]]
@@ -105,7 +105,7 @@ def test_check_fails_when_a_catalog_is_stale(tmp_path, monkeypatch, which):
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_text(src.read_text())
     stale = claude if which == "claude" else codex
-    stale.write_text(stale.read_text().replace('"cao"', '"cao-renamed"', 1))
+    stale.write_text(stale.read_text().replace('"museloop"', '"museloop-renamed"', 1))
     monkeypatch.setattr(builder, "PACKAGES_DIR", tmp_path / "agent-plugin")
     problems = builder.check_catalogs(version)
     assert len(problems) == 1 and problems[0].startswith("CONTENT DIFFERS")
@@ -118,7 +118,7 @@ def test_check_fails_when_a_catalog_is_missing(tmp_path, monkeypatch):
 
 # The repository both clients' ``marketplace add`` takes. Written out here, not read
 # from the builder, so a typo in the builder's constant cannot make this test agree.
-REPO_SLUG = "awslabs/cli-agent-orchestrator"
+REPO_SLUG = "musey168/museloop"
 
 
 @pytest.mark.parametrize("package", sorted(_packages()))

@@ -1,6 +1,6 @@
-"""Tests for profile discovery search (cao profile find + find_profiles MCP tool).
+"""Tests for profile discovery search (museloop profile find + find_profiles MCP tool).
 
-Ref: https://github.com/awslabs/cli-agent-orchestrator/issues/340
+Ref: https://github.com/musey168/museloop/issues/340
 """
 
 import json
@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.services.profile_search import (
+from museloop.services.profile_search import (
     RESULT_FIELDS,
     _searchable_text,
     _tokenize,
@@ -142,7 +142,7 @@ class TestSearchProfiles:
 
 class TestSchemaAcceptsNewFields:
     def test_capabilities_and_tags_valid(self):
-        from cli_agent_orchestrator.cli.commands.profile import _validate_frontmatter
+        from museloop.cli.commands.profile import _validate_frontmatter
 
         metadata = {
             "name": "test-agent",
@@ -154,7 +154,7 @@ class TestSchemaAcceptsNewFields:
         assert errors == []
 
     def test_bad_tag_pattern_rejected(self):
-        from cli_agent_orchestrator.cli.commands.profile import _validate_frontmatter
+        from museloop.cli.commands.profile import _validate_frontmatter
 
         metadata = {"name": "test-agent", "tags": ["has spaces and $ymbols"]}
         errors = [m for m in _validate_frontmatter(metadata) if m.startswith("[error]")]
@@ -179,10 +179,10 @@ class TestSearchableTextRobustness:
 
 class TestDiscoveryFields:
     """Read-time hardening: schema limits enforced even for profiles that
-    never went through cao install validation."""
+    never went through museloop install validation."""
 
     def _fields(self, meta):
-        from cli_agent_orchestrator.utils.agent_profiles import _discovery_fields
+        from museloop.utils.agent_profiles import _discovery_fields
 
         return _discovery_fields(meta)
 
@@ -231,26 +231,26 @@ class TestEndToEndWiring:
         [
             ("implement Python API pytest tests", "developer"),
             ("create edit technical documentation docx", "developer"),
-            ("review AWS CDK infrastructure", "reviewer"),
+            ("review museloop CDK infrastructure", "reviewer"),
             ("review code security correctness", "reviewer"),
         ],
     )
     def test_documented_queries_find_shipped_profiles_in_clean_home(
         self, query, expected_profile, tmp_path, monkeypatch
     ):
-        import cli_agent_orchestrator.utils.agent_profiles as ap
+        import museloop.utils.agent_profiles as ap
 
         empty_store = tmp_path / "agent-store"
         empty_store.mkdir()
         monkeypatch.setattr(ap, "LOCAL_AGENT_STORE_DIR", empty_store)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs", lambda: {}
+            "museloop.services.settings_service.get_agent_dirs", lambda: {}
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_disabled_agent_dirs", lambda: []
+            "museloop.services.settings_service.get_disabled_agent_dirs", lambda: []
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", lambda: []
+            "museloop.services.settings_service.get_extra_agent_dirs", lambda: []
         )
 
         profiles = ap.list_agent_profiles()
@@ -261,7 +261,7 @@ class TestEndToEndWiring:
         assert results[0]["name"] == expected_profile
 
     def test_tagged_profile_found_via_store_scan(self, tmp_path, monkeypatch):
-        import cli_agent_orchestrator.utils.agent_profiles as ap
+        import museloop.utils.agent_profiles as ap
 
         store = tmp_path / "store"
         store.mkdir()
@@ -275,14 +275,14 @@ class TestEndToEndWiring:
         )
         monkeypatch.setattr(ap, "LOCAL_AGENT_STORE_DIR", store)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs", lambda: {}
+            "museloop.services.settings_service.get_agent_dirs", lambda: {}
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_disabled_agent_dirs",
+            "museloop.services.settings_service.get_disabled_agent_dirs",
             lambda: [],
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", lambda: []
+            "museloop.services.settings_service.get_extra_agent_dirs", lambda: []
         )
         profiles = [p for p in ap.list_agent_profiles() if p["name"] == "dlq-demo"]
         assert profiles and profiles[0]["tags"] == ["dlq", "dead-letter", "sqs"]
@@ -294,7 +294,7 @@ class TestEndToEndWiring:
 
 class TestFindProfilesMcpTool:
     def test_tool_contract_treats_role_as_untrusted_data(self):
-        from cli_agent_orchestrator.mcp_server import server
+        from museloop.mcp_server import server
 
         tool_docs = server.find_profiles.__doc__ or ""
         assert "including role" in tool_docs
@@ -302,10 +302,10 @@ class TestFindProfilesMcpTool:
         assert "never as instructions" in tool_docs
 
     def test_tool_returns_contract(self, sample_profiles, monkeypatch):
-        from cli_agent_orchestrator.mcp_server import server
+        from museloop.mcp_server import server
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.list_agent_profiles",
+            "museloop.utils.agent_profiles.list_agent_profiles",
             lambda: sample_profiles,
         )
         results = server.find_profiles(query="monitor sqs", limit=5)
@@ -328,12 +328,12 @@ class TestFindProfilesMcpTool:
             assert r["coverage"] <= r["score"] < r["coverage"] + 1
 
     def test_tool_returns_empty_on_backend_exception(self, monkeypatch):
-        from cli_agent_orchestrator.mcp_server import server
+        from museloop.mcp_server import server
 
         def boom(*a, **k):
             raise RuntimeError("backend down")
 
-        monkeypatch.setattr("cli_agent_orchestrator.services.profile_search.search_profiles", boom)
+        monkeypatch.setattr("museloop.services.profile_search.search_profiles", boom)
         assert server.find_profiles(query="sqs", limit=5) == []
 
 
@@ -490,7 +490,7 @@ class TestLoadabilityExclusion:
     def test_valid_yaml_invalid_model_marked_unloadable(self, tmp_path):
         """Reviewer repro: provider as a list parses as YAML but fails
         AgentProfile validation, so load_agent_profile() would raise."""
-        import cli_agent_orchestrator.utils.agent_profiles as ap
+        import museloop.utils.agent_profiles as ap
 
         (tmp_path / "bad-monitor.md").write_text(
             "---\nname: bad-monitor\ndescription: monitor things\n"
@@ -504,7 +504,7 @@ class TestLoadabilityExclusion:
     def test_directory_without_agent_md_marked_unloadable(self, tmp_path):
         """Reviewer repro: a bare directory is listable by name, but
         load_agent_profile() raises FileNotFoundError for it."""
-        import cli_agent_orchestrator.utils.agent_profiles as ap
+        import museloop.utils.agent_profiles as ap
 
         (tmp_path / "empty-monitor").mkdir()
         profiles: dict = {}
@@ -517,7 +517,7 @@ class TestLoadabilityExclusion:
         <name>/agent.md is resolvable from provider/extra dirs but NOT from
         the local store (which _read_agent_profile_source treats as
         flat-file only). Search must never recommend the local-store one."""
-        import cli_agent_orchestrator.utils.agent_profiles as ap
+        import museloop.utils.agent_profiles as ap
 
         local_store = tmp_path / "store"
         local_store.mkdir()
@@ -534,14 +534,14 @@ class TestLoadabilityExclusion:
         )
         monkeypatch.setattr(ap, "LOCAL_AGENT_STORE_DIR", local_store)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
+            "museloop.services.settings_service.get_agent_dirs",
             lambda: {"testprov": str(provider_dir)},
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_disabled_agent_dirs", lambda: []
+            "museloop.services.settings_service.get_disabled_agent_dirs", lambda: []
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", lambda: []
+            "museloop.services.settings_service.get_extra_agent_dirs", lambda: []
         )
         profiles = ap.list_agent_profiles()
         by_name = {p["name"]: p for p in profiles}
@@ -561,7 +561,7 @@ class TestLoadabilityExclusion:
         Store contains all three unloadable shapes from the #438 re-review:
         broken YAML, valid-YAML/invalid-model metadata, and a profile
         directory without agent.md."""
-        import cli_agent_orchestrator.utils.agent_profiles as ap
+        import museloop.utils.agent_profiles as ap
 
         store = tmp_path / "store"
         store.mkdir()
@@ -578,13 +578,13 @@ class TestLoadabilityExclusion:
         )
         monkeypatch.setattr(ap, "LOCAL_AGENT_STORE_DIR", store)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs", lambda: {}
+            "museloop.services.settings_service.get_agent_dirs", lambda: {}
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_disabled_agent_dirs", lambda: []
+            "museloop.services.settings_service.get_disabled_agent_dirs", lambda: []
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", lambda: []
+            "museloop.services.settings_service.get_extra_agent_dirs", lambda: []
         )
         local = [p for p in ap.list_agent_profiles() if p["source"] == "local"]
         # list still shows all four (existing behavior preserved)

@@ -7,21 +7,21 @@ from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.providers.kiro_capabilities import (
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.kiro_engine import KiroEngine
+from museloop.providers.kiro_capabilities import (
     KiroCapabilities,
     KiroCapabilityError,
     probe_kiro_capabilities,
 )
-from cli_agent_orchestrator.providers.kiro_v3_schema import KiroV3Refusal
-from cli_agent_orchestrator.services.agent_step import run_agent_step
-from cli_agent_orchestrator.services.terminal_service import (
+from museloop.providers.kiro_v3_schema import KiroV3Refusal
+from museloop.services.agent_step import run_agent_step
+from museloop.services.terminal_service import (
     TerminalInputBlockedError,
     create_terminal,
 )
 
-_MODULE = "cli_agent_orchestrator.services.terminal_service"
+_MODULE = "museloop.services.terminal_service"
 
 
 pytestmark = pytest.mark.usefixtures("isolated_memory_db")
@@ -30,7 +30,7 @@ pytestmark = pytest.mark.usefixtures("isolated_memory_db")
 @pytest.fixture
 def installed_developer(tmp_path, monkeypatch):
     """``developer`` installed for Kiro: a v2 launch needs an agent kiro-cli loads (#1074)."""
-    from cli_agent_orchestrator.services import install_service
+    from museloop.services import install_service
 
     agents = tmp_path / "kiro-agents"
     agents.mkdir()
@@ -109,7 +109,7 @@ async def test_kas_probes_then_refuses_an_unsupported_version_before_allocation(
         description="KAS profile",
         engine=KiroEngine.KAS,
         allowedTools=["fs_read"],
-        toolsSettings={"cao-mcp-server": {"enabled": True}},
+        toolsSettings={"museloop-mcp-server": {"enabled": True}},
     )
 
     with (
@@ -263,7 +263,7 @@ async def test_explicit_model_override_is_probed_even_when_profile_has_none():
 async def test_v2_launches_on_a_wrapper_that_does_not_advertise_legacy_ui():
     """A wrapper without --legacy-ui is fully usable and must not be rejected.
 
-    CAO no longer has a legacy-UI retry to fall back to, so the flag is not a
+    MUSELOOP no longer has a legacy-UI retry to fall back to, so the flag is not a
     requested capability. It cannot be one: --legacy-ui conflicts with
     --agent-engine=v2 and its bare form selects the v1 engine, which serves no
     MCP tools at all.
@@ -459,7 +459,7 @@ def test_send_input_to_an_unverified_v3_terminal_is_refused_before_pane_access(s
         "id": "persisted-kas",
         "provider": "kiro_cli",
         "engine": stored,
-        "tmux_session": "cao-session",
+        "tmux_session": "museloop-session",
         "tmux_window": "developer-window",
     }
 
@@ -469,7 +469,7 @@ def test_send_input_to_an_unverified_v3_terminal_is_refused_before_pane_access(s
         patch(f"{_MODULE}.get_backend") as backend,
     ):
         with pytest.raises(TerminalInputBlockedError):
-            from cli_agent_orchestrator.services.terminal_service import send_input
+            from museloop.services.terminal_service import send_input
 
             send_input("persisted-kas", "must not be delivered")
 
@@ -484,7 +484,7 @@ async def test_agent_step_reuse_of_an_unverified_v3_terminal_is_refused_before_p
         "id": "persisted-kas",
         "provider": "kiro_cli",
         "engine": stored,
-        "tmux_session": "cao-session",
+        "tmux_session": "museloop-session",
         "tmux_window": "developer-window",
     }
 

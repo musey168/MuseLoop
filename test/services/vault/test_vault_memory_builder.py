@@ -13,26 +13,26 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     Base,
     MemoryMetadataModel,
     VaultNoteModel,
     VaultRecallCounterModel,
 )
-from cli_agent_orchestrator.services.vault.binding import VaultBinding
-from cli_agent_orchestrator.services.vault.config import FolderMapping
-from cli_agent_orchestrator.services.vault.reader import (
+from museloop.services.vault.binding import VaultBinding
+from museloop.services.vault.config import FolderMapping
+from museloop.services.vault.reader import (
     increment_counter,
     load_candidate,
     resolve_candidates,
 )
-from cli_agent_orchestrator.services.vault.reconcile import reconcile
+from museloop.services.vault.reconcile import reconcile
 
 
 @pytest.fixture(autouse=True)
 def _legacy_reader_calls_are_ordinary_requesters(monkeypatch):
     """Keep U6 boundary tests focused on their declared containment contract."""
-    from cli_agent_orchestrator.services.vault import reader
+    from museloop.services.vault import reader
 
     monkeypatch.setattr(
         reader,
@@ -45,8 +45,8 @@ def _legacy_reader_calls_are_ordinary_requesters(monkeypatch):
 
 def test_ordinary_vault_note_builds_memory_without_native_timestamp_heading(tmp_path, monkeypatch):
     """An Obsidian body has no native ``## <ISO8601Z>`` section requirement."""
-    from cli_agent_orchestrator.services.vault import reader
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
+    from museloop.services.vault import reader
+    from museloop.services.vault import reconcile as reconcile_module
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)
@@ -97,8 +97,8 @@ def test_ordinary_vault_note_builds_memory_without_native_timestamp_heading(tmp_
 
 def test_reader_rejects_non_injectable_mapping_when_required(tmp_path, monkeypatch):
     """The explicit injection policy is enforced again at the byte boundary."""
-    from cli_agent_orchestrator.services.vault import reader
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
+    from museloop.services.vault import reader
+    from museloop.services.vault import reconcile as reconcile_module
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)
@@ -132,8 +132,8 @@ def test_reader_rejects_non_injectable_mapping_when_required(tmp_path, monkeypat
 
 def test_reader_refuses_stale_projection_when_mapping_index_is_disabled(tmp_path, monkeypatch):
     """A configured disabled mapping remains authoritative but supplies no candidates."""
-    from cli_agent_orchestrator.services.vault import reader
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
+    from museloop.services.vault import reader
+    from museloop.services.vault import reconcile as reconcile_module
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)
@@ -169,8 +169,8 @@ def test_reader_refuses_stale_projection_when_mapping_index_is_disabled(tmp_path
 
 def test_production_binding_carries_managed_folder_and_exclude(tmp_path):
     """A resolved binding snapshots every live vault boundary needed by readers."""
-    from cli_agent_orchestrator.services.vault.binding import resolve
-    from cli_agent_orchestrator.services.vault.config import VaultConfig
+    from museloop.services.vault.binding import resolve
+    from museloop.services.vault.config import VaultConfig
 
     fixture = build_vault_fixture(tmp_path)
     config = VaultConfig(enabled=True, vaults=[fixture.vault])
@@ -178,7 +178,7 @@ def test_production_binding_carries_managed_folder_and_exclude(tmp_path):
     binding = resolve("project", "fixture-project", vault_config=config)
 
     assert isinstance(binding, VaultBinding)
-    assert binding.managed_folder == "CAO"
+    assert binding.managed_folder == "MUSELOOP"
     assert binding.exclude == ("Private/**",)
 
 
@@ -187,7 +187,7 @@ def test_production_binding_carries_managed_folder_and_exclude(tmp_path):
     [
         ("Projects/CAO Design/Notes", ()),
         ("Projects/CAO Design", ("Projects/CAO Design/Design.md",)),
-        ("Projects/CAO", ()),
+        ("Projects/MUSELOOP", ()),
     ],
     ids=["narrowed-folder", "new-exclude", "component-prefix"],
 )
@@ -227,10 +227,10 @@ def test_resolve_candidates_treats_percent_and_underscore_as_literal_folder_text
     tmp_path, monkeypatch
 ):
     """SQL wildcard characters cannot broaden current mapping authority."""
-    from cli_agent_orchestrator.services.vault import reader
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
-    from cli_agent_orchestrator.services.vault.binding import resolve
-    from cli_agent_orchestrator.services.vault.config import VaultConfig
+    from museloop.services.vault import reader
+    from museloop.services.vault import reconcile as reconcile_module
+    from museloop.services.vault.binding import resolve
+    from museloop.services.vault.config import VaultConfig
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)
@@ -287,11 +287,11 @@ def test_resolve_candidates_treats_percent_and_underscore_as_literal_folder_text
 
 def test_public_recall_applies_live_exclude_without_reconcile(tmp_path, monkeypatch):
     """Explicit recall reloads config and withholds a newly excluded stale row."""
-    from cli_agent_orchestrator.services import memory_service, settings_service
-    from cli_agent_orchestrator.services.memory_service import MemoryService
-    from cli_agent_orchestrator.services.vault import reader
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
-    from cli_agent_orchestrator.services.vault.config import VaultConfig
+    from museloop.services import memory_service, settings_service
+    from museloop.services.memory_service import MemoryService
+    from museloop.services.vault import reader
+    from museloop.services.vault import reconcile as reconcile_module
+    from museloop.services.vault.config import VaultConfig
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)
@@ -347,7 +347,7 @@ def test_public_recall_applies_live_exclude_without_reconcile(tmp_path, monkeypa
 def test_not_indexable_gate_precedes_every_database_read(
     tmp_path, monkeypatch, consumer, require_injectable, keys
 ):
-    from cli_agent_orchestrator.services.vault import reader
+    from museloop.services.vault import reader
 
     mapping = FolderMapping(
         folder="Mapped",
@@ -384,11 +384,11 @@ def test_not_indexable_gate_precedes_every_database_read(
 
 def test_metadata_recall_uses_vault_builder_not_native_wiki_parser(tmp_path, monkeypatch):
     """Vault recall returns ordinary Markdown that native parsing would drop."""
-    from cli_agent_orchestrator.services import memory_service, settings_service
-    from cli_agent_orchestrator.services.memory_service import MemoryService
-    from cli_agent_orchestrator.services.vault import reader
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
-    from cli_agent_orchestrator.services.vault.config import VaultConfig
+    from museloop.services import memory_service, settings_service
+    from museloop.services.memory_service import MemoryService
+    from museloop.services.vault import reader
+    from museloop.services.vault import reconcile as reconcile_module
+    from museloop.services.vault.config import VaultConfig
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)
@@ -400,8 +400,8 @@ def test_metadata_recall_uses_vault_builder_not_native_wiki_parser(tmp_path, mon
     monkeypatch.setattr(memory_service, "_is_memory_enabled", lambda: True)
 
     fixture = build_vault_fixture(tmp_path)
-    (fixture.root / "CAO" / "Guide.md").write_text(
-        "---\ncao:\n  key: guide\n---\n# Guide\n\nordinary vault prose",
+    (fixture.root / "MUSELOOP" / "Guide.md").write_text(
+        "---\nmuseloop:\n  key: guide\n---\n# Guide\n\nordinary vault prose",
         encoding="utf-8",
     )
     config = VaultConfig(enabled=True, vaults=[fixture.vault])
@@ -428,7 +428,7 @@ def test_metadata_recall_uses_vault_builder_not_native_wiki_parser(tmp_path, mon
 
 def test_recall_counter_uses_durable_vault_counter_table(tmp_path, monkeypatch):
     """Recall outcomes are process-independent counters, never module globals."""
-    from cli_agent_orchestrator.services.vault import reader
+    from museloop.services.vault import reader
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)
@@ -453,8 +453,8 @@ def test_recall_counter_uses_durable_vault_counter_table(tmp_path, monkeypatch):
 
 def test_vault_memory_body_budget_marks_content_stale_and_truncated(tmp_path, monkeypatch):
     """A post-index edit is bounded and freshness-stamped without reconciliation."""
-    from cli_agent_orchestrator.services.vault import reader
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
+    from museloop.services.vault import reader
+    from museloop.services.vault import reconcile as reconcile_module
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)
@@ -498,7 +498,7 @@ def test_vault_memory_body_budget_marks_content_stale_and_truncated(tmp_path, mo
 
 
 def test_recall_body_read_is_bounded_and_records_truncation(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reader
+    from museloop.services.vault import reader
 
     _reader, _Session, fixture, candidate = _indexed_reader_candidate(
         tmp_path, monkeypatch, run_id="bounded-read"
@@ -522,7 +522,7 @@ def test_recall_body_read_is_bounded_and_records_truncation(tmp_path, monkeypatc
 
 
 def test_recall_budget_includes_bom_crlf_fences_and_multibyte_body_headroom(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reader
+    from museloop.services.vault import reader
 
     _reader, _Session, fixture, candidate = _indexed_reader_candidate(
         tmp_path, monkeypatch, run_id="bounded-frontmatter-framing"
@@ -539,7 +539,7 @@ def test_recall_budget_includes_bom_crlf_fences_and_multibyte_body_headroom(tmp_
 
 
 def test_reader_nonblocking_open_refuses_fifo_swapped_after_final_stat(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reader
+    from museloop.services.vault import reader
 
     _reader, _Session, fixture, candidate = _indexed_reader_candidate(
         tmp_path, monkeypatch, run_id="reader-fifo-swap"
@@ -565,8 +565,8 @@ def test_reader_nonblocking_open_refuses_fifo_swapped_after_final_stat(tmp_path,
 
 def _indexed_reader_candidate(tmp_path, monkeypatch, *, run_id: str):
     """Build one real indexed row so read-boundary tests exercise recall."""
-    from cli_agent_orchestrator.services.vault import reader
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
+    from museloop.services.vault import reader
+    from museloop.services.vault import reconcile as reconcile_module
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)
@@ -744,7 +744,7 @@ def test_reader_refuses_and_counts_out_of_vault_symlink_at_indexed_path(
 
 def test_reader_counts_an_intermediate_symlink_swap_during_lexical_walk(tmp_path, monkeypatch):
     """A platform-specific intermediate-link failure is reported as an escape."""
-    from cli_agent_orchestrator.services.vault import reader
+    from museloop.services.vault import reader
 
     _reader, Session, fixture, candidate = _indexed_reader_candidate(
         tmp_path, monkeypatch, run_id="reader-symlink-race"
@@ -785,7 +785,7 @@ def test_reader_counts_an_intermediate_symlink_swap_during_lexical_walk(tmp_path
 
 def test_reader_counts_a_final_symlink_swap_during_lexical_walk(tmp_path, monkeypatch, caplog):
     """The final-file ELOOP conversion makes this race visible to status."""
-    from cli_agent_orchestrator.services.vault import reader
+    from museloop.services.vault import reader
 
     _reader, Session, fixture, candidate = _indexed_reader_candidate(
         tmp_path, monkeypatch, run_id="reader-final-symlink-race"
@@ -826,7 +826,7 @@ def test_reader_counts_a_final_symlink_swap_during_lexical_walk(tmp_path, monkey
 
 def test_reader_counts_a_root_symlink_swap_before_held_open(tmp_path, monkeypatch, caplog):
     """A root swap is counted when macOS reports it as ENOTDIR."""
-    from cli_agent_orchestrator.services.vault import reader
+    from museloop.services.vault import reader
 
     _reader, Session, fixture, candidate = _indexed_reader_candidate(
         tmp_path, monkeypatch, run_id="reader-root-symlink-race"
@@ -863,7 +863,7 @@ def test_reader_counts_a_root_symlink_swap_before_held_open(tmp_path, monkeypatc
 
 def test_reader_counts_a_root_eloop_from_the_initial_open(tmp_path, monkeypatch, caplog):
     """The root-open ELOOP handler is independently exercised."""
-    from cli_agent_orchestrator.services.vault import reader
+    from museloop.services.vault import reader
 
     _reader, Session, fixture, candidate = _indexed_reader_candidate(
         tmp_path, monkeypatch, run_id="reader-root-eloop"
@@ -897,7 +897,7 @@ def test_reader_counts_a_root_eloop_from_the_initial_open(tmp_path, monkeypatch,
 
 def test_reader_refuses_a_post_resolution_intermediate_symlink(tmp_path):
     """The held-fd walk rejects an intermediate component swapped to a symlink."""
-    from cli_agent_orchestrator.services.vault.reader import _open_confined_fd
+    from museloop.services.vault.reader import _open_confined_fd
 
     root = tmp_path / "vault"
     target = root / "Notes" / "nested" / "N.md"
@@ -916,7 +916,7 @@ def test_reader_refuses_a_post_resolution_intermediate_symlink(tmp_path):
 
 def test_reader_refuses_a_post_resolution_final_symlink(tmp_path):
     """The held-fd walk rejects a final file swap; successful reads cover its integration."""
-    from cli_agent_orchestrator.services.vault.reader import _open_confined_fd
+    from museloop.services.vault.reader import _open_confined_fd
 
     root = tmp_path / "vault"
     target = root / "Notes" / "N.md"
@@ -934,7 +934,7 @@ def test_reader_refuses_a_post_resolution_final_symlink(tmp_path):
 
 def test_reader_refuses_a_discovery_inode_mismatch(tmp_path, monkeypatch):
     """The candidate read must remain tied to the inode checked before open."""
-    from cli_agent_orchestrator.services.vault import reader
+    from museloop.services.vault import reader
 
     _reader, _Session, _fixture, candidate = _indexed_reader_candidate(
         tmp_path, monkeypatch, run_id="reader-inode-mismatch"
@@ -954,7 +954,7 @@ def test_reader_refuses_a_discovery_inode_mismatch(tmp_path, monkeypatch):
 
 def test_reader_refuses_a_changed_read_window(tmp_path, monkeypatch):
     """Bytes are not served when the opened file changes during the read."""
-    from cli_agent_orchestrator.services.vault import reader
+    from museloop.services.vault import reader
 
     _reader, _Session, fixture, candidate = _indexed_reader_candidate(
         tmp_path, monkeypatch, run_id="reader-window-change"
@@ -977,8 +977,8 @@ def test_reader_refuses_a_changed_read_window(tmp_path, monkeypatch):
 
 def test_quarantined_note_is_not_a_recall_candidate_even_with_live_metadata(tmp_path, monkeypatch):
     """Recall joins vault_note status rather than trusting metadata alone."""
-    from cli_agent_orchestrator.services.vault import reader
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
+    from museloop.services.vault import reader
+    from museloop.services.vault import reconcile as reconcile_module
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)
@@ -990,7 +990,7 @@ def test_quarantined_note_is_not_a_recall_candidate_even_with_live_metadata(tmp_
     fixture = build_vault_fixture(tmp_path)
     reconcile(fixture.vault, apply=True, run_id="quarantined-join")
     with Session() as db:
-        db.query(VaultNoteModel).filter(VaultNoteModel.cao_key == "design").update(
+        db.query(VaultNoteModel).filter(VaultNoteModel.museloop_key == "design").update(
             {"status": "quarantined"}
         )
         db.commit()
@@ -1019,7 +1019,7 @@ def test_quarantined_note_is_not_a_recall_candidate_even_with_live_metadata(tmp_
 
 def test_recall_truncation_does_not_introduce_a_third_content_digest() -> None:
     """Recall has no served-body digest; scanner and writer retain one identity."""
-    from cli_agent_orchestrator.services.vault import scan, writer
+    from museloop.services.vault import scan, writer
 
     raw = "\ufeffline one\r\nline two\r\n"
     assert scan._sha256(scan._normalize_line_endings(raw)) == writer._sha256(raw)
@@ -1027,7 +1027,7 @@ def test_recall_truncation_does_not_introduce_a_third_content_digest() -> None:
 
 def test_resolve_candidates_never_joins_a_native_metadata_row(tmp_path, monkeypatch, caplog):
     """The vault source discriminator prevents same-key native disclosure."""
-    from cli_agent_orchestrator.services.vault import reader
+    from museloop.services.vault import reader
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)
@@ -1062,7 +1062,7 @@ def test_resolve_candidates_never_joins_a_native_metadata_row(tmp_path, monkeypa
                 vault_id="fixture",
                 scope="global",
                 scope_id="",
-                cao_key="shared",
+                museloop_key="shared",
                 vault_relpath="Mapped/Shared.md",
                 managed=False,
                 status="indexed",
@@ -1099,9 +1099,9 @@ def test_resolve_candidates_never_joins_a_native_metadata_row(tmp_path, monkeypa
 
 def test_bm25_reads_a_vault_only_scope_without_native_candidates(tmp_path, monkeypatch):
     """The vault corpus is a real corpus, not gated by native discovery."""
-    from cli_agent_orchestrator.services.memory_service import MemoryService
-    from cli_agent_orchestrator.services.vault import reader
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
+    from museloop.services.memory_service import MemoryService
+    from museloop.services.vault import reader
+    from museloop.services.vault import reconcile as reconcile_module
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)
@@ -1146,10 +1146,10 @@ def test_bm25_reads_a_vault_only_scope_without_native_candidates(tmp_path, monke
 
 def test_bm25_vault_corpus_uses_all_indexed_candidates_with_one_read_each(tmp_path, monkeypatch):
     """Eligibility filters cannot shrink the vault BM25 document population."""
-    from cli_agent_orchestrator.services import memory_service
-    from cli_agent_orchestrator.services.memory_service import MemoryService
-    from cli_agent_orchestrator.services.vault import reader
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
+    from museloop.services import memory_service
+    from museloop.services.memory_service import MemoryService
+    from museloop.services.vault import reader
+    from museloop.services.vault import reconcile as reconcile_module
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)

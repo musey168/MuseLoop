@@ -20,18 +20,18 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.provider import ProviderType
-from cli_agent_orchestrator.models.terminal import (
+from museloop.models.provider import ProviderType
+from museloop.models.terminal import (
     ProviderExitedInputBlockedError,
     TerminalInputBlockedError,
     TerminalStatus,
 )
-from cli_agent_orchestrator.providers.manager import ProviderManager
-from cli_agent_orchestrator.services import terminal_service
-from cli_agent_orchestrator.services.terminal_service import dispatch_input, send_input
+from museloop.providers.manager import ProviderManager
+from museloop.services import terminal_service
+from museloop.services.terminal_service import dispatch_input, send_input
 
 METADATA = {
-    "tmux_session": "cao-session",
+    "tmux_session": "museloop-session",
     "tmux_window": "developer-abcd",
     "provider": "codex",
 }
@@ -43,12 +43,12 @@ TASK = (
 )
 
 PATCHES = (
-    patch("cli_agent_orchestrator.services.terminal_service.MemoryService"),
-    patch("cli_agent_orchestrator.services.terminal_service.status_monitor"),
-    patch("cli_agent_orchestrator.services.terminal_service.update_last_active"),
-    patch("cli_agent_orchestrator.services.terminal_service.provider_manager"),
-    patch("cli_agent_orchestrator.backends.registry._backend"),
-    patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata"),
+    patch("museloop.services.terminal_service.MemoryService"),
+    patch("museloop.services.terminal_service.status_monitor"),
+    patch("museloop.services.terminal_service.update_last_active"),
+    patch("museloop.services.terminal_service.provider_manager"),
+    patch("museloop.backends.registry._backend"),
+    patch("museloop.services.terminal_service.get_terminal_metadata"),
 )
 
 
@@ -134,7 +134,7 @@ class TestDispatchRefusesBareShell:
         harness.backend.send_keys.assert_not_called()
 
     def test_uses_persisted_shell_command_when_provider_lost_its_baseline(self, harness):
-        """After a cao-server restart the baseline lives in the terminal's metadata."""
+        """After a museloop-server restart the baseline lives in the terminal's metadata."""
         harness.provider.shell_baseline = None
         harness.metadata.return_value = dict(METADATA, shell_command="zsh")
         harness.backend.get_pane_current_command.return_value = "zsh"
@@ -186,9 +186,9 @@ def _every_provider_class():
 def _construct(provider_cls):
     """Build a real provider instance with the minimum each constructor accepts."""
     try:
-        return provider_cls("1e293d67", "cao-session", "developer-abcd")
+        return provider_cls("1e293d67", "museloop-session", "developer-abcd")
     except TypeError:
-        return provider_cls("1e293d67", "cao-session", "developer-abcd", "developer")
+        return provider_cls("1e293d67", "museloop-session", "developer-abcd", "developer")
 
 
 class TestEveryProviderIsRefusedIntoABareShell:
@@ -267,7 +267,7 @@ class TestDeferredInitTearsDownAnExitedProvider:
             patch.object(terminal_service, "MemoryService") as memory_service,
             patch.object(terminal_service, "status_monitor") as status_monitor,
             patch.object(terminal_service, "provider_manager") as provider_manager,
-            patch("cli_agent_orchestrator.backends.registry._backend") as backend,
+            patch("museloop.backends.registry._backend") as backend,
             patch.object(
                 terminal_service, "get_terminal_metadata", return_value=dict(self.METADATA)
             ),
@@ -379,7 +379,7 @@ class TestDeferredInitRefusedResubmitAfterATaskWasTyped:
             patch.object(terminal_service, "MemoryService") as memory_service,
             patch.object(terminal_service, "status_monitor") as status_monitor,
             patch.object(terminal_service, "provider_manager") as provider_manager,
-            patch("cli_agent_orchestrator.backends.registry._backend") as backend,
+            patch("museloop.backends.registry._backend") as backend,
             patch.object(
                 terminal_service, "get_terminal_metadata", return_value=dict(self.METADATA)
             ),

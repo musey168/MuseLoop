@@ -1,9 +1,9 @@
-"""Tests for CAO plugin event dataclasses."""
+"""Tests for MUSELOOP plugin event dataclasses."""
 
 from datetime import timedelta
 
-from cli_agent_orchestrator.plugins.events import (
-    CaoEvent,
+from museloop.plugins.events import (
+    MuseloopEvent,
     PostCreateSessionEvent,
     PostCreateTerminalEvent,
     PostKillSessionEvent,
@@ -22,7 +22,7 @@ class TestEventDefaults:
 
         assert event.event_type == "post_send_message"
         assert event.session_id is None
-        assert isinstance(event, CaoEvent)
+        assert isinstance(event, MuseloopEvent)
 
     def test_post_create_session_event_defaults(self) -> None:
         """PostCreateSessionEvent defaults to the post_create_session type."""
@@ -57,9 +57,9 @@ class TestEventDefaults:
         assert event.session_id is None
 
     def test_base_event_has_utc_timestamp(self) -> None:
-        """CaoEvent auto-populates a timezone-aware UTC timestamp."""
+        """MuseloopEvent auto-populates a timezone-aware UTC timestamp."""
 
-        event = CaoEvent()
+        event = MuseloopEvent()
 
         assert event.timestamp.tzinfo is not None
         assert event.timestamp.utcoffset() == timedelta(0)

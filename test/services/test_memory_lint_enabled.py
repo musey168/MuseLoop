@@ -7,18 +7,18 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.services import config_service as cs
-from cli_agent_orchestrator.services.config_service import ConfigService
+from museloop.services import config_service as cs
+from museloop.services.config_service import ConfigService
 
 
 @pytest.fixture(autouse=True)
 def _isolated_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     settings_file = tmp_path / "settings.json"
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.SETTINGS_FILE",
+        "museloop.services.settings_service.SETTINGS_FILE",
         settings_file,
     )
-    monkeypatch.setattr("cli_agent_orchestrator.services.settings_service.CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr("museloop.services.settings_service.MUSELOOP_HOME_DIR", tmp_path)
     monkeypatch.setattr(cs, "LEGACY_CONFIG_FILE", tmp_path / "config.json")
     for env_name in cs.ENV_REGISTRY:
         monkeypatch.delenv(env_name, raising=False)
@@ -26,7 +26,7 @@ def _isolated_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def test_lint_enabled_defaults_true(_isolated_settings: Path) -> None:
-    from cli_agent_orchestrator.services.settings_service import is_memory_lint_enabled
+    from museloop.services.settings_service import is_memory_lint_enabled
 
     assert is_memory_lint_enabled() is True
     assert ConfigService.get("memory.lint_enabled") is True
@@ -35,10 +35,10 @@ def test_lint_enabled_defaults_true(_isolated_settings: Path) -> None:
 def test_env_false_disables_even_when_persisted_true(
     _isolated_settings: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from cli_agent_orchestrator.services.settings_service import is_memory_lint_enabled
+    from museloop.services.settings_service import is_memory_lint_enabled
 
     _isolated_settings.write_text(json.dumps({"memory": {"lint_enabled": True}}))
-    monkeypatch.setenv("CAO_MEMORY_LINT_ENABLED", "false")
+    monkeypatch.setenv("MUSELOOP_MEMORY_LINT_ENABLED", "false")
 
     assert is_memory_lint_enabled() is False
     assert ConfigService.get("memory.lint_enabled") is False
@@ -47,10 +47,10 @@ def test_env_false_disables_even_when_persisted_true(
 def test_persisted_false_disables_even_when_env_true(
     _isolated_settings: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from cli_agent_orchestrator.services.settings_service import is_memory_lint_enabled
+    from museloop.services.settings_service import is_memory_lint_enabled
 
     _isolated_settings.write_text(json.dumps({"memory": {"lint_enabled": False}}))
-    monkeypatch.setenv("CAO_MEMORY_LINT_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_MEMORY_LINT_ENABLED", "true")
 
     assert is_memory_lint_enabled() is False
     assert ConfigService.get("memory.lint_enabled") is False
@@ -59,9 +59,9 @@ def test_persisted_false_disables_even_when_env_true(
 def test_invalid_env_value_falls_back_to_file_default(
     _isolated_settings: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from cli_agent_orchestrator.services.settings_service import is_memory_lint_enabled
+    from museloop.services.settings_service import is_memory_lint_enabled
 
-    monkeypatch.setenv("CAO_MEMORY_LINT_ENABLED", "definitely")
+    monkeypatch.setenv("MUSELOOP_MEMORY_LINT_ENABLED", "definitely")
 
     assert is_memory_lint_enabled() is True
 

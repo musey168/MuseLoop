@@ -305,7 +305,7 @@ class TestTheGatesAreUnchanged:
 
 
 # --------------------------------------------------------------------------------------
-# The CAO Dojo trace gate (#1116): only the release chain runs it, and release.yml runs
+# The MUSELOOP Dojo trace gate (#1116): only the release chain runs it, and release.yml runs
 # the same command before it tags, so a stale trace never becomes a tag and a Release
 # --------------------------------------------------------------------------------------
 
@@ -367,7 +367,7 @@ DISPATCH_PATTERNS = (
 
 def release_context(event: str, should_release: str = "true") -> Dict[str, Optional[str]]:
     return {
-        "github.repository": "awslabs/cli-agent-orchestrator",
+        "github.repository": "musey168/museloop",
         "github.event_name": event,
         "needs.preflight.outputs.should_release": should_release,
     }

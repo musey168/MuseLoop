@@ -14,12 +14,12 @@ import pytest
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.services.agui.base import (
+from museloop.services.agui.base import (
     AguiConstruct,
     RecordingUiEmitter,
     apply_json_patch_strict,
 )
-from cli_agent_orchestrator.services.agui_stream import (
+from museloop.services.agui_stream import (
     _MAX_GENERATIVE_PROPS_BYTES,
     GENERATIVE_UI_COMPONENTS,
 )

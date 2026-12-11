@@ -36,8 +36,8 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider
-from cli_agent_orchestrator.services import wiki_compiler as wc
+from museloop.providers.kimi_cli import KimiCliProvider
+from museloop.services import wiki_compiler as wc
 
 # ---------------------------------------------------------------------------
 # Helpers / fixtures
@@ -84,7 +84,7 @@ def _new_provider(*, terminal_id: str = "t1") -> KimiCliProvider:
 
 
 class TestU74PlanCases:
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_kimi_extract_returns_dict(self, mock_tmux):
         """U7.4.a — populated tmux fixture → dict with ``last_task`` set."""
         mock_tmux.return_value.get_history.return_value = KIMI_FIXTURE
@@ -94,13 +94,13 @@ class TestU74PlanCases:
         assert result["last_task"]  # non-empty
         assert result["provider"] == "kimi_cli"
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_kimi_extract_missing_tmux_returns_literal_empty_dict(self, mock_tmux):
         """U7.4.b — translated: tmux returns ``""`` → literal ``{}``."""
         mock_tmux.return_value.get_history.return_value = ""
         assert _run(_new_provider().extract_session_context()) == {}
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_kimi_extract_none_tmux_returns_literal_empty_dict(self, mock_tmux):
         mock_tmux.return_value.get_history.return_value = None
         assert _run(_new_provider().extract_session_context()) == {}
@@ -112,7 +112,7 @@ class TestU74PlanCases:
 
 
 class TestT1NoFilesystem:
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_extract_does_not_touch_filesystem(self, mock_tmux, monkeypatch):
         """Instrument ``os.open`` + ``builtins.open`` + ``Path.open`` —
         the call count from inside ``extract_session_context`` must be 0.
@@ -159,7 +159,7 @@ class TestT1NoFilesystem:
         src = (
             Path(__file__).parents[2]
             / "src"
-            / "cli_agent_orchestrator"
+            / "museloop"
             / "providers"
             / "kimi_cli.py"
         ).read_text(encoding="utf-8")
@@ -196,7 +196,7 @@ class TestT3BoundedRegex:
         bad = forbidden.findall(pat)
         assert bad == [], f"unbounded quantifier in pattern: {pat!r} → {bad}"
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_extract_completes_under_one_second_for_realistic_stress(self, mock_tmux):
         """T3.e — realistic tmux-bounded stress: 1000 lines × ~200 cols.
 
@@ -227,7 +227,7 @@ class TestT3BoundedRegex:
         if result:
             assert REQUIRED_KEYS.issubset(result.keys())
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_kimi_prompt_re_does_not_backtrack_pathologically(self, mock_tmux):
         """Bounded quantifiers (`{1,32}`, `{1,64}`) prevent catastrophic
         backtracking on the prompt regex itself — the unit-level guarantee.
@@ -264,7 +264,7 @@ class TestT4LoneSurrogates:
         out = wc._sanitize_for_log("a�b")
         assert "�" in out
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_kimi_extract_handles_surrogates_in_pane(self, mock_tmux):
         """End-to-end: pane with lone surrogate → emitted dict has none."""
         mock_tmux.return_value.get_history.return_value = (
@@ -281,7 +281,7 @@ class TestT4LoneSurrogates:
     def test_cross_cutting_compiler_caller_safe(self, caplog):
         """U1 compiler call sites use _sanitize_for_log — no surrogate leak."""
         with caplog.at_level(
-            logging.WARNING, logger="cli_agent_orchestrator.services.wiki_compiler"
+            logging.WARNING, logger="museloop.services.wiki_compiler"
         ):
             wc.logger.warning("compiler: %s", wc._sanitize_for_log("x\ud800y"))
         for rec in caplog.records:
@@ -291,7 +291,7 @@ class TestT4LoneSurrogates:
         """U5 audit ``_sanitize_summary`` (built on ``_sanitize_for_log``)
         also strips lone surrogates.
         """
-        from cli_agent_orchestrator.services.audit_log import _sanitize_summary
+        from museloop.services.audit_log import _sanitize_summary
 
         out = _sanitize_summary("a\ud800b\udfffc")
         assert "\ud800" not in out
@@ -304,7 +304,7 @@ class TestT4LoneSurrogates:
 
 
 class TestT5ProducerLayerSanitisation:
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_extract_calls_sanitize_for_log(self, mock_tmux, monkeypatch):
         """At least one ``_sanitize_for_log`` call MUST happen during extract
         per emitted field.
@@ -322,7 +322,7 @@ class TestT5ProducerLayerSanitisation:
         # At least one call: last_task always sanitised even if empty.
         assert len(calls) >= 1
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_no_unsanitised_string_reaches_dict(self, mock_tmux):
         """Sanitiser is a fixed point: ``_sanitize_for_log(v) == v`` for
         every string in the returned dict (including list elements).
@@ -341,7 +341,7 @@ class TestT5ProducerLayerSanitisation:
                     if isinstance(item, str):
                         _check(item)
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_pane_newline_smuggle_escaped_in_last_task(self, mock_tmux):
         """A planted line break inside the user's prompt body must emerge
         as a literal ``\\n`` in ``last_task``, not a real newline.
@@ -361,7 +361,7 @@ class TestT5ProducerLayerSanitisation:
 
 
 class TestT7HardCodedIdentity:
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_provider_field_is_kimi_cli_unconditionally(self, mock_tmux):
         """Even when pane content tries to inject a different provider name,
         the returned dict's ``provider`` field is ``"kimi_cli"``.
@@ -372,7 +372,7 @@ class TestT7HardCodedIdentity:
         result = _run(_new_provider(terminal_id="legit").extract_session_context())
         assert result.get("provider") == "kimi_cli"
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_terminal_id_from_self_not_pane(self, mock_tmux):
         """The returned ``terminal_id`` is ``self.terminal_id``, not parsed
         from pane bytes.
@@ -396,7 +396,7 @@ class TestT8DictShape:
     will have to match: the exact key set and str / list[str] value types.
     """
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_kimi_emits_contract_dict_shape(self, mock_tmux):
         """Populated history → exactly REQUIRED_KEYS with contract types."""
         mock_tmux.return_value.get_history.return_value = KIMI_FIXTURE
@@ -410,7 +410,7 @@ class TestT8DictShape:
             for item in result[fieldname]:
                 assert isinstance(item, str)
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_kimi_empty_tmux_returns_literal_empty_dict(self, mock_tmux):
         """T8.c — empty tmux history → ``len(result) == 0`` AND
         ``type(result) == dict``. Not a populated dict with empty fields.
@@ -420,13 +420,13 @@ class TestT8DictShape:
         assert type(result) is dict
         assert len(result) == 0
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_kimi_populated_tmux_returns_six_field_dict(self, mock_tmux):
         mock_tmux.return_value.get_history.return_value = KIMI_FIXTURE
         result = _run(_new_provider().extract_session_context())
         assert set(result.keys()) == REQUIRED_KEYS
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_kimi_provider_field_value_is_kimi_cli(self, mock_tmux):
         mock_tmux.return_value.get_history.return_value = KIMI_FIXTURE
         result = _run(_new_provider().extract_session_context())
@@ -439,41 +439,41 @@ class TestT8DictShape:
 
 
 class TestT10ExceptionMatrix:
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_runtime_error_returns_empty_dict(self, mock_tmux, caplog):
         mock_tmux.return_value.get_history.side_effect = RuntimeError("planted runtime")
-        with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.providers.kimi_cli"):
+        with caplog.at_level(logging.WARNING, logger="museloop.providers.kimi_cli"):
             result = _run(_new_provider().extract_session_context())
         assert result == {}
         assert any("kimi_extract_session_context_failed" in r.getMessage() for r in caplog.records)
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_os_error_returns_empty_dict(self, mock_tmux):
         mock_tmux.return_value.get_history.side_effect = OSError("disk gone")
         assert _run(_new_provider().extract_session_context()) == {}
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_value_error_returns_empty_dict(self, mock_tmux):
         mock_tmux.return_value.get_history.side_effect = ValueError("bad value")
         assert _run(_new_provider().extract_session_context()) == {}
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_keyboard_interrupt_propagates(self, mock_tmux):
         """T10.d — control flow MUST propagate, not be swallowed."""
         mock_tmux.return_value.get_history.side_effect = KeyboardInterrupt()
         with pytest.raises(KeyboardInterrupt):
             _run(_new_provider().extract_session_context())
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_system_exit_propagates(self, mock_tmux):
         mock_tmux.return_value.get_history.side_effect = SystemExit(1)
         with pytest.raises(SystemExit):
             _run(_new_provider().extract_session_context())
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_logs_warning_not_error_on_failure(self, mock_tmux, caplog):
         mock_tmux.return_value.get_history.side_effect = RuntimeError("any")
-        with caplog.at_level(logging.DEBUG, logger="cli_agent_orchestrator.providers.kimi_cli"):
+        with caplog.at_level(logging.DEBUG, logger="museloop.providers.kimi_cli"):
             _run(_new_provider().extract_session_context())
         levels = {rec.levelno for rec in caplog.records}
         # WARNING is 30; ERROR is 40; CRITICAL is 50. None of the latter two.
@@ -481,7 +481,7 @@ class TestT10ExceptionMatrix:
         assert logging.CRITICAL not in levels
         assert logging.WARNING in levels
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.get_backend")
     def test_log_message_is_sanitised(self, mock_tmux, caplog):
         """T10.b — exception with newlines/ANSI/U+2028 in its message →
         the resulting log line is a single physical line with escaped
@@ -489,7 +489,7 @@ class TestT10ExceptionMatrix:
         """
         evil = "boom\nERROR: spoof line\x1b[31mred\x1b[0m"
         mock_tmux.return_value.get_history.side_effect = RuntimeError(evil)
-        with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.providers.kimi_cli"):
+        with caplog.at_level(logging.WARNING, logger="museloop.providers.kimi_cli"):
             _run(_new_provider().extract_session_context())
         for rec in caplog.records:
             msg = rec.getMessage()

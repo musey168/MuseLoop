@@ -6,9 +6,9 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel
-from cli_agent_orchestrator.services.memory_service import MemoryService
-from cli_agent_orchestrator.services.wiki_lint import _detect_graph_density
+from museloop.clients.database import Base, MemoryMetadataModel
+from museloop.services.memory_service import MemoryService
+from museloop.services.wiki_lint import _detect_graph_density
 
 
 def _run(coro):
@@ -30,12 +30,12 @@ def _install_service_factory(monkeypatch, service):
             return service
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.memory_service.MemoryService", ServiceFactory
+        "museloop.services.memory_service.MemoryService", ServiceFactory
     )
 
 
 def test_mcp_store_reports_when_requested_key_was_truncated(stack, monkeypatch):
-    from cli_agent_orchestrator.mcp_server import server
+    from museloop.mcp_server import server
 
     service, _ = stack
     requested = "a" * 70
@@ -69,7 +69,7 @@ def test_mcp_store_reports_when_requested_key_was_truncated(stack, monkeypatch):
 
 
 def test_mcp_store_does_not_widen_ordinary_result(stack, monkeypatch):
-    from cli_agent_orchestrator.mcp_server import server
+    from museloop.mcp_server import server
 
     service, _ = stack
     _install_service_factory(monkeypatch, service)

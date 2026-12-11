@@ -25,10 +25,10 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins.installer import install
-from cli_agent_orchestrator.agent_plugins.models import PluginSource
-from cli_agent_orchestrator.models.provider import ProviderType
-from cli_agent_orchestrator.services.terminal_service import RUNTIME_SKILL_PROMPT_PROVIDERS
+from museloop.agent_plugins.installer import install
+from museloop.agent_plugins.models import PluginSource
+from museloop.models.provider import ProviderType
+from museloop.services.terminal_service import RUNTIME_SKILL_PROMPT_PROVIDERS
 
 from .conftest import build_plugin, write_skill
 
@@ -55,7 +55,7 @@ def delivered(store, skills_dir, tmp_path, monkeypatch):
     )
     assert outcome.installed
 
-    monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
     return skills_dir
 
 
@@ -79,20 +79,20 @@ def kiro_install(delivered, tmp_path, monkeypatch):
         directory.mkdir(parents=True, exist_ok=True)
 
     for target, value in (
-        ("cli_agent_orchestrator.services.profile_store.LOCAL_AGENT_STORE_DIR", local_store),
-        ("cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", local_store),
-        ("cli_agent_orchestrator.services.install_service.AGENT_CONTEXT_DIR", context_dir),
-        ("cli_agent_orchestrator.services.install_service.KIRO_AGENTS_DIR", kiro_dir),
+        ("museloop.services.profile_store.LOCAL_AGENT_STORE_DIR", local_store),
+        ("museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", local_store),
+        ("museloop.services.install_service.AGENT_CONTEXT_DIR", context_dir),
+        ("museloop.services.install_service.KIRO_AGENTS_DIR", kiro_dir),
         # The globs are built from `install_service`'s own SKILLS_DIR, so this is
         # the patch that makes the emitted paths point at the projected store.
-        ("cli_agent_orchestrator.services.install_service.SKILLS_DIR", delivered),
+        ("museloop.services.install_service.SKILLS_DIR", delivered),
     ):
         monkeypatch.setattr(target, value)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_agent_dirs", lambda: {}
+        "museloop.services.settings_service.get_agent_dirs", lambda: {}
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", lambda: []
+        "museloop.services.settings_service.get_extra_agent_dirs", lambda: []
     )
 
     (local_store / "delivery-agent.md").write_text(
@@ -100,7 +100,7 @@ def kiro_install(delivered, tmp_path, monkeypatch):
         encoding="utf-8",
     )
 
-    from cli_agent_orchestrator.services.install_service import install_agent
+    from museloop.services.install_service import install_agent
 
     result = install_agent("delivery-agent", ProviderType.KIRO_CLI.value)
     assert result.success, result.message
@@ -124,7 +124,7 @@ class TestRuntimeCatalogProviders:
         ],
     )
     def test_projected_skill_appears_in_the_runtime_catalog(self, delivered, provider):
-        from cli_agent_orchestrator.utils.skills import build_skill_catalog
+        from museloop.utils.skills import build_skill_catalog
 
         assert provider in RUNTIME_SKILL_PROMPT_PROVIDERS
 
@@ -135,14 +135,14 @@ class TestRuntimeCatalogProviders:
 
     def test_a_profile_skill_filter_still_applies_to_projected_skills(self, delivered):
         """Projection adds skills to the catalog; it does not bypass its scoping."""
-        from cli_agent_orchestrator.utils.skills import build_skill_catalog
+        from museloop.utils.skills import build_skill_catalog
 
         assert PROJECTED_SKILL in build_skill_catalog([PROJECTED_SKILL])
         assert PROJECTED_SKILL not in build_skill_catalog(["something-else"])
 
     def test_the_skill_is_loadable_by_name_through_the_normal_resolver(self, delivered):
         """The ``load_skill`` MCP tool's path, unmodified."""
-        from cli_agent_orchestrator.utils.skills import load_skill_content, load_skill_metadata
+        from museloop.utils.skills import load_skill_content, load_skill_metadata
 
         assert load_skill_metadata(PROJECTED_SKILL).description == PROJECTED_DESCRIPTION
         assert load_skill_content(PROJECTED_SKILL)
@@ -152,8 +152,8 @@ class TestCopilotBakedCatalog:
     """Copilot — Requirement 13.2, Task 7.2."""
 
     def test_projected_skill_appears_in_the_baked_agent_prompt(self, delivered):
-        from cli_agent_orchestrator.models.agent_profile import AgentProfile
-        from cli_agent_orchestrator.utils.skill_injection import compose_agent_prompt
+        from museloop.models.agent_profile import AgentProfile
+        from museloop.utils.skill_injection import compose_agent_prompt
 
         profile = AgentProfile(name="worker", description="d", prompt="Base prompt.")
         composed = compose_agent_prompt(profile)
@@ -172,7 +172,7 @@ class TestCopilotBakedCatalog:
         """
         calls = []
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.skill_injection.refresh_all_cao_managed_agents",
+            "museloop.utils.skill_injection.refresh_all_museloop_managed_agents",
             lambda: calls.append(True) or [],
         )
 
@@ -190,7 +190,7 @@ class TestCopilotBakedCatalog:
 class TestKiroFilesystemGlob:
     """Kiro CLI — Requirement 13.2, Task 7.3.
 
-    Kiro is the one provider CAO hands a *pattern* rather than a resolved list, so
+    Kiro is the one provider MUSELOOP hands a *pattern* rather than a resolved list, so
     it is the one provider where delivery depends on someone else's glob
     implementation. That makes ``**`` a liability: its treatment of directory
     symlinks is genuinely implementation-dependent, and projected plugin skills
@@ -201,7 +201,7 @@ class TestKiroFilesystemGlob:
     def test_the_skill_resource_glob_traverses_the_projected_link(self, delivered):
         """The recursive glob reaches the projected skill under stdlib semantics.
 
-        No CAO code walks this glob — Kiro does, natively. So the assertion has
+        No MUSELOOP code walks this glob — Kiro does, natively. So the assertion has
         to be that the glob *as written* expands through the projected symlink.
         """
         pattern = f"{delivered}/**/SKILL.md"
@@ -287,17 +287,17 @@ class TestOpenCodeSymlink:
     ):
         """OpenCode reads ``OPENCODE_CONFIG_DIR/skills`` → ``SKILLS_DIR``.
 
-        Two links in a chain: OpenCode's own into the skill store, then CAO's
+        Two links in a chain: OpenCode's own into the skill store, then MUSELOOP's
         projection into the plugin root. Both must traverse.
         """
         config_dir = tmp_path / "opencode"
         config_dir.mkdir()
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.opencode_config.OPENCODE_CONFIG_DIR", config_dir
+            "museloop.utils.opencode_config.OPENCODE_CONFIG_DIR", config_dir
         )
-        monkeypatch.setattr("cli_agent_orchestrator.utils.opencode_config.SKILLS_DIR", delivered)
+        monkeypatch.setattr("museloop.utils.opencode_config.SKILLS_DIR", delivered)
 
-        from cli_agent_orchestrator.utils.opencode_config import ensure_skills_symlink
+        from museloop.utils.opencode_config import ensure_skills_symlink
 
         ensure_skills_symlink()
 
@@ -312,8 +312,8 @@ class TestNoNewLaunchTimeCost:
     def test_search_dirs_are_unchanged_by_installing_a_plugin(
         self, store, skills_dir, tmp_path, monkeypatch
     ):
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
-        from cli_agent_orchestrator.utils.skills import _skill_search_dirs
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
+        from museloop.utils.skills import _skill_search_dirs
 
         before = list(_skill_search_dirs())
 
@@ -332,9 +332,9 @@ class TestEventPluginSystemUntouched:
     """Decision D7 regression guard — the *other* plugin system stays put."""
 
     def test_event_plugin_registry_still_imports_from_its_own_package(self):
-        from cli_agent_orchestrator.plugins.registry import PluginRegistry
+        from museloop.plugins.registry import PluginRegistry
 
-        assert PluginRegistry.__module__ == "cli_agent_orchestrator.plugins.registry"
+        assert PluginRegistry.__module__ == "museloop.plugins.registry"
 
     def test_entry_point_group_is_unchanged(self):
         """Asserted against the installed metadata, not against pyproject.toml.
@@ -347,13 +347,13 @@ class TestEventPluginSystemUntouched:
         """
         from importlib.metadata import entry_points
 
-        registered = list(entry_points(group="cao.plugins"))
-        assert registered, "the cao.plugins entry-point group resolves to nothing"
+        registered = list(entry_points(group="museloop.plugins"))
+        assert registered, "the museloop.plugins entry-point group resolves to nothing"
 
     def test_no_symbol_in_agent_plugins_shadows_one_in_plugins(self):
         """The two packages are siblings; a shared public name would defeat that."""
-        import cli_agent_orchestrator.agent_plugins as agent_plugins
-        import cli_agent_orchestrator.plugins as event_plugins
+        import museloop.agent_plugins as agent_plugins
+        import museloop.plugins as event_plugins
 
         agent_names = {n for n in dir(agent_plugins) if not n.startswith("_")}
         event_names = {n for n in dir(event_plugins) if not n.startswith("_")}
@@ -361,10 +361,10 @@ class TestEventPluginSystemUntouched:
         assert not (agent_names & event_names)
 
     def test_agent_plugins_is_not_nested_under_plugins(self):
-        import cli_agent_orchestrator.agent_plugins as agent_plugins
+        import museloop.agent_plugins as agent_plugins
 
-        assert agent_plugins.__name__ == "cli_agent_orchestrator.agent_plugins"
-        assert not agent_plugins.__name__.startswith("cli_agent_orchestrator.plugins.")
+        assert agent_plugins.__name__ == "museloop.agent_plugins"
+        assert not agent_plugins.__name__.startswith("museloop.plugins.")
 
     def test_agent_plugins_imports_nothing_from_the_event_plugin_package(self):
         """A stated non-dependency, asserted rather than assumed.
@@ -376,9 +376,9 @@ class TestEventPluginSystemUntouched:
         import ast
 
         package_dir = (
-            Path(__file__).resolve().parents[2] / "src" / "cli_agent_orchestrator" / "agent_plugins"
+            Path(__file__).resolve().parents[2] / "src" / "museloop" / "agent_plugins"
         )
-        event_package = "cli_agent_orchestrator.plugins"
+        event_package = "museloop.plugins"
 
         for module in sorted(package_dir.glob("*.py")):
             tree = ast.parse(module.read_text(encoding="utf-8"), filename=str(module))

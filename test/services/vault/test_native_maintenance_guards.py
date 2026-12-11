@@ -10,16 +10,16 @@ from unittest.mock import MagicMock
 import pytest
 from sqlalchemy import create_engine
 
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel
-from cli_agent_orchestrator.services import (
+from museloop.clients.database import Base, MemoryMetadataModel
+from museloop.services import (
     cleanup_service,
     settings_service,
     wiki_healer,
     wiki_lint,
 )
-from cli_agent_orchestrator.services.vault import binding
-from cli_agent_orchestrator.services.vault.config import FolderMapping, VaultConfig
-from cli_agent_orchestrator.services.wiki_lint import _make_issue
+from museloop.services.vault import binding
+from museloop.services.vault.config import FolderMapping, VaultConfig
+from museloop.services.wiki_lint import _make_issue
 
 
 def _vault_binding(scope: str, scope_id: str | None) -> binding.VaultBinding:

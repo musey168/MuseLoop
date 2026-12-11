@@ -29,14 +29,14 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients import database as db_mod
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients import database as db_mod
+from museloop.clients.database import (
     Base,
     MemoryMetadataModel,
     MemoryRelationshipModel,
 )
-from cli_agent_orchestrator.services import memory_relationship_service as mrs_mod
-from cli_agent_orchestrator.services.memory_relationship_service import (
+from museloop.services import memory_relationship_service as mrs_mod
+from museloop.services.memory_relationship_service import (
     EdgeInput,
     MemoryRelationshipService,
 )
@@ -177,7 +177,7 @@ def test_s2b_unscoped_delete_would_nuke_human_edge(bound, db_engine):
     Session = sessionmaker(bind=db_engine)
     s = Session()
     try:
-        from cli_agent_orchestrator.clients.database import MemoryRelationshipModel
+        from museloop.clients.database import MemoryRelationshipModel
 
         s.query(MemoryRelationshipModel).filter(MemoryRelationshipModel.source_key == "a").delete()
         s.commit()
@@ -476,7 +476,7 @@ def test_s6_loss_free_compatibility_proof(bound, db_engine):
     is reachable as an ACTIVE store row through the service, and a dangling one
     is NOT activated — the proof that GATES related_keys retirement. Drives the
     real U1 backfill via init_db over a memory_metadata row with related_keys."""
-    from cli_agent_orchestrator.clients import database as db_mod
+    from museloop.clients import database as db_mod
 
     # Seed a memory with related_keys "x,y" (x exists, y exists) + a dangling "z".
     for k in ("home", "x", "y"):
@@ -513,8 +513,8 @@ def test_s6_legacy_related_keys_unconverted_still_expands(bound, db_engine, tmp_
     fallback → silent empty expansion). It fails if the union fallback is removed."""
     import asyncio
 
-    from cli_agent_orchestrator.clients import database as db_mod
-    from cli_agent_orchestrator.services import memory_service as ms_mod
+    from museloop.clients import database as db_mod
+    from museloop.services import memory_service as ms_mod
 
     # A real MemoryService bound to the test engine + tmp base dir.
     svc = ms_mod.MemoryService(base_dir=tmp_path, db_engine=db_engine)
@@ -611,7 +611,7 @@ def test_secs12_audit_written_and_content_free(bound, db_engine, tmp_path, monke
     the record is content-free (endpoints/origin/status, no memory body)."""
     import asyncio
 
-    from cli_agent_orchestrator.services import audit_log
+    from museloop.services import audit_log
 
     # Point the audit dir at tmp and capture the awaited write.
     monkeypatch.setattr(audit_log, "MEMORY_BASE_DIR", tmp_path)
@@ -671,7 +671,7 @@ def test_replace_set_does_not_resurrect_a_human_rejected_edge(bound, db_engine):
     ``existing_by_target``. The keep-branch used to force ``status = "active"``
     unconditionally, so the very next compile silently resurrected an edge a human
     had explicitly rejected — no report entry, nothing in the output. That defeats
-    the curation surface (``cao memory relationships reject``) this store ships.
+    the curation surface (``museloop memory relationships reject``) this store ships.
 
     Drives the REAL path: reject via the service, then recompute through
     ``replace_set`` with the target STILL in the producer's set.
@@ -758,7 +758,7 @@ def test_replace_set_emits_audit(bound, db_engine, monkeypatch):
         calls.append((event, fields))
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.audit_log.write_audit_nowait", _fake_nowait
+        "museloop.services.audit_log.write_audit_nowait", _fake_nowait
     )
     for k in ("s", "t"):
         _seed_memory(db_engine, k)
@@ -987,8 +987,8 @@ def test_superseded_keys_does_not_cross_project_scope_ids(bound, db_engine, monk
     """
     from datetime import datetime as _dt
 
-    from cli_agent_orchestrator.models.memory import Memory
-    from cli_agent_orchestrator.services.memory_service import MemoryService
+    from museloop.models.memory import Memory
+    from museloop.services.memory_service import MemoryService
 
     # "guide" exists in BOTH projects; only p1's copy is superseded.
     _seed_memory(db_engine, "guide", scope="project", scope_id="p1")
@@ -1041,9 +1041,9 @@ def test_expand_related_does_not_query_the_store_per_primary(bound, db_engine, m
     """
     from datetime import datetime as _dt
 
-    from cli_agent_orchestrator.models.memory import Memory
-    from cli_agent_orchestrator.services import memory_service as ms_mod
-    from cli_agent_orchestrator.services.memory_service import MemoryService
+    from museloop.models.memory import Memory
+    from museloop.services import memory_service as ms_mod
+    from museloop.services.memory_service import MemoryService
 
     primaries_keys = ["p1", "p2", "p3", "p4", "p5"]
     for k in primaries_keys + ["t1"]:
@@ -1145,8 +1145,8 @@ def test_forget_purges_relationships_and_slug_reuse_inherits_nothing(
     """
     import asyncio
 
-    from cli_agent_orchestrator.clients import database as db_mod
-    from cli_agent_orchestrator.services import memory_service as ms_mod
+    from museloop.clients import database as db_mod
+    from museloop.services import memory_service as ms_mod
 
     svc = ms_mod.MemoryService(base_dir=tmp_path, db_engine=db_engine)
     monkeypatch.setattr(ms_mod, "MEMORY_BASE_DIR", tmp_path)
@@ -1197,8 +1197,8 @@ def test_forget_purges_relationships_when_the_file_already_vanished(
     on which branch happened to run."""
     import asyncio
 
-    from cli_agent_orchestrator.clients import database as db_mod
-    from cli_agent_orchestrator.services import memory_service as ms_mod
+    from museloop.clients import database as db_mod
+    from museloop.services import memory_service as ms_mod
 
     svc = ms_mod.MemoryService(base_dir=tmp_path, db_engine=db_engine)
     monkeypatch.setattr(ms_mod, "MEMORY_BASE_DIR", tmp_path)
@@ -1228,8 +1228,8 @@ def test_forget_spares_vault_edges_and_metadata_while_purging_native_edges(
     """The native forget predicate must not half-delete a vault projection."""
     import asyncio
 
-    from cli_agent_orchestrator.clients import database as db_mod
-    from cli_agent_orchestrator.services import memory_service as ms_mod
+    from museloop.clients import database as db_mod
+    from museloop.services import memory_service as ms_mod
 
     scope = "project"
     scope_id = "vault-bound"

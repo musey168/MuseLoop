@@ -3,7 +3,7 @@
 BackendFactory reads ``terminal.backend`` / ``terminal.herdr_session`` via
 ConfigService rather than a hardcoded config.json path (issue #357). Tests
 patch ``settings_service.SETTINGS_FILE`` (the file ConfigService delegates to)
-and clear the relevant CAO_* env vars so each test is isolated.
+and clear the relevant MUSELOOP_* env vars so each test is isolated.
 """
 
 import json
@@ -12,33 +12,33 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.backends.base import TerminalBackendError
-from cli_agent_orchestrator.backends.factory import BackendFactory, ConfigurationError
-from cli_agent_orchestrator.backends.herdr_app_backend import HerdrAppBackend
-from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
-from cli_agent_orchestrator.backends.tmux_backend import TmuxBackend
+from museloop.backends.base import TerminalBackendError
+from museloop.backends.factory import BackendFactory, ConfigurationError
+from museloop.backends.herdr_app_backend import HerdrAppBackend
+from museloop.backends.herdr_backend import HerdrBackend
+from museloop.backends.tmux_backend import TmuxBackend
 
 
 @pytest.fixture(autouse=True)
 def _isolated_settings(tmp_path, monkeypatch):
-    """Point the unified settings file at a temp path and clear CAO_TERMINAL_BACKEND.
+    """Point the unified settings file at a temp path and clear MUSELOOP_TERMINAL_BACKEND.
 
     Also redirects the legacy config.json path to a nonexistent temp file so a
-    real ``~/.aws/cli-agent-orchestrator/config.json`` on the dev/CI machine
+    real ``~/.museloop/config.json`` on the dev/CI machine
     can't leak into these tests via the legacy-migration path.
     """
     fake_settings = tmp_path / "settings.json"
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.SETTINGS_FILE", fake_settings
+        "museloop.services.settings_service.SETTINGS_FILE", fake_settings
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.config_service.LEGACY_CONFIG_FILE",
+        "museloop.services.config_service.LEGACY_CONFIG_FILE",
         tmp_path / "config.json",
     )
-    monkeypatch.delenv("CAO_TERMINAL_BACKEND", raising=False)
-    monkeypatch.delenv("CAO_HERDR_SESSION", raising=False)
-    monkeypatch.delenv("CAO_HERDR_AUTO_START", raising=False)
-    monkeypatch.delenv("CAO_HERDR_APP_SESSION", raising=False)
+    monkeypatch.delenv("MUSELOOP_TERMINAL_BACKEND", raising=False)
+    monkeypatch.delenv("MUSELOOP_HERDR_SESSION", raising=False)
+    monkeypatch.delenv("MUSELOOP_HERDR_AUTO_START", raising=False)
+    monkeypatch.delenv("MUSELOOP_HERDR_APP_SESSION", raising=False)
     return fake_settings
 
 
@@ -86,7 +86,7 @@ class TestBackendFactoryHerdr:
         from unittest.mock import patch
 
         with patch(
-            "cli_agent_orchestrator.backends.herdr_backend.os.path.exists",
+            "museloop.backends.herdr_backend.os.path.exists",
             return_value=True,
         ):
             backend = BackendFactory.create()
@@ -99,11 +99,11 @@ class TestBackendFactoryHerdr:
         )
         with (
             patch(
-                "cli_agent_orchestrator.backends.herdr_backend.os.path.exists",
+                "museloop.backends.herdr_backend.os.path.exists",
                 return_value=False,
             ),
             patch("subprocess.Popen") as mock_popen,
-            pytest.raises(TerminalBackendError, match="herdr isn't running for session 'cao'"),
+            pytest.raises(TerminalBackendError, match="herdr isn't running for session 'museloop'"),
         ):
             BackendFactory.create()
 
@@ -122,7 +122,7 @@ class TestBackendFactoryHerdr:
 
         with (
             patch(
-                "cli_agent_orchestrator.backends.herdr_backend.os.path.exists",
+                "museloop.backends.herdr_backend.os.path.exists",
                 side_effect=exists,
             ),
             patch("time.sleep"),
@@ -131,11 +131,11 @@ class TestBackendFactoryHerdr:
             BackendFactory.create()
 
         mock_popen.assert_called_once()
-        assert mock_popen.call_args[0][0] == ["herdr", "--session", "cao", "server"]
+        assert mock_popen.call_args[0][0] == ["herdr", "--session", "museloop", "server"]
 
 
 class TestBackendFactoryOverride:
-    """Test the backend_override parameter (e.g. cao-server --terminal)."""
+    """Test the backend_override parameter (e.g. museloop-server --terminal)."""
 
     def test_override_herdr_wins_over_tmux_config(self, _isolated_settings):
         """backend_override='herdr' beats terminal.backend='tmux' in config."""
@@ -143,7 +143,7 @@ class TestBackendFactoryOverride:
 
         _write_terminal_config(_isolated_settings, backend="tmux")
         with patch(
-            "cli_agent_orchestrator.backends.herdr_backend.os.path.exists",
+            "museloop.backends.herdr_backend.os.path.exists",
             return_value=True,
         ):
             backend = BackendFactory.create(backend_override="herdr")
@@ -161,7 +161,7 @@ class TestBackendFactoryOverride:
 
         assert not _isolated_settings.exists()
         with patch(
-            "cli_agent_orchestrator.backends.herdr_backend.os.path.exists",
+            "museloop.backends.herdr_backend.os.path.exists",
             return_value=True,
         ):
             backend = BackendFactory.create(backend_override="herdr")
@@ -173,7 +173,7 @@ class TestBackendFactoryOverride:
 
         _write_terminal_config(_isolated_settings, backend="tmux", herdr_session="my-session")
         with patch(
-            "cli_agent_orchestrator.backends.herdr_backend.os.path.exists",
+            "museloop.backends.herdr_backend.os.path.exists",
             return_value=True,
         ):
             backend = BackendFactory.create(backend_override="herdr")
@@ -214,8 +214,8 @@ class TestSpawnModeWiring:
 
     @pytest.fixture(autouse=True)
     def _clear_spawn_env(self, monkeypatch):
-        monkeypatch.delenv("CAO_TERMINAL_SPAWN_MODE", raising=False)
-        monkeypatch.delenv("CAO_TERMINAL_PANE_WINDOW", raising=False)
+        monkeypatch.delenv("MUSELOOP_TERMINAL_SPAWN_MODE", raising=False)
+        monkeypatch.delenv("MUSELOOP_TERMINAL_PANE_WINDOW", raising=False)
 
     def test_default_is_window_mode(self, _isolated_settings):
         backend = BackendFactory.create()
@@ -237,8 +237,8 @@ class TestSpawnModeWiring:
         assert backend._client.pane_mode is True
 
     def test_env_var_selects_pane_mode(self, _isolated_settings, monkeypatch):
-        monkeypatch.setenv("CAO_TERMINAL_SPAWN_MODE", "pane")
-        monkeypatch.setenv("CAO_TERMINAL_PANE_WINDOW", "fleet")
+        monkeypatch.setenv("MUSELOOP_TERMINAL_SPAWN_MODE", "pane")
+        monkeypatch.setenv("MUSELOOP_TERMINAL_PANE_WINDOW", "fleet")
 
         backend = BackendFactory.create()
 
@@ -266,7 +266,7 @@ class TestSpawnModeWiring:
         assert BackendFactory.create()._pane_layout == "even-vertical"
 
     def test_env_var_selects_a_layout(self, _isolated_settings, monkeypatch):
-        monkeypatch.setenv("CAO_TERMINAL_PANE_LAYOUT", "even-horizontal")
+        monkeypatch.setenv("MUSELOOP_TERMINAL_PANE_LAYOUT", "even-horizontal")
 
         assert BackendFactory.create()._pane_layout == "even-horizontal"
 
@@ -285,26 +285,26 @@ class TestHerdrAppSelection:
     """herdr-app backend selection; _connect is stubbed so no `hc` is needed."""
 
     def test_herdr_app_backend_selected(self, _isolated_settings, monkeypatch):
-        monkeypatch.setenv("CAO_TERMINAL_BACKEND", "herdr-app")
+        monkeypatch.setenv("MUSELOOP_TERMINAL_BACKEND", "herdr-app")
         monkeypatch.setattr(HerdrAppBackend, "_connect", lambda self: None)
         backend = BackendFactory.create()
         assert isinstance(backend, HerdrAppBackend)
-        assert backend.herdr_app_session == "cao"
+        assert backend.herdr_app_session == "museloop"
 
     def test_herdr_app_session_from_env(self, _isolated_settings, monkeypatch):
-        monkeypatch.setenv("CAO_TERMINAL_BACKEND", "herdr-app")
-        monkeypatch.setenv("CAO_HERDR_APP_SESSION", "cao-test")
+        monkeypatch.setenv("MUSELOOP_TERMINAL_BACKEND", "herdr-app")
+        monkeypatch.setenv("MUSELOOP_HERDR_APP_SESSION", "museloop-test")
         monkeypatch.setattr(HerdrAppBackend, "_connect", lambda self: None)
-        assert BackendFactory.create().herdr_app_session == "cao-test"
+        assert BackendFactory.create().herdr_app_session == "museloop-test"
 
     def test_override_argument(self, _isolated_settings, monkeypatch):
         monkeypatch.setattr(HerdrAppBackend, "_connect", lambda self: None)
         assert isinstance(BackendFactory.create("herdr-app"), HerdrAppBackend)
 
     def test_the_users_default_session_is_refused(self, _isolated_settings, monkeypatch):
-        """docs/herdr-app.md promises CAO never uses the app's own `default` session."""
-        monkeypatch.setenv("CAO_TERMINAL_BACKEND", "herdr-app")
-        monkeypatch.setenv("CAO_HERDR_APP_SESSION", "default")
+        """docs/herdr-app.md promises MUSELOOP never uses the app's own `default` session."""
+        monkeypatch.setenv("MUSELOOP_TERMINAL_BACKEND", "herdr-app")
+        monkeypatch.setenv("MUSELOOP_HERDR_APP_SESSION", "default")
         connected = []
         monkeypatch.setattr(HerdrAppBackend, "_connect", lambda self: connected.append(self))
         with pytest.raises(ConfigurationError) as exc:
@@ -321,7 +321,7 @@ class TestHerdrAppSelection:
             BackendFactory.create()
 
     def test_unknown_backend_lists_all_three(self, _isolated_settings, monkeypatch):
-        monkeypatch.setenv("CAO_TERMINAL_BACKEND", "screen")
+        monkeypatch.setenv("MUSELOOP_TERMINAL_BACKEND", "screen")
         with pytest.raises(ConfigurationError) as exc:
             BackendFactory.create()
         for name in ("tmux", "herdr", "herdr-app"):

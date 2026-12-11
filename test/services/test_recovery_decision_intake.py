@@ -70,12 +70,12 @@ import pytest
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     _migrate_workflow_run,
     _migrate_workflow_run_step,
 )
-from cli_agent_orchestrator.models.workflow import RecoveryPolicy, StepResultEnvelope
-from cli_agent_orchestrator.models.workflow_runtime import (
+from museloop.models.workflow import RecoveryPolicy, StepResultEnvelope
+from museloop.models.workflow_runtime import (
     RecoveryDecision,
     RunState,
     StepResult,
@@ -83,12 +83,12 @@ from cli_agent_orchestrator.models.workflow_runtime import (
     WorkflowRunResult,
     parse_decision,
 )
-from cli_agent_orchestrator.services import script_runner, workflow_journal, workflow_service
-from cli_agent_orchestrator.services.step_replay import ReplayVerdict, decide
-from cli_agent_orchestrator.services.step_result import serialise_envelope
-from cli_agent_orchestrator.services.workflow_errors import HaltRule
-from cli_agent_orchestrator.services.workflow_journal import apply_decisions
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.services import script_runner, workflow_journal, workflow_service
+from museloop.services.step_replay import ReplayVerdict, decide
+from museloop.services.step_result import serialise_envelope
+from museloop.services.workflow_errors import HaltRule
+from museloop.services.workflow_journal import apply_decisions
+from museloop.utils.sqlite_connection import closing_transaction
 
 RUN = "run-1"
 STEP = "call-1"
@@ -120,7 +120,7 @@ pytestmark = pytest.mark.filterwarnings("error::ResourceWarning")
 def _patched_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Point the journal at a temp DB and create the tables (both #583 columns included)."""
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     # issue #583 Bolt 3 (``approval-enforcement-default``): the approval gate now defaults ON, and it
@@ -130,12 +130,12 @@ def _patched_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     # gate out, so its disabled path stays exercised.
     import json as _json
 
-    from cli_agent_orchestrator.services import settings_service as _settings
+    from museloop.services import settings_service as _settings
 
     _gate_off = tmp_path / "settings.json"
     _gate_off.write_text(_json.dumps({"workflow": {"require_approval": False}}))
     monkeypatch.setattr(_settings, "SETTINGS_FILE", _gate_off)
-    monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
     yield db_path
 
 
@@ -164,8 +164,8 @@ def client() -> TestClient:
     (``test/api/conftest.py`` does the same thing with an explicit header; that conftest does
     not apply to this directory).
     """
-    from cli_agent_orchestrator.api.main import app
-    from cli_agent_orchestrator.plugins import PluginRegistry
+    from museloop.api.main import app
+    from museloop.plugins import PluginRegistry
 
     app.state.plugin_registry = PluginRegistry()
     return TestClient(app, base_url="http://localhost")
@@ -173,13 +173,13 @@ def client() -> TestClient:
 
 def _direct_connect() -> AbstractContextManager[sqlite3.Connection]:
     """A direct connection for one block: committed (or rolled back), then closed."""
-    from cli_agent_orchestrator.constants import DATABASE_FILE
+    from museloop.constants import DATABASE_FILE
 
     return closing_transaction(sqlite3.connect(str(DATABASE_FILE)))
 
 
 def _db_path() -> str:
-    from cli_agent_orchestrator.constants import DATABASE_FILE
+    from museloop.constants import DATABASE_FILE
 
     return str(DATABASE_FILE)
 
@@ -312,14 +312,14 @@ class TestTheClosedTwoMemberSet:
     def test_the_clis_mirror_is_pinned_to_the_enum(self):
         """The CLI mirrors the member set without importing the model (C-2 keeps it a thin
         HTTP client), so it needs the same pin or it could reject a value the server accepts."""
-        from cli_agent_orchestrator.cli.commands.workflow import _RECOVERY_DECISIONS
+        from museloop.cli.commands.workflow import _RECOVERY_DECISIONS
 
         assert set(_RECOVERY_DECISIONS) == {m.value for m in RecoveryDecision}
 
     def test_the_gates_replay_authorized_literal_is_pinned_to_the_enum(self):
         """The gate also spells the state as a bare literal, for the same
         no-sixth-package-import reason (unit 7's TD-1)."""
-        from cli_agent_orchestrator.services import step_replay
+        from museloop.services import step_replay
 
         assert step_replay._REPLAY_AUTHORIZED == StepState.REPLAY_AUTHORIZED.value
         assert step_replay._RERUN_AUTHORIZED == StepState.RERUN_AUTHORIZED.value
@@ -776,7 +776,7 @@ class TestTheDecisionIsDurable:
 
         Proved by a SEPARATE INTERPRETER reading the database file, so nothing about this
         process's connection, module state or caches can carry the answer. It proves the write
-        is committed and visible elsewhere; it does not exercise CAO's own startup path.
+        is committed and visible elsewhere; it does not exercise MUSELOOP's own startup path.
         """
         _seed_step(state=StepState.COMPLETED.value)
         apply_decisions(RUN, {STEP: RecoveryDecision.SKIP})
@@ -885,7 +885,7 @@ class TestTheRouteWiring:
         seen: Dict[str, Any] = {}
 
         async def _capture(run_id: str, decisions: Optional[Dict[str, str]] = None):
-            from cli_agent_orchestrator.models.workflow_runtime import WorkflowRunResult
+            from museloop.models.workflow_runtime import WorkflowRunResult
 
             seen["run_id"] = run_id
             seen["decisions"] = decisions
@@ -909,7 +909,7 @@ class TestTheRouteWiring:
         calls: List[Tuple[Any, ...]] = []
 
         async def _single_arg(run_id: str):
-            from cli_agent_orchestrator.models.workflow_runtime import WorkflowRunResult
+            from museloop.models.workflow_runtime import WorkflowRunResult
 
             calls.append((run_id,))
             return WorkflowRunResult(
@@ -937,7 +937,7 @@ class TestTheRouteWiring:
         observed: Dict[str, Any] = {}
 
         async def _fake_drive(record, snapshot_path, env):
-            from cli_agent_orchestrator.models.workflow_runtime import WorkflowRunResult
+            from museloop.models.workflow_runtime import WorkflowRunResult
 
             observed["state_at_spawn"] = _state_of()
             return WorkflowRunResult(
@@ -982,7 +982,7 @@ class TestTheThreeSurfacesShareOneClosedSet:
     surface validating against the wrong enum would accept it."""
 
     def test_the_cli_rejects_an_unknown_value(self):
-        from cli_agent_orchestrator.cli.commands.workflow import workflow
+        from museloop.cli.commands.workflow import workflow
 
         result = CliRunner().invoke(workflow, ["resume", RUN, "--decide", f"{STEP}=reconcile"])
 
@@ -993,9 +993,9 @@ class TestTheThreeSurfacesShareOneClosedSet:
         import asyncio
         from unittest.mock import patch
 
-        from cli_agent_orchestrator.mcp_server.server import workflow_resume
+        from museloop.mcp_server.server import workflow_resume
 
-        with patch("cli_agent_orchestrator.mcp_server.server.requests.post") as post:
+        with patch("museloop.mcp_server.server.requests.post") as post:
             out = asyncio.run(workflow_resume(RUN, decisions={STEP: "reconcile"}))
 
         assert out["ok"] is False
@@ -1019,8 +1019,8 @@ class TestTheThreeSurfacesShareOneClosedSet:
         import asyncio
         from unittest.mock import MagicMock, patch
 
-        from cli_agent_orchestrator.cli.commands.workflow import _parse_decisions
-        from cli_agent_orchestrator.mcp_server.server import workflow_resume
+        from museloop.cli.commands.workflow import _parse_decisions
+        from museloop.mcp_server.server import workflow_resume
 
         for value in (member.value for member in RecoveryDecision):
             assert _parse_decisions([f"{STEP}={value}"]) == {STEP: value}
@@ -1029,7 +1029,7 @@ class TestTheThreeSurfacesShareOneClosedSet:
             response.status_code = 200
             response.json.return_value = {"run_id": RUN, "state": "completed", "steps": []}
             with patch(
-                "cli_agent_orchestrator.mcp_server.server.requests.post", return_value=response
+                "museloop.mcp_server.server.requests.post", return_value=response
             ) as post:
                 out = asyncio.run(workflow_resume(RUN, decisions={STEP: value}))
             assert out["ok"] is True
@@ -1045,13 +1045,13 @@ class TestTheThreeSurfacesShareOneClosedSet:
 # ---------------------------------------------------------------------------
 class TestTheCliDecideOption:
     def test_a_pair_without_an_equals_sign_is_rejected(self):
-        from cli_agent_orchestrator.cli.commands.workflow import _parse_decisions
+        from museloop.cli.commands.workflow import _parse_decisions
 
         with pytest.raises(Exception, match="must be"):
             _parse_decisions([STEP])
 
     def test_an_empty_step_id_is_rejected(self):
-        from cli_agent_orchestrator.cli.commands.workflow import _parse_decisions
+        from museloop.cli.commands.workflow import _parse_decisions
 
         with pytest.raises(Exception, match="empty"):
             _parse_decisions(["=rerun"])
@@ -1059,13 +1059,13 @@ class TestTheCliDecideOption:
     def test_a_repeated_step_id_is_rejected_rather_than_last_wins(self):
         """Silently dropping one of two decisions for the same step would apply a permission
         the operator did not think they were granting."""
-        from cli_agent_orchestrator.cli.commands.workflow import _parse_decisions
+        from museloop.cli.commands.workflow import _parse_decisions
 
         with pytest.raises(Exception, match="more than once"):
             _parse_decisions([f"{STEP}=rerun", f"{STEP}=skip"])
 
     def test_repeatable_decisions_parse_into_one_map(self):
-        from cli_agent_orchestrator.cli.commands.workflow import _parse_decisions
+        from museloop.cli.commands.workflow import _parse_decisions
 
         assert _parse_decisions([f"{STEP}=rerun", f"{STEP_B}=skip"]) == {
             STEP: "rerun",
@@ -1311,7 +1311,7 @@ class TestUnconsumedConsentIsRevokedWhenTheDriveEnds:
         """Substitute the drive. ``dispatch_step=True`` models the script actually reaching the
         decided step, which is what CONSUMES a ``rerun`` (``begin_step`` -> ``running``)."""
 
-        from cli_agent_orchestrator.models.workflow_runtime import WorkflowRunResult
+        from museloop.models.workflow_runtime import WorkflowRunResult
 
         async def _drive(record, path, env):
             if dispatch_step:
@@ -1372,7 +1372,7 @@ class TestUnconsumedConsentIsRevokedWhenTheDriveEnds:
             raise RuntimeError("generation bump failed")
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.workflow_service.update_run_generation", _boom
+            "museloop.services.workflow_service.update_run_generation", _boom
         )
 
         with pytest.raises(RuntimeError, match="generation bump failed"):

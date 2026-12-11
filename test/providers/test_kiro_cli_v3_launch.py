@@ -1,7 +1,7 @@
 """The Kiro v3 provider launch against a scripted fake pane (#1167 Phase 1, G8, G10, G12).
 
 No Kiro runs. The fake pane shows the captured 2.35.1 screens in the order a
-real launch would draw them, driven by the keys CAO sends. Every refusal must
+real launch would draw them, driven by the keys MUSELOOP sends. Every refusal must
 leave ``identity_verified`` False and type no task text; the only keys ever
 sent are the launch command and the two slash commands with their Enter and
 Escape (``/mcp`` once per open), and Down while a ``/tools`` list longer
@@ -29,18 +29,18 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.kiro_attest import KiroAttestationError
-from cli_agent_orchestrator.providers.kiro_capabilities import KiroV3LaunchError
-from cli_agent_orchestrator.providers.kiro_cli import KiroCliProvider
-from cli_agent_orchestrator.providers.kiro_identity import KiroAgentIdentityError
-from cli_agent_orchestrator.providers.kiro_workspace import KiroWorkspaceError
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.kiro_engine import KiroEngine
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.kiro_attest import KiroAttestationError
+from museloop.providers.kiro_capabilities import KiroV3LaunchError
+from museloop.providers.kiro_cli import KiroCliProvider
+from museloop.providers.kiro_identity import KiroAgentIdentityError
+from museloop.providers.kiro_workspace import KiroWorkspaceError
 
 FIXTURES = Path(__file__).parent / "fixtures"
-_KC = "cli_agent_orchestrator.providers.kiro_cli"
-GRANT = (["fs_read", "fs_list", "@cao-mcp-server"], ["cao-mcp-server"])
+_KC = "museloop.providers.kiro_cli"
+GRANT = (["fs_read", "fs_list", "@museloop-mcp-server"], ["museloop-mcp-server"])
 
 
 def _screen(name: str) -> str:
@@ -147,9 +147,9 @@ async def _launch(
         patch(f"{_KC}.get_server_settings", return_value={"provider_init_timeout": init_timeout}),
         patch(f"{_KC}.asyncio.sleep", new=clock.sleep),
         patch(f"{_KC}.time", new=clock),
-        patch("cli_agent_orchestrator.services.status_monitor.status_monitor") as monitor,
+        patch("museloop.services.status_monitor.status_monitor") as monitor,
         patch(
-            "cli_agent_orchestrator.services.install_service.installed_kiro_v3_grant",
+            "museloop.services.install_service.installed_kiro_v3_grant",
             return_value=grant,
         ),
     ):
@@ -166,9 +166,9 @@ async def _launch_with_profile(pane):
         patch(f"{_KC}.wait_for_shell", return_value=True),
         patch(f"{_KC}.wait_until_status", return_value=True),
         patch(f"{_KC}.asyncio.sleep", return_value=None),
-        patch("cli_agent_orchestrator.services.status_monitor.status_monitor") as monitor,
+        patch("museloop.services.status_monitor.status_monitor") as monitor,
         patch(
-            "cli_agent_orchestrator.services.install_service.installed_kiro_v3_grant",
+            "museloop.services.install_service.installed_kiro_v3_grant",
             return_value=GRANT,
         ),
     ):
@@ -218,7 +218,7 @@ async def test_a_v3_launch_attests_tools_and_mcp_before_recording_identity(cwd):
     assert "Tab" not in pane.keys
 
 
-#: The captured ``/mcp`` panel with ``cao-mcp-server`` loading. Kiro's bundled TUI
+#: The captured ``/mcp`` panel with ``museloop-mcp-server`` loading. Kiro's bundled TUI
 #: draws ``◌`` for it; no live capture of a loading row exists yet.
 _MCP_LOADING = _screen("mcp_running").replace(
     "● running       34 tools", "◌ loading        0 tools"
@@ -244,7 +244,7 @@ def _tools_panel_with(mcp_tools: Iterable[str] = ()) -> str:
     return screen
 
 
-#: What ``/tools`` shows while ``cao-mcp-server`` is still loading: none of its tools.
+#: What ``/tools`` shows while ``museloop-mcp-server`` is still loading: none of its tools.
 _TOOLS_WHILE_LOADING = _tools_panel_with()
 
 #: The ``/mcp`` panel an open shows, by the server's state at that open.
@@ -391,8 +391,8 @@ def _keys(mcp_opens: int, *, tools: bool = True) -> List[str]:
     )
 
 
-#: A grant that names one tool of ``cao-mcp-server`` and not the whole server.
-PER_TOOL = (["fs_read", "fs_list", "@cao-mcp-server/send_message"], ["cao-mcp-server"])
+#: A grant that names one tool of ``museloop-mcp-server`` and not the whole server.
+PER_TOOL = (["fs_read", "fs_list", "@museloop-mcp-server/send_message"], ["museloop-mcp-server"])
 
 
 def _type(pane, keys) -> None:
@@ -419,7 +419,7 @@ def test_the_snapshot_pane_never_changes_an_open_mcp_panel(cwd):
 @pytest.mark.asyncio
 async def test_a_server_loading_at_the_first_open_is_seen_running_on_a_reopen(cwd):
     """``/mcp`` is opened again until no server is loading, and only then ``/tools``,
-    so the tools panel CAO checks is the one with the server's tools on it."""
+    so the tools panel MUSELOOP checks is the one with the server's tools on it."""
     pane = SnapshotPane(str(cwd), states=("loading", "loading", "running"))
     provider = await _launch(pane)
     assert provider.identity_verified is True
@@ -428,15 +428,15 @@ async def test_a_server_loading_at_the_first_open_is_seen_running_on_a_reopen(cw
     assert pane.tools_shown == ["loaded"]
     assert pane.texts == [pane.command]
     assert pane.search == "" and pane.open_panel is None
-    assert provider.attestation.mcp_tools == (("cao-mcp-server", 34),)
+    assert provider.attestation.mcp_tools == (("museloop-mcp-server", 34),)
     # 1 s before the second open, 2 s before the third; no other wait.
     assert pane.clock.sleeps == [1.0, 2.0]
 
 
 @pytest.mark.asyncio
 async def test_regression_mcp_is_opened_again_not_read_again(cwd):
-    """The bug a live kiro-cli 3.0.0 run found: CAO opened ``/mcp`` before
-    cao-mcp-server had connected, read that frozen panel 40 times, and refused
+    """The bug a live kiro-cli 3.0.0 run found: MUSELOOP opened ``/mcp`` before
+    museloop-mcp-server had connected, read that frozen panel 40 times, and refused
     every v3 helper with ``kiro_v3_mcp_not_ready: MCP servers still loading``.
     Here the server is up 2 s after the first open; opening the panel again
     shows it."""
@@ -476,7 +476,7 @@ async def test_a_server_that_never_finishes_loading_refuses_before_tools_is_read
     assert excinfo.value.code == "kiro_v3_mcp_not_ready"
     assert str(excinfo.value) == (
         f"kiro_v3_mcp_not_ready: MCP servers still loading after {init_timeout:.1f} s "
-        f"({opens} opens of /mcp): ['cao-mcp-server']"
+        f"({opens} opens of /mcp): ['museloop-mcp-server']"
     )
     assert pane.clock.now == init_timeout
     assert pane.snapshots == ["loading"] * opens
@@ -491,7 +491,7 @@ async def test_a_server_that_never_finishes_loading_refuses_before_tools_is_read
 @pytest.mark.parametrize(
     ("state", "words"),
     [
-        ("failed", "cao-mcp-server is '✗ failed' with 0 tools"),
+        ("failed", "museloop-mcp-server is '✗ failed' with 0 tools"),
         ("decoys", "extra ['kv3-user-decoy', 'kv3-ws-decoy']"),
     ],
 )
@@ -551,7 +551,7 @@ async def test_a_dialog_once_mcp_closes_refuses_and_nothing_is_typed_into_it(cwd
 
 @pytest.mark.asyncio
 async def test_frames_trailing_an_enter_or_an_escape_are_read_again(cwd):
-    from cli_agent_orchestrator.providers import kiro_cli
+    from museloop.providers import kiro_cli
 
     lag = kiro_cli.V3_ATTEST_READS - 1
     pane = SnapshotPane(str(cwd), states=("loading", "running"), open_lag=lag, close_lag=lag)
@@ -564,7 +564,7 @@ async def test_frames_trailing_an_enter_or_an_escape_are_read_again(cwd):
 
 @pytest.mark.asyncio
 async def test_an_mcp_panel_that_is_never_drawn_refuses_after_the_render_wait(cwd):
-    from cli_agent_orchestrator.providers import kiro_cli
+    from museloop.providers import kiro_cli
 
     pane = SnapshotPane(str(cwd), states=("loading", "running"), open_lag=kiro_cli.V3_ATTEST_READS)
     with pytest.raises(KiroAttestationError) as excinfo:
@@ -576,7 +576,7 @@ async def test_an_mcp_panel_that_is_never_drawn_refuses_after_the_render_wait(cw
 
 @pytest.mark.asyncio
 async def test_a_prompt_that_does_not_come_back_after_mcp_closes_refuses(cwd):
-    from cli_agent_orchestrator.providers import kiro_cli
+    from museloop.providers import kiro_cli
 
     pane = SnapshotPane(str(cwd), states=("loading", "running"), close_lag=kiro_cli.V3_ATTEST_READS)
     with pytest.raises(KiroAttestationError) as excinfo:
@@ -600,7 +600,7 @@ async def test_a_screen_that_is_neither_the_panel_nor_the_prompt_after_escape_re
     """Escape must bring back the empty prompt, not merely take the panel away: a
     blank redraw, or a screen with no prompt, held for the whole wait refuses,
     and nothing more is typed into it (not ``/mcp``, not ``/tools``)."""
-    from cli_agent_orchestrator.providers import kiro_cli
+    from museloop.providers import kiro_cli
 
     pane = SnapshotPane(
         str(cwd),
@@ -620,7 +620,7 @@ async def test_a_screen_that_is_neither_the_panel_nor_the_prompt_after_escape_re
 @pytest.mark.asyncio
 @pytest.mark.parametrize("frame", list(_NEITHER_PANEL_NOR_PROMPT))
 async def test_a_screen_without_the_prompt_is_waited_out_within_the_render_wait(cwd, frame):
-    from cli_agent_orchestrator.providers import kiro_cli
+    from museloop.providers import kiro_cli
 
     pane = SnapshotPane(
         str(cwd),
@@ -648,14 +648,14 @@ async def test_the_deadline_counts_the_time_spent_inside_each_open(
     the first ``/mcp`` key, and the refusal comes at the first check after it
     has passed: never more than one open's waits late. The 60 s case is the
     example in docs/kiro-cli.md."""
-    from cli_agent_orchestrator.providers import kiro_cli
+    from museloop.providers import kiro_cli
 
     pane = SnapshotPane(str(cwd), states=("loading",), palette_lag=1, open_lag=2, close_lag=2)
     with pytest.raises(KiroAttestationError) as excinfo:
         await _launch(pane, init_timeout=init_timeout)
     assert str(excinfo.value) == (
         f"kiro_v3_mcp_not_ready: MCP servers still loading after {reported} s "
-        f"({opens} opens of /mcp): ['cao-mcp-server']"
+        f"({opens} opens of /mcp): ['museloop-mcp-server']"
     )
     assert pane.clock.now == ends_at
     # One open's waits: the palette, the panel's frame and the prompt, each at most
@@ -673,16 +673,16 @@ async def test_each_mcp_open_is_logged_at_debug(cwd, caplog):
         await _launch(pane)
     opens = [r for r in caplog.records if r.name == _KC and "/mcp open" in r.getMessage()]
     assert [r.getMessage() for r in opens] == [
-        "kiro_cli: terminal t1234567 /mcp open 1 at 0.0 s: cao-mcp-server loading (0 tools)",
-        "kiro_cli: terminal t1234567 /mcp open 2 at 1.0 s: cao-mcp-server running (34 tools)",
+        "kiro_cli: terminal t1234567 /mcp open 1 at 0.0 s: museloop-mcp-server loading (0 tools)",
+        "kiro_cli: terminal t1234567 /mcp open 2 at 1.0 s: museloop-mcp-server running (34 tools)",
     ]
     assert {r.levelno for r in opens} == {logging.DEBUG}
 
 
-#: Every message CAO may log while a v3 launch is attested in these tests. Any
+#: Every message MUSELOOP may log while a v3 launch is attested in these tests. Any
 #: other record, such as a panel row or title, could carry screen text.
 _ATTESTATION_LOG_SHAPES = (
-    re.compile(r"Profile 'v3ro' not loadable by CAO; skipping --model resolution: no profile"),
+    re.compile(r"Profile 'v3ro' not loadable by MUSELOOP; skipping --model resolution: no profile"),
     re.compile(r"Profile 'v3ro' sets no Kiro effort: no profile"),
     re.compile(
         r"kiro_cli: terminal t1234567 /mcp open \d+ at \d+\.\d s: "
@@ -705,7 +705,7 @@ _SCREEN_ONLY = (
     "/tools ·",
     "↑",
     "↓",
-    "@cao-mcp-server/",
+    "@museloop-mcp-server/",
 )
 
 
@@ -724,7 +724,7 @@ _SCREEN_ONLY = (
     ids=["attests", "deadline", "failed", "new_servers", "dialog", "palette", "no_prompt"],
 )
 async def test_nothing_but_known_messages_is_logged_while_attesting(cwd, caplog, spec):
-    """No screen text reaches the log on any path: each record from CAO is one of
+    """No screen text reaches the log on any path: each record from MUSELOOP is one of
     the known messages, and none holds a panel's title, heading, columns or glyphs."""
     pane = SnapshotPane(str(cwd), **spec)
     with caplog.at_level(logging.DEBUG):
@@ -732,7 +732,7 @@ async def test_nothing_but_known_messages_is_logged_while_attesting(cwd, caplog,
             await _launch(pane, init_timeout=10)
         except KiroAttestationError:
             pass
-    records = [r for r in caplog.records if r.name.startswith("cli_agent_orchestrator")]
+    records = [r for r in caplog.records if r.name.startswith("museloop")]
     assert records
     for record in records:
         message = record.getMessage()
@@ -774,7 +774,7 @@ async def test_a_per_tool_grant_whose_pane_shows_only_that_tool_attests(cwd):
     pane = SnapshotPane(
         str(cwd),
         states=("loading", "running"),
-        loaded_tools=_tools_panel_with(["@cao-mcp-server/send_message"]),
+        loaded_tools=_tools_panel_with(["@museloop-mcp-server/send_message"]),
     )
     provider = _provider(allowed=PER_TOOL[0])
     await _launch(pane, grant=PER_TOOL, provider=provider)
@@ -797,7 +797,7 @@ async def test_a_startup_dialog_refuses_and_no_key_is_sent(cwd, ready, code):
 
 
 def _unrecognised_selector() -> str:
-    """The captured approval block retitled as a dialog CAO has no pattern for
+    """The captured approval block retitled as a dialog MUSELOOP has no pattern for
     (shaped like v2's trust-all consent; v3's has not been captured)."""
     screen = (
         _screen("approval")
@@ -818,7 +818,7 @@ async def _launch_with_the_real_wait(pane, status):
         patch(f"{_KC}.wait_for_shell", return_value=True),
         patch(f"{_KC}.get_server_settings", return_value={"provider_init_timeout": 30}),
         patch(f"{_KC}.load_agent_profile", side_effect=FileNotFoundError("no profile")),
-        patch("cli_agent_orchestrator.services.status_monitor.status_monitor") as monitor,
+        patch("museloop.services.status_monitor.status_monitor") as monitor,
     ):
         monitor.get_status.return_value = status
         await provider.initialize()
@@ -853,7 +853,7 @@ async def test_a_startup_dialog_the_status_cannot_express_refuses_at_once(
 
 
 def test_only_a_selector_with_no_prompt_below_is_a_startup_selector():
-    from cli_agent_orchestrator.providers.kiro_cli import kiro_v3_startup_selector
+    from museloop.providers.kiro_cli import kiro_v3_startup_selector
 
     assert kiro_v3_startup_selector(_unrecognised_selector()) is True
     assert kiro_v3_startup_selector(_screen("trust_dialog")) is True
@@ -960,7 +960,7 @@ async def test_an_unrestricted_launch_grant_refuses_before_typing(cwd, allowed):
 async def test_an_installed_grant_wider_than_the_launch_refuses_before_typing(cwd):
     """A file rewritten after the pre-allocation check cannot widen the comparison."""
     pane = FakePane(str(cwd))
-    wider = (["fs_read", "fs_list", "fs_write", "@cao-mcp-server"], ["cao-mcp-server"])
+    wider = (["fs_read", "fs_list", "fs_write", "@museloop-mcp-server"], ["museloop-mcp-server"])
     with pytest.raises(KiroAttestationError, match=r"exceeds this launch's: \['fs_write'\]"):
         await _launch(pane, grant=wider)
     assert pane.keys == []
@@ -969,7 +969,7 @@ async def test_an_installed_grant_wider_than_the_launch_refuses_before_typing(cw
 @pytest.mark.asyncio
 async def test_an_installed_file_configuring_an_ungranted_server_refuses_before_typing(cwd):
     pane = FakePane(str(cwd))
-    extra = (["fs_read", "fs_list", "@cao-mcp-server"], ["cao-mcp-server", "decoy"])
+    extra = (["fs_read", "fs_list", "@museloop-mcp-server"], ["museloop-mcp-server", "decoy"])
     with pytest.raises(KiroAttestationError, match=r"ungranted servers \['decoy'\]"):
         await _launch(pane, grant=extra)
     assert pane.keys == []
@@ -979,7 +979,7 @@ async def test_an_installed_file_configuring_an_ungranted_server_refuses_before_
 async def test_a_narrower_installed_grant_is_what_the_pane_is_held_to(cwd):
     """The launch allows writes, the file does not: a write tag still refuses."""
     pane = FakePane(str(cwd), tools="tools_read_tag_write")
-    provider = _provider(allowed=["fs_read", "fs_list", "fs_write", "@cao-mcp-server"])
+    provider = _provider(allowed=["fs_read", "fs_list", "fs_write", "@museloop-mcp-server"])
     with pytest.raises(KiroAttestationError, match="write"):
         await _launch(pane, provider=provider)
     assert provider.identity_verified is False
@@ -1025,13 +1025,13 @@ async def test_the_v2_launch_is_unchanged(cwd):
 # A /tools list longer than the pane (kiro-cli 3.0.0) --------------------------
 
 #: The live 3.0.0 helper's grant: 36 tags on ``/tools``, more than fit.
-HELPER = (["fs_read", "@cao-mcp-server"], ["cao-mcp-server"])
+HELPER = (["fs_read", "@museloop-mcp-server"], ["museloop-mcp-server"])
 BACKENDS = ("tmux", "herdr")
 
 
 def _extra_rows(count: int) -> tuple:
     return tuple(
-        (f"@cao-mcp-server/zz_extra_{n:03d}", "mcp", "An extra tool.") for n in range(count)
+        (f"@museloop-mcp-server/zz_extra_{n:03d}", "mcp", "An extra tool.") for n in range(count)
     )
 
 
@@ -1045,7 +1045,7 @@ class ScrollingToolsPane(SnapshotPane):
     sits above the pane's top row. Reads follow ``backend``: tmux returns the
     visible pane, or it plus N lines of scrollback; herdr returns the last N
     lines (50 for a "visible" read). The panel is live, so a list that changes
-    is redrawn. ``cao-mcp-server`` runs from the first ``/mcp`` open.
+    is redrawn. ``museloop-mcp-server`` runs from the first ``/mcp`` open.
 
     Faults, by the number of the Down they come at: ``skip_at`` moves the list
     by two rows, ``stuck_at`` not at all, ``change_at`` adds a tool to the list
@@ -1178,7 +1178,7 @@ class ScrollingToolsPane(SnapshotPane):
             step = {self.skip_at: 2, self.stuck_at: 0}.get(self.downs, 1)
             self.offset = min(self._last(), self.offset + step)
             if self.downs == self.change_at:
-                self.rows.append(("@cao-mcp-server/zz_new", "mcp", "A tool that just appeared."))
+                self.rows.append(("@museloop-mcp-server/zz_new", "mcp", "A tool that just appeared."))
         else:
             self.offset = max(0, self.offset - 1)
         self._draw()
@@ -1259,7 +1259,7 @@ def test_a_scrolling_frame_is_taller_than_the_pane_so_its_title_is_above_it(cwd,
     so the pane's own rows never hold the title. tmux's visible read misses it;
     the pane plus its recent scrollback holds it once, and on Kiro's default
     redraw (12 rows or more) or the clearing one it reads as the whole frame."""
-    from cli_agent_orchestrator.providers.kiro_attest import parse_tools_page
+    from museloop.providers.kiro_attest import parse_tools_page
 
     pane = ScrollingToolsPane(str(cwd), height=height, redraw=redraw)
     _type(pane, [*"/mcp", "Enter", "Escape", *"/tools", "Enter"])
@@ -1283,14 +1283,14 @@ def test_a_scrolling_frame_is_taller_than_the_pane_so_its_title_is_above_it(cwd,
 async def test_regression_a_tools_list_longer_than_the_pane_is_read_screen_by_screen(
     cwd, backend, height, downs
 ):
-    """The live 3.0.0 refusal: a helper with ``fs_read`` and ``@cao-mcp-server``
+    """The live 3.0.0 refusal: a helper with ``fs_read`` and ``@museloop-mcp-server``
     has 36 tags, more than fit, and Kiro drew ``↓ more`` below the rows that
-    did. CAO refused it as ``unrecognized row '↓ more'``. Now it presses Down
+    did. MUSELOOP refused it as ``unrecognized row '↓ more'``. Now it presses Down
     until no row is left below, one key per screen read, and checks all 36.
     Kiro draws the scrolling panel taller than the pane, so the title is read
     from the pane's recent scrollback, on tmux as on herdr, on any pane of 12
     rows or more under Kiro's default redraw."""
-    from cli_agent_orchestrator.providers import kiro_cli
+    from museloop.providers import kiro_cli
 
     pane = ScrollingToolsPane(str(cwd), backend=backend, height=height)
     provider = await _launch_helper_grant(pane)
@@ -1312,7 +1312,7 @@ async def test_a_pane_under_12_rows_refuses_after_one_down(cwd, backend, height)
     """Kiro's default redraw keeps the scrollback: below 12 rows the list's own
     rows sit above the pane, and the first Down's change (the ``↑ more`` row)
     is above it too, so Kiro repaints the pane only and the rows above keep
-    their old text. CAO reads one title over a mix of old and new rows, and the
+    their old text. MUSELOOP reads one title over a mix of old and new rows, and the
     one-row check refuses it after one Down; Escape is the last key."""
     pane = ScrollingToolsPane(str(cwd), backend=backend, height=height)
     with pytest.raises(KiroAttestationError) as excinfo:
@@ -1344,21 +1344,21 @@ async def test_with_kiro_clearing_its_scrollback_small_panes_attest(cwd, backend
 async def test_every_tag_on_every_screen_is_held_to_the_grant(cwd, backend):
     """A tool that only the last screen shows still refuses, after Escape."""
     names = [name for name, source, _ in LIVE_ROWS if source == "mcp"]
-    assert names[-1] == "@cao-mcp-server/workflow_wait"
-    grant = (["fs_read", *names[:-1]], ["cao-mcp-server"])
+    assert names[-1] == "@museloop-mcp-server/workflow_wait"
+    grant = (["fs_read", *names[:-1]], ["museloop-mcp-server"])
     pane = ScrollingToolsPane(str(cwd), backend=backend)
     provider = _provider(allowed=grant[0])
     with pytest.raises(KiroAttestationError) as excinfo:
         await _launch(pane, grant=grant, provider=provider)
     assert str(excinfo.value) == (
-        "kiro_v3_tools_mismatch: MCP tool @cao-mcp-server/workflow_wait is not granted"
+        "kiro_v3_tools_mismatch: MCP tool @museloop-mcp-server/workflow_wait is not granted"
     )
     assert pane.keys == _scroll_keys(15)
     assert provider.identity_verified is False
     # The same list with that tool granted attests.
     pane = ScrollingToolsPane(str(cwd), backend=backend)
     provider = _provider(allowed=["fs_read", *names])
-    await _launch(pane, grant=(["fs_read", *names], ["cao-mcp-server"]), provider=provider)
+    await _launch(pane, grant=(["fs_read", *names], ["museloop-mcp-server"]), provider=provider)
     assert provider.identity_verified is True
 
 
@@ -1384,7 +1384,7 @@ def _duplicated() -> List[tuple]:
         (
             {"rows": _duplicated()},
             15,
-            "the /tools panel shows ['@cao-mcp-server/assign'] more than once",
+            "the /tools panel shows ['@museloop-mcp-server/assign'] more than once",
         ),
         (
             {"rows": LIVE_ROWS + _extra_rows(4), "declared": 36},
@@ -1442,7 +1442,7 @@ async def test_a_herdr_pane_too_tall_for_the_read_refuses_and_tmux_reads_it_whol
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("lag", "attests"), [(5, True), (6, False)])
 async def test_a_screen_trailing_a_down_is_read_again_within_the_render_wait(cwd, lag, attests):
-    from cli_agent_orchestrator.providers import kiro_cli
+    from museloop.providers import kiro_cli
 
     assert lag in (kiro_cli.V3_ATTEST_READS - 1, kiro_cli.V3_ATTEST_READS)
     pane = ScrollingToolsPane(str(cwd), scroll_lag=lag)
@@ -1466,9 +1466,9 @@ async def test_a_tools_list_still_scrolling_at_provider_init_timeout_refuses(cwd
     ``/tools`` by one read (0.5 s), the panel's first frame its Enter by two
     (1 s) and each later screen its Down by one (0.5 s). On a 14-row pane 36
     tags need 31 Downs; with a 5 s timeout, counted from the first ``/tools``
-    key, CAO stops before the first Down after it and closes the panel. It is
+    key, MUSELOOP stops before the first Down after it and closes the panel. It is
     never more than one screen's render wait late."""
-    from cli_agent_orchestrator.providers import kiro_cli
+    from museloop.providers import kiro_cli
 
     pane = ScrollingToolsPane(str(cwd), height=14, scroll_lag=1, palette_lag=1, open_lag=2)
     with pytest.raises(KiroAttestationError) as excinfo:
@@ -1563,8 +1563,8 @@ async def test_a_dialog_drawn_with_the_panel_stops_the_scroll_and_is_not_answere
 ):
     """The panel still reads cleanly. Below it, the panel is no longer the last
     thing drawn; above it (written into the read by a clearing redraw), only
-    the dialog check stops CAO. Either way no Down and no Escape is sent."""
-    from cli_agent_orchestrator.providers.kiro_cli import kiro_v3_dialog
+    the dialog check stops MUSELOOP. Either way no Down and no Escape is sent."""
+    from museloop.providers.kiro_cli import kiro_v3_dialog
 
     pane = ScrollingToolsPane(str(cwd), **fault)
     with pytest.raises(KiroAttestationError) as excinfo:
@@ -1631,7 +1631,7 @@ async def test_the_prompt_must_be_back_on_screen_after_tools_closes(cwd, spec, d
 
 @pytest.mark.parametrize("height", [5, 14, 24, 30])
 def test_no_screen_of_a_scrolling_tools_panel_reads_as_a_dialog(height):
-    from cli_agent_orchestrator.providers.kiro_cli import kiro_v3_dialog, kiro_v3_startup_selector
+    from museloop.providers.kiro_cli import kiro_v3_dialog, kiro_v3_startup_selector
 
     for offset in range(last_offset(len(LIVE_ROWS), height) + 1):
         pane = KiroPane(height)
@@ -1654,7 +1654,7 @@ async def test_reading_a_scrolling_tools_panel_logs_counts_only(cwd, caplog, fau
             await _launch_helper_grant(pane, init_timeout=5)
         except KiroAttestationError:
             pass
-    records = [r for r in caplog.records if r.name.startswith("cli_agent_orchestrator")]
+    records = [r for r in caplog.records if r.name.startswith("museloop")]
     assert records
     for record in records:
         message = record.getMessage()
@@ -1723,12 +1723,12 @@ async def test_the_scrolled_read_through_the_tmux_backend(cwd):
     """``TmuxBackend`` → ``TmuxClient``: the ``/tools`` reads are
     ``capture-pane -p -S -100`` (the pane plus 100 lines of scrollback), every
     other read ``-S 0``, and each key a tmux ``send-keys`` of its name."""
-    from cli_agent_orchestrator.backends.tmux_backend import TmuxBackend
-    from cli_agent_orchestrator.clients.tmux import TmuxClient
+    from museloop.backends.tmux_backend import TmuxBackend
+    from museloop.clients.tmux import TmuxClient
 
     pane = ScrollingToolsPane(str(cwd), backend="tmux", height=24)
     libtmux_pane = _LibtmuxPane(pane)
-    with patch("cli_agent_orchestrator.clients.tmux.libtmux"):
+    with patch("museloop.clients.tmux.libtmux"):
         client = TmuxClient()
     with (
         patch.object(client, "_find_session", return_value=object()),
@@ -1750,7 +1750,7 @@ async def test_the_scrolled_read_through_the_herdr_backend(cwd):
     each key a ``pane send-keys`` of its name."""
     import subprocess
 
-    from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
+    from museloop.backends.herdr_backend import HerdrBackend
 
     pane = ScrollingToolsPane(str(cwd), backend="herdr", height=24)
     calls: List[list] = []

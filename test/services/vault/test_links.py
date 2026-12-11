@@ -1,7 +1,7 @@
 import pytest
 
-from cli_agent_orchestrator.services.vault.findings import FindingCode
-from cli_agent_orchestrator.services.vault.links import (
+from museloop.services.vault.findings import FindingCode
+from museloop.services.vault.links import (
     MAX_BODY_WIKILINKS,
     LinkCandidate,
     extract_wikilinks,

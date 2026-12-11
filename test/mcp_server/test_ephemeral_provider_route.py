@@ -45,12 +45,12 @@ from types import SimpleNamespace
 import frontmatter
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.decisions.settings import PointSettings
-from cli_agent_orchestrator.decisions.types import PointState
-from cli_agent_orchestrator.models.ephemeral import TOOL_ATOMS
-from cli_agent_orchestrator.utils import ephemeral_capabilities as caps
-from cli_agent_orchestrator.utils import orchestration
+from museloop.clients import database
+from museloop.decisions.settings import PointSettings
+from museloop.decisions.types import PointState
+from museloop.models.ephemeral import TOOL_ATOMS
+from museloop.utils import ephemeral_capabilities as caps
+from museloop.utils import orchestration
 
 BOTH_TIERS = {
     provider: {t: f"{provider}-{t}" for t in ("small", "medium", "large")}
@@ -266,7 +266,7 @@ async def test_AC3_on_runs_the_decided_provider_and_shared_state_keeps_the_fallb
         # The handoff paths tear their terminal down; the launch record outlives it.
         assert database.get_terminal_metadata(CHILD)["provider"] == "codex"
     if path == "default":
-        assert run_step_prompt(pr).startswith("[CAO Handoff]")
+        assert run_step_prompt(pr).startswith("[MUSELOOP Handoff]")
         assert "(codex)" not in result["message"] and "(claude_code)" not in result["message"]
     delete_child()
 
@@ -359,7 +359,7 @@ async def test_AC4_an_unusable_answer_runs_the_fallback(pr, path, reason):
         C(
             policy=DEFAULTS,
             tools=["fs_read", "web_fetch"],
-            creator_tools=["@cao-mcp-server", "fs_read", "web_fetch"],
+            creator_tools=["@museloop-mcp-server", "fs_read", "web_fetch"],
         ),
         # ... Codex's table doesn't map the explicit tier.
         C(
@@ -452,7 +452,7 @@ def test_AC7_a_spec_changed_after_finalize_fails_the_claim_closed(
 @pytest.mark.parametrize("case", [C(policy=DEFAULTS)], indirect=True)
 async def test_a_claimless_launch_of_an_auto_spec_runs_the_stored_provider(pr):
     response = pr.client.post(
-        "/sessions/cao-session/terminals",
+        "/sessions/museloop-session/terminals",
         params={"provider": "claude_code", "agent_profile": pr.name, "caller_id": CALLER},
     )
     assert response.status_code < 300, response.text
@@ -461,7 +461,7 @@ async def test_a_claimless_launch_of_an_auto_spec_runs_the_stored_provider(pr):
     delete_child()
 
 
-# AC10: cao decisions off sends nothing and launches the fallback.
+# AC10: museloop decisions off sends nothing and launches the fallback.
 
 
 @pytest.mark.asyncio
@@ -469,8 +469,8 @@ async def test_a_claimless_launch_of_an_auto_spec_runs_the_stored_provider(pr):
 @pytest.mark.parametrize("path", ["assign", "default"])
 @pytest.mark.parametrize("case", [C(policy=DEFAULTS)], indirect=True)
 async def test_AC10_decisions_off_sends_nothing(pr, monkeypatch, path, halted):
-    from cli_agent_orchestrator.decisions import egress
-    from cli_agent_orchestrator.decisions.settings import load_settings
+    from museloop.decisions import egress
+    from museloop.decisions.settings import load_settings
 
     pr.env[4]["decisions"] = {"points": {"provider.route": {"state": "on", "decider": "e5_test"}}}
     monkeypatch.setattr(egress, "is_halted", lambda: halted)
@@ -504,11 +504,11 @@ def _assert_only_the_stored_provider_survives(rt, status="not_launched"):
 
 
 async def _claimless(rt):
-    from cli_agent_orchestrator.services import terminal_service
+    from museloop.services import terminal_service
 
     rt.commands.clear()
     return await terminal_service.create_terminal(
-        "claude_code", rt.name, session_name="cao-session", caller_id=CALLER
+        "claude_code", rt.name, session_name="museloop-session", caller_id=CALLER
     )
 
 
@@ -530,7 +530,7 @@ async def _relaunch_decides_again(rt):
 async def test_a_terminal_limit_before_the_bind_leaves_only_the_stored_provider(
     pr, monkeypatch, path
 ):
-    from cli_agent_orchestrator.services import terminal_service
+    from museloop.services import terminal_service
 
     monkeypatch.setattr(terminal_service, "get_max_terminals", lambda: 0)
     result = await invoke(path, pr.name)
@@ -546,7 +546,7 @@ async def test_a_terminal_limit_before_the_bind_leaves_only_the_stored_provider(
 async def test_an_unresolvable_ceiling_before_the_bind_leaves_only_the_stored_provider(
     pr, monkeypatch, path
 ):
-    from cli_agent_orchestrator.utils import delegation
+    from museloop.utils import delegation
 
     original = delegation.ceiling_from_row
     monkeypatch.setattr(delegation, "ceiling_from_row", lambda row: None)
@@ -570,7 +570,7 @@ def test_an_owner_chosen_tool_mismatch_before_the_bind_leaves_only_the_stored_pr
     _assert_only_the_stored_provider_survives(pr, "launch_failed")
     # The raw HTTP claimless route runs the stored provider.
     response = pr.client.post(
-        "/sessions/cao-session/terminals",
+        "/sessions/museloop-session/terminals",
         params={"provider": "claude_code", "agent_profile": pr.name, "caller_id": CALLER},
     )
     assert response.status_code < 300, response.text
@@ -603,8 +603,8 @@ async def test_a_lapsed_lease_after_the_recheck_leaves_only_the_stored_provider(
 @pytest.mark.parametrize("sweep", [True, False])
 @pytest.mark.parametrize("case", [C(policy=DEFAULTS)], indirect=True)
 async def test_a_crash_before_the_bind_leaves_only_the_stored_provider(pr, monkeypatch, sweep):
-    # No cleanup runs, as if the CAO process died between the recheck and the bind.
-    from cli_agent_orchestrator.services import terminal_service
+    # No cleanup runs, as if the MUSELOOP process died between the recheck and the bind.
+    from museloop.services import terminal_service
 
     service = pr.env[0]
     real_end_claim = service.end_claim
@@ -633,7 +633,7 @@ async def test_a_crash_before_the_bind_leaves_only_the_stored_provider(pr, monke
 async def test_after_a_failed_routed_launch_the_claimless_path_checks_only_the_stored_provider(
     pr, monkeypatch
 ):
-    from cli_agent_orchestrator.services import terminal_service
+    from museloop.services import terminal_service
 
     monkeypatch.setattr(terminal_service, "get_max_terminals", lambda: 0)
     result = await invoke("assign", pr.name)
@@ -736,7 +736,7 @@ def test_AC9_smuggled_body_keys_change_nothing(pr, site):
     token = claim(pr.env, pr.name)["claim_id"]
     if site == "terminal":
         response = pr.client.post(
-            "/sessions/cao-session/terminals",
+            "/sessions/museloop-session/terminals",
             params={
                 "provider": "claude_code",
                 "agent_profile": pr.name,
@@ -748,7 +748,7 @@ def test_AC9_smuggled_body_keys_change_nothing(pr, site):
             json={"delegation_message": "inspect", "delegation_kind": "handoff", **SMUGGLED},
         )
     else:
-        response = raw_launch(pr, site, token, session_name="cao-session", **SMUGGLED)
+        response = raw_launch(pr, site, token, session_name="museloop-session", **SMUGGLED)
     assert response.status_code < 300, response.text
     (record,) = records(pr, "provider.route")
     assert record["options"] == ["claude_code", "codex"]
@@ -777,7 +777,7 @@ async def test_AC9_the_mcp_helpers_request_the_claims_provider(pr, path):
     delete_child()
 
 
-SRC = Path(__file__).resolve().parents[2] / "src" / "cli_agent_orchestrator"
+SRC = Path(__file__).resolve().parents[2] / "src" / "museloop"
 
 
 def _calls(name):
@@ -850,7 +850,7 @@ async def test_a_provider_auto_claim_always_gets_the_handoff_banner(pr, banner):
     assert result["success"], result
     assert ran(pr) == ["claude"]
     prompt = run_step_prompt(pr)
-    assert prompt.startswith("[CAO Handoff]") is banner
+    assert prompt.startswith("[MUSELOOP Handoff]") is banner
     assert prompt.endswith("inspect")
     assert ("(claude_code)" in result["message"]) is not banner
 

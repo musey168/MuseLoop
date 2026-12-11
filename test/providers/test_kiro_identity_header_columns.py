@@ -22,8 +22,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.providers.kiro_cli import IDENTITY_HEADER_READS, KiroCliProvider
-from cli_agent_orchestrator.providers.kiro_identity import (
+from museloop.providers.kiro_cli import IDENTITY_HEADER_READS, KiroCliProvider
+from museloop.providers.kiro_identity import (
     KIRO_FALLBACK_AGENTS,
     PLAN_MODE_AGENT,
     KiroAgentIdentityError,
@@ -90,8 +90,8 @@ def _provider_reading(screens, agent):
 
 async def _verify(backend, provider):
     with (
-        patch("cli_agent_orchestrator.providers.kiro_cli.get_backend", return_value=backend),
-        patch("cli_agent_orchestrator.providers.kiro_cli.IDENTITY_HEADER_READ_INTERVAL_S", 0),
+        patch("museloop.providers.kiro_cli.get_backend", return_value=backend),
+        patch("museloop.providers.kiro_cli.IDENTITY_HEADER_READ_INTERVAL_S", 0),
     ):
         await provider._verify_agent_identity()
 

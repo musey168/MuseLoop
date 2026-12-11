@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from cli_agent_orchestrator.providers import kimi_runtime_home as runtime
+from museloop.providers import kimi_runtime_home as runtime
 
 
 @pytest.fixture

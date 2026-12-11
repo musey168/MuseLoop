@@ -7,8 +7,8 @@ from unittest.mock import patch
 import frontmatter
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.utils import skill_injection
+from museloop.models.agent_profile import AgentProfile
+from museloop.utils import skill_injection
 
 
 def _write_agent_md(path: Path, name: str, description: str, body: str) -> None:
@@ -28,20 +28,20 @@ class TestComposeAgentPrompt:
     """Tests for compose_agent_prompt."""
 
     @pytest.mark.parametrize("prompt", [None, "", "   ", "\n"])
-    @patch("cli_agent_orchestrator.utils.skill_injection.build_skill_catalog", return_value="")
+    @patch("museloop.utils.skill_injection.build_skill_catalog", return_value="")
     def test_returns_none_when_prompt_and_catalog_are_empty(self, _mock_catalog, prompt):
         profile = AgentProfile(name="developer", description="Developer", prompt=prompt)
 
         assert skill_injection.compose_agent_prompt(profile) is None
 
-    @patch("cli_agent_orchestrator.utils.skill_injection.build_skill_catalog", return_value="")
+    @patch("museloop.utils.skill_injection.build_skill_catalog", return_value="")
     def test_returns_profile_prompt_when_only_prompt_is_set(self, _mock_catalog):
         profile = AgentProfile(name="developer", description="Developer", prompt="Profile prompt")
 
         assert skill_injection.compose_agent_prompt(profile) == "Profile prompt"
 
     @patch(
-        "cli_agent_orchestrator.utils.skill_injection.build_skill_catalog",
+        "museloop.utils.skill_injection.build_skill_catalog",
         return_value="## Available Skills\n\n- **python-testing**: Pytest conventions",
     )
     def test_returns_catalog_when_only_skills_exist(self, _mock_catalog):
@@ -52,7 +52,7 @@ class TestComposeAgentPrompt:
         )
 
     @patch(
-        "cli_agent_orchestrator.utils.skill_injection.build_skill_catalog",
+        "museloop.utils.skill_injection.build_skill_catalog",
         return_value="## Available Skills\n\n- **python-testing**: Pytest conventions",
     )
     def test_joins_prompt_and_catalog_with_blank_line(self, _mock_catalog):
@@ -62,7 +62,7 @@ class TestComposeAgentPrompt:
             "Profile prompt\n\n## Available Skills\n\n- **python-testing**: Pytest conventions"
         )
 
-    @patch("cli_agent_orchestrator.utils.skill_injection.build_skill_catalog", return_value="")
+    @patch("museloop.utils.skill_injection.build_skill_catalog", return_value="")
     def test_uses_base_prompt_when_provided(self, _mock_catalog):
         profile = AgentProfile(
             name="developer", description="Developer", prompt="Should be ignored"
@@ -72,7 +72,7 @@ class TestComposeAgentPrompt:
         assert result == "Custom base"
 
     @patch(
-        "cli_agent_orchestrator.utils.skill_injection.build_skill_catalog",
+        "museloop.utils.skill_injection.build_skill_catalog",
         return_value="## Available Skills",
     )
     def test_joins_base_prompt_and_catalog(self, _mock_catalog):
@@ -81,7 +81,7 @@ class TestComposeAgentPrompt:
         result = skill_injection.compose_agent_prompt(profile, base_prompt="Custom base")
         assert result == "Custom base\n\n## Available Skills"
 
-    @patch("cli_agent_orchestrator.utils.skill_injection.build_skill_catalog", return_value="")
+    @patch("museloop.utils.skill_injection.build_skill_catalog", return_value="")
     def test_base_prompt_empty_string_returns_none(self, _mock_catalog):
         profile = AgentProfile(name="developer", description="Developer", prompt="Has content")
 
@@ -99,7 +99,7 @@ class TestRefreshAgentMdPrompt:
         assert not missing_path.exists()
 
     @patch(
-        "cli_agent_orchestrator.utils.skill_injection.build_skill_catalog",
+        "museloop.utils.skill_injection.build_skill_catalog",
         return_value="## Available Skills",
     )
     def test_rewrites_body_preserving_frontmatter(self, _mock_catalog, tmp_path):
@@ -117,7 +117,7 @@ class TestRefreshAgentMdPrompt:
         assert post.metadata["description"] == "Developer agent"
         assert post.content == "New system prompt\n\n## Available Skills"
 
-    @patch("cli_agent_orchestrator.utils.skill_injection.build_skill_catalog", return_value="")
+    @patch("museloop.utils.skill_injection.build_skill_catalog", return_value="")
     def test_uses_system_prompt_over_profile_prompt(self, _mock_catalog, tmp_path):
         md_path = tmp_path / "developer.agent.md"
         _write_agent_md(md_path, "developer", "Developer", "Old body")
@@ -132,7 +132,7 @@ class TestRefreshAgentMdPrompt:
         skill_injection.refresh_agent_md_prompt(md_path, profile)
         assert _read_agent_md_body(md_path) == "System prompt wins"
 
-    @patch("cli_agent_orchestrator.utils.skill_injection.build_skill_catalog", return_value="")
+    @patch("museloop.utils.skill_injection.build_skill_catalog", return_value="")
     def test_falls_back_to_profile_prompt_when_no_system_prompt(self, _mock_catalog, tmp_path):
         md_path = tmp_path / "developer.agent.md"
         _write_agent_md(md_path, "developer", "Developer", "Old body")
@@ -143,7 +143,7 @@ class TestRefreshAgentMdPrompt:
         assert _read_agent_md_body(md_path) == "Fallback prompt"
 
     @patch(
-        "cli_agent_orchestrator.utils.skill_injection.build_skill_catalog",
+        "museloop.utils.skill_injection.build_skill_catalog",
         return_value="## Skills",
     )
     def test_writes_atomically_no_temp_file_left_behind(self, _mock_catalog, tmp_path):
@@ -166,7 +166,7 @@ class TestRefreshAgentMdPrompt:
         assert leftover_tmp == []
 
     @patch(
-        "cli_agent_orchestrator.utils.skill_injection.build_skill_catalog",
+        "museloop.utils.skill_injection.build_skill_catalog",
         return_value="## Skills",
     )
     def test_is_idempotent_for_same_prompt(self, _mock_catalog, tmp_path):
@@ -253,11 +253,11 @@ class TestRefreshInstalledAgentForProfile:
         assert "\\" not in stem
 
 
-class TestIsCaoManagedCopilotAgent:
+class TestIsMuseloopManagedCopilotAgent:
     """The context-file existence probe validates its segment before joining.
 
     The name comes from the frontmatter of a file already sitting in the Copilot
-    agents dir, so it is untrusted. An unsafe name is simply not CAO-managed.
+    agents dir, so it is untrusted. An unsafe name is simply not MUSELOOP-managed.
     """
 
     def test_valid_name_with_context_file_is_managed(self, tmp_path, monkeypatch):
@@ -266,14 +266,14 @@ class TestIsCaoManagedCopilotAgent:
         (context_dir / "developer.md").write_text("x", encoding="utf-8")
         monkeypatch.setattr(skill_injection, "AGENT_CONTEXT_DIR", context_dir)
 
-        assert skill_injection._is_cao_managed_copilot_agent("developer") is True
+        assert skill_injection._is_museloop_managed_copilot_agent("developer") is True
 
     def test_valid_name_without_context_file_is_not_managed(self, tmp_path, monkeypatch):
         context_dir = tmp_path / "context"
         context_dir.mkdir()
         monkeypatch.setattr(skill_injection, "AGENT_CONTEXT_DIR", context_dir)
 
-        assert skill_injection._is_cao_managed_copilot_agent("developer") is False
+        assert skill_injection._is_museloop_managed_copilot_agent("developer") is False
 
     @pytest.mark.parametrize("hostile", ["../../evil", "..", ".", "", "a/b", "a\\b", "a\x00b"])
     def test_unsafe_name_is_refused(self, tmp_path, monkeypatch, hostile):
@@ -281,14 +281,14 @@ class TestIsCaoManagedCopilotAgent:
         context_dir.mkdir()
         monkeypatch.setattr(skill_injection, "AGENT_CONTEXT_DIR", context_dir)
 
-        assert skill_injection._is_cao_managed_copilot_agent(hostile) is False
+        assert skill_injection._is_museloop_managed_copilot_agent(hostile) is False
 
     def test_configured_installed_dir_is_where_the_probe_looks(self, tmp_path, monkeypatch):
-        """The probe follows ``agents.dirs.cao_installed`` like the install writer.
+        """The probe follows ``agents.dirs.museloop_installed`` like the install writer.
 
         PR #493 moved the writer onto the configured directory; a probe still
         reading the constant would skip every agent installed under an override,
-        and ``cao skills refresh`` would silently leave them untouched.
+        and ``museloop skills refresh`` would silently leave them untouched.
         """
         constant_dir = tmp_path / "context"
         constant_dir.mkdir()
@@ -297,19 +297,19 @@ class TestIsCaoManagedCopilotAgent:
         (override_dir / "developer.md").write_text("x", encoding="utf-8")
         monkeypatch.setattr(skill_injection, "AGENT_CONTEXT_DIR", constant_dir)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
-            lambda: {"cao_installed": str(override_dir)},
+            "museloop.services.settings_service.get_agent_dirs",
+            lambda: {"museloop_installed": str(override_dir)},
         )
 
-        assert skill_injection._is_cao_managed_copilot_agent("developer") is True
-        assert skill_injection._is_cao_managed_copilot_agent("nobody") is False
+        assert skill_injection._is_museloop_managed_copilot_agent("developer") is True
+        assert skill_injection._is_museloop_managed_copilot_agent("nobody") is False
 
     def test_traversal_to_an_existing_file_outside_is_refused(self, tmp_path, monkeypatch):
         """The case that isolates the segment guard from the existence check.
 
         Without validation, ``"../evil"`` joins to ``<context>/../evil.md`` — a
         real file here — so the probe would answer True and treat an agent whose
-        context file lives OUTSIDE the context dir as CAO-managed, feeding it to
+        context file lives OUTSIDE the context dir as MUSELOOP-managed, feeding it to
         the refresh path. The guard makes the answer False.
         """
         context_dir = tmp_path / "context"
@@ -317,17 +317,17 @@ class TestIsCaoManagedCopilotAgent:
         (tmp_path / "evil.md").write_text("outside", encoding="utf-8")
         monkeypatch.setattr(skill_injection, "AGENT_CONTEXT_DIR", context_dir)
 
-        assert skill_injection._is_cao_managed_copilot_agent("../evil") is False
+        assert skill_injection._is_museloop_managed_copilot_agent("../evil") is False
 
 
-class TestRefreshAllCaoManagedAgents:
-    """Tests for refresh_all_cao_managed_agents."""
+class TestRefreshAllMuseloopManagedAgents:
+    """Tests for refresh_all_museloop_managed_agents."""
 
     def test_refreshes_copilot_agent_with_matching_context_file(self, tmp_path, monkeypatch):
         context_dir = tmp_path / "agent-context"
         copilot_dir = tmp_path / "copilot"
 
-        # Create context file (marks this as CAO-managed)
+        # Create context file (marks this as MUSELOOP-managed)
         context_file = context_dir / "developer.md"
         context_file.parent.mkdir(parents=True, exist_ok=True)
         context_file.write_text("context", encoding="utf-8")
@@ -345,7 +345,7 @@ class TestRefreshAllCaoManagedAgents:
         )
         monkeypatch.setattr(skill_injection, "build_skill_catalog", lambda: "## Available Skills")
 
-        refreshed = skill_injection.refresh_all_cao_managed_agents()
+        refreshed = skill_injection.refresh_all_museloop_managed_agents()
 
         assert refreshed == [copilot_path]
         assert _read_agent_md_body(copilot_path) == "Prompt\n\n## Available Skills"
@@ -355,7 +355,7 @@ class TestRefreshAllCaoManagedAgents:
         context_dir.mkdir(parents=True, exist_ok=True)
         copilot_dir = tmp_path / "copilot"
 
-        # No context file for this agent — not CAO-managed
+        # No context file for this agent — not MUSELOOP-managed
         copilot_path = copilot_dir / "external.agent.md"
         _write_agent_md(copilot_path, "external", "External agent", "External prompt")
         original_bytes = copilot_path.read_bytes()
@@ -363,7 +363,7 @@ class TestRefreshAllCaoManagedAgents:
         monkeypatch.setattr(skill_injection, "AGENT_CONTEXT_DIR", context_dir)
         monkeypatch.setattr(skill_injection, "COPILOT_AGENTS_DIR", copilot_dir)
 
-        assert skill_injection.refresh_all_cao_managed_agents() == []
+        assert skill_injection.refresh_all_museloop_managed_agents() == []
         assert copilot_path.read_bytes() == original_bytes
 
     @pytest.mark.parametrize(
@@ -402,14 +402,14 @@ class TestRefreshAllCaoManagedAgents:
         monkeypatch.setattr(skill_injection, "build_skill_catalog", lambda: "## Available Skills")
 
         with caplog.at_level(logging.WARNING):
-            refreshed = skill_injection.refresh_all_cao_managed_agents()
+            refreshed = skill_injection.refresh_all_museloop_managed_agents()
 
         assert refreshed == [good_path]
         assert "source profile could not be loaded" in caplog.text
         assert "missing" in caplog.text
         assert missing_path.read_bytes() == missing_original
 
-    def test_refreshes_only_cao_managed_copilot_agents(self, tmp_path, monkeypatch):
+    def test_refreshes_only_museloop_managed_copilot_agents(self, tmp_path, monkeypatch):
         context_dir = tmp_path / "agent-context"
         copilot_dir = tmp_path / "copilot"
 
@@ -436,7 +436,7 @@ class TestRefreshAllCaoManagedAgents:
         monkeypatch.setattr(skill_injection, "load_agent_profile", load_profile)
         monkeypatch.setattr(skill_injection, "build_skill_catalog", lambda: "## Available Skills")
 
-        refreshed = skill_injection.refresh_all_cao_managed_agents()
+        refreshed = skill_injection.refresh_all_museloop_managed_agents()
 
         assert refreshed == [managed_copilot]
         assert (
@@ -451,7 +451,7 @@ def test_batch_skips_reserved_file_and_refreshes_next_agent(
 ):
     from unittest.mock import Mock
 
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     reserved = "ACDC-log_triage-3f9a"
     copilot = tmp_path / "copilot"
@@ -468,7 +468,7 @@ def test_batch_skips_reserved_file_and_refreshes_next_agent(
     before = rejected.read_bytes()
     monkeypatch.setattr(skill_injection, "COPILOT_AGENTS_DIR", copilot)
     monkeypatch.setattr(skill_injection, "AGENT_CONTEXT_DIR", context)
-    monkeypatch.setattr(settings_service, "get_agent_dirs", lambda: {"cao_installed": str(context)})
+    monkeypatch.setattr(settings_service, "get_agent_dirs", lambda: {"museloop_installed": str(context)})
     loader = Mock(
         side_effect=lambda value: AgentProfile(
             name=reserved if reserved_at == "loaded" and value == "ordinary" else value,
@@ -479,7 +479,7 @@ def test_batch_skips_reserved_file_and_refreshes_next_agent(
     monkeypatch.setattr(skill_injection, "load_agent_profile", loader)
     monkeypatch.setattr(skill_injection, "build_skill_catalog", lambda: "")
     with caplog.at_level(logging.WARNING, logger=skill_injection.__name__):
-        result = skill_injection.refresh_all_cao_managed_agents()
+        result = skill_injection.refresh_all_museloop_managed_agents()
     assert result == [normal]
     assert rejected.read_bytes() == before
     assert "Refreshed prompt" in normal.read_text()
@@ -510,12 +510,12 @@ def test_unmanaged_reserved_agent_is_skipped_silently(tmp_path, monkeypatch, cap
     loader = Mock()
     monkeypatch.setattr(skill_injection, "load_agent_profile", loader)
     with caplog.at_level(logging.WARNING, logger=skill_injection.__name__):
-        result = skill_injection.refresh_all_cao_managed_agents()
+        result = skill_injection.refresh_all_museloop_managed_agents()
     assert result == []
     assert target.read_bytes() == before
     loader.assert_not_called()
     assert not [
         r
         for r in caplog.records
-        if r.name == skill_injection.__name__ and "CAO-managed" in r.message
+        if r.name == skill_injection.__name__ and "MUSELOOP-managed" in r.message
     ]

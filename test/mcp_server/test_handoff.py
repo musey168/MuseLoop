@@ -4,7 +4,7 @@ Single-seam refactor (issue #312, N0): ``_handoff_impl`` was rewritten from a
 six-call client-side loop into ONE call to ``POST /terminals/run-step``. These
 tests preserve every OBSERVABLE behavior of the old suite (BR-8) — codex banner
 content, no-banner for other providers, supervisor id from env, codex fast-fail
-when CAO_TERMINAL_ID is unset, terminal_id surfacing, success on completion —
+when MUSELOOP_TERMINAL_ID is unset, terminal_id surfacing, success on completion —
 but assert them against the new single-call design rather than the old internal
 mocks. (BR-8 explicitly makes observable behavior, not caller code, the
 contract; the caller is deliberately rewritten.)
@@ -17,7 +17,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.utils.orchestration import (
+from museloop.utils.orchestration import (
     HandoffContext,
     _handoff_impl,
     _shape_handoff_message,
@@ -53,9 +53,9 @@ class TestShapeHandoffMessage:
     """The codex prompt-shaping that stays caller-side (was _send_direct_input_handoff)."""
 
     def test_codex_prepends_banner_with_supervisor_id(self):
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "a1b2c3d4"}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
             shaped = _shape_handoff_message("codex", "Implement hello world")
-        assert shaped.startswith("[CAO Handoff]")
+        assert shaped.startswith("[MUSELOOP Handoff]")
         assert "a1b2c3d4" in shaped
         assert "Implement hello world" in shaped
         assert "Do NOT use send_message" in shaped
@@ -70,21 +70,21 @@ class TestShapeHandoffMessage:
 
     def test_codex_no_env_raises(self):
         with patch.dict(os.environ, {}, clear=True):
-            with pytest.raises(ValueError, match="CAO_TERMINAL_ID not set"):
+            with pytest.raises(ValueError, match="MUSELOOP_TERMINAL_ID not set"):
                 _shape_handoff_message("codex", "Do task")
 
 
 class TestHandoffMessageContext:
     """Handoff sends the shaped prompt to the run-step endpoint."""
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_codex_provider_sends_banner_to_endpoint(self, mock_provider, _nudge):
-        """Codex handoff posts the [CAO Handoff] banner as the prompt."""
+        """Codex handoff posts the [MUSELOOP Handoff] banner as the prompt."""
         mock_provider.return_value = _ctx("codex")
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "a1b2c3d4"}):
-            with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}):
+            with patch("museloop.utils.orchestration.requests") as mock_requests:
                 mock_requests.post.return_value = _ok_run_step_response()
                 mock_requests.Timeout = Exception
 
@@ -96,17 +96,17 @@ class TestHandoffMessageContext:
         url = mock_requests.post.call_args[0][0]
         assert url.endswith("/terminals/run-step")
         sent_prompt = mock_requests.post.call_args[1]["json"]["prompt"]
-        assert sent_prompt.startswith("[CAO Handoff]")
+        assert sent_prompt.startswith("[MUSELOOP Handoff]")
         assert "a1b2c3d4" in sent_prompt
         assert "Implement hello world" in sent_prompt
         assert "Do NOT use send_message" in sent_prompt
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_claude_code_provider_no_banner(self, mock_provider, _nudge):
         mock_provider.return_value = _ctx("claude_code")
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = _ok_run_step_response()
             mock_requests.Timeout = Exception
 
@@ -116,12 +116,12 @@ class TestHandoffMessageContext:
         sent_prompt = mock_requests.post.call_args[1]["json"]["prompt"]
         assert sent_prompt == "Implement hello world"
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_kiro_cli_provider_no_banner(self, mock_provider, _nudge):
         mock_provider.return_value = _ctx("kiro_cli")
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = _ok_run_step_response()
             mock_requests.Timeout = Exception
 
@@ -131,13 +131,13 @@ class TestHandoffMessageContext:
         sent_prompt = mock_requests.post.call_args[1]["json"]["prompt"]
         assert sent_prompt == "Implement hello world"
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_codex_banner_supervisor_id_from_env(self, mock_provider, _nudge):
         mock_provider.return_value = _ctx("codex")
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "c0ffee01"}):
-            with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "c0ffee01"}):
+            with patch("museloop.utils.orchestration.requests") as mock_requests:
                 mock_requests.post.return_value = _ok_run_step_response()
                 mock_requests.Timeout = Exception
 
@@ -147,32 +147,32 @@ class TestHandoffMessageContext:
         assert "c0ffee01" in sent_prompt
         assert "Build feature X" in sent_prompt
 
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_codex_fast_fail_when_no_env(self, mock_provider):
-        """Codex handoff with no CAO_TERMINAL_ID fails visibly and never posts a
+        """Codex handoff with no MUSELOOP_TERMINAL_ID fails visibly and never posts a
         step (issue #284) — never tell a worker its supervisor is 'unknown'."""
         mock_provider.return_value = _ctx("codex")
 
         with patch.dict(os.environ, {}, clear=True):
-            with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+            with patch("museloop.utils.orchestration.requests") as mock_requests:
                 mock_requests.Timeout = Exception
                 result = asyncio.run(_handoff_impl("developer", "Do task"))
 
         assert result.success is False
-        assert "CAO_TERMINAL_ID not set" in result.message
+        assert "MUSELOOP_TERMINAL_ID not set" in result.message
         # Fast-fail: no step is run at all.
         mock_requests.post.assert_not_called()
         # No terminal was created, so none to surface.
         assert result.terminal_id is None
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_codex_original_message_preserved(self, mock_provider, _nudge):
         mock_provider.return_value = _ctx("codex")
         original = "Implement the task described in /path/to/task.md. Write tests."
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "deadbeef"}):
-            with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "deadbeef"}):
+            with patch("museloop.utils.orchestration.requests") as mock_requests:
                 mock_requests.post.return_value = _ok_run_step_response()
                 mock_requests.Timeout = Exception
                 asyncio.run(_handoff_impl("developer", original))
@@ -180,12 +180,12 @@ class TestHandoffMessageContext:
         sent_prompt = mock_requests.post.call_args[1]["json"]["prompt"]
         assert sent_prompt.endswith(original)
 
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_terminal_id_none_when_provider_resolution_fails(self, mock_provider):
         """When provider resolution fails (no terminal created), report none."""
         mock_provider.side_effect = Exception("session not found")
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.Timeout = Exception
             result = asyncio.run(_handoff_impl("developer", "Do task"))
 
@@ -198,14 +198,14 @@ class TestHandoffMessageContext:
 class TestHandoffOutcomes:
     """Success/failure outcome semantics preserved through the single endpoint."""
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_success_returns_output_and_terminal_id(self, mock_provider, _nudge):
         """On success the worker output + terminal id are surfaced; the server
         owns teardown (the request asks for teardown=True)."""
         mock_provider.return_value = _ctx("kiro_cli")
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = _ok_run_step_response(
                 terminal_id="dev-t1", last_message="done"
             )
@@ -229,48 +229,48 @@ class TestHandoffOutcomes:
         # The single combined call requests server-side teardown.
         assert mock_requests.post.call_args[1]["json"]["teardown"] is True
 
-    @patch("cli_agent_orchestrator.utils.orchestration.get_local_bearer", return_value="tok")
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration.get_local_bearer", return_value="tok")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_attaches_bearer_when_auth_enabled(self, mock_provider, _nudge, _bearer):
         """Review on PR #634: the run-step POST carries the local bearer when configured."""
         mock_provider.return_value = _ctx("kiro_cli")
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = _ok_run_step_response()
             mock_requests.Timeout = Exception
             asyncio.run(_handoff_impl("developer", "Do task"))
 
         assert mock_requests.post.call_args[1]["headers"] == {"Authorization": "Bearer tok"}
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_use_worktree_defaults_to_false_in_the_payload(self, mock_provider, _nudge):
         """issue #100 Phase 1: unconditionally present in the payload (unlike
         the Optional fields above) so the server always sees an explicit
         value, matching RunStepRequest's own unconditional default."""
         mock_provider.return_value = _ctx("kiro_cli")
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = _ok_run_step_response()
             mock_requests.Timeout = Exception
             asyncio.run(_handoff_impl("developer", "Do task"))
 
         assert mock_requests.post.call_args[1]["json"]["use_worktree"] is False
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_use_worktree_true_reaches_the_payload(self, mock_provider, _nudge):
         mock_provider.return_value = _ctx("kiro_cli")
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = _ok_run_step_response()
             mock_requests.Timeout = Exception
             asyncio.run(_handoff_impl("developer", "Do task", use_worktree=True))
 
         assert mock_requests.post.call_args[1]["json"]["use_worktree"] is True
 
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_endpoint_504_maps_to_timeout_result(self, mock_provider):
         """A 504 (worker ran long) becomes a timeout failure and reads the live
         terminal id from the STRUCTURED detail field (not a regex scrape)."""
@@ -285,7 +285,7 @@ class TestHandoffOutcomes:
                 "terminal_id": "a1b2c3d4",
             }
         }
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = timeout_resp
             mock_requests.Timeout = Exception
             result = asyncio.run(_handoff_impl("developer", "Do task", timeout=600))
@@ -294,7 +294,7 @@ class TestHandoffOutcomes:
         assert "timed out after 600 seconds" in result.message
         assert result.terminal_id == "a1b2c3d4"
 
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_endpoint_502_maps_to_worker_errored_result(self, mock_provider):
         """A 502 (worker CRASHED) is reported as an error — NOT as a timeout —
         so a fast crash is not mislabeled as an N-second timeout."""
@@ -309,7 +309,7 @@ class TestHandoffOutcomes:
                 "terminal_id": "a1b2c3d4",
             }
         }
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = crash_resp
             mock_requests.Timeout = Exception
             result = asyncio.run(_handoff_impl("developer", "Do task", timeout=600))
@@ -319,7 +319,7 @@ class TestHandoffOutcomes:
         assert "timed out" not in result.message
         assert result.terminal_id == "a1b2c3d4"
 
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_legacy_string_detail_still_scrapes_terminal_id(self, mock_provider):
         """Backward-compat: an older server returning a plain-string detail still
         yields the terminal id via the regex fallback."""
@@ -330,7 +330,7 @@ class TestHandoffOutcomes:
         legacy_resp.json.return_value = {
             "detail": "step on terminal a1b2c3d4 did not complete within 600s"
         }
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = legacy_resp
             mock_requests.Timeout = Exception
             result = asyncio.run(_handoff_impl("developer", "Do task", timeout=600))
@@ -338,8 +338,8 @@ class TestHandoffOutcomes:
         assert result.success is False
         assert result.terminal_id == "a1b2c3d4"
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_malformed_200_surfaces_failure(self, mock_provider, _nudge):
         """A 200 with no last_message must be a failure, not a silent
         success-with-None."""
@@ -348,7 +348,7 @@ class TestHandoffOutcomes:
         bad_resp = MagicMock()
         bad_resp.status_code = 200
         bad_resp.json.return_value = {"terminal_id": "dev-t1"}  # no last_message
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = bad_resp
             mock_requests.Timeout = Exception
             result = asyncio.run(_handoff_impl("developer", "Do task"))
@@ -357,14 +357,14 @@ class TestHandoffOutcomes:
         assert "malformed" in result.message
         assert result.terminal_id == "dev-t1"
 
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_endpoint_500_maps_to_failure_result(self, mock_provider):
         mock_provider.return_value = _ctx("kiro_cli")
 
         err_resp = MagicMock()
         err_resp.status_code = 500
         err_resp.json.return_value = {"detail": "Failed to run step: boom"}
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = err_resp
             mock_requests.Timeout = Exception
             result = asyncio.run(_handoff_impl("developer", "Do task"))
@@ -380,36 +380,36 @@ class TestHandoffContextPropagation:
     in the SAME tmux session with #284 callback routing + tool inheritance — the
     observable behavior the old six-call _create_terminal path provided."""
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_supervisor_context_in_payload(self, mock_provider, _nudge):
         mock_provider.return_value = _ctx(
             "kiro_cli",
-            session_name="cao-a1b2c3d4",
+            session_name="museloop-a1b2c3d4",
             caller_id="sup-abc",
             allowed_tools=["fs_read", "fs_write"],
         )
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = _ok_run_step_response()
             mock_requests.Timeout = Exception
             result = asyncio.run(_handoff_impl("developer", "Do task"))
 
         assert result.success is True
         payload = mock_requests.post.call_args[1]["json"]
-        assert payload["session_name"] == "cao-a1b2c3d4"
+        assert payload["session_name"] == "museloop-a1b2c3d4"
         assert payload["caller_id"] == "sup-abc"
         assert payload["allowed_tools"] == ["fs_read", "fs_write"]
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_no_supervisor_omits_session_and_caller(self, mock_provider, _nudge):
-        """Outside a CAO terminal there is no supervisor: the payload omits
+        """Outside a MUSELOOP terminal there is no supervisor: the payload omits
         session_name/caller_id/allowed_tools so the server auto-creates a fresh
         session (new_session=True)."""
         mock_provider.return_value = _ctx("kiro_cli")  # all context None
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = _ok_run_step_response()
             mock_requests.Timeout = Exception
             result = asyncio.run(_handoff_impl("developer", "Do task"))
@@ -425,12 +425,12 @@ class TestHandoffModelOverride:
     """handoff's own `model` parameter -- an explicit per-call model override
     for the worker, threaded through to the run-step payload."""
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_mcode_omits_kiro_engine_and_forwards_model(self, mock_provider, _nudge):
         mock_provider.return_value = _ctx("mcode")
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = _ok_run_step_response()
             mock_requests.Timeout = Exception
             result = asyncio.run(
@@ -447,12 +447,12 @@ class TestHandoffModelOverride:
         assert "engine" not in payload
         assert payload["model"] == "MiniMax-M2.1"
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_model_is_forwarded_in_payload(self, mock_provider, _nudge):
         mock_provider.return_value = _ctx("claude_code")
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = _ok_run_step_response()
             mock_requests.Timeout = Exception
             result = asyncio.run(_handoff_impl("developer", "Do task", model="fable-5"))
@@ -461,15 +461,15 @@ class TestHandoffModelOverride:
         payload = mock_requests.post.call_args[1]["json"]
         assert payload["model"] == "fable-5"
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_omitted_model_is_absent_from_payload(self, mock_provider, _nudge):
         """No model given -> no 'model' key at all (not None), matching the
         existing convention for every other optional field on this payload
         (session_name/caller_id/allowed_tools/working_directory above)."""
         mock_provider.return_value = _ctx("claude_code")
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = _ok_run_step_response()
             mock_requests.Timeout = Exception
             result = asyncio.run(_handoff_impl("developer", "Do task"))
@@ -483,10 +483,10 @@ class TestResolveHandoffProvider:
     """_resolve_handoff_provider extracts the full supervisor context (not just
     the provider) from the supervisor terminal metadata."""
 
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_child_allowed_tools")
-    @patch("cli_agent_orchestrator.utils.orchestration.resolve_provider")
-    def test_inside_cao_terminal_extracts_context(self, mock_resolve, mock_child_tools):
-        from cli_agent_orchestrator.utils.orchestration import _resolve_handoff_provider
+    @patch("museloop.utils.orchestration._resolve_child_allowed_tools")
+    @patch("museloop.utils.orchestration.resolve_provider")
+    def test_inside_museloop_terminal_extracts_context(self, mock_resolve, mock_child_tools):
+        from museloop.utils.orchestration import _resolve_handoff_provider
 
         mock_resolve.return_value = "kiro_cli"
         mock_child_tools.return_value = "fs_read,fs_write"
@@ -494,24 +494,24 @@ class TestResolveHandoffProvider:
         meta.status_code = 200
         meta.json.return_value = {
             "provider": "kiro_cli",
-            "session_name": "cao-sup",
+            "session_name": "museloop-sup",
             "allowed_tools": ["fs_read", "fs_write", "execute_bash"],
         }
         meta.raise_for_status.return_value = None
 
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": "c0ffee01"}):
-            with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": "c0ffee01"}):
+            with patch("museloop.utils.orchestration.requests") as mock_requests:
                 mock_requests.get.return_value = meta
                 ctx = _resolve_handoff_provider("developer")
 
         assert ctx.provider == "kiro_cli"
-        assert ctx.session_name == "cao-sup"
+        assert ctx.session_name == "museloop-sup"
         assert ctx.caller_id == "c0ffee01"
         assert ctx.allowed_tools == ["fs_read", "fs_write"]
 
-    @patch("cli_agent_orchestrator.utils.orchestration.resolve_provider")
-    def test_outside_cao_terminal_yields_empty_context(self, mock_resolve):
-        from cli_agent_orchestrator.utils.orchestration import _resolve_handoff_provider
+    @patch("museloop.utils.orchestration.resolve_provider")
+    def test_outside_museloop_terminal_yields_empty_context(self, mock_resolve):
+        from museloop.utils.orchestration import _resolve_handoff_provider
 
         mock_resolve.return_value = "kiro_cli"
         with patch.dict(os.environ, {}, clear=True):
@@ -531,9 +531,9 @@ class TestHandoffEarlyTerminalId:
     passes unchanged, which is what proves this class's new branches are
     additive rather than a behavior change to the existing tool."""
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_on_terminal_id_called_before_run_step_completes(
         self, mock_create, mock_provider, _nudge
     ):
@@ -546,9 +546,9 @@ class TestHandoffEarlyTerminalId:
         seen = []
 
         with (
-            patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests,
+            patch("museloop.utils.orchestration.requests") as mock_requests,
             patch(
-                "cli_agent_orchestrator.utils.orchestration.synchronous_create_timeout",
+                "museloop.utils.orchestration.synchronous_create_timeout",
                 return_value=(5.0, 430.0),
             ) as mock_budget,
         ):
@@ -564,14 +564,14 @@ class TestHandoffEarlyTerminalId:
         mock_budget.assert_called_once_with("developer")
         assert mock_create.call_args[1]["create_timeout"] == (5.0, 430.0)
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_synchronous_create_budget_follows_provider_init_timeout(
         self, mock_create, mock_provider, _nudge
     ):
         """Issue #710 (review on PR #1002, P2-1): the early-terminal-id path
-        creates the worker SYNCHRONOUSLY, so cao-server does not answer until
+        creates the worker SYNCHRONOUSLY, so museloop-server does not answer until
         ``provider.initialize()`` returns. A flat 150s (#634) was below a
         successful Claude init at 3T=180s. The budget must now be a
         ``(connect, read)`` tuple whose read half moves with
@@ -583,16 +583,16 @@ class TestHandoffEarlyTerminalId:
         reads = []
         for init_timeout in (60, 240):
             with (
-                patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests,
+                patch("museloop.utils.orchestration.requests") as mock_requests,
                 patch(
-                    "cli_agent_orchestrator.services.settings_service.get_server_settings",
+                    "museloop.services.settings_service.get_server_settings",
                     return_value={
                         "provider_init_timeout": init_timeout,
                         "mcp_request_timeout": 30,
                     },
                 ),
                 patch(
-                    "cli_agent_orchestrator.utils.agent_profiles.load_launch_profile",
+                    "museloop.utils.agent_profiles.load_launch_profile",
                     side_effect=FileNotFoundError("no override on this box"),
                 ),
             ):
@@ -611,9 +611,9 @@ class TestHandoffEarlyTerminalId:
 
         assert reads[1] > reads[0]
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_on_terminal_id_exception_is_swallowed(self, mock_create, mock_provider, _nudge):
         """A broken callback (e.g. a stderr write that fails) must not break
         the handoff itself, mirroring run_agent_step's own on_terminal_created
@@ -624,7 +624,7 @@ class TestHandoffEarlyTerminalId:
         def _boom(_tid):
             raise RuntimeError("stderr closed")
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = _ok_run_step_response(terminal_id="dev-t1")
             mock_requests.Timeout = Exception
             result = asyncio.run(_handoff_impl("developer", "Do task", on_terminal_id=_boom))
@@ -632,9 +632,9 @@ class TestHandoffEarlyTerminalId:
         assert result.success is True
         assert result.terminal_id == "dev-t1"
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_waiting_path_reuses_the_created_terminal_not_a_fresh_one(
         self, mock_create, mock_provider, _nudge
     ):
@@ -644,7 +644,7 @@ class TestHandoffEarlyTerminalId:
         mock_provider.return_value = _ctx("kiro_cli")
         mock_create.return_value = ("dev-t1", "kiro_cli")
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = _ok_run_step_response(terminal_id="dev-t1")
             mock_requests.Timeout = Exception
             asyncio.run(_handoff_impl("developer", "Do task", on_terminal_id=lambda _: None))
@@ -668,10 +668,10 @@ class TestHandoffEarlyTerminalId:
         ):
             assert ignored_field not in payload
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
-    @patch("cli_agent_orchestrator.utils.orchestration._delete_terminal_impl")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._delete_terminal_impl")
     def test_waiting_path_tears_down_the_terminal_on_success(
         self, mock_delete, mock_create, mock_provider, _nudge
     ):
@@ -684,7 +684,7 @@ class TestHandoffEarlyTerminalId:
         mock_create.return_value = ("dev-t1", "kiro_cli")
         mock_delete.return_value = {"success": True, "message": "Terminal dev-t1 deleted"}
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = _ok_run_step_response(terminal_id="dev-t1")
             mock_requests.Timeout = Exception
             result = asyncio.run(
@@ -696,9 +696,9 @@ class TestHandoffEarlyTerminalId:
         # terminal.keep_finished is on; with it off this is the same delete.
         mock_delete.assert_called_once_with("dev-t1", check_binding=False, keep_if_enabled=True)
 
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
-    @patch("cli_agent_orchestrator.utils.orchestration._delete_terminal_impl")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._delete_terminal_impl")
     def test_waiting_path_leaves_the_terminal_alive_on_failure(
         self, mock_delete, mock_create, mock_provider
     ):
@@ -718,7 +718,7 @@ class TestHandoffEarlyTerminalId:
                 "terminal_id": "dev-t1",
             }
         }
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = timeout_resp
             mock_requests.Timeout = Exception
             result = asyncio.run(
@@ -729,10 +729,10 @@ class TestHandoffEarlyTerminalId:
         assert result.terminal_id == "dev-t1"
         mock_delete.assert_not_called()
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
-    @patch("cli_agent_orchestrator.utils.orchestration._delete_terminal_impl")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._delete_terminal_impl")
     def test_waiting_path_teardown_failure_does_not_mask_success(
         self, mock_delete, mock_create, mock_provider, _nudge
     ):
@@ -743,7 +743,7 @@ class TestHandoffEarlyTerminalId:
         mock_create.return_value = ("dev-t1", "kiro_cli")
         mock_delete.return_value = {"success": False, "message": "cleanup pending"}
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = _ok_run_step_response(terminal_id="dev-t1")
             mock_requests.Timeout = Exception
             result = asyncio.run(
@@ -755,9 +755,9 @@ class TestHandoffEarlyTerminalId:
         # terminal.keep_finished is on; with it off this is the same delete.
         mock_delete.assert_called_once_with("dev-t1", check_binding=False, keep_if_enabled=True)
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_waiting_path_still_forwards_engine_since_reuse_validates_it(
         self, mock_create, mock_provider, _nudge
     ):
@@ -767,7 +767,7 @@ class TestHandoffEarlyTerminalId:
         mock_provider.return_value = _ctx("kiro_cli")
         mock_create.return_value = ("dev-t1", "kiro_cli")
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = _ok_run_step_response(terminal_id="dev-t1")
             mock_requests.Timeout = Exception
             asyncio.run(
@@ -776,9 +776,9 @@ class TestHandoffEarlyTerminalId:
 
         assert mock_requests.post.call_args[1]["json"]["engine"] == "v2"
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_waiting_path_omits_engine_for_a_non_kiro_provider(
         self, mock_create, mock_provider, _nudge
     ):
@@ -796,7 +796,7 @@ class TestHandoffEarlyTerminalId:
         mock_provider.return_value = _ctx("mcode")
         mock_create.return_value = ("dev-t1", "mcode")
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = _ok_run_step_response(terminal_id="dev-t1")
             mock_requests.Timeout = Exception
             asyncio.run(
@@ -805,9 +805,9 @@ class TestHandoffEarlyTerminalId:
 
         assert "engine" not in mock_requests.post.call_args[1]["json"]
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_waiting_path_forwards_idempotency_key_to_create_terminal(
         self, mock_create, mock_provider, _nudge
     ):
@@ -824,7 +824,7 @@ class TestHandoffEarlyTerminalId:
         mock_provider.return_value = _ctx("kiro_cli")
         mock_create.return_value = ("dev-t1", "kiro_cli")
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = _ok_run_step_response(terminal_id="dev-t1")
             mock_requests.Timeout = Exception
             asyncio.run(
@@ -838,16 +838,16 @@ class TestHandoffEarlyTerminalId:
 
         assert mock_create.call_args[1]["idempotency_key"] == "retry-1"
 
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
-    @patch("cli_agent_orchestrator.utils.orchestration._send_direct_input_handoff")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._send_direct_input_handoff")
     def test_no_wait_sends_input_and_returns_without_calling_run_step(
         self, mock_send, mock_create, mock_provider
     ):
         mock_provider.return_value = _ctx("kiro_cli")
         mock_create.return_value = ("dev-t1", "kiro_cli")
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             result = asyncio.run(_handoff_impl("developer", "Do task", wait=False))
 
         mock_send.assert_called_once_with("dev-t1", "kiro_cli", "Do task")
@@ -856,13 +856,13 @@ class TestHandoffEarlyTerminalId:
         assert result.terminal_id == "dev-t1"
         assert result.output is None
         assert "not waiting" in result.message
-        assert "cao agent status dev-t1" in result.message
-        assert "cao agent result dev-t1" in result.message
-        assert "cao agent cancel --delete dev-t1" in result.message
+        assert "museloop agent status dev-t1" in result.message
+        assert "museloop agent result dev-t1" in result.message
+        assert "museloop agent cancel --delete dev-t1" in result.message
 
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
-    @patch("cli_agent_orchestrator.utils.orchestration._send_direct_input_handoff")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._send_direct_input_handoff")
     def test_no_wait_still_fires_on_terminal_id(self, mock_send, mock_create, mock_provider):
         mock_provider.return_value = _ctx("kiro_cli")
         mock_create.return_value = ("dev-t1", "kiro_cli")
@@ -872,10 +872,10 @@ class TestHandoffEarlyTerminalId:
 
         assert seen == ["dev-t1"]
 
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_codex_fast_fail_applies_to_no_wait_too(self, mock_create, mock_provider):
-        """The codex CAO_TERMINAL_ID guard runs before ANY path branches --
+        """The codex MUSELOOP_TERMINAL_ID guard runs before ANY path branches --
         including --no-wait, which must not create an orphan terminal either."""
         mock_provider.return_value = _ctx("codex")
 
@@ -883,7 +883,7 @@ class TestHandoffEarlyTerminalId:
             result = asyncio.run(_handoff_impl("developer", "Do task", wait=False))
 
         assert result.success is False
-        assert "CAO_TERMINAL_ID not set" in result.message
+        assert "MUSELOOP_TERMINAL_ID not set" in result.message
         mock_create.assert_not_called()
 
 
@@ -905,7 +905,7 @@ class TestHandoffSlowCreateSurfacesTerminalId:
         import threading
         import time
 
-        from cli_agent_orchestrator.utils import orchestration
+        from museloop.utils import orchestration
 
         created_terminal_ids = []
 
@@ -915,7 +915,7 @@ class TestHandoffSlowCreateSurfacesTerminalId:
 
             def do_POST(self):  # noqa: N802 -- stdlib handler naming
                 if self.path.split("?", 1)[0] == "/sessions":
-                    # Stand-in for cao-server taking a while to finish
+                    # Stand-in for museloop-server taking a while to finish
                     # provider.initialize(), well inside the client timeout so a
                     # slow CI runner cannot turn it into a spurious timeout.
                     time.sleep(0.3)
@@ -943,7 +943,7 @@ class TestHandoffSlowCreateSurfacesTerminalId:
         monkeypatch.setattr(orchestration, "synchronous_create_timeout", lambda *_a, **_k: 3.0)
         # Unset, so handoff takes the new-session POST /sessions branch, the only
         # one the stand-in server implements.
-        monkeypatch.delenv("CAO_TERMINAL_ID", raising=False)
+        monkeypatch.delenv("MUSELOOP_TERMINAL_ID", raising=False)
 
         try:
             reported = []
@@ -982,7 +982,7 @@ class TestHandoffCreateTimeoutRecovery:
         import time
         from urllib.parse import parse_qs
 
-        from cli_agent_orchestrator.utils import orchestration
+        from museloop.utils import orchestration
 
         committed = {}
         init_done = {}
@@ -1042,7 +1042,7 @@ class TestHandoffCreateTimeoutRecovery:
         # starts at ~1.0s and is held only until init settles at ~1.2s, so it
         # uses ~0.2s of its own 1.0s budget: ample headroom on a loaded runner.
         monkeypatch.setattr(orchestration, "synchronous_create_timeout", lambda *_a, **_k: 1.0)
-        monkeypatch.delenv("CAO_TERMINAL_ID", raising=False)
+        monkeypatch.delenv("MUSELOOP_TERMINAL_ID", raising=False)
         try:
             reported = []
             result = asyncio.run(
@@ -1065,9 +1065,9 @@ class TestHandoffCreateTimeoutRecovery:
         # Input went in only after initialization had finished.
         assert server.sent_when_ready is True
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_connect_timeout_retry_keeps_the_full_budget_and_key(
         self, mock_create, mock_provider, _nudge
     ):
@@ -1082,9 +1082,9 @@ class TestHandoffCreateTimeoutRecovery:
             ("dev-t1", "kiro_cli"),
         ]
         with (
-            patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests,
+            patch("museloop.utils.orchestration.requests") as mock_requests,
             patch(
-                "cli_agent_orchestrator.utils.orchestration.synchronous_create_timeout",
+                "museloop.utils.orchestration.synchronous_create_timeout",
                 return_value=(5.0, 430.0),
             ),
         ):
@@ -1102,9 +1102,9 @@ class TestHandoffCreateTimeoutRecovery:
         assert timeouts == [(5.0, 430.0), (5.0, 430.0)]
         assert len(keys) == 1 and None not in keys
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_retries_are_bounded_and_nothing_committed_reports_no_id(
         self, mock_create, mock_provider, _nudge
     ):
@@ -1112,12 +1112,12 @@ class TestHandoffCreateTimeoutRecovery:
         fails as before, with no terminal_id to report."""
         import requests
 
-        from cli_agent_orchestrator.utils.orchestration import _HANDOFF_CREATE_ATTEMPTS
+        from museloop.utils.orchestration import _HANDOFF_CREATE_ATTEMPTS
 
         mock_provider.return_value = _ctx("kiro_cli")
         mock_create.side_effect = requests.exceptions.ReadTimeout("read timed out")
         seen = []
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.exceptions = requests.exceptions
             mock_requests.Timeout = requests.Timeout
             result = asyncio.run(_handoff_impl("developer", "Do task", on_terminal_id=seen.append))
@@ -1133,9 +1133,9 @@ class TestHandoffCreateTimeoutRecovery:
         assert flags == [False] * _HANDOFF_CREATE_ATTEMPTS + [True]
 
     @pytest.mark.parametrize("wait", [True, False])
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_exhausted_wait_still_reports_the_committed_terminal_id(
         self, mock_create, mock_provider, _nudge, wait
     ):
@@ -1145,14 +1145,14 @@ class TestHandoffCreateTimeoutRecovery:
         terminal has not finished initializing."""
         import requests
 
-        from cli_agent_orchestrator.utils.orchestration import _HANDOFF_CREATE_ATTEMPTS
+        from museloop.utils.orchestration import _HANDOFF_CREATE_ATTEMPTS
 
         mock_provider.return_value = _ctx("kiro_cli")
         mock_create.side_effect = [
             requests.exceptions.ReadTimeout("read timed out")
         ] * _HANDOFF_CREATE_ATTEMPTS + [("dev-t9", "kiro_cli")]
         seen = []
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.exceptions = requests.exceptions
             mock_requests.Timeout = requests.Timeout
             result = asyncio.run(
@@ -1185,16 +1185,16 @@ class TestHandoffCreateTimeoutRecovery:
         import requests
 
         mock_provider.return_value = _ctx("kiro_cli")
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.exceptions = requests.exceptions
             mock_requests.Timeout = requests.Timeout
             callback = seen.append if seen is not None else (lambda _t: None)
             result = asyncio.run(_handoff_impl("developer", "Do task", on_terminal_id=callback))
         return result, mock_requests
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_failed_original_is_reported_with_its_cause_and_not_retried(
         self, mock_create, mock_provider, _nudge
     ):
@@ -1221,9 +1221,9 @@ class TestHandoffCreateTimeoutRecovery:
         assert all(not c.kwargs.get("lookup_only") for c in mock_create.call_args_list)
         mock_requests.post.assert_not_called()
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_failed_original_with_a_retained_terminal_reports_its_id(
         self, mock_create, mock_provider, _nudge
     ):
@@ -1246,10 +1246,10 @@ class TestHandoffCreateTimeoutRecovery:
         assert all(not c.kwargs.get("lookup_only") for c in mock_create.call_args_list)
         mock_requests.post.assert_not_called()
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._claim_ephemeral")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._claim_ephemeral")
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_claim_424_with_a_retained_terminal_reports_its_id(
         self, mock_create, mock_claim, mock_provider, _nudge
     ):
@@ -1257,7 +1257,7 @@ class TestHandoffCreateTimeoutRecovery:
         carries the retained terminal, and the HandoffResult surfaces it."""
         import requests
 
-        from cli_agent_orchestrator.utils.orchestration import EphemeralClaim, _ClaimRefused
+        from museloop.utils.orchestration import EphemeralClaim, _ClaimRefused
 
         mock_claim.return_value = EphemeralClaim("claude_code", [], "claim-1")
         mock_create.side_effect = [
@@ -1278,9 +1278,9 @@ class TestHandoffCreateTimeoutRecovery:
         mock_requests.post.assert_not_called()
 
     @pytest.mark.parametrize("status_code", [500, 400])
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_other_error_after_a_timeout_is_not_retried_but_id_is_recovered(
         self, mock_create, mock_provider, _nudge, status_code
     ):
@@ -1306,13 +1306,13 @@ class TestHandoffCreateTimeoutRecovery:
         assert flags == [False, False, True]
         mock_requests.post.assert_not_called()
 
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_claim_refusal_after_a_timeout_is_unresolved(self, mock_create):
         """With a claim, _create_terminal reports a 500 as _ClaimRefused. After a
         timeout that must still lead to the lookup, not a lost id."""
         import requests
 
-        from cli_agent_orchestrator.utils.orchestration import (
+        from museloop.utils.orchestration import (
             EphemeralClaim,
             _ClaimRefused,
             _create_handoff_terminal,
@@ -1340,13 +1340,13 @@ class TestHandoffCreateTimeoutRecovery:
         assert mock_create.call_count == 2
         assert all(c.kwargs["claim"] is claim for c in mock_create.call_args_list)
 
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_claim_424_after_a_timeout_is_the_failed_original(self, mock_create):
         """A 424 means the original failed, with or without a claim: it is
         raised as is, so handoff does not look up and report that worker."""
         import requests
 
-        from cli_agent_orchestrator.utils.orchestration import (
+        from museloop.utils.orchestration import (
             EphemeralClaim,
             _ClaimRefused,
             _create_handoff_terminal,
@@ -1378,8 +1378,8 @@ class TestHandoffCreateTimeoutRecovery:
         it. Only the HTTP calls are test doubles here."""
         import requests
 
-        from cli_agent_orchestrator.utils import orchestration
-        from cli_agent_orchestrator.utils.orchestration import (
+        from museloop.utils import orchestration
+        from museloop.utils.orchestration import (
             EphemeralClaim,
             _ClaimRefused,
             _create_handoff_terminal,
@@ -1404,7 +1404,7 @@ class TestHandoffCreateTimeoutRecovery:
             if url.endswith("/working-directory"):
                 response.json.return_value = {"working_directory": "/work"}
             else:
-                response.json.return_value = {"provider": "claude_code", "session_name": "cao-s"}
+                response.json.return_value = {"provider": "claude_code", "session_name": "museloop-s"}
             return response
 
         monkeypatch.setattr(orchestration, "_current_terminal_id", lambda: "sup-1")
@@ -1429,9 +1429,9 @@ class TestHandoffCreateTimeoutRecovery:
         assert len(calls) == 2
         assert not any(params.get("lookup_only") for params in calls)
 
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_claim_refusal_on_the_first_attempt_is_raised(self, mock_create):
-        from cli_agent_orchestrator.utils.orchestration import (
+        from museloop.utils.orchestration import (
             EphemeralClaim,
             _ClaimRefused,
             _create_handoff_terminal,
@@ -1452,9 +1452,9 @@ class TestHandoffCreateTimeoutRecovery:
             )
         assert mock_create.call_count == 1
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_error_after_a_timeout_with_nothing_committed_reports_that_error(
         self, mock_create, mock_provider, _nudge
     ):
@@ -1472,9 +1472,9 @@ class TestHandoffCreateTimeoutRecovery:
         assert "500 error" in result.message
         assert mock_create.call_count == 3
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
-    @patch("cli_agent_orchestrator.utils.orchestration._create_terminal")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._create_terminal")
     def test_error_on_the_first_attempt_is_a_plain_failure(
         self, mock_create, mock_provider, _nudge
     ):

@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine
 
-from cli_agent_orchestrator.clients import database as db_mod
+from museloop.clients import database as db_mod
 
 
 def _mode(path: Path) -> int:
@@ -23,9 +23,9 @@ def _mode(path: Path) -> int:
 def isolated_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Point the module at a temp DB dir/file + a temp engine."""
     db_dir = tmp_path / "db"
-    db_file = db_dir / "cli-agent-orchestrator.db"
+    db_file = db_dir / "museloop.db"
     monkeypatch.setattr(db_mod, "DB_DIR", db_dir)
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_file, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_file, raising=True)
     db_mod._ensure_db_dir()
     engine = create_engine(f"sqlite:///{db_file}", connect_args={"check_same_thread": False})
     monkeypatch.setattr(db_mod, "engine", engine)
@@ -69,7 +69,7 @@ class TestDbPermissions:
     ):
         # Best-effort: an absent DB file (nothing created yet) must not raise.
         monkeypatch.setattr(
-            "cli_agent_orchestrator.constants.DATABASE_FILE",
+            "museloop.constants.DATABASE_FILE",
             tmp_path / "nope" / "absent.db",
             raising=True,
         )
@@ -80,7 +80,7 @@ class TestDbPermissions:
     ):
         db_file = tmp_path / "x.db"
         db_file.touch()
-        monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_file, raising=True)
+        monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_file, raising=True)
 
         def _boom(*args, **kwargs):
             raise OSError("chmod unsupported")

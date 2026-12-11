@@ -24,10 +24,10 @@ from typing import Any, Dict, List, Optional
 import pytest
 from fastapi.testclient import TestClient
 
-import cli_agent_orchestrator.api.main as main
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.services import host_resources as hr
-from cli_agent_orchestrator.services.ui_state_service import diff_snapshot
+import museloop.api.main as main
+from museloop.api.main import app
+from museloop.services import host_resources as hr
+from museloop.services.ui_state_service import diff_snapshot
 
 client = TestClient(app, base_url="http://localhost")
 
@@ -551,7 +551,7 @@ def test_legacy_framing_and_run_plane_have_no_host(
     monkeypatch: pytest.MonkeyPatch, readers: Dict[str, List[int]]
 ) -> None:
     install(monkeypatch)
-    with client.stream("GET", "/agui/v1/stream?framing=cao-legacy") as resp:
+    with client.stream("GET", "/agui/v1/stream?framing=museloop-legacy") as resp:
         legacy = "".join(resp.iter_text())
     assert all("host" not in s for s in _snapshots(legacy))
     body = {
@@ -573,7 +573,7 @@ def test_remote_runner_group_gets_no_host_entry(
     monkeypatch: pytest.MonkeyPatch, readers: Dict[str, List[int]]
 ) -> None:
     """Only the local host is probed: a remote group is "not reported", not a fake 0."""
-    from cli_agent_orchestrator.services import session_service
+    from museloop.services import session_service
 
     rows = [
         {
@@ -607,8 +607,8 @@ def test_remote_runner_group_gets_no_host_entry(
 def test_flag_unset_is_404_and_never_samples(
     monkeypatch: pytest.MonkeyPatch, readers: Dict[str, List[int]]
 ) -> None:
-    monkeypatch.delenv("CAO_AGUI_ENABLED", raising=False)
-    monkeypatch.delenv("CAO_MCP_APPS_ENABLED", raising=False)
+    monkeypatch.delenv("MUSELOOP_AGUI_ENABLED", raising=False)
+    monkeypatch.delenv("MUSELOOP_MCP_APPS_ENABLED", raising=False)
     monkeypatch.setattr(main, "_agui_enabled", lambda: False)
     assert client.get("/agui/v1/stream").status_code == 404
     assert client.post("/agui/v1/stream", json={}).status_code == 404
@@ -616,7 +616,7 @@ def test_flag_unset_is_404_and_never_samples(
 
 
 def test_mcp_apps_snapshot_has_no_host() -> None:
-    from cli_agent_orchestrator.services.ui_state_service import build_dashboard_snapshot
+    from museloop.services.ui_state_service import build_dashboard_snapshot
 
     assert "host" not in build_dashboard_snapshot([], [])
 

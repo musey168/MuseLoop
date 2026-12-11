@@ -25,9 +25,9 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel
-from cli_agent_orchestrator.services import memory_scoring
-from cli_agent_orchestrator.services.memory_scoring import (
+from museloop.clients.database import Base, MemoryMetadataModel
+from museloop.services import memory_scoring
+from museloop.services.memory_scoring import (
     SCOPE_RANK,
     W_BM25,
     W_RECENCY,
@@ -37,7 +37,7 @@ from cli_agent_orchestrator.services.memory_scoring import (
     score_memory,
     validate_sort_by,
 )
-from cli_agent_orchestrator.services.memory_service import MemoryService
+from museloop.services.memory_service import MemoryService
 
 # ---------------------------------------------------------------------------
 # Fixtures / helpers
@@ -266,7 +266,7 @@ class TestT1CrossScopeStoreGuard:
     def test_cross_scope_store_logged_warning(self, svc, caplog):
         ctx = _ctx(caller_scope="session")
         with caplog.at_level(
-            logging.WARNING, logger="cli_agent_orchestrator.services.memory_service"
+            logging.WARNING, logger="museloop.services.memory_service"
         ):
             with pytest.raises(PermissionError):
                 _run(
@@ -676,7 +676,7 @@ class TestT6IncrementFailureNonBlocking:
 
         monkeypatch.setattr(MemoryService, "_increment_access_count", _boom)
         with caplog.at_level(
-            logging.WARNING, logger="cli_agent_orchestrator.services.memory_service"
+            logging.WARNING, logger="museloop.services.memory_service"
         ):
             _run(svc.recall(query="secret", scope="global", terminal_context=ctx))
         msgs = [r.getMessage() for r in caplog.records]
@@ -776,7 +776,7 @@ class TestT8LogInjection:
 
         monkeypatch.setattr(MemoryService, "_increment_access_count", _boom)
         with caplog.at_level(
-            logging.WARNING, logger="cli_agent_orchestrator.services.memory_service"
+            logging.WARNING, logger="museloop.services.memory_service"
         ):
             _run(svc.recall(scope="global", terminal_context=ctx))
         for rec in caplog.records:
@@ -800,7 +800,7 @@ class TestT8LogInjection:
 
         monkeypatch.setattr(MemoryService, "_increment_access_count", _boom)
         with caplog.at_level(
-            logging.WARNING, logger="cli_agent_orchestrator.services.memory_service"
+            logging.WARNING, logger="museloop.services.memory_service"
         ):
             _run(svc.recall(scope="global", terminal_context=ctx))
         for rec in caplog.records:
@@ -817,10 +817,10 @@ class TestT9SortByValidation:
         assert validate_sort_by("relevance") == "relevance"
 
     def test_mcp_tool_accepts_relevance(self, svc, hybrid_starvation_corpus, monkeypatch):
-        from cli_agent_orchestrator.mcp_server import server
+        from museloop.mcp_server import server
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.memory_service.MemoryService", lambda *a, **kw: svc
+            "museloop.services.memory_service.MemoryService", lambda *a, **kw: svc
         )
         tool = getattr(server.memory_recall, "fn", server.memory_recall)
         result = _run(
@@ -869,10 +869,10 @@ class TestT9SortByValidation:
         """
         # Patch MemoryService used inside the tool to our test instance.
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.memory_service.MemoryService",
+            "museloop.services.memory_service.MemoryService",
             lambda *a, **kw: svc,
         )
-        from cli_agent_orchestrator.mcp_server import server as mcp_srv
+        from museloop.mcp_server import server as mcp_srv
 
         async def _drive():
             return await mcp_srv.memory_recall.fn(
@@ -1989,7 +1989,7 @@ class TestRelevanceRecall:
         assert ordered[0].key == "weak-new"
 
     def _pair(self, svc, monkeypatch, scope, source_kind, scores=(1, 1)):
-        from cli_agent_orchestrator.models.memory import Memory
+        from museloop.models.memory import Memory
 
         now = datetime(2026, 1, 1, tzinfo=timezone.utc)
         rows = [
@@ -2073,12 +2073,12 @@ class TestRelevanceRecall:
     def test_superseded_demoted_regardless_of_lifecycle_flag(
         self, svc, db_engine, hybrid_starvation_corpus, monkeypatch, flag
     ):
-        from cli_agent_orchestrator.clients.database import MemoryRelationshipModel
-        from cli_agent_orchestrator.services import memory_relationship_service
+        from museloop.clients.database import MemoryRelationshipModel
+        from museloop.services import memory_relationship_service
 
         factory = sessionmaker(bind=db_engine)
         monkeypatch.setattr(memory_relationship_service, "SessionLocal", factory)
-        monkeypatch.setenv("CAO_MEMORY_LIFECYCLE_ENABLED", flag)
+        monkeypatch.setenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", flag)
         with factory() as db:
             db.add(
                 MemoryRelationshipModel(

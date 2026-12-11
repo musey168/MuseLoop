@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.mcp_server.server import emit_ui
+from museloop.mcp_server.server import emit_ui
 
 # The tool is imported as a plain coroutine function.
 _emit = getattr(emit_ui, "fn", emit_ui)
@@ -28,7 +28,7 @@ def _resp(status: int, payload: dict) -> MagicMock:
 @pytest.mark.asyncio
 async def test_emit_ui_success_returns_endpoint_json() -> None:
     with patch(
-        "cli_agent_orchestrator.mcp_server.server.requests.post",
+        "museloop.mcp_server.server.requests.post",
         return_value=_resp(200, {"ok": True, "event_id": "e1", "component": "metric"}),
     ):
         out = await _emit(component="metric", props={"label": "tok/s", "value": 42})
@@ -39,7 +39,7 @@ async def test_emit_ui_success_returns_endpoint_json() -> None:
 @pytest.mark.asyncio
 async def test_emit_ui_400_raises_value_error() -> None:
     resp = _resp(400, {"detail": "off-list component"})
-    with patch("cli_agent_orchestrator.mcp_server.server.requests.post", return_value=resp):
+    with patch("museloop.mcp_server.server.requests.post", return_value=resp):
         with pytest.raises(ValueError):
             await _emit(component="iframe", props={})
 
@@ -47,9 +47,9 @@ async def test_emit_ui_400_raises_value_error() -> None:
 @pytest.mark.asyncio
 async def test_emit_ui_404_degrades_gracefully() -> None:
     with patch(
-        "cli_agent_orchestrator.mcp_server.server.requests.post",
+        "museloop.mcp_server.server.requests.post",
         return_value=_resp(404, {}),
     ):
         out = await _emit(component="approval_card", props=None)
     assert out["ok"] is False
-    assert "CAO_AGUI_ENABLED" in out["reason"]
+    assert "MUSELOOP_AGUI_ENABLED" in out["reason"]

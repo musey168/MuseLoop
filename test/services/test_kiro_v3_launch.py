@@ -12,39 +12,39 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.kiro_agent import KiroAgentConfig
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.providers.kiro_capabilities import (
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.kiro_agent import KiroAgentConfig
+from museloop.models.kiro_engine import KiroEngine
+from museloop.providers.kiro_capabilities import (
     MISSING_FLAG_REMEDY,
     KiroCapabilities,
     KiroCapabilityError,
     KiroV3LaunchError,
     missing_flag_message,
 )
-from cli_agent_orchestrator.providers.kiro_v3_schema import (
+from museloop.providers.kiro_v3_schema import (
     KAS_0_66_70,
     KiroV3Refusal,
     KiroV3UnsupportedVersionError,
     KiroV3UnverifiedVersionError,
     pinned_kiro_v3_schemas,
 )
-from cli_agent_orchestrator.providers.kiro_workspace import KiroWorkspaceError
-from cli_agent_orchestrator.services import terminal_service
-from cli_agent_orchestrator.services.kiro_v3_launch import (
+from museloop.providers.kiro_workspace import KiroWorkspaceError
+from museloop.services import terminal_service
+from museloop.services.kiro_v3_launch import (
     require_default_kiro_home,
     require_kiro_v3_admissible,
     require_kiro_v3_launchable,
 )
-from cli_agent_orchestrator.services.kiro_v3_validate import KiroV3InvalidAgentError
-from cli_agent_orchestrator.utils.tool_mapping import (
+from museloop.services.kiro_v3_validate import KiroV3InvalidAgentError
+from museloop.utils.tool_mapping import (
     kiro_universal_tools,
     kiro_v3_excluded_tools,
     kiro_v3_rules,
 )
 
-_TS = "cli_agent_orchestrator.services.terminal_service"
-GRANT = ["fs_read", "fs_list", "@cao-mcp-server"]
+_TS = "museloop.services.terminal_service"
+GRANT = ["fs_read", "fs_list", "@museloop-mcp-server"]
 
 pytestmark = pytest.mark.usefixtures("isolated_memory_db")
 
@@ -56,8 +56,8 @@ def _universal(name: str, grant=GRANT) -> str:
         tools=kiro_universal_tools(grant),
         allowedTools=list(grant),
         excludedTools=kiro_v3_excluded_tools(grant, pinned_kiro_v3_schemas()),
-        mcpServers={"cao-mcp-server": {"command": "cao-mcp-server", "args": []}},
-        permissions={"rules": kiro_v3_rules(grant, ["cao-mcp-server"])},
+        mcpServers={"museloop-mcp-server": {"command": "museloop-mcp-server", "args": []}},
+        permissions={"rules": kiro_v3_rules(grant, ["museloop-mcp-server"])},
     )
     return config.model_dump_json(indent=2, exclude_none=True)
 
@@ -73,9 +73,9 @@ def fake_home(tmp_path, monkeypatch):
 
 @pytest.fixture
 def agents(fake_home, monkeypatch):
-    """The directory ``cao install`` writes: the fake home's ``.kiro/agents``,
+    """The directory ``museloop install`` writes: the fake home's ``.kiro/agents``,
     the only one a v3 launch accepts."""
-    from cli_agent_orchestrator.services import install_service
+    from museloop.services import install_service
 
     directory = fake_home / ".kiro" / "agents"
     directory.mkdir(parents=True)
@@ -97,7 +97,7 @@ def _caps(version="2.35.1"):
 # --- the version and the policy ---------------------------------------------
 
 
-_OPT_IN = "cli_agent_orchestrator.services.kiro_v3_launch.kiro_v3_allow_unverified_versions"
+_OPT_IN = "museloop.services.kiro_v3_launch.kiro_v3_allow_unverified_versions"
 
 
 @pytest.fixture
@@ -141,7 +141,7 @@ def test_versions_outside_the_admitted_list_refuse(opted_out, caps, error):
 
 @pytest.mark.parametrize("version", ["2.36.0", "2.37.0", "2.37.1", "3.0.0", "3.1.0"])
 def test_the_opt_in_admits_a_pending_version_with_a_warning_and_a_note(opted_in, caplog, version):
-    with caplog.at_level("WARNING", logger="cli_agent_orchestrator.services.kiro_v3_launch"):
+    with caplog.at_level("WARNING", logger="museloop.services.kiro_v3_launch"):
         admission = require_kiro_v3_admissible(_caps(version), GRANT)
     assert admission.schema.engine == ("kas-0.66.91" if version == "3.1.0" else "kas-0.66.70")
     assert admission.unverified_version == version
@@ -222,7 +222,7 @@ def test_a_missing_file_refuses_with_the_v3_install_remedy(agents, repo):
     with pytest.raises(KiroV3LaunchError) as excinfo:
         _launchable(agents, repo)
     assert excinfo.value.code == "kiro_v3_not_installed"
-    assert "cao install reviewer --provider kiro_cli --engine v3" in str(excinfo.value)
+    assert "museloop install reviewer --provider kiro_cli --engine v3" in str(excinfo.value)
 
 
 def test_a_v2_only_file_refuses_and_names_any_backup(agents, repo):
@@ -234,7 +234,7 @@ def test_a_v2_only_file_refuses_and_names_any_backup(agents, repo):
     with pytest.raises(KiroV3InvalidAgentError) as excinfo:
         _launchable(agents, repo)
     message = str(excinfo.value)
-    assert "cao install reviewer --provider kiro_cli --engine v3" in message
+    assert "museloop install reviewer --provider kiro_cli --engine v3" in message
     assert "reviewer.json.bak.1" in message
 
 
@@ -249,7 +249,7 @@ def test_a_kiro_rewrite_on_disk_refuses_at_launch(agents, repo):
 def test_a_file_whose_grant_exceeds_this_launch_refuses(agents, repo):
     (agents / "reviewer.json").write_text(_universal("reviewer"))
     with pytest.raises(KiroV3InvalidAgentError, match="grant_exceeds_launch"):
-        _launchable(agents, repo, allowed=["fs_read", "@cao-mcp-server"])
+        _launchable(agents, repo, allowed=["fs_read", "@museloop-mcp-server"])
 
 
 def test_a_launch_env_kiro_home_refuses(agents, repo, tmp_path):
@@ -297,7 +297,7 @@ def test_an_absent_or_unreadable_agent_file_is_coded_and_names_no_path(agents, r
     denied = _denied_read(target) if state == "permission" else contextlib.nullcontext()
     with (
         denied,
-        caplog.at_level("WARNING", logger="cli_agent_orchestrator.services.kiro_v3_launch"),
+        caplog.at_level("WARNING", logger="museloop.services.kiro_v3_launch"),
     ):
         with pytest.raises(KiroV3LaunchError) as excinfo:
             _launchable(agents, repo)
@@ -307,14 +307,14 @@ def test_an_absent_or_unreadable_agent_file_is_coded_and_names_no_path(agents, r
     if state == "permission":
         assert "PermissionError" in message
     assert str(agents) not in message and os.path.realpath(agents) not in message
-    assert "cao install reviewer --provider kiro_cli --engine v3" in message
+    assert "museloop install reviewer --provider kiro_cli --engine v3" in message
     # The server log keeps the path for the operator.
     assert any(str(target) in record.getMessage() for record in caplog.records)
 
 
 @pytest.mark.parametrize("name", ["kiro_default", "Default"])
 def test_a_fallback_agent_keeps_its_own_refusal_before_any_read(agents, repo, name):
-    from cli_agent_orchestrator.providers.kiro_identity import KiroAgentIdentityError
+    from museloop.providers.kiro_identity import KiroAgentIdentityError
 
     (agents / f"{name}.json").write_text(_universal(name))
     with (
@@ -336,7 +336,7 @@ def test_backups_and_kiro_home_are_named_without_server_paths(agents, repo, tmp_
     assert str(agents) not in str(excinfo.value)
 
     home = str(tmp_path / "elsewhere-home")
-    with caplog.at_level("WARNING", logger="cli_agent_orchestrator.services.kiro_v3_launch"):
+    with caplog.at_level("WARNING", logger="museloop.services.kiro_v3_launch"):
         with pytest.raises(KiroV3LaunchError) as excinfo:
             require_default_kiro_home([{"KIRO_HOME": home}])
     assert excinfo.value.code == "kiro_v3_home_unsupported"
@@ -347,7 +347,7 @@ def test_backups_and_kiro_home_are_named_without_server_paths(agents, repo, tmp_
 def test_a_workspace_refusal_names_no_path_and_logs_it(agents, repo, caplog):
     (agents / "reviewer.json").write_text(_universal("reviewer"))
     (repo / ".kiro" / "hooks").mkdir(parents=True)
-    with caplog.at_level("WARNING", logger="cli_agent_orchestrator.providers.kiro_workspace"):
+    with caplog.at_level("WARNING", logger="museloop.providers.kiro_workspace"):
         with pytest.raises(KiroWorkspaceError) as excinfo:
             _launchable(agents, repo)
     assert excinfo.value.code == "kiro_v3_workspace_config:hooks"
@@ -447,7 +447,7 @@ async def test_an_installed_launch_keeps_its_v2_remedies(opted_out, agents, repo
     (agents / "reviewer.json").write_text(_universal("reviewer"))
     with pytest.raises(KiroV3UnverifiedVersionError) as excinfo:
         await _create(PROFILE, repo, version="2.36.0")
-    assert str(excinfo.value).endswith("so CAO does not launch v3 on it. Retry with engine 'v2'.")
+    assert str(excinfo.value).endswith("so MUSELOOP does not launch v3 on it. Retry with engine 'v2'.")
     with pytest.raises(KiroV3UnsupportedVersionError) as excinfo:
         await _create(PROFILE, repo, version="2.40.0")
     assert str(excinfo.value).endswith(
@@ -474,7 +474,7 @@ async def test_a_missing_agent_file_refuses_with_the_v3_install_remedy(agents, r
     with pytest.raises(KiroV3LaunchError) as excinfo:
         await _create(PROFILE, repo)
     assert excinfo.value.code == "kiro_v3_not_installed"
-    assert "cao install reviewer --provider kiro_cli --engine v3" in str(excinfo.value)
+    assert "museloop install reviewer --provider kiro_cli --engine v3" in str(excinfo.value)
 
 
 @pytest.mark.asyncio
@@ -517,15 +517,15 @@ async def test_a_bad_kiro_effort_refuses_before_the_probe_with_its_code(agents, 
 
 
 @pytest.fixture(
-    params=[("cao-agents-dir",), ("other", ".kiro", "agents")],
+    params=[("museloop-agents-dir",), ("other", ".kiro", "agents")],
     ids=["plain-dir", "another-kiro-agents-dir"],
 )
 def elsewhere(request, tmp_path, fake_home, monkeypatch):
-    """``CAO_AGENTS_DIR`` set to a directory other than ``~/.kiro/agents``, holding
+    """``MUSELOOP_AGENTS_DIR`` set to a directory other than ``~/.kiro/agents``, holding
     a valid file, while ``~/.kiro/agents`` (what Kiro reads) is left empty. The
     second case is another ``.kiro/agents`` (a project's, or another home's): only
     this ``HOME``'s passes, not any directory that looks like Kiro's."""
-    from cli_agent_orchestrator.services import install_service
+    from museloop.services import install_service
 
     directory = tmp_path.joinpath(*request.param)
     directory.mkdir(parents=True)
@@ -537,12 +537,12 @@ def elsewhere(request, tmp_path, fake_home, monkeypatch):
 def test_an_agents_dir_other_than_kiros_refuses_naming_no_path(elsewhere, repo, caplog):
     """The v3 command makes Kiro read ``~/.kiro/agents``, so a file checked
     anywhere else is not the file Kiro loads (maintainer review on #1179)."""
-    with caplog.at_level("WARNING", logger="cli_agent_orchestrator.services.kiro_v3_launch"):
+    with caplog.at_level("WARNING", logger="museloop.services.kiro_v3_launch"):
         with pytest.raises(KiroV3LaunchError) as excinfo:
             _launchable(elsewhere, repo)
     assert excinfo.value.code == "kiro_v3_agents_dir_unsupported"
     message = str(excinfo.value)
-    assert "CAO_AGENTS_DIR" in message
+    assert "MUSELOOP_AGENTS_DIR" in message
     assert str(elsewhere) not in message
     assert any(str(elsewhere) in record.getMessage() for record in caplog.records)
 

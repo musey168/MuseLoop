@@ -21,10 +21,10 @@ from test._support.agui_stream_harness import LegacyFramingClient
 
 import pytest
 
-import cli_agent_orchestrator.api.main as main
-from cli_agent_orchestrator.api.main import app
+import museloop.api.main as main
+from museloop.api.main import app
 
-# These tests pin the deprecated legacy wire (?framing=cao-legacy); the conformant
+# These tests pin the deprecated legacy wire (?framing=museloop-legacy); the conformant
 # AG-UI 1.0 stream is covered by test_agui_stream_conformance.py.
 client = LegacyFramingClient(app, base_url="http://localhost")
 
@@ -59,7 +59,7 @@ class _OverflowBus:
 
 @pytest.fixture(autouse=True)
 def _agui_on(monkeypatch):
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "true")
     monkeypatch.setattr(main, "is_auth_enabled", lambda: False)
 
 
@@ -107,9 +107,9 @@ def test_overflow_triggers_reconnect_backfill(monkeypatch):
             return [dropped] if event_id == "evt-2" else []
 
     bus = _OverflowBus(pre_gap)
-    monkeypatch.setattr("cli_agent_orchestrator.services.sse_bus.get_bus", lambda: bus)
+    monkeypatch.setattr("museloop.services.sse_bus.get_bus", lambda: bus)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.event_log_service.get_event_log", lambda: _Log()
+        "museloop.services.event_log_service.get_event_log", lambda: _Log()
     )
 
     # 1) First connection: overflow closes the stream after the pre-gap events.
@@ -127,7 +127,7 @@ def test_overflow_triggers_reconnect_backfill(monkeypatch):
 
     # 2) Reconnect with Last-Event-ID = the last id the client actually saw.
     bus2 = _OverflowBus([])  # live drain empty; only the replay matters here
-    monkeypatch.setattr("cli_agent_orchestrator.services.sse_bus.get_bus", lambda: bus2)
+    monkeypatch.setattr("museloop.services.sse_bus.get_bus", lambda: bus2)
     with client.stream("GET", "/agui/v1/stream", headers={"Last-Event-ID": "evt-2"}) as resp:
         assert resp.status_code == 200
         body2 = "".join(resp.iter_text())

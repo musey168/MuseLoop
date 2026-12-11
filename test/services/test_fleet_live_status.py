@@ -20,12 +20,12 @@ from typing import Any, Dict, List
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.services import status_monitor as status_monitor_module
-from cli_agent_orchestrator.services import terminal_service
-from cli_agent_orchestrator.services.status_monitor import status_monitor
-from cli_agent_orchestrator.services.ui_state_service import (
+from museloop.api.main import app
+from museloop.models.terminal import TerminalStatus
+from museloop.services import status_monitor as status_monitor_module
+from museloop.services import terminal_service
+from museloop.services.status_monitor import status_monitor
+from museloop.services.ui_state_service import (
     build_agent_detail_snapshot,
     build_dashboard_snapshot,
 )
@@ -116,7 +116,7 @@ def test_conformant_get(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_legacy_get(monkeypatch: pytest.MonkeyPatch) -> None:
     install(monkeypatch, sessions=SESSIONS, terminals={"alpha": _rows()})
-    with client.stream("GET", "/agui/v1/stream", params={"framing": "cao-legacy"}) as resp:
+    with client.stream("GET", "/agui/v1/stream", params={"framing": "museloop-legacy"}) as resp:
         assert _statuses(_snapshot_terminals("".join(resp.iter_text()))) == EXPECTED
 
 
@@ -137,7 +137,7 @@ def test_run_plane_hydrate(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_rest_session_listing_feeds_the_mcp_apps_dashboard(monkeypatch: pytest.MonkeyPatch) -> None:
     """MCP Apps builds its snapshot from ``GET /sessions/{name}/terminals`` over HTTP."""
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.session_service.list_current_session_terminals",
+        "museloop.services.session_service.list_current_session_terminals",
         lambda name, **_: _rows(),
     )
     listed = client.get("/sessions/alpha/terminals").json()

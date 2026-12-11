@@ -40,9 +40,9 @@ from typing import Dict, List
 
 import pytest
 
-from cli_agent_orchestrator.api.main import _follow_run_events, _merge_ordered_sse_frames
-from cli_agent_orchestrator.services import workflow_journal, workflow_service
-from cli_agent_orchestrator.services.workflow_journal import GapMarker
+from museloop.api.main import _follow_run_events, _merge_ordered_sse_frames
+from museloop.services import workflow_journal, workflow_service
+from museloop.services.workflow_journal import GapMarker
 
 _SSE_HEADERS = {"Accept": "text/event-stream"}
 # A generous hard cap: the whole point of the F-1 guard is that a terminal-run
@@ -55,7 +55,7 @@ _STREAM_TIMEOUT_S = 15.0
 def _isolated_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Fresh temp journal DB + clean registry/migration memo for each test."""
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     workflow_journal._event_migrated_paths.clear()
     monkeypatch.setattr(workflow_service, "run_registry", {})
     yield db_path
@@ -684,7 +684,7 @@ def test_sse_healthy_terminal_run_declares_no_gap(client):
 # ---------------------------------------------------------------------------
 def test_terminal_run_states_is_one_shared_object_not_a_copy():
     """Identity, not equality: an equal-but-separate copy could still drift later."""
-    from cli_agent_orchestrator.api import main as api_main
+    from museloop.api import main as api_main
 
     assert api_main._TERMINAL_RUN_STATES is workflow_journal._TERMINAL_RUN_STATES
 

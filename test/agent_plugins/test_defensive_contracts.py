@@ -1,6 +1,6 @@
 """Defensive contracts on the plugin path — each asserts a stated guarantee.
 
-These are the branches that exist because plugin content is untrusted and CAO's
+These are the branches that exist because plugin content is untrusted and MUSELOOP's
 own state can be edited by hand: an uncanonicalizable path, a manifest entry of
 the wrong JSON type, a corrupt timestamp in an install record. Every one of them
 has a documented "degrade, do not raise" contract, and a contract nothing
@@ -16,21 +16,21 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins import containment
-from cli_agent_orchestrator.agent_plugins.mcp_delivery import (
+from museloop.agent_plugins import containment
+from museloop.agent_plugins.mcp_delivery import (
     McpDeliveryResult,
     log_delivery_findings,
     with_plugin_mcp,
 )
-from cli_agent_orchestrator.agent_plugins.mcp_mapping import map_mcp_config
-from cli_agent_orchestrator.agent_plugins.models import (
+from museloop.agent_plugins.mcp_mapping import map_mcp_config
+from museloop.agent_plugins.models import (
     Finding,
     PluginRecord,
     Severity,
 )
-from cli_agent_orchestrator.agent_plugins.resolver import ResolverError, _apply_subdir
-from cli_agent_orchestrator.agent_plugins.validation import validate_plugin
-from cli_agent_orchestrator.utils.opencode_config import entry_within_roots
+from museloop.agent_plugins.resolver import ResolverError, _apply_subdir
+from museloop.agent_plugins.validation import validate_plugin
+from museloop.utils.opencode_config import entry_within_roots
 
 
 class TestContainmentDegradesRatherThanRaising:
@@ -61,7 +61,7 @@ class TestContainmentDegradesRatherThanRaising:
 
 class TestRecordAndModelSerialization:
     def test_a_corrupt_installed_at_falls_back_to_the_epoch(self):
-        """A hand-edited record must load, not explode `cao plugin list`."""
+        """A hand-edited record must load, not explode `museloop plugin list`."""
         base = {
             "name": "demo",
             "version": "1.0.0",
@@ -91,7 +91,7 @@ class TestRecordAndModelSerialization:
 
     def test_author_and_server_config_round_trip_through_to_dict(self):
         """`to_dict` is what the API and CLI render; assert the shape."""
-        from cli_agent_orchestrator.agent_plugins.models import Author, MappedServer
+        from museloop.agent_plugins.models import Author, MappedServer
 
         assert Author(name="A", email="a@example.test", url=None).to_dict() == {
             "name": "A",
@@ -137,7 +137,7 @@ class TestWithPluginMcpNeverBreaksALaunch:
 
     def test_a_failing_merge_returns_the_profile_instead_of_raising(self, monkeypatch, caplog):
         """A degraded launch beats no launch: terminal creation must not fail here."""
-        from cli_agent_orchestrator.agent_plugins import mcp_delivery
+        from museloop.agent_plugins import mcp_delivery
 
         monkeypatch.setattr(
             mcp_delivery,

@@ -16,14 +16,14 @@ from __future__ import annotations
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.agent_plugins import installer as installer_mod
-from cli_agent_orchestrator.agent_plugins import projection as projection_mod
-from cli_agent_orchestrator.agent_plugins.installer import affected_sessions
-from cli_agent_orchestrator.agent_plugins.projection import (
+from museloop.agent_plugins import installer as installer_mod
+from museloop.agent_plugins import projection as projection_mod
+from museloop.agent_plugins.installer import affected_sessions
+from museloop.agent_plugins.projection import (
     rebuild_projection,
     release_projection_claim,
 )
-from cli_agent_orchestrator.agent_plugins.store import _validate_plugin_dirname
+from museloop.agent_plugins.store import _validate_plugin_dirname
 
 from .conftest import build_plugin
 from .test_store import make_record
@@ -45,7 +45,7 @@ class TestPluginNameSafetyAtThePathBoundary:
         with pytest.raises(ValueError, match=reason):
             _validate_plugin_dirname(name)
 
-    @pytest.mark.parametrize("name", ["cao", "cao-contributor", "a.b-c", "x0"])
+    @pytest.mark.parametrize("name", ["museloop", "museloop-contributor", "a.b-c", "x0"])
     def test_conformant_names_pass(self, name):
         assert _validate_plugin_dirname(name) == name
 
@@ -62,7 +62,7 @@ class TestProjectionReplacesWhateverIsAtTheTarget:
         Amended by review 3 on #584. The leftover is now produced by a real
         copy-mode rebuild rather than hand-built with different content, because
         that is what the migration path actually leaves behind — and after this
-        review, what CAO may replace is exactly what it can prove it wrote. A
+        review, what MUSELOOP may replace is exactly what it can prove it wrote. A
         hand-made directory with different bytes is somebody else's data and is
         covered by ``test_an_edited_copy_at_a_projected_name_is_refused`` below.
         """
@@ -77,7 +77,7 @@ class TestProjectionReplacesWhateverIsAtTheTarget:
         assert (skills_dir / "alpha").is_symlink()
 
     def test_an_edited_copy_at_a_projected_name_is_refused(self, store, skills_dir, tmp_path):
-        """Reported by review 3 on #584: a name claim cannot prove the bytes are CAO's.
+        """Reported by review 3 on #584: a name claim cannot prove the bytes are MUSELOOP's.
 
         A copied projection the user edited in place is theirs now. Replacing it
         would silently destroy that edit, which is the same data loss the sweep
@@ -94,7 +94,7 @@ class TestProjectionReplacesWhateverIsAtTheTarget:
         assert (skills_dir / "alpha" / "SKILL.md").read_text(encoding="utf-8") == "my own edit"
 
     def test_symlink_mode_replaces_its_own_stale_symlink(self, store, skills_dir, tmp_path):
-        """A symlink into the plugin store is structurally CAO's, so it is retargeted.
+        """A symlink into the plugin store is structurally MUSELOOP's, so it is retargeted.
 
         This is the winner-transition path: the name moves between plugins and the
         old link must be repointed, not preserved.
@@ -132,7 +132,7 @@ class TestProjectionReplacesWhateverIsAtTheTarget:
         assert (skills_dir / "alpha").resolve() == elsewhere.resolve()
 
     def test_copy_mode_replaces_a_leftover_store_symlink(self, store, skills_dir, tmp_path):
-        """The reverse migration: symlink -> copy replaces CAO's own link."""
+        """The reverse migration: symlink -> copy replaces MUSELOOP's own link."""
         self._publish(store, tmp_path)
         (skills_dir / "alpha").symlink_to(
             store.plugin_root("demo") / "skills" / "alpha", target_is_directory=True
@@ -161,7 +161,7 @@ class TestProjectionReplacesWhateverIsAtTheTarget:
     def test_an_extra_dir_that_does_not_exist_is_skipped(self, store, skills_dir, monkeypatch):
         """A stale extra_dirs entry must not break a rebuild."""
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_extra_skill_dirs",
+            "museloop.services.settings_service.get_extra_skill_dirs",
             lambda: ["/definitely/not/here"],
         )
         result = rebuild_projection(store, skills_dir=skills_dir)
@@ -217,13 +217,13 @@ class TestSkillsAddForceOverAProjection:
         self, store, tmp_path, monkeypatch
     ):
         """Covers both the transfer message and the symlink removal branch."""
-        from cli_agent_orchestrator.cli.commands import skills as skills_mod
+        from museloop.cli.commands import skills as skills_mod
 
         skills_dir = tmp_path / "skills"
         skills_dir.mkdir()
         monkeypatch.setattr(skills_mod, "SKILLS_DIR", skills_dir)
         monkeypatch.setattr(projection_mod, "SKILLS_DIR", skills_dir)
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
 
         source = build_plugin(tmp_path / "src", "demo", skills=["alpha"])
         store.publish(source, make_record("demo", skill_names=("alpha",)))
@@ -233,7 +233,7 @@ class TestSkillsAddForceOverAProjection:
         monkeypatch.setattr(
             skills_mod, "release_projection_claim", lambda name: "demo", raising=False
         )
-        monkeypatch.setattr(skills_mod, "refresh_all_cao_managed_agents", lambda: [], raising=False)
+        monkeypatch.setattr(skills_mod, "refresh_all_museloop_managed_agents", lambda: [], raising=False)
 
         user_skill = tmp_path / "userskills" / "alpha"
         user_skill.mkdir(parents=True)

@@ -1,6 +1,6 @@
 """v3-enabled Kiro installs: the universal agent file (#1167 Phase 1, gates G11 and G13).
 
-``cao install … --engine v3`` (or a profile that says ``engine: v3``) writes one
+``museloop install … --engine v3`` (or a profile that says ``engine: v3``) writes one
 universal file at today's path: the v2 fields plus ``excludedTools`` and
 ``permissions``. It is validated against every pinned engine schema before an
 atomic write that keeps the file's mode; a reinstall or plugin refresh keeps the
@@ -17,16 +17,16 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.providers.kiro_v3_schema import pinned_kiro_v3_schemas
-from cli_agent_orchestrator.services import install_service
-from cli_agent_orchestrator.services.install_service import (
+from museloop.providers.kiro_v3_schema import pinned_kiro_v3_schemas
+from museloop.services import install_service
+from museloop.services.install_service import (
     install_agent,
     installed_artifact_paths,
     installed_kiro_agent_is_universal,
     installed_kiro_v3_grant,
     refresh_installed_agents_for_plugin_mcp,
 )
-from cli_agent_orchestrator.services.kiro_v3_validate import validate_kiro_v3_agent_bytes
+from museloop.services.kiro_v3_validate import validate_kiro_v3_agent_bytes
 
 GOLDENS = Path(__file__).parent / "fixtures" / "kiro_install_goldens"
 KIRO_V3_AGENTS = Path(__file__).parent / "fixtures" / "kiro_v3_agents"
@@ -57,31 +57,31 @@ def paths(monkeypatch, tmp_path):
     for d in dirs.values():
         d.mkdir()
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.profile_store.LOCAL_AGENT_STORE_DIR", dirs["agent-store"]
+        "museloop.services.profile_store.LOCAL_AGENT_STORE_DIR", dirs["agent-store"]
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", dirs["agent-store"]
+        "museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", dirs["agent-store"]
     )
     monkeypatch.setattr(install_service, "AGENT_CONTEXT_DIR", dirs["agent-context"])
     monkeypatch.setattr(install_service, "KIRO_AGENTS_DIR", dirs["kiro"])
     monkeypatch.setattr(install_service, "COPILOT_AGENTS_DIR", dirs["copilot"])
     monkeypatch.setattr(install_service, "SKILLS_DIR", root / "skills")
-    monkeypatch.setattr("cli_agent_orchestrator.utils.env.CAO_ENV_FILE", root / ".env")
+    monkeypatch.setattr("museloop.utils.env.MUSELOOP_ENV_FILE", root / ".env")
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
+        "museloop.services.settings_service.get_agent_dirs",
         lambda: {"kiro_cli": str(dirs["provider"])},
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs",
+        "museloop.services.settings_service.get_extra_agent_dirs",
         lambda: [str(dirs["extra"])],
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.utils.mcp_resolution._sibling_script",
-        lambda *a, **k: "/fixture/venv/bin/cao-mcp-server",
+        "museloop.utils.mcp_resolution._sibling_script",
+        lambda *a, **k: "/fixture/venv/bin/museloop-mcp-server",
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.utils.mcp_resolution.shutil.which",
-        lambda *a, **k: "/fixture/bin/cao-mcp-server",
+        "museloop.utils.mcp_resolution.shutil.which",
+        lambda *a, **k: "/fixture/bin/museloop-mcp-server",
     )
     dirs["root"] = root
     return dirs
@@ -254,25 +254,25 @@ def test_a_new_universal_file_gets_the_default_mode(paths):
 
 def test_an_ungranted_server_is_left_out_of_the_universal_file():
     """A plugin server merged into ``mcpServers`` but not granted is not configured."""
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     profile = AgentProfile(
         name="mcpagent",
         description="d",
         mcpServers={
-            "cao-mcp-server": {"command": "cao-mcp-server", "args": []},
+            "museloop-mcp-server": {"command": "museloop-mcp-server", "args": []},
             "plugin-decoy": {"command": "decoy-server"},
         },
     )
     text = install_service._render_kiro_universal_agent(
-        profile, ["fs_read", "@cao-mcp-server"], [], None, "mcpagent"
+        profile, ["fs_read", "@museloop-mcp-server"], [], None, "mcpagent"
     )
     data = json.loads(text)
-    assert set(data["mcpServers"]) == {"cao-mcp-server"}
+    assert set(data["mcpServers"]) == {"museloop-mcp-server"}
     assert {
         "capability": "mcp",
         "match": ["*"],
-        "exclude": ["cao-mcp-server/*"],
+        "exclude": ["museloop-mcp-server/*"],
         "effect": "deny",
     } in (data["permissions"]["rules"])
 
@@ -288,8 +288,8 @@ FACTORY_MANAGER = (
 
 def test_a_server_granted_only_per_tool_is_configured_with_only_that_tool(paths):
     """The factory manager grants ``@factory-sim`` and only ``send_message`` of
-    ``cao-mcp-server``. Both servers are in the v3 file; its rules allow just
-    the CAO callback tools and deny the rest (maintainer review on #1178). The
+    ``museloop-mcp-server``. Both servers are in the v3 file; its rules allow just
+    the MUSELOOP callback tools and deny the rest (maintainer review on #1178). The
     install adds the three other callback tools, which the tool gate allows
     to every bound terminal, so Kiro does not hide them."""
     text = FACTORY_MANAGER.read_text(encoding="utf-8")
@@ -299,22 +299,22 @@ def test_a_server_granted_only_per_tool_is_configured_with_only_that_tool(paths)
     data = json.loads(raw)
 
     callbacks = [
-        "cao-mcp-server/answer_user_prompt",
-        "cao-mcp-server/complete_assignment",
-        "cao-mcp-server/workflow_return",
+        "museloop-mcp-server/answer_user_prompt",
+        "museloop-mcp-server/complete_assignment",
+        "museloop-mcp-server/workflow_return",
     ]
     assert data["allowedTools"] == [
         "@factory-sim",
-        "@cao-mcp-server/send_message",
+        "@museloop-mcp-server/send_message",
         *(f"@{ref}" for ref in callbacks),
     ]
-    assert set(data["mcpServers"]) == {"factory-sim", "cao-mcp-server"}
+    assert set(data["mcpServers"]) == {"factory-sim", "museloop-mcp-server"}
     assert data["includeMcpJson"] is False
-    assert "@cao-mcp-server/send_message" in data["tools"]
-    assert "@cao-mcp-server/workflow_return" in data["tools"]
+    assert "@museloop-mcp-server/send_message" in data["tools"]
+    assert "@museloop-mcp-server/workflow_return" in data["tools"]
     assert "@factory-sim" in data["tools"]
-    assert "@cao-mcp-server" not in data["tools"]
-    allowed_refs = sorted([*callbacks, "cao-mcp-server/send_message"])
+    assert "@museloop-mcp-server" not in data["tools"]
+    allowed_refs = sorted([*callbacks, "museloop-mcp-server/send_message"])
     mcp_rules = [rule for rule in data["permissions"]["rules"] if rule["capability"] == "mcp"]
     assert mcp_rules == [
         *({"capability": "mcp", "match": [ref], "effect": "allow"} for ref in allowed_refs),
@@ -342,7 +342,7 @@ def test_g11_plan_identity_keeps_its_label_set(paths):
 @pytest.mark.parametrize("name", ["reviewer", "memory_manager"])
 def test_a_file_kiros_upgrader_rewrote_reinstalls_as_v2(paths, name):
     """Kiro's upgrader adds ``permissions`` to a v2 file and marks it ``kiroUpgrade``.
-    That is not CAO's universal file, so a reinstall with no engine writes v2
+    That is not MUSELOOP's universal file, so a reinstall with no engine writes v2
     again (maintainer review on #1178); ``memory_manager`` sets ``tools``, which
     a v3 render refuses."""
     assert _install(name).success
@@ -367,7 +367,7 @@ def _with_marker(data):
 @pytest.mark.parametrize(
     ("source", "universal"),
     [
-        ("cao", True),
+        ("museloop", True),
         ("upgraded-v2ro.json", False),
         ("t-v3ids-upgrader.json", False),
         ("v2ro.json", False),
@@ -376,22 +376,22 @@ def _with_marker(data):
         (_without("permissions"), False),
     ],
     ids=[
-        "cao_render",
+        "museloop_render",
         "kiro_upgraded_v2",
         "kiro_universal_without_excluded_tools",
         "v2",
-        "cao_render_with_upgrade_marker",
-        "cao_render_without_excluded_tools",
-        "cao_render_without_permissions",
+        "museloop_render_with_upgrade_marker",
+        "museloop_render_without_excluded_tools",
+        "museloop_render_without_permissions",
     ],
 )
-def test_only_cao_s_own_universal_render_counts_as_universal(paths, source, universal):
+def test_only_museloop_s_own_universal_render_counts_as_universal(paths, source, universal):
     """``permissions`` alone is not enough: the file must have ``excludedTools``,
-    which every CAO render has and Kiro's upgrader does not write, and no
+    which every MUSELOOP render has and Kiro's upgrader does not write, and no
     ``kiroUpgrade`` marker."""
     assert _install("reviewer", engine="v3").success
     target = paths["kiro"] / "reviewer.json"
-    if isinstance(source, str) and source != "cao":
+    if isinstance(source, str) and source != "museloop":
         target.write_text((KIRO_V3_AGENTS / source).read_text(encoding="utf-8"), encoding="utf-8")
     elif callable(source):
         data = json.loads(target.read_text(encoding="utf-8"))
@@ -410,12 +410,12 @@ def test_an_unreadable_existing_file_reinstalls_as_v2_as_today(paths):
     )
 
 
-def test_cao_install_passes_the_engine_choice(paths):
+def test_museloop_install_passes_the_engine_choice(paths):
     from click.testing import CliRunner
 
-    from cli_agent_orchestrator.cli.commands.install import install
+    from museloop.cli.commands.install import install
 
-    with patch("cli_agent_orchestrator.cli.commands.install.install_agent") as mock_install:
+    with patch("museloop.cli.commands.install.install_agent") as mock_install:
         mock_install.return_value = install_service.InstallResult(
             success=True, message="ok", agent_name="reviewer"
         )
@@ -426,19 +426,19 @@ def test_cao_install_passes_the_engine_choice(paths):
     assert mock_install.call_args.kwargs["engine"] == "kas"
 
 
-def test_cao_install_rejects_an_unknown_engine():
+def test_museloop_install_rejects_an_unknown_engine():
     from click.testing import CliRunner
 
-    from cli_agent_orchestrator.cli.commands.install import install
+    from museloop.cli.commands.install import install
 
-    with patch("cli_agent_orchestrator.cli.commands.install.install_agent") as mock_install:
+    with patch("museloop.cli.commands.install.install_agent") as mock_install:
         result = CliRunner().invoke(install, ["reviewer", "--engine", "v4"])
     assert result.exit_code == 2
     mock_install.assert_not_called()
 
 
 def _oversized_prompt():
-    from cli_agent_orchestrator.services.kiro_v3_validate import MAX_AGENT_FILE_BYTES
+    from museloop.services.kiro_v3_validate import MAX_AGENT_FILE_BYTES
 
     return "x" * (MAX_AGENT_FILE_BYTES + 1)
 

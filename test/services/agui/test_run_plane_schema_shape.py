@@ -29,11 +29,11 @@ from test.services.agui.agui_schema import schema_errors  # noqa: E402
 
 from ag_ui.encoder import EventEncoder  # noqa: E402
 
-from cli_agent_orchestrator.services.agui.base import RecordingUiEmitter  # noqa: E402
-from cli_agent_orchestrator.services.agui.handoff_approval import (  # noqa: E402
+from museloop.services.agui.base import RecordingUiEmitter  # noqa: E402
+from museloop.services.agui.handoff_approval import (  # noqa: E402
     AgentHandoffWithApproval,
 )
-from cli_agent_orchestrator.services.agui.run_plane import (  # noqa: E402
+from museloop.services.agui.run_plane import (  # noqa: E402
     _translate_live_frame,
     run_plane_stream,
 )
@@ -153,7 +153,7 @@ async def test_run_error_exits_emit_only_described_fields(prompt, delivery, payl
         ("STEP_FINISHED", {"step_id": "t1", "step_name": "worker"}),
         ("TOOL_CALL_START", {"tool_call_id": "c1", "tool_call_name": "handoff"}),
         ("TOOL_CALL_END", {"tool_call_id": "c1"}),
-        ("CUSTOM", {"name": "cao.generative_ui", "value": {"component": "metric"}}),
+        ("CUSTOM", {"name": "museloop.generative_ui", "value": {"component": "metric"}}),
         ("TEXT_MESSAGE_CONTENT", {"message_id": "m1", "delta": ""}),
         ("RAW", {"event": {"kind": "other"}}),
         ("RUN_ERROR", {"message": "boom"}),
@@ -174,8 +174,8 @@ def test_step_frames_carry_the_terminal_in_metadata(agui_type):
         agui_type, {"step_id": "t1", "step_name": "worker"}, "th", "r", EventEncoder()
     )
     (event,) = _data([encoded])
-    # One nested ``cao`` object, the shape the ambient stream uses for CAO fields.
-    assert event["metadata"] == {"cao": {"terminalId": "t1"}}
+    # One nested ``museloop`` object, the shape the ambient stream uses for MUSELOOP fields.
+    assert event["metadata"] == {"museloop": {"terminalId": "t1"}}
     assert "stepId" not in event
 
 
@@ -199,8 +199,8 @@ def _interrupts(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 @pytest.mark.asyncio
-async def test_interrupt_carries_expires_at_when_cao_knows_it():
-    """``Interrupt.expiresAt`` (ISO 8601 by convention) mirrors CAO's ``expires_at``."""
+async def test_interrupt_carries_expires_at_when_museloop_knows_it():
+    """``Interrupt.expiresAt`` (ISO 8601 by convention) mirrors MUSELOOP's ``expires_at``."""
     construct = _construct()
     pending = _raise(construct)
     pending.expires_at = "2026-11-04T18:00:00+00:00"

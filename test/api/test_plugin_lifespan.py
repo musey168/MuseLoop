@@ -6,9 +6,9 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi import Request
 
-from cli_agent_orchestrator.api.main import app, get_plugin_registry, lifespan
-from cli_agent_orchestrator.plugins import CaoPlugin, PluginRegistry, hook
-from cli_agent_orchestrator.plugins.events import PostSendMessageEvent
+from museloop.api.main import app, get_plugin_registry, lifespan
+from museloop.plugins import MuseloopPlugin, PluginRegistry, hook
+from museloop.plugins.events import PostSendMessageEvent
 
 
 async def fake_flow_daemon() -> None:
@@ -32,11 +32,11 @@ def _consumer_patches():
     ``asyncio.create_task`` can schedule and complete immediately.
     """
     return (
-        patch("cli_agent_orchestrator.api.main.status_monitor.run", new_callable=AsyncMock),
-        patch("cli_agent_orchestrator.api.main.log_writer.run", new_callable=AsyncMock),
-        patch("cli_agent_orchestrator.api.main.inbox_service.run", new_callable=AsyncMock),
+        patch("museloop.api.main.status_monitor.run", new_callable=AsyncMock),
+        patch("museloop.api.main.log_writer.run", new_callable=AsyncMock),
+        patch("museloop.api.main.inbox_service.run", new_callable=AsyncMock),
         patch(
-            "cli_agent_orchestrator.api.main.opencode_inbox_delivery_daemon",
+            "museloop.api.main.opencode_inbox_delivery_daemon",
             fake_opencode_daemon,
         ),
     )
@@ -59,18 +59,18 @@ class TestPluginRegistryLifespan:
         status_run, log_run, inbox_run, opencode_daemon = _consumer_patches()
 
         with (
-            patch("cli_agent_orchestrator.api.main.setup_logging"),
-            patch("cli_agent_orchestrator.api.main.init_db"),
+            patch("museloop.api.main.setup_logging"),
+            patch("museloop.api.main.init_db"),
             patch(
-                "cli_agent_orchestrator.services.memory_reconciliation.reconcile_memory_startup",
+                "museloop.services.memory_reconciliation.reconcile_memory_startup",
                 return_value=None,
             ),
-            patch("cli_agent_orchestrator.api.main.cleanup_old_data"),
+            patch("museloop.api.main.cleanup_old_data"),
             patch(
-                "cli_agent_orchestrator.api.main.cleanup_expired_memories", new_callable=AsyncMock
+                "museloop.api.main.cleanup_expired_memories", new_callable=AsyncMock
             ),
-            patch("cli_agent_orchestrator.api.main.flow_daemon", fake_flow_daemon),
-            patch("cli_agent_orchestrator.api.main.bus.set_loop"),
+            patch("museloop.api.main.flow_daemon", fake_flow_daemon),
+            patch("museloop.api.main.bus.set_loop"),
             status_run,
             log_run,
             inbox_run,
@@ -99,39 +99,39 @@ class TestPluginRegistryLifespan:
         status_run, log_run, inbox_run, opencode_daemon = _consumer_patches()
 
         with (
-            patch("cli_agent_orchestrator.api.main.setup_logging"),
-            patch("cli_agent_orchestrator.api.main.init_db"),
+            patch("museloop.api.main.setup_logging"),
+            patch("museloop.api.main.init_db"),
             patch(
-                "cli_agent_orchestrator.services.memory_reconciliation.reconcile_memory_startup",
+                "museloop.services.memory_reconciliation.reconcile_memory_startup",
                 return_value=None,
             ),
-            patch("cli_agent_orchestrator.api.main.cleanup_old_data"),
+            patch("museloop.api.main.cleanup_old_data"),
             patch(
-                "cli_agent_orchestrator.api.main.cleanup_expired_memories", new_callable=AsyncMock
+                "museloop.api.main.cleanup_expired_memories", new_callable=AsyncMock
             ),
-            patch("cli_agent_orchestrator.api.main.flow_daemon", fake_flow_daemon),
-            patch("cli_agent_orchestrator.api.main.bus.set_loop"),
+            patch("museloop.api.main.flow_daemon", fake_flow_daemon),
+            patch("museloop.api.main.bus.set_loop"),
             status_run,
             log_run,
             inbox_run,
             opencode_daemon,
             patch("importlib.metadata.entry_points", return_value=[]),
         ):
-            with caplog.at_level(logging.INFO, logger="cli_agent_orchestrator.plugins.registry"):
+            with caplog.at_level(logging.INFO, logger="museloop.plugins.registry"):
                 async with lifespan(app):
                     assert isinstance(app.state.plugin_registry, PluginRegistry)
 
-        assert "No CAO plugins registered" in caplog.text
+        assert "No MUSELOOP plugins registered" in caplog.text
 
     @pytest.mark.asyncio
     async def test_lifespan_tolerates_plugin_setup_failure(self) -> None:
         """The lifespan should still start when one plugin fails during setup."""
 
-        class FailingPlugin(CaoPlugin):
+        class FailingPlugin(MuseloopPlugin):
             async def setup(self) -> None:
                 raise RuntimeError("setup failed")
 
-        class HealthyPlugin(CaoPlugin):
+        class HealthyPlugin(MuseloopPlugin):
             @hook("post_send_message")
             async def on_message(self, event: PostSendMessageEvent) -> None:
                 del event
@@ -139,18 +139,18 @@ class TestPluginRegistryLifespan:
         status_run, log_run, inbox_run, opencode_daemon = _consumer_patches()
 
         with (
-            patch("cli_agent_orchestrator.api.main.setup_logging"),
-            patch("cli_agent_orchestrator.api.main.init_db"),
+            patch("museloop.api.main.setup_logging"),
+            patch("museloop.api.main.init_db"),
             patch(
-                "cli_agent_orchestrator.services.memory_reconciliation.reconcile_memory_startup",
+                "museloop.services.memory_reconciliation.reconcile_memory_startup",
                 return_value=None,
             ),
-            patch("cli_agent_orchestrator.api.main.cleanup_old_data"),
+            patch("museloop.api.main.cleanup_old_data"),
             patch(
-                "cli_agent_orchestrator.api.main.cleanup_expired_memories", new_callable=AsyncMock
+                "museloop.api.main.cleanup_expired_memories", new_callable=AsyncMock
             ),
-            patch("cli_agent_orchestrator.api.main.flow_daemon", fake_flow_daemon),
-            patch("cli_agent_orchestrator.api.main.bus.set_loop"),
+            patch("museloop.api.main.flow_daemon", fake_flow_daemon),
+            patch("museloop.api.main.bus.set_loop"),
             status_run,
             log_run,
             inbox_run,

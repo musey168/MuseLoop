@@ -1,6 +1,6 @@
 """#1193 follow-up: run-plane interrupts name the terminal subagent that raised them.
 
-An ``Interrupt`` raised by a CAO terminal carries ``subagentRunId`` equal to that
+An ``Interrupt`` raised by a MUSELOOP terminal carries ``subagentRunId`` equal to that
 terminal's id on the ambient stream (``terminal:<id>``), so a client can tie the
 prompt to the SUBAGENT_* invocation it already shows. The key is a string or
 absent, never null; it never appears on RUN_* itself, and the run plane emits no
@@ -21,8 +21,8 @@ from typing import Any, Dict, Iterator, List
 
 import pytest
 
-from cli_agent_orchestrator.services.agui.attribution import subagent_run_id_for_terminal
-from cli_agent_orchestrator.services.agui.handoff_approval import Interrupt
+from museloop.services.agui.attribution import subagent_run_id_for_terminal
+from museloop.services.agui.handoff_approval import Interrupt
 
 
 def _walk(value: Any) -> Iterator[tuple]:

@@ -20,8 +20,8 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins.installer import install
-from cli_agent_orchestrator.agent_plugins.models import PluginSource
+from museloop.agent_plugins.installer import install
+from museloop.agent_plugins.models import PluginSource
 
 from .conftest import build_plugin, write_skill
 
@@ -33,7 +33,7 @@ EXTERNAL_FILE = Path("/etc/passwd")
 def copy_mode(monkeypatch):
     """Project in ``copy`` mode — the mode that dereferences symlinks."""
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_skill_projection_mode",
+        "museloop.services.settings_service.get_skill_projection_mode",
         lambda: "copy",
     )
 

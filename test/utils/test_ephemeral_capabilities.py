@@ -8,10 +8,10 @@ from dataclasses import replace
 
 import pytest
 
-from cli_agent_orchestrator.models.ephemeral import TOOL_ATOMS
-from cli_agent_orchestrator.models.provider import ProviderType
-from cli_agent_orchestrator.utils import ephemeral_capabilities as caps
-from cli_agent_orchestrator.utils.enforcement import NATIVE, PROVIDER_ENFORCEMENT
+from museloop.models.ephemeral import TOOL_ATOMS
+from museloop.models.provider import ProviderType
+from museloop.utils import ephemeral_capabilities as caps
+from museloop.utils.enforcement import NATIVE, PROVIDER_ENFORCEMENT
 
 
 def test_claude_code_is_hard_with_every_atom_model_and_effort():
@@ -42,7 +42,7 @@ def test_kiro_is_hard_with_every_atom_model_and_effort():
 
 
 def test_the_kiro_row_agrees_with_the_provider_class():
-    from cli_agent_orchestrator.providers.kiro_cli import KiroCliProvider
+    from museloop.providers.kiro_cli import KiroCliProvider
 
     assert caps.capability_for("kiro_cli").honors_model is KiroCliProvider.honors_model(
         None, None, None
@@ -90,11 +90,11 @@ def test_unsupported_atoms_follow_tool_atom_order_and_skip_non_atoms(monkeypatch
         caps.CAPABILITIES["codex"], tool_atoms=frozenset({"fs_read", "fs_list", "web_fetch"})
     )
     monkeypatch.setitem(caps.CAPABILITIES, "codex", narrow)
-    requested = ["web_fetch", "execute_bash", "@cao-mcp-server", "fs_write", "fs_read"]
+    requested = ["web_fetch", "execute_bash", "@museloop-mcp-server", "fs_write", "fs_read"]
     # TOOL_ATOMS order, not request or alphabetical order: fs_write precedes execute_bash.
     assert caps.unsupported_atoms("codex", requested) == ["fs_write", "execute_bash"]
-    assert caps.unsupported_atoms("codex", ["@cao-mcp-server", "*", "fs_read"]) == []
-    assert caps.unsupported_atoms("claude_code", list(TOOL_ATOMS) + ["@cao-mcp-server"]) == []
+    assert caps.unsupported_atoms("codex", ["@museloop-mcp-server", "*", "fs_read"]) == []
+    assert caps.unsupported_atoms("claude_code", list(TOOL_ATOMS) + ["@museloop-mcp-server"]) == []
 
 
 @pytest.mark.parametrize(

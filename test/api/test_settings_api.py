@@ -12,7 +12,7 @@ class TestGetAgentDirsEndpoint:
         """GET /settings/agent-dirs returns both agent_dirs and extra_dirs."""
         mock_agent_dirs = {
             "kiro_cli": "/home/user/.kiro/agents",
-            "cao_installed": "/home/user/.aws/cli-agent-orchestrator/installed-agents",
+            "museloop_installed": "/home/user/.museloop/installed-agents",
             "claude_code": "/custom/claude",
             "codex": "/custom/codex",
         }
@@ -20,11 +20,11 @@ class TestGetAgentDirsEndpoint:
 
         with (
             patch(
-                "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
+                "museloop.services.settings_service.get_agent_dirs",
                 return_value=mock_agent_dirs,
             ),
             patch(
-                "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs",
+                "museloop.services.settings_service.get_extra_agent_dirs",
                 return_value=mock_extra_dirs,
             ),
         ):
@@ -41,18 +41,18 @@ class TestGetAgentDirsEndpoint:
         """GET /settings/agent-dirs returns empty extra_dirs when none configured."""
         mock_agent_dirs = {
             "kiro_cli": "/path",
-            "cao_installed": "/path2",
+            "museloop_installed": "/path2",
             "claude_code": "/p3",
             "codex": "/p4",
         }
 
         with (
             patch(
-                "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
+                "museloop.services.settings_service.get_agent_dirs",
                 return_value=mock_agent_dirs,
             ),
             patch(
-                "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs",
+                "museloop.services.settings_service.get_extra_agent_dirs",
                 return_value=[],
             ),
         ):
@@ -70,7 +70,7 @@ class TestSetAgentDirsEndpoint:
 
     @pytest.fixture(autouse=True)
     def _isolate(self, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.services import settings_service as svc
+        from museloop.services import settings_service as svc
 
         monkeypatch.setattr(svc, "SETTINGS_FILE", tmp_path / "settings.json")
 
@@ -105,7 +105,7 @@ class TestSetAgentDirsEndpoint:
         assert response.status_code == 200
         data = response.json()
         # Full default provider map is returned (not empty); nothing disabled.
-        assert {"kiro_cli", "claude_code", "codex", "cao_installed"} <= set(data["agent_dirs"])
+        assert {"kiro_cli", "claude_code", "codex", "museloop_installed"} <= set(data["agent_dirs"])
         assert data["extra_dirs"] == []
         assert data["disabled_dirs"] == []
 
@@ -116,7 +116,7 @@ class TestGetSkillDirsEndpoint:
     def test_returns_skills_dir_and_extra_dirs(self, client):
         """GET /settings/skill-dirs returns the global store path and extra_dirs."""
         with patch(
-            "cli_agent_orchestrator.services.settings_service.get_extra_skill_dirs",
+            "museloop.services.settings_service.get_extra_skill_dirs",
             return_value=["/extra/skills1", "/extra/skills2"],
         ):
             response = client.get("/settings/skill-dirs")
@@ -129,7 +129,7 @@ class TestGetSkillDirsEndpoint:
     def test_returns_empty_extra_dirs_when_none(self, client):
         """GET /settings/skill-dirs returns empty extra_dirs when none configured."""
         with patch(
-            "cli_agent_orchestrator.services.settings_service.get_extra_skill_dirs",
+            "museloop.services.settings_service.get_extra_skill_dirs",
             return_value=[],
         ):
             response = client.get("/settings/skill-dirs")
@@ -145,11 +145,11 @@ class TestSetSkillDirsEndpoint:
         """POST /settings/skill-dirs updates extra_dirs and returns them."""
         with (
             patch(
-                "cli_agent_orchestrator.services.settings_service.set_extra_skill_dirs",
+                "museloop.services.settings_service.set_extra_skill_dirs",
                 return_value=["/new/skills"],
             ),
             patch(
-                "cli_agent_orchestrator.services.settings_service.get_extra_skill_dirs",
+                "museloop.services.settings_service.get_extra_skill_dirs",
                 return_value=["/new/skills"],
             ),
         ):
@@ -166,7 +166,7 @@ class TestSetSkillDirsEndpoint:
     def test_empty_body_returns_existing(self, client):
         """POST /settings/skill-dirs with empty body returns existing extra dirs."""
         with patch(
-            "cli_agent_orchestrator.services.settings_service.get_extra_skill_dirs",
+            "museloop.services.settings_service.get_extra_skill_dirs",
             return_value=[],
         ):
             response = client.post("/settings/skill-dirs", json={})
@@ -179,14 +179,14 @@ class TestDisabledDirsEndpoint:
     """GH #280/#281: /settings/agent-dirs carries the enable/disable set."""
 
     def test_get_includes_disabled_key(self, client, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.services import settings_service as svc
+        from museloop.services import settings_service as svc
 
         monkeypatch.setattr(svc, "SETTINGS_FILE", tmp_path / "settings.json")
         got = client.get("/settings/agent-dirs").json()
         assert got["disabled_dirs"] == []
 
     def test_disabled_dirs_roundtrip(self, client, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.services import settings_service as svc
+        from museloop.services import settings_service as svc
 
         monkeypatch.setattr(svc, "SETTINGS_FILE", tmp_path / "settings.json")
         extra = tmp_path / "x"
@@ -207,7 +207,7 @@ class TestDisabledDirsEndpoint:
         assert client.get("/settings/agent-dirs").json()["disabled_dirs"] == [str(extra)]
 
     def test_unknown_disabled_path_is_dropped(self, client, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.services import settings_service as svc
+        from museloop.services import settings_service as svc
 
         monkeypatch.setattr(svc, "SETTINGS_FILE", tmp_path / "settings.json")
         resp = client.post("/settings/agent-dirs", json={"disabled_dirs": ["/not/configured"]})

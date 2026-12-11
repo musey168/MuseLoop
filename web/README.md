@@ -88,7 +88,7 @@ sub-path instead — behind a reverse proxy that multiplexes several apps onto o
 hostname, for example — build with Vite's `--base`:
 
 ```bash
-npm run build -- --base=/cao/
+npm run build -- --base=/museloop/
 ```
 
 The proxy is expected to strip the prefix before forwarding, so `museloop-server`

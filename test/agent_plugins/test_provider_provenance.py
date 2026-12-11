@@ -13,7 +13,7 @@ provenance, not configuration.
 The asymmetry that this module pins down: the rewrite is **pre-existing**
 (``fb90d894:434``) while the refresh loop is **new in #584**. Before the loop the
 rewrite was only ever reached because an operator typed
-``cao install <agent> --provider X``. The loop turns that deliberate act into an
+``museloop install <agent> --provider X``. The loop turns that deliberate act into an
 automatic side effect of an unrelated plugin operation — so an agent installed
 for two providers ends up recorded as whichever leg the loop happened to visit
 last. The loop's own comment states the principle it breaks: *"Installing an
@@ -46,9 +46,9 @@ from pathlib import Path
 import frontmatter
 import pytest
 
-from cli_agent_orchestrator.agent_plugins.installer import install, uninstall
-from cli_agent_orchestrator.agent_plugins.models import PluginSource
-from cli_agent_orchestrator.services.install_service import install_agent
+from museloop.agent_plugins.installer import install, uninstall
+from museloop.agent_plugins.models import PluginSource
+from museloop.services.install_service import install_agent
 
 from .conftest import MCP_SCHEMA_ID, build_plugin
 from .test_mcp_delivery import agent_workspace  # noqa: F401  (fixture import)
@@ -72,18 +72,18 @@ def two_provider_workspace(opencode_workspace, monkeypatch):  # noqa: F811
 
     ``installer._refresh_agent_artifacts`` runs two independent best-effort
     refreshes, and only the MCP one reads ``install_service``'s module globals.
-    The other, ``skill_injection.refresh_all_cao_managed_agents``, imported
+    The other, ``skill_injection.refresh_all_museloop_managed_agents``, imported
     ``COPILOT_AGENTS_DIR`` and ``AGENT_CONTEXT_DIR`` into its own namespace at
     import time, so the base fixture's patches do not reach it and it would read
     the real home. Point them at the temp tree: these tests must not depend on
     what is installed on the machine running them, in either direction.
     """
     monkeypatch.setattr(
-        "cli_agent_orchestrator.utils.skill_injection.COPILOT_AGENTS_DIR",
+        "museloop.utils.skill_injection.COPILOT_AGENTS_DIR",
         opencode_workspace["tmp_path"] / "copilot",
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.utils.skill_injection.AGENT_CONTEXT_DIR",
+        "museloop.utils.skill_injection.AGENT_CONTEXT_DIR",
         opencode_workspace["context_dir"],
     )
     opencode_workspace["store_dir"] = opencode_workspace["tmp_path"] / "agent-store"
@@ -201,7 +201,7 @@ class TestExplicitInstallStillRecordsTheProvider:
     """R9.2 — the pre-existing deliberate rewrite must survive the fix.
 
     This is the companion that stops R9.1 from being satisfied by deleting the
-    rewrite. ``cao install <agent> --provider X`` must still record ``X``: without
+    rewrite. ``museloop install <agent> --provider X`` must still record ``X``: without
     it ``resolve_provider()`` finds no frontmatter key and falls back to the
     caller's provider or ``DEFAULT_PROVIDER``, which breaks cross-node placement
     on any node whose installed provider is not the default.

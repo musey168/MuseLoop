@@ -11,12 +11,12 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.api.main import _reconcile_memory_at_startup, app, lifespan
-from cli_agent_orchestrator.clients import database as db_module
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel
-from cli_agent_orchestrator.plugins import PluginRegistry
-from cli_agent_orchestrator.services import memory_reconciliation
-from cli_agent_orchestrator.services.memory_reconciliation import (
+from museloop.api.main import _reconcile_memory_at_startup, app, lifespan
+from museloop.clients import database as db_module
+from museloop.clients.database import Base, MemoryMetadataModel
+from museloop.plugins import PluginRegistry
+from museloop.services import memory_reconciliation
+from museloop.services.memory_reconciliation import (
     MemoryIdentity,
     MemoryReconciliationError,
     RepairAction,
@@ -73,16 +73,16 @@ def test_unexpected_reconciliation_failure_logs_and_returns(caplog) -> None:
     )
     with (
         patch(
-            "cli_agent_orchestrator.services.memory_reconciliation.reconcile_memory_startup",
+            "museloop.services.memory_reconciliation.reconcile_memory_startup",
             side_effect=MemoryReconciliationError(report),
         ),
-        caplog.at_level(logging.ERROR, logger="cli_agent_orchestrator.api.main"),
+        caplog.at_level(logging.ERROR, logger="museloop.api.main"),
     ):
         _reconcile_memory_at_startup()
 
     assert "repaired=1" in caplog.text
     assert "failed=1" in caplog.text
-    assert "cao memory repair --apply" in caplog.text
+    assert "museloop memory repair --apply" in caplog.text
 
 
 @pytest.mark.asyncio
@@ -117,23 +117,23 @@ async def test_lifespan_repairs_replacement_database_and_second_startup_is_noop(
         "network": MagicMock(side_effect=AssertionError("network called")),
     }
     with ExitStack() as stack:
-        stack.enter_context(patch("cli_agent_orchestrator.api.main.setup_logging"))
+        stack.enter_context(patch("museloop.api.main.setup_logging"))
         stack.enter_context(
             patch(
-                "cli_agent_orchestrator.api.main.init_db",
+                "museloop.api.main.init_db",
                 side_effect=initialize_replacement,
             )
         )
         stack.enter_context(
             patch(
-                "cli_agent_orchestrator.services.settings_service.is_memory_enabled",
+                "museloop.services.settings_service.is_memory_enabled",
                 return_value=True,
             )
         )
-        stack.enter_context(patch("cli_agent_orchestrator.api.main.cleanup_old_data"))
+        stack.enter_context(patch("museloop.api.main.cleanup_old_data"))
         stack.enter_context(
             patch(
-                "cli_agent_orchestrator.api.main.cleanup_expired_memories",
+                "museloop.api.main.cleanup_expired_memories",
                 new=AsyncMock(side_effect=_quick_task),
             )
         )
@@ -142,35 +142,35 @@ async def test_lifespan_repairs_replacement_database_and_second_startup_is_noop(
             "opencode_inbox_delivery_daemon",
             "inbox_reconciliation_daemon",
         ):
-            stack.enter_context(patch(f"cli_agent_orchestrator.api.main.{name}", _quick_task))
+            stack.enter_context(patch(f"museloop.api.main.{name}", _quick_task))
         for name in ("status_monitor.run", "log_writer.run", "inbox_service.run"):
-            stack.enter_context(patch(f"cli_agent_orchestrator.api.main.{name}", new=AsyncMock()))
-        stack.enter_context(patch("cli_agent_orchestrator.api.main.bus.set_loop"))
+            stack.enter_context(patch(f"museloop.api.main.{name}", new=AsyncMock()))
+        stack.enter_context(patch("museloop.api.main.bus.set_loop"))
         stack.enter_context(
-            patch("cli_agent_orchestrator.api.main.get_backend", return_value=MagicMock())
+            patch("museloop.api.main.get_backend", return_value=MagicMock())
         )
         stack.enter_context(patch.object(PluginRegistry, "load", new=AsyncMock()))
         stack.enter_context(patch.object(PluginRegistry, "teardown", new=AsyncMock()))
         stack.enter_context(
             patch(
-                "cli_agent_orchestrator.services.wiki_lint.run_lint",
+                "museloop.services.wiki_lint.run_lint",
                 new=forbidden["lint"],
             )
         )
         stack.enter_context(
             patch(
-                "cli_agent_orchestrator.services.wiki_compiler.compile",
+                "museloop.services.wiki_compiler.compile",
                 new=forbidden["compile"],
             )
         )
         stack.enter_context(
             patch(
-                "cli_agent_orchestrator.services.wiki_compiler.find_related",
+                "museloop.services.wiki_compiler.find_related",
                 new=forbidden["related"],
             )
         )
         stack.enter_context(patch("requests.get", new=forbidden["network"]))
-        with caplog.at_level(logging.INFO, logger="cli_agent_orchestrator.api.main"):
+        with caplog.at_level(logging.INFO, logger="museloop.api.main"):
             async with lifespan(app):
                 pass
             async with lifespan(app):

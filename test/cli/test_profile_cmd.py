@@ -1,4 +1,4 @@
-"""Tests for cao agents command group."""
+"""Tests for museloop agents command group."""
 
 import json
 from pathlib import Path
@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.profile import (
+from museloop.cli.commands.profile import (
     _validate_frontmatter,
     profile,
 )
@@ -28,13 +28,13 @@ allowedTools:
   - execute_bash
   - fs_read
 mcpServers:
-  cao-mcp-server:
+  museloop-mcp-server:
     type: stdio
     command: uvx
     args:
       - "--from"
-      - "git+https://github.com/awslabs/cli-agent-orchestrator.git@main"
-      - "cao-mcp-server"
+      - "git+https://github.com/musey168/museloop.git@main"
+      - "museloop-mcp-server"
 ---
 
 # Test Agent
@@ -85,7 +85,7 @@ def sample_profile_bad_tools(tmp_path: Path) -> Path:
     """Create a profile with unrecognized allowedTools vocabulary."""
     content = """---
 name: bad-tools
-description: Uses shell syntax that CAO doesnt recognize
+description: Uses shell syntax that MUSELOOP doesnt recognize
 allowedTools:
   - "shell:aws sqs*"
   - "shell:jq*"
@@ -142,7 +142,7 @@ class TestValidateFrontmatter:
         assert any("[warn]" in m and "shell:aws*" in m for m in msgs)
 
     def test_valid_tools(self):
-        meta = {"name": "x", "allowedTools": ["execute_bash", "@cao-mcp-server"]}
+        meta = {"name": "x", "allowedTools": ["execute_bash", "@museloop-mcp-server"]}
         assert _validate_frontmatter(meta) == []
 
     def test_claude_config_accepted(self):
@@ -151,7 +151,7 @@ class TestValidateFrontmatter:
 
 
 class TestAgentsListCommand:
-    """Tests for cao agents list."""
+    """Tests for museloop agents list."""
 
     def test_list_runs(self, runner: CliRunner):
         """Test that list command runs without error."""
@@ -166,7 +166,7 @@ class TestAgentsListCommand:
 
 
 class TestAgentsShowCommand:
-    """Tests for cao agents show."""
+    """Tests for museloop agents show."""
 
     def test_show_valid_file(self, runner: CliRunner, sample_profile_valid: Path):
         result = runner.invoke(profile, ["show", str(sample_profile_valid)])
@@ -181,7 +181,7 @@ class TestAgentsShowCommand:
 
 
 class TestAgentsValidateCommand:
-    """Tests for cao agents validate."""
+    """Tests for museloop agents validate."""
 
     def test_validate_valid_profile(self, runner: CliRunner, sample_profile_valid: Path):
         result = runner.invoke(profile, ["validate", str(sample_profile_valid)])
@@ -213,7 +213,7 @@ class TestAgentsValidateCommand:
 
 
 class TestAgentsRemoveCommand:
-    """Tests for cao agents remove."""
+    """Tests for museloop agents remove."""
 
     def test_remove_not_found(self, runner: CliRunner):
         result = runner.invoke(profile, ["remove", "nonexistent-agent-xyz", "-y"])
@@ -222,7 +222,7 @@ class TestAgentsRemoveCommand:
 
 
 class TestAgentsTemplatesCommand:
-    """Tests for cao agents templates."""
+    """Tests for museloop agents templates."""
 
     def test_templates_lists_all(self, runner: CliRunner):
         result = runner.invoke(profile, ["templates"])
@@ -237,7 +237,7 @@ class TestAgentsTemplatesCommand:
 
 
 class TestAgentsCreateCommand:
-    """Tests for cao agents create."""
+    """Tests for museloop agents create."""
 
     def test_create_writes_file(self, runner: CliRunner, tmp_path: Path):
         config = tmp_path / "config.json"
@@ -328,20 +328,20 @@ class TestPathTraversal:
     """Tests for path traversal prevention."""
 
     def test_scaffold_rejects_traversal(self):
-        from cli_agent_orchestrator.services.agent_scaffold import render_template
+        from museloop.services.agent_scaffold import render_template
 
         with pytest.raises(FileNotFoundError, match="escapes"):
             render_template("../../etc/passwd", {})
 
     def test_scaffold_schema_rejects_traversal(self):
-        from cli_agent_orchestrator.services.agent_scaffold import get_template_schema
+        from museloop.services.agent_scaffold import get_template_schema
 
         with pytest.raises(FileNotFoundError, match="escapes"):
             get_template_schema("../../etc/passwd")
 
 
 class TestProfileRemoveVerb:
-    """Tests for cao profile remove (destructive path coverage)."""
+    """Tests for museloop profile remove (destructive path coverage)."""
 
     def test_remove_success(self, runner: CliRunner, tmp_path: Path):
         """Positive: seeds a profile, removes it, asserts file gone."""
@@ -353,8 +353,8 @@ class TestProfileRemoveVerb:
         profile_file.write_text("---\nname: test-agent\n---\ntest")
 
         with (
-            patch("cli_agent_orchestrator.cli.commands.profile.LOCAL_AGENT_STORE_DIR", store),
-            patch("cli_agent_orchestrator.services.profile_store.LOCAL_AGENT_STORE_DIR", store),
+            patch("museloop.cli.commands.profile.LOCAL_AGENT_STORE_DIR", store),
+            patch("museloop.services.profile_store.LOCAL_AGENT_STORE_DIR", store),
         ):
             result = runner.invoke(profile, ["remove", "test-agent", "-y"])
         assert result.exit_code == 0
@@ -369,8 +369,8 @@ class TestProfileRemoveVerb:
         store.mkdir()
 
         with (
-            patch("cli_agent_orchestrator.cli.commands.profile.LOCAL_AGENT_STORE_DIR", store),
-            patch("cli_agent_orchestrator.services.profile_store.LOCAL_AGENT_STORE_DIR", store),
+            patch("museloop.cli.commands.profile.LOCAL_AGENT_STORE_DIR", store),
+            patch("museloop.services.profile_store.LOCAL_AGENT_STORE_DIR", store),
         ):
             result = runner.invoke(profile, ["remove", "../../etc/passwd", "-y"])
         assert result.exit_code != 0
@@ -386,15 +386,15 @@ class TestProfileRemoveVerb:
         profile_file.write_text("---\nname: keep-me\n---\ntest")
 
         with (
-            patch("cli_agent_orchestrator.cli.commands.profile.LOCAL_AGENT_STORE_DIR", store),
-            patch("cli_agent_orchestrator.services.profile_store.LOCAL_AGENT_STORE_DIR", store),
+            patch("museloop.cli.commands.profile.LOCAL_AGENT_STORE_DIR", store),
+            patch("museloop.services.profile_store.LOCAL_AGENT_STORE_DIR", store),
         ):
             _result = runner.invoke(profile, ["remove", "keep-me"], input="n\n")
         assert profile_file.exists()  # File should still be there
 
 
 class TestProfileListIsolated:
-    """Tests for cao profile list with patched store."""
+    """Tests for museloop profile list with patched store."""
 
     def test_list_renders_profiles(self, runner: CliRunner, tmp_path: Path):
         """Seeds profiles and verifies the render loop runs."""
@@ -405,7 +405,7 @@ class TestProfileListIsolated:
             {"name": "beta", "source": "built-in", "description": "Second agent"},
         ]
         with patch(
-            "cli_agent_orchestrator.cli.commands.profile.list_agent_profiles",
+            "museloop.cli.commands.profile.list_agent_profiles",
             return_value=profiles,
         ):
             result = runner.invoke(profile, ["list"])
@@ -431,14 +431,14 @@ class TestInjectionRegression:
             "timeout_seconds": 600,
         }
         # execution_name_prefix has pattern ^[a-zA-Z0-9_-]+$ which rejects {{
-        from cli_agent_orchestrator.services.agent_scaffold import validate_config
+        from museloop.services.agent_scaffold import validate_config
 
         errors = validate_config("aws/stepfunction", config)
         assert any("execution_name_prefix" in e for e in errors)
 
     def test_newline_in_message_body_rejected(self):
         """Newlines in message_body must be rejected at schema validation."""
-        from cli_agent_orchestrator.services.agent_scaffold import validate_config
+        from museloop.services.agent_scaffold import validate_config
 
         config = {
             "profile": "test",
@@ -452,7 +452,7 @@ class TestInjectionRegression:
 
     def test_newline_in_input_payload_rejected(self):
         """Newlines in input_payload must be rejected at schema validation."""
-        from cli_agent_orchestrator.services.agent_scaffold import validate_config
+        from museloop.services.agent_scaffold import validate_config
 
         config = {
             "profile": "test",
@@ -468,7 +468,7 @@ class TestRenderMissingTemplates:
     """Render smoke tests for templates not covered by existing tests."""
 
     def test_renders_dynamodb_query(self):
-        from cli_agent_orchestrator.services.agent_scaffold import render_template
+        from museloop.services.agent_scaffold import render_template
 
         config = {
             "profile": "dev",
@@ -485,7 +485,7 @@ class TestRenderMissingTemplates:
         assert "{{" not in result
 
     def test_renders_sqs_dlq_check(self):
-        from cli_agent_orchestrator.services.agent_scaffold import render_template
+        from museloop.services.agent_scaffold import render_template
 
         config = {
             "profile": "dev",
@@ -501,7 +501,7 @@ class TestRenderMissingTemplates:
 
 
 class TestFindCmd:
-    """CLI surface for profile discovery (cao profile find). Ref #340."""
+    """CLI surface for profile discovery (museloop profile find). Ref #340."""
 
     _SAMPLE = [
         {
@@ -524,7 +524,7 @@ class TestFindCmd:
 
     def _invoke(self, runner, args):
         with patch(
-            "cli_agent_orchestrator.utils.agent_profiles.list_agent_profiles",
+            "museloop.utils.agent_profiles.list_agent_profiles",
             return_value=self._SAMPLE,
         ):
             return runner.invoke(profile, args)
@@ -552,7 +552,7 @@ class TestFindCmd:
 
     def test_find_backend_error_is_clean_click_error(self, runner):
         with patch(
-            "cli_agent_orchestrator.services.profile_search.search_profiles",
+            "museloop.services.profile_search.search_profiles",
             side_effect=RuntimeError("backend down"),
         ):
             result = runner.invoke(profile, ["find", "sqs"])
@@ -574,7 +574,7 @@ class TestFindCmd:
             }
         ]
         with patch(
-            "cli_agent_orchestrator.utils.agent_profiles.list_agent_profiles",
+            "museloop.utils.agent_profiles.list_agent_profiles",
             return_value=weird,
         ):
             result = runner.invoke(profile, ["find", "weird"])

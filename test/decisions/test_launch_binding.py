@@ -12,8 +12,8 @@ import pytest
 
 @pytest.fixture
 def terminal_path(setup_engine, monkeypatch, tmp_path):
-    from cli_agent_orchestrator.api.main import app
-    from cli_agent_orchestrator.services import terminal_service as service
+    from museloop.api.main import app
+    from museloop.services import terminal_service as service
 
     engine, req, decider, store, events, settings = setup_engine
     monkeypatch.setitem(app_state_items(app), "decision_engine", engine)
@@ -52,8 +52,8 @@ async def test_provider_start_failure_binds_launch_failed(terminal_path):
 @pytest.mark.asyncio
 async def test_ceiling_refusal_binds_not_launched(terminal_path):
     """A #948 refusal is decided but never launched, so it is not a launch failure."""
-    from cli_agent_orchestrator.constants import CALLBACK_TERMINAL_ID_ENV
-    from cli_agent_orchestrator.utils.delegation import DelegationCeilingError
+    from museloop.constants import CALLBACK_TERMINAL_ID_ENV
+    from museloop.utils.delegation import DelegationCeilingError
 
     service, engine, req, provider, backend, providers, store, events = terminal_path
     plan = await engine.prepare_launch(req)
@@ -90,8 +90,8 @@ async def test_deferred_failure_updates_bound_record_once(terminal_path, monkeyp
 @pytest.mark.asyncio
 async def test_decided_capability_failure_reprobes_today_model(terminal_path):
     service, engine, req, provider, backend, providers, store, events = terminal_path
-    from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-    from cli_agent_orchestrator.providers.kiro_capabilities import (
+    from museloop.models.kiro_engine import KiroEngine
+    from museloop.providers.kiro_capabilities import (
         KiroCapabilities,
         KiroCapabilityError,
     )
@@ -146,7 +146,7 @@ async def test_idempotent_replay_does_not_fingerprint_or_note_plan(terminal_path
 async def test_deferred_provider_error_preserves_surface_and_binds_once(
     terminal_path, monkeypatch, strict, status, delete_on_failure
 ):
-    from cli_agent_orchestrator.models.terminal import TerminalStatus
+    from museloop.models.terminal import TerminalStatus
 
     service, engine, req, provider, backend, providers, store, events = terminal_path
     plan = await engine.prepare_launch(req)

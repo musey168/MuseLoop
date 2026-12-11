@@ -6,7 +6,7 @@ Two halves:
   throwaway directory. A gate that fails the *session* can only be observed
   from the outside, so these use a subprocess rather than ``pytester``.
 * the wiring guard: every ``must_run`` gate name used anywhere in ``test/``
-  must be enforced by at least one workflow step's ``CAO_MUST_RUN``. Without
+  must be enforced by at least one workflow step's ``MUSELOOP_MUST_RUN``. Without
   this, a gate no job enforces would be precisely the dead guard the whole
   mechanism exists to prevent.
 """
@@ -221,7 +221,7 @@ def test_xfail_is_not_reported_as_a_must_run_violation(tmp_path):
 
 @pytest.mark.parametrize("gates", [None, "unit"], ids=["unset", "unit-enforced"])
 def test_marker_without_a_gate_name_is_reported_as_misuse(tmp_path, gates):
-    """A bare marker fails the session regardless of CAO_MUST_RUN, including unset."""
+    """A bare marker fails the session regardless of MUSELOOP_MUST_RUN, including unset."""
     _scratch_session(
         tmp_path,
         """
@@ -398,7 +398,7 @@ def _strip_line_comments(text: str) -> str:
 
     Both the files this is applied to — ``test/*.py`` markers and
     ``.github/workflows/*.yml`` env lines — never need a literal ``#`` inside
-    a ``must_run`` gate name or a ``CAO_MUST_RUN`` value, so a commented-out
+    a ``must_run`` gate name or a ``MUSELOOP_MUST_RUN`` value, so a commented-out
     marker or env line must not be mistaken for a live one.
     """
     return re.sub(r"#.*", "", text)

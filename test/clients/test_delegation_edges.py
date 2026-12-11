@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     Base,
     close_delegation_edge,
     close_delegation_edge_with_message,
@@ -25,8 +25,8 @@ from cli_agent_orchestrator.clients.database import (
     mark_assign_edges_delivered,
     mark_message_edges_delivered,
 )
-from cli_agent_orchestrator.models.delegation import EdgeReason, EdgeSource, EdgeState
-from cli_agent_orchestrator.models.inbox import MessageStatus
+from museloop.models.delegation import EdgeReason, EdgeSource, EdgeState
+from museloop.models.inbox import MessageStatus
 
 
 @pytest.fixture
@@ -34,7 +34,7 @@ def db():
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(bind=engine)
     session = sessionmaker(bind=engine)
-    with patch("cli_agent_orchestrator.clients.database.SessionLocal", session):
+    with patch("museloop.clients.database.SessionLocal", session):
         yield
 
 
@@ -48,7 +48,7 @@ def test_new_assign_edge_is_open_and_unarmed(db):
 
 
 def test_stored_reason_this_version_does_not_define_reads_as_default(db):
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     with database.SessionLocal() as session:
         session.add(
@@ -114,7 +114,7 @@ class TestCloseWithMessage:
     """The claim and the message it sends are one commit (PR #1247 review, P2-1 path 3)."""
 
     def test_claim_queues_the_message_for_the_caller(self, db):
-        create_terminal("sup", "cao-s", "sup", "claude_code")
+        create_terminal("sup", "museloop-s", "sup", "claude_code")
         edge = create_delegation_edge("sup", "w1", EdgeSource.ASSIGN)
 
         assert close_delegation_edge_with_message(
@@ -130,7 +130,7 @@ class TestCloseWithMessage:
         )
 
     def test_lost_claim_queues_nothing(self, db):
-        create_terminal("sup", "cao-s", "sup", "claude_code")
+        create_terminal("sup", "museloop-s", "sup", "claude_code")
         edge = create_delegation_edge("sup", "w1", EdgeSource.ASSIGN)
         close_delegation_edge(edge.id, EdgeState.REPLIED)
 
@@ -152,11 +152,11 @@ class TestCloseWithMessage:
 
     def test_failed_message_insert_leaves_the_edge_open(self, db):
         """Close and queue are one commit: if the queue fails, the claim is undone."""
-        create_terminal("sup", "cao-s", "sup", "claude_code")
+        create_terminal("sup", "museloop-s", "sup", "claude_code")
         edge = create_delegation_edge("sup", "w1", EdgeSource.ASSIGN)
 
         with patch(
-            "cli_agent_orchestrator.clients.database.InboxModel",
+            "museloop.clients.database.InboxModel",
             side_effect=RuntimeError("insert failed"),
         ):
             with pytest.raises(RuntimeError, match="insert failed"):
@@ -169,7 +169,7 @@ class TestCloseWithMessage:
 
 
 def test_bulk_row_deletion_closes_edges_in_both_directions(db):
-    create_terminal("w1", "cao-s", "w1", "claude_code")
+    create_terminal("w1", "museloop-s", "w1", "claude_code")
     create_delegation_edge("sup", "w1", EdgeSource.ASSIGN)
     mark_assign_edges_delivered("w1")
     create_delegation_edge("w1", "w2", EdgeSource.ASSIGN)

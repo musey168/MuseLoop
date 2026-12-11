@@ -22,11 +22,11 @@ NOTE: These tests do NOT test a supervisor agent calling the assign() MCP tool.
 For real supervisor→worker delegation tests, see test_supervisor_orchestration.py.
 
 Requires:
-- Running CAO server
+- Running MUSELOOP server
 - Authenticated CLI tools (codex, claude, kiro-cli, copilot)
 - tmux
 - Agent profiles installed: data_analyst, report_generator
-  (install with: cao install examples/assign/data_analyst.md)
+  (install with: museloop install examples/assign/data_analyst.md)
 
 Run:
     uv run pytest -m e2e test/e2e/test_assign.py -v
@@ -49,7 +49,7 @@ from test.e2e.conftest import (
 import pytest
 import requests
 
-from cli_agent_orchestrator.constants import API_BASE_URL
+from museloop.constants import API_BASE_URL
 
 # ---------------------------------------------------------------------------
 # Helpers for inbox verification
@@ -497,11 +497,11 @@ class TestOpenCodeCliAssign:
 
     Requires:
     - opencode binary on PATH (skip otherwise via require_opencode fixture)
-    - Running CAO server
+    - Running MUSELOOP server
     - Agent profiles installed for opencode_cli:
-        cao install examples/assign/data_analyst.md --provider opencode_cli
-        cao install examples/assign/report_generator.md --provider opencode_cli
-        cao install developer --provider opencode_cli  # for callback test
+        museloop install examples/assign/data_analyst.md --provider opencode_cli
+        museloop install examples/assign/report_generator.md --provider opencode_cli
+        museloop install developer --provider opencode_cli  # for callback test
 
     This test class is the authoritative live smoke test for Phase 3 of the
     OpenCode provider integration (the Phase 3 smoke test was deferred here
@@ -555,12 +555,12 @@ class TestCursorCliAssign:
     Requires:
     - ``agent`` (or legacy ``cursor-agent``) binary on PATH (skip otherwise
       via ``require_cursor`` fixture).
-    - Running CAO server.
+    - Running MUSELOOP server.
     - Agent profiles installed for cursor_cli::
 
-        cao install examples/assign/data_analyst.md --provider cursor_cli
-        cao install examples/assign/report_generator.md --provider cursor_cli
-        cao install developer --provider cursor_cli  # for callback test
+        museloop install examples/assign/data_analyst.md --provider cursor_cli
+        museloop install examples/assign/report_generator.md --provider cursor_cli
+        museloop install developer --provider cursor_cli  # for callback test
 
     Run::
 
@@ -608,12 +608,12 @@ class TestAntigravityCliAssign:
 
     Requires:
     - ``agy`` binary on PATH (skip otherwise via ``require_antigravity`` fixture).
-    - Running CAO server.
+    - Running MUSELOOP server.
     - Agent profiles installed for antigravity_cli::
 
-        cao install examples/assign/data_analyst.md --provider antigravity_cli
-        cao install examples/assign/report_generator.md --provider antigravity_cli
-        cao install developer --provider antigravity_cli  # for callback test
+        museloop install examples/assign/data_analyst.md --provider antigravity_cli
+        museloop install examples/assign/report_generator.md --provider antigravity_cli
+        museloop install developer --provider antigravity_cli  # for callback test
 
     Run::
 
@@ -635,7 +635,7 @@ class TestAntigravityCliAssign:
             + [
                 "analysis",
                 "send_message",
-                "CAO_TERMINAL_ID",
+                "MUSELOOP_TERMINAL_ID",
             ],
         )
 
@@ -655,7 +655,7 @@ class TestAntigravityCliAssign:
 
 @pytest.mark.e2e
 class TestOmpAssign:
-    """OMP workers use the CAO MCP extension for assign and callbacks."""
+    """OMP workers use the MUSELOOP MCP extension for assign and callbacks."""
 
     def test_assign_data_analyst(self, require_omp):
         _run_assign_test(
@@ -663,7 +663,7 @@ class TestOmpAssign:
             agent_profile="data_analyst",
             task_message=DATA_ANALYST_TASK,
             content_keywords=DATA_ANALYST_KEYWORDS
-            + ["analysis", "send_message", "CAO_TERMINAL_ID"],
+            + ["analysis", "send_message", "MUSELOOP_TERMINAL_ID"],
         )
 
     def test_assign_report_generator(self, require_omp):
@@ -745,12 +745,12 @@ class TestQwenCliAssign:
 
     Requires:
     - ``qwen`` binary on PATH (skip otherwise via ``require_qwen_cli`` fixture).
-    - Running CAO server.
+    - Running MUSELOOP server.
     - Agent profiles installed for qwen_cli::
 
-        cao install examples/assign/data_analyst.md --provider qwen_cli
-        cao install examples/assign/report_generator.md --provider qwen_cli
-        cao install developer --provider qwen_cli  # for callback test
+        museloop install examples/assign/data_analyst.md --provider qwen_cli
+        museloop install examples/assign/report_generator.md --provider qwen_cli
+        museloop install developer --provider qwen_cli  # for callback test
 
     Run::
 
@@ -772,7 +772,7 @@ class TestQwenCliAssign:
             + [
                 "analysis",
                 "send_message",
-                "CAO_TERMINAL_ID",
+                "MUSELOOP_TERMINAL_ID",
             ],
         )
 

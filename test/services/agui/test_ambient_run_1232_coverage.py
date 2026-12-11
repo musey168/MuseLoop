@@ -1,7 +1,7 @@
 """The ambient-stream and run-plane paths #1232's patch left untested.
 
 Each test names the ``services/agui`` line(s) it reaches, numbered on ``main``
-at the time of writing. No test starts a cao-server or touches tmux: ``AmbientRun`` is driven directly, and
+at the time of writing. No test starts a museloop-server or touches tmux: ``AmbientRun`` is driven directly, and
 ``ambient_stream`` runs against an in-memory bus whose waits are bounded by the
 test's own ``max_seconds`` and keep-alive settings.
 """
@@ -15,9 +15,9 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Optional
 
 import pytest
 
-from cli_agent_orchestrator.services.agui import ambient_run
-from cli_agent_orchestrator.services.agui import run_plane as rp
-from cli_agent_orchestrator.services.agui.attribution import (
+from museloop.services.agui import ambient_run
+from museloop.services.agui import run_plane as rp
+from museloop.services.agui.attribution import (
     subagent_run_id_for_session,
     subagent_run_id_for_terminal,
 )
@@ -136,7 +136,7 @@ def test_a_kill_for_an_unseen_session_announces_it_then_closes_it() -> None:
 
 def test_killing_one_session_leaves_another_sessions_terminal_open() -> None:
     """ambient_run.py:598, the other-session side of the close loop."""
-    other = "cao-other"
+    other = "museloop-other"
     run = _run(incarnation_of=lambda name: f"inc-{name}")
     events = _feed(
         run,
@@ -157,23 +157,23 @@ def test_the_snapshot_announces_live_sessions_and_terminals_once() -> None:
     run = _run(incarnation_of=lambda name: f"inc-{name}")
     _feed(run, R.SESSION_LAUNCH, R.TERMINAL_A_LAUNCH)  # already open: not announced again
     snapshot = {
-        "sessions": [{"name": S}, {"name": "cao-live"}, {"id": "cao-by-id"}, {}],
+        "sessions": [{"name": S}, {"name": "museloop-live"}, {"id": "museloop-by-id"}, {}],
         "terminals": [
             {"id": "aaaa1111", "session_name": S},
-            {"id": "cccc3333", "session_name": "cao-live", "agent_profile": "rev"},
-            {"id": "", "session_name": "cao-live"},
+            {"id": "cccc3333", "session_name": "museloop-live", "agent_profile": "rev"},
+            {"id": "", "session_name": "museloop-live"},
         ],
     }
     events = _dump(run.snapshot(snapshot))
     assert events[0]["type"] == "STATE_SNAPSHOT"
     started = [e for e in events if e["type"] == "SUBAGENT_STARTED"]
     assert [e["subagentRunId"] for e in started] == [
-        subagent_run_id_for_session("inc-cao-live"),
-        subagent_run_id_for_session("inc-cao-by-id"),
+        subagent_run_id_for_session("inc-museloop-live"),
+        subagent_run_id_for_session("inc-museloop-by-id"),
         subagent_run_id_for_terminal("cccc3333"),
     ]
     assert started[-1]["name"] == "rev"
-    assert started[-1]["parentSubagentRunId"] == subagent_run_id_for_session("inc-cao-live")
+    assert started[-1]["parentSubagentRunId"] == subagent_run_id_for_session("inc-museloop-live")
 
 
 def test_a_call_with_no_receiver_opens_once_and_closes_with_the_run() -> None:
@@ -188,7 +188,7 @@ def test_a_call_with_no_receiver_opens_once_and_closes_with_the_run() -> None:
     assert [e["toolCallId"] for e in events if e["type"] == "TOOL_CALL_START"] == ["call-1"]
     closed = _dump(run.close_cancelled())
     (end,) = [e for e in closed if e["type"] == "TOOL_CALL_END"]
-    assert end["toolCallId"] == "call-1" and end["metadata"]["cao"]["closedBy"] == "stream_closed"
+    assert end["toolCallId"] == "call-1" and end["metadata"]["museloop"]["closedBy"] == "stream_closed"
 
 
 # --- ambient_stream (ambient_run.py:779-865) -----------------------------------
@@ -286,7 +286,7 @@ async def test_the_stream_survives_snapshot_and_diff_failures(caplog) -> None:
         "RUN_FINISHED",
     ]
     assert frames[3]["snapshot"] == {"n": 1}
-    assert frames[-1]["metadata"]["cao"]["endReason"] == "source_ended"
+    assert frames[-1]["metadata"]["museloop"]["endReason"] == "source_ended"
     messages = [r.getMessage() for r in caplog.records]
     assert "ambient_run: initial STATE_SNAPSHOT failed" in messages
     assert "ambient_run: STATE_DELTA computation failed" in messages
@@ -302,7 +302,7 @@ async def test_an_idle_stream_keeps_alive_until_its_deadline() -> None:
     keepalives = [f for f in frames if f == ":keep-alive\n\n"]
     assert len(keepalives) >= 2
     assert frames[-1]["type"] == "RUN_FINISHED"
-    assert frames[-1]["metadata"]["cao"]["endReason"] == "max_seconds"
+    assert frames[-1]["metadata"]["museloop"]["endReason"] == "max_seconds"
 
 
 @pytest.mark.asyncio
@@ -313,7 +313,7 @@ async def test_an_idle_non_sse_stream_sends_no_keep_alive() -> None:
         timeout=10,
     )
     assert ":keep-alive\n\n" not in frames
-    assert frames[-1]["metadata"]["cao"]["endReason"] == "max_seconds"
+    assert frames[-1]["metadata"]["museloop"]["endReason"] == "max_seconds"
 
 
 @pytest.mark.asyncio

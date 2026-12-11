@@ -24,7 +24,7 @@ This module is the shared half of those walks:
   also a violation -- so a row can cover repeats of one idiom in one module,
   but only as many as were actually reviewed.
 
-Nothing here imports ``cli_agent_orchestrator`` at module scope beyond locating
+Nothing here imports ``museloop`` at module scope beyond locating
 the package directory, and nothing here executes product code -- these are
 stdlib ``ast`` reads of the tree on disk.
 """
@@ -37,11 +37,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Dict, FrozenSet, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-import cli_agent_orchestrator
+import museloop
 
 #: Root of the package under lint. Rules report paths relative to its parent so
-#: a failure message reads ``cli_agent_orchestrator/services/foo.py:12``.
-PACKAGE_ROOT = Path(cli_agent_orchestrator.__file__).resolve().parent
+#: a failure message reads ``museloop/services/foo.py:12``.
+PACKAGE_ROOT = Path(museloop.__file__).resolve().parent
 
 #: Base-class names that make a ``class`` an enumeration for rule purposes.
 #: Matched on the bare attribute name so ``enum.StrEnum`` and ``StrEnum`` both

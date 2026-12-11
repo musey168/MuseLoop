@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.services.terminal_service import (
+from museloop.services.terminal_service import (
     TERMINAL_RANGE_MAX_LENGTH,
     read_output_range,
 )
@@ -30,7 +30,7 @@ def log_dir(monkeypatch, tmp_path):
     d = tmp_path / "terminal"
     d.mkdir()
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR",
+        "museloop.services.terminal_service.TERMINAL_LOG_DIR",
         d,
     )
     return d
@@ -78,7 +78,7 @@ class TestReadOutputRange:
         """length is clamped to TERMINAL_RANGE_MAX_LENGTH (BR-2)."""
         # Shrink the cap so we don't have to write 1 MiB to exercise the clamp.
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.terminal_service.TERMINAL_RANGE_MAX_LENGTH",
+            "museloop.services.terminal_service.TERMINAL_RANGE_MAX_LENGTH",
             4,
         )
         _write_log(log_dir, TID, b"abcdefghij")
@@ -125,7 +125,7 @@ class TestReadOutputRange:
         # Simulate a real read failure (permission, etc.): open() raises PermissionError
         # (an OSError subclass), which must propagate, NOT collapse to "".
         with patch(
-            "cli_agent_orchestrator.services.terminal_service.open",
+            "museloop.services.terminal_service.open",
             side_effect=PermissionError("denied"),
             create=True,
         ):
@@ -191,7 +191,7 @@ class TestOutputRangeRoute:
     def test_io_error_surfaces_as_500(self, client, log_dir):
         """A genuine I/O failure is reported (500), not masked as empty data (BR-4)."""
         with patch(
-            "cli_agent_orchestrator.api.main.terminal_service.read_output_range",
+            "museloop.api.main.terminal_service.read_output_range",
             side_effect=OSError("disk on fire"),
         ):
             resp = client.get(f"/terminals/{TID}/output/range", params={"offset": 0, "length": 4})

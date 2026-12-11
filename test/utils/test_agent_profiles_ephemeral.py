@@ -5,7 +5,7 @@ from unittest.mock import Mock
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.utils import agent_profiles as profiles
+from museloop.utils import agent_profiles as profiles
 
 NAME = "Ramones-log_triage-3f9a"
 DOCUMENT = f"---\nname: {NAME}\ndescription: test\nprovider: claude_code\n---\nTask.\n"
@@ -15,8 +15,8 @@ DOCUMENT = f"---\nname: {NAME}\ndescription: test\nprovider: claude_code\n---\nT
 def stores(tmp_path, monkeypatch):
     import hashlib
 
-    from cli_agent_orchestrator.clients import database
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.clients import database
+    from museloop.services import settings_service
 
     local = tmp_path / "installed"
     local.mkdir()
@@ -84,9 +84,9 @@ def test_served_store_determines_source(stores, monkeypatch):
 )
 def test_all_consumers_use_module_predicate(stores, monkeypatch, caplog, consumer):
     monkeypatch.setattr(profiles, "resolve_env_vars", lambda content: content)
-    from cli_agent_orchestrator.api.main import app
-    from cli_agent_orchestrator.services import profile_store
-    from cli_agent_orchestrator.utils import orchestration
+    from museloop.api.main import app
+    from museloop.services import profile_store
+    from museloop.utils import orchestration
 
     local, live = stores
     name = "ordinary"
@@ -182,7 +182,7 @@ def test_installed_collision_warns_at_startup(stores, caplog):
 
 @pytest.mark.parametrize("path", [f"/agents/profiles/{NAME}", f"/agents/profiles/{NAME}/source"])
 def test_profile_reads_refuse(stores, path):
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     local, live = stores
     (local / f"{NAME}.md").write_text(DOCUMENT)
@@ -192,7 +192,7 @@ def test_profile_reads_refuse(stores, path):
 
 @pytest.mark.parametrize("method", ["post", "put"])
 def test_profile_writes_refuse(stores, method):
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     client = TestClient(app, base_url="http://localhost")
     body = {"content": DOCUMENT}
@@ -205,7 +205,7 @@ def test_profile_writes_refuse(stores, method):
 
 
 def test_cli_profile_refuses(stores):
-    from cli_agent_orchestrator.cli.commands.profile import (
+    from museloop.cli.commands.profile import (
         _read_profile_text,
         _resolve_profile_path,
     )
@@ -215,7 +215,7 @@ def test_cli_profile_refuses(stores):
     assert _resolve_profile_path(NAME) is None
     from click.testing import CliRunner
 
-    from cli_agent_orchestrator.cli.commands.profile import profile
+    from museloop.cli.commands.profile import profile
 
     result = CliRunner().invoke(profile, ["show", NAME])
     assert result.exit_code != 0
@@ -224,7 +224,7 @@ def test_cli_profile_refuses(stores):
 
 
 def test_install_refuses(stores):
-    from cli_agent_orchestrator.services.install_service import install_agent
+    from museloop.services.install_service import install_agent
 
     (stores[0] / f"{NAME}.md").write_text(DOCUMENT)
     assert not install_agent(NAME, provider="claude_code").success
@@ -234,7 +234,7 @@ def test_install_refuses(stores):
 async def test_startup_calls_warning(stores, monkeypatch, caplog):
     from unittest.mock import AsyncMock
 
-    from cli_agent_orchestrator.api import main
+    from museloop.api import main
 
     (stores[0] / f"{NAME}.md").write_text(DOCUMENT)
     monkeypatch.setattr(main, "setup_logging", lambda: None)
@@ -252,7 +252,7 @@ async def test_startup_calls_warning(stores, monkeypatch, caplog):
 
 
 def test_find_profiles_never_lists_live_or_shadowed_names(stores):
-    from cli_agent_orchestrator.mcp_server import server
+    from museloop.mcp_server import server
 
     for store in stores:
         (store / f"{NAME}.md").write_text(DOCUMENT)
@@ -279,7 +279,7 @@ def test_unusable_live_file_fails_closed(stores, tmp_path, bad_file):
 async def test_failed_reserved_scan_does_not_abort_startup(stores, monkeypatch, caplog, scan_error):
     from unittest.mock import AsyncMock
 
-    from cli_agent_orchestrator.api import main
+    from museloop.api import main
 
     monkeypatch.setattr(main, "setup_logging", lambda: None)
     monkeypatch.setattr(main, "init_telemetry", lambda _: None)
@@ -370,7 +370,7 @@ def test_nonregular_live_profile_refuses_without_blocking(stores, shape):
     [None, {}, {"profile_sha256": None}, {"profile_sha256": ""}, {"profile_sha256": "0" * 64}],
 )
 def test_live_profile_without_matching_registry_hash_fails_closed(stores, monkeypatch, row):
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     (stores[1] / (NAME + ".md")).write_text(DOCUMENT)
     monkeypatch.setattr(database, "get_ephemeral_agent", lambda _: row)
@@ -384,7 +384,7 @@ def test_live_profile_without_matching_registry_hash_fails_closed(stores, monkey
 def test_loader_parses_verified_snapshot_without_second_read(stores, monkeypatch):
     import hashlib
 
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     path = stores[1] / (NAME + ".md")
     original = DOCUMENT.encode()
@@ -406,11 +406,11 @@ def test_namespace_matcher_imports_without_state_clients():
 
     script = """
 import sys
-from cli_agent_orchestrator.utils.ephemeral_names import routes_to_ephemeral_store
+from museloop.utils.ephemeral_names import routes_to_ephemeral_store
 assert routes_to_ephemeral_store('Ramones-log_triage-3f9a')
 assert not routes_to_ephemeral_store('ordinary')
-assert not any(name.startswith(('cli_agent_orchestrator.clients.database',
-                                'cli_agent_orchestrator.clients.tmux'))
+assert not any(name.startswith(('museloop.clients.database',
+                                'museloop.clients.tmux'))
                for name in sys.modules)
 """
     subprocess.run([sys.executable, "-c", script], check=True, capture_output=True, text=True)

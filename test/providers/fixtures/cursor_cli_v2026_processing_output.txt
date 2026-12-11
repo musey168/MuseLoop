@@ -9,4 +9,4 @@
   [48;5;233m                                                                       [49m
 
   [2mComposer 2.5 Fast[0m                                             [35mRun Everything[39m
-  [2m/workspaces/cli-agent-orchestrator · feat/cursor-cli-provider · #296[0m
+  [2m/workspaces/museloop · feat/cursor-cli-provider · #296[0m

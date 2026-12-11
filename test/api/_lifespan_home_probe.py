@@ -1,4 +1,4 @@
-"""Probes run under a stand-in CAO home by ``test_lifespan_ephemeral_sweep`` (#1079).
+"""Probes run under a stand-in MUSELOOP home by ``test_lifespan_ephemeral_sweep`` (#1079).
 
 The file name keeps this module out of normal collection. The outer test seeds the
 stand-in home's ephemeral store and database, runs these tests in a subprocess with the
@@ -13,8 +13,8 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.api.main import app, lifespan
-from cli_agent_orchestrator.clients import database
+from museloop.api.main import app, lifespan
+from museloop.clients import database
 
 
 @pytest.mark.asyncio

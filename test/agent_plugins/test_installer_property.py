@@ -37,10 +37,10 @@ from typing import List
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.agent_plugins.installer import PluginInstallError, install, uninstall
-from cli_agent_orchestrator.agent_plugins.models import PluginSource
-from cli_agent_orchestrator.agent_plugins.projection import rebuild_projection
-from cli_agent_orchestrator.agent_plugins.store import InstalledPluginStore
+from museloop.agent_plugins.installer import PluginInstallError, install, uninstall
+from museloop.agent_plugins.models import PluginSource
+from museloop.agent_plugins.projection import rebuild_projection
+from museloop.agent_plugins.store import InstalledPluginStore
 
 from .conftest import build_plugin, write_skill
 

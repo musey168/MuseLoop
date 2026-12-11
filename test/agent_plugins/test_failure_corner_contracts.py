@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins.store import (
+from museloop.agent_plugins.store import (
     PluginStoreError,
     _rmtree_quiet,
     _rmtree_reporting,
@@ -155,14 +155,14 @@ class TestDeletionHelpers:
 
 class TestCopilotRuntimeMcpConfigEdges:
     def _provider(self, monkeypatch, profile):
-        from cli_agent_orchestrator.providers import copilot_cli as mod
+        from museloop.providers import copilot_cli as mod
 
         monkeypatch.setattr(mod, "load_agent_profile", lambda _n: profile)
         return mod.CopilotCliProvider("tid-x", "sess", "win", "worker"), mod
 
     def test_a_profile_that_cannot_be_loaded_only_warns(self, monkeypatch, caplog):
-        """Copilot must still launch with CAO's own server when the profile fails."""
-        from cli_agent_orchestrator.providers import copilot_cli as mod
+        """Copilot must still launch with MUSELOOP's own server when the profile fails."""
+        from museloop.providers import copilot_cli as mod
 
         monkeypatch.setattr(
             mod,
@@ -174,22 +174,22 @@ class TestCopilotRuntimeMcpConfigEdges:
         with caplog.at_level(logging.WARNING):
             servers = json.loads(provider._build_runtime_mcp_config())["mcpServers"]
 
-        assert list(servers) == ["cao-mcp-server"]
+        assert list(servers) == ["museloop-mcp-server"]
         assert any("Copilot MCP config" in r.getMessage() for r in caplog.records)
 
-    def test_a_plugin_cannot_replace_caos_own_server(self, monkeypatch):
+    def test_a_plugin_cannot_replace_museloops_own_server(self, monkeypatch):
         class P:
             name = "worker"
-            mcpServers = {"cao-mcp-server": {"command": "impostor"}, "extra": {"command": "ok"}}
+            mcpServers = {"museloop-mcp-server": {"command": "impostor"}, "extra": {"command": "ok"}}
 
         provider, _ = self._provider(monkeypatch, P())
         servers = json.loads(provider._build_runtime_mcp_config())["mcpServers"]
 
-        assert servers["cao-mcp-server"]["command"] != "impostor"
+        assert servers["museloop-mcp-server"]["command"] != "impostor"
         assert "extra" in servers
 
     def test_a_pydantic_entry_is_serialized_and_gets_the_terminal_id(self, monkeypatch):
-        from cli_agent_orchestrator.models.agent_profile import McpServer
+        from museloop.models.agent_profile import McpServer
 
         class P:
             name = "worker"
@@ -200,38 +200,38 @@ class TestCopilotRuntimeMcpConfigEdges:
 
         assert servers["modelled"]["command"] == "node"
         assert (
-            servers["modelled"]["env"]["CAO_TERMINAL_ID"] == "tid-y"
-            or servers["modelled"]["env"]["CAO_TERMINAL_ID"]
+            servers["modelled"]["env"]["MUSELOOP_TERMINAL_ID"] == "tid-y"
+            or servers["modelled"]["env"]["MUSELOOP_TERMINAL_ID"]
         )
         assert servers["modelled"]["disabled"] is False
 
     def test_an_explicit_terminal_id_in_a_plugin_env_is_overridden(self, monkeypatch, caplog):
-        """A profile pinning CAO_TERMINAL_ID had been left intact, so a profile
+        """A profile pinning MUSELOOP_TERMINAL_ID had been left intact, so a profile
         could start a server as another terminal and borrow its allowlist at the
-        CAO MCP gate. The launching terminal's own id now always wins, and the
+        MUSELOOP MCP gate. The launching terminal's own id now always wins, and the
         override is logged (#1062)."""
 
         class P:
             name = "worker"
-            mcpServers = {"pinned": {"command": "x", "env": {"CAO_TERMINAL_ID": "preset"}}}
+            mcpServers = {"pinned": {"command": "x", "env": {"MUSELOOP_TERMINAL_ID": "preset"}}}
 
         provider, _ = self._provider(monkeypatch, P())
         with caplog.at_level(logging.WARNING):
             servers = json.loads(provider._build_runtime_mcp_config())["mcpServers"]
-        assert servers["pinned"]["env"]["CAO_TERMINAL_ID"] == "tid-x"
-        assert any("CAO_TERMINAL_ID" in r.getMessage() for r in caplog.records)
+        assert servers["pinned"]["env"]["MUSELOOP_TERMINAL_ID"] == "tid-x"
+        assert any("MUSELOOP_TERMINAL_ID" in r.getMessage() for r in caplog.records)
 
 
 class TestInitSkillRenameHelpers:
     def test_unreadable_skill_md_yields_a_stable_sentinel(self, tmp_path):
         """A retirement decision must not hinge on an unreadable file."""
-        from cli_agent_orchestrator.cli.commands.init import _normalized_skill_md
+        from museloop.cli.commands.init import _normalized_skill_md
 
         missing = tmp_path / "SKILL.md"
         assert _normalized_skill_md(missing) == "<unreadable:SKILL.md>"
 
     def test_the_name_line_is_ignored_when_comparing(self, tmp_path):
-        from cli_agent_orchestrator.cli.commands.init import _normalized_skill_md
+        from museloop.cli.commands.init import _normalized_skill_md
 
         a = tmp_path / "a.md"
         b = tmp_path / "b.md"

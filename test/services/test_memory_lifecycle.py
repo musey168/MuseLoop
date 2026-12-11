@@ -14,9 +14,9 @@ from test.services.vault.test_vault_injection_renderer import _injectable_render
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.clients.database import MemoryMetadataModel, MemoryRelationshipModel
-from cli_agent_orchestrator.services import memory_relationship_service, settings_service
+from museloop.clients import database
+from museloop.clients.database import MemoryMetadataModel, MemoryRelationshipModel
+from museloop.services import memory_relationship_service, settings_service
 
 
 @pytest.fixture
@@ -24,7 +24,7 @@ def lifecycle(svc, db_engine, monkeypatch):
     factory = sessionmaker(bind=db_engine)
     monkeypatch.setattr(database, "SessionLocal", factory)
     monkeypatch.setattr(memory_relationship_service, "SessionLocal", factory)
-    monkeypatch.setenv("CAO_MEMORY_LIFECYCLE_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", "true")
     ctx = _ctx(caller_scope="global")
     now = datetime.now(timezone.utc)
     for key, days in [("blocked", 0), ("active", 1), ("replacement", 2)]:
@@ -108,17 +108,17 @@ def test_vault_frontmatter_supersedes_excludes_target_note(
     tmp_path, monkeypatch, isolated_memory_db
 ):
 
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     replace = module._replace_vault_edges
     service, factory, root, config = _injectable_renderer(tmp_path, monkeypatch)
     monkeypatch.setattr(database, "SessionLocal", factory)
     monkeypatch.setattr(memory_relationship_service, "SessionLocal", factory)
     monkeypatch.setattr(module, "_replace_vault_edges", replace)
-    monkeypatch.setenv("CAO_MEMORY_LIFECYCLE_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", "true")
     note = root / "Projects" / "CAO Design" / "Replacement.md"
     note.write_text(
-        "---\ncao:\n  key: replacement\n  links:\n    - type: supersedes\n      to: design\n---\nReplacement"
+        "---\nmuseloop:\n  key: replacement\n  links:\n    - type: supersedes\n      to: design\n---\nReplacement"
     )
     module.reconcile(config.vaults[0], apply=True, run_id="lifecycle-links")
     block = service.get_memory_context_for_terminal("worker")
@@ -166,9 +166,9 @@ def test_relationship_store_failure_fails_open(lifecycle, monkeypatch, caplog):
 
 def test_recency_moves_superseded_last_membership_unchanged(lifecycle, monkeypatch):
     service, factory, ctx = lifecycle
-    monkeypatch.setenv("CAO_MEMORY_LIFECYCLE_ENABLED", "false")
+    monkeypatch.setenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", "false")
     before = _run(service.recall(scope="global", limit=2, terminal_context=ctx))
-    monkeypatch.setenv("CAO_MEMORY_LIFECYCLE_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", "true")
     after = _run(service.recall(scope="global", limit=2, terminal_context=ctx))
     assert [m.key for m in before] == ["blocked", "active"]
     assert [m.key for m in after] == ["active", "blocked"]
@@ -196,11 +196,11 @@ def test_usage_demotes_before_scope_pass_and_slice(lifecycle):
 @pytest.mark.parametrize("sort_by", ["score", "relevance"])
 def test_score_order_identical_to_flag_off_plus_annotation(lifecycle, monkeypatch, sort_by):
     service, factory, ctx = lifecycle
-    monkeypatch.setenv("CAO_MEMORY_LIFECYCLE_ENABLED", "false")
+    monkeypatch.setenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", "false")
     before = _run(
         service.recall(query="kafka streams", scope="global", sort_by=sort_by, terminal_context=ctx)
     )
-    monkeypatch.setenv("CAO_MEMORY_LIFECYCLE_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", "true")
     after = _run(
         service.recall(query="kafka streams", scope="global", sort_by=sort_by, terminal_context=ctx)
     )
@@ -220,10 +220,10 @@ def test_model_dump_never_contains_lifecycle_status(lifecycle):
 def test_cli_show_status_line_only_when_on(lifecycle, monkeypatch, enabled):
     from click.testing import CliRunner
 
-    from cli_agent_orchestrator.cli.commands import memory
+    from museloop.cli.commands import memory
 
     service, _, ctx = lifecycle
-    monkeypatch.setenv("CAO_MEMORY_LIFECYCLE_ENABLED", enabled)
+    monkeypatch.setenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", enabled)
     monkeypatch.setattr(memory, "_get_memory_service", lambda: service)
     result = CliRunner().invoke(memory.show, ["blocked", "--scope", "global"])
     assert result.exit_code == 0, result.output
@@ -234,10 +234,10 @@ def test_cli_show_status_line_only_when_on(lifecycle, monkeypatch, enabled):
 def test_cli_list_marker_only_when_on(lifecycle, monkeypatch, enabled):
     from click.testing import CliRunner
 
-    from cli_agent_orchestrator.cli.commands import memory
+    from museloop.cli.commands import memory
 
     service, _, ctx = lifecycle
-    monkeypatch.setenv("CAO_MEMORY_LIFECYCLE_ENABLED", enabled)
+    monkeypatch.setenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", enabled)
     monkeypatch.setattr(memory, "_get_memory_service", lambda: service)
     result = CliRunner().invoke(memory.list_memories, ["--scope", "global"])
     assert result.exit_code == 0, result.output
@@ -246,12 +246,12 @@ def test_cli_list_marker_only_when_on(lifecycle, monkeypatch, enabled):
 
 @pytest.mark.parametrize("enabled", ["true", "false"])
 def test_mcp_entry_has_lifecycle_status_only_when_set(lifecycle, monkeypatch, enabled):
-    from cli_agent_orchestrator.mcp_server import server
+    from museloop.mcp_server import server
 
     service, _, ctx = lifecycle
-    monkeypatch.setenv("CAO_MEMORY_LIFECYCLE_ENABLED", enabled)
+    monkeypatch.setenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", enabled)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.memory_service.MemoryService", lambda *a, **kw: service
+        "museloop.services.memory_service.MemoryService", lambda *a, **kw: service
     )
     tool = getattr(server.memory_recall, "fn", server.memory_recall)
     result = _run(
@@ -274,12 +274,12 @@ def test_mcp_entry_has_lifecycle_status_only_when_set(lifecycle, monkeypatch, en
 def test_internal_recall_round_trips_label_through_gateway(lifecycle, monkeypatch):
     from fastapi.testclient import TestClient
 
-    from cli_agent_orchestrator.api import main
-    from cli_agent_orchestrator.services import memory_gateway
+    from museloop.api import main
+    from museloop.services import memory_gateway
 
     service, _, ctx = lifecycle
     monkeypatch.setattr(main, "_get_memory_service", lambda: service)
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://memory-owner.invalid")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://memory-owner.invalid")
     client = TestClient(main.app, base_url="http://localhost")
 
     def post(path, body):
@@ -329,10 +329,10 @@ def test_lifecycle_setting_precedence_and_nested_config_set(tmp_path, monkeypatc
 
     from click.testing import CliRunner
 
-    from cli_agent_orchestrator.cli.commands.config import config
-    from cli_agent_orchestrator.services.config_service import ConfigService, MemoryConfig
+    from museloop.cli.commands.config import config
+    from museloop.services.config_service import ConfigService, MemoryConfig
 
-    monkeypatch.delenv("CAO_MEMORY_LIFECYCLE_ENABLED", raising=False)
+    monkeypatch.delenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", raising=False)
     assert settings_service.is_memory_lifecycle_enabled() is False
     assert MemoryConfig().lifecycle.enabled is False
     settings_service.SETTINGS_FILE.write_text(
@@ -346,9 +346,9 @@ def test_lifecycle_setting_precedence_and_nested_config_set(tmp_path, monkeypatc
         "enabled": True,
         "future": "reserved",
     }
-    monkeypatch.setenv("CAO_MEMORY_LIFECYCLE_ENABLED", "false")
+    monkeypatch.setenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", "false")
     assert ConfigService.get("memory.lifecycle.enabled") is False
-    monkeypatch.setenv("CAO_MEMORY_LIFECYCLE_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", "true")
     settings_service.set_memory_setting("lifecycle.enabled", False)
     assert settings_service.is_memory_lifecycle_enabled() is True
     assert settings_service.get_memory_settings()["lifecycle"]["enabled"] is True
@@ -358,14 +358,14 @@ def test_lifecycle_setting_precedence_and_nested_config_set(tmp_path, monkeypatc
 def test_invalid_lifecycle_settings_fail_to_default(value, monkeypatch, caplog):
     import json
 
-    monkeypatch.delenv("CAO_MEMORY_LIFECYCLE_ENABLED", raising=False)
+    monkeypatch.delenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", raising=False)
     settings_service.SETTINGS_FILE.write_text(json.dumps({"memory": {"lifecycle": value}}))
     assert settings_service.is_memory_lifecycle_enabled() is False
     assert "memory.lifecycle.enabled" in caplog.text
 
 
 def test_lifecycle_read_error_is_off(monkeypatch):
-    monkeypatch.delenv("CAO_MEMORY_LIFECYCLE_ENABLED", raising=False)
+    monkeypatch.delenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", raising=False)
 
     def broken():
         raise OSError("unavailable")
@@ -377,7 +377,7 @@ def test_lifecycle_read_error_is_off(monkeypatch):
 @pytest.mark.parametrize("enabled", ["true", "false"])
 def test_relevance_demotion_independent_of_flag(lifecycle, monkeypatch, enabled):
     service, _, ctx = lifecycle
-    monkeypatch.setenv("CAO_MEMORY_LIFECYCLE_ENABLED", enabled)
+    monkeypatch.setenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", enabled)
     monkeypatch.setattr(
         service,
         "_bm25_relevance",
@@ -423,7 +423,7 @@ def test_recall_reuses_snapshot_for_primary_and_related_labels(lifecycle, monkey
 
 @pytest.mark.parametrize("late_failure", [False, True])
 def test_curated_store_failure_is_observed(lifecycle, monkeypatch, caplog, late_failure):
-    from cli_agent_orchestrator.services import memory_eligibility
+    from museloop.services import memory_eligibility
 
     service, _, ctx = lifecycle
     begin = memory_eligibility.begin_check
@@ -516,7 +516,7 @@ def partial_graph(svc, db_engine, monkeypatch):
             )
         db.query(MemoryMetadataModel).filter_by(key="g-new").update({"related_keys": "g-rel"})
         db.commit()
-    monkeypatch.setenv("CAO_MEMORY_LIFECYCLE_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", "true")
     return svc, ctx
 
 

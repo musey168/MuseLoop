@@ -10,8 +10,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 
-from cli_agent_orchestrator.constants import API_BASE_URL
-from cli_agent_orchestrator.mcp_server.utils import (
+from museloop.constants import API_BASE_URL
+from museloop.mcp_server.utils import (
     _auth_headers_for,
     get_json,
     get_terminal_record,
@@ -22,7 +22,7 @@ from cli_agent_orchestrator.mcp_server.utils import (
 class TestAuthHeadersFor:
     """The MCP server's bearer goes to this node's API and nowhere else."""
 
-    @patch("cli_agent_orchestrator.mcp_server.utils.get_local_bearer", return_value="tok")
+    @patch("museloop.mcp_server.utils.get_local_bearer", return_value="tok")
     def test_attaches_only_for_the_local_api(self, _bearer):
         assert _auth_headers_for(API_BASE_URL) == {"Authorization": "Bearer tok"}
         assert _auth_headers_for(API_BASE_URL + "/") == {"Authorization": "Bearer tok"}
@@ -30,7 +30,7 @@ class TestAuthHeadersFor:
         # Same port, different spelling of the host: not provably this node.
         assert _auth_headers_for("http://localhost:9889") == {}
 
-    @patch("cli_agent_orchestrator.mcp_server.utils.get_local_bearer", return_value=None)
+    @patch("museloop.mcp_server.utils.get_local_bearer", return_value=None)
     def test_empty_when_auth_is_off(self, _bearer):
         assert _auth_headers_for(API_BASE_URL) == {}
         assert _auth_headers_for("http://worker-7:9889") == {}
@@ -39,7 +39,7 @@ class TestAuthHeadersFor:
 class TestGetTerminalRecord:
     """Tests for the HTTP-only get_terminal_record function."""
 
-    @patch("cli_agent_orchestrator.mcp_server.utils.requests.get")
+    @patch("museloop.mcp_server.utils.requests.get")
     def test_get_terminal_record_found(self, mock_get):
         """Returns the parsed JSON record when the Backplane returns 200."""
 
@@ -54,7 +54,7 @@ class TestGetTerminalRecord:
         assert result == record
         mock_response.raise_for_status.assert_called_once()
 
-    @patch("cli_agent_orchestrator.mcp_server.utils.requests.get")
+    @patch("museloop.mcp_server.utils.requests.get")
     def test_get_terminal_record_not_found(self, mock_get):
         """Returns None when the Backplane responds 404."""
 
@@ -68,7 +68,7 @@ class TestGetTerminalRecord:
         # A 404 is a normal "not found", not an error to raise on.
         mock_response.raise_for_status.assert_not_called()
 
-    @patch("cli_agent_orchestrator.mcp_server.utils.requests.get")
+    @patch("museloop.mcp_server.utils.requests.get")
     def test_get_terminal_record_returns_none_on_connection_error(self, mock_get):
         """A transport-level failure degrades to None rather than crashing."""
 
@@ -78,7 +78,7 @@ class TestGetTerminalRecord:
 
         assert result is None
 
-    @patch("cli_agent_orchestrator.mcp_server.utils.requests.get")
+    @patch("museloop.mcp_server.utils.requests.get")
     def test_get_terminal_record_raises_on_server_error(self, mock_get):
         """A non-404 HTTP error is surfaced via raise_for_status."""
 
@@ -90,8 +90,8 @@ class TestGetTerminalRecord:
         with pytest.raises(requests.HTTPError):
             get_terminal_record("term-123")
 
-    @patch("cli_agent_orchestrator.mcp_server.utils.get_local_bearer", return_value="tok")
-    @patch("cli_agent_orchestrator.mcp_server.utils.requests.get")
+    @patch("museloop.mcp_server.utils.get_local_bearer", return_value="tok")
+    @patch("museloop.mcp_server.utils.requests.get")
     def test_get_terminal_record_attaches_bearer(self, mock_get, _bearer):
         """H3: the internal GET carries the local bearer when auth is enabled."""
 
@@ -104,8 +104,8 @@ class TestGetTerminalRecord:
         _, kwargs = mock_get.call_args
         assert kwargs["headers"] == {"Authorization": "Bearer tok"}
 
-    @patch("cli_agent_orchestrator.mcp_server.utils.get_local_bearer", return_value=None)
-    @patch("cli_agent_orchestrator.mcp_server.utils.requests.get")
+    @patch("museloop.mcp_server.utils.get_local_bearer", return_value=None)
+    @patch("museloop.mcp_server.utils.requests.get")
     def test_get_terminal_record_no_bearer_default_off(self, mock_get, _bearer):
         """Default-off: no Authorization header (byte-for-byte unchanged)."""
 
@@ -137,8 +137,8 @@ class TestGetJsonAndPostBodyJson:
         response.json.return_value = payload
         return response
 
-    @patch("cli_agent_orchestrator.mcp_server.utils.get_local_bearer", return_value="tok")
-    @patch("cli_agent_orchestrator.mcp_server.utils.requests.get")
+    @patch("museloop.mcp_server.utils.get_local_bearer", return_value="tok")
+    @patch("museloop.mcp_server.utils.requests.get")
     def test_get_json_attaches_bearer(self, mock_get, _bearer):
         mock_get.return_value = self._ok({"ok": True})
 
@@ -146,8 +146,8 @@ class TestGetJsonAndPostBodyJson:
         _, kwargs = mock_get.call_args
         assert kwargs["headers"] == {"Authorization": "Bearer tok"}
 
-    @patch("cli_agent_orchestrator.mcp_server.utils.get_local_bearer", return_value=None)
-    @patch("cli_agent_orchestrator.mcp_server.utils.requests.get")
+    @patch("museloop.mcp_server.utils.get_local_bearer", return_value=None)
+    @patch("museloop.mcp_server.utils.requests.get")
     def test_get_json_omits_header_default_off(self, mock_get, _bearer):
         mock_get.return_value = self._ok({"ok": True})
 
@@ -155,8 +155,8 @@ class TestGetJsonAndPostBodyJson:
         _, kwargs = mock_get.call_args
         assert kwargs["headers"] is None
 
-    @patch("cli_agent_orchestrator.mcp_server.utils.get_local_bearer", return_value="tok")
-    @patch("cli_agent_orchestrator.mcp_server.utils.requests.post")
+    @patch("museloop.mcp_server.utils.get_local_bearer", return_value="tok")
+    @patch("museloop.mcp_server.utils.requests.post")
     def test_post_body_json_attaches_bearer_and_sends_a_body(self, mock_post, _bearer):
         mock_post.return_value = self._ok({"id": "o-1"})
 
@@ -167,8 +167,8 @@ class TestGetJsonAndPostBodyJson:
         assert kwargs["json"] == {"task_label": "t"}
         assert "params" not in kwargs
 
-    @patch("cli_agent_orchestrator.mcp_server.utils.get_local_bearer", return_value=None)
-    @patch("cli_agent_orchestrator.mcp_server.utils.requests.post")
+    @patch("museloop.mcp_server.utils.get_local_bearer", return_value=None)
+    @patch("museloop.mcp_server.utils.requests.post")
     def test_post_body_json_omits_header_default_off(self, mock_post, _bearer):
         mock_post.return_value = self._ok({})
 
@@ -176,8 +176,8 @@ class TestGetJsonAndPostBodyJson:
         _, kwargs = mock_post.call_args
         assert kwargs["headers"] is None
 
-    @patch("cli_agent_orchestrator.mcp_server.utils.get_local_bearer", return_value=None)
-    @patch("cli_agent_orchestrator.mcp_server.utils.requests.get")
+    @patch("museloop.mcp_server.utils.get_local_bearer", return_value=None)
+    @patch("museloop.mcp_server.utils.requests.get")
     def test_get_json_drops_none_params_entirely(self, mock_get, _bearer):
         """``None`` params must vanish, not travel as the string "None"."""
         mock_get.return_value = self._ok([])
@@ -186,8 +186,8 @@ class TestGetJsonAndPostBodyJson:
         _, kwargs = mock_get.call_args
         assert kwargs["params"] == {"session_name": "s"}
 
-    @patch("cli_agent_orchestrator.mcp_server.utils.get_local_bearer", return_value=None)
-    @patch("cli_agent_orchestrator.mcp_server.utils.requests.get")
+    @patch("museloop.mcp_server.utils.get_local_bearer", return_value=None)
+    @patch("museloop.mcp_server.utils.requests.get")
     def test_get_json_sends_no_params_when_all_are_none(self, mock_get, _bearer):
         """An all-``None`` set collapses to ``None``, not an empty dict."""
         mock_get.return_value = self._ok([])
@@ -196,8 +196,8 @@ class TestGetJsonAndPostBodyJson:
         _, kwargs = mock_get.call_args
         assert kwargs["params"] is None
 
-    @patch("cli_agent_orchestrator.mcp_server.utils.get_local_bearer", return_value=None)
-    @patch("cli_agent_orchestrator.mcp_server.utils.requests.get")
+    @patch("museloop.mcp_server.utils.get_local_bearer", return_value=None)
+    @patch("museloop.mcp_server.utils.requests.get")
     def test_get_json_propagates_http_errors(self, mock_get, _bearer):
         """A transport/auth failure must NOT be swallowed into a falsy result.
 
@@ -212,8 +212,8 @@ class TestGetJsonAndPostBodyJson:
         with pytest.raises(requests.HTTPError):
             get_json("/outcomes")
 
-    @patch("cli_agent_orchestrator.mcp_server.utils.get_local_bearer", return_value=None)
-    @patch("cli_agent_orchestrator.mcp_server.utils.requests.post")
+    @patch("museloop.mcp_server.utils.get_local_bearer", return_value=None)
+    @patch("museloop.mcp_server.utils.requests.post")
     def test_post_body_json_tolerates_an_empty_body(self, mock_post, _bearer):
         """Some mutations answer 200 with no JSON; that is success, not a crash."""
         response = MagicMock()

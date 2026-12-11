@@ -9,8 +9,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.antigravity_cli import (
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.antigravity_cli import (
     IDLE_FOOTER_PATTERN,
     PROCESSING_FOOTER_PATTERN,
     PROCESSING_SPINNER_PATTERN,
@@ -38,29 +38,29 @@ def _skip_startup_dialog():
         yield
 
 
-def _cao_entries(servers: dict, server_name: str) -> dict:
-    """The shared entries CAO registered for ``server_name`` (``{name}-{digest}``)."""
+def _museloop_entries(servers: dict, server_name: str) -> dict:
+    """The shared entries MUSELOOP registered for ``server_name`` (``{name}-{digest}``)."""
     pattern = re.compile(rf"{re.escape(server_name)}-[0-9a-f]{{8}}")
     return {
         key: entry
         for key, entry in servers.items()
-        if pattern.fullmatch(key) and isinstance(entry, dict) and "caoTerminalIds" in entry
+        if pattern.fullmatch(key) and isinstance(entry, dict) and "museloopTerminalIds" in entry
     }
 
 
-def _cao_entry(servers: dict, server_name: str) -> tuple:
-    """The single shared entry CAO registered for ``server_name``, as ``(key, entry)``."""
-    entries = _cao_entries(servers, server_name)
+def _museloop_entry(servers: dict, server_name: str) -> tuple:
+    """The single shared entry MUSELOOP registered for ``server_name``, as ``(key, entry)``."""
+    entries = _museloop_entries(servers, server_name)
     assert len(entries) == 1, f"expected one shared {server_name} entry, got {sorted(servers)}"
     return next(iter(entries.items()))
 
 
 def _pins_a_terminal(servers: dict) -> list:
-    """Keys of entries whose env pins CAO_TERMINAL_ID (what caused #940)."""
+    """Keys of entries whose env pins MUSELOOP_TERMINAL_ID (what caused #940)."""
     return [
         key
         for key, entry in servers.items()
-        if isinstance(entry, dict) and "CAO_TERMINAL_ID" in (entry.get("env") or {})
+        if isinstance(entry, dict) and "MUSELOOP_TERMINAL_ID" in (entry.get("env") or {})
     ]
 
 
@@ -280,7 +280,7 @@ def test_screen_resolves_stale_processing_footer_regression():
 # "? for shortcuts"), scrubbed of paths, account and host names: every word that
 # is not agy UI chrome is x'd at the same length, so the cursor geometry of the
 # redraw is unchanged. At 8bf6e8f0 both startups timed out in initialize():
-# - agy_init_stale_processing.txt: CAO's status stayed ``processing``.
+# - agy_init_stale_processing.txt: MUSELOOP's status stayed ``processing``.
 # - agy_init_stale_trust_picker.txt: it stayed ``waiting_user_answer`` after
 #   the trust picker had been accepted.
 # On screen agy was idle both times.
@@ -301,18 +301,18 @@ def _replay_startup(fixture: str, chunk: int, *, arm_on_trust_picker: bool) -> T
     without it, the run-1 shape (WAITING_USER_ANSWER is sticky, so a later
     PROCESSING is refused).
     """
-    from cli_agent_orchestrator.services.status_monitor import StatusMonitor
+    from museloop.services.status_monitor import StatusMonitor
 
     provider = AntigravityCliProvider("t1", "s", "w")
     data = _read_raw_fixture(fixture)
     sm = StatusMonitor()
     with (
-        patch("cli_agent_orchestrator.services.status_monitor.provider_manager") as pm,
+        patch("museloop.services.status_monitor.provider_manager") as pm,
         patch(
-            "cli_agent_orchestrator.services.status_monitor.get_server_settings",
+            "museloop.services.status_monitor.get_server_settings",
             return_value={"state_buffer_max": 32768},
         ),
-        patch("cli_agent_orchestrator.services.status_monitor._queue_status_transition"),
+        patch("museloop.services.status_monitor._queue_status_transition"),
     ):
         pm.get_provider.return_value = provider
         sm.notify_input_sent("t1")
@@ -333,7 +333,7 @@ def _replay_startup(fixture: str, chunk: int, *, arm_on_trust_picker: bool) -> T
 def test_recorded_startup_with_stale_processing_rows_reaches_idle(chunk):
     """Run 2: stale "Generating..." / "esc to cancel" rows, agy idle on screen."""
     data = _read_raw_fixture("agy_init_stale_processing.txt")
-    from cli_agent_orchestrator.utils.text import strip_terminal_escapes
+    from museloop.utils.text import strip_terminal_escapes
 
     tail = strip_terminal_escapes(data)[-2048:]
     # The premise: the stale processing markers are still inside the tail
@@ -350,7 +350,7 @@ def test_recorded_startup_after_trust_picker_reaches_idle(chunk):
     """Run 1: the trust picker's "↑/↓ Navigate" / "enter Confirm" rows were
     accepted, then agy reached its idle prompt."""
     data = _read_raw_fixture("agy_init_stale_trust_picker.txt")
-    from cli_agent_orchestrator.utils.text import strip_terminal_escapes
+    from museloop.utils.text import strip_terminal_escapes
 
     clean = strip_terminal_escapes(data)
     assert "↑/↓ Navigate" in clean and "enter Confirm" in clean
@@ -389,18 +389,18 @@ def _replay_screen(data: str, chunk: int, *, turns: int = 1):
     ``monitor._detect_screen("t1", provider)``, which is what the quiescence
     timer applies once the output stops.
     """
-    from cli_agent_orchestrator.services.status_monitor import StatusMonitor
+    from museloop.services.status_monitor import StatusMonitor
 
     provider = AntigravityCliProvider("t1", "s", "w")
     provider._turns = turns
     sm = StatusMonitor()
     with (
-        patch("cli_agent_orchestrator.services.status_monitor.provider_manager") as pm,
+        patch("museloop.services.status_monitor.provider_manager") as pm,
         patch(
-            "cli_agent_orchestrator.services.status_monitor.get_server_settings",
+            "museloop.services.status_monitor.get_server_settings",
             return_value={"state_buffer_max": 32768},
         ),
-        patch("cli_agent_orchestrator.services.status_monitor._queue_status_transition"),
+        patch("museloop.services.status_monitor._queue_status_transition"),
     ):
         pm.get_provider.return_value = provider
         sm.notify_input_sent("t1")
@@ -531,7 +531,7 @@ def test_extract_raises_without_query():
 
 
 def test_extract_filters_thought_and_tool_chrome():
-    # Captured from a live agy reviewer turn that called cao-mcp-server.
+    # Captured from a live agy reviewer turn that called museloop-mcp-server.
     out = make_provider().extract_last_message_from_script(load_fixture("agy_review_completed.txt"))
     assert "▸" not in out  # thought-process header lines filtered
     assert "●" not in out  # tool-call lines filtered
@@ -549,14 +549,14 @@ def test_extract_filters_thought_and_tool_chrome():
 
 
 def test_build_command_raises_when_binary_missing():
-    with patch("cli_agent_orchestrator.providers.antigravity_cli.shutil.which", return_value=None):
+    with patch("museloop.providers.antigravity_cli.shutil.which", return_value=None):
         with pytest.raises(ProviderError, match="not found"):
             make_provider()._build_agy_command()
 
 
 def test_build_command_includes_skip_permissions_and_model():
     with patch(
-        "cli_agent_orchestrator.providers.antigravity_cli.shutil.which",
+        "museloop.providers.antigravity_cli.shutil.which",
         return_value="/usr/local/bin/agy",
     ):
         cmd = make_provider(model="Gemini 3.1 Pro (High)")._build_agy_command()
@@ -565,18 +565,18 @@ def test_build_command_includes_skip_permissions_and_model():
 
 
 def test_build_command_injects_system_prompt_via_i(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     profile = AgentProfile(
         name="reviewer_gemini", description="Reviewer", system_prompt="You review code."
     )
     with (
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.shutil.which",
+            "museloop.providers.antigravity_cli.shutil.which",
             return_value="/usr/local/bin/agy",
         ),
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.load_agent_profile",
+            "museloop.providers.antigravity_cli.load_agent_profile",
             return_value=profile,
         ),
     ):
@@ -587,23 +587,23 @@ def test_build_command_injects_system_prompt_via_i(tmp_path, monkeypatch):
 
 
 def test_mcp_registration_writes_config(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     cfg = tmp_path / "mcp_config.json"
     profile = AgentProfile(
         name="reviewer_gemini",
         description="Reviewer",
         system_prompt="You review code.",
-        mcpServers={"cao-mcp-server": {"command": "uvx", "args": ["cao-mcp-server"]}},
+        mcpServers={"museloop-mcp-server": {"command": "uvx", "args": ["museloop-mcp-server"]}},
     )
     p = make_provider(agent_profile="reviewer_gemini")
     with (
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.shutil.which",
+            "museloop.providers.antigravity_cli.shutil.which",
             return_value="/usr/local/bin/agy",
         ),
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.load_agent_profile",
+            "museloop.providers.antigravity_cli.load_agent_profile",
             return_value=profile,
         ),
         patch.object(AntigravityCliProvider, "_mcp_config_path", return_value=cfg),
@@ -613,11 +613,11 @@ def test_mcp_registration_writes_config(tmp_path, monkeypatch):
 
         data = json.loads(cfg.read_text())
         # One shared entry keyed "{server_name}-{config digest}", owned by us ...
-        key, entry = _cao_entry(data["mcpServers"], "cao-mcp-server")
-        assert entry["caoTerminalIds"] == ["test-tid"]
+        key, entry = _museloop_entry(data["mcpServers"], "museloop-mcp-server")
+        assert entry["museloopTerminalIds"] == ["test-tid"]
         assert p._mcp_server_names == [key]
         # ... that pins no terminal identity: every agy process starts every
-        # server in this file, so cao-mcp-server takes CAO_TERMINAL_ID from the
+        # server in this file, so museloop-mcp-server takes MUSELOOP_TERMINAL_ID from the
         # agy process environment instead (#940).
         assert _pins_a_terminal(data["mcpServers"]) == []
         # cleanup removes our entry without clobbering the file.
@@ -627,41 +627,41 @@ def test_mcp_registration_writes_config(tmp_path, monkeypatch):
 
 
 def test_mcp_registration_resolves_bundled_command(tmp_path, monkeypatch):
-    """The bundled bare `cao-mcp-server` command is resolved to a PATH-
+    """The bundled bare `museloop-mcp-server` command is resolved to a PATH-
     independent invocation before it is written to mcp_config.json. agy reads
     that file at a later launch (persisted=True), so the stable PATH launcher
     is preferred over the versioned interpreter-sibling path."""
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     cfg = tmp_path / "mcp_config.json"
     profile = AgentProfile(
         name="reviewer_gemini",
         description="Reviewer",
         system_prompt="You review code.",
-        mcpServers={"cao-mcp-server": {"command": "cao-mcp-server", "args": []}},
+        mcpServers={"museloop-mcp-server": {"command": "museloop-mcp-server", "args": []}},
     )
     p = make_provider(agent_profile="reviewer_gemini")
-    MOD = "cli_agent_orchestrator.utils.mcp_resolution"
+    MOD = "museloop.utils.mcp_resolution"
     with (
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.shutil.which",
+            "museloop.providers.antigravity_cli.shutil.which",
             return_value="/usr/local/bin/agy",
         ),
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.load_agent_profile",
+            "museloop.providers.antigravity_cli.load_agent_profile",
             return_value=profile,
         ),
         patch.object(AntigravityCliProvider, "_mcp_config_path", return_value=cfg),
-        patch(f"{MOD}._sibling_script", return_value="/versioned/venv/bin/cao-mcp-server"),
-        patch(f"{MOD}.shutil.which", return_value="/home/u/.local/bin/cao-mcp-server"),
+        patch(f"{MOD}._sibling_script", return_value="/versioned/venv/bin/museloop-mcp-server"),
+        patch(f"{MOD}.shutil.which", return_value="/home/u/.local/bin/museloop-mcp-server"),
     ):
         p._build_agy_command()
         import json
 
-        _, entry = _cao_entry(json.loads(cfg.read_text())["mcpServers"], "cao-mcp-server")
+        _, entry = _museloop_entry(json.loads(cfg.read_text())["mcpServers"], "museloop-mcp-server")
         # persisted=True prefers the stable PATH launcher, not the bare command
         # or the versioned sibling.
-        assert entry["command"] == "/home/u/.local/bin/cao-mcp-server"
+        assert entry["command"] == "/home/u/.local/bin/museloop-mcp-server"
         assert entry["args"] == []
 
 
@@ -724,19 +724,19 @@ def test_mcp_config_path_default_location():
 
 
 def test_build_command_appends_security_prompt_when_tool_restricted():
-    from cli_agent_orchestrator.constants import SECURITY_PROMPT
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.constants import SECURITY_PROMPT
+    from museloop.models.agent_profile import AgentProfile
 
     profile = AgentProfile(
         name="reviewer_gemini", description="Reviewer", system_prompt="You review code."
     )
     with (
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.shutil.which",
+            "museloop.providers.antigravity_cli.shutil.which",
             return_value="/usr/local/bin/agy",
         ),
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.load_agent_profile",
+            "museloop.providers.antigravity_cli.load_agent_profile",
             return_value=profile,
         ),
     ):
@@ -748,18 +748,18 @@ def test_build_command_appends_security_prompt_when_tool_restricted():
 
 
 def test_build_command_includes_skill_catalog():
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     profile = AgentProfile(
         name="developer_claude", description="Dev", system_prompt="You write code."
     )
     with (
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.shutil.which",
+            "museloop.providers.antigravity_cli.shutil.which",
             return_value="/usr/local/bin/agy",
         ),
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.load_agent_profile",
+            "museloop.providers.antigravity_cli.load_agent_profile",
             return_value=profile,
         ),
     ):
@@ -772,63 +772,63 @@ def test_build_command_includes_skill_catalog():
 def test_mcp_registration_accepts_pydantic_mcpserver(tmp_path):
     import json
 
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile, McpServer
+    from museloop.models.agent_profile import AgentProfile, McpServer
 
     cfg = tmp_path / "mcp_config.json"
-    # Pre-existing, non-CAO server must be preserved across merge.
+    # Pre-existing, non-MUSELOOP server must be preserved across merge.
     cfg.write_text(json.dumps({"mcpServers": {"other": {"command": "keep"}}}))
     profile = AgentProfile(
         name="reviewer_gemini",
         description="Reviewer",
         system_prompt="You review code.",
-        mcpServers={"cao-mcp-server": McpServer(command="uvx", args=["cao-mcp-server"])},
+        mcpServers={"museloop-mcp-server": McpServer(command="uvx", args=["museloop-mcp-server"])},
     )
     p = make_provider(agent_profile="reviewer_gemini")
     with (
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.shutil.which",
+            "museloop.providers.antigravity_cli.shutil.which",
             return_value="/usr/local/bin/agy",
         ),
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.load_agent_profile",
+            "museloop.providers.antigravity_cli.load_agent_profile",
             return_value=profile,
         ),
         patch.object(AntigravityCliProvider, "_mcp_config_path", return_value=cfg),
     ):
         p._build_agy_command()
     data = json.loads(cfg.read_text())
-    _, entry = _cao_entry(data["mcpServers"], "cao-mcp-server")
-    assert entry["caoTerminalIds"] == ["test-tid"]
+    _, entry = _museloop_entry(data["mcpServers"], "museloop-mcp-server")
+    assert entry["museloopTerminalIds"] == ["test-tid"]
     assert data["mcpServers"]["other"] == {"command": "keep"}  # untouched
 
 
 def test_mcp_registration_recovers_from_corrupt_config(tmp_path):
     import json
 
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     cfg = tmp_path / "mcp_config.json"
     cfg.write_text("{ this is not valid json")
     profile = AgentProfile(
         name="reviewer_gemini",
         description="Reviewer",
-        mcpServers={"cao-mcp-server": {"command": "uvx", "args": ["cao-mcp-server"]}},
+        mcpServers={"museloop-mcp-server": {"command": "uvx", "args": ["museloop-mcp-server"]}},
     )
     p = make_provider(agent_profile="reviewer_gemini")
     with (
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.shutil.which",
+            "museloop.providers.antigravity_cli.shutil.which",
             return_value="/usr/local/bin/agy",
         ),
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.load_agent_profile",
+            "museloop.providers.antigravity_cli.load_agent_profile",
             return_value=profile,
         ),
         patch.object(AntigravityCliProvider, "_mcp_config_path", return_value=cfg),
     ):
         p._build_agy_command()  # should not raise; starts fresh
     data = json.loads(cfg.read_text())
-    _cao_entry(data["mcpServers"], "cao-mcp-server")
+    _museloop_entry(data["mcpServers"], "museloop-mcp-server")
 
 
 @pytest.mark.parametrize("payload", ["[1, 2, 3]", '"just a string"', "42"])
@@ -838,23 +838,23 @@ def test_mcp_registration_recovers_from_non_dict_config(tmp_path, payload):
     # rather than raise AttributeError/TypeError on setdefault()/mutation.
     import json
 
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     cfg = tmp_path / "mcp_config.json"
     cfg.write_text(payload)
     profile = AgentProfile(
         name="reviewer_gemini",
         description="Reviewer",
-        mcpServers={"cao-mcp-server": {"command": "uvx", "args": ["cao-mcp-server"]}},
+        mcpServers={"museloop-mcp-server": {"command": "uvx", "args": ["museloop-mcp-server"]}},
     )
     p = make_provider(agent_profile="reviewer_gemini")
     with (
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.shutil.which",
+            "museloop.providers.antigravity_cli.shutil.which",
             return_value="/usr/local/bin/agy",
         ),
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.load_agent_profile",
+            "museloop.providers.antigravity_cli.load_agent_profile",
             return_value=profile,
         ),
         patch.object(AntigravityCliProvider, "_mcp_config_path", return_value=cfg),
@@ -862,30 +862,30 @@ def test_mcp_registration_recovers_from_non_dict_config(tmp_path, payload):
         p._build_agy_command()  # must not raise
     data = json.loads(cfg.read_text())
     assert isinstance(data, dict)
-    _cao_entry(data["mcpServers"], "cao-mcp-server")
+    _museloop_entry(data["mcpServers"], "museloop-mcp-server")
 
 
 def test_mcp_registration_replaces_non_dict_mcpservers(tmp_path):
     # A dict root but a non-dict "mcpServers" value must be replaced, not mutated.
     import json
 
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     cfg = tmp_path / "mcp_config.json"
     cfg.write_text(json.dumps({"mcpServers": ["unexpected", "list"]}))
     profile = AgentProfile(
         name="reviewer_gemini",
         description="Reviewer",
-        mcpServers={"cao-mcp-server": {"command": "uvx", "args": ["cao-mcp-server"]}},
+        mcpServers={"museloop-mcp-server": {"command": "uvx", "args": ["museloop-mcp-server"]}},
     )
     p = make_provider(agent_profile="reviewer_gemini")
     with (
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.shutil.which",
+            "museloop.providers.antigravity_cli.shutil.which",
             return_value="/usr/local/bin/agy",
         ),
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.load_agent_profile",
+            "museloop.providers.antigravity_cli.load_agent_profile",
             return_value=profile,
         ),
         patch.object(AntigravityCliProvider, "_mcp_config_path", return_value=cfg),
@@ -893,7 +893,7 @@ def test_mcp_registration_replaces_non_dict_mcpservers(tmp_path):
         p._build_agy_command()  # must not raise
     data = json.loads(cfg.read_text())
     assert isinstance(data["mcpServers"], dict)
-    _cao_entry(data["mcpServers"], "cao-mcp-server")
+    _museloop_entry(data["mcpServers"], "museloop-mcp-server")
 
 
 def test_unregister_noop_when_nothing_registered():
@@ -905,7 +905,7 @@ def test_unregister_noop_when_nothing_registered():
 
 def test_unregister_handles_missing_file(tmp_path):
     p = make_provider()
-    p._mcp_server_names = ["cao-mcp-server-test-tid"]
+    p._mcp_server_names = ["museloop-mcp-server-test-tid"]
     missing = tmp_path / "does_not_exist.json"
     with patch.object(AntigravityCliProvider, "_mcp_config_path", return_value=missing):
         p.cleanup()  # file gone -> just resets state
@@ -956,11 +956,11 @@ def test_status_unknown_when_no_markers():
 def test_build_command_raises_on_bad_profile():
     with (
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.shutil.which",
+            "museloop.providers.antigravity_cli.shutil.which",
             return_value="/usr/local/bin/agy",
         ),
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.load_agent_profile",
+            "museloop.providers.antigravity_cli.load_agent_profile",
             side_effect=RuntimeError("boom"),
         ),
     ):
@@ -969,7 +969,7 @@ def test_build_command_raises_on_bad_profile():
 
 
 def test_profile_model_overrides_constructor_model():
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     profile = AgentProfile(
         name="reviewer_gemini",
@@ -979,11 +979,11 @@ def test_profile_model_overrides_constructor_model():
     )
     with (
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.shutil.which",
+            "museloop.providers.antigravity_cli.shutil.which",
             return_value="/usr/local/bin/agy",
         ),
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.load_agent_profile",
+            "museloop.providers.antigravity_cli.load_agent_profile",
             return_value=profile,
         ),
     ):
@@ -998,7 +998,7 @@ def test_unregister_warns_on_corrupt_config(tmp_path):
     cfg = tmp_path / "mcp_config.json"
     cfg.write_text("{ not valid json")
     p = make_provider()
-    p._mcp_server_names = ["cao-mcp-server-test-tid"]
+    p._mcp_server_names = ["museloop-mcp-server-test-tid"]
     with patch.object(AntigravityCliProvider, "_mcp_config_path", return_value=cfg):
         p.cleanup()  # corrupt file -> logged warning, state reset, no raise
     assert p._mcp_server_names == []
@@ -1011,7 +1011,7 @@ def test_unregister_handles_non_dict_config(tmp_path, payload):
     cfg = tmp_path / "mcp_config.json"
     cfg.write_text(payload)
     p = make_provider()
-    p._mcp_server_names = ["cao-mcp-server-test-tid"]
+    p._mcp_server_names = ["museloop-mcp-server-test-tid"]
     with patch.object(AntigravityCliProvider, "_mcp_config_path", return_value=cfg):
         p.cleanup()  # non-dict config -> no raise, state reset
     assert p._mcp_server_names == []
@@ -1020,7 +1020,7 @@ def test_unregister_handles_non_dict_config(tmp_path, payload):
 def test_unregister_releases_only_this_terminals_ownership(tmp_path):
     """_unregister_mcp_servers removes this terminal from each shared entry and
     deletes an entry only once no other terminal uses it, whatever order
-    teardowns run in. An entry that no longer carries CAO's owner field (the
+    teardowns run in. An entry that no longer carries MUSELOOP's owner field (the
     user replaced it) is left alone."""
     cfg = tmp_path / "mcp_config.json"
     user_replaced = {"command": "user-replaced-this", "args": []}
@@ -1028,15 +1028,15 @@ def test_unregister_releases_only_this_terminals_ownership(tmp_path):
         json.dumps(
             {
                 "mcpServers": {
-                    "cao-mcp-server-aaaaaaaa": {
-                        "command": "cao-mcp-server",
+                    "museloop-mcp-server-aaaaaaaa": {
+                        "command": "museloop-mcp-server",
                         "args": [],
-                        "caoTerminalIds": ["test-tid", "other-tid"],
+                        "museloopTerminalIds": ["test-tid", "other-tid"],
                     },
-                    "cao-ops-mcp-server-bbbbbbbb": {
-                        "command": "cao-ops-mcp-server",
+                    "museloop-ops-mcp-server-bbbbbbbb": {
+                        "command": "museloop-ops-mcp-server",
                         "args": [],
-                        "caoTerminalIds": ["test-tid"],
+                        "museloopTerminalIds": ["test-tid"],
                     },
                     "demo-tools-cccccccc": user_replaced,
                 }
@@ -1045,17 +1045,17 @@ def test_unregister_releases_only_this_terminals_ownership(tmp_path):
     )
     p = make_provider()  # terminal_id="test-tid"
     p._mcp_server_names = [
-        "cao-mcp-server-aaaaaaaa",
-        "cao-ops-mcp-server-bbbbbbbb",
+        "museloop-mcp-server-aaaaaaaa",
+        "museloop-ops-mcp-server-bbbbbbbb",
         "demo-tools-cccccccc",
     ]
     with patch.object(AntigravityCliProvider, "_mcp_config_path", return_value=cfg):
         p._unregister_mcp_servers()
     servers = json.loads(cfg.read_text())["mcpServers"]
     # still used by other-tid -> survives, without us
-    assert servers["cao-mcp-server-aaaaaaaa"]["caoTerminalIds"] == ["other-tid"]
+    assert servers["museloop-mcp-server-aaaaaaaa"]["museloopTerminalIds"] == ["other-tid"]
     # we were the last user -> removed
-    assert "cao-ops-mcp-server-bbbbbbbb" not in servers
+    assert "museloop-ops-mcp-server-bbbbbbbb" not in servers
     # no owner field any more -> not ours to touch
     assert servers["demo-tools-cccccccc"] == user_replaced
     assert p._mcp_server_names == []
@@ -1070,30 +1070,30 @@ def test_concurrent_inits_share_one_identity_free_entry(tmp_path):
     """Regression test for #940 (and for the #509 race that preceded it).
 
     Every agy process starts every server in the shared mcp_config.json. With
-    one entry per terminal pinning CAO_TERMINAL_ID, a reviewer launched while
+    one entry per terminal pinning MUSELOOP_TERMINAL_ID, a reviewer launched while
     its developer was alive ran the developer's entry as well, and whenever the
     model picked that copy, the reviewer's send_message reached the supervisor
     under the developer's terminal id. Two terminals with the same profile must
     now register one shared entry that names no terminal for agy, and tearing
     one down must leave the entry to the other."""
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     cfg = tmp_path / "mcp_config.json"
     profile = AgentProfile(
         name="dev_gemini",
         description="Dev",
         system_prompt="You develop.",
-        mcpServers={"cao-mcp-server": {"command": "uvx", "args": ["cao-mcp-server"]}},
+        mcpServers={"museloop-mcp-server": {"command": "uvx", "args": ["museloop-mcp-server"]}},
     )
     p_a = make_provider(terminal_id="terminal-A", agent_profile="dev_gemini")
     p_b = make_provider(terminal_id="terminal-B", agent_profile="dev_gemini")
     with (
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.shutil.which",
+            "museloop.providers.antigravity_cli.shutil.which",
             return_value="/usr/local/bin/agy",
         ),
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.load_agent_profile",
+            "museloop.providers.antigravity_cli.load_agent_profile",
             return_value=profile,
         ),
         patch.object(AntigravityCliProvider, "_mcp_config_path", return_value=cfg),
@@ -1102,17 +1102,17 @@ def test_concurrent_inits_share_one_identity_free_entry(tmp_path):
         p_b._build_agy_command()
 
         servers = json.loads(cfg.read_text())["mcpServers"]
-        # Exactly one CAO entry: each agy runs one cao-mcp-server, its own.
-        assert list(servers) == list(_cao_entries(servers, "cao-mcp-server"))
-        key, entry = _cao_entry(servers, "cao-mcp-server")
-        assert entry["caoTerminalIds"] == ["terminal-A", "terminal-B"]
+        # Exactly one MUSELOOP entry: each agy runs one museloop-mcp-server, its own.
+        assert list(servers) == list(_museloop_entries(servers, "museloop-mcp-server"))
+        key, entry = _museloop_entry(servers, "museloop-mcp-server")
+        assert entry["museloopTerminalIds"] == ["terminal-A", "terminal-B"]
         assert _pins_a_terminal(servers) == []
         assert p_a._mcp_server_names == p_b._mcp_server_names == [key]
 
         # Cleanup of A leaves the entry to B ...
         p_a._unregister_mcp_servers()
         servers = json.loads(cfg.read_text())["mcpServers"]
-        assert servers[key]["caoTerminalIds"] == ["terminal-B"]
+        assert servers[key]["museloopTerminalIds"] == ["terminal-B"]
         # ... and the last user's cleanup removes it.
         p_b._unregister_mcp_servers()
         assert key not in json.loads(cfg.read_text())["mcpServers"]
@@ -1125,11 +1125,11 @@ def _register_profiles(cfg, terminals_and_profiles):
         p = make_provider(terminal_id=terminal_id, agent_profile=profile.name)
         with (
             patch(
-                "cli_agent_orchestrator.providers.antigravity_cli.shutil.which",
+                "museloop.providers.antigravity_cli.shutil.which",
                 return_value="/usr/local/bin/agy",
             ),
             patch(
-                "cli_agent_orchestrator.providers.antigravity_cli.load_agent_profile",
+                "museloop.providers.antigravity_cli.load_agent_profile",
                 return_value=profile,
             ),
             patch.object(AntigravityCliProvider, "_mcp_config_path", return_value=cfg),
@@ -1140,36 +1140,36 @@ def _register_profiles(cfg, terminals_and_profiles):
 
 
 def test_profile_env_cannot_pin_a_terminal_identity(tmp_path, caplog):
-    """A CAO_TERMINAL_ID in a profile's server env would be started by every
+    """A MUSELOOP_TERMINAL_ID in a profile's server env would be started by every
     agy process, so it is dropped (with a warning); the rest of the env stays."""
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     cfg = tmp_path / "mcp_config.json"
     profile = AgentProfile(
         name="dev_gemini",
         description="Dev",
         mcpServers={
-            "cao-mcp-server": {
+            "museloop-mcp-server": {
                 "command": "uvx",
-                "args": ["cao-mcp-server"],
-                "env": {"CAO_TERMINAL_ID": "pinned", "CAO_API_URL": "http://localhost:9889"},
+                "args": ["museloop-mcp-server"],
+                "env": {"MUSELOOP_TERMINAL_ID": "pinned", "MUSELOOP_API_URL": "http://localhost:9889"},
             }
         },
     )
-    with caplog.at_level("WARNING", logger="cli_agent_orchestrator.providers.antigravity_cli"):
+    with caplog.at_level("WARNING", logger="museloop.providers.antigravity_cli"):
         _register_profiles(cfg, [("test-tid", profile)])
 
     servers = json.loads(cfg.read_text())["mcpServers"]
-    _, entry = _cao_entry(servers, "cao-mcp-server")
-    assert entry["env"] == {"CAO_API_URL": "http://localhost:9889"}
+    _, entry = _museloop_entry(servers, "museloop-mcp-server")
+    assert entry["env"] == {"MUSELOOP_API_URL": "http://localhost:9889"}
     assert _pins_a_terminal(servers) == []
-    assert "Ignoring CAO_TERMINAL_ID" in caplog.text
+    assert "Ignoring MUSELOOP_TERMINAL_ID" in caplog.text
 
 
 def test_same_server_name_with_different_configs_gets_separate_entries(tmp_path):
     """Two profiles that declare the same server name with different configs
     must not overwrite each other's entry: each config gets its own key."""
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     cfg = tmp_path / "mcp_config.json"
 
@@ -1184,9 +1184,9 @@ def test_same_server_name_with_different_configs_gets_separate_entries(tmp_path)
         cfg, [("dev-tid", profile("dev", "dev-token")), ("rev-tid", profile("rev", "rev-token"))]
     )
 
-    entries = _cao_entries(json.loads(cfg.read_text())["mcpServers"], "github")
+    entries = _museloop_entries(json.loads(cfg.read_text())["mcpServers"], "github")
     assert len(entries) == 2
-    by_owner = {tuple(e["caoTerminalIds"]): e["env"]["TOKEN"] for e in entries.values()}
+    by_owner = {tuple(e["museloopTerminalIds"]): e["env"]["TOKEN"] for e in entries.values()}
     assert by_owner == {("dev-tid",): "dev-token", ("rev-tid",): "rev-token"}
     assert p_dev._mcp_server_names != p_rev._mcp_server_names
 
@@ -1195,20 +1195,20 @@ def test_shared_entry_keeps_fields_the_user_added(tmp_path):
     """The shared entry outlives any one terminal, so a later registration must
     keep what the user set on it (e.g. ``agy mcp disable`` / the /mcp panel)
     while adding its own ownership."""
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     cfg = tmp_path / "mcp_config.json"
     profile = AgentProfile(
         name="dev_gemini",
         description="Dev",
-        mcpServers={"cao-mcp-server": {"command": "uvx", "args": ["cao-mcp-server"]}},
+        mcpServers={"museloop-mcp-server": {"command": "uvx", "args": ["museloop-mcp-server"]}},
     )
     _register_profiles(cfg, [("terminal-A", profile)])
     data = json.loads(cfg.read_text())
-    key, _ = _cao_entry(data["mcpServers"], "cao-mcp-server")
+    key, _ = _museloop_entry(data["mcpServers"], "museloop-mcp-server")
     data["mcpServers"][key]["disabledTools"] = ["assign"]
     # ... but not a hand-added terminal identity, which every agy would start.
-    data["mcpServers"][key]["env"] = {"CAO_TERMINAL_ID": "terminal-A", "KEEP": "1"}
+    data["mcpServers"][key]["env"] = {"MUSELOOP_TERMINAL_ID": "terminal-A", "KEEP": "1"}
     cfg.write_text(json.dumps(data))
 
     _register_profiles(cfg, [("terminal-B", profile)])
@@ -1218,19 +1218,19 @@ def test_shared_entry_keeps_fields_the_user_added(tmp_path):
     assert entry["disabledTools"] == ["assign"]
     assert entry["env"] == {"KEEP": "1"}
     assert _pins_a_terminal(servers) == []
-    assert entry["caoTerminalIds"] == ["terminal-A", "terminal-B"]
+    assert entry["museloopTerminalIds"] == ["terminal-A", "terminal-B"]
 
 
 def test_shared_entry_key_ignores_field_order():
     """Every terminal must compute the same key for the same server config."""
-    from cli_agent_orchestrator.providers.antigravity_cli import _shared_mcp_entry_key
+    from museloop.providers.antigravity_cli import _shared_mcp_entry_key
 
-    a = {"command": "uvx", "args": ["cao-mcp-server"], "env": {"A": "1", "B": "2"}}
-    b = {"env": {"B": "2", "A": "1"}, "args": ["cao-mcp-server"], "command": "uvx"}
-    assert _shared_mcp_entry_key("cao-mcp-server", a) == _shared_mcp_entry_key("cao-mcp-server", b)
-    assert re.fullmatch(r"cao-mcp-server-[0-9a-f]{8}", _shared_mcp_entry_key("cao-mcp-server", a))
-    assert _shared_mcp_entry_key("cao-mcp-server", a) != _shared_mcp_entry_key(
-        "cao-mcp-server", {**a, "args": ["other"]}
+    a = {"command": "uvx", "args": ["museloop-mcp-server"], "env": {"A": "1", "B": "2"}}
+    b = {"env": {"B": "2", "A": "1"}, "args": ["museloop-mcp-server"], "command": "uvx"}
+    assert _shared_mcp_entry_key("museloop-mcp-server", a) == _shared_mcp_entry_key("museloop-mcp-server", b)
+    assert re.fullmatch(r"museloop-mcp-server-[0-9a-f]{8}", _shared_mcp_entry_key("museloop-mcp-server", a))
+    assert _shared_mcp_entry_key("museloop-mcp-server", a) != _shared_mcp_entry_key(
+        "museloop-mcp-server", {**a, "args": ["other"]}
     )
 
 
@@ -1242,7 +1242,7 @@ def test_shared_entry_key_ignores_field_order():
 def test_antigravity_cli_in_workspace_access_set():
     # agy launches with --dangerously-skip-permissions, so it must trigger the
     # unrestricted-launch warning like the other full-access providers.
-    from cli_agent_orchestrator.cli.commands.launch import (
+    from museloop.cli.commands.launch import (
         PROVIDERS_REQUIRING_WORKSPACE_ACCESS,
     )
 
@@ -1271,17 +1271,17 @@ async def test_initialize_success(monkeypatch):
         return True
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.providers.antigravity_cli.shutil.which",
+        "museloop.providers.antigravity_cli.shutil.which",
         lambda b: "/usr/local/bin/agy",
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.providers.antigravity_cli.get_backend", lambda: FakeBackend()
+        "museloop.providers.antigravity_cli.get_backend", lambda: FakeBackend()
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.providers.antigravity_cli.wait_for_shell", fake_wait_for_shell
+        "museloop.providers.antigravity_cli.wait_for_shell", fake_wait_for_shell
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.providers.antigravity_cli.wait_until_status",
+        "museloop.providers.antigravity_cli.wait_until_status",
         fake_wait_until_status,
     )
 
@@ -1296,7 +1296,7 @@ async def test_initialize_raises_when_shell_times_out(monkeypatch):
         return False
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.providers.antigravity_cli.wait_for_shell", fake_wait_for_shell
+        "museloop.providers.antigravity_cli.wait_for_shell", fake_wait_for_shell
     )
     with pytest.raises(TimeoutError, match="Shell"):
         await make_provider().initialize()
@@ -1315,17 +1315,17 @@ async def test_initialize_raises_when_agy_times_out(monkeypatch):
         return False
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.providers.antigravity_cli.shutil.which",
+        "museloop.providers.antigravity_cli.shutil.which",
         lambda b: "/usr/local/bin/agy",
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.providers.antigravity_cli.get_backend", lambda: FakeBackend()
+        "museloop.providers.antigravity_cli.get_backend", lambda: FakeBackend()
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.providers.antigravity_cli.wait_for_shell", fake_wait_for_shell
+        "museloop.providers.antigravity_cli.wait_for_shell", fake_wait_for_shell
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.providers.antigravity_cli.wait_until_status",
+        "museloop.providers.antigravity_cli.wait_until_status",
         fake_wait_until_status,
     )
     with pytest.raises(TimeoutError, match="initialization timed out"):
@@ -1341,11 +1341,11 @@ def test_prune_stale_mcp_entries_on_register(tmp_path):
     """_register_mcp_servers releases dead terminals from shared entries,
     removes shared entries no live terminal uses, drops per-terminal entries
     in the pre-#940 shape whether or not their terminal is alive, preserves
-    every non-CAO entry, and adds the new terminal's entry."""
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    every non-MUSELOOP entry, and adds the new terminal's entry."""
+    from museloop.models.agent_profile import AgentProfile
 
     cfg = tmp_path / "mcp_config.json"
-    user_pinned = {"command": "x", "args": [], "env": {"CAO_TERMINAL_ID": "live-tid"}}
+    user_pinned = {"command": "x", "args": [], "env": {"MUSELOOP_TERMINAL_ID": "live-tid"}}
     cfg.write_text(
         json.dumps(
             {
@@ -1353,36 +1353,36 @@ def test_prune_stale_mcp_entries_on_register(tmp_path):
                     # Pre-#940 per-terminal entries -- pruned even for a live
                     # terminal: every agy that starts would run them under
                     # that terminal's id. (A running agy keeps its servers.)
-                    "cao-mcp-server-dead-tid": {
-                        "command": "cao-mcp-server",
+                    "museloop-mcp-server-dead-tid": {
+                        "command": "museloop-mcp-server",
                         "args": [],
-                        "env": {"CAO_TERMINAL_ID": "dead-tid"},
+                        "env": {"MUSELOOP_TERMINAL_ID": "dead-tid"},
                     },
-                    "cao-mcp-server-live-tid": {
-                        "command": "cao-mcp-server",
+                    "museloop-mcp-server-live-tid": {
+                        "command": "museloop-mcp-server",
                         "args": [],
-                        "env": {"CAO_TERMINAL_ID": "live-tid"},
+                        "env": {"MUSELOOP_TERMINAL_ID": "live-tid"},
                     },
                     # Shared entry with a dead and a live user -- keeps the live one
-                    "cao-ops-mcp-server-aaaaaaaa": {
-                        "command": "cao-ops-mcp-server",
+                    "museloop-ops-mcp-server-aaaaaaaa": {
+                        "command": "museloop-ops-mcp-server",
                         "args": [],
-                        "caoTerminalIds": ["dead-tid", "live-tid"],
+                        "museloopTerminalIds": ["dead-tid", "live-tid"],
                     },
                     # Shared entry only a dead terminal used -- removed
                     "demo-tools-bbbbbbbb": {
                         "command": "demo-server",
                         "args": [],
-                        "caoTerminalIds": ["dead-tid"],
+                        "museloopTerminalIds": ["dead-tid"],
                     },
-                    # CAO-managed but with a mangled owner list -- nobody live, removed
+                    # MUSELOOP-managed but with a mangled owner list -- nobody live, removed
                     "demo-tools-cccccccc": {
                         "command": "demo-server",
                         "args": [],
-                        "caoTerminalIds": "not-a-list",
+                        "museloopTerminalIds": "not-a-list",
                     },
-                    # Non-CAO entries -- survive, even one setting CAO_TERMINAL_ID
-                    # under a key that is not CAO's per-terminal shape
+                    # Non-MUSELOOP entries -- survive, even one setting MUSELOOP_TERMINAL_ID
+                    # under a key that is not MUSELOOP's per-terminal shape
                     "user-custom-server": {
                         "command": "my-server",
                         "args": [],
@@ -1396,7 +1396,7 @@ def test_prune_stale_mcp_entries_on_register(tmp_path):
         name="dev_gemini",
         description="Dev",
         system_prompt="You develop.",
-        mcpServers={"cao-mcp-server": {"command": "uvx", "args": ["cao-mcp-server"]}},
+        mcpServers={"museloop-mcp-server": {"command": "uvx", "args": ["museloop-mcp-server"]}},
     )
     p = make_provider(terminal_id="new-tid", agent_profile="dev_gemini")
 
@@ -1407,11 +1407,11 @@ def test_prune_stale_mcp_entries_on_register(tmp_path):
 
     with (
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.shutil.which",
+            "museloop.providers.antigravity_cli.shutil.which",
             return_value="/usr/local/bin/agy",
         ),
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.load_agent_profile",
+            "museloop.providers.antigravity_cli.load_agent_profile",
             return_value=profile,
         ),
         patch.object(AntigravityCliProvider, "_mcp_config_path", return_value=cfg),
@@ -1422,7 +1422,7 @@ def test_prune_stale_mcp_entries_on_register(tmp_path):
             _real_prune_stale_mcp_entries,
         ),
         patch(
-            "cli_agent_orchestrator.clients.database.get_terminal_metadata",
+            "museloop.clients.database.get_terminal_metadata",
             side_effect=fake_get_terminal_metadata,
         ),
     ):
@@ -1430,19 +1430,19 @@ def test_prune_stale_mcp_entries_on_register(tmp_path):
 
     servers = json.loads(cfg.read_text())["mcpServers"]
     # Pre-#940 per-terminal entries pruned, dead or alive
-    assert "cao-mcp-server-dead-tid" not in servers
-    assert "cao-mcp-server-live-tid" not in servers
+    assert "museloop-mcp-server-dead-tid" not in servers
+    assert "museloop-mcp-server-live-tid" not in servers
     # Dead user released from a shared entry, entry kept for the live one
-    assert servers["cao-ops-mcp-server-aaaaaaaa"]["caoTerminalIds"] == ["live-tid"]
+    assert servers["museloop-ops-mcp-server-aaaaaaaa"]["museloopTerminalIds"] == ["live-tid"]
     # Shared entries nobody alive uses -> removed
     assert "demo-tools-bbbbbbbb" not in servers
     assert "demo-tools-cccccccc" not in servers
-    # Non-CAO entries preserved verbatim
+    # Non-MUSELOOP entries preserved verbatim
     assert servers["user-custom-server"] == {"command": "my-server", "args": []}
     assert servers["user-pinned"] == user_pinned
     # New shared entry added, owned by the new terminal
-    _, entry = _cao_entry(servers, "cao-mcp-server")
-    assert entry["caoTerminalIds"] == ["new-tid"]
+    _, entry = _museloop_entry(servers, "museloop-mcp-server")
+    assert entry["museloopTerminalIds"] == ["new-tid"]
 
 
 # --------------------------------------------------------------------------- #
@@ -1455,14 +1455,14 @@ def test_cleanup_logs_unregister_exception(caplog):
     is logged (not silently swallowed)."""
     import asyncio
 
-    from cli_agent_orchestrator.providers.antigravity_cli import _log_cleanup_exception
+    from museloop.providers.antigravity_cli import _log_cleanup_exception
 
     # Simulate a future that completed with an exception
     loop = asyncio.new_event_loop()
     fut = loop.create_future()
     fut.set_exception(OSError("disk full"))
 
-    with caplog.at_level("ERROR", logger="cli_agent_orchestrator.providers.antigravity_cli"):
+    with caplog.at_level("ERROR", logger="museloop.providers.antigravity_cli"):
         _log_cleanup_exception(fut)
 
     assert "disk full" in caplog.text
@@ -1480,7 +1480,7 @@ def test_cwd_reaches_the_shared_mcp_config(tmp_path):
     """
     import json
 
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     cfg = tmp_path / "mcp_config.json"
     profile = AgentProfile(
@@ -1492,18 +1492,18 @@ def test_cwd_reaches_the_shared_mcp_config(tmp_path):
     p = make_provider(agent_profile="worker")
     with (
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.shutil.which",
+            "museloop.providers.antigravity_cli.shutil.which",
             return_value="/usr/local/bin/agy",
         ),
         patch(
-            "cli_agent_orchestrator.providers.antigravity_cli.load_agent_profile",
+            "museloop.providers.antigravity_cli.load_agent_profile",
             return_value=profile,
         ),
         patch.object(AntigravityCliProvider, "_mcp_config_path", return_value=cfg),
     ):
         p._build_agy_command()
 
-    _, entry = _cao_entry(json.loads(cfg.read_text())["mcpServers"], "demo-tools")
+    _, entry = _museloop_entry(json.loads(cfg.read_text())["mcpServers"], "demo-tools")
     assert entry["cwd"] == "/plugins/demo"
     assert entry["command"] == "demo-server", "must NOT be shimmed: the format has a cwd field"
 

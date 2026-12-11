@@ -34,7 +34,7 @@ from test.security.redos_analysis import (
 
 import pytest
 
-from cli_agent_orchestrator.providers import claude_code as cc
+from museloop.providers import claude_code as cc
 
 OLD_PROCESSING = r"[✶✢✽✻✳·*].*…"
 OLD_GET_STATUS_COMPLETION = r"[✶✢✽✻✳][^\n…]*\bfor\b"
@@ -344,7 +344,7 @@ class TestSpinnerAndSummaryVerdicts:
             assert cc.REDUCED_MOTION_SPINNER_PATTERN.search(row), row
         for row in (
             "● Analyzing… the diff is fine",
-            "● Calling cao-mcp-server… (ctrl+o to expand)",
+            "● Calling museloop-mcp-server… (ctrl+o to expand)",
         ):
             assert not cc.REDUCED_MOTION_SPINNER_PATTERN.search(row), row
 

@@ -1,5 +1,5 @@
 # Kiro CLI 2.x TUI (engine v2), permission prompt answered with "No", then the user typed /quit.
-# Source: a captured GET /terminals/{id}/output?mode=full of a "No" then /quit run (CAO said "error").
+# Source: a captured GET /terminals/{id}/output?mode=full of a "No" then /quit run (MUSELOOP said "error").
 # The 32 KB buffer cap had already pushed the blocked report out of this capture, so
 # section a holds the open dialog with no 7501 report at all.
 # Encoding: \x1b = ESC, \x07 = BEL, \r = CR are written as text escapes; every real newline is one \n byte.

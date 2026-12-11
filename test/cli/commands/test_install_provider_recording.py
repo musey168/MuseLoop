@@ -7,9 +7,9 @@ import frontmatter
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.install import install
-from cli_agent_orchestrator.services import install_service
-from cli_agent_orchestrator.utils import env
+from museloop.cli.commands.install import install
+from museloop.services import install_service
+from museloop.utils import env
 
 
 @pytest.fixture(autouse=True)
@@ -185,8 +185,8 @@ def test_provider_recording_flow_trailing_comment():
 def test_api_provider_override_preserves_raw_and_resolves_artifact(workspace, shape):
     from fastapi.testclient import TestClient
 
-    from cli_agent_orchestrator.api.main import app
-    from cli_agent_orchestrator.utils.agent_profiles import resolve_provider
+    from museloop.api.main import app
+    from museloop.utils.agent_profiles import resolve_provider
 
     field = "env: {TOKEN: ${TOKEN}}" if shape == "mapping" else "args: [--token, ${TOKEN}]"
     raw = (
@@ -411,7 +411,7 @@ def test_structural_template_refuses_instead_of_losing_metadata(workspace, monke
 def test_colonless_provider_key_uses_verified_legacy_fallback(
     workspace, tmp_path, metadata, surface
 ):
-    from cli_agent_orchestrator.utils.agent_profiles import resolve_provider
+    from museloop.utils.agent_profiles import resolve_provider
 
     raw = f"---\n{metadata}---\nTask with ${{TOKEN}}.\nprovider: body-only\n"
     if surface == "service":
