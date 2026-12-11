@@ -42,7 +42,10 @@ museloop init           # 初始化本地状态库（幂等，状态落在 ~/.mu
 scripts/serve-local.sh  # 起后端和 Web 界面，不用 Docker
 ```
 
-浏览器打开 <http://127.0.0.1:8000>。日志在 `~/.museloop/logs/serve.log`，进程号在 `~/.museloop/serve.pid`。
+脚本默认监听 <http://127.0.0.1:8000>；端口被别的程序占着时会直接报出来，
+换端口用 `scripts/serve-local.sh --port 8010`。
+
+日志在 `~/.museloop/logs/serve.log`，进程号在 `~/.museloop/serve.pid`，
 停止服务：`kill $(cat ~/.museloop/serve.pid)`。
 
 派第一个工：
@@ -118,7 +121,7 @@ museloop session send museloop-1a2b3c4d "把后端测试跑完并汇总结果" -
 
 | 方式 | 入口 | 适合 |
 |---|---|---|
-| Web | <http://127.0.0.1:8000> | 人 |
+| Web | `scripts/serve-local.sh` 起的本地服务 | 人 |
 | 命令行 | `museloop …` | 人和脚本 |
 | MCP | `museloop-mcp-server` | 让别的智能体调度你 |
 | HTTP API | `/openapi.json` 有完整接口表 | 集成与自建面板 |

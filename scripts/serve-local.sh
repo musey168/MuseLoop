@@ -97,8 +97,19 @@ fi
 
 # 端口已经被别人占着时直接说清楚：否则服务起不来，日志里只有一句
 # "address already in use"，而健康检查会打到别人的服务上，误报启动成功。
-if curl -s -o /dev/null --noproxy '*' --max-time 2 "http://$HOST:$PORT/health"; then
-  echo "$HOST:$PORT 上已经有服务在跑，先停掉它，或者换个 --port" >&2
+#
+# 分两种情况：占着的是 museloop 自己（/health 回了 200），还是别的程序
+# （/health 回了 404 或超时）。这两种要给不同的提示，否则用户会以为
+# 是自己之前起的 museloop 没关掉。
+HEALTH_CODE="$(curl -s -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 2 \
+  "http://$HOST:$PORT/health" || true)"
+if [ "${HEALTH_CODE}" = "200" ]; then
+  echo "$HOST:$PORT 上已经有 museloop 在跑，先停掉它，或者换个 --port" >&2
+  exit 1
+fi
+if [ "${HEALTH_CODE}" != "000" ]; then
+  echo "$HOST:$PORT 已经被别的程序占着（/health 回了 ${HEALTH_CODE}，不是 museloop）。" >&2
+  echo "换个端口：scripts/serve-local.sh --port <其它端口>" >&2
   exit 1
 fi
 
