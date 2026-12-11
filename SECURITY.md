@@ -95,7 +95,7 @@
 
 每个隔离的 npm 项目都有私有 `braces-compat` 包，里面只有一句重新导出，`braces` 用 `file:braces-compat` 依赖并由 `"braces": "$braces"` 覆盖所有传递消费者。适配层把该 Fork 声明为 peer，`.npmrc` 保持 `install-links=false`，消费者继续用 `require('braces')`，并共享同一份打过补丁的模块（回归测试验证对象同一性）。
 
-picomatch 也走同样的固定 Fork 思路，补丁与 tarball 在 [`patches/`](patches/)、[`vendor/`](vendor/README.md)。上游后续安全版本说明见 [CHANGELOG.md](CHANGELOG.md)。
+picomatch 也走同样的固定 Fork 思路：文档站点、Web 界面、MCP Apps 与 AG-UI 运维看板使用 `museloop-picomatch-guard@4.0.7-museloop.3`，而不是上游 picomatch 2.x 与 4.x。这是基于**已发布的 4.0.7 版本**做的私有 MIT 协议回移，不是上游 `master`，也不是官方安全发布。固化归档与重建说明见 [`vendor/README.md`](vendor/README.md)，其中写明所依据的发布版本、[CVE-2026-112366](https://github.com/advisories/GHSA-fc5q-39xc-vjpf) 的单分支修复来源与完整补丁。三个使用 v2 消费者的项目还会打 [`patches/museloop-picomatch-guard+4.0.7-museloop.3.patch`](patches/museloop-picomatch-guard+4.0.7-museloop.3.patch)，以保留旧 API 的 Windows 路径与捕获行为；该补丁只改平台选项处理，不动解析器。运维看板只用 v4 消费者，仍然在禁用脚本的情况下安装。补丁与 tarball 在 [`patches/`](patches/)、[`vendor/`](vendor/README.md)。上游后续安全版本说明见 [CHANGELOG.md](CHANGELOG.md)。
 
 ### CodeQL 静态分析
 

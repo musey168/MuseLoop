@@ -8,7 +8,7 @@ const {createRequire} = require('node:module');
 const path = require('node:path');
 const {test} = require('node:test');
 
-const name = 'cao-picomatch-guard';
+const name = 'museloop-picomatch-guard';
 const version = '4.0.7-museloop.3';
 
 // Run in a child with a hard deadline. Check what the compiler emits on short inputs;
