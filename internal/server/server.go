@@ -68,7 +68,7 @@ type healthResponse struct {
 func (e *Engine) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/health", e.handleHealth)
-	mux.HandleFunc("/api/v1/issues", e.handleIssueList)
+	mux.HandleFunc("/api/v1/issues", e.handleIssues)
 	mux.HandleFunc("/api/v1/issues/", e.handleIssueRoute)
 	// 兜底：未命中的路径统一走 404 错误体，而不是 Go 默认的纯文本。
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

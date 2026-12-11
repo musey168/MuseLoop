@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/musey168/museloop/internal/model"
@@ -255,6 +257,91 @@ func TestGetIssueNotFound(t *testing.T) {
 	st := newIssueStore(t)
 	if _, err := st.GetIssue(context.Background(), "file:nope"); !errors.Is(err, ErrIssueNotFound) {
 		t.Fatalf("应返回 ErrIssueNotFound，得到 %v", err)
+	}
+}
+
+// 内建板建票：来源固定 board，编号从 1 独立递增、不跟其它来源走，详情可查。
+func TestCreateBoardIssue(t *testing.T) {
+	st := newIssueStore(t)
+	ctx := context.Background()
+
+	// 先放一张别的来源的高编号票，确认 board 编号不跟着它走（独立前缀/独立序列）。
+	if _, err := st.UpsertIssue(ctx, IssueInput{Ticket: ticket("999", "外部票", ""), Source: "file"}); err != nil {
+		t.Fatal(err)
+	}
+
+	id1, err := st.CreateBoardIssue(ctx, "第一张内建票", "正文一")
+	if err != nil {
+		t.Fatalf("建票失败：%v", err)
+	}
+	id2, err := st.CreateBoardIssue(ctx, "  第二张内建票  ", "")
+	if err != nil {
+		t.Fatalf("建票失败：%v", err)
+	}
+	if id1 != "board:1" || id2 != "board:2" {
+		t.Fatalf("内建板编号应独立从 1 递增，得到 %q / %q", id1, id2)
+	}
+
+	d, err := st.GetIssue(ctx, id1)
+	if err != nil {
+		t.Fatalf("查详情失败：%v", err)
+	}
+	if d.Source != "board" || d.Title != "第一张内建票" || d.Body != "正文一" || d.Status != "todo" {
+		t.Errorf("新建内建票字段不符：%+v", d)
+	}
+	if d2, _ := st.GetIssue(ctx, id2); d2.Title != "第二张内建票" {
+		t.Errorf("标题应去除首尾空白，得到 %q", d2.Title)
+	}
+
+	if _, err := st.CreateBoardIssue(ctx, "   ", ""); err == nil {
+		t.Error("空标题应报错")
+	}
+}
+
+// 并发建票不能撞号或互相覆盖（A6 静默失败）。
+func TestCreateBoardIssueConcurrentUnique(t *testing.T) {
+	st := newIssueStore(t)
+	ctx := context.Background()
+	const n = 20
+
+	ids := make(chan string, n)
+	errs := make(chan error, n)
+	var wg sync.WaitGroup
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			id, err := st.CreateBoardIssue(ctx, fmt.Sprintf("并发票-%d", i), "")
+			if err != nil {
+				errs <- err
+				return
+			}
+			ids <- id
+		}(i)
+	}
+	wg.Wait()
+	close(ids)
+	close(errs)
+
+	for err := range errs {
+		t.Fatalf("并发建票失败：%v", err)
+	}
+	seen := map[string]bool{}
+	for id := range ids {
+		if seen[id] {
+			t.Fatalf("并发建票撞号：%s", id)
+		}
+		seen[id] = true
+	}
+	if len(seen) != n {
+		t.Fatalf("应建出 %d 张票，得到 %d", n, len(seen))
+	}
+	var count int
+	if err := st.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM issues WHERE source='board'").Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != n {
+		t.Fatalf("库中应有 %d 张 board 票，得到 %d", n, count)
 	}
 }
 
