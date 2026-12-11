@@ -19,45 +19,45 @@ const providers = [
 
 const features = [
   {
-    title: 'Multi-Agent Orchestration',
+    title: '多智能体编排',
     emoji: '🎯',
     description:
-      'Coordinate multiple AI agents through Handoff, Assign, and Send Message patterns. Each agent runs in its own isolated tmux window.',
+      '用 Handoff、Assign、Send Message 三种模式协调多个 AI 智能体。每个智能体跑在自己独立的 tmux 窗口里。',
     gradient: 'linear-gradient(135deg, #e0f2fe, #bae6fd)',
   },
   {
-    title: 'Provider Agnostic',
+    title: '不绑定 provider',
     emoji: '🔌',
     description:
-      'Works with 9 providers including Claude Code, Kiro CLI, Codex, Copilot CLI, and Cursor CLI. Mix providers freely in one session.',
+      '支持 9 个 provider，包括 Claude Code、Kiro CLI、Codex、Copilot CLI 和 Cursor CLI。同一个会话里可以自由混用。',
     gradient: 'linear-gradient(135deg, #fae8ff, #e9d5ff)',
   },
   {
-    title: 'MCP Native',
+    title: '原生 MCP',
     emoji: '🔗',
     description:
-      'Built-in MCP server exposes orchestration to any MCP-compatible client. Use CAO as your agentic backbone.',
+      '内置 MCP server 把编排能力暴露给任何兼容 MCP 的客户端。拿 museloop 当你的智能体底座。',
     gradient: 'linear-gradient(135deg, #dcfce7, #bbf7d0)',
   },
   {
-    title: 'Scheduled Flows',
+    title: '定时流程',
     emoji: '⏱️',
     description:
-      'Define cron-like automated workflows that run multi-agent pipelines on a schedule. Perfect for CI/CD and monitoring.',
+      '定义类 cron 的自动化工作流，按计划跑多智能体流水线。适合 CI/CD 和监控。',
     gradient: 'linear-gradient(135deg, #fef3c7, #fde68a)',
   },
   {
-    title: 'Web Dashboard',
+    title: 'Web 面板',
     emoji: '📊',
     description:
-      'Monitor all agent sessions from a real-time browser dashboard. View output, assign tasks, and track progress.',
+      '在浏览器面板里实时监控所有智能体会话，查看输出、派任务、跟踪进度。',
     gradient: 'linear-gradient(135deg, #ede9fe, #ddd6fe)',
   },
   {
-    title: 'Zero Infrastructure',
+    title: '零基础设施',
     emoji: '💻',
     description:
-      'Runs entirely on your local machine with no cloud dependencies. Install with one command and start orchestrating.',
+      '完全跑在本机，不依赖云服务。一条命令装好就能开始编排。',
     gradient: 'linear-gradient(135deg, #ccfbf1, #99f6e4)',
   },
 ];
@@ -71,7 +71,7 @@ function HeroSection() {
         <div className={styles.blob3} />
       </div>
       <div className={`container ${styles.heroContainer}`}>
-        <div className={styles.badge}>Open Source Multi-Agent Framework</div>
+        <div className={styles.badge}>开源多智能体框架</div>
         {/* The lockup carries the project name, so the alt text is the
             heading's accessible name rather than a description of the image.
             Two files because the hero background flips to black in dark mode
@@ -79,30 +79,30 @@ function HeroSection() {
         <h1 className={styles.heroLogo}>
           <ThemedImage
             className={styles.heroLockup}
-            alt="CLI Agent Orchestrator"
+            alt="museloop"
             sources={{
-              light: useBaseUrl('/img/cao-lockup.png'),
-              dark: useBaseUrl('/img/cao-lockup-dark.png'),
+              light: useBaseUrl('/img/museloop-lockup.png'),
+              dark: useBaseUrl('/img/museloop-lockup-dark.png'),
             }}
             width={1800}
             height={480}
           />
         </h1>
         <p className={styles.heroTagline}>
-          Lightweight orchestration for multi-agent AI workflows
+          面向多智能体 AI 工作流的轻量编排
         </p>
         <div className={styles.heroButtons}>
           <Link className={styles.btnPrimary} to="/docs/intro">
-            Get Started →
+            开始使用 →
           </Link>
           <a
             className={styles.btnSecondary}
             href={useBaseUrl('/course/index.html')}>
-            Interactive Course
+            互动课程
           </a>
           <Link
             className={styles.btnSecondary}
-            to="https://github.com/awslabs/cli-agent-orchestrator">
+            to="https://github.com/musey168/museloop">
             GitHub
           </Link>
         </div>
@@ -132,10 +132,10 @@ function TerminalSection() {
               <span className={styles.dot} data-c="red" />
               <span className={styles.dot} data-c="yellow" />
               <span className={styles.dot} data-c="green" />
-              <span className={styles.terminalLabel}>cao — terminal</span>
+              <span className={styles.terminalLabel}>museloop — 终端</span>
             </div>
             <pre className={styles.terminalCode}>
-<code><span className={styles.prompt}>$</span> <span className={styles.cmd}>cao launch</span> <span className={styles.flag}>--agents</span> <span className={styles.val}>code_supervisor</span> <span className={styles.flag}>--session-name</span> <span className={styles.val}>main</span>{'\n'}<span className={styles.prompt}>$</span> <span className={styles.cmd}>cao session send</span> <span className={styles.val}>main</span> <span className={styles.str}>"Implement auth module"</span>{'\n'}<span className={styles.prompt}>$</span> <span className={styles.cmd}>cao session status</span> <span className={styles.val}>main</span> <span className={styles.flag}>--workers</span>{'\n'}<span className={styles.success}>✓ 3 terminals active</span></code>
+<code><span className={styles.prompt}>$</span> <span className={styles.cmd}>museloop launch</span> <span className={styles.flag}>--agents</span> <span className={styles.val}>code_supervisor</span> <span className={styles.flag}>--session-name</span> <span className={styles.val}>main</span>{'\n'}<span className={styles.prompt}>$</span> <span className={styles.cmd}>museloop session send</span> <span className={styles.val}>main</span> <span className={styles.str}>"实现认证模块"</span>{'\n'}<span className={styles.prompt}>$</span> <span className={styles.cmd}>museloop session status</span> <span className={styles.val}>main</span> <span className={styles.flag}>--workers</span>{'\n'}<span className={styles.success}>✓ 3 个终端运行中</span></code>
             </pre>
           </div>
         </div>
@@ -149,10 +149,10 @@ function FeaturesSection() {
     <section className={styles.features}>
       <div className="container">
         <h2 className={styles.sectionHeading}>
-          Everything you need to orchestrate AI agents
+          编排 AI 智能体需要的一切
         </h2>
         <p className={styles.sectionSub}>
-          A batteries-included framework for multi-agent coordination.
+          一个开箱即用的多智能体协作框架。
         </p>
         <div className={styles.featuresGrid}>
           {features.map((f, i) => (
@@ -173,7 +173,7 @@ function FeaturesSection() {
 
 export default function Home(): React.JSX.Element {
   return (
-    <Layout description="Lightweight orchestration for multi-agent AI workflows">
+    <Layout description="面向多智能体 AI 工作流的轻量编排">
       <HeroSection />
       <TerminalSection />
       <main>

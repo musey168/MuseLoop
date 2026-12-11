@@ -1,8 +1,8 @@
-# CAO Documentation Site
+# museloop Documentation Site
 
-This directory contains the documentation website for CLI Agent Orchestrator, built with [Docusaurus](https://docusaurus.io/).
+This directory contains the documentation website for museloop, built with [Docusaurus](https://docusaurus.io/).
 
-The site is deployed to https://awslabs.github.io/cli-agent-orchestrator/ via GitHub Pages.
+The site is deployed to https://musey168.github.io/museloop/ via GitHub Pages.
 
 ## Local Development
 
@@ -12,7 +12,7 @@ npm install
 npm run start
 ```
 
-This starts a local development server at `http://localhost:3000/cli-agent-orchestrator/` with hot reloading.
+This starts a local development server at `http://localhost:3000/museloop/` with hot reloading.
 
 ## Build
 
@@ -114,13 +114,12 @@ than free-form front matter: the build fails on an author missing from
 See [Writing a blog post](../CONTRIBUTING.md#writing-a-blog-post) for the full
 process and style rules.
 
-
 ## Deploying on a fork
 
 The `Docs site` workflow (`.github/workflows/gh-pages.yml`) always builds the
 site on pull requests and pushes to `main` so you get a build signal, but by
 default it only **deploys** to GitHub Pages on the upstream repo
-(`awslabs/cli-agent-orchestrator`). On a fork, the `deploy` job is skipped —
+(`musey168/museloop`). On a fork, the `deploy` job is skipped —
 this avoids the workflow failing with `Error: Failed to create deployment
 ... 404` (`actions/deploy-pages` errors because GitHub Pages isn't enabled on
 most forks).
@@ -133,7 +132,7 @@ explicitly:
 2. Go to **Settings → Secrets and variables → Actions → Variables** and add a
    repository variable named `DEPLOY_DOCS_PAGES` with the value `true`.
 3. Push to `main` (or re-run the workflow). The `deploy` job will now run and
-   publish to `https://<your-username>.github.io/cli-agent-orchestrator/`.
+   publish to `https://<your-username>.github.io/museloop/`.
 
 Without both of these steps, leave `DEPLOY_DOCS_PAGES` unset (or `false`) so
 the deploy job stays disabled and the workflow doesn't fail on your fork.
@@ -180,19 +179,19 @@ npm run build-courses
 
 ## Brand Assets
 
-`static/img/` holds the logo, and `cao-mark.svg` is the canonical geometry:
+`static/img/` holds the logo, and `museloop-mark.svg` is the canonical geometry:
 
 | File | Used by |
 | --- | --- |
-| `cao-mark.svg` | navbar in light mode |
-| `cao-mark-dark.svg` | navbar in dark mode |
+| `museloop-mark.svg` | navbar in light mode |
+| `museloop-mark-dark.svg` | navbar in dark mode |
 | `favicon.svg` | source for `favicon.ico` |
 | `favicon.ico` | `favicon` in `docusaurus.config.ts`, and the web dashboard |
-| `cao-social-card.svg` | source for the card below |
-| `cao-social-card.png` | `themeConfig.image`, the GitHub repo social preview, and the banner at the top of both root READMEs |
-| `cao-lockup.svg` | source for the light lockup PNG |
-| `cao-lockup-dark.svg` | source for the dark lockup PNG |
-| `cao-lockup.png` / `cao-lockup-dark.png` | the homepage hero heading in `src/pages/index.tsx`, swapped by `ThemedImage` |
+| `museloop-social-card.svg` | source for the card below |
+| `museloop-social-card.png` | `themeConfig.image`, the GitHub repo social preview, and the banner at the top of both root READMEs |
+| `museloop-lockup.svg` | source for the light lockup PNG |
+| `museloop-lockup-dark.svg` | source for the dark lockup PNG |
+| `museloop-lockup.png` / `museloop-lockup-dark.png` | the homepage hero heading in `src/pages/index.tsx`, swapped by `ThemedImage` |
 
 Two variants exist because dark mode paints the navbar pure black (see the
 navbar background override in `src/css/custom.css`) and the mark's navy
@@ -218,7 +217,7 @@ the centering if you change the type sizes or the mark's transform:
 
 ```bash
 cd static/img
-rsvg-convert -w 1280 -h 640 cao-social-card.svg -o cao-social-card.png
+rsvg-convert -w 1280 -h 640 museloop-social-card.svg -o museloop-social-card.png
 ```
 
 `favicon.ico` is a three-size container (16/32/48) packed from `favicon.svg`,
@@ -264,8 +263,8 @@ Then regenerate both lockup variants together:
 
 ```bash
 cd static/img
-rsvg-convert -w 1800 -h 480 cao-lockup.svg -o cao-lockup.png
-rsvg-convert -w 1800 -h 480 cao-lockup-dark.svg -o cao-lockup-dark.png
+rsvg-convert -w 1800 -h 480 museloop-lockup.svg -o museloop-lockup.png
+rsvg-convert -w 1800 -h 480 museloop-lockup-dark.svg -o museloop-lockup-dark.png
 ```
 
 1800px wide covers the 600px display width at 3x. The viewBox is trimmed to the

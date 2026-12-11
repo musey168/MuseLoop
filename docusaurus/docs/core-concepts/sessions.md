@@ -2,27 +2,27 @@
 sidebar_position: 2
 ---
 
-# Sessions
+# 会话
 
-Sessions are the fundamental runtime unit in CAO. Each session is a **tmux session** containing one or more terminal windows, where each window runs an isolated AI agent process.
+会话是 museloop 里最基本的运行时单位。每个会话是一个 **tmux 会话**，里面有一个或多个终端窗口，每个窗口跑一个独立的 AI 智能体进程。
 
-## Structure
+## 结构
 
 ```
-tmux session: cao-my-project
+tmux session: museloop-my-project
 ├── window 0: supervisor  (code_supervisor profile, kiro_cli provider)
 ├── window 1: worker-a    (developer profile, claude_code provider)
 └── window 2: worker-b    (reviewer profile, codex provider)
 ```
 
-- A **session** groups related agent terminals under one tmux session (prefixed with `cao-`).
-- Each **terminal** (tmux window) has a unique 8-character hex `CAO_TERMINAL_ID` set as an environment variable.
-- The server uses `CAO_TERMINAL_ID` to route messages, track status, and coordinate orchestration.
+- **会话**把相关的智能体终端归在同一个 tmux 会话下（前缀 `museloop-`）。
+- 每个**终端**（tmux 窗口）都有唯一的 8 位十六进制 `MUSELOOP_TERMINAL_ID`，以环境变量形式设置。
+- 服务端靠 `MUSELOOP_TERMINAL_ID` 路由消息、跟踪状态、协调编排。
 
-## Session Lifecycle
+## 会话生命周期
 
 ```
-cao launch ──▶ Session Created ──▶ Active (agents running)
+museloop launch ──▶ Session Created ──▶ Active (agents running)
                                         │
                             ┌────────────┼────────────┐
                             ▼            ▼            ▼
@@ -31,107 +31,107 @@ cao launch ──▶ Session Created ──▶ Active (agents running)
                             │            │            │
                             └────────────┼────────────┘
                                          ▼
-                              cao shutdown ──▶ Terminated
+                              museloop shutdown ──▶ Terminated
 ```
 
-1. **Created** -- `cao launch --agents <profile>` spawns a tmux session and initializes the supervisor terminal.
-2. **Active** -- the supervisor is running, can spawn workers via `handoff`/`assign`, and processes tasks.
-3. **Terminated** -- `cao shutdown --session cao-<name>` kills the tmux session and cleans up resources.
+1. **已创建** —— `museloop launch --agents <profile>` 拉起一个 tmux 会话，并初始化 supervisor 终端。
+2. **活跃** —— supervisor 在运行，可用 `handoff`/`assign` 拉起 worker，并处理任务。
+3. **已终止** —— `museloop shutdown --session museloop-<name>` 杀掉 tmux 会话并清理资源。
 
-## Terminal Status Detection
+## 终端状态检测
 
-Each terminal's status is detected by the **StatusMonitor**, which analyzes output patterns from the running CLI provider. Status values:
+每个终端的状态由 **StatusMonitor** 检测，它分析运行中 CLI provider 的输出模式。状态取值：
 
-| Status | Meaning |
+| 状态 | 含义 |
 |--------|---------|
-| `IDLE` | Agent is waiting for input (shows prompt) |
-| `PROCESSING` | Agent is generating a response (spinner visible) |
-| `WAITING_USER_ANSWER` | Agent is showing a permission/selection prompt |
-| `COMPLETED` | Agent finished its response and returned to prompt |
-| `ERROR` | Agent encountered an error or produced unrecognizable output |
-| `UNKNOWN` | Status cannot be determined (e.g., terminal just created or output not yet captured) |
+| `IDLE` | 智能体在等输入（显示提示符） |
+| `PROCESSING` | 智能体正在生成回复（转圈指示可见） |
+| `WAITING_USER_ANSWER` | 智能体正在显示权限/选择提示 |
+| `COMPLETED` | 智能体回复完毕，回到提示符 |
+| `ERROR` | 智能体遇到错误，或输出无法识别 |
+| `UNKNOWN` | 状态无法判定（例如终端刚创建，或还没抓到输出） |
 
-Status detection is **provider-specific** -- each provider implements pattern matching for its CLI's output format. The StatusMonitor maintains a rolling 8 KB buffer of terminal output and re-evaluates status at quiescence (after output stops) and on rising edges (when output resumes after quiet), using debounced edge detection to avoid false transitions during TUI redraws.
+状态检测是 **provider 相关的**——每个 provider 针对自己 CLI 的输出格式实现模式匹配。StatusMonitor 维护一份 8 KB 的滚动终端输出缓冲，在静默时（输出停止后）与上升沿（静默之后输出恢复时）重新判定状态，用去抖的边沿检测避免 TUI 重绘期间出现误判的状态跳变。
 
-### Sticky status
+### 粘性状态
 
-Once a terminal reaches a "ready" state (IDLE, COMPLETED, WAITING_USER_ANSWER, ERROR), the status is **latched** -- it will not regress to PROCESSING until new input is explicitly sent. This prevents false transitions caused by TUI redraws.
+终端一旦到达“就绪”状态（IDLE、COMPLETED、WAITING_USER_ANSWER、ERROR），状态就被**锁定**——在明确发出新输入之前，不会回退到 PROCESSING。这样能避免 TUI 重绘造成的误判跳变。
 
-## Session Management Commands
+## 会话管理命令
 
 ```bash
-# List active sessions
-cao session list
+# 列出活跃会话
+museloop session list
 
-# Show conductor status and last output
-cao session status cao-<session-name>
+# 查看 conductor 状态与最近输出
+museloop session status museloop-<session-name>
 
-# Include worker terminal statuses
-cao session status cao-<session-name> --workers
+# 一并列出 worker 终端状态
+museloop session status museloop-<session-name> --workers
 
-# Send a message and wait for completion
-cao session send cao-<session-name> "Implement the login page"
+# 发消息并等待完成
+museloop session send museloop-<session-name> "Implement the login page"
 
-# Fire-and-forget (don't wait)
-cao session send cao-<session-name> "Run the tests" --async
+# fire-and-forget（不等待）
+museloop session send museloop-<session-name> "Run the tests" --async
 
-# Wait with timeout
-cao session send cao-<session-name> "Deploy to staging" --timeout 120
+# 带超时等待
+museloop session send museloop-<session-name> "Deploy to staging" --timeout 120
 
-# Launch a new session
-cao launch --agents code_supervisor
+# 拉起新会话
+museloop launch --agents code_supervisor
 
-# Launch headless (no tmux attach, returns when done)
-cao launch --agents code_supervisor --headless --yolo \
+# 无头模式拉起（不 attach tmux，跑完即返回）
+museloop launch --agents code_supervisor --headless --yolo \
   --session-name my-task "Build the authentication module"
 
-# Shut down a specific session
-cao shutdown --session cao-my-task
+# 关闭指定会话
+museloop shutdown --session museloop-my-task
 
-# Shut down all CAO sessions
-cao shutdown --all
+# 关闭全部 museloop 会话
+museloop shutdown --all
 ```
 
-## Roles
+## 角色
 
-Terminals are assigned roles through their agent profile's `role` field:
+终端通过其 agent profile 的 `role` 字段获得角色：
 
-| Role | Purpose | Default Tool Access |
+| 角色 | 用途 | 默认工具权限 |
 |------|---------|---------------------|
-| **supervisor** | Coordinates other agents, delegates work | `@cao-mcp-server`, `fs_read`, `fs_list` |
-| **developer** | Implements tasks, writes code | `@builtin`, `fs_*`, `execute_bash`, `web_fetch`, `@cao-mcp-server` |
-| **reviewer** | Reviews code, provides feedback | `@builtin`, `fs_read`, `fs_list`, `@cao-mcp-server` |
+| **supervisor** | 协调其他智能体，分派工作 | `@museloop-mcp-server`, `fs_read`, `fs_list` |
+| **developer** | 实现任务，写代码 | `@builtin`, `fs_*`, `execute_bash`, `web_fetch`, `@museloop-mcp-server` |
+| **reviewer** | 审查代码，给出反馈 | `@builtin`, `fs_read`, `fs_list`, `@museloop-mcp-server` |
 
-- `@cao-mcp-server` bundles all orchestration tools (`handoff`, `assign`, `send_message`, `delete_terminal`, `memory_store`, `memory_recall`, `memory_forget`, `load_skill`, `workflow_run`, `workflow_resume`, `workflow_return`, `emit_ui`, `find_profiles`, `workflow_cancel`, etc.)
-- `@builtin` maps to all provider-native tools (the tools the underlying CLI agent exposes natively).
+- `@museloop-mcp-server` 打包了全部编排工具（`handoff`, `assign`, `send_message`, `delete_terminal`, `memory_store`, `memory_recall`, `memory_forget`, `load_skill`, `workflow_run`, `workflow_resume`, `workflow_return`, `emit_ui`, `find_profiles`, `workflow_cancel` 等）
+- `@builtin` 映射到全部 provider 原生工具（底层 CLI 智能体本身暴露的工具）。
 
-Custom roles can be defined in `settings.json` under `agents.roles`.
+自定义角色可在 `settings.json` 的 `agents.roles` 下定义。
 
-## Attaching to Sessions
+## 接入会话
 
-Because sessions are standard tmux, you can attach at any time:
-
-```bash
-# List all CAO sessions
-tmux list-sessions | grep cao-
-
-# Attach to watch agents in real time
-tmux attach -t cao-my-project
-
-# Switch between windows inside tmux
-# Ctrl-b w  (window selector)
-# Ctrl-b n  (next window)
-# Ctrl-b p  (previous window)
-```
-
-This enables **human-in-the-loop** workflows -- you can type directly into a worker's terminal to steer it, answer permission prompts, or provide additional context.
-
-## Terminal Restoration
-
-When a `handoff` completes successfully, the worker terminal is automatically deleted. However, its scrollback and metadata are saved to `~/.aws/cli-agent-orchestrator/logs/terminal/` so you can restore it for debugging:
+因为会话就是标准 tmux，你随时可以 attach：
 
 ```bash
-cao terminal restore <terminal_id>
+# 列出全部 museloop 会话
+tmux list-sessions | grep museloop-
+
+# attach 上去实时观察智能体
+tmux attach -t museloop-my-project
+
+# 在 tmux 内切换窗口
+# Ctrl-b w  （窗口选择器）
+# Ctrl-b n  （下一个窗口）
+# Ctrl-b p  （上一个窗口）
 ```
 
-This recreates the window in the original session with the saved scrollback content.
+这让 **human-in-the-loop** 工作流成为可能——你可以直接在 worker 的终端里打字引导它、回答权限提示，或补充上下文。
+
+## 终端恢复
+
+一次 `handoff` 成功完成后，worker 终端会被自动删除。但它的 scrollback 和元数据会保存到 `~/.aws/museloop/logs/terminal/`，供你恢复出来调试：
+
+```bash
+museloop terminal restore <terminal_id>
+```
+
+这会在原会话里重建该窗口，并带回保存的 scrollback 内容。

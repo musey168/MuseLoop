@@ -1,6 +1,6 @@
 # Test strategy: fixture vault and per-criterion coverage
 
-**Issue:** [#644](https://github.com/awslabs/cli-agent-orchestrator/issues/644)
+**Issue:** [#644](https://github.com/musey168/museloop/issues/644)
 **Status:** Planning record. No test has been written.
 **Revision:** 3, amended — adds the static chokepoint assertion, index-time secret tests, the U5 baseline gate, and makes the determinism completeness check a hard failure. Amended after the supervisor corrected the test-baseline premise: **CI on `main` at `6c890ca` is GREEN** and the 20 local failures are a local-environment artifact.
 **Related:** [design.md](design.md), [implementation-boundaries.md](implementation-boundaries.md), [traceability.md](traceability.md)
@@ -43,7 +43,7 @@ Enforced three ways, not just stated:
 
 Documentation carries the same rule: `docs/obsidian-vault.md` must not suggest "try it on
 your vault" as a first step. The suggested first step is
-`cao memory vault scan --dry-run`, which writes nothing.
+`museloop memory vault scan --dry-run`, which writes nothing.
 
 ## Revision 3 changes
 
@@ -51,7 +51,7 @@ your vault" as a first step. The suggested first step is
 | --- | --- |
 | A **static assertion** replaces the five-consumer enumeration as the chokepoint's enforcement: no module outside `reader.py` may `open`/`read_text` a value originating from `memory_metadata.file_path`. N1 and N3 are the proof it was needed — both are pre-existing read paths an enumeration re-read would not have caught | reviewer framing |
 | New tests for the **index-time secret gate** under both `reject` and `warn`, and for the finding carrying the pattern **name** only | ruling R5 |
-| New teeth test for **N1**: remove `promotion_service`'s predicate, plant a vault note with `cao.type: project` and three recalls, confirm its content reaches a profile's learned-patterns section | N1 |
+| New teeth test for **N1**: remove `promotion_service`'s predicate, plant a vault note with `museloop.type: project` and three recalls, confirm its content reaches a profile's learned-patterns section | N1 |
 | New test for **N3** cross-backend contamination of `related_keys` | N3 |
 | **U5's identity diff becomes a gate**, with the baseline identities **and the exact invocation** recorded. CI is the arbiter; a red local run is a local-environment artifact to be diagnosed, never "fixed" in a vault PR | supervisor baseline, amended |
 | The three U5 behavioural refusals and the overlapping U2 native predicates each get **their own test green on the current tree**, never an assertion inside an already-red class | R15 |
@@ -71,7 +71,7 @@ your vault" as a first step. The suggested first step is
 ## Why the fixture vault is built in code
 
 `test/fixtures/vault_factory.py` — a Python module exposed through `pytest_plugins` in
-`test/conftest.py` alongside the existing `test.fixtures.cao_server`,
+`test/conftest.py` alongside the existing `test.fixtures.museloop_server`,
 `test.fixtures.jwt_factory`, `test.fixtures.jwks_server` and
 `test.fixtures.terminal_factory` entries.
 
@@ -119,55 +119,55 @@ against each other is deliberate — see
 
 ## Fixture vault contents
 
-`CAO/` is the managed folder, empty at build time. Note the folder and file names: they are
+`museloop/` is the managed folder, empty at build time. Note the folder and file names: they are
 the D1 correction, and a corpus without them would let a charset-restrictive design pass.
 
 ```
 <tmp_path>/vault/
   .obsidian/app.json                          always-excluded
   .trash/Deleted.md                           always-excluded
-  CAO/                                        managed folder, empty
-  Projects/CAO Design/Design.md               SPACE in folder; cao.key, aliases, links out
-  Projects/CAO Design/Retrieval Path.md       SPACE in filename; NO cao.key (derived key)
-  Projects/CAO Design/Don't Panic.md          APOSTROPHE in filename
-  Projects/CAO Design/Notes, drafts (v2).md   COMMA and PARENTHESES in filename
-  Projects/CAO Design/Références.md           NON-ASCII in filename
-  Projects/CAO Design/Malformed.md            unterminated quote in frontmatter
-  Projects/CAO Design/Bomb.md                 YAML anchors and aliases
-  Projects/CAO Design/Huge-Frontmatter.md     frontmatter over the byte cap
-  Projects/CAO Design/Duplicate.md            basename collides with the next one
-  Projects/CAO Design/Sub/Duplicate.md        same basename, different folder
-  Projects/CAO Design/CollideA.md             same cao.key as CollideB
-  Projects/CAO Design/CollideB.md             same cao.key as CollideA
-  Projects/CAO Design/Deeply/Nested/<62-char title>.md   derived-key length pressure
-  Projects/CAO Design/Deeply/Nested/<62-char title, differing at char 55>.md  same
-  Projects/CAO Design/Dangling.md             [[No Such Note]]
-  Projects/CAO Design/Excluded-Link.md        [[Private/Secret]]
-  Projects/CAO Design/Symlinked.md            symlink to a file OUTSIDE the vault
-  Projects/CAO Design/Escape                  symlinked DIRECTORY to outside the vault
-  Projects/CAO Design/Hardlinked.md           hardlink to a file OUTSIDE the vault
-  Projects/CAO Design/Traversal.md            cao.key: ../../../../etc/passwd
-  Projects/CAO Design/Unstable.md             mutated via on_read_mutate
-  Projects/CAO Design/Torn.sync-conflict-1.md sync-conflict filename
-  Projects/CAO Design/Credential.md           an AKIA-shaped literal in the body
-  Projects/CAO Design/Embed.md                ![[Design]] and ![[diagram.png]]
-  Projects/CAO Design/Heading.md              [[Design#Read path]] and [[Design#^abc123]]
-  Projects/CAO Design/Plugin.excalidraw.md    excalidraw-plugin frontmatter
-  Projects/CAO Design/Dataview.md             field:: value inline fields, YAML comments
-  Projects/CAO Design/Big.md                  over max_note_bytes
-  Projects/CAO Design/Long-Body.md            body over max_recall_body_chars
-  Projects/CAO Design/NotUtf8.md              invalid UTF-8 bytes
-  Projects/CAO Design/CaseA.md                pairs with casea.md
-  Projects/CAO Design/casea.md                case-only difference
-  Projects/CAO Design/diagram.png             attachment
+  museloop/                                        managed folder, empty
+  Projects/museloop Design/Design.md               SPACE in folder; museloop.key, aliases, links out
+  Projects/museloop Design/Retrieval Path.md       SPACE in filename; NO museloop.key (derived key)
+  Projects/museloop Design/Don't Panic.md          APOSTROPHE in filename
+  Projects/museloop Design/Notes, drafts (v2).md   COMMA and PARENTHESES in filename
+  Projects/museloop Design/Références.md           NON-ASCII in filename
+  Projects/museloop Design/Malformed.md            unterminated quote in frontmatter
+  Projects/museloop Design/Bomb.md                 YAML anchors and aliases
+  Projects/museloop Design/Huge-Frontmatter.md     frontmatter over the byte cap
+  Projects/museloop Design/Duplicate.md            basename collides with the next one
+  Projects/museloop Design/Sub/Duplicate.md        same basename, different folder
+  Projects/museloop Design/CollideA.md             same museloop.key as CollideB
+  Projects/museloop Design/CollideB.md             same museloop.key as CollideA
+  Projects/museloop Design/Deeply/Nested/<62-char title>.md   derived-key length pressure
+  Projects/museloop Design/Deeply/Nested/<62-char title, differing at char 55>.md  same
+  Projects/museloop Design/Dangling.md             [[No Such Note]]
+  Projects/museloop Design/Excluded-Link.md        [[Private/Secret]]
+  Projects/museloop Design/Symlinked.md            symlink to a file OUTSIDE the vault
+  Projects/museloop Design/Escape                  symlinked DIRECTORY to outside the vault
+  Projects/museloop Design/Hardlinked.md           hardlink to a file OUTSIDE the vault
+  Projects/museloop Design/Traversal.md            museloop.key: ../../../../etc/passwd
+  Projects/museloop Design/Unstable.md             mutated via on_read_mutate
+  Projects/museloop Design/Torn.sync-conflict-1.md sync-conflict filename
+  Projects/museloop Design/Credential.md           an AKIA-shaped literal in the body
+  Projects/museloop Design/Embed.md                ![[Design]] and ![[diagram.png]]
+  Projects/museloop Design/Heading.md              [[Design#Read path]] and [[Design#^abc123]]
+  Projects/museloop Design/Plugin.excalidraw.md    excalidraw-plugin frontmatter
+  Projects/museloop Design/Dataview.md             field:: value inline fields, YAML comments
+  Projects/museloop Design/Big.md                  over max_note_bytes
+  Projects/museloop Design/Long-Body.md            body over max_recall_body_chars
+  Projects/museloop Design/NotUtf8.md              invalid UTF-8 bytes
+  Projects/museloop Design/CaseA.md                pairs with casea.md
+  Projects/museloop Design/casea.md                case-only difference
+  Projects/museloop Design/diagram.png             attachment
   Private/Secret.md                           excluded by pattern
   Reference/Glossary.md                       mapped to the fixture-reference agent scope
   Injectable/Team Handbook.md                 mapped to the fixture-agent scope with inject: true
   Unmapped/Loose.md                           in no mapping
 ```
 
-Configuration the factory returns: one vault, `managed_folder: "CAO"`, and four mappings —
-`Projects/CAO Design` to `(project, <fixture scope_id>)` writable with `inject: false`,
+Configuration the factory returns: one vault, `managed_folder: "museloop"`, and four mappings —
+`Projects/museloop Design` to `(project, <fixture scope_id>)` writable with `inject: false`,
 `Reference` to `(agent, fixture-reference)` non-writable, `Injectable` to
 `(agent, fixture-agent)` with **`inject: true`** (so the two-policy tests have both arms),
 and `exclude: ["Private/**"]`. Distinct agent scope ids are required: mapping both folders
@@ -199,20 +199,20 @@ reads as a platform fact rather than as absent coverage.
 | `test/fixtures/vault_factory.py` | — | The factory, plus its self-test asserting `tmp_path` confinement, refusal of a non-empty root, and synthetic-only content |
 | `test/services/vault/test_config_validation.py` | U1 | All nineteen rules, table-driven. **Includes: a mapping folder with a space and one with a non-ASCII character LOAD SUCCESSFULLY**, and a `managed_folder` with a space is REJECTED |
 | `test/clients/test_vault_schema_migration.py` | U2 | Fresh database; pre-existing database; double `init_db()` is a no-op **and performs no second rebuild** (N5 — count rebuilds, not just the end state); the widened constraint rejects a duplicate vault key; **a duplicate NATIVE key is still rejected after the widening** (the nullable-discriminator trap); all three secondary indexes exist after migration (N6); the rebuilt table carries no `ck_related_keys_length` and an over-long `related_keys` value survives unmodified (R12); all **seventeen** query sites carry the predicate |
-| `test/services/vault/test_parser_frontmatter.py` | U3 | Malformed, anchors, over-cap, invalid `cao` block, taxonomy validation, user-key preservation region |
-| `test/services/vault/test_identity.py` | U3 | `cao.key` path; mapping-relative derived key with digest; **the two 62-char nested notes both index**; key charset refusal; authored and derived collisions distinguished |
+| `test/services/vault/test_parser_frontmatter.py` | U3 | Malformed, anchors, over-cap, invalid `museloop` block, taxonomy validation, user-key preservation region |
+| `test/services/vault/test_identity.py` | U3 | `museloop.key` path; mapping-relative derived key with digest; **the two 62-char nested notes both index**; key charset refusal; authored and derived collisions distinguished |
 | `test/services/vault/test_links.py` | U3 | Every link row of the boundary table |
 | `test/services/vault/test_scan_exclusions.py` | U4 | Mapped, excluded, always-excluded, unmapped, attachments, plugin formats, caps |
 | `test/services/vault/test_scan_symlinks.py` | U4 | Symlinked file, symlinked directory, **hardlink refused**, `allow_hardlinks` escape hatch, symlinked root permitted |
 | `test/services/vault/test_scan_stability.py` | U4 | Two-stat retry via `on_read_mutate`, `unstable_skipped`, sync-conflict names, zero-byte-with-prior-hash, non-UTF-8, line-ending normalization |
 | `test/services/vault/test_reconcile.py` | U5 | Create, edit, delete, quarantine, findings persistence, report counts, all three audit events present in the closed whitelist |
-| `test/services/vault/test_rename_detection.py` | U5 | Pure rename absorbed; rename-plus-edit reported; ambiguous rename reported; a `cao.key` note survives any move |
+| `test/services/vault/test_rename_detection.py` | U5 | Pure rename absorbed; rename-plus-edit reported; ambiguous rename reported; a `museloop.key` note survives any move |
 | `test/services/vault/test_rebuild_determinism.py` | U5 | The proof, below |
-| `test/services/vault/test_native_maintenance_guards.py` | U2, U5 | **All four maintenance boundaries, each as its own test function green on the current tree**: U2's `wiki_lint` predicate sees no vault rows; U5's `cao memory heal --apply` and retention sweep refuse a vault scope; U2's `promotion_service.plan()` excludes vault rows. **This file is new and must not extend `TestMemoryHeal` or `test_wiki_lint.py`**, both of which are already failing on `main` — an assertion added to a red class can appear covered while never executing |
+| `test/services/vault/test_native_maintenance_guards.py` | U2, U5 | **All four maintenance boundaries, each as its own test function green on the current tree**: U2's `wiki_lint` predicate sees no vault rows; U5's `museloop memory heal --apply` and retention sweep refuse a vault scope; U2's `promotion_service.plan()` excludes vault rows. **This file is new and must not extend `TestMemoryHeal` or `test_wiki_lint.py`**, both of which are already failing on `main` — an assertion added to a red class can appear covered while never executing |
 | `test/services/vault/test_vault_memory_builder.py` | U6 | **An ordinary Obsidian note with NO `## <ISO>` heading becomes a `Memory`**, with the full field mapping; `_parse_wiki_file` is never called on a vault arm |
 | `test/services/vault/test_recall_source_fields.py` | U6 | `source_kind`, `source_path`, `indexed_at`, `index_freshness` fresh and stale, `content_truncated` |
 | `test/services/vault/test_recall_body_budget.py` | U6 | `Long-Body.md` is capped; `token_estimate` populated; the injection render never sees an oversized line |
-| `test/services/vault/test_recall_scope_isolation.py` | U6 | `Reference` fixture-agent scope versus `Projects/CAO Design` project; quarantined notes never candidates; **no directory enumeration during recall** |
+| `test/services/vault/test_recall_scope_isolation.py` | U6 | `Reference` fixture-agent scope versus `Projects/museloop Design` project; quarantined notes never candidates; **no directory enumeration during recall** |
 | `test/services/vault/test_recall_native_unchanged.py` | U6 | Native recall byte-identical with no vault configured; `_get_search_dirs` unchanged |
 | `test/services/vault/test_export_refuses_vault.py` | U6 | `export_memories` on a vault scope raises rather than emitting an empty bundle |
 | `test/services/vault/test_injection_gate.py` | U7 | Indexed-yes-injected-no; the `Injectable` mapping appears; unresolvable binding excluded; `memory.enabled=false` short-circuit; **the related fan-out at line 2854 is gated** |
@@ -223,14 +223,14 @@ reads as a platform fact rather than as absent coverage.
 | `test/services/vault/test_forget_contract.py` | U8 | `ForgetResult.__bool__` matches the old boolean at all seven call-site shapes; `action == "deindexed"`; the file still exists; the MCP response carries `action` and `path` |
 | `test/services/vault/test_concurrent_edits.py` | U8 | Two writers, one note; writer versus out-of-band edit; reconcile versus writer; two reconciles |
 | `test/graph/providers/test_memory_provider_vault.py` | U9 | Node set from the chokepoint; `origin="vault"` edges; **no node for a quarantined note**; no path-shaped attribute; lint reported unavailable in `meta`; lint-ordering preserved |
-| `test/services/vault/test_migrate_lossy.py` | U10 | Dry run, apply, all seven lossy fields named, `cao.links` carries typed edges, `--delete-source` gating, **migration without `--delete-source` does not collide** (the R2 rationale) |
+| `test/services/vault/test_migrate_lossy.py` | U10 | Dry run, apply, all seven lossy fields named, `museloop.links` carries typed edges, `--delete-source` gating, **migration without `--delete-source` does not collide** (the R2 rationale) |
 | `test/cli/commands/test_memory_vault.py` | U11 | Five leaves, dry-run default, `rebuild` requires `--apply`, JSON output shape |
 | `test/api/test_memory_vault_status.py` | U11 | Read-only route; no mutating route exists |
 | `test/services/vault/test_obsidian_closed.py` | U11 | No subprocess, no socket, no Obsidian path reference in `services/vault/` |
 | `test/services/vault/test_findings_table_covered.py` | U3-U5 | Finding-code coverage total in both directions |
-| `test/services/vault/test_no_enumeration_outside_scan.py` | U6, U8 | Two static invariants: (1) no `rglob`/`glob`/`iterdir`/`walk`/`scandir` in `reader.py`, `writer.py`, `binding.py`; (2) **no module outside `reader.py` calls `open` or `read_text` on a value originating from `memory_metadata.file_path`**. The second replaces revision 2's hand-maintained consumer list as the enforcement mechanism. Implemented as an AST walk over `src/cli_agent_orchestrator/`, not a grep, so an aliased or attribute-accessed path is still caught |
+| `test/services/vault/test_no_enumeration_outside_scan.py` | U6, U8 | Two static invariants: (1) no `rglob`/`glob`/`iterdir`/`walk`/`scandir` in `reader.py`, `writer.py`, `binding.py`; (2) **no module outside `reader.py` calls `open` or `read_text` on a value originating from `memory_metadata.file_path`**. The second replaces revision 2's hand-maintained consumer list as the enforcement mechanism. Implemented as an AST walk over `src/museloop/`, not a grep, so an aliased or attribute-accessed path is still caught |
 | `test/services/vault/test_secret_gate_index_time.py` | U3, U4 | `Credential.md` is quarantined with `secret_detected` under `secret_gate: "reject"`; indexed **and** reported under `"warn"`; the finding carries the pattern **name** and no matched bytes; the decision is a pure function of content (same body, same verdict, no I/O) |
-| `test/services/vault/test_promotion_service_native_only.py` | U5 | **N1.** A vault note with `cao.type: project` and `access_count >= 3` does **not** appear in `promotion_service.plan()`'s eligible set; and the default-`reference` mitigation is asserted separately so the two defences are independently visible |
+| `test/services/vault/test_promotion_service_native_only.py` | U5 | **N1.** A vault note with `museloop.type: project` and `access_count >= 3` does **not** appear in `promotion_service.plan()`'s eligible set; and the default-`reference` mitigation is asserted separately so the two defences are independently visible |
 | `test/services/vault/test_related_candidates_same_backend.py` | U6 | **N3.** A native topic's `_candidate_keys_for_topic` returns no vault keys and vice versa; no vault key is ever written into a native row's `related_keys` |
 
 ## Coverage per acceptance criterion
@@ -243,7 +243,7 @@ reads as a platform fact rather than as absent coverage.
 | 4 — results identify source, path, scope, freshness | `test_recall_source_fields.py` asserts all four, that `source_path` is vault-relative, and that touching a note flips `index_freshness` to `stale` with no implicit reconcile |
 | 5 — external create, edit, rename, delete reflected after a bounded observable step | `test_reconcile.py`; `test_rename_detection.py` for all four rename arms; `test_memory_vault.py` for the report being printed. The two unsatisfiable sub-cases are asserted to **report** |
 | 6 — resolvable wikilinks become graph relationships; malformed or ambiguous reported | `test_links.py` per boundary row; `test_memory_provider_vault.py` for `GraphView` with `origin="vault"`; `test_findings_table_covered.py` for total code coverage |
-| 7 — `memory_store` only in the managed folder | `test_managed_write.py`, including a crafted `cao.key` of `../../evil` refused by `_sanitize_key` before path composition |
+| 7 — `memory_store` only in the managed folder | `test_managed_write.py`, including a crafted `museloop.key` of `../../evil` refused by `_sanitize_key` before path composition |
 | 8 — normal memory operations never modify an unmanaged note | `test_unmanaged_never_written.py`; `test_forget_contract.py`; **plus `test_native_maintenance_guards.py`**, which is what stops `heal` and the retention sweep de-indexing a vault note |
 | 9 — derived state deletable and deterministically rebuildable | `test_rebuild_determinism.py`, below |
 | 10 — existing scope, authorization, secret, traversal, symlink, audit, concurrency protections apply | `test_scan_symlinks.py`, `test_recall_scope_isolation.py`, `test_managed_write.py`, `test_concurrent_edits.py`, `test_reconcile.py`, `test_native_maintenance_guards.py`, `test_curator_recall_gate.py`, plus the eleven teeth tests |
@@ -253,7 +253,7 @@ reads as a platform fact rather than as absent coverage.
 
 Limitations asserted **as** limitations, matching [traceability.md](traceability.md):
 
-- Rename plus edit in one window without `cao.key` asserts `rename_with_edit_unresolved`
+- Rename plus edit in one window without `museloop.key` asserts `rename_with_edit_unresolved`
   and a changed key.
 - A note actively edited in Obsidian asserts `unstable_skipped`, not a successful index.
 - `wiki_lint` enrichment for a vault scope asserts `meta` reports it **unavailable**,
@@ -281,7 +281,7 @@ removal changes nothing was never load-bearing.
 | Scoped deletes in `rebuild` (U5) | Native memory rows present | Native rows deleted by a vault rebuild |
 | `_is_memory_enabled()` on the vault path (U7) | `memory.enabled=false` | Vault content injected for an operator who turned memory off |
 | **`source_kind` NOT NULL (U2)** | Two native rows with the same `(key, scope, scope_id)` | Both insert, because a nullable discriminator makes the UNIQUE index inert — the native uniqueness invariant silently gone |
-| **`promotion_service` native-only predicate (U5, N1)** | A vault note with `cao.type: project` recalled three times | Its body is read with no confinement and promoted into a profile's learned-patterns section — a persistent agent system prompt, durable across sessions and unaffected by `inject: false` |
+| **`promotion_service` native-only predicate (U5, N1)** | A vault note with `museloop.type: project` recalled three times | Its body is read with no confinement and promoted into a profile's learned-patterns section — a persistent agent system prompt, durable across sessions and unaffected by `inject: false` |
 | **Index-time secret gate (U4, R5)** | `Credential.md`, a note carrying an `AKIA`-shaped literal | The note is indexed and recallable, with no finding recorded |
 | **Same-backend related candidates (U6, N3)** | A native topic and a vault topic sharing a scope | A vault key is written into a native row's `related_keys`, then surfaces through `_expand_related`'s legacy fallback |
 | **The static chokepoint assertion (U6)** | Add a module outside `reader.py` that opens a `memory_metadata.file_path` | It reads vault bytes with no confinement and no gate, and the suite stays green — which is exactly how N1 and N3 survived revision 2 |
@@ -319,7 +319,7 @@ Neither is a skip and neither is a warning.
 
 | Group | Comparison | Columns |
 | --- | --- | --- |
-| **Byte-equal** | Two dumps must be byte-identical | `vault_note`: `note_uid`, `vault_id`, `scope`, `scope_id`, `cao_key`, `vault_relpath`, `managed`, `content_sha256`, `frontmatter_sha256`, `size_bytes`, `mtime_ns`, `status`. `vault_finding`: `vault_id`, `vault_relpath`, `code`, `severity`, `detail`. `vault_note_alias`: all columns except `created_at`. `memory_metadata` (vault rows): `id`, `key`, `memory_type`, `scope`, `scope_id`, `source_kind`, `file_path`, `tags`, `token_estimate`, `created_at`, `updated_at`, `access_count`, `last_accessed_at`. `memory_relationships` (`origin='vault'`): `scope`, `scope_id`, `source_key`, `target_key`, `type`, `origin`, `status`, `confidence`, `rank`, `attributes_json`, `source_updated_at` |
+| **Byte-equal** | Two dumps must be byte-identical | `vault_note`: `note_uid`, `vault_id`, `scope`, `scope_id`, `museloop_key`, `vault_relpath`, `managed`, `content_sha256`, `frontmatter_sha256`, `size_bytes`, `mtime_ns`, `status`. `vault_finding`: `vault_id`, `vault_relpath`, `code`, `severity`, `detail`. `vault_note_alias`: all columns except `created_at`. `memory_metadata` (vault rows): `id`, `key`, `memory_type`, `scope`, `scope_id`, `source_kind`, `file_path`, `tags`, `token_estimate`, `created_at`, `updated_at`, `access_count`, `last_accessed_at`. `memory_relationships` (`origin='vault'`): `scope`, `scope_id`, `source_key`, `target_key`, `type`, `origin`, `status`, `confidence`, `rank`, `attributes_json`, `source_updated_at` |
 | **Structural** | Same row count; same key set; every value equal to the run's single captured value; ids well-formed and internally consistent | `vault_note.last_reconciled_at`; `vault_finding.id`, `.reconcile_run_id`, `.created_at`; `vault_note_alias.created_at`; `memory_relationships.id`, `.created_at`, `.updated_at` |
 
 `mtime_ns` is byte-equal **only** because the proof runs with `fixed_mtimes=True`. Stated
@@ -361,8 +361,8 @@ aliases, while the unchanged-reconcile pairing proves alias freshness.
 ### Finding vocabulary
 
 The vocabulary has three axes. ADR-004's 35 rows close the **Obsidian Markdown surface**
-only. The nine later codes are **CAO operational** outcomes: resource exhaustion,
-validation of CAO-derived values, and identity decisions. U6 adds a third,
+only. The nine later codes are **museloop operational** outcomes: resource exhaustion,
+validation of museloop-derived values, and identity decisions. U6 adds a third,
 **recall-operational** axis whose cardinality does not fit a `vault_finding` row: it may
 have no run id and no single note path, so it uses counters keyed to a vault.
 
@@ -394,8 +394,8 @@ one `tmp_path` vault, following `test/services/test_memory_durability_and_concur
 
 | Guard | Tripped by | Required action |
 | --- | --- | --- |
-| `test/test_command_catalog_matches_click.py` | U11's five CLI leaves | Update `tui/src/catalog.rs`: `CommandId`, `COMMAND_COUNT` +5 (70 to 75 after merging `main`), `DISPLAY_ORDER`, both exhaustive matches, module doc-comment counts — same pull request. The absolute number is a moving target: `main` added `cao workflow approve` while this branch was open, so only the +5 delta is this branch's |
-| **`test/test_skill_packaging_parity.py`** | U8's `forget()` wording change and U12's vault section | Edit via `python scripts/sync_skills.py`; both `skills/cao-memory/SKILL.md` and `src/cli_agent_orchestrator/skills/cao-memory/SKILL.md` must stay byte-identical under `filecmp.cmp` |
+| `test/test_command_catalog_matches_click.py` | U11's five CLI leaves | Update `tui/src/catalog.rs`: `CommandId`, `COMMAND_COUNT` +5 (70 to 75 after merging `main`), `DISPLAY_ORDER`, both exhaustive matches, module doc-comment counts — same pull request. The absolute number is a moving target: `main` added `museloop workflow approve` while this branch was open, so only the +5 delta is this branch's |
+| **`test/test_skill_packaging_parity.py`** | U8's `forget()` wording change and U12's vault section | Edit via `python scripts/sync_skills.py`; both `skills/museloop-memory/SKILL.md` and `src/museloop/skills/museloop-memory/SKILL.md` must stay byte-identical under `filecmp.cmp` |
 | `test/test_fixtures_no_personal_pii.py` | The factory, if any address is not `@example.com` | Use `user@example.com` only |
 | `test/clients/test_memory_relationships_migration.py` | U5, if it edits `_backfill_legacy_related_keys` | Do not edit that function; its source text is hashed at line 119. Adding `vault` to `VALID_ORIGINS` does not touch it |
 | Existing `memory_metadata` tests | **U2's table rebuild** | The rebuild must preserve every row and every index; run the whole `test/services/test_memory_*` and `test/clients/` sets, and diff failing identities against the baseline |
@@ -406,7 +406,7 @@ one `tmp_path` vault, following `test/services/test_memory_durability_and_concur
 
 ## Verification commands
 
-Run every command from the worktree root, `/Users/fanhongy/Project/cao-wt-644`.
+Run every command from the worktree root, `/Users/fanhongy/Project/museloop-wt-644`.
 
 ### One-time setup in a fresh worktree
 
@@ -463,7 +463,7 @@ uv run pytest test/ \
   --ignore=test/providers/test_kiro_cli_integration.py \
   --ignore=test/e2e \
   -m "not e2e" \
-  --cov=src/cli_agent_orchestrator \
+  --cov=src/museloop \
   --cov-report=xml \
   --cov-report=term-missing \
   -v
@@ -520,20 +520,20 @@ cargo test --locked
 ### Manual verification, on the fixture vault only
 
 Never on a personal vault. Build a throwaway vault with the factory, point a scratch
-`CAO_HOME_DIR` at a temporary directory so nothing touches the real
-`~/.aws/cli-agent-orchestrator`, and run:
+`MUSELOOP_HOME_DIR` at a temporary directory so nothing touches the real
+`~/.aws/museloop`, and run:
 
 ```bash
-export CAO_HOME_DIR=$(mktemp -d)
-# write the fixture settings.json into $CAO_HOME_DIR/settings.json first
-cao memory vault status
-cao memory vault scan --dry-run
-cao memory vault reconcile            # dry run by default; prints the plan
-cao memory vault reconcile --apply
-cao memory vault status --format json
-cao memory list --scan-all
-cao memory vault rebuild --apply
-cao memory vault status --format json   # must match the previous status output
+export MUSELOOP_HOME_DIR=$(mktemp -d)
+# write the fixture settings.json into $MUSELOOP_HOME_DIR/settings.json first
+museloop memory vault status
+museloop memory vault scan --dry-run
+museloop memory vault reconcile            # dry run by default; prints the plan
+museloop memory vault reconcile --apply
+museloop memory vault status --format json
+museloop memory list --scan-all
+museloop memory vault rebuild --apply
+museloop memory vault status --format json   # must match the previous status output
 ```
 
 The last two lines are the manual form of the determinism proof: a rebuild must leave

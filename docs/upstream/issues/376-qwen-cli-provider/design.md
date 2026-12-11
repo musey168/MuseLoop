@@ -5,17 +5,17 @@
 
 # Qwen Code (`qwen_cli`) Provider — Design
 
-Issue: [#376](https://github.com/awslabs/cli-agent-orchestrator/issues/376) — *[Feat] Qwen Code (qwen) provider adapter*
+Issue: [#376](https://github.com/musey168/museloop/issues/376) — *[Feat] Qwen Code (qwen) provider adapter*
 Date: 2026-07-09
 Status: Approved (design), implementation in progress
 
 ## 1. Summary
 
-Add [Qwen Code](https://github.com/QwenLM/qwen-code) (`qwen`) as a first-class CAO
+Add [Qwen Code](https://github.com/QwenLM/qwen-code) (`qwen`) as a first-class museloop
 provider. `qwen` is an interactive, full-screen Ink TUI coding agent — a fork of
 Google's `gemini-cli`. The adapter launches `qwen` inside a tmux window, detects
 its status from terminal output, extracts the last response, and cleans up. It
-integrates with CAO's assign/handoff/send_message orchestration exactly like the
+integrates with museloop's assign/handoff/send_message orchestration exactly like the
 existing providers.
 
 Authentication is **user-managed**: `qwen` reads OpenAI-compatible credentials
@@ -41,7 +41,7 @@ Kimi/Cursor providers named in the issue:
 Startup-dialog handling borrows the polling-loop shape from `kimi_cli`
 (`_handle_startup_dialog`).
 
-> Note: the `skills/cao-provider/references/provider-template.md` template
+> Note: the `skills/museloop-provider/references/provider-template.md` template
 > reflects an **older** provider contract (`get_status(tail_lines)` +
 > `tmux_client.get_history`). The current `base.py` contract is
 > `async initialize()` + `get_status(self, buffer)` (raw pipe-pane stream, with
@@ -68,7 +68,7 @@ Startup-dialog handling borrows the polling-loop shape from `kimi_cli`
 1. **PR scope: full package** — provider + all wiring + unit tests & fixtures +
    e2e test classes + docs, matching issue #376's acceptance criteria.
 2. **MCP via per-instance `--mcp-config` temp file** — each terminal writes its
-   own `{"mcpServers": {...}}` JSON (with `CAO_TERMINAL_ID` injected into each
+   own `{"mcpServers": {...}}` JSON (with `MUSELOOP_TERMINAL_ID` injected into each
    server's `env`) and points `--mcp-config` at it. No shared-file mutation, so
    no concurrency/cleanup hazard (avoids lesson #19). The temp file is tracked in
    `_tmp_paths` and deleted in `cleanup()`.
@@ -82,7 +82,7 @@ Startup-dialog handling borrows the polling-loop shape from `kimi_cli`
    `tool_mapping.py` entry (gemini-style native names) is added only for the
    launch-confirmation summary.
 
-## 5. Provider implementation (`src/cli_agent_orchestrator/providers/qwen_cli.py`)
+## 5. Provider implementation (`src/museloop/providers/qwen_cli.py`)
 
 ### Module-level patterns (calibrated to qwen's footer TUI)
 
@@ -112,7 +112,7 @@ Startup-dialog handling borrows the polling-loop shape from `kimi_cli`
   - `--model` from `profile.model` (preferred) or `self._model`.
   - `--append-system-prompt "<composed>"` (only when composed text is non-empty).
   - `--mcp-config <temp file>` when `profile.mcpServers` is present; inject
-    `CAO_TERMINAL_ID` into each server `env`; record path in `_tmp_paths`.
+    `MUSELOOP_TERMINAL_ID` into each server `env`; record path in `_tmp_paths`.
 - `initialize()` (async): `wait_for_shell` → `status_monitor.notify_input_sent`
   → `send_keys(command)` → `_handle_startup_dialog()` (poll-dismiss first-run
   theme/trust splash; early-return once footer is ready) →
@@ -155,7 +155,7 @@ Startup-dialog handling borrows the polling-loop shape from `kimi_cli`
 - Extraction: success, no marker, empty, multiple turns (last wins), ANSI strip.
 - Regex patterns matched against fixture text.
 - Command building: `--approval-mode yolo`, `--model`, `--append-system-prompt`
-  composition, `--mcp-config` file written with `CAO_TERMINAL_ID` injected,
+  composition, `--mcp-config` file written with `MUSELOOP_TERMINAL_ID` injected,
   soft `SECURITY_PROMPT` appended when restricted, missing-binary → `ProviderError`.
 - Edge: `exit_cli`, `cleanup` deletes `_tmp_paths`, `paste_enter_count`.
 
@@ -189,12 +189,12 @@ environment** (connection times out). Therefore:
 - `CHANGELOG.md`: new-provider entry.
 
 ## 9. File checklist
-- [ ] `src/cli_agent_orchestrator/models/provider.py`
-- [ ] `src/cli_agent_orchestrator/providers/qwen_cli.py`
-- [ ] `src/cli_agent_orchestrator/providers/manager.py`
-- [ ] `src/cli_agent_orchestrator/cli/commands/launch.py`
-- [ ] `src/cli_agent_orchestrator/services/terminal_service.py`
-- [ ] `src/cli_agent_orchestrator/utils/tool_mapping.py`
+- [ ] `src/museloop/models/provider.py`
+- [ ] `src/museloop/providers/qwen_cli.py`
+- [ ] `src/museloop/providers/manager.py`
+- [ ] `src/museloop/cli/commands/launch.py`
+- [ ] `src/museloop/services/terminal_service.py`
+- [ ] `src/museloop/utils/tool_mapping.py`
 - [ ] `test/providers/test_qwen_cli_unit.py`
 - [ ] `test/providers/fixtures/qwen_cli_*.txt`
 - [ ] `test/e2e/conftest.py` (+ `TestQwenCli*` in 5 e2e files)

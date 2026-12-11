@@ -1,6 +1,6 @@
 # ADR-007: Configuration surface for the vault source
 
-**Issue:** [#644](https://github.com/awslabs/cli-agent-orchestrator/issues/644)
+**Issue:** [#644](https://github.com/musey168/museloop/issues/644)
 **Status:** Proposed. **Revision 3, amended 2026-10-21** (#644 AC10: rule 16 redact-and-inject with per-finding acceptances; rule 20 retired) — `secret_gate` governs index-time behaviour as well as writes (rulings R5 and R14). Revision 2 changed the path-validation rules and the binding's scope_id handling.
 **Decision owner:** the issue's Proposed Solution "configure one vault root, folder-to-scope mappings, exclusions, and a managed write folder"
 **Related:** [design.md](design.md), [adr-002-vault-cardinality.md](adr-002-vault-cardinality.md), [adr-003-read-and-write-surface.md](adr-003-read-and-write-surface.md), [adr-005-index-vs-injection-policies.md](adr-005-index-vs-injection-policies.md)
@@ -15,11 +15,11 @@ indexed content into automatic agent context, while explicit recall remains a se
 access path. Everything the feature may write and which scope each note lands in are also
 decided here. A weak validation story makes every other control theoretical.
 
-CAO has one configuration file and one precedence chain, established by issue #357 in
-`services/config_service.py`: `CLI flag > CAO_* env var > config file > built-in default`,
-over `~/.aws/cli-agent-orchestrator/settings.json`. `CAOConfig` is a typed pydantic schema
+museloop has one configuration file and one precedence chain, established by issue #357 in
+`services/config_service.py`: `CLI flag > MUSELOOP_* env var > config file > built-in default`,
+over `~/.aws/museloop/settings.json`. `MUSELOOPConfig` is a typed pydantic schema
 with a section per concern; `MemoryConfig` is one of them. `settings_service.get_memory_settings()`
-(line 287) layers defaults, the persisted `memory` object and `CAO_MEMORY_*` env overlays,
+(line 287) layers defaults, the persisted `memory` object and `MUSELOOP_MEMORY_*` env overlays,
 and `set_memory_setting()` (line 520) has a closed key whitelist.
 
 Two existing conventions constrain the answer. First, `get_memory_settings()` does
@@ -37,18 +37,18 @@ category — a path only an env var can set is a path an operator cannot review 
 
 | Change | Driver |
 | --- | --- |
-| **Path validation splits by purpose.** A mapping's `folder` is validated for shape and containment but **not** against a character allowlist, because `validate_path_component`'s `_SAFE_PATH_COMPONENT_RE = \A[A-Za-z0-9._-]+\Z` (`path_validation.py:138`) rejects a folder named `CAO Design` or `Références`, which would make the feature fail at config load on real vaults. `managed_folder` **is** charset-validated, because it feeds `safe_join_under_base` on the write path | F4, directed fix D1 |
+| **Path validation splits by purpose.** A mapping's `folder` is validated for shape and containment but **not** against a character allowlist, because `validate_path_component`'s `_SAFE_PATH_COMPONENT_RE = \A[A-Za-z0-9._-]+\Z` (`path_validation.py:138`) rejects a folder named `museloop Design` or `Références`, which would make the feature fail at config load on real vaults. `managed_folder` **is** charset-validated, because it feeds `safe_join_under_base` on the write path | F4, directed fix D1 |
 | `ScopeBinding` resolves `scope_id` through the **project-alias table**, and configuration gains guidance plus `status` warnings so identity churn cannot silently produce two replicas | F13 |
 | New keys: `max_recall_body_chars` (F15), `allow_hardlinks` (T5-gap) | F15, T5-gap |
 | Documentation targets corrected: `docs/settings.md` and `docs/configuration.md` **already exist** and are edited, not created | F10 correction |
 
 ## Decision
 
-**Vault configuration lives in `~/.aws/cli-agent-orchestrator/settings.json` under
+**Vault configuration lives in `~/.aws/museloop/settings.json` under
 `memory.vault`, is validated by a pydantic model in `services/vault/config.py`, is read
 through a new `settings_service.get_vault_config()`, and is surfaced as
-`config_service.MemoryConfig.vault` so `cao config get memory.vault` works. Exactly one
-env var exists, `CAO_MEMORY_VAULT_ENABLED`, and it is honored only as a disable.**
+`config_service.MemoryConfig.vault` so `museloop config get memory.vault` works. Exactly one
+env var exists, `MUSELOOP_MEMORY_VAULT_ENABLED`, and it is honored only as a disable.**
 
 ### Shape
 
@@ -63,16 +63,16 @@ env var exists, `CAO_MEMORY_VAULT_ENABLED`, and it is honored only as a disable.
         {
           "id": "primary",
           "root": "~/Vaults/Fixture",
-          "managed_folder": "CAO",
+          "managed_folder": "museloop",
           "exclude": ["Private/**", "Daily/**", "**/*.excalidraw.md"],
           "max_note_bytes": 262144,
           "max_notes": 20000,
           "max_frontmatter_bytes": 16384,
           "mappings": [
             {
-              "folder": "Projects/CAO Design",
+              "folder": "Projects/museloop Design",
               "scope": "project",
-              "scope_id": "github-com-awslabs-cli-agent-orchestrator",
+              "scope_id": "github-com-musey168-museloop",
               "index": true,
               "inject": false,
               "writable": true,
@@ -108,10 +108,10 @@ Every rule raises with a message naming the offending key. None sanitizes and co
 4. `root` goes through `resolve_and_validate_path(root, allow_create=False)`: `~`
    expands, symlinks resolve once, `BLOCKED_SYSTEM_DIRECTORIES` applies, and a
    non-directory or nonexistent root fails.
-5. `root` must not be, contain, or be contained by `MEMORY_BASE_DIR` or `CAO_HOME_DIR`.
+5. `root` must not be, contain, or be contained by `MEMORY_BASE_DIR` or `MUSELOOP_HOME_DIR`.
    Overlap would make the native store and the vault the same bytes — the
    two-writable-replicas outcome the issue forbids — and would let a reconcile treat
-   CAO's own wiki as user notes. This check walks existing parent paths through
+   museloop's own wiki as user notes. This check walks existing parent paths through
    `_same_path`, comparing `(st_dev, st_ino)` when both paths can be statted and falling
    back to NFC-normalized, casefolded text only when they cannot.
 6. `root` must not be the user's home directory itself, and must not resolve under
@@ -135,9 +135,9 @@ Every rule raises with a message naming the offending key. None sanitizes and co
    segment must pass `validate_path_component`, because the write path composes targets
    with `safe_join_under_base(root, *managed_folder_segments, f"{key}.md")` and that
    primitive validates each segment against its charset. The asymmetry is deliberate and
-   narrow: CAO reads folders the user named, and writes only into a folder whose name CAO
-   constrains. A user who wants a managed folder called `CAO Notes` is told at config load
-   to pick a name from `[A-Za-z0-9._-]`, which is a one-time cost on a folder CAO creates,
+   narrow: museloop reads folders the user named, and writes only into a folder whose name museloop
+   constrains. A user who wants a managed folder called `museloop Notes` is told at config load
+   to pick a name from `[A-Za-z0-9._-]`, which is a one-time cost on a folder museloop creates,
    not a restriction on their existing vault.
 9. **No mapping folder may be a prefix of another.** Overlap gives a note two scopes.
    This is a mapping-relative textual comparison: both paths are normalized, then NFC
@@ -188,10 +188,10 @@ Every rule raises with a message naming the offending key. None sanitizes and co
     indexed and recallable, but every match is replaced by `[REDACTED:<pattern_name>]` at the
     read chokepoint (`reader.py::load_candidate`) before text reaches any agent, by injection
     or by recall. Raw bytes pass only through a per-finding acceptance in the note's own
-    frontmatter, `cao.secret_ok: [{pattern: <name>, sha256: <hex of the matched span>}]`;
-    a boolean or pattern-only entry is an invalid `cao` block. `cao.secret_ok` is validated
+    frontmatter, `museloop.secret_ok: [{pattern: <name>, sha256: <hex of the matched span>}]`;
+    a boolean or pattern-only entry is an invalid `museloop` block. `museloop.secret_ok` is validated
     by the parser (list of at most 64 objects, exactly those two members, a known pattern
-    name, 64 lowercase hex) and is retained across managed rewrites like `cao.links`.
+    name, 64 lowercase hex) and is retained across managed rewrites like `museloop.links`.
     Acceptances are reported as `secret_accepted` findings and in `status`; inert ones as
     `secret_acceptance_unmatched`. `reject` is unchanged, and acceptances are not honoured
     under it. The previous paragraph's warning is retired; see rule 20.
@@ -200,7 +200,7 @@ Every rule raises with a message naming the offending key. None sanitizes and co
     are positive integers with documented defaults and finite shipped ceilings:
     `1,048,576`, `100,000`, `65,536`, and `65,536` respectively. A configuration cannot
     disable the denial-of-service protections or the recall body budget.
-19. U1 ships always-excluded paths — `.obsidian/`, `.trash/`, `.git/`, `_cao-*` — as
+19. U1 ships always-excluded paths — `.obsidian/`, `.trash/`, `.git/`, `_museloop-*` — as
     immutable configuration data; U4 applies that data during candidate traversal. They are
     unconditional and are not expressible in, or removable by, `exclude`.
 20. **`secret_gate: "warn"` together with `inject: true` is a config-load WARNING, not an
@@ -212,10 +212,10 @@ Every rule raises with a message naming the offending key. None sanitizes and co
     combination is not unprecedented here — but that combination is **incoherent** (you
     cannot inject what is not indexed), whereas this one is **coherent**: an operator may
     legitimately want a curated `Reference/` folder that documents credential handling and is
-    meant to be in every prompt. Refusing it would be CAO overriding a documented,
+    meant to be in every prompt. Refusing it would be museloop overriding a documented,
     deliberate, per-mapping election, which is a different act from refusing a contradiction.
     So the design permits it and makes it impossible to reach by accident: a named warning at
-    config load, and a line in `cao memory vault status` for as long as it holds.
+    config load, and a line in `museloop memory vault status` for as long as it holds.
     One refinement the implementer should not miss: `status` already warns separately about
     injectable mappings and about secret findings. For a mapping carrying both, those must be
     emitted as **one combined line naming the mapping**, not two lines an operator has to
@@ -262,7 +262,7 @@ rename. This goes in `docs/obsidian-vault.md` next to the mapping example.
 
 ### Env var policy
 
-`CAO_MEMORY_VAULT_ENABLED` is added to `config_service.ENV_REGISTRY` mapped to
+`MUSELOOP_MEMORY_VAULT_ENABLED` is added to `config_service.ENV_REGISTRY` mapped to
 `memory.vault.enabled`. Registry precedence is env over file, so the var can in principle
 set `true` — but with no `vaults` entry in the file it is inert, and a `vaults` entry can
 only come from the file. The asymmetry is therefore real: the env var can turn the feature
@@ -270,15 +270,15 @@ only come from the file. The asymmetry is therefore real: the env var can turn t
 nothing. Documented as intended behavior.
 
 **No path, mapping, exclusion or scope is settable by an env var.** An environment
-variable is process-local, unreviewable and settable by anything that can spawn CAO; a
-variable that could add a mapping could point CAO at an arbitrary directory and assign it
+variable is process-local, unreviewable and settable by anything that can spawn museloop; a
+variable that could add a mapping could point museloop at an arbitrary directory and assign it
 a scope.
 
 ### Writing configuration
 
 `set_memory_setting()`'s closed whitelist gains no vault keys. `memory.vault` is a nested
 object with cross-field invariants (rules 9, 10, 13, 15), which a single-key setter cannot
-validate. Release one is file-edited, with `cao memory vault status` as the validator: it
+validate. Release one is file-edited, with `museloop memory vault status` as the validator: it
 loads the config, reports every validation error by key, and reports nothing else until
 the config is valid.
 
@@ -286,7 +286,7 @@ the config is valid.
 
 All three files exist and are edited, not created — this corrects a claim in the review:
 
-- `docs/configuration.md` — a `CAO_MEMORY_VAULT_ENABLED` row in the env-var table at
+- `docs/configuration.md` — a `MUSELOOP_MEMORY_VAULT_ENABLED` row in the env-var table at
   lines 266-276.
 - `docs/settings.md` — the `memory.vault` block and every key above.
 - `docs/memory.md` — the `vault` relationship origin, and a pointer to the new
@@ -317,7 +317,7 @@ All three files exist and are edited, not created — this corrects a claim in t
   `safe_join_under_base` needs one by construction.
 - **Containment for read paths is proven at use time, not load time**, so a mapping that
   will fail confinement is only reported by `scan`/`status`, not by config load. Mitigated
-  by `cao memory vault scan --dry-run` being the documented first step.
+  by `museloop memory vault scan --dry-run` being the documented first step.
 - **Hand-editing JSON is a poor authoring experience**, and a trailing-comma typo disables
   the feature. Mitigated by `status` reporting validation errors by key and by shipping a
   complete annotated example.
@@ -325,14 +325,14 @@ All three files exist and are edited, not created — this corrects a claim in t
 - **The env var's asymmetry is surprising** until read.
 - **Restricting mappable scopes will block someone.** Settled by R4.
 - **Rule 5 rejects a configuration some user will try** — putting the vault inside
-  `~/.aws/cli-agent-orchestrator/`. The error message must explain why, not just refuse.
+  `~/.aws/museloop/`. The error message must explain why, not just refuse.
 - **The `unmapped_project_write` warning is a warning, not a refusal**, so a determined
   misconfiguration can still produce two stores for one logical project. The Non-Goal is
   about silence, and the silence is removed; a refusal would break legitimate cases.
 
 ## Alternatives rejected
 
-### A. A new top-level `knowledge` or `vault` section in `CAOConfig`
+### A. A new top-level `knowledge` or `vault` section in `MUSELOOPConfig`
 
 Rejected. The vault is a memory content backend: gated by `memory.enabled`, served through
 `MemoryService`, indexed into `memory_metadata`, subject to the memory scope model. A
@@ -350,15 +350,15 @@ the audit story.
 
 Rejected. Those document their env-only status as a limitation of an incremental
 migration, not a model to copy. For paths and scope mappings it is actively unsafe: a
-`CAO_MEMORY_VAULT_ROOT` would let anything that can launch CAO nominate a directory as a
+`MUSELOOP_MEMORY_VAULT_ROOT` would let anything that can launch museloop nominate a directory as a
 knowledge source. The single enabled-flag var is included only because a disable switch is
 operationally valuable and can only reduce exposure.
 
-### D. Per-project configuration in the repository, for example `.cao/vault.json`
+### D. Per-project configuration in the repository, for example `.museloop/vault.json`
 
 Rejected for release one. Attractive — the mapping is project knowledge and `scope_id` is
 already a project identity — and a privilege-escalation vector: a file inside a cloned
-repository would let that repository declare which of the user's vault folders CAO may
+repository would let that repository declare which of the user's vault folders museloop may
 read and inject, on the first agent run after checkout. If wanted later, the safe shape is
 a repository file that *requests* a mapping plus a one-time interactive approval recorded
 in user-level settings.
@@ -373,8 +373,8 @@ version control.
 ### F. Keep `safe_join_under_base` for mapping folders and require users to rename their folders
 
 Rejected, and named because it was revision 1's implicit position. It would preserve one
-uniform primitive at the cost of telling a user to rename `Projects/CAO Design` and
-`Références` before CAO will read them — i.e. requiring a vault reorganisation as a
+uniform primitive at the cost of telling a user to rename `Projects/museloop Design` and
+`Références` before museloop will read them — i.e. requiring a vault reorganisation as a
 precondition for a feature whose entire premise is "use the vault you already have". It
 also does not buy real security: realpath containment at the sink is the property that
 prevents escape, and a charset allowlist is a proxy for it, not a substitute.
@@ -398,8 +398,8 @@ in exchange for no security gain.
   function. That is strictly stronger than a charset check for the threat that matters
   (escaping the root) and it does not constrain the input domain. The charset check is
   retained exactly where the primitive that needs it is used — the write path.
-- **The write path is narrower than the read path by design.** CAO reads folders the user
-  named and writes only into a folder whose name CAO constrains, so the set of paths CAO
+- **The write path is narrower than the read path by design.** museloop reads folders the user
+  named and writes only into a folder whose name museloop constrains, so the set of paths museloop
   can ever create is a strict, charset-bounded subset of the paths it can read.
 - **`federated` is unmappable** because it is the machine-wide shared tier whose write
   path already runs `scan_for_secrets` and rejects credentials (`store()`, line 702).
@@ -411,7 +411,7 @@ in exchange for no security gain.
 - **`root` overlap rules prevent authority confusion.** Rule 5 keeps the native store and
   the vault distinct so neither can be reinterpreted as the other; rule 6 keeps the graph
   export root distinct so a generated projection cannot become a canonical source.
-- **No path is env-settable**, so the set of directories CAO may read is fixed by a file an
+- **No path is env-settable**, so the set of directories museloop may read is fixed by a file an
   operator can review, diff and version.
 - **Bounds cannot be disabled**, so the denial-of-service protections in
   [adr-004-supported-markdown-boundary.md](adr-004-supported-markdown-boundary.md) and the
@@ -424,9 +424,9 @@ in exchange for no security gain.
   scope, which means an operator who believes a scope is vault-backed — and therefore
   subject to the mapping's `inject` and `secret_gate` settings — could be served by a
   native store subject to neither.
-- **Compliance review has a single artifact.** "What may CAO read, where may it write, and
+- **Compliance review has a single artifact.** "What may museloop read, where may it write, and
   what may be routed into automatic agent context?" is answered by one JSON object, with
-  `cao memory vault status` as the machine-checkable confirmation that the object is valid
+  `museloop memory vault status` as the machine-checkable confirmation that the object is valid
   and that only the intended mappings are injectable. Automatic injection is not a
   confidentiality guarantee: explicit recall and direct vault access remain separate paths,
   and provider-bound automatic injection may redact credential-shaped substrings without

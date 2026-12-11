@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Codex CLI provider enables CLI Agent Orchestrator (CAO) to work with **Codex CLI** (OpenAI's coding agent) through your OpenAI API key, allowing you to orchestrate multiple Codex-based agents.
+The Codex CLI provider enables museloop to work with **Codex CLI** (OpenAI's coding agent) through your OpenAI API key, allowing you to orchestrate multiple Codex-based agents.
 
 ## Quick Start
 
@@ -22,23 +22,23 @@ export OPENAI_API_KEY=your-key-here
 codex login
 ```
 
-> **Security note.** If Codex is launched under CAO without credentials, the
+> **Security note.** If Codex is launched under museloop without credentials, the
 > startup handler leaves the first-run sign-in menu on screen for an operator to
 > complete (it cannot be answered automatically). That live sign-in pane — OAuth
 > device code or API-key paste — is attachable through the Web UI and the PTY
-> WebSocket like any other CAO terminal, so enable control-plane authentication
+> WebSocket like any other museloop terminal, so enable control-plane authentication
 > before launching Codex workers that will need to sign in interactively.
 
-### Using Codex Provider with CAO
+### Using Codex Provider with museloop
 
 Create a terminal using the Codex provider:
 
 ```bash
-# Start the CAO server in one terminal
-cao-server
+# Start the museloop server in one terminal
+museloop-server
 
-# In another terminal, launch a Codex-backed CAO session
-cao launch --agents codex_developer --provider codex
+# In another terminal, launch a Codex-backed museloop session
+museloop launch --agents codex_developer --provider codex
 ```
 
 You can also create a session via HTTP API (query parameters):
@@ -68,16 +68,16 @@ The `USER_PREFIX_PATTERN` uses `[^\S\n]` (horizontal whitespace only) to prevent
 
 **Completion footer (Codex 0.155 and later).** Codex streams the final answer with no spinner, so a frame of a streaming answer looks like a finished turn. From 0.155, Codex ends each successful turn with a dim footer under the final message: `Worked for 32s • 4:19 PM` (0.159 and later), `Worked for 1m 5s · done 4:19 PM` or `done 4:19 PM` (0.155), and a bare `4:19 PM` for short turns on 0.156 to 0.158. The footer always has the time. When `initialize()` reads such a release in the startup banner, and the bottom TUI rows match `TUI_FOOTER_PATTERN`, the rendered screen follows these rules:
 
-- A turn is COMPLETED when the last relevant row above the composer is the completion footer, under a reply or tool row. A complete `N background terminals running · /ps to view · /stop to close` notice may appear between that footer and the composer; CAO excludes it only when a recognized completion footer precedes it (allowing blank rows). An empty turn is also COMPLETED when CAO recorded the exact dispatched message, its full rendered echo is visible after a pre-dispatch screen capture, and a valid footer follows it with no response rows in between. Without that attribution, an empty-looking frame remains UNKNOWN. An error cell (`■ ...`) also ends a turn.
+- A turn is COMPLETED when the last relevant row above the composer is the completion footer, under a reply or tool row. A complete `N background terminals running · /ps to view · /stop to close` notice may appear between that footer and the composer; museloop excludes it only when a recognized completion footer precedes it (allowing blank rows). An empty turn is also COMPLETED when museloop recorded the exact dispatched message, its full rendered echo is visible after a pre-dispatch screen capture, and a valid footer follows it with no response rows in between. Without that attribution, an empty-looking frame remains UNKNOWN. An error cell (`■ ...`) also ends a turn.
 - A content refusal also ends a turn once the composer is drawn below it; Codex draws no footer under it. The cell is `ⓘ This content can’t be shown` at column 0 with the title on the same row, and its body and links indented two spaces. It counts only as the last cell of the turn: a later `•`, `◦` or `└` row means the turn is still going, and a later `■` error cell ends it as usual. An indented copy, such as a reply quoting the notice, never ends a turn.
-- A new refusal can look exactly like an old one still on screen, so CAO reads the pane just before it sends a message. If no refusal was on screen then, a refusal now ends the turn, even with the echo scrolled off. If one was, a refusal ends the turn only under a fresh echo of the message: a turn whose echo scrolls off waits, and so does a retry of the same message while its earlier echo is on screen, because the two can't be told apart. Until that read is in, or if it failed or came back empty, a refusal doesn't end the turn at all. A turn that waits reads UNKNOWN and keeps its last status, usually PROCESSING until the turn times out. A pane that grows can bring an older echo of the message, or the heading of an old refusal, back into view, and these count too, as an older echo does for a completion footer.
-- After the Disabled notice (`Daybreak is currently off. …`) Codex usually opens a `Turn on Daybreak for your next request?` picker. Its hint is `enter select · esc back` by default, with keys from the user's keymap. While it is open the terminal is WAITING_USER_ANSWER, so CAO does not type a queued message into it. A frame read while Codex is still drawing the picker, with only its title or first option, does not end the turn. With one of the two keys unbound, Codex draws only half of the hint, and the open picker reads UNKNOWN instead, which keeps the last status.
+- A new refusal can look exactly like an old one still on screen, so museloop reads the pane just before it sends a message. If no refusal was on screen then, a refusal now ends the turn, even with the echo scrolled off. If one was, a refusal ends the turn only under a fresh echo of the message: a turn whose echo scrolls off waits, and so does a retry of the same message while its earlier echo is on screen, because the two can't be told apart. Until that read is in, or if it failed or came back empty, a refusal doesn't end the turn at all. A turn that waits reads UNKNOWN and keeps its last status, usually PROCESSING until the turn times out. A pane that grows can bring an older echo of the message, or the heading of an old refusal, back into view, and these count too, as an older echo does for a completion footer.
+- After the Disabled notice (`Daybreak is currently off. …`) Codex usually opens a `Turn on Daybreak for your next request?` picker. Its hint is `enter select · esc back` by default, with keys from the user's keymap. While it is open the terminal is WAITING_USER_ANSWER, so museloop does not type a queued message into it. A frame read while Codex is still drawing the picker, with only its title or first option, does not end the turn. With one of the two keys unbound, Codex draws only half of the hint, and the open picker reads UNKNOWN instead, which keeps the last status.
 - A user message with rows under it and no footer or refusal is PROCESSING. A user message with nothing under it is UNKNOWN, which keeps the last status.
 - A frame without recognizable bottom TUI rows may be a redraw: UNKNOWN, unless a spinner, the completion footer or a refusal above the composer decides. The configurable status line can be absent; shortcut hints can still identify the TUI area.
 - A spinner above the footer of a finished turn is history (for example, a spinner line that a tool result quotes).
 - Extraction removes the footer row from the reply. For an attributed empty turn it returns `""`; manual input, incomplete echoes, stale screens, and ambiguous captures do not imply an empty answer. When a turn ends on a refusal, extraction returns only the refusal cell, stopping at a blank row, the next column-0 row or the composer. The provider-error classifier reads it as `content_filtered`, so a workflow step that gets a refusal fails as a provider error. Whether the `ⓘ` row is Codex's own is judged on a rendered pane read, since cursor moves in the raw stream hide the column. If that read fails, the step gets the refusal text as its answer, as before.
 
-The raw stream (`CAO_PYTE_STATUS=false`) keeps the older rules, because it keeps every redraw. A provider rebuilt after a cao-server restart does not run `initialize()` and also keeps the older rules. The Daybreak picker reads WAITING_USER_ANSWER on both.
+The raw stream (`MUSELOOP_PYTE_STATUS=false`) keeps the older rules, because it keeps every redraw. A provider rebuilt after a museloop-server restart does not run `initialize()` and also keeps the older rules. The Daybreak picker reads WAITING_USER_ANSWER on both.
 
 ### Message Extraction
 
@@ -90,17 +90,17 @@ This works for both the label format (`assistant: response`) and Codex's native 
 
 ## Configuration
 
-CAO's Codex provider launches `codex` with tmux-compatible flags and relies on your existing Codex CLI configuration/authentication.
+museloop's Codex provider launches `codex` with tmux-compatible flags and relies on your existing Codex CLI configuration/authentication.
 
 - `--provider codex` selects the provider.
 - `--agents <name>` specifies the agent profile. When an agent profile with a `system_prompt` is provided, it is injected into Codex as `developer_instructions` via the `-c` config override flag.
-- Model/timeout/approval settings are configured in Codex CLI itself (outside of CAO).
+- Model/timeout/approval settings are configured in Codex CLI itself (outside of museloop).
 
 ### Agent Profile Integration
 
-When you launch with an agent profile (e.g., `--agents code_supervisor`), CAO:
+When you launch with an agent profile (e.g., `--agents code_supervisor`), museloop:
 
-1. Loads the agent profile from the agent store (built-in or `~/.aws/cli-agent-orchestrator/agent_store/`)
+1. Loads the agent profile from the agent store (built-in or `~/.aws/museloop/agent_store/`)
 2. Extracts the `system_prompt` from the profile's Markdown content
 3. Passes it to Codex via `-c developer_instructions="<prompt>"`, which Codex injects as a developer role message
 
@@ -108,11 +108,11 @@ This enables Codex to operate with role-specific instructions (e.g., supervisor,
 
 ### MCP Server Integration
 
-If the agent profile includes `mcpServers`, CAO injects each MCP server into Codex via `-c mcp_servers.<name>.<field>=<value>` config overrides. This is per-session and does not modify the user's global `~/.codex/config.toml`.
+If the agent profile includes `mcpServers`, museloop injects each MCP server into Codex via `-c mcp_servers.<name>.<field>=<value>` config overrides. This is per-session and does not modify the user's global `~/.codex/config.toml`.
 
-For example, the `code_supervisor` profile includes the `cao-mcp-server` which provides `handoff` and `send_message` tools. This allows the supervisor agent to delegate work to Developer and Reviewer agents through CAO's multi-agent orchestration.
+For example, the `code_supervisor` profile includes the `museloop-mcp-server` which provides `handoff` and `send_message` tools. This allows the supervisor agent to delegate work to Developer and Reviewer agents through museloop's multi-agent orchestration.
 
-CAO passes each server's environment as **one TOML inline table with quoted keys**
+museloop passes each server's environment as **one TOML inline table with quoted keys**
 (`-c mcp_servers.<name>.env={ "LOG.LEVEL" = "info" }`) rather than one override per key.
 Codex parses the value side of `-c key=value` as TOML, so any environment key an
 [agent plugin](agent-plugins.md) may legally declare is expressible there. The server
@@ -121,52 +121,52 @@ that is not a bare TOML key (`^[A-Za-z0-9_-]+$`) would nest the entry under the 
 table. An agent-plugin server with such a name is not delivered to Codex and is
 reported as `mcp.server_name_unsupported`; that agent plugin's other servers are unaffected.
 
-Codex uses `env_vars` to inherit named variables from the agent process. CAO
-includes `CAO_TERMINAL_ID` for each MCP entry. When a profile uses the exact
-command `cao-mcp-server`, CAO also includes these worker variables.
+Codex uses `env_vars` to inherit named variables from the agent process. museloop
+includes `MUSELOOP_TERMINAL_ID` for each MCP entry. When a profile uses the exact
+command `museloop-mcp-server`, museloop also includes these worker variables.
 
-- Callback routing uses `CAO_CALLBACK_TERMINAL_ID` and `CAO_CALLBACK_URL`.
-- Elastic worker completion uses `CAO_ELASTIC_WORKER_ID`,
-  `CAO_ELASTIC_BROKER_URL`, and `CAO_ELASTIC_RELEASE_TOKEN`.
-- Shared memory and MCP requests use `CAO_MEMORY_API_URL`, `CAO_PROJECT_ID`,
-  and `CAO_MCP_REQUEST_TIMEOUT`.
+- Callback routing uses `MUSELOOP_CALLBACK_TERMINAL_ID` and `MUSELOOP_CALLBACK_URL`.
+- Elastic worker completion uses `MUSELOOP_ELASTIC_WORKER_ID`,
+  `MUSELOOP_ELASTIC_BROKER_URL`, and `MUSELOOP_ELASTIC_RELEASE_TOKEN`.
+- Shared memory and MCP requests use `MUSELOOP_MEMORY_API_URL`, `MUSELOOP_PROJECT_ID`,
+  and `MUSELOOP_MCP_REQUEST_TIMEOUT`.
 
 A `codexConfig` key at `mcp_servers`, at `mcp_servers.<name>`, or under that
 entry's path disables the automatic worker list for the entry. This includes
 timeouts such as `mcp_servers.<name>.tool_timeout_sec`. For these overrides or
-when launching the CAO server via an absolute path or `uvx`, list the required
+when launching the museloop server via an absolute path or `uvx`, list the required
 names in the profile entry's `env_vars`. Keep credential values in the worker
 environment.
 
-For the CAO server, CAO also sets `omit_tools_from=["deferred"]`. Codex defers MCP tools behind its `tool_search` tool, and a search for `assign handoff` can rank other CAO tools first; a supervisor then reports that `cao-mcp-server` failed to start. With the setting, the CAO tools are in the initial tool list. The key exists from Codex 0.150.
+For the museloop server, museloop also sets `omit_tools_from=["deferred"]`. Codex defers MCP tools behind its `tool_search` tool, and a search for `assign handoff` can rank other museloop tools first; a supervisor then reports that `museloop-mcp-server` failed to start. With the setting, the museloop tools are in the initial tool list. The key exists from Codex 0.150.
 
-CAO also sets `tool_timeout_sec=600.0` (10 minutes) for each MCP server to allow long-running operations like handoff. **Important**: The value must be a TOML float (`600.0`, not `600`) because Codex deserializes this field via `Option<f64>`. A TOML integer is silently rejected, falling back to the 60-second default.
+museloop also sets `tool_timeout_sec=600.0` (10 minutes) for each MCP server to allow long-running operations like handoff. **Important**: The value must be a TOML float (`600.0`, not `600`) because Codex deserializes this field via `Option<f64>`. A TOML integer is silently rejected, falling back to the 60-second default.
 
 ### Memory Injection
 
-When CAO's memory system is enabled, interactive Codex terminals receive relevant
+When museloop's memory system is enabled, interactive Codex terminals receive relevant
 memories through the provider start prompt. Orchestrated terminals receive them
-with their first CAO-delivered message. Neither route changes the project tree.
+with their first museloop-delivered message. Neither route changes the project tree.
 
 The legacy project-file route is available only when
 `memory.injection.write_project_files=true`. In that mode, the built-in
 `codex_memory` event plugin writes a delimited block into `<cwd>/AGENTS.md`:
 
 ```markdown
-<!-- cao-memory:begin -->
-<cao-memory>
-## Context from CAO Memory
+<!-- museloop-memory:begin -->
+<museloop-memory>
+## Context from museloop Memory
 - [project] testing-framework: Always use pytest for this project
 ...
-</cao-memory>
-<!-- cao-memory:end -->
+</museloop-memory>
+<!-- museloop-memory:end -->
 ```
 
 Because `AGENTS.md` is a user-authored, repo-root file, the event plugin owns **only** the
 delimited block and replaces it in place on each run — any hand-written content around it
 is preserved (the same approach as the Claude Code `CLAUDE.md` event plugin, not Kiro's
 whole-file ownership). The event plugin is observer-only: it runs after the terminal is created,
-logs-and-skips on any error, and never crashes `cao-server`. With memory disabled,
+logs-and-skips on any error, and never crashes `museloop-server`. With memory disabled,
 it does not inspect, create, rewrite, or clean up memory files. See
 [memory.md](memory.md) for the full memory system.
 
@@ -177,29 +177,29 @@ The Codex provider automatically adds these flags for tmux compatibility:
 - `--no-alt-screen`: Runs Codex in inline mode so output stays in normal scrollback, making `tmux capture-pane` reliable
 - `--disable shell_snapshot`: Prevents TTY input conflicts (SIGTTIN) caused by the shell_snapshot subprocess inheriting stdin in tmux
 
-By default, CAO also passes `--yolo` (alias for `--dangerously-bypass-approvals-and-sandbox`) because CAO agents run in non-interactive tmux sessions where approval prompts block handoff/assign flows. Profiles can opt out via `codexProfile`; see [Custom Codex Profile](#custom-codex-profile). Any unrestricted allowed-tools configuration (`allowedTools: ["*"]`, `--allowed-tools '*'`, or `cao launch --yolo`) forces `--yolo` regardless of the profile setting.
+By default, museloop also passes `--yolo` (alias for `--dangerously-bypass-approvals-and-sandbox`) because museloop agents run in non-interactive tmux sessions where approval prompts block handoff/assign flows. Profiles can opt out via `codexProfile`; see [Custom Codex Profile](#custom-codex-profile). Any unrestricted allowed-tools configuration (`allowedTools: ["*"]`, `--allowed-tools '*'`, or `museloop launch --yolo`) forces `--yolo` regardless of the profile setting.
 
 > **`--yolo` makes your Codex sandbox settings inert — do not rely on them as containment.**
 > Because `--yolo` bypasses the sandbox entirely, nothing in your `~/.codex/config.toml`
-> `[sandbox_*]` tables applies to a default CAO worker. That includes
+> `[sandbox_*]` tables applies to a default museloop worker. That includes
 > `[sandbox_workspace_write].network_access = false`: setting it does not stop a worker reaching
 > the network, and it does not restrict Codex's built-in backend web tool, which runs server-side
 > rather than as a sandboxed shell command (reported in
-> [#707](https://github.com/awslabs/cli-agent-orchestrator/issues/707)). A worker that reads
+> [#707](https://github.com/musey168/museloop/issues/707)). A worker that reads
 > untrusted web content can carry prompt-injected instructions into the working tree with no
 > human in the loop.
 >
 > To actually contain a Codex worker:
 >
 > - **`codexProfile`** drops `--yolo`, so your named `$CODEX_HOME/<name>.config.toml` governs
->   sandbox and approvals. Note that `allowedTools: ["*"]` overrides it and forces `--yolo`; CAO
+>   sandbox and approvals. Note that `allowedTools: ["*"]` overrides it and forces `--yolo`; museloop
 >   logs a warning when that happens, so the discard is not silent.
 > - **`use_worktree=true`** puts writes in a throwaway git worktree behind review instead of the
 >   live tree. That bounds the damage; it does not stop the network access.
 
 ### Custom Codex Profile
 
-The `codexProfile` field on an agent profile names a profile config file, `$CODEX_HOME/<name>.config.toml` (`~/.codex/<name>.config.toml` by default). When set, CAO drops `--yolo` and passes `--profile <name>` instead; codex layers that file on top of your base `~/.codex/config.toml`, letting the named profile govern sandbox and approval behavior. Unrestricted allowed tools (`allowedTools: ["*"]`, `--allowed-tools '*'`, or `cao launch --yolo`) override this field and always force `--yolo`.
+The `codexProfile` field on an agent profile names a profile config file, `$CODEX_HOME/<name>.config.toml` (`~/.codex/<name>.config.toml` by default). When set, museloop drops `--yolo` and passes `--profile <name>` instead; codex layers that file on top of your base `~/.codex/config.toml`, letting the named profile govern sandbox and approval behavior. Unrestricted allowed tools (`allowedTools: ["*"]`, `--allowed-tools '*'`, or `museloop launch --yolo`) override this field and always force `--yolo`.
 
 **Do not use a `[profiles.<name>]` table in `~/.codex/config.toml`.** That was the older layout and codex now rejects it outright: with such a table present, `codex --profile <name>` exits immediately with
 
@@ -211,13 +211,13 @@ Error: --profile `<name>` cannot be used while ~/.codex/config.toml contains leg
 
 Verified on codex-cli 0.162.1. Each profile gets its own file; the keys go at the top level of that file, not under a `[profiles.*]` header. Note also that if `<name>.config.toml` does not exist, codex starts anyway and layers nothing — so a typo in `codexProfile` yields a worker running under your *base* config rather than the sandbox you intended. Check the file name matches.
 
-**Important — non-interactive only**: CAO's status detector cannot interact with Codex's current boxed approval UI (`Command Approval Required / [a] Accept / [d] Decline`). Any `codexProfile` you reference MUST resolve to a non-interactive permission tier, or CAO sessions will time out waiting for input that nothing can deliver. Safe shapes:
+**Important — non-interactive only**: museloop's status detector cannot interact with Codex's current boxed approval UI (`Command Approval Required / [a] Accept / [d] Decline`). Any `codexProfile` you reference MUST resolve to a non-interactive permission tier, or museloop sessions will time out waiting for input that nothing can deliver. Safe shapes:
 
 - **Read-only / audit agents**: `approval_policy = "never"` + `sandbox_mode = "read-only"` — write/network/escape attempts fail closed and return errors to the model.
 - **Write-permitted agents**: `approval_policy = "never"` + `sandbox_mode = "workspace-write"` — writes inside the workspace proceed; sandbox escapes fail closed.
 - **Smart Approvals (classifier-gated)**: `approval_policy = "on-request"` + `sandbox_mode = "workspace-write"` + `approvals_reviewer = "auto_review"` — the auto-review classifier decides escalations; denials fail closed without prompting.
 
-Avoid `approval_policy = "untrusted"` or `approval_policy = "on-request"` without `approvals_reviewer = "auto_review"` — those tiers prompt the user, which CAO cannot answer.
+Avoid `approval_policy = "untrusted"` or `approval_policy = "on-request"` without `approvals_reviewer = "auto_review"` — those tiers prompt the user, which museloop cannot answer.
 
 Example — a reviewer that runs under Codex's read-only sandbox:
 
@@ -227,13 +227,13 @@ name: reviewer
 description: Code Reviewer
 provider: codex
 role: reviewer
-codexProfile: cao_reviewer
+codexProfile: museloop_reviewer
 ---
 
 You review code for quality and correctness.
 ```
 
-Matching `~/.codex/cao_reviewer.config.toml` (a file of its own, named after the profile — not a
+Matching `~/.codex/museloop_reviewer.config.toml` (a file of its own, named after the profile — not a
 section inside `~/.codex/config.toml`):
 
 ```toml
@@ -243,7 +243,7 @@ approval_policy = "never"
 
 ### Inline Codex Config Overrides
 
-The `codexConfig` field on an agent profile is a map of Codex config overrides that CAO passes as `-c key=value` flags at launch — the same mechanism used for `developer_instructions` and `mcpServers`. It lets a profile set per-agent Codex knobs (reasoning effort, service tier, fast mode, model, …) **without editing the global `~/.codex/config.toml` or maintaining named profile files**.
+The `codexConfig` field on an agent profile is a map of Codex config overrides that museloop passes as `-c key=value` flags at launch — the same mechanism used for `developer_instructions` and `mcpServers`. It lets a profile set per-agent Codex knobs (reasoning effort, service tier, fast mode, model, …) **without editing the global `~/.codex/config.toml` or maintaining named profile files**.
 
 - **Keys** may be dotted paths into Codex's config schema (e.g. `model_reasoning_effort`, `service_tier`, `features.fast_mode`).
 - **Values** are serialized to TOML scalars: strings are quoted, booleans and numbers are emitted bare. So `model_reasoning_effort: "xhigh"` becomes `-c model_reasoning_effort="xhigh"` and `features.fast_mode: true` becomes `-c features.fast_mode=true`.
@@ -275,15 +275,15 @@ This launches Codex as `codex --yolo … -c model_reasoning_effort="xhigh" -c se
 ### 1. Interactive single-agent task
 
 ```bash
-cao launch --agents codex_developer --provider codex
+museloop launch --agents codex_developer --provider codex
 ```
 
 In the tmux window, type your prompt at the Codex prompt.
 
-To get the CAO terminal id (useful for API automation / MCP), run:
+To get the museloop terminal id (useful for API automation / MCP), run:
 
 ```bash
-echo "$CAO_TERMINAL_ID"
+echo "$MUSELOOP_TERMINAL_ID"
 ```
 
 ### 2. Automate send/get-output via HTTP API
@@ -375,10 +375,10 @@ PY
 - Output mode `last` uses `CodexProvider.extract_last_message_from_script()`, which extracts text between the last user message and the next idle prompt.
 - Exiting a Codex terminal uses `/exit` (`POST /terminals/{terminal_id}/exit`).
 - **Exit check**: when the pane's command is again the shell that ran before Codex, the status is ERROR, so that the inbox does not type into the shell. The lookup costs about 0.1 s of tmux calls, so a ready verdict (IDLE or COMPLETED) reads it every time, and other verdicts read it at most every 2 s (`EXIT_CHECK_INTERVAL_S`).
-- **Handoff message context**: `_handoff_impl()` prepends a `[CAO Handoff]` prefix to the task message so the worker agent knows this is a blocking handoff. Without this, Codex agents proactively try to use `send_message` to notify the supervisor, which fails because the worker doesn't have the supervisor's terminal ID. The prefix tells the agent to simply output results and finish — the orchestrator captures the response automatically.
+- **Handoff message context**: `_handoff_impl()` prepends a `[museloop Handoff]` prefix to the task message so the worker agent knows this is a blocking handoff. Without this, Codex agents proactively try to use `send_message` to notify the supervisor, which fails because the worker doesn't have the supervisor's terminal ID. The prefix tells the agent to simply output results and finish — the orchestrator captures the response automatically.
 - **TUI footer handling** (`--no-alt-screen` mode): The composer and bottom TUI rows are distinct from the completion footer above the composer. Older formats include `› [suggestion hint]` + `? for shortcuts` + `N% context left` (v0.110 and earlier) and `› [suggestion hint]` + `model · N% left · path` (v0.111+, PR #13202). In 0.169 the composer is followed by a status line and then shortcut hints; the configurable status line can be absent. `TUI_FOOTER_PATTERN` recognizes known bottom rows, and `_compute_tui_footer_cutoff()` uses them to exclude TUI chrome from user-message matching in `get_status()` and `extract_last_message_from_script()`. This is a visual heuristic: reply text imitating a completion footer and background-terminal notice can be mistaken for chrome. A truncated notice is not recognized and can leave a completed turn appearing PROCESSING; narrow or resized views can also hide identifying rows.
 - **Bordered idle composer (Codex 0.174.0)**: Codex can draw horizontal borders
-  around the idle input area. CAO recognizes this layout when:
+  around the idle input area. museloop recognizes this layout when:
   - The upper and lower borders match after surrounding whitespace is stripped.
   - Each border contains at least three `─` characters.
   - The enclosed row contains a known idle placeholder.
@@ -433,8 +433,6 @@ Break complex tasks into smaller, focused prompts:
 "Write tests for the authentication flow"
 ```
 
-
-
 ## End-to-End Testing
 
 The E2E test suite validates handoff, assign, and send_message flows against real CLI providers.
@@ -452,14 +450,14 @@ test/e2e/
 
 ### Prerequisites
 
-- Running CAO server: `uv run cao-server`
+- Running museloop server: `uv run museloop-server`
 - Authenticated CLI tools: `codex`, `claude`, `kiro-cli`
 - tmux installed
 - Agent profiles installed: `analysis_supervisor`, `data_analyst`, `report_generator`
   ```bash
-  cao install examples/assign/analysis_supervisor.md
-  cao install examples/assign/data_analyst.md
-  cao install examples/assign/report_generator.md
+  museloop install examples/assign/analysis_supervisor.md
+  museloop install examples/assign/data_analyst.md
+  museloop install examples/assign/report_generator.md
   ```
 
 ### Running E2E Tests
@@ -501,5 +499,5 @@ To contribute to the Codex provider:
 ## Support
 
 For issues and questions:
-- GitHub Issues: [cli-agent-orchestrator](https://github.com/awslabs/cli-agent-orchestrator/issues)
-- Documentation: [Codex CLI Provider Docs](https://github.com/awslabs/cli-agent-orchestrator/blob/main/docs/codex-cli.md)
+- GitHub Issues: [museloop](https://github.com/musey168/museloop/issues)
+- Documentation: [Codex CLI Provider Docs](https://github.com/musey168/museloop/blob/main/docs/codex-cli.md)

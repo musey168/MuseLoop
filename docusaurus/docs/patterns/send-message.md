@@ -2,50 +2,50 @@
 sidebar_position: 3
 ---
 
-# Send Message Pattern
+# Send Message 模式
 
-The `send_message` MCP tool enables direct inter-agent communication. It sends a message to an already-running agent session without creating a new terminal.
+`send_message` MCP 工具用于智能体之间的直接通信。它把消息发给一个已经在运行的智能体会话，不创建新终端。
 
-## MCP Tool Signature
+## MCP 工具签名
 
 ```
 send_message(
-  message: str,                # Required. Message content
-  receiver_id?: str = None     # Optional. Target terminal ID (8-char hex). When omitted, routes to the caller's parent.
+  message: str,                # 必填。消息内容
+  receiver_id?: str = None     # 可选。目标终端 ID（8 位十六进制）。省略时路由到调用方的父级。
 )
 ```
 
-| Parameter | Required | Description |
+| 参数 | 必填 | 说明 |
 |-----------|----------|-------------|
-| `message` | Yes | The message content to deliver |
-| `receiver_id` | No | Target terminal ID (8-char hex). When omitted, routes to the caller's parent. |
+| `message` | 是 | 要投递的消息内容 |
+| `receiver_id` | 否 | 目标终端 ID（8 位十六进制）。省略时路由到调用方的父级。 |
 
-## Behavior
+## 行为
 
-1. The sending agent calls `send_message` via the `cao-mcp-server`
-2. The message is delivered to the target agent's inbox
-3. **No new terminal is created** — the target must already be running
-4. The target agent receives the message in its context on its next inbox check
-5. This is non-blocking for the sender
+1. 发送方智能体通过 `museloop-mcp-server` 调用 `send_message`
+2. 消息投递到目标智能体的收件箱
+3. **不会创建新终端** —— 目标必须已经在运行
+4. 目标智能体下次检查收件箱时，会在自己的上下文里收到这条消息
+5. 这对发送方是非阻塞的
 
-## When to Use
+## 何时使用
 
-- Coordination between peer agents that are already running
-- Providing context or status updates without delegating new work
-- Real-time communication in multi-agent workflows
-- Reporting results back to a supervisor
+- 已经在运行的同伴智能体之间的协同
+- 在不派发新工作的前提下提供上下文或状态更新
+- 多智能体工作流里的实时通信
+- 把结果回报给 supervisor
 
-## Human CLI Equivalent
+## 对应的 CLI 用法
 
-From a terminal, humans can send messages to running sessions using:
+在终端里，人可以用下面的命令给运行中的会话发消息：
 
 ```bash
-cao session send <session_name> "<message>"
+museloop session send <session_name> "<message>"
 ```
 
-## Example
+## 示例
 
-A worker agent reporting results back to its supervisor:
+一个 worker 智能体把结果回报给它的 supervisor：
 
 ```json
 {
@@ -57,7 +57,7 @@ A worker agent reporting results back to its supervisor:
 }
 ```
 
-When `receiver_id` is omitted, the message automatically routes to the terminal that created this worker (via `handoff` or `assign`):
+省略 `receiver_id` 时，消息会自动路由到创建这个 worker 的终端（通过 `handoff` 或 `assign`）：
 
 ```json
 {

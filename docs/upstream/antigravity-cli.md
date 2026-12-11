@@ -2,12 +2,12 @@
 
 ## Overview
 
-The Antigravity CLI provider enables CAO to work with [Antigravity CLI](https://antigravity.google) (`agy`), Google's terminal-native AI coding agent and the successor to the Gemini CLI after Google retired the free Gemini Code Assist "Login with Google" path for the `gemini` binary (2026-06-18). `agy` runs as an interactive full-screen TUI that keeps scrollback history in tmux.
+The Antigravity CLI provider enables museloop to work with [Antigravity CLI](https://antigravity.google) (`agy`), Google's terminal-native AI coding agent and the successor to the Gemini CLI after Google retired the free Gemini Code Assist "Login with Google" path for the `gemini` binary (2026-06-18). `agy` runs as an interactive full-screen TUI that keeps scrollback history in tmux.
 
 ## Prerequisites
 
 - **Antigravity CLI**: Install via `curl -fsSL https://antigravity.google/cli/install.sh | bash`
-- **Authentication**: Run `agy` once and complete the Google sign-in + one-time onboarding (color scheme + Terms/Data-Use). The provider expects a fully onboarded CLI so no setup screens appear inside CAO-spawned sessions.
+- **Authentication**: Run `agy` once and complete the Google sign-in + one-time onboarding (color scheme + Terms/Data-Use). The provider expects a fully onboarded CLI so no setup screens appear inside museloop-spawned sessions.
 - **tmux 3.2+**
 
 Verify installation:
@@ -19,15 +19,15 @@ agy models   # confirms auth + lists model strings
 
 ## Backend Support
 
-The provider currently requires the **tmux** backend (`cao-server --terminal tmux`, the default). It opts into screen-based status detection (`supports_screen_detection = True`), which is driven by the FIFO / pyte pipeline that tmux provides.
+The provider currently requires the **tmux** backend (`museloop-server --terminal tmux`, the default). It opts into screen-based status detection (`supports_screen_detection = True`), which is driven by the FIFO / pyte pipeline that tmux provides.
 
 The **herdr** backend is **not yet supported**: herdr uses an event inbox and skips the FIFO pipeline for providers it has no native status integration for, so `agy`'s state is never observed and terminals time out. Generic herdr FIFO support for non-native providers is tracked as a follow-up; until then, run antigravity_cli on the tmux backend.
 
 ## Quick Start
 
 ```bash
-# Launch with CAO
-cao launch --agents reviewer_gemini --provider antigravity_cli
+# Launch with museloop
+museloop launch --agents reviewer_gemini --provider antigravity_cli
 ```
 
 Set a model in the agent profile (`model:` field). Model names are the human-readable strings `agy models` prints, e.g. `"Gemini 3.1 Pro (High)"`, `"Gemini 3.5 Flash (High)"`, `"Claude Sonnet 4.6 (Thinking)"`.
@@ -56,7 +56,7 @@ The provider classifies `agy` states from the tmux output buffer (footer-anchore
 
 The TUI footer is identical for IDLE and COMPLETED, so the two are split on an internal turn counter (`mark_input_received`), exactly as the Cursor CLI provider does. This preserves the "wait for IDLE before delivering the task" contract right after initialization.
 
-With `CAO_PYTE_STATUS` on (the default), these patterns run against the pyte-rendered screen, not the raw stream. `agy` redraws its footer in place, so the raw stream keeps a stale `esc to cancel` after the turn ends; only the rendered screen shows which footer is live. `agy` 1.5.0 positions that footer with a scroll region that it resets with `CSI ; r`. CAO's pyte screen treats that reset as a full-screen reset, as xterm and tmux do; pyte 0.8.2 alone keeps the old region, which drew the ready footer four rows too high and stalled initialization at `processing` or `waiting_user_answer`. `agy` also moves the cursor to a column with HPA (`CSI n` followed by a backtick) after a line feed (seen in 1.5.0 and 1.5.8 recordings). pyte 0.8.2 binds HPA to the wrong final byte, so a stock compositor ignores those moves, the text wraps, and the composite drifts rows below the real pane; the ready footer then lands on a different row from the one `agy` redraws, and the old `esc to cancel` row survives below it in the composite only, so an idle seat read `processing`. CAO's compositor maps HPA to a cursor-to-column move, as tmux does.
+With `MUSELOOP_PYTE_STATUS` on (the default), these patterns run against the pyte-rendered screen, not the raw stream. `agy` redraws its footer in place, so the raw stream keeps a stale `esc to cancel` after the turn ends; only the rendered screen shows which footer is live. `agy` 1.5.0 positions that footer with a scroll region that it resets with `CSI ; r`. museloop's pyte screen treats that reset as a full-screen reset, as xterm and tmux do; pyte 0.8.2 alone keeps the old region, which drew the ready footer four rows too high and stalled initialization at `processing` or `waiting_user_answer`. `agy` also moves the cursor to a column with HPA (`CSI n` followed by a backtick) after a line feed (seen in 1.5.0 and 1.5.8 recordings). pyte 0.8.2 binds HPA to the wrong final byte, so a stock compositor ignores those moves, the text wraps, and the composite drifts rows below the real pane; the ready footer then lands on a different row from the one `agy` redraws, and the old `esc to cancel` row survives below it in the composite only, so an idle seat read `processing`. museloop's compositor maps HPA to a cursor-to-column move, as tmux does.
 
 ### TUI Structure
 
@@ -74,20 +74,19 @@ Response extraction returns the text between the last echoed `> <query>` line an
 
 ## MCP Servers
 
-`agy` reads MCP servers from `~/.gemini/config/mcp_config.json` (top-level `mcpServers` key). There is no per-invocation MCP config flag, a custom agent's `mcpServers` is not a working alternative, and a separate `HOME` per worker would need its own sign-in, so every CAO worker shares that one file — and every `agy` process starts **every** server listed in it.
+`agy` reads MCP servers from `~/.gemini/config/mcp_config.json` (top-level `mcpServers` key). There is no per-invocation MCP config flag, a custom agent's `mcpServers` is not a working alternative, and a separate `HOME` per worker would need its own sign-in, so every museloop worker shares that one file — and every `agy` process starts **every** server listed in it.
 
 The provider therefore writes entries that carry no terminal identity:
 
-- `cao-mcp-server` gets `CAO_TERMINAL_ID` from the `agy` process itself. The backend sets it in the terminal's pane environment, and `agy` passes its environment to its stdio MCP servers (an entry's `env` is merged on top). Each worker's `agy` runs its own copy of the server, and each copy reports its own terminal. A `CAO_TERMINAL_ID` in a profile's server `env` is dropped with a warning.
+- `museloop-mcp-server` gets `MUSELOOP_TERMINAL_ID` from the `agy` process itself. The backend sets it in the terminal's pane environment, and `agy` passes its environment to its stdio MCP servers (an entry's `env` is merged on top). Each worker's `agy` runs its own copy of the server, and each copy reports its own terminal. A `MUSELOOP_TERMINAL_ID` in a profile's server `env` is dropped with a warning.
 - Workers whose profiles declare the same server config share one entry, keyed `<server>-<8-hex digest of its config>`. A different config for the same server name gets its own key. The key stays the same across terminals and restarts, so the tool names `agy` shows the model do too.
-- Each entry lists the terminals using it under `caoTerminalIds`. `cleanup()` removes its own terminal, and the entry is removed with its last user. Registration also releases terminals that are no longer live. Fields you add to an entry (`disabled`, `disabledTools`, ...) are kept, and your own entries are never touched.
+- Each entry lists the terminals using it under `museloopTerminalIds`. `cleanup()` removes its own terminal, and the entry is removed with its last user. Registration also releases terminals that are no longer live. Fields you add to an entry (`disabled`, `disabledTools`, ...) are kept, and your own entries are never touched.
 
-Before #940 the provider wrote one entry per terminal (`<server>-<terminal_id>`) with `CAO_TERMINAL_ID` pinned in its `env`. A worker launched while another was alive also started that worker's entry, so its `send_message`, `handoff` and `assign` calls could reach the supervisor under the other terminal's id. Registration removes entries in that old shape. An `agy` that is already running keeps the servers it started, because `agy` reads the file when it launches.
-
+Before #940 the provider wrote one entry per terminal (`<server>-<terminal_id>`) with `MUSELOOP_TERMINAL_ID` pinned in its `env`. A worker launched while another was alive also started that worker's entry, so its `send_message`, `handoff` and `assign` calls could reach the supervisor under the other terminal's id. Registration removes entries in that old shape. An `agy` that is already running keeps the servers it started, because `agy` reads the file when it launches.
 
 ### Agent-plugin MCP working directory
 
-Its MCP config format documents a working-directory key, so CAO writes an agent plugin's declared `cwd` there directly.
+Its MCP config format documents a working-directory key, so museloop writes an agent plugin's declared `cwd` there directly.
 See [Agent Plugins](agent-plugins.md) for the full per-provider table.
 
 ## Tool Restrictions

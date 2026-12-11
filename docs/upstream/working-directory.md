@@ -1,13 +1,13 @@
 # Working Directory Support
 
-CAO supports specifying working directories for agent handoff/delegation operations.
+museloop supports specifying working directories for agent handoff/delegation operations.
 
 ## Configuration
 
 Enable working directory parameter in MCP tools:
 
 ```bash
-export CAO_ENABLE_WORKING_DIRECTORY=true
+export MUSELOOP_ENABLE_WORKING_DIRECTORY=true
 ```
 
 ## Behavior
@@ -70,7 +70,7 @@ traversable, a read-only filesystem) is a `400`, not a `500`.
 
 ## Usage Example
 
-With `CAO_ENABLE_WORKING_DIRECTORY=true`:
+With `MUSELOOP_ENABLE_WORKING_DIRECTORY=true`:
 
 ```python
 # Handoff to agent in specific package directory
@@ -109,7 +109,7 @@ Two rules, applied to the path after symlinks and `..` are resolved:
   `/var/spool/cron` and, on macOS, `/private/etc`. The `/usr/lib*` entries
   matter on usr-merged Linux, where `/lib` resolves to `/usr/lib`. `/root` is
   a subtree because its dotfiles (`.ssh/authorized_keys`, `.bashrc`) are
-  persistence for anyone who can reach the API of a cao-server running as
+  persistence for anyone who can reach the API of a museloop-server running as
   root; such a deployment keeps its projects elsewhere (`/workspace`,
   `/srv`). One carve-out: `/dev/shm`, the tmpfs scratch area, stays allowed.
 - **Exact roots only.** These are refused as the directory itself, while

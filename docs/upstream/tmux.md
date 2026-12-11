@@ -1,6 +1,6 @@
 # Working with tmux Sessions
 
-All CAO agent sessions run in tmux. You can attach directly to a session to watch or interact with agents in real time.
+All museloop agent sessions run in tmux. You can attach directly to a session to watch or interact with agents in real time.
 
 ## Useful commands
 
@@ -20,8 +20,8 @@ Ctrl+b, then p          # Previous window
 Ctrl+b, then <number>   # Go to window number (0-9)
 Ctrl+b, then w          # List all windows (interactive selector)
 
-# Delete a session (cleanly, via CAO)
-cao shutdown --session <session-name>
+# Delete a session (cleanly, via museloop)
+museloop shutdown --session <session-name>
 ```
 
 ## Interactive window selector
@@ -32,17 +32,17 @@ cao shutdown --session <session-name>
 
 ## Forwarding env vars to spawned agents
 
-By default, only a tight allowlist of env vars (`HOME`, `PATH`, `SHELL`, plus `CAO_*` / `KIRO_*` / `MISE_*` / `AWS_*` prefixes) reaches agents spawned inside tmux. The filter keeps the `tmux new-session -e` argv under the kernel limit and prevents nested-session loops when CAO itself runs inside a provider.
+By default, only a tight allowlist of env vars (`HOME`, `PATH`, `SHELL`, plus `MUSELOOP_*` / `KIRO_*` / `MISE_*` / `AWS_*` prefixes) reaches agents spawned inside tmux. The filter keeps the `tmux new-session -e` argv under the kernel limit and prevents nested-session loops when museloop itself runs inside a provider.
 
-To forward additional vars to **the supervisor and every worker spawned later in the same session** (via `assign` / `handoff` / the web UI), pass `--env KEY=VALUE` to `cao launch`:
+To forward additional vars to **the supervisor and every worker spawned later in the same session** (via `assign` / `handoff` / the web UI), pass `--env KEY=VALUE` to `museloop launch`:
 
 ```bash
-cao launch --agents code_supervisor \
+museloop launch --agents code_supervisor \
   --env MNEMOSYNE_DIR=/root/mnemosyne \
   --env ISAAC_CHANNEL=room:engineering
 ```
 
-The flag is repeatable. Values travel in the request body, not the URL, so secrets do not land in cao-server's HTTP access log.
+The flag is repeatable. Values travel in the request body, not the URL, so secrets do not land in museloop-server's HTTP access log.
 
 Rejected at the CLI boundary:
 
@@ -51,13 +51,13 @@ Rejected at the CLI boundary:
 - Keys outside `[A-Za-z_][A-Za-z0-9_]*` (non-POSIX names break the shell).
 - Values ≥ 2048 bytes (per-var cap that keeps the tmux argv under the kernel limit — see PR #246).
 
-Forwarded vars are held in process memory on cao-server and dropped when the session is deleted; restarting cao-server wipes them.
+Forwarded vars are held in process memory on museloop-server and dropped when the session is deleted; restarting museloop-server wipes them.
 
 ### From the ops-MCP `launch_session` tool
 
-An external agent driving CAO through the `cao-ops` MCP server forwards the same
+An external agent driving museloop through the `museloop-ops` MCP server forwards the same
 vars via an `env_vars` mapping on `launch_session` — the identical mechanism,
-validation, and request-body delivery as `cao launch --env`:
+validation, and request-body delivery as `museloop launch --env`:
 
 ```python
 launch_session(
@@ -80,13 +80,13 @@ a 422 naming the key.
 
 ## Scrollback depth (`history-limit`)
 
-CAO shares your default tmux server, and before it creates a pane it raises that
+museloop shares your default tmux server, and before it creates a pane it raises that
 server's **global** `history-limit` to 50000 lines if the current value is lower.
 It never lowers a value you already set higher, and if it cannot read the current
 value it leaves the option alone.
 
 Why: a worker's reply is read back out of the pane's scrollback. tmux keeps 2000
-lines by default, which is shallower than the deepest read CAO attempts (5000
+lines by default, which is shallower than the deepest read museloop attempts (5000
 lines), so a long reply plus a TUI's end-of-turn redraw could push the response
 out of scrollback entirely and the supervisor received a truncated reply or none
 (#728). 50000 matches the repository's recommended `.tmux.conf`.
@@ -100,12 +100,12 @@ allocated lazily as output arrives and only by panes that
 actually fill up: about 38 MB of tmux memory for a pane that holds 50000 lines
 of 100 characters, against about 1.8 MB at 2000.
 
-To change the floor, set `CAO_TMUX_HISTORY_LIMIT` in cao-server's environment.
-`CAO_TMUX_HISTORY_LIMIT=0` disables the raise entirely; a value below 5000 means
-the deepest extraction reads cannot be served and CAO clips them to what the
+To change the floor, set `MUSELOOP_TMUX_HISTORY_LIMIT` in museloop-server's environment.
+`MUSELOOP_TMUX_HISTORY_LIMIT=0` disables the raise entirely; a value below 5000 means
+the deepest extraction reads cannot be served and museloop clips them to what the
 pane can hold.
 
 ## Notes
 
-- CAO session names are automatically prefixed with `cao-`. Use the prefixed name (e.g. `cao-my-task`) when referencing a session in `tmux attach`, `cao session send`, or `cao shutdown`. Teardown never leaves that namespace: `cao shutdown --session my-task` and `DELETE /sessions/my-task` act on `cao-my-task`, and CAO refuses to kill a tmux session whose name lacks the prefix, so a personal session that shares the operator's tmux server is out of reach.
-- Prefer `cao shutdown` over `tmux kill-session`: `cao shutdown` exits each provider cleanly before tearing down the tmux session, which avoids leaked CLI processes.
+- museloop session names are automatically prefixed with `museloop-`. Use the prefixed name (e.g. `museloop-my-task`) when referencing a session in `tmux attach`, `museloop session send`, or `museloop shutdown`. Teardown never leaves that namespace: `museloop shutdown --session my-task` and `DELETE /sessions/my-task` act on `museloop-my-task`, and museloop refuses to kill a tmux session whose name lacks the prefix, so a personal session that shares the operator's tmux server is out of reach.
+- Prefer `museloop shutdown` over `tmux kill-session`: `museloop shutdown` exits each provider cleanly before tearing down the tmux session, which avoids leaked CLI processes.

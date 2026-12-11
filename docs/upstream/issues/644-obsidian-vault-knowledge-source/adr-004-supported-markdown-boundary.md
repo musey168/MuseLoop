@@ -1,6 +1,6 @@
 # ADR-004: The supported Markdown and Obsidian boundary
 
-**Issue:** [#644](https://github.com/awslabs/cli-agent-orchestrator/issues/644)
+**Issue:** [#644](https://github.com/musey168/museloop/issues/644)
 **Status:** Proposed. **Revision 3** — adds the index-time secret row (rulings R5 and R14). Revision 2 added four rows (hardlink, root-escape, non-UTF-8, derived-key collision) and answered the charset question explicitly.
 **Decision owner:** the issue's open question "the supported boundary for aliases, embeds, heading links, attachments, duplicate titles, and plugin metadata must be documented"
 **Related:** [design.md](design.md), [adr-001-typed-relationship-representation.md](adr-001-typed-relationship-representation.md), [adr-006-identity-and-change-detection.md](adr-006-identity-and-change-detection.md)
@@ -20,22 +20,22 @@ attachments, duplicate titles, plugin metadata — each fail differently:
 
 - an **alias** is a legitimate resolution input that must never become identity
 - an **embed** (`![[Note]]`) asks whose bytes the indexed content is
-- a **heading link** (`[[Note#Heading]]`) targets a sub-note anchor CAO has no
+- a **heading link** (`[[Note#Heading]]`) targets a sub-note anchor museloop has no
   model for
 - an **attachment** is not prose and must not be indexed or become an edge
 - **duplicate titles** are the ordinary Obsidian condition that makes bare
   basename links genuinely ambiguous
 - **plugin metadata** (Dataview inline fields, Templater syntax, Kanban boards,
-  Excalidraw payloads) is syntax CAO must preserve without interpreting
+  Excalidraw payloads) is syntax museloop must preserve without interpreting
 
 ## Decision
 
 **Every construct is classified into exactly one of three buckets — supported,
 degraded-with-a-finding, or refused-with-a-finding. Every non-supported construct
 that reaches parsing, scanning, or reconciliation emits a typed finding code that
-surfaces in `cao memory vault status --format json`. Candidate filters that never
+surfaces in `museloop memory vault status --format json`. Candidate filters that never
 reach those stages — `http(s)` Markdown links, `.canvas` files, and
-always-excluded paths — are intentionally refused without a finding because CAO
+always-excluded paths — are intentionally refused without a finding because museloop
 does not treat them as notes or link-resolution inputs.**
 
 The classification is data, not scattered conditionals: it lives in
@@ -53,10 +53,10 @@ status view and the documentation cannot drift.
 | `[[Note#^blockid]]` | Refused | No edge | `block_reference_unsupported` (info) |
 | `![[Note]]` embed | Degraded | `relates_to` edge with `{"embed": true}`; embedded body **not** inlined into indexed content | `embed_not_inlined` (info) |
 | `![[image.png]]` and any non-`.md` embed with no matching note candidate | Refused | No edge, not indexed. Attachment classification runs only after note-candidate matching, so a real note named `Node.js Notes.md` remains resolvable. | `attachment_ignored` (info) |
-| `aliases:` frontmatter | Supported, resolution only | Read as link-resolution input; **never** identity, never a CAO key | — |
+| `aliases:` frontmatter | Supported, resolution only | Read as link-resolution input; **never** identity, never a museloop key | — |
 | Alias matching two notes in one scope | Refused | No edge | `alias_ambiguous` (warn) |
 | Duplicate note basenames | Refused | A bare `[[Basename]]` with more than one candidate produces no edge; a path-qualified link still resolves | `link_ambiguous` (warn) |
-| Duplicate `cao.key` in one scope | Refused, both notes | Both quarantined, neither indexed | `key_collision` (error) |
+| Duplicate `museloop.key` in one scope | Refused, both notes | Both quarantined, neither indexed | `key_collision` (error) |
 | Link to a note in no mapped folder or an excluded path | Refused | No edge | `link_excluded` (info) |
 | Link to a nonexistent note | Refused | No edge | `link_dangling` (info) |
 | Inline Markdown link whose destination is a relative path ending `.md` | Supported | Treated as a wikilink to that relative path | — |
@@ -64,14 +64,14 @@ status view and the documentation cannot drift.
 | Malformed YAML frontmatter | Refused | Note quarantined; body not indexed | `frontmatter_malformed` (error) |
 | Frontmatter using YAML anchors or aliases | Refused | Note quarantined before expansion | `frontmatter_unsafe` (error) |
 | Frontmatter over the byte cap | Refused | Note quarantined | `frontmatter_too_large` (error) |
-| Invalid value in the `cao` block | Refused | Note quarantined; never coerced to a default | `invalid_cao_block` (error) |
-| `cao.key` failing `^[a-z0-9-]{1,60}$` | Refused | Note quarantined | `key_invalid` (error) |
+| Invalid value in the `museloop` block | Refused | Note quarantined; never coerced to a default | `invalid_museloop_block` (error) |
+| `museloop.key` failing `^[a-z0-9-]{1,60}$` | Refused | Note quarantined | `key_invalid` (error) |
 | Note over `max_note_bytes` | Refused | Not indexed | `note_too_large` (warn) |
 | Dataview inline fields `field:: value` | Not interpreted | Left in the body; indexed as prose; preserved byte-for-byte on a managed rewrite | — |
 | Templater, Kanban and similar in-body plugin syntax | Not interpreted | Same as above | — |
 | `*.excalidraw.md`, or frontmatter carrying `excalidraw-plugin` | Refused | Not indexed | `plugin_format_excluded` (info) |
 | `.canvas` files | Refused | Not a `.md` file; never a candidate | — |
-| `.obsidian/`, `.trash/`, `.git/`, `_cao-*` | Refused | Never scanned; not configurable | — |
+| `.obsidian/`, `.trash/`, `.git/`, `_museloop-*` | Refused | Never scanned; not configurable | — |
 | Any symlinked path component below the root | Refused | Not indexed | `symlink_refused` (error) |
 | Sync-conflict filenames (`*.sync-conflict-*`, `*conflicted copy*`, `*.icloud`, `.~lock.*`) | Refused | Never a candidate; this includes Dropbox names such as `A (conflicted copy 2024).md` | `sync_artifact_skipped` (info) |
 | Two paths differing only by case, on a case-insensitive filesystem | Refused, both | Both quarantined | `path_case_collision` (error) |
@@ -88,7 +88,7 @@ status view and the documentation cannot drift.
 | Missing mapping folder | Deferred | Mapping skipped | `mapping_folder_missing` (warn) |
 | Unreadable mapping folder | Deferred | Mapping skipped | `mapping_folder_unreadable` (warn) |
 | NUL byte in otherwise-valid UTF-8 note text | Refused | Note quarantined | `note_contains_nul` (error) |
-| Duplicate `cao.links` entries resolving to the same target/type with different status, confidence, or authored origin | Refused for that tuple | No row is projected; YAML list order cannot choose a winner | `cao_link_conflict` (warn) |
+| Duplicate `museloop.links` entries resolving to the same target/type with different status, confidence, or authored origin | Refused for that tuple | No row is projected; YAML list order cannot choose a winner | `museloop_link_conflict` (warn) |
 | More than 64 projected edges for one source/type | Degraded | Canonical entries are retained first, then body-only entries in sorted-target order | `edge_limit_exceeded` (warn) |
 | A different identity replaces an excluded note at the same path | Accepted as a new note | The replacement may index; the original identity remains excluded wherever it later appears | None |
 
@@ -104,7 +104,7 @@ status view and the documentation cannot drift.
 3. **Not-interpreted is not the same as not-preserved.** Plugin body syntax is
    indexed as prose and re-emitted byte-for-byte by the managed-note writer. A
    round-trip test asserts a note containing Dataview inline fields, comments and
-   unusual frontmatter key order is byte-identical after a `cao`-block-only rewrite.
+   unusual frontmatter key order is byte-identical after a `museloop`-block-only rewrite.
 4. **Findings have severities and severities have meanings.** `info` is expected
    and normal (a dangling link in a working vault is not a defect). `warn` means a
    note is partly unusable. `error` means the note is quarantined. `status` reports
@@ -123,13 +123,13 @@ status view and the documentation cannot drift.
 7. **There is no charset-based rejection of a note path, so there is no
    `path_charset_refused` row.** Revision 1 implied one by specifying
    `safe_join_under_base` for note paths, whose per-segment `\A[A-Za-z0-9._-]+\Z`
-   check would have refused a folder named `CAO Design` or `Références` — that is,
+   check would have refused a folder named `museloop Design` or `Références` — that is,
    most real vaults — and rule 5 would then have obliged a finding code for the
    refusal. Revision 2 removes the cause rather than adding the code: note paths are
    confined by `os.path.realpath` plus a single positive `startswith(root + os.sep)`
    guard inline beside each filesystem sink, which needs no assumption about
    characters. The one surviving charset rule applies to `managed_folder` only and is
-   a **config-load error**, not a per-note finding, because it concerns a folder CAO
+   a **config-load error**, not a per-note finding, because it concerns a folder museloop
    creates rather than a note the user wrote. The surviving per-note *path* refusals
    are `symlink_refused`, `hardlink_refused`, `path_escapes_root` and
    `path_case_collision`, all rowed above.
@@ -167,7 +167,7 @@ status view and the documentation cannot drift.
    default was chosen to avoid.
 
    Third, the finding must name the **pattern**, never the match, so
-   `cao memory vault status` output stays safe to paste into an issue — the same
+   `museloop memory vault status` output stays safe to paste into an issue — the same
    content-free rule `scan_for_secrets`'s own docstring imposes on its callers.
 
    **Rejected alternatives** (ruling R14), recorded because this row's shape is a
@@ -176,7 +176,7 @@ status view and the documentation cannot drift.
    - **Always quarantine, no override.** Simplest rule and the strongest guarantee, and it
      leaves a vault that documents credential handling partly unrecallable with no
      supported remedy short of editing the user's own notes — which the non-goals forbid
-     CAO from doing and which is an unreasonable thing to ask of a vault owner.
+     museloop from doing and which is an unreasonable thing to ask of a vault owner.
    - **`warn` by default, `reject` opt-in.** Inverts the reason AC10 was flagged in the
      first place. The insecure posture must not be what you get without reading the
      documentation.
@@ -195,11 +195,11 @@ status view and the documentation cannot drift.
 - AC6 is satisfied by construction, and satisfiable by a test: for each row in the
   table there is a fixture note and an assertion on the finding code.
 - The boundary is publishable. The table goes into user documentation verbatim, so
-  a user can predict what CAO will do with their vault without reading code.
+  a user can predict what museloop will do with their vault without reading code.
 - Because the table is data in one module, adding support for a construct later is
   a row change plus a resolver arm, and the documentation regenerates from the same
   source.
-- Quarantine-with-a-code turns "CAO ignored my note" from a support question into a
+- Quarantine-with-a-code turns "museloop ignored my note" from a support question into a
   one-command answer.
 
 **Negative, and accepted.**
@@ -215,7 +215,7 @@ status view and the documentation cannot drift.
   would be scored twice. Documented, with a `status` count so it is measurable.
 - **Ambiguity produces silence in the graph.** Two notes named `Design.md` mean
   every bare `[[Design]]` in that scope yields no edge at all. The finding names the
-  candidates, and the remedy — add `cao.key`, or use a path-qualified link — is in
+  candidates, and the remedy — add `museloop.key`, or use a path-qualified link — is in
   the finding's help text. Choosing one candidate would be worse: it would be wrong
   half the time and invisible always.
 - **The table is long.** That is the cost of the criterion. A short table would mean
@@ -246,20 +246,20 @@ its own parsing-bounds and denial-of-service posture, when the constructs actual
 needed are a bounded frontmatter parse (`python-frontmatter`, already a direct
 dependency) and a wikilink regex. It would also hand the boundary definition to
 someone else's release cadence, when the boundary is precisely what AC6 requires
-CAO to document.
+museloop to document.
 
 ### D. Interpret Dataview inline fields as structured metadata
 
 Rejected. It is the single most requested-looking option and the most expensive:
 `field:: value` has no closed vocabulary, so interpreting it means accepting
-arbitrary keys from untrusted input into CAO's metadata model, and it puts taxonomy
+arbitrary keys from untrusted input into museloop's metadata model, and it puts taxonomy
 tokens into the body text BM25 ranks. Preserving them as prose costs nothing and
-loses nothing that `cao.links` does not already express.
+loses nothing that `museloop.links` does not already express.
 
 ## Security and compliance implications
 
 - **The boundary is a denial-of-service boundary.** `frontmatter_too_large`,
-  `frontmatter_unsafe`, `note_too_large` and the `cao.links` cap exist so a single
+  `frontmatter_unsafe`, `note_too_large` and the `museloop.links` cap exist so a single
   crafted or corrupted note cannot exhaust memory or CPU during a reconcile. YAML
   anchor and alias rejection specifically addresses expansion bombs; this
   repository has already shipped one YAML denial-of-service fix, so the class is
@@ -281,10 +281,10 @@ loses nothing that `cao.links` does not already express.
   still appear in the graph as an edge target, leaking its existence and its name to
   anyone who can read the graph. Refusing the edge keeps the exclusion total.
 - **No network access from the link resolver** removes an exfiltration path: a
-  crafted note containing a link to an attacker-controlled URL cannot cause CAO to
+  crafted note containing a link to an attacker-controlled URL cannot cause museloop to
   make a request that signals the note was read.
 - **Findings are content-free.** A finding carries a code, a severity, the
   vault-relative path and bounded counts — never note bytes, never a matched
   secret-gate pattern's content. This matches the content-free reporting rule the
-  relationship service already enforces, so `cao memory vault status` output is safe
+  relationship service already enforces, so `museloop memory vault status` output is safe
   to paste into an issue.

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Delete CAO's herdr-0.6.x-era defensive code by adopting herdr 0.7.x capabilities — broadcast event subscription, single-call `api snapshot` reconcile, and native `--env` injection.
+**Goal:** Delete museloop's herdr-0.6.x-era defensive code by adopting herdr 0.7.x capabilities — broadcast event subscription, single-call `api snapshot` reconcile, and native `--env` injection.
 
 **Architecture:** Three independent workstreams against `services/herdr_inbox_service.py` (R1 subscription, R2 reconcile) and `backends/herdr_backend.py` (R3 env), then a dependent cleanup (R4) that deletes the pane-ID-resolution machinery once R2's snapshot rebuild proves stable IDs. R5 (kiro) is a decision, not code. Phase E (env-survival) is gated on an investigation.
 
@@ -25,8 +25,8 @@ All tested firsthand against herdr 0.7.5 on the dev host:
 
 | File | Responsibility | Workstream |
 |---|---|---|
-| `src/cli_agent_orchestrator/services/herdr_inbox_service.py` | socket subscription + reconcile | R1, R2, R4 |
-| `src/cli_agent_orchestrator/backends/herdr_backend.py` | env injection, arg allowlist, pane-id resolution | R3, R4 |
+| `src/museloop/services/herdr_inbox_service.py` | socket subscription + reconcile | R1, R2, R4 |
+| `src/museloop/backends/herdr_backend.py` | env injection, arg allowlist, pane-id resolution | R3, R4 |
 | `test/backends/test_herdr_inbox_service.py` | inbox-service unit tests | R1, R2, R4 |
 | `test/backends/test_herdr_backend.py` | backend unit tests | R3, R4 |
 
@@ -39,7 +39,7 @@ Test helper (already present in both suites): `def _run_async(coro): return asyn
 ### Task 1: Switch subscription to broadcast pane.updated
 
 **Files:**
-- Modify: `src/cli_agent_orchestrator/services/herdr_inbox_service.py:486-517` (`_subscribe_all_events`)
+- Modify: `src/museloop/services/herdr_inbox_service.py:486-517` (`_subscribe_all_events`)
 - Test: `test/backends/test_herdr_inbox_service.py`
 
 - [ ] **Step 1: Replace the two existing subscribe tests with broadcast expectations**
@@ -106,14 +106,14 @@ Expected: PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/cli_agent_orchestrator/services/herdr_inbox_service.py test/backends/test_herdr_inbox_service.py
+git add src/museloop/services/herdr_inbox_service.py test/backends/test_herdr_inbox_service.py
 git commit -m "feat(herdr): broadcast pane.updated subscription instead of per-pane"
 ```
 
 ### Task 2: Parse the pane.updated payload shape in _event_loop
 
 **Files:**
-- Modify: `src/cli_agent_orchestrator/services/herdr_inbox_service.py:563-565` (payload extraction in `_event_loop`)
+- Modify: `src/museloop/services/herdr_inbox_service.py:563-565` (payload extraction in `_event_loop`)
 - Test: `test/backends/test_herdr_inbox_service.py`
 
 - [ ] **Step 1: Write the failing test**
@@ -148,7 +148,7 @@ Add to the `TestHerdrInboxServiceEventParsing` class in `test/backends/test_herd
 
     def test_event_loop_ignores_pane_updated_for_unmanaged_pane(self):
         """Broadcast now delivers events for ALL panes; the managed-pane filter
-        must drop events for panes CAO does not track."""
+        must drop events for panes museloop does not track."""
         service = HerdrInboxService(socket_path="/tmp/test.sock")
         callback = MagicMock()
         service._delivery_callback = callback
@@ -205,14 +205,14 @@ Expected: PASS (new tests plus the existing data-wrapper tests)
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/cli_agent_orchestrator/services/herdr_inbox_service.py test/backends/test_herdr_inbox_service.py
+git add src/museloop/services/herdr_inbox_service.py test/backends/test_herdr_inbox_service.py
 git commit -m "feat(herdr): parse nested data.pane from broadcast pane.updated events"
 ```
 
 ### Task 3: Remove force-reconnect on register_terminal
 
 **Files:**
-- Modify: `src/cli_agent_orchestrator/services/herdr_inbox_service.py:99-127` (`register_terminal`), delete `_force_reconnect` (519-534)
+- Modify: `src/museloop/services/herdr_inbox_service.py:99-127` (`register_terminal`), delete `_force_reconnect` (519-534)
 - Test: `test/backends/test_herdr_inbox_service.py` (remove the obsolete reconnect test)
 
 - [ ] **Step 1: Write the test asserting register does NOT reconnect**
@@ -258,12 +258,12 @@ Expected: PASS (all tests)
 
 - [ ] **Step 6: Live check (real herdr, not mocks)**
 
-With `cao-server` on the herdr backend, launch two agents in one session. Confirm the server log shows a single "Subscribed to broadcast" line and NO reconnect loop when the second agent registers.
+With `museloop-server` on the herdr backend, launch two agents in one session. Confirm the server log shows a single "Subscribed to broadcast" line and NO reconnect loop when the second agent registers.
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add src/cli_agent_orchestrator/services/herdr_inbox_service.py test/backends/test_herdr_inbox_service.py
+git add src/museloop/services/herdr_inbox_service.py test/backends/test_herdr_inbox_service.py
 git commit -m "feat(herdr): drop force-reconnect on register — broadcast covers new panes"
 ```
 
@@ -274,7 +274,7 @@ git commit -m "feat(herdr): drop force-reconnect on register — broadcast cover
 ### Task 4: Add a _fetch_snapshot helper
 
 **Files:**
-- Modify: `src/cli_agent_orchestrator/services/herdr_inbox_service.py` (new method near `_reconcile`)
+- Modify: `src/museloop/services/herdr_inbox_service.py` (new method near `_reconcile`)
 - Test: `test/backends/test_herdr_inbox_service.py`
 
 - [ ] **Step 1: Write the failing test**
@@ -285,9 +285,9 @@ Add a new test class:
 class TestHerdrInboxSnapshot:
     """_fetch_snapshot returns the parsed snapshot dict from `api snapshot`."""
 
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service.subprocess.run")
+    @patch("museloop.services.herdr_inbox_service.subprocess.run")
     def test_fetch_snapshot_parses_result(self, mock_run):
-        service = HerdrInboxService(socket_path="/tmp/test.sock", herdr_session="cao")
+        service = HerdrInboxService(socket_path="/tmp/test.sock", herdr_session="museloop")
         snap = {
             "result": {
                 "snapshot": {
@@ -311,7 +311,7 @@ class TestHerdrInboxSnapshot:
         assert args[:2] == ["herdr", "--session"]
         assert args[-2:] == ["api", "snapshot"]
 
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service.subprocess.run")
+    @patch("museloop.services.herdr_inbox_service.subprocess.run")
     def test_fetch_snapshot_returns_none_on_failure(self, mock_run):
         service = HerdrInboxService(socket_path="/tmp/test.sock")
         mock_run.return_value = MagicMock(returncode=1, stdout="", stderr="boom")
@@ -361,22 +361,22 @@ Expected: PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/cli_agent_orchestrator/services/herdr_inbox_service.py test/backends/test_herdr_inbox_service.py
+git add src/museloop/services/herdr_inbox_service.py test/backends/test_herdr_inbox_service.py
 git commit -m "feat(herdr): add _fetch_snapshot helper over `api snapshot`"
 ```
 
 ### Task 5: Rewrite _reconcile to consume the snapshot
 
 **Files:**
-- Modify: `src/cli_agent_orchestrator/services/herdr_inbox_service.py:281-479` (`_reconcile`)
+- Modify: `src/museloop/services/herdr_inbox_service.py:281-479` (`_reconcile`)
 - Test: `test/backends/test_herdr_inbox_service.py` (adapt existing reconcile tests)
 
 - [ ] **Step 1: Capture a real snapshot fixture**
 
 Run (isolated session, torn down after):
 ```bash
-herdr --session cao-fix server &   # then create a labeled workspace + tab
-herdr --session cao-fix api snapshot > /tmp/herdr_snapshot_fixture.json
+herdr --session museloop-fix server &   # then create a labeled workspace + tab
+herdr --session museloop-fix api snapshot > /tmp/herdr_snapshot_fixture.json
 ```
 Save the `result.snapshot` object into the test as a literal (do NOT commit the raw file). Confirm the field names match Task 4's shape.
 
@@ -420,12 +420,12 @@ Replace the three subprocess blocks (lines 293-371) with a single `_fetch_snapsh
         panes = snapshot.get("panes", [])
         live_pane_ids = {p["pane_id"] for p in panes}
 
-        # workspace_id -> label (= CAO session name)
+        # workspace_id -> label (= museloop session name)
         self._workspace_to_session = {
             ws["workspace_id"]: ws["label"] for ws in snapshot.get("workspaces", [])
         }
 
-        # workspace_id -> set of live tab labels (= CAO window names)
+        # workspace_id -> set of live tab labels (= museloop window names)
         live_tabs_by_workspace: Dict[str, set] = {}
         for tab in snapshot.get("tabs", []):
             ws_id = tab.get("workspace_id", "")
@@ -444,14 +444,14 @@ Expected: PASS
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/cli_agent_orchestrator/services/herdr_inbox_service.py test/backends/test_herdr_inbox_service.py
+git add src/museloop/services/herdr_inbox_service.py test/backends/test_herdr_inbox_service.py
 git commit -m "feat(herdr): reconcile from single api snapshot, not 3 subprocess calls"
 ```
 
 ### Task 6: Rewrite _startup_db_cleanup to use the snapshot
 
 **Files:**
-- Modify: `src/cli_agent_orchestrator/services/herdr_inbox_service.py:154-231` (`_startup_db_cleanup`)
+- Modify: `src/museloop/services/herdr_inbox_service.py:154-231` (`_startup_db_cleanup`)
 - Test: `test/backends/test_herdr_inbox_service.py`
 
 - [ ] **Step 1: Adapt the startup-cleanup tests to mock _fetch_snapshot**
@@ -459,8 +459,8 @@ git commit -m "feat(herdr): reconcile from single api snapshot, not 3 subprocess
 Find the existing `_startup_db_cleanup` tests (they mock `workspace list` + `tab list`). Convert them to mock a single `_fetch_snapshot` return, preserving the ghost-deletion assertion. If no dedicated test exists, add:
 
 ```python
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service.delete_terminal")
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service.list_terminals_by_session")
+    @patch("museloop.services.herdr_inbox_service.delete_terminal")
+    @patch("museloop.services.herdr_inbox_service.list_terminals_by_session")
     @patch.object(HerdrInboxService, "_fetch_snapshot")
     def test_startup_cleanup_deletes_ghost_from_snapshot(self, mock_snap, mock_list, mock_del):
         service = HerdrInboxService(socket_path="/tmp/test.sock")
@@ -500,7 +500,7 @@ Expected: PASS
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/cli_agent_orchestrator/services/herdr_inbox_service.py test/backends/test_herdr_inbox_service.py
+git add src/museloop/services/herdr_inbox_service.py test/backends/test_herdr_inbox_service.py
 git commit -m "feat(herdr): startup DB cleanup from api snapshot"
 ```
 
@@ -511,7 +511,7 @@ git commit -m "feat(herdr): startup DB cleanup from api snapshot"
 ### Task 7: Allow --env in the herdr arg sanitizer
 
 **Files:**
-- Modify: `src/cli_agent_orchestrator/backends/herdr_backend.py:53-62` (`_HERDR_ALLOWED_FLAGS`)
+- Modify: `src/museloop/backends/herdr_backend.py:53-62` (`_HERDR_ALLOWED_FLAGS`)
 - Test: `test/backends/test_herdr_backend.py`
 
 - [ ] **Step 1: Write the failing test**
@@ -519,13 +519,11 @@ git commit -m "feat(herdr): startup DB cleanup from api snapshot"
 Add to `test/backends/test_herdr_backend.py` (near the existing `_sanitize_herdr_args` tests):
 
 ```python
-from cli_agent_orchestrator.backends.herdr_backend import _sanitize_herdr_args
-
+from museloop.backends.herdr_backend import _sanitize_herdr_args
 
 def test_sanitize_allows_env_flag():
-    args = ["tab", "create", "--workspace", "w1", "--env", "CAO_TERMINAL_ID=term_x"]
+    args = ["tab", "create", "--workspace", "w1", "--env", "MUSELOOP_TERMINAL_ID=term_x"]
     assert _sanitize_herdr_args(args) == args
-
 
 def test_sanitize_rejects_env_value_with_newline():
     import pytest
@@ -550,14 +548,14 @@ Expected: PASS — `--env KEY=VALUE` is allowed; the newline value is still reje
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/cli_agent_orchestrator/backends/herdr_backend.py test/backends/test_herdr_backend.py
+git add src/museloop/backends/herdr_backend.py test/backends/test_herdr_backend.py
 git commit -m "feat(herdr): allow --env flag in arg sanitizer"
 ```
 
 ### Task 8: Inject env natively at tab/workspace create
 
 **Files:**
-- Modify: `src/cli_agent_orchestrator/backends/herdr_backend.py` — `create_window:337-366`, `create_session:242-288`, replace `_inject_env_vars:714-770`, keep `_build_extra_env_exports` logic but rename to build pairs
+- Modify: `src/museloop/backends/herdr_backend.py` — `create_window:337-366`, `create_session:242-288`, replace `_inject_env_vars:714-770`, keep `_build_extra_env_exports` logic but rename to build pairs
 - Test: `test/backends/test_herdr_backend.py`
 
 - [ ] **Step 1: Write a helper to build --env args and test it**
@@ -566,7 +564,7 @@ Add test to `test/backends/test_herdr_backend.py`:
 
 ```python
 def test_build_env_args_includes_identity_and_filters_blocked():
-    from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
+    from museloop.backends.herdr_backend import HerdrBackend
     backend = HerdrBackend.__new__(HerdrBackend)  # no __init__ (avoids server spawn)
     pairs = backend._build_env_args(
         terminal_id="term_x",
@@ -576,8 +574,8 @@ def test_build_env_args_includes_identity_and_filters_blocked():
     # Flattened --env KEY=VALUE pairs.
     assert "--env" in pairs
     joined = " ".join(pairs)
-    assert "CAO_TERMINAL_ID=term_x" in joined
-    assert "CAO_SESSION_NAME=sess-a" in joined
+    assert "MUSELOOP_TERMINAL_ID=term_x" in joined
+    assert "MUSELOOP_SESSION_NAME=sess-a" in joined
     assert "AWS_REGION=us-west-2" in joined
 ```
 
@@ -599,16 +597,16 @@ Add:
     ) -> List[str]:
         """Build `--env KEY=VALUE` argument pairs for a create command.
 
-        CAO identity vars first, then operator-forwarded vars filtered with the
+        museloop identity vars first, then operator-forwarded vars filtered with the
         same policy TmuxClient applies to its -e argv (blocked prefixes, byte
         cap). Native --env replaces the former shell `export` injection, which
         removes the command-line injection surface CodeQL flagged.
         """
-        from cli_agent_orchestrator.clients.tmux import TmuxClient
+        from museloop.clients.tmux import TmuxClient
 
         env: Dict[str, str] = {
-            "CAO_TERMINAL_ID": terminal_id,
-            "CAO_SESSION_NAME": session_name,
+            "MUSELOOP_TERMINAL_ID": terminal_id,
+            "MUSELOOP_SESSION_NAME": session_name,
         }
         for key, value in (extra_env or {}).items():
             if TmuxClient._is_blocked_env_key(key):
@@ -636,12 +634,12 @@ Expected: PASS (adapt any test that asserted the old send-text injection — it 
 
 - [ ] **Step 5: Live check env actually reaches the child**
 
-On the herdr backend, launch a terminal with `cao launch --env CAO_PROBE=hi`, then in that pane run `echo $CAO_PROBE`. Expected: `hi`. (Reads the process env, not scrollback.)
+On the herdr backend, launch a terminal with `museloop launch --env MUSELOOP_PROBE=hi`, then in that pane run `echo $MUSELOOP_PROBE`. Expected: `hi`. (Reads the process env, not scrollback.)
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/cli_agent_orchestrator/backends/herdr_backend.py test/backends/test_herdr_backend.py
+git add src/museloop/backends/herdr_backend.py test/backends/test_herdr_backend.py
 git commit -m "feat(herdr): inject env via native --env, remove shell-export path"
 ```
 
@@ -652,16 +650,16 @@ git commit -m "feat(herdr): inject env via native --env, remove shell-export pat
 ### Task 9: Route get_pane_id through a snapshot-backed durable map
 
 **Files:**
-- Modify: `src/cli_agent_orchestrator/backends/herdr_backend.py` — `get_pane_id:609`, add a durable map + snapshot refresh
+- Modify: `src/museloop/backends/herdr_backend.py` — `get_pane_id:609`, add a durable map + snapshot refresh
 - Test: `test/backends/test_herdr_backend.py`
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
 def test_get_pane_id_uses_snapshot_map_across_restart(monkeypatch):
-    from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
+    from museloop.backends.herdr_backend import HerdrBackend
     backend = HerdrBackend.__new__(HerdrBackend)
-    backend._herdr_session = "cao"
+    backend._herdr_session = "museloop"
     backend._pane_id_map = {"term_a": "w1:p1"}  # durable map
     # A server restart compacts pane_ids; a refresh rebuilds from snapshot.
     def fake_refresh():
@@ -714,14 +712,14 @@ Expected: PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/cli_agent_orchestrator/backends/herdr_backend.py test/backends/test_herdr_backend.py
+git add src/museloop/backends/herdr_backend.py test/backends/test_herdr_backend.py
 git commit -m "feat(herdr): snapshot-backed durable pane_id map"
 ```
 
 ### Task 10: Verify no close-replay, then delete obsolete guards
 
 **Files:**
-- Modify: `src/cli_agent_orchestrator/backends/herdr_backend.py` (remove `_pane_cache`/`_PANE_CACHE_TTL`), `services/herdr_inbox_service.py` (remove label re-mapping + `_label_still_live` if replay is gone)
+- Modify: `src/museloop/backends/herdr_backend.py` (remove `_pane_cache`/`_PANE_CACHE_TTL`), `services/herdr_inbox_service.py` (remove label re-mapping + `_label_still_live` if replay is gone)
 - Test: `test/backends/` both suites
 
 - [ ] **Step 1: Live-verify herdr 0.7.5 does NOT replay close history on subscribe**
@@ -743,12 +741,12 @@ Expected: PASS. Then `grep -n "_pane_cache\|_label_still_live\|_PANE_CACHE_TTL" 
 
 - [ ] **Step 5: Manual soak**
 
-Open/close sibling tabs repeatedly under a live CAO+herdr session; confirm no live terminal is deleted and no "Terminal not found" spam.
+Open/close sibling tabs repeatedly under a live museloop+herdr session; confirm no live terminal is deleted and no "Terminal not found" spam.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/cli_agent_orchestrator/backends/herdr_backend.py src/cli_agent_orchestrator/services/herdr_inbox_service.py test/backends/
+git add src/museloop/backends/herdr_backend.py src/museloop/services/herdr_inbox_service.py test/backends/
 git commit -m "refactor(herdr): delete pane-id cache + stale-replay guards (stable IDs)"
 ```
 
@@ -777,7 +775,7 @@ git commit -m "refactor(herdr): delete pane-id cache + stale-replay guards (stab
 
 - [x] **Step 1: Determine shell vs agent re-spawn**
 
-Investigated live (2026-07-23) in an isolated `cao-respawn` session: launched a real `claude` agent in a pane (`agent=claude, agent_status=idle`), stopped and restarted the herdr server, and re-read the pane.
+Investigated live (2026-07-23) in an isolated `museloop-respawn` session: launched a real `claude` agent in a pane (`agent=claude, agent_status=idle`), stopped and restarted the herdr server, and re-read the pane.
 
 **RESULT: fresh SHELL.** After restart the pane returned as `agent=None, agent_status=unknown` with a bare `❯` prompt and the pre-restart scrollback preserved as static text — claude was NOT resurrected. herdr persists the pane's *topology and scrollback*, not the running process. (Consistent with the earlier finding that create-time `--env` also does not survive a restart — the shell is re-spawned without it.)
 
@@ -785,7 +783,7 @@ Investigated live (2026-07-23) in an isolated `cao-respawn` session: launched a 
 
 Fresh-shell path, but with a scope-reshaping caveat the investigation surfaced:
 
-**DECISION (2026-07-23): Do NOT build env-survival now. Low value under current herdr restart semantics.** Because the agent process itself does not survive a herdr server restart (Step 1), there is no running agent consuming the env after restart — the pane is an inert shell until something re-launches an agent in it, and CAO's reconcile treats an agent-less restored pane as a ghost to clean up anyway. So "re-inject env on restart" would be injecting into a shell nothing is using. The env-survival feature only becomes meaningful if/when herdr gains agent-session resurrection across restart (it does not have it in 0.7.5). Recommendation: revisit ONLY if a future herdr release resurrects agents on restart; at that point CAO would persist the env dict in the terminal's SQLite row (it already stores terminal metadata) and re-inject on the R2 snapshot-reconcile rebuild. No CAO code or herdr feature request warranted today. Phase 6 closed.
+**DECISION (2026-07-23): Do NOT build env-survival now. Low value under current herdr restart semantics.** Because the agent process itself does not survive a herdr server restart (Step 1), there is no running agent consuming the env after restart — the pane is an inert shell until something re-launches an agent in it, and museloop's reconcile treats an agent-less restored pane as a ghost to clean up anyway. So "re-inject env on restart" would be injecting into a shell nothing is using. The env-survival feature only becomes meaningful if/when herdr gains agent-session resurrection across restart (it does not have it in 0.7.5). Recommendation: revisit ONLY if a future herdr release resurrects agents on restart; at that point museloop would persist the env dict in the terminal's SQLite row (it already stores terminal metadata) and re-inject on the R2 snapshot-reconcile rebuild. No museloop code or herdr feature request warranted today. Phase 6 closed.
 
 ---
 

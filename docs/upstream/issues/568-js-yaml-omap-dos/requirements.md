@@ -1,6 +1,6 @@
 # Requirements: clear GHSA-5p4m-2wfm-xmqj (js-yaml) from `docusaurus/package-lock.json`
 
-**Issue:** [#568](https://github.com/awslabs/cli-agent-orchestrator/issues/568)
+**Issue:** [#568](https://github.com/musey168/museloop/issues/568)
 **Scope:** `security-patch` — lockfile-only dependency bump plus one CI-observability
 change.
 **Status:** Specified, not implemented.
@@ -63,7 +63,7 @@ One row per claim this spec relies on.
 | P-15 | The failing job's log names no finding, so the failure reads as a phantom. | **OBSERVED** | Full log of the `Security Scan` job in run 31177773018: SARIF goes to `trivy-results.sarif`; the log ends after the scanner notices with no findings table. |
 | P-16 | `Security Scan` is the only failing job on `main`. | **OBSERVED** | Run 31177773018 (`e592b21`, current `main` and this branch's HEAD): 13 success, 1 failure (`Security Scan`), 1 skipped (`Dependency Review`). |
 | P-17 | The docs site build is gated on PRs, so a lockfile regression is caught pre-merge. | **OBSERVED** | `.github/workflows/gh-pages.yml:10-18` triggers on `pull_request` with `paths: docusaurus/**`; the `build` job runs `npm ci`, `typecheck`, `build`. Deploy is gated on `github.event_name == 'push'`. |
-| P-18 | `uv export` — run by both CI and the local wrapper — **mutates the tracked `uv.lock`**. | **OBSERVED (measured)** | Ran `uv export --format requirements-txt` twice with uv 0.9.4; each time `git status` showed ` M uv.lock` (16 insertions / 16 deletions: the `cli-agent-orchestrator` version reverting 2.4.1 → 2.4.0, plus marker churn). Restored both times. |
+| P-18 | `uv export` — run by both CI and the local wrapper — **mutates the tracked `uv.lock`**. | **OBSERVED (measured)** | Ran `uv export --format requirements-txt` twice with uv 0.9.4; each time `git status` showed ` M uv.lock` (16 insertions / 16 deletions: the `museloop` version reverting 2.4.1 → 2.4.0, plus marker churn). Restored both times. |
 | P-19 | The YAML `js-yaml` actually parses here is repo-authored frontmatter and config. | *source-read inference* | Read the call sites: `@11ty/gray-matter/lib/engines.js:15` (`parse: yaml.load.bind(yaml)`), reached from `@docusaurus/utils/lib/markdownUtils.js:18`; `cosmiconfig/dist/loaders.js:47-50`; `@docusaurus/utils/lib/dataFileUtils.js:18`; `@docusaurus/utils-validation/lib/{tagsFile,validationUtils}.js`; `@docusaurus/plugin-content-docs/lib/sidebars/index.js:19`. All are build-time. Inference: no untrusted input reaches them, because the site is built from this repo's own tree. |
 | P-20 | No file in the repo contains an `!!omap` tag today. | **OBSERVED** | `grep -rn '!!omap' .` excluding `node_modules` → zero hits. So the quadratic path is not currently exercised at all. |
 | P-21 | The advisory is a non-backport of CVE-2026-59870 / GHSA-724g-mxrg-4qvm. | **OBSERVED** | `gh api advisories/GHSA-724g-mxrg-4qvm`: CVE-2026-59870, **medium**, range `>=5.0.0 <=5.2.0` → patched `5.2.1`. Note the severity differs from this advisory's `high`. |

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="460" viewBox="0 0 1000 460" role="img" aria-labelledby="title desc">
-  <title id="title">CAO at home, approvals on the phone</title>
-  <desc id="desc">The Mac runs CAO, herdr, and the conductor agent. herdr-push streams events to a relay, which runs a Telegram bot that carries notifications and one-tap approvals to the phone.</desc>
+  <title id="title">museloop at home, approvals on the phone</title>
+  <desc id="desc">The Mac runs museloop, herdr, and the conductor agent. herdr-push streams events to a relay, which runs a Telegram bot that carries notifications and one-tap approvals to the phone.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
       <path d="M0 0L10 5L0 10Z" fill="#2563eb"/>
@@ -26,7 +26,7 @@
   <text class="box-title" x="64" y="104">Home: the Mac</text>
 
   <rect x="64" y="128" width="352" height="64" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
-  <text class="box-title" x="84" y="154">CAO + herdr</text>
+  <text class="box-title" x="84" y="154">museloop + herdr</text>
   <text class="box-copy" x="84" y="174">one conductor agent, plus its workers</text>
 
   <rect x="64" y="208" width="352" height="64" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>

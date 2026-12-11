@@ -2,35 +2,35 @@
 sidebar_position: 1
 ---
 
-# Building with Claude Code
+# 使用 Claude Code 构建
 
-This guide covers how to use CAO with Claude Code as your AI agent provider, including its unique features like permission modes, eager inbox delivery, and native agent routing.
+本指南介绍如何以 Claude Code 作为 AI 智能体 provider 使用 museloop，包括权限模式、即时收件箱投递和原生智能体路由这些特性。
 
-## Prerequisites
+## 前置条件
 
-1. **Claude Code CLI** installed:
+1. **已安装 Claude Code CLI**：
    ```bash
    npm install -g @anthropic-ai/claude-code
    ```
-2. **Authentication** -- either sign in to Claude Code interactively, or set an
-   API key in your environment. CAO does not handle auth itself; it delegates
-   entirely to the Claude Code CLI, so whichever method works for `claude` works here:
+2. **身份验证** —— 既可以交互式登录 Claude Code，也可以在环境里设一个
+   API key。museloop 自己不处理认证；它完全交给 Claude Code CLI，所以
+   能用 `claude` 的方式在这里都能用：
    ```bash
-   export ANTHROPIC_API_KEY=your-key-here   # or use subscription login
+   export ANTHROPIC_API_KEY=your-key-here   # 或使用订阅登录
    ```
-3. **CAO** installed with `cao-server` running.
+3. **已安装 museloop**，且 `museloop-server` 正在运行。
 
-## Launching a Claude Code Session
+## 启动 Claude Code 会话
 
 ```bash
-# Start the server
-cao-server
+# 启动服务
+museloop-server
 
-# Launch with Claude Code as the provider
-cao launch --agents code_supervisor --provider claude_code
+# 以 Claude Code 作为 provider 启动
+museloop launch --agents code_supervisor --provider claude_code
 ```
 
-Or pin the provider in the profile:
+或者在 profile 中固定 provider：
 
 ```markdown
 ---
@@ -43,11 +43,11 @@ role: supervisor
 You orchestrate developer and reviewer agents.
 ```
 
-## Permission Modes
+## 权限模式
 
-By default, CAO launches all Claude Code agents (both supervisor and workers) with `--dangerously-skip-permissions` so they do not block on permission prompts. CAO already confirms workspace access during `cao launch` (or `--yolo`), so re-prompting each spawned agent is redundant.
+默认情况下，museloop 会用 `--dangerously-skip-permissions` 启动所有 Claude Code 智能体（supervisor 和 worker 都是），这样它们不会卡在权限提示上。museloop 在 `museloop launch`（或 `--yolo`）时已经确认过工作区访问权限，所以对每个派生出来的智能体再问一遍是多余的。
 
-For finer control, set `permissionMode` in the profile:
+要更细地控制，在 profile 中设置 `permissionMode`：
 
 ```markdown
 ---
@@ -60,34 +60,33 @@ permissionMode: auto
 You review code for quality. You cannot make edits without approval.
 ```
 
-| Mode | Behavior |
+| 模式 | 行为 |
 |------|----------|
-| `default` | Normal Claude Code permission prompts |
-| `acceptEdits` | Auto-accept file edits, prompt for commands |
-| `plan` | Read-only, no tool execution |
-| `auto` | Claude's built-in permission classifier decides |
-| `bypassPermissions` | Skip all prompts (equivalent to `--dangerously-skip-permissions`) |
+| `default` | Claude Code 的常规权限提示 |
+| `acceptEdits` | 自动接受文件编辑，命令仍需询问 |
+| `plan` | 只读，不执行工具 |
+| `auto` | 由 Claude 内置的权限分类器判断 |
+| `bypassPermissions` | 跳过所有提示（等同于 `--dangerously-skip-permissions`） |
 
-`permissionMode` takes priority over `--yolo` for the launch flag — the agent gets
-`--permission-mode <mode>` instead of `--dangerously-skip-permissions`. Note that
-`--yolo` independently sets `allowedTools` to `*`, which suppresses the tool
-restriction pass, so combining the two yields your chosen permission mode **and**
-unrestricted tool access.
+就启动参数而言，`permissionMode` 的优先级高于 `--yolo` —— 智能体收到的是
+`--permission-mode <mode>`，而不是 `--dangerously-skip-permissions`。注意
+`--yolo` 会另外把 `allowedTools` 设为 `*`，从而压掉工具限制那一遍处理，
+所以两者同时使用，既得到你选定的权限模式，**也**得到不受限制的工具访问。
 
-## Eager Inbox Delivery
+## 即时收件箱投递
 
-Claude Code's Ink TUI buffers pasted input even while the agent is processing. CAO can exploit this to deliver queued inbox messages immediately, eliminating inter-turn latency.
+Claude Code 的 Ink TUI 即使在智能体处理中也会缓冲粘贴进去的输入。museloop 可以利用这一点立即投递排队中的收件箱消息，省掉轮次之间的延迟。
 
 ```bash
-export CAO_EAGER_INBOX_DELIVERY=true
-cao-server
+export MUSELOOP_EAGER_INBOX_DELIVERY=true
+museloop-server
 ```
 
-With eager delivery enabled, messages are delivered to Claude Code terminals during PROCESSING, so the agent picks them up the instant it finishes its current turn. WAITING_USER_ANSWER is excluded: Claude Code's Ink Select widget would consume the paste as the dialog's answer (issue #896), so the message is held until the dialog closes.
+开启即时投递后，消息会在 PROCESSING 阶段投递到 Claude Code 终端，智能体一结束当前轮次就能立刻取到。WAITING_USER_ANSWER 除外：Claude Code 的 Ink Select 控件会把粘贴内容当成对话框的答案（issue #896），所以消息会压到对话框关闭再投。
 
-## Native Agent Routing
+## 原生智能体路由
 
-If you already have agents defined in Claude Code's native store (`~/.claude/agents/`), you can reference them directly from a CAO profile without duplicating their configuration:
+如果你已经在 Claude Code 的原生仓库（`~/.claude/agents/`）里定义了智能体，可以直接从 museloop profile 引用它们，不必重复一份配置：
 
 ```markdown
 ---
@@ -98,31 +97,31 @@ native_agent: my-native-agent
 ---
 ```
 
-When `native_agent` is set, CAO passes `--agent <name>` to Claude Code and skips system prompt / MCP config decomposition. Claude Code handles all configuration (model, MCP servers, hooks, tools) from its native agent definition.
+设置了 `native_agent` 后，museloop 会把 `--agent <name>` 传给 Claude Code，并跳过系统提示词 / MCP 配置的拆分。所有配置（模型、MCP server、hook、工具）都由 Claude Code 从它的原生智能体定义中处理。
 
-If no CAO profile is found for a given agent name, the provider also falls back to checking the native store.
+如果某个智能体名找不到对应的 museloop profile，provider 还会回退去查原生仓库。
 
-## Profile Integration Details
+## Profile 集成细节
 
-When launched with a CAO agent profile, the Claude Code provider:
+以 museloop 智能体 profile 启动时，Claude Code provider 会：
 
-1. Loads the profile and extracts the markdown body as the system prompt.
-2. Writes it to a temp file and passes it via `--append-system-prompt-file`.
-3. Injects any `mcpServers` defined in the profile via `--mcp-config` JSON (with `--strict-mcp-config`).
-4. Maps `allowedTools` to Claude Code's native `--disallowedTools` flags to restrict tool access.
+1. 加载 profile，把 markdown 正文提取为系统提示词。
+2. 写入临时文件，并通过 `--append-system-prompt-file` 传入。
+3. 通过 `--mcp-config` JSON（配合 `--strict-mcp-config`）注入 profile 中定义的任何 `mcpServers`。
+4. 把 `allowedTools` 映射为 Claude Code 原生的 `--disallowedTools` 参数，以限制工具访问。
 
-## Combining with Claude Code Sub-Agents
+## 与 Claude Code Sub-Agent 组合
 
-Claude Code's native [sub-agent](https://docs.claude.com/en/docs/claude-code/sub-agents) feature works inside CAO. A CAO worker running Claude Code can internally spawn its own sub-agents for focused tasks. This gives you two layers of delegation:
+Claude Code 原生的 [sub-agent](https://docs.claude.com/en/docs/claude-code/sub-agents) 特性在 museloop 里照样可用。一个运行 Claude Code 的 museloop worker 可以在内部为特定任务派生自己的 sub-agent。这给你两层委派：
 
-- **CAO layer** -- supervisor delegates to isolated tmux workers (cross-provider, full session isolation)
-- **Claude Code layer** -- within a single worker, Claude Code spawns lightweight sub-agents (same process, shared context)
+- **museloop 层** —— supervisor 委派给隔离的 tmux worker（跨 provider、完整的会话隔离）
+- **Claude Code 层** —— 在单个 worker 内，Claude Code 派生轻量的 sub-agent（同一进程、共享上下文）
 
-## Troubleshooting
+## 故障排查
 
-| Issue | Solution |
+| 问题 | 解决方案 |
 |-------|----------|
-| Trust dialog blocking worker startup | Verify `--dangerously-skip-permissions` is being passed (default behavior). Check with `tmux attach`. |
-| Status stuck on PROCESSING | Update Claude Code CLI (`npm update -g @anthropic-ai/claude-code`). Newer versions may use different spinner formats. |
-| Authentication failures | Run `claude` on its own to sign in, or export `ANTHROPIC_API_KEY`. |
-| Status stuck on ERROR | Attach to the tmux session and check the terminal output directly. |
+| 信任对话框挡住 worker 启动 | 确认 `--dangerously-skip-permissions` 已传入（默认行为）。用 `tmux attach` 检查。 |
+| 状态卡在 PROCESSING | 更新 Claude Code CLI（`npm update -g @anthropic-ai/claude-code`）。较新的版本可能用不同的 spinner 格式。 |
+| 认证失败 | 单独运行 `claude` 登录，或导出 `ANTHROPIC_API_KEY`。 |
+| 状态卡在 ERROR | 连到 tmux 会话，直接看终端输出。 |

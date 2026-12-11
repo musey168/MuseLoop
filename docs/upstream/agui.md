@@ -1,11 +1,11 @@
 # AG-UI event stream
 
-CAO exposes its normalized fleet events as an
+museloop exposes its normalized fleet events as an
 [AG-UI](https://github.com/ag-ui-protocol/ag-ui) 1.0 run over Server-Sent
 Events at `POST` and `GET /agui/v1/stream`. Any AG-UI client (CopilotKit apps,
 the [AG-UI Dojo](https://docs.ag-ui.com/quickstart/applications), `@ag-ui/client`,
-or a plain `EventSource`) consumes it with no CAO-specific wire code; rendering
-CAO's own components needs only a handler for the `cao.*` `CUSTOM` names. A producer endpoint, `POST /agui/v1/emit_ui`, lets agents author
+or a plain `EventSource`) consumes it with no museloop-specific wire code; rendering
+museloop's own components needs only a handler for the `museloop.*` `CUSTOM` names. A producer endpoint, `POST /agui/v1/emit_ui`, lets agents author
 allow-listed **generative UI** onto the same stream.
 
 The surface is **default-off** and metadata-only (message bodies are never on
@@ -17,8 +17,8 @@ the wire).
 enabled:
 
 ```sh
-export CAO_AGUI_ENABLED=true      # dedicated AG-UI flag
-# (or CAO_MCP_APPS_ENABLED=true, which also enables it — both surfaces read the
+export MUSELOOP_AGUI_ENABLED=true      # dedicated AG-UI flag
+# (or MUSELOOP_MCP_APPS_ENABLED=true, which also enables it — both surfaces read the
 #  same in-process event source with the same privacy boundary)
 ```
 
@@ -28,24 +28,24 @@ to a build without the feature.
 ## The stream
 
 The ambient stream is one [AG-UI 1.0](https://docs.ag-ui.com/) run that
-narrates the **fleet**: the sessions and terminals one `cao-server` can see.
+narrates the **fleet**: the sessions and terminals one `museloop-server` can see.
 A *runner* is where a terminal executes. A terminal with no runner is local
 (`runner_id` is `null`), and a terminal placed on a remote runner carries that
 runner's id, so the fleet is the local and the remote terminals together; a
 runner does not have a stream of its own. Every frame is a `data:` line whose
 JSON carries its `type`, as the AG-UI SSE binding requires; there are no
-`event:` lines. A stock client such as `@ag-ui/client`'s `HttpAgent` reads it with no CAO code, and the pinned
+`event:` lines. A stock client such as `@ag-ui/client`'s `HttpAgent` reads it with no museloop code, and the pinned
 upstream `verifyEvents` accepts it (see [Verification](#verification)).
 
 A short run, captured from the conformance tests (`metadata` trimmed):
 
 ```text
-data: {"type":"RUN_STARTED","threadId":"cao-fleet-f1e2…","runId":"c790…","protocolVersion":"1.0",…}
+data: {"type":"RUN_STARTED","threadId":"museloop-fleet-f1e2…","runId":"c790…","protocolVersion":"1.0",…}
 
 data: {"type":"STATE_SNAPSHOT","snapshot":{"sessions":[],"terminals":[],…}}
 
 id: evt-01
-data: {"type":"SUBAGENT_STARTED","timestamp":1793786400000,"subagentRunId":"session:b8522a5d4d3df4e1","name":"cao-fleet-demo",…}
+data: {"type":"SUBAGENT_STARTED","timestamp":1793786400000,"subagentRunId":"session:b8522a5d4d3df4e1","name":"museloop-fleet-demo",…}
 
 id: evt-02
 data: {"type":"SUBAGENT_STARTED","subagentRunId":"terminal:aaaa1111","name":"supervisor","parentSubagentRunId":"session:b8522a5d4d3df4e1",…}
@@ -55,29 +55,29 @@ data: {"type":"TOOL_CALL_START","subagentRunId":"terminal:aaaa1111","toolCallId"
 
 …
 
-data: {"type":"RUN_FINISHED","threadId":"cao-fleet-f1e2…","runId":"c790…","outcome":{"type":"cancelled"},…}
+data: {"type":"RUN_FINISHED","threadId":"museloop-fleet-f1e2…","runId":"c790…","outcome":{"type":"cancelled"},…}
 ```
 
 There are two ways in:
 
 - **`POST /agui/v1/stream`** (the AG-UI binding). The body is a `RunAgentInput`;
-  `RUN_STARTED` and `RUN_FINISHED` echo its `threadId` and `runId`. CAO options
-  ride in `forwardedProps.cao`: `since` (ISO-8601) and `maxSeconds` (1 to 3600).
+  `RUN_STARTED` and `RUN_FINISHED` echo its `threadId` and `runId`. museloop options
+  ride in `forwardedProps.museloop`: `since` (ISO-8601) and `maxSeconds` (1 to 3600).
   A body that is not a valid `RunAgentInput` gets `422`. A `threadId` outside
   the GET rule below (letters, digits and `._:-`, up to 128 characters) gets
   `400`, as on GET. A `protocolVersion`
   with a different major version gets `400`; a newer minor version, or a value
-  CAO cannot parse, is served with a server-side warning. Only the published
+  museloop cannot parse, is served with a server-side warning. Only the published
   `MAJOR.MINOR` form is parsed, so `"2"`, `"2.0.0"` and `"draft"` are served
   with a warning, not refused. A non-empty `resume`
   gets `400`: the ambient run raises no interrupts, so there is nothing to
   resume, and answers go to the run plane (`POST /agui/v1/run`, below), which
   owns the interrupts. Input `state` is accepted; because the stream's
-  `STATE_DELTA` patches apply to CAO's fleet snapshot and not to the caller's
+  `STATE_DELTA` patches apply to museloop's fleet snapshot and not to the caller's
   state, deltas that would precede the first `STATE_SNAPSHOT` are dropped.
 - **`GET /agui/v1/stream`** (a convenience for `EventSource`, which cannot POST).
   Query parameters: `threadId` (letters, digits and `._:-`, up to 128
-  characters; default `cao-fleet-<uuid>`, fixed for the server process),
+  characters; default `museloop-fleet-<uuid>`, fixed for the server process),
   `since`, `maxSeconds`, and `access_token` (see Auth). Every connection is a
   new run with a new `runId`.
 
@@ -113,7 +113,7 @@ the status monitor publishes only on a change, and coalesces the changes to one 
 per 2 seconds per stream, always delivering the last one. A status change alone therefore
 produces a `STATE_DELTA` within about 2 seconds. This adds no publisher, no thread and no
 timer (the stream's own wait wakes for it), and it exists only while the stream is open,
-so with `CAO_AGUI_ENABLED` unset it costs nothing. The deprecated legacy framing still
+so with `MUSELOOP_AGUI_ENABLED` unset it costs nothing. The deprecated legacy framing still
 refreshes on fleet records only.
 
 The cost is **per stream**: each open stream rebuilds the snapshot itself, inline on the
@@ -152,7 +152,7 @@ every 30 seconds rather than per event, and it is not scoped to a tenant or an
 owner (that is #778). No AG-UI route writes a profile.
 
 **Host resources.** `host` is a list of zero or one entries for the machine that
-runs `cao-server`: `{runner_id: null, sampled_at, cpu_percent, load_per_core,
+runs `museloop-server`: `{runner_id: null, sampled_at, cpu_percent, load_per_core,
 memory_used_percent, memory_pressure}`. Every number is a plain number
 (`cpu_percent` and `memory_used_percent` are integers, `load_per_core` has one
 decimal), and `memory_pressure` is `normal`, `warn` or `critical`. No process
@@ -191,19 +191,19 @@ by a cgroup CPU *quota* (not a cpuset) it mis-states the container's own load.
 
 ### Event mapping
 
-| CAO record | AG-UI event(s) |
+| museloop record | AG-UI event(s) |
 |---|---|
 | session launch | `SUBAGENT_STARTED` for the session |
 | terminal launch | `SUBAGENT_STARTED` for the terminal, `parentSubagentRunId` = its session |
-| handoff / assign / `a2a_delegation` | `TOOL_CALL_START` attributed to the sending terminal (see below); `TOOL_CALL_END` when the receiver finishes or the call is closed. No `TOOL_CALL_RESULT`: CAO never sees the result |
-| `send_message` (or no orchestration type) | `CUSTOM` `cao.message_dispatched` (sender, receiver; never the body) |
-| terminal killed | `TOOL_CALL_END` for that terminal's open calls, then `SUBAGENT_FINISHED` with `metadata.cao.endReason: "killed"` |
+| handoff / assign / `a2a_delegation` | `TOOL_CALL_START` attributed to the sending terminal (see below); `TOOL_CALL_END` when the receiver finishes or the call is closed. No `TOOL_CALL_RESULT`: museloop never sees the result |
+| `send_message` (or no orchestration type) | `CUSTOM` `museloop.message_dispatched` (sender, receiver; never the body) |
+| terminal killed | `TOOL_CALL_END` for that terminal's open calls, then `SUBAGENT_FINISHED` with `metadata.museloop.endReason: "killed"` |
 | session killed | the row above for each of its terminals, then `SUBAGENT_FINISHED` for the session |
 | error with a terminal | `SUBAGENT_ERROR` for that terminal |
-| error without a terminal | `CUSTOM` `cao.error`; the run continues |
+| error without a terminal | `CUSTOM` `museloop.error`; the run continues |
 | file modification | `STATE_DELTA` (RFC 6902) against the fleet `STATE_SNAPSHOT` |
-| agent-authored UI | `CUSTOM` `cao.generative_ui` (see [Generative UI](#generative-ui)) |
-| anything else | `RAW` with `source: "cao"` |
+| agent-authored UI | `CUSTOM` `museloop.generative_ui` (see [Generative UI](#generative-ui)) |
+| anything else | `RAW` with `source: "museloop"` |
 
 A close for an invocation the run has not announced (its launch is older than
 the replay window) synthesizes the `SUBAGENT_STARTED` first, parent before
@@ -211,7 +211,7 @@ child, so every `SUBAGENT_*` and tool-call event names an invocation the run
 has already opened. The same holds for a tool call: when a `completion` or `error`
 (replayed or live) closes a terminal on a run that never saw a call that terminal
 received or sent, the run announces that call first (`TOOL_CALL_START` with the
-call's own `toolCallId`, `metadata.cao` taken from the call's record, so its
+call's own `toolCallId`, `metadata.museloop` taken from the call's record, so its
 `eventId` is the call record's) and then ends it (`TOOL_CALL_END`,
 `closedBy: completion`). A call record that gives a worker a second call announces
 the first one the same way and ends it with `closedBy: superseded`. A client that
@@ -222,12 +222,12 @@ dedupes it by `eventId`, `type` and `toolCallId` (see
 again, except after a session kill the replay does not hold. The run finds these calls in the event log, so if a call's record has left
 the buffer (500 records, 24 h TTL in `EventLog.history()`), its `TOOL_CALL_END` is
 not recoverable and the client keeps the call open. Fields use the schema names (`subagentRunId`, `toolCallId`,
-`threadId`), and `timestamp` is integer epoch milliseconds. The CAO record's
+`threadId`), and `timestamp` is integer epoch milliseconds. The museloop record's
 own fields (`eventId`, `terminalId`, `sessionName`, `traceparent`) are under
-`metadata.cao`, the same nested object and key names the run plane uses.
+`metadata.museloop`, the same nested object and key names the run plane uses.
 AG-UI merges `metadata` without recursing ("The merge MUST NOT recurse"), so a
-later event's `cao` object replaces an earlier one as a whole; a client that
-keeps one item's CAO fields should read each event's `metadata.cao` on its own.
+later event's `museloop` object replaces an earlier one as a whole; a client that
+keeps one item's museloop fields should read each event's `metadata.museloop` on its own.
 
 **Attribution ids.** A terminal's `subagentRunId` is `terminal:<terminal id>`,
 the same value a run-plane interrupt raised by that terminal carries. A
@@ -239,19 +239,19 @@ record is logged and kept with it, so a replayed record keeps the id of the
 incarnation it belongs to. The ids are opaque; clients must not parse them.
 
 **Who owns an event.** When an event names a terminal it has not seen, the
-stream checks whether CAO still has that terminal. The event is tagged with the
+stream checks whether museloop still has that terminal. The event is tagged with the
 terminal's `subagentRunId` only when the terminal is open on the run, or when
-CAO knows it and its invocation has not finished on this run (it is then
+museloop knows it and its invocation has not finished on this run (it is then
 announced first). A sender that is not a terminal, such as the `operator` the
-MCP Apps operator tools send or the `supervisor` that `cao-mcp-server` sends
-without `CAO_TERMINAL_ID`, an id CAO does not know (for example an `emit_ui`
+MCP Apps operator tools send or the `supervisor` that `museloop-mcp-server` sends
+without `MUSELOOP_TERMINAL_ID`, an id museloop does not know (for example an `emit_ui`
 `terminal_id`), or a terminal that has already finished, never becomes a
 subagent and never reuses a finished id: the event is tagged with the record's
 open session invocation, or left untagged. The raw sender stays in
-`metadata.cao.sender`. A terminal's own kill or error record is the exception:
-CAO writes it about that terminal, so it still announces an unseen terminal
+`metadata.museloop.sender`. A terminal's own kill or error record is the exception:
+museloop writes it about that terminal, so it still announces an unseen terminal
 before closing it or reporting its error (for a kill the check could not succeed
-anyway, because CAO has already removed the row). In a replay, a terminal that
+anyway, because museloop has already removed the row). In a replay, a terminal that
 has since been deleted can't be told apart from a label, so its earlier events
 stay on the session, and its kill record still announces and closes it under the
 generic name.
@@ -266,9 +266,9 @@ upgrade never reach a replay.)
 
 **A killed invocation reads as success to a stock client.** AG-UI 1.0 defines
 only success and suspended outcomes for a subagent, and an absent outcome means
-success. CAO sends a killed terminal or session as `SUBAGENT_FINISHED` with no
+success. museloop sends a killed terminal or session as `SUBAGENT_FINISHED` with no
 outcome rather than `SUBAGENT_ERROR`, because a stop is not a failure.
-CAO-aware clients read `metadata.cao.endReason: "killed"`.
+museloop-aware clients read `metadata.museloop.endReason: "killed"`.
 
 ### How the run ends
 
@@ -276,17 +276,17 @@ The fleet has no natural end, so the run ends when the connection does:
 
 | Cause | Last events |
 |---|---|
-| `maxSeconds` reached | closers, then `RUN_FINISHED` `{type: "cancelled"}`, `metadata.cao.endReason: "max_seconds"` |
-| `cao-server` stopping (SIGINT/SIGTERM) | closers, then `RUN_FINISHED` cancelled, `endReason: "server_stop"` |
+| `maxSeconds` reached | closers, then `RUN_FINISHED` `{type: "cancelled"}`, `metadata.museloop.endReason: "max_seconds"` |
+| `museloop-server` stopping (SIGINT/SIGTERM) | closers, then `RUN_FINISHED` cancelled, `endReason: "server_stop"` |
 | the event source ending | closers, then `RUN_FINISHED` cancelled, `endReason: "source_ended"` |
-| the subscriber queue overflowing | `RUN_ERROR` `code: "cao.stream_overflow"`; reconnect to replay |
-| an internal failure | `RUN_ERROR` `code: "cao.stream_error"` |
+| the subscriber queue overflowing | `RUN_ERROR` `code: "museloop.stream_overflow"`; reconnect to replay |
+| an internal failure | `RUN_ERROR` `code: "museloop.stream_error"` |
 | the client disconnecting | nothing more: the run is truncated |
 
 "Closers" are a `TOOL_CALL_END` for every open tool call and a
 `SUBAGENT_FINISHED` (with that `endReason`) for every open invocation, children
 before parents. An idle stream sends a `: keep-alive` comment every
-`CAO_AGUI_HEARTBEAT_SECONDS` (default 15).
+`MUSELOOP_AGUI_HEARTBEAT_SECONDS` (default 15).
 
 ## Consuming it
 
@@ -303,21 +303,21 @@ es.onmessage = (ev) => {
 ```
 
 For a browser client on another origin, add that origin to CORS via
-`CAO_CORS_ORIGINS` (comma-separated; appended to the localhost defaults):
+`MUSELOOP_CORS_ORIGINS` (comma-separated; appended to the localhost defaults):
 
 ```sh
-export CAO_AGUI_ENABLED=true
-export CAO_CORS_ORIGINS="https://dashboard.example.com"
-uv run cao-server
+export MUSELOOP_AGUI_ENABLED=true
+export MUSELOOP_CORS_ORIGINS="https://dashboard.example.com"
+uv run museloop-server
 ```
 
-## Auth (when CAO has Auth0 enabled)
+## Auth (when museloop has Auth0 enabled)
 
-If CAO runs with `AUTH0_DOMAIN` set, `/agui/v1/stream` requires a `cao:read`
+If museloop runs with `AUTH0_DOMAIN` set, `/agui/v1/stream` requires a `museloop:read`
 JWT. Native `EventSource` can't send an `Authorization:` header, so the token
 travels as the `?access_token=<JWT>` query parameter. `POST /agui/v1/stream` has
 no such limit: it authenticates with an `Authorization: Bearer <JWT>` header
-holding any of `cao:read`, `cao:write` or `cao:admin` (`require_any_scope`):
+holding any of `museloop:read`, `museloop:write` or `museloop:admin` (`require_any_scope`):
 
 ```
 https://dashboard.example.com/?access_token=eyJhbGc...
@@ -325,7 +325,7 @@ https://dashboard.example.com/?access_token=eyJhbGc...
 
 **Keep these tokens short-lived.** A query-string credential can surface where
 an `Authorization` header never would (browser history, proxy logs, `Referer`
-headers) and stays replayable until `exp`. CAO scrubs `access_token` (and,
+headers) and stays replayable until `exp`. museloop scrubs `access_token` (and,
 pre-emptively, `ticket`) values from its own access log, but that doesn't cover
 intermediaries — so mint short-TTL tokens (minutes, not hours). A short-lived
 single-use ticket handshake (`POST /agui/v1/ticket` with header auth →
@@ -333,17 +333,17 @@ single-use ticket handshake (`POST /agui/v1/ticket` with header auth →
 
 ## Replay
 
-Replay is a **CAO extension**, not AG-UI resumption: each connection is a new
-run, and a cursor only chooses which buffered CAO records that new run narrates
-first, between `RUN_STARTED` and the `STATE_SNAPSHOT`. CAO does not declare the
+Replay is a **museloop extension**, not AG-UI resumption: each connection is a new
+run, and a cursor only chooses which buffered museloop records that new run narrates
+first, between `RUN_STARTED` and the `STATE_SNAPSHOT`. museloop does not declare the
 AG-UI `transport.resumable` capability.
 
 ### Cursors
 
-1. **`since`** (`?since=` on GET, `forwardedProps.cao.since` on POST): an
+1. **`since`** (`?since=` on GET, `forwardedProps.museloop.since` on POST): an
    ISO-8601 lower bound. A malformed value gets `400` before the stream starts.
 2. **`Last-Event-ID`**, which a browser `EventSource` resends on its own when it
-   reconnects. Frames for a CAO record carry an `id:` line: the record's id on
+   reconnects. Frames for a museloop record carry an `id:` line: the record's id on
    its last frame, and `<record id>.<n>` on frames synthesized before it. A
    cursor that names a record replays the records after it; one that names a
    synthesized frame replays that record whole; an unknown cursor (evicted or
@@ -359,20 +359,20 @@ The live subscription is registered **before** the replay is read, so a record
 published during the handoff is in both; it is narrated once, from the replay.
 The `STATE_SNAPSHOT` follows the replay, and every `STATE_DELTA` follows the
 snapshot. Because a reconnect is a new run, a client that keeps state across
-runs should dedupe records on `metadata.cao.eventId` combined with the event
+runs should dedupe records on `metadata.museloop.eventId` combined with the event
 `type` and its `subagentRunId`/`toolCallId`/`name`, since one record can become
 several events.
 
 **Overflow is a gap signal, not a silent drop.** Each subscriber has a bounded
 queue, so a slow client never back-pressures the orchestration core. When the
-queue fills, the run ends with `RUN_ERROR` `cao.stream_overflow`; the client
+queue fills, the run ends with `RUN_ERROR` `museloop.stream_overflow`; the client
 reconnects with its cursor and the missed records are replayed. (The MCP Apps
 `/events` stream keeps its drop-on-slow behaviour and backfills via
-`cao_fetch_history`.)
+`museloop_fetch_history`.)
 
 ## Legacy framing
 
-`?framing=cao-legacy` on `GET /agui/v1/stream` serves the pre-1.0 wire, unchanged
+`?framing=museloop-legacy` on `GET /agui/v1/stream` serves the pre-1.0 wire, unchanged
 except that the terminal rows of its fleet snapshot gain `runner_id` and a live
 `status` (and it never carries the profile catalog or the host entry): named `event:` lines, snake_case data, `RUN_STARTED`/`STEP_*`
 per session and terminal, `TEXT_MESSAGE_CONTENT` for `send_message`, and no run
@@ -387,13 +387,13 @@ unknown `framing` value gets `400`. New clients should use the default.
 [`examples/ag-ui/ag-ui-stock-client-live/verify-ambient.mjs`](../examples/ag-ui/ag-ui-stock-client-live/verify-ambient.mjs)
 runs the pinned `@ag-ui/client` `verifyEvents` over every stream the
 conformance tests (`test/api/test_agui_stream_conformance.py`) capture when
-`CAO_AGUI_CAPTURE_DIR` is set, and over a live `HttpAgent` run against
+`MUSELOOP_AGUI_CAPTURE_DIR` is set, and over a live `HttpAgent` run against
 `POST /agui/v1/stream`. The AC3 CI job runs both.
 
 ## Generative UI
 
 Any agent in the fleet — regardless of provider — can author a UI intent, and
-a client that knows CAO's `cao.generative_ui` event renders it the same way
+a client that knows museloop's `museloop.generative_ui` event renders it the same way
 whichever provider wrote it. The safety model is what makes
 that shippable over *untrusted* agents: an agent may only emit a **closed
 allow-list of named components with JSON props** — no HTML, no script, no
@@ -402,23 +402,23 @@ caller gets a 400, and operators see a metadata-only refusal record on the
 stream (see below).
 
 **Wire path.** An agent calls the `emit_ui` MCP tool (or
-`POST /agui/v1/emit_ui`) → the intent rides a CAO event as a `ui` block
+`POST /agui/v1/emit_ui`) → the intent rides a museloop event as a `ui` block
 (`{component, props}`) → the AG-UI adapter maps it to a `CUSTOM` event named
-`cao.generative_ui` → `GET /agui/v1/stream` emits it → a client that handles
+`museloop.generative_ui` → `GET /agui/v1/stream` emits it → a client that handles
 that name renders it.
 
 AG-UI 1.0 defines no generative-UI event type, and a producer "MUST NOT emit an
 event type the protocol does not describe" (`CUSTOM` and `RAW` exist for that).
 The frame is therefore a spec `CustomEvent`. A stock AG-UI client receives it
-and can ignore it; it renders nothing unless it handles `cao.generative_ui`.
+and can ignore it; it renders nothing unless it handles `museloop.generative_ui`.
 Both planes use the same name and value:
 
 ```text
-data: {"type": "CUSTOM", "name": "cao.generative_ui",
+data: {"type": "CUSTOM", "name": "museloop.generative_ui",
        "value": {"component": "progress", "props": {"label": "demo", "value": 0.5},
                  "event_id": "...", "terminal_id": "...", "session_name": "...",
                  "timestamp": "...", "traceparent": null},
-       "metadata": {"cao": {"eventId": "...", "terminalId": "...", "sessionName": "..."}}}
+       "metadata": {"museloop": {"eventId": "...", "terminalId": "...", "sessionName": "..."}}}
 ```
 
 The `value` object is the same on the default stream, on the legacy framing and
@@ -439,11 +439,11 @@ request is copied into it except the cleaned name, and the props are never read.
 On the stream it is the `RAW` frame above:
 
 ```text
-data: {"type": "RAW", "source": "cao", "subagentRunId": "terminal:<id>",
-       "event": {"cao_kind": "generative_ui", "rejected_component": "iframe.<8 hex>",
+data: {"type": "RAW", "source": "museloop", "subagentRunId": "terminal:<id>",
+       "event": {"museloop_kind": "generative_ui", "rejected_component": "iframe.<8 hex>",
                  "more_refused": 3, "event_id": "...", "terminal_id": "...",
                  "session_name": "...", "timestamp": "...", "kind": "other"},
-       "metadata": {"cao": {"eventId": "...", "terminalId": "...", "sessionName": "..."}}}
+       "metadata": {"museloop": {"eventId": "...", "terminalId": "...", "sessionName": "..."}}}
 ```
 
 - **The name** has every character outside `[A-Za-z0-9_.-]` replaced by `_`, is
@@ -453,14 +453,14 @@ data: {"type": "RAW", "source": "cao", "subagentRunId": "terminal:<id>",
   caller text, not redacted: the visible part is what the caller sent, cleaned
   of unsafe characters and cut short, so an agent that puts message text in
   `component` by mistake exposes up to 24 characters of it to every reader of
-  the `cao:read` stream and the 24-hour event log. The hash keeps names apart;
+  the `museloop:read` stream and the 24-hour event log. The hash keeps names apart;
   it does not hide the prefix.
-- **Attribution** comes from CAO, not the body: the terminal only if CAO has a
+- **Attribution** comes from museloop, not the body: the terminal only if museloop has a
   row for it, its session from that row, and the subagent derived from the
   terminal. Any other terminal id, the body's `session_name` and any other key
   are ignored, and the record is unattributed. (An authorised caller can still
-  name another terminal CAO knows, as on the on-list path.)
-- **Scope.** Without `cao:write` (when auth is on), the scope check answers
+  name another terminal museloop knows, as on the on-list path.)
+- **Scope.** Without `museloop:write` (when auth is on), the scope check answers
   first, with `401` or `403`, and nothing is published. The `400` is the answer
   to an authorised caller.
 - **Flood control.** A call repeating a (terminal, name) pair within 10 s is
@@ -482,7 +482,7 @@ data: {"type": "RAW", "source": "cao", "subagentRunId": "terminal:<id>",
   `SseBus.publish_lossy`, which skips a subscriber whose queue is half full or
   more. When a real event then meets a full queue, the newest queued refusal is
   dropped to make room for it, so refusals never cause an overflow (`RUN_ERROR
-  cao.stream_overflow`) that the real events alone would not. A skipped or
+  museloop.stream_overflow`) that the real events alone would not. A skipped or
   dropped record is lost to that client; it stays in the log for a later `since`
   replay.
 
@@ -505,9 +505,9 @@ falling back to an inert placeholder for anything unknown.
 ### Live proof
 
 [`examples/ag-ui/ag-ui-dashboard/`](../examples/ag-ui/ag-ui-dashboard) is a credentials-free,
-runnable demonstration: `run.sh` starts a `cao-server` with the surface enabled
+runnable demonstration: `run.sh` starts a `museloop-server` with the surface enabled
 and `showcase.sh` drives all six allow-listed components plus an off-list
-refusal through `emit_ui`, gating on the `CUSTOM` `cao.generative_ui` frames actually
+refusal through `emit_ui`, gating on the `CUSTOM` `museloop.generative_ui` frames actually
 arriving on the live SSE stream (so it doubles as a deployment smoke test). Teach
 an agent the component vocabulary with the bundled
 [`agui-author`](../skills/agui-author/SKILL.md) skill.
@@ -522,7 +522,7 @@ before exporting the GIF, so CI fails if the stream→component contract drifts.
 
 ## Two-plane model
 
-CAO exposes its AG-UI surface through two complementary planes that differ in
+museloop exposes its AG-UI surface through two complementary planes that differ in
 wire dialect, consumer shape, and intended use:
 
 ### Ambient dialect (GET /agui/v1/stream)
@@ -534,10 +534,10 @@ calls and state patches (see [The stream](#the-stream)). Any
 the `STATE_SNAPSHOT`, then folds live events into its projection.
 
 This plane is for long-lived dashboard consumers and the L2 construct library.
-The client is an observer and raises nothing. Replay is a CAO extension, by
+The client is an observer and raises nothing. Replay is a museloop extension, by
 `Last-Event-ID` (browser-automatic) or `since` (explicit); see
 [Replay](#replay). The heading keeps its old name for existing links; the wire
-is no longer a CAO dialect unless `?framing=cao-legacy` is requested.
+is no longer a museloop dialect unless `?framing=museloop-legacy` is requested.
 
 ### Stock run plane (POST /agui/v1/run)
 
@@ -565,15 +565,15 @@ valid `RunAgentInput` is rejected with HTTP 422 before the stream starts.
 Each interrupt's `responseSchema` is built for that interrupt. It always lists
 `approved` (boolean) and has `"required": ["approved"]`. It lists `editedArgs`
 only when that interrupt offers `edit`; its presence is the signal that a
-client may show edit UI. For CAO, `editedArgs` is a **string: the edited answer
+client may show edit UI. For museloop, `editedArgs` is a **string: the edited answer
 text**, typed into the agent's prompt in place of a yes/no answer. It is not
-replacement tool arguments. A resume entry that names an interrupt CAO did not
+replacement tool arguments. A resume entry that names an interrupt museloop did not
 raise (or no longer retains), or that answers one that has expired, is skipped
 with a server-side warning and the run proceeds, as AG-UI 1.0 asks of a
 producer; whatever is still pending is reported again. The run also lists each
 such entry on its `RUN_FINISHED`, in `result`:
 `{"skippedResume": [{"interruptId": "<id>", "reason": "unknown" | "expired"}]}`.
-`reason` is `unknown` for an id CAO never raised or no longer retains (an
+`reason` is `unknown` for an id museloop never raised or no longer retains (an
 evicted interrupt is indistinguishable from one never raised), and `expired`
 for an answer to an interrupt that expired. The list carries ids and reasons
 only, never prompt text, and rides either outcome, `success` or `interrupt`.
@@ -598,8 +598,8 @@ inside a run.
 Only `RUN_STARTED` and `RUN_FINISHED` carry `threadId` and `runId`, as the AG-UI
 1.0 schema says. `STATE_SNAPSHOT`, `STATE_DELTA`, `STEP_*`, `TOOL_CALL_*`,
 `CUSTOM` and `RUN_ERROR` carry only their own fields. A `STEP_STARTED`/
-`STEP_FINISHED` that comes from a CAO terminal names it in `metadata`, as
-`{"cao": {"terminalId": "<id>"}}`, the same nested `cao` object the ambient
+`STEP_FINISHED` that comes from a museloop terminal names it in `metadata`, as
+`{"museloop": {"terminalId": "<id>"}}`, the same nested `museloop` object the ambient
 stream uses, not in a `stepId` field (the schema defines none).
 
 An interrupt raised by a terminal carries `subagentRunId`, the same
@@ -609,7 +609,7 @@ null) when an interrupt has no terminal. The run plane itself emits no `SUBAGENT
 events and puts no `subagentRunId` on `RUN_*`.
 
 The run plane passes `Interrupt.expiresAt` through when it is set: an ISO 8601
-time after which the interrupt can no longer be answered. Nothing in CAO sets it
+time after which the interrupt can no longer be answered. Nothing in museloop sets it
 today. An interrupt expires when its terminal leaves the waiting state, with no
 deadline known in advance, so the field is absent on every current provider.
 
@@ -617,8 +617,8 @@ deadline known in advance, so the field is absent on every current provider.
 every interrupt of the run it continues. When a run ends with several
 interrupts, a client sends one `RunAgentInput` whose `resume` has one entry per
 interrupt. Each entry is answered (`status: "resolved"`) or abandoned
-(`status: "cancelled"`). On CAO, abandoning a prompt delivers a deny to the CLI,
-so an abandoned entry is not a no-op. The CAO Dojo page holds a decided card
+(`status: "cancelled"`). On museloop, abandoning a prompt delivers a deny to the CLI,
+so an abandoned entry is not a no-op. The museloop Dojo page holds a decided card
 until every interrupt of the run has an answer, then sends them together on that
 run's `threadId`. A run that only collects starts a fresh thread, so it never
 continues past an interrupt it does not answer. It also declares
@@ -631,13 +631,13 @@ Without it the endpoint returns HTTP 501.
 
 `GET /agui/v1/capabilities` returns the run plane's AG-UI 1.0 capabilities: one
 `AgentCapabilities` object in the 1.0 schema shape. AG-UI leaves retrieval to the
-implementation, so CAO serves it beside `POST /agui/v1/run`. Like the other AG-UI
-routes it returns 404 unless `CAO_AGUI_ENABLED` is set, and it needs `cao:read`
+implementation, so museloop serves it beside `POST /agui/v1/run`. Like the other AG-UI
+routes it returns 404 unless `MUSELOOP_AGUI_ENABLED` is set, and it needs `museloop:read`
 when auth is on.
 
 ```json
 {
-  "identity": {"name": "cli-agent-orchestrator", "version": "<installed version>"},
+  "identity": {"name": "museloop", "version": "<installed version>"},
   "transport": {"streaming": true},
   "tools": {"clientProvided": false},
   "state": {"snapshots": true},
@@ -649,13 +649,13 @@ The declaration lists only what the run plane does. A field that is left out is
 undeclared, not unsupported:
 
 - `humanInTheLoop.approveWithEdits` is omitted. AG-UI defines it for tool-call
-  interrupts whose `editedArgs` replace tool arguments. CAO's interrupts are not
+  interrupts whose `editedArgs` replace tool arguments. museloop's interrupts are not
   tool calls, its `editedArgs` is answer text, and edit is offered per provider.
   Read each interrupt's `responseSchema`: edit is accepted only where it lists
   `editedArgs`.
 - `transport.resumable` is never declared, because the HTTP + SSE binding has no
   stream resumption. The ambient stream's `since` / `Last-Event-ID` replay is
-  CAO's own extension (see [Replay](#replay)).
+  museloop's own extension (see [Replay](#replay)).
 - `tools.clientProvided` is `false`, because the run plane does not read
   `RunAgentInput.tools`.
 
@@ -770,7 +770,7 @@ Subclasses can:
 ### Composition pattern
 
 ```python
-from cli_agent_orchestrator.services.agui import (
+from museloop.services.agui import (
     AguiStreamReader,
     RecordingUiEmitter,
     SupervisorDashboardStream,
@@ -843,18 +843,18 @@ raise an interrupt, resume exactly-once (idempotent), and expire on transition:
 ## Privacy boundary
 
 `/agui/v1/stream` redacts message bodies (same contract as the SSE bus and the
-in-host MCP Apps iframe). A message dispatch is `CUSTOM` `cao.message_dispatched`
+in-host MCP Apps iframe). A message dispatch is `CUSTOM` `museloop.message_dispatched`
 (`TEXT_MESSAGE_CONTENT` on the legacy framing), carrying the sender, receiver and
 orchestration type but never the message text.
 
 ## Troubleshooting
 
-**Connection shows an error** — check that `CAO_AGUI_ENABLED` is set (else the
+**Connection shows an error** — check that `MUSELOOP_AGUI_ENABLED` is set (else the
 endpoint 404s) and, for a cross-origin browser client, that the origin is allowed
-via `CAO_CORS_ORIGINS` (exact scheme + host + port), then restart CAO.
+via `MUSELOOP_CORS_ORIGINS` (exact scheme + host + port), then restart museloop.
 
 **401 on connect with auth enabled** — token missing or expired. Get a fresh
-`cao:read` token and pass it via `?access_token=`.
+`museloop:read` token and pass it via `?access_token=`.
 
 **Events stop after a proxy idle timeout** — reconnect with backoff. A native
 `EventSource` resumes automatically via `Last-Event-ID`; other clients resume
@@ -862,8 +862,8 @@ via `since`. The reconnect is a new run, and the missed records are replayed
 into it.
 
 **`verifyEvents` reports "First event must be 'RUN_STARTED'"** — the client is
-reading the legacy framing. Drop `?framing=cao-legacy`.
+reading the legacy framing. Drop `?framing=museloop-legacy`.
 
 **The run ends with `RUN_FINISHED` cancelled** — the connection reached its
-`maxSeconds`, or the server is stopping. `metadata.cao.endReason` says which.
+`maxSeconds`, or the server is stopping. `metadata.museloop.endReason` says which.
 An `EventSource` reconnects on its own.

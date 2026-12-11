@@ -2,23 +2,23 @@
 sidebar_position: 1
 ---
 
-# CLI Agent Orchestrator
+# museloop
 
-CLI Agent Orchestrator (CAO) is a lightweight orchestration system for managing multiple AI agent sessions in tmux terminals. It enables hierarchical multi-agent collaboration through supervisor and worker agent patterns.
+museloop 是一个轻量的编排系统，用于在 tmux 终端里管理多个 AI 智能体会话。它通过 supervisor 与 worker 智能体模式，实现层级化的多智能体协作。
 
-## Why CAO?
+## 为什么选 museloop？
 
-- **Agent isolation** — Each agent runs in its own tmux window with full context separation
-- **Multiple orchestration patterns** — Handoff (synchronous), Assign (asynchronous), Send Message (direct communication)
-- **Multi-provider support** — Works with 10 CLI agent providers
-- **Scheduled flows** — Cron-like task scheduling for automated workflows
-- **MCP Server** — Expose orchestration capabilities to any MCP-compatible client
-- **Web UI** — Monitor and manage agent sessions from a browser dashboard
-- **Profile system** — Discover and configure agent profiles dynamically
+- **智能体隔离** —— 每个智能体跑在自己的 tmux window 里，上下文完全分离
+- **多种编排模式** —— Handoff（同步）、Assign（异步）、Send Message（直接通信）
+- **支持多个 provider** —— 兼容 10 个 CLI 智能体 provider
+- **定时流程** —— 类 cron 的任务调度，用于自动化工作流
+- **MCP Server** —— 把编排能力暴露给任何兼容 MCP 的客户端
+- **Web UI** —— 在浏览器面板里监控和管理智能体会话
+- **Profile 系统** —— 动态发现并配置智能体 profile
 
-## Supported Providers
+## 支持的 provider
 
-| Provider | Identifier |
+| Provider | 标识符 |
 |----------|------------|
 | Claude Code | `claude_code` |
 | Kiro CLI | `kiro_cli` |
@@ -31,47 +31,47 @@ CLI Agent Orchestrator (CAO) is a lightweight orchestration system for managing 
 | Cursor CLI | `cursor_cli` |
 | Antigravity CLI | `antigravity_cli` |
 
-> **Note:** Antigravity CLI is the Google-backed provider (formerly Gemini CLI).
+> **注意：** Antigravity CLI 是 Google 支持的 provider（原 Gemini CLI）。
 
-## Installation
-
-```bash
-uv tool install cli-agent-orchestrator
-```
-
-## Quick Start
+## 安装
 
 ```bash
-# Start the API server (required — run in a separate terminal)
-cao-server
-
-# Launch a session with a profile (uses your default provider)
-cao launch --agents code_supervisor --session-name my-session
-
-# Send a follow-up message to the session
-cao session send cao-my-session "Start the code review workflow"
-
-# Shut down when done
-cao shutdown --all
+uv tool install museloop
 ```
 
-A **profile** defines an agent's role, tools, and system prompt. Run `cao profile list` to see what's available. See the [Quick Start guide](getting-started/quick-start.md) for a full walkthrough.
+## 快速开始
 
-## Key Concepts
+```bash
+# 启动 API 服务（必需 —— 在单独的终端里跑）
+museloop-server
 
-| Term | Meaning |
+# 用 profile 拉起一个会话（使用你的默认 provider）
+museloop launch --agents code_supervisor --session-name my-session
+
+# 给会话发一条后续消息
+museloop session send museloop-my-session "Start the code review workflow"
+
+# 用完后关掉
+museloop shutdown --all
+```
+
+**profile** 定义智能体的角色、工具和系统提示词。运行 `museloop profile list` 查看有哪些可用。完整走查见 [快速开始指南](getting-started/quick-start.md)。
+
+## 核心概念
+
+| 术语 | 含义 |
 |------|---------|
-| **Session** | A tmux session containing one or more agent terminals. Created by `cao launch`. |
-| **Terminal** | A single agent running in a tmux window. Identified by an 8-character hex ID. |
-| **Conductor** | The first terminal in a session — typically your supervisor agent. |
-| **Profile** | A markdown file defining an agent's role, system prompt, provider, and tool access. |
-| **Provider** | The AI CLI backend (e.g., `claude_code`, `kiro_cli`) that powers an agent. |
-| **MCP** | [Model Context Protocol](https://modelcontextprotocol.io) — an open standard for connecting AI agents to tools. CAO exposes its orchestration as MCP tools so agents can spawn/message other agents. |
+| **Session** | 一个 tmux 会话，里面装着一个或多个智能体终端。由 `museloop launch` 创建。 |
+| **Terminal** | 跑在某个 tmux window 里的单个智能体。由 8 位十六进制 ID 标识。 |
+| **Conductor** | 会话里的第一个终端 —— 通常就是你的 supervisor 智能体。 |
+| **Profile** | 一个 markdown 文件，定义智能体的角色、系统提示词、provider 和工具权限。 |
+| **Provider** | 给智能体供能的 AI CLI 后端（如 `claude_code`、`kiro_cli`）。 |
+| **MCP** | [Model Context Protocol](https://modelcontextprotocol.io) —— 把 AI 智能体接到工具上的开放标准。museloop 把自身的编排能力暴露成 MCP 工具，智能体因此可以拉起或给其他智能体发消息。 |
 
-## Quick Links
+## 快速链接
 
-- [Installation](getting-started/installation.md)
-- [Quick Start](getting-started/quick-start.md)
-- [Orchestration Patterns](patterns/handoff.md)
-- [CLI Reference](reference/cli-commands.md)
-- [GitHub Repository](https://github.com/awslabs/cli-agent-orchestrator)
+- [安装](getting-started/installation.md)
+- [快速开始](getting-started/quick-start.md)
+- [编排模式](patterns/handoff.md)
+- [CLI 参考](reference/cli-commands.md)
+- [GitHub 仓库](https://github.com/musey168/museloop)

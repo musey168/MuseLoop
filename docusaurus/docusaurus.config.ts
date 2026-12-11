@@ -5,19 +5,19 @@ import type * as Preset from '@docusaurus/preset-classic';
 import {docusaurusClientPackagesPlugin} from '../scripts/shipped-packages.mjs';
 
 const config: Config = {
-  title: 'CLI Agent Orchestrator',
-  tagline: 'Lightweight orchestration for multi-agent AI workflows',
+  title: 'museloop',
+  tagline: '面向多智能体 AI 工作流的轻量编排',
   favicon: 'img/favicon.ico',
 
   future: {
     v4: true,
   },
 
-  url: 'https://awslabs.github.io',
-  baseUrl: '/cli-agent-orchestrator/',
+  url: 'https://musey168.github.io',
+  baseUrl: '/museloop/',
 
-  organizationName: 'awslabs',
-  projectName: 'cli-agent-orchestrator',
+  organizationName: 'musey168',
+  projectName: 'museloop',
 
   onBrokenLinks: 'throw',
 
@@ -41,24 +41,23 @@ const config: Config = {
         docs: {
           sidebarPath: './sidebars.ts',
           editUrl:
-            'https://github.com/awslabs/cli-agent-orchestrator/tree/main/docusaurus/',
+            'https://github.com/musey168/museloop/tree/main/docusaurus/',
         },
         blog: {
-          blogTitle: 'CAO Blog',
+          blogTitle: 'museloop 博客',
           blogDescription:
-            'Tutorials, deep dives, and community stories about orchestrating multi-agent CLI workflows.',
-          blogSidebarTitle: 'Recent posts',
+            '编排多智能体 CLI 工作流的教程、深度解析与实践故事。',
+          blogSidebarTitle: '最近文章',
           blogSidebarCount: 'ALL',
           postsPerPage: 10,
           showReadingTime: true,
           editUrl:
-            'https://github.com/awslabs/cli-agent-orchestrator/tree/main/docusaurus/',
+            'https://github.com/musey168/museloop/tree/main/docusaurus/',
           feedOptions: {
             type: ['rss', 'atom'],
-            title: 'CAO Blog',
+            title: 'museloop 博客',
             description:
-              'Tutorials, deep dives, and community stories about CLI Agent Orchestrator.',
-            copyright: `Copyright © ${new Date().getFullYear()} Amazon.com, Inc. or its affiliates.`,
+              '关于 museloop 的教程、深度解析与实践故事。',
             xslt: true,
           },
           // Contributors must register in blog/authors.yml and pick a tag from
@@ -79,20 +78,20 @@ const config: Config = {
   themeConfig: {
     // Default preview image for link unfurls (og:image / twitter:image).
     // Individual pages can override it with `image:` in their front matter.
-    image: 'img/cao-social-card.png',
+    image: 'img/museloop-social-card.png',
     colorMode: {
       respectPrefersColorScheme: true,
     },
     navbar: {
-      title: 'CLI Agent Orchestrator',
+      title: 'museloop',
       // srcDark is not optional here: dark mode paints the navbar pure black
       // (see the navbar background override in src/css/custom.css), and the
       // mark's navy contrasts against that at only ~2:1. The dark file lifts
       // navy to a light tint; everything else about the two is identical.
       logo: {
         alt: '',
-        src: 'img/cao-mark.svg',
-        srcDark: 'img/cao-mark-dark.svg',
+        src: 'img/museloop-mark.svg',
+        srcDark: 'img/museloop-mark-dark.svg',
         width: 32,
         height: 32,
       },
@@ -101,20 +100,20 @@ const config: Config = {
           type: 'docSidebar',
           sidebarId: 'docsSidebar',
           position: 'left',
-          label: 'Documentation',
+          label: '文档',
         },
         {
           href: 'pathname:///course/index.html',
-          label: 'Interactive Course',
+          label: '互动课程',
           position: 'left',
         },
         {
           to: '/blog',
-          label: 'Blog',
+          label: '博客',
           position: 'left',
         },
         {
-          href: 'https://github.com/awslabs/cli-agent-orchestrator',
+          href: 'https://github.com/musey168/museloop',
           label: 'GitHub',
           position: 'right',
         },
@@ -124,37 +123,36 @@ const config: Config = {
       style: 'dark',
       links: [
         {
-          title: 'Docs',
+          title: '文档',
           items: [
             {
-              label: 'Getting Started',
+              label: '开始使用',
               to: '/docs/intro',
             },
             {
-              label: 'Interactive Course',
+              label: '互动课程',
               href: 'pathname:///course/index.html',
             },
           ],
         },
         {
-          title: 'Community',
+          title: '社区',
           items: [
             {
-              label: 'Blog',
+              label: '博客',
               to: '/blog',
             },
             {
-              label: 'GitHub Discussions',
-              href: 'https://github.com/awslabs/cli-agent-orchestrator/discussions',
+              label: 'GitHub 讨论',
+              href: 'https://github.com/musey168/museloop/discussions',
             },
             {
-              label: 'GitHub Issues',
-              href: 'https://github.com/awslabs/cli-agent-orchestrator/issues',
+              label: 'GitHub Issue',
+              href: 'https://github.com/musey168/museloop/issues',
             },
           ],
         },
       ],
-      copyright: `Copyright © ${new Date().getFullYear()} Amazon.com, Inc. or its affiliates. All Rights Reserved. Licensed under Apache-2.0`,
     },
     prism: {
       theme: prismThemes.github,

@@ -4,8 +4,8 @@
 
 When an agent calls the `send_message` tool with a `receiver_id` and a `message`, the message is queued in the database and delivered to the target terminal's input area as a bracketed paste. On the tmux backend, how the bracketing is applied depends on the host's tmux version (issue #413):
 
-- **tmux < 3.7**: CAO wraps the buffer in hand-crafted `ESC [200~` / `ESC [201~` markers and pastes with `paste-buffer -r`. This guarantees bracketed framing even for TUIs that never enable bracketed paste mode (DECSET 2004) themselves — e.g. kiro-cli — so multi-line messages arrive as one input.
-- **tmux >= 3.7**: pasted buffer content passes through `vis(3)` sanitization (hardening against bracket-end injection), so hand-crafted markers would render as literal `^[[200~` garbage. CAO loads only the raw message bytes and pastes with `paste-buffer -p`; tmux emits genuine markers conditionally on the pane's DECSET 2004 state. TUIs that never enable 2004 receive raw text and multi-line content submits per line — tmux-sanctioned semantics with no workaround short of `paste-buffer -S`, which CAO refuses because it bypasses the sanitization.
+- **tmux < 3.7**: museloop wraps the buffer in hand-crafted `ESC [200~` / `ESC [201~` markers and pastes with `paste-buffer -r`. This guarantees bracketed framing even for TUIs that never enable bracketed paste mode (DECSET 2004) themselves — e.g. kiro-cli — so multi-line messages arrive as one input.
+- **tmux >= 3.7**: pasted buffer content passes through `vis(3)` sanitization (hardening against bracket-end injection), so hand-crafted markers would render as literal `^[[200~` garbage. museloop loads only the raw message bytes and pastes with `paste-buffer -p`; tmux emits genuine markers conditionally on the pane's DECSET 2004 state. TUIs that never enable 2004 receive raw text and multi-line content submits per line — tmux-sanctioned semantics with no workaround short of `paste-buffer -S`, which museloop refuses because it bypasses the sanitization.
 
 Delivery has four main paths:
 
@@ -21,13 +21,13 @@ A few other callers start a delivery attempt too, such as the delegation callbac
 `deliver_pending()` reads the PENDING message, checks the terminal's status, marks the message DELIVERED, and then sends it. Two paths that ran that sequence for the same terminal at the same moment could both read the same message and deliver it twice (issue #406). Two locks prevent that:
 
 - **Within one server**: `deliver_pending()` takes a per-terminal lock and runs the whole sequence (`_deliver_pending_locked()`) under it. Deliveries to one terminal run one after another; deliveries to different terminals do not wait for each other.
-- **Across servers**: `cao-server` takes an exclusive `flock` on `$CAO_HOME_DIR/server.lock` at startup and refuses to start when another server holds it. Two servers on one data directory would each sweep the same pending messages, which the in-process lock cannot see.
+- **Across servers**: `museloop-server` takes an exclusive `flock` on `$MUSELOOP_HOME_DIR/server.lock` at startup and refuses to start when another server holds it. Two servers on one data directory would each sweep the same pending messages, which the in-process lock cannot see.
 
 ## Standard Delivery
 
 By default, messages are only delivered when the terminal status is **IDLE** or **COMPLETED**. This ensures the provider's TUI is ready to accept input and the message won't be lost or corrupt the terminal state.
 
-The send itself (`dispatch_input`) has its own guard, the WAITING_USER_ANSWER guard. A terminal is in WAITING_USER_ANSWER when its agent has a question or approval dialog open for a human. For a provider that sets `blocks_orchestrated_input_while_waiting_user_answer`, `dispatch_input` refuses every orchestrated input (input CAO sends on an agent's behalf, which includes inbox messages) while the terminal is in that state (issue #896). This covers a dialog that opens between the status check and the paste: the send is refused, the message goes back to PENDING, and a later status event or the reconcile sweep delivers it once the dialog closes. A terminal whose status is ERROR (the provider process may have exited) is refused too; that message is marked FAILED.
+The send itself (`dispatch_input`) has its own guard, the WAITING_USER_ANSWER guard. A terminal is in WAITING_USER_ANSWER when its agent has a question or approval dialog open for a human. For a provider that sets `blocks_orchestrated_input_while_waiting_user_answer`, `dispatch_input` refuses every orchestrated input (input museloop sends on an agent's behalf, which includes inbox messages) while the terminal is in that state (issue #896). This covers a dialog that opens between the status check and the paste: the send is refused, the message goes back to PENDING, and a later status event or the reconcile sweep delivers it once the dialog closes. A terminal whose status is ERROR (the provider process may have exited) is refused too; that message is marked FAILED.
 
 ## Submit Confirmation
 
@@ -57,7 +57,7 @@ Cost: a healthy delivery pays one or two status reads. A dropped one holds **tha
 
 The confirmation does not run in three cases:
 
-- **The setting is off.** Set `CAO_INBOX_SUBMIT_CONFIRMATION=false` before starting `cao-server` to turn the confirmation off; deliveries then behave as before #78 (paste, Enter, done).
+- **The setting is off.** Set `MUSELOOP_INBOX_SUBMIT_CONFIRMATION=false` before starting `museloop-server` to turn the confirmation off; deliveries then behave as before #78 (paste, Enter, done).
 - **Eager deliveries** (see below). The receiver was already PROCESSING when the message was sent, or in WAITING_USER_ANSWER on a provider that does not set `blocks_orchestrated_input_while_waiting_user_answer` (a provider that sets it has the message held as PENDING instead). A status that left the ready state therefore proves nothing.
 - **The herdr TUI backend.** Its inbox service delivers on herdr events from its asyncio event loop, and the blocking wait would stall event handling for the whole session. The skip is per backend, so it applies to every delivery there, including the immediate attempt and the sweeps. The Herdr app backend delivers on a worker thread and does run the confirmation.
 
@@ -81,11 +81,11 @@ reconcile sweep, once the dialog closes.
 
 ### Enabling
 
-Set the environment variable before starting the CAO server:
+Set the environment variable before starting the museloop server:
 
 ```bash
-export CAO_EAGER_INBOX_DELIVERY=true
-cao-server
+export MUSELOOP_EAGER_INBOX_DELIVERY=true
+museloop-server
 ```
 
 When disabled (default), delivery behavior is unchanged -- messages wait for IDLE or COMPLETED.
@@ -94,7 +94,7 @@ When disabled (default), delivery behavior is unchanged -- messages wait for IDL
 
 Eager delivery requires both conditions to be true:
 
-1. **Environment variable** (`CAO_EAGER_INBOX_DELIVERY=true`): global kill-switch for operators
+1. **Environment variable** (`MUSELOOP_EAGER_INBOX_DELIVERY=true`): global kill-switch for operators
 2. **Provider capability** (`accepts_input_while_processing = True`): per-provider opt-in
 
 This prevents accidental delivery to providers whose TUIs would be corrupted by unsolicited input during processing.

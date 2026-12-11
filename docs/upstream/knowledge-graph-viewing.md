@@ -1,10 +1,10 @@
 # Knowledge graph — the graph layer & how to view it
 
-CAO can project a subsystem's state (memory first) into a **standard, typed
+museloop can project a subsystem's state (memory first) into a **standard, typed
 graph** and hand it to whatever engine you want to render or store it. The
 thesis is deliberately small:
 
-> **CAO emits a standard `GraphView`; you bring the engine.**
+> **museloop emits a standard `GraphView`; you bring the engine.**
 
 The **primary way to see your graph is the web UI**: the `web/` single-page app
 has a **Memory tab** with a List⇄Graph toggle that renders your real memory
@@ -15,9 +15,9 @@ Obsidian/Gephi, or the built-in Sigma renderer inside an MCP-Apps host. This doc
 explains the design (for the "how is this built" reader) and then gives
 copy-pasteable steps to actually see your graph (for the "just show me" reader).
 
-> **Ports in this doc are examples.** `cao-server` defaults to `127.0.0.1:9889`
-> (`CAO_API_PORT`); the web dev server runs on `5173` and proxies to it — match
-> your own `CAO_API_PORT`.
+> **Ports in this doc are examples.** `museloop-server` defaults to `127.0.0.1:9889`
+> (`MUSELOOP_API_PORT`); the web dev server runs on `5173` and proxies to it — match
+> your own `MUSELOOP_API_PORT`.
 
 ## Design in brief
 
@@ -27,7 +27,7 @@ Two pluggable axes sit on either side of the `GraphView` contract:
   first (and today only real) provider; `stub` exists to prove the seam is
   heterogeneous. Register more with `@register_provider("name")`.
 - **Sinks** — consume a `GraphView` → *some target*. Built in: the in-host
-  Sigma **renderer** (`ui://cao/graph`), plus three file exporters —
+  Sigma **renderer** (`ui://museloop/graph`), plus three file exporters —
   **OKF**, **Obsidian**, and **GraphML**. Register more with
   `@register_sink("name")`.
 
@@ -39,9 +39,9 @@ Two pluggable axes sit on either side of the `GraphView` contract:
              ┌──────────────────┬──────────────────────────────────┼─────────────────────┐
              ▼                  ▼                     ▼              ▼                     ▼
      web/ Memory tab    render_graph_view       OKF sink      Obsidian sink         GraphML sink
-     (Sigma in the      (ui://cao/graph,        (md bundle)   (wiki-linked vault)   (.graphml XML)
+     (Sigma in the      (ui://museloop/graph,        (md bundle)   (wiki-linked vault)   (.graphml XML)
       React SPA)         Sigma in MCP host)          │              │                     │
-                                                     └──── files under CAO_GRAPH_EXPORT_ROOT ┘
+                                                     └──── files under MUSELOOP_GRAPH_EXPORT_ROOT ┘
 ```
 
 *Text description:* a provider projects a subsystem into a single `GraphView`
@@ -54,7 +54,7 @@ registries.
 
 ### The `GraphView` contract
 
-Source: `src/cli_agent_orchestrator/graph/models.py`.
+Source: `src/museloop/graph/models.py`.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -82,7 +82,7 @@ The **edge-type taxonomy** (`EdgeType`) is a closed enum organized by family:
 
 ## What the memory provider projects
 
-Source: `src/cli_agent_orchestrator/graph/providers/memory.py`.
+Source: `src/museloop/graph/providers/memory.py`.
 
 `MemoryGraphProvider` projects **one memory scope's wiki** into a graph, keyed
 by `(scope, scope_id)`:
@@ -117,7 +117,7 @@ contradiction check) **in-request**. Profiling `scope=global` measured this at
 **~30s typical and up to ~148s under load** — the dominant cost is the
 ripgrep-based `stale_claim` detector (~95 `rg` subprocess spawns), not the LLM
 detector. Because that can exceed the frontend's 120s fetch budget, the
-projection is now **cached** (`src/cli_agent_orchestrator/graph/cache.py`).
+projection is now **cached** (`src/museloop/graph/cache.py`).
 
 - The **projected `GraphView` is cached per `(provider, scope, scope_id)`** with
   a **300-second TTL** (`DEFAULT_TTL_S = 300.0`).
@@ -145,7 +145,7 @@ projection is now **cached** (`src/cli_agent_orchestrator/graph/cache.py`).
 
 ## The API
 
-Two routes, in `src/cli_agent_orchestrator/api/main.py`. Both take the provider
+Two routes, in `src/museloop/api/main.py`. Both take the provider
 name as a path segment and forward all query params to the provider as filters.
 These are still the right tool for **scripting / no-UI** use.
 
@@ -164,20 +164,20 @@ Returns the `GraphView` wire shape: `{"nodes": [...], "edges": [...], "meta": {.
 curl -s "http://127.0.0.1:9889/graph/memory?scope=global" | jq
 
 # A specific project scope
-curl -s "http://127.0.0.1:9889/graph/memory?scope=project&scope_id=github-com-awslabs-cli-agent-orchestrator" | jq
+curl -s "http://127.0.0.1:9889/graph/memory?scope=project&scope_id=github-com-musey168-museloop" | jq
 ```
 
 #### Finding your `scope_id`
 
 `scope_id` is the **canonical project id** resolved by
 `resolve_project_id` (`services/memory_service.py`): the git-remote-derived,
-auth-stripped identity — e.g. `github-com-awslabs-cli-agent-orchestrator` — or a
+auth-stripped identity — e.g. `github-com-musey168-museloop` — or a
 `sha256(realpath(cwd))[:12]` fallback for a repo with no remote. In practice the
 scope_ids on your machine are the **directory names** under the memory root:
 
 ```bash
-ls ~/.aws/cli-agent-orchestrator/memory/
-# → global  github-com-awslabs-cli-agent-orchestrator  <12-hex-hash>  …
+ls ~/.aws/museloop/memory/
+# → global  github-com-musey168-museloop  <12-hex-hash>  …
 ```
 
 `global` has **no** `scope_id`. `project` scopes use the canonical id / dir
@@ -191,7 +191,7 @@ Request body (`GraphExportRequest`):
 | Field | Type | Notes |
 |---|---|---|
 | `sink` | `str` | `okf`, `obsidian`, or `graphml`. Unregistered → **404**. |
-| `dest` | `str` | Destination **relative to** `CAO_GRAPH_EXPORT_ROOT` (a directory for `okf`/`obsidian`, a filename for `graphml`). Traversal/escape → **400**. |
+| `dest` | `str` | Destination **relative to** `MUSELOOP_GRAPH_EXPORT_ROOT` (a directory for `okf`/`obsidian`, a filename for `graphml`). Traversal/escape → **400**. |
 | `options` | `dict` | Opaque, forwarded per-sink; the route never inspects it. |
 
 Query params (`scope`, `scope_id`) are still forwarded to the provider, exactly
@@ -206,9 +206,9 @@ curl -s -X POST \
 
 # Export a project scope to a single GraphML file
 curl -s -X POST \
-  "http://127.0.0.1:9889/graph/memory/export?scope=project&scope_id=github-com-awslabs-cli-agent-orchestrator" \
+  "http://127.0.0.1:9889/graph/memory/export?scope=project&scope_id=github-com-musey168-museloop" \
   -H 'Content-Type: application/json' \
-  -d '{"sink":"graphml","dest":"cao.graphml","options":{}}' | jq
+  -d '{"sink":"graphml","dest":"museloop.graphml","options":{}}' | jq
 ```
 
 The built sinks:
@@ -226,40 +226,40 @@ summaries), so access is gated. The behaviors below are enforced in code, not
 aspirational.
 
 - **Reads are scope-gated (D5).** `GET /graph/{provider}` requires any of
-  `cao:read` / `cao:write` / `cao:admin` (read is the floor), identical to
+  `museloop:read` / `museloop:write` / `museloop:admin` (read is the floor), identical to
   `/events`. This **supersedes** the earlier "ungated by design" (FR-12)
   wording — an unauthenticated caller must not read the graph.
 - **Private tiers are refused outright.** `scope=session` or `scope=agent` is
-  rejected with **400** even for an authed `cao:read` caller (case-insensitive
+  rejected with **400** even for an authed `museloop:read` caller (case-insensitive
   check). The graph API never exposes private tiers — mirrors `/memory/export`.
 - **Exports are write-scoped.** `POST /graph/{provider}/export` requires
-  `cao:write` / `cao:admin`.
+  `museloop:write` / `museloop:admin`.
 - **Secret gate runs before any write.** The serialized view is scanned by
   `secret_gate` **before** the sink is invoked. On a hit the export is rejected
   with **422**, the sink's `export()` is never called, and **nothing is
   written**. The 422 detail names only the matched **pattern**, never the
   matched bytes.
 - **Exports are confined under a root.** `dest` is confined **under**
-  `CAO_GRAPH_EXPORT_ROOT` (default `<CAO_HOME_DIR>/graph-exports`, i.e.
-  `~/.aws/cli-agent-orchestrator/graph-exports`) via `safe_join_under_base` —
+  `MUSELOOP_GRAPH_EXPORT_ROOT` (default `<MUSELOOP_HOME_DIR>/graph-exports`, i.e.
+  `~/.aws/museloop/graph-exports`) via `safe_join_under_base` —
   per-segment validation + realpath containment. An absolute `dest` is accepted
   **only** if it already resolves under the root; `..` traversal, absolute-path
   escape, and symlink escape are all rejected with **400**. There is no
   arbitrary server-side write; **each sink owns confinement** before its first
   write.
 - **Auth-off default: localhost trust.** With no IdP configured
-  (`AUTH0_DOMAIN` / `CAO_AUTH_JWKS_URI` unset), every request is granted the
-  full scope set and nothing is enforced — this is CAO's unauthenticated,
+  (`AUTH0_DOMAIN` / `MUSELOOP_AUTH_JWKS_URI` unset), every request is granted the
+  full scope set and nothing is enforced — this is museloop's unauthenticated,
   **localhost-only** trust model. Keep the server on a trusted loopback host in
   this state. To enforce scopes, configure an IdP (`AUTH0_DOMAIN` /
-  `CAO_AUTH_JWKS_URI`, plus `CAO_AUTH_AUDIENCE` / `CAO_AUTH_ISSUER`); see
+  `MUSELOOP_AUTH_JWKS_URI`, plus `MUSELOOP_AUTH_AUDIENCE` / `MUSELOOP_AUTH_ISSUER`); see
   [`mcp-apps.md`](mcp-apps.md#security) for the full auth layer.
 
 ## Viewing option A — the web UI Memory tab (recommended)
 
 **This is the primary way to view the graph.** The `web/` single-page app has a
 **Memory** tab (the Brain icon) with a **List ⇄ Graph toggle**. Flip it to
-**Graph** and CAO renders your real memory graph with Sigma.js — no MCP host, no
+**Graph** and museloop renders your real memory graph with Sigma.js — no MCP host, no
 export step, no separate page.
 
 What the Graph view gives you (`web/src/components/MemoryGraphView.tsx`,
@@ -275,7 +275,7 @@ What the Graph view gives you (`web/src/components/MemoryGraphView.tsx`,
   untrusted agent output, so they are never rendered as HTML/markdown).
 - **Export to Obsidian** button — exports the currently-loaded scope to an
   Obsidian vault named `<scope>-vault` via `POST /graph/memory/export`, and
-  toasts the resulting path under `CAO_GRAPH_EXPORT_ROOT`. Enabled once a graph
+  toasts the resulting path under `MUSELOOP_GRAPH_EXPORT_ROOT`. Enabled once a graph
   with ≥1 node is loaded.
 - **Shared scope selector** — the scope dropdown is shared with the List view.
   Pick **global** (sends no `scope_id`) or **project** (a `scope_id` text input
@@ -288,13 +288,13 @@ What the Graph view gives you (`web/src/components/MemoryGraphView.tsx`,
 
 The web app is **same-origin** with the API (`api.ts` uses `BASE = ''`). In dev,
 the Vite dev server proxies `/graph`, `/memory`, `/sessions`, `/terminals`,
-`/agents`, `/settings`, `/flows`, and `/health` to `cao-server` on `:9889`
+`/agents`, `/settings`, `/flows`, and `/health` to `museloop-server` on `:9889`
 (`web/vite.config.ts`). So there is **no CORS setup for this path** — do **not**
-set `CAO_CORS_ORIGINS` for the web UI.
+set `MUSELOOP_CORS_ORIGINS` for the web UI.
 
 ```bash
 # Terminal 1 — from the worktree root, start the API server (default :9889).
-uv run cao-server
+uv run museloop-server
 
 # Terminal 2 — start the web dev server (proxies to :9889).
 cd web
@@ -310,21 +310,21 @@ within the 300s TTL are near-instant.
 
 > **If `/graph` 404s**, the running server is stale or not this worktree's code.
 > Stop any other server occupying `:9889` first, then from the worktree root run
-> `uv sync` and `uv run cao-server` again. Confirm the OpenAPI schema lists the
+> `uv sync` and `uv run museloop-server` again. Confirm the OpenAPI schema lists the
 > route: `curl -s http://127.0.0.1:9889/openapi.json | jq '.paths | keys'`
 > should include `/graph/{provider}`.
 
 ### Run recipe (production)
 
-Build the SPA into the package and let `cao-server` serve it directly — still
+Build the SPA into the package and let `museloop-server` serve it directly — still
 same-origin, no proxy:
 
 ```bash
 cd web
-npm run build          # emits static files into src/cli_agent_orchestrator/web_ui/
+npm run build          # emits static files into src/museloop/web_ui/
 ```
 
-`cao-server` then serves the bundled UI at `http://localhost:9889`. Open that,
+`museloop-server` then serves the bundled UI at `http://localhost:9889`. Open that,
 go to the Memory tab, and use the Graph toggle exactly as in dev.
 
 ## Viewing option B — file exports (Obsidian / GraphML)
@@ -338,11 +338,11 @@ file. No web build, no MCP host.
 curl -s -X POST "http://127.0.0.1:9889/graph/memory/export?scope=global" \
   -H 'Content-Type: application/json' \
   -d '{"sink":"obsidian","dest":"global-vault","options":{}}' | jq -r '.written_files[0]'
-# → ~/.aws/cli-agent-orchestrator/graph-exports/global-vault/<topic>.md
+# → ~/.aws/museloop/graph-exports/global-vault/<topic>.md
 ```
 
 Then in Obsidian: **Open folder as vault** → point at
-`~/.aws/cli-agent-orchestrator/graph-exports/global-vault` → open the **Graph
+`~/.aws/museloop/graph-exports/global-vault` → open the **Graph
 view**. Each node is a note; each `relates_to` / `contradiction` edge is a
 `[[wikilink]]`. (This is exactly what the web UI's **Export to Obsidian** button
 produces.)
@@ -354,21 +354,21 @@ produces.)
 curl -s -X POST "http://127.0.0.1:9889/graph/memory/export?scope=global" \
   -H 'Content-Type: application/json' \
   -d '{"sink":"graphml","dest":"global.graphml","options":{}}' | jq -r '.written_files[0]'
-# → ~/.aws/cli-agent-orchestrator/graph-exports/global.graphml
+# → ~/.aws/museloop/graph-exports/global.graphml
 ```
 
 ```python
 import networkx as nx
-g = nx.read_graphml("~/.aws/cli-agent-orchestrator/graph-exports/global.graphml")
+g = nx.read_graphml("~/.aws/museloop/graph-exports/global.graphml")
 print(g.number_of_nodes(), g.number_of_edges())
 ```
 
-Everything lands **under** `CAO_GRAPH_EXPORT_ROOT`; the response's
+Everything lands **under** `MUSELOOP_GRAPH_EXPORT_ROOT`; the response's
 `written_files` gives you the exact paths.
 
-## Viewing option C — the built-in Sigma renderer (`ui://cao/graph`)
+## Viewing option C — the built-in Sigma renderer (`ui://museloop/graph`)
 
-CAO ships a Sigma.js renderer as an **MCP App** (SEP-1865). It polls
+museloop ships a Sigma.js renderer as an **MCP App** (SEP-1865). It polls
 `render_graph_view` every 30s and mounts a Sigma canvas over a graphology graph.
 Node styling mirrors the contract: hubs are larger, orphans are grey,
 contradiction edges are red.
@@ -382,16 +382,16 @@ Steps:
 
 ```bash
 # 1. Build the view bundles (emits graph.html into apps_static/)
-cd cao_mcp_apps && npm ci && npm run build:all
+cd museloop_mcp_apps && npm ci && npm run build:all
 
 # 2. Enable the surface and run both servers
-export CAO_MCP_APPS_ENABLED=true
-uv run cao-server        # FastAPI + /events on :9889
-uv run cao-mcp-server    # registers render_graph_view + ui://cao/graph
+export MUSELOOP_MCP_APPS_ENABLED=true
+uv run museloop-server        # FastAPI + /events on :9889
+uv run museloop-mcp-server    # registers render_graph_view + ui://museloop/graph
 ```
 
-Then, from an MCP-Apps-capable host connected to `cao-mcp-server`, ask in
-**Agent-mode chat** to render the graph — the host renders the `ui://cao/graph`
+Then, from an MCP-Apps-capable host connected to `museloop-mcp-server`, ask in
+**Agent-mode chat** to render the graph — the host renders the `ui://museloop/graph`
 view. See [`mcp-apps.md`](mcp-apps.md#enabling) for the full enable-and-drive
 flow.
 
@@ -399,7 +399,7 @@ flow.
 > some third-party builds (e.g. Claude "cowork"-style deployments) may **not**
 > implement the MCP-Apps UI capability. In that case you get the tool's JSON
 > output (or a mermaid fallback), **not** the Sigma canvas. That's a host
-> limitation, not a CAO bug — use option A or B instead.
+> limitation, not a museloop bug — use option A or B instead.
 
 > **Node clicks are host-mediated.** Clicking a node calls `onOpenTopic`, which
 > in this build calls `app.silentlyNoteToModel(...)` — it *tells the model* a
@@ -425,7 +425,7 @@ flow.
 > web view, and cache). The ideas below are possible extensions; where issue
 > #348 still lists an unchecked follow-up, that status is called out explicitly.
 
-The thesis this doc opens with — **CAO emits a standard typed `GraphView`; it
+The thesis this doc opens with — **museloop emits a standard typed `GraphView`; it
 does not own the engine** — is what makes growth cheap. Memory is the *first*
 provider, not the only intended one. Any future provider that projects its
 subsystem into the same `{nodes, edges, meta}` shape inherits the renderer and
@@ -434,10 +434,10 @@ engine work. Current behavior is authoritative in the source paths listed under
 [See also](#see-also). Any future provider or sink should be tracked in its own
 issue rather than inferred from this historical roadmap.
 
-### 1. New CAO-subsystem providers
+### 1. New museloop-subsystem providers
 
 The epic anticipates three more providers, each a new `GraphProvider` projecting
-a different CAO subsystem into the same `GraphView`:
+a different museloop subsystem into the same `GraphView`:
 
 - an **orchestration provider** — live fleet topology fed by the SSE event
   stream; the epic notes it would **replace the topology placeholder** currently
@@ -457,7 +457,7 @@ that out is future work, not a shipped guarantee.
 
 ### 2. A broader knowledge-base provider
 
-Beyond CAO's own subsystems, the same seam could project **non-memory knowledge**
+Beyond museloop's own subsystems, the same seam could project **non-memory knowledge**
 — project docs, decisions/ADRs, or an external KB — as just another provider
 emitting the same `GraphView` shape. What lets
 heterogeneous sources *converge* rather than each inventing its own semantics is
@@ -499,19 +499,19 @@ engine.
 ## See also
 
 - [`mcp-apps.md`](mcp-apps.md) — the MCP Apps surface, enabling
-  `CAO_MCP_APPS_ENABLED`, the auth layer, and which hosts render MCP UI.
+  `MUSELOOP_MCP_APPS_ENABLED`, the auth layer, and which hosts render MCP UI.
 - [`web/README.md`](../web/README.md) — the web UI's architecture, the canonical
   dev-vs-production run story, and the Vite proxy config.
 - **Source of truth:**
-  - Contract: `src/cli_agent_orchestrator/graph/models.py`
-  - Providers: `src/cli_agent_orchestrator/graph/providers/`
-  - Cache: `src/cli_agent_orchestrator/graph/cache.py`
-  - Sinks: `src/cli_agent_orchestrator/graph/sinks/`
-  - API routes: `src/cli_agent_orchestrator/api/main.py` (`/graph/{provider}`)
+  - Contract: `src/museloop/graph/models.py`
+  - Providers: `src/museloop/graph/providers/`
+  - Cache: `src/museloop/graph/cache.py`
+  - Sinks: `src/museloop/graph/sinks/`
+  - API routes: `src/museloop/api/main.py` (`/graph/{provider}`)
   - Web UI Graph view: `web/src/components/MemoryGraphView.tsx`,
     `web/src/components/MemoryPanel.tsx`
-  - MCP renderer: `cao_mcp_apps/src/graph/GraphView.tsx`,
+  - MCP renderer: `museloop_mcp_apps/src/graph/GraphView.tsx`,
     `mcp_server/app_tools.py` (`render_graph_view`), `ext_apps/apps.py`
-    (`ui://cao/graph`)
+    (`ui://museloop/graph`)
 </content>
 </invoke>

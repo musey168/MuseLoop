@@ -1,17 +1,17 @@
 # Hermes Provider
 
-CAO can launch Hermes Agent as a built-in provider. By default it starts the
-main `hermes` command. A CAO agent profile can optionally set `hermesProfile`
+museloop can launch Hermes Agent as a built-in provider. By default it starts the
+main `hermes` command. A museloop agent profile can optionally set `hermesProfile`
 to route that agent through a specific Hermes profile wrapper.
 
 ## Prerequisites
 
 - Hermes Agent is installed and authenticated.
 - Hermes Agent is on `PATH`.
-- For CAO multi-agent orchestration from inside Hermes, configure the CAO MCP
-  server in the selected Hermes profile. CAO does not rewrite Hermes
+- For museloop multi-agent orchestration from inside Hermes, configure the museloop MCP
+  server in the selected Hermes profile. museloop does not rewrite Hermes
   `config.yaml` or inject `mcpServers` automatically.
-- Optional: a Hermes profile wrapper is on `PATH` if you want this CAO profile
+- Optional: a Hermes profile wrapper is on `PATH` if you want this museloop profile
   to use a non-default Hermes profile:
 
 ```bash
@@ -19,9 +19,9 @@ hermes profile alias test-worker
 which test-worker
 ```
 
-## CAO Profile
+## museloop Profile
 
-Create a CAO agent profile that selects the Hermes provider:
+Create a museloop agent profile that selects the Hermes provider:
 
 ```yaml
 ---
@@ -48,79 +48,79 @@ role: developer
 You are a helpful developer agent.
 ```
 
-`hermesProfile` is the shell command CAO launches instead of `hermes`. In the
+`hermesProfile` is the shell command museloop launches instead of `hermes`. In the
 example above it is the profile alias created by `hermes profile alias
 test-worker`.
 
 Keep this field separate from `codexProfile`. Codex profiles name a
 `$CODEX_HOME/<name>.config.toml` file (`~/.codex/<name>.config.toml` by
 default) and are passed as `codex --profile <name>`. Hermes profile aliases
-are executable wrapper commands, so CAO launches the alias directly as
+are executable wrapper commands, so museloop launches the alias directly as
 `<alias> chat ...`. Using a Hermes-specific field keeps that command-wrapper
 behavior explicit.
 
 ## Launch
 
 ```bash
-cao launch --agents hermes_developer --auto-approve
-cao launch --agents hermes_developer --yolo
+museloop launch --agents hermes_developer --auto-approve
+museloop launch --agents hermes_developer --yolo
 ```
 
-Without `hermesProfile`, CAO starts Hermes with:
+Without `hermesProfile`, museloop starts Hermes with:
 
 ```bash
-hermes chat --yolo --accept-hooks --source cao
+hermes chat --yolo --accept-hooks --source museloop
 ```
 
-With `hermesProfile: test-worker`, CAO starts Hermes with:
+With `hermesProfile: test-worker`, museloop starts Hermes with:
 
 ```bash
-test-worker chat --yolo --accept-hooks --source cao
+test-worker chat --yolo --accept-hooks --source museloop
 ```
 
-If the CAO agent profile sets `model`, CAO appends `--model <value>`.
+If the museloop agent profile sets `model`, museloop appends `--model <value>`.
 
 ## MCP Configuration
 
-Hermes reads MCP servers from the selected Hermes profile configuration. CAO
-launches Hermes with the right `CAO_TERMINAL_ID` environment variable, but it
+Hermes reads MCP servers from the selected Hermes profile configuration. museloop
+launches Hermes with the right `MUSELOOP_TERMINAL_ID` environment variable, but it
 does not mutate Hermes profile files or create a temporary overlay config.
 
-Because CAO writes no MCP configuration for Hermes, MCP servers declared by
+Because museloop writes no MCP configuration for Hermes, MCP servers declared by
 installed [agent plugins](agent-plugins.md) are **not delivered** to it, and
-`cao install --provider hermes` reports each one it could not deliver
+`museloop install --provider hermes` reports each one it could not deliver
 (`mcp.provider_unsupported`). Agent-plugin *skills* are delivered normally. To
 give a Hermes agent an agent plugin's MCP server, add it to the Hermes profile by
 hand, as below.
 
-To let a Hermes supervisor call CAO orchestration tools such as `assign`,
-`handoff`, and `send_message`, add `cao-mcp-server` to the Hermes profile used
+To let a Hermes supervisor call museloop orchestration tools such as `assign`,
+`handoff`, and `send_message`, add `museloop-mcp-server` to the Hermes profile used
 by `hermesProfile`:
 
 ```yaml
 mcp_servers:
-  cao-mcp-server:
+  museloop-mcp-server:
     enabled: true
-    command: cao-mcp-server
+    command: museloop-mcp-server
     env:
-      CAO_TERMINAL_ID: ${CAO_TERMINAL_ID}
+      MUSELOOP_TERMINAL_ID: ${MUSELOOP_TERMINAL_ID}
 ```
 
-If `cao-mcp-server` is not on `PATH` for Hermes, use an absolute path:
+If `museloop-mcp-server` is not on `PATH` for Hermes, use an absolute path:
 
 ```yaml
 mcp_servers:
-  cao-mcp-server:
+  museloop-mcp-server:
     enabled: true
-    command: /absolute/path/to/cao-mcp-server
+    command: /absolute/path/to/museloop-mcp-server
     env:
-      CAO_TERMINAL_ID: ${CAO_TERMINAL_ID}
+      MUSELOOP_TERMINAL_ID: ${MUSELOOP_TERMINAL_ID}
 ```
 
 Do this in the Hermes profile selected by `hermesProfile` (for example
 `~/.hermes/profiles/test-worker/config.yaml` when using a `test-worker` alias).
-The `CAO_TERMINAL_ID` environment entry is required so each Hermes-launched MCP
-server can identify the CAO terminal it belongs to when calling `send_message`,
+The `MUSELOOP_TERMINAL_ID` environment entry is required so each Hermes-launched MCP
+server can identify the museloop terminal it belongs to when calling `send_message`,
 `assign`, or `handoff`.
 
 ## Prompt Detection
@@ -136,10 +136,10 @@ Defaults prefer stable status-bar signals over prompt symbols:
 If your Hermes profile uses a very different theme, override the patterns:
 
 ```bash
-export CAO_HERMES_IDLE_PROMPT_REGEX='^my-worker > $'
-export CAO_HERMES_PROCESSING_REGEX='working|thinking|interrupt'
-export CAO_HERMES_ASSISTANT_HEADER_REGEX='^--- assistant ---$'
-export CAO_HERMES_USER_PREFIX_REGEX='^User: '
+export MUSELOOP_HERMES_IDLE_PROMPT_REGEX='^my-worker > $'
+export MUSELOOP_HERMES_PROCESSING_REGEX='working|thinking|interrupt'
+export MUSELOOP_HERMES_ASSISTANT_HEADER_REGEX='^--- assistant ---$'
+export MUSELOOP_HERMES_USER_PREFIX_REGEX='^User: '
 ```
 
 ## Interactive Prompt Answers
@@ -153,14 +153,14 @@ For clarify pickers, numeric answers select the corresponding option with
 `Down`/`Enter` key presses. Free-form answers navigate to the `Other` option
 and then submit text input. Other providers may show prompts in their terminal
 output, but they do not currently expose the same structured
-`WAITING_USER_ANSWER` behavior. When CAO adds that behavior to another
+`WAITING_USER_ANSWER` behavior. When museloop adds that behavior to another
 provider, this document should be updated with that provider's prompt contract.
 
 `answer_user_prompt` is bound to the caller's place in the assign/handoff
-tree. A terminal identified by `CAO_TERMINAL_ID` can answer its own prompt or a
+tree. A terminal identified by `MUSELOOP_TERMINAL_ID` can answer its own prompt or a
 prompt on a terminal it created via `assign` or `handoff`; any other target is
 refused before the answer is sent. An external MCP client with no
-`CAO_TERMINAL_ID` (the operator's own shell) is not bound. The same rule covers
+`MUSELOOP_TERMINAL_ID` (the operator's own shell) is not bound. The same rule covers
 `delete_terminal` (locally or on a `target_host` node, which recognises the
 creator through the callback id it recorded) and `send_message` with an explicit
 `receiver_id`, which may also name the caller's own creator or, when the profile
@@ -171,16 +171,16 @@ session.
 
 ## Tool Restrictions
 
-Hermes does not currently expose a CAO-native hard-deny flag equivalent to
-Claude Code `--disallowedTools` or Copilot `--deny-tool`. CAO launches the
+Hermes does not currently expose a museloop-native hard-deny flag equivalent to
+Claude Code `--disallowedTools` or Copilot `--deny-tool`. museloop launches the
 configured Hermes command in `--yolo` mode for unattended orchestration.
 Restrict tools inside the selected Hermes profile itself when you need a
 narrower worker.
 
 ## Notes
 
-- Hermes does not have a CAO-native hard-deny flag for tool restrictions. Keep
+- Hermes does not have a museloop-native hard-deny flag for tool restrictions. Keep
   strict tool policy inside the selected Hermes profile.
 - Runtime skills and MCP servers must be configured in the selected Hermes
-  profile. CAO deliberately avoids mutating Hermes profile configuration so
+  profile. museloop deliberately avoids mutating Hermes profile configuration so
   Hermes session history stays attached to the user's chosen profile.

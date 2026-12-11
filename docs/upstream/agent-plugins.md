@@ -1,11 +1,11 @@
 # Agent Plugins
 
-> **Not the same thing as [Event Plugins](plugins.md).** CAO has two unrelated
+> **Not the same thing as [Event Plugins](plugins.md).** museloop has two unrelated
 > plugin systems. **Agent plugins** are portable packages of skills and MCP
 > servers that conform to the open
 > [Agent Plugins 1.0.0](https://agent-plugins.org/specification) specification
 > and work across many agent clients. **Event plugins** are Python packages that
-> run inside `cao-server` and react to CAO lifecycle events. Different formats,
+> run inside `museloop-server` and react to museloop lifecycle events. Different formats,
 > different audiences, different code. This page is about the first kind.
 
 > **The committed pin lags by one release, and that is structural.** The operator
@@ -13,24 +13,22 @@
 > `command` token, so the manifest cannot execute anything but a released
 > artifact), which means it can only ever name a release that already exists —
 > never the one being built. `scripts/build_agent_plugin.py` refuses a pin whose
-> `cao-ops-mcp-server` does not bound its HTTP requests, and the release workflow's
+> `museloop-ops-mcp-server` does not bound its HTTP requests, and the release workflow's
 > `regenerate-agent-plugin` job rebuilds the packages *after* publishing so the pin
 > advances to the release containing that fix. Until such a release exists the
 > committed package pins the newest published version; a plain rebuild still works,
 > because the boundedness question is asked only when a build would change the pin
 > or when `--require-bounded-client` is passed. How that question is answered, and
 > what the lag means for `make check-agent-plugin`, are described under
-> [CAO's own packages](#caos-own-packages).
-
-
+> [museloop's own packages](#museloops-own-packages).
 
 > [!WARNING]
 > **Installing an agent plugin runs untrusted code and content from that
 > source.** A plugin's skills become instructions injected into your agents'
 > system prompts, and its MCP servers become subprocesses on your machine.
-> CAO implements **no trust model, no signing, and no provenance verification**
+> museloop implements **no trust model, no signing, and no provenance verification**
 > for agent plugins — the specification defers all three to a future revision,
-> and CAO inherits that deferral rather than inventing its own. Install plugins
+> and museloop inherits that deferral rather than inventing its own. Install plugins
 > only from sources you would trust with a shell on your machine.
 
 ## What an agent plugin is
@@ -46,35 +44,35 @@ my-plugin/
 └── mcp.json             # optional; MCP servers (see "MCP servers" below)
 ```
 
-Because the format is an open specification rather than a CAO invention, the
+Because the format is an open specification rather than a museloop invention, the
 same directory is installable by any client that implements Agent Plugins 1.0.0
-— and CAO ships itself in that format too (see
-[CAO's own packages](#caos-own-packages)). The clients CAO itself exercises end
+— and museloop ships itself in that format too (see
+[museloop's own packages](#museloops-own-packages)). The clients museloop itself exercises end
 to end are **Kiro CLI** and **Claude Code**; support in any other client is that
-client's claim to make, not something CAO verifies.
+client's claim to make, not something museloop verifies.
 
 ## Prerequisites
 
-Installing third-party agent plugins into CAO needs nothing beyond CAO itself.
-The two prerequisites below apply to the **`cao` operator package** — the one a
-*foreign* client installs to drive CAO — and are also stated in that package's
+Installing third-party agent plugins into museloop needs nothing beyond museloop itself.
+The two prerequisites below apply to the **`museloop` operator package** — the one a
+*foreign* client installs to drive museloop — and are also stated in that package's
 manifest `description`:
 
 | Prerequisite | Why |
 |---|---|
 | **`uv` on `PATH`** | The packaged MCP server is launched via `uvx`. The specification allows only a single `command` token, so the package cannot bundle a launcher. |
-| **A CAO API server at `http://127.0.0.1:9889`** (`cao-server`) | Every operator tool is an HTTP call to that server. |
-| **`CAO_AUTH_LOCAL_TOKEN`, only when the CAO API has authentication enabled** | Every tool is a scope-gated HTTP call. The server attaches that token as `Authorization: Bearer …`, read from the environment of whatever client launched it — the package itself stores no credential. In IdP mode the client must also export the same `AUTH0_DOMAIN` / `CAO_AUTH_JWKS_URI` the API uses, so the server can tell the auth layer is on; in local-token mode the token alone is enough, because the same variable both enables auth and is the credential. With authentication disabled nothing is sent and no variable is needed. |
+| **A museloop API server at `http://127.0.0.1:9889`** (`museloop-server`) | Every operator tool is an HTTP call to that server. |
+| **`MUSELOOP_AUTH_LOCAL_TOKEN`, only when the museloop API has authentication enabled** | Every tool is a scope-gated HTTP call. The server attaches that token as `Authorization: Bearer …`, read from the environment of whatever client launched it — the package itself stores no credential. In IdP mode the client must also export the same `AUTH0_DOMAIN` / `MUSELOOP_AUTH_JWKS_URI` the API uses, so the server can tell the auth layer is on; in local-token mode the token alone is enough, because the same variable both enables auth and is the credential. With authentication disabled nothing is sent and no variable is needed. |
 
 **The posture is localhost-only.** `SERVER_HOST` defaults to `127.0.0.1`, the
 package never reaches a remote endpoint, and nothing in it opens a listening
-socket. If you override `CAO_API_HOST` or `CAO_API_PORT` to a non-loopback
-address, you have knowingly left that posture — CAO has not silently changed it.
+socket. If you override `MUSELOOP_API_HOST` or `MUSELOOP_API_PORT` to a non-loopback
+address, you have knowingly left that posture — museloop has not silently changed it.
 
-CAO will **not** start a server for you. If `cao-server` is not running, an
+museloop will **not** start a server for you. If `museloop-server` is not running, an
 operator tool call returns a structured error naming the failed operation and
 its cause. Self-starting a long-lived daemon on a fixed local port would take
-the decision of when CAO is listening away from you, so it is rejected rather
+the decision of when museloop is listening away from you, so it is rejected rather
 than merely unimplemented.
 
 ## Managing plugins
@@ -82,36 +80,36 @@ than merely unimplemented.
 > [!NOTE]
 > The command verb below is **decided**. Decision **M1** is recorded as
 > Option A (signed off by the issue author, 2026-09-18, in
-> [the #573 design](issues/573-agent-plugins/design.md)): `cao plugin` names
+> [the #573 design](issues/573-agent-plugins/design.md)): `museloop plugin` names
 > agent plugins. That retracts a roadmap item, because `docs/plugins.md` had
-> promised `cao plugin list / info / enable / disable` for *event* plugins;
-> event plugins get `cao event-plugin …` if that surface is built. Deciding the
+> promised `museloop plugin list / info / enable / disable` for *event* plugins;
+> event plugins get `museloop event-plugin …` if that surface is built. Deciding the
 > verb did not ship it. The surface is still gated; see the "built but not
 > shipped" note further down this section.
 
 ```bash
 # Install from a local directory
-cao plugin add ./path/to/my-plugin
+museloop plugin add ./path/to/my-plugin
 
 # Install from a GitHub repository, optionally at a ref and/or subdirectory
-cao plugin add https://github.com/owner/repo
-cao plugin add https://github.com/owner/repo --ref v1.2.0 --subdir packages/my-plugin
+museloop plugin add https://github.com/owner/repo
+museloop plugin add https://github.com/owner/repo --ref v1.2.0 --subdir packages/my-plugin
 
 # Check a candidate without installing it
-cao plugin validate ./path/to/my-plugin
-cao plugin validate ./path/to/my-plugin --json
+museloop plugin validate ./path/to/my-plugin
+museloop plugin validate ./path/to/my-plugin --json
 
 # See what is installed, and which skill came from where
-cao plugin list
-cao plugin list --json
+museloop plugin list
+museloop plugin list --json
 
 # Remove one (its persistent data is kept unless you ask otherwise)
-cao plugin remove my-plugin
-cao plugin remove my-plugin --purge-data
+museloop plugin remove my-plugin
+museloop plugin remove my-plugin --purge-data
 ```
 
 `--json` on `list` and `validate` emits a machine-readable report for CI and
-scripting. `cao plugin add` and `cao plugin validate` exit non-zero when a
+scripting. `museloop plugin add` and `museloop plugin validate` exit non-zero when a
 plugin is not loadable.
 
 ### Accepted git source spellings
@@ -126,12 +124,12 @@ not to choosing the source kind.
 
 A git source is cloned only over **`https://` or `ssh://`** (URL or `scp`-style
 `git@host:owner/repo.git`) and only from an **allowed host**: `github.com` by
-default. Set `CAO_PLUGIN_ALLOWED_HOSTS` to a comma-separated list of hostnames
+default. Set `MUSELOOP_PLUGIN_ALLOWED_HOSTS` to a comma-separated list of hostnames
 to allow others (an internal GitLab or CodeCommit mirror, for example); the
 list replaces the default, so include `github.com` if you still want it.
 Entries are bare hostnames, matched case-insensitively: no scheme, port or
 path (an entry like `host:8443` matches nothing). A source may name any port
-on an allowed host. The same shape as `CAO_PROFILE_ALLOWED_HOSTS` for
+on an allowed host. The same shape as `MUSELOOP_PROFILE_ALLOWED_HOSTS` for
 profile downloads.
 
 `file://`, `git://`, `http://` and remote-helper spellings such as `ext::` are
@@ -139,7 +137,7 @@ refused before any `git` process starts, as are URLs carrying a query string,
 fragment or embedded credential, and locations that are not git URLs at all
 (a local path reaching the git branch through the API, for instance). For a
 repository on this machine, pass its directory as a plain path source instead.
-Independently of that check, every `git` CAO runs is pinned to
+Independently of that check, every `git` museloop runs is pinned to
 `GIT_ALLOW_PROTOCOL=https:ssh` and `http.followRedirects=false`, so the
 transport rule holds inside git too and an allowed host cannot redirect the
 clone somewhere the allowlist never saw (a renamed repository therefore fails
@@ -148,7 +146,7 @@ with git's own message; retype the new location).
 The `pip`/`uv` requirement spelling is accepted for the two forms that map
 cleanly onto a transport, and rewritten before the clone:
 
-| You type | CAO clones |
+| You type | museloop clones |
 | --- | --- |
 | `git+https://host/path` | `https://host/path` |
 | `git+ssh://host/path` | `ssh://host/path` |
@@ -166,9 +164,9 @@ The same operations are available over the HTTP API — `GET/POST /plugins`,
 > The whole management surface is **built but not shipped**. Requirement 16.5
 > forbade it reaching end users while **M1** was open. M1 is now decided, but
 > shipping is a separate maintainer decision, graduation, tracked in
-> [#1393](https://github.com/awslabs/cli-agent-orchestrator/issues/1393) (moved from [#1244](https://github.com/awslabs/cli-agent-orchestrator/issues/1244)). Until
-> then the surface is off by default and refuses to execute: the `cao plugin` command group and all four
-> HTTP routes are gated on the `CAO_AGENT_PLUGINS_ENABLED` environment variable
+> [#1393](https://github.com/musey168/museloop/issues/1393) (moved from [#1244](https://github.com/musey168/museloop/issues/1244)). Until
+> then the surface is off by default and refuses to execute: the `museloop plugin` command group and all four
+> HTTP routes are gated on the `MUSELOOP_AGENT_PLUGINS_ENABLED` environment variable
 > (`1`/`true`/`yes`), the routes returning 404 and the command group erroring out
 > without it. The web **Plugins** tab is additionally gated off at build time by
 > `PLUGINS_TAB_ENABLED` in `web/src/featureFlags.ts`, and the four TUI rows are
@@ -176,12 +174,12 @@ The same operations are available over the HTTP API — `GET/POST /plugins`,
 > surface before it graduates, export the variable:
 >
 > ```bash
-> export CAO_AGENT_PLUGINS_ENABLED=1
+> export MUSELOOP_AGENT_PLUGINS_ENABLED=1
 > ```
 >
 > Authorization is separate from that gate and still applies once it is open:
-> reads need `cao:read` or better, and install, validate and remove need
-> `cao:write` or `cao:admin`.
+> reads need `museloop:read` or better, and install, validate and remove need
+> `museloop:write` or `museloop:admin`.
 
 ### Removing a plugin while a session is live
 
@@ -189,7 +187,7 @@ Two providers — Kiro CLI and OpenCode — read `SKILL.md` from disk *during* a
 session rather than snapshotting it at launch. Removing a plugin can therefore
 pull a skill out from under an agent that is mid-task and about to load it.
 
-`cao plugin remove` checks running sessions and, if any profile references a
+`museloop plugin remove` checks running sessions and, if any profile references a
 skill this plugin provides, reports which sessions and skills are affected and
 asks for confirmation. It **warns**; it does not refuse — you may legitimately
 want the plugin gone, and blocking removal while any long session runs would
@@ -199,8 +197,8 @@ The web UI applies the same gate before issuing its `DELETE`.
 ## Where things live
 
 ```text
-~/.aws/cli-agent-orchestrator/
-├── agent-plugins/<name>/         # the plugin's own bytes; CAO never modifies them
+~/.aws/museloop/
+├── agent-plugins/<name>/         # the plugin's own bytes; museloop never modifies them
 ├── agent-plugin-data/<name>/     # persistent plugin data; survives updates
 └── skills/                       # the global skill store (projection target)
 ```
@@ -208,7 +206,7 @@ The web UI applies the same gate before issuing its `DELETE`.
 Both directories are created `0o700` (owner-only). `agent-plugin-data/` lives
 *outside* `agent-plugins/` deliberately: an update replaces a plugin's package
 bytes wholesale, and the specification requires persistent data survive that.
-`cao plugin remove` keeps it; `--purge-data` deletes it.
+`museloop plugin remove` keeps it; `--purge-data` deletes it.
 
 ## How plugin skills reach your agents
 
@@ -216,8 +214,8 @@ A plugin's skills are **projected** into the global skill store as managed
 symlinks:
 
 ```text
-~/.aws/cli-agent-orchestrator/skills/<skill-name>
-    -> ~/.aws/cli-agent-orchestrator/agent-plugins/<plugin>/skills/<skill-name>
+~/.aws/museloop/skills/<skill-name>
+    -> ~/.aws/museloop/agent-plugins/<plugin>/skills/<skill-name>
 ```
 
 That single mechanism reaches every provider through the pathway it already
@@ -227,12 +225,12 @@ and OpenCode's config symlink. See
 the collision rules.
 
 On a system where symlink creation is unavailable (Windows without Developer
-Mode or elevation), CAO falls back to copying and reports that it did. You can
+Mode or elevation), museloop falls back to copying and reports that it did. You can
 make the choice explicit with `"skills": {"projection_mode": "copy"}` in
 `settings.json`.
 
-A copied projection carries a `.cao-projection.json` recording a digest of the
-bytes CAO wrote and the skill name it belongs to, and CAO replaces or removes such
+A copied projection carries a `.museloop-projection.json` recording a digest of the
+bytes museloop wrote and the skill name it belongs to, and museloop replaces or removes such
 a directory only when both still hold. So a copy you edited in place is left alone
 and reported rather than overwritten or swept, a copy relocated to another name
 confers no ownership, and a regular file at a projected skill name is never
@@ -261,7 +259,7 @@ excluded.
 
 This is deliberate and fail-closed. Role defaults enumerate what they trust by
 name, and a plugin appears in no role default — so a `supervisor`
-(`@cao-mcp-server`, `fs_read`, `fs_list`, with no `fs_write` and no
+(`@museloop-mcp-server`, `fs_read`, `fs_list`, with no `fs_write` and no
 `execute_bash`, precisely so it must delegate) and a `reviewer` (read-only) keep
 exactly their designed posture when you install a plugin. Plugin servers obey the
 same rule every other tool obeys: appear in the allowlist or do not run.
@@ -288,14 +286,14 @@ the plugin root (`skill.link_escapes_root`), one whose target is missing
 of the package still install. A `skills/<name>` that is itself a symlink
 *contained* in the root stays permitted, as §4.1 requires.
 
-`cao plugin validate` also measures each loaded skill against the Agent Skills
-limits CAO's loader does not enforce: the name pattern `^[a-z0-9]+(-[a-z0-9]+)*$`
+`museloop plugin validate` also measures each loaded skill against the Agent Skills
+limits museloop's loader does not enforce: the name pattern `^[a-z0-9]+(-[a-z0-9]+)*$`
 (`skill.name_pattern`), a name of at most 64 characters (`skill.name_length`), a
 `description` of at most 1024 characters (`skill.description_length`), and a body
 of at most 500 lines after the frontmatter (`skill.body_length`). Each is a
-`WARNING`: CAO still loads and delivers the skill and the exit status is
+`WARNING`: museloop still loads and delivers the skill and the exit status is
 unchanged, but another Agent Skills client may reject it. The codes match the
-`cao-agent-plugin-audit` skill's validator, which reports the same conditions as
+`museloop-agent-plugin-audit` skill's validator, which reports the same conditions as
 failures.
 
 Copy-mode projections are assembled in a staging directory and moved into place
@@ -310,7 +308,7 @@ An MCP defect is scoped to what it actually invalidates. A defect in the
 top-level key, or an `mcpServers` that is not an object — disables MCP for the
 plugin, because there is no well-formed entry left to keep. A defect in **one
 server entry** skips that entry and delivers its siblings, and the package stays
-loadable, so `cao plugin validate` still exits 0. Every per-entry code
+loadable, so `museloop plugin validate` still exits 0. Every per-entry code
 (`mcp.server_invalid`, `mcp.url_invalid`, `mcp.url_insecure`,
 `mcp.headers_invalid`, `mcp.cwd_unsupported`, `mcp.transport_unsupported`) is
 reported at install and launch rather than logged quietly — a missing tool is
@@ -324,10 +322,10 @@ plugin is skipped with a report while its siblings install normally; a missing
 the plugin *before any component loads*, leaving your installed set byte-identical
 to what it was.
 
-Validation never reaches the network. CAO validates against schema bytes
+Validation never reaches the network. museloop validates against schema bytes
 committed to its own repository, because the specification forbids retrieving a
 schema while loading a plugin — which also means a compromised schema host
-cannot change what CAO considers valid.
+cannot change what museloop considers valid.
 
 The schema-pin checks compare the recorded source URL and each schema URL/ID
 against their exact canonical values, separately from checking that the pin's
@@ -336,7 +334,7 @@ validation rule.
 
 ## MCP servers
 
-A plugin may declare MCP servers in an `mcp.json` beside its `plugin.json`. CAO
+A plugin may declare MCP servers in an `mcp.json` beside its `plugin.json`. museloop
 validates it against the pinned `mcp.schema.json`, maps each server into its
 internal MCP configuration, and merges the result into the `mcpServers` of every
 agent profile it installs — the same dict from which each provider's native MCP
@@ -358,7 +356,7 @@ normally.
 
 Launch-time delivery is recomputed rather than persisted on purpose: the mapped
 paths are absolute `${PLUGIN_ROOT}`/`${PLUGIN_DATA}` expansions, so a stored copy
-would go stale the moment `CAO_HOME_DIR` moved or a `--force` reinstall relocated
+would go stale the moment `MUSELOOP_HOME_DIR` moved or a `--force` reinstall relocated
 the root.
 
 The rows above are maintained by hand, but the *classification they describe* is
@@ -369,9 +367,9 @@ code, change these rows too.
 
 When the merge happens matters, and it is worth knowing as an operator:
 
-- **`cao install <agent>`** picks up whatever plugins are installed at that
+- **`museloop install <agent>`** picks up whatever plugins are installed at that
   moment.
-- **`cao plugin add` / `cao plugin remove`** re-materialize the provider configs
+- **`museloop plugin add` / `museloop plugin remove`** re-materialize the provider configs
   of agents you have already installed, so a plugin's servers appear on the
   agents you own without reinstalling each one, and are withdrawn when the plugin
   is removed. This is not cosmetic: `mcpServers` is written into each provider's
@@ -390,41 +388,41 @@ difference is deliberate rather than an inconsistency:
   why the table above lists it as launch time. A removed plugin's server is
   therefore absent from the next launch. A refresh still rewrites
   `<name>.agent.md`, because its prompt bakes in the skill catalog.
-- **OpenCode** shares one `opencode.json` that CAO edits *in place*, and CAO must
+- **OpenCode** shares one `opencode.json` that museloop edits *in place*, and museloop must
   never delete a key it might not own. A removed plugin's server is therefore
   **disabled** (`"enabled": false`), not deleted: OpenCode will not spawn it, and
   re-installing the plugin re-enables it. The trade is that the disabled entry —
   with its now-dangling command — stays visible in `opencode mcp list` until you
-  remove it by hand. CAO now records a fingerprint of each plugin server it writes
+  remove it by hand. museloop now records a fingerprint of each plugin server it writes
   (see [`opencode-cli.md`](opencode-cli.md)), but still disables rather than
   prunes withdrawn entries; pruning on that record is tracked as a follow-up.
 
 Server names collide the way skill names do, and are resolved by the same kind of
 rule rather than by timing. **A server your profile already declares always
-wins** — including CAO's own `cao-mcp-server` — and a plugin's same-named entry is
+wins** — including museloop's own `museloop-mcp-server` — and a plugin's same-named entry is
 dropped with a report rather than merged, renamed, or prefixed. Between two
 plugins claiming one name, the lexicographically smallest plugin name wins.
 Renaming would be worse than dropping: the plugin's own documentation, and any
 skill it ships that names the server, would describe something that no longer
 answers. On OpenCode, that shared `opencode.json` may also hold servers **you**
-wrote by hand; CAO applies the same rule there, dropping a plugin server with a
+wrote by hand; museloop applies the same rule there, dropping a plugin server with a
 report rather than overwriting an entry it cannot prove it placed.
 
-The same restraint applies to the per-agent tool grant OpenCode needs. CAO **merges
+The same restraint applies to the per-agent tool grant OpenCode needs. museloop **merges
 into** `agent.<id>.tools` and withdraws only the `<servername>*` keys it recorded
-granting (in a `cao-grants.json` sidecar beside `opencode.json`) or can place inside
+granting (in a `museloop-grants.json` sidecar beside `opencode.json`) or can place inside
 its own plugin store — so a `model`, `prompt` or `"bash": false` you set on a
-CAO-installed agent survives every install, refresh and uninstall. See
+museloop-installed agent survives every install, refresh and uninstall. See
 [`opencode-cli.md`](opencode-cli.md) for the exact rule.
 
 > **A plugin's MCP servers are commands the plugin chose, run on your machine
-> with your user's permissions.** CAO expands only the two placeholders below,
+> with your user's permissions.** museloop expands only the two placeholders below,
 > keeps every server's working directory and `./`-rooted command inside the
 > plugin's own directory, and warns about credential-shaped values — but it does
 > not sandbox the process, and it cannot: an MCP server is meant to do real work.
 > The consent gate is the untrusted-content warning printed at install time, which
-> is why installing is an explicit act and why `cao plugin validate` exists to let
-> you read `mcp.json` before you install it. CAO's own localhost-only posture is
+> is why installing is an explicit act and why `museloop plugin validate` exists to let
+> you read `mcp.json` before you install it. museloop's own localhost-only posture is
 > unchanged by this: nothing here opens a port or accepts a remote connection.
 
 **An unusable `mcp.json` disables MCP for that plugin and nothing else** — its
@@ -441,14 +439,14 @@ Two placeholders are expanded, and only these two:
 They are expanded **only** in `args` elements, `env` *values*, and `cwd` — never
 in `env` keys, `command`, `url`, or header names and values. Expansion is
 single-pass: text introduced by a replacement is not re-scanned, and any other
-`${...}` is left exactly as written. CAO does not perform any further
+`${...}` is left exactly as written. museloop does not perform any further
 substitution on a mapped entry, because the specification forbids it.
 
 Some entries are rejected, always with a report and never silently:
 
 - **`command` must be one token.** It is never shell-split. A `./`-rooted
   command must resolve inside the plugin root.
-- **`env` must not declare `PLUGIN_ROOT` or `PLUGIN_DATA`.** CAO supplies both
+- **`env` must not declare `PLUGIN_ROOT` or `PLUGIN_DATA`.** museloop supplies both
   itself, after applying the plugin's own `env`; an entry that tries to override
   them is invalidated.
 - **`cwd` must stay contained**, checked after expansion against whichever root
@@ -458,12 +456,12 @@ Some entries are rejected, always with a report and never silently:
 
   | Delivery | Providers | How |
   |---|---|---|
-  | Native field | `codex`, `antigravity_cli`, `opencode_cli`, `kimi_cli`, `qwen_cli` | The format documents a working-directory key, so CAO writes it directly. Codex `mcp_servers.<id>.cwd` and Antigravity `cwd` are documented; OpenCode's `McpLocalConfig.cwd`, FastMCP's `StdioMCPServer.cwd` (Kimi), and Qwen's `MCPServerConfig.cwd` are in their schemas. |
-  | `/bin/sh` wrapper | `grok_cli`, `mcode`, `kiro_cli`, `claude_code`, `cursor_cli`, `copilot_cli`, `omp` | The format has **no** working-directory key, so the command becomes `/bin/sh -c 'cd -- "$1" && shift && exec "$@"' cao-cwd-shim <cwd> <command> <args…>`. `exec` replaces the shell, the environment passes through, and argument boundaries survive because each argument stays a separate argv element. |
+  | Native field | `codex`, `antigravity_cli`, `opencode_cli`, `kimi_cli`, `qwen_cli` | The format documents a working-directory key, so museloop writes it directly. Codex `mcp_servers.<id>.cwd` and Antigravity `cwd` are documented; OpenCode's `McpLocalConfig.cwd`, FastMCP's `StdioMCPServer.cwd` (Kimi), and Qwen's `MCPServerConfig.cwd` are in their schemas. |
+  | `/bin/sh` wrapper | `grok_cli`, `mcode`, `kiro_cli`, `claude_code`, `cursor_cli`, `copilot_cli`, `omp` | The format has **no** working-directory key, so the command becomes `/bin/sh -c 'cd -- "$1" && shift && exec "$@"' museloop-cwd-shim <cwd> <command> <args…>`. `exec` replaces the shell, the environment passes through, and argument boundaries survive because each argument stays a separate argv element. |
   | Nothing to carry | `hermes`, `mock_cli` | These build no MCP configuration at all and already report `mcp.provider_unsupported` per server. |
 
   Each row was checked against that vendor's own MCP documentation on
-  2026-09-16. The table is exhaustive over CAO's providers and a test asserts
+  2026-09-16. The table is exhaustive over museloop's providers and a test asserts
   that, so a newly added provider cannot silently inherit a policy. Only
   agent-plugin entries are wrapped — a `cwd` you wrote in a profile yourself is
   passed through untouched.
@@ -499,26 +497,26 @@ Some entries are rejected, always with a report and never silently:
   no such rule on Codex — they are written as one quoted-key inline table on the
   value side, which expresses any key the specification allows.
 - **Credential-shaped `env` and `headers` values are warned about**, never
-  blocked. The specification forbids credentials there; use `cao env` and CAO's
+  blocked. The specification forbids credentials there; use `museloop env` and museloop's
   secret gate for real secrets.
 
-## CAO's own packages
+## museloop's own packages
 
-CAO ships its own agent plugins, so any Agent-Plugins-compatible client can
-drive a CAO session, extend CAO, author and audit an agent plugin, or build an
-AG-UI client on CAO without CAO-specific integration code:
+museloop ships its own agent plugins, so any Agent-Plugins-compatible client can
+drive a museloop session, extend museloop, author and audit an agent plugin, or build an
+AG-UI client on museloop without museloop-specific integration code:
 
 | Package | Install this if you are… | Skills | Also ships |
 |---|---|---|---|
-| [`cao`](../agent-plugin/cao) | **an operator** driving CAO from another client | `cao-session-management`, `cao-agent-routing`, `cao-supervisor-protocols`, `cao-worker-protocols` | the `cao-ops` MCP server |
-| [`cao-contributor`](../agent-plugin/cao-contributor) | **a contributor** extending CAO itself | `cao-provider`, `cao-event-plugin`, `cao-contributing` | — |
-| [`cao-agent-plugin-lifecycle`](../agent-plugin/cao-agent-plugin-lifecycle) | **an author** writing a new Agent Plugins 1.0.0 package or auditing an existing one | `cao-agent-plugin-creator`, `cao-agent-plugin-audit` | — |
-| [`cao-ag-ui-builder`](../agent-plugin/cao-ag-ui-builder) (name provisional) | **a builder** writing a UI or client on CAO's AG-UI surface, against CAO `main` | `agui-author` | — |
+| [`museloop`](../agent-plugin/museloop) | **an operator** driving museloop from another client | `museloop-session-management`, `museloop-agent-routing`, `museloop-supervisor-protocols`, `museloop-worker-protocols` | the `museloop-ops` MCP server |
+| [`museloop-contributor`](../agent-plugin/museloop-contributor) | **a contributor** extending museloop itself | `museloop-provider`, `museloop-event-plugin`, `museloop-contributing` | — |
+| [`museloop-agent-plugin-lifecycle`](../agent-plugin/museloop-agent-plugin-lifecycle) | **an author** writing a new Agent Plugins 1.0.0 package or auditing an existing one | `museloop-agent-plugin-creator`, `museloop-agent-plugin-audit` | — |
+| [`museloop-ag-ui-builder`](../agent-plugin/museloop-ag-ui-builder) (name provisional) | **a builder** writing a UI or client on museloop's AG-UI surface, against museloop `main` | `agui-author` | — |
 
 The skill names are the folder names you will see under
-`~/.aws/cli-agent-orchestrator/skills/` after installing, which is what makes a
+`~/.aws/museloop/skills/` after installing, which is what makes a
 collision report readable when one of them clashes with a skill you already have.
-Every package is generated from CAO's own `skills/` directory by
+Every package is generated from museloop's own `skills/` directory by
 `scripts/build_agent_plugin.py`, and `make check-agent-plugin` fails if the
 generated packages drift from it — so this table, the packages, and the shipped
 skills cannot disagree for long.
@@ -526,32 +524,32 @@ skills cannot disagree for long.
 Each package also carries a small **Claude Code compatibility overlay**:
 `.claude-plugin/plugin.json` (mirrors the `plugin.json` name, version, description and author; author comes
 from `PACKAGE_AUTHOR` because `claude plugin validate --strict` warns without it) and,
-for `cao`, a `.mcp.json` byte-identical to `mcp.json`. Claude Code (verified
+for `museloop`, a `.mcp.json` byte-identical to `mcp.json`. Claude Code (verified
 against 2.1.226) discovers `skills/` from the standard layout unchanged but
 reads identity and MCP servers only from those two files; every other client
 ignores dot-prefixed entries, and the validator discovers fixed locations only,
 so the overlay changes nothing for Agent-Plugins-conformant clients. It is
 generated and drift-guarded like every other package file.
 
-The operator package's `mcp.json` declares one server, `cao-ops`, launched as
-`uvx --from cli-agent-orchestrator==<version> cao-ops-mcp-server` — the
-**outside-a-session** tool surface. The in-session `cao-mcp-server` is
-deliberately not packaged: it derives its identity from a `CAO_TERMINAL_ID` that
+The operator package's `mcp.json` declares one server, `museloop-ops`, launched as
+`uvx --from museloop==<version> museloop-ops-mcp-server` — the
+**outside-a-session** tool surface. The in-session `museloop-mcp-server` is
+deliberately not packaged: it derives its identity from a `MUSELOOP_TERMINAL_ID` that
 a foreign client does not have, so its orchestration tools would fail on first
 call. The version is pinned exactly, and the build refuses to write a pin that
-is not already published on PyPI. `cao-contributor` ships no `mcp.json` at all:
-authoring skills work through the host agent's own tools and need no CAO
-runtime, so the `uv` and `cao-server` prerequisites do not apply to it.
-`cao-agent-plugin-lifecycle` ships no `mcp.json` either: its skills need no CAO
+is not already published on PyPI. `museloop-contributor` ships no `mcp.json` at all:
+authoring skills work through the host agent's own tools and need no museloop
+runtime, so the `uv` and `museloop-server` prerequisites do not apply to it.
+`museloop-agent-plugin-lifecycle` ships no `mcp.json` either: its skills need no museloop
 runtime, and the audit skill's validator is a standalone script that carries its
-own pinned copy of the schemas. Nor does `cao-ag-ui-builder`: `agui-author`
+own pinned copy of the schemas. Nor does `museloop-ag-ui-builder`: `agui-author`
 teaches the emit-side vocabulary (the six allow-listed generative-UI components
-and the `CUSTOM` `cao.generative_ui` frame they ride in), which an agent sends
-through the `emit_ui` tool CAO already gives it. Its recorded wire trace and the
-gates that guard it live in [`examples/ag-ui/cao-dojo`](../examples/ag-ui/cao-dojo/README.md#recorded-trace-and-drift-checks),
+and the `CUSTOM` `museloop.generative_ui` frame they ride in), which an agent sends
+through the `emit_ui` tool museloop already gives it. Its recorded wire trace and the
+gates that guard it live in [`examples/ag-ui/museloop-dojo`](../examples/ag-ui/museloop-dojo/README.md#recorded-trace-and-drift-checks),
 because a generated package may hold only its manifest, docs and skills.
 
-The build also refuses to write a pin whose published `cao-ops-mcp-server` does
+The build also refuses to write a pin whose published `museloop-ops-mcp-server` does
 not bound its HTTP requests, and it decides that by **inspecting the published
 sdist** for a `timeout=` on every `requests.*` call site. Not by comparing against
 a version floor: a floor encodes "which release contains the fix" as a constant
@@ -584,43 +582,43 @@ listing the drift that follows.
 
 ```bash
 # From a clone
-cao plugin add ./agent-plugin/cao
+museloop plugin add ./agent-plugin/museloop
 
 # From GitHub, without cloning
-cao plugin add https://github.com/awslabs/cli-agent-orchestrator --subdir agent-plugin/cao
+museloop plugin add https://github.com/musey168/museloop --subdir agent-plugin/museloop
 ```
 
-Install `cao` if you want to *use* a fleet; install `cao-contributor` if you
-want to *change CAO*. Keeping them separate means each package's skills all
+Install `museloop` if you want to *use* a fleet; install `museloop-contributor` if you
+want to *change museloop*. Keeping them separate means each package's skills all
 serve one story, rather than every foreign agent carrying repo-development
 instructions it will never act on.
 
-Both packages are generated from CAO's canonical `skills/` tree by
+Both packages are generated from museloop's canonical `skills/` tree by
 `scripts/build_agent_plugin.py` and committed, with `make check-agent-plugin`
 failing CI on any drift.
 
 > [!NOTE]
-> The name `cao-contributor` and the packaged name of the event-plugin authoring
+> The name `museloop-contributor` and the packaged name of the event-plugin authoring
 > skill are provisional, pending maintainer decision **M4**.
 
 ## Install from the marketplace
 
 The repository root carries a marketplace catalog for each client that can add a
 repository as a marketplace, so the four packages above install without
-cloning anything or enabling `CAO_AGENT_PLUGINS_ENABLED`:
+cloning anything or enabling `MUSELOOP_AGENT_PLUGINS_ENABLED`:
 
 ```sh
 # Claude Code
-/plugin marketplace add awslabs/cli-agent-orchestrator
-/plugin install cao@cli-agent-orchestrator
+/plugin marketplace add musey168/museloop
+/plugin install museloop@museloop
 
 # Codex
-codex plugin marketplace add awslabs/cli-agent-orchestrator
-codex plugin add cao@cli-agent-orchestrator
+codex plugin marketplace add musey168/museloop
+codex plugin add museloop@museloop
 ```
 
 Claude Code 2.1.275 or later also installs in one step, for example
-`/plugin install cao --marketplace awslabs/cli-agent-orchestrator`. On an older
+`/plugin install museloop --marketplace musey168/museloop`. On an older
 version, use the two commands above. Claude Code's
 [changelog](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md)
 lists the in-session form under 2.1.275 and the shell form,
@@ -632,15 +630,15 @@ What was run, and where:
   `claude plugin install ...`: Claude Code 2.1.328 and Codex CLI 0.170.0, from a
   local checkout.
 - The shell form of the one-step command,
-  `claude plugin install cao --marketplace awslabs/cli-agent-orchestrator`, with
+  `claude plugin install museloop --marketplace musey168/museloop`, with
   an empty home directory: Claude Code 2.1.332, from the GitHub repository. It
-  added the `cli-agent-orchestrator` marketplace and installed
-  `cao@cli-agent-orchestrator` 2.5.5.
-- The two-step slash form, `/plugin marketplace add awslabs/cli-agent-orchestrator`
-  then `/plugin install cao@cli-agent-orchestrator`, typed at the Claude Code
+  added the `museloop` marketplace and installed
+  `museloop@museloop` 2.5.5.
+- The two-step slash form, `/plugin marketplace add musey168/museloop`
+  then `/plugin install museloop@museloop`, typed at the Claude Code
   prompt with an empty configuration directory: Claude Code 2.1.335, from the
   GitHub repository. The install asked for a scope; user scope installed
-  `cao@cli-agent-orchestrator` 2.5.5.
+  `museloop@museloop` 2.5.5.
 - Not run: the in-session `/plugin install ... --marketplace` form, and any
   Claude Code older than 2.1.328, so the 2.1.275 floor rests on the changelog.
 
@@ -652,50 +650,50 @@ list that writes the per-package manifests, and `make check-agent-plugin` fails
 when either is stale.
 
 **The catalog follows `main`**, not a release tag. A marketplace added from
-`awslabs/cli-agent-orchestrator` receives `main`'s skills, including
-`cao-ag-ui-builder`, which can describe behavior that has not been released.
+`musey168/museloop` receives `main`'s skills, including
+`museloop-ag-ui-builder`, which can describe behavior that has not been released.
 Package versions say what was last pinned, not what `main` contains.
 
-`cao plugin add` remains the route that works across every CAO provider: it
-installs a package into CAO's own skill store and provider configs, which a
+`museloop plugin add` remains the route that works across every museloop provider: it
+installs a package into museloop's own skill store and provider configs, which a
 client-specific marketplace does not do.
 
 ## Trying it in a client
 
-Two routes reach a client, and they are worth keeping apart. **Through CAO** —
-`cao plugin add` then `cao install`, which materializes the plugin's skills and
+Two routes reach a client, and they are worth keeping apart. **Through museloop** —
+`museloop plugin add` then `museloop install`, which materializes the plugin's skills and
 MCP servers into whatever provider you install for. **Directly in a foreign
 client** — install the package with that client's own plugin mechanism, which is
-what makes the package portable rather than CAO-specific.
+what makes the package portable rather than museloop-specific.
 
 Everything below starts from a clone:
 
 ```sh
-cao plugin validate ./agent-plugin/cao     # loadable? skills named? mcp present?
-cao plugin add ./agent-plugin/cao
+museloop plugin validate ./agent-plugin/museloop     # loadable? skills named? mcp present?
+museloop plugin add ./agent-plugin/museloop
 ```
 
 ### Kiro CLI — native, both routes
 
-Kiro reads skills natively. `cao install <profile> --provider kiro_cli` writes
-`skill://` resource globs and the `cao-ops` server straight into the agent JSON,
+Kiro reads skills natively. `museloop install <profile> --provider kiro_cli` writes
+`skill://` resource globs and the `museloop-ops` server straight into the agent JSON,
 so the plugin's four skills and its MCP server are configured at launch:
 
 ```sh
-cao install developer --provider kiro_cli
-# then inspect what CAO emitted:
-#   $CAO_AGENTS_DIR/developer.json -> resources[] has skill:// globs,
-#   mcpServers.cao-ops has PLUGIN_ROOT/PLUGIN_DATA expanded to real paths,
-#   allowedTools does NOT contain "@cao-ops" -- see the grant rule below
+museloop install developer --provider kiro_cli
+# then inspect what museloop emitted:
+#   $MUSELOOP_AGENTS_DIR/developer.json -> resources[] has skill:// globs,
+#   mcpServers.museloop-ops has PLUGIN_ROOT/PLUGIN_DATA expanded to real paths,
+#   allowedTools does NOT contain "@museloop-ops" -- see the grant rule below
 ```
 
 **Delivery is not authorisation, and the difference is deliberate.** A
-plugin-provided MCP server is configured into the profile, but CAO does **not**
+plugin-provided MCP server is configured into the profile, but museloop does **not**
 append `@<server>` to an `allowedTools` list that did not name it. Per issue #573
 AC7, the alternative is worse: `resolve_allowed_tools` appends `@<server>` to any
-allowlist that is not `"*"`, so an unrelated `cao plugin add` would silently widen
+allowlist that is not `"*"`, so an unrelated `museloop plugin add` would silently widen
 every managed agent — including the roles whose defaults exist to *deny*.
-`supervisor` is `@cao-mcp-server, fs_read, fs_list` with no `fs_write` and no
+`supervisor` is `@museloop-mcp-server, fs_read, fs_list` with no `fs_write` and no
 `execute_bash` precisely so that seat must delegate; `reviewer` is read-only by
 the same design. The rule is fail-closed and is not special-cased by role, because
 role defaults enumerate what they trust **by name**.
@@ -706,22 +704,22 @@ An operator opts in by naming the server in the profile's `allowedTools`:
 allowedTools:
   - "@builtin"
   - fs_read
-  - "@cao-ops"              # or a matching glob, or "*" — then it is granted
-  - "@cao-ops-mcp-server"   # what the operations server's own gate asks for
+  - "@museloop-ops"              # or a matching glob, or "*" — then it is granted
+  - "@museloop-ops-mcp-server"   # what the operations server's own gate asks for
 ```
 
-**That agent runs in a CAO terminal, so it needs both entries** (#1062). They
-answer two different checks. `@cao-ops` names the server by the key it is
-declared under, which is how CAO and the provider decide whether the agent may
-see its tools. `@cao-ops-mcp-server` is the grant the operations server itself
+**That agent runs in a museloop terminal, so it needs both entries** (#1062). They
+answer two different checks. `@museloop-ops` names the server by the key it is
+declared under, which is how museloop and the provider decide whether the agent may
+see its tools. `@museloop-ops-mcp-server` is the grant the operations server itself
 requires of a bound terminal on every tool except `decisions_off`; that gate
-reads the fixed selector, not the key, so `@cao-ops` alone is refused with
-`the calling terminal's allowed tools do not include '@cao-ops-mcp-server'`. `"*"`
-covers both. A glob that covers both names, such as `"@cao-ops*"`, satisfies the
-gate and CAO's own server selection, but CAO passes the entry to the provider as
+reads the fixed selector, not the key, so `@museloop-ops` alone is refused with
+`the calling terminal's allowed tools do not include '@museloop-ops-mcp-server'`. `"*"`
+covers both. A glob that covers both names, such as `"@museloop-ops*"`, satisfies the
+gate and museloop's own server selection, but museloop passes the entry to the provider as
 written, so the two explicit entries are the form to rely on. See
-[Tool Restrictions](tool-restrictions.md#cao-ops-mcp-server-gates-the-operations-control-plane-separately).
-A client that runs the plugin **outside** CAO has no `CAO_TERMINAL_ID`, is an
+[Tool Restrictions](tool-restrictions.md#museloop-ops-mcp-server-gates-the-operations-control-plane-separately).
+A client that runs the plugin **outside** museloop has no `MUSELOOP_TERMINAL_ID`, is an
 operator context, and needs neither.
 
 The accepted cost is that a freshly installed plugin's tools are inert until
@@ -730,49 +728,49 @@ replaces was silent. Both halves are asserted by the dog-food recording
 ([steps 3 and 3b](#verified-by-dog-fooding)).
 
 Because Kiro powers install Agent Plugins natively, the same directory is also
-installable directly as a power — no CAO-specific packaging step.
+installable directly as a power — no museloop-specific packaging step.
 
 ### Claude Code — verified against 2.1.226
 
 Claude Code discovers the standard `skills/` layout unchanged, but reads package
 **identity** only from `.claude-plugin/plugin.json` and **MCP servers** only from
 a root `.mcp.json`. Both are generated into each package (see
-[CAO's own packages](#caos-own-packages)), so the strict validator passes:
+[museloop's own packages](#museloops-own-packages)), so the strict validator passes:
 
 ```sh
-claude plugin validate ./agent-plugin/cao
+claude plugin validate ./agent-plugin/museloop
 ```
 
 Install it through Claude Code's marketplace flow (see
 [Install from the marketplace](#install-from-the-marketplace) for the commands),
 then confirm two things independently: the four skills are discovered, and the
-`cao-ops` server appears with its tools callable. With no `cao-server` running,
+`museloop-ops` server appears with its tools callable. With no `museloop-server` running,
 a tool call returns a structured error naming the operation and the cause rather
 than hanging; start one and the same call returns real data:
 
 ```sh
-cao-server &                 # then, from the client, call cao-ops list_sessions
+museloop-server &                 # then, from the client, call museloop-ops list_sessions
                              # -> {"success": true, "sessions": [...]}
 ```
 
 That two-state check is the useful one — it proves the tool is really wired to a
-local CAO rather than merely registered.
+local museloop rather than merely registered.
 
 ### Antigravity CLI, and Gemini-family clients
 
-Antigravity CLI is a CAO provider, and it receives skills by **runtime prompt
+Antigravity CLI is a museloop provider, and it receives skills by **runtime prompt
 injection** plus the `load_skill` MCP tool rather than by reading a skill
 directory (see [skills.md](skills.md) for the per-provider mechanism table):
 
 ```sh
-cao install developer --provider antigravity_cli
+museloop install developer --provider antigravity_cli
 ```
 
-The plugin's skills reach it through CAO's delivery, so no client-side plugin
+The plugin's skills reach it through museloop's delivery, so no client-side plugin
 install is required. For any Gemini-family or other client that accepts an MCP
-server configuration, `agent-plugin/cao/mcp.json` is the portable declaration to
+server configuration, `agent-plugin/museloop/mcp.json` is the portable declaration to
 copy — it is the same `mcpServers` shape the standard defines, pinned to a
-published `cli-agent-orchestrator` version, so it needs no CAO-specific
+published `museloop` version, so it needs no museloop-specific
 translation.
 
 > Verification status, stated plainly: the Kiro path and the Claude Code path
@@ -783,40 +781,40 @@ translation.
 ## Verified by dog-fooding
 
 The pipeline that installs those packages is exercised against itself by a
-**gated** recorder: CAO installs its own [`cao`](../agent-plugin/cao) agent
-plugin through its own `cao plugin` / `cao install` commands and asserts the
+**gated** recorder: museloop installs its own [`museloop`](../agent-plugin/museloop) agent
+plugin through its own `museloop plugin` / `museloop install` commands and asserts the
 result at every step. The GIF below is the captured run — but the prose is not
 the evidence, the **gate** is: the recorder only produces a GIF when the
 asserting script exits `0` and prints its `PASS` marker, so a regressed pipeline
 cannot make a green recording. The CI job
 `Agent Plugins dog-food (shift-left recording)` runs it on every change.
 
-![CAO installing its own cao agent plugin through its own pipeline, asserting each step](media/agent-plugins-dogfood-demo.gif)
+![museloop installing its own museloop agent plugin through its own pipeline, asserting each step](media/agent-plugins-dogfood-demo.gif)
 
 What each step asserts, and why it is the load-bearing one:
 
-1. **`cao plugin validate`** — the manifest is loadable, its four shipped skills
-   are named, and `mcp_present` with the `cao-ops` server.
-2. **`cao plugin add`** — each skill is projected into the skill store as a
+1. **`museloop plugin validate`** — the manifest is loadable, its four shipped skills
+   are named, and `mcp_present` with the `museloop-ops` server.
+2. **`museloop plugin add`** — each skill is projected into the skill store as a
    symlink whose target resolves into the plugin store (asserted on the link
    target, not on `ls` output).
-3. **`cao install … --provider kiro_cli`** — the delivery fix, end to end: the
-   agent JSON carries the `skill://` globs **and** `cao-ops` with
+3. **`museloop install … --provider kiro_cli`** — the delivery fix, end to end: the
+   agent JSON carries the `skill://` globs **and** `museloop-ops` with
    `PLUGIN_ROOT`/`PLUGIN_DATA` expanded to real paths in `env`, and **no**
-   `x-cao-pre-expanded` marker leaked. The profile names no `allowedTools`, so
-   `@cao-ops` is **absent** from the resolved list — the fail-closed rule below,
+   `x-museloop-pre-expanded` marker leaked. The profile names no `allowedTools`, so
+   `@museloop-ops` is **absent** from the resolved list — the fail-closed rule below,
    asserted where it takes effect. A second install (step 3b) of a profile that
-   *does* declare `allowedTools: ["@builtin", fs_read, "@cao-ops", "@cao-ops-mcp-server"]`
+   *does* declare `allowedTools: ["@builtin", fs_read, "@museloop-ops", "@museloop-ops-mcp-server"]`
    gets the grant, so the recording proves both halves of the rule rather than
-   one. The second entry is the one the operations server's gate reads in a CAO
+   one. The second entry is the one the operations server's gate reads in a museloop
    terminal (#1062); the step asserts that it survives into the emitted list.
-4. **`cao install … --provider opencode_cli`** — `opencode.json` gets a real
+4. **`museloop install … --provider opencode_cli`** — `opencode.json` gets a real
    boolean `"enabled": true`; and installing over a user's own same-named entry
    **preserves it and emits a finding** rather than clobbering it.
-5. **`cao plugin remove cao`** — cross-provider removal: **absent** from the
+5. **`museloop plugin remove museloop`** — cross-provider removal: **absent** from the
    rewritten Kiro/Copilot config; **disabled** (`"enabled": false`) on OpenCode's
-   shared config. The opt-in profile keeps its operator-written `@cao-ops` entry
-   through the removal — CAO withdraws the server it configured, not the
+   shared config. The opt-in profile keeps its operator-written `@museloop-ops` entry
+   through the removal — museloop withdraws the server it configured, not the
    allowlist entry it never wrote. The offline run asserts those written shapes;
    a live-gated step additionally observes, via `opencode mcp list` and a
    sentinel wrapper, that a disabled entry is reported `disabled` and **no
@@ -825,14 +823,14 @@ What each step asserts, and why it is the load-bearing one:
 The runnable example, the offline-vs-live assertion matrix, and the recorder are
 in [`examples/agent-plugins/agent-plugins-dogfood/`](../examples/agent-plugins/agent-plugins-dogfood/README.md).
 
-**`cao-agent-plugin-lifecycle` is not exercised by that recording**, which
-installs only `cao`. It is gated in CI by `make check-agent-plugin`, and it is
-**audited by a skill it carries**: the `cao-agent-plugin-audit` validator, run
+**`museloop-agent-plugin-lifecycle` is not exercised by that recording**, which
+installs only `museloop`. It is gated in CI by `make check-agent-plugin`, and it is
+**audited by a skill it carries**: the `museloop-agent-plugin-audit` validator, run
 against the package, reported no fatal, skipped, limit or warning finding at the
 commit that added the package. That audit is not run in CI; rerun it by hand.
 
 ```bash
-uv run --script skills/cao-agent-plugin-audit/scripts/validate_agent_plugin.py ./agent-plugin/cao-agent-plugin-lifecycle
+uv run --script skills/museloop-agent-plugin-audit/scripts/validate_agent_plugin.py ./agent-plugin/museloop-agent-plugin-lifecycle
 ```
 
 At the commit that added the package, this exits `0` and ends with
@@ -840,13 +838,13 @@ At the commit that added the package, this exits `0` and ends with
 advisory is the listing of the manifest's description beside the skills that
 would load, which the audit prints whenever it reads a manifest, for a reader to
 compare. On the same
-package, `CAO_AGENT_PLUGINS_ENABLED=1 cao plugin validate
-./agent-plugin/cao-agent-plugin-lifecycle --json` reports `"loadable": true` and
+package, `MUSELOOP_AGENT_PLUGINS_ENABLED=1 museloop plugin validate
+./agent-plugin/museloop-agent-plugin-lifecycle --json` reports `"loadable": true` and
 no findings, exit `0`.
 
 ## Conformance to Agent Plugins 1.0.0
 
-This table maps each client requirement in Agent Plugins 1.0.0 to the CAO code that
+This table maps each client requirement in Agent Plugins 1.0.0 to the museloop code that
 implements it and the test or corpus case that proves it. The rows follow the
 [client conformance checklist](https://agent-plugins.org/client-implementers/conformance)
 (21 items), with section numbers from the
@@ -854,24 +852,24 @@ implements it and the test or corpus case that proves it. The rows follow the
 non-normative, and the specification governs where they differ. The guide for
 client authors is
 [Implement an Agent Plugins client](https://agent-plugins.org/client-implementers/implement-an-agent-plugins-client).
-A checklist item is split into more than one row where CAO's status differs between
+A checklist item is split into more than one row where museloop's status differs between
 its parts.
 
 The Agent Plugins project's [conformance suite](https://github.com/agentplugins/agent-plugins-conformance)
-does not certify a client. This table is CAO's own record. Each test it names pins the behaviour on its row; for a row marked Not implemented, that is the current behaviour, not the requirement.
+does not certify a client. This table is museloop's own record. Each test it names pins the behaviour on its row; for a row marked Not implemented, that is the current behaviour, not the requirement.
 
 Statuses:
 
-- **Implemented**: CAO does it, and the row names the evidence.
-- **Delegated**: CAO does not launch MCP servers. It writes them into each
+- **Implemented**: museloop does it, and the row names the evidence.
+- **Delegated**: museloop does not launch MCP servers. It writes them into each
   provider's configuration or launch command (see
   [Which providers receive plugin MCP servers](#which-providers-receive-plugin-mcp-servers)),
   and the provider CLI starts and connects to them. A delegated row is a runtime
-  behaviour of that CLI, which CAO's tests do not observe.
-- **Not implemented**: the specification requires it and CAO does not do it.
+  behaviour of that CLI, which museloop's tests do not observe.
+- **Not implemented**: the specification requires it and museloop does not do it.
 - **Not applicable**: the requirement binds someone other than this client.
 
-Code paths are relative to `src/cli_agent_orchestrator/agent_plugins/`, and line
+Code paths are relative to `src/museloop/agent_plugins/`, and line
 numbers are as of `381d21a3`. Test paths are relative to `test/agent_plugins/`. A
 corpus case is a directory under `fixtures/corpus/`, and
 `test_conformance_corpus.py::test_corpus_case` checks its expected findings in
@@ -879,55 +877,55 @@ corpus case is a directory under `fixtures/corpus/`, and
 
 ### Plugin loader
 
-| # | Requirement | Spec | Status | CAO code | Proven by |
+| # | Requirement | Spec | Status | museloop code | Proven by |
 |---|---|---|---|---|---|
 | 1 | Load a plugin from a directory, and reject package paths that resolve outside the root, including through symlinks | §4.1, §11.1.1 | Implemented | `validation.py:232` `validate_plugin`; `containment.py:48` `resolve_within_root`; `manifest.escapes_root` (`validation.py:328`), `skill.escapes_root`, `skill.link_escapes_root` (`:869`), `mcp.escapes_root` (`mcp_mapping.py:972`) | corpus `skill-escapes-root`, `skill-symlink-inside-root`; `test_validation.py::TestTotalityOnHostileInputs::test_manifest_symlinked_outside_the_root`; `test_nested_containment.py::TestNestedLinksAreValidatedBeforeAnythingIsCopied::test_a_nested_link_to_an_external_file_skips_only_that_skill`; `test_mcp_mapping.py::TestLoadAndMap::test_an_mcp_json_symlinked_outside_the_root_is_refused` |
 | 2 | Select local manifest rules from `$schema`, and never retrieve a schema while loading | §5.2 | Implemented | Vendored schemas pinned by sha256 in `schemas/agent_plugins/1.0.0/PIN.json`; `validation.py:155` `_refuse_retrieval`; `manifest.schema_unsupported` (`:450`) | corpus `manifest-unsupported-schema`; `test_schema_pin.py::TestOfflineValidation::test_valid_plugin_validates_with_sockets_blocked`, `::test_unknown_schema_is_rejected_offline_rather_than_fetched`; `test_schema_pin.py::TestRegistryRefusesRetrieval::test_remote_ref_resolution_is_refused` |
 | 3 | Validate the closed `plugin.json` schema, the required `$schema` and `name`, and the name constraints | §5.2, §5.3, §5.5 | Implemented | `manifest.schema_missing` (`validation.py:434`); `_schema_findings` (`:524`), which reports `manifest.invalid` and `manifest.name_invalid` (`:543`) | corpus `manifest-missing-name`, `manifest-bad-name`; `test_validation.py::TestManifestFatality::test_missing_schema_field_is_fatal`, `::test_name_constraint_violations_are_fatal` |
 | 4 | Report and ignore unknown top-level fields | §5.2 | Implemented | `manifest.unknown_field` (`validation.py:511`) | corpus `manifest-unknown-field`; `test_validation.py::TestManifestTolerances::test_unknown_top_level_field_is_a_warning_and_the_plugin_loads` |
-| 5 | Ignore a non-object `extensions`, and ignore unimplemented namespaces without validating their values | §8.1, §11.1.3 | Implemented. CAO implements no namespace, so every well-formed `extensions` member is dropped unread | `manifest.extensions_not_object` (`validation.py:493`); object-valued `extensions` dropped at `:502` | corpus `extensions-not-object`, `extensions-unimplemented-namespace`; `test_validation.py::TestManifestTolerances::test_extension_namespace_contents_are_never_validated` |
+| 5 | Ignore a non-object `extensions`, and ignore unimplemented namespaces without validating their values | §8.1, §11.1.3 | Implemented. museloop implements no namespace, so every well-formed `extensions` member is dropped unread | `manifest.extensions_not_object` (`validation.py:493`); object-valued `extensions` dropped at `:502` | corpus `extensions-not-object`, `extensions-unimplemented-namespace`; `test_validation.py::TestManifestTolerances::test_extension_namespace_contents_are_never_validated` |
 | 6 | Reject other fatal manifest violations before discovering any component | §5.2, §11.3.2 | Implemented | `_validate_plugin_inner` (`validation.py:265`) returns before `_discover_skills` (`:580`) and `_map_mcp` (`:949`) run | corpus `manifest-missing`, `manifest-invalid-json`; `test_conformance_corpus.py::TestCanonicalExample::test_a_fatal_violation_rejects_before_any_component_loads` |
 
 ### Discovery and isolation
 
-| # | Requirement | Spec | Status | CAO code | Proven by |
+| # | Requirement | Spec | Status | museloop code | Proven by |
 |---|---|---|---|---|---|
 | 7 | Discover supported component types only from their fixed locations, and skills only one level deep | §6.1, §7.1 | Implemented | Fixed names `skills` and `mcp.json` (`validation.py:72-73`); `_discover_skills` reads immediate children only (`:624`) | corpus `mcp-present`; `test_validation.py::TestComponentDiscovery::test_skill_discovery_is_not_recursive` |
 | 8 | Treat a missing component location as valid absence | §6.2 | Implemented | `_discover_skills` and `load_and_map` (`mcp_mapping.py:958`) return no finding for an absent location | corpus `skills-absent`; `test_validation.py::TestComponentDiscovery::test_missing_skills_directory_is_not_an_error` |
 | 9a | Isolate an invalid component type, an invalid skill and an invalid MCP entry at their own boundaries | §6.2, §7.1, §7.2.2, §11.3.3 | Implemented | `skills.not_a_directory` (`validation.py:612`); `skill.missing_skill_md` (`:677`); `skill.invalid` (`:699`); `mcp.not_a_file` (`mcp_mapping.py:990`); `mcp.invalid_json` (`:1007`); `mcp.server_invalid` (`:681`) | corpus `skills-not-a-directory`, `skill-invalid-sibling`, `skill-missing-skill-md`, `mcp-invalid`; `test_validation.py::test_property_sibling_independence`; `test_validation.py::TestMcpComponentDiscovery::test_mcp_json_that_is_a_directory_is_skipped` |
-| 9b | Skip a skill that breaks the Agent Skills limits: the name pattern, the 64-character name, the 1024-character description and the 500-line body | §7.1 | **Not implemented**. CAO reports each as a `WARNING` and still loads the skill. Whether to enforce them is an open maintainer question | `agent_skills_limit_violations` (`src/cli_agent_orchestrator/utils/skills.py:232`, outside `agent_plugins/`), reported at `validation.py:719` | `test_skill_limits.py::TestEachLimit::test_a_broken_limit_is_a_warning_and_the_skill_still_loads`, which pins the current non-enforcing behaviour |
-| 10 | Ignore unsupported component types, and support at least one of skills or MCP servers | §7, §11.1.8, §11.3.1 | Implemented. CAO supports both | Discovery reads only the two fixed locations (`validation.py:72-73`), so nothing else in the package is read | Support: `test_validation.py::TestHappyPath::test_skills_are_discovered`, `test_validation.py::TestMcpComponentDiscovery::test_a_valid_mcp_json_is_mapped`. No test plants an unsupported component directory, such as a client-extension directory, and checks that it is ignored |
+| 9b | Skip a skill that breaks the Agent Skills limits: the name pattern, the 64-character name, the 1024-character description and the 500-line body | §7.1 | **Not implemented**. museloop reports each as a `WARNING` and still loads the skill. Whether to enforce them is an open maintainer question | `agent_skills_limit_violations` (`src/museloop/utils/skills.py:232`, outside `agent_plugins/`), reported at `validation.py:719` | `test_skill_limits.py::TestEachLimit::test_a_broken_limit_is_a_warning_and_the_skill_still_loads`, which pins the current non-enforcing behaviour |
+| 10 | Ignore unsupported component types, and support at least one of skills or MCP servers | §7, §11.1.8, §11.3.1 | Implemented. museloop supports both | Discovery reads only the two fixed locations (`validation.py:72-73`), so nothing else in the package is read | Support: `test_validation.py::TestHappyPath::test_skills_are_discovered`, `test_validation.py::TestMcpComponentDiscovery::test_a_valid_mcp_json_is_mapped`. No test plants an unsupported component directory, such as a client-extension directory, and checks that it is ignored |
 
 ### MCP support
 
-| # | Requirement | Spec | Status | CAO code | Proven by |
+| # | Requirement | Spec | Status | museloop code | Proven by |
 |---|---|---|---|---|---|
 | 11 | Support at least one of stdio and Streamable HTTP | §7.2.1 (Transport support) | Implemented, per provider. Eight providers carry stdio, Streamable HTTP and SSE; `opencode_cli`, `codex`, `antigravity_cli` and `qwen_cli` carry stdio only; `hermes` and `mock_cli` have no MCP path, which is reported as `mcp.provider_unsupported` | `PROVIDER_TRANSPORTS` (`mcp_mapping.py:103`) | `test_mcp_launch_delivery.py::TestEveryDeliveringProviderIsCovered::test_every_provider_type_has_a_transport_row`; `test_mcp_mapping.py::TestTransportMatrix::test_http_transports_map_for_providers_that_carry_them`, `::test_a_provider_with_no_mcp_path_reports_provider_unsupported` |
-| 12 | Use each entry's declared transport for the initial connection attempt | §7.2.1 (Transport support) | Delegated. CAO never substitutes a transport: an unsupported one is skipped with `mcp.transport_unsupported` (`mcp_mapping.py:771`, §7.2.2 rule 4). The connection attempt is the provider CLI's | `_map_entry` (`mcp_mapping.py:719`) | CAO's half: `test_mcp_mapping.py::TestTransportMatrix::test_an_unsupported_transport_is_skipped_not_substituted`; `test_mcp_launch_delivery.py::TestKimiCarriesTheDeclaredTransport::test_an_sse_plugin_server_reaches_kimi_as_transport_sse` |
+| 12 | Use each entry's declared transport for the initial connection attempt | §7.2.1 (Transport support) | Delegated. museloop never substitutes a transport: an unsupported one is skipped with `mcp.transport_unsupported` (`mcp_mapping.py:771`, §7.2.2 rule 4). The connection attempt is the provider CLI's | `_map_entry` (`mcp_mapping.py:719`) | museloop's half: `test_mcp_mapping.py::TestTransportMatrix::test_an_unsupported_transport_is_skipped_not_substituted`; `test_mcp_launch_delivery.py::TestKimiCarriesTheDeclaredTransport::test_an_sse_plugin_server_reaches_kimi_as_transport_sse` |
 | 13 | Validate the closed top-level `mcp.json` and each server entry independently | §7.2.1, §7.2.2 | Implemented | `_document_errors` (`mcp_mapping.py:626`); `_server_errors` (`:646`) | corpus `mcp-invalid`; `test_mcp_mapping.py::TestTheDocumentEntryBoundary::test_one_invalid_server_does_not_drop_its_valid_siblings`; `::TestDocumentLevelFailures::test_an_unknown_top_level_key_still_disables_mcp` |
 | 14a | Keep a stdio `command` as one token, never split or placeholder-expanded, and resolve a `./` command against the plugin root | §7.2.1 (stdio) | Implemented | `_map_stdio` (`mcp_mapping.py:816`); `mcp.command_invalid` (`:835`); `mcp.command_escapes_root` (`:849`) | `test_mcp_mapping.py::TestCommandIsOneToken::test_a_command_with_spaces_is_not_split`, `::test_a_command_is_never_placeholder_expanded`, `::test_a_dot_rooted_command_is_resolved_inside_the_plugin`, `::test_a_dot_rooted_command_escaping_the_root_is_skipped` |
-| 14b | Resolve a bare `command` with the platform's executable search | §7.2.1 (stdio) | Delegated. CAO passes a bare name through unchanged, and the provider CLI that spawns the server resolves it | `_map_stdio` (`mcp_mapping.py:860`) | CAO's half: `test_mcp_mapping.py::TestCommandIsOneToken::test_a_bare_command_passes_through_untouched` |
-| 15a | Provide a dedicated, writable `PLUGIN_DATA` directory that survives plugin updates | §9.1 | Implemented. Created owner-only (`0o700`) at install, kept by `cao plugin add --force`, and kept on removal unless purged | `installer.py:198`; `store.py:122` `plugin_data_dir` | `test_installer.py::TestInstallHappyPath::test_install_creates_the_plugin_data_directory`; `test_store.py::TestPluginDataSurvivesUpdates::test_data_survives_a_publish_over_an_existing_name`; `test_install_ordering.py::TestDataDirectoryPrecedesPublish::test_reinstalling_preserves_existing_plugin_data`; `test_store.py::TestPermissions::test_store_directories_are_owner_only` |
-| 15b | Set `PLUGIN_ROOT` and `PLUGIN_DATA` after the configured `env`, and invalidate an entry that declares either name | §9.1, §9.2 | Implemented, in the server configuration CAO writes | `mcp.env_reserved_key` (`mcp_mapping.py:876`); both names set last (`:915-917`) | `test_mcp_mapping.py::TestCaoSuppliedEnv::test_plugin_root_and_data_are_injected`, `::test_a_plugin_declaring_a_reserved_key_invalidates_that_entry` |
-| 15c | Start the subprocess with that `env` overlaid on a base environment | §9.1 | Delegated. The provider CLI chooses the base environment and starts the process. CAO has not traced each provider's spawn path | n/a | none |
+| 14b | Resolve a bare `command` with the platform's executable search | §7.2.1 (stdio) | Delegated. museloop passes a bare name through unchanged, and the provider CLI that spawns the server resolves it | `_map_stdio` (`mcp_mapping.py:860`) | museloop's half: `test_mcp_mapping.py::TestCommandIsOneToken::test_a_bare_command_passes_through_untouched` |
+| 15a | Provide a dedicated, writable `PLUGIN_DATA` directory that survives plugin updates | §9.1 | Implemented. Created owner-only (`0o700`) at install, kept by `museloop plugin add --force`, and kept on removal unless purged | `installer.py:198`; `store.py:122` `plugin_data_dir` | `test_installer.py::TestInstallHappyPath::test_install_creates_the_plugin_data_directory`; `test_store.py::TestPluginDataSurvivesUpdates::test_data_survives_a_publish_over_an_existing_name`; `test_install_ordering.py::TestDataDirectoryPrecedesPublish::test_reinstalling_preserves_existing_plugin_data`; `test_store.py::TestPermissions::test_store_directories_are_owner_only` |
+| 15b | Set `PLUGIN_ROOT` and `PLUGIN_DATA` after the configured `env`, and invalidate an entry that declares either name | §9.1, §9.2 | Implemented, in the server configuration museloop writes | `mcp.env_reserved_key` (`mcp_mapping.py:876`); both names set last (`:915-917`) | `test_mcp_mapping.py::TestMuseloopSuppliedEnv::test_plugin_root_and_data_are_injected`, `::test_a_plugin_declaring_a_reserved_key_invalidates_that_entry` |
+| 15c | Start the subprocess with that `env` overlaid on a base environment | §9.1 | Delegated. The provider CLI chooses the base environment and starts the process. museloop has not traced each provider's spawn path | n/a | none |
 | 16 | Expand only `${PLUGIN_ROOT}` and `${PLUGIN_DATA}`, single-pass, only in `args`, `env` values and `cwd` | §9.2, §11.1.6 | Implemented | `expand_placeholders` (`mcp_mapping.py:275`), called only for `args`, `env` values and `cwd` in `_map_stdio` | `test_mcp_mapping.py::TestExpansionTargets::test_args_elements_are_expanded`, `::test_env_values_are_expanded_but_keys_are_not`, `::test_a_url_is_never_expanded`, `::test_header_names_and_values_are_never_expanded`; `test_mcp_mapping.py::test_property_only_the_two_placeholders_are_replaced`, `::test_property_expansion_is_single_pass`; `test_mcp_delivery.py::TestTheRealSeam::test_an_unrelated_placeholder_stays_literal_in_the_provider_config` |
 | 17a | Default `cwd` to the plugin root; accept only `./`-, `${PLUGIN_ROOT}`- or `${PLUGIN_DATA}`-rooted forms; contain each after expansion | §7.2.1 (stdio), §11.1.7 | Implemented. Providers without a native `cwd` key get a `/bin/sh -c 'cd …'` wrapper, or the entry is skipped with `mcp.cwd_unsupported` where `/bin/sh` is missing | Default at `mcp_mapping.py:891-893`; containment `mcp.cwd_escapes_root` (`:903`); the form is the `cwd` pattern in the pinned `mcp.schema.json`, enforced per entry by `_server_errors` | `test_mcp_mapping.py::TestExpansionTargets::test_cwd_defaults_to_the_plugin_root`, `::test_cwd_is_expanded_and_contained`, `::test_a_plugin_data_rooted_cwd_is_checked_against_plugin_data`; `::TestPerEntryIsolation::test_a_bad_cwd_invalidates_only_that_entry`; `::TestCwdShim::test_the_shim_rewrites_command_and_args_and_drops_cwd`; `::TestCwdUnavailable::test_stdio_entries_are_skipped_and_remote_siblings_still_map`. No test plants a `cwd` in another form, such as a bare `data` |
 | 17b | Remote `url`: absolute HTTP or HTTPS, no user information or fragment, HTTPS off loopback, never expanded | §7.2.1 (Streamable HTTP) | Implemented | `_remote_url_findings` (`mcp_mapping.py:495`); `mcp.url_invalid` (`:506`); `mcp.url_insecure` (`:545`) | `test_mcp_mapping.py::TestRemoteUrlSemantics::test_cleartext_http_is_refused_off_loopback`, `::test_cleartext_http_is_allowed_on_loopback`, `::test_a_structurally_prohibited_url_is_refused` |
 | 17c | Headers: valid HTTP fields, no name repeated under different casing, never expanded | §7.2.1 (Streamable HTTP) | Implemented | `_header_findings` (`mcp_mapping.py:552`) | `test_mcp_mapping.py::TestRemoteHeaderSemantics::test_an_invalid_header_refuses_only_that_entry`, `::test_names_differing_only_in_case_are_a_conflict` |
 | 17d | Never forward configured headers to another origin through a redirect or an SSE endpoint event without user authorization | §7.2.1 (Streamable HTTP) | Delegated. The provider CLI makes the HTTP connection | n/a | none |
-| 18 | Continue loading after an independent MCP server fails to start, connect, authenticate or complete the handshake | §7.2.2 rule 5, §11.3.3 | Delegated. These failures happen in the provider CLI. CAO's configuration-time isolation is row 13 | n/a | none |
+| 18 | Continue loading after an independent MCP server fails to start, connect, authenticate or complete the handshake | §7.2.2 rule 5, §11.3.3 | Delegated. These failures happen in the provider CLI. museloop's configuration-time isolation is row 13 | n/a | none |
 
 ### Versioning
 
-| # | Requirement | Spec | Status | CAO code | Proven by |
+| # | Requirement | Spec | Status | museloop code | Proven by |
 |---|---|---|---|---|---|
-| 19 | Require `mcp.json` to target the same specification version as `plugin.json`; a mismatch disables only MCP | §10.1, §7.2.2 rule 2 | Implemented. CAO pins one version, 1.0.0, so an `mcp.json` targeting another version is caught first by the unsupported-schema check and reported as `mcp.schema_unsupported`. The equality check covers a future second supported version | `mcp.schema_unsupported` (`mcp_mapping.py:361`); `mcp.schema_version_mismatch` (`:379`) | `test_validation.py::TestMcpComponentDiscovery::test_a_version_mismatched_mcp_json_disables_mcp`; `test_mcp_mapping.py::TestDocumentLevelFailures::test_a_version_mismatch_with_plugin_json_disables_mcp` |
-| 20 | Never reassign a published canonical schema identifier to different contents | §10.1 | Not applicable. This binds the specification's publishers. On the client side, CAO pins the bytes it was built against and fails a build when they drift | `schemas/agent_plugins/1.0.0/PIN.json` | `test_schema_pin.py::TestPinIntegrity::test_vendored_bytes_hash_to_the_recorded_value`; `::TestDriftGuard::test_check_fails_on_a_hash_mismatch` |
-| 21 | Let plugins keep targeting older versions under the client's compatibility policy | §10.1 | Implemented. CAO's policy is 1.0.0 only, the only published version, and any other version is rejected with `manifest.schema_unsupported` | `validation.py:450` | `test_validation.py::TestManifestFatality::test_unrecognized_schema_version_is_fatal_and_names_the_pin` |
+| 19 | Require `mcp.json` to target the same specification version as `plugin.json`; a mismatch disables only MCP | §10.1, §7.2.2 rule 2 | Implemented. museloop pins one version, 1.0.0, so an `mcp.json` targeting another version is caught first by the unsupported-schema check and reported as `mcp.schema_unsupported`. The equality check covers a future second supported version | `mcp.schema_unsupported` (`mcp_mapping.py:361`); `mcp.schema_version_mismatch` (`:379`) | `test_validation.py::TestMcpComponentDiscovery::test_a_version_mismatched_mcp_json_disables_mcp`; `test_mcp_mapping.py::TestDocumentLevelFailures::test_a_version_mismatch_with_plugin_json_disables_mcp` |
+| 20 | Never reassign a published canonical schema identifier to different contents | §10.1 | Not applicable. This binds the specification's publishers. On the client side, museloop pins the bytes it was built against and fails a build when they drift | `schemas/agent_plugins/1.0.0/PIN.json` | `test_schema_pin.py::TestPinIntegrity::test_vendored_bytes_hash_to_the_recorded_value`; `::TestDriftGuard::test_check_fails_on_a_hash_mismatch` |
+| 21 | Let plugins keep targeting older versions under the client's compatibility policy | §10.1 | Implemented. museloop's policy is 1.0.0 only, the only published version, and any other version is rejected with `manifest.schema_unsupported` | `validation.py:450` | `test_validation.py::TestManifestFatality::test_unrecognized_schema_version_is_fatal_and_names_the_pin` |
 
 Two requirements fall outside the checklist and are covered above: the default
 working directory (§11.1.7) is row 17a, and the extension-directory rule (§8.2)
-applies only to a namespace a client implements, and CAO implements none.
+applies only to a namespace a client implements, and museloop implements none.
 
 ## Security posture, stated plainly
 
@@ -936,19 +934,19 @@ applies only to a namespace a client implements, and CAO implements none.
 - **Prompt injection is the main exposure.** Plugin skill content flows into
   agents' system prompts. This is not new — `extra_skill_dirs` already admits
   third-party skill content — but installing a plugin is one command rather than
-  a deliberate settings edit. `cao plugin list` shows which plugin contributed
+  a deliberate settings edit. `museloop plugin list` shows which plugin contributed
   each skill, so provenance is always recoverable.
 - **Paths are contained.** Every path a plugin references is resolved with
   realpath and confined to that plugin's own root. A symlink whose target
   resolves inside the root is allowed; one that escapes is rejected, whatever
   the literal path looks like.
 - **No secrets in package data.** The specification forbids credentials in MCP
-  `env` and `headers`. CAO warns when a value looks credential-shaped and does
-  not treat it as a supported mechanism. Use `cao env` and CAO's secret gate
+  `env` and `headers`. museloop warns when a value looks credential-shaped and does
+  not treat it as a supported mechanism. Use `museloop env` and museloop's secret gate
   instead.
 - **A plugin's MCP tools are not auto-authorised.** Installing a plugin configures
   its MCP servers into managed profiles but does **not** add `@<server>` to an
-  `allowedTools` list that did not name it, so `cao plugin add` cannot widen the
+  `allowedTools` list that did not name it, so `museloop plugin add` cannot widen the
   deny-by-design roles. Naming the server (or a matching glob, or `"*"`) is the
   operator's opt-in — see [Kiro CLI](#kiro-cli--native-both-routes).
 - **No schema fetch at load time.** Pinned bytes only.
@@ -956,5 +954,5 @@ applies only to a namespace a client implements, and CAO implements none.
 ## See also
 
 - [Skills](skills.md) — the skill system agent plugins deliver into
-- [Event Plugins](plugins.md) — CAO's *other*, unrelated plugin system
+- [Event Plugins](plugins.md) — museloop's *other*, unrelated plugin system
 - [Agent Plugins 1.0.0 specification](https://agent-plugins.org/specification)

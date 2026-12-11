@@ -2,99 +2,99 @@
 sidebar_position: 2
 ---
 
-# Building with Kiro CLI
+# 使用 Kiro CLI 构建
 
-This guide covers how to use CAO with Kiro CLI, the default provider. Kiro CLI is an AI-powered coding assistant that operates through agent-based conversations with customizable profiles.
+本指南介绍如何以 Kiro CLI（默认 provider）使用 museloop。Kiro CLI 是一个 AI 编程助手，通过带可自定义 profile 的智能体对话来工作。
 
-## Prerequisites
+## 前置条件
 
-1. **AWS Credentials** -- Kiro CLI authenticates via AWS:
+1. **AWS 凭证** —— Kiro CLI 通过 AWS 认证：
    ```bash
    aws configure
-   # Or use SSO, IAM Identity Center, environment variables, etc.
+   # 或使用 SSO、IAM Identity Center、环境变量等
    ```
-2. **Kiro CLI** installed -- follow the official installation instructions at [kiro.dev](https://kiro.dev):
+2. **已安装 Kiro CLI** —— 按 [kiro.dev](https://kiro.dev) 上的官方安装说明操作：
    ```bash
    kiro-cli --version
    ```
-3. **CAO** installed with `cao-server` running.
+3. **已安装 museloop**，且 `museloop-server` 正在运行。
 
-## Launching a Kiro CLI Session
+## 启动 Kiro CLI 会话
 
-Kiro CLI is the default provider, so no `--provider` flag is needed:
+Kiro CLI 是默认 provider，所以不需要 `--provider` 参数：
 
 ```bash
-# Start the server
-cao-server
+# 启动服务
+museloop-server
 
-# Launch (kiro_cli is the default)
-cao launch --agents code_supervisor
+# 启动（kiro_cli 是默认值）
+museloop launch --agents code_supervisor
 ```
 
-Explicitly specifying the provider:
+显式指定 provider：
 
 ```bash
-cao launch --agents code_supervisor --provider kiro_cli
+museloop launch --agents code_supervisor --provider kiro_cli
 ```
 
 :::note
-Kiro CLI **requires** an agent profile -- it cannot be launched without one. Always use `--agents <profile>`.
+Kiro CLI **必须**有智能体 profile —— 没有 profile 就无法启动。始终使用 `--agents <profile>`。
 :::
 
-CAO always passes `--trust-all-tools` to Kiro CLI so agents don't block on tool permission prompts. CAO never passes `--legacy-ui`: it can't be combined with the engine CAO selects, and on its own it drops Kiro to an engine that serves no MCP tools. On the v2 engine, if kiro-cli shows its one-time `--trust-all-tools` consent dialog at startup, CAO accepts it for that session only. On v3, CAO answers no dialog and refuses the launch instead.
+museloop 总是给 Kiro CLI 传 `--trust-all-tools`，这样智能体不会卡在工具权限提示上。museloop 从不传 `--legacy-ui`：它无法与 museloop 选定的引擎组合，而且单用会把 Kiro 降到一个不提供任何 MCP 工具的引擎。在 v2 引擎上，如果 kiro-cli 启动时弹出一次性的 `--trust-all-tools` 同意对话框，museloop 只在该会话里接受它。在 v3 上，museloop 不应答任何对话框，而是拒绝启动。
 
-:::note[Kiro v3 (preview)]
-`cao launch ... --engine v3` runs Kiro's v3 engine. It is opt-in and still in preview: CAO checks the agent's limits before any task is typed, and refuses kiro-cli versions it hasn't verified. Kiro can also run ephemeral helpers, on v3 only. See [Kiro v3 (preview)](https://github.com/awslabs/cli-agent-orchestrator/blob/main/docs/kiro-cli.md#kiro-v3-preview) and [Ephemeral helpers on v3](https://github.com/awslabs/cli-agent-orchestrator/blob/main/docs/kiro-cli.md#ephemeral-helpers-on-v3).
+:::note[Kiro v3（预览）]
+`museloop launch ... --engine v3` 运行 Kiro 的 v3 引擎。它需要显式开启，仍在预览阶段：museloop 在任何任务被敲进去之前检查智能体的上限，并拒绝它没有验证过的 kiro-cli 版本。Kiro 也能运行临时 helper，仅限 v3。参见 [Kiro v3（预览）](https://github.com/musey168/museloop/blob/main/docs/kiro-cli.md#kiro-v3-preview) 和 [v3 上的临时 helper](https://github.com/musey168/museloop/blob/main/docs/kiro-cli.md#ephemeral-helpers-on-v3)。
 :::
 
-## Dual UI Mode
+## 双 UI 模式
 
-Kiro CLI supports two UI modes, and CAO auto-detects which is active:
+Kiro CLI 支持两种 UI 模式，museloop 会自动检测当前是哪一种：
 
-### New TUI (default)
+### 新 TUI（默认）
 
-The latest Kiro CLI uses a rich terminal UI with:
-- Agent name and model displayed in a header bar
-- `ask a question, or describe a task` idle prompt
-- `Credits:` completion markers
-- Progress indicators and credit tracking
+最新的 Kiro CLI 使用带这些元素的丰富终端 UI：
+- 顶栏中显示智能体名称与模型
+- `ask a question, or describe a task` 空闲提示符
+- `Credits:` 完成标记
+- 进度指示与 credits 统计
 
-### Legacy UI
+### 旧 UI
 
-Older versions or `--legacy-ui` flag show:
-- `[profile_name] >` prompt format
-- Green arrow (`>`) response markers
-- ANSI-colored output
+较旧版本或带 `--legacy-ui` 参数时显示：
+- `[profile_name] >` 提示格式
+- 绿色箭头（`>`）响应标记
+- ANSI 彩色输出
 
-CAO's status detection and message extraction work with both modes seamlessly. The provider tries legacy extraction first; if no green arrows are found, it falls back to TUI extraction.
+museloop 的状态检测与消息提取在两种模式下都能正常工作。provider 先尝试旧版提取；如果找不到绿色箭头，就回退到 TUI 提取。
 
-## Profile Requirement
+## Profile 要求
 
-Unlike Claude Code (which can run without a profile), Kiro CLI always needs a profile. CAO sends the profile name to Kiro CLI's `--agent` flag, which resolves to a file in `~/.kiro/agents/`.
+与 Claude Code（可以不带 profile 运行）不同，Kiro CLI 始终需要 profile。museloop 把 profile 名称传给 Kiro CLI 的 `--agent` 参数，它会解析到 `~/.kiro/agents/` 下的一个文件。
 
-When you `cao install developer`, CAO converts the agent profile to Kiro's native JSON format and places the `.json` file in the configured Kiro agents directory (default `~/.kiro/agents/`). The JSON includes the system prompt, model, MCP servers, and skill resources.
+当你 `museloop install developer` 时，museloop 会把智能体 profile 转换成 Kiro 的原生 JSON 格式，并把 `.json` 文件放到配置的 Kiro agents 目录（默认 `~/.kiro/agents/`）。JSON 中包含系统提示词、模型、MCP server 和 skill 资源。
 
-## Custom Agent Directory
+## 自定义智能体目录
 
-Change where Kiro CLI agent profiles are stored:
+更改 Kiro CLI 智能体 profile 的存放位置：
 
 ```bash
-# Via settings.json
-cao config set agents.dirs.kiro_cli /path/to/my/agents
+# 通过 settings.json
+museloop config set agents.dirs.kiro_cli /path/to/my/agents
 
-# Via environment variable
-export CAO_AGENTS_DIR=/path/to/my/agents
+# 通过环境变量
+export MUSELOOP_AGENTS_DIR=/path/to/my/agents
 ```
 
-On the v3 engine, Kiro loads agents only from `~/.kiro/agents`, so a v3 launch with `CAO_AGENTS_DIR` set elsewhere is refused (`kiro_v3_agents_dir_unsupported`). Use the default directory for v3 agents.
+在 v3 引擎上，Kiro 只从 `~/.kiro/agents` 加载智能体，所以把 `MUSELOOP_AGENTS_DIR` 指向别处的 v3 启动会被拒绝（`kiro_v3_agents_dir_unsupported`）。v3 智能体请用默认目录。
 
-## Skill Delivery
+## Skill 投递
 
-CAO skills are delivered to Kiro CLI via native `skill://` resources registered in the agent JSON. When you `cao install` a profile, skill URIs pointing to `~/.aws/cli-agent-orchestrator/skills/` are embedded in the agent config. Kiro CLI loads skill metadata automatically from these URIs; full skill content is fetched via the `load_skill` MCP tool at runtime when the agent needs it.
+museloop 的 skill 通过在智能体 JSON 中注册的原生 `skill://` 资源投递给 Kiro CLI。当你 `museloop install` 一个 profile 时，指向 `~/.aws/museloop/skills/` 的 skill URI 会被嵌进智能体配置。Kiro CLI 自动从这些 URI 加载 skill 元数据；完整的 skill 内容在运行时由智能体按需通过 `load_skill` MCP 工具获取。
 
-## Cross-Provider Supervisor on Kiro
+## Kiro 上的跨 provider supervisor
 
-A common pattern: use Kiro CLI as the supervisor (leveraging its AWS integration) while delegating to Claude Code or Codex workers for implementation:
+一个常见做法：用 Kiro CLI 作 supervisor（利用它的 AWS 集成），把实现任务委派给 Claude Code 或 Codex worker：
 
 ```markdown
 ---
@@ -108,24 +108,24 @@ You are a supervisor agent with AWS expertise. Delegate coding tasks to the
 `developer` agent (runs on Claude Code) and review tasks to `reviewer`.
 ```
 
-## Status Detection
+## 状态检测
 
-The Kiro CLI provider detects terminal states:
+Kiro CLI provider 会检测这些终端状态：
 
-| Status | Indicator |
+| 状态 | 指示 |
 |--------|-----------|
-| IDLE | Agent prompt visible (`ask a question, or describe a task` or `[profile] >`) |
-| PROCESSING | No idle prompt found (agent is generating) |
-| COMPLETED | Response marker present + idle prompt after it |
-| WAITING_USER_ANSWER | Permission prompt (`Allow this action? [y/n/t]:`) |
-| ERROR | Known error indicators (e.g., "Kiro is having trouble responding") |
+| IDLE | 可见智能体提示符（`ask a question, or describe a task` 或 `[profile] >`） |
+| PROCESSING | 找不到空闲提示符（智能体正在生成） |
+| COMPLETED | 存在响应标记，且其后跟着空闲提示符 |
+| WAITING_USER_ANSWER | 权限提示（`Allow this action? [y/n/t]:`） |
+| ERROR | 已知的错误指示（例如 “Kiro is having trouble responding”） |
 
-## Troubleshooting
+## 故障排查
 
-| Issue | Solution |
+| 问题 | 解决方案 |
 |-------|----------|
-| "No agent profile" error | Kiro CLI requires a profile. Ensure you use `--agents <name>` and the profile is installed in `~/.kiro/agents/`. |
-| AWS auth failure | Verify credentials: `aws sts get-caller-identity`. Check that your session/role is valid. |
-| Status stuck on PROCESSING | The TUI may have changed format. Update Kiro CLI and CAO to latest versions. Attach to tmux to inspect output. |
-| Profile not found | Run `cao profile list` to see available profiles. Check `cao config get agents.dirs.kiro_cli` for the scan directory. |
-| Permission prompt blocking | Attach to tmux (`tmux attach -t cao-<session>`) and respond to the prompt manually, or use `--yolo` mode. |
+| “No agent profile” 错误 | Kiro CLI 需要 profile。确认你用了 `--agents <name>`，且 profile 已装到 `~/.kiro/agents/`。 |
+| AWS 认证失败 | 验证凭证：`aws sts get-caller-identity`。检查你的会话/角色是否有效。 |
+| 状态卡在 PROCESSING | TUI 格式可能变了。把 Kiro CLI 和 museloop 更新到最新版。连到 tmux 查看输出。 |
+| 找不到 profile | 运行 `museloop profile list` 查看可用的 profile。用 `museloop config get agents.dirs.kiro_cli` 检查扫描目录。 |
+| 权限提示卡住 | 连到 tmux（`tmux attach -t museloop-<session>`）手动应答提示，或使用 `--yolo` 模式。 |

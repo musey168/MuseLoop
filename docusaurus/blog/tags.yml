@@ -1,46 +1,45 @@
-# Predefined blog tags.
+# 预设的博客标签。
 #
-# `onInlineTags: 'throw'` in docusaurus.config.ts means a post can only use tags
-# listed here, which keeps the taxonomy small instead of growing a near-duplicate
-# tag per post. Needing a new tag is fine — add it in the same PR and explain why
-# in the PR description. Posts may also carry no tags at all.
+# docusaurus.config.ts 里的 `onInlineTags: 'throw'` 意味着文章只能使用这里列出的标签，
+# 这样标签体系不会因为每篇文章都自创一个近义标签而膨胀。需要新标签是正常的——
+# 在同一个 PR 里加上并说明理由。文章也可以完全不带标签。
 
 tutorial:
-  label: Tutorial
+  label: 教程
   permalink: /tutorial
-  description: Step-by-step walkthroughs of a task you can follow end to end.
+  description: 可以照着从头做到尾的分步操作。
 
 deep-dive:
-  label: Deep dive
+  label: 深度解析
   permalink: /deep-dive
-  description: How something works under the hood, and why it was built that way.
+  description: 讲清楚某个东西在内部怎么运转，以及为什么这么设计。
 
 orchestration-patterns:
-  label: Orchestration patterns
+  label: 编排模式
   permalink: /orchestration-patterns
-  description: Working with handoff, assign, and send-message in real workflows.
+  description: 在真实工作流里用 handoff、assign、send-message。
 
 providers:
-  label: Providers
+  label: Provider
   permalink: /providers
-  description: Running CAO against a specific CLI agent provider.
+  description: 让 museloop 对接某个具体的 CLI 智能体 provider。
 
 mcp:
   label: MCP
   permalink: /mcp
-  description: The CAO MCP server, and integrating CAO with other MCP clients.
+  description: museloop 的 MCP server，以及把 museloop 接入其他 MCP 客户端。
 
 case-study:
-  label: Case study
+  label: 案例
   permalink: /case-study
-  description: An account of using CAO on real work, including what didn't work.
+  description: 用 museloop 做真实工作的记录，包括没跑通的部分。
 
 community:
-  label: Community
+  label: 社区
   permalink: /community
-  description: Project news, contributor spotlights, and events.
+  description: 项目动态、贡献者介绍与活动。
 
 physical-ai:
-  label: Physical AI
+  label: 物理世界 AI
   permalink: /physical-ai
-  description: Agents that plan, move, or check machines, in a simulator or in the physical world.
+  description: 在仿真或真实世界里规划、移动、巡检机器的智能体。

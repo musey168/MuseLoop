@@ -1,6 +1,6 @@
 # Tasks: clear GHSA-5p4m-2wfm-xmqj and make the Security Scan log its findings
 
-**Issue:** [#568](https://github.com/awslabs/cli-agent-orchestrator/issues/568)
+**Issue:** [#568](https://github.com/musey168/museloop/issues/568)
 **Requirements:** [requirements.md](requirements.md) · **Design:** [design.md](design.md)
 
 ---
@@ -211,5 +211,5 @@ bash -n scripts/security-scan.sh && scripts/security-scan.sh trivy && \
 | Making `uv export` stop mutating `uv.lock` in **`ci.yml:752`** | OQ-3 — harmless on an ephemeral CI checkout, so it stays out of this PR. The **wrapper** side was fixed here with `--frozen`, because T3's clean-tree criterion required it. |
 | Pinning `js-yaml` in `docusaurus/package.json` `overrides` as a regression floor | OQ-4 / DR-1 — byte-identical lockfile today, so a no-op entry. |
 | Upgrading `docusaurus` to `js-yaml@5.x` | DR-4 — satisfies none of the five `^4.1.0` constraints. |
-| Any change to the shipped `cli-agent-orchestrator` package | Not affected: `js-yaml` appears in no other lockfile, and the unrestricted scan finds nothing elsewhere. |
+| Any change to the shipped `museloop` package | Not affected: `js-yaml` appears in no other lockfile, and the unrestricted scan finds nothing elsewhere. |
 | Trivy 0.73.0 upgrade (the job log notices one is available) | Unrelated to this advisory; the pinned 0.69.3 detects it correctly. |

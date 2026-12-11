@@ -1,7 +1,7 @@
 # Agent Profile Format
 
 Agent profiles are Markdown files with YAML frontmatter. The frontmatter
-configures CAO and the provider; the Markdown body becomes the agent's system
+configures museloop and the provider; the Markdown body becomes the agent's system
 prompt.
 
 ## Structure
@@ -22,18 +22,18 @@ You are a developer agent.
 - `name` (string): profile identifier.
 - `description` (string): concise purpose of the profile.
 
-CAO's named-profile loader supplies the filename as `name` and an empty
+museloop's named-profile loader supplies the filename as `name` and an empty
 description when either value is absent, but explicit values keep profiles
 portable and make profile listings useful.
 
 ## Optional fields
 
-### CAO behavior
+### museloop behavior
 
 - `provider` (string): provider preference for this profile.
 - `role` (string): named tool-access role, such as `supervisor`, `developer`,
   `reviewer`, or `workflow_scout`.
-- `allowedTools` (array of strings): explicit CAO tool allowlist; when present,
+- `allowedTools` (array of strings): explicit museloop tool allowlist; when present,
   it overrides the role defaults.
 - `delegateTools` (array of strings): delegation ceiling, the most this agent may
   grant to workers it creates through `assign`, `handoff` or a workflow step.
@@ -59,7 +59,7 @@ portable and make profile listings useful.
 ### Provider configuration
 
 - `mcpServers` (object): MCP server definitions. Each entry defines either
-  `command` (with optional `args`, `env`, `timeout`) for a server CAO launches,
+  `command` (with optional `args`, `env`, `timeout`) for a server museloop launches,
   or `url` for a remote one, with `type` naming its transport (for example
   `http` or `sse`) and optional `headers` for a remote server that
   authenticates. An entry defining neither is invalid. For a worked example
@@ -74,9 +74,9 @@ portable and make profile listings useful.
   [examples/cohesivity-backend](../examples/cohesivity-backend/README.md).
 - `tools` (array), `toolAliases` (object), and `toolsSettings` (object):
   provider tool configuration. `tools` is the provider's own tool catalog and
-  is passed through to it; it is not the CAO allowlist and does not restrict
+  is passed through to it; it is not the museloop allowlist and does not restrict
   what an agent may call. Use `allowedTools` or `role` for that, including for
-  CAO's own MCP tools, which are granted by the `@cao-mcp-server` selector.
+  museloop's own MCP tools, which are granted by the `@museloop-mcp-server` selector.
   See [Tool Restrictions](tool-restrictions.md).
 - `resources` (array), `hooks` (object), and `useLegacyMcpJson` (boolean):
   provider-native configuration passed through where supported. For Kiro CLI,
@@ -114,7 +114,7 @@ relying on a duplicated compatibility catalog here.
 
 ## Tool restrictions
 
-If neither `role` nor `allowedTools` is set, CAO resolves the profile with the
+If neither `role` nor `allowedTools` is set, museloop resolves the profile with the
 default developer permissions. An explicit `allowedTools` list overrides role
 defaults, including when `role` is unrecognized. An unrecognized `role` with
 no `allowedTools` raises `ValueError` instead of falling open to `["*"]`.
@@ -127,9 +127,9 @@ vocabulary, launch overrides, provider enforcement, and limitations.
 
 Provider selection depends on the operation:
 
-1. `cao install --provider` overrides the profile's `provider`; otherwise
+1. `museloop install --provider` overrides the profile's `provider`; otherwise
    installation uses the profile value and then the default provider.
-2. `cao launch --provider` overrides the profile for the initial session;
+2. `museloop launch --provider` overrides the profile for the initial session;
    otherwise launch uses the profile value and then the default provider.
 3. For a worker created by an agent, a valid `provider` in the worker profile
    overrides the parent's provider. If it is absent or invalid, the worker
@@ -142,15 +142,15 @@ provider guides linked above.
 ## Container-wrapped agents
 
 `container.path_maps` translates paths to temporary prompt or MCP files from
-the host namespace to the namespace visible to a wrapped provider CLI. CAO
+the host namespace to the namespace visible to a wrapped provider CLI. museloop
 rewrites matching prefixes using the longest match; it does not create the
 container or its bind mounts.
 
 ```yaml
 container:
   path_maps:
-    - host: /home/user/.aws/cli-agent-orchestrator/tmp
-      guest: /workspace/cao-tmp
+    - host: /home/user/.aws/museloop/tmp
+      guest: /workspace/museloop-tmp
 provider_init_timeout: 180
 ```
 
@@ -181,7 +181,7 @@ params:
     default: 1
 ```
 
-`params` is CAO-native. CAO never writes it into a provider's agent file or
+`params` is museloop-native. museloop never writes it into a provider's agent file or
 agent JSON.
 
 The rules:
@@ -206,17 +206,17 @@ The rules:
 - `pattern`, `minimum`, `maximum` and `maxLength` are not supported. A profile
   can be installed from a URL, and an author's regex would run on the server.
 
-A profile that breaks a rule is invalid: `cao profile validate` reports it, and
+A profile that breaks a rule is invalid: `museloop profile validate` reports it, and
 the profile write routes refuse it. A profile that is already installed with a
 broken `params` block still loads and launches, as it did before `params`
-existed. CAO ignores the block and logs a warning, and a workflow step that uses
+existed. museloop ignores the block and logs a warning, and a workflow step that uses
 the profile gets no params checks.
 
 "One line" means the text has no line break of any kind: no `\n` or `\r`, and
 none of the other characters Python's `str.splitlines()` splits on, such as
 U+2028.
 
-CAO resolves `${VAR}` placeholders in the whole profile before it reads the
+museloop resolves `${VAR}` placeholders in the whole profile before it reads the
 frontmatter, so do not write `${` inside the `params` block.
 
 A step's values are journaled in plaintext with the run's spec snapshot, so a
@@ -233,35 +233,35 @@ prompt, and you choose which ones to add.
 Install a profile by built-in name, local Markdown file, or HTTPS URL:
 
 ```bash
-cao install developer
-cao install ./my-agent.md
-cao install https://raw.githubusercontent.com/awslabs/cli-agent-orchestrator/main/src/cli_agent_orchestrator/agent_store/developer.md
+museloop install developer
+museloop install ./my-agent.md
+museloop install https://raw.githubusercontent.com/musey168/museloop/main/src/museloop/agent_store/developer.md
 ```
 
 Packaged examples are available in the
-[agent store](https://github.com/awslabs/cli-agent-orchestrator/tree/main/src/cli_agent_orchestrator/agent_store).
+[agent store](https://github.com/musey168/museloop/tree/main/src/museloop/agent_store).
 
 Installing writes a copy of the profile to the shared context directory
-(`agents.dirs.cao_installed`, `~/.aws/cli-agent-orchestrator/agent-context` by
-default). CAO stamps that copy's frontmatter with `x-cao-source-stem`, the
+(`agents.dirs.museloop_installed`, `~/.aws/museloop/agent-context` by
+default). museloop stamps that copy's frontmatter with `x-museloop-source-stem`, the
 name the profile was installed under. The key is reserved: it is written by
-CAO, not authored: a source profile that declares it at the top level of its
-frontmatter has that line replaced by CAO's own at install, and the install is
-refused if the result does not read back as the marker CAO wrote (a quoted or
+museloop, not authored: a source profile that declares it at the top level of its
+frontmatter has that line replaced by museloop's own at install, and the install is
+refused if the result does not read back as the marker museloop wrote (a quoted or
 folded spelling that the YAML parser would resolve to a different value, or the
-key declared inside flow-style `{...}` frontmatter, where CAO cannot replace
-it). Only that top-level entry is CAO's: text inside a `description: |` scalar
+key declared inside flow-style `{...}` frontmatter, where museloop cannot replace
+it). Only that top-level entry is museloop's: text inside a `description: |` scalar
 or a nested key spelled the same way is left exactly as written, and
 frontmatter written as one flow mapping gets the marker as an entry inside the
 braces.
-It lets a reinstall recognise its own earlier copy, and lets `cao install`
+It lets a reinstall recognise its own earlier copy, and lets `museloop install`
 refuse -- for every provider -- a different profile whose `name:` would
 overwrite an installed one: the context copy is what the installed agent reads
 at runtime, and for OpenCode the agent file and `opencode.json` section share
 the same id (see [OpenCode CLI](opencode-cli.md)). The check reads the
 destination itself, so it also holds when the installed copy is shadowed in
 profile discovery by a same-named file in another directory. If
-`agents.dirs.cao_installed` is configured away from its default, copies written
+`agents.dirs.museloop_installed` is configured away from its default, copies written
 by earlier releases to the default directory still count.
 
 ### Profile discovery
@@ -269,8 +269,8 @@ by earlier releases to the default directory still count.
 Search installed profiles by capability when the profile name is not known:
 
 ```bash
-cao profile find "monitor sqs"
-cao profile find "monitor sqs" --limit 3 --json
+museloop profile find "monitor sqs"
+museloop profile find "monitor sqs" --limit 3 --json
 ```
 
 The CLI and the read-only `find_profiles` MCP tool search profile names,

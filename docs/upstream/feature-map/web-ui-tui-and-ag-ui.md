@@ -17,15 +17,15 @@
   ordinary terminals have no marker.
 - The phone agent screen shows recent plain-text output, not full scrollback.
   Its rolling buffer can reset on input or truncate older bytes; the live terminal
-  remains available separately (`src/cli_agent_orchestrator/services/terminal_service.py:6921`,
+  remains available separately (`src/museloop/services/terminal_service.py:6921`,
   `web/src/components/mobile/AgentDetail.tsx:82`).
 - `status_generation` versions the terminal status, but two different prompts
   can share a generation. The phone sends the digest of the server's recent
   output and output generation, plus the server run ID from `/answer-options`.
   `/answer` requires both for keys and answers; missing or stale bindings,
   server restarts, and repeated answers receive 409
-  (`src/cli_agent_orchestrator/api/main.py:6057`,
-  `src/cli_agent_orchestrator/api/main.py:6141`).
+  (`src/museloop/api/main.py:6057`,
+  `src/museloop/api/main.py:6141`).
 - Quick replies are one-tap answers for recognized prompts: Hermes once approval
   and Codex's verified approval modal. Hermes numbered prompts, Claude Code menus,
   and unknown prompts have no mapped quick replies; use the available navigation
@@ -84,11 +84,11 @@ Expect the marker on ephemeral terminal rows only.
 
 - Symptom: old terminal text disappears after input. Cause: the latest rolling
   buffer is not full history. Fix: use the live terminal or on-disk log for
-  history (`src/cli_agent_orchestrator/services/terminal_service.py:6921`).
+  history (`src/museloop/services/terminal_service.py:6921`).
 - Symptom: a waiting prompt receives 409. Cause: the status generation, bound
   output, or server run changed, or that version was already answered. A changed
   prompt makes the bar reload options; check the prompt before tapping again.
   For a confirmed still-open answered prompt, use **Open live terminal**—the
-  phone cannot retry that generation (`src/cli_agent_orchestrator/api/main.py:6137`,
+  phone cannot retry that generation (`src/museloop/api/main.py:6137`,
   `web/src/components/mobile/MessageBar.tsx:119`,
   `web/src/components/mobile/MessageBar.tsx:195`).

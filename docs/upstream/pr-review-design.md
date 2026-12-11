@@ -3,7 +3,7 @@
 ## Decision
 
 A maintainer starts the [PR Review workflow](../.github/workflows/pr-review.yml)
-by hand for one pull request. The workflow runs CAO agents on a GitHub Actions
+by hand for one pull request. The workflow runs museloop agents on a GitHub Actions
 runner. The agents read the PR head as files, apply the review policy and
 return reports that a fixed schema checks. One agent or a panel reviews the PR.
 The panel has two reviewers, two voters and an adjudicator. By default, the
@@ -32,9 +32,9 @@ and applies it. This document explains the design. The
 a review, and what each result means.
 
 The design is steps 9 and 10 of
-[#1350](https://github.com/awslabs/cli-agent-orchestrator/issues/1350), within
+[#1350](https://github.com/musey168/museloop/issues/1350), within
 the security notes of #1350, for the reviewer that
-[#464](https://github.com/awslabs/cli-agent-orchestrator/issues/464) asks for.
+[#464](https://github.com/musey168/museloop/issues/464) asks for.
 Where the two issues differ, the design follows #1350, the later plan.
 [Ticket contract](#ticket-contract) lists each requirement and each difference.
 
@@ -66,7 +66,7 @@ the environment, the pinned tools and the secrets. A file links to the owner
 of a rule. It does not copy the rule.
 
 ```text
-cli-agent-orchestrator/
+museloop/
 |-- REVIEW.md                     Review policy: rules, severity, risk, checks
 |-- docs/
 |   `-- pr-review-design.md       This design
@@ -78,7 +78,7 @@ cli-agent-orchestrator/
     `-- pr-review/
         |-- README.md             Operator guide: set up, run, results, limits
         |-- github_review.py      Every GitHub call: prepare, collect, check-secrets, summary, publish
-        |-- pr_review.py          CAO workflow: seats, prompts, schemas, verdict rules
+        |-- pr_review.py          museloop workflow: seats, prompts, schemas, verdict rules
         |-- pr_reviewer.md        Reviewer profile
         |-- pr_voter.md           Voter profile
         |-- pr_adjudicator.md     Adjudicator profile
@@ -86,7 +86,7 @@ cli-agent-orchestrator/
 ```
 
 The two scripts share some constants, such as the result states and the
-limits. CAO runs the driver from a private copy, so the driver cannot import
+limits. museloop runs the driver from a private copy, so the driver cannot import
 the publisher. The tests keep the two copies equal.
 
 ## The review policy
@@ -129,7 +129,7 @@ the publisher. The tests keep the two copies equal.
   the check that should have found it, with its source. "Add a lesson" in
   `REVIEW.md` gives this rule.
 - **Ownership.** `.github/CODEOWNERS` gives `REVIEW.md` and
-  `.github/pr-review/` to `@awslabs/multiq`, in the block for gate policy and
+  `.github/pr-review/` to `@musey168/multiq`, in the block for gate policy and
   trust-boundary code (#1350 Q4). The `main` ruleset requires a code owner's
   review, so a PR that changes the policy or the scripts needs one.
   `test/test_codeowners_risk.py` pins both entries.
@@ -148,7 +148,7 @@ flowchart TD
     Open -->|"Open and ready"| Queue["Wait while a review job of the same engine runs in the same slot"]
     Queue --> Setup["review, in the ai-review environment:<br/>check out the head as files, write the diff"]
     Setup --> Models["kiro_cli: check that the account offers each pinned model"]
-    Models --> Server["Start cao-server with only the engine credential"]
+    Models --> Server["Start museloop-server with only the engine credential"]
     Server --> Stage1["Stage 1: the reviewers apply J1 and J2<br/>single: reviewer-a; panel: reviewer-a and reviewer-b"]
     Stage1 --> Verdicts{"Stage 1 verdicts, from the results"}
     Verdicts -->|"Panel reviewers do not agree"| Tie["vote-1 decides"]
@@ -162,7 +162,7 @@ flowchart TD
     Votes --> Judge["adjudicator"]
     One --> Rules["Driver: check each report, drop misplaced findings,<br/>apply the verdict rules, write review.json"]
     Judge --> Rules
-    Rules --> Stop["Stop cao-server and the agents"]
+    Rules --> Stop["Stop museloop-server and the agents"]
     Halted --> Stop
     Stop --> Logs["Print the step lines and the bounded agent logs"]
     Logs --> Scan["Scan review.json for the credentials"]
@@ -227,7 +227,7 @@ fixes in vain. The
 the exact rule.
 
 - **Same reviewers.** The reviewers of the selected mode do both stages, in
-  separate CAO steps. Stage 1 adds no role, and single mode stays one agent.
+  separate museloop steps. Stage 1 adds no role, and single mode stays one agent.
 - **Decision.** One reviewer decides alone. Two reviewers decide when they
   agree. When they do not agree, `vote-1` reads the two reports without the
   names of the reviewers, checks them against the source and decides. A
@@ -313,9 +313,9 @@ the design.
 | One workflow, two jobs. The review job reads the key and has read-only permissions. The post job writes and has no key. | Three jobs. `prepare` reads the PR with a read-only token. `review` holds the engine credential and cannot write to the repository. With `copilot_cli` and no `COPILOT_GITHUB_TOKEN` secret, the engine credential is its job token, which can make Copilot requests. `publish` is the only job that can write to the repository, and it runs no agent. |
 | The key lives in an environment whose branch rule allows only `main`. | The `review` job uses the `ai-review` environment, the name in the comments of #1350 (Q6), with `deployment: false`, so GitHub records no deployment. An administrator sets the branch rule and moves the key. See [Owner decisions](#owner-decisions). |
 | The first trigger is a manual dispatch from `main`. | `workflow_dispatch` only. There is no `pull_request` or `pull_request_target` trigger. |
-| One agent, read-only tools. No shell, no MCP servers, no web access, and the CLI's sandbox mode on. | One agent or a panel, as `prepare` chooses (see [Reviewers](#reviewers)). The profiles grant only `fs_read` and `fs_list`. Each seat has one MCP server, `cao-mcp-server`, to return its report with `workflow_return`. The sandbox mode is off. See [Ticket contract](#ticket-contract). |
-| Base-branch config. The PR's diff and files are plain data in a folder outside the working directory. No PR code runs. | CAO, the scripts, the profiles and `REVIEW.md` come from the dispatched ref. Agents start in separate folders that hold no PR instructions or settings. Git attributes come from the merge base. `changed_files.json` marks each file that the diff shows only as binary, so a reviewer reads it in the checkout. |
-| Schema-checked advisory output, a secret scan, a fixed template, one comment updated in place, and a neutral check that is never required. | CAO checks each report against its schema, and the driver checks it again. `check-secrets` scans `review.json` before it leaves the job. `print-logs` uses the same scan on each part of the agent logs, and does not show a part that holds a credential value or a token pattern. It scans all the text that it reads before it cuts a part. The publisher checks `review.json` and renders a fixed template. Each run posts a new comment instead of one comment updated in place (see [Design choices](#design-choices-and-rejected-alternatives)). The check is never required, but the publisher requests changes for an accepted P1 or P2, as the owners chose (see [Design choices](#design-choices-and-rejected-alternatives)). See [Publication](#publication). |
+| One agent, read-only tools. No shell, no MCP servers, no web access, and the CLI's sandbox mode on. | One agent or a panel, as `prepare` chooses (see [Reviewers](#reviewers)). The profiles grant only `fs_read` and `fs_list`. Each seat has one MCP server, `museloop-mcp-server`, to return its report with `workflow_return`. The sandbox mode is off. See [Ticket contract](#ticket-contract). |
+| Base-branch config. The PR's diff and files are plain data in a folder outside the working directory. No PR code runs. | museloop, the scripts, the profiles and `REVIEW.md` come from the dispatched ref. Agents start in separate folders that hold no PR instructions or settings. Git attributes come from the merge base. `changed_files.json` marks each file that the diff shows only as binary, so a reviewer reads it in the checkout. |
+| Schema-checked advisory output, a secret scan, a fixed template, one comment updated in place, and a neutral check that is never required. | museloop checks each report against its schema, and the driver checks it again. `check-secrets` scans `review.json` before it leaves the job. `print-logs` uses the same scan on each part of the agent logs, and does not show a part that holds a credential value or a token pattern. It scans all the text that it reads before it cuts a part. The publisher checks `review.json` and renders a fixed template. Each run posts a new comment instead of one comment updated in place (see [Design choices](#design-choices-and-rejected-alternatives)). The check is never required, but the publisher requests changes for an accepted P1 or P2, as the owners chose (see [Design choices](#design-choices-and-rejected-alternatives)). See [Publication](#publication). |
 
 ## Result and failure states
 
@@ -348,10 +348,10 @@ reason given. "Later" means work after this design.
 | Check the pinned model first; end as a neutral check, not hang | #1350 step 10 | `kiro_cli` checks that the account offers each model before any agent starts. `copilot_cli` uses the CLI default model, or the model input, with no check. Each seat has a step timeout, and the job has a time limit. When the review fails, times out or is not published, `publish` adds a neutral check that says so. A draft PR or a newer run's comment is a skip, with no check. | Met for `kiro_cli` |
 | The security notes | #1350 | See [Trust boundaries](#trust-boundaries) | Partly met; sandbox mode, MCP use, and publication differ |
 | CLI sandbox mode on | #1350 security notes | Off. The seats have no shell tool. The local command sandbox of Kiro covers only shell commands and wrapped stdio MCP servers. Its built-in file tools stay outside it ([Kiro docs](https://kiro.dev/docs/sandbox/)), so it does not limit `fs_read` or `fs_list`. | Differs |
-| No MCP servers | #1350 security notes | Each seat has `cao-mcp-server` for `workflow_return`. CAO also allows its callback tools, such as `send_message`, between the seats of one run. | Differs |
-| Code-owner review of the gate policy and the trust-boundary code | #1350 Q4 | `.github/CODEOWNERS` gives `REVIEW.md` and `.github/pr-review/` to `@awslabs/multiq` | Met |
-| No dependency on CAO sessions, workflows or the runtime | #464 | The review is a CAO workflow. The Phase 3 proposal and the Q6 and Q7 answers in the comments of #1350 plan it that way. | Differs |
-| Kiro CLI in headless mode with a read-only profile | #464 | CAO runs Kiro CLI in a tmux terminal with no person at it, not in headless mode. The profile is read-only. | Differs |
+| No MCP servers | #1350 security notes | Each seat has `museloop-mcp-server` for `workflow_return`. museloop also allows its callback tools, such as `send_message`, between the seats of one run. | Differs |
+| Code-owner review of the gate policy and the trust-boundary code | #1350 Q4 | `.github/CODEOWNERS` gives `REVIEW.md` and `.github/pr-review/` to `@musey168/multiq` | Met |
+| No dependency on museloop sessions, workflows or the runtime | #464 | The review is a museloop workflow. The Phase 3 proposal and the Q6 and Q7 answers in the comments of #1350 plan it that way. | Differs |
+| Kiro CLI in headless mode with a read-only profile | #464 | museloop runs Kiro CLI in a tmux terminal with no person at it, not in headless mode. The profile is read-only. | Differs |
 | Run on PR events: opened, reopened, ready for review, updated | #464 | Manual dispatch only, as the security notes of #1350 say for the first trigger | Later |
 | A new head cancels or supersedes a stale review | #464 | A new dispatch cancels the older run. The comment names the reviewed head. | Met for a dispatch |
 | Read files and diffs; cannot change files or run PR code | #464 | `fs_read` and `fs_list` only; no step runs PR code | Met |
@@ -361,7 +361,7 @@ reason given. "Later" means work after this design.
 | `Must Fix`, `Should Fix`, `Good To Fix` | #464 | P1, P2 and P3, mapped in `REVIEW.md` | Met |
 | Path and line, failure, impact, evidence, confidence and fix for each finding | #464 | Required fields of each finding | Met |
 | Trust boundary, attacker capability and exploit path for a security finding | #464 | Check A4 in `REVIEW.md` asks for them in the finding text. The schema has no separate fields. | Met by the policy |
-| Reject malformed output, stale SHAs, invalid lines and unknown severities | #464 | Schema checks in CAO, the driver and the publisher; misplaced findings are dropped; a stale head is refused | Met |
+| Reject malformed output, stale SHAs, invalid lines and unknown severities | #464 | Schema checks in museloop, the driver and the publisher; misplaced findings are dropped; a stale head is refused | Met |
 | One persistent check or summary, not repeated comments | #464 | One neutral check and at most one change request for each reviewed head; a new comment for each run | Partly met |
 | Pinned or auditable CLI version, model, rubric, timeout and credentials | #464 | Kiro CLI with a SHA-256 check; Copilot CLI from a lockfile; the models and the step timeout in `review.json`, and a shorter time of a phase in the status of each seat of that phase; the SHA-256 of `REVIEW.md` in the comment; the key in the `ai-review` environment (see [Owner decisions](#owner-decisions)) | Met |
 | Fail and block the merge for a validated, high-confidence `Must Fix` | #464 | The check never fails. The workflow requests changes for each accepted P1 or P2, also in single mode, where no second agent checks the finding. GitHub does not document whether a change request from the workflow bot blocks a merge. | Partly met |
@@ -372,7 +372,7 @@ reason given. "Later" means work after this design.
 
 | Choice | Reason |
 | --- | --- |
-| A CAO workflow, not a standalone runner | #1350 plans a CAO workflow. CAO gives each seat its own agent, the output schema, the step timeout and a run view that the driver reads. |
+| A museloop workflow, not a standalone runner | #1350 plans a museloop workflow. museloop gives each seat its own agent, the output schema, the step timeout and a run view that the driver reads. |
 | `REVIEW.md` from the dispatched ref, given as an absolute path | A PR under review cannot weaken the policy that reviews it. Reading the copy in the PR checkout was rejected for this reason. |
 | Check IDs from `REVIEW.md`, not a list in code | A maintainer adds a check by editing one file, and the coverage rule follows it. |
 | No policy text in the prompts | Two copies drift. The prompts keep only the safety rules, which a policy change must not weaken. |
@@ -385,14 +385,14 @@ reason given. "Later" means work after this design.
 | Run a seat with no valid report once more, in the time that is left | One failed try, for example after a rate limit or a missed `workflow_return`, Blocked a single review. The second try has the same prompt and only the time that is left of the step timeout, so a phase takes no longer than before. More tries, or a new full timeout, were rejected, because they make a phase longer. |
 | A set number of `review` jobs of each engine at a time, one in each slot, in a queue | One job at a time made a review of many PRs slow. Runs at once share the rate limits and the quota of the engine accounts, so a maintainer sets the number in the repository variable `PR_REVIEW_SLOTS`, and the default is two. A GitHub concurrency group runs one job at a time, so each slot is a group. `prepare` picks the slot from the run number, so consecutive run numbers use the slots in turn. Every run takes a run number, also a run of the other engine and a run that ends in `prepare`, so two runs of one engine can get the same slot while another slot is free. A choice of a free slot was rejected, because it must read the running jobs, and two runs can read them at the same time and pick the same slot. The run number needs no read. `queue: max` lets the other jobs wait instead of being cancelled. `cancel-in-progress` was rejected, because it cancels a running review. |
 | Print the agent logs in the job log | A Blocked review must give its cause without a new run. The job log of a public repository is public, so the step shows only bounded tails with no escape codes, does not show a part that holds a credential value or a token pattern, and turns off workflow commands while it shows agent text. |
-| A new issue comment for each run, not an edit and not a PR review | Each run reviews the PR at another time, often at another head. An edit keeps the new result at the date and place of the earlier comment, so a reader can miss it. A code-owner maintainer chose append-only publication in [#1607](https://github.com/awslabs/cli-agent-orchestrator/pull/1607). That decision replaces the one-comment rule in #1350 and #464. The change request is still a short PR review that links to the comment, at most one for each head. A change request that a later run keeps at the same head links to the comment of the earlier run. |
+| A new issue comment for each run, not an edit and not a PR review | Each run reviews the PR at another time, often at another head. An edit keeps the new result at the date and place of the earlier comment, so a reader can miss it. A code-owner maintainer chose append-only publication in [#1607](https://github.com/musey168/museloop/pull/1607). That decision replaces the one-comment rule in #1350 and #464. The change request is still a short PR review that links to the comment, at most one for each head. A change request that a later run keeps at the same head links to the comment of the earlier run. |
 | No inline comments | Inline comments add a thread for each finding on each run. A finding outside the head commit is dropped and makes the review Incomplete, so a reader sees the gap. |
 | An always-neutral check | Model output is not deterministic, so the check is not a merge gate. A neutral check shows the result on the head commit. |
 | Request changes for an accepted P1 or P2; never approve | The owners chose this. The merge box shows the finding, and a maintainer can dismiss the request. Approval stays with a maintainer. |
 | Keep a change request until a complete review of an unchanged head and base branch | An incomplete review, or a review of an older head or another base branch, did not check the finding again for the current PR. |
 | Approve the waiting CI runs of the reviewed head when the result is No blocking findings, and assign the maintainer | The owners chose this, so CI runs on a fork PR after a review that blocks nothing. An approved run runs the code of the fork. So an open P1 or P2, an owner question or an incomplete review leaves the runs to a maintainer, and so do the runs of commits that the review did not read. GitHub does not link a run from a fork to its PR, so a run of another PR from the same branch and commit looks the same. The publisher then approves no run. A run from a fork gets a read-only token and no secrets. GitHub cannot assign the workflow bot. |
 | Cancel an older run of the same PR | #1350 step 10. The latest dispatch is the one that a maintainer wants. |
-| The driver waits until each seat ends | The step call can return before CAO ends the step. The driver reads the reports only after each step ends, or after a fixed wait. |
+| The driver waits until each seat ends | The step call can return before museloop ends the step. The driver reads the reports only after each step ends, or after a fixed wait. |
 | Copilot CLI from a lockfile, installed with `npm ci --ignore-scripts` | Pins each dependency of the CLI, not only the CLI version. The filtered environment has no `CI`, so `COPILOT_AUTO_UPDATE=false` keeps that version at run time. |
 | Use one Kiro key for each run, picked at random from the keys that are set | The owners chose this, to spread the reviews over more than one key. A step gets a secret only by its name, so the workflow names `KIRO_API_KEY` and `KIRO_API_KEY_1` to `KIRO_API_KEY_10`, and skips an empty one. Only the picked key reaches the agents. |
 
@@ -428,7 +428,7 @@ every layer has passed.
 - The agents run as the runner user. The read-only tool settings of the CLI
   are the only control that stops a seat from writing files or running
   commands. A seat can read any file that the runner user can read.
-- CAO drops a report over 32 KiB, so that seat has no report. The review is
+- museloop drops a report over 32 KiB, so that seat has no report. The review is
   then Incomplete, or Blocked if no reviewer has a report.
 - Each reviewer reports at most 8 findings and lists at most 50 skipped files.
   A PR with more than 1,000 changed files is Blocked.
@@ -436,7 +436,7 @@ every layer has passed.
 - A second try of a seat gets only the time that is left of its step timeout.
   A seat that failed late gets no second try.
 - Stage 1 adds one phase, or two when the panel reviewers do not agree. A
-  panel review runs up to five phases in sequence, but CAO stops the review
+  panel review runs up to five phases in sequence, but museloop stops the review
   script after 145 minutes. So a phase gets only the time that is left before
   that limit. When that is less than the step timeout, the status of each seat
   of the phase gives that time. A phase with less than 300 seconds does not run,
@@ -457,7 +457,7 @@ every layer has passed.
   the result stale.
 - `print-logs` shows the last 200 lines and 32,000 characters of each part, in a
   job log that is public for a public repository.
-- CAO finds a Kiro error text anywhere in the terminal of a seat. So with
+- museloop finds a Kiro error text anywhere in the terminal of a seat. So with
   `kiro_cli`, a file or an answer that quotes one of these texts ends the seat
   as failed. A PR that changes these texts can need `copilot_cli`.
 - Out of scope: an automatic trigger, also for fork PRs, a blocking check,

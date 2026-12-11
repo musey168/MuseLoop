@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Copilot provider enables CLI Agent Orchestrator (CAO) to run **GitHub Copilot CLI** in tmux-managed sessions.
+The Copilot provider enables museloop to run **GitHub Copilot CLI** in tmux-managed sessions.
 
 This provider targets the current Copilot CLI surface (latest versions) and does not include legacy compatibility fallbacks.
 
@@ -26,17 +26,17 @@ copilot --version
 copilot --help
 ```
 
-### Using Copilot Provider with CAO
+### Using Copilot Provider with museloop
 
 ```bash
-# Start CAO server
-cao-server
+# Start museloop server
+museloop-server
 
-# Install CAO agent profile into Copilot's agents directory
-cao install examples/assign/data_analyst.md --provider copilot_cli
+# Install museloop agent profile into Copilot's agents directory
+museloop install examples/assign/data_analyst.md --provider copilot_cli
 
 # Launch Copilot-backed terminal
-cao launch --agents data_analyst --provider copilot_cli
+museloop launch --agents data_analyst --provider copilot_cli
 ```
 
 Via HTTP API:
@@ -86,7 +86,7 @@ Copilot selected a particular layout.
 
 Copilot provider now follows the same split as other providers:
 
-- `cao install --provider copilot_cli` writes `<name>.agent.md` into `~/.copilot/agents`
+- `museloop install --provider copilot_cli` writes `<name>.agent.md` into `~/.copilot/agents`
 - provider launch passes `--agent <name>` directly
 - provider does not generate runtime agent markdown files
 
@@ -94,15 +94,15 @@ This keeps provider logic thin and moves profile materialization to install-time
 
 ### MCP Integration
 
-CAO injects `cao-mcp-server` at runtime via:
+museloop injects `museloop-mcp-server` at runtime via:
 
 - `--additional-mcp-config <json>`
 
 Implementation:
 
-- Add `cao-mcp-server` with `CAO_TERMINAL_ID`
-- Forward the workflow step identity, `CAO_WORKFLOW_RUN_ID` and
-  `CAO_WORKFLOW_STEP_ID`, as `${VAR:-}` placeholders. Copilot gives a stdio
+- Add `museloop-mcp-server` with `MUSELOOP_TERMINAL_ID`
+- Forward the workflow step identity, `MUSELOOP_WORKFLOW_RUN_ID` and
+  `MUSELOOP_WORKFLOW_STEP_ID`, as `${VAR:-}` placeholders. Copilot gives a stdio
   MCP server only `PATH` and a few platform variables, and it expands these
   placeholders from its own environment. Without them, `workflow_return`
   cannot find the step of a structured workflow step.
@@ -115,13 +115,12 @@ of the `url` rule, so that its shell keeps URL access) do not reach MCP tools,
 and Copilot's built-in MCP servers reach GitHub, hosted services, a browser or
 the desktop. The servers go off also when the grant names one, such as
 `@github-mcp-server`; add `web_fetch` to keep them. `--disable-builtin-mcps` does
-not cover `computer-use`. `cao-mcp-server` is not a built-in server, so it stays
+not cover `computer-use`. `museloop-mcp-server` is not a built-in server, so it stays
 on.
-
 
 ### Agent-plugin MCP working directory
 
-Its MCP config format has no working-directory key (checked against the vendor's own MCP documentation, 2026-09-16), so CAO carries an agent plugin's declared `cwd` by launching the server through `/bin/sh -c 'cd -- "$1" && shift && exec "$@"'`. `exec` replaces the shell, the environment passes through, and argument boundaries survive because each argument stays a separate argv element. On a host with no `/bin/sh` such a server is skipped with `mcp.cwd_unsupported` rather than started in the wrong directory.
+Its MCP config format has no working-directory key (checked against the vendor's own MCP documentation, 2026-09-16), so museloop carries an agent plugin's declared `cwd` by launching the server through `/bin/sh -c 'cd -- "$1" && shift && exec "$@"'`. `exec` replaces the shell, the environment passes through, and argument boundaries survive because each argument stays a separate argv element. On a host with no `/bin/sh` such a server is skipped with `mcp.cwd_unsupported` rather than started in the wrong directory.
 See [Agent Plugins](agent-plugins.md) for the full per-provider table.
 
 ## Configuration
@@ -136,7 +135,7 @@ Provider expects these flags in your Copilot CLI:
 - `--autopilot`
 - `--deny-tool`, `--excluded-tools`, `--disable-builtin-mcps` and `--disable-mcp-server`, for a restricted grant
 
-When `--additional-mcp-config` is missing from your `copilot --help`, CAO skips MCP config injection.
+When `--additional-mcp-config` is missing from your `copilot --help`, museloop skips MCP config injection.
 An unknown restriction flag stops the launch.
 
 ### Command Shape
@@ -155,7 +154,7 @@ Copilot provider currently has no provider-specific environment knobs.
 
 ## Implementation Notes
 
-- Provider file: `src/cli_agent_orchestrator/providers/copilot_cli.py`
+- Provider file: `src/museloop/providers/copilot_cli.py`
 - Exit command: `/exit`
 - Paste behavior: single Enter (`paste_enter_count = 1`)
 
@@ -188,11 +187,11 @@ uv run pytest -m e2e test/e2e/test_supervisor_orchestration.py::TestCopilotCliSu
    - Verify required flags in `copilot --help`
 
 2. **Agent profile not applied**
-   - Install profile: `cao install <profile>.md --provider copilot_cli`
-   - Launch with `cao launch --agents <agent-name> --provider copilot_cli`
+   - Install profile: `museloop install <profile>.md --provider copilot_cli`
+   - Launch with `museloop launch --agents <agent-name> --provider copilot_cli`
 
 3. **MCP tools missing**
-   - Ensure `cao-mcp-server` is resolvable in current environment
+   - Ensure `museloop-mcp-server` is resolvable in current environment
 
 4. **Stuck in WAITING_USER_ANSWER**
    - Check active tmux pane for trust/confirmation prompt and answer once

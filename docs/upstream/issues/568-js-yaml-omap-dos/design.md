@@ -1,6 +1,6 @@
 # Design: clear GHSA-5p4m-2wfm-xmqj (js-yaml) and make the Security Scan log its findings
 
-**Issue:** [#568](https://github.com/awslabs/cli-agent-orchestrator/issues/568)
+**Issue:** [#568](https://github.com/musey168/museloop/issues/568)
 **Requirements:** [requirements.md](requirements.md)
 **Status:** Specified, not implemented.
 
@@ -101,7 +101,7 @@ confirmed zero secret findings today (P-9), so nothing is currently hidden.
 
 `scripts/security-scan.sh:30` runs `uv export --format requirements-txt`. With uv
 0.9.4 this **rewrites `uv.lock`**: 16 insertions / 16 deletions, including
-reverting the `cli-agent-orchestrator` version from `2.4.1` (matching
+reverting the `museloop` version from `2.4.1` (matching
 `pyproject.toml:3`) back to `2.4.0`.
 
 *Evidence:* P-18 — reproduced twice; `git status` showed ` M uv.lock` each time.
@@ -212,8 +212,8 @@ real today.
   input (P-19). And no `!!omap` tag exists in the tree (P-20), so the
   quadratic branch is not reached at all today.
 
-  NOT in scope: the shipped cli-agent-orchestrator package. uv.lock,
-  tui/Cargo.lock, web/, cao_mcp_apps/, examples/** carry no js-yaml.
+  NOT in scope: the shipped museloop package. uv.lock,
+  tui/Cargo.lock, web/, museloop_mcp_apps/, examples/** carry no js-yaml.
 ```
 
 ## File layout
@@ -408,7 +408,7 @@ Automation cannot confirm the alert closes, because that happens on GitHub's sid
 after merge.
 
 1. Before the change, capture the baseline:
-   `gh api "repos/awslabs/cli-agent-orchestrator/code-scanning/alerts?state=open"`
+   `gh api "repos/musey168/museloop/code-scanning/alerts?state=open"`
    → expect exactly alert #201.
 2. After the fix, run the gate's real condition locally:
    `TRIVY_IGNORE_UNFIXED=true TRIVY_PKG_TYPES=os,library trivy fs .` → 0

@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Claude Code provider enables CLI Agent Orchestrator (CAO) to work with **Claude Code** (Anthropic's CLI) through your Anthropic API key or Claude subscription, allowing you to orchestrate multiple Claude-based agents.
+The Claude Code provider enables museloop to work with **Claude Code** (Anthropic's CLI) through your Anthropic API key or Claude subscription, allowing you to orchestrate multiple Claude-based agents.
 
 ## Quick Start
 
@@ -20,14 +20,14 @@ npm install -g @anthropic-ai/claude-code
 claude setup-token
 ```
 
-### Using Claude Code Provider with CAO
+### Using Claude Code Provider with museloop
 
 ```bash
-# Start the CAO server
-cao-server
+# Start the museloop server
+museloop-server
 
 # Launch a Claude Code-backed session
-cao launch --agents developer --provider claude_code
+museloop launch --agents developer --provider claude_code
 ```
 
 Via HTTP API:
@@ -61,11 +61,11 @@ The provider extracts the last assistant response by finding the `⏺` response 
 
 ### Permission Bypass
 
-By default, CAO launches Claude Code with `--dangerously-skip-permissions` to bypass:
+By default, museloop launches Claude Code with `--dangerously-skip-permissions` to bypass:
 - **Workspace trust dialog**: The "Yes, I trust this folder" prompt that appears for new directories
 - **Tool permission prompts**: Approval dialogs for file edits, command execution, etc.
 
-This is safe because CAO already confirms workspace trust during `cao launch` ("Do you trust all the actions in this folder?") or via `--yolo` flag. Without this flag, worker agents spawned via handoff/assign would block on the trust dialog with no way to accept it interactively.
+This is safe because museloop already confirms workspace trust during `museloop launch` ("Do you trust all the actions in this folder?") or via `--yolo` flag. Without this flag, worker agents spawned via handoff/assign would block on the trust dialog with no way to accept it interactively.
 
 Profiles can opt into a stricter behavior by setting the `permissionMode` field, which causes the provider to pass `--permission-mode <value>` instead of `--dangerously-skip-permissions`. See [Permission Mode Override](#permission-mode-override) below. `permissionMode` takes priority over `--yolo`; when set, the provider always uses `--permission-mode <value>` regardless of yolo. When running as root/sudo, `--dangerously-skip-permissions` is omitted even in yolo mode because Claude Code rejects it under root.
 
@@ -75,7 +75,7 @@ A fallback `_handle_trust_prompt()` method also monitors for the trust dialog an
 
 ### Agent Profile Integration
 
-When launched with an agent profile (e.g., `--agents code_supervisor`), CAO:
+When launched with an agent profile (e.g., `--agents code_supervisor`), museloop:
 
 1. Loads the profile from the agent store
 2. Extracts the system prompt from the Markdown content
@@ -115,23 +115,23 @@ You review code for quality and correctness.
 
 ### Tool Restrictions
 
-CAO turns an agent's `allowedTools` into `--disallowedTools` flags. The full mapping is in [Tool Restrictions](tool-restrictions.md#how-tool-restrictions-are-enforced-implementation-detail).
+museloop turns an agent's `allowedTools` into `--disallowedTools` flags. The full mapping is in [Tool Restrictions](tool-restrictions.md#how-tool-restrictions-are-enforced-implementation-detail).
 
-Claude Code also has its own tools for messaging other agents, starting subagent workflows, scheduling prompts for later and switching into git worktrees: `SendMessage`, `ListAgents`, `SendFile`, `FetchInboxMessage`, `Workflow`, `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup`, `RemoteTrigger`, `EnterWorktree`, `ExitWorktree`, `TeamCreate` and `TeamDelete`. None of them goes through CAO. So CAO removes all of them from every Claude Code agent whose grant is not `"*"`, the `developer` default included.
+Claude Code also has its own tools for messaging other agents, starting subagent workflows, scheduling prompts for later and switching into git worktrees: `SendMessage`, `ListAgents`, `SendFile`, `FetchInboxMessage`, `Workflow`, `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup`, `RemoteTrigger`, `EnterWorktree`, `ExitWorktree`, `TeamCreate` and `TeamDelete`. None of them goes through museloop. So museloop removes all of them from every Claude Code agent whose grant is not `"*"`, the `developer` default included.
 
-The reason is practical. A Claude Code helper once answered with Claude Code's own `SendMessage` instead of CAO's `send_message`. The answer went nowhere, and its supervisor waited for nothing. CAO's own MCP tools, `send_message` among them, are not affected. See [Claude Code built-ins CAO always removes](tool-restrictions.md#claude-code-built-ins-cao-always-removes).
+The reason is practical. A Claude Code helper once answered with Claude Code's own `SendMessage` instead of museloop's `send_message`. The answer went nowhere, and its supervisor waited for nothing. museloop's own MCP tools, `send_message` among them, are not affected. See [Claude Code built-ins museloop always removes](tool-restrictions.md#claude-code-built-ins-museloop-always-removes).
 
 ## Eager Inbox Delivery
 
-Claude Code's Ink TUI buffers pasted input even while the agent is processing. CAO exploits this to deliver queued inbox messages during PROCESSING, eliminating inter-turn latency. Enable with `CAO_EAGER_INBOX_DELIVERY=true`. WAITING_USER_ANSWER is excluded: Claude Code's Ink Select widget would consume the paste as the dialog's answer (issue #896), so the message is held until the dialog closes.
+Claude Code's Ink TUI buffers pasted input even while the agent is processing. museloop exploits this to deliver queued inbox messages during PROCESSING, eliminating inter-turn latency. Enable with `MUSELOOP_EAGER_INBOX_DELIVERY=true`. WAITING_USER_ANSWER is excluded: Claude Code's Ink Select widget would consume the paste as the dialog's answer (issue #896), so the message is held until the dialog closes.
 
 See [Inbox Delivery](inbox-delivery.md) for the full architecture, two-flag gate, and how to enable this for other providers.
 
 ## Native Agent Routing
 
-When a CAO profile specifies a `native_agent` field, the provider passes `--agent <name>` directly to Claude Code's native agent store (`~/.claude/agents/`). This is a thin-wrapper mode where Claude Code handles all configuration (MCP servers, hooks, tools, model).
+When a museloop profile specifies a `native_agent` field, the provider passes `--agent <name>` directly to Claude Code's native agent store (`~/.claude/agents/`). This is a thin-wrapper mode where Claude Code handles all configuration (MCP servers, hooks, tools, model).
 
-If no CAO profile is found for the given agent name, the provider also falls back to `--agent <name>`, assuming it exists in the native store.
+If no museloop profile is found for the given agent name, the provider also falls back to `--agent <name>`, assuming it exists in the native store.
 
 ```markdown
 ---
@@ -142,25 +142,25 @@ native_agent: my-native-agent
 ---
 ```
 
-## How CAO knows Claude Code has started
+## How museloop knows Claude Code has started
 
-CAO types the `claude` command into the new pane, answers the startup dialogs it knows
+museloop types the `claude` command into the new pane, answers the startup dialogs it knows
 (bypass permissions, workspace trust, the Bedrock model-upgrade nudge), and then waits
 for the agent to be ready. Each wait is capped by `provider_init_timeout` (60 seconds by
 default).
 
 - **A fresh start** is ready once the `Claude Code v…` banner is on screen.
-- **A resumed conversation** (`cao launch --resume-session-id`) is ready once the empty
+- **A resumed conversation** (`museloop launch --resume-session-id`) is ready once the empty
   input box is on screen. Claude Code shows a resumed conversation full-screen, with no
   scrollback, so after a long conversation the banner is no longer on screen. Before
   this was recognised, every resumed launch waited the full `provider_init_timeout`
   first.
 - **A supervisor that is already working when the wait runs out** still counts as
   started if its status is processing **and** there is evidence that real work began:
-  CAO saw it ready earlier in this start and you have typed into it since, or it has
-  already made a CAO call that the server recorded (an `assign`, a `handoff` or a
+  museloop saw it ready earlier in this start and you have typed into it since, or it has
+  already made a museloop call that the server recorded (an `assign`, a `handoff` or a
   `create_ephemeral_agent`). Claude Code must also still be running in the pane, rather
-  than the pane being back at its shell. CAO logs a warning and finishes the launch. The
+  than the pane being back at its shell. museloop logs a warning and finishes the launch. The
   deadline is not extended. Without that evidence the launch fails as before.
 
 If a launch does fail, the agents it already started are kept. See
@@ -190,8 +190,8 @@ The E2E test suite validates handoff, assign, and send_message flows for Claude 
 ### Running Claude Code E2E Tests
 
 ```bash
-# Start CAO server
-uv run cao-server
+# Start museloop server
+uv run museloop-server
 
 # Run all Claude Code E2E tests
 uv run pytest -m e2e test/e2e/ -v -k claude_code
@@ -226,10 +226,10 @@ uv run pytest -m e2e test/e2e/test_supervisor_orchestration.py -v -k ClaudeCode 
    - Verify Claude Code starts correctly in a regular terminal first
 
 5. **An agent's answer never arrives, and its pane shows `Not sent — no agent named '<id>' is reachable`**:
-   - The agent used Claude Code's own `SendMessage`, not CAO's `send_message`
-   - CAO builds with the [always-removed list](tool-restrictions.md#claude-code-built-ins-cao-always-removes) cut that tool at launch; relaunch the agent on such a build
+   - The agent used Claude Code's own `SendMessage`, not museloop's `send_message`
+   - museloop builds with the [always-removed list](tool-restrictions.md#claude-code-built-ins-museloop-always-removes) cut that tool at launch; relaunch the agent on such a build
 
 ### Agent-plugin MCP working directory
 
-Its MCP config format has no working-directory key (checked against the vendor's own MCP documentation, 2026-09-16), so CAO carries an agent plugin's declared `cwd` by launching the server through `/bin/sh -c 'cd -- "$1" && shift && exec "$@"'`. `exec` replaces the shell, the environment passes through, and argument boundaries survive because each argument stays a separate argv element. On a host with no `/bin/sh` such a server is skipped with `mcp.cwd_unsupported` rather than started in the wrong directory.
+Its MCP config format has no working-directory key (checked against the vendor's own MCP documentation, 2026-09-16), so museloop carries an agent plugin's declared `cwd` by launching the server through `/bin/sh -c 'cd -- "$1" && shift && exec "$@"'`. `exec` replaces the shell, the environment passes through, and argument boundaries survive because each argument stays a separate argv element. On a host with no `/bin/sh` such a server is skipped with `mcp.cwd_unsupported` rather than started in the wrong directory.
 See [Agent Plugins](agent-plugins.md) for the full per-provider table.

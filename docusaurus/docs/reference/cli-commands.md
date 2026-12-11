@@ -4,59 +4,59 @@ sidebar_position: 1
 
 # CLI Commands
 
-Complete reference for all CAO CLI commands.
+Complete reference for all museloop CLI commands.
 
 ## Global Options
 
 ```bash
-cao [command] --help    # Show help for any command
-cao --version           # Show version
+museloop [command] --help    # Show help for any command
+museloop --version           # Show version
 ```
 
 ## Entry Points
 
 | Binary | Description |
 |--------|-------------|
-| `cao` | Main CLI |
-| `cao-server` | API server (default port 9889) |
-| `cao-mcp-server` | MCP server |
-| `cao-ops-mcp-server` | Ops MCP server |
+| `museloop` | Main CLI |
+| `museloop-server` | API server (default port 9889) |
+| `museloop-mcp-server` | MCP server |
+| `museloop-ops-mcp-server` | Ops MCP server |
 
 ## Command Overview
 
 | Command | Description |
 |---------|-------------|
-| `cao launch` | Launch a session with an agent profile |
-| `cao session` | Manage CAO sessions (list, status, send) |
-| `cao shutdown` | Shutdown sessions |
-| `cao profile` | Manage agent profiles (list, show, find, validate, remove, templates, create) |
-| `cao schedule` | Manage scheduled flows (add, list, remove, disable, enable, run) |
-| `cao config` | Configuration management |
-| `cao init` | Initialize CAO |
-| `cao install` | Install agent profiles |
-| `cao env` | Environment management |
-| `cao mcp-server` | Start MCP server inline |
-| `cao info` | Show system info |
-| `cao memory` | Memory management |
-| `cao skills` | Skills management |
-| `cao terminal` | Terminal management |
-| `cao workflow` | Workflow management |
-| `cao update` | Update CAO to the latest version |
-| `cao decisions` | Manage launch decisions (status, set, tier, off, enable, list, match, …) |
-| `cao fleet` | Inspect and tear down a *remote* fleet's workers (status, shutdown) |
-| `cao worker` | Talk to one worker in a remote fleet (list, status, send, sessions, attach, logs, release) |
-| `cao flow` | **[Deprecated]** Alias for `schedule` |
+| `museloop launch` | Launch a session with an agent profile |
+| `museloop session` | Manage museloop sessions (list, status, send) |
+| `museloop shutdown` | Shutdown sessions |
+| `museloop profile` | Manage agent profiles (list, show, find, validate, remove, templates, create) |
+| `museloop schedule` | Manage scheduled flows (add, list, remove, disable, enable, run) |
+| `museloop config` | Configuration management |
+| `museloop init` | Initialize museloop |
+| `museloop install` | Install agent profiles |
+| `museloop env` | Environment management |
+| `museloop mcp-server` | Start MCP server inline |
+| `museloop info` | Show system info |
+| `museloop memory` | Memory management |
+| `museloop skills` | Skills management |
+| `museloop terminal` | Terminal management |
+| `museloop workflow` | Workflow management |
+| `museloop update` | Update museloop to the latest version |
+| `museloop decisions` | Manage launch decisions (status, set, tier, off, enable, list, match, …) |
+| `museloop fleet` | Inspect and tear down a *remote* fleet's workers (status, shutdown) |
+| `museloop worker` | Talk to one worker in a remote fleet (list, status, send, sessions, attach, logs, release) |
+| `museloop flow` | **[Deprecated]** Alias for `schedule` |
 
-Every command in this table acts on this machine — its `cao-server`, its config, or its sessions — except `cao fleet` and `cao worker`, which address a remote cluster through that cluster's worker broker. Those two are configured entirely by environment and never fall back to the local server.
+Every command in this table acts on this machine — its `museloop-server`, its config, or its sessions — except `museloop fleet` and `museloop worker`, which address a remote cluster through that cluster's worker broker. Those two are configured entirely by environment and never fall back to the local server.
 
 ---
 
-## cao launch
+## museloop launch
 
 Launch a session with an agent profile. This is the primary command for starting agent work.
 
 ```bash
-cao launch [MESSAGE] --agents PROFILE [OPTIONS]
+museloop launch [MESSAGE] --agents PROFILE [OPTIONS]
 ```
 
 ### Options
@@ -67,7 +67,7 @@ cao launch [MESSAGE] --agents PROFILE [OPTIONS]
 | `--session-name TEXT` | Name of the session (default: auto-generated) |
 | `--headless` | Launch in detached mode (no interactive terminal) |
 | `--provider TEXT` | Provider to use (default: profile provider or `kiro_cli`) |
-| `--engine [v2\|v3\|kas]` | Kiro engine (`kiro_cli` only; default: the profile's engine, else `v2`; `kas` is an alias of `v3`). v3 is in preview: see [Kiro v3](https://github.com/awslabs/cli-agent-orchestrator/blob/main/docs/kiro-cli.md#kiro-v3-preview) |
+| `--engine [v2\|v3\|kas]` | Kiro engine (`kiro_cli` only; default: the profile's engine, else `v2`; `kas` is an alias of `v3`). v3 is in preview: see [Kiro v3](https://github.com/musey168/museloop/blob/main/docs/kiro-cli.md#kiro-v3-preview) |
 | `--allowed-tools TEXT` | Override allowedTools (repeatable) |
 | `--async` | Send message and return immediately |
 | `--auto-approve` | Skip confirmation prompt |
@@ -80,57 +80,57 @@ cao launch [MESSAGE] --agents PROFILE [OPTIONS]
 
 ```bash
 # Launch with a profile and an initial message
-cao launch "Fix the failing tests in src/" --agents code-reviewer
+museloop launch "Fix the failing tests in src/" --agents code-reviewer
 
 # Launch in headless (detached) mode
-cao launch "Run the full test suite" --agents test-runner --headless
+museloop launch "Run the full test suite" --agents test-runner --headless
 
 # Launch with a custom session name
-cao launch "Deploy to staging" --agents deployer --session-name staging-deploy
+museloop launch "Deploy to staging" --agents deployer --session-name staging-deploy
 
 # Launch with a specific provider
-cao launch "Refactor the auth module" --agents refactorer --provider claude_code
+museloop launch "Refactor the auth module" --agents refactorer --provider claude_code
 
 # Launch with environment variables forwarded
-cao launch "Build the project" --agents builder --env AWS_REGION=us-west-2 --env STAGE=beta
+museloop launch "Build the project" --agents builder --env AWS_REGION=us-west-2 --env STAGE=beta
 
 # Launch asynchronously (fire and forget)
-cao launch "Generate weekly report" --agents reporter --async
+museloop launch "Generate weekly report" --agents reporter --async
 
 # Launch with memory manager
-cao launch "Research this codebase" --agents explorer --memory
+museloop launch "Research this codebase" --agents explorer --memory
 ```
 
 ---
 
-## cao session
+## museloop session
 
-Manage active CAO sessions.
+Manage active museloop sessions.
 
-:::note[Session names include the `cao-` prefix]
-`cao launch --session-name my-session` creates a session named `cao-my-session`.
-The subcommands below take the full prefixed name; `cao session list` shows the
+:::note[Session names include the `museloop-` prefix]
+`museloop launch --session-name my-session` creates a session named `museloop-my-session`.
+The subcommands below take the full prefixed name; `museloop session list` shows the
 exact values.
 :::
 
-### cao session list
+### museloop session list
 
 List all active sessions.
 
 ```bash
-cao session list [--json]
+museloop session list [--json]
 ```
 
 | Option | Description |
 |--------|-------------|
 | `--json` | Output in JSON format |
 
-### cao session status
+### museloop session status
 
 Show status of a specific session.
 
 ```bash
-cao session status SESSION_NAME [--terminal ID] [--workers] [--json]
+museloop session status SESSION_NAME [--terminal ID] [--workers] [--json]
 ```
 
 | Option | Description |
@@ -139,12 +139,12 @@ cao session status SESSION_NAME [--terminal ID] [--workers] [--json]
 | `--workers` | Include worker status |
 | `--json` | Output in JSON format |
 
-### cao session send
+### museloop session send
 
 Send a message to a running session.
 
 ```bash
-cao session send SESSION_NAME MESSAGE [--terminal ID] [--async] [--timeout N]
+museloop session send SESSION_NAME MESSAGE [--terminal ID] [--async] [--timeout N]
 ```
 
 | Option | Description |
@@ -157,39 +157,39 @@ cao session send SESSION_NAME MESSAGE [--terminal ID] [--async] [--timeout N]
 
 ```bash
 # List all sessions
-cao session list
+museloop session list
 
 # List sessions in JSON format
-cao session list --json
+museloop session list --json
 
 # Check status of a session
-cao session status cao-my-session
+museloop session status museloop-my-session
 
 # Check status including workers
-cao session status cao-my-session --workers
+museloop session status museloop-my-session --workers
 
 # Send a follow-up message to a session
-cao session send cao-my-session "Now run the integration tests"
+museloop session send museloop-my-session "Now run the integration tests"
 
 # Send a message to a specific terminal
-cao session send cao-my-session "Check the logs" --terminal a1b2c3d4
+museloop session send museloop-my-session "Check the logs" --terminal a1b2c3d4
 
 # Send asynchronously
-cao session send cao-my-session "Generate the report" --async
+museloop session send museloop-my-session "Generate the report" --async
 
 # Send with a timeout
-cao session send cao-my-session "Run benchmarks" --timeout 300
+museloop session send museloop-my-session "Run benchmarks" --timeout 300
 ```
 
 ---
 
-## cao shutdown
+## museloop shutdown
 
 Shutdown one or all sessions.
 
 ```bash
-cao shutdown --all
-cao shutdown --session NAME
+museloop shutdown --all
+museloop shutdown --session NAME
 ```
 
 | Option | Description |
@@ -201,60 +201,60 @@ cao shutdown --session NAME
 
 ```bash
 # Shutdown all sessions
-cao shutdown --all
+museloop shutdown --all
 
 # Shutdown a specific session
-cao shutdown --session cao-staging-deploy
+museloop shutdown --session museloop-staging-deploy
 ```
 
 ---
 
-## cao profile
+## museloop profile
 
 Manage agent profiles. Profiles define agent behavior, tools, and configuration.
 
-### cao profile list
+### museloop profile list
 
 List all installed profiles.
 
 ```bash
-cao profile list
+museloop profile list
 ```
 
-### cao profile show
+### museloop profile show
 
 Display the full contents of a profile.
 
 ```bash
-cao profile show NAME_OR_PATH
+museloop profile show NAME_OR_PATH
 ```
 
-### cao profile validate
+### museloop profile validate
 
 Validate a profile for correctness.
 
 ```bash
-cao profile validate NAME_OR_PATH
+museloop profile validate NAME_OR_PATH
 ```
 
-### cao profile remove
+### museloop profile remove
 
 Remove an installed profile.
 
 ```bash
-cao profile remove NAME [-y]
+museloop profile remove NAME [-y]
 ```
 
 | Option | Description |
 |--------|-------------|
 | `-y` | Skip confirmation prompt |
 
-### cao profile find
+### museloop profile find
 
 Search profiles by keyword.
 
 ```bash
-cao profile find QUERY [--limit N] [--json]
+museloop profile find QUERY [--limit N] [--json]
 ```
 
 | Option | Description |
@@ -262,25 +262,25 @@ cao profile find QUERY [--limit N] [--json]
 | `--limit N` | Maximum results to return (default: 10) |
 | `--json` | Output in JSON format |
 
-### cao profile templates
+### museloop profile templates
 
 List available profile templates.
 
 ```bash
-cao profile templates
+museloop profile templates
 ```
 
-### cao profile create
+### museloop profile create
 
 Create a new profile from a template.
 
 ```bash
-cao profile create --template NAME --config FILE [--output-dir DIR]
+museloop profile create --template NAME --config FILE [--output-dir DIR]
 ```
 
 | Option | Description |
 |--------|-------------|
-| `--template NAME` | Template to base the profile on, namespaced e.g. `aws/sqs-monitor` **(required)**. Run `cao profile templates` to list. |
+| `--template NAME` | Template to base the profile on, namespaced e.g. `aws/sqs-monitor` **(required)**. Run `museloop profile templates` to list. |
 | `--config FILE` | Configuration file for profile creation **(required)** |
 | `--output-dir DIR` | Directory to write the profile to |
 
@@ -288,136 +288,136 @@ cao profile create --template NAME --config FILE [--output-dir DIR]
 
 ```bash
 # List all installed profiles
-cao profile list
+museloop profile list
 
 # Show a profile's configuration
-cao profile show code-reviewer
+museloop profile show code-reviewer
 
 # Validate a profile file
-cao profile validate ./my-profile.md
+museloop profile validate ./my-profile.md
 
 # List available templates
-cao profile templates
+museloop profile templates
 
 # Create a new profile from a template
-cao profile create --template aws/sqs-monitor --config ./my-config.json
+museloop profile create --template aws/sqs-monitor --config ./my-config.json
 
 # Create a profile with a custom output directory
-cao profile create --template aws/stepfunction --config ./config.json --output-dir ./agents
+museloop profile create --template aws/stepfunction --config ./config.json --output-dir ./agents
 
 # Remove a profile (with confirmation)
-cao profile remove old-profile
+museloop profile remove old-profile
 
 # Remove a profile without confirmation
-cao profile remove old-profile -y
+museloop profile remove old-profile -y
 ```
 
 ---
 
-## cao schedule
+## museloop schedule
 
 Manage scheduled flows. Flows are automated sequences of agent operations that can run on a schedule.
 
-### cao schedule add
+### museloop schedule add
 
 Add a new scheduled flow from a file.
 
 ```bash
-cao schedule add FILE_PATH
+museloop schedule add FILE_PATH
 ```
 
-### cao schedule list
+### museloop schedule list
 
 List all scheduled flows.
 
 ```bash
-cao schedule list
+museloop schedule list
 ```
 
-### cao schedule remove
+### museloop schedule remove
 
 Remove a scheduled flow.
 
 ```bash
-cao schedule remove NAME
+museloop schedule remove NAME
 ```
 
-### cao schedule disable
+### museloop schedule disable
 
 Disable a scheduled flow (keeps configuration but stops execution).
 
 ```bash
-cao schedule disable NAME
+museloop schedule disable NAME
 ```
 
-### cao schedule enable
+### museloop schedule enable
 
 Re-enable a disabled scheduled flow.
 
 ```bash
-cao schedule enable NAME
+museloop schedule enable NAME
 ```
 
-### cao schedule run
+### museloop schedule run
 
 Manually trigger a scheduled flow.
 
 ```bash
-cao schedule run NAME
+museloop schedule run NAME
 ```
 
 ### Examples
 
 ```bash
 # Add a new scheduled flow
-cao schedule add ./flows/nightly-tests.md
+museloop schedule add ./flows/nightly-tests.md
 
 # List all scheduled flows
-cao schedule list
+museloop schedule list
 
 # Manually run a flow
-cao schedule run nightly-tests
+museloop schedule run nightly-tests
 
 # Disable a flow temporarily
-cao schedule disable nightly-tests
+museloop schedule disable nightly-tests
 
 # Re-enable it
-cao schedule enable nightly-tests
+museloop schedule enable nightly-tests
 
 # Remove a flow entirely
-cao schedule remove nightly-tests
+museloop schedule remove nightly-tests
 ```
 
 ---
 
-## cao config
+## museloop config
 
-Configuration management for CAO settings.
+Configuration management for museloop settings.
 
 ```bash
-cao config
+museloop config
 ```
 
 ---
 
-## cao init
+## museloop init
 
-Initialize CAO in the current directory or environment.
+Initialize museloop in the current directory or environment.
 
 ```bash
-cao init
+museloop init
 ```
 
 ---
 
-## cao install
+## museloop install
 
 Install an agent profile. `AGENT_SOURCE` is required and may be a built-in
 profile name, a local `.md` path, or a URL on an allowlisted host
 (`github.com`, `raw.githubusercontent.com` by default).
 
 ```bash
-cao install AGENT_SOURCE [--provider PROVIDER] [--env KEY=VALUE] [--engine v2|v3|kas]
+museloop install AGENT_SOURCE [--provider PROVIDER] [--env KEY=VALUE] [--engine v2|v3|kas]
 ```
 
 | Option | Description |
@@ -428,65 +428,65 @@ cao install AGENT_SOURCE [--provider PROVIDER] [--env KEY=VALUE] [--engine v2|v3
 
 ```bash
 # Install a built-in profile
-cao install code_supervisor
+museloop install code_supervisor
 
 # Install from a local file
-cao install ./my-agent.md
+museloop install ./my-agent.md
 
 # Install for a specific provider
-cao install developer --provider claude_code
+museloop install developer --provider claude_code
 
 # Install a Kiro agent for the v3 engine (preview)
-cao install reviewer --provider kiro_cli --engine v3
+museloop install reviewer --provider kiro_cli --engine v3
 ```
 
 ---
 
-## cao update
+## museloop update
 
-Update CAO to the latest version. Automatically detects how CAO was installed (git, PyPI registry, or local) and runs the appropriate upgrade command.
+Update museloop to the latest version. Automatically detects how museloop was installed (git, PyPI registry, or local) and runs the appropriate upgrade command.
 
 ```bash
-cao update
+museloop update
 ```
 
 ### Behavior by install method
 
-| Install source | What `cao update` does |
+| Install source | What `museloop update` does |
 |----------------|------------------------|
-| PyPI (`uv tool install cli-agent-orchestrator`) | Runs `uv tool upgrade cli-agent-orchestrator` |
-| PyPI with version pin (`==2.3.0`, `<3.0`) | Runs `uv tool install 'cli-agent-orchestrator[<extras>]@latest' --upgrade --with …` (unpins, and passes CAO's extras and each `--with` package back), or stops before uv runs when it cannot carry one |
-| Git (`uv tool install git+...`) | Runs `uv tool upgrade cli-agent-orchestrator --reinstall` |
+| PyPI (`uv tool install museloop`) | Runs `uv tool upgrade museloop` |
+| PyPI with version pin (`==2.3.0`, `<3.0`) | Runs `uv tool install 'museloop[<extras>]@latest' --upgrade --with …` (unpins, and passes museloop's extras and each `--with` package back), or stops before uv runs when it cannot carry one |
+| Git (`uv tool install git+...`) | Runs `uv tool upgrade museloop --reinstall` |
 | Local directory / editable | Prints guidance (cannot auto-update a local install) |
 
-After updating, restart any running `cao-server` to pick up the new version.
+After updating, restart any running `museloop-server` to pick up the new version.
 
-Packages you added to CAO's tool environment with `--with`, such as a decider, are kept by the
+Packages you added to museloop's tool environment with `--with`, such as a decider, are kept by the
 unpinned PyPI path and the git path, where uv reuses its install receipt. The version-pinned
-path writes a new receipt, so `cao update` passes CAO's extras and each recorded package back.
+path writes a new receipt, so `museloop update` passes museloop's extras and each recorded package back.
 It exits non-zero before uv runs, and prints the receipt path with a command to finish by hand,
 when it cannot do that: a git, URL, editable or marker entry, a wheel or directory that is gone,
 or index settings recorded while any package is carried. A local install prints guidance and
 carries nothing. Check your packages after an update; see
-[the setup runbook](https://github.com/awslabs/cli-agent-orchestrator/blob/main/docs/ephemeral-agents-agent-setup.md#3-install-the-decider-into-the-servers-python).
+[the setup runbook](https://github.com/musey168/museloop/blob/main/docs/ephemeral-agents-agent-setup.md#3-install-the-decider-into-the-servers-python).
 
 ### Examples
 
 ```bash
-# Update CAO
-cao update
+# Update museloop
+museloop update
 
 # If installed from git, it will fetch the latest commits:
-# $ uv tool upgrade cli-agent-orchestrator --reinstall
+# $ uv tool upgrade museloop --reinstall
 ```
 
 ---
 
-## cao decisions
+## museloop decisions
 
 Manage launch decisions: whether a decider may choose a delegated agent's model size, effort or
 CLI. Every decision point is off by default. See
-[Launch decisions](https://github.com/awslabs/cli-agent-orchestrator/blob/main/docs/decisions.md)
+[Launch decisions](https://github.com/musey168/museloop/blob/main/docs/decisions.md)
 for what each point does and what a decider receives.
 
 | Subcommand | What it does |
@@ -504,113 +504,113 @@ for what each point does and what a decider receives.
 | `match show \| check \| explain` | Show, check and explain the local model catalog |
 
 ```bash
-cao decisions status
-cao decisions set model.route shadow --decider fixed_table
-cao decisions off
+museloop decisions status
+museloop decisions set model.route shadow --decider fixed_table
+museloop decisions off
 ```
 
 ---
 
-## cao env
+## museloop env
 
-Manage environment settings for CAO sessions.
+Manage environment settings for museloop sessions.
 
 ```bash
-cao env
+museloop env
 ```
 
 ---
 
-## cao mcp-server
+## museloop mcp-server
 
 Start an MCP server inline (within the current process).
 
 ```bash
-cao mcp-server
+museloop mcp-server
 ```
 
 ---
 
-## cao info
+## museloop info
 
-Display information about the current CAO session (database path, active session context). For version info, use `cao --version`.
+Display information about the current museloop session (database path, active session context). For version info, use `museloop --version`.
 
 ```bash
-cao info
+museloop info
 ```
 
 ---
 
-## cao memory
+## museloop memory
 
 Memory management for agent sessions.
 
 ```bash
-cao memory
+museloop memory
 ```
 
 ---
 
-## cao skills
+## museloop skills
 
 Skills management for agent capabilities.
 
 ```bash
-cao skills
+museloop skills
 ```
 
 ---
 
-## cao terminal
+## museloop terminal
 
 Terminal management for multi-terminal sessions.
 
 ```bash
-cao terminal
+museloop terminal
 ```
 
 ---
 
-## cao workflow
+## museloop workflow
 
 Workflow management for complex multi-step operations.
 
 ```bash
-cao workflow
+museloop workflow
 ```
 
 ---
 
-## cao fleet
+## museloop fleet
 
-Inspect and tear down a CAO fleet's workers. A *fleet* is a cluster that runs one
-agent per worker, each with its own `cao-server`; these commands reach it through
+Inspect and tear down a museloop fleet's workers. A *fleet* is a cluster that runs one
+agent per worker, each with its own `museloop-server`; these commands reach it through
 the fleet's worker broker over HTTP and know nothing about Kubernetes.
 
-Both `cao fleet` and `cao worker` read the same two variables and take no other
+Both `museloop fleet` and `museloop worker` read the same two variables and take no other
 configuration:
 
 ```bash
-export CAO_ELASTIC_BROKER_URL=http://127.0.0.1:9890   # a port-forward is enough
-export CAO_ELASTIC_BROKER_TOKEN=...
+export MUSELOOP_ELASTIC_BROKER_URL=http://127.0.0.1:9890   # a port-forward is enough
+export MUSELOOP_ELASTIC_BROKER_TOKEN=...
 ```
 
 Without both, every subcommand exits with `No fleet configured.` — neither group
-ever falls back to the `cao-server` on this machine. See
+ever falls back to the `museloop-server` on this machine. See
 [Environment Variables](environment-variables.md#remote-fleets-env-var-only).
 
-:::warning[`cao shutdown` and `cao fleet shutdown` are different commands]
-`cao shutdown` stops tmux sessions on **this machine**. `cao fleet shutdown`
+:::warning[`museloop shutdown` and `museloop fleet shutdown` are different commands]
+`museloop shutdown` stops tmux sessions on **this machine**. `museloop fleet shutdown`
 releases workers in a **remote cluster**, and the agent sessions inside them go
 with the workers.
 :::
 
-### cao fleet status
+### museloop fleet status
 
 Summarise the fleet: whether the broker is reachable, and what it is holding.
 
 ```bash
-cao fleet status [--json]
+museloop fleet status [--json]
 ```
 
 | Option | Description |
@@ -619,14 +619,14 @@ cao fleet status [--json]
 
 A settled count is not an error count. `completed` and `released` are the normal
 end of a task; `terminated`, `failed` and `expired` are the three the broker
-records a reason for, and `cao worker list --all` prints those reasons.
+records a reason for, and `museloop worker list --all` prints those reasons.
 
-### cao fleet shutdown
+### museloop fleet shutdown
 
 Release every live worker in the fleet.
 
 ```bash
-cao fleet shutdown [--yes] [--json]
+museloop fleet shutdown [--yes] [--json]
 ```
 
 | Option | Description |
@@ -647,30 +647,30 @@ non-zero if any worker could not be released, in both modes.
 
 ```bash
 # Is the broker there, and what is it holding?
-cao fleet status
+museloop fleet status
 
 # Release everything, interactively
-cao fleet shutdown
+museloop fleet shutdown
 
 # Release everything from a script, and fail the step if any worker survived
-cao fleet shutdown --yes --json
+museloop fleet shutdown --yes --json
 ```
 
 ---
 
-## cao worker
+## museloop worker
 
-Inspect and talk to one worker in a remote fleet. These are `cao session`'s verbs
+Inspect and talk to one worker in a remote fleet. These are `museloop session`'s verbs
 pointed at a single worker, and they name no scheduler: a worker is addressed the
 same way whatever the fleet runs it as. Configuration is the two variables under
-[`cao fleet`](#cao-fleet).
+[`museloop fleet`](#museloop-fleet).
 
-### cao worker list
+### museloop worker list
 
 List the workers the broker knows about.
 
 ```bash
-cao worker list [--all] [--json]
+museloop worker list [--all] [--json]
 ```
 
 | Option | Description |
@@ -683,12 +683,12 @@ delegation claimed success and produced nothing: the broker's ledger records why
 a worker is gone, which a deleted pod cannot answer and the supervisor's own
 transcript does not contain.
 
-### cao worker status
+### museloop worker status
 
 Show a worker's lease and what its agent is doing.
 
 ```bash
-cao worker status WORKER_ID [--json]
+museloop worker status WORKER_ID [--json]
 ```
 
 | Option | Description |
@@ -700,12 +700,12 @@ considers the worker alive, the terminal says whether the agent inside it is
 working. They disagree in exactly the case worth catching — a Ready pod whose
 agent finished minutes ago without saying so.
 
-### cao worker send
+### museloop worker send
 
 Send a message to a worker's agent and print its reply.
 
 ```bash
-cao worker send WORKER_ID MESSAGE [--async] [--timeout N]
+museloop worker send WORKER_ID MESSAGE [--async] [--timeout N]
 ```
 
 | Option | Description |
@@ -713,37 +713,37 @@ cao worker send WORKER_ID MESSAGE [--async] [--timeout N]
 | `--async` | Send and return immediately, without waiting for the reply |
 | `--timeout N` | Seconds to wait for the agent to finish (default 300; ignored with `--async`) |
 
-Done-detection is the same logic a local `cao session send` uses, with the status
+Done-detection is the same logic a local `museloop session send` uses, with the status
 read through the broker rather than re-implemented, so a worker running a provider
 that idles mid-turn is not reported as hung.
 
-### cao worker sessions
+### museloop worker sessions
 
 List the sessions and terminals inside a worker.
 
 ```bash
-cao worker sessions WORKER_ID [--json]
+museloop worker sessions WORKER_ID [--json]
 ```
 
 | Option | Description |
 |--------|-------------|
 | `--json` | Output in JSON format |
 
-### cao worker attach
+### museloop worker attach
 
 Talk to a worker's agent turn by turn until you exit.
 
 ```bash
-cao worker attach WORKER_ID
+museloop worker attach WORKER_ID
 ```
 
-### cao worker logs
+### museloop worker logs
 
 Print a worker's container log — the smallest thing that makes a worker which
 failed to boot diagnosable without handing the caller `kubectl`.
 
 ```bash
-cao worker logs WORKER_ID [-n LINES] [-f]
+museloop worker logs WORKER_ID [-n LINES] [-f]
 ```
 
 | Option | Description |
@@ -751,41 +751,41 @@ cao worker logs WORKER_ID [-n LINES] [-f]
 | `-n`, `--tail LINES` | Lines to show (default 200) |
 | `-f`, `--follow` | Stream new lines as they arrive |
 
-### cao worker release
+### museloop worker release
 
 Release one worker, deleting it and the session it was running.
 
 ```bash
-cao worker release WORKER_ID
+museloop worker release WORKER_ID
 ```
 
 ### Examples
 
 ```bash
 # What is live right now?
-cao worker list
+museloop worker list
 
 # Why did that worker disappear?
-cao worker list --all
+museloop worker list --all
 
 # Ask one worker a question and wait for its answer
-cao worker send a1b2c3d4 "summarise what you changed"
+museloop worker send a1b2c3d4 "summarise what you changed"
 
 # Fire and forget
-cao worker send a1b2c3d4 "keep going" --async
+museloop worker send a1b2c3d4 "keep going" --async
 
 # Follow a worker that never became ready
-cao worker logs a1b2c3d4 -f
+museloop worker logs a1b2c3d4 -f
 
 # Hand one worker back without touching the rest of the fleet
-cao worker release a1b2c3d4
+museloop worker release a1b2c3d4
 ```
 
 ---
 
 ## Providers
 
-CAO supports multiple agent providers. Specify a provider with the `--provider` flag on `cao launch`.
+museloop supports multiple agent providers. Specify a provider with the `--provider` flag on `museloop launch`.
 
 | Provider | Description |
 |----------|-------------|
@@ -804,10 +804,10 @@ CAO supports multiple agent providers. Specify a provider with the `--provider` 
 
 ```bash
 # Launch with Claude Code as the provider
-cao launch "Analyze this codebase" --agents analyst --provider claude_code
+museloop launch "Analyze this codebase" --agents analyst --provider claude_code
 
 # Launch with Codex
-cao launch "Write unit tests" --agents test-writer --provider codex
+museloop launch "Write unit tests" --agents test-writer --provider codex
 ```
 
 ---
@@ -816,4 +816,4 @@ cao launch "Write unit tests" --agents test-writer --provider codex
 
 | Command | Replacement |
 |---------|-------------|
-| `cao flow` | Use `cao schedule` instead |
+| `museloop flow` | Use `museloop schedule` instead |

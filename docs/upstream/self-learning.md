@@ -1,13 +1,13 @@
 # Self-Learning
 
-CAO's self-learning loop lets a multi-agent workflow improve as it runs
+museloop's self-learning loop lets a multi-agent workflow improve as it runs
 repeatedly: agents report **outcomes** of their work, a **retrospector** agent
 distills those outcomes into durable memory **lessons**, and — behind a second,
 stricter gate — reinforced lessons can be **promoted**, by an operator running
-`cao memory promote`, into agent profile files so every future session starts
+`museloop memory promote`, into agent profile files so every future session starts
 with them.
 
-Everything in this document is **opt-in and off by default**. A CAO deployment
+Everything in this document is **opt-in and off by default**. A museloop deployment
 that never touches the flags behaves identically to one without the feature.
 
 ## The loop at a glance
@@ -24,7 +24,7 @@ supervisor ──handoff──▶ retrospector ──reads──▶ list_outcome
 lessons recalled in later sessions                 │ (each recall bumps
 (memory_recall; not injected)                      │  access_count)
                                                    ▼
-operator ──cao memory promote <agent> --apply──▶ "## Learned Patterns" block
+operator ──museloop memory promote <agent> --apply──▶ "## Learned Patterns" block
                                                  in the agent's profile .md
 ```
 
@@ -45,9 +45,9 @@ every child off regardless of the child's setting.
 
 | Setting (settings.json `memory` section) | Default | Env override | Gates |
 |---|---|---|---|
-| `enabled` | `true` | `CAO_MEMORY_ENABLED` | the whole memory subsystem |
-| `learning_enabled` | **`false`** | `CAO_MEMORY_LEARNING_ENABLED` | outcome capture (`report_outcome`, `/outcomes`) |
-| `instruction_promotion_enabled` | **`false`** | `CAO_MEMORY_INSTRUCTION_PROMOTION_ENABLED` | profile mutation (`cao memory promote --apply`) |
+| `enabled` | `true` | `MUSELOOP_MEMORY_ENABLED` | the whole memory subsystem |
+| `learning_enabled` | **`false`** | `MUSELOOP_MEMORY_LEARNING_ENABLED` | outcome capture (`report_outcome`, `/outcomes`) |
+| `instruction_promotion_enabled` | **`false`** | `MUSELOOP_MEMORY_INSTRUCTION_PROMOTION_ENABLED` | profile mutation (`museloop memory promote --apply`) |
 
 Enable learning:
 
@@ -56,7 +56,7 @@ Enable learning:
 { "memory": { "learning_enabled": true } }
 
 # or per-process
-export CAO_MEMORY_LEARNING_ENABLED=true
+export MUSELOOP_MEMORY_LEARNING_ENABLED=true
 ```
 
 Disabled behavior (mirrors the memory subsystem's idiom):
@@ -78,8 +78,8 @@ Disabled behavior (mirrors the memory subsystem's idiom):
   to look like a deliberate opt-out. `GET /settings/memory` reports
   `settings_readable` for the same reason.
 - **An unreachable server is not "disabled" either** — `report_outcome` and
-  `list_outcomes` reach cao-server over HTTP, so a down backplane returns
-  `{"success": false, "error": "Failed to connect to cao-server…"}`, never a
+  `list_outcomes` reach museloop-server over HTTP, so a down backplane returns
+  `{"success": false, "error": "Failed to connect to museloop-server…"}`, never a
   disabled payload.
 
 ## Phase 1 — outcome capture
@@ -94,7 +94,7 @@ a package conversion, a review round.
 | `score` | optional 0–100 quality metric (e.g. a benchmark score) |
 | `friction_notes` | 1–3 sentences on what was hard or wrong — **conclusions only, never transcripts/logs/file contents** (≤1000 chars) |
 | `workflow_name`, `agent_profile` | grouping labels; `agent_profile` defaults from the calling terminal |
-| `session_name`, `source_terminal_id` | resolved automatically from the caller's `CAO_TERMINAL_ID` |
+| `session_name`, `source_terminal_id` | resolved automatically from the caller's `MUSELOOP_TERMINAL_ID` |
 
 Surfaces:
 
@@ -105,10 +105,10 @@ Surfaces:
 - **HTTP** `POST /outcomes` (write-scope gated) and
   `GET /outcomes?session_name=&agent_profile=&workflow_name=&limit=`
   (read-scope gated) — the operator surface.
-- Storage: `workflow_outcomes` table in CAO's SQLite DB, indexed by
+- Storage: `workflow_outcomes` table in museloop's SQLite DB, indexed by
   `(session_name, created_at)` and `(agent_profile, created_at)`.
 
-**Linking an outcome to a launch.** CAO keeps a small record of every
+**Linking an outcome to a launch.** museloop keeps a small record of every
 terminal launch (labels, timings and ids, never prompts or output), and keeps
 it after the terminal is deleted. `report_outcome` takes an optional
 `terminal_id`: the worker terminal that did this unit of work. Only two
@@ -146,7 +146,7 @@ Two SOP additions make a workflow learn (see
    >     transformer, improver." Record its one-line summary in the run log.
 
 Workers additionally get a `## Memory` section telling them to look up
-lessons and store new ones (the [cao-learning skill](#the-cao-learning-skill)
+lessons and store new ones (the [museloop-learning skill](#the-museloop-learning-skill)
 packages this guidance).
 
 ## The retrospector agent
@@ -161,8 +161,8 @@ lessons per retrospection** via `store_lesson`.
 lesson under `retrospector`. `store_lesson` takes a required
 `target_agent_profile` and stores into **that worker's** agent scope
 (type fixed to `feedback`), so the worker's own `memory_recall` and
-`cao memory promote <worker>` find the lessons. Agent scope is not part of the
-`<cao-memory>` block injected at session start, so a lesson reaches a worker
+`museloop memory promote <worker>` find the lessons. Agent scope is not part of the
+`<museloop-memory>` block injected at session start, so a lesson reaches a worker
 only through `memory_recall` or, after a promote, its profile's
 `## Learned Patterns` block. Lessons are filed under the profile name; an
 ephemeral agent gets a generated name for each launch, so lessons stored for one
@@ -197,7 +197,7 @@ Lesson contract (enforced by the profile's rules):
 Because lessons are ordinary memories, everything in [Memory](memory.md)
 applies to them, except that agent scope is not injected into new sessions:
 recall (which bumps `access_count` — the reinforcement signal, at most once a
-minute per lesson), `cao memory lint` contradiction checks, retention, and the
+minute per lesson), `museloop memory lint` contradiction checks, retention, and the
 audit log.
 
 ## Phase 2 — instruction promotion
@@ -206,12 +206,12 @@ Promotion moves *reinforced* lessons out of memory and into the agent's
 profile markdown, inside a delimited block:
 
 ```markdown
-<!-- cao-learned:begin -->
+<!-- museloop-learned:begin -->
 ## Learned Patterns
 <!-- lesson: honor-lookup-cache-mode -->
 - Preserve a Lookup transform's cache mode (full, partial, or no cache) ...
   Applies when: translating a Lookup transformation whose CacheType is not full cache.
-<!-- cao-learned:end -->
+<!-- museloop-learned:end -->
 ```
 
 ### The promotion gate
@@ -252,15 +252,15 @@ operation — a remove delta or editing the profile — never a timer.
 > is written by agents from agent-observed outcomes. Promotion validates
 > length and rejects marker injection, but it does **not** — and cannot —
 > validate lesson *content* for adversarial or subtly wrong instructions.
-> `cao memory promote --apply` elevates that text into standing profile
+> `museloop memory promote --apply` elevates that text into standing profile
 > instructions that every future session of the agent obeys. Treat every
 > promote diff as an **untrusted-instruction change**: review it with the
 > same scrutiny as a pull request that edits an agent's system prompt,
 > before applying. Never wire `--apply` into an unattended pipeline.
 
-- **Dry-run by default.** `cao memory promote <agent>` prints the plan;
+- **Dry-run by default.** `museloop memory promote <agent>` prints the plan;
   only `--apply` mutates, and only when `instruction_promotion_enabled` is
-  true. (Mirrors `cao memory heal`.)
+  true. (Mirrors `museloop memory heal`.)
 - **Itemized deltas, never rewrites.** Each lesson is an addressable
   `<!-- lesson: key -->` item; promotion adds/updates/removes individual
   items and never regenerates the block wholesale — this prevents the
@@ -287,21 +287,21 @@ operation — a remove delta or editing the profile — never a timer.
 
 ```bash
 # Inspect what would be promoted (dry run, always allowed)
-cao memory promote transformer
+museloop memory promote transformer
 
 # Apply (requires instruction_promotion_enabled=true)
-cao memory promote transformer --apply
+museloop memory promote transformer --apply
 
 # Options
-cao memory promote transformer --min-recalls 5 --profile-path ~/agents/transformer.md
+museloop memory promote transformer --min-recalls 5 --profile-path ~/agents/transformer.md
 ```
 
-## The cao-learning skill
+## The museloop-learning skill
 
-The `cao-learning` skill (`skills/cao-learning/SKILL.md`) packages the agent
+The `museloop-learning` skill (`skills/museloop-learning/SKILL.md`) packages the agent
 habits: supervisors learn when to `report_outcome` and how to dispatch the
 retrospector; workers learn to recall lessons and store new ones with
-`Applies when:` triggers. Add it to profiles the way `cao-memory` is added.
+`Applies when:` triggers. Add it to profiles the way `museloop-memory` is added.
 
 ## Recommended operating pattern (A/B-validated)
 
@@ -318,26 +318,26 @@ pattern that worked:
    promoting manually).
 4. Use the *next* batch's metrics as the promotion's eval; revert on
    regression.
-5. Run `cao memory lint` between batches — contradiction or poison findings
+5. Run `museloop memory lint` between batches — contradiction or poison findings
    mean the retrospector is storing noise.
 
 Measured result (LLM-judged proxy task, median-of-3 scoring): on work items
 where the baseline struggled, the learning arm won 6/6 with a mean +11-point
 gain (sign test p = 0.016); on items the baseline already handled well the
 effect was neutral (−0.1). Cost: roughly 2× worker latency from the injected
-lesson context (the experiment branch injected lessons; current CAO does not) — worth it where the alternative is repeated fix iterations.
+lesson context (the experiment branch injected lessons; current museloop does not) — worth it where the alternative is repeated fix iterations.
 
 ## Limitations
 
 - **Lessons are not injected, and nothing promotes on its own.** A new session
-  does not receive agent-scope lessons in its `<cao-memory>` block, and
-  promotion happens only when an operator runs `cao memory promote --apply`.
+  does not receive agent-scope lessons in its `<museloop-memory>` block, and
+  promotion happens only when an operator runs `museloop memory promote --apply`.
 - **No automatic session-end trigger.** Retrospection runs when a supervisor
   hands off to the retrospector; nothing fires it automatically on
   `post_kill_session` today.
 - **The recall-count gate is a signal-free heuristic.** Where a workflow has
   a real fitness metric (validator scores, benchmarks), gate promotions on
-  it externally — CAO only checks reinforcement, not "did quality improve".
+  it externally — museloop only checks reinforcement, not "did quality improve".
 - **Lessons cost tokens.** Each `memory_recall` and the promoted
   `## Learned Patterns` block add to the agent's context, and both grow with the
   lesson store; keep promoted lessons few for latency-sensitive setups.

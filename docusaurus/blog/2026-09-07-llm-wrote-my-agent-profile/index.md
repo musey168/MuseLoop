@@ -5,15 +5,15 @@ tags: [tutorial]
 description: Machine-generated agent profiles fail in ways you can't see. A walkthrough of the Profiles web UI as the review gate they were missing.
 ---
 
-I broke my own agent twice in one week. Once by hand, once with help from a very confident language model. This post is about both breaks, and about the Profiles tab in the CAO Web UI that turns machine-written profiles from "looks right" into "checked."
+I broke my own agent twice in one week. Once by hand, once with help from a very confident language model. This post is about both breaks, and about the Profiles tab in the museloop Web UI that turns machine-written profiles from "looks right" into "checked."
 
 {/* truncate */}
 
-Everything below was run against CAO v2.5.1.
+Everything below was run against museloop v2.5.1.
 
 ## Act one: I did it by hand
 
-An agent profile in CAO is a small markdown file. YAML frontmatter on top (name, provider, model, allowed tools, MCP servers), system prompt below. The [profiles docs](/docs/features/profiles) have the full schema.
+An agent profile in museloop is a small markdown file. YAML frontmatter on top (name, provider, model, allowed tools, MCP servers), system prompt below. The [profiles docs](/docs/features/profiles) have the full schema.
 
 I wanted a code-review agent with a stricter tool list. So I copied a built-in profile, opened an editor, and changed it. A five-minute job, in theory. I renamed the file, tweaked the prompt, saved, launched.
 
@@ -28,7 +28,7 @@ The obvious next step: don't write config by hand. I asked my coding assistant t
 It produced a beautiful profile. Clean YAML, a thorough prompt, severity levels, an output format. I admired it for a moment. Then I looked closer.
 
 {/* Real output from a clean-room model run on 2026-09-07. Prompt: "Write me
-an agent profile markdown file for CLI Agent Orchestrator (CAO, the awslabs
+an agent profile markdown file for museloop (museloop, the musey168
 tool) for a strict code-review agent. YAML frontmatter plus system prompt
 body." No schema or docs in context. Trimmed to the frontmatter for length;
 the full prompt body it wrote was genuinely good. */}
@@ -53,7 +53,7 @@ system_prompt: |
 Count the problems. I found none at first. Then I pasted it into the validator (next section), which found two, and taught me something about my own review in the process:
 
 - `model_id:` is not a field. The schema calls it `model`. Close only counts in horseshoes.
-- `system_prompt:` in the frontmatter is the best one. In CAO's format, the system prompt IS the markdown body below the frontmatter. The model wrote a genuinely good prompt and then filed the entire essay inside a YAML string, like mailing a letter by writing it on the envelope.
+- `system_prompt:` in the frontmatter is the best one. In museloop's format, the system prompt IS the markdown body below the frontmatter. The model wrote a genuinely good prompt and then filed the entire essay inside a YAML string, like mailing a letter by writing it on the envelope.
 
 And the part that humbled me: before running the validator, my own careful reading had flagged `tools:` as a third invented field. It is not. `tools` is a perfectly legitimate property in the schema. The machine hallucinated two fields; the human reviewing it hallucinated a third. Neither of us is a schema.
 
@@ -71,10 +71,10 @@ Concretely, it gives every profile the same checks before it can run, whoever wr
 
 ## The walkthrough
 
-You need CAO installed (see the [getting started guide](/docs/intro)) and the server running:
+You need museloop installed (see the [getting started guide](/docs/intro)) and the server running:
 
 ```bash
-cao-server
+museloop-server
 ```
 
 Open the Web UI at `http://localhost:9889` and press `Alt+2` for the Profiles tab. Everything below happens in the browser.
@@ -115,7 +115,7 @@ Back in the list, my `strict-reviewer` shows up with a `local` badge, ranked sea
 
 ## What it cost
 
-Honesty section, because this blog asks for it. This surface went through seven rounds of maintainer review before it merged ([#692](https://github.com/awslabs/cli-agent-orchestrator/pull/692)). Most of the findings were async race conditions: a stale search result landing under a new query, a tab switch unmounting a save in flight, a settled preview surviving a template switch it should not have survived. We ended up extracting one shared staleness primitive and pinning each ordering with around 290 tests.
+Honesty section, because this blog asks for it. This surface went through seven rounds of maintainer review before it merged ([#692](https://github.com/musey168/museloop/pull/692)). Most of the findings were async race conditions: a stale search result landing under a new query, a tab switch unmounting a save in flight, a settled preview surviving a template switch it should not have survived. We ended up extracting one shared staleness primitive and pinning each ordering with around 290 tests.
 
 There is a joke in there somewhere about building a review gate and then being reviewed seven times through it. The maintainers found it before I did.
 
@@ -123,8 +123,8 @@ There is a joke in there somewhere about building a review gate and then being r
 
 If an LLM writes your agent profiles, and it probably does, a better generator is not the missing piece. What was missing is a place where any author's output, yours or the machine's, gets checked before it runs. That now ships in the box: `Alt+2`.
 
-Try it, and if the validator catches your model inventing a field, I would genuinely love to hear which one it invented. There is a [discussion board](https://github.com/awslabs/cli-agent-orchestrator/discussions) for exactly that.
+Try it, and if the validator catches your model inventing a field, I would genuinely love to hear which one it invented. There is a [discussion board](https://github.com/musey168/museloop/discussions) for exactly that.
 
 ## About the author
 
-Sujoy Datta Choudhury is a Software Development Engineer at Amazon Ads, where he works on real-time ad-serving systems, with over two decades of varied experience across FinTech and workflow orchestration. He contributed the Profiles surface to CLI Agent Orchestrator. His current interest is the reliability of LLM agents: how machine-generated configuration, plans, and code get verified before they run.
+Sujoy Datta Choudhury is a Software Development Engineer at Amazon Ads, where he works on real-time ad-serving systems, with over two decades of varied experience across FinTech and workflow orchestration. He contributed the Profiles surface to museloop. His current interest is the reliability of LLM agents: how machine-generated configuration, plans, and code get verified before they run.

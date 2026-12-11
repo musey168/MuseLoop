@@ -2,16 +2,16 @@
 title: "Why physical AI needs multi-agent orchestration"
 authors: [haofeif, yinsong1986]
 tags: [deep-dive, orchestration-patterns, physical-ai]
-description: "Robot fleets now span many owners and vendors. This post explains why agentic AI that moves machines needs orchestration, with the first physical AI example of CAO: four CLI agents move a parcel across a simulated factory floor in MuJoCo."
+description: "Robot fleets now span many owners and vendors. This post explains why agentic AI that moves machines needs orchestration, with the first physical AI example of museloop: four CLI agents move a parcel across a simulated factory floor in MuJoCo."
 ---
 
 Robots now work in mixed teams: each area of a factory, a warehouse, or a laboratory has its own robot team. When an item crosses from one area to the next, the hard part is the coordination, not the motion. Someone must plan the route, pass the responsibility for the item to the next team, and confirm that the job is done. Each site builds this coordination itself, and the work grows with the fleets.
 
 Agentic AI can take on this coordination. Agentic AI is AI that works toward a goal on its own. An AI agent uses a large language model (LLM), the type of model behind chat assistants, to read a goal in natural language. Then it plans the steps, and calls software tools that carry them out. But an agent that moves machines needs limits that a chat assistant does not need. It must act only within the authority of its team. And the proof that a step is done must come from the physical world, not from the text of another agent.
 
-Multi-agent orchestration is the coordination of several AI agents, each with its own role, so that together they do a job that no single agent should do alone. CLI Agent Orchestrator (CAO) is an open-source tool for multi-agent orchestration. It runs a team of CLI agents: AI assistants that work in a terminal, for example Claude Code, Kiro CLI, or Codex. Each agent has its own role, its own tools, and its own credential, the key that sets what the agent can do.
+Multi-agent orchestration is the coordination of several AI agents, each with its own role, so that together they do a job that no single agent should do alone. museloop is an open-source tool for multi-agent orchestration. It runs a team of CLI agents: AI assistants that work in a terminal, for example Claude Code, Kiro CLI, or Codex. Each agent has its own role, its own tools, and its own credential, the key that sets what the agent can do.
 
-In this post, you learn why physical AI needs agentic AI, and why agentic AI that moves machines needs orchestration. The first physical AI example of CAO, [cross-zone transport](https://github.com/awslabs/cli-agent-orchestrator/tree/main/examples/robotics/cross-zone-transport), applies CAO to a parcel on a simulated factory floor. A supervisor agent plans the job. Two zone worker agents each move only the robots of their own zone, and an independent checker agent verifies the result. In 10 live runs, every run ended in the expected state. Custody is the responsibility for the parcel. Exactly one zone has custody at a time, so one team at a time is responsible for the parcel. Custody changed 6 times, and each time only after the simulator measured the parcel at the dock. The 3 requests that were not possible ended with no command to any robot. You also see the five criteria that a team of agents must meet on a shared floor, and how the example meets each one with CAO. Then you see what a run looks like, and how the example maps to a real site.
+In this post, you learn why physical AI needs agentic AI, and why agentic AI that moves machines needs orchestration. The first physical AI example of museloop, [cross-zone transport](https://github.com/musey168/museloop/tree/main/examples/robotics/cross-zone-transport), applies museloop to a parcel on a simulated factory floor. A supervisor agent plans the job. Two zone worker agents each move only the robots of their own zone, and an independent checker agent verifies the result. In 10 live runs, every run ended in the expected state. Custody is the responsibility for the parcel. Exactly one zone has custody at a time, so one team at a time is responsible for the parcel. Custody changed 6 times, and each time only after the simulator measured the parcel at the dock. The 3 requests that were not possible ended with no command to any robot. You also see the five criteria that a team of agents must meet on a shared floor, and how the example meets each one with museloop. Then you see what a run looks like, and how the example maps to a real site.
 
 ![The simulated floor at the end of the demo. The pink parcel is on the green east cart at etch, in the east zone. The blue west cart waits at the amber dock.](../../../examples/robotics/cross-zone-transport/images/run-5-delivered.png)
 
@@ -26,13 +26,11 @@ In this post, you learn why physical AI needs agentic AI, and why agentic AI tha
 
 {/* truncate */}
 
-The runs in this post used CAO `2.5.3` from `main` (commit `88f3af0c`) with the `claude_code` provider. CAO 2.5.3 is the first release with the permission fix for workflow delegation that the example uses.
+The runs in this post used museloop `2.5.3` from `main` (commit `88f3af0c`) with the `claude_code` provider. museloop 2.5.3 is the first release with the permission fix for workflow delegation that the example uses.
 
 ## Background
 
 ### What is physical AI
-
-Physical AI is AI that acts in the physical world. It does not stop at text or images. It senses its surroundings, decides what to do, and moves a machine: for example, a robot arm, a mobile cart, or a self-driving car. AWS [defines](https://aws.amazon.com/blogs/physical-ai/physical-ai-building-the-next-foundation-in-autonomous-intelligence/) physical AI as "a system of hardware and software that integrates perceiving, understanding, reasoning, and learning to interact with the physical world."
 
 Today, industry already uses robots at a large scale, and physical AI is becoming a top priority, but few organizations run it at scale yet. Two reports from 2026 show this status and trend. The International Federation of Robotics (IFR) [reports](https://ifr.org/ifr-press-releases/news/five-million-robots-now-operate-in-factories-globally) that "the global operational stock of industrial robots surged 9% to a record 5 million units in 2025." Factories installed more than 600,000 new units in that year. A [Capgemini Research Institute survey](https://www.capgemini.com/us-en/news/press-releases/two-thirds-of-organizations-rate-physical-ai-as-a-high-priority-for-the-next-three-to-five-years/) of 1,678 executives found that "two-thirds of organizations now rank physical AI as a high priority in their automation agenda." The same survey found that "79% of organizations are already engaging with physical AI", but "only 4% say they are already operating at scale." So the robots and the interest are in place. The next step for the industry is to run physical AI at scale.
 
@@ -62,17 +60,15 @@ The example uses only a small part of MuJoCo. The robots are carts that move alo
 
 A local process, the **controller** (`demo.py serve`), runs the MuJoCo world. The agents use the world only through the tools of the controller. The controller is an MCP server: it offers its tools over the [Model Context Protocol](https://modelcontextprotocol.io/docs/getting-started/intro) (MCP), an open standard that connects AI agents to tools. Each agent connects to the controller as the `transport-sim` MCP server.
 
-### What is CAO
+### What is museloop
 
-[CLI Agent Orchestrator](https://github.com/awslabs/cli-agent-orchestrator) (CAO) is an open-source project of AWS Labs. It turns CLI agents, for example Claude Code, Kiro CLI, and Codex, into a team. CAO calls each of these CLIs a provider. Each agent runs in its own terminal, in [tmux](https://github.com/tmux/tmux/wiki), a tool that keeps many terminal sessions open side by side. Each agent also has an [agent profile](/docs/features/profiles): a file that sets its instructions, its MCP servers, and its tool allowlist, which is the list of tools that the agent can use.
+[museloop](https://github.com/musey168/museloop) (museloop) is an open-source project of AWS Labs. It turns CLI agents, for example Claude Code, Kiro CLI, and Codex, into a team. museloop calls each of these CLIs a provider. Each agent runs in its own terminal, in [tmux](https://github.com/tmux/tmux/wiki), a tool that keeps many terminal sessions open side by side. Each agent also has an [agent profile](/docs/features/profiles): a file that sets its instructions, its MCP servers, and its tool allowlist, which is the list of tools that the agent can use.
 
-A supervisor is an agent that divides a job and gives the parts to other agents, the workers. It uses three CAO tools:
+A supervisor is an agent that divides a job and gives the parts to other agents, the workers. It uses three museloop tools:
 
-- **[`handoff`](/docs/patterns/handoff)** starts a worker, gives it a task, and waits. When the worker finishes, CAO returns the last response of the worker to the supervisor, and removes the worker. Use `handoff` for a step whose result you need for the next step.
+- **[`handoff`](/docs/patterns/handoff)** starts a worker, gives it a task, and waits. When the worker finishes, museloop returns the last response of the worker to the supervisor, and removes the worker. Use `handoff` for a step whose result you need for the next step.
 - **[`assign`](/docs/patterns/assign)** starts a worker, gives it a task, and returns immediately. The supervisor can start more workers, or do other work. When the worker finishes, it sends its result back with `send_message`. Use `assign` for tasks that can run at the same time.
-- **[`send_message`](/docs/patterns/send-message)** sends a message to an agent that already runs. CAO puts the message in the inbox of the receiver, and delivers it when the receiver is idle.
-
-This example uses only `handoff`, because each leg of the job needs the result of the leg before it. For an introduction to CAO, see [Introducing CLI Agent Orchestrator](https://aws.amazon.com/blogs/opensource/introducing-cli-agent-orchestrator-transforming-developer-cli-tools-into-a-multi-agent-powerhouse/).
+- **[`send_message`](/docs/patterns/send-message)** sends a message to an agent that already runs. museloop puts the message in the inbox of the receiver, and delivers it when the receiver is idle.
 
 ## Understanding the challenge
 
@@ -93,7 +89,6 @@ These criteria are not new. Real sites already need them, but today they meet th
 - **Plan across owners, and least authority.** [VDA 5050](https://github.com/VDA5050/VDA5050) connects a fleet control to mobile robots of different makers. But it "does not allocate responsibilities among operators, system integrators, vehicle manufacturers, or fleet control providers." Each site must decide who plans and who controls each robot.
 - **Custody on evidence.** In a semiconductor factory, the [SEMI E84](https://www.peergroup.com/definition-of-standard/semi-e84/) signals confirm that a production tool is ready before a vehicle hands over a carrier. They also confirm when the handoff is complete.
 - **Independent verification.** The [AI Risk Management Framework](https://doi.org/10.6028/NIST.AI.100-1) of the US National Institute of Standards and Technology (NIST) recommends that the people who verify a model are not the people who build it.
-- **Fail safe.** The [AWS Physical AI Toolchain](https://aws.amazon.com/blogs/physical-ai/introducing-aws-physical-ai-toolchain/) announcement notes: "A failed robot restarts into a physical world that has already changed."
 
 **In summary:** the hard part of moving an item across zones is not the motion. It is the coordination between the owners of the zones. The job needs one plan across the zones, a strict limit on what each team can do, a handoff only on physical evidence, a check by a party that did not do the work, and a safe stop when a step fails. Today, each site builds this coordination with custom integration work and with people. A team of AI agents can do this work, but only if the team meets the same five criteria.
 
@@ -117,7 +112,7 @@ These benefits come from structure. The same study of failures found that "many 
 
 ## Solution overview
 
-The example puts four CAO agents on the floor. Each agent is a provider CLI in its own CAO terminal:
+The example puts four museloop agents on the floor. Each agent is a provider CLI in its own museloop terminal:
 
 - The **supervisor agent** reads the request and the scene, plans the legs, and delegates each leg with `handoff`. Its simulator credential can only observe.
 - The **west zone worker agent** carries the parcel to the dock with `cart-west`, and offers custody to the east zone.
@@ -126,7 +121,7 @@ The example puts four CAO agents on the floor. Each agent is a provider CLI in i
 
 A run has these steps:
 
-1. You send one request to the supervisor with `cao launch`, for example `Move parcel from stock to etch. Coordinate the ownership handoff and have an independent checker verify delivery.`
+1. You send one request to the supervisor with `museloop launch`, for example `Move parcel from stock to etch. Coordinate the ownership handoff and have an independent checker verify delivery.`
 2. The supervisor calls `observe`, finds the parcel, and plans two legs through the dock.
 3. The supervisor hands off leg 1 to the west zone worker. The worker moves `cart-west` with the parcel to the dock, and offers custody to east.
 4. The supervisor calls `observe`. It confirms that the parcel is at the dock and that the offer is pending.
@@ -136,16 +131,16 @@ A run has these steps:
 
 ![The orchestration of the example. A user request goes to the supervisor agent. The supervisor agent hands off to the west zone worker agent, then to the east zone worker agent, then to the checker agent, and it calls observe on the MuJoCo controller between the steps. The west zone worker agent calls observe, move, and offer_handoff. The east zone worker agent calls observe, accept_handoff, and move. The checker agent calls observe. The operator, which is you and not an agent, calls status and stop.](./orchestration.svg)
 
-The solid arrows from the supervisor agent are CAO handoffs, and the dotted arrows are calls to the simulator. The operator is not an agent. It is you, the person who runs the example: you start the controller, approve motion, read the state with `demo.py status`, and can stop all motion with `demo.py stop`.
+The solid arrows from the supervisor agent are museloop handoffs, and the dotted arrows are calls to the simulator. The operator is not an agent. It is you, the person who runs the example: you start the controller, approve motion, read the state with `demo.py status`, and can stop all motion with `demo.py stop`.
 
 ### Key benefits
 
-The solution meets each of the five criteria from [Understanding the challenge](#understanding-the-challenge). For each criterion, the table shows how the example meets it, and which part enforces it. The enforcer matters. With a provider that enforces the tool allowlist, most rules are enforced outside the agents: the controller and CAO reject a call that breaks a rule, whatever the prompt says. Only the plan and part of the fail-safe behavior depend on the instructions in the agent profiles.
+The solution meets each of the five criteria from [Understanding the challenge](#understanding-the-challenge). For each criterion, the table shows how the example meets it, and which part enforces it. The enforcer matters. With a provider that enforces the tool allowlist, most rules are enforced outside the agents: the controller and museloop reject a call that breaks a rule, whatever the prompt says. Only the plan and part of the fail-safe behavior depend on the instructions in the agent profiles.
 
 | Criterion | How the example meets it | Enforced by |
 | --- | --- | --- |
 | 1. Plan across owners | The supervisor reads the scene with `observe` and plans the legs | The supervisor profile |
-| 2. Least authority | One credential for each agent. Workers have no delegation tools. | The controller and CAO |
+| 2. Least authority | One credential for each agent. Workers have no delegation tools. | The controller and museloop |
 | 3. Custody on evidence | `offer_handoff` and `accept_handoff` succeed only on measured positions at the dock | The controller |
 | 4. Independent verification | A separate checker with a read-only credential | The checker credential |
 | 5. Fail safe | Refusals before motion, reports instead of retries, and an operator stop that locks the run | The profiles and the controller |
@@ -154,7 +149,7 @@ The solution meets each of the five criteria from [Understanding the challenge](
 
 The example has five parts:
 
-- **`cao-server`** starts each agent in its own tmux terminal, and runs each `handoff`. It starts the worker, sends the task, and waits for the result. After a successful handoff, it removes the worker.
+- **`museloop-server`** starts each agent in its own tmux terminal, and runs each `handoff`. It starts the worker, sends the task, and waits for the result. After a successful handoff, it removes the worker.
 - **The provider CLIs**, one for each agent. The run in this post used Claude Code for all four.
 - **The agent profiles.** `demo.py prepare` writes one run copy of each profile, with the instructions and the tool allowlist. Each copy has a `transport-sim` MCP server that is bound to the credential of that agent.
 - **The MuJoCo controller**, `demo.py serve`. It holds the world and offers the tools `observe`, `move`, `offer_handoff`, `accept_handoff`, and `stop_simulation`.
@@ -171,10 +166,10 @@ The scope of a credential is the set of tools that it can call. The controller c
 With a provider that enforces the tool allowlist, such as Claude Code or Kiro CLI, two layers enforce least authority outside the model. A prompt alone then cannot take an agent past its limits:
 
 - **Robots.** The controller checks the zone of the caller. If the west zone worker asks to move `cart-east`, the controller rejects the call with `not_robot_owner`.
-- **Delegation.** Only the supervisor can start other agents. The worker and checker profiles grant only `@transport-sim`, not `@cao-mcp-server`, which holds the CAO delegation tools. CAO checks this grant before it runs a delegation tool, so a worker that tries `assign` gets this result:
+- **Delegation.** Only the supervisor can start other agents. The worker and checker profiles grant only `@transport-sim`, not `@museloop-mcp-server`, which holds the museloop delegation tools. museloop checks this grant before it runs a delegation tool, so a worker that tries `assign` gets this result:
 
 ```bash
-'assign' is not permitted: the calling terminal's allowed tools do not include '@cao-mcp-server'
+'assign' is not permitted: the calling terminal's allowed tools do not include '@museloop-mcp-server'
 ```
 
 Without the second layer, a worker could start an agent outside the plan of the supervisor, or the checker could give its check to another agent.
@@ -283,9 +278,9 @@ In each example, a handoff is complete only when the systems confirm it. A messa
 
 ### How the parts of the example map to a real site
 
-The CAO agents and their tools stay the same. Only the MCP server behind `transport-sim` changes, and the parts below it:
+The museloop agents and their tools stay the same. Only the MCP server behind `transport-sim` changes, and the parts below it:
 
-![The parts of the example and of a real site. At the top, the CAO agents, the same on both sides: the supervisor agent, the zone worker agents, and the checker agent, with one credential for each agent. In this example, the agents call observe, move, offer_handoff, and accept_handoff on the transport-sim MCP server, the MuJoCo controller, which runs the simulated floor with the zones, the carts, and the shared dock. On a real site, the agents call the same tools on a new transport-sim MCP server. It sends transport orders, with one access key for each area, to the fleet control of each area, for example with VDA 5050 orders. The fleet control drives the real floor: robots, sensors, and transfer points, for example with SEMI E84 signals.](./real-site.svg)
+![The parts of the example and of a real site. At the top, the museloop agents, the same on both sides: the supervisor agent, the zone worker agents, and the checker agent, with one credential for each agent. In this example, the agents call observe, move, offer_handoff, and accept_handoff on the transport-sim MCP server, the MuJoCo controller, which runs the simulated floor with the zones, the carts, and the shared dock. On a real site, the agents call the same tools on a new transport-sim MCP server. It sends transport orders, with one access key for each area, to the fleet control of each area, for example with VDA 5050 orders. The fleet control drives the real floor: robots, sensors, and transfer points, for example with SEMI E84 signals.](./real-site.svg)
 
 The table shows each part in detail:
 
@@ -299,7 +294,7 @@ The table shows each part in detail:
 | The credential of each agent | A separate access key for the fleet control of each area |
 | `demo.py stop` | A stop request in software. It does not replace the emergency stop and the safety system of the robots. |
 
-On the CAO side, the agent profiles, the tool allowlists, and `handoff` stay the same too. To build the new MCP server, you do not start from nothing: MCP servers that connect agents to robots exist. For example, [ROS-MCP-Server](https://github.com/robotmcp/ros-mcp-server), for robots that use the Robot Operating System (ROS), "connects large language models (such as Claude, GPT, and Gemini) to robots, enabling bidirectional communication with no changes to existing robot source code." The example does not include such a server.
+On the museloop side, the agent profiles, the tool allowlists, and `handoff` stay the same too. To build the new MCP server, you do not start from nothing: MCP servers that connect agents to robots exist. For example, [ROS-MCP-Server](https://github.com/robotmcp/ros-mcp-server), for robots that use the Robot Operating System (ROS), "connects large language models (such as Claude, GPT, and Gemini) to robots, enabling bidirectional communication with no changes to existing robot source code." The example does not include such a server.
 
 ### What real robots need in addition
 
@@ -313,7 +308,7 @@ The AWS Physical AI Toolchain announcement makes a similar point about the cloud
 
 ## Prerequisites
 
-- CAO 2.5.3 or later. The latest `main` is better.
+- museloop 2.5.3 or later. The latest `main` is better.
 - tmux 3.3 or later, and [uv](https://docs.astral.sh/uv/), a Python package manager, on macOS or Linux.
 - A provider CLI that you have signed in to, for example Claude Code, Kiro CLI, or Codex. Claude Code and Kiro CLI enforce the tool allowlist of each agent. Codex does not, so `prepare` prints a warning for it: use it only for a trusted local demo.
 - No GPU, no display, and no robot hardware.
@@ -327,16 +322,16 @@ From the repository root, prepare a run:
 ```bash
 cd examples/robotics/cross-zone-transport
 uv sync --locked
-export RUN_DIR=/tmp/cao-transport-demo
+export RUN_DIR=/tmp/museloop-transport-demo
 REQUEST="Move parcel from stock to etch. Coordinate the ownership handoff and have an independent checker verify delivery."
 uv run --locked python demo.py prepare --run-dir "$RUN_DIR" --request "$REQUEST" --provider claude_code
 ```
 
-Then follow the [README of the example](https://github.com/awslabs/cli-agent-orchestrator/blob/main/examples/robotics/cross-zone-transport/README.md). It starts the controller, installs one run copy of a profile for each agent, launches the supervisor, and shows what to watch. When you finish, follow its [Stop and clean up](https://github.com/awslabs/cli-agent-orchestrator/blob/main/examples/robotics/cross-zone-transport/README.md#stop-and-clean-up) steps. They stop the simulation and the CAO session, and they remove the profiles and the run directory.
+Then follow the [README of the example](https://github.com/musey168/museloop/blob/main/examples/robotics/cross-zone-transport/README.md). It starts the controller, installs one run copy of a profile for each agent, launches the supervisor, and shows what to watch. When you finish, follow its [Stop and clean up](https://github.com/musey168/museloop/blob/main/examples/robotics/cross-zone-transport/README.md#stop-and-clean-up) steps. They stop the simulation and the museloop session, and they remove the profiles and the run directory.
 
 ## Conclusion
 
-Physical AI is moving from single robots to fleets with many owners, and agentic AI can take on the coordination between them. But agents that move machines need structure: a clear role for each agent, the least authority that the role needs, custody on evidence, an independent check, and a safe failure. The cross-zone transport example shows how CAO gives a team of CLI agents that structure, on a laptop, with no robot hardware.
+Physical AI is moving from single robots to fleets with many owners, and agentic AI can take on the coordination between them. But agents that move machines need structure: a clear role for each agent, the least authority that the role needs, custody on evidence, an independent check, and a safe failure. The cross-zone transport example shows how museloop gives a team of CLI agents that structure, on a laptop, with no robot hardware.
 
 To get started:
 
@@ -346,14 +341,13 @@ To get started:
 4. Watch the agents, and check the result (approximately 5 minutes).
 5. Try a scenario from the README, for example the route through three zones (approximately 10 minutes).
 
-Try the example, and tell us what you build in [GitHub Discussions](https://github.com/awslabs/cli-agent-orchestrator/discussions).
+Try the example, and tell us what you build in [GitHub Discussions](https://github.com/musey168/museloop/discussions).
 
 For more information:
 
-- [The README of the cross-zone transport example](https://github.com/awslabs/cli-agent-orchestrator/blob/main/examples/robotics/cross-zone-transport/README.md)
-- [`handoff`](/docs/patterns/handoff) and [agent profiles](/docs/features/profiles) in the CAO documentation
+- [The README of the cross-zone transport example](https://github.com/musey168/museloop/blob/main/examples/robotics/cross-zone-transport/README.md)
+- [`handoff`](/docs/patterns/handoff) and [agent profiles](/docs/features/profiles) in the museloop documentation
 - [The MuJoCo documentation](https://mujoco.readthedocs.io/en/stable/overview.html)
-- [Introducing CLI Agent Orchestrator](https://aws.amazon.com/blogs/opensource/introducing-cli-agent-orchestrator-transforming-developer-cli-tools-into-a-multi-agent-powerhouse/)
 
 ## About the authors
 

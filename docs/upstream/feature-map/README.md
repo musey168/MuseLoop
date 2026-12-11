@@ -1,8 +1,8 @@
-# CAO feature map
+# museloop feature map
 
 ## Why this exists
 
-Coding agents copy what they see and guess what things are called. CAO has many
+Coding agents copy what they see and guess what things are called. museloop has many
 moving parts: 13 real providers plus a mock one (`ProviderType`, `models/provider.py:4-21`),
 three terminal backends (`tmux`, `herdr`, `herdr-app`; `backends/factory.py:27-107`), sessions,
 terminals, an inbox, workflows and memory. The facts about how to check each part are
@@ -31,21 +31,21 @@ depth instead of copying it.
 
 - Commands assume a fresh install and the default server at `http://localhost:9889`.
 - Sample output is illustrative, reformatted and abbreviated with `…`. Ids such as
-  `cao-<id>` and `<terminal-id>` stand for the random ids CAO prints.
+  `museloop-<id>` and `<terminal-id>` stand for the random ids museloop prints.
 - A "what usually lies" item cites the code or doc that backs it (`path:line` on the
   commit the entry was last checked against). An item that could not be checked against
   code, a doc or a run says "unverified", so a reader knows to check it before relying on it.
-- To drive an area without touching your real CAO, use a scratch server. It needs a
+- To drive an area without touching your real museloop, use a scratch server. It needs a
   home of its own, because the server lock is per home, not per port (see
   [server-and-health](server-and-health.md)):
 
   ```bash
-  export CAO_HOME_DIR="$(mktemp -d)" CAO_API_PORT=19889
-  cao init && cao-server --port 19889
+  export MUSELOOP_HOME_DIR="$(mktemp -d)" MUSELOOP_API_PORT=19889
+  museloop init && museloop-server --port 19889
   ```
 
-  Every `cao` command run with the same two variables talks to that server. Stop it with
-  Ctrl+C and delete the folder when you're done. A scratch `CAO_HOME_DIR` doesn't
+  Every `museloop` command run with the same two variables talks to that server. Stop it with
+  Ctrl+C and delete the folder when you're done. A scratch `MUSELOOP_HOME_DIR` doesn't
   isolate tmux or herdr; see [backends](backends.md).
 
 ## The update rule
@@ -63,22 +63,22 @@ first, then sessions and delegation, then the rest, and finally an end-to-end jo
 
 | # | Area | Covers | File |
 |---|---|---|---|
-| 1 | server-and-health | `cao-server`, `cao init`, `cao info`, `GET /health` | [server-and-health.md](server-and-health.md) |
+| 1 | server-and-health | `museloop-server`, `museloop init`, `museloop info`, `GET /health` | [server-and-health.md](server-and-health.md) |
 | 2 | backends | tmux, herdr and herdr-app | [backends.md](backends.md) |
 | 3 | providers | the `ProviderType` values and `mock_cli` | [providers.md](providers.md) |
-| 4 | sessions-and-terminals | `cao launch`, `cao session`, `cao terminal`, `/sessions`, `/terminals/{id}` | to come |
+| 4 | sessions-and-terminals | `museloop launch`, `museloop session`, `museloop terminal`, `/sessions`, `/terminals/{id}` | to come |
 | 5 | delegation-and-inbox | handoff, assign, `send_message`, inbox delivery | to come |
-| 6 | profiles-and-install | `cao profile`, `cao install` | to come |
+| 6 | profiles-and-install | `museloop profile`, `museloop install` | to come |
 | 7 | tool-restrictions-and-security | | to come |
-| 8 | workflows | `cao workflow` | to come |
-| 9 | flows-and-schedule | `cao schedule` | to come |
-| 10 | memory-and-graph | `cao memory`, the vault | to come |
+| 8 | workflows | `museloop workflow` | to come |
+| 9 | flows-and-schedule | `museloop schedule` | to come |
+| 10 | memory-and-graph | `museloop memory`, the vault | to come |
 | 11 | [ephemeral-agents](ephemeral-agents.md) | `create_ephemeral_agent`, `POST /ephemeral-agents`, `ephemeral.*` | [Drive](ephemeral-agents.md#how-to-drive-it) |
-| 12 | agent-plugins-and-skills | `cao skills` | to come |
-| 13 | fleet-and-remote | `cao fleet`, `cao worker` | to come |
+| 12 | agent-plugins-and-skills | `museloop skills` | to come |
+| 13 | fleet-and-remote | `museloop fleet`, `museloop worker` | to come |
 | 14 | [web-ui-tui-and-ag-ui](web-ui-tui-and-ag-ui.md) | phone agent screen, `/terminals/{id}/answer` | [Drive](web-ui-tui-and-ag-ui.md#how-to-drive-it) |
-| 15 | decisions | `cao decisions` | to come |
-| 16 | mcp-server-and-apps | `cao mcp-server` | to come |
+| 15 | decisions | `museloop decisions` | to come |
+| 16 | mcp-server-and-apps | `museloop mcp-server` | to come |
 | 17 | journeys | end-to-end paths across areas: launch, delegate, get the result back | to come |
 
 ## Adding an entry

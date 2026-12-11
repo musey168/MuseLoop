@@ -24,7 +24,7 @@
   <line x1="388" y1="102" x2="410" y2="102" stroke="#2563eb" stroke-width="2" marker-end="url(#a)"/>
   <line x1="588" y1="102" x2="610" y2="102" stroke="#2563eb" stroke-width="2" marker-end="url(#a)"/>
   <line x1="788" y1="102" x2="810" y2="102" stroke="#2563eb" stroke-width="2" marker-end="url(#a)"/>
-  <text class="h" x="500" y="36" text-anchor="middle">The loop CAO is built for (a design)</text>
+  <text class="h" x="500" y="36" text-anchor="middle">The loop museloop is built for (a design)</text>
   <path d="M900 144 C 900 230, 100 230, 100 146" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#a)"/>
   <text class="m" x="500" y="252" text-anchor="middle">and around again</text>
 </svg>

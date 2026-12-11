@@ -1,8 +1,8 @@
 # MCP Apps — host-rendered fleet UI
 
-CAO can expose a **sandboxed, host-rendered UI** (the
+museloop can expose a **sandboxed, host-rendered UI** (the
 [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview) extension,
-SEP-1865) so an operator can **observe and steer a CAO fleet from inside any
+SEP-1865) so an operator can **observe and steer a museloop fleet from inside any
 MCP App-capable host** — ChatGPT, Claude / Claude Desktop, VS Code (GitHub
 Copilot), Microsoft 365 Copilot, Goose, Postman, MCPJam, Archestra.AI (see the
 [client support matrix](https://modelcontextprotocol.io/extensions/client-matrix)
@@ -11,12 +11,12 @@ ships three single-file HTML views plus a lightweight topology widget, driven by
 a small set of MCP tools and backed by an in-process event ring buffer.
 
 Here, and in the [AG-UI docs](agui.md#the-stream), the **fleet** is the sessions
-and terminals one `cao-server` can see. A *runner* is where a terminal executes:
+and terminals one `museloop-server` can see. A *runner* is where a terminal executes:
 each terminal in the dashboard snapshot carries a `runner_id`, `null` for a
 local terminal.
 
 The whole surface is **default-off and behavior-preserving**: with
-`CAO_MCP_APPS_ENABLED` unset, nothing is registered and CAO behaves byte-for-byte
+`MUSELOOP_MCP_APPS_ENABLED` unset, nothing is registered and museloop behaves byte-for-byte
 as it does today (localhost-only on `127.0.0.1:9889`).
 
 ## Demo
@@ -28,28 +28,28 @@ as it does today (localhost-only on `127.0.0.1:9889`).
 Full motion walk-through: [`media/mcp-apps-demo.webm`](media/mcp-apps-demo.webm)
 (dashboard → agent detail → live event stream updating from pushed events).
 
-These are captured by [`cao_mcp_apps/scripts/record-demo.mjs`](../cao_mcp_apps/scripts/record-demo.mjs):
+These are captured by [`museloop_mcp_apps/scripts/record-demo.mjs`](../museloop_mcp_apps/scripts/record-demo.mjs):
 it boots the e2e host harness (`e2e/server.mjs`) — which serves the **real built
 view bundles** inside an MCP-host iframe with live host data over the same
 postMessage/SSE contract a host uses — drives an operator flow, and records it.
-Regenerate with `cd cao_mcp_apps && npm run build:all && node scripts/record-demo.mjs`
+Regenerate with `cd museloop_mcp_apps && npm run build:all && node scripts/record-demo.mjs`
 (the recorder also emits an optimized `mcp-apps-demo.gif` when a gif-capable
 ffmpeg/gifski is on the machine). The recorder picks a free port, so it never
 sits on `9889`; set `DEMO_PORT` to choose one. It refuses to start while anything
-answers on `9889`, so a live `cao-server` cannot end up in a recording. A true in-host render (Claude Desktop / Cursor /
+answers on `9889`, so a live `museloop-server` cannot end up in a recording. A true in-host render (Claude Desktop / Cursor /
 Goose) can't be captured headlessly, so this harness is a faithful stand-in.
 
 ## Enabling
 
 ```bash
-export CAO_MCP_APPS_ENABLED=true   # default: false
-uv run cao-server                  # FastAPI + /events on :9889
-uv run cao-mcp-server              # registers the MCP App tools/resources
+export MUSELOOP_MCP_APPS_ENABLED=true   # default: false
+uv run museloop-server                  # FastAPI + /events on :9889
+uv run museloop-mcp-server              # registers the MCP App tools/resources
 ```
 
 The surface is packaged as the built-in **`mcp_apps` event plugin** (discovered via the
-`cao.plugins` entry-point group). On MCP server startup the event plugin's
-`on_mcp_server` hook registers the tools, the `ui://cao/*` resources, the topology
+`museloop.plugins` entry-point group). On MCP server startup the event plugin's
+`on_mcp_server` hook registers the tools, the `ui://museloop/*` resources, the topology
 widget, and the capability advertisement — all best-effort, so an older FastMCP
 build or a missing frontend build degrades gracefully (logged, never fatal).
 
@@ -57,26 +57,26 @@ build or a missing frontend build degrades gracefully (logged, never fatal).
 
 | Surface | URI | What it shows |
 |---|---|---|
-| Dashboard | `ui://cao/dashboard` | Sessions, terminals, provider status, fleet overview; the mutation entry point. |
-| Agent detail | `ui://cao/agent` | One terminal: status, recent output tail, inbox depth, sub-agents. |
-| Event stream | `ui://cao/event-stream` | Compact, app-only governance ticker of normalized fleet events. |
-| Topology widget | `cao://widget/topology` | Vanilla-JS live event view; also served at `/widgets/topology/` as a build-free fallback for hosts/older clients that don't render the full React views. |
+| Dashboard | `ui://museloop/dashboard` | Sessions, terminals, provider status, fleet overview; the mutation entry point. |
+| Agent detail | `ui://museloop/agent` | One terminal: status, recent output tail, inbox depth, sub-agents. |
+| Event stream | `ui://museloop/event-stream` | Compact, app-only governance ticker of normalized fleet events. |
+| Topology widget | `museloop://widget/topology` | Vanilla-JS live event view; also served at `/widgets/topology/` as a build-free fallback for hosts/older clients that don't render the full React views. |
 
 ## MCP tools (`mcp_server/app_tools.py`)
 
 - `render_dashboard` / `render_agent_view` — return a snapshot the host renders in
-  the matching `ui://cao/*` view.
-- `cao_fetch_history` — replays normalized events from the ring buffer (app-only;
+  the matching `ui://museloop/*` view.
+- `museloop_fetch_history` — replays normalized events from the ring buffer (app-only;
   used for iframe re-hydration after a re-mount).
 - `subscribe_events` — returns the live SSE endpoint descriptor. Its `base_url` is
-  the server's address; a wildcard bind (`CAO_API_HOST=0.0.0.0`) is reported as
+  the server's address; a wildcard bind (`MUSELOOP_API_HOST=0.0.0.0`) is reported as
   `127.0.0.1`. The view's CSP allows only `127.0.0.1:9889` and `localhost:9889`
   (`connectDomains` in `ext_apps/apps.py`), so the stream is reachable only on port
-  9889: with any other `CAO_API_PORT` a CSP-enforcing host blocks it.
+  9889: with any other `MUSELOOP_API_PORT` a CSP-enforcing host blocks it.
 - `submit_command` — the **single mutation choke point**: classifies the command
   kind, applies a scope pre-check, and routes to a real Backplane HTTP endpoint.
 
-Tools whose `visibility` omits `"model"` (`cao_fetch_history`, `subscribe_events`,
+Tools whose `visibility` omits `"model"` (`museloop_fetch_history`, `subscribe_events`,
 `submit_command`) are left out of `tools/list`, and `tools/call` rejects them as
 unknown tools for every client, including MCP App hosts. FastMCP 3 applied this
 filter itself; FastMCP 4 leaves it to the host and agent CLIs do not apply it, so
@@ -88,9 +88,9 @@ structured `csp`, `permissions`, `domain`, and `prefersBorder`, with MIME
 `text/html;profile=mcp-app`, per the stable
 [2026-01-26 spec](https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx)
 (SEP-1865, Status: Stable). `preferredFrameSize` and `requiredScopes` are
-**CAO-specific** additions to `_meta.ui`, not part of the spec schema — the spec
+**museloop-specific** additions to `_meta.ui`, not part of the spec schema — the spec
 sizes views via the host's `containerDimensions` and the View's
-`ui/notifications/size-changed` notification instead, and CAO declares **no
+`ui/notifications/size-changed` notification instead, and museloop declares **no
 elevated `permissions`** (camera/microphone/geolocation/clipboard) by design.
 
 ## Architecture & data flow
@@ -103,7 +103,7 @@ lifecycle events ─▶ event_log_publisher (observer plugin)
                       │
         ┌─────────────┴─────────────┐
         ▼                           ▼
-   sse_bus (/events, drop-on-slow)   cao_fetch_history (/events/history)
+   sse_bus (/events, drop-on-slow)   museloop_fetch_history (/events/history)
         │                           │
         ▼                           ▼
    iframe live stream          iframe backfill on re-mount
@@ -131,7 +131,7 @@ the `initialize` handshake so MCP App hosts discover the surface
 [extensions capability mechanism](https://modelcontextprotocol.io/extensions/overview#negotiation)
 (`capabilities.extensions["io.modelcontextprotocol/ui"]` carrying the REQUIRED
 `mimeTypes: ["text/html;profile=mcp-app"]`); the installed MCP SDK exposes only
-`experimental`, so CAO advertises there and `client_supports_mcp_apps` accepts
+`experimental`, so museloop advertises there and `client_supports_mcp_apps` accepts
 **either** location (forward-compatible). `negotiate_capabilities` offers the
 pull-model equivalent.
 
@@ -144,12 +144,12 @@ pull-model equivalent.
   strict host CSP with `allowUnsafeEval:false`; a CI scan fails the build on
   violations.
 - **Authorization (default-off).** A generic OAuth 2.1 / RFC 9728 layer
-  (`security/auth.py`) maps tokens to the `{cao:read, cao:write, cao:admin}`
-  taxonomy. With `AUTH0_DOMAIN` / `CAO_AUTH_JWKS_URI` unset, every path returns
+  (`security/auth.py`) maps tokens to the `{museloop:read, museloop:write, museloop:admin}`
+  taxonomy. With `AUTH0_DOMAIN` / `MUSELOOP_AUTH_JWKS_URI` unset, every path returns
   the full scope set and nothing is enforced. When enabled, mutating endpoints
-  require `cao:write`/`cao:admin` and `delete_session` requires `cao:admin`
+  require `museloop:write`/`museloop:admin` and `delete_session` requires `museloop:admin`
   (enforced via the `require_any_scope` dependency), and the read-only event
-  endpoints (`/events`, `/events/history`) require at least `cao:read`.
+  endpoints (`/events`, `/events/history`) require at least `museloop:read`.
   Token validation pins the **issuer** (`iss`, against the configured
   authorization server) and the **audience** (`aud`) in addition to the RS256
   signature and `exp` — audience falls back to the PRM resource id
@@ -158,51 +158,51 @@ pull-model equivalent.
 - **Event endpoints are part of the default-off surface.** `/events` and
   `/events/history` (and the observer that feeds them) expose fleet metadata
   (terminal ids, session names, routing/launch/kill topology). They return
-  **404 unless `CAO_MCP_APPS_ENABLED` is set**, and the `event_log_publisher`
-  observer no-ops while disabled — so a CAO with the surface off retains no
+  **404 unless `MUSELOOP_MCP_APPS_ENABLED` is set**, and the `event_log_publisher`
+  observer no-ops while disabled — so a museloop with the surface off retains no
   fleet event history and exposes no event timeline.
-- **Default posture.** With `CAO_MCP_APPS_ENABLED=true` but no credential configured
-  (no IdP and no `CAO_AUTH_LOCAL_TOKEN`), the surface (including `submit_command`
-  mutations) inherits CAO's unauthenticated, localhost-only trust model — keep it on
-  a trusted loopback host and configure an IdP or a standalone `CAO_AUTH_LOCAL_TOKEN`
+- **Default posture.** With `MUSELOOP_MCP_APPS_ENABLED=true` but no credential configured
+  (no IdP and no `MUSELOOP_AUTH_LOCAL_TOKEN`), the surface (including `submit_command`
+  mutations) inherits museloop's unauthenticated, localhost-only trust model — keep it on
+  a trusted loopback host and configure an IdP or a standalone `MUSELOOP_AUTH_LOCAL_TOKEN`
   before exposing it more widely; the server logs a startup warning in this state.
 
 ## Configuration
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `CAO_MCP_APPS_ENABLED` | `false` | Master switch for the entire surface. |
-| `CAO_MCP_APPS_STATIC_DIR` | — | Override the built `apps_static/` location. |
-| `AUTH0_DOMAIN` / `CAO_AUTH_JWKS_URI` | — | Enable the auth layer (IdP mode). |
-| `CAO_AUTH_AUDIENCE`, `CAO_AUTH_ISSUER` | — | Token audience / issuer for validation + PRM (IdP mode). |
-| `CAO_AUTH_LOCAL_TOKEN` | — | Set alone: enables the auth layer as a shared-secret bearer every caller must present. Set with an IdP: the service JWT the MCP server forwards on its internal calls to the CAO API (see H3 below). Required for auth-enabled mutation in both modes. |
+| `MUSELOOP_MCP_APPS_ENABLED` | `false` | Master switch for the entire surface. |
+| `MUSELOOP_MCP_APPS_STATIC_DIR` | — | Override the built `apps_static/` location. |
+| `AUTH0_DOMAIN` / `MUSELOOP_AUTH_JWKS_URI` | — | Enable the auth layer (IdP mode). |
+| `MUSELOOP_AUTH_AUDIENCE`, `MUSELOOP_AUTH_ISSUER` | — | Token audience / issuer for validation + PRM (IdP mode). |
+| `MUSELOOP_AUTH_LOCAL_TOKEN` | — | Set alone: enables the auth layer as a shared-secret bearer every caller must present. Set with an IdP: the service JWT the MCP server forwards on its internal calls to the museloop API (see H3 below). Required for auth-enabled mutation in both modes. |
 
-### Auth-enabled mutation (`CAO_AUTH_LOCAL_TOKEN`)
+### Auth-enabled mutation (`MUSELOOP_AUTH_LOCAL_TOKEN`)
 
 When the auth layer is enabled, the MCP server reaches Backplane state over
 loopback HTTP to the FastAPI app, and those mutation endpoints now *enforce*
 scope. The internal hop therefore needs a credential, which is always
-`CAO_AUTH_LOCAL_TOKEN`; the MCP server attaches it as
+`MUSELOOP_AUTH_LOCAL_TOKEN`; the MCP server attaches it as
 `Authorization: Bearer <token>` on its internal `submit_command` / read calls.
 
-- **IdP mode** (`AUTH0_DOMAIN` / `CAO_AUTH_JWKS_URI` set): provision a **machine
+- **IdP mode** (`AUTH0_DOMAIN` / `MUSELOOP_AUTH_JWKS_URI` set): provision a **machine
   token** from the same IdP, scoped with the permissions the surface needs
-  (`cao:write` / `cao:admin`), and set it as `CAO_AUTH_LOCAL_TOKEN`.
-- **Local-token mode** (`CAO_AUTH_LOCAL_TOKEN` set, no IdP): the variable is the
-  credential itself. Export the same value in the environment of `cao-server`
+  (`museloop:write` / `museloop:admin`), and set it as `MUSELOOP_AUTH_LOCAL_TOKEN`.
+- **Local-token mode** (`MUSELOOP_AUTH_LOCAL_TOKEN` set, no IdP): the variable is the
+  credential itself. Export the same value in the environment of `museloop-server`
   and of every client that must reach it; a match grants the full scope set.
 
-If auth is enabled but `CAO_AUTH_LOCAL_TOKEN` is unset, `submit_command` returns
+If auth is enabled but `MUSELOOP_AUTH_LOCAL_TOKEN` is unset, `submit_command` returns
 a structured, actionable error (`{"success": false, "error": "auth enabled but
-CAO_AUTH_LOCAL_TOKEN is not set: …"}`) rather than surfacing a raw `401`. With
+MUSELOOP_AUTH_LOCAL_TOKEN is not set: …"}`) rather than surfacing a raw `401`. With
 auth disabled (the default) no header is attached and behavior is unchanged.
 
 ## Building the frontend
 
-The three views are single-file HTML built from `cao_mcp_apps/`:
+The three views are single-file HTML built from `museloop_mcp_apps/`:
 
 ```bash
-cd cao_mcp_apps && npm ci && npm run build:all   # emits src/.../ext_apps/apps_static/*.html
+cd museloop_mcp_apps && npm ci && npm run build:all   # emits src/.../ext_apps/apps_static/*.html
 ```
 
 The built bundles (and the committed `ext_apps/static/` topology widget) ship in
@@ -212,13 +212,13 @@ the topology widget still works (it needs no build step).
 
 ## Key decisions & deferred hardening
 
-This surface landed via PR [#332](https://github.com/awslabs/cli-agent-orchestrator/pull/332).
+This surface landed via PR [#332](https://github.com/musey168/museloop/pull/332).
 A review pass (Copilot + a manual audit) drove the following decisions; they are
 recorded here because they shape how the MCP Apps surface should evolve.
 
 **Applied in this surface**
 
-- **The whole surface is gated on `CAO_MCP_APPS_ENABLED`, end to end.** Beyond the
+- **The whole surface is gated on `MUSELOOP_MCP_APPS_ENABLED`, end to end.** Beyond the
   tools/resources/widget, the `event_log_publisher` observer and the `/events`
   + `/events/history` HTTP endpoints are *also* gated, so "default-off" means
   *zero retention and zero exposure* of fleet metadata, not just "no UI". Any new
@@ -227,18 +227,18 @@ recorded here because they shape how the MCP Apps surface should evolve.
   with audience defaulting to the PRM resource id. New protected resources should
   reuse `security/auth.py` (`get_current_scopes` / `require_any_scope`) rather than
   re-deriving validation.
-- **Reads require `cao:read`; mutations require `cao:write`/`cao:admin`.** Keep the
+- **Reads require `museloop:read`; mutations require `museloop:write`/`museloop:admin`.** Keep the
   taxonomy meaningful: gate every new MCP-Apps-reachable read on at least
-  `cao:read` and every mutation on write/admin.
+  `museloop:read` and every mutation on write/admin.
 - **H3 — internal MCP→API auth (resolved).** When auth is enabled the MCP server
-  forwards `CAO_AUTH_LOCAL_TOKEN` as a bearer on its loopback calls to the FastAPI
+  forwards `MUSELOOP_AUTH_LOCAL_TOKEN` as a bearer on its loopback calls to the FastAPI
   mutation endpoints, so `submit_command` succeeds end to end; a missing local
   token yields a structured, actionable error instead of a raw `401`. See
-  [Auth-enabled mutation](#auth-enabled-mutation-cao_auth_local_token).
+  [Auth-enabled mutation](#auth-enabled-mutation-museloop_auth_local_token).
 - **H4 — complete scope coverage (resolved).** Every mutating route (flows,
   workflows, memory, terminal lifecycle, settings, profile install, run-step) now
-  carries a `require_any_scope` dependency — `cao:write` for create/update/run and
-  `cao:admin` for destructive deletes — so an auth-enabled `cao:read` token is
+  carries a `require_any_scope` dependency — `museloop:write` for create/update/run and
+  `museloop:admin` for destructive deletes — so an auth-enabled `museloop:read` token is
   `403`'d across the whole API. A route-coverage guard test
   (`test/api/test_scope_coverage.py`) fails if a future mutating route is added
   without a scope dependency.
@@ -253,8 +253,8 @@ recorded here because they shape how the MCP Apps surface should evolve.
 ## See also
 
 - `examples/mcp-apps/` — a worked enable-and-drive example.
-- [Kiro Crew](kiro-crew.md) — the CAO Shelf, a standing Kiro Crew page that complements `ui://cao/dashboard`.
-- `skills/cao-mcp-apps/SKILL.md` — operator playbook.
+- [Kiro Crew](kiro-crew.md) — the museloop Shelf, a standing Kiro Crew page that complements `ui://museloop/dashboard`.
+- `skills/museloop-mcp-apps/SKILL.md` — operator playbook.
 - **Authoritative spec & sources of truth:**
   - [MCP Apps — Overview](https://modelcontextprotocol.io/extensions/apps/overview) ·
     [Build an MCP App](https://modelcontextprotocol.io/extensions/apps/build)
@@ -275,7 +275,7 @@ open items are tracked here for visibility.
 
 - **`pause`/`resume` gestures.** Open (frontend). `TaskControl` renders these
   buttons but `submit_command` returns `unsupported` (no Backplane route); hide or
-  disable them in `cao_mcp_apps/` until routes exist.
+  disable them in `museloop_mcp_apps/` until routes exist.
 - **`topology.js` reconnect.** Open (frontend). Reconnect with capped backoff after
   a dropped SSE stream; add a restrictive CSP / `frame-ancestors` to
   `topology.html`.

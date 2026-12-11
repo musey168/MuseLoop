@@ -2,147 +2,148 @@
 sidebar_position: 2
 ---
 
-# Quick Start
+# 快速开始
 
-By the end of this guide, you'll have a supervisor agent running in a tmux session that can delegate tasks to worker agents. The full workflow takes about 2 minutes.
+读完这份指南，你会有一个跑在 tmux 会话里的 supervisor 智能体，它能把任务派给 worker 智能体。整个工作流大约花 2 分钟。
 
-## Prerequisites
+## 前置条件
 
-Before starting, make sure you have:
-- CAO installed (`cao --version` should print a version)
-- At least one AI CLI agent installed (e.g., Claude Code, Kiro CLI, or Codex)
-- Credentials configured for your provider (e.g., `ANTHROPIC_API_KEY` for Claude Code, AWS credentials for Kiro CLI)
+开始之前，确认你已经有：
+- 装好 museloop（`museloop --version` 应打印出版本号）
+- 至少装了一个 AI CLI 智能体（比如 Claude Code、Kiro CLI 或 Codex）
+- 为你的 provider 配好凭证（比如 Claude Code 要 `ANTHROPIC_API_KEY`，Kiro CLI 要 AWS 凭证）
 
-## 1. Start the server
+## 1. 启动 server
 
-In a dedicated terminal, start the CAO API server:
-
-```bash
-cao-server
-```
-
-You should see `Uvicorn running on http://127.0.0.1:9889`. Leave this running.
-
-## 2. Launch a session
-
-Open a **new terminal** and launch a session with an agent profile:
+在一个专门的终端里，启动 museloop API server：
 
 ```bash
-cao launch --agents code_supervisor --session-name my-session --provider claude_code
+museloop-server
 ```
 
-This will:
-1. Show you a confirmation prompt with the agent's tool permissions
-2. After you confirm, open a tmux window with the agent running
-3. The agent starts processing in its terminal
+应该会看到 `Uvicorn running on http://127.0.0.1:9889`。让它一直跑着。
 
-:::info[The `cao-` prefix]
-CAO prefixes every session with `cao-`, so `--session-name my-session` creates a
-session named **`cao-my-session`**. Later commands (`cao session status`,
-`cao session send`, `cao shutdown --session`) take the full prefixed name — pass
-`my-session` and you'll get `No terminals found for session 'my-session'`. Run
-`cao session list` any time you need the exact name.
+## 2. 启动会话
+
+打开一个**新终端**，用智能体 profile 启动会话：
+
+```bash
+museloop launch --agents code_supervisor --session-name my-session --provider claude_code
+```
+
+这会：
+1. 给你看一个带智能体工具权限的确认提示
+2. 你确认后，打开一个 tmux 窗口并在里面运行智能体
+3. 智能体开始在自己的终端里处理
+
+:::info[`museloop-` 前缀]
+museloop 给每个会话加上 `museloop-` 前缀，所以 `--session-name my-session` 创建的会话叫
+**`museloop-my-session`**。后面的命令（`museloop session status`、
+`museloop session send`、`museloop shutdown --session`）都接受带前缀的完整名字——传
+`my-session` 会得到 `No terminals found for session 'my-session'`。任何需要确切名字的时候，
+跑 `museloop session list`。
 :::
 
-:::tip[Choosing a provider]
-The `--provider` flag tells CAO which AI CLI to use. If you omit `--provider`, CAO uses the profile's `provider:` field, falling back to `kiro_cli`. Otherwise, specify whichever CLI you have installed:
-- `--provider claude_code` — for Claude Code
-- `--provider codex` — for OpenAI Codex
-- `--provider copilot_cli` — for GitHub Copilot
+:::tip[选 provider]
+`--provider` 标志告诉 museloop 用哪个 AI CLI。省略 `--provider` 时，museloop 用 profile 的
+`provider:` 字段，再回落到 `kiro_cli`。否则就指定你装了的那个 CLI：
+- `--provider claude_code` —— 用 Claude Code
+- `--provider codex` —— 用 OpenAI Codex
+- `--provider copilot_cli` —— 用 GitHub Copilot
 
-Run `cao profile list` to see all available profiles.
+跑 `museloop profile list` 查看所有可用 profile。
 :::
 
-### Common launch flags
+### 常用 launch 标志
 
-| Flag | Description |
+| 标志 | 说明 |
 |------|-------------|
-| `--agents` | Agent profile to launch **(required)** |
-| `--session-name` | Name for the session (auto-generated if omitted) |
-| `--headless` | Run detached — don't attach to the tmux window |
-| `--provider` | AI CLI provider. Defaults to the profile's `provider:` field, then `kiro_cli` |
-| `--engine` | Kiro CLI only: `v2` or `v3` ([preview](https://github.com/awslabs/cli-agent-orchestrator/blob/main/docs/kiro-cli.md#kiro-v3-preview)). Default: the profile's `engine`, else `v2` |
-| `--async` | Send the message and return immediately |
-| `--yolo` | **[DANGEROUS]** Unrestricted tool access, skips all prompts |
-| `--allowed-tools` | Override allowed tools for this session (repeatable) |
-| `--auto-approve` | Skip the launch confirmation prompt |
-| `--memory` | Also launch a memory manager terminal |
-| `--working-directory` | Set the working directory for the agent |
-| `--env KEY=VALUE` | Forward environment variables (repeatable) |
+| `--agents` | 要启动的智能体 profile**（必填）** |
+| `--session-name` | 会话名字（省略则自动生成） |
+| `--headless` | 分离运行——不 attach 到 tmux 窗口 |
+| `--provider` | AI CLI provider。默认取 profile 的 `provider:` 字段，然后回落 `kiro_cli` |
+| `--engine` | 仅 Kiro CLI：`v2` 或 `v3`（[预览](https://github.com/musey168/museloop/blob/main/docs/kiro-cli.md#kiro-v3-preview)）。默认：取 profile 的 `engine`，否则 `v2` |
+| `--async` | 发出消息后立即返回 |
+| `--yolo` | **[危险]** 工具访问不受限制，跳过所有提示 |
+| `--allowed-tools` | 覆盖本次会话的允许工具（可重复） |
+| `--auto-approve` | 跳过启动确认提示 |
+| `--memory` | 同时启动一个记忆管理终端 |
+| `--working-directory` | 设置智能体的工作目录 |
+| `--env KEY=VALUE` | 转发环境变量（可重复） |
 
-## 3. Check session status
+## 3. 查看会话状态
 
 ```bash
-cao session status cao-my-session
+museloop session status museloop-my-session
 ```
 
-Expected output:
+预期输出：
 ```
-Session:  cao-my-session
+Session:  museloop-my-session
 Terminal: a1b2c3d4
 Agent:    code_supervisor
 Provider: claude_code
 Status:   idle
 ```
 
-Add `--workers` to see worker agents spawned by the supervisor, or `--json` for machine-readable output.
+加 `--workers` 能看到 supervisor 派出的 worker 智能体，加 `--json` 得到机器可读的输出。
 
-## 4. List all sessions
-
-```bash
-cao session list
-```
-
-## 5. Send a follow-up message
+## 4. 列出所有会话
 
 ```bash
-cao session send cao-my-session "Add OAuth2 support to the auth module"
+museloop session list
 ```
 
-This sends the message to the session's conductor (the first terminal — typically your supervisor agent). The command waits for the agent to finish processing and prints its response.
-
-Use `--async` to send without waiting, or `--timeout 120` to set a custom wait time (default: 300s).
-
-## 6. Shut down
+## 5. 发后续消息
 
 ```bash
-# Shut down a specific session
-cao shutdown --session cao-my-session
-
-# Or shut down all sessions
-cao shutdown --all
+museloop session send museloop-my-session "Add OAuth2 support to the auth module"
 ```
 
-## How multi-agent orchestration works
+这条消息发给会话的 conductor（第一个终端——通常就是你的 supervisor 智能体）。命令会等智能体处理完并打印它的回复。
 
-When you launch a supervisor agent, it has access to **MCP tools** for delegating work. These are NOT CLI commands — they are tools the agent calls internally through the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), an open standard for connecting AI agents to tools and data.
+用 `--async` 发送后不等，或用 `--timeout 120` 设置自定义等待时间（默认 300s）。
 
-| MCP Tool | Behavior | Use Case |
+## 6. 关闭
+
+```bash
+# 关闭指定会话
+museloop shutdown --session museloop-my-session
+
+# 或关闭所有会话
+museloop shutdown --all
+```
+
+## 多智能体编排是怎么工作的
+
+启动 supervisor 智能体后，它就拿到了用来派活的 **MCP 工具**。这些不是 CLI 命令——它们是智能体通过 [Model Context Protocol](https://modelcontextprotocol.io)（MCP，把 AI 智能体接到工具与数据的开放标准）在内部调用的工具。
+
+| MCP 工具 | 行为 | 适用场景 |
 |----------|----------|----------|
-| `handoff` | Synchronous — blocks until the delegate finishes | Sequential tasks with dependencies |
-| `assign` | Asynchronous — dispatches work and continues | Independent parallel tasks |
-| `send_message` | Sends a message to another agent's inbox | Inter-agent coordination |
+| `handoff` | 同步——阻塞直到被委派方做完 | 有依赖的串行任务 |
+| `assign` | 异步——派完活继续往下走 | 相互独立的并行任务 |
+| `send_message` | 给另一个智能体的收件箱发消息 | 智能体之间的协同 |
 
-For example, when you ask a supervisor to "build an auth module," it may:
-- Use `assign` to spin up a developer agent and a test-writer agent in parallel
-- Use `handoff` to delegate a code review and wait for the result
-- Workers use `send_message` to report results back to the supervisor
+比如你让 supervisor「写一个 auth 模块」，它可能会：
+- 用 `assign` 并行拉起一个 developer 智能体和一个测试编写智能体
+- 用 `handoff` 委派代码评审并等结果
+- worker 用 `send_message` 把结果报回 supervisor
 
-**You** interact with CAO through the CLI (`cao launch`, `cao session send`).  
-**Agents** interact with each other through MCP tools.
+**你**通过 CLI（`museloop launch`、`museloop session send`）跟 museloop 打交道。  
+**智能体**之间通过 MCP 工具打交道。
 
-## Troubleshooting
+## 疑难排查
 
-| Problem | Solution |
+| 问题 | 解决办法 |
 |---------|----------|
-| `Failed to connect to cao-server` | Make sure `cao-server` is running in another terminal |
-| `Profile 'X' not found` | Run `cao profile list` to see available profiles. Install with `cao install <path-to-profile.md>` |
-| Agent not responding | Attach to the tmux session: `tmux attach -t cao-my-session` |
-| Port 9889 already in use | Another `cao-server` instance is running. Kill it or use `CAO_API_PORT=9890 cao-server` |
+| `Failed to connect to museloop-server` | 确认 `museloop-server` 在另一个终端里跑着 |
+| `Profile 'X' not found` | 跑 `museloop profile list` 看有哪些可用 profile。用 `museloop install <path-to-profile.md>` 安装 |
+| 智能体没反应 | attach 到 tmux 会话：`tmux attach -t museloop-my-session` |
+| 端口 9889 已被占用 | 另一个 `museloop-server` 实例在跑。杀掉它，或用 `MUSELOOP_API_PORT=9890 museloop-server` |
 
-## Next steps
+## 下一步
 
-- Learn about [Profiles](../features/profiles.md) — how agents are configured
-- Understand the [Architecture](../core-concepts/architecture.md) — how components fit together
-- Explore [Orchestration Patterns](../patterns/handoff.md) in depth
-- Set up [Scheduled Flows](../features/scheduled-flows.md) for automation
+- 了解 [Profile](../features/profiles.md) —— 智能体是怎么配置的
+- 理解[架构](../core-concepts/architecture.md) —— 各组件如何拼在一起
+- 深入看[编排模式](../patterns/handoff.md)
+- 为自动化配置[定时流程](../features/scheduled-flows.md)

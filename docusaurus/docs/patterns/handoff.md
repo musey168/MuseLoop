@@ -2,48 +2,48 @@
 sidebar_position: 1
 ---
 
-# Handoff Pattern
+# Handoff 模式
 
-The `handoff` MCP tool provides synchronous task delegation. The calling agent blocks until the delegated agent completes and returns its output.
+`handoff` MCP 工具提供同步任务派发。调用方智能体会阻塞，直到被派发的智能体完成并返回输出。
 
-## MCP Tool Signature
+## MCP 工具签名
 
 ```
 handoff(
-  agent_profile: str,    # Required. Agent profile name
-  message: str,          # Required. Task message
-  timeout: int = 600,    # Optional. Seconds to wait (1-3600)
-  working_directory?: str,  # Optional. Only when CAO_ENABLE_WORKING_DIRECTORY=true
-  model?: str            # Optional. Override the agent's model
+  agent_profile: str,    # 必填。agent profile 名称
+  message: str,          # 必填。任务消息
+  timeout: int = 600,    # 可选。等待秒数（1-3600）
+  working_directory?: str,  # 可选。仅当 MUSELOOP_ENABLE_WORKING_DIRECTORY=true 时
+  model?: str            # 可选。覆盖智能体的模型
 )
 ```
 
-| Parameter | Required | Description |
+| 参数 | 必填 | 说明 |
 |-----------|----------|-------------|
-| `agent_profile` | Yes | The agent profile to launch for the delegate |
-| `message` | Yes | The task description sent to the delegate |
-| `timeout` | No | Seconds to wait for completion (1-3600, default 600) |
-| `working_directory` | No | Set the working directory for the delegate (requires `CAO_ENABLE_WORKING_DIRECTORY=true`) |
-| `model` | No | Override the agent's model |
+| `agent_profile` | 是 | 为被派发方启动的 agent profile |
+| `message` | 是 | 发给被派发方的任务描述 |
+| `timeout` | 否 | 等待完成的秒数（1-3600，默认 600） |
+| `working_directory` | 否 | 设置被派发方的工作目录（需要 `MUSELOOP_ENABLE_WORKING_DIRECTORY=true`） |
+| `model` | 否 | 覆盖智能体的模型 |
 
-## Behavior
+## 行为
 
-1. The calling agent invokes `handoff` via the `cao-mcp-server`
-2. CAO creates a **new terminal** with the specified agent profile
-3. The task message is sent to that terminal
-4. The calling agent **blocks** until the delegate completes
-5. The delegate's output is returned to the calling agent
-6. The calling agent continues execution with the result
+1. 调用方智能体通过 `museloop-mcp-server` 调用 `handoff`
+2. museloop 用指定的 agent profile 创建一个**新终端**
+3. 任务消息发送到该终端
+4. 调用方智能体**阻塞**，直到被派发方完成
+5. 被派发方的输出返回给调用方智能体
+6. 调用方智能体带着结果继续执行
 
-## When to Use
+## 何时使用
 
-- Tasks with sequential dependencies
-- When the calling agent needs the result before proceeding
-- Code review or refactoring workflows where output feeds the next step
+- 存在顺序依赖的任务
+- 调用方智能体必须先拿到结果才能继续时
+- 输出要喂给下一步的代码评审或重构工作流
 
-## Example
+## 示例
 
-An agent that needs a module refactored before continuing:
+一个需要先重构某个模块才能继续的智能体：
 
 ```json
 {
@@ -55,11 +55,10 @@ An agent that needs a module refactored before continuing:
 }
 ```
 
-The calling agent waits for the refactoring to finish and receives the result before moving on.
+调用方智能体等待重构结束并拿到结果，然后再往下走。
 
-:::note[`working_directory` is off by default]
-The `working_directory` parameter is only registered on the tool when
-`CAO_ENABLE_WORKING_DIRECTORY=true` is set for the MCP server. With the default
-configuration it is absent from the tool schema, so passing it is a validation
-error rather than an ignored argument.
+:::note[`working_directory` 默认关闭]
+只有当 MCP server 设置了 `MUSELOOP_ENABLE_WORKING_DIRECTORY=true` 时，工具上才会注册
+`working_directory` 参数。默认配置下它不在工具 schema 里，因此传入它属于校验错误，
+而不是一个被忽略的参数。
 :::

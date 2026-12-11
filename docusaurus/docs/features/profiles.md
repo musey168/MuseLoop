@@ -2,11 +2,11 @@
 sidebar_position: 3
 ---
 
-# Profiles
+# Profile
 
-Agent profiles are **Markdown files with YAML frontmatter** that define an agent's identity, behavior, tool access, and provider configuration. The markdown body becomes the agent's system prompt.
+智能体 profile 是**带 YAML frontmatter 的 Markdown 文件**，用来定义智能体的身份、行为、工具权限与 provider 配置。Markdown 正文会成为智能体的系统提示词。
 
-## Profile Format
+## Profile 格式
 
 ```markdown
 ---
@@ -18,11 +18,11 @@ allowedTools:
   - "@builtin"
   - "fs_*"
   - "execute_bash"
-  - "@cao-mcp-server"
+  - "@museloop-mcp-server"
 mcpServers:
-  cao-mcp-server:
+  museloop-mcp-server:
     type: stdio
-    command: cao-mcp-server
+    command: museloop-mcp-server
     args: []
 ---
 
@@ -37,104 +37,104 @@ You are the Developer Agent. Write high-quality, maintainable code.
 - Create unit tests for your implementations
 ```
 
-## Required Fields
+## 必填字段
 
-| Field | Type | Description |
+| 字段 | 类型 | 说明 |
 |-------|------|-------------|
-| `name` | string | Unique identifier for the agent |
-| `description` | string | Brief description of the agent's purpose |
+| `name` | string | 智能体的唯一标识 |
+| `description` | string | 智能体用途的简要说明 |
 
-## Optional Fields
+## 可选字段
 
-| Field | Type | Scope | Description |
+| 字段 | 类型 | 作用范围 | 说明 |
 |-------|------|-------|-------------|
-| `role` | string | All | `"supervisor"`, `"developer"`, `"reviewer"`, `"workflow_scout"`, or custom role |
-| `provider` | string | All | Provider to run this agent on (e.g., `"claude_code"`, `"kiro_cli"`) |
-| `allowedTools` | array | All | CAO tool vocabulary allowlist; overrides role defaults |
-| `skills` | array | All | Restrict injected skill catalog (fnmatch globs); omit for full catalog |
-| `mcpServers` | object | All | MCP server configurations for additional tools |
-| `tools` | array | All | List of allowed tools; `["*"]` for all |
-| `model` | string | All | AI model to use |
-| `permissionMode` | string | Claude Code | `"default"`, `"acceptEdits"`, `"plan"`, `"auto"`, `"bypassPermissions"` |
-| `native_agent` | string | Claude Code | Name of a native Claude Code agent (thin-wrapper mode) |
-| `codexProfile` | string | Codex | Names a `$CODEX_HOME/<name>.config.toml` file (not a `[profiles.<name>]` table in `config.toml`, which codex rejects) |
-| `codexConfig` | object | Codex | Inline config overrides passed as `-c key=value` |
-| `hermesProfile` | string | Hermes | Hermes profile wrapper command |
+| `role` | string | 全部 | `"supervisor"`、`"developer"`、`"reviewer"`、`"workflow_scout"` 或自定义角色 |
+| `provider` | string | 全部 | 运行该智能体所用的 provider（例如 `"claude_code"`、`"kiro_cli"`） |
+| `allowedTools` | array | 全部 | museloop 工具词表白名单；覆盖角色默认值 |
+| `skills` | array | 全部 | 限制注入的 skill 目录（fnmatch 通配）；省略则注入完整目录 |
+| `mcpServers` | object | 全部 | 为附加工具准备的 MCP server 配置 |
+| `tools` | array | 全部 | 允许使用的工具列表；`["*"]` 表示全部 |
+| `model` | string | 全部 | 使用的 AI 模型 |
+| `permissionMode` | string | Claude Code | `"default"`、`"acceptEdits"`、`"plan"`、`"auto"`、`"bypassPermissions"` |
+| `native_agent` | string | Claude Code | 原生 Claude Code 智能体的名字（thin-wrapper 模式） |
+| `codexProfile` | string | Codex | 指向 `$CODEX_HOME/<name>.config.toml` 文件（不是 `config.toml` 里的 `[profiles.<name>]` 表，codex 会拒绝后者） |
+| `codexConfig` | object | Codex | 以 `-c key=value` 传入的内联配置覆盖 |
+| `hermesProfile` | string | Hermes | Hermes profile 包装命令 |
 
-## Built-in Profiles
+## 内置 Profile
 
-CAO ships several built-in profiles in the agent store:
-
-```bash
-# List available profiles (built-in + installed)
-cao profile list
-```
-
-Common built-ins: `code_supervisor`, `developer`, `reviewer`.
-
-## Installing Profiles
+museloop 在 agent store 里带了若干内置 profile：
 
 ```bash
-# Install a built-in profile by name
-cao install code_supervisor
-cao install developer
-cao install reviewer
-
-# Install from a local file
-cao install ./my-custom-agent.md
-
-# Install from a URL
-cao install https://example.com/agents/custom-agent.md
+# 列出可用 profile（内置 + 已安装）
+museloop profile list
 ```
 
-## Profile Management Commands
+常见内置项：`code_supervisor`、`developer`、`reviewer`。
+
+## 安装 Profile
 
 ```bash
-# List all installed profiles
-cao profile list
+# 按名称安装内置 profile
+museloop install code_supervisor
+museloop install developer
+museloop install reviewer
 
-# Inspect a profile's frontmatter and details
-cao profile show developer
+# 从本地文件安装
+museloop install ./my-custom-agent.md
 
-# Validate schema and check for deprecations
-cao profile validate developer
-
-# List scaffolding templates
-cao profile templates
-
-# Generate a profile from a template
-cao profile create -t aws/stepfunction -c config.json
-
-# Remove an installed profile
-cao profile remove my-custom-agent
+# 从 URL 安装
+museloop install https://example.com/agents/custom-agent.md
 ```
 
-## Profile Discovery
-
-CAO discovers profiles by scanning directories in this order (first match wins):
-
-1. **Local agent store** -- `~/.aws/cli-agent-orchestrator/agent-store/`
-2. **Provider-specific directories** -- configured in `settings.json` under `agents.dirs`
-3. **Extra custom directories** -- `agents.extra_dirs` in settings
-4. **Built-in store** -- bundled with the CAO package
-
-Configure additional scan directories:
+## Profile 管理命令
 
 ```bash
-cao config set agents.extra_dirs '["/path/to/my/agents"]'
+# 列出所有已安装的 profile
+museloop profile list
+
+# 查看某个 profile 的 frontmatter 与详细信息
+museloop profile show developer
+
+# 校验 schema 并检查是否有废弃项
+museloop profile validate developer
+
+# 列出脚手架模板
+museloop profile templates
+
+# 从模板生成 profile
+museloop profile create -t aws/stepfunction -c config.json
+
+# 移除已安装的 profile
+museloop profile remove my-custom-agent
 ```
 
-## Tool Restrictions
+## Profile 查找
 
-The `role` and `allowedTools` fields control what CAO tools an agent can access. The defaults per role are:
+museloop 按下列顺序扫描目录查找 profile（先命中的优先）：
 
-- **supervisor** -- `@cao-mcp-server`, `fs_read`, `fs_list`
-- **developer** -- `@builtin`, `fs_*`, `execute_bash`, `web_fetch`, `@cao-mcp-server`
-- **reviewer** -- `@builtin`, `fs_read`, `fs_list`, `@cao-mcp-server`
+1. **本地 agent store** —— `~/.aws/museloop/agent-store/`
+2. **provider 专属目录** —— 在 `settings.json` 的 `agents.dirs` 下配置
+3. **额外的自定义目录** —— 设置里的 `agents.extra_dirs`
+4. **内置 store** —— 随 museloop 包一起提供
 
-`allowedTools` always overrides role defaults when set. The `--yolo` flag bypasses all restrictions.
+配置额外的扫描目录：
 
-## Example: Cross-Provider Supervisor
+```bash
+museloop config set agents.extra_dirs '["/path/to/my/agents"]'
+```
+
+## 工具限制
+
+`role` 与 `allowedTools` 字段控制智能体能访问哪些 museloop 工具。各角色的默认值：
+
+- **supervisor** —— `@museloop-mcp-server`、`fs_read`、`fs_list`
+- **developer** —— `@builtin`、`fs_*`、`execute_bash`、`web_fetch`、`@museloop-mcp-server`
+- **reviewer** —— `@builtin`、`fs_read`、`fs_list`、`@museloop-mcp-server`
+
+设置 `allowedTools` 后总是覆盖角色默认值。`--yolo` 标志绕过所有限制。
+
+## 示例：跨 provider 的 supervisor
 
 ```markdown
 ---
@@ -143,7 +143,7 @@ description: Cross-provider task orchestrator
 role: supervisor
 provider: kiro_cli
 skills:
-  - "cao-supervisor-*"
+  - "museloop-supervisor-*"
 allowedTools:
   - "handoff"
   - "assign"

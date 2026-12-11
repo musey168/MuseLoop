@@ -6,7 +6,7 @@
 > the original experiment host; the harness design is described in §2.
 
 **Date:** July 25–26, 2026
-**Question:** Does CAO's self-learning loop (outcome capture → retrospection →
+**Question:** Does museloop's self-learning loop (outcome capture → retrospection →
 agent-scope memory → instruction promotion) measurably improve agent quality
 on repeated runs of the same task family?
 
@@ -20,8 +20,8 @@ cost is ~2× worker latency from the injected lesson context.
 
 ## 1. What was tested
 
-The self-learning stack built on the CAO `self-learning` branch
-(`~/code/cao-self-learning`, commits `bfb699d`…`66f948f`):
+The self-learning stack built on the museloop `self-learning` branch
+(`~/code/museloop-self-learning`, commits `bfb699d`…`66f948f`):
 
 - **Phase 1 — outcome capture:** `workflow_outcomes` table, `OutcomeService`,
   `report_outcome` MCP tool, `POST/GET /outcomes`, `retrospector` agent
@@ -30,7 +30,7 @@ The self-learning stack built on the CAO `self-learning` branch
 - **Phase 2 — instruction promotion:** `learned_patterns` service (ACE-style
   itemized deltas on a delimited `## Learned Patterns` block in the profile
   file), `PromotionService` (plan/apply; a lesson qualifies once recalled
-  ≥ 3 times), `cao memory promote` CLI. Gated by
+  ≥ 3 times), `museloop memory promote` CLI. Gated by
   `memory.instruction_promotion_enabled` (promotion ⊂ learning ⊂ memory).
 
 ## 2. Method
@@ -47,14 +47,14 @@ final script 0–100 against the source package.
 | | Control | Treatment |
 |---|---|---|
 | Worker profile | static baseline | profile mutated by instruction promotion |
-| Prompt context | none | `<cao-memory>` block recalled from agent-scope store |
+| Prompt context | none | `<museloop-memory>` block recalled from agent-scope store |
 | After each package | nothing | outcome recorded → retrospector distills 0–3 lessons → `memory_store` |
 | At corpus midpoint | nothing | reinforced lessons promoted into profile |
 
-The treatment uses the **real CAO Phase 1+2 services in-process**
+The treatment uses the **real museloop Phase 1+2 services in-process**
 (`MemoryService`, `OutcomeService`, `PromotionService` against an isolated
-`CAO_HOME_DIR`) — it exercises the actual learning code, not a simulation.
-It does not exercise CAO's server/tmux orchestration.
+`MUSELOOP_HOME_DIR`) — it exercises the actual learning code, not a simulation.
+It does not exercise museloop's server/tmux orchestration.
 
 Harness: `~/code/ab-run/ab_runner.py`. Engines run from per-arm git
 worktrees (`gfe-control` / `gfe-treatment`).
@@ -82,7 +82,7 @@ durations, configurable corpus.
 Corpus (`corpus-r2/`): 20 packages from `ssis_clean_room/input`, ranked by
 component variety/size, easy→hard ordering; 13/20 exceed the prompt excerpt
 cap (agents work from truncated XML). Fresh treatment memory
-(`~/.aws/cao-ab-r2`) — no carry-over from run 1. Promotion after p10.
+(`~/.aws/museloop-ab-r2`) — no carry-over from run 1. Promotion after p10.
 
 ### 4.1 Paired scores (median of 3 judge samples)
 
@@ -196,7 +196,7 @@ they map directly onto the judge's recurring control-arm complaints.
 1. **Holdout test:** freeze treatment memory/profile, run 3–5 unseen
    packages on both arms — memorization vs generalization.
 2. **Real pipeline run:** the glue-factory experiment
-   (`glue-factory-engine/cao-agents/ab-compare/`) with objective
+   (`glue-factory-engine/museloop-agents/ab-compare/`) with objective
    validation and iterations-to-pass as the metric.
 3. **Latency mitigation:** don't inject all lessons every time. Have the
    worker `memory_recall` only the lessons that match its task, or promote
@@ -210,6 +210,6 @@ they map directly onto the judge's recurring control-arm complaints.
 | `~/code/ab-run/corpus/`, `corpus-r2/` | run 1 (10) and run 2 (20) package corpora |
 | `~/code/ab-run/results/`, `results-r2/` | per-package JSON (scores, judge samples, lessons, timings), all prompts/outputs, logs |
 | `results-r2/promoted_profile_snapshot.md` | treatment profile with the promoted Learned Patterns block |
-| `~/.aws/cao-ab-local`, `~/.aws/cao-ab-r2` | treatment CAO stores (memory wiki + SQLite) per run |
-| `~/code/cao-self-learning` | CAO branch with Phases 1+2 (5,373 tests passing) |
-| `glue-factory-engine/cao-agents/ssis-migration-learning/`, `ab-compare/` | SOPs + harness for the full-pipeline experiment (uncommitted) |
+| `~/.aws/museloop-ab-local`, `~/.aws/museloop-ab-r2` | treatment museloop stores (memory wiki + SQLite) per run |
+| `~/code/museloop-self-learning` | museloop branch with Phases 1+2 (5,373 tests passing) |
+| `glue-factory-engine/museloop-agents/ssis-migration-learning/`, `ab-compare/` | SOPs + harness for the full-pipeline experiment (uncommitted) |

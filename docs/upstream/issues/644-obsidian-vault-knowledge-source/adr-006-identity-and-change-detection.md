@@ -1,6 +1,6 @@
 # ADR-006: Note identity, change detection and rebuild determinism
 
-**Issue:** [#644](https://github.com/awslabs/cli-agent-orchestrator/issues/644)
+**Issue:** [#644](https://github.com/musey168/museloop/issues/644)
 **Status:** Proposed. **Revision 3** — the completeness assertion is now required to be a hard failure (ruling R6). Revision 2 changed path-derived keys and the determinism proof.
 **Decision owner:** the issue's AC5 (external rename reflected) and AC9 (derived state deterministically rebuildable)
 **Related:** [design.md](design.md), [adr-001-typed-relationship-representation.md](adr-001-typed-relationship-representation.md), [adr-004-supported-markdown-boundary.md](adr-004-supported-markdown-boundary.md), [test-strategy.md](test-strategy.md)
@@ -13,11 +13,11 @@ Two acceptance criteria meet here.
 
 AC5: "External create, edit, rename, and delete operations are reflected after a
 bounded, observable reconciliation step." Rename is the hard one. Obsidian renames a note
-by moving the file and rewriting inbound `[[links]]` across the vault. If CAO's identity
+by moving the file and rewriting inbound `[[links]]` across the vault. If museloop's identity
 for a note is its path, a rename destroys the identity, and with it the note's
-`memory_metadata` row, its access history and every typed edge keyed to its `cao_key`.
+`memory_metadata` row, its access history and every typed edge keyed to its `museloop_key`.
 
-AC9: "CAO's derived SQLite/BM25/graph state can be deleted and deterministically rebuilt
+AC9: "museloop's derived SQLite/BM25/graph state can be deleted and deterministically rebuilt
 from the vault." Deterministic means two rebuilds of an unchanged vault produce identical
 rows — which today's native store does not achieve, because `_upsert_metadata` mints
 `id=str(uuid.uuid4())` on insert and stamps `updated_at=datetime.now(timezone.utc)`.
@@ -34,7 +34,7 @@ changed key silently orphans edges rather than failing loudly.
 | Change | Driver |
 | --- | --- |
 | Path-derived keys are **mapping-relative** and always carry a **stable 8-hex digest of the mapping-relative path**, so the 60-character truncation in `_sanitize_key` can no longer silently collide two long-titled notes in one nested folder | F14 |
-| Collision causes are enumerated: user-authored duplicate `cao.key`, **and** derived-key digest collision. `status` counts each separately. Revision 1 treated collision as user-authored only | F14 |
+| Collision causes are enumerated: user-authored duplicate `museloop.key`, **and** derived-key digest collision. `status` counts each separately. Revision 1 treated collision as user-authored only | F14 |
 | The determinism proof **splits** its canonical dump into byte-equal and structural column groups, because `MemoryRelationshipModel.id` is a service-minted `uuid4` this design must not bypass, and three run-provenance columns are legitimately per-run | F5, directed fix D2 |
 | The fixture factory sets **fixed mtimes** from a constant table via `os.utime`, reconciled with the two-stat stability check | directed fix D2 |
 
@@ -42,18 +42,18 @@ changed key silently orphans edges rather than failing loudly.
 
 ### Identity
 
-**`cao.key` in frontmatter is canonical. Absent it, the key is derived deterministically
+**`museloop.key` in frontmatter is canonical. Absent it, the key is derived deterministically
 from the filename stem with a digest of the complete mapping-relative path. This is a
 decided divergence from the earlier path-prefix design: the key is a graph-node label
 rendered in the dashboard and MCP Apps views, so a stem leaks less vault structure while
 the digest preserves uniqueness and determinism. Rename is absorbed by a content-hash alias
 table, never by writing to an unmanaged note.**
 
-1. **`cao.key` present** — that is the key. It survives any rename, any move between
+1. **`museloop.key` present** — that is the key. It survives any rename, any move between
    folders in the same mapping, and any title change, because nothing about the path
    participates. This is the recommended state, and `status` reports how many indexed
    notes lack it.
-2. **`cao.key` absent** — the key is derived as:
+2. **`museloop.key` absent** — the key is derived as:
 
    ```
    stem   = sanitize(filename_stem_without_extension)
@@ -71,7 +71,7 @@ table, never by writing to an unmanaged note.**
    - **It is a pure function of that note's own path.** It does not depend on what other
      notes exist, on discovery order, or on whether a third colliding note is added
      later. That is what distinguishes it from the arbitrary disambiguating suffix this
-     ADR rejects for user-authored `cao.key` duplicates below, and it is why applying a
+     ADR rejects for user-authored `museloop.key` duplicates below, and it is why applying a
      digest here is not inconsistent with refusing one there.
    - **Its digest is mapping-relative, not vault-relative**, so renaming a mapped folder
      in configuration does not rewrite every key beneath it. The readable prefix is the
@@ -80,8 +80,8 @@ table, never by writing to an unmanaged note.**
 
    The cost is readability: `retrieval-path-a1b2c3d4` rather than `retrieval-path`. That
    is the intended incentive — a user who wants a clean, stable, readable key sets
-   `cao.key`, and the derived form advertises that it is derived.
-3. **`note_uid`** is `sha256(vault_id \0 scope \0 scope_id_or_empty \0 cao_key)` rendered
+   `museloop.key`, and the derived form advertises that it is derived.
+3. **`note_uid`** is `sha256(vault_id \0 scope \0 scope_id_or_empty \0 museloop_key)` rendered
    hex — a pure function of identity, deliberately **not** a `uuid4`, because AC9
    requires two rebuilds to produce the same rows. For vault rows `memory_metadata.id` is
    set to the same derived digest for the same reason. This diverges from native rows'
@@ -97,8 +97,8 @@ table, never by writing to an unmanaged note.**
 
 | Cause | Finding | Remedy |
 | --- | --- | --- |
-| Two notes in one `(vault_id, scope, scope_id)` declare the same `cao.key` | `key_collision` (error), **both** quarantined | The human edits one note's `cao.key` |
-| Two distinct mapping-relative paths produce the same derived key — requires both a matching 51-character stem **and** a colliding 8-hex digest | `key_collision` (error) with a `derived` detail flag, **both** quarantined | Set `cao.key` on either note |
+| Two notes in one `(vault_id, scope, scope_id)` declare the same `museloop.key` | `key_collision` (error), **both** quarantined | The human edits one note's `museloop.key` |
+| Two distinct mapping-relative paths produce the same derived key — requires both a matching 51-character stem **and** a colliding 8-hex digest | `key_collision` (error) with a `derived` detail flag, **both** quarantined | Set `museloop.key` on either note |
 
 Neither is disambiguated automatically. For the user-authored case, a generated suffix
 would be unstable under insertion of a third colliding note, and picking a winner is the
@@ -112,9 +112,9 @@ On each reconcile, after scanning:
 
 1. Compute the set of `vault_relpath` values that disappeared since the last run and the
    set that appeared.
-2. For an appeared note with **no `cao.key`**, if its `content_sha256` matches exactly one
+2. For an appeared note with **no `museloop.key`**, if its `content_sha256` matches exactly one
    disappeared note in the same `(vault_id, scope, scope_id)`, treat it as a **rename**:
-   keep the disappeared note's `cao_key`, update `vault_note.vault_relpath`, and record
+   keep the disappeared note's `museloop_key`, update `vault_note.vault_relpath`, and record
    the former path in `vault_note_alias`. The note's `memory_metadata` row, access
    counters and `origin="vault"` edges all survive.
 3. If the match is not exactly one, no rename is inferred. Zero means
@@ -123,8 +123,8 @@ On each reconcile, after scanning:
 4. If the content **also** changed in the same window, the hash cannot match and the
    heuristic cannot fire. The note is reported as delete-plus-create with
    `rename_with_edit_unresolved` (warn); its key changes and its `origin="vault"` edges
-   are dropped and re-derived. The documented remedy is for the human to add `cao.key` in
-   Obsidian — CAO does not write it.
+   are dropped and re-derived. The documented remedy is for the human to add `museloop.key` in
+   Obsidian — museloop does not write it.
 5. `vault_note_alias` is derived state and is dropped by `rebuild`. A rebuild therefore
    re-derives path-based keys from current paths, which is correct: the alias table
    carries identity across a *reconcile*, not as a second source of truth.
@@ -185,7 +185,7 @@ must hold, each with a named test:
    `sha256(reconcile_run_id \0 code \0 vault_relpath)`) are digests. No `uuid4` on the
    vault path.
 3. **Every timestamp comes from the file, the frontmatter, or one captured run-start.**
-   `updated_at` from the note's mtime; `created_at` from `cao.created` or `created`
+   `updated_at` from the note's mtime; `created_at` from `museloop.created` or `created`
    frontmatter if present, else the note's mtime, else the run-start;
    `last_reconciled_at` from the single `run_started_at`. No per-row `now()`.
 4. **Case policy is fixed and platform-independent.** Relative paths are used as stored
@@ -228,7 +228,7 @@ a column in a group that no longer exists in the schema.
 
 **Positive.**
 
-- A note with `cao.key` has a genuinely stable identity: rename it, move it between
+- A note with `museloop.key` has a genuinely stable identity: rename it, move it between
   folders in the same mapping, retitle it, and its memory row, access history and typed
   edges persist. That is the strongest form of AC5.
 - Rename absorption needs no write to the vault, so it composes with AC8 rather than
@@ -244,11 +244,11 @@ a column in a group that no longer exists in the schema.
 **Negative, and accepted.**
 
 - **Derived keys are ugly.** `retrieval-path-a1b2c3d4` is not what a user would have
-  chosen. The remedy is `cao.key`, and `status` counts how many notes lack one.
-- **Rename plus edit in one window, on a note with no `cao.key`, loses the key.** Its
+  chosen. The remedy is `museloop.key`, and `status` counts how many notes lack one.
+- **Rename plus edit in one window, on a note with no `museloop.key`, loses the key.** Its
   `origin="vault"` edges are re-derived from its current body links, so body-authored
-  `relates_to` edges return; a hand-curated `cao.links` entry would have carried a
-  `cao.key` anyway. It is reported, not silent. Fixing it properly needs either a write
+  `relates_to` edges return; a hand-curated `museloop.links` entry would have carried a
+  `museloop.key` anyway. It is reported, not silent. Fixing it properly needs either a write
   into an unmanaged note or content-similarity matching, and similarity matching
   reintroduces exactly the guessing
   [adr-004-supported-markdown-boundary.md](adr-004-supported-markdown-boundary.md)
@@ -279,13 +279,13 @@ every Obsidian rename becomes a delete plus a create, dropping the row, the acce
 and every typed edge — and since Obsidian's rename also rewrites inbound links across the
 vault, one rename would churn a large fraction of the graph for no semantic change.
 
-### B. Write a `cao.key` or `cao.uid` into every note on first scan
+### B. Write a `museloop.key` or `museloop.uid` into every note on first scan
 
 Rejected. It is the cleanest identity story available and it directly violates AC8 and the
 non-goal on unrestricted writes: adopting a vault would mean rewriting every note in every
 mapped folder, producing a large unexplained diff in the user's version-controlled or
 synced vault on first use. A narrowly-scoped, explicitly invoked
-`cao memory vault adopt <path>` — one note, one audited write, human-driven — is a
+`museloop memory vault adopt <path>` — one note, one audited write, human-driven — is a
 reasonable future addition and is deferred rather than refused.
 
 ### C. Inode or file-id based identity
@@ -335,13 +335,13 @@ passable and meaningful.
   memory. Quarantining on collision rather than auto-suffixing keeps it closed, and the
   digest keeps truncation from manufacturing collisions in the first place.
 - **Refusing to write identity into unmanaged notes keeps AC8 total.** No read or
-  reconcile path modifies a note CAO did not create. A test snapshots every unmanaged
+  reconcile path modifies a note museloop did not create. A test snapshots every unmanaged
   fixture note's hash before and after a full reconcile and asserts equality.
 - **The stability check prevents indexing a partially-written file**, which matters beyond
   correctness: a half-synced note could contain a fragment of a different note, placing
   one note's content under another's identity and therefore under another's scope.
 - **Determinism is an audit property.** If derived state can be deleted and rebuilt
-  identically, an operator can verify that what CAO holds is exactly what the vault says,
+  identically, an operator can verify that what museloop holds is exactly what the vault says,
   with no accumulated drift and no residue from a configuration that has since changed.
   The structural half of the proof preserves this for the columns it covers: same rows,
   same endpoints, same types, same origins.

@@ -2,9 +2,9 @@
 
 Using the Herdr desktop app? See [Herdr app backend](herdr-app.md).
 
-CAO's default backend is [tmux](tmux.md). For agentic workloads, CAO also supports [herdr](https://herdr.dev/) -- a terminal-native agent runtime and multiplexer designed specifically for AI coding agents.
+museloop's default backend is [tmux](tmux.md). For agentic workloads, museloop also supports [herdr](https://herdr.dev/) -- a terminal-native agent runtime and multiplexer designed specifically for AI coding agents.
 
-The key difference: tmux has no concept of "agent state," so CAO must poll terminal output and match regex patterns to detect when an agent is idle. herdr exposes a Unix socket API that emits real-time status events (`working`, `idle`, `done`, `blocked`). This eliminates polling entirely and enables instant inbox delivery.
+The key difference: tmux has no concept of "agent state," so museloop must poll terminal output and match regex patterns to detect when an agent is idle. herdr exposes a Unix socket API that emits real-time status events (`working`, `idle`, `done`, `blocked`). This eliminates polling entirely and enables instant inbox delivery.
 
 ## tmux vs herdr
 
@@ -21,21 +21,21 @@ Choose herdr if you want lower-latency inter-agent messaging and native agent li
 ## Prerequisites
 
 1. **herdr installed** and available on `$PATH`. See [herdr.dev](https://herdr.dev/) for installation instructions.
-2. **herdr server** for the configured session. CAO starts it automatically if
+2. **herdr server** for the configured session. museloop starts it automatically if
    the session socket is absent, so pre-starting is optional. Set
    `terminal.herdr_auto_start` to `false` in `settings.json` when systemd manages
-   herdr; CAO then refuses a
+   herdr; museloop then refuses a
    missing socket instead of starting its own server. To start (or attach to) it
    yourself:
 
 ```bash
 herdr                        # default session name
-herdr --session cao          # explicit session name (recommended)
+herdr --session museloop          # explicit session name (recommended)
 ```
 
 ## Configuration
 
-Set `terminal.backend` in `~/.aws/cli-agent-orchestrator/settings.json`:
+Set `terminal.backend` in `~/.aws/museloop/settings.json`:
 
 ```json
 {
@@ -45,7 +45,7 @@ Set `terminal.backend` in `~/.aws/cli-agent-orchestrator/settings.json`:
 }
 ```
 
-Optionally specify the herdr session name (defaults to `"cao"`):
+Optionally specify the herdr session name (defaults to `"museloop"`):
 
 ```json
 {
@@ -56,21 +56,21 @@ Optionally specify the herdr session name (defaults to `"cao"`):
 }
 ```
 
-See [configuration.md](configuration.md#terminal-backend-terminal) for the full schema, the `CAO_TERMINAL_BACKEND` / `CAO_HERDR_SESSION` env vars, and the `cao config` CLI.
+See [configuration.md](configuration.md#terminal-backend-terminal) for the full schema, the `MUSELOOP_TERMINAL_BACKEND` / `MUSELOOP_HERDR_SESSION` env vars, and the `museloop config` CLI.
 
 ## Launching
 
 With `terminal.backend` set in `settings.json`, start the server the same way as
-with tmux -- CAO detects the backend and connects to herdr automatically:
+with tmux -- museloop detects the backend and connects to herdr automatically:
 
 ```bash
-cao-server
+museloop-server
 ```
 
 To select herdr without editing `settings.json`, pass `--terminal`:
 
 ```bash
-cao-server --terminal herdr
+museloop-server --terminal herdr
 ```
 
 The `--terminal` flag (`tmux` or `herdr`) overrides `terminal.backend` from
@@ -80,23 +80,23 @@ The `--terminal` flag (`tmux` or `herdr`) overrides `terminal.backend` from
 ## Viewing and Attaching
 
 ```bash
-# List active CAO sessions
-cao session list
+# List active museloop sessions
+museloop session list
 
 # Attach to the herdr TUI (shows all workspaces and tabs)
-herdr --session cao
+herdr --session museloop
 
-# Attach to a specific CAO session
-cao session attach <session-name>
+# Attach to a specific museloop session
+museloop session attach <session-name>
 ```
 
 ## How It Works
 
-CAO maps its concepts to herdr primitives:
+museloop maps its concepts to herdr primitives:
 
-| CAO concept | herdr primitive |
+| museloop concept | herdr primitive |
 |---|---|
-| Session (e.g. `cao-my-task`) | Workspace (labeled with session name) |
+| Session (e.g. `museloop-my-task`) | Workspace (labeled with session name) |
 | Terminal / window (e.g. `conductor-a1b2`) | Tab within workspace (labeled with window name) |
 
 ### Event-driven inbox delivery
@@ -127,11 +127,11 @@ Remove `terminal` from `settings.json`, or set it explicitly:
 }
 ```
 
-Restart the CAO server. Existing herdr sessions are unaffected (they remain running in herdr). New sessions will be created in tmux.
+Restart the museloop server. Existing herdr sessions are unaffected (they remain running in herdr). New sessions will be created in tmux.
 
 ## Troubleshooting
 
-### `cao session list` shows no sessions after server restart
+### `museloop session list` shows no sessions after server restart
 
 Ghost DB records from a prior run were cleaned up. This is expected. Restart the server and check the log for:
 
@@ -139,24 +139,24 @@ Ghost DB records from a prior run were cleaned up. This is expected. Restart the
 Startup DB cleanup: removed N ghost terminal(s)
 ```
 
-If sessions are genuinely running in herdr, they will be re-discovered on the next `cao launch`.
+If sessions are genuinely running in herdr, they will be re-discovered on the next `museloop launch`.
 
-### Session visible in herdr but not in CAO
+### Session visible in herdr but not in museloop
 
-The CAO server may be connected to the wrong herdr session. Verify `terminal.herdr_session` in `settings.json` matches the session herdr is running under:
+The museloop server may be connected to the wrong herdr session. Verify `terminal.herdr_session` in `settings.json` matches the session herdr is running under:
 
 ```bash
 # Check which session herdr is using
 herdr workspace list                        # default session
-herdr --session cao workspace list          # named session
+herdr --session museloop workspace list          # named session
 ```
 
-### Socket connection errors in CAO logs
+### Socket connection errors in museloop logs
 
-herdr must be running before the CAO server starts. If you see socket errors:
+herdr must be running before the museloop server starts. If you see socket errors:
 
-1. Confirm herdr is running: `herdr --session cao workspace list`
-2. If not running, start it: `herdr --session cao`
-3. Restart the CAO server: `cao-server`
+1. Confirm herdr is running: `herdr --session museloop workspace list`
+2. If not running, start it: `herdr --session museloop`
+3. Restart the museloop server: `museloop-server`
 
 The default socket path is derived from the session name. If you use a non-default `herdr_session`, ensure herdr was started with the matching `--session` flag.

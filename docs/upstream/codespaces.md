@@ -22,36 +22,36 @@ No additional setup steps are required.
 From the codespace terminal, in the repository root:
 
 ```bash
-pkill -9 -f "cao-server" || true
+pkill -9 -f "museloop-server" || true
 
-cd /workspaces/cli-agent-orchestrator
-CAO_API_HOST=0.0.0.0 \
-CAO_API_PORT=9889 \
-CAO_ALLOWED_HOSTS="*" \
-CAO_WS_ALLOWED_CLIENTS="*" \
-  uv run cao-server --host 0.0.0.0 --port 9889
+cd /workspaces/museloop
+MUSELOOP_API_HOST=0.0.0.0 \
+MUSELOOP_API_PORT=9889 \
+MUSELOOP_ALLOWED_HOSTS="*" \
+MUSELOOP_WS_ALLOWED_CLIENTS="*" \
+  uv run museloop-server --host 0.0.0.0 --port 9889
 ```
 
 What each variable does:
 
 | Variable                  | Why we set it                                                                                                          |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `CAO_API_HOST=0.0.0.0`    | Bind on all interfaces so the GitHub port-forward proxy can reach the server. `127.0.0.1` will not work through a forwarded URL. |
-| `CAO_API_PORT=9889`       | The port the forwarded URL maps to.                                                                                    |
-| `CAO_ALLOWED_HOSTS="*"`   | FastAPI's `TrustedHostMiddleware` accepts the `*.app.github.dev` forwarded hostname.                                   |
-| `CAO_WS_ALLOWED_CLIENTS="*"` | WebSocket connections whose peer IP is the forwarding proxy (not loopback) are accepted.                            |
+| `MUSELOOP_API_HOST=0.0.0.0`    | Bind on all interfaces so the GitHub port-forward proxy can reach the server. `127.0.0.1` will not work through a forwarded URL. |
+| `MUSELOOP_API_PORT=9889`       | The port the forwarded URL maps to.                                                                                    |
+| `MUSELOOP_ALLOWED_HOSTS="*"`   | FastAPI's `TrustedHostMiddleware` accepts the `*.app.github.dev` forwarded hostname.                                   |
+| `MUSELOOP_WS_ALLOWED_CLIENTS="*"` | WebSocket connections whose peer IP is the forwarding proxy (not loopback) are accepted.                            |
 
 The terminal WebSocket also enforces an `Origin` check to block cross-site
 WebSocket hijacking (CWE-1385). No extra variable is needed here: the viewer is
-served by cao-server through the same forwarded hostname, so the handshake's
+served by museloop-server through the same forwarded hostname, so the handshake's
 `Origin` authority matches its `Host` and is accepted as same-origin. If you
-ever serve the viewer from a *different* origin than the cao-server host, allow
-that origin explicitly with `CAO_WS_ALLOWED_ORIGINS="https://<that-origin>"`.
+ever serve the viewer from a *different* origin than the museloop-server host, allow
+that origin explicitly with `MUSELOOP_WS_ALLOWED_ORIGINS="https://<that-origin>"`.
 
-> **Prefer a scoped host over `"*"`.** `CAO_ALLOWED_HOSTS="*"` disables
+> **Prefer a scoped host over `"*"`.** `MUSELOOP_ALLOWED_HOSTS="*"` disables
 > `TrustedHostMiddleware`'s Host validation, which is what makes the WebSocket
 > same-origin check DNS-rebinding-safe. If you know your Codespace hostname, set
-> `CAO_ALLOWED_HOSTS="<name>-9889.app.github.dev"` instead of `"*"` to keep that
+> `MUSELOOP_ALLOWED_HOSTS="<name>-9889.app.github.dev"` instead of `"*"` to keep that
 > protection. Use `"*"` only when the exact hostname is not known ahead of time.
 
 You should see:
@@ -70,7 +70,7 @@ INFO:     Uvicorn running on http://0.0.0.0:9889 (Press CTRL+C to quit)
 4. Click the forwarded address — the URL has the form
    `https://<codespace-name>-9889.app.github.dev/`.
 
-Open the bare URL with no path. `cao-server` serves the Web UI at `/`, and
+Open the bare URL with no path. `museloop-server` serves the Web UI at `/`, and
 hitting any unknown path (including the codespace chrome's trailing
 `<environment_details>`) returns **HTTP 404** because the SPA only has a
 catch-all route for client-side navigation.
@@ -93,13 +93,13 @@ If `/health` returns 200 inside the codespace but the forwarded URL returns
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Forwarded URL returns 404 immediately                                                    | Port `9889` is not forwarded, the codespace is suspended, or visibility is **Private** in an incognito tab. Open the **Ports** tab and wake / re-add the port. |
 | `curl http://127.0.0.1:9889/` works but the forwarded URL 404s                            | The codespace auto-suspended. Open the codespace in a GitHub.com tab to wake it, then retry.                                               |
-| `curl http://127.0.0.1:9889/health` fails with connection refused                         | The `cao-server` process is not running. Restart it using the command in [Start the server](#start-the-server).                            |
+| `curl http://127.0.0.1:9889/health` fails with connection refused                         | The `museloop-server` process is not running. Restart it using the command in [Start the server](#start-the-server).                            |
 | `curl http://127.0.0.1:9889/some/path` 404s while `/` works                              | Expected — only `/`, `/health`, `/docs`, and the OpenAPI routes are registered. The Web UI handles other paths client-side.               |
-| WebSocket connection fails with 400/403                                                  | `CAO_WS_ALLOWED_CLIENTS` is too restrictive. Set it to `"*"` for local dev.                                                                |
+| WebSocket connection fails with 400/403                                                  | `MUSELOOP_WS_ALLOWED_CLIENTS` is too restrictive. Set it to `"*"` for local dev.                                                                |
 | Browser shows "No webpage was found" on the forwarded URL                                | Either the codespace is stopped or the port is not forwarded. See above.                                                                   |
 
 ## Stopping the server
 
-`Ctrl+C` in the terminal where `cao-server` is running. The codespace will
+`Ctrl+C` in the terminal where `museloop-server` is running. The codespace will
 auto-suspend after the default idle timeout (30 minutes); the forwarded URL
 will start returning 404 once the codespace is suspended.

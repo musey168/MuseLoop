@@ -2,54 +2,54 @@
 sidebar_position: 1
 ---
 
-# Installation
+# 安装
 
-## Prerequisites
+## 前置条件
 
 - **Python 3.11+**
-- **tmux** — a terminal multiplexer that runs each agent in its own isolated terminal window. CAO uses tmux to manage agent sessions without requiring multiple terminal tabs.
-- **At least one supported AI CLI agent** installed on your machine:
-  - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) (`npm install -g @anthropic-ai/claude-code`) — requires Anthropic API key
-  - [Kiro CLI](https://kiro.dev) — requires AWS credentials (this is the default provider)
-  - [Codex](https://github.com/openai/codex) — requires OpenAI API key
-  - Or any of: Copilot CLI, Cursor CLI, Kimi CLI, OpenCode CLI, Hermes, Antigravity CLI
-- **uv** (recommended) — a fast Python package manager. Install it with:
+- **tmux** —— 一个终端复用器，让每个智能体跑在自己独立的终端窗口里。museloop 用 tmux 管理智能体会话，不用开多个终端标签。
+- 机器上装了**至少一个受支持的 AI CLI 智能体**：
+  - [Claude Code](https://docs.anthropic.com/en/docs/claude-code)（`npm install -g @anthropic-ai/claude-code`）—— 需要 Anthropic API key
+  - [Kiro CLI](https://kiro.dev) —— 需要 AWS 凭证（这是默认 provider）
+  - [Codex](https://github.com/openai/codex) —— 需要 OpenAI API key
+  - 或者以下任意一个：Copilot CLI、Cursor CLI、Kimi CLI、OpenCode CLI、Hermes、Antigravity CLI
+- **uv**（推荐）—— 一个快速的 Python 包管理器。安装它：
   ```bash
   curl -LsSf https://astral.sh/uv/install.sh | sh
   ```
 
-## Install CAO
+## 安装 museloop
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
 <Tabs>
-<TabItem value="uv" label="uv (recommended)">
+<TabItem value="uv" label="uv（推荐）">
 
 ```bash
-uv tool install cli-agent-orchestrator
+uv tool install museloop
 ```
 
 </TabItem>
 <TabItem value="pip" label="pip">
 
 ```bash
-pip install cli-agent-orchestrator
+pip install museloop
 ```
 
 </TabItem>
-<TabItem value="source" label="From source">
+<TabItem value="source" label="从源码">
 
 ```bash
-git clone https://github.com/awslabs/cli-agent-orchestrator.git
-cd cli-agent-orchestrator
+git clone https://github.com/musey168/museloop.git
+cd museloop
 uv tool install .
 ```
 
 </TabItem>
 </Tabs>
 
-## Install tmux (if needed)
+## 安装 tmux（如需要）
 
 ```bash
 # macOS
@@ -62,57 +62,57 @@ sudo apt-get install tmux
 sudo yum install tmux
 ```
 
-## Start the API server
+## 启动 API server
 
-CAO uses a local API server for session coordination. Start it in a dedicated terminal:
+museloop 用一个本地 API server 协调会话。在一个专门的终端里启动它：
 
 ```bash
-cao-server
+museloop-server
 ```
 
-You should see output like:
+应该会看到类似这样的输出：
 ```
 INFO:     Started server process
 INFO:     Uvicorn running on http://127.0.0.1:9889
 ```
 
-The server **must be running** before you can use `cao launch`, `cao session`, or any orchestration commands. Without it, commands will fail with `Failed to connect to cao-server`.
+在你能用 `museloop launch`、`museloop session` 或任何编排命令之前，这个 server **必须正在运行**。没有它，命令会以 `Failed to connect to museloop-server` 失败。
 
 :::tip
-Leave `cao-server` running in its own terminal tab or tmux window for the duration of your session.
+在你工作期间，让 `museloop-server` 一直跑在它自己的终端标签或 tmux 窗口里。
 :::
 
-## Verify installation
+## 验证安装
 
-In another terminal:
-
-```bash
-cao --version
-# cao, version 2.x.x
-
-cao profile list
-# Shows available agent profiles
-```
-
-## Updating
+在另一个终端里：
 
 ```bash
-cao update
+museloop --version
+# museloop, version 2.x.x
+
+museloop profile list
+# 显示可用的智能体 profile
 ```
 
-This auto-detects your install method (PyPI, git, local) and runs the appropriate upgrade command. See [`cao update`](../reference/cli-commands.md#cao-update) for details.
+## 更新
+
+```bash
+museloop update
+```
+
+它会自动识别你的安装方式（PyPI、git、本地）并运行对应的升级命令。细节见 [`museloop update`](../reference/cli-commands.md#museloop-update)。
 
 :::note
-`cao update` requires that CAO was installed as a uv tool. If you installed with pip, use `pip install --upgrade cli-agent-orchestrator` instead.
+`museloop update` 要求 museloop 是以 uv tool 安装的。如果你是用 pip 装的，改用 `pip install --upgrade museloop`。
 :::
 
-## What gets installed
+## 装了哪些东西
 
-| Command | Purpose |
+| 命令 | 用途 |
 |---------|---------|
-| `cao` | Main CLI for launching and managing agent sessions |
-| `cao-server` | API server for session coordination (port 9889) |
-| `cao-mcp-server` | MCP server exposing orchestration tools to agents |
-| `cao-ops-mcp-server` | Ops MCP server for external integrations |
+| `museloop` | 启动和管理智能体会话的主 CLI |
+| `museloop-server` | 协调会话的 API server（端口 9889） |
+| `museloop-mcp-server` | 把编排工具暴露给智能体的 MCP server |
+| `museloop-ops-mcp-server` | 供外部集成使用的运维 MCP server |
 
-Configuration and data are stored in `~/.aws/cli-agent-orchestrator/`. This path is used regardless of which provider you use — no AWS account is required unless you're using Kiro CLI specifically.
+配置与数据存放在 `~/.aws/museloop/`。不管你用哪个 provider，都是这个路径——除非你专门用 Kiro CLI，否则不需要 AWS 账号。

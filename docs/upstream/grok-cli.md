@@ -7,10 +7,10 @@ CLI](https://docs.x.ai/build) as a long-lived, multi-turn agent in a tmux
 window. Community Grok command-line clients and direct xAI API wrappers are
 not supported by this provider.
 
-CAO launches Grok's interactive TUI with inline rendering, adds the selected
-agent profile and CAO skill catalog as rules, and exposes CAO orchestration
+museloop launches Grok's interactive TUI with inline rendering, adds the selected
+agent profile and museloop skill catalog as rules, and exposes museloop orchestration
 tools through MCP. Grok's own subagent system is disabled so `assign` and
-`handoff` remain the only agent-delegation paths in a CAO session.
+`handoff` remain the only agent-delegation paths in a museloop session.
 
 The integration was developed and tested with Grok Build `1.0.0` and the
 `grok-4.5` model. Newer Grok versions may change TUI markers or native tool
@@ -29,7 +29,7 @@ curl -fsSL https://x.ai/cli/install.sh | bash
 grok --version
 ```
 
-Authenticate once in a normal terminal before launching it through CAO:
+Authenticate once in a normal terminal before launching it through museloop:
 
 ```bash
 grok login
@@ -48,15 +48,15 @@ Do not put an API key in an agent profile or commit it to a repository.
 
 ## Quick Start
 
-Start `cao-server`, then install and launch a profile for Grok:
+Start `museloop-server`, then install and launch a profile for Grok:
 
 ```bash
-cao install developer --provider grok_cli
-cao launch --agents developer --provider grok_cli
+museloop install developer --provider grok_cli
+museloop launch --agents developer --provider grok_cli
 ```
 
 Profile instructions use the normal Markdown format. The body is appended to
-Grok's native system prompt with `--rules`, together with the runtime CAO skill
+Grok's native system prompt with `--rules`, together with the runtime museloop skill
 catalog. This preserves Grok's coding-agent behavior while applying the
 profile's role and protocols. The text is written to `rules.md` inside the
 terminal's private `GROK_HOME` and the launch line references it with
@@ -81,7 +81,7 @@ Implement the requested change and verify it.
 An explicit launch override takes precedence:
 
 ```bash
-cao launch --agents grok_developer --provider grok_cli --model grok-4.5
+museloop launch --agents grok_developer --provider grok_cli --model grok-4.5
 ```
 
 Use `grok models` to discover model IDs available to the authenticated
@@ -99,19 +99,19 @@ env GROK_SUBAGENTS=0 GROK_WORKFLOWS=0 GROK_GOAL=0 \
   [--rules "$(cat GROK_HOME/rules.md)"]
 ```
 
-- `--no-alt-screen` keeps the rendered conversation observable by CAO.
+- `--no-alt-screen` keeps the rendered conversation observable by museloop.
 - With `allowedTools: ["*"]`, `--always-approve` keeps unrestricted sessions
-  unattended. For a restricted profile, CAO instead uses Grok's deny-by-default
+  unattended. For a restricted profile, museloop instead uses Grok's deny-by-default
   `--permission-mode dontAsk`, explicitly grants mapped native tools and known
   MCP servers, and adds native `--deny` rules as defense in depth.
 - Grok may retain built-in read-only behavior in some permission modes. That is
-  a provider limitation outside CAO's `allowedTools` vocabulary: an explicit
-  empty CAO allowlist sends `--deny *`, while restricted profiles explicitly
+  a provider limitation outside museloop's `allowedTools` vocabulary: an explicit
+  empty museloop allowlist sends `--deny *`, while restricted profiles explicitly
   grant only the mapped native/MCP families below. Recheck this behavior after a
   Grok CLI upgrade.
 - `--no-subagents`, `GROK_SUBAGENTS=0`, `GROK_WORKFLOWS=0`, and
   `GROK_GOAL=0` prevent Grok-native workers, workflows, and `/goal` from
-  bypassing CAO roles, permissions, callbacks, or terminal accounting. This
+  bypassing museloop roles, permissions, callbacks, or terminal accounting. This
   combination was verified against Grok Build 1.0.0; recheck it after a Grok
   upgrade because these controls are not all shown by `grok --help`.
 - A single Enter submits bracketed-paste input. `/quit` exits the session.
@@ -127,12 +127,12 @@ env GROK_SUBAGENTS=0 GROK_WORKFLOWS=0 GROK_GOAL=0 \
   raw buffer, so a picker a later frame erased or a transcript that quotes one
   loses to the newer processing frame and the turn keeps running.
 - A stale raw-FIFO `Waiting for response…` marker can outlive the turn it came
-  from (#813). For a quiet terminal stuck on PROCESSING, CAO re-checks the
+  from (#813). For a quiet terminal stuck on PROCESSING, museloop re-checks the
   rendered pane and honors a ready verdict only after two matching reads, and
   only when PROCESSING was re-established from provider evidence after the last
   dispatch. A full re-delivery of a dropped paste is another delivery attempt
   of the same logical turn rather than a new turn, so a genuinely successful
-  resend can still complete even though it is the second paste CAO sent.
+  resend can still complete even though it is the second paste museloop sent.
   Grok Build 1.0.41 can paint a right-edge scrollbar beside the completion
   marker and across blank rows. Rendered recovery removes that scrollbar and
   its cell padding only when the composer width and repeated blank rows agree;
@@ -162,7 +162,7 @@ env GROK_SUBAGENTS=0 GROK_WORKFLOWS=0 GROK_GOAL=0 \
   so a changed fingerprint cannot prove a new turn. Prefix-related query
   fragments are also ambiguous: a shorter visible line may be a soft-wrapped
   predecessor query. Such queries, and unmatched queries without attributable
-  processing evidence, stay PROCESSING. CAO prefers to fail closed
+  processing evidence, stay PROCESSING. museloop prefers to fail closed
   here and let its dropped-paste re-delivery and timeout paths decide, rather
   than ever report a turn that may never have run. The first turn is exempt (it
   has no predecessor) and is the #813 recovery case itself; a replay that brings
@@ -170,8 +170,8 @@ env GROK_SUBAGENTS=0 GROK_WORKFLOWS=0 GROK_GOAL=0 \
 
 ### Native workflow opt-in
 
-CAO-managed terminals disable Grok-native workers by default, including when
-`allowedTools: ["*"]` is used. Tool permission is not consent to bypass CAO's
+museloop-managed terminals disable Grok-native workers by default, including when
+`allowedTools: ["*"]` is used. Tool permission is not consent to bypass museloop's
 orchestration accounting. To intentionally let this specific Grok profile use
 native subagents, workflows, and `/goal`, set the typed profile field:
 
@@ -183,59 +183,58 @@ grokNativeWorkflows: true
 ---
 ```
 
-With this opt-in CAO launches Grok with `GROK_SUBAGENTS=1`,
-`GROK_WORKFLOWS=1`, and `GROK_GOAL=1`, and omits `--no-subagents`. CAO's MCP
+With this opt-in museloop launches Grok with `GROK_SUBAGENTS=1`,
+`GROK_WORKFLOWS=1`, and `GROK_GOAL=1`, and omits `--no-subagents`. museloop's MCP
 tools remain available to the top-level Grok session, but any Grok-native
-workers are outside CAO's profile selection, callback routing, and terminal
-accounting. Do not enable this setting where those CAO controls are required.
+workers are outside museloop's profile selection, callback routing, and terminal
+accounting. Do not enable this setting where those museloop controls are required.
 
-The empty `❯` composer may remain visible while Grok is working. CAO therefore
+The empty `❯` composer may remain visible while Grok is working. museloop therefore
 prioritizes current `Waiting for response…` and `Esc:cancel` markers over the
-composer. A settled turn has a `Worked for ...` boundary, which CAO also uses
+composer. A settled turn has a `Worked for ...` boundary, which museloop also uses
 to extract only the latest response in a multi-turn session.
 
 ## MCP Isolation
 
-CAO creates a private Grok home for every terminal and launches Grok with
-`GROK_HOME` pointing to it. The terminal root is mode `0700`; CAO writes its
+museloop creates a private Grok home for every terminal and launches Grok with
+`GROK_HOME` pointing to it. The terminal root is mode `0700`; museloop writes its
 generated config atomically with mode `0600`. It does not run `grok mcp add`
 and does not modify the user's `~/.grok/config.toml`.
 
 The isolated config contains the profile's MCP servers, plus any declared by
 installed [agent plugins](agent-plugins.md) — merged at launch time and
 recomputed on every terminal creation rather than persisted, so the paths never
-go stale. Grok names the streamable-HTTP transport `http`, so CAO writes a
-`streamable-http` server as `type = "http"`; `sse` is preserved as `sse`. CAO
-injects the terminal-specific `CAO_TERMINAL_ID` into stdio MCP server
-environments so `cao-mcp-server` can route `assign`, `handoff`, and
+go stale. Grok names the streamable-HTTP transport `http`, so museloop writes a
+`streamable-http` server as `type = "http"`; `sse` is preserved as `sse`. museloop
+injects the terminal-specific `MUSELOOP_TERMINAL_ID` into stdio MCP server
+environments so `museloop-mcp-server` can route `assign`, `handoff`, and
 `send_message` correctly.
-Existing login state is reused without copying credential contents into CAO
+Existing login state is reused without copying credential contents into museloop
 logs or the repository. Generated state is removed when the terminal is
 cleaned up.
 
 A newly isolated home can show Grok's `Help improve Grok` telemetry choice.
-The banner is non-blocking and is ignored by CAO's status and response
+The banner is non-blocking and is ignored by museloop's status and response
 extraction logic.
 
-CAO never automatically accepts Grok's directory-trust screen. Accepting it
+museloop never automatically accepts Grok's directory-trust screen. Accepting it
 would enable project-local MCP, LSP, and hook configuration under the terminal
-user's privileges; selecting No quits Grok. If that screen is detected, CAO
+user's privileges; selecting No quits Grok. If that screen is detected, museloop
 fails startup with an actionable error. Review and remove project-local
-configuration such as `.mcp.json` or `.grok/` before launching the CAO
+configuration such as `.mcp.json` or `.grok/` before launching the museloop
 terminal, or use standalone Grok when you intentionally want to trust it.
-
 
 ### Agent-plugin MCP working directory
 
-Its MCP config format has no working-directory key (checked against the vendor's own MCP documentation, 2026-09-16), so CAO carries an agent plugin's declared `cwd` by launching the server through `/bin/sh -c 'cd -- "$1" && shift && exec "$@"'`. `exec` replaces the shell, the environment passes through, and argument boundaries survive because each argument stays a separate argv element. On a host with no `/bin/sh` such a server is skipped with `mcp.cwd_unsupported` rather than started in the wrong directory.
+Its MCP config format has no working-directory key (checked against the vendor's own MCP documentation, 2026-09-16), so museloop carries an agent plugin's declared `cwd` by launching the server through `/bin/sh -c 'cd -- "$1" && shift && exec "$@"'`. `exec` replaces the shell, the environment passes through, and argument boundaries survive because each argument stays a separate argv element. On a host with no `/bin/sh` such a server is skipped with `mcp.cwd_unsupported` rather than started in the wrong directory.
 See [Agent Plugins](agent-plugins.md) for the full per-provider table.
 
 ## Tool Restrictions
 
-Grok is a hard-enforcement provider. CAO translates missing capabilities into
+Grok is a hard-enforcement provider. museloop translates missing capabilities into
 native Grok deny rules:
 
-| CAO capability | Grok tools denied when absent |
+| museloop capability | Grok tools denied when absent |
 |---|---|
 | `execute_bash` | `Bash` |
 | `fs_read` | `Read`, `NotebookRead` |
@@ -244,18 +243,18 @@ native Grok deny rules:
 | `web_fetch` | `WebFetch`, `WebSearch`, with web search disabled |
 
 `allowedTools: ["*"]` adds no restrictive deny rules. It does not enable
-Grok-native delegation: CAO keeps subagents, workflows, and `/goal` disabled
+Grok-native delegation: museloop keeps subagents, workflows, and `/goal` disabled
 unless a profile explicitly sets `grokNativeWorkflows: true`, so `assign` and
 `handoff` remain the accountable orchestration mechanisms by default. For a
-restricted role, CAO uses `--permission-mode dontAsk` and emits explicit
+restricted role, museloop uses `--permission-mode dontAsk` and emits explicit
 `--allow` rules for the mapped native tools and configured MCP server names.
 It also retains explicit native denies as defense in depth. Arbitrary
 `@server` strings never become Grok MCP permission patterns: a server name must
-be a literal Grok-safe identifier and be either `cao-mcp-server` or configured
+be a literal Grok-safe identifier and be either `museloop-mcp-server` or configured
 in that profile's `mcpServers` block.
 
-`@cao-mcp-server` grants Grok's configured CAO MCP server as an all-or-nothing
-server-level rule in a restricted profile. CAO does not yet express a rule for
+`@museloop-mcp-server` grants Grok's configured museloop MCP server as an all-or-nothing
+server-level rule in a restricted profile. museloop does not yet express a rule for
 an individual MCP tool such as `send_message` without `assign`; see [Tool
 Restrictions](tool-restrictions.md).
 
@@ -265,47 +264,47 @@ Install all profiles for this provider before running the full orchestration
 example:
 
 ```bash
-cao install examples/assign/data_analyst.md --provider grok_cli
-cao install examples/assign/report_generator.md --provider grok_cli
-cao install examples/assign/analysis_supervisor.md --provider grok_cli
-cao launch --agents analysis_supervisor --provider grok_cli --auto-approve
+museloop install examples/assign/data_analyst.md --provider grok_cli
+museloop install examples/assign/report_generator.md --provider grok_cli
+museloop install examples/assign/analysis_supervisor.md --provider grok_cli
+museloop launch --agents analysis_supervisor --provider grok_cli --auto-approve
 ```
 
-`--auto-approve` skips CAO's launch confirmation but retains role-based tool
+`--auto-approve` skips museloop's launch confirmation but retains role-based tool
 restrictions. Do not substitute `--yolo` when validating supervisor safety.
 
 ## Known Limitations
 
 - The provider targets Grok Build's interactive TUI and currently requires the
-  tmux backend. Headless `-p` and ACP modes are not CAO transports.
+  tmux backend. Headless `-p` and ACP modes are not museloop transports.
 - TUI parsing is calibrated against Grok Build 1.0.0; the usage-limit picker
   fixture was captured on 1.0.13. A future layout change may require updated
   status and extraction fixtures.
-- CAO reuses existing Grok authentication. Complete interactive login first;
-  CAO does not drive account or device-code login screens.
-- Per-tool MCP gating is not available. `@cao-mcp-server` does not selectively
+- museloop reuses existing Grok authentication. Complete interactive login first;
+  museloop does not drive account or device-code login screens.
+- Per-tool MCP gating is not available. `@museloop-mcp-server` does not selectively
   hide `assign`, `handoff`, or `send_message`.
 - Grok-created non-secret files inside the private `0700` home can use their
-  own modes; the `0600` guarantee applies to CAO-authored config files.
+  own modes; the `0600` guarantee applies to museloop-authored config files.
 
 ## Troubleshooting
 
 ### Login or model errors
 
-Run `grok login` and `grok models` outside CAO. On a headless host, use
+Run `grok login` and `grok models` outside museloop. On a headless host, use
 `grok login --device-auth` or set `XAI_API_KEY`. If a profile selects an
 unavailable model, replace it with an ID printed by `grok models`.
 
 ### MCP tools are missing or time out
 
-Confirm `cao-mcp-server` is installed in the same environment as `cao-server`.
+Confirm `museloop-mcp-server` is installed in the same environment as `museloop-server`.
 Inspect the Grok terminal for an MCP startup error, then recreate the terminal
-so CAO regenerates its isolated config and terminal ID.
+so museloop regenerates its isolated config and terminal ID.
 
 ### Terminal remains processing
 
 Attach to the tmux session and check whether Grok still shows
-`Waiting for response…` or `Esc:cancel`. If Grok is visibly settled but CAO
+`Waiting for response…` or `Esc:cancel`. If Grok is visibly settled but museloop
 does not report completion, include a scrubbed pane capture and `grok --version`
 in the bug report.
 

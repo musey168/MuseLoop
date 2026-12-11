@@ -1,6 +1,6 @@
 # ADR-002: One vault in release one, with a plural schema from day one
 
-**Issue:** [#644](https://github.com/awslabs/cli-agent-orchestrator/issues/644)
+**Issue:** [#644](https://github.com/musey168/museloop/issues/644)
 **Status:** Proposed. **Unchanged in revision 3** — no ruling touched it. Revision 2 restated the cardinality argument in terms of one confinement root rather than one `safe_join_under_base` base.
 **Decision owner:** the issue's open question "decide whether the first release supports one vault or multiple vaults"
 **Related:** [design.md](design.md), [adr-006-identity-and-change-detection.md](adr-006-identity-and-change-detection.md), [adr-007-configuration-surface.md](adr-007-configuration-surface.md)
@@ -32,8 +32,8 @@ What the answer changes in the code:
   vaults each containing `Design.md` mapped to the same scope makes every bare
   `[[Design]]` ambiguous, and the ambiguity is invisible to the person editing
   either vault.
-- **Identity namespace.** `note_uid` and `cao_key` uniqueness need a namespace. If
-  it is `(scope, scope_id, cao_key)` then two vaults mapped to the same scope
+- **Identity namespace.** `note_uid` and `museloop_key` uniqueness need a namespace. If
+  it is `(scope, scope_id, museloop_key)` then two vaults mapped to the same scope
   collide. If it includes a vault identifier, the schema needs one.
 - **Reconcile locking and reporting.** One vault means one run, one report, one
   lock. Several means per-vault runs, partial-failure semantics, and a status view
@@ -59,7 +59,7 @@ Concretely:
   behaving as disabled.
 - `vault_note`, `vault_finding` and `vault_note_alias` all carry `vault_id NOT
   NULL`, and their unique constraints include it:
-  `(vault_id, scope, scope_id, cao_key)` and `(vault_id, vault_relpath)`.
+  `(vault_id, scope, scope_id, museloop_key)` and `(vault_id, vault_relpath)`.
 - `note_uid` is derived from a digest whose input begins with `vault_id` (see
   [ADR-006](adr-006-identity-and-change-detection.md)), so uids are already
   namespaced.
@@ -88,7 +88,7 @@ Concretely:
 **Negative, and accepted.**
 
 - A user with two vaults must pick one for release one, or consolidate the folders
-  they want CAO to see into the chosen vault. Obsidian vaults are directories, so
+  they want museloop to see into the chosen vault. Obsidian vaults are directories, so
   this is a real inconvenience rather than a trivial one.
 - `vault_id` is carried in every row and every uid input while only ever holding
   one value, so the column reads as redundant to a reviewer who has not read this
@@ -139,11 +139,11 @@ corresponding user request.
   guard and to the write path's `safe_join_under_base`. This is why the cardinality
   decision is security-relevant at all.
 - **Blast-radius containment.** One configured vault means one configured directory
-  tree CAO may read. An operator reviewing the configuration has exactly one root
+  tree museloop may read. An operator reviewing the configuration has exactly one root
   to reason about, which matters when the vault holds confidential material.
 - **Namespaced identity prevents cross-source confusion later.** Because `vault_id`
   is in the uid digest and in every unique constraint from day one, a future second
-  vault cannot silently merge two different notes into one CAO memory — the failure
+  vault cannot silently merge two different notes into one museloop memory — the failure
   mode that would be hardest to notice and most damaging if the two vaults have
   different confidentiality levels.
 - **Explicit refusal over partial function.** Failing config load when two vaults
