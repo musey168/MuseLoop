@@ -167,6 +167,9 @@ func TestListIssuesFilters(t *testing.T) {
 		{"按仓库", IssueFilter{Repo: "github.com/a/x"}, []string{"file:1", "file:2"}},
 		{"按标签", IssueFilter{Label: "bug"}, []string{"board:3", "file:1"}},
 		{"组合", IssueFilter{Source: "file", Status: "todo"}, []string{"file:1"}},
+		{"多状态", IssueFilter{Statuses: []string{"todo", "done"}}, []string{"board:3", "file:1", "file:2"}},
+		{"多标签 AND", IssueFilter{Labels: []string{"bug", "p1"}}, []string{"file:1"}},
+		{"多标签单值", IssueFilter{Labels: []string{"bug"}}, []string{"board:3", "file:1"}},
 	}
 	for _, c := range cases {
 		got, err := st.ListIssues(ctx, c.f)

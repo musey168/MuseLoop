@@ -54,6 +54,8 @@ type RunOneConfig struct {
 	GateCommands []string
 	// GateRetryLimit 是门禁失败后续跑重试次数上限；<=0 用默认值。
 	GateRetryLimit int
+	// Filter 是调度筛选规则（#85）：生效/终态状态与 query_filter。
+	Filter FilterConfig
 }
 
 // Result 是一张票跑通的产出。
@@ -74,7 +76,7 @@ func RunOne(ctx context.Context, cfg RunOneConfig) (Result, error) {
 	if err := syncFileTasks(ctx, cfg.Store, cfg.TasksDir); err != nil {
 		return Result{}, err
 	}
-	issueID, err := claimNextFileTodo(ctx, cfg.Store, cfg.Holder, cfg.LeaseTTL)
+	issueID, err := claimNextCandidate(ctx, cfg.Store, cfg.Holder, cfg.LeaseTTL, cfg.Filter)
 	if err != nil {
 		return Result{}, err
 	}
@@ -102,6 +104,13 @@ func validateRunOne(cfg RunOneConfig) error {
 	}
 	if strings.TrimSpace(cfg.WorkspaceRoot) == "" {
 		return fmt.Errorf("工作区根目录不能为空")
+	}
+	f := cfg.Filter.normalized()
+	if len(f.ActiveStates) == 0 {
+		return fmt.Errorf("筛选规则 active_states 不能为空，否则永远没有候选")
+	}
+	if err := applyQueryFilter(&store.IssueFilter{}, f.QueryFilter); err != nil {
+		return err
 	}
 	return nil
 }
@@ -275,12 +284,13 @@ func syncFileTasks(ctx context.Context, st *store.Store, dir string) error {
 	return nil
 }
 
-// ErrNoTodoIssue 表示当前没有可做（todo）的文件型票；主循环把「无票可做」当作正常。
-var ErrNoTodoIssue = errors.New("没有可做（todo）的文件型票")
+// ErrNoTodoIssue 表示当前没有可做的候选票；主循环把「无票可做」当作正常。
+var ErrNoTodoIssue = errors.New("没有可做的候选票")
 
-// claimNextFileTodo 认领一张待办的文件型票（按工单号稳定排序取第一张）；没有可做票返回 ErrNoTodoIssue。
-func claimNextFileTodo(ctx context.Context, st *store.Store, holder string, ttl time.Duration) (string, error) {
-	issues, err := st.ListIssues(ctx, store.IssueFilter{Source: fileSource, Status: "todo"})
+// claimNextCandidate 按筛选规则圈出候选（文件型票），认领按工单号稳定排序的第一张；
+// 没有候选返回 ErrNoTodoIssue。筛选语义见 Candidates（#85）。
+func claimNextCandidate(ctx context.Context, st *store.Store, holder string, ttl time.Duration, filter FilterConfig) (string, error) {
+	issues, err := Candidates(ctx, st, filter, store.IssueFilter{Source: fileSource})
 	if err != nil {
 		return "", err
 	}

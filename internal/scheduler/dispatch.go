@@ -118,12 +118,12 @@ func Dispatch(ctx context.Context, cfg RunOneConfig, opts DispatchOptions) (Disp
 // manual 的票可能还没同步进库（如刚写好的 tasks/xx.yaml 且主循环未跳），此时直接读任务文件出计划。
 func peekTarget(ctx context.Context, cfg RunOneConfig, opts DispatchOptions) (store.IssueDetail, error) {
 	if opts.Mode == DispatchAuto {
-		issues, err := cfg.Store.ListIssues(ctx, store.IssueFilter{Source: fileSource, Status: "todo"})
+		issues, err := Candidates(ctx, cfg.Store, cfg.Filter, store.IssueFilter{Source: fileSource})
 		if err != nil {
 			return store.IssueDetail{}, err
 		}
 		if len(issues) == 0 {
-			return store.IssueDetail{}, fmt.Errorf("没有可做（todo）的文件型票")
+			return store.IssueDetail{}, fmt.Errorf("没有可做的候选票")
 		}
 		return cfg.Store.GetIssue(ctx, issues[0].ID)
 	}
@@ -172,7 +172,7 @@ func claimTarget(ctx context.Context, cfg RunOneConfig, opts DispatchOptions) (s
 		return "", err
 	}
 	if opts.Mode == DispatchAuto {
-		return claimNextFileTodo(ctx, cfg.Store, cfg.Holder, cfg.LeaseTTL)
+		return claimNextCandidate(ctx, cfg.Store, cfg.Holder, cfg.LeaseTTL, cfg.Filter)
 	}
 	if _, err := cfg.Store.ClaimIssue(ctx, opts.IssueID, cfg.Holder, cfg.LeaseTTL); err != nil {
 		return "", fmt.Errorf("认领工单 %s 失败：%w", opts.IssueID, err)

@@ -211,3 +211,67 @@ func TestLoadRejectsUnknownHooksKey(t *testing.T) {
 		t.Errorf("应指出键 hooks.bogus，得到 %q", ce.Key)
 	}
 }
+
+// 未配置 dispatch 时取默认：生效 todo，终态 done/failed/closed，无查询表达式。
+func TestLoadDefaultsDispatch(t *testing.T) {
+	dir := t.TempDir()
+	cfg, err := Load(filepath.Join(dir, "user.yaml"), filepath.Join(dir, "repo.yaml"))
+	if err != nil {
+		t.Fatalf("期望无错误，得到：%v", err)
+	}
+	if got := strings.Join(cfg.Dispatch.ActiveStates, ","); got != "todo" {
+		t.Errorf("默认生效状态应为 [todo]，得到 %q", got)
+	}
+	if got := strings.Join(cfg.Dispatch.TerminalStates, ","); got != "done,failed,closed" {
+		t.Errorf("默认终态应为 [done,failed,closed]，得到 %q", got)
+	}
+	if cfg.Dispatch.QueryFilter != "" {
+		t.Errorf("默认查询表达式应为空，得到 %q", cfg.Dispatch.QueryFilter)
+	}
+}
+
+// dispatch 段的三个键都能解析。
+func TestLoadParsesDispatch(t *testing.T) {
+	dir := t.TempDir()
+	repo := filepath.Join(dir, "repo.yaml")
+	writeFile(t, repo, "dispatch:\n  active_states: [todo, ready]\n  terminal_states: [done]\n  query_filter: \"label:agent-ready\"\n")
+	cfg, err := Load(filepath.Join(dir, "user.yaml"), repo)
+	if err != nil {
+		t.Fatalf("期望无错误，得到：%v", err)
+	}
+	if got := strings.Join(cfg.Dispatch.ActiveStates, ","); got != "todo,ready" {
+		t.Errorf("生效状态 = %q，期望 todo,ready", got)
+	}
+	if got := strings.Join(cfg.Dispatch.TerminalStates, ","); got != "done" {
+		t.Errorf("终态 = %q，期望 done", got)
+	}
+	if cfg.Dispatch.QueryFilter != "label:agent-ready" {
+		t.Errorf("查询表达式 = %q", cfg.Dispatch.QueryFilter)
+	}
+}
+
+// dispatch 下的未知键、空生效状态、类型错误都要点名报错。
+func TestLoadRejectsBadDispatch(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		key  string
+	}{
+		{"未知键", "dispatch:\n  rules: []\n", "dispatch.rules"},
+		{"生效状态为空", "dispatch:\n  active_states: []\n", "dispatch.active_states"},
+		{"类型错误", "dispatch:\n  active_states: todo\n", "dispatch.active_states"},
+	}
+	for _, c := range cases {
+		dir := t.TempDir()
+		repo := filepath.Join(dir, "repo.yaml")
+		writeFile(t, repo, c.body)
+		_, err := Load(filepath.Join(dir, "user.yaml"), repo)
+		var ce *ConfigError
+		if !errors.As(err, &ce) {
+			t.Fatalf("%s：期望 ConfigError，得到 %v", c.name, err)
+		}
+		if ce.Key != c.key {
+			t.Errorf("%s：应指出键 %q，得到 %q", c.name, c.key, ce.Key)
+		}
+	}
+}

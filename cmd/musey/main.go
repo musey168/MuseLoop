@@ -230,6 +230,11 @@ func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engin
 			Holder:        "engine:" + strconv.Itoa(os.Getpid()),
 			LeaseTTL:      store.DefaultLeaseTTL,
 			NewDriver:     scheduler.CodexFactory(cfg.Codex.Path, env, nil, st),
+			Filter: scheduler.FilterConfig{
+				ActiveStates:   cfg.Dispatch.ActiveStates,
+				TerminalStates: cfg.Dispatch.TerminalStates,
+				QueryFilter:    cfg.Dispatch.QueryFilter,
+			},
 		},
 		Interval: interval,
 		OnTick:   engine.MarkTick,
@@ -306,6 +311,11 @@ func wireManualDispatcher(cfg *config.Config, st *store.Store, engine *server.En
 		Holder:        "cli-dispatch:" + strconv.Itoa(os.Getpid()),
 		LeaseTTL:      store.DefaultLeaseTTL,
 		NewDriver:     scheduler.CodexFactory(cfg.Codex.Path, env, nil, st),
+		Filter: scheduler.FilterConfig{
+			ActiveStates:   cfg.Dispatch.ActiveStates,
+			TerminalStates: cfg.Dispatch.TerminalStates,
+			QueryFilter:    cfg.Dispatch.QueryFilter,
+		},
 	}
 	engine.SetDispatcher(func(ctx context.Context, issueID string, dryRun bool) (scheduler.DispatchReport, error) {
 		return scheduler.Dispatch(ctx, rc, scheduler.DispatchOptions{

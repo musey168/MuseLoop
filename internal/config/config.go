@@ -27,7 +27,16 @@ const (
 
 // 支持的用户层/仓库层/项目层顶层键，用于报错时列出期望值。
 var topLevelKeys = []string{"workspace", "max_concurrent_agents", "harness", "codex", "repos", "projects", "hooks",
-	"name", "description", "default_repo", "workflow", "budget", "max_concurrent", "workspace_root"}
+	"dispatch", "name", "description", "default_repo", "workflow", "budget", "max_concurrent", "workspace_root"}
+
+// DispatchConfig 是调度筛选规则（docs/功能规格.md F07）：生效状态 / 终态状态 / 查询表达式。
+// 生效状态与终态状态的差集即可派工的状态；query_filter 在此之上继续收窄候选。
+// dispatch.rules（标签通配、优先级等细规则）归 #86，本票不含。
+type DispatchConfig struct {
+	ActiveStates   []string
+	TerminalStates []string
+	QueryFilter    string
+}
 
 // WorkspaceConfig 是工作区相关设置。
 type WorkspaceConfig struct {
@@ -65,6 +74,7 @@ type Config struct {
 	Harness             string
 	Codex               CodexConfig
 	Hooks               HooksConfig
+	Dispatch            DispatchConfig
 	Repos               []repo.Spec
 	Projects            map[string]string
 
@@ -125,7 +135,11 @@ func Load(userPath, repoPath string) (*Config, error) {
 		Harness:             DefaultHarness,
 		Codex:               CodexConfig{Path: defaultCodexPath},
 		Hooks:               HooksConfig{TimeoutMS: DefaultHookTimeoutMS},
-		Projects:            map[string]string{},
+		Dispatch: DispatchConfig{
+			ActiveStates:   []string{"todo"},
+			TerminalStates: []string{"done", "failed", "closed"},
+		},
+		Projects: map[string]string{},
 	}
 	if err := applyFile(cfg, userPath); err != nil {
 		return nil, err
@@ -257,6 +271,38 @@ func applyMap(cfg *Config, raw map[string]any) error {
 					return &ConfigError{Key: "hooks." + k, Expect: "无法识别的键；hooks 下支持：after_create、before_run、after_run、before_remove、timeout_ms"}
 				}
 			}
+		case "dispatch":
+			m, err := asMap(key, val)
+			if err != nil {
+				return err
+			}
+			for k, v := range m {
+				switch k {
+				case "active_states":
+					ss, err := asStringList("dispatch.active_states", v)
+					if err != nil {
+						return err
+					}
+					if len(ss) == 0 {
+						return &ConfigError{Key: "dispatch.active_states", Expect: "至少一个状态，例如 [todo]"}
+					}
+					cfg.Dispatch.ActiveStates = ss
+				case "terminal_states":
+					ss, err := asStringList("dispatch.terminal_states", v)
+					if err != nil {
+						return err
+					}
+					cfg.Dispatch.TerminalStates = ss
+				case "query_filter":
+					s, ok := v.(string)
+					if !ok {
+						return &ConfigError{Key: "dispatch.query_filter", Expect: "字符串形式的查询表达式，例如 label:agent-ready"}
+					}
+					cfg.Dispatch.QueryFilter = s
+				default:
+					return &ConfigError{Key: "dispatch." + k, Expect: "无法识别的键；dispatch 下支持：active_states、terminal_states、query_filter"}
+				}
+			}
 		case "repos":
 			repos, err := parseRepos(val)
 			if err != nil {
@@ -364,6 +410,28 @@ func asMap(key string, val any) (map[string]any, error) {
 		return nil, &ConfigError{Key: key, Expect: "一个映射（缩进的键值对）"}
 	}
 	return m, nil
+}
+
+// asStringList 把 YAML 序列解析成去空白、去空串的字符串列表；类型错误点名到具体下标。
+func asStringList(key string, val any) ([]string, error) {
+	if val == nil {
+		return nil, nil
+	}
+	list, ok := val.([]any)
+	if !ok {
+		return nil, &ConfigError{Key: key, Expect: "字符串列表，例如 [todo, ready]"}
+	}
+	out := make([]string, 0, len(list))
+	for i, item := range list {
+		s, ok := item.(string)
+		if !ok {
+			return nil, &ConfigError{Key: fmt.Sprintf("%s[%d]", key, i), Expect: "字符串"}
+		}
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out, nil
 }
 
 // parseRepos 解析 repos: 列表：每项含必填 path，可选 name、default_branch。
@@ -496,6 +564,8 @@ func resolveProjectFile(path string) string {
 func cloneConfig(c *Config) *Config {
 	out := *c
 	out.Repos = append([]repo.Spec(nil), c.Repos...)
+	out.Dispatch.ActiveStates = append([]string(nil), c.Dispatch.ActiveStates...)
+	out.Dispatch.TerminalStates = append([]string(nil), c.Dispatch.TerminalStates...)
 	out.Projects = make(map[string]string, len(c.Projects))
 	for k, v := range c.Projects {
 		out.Projects[k] = v
