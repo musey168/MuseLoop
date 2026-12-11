@@ -13,7 +13,7 @@ museloop 把用户配置存在单个 JSON 文件里，并有一条统一的优�
 ## 文件位置
 
 ```
-~/.aws/museloop/settings.json
+~/.museloop/settings.json
 ```
 
 用命令打印该路径：
@@ -56,8 +56,8 @@ museloop config path
     "lint_enabled": true
   },
   "terminal": {
-    "backend": "tmux",
-    "herdr_session": "museloop"
+    "backend": "herdr-app",
+    "herdr_app_session": "museloop"
   },
   "apps": {
     "enabled": false,
@@ -121,10 +121,12 @@ museloop 运行时的超时与缓冲区大小。只有确实遇到超时或队�
 
 ### `terminal`
 
+museloop 的终端后端只有 herdr-core 一个。
+
 | 键 | 默认值 | 说明 |
 |-----|---------|-------------|
-| `backend` | `"tmux"` | `"tmux"` 或 `"herdr"`（实验性） |
-| `herdr_session` | `"museloop"` | 要连接的 herdr 会话名 |
+| `backend` | `"herdr-app"` | 终端后端。museloop 只用 herdr-core |
+| `herdr_app_session` | `"museloop"` | museloop 专用的 herdr-core 会话名。不能是 `default` —— 那是应用给你自己终端开的那一个 |
 
 ### `apps`
 
@@ -167,7 +169,7 @@ museloop 运行时的超时与缓冲区大小。只有确实遇到超时或队�
 museloop config get terminal.backend
 
 # 设置一个值（写入 settings.json）
-museloop config set terminal.backend herdr
+museloop config set terminal.backend herdr-app
 
 # 列出所有已知键及其解析后的值
 museloop config list
@@ -180,8 +182,8 @@ museloop config path
 
 任何一个配置值，museloop 都按以下顺序解析：
 
-1. **命令行参数** -- 例如 `museloop-server --terminal herdr`
-2. **环境变量** -- 例如 `MUSELOOP_TERMINAL_BACKEND=herdr`
+1. **命令行参数** -- 例如 `museloop-server --terminal herdr-app`
+2. **环境变量** -- 例如 `MUSELOOP_TERMINAL_BACKEND=herdr-app`
 3. **settings.json** -- 文件里的值
 4. **内置默认值** -- 源码里硬编码的值
 

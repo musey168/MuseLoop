@@ -14,7 +14,11 @@ handoff(
   message: str,          # 必填。任务消息
   timeout: int = 600,    # 可选。等待秒数（1-3600）
   working_directory?: str,  # 可选。仅当 MUSELOOP_ENABLE_WORKING_DIRECTORY=true 时
-  model?: str            # 可选。覆盖智能体的模型
+  engine?: str,          # 可选。显式指定 Kiro 引擎（v2 或 v3；kas 是 v3 的别名）
+  model?: str,           # 可选。覆盖智能体的模型
+  use_worktree?: bool,   # 可选。给被派发方单开一个 git worktree
+  target_host?: str,     # 可选。派到别的节点
+  description?: str      # 可选。给被派发方的职责说明（最多 64 个 Unicode 码点）
 )
 ```
 
@@ -24,7 +28,11 @@ handoff(
 | `message` | 是 | 发给被派发方的任务描述 |
 | `timeout` | 否 | 等待完成的秒数（1-3600，默认 600） |
 | `working_directory` | 否 | 设置被派发方的工作目录（需要 `MUSELOOP_ENABLE_WORKING_DIRECTORY=true`） |
+| `engine` | 否 | 显式指定 Kiro 引擎（`v2` 或 `v3`；`kas` 是 `v3` 的别名） |
 | `model` | 否 | 覆盖智能体的模型 |
+| `use_worktree` | 否 | 给被派发方单开一个 git worktree，而不是共用调用方的检出 |
+| `target_host` | 否 | 把被派发方派到别的节点 |
+| `description` | 否 | 给被派发方的职责说明（最多 64 个 Unicode 码点） |
 
 ## 行为
 

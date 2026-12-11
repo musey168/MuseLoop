@@ -27,7 +27,8 @@ museloop schedule list
 museloop schedule run daily-standup
 
 # 5. 查看正在运行的会话（流程使用 museloop-flow- 前缀）
-tmux attach -t museloop-flow-daily-standup
+museloop session list
+museloop session status museloop-flow-daily-standup
 ```
 
 ## 流程文件格式
@@ -121,7 +122,7 @@ museloop schedule remove daily-standup
    - 若定义了 `script`，就先执行它。只有输出里含 `"execute": true`，流程才继续。
    - 用指定的 `agent_profile` 与 `provider` 启动一个新的 museloop 会话。
    - 把提示词（其中的模板变量已解析）发给智能体。
-3. 产生的会话在 tmux 里运行，可以 attach 进去、通过 Web 界面监控，或用 `museloop shutdown` 关掉。
+3. 产生的会话在 herdr-core 终端里运行，可以在 Web 界面里看实时输出，或用 `museloop shutdown` 关掉。
 
 ## 示例：早晨冷知识
 
@@ -136,6 +137,6 @@ Tell me an interesting fact about world history. Keep it to one paragraph.
 ```
 
 ```bash
-museloop schedule add examples/flow/morning-trivia.md
+museloop schedule add ./flows/morning-trivia.md
 museloop schedule list
 ```

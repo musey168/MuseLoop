@@ -4,7 +4,7 @@ sidebar_position: 1
 
 # 架构
 
-museloop 实现的是 **supervisor-worker** 多智能体系统：一个 supervisor 智能体把任务派给专门的 worker 智能体，每个 worker 都跑在会话里独立的 tmux window 中。通信走 Model Context Protocol（MCP），运行时由一条事件驱动管线驱动，各环节通过中央 pub/sub 事件总线相连。
+museloop 实现的是 **supervisor-worker** 多智能体系统：一个 supervisor 智能体把任务派给专门的 worker 智能体，每个 worker 都跑在会话里独立的终端中。终端由 herdr-core 托管。通信走 Model Context Protocol（MCP），运行时由一条事件驱动管线驱动，各环节通过中央 pub/sub 事件总线相连。
 
 ## Supervisor-Worker 模式
 
@@ -17,7 +17,7 @@ museloop 实现的是 **supervisor-worker** 多智能体系统：一个 supervis
          ▼                   ▼                   ▼
 ┌──────────────┐    ┌──────────────┐    ┌──────────────┐
 │   Worker 1   │    │   Worker 2   │    │   Worker N   │
-│ (tmux window)│    │ (tmux window)│    │ (tmux window)│
+│ (herdr-core) │    │ (herdr-core) │    │ (herdr-core) │
 │  claude_code │    │   kiro_cli   │    │    codex     │
 └──────────────┘    └──────────────┘    └──────────────┘
 ```
@@ -25,7 +25,7 @@ museloop 实现的是 **supervisor-worker** 多智能体系统：一个 supervis
 - **supervisor** 持有编排上下文，把领域工作派出去。
 - 每个 **worker** 都是一个完整的 CLI 智能体进程，有自己的终端、认证和工具。
 - worker 可以在同一个会话里跑不同 provider（跨 provider 编排）。
-- 人随时可以 `tmux attach` 到任意会话，观察或介入。
+- 人随时可以在 Web 界面打开任意会话，观察或介入。
 
 ## 事件驱动管线
 
@@ -33,11 +33,11 @@ museloop 实现的是 **supervisor-worker** 多智能体系统：一个 supervis
 
 ```
 ┌─────────────┐         ┌───────────────────────────┐         ┌──────────────┐
-│ FifoReader  │─publish─▶│        EVENT BUS          │─subscribe▶│  LogWriter   │
+│ Terminal I/O│─publish─▶│        EVENT BUS          │─subscribe▶│  LogWriter   │
 │  (thread)   │ terminal.│  pub/sub with wildcard    │ terminal. │   (async)    │
 │             │ {id}.    │  topic matching           │ {id}.     │              │
-│ tmux pipe─  │ output   │                           │ output    │ per-terminal │
-│ pane → FIFO │         │                           │           │ debug logs   │
+│ herdr-core ─ │ output   │                           │ output    │ per-terminal │
+│terminal.read│         │                           │           │ debug logs   │
 └─────────────┘         │                           │           └──────────────┘
                          │                           │
                          │                           │─subscribe─▶┌───────────────┐
@@ -62,10 +62,10 @@ museloop 实现的是 **supervisor-worker** 多智能体系统：一个 supervis
 
 | 阶段 | 职责 | 发布 | 订阅 |
 |-------|------|-----------|------------|
-| **FifoReader** | 通过具名 FIFO 从 tmux `pipe-pane` 读取原始字节（每个终端一个线程）。把高频小片段合并成批量事件。 | `terminal.{id}.output` | -- |
-| **StatusMonitor** | 把输出累积进 8 KB 的滚动缓冲，跑 provider 特定的模式匹配，检测状态变化（IDLE、PROCESSING、COMPLETED 等）。 | `terminal.{id}.status` | `terminal.{id}.output` |
+| **终端输出读取** | 从终端后端取终端输出（herdr-core 后端走 `terminal.read`）。每个终端一个线程，把高频小片段合并成批量事件。 | `terminal.{id}.output` | -- |
+| **StatusMonitor** | 状态判定：把输出累积进 8 KB 的滚动缓冲，跑 provider 特定的模式匹配；herdr-core 后端直接用后端原生上报的状态（`working`、`blocked`、`idle`、`done`）。 | `terminal.{id}.status` | `terminal.{id}.output` |
 | **LogWriter** | 把终端输出追加到每个终端各自的日志文件，供调试用。写入做批处理，避免突发流量下的 I/O 压力。 | -- | `terminal.{id}.output` |
-| **InboxService** | 终端转入 IDLE 或 COMPLETED 时，投递收件箱里排队的消息。对在回合中途会缓冲输入的 provider 支持提前投递。 | -- | `terminal.{id}.status` |
+| **InboxService** | 终端转入 IDLE 或 COMPLETED 时，投递收件箱里排队的消息。herdr-core 后端由 `HerdrAppInboxService` 接手，投递由 herdr-core 的事件流触发。 | -- | `terminal.{id}.status` |
 
 ### 中央事件总线
 
@@ -92,7 +92,7 @@ museloop 提供五个互相独立的界面，用来控制编排运行时：
 Fleet CLI 是例外：它通过集群的 worker broker 打到*远端*
 `museloop-server` 上同样的路由族，所以这张表下面讲的东西都不在它的路径上。
 命令见 [CLI 命令](../reference/cli-commands.md#museloop-fleet)，各控制面的对比见
-[控制面](https://github.com/musey168/museloop/blob/main/docs/control-planes.md)。
+[控制面](https://github.com/musey168/museloop/blob/main/docs/upstream/control-planes.md)。
 
 ## 组件栈
 
@@ -122,19 +122,19 @@ Fleet CLI 是例外：它通过集群的 worker broker 打到*远端*
                │                           │
         ┌──────▼──────┐             ┌──────▼──────┐
         │   Clients   │             │  Providers  │
-        │  tmux.py    │             │  kiro_cli   │
+        │  hc_rpc.py  │             │  kiro_cli   │
         │  database   │             │  claude_code│
         └──────┬──────┘             │  codex      │
-               │                    │  + 6 more   │
+               │                    │  + 10 more  │
         ┌──────┴──────┐             └─────────────┘
-        │ tmux / herdr│
+        │herdr-core / │
         │   SQLite    │
         └─────────────┘
 ```
 
 ## 关键设计原则
 
-- **会话隔离** —— 每个智能体跑在自己的 tmux window 里，拥有唯一的 `MUSELOOP_TERMINAL_ID`。上下文干净分离，避免互相污染。
+- **会话隔离** —— 每个智能体跑在自己的终端里，拥有唯一的 `MUSELOOP_TERMINAL_ID`。上下文干净分离，避免互相污染。
 - **不绑定 provider** —— 抽象的 `BaseProvider` 接口意味着任何能在终端里跑的 CLI 工具都能被编排。
 - **事件驱动** —— 状态检测和消息投递都是响应式的，由 pub/sub 总线驱动。底下还垫着两个慢速轮询循环作为兜底：一个 OpenCode 收件箱轮询器，以及一个周期性扫描，对宽限期之后仍挂起的消息重试投递。
 - **本地优先** —— 完全跑在你自己机器上，不依赖云。服务端默认绑定 `127.0.0.1`。

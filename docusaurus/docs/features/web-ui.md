@@ -14,7 +14,13 @@ museloop 自带一套浏览器端仪表盘，用来管理智能体、终端和�
 museloop-server
 ```
 
-在浏览器里打开 http://localhost:9889。服务器在同一个进程里既提供 API，也提供预构建的前端。
+在浏览器里打开 `http://localhost:9889`。服务器在同一个进程里既提供 API，也提供预构建的前端。
+
+仓库里的 `scripts/serve-local.sh` 跑的是同一套服务，默认端口是 8000 而不是 9889：
+
+```bash
+scripts/serve-local.sh    # 监听 127.0.0.1:8000，后台运行
+```
 
 ### 开发模式（热重载）
 
@@ -30,7 +36,26 @@ npm install        # 只在首次
 npm run dev        # 启动在 http://localhost:5173
 ```
 
-打开 http://localhost:5173。Vite 开发服务器把 API 请求代理到 9889 端口上的后端。
+打开 `http://localhost:5173`。Vite 开发服务器把 API 请求代理到 9889 端口上的后端。
+
+## 页面
+
+界面用 hash 路由，当前标签页记在 URL 里（`#/flows`、`#/agent/<id>`），刷新、后退和
+手机切后台都不会丢位置。标签页的定义在 `web/src/router.ts` 的 `TAB_KEYS` 里：
+
+| 路由 | 标签页 | 内容 |
+|------|--------|------|
+| `#/home` | 首页 | 概览 |
+| `#/profiles` | 配置档案 | 浏览、安装和编写智能体配置档案 |
+| `#/agents` | 智能体 | 创建智能体并管理会话 |
+| `#/flows` | 定时任务 | 定时流程、下次运行时间、启用与停用 |
+| `#/settings` | 设置 | 智能体目录与服务访问 |
+| `#/memory` | 记忆 | 已存储的记忆 |
+| `#/workflows` | 工作流 | 工作流及其运行记录 |
+| `#/plugins` | 插件 | 智能体插件 |
+| `#/workspace` | 工作区 | 并排显示终端 |
+
+窄屏上多出 `收件箱`、`新建智能体`、`更多` 三个入口。
 
 ## 功能
 
@@ -56,7 +81,13 @@ ssh -L 9889:localhost:9889 your-remote-host
 ssh -L 5173:localhost:5173 -L 9889:localhost:9889 your-remote-host
 ```
 
-然后在本机打开 http://localhost:9889（开发模式用 :5173）。
+然后在本机打开 `http://localhost:9889`（开发模式用 `:5173`）。
+
+用 `scripts/serve-local.sh` 起在本机 8000 端口上时，转发 8000 即可：
+
+```bash
+ssh -L 8000:localhost:8000 your-remote-host
+```
 
 ## 自定义主机与端口
 

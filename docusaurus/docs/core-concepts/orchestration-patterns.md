@@ -51,7 +51,11 @@ handoff(
   message: str,            # 要执行的任务
   timeout: int = 600,      # 等待秒数（1-3600）
   working_directory: str = None,  # 需要 MUSELOOP_ENABLE_WORKING_DIRECTORY=true
-  model: str = None        # 覆盖智能体所用的模型
+  engine: str = None,      # 显式指定 Kiro 引擎（v2 或 v3）
+  model: str = None,       # 覆盖智能体所用的模型
+  use_worktree: bool = False,  # 给被派发方单开一个 git worktree
+  target_host: str = None, # 派到别的节点
+  description: str = None  # 被派发方的职责说明
 )
 ```
 
@@ -107,7 +111,11 @@ assign(
   agent_profile: str,      # 例如 "developer"
   message: str,            # 要执行的任务
   working_directory: str = None,  # 需要 MUSELOOP_ENABLE_WORKING_DIRECTORY=true
+  engine: str = None,      # 显式指定 Kiro 引擎（v2 或 v3）
   model: str = None,       # 覆盖智能体所用的模型
+  use_worktree: bool = False,  # 给 worker 单开一个 git worktree
+  target_host: str = None, # 派到别的节点
+  description: str = None, # worker 的职责说明
   expect_callback: bool = True  # worker 转空闲而未回复时，转发它最后一段回复
 )
 ```
@@ -161,5 +169,3 @@ Supervisor:
   4. 从收件箱等 analyst 的结果
   5. handoff("reporter", "Fill template with: ...")  # 同步：最终报告
 ```
-
-仓库里的 `examples/assign/` 有这个混合模式工作流的完整示例。

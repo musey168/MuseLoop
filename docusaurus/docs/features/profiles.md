@@ -70,7 +70,7 @@ museloop 在 agent store 里带了若干内置 profile：
 museloop profile list
 ```
 
-常见内置项：`code_supervisor`、`developer`、`reviewer`。
+常见内置项：`code_supervisor`、`developer`、`reviewer`、`memory_manager`、`retrospector`、`workflow_scout`。
 
 ## 安装 Profile
 
@@ -113,7 +113,7 @@ museloop profile remove my-custom-agent
 
 museloop 按下列顺序扫描目录查找 profile（先命中的优先）：
 
-1. **本地 agent store** —— `~/.aws/museloop/agent-store/`
+1. **本地 agent store** —— `~/.museloop/agent-store/`
 2. **provider 专属目录** —— 在 `settings.json` 的 `agents.dirs` 下配置
 3. **额外的自定义目录** —— 设置里的 `agents.extra_dirs`
 4. **内置 store** —— 随 museloop 包一起提供
