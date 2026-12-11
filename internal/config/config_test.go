@@ -278,7 +278,7 @@ func TestLoadRejectsBadDispatch(t *testing.T) {
 		body string
 		key  string
 	}{
-		{"未知键", "dispatch:\n  rules: []\n", "dispatch.rules"},
+		{"未知键", "dispatch:\n  bogus: 1\n", "dispatch.bogus"},
 		{"生效状态为空", "dispatch:\n  active_states: []\n", "dispatch.active_states"},
 		{"类型错误", "dispatch:\n  active_states: todo\n", "dispatch.active_states"},
 	}
@@ -293,6 +293,89 @@ func TestLoadRejectsBadDispatch(t *testing.T) {
 		}
 		if ce.Key != c.key {
 			t.Errorf("%s：应指出键 %q，得到 %q", c.name, c.key, ce.Key)
+		}
+	}
+}
+
+// dispatch.rules 六个匹配键都能解析成结构化规则，name 去空白。
+func TestLoadParsesDispatchRules(t *testing.T) {
+	dir := t.TempDir()
+	repo := filepath.Join(dir, "repo.yaml")
+	writeFile(t, repo, `
+dispatch:
+  rules:
+    - name: "  bug  "
+      match:
+        labels: ["bug", "p0-*"]
+        issue_type: [research]
+        priority: { lte: 2 }
+        identifier: ["FE-*"]
+        assignee: [alice]
+        title: [urgent]
+    - match:
+        priority: { in: [0, 1] }
+`)
+	cfg, err := Load(filepath.Join(dir, "user.yaml"), repo)
+	if err != nil {
+		t.Fatalf("期望无错误，得到：%v", err)
+	}
+	if len(cfg.Dispatch.Rules) != 2 {
+		t.Fatalf("规则数 = %d，期望 2", len(cfg.Dispatch.Rules))
+	}
+	r := cfg.Dispatch.Rules[0]
+	if r.Name != "bug" {
+		t.Errorf("规则名应去空白为 bug，得到 %q", r.Name)
+	}
+	if strings.Join(r.Match.Labels, ",") != "bug,p0-*" {
+		t.Errorf("labels = %v", r.Match.Labels)
+	}
+	if strings.Join(r.Match.IssueType, ",") != "research" {
+		t.Errorf("issue_type = %v", r.Match.IssueType)
+	}
+	if r.Match.Priority == nil || r.Match.Priority.Op != "lte" || len(r.Match.Priority.Values) != 1 || r.Match.Priority.Values[0] != 2 {
+		t.Errorf("priority = %+v，期望 lte [2]", r.Match.Priority)
+	}
+	if strings.Join(r.Match.Identifier, ",") != "FE-*" {
+		t.Errorf("identifier = %v", r.Match.Identifier)
+	}
+	if strings.Join(r.Match.Assignee, ",") != "alice" {
+		t.Errorf("assignee = %v", r.Match.Assignee)
+	}
+	if strings.Join(r.Match.Title, ",") != "urgent" {
+		t.Errorf("title = %v", r.Match.Title)
+	}
+	if p := cfg.Dispatch.Rules[1].Match.Priority; p == nil || p.Op != "in" || len(p.Values) != 2 {
+		t.Errorf("第二条 in 谓词 = %+v", p)
+	}
+}
+
+// dispatch.rules 的结构/类型/未知键/坏 glob/坏优先级谓词都要点名报错。
+func TestLoadRejectsBadDispatchRules(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		key  string
+	}{
+		{"规则不是映射", "dispatch:\n  rules: [oops]\n", "dispatch.rules[0]"},
+		{"规则未知键", "dispatch:\n  rules:\n    - bogus: 1\n", "dispatch.rules[0].bogus"},
+		{"name 非字符串", "dispatch:\n  rules:\n    - name: 3\n", "dispatch.rules[0].name"},
+		{"match 未知键", "dispatch:\n  rules:\n    - match:\n        lables: [x]\n", "dispatch.rules[0].match.lables"},
+		{"坏 glob", "dispatch:\n  rules:\n    - match:\n        labels: [\"[\"]\n", "dispatch.rules[0].match.labels[0]"},
+		{"优先级两个键", "dispatch:\n  rules:\n    - match:\n        priority: { lte: 2, gt: 0 }\n", "dispatch.rules[0].match.priority"},
+		{"优先级非整数", "dispatch:\n  rules:\n    - match:\n        priority: { lte: x }\n", "dispatch.rules[0].match.priority.lte"},
+		{"in 非整数", "dispatch:\n  rules:\n    - match:\n        priority: { in: [a] }\n", "dispatch.rules[0].match.priority.in"},
+	}
+	for _, c := range cases {
+		dir := t.TempDir()
+		repo := filepath.Join(dir, "repo.yaml")
+		writeFile(t, repo, c.body)
+		_, err := Load(filepath.Join(dir, "user.yaml"), repo)
+		var ce *ConfigError
+		if !errors.As(err, &ce) {
+			t.Fatalf("%s：期望 ConfigError，得到 %v", c.name, err)
+		}
+		if ce.Key != c.key {
+			t.Errorf("%s：应指出键 %q，得到 %q（原错误：%v）", c.name, c.key, ce.Key, err)
 		}
 	}
 }
