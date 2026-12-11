@@ -17,7 +17,7 @@ class TestCliMain:
         result = runner.invoke(cli, ["--help"])
 
         assert result.exit_code == 0
-        assert "museloop" in result.output
+        assert "museloop（智能体编排控制面）" in result.output
 
     def test_cli_has_launch_command(self):
         """Test CLI has launch command."""

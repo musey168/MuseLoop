@@ -1,4 +1,4 @@
-"""Skill management commands for museloop."""
+"""museloop 的技能管理命令。"""
 
 import contextlib
 import shutil
@@ -22,28 +22,23 @@ from museloop.utils.skills import (
     validate_skill_name,
 )
 
-#: How long an operator waits behind an in-flight plugin operation before being
-#: told to retry. Named rather than inlined so the timeout the guard uses is the
-#: one thing a test can shorten without replacing the real ``flock``.
+#: 使用者在已有插件操作进行中最多等多久，之后被告知重试。用具名常量而不是内联，
+#: 这样测试只需缩短这一个值就能改掉守卫用的超时，而不用替换真正的 ``flock``。
 _LIFECYCLE_LOCK_TIMEOUT_SECONDS = 60.0
 
 
 @contextlib.contextmanager
 def _lifecycle_guard():
-    """Hold the agent-plugin lifecycle lock, or fail with a retryable message.
+    """拿住智能体插件的生命周期锁，拿不到就给一条可重试的提示。
 
-    Routed through ``installer._lifecycle`` rather than ``store.lifecycle_lock``,
-    which is the whole of R6: the store raises its OWN ``PluginBusyError``, and the
-    installer's class of the same name is that error's *sibling* (one subclasses
-    ``PluginInstallError``, the other ``RuntimeError``) rather than its parent.
-    Catching the installer's class around a direct store call therefore never
-    matched, and the operator got the store's bare "operation in progress" through
-    the command's catch-all instead of being told the skill was left untouched.
-    ``_lifecycle`` exists for exactly this translation.
+    经由 ``installer._lifecycle`` 而不是 ``store.lifecycle_lock``，这正是 R6 的全部：store 抛的
+    是它自己的 ``PluginBusyError``，而 installer 里同名的类是那个错误的*兄弟*（一个继承
+    ``PluginInstallError``，另一个继承 ``RuntimeError``）而不是它的父类。因此在直接调用 store
+    时捕获 installer 的类永远匹配不上，操作者只会通过命令的兜底看到 store 那句裸的
+    「操作进行中」，而不是被告知技能未被改动。``_lifecycle`` 正是为这层转换而存在。
 
-    ``InstalledPluginStore()`` with no arguments deliberately: this is the CLI, so
-    the real store IS the target and the lock must be the same file the installer
-    takes.
+    刻意用无参的 ``InstalledPluginStore()``：这是 CLI，真正的 store 就是目标，锁必须是 installer
+    所拿的同一个文件。
     """
     store = InstalledPluginStore()
     acquired = False
@@ -60,13 +55,12 @@ def _lifecycle_guard():
         if acquired:
             raise
         raise RuntimeError(
-            f"Refusing to replace the skill: {exc}. Nothing was changed; retry when "
-            f"the agent-plugin operation finishes."
+            f"拒绝替换该技能：{exc}。没有做任何改动；等智能体插件操作结束后重试。"
         ) from exc
 
 
 def _install_skill_folder(source_dir: Path, force: bool = False) -> Path:
-    """Validate and copy a skill folder into the local skill store."""
+    """校验技能目录并复制到本地技能库。"""
     metadata = validate_skill_folder(source_dir)
     skill_name = validate_skill_name(metadata.name)
 
@@ -80,9 +74,7 @@ def _install_skill_folder(source_dir: Path, force: bool = False) -> Path:
     with contextlib.ExitStack() as stack:
         if destination_dir.exists() or destination_dir.is_symlink():
             if not force:
-                raise FileExistsError(
-                    f"Skill '{skill_name}' already exists. Use --force to overwrite it."
-                )
+                raise FileExistsError(f"技能 '{skill_name}' 已存在。要覆盖请加 --force。")
 
             # Serialized against install/uninstall (review 4 item 1 on #584). This
             # span reads which plugin claims the name, rewrites that record, then
@@ -109,16 +101,14 @@ def _install_skill_folder(source_dir: Path, force: bool = False) -> Path:
                 released = release_projection_claim(skill_name)
             except ProjectionClaimError as exc:
                 raise RuntimeError(
-                    f"Refusing to install skill '{skill_name}': it is currently provided by "
-                    f"an agent plugin, and that plugin's install record could not be updated "
-                    f"to give up its claim ({exc}). Nothing was changed. Fix the underlying "
-                    f"problem — most often an unwritable or full agent-plugin state directory "
-                    f"— and retry."
+                    f"拒绝安装技能 '{skill_name}'：它当前由某个智能体插件提供，而该插件的"
+                    f"安装记录无法更新以放弃占名（{exc}）。没有做任何改动。先解决底层问题"
+                    f"（最常见的是插件状态目录不可写或已写满），然后重试。"
                 ) from exc
             if released:
                 click.echo(
-                    f"Skill '{skill_name}' was provided by agent plugin '{released}'; "
-                    f"it is now user-owned and will win future collisions."
+                    f"技能 '{skill_name}' 原本由智能体插件 '{released}' 提供；"
+                    f"现在归你所有，后续命名冲突时以你为准。"
                 )
 
             # `shutil.rmtree` refuses a symbolic link, which is exactly what a
@@ -138,30 +128,30 @@ def _install_skill_folder(source_dir: Path, force: bool = False) -> Path:
 
 
 def _refresh_installed_agents() -> None:
-    """Refresh baked prompts for installed MUSELOOP-managed Q/Copilot agents."""
+    """刷新已安装的、由 MUSELOOP 管理的 Q/Copilot 智能体的内置提示词。"""
     try:
         refreshed = refresh_all_museloop_managed_agents()
     except Exception as exc:
-        click.echo(f"Warning: failed to refresh installed agent prompts: {exc}", err=True)
+        click.echo(f"警告：刷新已安装智能体的提示词失败：{exc}", err=True)
         return
 
     if refreshed:
-        click.echo(f"Refreshed {len(refreshed)} installed agent(s)")
+        click.echo(f"已刷新 {len(refreshed)} 个已安装的智能体")
 
 
 @click.group()
 def skills():
-    """Manage installed skills."""
+    """管理已安装的技能。"""
 
 
 @skills.command("add")
 @click.argument("folder_path", type=click.Path(exists=True, path_type=Path))
-@click.option("--force", is_flag=True, help="Overwrite an existing installed skill.")
+@click.option("--force", is_flag=True, help="覆盖已安装的同名技能。")
 def add(folder_path: Path, force: bool) -> None:
-    """Install a skill from a local folder path."""
+    """从本地目录安装一个技能。"""
     try:
         destination_dir = _install_skill_folder(folder_path, force=force)
-        click.echo(f"Skill '{destination_dir.name}' installed successfully")
+        click.echo(f"技能 '{destination_dir.name}' 安装完成")
         _refresh_installed_agents()
     except Exception as exc:
         raise click.ClickException(str(exc)) from exc
@@ -170,9 +160,9 @@ def add(folder_path: Path, force: bool) -> None:
 @skills.command("remove")
 @click.argument("name")
 def remove(name: str) -> None:
-    """Remove an installed skill.
+    """删除一个已安装的技能。
 
-    Acts immediately; there is no confirmation prompt.
+    立即执行，没有确认提示。
     """
     try:
         skill_name = validate_skill_name(name)
@@ -183,7 +173,7 @@ def remove(name: str) -> None:
         # sat right there. `is_symlink()` is the lstat question, and it has to come
         # first for the same reason it does below.
         if not skill_dir.is_symlink() and not skill_dir.exists():
-            raise FileNotFoundError(f"Skill '{skill_name}' does not exist.")
+            raise FileNotFoundError(f"技能 '{skill_name}' 不存在。")
 
         # Refuse rather than unlink (design.md §3.2). The skill belongs to a plugin,
         # so deleting it here is the category confusion the projection-ownership
@@ -194,10 +184,9 @@ def remove(name: str) -> None:
         owner = projection_owner(skill_name, skills_dir=SKILLS_DIR)
         if owner is not None:
             raise RuntimeError(
-                f"Skill '{skill_name}' is provided by agent plugin '{owner}', so it is not "
-                f"yours to remove. Nothing was changed. Run `museloop plugin remove {owner}` to "
-                f"uninstall the plugin, or `museloop skills add <folder> --force` to replace the "
-                f"skill with your own copy and take ownership of the name."
+                f"技能 '{skill_name}' 由智能体插件 '{owner}' 提供，不归你删除。没有做任何改动。"
+                f"要卸载该插件请运行 `museloop plugin remove {owner}`；要用自己的副本替换它并"
+                f"接管这个名字，请运行 `museloop skills add <目录> --force`。"
             )
 
         # `is_symlink()` before `is_dir()`, because `is_dir()` follows the link and
@@ -207,11 +196,11 @@ def remove(name: str) -> None:
         if skill_dir.is_symlink():
             skill_dir.unlink()
         elif not skill_dir.is_dir():
-            raise ValueError(f"Skill path is not a directory: {skill_dir}")
+            raise ValueError(f"技能路径不是目录：{skill_dir}")
         else:
             shutil.rmtree(skill_dir)
 
-        click.echo(f"Skill '{skill_name}' removed successfully")
+        click.echo(f"技能 '{skill_name}' 已删除")
         _refresh_installed_agents()
     except Exception as exc:
         raise click.ClickException(str(exc)) from exc
@@ -219,14 +208,14 @@ def remove(name: str) -> None:
 
 @skills.command("list")
 def list_command() -> None:
-    """List installed skills."""
+    """列出已安装的技能。"""
     try:
         installed_skills = list_skills()
         if not installed_skills:
-            click.echo("No skills found")
+            click.echo("没有找到已安装的技能")
             return
 
-        click.echo(f"{'Name':<32} {'Description'}")
+        click.echo(f"{'名称':<32} {'描述'}")
         click.echo("-" * 100)
         for skill in installed_skills:
             click.echo(f"{skill.name:<32} {skill.description}")

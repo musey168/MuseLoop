@@ -13123,7 +13123,7 @@ def main():
 
     import uvicorn
 
-    parser = argparse.ArgumentParser(description="museloop Server")
+    parser = argparse.ArgumentParser(description="museloop server")
     parser.add_argument(
         "--agents-dir",
         type=str,
