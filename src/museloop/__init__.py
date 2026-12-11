@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator.
+"""museloop.
 
 This package is POSIX-only. The guard below is the first thing it does, so an unsupported
 platform gets a sentence instead of a traceback from whichever submodule happened to import

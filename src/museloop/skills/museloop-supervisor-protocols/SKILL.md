@@ -6,7 +6,7 @@ compatibility: Requires museloop-server running at localhost:9889 and museloop-m
 
 # MUSELOOP Supervisor Protocols
 
-Use this skill when supervising worker agents through CLI Agent Orchestrator.
+Use this skill when supervising worker agents through museloop.
 
 This skill covers how supervisors should dispatch work, decide between `assign` and `handoff`, and receive worker results without blocking inbox delivery.
 

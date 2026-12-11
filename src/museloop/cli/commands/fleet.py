@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator 的智能体集群命令。
+"""museloop 的智能体集群命令。
 
 `museloop fleet` 是集群整体视图，`museloop worker` 显示的是其中一行。两者都通过 HTTP 跟
 broker 通信，都不知道 Kubernetes 是什么；契约和它唯一需要的端口转发见

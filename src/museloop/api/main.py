@@ -1826,7 +1826,7 @@ async def _prime_host_sampler_if_enabled() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan events."""
-    logger.info("Starting CLI Agent Orchestrator server...")
+    logger.info("Starting museloop server...")
     setup_logging()
     # Scrub credential query params (``?access_token=`` / ``?ticket=``) from
     # uvicorn's access log before any request is served. Installed here — not
@@ -2156,7 +2156,7 @@ async def lifespan(app: FastAPI):
         shutdown_telemetry()
     except Exception:
         logger.warning("Error shutting down OTel telemetry", exc_info=True)
-    logger.info("Shutting down CLI Agent Orchestrator server...")
+    logger.info("Shutting down museloop server...")
     # Last: the kernel would drop it at exit anyway, but releasing explicitly
     # lets an in-process restart (tests) re-acquire without a process boundary.
     server_lock_handle.release()
@@ -2192,8 +2192,8 @@ def _build_pty_env() -> Dict[str, str]:
 
 
 app = FastAPI(
-    title="CLI Agent Orchestrator",
-    description="Simplified CLI Agent Orchestrator API",
+    title="museloop",
+    description="Simplified museloop API",
     version=SERVER_VERSION,
     lifespan=lifespan,
 )
@@ -13123,7 +13123,7 @@ def main():
 
     import uvicorn
 
-    parser = argparse.ArgumentParser(description="CLI Agent Orchestrator Server")
+    parser = argparse.ArgumentParser(description="museloop server")
     parser.add_argument(
         "--agents-dir",
         type=str,

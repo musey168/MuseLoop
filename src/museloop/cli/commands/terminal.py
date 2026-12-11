@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator 的终端命令。"""
+"""museloop 的终端命令。"""
 
 import json
 import os

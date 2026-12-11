@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator 的技能管理命令。"""
+"""museloop 的技能管理命令。"""
 
 import contextlib
 import shutil

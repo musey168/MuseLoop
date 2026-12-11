@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator 的会话命令。"""
+"""museloop 的会话命令。"""
 
 import json
 import sys

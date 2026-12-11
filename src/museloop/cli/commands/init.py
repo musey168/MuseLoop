@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator 的初始化命令。"""
+"""museloop 的初始化命令。"""
 
 import errno
 import filecmp
@@ -204,7 +204,7 @@ def seed_default_skills() -> int:
 
 @click.command()
 def init():
-    """初始化 CLI Agent Orchestrator 的数据库。"""
+    """初始化 museloop 的数据库。"""
     try:
         init_db()
         repair_report = reconcile_memory_startup()
@@ -212,7 +212,7 @@ def init():
         if repair_report is not None:
             click.echo(repair_report.summary_text())
         click.echo(
-            f"CLI Agent Orchestrator 初始化完成，"
+            f"museloop 初始化完成，"
             f"已播种 {seeded_count} 个内置技能。"
         )
     except Exception as e:

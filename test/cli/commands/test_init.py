@@ -74,8 +74,8 @@ class TestInitCommand:
             result = runner.invoke(init)
 
         assert result.exit_code == 0
-        assert "CLI Agent Orchestrator initialized successfully" in result.output
-        assert "Seeded 2 builtin skills." in result.output
+        assert "museloop 初始化完成" in result.output
+        assert "已播种 2 个内置技能" in result.output
         mock_init_db.assert_called_once()
         mock_seed.assert_called_once()
 

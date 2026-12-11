@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator 的更新命令（issue #26）。"""
+"""museloop 的更新命令（issue #26）。"""
 
 import re
 import shlex

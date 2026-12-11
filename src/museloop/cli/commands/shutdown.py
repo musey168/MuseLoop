@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator 的关闭命令。"""
+"""museloop 的关闭命令。"""
 
 import click
 

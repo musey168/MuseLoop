@@ -1,6 +1,6 @@
 ---
 name: museloop-event-plugin
-description: Create a new MUSELOOP (CLI Agent Orchestrator) plugin. Use this skill whenever the user wants to add a plugin that reacts to MUSELOOP lifecycle or messaging events, scaffold a plugin package, understand plugin requirements, or integrate an external system (Discord, Slack, dashboards, logging, metrics) with MUSELOOP. Also use when the user asks what plugin events are available, how plugin discovery works, or how to install a plugin into a MUSELOOP environment.
+description: Create a new MUSELOOP plugin. Use this skill whenever the user wants to add a plugin that reacts to MUSELOOP lifecycle or messaging events, scaffold a plugin package, understand plugin requirements, or integrate an external system (Discord, Slack, dashboards, logging, metrics) with MUSELOOP. Also use when the user asks what plugin events are available, how plugin discovery works, or how to install a plugin into a MUSELOOP environment.
 ---
 
 # MUSELOOP Plugin Creator

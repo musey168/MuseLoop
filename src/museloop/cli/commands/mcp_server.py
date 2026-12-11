@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator 的 MCP 服务命令。"""
+"""museloop 的 MCP 服务命令。"""
 
 import click
 

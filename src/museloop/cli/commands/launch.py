@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator 的启动命令。"""
+"""museloop 的启动命令。"""
 
 import os
 

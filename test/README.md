@@ -1,6 +1,6 @@
-# Test Suite for CLI Agent Orchestrator
+# Test Suite for museloop
 
-This directory contains the unit and integration tests for the CLI Agent Orchestrator.
+This directory contains the unit and integration tests for museloop.
 
 ## Prerequisites
 

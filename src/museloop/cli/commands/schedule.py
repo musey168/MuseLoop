@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator 的定时工作流命令（定时智能体流程）。"""
+"""museloop 的定时工作流命令（定时智能体流程）。"""
 
 import asyncio
 

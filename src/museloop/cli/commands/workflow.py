@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator CLI 的工作流编写命令（issue #312, N2）。
+"""museloop CLI 的工作流编写命令（issue #312, N2）。
 
 四个编写动词 —— ``validate`` / ``list`` / ``get`` / ``delete`` —— 各自是针对运行中的
 museloop-server 上 ``/workflows`` 端点的瘦 HTTP 客户端（单一集成接缝，B2-BR-10）。本模块

@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator 的配置命令（issue #357）。"""
+"""museloop 的配置命令（issue #357）。"""
 
 import json
 

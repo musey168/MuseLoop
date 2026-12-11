@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator 的工作节点命令。
+"""museloop 的工作节点命令。
 
 `museloop worker` 是给不在本机上的智能体用的 `museloop session`。动词故意对齐 —— list、
 status、send、sessions —— 因为对面那个东西本身就是 museloop-server；只是走过去的路不同，

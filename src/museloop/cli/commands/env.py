@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator 的环境变量管理命令。"""
+"""museloop 的环境变量管理命令。"""
 
 import click
 

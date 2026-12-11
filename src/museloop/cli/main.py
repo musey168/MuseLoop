@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator 的命令行主入口。
+"""museloop 的命令行主入口。
 
 命令按需加载：``museloop --help`` 只读取静态的 ``_COMMANDS`` 表，不导入任何应用
 代码，也不触碰任何文件；某个命令第一次被解析时才导入它的模块。
@@ -74,7 +74,7 @@ _COMMANDS: tuple[tuple[str, str, str, str, bool], ...] = (
     ("fleet", _PKG + "fleet", "fleet", "查看并拆除 MUSELOOP 智能体集群中的工作节点。", False),
     ("flow", _PKG + "schedule", "flow", "【已弃用】'museloop schedule' 的别名。", True),
     ("info", _PKG + "info", "info", "显示当前会话的信息。", False),
-    ("init", _PKG + "init", "init", "初始化 CLI Agent Orchestrator 的数据库。", False),
+    ("init", _PKG + "init", "init", "初始化 museloop 的数据库。", False),
     (
         "install",
         _PKG + "install",
@@ -180,7 +180,7 @@ def _print_agent_guide(ctx: click.Context, _param: click.Parameter, value: bool)
     help="打印面向 AI 智能体的指南（一份 SKILL.md）后退出。",
 )
 def cli() -> None:
-    """CLI Agent Orchestrator（智能体编排控制面）。"""
+    """museloop（智能体编排控制面）。"""
 
 
 if __name__ == "__main__":

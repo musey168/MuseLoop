@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator CLI 的记忆命令。"""
+"""museloop CLI 的记忆命令。"""
 
 import asyncio
 import dataclasses

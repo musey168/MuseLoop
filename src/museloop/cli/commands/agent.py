@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator 的智能体编排命令（issue #616）。
+"""museloop 的智能体编排命令（issue #616）。
 
 会内 MCP 编排工具（``assign``、``handoff``、``send_message``、``delete_terminal``）
 的命令行等价物，外加用来查看工作节点的 ``status``/``result``。典型场景：某个智能体的

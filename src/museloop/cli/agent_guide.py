@@ -11,12 +11,12 @@ FOOTER = "\b\nAI 智能体？如果你的上下文里已经有 MUSELOOP 技能�
 AGENT_GUIDE = """\
 ---
 name: museloop
-description: 从 MUSELOOP 外部操作 CLI Agent Orchestrator（MUSELOOP）。启动智能体会话、把任务派给工作节点智能体、查看状态与输出、关闭会话。当用户要求使用 MUSELOOP 或 museloop CLI 时使用。
+description: 从外部操作 MUSELOOP。启动智能体会话、把任务派给工作节点智能体、查看状态与输出、关闭会话。当用户要求使用 museloop CLI 时使用。
 ---
 
 # MUSELOOP
 
-MUSELOOP（CLI Agent Orchestrator）把编程智能体 CLI（Kiro、Claude Code、Codex 等）
+MUSELOOP 把编程智能体 CLI（Kiro、Claude Code、Codex 等）
 作为终端跑在 tmux 里（当 `museloop config get terminal.backend` 显示 `herdr` 时用
 herdr），由本地 HTTP 服务 `museloop-server` 托管。会话里的智能体之间可以互相派活。
 你用 `museloop` CLI 驱动它。

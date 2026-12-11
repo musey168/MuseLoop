@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator 的安装命令。"""
+"""museloop 的安装命令。"""
 
 import re
 from pathlib import Path

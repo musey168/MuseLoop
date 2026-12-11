@@ -1,4 +1,4 @@
-"""CLI Agent Orchestrator 的信息命令。"""
+"""museloop 的信息命令。"""
 
 import os
 import subprocess

@@ -1,4 +1,4 @@
-"""Session utilities for CLI Agent Orchestrator."""
+"""Session utilities for museloop."""
 
 import asyncio
 import hashlib
