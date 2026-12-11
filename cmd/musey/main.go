@@ -223,6 +223,11 @@ func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engin
 			Holder:        "engine:" + strconv.Itoa(os.Getpid()),
 			LeaseTTL:      store.DefaultLeaseTTL,
 			NewDriver:     scheduler.CodexFactory(cfg.Codex.Path, env, nil, st),
+			Filter: scheduler.FilterConfig{
+				ActiveStates:   cfg.Dispatch.ActiveStates,
+				TerminalStates: cfg.Dispatch.TerminalStates,
+				QueryFilter:    cfg.Dispatch.QueryFilter,
+			},
 		},
 		Interval: interval,
 		OnTick:   engine.MarkTick,

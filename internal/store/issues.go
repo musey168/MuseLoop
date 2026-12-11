@@ -74,12 +74,14 @@ type IssueInput struct {
 
 // IssueFilter 是列表过滤条件，空字段表示不过滤。
 type IssueFilter struct {
-	Status  string
-	Source  string
-	Repo    string
-	Label   string
-	Query   string // 关键词，走 trigram 全文检索
-	Project string
+	Status   string
+	Statuses []string // 多状态（IN）；与 Status 同时给出时为 AND 收窄
+	Source   string
+	Repo     string
+	Label    string
+	Labels   []string // 多标签（全部命中，AND）
+	Query    string   // 关键词，走 trigram 全文检索
+	Project  string
 }
 
 // UpsertIssue 按「来源+编号」生成主键并落库，重复同步只更新不新增。返回主键 id。
@@ -202,6 +204,14 @@ func (s *Store) ListIssues(ctx context.Context, f IssueFilter) ([]Issue, error) 
 		where = append(where, "status = ?")
 		args = append(args, f.Status)
 	}
+	if len(f.Statuses) > 0 {
+		placeholders := make([]string, len(f.Statuses))
+		for i, s := range f.Statuses {
+			placeholders[i] = "?"
+			args = append(args, s)
+		}
+		where = append(where, "status IN ("+strings.Join(placeholders, ",")+")")
+	}
 	if f.Source != "" {
 		where = append(where, "source = ?")
 		args = append(args, f.Source)
@@ -217,6 +227,10 @@ func (s *Store) ListIssues(ctx context.Context, f IssueFilter) ([]Issue, error) 
 	if f.Label != "" {
 		where = append(where, "EXISTS (SELECT 1 FROM json_each(issues.labels) j WHERE j.value = ?)")
 		args = append(args, f.Label)
+	}
+	for _, lb := range f.Labels {
+		where = append(where, "EXISTS (SELECT 1 FROM json_each(issues.labels) j WHERE j.value = ?)")
+		args = append(args, lb)
 	}
 	if q := strings.TrimSpace(f.Query); q != "" {
 		frag, qargs := ftsCondition(q)
